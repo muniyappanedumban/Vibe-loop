@@ -8,6 +8,7 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
     "CreatorTeam",      # L1557 creator_team.py invite notice; App.tsx needs('creatorTeams', CreatorTeam)
     "CompanyEnquiry", "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
     "AccountActivity", "AccountMode", "AccountRecovery", "AccountStanding", "Accounts", "AdPreferences", "AddPhone", "Archive", "AskBox", "AskOrShare", "Asks",

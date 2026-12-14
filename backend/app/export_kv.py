@@ -29,6 +29,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
+    "onetapreq": (["{u}:*"], lambda v: {**some("kind", "state", "at", "updatedAt", "price")(v), "asked": json.loads(decrypt(v.get("text") or "") or "{}")}), "onetapshop": (["{u}"], some("kinds", "town")),      # One Tap: what they asked shops for (a shop's words are the shop's), what their own shop takes
     "ownfont": (["{u}"], lambda v: {"fonts": [some("name", "at")(x) for x in v]}), "magicedit_day": (["{u}"], some("day", "n", "month", "extra")),   # Magic Edit (13 Dec): fonts they added, edits they made
     "myday_ent": (["{u}"], some("plan", "parts", "trial")), "myday_use": (["{u}:*"], lambda v: {"uses": dict(v)}),      # My Day: what they paid for and counts of use; never health data
     "ad_about": (["{u}"], some("gender", "readLangs", "at")),      # what they told us for ads
