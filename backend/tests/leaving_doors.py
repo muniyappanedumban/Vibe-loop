@@ -386,6 +386,6 @@ KEPT = {
         "POST /travel/map/suggest"],      # a note about a public place to the staff desk: names a place, never a person
     "next16 (14 Dec), read by vibeloop8. Map picks and one's own notes name places. Staff sign-in with Google answers the staff member with their own account. The easy ad, hold and run again answer the business with its own campaign; the estimate answers with a rough count only. A booking and a question to a shop answer with the chat only, and refuse a shop that is leaving (gone_for in _chat); the business bar in a chat shows nothing for one": [
         "POST /companies/{oid}/reviews",      # next17: one's own review of a business comes back to its writer
-        "GET /travel/map/picks", "GET /travel/browse", "GET /travel/emergency", "GET /travel/map/suggest", "POST /auth/staff/google", "POST /business/ads/easy", "POST /business/campaigns/{cid}/hold", "POST /business/campaigns/{cid}/run-again",
+        "GET /travel/map/picks", "POST /towns/{tid}/invite", "POST /towns/{tid}/invite-friends", "GET /travel/browse", "GET /travel/emergency", "GET /travel/map/suggest", "POST /auth/staff/google", "POST /business/ads/easy", "POST /business/campaigns/{cid}/hold", "POST /business/campaigns/{cid}/run-again",
         "POST /business/campaigns/estimate", "POST /businesses/{biz}/booking", "POST /businesses/{biz}/enquiry"],
 }

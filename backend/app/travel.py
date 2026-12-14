@@ -210,8 +210,8 @@ def find(db: Session, label: str, at: tuple[float, float] | None) -> TravelPlace
 def hidden_kinds(db: Session, u: M.User, sides: tuple = ("glow",)) -> set:
     """Kinds this person must not be given anywhere (search, saved city, trip stops): those of a group with its own switch (rental, chargers,
     night, public) that is closed for them on every side asked, unless another open part shows the same kind (vibeloop6, 14 Dec)."""
-    seen = lambda sw: any(may(db, u, sw, s) for s in sides)
-    shown = {k for sw, ks in KINDS.items() if seen(sw) for k in ks} | ({k for ks in NEAR.values() for k in ks} if seen("travelNearMe") else set()) | {k for sw, _, ks in MORE.values() if seen(sw) for k in ks}
+    open_for = lambda sw: any(may(db, u, sw, s) for s in sides)
+    shown = {k for sw, ks in KINDS.items() if open_for(sw) for k in ks} | ({k for ks in NEAR.values() for k in ks} if open_for("travelNearMe") else set()) | {k for sw, _, ks in MORE.values() if open_for(sw) for k in ks}
     return {k for _, _, ks in MORE.values() for k in ks} - shown
 
 def search(db: Session, u: M.User, q: str, n: int = 6) -> list[dict]:
