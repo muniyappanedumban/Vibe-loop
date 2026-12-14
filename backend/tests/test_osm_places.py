@@ -57,5 +57,7 @@ def test_two_towns_with_one_name_stay_two(tmp_path):
     got = {}
     for root, _, files in os.walk(out):
         for n in files:
-            if n != "manifest.json": f = json.load(open(os.path.join(root, n))); got[f["area"]] = [p["name"] for p in f["places"]]
+            if n == "manifest.json": continue
+            with open(os.path.join(root, n)) as fh: f = json.load(fh)
+            got[f["area"]] = [p["name"] for p in f["places"]]
     assert got == {"Aurangabad, Maharashtra": ["City Hospital"], "Aurangabad, Bihar": ["Sadar Hospital"]}

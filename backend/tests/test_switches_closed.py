@@ -34,7 +34,8 @@ def test_every_key_the_code_asks_is_registered():
     assert {SOUND, "myDay", *SOUND_PARTS.values()} | {sw for sw, _ in DAY_PARTS.values()} <= known      # clear_sound and my_day pass only these on
     from app import shop_ads, rji_zero, loopvib_business as LB
     assert {*shop_ads.SWITCHES.values(), *rji_zero.MAKER_SWITCH.values(), LB.MASTER, *(x[2] for x in LB.PARTS.values())} <= known      # these three ask only their own tables
-    assert {"groupPermissions", "hoodPermissions", "groupAddChoice"} <= known and set(re.findall(r'_on\(db, \w+, "(\w+)"\)', open("app/group_perms.py").read())) <= known      # group_perms passes these on
+    with open("app/group_perms.py") as f: group_names = set(re.findall(r'_on\(db, \w+, "(\w+)"\)', f.read()))
+    assert {"groupPermissions", "hoodPermissions", "groupAddChoice"} | group_names <= known      # group_perms passes these on
     from app.enterprise import PARTS
     assert set(PARTS) | {"entSlabs", "entRequestForm", "entHelp", "entSso"} <= known      # enterprise.on() is asked only these
     from app.loop_sessions import SESSION_MODULES
