@@ -56,9 +56,40 @@ function HiddenFilters() {
     {items.map(f => <ToggleRow key={f.id} label={f.name} value={!hidden.includes(f.id)} onChange={v => flip(f.id, v)} />)}</Card>;
 }
 
+/** The parts by what they are, not by their old coined names. */
+const PART = (x: { id: string; name: string }): string => ({
+  "hush": $t('app.screens.VibeControl.part.hush', "Hush"),
+  "talk": $t('app.screens.VibeControl.part.talk', "Messages and calls"),
+  "circle": $t('app.screens.VibeControl.part.circle', "Circle"),
+  "glow": $t('app.screens.VibeControl.part.glow', "Glow"),
+  "pulse": $t('app.screens.VibeControl.part.pulse', "Likes and comments"),
+  "flicks": $t('app.screens.VibeControl.part.flicks', "Videos"),
+  "lingo": $t('app.screens.VibeControl.part.lingo', "Language"),
+  "sound": $t('app.screens.VibeControl.part.sound', "Sound"),
+  "map": $t('app.screens.VibeControl.part.map', "Location"),
+  "taste": $t('app.screens.VibeControl.part.taste', "What you see"),
+  "reach": $t('app.screens.VibeControl.part.reach', "Ads"),
+  "notify": $t('app.screens.VibeControl.part.notify', "Notifications"),
+  "vault": $t('app.screens.VibeControl.part.vault', "Your data"),
+  "assist": $t('app.screens.VibeControl.part.assist', "Help"),
+  "control": $t('app.screens.VibeControl.part.control', "This phone"),
+  "id": $t('app.screens.VibeControl.part.id', "Your ID"),
+  "shield": $t('app.screens.VibeControl.part.shield', "Privacy and security"),
+  "connect": $t('app.screens.VibeControl.part.connect', "Connections"),
+} as Record<string, string>)[x.id] ?? x.name;
+const VALUE = (v: string): string => ({
+  "everyone": $t('app.screens.VibeControl.value.everyone', "Everyone"),
+  "friends": $t('app.screens.VibeControl.value.friends', "Friends"),
+  "nobody": $t('app.screens.VibeControl.value.nobody', "Nobody"),
+  "auto": $t('app.screens.VibeControl.value.auto', "Automatic"),
+  "always": $t('app.screens.VibeControl.value.always', "Always"),
+  "never": $t('app.screens.VibeControl.value.never', "Never"),
+  "wifi": $t('app.screens.VibeControl.value.wifi', "Only on Wi-Fi"),
+  "en": $t('app.screens.VibeControl.value.en', "English"),
+} as Record<string, string>)[v] ?? (/^[a-z]/.test(v) ? v[0].toUpperCase() + v.slice(1) : v);
 export function shown(v: any): string {
   if (v === true) return $t('app.screens.VibeControl.on', 'On'); if (v === false) return $t('app.screens.VibeControl.off', 'Off');
-  if (Array.isArray(v)) return `${v.length}`; if (v == null || typeof v === 'object') return ''; return String(v);
+  if (Array.isArray(v)) return v.length ? `${v.length}` : $t('app.screens.VibeControl.value.none', 'None'); if (v == null || typeof v === 'object') return ''; return VALUE(String(v));
 }
 
 export function VibeControl({ navigation }: any) {
@@ -78,14 +109,14 @@ export function VibeControl({ navigation }: any) {
       <Segmented options={[{ key: 'all', label: $t('app.screens.VibeControl.all', 'All') }, { key: 'hush', label: 'Hush' }, { key: 'glow', label: 'Glow' }]} value={side} onChange={setSide} />
       <Field label={$t('app.screens.VibeControl.search', 'Search settings')} value={q} onChangeText={setQ} autoCorrect={false} />
       {secs && !groups.length ? <Text style={T.small}>{$t('app.screens.VibeControl.no_match', 'No setting matches.')}</Text> : null}
-      {groups.map(g => {
+      {groups.map((g, gi) => {
         const label = CATEGORIES[g.n - 1][1]; const isOpen = !!q.trim() || open === g.key;
         return (
           <Card key={g.key}>
-            <Row title={`${g.n}. ${$t('app.screens.VibeControl.cat.' + g.key, label)}`} sub={isOpen ? undefined : g.sections.map(s => s.name).join(' · ')} onPress={() => setOpen(isOpen && !q.trim() ? null : g.key)} />
+            <Row title={`${gi + 1}. ${$t('app.screens.VibeControl.cat.' + g.key, label)}`} sub={isOpen ? undefined : g.sections.map(PART).join(' · ')} onPress={() => setOpen(isOpen && !q.trim() ? null : g.key)} />
             {isOpen ? g.sections.map(s => (
               <React.Fragment key={s.id}>
-                <Text style={[T.small, { marginTop: 6, marginBottom: 2 }]}>{s.name}</Text>
+                <Text style={[T.small, { marginTop: 6, marginBottom: 2 }]}>{PART(s)}</Text>
                 {s.settings.map(x => {
                   const to = x.may ? OPENS[x.change] : undefined; const v = shown(x.value);
                   return <Row key={x.id} title={x.name} sub={x.may ? v : `${v ? v + ' · ' : ''}${WHY(x.why ?? '')}`} onPress={to ? () => navigation.navigate(to[0], to[1]) : undefined} />;
@@ -106,14 +137,14 @@ function SkySettings({ sky, groups, q, setQ, open, setOpen, navigation, onRefres
   const { c, type, radius, space } = sky;
   return (
     <Screen onRefresh={onRefresh} background={sky.glass ? undefined : <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]} />}>
-      <Text style={[type.display, { color: c.ink, fontFamily: sky.font.heading, marginTop: space.sm, marginBottom: space.md }]} accessibilityRole="header">{$t('app.screens.VibeControl.title', 'VibeControl')}</Text>
+      <Header title={$t('app.screens.VibeControl.title', 'VibeControl')} sub={$t('app.screens.VibeControl.sub', 'Every setting of yours, in one place')} />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, height: 46, borderRadius: radius.pill, paddingHorizontal: space.l, backgroundColor: c.surface, borderWidth: sky.glass ? 1 : 0, borderColor: c.line, marginBottom: space.md }}>
         <Icon name="search" size={18} color={c.inkSoft} />
         <TextInput value={q} onChangeText={setQ} placeholder={$t('app.screens.VibeControl.search', 'Search settings')} placeholderTextColor={c.inkSoft} autoCorrect={false}
           accessibilityLabel={$t('app.screens.VibeControl.search', 'Search settings')} keyboardAppearance={sky.mode === 'light' ? 'light' : 'dark'} style={[type.body, { flex: 1, color: c.ink }]} />
       </View>
       {!groups.length ? <Text style={[type.bodySm, { color: c.inkSoft }]}>{$t('app.screens.VibeControl.no_match', 'No setting matches.')}</Text> : null}
-      {groups.map(g => {
+      {groups.map((g, gi) => {
         const isOpen = !!q.trim() || open === g.key; const label = $t('app.screens.VibeControl.cat.' + g.key, CATEGORIES[g.n - 1][1]);
         return (
           <View key={g.key} style={{ borderBottomWidth: 1, borderBottomColor: c.line }}>
@@ -121,12 +152,12 @@ function SkySettings({ sky, groups, q, setQ, open, setOpen, navigation, onRefres
               style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 56 }}>
               <View style={{ width: 34, height: 34, borderRadius: radius.chip + 1, backgroundColor: c.surface2, alignItems: 'center', justifyContent: 'center' }}>
                 <Icon name={(CATEGORY_ICON[g.key] ?? 'gear') as any} size={17} color={c.accent} /></View>
-              <Text style={[type.bodySm, { flex: 1, color: c.ink }]}><Text style={[type.small, { color: c.inkSoft, fontWeight: '700' }]}>{g.n}. </Text>{label}</Text>
+              <Text style={[type.bodySm, { flex: 1, color: c.ink }]}><Text style={[type.small, { color: c.inkSoft, fontWeight: '700' }]}>{gi + 1}. </Text>{label}</Text>
               <Icon name="chevron" size={16} color={c.inkSoft} />
             </Pressable>
             {isOpen ? g.sections.map(sec => (
               <View key={sec.id} style={{ paddingLeft: 46, paddingBottom: space.sm }}>
-                <Text style={[type.tiny, { color: c.inkSoft, marginTop: space.xs }]}>{sec.name}</Text>
+                <Text style={[type.tiny, { color: c.inkSoft, marginTop: space.xs }]}>{PART(sec)}</Text>
                 {sec.settings.map(x => {
                   const to = x.may ? OPENS[x.change] : undefined; const v = shown(x.value);
                   return <Pressable key={x.id} disabled={!to} onPress={to ? () => navigation.navigate(to[0], to[1]) : undefined} accessibilityRole={to ? 'button' : undefined}
