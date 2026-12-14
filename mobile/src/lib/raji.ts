@@ -1,7 +1,7 @@
 // RAJI 1.0 (owner approved the preview, 13 Dec 2026): what POST /raji/ask answers and the small rules for showing it.
 // The server decides everything (refusals, fixed answers, help-page answers, the free model, the daily limit); the app only shows it.
 export type RajiCard = { id: string; name: string; line: string; googlePlay?: string; appStore?: string; comingSoon?: boolean };
-export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit' | 'needPoint' | 'places' | 'trip'; say: string; group?: string;
+export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit' | 'needPoint' | 'places' | 'trip' | 'make'; say: string; params?: any; group?: string;
   places?: RajiPlace[]; source?: string; total?: number | null; estimate?: boolean; items?: { place: string; area?: string; budget?: number | null; month?: string | null }[]; why?: string; fact?: string;
   cards?: RajiCard[]; sources?: { slug: string; title: string }[]; open?: string; left?: number | null };
 export type RajiPlace = { id: string; name: string; kind: string; hours?: string | null; phone?: string | null; lat: number; lng: number; km?: number };

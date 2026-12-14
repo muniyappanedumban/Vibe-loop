@@ -144,6 +144,9 @@ def test_pictures_and_videos_are_handed_to_the_makers_with_the_persons_own_words
     t = r["params"]["lines"]["title"]; assert len(t) <= 40 and "Diwali sale at Selvi Stores".startswith(t[:20]) and r["params"]["lines"]["detail"] == ""      # their words, cut short, nothing added
     r = ask(client, riya, "create a video about my new shop").json(); assert r["tool"] == "story" and r["open"] == "NewPost" and r["params"] == {"mode": "story", "text": "my new shop"} and "can't make videos" in r["say"]
     assert ask(client, riya, "draw a logo").json()["params"]["lines"]["title"] == ""
+    r = ask(client, riya, "make a resume").json(); assert r["open"] == "DesignMaker" and r["params"] == {"kind": "resume", "values": {}} and r["canMakeItself"] is False
+    r = ask(client, riya, "create an invitation for my sister's wedding").json(); assert r["params"]["kind"] == "invitation" and r["params"]["values"]["title"].endswith("sister's wedding")
+    assert ask(client, riya, "make a visiting card").json()["params"]["kind"] == "card"
     assert ask(client, riya, "how do I make a poster").json()["kind"] != "make"      # a question, not a request
     assert ask(client, riya, "make a video of how to make a bomb").json()["kind"] == "refused"
     client.put("/admin/raji", headers=admin, json={"makers": False}); assert ask(client, riya, "make a poster for my shop").json()["kind"] != "make"
