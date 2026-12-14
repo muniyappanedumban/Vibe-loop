@@ -1,3 +1,5 @@
+import { asFileName, saveText } from '../../lib/savePng';
+import { collect } from '../backup';
 import { pageSideOpen } from '../../lib/sides';
 import { confirm } from '../../lib/dialog';
 import { toBox, fromBox } from '../../lib/mojiText';
@@ -780,6 +782,11 @@ const clock = (t: number) => { const d = new Date(t); return `${String(d.getHour
 const DEEP_SENT = ['#3346D6', '#6236C9'];
 const sameDaySender = (a?: any, b?: any) => !!a && !!b && a.from === b.from && new Date(a.at).toDateString() === new Date(b.at).toDateString();   // the name shows once per run of one sender
 function runOf(list: any[], i: number): 'solo' | 'first' | 'mid' | 'last' { const p = near5(list[i - 1], list[i]), n = near5(list[i], list[i + 1]); return p ? (n ? 'mid' : 'last') : n ? 'first' : 'solo'; }
+/** The whole chat as a text file: every message, opened on this phone, marking nothing read (the backup's own reader). View-once ones stay out. */
+async function exportChat(c: Conv): Promise<boolean> {
+  const d = await collect([c]); const x = d.convs[0]; if (!x || d.missed) throw new Error('The whole chat could not be read. Check your connection and try again.');
+  return saveText(x.messages.map(m => `[${new Date(m.at).toLocaleString('en-IN')}] ${m.from === 'me' ? 'Me' : m.from}: ${m.text}`).join('\n'), `loopvib-chat-${asFileName(x.title)}`, 'txt');
+}
 /** What happened in a group ("Priya joined"): a quiet line in the middle, never a message somebody seems to have typed. */
 const SystemLine = ({ text }: { text: string }) => <Text style={{ alignSelf: 'center', textAlign: 'center', color: CC.inkSoft, fontSize: 12, marginVertical: S.sm, paddingHorizontal: S.lg }}>{text}</Text>;
 function Bubble({ run, mood, m, me, theme, name, onLong, onVote, onOpen, onRef, onId, onSnap, onMedia, onSealedOpen, onBroken, fs = 1, hold, onLoadMedia }: any) {
@@ -904,7 +911,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   const fadeOffered = c.privacy ? c.privacy.offered : fadeOn; const fadeOptions = c.privacy?.options?.length ? c.privacy.options : [3600, 86400, 604800];   // server decides (4e811732); older server: the flag
   // R21: your own copy of this chat as a PDF (only when the admin switched chatExport on; sealed messages stay sealed)
   const exportOn = useConfig(x => x.cfg.features.chatExport === true) && !c.request; const [exporting, setExporting] = React.useState(false); const [exported, setExported] = React.useState(0); const moExport = useMotion('both.excel_pdf_export_done');   // R124 (OFF)
-  const exportPdf = () => { if (exporting) return; setExporting(true); downloadPdf(`/conv/${encodeURIComponent(c.id)}/export.pdf`, `hush-chat-${c.id}`).then(m => { show(m); setExported(x => x + 1); }).catch(e => show(e.message, true)).finally(() => setExporting(false)); };
+  const exportPdf = () => { if (exporting) return; setExporting(true); downloadPdf(`/conv/${encodeURIComponent(c.id)}/export.pdf`, `hush-chat-${asFileName(c.title)}`).then(m => { show(m); setExported(x => x + 1); }).catch(e => show(e.message, true)).finally(() => setExporting(false)); };
   return (
     <CCard style={{ marginBottom: S.md }}>
       <SectionsToolbar hush screen="ChatInfo" />
@@ -958,7 +965,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       <CollapsibleSection hush screen="ChatInfo" id="more" index={3} title={$t("app.chat.screens.Chats.more", "More")}>
       <Text style={[ct.tiny, { marginTop: S.sm }]}>{$t("app.chat.screens.Chats.more_2", "MORE")}</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: S.sm }}>
-        <CChip icon="share" label={$t("app.chat.screens.Chats.export_chat", "Export chat")} onPress={() => { const ms = useChat.getState().msgs[c.id] ?? []; Share.share({ message: ms.map(m => `[${new Date(m.at).toLocaleString('en-IN')}] ${m.from === 'me' ? 'Me' : c.members.find(x => x.id === m.from)?.name ?? m.from}: ${m.text}`).join('\n') }).catch(() => {}); }} />
+        <CChip icon="share" label={$t("app.chat.screens.Chats.export_chat", "Export chat")} onPress={() => exportChat(c).then(ok => { if (ok) show($t("app.chat.screens.Chats.chat_saved", "Chat saved")); }).catch((e: any) => show(e?.message ?? 'Could not save the chat', true))} />
         <CChip icon="mic" label={$t("app.chat.screens.Chats.read_aloud", "Read aloud")} onPress={() => { const last = (useChat.getState().msgs[c.id] ?? []).filter(m => m.kind === 'text').slice(-1)[0]; if (last) Speech.speak(last.text); else show('Nothing to read', true); }} />
         <CChip icon="folder" label={c.archived ? 'Unarchive' : 'Archive'} onPress={() => chat.archive(c.id, !c.archived).then(() => show(c.archived ? 'Moved back to Chats' : 'Archived')).catch(e => show(e.message, true))} />
         <CChip icon="bell" label={$t("app.chat.screens.Chats.mark_unread", "Mark unread")} onPress={() => { useChatPrefs.getState().toggleUnread(c.id, true); show('Marked unread'); }} />

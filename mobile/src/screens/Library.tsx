@@ -1,10 +1,11 @@
+import { saveText } from '../lib/savePng';
 import { svgFace } from '../theme/skylineFonts';
 import { noGreen, skyHero, onSpark, skyTint } from '../theme/skylineTheme';
 import { liveSheet } from '../theme/liveSheet';
 import { t as $t } from '../lib/config';
 import { useSectionOn } from '../lib/useSection';
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Pressable, Share } from 'react-native';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Line, Text as SText, Path } from 'react-native-svg';
 import { C, PRISM, R, S, T } from '../theme/tokens';
@@ -127,7 +128,7 @@ export function Memory({ navigation }: any) {
         </Section> : null}
         <Btn kind="ghost" icon="download" title={$t("app.screens.Library.export_graph_backup_json", "Save a backup of your Brain Map")} style={{ marginTop: S.lg }} onPress={() => {
           const data = JSON.stringify({ insights: st.insights, neverIdeas: st.neverIdeas, loops: st.loops.map(l => ({ id: l.id, title: l.title, dna: realDna(l.dna) ? l.dna : undefined, score: loopScore(l) })) }, null, 2);
-          if (typeof document !== 'undefined') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'application/json' })); a.download = 'loopvib-memory.json'; a.click(); show('Backup downloaded'); } else Share.share({ message: data }).catch(() => {});
+          saveText(data, 'loopvib-memory', 'json').then(ok => { if (ok) show('Backup saved'); }).catch(() => show('Could not save the file', 'err'));
         }} />
       </Screen>
       {toast}
