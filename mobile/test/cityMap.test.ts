@@ -85,3 +85,10 @@ test('road alerts: a group of their own with a line that says the data is incomp
   const fs = await import('node:fs'); const scr = fs.readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
   assert.match(scr, /layer === nearLayer\('road'\) \? <Text[^]*road_note/); assert.doesNotMatch(scr, /live traffic|speed limit/i);
 });
+
+import { findable as vFindable, villageLine as vLine } from '../src/lib/cityMap.ts';
+test('find a town or village: 2 to 60 letters, and a line that leaves out what is missing', () => {
+  assert.equal(vFindable(' a '), false); assert.equal(vFindable('ab'), true); assert.equal(vFindable('x'.repeat(61)), false);
+  assert.equal(vLine({ name: 'A', district: 'Ernakulam', state: 'Kerala', pin: '682001', lat: 1, lng: 2 }), 'Ernakulam · Kerala · 682001');
+  assert.equal(vLine({ name: 'A', district: '', state: 'Kerala', pin: '682001', lat: 1, lng: 2 }), 'Kerala · 682001');
+});

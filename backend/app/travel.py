@@ -19,7 +19,7 @@ router = APIRouter(tags=["travel"])
 READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
-           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
@@ -28,8 +28,9 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelReviews": "Stars and a short review on a place, by LoopVib customers only (owner 13 Dec; none are copied from anywhere, so every place starts empty)",
          "travelRoadAlerts": "Road alerts on the map: speed cameras, speed breakers, toll gates, check posts and animal crossings from open map data (owner 13 Dec; only where the data has them, no live traffic)",
          "travelDriveAlerts": "Drive alerts: while the person keeps the Drive alerts page open, the phone says when a marked camera, breaker, toll or crossing is ahead and when they pass the speed they chose (owner 13 Dec; nothing is saved, no live traffic)",
+         "travelVillages": "Find a town or village on the map by name or PIN code, from India Post's open list of post offices the admin imported (owner 13 Dec; only places in that list, small hamlets may be missing)",
          "travelOfflineMap": "Save a city map on the phone (offline; only with a map background whose terms allow saving)"}
-MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts")
+MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages")
 NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
@@ -208,7 +209,7 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
             "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db),
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
             "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []), "reviews": may(db, u, "travelReviews", side),
-            "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side)}
+            "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side), "villages": may(db, u, "travelVillages", side)}
 
 # ---------- customer reviews of a place (owner 13 Dec 2026): the reviews table, type "place". One per person per place; staff hide them in Admin > Reviews. ----------
 class PlaceReviewIn(BaseModel): rating: int = Field(ge=1, le=5); text: str = Field(default="", max_length=500); side: Side = "glow"
@@ -273,6 +274,16 @@ def map_offline(area: str = Query(min_length=1, max_length=80), side: Side = "gl
     rows = db.execute(select(TravelPlace).where(TravelPlace.area == area, TravelPlace.kind != "area").order_by(TravelPlace.name).limit(500)).scalars().all()
     return {"area": area, "tiles": tiles, "mid": {"lat": round(float(mid[0]), 4), "lng": round(float(mid[1]), 4)}, "radiusKm": rules["radiusKm"], **pack,
             "places": [{"id": p.id, "name": p.name, "kind": p.kind, "lat": p.lat, "lng": p.lng} for p in rows]}
+
+@router.get("/travel/map/find")
+def map_find(q: str = Query(min_length=2, max_length=60), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A town or village by the start of its name, or by PIN code: India Post's open list (geo_india), only rows that have a point and are not demo rows.
+    Nothing about the person is used or kept. The point only moves the map; the app never shows it as numbers."""
+    _need(db, u, "travelMap", side); _need(db, u, "travelVillages", side)
+    from .geo_india import GeoPin, GeoDistrict, GeoState, PIN
+    q = " ".join(q.split()); base = select(GeoPin, GeoDistrict.name, GeoState.name).join(GeoDistrict, GeoDistrict.id == GeoPin.district_id, isouter=True).join(GeoState, GeoState.code == GeoPin.state_code, isouter=True).where(GeoPin.lat.is_not(None), GeoPin.demo.is_(False))
+    rows = db.execute((base.where(GeoPin.pin == q) if PIN.match(q) else base.where(func.lower(GeoPin.office).startswith(q.lower(), autoescape=True)).order_by(GeoPin.office)).limit(12)).all()
+    return {"found": [{"name": p.office, "district": d or "", "state": s or "", "pin": p.pin, "lat": p.lat, "lng": p.lng} for p, d, s in rows], "source": "India Post open data"}
 
 @router.get("/travel/map/places")
 def map_places(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), layer: str = Query("places", max_length=20), side: Side = "glow",

@@ -2,7 +2,7 @@
 // images: no map package, no key. Only places from the imported public list are pinned; never a person, never the phone's own position.
 import type { TravelItem } from './travel';
 
-export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean; reviews?: boolean; drive?: boolean; near?: { key: string; name: string }[] };
+export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean; reviews?: boolean; drive?: boolean; villages?: boolean; near?: { key: string; name: string }[] };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };
 export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
@@ -73,3 +73,9 @@ export const NEAR_ICON: Record<string, string> = { food: 'gift', shops: 'shop', 
 export type PlaceReview = { id: string; rating: number; text: string; author: { id: string; name: string } | null };
 export type PlaceReviewList = { avg: number | null; count: number; items: PlaceReview[]; mine: PlaceReview | null };
 export const starLine = (avg: number | null, count: number) => !count || avg == null ? 'No reviews yet. Be the first.' : `${avg.toFixed(1)} of 5 · ${count} ${count === 1 ? 'review' : 'reviews'} by LoopVib people`;
+
+// Find a town or village (server switch travelVillages, OFF): India Post's open list. The point only moves the map; it is never shown as numbers.
+export type Village = { name: string; district: string; state: string; pin: string; lat: number; lng: number };
+export const VILLAGE_ZOOM = 13;
+export const findable = (q: string) => { const n = q.trim().length; return n >= 2 && n <= 60; };
+export const villageLine = (v: Village) => [v.district, v.state, v.pin].filter(Boolean).join(' · ');

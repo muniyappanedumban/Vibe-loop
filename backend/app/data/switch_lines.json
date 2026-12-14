@@ -2233,6 +2233,10 @@
 "name": "Drive alerts",
 "line": "While its page is open, the phone tells the driver of a marked camera, breaker or toll ahead. Needs road alerts on the map."
 },
+"travelVillages": {
+"name": "Find a town or village",
+"line": "People find a town or village on the map by name or PIN code, from the post office list you imported."
+},
  "accountTypes": {
  "name": "Change account type",
  "line": "People can change to a professional or organisation account. Off: nobody can move up, and people who have one keep it."

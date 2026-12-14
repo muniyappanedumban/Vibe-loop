@@ -5,13 +5,13 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, Pressable, Text, View } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Header, LoadState, Screen, useToast } from '../components/UI';
+import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { PlaceReviews } from '../components/PlaceReviews';
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
-import { At, INDIA, LAYER_NAMES, MapInfo, NEAR_ICON, NEAR_ZOOM, nearLayer, SavedMap, TILE, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
+import { At, INDIA, LAYER_NAMES, MapInfo, NEAR_ICON, NEAR_ZOOM, nearLayer, SavedMap, TILE, Village, VILLAGE_ZOOM, findable, villageLine, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
 import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
 import { word } from './Travel';
 
@@ -35,6 +35,9 @@ export function CityMap({ route, navigation }: any) {
   useEffect(() => { if (open) load(); }, [open]);
   // Near me: asks the phone once, with the phone's own permission box, and only moves the map there. Nothing is sent but the map's middle, as for any place search.
   const [locating, setLocating] = useState(false);
+  const [vq, setVq] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
+  const findVillage = () => { if (!findable(vq) || finding) return; setFinding(true);
+    call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? 'Not found', 'err'); }).finally(() => setFinding(false)); };
   const toMe = async () => { setLocating(true);
     try { const Location = require('expo-location'); const perm = await Location.requestForegroundPermissionsAsync();
       if (!perm.granted) { show($t("app.screens.CityMap.no_perm", "Location is off for LoopVib. Drag the map to your area instead."), 'err'); return; }
@@ -67,6 +70,12 @@ export function CityMap({ route, navigation }: any) {
     {info ? <>
       {info.cities.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.sm }}>
         {layers.map(l => <Chip key={l} label={LAYER_NAMES[l] ?? l} icon={l === 'places' ? 'pin' : 'layers'} active={layer === l} onPress={() => { setLayer(l); setSel(null); }} />)}
+      </View> : null}
+      {info.villages && !off ? <View style={{ marginBottom: S.sm }}>
+        <Field placeholder={$t("app.screens.CityMap.find", "Town, village or PIN code")} value={vq} onChangeText={(v: string) => { setVq(v); setFound(null); }} onSubmitEditing={findVillage} returnKeyType="search" />
+        {findable(vq) && !found ? <Btn small kind="ghost" icon="search" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={finding ? '…' : $t("app.screens.CityMap.find_go", "Find")} disabled={finding} onPress={findVillage} /> : null}
+        {found ? found.length ? <Card style={{ paddingVertical: 4, marginTop: 6 }}>{found.map(v => <Row key={v.pin} icon="pin" title={v.name} sub={villageLine(v)} onPress={() => { setMid({ lat: v.lat, lng: v.lng }); setZ(VILLAGE_ZOOM); setFound(null); setVq(v.name); setSel(null); }} />)}</Card>
+          : <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.CityMap.find_none", "Not in the list. Try the PIN code, or drag the map there.")}</Text> : null}
       </View> : null}
       {info.near?.length && !off ? <View style={{ marginBottom: S.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}><Text style={[T.small, { flex: 1 }]}>{$t("app.screens.CityMap.near_me", "Near me")}</Text>

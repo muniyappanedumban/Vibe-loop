@@ -153,3 +153,23 @@ def test_drive_alerts_need_their_switch_and_road_alerts(client, riya, admin, on)
     assert sw("travelDriveAlerts", False) and client.get("/travel/map", headers=riya).json()["drive"] is False
     assert sw("travelDriveAlerts", True) and sw("travelRoadAlerts", False) and client.get("/travel/map", headers=riya).json()["drive"] is False
     assert sw("travelRoadAlerts", True) and client.get("/travel/map", headers=riya).json()["drive"] is True
+
+
+def test_find_a_village_by_name_or_pin_needs_its_switch(client, riya, admin, on):
+    from app import geo_india as G; from app.db import SessionLocal
+    sw = lambda k, v: client.put("/admin/travel/switch", headers=admin, json={"key": k, "on": v}).status_code == 200 and (cache.clear() or True)
+    with SessionLocal() as db:
+        G.ensure_seed(db)
+        for pin, office, demo, lat in (("682991", "Vypin Test Village", False, 10.05), ("682992", "Vypin Demo", True, 10.06), ("682993", "Vypin No Point", False, None)):
+            db.merge(G.GeoPin(pin=pin, state_code="KL", district_id="KL:none", office=office, demo=demo, lat=lat, lng=76.2 if lat else None))
+        db.commit()
+    try:
+        assert sw("travelVillages", False) and client.get("/travel/map", headers=riya).json()["villages"] is False
+        assert client.get("/travel/map/find?q=vypin", headers=riya).status_code == 403
+        assert sw("travelVillages", True) and client.get("/travel/map", headers=riya).json()["villages"] is True
+        got = client.get("/travel/map/find?q=vypin", headers=riya).json()
+        assert [x["name"] for x in got["found"]] == ["Vypin Test Village"] and got["found"][0]["state"] == "Kerala" and got["source"] == "India Post open data"
+        assert [x["pin"] for x in client.get("/travel/map/find?q=682991", headers=riya).json()["found"]] == ["682991"]
+        assert client.get("/travel/map/find?q=%25%25", headers=riya).json()["found"] == []          # the text is matched literally
+    finally:
+        with SessionLocal() as db: db.query(G.GeoPin).filter(G.GeoPin.pin.in_(["682991", "682992", "682993"])).delete(); db.commit()
