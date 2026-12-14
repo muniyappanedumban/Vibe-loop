@@ -14,10 +14,15 @@ export function readAssistant(j: unknown): Assistant {
 }
 export const same = (a: Assistant): boolean => a.name === BUILT.name && a.line === BUILT.line;
 const LINE = /your personal agent, 24\/7/gi;
-/** A text with the admin's name and line in place of today's. Pure. */
+const small = (s: string) => s[0].toLowerCase() + s.slice(1);
+/** A text with the admin's name and line in place of today's. Done twice it gives the same text, also when the new words
+ *  hold the old ones ("RAJI 2"): first back to today's word, then forward. Else the page would rewrite itself for ever. Pure. */
 export function renamed(text: string, a: Assistant): string {
   let t = text;
-  if (a.line !== BUILT.line) t = t.replace(LINE, m => (m[0] === 'y' ? a.line[0].toLowerCase() + a.line.slice(1) : a.line));
+  if (LINE.test(a.line)) t = t.split(a.line).join(BUILT.line).split(small(a.line)).join(small(BUILT.line));
+  LINE.lastIndex = 0;      // a /g pattern remembers where test() stopped
+  if (a.name !== BUILT.name && /\bRAJI\b/.test(a.name)) t = t.split(a.name).join(BUILT.name);
+  if (a.line !== BUILT.line) t = t.replace(LINE, m => (m[0] === 'y' ? small(a.line) : a.line));
   if (a.name !== BUILT.name) t = t.replace(/\bRAJI\b/g, () => a.name);
   return t;
 }

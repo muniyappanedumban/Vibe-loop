@@ -17,4 +17,8 @@ describe('the assistant\'s words from the admin', () => {
     expect(renamed('RAJIV and raji stay', a)).toBe('RAJIV and raji stay');
     expect(renamed('Ask RAJI anything', BUILT)).toBe('Ask RAJI anything');
   });
+  it('gives the same text the second time, also when the new words hold the old ones', () => {
+    const a = { name: 'RAJI 2', version: '2.0', line: 'Your personal agent, 24/7, in India' };
+    for (const x of ['Ask RAJI. Your personal agent, 24/7', 'RAJI — your personal agent, 24/7 | RAJI']) { const once = renamed(x, a); expect(once).toContain('RAJI 2'); expect(once).toContain('in India'); expect(renamed(once, a)).toBe(once); expect(renamed(renamed(once, a), a)).toBe(once); }
+  });
 });
