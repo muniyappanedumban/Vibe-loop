@@ -18,7 +18,6 @@ export const ON_AS_SHIPPED: readonly string[] = [
   'adworks.placeRadius',
   'adworks.team',
   'adworks.walletTopup',
-  'amoledTheme',
   'appLinks',
   'audioPosts',
   'blinkChains',
