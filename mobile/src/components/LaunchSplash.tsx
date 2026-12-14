@@ -1,6 +1,7 @@
 // EM-04-027 / EM-04-045 launch content: the admin-set splash for the side you're opening (theme.<module>.splash, checked
 // on the server by #360: text ≤ 60, image from /media or https, bg #hex). Shown while the app starts and for a moment
-// after; tap to skip. Without a splash it's the plain dark screen as before.
+// after; tap to skip. Without a splash it's the look's own background: a dark screen
+// between Android's white start window and a light home was a flash at every start (APK 219).
 import React from 'react';
 import { View, Text, Image, Pressable } from 'react-native';
 import { C } from '../theme/tokens';
@@ -14,7 +15,7 @@ export function splashFor(module: string) {
 }
 export function LaunchSplash({ module, onDone }: { module: string; onDone?: () => void }) {
   const s = splashFor(module);
-  const bg = s?.bg && HEX.test(s.bg) ? s.bg : C.ink;
+  const bg = s?.bg && HEX.test(s.bg) ? s.bg : s ? C.ink : C.bg;
   const img = s?.image ? (s.image.startsWith('/media/') ? useSession.getState().apiUrl + s.image : /^https:\/\//.test(s.image) ? s.image : null) : null;
   return (
     <Pressable onPress={onDone} disabled={!onDone} accessibilityLabel={s?.text || 'LoopVib is starting'} style={{ flex: 1, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', padding: 32 }}>

@@ -1,9 +1,10 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
 import { ROUTE_ALIAS } from '../lib/pushOpen';
+import { pageFor } from '../lib/pushOpen';
 import { sideOpen } from '../lib/sides';
 import { flash } from '../lib/flash';
 import { liveSheet } from '../theme/liveSheet';
-import { t as $t } from '../lib/config';
+import { navItems, t as $t } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
 import React, { useRef, useState } from 'react';
 import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
@@ -43,6 +44,8 @@ export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: s
   const root = m === 'chat' ? 'ChatMain' : 'Main'; const target = then ?? (require('../lib/config').feature('hopBack') && !spotHidden(vaultNow(), lastSpot[m], chatOfMessage) ? lastSpot[m] : undefined);
   // notices may name a tab of the module (Friends, Chats…) or an old route alias: tabs open inside the tab navigator, not as a stack screen
   const scr = target ? (ROUTE_ALIAS[target.screen] ?? target.screen) : null;
+  const page = scr && m === 'chat' ? pageFor(scr, navItems(useConfig.getState().cfg, 'chat').map(i => i.key)) : null;
+  if (page) return nav.reset({ index: 1, routes: [{ name: root }, { name: page, params: target?.params }] });
   if (target && scr && TAB_NAMES.has(scr)) return nav.reset({ index: 0, routes: [{ name: root, params: { screen: scr, params: target.params } }] });
   nav.reset({ index: target ? 1 : 0, routes: target ? [{ name: root }, { name: scr!, params: target.params }] : [{ name: root }] });
 }
