@@ -174,7 +174,7 @@ class AddIn(BaseModel): ids: list[str] = Field(min_length=1, max_length=256)
 
 @router.post("/conv/{cid}/members")
 def add_members(cid: str, b: AddIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = group(db, cid, u); g = settings(c)
+    c = group(db, cid, u)
     if closed(c): raise HTTPException(409, "This group has been wrapped up")
     if not can_add(db, c, u.id): need_admin(c, u)
     ids = [i for i in dict.fromkeys(b.ids) if i not in c.members and len(i) <= 40]
