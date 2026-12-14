@@ -14,7 +14,7 @@ import { adButton } from '../lib/adButton';
 import { sendReport, reportWords, ReportState } from '../lib/report';
 import { useFocus } from '../lib/focusView';
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, Image, Linking, StyleSheet, Platform, AppState, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, Image, Linking, StyleSheet, Platform, AppState, Dimensions, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { AdEvent, AdSeen, onScreen, seenOf } from '../lib/adSeen';
 import { VideoClip } from './VideoClip';
@@ -37,7 +37,9 @@ import { MomentArt } from './MomentArt';
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
 export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'blinks' | HushPlace;
 const isHush = (p: Place) => p.startsWith('hush_');
-type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string };
+type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string; /** plain sentences for this viewer, from the server */ why?: string[] };
+/** The kind of device, for ads made for one kind (contract v1 §5). A size, nothing that names the phone. */
+const adForm = () => { const { width, height } = Dimensions.get('window'); return Platform.OS === 'web' && width >= 1024 ? 'computer' : Math.min(width, height) >= 600 ? 'tablet' : 'mobile'; };
 const SESSION = Math.random().toString(36).slice(2, 14);
 const HIDDEN_KEY = 'vibeloop-hidden-ads';
 let hidden: Set<string> | null = null;
@@ -60,7 +62,7 @@ export function useAd(place: Place) {
   useEffect(() => {
     if (!on || (mod === 'chat') !== isHush(place) || !online()) { setAd(null); return; }   // each side only asks for its own places
     let alive = true;
-    Promise.all([adAreaQuery(place, Platform.OS).then(q => call<any>('GET', `/ads/slot?place=${place}${q}`)), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
+    Promise.all([adAreaQuery(place, Platform.OS).then(q => call<any>('GET', `/ads/slot?place=${place}${q}${(useConfig.getState().cfg.features as any).adsDevice === true ? `&form=${adForm()}` : ''}`)), loadHidden()]).then(([r]) => { const a: Ad | null = r?.ad ?? null; if (alive) setAd(a && !hidden!.has(a.campaignId ?? a.id ?? '') ? a : null); }).catch(() => alive && setAd(null));
     return () => { alive = false; };
   }, [on, mod, place, again]);
   return (mod === 'chat') !== isHush(place) ? null : ad;
@@ -123,7 +125,7 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
   const own = useState<'menu' | 'why' | null>(null); const [open, setOpen] = state ?? own; const [why, setWhy] = useState<string | null>(null); const [reported, setReported] = useState<ReportState>('idle'); const [no, setNo] = useState<string | null>(null);
   const K = pal ?? C;   // Hush rows pass the Hush palette
   const fg = dark ? '#fff' : K.ink; const soft = dark ? 'rgba(255,255,255,.8)' : K.inkSoft;
-  const showWhy = () => { setOpen('why'); call<any>('GET', '/me/ad-preferences').then(p => setWhy(`${p.personalized ? 'Matched to the interests you picked.' : 'Not personalised — shown because of where it appears.'} It's a ${place === 'feed' ? 'feed' : place} placement paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}`)).catch(() => setWhy(`Paid for by ${ad.sponsor || 'an advertiser'}. Sponsored posts never use your messages or anything private.`)); };
+  const showWhy = () => { setOpen('why'); call<any>('GET', '/me/ad-preferences').then(p => setWhy(`${p.personalized ? 'Matched to the interests you picked.' : 'Not personalised — shown because of where it appears.'} It's a ${place === 'feed' ? 'feed' : place} placement paid for by ${ad.sponsor || 'an advertiser'}.${(ad.why ?? []).map(w => ` ${w}`).join('')} ${p.explain}`)).catch(() => setWhy(`Paid for by ${ad.sponsor || 'an advertiser'}. Sponsored posts never use your messages or anything private.`)); };
   const hide = async () => { const h = await loadHidden(); h.add(ad.campaignId ?? ad.id ?? ''); AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...h].slice(-500))).catch(() => {}); if (ad.campaignId) call('POST', `/ads/${ad.campaignId}/hide`).catch(() => {}); onHide(); };
   const report = () => { setNo(null); sendReport(call, `ad:${ad.campaignId ?? ad.id}`, 'Reported from a sponsored post', setReported, setNo); };
   const trigger = <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.components.Sponsored.ad_options", "Ad options")}><Icon name="more" size={20} color={soft} /></Pressable>;

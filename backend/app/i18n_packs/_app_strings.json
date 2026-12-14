@@ -9363,5 +9363,15 @@
   "app.ads.shopAd.hold_now": "Hold now",
   "app.ads.shopAd.leave": "Leave it as it is",
   "app.ads.shopAd.hold": "Hold",
-  "app.ads.shopAd.run": "Run again"
+  "app.ads.shopAd.run": "Run again",
+  "app.components.AdsAbout.woman": "Woman",
+  "app.components.AdsAbout.man": "Man",
+  "app.components.AdsAbout.other": "Another",
+  "app.components.AdsAbout.unsaid": "Rather not say",
+  "app.components.AdsAbout.q": "Woman or man?",
+  "app.components.AdsAbout.sub": "Optional. It helps ads fit you. Nobody sees it, and it is not on your profile.",
+  "app.components.AdsAbout.read": "Languages I read",
+  "app.components.AdsAbout.read_sub": "Optional. Ads can come in these languages.",
+  "app.components.AdsAbout.not_saved": "Not saved. Try again.",
+  "app.components.AdsAbout.once": "Optional, and we ask only once. It helps ads fit you. Nobody sees it. You can change it in Ad preferences."
 }

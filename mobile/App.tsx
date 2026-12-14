@@ -48,6 +48,7 @@ import { gate } from './src/components/Gate';
 import { HushLock } from './src/components/HushLock';
 import { startFocusRing } from './src/lib/focusRing';
 import { ConsentGate } from './src/components/ConsentGate';
+import { AdsAboutHost } from './src/components/AdsAbout';   // small-shop ads, OFF
 import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
@@ -360,6 +361,7 @@ export default function App() {
       </AppErrorBoundary>
       <ConsentGate />
       <LocationConsentHost />
+      <AdsAboutHost />
       <WellbeingNudge />
       <KindNudge /><LowBatteryHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />

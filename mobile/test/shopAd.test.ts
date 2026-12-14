@@ -40,3 +40,8 @@ test('hold and run again take the place of pause and resume, never stand beside 
   const b = readFileSync('src/screens/Business.tsx', 'utf8'), d = readFileSync('src/ads/readScreens.tsx', 'utf8');
   assert.match(b, /!run && \['approved', 'active'\]/); assert.match(b, /!run && c\.status === 'paused'/); assert.match(d, /!hold \|\| \(a !== 'pause' && a !== 'resume'\)/);
 });
+test('the question about woman or man: once, never in Hush, closing it is an answer; the device kind goes only while that part is on', () => {
+  const a = readFileSync('src/components/AdsAbout.tsx', 'utf8'), s = readFileSync('src/components/Sponsored.tsx', 'utf8'), p = readFileSync('src/screens/AdPreferences.tsx', 'utf8');
+  assert.match(a, /onRequestClose=\{\(\) => say\('unsaid'\)\}/); assert.match(a, /side !== 'social'\) return null/); assert.match(a, /!r\?\.ask/); assert.match(a, /askedToday\(\)/);
+  assert.match(s, /adsDevice === true \? `&form=/); assert.match(p, /<AdsAboutCard/); assert.match(p, /<LocationChoiceCard/);
+});

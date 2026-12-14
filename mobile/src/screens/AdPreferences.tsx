@@ -8,6 +8,8 @@ import { saver } from '../lib/saver';
 import { View, Text } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Toggle, LoadError, useToast } from '../components/UI';
+import { AdsAboutCard } from '../components/AdsAbout';
+import { LocationChoiceCard } from '../components/LocationConsentHost';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 
@@ -28,6 +30,8 @@ export function AdPreferences() {
             right={<Toggle value={p.personalized && p.canPersonalize} onChange={set} label={$t("app.screens.AdPreferences.personalised_ads", "Personalised ads")} />} />
           <Text style={[T.small, { marginTop: 8 }]}>{p.explain}</Text>
         </Card>
+        <AdsAboutCard fail={m => show(m, 'err')} />
+        <View style={{ marginTop: S.md }}><LocationChoiceCard /></View>
         <Card style={{ marginTop: S.md }}>
           <Row icon="close" title={$t("app.screens.AdPreferences.hide_an_ad", "Hide an ad")} sub={$t("app.screens.AdPreferences.tap_on_any_sponsored_post_hide_this_ad", "Tap ••• on any sponsored post → Hide this ad")} />
           <Row icon="flag" title={$t("app.screens.AdPreferences.report_an_ad", "Report an ad")} sub={$t("app.screens.AdPreferences.tap_report_ad_our_team_reviews_every_rep", "Tap ••• → Report ad. Our team reviews every report.")} />
