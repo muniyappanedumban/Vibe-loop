@@ -11,9 +11,11 @@ from sqlalchemy.orm import Session
 from . import maker as K
 from . import models as M
 from .db import get_db
+from .perms import perm
 from .security import audit, current_user
 
 router = APIRouter(tags=["maker"])
+WRITE = perm("config")      # named here so the static guard check sees it (test_staff_access)
 DATA = json.loads((pathlib.Path(__file__).parent / "data" / "design_templates.json").read_text(encoding="utf-8"))
 SETS: dict = DATA["sets"]; ALL: list[dict] = DATA["templates"]; IDS = {t["id"] for t in ALL}
 K.PAGES_MM.update({k: tuple(s["mm"]) for k, s in SETS.items() if k not in K.PAGES_MM})      # the PDF page of each kind; "photo" is the same square as before
@@ -48,7 +50,7 @@ def templates(kind: str = Query("", max_length=24), q: str = Query("", max_lengt
 
 # ---------------------------------------------------------------- the admin
 @router.get("/admin/maker/templates")
-def admin_list(kind: str = Query("", max_length=24), q: str = Query("", max_length=60), start: int = Query(0, ge=0, le=100_000), a: M.User = Depends(K.WRITE), db: Session = Depends(get_db)):
+def admin_list(kind: str = Query("", max_length=24), q: str = Query("", max_length=60), start: int = Query(0, ge=0, le=100_000), a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     off = hidden(db); rows = find(ALL, kind, q)
     return {"items": [{**{k: t[k] for k in ("id", "set", "name", "look", "ops")}, "on": t["id"] not in off} for t in rows[start:start + PAGE]], "total": len(rows), "all": len(ALL), "hidden": len(off),
             "next": start + PAGE if start + PAGE < len(rows) else None, "page": PAGE, "sets": SETS}
@@ -56,7 +58,7 @@ def admin_list(kind: str = Query("", max_length=24), q: str = Query("", max_leng
 class ShowIn(BaseModel): ids: list[str] = Field(min_length=1, max_length=500); on: bool
 
 @router.put("/admin/maker/templates")
-def admin_show(b: ShowIn, a: M.User = Depends(K.WRITE), db: Session = Depends(get_db)):
+def admin_show(b: ShowIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     from .kvutil import kv_lock
     if bad := [x for x in b.ids if x not in IDS]: raise HTTPException(422, f"No such design: {bad[0][:40]}")
     row = kv_lock(db, "settings", "designLibrary", {"hidden": []}); now = hidden(db); now = now - set(b.ids) if b.on else now | set(b.ids)

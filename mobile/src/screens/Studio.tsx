@@ -100,13 +100,15 @@ async function upload(localUri: string, mime = 'image/jpeg', onProgress?: (p: nu
   catch (e: any) { if (e instanceof ApiError && e.status === 0) throw new Error('Network offline'); throw e; }
 }
 
+// A look changes the colours (and may shorten the clip, as its line says), never the speed: "Slow reveal" used to post people's videos at half
+// speed (owner, 15 Dec 2026). Speed is only what the person taps under Speed.
 const LOOKS = [
-  { key: 'slowreveal', name: 'Slow reveal', lens: 'cinematic', speed: 0.5, maxSec: 10, hint: 'half speed, first 10 s, teal-orange grade' },
-  { key: 'quickcut', name: 'Quick cut', lens: 'none', speed: 1.5, maxSec: 15, hint: '1.5× speed, 15 s hook' },
-  { key: 'goldenhour', name: 'Golden hour', lens: 'warm', speed: 1, maxSec: 0, hint: 'warm sunset grade' },
-  { key: 'nightdrive', name: 'Night drive', lens: 'midnight', speed: 1, maxSec: 0, hint: 'deep night grade' },
-  { key: 'oldreel', name: 'Old reel', lens: 'vintage', speed: 1, maxSec: 0, hint: 'faded film grade' },
-  { key: 'festreel', name: 'Festival reel', lens: 'festival', speed: 1.5, maxSec: 15, hint: 'festive glow, 1.5×, 15 s' },
+  { key: 'slowreveal', name: 'Slow reveal', lens: 'cinematic', maxSec: 10, hint: 'first 10 s, teal-orange grade' },
+  { key: 'quickcut', name: 'Quick cut', lens: 'none', maxSec: 15, hint: 'first 15 s' },
+  { key: 'goldenhour', name: 'Golden hour', lens: 'warm', maxSec: 0, hint: 'warm sunset grade' },
+  { key: 'nightdrive', name: 'Night drive', lens: 'midnight', maxSec: 0, hint: 'deep night grade' },
+  { key: 'oldreel', name: 'Old reel', lens: 'vintage', maxSec: 0, hint: 'faded film grade' },
+  { key: 'festreel', name: 'Festival reel', lens: 'festival', maxSec: 15, hint: 'festive glow, first 15 s' },
 ];
 export function NewPost({ navigation, route }: any) {
   const [tAspect, setTAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16' | null>(null);  // #366 text-post crop preset
@@ -225,15 +227,14 @@ export function NewPost({ navigation, route }: any) {
 
   // A cinema look, and a campaign's saved style (StyleLocks, features.creatorTools OFF)
   const looksNow = LOOKS.filter(lk => lk.lens === 'none' || lenses.some(l => l.key === lk.lens)); const [styleColor, setStyleColor] = useState('');
-  const takeLook = (lk: typeof LOOKS[number]) => { const d = local?.duration || 15; setLook(lk.key); setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, speed: lk.speed, trimStart: 0, trimEnd: lk.maxSec ? Math.min(d, lk.maxSec) : d })); };
+  const takeLook = (lk: typeof LOOKS[number]) => { const d = local?.duration || 15; setLook(lk.key); setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, trimStart: 0, trimEnd: lk.maxSec ? Math.min(d, lk.maxSec) : d })); };
   const styleNow: Lock = { lens, look: local?.kind === 'video' ? look ?? '' : '', font: capStyle ?? '', color: layers.find(l => l.kind === 'text')?.color ?? styleColor };
   const takeStyle = (l: Lock) => {
     const u = usable(l, { lenses: lenses.filter(x => offeredFor(x.key, local?.kind)).map(x => x.key), looks: local?.kind === 'video' ? looksNow.map(x => x.key) : [], fonts: ['pop', 'clean', 'neon'] });
     const lk = looksNow.find(x => x.key === u.look);
-    // The person's own trim stays; a look with a longest length only shortens it. Without a look, the speed the last look set goes too.
-    const was = LOOKS.find(x => x.key === look); setLook(lk?.key ?? null);
-    if (lk) { setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, speed: lk.speed, trimEnd: lk.maxSec ? Math.min(v.trimEnd || local?.duration || lk.maxSec, v.trimStart + lk.maxSec) : v.trimEnd })); }
-    else if (was) setVEdit(v => (v.speed === was.speed ? { ...v, speed: 1 } : v));
+    // The person's own trim stays; a look with a longest length only shortens it. The speed is theirs too.
+    setLook(lk?.key ?? null);
+    if (lk) { setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, trimEnd: lk.maxSec ? Math.min(v.trimEnd || local?.duration || lk.maxSec, v.trimStart + lk.maxSec) : v.trimEnd })); }
     if (u.lens) { setLens(u.lens); setPower(1); }
     if (u.font) { const style = u.font as Caption['style']; setCapStyle(style); setVEdit(v => ({ ...v, captions: v.captions.map(c => ({ ...c, style })) })); }
     if (u.color) { const color = u.color; setStyleColor(color); setCapColor(color); setLayers(a => a.map(x => (x.kind === 'text' ? { ...x, color } : x))); }
