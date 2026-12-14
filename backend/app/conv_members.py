@@ -61,13 +61,19 @@ def is_member(db: Session, c: M.Conv, u: M.User) -> bool:
 
 
 @router.get("/conv/{cid}/members")
-def members(cid: str, after: str = Query("", max_length=40), limit: int = Query(200, ge=1, le=500), cards: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def members(cid: str, after: str = Query("", max_length=40), limit: int = Query(200, ge=1, le=500), cards: bool = False, ids: str = Query("", max_length=4200), q: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """A chat's members, by id, a page at a time (for groups too big to send whole). Only with membersTable on.
-    ?cards=1 adds `users`: the same name cards as in a chat's `members`."""
+    ?cards=1 adds `users`: the same name cards as in a chat's `members`.
+    ?ids=a,b (up to 100): only these, if they are in the chat (names of who wrote). ?q= : members whose name or @ID has these words."""
     if not table_on(db, u): raise HTTPException(403, "Not enabled")
     from .routes_chat import get_conv
     c = get_conv(db, cid, u)
-    ids = list(db.scalars(select(ConvMember.user_id).where(ConvMember.conv_id == c.id, ConvMember.user_id > after).order_by(ConvMember.user_id).limit(limit + 1)))
+    rows = select(ConvMember.user_id).where(ConvMember.conv_id == c.id, ConvMember.user_id > after)
+    if ids: rows = rows.where(ConvMember.user_id.in_([i for i in ids.split(",") if i][:100]))
+    if w := q.strip().lstrip("@"):
+        like = "%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+        rows = rows.join(M.User, M.User.id == ConvMember.user_id).where(M.User.name.ilike(like, escape="\\") | M.User.handle.ilike(like, escape="\\"))
+    ids = list(db.scalars(rows.order_by(ConvMember.user_id).limit(limit + 1)))
     more = len(ids) > limit; ids = ids[:limit]; nxt = ids[-1] if more else None
     from .leaving import gone_for
     users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}

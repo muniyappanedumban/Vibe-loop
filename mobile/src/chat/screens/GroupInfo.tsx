@@ -15,7 +15,8 @@ import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggleRow, CAvatar
 import { CC } from '../theme';
 import { useConfig } from '../../lib/config';
 import { CATEGORIES, catLabel, publicGroupsOn, LABEL_GROUP } from '../../lib/publicGroups';
-import { call, online } from '../../lib/api';
+import { call, online, useSession } from '../../lib/api';
+import { MEMBER_PAGE, joined, memberPage, memberTotal, memberWords, partOfMembers } from '../groupMembers';
 import { Ev } from '../../lib/motionEvent';
 import { chat } from '../useChat';
 import { CollapsibleSection, SectionsToolbar } from '../../components/Collapsible';
@@ -25,7 +26,7 @@ import { GroupPermsCard } from '../GroupPerms';
 import { outsiderRows } from '../../lib/roomOutsiders';
 
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
-type G = { id: string; title: string; members: Member[]; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
+type G = { id: string; title: string; members: Member[]; memberCount?: number; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
   onlyAdminsPost: boolean; onlyAdminsMedia?: boolean; approval: boolean; slowModeSec?: number; openReports?: number; rules?: string; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean; historyDays?: number; visibility?: 'private' | 'public'; category?: string | null; ownerOffer?: OwnerOffer;
   canPost?: boolean; canAdd?: boolean; viewOnce?: boolean; posters?: string[]; adders?: string[] };
 
@@ -40,8 +41,17 @@ function GroupInfoScreen({ navigation, route }: any) {
   const given = React.useRef<G | null>(null);   // what the boxes were last filled with
   const [title, setTitle] = useState(''); const [purpose, setPurpose] = useState(''); const [rules, setRules] = useState(''); const [towns, setTowns] = useState<{ id: string; name: string; role?: string }[]>([]);
   const load = () => { if (!online()) { setErr('Group info needs a connection.'); return; } setErr(null);
-    call<G>('GET', `/conv/${id}/group`).then(x => { setG(x); const was = given.current; given.current = x;
+    call<G>('GET', `/conv/${id}/group?memberLimit=${MEMBER_PAGE}`).then(x => { setG(x); const was = given.current; given.current = x;
       setTitle(t => keepTyped(t, was?.title, x.title)); setPurpose(t => keepTyped(t, was?.purpose, x.purpose)); setRules(t => keepTyped(t, was ? was.rules ?? '' : undefined, x.rules ?? '')); }).catch(e => setErr(e.message)); };
+  // R164: the other members of a big group, a page at a time or by name. They stay in `extra`, so the parts below (rooms, roles, hand over) can pick them too.
+  const [extra, setExtra] = useState<Member[]>([]); const [find, setFind] = useState(''); const [seeking, setSeeking] = useState(false); const after = React.useRef(''); const me = useSession(s => s.activeId);
+  useEffect(() => { setExtra([]); after.current = ''; }, [id]);
+  const nextPeople = async () => { if (!g || seeking) return; setSeeking(true); const known = [...g.members, ...extra]; let all = known;
+    try { while (all.length === known.length) { const p = await memberPage(id, after.current); all = joined(all, (p.users ?? []) as Member[], me); if (!p.next) { after.current = ''; break; } after.current = p.next; } setExtra(all.slice(g.members.length)); }
+    catch (e: any) { show(e.message, true); } finally { setSeeking(false); } };
+  useEffect(() => { const q = find.trim(); if (!q || !g || !partOfMembers(g)) return; let live = true; setSeeking(true);
+    const t = setTimeout(() => memberPage(id, '', q).then(p => { if (live) setExtra(x => joined(x, (p.users ?? []) as Member[], me)); }).catch(e => live && show(e.message, true)).finally(() => live && setSeeking(false)), 300);
+    return () => { live = false; clearTimeout(t); setSeeking(false); }; }, [find]);
   usePulled(() => load());
   useEffect(load, [id]);
   useEffect(() => { if (g && g.myRole !== 'member') call<any[]>('GET', '/towns').then(xs => setTowns(xs.filter(t => ['owner', 'admin'].includes(t.myRole ?? t.role)))).catch(() => {}); }, [g?.myRole]);
@@ -51,10 +61,13 @@ function GroupInfoScreen({ navigation, route }: any) {
   if (!g) return <CScreen><CHeader title={$t("app.chat.screens.GroupInfo.group_info", "Group info")} /><Text style={ct.small}>{$t("app.chat.screens.GroupInfo.loading", "Loading…")}</Text></CScreen>;
   const admin = g.myRole !== 'member'; const owner = g.myRole === 'owner';
   const label = (uid: string) => ({ owner: 'Owner', admin: 'Admin' } as any)[g.roles[uid]] ?? '';
+  const total = memberTotal(g), part = partOfMembers(g), people = part ? joined(g.members, extra, me) : g.members;   // a big group (R164): its first members, then those asked for below
+  const plain = people.filter(m => (g.roles[m.id] ?? 'member') === 'member'), hits = find.trim().toLowerCase().replace(/^@/, '');
+  const listed = part && hits ? people.filter(m => `${m.name} ${m.handle}`.toLowerCase().includes(hits)) : people;
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={g.title} sub={`${g.members.length + 1} members · you're ${g.myRole}`} />
-      <OfferCard offer={g.ownerOffer} owner={owner} members={g.members} act={actOwner} busy={busy} />
+      <CHeader title={g.title} sub={`${memberWords(total)} · you're ${g.myRole}`} />
+      <OfferCard offer={g.ownerOffer} owner={owner} members={people} act={actOwner} busy={busy} />
       <SectionsToolbar hush screen="GroupInfo" />
       <CollapsibleSection hush screen="GroupInfo" id="about" index={1} title={$t("app.chat.screens.GroupInfo.about_the_group", "About the group")}>
       {admin ? <CCard style={{ marginBottom: 10 }}>
@@ -83,16 +96,19 @@ function GroupInfoScreen({ navigation, route }: any) {
       {admin && g.visibility === 'public' ? <GroupBans cid={id} /> : null}
       {admin ? <GroupReports id={id} count={g.openReports ?? 0} /> : null}
       </CollapsibleSection>
-      <CollapsibleSection hush screen="GroupInfo" id="members" index={0} title={$t("app.chat.screens.GroupInfo.members", "Members")} summary={g.members.length + 1}>
+      <CollapsibleSection hush screen="GroupInfo" id="members" index={0} title={$t("app.chat.screens.GroupInfo.members", "Members")} summary={total}>
       <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.members", "Members")}</Text>
         {(g.canAdd ?? (admin || !g.approval)) ? <CBtn small kind="ghost" icon="plus" title={$t("app.chat.screens.GroupInfo.add_people", "Add people")} onPress={() => navigation.navigate('NewChat', { addTo: id })} /> : null}
-        {g.members.map(m => { const r = g.roles[m.id]; return (
+        {part ? <CInput label={$t('app.chat.screens.GroupInfo.find_member', 'Find somebody in this group')} value={find} onChangeText={setFind} maxLength={40} /> : null}
+        {listed.map(m => { const r = g.roles[m.id] ?? 'member'; return (
           <CRow key={m.id} title={m.name} sub={[`@${m.handle.replace(/^@/, '')}`, label(m.id)].filter(Boolean).join(' · ')} right={
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', maxWidth: '60%', gap: 6 }}>
               {owner ? <CBtn small kind="ghost" title={r === 'admin' ? 'Remove admin' : 'Make admin'} onPress={() => act(() => call('PUT', `/conv/${id}/admins/${m.id}`, { admin: r !== 'admin' }))} /> : null}
               {admin && r !== 'owner' && (owner || r !== 'admin') ? <><CBtn small kind="coral" title={$t("app.chat.screens.GroupInfo.remove", "Remove")} onPress={() => act(() => call('DELETE', `/conv/${id}/members/${m.id}`), 'Removed')} />{g.visibility === 'public' ? <CBtn small kind="coral" title={$t("app.chat.screens.GroupInfo.ban", "Ban")} onPress={() => act(() => call('PUT', `/conv/${id}/bans/${m.id}`, { reason: 'admin' }), 'Banned · they can’t come back')} /> : null}</> : null}
             </View>} />); })}
+        {part && hits && !listed.length && !seeking ? <Text style={ct.small}>{$t('app.chat.screens.GroupInfo.nobody_found', 'Nobody in this group by that name')}</Text> : null}
+        {part && !hits && people.length + 1 < total ? <CBtn small kind="ghost" title={seeking ? $t('app.chat.screens.GroupInfo.loading', 'Loading…') : $t('app.chat.screens.GroupInfo.show_more_people', 'Show more people')} disabled={seeking} onPress={nextPeople} /> : null}
       </CCard>
       </CollapsibleSection>
       <CollapsibleSection hush screen="GroupInfo" id="invite" index={2} title={$t("app.chat.screens.GroupInfo.invite", "Invite")}>
@@ -100,12 +116,12 @@ function GroupInfoScreen({ navigation, route }: any) {
       {admin ? <AdmissionCodePanel cid={id} /> : null}
       </CollapsibleSection>
       <CollapsibleSection hush screen="GroupInfo" id="rooms" index={3} title={$t("app.chat.screens.GroupInfo.rooms_plans", "Rooms & plans")}>
-      {!(g as any).parent ? <RoomsPanel cid={id} members={g.members} admin={admin} navigation={navigation} /> : null}
+      {!(g as any).parent ? <RoomsPanel cid={id} members={people} admin={admin} navigation={navigation} /> : null}
       <CCard style={{ marginBottom: 10 }}><CRow icon="clock" title={$t("app.chat.screens.GroupInfo.plans_events", "Plans & events")} sub={$t("app.chat.screens.GroupInfo.make_a_plan_everyone_answers_yes_maybe_n", "Make a plan, everyone answers Yes / Maybe / No")} onPress={() => navigation.navigate('PlanBoard', { convId: id })} /></CCard>
-      <GroupExtrasCard cid={id} members={g.members.filter(m => g.roles[m.id] === 'member')} admin={admin} show={show} />
+      <GroupExtrasCard cid={id} members={plain} admin={admin} show={show} />
       <TopicsCard cid={id} admin={admin} show={show} open={tp => navigation.navigate('GroupThread', { convId: id, topic: tp, title: g.title })} />
       <VoiceRoomCard cid={id} admin={admin} show={show} join={callId => navigation.navigate('GroupCall', { convId: id, callId, media: 'audio', title: g.title })} />
-      <RolesCard cid={id} admin={admin} members={g.members.filter(m => g.roles[m.id] === 'member')} show={show} />
+      <RolesCard cid={id} admin={admin} members={plain} show={show} />
       <AutomodCard cid={id} admin={admin} show={show} />
       <BotsCard cid={id} admin={admin} show={show} />
       <BoostNicknameCard cid={id} show={show} />
@@ -128,7 +144,7 @@ function GroupInfoScreen({ navigation, route }: any) {
       </CCard> : null}
       {owner && g.members.length ? <CCard style={{ marginBottom: 10 }}>
         <Text style={[ct.h3, { marginBottom: 6 }]}>{$t("app.chat.screens.GroupInfo.hand_over_the_group", "Hand over the group")}</Text>
-        <HandOver members={g.members} act={actOwner} busy={busy} />
+        <HandOver members={people} act={actOwner} busy={busy} />
       </CCard> : null}
       {g.closed ? <CCard style={{ marginBottom: 10 }}><Text style={ct.h3}>{$t("app.chat.screens.GroupInfo.wrapped_up", "Wrapped up")}</Text><Text style={ct.small}>{g.historyDays ? `${$t("app.chat.screens.GroupInfo.no_new", "No new messages or members.")} ${$t("app.chat.screens.GroupInfo.history_days", "Its messages can be deleted {n} days after the end.").replace('{n}', String(g.historyDays))}` : $t("app.chat.screens.GroupInfo.no_new_messages_or_members_the_history_s", "No new messages or members. The history stays readable.")}</Text>
         {owner ? <CBtn small kind="ghost" title={$t("app.chat.screens.GroupInfo.reopen", "Reopen")} onPress={() => act(() => call('POST', `/conv/${id}/reopen`), 'Reopened')} /> : null}</CCard>

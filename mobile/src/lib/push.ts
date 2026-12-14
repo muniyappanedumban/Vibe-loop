@@ -27,6 +27,8 @@ async function mayAsk(): Promise<boolean> {
   const p = await Notifications.getPermissionsAsync(); if (p.granted) return true;
   const g = require('./guard'); const at = g.useRoute.getState().name;
   if (!p.canAskAgain || g.quiet() || at === 'GetStarted' || await AsyncStorage.getItem(ASKED)) return false;
+  // Terms first: never over the Terms page, nor before we know whether it is still to come (14 Dec, first sign-up: this card lay on top of it). Asked the next time the app is opened.
+  const terms = require('./consents').useConsents.getState(); const read = terms.c ?? await terms.load(); if (!read || read.needsConsent.length || g.useRoute.getState().overlay) return false;
   if (await askedToday()) return false;      // one question a day: the place question came first, this one waits
   pushAnswered(); await markAsked();
   return confirm({ title: $t('app.lib.push.why_title', 'Get told when it matters?'), message: $t('app.lib.push.why', 'Messages and calls from people you know, replies to your Drops, and sign-in alerts. You choose each type in Settings.'), ok: $t('app.lib.push.allow', 'Allow notifications'), cancel: $t('app.lib.comfortSync.not_now', 'Not now') });

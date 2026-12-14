@@ -1,5 +1,6 @@
 // Chat module state. Server-backed only (Chat needs the API — offline demo shows an honest sign-in prompt).
 // Real-time: WebSocket gateway (src/lib/realtime.ts) when the admin `realtime` flag is on; 5 s polling is the fallback.
+import { MEMBER_PAGE } from './groupMembers';
 import { atMost } from '../lib/nearScreen';
 import { CANT_OPEN } from '../lib/encryptionWords';
 import { sendHelp } from '../lib/sendError';
@@ -60,7 +61,9 @@ async function decryptAll(convId: string, ms: Msg[]) {
 
 export type CUser = { id: string; handle: string; name: string; hue: number; bio?: string; verified?: boolean; mood?: number | null; close?: boolean; bestie?: boolean; since?: number; avatar?: string | null; lastSeen?: number | null; flame?: number; moodDrop?: { moji: number; text?: string } | null };
 export type ChatPrivacy = { offered: boolean; chosen: number | null; inForce: boolean; since?: number | null; options: number[]; words?: string };   // R44 #4 (vibeloop2 4e811732)
-export type Conv = { /** false: only admins and people they picked post here */ canPost?: boolean; /** this group's admins turned view once off */ noViewOnce?: boolean; moodBubbles?: Record<string, string>; module?: 'hush' | 'glow'; privacy?: ChatPrivacy; e2ee?: boolean; /** "Message yourself": nobody else is in it */ self?: boolean; id: string; title: string; group: boolean; members: CUser[]; folder: string | null; muted: boolean; mutedUntil?: number | null; pinned: boolean; locked: boolean; theme: string | null; wallpaper?: string | null; wallpaperUrl?: string | null; fadeSec: number | null; request: boolean; link?: { until: number; files: boolean; mine: boolean }; archived?: boolean; unread: number; last: { text: string; at: number; from: string; kind?: string } | null };
+/** The chat list. A big group brings its first members and memberCount (R164, chat/groupMembers.ts); a server without the members table sends everybody. */
+const CONVS = `/conv?memberLimit=${MEMBER_PAGE}`;
+export type Conv = { /** everybody in a big group, me too; only when `members` is a part of them */ memberCount?: number; /** false: only admins and people they picked post here */ canPost?: boolean; /** this group's admins turned view once off */ noViewOnce?: boolean; moodBubbles?: Record<string, string>; module?: 'hush' | 'glow'; privacy?: ChatPrivacy; e2ee?: boolean; /** "Message yourself": nobody else is in it */ self?: boolean; id: string; title: string; group: boolean; members: CUser[]; folder: string | null; muted: boolean; mutedUntil?: number | null; pinned: boolean; locked: boolean; theme: string | null; wallpaper?: string | null; wallpaperUrl?: string | null; fadeSec: number | null; request: boolean; link?: { until: number; files: boolean; mine: boolean }; archived?: boolean; unread: number; last: { text: string; at: number; from: string; kind?: string } | null };
 export type Msg = { sealedOnce?: boolean; automatic?: boolean; selfie?: boolean; keyState?: 'first' | 'changed'; media?: SealedFile[]; forwarded?: boolean; forwardedMany?: boolean; editCount?: number; unverified?: boolean; silent?: boolean; starLabel?: string | null; id: string; convId: string; from: string; kind: 'text' | 'poll' | 'post' | 'draft' | 'viewonce' | 'ping' | 'system' | 'file' | 'voice' | 'snap' | 'call' | 'contact'; status?: 'sent' | 'delivered' | 'read' | null; durationSec?: number | null; enc?: Enc | null; plain?: string; attachment?: { url: string | null; name?: string; size?: number; mime: string; kind: string; locked?: boolean; durationSec?: number } | null; pending?: boolean; progress?: number; failed?: string; text: string; replyTo: { id: string; text: string; from: string } | null;
   reactions: { moji: number; by: string }[]; starred: boolean; pinned: boolean; edited: boolean; deleted: boolean; at: number; expiresAt: number | null; sendAt: number | null;
   poll: { q: string; options: { text: string; votes: number }[]; myVote: number | null } | null; ref: { type: 'post' | 'loop' | 'lifereel' | 'contact' | 'album' | 'mood' | 'photoChain' | 'profile' | 'learn'; id: string; title: string; hue: number; gone?: boolean; name?: string; handle?: string; stats?: { drops?: number; reactions?: number; friends?: number } } | null; opened: boolean };
@@ -132,7 +135,7 @@ export const chat = {
     // inbox stuck on "Offline — showing saved chats". Only a real network failure keeps the offline banner; an expired
     // session (401) says so instead of pretending to be offline.
     const r = await Promise.allSettled([
-      call<any>('GET', '/friends'), call<Conv[]>('GET', '/conv'), call<Status[]>('GET', '/status'), call<Town[]>('GET', '/towns'), call<Profile>('GET', '/me/profile'), call<any>('GET', '/pulse'),
+      call<any>('GET', '/friends'), call<Conv[]>('GET', CONVS), call<Status[]>('GET', '/status'), call<Town[]>('GET', '/towns'), call<Profile>('GET', '/me/profile'), call<any>('GET', '/pulse'),
     ]);
     if (!same(mine) || turn !== loads) return;
     const ok = <T,>(i: number, d: T): T => (r[i].status === 'fulfilled' ? (r[i] as PromiseFulfilledResult<any>).value : d);
@@ -149,7 +152,7 @@ export const chat = {
     }));
   },
   async pulse() { if (!online()) return; const mine = scope(); const pulse = await call<any>('GET', '/pulse'); if (same(mine)) set({ pulse }); },
-  async refreshConvs() { if (!online()) return; const mine = scope(), t = ++lists; const convs = await call<Conv[]>('GET', '/conv'); if (same(mine) && t === lists) set({ convs, convsOf: mine }); },
+  async refreshConvs() { if (!online()) return; const mine = scope(), t = ++lists; const convs = await call<Conv[]>('GET', CONVS); if (same(mine) && t === lists) set({ convs, convsOf: mine }); },
   openConv: (id: string) => wrap(sync.open(id)),
   /** Starred messages of these chats (the newest page of each). peek: looking here marks nothing read. A chat that can't be loaded: what is on the phone, counted in `missed`. */
   async starred(ids: string[]): Promise<{ rows: Msg[]; missed: number }> {

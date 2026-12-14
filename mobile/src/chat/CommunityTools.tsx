@@ -1,5 +1,6 @@
 // Tools of a local group, each behind its own switch (all OFF): Community Spark (communitySpark), inviting several friends at once (circleBridge),
 // finding a group by topic and its welcome (hoodFind). Also a private room in one tap (oneTapRoom). The server decides who may do what.
+import { inviteMessage } from '../lib/inviteLink';
 import React, { useEffect, useRef, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { CBtn, CCard, CChip, CInput, CRow, CToggleRow, ct } from './ui';
@@ -132,6 +133,6 @@ export function FindGroups({ navigation, show }: { navigation: any; show: Show }
 export function StartRoom({ navigation, show }: { navigation: any; show: Show }) {
   const on = useConfig(x => (x.cfg.features as any).oneTapRoom === true && (x.cfg.features as any).qrTokens === true); const [busy, setBusy] = useState(false);
   if (!on) return null;
-  const go = () => { if (busy) return; setBusy(true); call<{ conv: { id: string }; invite: { link: string } }>('POST', '/rooms/one-tap', {}).then(async r => { await chat.refreshConvs(); await Share.share({ message: r.invite.link }).catch(() => {}); navigation.replace('ChatRoom', { id: r.conv.id }); }).catch(e => { show(e.message, true); setBusy(false); }); };
+  const go = () => { if (busy) return; setBusy(true); call<{ conv: { id: string }; invite: { link: string; token: string } }>('POST', '/rooms/one-tap', {}).then(async r => { await chat.refreshConvs(); await Share.share({ message: inviteMessage(r.invite.token) }).catch(() => {}); navigation.replace('ChatRoom', { id: r.conv.id }); }).catch(e => { show(e.message, true); setBusy(false); }); };
   return <CRow icon="link" title={$t('app.chat.StartRoom.title', 'Start a room with a link')} sub={$t('app.chat.StartRoom.sub', 'You let in who asks. The link works for a day.')} onPress={go} />;
 }

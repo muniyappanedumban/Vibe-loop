@@ -23,7 +23,9 @@ export function reportLatency(ms: number) {
 
 export function SlowNetworkPill() {
   const slow = useNetSpeed(s => s.slow);
-  if (!slow) return null;
+  // Said for a few seconds each time the connection turns slow, then out of the way: it lies over the page's title (14 Dec, looked at on a slow line).
+  const [said, setSaid] = useState(false); useEffect(() => { if (!slow) { setSaid(false); return; } const t = setTimeout(() => setSaid(true), 5000); return () => clearTimeout(t); }, [slow]);
+  if (!slow || said) return null;
   return (
     <View pointerEvents="none" accessibilityRole="alert" accessibilityLabel={$t("app.components.SystemStates.slow_connection_things_may_take_longer_t", "Slow connection. Things may take longer to load.")}
       style={{ position: 'absolute', top: 54, alignSelf: 'center', backgroundColor: 'rgba(0,0,0,.72)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
