@@ -4,6 +4,11 @@
 export const TRACKS = ['video', 'voice', 'captions', 'translation', 'motion', 'broll', 'music', 'sfx', 'animation', 'overlay'] as const;
 export type Track = typeof TRACKS[number];
 export const TRACK_NAMES: Record<Track, string> = { video: 'Video', voice: 'Voice', captions: 'Captions', translation: 'Translation', motion: 'Motion GFX', broll: 'B-roll', music: 'Music', sfx: 'Sound FX', animation: 'Animations', overlay: 'Overlays' };
+/** What the server puts on a posted video: cuts, captions, and music or a sound effect with a file. The other rows only show when an edit already has something in them. */
+export const DRAWN: readonly Track[] = ['video', 'captions', 'music', 'sfx'];
+export const rowsFor = (d: Doc): Track[] => (d.posted ? TRACKS.filter(t => DRAWN.includes(t) || d.els.some(e => e.track === t && !e.deleted)) : [...TRACKS]);
+/** A sound the person picked becomes this block: its file, its name, and as long as the sound is (never past the video). */
+export const withSound = (h: Hist, id: string, f: { url: string; name?: string; durationSec?: number }): Hist => edit(h, id, function sound(e) { return { ...e, label: f.name || e.label, end: f.durationSec && f.durationSec > MIN_LEN ? Math.min(h.now.duration, e.start + f.durationSec) : e.end, data: { ...e.data, src: f.url } }; });
 export type El = { id: string; track: Track; start: number; end: number; label: string; data?: Record<string, unknown>; hidden?: boolean; locked?: boolean; deleted?: boolean };
 export type Doc = { duration: number; els: El[]; posted?: boolean };   // posted: the video exists already, so it is shortened by a cut, never by a shorter axis
 export type Hist = { past: Doc[]; now: Doc; future: Doc[] };

@@ -17,7 +17,7 @@ export type Ask = { kind: 'silence' | 'scenes' | 'auto' | 'look' | 'story'; n: n
 type Story = { energy: number[]; chapters: { n: number; at: number; until: number }[]; clips: { at: number; until: number; energy: number }[] };
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 type Look = { lens: string; why: 'dark' | 'bright' | 'muted' | 'warm' | 'cool' | 'balanced' };
-type Srv = { version: number; tracks: SrvTrack[]; render?: string | null; shown: number; seconds: number | null; base?: string | null };
+type Srv = { version: number; tracks: SrvTrack[]; render?: string | null; shown: number; seconds: number | null; base?: string | null; captionsNotBurned?: number };
 /** Why a look suits this clip, as the server says it. The looks are colour overlays: the words say "suits", never that a look repairs the video. */
 const WHY = (): Record<Look['why'], string> => ({ dark: $t("app.components.TimelineSync.why_dark", "suits a dark clip"), bright: $t("app.components.TimelineSync.why_bright", "suits a bright clip"), muted: $t("app.components.TimelineSync.why_muted", "suits soft colours"), warm: $t("app.components.TimelineSync.why_warm", "suits warm light"), cool: $t("app.components.TimelineSync.why_cool", "suits cool light"), balanced: $t("app.components.TimelineSync.why_balanced", "suits this clip") });
 const busyState = (r?: string | null) => r === 'queued' || r === 'running';
@@ -63,7 +63,7 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
   // while the video is being made: how far it is, until it is done or the screen closes
   const making = busyState(srv?.render);
   useEffect(() => {
-    if (!making) return; const t = setInterval(() => { call<Srv>('GET', `${path}/timeline`).then(s => { if (alive.current) setSrv(x => (x ? { ...x, render: s.render, shown: s.shown } : x)); }, () => {}); }, 5000);
+    if (!making) return; const t = setInterval(() => { call<Srv>('GET', `${path}/timeline`).then(s => { if (alive.current) setSrv(x => (x ? { ...x, render: s.render, shown: s.shown, captionsNotBurned: s.captionsNotBurned } : x)); }, () => {}); }, 5000);
     return () => clearInterval(t);
   }, [making, path]);
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); setMsg(''); try { await f(); } catch (e: any) { if (alive.current) { setMsg(e.message ?? $t("app.components.TimelineSync.did_not_work", "That didn't work. Try again.")); } } finally { if (alive.current) setBusy(false); } };
@@ -74,7 +74,7 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
       if (alive.current) { setSrv(x => (x ? { ...x, version: r.version, tracks: r.tracks } : x)); setSaved(now); } return r.version;
     } catch (e: any) { if (e?.status === 409 && alive.current) setNewer(true); throw e; }
   };
-  const put = () => run(async () => { const v = await save(); const s = await call<Srv>('POST', `${path}/timeline/render`, { version: v }); if (alive.current) setSrv(x => (x ? { ...x, render: s.render, shown: s.shown } : x)); });
+  const put = () => run(async () => { const v = await save(); const s = await call<Srv>('POST', `${path}/timeline/render`, { version: v }); if (alive.current) setSrv(x => (x ? { ...x, render: s.render, shown: s.shown, captionsNotBurned: s.captionsNotBurned } : x)); });
   const find = async (kind: Ask['kind']) => {   // up to 3 minutes: editing and saving go on meanwhile
     if (finding) return; setFinding(true); setMsg($t("app.components.TimelineSync.looking", "Looking through the video…"));
     try { await look(kind); } catch (e: any) { if (alive.current) setMsg(e.message ?? $t("app.components.TimelineSync.did_not_work", "That didn't work. Try again.")); } finally { if (alive.current) setFinding(false); }
@@ -125,7 +125,7 @@ export function TimelineSync({ id, h, setH, ask, onOpen, onTeaser }: { id: strin
     <Text style={T.small} accessibilityLiveRegion="polite">{msg || (making ? $t("app.components.TimelineSync.making_sub", "People see the old video until the new one is ready.")
       : srv.render === 'failed' ? $t("app.components.TimelineSync.failed", "The video couldn't be made. The old one is still shown.")
       : $t("app.components.TimelineSync.what_shows", "Cuts, captions and music with a file go on the video. The rest stays in this edit."))}</Text>
-    {(srv as any).captionsNotBurned > 0 ? <Text style={T.small}>{$t("app.components.TimelineSync.captions_not_burned", "Some captions are only in the subtitle file")}</Text> : null}
+    {(srv.captionsNotBurned ?? 0) > 0 ? <Text style={T.small}>{$t("app.components.TimelineSync.captions_not_burned", "Some captions are only in the subtitle file")}</Text> : null}
     {newer ? <Btn small kind="ghost" title={$t("app.components.TimelineSync.open_newer", "Open the newer one (drops your changes here)")} disabled={busy} onPress={load} /> : null}
   </View>;
 }

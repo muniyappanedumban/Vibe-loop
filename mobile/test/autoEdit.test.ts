@@ -20,7 +20,7 @@ test('dubbing: OFF unless autoDub, made by a machine and said so, and the captio
   const d = readFileSync(new URL('../src/components/DubPanel.tsx', import.meta.url), 'utf8');
   assert.match(src, /features as any\)\.autoDub === true/); assert.match(src, /\{suggestOn && dubOn \? <DubPanel path=\{path\} \/> : null\}/);
   assert.match(d, /Made by a machine\. Check every line before you use it\./); assert.match(d, /call<Job>\('POST', `\$\{path\}\/dub`, \{ lang \}\)/);
-  assert.match(src, /\(srv as any\)\.captionsNotBurned > 0/);
+  assert.match(src, /\(srv\.captionsNotBurned \?\? 0\) > 0/);
 });
 test('highlights (L1356/L1355/L1364): OFF unless autoHighlights; a clip is marked by two splits (three scenes), one undo step', async () => {
   assert.match(src, /features as any\)\.autoHighlights === true/); assert.match(src, /\{storyOn \? <Btn small kind="ghost" title=\{\$t\("app\.components\.TimelineSync\.find_highlights"/);
