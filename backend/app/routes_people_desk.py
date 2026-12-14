@@ -5,7 +5,6 @@ What we do not collect is answered as null with the reason in "notCounted"; noth
 Reuses: activity (active days), routes_account_mode (kv acct_mode), small_groups. Money totals stay in Revenue and GST & invoices."""
 import datetime as dt
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 from . import activity as A, models as M
@@ -132,47 +131,3 @@ def parts(first: str | None = None, last: str | None = None, state: str | None =
         return db.scalar(q.join(U, U.id == who).where(*here) if here else q) or 0
     rows = [{"key": k, "part": part, "what": words, "now": people(who, at, more, lo, hi), "before": people(who, at, more, plo, lo)} for k, (part, words, who, at, more) in WHAT.items()]
     return {"first": d1, "last": d2, "beforeFirst": p1, "beforeLast": A.day_add(d1, -1), "state": state or None, "rows": rows, "notCounted": NOT_COUNTED["partsOther"]}
-
-
-# ---- Costs for profit: typed in by finance staff, month by month. Income comes from the books (/admin/finance/income); profit is income minus these. ----
-COST_KINDS = {"servers": "Servers and hosting", "salaries": "Salaries", "storeFees": "Play Store and App Store fees", "paymentFees": "Payment provider fees",
-              "marketing": "Marketing", "office": "Office and tools", "other": "Other"}
-COST_MAX = 10 ** 12      # paise: ₹1,000 crore a month for one line is a typing mistake
-COSTS_NS, COSTS_KEY = "peopleDesk", "costs"
-
-
-class CostsIn(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    costs: dict[str, int]; reason: str = Field(min_length=5, max_length=300)
-
-
-def _costs(db: Session) -> dict:
-    r = db.get(M.KV, (COSTS_NS, COSTS_KEY)); v = r.value if r and isinstance(r.value, dict) else {}
-    return {m: {k: int(x) for k, x in c.items() if k in COST_KINDS and isinstance(x, int) and not isinstance(x, bool)} for m, c in v.items() if isinstance(c, dict)}
-
-
-@router.get("/admin/people/costs")
-def costs(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
-    from .realtime import feature
-    if not feature(db, a, "peopleDesk"): raise HTTPException(404, "Not found")
-    return {"kinds": COST_KINDS, "months": _costs(db), "unit": "paise"}
-
-
-@router.put("/admin/people/costs/{month}")
-def put_costs(month: str, b: CostsIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
-    """The whole month at once: a line left out is zero. Kept in the history with who and why."""
-    from .realtime import feature
-    from .security import audit
-    if not feature(db, a, "peopleDesk"): raise HTTPException(404, "Not found")
-    try: ok = dt.date.fromisoformat(month + "-01").strftime("%Y-%m") == month
-    except ValueError: ok = False
-    if not ok or month > A.today()[:7]: raise HTTPException(400, "The month is written as 2026-12 and is not in the future")
-    for k, x in b.costs.items():
-        if k not in COST_KINDS: raise HTTPException(400, f"Unknown cost line: {k}")
-        if isinstance(x, bool) or x < 0 or x > COST_MAX: raise HTTPException(400, f"{COST_KINDS[k]}: an amount from 0 up")
-    r = db.get(M.KV, (COSTS_NS, COSTS_KEY), with_for_update=True)
-    allm = _costs(db); allm[month] = {k: x for k, x in b.costs.items() if x}
-    if r: r.value = allm
-    else: db.add(M.KV(ns=COSTS_NS, key=COSTS_KEY, value=allm))
-    audit(db, a.handle, "people.costs", f"{month} total={sum(allm[month].values())} why={b.reason[:120]}"); db.commit()
-    return {"month": month, "costs": allm[month]}

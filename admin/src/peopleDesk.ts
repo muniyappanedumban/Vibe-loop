@@ -17,17 +17,9 @@ export type Overview = { tooSmall?: boolean; floor?: number; first: string; last
   series: { day: string; new: number; active: number }[]; notCounted: Record<string, string>; notes: Record<string, string>; kinds?: Record<string, number>; places?: Record<string, number>; placeUnknown?: number; zones?: { zone: string; name: string; accounts: number }[]; districts?: Record<string, number>; districtUnknown?: number };
 export const NOT_COUNTED_NAMES: Record<string, string> = { firstOpens: 'Opened the app but never signed up', storeInstalls: 'Play Store and App Store installs', gender: 'Men and women', websiteVisits: 'Website visits', erased: 'Erased accounts', profit: 'Profit', partsOther: 'Travel guide, VibeMap, Worth it and RAJI users', subZones: 'Sub-zones and areas' };
 export type Visits = { first: string; last: string; days: { day: string; landing: number; ads: number }[]; total: { landing: number; ads: number }; pages: { site: string; page: string; opens: number }[]; note: string };
-export type Costs = { kinds: Record<string, string>; months: Record<string, Record<string, number>> };
 export const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-/** Typed rupees to paise; null when it is not an amount from 0 up with at most two decimals. Empty is zero. */
-export function paiseOf(text: string): number | null {
-  const t = text.trim().replace(/,/g, ''); if (t === '') return 0;
-  if (!/^\d{1,10}(\.\d{1,2})?$/.test(t)) return null;
-  return Math.round(Number(t) * 100);
-}
-export const costTotal = (c: Record<string, number> | undefined) => Object.values(c ?? {}).reduce((a, b) => a + b, 0);
-/** Profit of a month: income from the books minus the costs typed in. No costs typed: not known, never "all income is profit". */
-export const profitOf = (income: number, c: Record<string, number> | undefined): number | null => c && Object.keys(c).length ? income - costTotal(c) : null;
+/** Profit of a month: income from the books minus the bills typed in on Costs. No bills: not known, never "all income is profit". */
+export const profitOf = (income: number, costs: number | undefined): number | null => costs === undefined ? null : income - costs;
 export const SITE_NAMES: Record<string, string> = { landing: 'Landing website', ads: 'Ads Manager website' };
 export type Parts = { tooSmall?: boolean; floor?: number; first: string; last: string; beforeFirst: string; beforeLast: string; rows: { key: string; part: string; what: string; now: number; before: number }[]; notCounted: string };
 export const daysIn = (r: { first: string; last: string }) => Math.round((Date.parse(r.last + 'T00:00:00Z') - Date.parse(r.first + 'T00:00:00Z')) / 86_400_000) + 1;

@@ -2,9 +2,8 @@
 // Numbers only. What the server does not collect is shown as "Not counted" with the reason, never as zero. Money totals, tax and support stay on their own pages and are linked.
 import { useState } from 'react';
 import { KIT } from '../App';
-import { api, useApi, loadError } from '../api';
-import { ask } from '../Ask';
-import { RANGES, rangeOf, indiaDay, count, NOT_COUNTED_NAMES, rupees, paiseOf, costTotal, profitOf, SITE_NAMES, daysIn, type Overview, type Visits, type Costs, type Parts } from '../peopleDesk';
+import { useApi, loadError } from '../api';
+import { RANGES, rangeOf, indiaDay, count, NOT_COUNTED_NAMES, rupees, profitOf, SITE_NAMES, daysIn, type Overview, type Visits, type Parts } from '../peopleDesk';
 
 const TABS: [string, string][] = [['overview', 'Overview'], ['phones', 'Phones'], ['kinds', 'Kinds of account'], ['parts', 'Glow, Hush and other parts'], ['places', 'Places'], ['payments', 'Payments'], ['web', 'Website visits'], ['profit', 'Profit'], ['later', 'Not counted yet'], ['more', 'Money, tax and help']];
 const LINKS: [string, string, string][] = [['users', 'People', 'Find one person by ID, name or phone.'], ['analytics', 'Analytics', 'Who comes back, and how each part of the app is used.'], ['revenue', 'Revenue', 'Sales and income.'],
@@ -76,28 +75,14 @@ function WebVisits({ first, last }: { first: string; last: string }) {
 }
 
 function Profit() {
-  const { Card } = KIT; const inc = useApi<{ byMonth: { month: string; total: number }[] }>('/admin/finance/income?months=12'); const costs = useApi<Costs>('/admin/people/costs');
-  const [month, setMonth] = useState<string | null>(null); const [typed, setTyped] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const { Card } = KIT; const inc = useApi<{ byMonth: { month: string; total: number }[] }>('/admin/finance/income?months=12'); const costs = useApi<{ months: { month: string; total: number; bills: unknown[] }[] }>('/admin/costs');
   const err = inc.error ?? costs.error; if (err) return <p className="errbox" role="alert">{loadError(new Error(err))}</p>;
   if (!inc.data || !costs.data) return <p className="muted">Loading…</p>;
-  const months = [...inc.data.byMonth].reverse(); const kinds = Object.entries(costs.data.kinds);
-  const open = (m: string) => { setMonth(m); setMsg(null); setTyped(Object.fromEntries(kinds.map(([k]) => [k, costs.data!.months[m]?.[k] ? String(costs.data!.months[m][k] / 100) : '']))); };
-  const parsed = Object.fromEntries(kinds.map(([k]) => [k, paiseOf(typed[k] ?? '')])); const bad = kinds.filter(([k]) => parsed[k] === null).map(([, l]) => l);
-  const save = async () => { if (!month || bad.length || busy) return; const why = await ask(`Costs for ${month}\nWhy? (kept in the history)`); if (!why || why.trim().length < 5) { setMsg('Not saved: a reason of at least 5 letters is needed.'); return; }
-    setBusy(true); try { await api(`/admin/people/costs/${month}`, { method: 'PUT', body: { costs: Object.fromEntries(Object.entries(parsed).filter(([, v]) => v)), reason: why.trim() } }); setMsg(`Costs for ${month} saved.`); setMonth(null); costs.reload(); }
-    catch (e) { setMsg(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); } };
-  return <>
-    <Card title="Profit, month by month"><p className="note">Income comes from the books, as on Revenue; test payments are left out. Costs are typed in below by staff with the finance permission. A month without costs shows no profit, because it is not known.</p>
-      {msg ? <p className="small" role="status">{msg}</p> : null}
-      <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Month</th><th>Income</th><th>Costs</th><th>Profit</th><th></th></tr></thead>
-        <tbody>{months.map(m => { const c = costs.data!.months[m.month]; const p = profitOf(m.total, c); return <tr key={m.month}><td>{m.month}</td><td>{rupees(m.total)}</td><td>{c && Object.keys(c).length ? rupees(costTotal(c)) : 'Not entered'}</td>
-          <td>{p === null ? 'Not known' : p < 0 ? `Loss of ${rupees(-p)}` : rupees(p)}</td><td><button className="btn sm ghost" onClick={() => open(m.month)}>{c && Object.keys(c).length ? 'Change costs' : 'Enter costs'}</button></td></tr>; })}</tbody></table></div></Card>
-    {month ? <Card title={`Costs for ${month}`}><p className="note">In rupees. Leave a line empty for nothing. Saving replaces the whole month.</p>
-      {kinds.map(([k, l]) => <div key={k} className="frow"><div className="grow"><b>{l}</b></div><input aria-label={`${l}, rupees`} inputMode="decimal" style={{ width: 140 }} value={typed[k] ?? ''} onChange={e => setTyped({ ...typed, [k]: e.target.value })} /></div>)}
-      {bad.length ? <p className="small" role="alert">Not an amount: {bad.join(', ')}. Use numbers such as 12500 or 12500.50.</p> : null}
-      <p className="small">Total: <b>{bad.length ? '–' : rupees(costTotal(Object.fromEntries(Object.entries(parsed).map(([k, v]) => [k, v ?? 0]))))}</b></p>
-      <div className="row"><button className="btn sm" disabled={busy || bad.length > 0} onClick={save}>Save costs</button><button className="btn sm ghost" onClick={() => setMonth(null)}>Cancel</button></div></Card> : null}
-  </>;
+  const typed = new Map(costs.data.months.filter(m => m.bills.length > 0).map(m => [m.month, m.total]));
+  return <Card title="Profit, month by month"><p className="note">Income comes from the books, as on Revenue; test payments are left out. Costs are the bills staff type in on <a className="link" href="#/costs">Costs</a>. A month without bills shows no profit, because it is not known.</p>
+    <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Month</th><th>Income</th><th>Costs</th><th>Profit</th></tr></thead>
+      <tbody>{[...inc.data.byMonth].reverse().map(m => { const c = typed.get(m.month); const p = profitOf(m.total, c); return <tr key={m.month}><td>{m.month}</td><td>{rupees(m.total)}</td><td>{c === undefined ? <a className="link" href="#/costs">Not entered</a> : rupees(c)}</td>
+        <td>{p === null ? 'Not known' : p < 0 ? `Loss of ${rupees(-p)}` : rupees(p)}</td></tr>; })}</tbody></table></div></Card>;
 }
 
 function PartsTab({ r, state }: { r: { first: string; last: string }; state: string }) {
