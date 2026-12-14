@@ -23,7 +23,7 @@ def _age(uid: str, days_old: float):
 def test_off(client, riya):
     assert client.get("/me/invite", headers=riya).status_code == 404
     assert client.post("/me/invited-by", headers=riya, json={"code": "ABCDEFGH"}).status_code == 404
-    assert client.delete("/me/invited-by", headers=riya).status_code == 200      # taking it back always works
+    gone = client.delete("/me/invited-by", headers=riya); assert gone.status_code == 200      # taking it back always works
 
 
 def _next_day(uid: str):

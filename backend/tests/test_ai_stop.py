@@ -126,7 +126,7 @@ def test_a_person_is_still_reached(client, riya):
     off; a person is reached through Speak Up, which never asks the AI switches. Seeing and deleting one's own Saathi talks go on."""
     put("assistantConv", "asc_h", user=ME, module="glow", lang="en", messages=[{"from": "user", "text": "help", "at": 1}]); stop(True); own(False)
     r = client.post("/speakup", headers=riya, json={"category": "other", "targetType": "none", "details": "I need a person, please"}); assert r.status_code == 200, r.text
-    assert client.get("/assistant/conversations", headers=riya).status_code == 200 and client.delete("/assistant/conversations/asc_h", headers=riya).status_code == 200
+    assert client.get("/assistant/conversations", headers=riya).status_code == 200; gone = client.delete("/assistant/conversations/asc_h", headers=riya); assert gone.status_code == 200
 def test_what_was_made_stays_readable(client, riya):
     put(cutroom.NS, "j3", status="done", mediaUrl="/media/x.mp4"); stop(True)
     assert client.get("/cutroom/jobs/j3", headers=riya).json()["status"] == "done"
