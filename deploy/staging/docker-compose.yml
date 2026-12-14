@@ -39,6 +39,8 @@ services:
       MEDIA_LINK_KEY: ${MEDIA_LINK_KEY:-}   # staging ENV=dev uses the dev fallback
       HMAC_ROOT_KEY: ${HMAC_ROOT_KEY:-}   # staging ENV=dev uses the dev fallback
       HMAC_LEGACY_UNTIL: ${HMAC_LEGACY_UNTIL:-}
+      CONTACT_HMAC_KEYS: ${CONTACT_HMAC_KEYS:-}   # "Find people by number" (app/contact_match.py); newest key first; empty: the part answers "not available"
+      STUDIO_FFMPEG: ${STUDIO_FFMPEG:-}   # the Studio queue's video engine; /usr/bin/ffmpeg is in the image; empty: its jobs wait (app/studio_ffmpeg.py)
       CORS_ORIGINS: https://${ADMIN_HOST}${ADMIN_HOST_NEW:+,https://${ADMIN_HOST_NEW}}
       HOST_ALIASES: "${API_HOST}=${API_HOST_NEW:-},${ADMIN_HOST}=${ADMIN_HOST_NEW:-},${WEB_HOST:-www-staging.vibeloop.dendoadd.in}=${WEB_HOST_NEW:-}"   # old=new: one site, two addresses (app/host_aliases.py)
       PUBLIC_API_URL: https://${API_HOST}   # absolute links (sandbox checkout, media) never derived from request headers
