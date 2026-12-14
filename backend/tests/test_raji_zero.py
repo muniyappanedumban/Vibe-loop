@@ -247,7 +247,7 @@ def test_sums_are_exact_or_left_alone():
     assert sums("12.5% of 80") == "12.5% of 80 is 10." and "You pay ₹1,000" in sums("20% off 1,250")
     assert sums("125000 + 275000") == "That is 4,00,000." and sums("what is 10 / 4?") == "That is 2.5." and sums("10/3") == "That is about 3.33."
     assert "zero" in sums("5 / 0") and sums("0.1 + 0.2") == "That is 0.3." and sums("3 - 10") == "That is -7."
-    for q in ("call me on 98765 43210", "2 + 3 * 4", "flat 12-4 near the temple", "I was born on 12/4"): assert sums(q) is None, q
+    for q in ("call me on 98765 43210", "2 + 3 * 4", "flat 12-4 near the temple", "I was born on 12/4", "loan at 12% for 5 years", "20% off on 3 items"): assert sums(q) is None, q
     assert basic("how to cook rice") is None
 
 def test_a_word_before_the_thing_to_make():

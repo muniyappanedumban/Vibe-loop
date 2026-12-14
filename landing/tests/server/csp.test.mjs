@@ -16,6 +16,6 @@ test('every protective directive is there', async () => {
 
 test('a full API origin is allowed for calls and images, and nothing else is widened', async () => {
   _resetCsp(); const p = parts(await csp({ dist: '/nonexistent', apiOrigin: 'https://api.example.test/some/path' }));
-  assert.equal(p['connect-src'], "connect-src 'self' https://api.example.test"); assert.ok(p['img-src'].endsWith('https://api.example.test'));
+  assert.equal(p['connect-src'], "connect-src 'self' https://api.example.test"); assert.equal(p['img-src'].split(' ').at(-1), 'https://api.example.test');
   assert.equal(p['script-src'], "script-src 'self'"); _resetCsp();
 });
