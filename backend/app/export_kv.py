@@ -30,10 +30,12 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
     "ownfont": (["{u}"], lambda v: {"fonts": [some("name", "at")(x) for x in v]}), "magicedit_day": (["{u}"], some("day", "n", "month", "extra")),   # Magic Edit (13 Dec): fonts they added, edits they made
+    "myday_ent": (["{u}"], some("plan", "parts", "trial")), "myday_use": (["{u}:*"], lambda v: {"uses": dict(v)}),      # My Day: what they paid for and counts of use; never health data
+    "ad_about": (["{u}"], some("gender", "readLangs", "at")),      # what they told us for ads
     "vibestage": (["{u}"], lambda v: {"shows": v.get("shows") or []}),   # R167-16 their running orders
     "vibestage_on": (["{u}:*"], some("title", "scenes", "since", "ended")),
     "live_ticket": (["~holders"], lambda v: {"price": v.get("price"), "holder": True}),      # L1659 the lives a person holds a ticket for (key = live id)
-    "bizorder": (["=owner"], some("id", "shop", "items", "total", "status", "at")),   # a buyer's own orders placed with a business in chat (biz_tools); owner = the buyer. The shop sees them on its business side, which is not a person's own data
+    "bizorder": (["=owner"], some("id", "shop", "items", "total", "status", "at", "kind", "when", "note")),   # a buyer's own orders placed with a business in chat (biz_tools); owner = the buyer. The shop sees them on its business side, which is not a person's own data
     "ordervar": (["{u}:*"], some("product", "name", "hex", "at")),   # R72 the colour they chose
     "phototag": (["*:{u}"], some("status", "x", "y", "at")),   # R72 photo tags of them, without who tagged
     "hypecircle": (["{u}"], some("convId")),   # L731 Hype Circle: the group they chose (not the share times)

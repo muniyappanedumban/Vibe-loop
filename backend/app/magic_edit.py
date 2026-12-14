@@ -300,6 +300,12 @@ def fit(img, size: tuple[int, int], how: str, colour: str = "#000000"):
     base[y:y + sh, x:x + sw] = s[:sh, :sw]; return base
 
 
+def shown(db: Session, made, uid: str) -> dict:
+    """The picture just made is private until it is posted: its owner's own short link to look at it (the plain address opens nothing)."""
+    from .media_links import view
+    return view(db, made, uid)
+
+
 def _save(db: Session, u: M.User, img, src: M.MediaFile) -> str:
     import cv2
     tmp = os.path.join(render.media_dir(), f"magic-{secrets.token_hex(6)}.jpg")
@@ -415,7 +421,7 @@ def clean(b: CleanIn, u: M.User = Depends(write_limit("upload_init")), db: Sessi
         try:
             img = load(src); mask = mask_of(*img.shape[:2], boxes, strokes)
             if (mask > 0).mean() > 0.5: raise HTTPException(400, "Mark less than half of the picture")
-            url = _save(db, u, fill(img, mask), mf); done(db, u.id, got); db.commit(); return {"url": url}
+            url = _save(db, u, fill(img, mask), mf); done(db, u.id, got); db.commit(); return {"url": url, "view": shown(db, url, u.id)}
         except Exception as e:
             give_back(db, u.id, got)
             if isinstance(e, HTTPException): raise
@@ -433,7 +439,7 @@ def sizes(b: SizesIn, u: M.User = Depends(write_limit("upload_init")), db: Sessi
         got = take(db, u, "sizes", cfg, b.use, len(want), b.pay); db.commit()
         try:
             img = load(src); out = [{"size": z, "url": _save(db, u, fit(img, SIZES[z], b.fill, b.colour), mf), "width": SIZES[z][0], "height": SIZES[z][1]} for z in want]
-            done(db, u.id, got); db.commit(); return {"items": out}
+            done(db, u.id, got); db.commit(); return {"items": out, "view": shown(db, out, u.id)}
         except Exception as e:
             give_back(db, u.id, got)
             if isinstance(e, HTTPException): raise
@@ -468,7 +474,7 @@ def bake(b: BakeIn, u: M.User = Depends(write_limit("upload_init")), db: Session
                 p = Image.fromarray((fit(img, SIZES[z], b.fill, b.colour) if z else img)[:, :, ::-1]); p, no = burn(p, [natural({**i, "_font": own.get(i.get("font"))}) for i in items]); left |= set(no)
                 done_img = np.asarray(p.convert("RGB"))[:, :, ::-1]; url = _save(db, u, done_img, mf); out.append({"size": z, "url": url, "width": p.width, "height": p.height})
                 if b.use == "ads": _creative(db, u, url, b.title.strip() or "Ad picture", z)
-            done(db, u.id, got); db.commit(); return {"items": out, "skipped": sorted(left)}
+            done(db, u.id, got); db.commit(); return {"items": out, "skipped": sorted(left), "view": shown(db, out, u.id)}
         except Exception as e:
             give_back(db, u.id, got)
             if isinstance(e, HTTPException): raise

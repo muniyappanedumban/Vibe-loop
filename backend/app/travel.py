@@ -19,7 +19,7 @@ router = APIRouter(tags=["travel"])
 READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
-           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
@@ -28,8 +28,12 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelReviews": "Stars and a short review on a place, by LoopVib customers only (owner 13 Dec; none are copied from anywhere, so every place starts empty)",
          "travelRoadAlerts": "Road alerts on the map: speed cameras, speed breakers, toll gates, check posts and animal crossings from open map data (owner 13 Dec; only where the data has them, no live traffic)",
          "travelDriveAlerts": "Drive alerts: while the person keeps the Drive alerts page open, the phone says when a marked camera, breaker, toll or crossing is ahead and when they pass the speed they chose (owner 13 Dec; nothing is saved, no live traffic)",
+         "travelVillages": "Find a town or village on the map by name or PIN code, from India Post's open list of post offices the admin imported (owner 13 Dec; only places in that list, small hamlets may be missing)",
+         "travelSuggest": "People add a missing shop or place, or report a mistake on one. Nothing shows until staff check it in Admin > Places and travel (owner 13 Dec)",
+         "travelHistory": "Places looked at before: a short list of the public places a person opened on the map, kept on their phone only and cleared by them. The server never gets it (owner 13 Dec)",
+         "travelPicks": "Picked by our team: places your staff pin, shown as a card when the map is near them. Not advertisements: nobody pays to be here (owner 13 Dec)",
          "travelOfflineMap": "Save a city map on the phone (offline; only with a map background whose terms allow saving)"}
-MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts")
+MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks")
 NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
@@ -208,7 +212,8 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
             "googleLink": may(db, u, "travelGoogleLink", side), "googleMap": may(db, u, "travelGoogleMap", side) and _google(db),
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
             "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []), "reviews": may(db, u, "travelReviews", side),
-            "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side)}
+            "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side), "villages": may(db, u, "travelVillages", side), "history": may(db, u, "travelHistory", side), "picks": may(db, u, "travelPicks", side),
+            "suggest": [{"kind": k, "name": SUGGEST_KINDS[k]} for k in SUGGEST_KINDS] if may(db, u, "travelSuggest", side) else []}
 
 # ---------- customer reviews of a place (owner 13 Dec 2026): the reviews table, type "place". One per person per place; staff hide them in Admin > Reviews. ----------
 class PlaceReviewIn(BaseModel): rating: int = Field(ge=1, le=5); text: str = Field(default="", max_length=500); side: Side = "glow"
@@ -273,6 +278,32 @@ def map_offline(area: str = Query(min_length=1, max_length=80), side: Side = "gl
     rows = db.execute(select(TravelPlace).where(TravelPlace.area == area, TravelPlace.kind != "area").order_by(TravelPlace.name).limit(500)).scalars().all()
     return {"area": area, "tiles": tiles, "mid": {"lat": round(float(mid[0]), 4), "lng": round(float(mid[1]), 4)}, "radiusKm": rules["radiusKm"], **pack,
             "places": [{"id": p.id, "name": p.name, "kind": p.kind, "lat": p.lat, "lng": p.lng} for p in rows]}
+
+PICKS_MAX = 30
+
+def picks(db: Session) -> list[dict]:
+    """The places staff pinned (settings / travelPicks): [{id, line}]. Anything that is not that shape is left out."""
+    r = db.get(M.KV, ("settings", "travelPicks")); v = r.value if r is not None and isinstance(r.value, list) else []
+    return [{"id": x["id"], "line": str(x.get("line") or "")[:120]} for x in v if isinstance(x, dict) and isinstance(x.get("id"), str)][:PICKS_MAX]
+
+@router.get("/travel/map/picks")
+def map_picks(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Staff picks near the middle of the map, nearest first. The point is used for this answer only. These are not advertisements."""
+    _need(db, u, "travelMap", side); _need(db, u, "travelPicks", side)
+    lines = {x["id"]: x["line"] for x in picks(db)}
+    rows = db.scalars(select(TravelPlace).where(TravelPlace.id.in_(list(lines)))).all() if lines else []
+    near_ = sorted(((km(lat, lng, p.lat, p.lng), p) for p in rows), key=lambda t: t[0])
+    return {"label": "Picked by our team", "picks": [{**_json(p, d), "line": lines[p.id]} for d, p in near_ if d <= NEAR_KM][:5]}
+
+@router.get("/travel/map/find")
+def map_find(q: str = Query(min_length=2, max_length=60), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A town or village by the start of its name, or by PIN code: India Post's open list (geo_india), only rows that have a point and are not demo rows.
+    Nothing about the person is used or kept. The point only moves the map; the app never shows it as numbers."""
+    _need(db, u, "travelMap", side); _need(db, u, "travelVillages", side)
+    from .geo_india import GeoPin, GeoDistrict, GeoState, PIN
+    q = " ".join(q.split()); base = select(GeoPin, GeoDistrict.name, GeoState.name).join(GeoDistrict, GeoDistrict.id == GeoPin.district_id, isouter=True).join(GeoState, GeoState.code == GeoPin.state_code, isouter=True).where(GeoPin.lat.is_not(None), GeoPin.demo.is_(False))
+    rows = db.execute((base.where(GeoPin.pin == q) if PIN.match(q) else base.where(func.lower(GeoPin.office).startswith(q.lower(), autoescape=True)).order_by(GeoPin.office)).limit(12)).all()
+    return {"found": [{"name": p.office, "district": d or "", "state": s or "", "pin": p.pin, "lat": p.lat, "lng": p.lng} for p, d, s in rows], "source": "India Post open data"}
 
 @router.get("/travel/map/places")
 def map_places(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), layer: str = Query("places", max_length=20), side: Side = "glow",
@@ -341,11 +372,69 @@ _AREAS: dict = {"at": 0, "rows": []}
 def areas(db: Session) -> list[dict]:
     """The areas and how many places each has. Only an import changes them: kept for a minute, and forgotten here at once after one."""
     if M.now_ms() - _AREAS["at"] > 60_000:
-        rows = db.execute(select(TravelPlace.area, func.count()).where(TravelPlace.kind != "area").group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
+        rows = db.execute(select(TravelPlace.area, func.count()).where(TravelPlace.kind != "area", TravelPlace.area != PEOPLE_AREA).group_by(TravelPlace.area).order_by(TravelPlace.area)).all()
         _AREAS.update(at=M.now_ms(), rows=[{"area": a, "places": n} for a, n in rows])
     return _AREAS["rows"]
 
 # ---------- staff ----------
+class TravelSuggestion(Base):
+    """A person's note to staff: a missing place (what=add) or a mistake on one (what=fix). Staff only read it; nothing shows on the map until a staff member says so."""
+    __tablename__ = "travel_suggestions"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: M.nid("tsg"))
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE")); what: Mapped[str] = mapped_column(String(4)); place_id: Mapped[str] = mapped_column(String(24), default="")
+    name: Mapped[str] = mapped_column(String(120), default=""); kind: Mapped[str] = mapped_column(String(20), default=""); lat: Mapped[float] = mapped_column(Float); lng: Mapped[float] = mapped_column(Float)
+    note: Mapped[str] = mapped_column(String(300), default=""); state: Mapped[str] = mapped_column(String(8), default="new"); by: Mapped[str] = mapped_column(String(60), default="")
+    at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms); decided_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    __table_args__ = (Index("ix_travel_suggestions_state_at", "state", "at"), Index("ix_travel_suggestions_user", "user_id", "state"))
+
+SUGGEST_KINDS = {"shop": "Shop", "convenience": "Small shop", "tea_stall": "Tea stall", "restaurant": "Restaurant", "fuel": "Fuel", "atm": "ATM", "pharmacy": "Pharmacy", "hospital": "Hospital", "viewpoint": "Viewpoint"}
+PEOPLE_AREA = "Added by people"      # places staff accepted from people: kept apart, so a city's next file does not wipe them; never listed as a city
+OPEN_MAX = 5                         # notes one person may have waiting
+
+class SuggestIn(BaseModel):
+    what: Literal["add", "fix"]; placeId: str = Field(default="", max_length=24); name: str = Field(default="", max_length=120); kind: str = Field(default="", max_length=20)
+    lat: float = Field(ge=6, le=38); lng: float = Field(ge=68, le=98); note: str = Field(default="", max_length=300)
+
+def _sg(s: TravelSuggestion) -> dict: return {"id": s.id, "what": s.what, "placeId": s.place_id, "name": s.name, "kind": s.kind, "note": s.note, "state": s.state, "at": s.at}
+
+@router.post("/travel/map/suggest")
+def suggest(b: SuggestIn, side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Add a missing place, or tell staff of a mistake. It goes to the staff desk only: no one else sees it, and the map changes only after a staff member accepts it."""
+    _need(db, u, "travelMap", side); _need(db, u, "travelSuggest", side)
+    name = " ".join(b.name.split()); note = " ".join(b.note.split())
+    if b.what == "add":
+        if len(name) < 2 or b.kind not in SUGGEST_KINDS: raise HTTPException(422, "Give the place's name and what kind of place it is")
+    else:
+        p = _place(db, b.placeId); name = p.name
+        if len(note) < 5: raise HTTPException(422, "Say what is wrong, in a few words")
+    if db.scalar(select(func.count()).select_from(TravelSuggestion).where(TravelSuggestion.user_id == u.id, TravelSuggestion.state == "new")) >= OPEN_MAX:
+        raise HTTPException(429, "Your earlier notes are still being checked. Please wait for those.")
+    s = TravelSuggestion(user_id=u.id, what=b.what, place_id=b.placeId if b.what == "fix" else "", name=name, kind=b.kind if b.what == "add" else "", lat=round(b.lat, 5), lng=round(b.lng, 5), note=note)
+    db.add(s); db.commit(); return _sg(s)
+
+@router.get("/travel/map/suggest")
+def my_suggestions(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _need(db, u, "travelMap", side); _need(db, u, "travelSuggest", side)
+    return {"mine": [_sg(s) for s in db.scalars(select(TravelSuggestion).where(TravelSuggestion.user_id == u.id).order_by(TravelSuggestion.at.desc()).limit(20))]}
+
+@router.get("/admin/travel/suggestions")
+def desk(state: Literal["new", "shown", "refused"] = "new", a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    """The staff desk. The sender is not named here: staff judge the place, not the person."""
+    rows = list(db.scalars(select(TravelSuggestion).where(TravelSuggestion.state == state).order_by(TravelSuggestion.at).limit(100)))
+    return {"items": [{**_sg(s), "lat": s.lat, "lng": s.lng, "by": s.by} for s in rows], "waiting": db.scalar(select(func.count()).select_from(TravelSuggestion).where(TravelSuggestion.state == "new"))}
+
+class DecideIn(BaseModel): ok: bool
+
+@router.put("/admin/travel/suggestions/{sid}")
+def decide(sid: str, b: DecideIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """Accept: a new place goes on the map (area "Added by people"); a mistake is marked as dealt with, and staff correct the place's file themselves. Refuse: nothing changes."""
+    s = db.get(TravelSuggestion, sid)
+    if not s or s.state != "new": raise HTTPException(404, "No such note waiting")
+    if b.ok and s.what == "add":
+        db.merge(TravelPlace(id=("p" + s.id.replace("_", ""))[-24:], area=PEOPLE_AREA, name=s.name, kind=s.kind, cell="{}:{}".format(*_cell(s.lat, s.lng)), lat=s.lat, lng=s.lng, at=M.now_ms()))
+    s.state = "shown" if b.ok else "refused"; s.by = a.handle; s.decided_at = M.now_ms()
+    audit(db, a.handle, "travel.suggestion", f"{s.what} {s.name[:60]}: {s.state}"); db.commit(); return {"ok": True, "state": s.state}
+
 @router.get("/admin/travel")
 def overview(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     from .config_resolver import resolve
@@ -388,6 +477,29 @@ def set_offline(b: OfflineIn, a: M.User = Depends(WRITE), db: Session = Depends(
     """How big a saved city map may be. The switch itself is travelOfflineMap, with the other map switches."""
     db.merge(M.KV(ns="settings", key="travelMapOffline", value=b.model_dump()))
     audit(db, a.handle, "travel.offline", f"{b.radiusKm} km, level {b.maxZoom}, {b.maxTiles} pictures"); db.commit(); return overview(a, db)
+
+class PickIn(BaseModel): name: str = Field(min_length=2, max_length=120); area: str = Field(min_length=1, max_length=60); line: str = Field(default="", max_length=120)
+
+def _picks_view(db: Session) -> dict:
+    cur = picks(db); rows = {p.id: p for p in db.scalars(select(TravelPlace).where(TravelPlace.id.in_([x["id"] for x in cur])))} if cur else {}
+    return {"picks": [{"id": x["id"], "line": x["line"], "name": rows[x["id"]].name if x["id"] in rows else "", "area": rows[x["id"]].area if x["id"] in rows else "", "gone": x["id"] not in rows} for x in cur], "max": PICKS_MAX}
+
+@router.get("/admin/travel/picks")
+def admin_picks(a: M.User = Depends(READ), db: Session = Depends(get_db)): return _picks_view(db)
+
+@router.post("/admin/travel/picks")
+def add_pick(b: PickIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """Pin one imported place by its exact name and city. A place that left the file shows as gone and is simply not shown to people."""
+    rows = list(db.scalars(select(TravelPlace).where(TravelPlace.name == b.name.strip(), TravelPlace.area == b.area.strip(), TravelPlace.kind != "area").limit(2)))
+    if len(rows) != 1: raise HTTPException(404 if not rows else 409, "No place of that name in that city" if not rows else "More than one place has that name in that city")
+    cur = [x for x in picks(db) if x["id"] != rows[0].id]
+    if len(cur) >= PICKS_MAX: raise HTTPException(409, f"{PICKS_MAX} picks at most. Remove one first.")
+    db.merge(M.KV(ns="settings", key="travelPicks", value=[*cur, {"id": rows[0].id, "line": " ".join(b.line.split())}]))
+    audit(db, a.handle, "travel.pick", f"{b.area}: {b.name[:60]}"); db.commit(); return _picks_view(db)
+
+@router.delete("/admin/travel/picks")
+def drop_pick(id: str = Query(min_length=1, max_length=24), a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    db.merge(M.KV(ns="settings", key="travelPicks", value=[x for x in picks(db) if x["id"] != id])); audit(db, a.handle, "travel.pick.remove", id); db.commit(); return _picks_view(db)
 
 class CloseIn(BaseModel): userId: str = Field(min_length=2, max_length=40, pattern=r"^\w+$"); closed: bool
 

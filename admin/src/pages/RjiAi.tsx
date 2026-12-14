@@ -5,6 +5,7 @@ import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
 import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import PaidAiCard from './PaidAiCard';
+import RajiBusinessCard from './RajiBusinessCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { KIT } from '../App';
@@ -26,7 +27,7 @@ type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVid
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
-const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights'] as const;
+const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business'] as const;
 type Vision = { features: Record<string, boolean>; device: string; perDayAll: number; devices: string[]; catalogue: Record<string, { name: string; needs: string; status: string }>; note: string };
 type SupportCfg = { autoTicket: boolean; escalateWords: string[]; note: string };
 type Agent = { humanOnly: string[]; playbooks: Record<string, string>; tone: string; langs: string[]; autoQueue: boolean; categories: string[]; tones: string[]; languages: string[]; note: string };
@@ -294,5 +295,6 @@ export function RjiAi() {
     </Card>}
     {tab === 'Outreach' && <><RjiOutreachCard /><RjiLeadsCard /></>}
     {tab === 'Insights' && <><RjiInsightsCard /><RjiLessonsCard /></>}
+    {tab === 'Business' && <RajiBusinessCard />}
   </>;
 }

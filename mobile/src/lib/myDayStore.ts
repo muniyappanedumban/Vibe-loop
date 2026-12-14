@@ -9,7 +9,7 @@ import * as SecureStore from 'expo-secure-store';
 import naclUtil from 'tweetnacl-util';
 import { newKey, openWith, sealWith } from '../chat/cacheSealCore';
 import { useSession } from './api';
-import { dayOf, isDay, parseDay, putEntry, rootOf, type MyDayEntry, type MyDayKind, type MyDayList } from './myDayStoreCore';
+import { dayOf, isDay, leavers, parseDay, putEntry, rootOf, type MyDayEntry, type MyDayKind, type MyDayList } from './myDayStoreCore';
 export { dayOf, daysUpTo, type MyDayEntry, type MyDayKind, type MyDayList } from './myDayStoreCore';
 
 const web = Platform.OS === 'web';
@@ -81,6 +81,23 @@ export function deleteMyDay(uid: string = me()): Promise<void> {
     if (!web) await SecureStore.deleteItemAsync(keyName(uid), opts);
     heard.forEach(f => f(uid, null));
   });
+}
+
+// An account that will be erased on a date keeps its notes until then (the person may come back); after it they go from this phone too.
+const LEAVING = 'vl-myday-leaving';
+export async function myDayLeaves(uid: string, at: number | null): Promise<void> {
+  if (web) return;
+  const m = JSON.parse(await AsyncStorage.getItem(LEAVING) ?? '{}') as Record<string, number>;
+  if (at === null) delete m[uid]; else m[uid] = at;
+  await AsyncStorage.setItem(LEAVING, JSON.stringify(m));
+}
+/** At start: an account signed in here again stayed after all; one whose date is over loses its notes. */
+export async function sweepMyDay(now = Date.now()): Promise<void> {
+  if (web) return;
+  if (!useSession.persist.hasHydrated()) return;      // who is signed in isn't known yet
+  const m = JSON.parse(await AsyncStorage.getItem(LEAVING) ?? '{}') as Record<string, number>, l = leavers(m, useSession.getState().accounts.map(a => a.id), now);
+  for (const uid of l.gone) await deleteMyDay(uid);
+  for (const uid of [...l.back, ...l.gone]) await myDayLeaves(uid, null);
 }
 
 function useStored<T>(name: string, read: () => Promise<T>, none: T): { value: T; ready: boolean; failed: boolean } {

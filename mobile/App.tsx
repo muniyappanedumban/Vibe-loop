@@ -48,6 +48,7 @@ import { gate } from './src/components/Gate';
 import { HushLock } from './src/components/HushLock';
 import { startFocusRing } from './src/lib/focusRing';
 import { ConsentGate } from './src/components/ConsentGate';
+import { AdsAboutHost } from './src/components/AdsAbout';   // small-shop ads, OFF
 import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
@@ -263,7 +264,7 @@ function SocialTabs() {
       <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
-      {cfg.modules.chat !== false && cfg.features.chatBubble !== false && !simple ? <ChatBubble /> : null}
+      {cfg.modules.chat !== false && cfg.features.chatBubble !== false && !simple ? <ChatBubble start={deepTab(items, 'social')} /> : null}
     </View>
   );
 }
@@ -360,6 +361,7 @@ export default function App() {
       </AppErrorBoundary>
       <ConsentGate />
       <LocationConsentHost />
+      <AdsAboutHost />
       <WellbeingNudge />
       <KindNudge /><LowBatteryHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />

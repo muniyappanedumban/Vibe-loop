@@ -85,3 +85,27 @@ test('road alerts: a group of their own with a line that says the data is incomp
   const fs = await import('node:fs'); const scr = fs.readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
   assert.match(scr, /layer === nearLayer\('road'\) \? <Text[^]*road_note/); assert.doesNotMatch(scr, /live traffic|speed limit/i);
 });
+
+import { findable as vFindable, villageLine as vLine } from '../src/lib/cityMap.ts';
+test('find a town or village: 2 to 60 letters, and a line that leaves out what is missing', () => {
+  assert.equal(vFindable(' a '), false); assert.equal(vFindable('ab'), true); assert.equal(vFindable('x'.repeat(61)), false);
+  assert.equal(vLine({ name: 'A', district: 'Ernakulam', state: 'Kerala', pin: '682001', lat: 1, lng: 2 }), 'Ernakulam · Kerala · 682001');
+  assert.equal(vLine({ name: 'A', district: '', state: 'Kerala', pin: '682001', lat: 1, lng: 2 }), 'Kerala · 682001');
+});
+
+import { addReady, fixReady } from '../src/lib/cityMap.ts';
+test('add a place needs a name and a kind; a mistake needs a few words; the page says staff check first', () => {
+  assert.equal(addReady('A', 'shop'), false); assert.equal(addReady('Biju Tea', ''), false); assert.equal(addReady('Biju Tea', 'tea_stall'), true);
+  assert.equal(fixReady('no'), false); assert.equal(fixReady('closed for good'), true);
+  const s = readFileSync(new URL('../src/components/PlaceSuggest.tsx', import.meta.url), 'utf8');
+  assert.match(s, /after they check it/); assert.doesNotMatch(s, /requestForegroundPermissions|getCurrentPosition/);      // the map's middle, never the phone's place
+});
+
+import { withSeen, seenFrom, SEEN_MAX } from '../src/lib/cityMap.ts';
+test('places looked at before: newest first, once each, 30 at most, a broken list is empty, and the list never leaves the phone', () => {
+  const p = (i: number) => ({ id: `p${i}`, name: `Place ${i}`, kind: 'cafe', lat: 9, lng: 76 });
+  let l = withSeen([], p(1), 1); l = withSeen(l, p(2), 2); l = withSeen(l, p(1), 3); assert.deepEqual(l.map(x => x.id), ['p1', 'p2']); assert.equal(l[0].at, 3);
+  for (let i = 0; i < 40; i++) l = withSeen(l, p(i + 10), i); assert.equal(l.length, SEEN_MAX);
+  assert.deepEqual(seenFrom('{bad'), []); assert.deepEqual(seenFrom('[{"id":1}]'), []); assert.equal(seenFrom(JSON.stringify(l)).length, SEEN_MAX);
+  const s = readFileSync(new URL('../src/lib/placeHistory.ts', import.meta.url), 'utf8'); assert.doesNotMatch(s, /call\(|fetch\(/);
+});

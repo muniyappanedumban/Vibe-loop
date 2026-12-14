@@ -211,12 +211,18 @@ Object.assign(ADDON_SCREENS, { Saathi });
 import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite } from '../RjiAi';
 import { RajiAsk } from '../RajiAsk';
 import { DriveAlerts } from '../DriveAlerts';
-Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
+import { DesignMaker } from '../DesignMaker';
+import { StoryMaker } from '../StoryMaker';
+Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, DesignMaker, StoryMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
 import { RjiPanel } from '../RjiPanel';
 Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
+import { RajiBusiness } from '../RajiBusiness';
+Object.assign(ADDON_SCREENS, { RajiBusiness })      // RAJI for business 1.0: tools hub, description, reply draft, brief (features.rajiBusiness, OFF)
+import { BusinessHub } from '../BusinessHub';
+Object.assign(ADDON_SCREENS, { BusinessHub })      // LoopVib Business: the one way in (features.loopvibBusiness, OFF)
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
@@ -343,6 +349,8 @@ import { HoodEvents } from '../../chat/screens/HoodEvents';   // a Hood's events
 Object.assign(ADDON_SCREENS, { HoodEvents });
 import { BizChatTools, BizBroadcasts, BizShop } from '../../chat/screens/BizChatTools';
 Object.assign(ADDON_SCREENS, { BizChatTools, BizBroadcasts, BizShop });
+import { BizCatalogue, BizOrders, BizBook } from '../../chat/screens/BizShopKeep';
+Object.assign(ADDON_SCREENS, { BizCatalogue, BizOrders, BizBook });   // LoopVib Business steps 2 and 3: bizCatalog / bizBooking, OFF
 import { BizInbox, BizInboxChat } from '../../chat/screens/BizInbox';
 import { HushBusiness } from '../../chat/screens/HushBusiness';
 Object.assign(ADDON_SCREENS, { BizInbox, BizInboxChat, HushBusiness });   // features.bizInbox / hushBusiness, OFF
@@ -390,3 +398,5 @@ Object.assign(ADDON_SCREENS, { MyDayHabits, MyDayVibe, MyDayReminders, MyDayFood
 import { MyDay, MyDayActivity } from '../MyDay';      // the page itself, and day/week/month
 import { MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga } from '../MyDayMove';
 Object.assign(ADDON_SCREENS, { MyDay, MyDayActivity, MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga });
+import { MyDayRecipes } from '../MyDayRecipes';      // My Day recipes (myDayRecipes, OFF): only recipes a named person has checked
+Object.assign(ADDON_SCREENS, { MyDayRecipes });

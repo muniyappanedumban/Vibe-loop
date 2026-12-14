@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { step, canUndo, safe, optionNames, type Plan } from '../src/lib/rjiDoIt';
+import { step, canUndo, safe, optionNames, word, type Plan } from '../src/lib/rjiDoIt';
 
 const plan: Plan = { kind: 'plan', say: 'x', do: { method: 'PATCH', path: '/me/hush-settings', body: { blockScreenshots: true } }, undo: { method: 'PATCH', path: '/me/hush-settings', body: { blockScreenshots: false } }, open: 'VibeControl' };
 
@@ -18,3 +18,4 @@ test('same and blocked show no button; choose and unknown offer the settings pag
   assert.deepEqual(optionNames({ kind: 'value', say: 'x', options: ['nobody', 'friends'] }), ['nobody', 'friends']);
   assert.deepEqual(optionNames({ kind: 'choose', say: 'x', options: [{ id: 'a', name: 'A' }] }), ['A']);
 });
+test('the changed line names the new value', () => { assert.equal(word(true), 'on'); assert.equal(word(false), 'off'); assert.equal(word('nobody'), 'nobody'); assert.equal(word(undefined), ''); });

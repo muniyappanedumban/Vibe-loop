@@ -382,5 +382,9 @@ KEPT = {
     "next13 (14 Dec), read by vibeloop8. The shared business inbox shows a customer to the team only while leaving.blocked_between says no (a person who is leaving, suspended or erased is gone for it at once); the two people in the chat still see each other, as in any chat. Magic Edit names the @ID of a public post's owner only after the same question. My Day and a place review are the person's own": [
         "GET /conv/{cid}/team-inbox", "POST /conv/{cid}/team-inbox", "POST /conv/{cid}/team-inbox/answer", "DELETE /conv/{cid}/team-inbox",
         "GET /biz-inbox", "GET /biz-inbox/{cid}", "GET /biz-inbox/{cid}/log", "POST /biz-inbox/{cid}/reply", "POST /biz-inbox/{cid}/assign",
-        "POST /media/magic-edit/clean", "POST /travel/places/{pid}/reviews"],
+        "POST /media/magic-edit/clean", "POST /travel/places/{pid}/reviews",
+        "POST /travel/map/suggest"],      # a note about a public place to the staff desk: names a place, never a person
+    "next16 (14 Dec), read by vibeloop8. Map picks and one's own notes name places. Staff sign-in with Google answers the staff member with their own account. The easy ad, hold and run again answer the business with its own campaign; the estimate answers with a rough count only. A booking and a question to a shop answer with the chat only, and refuse a shop that is leaving (gone_for in _chat); the business bar in a chat shows nothing for one": [
+        "GET /travel/map/picks", "GET /travel/map/suggest", "POST /auth/staff/google", "POST /business/ads/easy", "POST /business/campaigns/{cid}/hold", "POST /business/campaigns/{cid}/run-again",
+        "POST /business/campaigns/estimate", "POST /businesses/{biz}/booking", "POST /businesses/{biz}/enquiry"],
 }

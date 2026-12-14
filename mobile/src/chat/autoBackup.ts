@@ -41,7 +41,7 @@ export function listAuto(): { name: string; uri: string }[] {
   catch { return []; }
 }
 
-export type RunResult = 'made' | 'off' | 'not-due' | 'wait-wifi' | 'offline' | 'no-pass';
+export type RunResult = 'made' | 'off' | 'not-due' | 'wait-wifi' | 'offline' | 'no-pass' | 'empty';
 /** Make today's backup if due. `convs` = what the vault lets show now (the same list as the manual backup). `force` = "Back up now". Records the outcome in prefs.lastNote. */
 export async function runAuto(convs: Conv[], msgs: Record<string, Msg[]>, force = false): Promise<RunResult> {
   const p = await loadPrefs(); if (!p.on) return 'off'; if (!force && !isDue(p)) return 'not-due';
@@ -50,7 +50,8 @@ export async function runAuto(convs: Conv[], msgs: Record<string, Msg[]>, force 
   if (p.wifiOnly && net.type !== 'wifi') { await savePrefs({ ...p, lastNote: 'Waiting for Wi-Fi' }); return 'wait-wifi'; }
   const pass = await secure().getItemAsync(PASS_KEY).catch(() => null); if (!pass) return 'no-pass';
   const { collect, lock } = require('./backup') as typeof import('./backup'); const { File, Directory } = fs();
-  const data = await collect(convs); const text = await lock(data, pass);
+  const data = await collect(convs); if (!data.convs.length) return 'empty';   // never let an empty file push out a good one
+  const text = await lock(data, pass);
   const d = folder(); if (!d.exists) d.create({ intermediates: true, idempotent: true });
   const now = Date.now(); const f = new File(d, backupName(now)); if (f.exists) f.delete(); f.create(); f.write(text);
   let copied = 0;
@@ -62,6 +63,6 @@ export async function runAuto(convs: Conv[], msgs: Record<string, Msg[]>, force 
     }
   }
   for (const n of toPrune(d.list().map((x: any) => x.name))) { try { new File(d, n).delete(); } catch {} }
-  await savePrefs({ ...p, lastAt: now, lastNote: `${data.convs.length} chats${p.media ? ` · ${copied} new media` : ''}` });
+  await savePrefs({ ...p, lastAt: now, lastNote: `${data.convs.length} ${data.convs.length === 1 ? 'chat' : 'chats'}${data.missed ? `, ${data.missed} not read in full` : ''}${p.media ? ` · ${copied} new media` : ''}` });
   return 'made';
 }

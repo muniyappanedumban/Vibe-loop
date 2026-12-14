@@ -52,3 +52,22 @@ def test_no_strangers_also_means_no_suggested_stories(client, riya, three, on):
     client.put("/me/blink-prefs", headers=riya, json={"strangers": False})
     assert client.get("/blinks/suggested", headers=riya).json() == {"items": [], "off": True}
     client.put("/me/blink-prefs", headers=riya, json={"strangers": True}); assert "off" not in client.get("/blinks/suggested", headers=riya).json()
+
+def test_suggested_stories_are_marked_and_my_interests_come_first(client, riya, three, on):
+    """In the row the app shows: a stranger who posts about what I like stands before a newer one who doesn't; only strangers carry the mark."""
+    with SessionLocal() as db:
+        now = M.now_ms(); me = db.get(M.User, ME); was = dict(me.social or {}); me.social = {**was, "interests": ["kite flying"]}
+        db.add(M.Spark(id="bo_t", author_id="u5", hue=1, text="t", at=now - 9000)); db.add(M.Post(id="bo_post", author_id="u5", kind="thought", text="Hampi", interest="Kite flying", at=now)); db.commit()
+    rows = {s["id"]: (i, s.get("suggested", False)) for i, s in enumerate(client.get("/bootstrap", headers=riya).json()["social"]["sparks"])}
+    assert rows["bo_f1"][0] < rows["bo_t"][0] < rows["bo_s"][0]
+    assert rows["bo_t"][1] and rows["bo_s"][1] and not rows["bo_f1"][1] and not rows["bo_me"][1]
+    with SessionLocal() as db: db.get(M.User, ME).social = was; db.commit()
+
+@pytest.mark.parametrize("who", [ME, STRANGER])
+def test_the_list_of_suggestions_keeps_under_18s_apart_by_birth_date_too(client, riya, three, who):
+    from datetime import date
+    assert "bo_s" in [x["id"] for x in client.get("/blinks/suggested?limit=30", headers=riya).json()["items"]]
+    with SessionLocal() as db: x = db.get(M.User, who); was = dict(x.profile or {}); x.profile = {**was, "birthDate": f"{date.today().year - 15}-01-01"}; db.commit()
+    try: assert "bo_s" not in [x["id"] for x in client.get("/blinks/suggested?limit=30", headers=riya).json()["items"]]
+    finally:
+        with SessionLocal() as db: db.get(M.User, who).profile = was; db.commit()

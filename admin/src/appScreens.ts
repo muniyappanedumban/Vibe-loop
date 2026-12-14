@@ -3,7 +3,7 @@
 // refuses to switch them off (backend/app/screen_rules.py) and the app keeps them reachable.
 export const APP_SCREENS: string[] = [
   'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AffiliateLinks', 'AppPin', 'Archive', 'AskBox', 'Assessments', 'AudienceGrowth', 'Audio',
-  'BackstagePass', 'BirthdayBuddy', 'BlinkArchive', 'Blog', 'BookNook', 'Boosts', 'BubbleMojiGallery', 'BucketBoard', 'Business', 'BusinessBilling',
+  'BackstagePass', 'BirthdayBuddy', 'BlinkArchive', 'Blog', 'BookNook', 'Boosts', 'BubbleMojiGallery', 'BucketBoard', 'Business', 'BusinessHub', 'BusinessBilling',
   'BusinessCampaignNew', 'BusinessLeads', 'Call', 'CallLog', 'Capsules', 'CashFlow', 'ChangeHandle', 'ChangePassword', 'ChatGamesList', 'ChatMe',
   'ChatMedia', 'ChatRoom', 'ChatSearch', 'ChatSecurity', 'ChatThread', 'Chats', 'CheckInCircle', 'ChoreRotation', 'CollabCanvas', 'Comments',
   'Compare', 'CompareProduct', 'ComplimentCards', 'ConfessionBox', 'ContentHub', 'Copilot', 'Copyright', 'CopyrightReport', 'CountdownTogether',
@@ -26,14 +26,14 @@ export const APP_SCREENS: string[] = [
   'NightQuestion', 'Nominee', 'Notifications', 'OfficeHours', 'Onboarding', 'Orbit', 'OrgInvites', 'Outbox', 'PackingKits', 'Pacts', 'PageView',
   'Passkeys', 'Payout', 'PayoutDetails', 'Personas', 'PetCorner', 'PhotoPrompt', 'PlaceBlinks', 'PlaceNoteDrop', 'PlanBoard', 'PlaylistPins',
   'PollOfPlans', 'PrivacyDashboard', 'ProductView', 'Profile', 'ProfileTools', 'Props', 'PublicGroups', 'QuietReply', 'ReachWindows', 'ReadLaterShelf', 'RecipeBox',
-  'RecipeSwap', 'ReleaseGate', 'RemindThem', 'RemixRelays', 'RideRota', 'RjiAds', 'RjiAi', 'RjiCreate', 'RjiInbox', 'RjiIntegrations', 'RjiOutreach', 'RjiPanel', 'RjiPlans', 'RjiRules', 'RjiSettings', 'RjiShield', 'RjiStudio', 'RjiSupport', 'RjiTasks', 'RjiWrite', 'Saathi', 'SafeArrival', 'SaveStack', 'ScreenProtection', 'Search',
+  'RecipeSwap', 'ReleaseGate', 'RemindThem', 'RemixRelays', 'RideRota', 'RjiAds', 'RjiAi', 'RjiCreate', 'RjiInbox', 'RjiIntegrations', 'RjiOutreach', 'RjiPanel', 'RajiBusiness', 'RjiPlans', 'RjiRules', 'RjiSettings', 'RjiShield', 'RjiStudio', 'RjiSupport', 'RjiTasks', 'RjiWrite', 'Saathi', 'SafeArrival', 'SaveStack', 'ScreenProtection', 'Search',
   'SecretSanta', 'SecurityCenter', 'Settings', 'SettingsHub', 'ShareToChat', 'SharedBudget', 'SharedNotesPad', 'ShoutoutSwap', 'SignIn',
   'SilentCheck', 'SkillSwapBoard', 'SnapView', 'Sparks', 'SpeakUp', 'Spotlight', 'Constellation', 'VibeArchive', 'VibeCapsules', 'VibeFlow', 'VibeSphere', 'VibeCircle', 'VibeBridge', 'VibeStage', 'VibeId', 'VibeTrace', 'SpotlightWall', 'Starred', 'Stash', 'StatusCompose', 'StatusView',
   'StreakGarden', 'StudioTools', 'StudyNotesExchange', 'StudySprint', 'SunriseNotes', 'ThankYouStories', 'ThrowbackThursday', 'TimeLockPolls',
   'TimeZoneBoard', 'TongueSwap', 'TownRoom', 'Towns', 'TravelGuide', 'TravelList', 'TravelSettings', 'TripPlanner', 'Trips', 'Trust', 'TwoFactor',
   'TwoTruthsGame', 'Vault', 'VibeMeter', 'VibePulse', 'VibeSwap', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderLists',
   'WatchQueue', 'Wellbeing', 'WishShelf', 'WorkoutPair',
-  'InviteLink', 'MyDay', 'MyDayActivities', 'MyDayActivity', 'MyDayFood', 'MyDayHabits', 'MyDayMove', 'MyDayPlanner', 'MyDayReminders', 'MyDayVibe', 'MyDayWorkouts', 'MyDayYoga', 'SoundSettings'
+  'InviteLink', 'MyDay', 'MyDayActivities', 'MyDayActivity', 'MyDayFood', 'MyDayHabits', 'MyDayMove', 'MyDayPlanner', 'MyDayRecipes', 'MyDayReminders', 'MyDayVibe', 'MyDayWorkouts', 'MyDayYoga', 'SoundSettings'
 ];
 export const ESSENTIAL_SCREENS: string[] = [
   'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AppPin', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChangePassword',

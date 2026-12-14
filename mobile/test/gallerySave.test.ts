@@ -14,3 +14,7 @@ test('Save and Studio use it; the setting row is gated', () => {
   assert.match(readFileSync(new URL('../src/screens/System.tsx', import.meta.url), 'utf8'), /\{autoSaveOn && Platform\.OS !== 'web' \? <Row icon="download"/);
   assert.match(readFileSync(new URL('../package.json', import.meta.url), 'utf8'), /"expo-media-library": "~58\./);
 });
+test('what the phone needs to take the file: the legacy library (the plain one throws in 58) and a file ending', () => {
+  assert.match(g, /import\('expo-media-library\/legacy'\)/); assert.match(g, /\$\{end\}`;/);
+  assert.equal('/media/a.jpg?exp=1&sig=b.c'.split('?')[0].match(/\.\w{2,5}$/)?.[0], '.jpg');
+});

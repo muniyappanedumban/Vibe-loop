@@ -127,7 +127,7 @@ def meta_json(db: Session, m: M.ChatMsg, me: M.User, flags: tuple[bool, bool] | 
     decided by the caller (publish_msg decides them once per kind of reader, not once per member)."""
     fwd_on, edit_on = flags if flags is not None else _meta_flags(db, me)
     x = m.meta or {}; n = x.get("fwd") or 0
-    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") else {}), **({"selfie": True} if x.get("selfie") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
+    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") not in (None, "order", "delivery") else {}), **({"selfie": True} if x.get("selfie") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
 
 
 def _meta_flags(db: Session, me: M.User) -> tuple[bool, bool]:
@@ -197,7 +197,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
     lt = None
     if last and last.id in (gone := st.get("hidden") or []):      # "delete for me": the list doesn't show it either
         last = db.scalar(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.id.not_in(gone), live_filter(M.now_ms())).order_by(M.ChatMsg.at.desc(), M.ChatMsg.id.desc()).limit(1))
-    if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me)}
+    if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me), **({"kind": "system"} if last.kind == "system" else {})}   # "Priya joined" is not something she wrote
     if lt and st.get("locked"):
         from .private_chats import shut
         if shut(db, me, c): lt["text"] = ""      # locked with the PIN: its words need the unlock here too

@@ -61,6 +61,7 @@ export function RajiAsk({ navigation, route }: any) {
                 {t.a.kind === 'trip' ? <>{(t.a.items ?? []).map((it, j) => <Text key={j} style={[T.small, { marginTop: S.xs }]}>{it.place}{it.area ? `, ${it.area}` : ''}{it.budget != null ? ` · ₹${it.budget.toLocaleString('en-IN')}` : ''}</Text>)}
                   {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_travel', 'Open my travel list')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}</> : null}
                 {t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}
+                {t.a.kind === 'make' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="image" title={$t(K + 'open_maker', 'Open the maker')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}
                 {t.a.kind === 'unknown' && t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'help', 'Open Help')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}
                 <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{noteUnder(t.a)}</Text>
               </Card> : t.err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{t.err}</Text>

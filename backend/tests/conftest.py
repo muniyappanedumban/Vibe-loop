@@ -75,6 +75,14 @@ def _ads_manager_on(request, monkeypatch):
         monkeypatch.setitem(BASE["features"], "adsManager", True); monkeypatch.setitem(BASE["features"], "partnerships", True); monkeypatch.setitem(BASE["features"], "adworks.measure", True); monkeypatch.setitem(BASE["features"], "adworks.teamRoles", True)      # test_ads_parts_closed proves it OFF
 
 @pytest.fixture(autouse=True)
+def _business_master_on(request, monkeypatch):
+    """features.loopvibBusiness (owner 14 Dec) is the master of every business part and OFF by default. Each part's own tests still decide
+    with the part's own switch, as before, so the master is ON for them; tests/test_business_master.py proves it OFF (same way as the Ads master above)."""
+    if not (getattr(request.module, "__file__", "") or "").endswith(("test_business_master.py", "test_app_feature_keys.py", "test_released_defaults.py")):
+        from app.config_resolver import BASE
+        monkeypatch.setitem(BASE["features"], "loopvibBusiness", True)
+
+@pytest.fixture(autouse=True)
 def _base_change_clears_config_cache(monkeypatch):
     """CI 47907896460 (block_newer test_loop[False], travel test_one_account_closed_and_open_again): a test turns a switch on in BASE after
     the client fixture cleared the config cache, but a thread left from an earlier test (or anything else) may have resolved the config for

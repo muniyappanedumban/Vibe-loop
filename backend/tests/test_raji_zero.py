@@ -138,12 +138,17 @@ def test_a_store_link_that_is_gone_twice_loses_its_button_and_comes_back(client,
     assert "googlePlay" in by()["ridePartner"] and client.get("/admin/raji", headers=admin).json()["links"]["ridePartner:googlePlay"]["fails"] == 0
 
 
-def test_pictures_and_videos_are_handed_to_the_makers_with_the_persons_own_words(client, admin, riya, raji):
+def test_pictures_and_videos_are_handed_to_the_makers_with_the_persons_own_words(client, admin, riya, raji, monkeypatch):
+    assert ask(client, riya, "make a resume").json()["open"] is None      # the Design maker is off: no button to it
+    for k in ("designMaker", "posterMaker"): monkeypatch.setitem(BASE["features"], k, True)
     r = ask(client, riya, "Make a poster for Diwali sale at Selvi Stores this Sunday, 20% off on all sweets").json()
     assert r["kind"] == "make" and r["tool"] == "design" and r["canMakeItself"] is False and r["open"] == "PosterMaker" and "can't draw" in r["say"]
     t = r["params"]["lines"]["title"]; assert len(t) <= 40 and "Diwali sale at Selvi Stores".startswith(t[:20]) and r["params"]["lines"]["detail"] == ""      # their words, cut short, nothing added
     r = ask(client, riya, "create a video about my new shop").json(); assert r["tool"] == "story" and r["open"] == "NewPost" and r["params"] == {"mode": "story", "text": "my new shop"} and "can't make videos" in r["say"]
     assert ask(client, riya, "draw a logo").json()["params"]["lines"]["title"] == ""
+    r = ask(client, riya, "make a resume").json(); assert r["open"] == "DesignMaker" and r["params"] == {"kind": "resume", "values": {}} and r["canMakeItself"] is False
+    r = ask(client, riya, "create an invitation for my sister's wedding").json(); assert r["params"]["kind"] == "invitation" and r["params"]["values"]["title"].endswith("sister's wedding")
+    assert ask(client, riya, "make a visiting card").json()["params"]["kind"] == "card"
     assert ask(client, riya, "how do I make a poster").json()["kind"] != "make"      # a question, not a request
     assert ask(client, riya, "make a video of how to make a bomb").json()["kind"] == "refused"
     client.put("/admin/raji", headers=admin, json={"makers": False}); assert ask(client, riya, "make a poster for my shop").json()["kind"] != "make"
@@ -164,3 +169,17 @@ def test_rules_only_is_for_the_main_chat_no_model_nothing_counted(client, riya, 
     assert r["kind"] == "pass" and raji == []
     assert client.post("/raji/ask", headers=riya, json={"text": "who is the founder of LoopVib?", "rulesOnly": True}).json()["kind"] == "fixed"
     assert client.get("/raji/status", headers=riya).json().get("left") == client.get("/raji/status", headers=riya).json().get("perDay")
+
+
+
+
+def test_hello_is_greeted_and_a_general_question_never_gets_a_help_page(client, riya, raji, monkeypatch):
+    seen = []
+    monkeypatch.setattr("app.rji_support.answer_for", lambda db, u, q, lang, module: (seen.append(q), {"answer": "Why we built LoopVib."})[1])
+    monkeypatch.setattr("app.rji_models.generate", lambda *a, **k: None)
+    for t in ("hello", "Hi!", "namaste", "good morning raji"):
+        r = client.post("/raji/ask", headers=riya, json={"text": t}).json(); assert r["kind"] == "hello" and r["say"].startswith("Hello, I'm RAJI"), (t, r)
+    r = client.post("/raji/ask", headers=riya, json={"text": "what is the capital of India?"}).json()
+    assert r["kind"] == "unknown" and r["say"] == "I don't know." and seen == []          # no model here: an honest "I don't know", not an unrelated page
+    r = client.post("/raji/ask", headers=riya, json={"text": "how do I change my password?"}).json()
+    assert r["kind"] == "app" and seen == ["how do I change my password?"]

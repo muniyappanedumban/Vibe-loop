@@ -13,7 +13,7 @@ import { absUrl } from '../chat/media';
 import { useFeature, useConfig } from '../lib/config';
 import { ago } from '../lib/util';
 
-const KIND: Record<string, string> = { post: 'Post', thought: 'Thought', story: 'Story' };
+const KIND: Record<string, string> = { post: 'Post', thought: 'Text post', story: 'Story' };
 
 /** What is in the draft, without opening the composer: its words, its photos (videos by name) and its poll. */
 function Preview({ d }: { d: Draft }) {

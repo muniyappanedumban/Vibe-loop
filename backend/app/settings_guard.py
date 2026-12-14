@@ -114,6 +114,8 @@ def check(db: Session, a: M.User, key: str, before, after, was: str | None = Non
     if "platformFee" in fees: refuse(["platformFee"], "money_switch", "The platform fee ({}) is changed in Money settings, where a second person approves it.")
     if fees: _finance(db, a, sorted(fees))      # the other fee switches (companyReviewFee) have no page of their own: like any money switch
     if (sec := _changed(before, after, "security", base) & set(STAFF_SECURITY)) and a.role != "owner": refuse(sorted(sec), "staff_security", "Only the owner can change: {}.")
+    # These two are read from Money settings only: changed here they would show ON and do nothing, and no second person would have seen them (vibeloop4, 14 Dec)
+    if own := {k for k in _changed(before, after, "features", base) if k in ("platformFees", "adAutoTopup")}: refuse(sorted(own), "money_switch", "{} is changed in Money settings, where a second person approves it.")
     if money := {k for k in _changed(before, after, "features", base) if k.split(".")[-1] in money_switches()}: _finance(db, a, sorted(money))
     if "free" in _changed(before, after, "entitlements", base): _finance(db, a, ["entitlements.free"])      # what is paid and what is free; "off" stays open to everybody with this page: it is the emergency stop
     if weak := _weakened(db, before, after, base): _weaker(db, a, weak)

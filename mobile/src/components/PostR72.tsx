@@ -42,7 +42,7 @@ export function PhotoTags({ p, navigation, show }: { p: Post; navigation: any; s
         {tags.map(t => <View key={t.userId} pointerEvents="none" style={[s.dot, { left: t.x * w - 6, top: t.y * w - 6, opacity: t.status === 'approved' ? 1 : 0.5 }]} />)}
         {at ? <View pointerEvents="none" style={{ position: 'absolute', left: at.x * w - 9, top: at.y * w - 9 }}><Mo motionKey="glow.r72_glow_feed_tag_people_dot" now trigger={`${at.x},${at.y}`} key={`${at.x},${at.y}`}><View style={[s.dot, { position: 'relative', width: 18, height: 18, borderRadius: 9 }]} /></Mo></View> : null}
       </Pressable> : null}
-      {mine && at ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={who} onChangeText={setWho} placeholder={$t("app.components.PostR72.their_id", "Their @ID")} maxLength={40} /></View><Btn small title={$t("app.components.PostR72.ask", "Ask to tag")} onPress={ask} /></View> : mine ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.components.PostR72.tap_to_tag", "Tap the picture to tag someone. They approve it first.")}</Text> : null}
+      {mine && at ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}><View style={{ flex: 1 }}><Field value={who} onChangeText={setWho} autoCapitalize="none" autoCorrect={false} placeholder={$t("app.components.PostR72.their_id", "Their @ID")} maxLength={40} /></View><Btn small title={$t("app.components.PostR72.ask", "Ask to tag")} onPress={ask} /></View> : mine ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.components.PostR72.tap_to_tag", "Tap the picture to tag someone. They approve it first.")}</Text> : null}
       <Mo motionKey="glow.r72_glow_feed_tag_people_dot" trigger={n} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
         {tags.map(t => <View key={t.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
           <Pressable onPress={() => navigation.navigate('CreatorProfile', { id: t.userId })} accessibilityRole="button"><Text style={[T.small, { fontWeight: '700', color: C.ink }]}>{t.handle ?? t.name}{t.status === 'pending' ? ` ${$t("app.components.PostR72.waiting", "(waiting)")}` : ''}</Text></Pressable>
@@ -54,26 +54,35 @@ export function PhotoTags({ p, navigation, show }: { p: Post; navigation: any; s
   );
 }
 
-export function Reposts({ p, navigation, show }: { p: Post; navigation: any; show: (m: string, k?: 'ok' | 'err') => void }) {
+/** What a repost shows in its own place, in the feed and on its page: the original, credited. Never an empty box. */
+export function RepostOf({ p, navigation }: { p: Post; navigation: any }) {
   const on = useSwitch('reposts'); const of = (p as any).canvas?.repostOf as string | undefined;
   const [orig, setOrig] = useState<{ post: any; author: { id: string; handle: string; name: string } } | null | 'gone'>(null);
-  const [allow, setAllow] = useState<boolean>((p as any).canvas?.allowReposts === true); const [busy, setBusy] = useState(false);
-  const [canRepost, setCanRepost] = useState(false);   // the server says (own Drop, reposts off, a minor author, a block: no button)
-  useEffect(() => { setCanRepost(false); if (on && !of && !p.mine && online()) call<{ canRepost: boolean }>('GET', `/posts/${p.id}/repost-info`).then(r => setCanRepost(r.canRepost === true)).catch(() => setCanRepost(false)); }, [on, p.id, of]);   // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setOrig(null); if (on && of && online()) call<any>('GET', `/posts/${p.id}/repost-of`).then(setOrig).catch(() => setOrig('gone')); }, [on, p.id, of]);
-  if (!on) return null;
-  const flip = () => { setBusy(true); call('PUT', `/posts/${p.id}/reposts`, { allow: !allow }).then(() => setAllow(!allow)).catch((e: any) => show(e?.message ?? 'Failed', 'err')).finally(() => setBusy(false)); };
-  const repost = () => { setBusy(true); call<any>('POST', `/posts/${p.id}/repost`, { text: '' }).then(r => { show($t("app.components.PostR72.reposted", "Reposted")); navigation.navigate('PostDetail', { id: r.id }); }).catch((e: any) => show(e?.message ?? 'Not reposted', 'err')).finally(() => setBusy(false)); };
-  return (
-    <View style={{ marginTop: S.sm }}>
-      {of ? (orig === 'gone' ? <Card><Text style={T.small}>{$t("app.components.PostR72.original_gone", "The original Drop isn't available any more.")}</Text></Card>
+  useEffect(() => { setOrig(null); if (!of) return; if (!on || !online()) { setOrig('gone'); return; } let live = true; call<any>('GET', `/posts/${p.id}/repost-of`).then(r => { if (live) setOrig(r); }, () => { if (live) setOrig('gone'); }); return () => { live = false; }; }, [on, p.id, of]);
+  if (!of) return null;
+  return <View style={{ padding: S.md }}>
+    {p.text ? <Text style={[T.body, { marginBottom: S.sm }]}>{p.text}</Text> : null}
+      {orig === 'gone' ? <Card><Text style={T.small}>{$t("app.components.PostR72.original_gone", "The original Drop isn't available any more.")}</Text></Card>
         : orig ? <Mo motionKey="glow.r72_glow_feed_reshare_stack_peek">
           <View style={s.peekBack} />
           <Card onPress={() => navigation.navigate('PostDetail', { id: orig.post.id })}>
             <Text style={T.tiny}>{$t("app.components.PostR72.reposted_from", "REPOSTED FROM {who}").replace('{who}', orig.author.handle)}</Text>
             {orig.post.mediaUrl ? <Image source={{ uri: mediaUri(orig.post.mediaUrl)! }} style={{ width: '100%', height: 160, borderRadius: 12, marginTop: 6 }} /> : null}
             <Text style={[T.body, { marginTop: 6 }]} numberOfLines={3}>{orig.post.text}</Text>
-          </Card></Mo> : null) : null}
+          </Card></Mo> : <View style={{ height: 120 }} />}
+  </View>;
+}
+
+export function Reposts({ p, navigation, show }: { p: Post; navigation: any; show: (m: string, k?: 'ok' | 'err') => void }) {
+  const on = useSwitch('reposts'); const of = (p as any).canvas?.repostOf as string | undefined;
+  const [allow, setAllow] = useState<boolean>((p as any).canvas?.allowReposts === true); const [busy, setBusy] = useState(false);
+  const [canRepost, setCanRepost] = useState(false);   // the server says (own Drop, reposts off, a minor author, a block: no button)
+  useEffect(() => { setCanRepost(false); if (on && !of && !p.mine && online()) call<{ canRepost: boolean }>('GET', `/posts/${p.id}/repost-info`).then(r => setCanRepost(r.canRepost === true)).catch(() => setCanRepost(false)); }, [on, p.id, of]);   // eslint-disable-line react-hooks/exhaustive-deps
+  if (!on) return null;
+  const flip = () => { setBusy(true); call('PUT', `/posts/${p.id}/reposts`, { allow: !allow }).then(() => setAllow(!allow)).catch((e: any) => show(e?.message ?? 'Failed', 'err')).finally(() => setBusy(false)); };
+  const repost = () => { setBusy(true); call<any>('POST', `/posts/${p.id}/repost`, { text: '' }).then(r => { show($t("app.components.PostR72.reposted", "Reposted")); navigation.navigate('PostDetail', { id: r.id }); }).catch((e: any) => show(e?.message ?? 'Not reposted', 'err')).finally(() => setBusy(false)); };
+  return (
+    <View style={{ marginTop: S.sm }}>
       {!of && p.mine ? <Btn small kind="ghost" disabled={busy} title={allow ? $t("app.components.PostR72.reposts_on", "Reposts allowed. Tap to stop") : $t("app.components.PostR72.reposts_off", "Allow reposts of this Drop")} onPress={flip} style={{ marginTop: 6 }} /> : null}
       {!of && !p.mine && canRepost ? <Btn small kind="ghost" disabled={busy} title={$t("app.components.PostR72.repost", "Repost")} onPress={repost} style={{ marginTop: 6 }} /> : null}
     </View>

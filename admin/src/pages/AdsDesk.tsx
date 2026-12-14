@@ -5,6 +5,8 @@ import { WhichAd } from './StaffTools';
 import { KIT } from '../App';
 import { api, useApi, API_URL } from '../api';
 import { AdRefund } from './AdRefund';
+import { sure } from '../Ask';
+import { ShopAds } from './ShopAds';      // owner 14 Dec: small-shop ads, ten switches (OFF), limits and time-slot prices
 import { AdsControls } from './AdsControls';   // owner decision 28 Nov: every ad place on/off, Glow and Hush
 import { ReachStop } from './ReachStop';
 import { Calm } from '../calmView';
@@ -35,13 +37,13 @@ export function AdsDesk() {
   const act = (c: Cmp, what: string, done: string, body: object = {}, method = 'POST') => run(c.id, () => api(`/admin/campaigns/${c.id}/${what}`, { method, body }).then(() => setEdit(null)), done, cmps.reload);
   const limit = lim ?? (meta.data?.secondApprovalAbove ? String(meta.data.secondApprovalAbove / 100) : ''); const limitBad = limit.trim() !== '' && !(Number(limit) >= 1);
   const totals = (all.data ?? []).reduce((a, c) => ({ spend: a.spend + (c.spent ?? 0), imp: a.imp + (c.impressions ?? 0), clicks: a.clicks + (c.clicks ?? 0), live: a.live + (c.status === 'active' ? 1 : 0), pending: a.pending + (c.status === 'pending' ? 1 : 0) }), { spend: 0, imp: 0, clicks: 0, live: 0, pending: 0 });
-  const noteBox = (id: string) => <input aria-label="Note" placeholder="Note (needed to reject)" value={note[id] ?? ''} onChange={e => setNote(n => ({ ...n, [id]: e.target.value }))} style={{ minWidth: 160 }} />;
+  const noteBox = (id: string) => <input aria-label="Note" placeholder="Note (needed to reject, pause or stop)" value={note[id] ?? ''} onChange={e => setNote(n => ({ ...n, [id]: e.target.value }))} style={{ minWidth: 160 }} />;
   const needNote = (id: string) => (note[id] ?? '').trim().length < 3;
   const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? [], fin = perms.includes('finance.read');      // advertisers are for finance staff
   const money = all.data?.[0]?.spent !== undefined;      // the server leaves money out for staff who only review ads
   return (
     <div className="grid">
-      {perms.some(p => ['finance.read', 'marketing.write', 'ops.write'].includes(p)) ? <ReachStop /> : null}{fin ? <AdsControls /> : null}
+      {perms.some(p => ['finance.read', 'marketing.write', 'ops.write'].includes(p)) ? <ReachStop /> : null}{fin ? <AdsControls /> : null}{fin ? <ShopAds /> : null}
       {money ? <Card title="Ads revenue" extra={sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}>
         <div className="kpis">
           <Kpi label={`Ad spend (${all.data!.length < 500 ? 'all' : 'newest 500'} campaigns)`} value={inr(totals.spend)} />
@@ -73,7 +75,8 @@ export function AdsDesk() {
                       <button className="btn sm prism" disabled={busy === c.id} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'approve', note: note[c.id] ?? '', seen: c.seen } }), c.firstApproval ? 'Second approval given' : 'Approval saved', cmps.reload)}>Approve</button>
                       <button className="btn sm ghost" disabled={busy === c.id || needNote(c.id)} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'request_changes', note: note[c.id] } }), 'Changes requested', cmps.reload)}>Request changes</button>
                       <button className="btn sm ghost" disabled={busy === c.id || needNote(c.id)} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'reject', note: note[c.id] } }), 'Rejected', cmps.reload)}>Reject</button></> : null}
-                    {['approved', 'active'].includes(c.status) ? <button className="btn sm ghost" disabled={busy === c.id} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'pause' } }), 'Paused', cmps.reload)}>Pause</button> : null}
+                    {['approved', 'active'].includes(c.status) ? <button className="btn sm ghost" disabled={busy === c.id || needNote(c.id)} title="Write a note first: the business reads it" onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'pause', note: note[c.id] } }), 'Paused. The business sees your note and cannot lift it.', cmps.reload)}>Pause</button> : null}
+                    {['approved', 'active', 'paused'].includes(c.status) ? <button className="btn sm danger" disabled={busy === c.id || needNote(c.id)} title="Write a note first: the business reads it" onClick={async () => { if (await sure(`Stop "${c.name}" for good? It cannot be started again. The business reads your note.`)) run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'cancel', note: note[c.id] } }), 'Stopped. The business sees your note.', cmps.reload); }}>Stop</button> : null}
                     {c.status === 'paused' ? <button className="btn sm prism" disabled={busy === c.id} onClick={() => run(c.id, () => api(`/admin/campaigns/${c.id}/review`, { method: 'POST', body: { action: 'resume' } }), 'Resumed', cmps.reload)}>Resume</button> : null}
                     {c.spent ? <AdRefund id={c.id} name={c.name} spent={c.spent} done={m => { setMsg(m); cmps.reload(); all.reload(); }} /> : null}
                     {c.status !== 'pending' ? noteBox(c.id) : null}

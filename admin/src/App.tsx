@@ -137,7 +137,7 @@ import { wireTableCards } from './tableCards';
 import { SECTIONS as NAV20, byTreeOrder, sectionOf, subOf, subsOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
-import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
+import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode, SWITCHED_OFF } from './api';
 import { tagLike, was } from './settingsTag';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { SectionsPage } from './pages/Sections';
@@ -151,6 +151,7 @@ import { MomentsSettingsPage } from './pages/MomentsSettings';
 import { OnboardingArtPage } from './pages/OnboardingArt';
 import { GifReviewPage } from './pages/GifReview';
 import { ConnectPage } from './pages/ConnectPage';
+import { StaffGoogleButton } from './pages/StaffGoogle';
 import { StatusNoticesPage } from './pages/StatusNotices';
 import { AppFeedbackPage } from './pages/AppFeedback';
 import { EarnBooksPage } from './pages/EarnBooks';
@@ -586,6 +587,7 @@ const statusTone: Record<string, string> = { pending: 'amber', pending_review: '
 const St = ({ v }: { v: string }) => <Pill tone={statusTone[v] ?? 'gray'}>{v.replace('_', ' ')}</Pill>;
 const NotReady = ({ children }: { children: ReactNode }) => <div className="notready"><Icon name="key" size={16} /><span>{children}</span></div>;
 function ApiErr({ msg, retry }: { msg: string; retry?: () => void }) {
+  if (msg === SWITCHED_OFF) return <Card><b>Switched off</b><p className="muted">{msg}</p></Card>;      // a part that is off is not a fault: no red box, no Retry
   return <Card className="apierr"><b>This could not be loaded</b><div className="errbox">{msg}</div>
     {retry && <button className="btn sm ghost" onClick={retry}>Retry</button>}</Card>;
 }
@@ -660,8 +662,8 @@ function Login() {
           try { await requestCode(email.trim()); setViaCode(true); setOtp(''); } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
         }}>Email me a sign-in code</button></div>}
       {viaCode && !ticket && <><label className="lbl" htmlFor="otp">Code from your email</label><input id="otp" autoFocus inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e => setOtp(e.target.value)} placeholder="123456" /></>}
-      <button className="btn prism" disabled={busy || !email || (viaCode ? otp.trim().length < 6 : !pw) || (!!ticket && code.trim().length < 6)}>{busy ? 'Signing in…' : ticket || viaCode ? 'Verify' : 'Sign in'}</button>
-    </form><p className="madeby">{MADE_BY.crafted}</p></div>
+      <button className="btn prism" disabled={busy || (ticket ? code.trim().length < 6 : !email || (viaCode ? otp.trim().length < 6 : !pw))}>{busy ? 'Signing in…' : ticket || viaCode ? 'Verify' : 'Sign in'}</button>
+    </form>{!ticket ? <StaffGoogleButton onTicket={t => { setErr(null); setTicket(t); setCode(''); }} onError={setErr} /> : null}<p className="madeby">{MADE_BY.crafted}</p></div>
   </div>;
 }
 
@@ -2000,7 +2002,7 @@ function DashConfig() {
 }
 
 /* ===================== Money & growth (v3) ===================== */
-type MoneySettings = { money: boolean; subscriptions: boolean; store: boolean; tips: boolean; ads: boolean; platformFees: boolean; feePercent: number; minPayout: number; currency: string };
+type MoneySettings = { money: boolean; subscriptions: boolean; store: boolean; tips: boolean; ads: boolean; platformFees: boolean; adAutoTopup?: boolean; feePercent: number; minPayout: number; currency: string };
 type PlanRow = { features?: string[]; id?: string; name: string; perks: string[]; period: 'month' | 'quarter' | 'year'; prices: Record<string, number>; active: boolean; demo?: boolean; sort: number };
 type CountryPricing = Record<string, { currency: string; symbol: string }>;
 type AdRow = { id?: string; title: string; body: string; cta: string; url: string; sponsor: string; places: string[]; active: boolean; demo?: boolean; impressions?: number };
@@ -2013,7 +2015,8 @@ type Income = { currency: string; paidOrders: number; pending: number; activeSub
 type Plug = Record<string, string | boolean | null | undefined> & { configured: boolean; mode: string };
 const MONEY_SWITCHES: [keyof MoneySettings, string, string][] = [
   ['subscriptions', 'Backstage Pass', 'Monthly plans fans subscribe to (subscriptions)'], ['store', 'Stash', 'Creator store for digital & physical goods'],
-  ['tips', 'Props', 'Fans tip creators directly'], ['ads', 'Boosts', 'Sponsored cards in feeds, for the creator tiers that have them on'], ['platformFees', 'Platform fee', 'Take a % of Stash sales and Props when they are paid']];
+  ['tips', 'Props', 'Fans tip creators directly'], ['ads', 'Boosts', 'Sponsored cards in feeds, for the creator tiers that have them on'], ['platformFees', 'Platform fee', 'Take a % of Stash sales and Props when they are paid'],
+  ['adAutoTopup', 'Automatic top-up of ad wallets', 'A business can let its ad wallet fill up by itself when it gets low. Test money only for now. A second person approves the change']];
 const paise = (n: number, sym = '₹') => sym + (n / 100).toLocaleString('en-IN', { minimumFractionDigits: n % 100 ? 2 : 0, maximumFractionDigits: 2 });
 const clone2 = <T,>(x: T): T => JSON.parse(JSON.stringify(x));
 const SaveBar = ReviewSave;

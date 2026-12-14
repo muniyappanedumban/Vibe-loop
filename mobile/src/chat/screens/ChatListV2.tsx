@@ -1,3 +1,4 @@
+import { shortWords } from '../shortWords';
 import { useConfig } from '../../lib/config';
 import { liveSheet } from '../../theme/liveSheet';
 // Modern chat list (owner order, 7 Dec): one clean list of your Hush chats. Shown only while features.appLayoutV2 is ON
@@ -49,7 +50,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
           <CAvatar name={c.title} size={46} online={!c.group && !!c.members[0]?.lastSeen && Date.now() - (c.members[0].lastSeen ?? 0) < 300000} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={st_.line}>{c.pinned ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: sky.c.accent }} accessibilityLabel={$t('app.chat.screens.ChatListV2.pinned', 'Pinned')} /> : null}<Text style={[sky.type.body, { color: sky.c.ink, fontWeight: '700', flex: 1, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{c.title}</Text><Text style={[sky.type.small, { color: c.unread > 0 ? sky.c.accent : sky.c.inkSoft, fontFamily: sky.font.body }]}>{when(c.last?.at)}</Text></View>
-            <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{c.last?.text ?? $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet')}</Text>
+            <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{(c.last ? shortWords(c.last.text) : null) ?? $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet')}</Text>
           </View>
           {c.unread > 0 ? <View style={[st_.badge, { backgroundColor: sky.c.accent }]}><Text style={[st_.badgeT, { color: sky.c.onAccent }]}>{c.unread > 99 ? '99+' : c.unread}</Text></View> : null}
         </Pressable>))}</CCard>}
@@ -66,7 +67,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
           <CAvatar name={c.title} size={48} online={!c.group && !!c.members[0]?.lastSeen && Date.now() - (c.members[0].lastSeen ?? 0) < 300000} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={st_.line}><Text style={st_.title} numberOfLines={1}>{c.pinned ? '● ' : ''}{c.title}</Text>{flameOf(flames, c.id) ? <View style={st_.flame} accessibilityLabel={`${flameOf(flames, c.id)} ${$t('app.chat.screens.ChatListV2.flame_days', 'day Flame')}`}><Icon name="flame" size={13} color={C.lime} /><Text style={st_.flameT}>{flameOf(flames, c.id)}</Text></View> : null}<Text style={st_.time}>{when(c.last?.at)}</Text></View>
-            <Text style={st_.preview} numberOfLines={1}>{c.last?.text ?? $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet')}</Text>
+            <Text style={st_.preview} numberOfLines={1}>{(c.last ? shortWords(c.last.text) : null) ?? $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet')}</Text>
           </View>
           {c.unread > 0 ? <View style={st_.badge}><Text style={st_.badgeT}>{c.unread > 99 ? '99+' : c.unread}</Text></View> : null}
         </Pressable>

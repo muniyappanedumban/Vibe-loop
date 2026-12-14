@@ -49,7 +49,7 @@ export function FeedPrefs({ navigation }: any) {
   const clearHist = () => call('DELETE', `/me/search-history?module=${mod}`).then(() => { setHist([]); show('Search history cleared'); }).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.FeedPrefs.stream_preferences", "Stream preferences")} sub={$t("app.screens.FeedPrefs.what_you_see_in_glow_and_why", "What you see in Glow, and why")} />
+      <Header title={$t("app.screens.FeedPrefs.your_feed", "Your feed")} sub={$t("app.screens.FeedPrefs.what_you_see_in_glow_and_why", "What you see in Glow, and why")} />
       {err ? <LoadError msg={err} onRetry={load} /> : !dial || !prefs ? <SkeletonCard media={false} /> : (<>
         <MyAlgorithmRow navigation={navigation} />
         <Section title={$t("app.screens.FeedPrefs.stream_dial", "Stream dial")}><Card>

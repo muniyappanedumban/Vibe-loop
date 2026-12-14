@@ -13,7 +13,7 @@ import { same, scope } from '../lib/accountScope';
 type Item = { item: number; kind: string; clean: boolean; uhd: boolean; review?: boolean; original?: boolean; edited?: boolean };
 type Options = { mine: boolean; downloads: boolean; items: Item[]; cleanFree?: boolean };
 export function SaveMedia({ postId, done }: { postId: string; done: () => void }) {
-  const me = useSession(s => s.activeId); const [def, setDef] = useState<boolean | null>(null); const [o, setO] = useState<Options | null>(null); const [at, setAt] = useState(0); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const me = useSession(s => s.activeId); const [def, setDef] = useState<boolean | null>(null); const [o, setO] = useState<Options | null>(null); const [at, setAt] = useState(0); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [saved, setSaved] = useState(false);
   const path = `/posts/${encodeURIComponent(postId)}`;
   // L1468: the author's other per-Drop choices (remix and embed), from the one share-settings answer
   const embedOn = useSwitch('publicSite.embed'); const [share, setShare] = useState<{ allowDuets: boolean; allowEmbed: boolean } | null>(null);
@@ -24,13 +24,14 @@ export function SaveMedia({ postId, done }: { postId: string; done: () => void }
   useEffect(() => { setShare(null); if (!o?.mine || !online()) return; let live = true; const who = scope();
     call<{ allowDuets: boolean; allowEmbed: boolean }>('GET', `${path}/share-settings`).then(r => { if (live && same(who)) setShare(r); }).catch(() => {}); return () => { live = false; }; }, [path, o?.mine]);
   if (!o) return null;
-  const run = async (fn: () => Promise<void>) => { if (busy) return; setBusy(true); setErr(null); const who = scope(); try { await fn(); } catch (e: any) { if (same(who)) setErr(e?.message ?? $t("app.components.SaveMedia.failed", "That didn't work. Try again.")); } finally { setBusy(false); } };
+  const run = async (fn: () => Promise<void>) => { if (busy) return; setBusy(true); setErr(null); setSaved(false); const who = scope(); try { await fn(); } catch (e: any) { if (same(who)) setErr(e?.message ?? $t("app.components.SaveMedia.failed", "That didn't work. Try again.")); } finally { setBusy(false); } };
   const allow = () => run(async () => { const who = scope(), r = await call<{ downloads: boolean }>('PUT', `${path}/download-settings`, { downloads: !o.downloads }); if (same(who)) setO({ ...o, downloads: r.downloads }); });
-  const save = (how: string) => run(async () => { const who = scope(), r = await call<{ url: string }>('GET', `${path}/download?item=${it.item}${how}`); if (!same(who)) return; await saveUrlToGallery(useSession.getState().apiUrl + r.url, `vibeloop-${postId}-${it.item}`); done(); });
+  const told = (where: string) => { if (where === 'gallery') setSaved(true); else done(); };      // in the gallery: say so here; the browser shows its own
+  const save = (how: string) => run(async () => { const who = scope(), r = await call<{ url: string }>('GET', `${path}/download?item=${it.item}${how}`); if (!same(who)) return; told(await saveUrlToGallery(useSession.getState().apiUrl + r.url, `loopvib-${postId}-${it.item}`)); });
   // R187 §20: my photo as people see it. What couldn't be drawn is said, never left out silently.
   const saveEdited = () => run(async () => { const who = scope(), r = await call<{ url: string; skipped?: number[]; notApplied?: string[] }>('GET', `${path}/download?item=${it.item}&edited=1`); if (!same(who)) return;
-    await saveUrlToGallery(useSession.getState().apiUrl + r.url, `vibeloop-${postId}-${it.item}-edited`);
-    if (r.skipped?.length || r.notApplied?.length) setErr($t("app.components.SaveMedia.edited_partly", "Saved, but the lens or a sticker couldn't be added to the photo.")); else done(); });
+    const where = await saveUrlToGallery(useSession.getState().apiUrl + r.url, `loopvib-${postId}-${it.item}-edited`);
+    if (r.skipped?.length || r.notApplied?.length) setErr($t("app.components.SaveMedia.edited_partly", "Saved, but the lens or a sticker couldn't be added to the photo.")); else told(where); });
   const setRemix = () => run(async () => { if (!share) return; const who = scope(), r = await call<{ allowDuets: boolean }>('PUT', `${path}/duet-settings`, { allow: !share.allowDuets }); if (same(who)) setShare({ ...share, allowDuets: r.allowDuets }); });
   const setEmbed = () => run(async () => { if (!share) return; const who = scope(), r = await call<{ allowEmbed: boolean }>('PUT', `${path}/embed-settings`, { allow: !share.allowEmbed }); if (same(who)) setShare({ ...share, allowEmbed: r.allowEmbed }); });
   const setDefault = () => run(async () => { const who = scope(), r = await call<{ allow: boolean }>('PUT', '/me/downloads-default', { allow: !def }); if (same(who)) setDef(r.allow); });
@@ -48,6 +49,7 @@ export function SaveMedia({ postId, done }: { postId: string; done: () => void }
     {o.mine && share ? row($t("app.components.SaveMedia.remix", "Others may remix this (duet and stitch)"), setRemix, share.allowDuets) : null}
     {o.mine && share && embedOn ? row($t("app.components.SaveMedia.embed", "Other websites may show this"), setEmbed, share.allowEmbed) : null}
     {o.mine && def !== null ? row($t("app.components.SaveMedia.others_default", "New posts: others may save my media"), setDefault, def) : null}
+    {saved ? <Text accessibilityLiveRegion="polite" style={[T.small, { paddingHorizontal: S.md, paddingBottom: S.sm }]}>{$t("app.screens.StudioTools.saved", "Saved to your phone")}</Text> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, paddingHorizontal: S.md, paddingBottom: S.sm }]}>{err}</Text> : null}
   </>;
 }

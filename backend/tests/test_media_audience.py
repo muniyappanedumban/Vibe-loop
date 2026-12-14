@@ -22,7 +22,8 @@ def test_a_narrow_post_opens_only_by_the_viewers_link(client, riya, place, audie
     mine = p["view"].get(up["url"]); assert mine and opens(client, mine)      # the author's own answer
 def test_deleting_the_post_narrows_at_once(client, riya, place):
     up = place.upload(client, riya); p = post(client, riya, up["url"]); assert scope(up["id"]) == "everyone"
-    assert client.delete(f"/posts/{p['id']}", headers=riya).status_code == 200 and scope(up["id"]) == "audience" and not opens(client, up["url"])
+    gone = client.delete(f"/posts/{p['id']}", headers=riya)
+    assert gone.status_code == 200 and scope(up["id"]) == "audience" and not opens(client, up["url"])
 def test_an_account_going_private_narrows_at_once(client, riya, place):
     up = place.upload(client, riya); post(client, riya, up["url"])
     assert client.patch("/me/profile", json={"social_private": True}, headers=riya).status_code == 200 and not opens(client, up["url"])
@@ -79,3 +80,10 @@ def test_a_profile_video_and_a_channel_post_keep_todays_rule(client, riya, place
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "profile_video": up["url"]}; db.commit()
         assert _used_elsewhere(db, up["id"])
+def test_the_author_can_save_the_file_of_a_narrow_post_and_a_made_up_link_stays_shut(client, riya, admin, place):
+    """The phone's download sends no sign-in: the save link alone opens the file (it was 404 for a Circle post or a private account)."""
+    assert client.put("/admin/config/base", headers=admin, json={"features": {"mediaDownloads": True, "postsDownloads": True}}).status_code == 200
+    up = place.upload(client, riya); p = post(client, riya, up["url"], "circle")
+    r = client.get(f"/posts/{p['id']}/download", headers=riya); assert r.status_code == 200, r.text
+    assert opens(client, r.json()["url"]) and not opens(client, r.json()["url"][:-1] + "~") and not opens(client, up["url"])
+    assert client.get(f"/posts/{p['id']}/download", headers=person(STRANGER_ID)).status_code == 404

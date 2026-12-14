@@ -43,6 +43,7 @@ def _order(db: Session, u: M.User, oid: str):
     from .kvutil import kv_lock
     r0 = db.get(M.KV, ("bizorder", oid))
     if not r0 or u.id not in (r0.value["shop"], r0.value["buyer"]): raise HTTPException(404, "Order not found")
+    if r0.value.get("kind") == "booking": raise HTTPException(409, "A booking has nothing to deliver")
     return kv_lock(db, "bizorder", oid)
 
 

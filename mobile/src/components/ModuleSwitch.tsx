@@ -8,7 +8,7 @@ import { useSkyline } from '../theme/skylineHooks';
 import React, { useRef, useState } from 'react';
 import { View, Text, Pressable, PanResponder, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useNavigation } from '@react-navigation/native';
+import { getFocusedRouteNameFromRoute, useNavigation, useNavigationState } from '@react-navigation/native';
 import { useSession } from '../lib/api';
 import { useStore } from '../store/useStore';
 import { useChat } from '../chat/useChat';
@@ -25,6 +25,7 @@ import { C, VIVID } from '../theme/tokens';
 import { AQUA } from '../chat/theme';
 import { useT } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
+import { SWITCH_FONT_MAX } from '../lib/topFit';
 
 // Hop Back: each module remembers the screen you were on (e.g. an open chat), so one tap brings you right back.
 const lastSpot: Record<'social' | 'chat', { screen: string; params?: any } | undefined> = { social: undefined, chat: undefined };
@@ -70,9 +71,9 @@ function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat'
       <Pressable onPress={() => go(m)} accessibilityRole="tab" accessibilityState={{ selected: on }} aria-selected={on} accessibilityLabel={`${label}${badge ? ` ${badge > 99 ? '99+' : badge} new` : ''}`} style={{ flex: 1 }}>
         {on ? <Fx on={moSw} kind="pop" trigger={module} changesOnly /* the bar is new on each side: without this it popped a second time after every switch */ style={{ flex: 1 }}><LinearGradient colors={(m === 'social' ? (skG ? skG.c.gradient : VIVID) : (skH ? skH.c.gradient : AQUA)) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.on}>
           {!wide ? null : m === 'social' ? <Icon name="spark" size={14} color="#fff" /> : <ChatIcon name="chats" size={15} color="#fff" fill="rgba(255,255,255,.3)" />}
-          <Text style={s.onT}>{label}</Text></LinearGradient></Fx>
-          : <View style={s.off}><Text style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }, (skG ?? skH) ? { color: (skG ?? skH)!.c.inkSoft } : null]}>{label}</Text></View>}
-        {badge ? <View style={[s.badge, { backgroundColor: skG ? skG.c.danger : m === 'social' ? '#E5006E' : '#00806F' }]}><Text style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
+          <Text style={s.onT} numberOfLines={1} maxFontSizeMultiplier={SWITCH_FONT_MAX} adjustsFontSizeToFit minimumFontScale={0.8}>{label}</Text></LinearGradient></Fx>
+          : <View style={s.off}><Text numberOfLines={1} maxFontSizeMultiplier={SWITCH_FONT_MAX} adjustsFontSizeToFit minimumFontScale={0.8} style={[s.offT, dark && { color: 'rgba(255,255,255,.7)' }, (skG ?? skH) ? { color: (skG ?? skH)!.c.inkSoft } : null]}>{label}</Text></View>}
+        {badge ? <View style={[s.badge, { backgroundColor: skG ? skG.c.danger : m === 'social' ? '#E5006E' : '#00806F' }]}><Text maxFontSizeMultiplier={SWITCH_FONT_MAX} style={s.badgeT}>{' '}{badge > 99 ? '99+' : badge}</Text></View> : null}
       </Pressable>
     );
   };
@@ -83,9 +84,11 @@ function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat'
   );
 }
 
-export function ChatBubble() {
+/** start: the tab the app opened on; the navigator doesn't say until the first tab change. */
+export function ChatBubble({ start }: { start?: string }) {
   const nav = useNavigation<any>(); const p = usePulse(); const mode = useSession(s => s.mode); const skH = useSkyline('hush');
-  if (mode !== 'online') return null;
+  const tab = useNavigationState(x => { const r: any = x?.routes?.[x.index ?? 0]; return r ? getFocusedRouteNameFromRoute(r) : undefined; }) ?? start;
+  if (mode !== 'online' || tab === 'Create') return null;   // on Create it lay over Publish and over the message that says why a post can't go
   return (
     <Pressable onPress={() => switchModule(nav, 'chat')} style={s.bubble} accessibilityRole="button" accessibilityLabel={`Open Hush chat${p.chat ? `, ${p.chat} new` : ''}`}>
       <LinearGradient colors={(skH ? skH.c.gradient : AQUA) as any} style={[s.bubbleIn, skH && { shadowColor: skH.c.accent }]}><ChatIcon name="chats" size={24} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
@@ -94,9 +97,9 @@ export function ChatBubble() {
   );
 }
 const s = liveSheet(() => StyleSheet.create({
-  track: { flexDirection: 'row', width: '100%', maxWidth: 176, height: 40, borderRadius: 20, padding: 3, backgroundColor: C.surface, borderWidth: 1, borderColor: '#E3E0EE' },
-  on: { flex: 1, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5 }, onT: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  off: { flex: 1, alignItems: 'center', justifyContent: 'center' }, offT: { fontWeight: '700', fontSize: 13, color: '#6B6785' },
+  track: { flexDirection: 'row', width: '100%', maxWidth: 176, minWidth: 96, height: 40, borderRadius: 20, padding: 3, backgroundColor: C.surface, borderWidth: 1, borderColor: '#E3E0EE' },
+  on: { flex: 1, borderRadius: 17, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, paddingHorizontal: 4 }, onT: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  off: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }, offT: { fontWeight: '700', fontSize: 13, color: '#6B6785' },
   badge: { position: 'absolute', top: -6, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: '#fff' }, badgeT: { color: '#fff', fontSize: 10, fontWeight: '700' },
   bubble: { position: 'absolute', right: 18, bottom: 112, zIndex: 50 }, bubbleIn: { width: 56, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center', shadowColor: '#00B39B', shadowOpacity: 0.4, shadowRadius: 12, elevation: 8 },
 }));

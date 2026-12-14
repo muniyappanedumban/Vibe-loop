@@ -20,3 +20,10 @@ test('totals add days and skip broken values', () => {
   assert.deepEqual(totals([[e('steps', { n: 4000 }), e('route', { sec: 600, metres: 800 }), e('water', 5)], [], [e('yoga', { minutes: 12 }), e('activity', { minutes: NaN }), e('meal', {}), e('workout', null)]]),
     { steps: 4000, metres: 800, minutes: 22, trips: 1, workouts: 1, yoga: 1, activities: 1, water: 5, meals: 1, days: 2 });
 });
+
+test('steps: the iPhone says why it asks, the Ads app never asks, and a missing birth date can be added on the spot', async () => {
+  const { readFileSync } = await import('node:fs'); const src = (p: string) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+  assert.match(JSON.parse(src('app.json')).expo.ios.infoPlist.NSMotionUsageDescription, /My Day/);
+  assert.match(src('app.config.js'), /IS_ADS \? \['android\.permission\.ACTIVITY_RECOGNITION'\]/);
+  for (const f of ['src/components/MyDayPart.tsx', 'src/screens/MyDay.tsx']) assert.match(src(f), /p\.why === 'age'.*<BirthDateCard show=\{show\} saved=\{g\.load\}/);
+});

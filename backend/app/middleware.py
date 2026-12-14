@@ -6,6 +6,7 @@ from . import models as M
 from .route_path import route_path
 
 MAX_BODY = 1_000_000  # 1 MB
+DESIGN_BODY = 8_100_000  # POST /maker/design/pdf: the picture as base64
 DOC_BODY = 10 * 1024 * 1024 + 65_536  # 10 MB document + form slack
 CHUNK_BODY = 5 * 1024 * 1024 + 64 * 1024  # v4 resumable chunk (5 MB) + slack
 MEDIA_BODY = 50 * 1024 * 1024 + 400_000  # 50 MB video + multipart overhead
@@ -133,6 +134,7 @@ class SecurityMiddleware:
         if path in ("/media", "/sound/note") and meth == "POST": cap = MEDIA_BODY  # photo/video uploads only
         elif meth == "PUT" and path.startswith("/uploads/") and path.endswith("/chunk"): cap = CHUNK_BODY  # resumable upload chunks
         elif meth == "POST" and path == "/me/trust/files": cap = DOC_BODY  # one ID document (trust.py checks the exact 10 MB)
+        elif meth == "POST" and path == "/maker/design/pdf": cap = DESIGN_BODY  # one design's own picture (maker.py checks size and form)
         else: cap = MAX_BODY
         cl = headers.get(b"content-length")
         if cl is not None:

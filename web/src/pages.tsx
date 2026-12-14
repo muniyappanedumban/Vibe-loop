@@ -48,6 +48,8 @@ import { refundSteps } from './refundSteps';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
 import { ask, askText } from './ask';
 import { BudgetChange } from './budgetChange';
+import { HoldCard, loadOptions, Open } from './shop';
+import { noTimes, peopleText, shows, timesOut, timesText } from './shopModel';
 import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
 
 const SUPPORT = 'support@dendo.store';
@@ -199,7 +201,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   return (
     <section data-mscreen="Dashboard" className="page">
-      <div className="page__head"><h1>{adv.businessName}</h1>{mayOpen(adv.can, '/campaigns/new') && <button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button>}</div>
+      <div className="page__head"><h1>{adv.businessName}</h1>{mayOpen(adv.can, '/campaigns/new') && <div className="row"><Open part="easy"><button className="btn" onClick={() => go('/easy')}>Easy ad</button></Open><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>}</div>
       {adv.status !== 'verified' && <div className="notice">Your business is <b>{adv.status}</b>. You can draft campaigns now; adding funds and submitting wait for staff verification.</div>}
       <Gate q={q}>{cs => {
         const live = cs.filter(c => c.status === 'active' || c.status === 'approved');
@@ -363,7 +365,7 @@ export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
   const [brand, setBrand] = useState(savedBrand); const myBrand = current(brand, bs.data ?? []);
   return (
     <section data-mscreen="Campaigns" className="page">
-      <div className="page__head"><h1>Campaigns</h1>{mayOpen(adv?.can, '/campaigns/new') && <button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button>}</div>
+      <div className="page__head"><h1>Campaigns</h1>{mayOpen(adv?.can, '/campaigns/new') && <div className="row"><Open part="easy"><button className="btn" onClick={() => go('/easy')}>Easy ad</button></Open><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>}</div>
       <div className="tabs" role="tablist" aria-label="Filter campaigns">
         {['all', 'draft', 'pending', 'active', 'paused', 'completed', 'archived'].map(s => <button key={s} role="tab" aria-selected={filter === s} className={filter === s ? 'on' : ''} onClick={() => setFilter(s)}>{tabLabel(s)}</button>)}
       </div>
@@ -547,7 +549,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           <TargetingExtra x={d.extra} set={x => set('extra', x)} radius={adv.policy?.radius} />
           <p className="muted small">Ads never appear inside conversations, calls or locked chats, and never use messages, contacts or other private data. Hush placements are billed and reported separately. Under-18s never see ads targeted to them.</p>
           <div className="row">
-            <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'No estimate right now.' }))}>Estimate audience</button>
+            <button type="button" className="btn" onClick={() => api<typeof est>('/business/campaigns/estimate', { method: 'POST', body: { targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) } } }).then(setEst).catch(() => setEst({ estimate: null, atLeast: null, note: 'No estimate right now.' }))}>Estimate audience</button>
             {audOn && <button type="button" className="btn btn--link" onClick={async () => { const name = await askText('Name this audience', 'Save audience'); if (name && name.length >= 2) api('/business/audiences', { method: 'POST', body: { name, targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly } } }).then(aud.reload).catch(() => undefined); }}>Save as audience</button>}
           </div>
           {est ? <div role="status">
@@ -564,7 +566,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
             <Field label="Ends (IST)" hint="At most 90 days"><input type="datetime-local" value={d.end} onChange={e => set('end', e.target.value)} required /></Field>
           </div>
           <HolidayNote start={d.start} end={d.end} />
-          <QuotePanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null)} />
+          <QuotePanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null, extraToTargeting(d.extra))} />
         </>}
         {step === 3 && <div>
           <h2>Review</h2>
@@ -572,6 +574,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
             <div><dt>Name</dt><dd>{d.name || '—'}</dd></div><div><dt>Promoting</dt><dd>{d.type === 'sponsored_post' ? `Post ${d.postId}` : 'Your profile'}</dd></div>
             <div><dt>Goal</dt><dd>{goalLabel(d.objective)}</dd></div><div><dt>Placements</dt><dd>{d.placements.join(', ') || '—'}</dd></div>
             <div><dt>Audience</dt><dd>India{d.interests && ` · ${d.interests}`}{d.adultsOnly && ' · 18+'}</dd></div>
+            {timesOut(d.extra.times ?? noTimes) ? <div><dt>Times</dt><dd>Only at the times you chose</dd></div> : null}
             <div><dt>Budget</dt><dd>{rupees(budget)} {d.pricing.toUpperCase()}{cap ? ` · daily cap ${rupees(cap)}` : ''}</dd></div>
             <div><dt>Schedule</dt><dd>{d.start.replace('T', ' ')} → {d.end.replace('T', ' ')} IST</dd></div>
           </dl>
@@ -611,6 +614,7 @@ export function CampaignDetail({ id }: { id: string }) {
   const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);
   const a = useAction();
   const act = (action: CampaignAction) => a.run(async () => { await CAMPAIGN_ACTION[action](id); q.reload(); });
+  const shop = useLoad(loadOptions, []), hold = shows(shop.data, 'hold');      // the hold card takes the place of Pause and Resume
   return (
     <Gate q={q}>{c => (
       <section data-mscreen="CampaignDetail" className="page">
@@ -619,15 +623,16 @@ export function CampaignDetail({ id }: { id: string }) {
           <div className="row">
             <button className="btn" onClick={() => go(`/campaigns/${id}/duplicate`)}>Duplicate</button>
             {['draft', 'changes', 'rejected'].includes(c.status) && <><button className="btn" onClick={() => go(`/campaigns/${id}/edit`)}>Edit</button><button className="btn btn--primary" disabled={a.busy} onClick={() => act('submit')}>Submit for review</button></>}
-            {['approved', 'active'].includes(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('pause')}>Pause</button>}
-            {c.status === 'paused' && <button className="btn btn--primary" disabled={a.busy} onClick={() => act('resume')}>Resume</button>}
+            {!hold && ['approved', 'active'].includes(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('pause')}>Pause</button>}
+            {!hold && c.status === 'paused' && <button className="btn btn--primary" disabled={a.busy} onClick={() => act('resume')}>Resume</button>}
             {canArchive(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('archive')}>Archive</button>}
             {c.status === 'archived' && <button className="btn" disabled={a.busy} onClick={() => act('unarchive')}>Bring back</button>}
             {!['completed', 'cancelled', 'archived'].includes(c.status) && <button className="btn btn--danger" disabled={a.busy} onClick={async () => { if (await ask('Stop this campaign for good? Unspent budget stays in your wallet.', 'Stop campaign')) act('cancel'); }}>Stop</button>}
           </div>
         </div>
         <FormError err={a.err} />
-        {c.reviewNote && <div className="notice">Reviewer note: {c.reviewNote}</div>}
+        {hold && <HoldCard c={c} done={q.reload} />}
+        {c.reviewNote && !(hold && c.state?.key === 'stopped') && <div className="notice">Reviewer note: {c.reviewNote}</div>}
         {c.status === 'rejected' && <AppealBox kind="campaign" id={c.id} />}
         <div className="stats">
           <Stat label="Spent" value={rupees(c.spent)} note={`of ${rupees(c.budget)} · ${rupees(c.remaining)} left`} />
@@ -665,6 +670,8 @@ export function CampaignDetail({ id }: { id: string }) {
           <div><dt>Schedule</dt><dd>{when(c.startAt)} → {when(c.endAt)}</dd></div><div><dt>Placements</dt><dd>{c.placements.join(', ')}</dd></div>
           <div><dt>Pricing</dt><dd>{c.pricing.toUpperCase()}{c.cpmRate ? ` · locked CPM ${rupees(c.cpmRate)}` : ''}{c.dailyCap ? ` · daily cap ${rupees(c.dailyCap)}` : ''}</dd></div>
           <div><dt>Audience</dt><dd>{countriesLabel(c.targeting.countries)}{((c.targeting.interests as string[]) ?? []).length ? ` · ${(c.targeting.interests as string[]).join(', ')}` : ''}{c.targeting.adultsOnly ? ' · 18+ only' : ''}</dd></div>
+          {peopleText(c.targeting) ? <div><dt>For</dt><dd>{peopleText(c.targeting)}</dd></div> : null}
+          {timesText(c.targeting.slots) ? <div><dt>Times (India)</dt><dd>{timesText(c.targeting.slots)}</dd></div> : null}
         </dl>
       </section>
     )}</Gate>

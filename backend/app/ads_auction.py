@@ -45,6 +45,15 @@ def bid_of(db: Session, c) -> AdBid:
     b = db.get(AdBid, c.id)
     return b or AdBid(campaign_id=c.id, bid_type="cpm", max_bid=c.cpm_rate or 15000, pacing="even")  # legacy campaigns: CPM at the approved rate
 
+def at_time(db: Session, c, now: int, cfg: dict) -> tuple[AdBid, float, float]:
+    """(bid, floor, least bid) at this time of day; the slot auction, staff's preview and "why" all ask here. The price of a time was fixed at the approval.
+    The approved rate follows it. An advertiser's own bid stays what it says, but must reach the floor and the least bid of that time."""
+    from .shop_ads import of_campaign
+    b = bid_of(db, c); floor, least = cfg["floorCpm"], cfg.get("bidMin", {}).get(b.bid_type, 0)
+    if b.bid_type not in ("cpm", "cpc", "cpv") or (bps := of_campaign(c, now)) == 10000: return b, floor, least
+    if db.get(AdBid, c.id) is None: b = AdBid(campaign_id=c.id, bid_type="cpm", max_bid=max(1, b.max_bid * bps // 10000), pacing=b.pacing)
+    return b, floor * bps / 10000, least * bps // 10000
+
 def rates(db: Session, cid: str, cfg: dict) -> tuple[float, float]:
     from . import models_ads as A
     counts = dict(db.execute(select(A.AdEvent.kind, func.count()).where(A.AdEvent.campaign_id == cid).group_by(A.AdEvent.kind)).all())
@@ -124,7 +133,7 @@ def cant_pay(db: Session, c, b: AdBid, now: int) -> bool:
 
 def paced_out(db: Session, c, b: AdBid, now: int) -> bool:
     """Even pacing: don't spend ahead of the day's clock by more than 10% (+ one impression of slack)."""
-    if b.pacing != "even" or not c.daily_cap or b.bid_type in FLAT_BIDS: return False      # a flat day is charged once: there is nothing to spread
+    if b.pacing != "even" or not c.daily_cap or b.bid_type in FLAT_BIDS or (c.targeting or {}).get("slots"): return False      # a flat day is charged once: nothing to spread; an ad with its own times spends its daily cap in them
     from .routes_advertisers import day, spent_on
     return spent_on(db, c.id, day(now)) > c.daily_cap * day_fraction(now) * 1.1 + 50
 
@@ -146,20 +155,20 @@ def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, outcome: 
     outcome: filled with what happened to each campaign (ads_delivery.py); only a real slot passes it, never a preview."""
     entries = []; out = {} if outcome is None else outcome
     for c in candidates:
-        b = bid_of(db, c)
+        b, floor, least = at_time(db, c, now, cfg)
         if freq_capped(db, c, b, u, cfg, now): out[c.id] = "freqCapped"; continue
         if cant_pay(db, c, b, now): out[c.id] = "cantPay"; continue
         if paced_out(db, c, b, now): out[c.id] = "pacedOut"; continue
-        if b.max_bid < cfg.get("bidMin", {}).get(b.bid_type, 0): out[c.id] = "belowFloor"; continue   # R26: a bid saved under a newer price-book minimum sits out until raised
+        if b.max_bid < least: out[c.id] = "belowFloor"; continue   # R26: a bid saved under a newer price-book minimum sits out until raised
         p_ctr, p_view = rates(db, c.id, cfg)
         e = ecpm(b, p_ctr, p_view, cfg.get("outcomeRate", AUCTION_DEFAULTS["outcomeRate"]), c, int(cfg.get("flatDailyImpressions") or AUCTION_DEFAULTS["flatDailyImpressions"])); qs = quality(db, c, u, p_ctr, cfg)
-        if e < cfg["floorCpm"]: out[c.id] = "belowFloor"; continue
-        entries.append({"campaign": c, "bid": b, "ecpm": e, "qs": qs, "rank": e * qs, "pCtr": p_ctr, "pView": p_view})
+        if e < floor: out[c.id] = "belowFloor"; continue
+        entries.append({"campaign": c, "bid": b, "ecpm": e, "qs": qs, "rank": e * qs, "pCtr": p_ctr, "pView": p_view, "floor": floor})
     if not entries: return None
     entries.sort(key=lambda x: (-x["rank"], x["campaign"].at))
     out.update({x["campaign"].id: "outranked" if i else "won" for i, x in enumerate(entries)})
     w = entries[0]; runner = entries[1]["rank"] if len(entries) > 1 else 0.0
-    clear_ecpm = min(w["ecpm"], max(cfg["floorCpm"], runner / w["qs"]) + 1)   # second price, floor, never above own bid
+    clear_ecpm = min(w["ecpm"], max(w["floor"], runner / w["qs"]) + 1)   # second price, floor, never above own bid
     if w["bid"].bid_type in FLAT_BIDS:   # a flat day: charged once, on the first counted impression of the India day (routes_advertisers.ad_event)
         return {**w, "price": per_day(w["bid"], w["campaign"]), "clearEcpm": round(clear_ecpm, 2), "runnerUp": round(runner, 2), "competitors": len(entries)}
     if w["bid"].bid_type in OUTCOME_BIDS:   # nothing is charged at the slot: the outcome is billed at its bid (ad_outcomes.bill)

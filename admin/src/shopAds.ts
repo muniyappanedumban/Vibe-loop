@@ -1,0 +1,46 @@
+// Small-shop ads (owner 14 Dec; contract v1 in .coord/ADS_TARGETING_14DEC.md, section 6). Plain helpers for the admin card: no React here.
+export type Slot = { id: string; name: string; from: string; to: string; on: boolean; bps: number; dayBps?: Record<string, number> };
+export type Shop = { app: boolean; web: boolean; minSlotMinutes: number; holdsPerDay: number; minPeople: number };
+
+/** The ten switches, in the order the owner's steps ship (A to E). Each has the line an admin reads. */
+export const SWITCHES: [key: string, name: string, line: string][] = [
+  ['adsEasy', 'Easy ad', 'A shop makes an ad in four steps: what, where, who, how much and how long.'],
+  ['adsHold', 'Hold and run again', 'A shop can hold its ad and run it again in one tap. Our team must give a reason to hold or stop one.'],
+  ['adsSlots', 'Time slots', 'A shop chooses the days and times its ad runs. Outside them the ad waits and nothing is spent.'],
+  ['adsSlotPrices', 'Price by time slot', 'Each time slot has its own price, set below. Works only while Time slots is on.'],
+  ['adsAge', 'Choose by age', 'A shop can choose an age range, adults only. Job, house and loan ads can never use it.'],
+  ['adsGender', 'Choose women or men', 'A shop can show an ad to women or to men. People are asked once and may choose not to say.'],
+  ['adsDevice', 'Choose by device', 'A shop can choose phones, tablets or computers, and Android, iPhone or the website.'],
+  ['adsReadLang', 'Languages people read', 'An ad in a language also reaches people who said they read that language.'],
+  ['adsSmallZones', 'Small zones on the map', 'A shop can draw up to five small areas on the map for its ad.'],
+  ['adsRajiFill', 'RAJI fills the ad form', 'A shop tells RAJI what it wants and RAJI fills the form. The shop still confirms.'],
+];
+export const LIMITS: [key: 'minSlotMinutes' | 'holdsPerDay' | 'minPeople', label: string, lo: number, hi: number][] = [
+  ['minSlotMinutes', 'Shortest run in one time slot, in minutes', 15, 720], ['holdsPerDay', 'Most holds by one shop on one ad in a day', 1, 50],
+  ['minPeople', 'Fewest people an ad with age or women/men may reach', 1000, 100000]];
+export const MAX_SLOTS = 12; export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
+const TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ID = /^[a-z][a-z0-9_]{1,19}$/;
+
+/** 10000 = the normal price. Shown to an admin as a percentage of the normal price. */
+export const percentOf = (bps: number) => String(Math.round(bps) / 100);
+export function bpsOf(text: string): number | null { const n = Number(text.trim()); return text.trim() && isFinite(n) && n >= 10 && n <= 1000 ? Math.round(n * 100) : null; }
+/** "+20 %", "-20 %", "normal price". */
+export function priceWords(bps: number): string { const d = Math.round(bps - 10000) / 100; return d === 0 ? 'normal price' : `${d > 0 ? '+' : '-'}${Math.abs(d)} %`; }
+/** to before from = past midnight; it belongs to the day it starts. */
+export function slotMinutes(s: Pick<Slot, 'from' | 'to'>): number { const m = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3); const d = m(s.to) - m(s.from); return d > 0 ? d : d + 1440; }
+/** The first thing wrong with the list, in plain words; null when it can be saved. */
+export function slotsProblem(slots: Slot[], minMinutes: number): string | null {
+  if (slots.length > MAX_SLOTS) return `At most ${MAX_SLOTS} time slots.`;
+  const seen = new Set<string>();
+  for (const s of slots) {
+    const who = s.name.trim() || s.id || 'A slot';
+    if (!ID.test(s.id)) return `${who}: the short name needs 2 to 20 small letters, digits or _ and starts with a letter.`;
+    if (seen.has(s.id)) return `${who}: two slots have the same short name.`; seen.add(s.id);
+    if (s.name.trim().length < 2 || s.name.length > 30) return `${who}: write a name of 2 to 30 letters.`;
+    if (!TIME.test(s.from) || !TIME.test(s.to) || s.from === s.to) return `${who}: write both times like 17:00, and they can't be the same.`;
+    if (slotMinutes(s) < minMinutes) return `${who}: shorter than the shortest run (${minMinutes} minutes).`;
+    if (!(s.bps >= 1000 && s.bps <= 100000)) return `${who}: the price is from 10 to 1000 % of the normal price.`;
+    for (const [d, v] of Object.entries(s.dayBps ?? {})) if (!(DAYS as readonly string[]).includes(d) || !(v >= 1000 && v <= 100000)) return `${who}: the price for ${d} is from 10 to 1000 %.`;
+  }
+  return null;
+}

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Header, LoadState, Row, Screen, Segmented, useToast } from '../components/UI';
+import { BirthDateCard } from '../components/BirthDateCard';
 import { MyDayPart, NotRead, type MyDayInfo } from '../components/MyDayPart';
 import type { IconName } from '../components/Icon';
 import { t as $t, useSwitch } from '../lib/config';
@@ -44,7 +45,7 @@ export function MyDay({ navigation }: any) {
   const nums = [may('move') && [n(t.steps), $t(K + 'steps', 'steps')], (may('move') || may('workouts') || may('yoga') || may('activities')) && [n(t.minutes), $t(K + 'minutes', 'minutes moved')], may('food') && [n(t.water), $t(K + 'glasses', 'glasses of water')]].filter(Boolean) as [string, string][];
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'My Day')} sub={$t(K + 'sub', 'Your health notes stay on this phone')} />
-    {!on ? <LoadState empty={$t(K + 'off', 'This isn’t available right now.')} /> : g.err && !g.d ? <LoadState err={g.err} onRetry={g.load} /> : !g.d ? <LoadState loading /> : !parts.length ? <LoadState empty={$t(K + 'none', 'No part of My Day is open for you yet.')} /> : <>
+    {!on ? <LoadState empty={$t(K + 'off', 'This isn’t available right now.')} /> : g.err && !g.d ? <LoadState err={g.err} onRetry={g.load} /> : !g.d ? <LoadState loading /> : !parts.length ? <><LoadState empty={$t(K + 'none', 'No part of My Day is open for you yet.')} />{Object.values(g.d.parts).some(p => p.on && p.why === 'age') ? <BirthDateCard show={show} saved={g.load} /> : null}</> : <>
       {nums.length ? <Card style={gap}><Text style={T.h3}>{$t(K + 'today', 'Today')}</Text>{d.failed ? <NotRead /> : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.md, marginTop: S.sm }}>{nums.map(([v, l]) => <Num key={l} v={v} l={l} />)}</View>}</Card> : null}
       <Card style={[gap, { paddingVertical: 4 }]}>{(all ? parts : parts.slice(0, 6)).map(([id, to, icon, title, sub]) => <Row key={id} icon={icon} title={title()} sub={sub()} onPress={() => navigation.navigate(to)} />)}</Card>
       {parts.length > 6 ? <Btn kind="ghost" style={gap} title={all ? $t(K + 'fewer', 'Show fewer') : $t(K + 'more', 'More')} onPress={() => setAll(!all)} /> : null}

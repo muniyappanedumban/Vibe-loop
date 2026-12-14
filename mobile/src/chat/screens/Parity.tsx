@@ -84,6 +84,10 @@ function CallWaking({ navigation, route }: any) {
   return <CScreen><CHeader title={$t("app.chat.screens.Parity.call", "Call")} /><Text style={ct.small} accessibilityLiveRegion="polite">{gone ? $t("app.chat.screens.Parity.call_over", "Couldn’t connect the call.") : $t("app.chat.screens.Parity.call_waking", "Connecting the call…")}</Text>
     {gone ? <CBtn small kind="ghost" title={$t("app.components.Gate.go_back", "Go back")} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChatMain'))} /> : null}</CScreen>;
 }
+/** Outside the call page on purpose: made inside it, every redraw (the timer, a touch) built a new button and the tap on it was lost. */
+const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => { const cs = useStyles(make_cs, 'chat.Parity.cs'); return (
+  <Pressable accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? '#0B1F24' : '#fff'} /></Pressable>
+); };
 export function CallScreen(p: any) { const r = p.route?.params ?? {}; return <><LightStatusBar />{r.incoming || r.peer ? <CallRoom key={r.incoming?.callId ?? 'out'} {...p} /> : <CallWaking {...p} />}</>; }   // L1794: calls are dark: light clock and icons
 function CallRoom({ navigation, route }: any) {
   const cs = useStyles(make_cs, 'chat.Parity.cs');
@@ -277,9 +281,6 @@ function CallRoom({ navigation, route }: any) {
   const [idle, setIdle] = useState(false); const idleT = useRef<any>(null); const [reader, setReader] = useState(false);
   const wake = () => { setIdle(false); if (idleT.current) clearTimeout(idleT.current); idleT.current = setTimeout(() => setIdle(true), 4000); };
   useEffect(() => { AccessibilityInfo.isScreenReaderEnabled().then(setReader).catch(() => {}); const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setReader); wake(); return () => { sub?.remove?.(); if (idleT.current) clearTimeout(idleT.current); }; }, []);
-  const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => (
-    <Pressable accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? '#0B1F24' : '#fff'} /></Pressable>
-  );
   const seen = media === 'video' && !!remote && callVideoWorks && !peerSt.camOff;
   const hideCtl = autoHideOn && Platform.OS !== 'web' && seen && live && !onHold && !reader && idle;   // web: a mouse sends no touches, so never hidden there (vibeloop5 FIX 1)   // R72 (OFF): a watched video call hides its buttons after 4 s; a tap shows them
   return (
@@ -291,7 +292,7 @@ function CallRoom({ navigation, route }: any) {
         {seen ? null : <Mo motionKey="hush.r72_hush_calls_call_avatar_breath"><CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} /></Mo>}
         <Ev motionKey="hush.ringing_out" kind="pop" when={state === 'ringing'} trigger={state}><Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text></Ev>
         <Mo motionKey="hush.r72_hush_calls_reconnecting_dots" trigger={state === 'reconnecting'}><Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text></Mo>
-        {quality ? <Ev motionKey="hush.call_quality" kind="pop" trigger={quality}><Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#9EF0C4' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text></Ev> : null}
+        {quality && state === 'connected' ? <Ev motionKey="hush.call_quality" kind="pop" trigger={quality}><Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#9EF0C4' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text></Ev> : null}
         {notes.map(n => <Text key={n} style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' }}>{n}</Text>)}
         {err ? <Text style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
         {state === 'incoming' && incoming?.shield ? <Text accessibilityLabel="RAJI Shield" style={{ color: incoming.shield.verdict === 'trusted' ? '#CFF5DD' : incoming.shield.verdict === 'caution' ? '#FFD6A5' : '#E8E8FF', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden', textAlign: 'center', marginTop: 6 }}>

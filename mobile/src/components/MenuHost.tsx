@@ -4,6 +4,7 @@
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useState } from 'react';
+import { keepInRow } from '../lib/topFit';
 import { HOLDS } from '../lib/holds';
 import { View, Text, Pressable, Modal, Linking } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -54,15 +55,26 @@ const pick = (items: Item[] | undefined, module: string | null) =>
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 const DEFAULT_TOP: Item[] = [{ key: 'search', label: 'Search', icon: 'search', route: 'Search' }, { key: 'notifications', label: 'Notifications', icon: 'bell', route: 'Notifications' }];
 
-export function TopMenu({ navigation, unread, IconBtn }: { navigation: Nav; unread?: number; IconBtn: React.ComponentType<any> }) {
+/** How many round buttons the bar's menu wants: its items, and "more" when the drawer has something. */
+export function useTopCount() {
+  const menus = useConfig(s => (s.cfg as any).menus) as { top?: Item[]; drawer?: Item[] } | undefined; const module = useAppRoute(s => s.module);
+  const askOn = useConfig(s => (s.cfg.features as any).rji === true && (s.cfg.features as any).rjiEverywhere === true);
+  const top = menus?.top ? pick(menus.top, module).slice(0, 4).length : DEFAULT_TOP.length;
+  return top + (pick(menus?.drawer, module).length || askOn ? 1 : 0);
+}
+export function TopMenu({ navigation, unread, IconBtn, max }: { navigation: Nav; unread?: number; IconBtn: React.ComponentType<any>; /** buttons that fit in the bar; the rest go under "more" */ max?: number }) {
   const menus = useConfig(s => (s.cfg as any).menus) as { top?: Item[]; drawer?: Item[]; allowedDomains?: string[] } | undefined;
   const strings = useStrings();
   const module = useAppRoute(s => s.module); const [drawer, setDrawer] = useState(false);
-  const top = menus?.top ? pick(menus.top, module).slice(0, 4) : DEFAULT_TOP;   // at most 4 so the bar never overflows
-  const side = pick(menus?.drawer, module);
+  const all = menus?.top ? pick(menus.top, module).slice(0, 4) : DEFAULT_TOP;   // at most 4 so the bar never overflows
+  const side0 = pick(menus?.drawer, module);
   const askOn = useConfig(s => (s.cfg.features as any).rji === true && (s.cfg.features as any).rjiEverywhere === true);   // one Ask RAJI door; only the screen's name goes with the question
   const ask = () => { setDrawer(false); const st = (navigation as any).getState?.(); const here = st?.routes?.[st.index ?? 0]?.name; (navigation as any).navigate('RjiSupport', { screen: typeof here === 'string' ? here : undefined }); };
   const go = (it: Item) => { setDrawer(false); if (it.url) { if (safeUrl(it.url, menus?.allowedDomains)) Linking.openURL(it.url).catch(() => {}); } else if (it.route) navigation.navigate(it.route); };
+  const wantsMore = side0.length > 0 || askOn;
+  const over = max !== undefined && all.length + (wantsMore ? 1 : 0) > max;
+  const { row: top, rest } = over ? keepInRow(all, Math.max(0, max! - 1)) : { row: all, rest: [] as Item[] };
+  const side = [...rest, ...side0];
   return (<>
     {top.map(it => <IconBtn key={it.key} name={(it.icon as any) ?? 'spark'} label={label(strings, 'top', it)} size={40} badge={it.route === 'Notifications' ? unread || undefined : undefined} onPress={() => go(it)} />)}
     {side.length || askOn ? <IconBtn name="more" label={$t("app.components.MenuHost.menu", "Menu")} size={40} onPress={() => setDrawer(true)} /> : null}
@@ -73,7 +85,7 @@ export function TopMenu({ navigation, unread, IconBtn }: { navigation: Nav; unre
           {askOn ? <Pressable onPress={ask} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
             <Icon name="spark" size={20} color={C.violet} /><Text style={T.body}>{$t("app.components.MenuHost.ask_rji", "Ask RAJI")}</Text></Pressable> : null}
           {side.map(it => <Pressable key={it.key} onPress={() => go(it)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 }}>
-            <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={T.body}><Lx s={label(strings, 'drawer', it)} /></Text></Pressable>)}
+            <Icon name={(it.icon as any) ?? 'spark'} size={20} color={C.violet} /><Text style={T.body}><Lx s={label(strings, rest.includes(it) ? 'top' : 'drawer', it)} /></Text></Pressable>)}
         </Pressable>
       </Pressable>
     </MoModal>

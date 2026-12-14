@@ -64,12 +64,14 @@ JOIN_WORD = re.compile(r"^((of|for|about|on|with|saying)\b|:) ?", re.I)
 NEAR_WORDS = {"food": r"food|restaurants?|eat|cafes?|tea|tiffin|hotel to eat", "shops": r"shops?|stores?|supermarkets?|malls?|markets?|grocer(y|ies)", "fuel": r"petrol|fuel|diesel|bunk",
               "money": r"atms?|banks?|cash", "health": r"hospitals?|clinics?|pharmac(y|ies)|medical|chemists?|doctors?", "views": r"view ?points?|hills?|sights?|places to (see|visit)"}
 TRIP_ASK = re.compile(r"\b(trip|travel|tour)\b.*\b(budget|cost|spend|estimate|total)\b|\b(budget|cost|total)\b.*\b(trip|travel|tour)\b", re.I)
-MAKE_ASK = re.compile(r"^(please |can you |could you |raji,? )*(make|create|generate|draw|design|build)\b( me| us)?( a| an| the| some)?\s*(?P<what>picture|image|photo|poster|banner|logo|design|invitation|invite|card|flyer|video|reel|clip|story)s?\b(?P<words>.*)$", re.I)
+MAKE_ASK = re.compile(r"^(please |can you |could you |raji,? )*(make|create|generate|draw|design|build)\b( me| us)?( a| an| the| some)?\s*(?P<what>picture|image|photo|poster|banner|logo|design|invitation|invite|visiting card|business card|resume|cv|biodata|card|flyer|video|reel|clip|story)s?\b(?P<words>.*)$", re.I)
 ABOUT_APP = re.compile(r"\b" + APP + r"\b|\b(my (account|wallet|profile|chats?|posts?|plan|payout)|campaign|ads manager|reach|followers|reels?|story|stories|squad|verification|payout)\b", re.I)
 UNASKED = re.compile(r"\b" + OWNER_WORD + r"\b|muniyappan|edumban", re.I)
 DEFAULTS = {"questionsPerDay": 20, "facts": {}, "cards": {}, "linkCheck": False, "makers": True}
 DOWN_AFTER = 2; GONE = (404, 410)
 import logging; log = logging.getLogger("raji")
+HELPISH = re.compile(r"\b(how (do|can|to) (i|we)?|settings?|password|sign ?in|log ?in|block|report|notifications?|account|privacy|delete)\b", re.I)   # a help page answers these; a general question never gets one
+HELLO = re.compile(r"^\s*(hi+|hello+|hey+|namaste|vanakkam|good (morning|afternoon|evening|night))( raji)?[\s!.,]*$", re.I)
 RULE = ("You are RAJI, a helpful assistant. Answer the question plainly in a few short sentences. If you are not sure, say exactly: I'm not sure. "
         "Do not name any company, owner or founder. Do not describe how any app works inside.")
 
@@ -158,6 +160,8 @@ def near_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | 
     return {"kind": "places", "group": group, "places": found, "source": "LoopVib map data",
             "say": f"{name}: {len(found)} within {T.NEAR_KM:g} km, nearest first." if found else f"{name}: I found none within {T.NEAR_KM:g} km in our map data."}
 
+MAKER_SWITCH = {"DesignMaker": "designMaker", "PosterMaker": "posterMaker"}
+
 def make_answer(cfg: dict, q: str) -> dict | None:
     """A request to make a picture or a video. RAJI cannot; it opens the maker with the person's own words and nothing added."""
     m = MAKE_ASK.match(" ".join(q.split()))      # single spaces, so the pattern never has to try the same run of spaces twice
@@ -166,6 +170,10 @@ def make_answer(cfg: dict, q: str) -> dict | None:
     if what in ("video", "reel", "clip", "story"):
         return {"kind": "make", "tool": "story", "canMakeItself": False, "open": "NewPost", "params": {"mode": "story", "text": words[:300]},
                 "say": ("I can't make videos yet. " if what != "story" else "") + "I can open the Story maker with your words, and you add your own photos or clips there."}
+    sheet = {"resume": "resume", "cv": "resume", "biodata": "resume", "invitation": "invitation", "invite": "invitation", "visiting card": "card", "business card": "card"}.get(what)
+    if sheet:      # the Design maker's own sheets: the person types their details there; RAJI fills in nothing but the subject of an invitation
+        return {"kind": "make", "tool": "design", "canMakeItself": False, "open": "DesignMaker", "params": {"kind": sheet, "values": {"title": words[:60]} if sheet == "invitation" and words else {}},
+                "say": "I can open the Design maker for that. You type your details there and save it as a picture or a PDF."}
     return {"kind": "make", "tool": "design", "canMakeItself": False, "open": "PosterMaker", "params": {"lines": {"title": words[:40], "detail": "", "from": ""}},
             "say": "I can't draw pictures yet. I can open the Design maker with your words, and you finish it there."}
 
@@ -189,16 +197,19 @@ class AskIn(BaseModel):
 def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": LABEL}
     if why := refused(q): return {**out, "kind": "refused", "why": why, "say": REFUSAL[why]}
+    if HELLO.match(q): return {**out, "kind": "hello", "say": "Hello, I'm RAJI. Ask me about LoopVib, a place near you, or a trip."}
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
-    if (got := make_answer(cfg, q)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)): return {**out, **got}
+    if (got := make_answer(cfg, q)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+        if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
+        return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}
     left = _left(db, u, cfg)
     if left == 0: return {**out, "kind": "limit", "say": f"You have used today's {cfg['questionsPerDay']} questions. Come back tomorrow.", "left": 0}
     from .rji_ai import count_use
     from .rji_support import answer_for
-    try: page = answer_for(db, u, q, "en", None)
+    try: page = answer_for(db, u, q, "en", None) if (ABOUT_APP.search(q) or HELPISH.search(q)) else {}
     except Exception: page = {}
     if page.get("answer"):
         if left is not None: count_use(db, u.id, "raji01"); db.commit()

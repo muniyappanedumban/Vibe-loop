@@ -51,3 +51,12 @@ def test_request_must_be_accepted_and_rate_limit(client, on):
     # the bucket counts exports that were allowed (3 per hour); the refused one above costs nothing
     codes = [client.get(f"/conv/{cid}/export.pdf", headers=b).status_code for _ in range(4)]
     assert codes == [200, 200, 200, 429]
+
+
+def test_a_sticker_is_a_word_and_the_file_names_the_other_person(client, on):
+    a = person("usr_cx_s1"); person("usr_cx_s2"); friends("usr_cx_s1", "usr_cx_s2")
+    cid = dm(client, a, "usr_cx_s2").json()["id"]; send(client, a, cid, "[[b:27]]"); send(client, a, cid, "see [[b:27]] here")
+    with SessionLocal() as db:
+        db.get(M.User, "usr_cx_s2").name = "Rohan Das"; db.commit()
+        assert [r[2] for r in X.rows_for(db, db.get(M.Conv, cid), db.get(M.User, "usr_cx_s1"))] == ["[sticker]", "see [[b:27]] here"]
+    assert 'filename="hush-chat-Rohan-Das.pdf"' in client.get(f"/conv/{cid}/export.pdf", headers=a).headers["content-disposition"]

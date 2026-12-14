@@ -24,7 +24,7 @@ def test_holds_archives_and_assignees(client, admin):
     with SessionLocal() as db:
         st = {k: db.get(A.Campaign, i).status for k, i in ids.items()}; kv = lambda ns, k: db.get(M.KV, (ns, ids[k])).value      # noqa: E731
         assert st == {"live": "paused", "new": "paused", "old": "completed", "bare": "cancelled", "theirs": "archived"}
-        assert kv("ad_hold", "live") == {"by": "staff", "from": "approved"} and kv("ad_hold", "new")["from"] == "pending"
+        h = kv("ad_hold", "live"); assert (h["by"], h["from"]) == ("staff", "approved") and kv("ad_hold", "new")["from"] == "pending"
         assert kv("adreview", "live")["assignee"] == "usr_riya" and "approvals" not in kv("adreview", "live")
     held = {x["id"] for x in client.get("/admin/ad-review/queue?view=held", headers=admin).json()}; gone = {x["id"] for x in client.get("/admin/ad-review/queue?view=archived", headers=admin).json()}
     assert {ids["live"], ids["new"]} <= held and {ids["old"], ids["bare"]} <= gone

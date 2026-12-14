@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react';
 import { ScrollView, Pressable, Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
-import { call, online, useSession } from '../lib/api';
+import { call, online } from '../lib/api';
+import { showUrl } from '../lib/showUrl';
 import { useSwitch } from '../lib/config';
 import { uploadMedia } from '../lib/uploads';
 
@@ -18,7 +19,7 @@ export function MagicFilters({ tray, onError, onSwap }: { tray: any; onError: (m
     try {
       const url = target.url ?? (await uploadMedia(target.file.uri, target.file.mime || 'image/jpeg', target.file.name || 'photo.jpg')).url;
       const r = await call<{ url: string }>('POST', '/media/magic', { url, filter: f });
-      const uri = useSession.getState().apiUrl + r.url;
+      const uri = showUrl(r.url)!;
       if (!tray.swapRemote(target, r.url, uri)) onError('The photo changed meanwhile, so the filter was not applied');
       else onSwap?.(target.file.uri, uri);   // the same picture under a new address
     } catch (e: any) { if (tray.current().some((x: any) => x.id === target.id && x.file === target.file)) onError(e?.message ?? 'Filter failed'); }   // a failure for a photo no longer there says nothing

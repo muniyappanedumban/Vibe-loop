@@ -8,7 +8,7 @@ import { sectionOn } from '../lib/sectionSwitches';
 import { RjiOutreachEntry } from './RjiOutreach';
 import { RjiMoreEntries } from './RjiMore';
 import { useWakeWord } from '../lib/rjiWake';
-import { step, canUndo, optionNames, type Plan } from '../lib/rjiDoIt';
+import { step, canUndo, optionNames, word, type Plan } from '../lib/rjiDoIt';
 import { RjiCreateEntry } from './RjiCreate';
 import { RjiLeadsCard } from './RjiLeads';
 import { t as $t } from '../lib/config';
@@ -47,6 +47,7 @@ function useSky() { const sky = useSkyline('glow'); return { sky, accent: sky?.c
 export function RjiAi({ navigation }: any) {
   const rjiOn = useConfig(x => (x.cfg.features as any).rji === true); const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiChat === true);
   const k = useSky(); const { toast, show } = useToast();
+  const bizOn = useConfig(c => (c.cfg.features as any).rajiBusiness === true);   // RAJI for business (OFF)
   const raji01 = useConfig(c => (c.cfg.features as any).raji01 === true);   // RAJI 1.0 questions (OFF): one entry here, no floating button
   const simple = useSimple();
   const [st, setSt] = useState<Status | null>(null); const [cid, setCid] = useState<string | null>(null); const [lines, setLines] = useState<Line[]>([]); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
@@ -96,6 +97,7 @@ export function RjiAi({ navigation }: any) {
     {st?.stopped ? <Tag label={$t("app.screens.RjiAi.paused_by_vibeloop", "Paused by LoopVib")} color={C.pink} bg={C.dangerSoft} /> : null}
     {st?.ownAiOff ? <Card><Text style={T.small}>{$t('app.screens.RjiAi.ownoff', 'AI features are off in your settings. Turn them on under Settings → AI to use RAJI.')}</Text></Card> : null}
     <BriefCard navigation={navigation} />
+    {bizOn && !simple ? <Card onPress={() => navigation.navigate('RajiBusiness')}><Row icon="spark" title={$t('app.screens.RajiBusiness.title', 'RAJI for business')} sub={$t('app.screens.RajiBusiness.open_sub', 'Descriptions, reply drafts and tools for your shop')} /></Card> : null}
     {raji01 && !simple ? <Card onPress={() => navigation.navigate('RajiAsk')}><Row icon="spark" title={$t('app.screens.RajiAsk.open', 'Ask RAJI anything')} sub={$t('app.screens.RajiAsk.open_sub', 'Basic questions, and how LoopVib works')} /></Card> : null}
     {chat ? <Text style={[T.small, { color: k.soft, marginBottom: 6 }]}>{typeof chat.value === 'number' ? `${chat.used} of ${chat.value} messages today` : ''}</Text> : null}
     {lines.length === 0 ? <Card><Text style={[T.body, { color: k.ink }]}>{$t('app.screens.RjiAi.hello', 'Hi, I am RAJI. I can set reminders, remember things for you, find help, and chat. Anything that sends, posts or pays waits for your OK.')}</Text>
@@ -386,7 +388,7 @@ function DoIt({ text, busy }: { text: string; busy: boolean }) {
   const s = p ? step(p) : 'none';
   return <Card><Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiDoIt.sub', 'RAJI can change one setting for you. Start with the action, like “turn on screenshot protection”. Nothing changes until you confirm.')}</Text>
     <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small kind="ghost" title={$t('app.screens.RjiDoIt.plan', 'Change this setting')} disabled={busy || state === 'working' || text.length < 3} onPress={plan} /></View>
-    {p ? <View style={{ marginTop: 8 }}><Text style={[T.body, { color: k.ink }]}>{state === 'done' ? $t('app.screens.RjiDoIt.done', 'Changed.') + ' ' + (p.name ?? '') : state === 'undone' ? $t('app.screens.RjiDoIt.undone', 'Put back as it was.') + ' ' + (p.name ?? '') : p.say}</Text>
+    {p ? <View style={{ marginTop: 8 }}><Text style={[T.body, { color: k.ink }]}>{state === 'done' ? `${$t('app.screens.RjiDoIt.done', 'Changed.')} ${p.name ?? ''}: ${word(p.to)}` : state === 'undone' ? `${$t('app.screens.RjiDoIt.undone', 'Put back as it was.')} ${p.name ?? ''}: ${word(p.from)}` : p.say}</Text>
       {state !== 'done' && state !== 'undone' && optionNames(p).length ? <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{optionNames(p).join(' · ')}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}>
         {s === 'confirm' && state !== 'done' && state !== 'undone' ? <Btn small title={$t('app.screens.RjiDoIt.confirm', 'Confirm')} disabled={state === 'working'} onPress={() => send('do')} /> : null}
@@ -459,7 +461,7 @@ export function RjiStudio() {
         <Btn small style={{ marginTop: 8 }} title={$t('app.screens.RjiStudio.make', 'Make the clip')} disabled={busy || !photo || script.trim().length < 10 || !likeness} onPress={make} />
         {cap.limits.map(l => <Text key={l} style={[T.small, { color: k.soft, marginTop: 2 }]}>• {l}</Text>)}</Card>
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiStudio.voice', 'MY VOICE')}</Text>
-        <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{cap.voiceClone ? $t('app.screens.RjiStudio.cloneon', 'Voice clone is on.') : $t('app.screens.RjiStudio.cloneoff', 'Voice clone is not available yet (no engine installed). You may keep a 20–90 s sample of your own voice now; it is used only when the engine exists and you are asked again.')}</Text>
+        <Text style={[T.small, { color: k.soft, marginTop: 4 }]}>{cap.voiceClone ? $t('app.screens.RjiStudio.cloneon', 'Voice clone is on.') : $t('app.screens.RjiStudio.cloneoff', 'Copying your voice is not available yet. You may keep a 20–90 s sample of your own voice now; you are asked again before it is ever used.')}</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small kind={recSample.on ? 'danger' : 'ghost'} title={recSample.on ? $t('app.screens.RjiStudio.stop', 'Stop') : cap.hasVoiceSample ? $t('app.screens.RjiStudio.rerecord', 'Record again') : $t('app.screens.RjiStudio.record', 'Record my sample')} disabled={busy} onPress={() => recSample.on ? recSample.stop() : recSample.start()} />
           {cap.hasVoiceSample ? <Btn small kind="ghost" title={$t('app.screens.RjiStudio.delsample', 'Delete sample')} disabled={busy} onPress={() => call('DELETE', '/rji/studio/voice-sample').then(load).catch(e => setErr(e?.message))} /> : null}</View>
         {cap.voiceClone && cap.hasVoiceSample ? <Btn small kind="ghost" style={{ marginTop: 6 }} disabled={busy} title={cap.cloneAllowed ? $t('app.screens.RjiStudio.clone_off', 'Stop using my cloned voice') : $t('app.screens.RjiStudio.clone_on', 'Use my own cloned voice in my clips')}

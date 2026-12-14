@@ -1,3 +1,4 @@
+import { saveText } from '../../lib/savePng';
 import { useSimple } from '../../lib/simple';
 import { SettingsSimple } from '../../screens/SettingsSimple';
 import { MoreTools } from '../../components/MoreTools';
@@ -21,7 +22,7 @@ import { inTurn, saver } from '../../lib/saver';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { PushPrefsCard } from '../../screens/System';
 import { MadeBy, MADE_BY } from '../../components/MadeBy';
-import { View, Text, Platform, Share } from 'react-native';
+import { View, Text, Platform } from 'react-native';
 import { deviceWords } from '../../lib/encryptionWords';
 import { useMyKey } from '../useMyKey';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -300,9 +301,7 @@ export function HushChats({ navigation }: any) {
   const exportAll = async () => {
     try {
       const data = await call<any>('GET', '/me/hush-export', undefined, 60000); const json = JSON.stringify(data, null, 2);
-      if (Platform.OS === 'web') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' })); a.download = `hush-export-${Date.now()}.json`; a.click(); }
-      else await Share.share({ title: 'Hush export', message: json });
-      show(`Exported ${data.conversations.length} chats`);
+      if (await saveText(json, `hush-export-${new Date().toISOString().slice(0, 10)}`, 'json')) show(`Exported ${data.conversations.length} chats`);
     } catch (e: any) { show(e.message, true); }
   };
   const clearCache = async () => { setCacheKB(0); const id = useSession.getState().activeId; await AsyncStorage.removeItem(`vibeloop-chat-cache-${id}`).catch(() => {}); setCleared(n => n + 1); show('Offline cache cleared — chats reload from the server'); chat.loadAll().catch(() => {}); };
@@ -554,7 +553,7 @@ function TonePreview() {
 function PhotoExcept({ hidden, onChange }: { hidden: string[]; onChange: (ids: string[]) => void }) {
   const on = useConfig(x => (x.cfg.features as any).photoExcept === true); const all = useChat(x => x.friends); const [q, setQ] = useState('');
   const friends = q.trim() ? all.filter(f => `${f.name} ${f.handle}`.toLowerCase().includes(q.trim().toLowerCase())) : all;
-  if (!on && !hidden.length) return null;
+  if (!hidden.length && (!on || !all.length)) return null;
   const flip = (id: string) => onChange(hidden.includes(id) ? hidden.filter(x => x !== id) : [...hidden, id]);
   return (<>
     <Text style={[ct.small, { fontWeight: '700', color: CC.ink, marginTop: 8 }]}>{$t("app.chat.screens.HushSettings.hide_photo_from", "Hide my photo from")}</Text>

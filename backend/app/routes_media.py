@@ -261,11 +261,13 @@ def _file(db: Session, name: str):
     return m, mid, ext, path, on_disk
 
 
-def _narrowed(db: Session, m, name: str, v, exp, vsig, authorization: str) -> bool:
+def _narrowed(db: Session, m, name: str, v, exp, vsig, authorization: str, sig=None) -> bool:
     """Piece two: published, but for whom? Only `everyone` opens for anybody; else the content's own rule for this viewer, now.
     True when the file is open to some people only (then treated as private); 404 when this viewer isn't one of them."""
     from . import media_scope as MS
     if MS.is_open(db, m): return False
+    from .media_rights import dl_sig      # a save link (5 min) was made after asking "may this person see and save it": a phone's download sends no sign-in
+    if exp and sig and exp >= time.time() and not m.view_once and _eq(sig, dl_sig(name, exp)): return True
     who = MS.signed_viewer(name, v, exp, vsig) or _viewer_id(db, authorization)
     if not who or not MS.may_view(db, m, who): raise HTTPException(404, "Not found")
     return True
@@ -294,7 +296,7 @@ def _access(db: Session, m, name: str, authorization: str, exp, sig, v, vsig, gc
         from .routes_chat import sealed_reader
         if not sealed_reader(db, m, _viewer_id(db, authorization)): raise HTTPException(404, "Not found")
     private = m.view_once or not m.public or is_paid(db, m.id)   # R114 port: a sold file too. whatever wasn't published: sent in a chat or not (a draft, a proof, evidence, a paid file)
-    narrow = _narrowed(db, m, name, v, exp, vsig, authorization) if not private else False
+    narrow = _narrowed(db, m, name, v, exp, vsig, authorization, sig) if not private else False
     scanner = bool(exp and sig and exp >= time.time() and _eq(sig, _scan_sig(name, exp)))   # the Scanner plug's own link
     if private and not scanner and not can_read_private(db, m, name, authorization, exp, sig, gc, gv, gsig):
         if not _staff_review(db, m, authorization): raise HTTPException(404, "Not found")

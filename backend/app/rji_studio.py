@@ -30,9 +30,18 @@ router = APIRouter(tags=["rji"])
 NS = "rji"
 DEFAULTS = {"maxSec": 60, "lipSync": False, "voiceClone": False, "textToVideo": False, "device": "cpu", "textVideoMaxSec": 6, "perDayAll": 200, "engines": {}, "note": "Avatar clips: your photo, our voice, subtitles; not lip-synced. Lip-sync and voice clone turn on only after the owner installs a model and the admin registers its path."}
 MAX_TRIES = 2
+STUCK = 30 * 60_000      # a clip still "running" after this was cut off by a restart
+CLIP_NAMES = ("rji-avatar.mp4", "rji-text-video.mp4")      # ai_label.py: a post with one of these always says AI-made
 
 def config(db: Session) -> dict:
     row = db.get(M.KV, {"ns": NS, "key": "studio"}); return {**DEFAULTS, **(dict(row.value or {}) if row else {})}
+
+def _one_more_today(db: Session, cfg: dict) -> None:
+    """The admin's limit on clips a day for everybody together. The row is locked until the caller commits."""
+    import datetime as dt
+    r = kv_lock(db, NS, "studio-day", {}); d = dt.datetime.now(dt.timezone(dt.timedelta(minutes=330))).strftime("%Y-%m-%d"); n = int(r.value.get("n") or 0) if r.value.get("day") == d else 0
+    if n >= int(cfg["perDayAll"]): raise HTTPException(429, "RAJI Studio has made all the clips it can today. Try again tomorrow")
+    r.value = {"day": d, "n": n + 1}
 
 def _month_key(uid: str) -> str:
     import datetime as dt
@@ -58,6 +67,7 @@ def avatar(b: AvatarIn, u: M.User = Depends(write_limit("upload_init")), db: Ses
     cap = CATALOGUE["avatarVideo"][3][("free", "plus", "pro", "business", "enterprise").index(g["tier"])]
     used = kv_lock(db, NS, _month_key(u.id), {"n": 0})
     if int(used.value.get("n") or 0) >= int(cap): raise HTTPException(429, f"Your plan makes up to {cap} avatar clips a month")
+    _one_more_today(db, cfg)
     words = len(b.script.split()); sec = min(cfg["maxSec"], max(5, round(words / 2.3)))
     lang = b.lang if b.lang in LANGS or b.lang == "hi-Latn" else detect(b.script, base(s.get("lang")))
     jid = "rs_" + secrets.token_hex(8)
@@ -82,6 +92,7 @@ def text_video(b: TextVideoIn, u: M.User = Depends(write_limit("upload_init")), 
     cap = CATALOGUE["avatarVideo"][3][("free", "plus", "pro", "business", "enterprise").index(g["tier"])]
     used = kv_lock(db, NS, _month_key(u.id), {"n": 0})
     if int(used.value.get("n") or 0) >= int(cap): raise HTTPException(429, f"Your plan makes up to {cap} clips a month")
+    _one_more_today(db, cfg)
     jid = "rs_" + secrets.token_hex(8); sec = min(int(cfg.get("textVideoMaxSec") or 6), b.sec)
     job = {"id": jid, "owner": u.id, "kind": "textVideo", "script": b.prompt.strip(), "lang": "en", "sec": sec, "status": "queued", "at": M.now_ms(), "tries": 0, "ai": True, "lipSync": False}
     db.add(M.KV(ns=NS, key=f"studio:{u.id}:{jid}", value=job)); used.value = {"n": int(used.value.get("n") or 0) + 1}
@@ -149,18 +160,28 @@ def _clone_wav(db: Session, owner: M.User, j: dict, cfg: dict, out_wav: str) -> 
     if not ref or not os.path.exists(ref): return None
     return rji_avatar.clone_voice(cfg, ref, j["script"], j["lang"], out_wav)     # raises engine_waiting if it can't
 
+def _gone(db: Session, key: str, out: str) -> bool:
+    """Deleted by its owner (or with the account) while it was being made: the finished file goes too."""
+    if db.scalar(select(M.KV.key).where(M.KV.ns == NS, M.KV.key == key)): return False
+    if os.path.exists(out): os.remove(out)
+    return True
+
 def _work(db: Session, r: M.KV) -> None:
     from . import rji_avatar
     from .render import media_dir, path_of
     from .rji_voice import _piper
+    key = r.key; r = db.get(M.KV, (NS, key), with_for_update=True, populate_existing=True)
+    if not r or not _due(r.value): db.rollback(); return      # deleted, or another server took it
     j = dict(r.value); owner = db.get(M.User, j["owner"]); cfg = config(db)
-    if not owner: db.delete(r); return
-    j["status"] = "running"; j["tries"] = int(j.get("tries") or 0) + 1; r.value = dict(j); db.commit()
+    if not owner: db.delete(r); db.commit(); return
+    if int(j.get("tries") or 0) >= MAX_TRIES: j.update(status="failed", error="It could not be finished"); r.value = j; db.commit(); return
+    j["status"] = "running"; j["startedAt"] = M.now_ms(); j["tries"] = int(j.get("tries") or 0) + 1; r.value = dict(j); db.commit()
     try:
         if j.get("kind") == "textVideo":
             mid = secrets.token_hex(12); out = os.path.join(media_dir(), f"{mid}.mp4")
             if not cfg.get("textToVideo"): raise RuntimeError("engine_waiting: text to video is switched off")
             rji_avatar.text_video(cfg, j["script"], int(j["sec"]), out)          # raises engine_waiting if it can't
+            if _gone(db, key, out): return
             marked = _mark(out)
             db.add(M.MediaFile(id=mid, owner_id=owner.id, mime="video/mp4", size=os.path.getsize(out), kind="video", scan_status="pending", name="rji-text-video.mp4", duration_sec=float(j["sec"])))   # generated picture: goes through the normal media check
             j.update(status="done", out=f"/media/{mid}.mp4", doneAt=M.now_ms(), voice="none", marked=marked)
@@ -186,6 +207,7 @@ def _work(db: Session, r: M.KV) -> None:
             try: _ffmpeg_clip(photo, wav, srt, out, int(j["sec"]))
             finally:
                 if os.path.exists(srt): os.remove(srt)
+        if _gone(db, key, out): return
         db.add(M.MediaFile(id=mid, owner_id=owner.id, mime="video/mp4", size=os.path.getsize(out), kind="video", scan_status="clean", name="rji-avatar.mp4", duration_sec=float(j["sec"])))
         marked = _mark(out) if (lipped or cloned) else False       # a lip-synced face or a cloned voice always carries the mark in the picture when ffmpeg can write it
         j.update(status="done", out=f"/media/{mid}.mp4", doneAt=M.now_ms(), lipSync=lipped, marked=marked, voice=voice if wav else "none (no voice for this language installed; subtitles only)")
@@ -197,11 +219,15 @@ def _work(db: Session, r: M.KV) -> None:
         if j["status"] != "queued": log.info("rji studio %s: %s", j["id"], msg)
     r.value = dict(j); db.commit()      # a new dict each time: SQLAlchemy sees no change in a JSON column mutated in place
 
+def _due(v: dict | None) -> bool:
+    v = v or {}; return v.get("status") == "queued" or v.get("status") == "running" and int(v.get("startedAt") or v.get("at") or 0) < M.now_ms() - STUCK
+
 def run_studio(db: Session, limit: int = 3) -> int:
     from .ai_stop import stopped
     from .realtime import feature
     if feature(db, None, "rjiStudio") is not True or stopped(db): return 0   # emergency STOP ALL halts the render batch
-    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"), M.KV.value["status"].as_string() == "queued").limit(limit)).all()
+    rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like("studio:%"), M.KV.value["status"].as_string().in_(("queued", "running"))).limit(limit * 20)).all()
+    rows = [r for r in rows if _due(r.value)][:limit]
     for r in rows: _work(db, r)
     return len(rows)
 
@@ -216,25 +242,38 @@ def voice_sample(b: SampleIn, u: M.User = Depends(current_user), db: Session = D
     if not m or m.owner_id != u.id or m.kind != "audio": raise HTTPException(404, "Record the sample in the app first")
     if m.duration_sec and not 20 <= m.duration_sec <= 90: raise HTTPException(400, "The sample must be 20 to 90 seconds")
     if "my own voice" not in b.consentText.lower() and "meri awaaz" not in b.consentText.lower() and "मेरी आवाज़" not in b.consentText: raise HTTPException(400, "Say the consent sentence: “This is my own voice and I allow RAJI to clone it for my clips.”")
-    row = kv_lock(db, NS, f"voicesample:{u.id}", {}); row.value = {"url": f"/media/{mid}", "at": M.now_ms(), "consent": b.consentText[:300], "used": False}
+    row = kv_lock(db, NS, f"voicesample:{u.id}", {}); old = (row.value or {}).get("url"); row.value = {"url": f"/media/{mid}", "at": M.now_ms(), "consent": b.consentText[:300], "used": False}
     audit(db, u.handle, "rji.studio.voicesample", mid); db.commit()
-    return {"stored": True, "cloneReady": False, "note": "Kept with your consent sentence. A clone is made only when the owner installs a voice engine and the admin turns voiceClone on; you will be asked again then.", "tier": g["tier"]}
+    if old and old != f"/media/{mid}": _drop_sample(db, u, old)
+    return {"stored": True, "cloneReady": False, "note": "Kept with your consent sentence. Nothing is made from it today. If copying your voice becomes possible, you will be asked again first.", "tier": g["tier"]}
+
+def _drop_sample(db: Session, u: M.User, url: str) -> None:
+    """The recording itself, unless the person also uses it somewhere else (a chat, a post)."""
+    from .speech import _drop
+    m = db.get(M.MediaFile, url.split("/")[-1].split(".")[0])
+    if not m or m.owner_id != u.id or m.public or any(db.scalar(select(t.media_id).where(t.media_id == m.id).limit(1)) for t in (M.MediaGrant, M.MediaUse)): return
+    _drop(db, m, None)
 
 @router.delete("/rji/studio/voice-sample")
 def delete_sample(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if r := db.get(M.KV, {"ns": NS, "key": f"voicesample:{u.id}"}): db.delete(r); db.commit()
+    if r := db.get(M.KV, {"ns": NS, "key": f"voicesample:{u.id}"}):
+        url = (r.value or {}).get("url"); db.delete(r); db.commit()
+        if url: _drop_sample(db, u, url)
     return {"ok": True}
 
-class AllowIn(BaseModel): allow: bool = True; consentText: str = Field(min_length=20, max_length=300)
+class AllowIn(BaseModel): allow: bool = True; consentText: str = Field(default="", max_length=300)
 
 @router.post("/rji/studio/voice-sample/allow-clone")
 def allow_clone(b: AllowIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The person's fresh yes, given only after they are told a clone engine now exists. Until this, the stored sample is never used."""
     from . import rji_avatar
     from .rji_ai import gate
+    if not b.allow:                                             # taking the yes back never waits for a plan, a switch or the words
+        if r := db.get(M.KV, (NS, f"voicesample:{u.id}"), with_for_update=True): r.value = {**(r.value or {}), "cloneOk": False, "cloneAt": M.now_ms()}; audit(db, u.handle, "rji.studio.cloneok", "False"); db.commit()
+        return {"cloneReady": False, "note": "Turned off; your clips use our RAJI voice."}
     gate(db, u, "voiceClone", risk="low", count=False)          # their plan must allow a cloned voice
     cfg = config(db)
-    if not (cfg.get("voiceClone") and rji_avatar.present(cfg, "voiceClone")): raise HTTPException(409, "No voice-clone engine is live yet; nothing to allow.")
+    if not (cfg.get("voiceClone") and rji_avatar.present(cfg, "voiceClone")): raise HTTPException(409, "Copying your voice isn't available yet, so there is nothing to allow.")
     r = db.get(M.KV, {"ns": NS, "key": f"voicesample:{u.id}"})
     if not r: raise HTTPException(404, "Record a consent voice sample first")
     if "my own voice" not in b.consentText.lower() and "meri awaaz" not in b.consentText.lower() and "मेरी आवाज़" not in b.consentText: raise HTTPException(400, "Say the consent sentence confirming it is your own voice.")
@@ -256,8 +295,8 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     return {"tier": g["tier"], "clipsPerMonth": cap, "usedThisMonth": int(((used.value if used else {}) or {}).get("n") or 0), "maxSec": cfg["maxSec"], "renderer": "ffmpeg" if FFMPEG else "waiting",
             "voices": [k for k in LANGS if local_ai.voice(k)], "lipSync": lip_live, "voiceClone": clone_live, "textToVideo": bool(cfg.get("textToVideo")) and rji_avatar.present(cfg, "textToVideo"), "textVideoMaxSec": cfg.get("textVideoMaxSec"), "hasVoiceSample": bool(smp), "cloneAllowed": bool((smp.value if smp else {} or {}).get("cloneOk")),
             "limits": ["Your own photo or a character you made; never another person.",
-                       ("Your cloned voice (you allowed it) in your language." if clone_live and (smp.value if smp else {} or {}).get("cloneOk") else "Our RAJI voice in your language (or subtitles only where no voice is installed); your cloned voice turns on only after you allow it and the owner installs a voice engine."),
-                       ("A lip-synced face from your photo." if lip_live else "A slow zoom on the photo, not a lip-synced face: lip-sync needs a model the owner installs on the server."),
+                       ("Your cloned voice (you allowed it) in your language." if clone_live and (smp.value if smp else {} or {}).get("cloneOk") else "Our RAJI voice in your language (or subtitles only where no voice is installed); a copy of your own voice is not available yet, and never used without your yes."),
+                       ("A lip-synced face from your photo." if lip_live else "A slow zoom on the photo. The lips don't move with the words yet."),
                        "Every clip carries the AI-made label; it cannot be removed."]}
 
 class EngineIn(BaseModel): bin: str = Field(min_length=1, max_length=400); model: str = Field(min_length=1, max_length=400)

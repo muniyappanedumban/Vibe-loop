@@ -1,3 +1,4 @@
+import { byPerson } from './storyRow';
 import { botFields } from './botcheck';
 // Server is the source of truth when signed in. Screens update local state optimistically, then `bg()` sends the
 // change; any failure triggers a full re-sync from /bootstrap so the app never shows a state the server rejected.
@@ -36,7 +37,7 @@ export async function bootstrap() {
   }));
   const so = O(d?.social);
   useSocial.setState(s => ({
-    ...s, creators: L(so.creators), posts: L(so.posts), sparks: L(so.sparks), chats: L(so.chats), tribes: L(so.tribes), lives: L(so.lives), following: L(so.following), saved: L(so.saved),
+    ...s, creators: L(so.creators), posts: L(so.posts), sparks: byPerson(L(so.sparks)), chats: L(so.chats), tribes: L(so.tribes), lives: L(so.lives), following: L(so.following), saved: L(so.saved),
     joined: L(so.joined), blocked: Array.isArray(so.blocked) ? so.blocked : s.blocked, restricted: Array.isArray(so.restricted) ? so.restricted : s.restricted, reminders: L(so.reminders), myReacts: O(so.myReacts),
     privacy: so.privacy ?? s.privacy, reactionPack: so.reactionPack ?? s.reactionPack, lessons: so.lessons ?? s.lessons, profileMood: so.profileMood ?? s.profileMood, bio: so.bio || s.bio,
   }));

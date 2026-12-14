@@ -92,7 +92,7 @@ def test_turn_mirror_and_crop_follow_the_preview_order():
 
 def test_light_is_the_same_overlay_and_a_filter_is_named_not_guessed():
     from app.layer_export import apply_edit
-    out, left = apply_edit(Image.new("RGB", (10, 10), (100, 100, 100)), {"light": 0.5, "filter": "warm"})       # warm: a special lens
+    out, left = apply_edit(Image.new("RGB", (10, 10), (100, 100, 100)), {"light": 0.5, "filter": "neon"})       # neon: a special lens
     r, g, b = at(out, 0.5, 0.5); assert abs(r - round(100 + (255 - 100) * 0.4)) <= 2 and left == ["filter"]
     out, _ = apply_edit(Image.new("RGB", (10, 10), (100, 100, 100)), {"light": -0.5}); assert abs(at(out, 0.5, 0.5)[0] - round(100 * (1 - 0.45))) <= 2
 
@@ -119,6 +119,8 @@ def test_every_simple_lens_matches_the_app():
     src = open(os.path.join(os.path.dirname(__file__), "..", "..", "mobile", "src", "components", "Lens.tsx")).read()
     tints = dict(re.findall(r"key: '(\w+)', name: '[^']*', t: '(rgba\([^)]*\))'", src))
     grads = {k: tuple(re.findall(r"'(rgba\([^)]*\))'", g)) for k, g in re.findall(r"key: '(\w+)', name: '[^']*', g: \[([^\]]*)\]", src)}
+    tints.update(re.findall(r"case '(noir)': return <View [^\n]*?backgroundColor: '(rgba\([^)]*\))' \}\]", src))      # three more that are only a tint or a wash, drawn further down
+    grads.update({k: tuple(re.findall(r"'(rgba\([^)]*\))'", g)) for k, g in re.findall(r"case '(warm|cool)': return <LinearGradient [^\n]*?colors=\{\[([^\]]*)\]\}", src)})
     assert tints == LENS_TINT and grads == LENS_GRAD, (set(tints) ^ set(LENS_TINT), set(grads) ^ set(LENS_GRAD))
 
 
@@ -136,7 +138,7 @@ def test_a_simple_lens_is_in_the_saved_photo_at_its_strength():
 def test_a_special_lens_at_a_strength_is_named_not_half_applied():
     """vibeloop9's read of the intensity chips: only simple lenses take a strength; a special one is named, never drawn at full strength."""
     from app.layer_export import apply_edit
-    out, left = apply_edit(Image.new("RGB", (10, 10), (255, 255, 255)), {"filter": "warm@0.5"})
+    out, left = apply_edit(Image.new("RGB", (10, 10), (255, 255, 255)), {"filter": "neon@0.5"})
     assert left == ["filter"] and at(out, 0.5, 0.5) == (255, 255, 255)
 
 

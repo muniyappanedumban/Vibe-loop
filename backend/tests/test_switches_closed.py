@@ -23,7 +23,7 @@ def test_every_key_the_code_asks_is_registered():
                 if isinstance(c.args[2], ast.Constant): n += 1; assert c.args[2].value in known, (p, c.lineno, c.args[2].value)
                 elif p == "app/realtime.py" and isinstance(c.args[2], ast.Name) and c.args[2].id == "flag" and any(isinstance(f, ast.FunctionDef) and f.name == "section_on" and f.lineno <= c.lineno <= f.end_lineno for f in ast.walk(ast.parse(open(p).read()))): pass   # only section_on's own pass-through; its callers' literals are checked above
                 else: loose.append(p)
-    assert n > 60 and set(loose) == {"app/clear_sound.py", "app/my_day.py", "app/enterprise.py", "app/magic_edit.py", "app/creator_cards.py", "app/vibequest.py", "app/business_notify.py", "app/glow_admin.py", "app/glow_lists.py", "app/glow_creator.py", "app/glow_profile.py", "app/push.py", "app/search_all.py", "app/voice_bits.py", "app/biz_tools.py", "app/biz_tools.py", "app/group_boost.py", "app/group_roles.py", "app/group_stage.py", "app/group_threads.py", "app/follow_alerts.py", "app/public_help_ask.py", "app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py", "app/colour_search.py", "app/local_ai.py", "app/loop_sessions.py", "app/game_history.py", "app/routes_creator_money.py", "app/travel.py", "app/town_common.py", "app/web_properties.py", "app/rji_ai.py", "app/rji_editor.py", "app/rji_insights.py", "app/my_algorithm.py", "app/rji_tools.py", "app/pulse_score.py"}, loose
+    assert n > 60 and set(loose) == {"app/shop_ads.py", "app/rji_zero.py", "app/loopvib_business.py", "app/staff_google.py", "app/clear_sound.py", "app/my_day.py", "app/enterprise.py", "app/magic_edit.py", "app/creator_cards.py", "app/vibequest.py", "app/business_notify.py", "app/glow_admin.py", "app/glow_lists.py", "app/glow_creator.py", "app/glow_profile.py", "app/push.py", "app/search_all.py", "app/voice_bits.py", "app/biz_tools.py", "app/biz_tools.py", "app/group_boost.py", "app/group_roles.py", "app/group_stage.py", "app/group_threads.py", "app/follow_alerts.py", "app/public_help_ask.py", "app/routes_post_kinds.py", "app/routes_v6.py", "app/routes_signature.py", "app/routes_chat.py", "app/routes_sounds.py", "app/routes_social2.py", "app/colour_search.py", "app/local_ai.py", "app/loop_sessions.py", "app/game_history.py", "app/routes_creator_money.py", "app/travel.py", "app/town_common.py", "app/web_properties.py", "app/rji_ai.py", "app/rji_editor.py", "app/rji_insights.py", "app/my_algorithm.py", "app/rji_tools.py", "app/pulse_score.py"}, loose
     from app.rji_ai import CATALOGUE
     from app.rji_tools import TOOLS
     passed = {c[1] for c in CATALOGUE.values()} | {t[2] for t in TOOLS} | set(re.findall(r'_gate\(db, u, "(\w+)"\)', open("app/rji_tools.py").read()))
@@ -32,6 +32,8 @@ def test_every_key_the_code_asks_is_registered():
     from app.clear_sound import MAIN as SOUND, PARTS as SOUND_PARTS
     from app.my_day import PARTS as DAY_PARTS
     assert {SOUND, "myDay", *SOUND_PARTS.values()} | {sw for sw, _ in DAY_PARTS.values()} <= known      # clear_sound and my_day pass only these on
+    from app import shop_ads, rji_zero, loopvib_business as LB
+    assert {*shop_ads.SWITCHES.values(), *rji_zero.MAKER_SWITCH.values(), LB.MASTER, *(x[2] for x in LB.PARTS.values())} <= known      # these three ask only their own tables
     from app.enterprise import PARTS
     assert set(PARTS) | {"entSlabs", "entRequestForm", "entHelp", "entSso"} <= known      # enterprise.on() is asked only these
     from app.loop_sessions import SESSION_MODULES
@@ -40,6 +42,8 @@ def test_every_key_the_code_asks_is_registered():
     from app.push import BIZ_SWITCH
     from app.vibequest import KEY as QUEST
     assert QUEST in known      # vibequest passes its one name on
+    from app.staff_google import NAME as STAFF_GOOGLE
+    assert STAFF_GOOGLE in known      # staff_google passes its one name on
     from app.web_properties import LANDING_PARTS
     assert set(LANDING_PARTS.values()) <= known      # web_properties.landing_off passes these on
     assert set(BIZ_SWITCH.values()) <= known      # push passes the R169 notice switches on

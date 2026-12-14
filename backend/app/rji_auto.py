@@ -164,8 +164,21 @@ def business_facts(db: Session, owner: M.User) -> str:
     except Exception:
         log.exception("rji business facts failed"); return ""
 
-def draft_for(db: Session, owner: M.User, tier: str, rule: dict, heard: str, first: bool) -> tuple[str, str]:
-    """(text, lang): the rule's template, or the model with the owner's memory as knowledge; the plain line when neither. Disclosure first the first time."""
+def _private_chat(db: Session, owner_id: str, conv_id: str) -> bool:
+    """A chat the person keeps hidden or locked: RAJI neither reads it nor copies a word of it into the inbox or a notice."""
+    from .vault_privacy import in_vault
+    c = db.get(M.Conv, conv_id); s = ((c.state or {}).get(owner_id) or {}) if c else {}
+    return bool(s.get("vault") or s.get("locked")) or in_vault(db, owner_id, {"id": conv_id})
+
+def _still_there(db: Session, msg_id: str | None) -> bool:
+    """The message a note or a draft came from: False once it was unsent, or went with its chat. Older notes carry no id and stay."""
+    if not msg_id: return True
+    m = db.get(M.ChatMsg, msg_id); return bool(m and not m.deleted)
+
+def draft_for(db: Session, owner: M.User, tier: str, rule: dict, heard: str, first: bool, alone: bool = False) -> tuple[str, str]:
+    """alone: the text goes out without the person reading it first, so the model gets only their public business facts, never what they told
+    RAJI to remember (a stranger could ask for it).
+    (text, lang): the rule's template, or the model with the owner's memory as knowledge; the plain line when neither. Disclosure first the first time."""
     from .rji_ai import settings_of
     s = settings_of(db, owner); lang = detect(heard, base(s.get("lang"))) if s.get("autoDetect", True) else base(s.get("lang"))
     name = owner.handle or "the account owner"; text = (rule.get("text") or "").strip()
@@ -173,7 +186,8 @@ def draft_for(db: Session, owner: M.User, tier: str, rule: dict, heard: str, fir
         try:
             from . import rji_models
             from .rji_chat import memory_items
-            know = " · ".join(x for x in (" · ".join(x["text"] for x in memory_items(db, owner)[-20:]), business_facts(db, owner)) if x)
+            own = "" if alone else " · ".join(x["text"] for x in memory_items(db, owner)[-20:])
+            know = " · ".join(x for x in (own, business_facts(db, owner)) if x)
             steer = {"from": "system", "text": f"You answer messages on behalf of {name} as RAJI, an AI assistant. Reply in {lang}. Be short and polite. Use only this knowledge, never invent prices, times or promises: {know or 'none'}. If unsure, say {name} will reply."}
             ans = rji_models.generate(db, owner, tier, [steer, {"from": "user", "text": heard}], s.get("model") or "auto")
             if ans: text = ans["text"].strip()[:600]
@@ -201,11 +215,12 @@ def _enqueue(db: Session, owner_id: str, item: dict) -> None:
 def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> None:
     """A 1:1 chat message arrived for somebody with RAJI: note it for the loop. Business away/greeting (biz_tools) ran before and wins. Never raises."""
     try:
-        if c.group or len(c.members or []) != 2 or (m.meta or {}).get("auto") or m.send_at or not m.text: return None
+        if c.group or len(c.members or []) != 2 or (m.meta or {}).get("auto") or m.send_at or not m.text or m.kind != "text" or m.enc or m.expires_at: return None      # view-once and disappearing messages are never copied
         owner_id = next(i for i in c.members if i != sender.id)
         from .realtime import feature
         owner = db.get(M.User, owner_id)
         if not owner or owner.suspended or feature(db, owner, "rji") is not True or feature(db, owner, "rjiMessaging") is not True: return None
+        if _private_chat(db, owner_id, c.id): return None
         if not _matching(rules_of(db, owner_id), "dm", m.text, M.now_ms()): return None
         _enqueue(db, owner_id, {"kind": "dm", "convId": c.id, "msgId": m.id, "senderId": sender.id, "from": sender.handle, "heard": m.text[:300]}); db.commit()
     except Exception: db.rollback(); log.exception("rji auto reply note failed")
@@ -236,20 +251,23 @@ def _work_one(db: Session, owner: M.User, n: dict) -> None:
     if n.get("senderId") and blocked_between(db, owner.id, n["senderId"]): return
     if n["kind"] == "dm":
         c = db.get(M.Conv, n["convId"]); X = M.ChatMsg
-        if not c or owner.id not in (c.members or []): return
+        if not c or owner.id not in (c.members or []) or _private_chat(db, owner.id, c.id) or not _still_there(db, n.get("msgId")): return
         last = db.scalar(select(X.at).where(X.conv_id == c.id, X.sender == owner.id, X.meta["auto"].as_string() == "rji").order_by(X.at.desc()).limit(1))
         if last and now - last < 3_600_000: return      # once an hour per chat
-        text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], last is None)
-        if rule["mode"] == "auto" and may_self_send(db, owner, g.get("approval"), c.id):
+        # a reply accepts a message request: only the person's own tap may do that, so a stranger's message waits in the inbox
+        alone = rule["mode"] == "auto" and may_self_send(db, owner, g.get("approval"), c.id) and not ((c.state or {}).get(owner.id) or {}).get("request")
+        text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], last is None, alone)
+        if alone:
             from .routes_chat import add_message, publish_msg
             with db.begin_nested(): r = add_message(db, c, owner, "text", text, meta={"auto": "rji", "lang": lang})
             audit(db, owner.handle, "rji.act", f"autoReply dm {c.id} risk=medium tier={g['tier']}"); db.commit(); publish_msg(db, c, r); return
-        _queue(db, owner, {"kind": "dm", "convId": c.id, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); return
+        _queue(db, owner, {"kind": "dm", "convId": c.id, "msgId": n.get("msgId"), "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); return
     p = db.get(M.Post, n["postId"]); cm = db.get(M.Comment, n["commentId"])
     if not p or not cm or p.author_id != owner.id: return
     mark = db.get(M.KV, (NS, f"commented:{owner.id}:{p.id}"))      # a marker, not the text: the disclosure goes out once per post
-    text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], mark is None)
-    if rule["mode"] == "auto" and may_self_send(db, owner, g.get("approval"), None):
+    alone = rule["mode"] == "auto" and may_self_send(db, owner, g.get("approval"), None)
+    text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], mark is None, alone)
+    if alone:
         _comment_as(db, owner, p, cm, text); audit(db, owner.handle, "rji.act", f"comments {p.id} risk=medium tier={g['tier']}"); db.commit(); return
     _queue(db, owner, {"kind": "comment", "postId": p.id, "commentId": cm.id, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]})
 
@@ -286,15 +304,20 @@ def drain_pending(db: Session) -> int:
 def inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import on_for
     if not on_for(db, u): raise HTTPException(404, "Not available")
-    items = _items(db, f"inbox:{u.id}")
+    items = _items(db, f"inbox:{u.id}"); keep = [x for x in items if _may_stay(db, u, x)]
+    if len(keep) != len(items):      # unsent, or the chat was hidden since: the copy of its words goes too
+        row, items = _held(db, f"inbox:{u.id}"); items = [x for x in items if _may_stay(db, u, x)]; row.value = {"items": items}; db.commit()
     return {"items": [x for x in items if x.get("status") == "waiting"], "sentToday": sum(1 for x in items if x.get("status") == "sent")}
 
 class EditIn(BaseModel): draft: str = Field(min_length=1, max_length=1000)
 
+def _may_stay(db: Session, u: M.User, x: dict) -> bool:
+    return x.get("kind") != "dm" or x.get("status") == "sent" or (_still_there(db, x.get("msgId")) and not _private_chat(db, u.id, x.get("convId") or ""))
+
 def _take(db: Session, u: M.User, iid: str):
     row, items = _held(db, f"inbox:{u.id}")
     it = next((x for x in items if x["id"] == iid), None)
-    if not it or it.get("status") != "waiting": raise HTTPException(404, "Not in your inbox")
+    if not it or it.get("status") != "waiting" or not _may_stay(db, u, it): raise HTTPException(404, "Not in your inbox")
     return row, items, it
 
 @router.put("/rji/inbox/{iid}")

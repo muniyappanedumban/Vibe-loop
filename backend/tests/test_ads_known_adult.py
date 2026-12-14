@@ -33,12 +33,12 @@ def the_preferences(S):
     for p in [ADULT] + MINORS[:9] + [{"birthDate": "2012-01-01"}]:
         with S() as db: u = db.get(M.User, "u5"); u.profile, u.social = dict(p), {}; db.commit()
         with S() as db:
-            u = db.get(M.User, "u5"); g = R.get_ad_prefs(u); ok = p is ADULT; assert g["personalized"] is False and g["canPersonalize"] is ok and ("date of birth" in g["explain"]) is not ok, p
+            u = db.get(M.User, "u5"); g = R.get_ad_prefs(u, db); ok = p is ADULT; assert g["personalized"] is False and g["canPersonalize"] is ok and ("date of birth" in g["explain"]) is not ok, p
             assert R.put_ad_prefs(R.AdPrefsIn(personalized=False), u, db)["personalized"] is False      # off is always possible
             try: assert R.put_ad_prefs(R.AdPrefsIn(personalized=True), u, db)["personalized"] is True and ok, p
             except HTTPException as e: assert not ok and e.status_code == 403 and "date of birth" in e.detail, p
     with S() as db:
-        u = db.get(M.User, "u5"); u.profile = {"teen": True}; u.social = YES; g = R.get_ad_prefs(u); assert g["personalized"] is False and not g["canPersonalize"] and "under 18" in g["explain"]
+        u = db.get(M.User, "u5"); u.profile = {"teen": True}; u.social = YES; g = R.get_ad_prefs(u, db); assert g["personalized"] is False and not g["canPersonalize"] and "under 18" in g["explain"]
 def adults_only(S):
     keep = R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed, R._no_sale
     R.CRV.servable = R.MEAS.allowed = R.ZN.allowed = lambda *a: True; R.BILL.can_spend = lambda *a: 10; R._no_sale = lambda *a: False      # the advertiser is not what is proved here

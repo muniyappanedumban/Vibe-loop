@@ -43,7 +43,11 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     from .ad_pricing import price
     from .ad_zones import clean
     from .ad_pricing import account_types
-    pr = price(pol, clean(b.targeting), db, b.placements, account_types(db, u)); problems += pr["closed"]
+    from . import shop_ads as SHOP
+    t = dict(b.targeting)
+    try: SHOP.clean_slots(db, u, t); SHOP.check_days(t, b.startAt, b.endAt)
+    except HTTPException as e: problems.append(str(e.detail)); t.pop("slots", None)
+    pr = price(pol, clean(t), db, b.placements, account_types(db, u)); problems += pr["closed"]
     out = {"surface": pr["surface"], "adjust": pr["adjust"], "pricing": b.pricing, "budget": b.budget, "days": days, "gst": _gst(db, b.budget), "slab": pr["slab"], "fees": pr["fees"] if b.pricing == "cpm" else [],
            "notes": [], "lines": []}
     cpm = pr["cpm"]
@@ -52,13 +56,18 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     elif b.pricing == "cpm":
         spend = min(b.budget, b.dailyCap * days) if (b.dailyCap and days) else b.budget
         if spend < b.budget: problems.append(f"With a daily cap of {_rs(b.dailyCap)} over {days} days it can spend at most {_rs(spend)}")
-        imp = spend * 1000 // cpm
-        out |= {"rate": {"cpm": cpm}, "perDay": (spend // days) if days else None, "estImpressions": {"min": imp * 6 // 10, "max": imp, "kind": "estimated"}}
+        sp = SHOP.slot_prices(db, u, pol); lo, hi = SHOP.range_of(t, sp, cpm) if sp else (cpm, cpm)      # the price of the times it runs in
+        imp = spend * 1000 // max(1, lo)
+        out |= {"rate": {"cpm": cpm}, "perDay": (spend // days) if days else None, "estImpressions": {"min": spend * 1000 // max(1, hi) * 6 // 10, "max": imp, "kind": "estimated"}}
         out["rate"]["base"] = pr["base"]
         out["lines"] = [{"label": f"Price per 1,000 people shown{' · ' + pr['slab']['name'] if pr['slab'] else ''}", "amount": pr["base"]},
                         *[{"label": f"{'Discount' if a['bps'] < 10000 else 'Adjustment'}: {a['key']} ({(a['bps'] - 10000) / 100:+g}%)", "amount": None} for a in pr["adjust"]],
                         *[{"label": f"{f['name']} ({f['bps'] / 100:g}%)", "amount": f["amount"]} for f in pr["fees"]],
                         {"label": "Total per 1,000", "amount": cpm}, {"label": "Most it can spend", "amount": spend}]
+        if lo != hi or hi != cpm:
+            out["rate"] |= {"min": lo, "max": hi}; n = len(out["lines"]) - 1
+            out["lines"][n:n] = [{"label": "At the times you chose, per 1,000" if lo == hi else "At the cheapest time, per 1,000", "amount": lo}, *([] if lo == hi else [{"label": "At the dearest time, per 1,000", "amount": hi}])]
+        if sp and t.get("slots"): out["slots"] = [{"id": x["id"], "name": x["name"], "cpm": cpm * x["bps"] // 10000} for x in sp if x["id"] in t["slots"]["ids"]]
         out["notes"] = ["The rate is fixed when LoopVib staff approve the campaign; until then it can change.",
                         "Shown counts are an estimate: they depend on who is around and on other ads."]
     else:
@@ -103,6 +112,9 @@ def bill_preview(cid: str, u: M.User = Depends(current_user), db: Session = Depe
     kind = "fixed" if c.pricing == "fixed" else (bid.bid_type if bid else "cpm")
     if kind == "fixed": lines = [{"code": "ads.fixed", "label": "Fixed price", "amount": c.budget, "unit": "campaign"}]
     elif bid: lines = [{"code": f"ads.{kind}", "label": UNIT[kind][1], "amount": bid.max_bid, "unit": UNIT[kind][0]}]
+    elif c.cpm_rate and (c.targeting or {}).get("slotPrices"):      # its price depends on the time of day
+        from .shop_ads import range_of
+        lines = [{"code": "ads.cpm", "label": "Highest price per 1,000 people shown", "amount": range_of(c.targeting, c.targeting["slotPrices"], c.cpm_rate)[1], "unit": UNIT["cpm"][0]}]
     elif c.cpm_rate: lines = [{"code": "ads.cpm", "label": UNIT["cpm"][1], "amount": c.cpm_rate, "unit": UNIT["cpm"][0]}]      # locked when staff approved it
     else:
         from .ad_pricing import account_types

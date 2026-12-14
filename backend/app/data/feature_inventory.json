@@ -812,6 +812,76 @@
     "place": "Ads",
     "status": "development"
   },
+  "adsEasy": {
+    "name": "Easy ad",
+    "purpose": "One short form for small shops: a line, a photo, a place, a budget; it becomes an ordinary draft",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsHold": {
+    "name": "Hold and run again",
+    "purpose": "A business puts its own ad on hold, also until a time, and runs it again",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsSlots": {
+    "name": "Ad times",
+    "purpose": "A business chooses the times of day and the days its ad is shown",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsSlotPrices": {
+    "name": "Price by time of day",
+    "purpose": "The admin sets a higher or lower ad price for each time slot",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsAge": {
+    "name": "Ad age choice",
+    "purpose": "A business chooses the ages its ad is for, never under 18",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsGender": {
+    "name": "Ads for women or men",
+    "purpose": "A business chooses women or men, matched only to people who told us for ads",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsDevice": {
+    "name": "Ad device choice",
+    "purpose": "A business chooses phone, tablet, computer, Android, iPhone or the website",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsReadLang": {
+    "name": "Languages people read",
+    "purpose": "A person says which languages they read, and ads in those languages can reach them",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsSmallZones": {
+    "name": "Small ad areas",
+    "purpose": "A business draws up to five small areas on the map for its ad",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adsRajiFill": {
+    "name": "RAJI fills the ad form",
+    "purpose": "A business says what it sells and RAJI fills the easy ad form for it to check",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
   "adsBudgetChange": {
     "name": "Campaign budget change",
     "purpose": "Owners change a running campaign budget: raise by the owner, large raises approved by a second person",

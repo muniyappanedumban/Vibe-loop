@@ -143,6 +143,12 @@ export async function login(email: string, password: string): Promise<{ mfaTicke
   setSession(r.token!, r.user!, r.refreshToken);
   return {};
 }
+/** Staff sign-in with Google (features.staffGoogleSignIn, OFF): the server checks Google's answer, the allowed list and the staff role, and always asks the second step. */
+export async function loginStaffGoogle(idToken: string): Promise<{ mfaTicket?: string }> {
+  const r = await api<{ mfaRequired?: boolean; mfaTicket?: string }>('/auth/staff/google', { method: 'POST', body: { idToken } });
+  if (r.mfaRequired && r.mfaTicket) return { mfaTicket: r.mfaTicket };
+  throw new ApiError('Sign in with your password and the second step.', 403);      // never a session without the second step
+}
 /** #352: when password sign-in is paused (429, account under password guessing), staff sign in with an emailed code. */
 export async function requestCode(email: string) {
   await api('/auth/otp/request', { method: 'POST', body: { identifier: email } });

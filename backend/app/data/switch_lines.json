@@ -127,6 +127,10 @@
 "name": "Business away message",
 "line": "A business can set an automatic reply for messages that arrive outside its working hours."
 },
+"bizBooking": {
+"name": "Business bookings",
+"line": "A customer can ask a business for a date and time in the chat; the business accepts or declines. Nothing is paid."
+},
 "bizBroadcast": {
 "name": "Business broadcasts",
 "line": "A business can send one message to a list of customers who agreed to receive it."
@@ -177,7 +181,7 @@
 },
 "blinkOrder": {
 "name": "Story row order",
-"line": "The Story row shows you first, then people you know (unseen first), then people you don't know."
+"line": "Story row: you, people you know (unseen first), then suggested Stories from others. Each person can switch those off."
 },
 "blogReadProgress": {
 "name": "Reading progress line",
@@ -2233,8 +2237,76 @@
 "name": "Drive alerts",
 "line": "While its page is open, the phone tells the driver of a marked camera, breaker or toll ahead. Needs road alerts on the map."
 },
+"travelVillages": {
+"name": "Find a town or village",
+"line": "People find a town or village on the map by name or PIN code, from the post office list you imported."
+},
+"travelSuggest": {
+"name": "Add a place, report a mistake",
+"line": "People send a missing shop or a mistake to your staff desk. Nothing shows on the map until staff accept it."
+},
+"travelHistory": {
+"name": "Places looked at before",
+"line": "A short list of places a person opened on the map, kept on their own phone only. They can clear it."
+},
+"travelPicks": {
+"name": "Picked by our team",
+"line": "Places your staff pin show as a card when the map is near them. These are not advertisements."
+},
  "accountTypes": {
  "name": "Change account type",
  "line": "People can change to a professional or organisation account. Off: nobody can move up, and people who have one keep it."
- }
+ },
+"staffGoogleSignIn": {
+"line": "Staff on the allowed list can sign in to the admin panel with Google. The second step is still asked.",
+"name": "Staff sign-in with Google"
+},
+"loopvibBusiness": {
+"line": "The main switch for Business. Off: no business tool shows in the app. On: each tool still follows its own switch.",
+"name": "LoopVib Business"
+},
+"rajiBusiness": {
+"line": "Shop owners get RAJI's product descriptions, reply drafts and a morning brief. RAJI never sends or posts for them.",
+"name": "RAJI for business"
+},
+"adsEasy": {
+"line": "A shop makes an ad in four steps: what, where, who, how much and how long.",
+"name": "Shop ads: Easy ad"
+},
+"adsHold": {
+"line": "A shop can hold its ad and run it again in one tap. Our team must give a reason to hold or stop one.",
+"name": "Shop ads: Hold and run again"
+},
+"adsSlots": {
+"line": "A shop chooses the days and times its ad runs. Outside them the ad waits and nothing is spent.",
+"name": "Shop ads: Time slots"
+},
+"adsSlotPrices": {
+"line": "Each time slot has its own price, set below. Works only while Time slots is on.",
+"name": "Shop ads: Price by time slot"
+},
+"adsAge": {
+"line": "A shop can choose an age range, adults only. Job, house and loan ads can never use it.",
+"name": "Shop ads: Choose by age"
+},
+"adsGender": {
+"line": "A shop can show an ad to women or to men. People are asked once and may choose not to say.",
+"name": "Shop ads: Choose women or men"
+},
+"adsDevice": {
+"line": "A shop can choose phones, tablets or computers, and Android, iPhone or the website.",
+"name": "Shop ads: Choose by device"
+},
+"adsReadLang": {
+"line": "An ad in a language also reaches people who said they read that language.",
+"name": "Shop ads: Languages people read"
+},
+"adsSmallZones": {
+"line": "A shop can draw up to five small areas on the map for its ad.",
+"name": "Shop ads: Small zones on the map"
+},
+"adsRajiFill": {
+"line": "A shop tells RAJI what it wants and RAJI fills the form. The shop still confirms.",
+"name": "Shop ads: RAJI fills the ad form"
+}
 }

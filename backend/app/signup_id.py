@@ -17,8 +17,8 @@ from .security import current_user_any
 
 router = APIRouter()
 KINDS = ("aadhaar", "pan", "voter_id", "driving_licence", "passport")
-# what a waiting account may still do (prefix match on the path, any method)
-OPEN = ("/auth/", "/app-config", "/config", "/me/signup-id", "/me/trust/", "/trust/", "/me/export", "/me/delete", "/me/standing",
+# what a waiting account may still do (prefix match on the path, any method). /me/consents: Terms and Privacy are accepted BEFORE an ID is uploaded
+OPEN = ("/auth/", "/app-config", "/config", "/me/signup-id", "/me/consents", "/me/trust/", "/trust/", "/me/export", "/me/delete", "/me/standing",
         "/support/", "/legal", "/health", "/i18n")
 
 

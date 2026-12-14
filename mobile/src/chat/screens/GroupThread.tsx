@@ -37,7 +37,7 @@ function GroupThreadScreen({ route }: any) {
       <CHeader title={head} sub={title} />
       {err ? <Text style={ct.small}>{err}</Text> : null}
       {root ? <CCard style={{ marginBottom: 10 }}><Text style={ct.h3}>{root.deleted ? $t('app.chat.thread.deleted', 'Message deleted') : root.text}</Text>
-        <Text style={ct.small}>{root.replies ?? 0} {$t('app.chat.thread.replies', 'replies')}</Text></CCard> : null}
+        <Text style={ct.small}>{root.replies ?? 0} {root.replies === 1 ? $t('app.chat.thread.reply_one', 'reply') : $t('app.chat.thread.replies', 'replies')}</Text></CCard> : null}
       {!rootId && more ? <CChip label={$t('app.chat.thread.earlier', 'Earlier')} onPress={() => load(more)} /> : null}
       {items.map(m => <CCard key={m.id} style={{ marginBottom: 6 }}><Text style={ct.small}>{m.from === 'me' ? $t('app.chat.thread.you', 'You') : m.from}</Text><Text style={{ color: CC.ink }}>{m.deleted ? $t('app.chat.thread.deleted', 'Message deleted') : m.text}</Text></CCard>)}
       {!items.length && !err ? <Text style={ct.small}>{$t('app.chat.thread.empty', 'Nothing here yet.')}</Text> : null}

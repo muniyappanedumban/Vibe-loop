@@ -68,8 +68,8 @@ class ProductPatch(BaseModel):
     previewUrl: str | None = Field(default=None, pattern=r"^/media/[\w.-]+$"); rightsDeclared: bool | None = None
 
 @router.post("/store/products")
-def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Session = Depends(get_db)):
-    gate(db, u, "store")
+def create_product(b: ProductIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if b.kind == "digital": require(*CREATORS)(u); gate(db, u, "store")      # a shop item is never paid here: it needs no creator role and no open store
     from .trust import start_activity; start_activity(db, u, "seller")
     if b.kind == "physical": _physical(db, u, b.mediaUrl)
     from .price_book import within_range; within_range(db, "store_item", b.price)      # L865: the admin's range, when set
@@ -90,8 +90,8 @@ def create_product(b: ProductIn, u: M.User = Depends(require(*CREATORS)), db: Se
 
 @router.patch("/store/products/{pid}")
 def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    gate(db, u, "store")
-    p = db.get(M.Product, pid)
+    p = db.get(M.Product, pid); thing = bool(p and p.creator_id == u.id and p.kind == "physical" and b.kind in (None, "physical"))
+    if not thing: gate(db, u, "store")
     if not p: raise HTTPException(404, "Product not found")
     if p.creator_id != u.id: raise HTTPException(403, "Only the creator can edit this product")
     d = b.model_dump(exclude_unset=True)
@@ -104,9 +104,9 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
             from .routes_media import mark_public
             mark_public(db, d["mediaUrl"], u)
         p.media_url = d.pop("mediaUrl")
-    if price > 0 and not p.media_url: raise HTTPException(400, "A paid item needs the file buyers get")
+    if not thing and price > 0 and not p.media_url: raise HTTPException(400, "A paid item needs the file buyers get")
     if d.pop("rightsDeclared", None): p.rights_declared_at = p.rights_declared_at or M.now_ms()
-    if price > 0 and not p.rights_declared_at: raise HTTPException(400, RIGHTS)
+    if not thing and price > 0 and not p.rights_declared_at: raise HTTPException(400, RIGHTS)
     if "previewUrl" in d:
         _own_file(db, d["previewUrl"], u)
         if d["previewUrl"]:

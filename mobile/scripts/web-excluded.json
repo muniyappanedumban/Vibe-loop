@@ -209,6 +209,8 @@
  "RjiTasks",
  "RjiWrite",
  "RjiPanel",
+ "RajiBusiness",
+ "BusinessHub",
  "SafeArrival",
  "SaveStack",
  "ScreenProtection",
@@ -272,6 +274,7 @@
 "MyDayActivity",
 "MyDayFood",
 "MyDayPlanner",
+"MyDayRecipes",
 "MyDayHabits",
 "MyDayVibe",
 "MyDayReminders"

@@ -200,13 +200,13 @@ def own_picture(db, owner_id: str, src) -> "M.MediaFile | None":
 
 # The app's simple lenses (mobile/src/components/Lens.tsx LENSES): `t` a flat tint, `g` a top-to-bottom wash, drawn the same way here.
 # tests/test_layer_export.py checks every entry against Lens.tsx, so the saved photo can't drift from the preview. The special lenses
-# (Golden Hour, Noir, frames, blur, zoom…) have their own renderers in the app and stay named in `notApplied`.
+# (Neon Edge, Old Film, frames, blur, zoom…) have their own renderers in the app and stay named in `notApplied`.
 LENS_TINT = {"chai": "rgba(176,112,60,0.28)", "mint": "rgba(80,220,180,0.22)", "blush": "rgba(255,150,180,0.24)",
              "arctic": "rgba(170,220,255,0.30)", "matcha": "rgba(150,190,90,0.26)", "citrus": "rgba(255,200,40,0.24)",
              "lilac": "rgba(190,160,255,0.28)", "slate": "rgba(60,70,90,0.35)", "peach": "rgba(255,180,140,0.28)",
              "volt": "rgba(212,255,63,0.18)", "cocoa": "rgba(90,50,30,0.32)", "portrait": "rgba(255,200,180,0.16)",
-             "natural": "rgba(255,245,230,0.10)", "softblur": "rgba(255,255,255,0.10)"}
-LENS_GRAD = {"dusk": ("rgba(255,120,80,0.30)", "rgba(80,60,160,0.35)"), "velvet": ("rgba(40,20,80,0.15)", "rgba(20,10,40,0.55)"),
+             "natural": "rgba(255,245,230,0.10)", "softblur": "rgba(255,255,255,0.10)", "noir": "rgba(20,20,24,0.48)"}
+LENS_GRAD = {"warm": ("rgba(255,170,60,0.35)", "rgba(255,90,60,0.12)"), "cool": ("rgba(40,120,255,0.30)", "rgba(20,200,220,0.12)"), "dusk": ("rgba(255,120,80,0.30)", "rgba(80,60,160,0.35)"), "velvet": ("rgba(40,20,80,0.15)", "rgba(20,10,40,0.55)"),
              "sunburst": ("rgba(255,210,80,0.40)", "rgba(255,120,60,0.05)"), "ocean": ("rgba(10,80,160,0.10)", "rgba(10,40,90,0.50)"),
              "ember": ("rgba(255,60,30,0.05)", "rgba(255,90,20,0.40)"), "aurora": ("rgba(80,255,200,0.25)", "rgba(120,80,255,0.25)"),
              "rosegold": ("rgba(255,190,170,0.30)", "rgba(200,140,120,0.20)"), "midnight": ("rgba(0,0,0,0)", "rgba(5,5,25,0.65)"),

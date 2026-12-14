@@ -1,7 +1,7 @@
 // Studio tools (R130/R132 screens 66-69): save a video in a chosen quality and format, take the sound out of a video, cut a video or a sound.
 // The server makes the new file (backend studio_jobs.py); the original is never changed. Strict OFF: features.studioJobs.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Text, View } from 'react-native';
+import { Linking, Platform, Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Screen, Section, Toggle, useToast } from '../components/UI';
 import { TrimBar } from '../components/TrimBar';
@@ -10,6 +10,7 @@ import InAppVideo from '../components/InAppVideo';
 import { call, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { pickMedia } from '../lib/media';
+import { saveUrlToGallery } from '../lib/gallery';
 import { uploadMedia } from '../lib/uploads';
 import { clock, firstPicks, isCut, isVideo, jobBody, needsVideo, nextAsk, problem, seconds, soundBody, TOOL_IDS, waits, type Picks, type Src, type StudioJob, type ToolId, type Tools } from '../lib/studioTools';
 
@@ -70,12 +71,15 @@ function Open() {
     if (no) show(`${$t("app.screens.StudioTools.sound_not_started", "The video has started, but its sound hasn't:")} ${no}`, 'err');
     else show($t("app.screens.StudioTools.started", "Started. You can leave this page; the file waits below.")); asked.current = 0; await list().catch(() => {});
   });
-  const save = (j: StudioJob) => run($t("app.screens.StudioTools.opening", "Opening"), async () => {
-    const r = await call<StudioJob>('GET', `/studio/jobs/${encodeURIComponent(j.id)}`); if (!here.current) return;
-    // Studio output is video: play it inside the app (owner order, 7 Dec); anything else still opens outside.
-    if (r.view && /\.(jpe?g|png|webp|gif|pdf)(\?|$)/i.test(r.view)) await Linking.openURL(mediaUri(r.view));
-    else if (r.view) setPlaying({ uri: mediaUri(r.view), title: name(tool) }); else show($t("app.screens.StudioTools.still_checked", "This file is still being checked. Try again in a moment."), 'err');
-  });
+  const ready = async (j: StudioJob) => { const r = await call<StudioJob>('GET', `/studio/jobs/${encodeURIComponent(j.id)}`); if (!here.current) return null;
+    if (!r.view) show($t("app.screens.StudioTools.still_checked", "This file is still being checked. Try again in a moment."), 'err'); return r.view ? mediaUri(r.view) : null; };
+  const play = (j: StudioJob) => run($t("app.screens.StudioTools.opening", "Opening"), async () => { const uri = await ready(j); if (uri) setPlaying({ uri, title: name(j.type) }); });
+  // Videos and photos go to the phone's gallery; a sound can't live there, so the phone's own share sheet (Save to Files) or the browser takes it.
+  const save = (j: StudioJob) => run($t("app.screens.StudioTools.saving", "Saving"), async () => { const uri = await ready(j); if (!uri) return;
+    const ext = /\.(\w{2,4})(\?|$)/.exec(uri)?.[1] ?? 'mp4', file = `loopvib-${j.id}.${ext}`;
+    if (!/^(m4a|aac|mp3|wav|ogg)$/i.test(ext)) { if (await saveUrlToGallery(uri, file) === 'gallery') show($t("app.screens.StudioTools.saved", "Saved to your phone")); }
+    else if (Platform.OS === 'ios') { const F: any = await import('expo-file-system/legacy'); const out = await F.downloadAsync(uri, F.cacheDirectory + file); if (out.status >= 400) throw new Error($t("app.screens.StudioTools.did_not_work", "That didn't work. Try again.")); await Share.share({ url: out.uri }); }
+    else await Linking.openURL(uri); });
   const set = (x: Partial<Picks>) => setP(v => (v ? { ...v, ...x } : v));
   const why = p && info ? problem(tool, src, p, info.maxSec) : 'file';
   const whyText = !src ? '' : why === 'long' ? $t("app.screens.StudioTools.too_long", "This file is longer than 2 hours.") : why === 'time' ? $t("app.screens.StudioTools.bad_time", "The start must come before the end, and the end inside the file.")
@@ -121,7 +125,9 @@ function Open() {
     {jobs?.length ? <Section title={$t("app.screens.StudioTools.your_files", "Your files")}>{jobs.slice(0, shown).map(j => <Card key={j.id} style={{ marginBottom: 8 }}>
       <Text style={T.h3}>{name(j.type)}{j.parts ? ` · ${j.part}/${j.parts}` : ''}</Text>
       <Text style={T.small}>{says(j)}{j.size ? ` · ${(j.size / 1_048_576).toFixed(1)} MB` : ''}</Text>
-      {j.status === 'done' ? <Btn small kind="ghost" icon="download" title={$t("app.screens.StudioTools.open_file", "Open to save")} disabled={!!busy} onPress={() => save(j)} style={{ marginTop: 8, alignSelf: 'flex-start' }} /> : null}</Card>)}
+      {j.status === 'done' ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+        {isVideo(j.type as ToolId) ? <Btn small kind="ghost" icon="play" title={$t("app.screens.StudioTools.play", "Play")} disabled={!!busy} onPress={() => play(j)} /> : null}
+        <Btn small kind="ghost" icon="download" title={$t("app.screens.StudioTools.save_phone", "Save to my phone")} disabled={!!busy} onPress={() => save(j)} /></View> : null}</Card>)}
       {jobs.length > shown ? <Btn small kind="ghost" title={$t("app.screens.StudioTools.more", "Show more")} onPress={() => setShown(n => n + 20)} style={{ alignSelf: 'flex-start' }} /> : null}</Section> : null}
   </Screen>{toast}</View>;
 }

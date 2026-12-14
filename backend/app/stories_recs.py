@@ -3,8 +3,8 @@ Tray (bootstrap): yourself first, then people you follow / friends — unseen be
 Never shown to someone who may not see it: close-friends Blinks only to the author's close friends, private
 accounts only to their followers, blocked / muted (stories) / hidden never (bootstrap already removes those).
 Suggestions: GET /blinks/suggested — public, live Blinks from people you don't follow, matching your interests (by the
-topics the author posts about), unseen first; off with PUT /me/story-prefs {suggestions:false}. Teens get none from adults
-they don't follow. Hush status (Moods) is shown only to its audience (routes_chat.list_status) and never suggested."""
+topics the author posts about), unseen first; off with PUT /me/story-prefs {suggestions:false}. Under-18s get none, and
+theirs are suggested to nobody. Hush status (Moods) is shown only to its audience (routes_chat.list_status) and never suggested."""
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
 from sqlalchemy import select, func, or_, and_
@@ -32,6 +32,14 @@ def tray_filter(db: Session, u: M.User, sparks: list, hidden_private: set) -> li
     seen = set(db.scalars(select(M.SparkView.spark_id).where(M.SparkView.viewer_id == u.id, M.SparkView.spark_id.in_([s.id for s in ok] or [""]))))
     rank = lambda s: (0 if s.author_id == u.id else 1 if s.author_id in follows and s.id not in seen else 2 if s.author_id in follows else 3, -s.at)  # noqa: E731
     return sorted(ok, key=rank)
+
+def shared_interests(db: Session, u: M.User, authors: set) -> dict[str, int]:
+    """author -> how many of my interests they posted about in the last 30 days. One rule for the story row (blink_order) and the list below."""
+    from .content_prefs import active
+    mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} | active(db, u, "glow")["interested"].get("topic", set())
+    if not mine or not authors: return {}
+    rows = db.execute(select(M.Post.author_id, func.array_agg(func.lower(M.Post.interest))).where(M.Post.author_id.in_(authors), M.Post.at > M.now_ms() - 30 * DAY).group_by(M.Post.author_id)).all()
+    return {a: n for a, t in rows if (n := len(mine & set(t or [])))}
 
 def prefs(u: M.User) -> dict:
     """"No strangers in my story row" (blink_order) also means no suggested stories: one choice for the person."""
@@ -64,24 +72,18 @@ def suggested(limit: int = Query(10, ge=1, le=30), u: M.User = Depends(current_u
     priv.load({s.author_id for s in rows})   # HiddenAuthors answers per author (not a set): private/leaving authors are dropped here
     rows = [s for s in rows if s.author_id not in priv and s.id not in no and s.author_id not in cp["ni"].get("author", set()) and not muted_author(cp, s.author_id, "stories")]
     authors = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({s.author_id for s in rows} or {""})))}
-    if (u.profile or {}).get("teen"):  # teens: no suggestions from adults they don't know
-        rows = [s for s in rows if (authors.get(s.author_id) and (authors[s.author_id].profile or {}).get("teen"))]
-    rows = [s for s in rows if authors.get(s.author_id) and not authors[s.author_id].suspended]
+    from .adult import is_minor      # under 18, by mark or by date of birth: no strangers' Blinks, and theirs go to no stranger (as in blink_order)
+    rows = [] if is_minor(u) else [s for s in rows if authors.get(s.author_id) and not authors[s.author_id].suspended and not is_minor(authors[s.author_id])]
     from .reposts import drop_orphans; rows = drop_orphans(db, u, rows)   # a repost Blink never stays without its original (R187 s21)
-    mine = {str(x).lower() for x in ((u.social or {}).get("interests") or [])} | cp["interested"].get("topic", set())
-    topics = dict(db.execute(select(M.Post.author_id, func.array_agg(func.lower(M.Post.interest))).where(M.Post.author_id.in_({s.author_id for s in rows} or {""}),
-                                                                                                         M.Post.at > now - 30 * DAY).group_by(M.Post.author_id)).all())
+    shared = shared_interests(db, u, {s.author_id for s in rows})
     seen = set(db.scalars(select(M.SparkView.spark_id).where(M.SparkView.viewer_id == u.id, M.SparkView.spark_id.in_([s.id for s in rows] or [""]))))
-    def score(s):
-        overlap = len(mine & set(topics.get(s.author_id) or []))
-        return (s.id in seen, -overlap, -s.at)
-    rows.sort(key=score)
+    rows.sort(key=lambda s: (s.id in seen, -shared.get(s.author_id, 0), -s.at))
     out, per = [], {}
     for s in rows:  # at most 2 per person
         if per.get(s.author_id, 0) >= 2: continue
         per[s.author_id] = per.get(s.author_id, 0) + 1
         out.append({"id": s.id, "by": s.author_id, "handle": authors[s.author_id].handle, "text": s.text, "mediaUrl": s.media_url, "hue": s.hue, "at": s.at,
                     "expiresAt": s.expires_at or s.at + DAY, "seen": s.id in seen, "suggested": True,
-                    "why": "Matches your interests" if mine & set(topics.get(s.author_id) or []) else "Popular right now"})
+                    "why": "Matches your interests" if shared.get(s.author_id) else "New"})
         if len(out) >= limit: break
     return {"items": out}

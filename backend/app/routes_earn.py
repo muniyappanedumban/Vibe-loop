@@ -80,6 +80,7 @@ def earn_status(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     checks = {"adult": is_known_adult(u), "notSuspended": not u.suspended,
               "twoFactor": bool(u.totp_secret)}
     return {"status": m.status if m else "none", "features": {k: v for k, v in ((m.features if m else None) or {}).items() if k != PAUSED}, "pausedNew": paused_new(m), "note": m.note if m else "", "requireApproval": s["requireApproval"],
+            "open": {k: s[k] for k in ("gifts", "memberships")},      # the admin's own settings: the app offers only what can be saved
             "checks": checks, "explain": "Monetization needs staff approval — it is never switched on automatically from follower counts."}
 
 @router.get("/admin/earn/creators")

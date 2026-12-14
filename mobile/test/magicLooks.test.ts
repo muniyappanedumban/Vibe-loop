@@ -31,3 +31,10 @@ test('a Zap: words, the look\'s words and the town stay clear of the camera\'s b
   assert.equal(look[0].y, 0.82, 'the look itself is not changed');
   assert.match(readFileSync(new URL('../src/chat/screens/Parity.tsx', import.meta.url), 'utf8'), /field: \{ minWidth: 0,/);
 });
+
+test('in the editor, which copies every piece and gives it an id, a look is still replaced and taken off; a moved piece stays', async () => {
+  const { lNew, lSet } = await import('../src/lib/layerDoc'); const a = K.magicLayers(camp, 'a', null), b = K.magicLayers(road, 'b', null);
+  const put = (h: any, before: Layer[], next: Layer[]) => lSet(h, K.swapLook(h.now, before, next, 10) as any); const bare = (h: any) => h.now.map(({ id, ...l }: any) => l);
+  let h = put(lNew(), [], a); assert.ok(h.now.every((l: any) => K.placed(l, a))); h = put(h, a, b); assert.deepEqual(bare(h), b); assert.deepEqual(put(h, b, []).now, []);
+  const moved = lSet(h, h.now.map((l: any, i: number) => (i ? l : { ...l, x: 0.4 })) as any); assert.equal(put(moved, b, []).now.length, 1);
+});

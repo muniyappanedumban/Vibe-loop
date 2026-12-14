@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path, Rect } from 'react-native-svg';
 import { MoModal } from '../lib/motion';
 import { t as $t, useSwitch } from '../lib/config';
-import { call, online, useSession } from '../lib/api';
+import { call, online } from '../lib/api';
+import { showUrl } from '../lib/showUrl';
 import { uploadMedia } from '../lib/uploads';
 import { useSkyline } from '../theme/skylineHooks';
 import { C, S, T } from '../theme/tokens';
@@ -65,21 +66,21 @@ export function MagicScreen({ file, tools, use, onUse, onAddAll, onClose }: { fi
   const run = async (label: string, f: () => Promise<void>) => { if (busy) return; setBusy(label); setMsg(''); setAsk(null); try { await f(); } catch (e: any) { if (live.current) setMsg(e?.message ?? $t('app.components.MagicEdit.failed', 'That did not work. Try again.')); } finally { if (live.current) setBusy(''); } };
   const working = $t('app.components.MagicEdit.working', 'Working…');
   const urlOf = async () => { if (now.url) return now.url; const u = (await uploadMedia(now.uri, now.mime || (video ? 'video/mp4' : 'image/jpeg'), now.name || (video ? 'video.mp4' : 'photo.jpg'))).url; setSteps(s => s.map(x => (x.uri === now.uri ? { ...x, url: u } : x))); return u; };
-  const base = useSession.getState().apiUrl; const done = (f: File) => { if (!live.current) return; setSteps(s => [...s, f]); setStrokes([]); setBoxes([]); setLooked(false); };
+  const done = (f: File) => { if (!live.current) return; setSteps(s => [...s, f]); setStrokes([]); setBoxes([]); setLooked(false); };
   /** Asks first when today's count is used up and more can be bought; the price is never a surprise. */
   const paid = (n: number, go: (pay: number) => void) => run(working, async () => { const p = await priceOf(tool, n, use);
     if (!p.over || !p.price) { if (p.over && !p.canBuy) { setMsg($t('app.components.MagicEdit.used_up', "You've used today's edits. You get more tomorrow.")); return; } setTimeout(() => go(0), 0); return; }
     setAsk({ text: `${$t('app.components.MagicEdit.costs', "You've used today's edits. This one costs")} ${rupees(p.price)} ${$t('app.components.MagicEdit.from_credits', 'from your service credits. A failed edit is not charged.')}`, go: () => go(p.price!) }); });
   const goClean = (pay: number) => run(working, async () => {
     const r = await call<{ url?: string; jobs?: string[] }>('POST', '/media/magic-edit/clean', { url: await urlOf(), tool, use, own, pay, boxes: boxes.filter(b => !b.off).map(({ off: _o, ...b }) => b), strokes }, 120000);
-    if (r.url) return done({ uri: base + r.url, url: r.url, kind: 'image', width: now.width, height: now.height });
+    if (r.url) return done({ uri: showUrl(r.url)!, url: r.url, kind: 'image', width: now.width, height: now.height });
     setBusy($t('app.components.MagicEdit.video_wait', 'Working on every frame. Keep this open.')); const j = await waitJob(r.jobs![0], () => live.current); if (j) done({ ...j, kind: 'video', width: now.width, height: now.height }); });
   const goSizes = (pay: number) => run(working, async () => {
     const r = await call<{ items?: Made[]; jobs?: string[] }>('POST', '/media/magic-edit/sizes', { url: await urlOf(), sizes, fill, use, pay }, 120000);
-    if (r.items) return setMade(r.items.map(m => ({ uri: base + m.url, url: m.url, kind: 'image', width: m.width, height: m.height, name: m.size ?? '' })));
+    if (r.items) return setMade(r.items.map(m => ({ uri: showUrl(m.url)!, url: m.url, kind: 'image', width: m.width, height: m.height, name: m.size ?? '' })));
     setBusy($t('app.components.MagicEdit.video_wait', 'Working on every frame. Keep this open.')); const out: File[] = [];
     for (const [i, id] of r.jobs!.entries()) { const j = await waitJob(id, () => live.current); if (!j) return; const [a, b] = sizes[i].split(':').map(Number); out.push({ ...j, kind: 'video', width: a * 120, height: b * 120, name: sizes[i] }); setMade([...out]); } });
-  const goFilter = (f: string) => paid(1, pay => run(working, async () => { const r = await call<{ url: string }>('POST', '/media/magic', { url: await urlOf(), filter: f, use, pay }, 60000); done({ uri: base + r.url, url: r.url, kind: 'image', width: now.width, height: now.height }); }));
+  const goFilter = (f: string) => paid(1, pay => run(working, async () => { const r = await call<{ url: string }>('POST', '/media/magic', { url: await urlOf(), filter: f, use, pay }, 60000); done({ uri: showUrl(r.url)!, url: r.url, kind: 'image', width: now.width, height: now.height }); }));
   const look = () => run(working, async () => { const r = await findText(await urlOf(), use); setBoxes(r.boxes); setLooked(true); if (!r.boxes.length) setMsg($t('app.components.MagicEdit.no_text', 'No words were found. Draw a box around them.')); });
 
   const marked = paint ? strokes.length : boxes.filter(b => !b.off).length; const needsOwn = tool === 'textRemove' || tool === 'ownMark'; const info = tools.tools[tool];

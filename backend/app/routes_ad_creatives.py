@@ -380,6 +380,7 @@ def _own_creative(db: Session, u: M.User, crid: str) -> tuple[A.Advertiser, A.Ca
 def _apply(db: Session, a: A.Advertiser, c: A.Campaign, cr: AdCreative, b: CreativeIn):
     media = [{k: v for k, v in (m or {}).items() if k in ("mediaId", "headline", "url")} for m in b.media]
     validate(db, a.owner_id, b.format, media, b)
+    if b.format == "job_ad" and any((c.targeting or {}).get(k) for k in ("age", "gender")): raise HTTPException(400, "A job ad can't choose an age or a gender. Take that out of the campaign first")
     if not cta_fits(db, c.objective, b.cta): raise HTTPException(400, f"'{b.cta}' doesn't fit this campaign's goal; choose one of: {', '.join(CTA_GOALS.get(c.objective, CTAS))}")
     bad = [p for p in (c.placements or []) if p not in FORMAT_PLACEMENTS[b.format]]
     if len(bad) == len(c.placements or []): raise HTTPException(400, f"A {b.format.replace('_', ' ')} ad runs in {', '.join(FORMAT_PLACEMENTS[b.format])} — add one of those placements to the campaign")
@@ -413,20 +414,24 @@ def edit_creative(crid: str, b: CreativeIn, u: M.User = Depends(current_user), d
 @router.post("/business/creatives/{crid}/submit")
 def submit_creative(crid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     a, c, cr = _own_creative(db, u, crid)
+    send(db, u, a, c, cr, lambda: db.commit()); db.commit()
+    return cr_json(db, cr)
+
+def send(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, cr: AdCreative, keep=lambda: None) -> None:
+    """The checks, then pending; the caller commits. keep: what to do with the safety result when it is refused."""
     if cr.status not in ("draft", "rejected"): raise HTTPException(409, f"Can't submit a {cr.status} creative")
     from . import safety_words
     words = " . ".join(str(x) for x in (getattr(cr, "title", None), getattr(cr, "body", None), getattr(cr, "cta", None)) if x)
     cr.safety = {"flags": check(db, cr, c) + safety_words.ad_flags(db, words), "checkedAt": M.now_ms()}
     blocks = [f for f in cr.safety["flags"] if f["level"] == "block"]
     if blocks:
-        db.commit(); raise HTTPException(400, "Fix before submitting: " + "; ".join(f"{f['code'].replace('_', ' ')} ({f['detail']})" for f in blocks))
+        keep(); raise HTTPException(400, "Fix before submitting: " + "; ".join(f"{f['code'].replace('_', ' ')} ({f['detail']})" for f in blocks))
     from .media_publish import may_publish
     for n, m in enumerate(cr.media or [], 1):
         mf = db.get(M.MediaFile, m.get("mediaId") or "")
         if not mf: raise HTTPException(400, f"File {n} is gone. Upload it again")
         if why := may_publish(db, mf, a.owner_id): raise HTTPException(400, f"File {n}: {why}")
-    cr.status = "pending"; audit(db, u.handle, "creative.submit", cr.id); db.commit()
-    return cr_json(db, cr)
+    cr.status = "pending"; audit(db, u.handle, "creative.submit", cr.id)
 
 @router.delete("/business/creatives/{crid}")
 def delete_creative(crid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

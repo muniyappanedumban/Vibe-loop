@@ -34,6 +34,10 @@ from . import ad_zone_rules as ZR  # noqa: E402  R170 (c): named zones
 from . import campaign_reports as CR  # noqa: E402  #179 report extensions
 router = APIRouter()
 router.include_router(ZN.router)
+from . import shop_ads as SHOP  # noqa: E402  small-shop ads (owner 14 Dec): easy ad, hold, run again
+router.include_router(SHOP.router)      # before /business/campaigns/{cid}/{action}
+from . import ad_people as PPL  # noqa: E402  small-shop ads: age, gender, device, language, small areas
+router.include_router(PPL.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)
@@ -72,6 +76,7 @@ def never_gambling(c) -> None:
 POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
                    "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False},
+                   "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000},      # shop_ads.DEFAULTS
                    "kycFreeMonthly": {"IN": 1_000_000}}      # owner 12 Dec: up to ₹10,000 a month without KYC, per region (ad_limits)
 
 
@@ -192,7 +197,7 @@ def cmp_json(c: A.Campaign, staff: bool = False) -> dict:
     return {"id": c.id, "advertiserId": c.advertiser_id, "name": c.name, "type": c.type, "objective": c.objective, "postId": c.post_id, "creative": c.creative,
             "pricing": c.pricing, "budget": c.budget, "dailyCap": c.daily_cap, "startAt": c.start_at, "endAt": c.end_at, "targeting": c.targeting, "zone": ZN.label(c.targeting or {}),
             "placements": c.placements, "status": c.status, "reviewNote": c.review_note, "spent": c.spent, "remaining": max(0, c.budget - c.spent),
-            "impressions": c.impressions, "clicks": c.clicks, "ctr": round(c.clicks / c.impressions, 4) if c.impressions else None, "cpmRate": c.cpm_rate, "at": c.at, **({} if staff else NUM.of(c))}
+            "impressions": c.impressions, "clicks": c.clicks, "ctr": round(c.clicks / c.impressions, 4) if c.impressions else None, "cpmRate": c.cpm_rate, "at": c.at, **({} if staff else NUM.of(c)), **SHOP.state_of(c)}
 
 
 # ================= business =================
@@ -410,28 +415,30 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
     _AI.validate(b.objective, cr)  # #178 store links
-    validate_targeting(b.targeting or {}, db)
+    validate_targeting(b.targeting if b.targeting is not None else {}, db, db.get(M.User, a.owner_id))
 
 
-def validate_targeting(t: dict, db: Session | None = None) -> dict:
+def validate_targeting(t: dict, db: Session | None = None, who: M.User | None = None) -> dict:
     """The one targeting check (campaigns and saved audiences, R114 port of campaign_wizard): allowed keys, language/city/version/hours,
     ZoneLock zone, India only, radius or map area (checked against the admin's limits when db is given)."""
-    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", "zones", "radius", "polygon", *AT.KEYS}
-    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, radius, map area, interests, adultsOnly, langs, cities, appVersion, hours)")
+    bad = set(t) - {"countries", "interests", "adultsOnly", "category", "zone", "zones", "radius", "polygon", "slots", "slotPrices", *PPL.KEYS, *AT.KEYS}
+    if bad: raise HTTPException(400, f"Unsupported targeting: {', '.join(sorted(bad))} (only country, zone, radius, map area, interests, adultsOnly, langs, cities, appVersion, hours, slots, age, gender, devices, areas)")
     ZN.clean(t)  # #177 ZoneLock: validated here, stored cleaned on create/edit
     AT.clean(t)  # language / city / app version / dayparting
     if not isinstance(t.get("countries", []), list) or not isinstance(t.get("interests", []), list): raise HTTPException(400, "countries/interests must be lists")
     if any(str(c).upper() != "IN" for c in t.get("countries", [])): raise HTTPException(400, "Ads can target India only")   # R44 item 11
     if prohibited(t.get("category")): raise HTTPException(400, NO_GAMBLING)
-    if t.get("category") and norm_cat(t["category"]) not in (*CATEGORIES, "jobs", *RESTRICTED): raise HTTPException(400, "Pick one of the listed ad categories")   # a known one only: a misspelt name can't slip past the rules
+    if t.get("category") and norm_cat(t["category"]) not in (*CATEGORIES, *SHOP.NO_AGE_GENDER, *RESTRICTED): raise HTTPException(400, "Pick one of the listed ad categories")   # a known one only: a misspelt name can't slip past the rules
     if len(t.get("interests", [])) > 10: raise HTTPException(400, "At most 10 interests")
     from .routes_onboarding import INTERESTS   # audit A3: the topics people pick from, so never health, religion, caste, politics or anything else that is sensitive
     if any(str(x).lower() not in {i.lower() for i in INTERESTS} for x in t.get("interests", [])): raise HTTPException(400, f"Pick interests from this list: {', '.join(INTERESTS)}")
     if "radius" in t and "polygon" in t: raise HTTPException(400, "Use a radius or a map area, not both")
+    PPL.clean(db, who, t)      # age, gender, devices, small areas (adsAge, adsGender, adsDevice, adsSmallZones)
     if db is not None:
         if "radius" in t: t["radius"] = check_radius(db, t["radius"])
         if "polygon" in t: t["polygon"] = check_polygon(db, t["polygon"])
-    elif "radius" in t or "polygon" in t: raise HTTPException(400, "A saved audience can't hold a radius or a map area")
+        SHOP.clean_slots(db, who, t)      # time slots (adsSlots)
+    elif "radius" in t or "polygon" in t or "slots" in t: raise HTTPException(400, "A saved audience can't hold a radius, a map area or times")
     return ZN.clean(t)
 
 def owned_campaign(db: Session, u: M.User, cid: str) -> tuple[A.Advertiser, A.Campaign]:
@@ -465,7 +472,7 @@ def edit_campaign(cid: str, b: CampaignIn, u: M.User = Depends(current_user), db
     if norm_cat(t.get("category")) in RESTRICTED: t["adultsOnly"] = True
     c.name, c.type, c.objective, c.post_id, c.creative, c.pricing = b.name.strip(), b.type, b.objective, b.postId, b.creative or {}, b.pricing
     c.budget, c.daily_cap, c.start_at, c.end_at, c.targeting, c.placements = b.budget, b.dailyCap, b.startAt, b.endAt, t, list(dict.fromkeys(b.placements))
-    c.status = "draft"; _RV.forget(db, c, "first", "editedBy"); WZ.record(db, c, "edit", u.handle); db.commit(); return cmp_json(c)
+    c.status = "draft"; SHOP.edited(db, cid); _RV.forget(db, c, "first", "editedBy"); WZ.record(db, c, "edit", u.handle); db.commit(); return cmp_json(c)
 
 @router.delete("/business/campaigns/{cid}")
 def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -475,12 +482,13 @@ def delete_draft(cid: str, u: M.User = Depends(current_user), db: Session = Depe
     from .ads_auction import AdBid
     v = db.get(M.KV, ("adCampaignVersions", c.id)); steps = list((v.value if v else None) or [])
     crs = list(db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id)))
-    if c.status != "draft" or c.spent or (steps and steps[0].get("n") != 1) or any(s.get("action") not in ("create", "edit") for s in steps) or any(x.status != "draft" for x in crs) \
+    if c.status != "draft" or c.spent or (steps and steps[0].get("n") != 1) or any(s.get("action") not in ("create", "edit") for s in steps) or any(x.status not in ("draft", "pending") for x in crs) \
             or db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == c.id).limit(1)) or db.scalar(select(A.AdWalletEntry.id).where(A.AdWalletEntry.campaign_id == c.id).limit(1)):
         raise HTTPException(409, "Only drafts that were never submitted can be deleted. Cancel this campaign instead")
     for x in crs: db.delete(x)
     if (bid := db.get(AdBid, c.id)): db.delete(bid)
     if v: db.delete(v)
+    if (k := db.get(M.KV, (SHOP.NS, c.id))): db.delete(k)
     audit(db, u.handle, "campaign.delete_draft", f"{c.id} {c.name}"); db.delete(c); db.commit(); return {"ok": True}
 
 @router.post("/business/campaigns/{cid}/{action}")
@@ -488,6 +496,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
     from .enterprise_budgets import alone, branded, lock_company
     a, c = owned_campaign(db, u, cid); lock_company(db, a.id); c = HOLD.locked(db, cid)
     if action in ("submit", "resume"): branded(db, a.id, c.creative, cid)
+    if action == "pause" and SHOP.feature(db, None, "adsHold") is True: SHOP.count_hold(db, u, cid)
     act_campaign(db, u, a, c, action)
     if action == "submit": alone(db, u, a.id, c.budget, c.id, c.id)      # a company's second person; an ordinary business is never asked
     db.commit(); return cmp_json(c)
@@ -503,7 +512,7 @@ def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action:
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
         if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
-        goal_on(db, c.objective); never_gambling(c); c.status = "pending"
+        goal_on(db, c.objective); never_gambling(c); PPL.check_submit(db, c); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at); c.status = "pending"
     elif action == "pause":
         if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
         HOLD.pause(db, c, "business")
@@ -608,16 +617,13 @@ def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tu
     if prof.get("teen") and norm_cat(t.get("category")) in RESTRICTED: return False
     if t.get("countries") and country_of(u) not in [x.upper() for x in t["countries"]]: return False
     if not ZN.allowed(u, t): return False  # #177 ZoneLock (fail closed for paid campaigns)
-    if (t.get("cities") or t.get("radius") or t.get("polygon")) and not is_known_adult(u): return False   # owner 4 Dec: location targeting never reaches under-18s (or anyone not known to be an adult)
+    if any(t.get(k) for k in ("cities", "radius", "polygon", "areas", "zone", "zones")) and not is_known_adult(u): return False   # owner 4 Dec: location targeting never reaches under-18s (or anyone not known to be an adult)
     aid = getattr(c, "advertiser_id", None)
     if aid is not None and aid in (blocked if blocked is not None else blocked_advertisers(db, u, [c])): return False   # blocked either way: none of that business's ads (vibeloop4)
     if not ZR.allowed(db, u, c, place, now): return False  # R170 (c): named zones and their own rules (adZones, OFF)
-    if not AT.allowed(u, t, now, db.info.get("app_version")): return False  # language / city / version / hours
-    if (r := t.get("radius")):  # needs the viewer's coarse (~1 km) point, sent per request and never stored; no point → not shown
-        if not at: return False
-        d = km_between(at, (r["lat"], r["lng"]))
-        if d > r["km"] or d < float(r.get("minKm") or 0): return False   # ring (annulus) when minKm > 0
-    if (g := t.get("polygon")) and (not at or not in_polygon(at, g["points"])): return False
+    if not SHOP.in_slot(t, now): return False  # its times of day, by the server's clock
+    if not AT.allowed(u, t, now, db.info.get("app_version"), PPL.reads(db, u) if t.get("langs") else []): return False  # language / city / version / hours
+    if not PPL.allowed(db, u, t, at): return False  # circle, map area, small areas (the viewer's coarse point; no point: not shown), device, age, gender
     if t.get("interests"):
         from .ads_auction import personalized
         if not personalized(u, db): return False  # interest-targeted campaigns reach only known adults who switched personalized ads on
@@ -765,6 +771,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
                    "title": words.get("title"), "body": words.get("body"), "cta": cta or "Learn more",
                    "url": say("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
+                   "why": PPL.why(db, u, c.targeting or {}),
                    "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
@@ -981,6 +988,10 @@ def _pv_kyc(db, p, k, v, changes):
     from .ad_limits import check_kyc_limits
     return check_kyc_limits(v)
 
+def _pv_slots(db, p, k, v, changes): return SHOP.check_slots(v)
+
+def _pv_shop(db, p, k, v, changes): return SHOP.check_settings(p.get("shop") or {}, v)      # owner 14 Dec: small-shop ads (shop_ads)
+
 def _pv_adjust(db, p, k, v, changes):
     from .ad_pricing import check_adjust
     return check_adjust(v)
@@ -992,7 +1003,7 @@ POLICY_CHECKS = {**dict.fromkeys(POLICY_RANGES, _pv_range), "placements": _pv_pl
                  "packages": _pv_packages, "placeRates": _pv_pricing, "fees": _pv_pricing,
                  **dict.fromkeys(("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest", "hushAds"), _pv_bool),
                  "hushPlacements": _pv_hush_placements,
-                 "adjust": _pv_adjust, "kycFreeMonthly": _pv_kyc}      # owner 12 Dec: price per Hush/Glow/both, spot, targeting, account type
+                 "adjust": _pv_adjust, "shop": _pv_shop, "slots": _pv_slots, "kycFreeMonthly": _pv_kyc}      # owner 12 Dec: price per Hush/Glow/both, spot, targeting, account type
 
 
 def _policy_value(db: Session, p: dict, k: str, v, changes: dict):
@@ -1013,6 +1024,9 @@ def put_policy(b: dict, a: M.User = Depends(FIN), db: Session = Depends(get_db))
     if "adjust" in b and _ADP.check_adjust(b["adjust"]) != (p.get("adjust") or {}):   # it changes what advertisers pay: a second person, as fees
         from . import makerchecker as MC
         if (g := MC.gate(db, a, "policy", "ads.policy", {**b, "reason": reason}, 0, "Ad price adjustments change", always=True)): return g
+    if "slots" in b and SHOP.check_slots(b["slots"]) != (p.get("slots") or []):   # the times an ad can be bought for, and their price: a second person, as adjust
+        from . import makerchecker as MC
+        if (g := MC.gate(db, a, "policy", "ads.policy", {**b, "reason": reason}, 0, "Ad time slots and their prices change", always=True)): return g
     if b.get("usePriceBook") is True and not p.get("usePriceBook"):   # it changes what advertisers pay: a second person; switching OFF never waits
         from . import makerchecker as MC
         if (g := MC.gate(db, a, "policy", "ads.policy", {**b, "reason": reason}, 0, "Ads Manager starts using price book rates", always=True)): return g
@@ -1091,7 +1105,9 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
     if b.action == "pause" and c.status == "paused" and HOLD.by(db, c) == "staff": raise HTTPException(409, "Our team has paused it already")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
+    if b.action in ("pause", "cancel") and not b.note.strip() and SHOP.feature(db, None, "adsHold") is True: raise HTTPException(400, "Write the reason. The business reads it")
     if b.action in ("approve", "resume"): never_gambling(c)
+    if b.action == "approve": PPL.check_submit(db, c)
     if b.action == "approve" and _RV.approve(db, c, a, b.seen, b.note):
         audit(db, a.handle, "campaign.approve_first", f"{cid} {b.note}"); db.commit(); return {**cmp_json(c, True), "awaitingSecondApproval": True}
     if b.action != "approve": _RV.forget(db, c, "first", "hold")      # an approval from before this decision is over
@@ -1099,10 +1115,10 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     elif b.action == "resume": HOLD.resume(db, c, staff=True)
     else: c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "cancel": "cancelled"}[b.action]; HOLD.forget(db, c)
     if b.action == "resume": _AN.resumed(db, c)
-    if b.action == "approve": SEEN.keep(db, c)
+    if b.action == "approve": SEEN.keep(db, c); SHOP.start_now(db, c)
     if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
         from . import ad_pricing as _AP; _owner = db.get(M.User, adv_owner) if (adv_owner := getattr(db.get(A.Advertiser, c.advertiser_id), "owner_id", None)) else None; c.cpm_rate = _AP.price(policy(db), c.targeting, db, c.placements, _AP.account_types(db, _owner))["cpm"]
-        from .enterprise_money import cpm as _agreed; c.cpm_rate = _agreed(db, c) or c.cpm_rate      # a company's own agreed price (features.entSlabs OFF)
+        from .enterprise_money import cpm as _agreed; _own = _agreed(db, c); c.cpm_rate = _own or c.cpm_rate; SHOP.keep_prices(db, c, bool(_own))      # a company's own agreed price (features.entSlabs OFF)
     c.review_note, c.reviewed_by = b.note, a.handle
     adv = db.get(A.Advertiser, c.advertiser_id)
     if adv: db.add(M.Notice(user_id=adv.owner_id, kind="business", title=f"Campaign {c.status}: {c.name}", body=b.note, route="Business"))
@@ -1168,9 +1184,9 @@ def auction_preview(userId: str, place: str = "feed", a: M.User = Depends(MOD), 
     w = AU.run(db, u, cands, cfg, now)
     rows = []
     for c in cands:
-        bd = AU.bid_of(db, c); p_ctr, p_view = AU.rates(db, c.id, cfg); e = AU.ecpm(bd, p_ctr, p_view); q = AU.quality(db, c, u, p_ctr, cfg)
+        bd, floor, least = AU.at_time(db, c, now, cfg); p_ctr, p_view = AU.rates(db, c.id, cfg); e = AU.ecpm(bd, p_ctr, p_view); q = AU.quality(db, c, u, p_ctr, cfg)
         rows.append({"campaignId": c.id, "name": c.name, "bidType": bd.bid_type, "maxBid": bd.max_bid, "ecpm": round(e), "quality": round(q, 2), "rank": round(e * q),
-                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "cantPay": AU.cant_pay(db, c, bd, now), "belowFloor": e < cfg["floorCpm"], "belowMinimum": bd.max_bid < cfg["bidMin"].get(bd.bid_type, 0)})
+                     "freqCapped": AU.freq_capped(db, c, bd, u, cfg, now), "pacedOut": AU.paced_out(db, c, bd, now), "cantPay": AU.cant_pay(db, c, bd, now), "belowFloor": e < floor, "belowMinimum": bd.max_bid < least})
     rows.sort(key=lambda r: -r["rank"])
     return {"placement": place, "floorCpm": cfg["floorCpm"], "candidates": rows,
             "winner": {"campaignId": w["campaign"].id, "price": w["price"], "billing": w["bid"].bid_type, "clearEcpm": w["clearEcpm"], "runnerUpRank": w["runnerUp"]} if w else None}
@@ -1204,10 +1220,11 @@ class AdPrefsIn(BaseModel):
 
 @router.get("/me/ad-preferences")
 def get_ad_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .ads_auction import known_adult, personalized
+    from .ads_auction import admin_personalization_on, known_adult, personalized
     adult, teen = known_adult(u), bool((u.profile or {}).get("teen"))
-    return {"personalized": personalized(u, db), "canPersonalize": adult, "hiddenAds": len(hidden_ads(u)),
-            "explain": "Personalized ads use only the interests you chose. Sponsored posts never use your messages, Moods, location history or "
+    offered = admin_personalization_on(db)      # owner 29 Nov: the admin decides; while it is off nobody is shown a switch that does nothing
+    return {"personalized": personalized(u, db), "canPersonalize": adult, "offered": offered, "hiddenAds": len(hidden_ads(u)),
+            "explain": "Sponsored posts are ranked only by where they appear. They never use your messages, Moods, location history or anything private." if not offered else "Personalized ads use only the interests you chose. Sponsored posts never use your messages, Moods, location history or "
                        "anything private. They are off until you turn them on; off, you still see sponsored posts, ranked only by where they appear." +
                        (" Personalized ads are always off for accounts under 18." if teen else "" if adult else " They need a date of birth that says you are 18 or more.")}
 

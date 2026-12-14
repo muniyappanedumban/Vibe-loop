@@ -172,13 +172,81 @@ def ads_overview(u: M.User = Depends(current_user), db: Session = Depends(get_db
 
 class AdDraftIn(BaseModel):
     goal: Literal["reach", "sales", "leads", "followers", "visits", "video", "enquiries"] = "reach"; idea: str = Field(min_length=3, max_length=600)
-    budget: int = Field(ge=100, le=1_000_000_000); days: int = Field(default=7, ge=1, le=90); postId: str | None = Field(default=None, max_length=40); lang: str | None = Field(default=None, max_length=10)
+    budget: int | None = Field(default=None, ge=100, le=1_000_000_000); days: int = Field(default=7, ge=1, le=90); postId: str | None = Field(default=None, max_length=40); lang: str | None = Field(default=None, max_length=10)
     placements: list[str] = Field(default_factory=lambda: ["feed"], max_length=8)
+    # small-shop ads (contract ADS_TARGETING_14DEC part 7, features.adsRajiFill): fill the easy form from the person's words; nothing is saved or sent
+    fill: bool = False; place: dict | None = None; slots: list[str] | None = Field(default=None, max_length=12); targeting: dict | None = None
+    until: int | None = Field(default=None, ge=0); campaignId: str | None = Field(default=None, max_length=40)
+
+_MONEY = re.compile(r"(?:₹|rs\.?|inr)\s{0,3}(\d[\d,]{0,14})|(?<!\d)(\d[\d,]{0,14})\s{0,3}(?:rupees|rs\b|₹)", re.I)
+_DAYS = re.compile(r"\b(\d{1,2})\s{0,3}days?\b|\b(a|one|two)\s{1,3}weeks?\b", re.I)
+_SLOT_WORDS = {"morning": "morning", "mornings": "morning", "noon": "noon", "afternoon": "noon", "afternoons": "noon", "lunch": "noon", "evening": "evening", "evenings": "evening", "night": "night", "nights": "night"}
+_WEEK = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+_HOLD = re.compile(r"\bhold\b.{0,80}?\b(?:till|until)\s{1,3}(" + "|".join(_WEEK) + r")\b", re.I)
+_TOWN = re.compile(r"\bin\s+([A-Z][a-zA-Z]{2,30})\b")
+
+def _until_day(name: str, now: int) -> int:
+    """The start of the next such weekday in India (00:00), so "hold it till Friday" ends when Friday begins."""
+    import datetime as dt
+    tz = dt.timezone(dt.timedelta(hours=5, minutes=30)); here = dt.datetime.fromtimestamp(now / 1000, tz)
+    ahead = (_WEEK.index(name.lower()) - here.weekday()) % 7 or 7
+    return int((here.replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=ahead)).timestamp() * 1000)
+
+def ads_fill(db: Session, u: M.User, b: "AdDraftIn", now: int | None = None) -> dict:
+    """The easy form, filled from the person's own words and choices, each with a plain reason. Checked by the same rules as the form;
+    never saved, never submitted: the app shows it and the person confirms through POST /business/ads/easy themselves."""
+    from . import shop_ads as SH
+    from .routes_advertisers import validate_targeting
+    if not SH.on(db, u, "raji"): raise HTTPException(404, "Not available")
+    opts = SH.options(u, db); words = " ".join(b.idea.split()); low = words.lower(); why = []; missing = []; form = {}
+    m = _MONEY.search(words); budget = b.budget or (int((m.group(1) or m.group(2)).replace(",", "")) * 100 if m and (m.group(1) or m.group(2)).replace(",", "").isdigit() else None)
+    if budget is None: missing.append("budget"); why.append({"field": "budget", "text": "Tell me how much you want to spend in all."})
+    elif budget < opts["minBudget"]: missing.append("budget"); why.append({"field": "budget", "text": f"The smallest budget is ₹{opts['minBudget'] / 100:,.0f}. You said ₹{budget / 100:,.0f}."})
+    else: form["budget"] = budget; why.append({"field": "budget", "text": f"₹{budget / 100:,.0f} in all, as you said. Nothing is charged until you confirm and the ad is approved."})
+    d = _DAYS.search(low); days = int(d.group(1)) if d and d.group(1) else ({"a": 7, "one": 7, "two": 14}[d.group(2)] if d else b.days)
+    days = max(1, min(90, days)); form["days"] = days; why.append({"field": "days", "text": f"{days} days" + (", as you said." if d else ". You did not say how long, so I chose a week; change it if you like.")})
+    line = _MONEY.sub("", words); line = _DAYS.sub("", line); line = re.sub(r"\b(i have|i run|i own|we have|my|for|only in the|only|run it|hold it.*)\b", " ", line, flags=re.I); line = " ".join(line.replace(",", " ").split())[:80].strip(" .")
+    if len(line) >= 3: form["line"] = line; why.append({"field": "line", "text": "The ad's line is made of your own words. Change it to what customers should read."})
+    else: missing.append("line"); why.append({"field": "line", "text": "Type one line about your shop for the ad."})
+    if b.place:
+        try: pl = SH.Place(**b.place)
+        except ValueError: raise HTTPException(400, "That place is not valid. Choose it on the map again.")
+        validate_targeting(SH.place_targeting(pl), db, u); form["place"] = pl.model_dump(exclude_none=True); why.append({"field": "place", "text": "The place you chose on the map."})
+    else:
+        t = _TOWN.search(words); missing.append("place")
+        why.append({"field": "place", "text": (f"You said {t.group(1)}. " if t else "") + "Choose the spot on the map, so the ad shows around your shop. I do not guess where a shop is."})
+    said = b.slots if b.slots is not None else sorted({v for k, v in _SLOT_WORDS.items() if re.search(r"\b" + k + r"\b", low)})
+    if said:
+        have = {x["id"]: x for x in opts["slots"]}
+        if b.slots is None:      # words: the admin names the times, so a word is matched to the admin's own slot, by id or name
+            named = [x["id"] for x in opts["slots"] if any(w == x["id"].lower() or w in x["name"].lower() for w in said)]
+            if opts["on"]["slots"] and not named: why.append({"field": "slots", "text": "There is no such time to choose right now, so the ad would run all day. See the times on the form."}); said = []
+            elif opts["on"]["slots"]: said = named
+        if not said: pass
+        elif not opts["on"]["slots"]: why.append({"field": "slots", "text": "Time slots are not available right now, so the ad would run all day."})
+        elif [x for x in said if x not in have]: raise HTTPException(400, "Unknown time slot: " + ", ".join(x for x in said if x not in have))
+        else: form["slots"] = said; why.append({"field": "slots", "text": "Only in the " + " and ".join(have[x]["name"].lower() for x in said) + ": " + ", ".join(f"{have[x]['from']} to {have[x]['to']}" for x in said) + ". Outside these hours the ad waits and nothing is spent."})
+    if b.targeting is not None:
+        form["targeting"] = validate_targeting(dict(b.targeting), db, u); why.append({"field": "targeting", "text": "The extra choices you made, checked by the same rules as the form."})
+    hold = None; h = _HOLD.search(low); until = b.until or (_until_day(h.group(1), now or M.now_ms()) if h else None)
+    if until is not None:
+        if not opts["on"]["hold"]: why.append({"field": "hold", "text": "Hold is not available right now."})
+        elif until <= (now or M.now_ms()): raise HTTPException(400, "The hold must end in the future")
+        else:
+            hold = {"until": until, "campaignId": b.campaignId, "submit": {"method": "POST", "path": f"/business/campaigns/{b.campaignId}/hold", "body": {"until": until}} if b.campaignId else None}
+            why.append({"field": "hold", "text": "On hold until that day begins: no showing and no spending till then; the rest of the budget stays." + ("" if b.campaignId else " Choose which ad to hold.")})
+    ready = not missing
+    return {"sent": False, "form": form, "missing": missing, "why": why, "hold": hold,
+            "submit": {"method": "POST", "path": "/business/ads/easy", "body": form} if ready else None,
+            "note": "Nothing is saved or sent. Check each choice, then confirm it yourself." if ready else "A few things are still needed before this can be made."}
 
 @router.post("/rji/ads/draft")
 def ads_draft(b: AdDraftIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .assistant import mask
     from .rji_ai import gate
+    if b.fill:
+        gate(db, u, "ads"); return ads_fill(db, u, b)      # only fills the form: low risk, nothing is created
+    if b.budget is None: raise HTTPException(422, "budget is needed")
     g = gate(db, u, "ads", risk="medium")
     if _ads_access(db, u, "campaigns.write")[0] is None: raise HTTPException(404, "No business account — create one in Ads Manager first")
     idea, _ = mask(b.idea.strip()); lang = _lang_for(db, u, idea, b.lang)
