@@ -127,6 +127,10 @@
 "name": "Business away message",
 "line": "A business can set an automatic reply for messages that arrive outside its working hours."
 },
+"bizBooking": {
+"name": "Business bookings",
+"line": "A customer can ask a business for a date and time in the chat; the business accepts or declines. Nothing is paid."
+},
 "bizBroadcast": {
 "name": "Business broadcasts",
 "line": "A business can send one message to a list of customers who agreed to receive it."

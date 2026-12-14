@@ -127,7 +127,7 @@ def meta_json(db: Session, m: M.ChatMsg, me: M.User, flags: tuple[bool, bool] | 
     decided by the caller (publish_msg decides them once per kind of reader, not once per member)."""
     fwd_on, edit_on = flags if flags is not None else _meta_flags(db, me)
     x = m.meta or {}; n = x.get("fwd") or 0
-    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") else {}), **({"selfie": True} if x.get("selfie") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
+    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") not in (None, "order", "delivery") else {}), **({"selfie": True} if x.get("selfie") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
 
 
 def _meta_flags(db: Session, me: M.User) -> tuple[bool, bool]:

@@ -138,7 +138,9 @@ import { multiMax, MULTI_DEFAULT_MAX } from '../../lib/multiSend';
 import { ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
 import { SealedBubble } from '../SealedBubble';
 import { TeamInboxBar } from './BizInbox';
+import { BizBar } from './BizShopKeep';
 import { OrderCard, UpiAsk, UpiCard } from '../MoneyCards';
+import { rupeesOf } from '../../lib/bizShopRules';
 import { BizCard } from '../BizCard';
 import { openInApp } from '../webKeys';
 import { useWebKeys } from '../useWebKeys';
@@ -697,6 +699,7 @@ function ChatRoomScreen({ navigation, route }: any) {
           </View>) : null}</Mo>
         <Text style={[ct.small, { textAlign: 'center', marginBottom: S.xs }, skySt && { color: skySt.c.inkSoft }]}>{toApp ? '' : chatWords(said)}</Text>
         <TeamInboxBar convId={id} stamp={c.e2ee} />
+        {toApp ? null : <BizBar convId={id} group={c.group} draft={txt} setDraft={setTxt} navigation={navigation} />}
         {v3 && newDevs.length ? <View style={{ backgroundColor: CC.sunSoft, borderRadius: 12, padding: 10, marginBottom: 6 }} accessibilityRole="alert">
           <Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{newDevs.some(d => d.joined) ? $t("app.chat.screens.Chats.new_member_check", "Someone was added to this chat. Approve them only if you want them to read what you send from now on.") : $t("app.chat.screens.Chats.new_device_check", "Someone in this chat has a new device. Check it before sending.")}</Text>
           {newDevs.map(d => <View key={d.userId + d.deviceId} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: 6 }}>
@@ -783,7 +786,7 @@ function Bubble({ run, mood, m, me, theme, name, onLong, onVote, onOpen, onRef, 
   // owner 12 Dec chat layout (features.chatLayoutV2, OFF): time and ticks inside the bubble, grouped runs, the request wait under the bubble
   const v2 = useConfig(x => (x.cfg.features as any).chatLayoutV2 === true); const waitReq = /waiting for them to accept/i.test(msg.failed ?? '');   // vl5 audit #2: both layouts show the same notice
   const selfieRound = useConfig(x => (x.cfg.features as any).reactionSelfie === true) && msg.selfie === true;   // L1284: OFF, it is a photo reply as before
-  const bizNav = useNavigation<any>(); const payRef = (msg.ref as any)?.payRequest as { id: string; amount: number; status?: string } | undefined; const shopRef = (msg.ref as any)?.catalogue as { shop: string; title: string; price: number } | undefined;   // R163: a shop's item card in a chat
+  const bizNav = useNavigation<any>(); const payRef = (msg.ref as any)?.payRequest as { id: string; amount: number; status?: string } | undefined; const shopRef = (msg.ref as any)?.catalogue as { shop: string; title: string; price: number; ask?: boolean } | undefined;   // R163: a shop's item card in a chat
   // catalogued motion places (owner-approved 28 Nov): each one switchable by admin and off under Reduce Motion
   const moSend = useMotion('hush.send_message'); const moReact = useMotion('hush.reactions'); const moStar = useMotion('hush.star_message'); const moRead = useMotion('hush.delivered_read'); const moPoll = useMotion('hush.poll_in_chat');
   const said = (msg.enc ? msg.plain : msg.text) ?? '';   // cards and stickers look the same when the message came encrypted
@@ -804,7 +807,7 @@ function Bubble({ run, mood, m, me, theme, name, onLong, onVote, onOpen, onRef, 
         <Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{said}</Text></View>)
     : shopRef ? (
       <Pressable onPress={() => bizNav.navigate('BizShop', { id: shopRef.shop })} accessibilityRole="button" accessibilityLabel={`${shopRef.title}, ${$t('app.chat.BizShop.open_shop', 'Open shop')}`} style={{ gap: S.xs, minWidth: 180 }}>
-        <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{shopRef.title}</Text><Text style={{ color: me ? '#fff' : CC.inkSoft }}>₹{(shopRef.price / 100).toLocaleString('en-IN')}</Text>
+        <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{shopRef.title}</Text><Text style={{ color: me ? '#fff' : CC.inkSoft }}>{rupeesOf(shopRef.price) ?? $t('app.chat.BizShop.ask_price', 'Ask for the price')}</Text>{shopRef.ask ? <Text style={{ color: me ? '#fff' : CC.ink }}>{msg.text}</Text> : null}
         <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.aqua }}>{$t('app.chat.BizShop.open_shop', 'Open shop')}</Text></Pressable>)
     : msg.kind === 'viewonce' ? (
       <Pressable accessibilityRole="button" accessibilityLabel={me ? $t('app.chat.screens.Chats.a11y_once_mine', 'Your view-once message') : $t('app.chat.screens.Chats.a11y_once_open', 'Open the view-once message')} onPress={me ? undefined : onOpen} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><ChatIcon name="eye" size={18} color={me ? '#fff' : CC.aqua} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.opened ? $t('app.chat.screens.Chats.once_opened', 'Opened') : me ? ((msg as any).views ? `Viewed ${(msg as any).views}×` : 'Peekvault message') : (msg as any).viewsLeft > 1 ? `Tap to view · ${(msg as any).viewsLeft} views left` : (msg as any).viewUntil ? 'Tap to view · closes soon' : $t('app.chat.screens.Chats.once_tap', 'Tap to view once')}</Text></Pressable>)

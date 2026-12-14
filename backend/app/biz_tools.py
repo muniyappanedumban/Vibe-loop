@@ -26,7 +26,7 @@ router = APIRouter(tags=["business-chat"])
 NS = "biztools"; DAY = 86_400_000; IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); QUIET = 14 * DAY
 PARTS = ("bizAway", "bizGreeting", "bizLabels", "bizReplies", "bizStats")
 for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("chat", "vibeloop3", "normal", [])
-DEFAULT = {"away": {"on": False, "text": "", "days": [0, 1, 2, 3, 4, 5], "from": "09:00", "to": "19:00"}, "greeting": {"on": False, "text": ""}, "labels": [], "replies": []}
+DEFAULT = {"away": {"on": False, "text": "", "days": [0, 1, 2, 3, 4, 5], "from": "09:00", "to": "19:00"}, "greeting": {"on": False, "text": ""}, "labels": [], "replies": [], "booking": {"on": False, "text": ""}}
 HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
@@ -43,7 +43,7 @@ def tools(db: Session, uid: str) -> dict:
     return {**DEFAULT, **{k: v[k] for k in DEFAULT if k in v}}
 
 def _need(db: Session, u: M.User, part: str | None = None):
-    if not any(_on(db, u, p) for p in ([part] if part else PARTS)): raise HTTPException(404, "Not available")
+    if not any(_on(db, u, p) for p in ([part] if part else (*PARTS, "bizBroadcast", "bizCatalog", "bizBooking"))): raise HTTPException(404, "Not available")
     if not is_business(db, u.id): raise HTTPException(403, "Business chat tools are for business accounts")
 
 
@@ -64,25 +64,25 @@ class GreetIn(BaseModel): on: bool = False; text: str = Field(default="", max_le
 class LabelIn(BaseModel): id: str = Field(min_length=1, max_length=20, pattern=r"^[a-z0-9_-]+$"); name: str = Field(min_length=1, max_length=30); color: str = Field(default="#6B7280", pattern=r"^#[0-9A-Fa-f]{6}$")
 class ReplyIn(BaseModel): short: str = Field(min_length=1, max_length=20, pattern=r"^[a-z0-9_-]+$"); text: str = Field(min_length=1, max_length=1000)
 class ToolsIn(BaseModel):
-    away: AwayIn | None = None; greeting: GreetIn | None = None; labels: list[LabelIn] | None = Field(default=None, max_length=20); replies: list[ReplyIn] | None = Field(default=None, max_length=50)
+    away: AwayIn | None = None; greeting: GreetIn | None = None; booking: GreetIn | None = None; labels: list[LabelIn] | None = Field(default=None, max_length=20); replies: list[ReplyIn] | None = Field(default=None, max_length=50)
 
 
 @router.get("/me/biz-tools")
 def get_tools(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); t = tools(db, u.id)
-    return {**t, "parts": {p: _on(db, u, p) for p in (*PARTS, "bizBroadcast", "bizCatalog", "bizPay")}}
+    return {**t, "parts": {p: _on(db, u, p) for p in (*PARTS, "bizBroadcast", "bizCatalog", "bizPay", "bizBooking")}}
 
 @router.put("/me/biz-tools")
 def put_tools(b: ToolsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .kvutil import kv_lock
     from .routes_meetings import check_words
     _need(db, u); r = kv_lock(db, NS, u.id); v = {**DEFAULT, **(r.value or {})}
-    for part, key, val in (("bizAway", "away", b.away), ("bizGreeting", "greeting", b.greeting), ("bizLabels", "labels", b.labels), ("bizReplies", "replies", b.replies)):
+    for part, key, val in (("bizAway", "away", b.away), ("bizGreeting", "greeting", b.greeting), ("bizLabels", "labels", b.labels), ("bizReplies", "replies", b.replies), ("bizBooking", "booking", b.booking)):
         if val is None: continue
         if not _on(db, u, part): raise HTTPException(404, f"{part} isn't available")
-        if key in ("away", "greeting"):
+        if key in ("away", "greeting", "booking"):
             x = val.model_dump(by_alias=True)
-            if x["on"] and not x["text"].strip(): raise HTTPException(400, f"Write the {key} message first")
+            if x["on"] and key != "booking" and not x["text"].strip(): raise HTTPException(400, f"Write the {key} message first")
             if x["text"].strip(): check_words(loose=(x["text"],))
             v[key] = {**x, "text": x["text"].strip()}
         else:
@@ -91,7 +91,7 @@ def put_tools(b: ToolsIn, u: M.User = Depends(current_user), db: Session = Depen
             for x in val:
                 if key == "replies": check_words(loose=(x.text,))
             v[key] = [x.model_dump() for x in val]
-    r.value = v; audit(db, u.handle, "biz_tools.save", ",".join(k for k in ("away", "greeting", "labels", "replies") if getattr(b, k) is not None)); db.commit()
+    r.value = v; audit(db, u.handle, "biz_tools.save", ",".join(k for k in ("away", "greeting", "labels", "replies", "booking") if getattr(b, k) is not None)); db.commit()
     return get_tools(u, db)
 
 
@@ -178,7 +178,8 @@ def my_lists(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .leaving import Leaving
     _need(db, u, "bizBroadcast"); r = db.get(M.KV, ("bizlists", u.id)); ids = opted(db, u.id); away = Leaving(db).load(ids)      # who is leaving or erased isn't on a list the business sees
     yes = {i for i in ids if i not in away}
-    return {"lists": [{**x, "members": [i for i in x["members"] if i in yes]} for x in ((r.value if r else None) or [])], "optedIn": len(yes)}
+    return {"lists": [{**x, "members": [i for i in x["members"] if i in yes]} for x in ((r.value if r else None) or [])], "optedIn": len(yes),
+            "people": [{"id": p.id, "name": p.name or p.handle} for p in db.scalars(select(M.User).where(M.User.id.in_(yes or {""}), M.User.suspended.is_(False)).order_by(M.User.name).limit(1000))]}
 
 @router.put("/me/broadcast-lists/{lid}")
 def put_list(lid: str, b: ListIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -266,12 +267,13 @@ def put_cart(biz: str, b: CartIn, u: M.User = Depends(current_user), db: Session
     for x in b.items:
         p = db.get(M.Product, x.productId)
         if not p or p.creator_id != biz or not p.active: raise HTTPException(404, "Item not found")
+        if p.kind == "physical" and not p.price: raise HTTPException(409, "Ask the shop for the price of this one")
     merged: dict[str, int] = {}
     for x in b.items: merged[x.productId] = min(99, merged.get(x.productId, 0) + x.qty)
     kv_put(db, "bizcart", f"{u.id}:{biz}", [{"productId": k, "qty": n} for k, n in merged.items()]); db.commit(); return get_cart(biz, u, db)
 
 @router.post("/businesses/{biz}/cart/order")
-def send_order(biz: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def send_order(biz: str, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
     """The cart goes to the shop as one message in the 1:1 chat; the shop answers there. Nothing is charged or held."""
     from .kvutil import kv_lock
     from .routes_chat import add_message, open_dm, publish_msg
@@ -297,9 +299,16 @@ def _told(db: Session, event: str, shop: str, buyer: str, oid: str):
     try: order_event(db, event, shop, buyer, oid); db.commit()
     except Exception: db.rollback(); __import__("logging").getLogger("vibeloop").exception("order notice failed")
 
+BOOKING_MOVES = {"new": {"accepted", "cancelled"}, "accepted": {"done", "cancelled"}}      # a visit has no "ready" step
 # who may move an order to what: the shop runs it, the buyer can only call it off early
 SHOP_MOVES = {"new": {"accepted", "cancelled"}, "accepted": {"ready", "cancelled"}, "ready": {"done", "cancelled"}}
 BUYER_MOVES = {"new": {"cancelled"}, "accepted": {"cancelled"}}
+def moves_of(v: dict, shop: bool) -> set:
+    return ((BOOKING_MOVES if v.get("kind") == "booking" else SHOP_MOVES) if shop else BUYER_MOVES).get(v["status"], set())
+
+def when_text(ms: int) -> str:
+    d = dt.datetime.fromtimestamp(ms / 1000, IST); return f"{d:%a} {d.day} {d:%b}, {d.hour % 12 or 12}:{d:%M} {d:%p}"
+
 SAYS = {"accepted": "Order accepted", "ready": "Order ready", "done": "Order completed", "cancelled": "Order cancelled"}
 
 class StatusIn(BaseModel): status: Literal["accepted", "ready", "done", "cancelled"]
@@ -310,7 +319,7 @@ def order_now(oid: str, u: M.User = Depends(current_user), db: Session = Depends
     r = db.get(M.KV, ("bizorder", oid))
     if not r or u.id not in (r.value["shop"], r.value["buyer"]): raise HTTPException(404, "Order not found")
     shop = u.id == r.value["shop"]
-    return {"orderId": oid, "status": r.value["status"], "total": r.value["total"], "role": "shop" if shop else "buyer", "moves": sorted((SHOP_MOVES if shop else BUYER_MOVES).get(r.value["status"], ()))}
+    return {"orderId": oid, "status": r.value["status"], "total": r.value["total"], "role": "shop" if shop else "buyer", "moves": sorted(moves_of(r.value, shop)), "kind": r.value.get("kind", "order"), "when": r.value.get("when")}
 
 @router.post("/biz-orders/{oid}/status")
 def order_status(oid: str, b: StatusIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):      # each step is a chat message: the same write limit
@@ -323,12 +332,13 @@ def order_status(oid: str, b: StatusIn, u: M.User = Depends(write_limit("message
     if not r0 or u.id not in (r0.value["shop"], r0.value["buyer"]): raise HTTPException(404, "Order not found")
     r = kv_lock(db, "bizorder", oid); v = dict(r.value); other = v["buyer"] if u.id == v["shop"] else v["shop"]
     if blocked_between(db, u.id, other) or gone_for(u, db.get(M.User, other)): raise HTTPException(404, "Order not found")
-    moves = SHOP_MOVES if u.id == v["shop"] else BUYER_MOVES
-    if b.status not in moves.get(v["status"], set()): raise HTTPException(409, f"This order is {v['status']}: it can't be {b.status} now")
+    visit = v.get("kind") == "booking"
+    if b.status not in moves_of(v, u.id == v["shop"]): raise HTTPException(409, f"This {'booking' if visit else 'order'} is {v['status']}: it can't be {b.status} now")
     v.update(status=b.status, updatedAt=M.now_ms(), by=u.id); r.value = v
     c = db.get(M.Conv, v["conv"]); m = None
     if c and u.id in c.members:
-        m = add_message(db, c, u, "text", f"{SAYS[b.status]} · ₹{v['total'] / 100:,.2f}", meta={"auto": "order"}, ref={"order": {"id": oid, "status": b.status, "total": v["total"], "currency": "INR"}})
+        said = f"{SAYS[b.status].replace('Order', 'Booking')} · {when_text(v['when'])}" if visit else f"{SAYS[b.status]} · ₹{v['total'] / 100:,.2f}"
+        m = add_message(db, c, u, "text", said, meta={"auto": "order"}, ref={"order": {"id": oid, "status": b.status, "total": v["total"], "currency": "INR"}})
     db.commit()
     if m: publish_msg(db, c, m)
     _told(db, b.status, v["shop"], v["buyer"], oid)

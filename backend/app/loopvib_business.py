@@ -14,7 +14,7 @@ from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
 from .security import current_user
-from . import hush_business, glow_business, biz_tools, biz_inbox, rji_biz      # noqa: F401  their switches must be registered before the master is added to them
+from . import hush_business, glow_business, biz_tools, biz_inbox, biz_shop, rji_biz      # noqa: F401  their switches must be registered before the master is added to them
 
 MASTER = "loopvibBusiness"
 BASE["features"].setdefault(MASTER, False); META[MASTER] = ("business", "vibeloop10", "medium", [])
@@ -27,7 +27,7 @@ PARTS = {
     "inbox": ("Shared inbox", "Your team answers customer chats", "bizInbox", "BizInbox"),
     "raji": ("RAJI for business", "Descriptions, reply drafts, brief and makers", "rajiBusiness", "RajiBusiness"),
 }
-UNDER = ("businessPage", "glowBusiness", "hushBusiness", "bizCatalog", "bizInbox", "bizBroadcast", "bizPay", "bizWebhooks", "businessPlans", "businessAppeals", "rajiBusiness")
+UNDER = ("businessPage", "glowBusiness", "hushBusiness", "bizCatalog", "bizInbox", "bizBroadcast", "bizPay", "bizWebhooks", "bizBooking", "businessPlans", "businessAppeals", "rajiBusiness")
 for _k in UNDER:
     _m = META.get(_k)
     if _m and MASTER not in _m[3]: META[_k] = (_m[0], _m[1], _m[2], [*_m[3], MASTER])

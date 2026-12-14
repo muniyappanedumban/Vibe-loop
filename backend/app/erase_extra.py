@@ -152,7 +152,7 @@ def _biz_orders(db: Session, uid: str):
     from sqlalchemy import cast
     from sqlalchemy.dialects.postgresql import JSONB
     for r in db.scalars(select(M.KV).where(M.KV.ns == "bizorder", cast(M.KV.value, JSONB).contains({"buyer": uid})).with_for_update()):
-        r.value = {**r.value, "buyer": None, "owner": None, "conv": None, "buyerLeft": True}
+        r.value = {**{k: v for k, v in r.value.items() if k != "note"}, "buyer": None, "owner": None, "conv": None, "buyerLeft": True}
 
 def _conversions(db: Session, uid: str):
     from .routes_ad_measure import forget

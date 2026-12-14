@@ -53,7 +53,7 @@ export function UpiCard({ rid, me, show }: { rid: string; me: boolean; show: Sho
   </CCard>;
 }
 
-type Order = { status: string; role: 'shop' | 'buyer'; moves: string[] }; type Delivery = { state?: 'address' | 'shipped' | 'received'; name?: string; phone?: string; address?: string; courier?: string; tracking?: string; sellerVerified: boolean; couriers: string[] };
+type Order = { kind?: 'order' | 'booking'; status: string; role: 'shop' | 'buyer'; moves: string[] }; type Delivery = { state?: 'address' | 'shipped' | 'received'; name?: string; phone?: string; address?: string; courier?: string; tracking?: string; sellerVerified: boolean; couriers: string[] };
 /** Under the newest message of an order: what each side can do next. */
 export function OrderCard({ oid, me, show }: { oid: string; me: boolean; show: Show }) {
   const ship = useOn('shopShipping'); const [o, setO] = useState<Order | null>(null); const [d, setD] = useState<Delivery | null>(null); const [open, setOpen] = useState(false); const [busy, setBusy] = useState(false);
@@ -62,7 +62,8 @@ export function OrderCard({ oid, me, show }: { oid: string; me: boolean; show: S
   if (!o) return null;
   const run = (p: Promise<any>) => { if (busy) return; setBusy(true); p.then(() => setOpen(false)).catch(e => show(e.message, true)).finally(() => { setBusy(false); load(); }); };
   const WORDS: Record<string, string> = { accepted: $t('app.chat.Order.accept', 'Accept order'), ready: $t('app.chat.Order.ready', 'Mark ready'), done: $t('app.chat.Order.done', 'Complete order'), cancelled: $t('app.chat.Order.cancel', 'Cancel order') };
-  const buyer = o.role === 'buyer'; const early = ['new', 'accepted'].includes(o.status); const canAddress = ship && d && buyer && early && (!d.state || d.state === 'address'); const canShip = ship && d && !buyer && d.state === 'address' && ['accepted', 'ready'].includes(o.status);
+  if (o.kind === 'booking') Object.assign(WORDS, { accepted: $t('app.chat.Order.accept_booking', 'Accept booking'), done: $t('app.chat.Order.done_booking', 'Complete booking'), cancelled: $t('app.chat.Order.cancel_booking', 'Cancel booking') });
+  const buyer = o.role === 'buyer'; const early = ['new', 'accepted'].includes(o.status); const canAddress = ship && o.kind !== 'booking' && d && buyer && early && (!d.state || d.state === 'address'); const canShip = ship && o.kind !== 'booking' && d && !buyer && d.state === 'address' && ['accepted', 'ready'].includes(o.status);
   if (!o.moves.length && !d?.state) return null;
   return <CCard style={{ gap: S.sm, marginTop: S.xs, alignSelf: me ? 'flex-end' : 'flex-start', width: 280 }}>
     {d?.state ? <Text style={{ color: CC.ink }}>{d.state === 'address' ? $t('app.chat.Order.to', 'Deliver to: {a}').replace('{a}', `${d.name}, ${d.phone}, ${d.address}`) : `${d.state === 'received' ? $t('app.chat.Order.got', 'Received') : $t('app.chat.Order.sent', 'Shipped')} · ${d.courier} · ${d.tracking}`}</Text> : null}
