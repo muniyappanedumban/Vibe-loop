@@ -67,3 +67,9 @@ test('a place from the search says only what is known', () => {
   assert.ok(!/open|closed/i.test(placeLine(p))); assert.ok(placeLine({ ...p, open: true }).includes('Open now')); assert.ok(placeLine(p).startsWith('Library · RS Puram, Coimbatore · '));
   assert.equal(mapReach([p]), 2.3); assert.equal(mapReach([{ ...p, km: 0 }]), 0.3);
 });
+
+test('people never read about AI models: plans and prices only (owner, 15 Dec)', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs'); const dir = new URL('../src/screens/', import.meta.url);
+  for (const f of readdirSync(dir).filter(f => /^(Rji|Raji).*\.tsx$/.test(f))) for (const line of readFileSync(new URL(f, dir), 'utf8').split('\n'))
+    assert.ok(!/(basic|advanced|AI|language|server|own|the|a|no) model\b/i.test(line.replace(/\/\/.*|\/\*.*?\*\//g, '')), `${f}: ${line.trim().slice(0, 120)}`);
+});

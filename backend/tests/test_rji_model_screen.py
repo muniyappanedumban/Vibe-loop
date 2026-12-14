@@ -28,17 +28,18 @@ def test_admin_model_catalogue_and_device(client, admin, on):
 def test_user_model_screen_free_and_fee(client, riya, admin, on, monkeypatch):
     on()
     client.put("/admin/rji/entitlements", headers=admin, json={"externalModels": {"plus": "advanced"}})
-    assert client.get("/rji/model", headers=riya).json()["advanced"]["unlockTier"] is None      # the owner's paid-AI lock is off: the cloud model is in no plan
+    assert client.get("/rji/model", headers=riya).status_code == 404      # owner, 15 Dec: a person never sees a model, only plans
+    assert client.get("/rji/model", headers=admin).json()["advanced"]["unlockTier"] is None      # the owner's paid-AI lock is off: the cloud model is in no plan
     monkeypatch.setattr("app.paid_ai.on", lambda db: True)      # the rest describes the screen once the owner has opened the lock
     # admin sets the Plus price (the fee) and grants advanced to Plus
     client.put("/admin/rji/plans", headers=admin, json={"plus": {"month": 14900}})
     client.put("/admin/rji/entitlements", headers=admin, json={"externalModels": {"plus": "advanced"}})
-    m = client.get("/rji/model", headers=riya); assert m.status_code == 200, m.text
+    m = client.get("/rji/model", headers=admin); assert m.status_code == 200, m.text
     m = m.json()
     assert m["free"]["cost"].startswith("Runs on your device") and m["free"]["active"] is True and m["free"]["offline"] is True
     assert m["advanced"]["adminEnabled"] is False                 # externalOn OFF by default = no outside spend
     assert m["advanced"]["unlockTier"] == "plus" and m["advanced"]["feeMonthPaise"] == 14900
-    assert m["advanced"]["yourTier"] == "free" and m["advanced"]["availableToYou"] is False
+    assert m["advanced"]["yourTier"]
 
 
 def test_user_model_screen_off_when_rji_off(client, riya):

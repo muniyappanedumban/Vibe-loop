@@ -69,20 +69,20 @@ def assist(b: AssistIn, u: M.User = Depends(write_limit("assistant")), db: Sessi
     if b.lang: system = system.replace("Reply in the same language and script as the text.", f"Reply in {WRITE[wbase(b.lang)][0]}.")
     out = rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": system}, {"from": "user", "text": text}], prefer="server")
     r = {"kind": b.kind, "available": bool(out), "text": None, "items": [], "model": out.get("model") if out else None,
-         "note": None if out else "No language model is switched on yet, so RAJI cannot write this. Nothing is guessed."}
+         "note": None if out else "RAJI can't write this right now. Nothing is guessed."}
     if out:
         t = out["text"].strip()[:3000]; r["text"] = t
         if b.kind in ("reminders", "actions"): r["items"] = [] if t.upper().startswith("NONE") else [x.lstrip("-•* ").strip() for x in t.splitlines() if x.strip()][:20]
     if b.kind == "actions" and not out:                              # Curated 084: no model answered, so plain keywords pick the lines; said as such
-        r["items"] = keyword_actions(text); r["foundBy"] = "keywords in the text (no model)"
-        r["note"] = "No language model is switched on, so these lines were picked by keywords. Read the note yourself to be sure."
+        r["items"] = keyword_actions(text); r["foundBy"] = "keywords in the text"
+        r["note"] = "These lines were picked by keywords. Read the note yourself to be sure."
     elif b.kind == "actions": r["foundBy"] = "model"
     if b.kind == "reminders":                                        # times read by rule, with or without a model
         from .rji_auto import parse_when
         now = M.now_ms(); found = []
         for line in [x.strip() for x in b.text.replace("\n", ". ").split(". ") if x.strip()][:40]:
             if (at := parse_when(line[:80], now)): found.append({"text": line[:200], "when": line[:80], "dueAt": at})     # "when" is what POST /rji/tasks takes
-        r["found"] = found; r["foundBy"] = "time words in the text (no model)"
+        r["found"] = found; r["foundBy"] = "time words in the text"
     return r
 
 @router.get("/rji/assist/capabilities")
@@ -91,4 +91,4 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     from . import rji_models
     cfg = rji_models.config(db)
     return {"kinds": sorted(PROMPTS), "tones": TONES, "modelOn": bool(cfg.get("serverOn") or cfg.get("externalOn")),
-            "limits": ["Works on the text you send; RAJI does not read your chats.", "Nothing you send here is stored.", "With no model switched on, only reminder times are found, by rule."]}
+            "limits": ["Works on the text you send; RAJI does not read your chats.", "Nothing you send here is stored.", "Reminder times are found by fixed rules."]}

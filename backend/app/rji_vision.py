@@ -77,7 +77,7 @@ def ensure(db: Session, key: str) -> dict:
     if key not in FEATURES: raise HTTPException(404, "Unknown vision feature")
     cfg = config(db); st = status_of(db, cfg, key)
     if st == "off": raise HTTPException(403, f"{FEATURES[key]['name']} is off in RAJI Vision settings")
-    if st == "waiting_model": raise HTTPException(409, f"engine_waiting: {FEATURES[key]['name']} needs a model the owner has not installed yet")
+    if st == "waiting_model": raise HTTPException(409, f"engine_waiting: {FEATURES[key]['name']} isn't available yet")
     return {"needs": FEATURES[key]["needs"], "cfg": cfg}
 
 
@@ -88,7 +88,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     if not on_for(db, u) or feature(db, u, "rjiVision") is not True: raise HTTPException(404, "Not available")
     cfg = config(db)
     items = [{"key": k, "name": FEATURES[k]["name"], "needs": FEATURES[k]["needs"], "status": status_of(db, cfg, k)} for k in FEATURES]
-    return {"items": items, "note": "A tool marked Waiting needs a picture or sound model that is not installed yet. Nothing is faked and no paid cloud is used. The rest run on your phone or our server at no cost."}
+    return {"items": items, "note": "A tool marked Not yet is not available today. Nothing is faked."}
 
 
 class VisionIn(BaseModel):

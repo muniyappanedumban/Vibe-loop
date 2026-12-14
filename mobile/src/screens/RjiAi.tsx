@@ -108,7 +108,7 @@ export function RjiAi({ navigation }: any) {
     {lines.map((l, i) => <View key={i} style={{ alignSelf: l.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '86%', marginBottom: 8 }}>
       <View style={{ backgroundColor: l.from === 'user' ? k.accent : k.surface, borderRadius: k.radius, padding: 12 }}>
         <Text style={{ color: l.from === 'user' ? C.white : k.ink, fontSize: T.body.fontSize, lineHeight: 22 }}>{l.text}</Text>
-        {l.from === 'rji' ? <Text style={{ color: k.soft, fontSize: 11, marginTop: 4 }}>{l.label}{l.source && l.source !== 'rules' ? ` · ${l.source} model` : ''}</Text> : null}
+        {l.from === 'rji' ? <Text style={{ color: k.soft, fontSize: 11, marginTop: 4 }}>{l.label}</Text> : null}
         {l.actions?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{l.actions.map(a => <Chip key={a.route ?? a.url ?? a.label} label={a.label} color={k.accent} onPress={() => openAction(a)} />)}</View> : null}
       </View></View>)}
     {heardUrl ? <AudioPlayer url={heardUrl} title={$t("app.screens.RjiAi.rji_ai", "RAJI")} start /> : null}
@@ -147,7 +147,7 @@ export function RjiSettings({ navigation }: any) {
       <Btn title={$t('app.screens.RjiSettings.stop', 'Stop all RAJI activity')} kind="danger" onPress={stopAll} disabled={busy} />
       <View style={{ height: 8 }} /><Btn title={s.paused ? $t('app.screens.RjiSettings.resume', 'Resume automations') : $t('app.screens.RjiSettings.pause', 'Pause all automations')} kind="ghost" onPress={() => pause(!s.paused)} disabled={busy} />
       <View style={{ height: 8 }} />
-      <ModelCard navigation={navigation} />
+      <PlanCard navigation={navigation} />
       <PhoneModelCard />
       <Card><Text style={[T.tiny, { color: k.soft }]}>{$t("app.screens.RjiAi.approval_mode", "APPROVAL MODE")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{(['suggest', 'approve', 'chat', 'auto'] as const).map(m => <Chip key={m} label={m === 'suggest' ? 'Suggest only' : m === 'approve' ? 'Approve each' : m === 'chat' ? 'Only chats I pick' : 'Automatic'} active={s.approval === m} color={k.accent} onPress={() => save({ approval: m })} />)}</View>
         <Text style={[T.small, { marginTop: 6, color: k.soft }]}>{$t('app.screens.RjiSettings.highrisk', 'Money, security and deletions always ask, whatever you choose.')}</Text></Card>
@@ -227,15 +227,13 @@ function BriefCard({ navigation }: any) {
       <Chip label={`${b.tasksDueToday} due today${b.tasksOverdue ? ` · ${b.tasksOverdue} late` : ''}`} color={k.accent} onPress={() => navigation.navigate('RjiTasks')} />
       <Chip label={`${b.shieldFlags} safety flags`} color={k.accent} onPress={() => navigation.navigate('RjiShield')} /></View></Card>;
 }
-type MyModel = { free: { model: string; device: string; size?: string; ram?: string; offline: boolean; active: boolean; cost: string }; advanced: { adminEnabled: boolean; availableToYou: boolean; unlockTier: string | null; feeMonthPaise: number | null; note: string } };
-function ModelCard({ navigation }: any) {
-  const k = useSky(); const [m, setM] = useState<MyModel | null>(null);
-  useEffect(() => { call<MyModel>('GET', '/rji/model').then(setM).catch(() => {}); }, []);
-  if (!m) return null;
-  return <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSettings.model', 'MY AI MODEL')}</Text>
-    <Row title={`${$t('app.screens.RjiSettings.basicmodel', 'RAJI basic model')} · ${m.free.active ? $t('app.screens.RjiSettings.modelon', 'on') : $t('app.screens.RjiSettings.modeloff', 'off right now')}`} sub={`${m.free.cost}${m.free.size ? ` · ${$t('app.screens.RjiSettings.download', 'download')} ${m.free.size}` : ''}`} tint={k.accent} />
-    <Row title={m.advanced.availableToYou ? 'Advanced model: included in your plan' : m.advanced.adminEnabled && m.advanced.unlockTier && m.advanced.feeMonthPaise ? `Advanced model: from ₹${Math.round(m.advanced.feeMonthPaise / 100)} a month (${m.advanced.unlockTier})` : 'Advanced model: not offered right now'}
-      sub={m.advanced.note} onPress={m.advanced.adminEnabled && !m.advanced.availableToYou ? () => navigation.navigate('RjiPlans') : undefined} /></Card>;
+/** The person's plan, and nothing about how RAJI works inside (owner, 15 Dec: people see plans and prices only; Free is shown as Free). */
+function PlanCard({ navigation }: any) {
+  const k = useSky(); const [p, setP] = useState<Plans | null>(null);
+  useEffect(() => { call<Plans>('GET', '/rji/plans').then(setP).catch(() => {}); }, []);
+  if (!p) return null;
+  return <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSettings.myplan', 'MY RAJI PLAN')}</Text>
+    <Row title={p.mine.name} sub={$t('app.screens.RjiSettings.seeplans', 'See plans and prices')} tint={k.accent} onPress={() => navigation.navigate('RjiPlans')} /></Card>;
 }
 type MyAccount = { account: { handle: string; name: string; status: string }; plan: { name: string; tier: string }; orders: { id: string; kind: string; amountText: string; status: string; at: number }[]; tickets: { code: string; category: string; status: string; at: number }[]; openTickets: number; sources: string[]; note: string };
 function AccountCard() {
@@ -255,12 +253,11 @@ function PhoneModelCard() {
   const [m, setM] = useState<RjiLocal.PhoneModel | null>(null); const [st, setSt] = useState<RjiLocal.LocalState>('off'); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [ask, setAsk] = useState(false);
   const load = async () => { const x = await RjiLocal.manifest(); setM(x); setSt(await RjiLocal.localState(x)); };
   useEffect(() => { load(); }, []);
-  if (st === 'off') return null;
+  if (st === 'off' || st === 'no-engine' || !m) return null;
   const get = () => { if (!m) return; setBusy(true); setErr(null); RjiLocal.download(m).then(() => { show('Ready on this phone'); setAsk(false); }).catch(e => setErr(e?.message ?? 'Not downloaded')).finally(() => { setBusy(false); load(); }); };
   return <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSettings.phonemodel', 'RAJI ON THIS PHONE')}</Text>
-    <Text style={[T.small, { color: k.ink, marginTop: 4 }]}>{st === 'ready' ? `${m?.name ?? 'The model'} is on this phone. RAJI can chat with no internet, and what you ask it then stays on the phone.`
-      : st === 'no-engine' ? 'This app version cannot run a model on the phone yet. It comes with an app update; nothing is downloaded until then.'
-      : m ? `${m.name}: about ${m.sizeMb} MB, for phones with ${m.minRamGb} GB of memory or more. ${m.note}` : 'The model is not offered right now.'}</Text>
+    <Text style={[T.small, { color: k.ink, marginTop: 4 }]}>{st === 'ready' ? $t('app.screens.RjiSettings.offline_ready', 'RAJI can chat with no internet, and what you ask it then stays on this phone.')
+      : `${$t('app.screens.RjiSettings.offline_get', 'Use RAJI with no internet.')} ${m.sizeMb} MB · ${m.minRamGb} GB RAM`}</Text>
     {st === 'not-downloaded' && m && !ask ? <Btn small title={$t('app.screens.RjiSettings.phoneget', 'Download')} style={{ marginTop: 8 }} onPress={() => setAsk(true)} /> : null}
     {st === 'not-downloaded' && m && ask ? <View style={{ marginTop: 8 }}><Text style={[T.small, { color: k.ink }]}>Download about {m.sizeMb} MB{m.wifiOnly ? ' over Wi-Fi' : ''}? You can delete it here any time.</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small title={busy ? 'Downloading…' : 'Yes, download'} disabled={busy} onPress={get} /><Btn small kind="ghost" title="Not now" disabled={busy} onPress={() => setAsk(false)} /></View></View> : null}
@@ -361,7 +358,7 @@ export function RjiShield() {
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_shield", "RAJI Shield")} /><Text style={T.small}>{$t('app.screens.RjiShield.off', 'RAJI Shield is not available right now.')}</Text></Screen>;
   const tone = (l: string) => l === 'danger' ? C.pink : l === 'warning' ? C.warn : k.accent;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t("app.screens.RjiAi.rji_shield", "RAJI Shield")} sub={$t('app.screens.RjiShield.sub', 'Scam, phishing and threat signs in what you receive. Rules, not a model; nothing of yours is read beyond what LoopVib already stores.')} />
+    <Header title={$t("app.screens.RjiAi.rji_shield", "RAJI Shield")} sub={$t('app.screens.RjiShield.subtitle', 'Scam, phishing and threat signs in what you receive. Fixed rules; nothing of yours is read beyond what LoopVib already stores.')} />
     <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiShield.check', 'IS THIS REAL?')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{(['message', 'payment', 'document', 'link', 'contact'] as const).map(x => <Chip key={x} label={$t(`app.screens.RjiShield.kind_${x}`, x[0].toUpperCase() + x.slice(1))} active={kind === x} color={k.accent} onPress={() => setKind(x)} />)}</View>
       <Field placeholder={$t('app.screens.RjiShield.paste', 'Paste the message, link or request here')} value={text} onChangeText={setText} multiline />

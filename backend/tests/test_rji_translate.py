@@ -40,4 +40,4 @@ def test_honest_unavailable_when_no_model(client, riya, on, monkeypatch):
     from app import rji_models
     monkeypatch.setattr(rji_models, "generate", lambda db, u, tier, msgs, prefer="auto": None)
     r = client.post("/rji/translate", headers=riya, json={"text": "hello", "to": "ta"}).json()
-    assert r["available"] is False and r["text"] is None and "No language model" in r["note"]
+    assert r["available"] is False and r["text"] is None and "right now" in r["note"] and "model" not in r["note"]

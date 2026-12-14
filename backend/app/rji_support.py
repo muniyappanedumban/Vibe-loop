@@ -239,7 +239,7 @@ def ent_rji(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .enterprise import allowed
     x = _ent(u, db)
     return {"on": True, "helpPages": len(_ent_pages(db, u)), "topics": [t for t, n, _ in ENT_FACTS if (not n or allowed(x, n)) and not (t == "limits" and x.scope)], "automated": True,
-            "note": "Answers come from your company's own figures and the Enterprise help pages. No AI model writes them."}
+            "note": "Answers come from your company's own figures and the Enterprise help pages. Nothing is guessed."}
 
 class EntAskIn(BaseModel): question: str = Field(min_length=2, max_length=500)
 

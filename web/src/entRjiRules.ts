@@ -30,5 +30,5 @@ export function shownAnswer(a: EntRjiAnswer): { text: string; from: string; sour
 
 /** What the section says about where answers come from. With no help pages on, it says so instead of promising them. */
 export const sourceLine = (info: EntRjiInfo): string =>
-  info.helpPages > 0 ? `Answers come from your company's own figures and the ${info.helpPages} Enterprise help pages. No AI model writes them.`
-    : "Answers come from your company's own figures. The Enterprise help pages are not turned on, so how-to questions have no answer yet. No AI model writes them.";
+  info.helpPages > 0 ? `Answers come from your company's own figures and the ${info.helpPages} Enterprise help pages. Nothing is guessed.`
+    : "Answers come from your company's own figures. The Enterprise help pages are not turned on, so how-to questions have no answer yet. Nothing is guessed.";

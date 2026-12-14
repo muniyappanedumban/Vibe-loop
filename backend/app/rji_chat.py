@@ -171,7 +171,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
             t, acts = _help(db, u, text, lang); reply["intent"] = "help"; parts.append(t); reply["actions"] += acts
         else:
             reply["intent"] = "nomodel"
-            parts.append("No AI model is available right now (the on-device model is not downloaded and the server model is off or busy). I can still set reminders, remember things and find help pages.")
+            parts.append("I can't answer that right now. I can still set reminders, remember things and find help pages.")
     reply["text"] = "\n".join(parts)
     v["messages"].append({k: reply[k] for k in ("from", "text", "at", "intent", "source")}); v["messages"] = v["messages"][-KEEP:]; v["at"] = now
     if store: kv_put(db, NS, f"conv:{cid}", v)

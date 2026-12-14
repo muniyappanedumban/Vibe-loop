@@ -24,7 +24,7 @@ def no_model(monkeypatch):
 def test_compose_without_a_model_uses_only_the_persons_words(client, riya, on, no_model):
     on()
     r = client.post("/rji/compose", headers=riya, json={"kind": "hashtags", "idea": "Handmade blue cotton kurta, Jaipur block print, festive sale"}).json()
-    assert r["source"] == "rules" and r["text"].startswith("#handmade") and "#kurta" in r["text"] and "#the" not in r["text"] and r["aiMade"] and "No model" in r["note"]
+    assert r["source"] == "rules" and r["text"].startswith("#handmade") and "#kurta" in r["text"] and "#the" not in r["text"] and r["aiMade"] and "your own words" in r["note"] and "model" not in r["note"]
     r = client.post("/rji/compose", headers=riya, json={"kind": "caption", "idea": "नया कुर्ता कलेक्शन आ गया"}).json()
     assert r["lang"] == "hi" and r["text"] == "नया कुर्ता कलेक्शन आ गया."
     assert client.post("/rji/compose", headers=riya, json={"kind": "title", "idea": "a b"}).status_code == 422

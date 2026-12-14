@@ -145,4 +145,4 @@ def raji_draft(b: DraftIn, u: M.User = Depends(write_limit("assistant")), db: Se
     g = gate(db, u, "chat"); idea, _ = mask(b.idea.strip()); kind, most = WHAT[b.tool]
     d = draft(db, u, g["tier"], kind, idea, _lang_for(db, u, idea, b.lang)); made = d["source"] != "rules"
     return {"text": d["text"][:most], "source": d["source"], "aiMade": made, "label": "RAJI",
-            "note": "RAJI's draft. Read it and change it: nothing is made until you save." if made else "No model answered, so these are your own words. Change them as you like."}
+            "note": "RAJI's draft. Read it and change it: nothing is made until you save." if made else "These are your own words, put in order. Change them as you like."}
