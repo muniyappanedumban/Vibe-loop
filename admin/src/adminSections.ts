@@ -33,7 +33,7 @@ export const TREE: Record<number, [string, string][]> = {
   14: [['System', 'health costs incidents']],
   15: [['Review queues', 'moderation postdesk scan abuse reviews hooddesk'], ['Rules and words', 'safetyrules wordrules noticewords themesmod'],
        ['Copyright and rights', 'copyright rights uploadrights']],
-  16: [['Reports', 'analytics bi pulse']],
+  16: [['Reports', 'analytics peopledesk bi pulse']],
   17: [['Work and support', 'workdesk openwork supportdesk speakup'], ['Leads and feedback', 'leads ideas appfeedback']],
   18: [['Extras and add-ons', 'extras addondesk'], ['Experiments', 'earlyaccess explog']],
   19: [['Help', 'helpcentre learn'], ['Legal', 'grievance legaldesk companylegal']],

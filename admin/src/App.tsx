@@ -27,6 +27,7 @@ import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
 import { MyDayPage } from './pages/MyDay';
+import { PeopleDesk } from './pages/PeopleDesk';
 import { DailyChecksPage } from './pages/DailyChecks';
 import { EmergencyLocationStop } from './pages/EmergencyStopCard';
 import { GameRewards } from './pages/GameRewards';
@@ -198,6 +199,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['companylegal', 'Company & legal details'],
   ['revenue', 'Revenue'],
   ['analytics', 'Analytics'],
+  ['peopledesk', 'People and money'],
   ['bi', 'Business reports'],
   ['trends', 'Trends by region'],
   ['feedsearch', 'Feed & Search'],
@@ -393,6 +395,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   enterprise: 'marketing.read',
   simpleplaces: 'config.read',
   myday: 'config.read',
+  peopledesk: 'analytics.read',
   dailychecks: 'audit.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
@@ -3035,6 +3038,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   monetization: MonetizationEligibility,
   allkeys: AllKeys,
   analytics: AnalyticsPage,
+  peopledesk: PeopleDesk,
   announcements: Announcements,
   appeals: Appeals,
   approvals: Approvals,

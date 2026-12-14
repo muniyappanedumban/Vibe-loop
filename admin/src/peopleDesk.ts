@@ -1,0 +1,18 @@
+/** People and money desk: the day ranges offered, and how a count is written. India days, as the server counts them. */
+export const RANGES: [string, string][] = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'Last 7 days'], ['month', 'Last 30 days'], ['custom', 'From date to date']];
+const add = (day: string, n: number) => { const d = new Date(day + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const indiaDay = (nowMs: number) => new Date(nowMs + 330 * 60_000).toISOString().slice(0, 10);
+/** First and last day of a range, or null when the typed dates cannot be used (the server would refuse them). */
+export function rangeOf(kind: string, today: string, first = '', last = ''): { first: string; last: string } | null {
+  if (kind === 'today') return { first: today, last: today };
+  if (kind === 'yesterday') return { first: add(today, -1), last: add(today, -1) };
+  if (kind === 'week') return { first: add(today, -6), last: today };
+  if (kind === 'month') return { first: add(today, -29), last: today };
+  const ok = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s + 'T00:00:00Z'));
+  if (!ok(first) || !ok(last) || first > last || last > today) return null;
+  return (Date.parse(last + 'T00:00:00Z') - Date.parse(first + 'T00:00:00Z')) / 86_400_000 >= 366 ? null : { first, last };
+}
+export const count = (n: number | null | undefined) => typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en-IN') : 'Not counted';
+export type Overview = { first: string; last: string; state: string | null; accounts: Record<string, number>; active: Record<string, number>; phones: Record<string, number>; payments: Record<string, number>;
+  series: { day: string; new: number; active: number }[]; notCounted: Record<string, string>; notes: Record<string, string>; kinds?: Record<string, number>; places?: Record<string, number>; placeUnknown?: number };
+export const NOT_COUNTED_NAMES: Record<string, string> = { firstOpens: 'Opened the app but never signed up', storeInstalls: 'Play Store and App Store installs', gender: 'Men and women', websiteVisits: 'Website visits', erased: 'Erased accounts', profit: 'Profit' };
