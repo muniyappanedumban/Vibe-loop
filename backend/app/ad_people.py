@@ -26,7 +26,7 @@ FORMS, PLATFORMS = ("mobile", "tablet", "computer"), {"android": "android", "iph
 MAX_AREAS = 5
 GENDERS = {"women": "woman", "men": "man"}
 NAMELESS, NAMED_BUTTONS = ("image", "video", "carousel", "blink", "flick", "audio", "text", "banner_ad"), ("Call now", "Message us", "Join group")      # with gender: only ads that hand over nobody's name
-NAMED_SITES = ("wa.me", "whatsapp.com", "m.me", "messenger.com", "t.me", "telegram.me", "telegram.org", "ig.me", "signal.me", "line.me", "viber.com", "forms.gle")      # an address that opens a chat or a form; a short link can't be seen through, staff open it at the review
+NAMED_SITES = ("wa.me", "whatsapp.com", "m.me", "messenger.com", "t.me", "telegram.me", "telegram.org", "ig.me", "signal.me", "line.me", "viber.com", "forms.gle", "wa.link", "wa.openinapp.co", "forms.office.com", "forms.microsoft.com", "typeform.com", "jotform.com", "tally.so", "telegram.dog", "discord.gg")      # an address that opens a chat or a form; a short link can't be seen through, staff open it at the review
 NAMED_GOALS = ("leads", "enquiries", "followers")
 LANGS = ("en", "hi", "ta", "te", "kn", "ml", "mr", "bn", "gu", "pa", "or", "as", "ur")
 
@@ -173,7 +173,7 @@ def _named_site(url) -> bool:
     from urllib.parse import urlsplit
     try: p = urlsplit(str(url or "").strip().lower()); host = (p.hostname or "").rstrip(".")
     except ValueError: return True
-    return any(host == h or host.endswith("." + h) for h in NAMED_SITES) or (host == "docs.google.com" and p.path.startswith("/forms")) or (host.endswith("instagram.com") and p.path.startswith("/direct"))
+    return any(host == h or host.endswith("." + h) for h in NAMED_SITES) or (host == "docs.google.com" and p.path.startswith("/forms")) or (host.endswith(("instagram.com", "facebook.com")) and p.path.startswith(("/direct", "/messages")))
 
 def nameless(t: dict, fmt: str, cta: str | None, urls: list = ()) -> None:
     """An ad only for women (or men) with a chat, a form, a call or an order would tell the business that this named person said so."""

@@ -180,8 +180,10 @@ class AdDraftIn(BaseModel):
 
 _MONEY = re.compile(r"(?:₹|\brs\.?|\binr)\s{0,3}(\d[\d,]{0,14}(?:\.\d{1,2})?)\s{0,3}(lakhs?|crores?|thousand|k\b)?|(?<![\d,.])(\d[\d,]{0,14}(?:\.\d{1,2})?)\s{0,3}(lakhs?|crores?|thousand|k\b)?\s{0,3}(?:rupees?|rs\b|₹)", re.I)
 _TIMES = {"l": 100_000, "c": 10_000_000, "t": 1000, "k": 1000}
-_PER = re.compile(r"\b(?:each|apiece|daily|per\s{1,3}\w{1,30}|(?<!for )(?<!days )(?:a|every)\s{1,3}(?:day|week|month|piece|plate|cup|kilo|kg|person))\b|/\s{0,3}(?:day|week|month|piece|plate|cup|kg)\b", re.I)
-_DAYS = re.compile(r"\b(\d{1,4}|one|two|three|four|(?<=for )an?)\s{0,3}(day|week|month)s?\b(?!\s{1,3}(?:a|per|every)\s{1,3}week)", re.I)
+_PER = re.compile(r"\b(?:each|apiece|daily|per\s{1,3}\w{1,30}|(?<!for )(?<!days )(?:a|every)\s{1,3}(?:day|week|month|piece|plate|cup|kilo|kg|person))\b|/", re.I)
+_PRICE = re.compile(r"\b(?:from|at|starting|starts|off|discount|under|below|upto|up to|to|between|mrp|price|priced|worth|costs?|save|cashback|free|above|over|minimum|delivery)\b|[-–]\s{0,3}(?:₹|rs|\d)|%", re.I)
+_TOTAL = re.compile(r"\b(?:spend|spending|budget|total|in all|altogether|invest)\b", re.I)
+_DAYS = re.compile(r"(?<!in )(?<!within )(?<!after )(?<!every )\b(\d{1,4}|one|two|three|four|(?<=for )an?)\s{0,3}(day|week|month)s?\b(?!\s{1,3}(?:a|per|every)\s{1,3}week)", re.I)
 _COUNT = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4}; _LONG = {"day": 1, "week": 7, "month": 30}
 _SLOT_WORDS = {"morning": "morning", "mornings": "morning", "noon": "noon", "afternoon": "noon", "afternoons": "noon", "lunch": "noon", "evening": "evening", "evenings": "evening", "night": "night", "nights": "night"}
 _W = "|".join(sorted(_SLOT_WORDS, key=len, reverse=True))
@@ -191,10 +193,14 @@ _NOT = re.compile(rf"\b(?:not|never|no|except|but not|don't|do not)\b(?:\s{{1,3}
 def said_money(words: str) -> tuple[int | None, str | None]:
     """(the total in paise, None) only when one amount was said and nothing makes it a price or a daily amount; else (None, the question)."""
     from decimal import Decimal
+    words = re.sub(r"/-(?=\s|$)", "", words)      # "500/-" is how an amount is written here
     got = [int(Decimal((m.group(1) or m.group(3)).replace(",", "")) * _TIMES.get(((m.group(2) or m.group(4) or " ")[0]).lower(), 1) * 100) for m in _MONEY.finditer(words)]
     if not got: return None, "Tell me how much you want to spend in all."
     if len(set(got)) > 1: return None, "You named more than one amount. Tell me only the total you want to spend on the ad."
-    if any(_PER.search(words[max(0, m.start() - 12):m.start()] + " " + words[m.end():m.end() + 14]) for m in _MONEY.finditer(words)): return None, f"Is ₹{got[0] / 100:,.0f} the total for the ad, or the price of one thing or one day? Tell me the total you want to spend."
+    m = next(_MONEY.finditer(words)); before, after = words[max(0, m.start() - 22):m.start()], words[m.end():m.end() + 16]; near = re.split(r"[,.;]", before)[-1] + " | " + re.split(r"[,;]", after)[0]
+    # the total only when it is called one ("spend", "budget", "in all"), or when nothing near it makes it a price, an offer, a range or a daily amount
+    if _PER.search(near) or re.search(r"\d\s{0,3}(?:-|–|to)\s{0,3}$", before) or re.match(r"\s{0,3}(?:-|–|to)\s{0,3}(?:₹|rs\.?\s{0,3})?\d", after, re.I) or (_PRICE.search(near) and not _TOTAL.search(near)):
+        return None, f"Is ₹{got[0] / 100:,.0f} the total for the ad, or a price, an offer or an amount for one day? Tell me the total you want to spend."
     return got[0], None
 
 def said_days(low: str) -> int | None:
@@ -221,7 +227,7 @@ def ads_fill(db: Session, u: M.User, b: "AdDraftIn", now: int | None = None) -> 
     from . import shop_ads as SH
     from .routes_advertisers import validate_targeting
     if not SH.on(db, u, "raji"): raise HTTPException(404, "Not available")
-    opts = SH.options(u, db); words = " ".join(b.idea.split()); low = words.lower(); why = []; missing = []; form = {}
+    opts = SH.options(u, db); words = re.sub(r"/-(?=\s|$)", "", " ".join(b.idea.split())); low = words.lower(); why = []; missing = []; form = {}
     budget, ask = (b.budget, None) if b.budget else said_money(words)
     if budget is None: missing.append("budget"); why.append({"field": "budget", "text": ask})
     elif budget < opts["minBudget"]: missing.append("budget"); why.append({"field": "budget", "text": f"The smallest budget is ₹{opts['minBudget'] / 100:,.0f}. You said ₹{budget / 100:,.0f}."})

@@ -85,16 +85,16 @@ def _time(v): return isinstance(v, str) and HHMM.fullmatch(v) is not None
 def check_slots(v) -> list:
     """The admin's slot table (policy `slots`). bps 10000 = the normal price; dayBps: another price on that day of the week."""
     if not isinstance(v, list) or len(v) > 12: raise HTTPException(400, "slots: a list of at most 12")
-    seen: set = set(); out = []; ok = lambda b: isinstance(b, int) and not isinstance(b, bool) and 1000 <= b <= 50_000
+    seen: set = set(); out = []; ok = lambda b: isinstance(b, int) and not isinstance(b, bool) and 1000 <= b <= 100_000
     for x in v:
         if not isinstance(x, dict) or set(x) - {"id", "name", "from", "to", "on", "bps", "dayBps"}: raise HTTPException(400, "slots: {id, name, from, to, on, bps, dayBps}")
-        if not re.fullmatch(r"[a-z0-9-]{2,30}", str(x.get("id", ""))) or x["id"] in seen: raise HTTPException(400, "slots: each needs its own id (a-z, 0-9, -)")
+        if not re.fullmatch(r"[a-z0-9_-]{2,30}", str(x.get("id", ""))) or x["id"] in seen: raise HTTPException(400, "slots: each needs its own id (a-z, 0-9, - or _)")
         seen.add(x["id"])
         if not isinstance(x.get("name"), str) or not 2 <= len(x["name"].strip()) <= 40: raise HTTPException(400, "slots: a name of 2-40 characters")
         if not _time(x.get("from")) or not _time(x.get("to")) or minutes(x) < 15: raise HTTPException(400, f"slots: {x['name']}: from and to like 17:00, at least 15 minutes apart")
-        if not isinstance(x.get("on", True), bool) or not ok(x.get("bps", 10000)): raise HTTPException(400, f"slots: {x['name']}: the price is 10 % to 500 % of the normal price")
+        if not isinstance(x.get("on", True), bool) or not ok(x.get("bps", 10000)): raise HTTPException(400, f"slots: {x['name']}: the price is 10 % to 1000 % of the normal price")
         d = x.get("dayBps") or {}
-        if not isinstance(d, dict) or set(d) - set(DAYS) or not all(ok(b) for b in d.values()): raise HTTPException(400, f"slots: {x['name']}: a day price is 10 % to 500 % of the normal price")
+        if not isinstance(d, dict) or set(d) - set(DAYS) or not all(ok(b) for b in d.values()): raise HTTPException(400, f"slots: {x['name']}: a day price is 10 % to 1000 % of the normal price")
         out.append({"id": x["id"], "name": x["name"].strip(), "from": x["from"], "to": x["to"], "on": x.get("on", True), "bps": x.get("bps", 10000), **({"dayBps": d} if d else {})})
     return out
 

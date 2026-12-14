@@ -76,3 +76,6 @@ def test_no_slot_price_while_its_switch_is_off(client, admin, riya, run, sw):
     seed([EVE]); sw("adsSlots"); c = run()
     with SessionLocal() as db: assert "slotPrices" not in db.get(A.Campaign, c["id"]).targeting
     o = client.get("/business/ads/options", headers=riya).json(); assert o["slots"] == [{"id": "evening", "name": "Evening", "from": "17:00", "to": "21:00", "cpm": None}]
+
+def test_the_table_takes_what_the_admin_page_may_send():
+    assert SH.check_slots([{**EVE, "id": "late_night", "bps": 100000}])[0]["id"] == "late_night"
