@@ -10377,5 +10377,8 @@
   "app.screens.StoryMaker.raji_hint": "What the story is about, in a line or two",
   "app.screens.StoryMaker.raji_use": "Use as my story",
   "app.screens.CityMap.flat": "Flat map",
-  "app.screens.CityMap.tilt": "3D look"
+  "app.screens.CityMap.tilt": "3D look",
+  "app.chat.screens.Chats.send_learn": "Send in Hush",
+  "app.learn.LearnRoute.pick_ad": "WHICH LISTING IS THE AD FOR?",
+  "app.learn.LearnRoute.open_card": "Open in Learn Route"
 }

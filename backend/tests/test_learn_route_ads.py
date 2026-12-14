@@ -1,4 +1,5 @@
 """R186 Learn Route ads: only the business staff named may advertise a listing, only while it is checked and the switches are on, and only people who may open it see the ad."""
+import pytest
 from tests.test_ad_hold import biz, run, staff  # noqa: F401
 from tests.test_ads_radius_audio_text import viewer
 from tests.test_adworks import campaign
@@ -7,6 +8,7 @@ from tests.test_learn_route import ALL, APP, WEB, WHY, _place, _setup
 from tests.test_shop_people import shown
 from tests.test_trust_safety import cfg
 
+pytestmark = pytest.mark.usefixtures("dated")
 ADS = {**ALL, "learnRouteAds": True, "learnRouteAdsWeb": True, "learnRouteAdsMobile": True, "adsManager": True}
 
 
