@@ -25,7 +25,7 @@ def unreadable_in_the_database(S):
         with S() as db: u = db.get(M.User, "u5"); db.execute(text("UPDATE users SET profile = '{}', social = '{}' WHERE id = 'u5'")); db.commit()
         with S() as db: u = db.get(M.User, "u5"); u.profile, u.social = dict(ADULT), dict(YES); db.commit()
 def interests_count_only_then(S):
-    c = N(id="c", advertiser_id=None, targeting={"interests": ["food"]}); cfg = {**A.AUCTION_DEFAULTS}
+    c = N(creative={}, id="c", advertiser_id=None, targeting={"interests": ["food"]}); cfg = {**A.AUCTION_DEFAULTS}
     with S() as db:
         q = lambda p, s: round(A.quality(db, c, who(p, {**s, "interests": ["Food"]}), 0.01, cfg), 6)
         assert q(ADULT, YES) > q(ADULT, NO) == q(ADULT, {}) == q({}, YES) == q({"birthDate": "2012-01-01"}, YES)
@@ -42,7 +42,7 @@ def the_preferences(S):
 def adults_only(S):
     keep = R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed, R._no_sale
     R.CRV.servable = R.MEAS.allowed = R.ZN.allowed = lambda *a: True; R.BILL.can_spend = lambda *a: 10; R._no_sale = lambda *a: False      # the advertiser is not what is proved here
-    c = lambda **t: N(id="c", placements=["feed"], start_at=0, end_at=10, targeting=t, spent=0, budget=5, daily_cap=0, pricing="cpm", advertiser_id="a")
+    c = lambda **t: N(creative={}, id="c", placements=["feed"], start_at=0, end_at=10, targeting=t, spent=0, budget=5, daily_cap=0, pricing="cpm", advertiser_id="a")
     cat = sorted(R.RESTRICTED)[0]
     try:
         with S() as db:
