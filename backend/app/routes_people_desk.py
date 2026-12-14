@@ -85,7 +85,7 @@ def overview(first: str | None = None, last: str | None = None, state: str | Non
         from .enterprise_models import EntCompany
         from .pii import on as _pii_on
         key = U.email_bidx if _pii_on(db) else U.email      # as in /admin/identity: grouped by the blind index once encrypted
-        many = select(func.count().label("c")).group_by(key).having(func.count() > 1).subquery()
+        many = select(func.count().label("c")).select_from(U).group_by(key).having(func.count() > 1).subquery()
         modes = dict(db.execute(text("SELECT coalesce(value->>'mode', 'general') m, count(*) FROM kv WHERE ns = 'acct_mode' GROUP BY 1")).all())
         pro, org = modes.get("professional", 0), modes.get("organisation", 0)
         out["kinds"] = {"personal": max(accounts["all"] - pro - org, 0), "professional": pro, "organisation": org,
