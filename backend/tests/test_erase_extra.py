@@ -92,7 +92,8 @@ def test_what_is_erased_is_written_down_twice():
                                 "profile_layout", "worth_ask", "contact_note", "identity",
                                 "matchban", "matchside", "matchreacted", "campus_code",
                                 "filterhide",
-                                "forge", "forge_off"}   # R167-06 VibeForge (vibeloop6tab)   # Glow gaps L67 / L1542 / L1699 (vibeloop7tab)
+                                "callpart",   # call parts, 15 Dec (vibeloop2)
+                                    "forge", "forge_off"}   # R167-06 VibeForge (vibeloop6tab)   # Glow gaps L67 / L1542 / L1699 (vibeloop7tab)
 
 def test_empty_values_fit_the_columns():
     for c, v in E.POST_EMPTY.items(): assert v is not None or M.Post.__table__.columns[c].nullable, c

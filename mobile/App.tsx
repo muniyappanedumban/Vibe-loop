@@ -121,6 +121,7 @@ import { GlowMessages } from './src/chat/screens/ChatListSimple';
 import { ChatList, ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions } from './src/chat/screens/Chats';
 import { ChatMedia } from './src/chat/screens/ChatMedia';
 import { useHushPrefs } from './src/chat/hushPrefs';
+import { CallHost } from './src/chat/CallHost';
 import { CallScreen, CallLog, LiveCamera, SnapView, FollowRequests, needs, startParity } from './src/chat/screens/Parity';
 import { GroupCall, startGroupCalls } from './src/chat/screens/GroupCall';
 import { Friends, MyCode, Vibes, StatusCompose, Towns, CreateTown, TownRoom } from './src/chat/screens/People';
@@ -380,6 +381,7 @@ export default function App() {
       <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
       <SlowNetworkPill />
       <UpdateNote />
+      <CallHost nav={navRef} />
       <GateOverlay />
       {splashFor(module) ? null : <LaunchLogo />}
       <PrivacyCover />

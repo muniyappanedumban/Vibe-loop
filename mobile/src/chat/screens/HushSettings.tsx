@@ -36,7 +36,8 @@ import { scope, same } from '../../lib/accountScope';
 import { sharedGet } from '../../lib/sharedGet';
 import { call, useSession, online } from '../../lib/api';
 import { signOutEverywhere } from '../../lib/sync';
-import { useFeature, useConfig } from '../../lib/config';
+import { feature, useFeature, useConfig } from '../../lib/config';
+import { CALL_PARTS, wants, type CallPart } from '../../lib/callParts';
 import { useChatPrefs } from '../smart';
 import { SCRIPTS, SCRIPT_NAMES } from '../../lib/indicTyping';
 import { visibleSections } from '../../lib/creatorGrowth';
@@ -369,6 +370,14 @@ export function HushArchive({ navigation }: any) {
 }
 
 // ---------------- calls ----------------
+const partWords = (): Partial<Record<CallPart, [string, string, 'bell' | 'reply' | 'phone' | 'chats' | 'friends' | 'mic']>> => ({
+  callRinging: [$t('app.chat.CallParts.s_ring', 'Ring when the phone is locked'), $t('app.chat.CallParts.s_ring_sub', 'A call fills the screen, also when LoopVib is closed'), 'bell'],
+  callQuickReply: [$t('app.chat.CallParts.s_quick', 'Answer a call with a message'), $t('app.chat.CallParts.s_quick_sub', 'Message and Remind me are shown when someone calls'), 'reply'],
+  callWaiting: [$t('app.chat.CallParts.s_second', 'A second person calling'), $t('app.chat.CallParts.s_second_sub', 'You can answer them during a call. They are told you are speaking to someone else, never who.'), 'phone'],
+  callMini: [$t('app.chat.CallParts.s_mini', 'Small call window'), $t('app.chat.CallParts.s_mini_sub', 'Keep talking while you chat or look around'), 'chats'],
+  callAddPeople: [$t('app.chat.CallParts.s_add', 'Add people to a call'), $t('app.chat.CallParts.s_add_sub', 'You can bring another person into a call'), 'friends'],
+  callNoAnswer: [$t('app.chat.CallParts.s_none', 'After a call with no answer'), $t('app.chat.CallParts.s_none_sub', 'Leave a message or be told when the person is free. Off: nobody is told when you are free.'), 'mic'],
+});
 export function HushCalls({ navigation }: any) {
   const { st, err, patch, toast, reload } = useHush(); const fCalls = useFeature('calls'); const relayOn = useConfig(x => (x.cfg.features as any).callRelay === true);
   if (!fCalls) return <CScreen><CHeader title={$t("app.chat.screens.HushSettings.calls", "Calls")} /><CNotReady what="Calls are switched off" why="LoopVib hasn't turned on voice & face calls yet." /></CScreen>;
@@ -386,6 +395,7 @@ export function HushCalls({ navigation }: any) {
       <CCard>
         <CRow icon="spark" title={$t("app.chat.screens.HushSettings.data_saver", "Data saver")} sub={$t("app.chat.screens.HushSettings.lower_call_quality_to_use_less_data", "Lower call quality to use less data")} right={<CToggle value={st.settings.callDataSaver} onChange={v => patch({ callDataSaver: v })} label={$t("app.chat.screens.HushSettings.call_data_saver", "Call data saver")} />} />
         {relayOn ? <CRow icon="shield" title={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} sub={$t("app.chat.screens.HushSettings.hide_address_sub", "Calls go through LoopVib’s relay, so the other person can’t see your address. Quality may be lower.")} right={<CToggle value={st.settings.hideCallAddress === true} onChange={v => patch({ hideCallAddress: v })} label={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} />} /> : null}
+        {CALL_PARTS.filter(k => feature(k) && k in partWords()).map(k => { const [n, l, icon] = partWords()[k]!; return <CRow key={k} icon={icon} title={n} sub={l} right={<CToggle value={wants(st.settings.callParts, k)} onChange={v => patch({ callParts: { [k]: v } })} label={n} />} />; })}
         <CRow icon="clock" title={$t("app.chat.screens.HushSettings.ring_log", "Ring Log")} sub={$t("app.chat.screens.HushSettings.call_history", "Call history")} onPress={() => navigation.navigate('CallLog')} />
       </CCard>
       </CollapsibleSection>

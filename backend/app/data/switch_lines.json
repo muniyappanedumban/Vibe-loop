@@ -1,4 +1,29 @@
 {
+"callRinging": {
+"name": "Ringing on a locked phone",
+"line": "A call fills the screen and rings when the app is closed or the phone is locked.",
+"ready": false
+},
+"callQuickReply": {
+"name": "Answer a call with a message",
+"line": "When a call comes in, people can decline it with a short message or be reminded to call back."
+},
+"callWaiting": {
+"name": "A second person calls",
+"line": "Answer, decline or message a second caller during a call. They are told the person is speaking to someone else, never who."
+},
+"callMini": {
+"name": "Small call window",
+"line": "People make a call small and keep using LoopVib while they talk."
+},
+"callAddPeople": {
+"name": "Add people to a call",
+"line": "People see who is on the call and add another person to it."
+},
+"callNoAnswer": {
+"name": "After no answer",
+"line": "When nobody answers, the caller can leave a voice or video message, call again or be told when the person is free."
+},
 "groupAddChoice": {
 "name": "Who can add me to groups",
 "line": "People choose who may add them to groups: everyone, only friends, ask me first, or nobody."

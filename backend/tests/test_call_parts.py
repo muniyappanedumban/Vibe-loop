@@ -1,0 +1,73 @@
+"""Call parts (15 Dec): a second caller, remind me, tell me when free. All OFF until the admin turns them on; each person's own switch counts too."""
+from app import call_parts as P, models as M
+from app.db import SessionLocal
+from tests.test_v5 import set_features
+from tests.test_v6 import u, tok, recv_until
+
+
+def _ring(a, b, cid):
+    a.send_json({"type": "call.invite", "callId": cid, "to": "u1", "media": "audio", "sdp": "v=0"}); recv_until(a, "call.ringing"); recv_until(b, "call.invite")
+
+def _notices(uid, words):
+    with SessionLocal() as db: return [n.title for n in db.query(M.Notice).filter(M.Notice.user_id == uid, M.Notice.kind == "call") if words in n.title]
+
+def _off(client, who, part, v=False): assert client.patch("/me/hush-settings", headers=who, json={"callParts": {part: v}}).status_code == 200
+
+
+def test_everything_is_off_and_refused(client, riya):
+    from app.config_resolver import BASE
+    assert all(BASE["features"][k] is False for k in P.PARTS); a1 = u(client, "u1")
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as rws, client.websocket_connect(f"/ws?token={tok(a1)}") as ws:
+        recv_until(rws, "hello"); recv_until(ws, "hello"); _ring(rws, ws, "cp_off")
+        ws.send_json({"type": "call.waiting", "callId": "cp_off"}); assert recv_until(ws, "error")["code"] == "disabled"
+        ws.send_json({"type": "call.reject", "callId": "cp_off"}); recv_until(rws, "call.reject")
+    assert client.post("/calls/cp_off/tell-free", headers=riya).status_code == 404
+    assert client.post("/calls/cp_off/remind", headers=a1, json={"min": 10}).status_code == 404
+
+
+def test_the_second_caller_is_told_only_that_the_person_speaks(client, riya, admin):
+    set_features(client, admin, callWaiting=True, callHold=False, callsV2=True); a1 = u(client, "u1")
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as rws, client.websocket_connect(f"/ws?token={tok(a1)}") as ws:
+        recv_until(rws, "hello"); recv_until(ws, "hello"); _ring(rws, ws, "cp_wait")
+        rws.send_json({"type": "call.waiting", "callId": "cp_wait"}); assert recv_until(rws, "error")["code"] == "bad_state"      # only the one who is rung
+        ws.send_json({"type": "call.waiting", "callId": "cp_wait", "with": "Meena"}); ev = recv_until(rws, "call.waiting"); ev.pop("seq", None); assert ev == {"type": "call.waiting", "callId": "cp_wait"}
+        _off(client, a1, "callWaiting"); ws.send_json({"type": "call.waiting", "callId": "cp_wait"}); assert recv_until(ws, "error")["code"] == "disabled"      # their own switch
+        _off(client, a1, "callWaiting", True); ws.send_json({"type": "call.answer", "callId": "cp_wait", "sdp": "a"}); recv_until(rws, "call.answer")
+        ws.send_json({"type": "call.state", "callId": "cp_wait", "state": {"held": True}}); assert recv_until(rws, "call.state")["state"] == {"held": True}      # "hold and answer" needs a hold
+        ws.send_json({"type": "call.end", "callId": "cp_wait"}); recv_until(rws, "call.end")
+
+
+def test_told_once_when_free_and_never_past_hidden_presence(client, riya, admin):
+    set_features(client, admin, callNoAnswer=True); a1 = u(client, "u1"); n0 = len(_notices("usr_riya", "is free now"))
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as rws, client.websocket_connect(f"/ws?token={tok(a1)}") as ws:
+        recv_until(rws, "hello"); recv_until(ws, "hello"); _ring(rws, ws, "cp_free")
+        ws.send_json({"type": "call.reject", "callId": "cp_free"}); recv_until(rws, "call.reject")
+        assert client.post("/calls/cp_free/tell-free", headers=a1).status_code == 404      # not the caller
+        _off(client, a1, "callNoAnswer"); assert client.post("/calls/cp_free/tell-free", headers=riya).status_code == 409
+        _off(client, a1, "callNoAnswer", True); assert client.post("/calls/cp_free/tell-free", headers=riya).status_code == 200
+        assert client.request("DELETE", "/calls/cp_free/tell-free", headers=riya).status_code == 200
+        with SessionLocal() as db: assert db.get(M.KV, (P.NS, "free:u1")) is None
+        assert client.post("/calls/cp_free/tell-free", headers=riya).status_code == 200
+        _ring(rws, ws, "cp_free2"); ws.send_json({"type": "call.answer", "callId": "cp_free2", "sdp": "a"}); recv_until(rws, "call.answer")
+        with SessionLocal() as db: assert P.free_now(db, "u1") == 0      # still speaking
+        assert client.post("/calls/cp_free2/tell-free", headers=riya).status_code == 409      # that one was answered
+        ws.send_json({"type": "call.end", "callId": "cp_free2"}); recv_until(ws, "call.end"); ws.send_json({"type": "ping"}); recv_until(ws, "pong")
+        assert len(_notices("usr_riya", "is free now")) == n0 + 1
+        with SessionLocal() as db: assert P.free_now(db, "u1") == 0
+        assert client.post("/calls/cp_free/tell-free", headers=riya).status_code == 200      # asked, then the person hides: nobody is told
+        _off(client, a1, "callNoAnswer")
+        with SessionLocal() as db: assert P.free_now(db, "u1") == 0 and db.get(M.KV, (P.NS, "free:u1")) is None
+    _off(client, a1, "callNoAnswer", True); assert len(_notices("usr_riya", "is free now")) == n0 + 1
+
+
+def test_reminded_to_call_back_once(client, riya, admin):
+    set_features(client, admin, callQuickReply=True); a1 = u(client, "u1")
+    with client.websocket_connect(f"/ws?token={tok(riya)}") as rws, client.websocket_connect(f"/ws?token={tok(a1)}") as ws:
+        recv_until(rws, "hello"); recv_until(ws, "hello"); _ring(rws, ws, "cp_rem")
+        ws.send_json({"type": "call.reject", "callId": "cp_rem"}); recv_until(rws, "call.reject")
+    assert client.post("/calls/cp_rem/remind", headers=riya, json={"min": 10}).status_code == 404
+    assert client.post("/calls/cp_rem/remind", headers=a1, json={"min": 11}).status_code == 422
+    client.post("/calls/cp_rem/remind", headers=a1, json={"min": 60}); at = client.post("/calls/cp_rem/remind", headers=a1, json={"min": 10}).json()["at"]
+    with SessionLocal() as db:
+        n0 = len(_notices("u1", " back")); assert P.run(db, at - 1) == 0 and P.run(db, at) == 1 and P.run(db, at + 3_600_000) == 0
+    assert len(_notices("u1", " back")) == n0 + 1

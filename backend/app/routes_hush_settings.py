@@ -21,7 +21,7 @@ Who = Literal["everyone", "friends", "nobody"]
 FADES = (None, 3600, 86400, 604800)
 BUBBLES = ("aqua", "ink", "sunset", "night", "lime", "grape")
 HUSH_DEFAULTS = {
-    "typingVisible": True, "privateReactions": False, "allowUrgent": "nobody", "photoVisibility": "everyone", "photoHideFrom": [], "whoCanCall": "friends", "whoCanAdd": "everyone", "silenceUnknown": False, "callDataSaver": False, "hideCallAddress": False,
+    "typingVisible": True, "privateReactions": False, "allowUrgent": "nobody", "photoVisibility": "everyone", "photoHideFrom": [], "whoCanCall": "friends", "whoCanAdd": "everyone", "silenceUnknown": False, "callDataSaver": False, "hideCallAddress": False, "callParts": {},
     "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, "senders": True},
     "defaultFadeSec": None, "bubbleTheme": "aqua", "fontSize": "m", "enterToSend": False,
     "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False, "blinkUnseen": False,
@@ -80,7 +80,10 @@ QuietIn.model_rebuild()
 class MoodIn(BaseModel):
     post: bool | None = None; audience: Literal["friends", "close", "public", "selected"] | None = None; hours: int | None = Field(default=None, ge=0, le=72)
     glow: bool | None = None; city: bool | None = None; seen: bool | None = None; react: Who | None = None; reply: Who | None = None
+class CallPartsIn(BaseModel):      # call_parts.PARTS: a part of calls this person turned off for themselves
+    callRinging: bool | None = None; callQuickReply: bool | None = None; callWaiting: bool | None = None; callMini: bool | None = None; callAddPeople: bool | None = None; callNoAnswer: bool | None = None
 class HushPatch(BaseModel):
+    callParts: CallPartsIn | None = None
     mood: MoodIn | None = None
     typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; photoHideFrom: list[str] | None = Field(default=None, max_length=500); whoCanCall: Who | None = None; whoCanAdd: Literal["everyone", "friends", "ask", "nobody"] | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None; hideCallAddress: bool | None = None
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None

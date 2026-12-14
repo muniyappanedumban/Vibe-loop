@@ -151,7 +151,7 @@ def _renegotiate(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str
     if t == "call.state":
         st = msg.get("state") if isinstance(msg.get("state"), dict) else {}
         out = {k: bool(st[k]) for k in ("muted", "camOff", "reconnecting", "sharing", "held", "ask") if k in st}
-        if out.get("held") and not feature(db, u, "callHold"): return err("disabled", "Not enabled", t)      # letting go of a hold always works
+        if out.get("held") and not (feature(db, u, "callHold") or feature(db, u, "callWaiting")): return err("disabled", "Not enabled", t)      # letting go of a hold always works
         if st.get("video") is True:   # L673 (features.callVideoUpgrade, OFF): a voice call turns into a video call, for both
             from .user_app import setting as ua_setting
             if not feature(db, u, "callVideoUpgrade"): return err("disabled", "Not enabled", t)
@@ -171,7 +171,16 @@ def _end(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dic
     if c.status == "ringing": missed(db, c)
     if c.status == "answered": move(db, c, "answered", "ended")      # also when it was answered at this very moment
     db.commit()
-    publish([peer, u.id], {"type": "call.end", "callId": c.id, "by": u.id, "status": c.status}); return None
+    publish([peer, u.id], {"type": "call.end", "callId": c.id, "by": u.id, "status": c.status})
+    if c.answered_at:
+        from .call_parts import free_now
+        for x in (u.id, peer): free_now(db, x)      # whoever asked to be told (callNoAnswer)
+    return None
+
+
+def _second(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
+    from .call_parts import waiting
+    return waiting(db, u, t, msg, c, peer)
 
 
 def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
@@ -193,7 +202,7 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         return err("bad_state", "Call is ended", t)
     settle(db, c)
     step = {"call.ice": _ice, "call.wake": _wake_again, "call.again": _wake_again, "call.answer": _answer, "call.reject": _reject,
-            "call.reoffer": _renegotiate, "call.reanswer": _renegotiate, "call.state": _renegotiate, "call.end": _end}.get(t)
+            "call.reoffer": _renegotiate, "call.reanswer": _renegotiate, "call.state": _renegotiate, "call.end": _end, "call.waiting": _second}.get(t)
     if step: return step(db, u, t, msg, c, peer)
     return err("unknown", f"Unknown frame type {t}", t)
 
@@ -263,5 +272,7 @@ def admin_calls(status: str | None = Query(None, max_length=10), media: str | No
     return [{"id": c.id, "caller": mini(c.caller_id), "callee": mini(c.callee_id), "media": c.media, "status": c.status,
              "startedAt": c.started_at, "answeredAt": c.answered_at, "endedAt": c.ended_at} for c in rows]
 
+from .call_parts import router as _parts_router  # noqa: E402  tell me when free, remind me (callNoAnswer, callQuickReply)
+router.include_router(_parts_router)
 from .group_calls import router as _group_router  # noqa: E402  group-call REST (active call banner, admin totals)
 router.include_router(_group_router)

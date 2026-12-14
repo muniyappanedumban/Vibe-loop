@@ -14,6 +14,7 @@ export const patchHush = <T = any>(body: any): Promise<T> => { dropHush(); retur
 type Who = 'everyone' | 'friends' | 'nobody';
 export type HushPrefs = {
   typingVisible: boolean; privateReactions?: boolean; allowUrgent?: 'nobody' | 'friends'; photoVisibility: Who; whoCanCall: Who; whoCanAdd?: Who | 'ask'; callDataSaver: boolean; hideCallAddress?: boolean; silenceUnknown?: boolean;
+  /** Parts of calls this person turned off (lib/callParts). */ callParts?: Partial<Record<'callRinging' | 'callQuickReply' | 'callWaiting' | 'callMini' | 'callAddPeople' | 'callNoAnswer', boolean>>;
   notif: { messages: boolean; groups: boolean; calls: boolean; moods: boolean; previews: boolean; senders: boolean };
   doubleTap?: boolean; pullReply?: boolean;      // messageGestures.ts
   defaultFadeSec: number | null; bubbleTheme: string; fontSize: 's' | 'm' | 'l' | 'xl'; enterToSend: boolean;

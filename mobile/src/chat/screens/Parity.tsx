@@ -16,8 +16,11 @@ import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { holdCall } from '../../lib/guard';
 import { inOneCall, mustHangUp, onAnswer, refused, takeCall } from '../../lib/callRules';
+import { hosted, partOn, usePart } from '../../lib/callParts';
+import { enders, opened, rang, secondOver, setLines } from '../../lib/callLines';
+import { CallLook, CallNew, DragBox, MiniCall, NoAnswer, WaitLine, QuickReply } from '../CallParts';
 import { DUR } from '../../theme/motionTokens';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import { HOLDS } from '../../lib/holds';
 import { Mo } from '../../lib/motionKit';
 import { Keyboard, View, Text, Pressable, Platform, StyleSheet, Image, TextInput, ScrollView, useWindowDimensions, Animated, AccessibilityInfo } from 'react-native';
@@ -78,20 +81,34 @@ async function routeAudio(speaker: boolean) {
   try { const { setAudioModeAsync } = require('expo-audio'); await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true, shouldRouteThroughEarpiece: !speaker }); } catch { /* older build */ }
 }
 /** Opened from "X is calling" on a phone that was asleep: it never got the ring, so it asks for it once the connection is there. */
-function CallWaking({ navigation, route }: any) {
+function CallWaking({ navigation, route, hostedHere }: any) {
   const id = route?.params?.callId; const rt = useRealtime(s => s.status); const [gone, setGone] = useState(!id);
   useEffect(() => { connectRealtime(); const t = setTimeout(() => setGone(true), 20_000); return () => clearTimeout(t); }, []);
   useEffect(() => { if (gone || rt !== 'live') return; const ask = () => rtSend({ type: 'call.wake', callId: id }); ask(); const t = setInterval(ask, 4000); return () => clearInterval(t); }, [rt, gone]);
   useEffect(() => { const offs = [onEvent('error', ev => { if (ev.ref === 'call.wake') setGone(true); }), onEvent('call.end', ev => { if (ev.callId === id) setGone(true); })]; return () => offs.forEach(f => f()); }, []);
+  if (hostedHere) return <CallLook><View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 }}><Text style={{ color: '#fff', fontSize: 18, fontWeight: '700' }} accessibilityLiveRegion="polite">{gone ? $t("app.chat.screens.Parity.call_over", "Couldn’t connect the call.") : $t("app.chat.screens.Parity.call_waking", "Connecting the call…")}</Text>
+    <Btn icon="close" label={$t("app.components.Gate.go_back", "Go back")} onPress={() => navigation.goBack()} /></View></CallLook>;
   return <CScreen><CHeader title={$t("app.chat.screens.Parity.call", "Call")} /><Text style={ct.small} accessibilityLiveRegion="polite">{gone ? $t("app.chat.screens.Parity.call_over", "Couldn’t connect the call.") : $t("app.chat.screens.Parity.call_waking", "Connecting the call…")}</Text>
     {gone ? <CBtn small kind="ghost" title={$t("app.components.Gate.go_back", "Go back")} onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChatMain'))} /> : null}</CScreen>;
 }
 /** Outside the call page on purpose: made inside it, every redraw (the timer, a touch) built a new button and the tap on it was lost. */
-const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => { const cs = useStyles(make_cs, 'chat.Parity.cs'); return (
-  <Pressable accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? '#0B1F24' : '#fff'} /></Pressable>
-); };
-export function CallScreen(p: any) { const r = p.route?.params ?? {}; return <><LightStatusBar />{r.incoming || r.peer ? <CallRoom key={r.incoming?.callId ?? 'out'} {...p} /> : <CallWaking {...p} />}</>; }   // L1794: calls are dark: light clock and icons
-function CallRoom({ navigation, route }: any) {
+const CAP: Record<string, () => string> = { mute: () => $t('app.chat.CallParts.c_mute', 'Mute'), speaker: () => $t('app.chat.CallParts.c_speaker', 'Speaker'), video: () => $t('app.chat.CallParts.c_video', 'Video'), eye: () => $t('app.chat.CallParts.c_video', 'Video'), pause: () => $t('app.chat.CallParts.c_hold', 'Hold'), play: () => $t('app.chat.CallParts.c_resume', 'Resume'),
+  switch: () => $t('app.chat.CallParts.c_flip', 'Flip'), share: () => $t('app.chat.CallParts.c_share', 'Share'), more: () => $t('app.chat.CallParts.c_more', 'More'), tune: () => $t('app.chat.CallParts.c_sound', 'Sound'), spark: () => $t('app.chat.CallParts.c_look', 'Effects'), close: () => $t('app.chat.CallParts.close', 'Close'), plus: () => $t('app.chat.CallParts.c_add', 'Add') };
+const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => { const cs = useStyles(make_cs, 'chat.Parity.cs'); const words = useContext(CallNew);
+  const b = <Pressable accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? (words ? '#1F5CFF' : '#0B1F24') : '#fff'} /></Pressable>;
+  return words && CAP[icon] ? <View style={{ alignItems: 'center', gap: 5 }}>{b}<Text importantForAccessibility="no" accessibilityElementsHidden style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{CAP[icon]()}</Text></View> : b;
+};
+/** The route: with the small window or a second caller on, the call moves to CallHost above all pages and this page goes away again. */
+function ToHost({ navigation, route }: any) {
+  useEffect(() => { setLines(s => opened(s, route?.params ?? {}, inOneCall())); if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('ChatMain'); }, []);
+  return <View style={{ flex: 1, backgroundColor: '#122A83' }} />;
+}
+/** One call as CallHost shows it. */
+export function HostedCall(p: { navigation: any; route: any; mini: boolean; front: boolean; line: string; onMini?: () => void; onFull: () => void }) {
+  return p.route.params.incoming || p.route.params.peer ? <CallRoom {...p} /> : <CallWaking {...p} hostedHere />;
+}
+export function CallScreen(p: any) { const r = p.route?.params ?? {}; const [up] = useState(hosted); if (up) return <ToHost {...p} />; return <><LightStatusBar />{r.incoming || r.peer ? <CallRoom key={r.incoming?.callId ?? 'out'} {...p} /> : <CallWaking {...p} />}</>; }   // L1794: calls are dark: light clock and icons
+function CallRoom({ navigation, route, mini = false, front = true, line, onMini, onFull }: any) {
   const cs = useStyles(make_cs, 'chat.Parity.cs');
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   useEffect(() => audio.holdMic(), []);   // sound elsewhere in the app must not switch the mic off during a call
@@ -119,7 +136,14 @@ function CallRoom({ navigation, route }: any) {
   // callStats (OFF): join time and dropped frames, sent once when the call ends; the server keeps daily totals only.
   const stat = useRef<CallStat>(newStat()); const statsOn = useConfig(x => (x.cfg.features as any).callStats === true); const statsOnRef = useRef(statsOn); statsOnRef.current = statsOn;
   const reportStats = () => { const b = statsOnRef.current ? statBody(stat.current, media, Platform.OS) : null; if (!b || !callId.current) return; stat.current.sent = true; call('POST', `/calls/${callId.current}/stats`, b).catch(() => {}); };
-  const end = (send = true, showMs = 900) => { if (stateRef.current === 'ended') return; reportStats(); if (send) rtSend({ type: stateRef.current === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); closing.current = setTimeout(() => navigation.canGoBack() && navigation.goBack(), showMs); };
+  const end = (send = true, showMs = 900) => { if (stateRef.current === 'ended') return; reportStats(); if (send) rtSend({ type: stateRef.current === 'incoming' ? 'call.reject' : 'call.end', callId: callId.current }); cleanup(); setState('ended'); if (!askNow.current) closing.current = setTimeout(close, showMs); };
+  const close = () => navigation.canGoBack() && navigation.goBack();
+  // callNoAnswer (screens 8 and 29): nobody picked up, so the caller's page stays with what they can do next. callWaiting: they are in another call; never who.
+  const noAnsOn = usePart('callNoAnswer'); const noAnsRef = useRef(noAnsOn); noAnsRef.current = noAnsOn; const askNow = useRef(false); const [ask, setAsk] = useState(false); const [busyThere, setBusyThere] = useState(false);
+  const unanswered = (send: boolean) => { if (isCaller && noAnsRef.current && !miniRef.current && !['connected', 'reconnecting', 'ended'].includes(stateRef.current)) { askNow.current = true; setAsk(true); } end(send); };
+  const miniRef = useRef(mini); miniRef.current = mini;      // a small call that nobody answers just goes: it never covers the page the person is on
+  const quickOn = usePart('callQuickReply'); const [quick, setQuick] = useState(false);
+  useEffect(() => { if (!line) return; enders.set(line, () => end()); return () => { enders.delete(line); }; }, []);
   const tell = (st: PeerState) => rtSend({ type: 'call.state', callId: callId.current, state: st });
   /** ICE restart: the caller re-offers with iceRestart; the callee asks the caller to (avoids offer glare). */
   const restart = async () => {
@@ -184,19 +208,20 @@ function CallRoom({ navigation, route }: any) {
         try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); const a = await pc.current.createAnswer(); await pc.current.setLocalDescription(a); rtSend({ type: 'call.reanswer', callId: callId.current, sdp: { type: a.type, sdp: a.sdp } }); } catch {} }),
       onEvent('call.reanswer', async ev => { if (!mine(ev) || !pc.current) return; try { await pc.current.setRemoteDescription(new RTC.RTCSessionDescription(ev.sdp)); } catch {} }),
       onEvent('call.state', ev => { if (!mine(ev)) return; setPeerSt(p => ({ ...p, ...ev.state })); if (ev.state?.ask) tell({ held: heldRef.current }); if (ev.state?.reconnecting && isCaller) restart(); }),
-      onEvent('call.reject', ev => { if (mine(ev)) { setErr('Declined'); end(false); } }),
-      onEvent('call.end', ev => { if (mine(ev)) end(false); }),
+      onEvent('call.waiting', ev => { if (mine(ev) && isCaller) setBusyThere(true); }),
+      onEvent('call.reject', ev => { if (mine(ev)) { setErr('Declined'); unanswered(false); } }),
+      onEvent('call.end', ev => { if (mine(ev)) { if (ev.status === 'missed') unanswered(false); else end(false); } }),
       onEvent('error', ev => { if (!String(ev.ref ?? '').startsWith('call.') || ev.ref === 'call.state' || ev.ref === 'call.again' || stateRef.current === 'ended') return;
         const no = refused(ev.ref, ev.code); if (no === 'theirs') { end(false); clearTimeout(closing.current); navigation.replace('Call', { callId: ev.callId }); return; }
         if (no === 'over') end(false, 3500);
         setErr(ev.code === 'call_not_allowed' ? 'You can call friends (or people who allow messages from everyone)' : ev.message); }),
     ];
-    if (!incoming) start();
+    if (!incoming) start(); else if (route?.params?.auto) answer();      // "hold and answer" was already pressed
     return () => { gone.current = true; clearTimeout(closing.current); offs.forEach(f => f()); if (mustHangUp(stateRef.current)) rtSend({ type: 'call.end', callId: callId.current }); cleanup(); if (v2Ref.current) routeAudio(true); };
   }, []);
   // Nobody answers, or the end of the call never reached this phone: it doesn't ring for ever (the server counts a call as missed after 60 seconds).
   const rings = state === 'calling' || state === 'ringing' || state === 'incoming';
-  useEffect(() => { if (!rings) return; const t = setTimeout(() => { if (isCaller) setErr($t("app.chat.screens.Parity.no_answer", "No answer")); end(isCaller); }, 62_000); return () => clearTimeout(t); }, [rings]);
+  useEffect(() => { if (!rings) return; const t = setTimeout(() => { if (isCaller) { setErr($t("app.chat.screens.Parity.no_answer", "No answer")); unanswered(true); } else end(false); }, 62_000); return () => clearTimeout(t); }, [rings]);
   // Signalling came back after a drop → renegotiate right away instead of waiting for the ICE timers.
   useEffect(() => { if (rt === 'live' && stateRef.current === 'reconnecting') restart(); }, [rt]);
   const live = state === 'connected' || state === 'reconnecting';
@@ -228,6 +253,9 @@ function CallRoom({ navigation, route }: any) {
   useEffect(() => { tuneHeard(remote, sndCfg, snd, loudOut); }, [remote, remoteN, state, sndCfg, snd, loudOut]);
   useEffect(() => { tuneMine(local, sndCfg, snd); if (state === 'connected' && !sharing && !useHushPrefs.getState().prefs.callDataSaver) tuneCamera(pc.current, sndCfg, snd); }, [local, localN, state, sharing, sndCfg, snd]);
   const toggleHold = () => { setHeld(!held); tell({ held: !held }); };
+  // callWaiting: a second call came to the front, so this one is on hold until that one ends. A hold the person chose themselves stays.
+  const pushed = useRef(false); useEffect(() => { if (!live) return; if (!front && !heldRef.current) { pushed.current = true; setHeld(true); tell({ held: true }); }
+    else if (front && pushed.current) { pushed.current = false; setHeld(false); tell({ held: false }); if (v2) routeAudio(speaker); } }, [front, live]);
   const toggleMute = () => { setMuted(!muted); if (v2) tell({ muted: !muted }); };
   const toggleCam = () => { setCamOff(!camOff); if (v2 && !screen.current) tell({ camOff: !camOff }); };
   // L673: add the camera to the live call and renegotiate through the same reoffer path as a network restart; the other side is told
@@ -285,24 +313,34 @@ function CallRoom({ navigation, route }: any) {
   useEffect(() => { AccessibilityInfo.isScreenReaderEnabled().then(setReader).catch(() => {}); const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setReader); wake(); return () => { sub?.remove?.(); if (idleT.current) clearTimeout(idleT.current); }; }, []);
   const seen = media === 'video' && !!remote && callVideoWorks && !peerSt.camOff;
   const hideCtl = autoHideOn && Platform.OS !== 'web' && seen && live && !onHold && !reader && idle;   // web: a mouse sends no touches, so never hidden there (vibeloop5 FIX 1)   // R72 (OFF): a watched video call hides its buttons after 4 s; a tap shows them
+  const name = who?.name ?? 'Friend';
+  const sound = <CallSound key="sound" stream={remote} />;      // first in every look of the call, so making it small never cuts the sound
+  if (mini) return <>{sound}<MiniCall name={name} hue={who?.hue} clock={label} muted={muted} live={live} onMute={toggleMute} onEnd={() => end()} onFull={onFull}
+    picture={seen && !onHold ? <CallVideo key={`m${remoteN}`} stream={remote} style={StyleSheet.absoluteFill} fit="cover" /> : null} /></>;
+  if (ask && state === 'ended') return <CallLook><NoAnswer who={who} callId={callId.current} why={err ?? $t("app.chat.screens.Parity.no_answer", "No answer")} onClose={close}
+    onAgain={() => navigation.replace('Call', { peer: who, media })} onChat={p => { close(); navigation.navigate('ChatRoom', p); }} /></CallLook>;
   return (
-    <View style={{ flex: 1, backgroundColor: '#0B1F24' }} onTouchStart={wake}>
-      <CallSound stream={remote} />
+    <>{sound}<CallLook onTouchStart={wake}>
       {seen && !onHold ? <CallVideo key={`r${remoteN}`} stream={remote} style={StyleSheet.absoluteFill} fit={peerSt.sharing ? 'contain' : 'cover'} /> : null}
-      {media === 'video' && local && callVideoWorks && !camOff && !onHold ? <CallVideo key={`l${localN}`} stream={local} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /> : null}
+      {media === 'video' && local && callVideoWorks && !camOff && !onHold ? onMini
+        ? <DragBox w={110} h={160} label={$t("app.chat.CallParts.my_picture", "Your picture. Drag it anywhere.")}><CallVideo key={`l${localN}`} stream={local} style={{ width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /></DragBox>
+        : <CallVideo key={`l${localN}`} stream={local} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /> : null}
+      {onMini && live ? <View style={{ position: 'absolute', left: 14, top: 54, zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={$t("app.chat.CallParts.make_small", "Make the call small")} onPress={onMini} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.18)' }}><ChatIcon name="back" size={24} color="#fff" /></Pressable></View> : null}
       <View style={{ alignItems: 'center', marginTop: 120, gap: 12 }}>
         {seen ? null : <Mo motionKey="hush.r72_hush_calls_call_avatar_breath"><CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} /></Mo>}
         <Ev motionKey="hush.ringing_out" kind="pop" when={state === 'ringing'} trigger={state}><Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text></Ev>
         <Mo motionKey="hush.r72_hush_calls_reconnecting_dots" trigger={state === 'reconnecting'}><Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text></Mo>
-        {quality && state === 'connected' ? <Ev motionKey="hush.call_quality" kind="pop" trigger={quality}><Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#9EF0C4' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text></Ev> : null}
+        {quality && state === 'connected' ? <Ev motionKey="hush.call_quality" kind="pop" trigger={quality}><Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#CFE0FF' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text></Ev> : null}
         {notes.map(n => <Text key={n} style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' }}>{n}</Text>)}
+        {busyThere && (state === 'calling' || state === 'ringing') ? <WaitLine callId={callId.current} first={first} offer={noAnsOn} onChat={p => { end(); clearTimeout(closing.current); close(); navigation.navigate('ChatRoom', p); }} who={who} /> : null}
         {err ? <Text style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
-        {state === 'incoming' && incoming?.shield ? <Text accessibilityLabel="RAJI Shield" style={{ color: incoming.shield.verdict === 'trusted' ? '#CFF5DD' : incoming.shield.verdict === 'caution' ? '#FFD6A5' : '#E8E8FF', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden', textAlign: 'center', marginTop: 6 }}>
+        {state === 'incoming' && incoming?.shield ? <Text accessibilityLabel="RAJI Shield" style={{ color: incoming.shield.verdict === 'trusted' ? '#CFE0FF' : incoming.shield.verdict === 'caution' ? '#FFD6A5' : '#E8E8FF', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden', textAlign: 'center', marginTop: 6 }}>
           {`RAJI Shield · ${incoming.shield.verdict === 'trusted' ? 'friend' : incoming.shield.verdict}${incoming.shield.why?.length ? ' · ' + incoming.shield.why.slice(0, 2).join(' · ') : ''}`}</Text> : null}{/* R192: the server's caller summary, only when the person's Shield is on */}
       </View>
       <Ev motionKey="hush.r72_hush_calls_call_controls_auto_hide" kind="rise" when={!hideCtl} trigger={hideCtl} style={{ position: 'absolute', bottom: 60, left: 0, right: 0, opacity: hideCtl ? 0 : 1 }}><View pointerEvents={hideCtl ? 'none' : 'auto'} accessibilityElementsHidden={hideCtl} importantForAccessibility={hideCtl ? 'no-hide-descendants' : 'auto'} style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18, paddingHorizontal: 16 }}>
+        {state === 'incoming' && quickOn ? <View style={{ width: '100%', alignItems: 'center', marginBottom: 4 }}><QuickReply who={who} callId={callId.current} open={quick} setOpen={setQuick} onDone={() => end()} onChat={p => { end(); clearTimeout(closing.current); close(); navigation.navigate('ChatRoom', p); }} /></View> : null}
         {state === 'incoming' && swipeAnswerOn ? <SwipeToAnswer label={$t("app.chat.screens.Parity.slide_to_answer", "Slide to answer")} onAnswer={answer} /> : null}
-        {state === 'incoming' && !swipeAnswerOn ? <Pressable accessibilityRole="button" onPress={answer} style={[cs.btn, { backgroundColor: '#1DB954' }]} accessibilityLabel={$t("app.chat.screens.Parity.answer", "Answer")}><ChatIcon name="phone" size={30} color="#fff" /></Pressable> : null}
+        {state === 'incoming' && !swipeAnswerOn ? <Pressable accessibilityRole="button" onPress={answer} style={[cs.btn, { backgroundColor: '#fff' }]} accessibilityLabel={$t("app.chat.screens.Parity.answer", "Answer")}><ChatIcon name={media === 'video' ? 'video' : 'phone'} size={30} color="#1F5CFF" /></Pressable> : null}
         {live ? <Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} /> : null}
         {live && xtra && hasControls(sndCfg, media === 'video') ? <Btn on={sndOpen} icon="tune" label={$t("app.components.SoundControls.title", "Sound")} onPress={() => setSndOpen(true)} /> : null}
         {live && xtra && (canHold || held) ? <Btn on={held} icon={held ? 'play' : 'pause'} label={held ? $t("app.chat.screens.Parity.resume", "Resume call") : $t("app.chat.screens.Parity.hold", "Hold call")} onPress={toggleHold} /> : null}
@@ -316,7 +354,7 @@ function CallRoom({ navigation, route }: any) {
         {state !== 'ended' ? <Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
       </View></Ev>
       {sndCfg ? <SoundSheet open={sndOpen && live} onClose={() => setSndOpen(false)} c={sndCfg} p={snd} speaker={loudOut} live video={media === 'video'} /> : null}
-    </View>
+    </CallLook></>
   );
 }
 const make_cs = () => StyleSheet.create({ btn: { width: 72, height: 72, borderRadius: 36, alignItems: 'center', justifyContent: 'center' } });
@@ -537,7 +575,11 @@ export function SparkExtras({ id, to, mine, bottom, glow, onSent, onTyping }: { 
 
 /** App-wide: incoming calls open the call screen; keys + push register after sign-in. */
 export function startParity(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
-  onEvent('call.invite', ev => { if (feature('calls') && nav.isReady() && !inOneCall()) nav.navigate('Call', { incoming: ev }); });
+  onEvent('call.invite', ev => { if (!feature('calls') || !nav.isReady()) return;
+    if (!inOneCall()) { if (hosted()) setLines(s => opened(s, { incoming: ev }, false)); else nav.navigate('Call', { incoming: ev }); return; }
+    if (!partOn('callWaiting') || ev.silent === true) return;      // rings out and shows as missed, as before
+    setLines(s => rang(s, ev)); rtSend({ type: 'call.waiting', callId: ev.callId }); });      // their phone says "speaking to someone else", never who
+  for (const t of ['call.end', 'call.reject', 'call.answer'] as const) onEvent(t, ev => setLines(s => secondOver(s, ev.callId)));
   const boot = async () => {
     if (!useSession.getState().token || !online()) return;
     connectRealtime();
