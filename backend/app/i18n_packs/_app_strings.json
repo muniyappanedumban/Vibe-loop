@@ -10467,5 +10467,15 @@
   "app.ads.levels.more_web": "Ads for items, jobs, events and forms are made on the Ads Manager website.",
   "app.components.OnMap.none": "This place isn’t on VibeMap yet.",
   "app.components.OnMap.area": "Only the area is known, so the map shows {name}.",
-  "app.components.OnMap.see": "See on VibeMap"
+  "app.components.OnMap.see": "See on VibeMap",
+  "app.components.VideoControls.buttons": "Show or hide the buttons",
+  "app.components.VideoControls.bright": "Brightness",
+  "app.components.VideoControls.volume": "Volume",
+  "app.components.VideoControls.back10": "Back 10 seconds",
+  "app.components.VideoControls.pause": "Pause",
+  "app.components.VideoControls.play": "Play",
+  "app.components.VideoControls.fwd10": "Forward 10 seconds",
+  "app.components.VideoControls.sound_on": "Sound on",
+  "app.components.VideoControls.mute": "Mute",
+  "app.components.VideoControls.speed": "Speed"
 }

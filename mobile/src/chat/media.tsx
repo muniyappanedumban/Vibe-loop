@@ -11,6 +11,8 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, Image, Modal, StyleSheet, ActivityIndicator, PanResponder, useWindowDimensions, Animated } from 'react-native';
 import { Icon } from '../components/Icon';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { VideoControls } from '../components/VideoControls';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
 import { useCovered } from '../components/VaultGate';
@@ -71,7 +73,8 @@ const safePlay = (p: any) => { try { const r = p.play(); (r as any)?.catch?.(() 
 const fmtDur = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 
 type ViewMedia = { uri: string; kind: 'image' | 'video'; caption?: string; edit?: { trimStart?: number; trimEnd?: number; speed?: number } | null; photoEdit?: any };
-function FullVideo({ uri, edit }: { uri: string; edit?: ViewMedia['edit'] }) {
+function FullVideo({ uri, edit, cap }: { uri: string; edit?: ViewMedia['edit']; cap?: boolean }) {
+  const ins = useSafeAreaInsets();
   const tr = trimOf(edit);
   const sw = usePlayerSwitches();      // R184 item 3: presentation switches (app-enforced)
   const player = useVideoPlayer(clipSource(uri), p => { p.loop = !tr; p.playbackRate = edit?.speed || 1; p.muted = !sw.soundOnDefault; if (tr?.a) p.currentTime = tr.a; });
@@ -83,7 +86,7 @@ function FullVideo({ uri, edit }: { uri: string; edit?: ViewMedia['edit'] }) {
     look(); try { sub = player.addListener('playToEnd', () => { try { player.currentTime = tr.a; safePlay(player); } catch {} }); } catch {}
     return () => { clearTimeout(h); try { sub?.remove(); } catch {} };
   }, [player, tr?.a, tr?.b, edit?.speed]);
-  return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: false }} />;   // stays in the chat viewer, no system fullscreen hand-off (owner bug 12 Dec)
+  return <View style={StyleSheet.absoluteFill}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} /><VideoControls player={player} trim={tr} speed={edit?.speed || 1} speeds={sw.speedChip} bottom={ins.bottom + (cap ? 100 : 12)} /></View>;   // the app's own buttons (owner, 15 Dec)
 }
 /** Pinch to zoom (1×–4×), drag while zoomed, double tap toggles 2× — core PanResponder, no extra native module. */
 export function ZoomImage({ uri, edit }: { uri: string; edit?: any }) {
@@ -131,7 +134,7 @@ export function MediaViewer({ media, onClose, theme = 'hush' }: { media: ViewMed
   return (
     <MoModal visible={!!media && !covered} transparent={false} animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <SwipeDown onClose={onClose}>
-        {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} edit={media.photoEdit} /> : <FullVideo uri={absUrl(media.uri)} edit={media.edit} />) : null}
+        {media ? (media.kind === 'image' ? <ZoomImage uri={absUrl(media.uri)} edit={media.photoEdit} /> : <FullVideo uri={absUrl(media.uri)} edit={media.edit} cap={!!media.caption} />) : null}
         {media && untouched(media.photoEdit, media.edit) ? <Look360 uri={absUrl(media.uri)} kind={media.kind} side={theme} style={{ bottom: media.caption ? 110 : 40 }} /> : null}
         {media?.caption ? <View style={st.cap}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{media.caption}</Text></View> : null}
         <Pressable onPress={onClose} style={st.close} accessibilityLabel={$t("app.chat.media.close_viewer", "Close viewer")} accessibilityRole="button"><ChatIcon name="close" size={22} color="#fff" /></Pressable>

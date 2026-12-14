@@ -5,7 +5,7 @@
 import { t as $t } from '../lib/config';
 import { clipSource, showUrl } from '../lib/showUrl';
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, ScrollView, Pressable, ActivityIndicator, Linking } from 'react-native';
+import { View, Text, Image, ScrollView, Pressable, ActivityIndicator, Linking, StyleSheet } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row } from './UI';
@@ -13,6 +13,7 @@ import { SkeletonCard } from '../lib/motion';
 import { call, online, useSession, APP_VERSION } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { VideoControls } from './VideoControls';
 import { useAudioPlayer } from 'expo-audio';
 import { SponsoredCard } from './Sponsored';
 
@@ -136,7 +137,7 @@ function VideoB({ src, caption, autoplay }: any) {
   const uri = media(src);
   const player = useVideoPlayer(clipSource(uri ?? null), pl => { pl.muted = true; pl.loop = true; if (autoplay) pl.play(); });
   if (!uri) return null;
-  return <View style={{ marginBottom: 10 }}><VideoView player={player} style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: 420, borderRadius: 14 }} nativeControls fullscreenOptions={{ enable: false }} />{caption ? <Text style={T.small}>{caption}</Text> : null}</View>;
+  return <View style={{ marginBottom: 10 }}><View style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: 420, borderRadius: 14, overflow: 'hidden' }}><VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} /><VideoControls player={player} inline /></View>{caption ? <Text style={T.small}>{caption}</Text> : null}</View>;
 }
 function AudioB({ src, title }: any) {
   const uri = media(src);
