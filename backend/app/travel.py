@@ -680,14 +680,14 @@ def set_emergency(b: StateNumbersIn, a: M.User = Depends(WRITE), db: Session = D
 # Travel home (owner 14 Dec 2026, TRAVEL_14DEC 1): big buttons for what is open, and All India > state > district > town. Never asks for the person's place.
 HOME = (("map", "travelMap", "Map"), ("fuel", "travelNearMe", "Petrol"), ("health", "travelNearMe", "Hospital and pharmacy"), ("food", "travelNearMe", "Food"), ("views", "travelNearMe", "Tourist spots"),
         ("rental", "travelRental", "Vehicle rental"), ("charge", "travelChargers", "EV charging"), ("public", "travelPublic", "Public spots"), ("fit", "travelFit", "Gyms, pools and play areas"), ("night", "travelNight", "Night places"),
-        ("travelBus", "travelBus", "Buses"), ("travelMetro", "travelMetro", "Metro and rail"), ("emergency", "travelEmergency", "Emergency help"), ("list", "travelList", "Travel list"), ("trips", "travelTrips", "Trips"))
+        ("travelBus", "travelBus", "Buses"), ("travelMetro", "travelMetro", "Metro and rail"), ("emergency", "travelEmergency", "Emergency help"), ("list", "travelList", "Travel list"), ("trips", "travelTrips", "Trips"), ("drive", "travelDriveAlerts", "Road and speed alerts"))
 
 @router.get("/travel/home")
 def home(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "travelHome", side)
     from .map_shapes import map_name
     mapped = may(db, u, "travelMap", side)
-    return {"mapName": map_name(db), "buttons": [{"key": k, "name": n} for k, sw, n in HOME if may(db, u, sw, side) and (mapped or k in ("emergency", "list", "trips"))],
+    return {"mapName": map_name(db), "buttons": [{"key": k, "name": n} for k, sw, n in HOME if may(db, u, sw, side) and (mapped or k in ("emergency", "list", "trips")) and (k != "drive" or may(db, u, "travelRoadAlerts", side))],
             "search": mapped and may(db, u, "travelVillages", side), "cities": areas(db) if mapped else []}
 
 @router.get("/travel/browse")

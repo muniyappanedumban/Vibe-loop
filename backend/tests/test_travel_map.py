@@ -314,6 +314,10 @@ def test_travel_home_and_all_india_lists(client, riya, admin, on):
     _sw(client, admin, "travelHome"); _sw(client, admin, "travelNight", False)
     h = client.get("/travel/home", headers=riya).json(); keys = [b["key"] for b in h["buttons"]]
     assert h["mapName"] == "VibeMap" and {"map", "fuel", "rental", "charge", "emergency", "list"} <= set(keys) and "night" not in keys and any(c["area"] == "Testpur" for c in h["cities"])
+    has = lambda: "drive" in [b["key"] for b in client.get("/travel/home", headers=riya).json()["buttons"]]      # road and speed alerts: both switches, or no button
+    _sw(client, admin, "travelRoadAlerts"); _sw(client, admin, "travelDriveAlerts"); assert has()
+    _sw(client, admin, "travelRoadAlerts", False); assert not has()
+    _sw(client, admin, "travelRoadAlerts"); _sw(client, admin, "travelDriveAlerts", False); assert not has()
     with SessionLocal() as db:
         if db.get(G.GeoState, "KL") is None: db.add(G.GeoState(code="KL", name="Kerala", kind="state", gst_code="32"))
         db.merge(G.GeoDistrict(id="KL:testd", state_code="KL", name="Test District", demo=False)); db.merge(G.GeoDistrict(id="KL:demo", state_code="KL", name="Demo District", demo=True))

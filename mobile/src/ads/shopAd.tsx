@@ -29,9 +29,9 @@ type Quote = { rate?: { cpm: number } | null; estImpressions?: { min: number; ma
 const STEPS = () => [$t(K + 's_what', 'What'), $t(K + 's_where', 'Where'), $t(K + 's_much', 'How much'), $t(K + 's_check', 'Check')];
 
 export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any; full: () => void }) {
-  const { toast, show } = useToast(); const tray = useMediaTray(1); const [step, setStep] = useState(0), [busy, setBusy] = useState(false), [pick, setPick] = useState(false), [tried, setTried] = useState(false);
+  const { toast, show } = useToast(); const tray = useMediaTray(1); const [step, setStep] = useState(0), [busy, setBusy] = useState(false), [pick, setPick] = useState(false), [tried, setTried] = useState(false), [refused, setRefused] = useState('');
   const [biz, setBiz] = useState<'ok' | 'none' | string | null>(null); const [bg, setBg] = useState<any>(null); const [brands, setBrands] = useState<{ id: string; name: string }[] | null>(null);
-  const [e, setE] = useState<Easy>({ line: '', url: '', brandId: null, needsBrand: false, hasPhoto: false, at: null, km: firstKm(o.radius), byPins: !o.radius.enabled, pins: '', budget: String(o.minBudget / 100), days: '5', slots: [] }); const set = (x: Partial<Easy>) => { setE(v => ({ ...v, ...x })); setTried(false); };
+  const [e, setE] = useState<Easy>({ line: '', url: '', brandId: null, needsBrand: false, hasPhoto: false, at: null, km: firstKm(o.radius), byPins: !o.radius.enabled, pins: '', budget: String(o.minBudget / 100), days: '5', slots: [] }); const set = (x: Partial<Easy>) => { setE(v => ({ ...v, ...x })); setTried(false); setRefused(''); };
   const [saved, setSaved] = useState<{ id: string; key: string; quote: Quote } | null>(null); const up = useRef<{ item: string; url: string } | null>(null);
   const loadBiz = () => { setBiz(null); call<any>('GET', '/business/account').then(a => { setBg(a?.policy?.radius?.map ?? null); setBiz('ok');
     if (a?.needsBrand) { set({ needsBrand: true }); call<any[]>('GET', '/business/brands').then(l => setBrands(l.filter(b => b.status === 'active')), () => setBrands([])); } }, x => setBiz(x?.status === 404 ? 'none' : String(x?.message ?? ''))); };
@@ -51,7 +51,7 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
       setStep(3);
     } catch (x: any) { show(x.message, 'err'); } finally { release(); setBusy(false); }
   };
-  const send = async () => { if (busy || !saved) return; setBusy(true); try { await call('POST', `/business/campaigns/${idOf(saved.id)}/submit`); show($t(K + 'sent', 'Sent. Our team checks it before it runs.')); setTimeout(() => navigation.replace('BusinessCampaign', { id: saved.id }), 700); } catch (x: any) { show(x.message, 'err'); } finally { setBusy(false); } };
+  const send = async () => { if (busy || !saved) return; setBusy(true); setRefused(''); try { await call('POST', `/business/campaigns/${idOf(saved.id)}/submit`); show($t(K + 'sent', 'Sent. Our team checks it before it runs.')); setTimeout(() => navigation.replace('BusinessCampaign', { id: saved.id }), 700); } catch (x: any) { setRefused(x.message); } finally { setBusy(false); } };
   const next = () => { if (no) return setTried(true); setTried(false); if (step === 2) check(); else setStep(step + 1); };
   const names = STEPS(), q = saved?.quote, sum = (a: string, b: string) => <View style={{ flexDirection: 'row', gap: S.md, paddingVertical: 4 }}><Text style={[T.small, { width: 80 }]}>{a}</Text><Text style={[T.body, { flex: 1, textAlign: 'right' }]}>{b}</Text></View>;
   if (biz !== 'ok') return <Screen><Header title={$t(K + 'easy', 'Easy ad')} />{biz === null ? <LoadState loading /> : biz === 'none' ? <Card><Text style={T.h3}>{$t(K + 'first', 'First, your business')}</Text><Text style={[T.body, { marginTop: S.xs }]}>{$t(K + 'first_sub', 'Tell us the name of your shop once. Then an ad takes four steps.')}</Text>
@@ -89,8 +89,10 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
       {(q?.problems ?? []).map(p => <Text key={p} accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{p}</Text>)}
       <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'draft', 'An estimate, not a promise. It is saved as a draft. Our team checks the ad before it runs, and nothing is charged before that.')}</Text></Card>}
     {tried && no ? <Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.body, { color: C.danger, marginTop: S.sm }]}>{no}</Text> : null}
+    {step === 3 && refused ? <View style={{ marginTop: S.md }}><Text accessibilityRole="alert" accessibilityLiveRegion="polite" style={[T.body, { color: C.danger }]}>{refused}</Text>
+      {/\bPAN\b/.test(refused) ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'add_pan', 'Add PAN')} onPress={() => navigation.navigate('PayoutDetails')} /> : /wallet/.test(refused) ? <Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'add_money', 'Add money')} onPress={() => navigation.navigate('Business')} /> : null}</View> : null}
     <View style={{ flexDirection: 'row', gap: 8, marginTop: S.lg }}>{step ? <Btn kind="ghost" style={{ flex: 1 }} title={$t(K + 'back', 'Back')} disabled={busy} onPress={() => { setStep(step - 1); setTried(false); }} /> : null}
-      <Btn style={{ flex: 1 }} title={busy ? '…' : step < 3 ? $t(K + 'next', 'Next') : $t(K + 'send', 'Send for a check')} disabled={busy || (step === 3 && !saved)} onPress={step < 3 ? next : send} /></View>
+      <Btn style={{ flex: 1 }} title={busy ? '…' : step < 3 ? $t(K + 'next', 'Next') : $t(K + 'send', 'Send ad')} disabled={busy || (step === 3 && !saved)} onPress={step < 3 ? next : send} /></View>
     {step === 0 ? <Btn kind="ghost" style={{ marginTop: S.md }} title={$t(K + 'full', 'Use the full form')} onPress={full} /> : null}
   </Screen>{toast}</View>;
 }
