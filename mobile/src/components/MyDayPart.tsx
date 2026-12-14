@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Card, Header, LoadState, Screen, useToast } from './UI';
+import { BirthDateCard } from './BirthDateCard';
 import { call, useSession } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { useGet } from '../lib/useGet';
@@ -14,7 +15,7 @@ export type MyDayInfo = { parts: Record<string, { on: boolean; allowed: boolean;
 /** `free`: taking away or switching off one's own things is never counted and never refused, also when the free uses or the plan are over. */
 export type Act = (run: () => Promise<unknown>, done?: string, free?: boolean) => Promise<boolean>;
 const WHY: Record<string, () => string> = {
-  age: () => $t(K + 'age', 'This part isn’t for your age.'), plan: () => $t(K + 'plan', 'This part is in the My Day plan.'), uses: () => $t(K + 'uses', 'Today’s free uses are used up. They start again tomorrow.') };
+  age: () => $t(K + 'age', 'This part has an age limit.'), plan: () => $t(K + 'plan', 'This part is in the My Day plan.'), uses: () => $t(K + 'uses', 'Today’s free uses are used up. They start again tomorrow.') };
 
 export function MyDayPart({ part, title, children }: { part: string; title: string; children: (act: Act, busy: boolean, info: MyDayInfo) => React.ReactNode }) {
   const g = useGet<MyDayInfo>('/me/myday'); const [busy, setBusy] = useState(false); const going = useRef(false), counted = useRef(''); const { toast, show } = useToast(); const p = g.d?.parts[part];
@@ -27,7 +28,7 @@ export function MyDayPart({ part, title, children }: { part: string; title: stri
   };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={title} sub={$t(K + 'private', 'Your notes stay on this phone')} />
-    {g.err && !g.d ? <LoadState err={g.err} onRetry={g.load} /> : !g.d ? <LoadState loading /> : !p?.on || (!p.allowed && !shut) ? <LoadState empty={(WHY[p?.on ? p.why ?? '' : ''] ?? (() => $t(K + 'off', 'This isn’t available right now.')))()} /> : <>
+    {g.err && !g.d ? <LoadState err={g.err} onRetry={g.load} /> : !g.d ? <LoadState loading /> : !p?.on || (!p.allowed && !shut) ? <><LoadState empty={(WHY[p?.on ? p.why ?? '' : ''] ?? (() => $t(K + 'off', 'This isn’t available right now.')))()} />{p?.on && p.why === 'age' ? <BirthDateCard show={show} saved={g.load} /> : null}</> : <>
       {MY_DAY_KEPT ? null : <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'web', 'In a browser your notes are gone when you close the page. Use the app to keep them.')}</Text></Card>}
       {shut ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{shut}</Text></Card> : null}
       {children(act, busy, g.d)}<Text style={[T.small, { marginTop: S.md }]}>{g.d.notDoctor}</Text>

@@ -12,7 +12,8 @@
       "infoPlist": {
         "UIBackgroundModes": ["audio"],
         "UIViewControllerBasedStatusBarAppearance": false,
-        "NSFaceIDUsageDescription": "LoopVib uses Face ID to unlock the app, chats and vault you lock, and to confirm that it's you."
+        "NSFaceIDUsageDescription": "LoopVib uses Face ID to unlock the app, chats and vault you lock, and to confirm that it's you.",
+        "NSMotionUsageDescription": "LoopVib counts your steps only when you turn on step counting in My Day. The count stays on this phone."
       }
     },
     "android": {

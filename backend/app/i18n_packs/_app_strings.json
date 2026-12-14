@@ -8582,7 +8582,7 @@
   "app.components.AdultMark.note": "Nobody under 18 and nobody signed out will see it.",
   "app.components.LinkCard.busy": "Looking at the page…",
   "app.components.LinkCard.none": "No preview for this link. You can still post it.",
-  "app.components.MyDayPart.age": "This part isn’t for your age.",
+  "app.components.MyDayPart.age": "This part has an age limit.",
   "app.components.MyDayPart.plan": "This part is in the My Day plan.",
   "app.components.MyDayPart.uses": "Today’s free uses are used up. They start again tomorrow.",
   "app.components.MyDayPart.not_saved": "This phone couldn’t save it. Try again.",

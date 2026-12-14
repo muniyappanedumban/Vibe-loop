@@ -47,7 +47,8 @@ module.exports = ({ config }) => { const androidId = IS_ADS ? 'app.loopvib.ads' 
     intentFilters: [...(config.android.intentFilters || []), ...LINK_FILTERS],
     ...googleFile(androidId),   // Firebase (FCM) config: push notifications
     // Draw-over-other-apps is pulled in by a dependency; LoopVib never needs it (Play policy review flag).
-    blockedPermissions: [...(config.android.blockedPermissions || []), 'android.permission.SYSTEM_ALERT_WINDOW'],
+    // The step counter is only for My Day, so the Ads app does not ask for it.
+    blockedPermissions: [...(config.android.blockedPermissions || []), 'android.permission.SYSTEM_ALERT_WINDOW', ...(IS_ADS ? ['android.permission.ACTIVITY_RECOGNITION'] : [])],
   },
   // iOS: ONE app (app.loopvib.mobile) for staging and production (owner decision, 27 Nov 2026). Staging builds go to
   // TestFlight only and show as "LoopVib β" on the home screen; Android keeps the separate .staging package.
