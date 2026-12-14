@@ -6,19 +6,20 @@ import { S, T, C } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Tag, useToast } from '../components/UI';
 import { LocationPicker } from '../components/LocationPicker';
 import { MediaTray } from '../components/MediaTray';
+import { AreaPick } from '../components/AreaPick';
 import { RadiusMap } from '../components/RadiusMap';
 import { moduleCall, online, useSession } from '../lib/api';
 import { LANG_NAMES, t as $t, useConfig } from '../lib/config';
 import { useMediaTray } from '../lib/media';
 import { rupees } from '../lib/billPreview';
-import { AGES, WEEK, clockText, mayNarrow, whoProblem, type Who, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, pins, whenText, type AdOptions, type AdState, type Easy } from '../lib/shopAd';
+import { AD_LANGS, AGES, WEEK, clockText, mayNarrow, whoProblem, type Who, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, pins, whenText, type AdOptions, type AdState, type Easy } from '../lib/shopAd';
 
 const call = moduleCall('ads'); const K = 'app.ads.shopAd.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 const idOf = encodeURIComponent;
 
 /** What the admin opened for shops. undefined: still asking; null: nothing (off, or an older server), so today's screens stay as they are. */
 export function useAdOptions(): AdOptions | null | undefined {
-  const uid = useSession(s => s.activeId), any = useConfig(s => { const f = s.cfg.features as any; return ['adsEasy', 'adsHold', 'adsSlots', 'adsAge', 'adsGender', 'adsDevice', 'adsReadLang'].some(k => f?.[k] === true); });
+  const uid = useSession(s => s.activeId), any = useConfig(s => { const f = s.cfg.features as any; return ['adsEasy', 'adsHold', 'adsSlots', 'adsAge', 'adsGender', 'adsDevice', 'adsReadLang', 'adsSmallZones'].some(k => f?.[k] === true); });
   const [o, setO] = useState<AdOptions | null | undefined>(undefined);
   useEffect(() => { if (!any || !uid || !online()) return setO(null); let live = true; setO(undefined); call<AdOptions>('GET', '/business/ads/options').then(r => { if (live) setO(r?.on ? r : null); }, () => { if (live) setO(null); }); return () => { live = false; }; }, [any, uid]);
   return o;
@@ -79,7 +80,7 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
         <View style={wrap}>{o.slots.map(s => <Chip key={s.id} label={s.name} active={e.slots.includes(s.id)} onPress={() => set({ slots: e.slots.includes(s.id) ? e.slots.filter(x => x !== s.id) : [...e.slots, s.id] })} />)}</View>
         {o.slots.map(s => <Text key={s.id} style={[T.small, { marginTop: 4 }]}>{`${s.name}: ${clockText(s.from)} ${$t(K + 'to', 'to')} ${clockText(s.to)}${s.cpm ? ` · ${$t(K + 'per_1000', '{p} for 1,000 showings').replace('{p}', rupees(s.cpm))}` : ''}`}</Text>)}</Card> : null}</>
     : <Card><Text style={T.h2}>{e.line.trim()}</Text>
-      {sum($t(K + 's_where', 'Where'), e.byPins ? $t(K + 'n_pins', '{n} PIN codes').replace('{n}', String(pins(e.pins, o.maxPins).list.length)) : $t(K + 'km_around', '{n} km around {place}').replace('{n}', String(e.km)).replace('{place}', e.at?.label ?? ''))}
+      {sum($t(K + 's_where', 'Where'), e.byPins ? pins(e.pins, o.maxPins).list.length === 1 ? pins(e.pins, o.maxPins).list[0] : $t(K + 'n_pins', '{n} PIN codes').replace('{n}', String(pins(e.pins, o.maxPins).list.length)) : $t(K + 'km_around', '{n} km around {place}').replace('{n}', String(e.km)).replace('{place}', e.at?.label ?? ''))}
       {sum($t(K + 'who', 'Who'), $t(K + 'everyone', 'Everyone'))}{sum($t(K + 'when_s', 'When'), `${when}, ${e.days} ${Number(e.days) === 1 ? $t(K + 'day', 'day') : $t(K + 'days_s', 'days')}`)}{sum($t(K + 'budget_s', 'Budget'), rupees(Number(e.budget) * 100))}
       {q?.estImpressions ? sum($t(K + 'shown', 'Showings'), $t(K + 'up_to', 'up to about {n}').replace('{n}', q.estImpressions.max.toLocaleString('en-IN'))) : null}
       {(q?.slots ?? []).filter(s => s.cpm).map(s => <Text key={s.id} style={T.small}>{`${s.name}: ${$t(K + 'per_1000', '{p} for 1,000 showings').replace('{p}', rupees(s.cpm!))}`}</Text>)}
@@ -103,7 +104,7 @@ export function stateLine(s: AdState): string {
 }
 const DEVICE_WORDS = (): Record<string, string> => ({ mobile: $t(K + 'd_mobile', 'Phone'), tablet: $t(K + 'd_tablet', 'Tablet'), computer: $t(K + 'd_computer', 'Computer'), android: 'Android', iphone: 'iPhone', web: $t(K + 'd_web', 'Website') });
 /** Who sees a full-form ad, and when: every part draws only while its own switch is on. */
-export function AdWho({ o, w, onChange, targeting }: { o: AdOptions; w: Who; onChange: (w: Who) => void; /** the whole choice so far, for the count */ targeting: Record<string, unknown> }) {
+export function AdWho({ o, w, onChange, targeting, circle, bg }: { /** a circle is chosen already: it can't go together with drawn areas */ circle: boolean; bg?: { url: string; credit?: string } | null; o: AdOptions; w: Who; onChange: (w: Who) => void; /** the whole choice so far, for the count */ targeting: Record<string, unknown> }) {
   const set = (x: Partial<Who>) => onChange({ ...w, ...x }), flip = (l: string[], v: string) => l.includes(v) ? l.filter(x => x !== v) : [...l, v];
   const [n, setN] = useState<{ key: string; text: string } | null>(null), [busy, setBusy] = useState(false); const no = whoProblem(w, o), key = JSON.stringify(targeting), people = o.on.age || o.on.gender, open = mayNarrow(w, o);
   const count = async () => { if (busy || no) return; setBusy(true); try { const b = (await call<any>('POST', '/business/campaigns/estimate', { targeting }))?.audience?.bucket; if (b) setN({ key, text: $t(K + 'match', '{n} people match today. It is a guess, not a promise.').replace('{n}', b[0].toUpperCase() + b.slice(1)) }); } catch (x: any) { setN({ key, text: x.message }); } finally { setBusy(false); } };
@@ -114,17 +115,18 @@ export function AdWho({ o, w, onChange, targeting }: { o: AdOptions; w: Who; onC
     {o.on.age && open ? <>{pick($t(K + 'age', 'Age'), null, [['', $t(K + 'any_age', 'Any age')], ...Object.keys(AGES).map(k => [k, k] as [string, string]), ['own', $t(K + 'own', 'Choose ages')]], k => w.ages === k, k => set({ ages: k }))}
       {w.ages === 'own' ? <View style={{ flexDirection: 'row', gap: S.md, marginTop: S.sm }}><View style={{ flex: 1 }}><Field label={$t(K + 'from', 'From')} value={w.from} onChangeText={x => set({ from: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={2} placeholder="18" /></View><View style={{ flex: 1 }}><Field label={$t(K + 'till', 'To')} value={w.to} onChangeText={x => set({ to: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={2} placeholder="65" /></View></View> : null}</> : null}
     {o.on.gender && open ? pick($t(K + 'gender', 'Women or men'), w.gender ? $t(K + 'gender_sub', 'Only people who chose to tell us are reached.') : null, [['', $t(K + 'everyone', 'Everyone')], ['women', $t(K + 'women', 'Women')], ['men', $t(K + 'men', 'Men')]], k => w.gender === k, k => set({ gender: k as Who['gender'] })) : null}
-    {o.on.readLang ? pick($t(K + 'langs', 'Languages people read'), null, Object.entries(LANG_NAMES), k => w.langs.includes(k), k => { if (w.langs.includes(k) || w.langs.length < 13) set({ langs: flip(w.langs, k) }); }) : null}
+    {o.on.readLang ? pick($t(K + 'langs', 'Languages people read'), null, AD_LANGS.map(k => [k, (LANG_NAMES as Record<string, string>)[k] ?? k]), k => w.langs.includes(k), k => set({ langs: flip(w.langs, k) })) : null}
     {o.on.device ? pick($t(K + 'devices', 'Device'), null, Object.entries(D), k => w.devices.includes(k), k => set({ devices: flip(w.devices, k) })) : null}
     {o.on.slots ? <>{pick($t(K + 'when', 'When (optional)'), $t(K + 'when_sub', 'Nothing chosen: all day.'), o.slots.map(x => [x.id, `${x.name}, ${clockText(x.from)} ${$t(K + 'to', 'to')} ${clockText(x.to)}`]), k => w.slots.includes(k), k => set({ slots: flip(w.slots, k) }))}
       <View style={{ flexDirection: 'row', gap: S.md, marginTop: S.sm }}><View style={{ flex: 1 }}><Field label={$t(K + 'own_from', 'Own hours, from')} value={w.ownFrom} onChangeText={x => set({ ownFrom: x })} keyboardType="numbers-and-punctuation" maxLength={5} placeholder="17:00" /></View><View style={{ flex: 1 }}><Field label={$t(K + 'own_to', 'until')} value={w.ownTo} onChangeText={x => set({ ownTo: x })} keyboardType="numbers-and-punctuation" maxLength={5} placeholder="20:30" /></View></View>
       {pick($t(K + 'on_days', 'On which days?'), $t(K + 'on_days_sub', 'Nothing chosen: every day.'), WEEK.map(d => [d, $t(K + 'wd_' + d, d[0].toUpperCase() + d.slice(1))]), k => w.days.includes(k), k => set({ days: flip(w.days, k) }))}</> : null}
+    {!o.on.smallZones || !o.radius.enabled ? null : circle ? <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'circle_first', 'To draw small areas, remove the place under “Where it runs” first.')}</Text> : <AreaPick areas={w.areas} onChange={areas => set({ areas })} max={o.maxZones} minKm={o.radius.minKm} bg={bg} />}
     {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.sm }]}>{no}</Text> : null}
     <Btn small kind="ghost" style={{ marginTop: S.md, alignSelf: 'flex-start' }} title={$t(K + 'count', 'How many people?')} disabled={busy || !!no} onPress={count} />{n && n.key === key ? <Text accessibilityLiveRegion="polite" style={[T.body, { marginTop: S.sm }]}>{n.text}</Text> : null}
   </Card>;
 }
 /** The same choices in one line for the last page. */
-export const whoLine = (w: Who, o: AdOptions) => [mayNarrow(w, o) && o.on.age && w.ages ? (w.ages === 'own' ? `${w.from} ${$t(K + 'to', 'to')} ${w.to}` : w.ages) : '', mayNarrow(w, o) && o.on.gender && w.gender ? (w.gender === 'women' ? $t(K + 'women', 'Women') : $t(K + 'men', 'Men')) : '', o.on.readLang ? w.langs.map(k => (LANG_NAMES as Record<string, string>)[k] ?? k).join(', ') : '',
+export const whoLine = (w: Who, o: AdOptions) => [o.on.smallZones ? w.areas.map(a => a.name).join(', ') : '', mayNarrow(w, o) && o.on.age && w.ages ? (w.ages === 'own' ? `${w.from} ${$t(K + 'to', 'to')} ${w.to}` : w.ages) : '', mayNarrow(w, o) && o.on.gender && w.gender ? (w.gender === 'women' ? $t(K + 'women', 'Women') : $t(K + 'men', 'Men')) : '', o.on.readLang ? w.langs.map(k => (LANG_NAMES as Record<string, string>)[k] ?? k).join(', ') : '',
   o.on.device ? w.devices.map(k => DEVICE_WORDS()[k]).join(', ') : '', o.on.slots ? [o.slots.filter(x => w.slots.includes(x.id)).map(x => x.name).join(', '), w.ownFrom ? `${w.ownFrom} ${$t(K + 'to', 'to')} ${w.ownTo}` : '', w.days.map(d => $t(K + 'wd_' + d, d[0].toUpperCase() + d.slice(1))).join(', ')].filter(Boolean).join(', ') : ''].filter(Boolean).join(' · ');
 type Camp = { id: string; endAt: number; state?: AdState | null };
 /** Hold / Run again. Draws nothing while the part is off or the server sends no state: the screen keeps its Pause and Resume then. */

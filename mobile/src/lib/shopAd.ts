@@ -52,9 +52,22 @@ export function easyProblem(step: number, e: Easy, o: AdOptions): string | null 
 export const easyBody = (e: Easy, o: AdOptions, photo?: string) => ({ line: e.line.trim(), ...(photo ? { photo } : {}), ...(e.url.trim() ? { url: e.url.trim() } : {}), ...(e.needsBrand && e.brandId ? { brandId: e.brandId } : {}), place: e.byPins ? { pins: pins(e.pins, o.maxPins).list } : { lat: e.at!.lat, lng: e.at!.lng, km: e.km, label: e.at!.label.slice(0, 80) },
   budget: Number(e.budget) * 100, days: Number(e.days), ...(o.on.slots && e.slots.length && e.slots.length < o.slots.length ? { slots: e.slots } : {}) });
 
+/** The languages a person can say they read for ads, as the server takes them. */
+export const AD_LANGS = ['en', 'hi', 'ta', 'te', 'kn', 'ml', 'mr', 'bn', 'gu', 'pa', 'or', 'as', 'ur'];
+/** A small area drawn on the map: its corners in order. */
+export type Area = { name: string; points: [number, number][] };
+/** Why these corners aren't an area yet, or null. The server's own limits: India only, at least the smallest circle's km each way and that much ground. */
+export function areaProblem(pts: [number, number][], minKm: number): string | null {
+  if (pts.length < 3) return 'Add at least 3 corners.'; if (pts.length > 50) return 'Up to 50 corners.';
+  if (pts.some(([a, b]) => a < 6 || a > 37.5 || b < 68 || b > 97.5)) return 'Choose places in India only.';
+  const la = pts.map(p => p[0]), lo = pts.map(p => p[1]), k = Math.cos((Math.max(...la) + Math.min(...la)) / 2 * Math.PI / 180) * 111.32, xy = pts.map(([a, b]) => [b * k, a * 110.57]);
+  const size = Math.abs(xy.reduce((n, [x, y], i) => { const [x2, y2] = xy[(i + 1) % xy.length]; return n + x * y2 - x2 * y; }, 0)) / 2;
+  return (Math.max(...la) - Math.min(...la)) * 110.57 < minKm || (Math.max(...lo) - Math.min(...lo)) * k < minKm || size < minKm * minKm ? `Too small. Make it at least ${minKm} km across each way.` : null;
+}
+
 /** Who sees a full-form ad, and when. Empty everywhere means everybody, all day. */
-export type Who = { kind: '' | 'jobs' | 'property' | 'loans'; ages: string; from: string; to: string; gender: '' | 'women' | 'men'; devices: string[]; langs: string[]; slots: string[]; days: string[]; ownFrom: string; ownTo: string };
-export const NO_WHO: Who = { kind: '', ages: '', from: '', to: '', gender: '', devices: [], langs: [], slots: [], days: [], ownFrom: '', ownTo: '' };
+export type Who = { kind: '' | 'jobs' | 'property' | 'loans'; ages: string; from: string; to: string; gender: '' | 'women' | 'men'; devices: string[]; langs: string[]; slots: string[]; days: string[]; ownFrom: string; ownTo: string; areas: Area[] };
+export const NO_WHO: Who = { kind: '', ages: '', from: '', to: '', gender: '', devices: [], langs: [], slots: [], days: [], ownFrom: '', ownTo: '', areas: [] };
 /** Ready age groups; 65 stands for 65 and over. "own" opens the two fields. */
 export const AGES: Record<string, [number, number]> = { '18 to 24': [18, 24], '25 to 34': [25, 34], '35 to 44': [35, 44], '45 to 54': [45, 54], '55 and over': [55, 65] };
 export const WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -73,6 +86,7 @@ export function whoProblem(w: Who, o: AdOptions): string | null {
 export function whoBody(w: Who, o: AdOptions): Record<string, unknown> {
   const a = ageOf(w), open = mayNarrow(w, o), f = clock(w.ownFrom), t = clock(w.ownTo), own = f && t ? [{ from: f, to: t }] : [], ids = w.slots.length < o.slots.length || own.length ? w.slots : [], days = w.days.length < 7 ? WEEK.filter(d => w.days.includes(d)) : [];
   return { ...(w.kind && (o.on.age || o.on.gender) ? { category: w.kind } : {}), ...(o.on.age && open && a ? { age: { min: a[0], max: a[1] } } : {}), ...(o.on.gender && open && w.gender ? { gender: w.gender } : {}), ...(o.on.device && w.devices.length ? { devices: w.devices } : {}), ...(o.on.readLang && w.langs.length ? { langs: w.langs } : {}),
+    ...(o.on.smallZones && w.areas.length ? { areas: w.areas } : {}),
     ...(o.on.slots && (ids.length || own.length || days.length) ? { slots: { ...(ids.length ? { ids } : {}), ...(own.length ? { own } : {}), ...(days.length ? { days } : {}) } } : {}) };
 }
-export const anyWho = (o?: AdOptions | null) => !!o && !!(o.on.age || o.on.gender || o.on.device || o.on.readLang || o.on.slots);
+export const anyWho = (o?: AdOptions | null) => !!o && !!(o.on.age || o.on.gender || o.on.device || o.on.readLang || o.on.slots || o.on.smallZones);

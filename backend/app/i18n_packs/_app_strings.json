@@ -9487,5 +9487,20 @@
   "app.ads.shopAd.on_days": "On which days?",
   "app.ads.shopAd.on_days_sub": "Nothing chosen: every day.",
   "app.ads.shopAd.count": "How many people?",
-  "app.screens.Business.choose_who_sees": "Choose who sees the ad. We use only what people told us or allowed. Never messages, Moods, health or location history."
+  "app.screens.Business.choose_who_sees": "Choose who sees the ad. We use only what people told us or allowed. Never messages, Moods, health or location history.",
+  "app.screens.Business.areas_first": "Remove the small areas first",
+  "app.ads.shopAd.circle_first": "To draw small areas, remove the place under “Where it runs” first.",
+  "app.components.AreaPick.title": "Small areas on the map",
+  "app.components.AreaPick.no_map": "The map isn’t set up yet, so areas can’t be drawn.",
+  "app.components.AreaPick.sub": "Up to {n}. People inside any of them see the ad.",
+  "app.components.AreaPick.corners": "{n} corners",
+  "app.components.AreaPick.remove": "Remove",
+  "app.components.AreaPick.find": "Find a town",
+  "app.components.AreaPick.map": "Map. Tap for a corner, or use Corner here.",
+  "app.components.AreaPick.closer": "Closer",
+  "app.components.AreaPick.wider": "Wider",
+  "app.components.AreaPick.here": "Corner here",
+  "app.components.AreaPick.undo": "Undo corner",
+  "app.components.AreaPick.add": "Add this area",
+  "app.components.AreaPick.not_yet": "This area isn’t added yet."
 }

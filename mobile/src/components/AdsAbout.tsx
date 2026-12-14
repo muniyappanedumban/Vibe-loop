@@ -9,6 +9,7 @@ import { call, online, useSession } from '../lib/api';
 import { LANG_NAMES, t as $t, useConfig, useSwitch } from '../lib/config';
 import { DOCS, useConsents } from '../lib/consents';
 import { mayAskPlace } from '../lib/locationConsent';
+import { AD_LANGS } from '../lib/shopAd';
 import { saver } from '../lib/saver';
 import { useRoute } from '../lib/guard';
 
@@ -28,7 +29,7 @@ export function AdsAboutCard({ fail }: { fail: (m: string) => void }) {
     {gender ? <><Text style={T.h3}>{$t(K + 'q', 'Woman or man?')}</Text><Text style={T.small}>{$t(K + 'sub', 'Optional. It helps ads fit you. Nobody sees it, and it is not on your profile.')}</Text>
       <View style={wrap}>{GENDERS().map(([k, l]) => <Chip key={k} label={l} active={m.gender === k} onPress={() => keep(() => put({ gender: k }).then(get))} />)}</View></> : null}
     {langs ? <><Text style={[T.h3, gender && { marginTop: S.lg }]}>{$t(K + 'read', 'Languages I read')}</Text><Text style={T.small}>{$t(K + 'read_sub', 'Optional. Ads can come in these languages.')}</Text>
-      <View style={wrap}>{Object.entries(LANG_NAMES).map(([k, l]) => <Chip key={k} label={l} active={read.includes(k)} onPress={() => keep(() => put({ readLangs: read.includes(k) ? read.filter(x => x !== k) : [...read, k] }).then(get))} />)}</View></> : null}
+      <View style={wrap}>{AD_LANGS.map(k => [k, (LANG_NAMES as Record<string, string>)[k] ?? k]).map(([k, l]) => <Chip key={k} label={l} active={read.includes(k)} onPress={() => keep(() => put({ readLangs: read.includes(k) ? read.filter(x => x !== k) : [...read, k] }).then(get))} />)}</View></> : null}
   </Card>;
 }
 

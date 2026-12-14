@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { anyWho, clock, NO_WHO, whoBody, whoProblem, clockText, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, pins, whenText, type AdOptions, type Easy } from '../src/lib/shopAd.ts';
+import { areaProblem, anyWho, clock, NO_WHO, whoBody, whoProblem, clockText, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, pins, whenText, type AdOptions, type Easy } from '../src/lib/shopAd.ts';
 
 const ist = (s: string) => Date.parse(s + '+05:30');
 const o: AdOptions = { on: { easy: true, slots: true }, slots: [{ id: 'morning', name: 'Morning', from: '06:00', to: '11:00', cpm: null }, { id: 'evening', name: 'Evening', from: '16:00', to: '22:00', cpm: null }], minBudget: 50000, cpm: 15000, radius: { enabled: true, minKm: 1, maxKm: 10 }, minSlotMinutes: 30, maxZones: 5, maxPins: 3, holdsPerDay: 5, minPeople: 1000, noAgeGender: [] };
@@ -56,4 +56,10 @@ test('more choices: only what is on is sent, jobs, property and loans never go b
   assert.equal(whoProblem(w, all), null); for (const [from, to] of [['17', '30'], ['40', '30'], ['20', '70'], ['', '']]) assert.ok(whoProblem({ ...w, ages: 'own', from, to }, all));
   assert.ok(whoProblem({ ...w, ownTo: '' }, all)); assert.ok(whoProblem({ ...w, ownFrom: '17:00', ownTo: '17:10' }, all)); assert.equal(whoProblem({ ...w, ownFrom: '22:00', ownTo: '02:00' }, all), null);
   assert.equal(clock('24:00'), null); assert.equal(clock('9:05'), '09:05');
+});
+test('a drawn area keeps the server\u2019s limits, and goes only while that part is on', () => {
+  const sq: [number, number][] = [[12.1, 78.1], [12.1, 78.15], [12.15, 78.15], [12.15, 78.1]];
+  assert.equal(areaProblem(sq, 1), null); assert.match(areaProblem(sq.slice(0, 2), 1)!, /3 corners/); assert.match(areaProblem(sq, 10)!, /10 km/); assert.match(areaProblem([[1, 78], [2, 79], [3, 78]], 1)!, /India/);
+  assert.ok(areaProblem([[12.1, 78.1], [12.2, 78.2], [12.1001, 78.1001]], 1)); assert.ok(areaProblem(Array.from({ length: 51 }, () => sq[0]), 1));
+  const w = { ...NO_WHO, areas: [{ name: 'Area 1', points: sq }] }; assert.deepEqual(whoBody(w, { ...o, on: { smallZones: true } }), { areas: w.areas }); assert.deepEqual(whoBody(w, o), {});
 });
