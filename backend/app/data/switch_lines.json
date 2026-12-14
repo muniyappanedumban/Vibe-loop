@@ -2161,6 +2161,10 @@
 "name": "Quick Look camera tools",
 "line": "The Quick Look camera gets gallery, zoom and flash buttons."
 },
+"siteVisits": {
+"line": "The websites count how many times each page is opened, per day. No cookie and nothing about the visitor is kept.",
+"name": "Website visit counter"
+},
 "peopleDesk": {
 "line": "Staff get the People and money page in the admin: counts of accounts, active people, phones, places and payments. Numbers only, no names.",
 "name": "People and money desk"

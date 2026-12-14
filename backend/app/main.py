@@ -1694,3 +1694,4 @@ from . import myday_moves as _mdm; app.include_router(_mdm.router)  # My Day: wo
 from . import staff_google as _staff_google; app.include_router(_staff_google.router)  # staff sign-in with Google (features.staffGoogleSignIn OFF; allowed list; second step stays)
 from . import enterprise_help as _ent_help; app.include_router(_ent_help.router)  # Enterprise help pages (features.entHelp OFF)
 from . import routes_people_desk as _people_desk; app.include_router(_people_desk.router)  # People and money desk: counts about accounts for the admin (features.peopleDesk OFF)
+from . import routes_site_visits as _site_visits; app.include_router(_site_visits.router)  # Website visits: plain page-open counters for the admin (features.siteVisits OFF)

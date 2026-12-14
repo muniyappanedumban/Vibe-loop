@@ -51,3 +51,31 @@ def test_dates_and_state(client, cfg, admin):
         db.query(M.User).update({M.User.state: "QQ"}); db.commit(); n = db.query(M.User).count()
     j = g("?state=QQ").json(); assert (j.get("tooSmall") is True) == (n < PD.FLOOR) and (n < PD.FLOOR or j["accounts"]["all"] == n)
     one = g("?first=2026-12-01&last=2026-12-01").json(); assert len(one["series"]) == 1 and one["first"] == one["last"] == "2026-12-01"
+
+
+def test_costs_are_typed_by_finance_and_checked(client, cfg, admin):
+    assert client.get("/admin/people/costs", headers=admin).status_code == 404
+    cfg(peopleDesk=True); riya = login(client, "riya@vibeloop.app"); put = lambda m, c, h=admin, why="December bills": client.put(f"/admin/people/costs/{m}", json={"costs": c, "reason": why}, headers=h)
+    assert put("2026-11", {"servers": 100}, riya).status_code in (401, 403)
+    assert put("2026-13", {"servers": 1}).status_code == 400 and put("2999-01", {"servers": 1}).status_code == 400 and put("2026-11", {"rent": 1}).status_code == 400
+    assert put("2026-11", {"servers": -1}).status_code == 400 and put("2026-11", {"servers": 1}, why="x").status_code == 422
+    r = put("2026-11", {"servers": 250000, "salaries": 0, "other": 500}); assert r.status_code == 200 and r.json()["costs"] == {"servers": 250000, "other": 500}
+    assert put("2026-10", {"marketing": 700}).status_code == 200
+    j = client.get("/admin/people/costs", headers=admin).json(); assert j["months"] == {"2026-11": {"servers": 250000, "other": 500}, "2026-10": {"marketing": 700}} and "salaries" in j["kinds"]
+    assert put("2026-11", {"salaries": 9}).json()["costs"] == {"salaries": 9}      # the whole month is replaced
+    with SessionLocal() as db: assert db.query(M.AuditLog).filter(M.AuditLog.action == "people.costs").count() == 3
+
+
+def test_site_visits_count_page_opens_only_while_on_and_keep_nothing_personal(client, cfg, admin):
+    from app import routes_site_visits as SV
+    assert SV.page_key("/Features/RAJI?ref=abc#x") == "/features/raji" and SV.page_key("/") == "/" and SV.page_key("/u/98765") == "other" and SV.page_key("/a@b.c") == "other" and SV.page_key("/a/b/c/d") == "/a/b/c"
+    hit = lambda site, page: client.post("/public/site/visit", json={"site": site, "page": page})
+    assert hit("landing", "/").status_code == 204 and client.get("/admin/site/visits", headers=admin).status_code == 404      # off: answered, not counted
+    cfg(siteVisits=True)
+    for s, p in (("landing", "/"), ("landing", "/"), ("landing", "/help?x=1"), ("ads", "/"), ("other", "/"), ("landing", "/user/12345")): assert hit(s, p).status_code == 204
+    assert client.post("/public/site/visit", json={"site": "landing", "page": "/", "who": "x"}).status_code == 422
+    j = client.get("/admin/site/visits", headers=admin).json()
+    assert j["total"] == {"landing": 4, "ads": 1} and j["days"][-1]["landing"] == 4 and len(j["days"]) == 30
+    assert {(p["site"], p["page"]): p["opens"] for p in j["pages"]} == {("landing", "/"): 2, ("landing", "/help"): 1, ("landing", "other"): 1, ("ads", "/"): 1}
+    assert "12345" not in str(j)
+    assert client.get("/admin/site/visits", headers=login(client, "riya@vibeloop.app")).status_code in (401, 403)
