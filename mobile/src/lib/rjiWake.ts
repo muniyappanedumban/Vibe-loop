@@ -8,6 +8,7 @@ import { AppState, Platform } from 'react-native';
 import { useConfig } from './config';
 import { lowBatteryNow, onBatteryChange } from './lowBattery';
 import { afterWake, mayListen } from './rjiWakeCore';
+import { permitted } from './pushTry';
 
 export type WakeState = 'off' | 'listening' | 'unavailable';
 export function useWakeWord(o: { optedIn: boolean; micOn: boolean; words: string[]; lang: string; onWake: (said: string) => void }): WakeState {
@@ -25,7 +26,7 @@ export function useWakeWord(o: { optedIn: boolean; micOn: boolean; words: string
     subs.push(S.addListener('result', (e: any) => { const said = afterWake(String(e?.results?.[0]?.transcript ?? ''), o.words); if (said !== null && e?.isFinal) cb.current(said); }));
     subs.push(S.addListener('end', () => { if (!stopped) again = setTimeout(start, 600); }));      // the recogniser ends after a pause: start again while allowed
     subs.push(S.addListener('error', (e: any) => { if (e?.error === 'not-allowed' || e?.error === 'service-not-allowed' || e?.error === 'language-not-supported') { stopped = true; setState('unavailable'); } }));
-    S.requestPermissionsAsync().then((p: any) => { if (p?.granted) start(); else setState('unavailable'); }).catch(() => setState('unavailable'));
+    permitted(S).then(yes => { if (yes) start(); else setState('unavailable'); }).catch(() => setState('unavailable'));
     return () => { stopped = true; if (again) clearTimeout(again); subs.forEach(s => { try { s.remove(); } catch {} }); try { S.abort(); } catch {} setState('off'); };
   }, [go, o.lang, words]);      // eslint-disable-line react-hooks/exhaustive-deps
   return state;
