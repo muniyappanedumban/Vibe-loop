@@ -2117,6 +2117,12 @@
     "category": "core",
     "place": "Calls"
   },
+  "callSummaryShare": {
+    "name": "Share call summaries",
+    "purpose": "People can send a call summary to a chat, save it as PDF, Word or a picture, or share a link that ends",
+    "category": "core",
+    "place": "Calls"
+  },
   "callEffects": {
     "name": "Call effects",
     "purpose": "Moving rings and buttons on the call pages",

@@ -160,6 +160,7 @@ WRITE_LIMITS = {
     "sealed_query":   (120, 1200, 600),    # R23 (b): POST /keys/query (device lists of people one shares a chat with)
     "sealed_claim":   (120, 1200, 3600),   # R23 (b): POST /keys/claim (plus the per-device 5 an hour inside)
     "sealed_send":    (120, 1200, 60),     # R23 (b): PUT /sendToDevice (key shares to group members' devices)
+    "call_summary":   (20, 200, 3600),   # a call summary as PDF or Word, or its link
     "chat_export":    (3, 30, 3600),     # R21 chat PDF export: 3 per person per hour  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
     "invite_item":    (30, 200, 3600),   # shared items: inviting people to a shared list or item (was added at request time, so the admin settings missed it)
 }

@@ -2662,5 +2662,9 @@
   "bizStampCard": {
     "name": "Stamp card",
     "line": "A shop stamps the card of customers who joined it and gives its own reward when the card is full. LoopVib takes no money for it."
+  },
+  "callSummaryShare": {
+    "name": "Share call summaries",
+    "line": "People can send a call summary to a chat, save it as PDF, Word or a picture, or share a link that ends. Each person can say no for their calls."
   }
 }

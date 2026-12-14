@@ -13,7 +13,7 @@ export const patchHush = <T = any>(body: any): Promise<T> => { dropHush(); retur
 
 type Who = 'everyone' | 'friends' | 'nobody';
 export type HushPrefs = {
-  typingVisible: boolean; privateReactions?: boolean; allowUrgent?: 'nobody' | 'friends'; photoVisibility: Who; whoCanCall: Who; whoCanAdd?: Who | 'ask'; callDataSaver: boolean; callChat?: boolean; callEmoji?: boolean; callSayName?: boolean; callEffects?: boolean; hideCallAddress?: boolean; silenceUnknown?: boolean;
+  typingVisible: boolean; privateReactions?: boolean; allowUrgent?: 'nobody' | 'friends'; photoVisibility: Who; whoCanCall: Who; whoCanAdd?: Who | 'ask'; callDataSaver: boolean; callChat?: boolean; callEmoji?: boolean; callSayName?: boolean; callEffects?: boolean; callSummaryShare?: boolean; hideCallAddress?: boolean; silenceUnknown?: boolean;
   /** Parts of calls this person turned off (lib/callParts). */ callParts?: Partial<Record<'callRinging' | 'callQuickReply' | 'callWaiting' | 'callMini' | 'callAddPeople' | 'callNoAnswer', boolean>>;
   notif: { messages: boolean; groups: boolean; calls: boolean; moods: boolean; previews: boolean; senders: boolean };
   doubleTap?: boolean; pullReply?: boolean;      // messageGestures.ts
@@ -22,7 +22,7 @@ export type HushPrefs = {
   marks?: 'ticks' | 'rings' | 'face' | 'words' | null;   // owner 15 Dec: this person's message-status style (lib/statusMarks)
 };
 export const HUSH_DEFAULTS: HushPrefs = {
-  typingVisible: true, privateReactions: false, photoVisibility: 'everyone', whoCanCall: 'friends', callDataSaver: false, callChat: true, callEmoji: true, callSayName: false, callEffects: true, hideCallAddress: false, silenceUnknown: false,
+  typingVisible: true, privateReactions: false, photoVisibility: 'everyone', whoCanCall: 'friends', callDataSaver: false, callChat: true, callEmoji: true, callSayName: false, callEffects: true, callSummaryShare: true, hideCallAddress: false, silenceUnknown: false,
   notif: { messages: true, groups: true, calls: true, moods: true, previews: true, senders: true },
   doubleTap: true, pullReply: true,
   defaultFadeSec: null, bubbleTheme: 'aqua', fontSize: 'm', enterToSend: false, autoDownload: { wifi: true, cellular: false }, chatLock: false,
