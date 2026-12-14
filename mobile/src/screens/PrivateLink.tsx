@@ -43,7 +43,7 @@ export function PrivateLink({ navigation, route }: any) {
         <Section title={$t('app.screens.PrivateLink.opens', 'Can be opened')}>
           <View style={s.chips}>{VIEWS.map(v => <Chip key={v[0]} label={$t('app.screens.PrivateLink.v' + v[0], v[1])} active={max === v[0]} onPress={() => setMax(v[0])} />)}</View>
         </Section>
-        <Btn title={$t('app.screens.PrivateLink.make', 'Make link')} icon="link" disabled={busy} onPress={make} />
+        <Btn style={s.gap} title={$t('app.screens.PrivateLink.make', 'Make link')} icon="link" disabled={busy} onPress={make} />
         {made ? <Card style={s.made}>
           <Text style={T.small}>{$t('app.screens.PrivateLink.once', 'Copy it now. It is shown only this once.')}</Text>
           <Text selectable style={[T.small, s.link]} numberOfLines={3}>{made}</Text>
@@ -58,7 +58,7 @@ export function PrivateLink({ navigation, route }: any) {
         </Section>
       </> : <>
         <Field label={$t('app.screens.PrivateLink.paste', 'Paste the link')} value={paste} onChangeText={setPaste} autoCapitalize="none" autoCorrect={false} />
-        <Btn title={$t('app.screens.PrivateLink.open', 'Open')} disabled={busy || !paste.trim()} onPress={() => open(tokenOf(paste))} />
+        <Btn style={s.gap} title={$t('app.screens.PrivateLink.open', 'Open')} disabled={busy || !paste.trim()} onPress={() => open(tokenOf(paste))} />
         <Text style={[T.small, s.note]}>{$t('app.screens.PrivateLink.rules', 'A link stops working when its time is over, when it has been opened enough times, or when its owner takes it back.')}</Text>
       </>}
     </Screen>{toast}</View>
@@ -68,6 +68,7 @@ export function PrivateLink({ navigation, route }: any) {
 const s = liveSheet(() => StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
   made: { marginTop: S.md },
+  gap: { marginTop: S.md },
   link: { marginVertical: S.sm, color: C.ink },
   note: { marginTop: S.md, color: C.inkSoft },
   err: { color: C.danger, marginBottom: S.sm },
