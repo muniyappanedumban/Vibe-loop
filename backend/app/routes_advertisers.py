@@ -34,6 +34,8 @@ from . import ad_zone_rules as ZR  # noqa: E402  R170 (c): named zones
 from . import campaign_reports as CR  # noqa: E402  #179 report extensions
 router = APIRouter()
 router.include_router(ZN.router)
+from . import shop_ads as SHOP  # noqa: E402  small-shop ads (owner 14 Dec): easy ad, hold, run again
+router.include_router(SHOP.router)      # before /business/campaigns/{cid}/{action}
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
 router.include_router(CRV.router)
 router.include_router(BILL.router)
@@ -72,6 +74,7 @@ def never_gambling(c) -> None:
 POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
                    "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False},
+                   "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000},      # shop_ads.DEFAULTS
                    "kycFreeMonthly": {"IN": 1_000_000}}      # owner 12 Dec: up to ₹10,000 a month without KYC, per region (ad_limits)
 
 
@@ -192,7 +195,7 @@ def cmp_json(c: A.Campaign, staff: bool = False) -> dict:
     return {"id": c.id, "advertiserId": c.advertiser_id, "name": c.name, "type": c.type, "objective": c.objective, "postId": c.post_id, "creative": c.creative,
             "pricing": c.pricing, "budget": c.budget, "dailyCap": c.daily_cap, "startAt": c.start_at, "endAt": c.end_at, "targeting": c.targeting, "zone": ZN.label(c.targeting or {}),
             "placements": c.placements, "status": c.status, "reviewNote": c.review_note, "spent": c.spent, "remaining": max(0, c.budget - c.spent),
-            "impressions": c.impressions, "clicks": c.clicks, "ctr": round(c.clicks / c.impressions, 4) if c.impressions else None, "cpmRate": c.cpm_rate, "at": c.at, **({} if staff else NUM.of(c))}
+            "impressions": c.impressions, "clicks": c.clicks, "ctr": round(c.clicks / c.impressions, 4) if c.impressions else None, "cpmRate": c.cpm_rate, "at": c.at, **({} if staff else NUM.of(c)), **SHOP.state_of(c)}
 
 
 # ================= business =================
@@ -981,6 +984,8 @@ def _pv_kyc(db, p, k, v, changes):
     from .ad_limits import check_kyc_limits
     return check_kyc_limits(v)
 
+def _pv_shop(db, p, k, v, changes): return SHOP.check_settings(p.get("shop") or {}, v)      # owner 14 Dec: small-shop ads (shop_ads)
+
 def _pv_adjust(db, p, k, v, changes):
     from .ad_pricing import check_adjust
     return check_adjust(v)
@@ -992,7 +997,7 @@ POLICY_CHECKS = {**dict.fromkeys(POLICY_RANGES, _pv_range), "placements": _pv_pl
                  "packages": _pv_packages, "placeRates": _pv_pricing, "fees": _pv_pricing,
                  **dict.fromkeys(("requireVerified", "personalization", "usePriceBook", "allIndiaUsesHighest", "hushAds"), _pv_bool),
                  "hushPlacements": _pv_hush_placements,
-                 "adjust": _pv_adjust, "kycFreeMonthly": _pv_kyc}      # owner 12 Dec: price per Hush/Glow/both, spot, targeting, account type
+                 "adjust": _pv_adjust, "shop": _pv_shop, "kycFreeMonthly": _pv_kyc}      # owner 12 Dec: price per Hush/Glow/both, spot, targeting, account type
 
 
 def _policy_value(db: Session, p: dict, k: str, v, changes: dict):
@@ -1091,6 +1096,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     if c.status not in allowed: raise HTTPException(409, f"Can't {b.action} a {c.status} campaign")
     if b.action == "pause" and c.status == "paused" and HOLD.by(db, c) == "staff": raise HTTPException(409, "Our team has paused it already")
     if b.action in ("reject", "request_changes") and not b.note.strip(): raise HTTPException(400, "Tell the business why")
+    if b.action in ("pause", "cancel") and not b.note.strip() and SHOP.feature(db, None, "adsHold") is True: raise HTTPException(400, "Write the reason. The business reads it")
     if b.action in ("approve", "resume"): never_gambling(c)
     if b.action == "approve" and _RV.approve(db, c, a, b.seen, b.note):
         audit(db, a.handle, "campaign.approve_first", f"{cid} {b.note}"); db.commit(); return {**cmp_json(c, True), "awaitingSecondApproval": True}
@@ -1099,7 +1105,7 @@ def review(cid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Dep
     elif b.action == "resume": HOLD.resume(db, c, staff=True)
     else: c.status = {"approve": "approved", "reject": "rejected", "request_changes": "changes", "cancel": "cancelled"}[b.action]; HOLD.forget(db, c)
     if b.action == "resume": _AN.resumed(db, c)
-    if b.action == "approve": SEEN.keep(db, c)
+    if b.action == "approve": SEEN.keep(db, c); SHOP.start_now(c)
     if b.action == "approve":   # price locked at approval: the place rate for its states + platform fees (R82; same as the quote)
         from . import ad_pricing as _AP; _owner = db.get(M.User, adv_owner) if (adv_owner := getattr(db.get(A.Advertiser, c.advertiser_id), "owner_id", None)) else None; c.cpm_rate = _AP.price(policy(db), c.targeting, db, c.placements, _AP.account_types(db, _owner))["cpm"]
         from .enterprise_money import cpm as _agreed; c.cpm_rate = _agreed(db, c) or c.cpm_rate      # a company's own agreed price (features.entSlabs OFF)

@@ -598,6 +598,8 @@ rewardGift|Gift rewards|Win a gift
 winnerDetails|Winner details|What a winner must give to receive a prize
 [D|Ads]
 ads|Boosts|Posts shown more for money
+adsEasy|Easy ad|One short form for small shops: a line, a photo, a place, a budget; it becomes an ordinary draft
+adsHold|Hold and run again|A business puts its own ad on hold, also until a time, and runs it again
 adsBudgetChange|Campaign budget change|Owners change a running campaign budget; only the owner raises; a large raise needs a second person
 adsManagerApp|Ads Manager app|The separate Ads Manager app for advertisers (web and mobile), shown only while adsManager is on
 learnRoute|Learn Route|The Learn Route module: learning discovery and direct navigation (master switch)

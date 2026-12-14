@@ -48,6 +48,8 @@ import { refundSteps } from './refundSteps';
 import { afterAnswer, cleanIdentifier, isCode, type SignInAnswer, type SignInStep } from './signinFlow';
 import { ask, askText } from './ask';
 import { BudgetChange } from './budgetChange';
+import { HoldCard, loadOptions, Open } from './shop';
+import { shows } from './shopModel';
 import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
 
 const SUPPORT = 'support@dendo.store';
@@ -199,7 +201,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   return (
     <section data-mscreen="Dashboard" className="page">
-      <div className="page__head"><h1>{adv.businessName}</h1>{mayOpen(adv.can, '/campaigns/new') && <button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button>}</div>
+      <div className="page__head"><h1>{adv.businessName}</h1>{mayOpen(adv.can, '/campaigns/new') && <div className="row"><Open part="easy"><button className="btn" onClick={() => go('/easy')}>Easy ad</button></Open><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>}</div>
       {adv.status !== 'verified' && <div className="notice">Your business is <b>{adv.status}</b>. You can draft campaigns now; adding funds and submitting wait for staff verification.</div>}
       <Gate q={q}>{cs => {
         const live = cs.filter(c => c.status === 'active' || c.status === 'approved');
@@ -363,7 +365,7 @@ export function Campaigns({ adv }: { adv?: Advertiser } = {}) {
   const [brand, setBrand] = useState(savedBrand); const myBrand = current(brand, bs.data ?? []);
   return (
     <section data-mscreen="Campaigns" className="page">
-      <div className="page__head"><h1>Campaigns</h1>{mayOpen(adv?.can, '/campaigns/new') && <button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button>}</div>
+      <div className="page__head"><h1>Campaigns</h1>{mayOpen(adv?.can, '/campaigns/new') && <div className="row"><Open part="easy"><button className="btn" onClick={() => go('/easy')}>Easy ad</button></Open><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>}</div>
       <div className="tabs" role="tablist" aria-label="Filter campaigns">
         {['all', 'draft', 'pending', 'active', 'paused', 'completed', 'archived'].map(s => <button key={s} role="tab" aria-selected={filter === s} className={filter === s ? 'on' : ''} onClick={() => setFilter(s)}>{tabLabel(s)}</button>)}
       </div>
@@ -611,6 +613,7 @@ export function CampaignDetail({ id }: { id: string }) {
   const q = useLoad(() => api<Report>(`/business/campaigns/${id}/report`), [id]);
   const a = useAction();
   const act = (action: CampaignAction) => a.run(async () => { await CAMPAIGN_ACTION[action](id); q.reload(); });
+  const shop = useLoad(loadOptions, []), hold = shows(shop.data, 'hold');      // the hold card takes the place of Pause and Resume
   return (
     <Gate q={q}>{c => (
       <section data-mscreen="CampaignDetail" className="page">
@@ -619,15 +622,16 @@ export function CampaignDetail({ id }: { id: string }) {
           <div className="row">
             <button className="btn" onClick={() => go(`/campaigns/${id}/duplicate`)}>Duplicate</button>
             {['draft', 'changes', 'rejected'].includes(c.status) && <><button className="btn" onClick={() => go(`/campaigns/${id}/edit`)}>Edit</button><button className="btn btn--primary" disabled={a.busy} onClick={() => act('submit')}>Submit for review</button></>}
-            {['approved', 'active'].includes(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('pause')}>Pause</button>}
-            {c.status === 'paused' && <button className="btn btn--primary" disabled={a.busy} onClick={() => act('resume')}>Resume</button>}
+            {!hold && ['approved', 'active'].includes(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('pause')}>Pause</button>}
+            {!hold && c.status === 'paused' && <button className="btn btn--primary" disabled={a.busy} onClick={() => act('resume')}>Resume</button>}
             {canArchive(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('archive')}>Archive</button>}
             {c.status === 'archived' && <button className="btn" disabled={a.busy} onClick={() => act('unarchive')}>Bring back</button>}
             {!['completed', 'cancelled', 'archived'].includes(c.status) && <button className="btn btn--danger" disabled={a.busy} onClick={async () => { if (await ask('Stop this campaign for good? Unspent budget stays in your wallet.', 'Stop campaign')) act('cancel'); }}>Stop</button>}
           </div>
         </div>
         <FormError err={a.err} />
-        {c.reviewNote && <div className="notice">Reviewer note: {c.reviewNote}</div>}
+        {hold && <HoldCard c={c} done={q.reload} />}
+        {c.reviewNote && !(hold && c.state?.key === 'stopped') && <div className="notice">Reviewer note: {c.reviewNote}</div>}
         {c.status === 'rejected' && <AppealBox kind="campaign" id={c.id} />}
         <div className="stats">
           <Stat label="Spent" value={rupees(c.spent)} note={`of ${rupees(c.budget)} · ${rupees(c.remaining)} left`} />

@@ -1,5 +1,5 @@
 """Who paused a campaign, and what it was before (R114 port of 8b3fc5305). Only who paused it, or staff, lets it run again, and one that was never reviewed is still never reviewed.
-KV ad_hold/<campaign>: {by: business | money | suspension | staff | reach, from}."""
+KV ad_hold/<campaign>: {by: business | money | suspension | staff | reach, from, at: when it was paused, until + endDate: the business's own timed hold (shop_ads)}."""
 from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -27,7 +27,7 @@ def by(db: Session, c: A.Campaign) -> str:
 def pause(db: Session, c: A.Campaign, side: str) -> None:
     """Paused already: whose it is changes, what it was before doesn't."""
     before = kept(db, c.id).get("from", "approved") if c.status == "paused" else "pending" if c.status == "pending" else "approved"
-    r = db.get(M.KV, (NS, c.id)); v = {"by": side, "from": before}
+    r = db.get(M.KV, (NS, c.id)); v = {"by": side, "from": before, "at": (kept(db, c.id).get("at") if c.status == "paused" else None) or M.now_ms()}
     if r: r.value = v
     else: db.add(M.KV(ns=NS, key=c.id, value=v))
     c.status = "paused"; db.flush()

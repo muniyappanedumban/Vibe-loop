@@ -257,25 +257,25 @@ export function HushLanding() {
  *  district + state before adding it. Uses the existing /geo API; adds to the same include/exclude fields above. */
 /** Owner 28 Nov: "set location and radius". A centre point (search or this device) + km. People only see it when their
  *  app shares a coarse (~1 km) location for that request; the point is never stored for them. Admin sets the km range or turns it off. */
-function RadiusPicker({ r, set, minKm, maxKm, bg }: { bg?: MapBg | null; r: ExtraTargeting['radius']; set: (r: ExtraTargeting['radius']) => void; minKm: number; maxKm: number }) {
+export function RadiusPicker({ r, set, minKm, maxKm, bg, simple = false, start = 10 }: { simple?: boolean; start?: number; bg?: MapBg | null; r: ExtraTargeting['radius']; set: (r: ExtraTargeting['radius']) => void; minKm: number; maxKm: number }) {
   const [q, setQ] = useState(''); const [hits, setHits] = useState<{ name: string; address: string; lat: number; lng: number }[]>([]); const [err, setErr] = useState('');
   const search = () => { setErr(''); api<{ items: { name: string; address: string; lat: number; lng: number }[] }>(`/places/search?q=${encodeURIComponent(q.trim())}`)
     .then(d => { setHits(d.items.slice(0, 6)); if (!d.items.length) setErr('No places found'); }).catch(e => setErr((e as Error).message)); };
   const [unit, setUnit] = useState<'km' | 'mi'>('km'); const show = (km: number) => unit === 'km' ? `${km} km` : `${Math.round(km / 1.609)} mi`;
-  const here = () => navigator.geolocation?.getCurrentPosition(p => set({ lat: +p.coords.latitude.toFixed(4), lng: +p.coords.longitude.toFixed(4), km: clampKm(r?.km ?? 10, minKm, maxKm), label: 'Around my location' }), () => setErr('Location permission was refused'));
+  const here = () => navigator.geolocation?.getCurrentPosition(p => set({ lat: +p.coords.latitude.toFixed(4), lng: +p.coords.longitude.toFixed(4), km: clampKm(r?.km ?? start, minKm, maxKm), label: 'Around my location' }), () => setErr('Location permission was refused'));
   return (
-    <fieldset data-mscreen="RadiusPicker" className="field"><legend className="field__label">Area around a place (radius)</legend>
-      {r ? <p className="small">Within <b>{r.km} km</b> of <b>{r.label || `${r.lat}, ${r.lng}`}</b> <button type="button" className="btn btn--link" onClick={() => set(null)}>Remove</button></p> : <p className="muted small">Optional. Leave empty to use states / PIN codes only.</p>}
+    <fieldset data-mscreen="RadiusPicker" className="field"><legend className="field__label">{simple ? 'Your place' : 'Area around a place (radius)'}</legend>
+      {r ? <p className="small">Within <b>{r.km} km</b> of <b>{r.label || `${r.lat}, ${r.lng}`}</b> <button type="button" className="btn btn--link" onClick={() => set(null)}>Remove</button></p> : <p className="muted small">{simple ? 'Tap the map, or search for your shop, street or town.' : 'Optional. Leave empty to use states / PIN codes only.'}</p>}
       <div className="row"><input placeholder="Search a place — shop, area, town" value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); if (q.trim().length >= 2) search(); } }} />
         <button type="button" className="btn" disabled={q.trim().length < 2} onClick={search}>Search</button>
         <button type="button" className="btn btn--link" onClick={here}>Use my location</button></div>
       {hits.length > 0 && <ul className="thumbs">{hits.map(h => <li key={`${h.lat},${h.lng}`}><span>{h.name}<span className="muted small"> {h.address}</span></span>
-        <button type="button" className="btn btn--link" onClick={() => { set({ lat: +h.lat.toFixed(4), lng: +h.lng.toFixed(4), km: clampKm(r?.km ?? 10, minKm, maxKm), label: h.name.slice(0, 80) }); setHits([]); }}>Use</button></li>)}</ul>}
-      <AreaMap bg={bg} mode="radius" radius={r} corners={[]} onPick={(lat, lng) => set({ lat, lng, km: clampKm(r?.km ?? 10, minKm, maxKm), minKm: r?.minKm, label: `${lat}, ${lng}` })} />
-      {r && <div className="row"><label className="check"><input type="radio" checked={unit === 'km'} onChange={() => setUnit('km')} /> km</label><label className="check"><input type="radio" checked={unit === 'mi'} onChange={() => setUnit('mi')} /> miles</label></div>}
+        <button type="button" className="btn btn--link" onClick={() => { set({ lat: +h.lat.toFixed(4), lng: +h.lng.toFixed(4), km: clampKm(r?.km ?? start, minKm, maxKm), label: h.name.slice(0, 80) }); setHits([]); }}>Use</button></li>)}</ul>}
+      <AreaMap bg={bg} mode="radius" radius={r} corners={[]} onPick={(lat, lng) => set({ lat, lng, km: clampKm(r?.km ?? start, minKm, maxKm), minKm: r?.minKm, label: `${lat}, ${lng}` })} />
+      {r && !simple && <div className="row"><label className="check"><input type="radio" checked={unit === 'km'} onChange={() => setUnit('km')} /> km</label><label className="check"><input type="radio" checked={unit === 'mi'} onChange={() => setUnit('mi')} /> miles</label></div>}
       {r && <Field label={`Radius: ${show(r.km)}`}><div className="row"><input type="range" min={minKm} max={maxKm} step={1} value={r.km} onChange={e => set({ ...r, km: +e.target.value, minKm: Math.min(r.minKm ?? 0, +e.target.value - 1) })} />
         <input type="number" min={unit === 'km' ? minKm : Math.ceil(minKm / 1.609)} max={unit === 'km' ? maxKm : Math.floor(maxKm / 1.609)} step={1} style={{ width: 80 }} aria-label={`Radius in ${unit}`} value={unit === 'km' ? r.km : Math.round(r.km / 1.609)} onChange={e => { const km = Math.max(minKm, Math.min(maxKm, Math.round(unit === 'km' ? +e.target.value : +e.target.value * 1.609))); set({ ...r, km, minKm: Math.min(r.minKm ?? 0, km - 1) }); }} /></div></Field>}
-      {r && <Field label={`Skip the centre: ${show(r.minKm ?? 0)}`} hint="A ring — e.g. 10–50 km reaches nearby towns but not the city itself. 0 = whole circle."><input type="range" min={0} max={Math.max(0, r.km - 1)} step={1} value={r.minKm ?? 0} onChange={e => set({ ...r, minKm: +e.target.value })} /></Field>}
+      {r && !simple && <Field label={`Skip the centre: ${show(r.minKm ?? 0)}`} hint="A ring — e.g. 10–50 km reaches nearby towns but not the city itself. 0 = whole circle."><input type="range" min={0} max={Math.max(0, r.km - 1)} step={1} value={r.minKm ?? 0} onChange={e => set({ ...r, minKm: +e.target.value })} /></Field>}
       {err && <p className="muted small" role="status">{err}</p>}
     </fieldset>
   );

@@ -1,0 +1,103 @@
+// Small-shop ads (owner 14 Dec): the one-page easy ad, and the hold card on a campaign. Both show only while GET /business/ads/options says so.
+import { useState } from 'react';
+import { api, fromIstInput, rupees, toIstInput, uploadMedia, when, type Advertiser, type Campaign } from './api';
+import { readAsDataUrl } from './creativeTools';
+import { RadiusPicker } from './extra';
+import { clampKm } from './placeTargets';
+import type { Quote } from './quote';
+import { shownRange } from './quote';
+import { go } from './router';
+import { easyBody, heldFor, holdMode, shows, type AdState, type Easy, type Options, type Part } from './shopModel';
+import { Field, FormError, Loading, useAction, useLoad } from './ui';
+
+export const loadOptions = () => api<Options>('/business/ads/options').catch(() => null);
+/** Shown only while the part is open here: a button or link to it. */
+export function Open({ part, children }: { part: Part; children: React.ReactNode }) {
+  const o = useLoad(loadOptions, []); return shows(o.data, part) ? <>{children}</> : null;
+}
+
+const BLANK: Easy = { line: '', photo: null, how: 'circle', circle: null, pins: '', budget: '', days: '7' };
+
+export function EasyAd({ adv }: { adv: Advertiser }) {
+  const o = useLoad(loadOptions, []);
+  if (o.loading) return <Loading rows={4} />;
+  return shows(o.data, 'easy') ? <EasyForm adv={adv} o={o.data!} /> : <section className="page narrow" data-mscreen="EasyAd"><h1>This page is turned off</h1><p><a className="btn" href="#/campaigns/new">Make a campaign</a></p></section>;
+}
+
+function EasyForm({ adv, o }: { adv: Advertiser; o: Options }) {
+  const circles = o.radius.enabled; const [d, setD] = useState<Easy>({ ...BLANK, how: circles ? 'circle' : 'pins', budget: String(o.minBudget / 100) });
+  const [made, setMade] = useState<{ campaign: Campaign; quote: Quote } | null>(null); const [seen, setSeen] = useState(''); const a = useAction(); const up = useAction();
+  const set = <K extends keyof Easy>(k: K, v: Easy[K]) => setD(p => ({ ...p, [k]: v }));
+  const brands = useLoad(() => adv.needsBrand ? api<{ id: string; name: string; status: string }[]>('/business/brands').then(r => r.filter(b => b.status === 'active')) : Promise.resolve([]), []);
+  const pick = (f?: File) => { if (f) void up.run(async () => { const u = await uploadMedia(f); if (u.kind !== 'image') throw new Error('Choose a photo'); setSeen(await readAsDataUrl(f)); set('photo', u.url); }); };
+  const save = () => a.run(async () => { const b = easyBody(d, o, adv.needsBrand === true); if ('problem' in b) throw new Error(b.problem); setMade(await api('/business/ads/easy', { method: 'POST', body: b.body })); scrollTo(0, 0); });
+  if (made) return <Ready adv={adv} made={made} photo={d.photo ? seen : null} />;
+  return (
+    <section className="page narrow" data-mscreen="EasyAd">
+      <div className="page__head"><h1>Easy ad</h1><a className="btn btn--link" href="#/campaigns/new">More choices</a></div>
+      <form onSubmit={e => { e.preventDefault(); void save(); }}>
+        <div className="card"><h2>1. Your ad</h2>
+          {adv.needsBrand ? <Field label="Brand"><select value={d.brandId ?? ''} onChange={e => set('brandId', e.target.value)}><option value="">Choose a brand</option>{(brands.data ?? []).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field> : null}
+          <Field label="One line about what you offer" hint={`${d.line.length}/80`}><input value={d.line} maxLength={80} onChange={e => set('line', e.target.value)} placeholder="Fresh idli and dosa, open from 6 am" /></Field>
+          {d.photo ? <div className="row"><img src={seen} alt="Your ad photo" style={{ width: 140, height: 140, objectFit: 'cover', borderRadius: 12 }} /><button type="button" className="btn btn--link" onClick={() => set('photo', null)}>Remove photo</button></div>
+            : <Field label="Photo (you can skip this)"><input type="file" accept="image/jpeg,image/png,image/webp" disabled={up.busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} /></Field>}
+          <Field label="Your website (you can skip this)" hint={d.photo ? 'Without it, the button opens a chat with you.' : undefined}><input type="url" inputMode="url" maxLength={300} value={d.url ?? ''} onChange={e => set('url', e.target.value)} placeholder="https://" /></Field>
+          {up.busy ? <p className="muted small" role="status">Adding the photo…</p> : null}<FormError err={up.err} /></div>
+        <div className="card"><h2>2. Where</h2>
+          {circles ? <div className="row" role="radiogroup" aria-label="Where to show it"><label className="check"><input type="radio" name="how" checked={d.how === 'circle'} onChange={() => set('how', 'circle')} /> Around a place</label>
+            <label className="check"><input type="radio" name="how" checked={d.how === 'pins'} onChange={() => set('how', 'pins')} /> By PIN code</label></div> : null}
+          {d.how === 'circle' ? <><RadiusPicker simple r={d.circle} set={r => set('circle', r)} minKm={o.radius.minKm} maxKm={o.radius.maxKm} start={clampKm(3, o.radius.minKm, o.radius.maxKm)} bg={adv.policy?.radius?.map} />
+            <p className="muted small">Seen by adults near this place who allow ads to use their area. PIN codes reach more people.</p></>
+            : <Field label="PIN codes" hint={`Up to ${o.maxPins}, with a space or comma between them`}><textarea rows={2} inputMode="numeric" value={d.pins} onChange={e => set('pins', e.target.value)} placeholder="600001 600002" /></Field>}</div>
+        <div className="card"><h2>3. How much and how long</h2>
+          <div className="grid2"><Field label="Total budget (₹)" hint={`From ${rupees(o.minBudget)}`}><input inputMode="decimal" value={d.budget} onChange={e => set('budget', e.target.value)} /></Field>
+            <Field label="Days"><input type="number" min={1} max={90} value={d.days} onChange={e => set('days', e.target.value)} /></Field></div>
+          <p className="muted small">{rupees(o.cpm)} for 1,000 times shown. You pay only for what is shown.</p></div>
+        <FormError err={a.err} />
+        <button className="btn btn--primary" disabled={a.busy || up.busy}>{a.busy ? 'Saving…' : 'See the price'}</button>
+        <p className="muted small">Nothing is charged now.</p>
+      </form>
+    </section>);
+}
+
+function Ready({ adv, made, photo }: { adv: Advertiser; made: { campaign: Campaign; quote: Quote }; photo: string | null }) {
+  const a = useAction(); const { campaign: c, quote: q } = made; const ok = adv.status === 'verified';
+  return (
+    <section className="page narrow" data-mscreen="EasyAdReady">
+      <h1>Your ad is saved</h1>
+      <div className="card">{photo ? <img src={photo} alt="" style={{ width: '100%', maxHeight: 260, objectFit: 'cover', borderRadius: 12 }} /> : null}
+        <p className="muted small">Sponsored · {adv.businessName}</p><h2>{c.name}</h2>
+        <dl className="dl">{q.lines.map((l, i) => l.amount == null ? null : <div key={i}><dt>{l.label}</dt><dd>{rupees(l.amount)}</dd></div>)}
+          {shownRange(q) ? <div><dt>Times shown (estimate)</dt><dd>{shownRange(q)}</dd></div> : null}</dl>
+        {q.problems.map((p, i) => <p key={i} className="form-err">{p}</p>)}
+        <p className="muted small">LoopVib checks every ad first. The days start when it is approved.</p></div>
+      {ok ? null : <div className="notice">Your business is waiting to be verified. You can send this ad after that.</div>}
+      <FormError err={a.err} />
+      <div className="row">{ok ? <button className="btn btn--primary" disabled={a.busy} onClick={() => void a.run(async () => { await api(`/business/campaigns/${c.id}/submit`, { method: 'POST' }); go(`/campaigns/${c.id}`); })}>{a.busy ? 'Sending…' : 'Send for checking'}</button> : null}
+        <a className="btn" href={`#/campaigns/${c.id}`}>Keep as draft</a>{a.err ? <a className="btn" href="#/billing">Add money</a> : null}</div>
+    </section>);
+}
+
+/** Put an ad on hold (also until a time) and run it again. The server counts the held time and moves the end date. */
+export function HoldCard({ c, done }: { c: Campaign & { state?: AdState }; done: () => void }) {
+  const s = c.state, mode = holdMode(s); const a = useAction(); const [timed, setTimed] = useState(false); const [at, setAt] = useState(''); const [end, setEnd] = useState<'add' | 'keep'>('add');
+  if (!s || !mode) return null;
+  const send = (what: string, body: Record<string, unknown>) => void a.run(async () => { await api(`/business/campaigns/${c.id}/${what}`, { method: 'POST', body }); setTimed(false); setAt(''); done(); });
+  const choice = <fieldset className="field"><legend className="field__label">The end date</legend>
+    <label className="check"><input type="radio" name="enddate" checked={end === 'add'} onChange={() => setEnd('add')} /> Add the held days</label>
+    <label className="check"><input type="radio" name="enddate" checked={end === 'keep'} onChange={() => setEnd('keep')} /> Keep {when(c.endAt)}</label></fieldset>;
+  const later = <><Field label="Start again on (India time)"><input type="datetime-local" value={at} min={toIstInput(Date.now() + 300_000)} onChange={e => setAt(e.target.value)} /></Field>{choice}
+    <div className="row"><button className="btn btn--primary" disabled={a.busy || !at} onClick={() => send('hold', { until: fromIstInput(at), endDate: end })}>Hold until then</button><button className="btn btn--link" onClick={() => setTimed(false)}>Back</button></div></>;
+  return (
+    <div className="card" data-mscreen="HoldCard">
+      <h2>{s.label}</h2>
+      {mode === 'stopped' ? <><p>{s.reason || 'Ask support to have it looked at.'}</p><a className="btn" href="#/support">Ask support</a></> : null}
+      {s.nextAt ? <p>Next: {when(s.nextAt)}</p> : null}
+      {mode === 'hold' ? timed ? later : <><p className="muted small">On hold, the ad is not shown and costs nothing.</p><div className="row"><button className="btn" disabled={a.busy} onClick={() => send('hold', {})}>Hold</button>
+        <button className="btn" disabled={a.busy} onClick={() => setTimed(true)}>Hold until…</button></div></> : null}
+      {mode === 'run' ? <>{s.until ? <p>Starts again {when(s.until)}</p> : null}{s.heldMs != null ? <p className="muted small">On hold for {heldFor(s.heldMs)}.</p> : null}
+        {timed ? later : <>{choice}<div className="row"><button className="btn btn--primary" disabled={a.busy} onClick={() => send('run-again', { endDate: end })}>Run again now</button>
+          <button className="btn" disabled={a.busy} onClick={() => setTimed(true)}>{s.until ? 'Change the time' : 'Start again later…'}</button></div></>}</> : null}
+      <FormError err={a.err} />
+    </div>);
+}

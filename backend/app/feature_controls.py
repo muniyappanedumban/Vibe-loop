@@ -46,6 +46,8 @@ NOBODY = {"staffGoogleSignIn", "callStats", "entSlabs", "membersTable", "campaig
     "adworks.audiences", "adworks.creativeLibrary", "adworks.leadsInbox", "adworks.placeRadius",
     # R177: the running-campaign budget switch is checked with no person (campaign_budget.on)
     "adsBudgetChange",
+    # the hold is also read by the job that ends it and on every campaign answer (shop_ads): one answer for every business
+    "adsHold",
     # also platform- or group-wide, never one person's: the tamper-evident audit chain, the watermark burned into everyone's copy, staff finance close,
     # Glow business, a group's boost level, group bots, a group call being a standing voice room
     "auditChain", "burnedWatermark", "financeClose", "glowBusiness", "groupBoost", "groupBots", "voiceRooms",
