@@ -3,7 +3,7 @@
 // refuses to switch them off (backend/app/screen_rules.py) and the app keeps them reachable.
 export const APP_SCREENS: string[] = [
   'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AffiliateLinks', 'AppPin', 'Archive', 'AskBox', 'Assessments', 'AudienceGrowth', 'Audio',
-  'BackstagePass', 'BirthdayBuddy', 'BlinkArchive', 'Blog', 'BookNook', 'Boosts', 'BubbleMojiGallery', 'BucketBoard', 'Business', 'BusinessHub', 'BusinessBilling',
+  'BackstagePass', 'BirthdayBuddy', 'BlinkArchive', 'Blog', 'BookNook', 'Boosts', 'BubbleMojiGallery', 'BucketBoard', 'Business', 'BusinessCustomers', 'BusinessHub', 'BusinessNumbers', 'BusinessReviews', 'BusinessSetup', 'BusinessBilling',
   'BusinessCampaignNew', 'BusinessLeads', 'Call', 'CallLog', 'Capsules', 'CashFlow', 'ChangeHandle', 'ChangePassword', 'ChatGamesList', 'ChatMe',
   'ChatMedia', 'ChatRoom', 'ChatSearch', 'ChatSecurity', 'ChatThread', 'Chats', 'CheckInCircle', 'ChoreRotation', 'CollabCanvas', 'Comments',
   'Compare', 'CompareProduct', 'ComplimentCards', 'ConfessionBox', 'ContentHub', 'Copilot', 'Copyright', 'CopyrightReport', 'CountdownTogether',

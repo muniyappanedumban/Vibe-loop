@@ -63,4 +63,6 @@ def test_customers_are_counts_and_times(client, admin, riya):
     assert "size 8" not in str(r) and "text" not in x
     with SessionLocal() as db: db.add(M.ChatMsg(conv_id=cid, sender=me, text="Yes")); db.commit()
     assert client.get("/org/customers", headers=riya).json()["waiting"] == w - 1
+    with SessionLocal() as db: c = db.get(M.Conv, cid); c.state = {**(c.state or {}), me: {"locked": True}}; db.commit()
+    assert all(i["convId"] != cid for i in client.get("/org/customers", headers=riya).json()["items"])      # a locked chat's name stays behind its PIN
     assert client.get("/org/customers", headers=u1).status_code == 403 and client.get("/org/customers?days=5", headers=riya).status_code == 422

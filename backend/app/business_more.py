@@ -140,6 +140,9 @@ def customers(days: int = Query(30), u: M.User = Depends(current_user), db: Sess
     from .blink_rule import removed
     from .v2common import blocked_between
     people = {p.id: p for p in db.scalars(select(M.User).where(M.User.id.in_({s for s, *_ in got}))).all()} if got else {}
+    from .routes_chat import my_state
+    shut = {c.id for c in db.scalars(select(C).where(C.id.in_({c for _, c, *_ in got}))) if my_state(c, u.id).get("locked")} if got else set()      # a locked chat's name stays behind its PIN
+    got = [r for r in got if r[1] not in shut]
     items = [{"id": s, "name": people[s].name, "handle": people[s].handle, "convId": c, "messages": int(n), "lastAt": int(at), "answered": c in answered}
              for s, c, n, at in got if s in people and not removed(people[s]) and not blocked_between(db, u.id, s)]
     return {"days": days, "count": len(items), "waiting": sum(1 for x in items if not x["answered"]), "items": items,

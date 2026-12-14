@@ -2265,6 +2265,18 @@
 "line": "The main switch for Business. Off: no business tool shows in the app. On: each tool still follows its own switch.",
 "name": "LoopVib Business"
 },
+"bizNumbers": {
+"line": "A business sees how often its page and buttons were used. Counts only, never who.",
+"name": "Business: numbers"
+},
+"bizReviews": {
+"line": "People review a business once with stars and words; the business can answer in public.",
+"name": "Business: reviews"
+},
+"bizCustomers": {
+"line": "A business sees who wrote to it and who still waits for an answer. The words are never read.",
+"name": "Business: customers"
+},
 "rajiBusiness": {
 "line": "Shop owners get RAJI's product descriptions, reply drafts and a morning brief. RAJI never sends or posts for them.",
 "name": "RAJI for business"
