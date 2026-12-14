@@ -94,8 +94,8 @@ class Towns:
             for b in range(x - 1, x + 2):
                 for name, kind, la, lo, st in self.grid.get((a, b), ()):
                     d = _km(lat, lng, la, lo)
-                    if d <= TOWN_KM[kind] and (best is None or d / TOWN_KM[kind] < best[0]): best = (d / TOWN_KM[kind], name, st)
-        return best and (best[1], best[2])
+                    if d <= TOWN_KM[kind] and (best is None or d / TOWN_KM[kind] < best[0]): best = (d / TOWN_KM[kind], name, st, la, lo)
+        return best and ((best[1], best[3], best[4]), best[2])
 
 def read_xml(path: str):
     """Yields (id, tags, lat, lng) for tagged nodes and for ways (at the middle of their corners). Keeps every node's point: small extracts only."""
@@ -142,12 +142,22 @@ def make(src: str, out: str, date: str) -> dict:
         if at is None: far += 1; continue
         areas[at[0]][p["id"]] = p
         if at[1]: state_of.setdefault(at[0], at[1])
+    # Two towns can share a name (Aurangabad, Bilaspur). Each keeps its own file: the state is added to the name, and the town's place too if that is still not enough.
+    seen: dict = defaultdict(list)
+    for key in sorted(areas): seen[key[0].lower()].append(key)
+    label: dict = {}
+    for keys in seen.values():
+        for key in keys:
+            st = state_of.get(key); name = key[0] if len(keys) == 1 else (key[0][:36] + ", " + st[:20] if st else key[0][:42])
+            if sum(1 for k in keys if (state_of.get(k) or "") == (st or "")) > 1 and len(keys) > 1: name = "%s (%.2f, %.2f)" % (name[:42], key[1], key[2])
+            label[key] = name
     os.makedirs(out, exist_ok=True); report: dict = defaultdict(lambda: {"towns": 0, "places": 0, "bytes": 0, "kinds": defaultdict(int)}); cut = 0
     rank = {k: i for i, k in enumerate(RANK)}
-    for area, ps in sorted(areas.items()):
+    for key, ps in sorted(areas.items()):
+        area = label[key]
         items = sorted(ps.values(), key=lambda p: (rank.get(p["kind"], len(RANK)), p["name"]))
         cut += max(0, len(items) - PER_FILE); items = items[:PER_FILE]
-        st = state_of.get(area) or "State not in the data"; d = os.path.join(out, slug(st)); os.makedirs(d, exist_ok=True)
+        st = state_of.get(key) or "State not in the data"; d = os.path.join(out, slug(st)); os.makedirs(d, exist_ok=True)
         body = json.dumps({"area": area[:60], "places": items}, ensure_ascii=False, separators=(",", ":"))
         with open(os.path.join(d, slug(area) + ".json"), "w", encoding="utf-8") as f: f.write(body)
         r = report[st]; r["towns"] += 1; r["places"] += len(items); r["bytes"] += len(body.encode())

@@ -40,3 +40,22 @@ def test_every_kind_the_script_writes_is_one_the_loader_takes(tmp_path, client, 
     body = json.loads((tmp_path / "out" / "kerala" / "kochi.json").read_text())
     assert client.post("/admin/travel/places", headers=admin, json=body).status_code == 200      # the file is exactly what the admin loader reads
     assert client.delete("/admin/travel/places?area=Kochi", headers=admin).status_code == 200
+
+
+def test_two_towns_with_one_name_stay_two(tmp_path):
+    """Aurangabad is in Maharashtra and in Bihar: each keeps its own file and its own area name, so the loader never replaces one with the other."""
+    import json, os, importlib.util
+    spec = importlib.util.spec_from_file_location("osm_places", os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "osm_places.py")); o = importlib.util.module_from_spec(spec); spec.loader.exec_module(o)
+    src = tmp_path / "x.osm"
+    src.write_text("""<osm>
+<node id='1' lat='19.87' lon='75.34'><tag k='place' v='city'/><tag k='name' v='Aurangabad'/><tag k='is_in:state' v='Maharashtra'/></node>
+<node id='2' lat='24.75' lon='84.37'><tag k='place' v='town'/><tag k='name' v='Aurangabad'/><tag k='is_in:state' v='Bihar'/></node>
+<node id='3' lat='19.88' lon='75.35'><tag k='amenity' v='hospital'/><tag k='name' v='City Hospital'/></node>
+<node id='4' lat='24.76' lon='84.38'><tag k='amenity' v='hospital'/><tag k='name' v='Sadar Hospital'/></node>
+</osm>""")
+    out = tmp_path / "out"; o.make(str(src), str(out), "test")
+    got = {}
+    for root, _, files in os.walk(out):
+        for n in files:
+            if n != "manifest.json": f = json.load(open(os.path.join(root, n))); got[f["area"]] = [p["name"] for p in f["places"]]
+    assert got == {"Aurangabad, Maharashtra": ["City Hospital"], "Aurangabad, Bihar": ["Sadar Hospital"]}
