@@ -14,8 +14,8 @@ export function rangeOf(kind: string, today: string, first = '', last = ''): { f
 }
 export const count = (n: number | null | undefined) => typeof n === 'number' && Number.isFinite(n) ? n.toLocaleString('en-IN') : 'Not counted';
 export type Overview = { tooSmall?: boolean; floor?: number; first: string; last: string; state: string | null; accounts: Record<string, number>; active: Record<string, number>; phones: Record<string, number>; payments: Record<string, number>;
-  series: { day: string; new: number; active: number }[]; notCounted: Record<string, string>; notes: Record<string, string>; kinds?: Record<string, number>; places?: Record<string, number>; placeUnknown?: number };
-export const NOT_COUNTED_NAMES: Record<string, string> = { firstOpens: 'Opened the app but never signed up', storeInstalls: 'Play Store and App Store installs', gender: 'Men and women', websiteVisits: 'Website visits', erased: 'Erased accounts', profit: 'Profit' };
+  series: { day: string; new: number; active: number }[]; notCounted: Record<string, string>; notes: Record<string, string>; kinds?: Record<string, number>; places?: Record<string, number>; placeUnknown?: number; zones?: { zone: string; name: string; accounts: number }[]; districts?: Record<string, number>; districtUnknown?: number };
+export const NOT_COUNTED_NAMES: Record<string, string> = { firstOpens: 'Opened the app but never signed up', storeInstalls: 'Play Store and App Store installs', gender: 'Men and women', websiteVisits: 'Website visits', erased: 'Erased accounts', profit: 'Profit', partsOther: 'Travel guide, VibeMap, Worth it and RAJI users', subZones: 'Sub-zones and areas' };
 export type Visits = { first: string; last: string; days: { day: string; landing: number; ads: number }[]; total: { landing: number; ads: number }; pages: { site: string; page: string; opens: number }[]; note: string };
 export type Costs = { kinds: Record<string, string>; months: Record<string, Record<string, number>> };
 export const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
@@ -29,3 +29,5 @@ export const costTotal = (c: Record<string, number> | undefined) => Object.value
 /** Profit of a month: income from the books minus the costs typed in. No costs typed: not known, never "all income is profit". */
 export const profitOf = (income: number, c: Record<string, number> | undefined): number | null => c && Object.keys(c).length ? income - costTotal(c) : null;
 export const SITE_NAMES: Record<string, string> = { landing: 'Landing website', ads: 'Ads Manager website' };
+export type Parts = { tooSmall?: boolean; floor?: number; first: string; last: string; beforeFirst: string; beforeLast: string; rows: { key: string; part: string; what: string; now: number; before: number }[]; notCounted: string };
+export const daysIn = (r: { first: string; last: string }) => Math.round((Date.parse(r.last + 'T00:00:00Z') - Date.parse(r.first + 'T00:00:00Z')) / 86_400_000) + 1;

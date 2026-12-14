@@ -79,3 +79,18 @@ def test_site_visits_count_page_opens_only_while_on_and_keep_nothing_personal(cl
     assert {(p["site"], p["page"]): p["opens"] for p in j["pages"]} == {("landing", "/"): 2, ("landing", "/help"): 1, ("landing", "other"): 1, ("ads", "/"): 1}
     assert "12345" not in str(j)
     assert client.get("/admin/site/visits", headers=login(client, "riya@vibeloop.app")).status_code in (401, 403)
+
+
+def test_zones_districts_and_parts(client, cfg, admin):
+    cfg(peopleDesk=True); g = lambda q: client.get(q, headers=admin)
+    j = g("/admin/people/overview").json(); assert isinstance(j["zones"], list) and all(set(z) == {"zone", "name", "accounts"} for z in j["zones"]) and "districts" not in j
+    with SessionLocal() as db:
+        db.query(M.User).update({M.User.state: "TN"}); db.commit(); n = db.query(M.User).count()
+    j = g("/admin/people/overview?state=TN").json()
+    if n >= PD.FLOOR: assert "districts" in j and j["districtUnknown"] <= n and "zones" not in j
+    else: assert j["tooSmall"] is True
+    assert g("/admin/people/parts?first=2026-10-01&last=2026-12-01").status_code == 400      # more than 31 days
+    p = g("/admin/people/parts?first=2026-12-08&last=2026-12-14").json()
+    assert p["beforeFirst"] == "2026-12-01" and p["beforeLast"] == "2026-12-07" and {r["key"] for r in p["rows"]} >= {"posts", "messages", "calls"} and all(r["now"] >= 0 and r["before"] >= 0 for r in p["rows"])
+    assert g("/admin/people/parts?state=ZZ").json().get("tooSmall") is True
+    assert client.get("/admin/people/parts", headers=login(client, "riya@vibeloop.app")).status_code in (401, 403)

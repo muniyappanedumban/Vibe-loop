@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, loadError } from '../api';
 import { ask } from '../Ask';
-import { RANGES, rangeOf, indiaDay, count, NOT_COUNTED_NAMES, rupees, paiseOf, costTotal, profitOf, SITE_NAMES, type Overview, type Visits, type Costs } from '../peopleDesk';
+import { RANGES, rangeOf, indiaDay, count, NOT_COUNTED_NAMES, rupees, paiseOf, costTotal, profitOf, SITE_NAMES, daysIn, type Overview, type Visits, type Costs, type Parts } from '../peopleDesk';
 
-const TABS: [string, string][] = [['overview', 'Overview'], ['phones', 'Phones'], ['kinds', 'Kinds of account'], ['places', 'Places'], ['payments', 'Payments'], ['web', 'Website visits'], ['profit', 'Profit'], ['later', 'Not counted yet'], ['more', 'Money, tax and help']];
+const TABS: [string, string][] = [['overview', 'Overview'], ['phones', 'Phones'], ['kinds', 'Kinds of account'], ['parts', 'Glow, Hush and other parts'], ['places', 'Places'], ['payments', 'Payments'], ['web', 'Website visits'], ['profit', 'Profit'], ['later', 'Not counted yet'], ['more', 'Money, tax and help']];
 const LINKS: [string, string, string][] = [['users', 'People', 'Find one person by ID, name or phone.'], ['analytics', 'Analytics', 'Who comes back, and how each part of the app is used.'], ['revenue', 'Revenue', 'Sales and income.'],
   ['taxdesk', 'GST & invoices', 'Tax reports and every invoice.'], ['txmon', 'Payment monitor', 'Each payment and where it stands.'], ['supportdesk', 'Support desk', 'Tickets and chats with people.'],
   ['rjiai', 'RAJI', 'Switches, name and version, and what it could not answer.'], ['zones', 'Zones', 'States, districts, zones and sub-zones.'], ['enterprise', 'Enterprise', 'Companies and their limits.']];
@@ -28,7 +28,7 @@ export function PeopleDesk() {
       <span className="muted small">{r.first === r.last ? r.first : `${r.first} to ${r.last}`}{state && tab !== 'web' ? ` · ${state}` : ''}</span>
     </div> : null}
     {badDates ? <p className="small" role="alert">Choose a first and a last day, not after today and at most a year apart. Showing the last 30 days until then.</p> : null}
-    {tab === 'web' ? <WebVisits first={r.first} last={r.last} /> : tab === 'profit' ? <Profit /> : res.error ? <p className="errbox" role="alert">{loadError(new Error(res.error))}</p> : !d ? <p className="muted">Loading…</p> : d.tooSmall ? <p className="note" role="status">Fewer than {d.floor} accounts here, so no numbers are shown for it by itself. They are counted under Other in Places and in the all-India numbers.</p> : <>
+    {tab === 'web' ? <WebVisits first={r.first} last={r.last} /> : tab === 'parts' ? <PartsTab r={r} state={state} /> : tab === 'profit' ? <Profit /> : res.error ? <p className="errbox" role="alert">{loadError(new Error(res.error))}</p> : !d ? <p className="muted">Loading…</p> : d.tooSmall ? <p className="note" role="status">Fewer than {d.floor} accounts here, so no numbers are shown for it by itself. They are counted under Other in Places and in the all-India numbers.</p> : <>
       {tab === 'overview' ? <>
         {tiles([['All accounts', d.accounts.all], ['New today', d.accounts.newToday], ['New in 7 days', d.accounts.new7], ['New in 30 days', d.accounts.new30], ['New in the chosen days', d.accounts.newInRange],
           ['Using the app now', d.active.now, 'last 5 minutes'], ['Active today', d.active.today], ['Active in 7 days', d.active.last7], ['Active in 30 days', d.active.last30], ['Active in the chosen days', d.active.inRange],
@@ -44,7 +44,12 @@ export function PeopleDesk() {
         <Card title="Erased accounts"><p className="note">{d.notCounted.erased}</p></Card></> : <p className="muted">Kinds of account are counted for all of India. Choose "All of India" to see them.</p>) : null}
       {tab === 'places' ? (d.places ? <Card title="Accounts by state"><p className="note">A state with very few people is not shown by itself; it is counted under Other. Numbers are rounded. {count(d.placeUnknown)} accounts have no state yet. Districts, zones and sub-zones are set up in <a className="link" href="#/zones">Zones</a>.</p>
         <div style={{ overflowX: 'auto' }}><table><thead><tr><th>State</th><th>Accounts</th></tr></thead><tbody>{Object.entries(d.places).sort((x, y) => y[1] - x[1]).map(([k, v]) => <tr key={k}><td>{k === 'other' ? 'Other' : k}</td><td>{count(v)}</td></tr>)}
-          {Object.keys(d.places).length === 0 ? <tr><td colSpan={2}>No state has enough people to show yet.</td></tr> : null}</tbody></table></div></Card> : <p className="muted">Choose "All of India" to compare states.</p>) : null}
+          {Object.keys(d.places).length === 0 ? <tr><td colSpan={2}>No state has enough people to show yet.</td></tr> : null}</tbody></table></div></Card> : d.districts ? <Card title={`Accounts by district in ${state}`}><p className="note">From the district people chose in their profile. {count(d.districtUnknown)} accounts here have not chosen one. A district with very few people is counted under Other; numbers are rounded. {d.notCounted.subZones}</p>
+        <div style={{ overflowX: 'auto' }}><table><thead><tr><th>District</th><th>Accounts</th></tr></thead><tbody>{Object.entries(d.districts).sort((x, y) => y[1] - x[1]).map(([k, v]) => <tr key={k}><td>{k === 'other' ? 'Other' : k}</td><td>{count(v)}</td></tr>)}
+          {Object.keys(d.districts).length === 0 ? <tr><td colSpan={2}>No district has enough people to show yet.</td></tr> : null}</tbody></table></div></Card> : null) : null}
+      {tab === 'places' && d.zones ? <Card title="Accounts by zone"><p className="note">A zone is a group of states, set up in <a className="link" href="#/zones">Zones</a>. Choose a state above to see its districts.</p>
+        <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Zone</th><th>Accounts</th></tr></thead><tbody>{d.zones.map(z => <tr key={z.zone}><td>{z.name}</td><td>{count(z.accounts)}</td></tr>)}
+          {d.zones.length === 0 ? <tr><td colSpan={2}>No zone has enough people to show yet.</td></tr> : null}</tbody></table></div></Card> : null}
       {tab === 'payments' ? <>{tiles([['Paid and active now', d.payments.paidActive], ['Plan ends in 7 days', d.payments.ending7], ['Paid in the chosen days', d.payments.paidInRange], ['Started paying, did not finish', d.payments.startedNotFinished, 'in the chosen days'], ['Payment failed', d.payments.failed, 'in the chosen days']])}
         <Card title="Money"><p className="note">Test payments are left out. Amounts, refunds and tax are on <a className="link" href="#/revenue">Revenue</a> and <a className="link" href="#/taxdesk">GST & invoices</a>. Profit is on the Profit tab.</p></Card></> : null}
       {tab === 'later' ? <Card title="Not counted yet"><p className="note">These are asked for but the server has nothing to count them from today. They are never shown as zero.</p>
@@ -93,4 +98,16 @@ function Profit() {
       <p className="small">Total: <b>{bad.length ? '–' : rupees(costTotal(Object.fromEntries(Object.entries(parsed).map(([k, v]) => [k, v ?? 0]))))}</b></p>
       <div className="row"><button className="btn sm" disabled={busy || bad.length > 0} onClick={save}>Save costs</button><button className="btn sm ghost" onClick={() => setMonth(null)}>Cancel</button></div></Card> : null}
   </>;
+}
+
+function PartsTab({ r, state }: { r: { first: string; last: string }; state: string }) {
+  const { Card } = KIT; const long = daysIn(r) > 31;
+  const v = useApi<Parts>(long ? '/admin/people/parts' : `/admin/people/parts?first=${r.first}&last=${r.last}${state ? `&state=${encodeURIComponent(state)}` : ''}`); const d = v.data;
+  if (v.error) return <p className="errbox" role="alert">{loadError(new Error(v.error))}</p>;
+  if (!d) return <p className="muted">Loading…</p>;
+  if (d.tooSmall) return <p className="note" role="status">Fewer than {d.floor} accounts here, so no numbers are shown for it by itself.</p>;
+  return <Card title="People who used each part">{long ? <p className="small" role="status">This table covers 31 days at most, so it shows the last 30 days.</p> : null}
+    <p className="note">Now: {d.first} to {d.last}. Before: {d.beforeFirst} to {d.beforeLast}, the same number of days just earlier. One person is counted once per row. {d.notCounted}</p>
+    <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Part</th><th>What is counted</th><th>People now</th><th>People before</th><th>Change</th></tr></thead>
+      <tbody>{d.rows.map(x => <tr key={x.key}><td>{x.part}</td><td>{x.what}</td><td>{count(x.now)}</td><td>{count(x.before)}</td><td>{x.now === x.before ? 'Same' : x.now > x.before ? `${count(x.now - x.before)} more` : `${count(x.before - x.now)} fewer`}</td></tr>)}</tbody></table></div></Card>;
 }
