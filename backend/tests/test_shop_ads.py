@@ -50,7 +50,7 @@ def test_easy_ad_is_an_ordinary_draft_then_runs_its_days(client, admin, riya, sw
     assert pic["on"]["easy"] is True and pic["on"]["hold"] is False and pic["radius"] == {"enabled": True, "minKm": 1, "maxKm": 20} and pic["cpm"] > 0
     r = client.post("/business/ads/easy", headers=riya, json=b); assert r.status_code == 200, r.text
     c, q = r.json()["campaign"], r.json()["quote"]
-    assert c["status"] == "draft" and c["targeting"]["radius"]["km"] == 3 and q["budget"] == 100000 and q["ok"] and q["days"] >= 3
+    assert c["status"] == "draft" and c["targeting"]["radius"]["km"] == 3 and q["budget"] == 100000 and len(q["problems"]) == 1 and "PIN codes" in q["problems"][0] and q["days"] >= 3
     img = upload(client, riya); r = client.post("/business/ads/easy", headers=riya, json={**b, "photo": f"/media/{img}.png", "place": {"pins": ["600001", "600002"]}}); assert r.status_code == 200, r.text
     k = r.json()["campaign"]; assert k["targeting"]["zone"]["pins"] == ["600001", "600002"]
     cr = client.get(f"/business/campaigns/{k['id']}/creatives", headers=riya).json()["creatives"]

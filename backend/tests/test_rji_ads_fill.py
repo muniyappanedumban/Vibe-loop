@@ -39,9 +39,9 @@ def test_evenings_and_hold_follow_their_own_switches(client, riya, admin, on, no
     r = fill(client, riya, "Tea shop 500 rupees, run it only in the evenings, hold it till Friday", place=CIRCLE).json()
     assert "slots" not in r["form"] and r["hold"] is None                                                   # both parts are off: said so, not done
     assert {"slots", "hold"} <= {w["field"] for w in r["why"]}
-    sw("adsSlots", "adsHold")
+    from tests.test_shop_slots import seed, EVE, NIGHT; seed([]); sw("adsSlots", "adsHold")      # staff took every time away
     assert "no such time" in {w["field"]: w["text"] for w in fill(client, riya, "Tea shop 500 rupees in the evenings", place=CIRCLE).json()["why"]}["slots"]
-    from tests.test_shop_slots import seed, EVE, NIGHT; seed([EVE, NIGHT]); cache.clear()
+    seed([EVE, NIGHT]); cache.clear()
     r = fill(client, riya, "Tea shop 500 rupees, run it only in the evenings, hold it till Friday", place=CIRCLE, campaignId="cmp_x").json()
     assert r["form"]["slots"] == ["evening"] and r["hold"]["until"] > M.now_ms() and r["hold"]["submit"]["path"] == "/business/campaigns/cmp_x/hold"
     assert fill(client, riya, "Tea shop 500 rupees", place=CIRCLE, slots=["midnight-xyz"]).status_code == 400

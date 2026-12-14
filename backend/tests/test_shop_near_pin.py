@@ -13,7 +13,7 @@ CIRCLE = {"lat": 13.0827, "lng": 80.2707, "km": 3}
 BOX = [[13.0, 80.2], [13.0, 80.3], [13.1, 80.3], [13.1, 80.2]]
 
 @pytest.fixture(autouse=True)
-def offices():
+def offices(client):
     PP._PINS.clear()
     with SessionLocal() as db:
         for p, la, lo in (("600001", 13.09, 80.28), ("600002", 13.07, 80.27), ("641001", 11.0, 76.96)): db.merge(GeoPin(pin=p, state_code="TN", district_id="tn-x", office=p, lat=la, lng=lo))
@@ -31,6 +31,7 @@ def test_which_pin_codes_a_place_holds():
     assert pins({"radius": CIRCLE, "polygon": {"points": [[10.9, 76.9], [10.9, 77], [11.1, 77]]}}) == set()      # both must hold
 
 def test_the_ad_reaches_the_pin_code_and_nobody_it_should_not(client, admin, riya, run):
+    client.put("/admin/ads/policy", headers=admin, json={"radius": {"enabled": True, "minKm": 1, "maxKm": 20}})
     v = viewer(client, admin); uid = person(client, v, birthDate="1995-01-01", pin="600001", country="IN"); c = run(targeting={"radius": CIRCLE})["id"]
     ad = shown(client, v); assert ad and ad["campaignId"] == c and any("PIN code in your profile" in w for w in ad["why"])
     person(client, v, pin="641001"); assert shown(client, v) is None
@@ -41,7 +42,7 @@ def test_the_ad_reaches_the_pin_code_and_nobody_it_should_not(client, admin, riy
     person(client, v, birthDate="2012-01-01"); assert shown(client, v) is None
     person(client, v, birthDate=None); assert shown(client, v) is None
 
-def test_counted_once_and_a_place_without_pin_codes_is_said(client, admin, riya, run):
+def test_counted_once_and_a_place_without_pin_codes_is_said(client, admin, riya):
     v = viewer(client, admin); uid = person(client, v, birthDate="1995-01-01", pin="600001", country="IN")
     with SessionLocal() as db: n = PP.count(db, {"radius": CIRCLE}, 50)
     assert n == 1

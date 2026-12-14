@@ -35,7 +35,7 @@ def test_the_price_of_a_minute():
 def test_the_admins_table_needs_a_second_person(client, admin, riya, sw):
     on(client, admin); put = lambda v: client.put("/admin/ads/policy", json={"slots": v, "reason": "evening price"}, headers=admin)
     for bad in ([EVE, EVE], [{**EVE, "from": "25:00"}], [{**EVE, "to": "17:10"}], [{**EVE, "bps": 0}], [{**EVE, "dayBps": {"sun day": 1}}], [{**EVE, "x": 1}], "evening", [EVE] * 13): assert put(bad).status_code == 400, bad
-    assert put([EVE]).status_code == 202 and not client.get("/admin/ads/policy", headers=admin).json().get("slots")
+    assert put([EVE]).status_code == 202 and [x["bps"] for x in client.get("/admin/ads/policy", headers=admin).json()["slots"]] == [10000] * 4      # the four times it starts with
 
 def test_off_refuses_and_never_widens_what_was_approved(client, admin, riya, sw):
     seed([EVE]); on(client, admin); business(client, admin, riya); fund(client, riya, 300000); pid = post(client, riya); now = M.now_ms()
