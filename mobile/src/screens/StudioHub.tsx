@@ -3,10 +3,12 @@
 import { t as $t } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
 import React from 'react';
-import { View, Text } from 'react-native';
+import { Platform, View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section } from '../components/UI';
 import { useFeature, useConfig } from '../lib/config';
+import { offered } from '../lib/faceLens';
+import { sectionOn } from '../lib/sectionSwitches';
 
 type Tool = { title: string; sub: string; icon: any; route?: string; params?: any; chat?: boolean; /** shown without opening anything: a hint, or the admin's remark */ note?: boolean };
 
@@ -14,6 +16,7 @@ export function StudioHub({ navigation }: any) {
   const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const store = useFeature('store'); const ads = useFeature('ads'); const adsRemark = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: 'ads' }));   // R114
   const sounds = useFeature('sounds'); const captions = useFeature('autoCaptions'); const tools = useConfig(c => (c.cfg.features as any).studioJobs === true);
   const fromLink = useFeature('makerFromLink'); const designOn = useFeature('designMaker'); const storyOn = useFeature('storyMaker');
+  const library = useConfig(c => sectionOn('MediaLibrary', c.cfg.features as any)); const tints = useConfig(c => Platform.OS !== 'web' && sectionOn('FaceTints', c.cfg.features as any) && offered(c.cfg.features).length > 0);
   const groups: [string, Tool[]][] = [
     // HGV2-15 Create hub: one place to start anything. Each entry opens the screen that already makes it (no second
     // composer). Admin switches hide a module's entry.
@@ -30,7 +33,9 @@ export function StudioHub({ navigation }: any) {
     ['Edit', [{ title: 'New post', sub: 'Crop, rotate, 47 tints incl. festival presets, light, your saved presets', icon: 'image', route: 'NewPost' },
               { title: 'Join clips', sub: 'Trim and join 2–10 of your videos into one', icon: 'film', route: 'JoinClips' },
               { title: 'Studio effects', sub: 'Audiogram, image to motion, freeze frame, lower third, counter', icon: 'film', route: 'StudioFx' },
-              { title: 'Studio tools', sub: 'Save in another quality or format, cut a video or a sound', icon: 'film', route: tools ? 'StudioTools' : undefined }]],
+              { title: 'Studio tools', sub: 'Save in another quality or format, cut a video or a sound', icon: 'film', route: tools ? 'StudioTools' : undefined },
+              { title: $t('app.screens.MediaLibrary.title', 'Media library'), sub: $t('app.screens.StudioHub.library_sub', 'What you made, received and saved'), icon: 'archive', route: library ? 'MediaLibrary' : undefined },
+              { title: $t('app.screens.FaceTints.title', 'Face tints'), sub: $t('app.screens.StudioHub.tints_sub', 'Try drawn looks that follow your face'), icon: 'smile', route: tints ? 'FaceTints' : undefined }]],
     ['Captions', [{ title: 'Captions', sub: captions ? 'Open one of your video posts → Edit → Captions' : 'Type captions on your video posts: Edit → Captions', icon: 'text', note: true }]],
     ['Memes', [{ title: 'Meme Maker', sub: 'Top and bottom text on your own photo', icon: 'smile', route: 'MemeMaker' }]],
     ['Fest & design', [{ title: 'Make from a link', sub: 'Paste a link and make your own design or story about it', icon: 'link', route: fromLink && (designOn || storyOn) ? 'MakerLink' : undefined, params: { tool: designOn ? 'design' : 'story' } },

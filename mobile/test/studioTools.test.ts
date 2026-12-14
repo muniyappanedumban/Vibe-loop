@@ -48,3 +48,8 @@ test('strictly OFF, and the Studio page leaves it out then', () => {
   assert.match(readFileSync('src/screens/StudioTools.tsx', 'utf8'), /features as any\)\.studioJobs === true\);\n  const me = .*\n  return on \? <Open key=\{me/);
   assert.match(readFileSync('src/screens/StudioHub.tsx', 'utf8'), /route: tools \? 'StudioTools' : undefined/);
 });
+test('Studio opens the media library and face tints, each only while it is on', () => {
+  const s = readFileSync('src/screens/StudioHub.tsx', 'utf8');
+  assert.match(s, /route: library \? 'MediaLibrary' : undefined/); assert.match(s, /route: tints \? 'FaceTints' : undefined/);
+  assert.match(s, /sectionOn\('MediaLibrary'/); assert.match(s, /offered\(c\.cfg\.features\)\.length > 0/);
+});
