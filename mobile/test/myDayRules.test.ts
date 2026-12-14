@@ -1,5 +1,5 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { addToBuy, lowForDays, mealAt, parseDate, parseTime, planned, timeLabel, tipsFor, MAX_TIMES, type Reminder } from '../src/lib/myDayRules.ts';
+import { addToBuy, fits, LIKES, plannedLeft, lowForDays, mealAt, parseDate, parseTime, planned, timeLabel, tipsFor, MAX_TIMES, type Reminder } from '../src/lib/myDayRules.ts';
 const rd = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
 test('a time is read the way it is written, and an unclear one is not guessed', () => {
   for (const [s, t] of [['8:30 pm', '20:30'], ['8 pm', '20:00'], ['8.30PM', '20:30'], ['20:30', '20:30'], ['12 am', '00:00'], ['12:15 pm', '12:15'], ['8 a.m.', '08:00'], ['0:05', '00:05']]) assert.equal(parseTime(s), t, s);
@@ -22,8 +22,17 @@ test('food: the meal of the hour, and nothing to buy twice', () => {
   assert.deepEqual([8, 13, 17, 21].map(mealAt), ['breakfast', 'lunch', 'snack', 'dinner']);
   let n = 0; const l = addToBuy([{ id: 'x', text: 'Rice', got: false }, { id: 'y', text: 'dal', got: true }], 'rice, dal,, Milk, milk', () => `n${n++}`); assert.deepEqual(l.map(b => b.text), ['Rice', 'dal', 'dal', 'Milk']);
 });
-test('nothing of it is sent: the only server calls are the switches and the count of one use', () => {
-  for (const f of ['src/screens/MyDayCare.tsx', 'src/screens/MyDayFood.tsx', 'src/lib/myDayReminders.ts', 'src/lib/myDayRules.ts']) assert.doesNotMatch(rd(f), /\bcall\(\s*'(GET|POST|PUT|PATCH|DELETE)'|fetch\(|useGet/, f);
+// The meal plan reads the whole recipe list: a fixed address, so nothing about the person is in it.
+test('nothing of it is sent: the only server calls are the switches, the count of one use and the whole recipe list', () => {
+  for (const f of ['src/screens/MyDayCare.tsx', 'src/screens/MyDayFood.tsx', 'src/lib/myDayReminders.ts', 'src/lib/myDayRules.ts']) assert.doesNotMatch(rd(f).replace(/^import .*$/gm, '').replace(/\buseGet<[^(]*>\('\/myday\/recipes'\)/, ''), /\bcall\(\s*'(GET|POST|PUT|PATCH|DELETE)'|fetch\(|useGet/, f);
   const c = rd('src/components/MyDayPart.tsx'); assert.deepEqual(c.match(/\bcall\([^)]*\)/g), ["call('POST', `/myday/use/${part}`)"]);
   assert.match(rd('src/lib/myDayReminders.ts'), /body: body\(r\.kind\)/); assert.doesNotMatch(rd('src/lib/myDayReminders.ts'), /\.text/);
+});
+test('recipe ideas fit what the person eats', () => {
+  const got = (l: any) => LIKES.filter(d => fits(d, l));
+  assert.deepEqual(got('veg'), ['veg', 'jain']); assert.deepEqual(got('egg'), ['veg', 'egg', 'jain']); assert.deepEqual(got('jain'), ['jain']); assert.deepEqual(got('nonveg'), [...LIKES]);
+});
+test('a planned dish is offered until it is noted for that meal', () => {
+  assert.equal(plannedLeft({ lunch: 'Curd rice' }, 'lunch', []), 'Curd rice'); assert.equal(plannedLeft({ lunch: 'Curd rice' }, 'dinner', []), null); assert.equal(plannedLeft(undefined, 'lunch', []), null);
+  assert.equal(plannedLeft({ lunch: 'Curd rice' }, 'lunch', [{ meal: 'lunch', text: 'curd rice ' }]), null); assert.equal(plannedLeft({ lunch: 'Curd rice' }, 'lunch', [{ meal: 'dinner', text: 'Curd rice' }]), 'Curd rice');
 });

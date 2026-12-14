@@ -63,3 +63,12 @@ export function addToBuy(l: Buy[], text: string, id: () => string): Buy[] {
   for (const t of text.split(/[,\n]/).map(x => x.trim().slice(0, 60)).filter(Boolean)) if (!have.has(t.toLowerCase())) { have.add(t.toLowerCase()); out.push({ id: id(), text: t, got: false }); }
   return out.slice(-200);
 }
+
+/** What a person eats. A vegetarian also gets the Jain recipes; a Jain only those marked Jain. */
+export const LIKES = ['veg', 'egg', 'nonveg', 'jain'] as const;
+export type Like = typeof LIKES[number];
+export const fits = (dish: Like, like: Like): boolean => like === 'nonveg' || dish === like || (dish === 'jain' && like !== 'jain') || (dish === 'veg' && like === 'egg');
+/** The planned dish of this meal, until it is noted as eaten. */
+export function plannedLeft(plan: MealPlan | undefined, meal: MealId, ate: { meal: MealId; text: string }[]): string | null {
+  const p = plan?.[meal]; return p && !ate.some(a => a.meal === meal && a.text.trim().toLowerCase() === p.trim().toLowerCase()) ? p : null;
+}
