@@ -67,7 +67,7 @@ export function TravelPage() {
           </div>
         </Card>
         <Card title="Places">
-          <p className="note">Public places from OpenStreetMap files. A new file for an area replaces the old one. One file holds up to 5,000 places (1 MB).</p>
+          <p className="note">Public places for VibeMap, from map files. A new file for an area replaces the old one. One file holds up to 5,000 places (1 MB).</p>
           <table><tbody>
             {r.data!.areas.map(a => <tr key={a.area}><td><b>{a.area}</b></td><td>{a.places.toLocaleString('en-IN')} places</td>
               <td className="muted">{new Date(a.at).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' })}</td>
@@ -78,7 +78,7 @@ export function TravelPage() {
             <button className="btn sm prism" disabled={busy} onClick={() => run(() => api('/admin/travel/starter', { method: 'POST' }), `${r.data!.starter} loaded`)}>Load {r.data!.starter}</button>
             <label className="btn sm ghost">Load a file<input type="file" accept=".json" hidden onChange={e => { void file(e.target.files?.[0]); e.target.value = ''; }} /></label>
           </div>
-          <p className="note">© OpenStreetMap contributors</p>
+          <details><summary className="small">About the map data</summary><p className="note">Map data © OpenStreetMap contributors (the free licence asks for this line)</p></details>
         </Card>
       </div>
       <Notes areas={r.data!.areas.map(a => a.area)} />

@@ -45,9 +45,11 @@ export function ruleLine(a: any, q: string): RuleLine | null {
 export function startLink(os: string, p: { lat: number; lng: number; name?: string }): string {
   const at = `${p.lat},${p.lng}`;
   return os === 'ios' ? `http://maps.apple.com/?daddr=${at}&dirflg=d` : os === 'android' ? `geo:0,0?q=${at}${p.name ? `(${encodeURIComponent(p.name)})` : ''}`
-    : `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=16/${p.lat}/${p.lng}`;
+    : `geo:${at}?q=${at}`;
 }
 /** Library · RS Puram, Coimbatore · 1.2 km · Open now. Hours that aren't in the data are left out, never guessed. */
 export const placeLine = (p: RajiPlace) => [p.what, p.where, kmText(p.km), p.open === true ? 'Open now' : p.open === false ? 'Closed now' : '', p.hours].filter(Boolean).join(' · ');
 /** How far the small map must reach to show every place of the answer. */
 export const mapReach = (places: RajiPlace[]) => Math.max(0.3, ...places.map(p => (p.km ?? 0) * 1.15));
+/** An address somebody wrote: the phone's own map app looks it up. No map company is named. */
+export const addressLink = (os: string, address: string): string => (os === 'ios' ? 'http://maps.apple.com/?q=' : 'geo:0,0?q=') + encodeURIComponent(address);

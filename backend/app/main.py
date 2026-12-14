@@ -763,6 +763,7 @@ class VideoEdit(BaseModel):
     # R171 hands-on video tools: render-time only, while features.videoTools is ON (render._process). -1..1 around "as filmed" (0).
     bright: float = Field(default=0, ge=-1, le=1); contrast: float = Field(default=0, ge=-1, le=1); saturation: float = Field(default=0, ge=-1, le=1)
     rotate: Literal[0, 90, 180, 270] = 0; quality: Literal["auto", "hd", "sd"] = "auto"
+    volume: Literal[0, 50, 100, 150, 200] = 100   # percent of the sound as filmed, 0 = no sound at all; only while features.postVolume is ON
     @model_validator(mode="after")
     def _order(self):
         if self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")

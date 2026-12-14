@@ -2118,6 +2118,10 @@
 "name": "Restart and volume",
 "line": "Full-screen videos show a start-again button and a volume control."
 },
+"postVolume": {
+"name": "Volume of a posted video",
+"line": "When posting a video, people choose how loud it is: no sound, half, as filmed or louder."
+},
 "videoTools": {
 "name": "Video colour tools",
 "line": "When editing a video, creators get brightness, contrast and colour sliders, rotate, and a choice of export quality."

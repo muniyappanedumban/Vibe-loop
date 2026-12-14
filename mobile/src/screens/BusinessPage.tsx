@@ -2,7 +2,8 @@
 // GST, Udyam and FSSAI are never asked for here.
 import { OnMap } from '../components/OnMap';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, Image, Linking } from 'react-native';
+import { View, Text, Image, Linking, Platform } from 'react-native';
+import { addressLink } from '../lib/raji';
 import { useFocusEffect } from '@react-navigation/native';
 import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Row, ToggleRow, Tag, Avatar, LoadState, useToast, Chip } from '../components/UI';
@@ -125,7 +126,7 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
   const buttons = has('message') || (has('call') && p.phone) || (has('directions') && p.address) ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
     {has('message') ? <Btn small title={$t('app.screens.BusinessPage.b_message', 'Message')} onPress={message} /> : null}
     {has('call') && p.phone ? <Btn small title={$t('app.screens.BusinessPage.b_call', 'Call')} onPress={() => { tap('call'); Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
-    {has('directions') && p.address ? <Btn small kind="ghost" title={$t('app.screens.BusinessPage.b_directions', 'Directions')} onPress={() => { tap('directions'); Linking.openURL(`https://www.openstreetmap.org/search?query=${encodeURIComponent(p.address)}`).catch(() => {}); }} /> : null}</View> : null;
+    {has('directions') && p.address ? <Btn small kind="ghost" title={$t('app.screens.BusinessPage.b_directions', 'Directions')} onPress={() => { tap('directions'); Linking.openURL(addressLink(Platform.OS, p.address)).catch(() => {}); }} /> : null}</View> : null;
   const contact = <>{p.closedToday ? <Text style={[T.small, { marginTop: 4 }]}>{$t('app.screens.BusinessPage.closed_today', 'Closed today')}</Text> : null}{buttons}{p.phone ? <Row icon="bell" title={p.phone} onPress={() => { Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
     {p.address ? <><Text style={[T.small, { marginTop: 4 }]}>{p.address}</Text><OnMap place={p.address} /></> : null}
     <Btn small kind="ghost" title={$t('app.screens.BusinessPage.report', 'Report this page')} onPress={() => navigation.navigate('SpeakUp', { target: { type: 'biz_prof', id } })} style={{ marginTop: 8, alignSelf: 'flex-start' }} /><StampCardBlock id={id} /><BusinessReviewBlock id={id} /></>;

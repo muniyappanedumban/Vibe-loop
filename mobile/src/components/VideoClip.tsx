@@ -32,7 +32,7 @@ import { useMotion } from '../lib/motion';
 import { usePlayerSwitches } from '../lib/playerSwitches';
 
 export type Caption = { text: string; align: 'left' | 'center' | 'right'; at: number; style: 'pop' | 'clean' | 'neon'; until?: number; alt?: string };
-export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; /** R171 video tools (render-time, features.videoTools) */ bright?: number; contrast?: number; saturation?: number; rotate?: 0 | 90 | 180 | 270; quality?: 'auto' | 'hd' | 'sd'; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo'; /** clear sound and picture (components/CleanVideo) */ noise?: 'off' | 'less' | 'least'; eq?: number[]; picture?: number };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
+export type VideoEdit = { trimStart: number; trimEnd: number; speed: number; captions: Caption[]; coverAt?: number; /** R171 video tools (render-time, features.videoTools) */ bright?: number; contrast?: number; saturation?: number; rotate?: 0 | 90 | 180 | 270; quality?: 'auto' | 'hd' | 'sd'; own?: { trimStart: number; trimEnd: number }; denoise?: boolean; loudness?: 'off' | 'auto'; voice?: 'deep' | 'high' | 'robot' | 'echo'; /** clear sound and picture (components/CleanVideo) */ noise?: 'off' | 'less' | 'least'; eq?: number[]; picture?: number; /** percent of the sound as filmed; 0 = posted without sound (features.postVolume) */ volume?: number };  // denoise/loudness: R71 area 12 (server applies only while features.mediaHelpers is ON)  // coverAt: #366 cover frame (source s)
 
 export function CaptionView({ c }: { c: Caption }) {
   const box = c.style === 'pop' ? s.pop : c.style === 'neon' ? s.neon : s.clean;
@@ -71,7 +71,7 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayA
   const [onceMuted, setOnceMuted] = useState(false);   // a Zap starts with sound and never changes the Flicks preference
   const sw = usePlayerSwitches();      // R184 item 3: the playerAutoplay switch folds into autoPlay (app-enforced)
   const autoPlay = autoPlayAsked && sw.autoplay;
-  const muted = once ? onceMuted : sound ? prefMuted : localSound ? localMuted : fixedMuted;
+  const vol = edit?.volume ?? 100; const muted = vol === 0 || (once ? onceMuted : sound ? prefMuted : localSound ? localMuted : fixedMuted);
   const toggle = () => once ? setOnceMuted(!muted) : sound ? setPrefMuted(!muted) : setLocal(muted);
   const [fg, setFg] = useState(AppState.currentState !== 'background');
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
@@ -124,6 +124,7 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayA
     if (!playing) { try { player.pause(); } catch {} return; }
     const h = setTimeout(() => { try { player.muted = muted; player.play(); } catch {} }, 50); return () => clearTimeout(h);
   }, [player, playing, muted, late]);
+  useEffect(() => { if (edit?.volume == null) return; try { player.volume = Math.min(1, vol / 100); } catch {} }, [player, vol]);   // until the file itself carries it; louder than filmed is heard once it is posted
   useEffect(() => () => { try { player.pause(); } catch {} }, [player]);
   // #381 playback quality (Flicks only, aggregate): time from play request to first frame, and how often it stalled.
   useEffect(() => {

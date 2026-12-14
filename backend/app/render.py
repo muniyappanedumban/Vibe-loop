@@ -85,9 +85,10 @@ def build_cmd(src: str, out: str, edit: dict | None, audio: bool) -> list[str]:
     from .clear_sound import picture_filter
     v = rotate_filter(e) + v + picture_filter(e) + video_tools_filter(e)      # rotate first, so the height cap applies to the final frame
     cmd += ["-vf", v]
-    if audio:
+    vol = e.get("volume", 100)      # features.postVolume: 0 leaves the sound out of the file
+    if audio and vol != 0:
         from .media_helpers import audio_filters   # R71 #21: noise clean-up / loudness (keys present only while mediaHelpers is ON)
-        af = ([atempo(speed)] if speed != 1 else []) + audio_filters(e)
+        af = ([atempo(speed)] if speed != 1 else []) + audio_filters(e) + ([f"volume={vol / 100:g}"] + (["alimiter=limit=0.95"] if vol > 100 else []) if vol in (50, 150, 200) else [])      # louder never crackles
         if af: cmd += ["-af", ",".join(af)]
         cmd += ["-c:a", "aac", "-b:a", "128k"]
     else: cmd += ["-an"]
@@ -324,6 +325,7 @@ def _edit_of(db: Session, p: M.Post) -> dict:
     if media_helpers.on(db, db.get(M.User, p.author_id)): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("denoise", "loudness")}
     from .realtime import feature as _feature
     if _feature(db, db.get(M.User, p.author_id), "videoTools"): edit |= {k: v for k, v in (p.edit or {}).items() if k in ("bright", "contrast", "saturation", "rotate", "quality")}   # R171
+    if _feature(db, db.get(M.User, p.author_id), "postVolume") and (p.edit or {}).get("volume", 100) != 100: edit["volume"] = p.edit["volume"]
     from . import clear_sound
     edit |= clear_sound.allowed(db, db.get(M.User, p.author_id), p.edit or {})
     return edit
