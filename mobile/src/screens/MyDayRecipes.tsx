@@ -5,6 +5,7 @@ import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, LoadState, Row } from '../components/UI';
+import { RecipeSave } from '../components/RecipeSave';
 import { MyDayPart, type Act } from '../components/MyDayPart';
 import { useGet } from '../lib/useGet';
 import { saveMyDayList, useMyDayList } from '../lib/myDayStore';
@@ -52,5 +53,6 @@ function One({ slug, back, act, busy }: { slug: string; back: () => void; act: A
       {r.ingredients.map((i, k) => <Text key={k} style={[T.body, { marginTop: S.sm }]}>{ingredientLine(i)}</Text>)}
       {buy.ready && !buy.failed ? <Btn small icon="plus" title={$t(K + 'to_list', 'Add all to my shopping list')} disabled={busy} onPress={add} style={{ alignSelf: 'flex-start', marginTop: S.md }} /> : null}</Card>
     <Card><Text style={T.h3}>{$t(K + 'steps', 'Steps')}</Text>{r.steps.map((s, k) => <Text key={k} style={[T.body, { marginTop: S.sm }]}>{`${k + 1}. ${s}`}</Text>)}</Card>
+    <RecipeSave r={r} meta={[(DIET[r.diet] ?? (() => r.diet))(), mins(r.minutes), r.region].filter(Boolean).join(' · ')} checked={checked(r.checkedBy)} serves={$t(K + 'serves', 'Serves {n}').replace('{n}', String(r.servings))} />
   </>;
 }

@@ -147,6 +147,11 @@ def test_recipes_are_hidden_until_checked_by_somebody_else(client, cfg, dated, a
     j = client.get("/myday/recipes?diet=veg&maxMinutes=30", headers=riya).json()
     assert [x["slug"] for x in j["items"]] == ["ven-pongal"] and j["items"][0]["energy"]["estimate"] is True and "ingredients" not in j["items"][0]
     assert client.get("/myday/recipes?diet=egg", headers=riya).json()["items"] == []
+    import base64, io
+    from PIL import Image
+    buf = io.BytesIO(); Image.new("RGB", (420, 900), "white").save(buf, "PNG"); png = base64.b64encode(buf.getvalue()).decode()
+    d = client.post("/myday/recipes/ven-pongal/pdf", headers=riya, json={"png": png}); assert d.status_code == 200 and base64.b64decode(d.json()["pdf"]).startswith(b"%PDF")      # the card as a PDF, with the Design maker off
+    assert client.post("/myday/recipes/no-such/pdf", headers=riya, json={"png": png}).status_code == 404 and client.post("/myday/recipes/ven-pongal/pdf", headers=riya, json={"png": "x" * 200}).status_code == 422
     one = client.get("/myday/recipes/ven-pongal?servings=4", headers=riya).json()
     assert one["servings"] == 4 and [i["qty"] for i in one["ingredients"]] == [2, 1, None] and one["checkedBy"] == {"name": "A. Checker", "role": "nutritionist"}
     assert one["energy"] == {"low": 280, "high": 360, "per": "serving", "estimate": True, "source": RECIPE["energySource"]}

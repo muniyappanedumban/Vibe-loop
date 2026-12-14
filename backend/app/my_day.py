@@ -298,6 +298,18 @@ def recipe(slug: str, servings: int | None = Query(None, ge=1, le=20), u: M.User
     need(db, u, "recipes")
     return shown(_one(db, slug), may_see_energy(db, u), servings)
 
+class CardIn(BaseModel): png: str = Field(min_length=100, max_length=8_000_000)
+
+@router.post("/myday/recipes/{slug}/pdf")
+def recipe_pdf(slug: str, b: CardIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The recipe picture the phone drew, on an A4 page. Keeps nothing. Not tied to the Design maker's switch."""
+    import base64, binascii
+    from .maker import design_pdf
+    need(db, u, "recipes"); _one(db, slug)
+    try: raw = base64.b64decode(b.png, validate=True)
+    except (binascii.Error, ValueError): raise HTTPException(422, "That picture can't be made into a PDF")
+    return {"pdf": base64.b64encode(design_pdf("resume", [raw])).decode()}
+
 @router.get("/public/myday/recipes/{slug}")
 def public_recipe(slug: str, db: Session = Depends(get_db)):
     """The share link. Open only while recipes are on for everyone; never an energy number (the reader's age is not known)."""
