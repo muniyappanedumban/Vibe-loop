@@ -39,7 +39,7 @@ def test_a_price_change_stays_a_new_vehicle_is_checked_again(client, admin, riya
     assert client.patch(path, headers=riya, json={"paused": True}).json()["state"] == "ok" and seen(client, u1) == []
     client.patch(path, headers=riya, json={"paused": False}); assert seen(client, u1) == [v["id"]]
     assert client.patch(path, headers=riya, json={"name": "Royal Enfield Classic"}).json()["state"] == "new" and seen(client, u1) == []
-    assert client.delete(path, headers=riya).status_code == 200 and client.get("/org/vehicles", headers=riya).json()["items"] == []
+    gone = client.delete(path, headers=riya); assert gone.status_code == 200 and client.get("/org/vehicles", headers=riya).json()["items"] == []
 
 def test_filters_and_distance(client, admin, riya):
     _, u1 = shop(client, admin, riya, shopVehicles=True)
@@ -59,6 +59,6 @@ def test_a_shop_that_is_not_checked_any_more_disappears(client, admin, riya):
 def test_not_the_shop_not_its_list(client, admin, riya):
     _, u1 = shop(client, admin, riya, shopVehicles=True); v = add(client, riya)
     assert client.patch(f"/org/vehicles/{v['id']}", headers=u1, json={"dayPaise": 100}).status_code in (403, 404)
-    assert client.delete(f"/org/vehicles/{v['id']}", headers=u1).status_code in (403, 404)
+    theirs = client.delete(f"/org/vehicles/{v['id']}", headers=u1); assert theirs.status_code in (403, 404)
     for bad in ({"wheels": 6}, {"dayPaise": 0}, {"lat": 80}, {"licence": "    1"}, {"picture": "https://evil.example/x.png"}):
         assert client.post("/org/vehicles", headers=riya, json={**V, **bad}).status_code in (400, 422), bad
