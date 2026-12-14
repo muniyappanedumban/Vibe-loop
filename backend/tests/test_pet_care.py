@@ -36,7 +36,7 @@ def test_the_diary_is_the_owners_only_and_goes_with_the_pet(client, riya, admin,
     assert client.post(f"/pets/care/{pet}/moods", headers=riya, json={"mood": "happy"}).json()["moods"][0]["mood"] == "happy"
     assert client.post(f"/pets/care/{pet}/moods", headers=riya, json={"mood": "rich"}).status_code == 422
     assert client.get(f"/pets/care/{pet}", headers=admin).status_code in (403, 404) and client.post(f"/pets/care/{pet}/moods", headers=admin, json={"mood": "sad"}).status_code in (403, 404)
-    monkeypatch.setitem(BASE["features"], "petMood", False); assert client.delete(f"/pets/care/{pet}/moods", headers=riya).json() == {"moods": []}      # deleting stays open
+    monkeypatch.setitem(BASE["features"], "petMood", False); r = client.delete(f"/pets/care/{pet}/moods", headers=riya); assert r.json() == {"moods": []}      # deleting stays open
     monkeypatch.setitem(BASE["features"], "petMood", True); client.post(f"/pets/care/{pet}/moods", headers=riya, json={"mood": "calm"}); client.delete(f"/addons/b12/pets/{pet}", headers=riya)
     with SessionLocal() as db: assert not [k for k in db.query(M.KV).filter(M.KV.ns == "petcare").all() if k.key.endswith(pet)]
 
@@ -55,6 +55,8 @@ def test_health_and_food_wait_for_the_vet(client, riya, admin, pet, on):
 def test_raji_answers_only_from_the_checked_list(client, riya, pet, raji, on, checked, monkeypatch):  # noqa: F811
     r = ask(client, riya, "Can Bruno eat grapes?").json(); assert r["kind"] == "pet" and r["verdict"] == "never" and "Dangerous" in r["say"]
     assert ask(client, riya, "can my cat eat chicken").json()["verdict"] == "fine" and ask(client, riya, "can my dog eat jackfruit").json()["verdict"] == "unknown"
+    for q in ("can my dog eat chicken bones", "can my dog eat rice with garlic", "can my cat eat chicken and onion"):      # two foods named: the dangerous one counts
+        r = ask(client, riya, q).json(); assert r["verdict"] == "never" and "Dangerous" in r["say"], q
     r = ask(client, riya, "my dog is breathing hard").json(); assert r["level"] == "vet" and "Call a vet now" in r["say"]
     assert raji == []      # none of these reached a model
     for q in ("a dog bit me and I am bleeding", "does this collar fit my dog", "what is the capital of France"): assert ask(client, riya, q).json()["kind"] != "pet", q

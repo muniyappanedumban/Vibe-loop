@@ -28,7 +28,7 @@ from .security import audit, current_user
 for _k, _needs in (("petMood", []), ("petHealth", []), ("petFood", []), ("rajiPets", ["rji", "raji01"])):
     BASE["features"].setdefault(_k, False); META[_k] = ("rji" if _needs else "glow", "vibeloop10", "normal", _needs)
 router = APIRouter(tags=["pets"])
-NS, CFG = "petcare", "petcare_admin"; KEEP = 120
+CONFIG = perm("config"); NS, CFG = "petcare", "petcare_admin"; KEEP = 120
 MOODS = ("happy", "playful", "calm", "love", "sleepy", "sad", "angry", "afraid", "hungry", "unwell")
 # clue -> feeling. Each is what an owner can hear or see; the words shown are the app's.
 CLUES = {"sound": {"short_high": "playful", "long_low": "angry", "whine": "sad", "purr": "calm", "long_meow": "hungry", "quiet": "calm"},
@@ -143,10 +143,12 @@ def pet_answer(db: Session, u: M.User, q: str) -> dict | None:
         if not kinds: return None
     if URGENT.search(q): return {"kind": "pet", "level": "vet", "say": VET_NOW + " RAJI can't treat an animal.", "open": "PetCorner"}
     if not EATS.search(q): return None
-    hit = next((f for f in sorted(foods(db), key=lambda f: -len(f[0])) if re.search(rf"\b({f[1]})\b", q, re.I)), None)
+    hits = [f for f in foods(db) if re.search(rf"\b({f[1]})\b", q, re.I)]; hit = hits[0] if hits else None
     if not parts(db, u)["food"] or not kinds: return {"kind": "pet", "say": "I don't have checked food advice for that yet. Please ask a vet.", "open": "PetCorner"} if hit or re.search(r"\beat|feed\b", q, re.I) else None
     k = next((x for x in kinds if x != "fish"), kinds[0])      # "can my cat eat fish": fish is the food there, not the animal
     if not hit and not re.search(r"\b(eat|eats|ate|eaten|feed)\b", q, re.I): return None
+    # more than one food named ("chicken bones", "rice with garlic"): the most careful answer counts, never the friendliest
+    if hits: hit = min(hits, key=lambda f: ("never", "unknown", "little", "fine").index(f[2].get(k) or "unknown"))
     v = (hit[2].get(k) if hit else None) or "unknown"; ate = re.search(r"\b(ate|eaten|had)\b", q, re.I)
     say = (f"{hit[0]}, for a {k}: " if hit else "") + VERDICT[v] + (" If it was eaten, call a vet now." if v == "never" or (ate and v == "unknown") else "")
     return {"kind": "pet", "verdict": v, "say": say, "open": "PetCorner"}
@@ -160,9 +162,9 @@ def _view(db: Session) -> dict:
     return {**config(db), "builtIn": [{"name": n, "verdicts": v} for n, _, v in FOODS], "signs": [{"name": n, "level": lv} for n, lv in SIGNS.values()], "switches": {k: BASE["features"][k] for k in ("petMood", "petHealth", "petFood", "rajiPets")},
             "note": "Health and food stay closed until you write the name of the vet who checked both lists, even with their switches on. Changing a food asks for the check again."}
 @router.get("/admin/pets/care")
-def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))): return _view(db)
+def admin_get(db: Session = Depends(get_db), _=Depends(CONFIG)): return _view(db)
 @router.put("/admin/pets/care")
-def admin_put(b: CfgIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+def admin_put(b: CfgIn, a: M.User = Depends(CONFIG), db: Session = Depends(get_db)):
     row = kv_lock(db, CFG, "config"); old = row.value or {}; new = [{"name": f.name.strip(), "words": [w.strip().lower() for w in f.words if w.strip()] or [f.name.strip().lower()], "verdicts": dict(f.verdicts)} for f in b.foods]; name = b.vetName.strip()
     vet = None if not name else old.get("vet") if (old.get("vet") or {}).get("name") == name and new == (old.get("foods") or []) else {"name": name, "at": M.now_ms()}
     if vet and new != (old.get("foods") or []) and (old.get("vet") or {}).get("name") == name: vet = None      # the list changed after the check
