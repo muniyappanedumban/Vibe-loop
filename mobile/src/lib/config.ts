@@ -70,6 +70,9 @@ async function loadConfigNow() {
     // Signed in: the profile's language is the source of truth (Region & Lingo PATCHes it), so don't send the cached
     // one — a ?lang= query overrides the profile on the server, which kept a newly picked language from ever applying.
     const signedIn = (() => { try { return require('./api').online(); } catch { return false; } })();
+    // An ended token gets the signed-out settings with no error (this address answers everyone): renew first; if that can't be done now, keep what we have.
+    if (signedIn) { const A = require('./api'), { tokenOver } = require('./tokenAge'); const tk = () => A.useSession.getState().token;
+      if (tokenOver(tk(), Date.now())) { await A.refreshAccess().catch(() => null); if (tokenOver(tk(), Date.now())) return; } }
     const cfg = await call<AppConfig>('GET', signedIn ? '/app-config' : `/app-config?lang=${lang}`); useConfig.setState({ cfg: { ...DEFAULT_CONFIG, ...cfg }, loadedAt: Date.now(), error: null }); require('./rtl').syncRtl(shownLang({ ...DEFAULT_CONFIG, ...cfg }), (cfg.features as any)?.rtlLayout === true).catch(() => {}); require('../theme/appearance').syncAppearanceDefaults(cfg.appearance, (cfg.features as any)?.amoledTheme === true).catch(() => {}); require('../theme/appearance').syncMyColors(cfg.appearance?.colorStudio?.enabled).catch(() => {}); await syncTheme(cfg.theme, (cfg.features as any)?.skyline === true); /* R190: a changed Skyline switch reloads once */ require('../theme/skylineTheme').syncSkyline((cfg.features as any)?.skyline === true).catch(() => {}); }
   catch (e: any) { useConfig.setState({ error: e.message }); }
 }
