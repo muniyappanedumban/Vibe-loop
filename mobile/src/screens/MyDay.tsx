@@ -29,7 +29,7 @@ const PARTS: [string, string, IconName, () => string, () => string][] = [
   ['activities', 'MyDayActivities', 'star', () => $t(K + 'p_activities', 'My activities'), () => $t(K + 'd_activities', 'Cricket, gardening, anything you do')],
   ['planner', 'MyDayPlanner', 'book', () => $t(K + 'p_planner', 'Meal plan'), () => $t(K + 'd_planner', 'Plan meals and a shopping list')],
   ['recipes', 'MyDayRecipes', 'book', () => $t(K + 'p_recipes', 'Recipes'), () => $t(K + 'd_recipes', 'Checked by a named person')],
-  ['focus', 'MyDayFocus', 'eye', () => $t(K + 'p_focus', 'Focus'), () => $t(K + 'd_focus', 'Quiet time without alerts')],
+  ['focus', 'FocusModes', 'eye', () => $t(K + 'p_focus', 'Focus'), () => $t(K + 'd_focus', 'Quiet time without alerts')],
   ['quick', 'MyDayQuick', 'layers', () => $t(K + 'p_quick', 'Quick actions'), () => $t(K + 'd_quick', 'Open your apps in one tap')],
   ['activityView', 'MyDayActivity', 'chart', () => $t(K + 'p_view', 'My activity'), () => $t(K + 'd_view', 'Day, week and month')],
   ['nearMe', 'MyDayNearMe', 'pin', () => $t(K + 'p_near', 'Near me'), () => $t(K + 'd_near', 'Parks, food and health places')],

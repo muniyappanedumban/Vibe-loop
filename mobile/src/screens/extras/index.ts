@@ -397,6 +397,8 @@ import { MyDayFood, MyDayPlanner } from '../MyDayFood';
 Object.assign(ADDON_SCREENS, { MyDayHabits, MyDayVibe, MyDayReminders, MyDayFood, MyDayPlanner });
 import { MyDay, MyDayActivity } from '../MyDay';      // the page itself, and day/week/month
 import { MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga } from '../MyDayMove';
+import { MyDaySleep, MyDayCalendar, MyDayQuick } from '../MyDayRest';
+Object.assign(ADDON_SCREENS, { MyDaySleep, MyDayCalendar, MyDayQuick });
 Object.assign(ADDON_SCREENS, { MyDay, MyDayActivity, MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga });
 import { MyDayRecipes } from '../MyDayRecipes';      // My Day recipes (myDayRecipes, OFF): only recipes a named person has checked
 Object.assign(ADDON_SCREENS, { MyDayRecipes });

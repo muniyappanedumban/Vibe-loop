@@ -3,7 +3,7 @@
 export type MyDayKind = 'steps' | 'route' | 'workout' | 'yoga' | 'activity' | 'meal' | 'water' | 'weight' | 'sleep' | 'habit' | 'vibe' | 'medicine' | 'focus' | 'plan' | 'chat';
 export type MyDayEntry<T = any> = { id: string; kind: MyDayKind; at: number; value: T };
 /** Lists that belong to no single day. */
-export type MyDayList = 'reminders' | 'medicines' | 'favourites' | 'shopping' | 'habits' | 'goals' | 'activities' | 'choices';
+export type MyDayList = 'reminders' | 'medicines' | 'favourites' | 'shopping' | 'habits' | 'goals' | 'activities' | 'choices' | 'dates';
 
 /** The person's own calendar day, yyyy-mm-dd, by the phone's clock (not UTC: a walk at 1 in the morning belongs to that night's date). */
 export function dayOf(t: number | Date = Date.now()): string {

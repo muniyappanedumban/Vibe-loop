@@ -17,6 +17,7 @@
       }
     },
     "android": {
+      "permissions": ["com.android.alarm.permission.SET_ALARM"],
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#1B2A7A",
