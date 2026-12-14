@@ -60,6 +60,7 @@ def options(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_advertisers import policy, radius_policy
     pol = policy(db); s = settings(pol); rp = radius_policy(db); cpm = price(pol, {}, db, places(pol), account_types(db, u))["cpm"]
     is_on = {k: on(db, u, k) for k in SWITCHES}; is_on["slotPrices"] = is_on["slots"] and is_on["slotPrices"]
+    is_on["raji"] = is_on["raji"] and is_on["easy"] and feature(db, u, "rji") is True and feature(db, u, "rjiAds") is True      # RAJI itself is off: no button for it
     slots = [{k: x[k] for k in ("id", "name", "from", "to")} | {"cpm": cpm * x["bps"] // 10000 if is_on["slotPrices"] else None} for x in table(pol)] if is_on["slots"] else []
     return {"on": is_on, "slots": slots, "minBudget": pol["minBudget"], "cpm": cpm,
             "radius": {k: rp[k] for k in ("enabled", "minKm", "maxKm")}, "minSlotMinutes": s["minSlotMinutes"], "maxZones": 5, "maxPins": 100,

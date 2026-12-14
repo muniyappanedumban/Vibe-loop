@@ -22,7 +22,7 @@ def test_fills_from_words_asks_for_the_map_and_saves_nothing(client, riya, admin
     ready(client, admin, riya, on, sw); n = count()
     r = fill(client, riya, "I have a tea shop in Dharmapuri, 500 rupees"); assert r.status_code == 200, r.text
     r = r.json(); assert r["sent"] is False and r["submit"] is None and r["missing"] == ["place"]
-    assert r["form"]["budget"] == 50000 and r["form"]["days"] == 7 and "tea shop" in r["form"]["line"]
+    assert r["form"]["budget"] == 50000 and r["form"]["days"] == 7 and r["form"]["line"] == "Tea shop in Dharmapuri"
     why = {w["field"]: w["text"] for w in r["why"]}; assert "Dharmapuri" in why["place"] and "map" in why["place"] and "₹500" in why["budget"]
     assert count() == n                                                                                    # nothing was created
 
@@ -55,3 +55,11 @@ def test_same_rules_as_the_form_and_off_is_gone(client, riya, admin, on, no_mode
     sw("adsRajiFill", value=False)
     assert fill(client, riya, "Tea shop 500 rupees", place=CIRCLE).status_code == 404
     assert client.post("/rji/ads/draft", headers=riya, json={"goal": "sales", "idea": "Tea shop sale"}).status_code == 422   # the old draft still needs a budget
+
+def test_no_button_for_raji_while_raji_itself_is_off(client, riya, admin, on, no_model, sw):
+    ready(client, admin, riya, on, sw); got = lambda: client.get("/business/ads/options", headers=riya).json()["on"]["raji"]
+    assert got() is True; sw("rjiAds", value=False); assert got() is False
+
+def test_the_line_has_no_left_over_time_words(client, riya, admin, on, no_model, sw):
+    ready(client, admin, riya, on, sw)
+    assert fill(client, riya, "I have a tea shop in Dharmapuri, 800 rupees for 5 days, only in the evening").json()["form"]["line"] == "Tea shop in Dharmapuri"

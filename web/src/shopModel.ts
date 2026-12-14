@@ -9,6 +9,9 @@ export type Easy = { line: string; photo: string | null; how: 'circle' | 'pins';
 /** targeting.slots: the admin's times by id, the shop's own times, and the days. The server adds `list` (the times as they were when saved). */
 export type Times = { ids: string[]; own: { from: string; to: string }[]; days: string[] };
 
+export type RajiForm = { line?: string; budget?: number; days?: number; slots?: string[] };
+/** What RAJI understood goes in the form; what it didn't stays as it was. */
+export const fromRaji = (d: Easy, f: RajiForm): Easy => ({ ...d, ...(f.line ? { line: f.line } : {}), ...(f.budget ? { budget: String(f.budget / 100) } : {}), ...(f.days ? { days: String(f.days) } : {}), ...(f.slots ? { slots: f.slots } : {}) });
 export const shows = (o: Options | null | undefined, p: Part) => o?.on?.[p] === true;
 export const pinsOf = (text: string) => [...new Set(text.split(/[\s,;]+/).filter(Boolean))];
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;

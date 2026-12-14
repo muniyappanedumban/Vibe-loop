@@ -205,7 +205,7 @@ def ads_fill(db: Session, u: M.User, b: "AdDraftIn", now: int | None = None) -> 
     else: form["budget"] = budget; why.append({"field": "budget", "text": f"₹{budget / 100:,.0f} in all, as you said. Nothing is charged until you confirm and the ad is approved."})
     d = _DAYS.search(low); days = int(d.group(1)) if d and d.group(1) else ({"a": 7, "one": 7, "two": 14}[d.group(2)] if d else b.days)
     days = max(1, min(90, days)); form["days"] = days; why.append({"field": "days", "text": f"{days} days" + (", as you said." if d else ". You did not say how long, so I chose a week; change it if you like.")})
-    line = _MONEY.sub("", words); line = _DAYS.sub("", line); line = re.sub(r"\b(i have|i run|i own|we have|my|for|only in the|only|run it|hold it.*)\b", " ", line, flags=re.I); line = " ".join(line.replace(",", " ").split())[:80].strip(" .")
+    line = _MONEY.sub("", words); line = _DAYS.sub("", line); line = re.sub(r"\b(?:in the|at) (?:" + "|".join(_SLOT_WORDS) + r")\b", " ", line, flags=re.I); line = re.sub(r"\b(i have|i run|i own|we have|my|for|only in the|only|run it|hold it.*)\b", " ", line, flags=re.I); line = " ".join(line.replace(",", " ").split())[:80].strip(" ."); line = re.sub(r"^(?:an?|the) ", "", line, flags=re.I); line = line[:1].upper() + line[1:]
     if len(line) >= 3: form["line"] = line; why.append({"field": "line", "text": "The ad's line is made of your own words. Change it to what customers should read."})
     else: missing.append("line"); why.append({"field": "line", "text": "Type one line about your shop for the ad."})
     if b.place:

@@ -9,7 +9,7 @@ import { clampKm } from './placeTargets';
 import type { Quote } from './quote';
 import { shownRange } from './quote';
 import { go } from './router';
-import { easyBody, heldFor, holdMode, shows, span, DEVICES, type Area, type People, type Times, type AdState, type Easy, type Options, type Part } from './shopModel';
+import { easyBody, heldFor, holdMode, fromRaji, shows, span, DEVICES, type Area, type People, type RajiForm, type Times, type AdState, type Easy, type Options, type Part } from './shopModel';
 import { Field, FormError, Loading, useAction, useLoad } from './ui';
 
 export const loadOptions = () => api<Options>('/business/ads/options').catch(() => null);
@@ -87,6 +87,7 @@ function EasyForm({ adv, o }: { adv: Advertiser; o: Options }) {
   return (
     <section className="page narrow" data-mscreen="EasyAd">
       <div className="page__head"><h1>Easy ad</h1><a className="btn btn--link" href="#/campaigns/new">More choices</a></div>
+      {shows(o, 'raji') ? <AskRaji fill={f => setD(p => fromRaji(p, f))} /> : null}
       <form onSubmit={e => { e.preventDefault(); void save(); }}>
         <div className="card"><h2>1. Your ad</h2>
           {adv.needsBrand ? <Field label="Brand"><select value={d.brandId ?? ''} onChange={e => set('brandId', e.target.value)}><option value="">Choose a brand</option>{(brands.data ?? []).map(b => <option key={b.id} value={b.id}>{b.name}</option>)}</select></Field> : null}
@@ -105,12 +106,22 @@ function EasyForm({ adv, o }: { adv: Advertiser; o: Options }) {
         <div className="card"><h2>{shows(o, 'slots') && o.slots.length ? 4 : 3}. How much and how long</h2>
           <div className="grid2"><Field label="Total budget (₹)" hint={`From ${rupees(o.minBudget)}`}><input inputMode="decimal" value={d.budget} onChange={e => set('budget', e.target.value)} /></Field>
             <Field label="Days"><input type="number" min={1} max={90} value={d.days} onChange={e => set('days', e.target.value)} /></Field></div>
-          <p className="muted small">{rupees(o.cpm)} for 1,000 times shown. You pay only for what is shown.</p></div>
+          <p className="muted small">{shows(o, 'slotPrices') && d.slots?.length ? 'The price for 1,000 times shown is beside the time you chose.' : `${rupees(o.cpm)} for 1,000 times shown.`} You pay only for what is shown.</p></div>
         <FormError err={a.err} />
         <button className="btn btn--primary" disabled={a.busy || up.busy}>{a.busy ? 'Saving…' : 'See the price'}</button>
         <p className="muted small">Nothing is charged now.</p>
       </form>
     </section>);
+}
+
+/** RAJI fills the form from the shop's own words and says why; the shop checks it and goes on itself. */
+function AskRaji({ fill }: { fill: (f: RajiForm) => void }) {
+  const [idea, setIdea] = useState(''); const [why, setWhy] = useState<{ field: string; text: string }[] | null>(null); const a = useAction();
+  const go = () => a.run(async () => { const r = await api<{ form: RajiForm; why: { field: string; text: string }[] }>('/rji/ads/draft', { method: 'POST', body: { goal: 'sales', idea: idea.trim(), fill: true } }); fill(r.form); setWhy(r.why); });
+  return <div className="card" data-mscreen="AskRaji"><h2>Let RAJI fill this in</h2>
+    <Field label="Say what you sell and how much you want to spend"><textarea rows={2} maxLength={600} value={idea} onChange={e => setIdea(e.target.value)} placeholder="I have a tea shop, 500 rupees for 5 days, only in the evening" /></Field>
+    <button type="button" className="btn" disabled={a.busy || idea.trim().length < 3} onClick={() => void go()}>{a.busy ? 'Filling…' : 'Fill the form'}</button><FormError err={a.err} />
+    {why ? <div role="status"><ul>{why.map((w, i) => <li key={i} className="small">{w.text}</li>)}</ul><p className="muted small">Nothing is saved or sent. Check the form below and change what you like.</p></div> : null}</div>;
 }
 
 function Ready({ adv, made, photo }: { adv: Advertiser; made: { campaign: Campaign; quote: Quote }; photo: string | null }) {

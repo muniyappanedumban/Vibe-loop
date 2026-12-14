@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anyone, easyBody, peopleOf, peopleOut, peopleText, heldFor, holdMode, noTimes, pinsOf, shows, span, timesOf, timesOut, timesText, type Easy, type Options } from '../src/shopModel.ts';
+import { anyone, easyBody, fromRaji, peopleOf, peopleOut, peopleText, heldFor, holdMode, noTimes, pinsOf, shows, span, timesOf, timesOut, timesText, type Easy, type Options } from '../src/shopModel.ts';
 import { mayOpen } from '../src/roleMenu.ts';
 const o = { on: { easy: true }, minBudget: 50000, maxPins: 100 } as unknown as Options;
 const d: Easy = { line: 'Fresh dosa daily', photo: null, how: 'circle', circle: { lat: 13, lng: 80, km: 3, label: '' }, pins: '', budget: '₹1,000', days: '7' };
@@ -34,4 +34,8 @@ test('who it is for: sent only when chosen; jobs, property and loans never carry
   assert.deepEqual(peopleOut(anyone), {}); const p = { ...anyone, min: 25, max: 40, gender: 'women' as const, devices: ['mobile'] };
   assert.deepEqual(peopleOut(p), { age: { min: 25, max: 40 }, gender: 'women', devices: ['mobile'] }); assert.deepEqual(peopleOut({ ...p, category: 'loans' }), { category: 'loans', devices: ['mobile'] });
   assert.deepEqual(peopleOf(peopleOut(p)), p); assert.equal(peopleText(peopleOut(p)), 'Age 25 to 40 · Women · Phone'); assert.equal(peopleText({ age: { min: 50, max: 65 } }), 'Age 50 and over'); assert.equal(peopleText({}), null);
+});
+test('RAJI fills only what it understood', () => {
+  const d = { line: 'Old', photo: null, how: 'pins' as const, circle: null, pins: '600001', budget: '500', days: '7' };
+  assert.deepEqual(fromRaji(d, { budget: 80000, slots: ['evening'] }), { ...d, budget: '800', slots: ['evening'] });
 });
