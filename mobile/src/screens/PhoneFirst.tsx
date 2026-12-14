@@ -12,7 +12,7 @@ import { Fx, useMotion } from '../lib/motion';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI';
 import { t as $t, useConfig } from '../lib/config';
-import { birthProblem, maskBirth, toIsoBirth } from '../lib/birthDate';
+import { birthProblem, maskBirth, toIsoBirth, tooYoung } from '../lib/birthDate';
 import { phoneFirstStart, phoneFirstVerify, registerPhoneFirst, verifySignup, resendSignupCode } from '../lib/sync';
 import { goHomeAfterLogin } from '../lib/afterLogin';
 import { HandlePicker, HandleState, bareHandle, handleFormOk } from '../components/HandlePicker';
@@ -52,7 +52,8 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
       await goHomeAfterLogin(navigation, r);
     } catch (e) { setCode(''); throw e; } }); };
   const onCode = (v: string) => { const d = v.replace(/\D/g, '').slice(0, 6); setCode(d); if (d.length === 6) checkCode(d); };
-  const afterDob = () => { const p = birthProblem(dob); if (p) return show(p, 'err'); setStep('name'); };
+  const afterDob = () => { const p = birthProblem(dob); if (p) return show(p, 'err');
+    if (tooYoung(dob, minAge)) return show(`${$t('app.screens.PhoneFirst.h_dob', 'You must be at least')} ${minAge}.`, 'err'); setStep('name'); };
   const afterName = () => { if (name.trim().length < 2) return show($t('app.screens.PhoneFirst.bad_name', 'Add your name'), 'err'); setStep(emailRequired ? 'email' : 'id'); };
   const afterEmail = () => { if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(email.trim())) return show($t('app.screens.PhoneFirst.bad_email', 'Enter a valid email'), 'err'); setStep('id'); };
   const create = () => { if (!handleFormOk(handle) || !avail?.available || !proof) return; return run(async () => {

@@ -44,6 +44,7 @@ def test_waiting_account_is_stopped_outside_the_open_paths(client, admin, riya, 
     assert r.status_code == 403 and r.json()["code"] == "id_pending"
     assert client.get("/me", headers=riya).status_code == 200
     assert client.get("/me/export", headers=riya).status_code != 403
+    assert client.get("/me/consents", headers=riya).status_code == 200      # Terms and Privacy are asked before an ID is uploaded
 
 
 def test_accepted_proof_opens_the_account(client, admin, riya, clean):
