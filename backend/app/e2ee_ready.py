@@ -39,7 +39,7 @@ def check(members: list[str], me: str, keys: dict[str, set[str]], enc, strict: b
     """The message has a box for every device that is to open it, or it isn't taken: the app asks for the keys again and seals it anew."""
     if not pair_ready(members, keys): raise HTTPException(409, "This chat isn't encrypted right now, because one of the devices can't read encrypted messages. Nothing was sent.")
     theirs = keys[next(m for m in members if m != me)] if members[0] != members[1] else keys[me]
-    if strict and enc.boxes is not None and set(enc.boxes) - (theirs | keys[me]): raise HTTPException(409, "A box was made for a device that isn't confirmed. Nothing was sent.")      # R164 (e2ee_devices): nothing is sealed to an unconfirmed device
+    if strict and enc.boxes is not None and set(enc.boxes) - (theirs | keys[me]): raise HTTPException(409, "This phone isn't confirmed for encrypted chats yet. On your other phone open Security and confirm it. Nothing was sent.")      # R164 (e2ee_devices): nothing is sealed to an unconfirmed device
     if (enc.boxes is None and (len(theirs) > 1 or len(keys[me]) > 1)) or (enc.boxes is not None and (theirs | keys[me]) - set(enc.boxes)): raise HTTPException(409, "A device was added to this chat. Nothing was sent. Please send it again.")
 
 def name_of(db: Session, uid: str, sid: str | None, said: str) -> str:

@@ -19,12 +19,12 @@ export function HookRow({ on, picked, onPick }: { on: boolean; picked: string | 
   return (
     <View style={{ marginTop: 12 }} accessibilityLabel={$t("app.components.HookRow.title", "3-second hooks")}>
       <Text style={T.h3}>{$t("app.components.HookRow.title", "3-second hooks")}</Text>
-      <Text style={T.small}>{$t("app.components.HookRow.help", "Pick an opening line for the first 3 seconds.")}</Text>
+      <Text style={T.small}>{topic.trim() ? $t("app.components.HookRow.help", "Pick an opening line for the first 3 seconds.") : $t("app.components.HookRow.help_first", "Type your topic to see opening lines for the first 3 seconds.")}</Text>
       <Field label={$t("app.components.HookRow.topic", "Your topic")} placeholder={$t("app.components.HookRow.topic_hint", "e.g. street food")} value={topic} maxLength={40}
         onChangeText={v => { setTopic(v); const t = items.find(x => x.id === picked); if (t) pick(t, v); }} />
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingVertical: 4 }}>
         {picked ? <Chip label={$t("app.components.HookRow.none", "No hook")} onPress={() => onPick(null)} /> : null}
-        {items.map(t => <Chip key={t.id} label={fillHook(t.pattern, topic)} active={picked === t.id} onPress={() => pick(t, topic)} />)}
+        {(topic.trim() ? items : []).map(t => <Chip key={t.id} label={fillHook(t.pattern, topic)} active={picked === t.id} onPress={() => pick(t, topic)} />)}
       </ScrollView>
     </View>
   );
