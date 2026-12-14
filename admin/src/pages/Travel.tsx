@@ -44,7 +44,7 @@ export function TravelPage() {
               onChange={e => reach(s, e.target.value)}><option value="everyone">Everyone</option><option value="paid">Paid plan only</option></select> : null}</td></tr>)}
         </tbody></table>
         <p className="note">The map parts (City view, metro, buses, airports, send a place, Google Maps, saved city maps) are off until you switch them on. The map background is the one set in <a className="link" href="#/location">Map and location</a>. Google Maps inside the app also needs your own Google key ({r.data!.googleKeySet ? 'entered' : 'not entered'}); Google bills past its free allowance. The plain “Open in Google Maps” link costs nothing. A part marked “not built yet” has its switch ready, but no screen uses it yet: switching it on changes nothing in the app.</p>
-        <p className="note">For one state, city, plan or language, or a share of people: <a className="link" href="#/registry">Feature registry</a>. Partner keys: <a className="link" href="#/plugs">Plugs</a>.</p>
+        <p className="note">For one state, city, plan or language, or a share of people: <a className="link" href="#/registry">Feature registry</a>. Partner keys: <a className="link" href="#/plugs">Plugs</a>. The circle around a place in ads: <a className="link" href="#/adsdesk">Ads Desk</a>.</p>
       </Card>
       {r.data!.offline ? <Card title="Saved city maps (offline)">
         <p className="note">How much of a city one phone may keep when “Save a city map on the phone” is on. The pictures come from your map background, so switch it on only if that provider's terms allow saving. A map server of your own has no such limit and no fee per picture.</p>

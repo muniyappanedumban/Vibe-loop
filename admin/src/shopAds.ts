@@ -1,6 +1,6 @@
 // Small-shop ads (owner 14 Dec; contract v1 in .coord/ADS_TARGETING_14DEC.md, section 6). Plain helpers for the admin card: no React here.
 export type Slot = { id: string; name: string; from: string; to: string; on: boolean; bps: number; dayBps?: Record<string, number> };
-export type Shop = { app: boolean; web: boolean; minSlotMinutes: number; holdsPerDay: number; minPeople: number };
+export type Shop = { app: boolean; web: boolean; minSlotMinutes: number; holdsPerDay: number; minPeople: number; looksFor?: LooksFor };
 
 /** The ten switches, in the order the owner's steps ship (A to E). Each has the line an admin reads. */
 export const SWITCHES: [key: string, name: string, line: string][] = [
@@ -58,3 +58,18 @@ export function daysOf(text: string): Record<string, number> | null {
     if (!m || b === null || !(DAYS as readonly string[]).includes(m[1]) || m[1] in out) return null; out[m[1]] = b; }
   return out;
 }
+
+// ---------------- Places and ads: the circle's size, and which looks are for whom ----------------
+export type LooksFor = Record<string, string[]>;
+export const WHO: [key: string, label: string][] = [['professional', 'professional accounts'], ['organisation', 'organisations'], ['verified', 'verified accounts']];
+export const LOOKS: [key: string, name: string][] = [['image', 'Picture'], ['video', 'Video'], ['carousel', 'Carousel'], ['blink', 'Story'], ['flick', 'Short video'], ['click_to_chat', 'Message me'], ['lead_form', 'Form'], ['collection_ad', 'Collection'], ['product_ad', 'One product'],
+  ['service_ad', 'Service'], ['event', 'Event'], ['job_ad', 'Job'], ['group_invite', 'Group invite'], ['banner_ad', 'Banner'], ['audio', 'Sound'], ['text', 'Words only']];
+export const PLACE_PARTS: [key: string, name: string, line: string][] = [['travelStreets', 'Exact streets and places', 'Search finds streets and shops, and shows the address in words, never numbers.'],
+  ['travelForYou', 'Places for you', 'Suggestions from likes, saves and searches. Each person is asked once and can stop it. Never under 18, never from messages.'], ['travelAsk', 'Ask in your own words', 'RAJI and VibeMap understand “quiet cafe near Gandhipuram”.']];
+/** What is wrong with the two sizes as typed, with the server's own limits; null when they can be saved. */
+export function circleProblem(min: string, max: string): string | null {
+  const a = Number(min), b = Number(max); if (!min.trim() || !max.trim() || !isFinite(a) || !isFinite(b)) return 'Write both sizes as numbers.';
+  return a < 0.5 ? 'The smallest circle is 0.5 km or more.' : b > 500 ? 'The widest circle is 500 km or less.' : a > b ? 'The smallest circle is bigger than the widest.' : null;
+}
+/** One tick turned over; a look with no tick is taken out, so it is open to every business. */
+export function withWho(all: LooksFor, look: string, who: string): LooksFor { const now = all[look] ?? [], next = now.includes(who) ? now.filter(x => x !== who) : [...now, who], { [look]: _old, ...rest } = all; return next.length ? { ...rest, [look]: next } : rest; }

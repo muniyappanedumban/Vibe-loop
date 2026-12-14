@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SWITCHES, bpsOf, percentOf, priceWords, slotMinutes, slotsProblem, type Slot } from '../src/shopAds.ts';
+import { circleProblem, withWho, SWITCHES, bpsOf, percentOf, priceWords, slotMinutes, slotsProblem, type Slot } from '../src/shopAds.ts';
 
 const slot = (p: Partial<Slot> = {}): Slot => ({ id: 'evening', name: 'Evening', from: '17:00', to: '21:00', on: true, bps: 12000, ...p });
 test('fourteen switches, each with a plain line that is also in the server list', () => {
@@ -35,4 +35,9 @@ test('another price on some days is typed as "sat 150, sun 150"', async () => {
   assert.deepEqual(daysOf('sat 150, SUN 120.5'), { sat: 15000, sun: 12050 }); assert.deepEqual(daysOf(''), {}); assert.deepEqual(daysOf(' , '), {});
   for (const bad of ['sat', 'sat 5', 'sat 1001', 'xyz 150', 'sat 150, sat 120', 'saturday 150', 'sat abc']) assert.equal(daysOf(bad), null, bad);
   assert.equal(daysText({ sun: 12050, sat: 15000 }), 'sat 150, sun 120.5'); assert.equal(daysText(undefined), '');
+});
+
+test('the circle has two sizes in order, and no tick means every business', () => {
+  assert.equal(circleProblem('1', '100'), null); assert.match(circleProblem('0.2', '5')!, /0\.5/); assert.match(circleProblem('9', '5')!, /bigger/); assert.match(circleProblem('', '5')!, /numbers/); assert.match(circleProblem('1', '900')!, /500/);
+  const a = withWho({}, 'event', 'verified'); assert.deepEqual(a, { event: ['verified'] }); assert.deepEqual(withWho(a, 'event', 'verified'), {});
 });
