@@ -163,6 +163,7 @@ def _send(x: Ctx, d: dict) -> str | None:
     if BILL.spendable(x.db, x.id) < c.budget: raise HTTPException(402, f"Add money first: the company's wallet needs {rs(c.budget)} for this campaign")
     for p, k in made:
         x.db.add(EntCampaignItem(campaign_id=k.id, ent_id=c.id, company_id=x.id, brand_id=p["brandId"], branch_id=p["branchId"], zone=p["zone"]))
+        __import__("app.ad_people", fromlist=["x"]).check_submit(x.db, k)
         act_campaign(x.db, x.u, x.adv, HOLD.locked(x.db, k.id), "submit")
     c.status = "sent"; c.approved_by = x.u.id if d.get("by") != x.u.id else None; x.act("campaign.send", c.id, f"{len(made)} parts, {rs(c.budget)}"); return None
 

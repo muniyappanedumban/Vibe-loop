@@ -27,7 +27,7 @@ SWITCHES = {"easy": "adsEasy", "hold": "adsHold", "slots": "adsSlots", "slotPric
             "device": "adsDevice", "readLang": "adsReadLang", "smallZones": "adsSmallZones", "raji": "adsRajiFill"}
 DEFAULTS = {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000}
 RANGES = {"minSlotMinutes": (15, 720), "holdsPerDay": (1, 50), "minPeople": (1000, 100_000)}
-NO_AGE_GENDER = ("jobs", "property", "loans")
+NO_AGE_GENDER = ("jobs", "property", "loans", "finance_risky")
 
 
 # ---------------- what is open ----------------

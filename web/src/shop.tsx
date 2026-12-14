@@ -38,6 +38,8 @@ export function TimesPick({ o, t, set }: { o: Options; t: Times; set: (t: Times)
     <p className="muted small">No times or days chosen: shown all day, every day. A time past midnight belongs to the day it starts. At least {o.minSlotMinutes} minutes each.</p></fieldset>;
 }
 
+const ABOUT: [string, string][] = [['retail', 'Shop or products'], ['food', 'Food'], ['beauty', 'Beauty or clothes'], ['education', 'Education'], ['fitness', 'Fitness'], ['travel', 'Travel'], ['entertainment', 'Entertainment'], ['tech', 'Phones and computers'], ['services', 'Services'], ['local', 'Local event or news'], ['jobs', 'A job'], ['property', 'A house, land or rent'], ['loans', 'A loan or credit'], ['other', 'Something else']];
+
 /** Who it is for: age, women or men, devices and small areas, each only while LoopVib has it on. */
 export function PeoplePick({ o, p, set, bg, place }: { o: Options; p: People; set: (p: People) => void; bg?: MapBg | null; /** a circle or map area is chosen already */ place: boolean }) {
   const s = (k: Part) => shows(o, k), limited = o.noAgeGender.includes(p.category);
@@ -45,13 +47,13 @@ export function PeoplePick({ o, p, set, bg, place }: { o: Options; p: People; se
   const ages = Array.from({ length: 48 }, (_, i) => i + 18);
   return <div data-mscreen="PeoplePick">
     {s('age') || s('gender') ? <>
-      <Field label="Is this ad about one of these?" hint="The law and our rules don't let these ads choose an age or a gender."><select value={o.noAgeGender.includes(p.category) ? p.category : ''} onChange={e => set({ ...p, category: e.target.value })}>
-        <option value="">No</option><option value="jobs">A job</option><option value="property">A house, land or rent</option><option value="loans">A loan or credit</option></select></Field>
+      <Field label="What is this ad about?" hint="Needed when you choose an age or a gender. Ads for jobs, property and loans can't choose them."><select value={p.category} onChange={e => set({ ...p, category: e.target.value })}>
+        <option value="">Choose one</option>{ABOUT.map(([k, n]) => <option key={k} value={k}>{n}</option>)}{p.category && !ABOUT.some(x => x[0] === p.category) ? <option value={p.category}>{p.category}</option> : null}</select></Field>
       {limited ? null : <div className="grid2">
         {s('age') ? <><Field label="Age from"><select value={p.min} onChange={e => set({ ...p, min: +e.target.value, max: Math.max(p.max, +e.target.value) })}>{ages.map(a => <option key={a}>{a}</option>)}</select></Field>
           <Field label="Age up to"><select value={p.max} onChange={e => set({ ...p, max: +e.target.value, min: Math.min(p.min, +e.target.value) })}>{ages.map(a => <option key={a} value={a}>{a === 65 ? '65 and over' : a}</option>)}</select></Field></> : null}
         {s('gender') ? <Field label="Women or men"><select value={p.gender} onChange={e => set({ ...p, gender: e.target.value as People['gender'] })}><option value="">Everybody</option><option value="women">Women</option><option value="men">Men</option></select></Field> : null}</div>}
-      {!limited && (p.min > 18 || p.max < 65 || p.gender) ? <p className="muted small">At least {o.minPeople.toLocaleString('en-IN')} people must match, or the ad can't be sent. Only adults who allow personalised ads are counted{p.gender ? ', and only those who told us their gender for ads' : ''}.</p> : null}</> : null}
+      {!limited && (p.min > 18 || p.max < 65 || p.gender) ? <p className="muted small">At least {o.minPeople.toLocaleString('en-IN')} people must match, or the ad can't be sent. Only adults who allow personalised ads are counted{p.gender ? ', and only those who told us their gender for ads' : ''}.{p.category ? '' : ' Choose what the ad is about first.'}{p.gender ? ' It can open your website, not a chat, a form or a call.' : ''}</p> : null}</> : null}
     {s('device') ? <fieldset className="field"><legend className="field__label">Devices (none chosen = all)</legend><div className="row">{DEVICES.map(([k, n]) => <label key={k} className="check"><input type="checkbox" checked={p.devices.includes(k)} onChange={e => set({ ...p, devices: e.target.checked ? [...p.devices, k] : p.devices.filter(x => x !== k) })} /> {n}</label>)}</div></fieldset> : null}
     {s('smallZones') && o.radius.enabled ? place ? <p className="muted small">To draw small areas, remove the circle or map area first.</p> : <AreasPick areas={p.areas} max={o.maxZones} set={areas => set({ ...p, areas })} bg={bg} /> : null}
   </div>;

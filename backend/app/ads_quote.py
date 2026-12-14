@@ -65,8 +65,10 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
                         *[{"label": f"{f['name']} ({f['bps'] / 100:g}%)", "amount": f["amount"]} for f in pr["fees"]],
                         {"label": "Total per 1,000", "amount": cpm}, {"label": "Most it can spend", "amount": spend}]
         if lo != hi or hi != cpm:
-            out["rate"] |= {"min": lo, "max": hi}; n = len(out["lines"]) - 1
-            out["lines"][n:n] = [{"label": "At the times you chose, per 1,000" if lo == hi else "At the cheapest time, per 1,000", "amount": lo}, *([] if lo == hi else [{"label": "At the dearest time, per 1,000", "amount": hi}])]
+            out["rate"] |= {"min": lo, "max": hi}; out["lines"][-2]["label"] = "Normal price per 1,000, before the time of day"
+            if cpm == pr["base"] and len(out["lines"]) == 3: out["lines"].pop(0)      # one normal price, not the same one twice
+            n = len(out["lines"]) - 1
+            out["lines"][n:n] = [{"label": "You pay at the times you chose, per 1,000" if lo == hi else "You pay at the cheapest time, per 1,000", "amount": lo}, *([] if lo == hi else [{"label": "You pay at the dearest time, per 1,000", "amount": hi}])]
         if sp and t.get("slots"): out["slots"] = [{"id": x["id"], "name": x["name"], "cpm": cpm * x["bps"] // 10000} for x in sp if x["id"] in t["slots"]["ids"]]
         out["notes"] = ["The rate is fixed when LoopVib staff approve the campaign; until then it can change.",
                         "Shown counts are an estimate: they depend on who is around and on other ads."]

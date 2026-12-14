@@ -4,8 +4,9 @@
                             never shown to anybody, deleted with the account, in their own download (export_kv).
 
 Rules: age, gender and areas reach only people known to be 18 or more who switched personalised ads on; a person we know too little about never matches.
-Jobs, property and loan ads can't choose age or gender. With age or gender an ad needs at least policy shop.minPeople people (never under 1,000).
+Jobs, property, loan and risky finance ads can't choose age or gender. An ad for women or men never hands the business a named person (a chat, a form, a call, an order). With age or gender an ad needs at least policy shop.minPeople people (never under 1,000).
 A switch that goes OFF refuses new choices; an ad that was approved keeps its limits: it is never shown to more people than was chosen."""
+import datetime as dt
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -24,6 +25,7 @@ OLDEST = 65      # 65 means 65 and over
 FORMS, PLATFORMS = ("mobile", "tablet", "computer"), {"android": "android", "iphone": "ios", "web": "web"}
 MAX_AREAS = 5
 GENDERS = {"women": "woman", "men": "man"}
+NAMELESS, NAMED_BUTTONS = ("image", "video", "carousel", "blink", "flick", "audio", "text", "banner_ad"), ("Call now", "Message us", "Join group")      # with gender: only ads that hand over nobody's name
 LANGS = ("en", "hi", "ta", "te", "kn", "ml", "mr", "bn", "gu", "pa", "or", "as", "ur")
 
 
@@ -54,7 +56,7 @@ def get_about(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.put("/me/ads-about")
 def put_about(b: AboutIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .kvutil import kv_put
-    if not is_known_adult(u): raise HTTPException(403, "This is only for people known to be 18 or more")
+    if not is_known_adult(u) and (b.gender not in (None, "unsaid") or b.readLangs): raise HTTPException(403, "This is only for people known to be 18 or more")      # taking an answer back always works
     g, r = _may_ask(db, u); v = about(db, u)
     if b.gender not in (None, "unsaid") and not g or b.readLangs and not r: raise HTTPException(404, "Not found")
     if b.gender is not None: v["gender"] = b.gender
@@ -101,7 +103,7 @@ def _near(t: dict, at: tuple[float, float] | None) -> bool:
         d = km_between(at, (r["lat"], r["lng"]))
         if d > r["km"] or d < float(r.get("minKm") or 0): return False
     if (g := t.get("polygon")) and (not at or not in_polygon(at, g["points"])): return False
-    if (z := t.get("areas")) and (not at or not any(in_polygon(at, x["points"]) for x in z)): return False
+    if (z := t.get("areas")) and (not at or not any(in_polygon(at, x["points"]) for x in z if x.get("points"))): return False
     return True
 
 def _age_gender(db: Session, u: M.User, t: dict, told: dict | None = None) -> bool:
@@ -112,8 +114,10 @@ def _age_gender(db: Session, u: M.User, t: dict, told: dict | None = None) -> bo
     if not personalized(u, db): return False      # a known adult who switched personalised ads on, while the admin has them on
     if (a := t.get("age")):
         n = age_of(birth_of(u))
-        if n < a["min"] or (a["max"] < OLDEST and n > a["max"]): return False
-    return not t.get("gender") or (about(db, u) if told is None else told).get("gender") == GENDERS[t["gender"]]
+        lo, hi = a.get("min", 18), a.get("max", OLDEST)
+        if n < lo or (hi < OLDEST and n > hi): return False
+    if not t.get("gender") or db.info.get("gender_untold"): return True      # staff's preview and "why": never what a person answered
+    return t["gender"] in GENDERS and (about(db, u) if told is None else told).get("gender") == GENDERS[t["gender"]]
 
 def device() -> str | None:
     from .feature_registry import CLIENT
@@ -144,6 +148,9 @@ def count(db: Session, t: dict, stop_at: int) -> int:
     ints = {str(x).lower() for x in t.get("interests") or []}; n = 0
     q = select(M.User).where(M.User.suspended.is_(False), M.User.role.not_in(STAFF_ROLES))
     if strict: q = q.where(M.User.social["adPrefs"]["personalized"].as_string() == "true")
+    if (a := t.get("age")):      # by the year first, so that fewer rows are read; the exact age is asked below
+        year = dt.datetime.now(dt.timezone.utc).year; born = M.User.profile["birthDate"].as_string()
+        q = q.where(born < str(year - a.get("min", 18) + 1), *([born >= str(year - a["max"] - 2)] if a.get("max", OLDEST) < OLDEST else []))
     if t.get("gender"): q = q.join(M.KV, (M.KV.ns == NS) & (M.KV.key == M.User.id)).where(M.KV.value["gender"].as_string() == GENDERS[t["gender"]])
     elif place: q = q.join(M.KV, (M.KV.ns == AL.NS_POINT) & (M.KV.key == M.User.id))
     for x in db.scalars(q.execution_options(yield_per=1000)):
@@ -160,6 +167,11 @@ def count(db: Session, t: dict, stop_at: int) -> int:
         if n >= stop_at: break
     return n
 
+def nameless(t: dict, fmt: str, cta: str | None) -> None:
+    """An ad only for women (or men) with a chat, a form, a call or an order would tell the business that this named person said so."""
+    if t.get("gender") and (fmt not in NAMELESS or cta in NAMED_BUTTONS):
+        raise HTTPException(400, "An ad that chooses a gender can't open a chat, a form, a call, a group or an order, because the business would learn that person's gender. Use a photo, video or text ad that opens your website, or leave out the gender")
+
 def check_submit(db: Session, c: A.Campaign) -> None:
     """Asked when an ad is sent for review and again when staff approve it."""
     t = c.targeting or {}
@@ -167,8 +179,11 @@ def check_submit(db: Session, c: A.Campaign) -> None:
     from .ad_zones import MIN_SHOWN
     from .routes_ad_creatives import AdCreative
     from .routes_advertisers import norm_cat, policy
+    if not t.get("category"): raise HTTPException(400, "Say what this ad is about. An ad that chooses an age or a gender needs it")
     if norm_cat(t.get("category")) in SHOP.NO_AGE_GENDER or db.scalar(select(AdCreative.id).where(AdCreative.campaign_id == c.id, AdCreative.format == "job_ad").limit(1)):
         raise HTTPException(400, "Ads for jobs, property and loans can't choose an age or a gender")
+    if t.get("gender"):
+        for f, cta in db.execute(select(AdCreative.format, AdCreative.cta).where(AdCreative.campaign_id == c.id)): nameless(t, f, cta)
     least = max(MIN_SHOWN, int(SHOP.settings(policy(db))["minPeople"]))
     if count(db, t, least) < least: raise HTTPException(400, f"Fewer than {least:,} people match this age, gender and place. Choose a wider age or a larger place, or leave out the gender")
 

@@ -59,6 +59,7 @@ def test_the_price_is_fixed_at_the_approval_and_charged(client, admin, riya, run
     seed([{**EVE, "id": "all", "from": "00:00", "to": "23:59", "bps": 20000, "dayBps": {}}]); sw("adsSlots", "adsSlotPrices")
     q = client.post("/business/campaigns/quote", headers=riya, json={"budget": 100000, "startAt": M.now_ms(), "endAt": M.now_ms() + DAY, "targeting": {"slots": {"ids": ["all"]}}}); assert q.status_code == 200, q.text
     q = q.json(); assert q["slots"] == [{"id": "all", "name": "Evening", "cpm": 30000}] and q["rate"]["max"] == 30000 and q["estImpressions"]["max"] == 3333 and q["ok"]
+    assert [x["label"] for x in q["lines"][:2]] == ["Normal price per 1,000, before the time of day", "You pay at the times you chose, per 1,000"] and [x["amount"] for x in q["lines"][:2]] == [15000, 30000]
     c = run(targeting={"slotPrices": [{"id": "x", "from": "00:00", "to": "23:59", "bps": 1}]})                     # what a business sends is dropped
     with SessionLocal() as db: t = db.get(A.Campaign, c["id"]).targeting; assert [x["id"] for x in t["slotPrices"]] == ["all"]
     seed([])                                                                                                    # the table changes later: this ad keeps its price

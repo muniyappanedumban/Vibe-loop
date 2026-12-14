@@ -52,7 +52,7 @@ export const anyone: People = { min: 18, max: 65, gender: '', devices: [], areas
 export const peopleOf = (t?: Record<string, unknown>): People => { const a = (t?.age ?? {}) as { min?: number; max?: number };
   return { min: a.min ?? 18, max: a.max ?? 65, gender: (t?.gender as People['gender']) ?? '', devices: (t?.devices as string[]) ?? [], areas: (t?.areas as Area[]) ?? [], category: String(t?.category ?? '') }; };
 /** Ads for jobs, property and loans can't choose age or gender: those are left out, and the form says so. */
-export const peopleOut = (p: People, noAgeGender: string[] = ['jobs', 'property', 'loans']) => { const open = !noAgeGender.includes(p.category);
+export const peopleOut = (p: People, noAgeGender: string[] = ['jobs', 'property', 'loans', 'finance_risky']) => { const open = !noAgeGender.includes(p.category);
   return { ...(p.category ? { category: p.category } : {}), ...(open && (p.min > 18 || p.max < 65) ? { age: { min: p.min, max: p.max } } : {}), ...(open && p.gender ? { gender: p.gender } : {}),
     ...(p.devices.length ? { devices: p.devices } : {}), ...(p.areas.length ? { areas: p.areas } : {}) }; };
 export const DEVICES: [string, string][] = [['mobile', 'Phone'], ['tablet', 'Tablet'], ['computer', 'Computer'], ['android', 'Android'], ['iphone', 'iPhone'], ['web', 'Website']];

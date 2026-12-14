@@ -35,7 +35,7 @@ def test_what_a_business_may_choose(client, admin, riya, sw):
     on(client, admin, radius={"enabled": True, "minKm": 1, "maxKm": 20}); business(client, admin, riya); sw(*ALL); area = {"name": "T Nagar", "points": CHENNAI}
     for bad in ({"age": {"min": 17}}, {"age": {"min": 40, "max": 30}}, {"age": {"min": True}}, {"age": {"from": 20}}, {"age": 30}, {"gender": "other"}, {"devices": ["fridge"]}, {"devices": "mobile"},
                 {"areas": [area] * 6}, {"areas": [{"points": [[13.0, 80.2], [13.0, 80.2001], [13.0001, 80.2]]}]}, {"areas": [area], "polygon": {"points": KOVAI}}, {"areas": [{**area, "x": 1}]},
-                *({"category": c, **k} for c in ("jobs", "property", "loans", " Loans ") for k in ({"age": {"min": 30}}, {"gender": "men"}))):
+                *({"category": c, **k} for c in ("jobs", "property", "loans", " Loans ", "finance_risky") for k in ({"age": {"min": 30}}, {"gender": "men"}))):
         assert make(client, riya, bad).status_code == 400, bad
     ok = make(client, riya, {"age": {"min": 18, "max": 65}, "gender": "", "devices": ["mobile", "mobile"], "areas": [area], "category": "property"}); assert ok.status_code == 200, ok.text
     t = ok.json()["targeting"]; assert "age" not in t and "gender" not in t and t["devices"] == ["mobile"] and t["areas"][0]["name"] == "T Nagar"
@@ -43,7 +43,7 @@ def test_what_a_business_may_choose(client, admin, riya, sw):
     assert client.post("/business/audiences", headers=riya, json={"name": "Women jobs", "targeting": {"gender": "women", "category": "jobs"}}).status_code == 400
 
 def test_fewer_than_a_thousand_people_is_refused_twice(client, admin, riya, sw, monkeypatch):
-    on(client, admin); business(client, admin, riya); fund(client, riya, 300000); sw(*ALL); c = make(client, riya, {"gender": "women"}).json()["id"]
+    on(client, admin); business(client, admin, riya); fund(client, riya, 300000); sw(*ALL); c = make(client, riya, {"gender": "women", "category": "beauty"}).json()["id"]
     r = client.post(f"/business/campaigns/{c}/submit", headers=riya); assert r.status_code == 400 and "1,000 people" in r.text
     with monkeypatch.context() as m: m.setattr(PP, "count", lambda db, t, n: n); assert client.post(f"/business/campaigns/{c}/submit", headers=riya).status_code == 200
     assert staff(client, admin, c, "approve").status_code == 400                       # people left since
@@ -51,7 +51,7 @@ def test_fewer_than_a_thousand_people_is_refused_twice(client, admin, riya, sw, 
 
 def test_age_and_gender_reach_only_adults_who_told_us_and_agreed(client, admin, riya, run, sw, crowd):
     sw(*ALL); v = viewer(client, admin); person(client, v, birthDate="1995-01-01"); about = lambda g: client.put("/me/ads-about", headers=v, json={"gender": g}); assert about("woman").status_code == 200
-    c = run(targeting={"gender": "women", "age": {"min": 25, "max": 40}})["id"]
+    c = run(targeting={"category": "beauty", "gender": "women", "age": {"min": 25, "max": 40}})["id"]
     ad = shown(client, v); assert ad["campaignId"] == c and any("you told us" in x for x in ad["why"]) and any("age" in x for x in ad["why"])
     for g in ("man", "other", "unsaid"): about(g); assert shown(client, v) is None, g
     about("woman"); change(c, targeting={"gender": "women", "age": {"min": 41, "max": 65}}); assert shown(client, v) is None
@@ -60,6 +60,9 @@ def test_age_and_gender_reach_only_adults_who_told_us_and_agreed(client, admin, 
     about("unsaid"); assert shown(client, v) is None
     change(c, targeting={"age": {"min": 25, "max": 40}}); client.put("/me/ad-preferences", headers=v, json={"personalized": False}); assert shown(client, v) is None
     person(client, v, birthDate="2012-01-01"); assert shown(client, v) is None and client.put("/me/ads-about", headers=v, json={"gender": "woman"}).status_code == 403
+
+def test_the_ad_choices_page_says_what_ads_use(client, riya):
+    x = client.get("/me/ad-preferences", headers=riya).json()["explain"]; assert all(w in x for w in ("your age", "woman or a man", "approximate area", "languages", "device"))
 
 def test_device_and_language(client, admin, run, sw):
     sw(*ALL); v = viewer(client, admin); c = run(targeting={"devices": ["tablet", "android"]})["id"]; person(client, v, lang="en")

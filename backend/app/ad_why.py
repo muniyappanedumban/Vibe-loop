@@ -51,8 +51,9 @@ def explain(db: Session, c: A.Campaign, u: M.User, place: str, now: int) -> list
 def why(campaignId: str, userId: str, place: str = "feed", a: M.User = Depends(MOD), db: Session = Depends(get_db)):
     c = db.get(A.Campaign, campaignId); u = db.get(M.User, userId)
     if not c or not u: raise HTTPException(404, "No such campaign or person")
+    db.info["gender_untold"] = True
     steps = explain(db, c, u, place, M.now_ms())
     first = next((x for x in steps if not x["ok"]), None)
     audit(db, a.handle, "ads.why", f"{campaignId} for {userId} on {place}"); db.commit()
     return {"campaignId": c.id, "place": place, "shows": first is None, "stoppedAt": first, "steps": steps,
-            "note": "Passing every step means it may win the auction; the auction preview shows whether it outranks the others."}
+            "note": "Passing every step means it may win the auction; the auction preview shows whether it outranks the others. Whether an ad chose women or men is not checked here."}
