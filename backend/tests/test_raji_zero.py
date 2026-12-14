@@ -212,3 +212,20 @@ def test_ev_charging_and_emergency_answers_are_plain_and_honest(client, riya, ad
     r = client.post("/raji/ask", headers=riya, json={"text": "police helpline", "lat": 20.5, "lng": 80.5}).json()
     assert r["hospitals"] == [] and r["police"] == [] and "I don't know a hospital or police station" in r["say"]
     assert raji == []      # never a model
+
+
+def test_directions_name_a_known_place_and_never_guess(client, riya, admin, raji, on, monkeypatch):
+    """Owner 14 Dec: RAJI starts directions in the map. rajiDirections is OFF by default; the place comes from our map data or RAJI says it does not know."""
+    at = {"lat": 9.967, "lng": 76.24}
+    assert client.post("/admin/travel/places", headers=admin, json={"area": "Testpur", "places": [
+        {"id": "dh1", "name": "Testpur Hospital", "kind": "hospital", "lat": 9.9675, "lng": 76.2405}, {"id": "dt1", "name": "Meenakshi Tea House", "kind": "tea_stall", "lat": 9.9690, "lng": 76.2420}]}).status_code == 200
+    assert BASE["features"]["rajiDirections"] is False
+    r = client.post("/raji/ask", headers=riya, json={"text": "directions to Meenakshi Tea House", **at}).json(); assert r["kind"] != "directions"      # off: not this answer
+    monkeypatch.setitem(BASE["features"], "rajiDirections", True)
+    r = client.post("/raji/ask", headers=riya, json={"text": "Directions to Meenakshi Tea House please", **at}).json()
+    assert r["kind"] == "directions" and r["to"]["name"] == "Meenakshi Tea House" and r["to"]["km"] < 1 and "straight line" in r["say"] and "don't know the road distance" in r["say"]
+    r = ask(client, riya, "take me to meenakshi tea").json(); assert r["kind"] == "directions" and r["to"]["id"] == "dt1" and "km" not in r["to"]      # a name needs no point
+    r = ask(client, riya, "how do I get to the nearest hospital").json(); assert r["kind"] == "needPoint" and r["group"] == "health"
+    r = client.post("/raji/ask", headers=riya, json={"text": "navigate to the nearest hospital", **at}).json(); assert r["kind"] == "directions" and r["to"]["name"] == "Testpur Hospital"
+    r = ask(client, riya, "directions to Zzyzx Palace").json(); assert r["kind"] == "directions" and r["to"] is None and "I don't know Zzyzx Palace" in r["say"] and r["open"] == "CityMap"
+    assert ask(client, riya, "how do I reach more people").json()["kind"] != "directions"                 # not a place: another answer takes it

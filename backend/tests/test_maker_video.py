@@ -1,0 +1,67 @@
+"""Story slides as one short video: POST /maker/story/video. OFF unless storyVideo + storyMaker; plain ffmpeg, nothing kept, no fake file."""
+import base64, io, subprocess
+import pytest
+from PIL import Image
+from app import maker_video as V
+from app.config_resolver import BASE
+from app.rji_ai import ENGINES
+
+
+def png(color, size=(360, 640)):
+    b = io.BytesIO(); Image.new("RGBA", size, color).save(b, "PNG"); return base64.b64encode(b.getvalue()).decode()
+
+@pytest.fixture()
+def on(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    def _on(off=()):
+        for k in ("storyVideo", "storyMaker", "designMaker", "makerRaji", "rji", *ENGINES): monkeypatch.setitem(BASE["features"], k, k not in off)
+    return _on
+
+def test_off_by_default_and_each_switch_is_needed(client, riya, on):
+    body = {"slides": [png((37, 99, 235, 255))]}
+    assert BASE["features"]["storyVideo"] is False and client.post("/maker/story/video", headers=riya, json=body).status_code == 404
+    for off in (("storyVideo",), ("storyMaker",), ("storyVideo", "storyMaker")):
+        on(off=off); assert client.post("/maker/story/video", headers=riya, json=body).status_code == 404, off
+    assert client.post("/maker/story/video", json=body).status_code in (401, 403)
+
+def test_seconds_never_pass_sixty():
+    assert V.seconds(3, 6) == 6 and V.seconds(10, 30) == 6 and V.seconds(1, 30) == 30 and V.seconds(7, 10) == 8 and all(V.seconds(n, e) * n <= 60 for n in range(1, 11) for e in range(2, 31))
+
+def test_slides_become_a_real_video_and_only_real_pictures_are_taken(client, riya, on):
+    from app.render import FFMPEG, FFPROBE
+    on(); two = [png((37, 99, 235, 255)), png((240, 80, 60, 255), (500, 500))]
+    assert client.post("/maker/story/video", headers=riya, json={"slides": [base64.b64encode(b"<script>" * 40).decode()]}).status_code == 422
+    assert client.post("/maker/story/video", headers=riya, json={"slides": ["!" * 200]}).status_code == 422
+    assert client.post("/maker/story/video", headers=riya, json={"slides": []}).status_code == 422
+    r = client.post("/maker/story/video", headers=riya, json={"slides": two, "secEach": 2})
+    if not FFMPEG: assert r.status_code == 503; return                # no engine on this machine: it says so, it does not pretend
+    assert r.status_code == 200, r.text; j = r.json(); mp4 = base64.b64decode(j["mp4"])
+    assert j["seconds"] == 4 and j["slides"] == 2 and j["sound"] is False and mp4[4:8] == b"ftyp" and len(mp4) > 1000
+    if FFPROBE:
+        import tempfile, os
+        with tempfile.NamedTemporaryFile(suffix=".mp4", delete=False) as f: f.write(mp4)
+        try:
+            got = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height", "-of", "csv=p=0", f.name], capture_output=True, text=True, timeout=30).stdout
+        finally: os.unlink(f.name)
+        assert "720,1280" in got and "audio" not in got and 3.5 <= float(got.strip().splitlines()[-1]) <= 4.5, got
+
+def test_no_engine_is_said_plainly(client, riya, on, monkeypatch):
+    on(); monkeypatch.setattr("app.render.FFMPEG", None)
+    r = client.post("/maker/story/video", headers=riya, json={"slides": [png((1, 2, 3, 255))]}); assert r.status_code == 503 and "isn't ready" in r.json()["detail"]
+
+
+def test_raji_drafts_inside_the_makers_only_when_all_switches_are_on(client, riya, on, monkeypatch):
+    body = {"tool": "story", "idea": "Our tea stall opens at six every morning near the bus stand"}
+    assert BASE["features"]["makerRaji"] is False
+    for off in (("makerRaji",), ("storyMaker",), ("rji",)):
+        on(off=off); assert client.post("/maker/raji/draft", headers=riya, json=body).status_code == 404, off
+        assert client.get("/maker", headers=riya).json()["raji"]["story"] is False
+    on(); monkeypatch.setattr("app.rji_models.generate", lambda *a, **k: None)                 # no model answers: the person's own words come back, said plainly
+    assert client.get("/maker", headers=riya).json()["raji"] == {"design": True, "story": True}
+    r = client.post("/maker/raji/draft", headers=riya, json=body); assert r.status_code == 200, r.text; j = r.json()
+    assert j["source"] == "rules" and j["aiMade"] is False and "your own words" in j["note"] and "tea stall" in j["text"]
+    monkeypatch.setattr("app.rji_models.generate", lambda *a, **k: {"text": "Hot tea from six. " * 40, "source": "local", "model": "m"})
+    d = client.post("/maker/raji/draft", headers=riya, json={**body, "tool": "design"}).json()
+    assert d["aiMade"] is True and len(d["text"]) <= 300 and "draft" in d["note"]
+    on(off=("designMaker",)); assert client.post("/maker/raji/draft", headers=riya, json={**body, "tool": "design"}).status_code == 404

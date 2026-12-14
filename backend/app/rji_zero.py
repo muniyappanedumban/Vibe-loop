@@ -166,6 +166,41 @@ def near_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | 
     return {"kind": "places", "group": group, "places": found, "source": "LoopVib map data",
             "say": (f"{name}: {len(found)} within {reach:g} km, nearest first." if found else f"{name}: I don't know of any within {reach:g} km. Our map data has none there.") + note}
 
+DIRECTIONS_ASK = re.compile(r"\b(directions?|navigat(e|ion)|take me|guide me|route)\b.*?\bto\b\s+(?P<to>.+)|\b(how (do|can|could) (i|we) (get|go|reach|drive|walk)|the way)\b( to)?\s+(?P<to2>.+)", re.I)
+BASE["features"].setdefault("rajiDirections", False)
+from .feature_center import META as _META; _META.setdefault("rajiDirections", ("rji", "vibeloop10", "normal", ["rji", "travelNearMe"]))
+
+def directions_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None) -> dict | None:
+    """ "Directions to ...": RAJI names the place from the saved map data and the app starts the route. RAJI draws no route itself and guesses no
+    road, time or distance by road: the km is the straight line. A place it does not know is said plainly. The point is used once and not kept."""
+    m = DIRECTIONS_ASK.search(q)
+    if not m: return None
+    from .realtime import feature
+    from . import travel as T
+    if not feature(db, u, "rajiDirections") or not T.may(db, u, "travelNearMe", "glow"): return None
+    to = re.sub(r"^(the|a|an|my)\s+|\b(please|now|from here|from my place|near me|nearby)\b|[?.!]+$", "", (m.group("to") or m.group("to2") or "").strip(), flags=re.I).strip(" ,")[:80]
+    if len(to) < 2 and not m.group("to"): return None
+    if len(to) < 2: return {"kind": "directions", "to": None, "others": [], "say": "Where to? Say the name of the place, or something like the nearest petrol pump."}
+    group = next((g for g, rx in NEAR_WORDS.items() if re.fullmatch(r"(nearest |closest |a |an |the )*(" + rx + r")", to, re.I)), None)
+    if group:      # "the nearest hospital": needs the point
+        more = T.MORE.get(group)
+        if more and not T.may(db, u, more[0], "glow"): return {"kind": "unknown", "say": "Near me is not available right now."}
+        if lat is None or lng is None: return {"kind": "needPoint", "group": group, "say": "Share where you are for this answer. It is used once and not saved."}
+        kinds, reach = (more[2], T.HELP_KM) if more else (T.NEAR[group], T.NEAR_KM)
+        found = T.near(db, lat, lng, kinds, reach, n=3)
+    else:
+        from sqlalchemy import select
+        like = "%" + to.replace("\\", "").replace("%", "").replace("_", " ") + "%"; hide = T.hidden_kinds(db, u)
+        rows = [p for p in db.scalars(select(T.TravelPlace).where(T.TravelPlace.name.ilike(like)).limit(40)) if p.kind not in hide]
+        if lat is not None and lng is not None: found = [T._json(p, d) for d, p in sorted(((T.km(lat, lng, p.lat, p.lng), p) for p in rows), key=lambda t: t[0])[:3]]
+        else: found = [T._json(p) for p in rows[:3]] if len(rows) <= 3 else []
+        if not found and len(rows) > 3: return {"kind": "needPoint", "say": f"I know more than one place called {to}. Share where you are and I'll pick the nearest. It is used once and not saved."}
+    if not found and not m.group("to"): return None      # "how do I reach more people": not a place we know, so not a directions question
+    if not found: return {"kind": "directions", "to": None, "others": [], "say": f"I don't know {to} in our map data, so I can't start directions to it. Open the map and search for it there.", "open": "CityMap"}
+    first = found[0]; far = f", about {first['km']:g} km away in a straight line" if "km" in first else ""
+    return {"kind": "directions", "to": first, "others": found[1:], "source": "LoopVib map data",
+            "say": f"Directions to {first['name']}{far}. Tap Start: the route opens in your phone's map app. I don't know the road distance or the time."}
+
 EMERGENCY_ASK = re.compile(r"\b(emergenc(y|ies)|ambulance|police|fire (brigade|station|engine|service)|helplines?|accident|sos|in danger|help numbers?)\b", re.I)
 
 def emergency_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None) -> dict | None:
@@ -224,7 +259,7 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
-    if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+    if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
         return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}

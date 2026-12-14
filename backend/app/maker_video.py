@@ -1,0 +1,91 @@
+"""Story maker: the person's own slides as one short video (owner 14 Dec: "template pictures and a 60-second slideshow video").
+features.storyVideo, OFF; it also needs the Story maker itself (storyMaker).
+
+Zero cost and honest: plain ffmpeg on our own server, no model, no outside service. The phone draws the slides (as it does for the PDF);
+this only shows them one after another, each for the same number of seconds, 60 seconds at most, without sound. Each picture is read as
+a picture and written out again, so nothing but pixels goes in. Nothing is kept: the files live in a temporary folder for the length of
+the request. Counting and paying stay with POST /maker/use, as for the PDF. Without ffmpeg the answer is "not ready", never a fake file.
+  POST /maker/story/video {slides: [png base64], secEach} -> {mp4, seconds, slides, sound: false}
+
+RAJI inside the makers (features.makerRaji, OFF; needs the maker's own switch and RAJI itself): the person gives an idea in their own words and
+RAJI drafts the story text, or the "About you" lines of a resume, through the one draft function (rji_content.draft: free model layer, else
+the person's own words back). It never invents a price, offer, date or name, nothing is saved, and the person edits it before anything is made.
+  POST /maker/raji/draft {tool: story|design, idea} -> {text, source, aiMade, note}"""
+import base64, binascii, io, os, subprocess, tempfile
+from fastapi import APIRouter, Depends, HTTPException
+from typing import Literal
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from . import models as M
+from .config_resolver import BASE
+from .db import get_db
+from .feature_center import META
+from .ratelimit import write_limit
+
+router = APIRouter(tags=["maker"])
+BASE["features"].setdefault("storyVideo", False); META.setdefault("storyVideo", ("glow", "vibeloop10", "normal", ["storyMaker"]))
+BASE["features"].setdefault("makerRaji", False); META.setdefault("makerRaji", ("rji", "vibeloop10", "normal", ["rji"]))
+MAX_SEC, MAX_SLIDES, W, H = 60, 10, 720, 1280
+
+class VideoIn(BaseModel):
+    slides: list[str] = Field(min_length=1, max_length=MAX_SLIDES); secEach: int = Field(default=6, ge=2, le=30)
+
+def seconds(n: int, each: int) -> int:
+    """Each slide gets the same time; the whole never runs past 60 seconds."""
+    return max(1, min(each, MAX_SEC // n))
+
+def _frames(raw: list[bytes], folder: str) -> None:
+    from PIL import Image
+    from .maker import SIDE_MAX
+    for i, png in enumerate(raw):
+        try:
+            im = Image.open(io.BytesIO(png))
+            if im.format != "PNG" or max(im.size) > SIDE_MAX or min(im.size) < 50: raise ValueError
+            im.load()
+        except Exception: raise HTTPException(422, "That slide can't be made into a video")
+        rgba = im.convert("RGBA"); flat = Image.new("RGB", im.size, "white"); flat.paste(rgba, mask=rgba.split()[3])
+        k = min(W / flat.width, H / flat.height); small = flat.resize((max(2, int(flat.width * k)), max(2, int(flat.height * k))))
+        page = Image.new("RGB", (W, H), "white"); page.paste(small, ((W - small.width) // 2, (H - small.height) // 2)); page.save(os.path.join(folder, f"s{i:02d}.png"), "PNG")
+
+def slideshow(raw: list[bytes], each: int) -> bytes:
+    from .render import FFMPEG
+    if not FFMPEG: raise HTTPException(503, "Video isn't ready on this server yet. Save the slides as pictures or a PDF.")
+    with tempfile.TemporaryDirectory(prefix="lvslides") as d:
+        _frames(raw, d); out = os.path.join(d, "out.mp4"); total = each * len(raw)
+        cmd = [FFMPEG, "-y", "-nostdin", "-framerate", f"1/{each}", "-i", os.path.join(d, "s%02d.png"), "-vf", "fps=25,format=yuv420p", "-t", str(total),
+               "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-movflags", "+faststart", "-an", "-metadata", "title=Made with LoopVib", out]
+        try: subprocess.run(cmd, check=True, timeout=120, capture_output=True)
+        except (subprocess.SubprocessError, OSError): raise HTTPException(503, "The video couldn't be made just now. Try again, or save the slides as pictures.")
+        with open(out, "rb") as f: return f.read()
+
+@router.post("/maker/story/video")
+def story_video(b: VideoIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
+    from .maker import PNG_MAX_B64, tool_on
+    from .realtime import feature
+    if not feature(db, u, "storyVideo") or not tool_on(db, u, "story"): raise HTTPException(404, "Not available")
+    if sum(len(x) for x in b.slides) > PNG_MAX_B64: raise HTTPException(413, "Too large. Use fewer slides.")
+    try: raw = [base64.b64decode(x, validate=True) for x in b.slides]
+    except (binascii.Error, ValueError): raise HTTPException(422, "That slide can't be made into a video")
+    each = seconds(len(raw), b.secEach); mp4 = slideshow(raw, each)
+    return {"mp4": base64.b64encode(mp4).decode(), "seconds": each * len(raw), "slides": len(raw), "sound": False}
+
+
+class DraftIn(BaseModel): tool: Literal["story", "design"]; idea: str = Field(min_length=8, max_length=600); lang: str | None = Field(default=None, max_length=10)
+WHAT = {"story": ("script", 1200), "design": ("description", 300)}      # design: the "About you" lines of a resume, the one long field a draft can help with
+
+def raji_may(db: Session, u: M.User, tool: str) -> bool:
+    from .maker import tool_on
+    from .realtime import feature
+    from .rji_ai import on_for
+    return bool(feature(db, u, "makerRaji") and tool_on(db, u, tool) and on_for(db, u))
+
+@router.post("/maker/raji/draft")
+def raji_draft(b: DraftIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    if not raji_may(db, u, b.tool): raise HTTPException(404, "Not available")
+    from .assistant import mask
+    from .rji_ai import gate
+    from .rji_content import _lang_for, draft
+    g = gate(db, u, "chat"); idea, _ = mask(b.idea.strip()); kind, most = WHAT[b.tool]
+    d = draft(db, u, g["tier"], kind, idea, _lang_for(db, u, idea, b.lang)); made = d["source"] != "rules"
+    return {"text": d["text"][:most], "source": d["source"], "aiMade": made, "label": "RAJI",
+            "note": "RAJI's draft. Read it and change it: nothing is made until you save." if made else "No model answered, so these are your own words. Change them as you like."}
