@@ -693,3 +693,27 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 /* a stop that is ON reads ON at a glance: colour and word */
 .tgw:has(.tg.danger.on) em { color: var(--danger); }
 .lookpick { padding: 6px 8px; border-radius: 99px; font-size: 13px; }
+
+/* Phone clean-up, 15 Dec (measured on all 181 pages at 320, 360 and 768): a cell with several things in it wraps instead of squeezing one letter per line,
+   fields stay inside their card, buttons are big enough for a thumb, and 16px fields stop the iPhone from zooming in when one is tapped. */
+@media (max-width: 640px) {
+  table.cards td, table.cards td:first-child { flex-wrap: wrap; justify-content: flex-end; }
+  table.cards td[data-label]::before { flex: 1 0 34%; }
+  table.cards td > *, table.cards td .row > * { min-width: 0; max-width: 100%; }
+  table.cards td .row { flex-wrap: wrap; justify-content: flex-end; }
+  .content input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), .content select, .content textarea { max-width: 100%; }
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), select, textarea { font-size: 16px !important; min-height: 40px; }
+  .btn, .btn.sm, .tabs button { min-height: 40px; }
+  .frow > .grow { flex: 1 1 200px; min-width: min(200px, 100%); overflow-wrap: anywhere; }      /* the setting's name was 7px wide beside its labels */
+  .content label { max-width: 100%; } .content label > select, .content label > input:not([type=checkbox]):not([type=radio]) { max-width: 100%; }
+  .content .row > select, .content .row > input, .content .row > label { min-width: 0; max-width: 100%; } .mitem > .row { min-width: 0; max-width: 100%; }
+  .iconbtn.sm, .chip { min-height: 36px; } .iconbtn.sm { min-width: 36px; }
+  .tg::after { content: ''; position: absolute; inset: -9px -4px; }      /* the switch looks the same, a thumb finds it */
+  table.cards td > input:not([type=checkbox]):not([type=radio]), table.cards td > textarea { flex: 1 1 100%; }
+  .content .row > label:has(> select) { display: flex; flex-direction: column; gap: 4px; flex: 1 1 130px; } .content .row > label:has(> select) > select { width: 100%; }      /* filters line up two by two */
+  .toptitle h1 { white-space: normal; overflow-wrap: anywhere; }      /* a long page name pushed Help off a 320 phone */
+  .reacts { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } .react { min-width: 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 900px) {      /* small tablets: the same squeeze, fewer places */
+  .frow, .mitem { flex-wrap: wrap; } .frow > .grow, .mitem > .grow { flex: 1 1 240px; min-width: min(240px, 100%); overflow-wrap: anywhere; } .frow > select { max-width: 100%; }
+}
