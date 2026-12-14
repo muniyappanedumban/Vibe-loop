@@ -1,4 +1,5 @@
 {
+  "app.chat.screens.Chats.send_learn": "Send in Hush",
   "app.chat.screens.FileTransfer.choose": "Choose files",
   "app.chat.screens.FileTransfer.copied": "Link copied. It opens for {t}.",
   "app.chat.screens.FileTransfer.copy": "Copy link",
@@ -358,6 +359,7 @@
   "app.components.WorldWindow.nothing": "Nothing popular there in the last two days.",
   "app.components.WorldWindow.pick": "Pick a state to see what people there are watching.",
   "app.components.WorldWindow.title": "WORLD WINDOW · WHAT OTHER STATES ARE WATCHING",
+  "app.learn.LearnRoute.open_card": "Open in Learn Route",
   "app.lib.media.photo_not_opened": "This photo is too big or damaged, so it can’t be opened on this phone. Try a smaller one.",
   "app.screens.DesignMaker.raji_hint": "Your work and what you are good at, in a line or two",
   "app.screens.DesignMaker.raji_use": "Use as “About you”",
