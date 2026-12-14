@@ -33,10 +33,13 @@ export function pins(text: string, max: number): { list: string[]; problem: stri
 export const kmChoices = (r: { minKm: number; maxKm: number }) => { const l = [1, 3, 5, 10, 25].filter(k => k >= r.minKm && k <= r.maxKm); return l.length ? l : [r.minKm]; };
 export const firstKm = (r: { minKm: number; maxKm: number }) => Math.min(Math.max(3, r.minKm), r.maxKm);
 
-export type Easy = { line: string; at: { lat: number; lng: number; label: string } | null; km: number; byPins: boolean; pins: string; budget: string; days: string; slots: string[] };
+export type Easy = { line: string; url: string; /** chosen where the company keeps its budgets per brand */ brandId: string | null; needsBrand: boolean; hasPhoto: boolean; at: { lat: number; lng: number; label: string } | null; km: number; byPins: boolean; pins: string; budget: string; days: string; slots: string[] };
 /** Why a step can't go on yet, or null. Steps: 0 what, 1 where, 2 how much. */
 export function easyProblem(step: number, e: Easy, o: AdOptions): string | null {
-  if (step === 0) return e.line.trim().length < 3 ? 'Write one line about what you sell.' : null;
+  if (step === 0) {
+    const n = e.line.trim().length, u = e.url.trim(); if (n < 3) return 'Write one line about what you sell.'; if (n < 10 && !e.hasPhoto) return 'Write at least 10 letters, or add a photo.';
+    if (u && !/^https:\/\/\S+\.\S+$/.test(u)) return 'A website address starts with https://'; return e.needsBrand && !e.brandId ? 'Choose the brand this ad is for.' : null;
+  }
   if (step === 1) { if (!e.byPins) return e.at ? null : 'Choose where your shop is.'; const p = pins(e.pins, o.maxPins); return p.problem ?? (p.list.length ? null : 'Type at least one PIN code.'); }
   if (step === 2) {
     const min = o.minBudget / 100, b = Number(e.budget), d = Number(e.days);
@@ -46,5 +49,5 @@ export function easyProblem(step: number, e: Easy, o: AdOptions): string | null 
   return null;
 }
 /** What POST /business/ads/easy takes. All slots chosen is the same as none: all day. */
-export const easyBody = (e: Easy, o: AdOptions, photo?: string) => ({ line: e.line.trim(), ...(photo ? { photo } : {}), place: e.byPins ? { pins: pins(e.pins, o.maxPins).list } : { lat: e.at!.lat, lng: e.at!.lng, km: e.km },
+export const easyBody = (e: Easy, o: AdOptions, photo?: string) => ({ line: e.line.trim(), ...(photo ? { photo } : {}), ...(e.url.trim() ? { url: e.url.trim() } : {}), ...(e.needsBrand && e.brandId ? { brandId: e.brandId } : {}), place: e.byPins ? { pins: pins(e.pins, o.maxPins).list } : { lat: e.at!.lat, lng: e.at!.lng, km: e.km, label: e.at!.label.slice(0, 80) },
   budget: Number(e.budget) * 100, days: Number(e.days), ...(o.on.slots && e.slots.length && e.slots.length < o.slots.length ? { slots: e.slots } : {}) });

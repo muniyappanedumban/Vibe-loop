@@ -5,7 +5,7 @@ import { clockText, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoice
 
 const ist = (s: string) => Date.parse(s + '+05:30');
 const o: AdOptions = { on: { easy: true, slots: true }, slots: [{ id: 'morning', name: 'Morning', from: '06:00', to: '11:00', cpm: null }, { id: 'evening', name: 'Evening', from: '16:00', to: '22:00', cpm: null }], minBudget: 50000, cpm: 15000, radius: { enabled: true, minKm: 1, maxKm: 10 }, minSlotMinutes: 30, maxZones: 5, maxPins: 3, holdsPerDay: 5, minPeople: 1000, noAgeGender: [] };
-const e: Easy = { line: 'Hot tea', at: { lat: 12.12, lng: 78.16, label: 'Dharmapuri' }, km: 3, byPins: false, pins: '', budget: '500', days: '5', slots: [] };
+const e: Easy = { line: 'Hot tea', url: '', brandId: null, needsBrand: false, hasPhoto: true, at: { lat: 12.12, lng: 78.16, label: 'Dharmapuri' }, km: 3, byPins: false, pins: '', budget: '500', days: '5', slots: [] };
 
 test('times are India time, in words a shop says', () => {
   const now = ist('2026-12-14T13:00:00');      // a Monday
@@ -31,9 +31,11 @@ test('PIN codes: commas or spaces, no doubles, the wrong one said back', () => {
 test('each step says what is missing; the body is the contract’s', () => {
   assert.ok(easyProblem(0, { ...e, line: ' a ' }, o)); assert.ok(easyProblem(1, { ...e, at: null }, o)); assert.ok(easyProblem(1, { ...e, byPins: true }, o));
   assert.match(easyProblem(2, { ...e, budget: '499' }, o)!, /₹500/); for (const days of ['', '0', '91']) assert.ok(easyProblem(2, { ...e, days }, o)); for (const s of [0, 1, 2]) assert.equal(easyProblem(s, e, o), null);
-  assert.deepEqual(easyBody(e, o), { line: 'Hot tea', place: { lat: 12.12, lng: 78.16, km: 3 }, budget: 50000, days: 5 });
+  assert.deepEqual(easyBody(e, o), { line: 'Hot tea', place: { lat: 12.12, lng: 78.16, km: 3, label: 'Dharmapuri' }, budget: 50000, days: 5 });
   assert.deepEqual(easyBody({ ...e, byPins: true, pins: '636701', slots: ['evening'] }, o, '/media/a.jpg'), { line: 'Hot tea', photo: '/media/a.jpg', place: { pins: ['636701'] }, budget: 50000, days: 5, slots: ['evening'] });
   assert.equal('slots' in easyBody({ ...e, slots: ['morning', 'evening'] }, o), false); assert.equal('slots' in easyBody({ ...e, slots: ['evening'] }, { ...o, on: { easy: true } }), false);
+  assert.match(easyProblem(0, { ...e, hasPhoto: false }, o)!, /10 letters/); assert.match(easyProblem(0, { ...e, url: 'http://a.in' }, o)!, /https/); assert.match(easyProblem(0, { ...e, needsBrand: true }, o)!, /brand/);
+  const full = easyBody({ ...e, url: ' https://a.in ', needsBrand: true, brandId: 'b1' }, o); assert.equal(full.url, 'https://a.in'); assert.equal(full.brandId, 'b1');
   assert.deepEqual(kmChoices(o.radius), [1, 3, 5, 10]); assert.equal(firstKm({ minKm: 5, maxKm: 50 }), 5); assert.equal(firstKm({ minKm: 1, maxKm: 2 }), 2);
 });
 test('hold and run again take the place of pause and resume, never stand beside them', () => {

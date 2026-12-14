@@ -29,12 +29,13 @@ const STEPS = () => [$t(K + 's_what', 'What'), $t(K + 's_where', 'Where'), $t(K 
 
 export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any; full: () => void }) {
   const { toast, show } = useToast(); const tray = useMediaTray(1); const [step, setStep] = useState(0), [busy, setBusy] = useState(false), [pick, setPick] = useState(false), [tried, setTried] = useState(false);
-  const [biz, setBiz] = useState<'ok' | 'none' | string | null>(null); const [bg, setBg] = useState<any>(null);
-  const [e, setE] = useState<Easy>({ line: '', at: null, km: firstKm(o.radius), byPins: !o.radius.enabled, pins: '', budget: String(o.minBudget / 100), days: '5', slots: [] }); const set = (x: Partial<Easy>) => { setE(v => ({ ...v, ...x })); setTried(false); };
+  const [biz, setBiz] = useState<'ok' | 'none' | string | null>(null); const [bg, setBg] = useState<any>(null); const [brands, setBrands] = useState<{ id: string; name: string }[] | null>(null);
+  const [e, setE] = useState<Easy>({ line: '', url: '', brandId: null, needsBrand: false, hasPhoto: false, at: null, km: firstKm(o.radius), byPins: !o.radius.enabled, pins: '', budget: String(o.minBudget / 100), days: '5', slots: [] }); const set = (x: Partial<Easy>) => { setE(v => ({ ...v, ...x })); setTried(false); };
   const [saved, setSaved] = useState<{ id: string; key: string; quote: Quote } | null>(null); const up = useRef<{ item: string; url: string } | null>(null);
-  const loadBiz = () => { setBiz(null); call<any>('GET', '/business/account').then(a => { setBg(a?.policy?.radius?.map ?? null); setBiz('ok'); }, x => setBiz(x?.status === 404 ? 'none' : String(x?.message ?? ''))); };
+  const loadBiz = () => { setBiz(null); call<any>('GET', '/business/account').then(a => { setBg(a?.policy?.radius?.map ?? null); setBiz('ok');
+    if (a?.needsBrand) { set({ needsBrand: true }); call<any[]>('GET', '/business/brands').then(l => setBrands(l.filter(b => b.status === 'active')), () => setBrands([])); } }, x => setBiz(x?.status === 404 ? 'none' : String(x?.message ?? ''))); };
   useEffect(loadBiz, []);
-  const no = easyProblem(step, e, o), slotsOn = o.on.slots === true && o.slots.length > 0, picked = o.slots.filter(s => e.slots.includes(s.id));
+  const no = easyProblem(step, { ...e, hasPhoto: tray.items.length > 0 }, o), slotsOn = o.on.slots === true && o.slots.length > 0, picked = o.slots.filter(s => e.slots.includes(s.id));
   const when = !slotsOn || !picked.length || picked.length === o.slots.length ? $t(K + 'all_day', 'All day') : picked.map(s => s.name).join(', ');
   /** The draft is saved once; going back and changing something makes a new one and takes the old one away, so one ad is never there twice. */
   const check = async () => {
@@ -55,11 +56,13 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
   if (biz !== 'ok') return <Screen><Header title={$t(K + 'easy', 'Easy ad')} />{biz === null ? <LoadState loading /> : biz === 'none' ? <Card><Text style={T.h3}>{$t(K + 'first', 'First, your business')}</Text><Text style={[T.body, { marginTop: S.xs }]}>{$t(K + 'first_sub', 'Tell us the name of your shop once. Then an ad takes four steps.')}</Text>
     <Btn style={{ marginTop: S.md }} title={$t(K + 'set_up', 'Add my business')} icon="shop" onPress={() => navigation.replace('Business')} /></Card> : <LoadState err={biz} onRetry={loadBiz} />}</Screen>;
   return <View style={{ flex: 1 }}><Screen>
-    <Header title={$t(K + 'easy', 'Easy ad')} sub={$t(K + 'step', 'Step {n} of 4: {name}').replace('{n}', String(step + 1)).replace('{name}', names[step])} />
+    <Header title={$t(K + 'easy', 'Easy ad')} sub={$t(K + 'step', 'Step {n} of 4: {name}').replace('{n}', String(step + 1)).replace('{name}', names[step])} onBack={step ? () => { setStep(step - 1); setTried(false); } : undefined} />
     <View accessible={false} style={{ flexDirection: 'row', gap: 4, marginBottom: S.md }}>{names.map((_, i) => <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= step ? C.violet : C.line }} />)}</View>
     {step === 0 ? <>
       <Card><Text style={T.h3}>{$t(K + 'photo', 'Your photo')}</Text><Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'photo_sub', 'A clear photo of what you sell. You can leave it out.')}</Text><MediaTray tray={tray} allow="images" magic="ads" onError={m => show(m, 'err')} editable={false} /></Card>
-      <Card style={{ marginTop: S.md }}><Field label={$t(K + 'line', 'One line')} value={e.line} onChangeText={line => set({ line })} maxLength={80} placeholder={$t(K + 'line_eg', 'Hot tea and bajji, ₹25')} /><Text style={T.small}>{$t(K + 'line_sub', 'Write it as you would say it.')}</Text></Card></>
+      <Card style={{ marginTop: S.md }}><Field label={$t(K + 'line', 'One line')} value={e.line} onChangeText={line => set({ line })} maxLength={80} placeholder={$t(K + 'line_eg', 'Hot tea and bajji, ₹25')} /><Text style={T.small}>{$t(K + 'line_sub', 'Write it as you would say it.')}</Text>
+        <View style={{ height: S.md }} /><Field label={$t(K + 'url', 'Website (optional)')} value={e.url} onChangeText={x => set({ url: x.trim() })} autoCapitalize="none" keyboardType="url" maxLength={300} placeholder="https://" /><Text style={T.small}>{$t(K + 'url_sub', 'No website? With a photo, people get a button to message you.')}</Text></Card>
+      {e.needsBrand ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'brand', 'Which brand is it for?')}</Text>{brands && !brands.length ? <Text style={T.small}>{$t(K + 'no_brand', 'Your company has no brand yet. Add one on the Ads website first.')}</Text> : <View style={wrap}>{(brands ?? []).map(b => <Chip key={b.id} label={b.name} active={e.brandId === b.id} onPress={() => set({ brandId: b.id })} />)}</View>}</Card> : null}</>
     : step === 1 ? <Card>
       {o.radius.enabled ? <View style={wrap}><Chip label={$t(K + 'around', 'Around my shop')} active={!e.byPins} onPress={() => set({ byPins: false })} /><Chip label={$t(K + 'by_pin', 'PIN codes')} active={e.byPins} onPress={() => set({ byPins: true })} /></View> : null}
       {e.byPins ? <View style={{ marginTop: S.md }}><Field label={$t(K + 'pins', 'PIN codes, with commas')} value={e.pins} onChangeText={x => set({ pins: x })} keyboardType="numbers-and-punctuation" maxLength={900} placeholder="636701, 636705" /></View> : <>

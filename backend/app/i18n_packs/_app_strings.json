@@ -9373,5 +9373,9 @@
   "app.components.AdsAbout.read": "Languages I read",
   "app.components.AdsAbout.read_sub": "Optional. Ads can come in these languages.",
   "app.components.AdsAbout.not_saved": "Not saved. Try again.",
-  "app.components.AdsAbout.once": "Optional, and we ask only once. It helps ads fit you. Nobody sees it. You can change it in Ad preferences."
+  "app.components.AdsAbout.once": "Optional, and we ask only once. It helps ads fit you. Nobody sees it. You can change it in Ad preferences.",
+  "app.ads.shopAd.url": "Website (optional)",
+  "app.ads.shopAd.url_sub": "No website? With a photo, people get a button to message you.",
+  "app.ads.shopAd.brand": "Which brand is it for?",
+  "app.ads.shopAd.no_brand": "Your company has no brand yet. Add one on the Ads website first."
 }

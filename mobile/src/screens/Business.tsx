@@ -266,8 +266,10 @@ function FixPart({ p, onSent, onFail }: { p: Part; onSent: () => void; onFail: (
     <Btn small title={busy ? '…' : $t("app.screens.Business.send_again", "Send again")} disabled={busy || !title.trim()} onPress={send} style={{ marginTop: S.sm }} /></Card>;
 }
 /** How the ad looks to people: Sponsored label + business/brand name + the creative (Vibe Reach §04 preview). */
-function AdPreview({ c }: { c: any }) {
-  const cr = c?.creative ?? {}; const m = String(cr.mediaUrl ?? ''); const img = !m ? null : m.startsWith('/') ? useSession.getState().apiUrl + m : m;
+function AdPreview({ c, parts = [] }: { c: any; parts?: Part[] }) {
+  // An easy ad keeps its words and picture in its own part, so that part is what people see.
+  const own = c?.creative ?? {}, part = own.title || own.mediaUrl ? null : parts.find(p => ['image', 'text', 'click_to_chat'].includes(p.format) && p.status !== 'rejected');
+  const pic: any = part?.media?.[0]; const cr = part ? { title: part.title, body: part.body, cta: part.cta, url: part.url || (part.format === 'click_to_chat' ? 'chat' : ''), mediaUrl: pic?.kind === 'video' ? '' : pic?.view ?? pic?.url } : own; const m = String(cr.mediaUrl ?? ''); const img = !m ? null : m.startsWith('/') ? useSession.getState().apiUrl + m : m;
   return (
     <Card style={{ marginTop: 12, padding: 0 }}>
       <Text style={[T.tiny, { padding: 12, paddingBottom: 4 }]}>{$t("app.screens.Business.preview_how_people_see_it", "PREVIEW · HOW PEOPLE SEE IT")}</Text>
@@ -300,7 +302,7 @@ export function BusinessCampaign({ route }: any) {
         {c.reviewNote && !(run && c.state.key === 'stopped') ? <Card style={{ marginBottom: S.md }}><Row icon="flag" title={$t("app.screens.Business.review_note", "Review note")} sub={c.reviewNote} /></Card> : null}
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
-        <AdPreview c={c} />
+        <AdPreview c={c} parts={parts.d?.creatives} />
         <AdQrCard campaignId={id} status={c.status} parts={parts.d?.creatives ?? []} />
         {['cancelled', 'completed'].includes(c.status) ? null : (parts.d?.creatives ?? []).filter(p => p.status === 'rejected' || (p.status === 'draft' && (!toSend || refused))).map(p => <FixPart key={p.id} p={p} onFail={parts.reload} onSent={() => { show($t("app.screens.Business.sent_again", "Sent again for review")); parts.reload(); }} />)}
         <Card style={{ marginTop: S.md }}>
