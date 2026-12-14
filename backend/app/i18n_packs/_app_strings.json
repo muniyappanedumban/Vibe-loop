@@ -10453,5 +10453,6 @@
   "app.ads.levels.more_web": "Ads for items, jobs, events and forms are made on the Ads Manager website.",
   "app.components.OnMap.none": "This place isn’t on VibeMap yet.",
   "app.components.OnMap.area": "Only the area is known, so the map shows {name}.",
-  "app.components.OnMap.see": "See on VibeMap"
+  "app.components.OnMap.see": "See on VibeMap",
+  "app.screens.Business.brand_first": "Choose a brand first. Your company keeps its ad budgets per brand."
 }
