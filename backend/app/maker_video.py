@@ -96,6 +96,10 @@ def story_video(b: VideoIn, u: M.User = Depends(write_limit("upload_init")), db:
 
 class PhotoVideoIn(BaseModel): png: str = Field(min_length=100); sec: int = Field(default=6, ge=3, le=10)
 
+def _one_of(allowed: range, want: int) -> int:
+    """The whole number of `allowed` nearest to what was asked: only our own numbers reach the video program's command line."""
+    return next((v for v in allowed if v >= want), allowed[-1])
+
 def moving(raw: bytes, sec: int) -> bytes:
     from PIL import Image
     from .maker import SIDE_MAX
@@ -107,7 +111,7 @@ def moving(raw: bytes, sec: int) -> bytes:
         rgba = im.convert("RGBA")
     except Exception: raise HTTPException(422, "That picture can't be made into a video")
     flat = Image.new("RGB", rgba.size, "white"); flat.paste(rgba, mask=rgba.split()[3])
-    k = min(W / flat.width, H / flat.height); w, h = (max(2, int(x * k) // 2 * 2) for x in flat.size); n = sec * 25
+    k = min(W / flat.width, H / flat.height); w, h = _one_of(range(2, W + 1, 2), int(flat.width * k) // 2 * 2), _one_of(range(2, H + 1, 2), int(flat.height * k) // 2 * 2); n = _one_of(range(3, 11), sec) * 25
     with tempfile.TemporaryDirectory(prefix="lvphoto") as d:
         src, out = os.path.join(d, "p.png"), os.path.join(d, "out.mp4"); flat.resize((w * 3, h * 3)).save(src, "PNG")      # three times the size: the slow movement then has no small jumps
         move = f"zoompan=z='1+0.14*(1-on/{n - 1})*(1-on/{n - 1})':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d={n}:s={w}x{h}:fps=25,format=yuv420p"
