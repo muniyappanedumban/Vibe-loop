@@ -47,6 +47,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   OneTap: ['oneTap'], OneTapShop: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
   Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them
+  PlayerSettings: ['inAppPlayer', 'playerEverywhere'], PhoneVideos: ['inAppPlayer', 'playerEverywhere', 'playerOpenWith'],   // media_player.py
 };
 export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { if (!routeShown(route)) return false; const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => k.split('|').some(x => features?.[x] === true))) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
 /** Glow/Hush Extras: whether an entry is listed. Its own add-on switch, if it has one, and its section's switch, so a row never leads to a "switched off" page. */

@@ -15,6 +15,8 @@ import { showUrl } from '../lib/showUrl';
 import { picture } from '../lib/picture';
 import { useDownloads, queueOf, downloads } from '../lib/downloads';
 import { sectionOn } from '../lib/sectionSwitches';
+import { titleOf, type Item } from '../lib/playing';
+import { play } from '../lib/playingNow';
 import { useNavigation } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 
@@ -24,6 +26,11 @@ type Media = { id: string; url: string; kind: string; name?: string | null; from
 
 const abs = (u: string) => (u.startsWith('/') ? useSession.getState().apiUrl + u : u);
 const pic = (u: string, side: number) => ({ uri: picture(showUrl(u) ?? u, side) });      // the address that opens for this person (`view` in the answer); a picture needs {uri}
+
+/** A video or sound in the player that stays while other pages are used; false = that player is off, or this is a picture or a document. */
+const asItem = (m: Media): Item => ({ key: 'lib:' + m.id, uri: abs(m.url), title: titleOf(m.name ?? '') || $t("app.screens.MediaLibrary.videos", "Videos"), kind: m.kind === 'audio' ? 'audio' : 'video' });
+const playable = (m: Media) => !!m.url && (m.kind === 'video' || m.kind === 'audio');
+const playOne = (m: Media, list: Media[]) => playable(m) && play(asItem(m), list.filter(playable).map(asItem));
 
 /** One file, shown inside the app: a picture here, a video or sound in the one player. Also for a file this phone downloaded. */
 export function MediaPreview({ open, title, onClose }: { open: Media | null; title: string; onClose: () => void }) {
@@ -64,7 +71,7 @@ export function MediaLibrary() {
     {msg ? <Text style={T.small}>{msg}</Text> : null}
     <FlatList data={list} keyExtractor={m => m.id} numColumns={3} style={{ marginTop: S.md }} columnWrapperStyle={{ gap: S.xs }} contentContainerStyle={{ gap: S.xs, paddingBottom: S.xl }}
       ListEmptyComponent={msg || (busy && section !== 'downloads') ? undefined : <Text style={T.small}>{$t("app.screens.MediaLibrary.empty", "Nothing here yet.")}</Text>}
-      renderItem={({ item: m }) => <Pressable onPress={() => setOpen(m)} style={{ flex: 1 / 3, aspectRatio: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
+      renderItem={({ item: m }) => <Pressable onPress={() => { if (!playOne(m, list)) setOpen(m); }} style={{ flex: 1 / 3, aspectRatio: 1, backgroundColor: C.line, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' }}
         accessibilityRole="button" accessibilityLabel={m.name ?? kinds[m.kind as Kind] ?? m.kind}>
         {m.kind === 'image' ? <Image source={pic(m.url, 130)} style={{ width: '100%', height: '100%' }} /> : m.kind === 'video' ? <Icon name="play" size={28} color={C.ink} /> : <View style={{ alignItems: 'center', gap: 4, padding: 4 }}><Icon name={m.kind === 'audio' ? 'music' : 'book'} size={22} color={C.ink} /><Text style={T.small} numberOfLines={2}>{m.name ?? (m.kind === 'audio' ? $t("app.screens.MediaLibrary.sound", "Sound") : '')}</Text></View>}
       </Pressable>} />

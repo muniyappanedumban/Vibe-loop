@@ -17,3 +17,5 @@ test('glass panels have no shadow (Android draws it inside them)', () => {
 test('a switch at the end of a Row is a Toggle: a ToggleRow there has its own label in no width, one letter a line', () => {
   for (const f of (readdirSync(root, { recursive: true }) as string[]).filter(x => x.endsWith('.tsx'))) assert.doesNotMatch(rd(f), /right=\{\s*(<[A-Z]\w*[^>]*>\s*)?<ToggleRow/, f);
 });
+test('buttons that ask for room along a line are never put straight in a column (a 200-high gap on Hush Me)', () => assert.match(rd('components/SkylineProfileCard.tsx'), /flexDirection: 'row' \}\}>\{\/\*[^*]*\*\/\}<SkylineButtons/));
+test('a text post keeps its words readable on a pale colour', () => { assert.match(rd('screens/Social.tsx'), /s\.thoughtT, \{ color: readable\(p\.bg \?\? C\.violet\)/); assert.match(rd('screens/Money.tsx'), /color: inkOn\(p\.bg \?\? C\.violet\)/); });

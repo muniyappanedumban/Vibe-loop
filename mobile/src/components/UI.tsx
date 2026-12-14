@@ -219,7 +219,7 @@ export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop 
         {target ? <Circle cx={size / 2 + r * Math.cos(2 * Math.PI * target / 100)} cy={size / 2 + r * Math.sin(2 * Math.PI * target / 100)} r={stroke / 2.6} fill={dark && skylineOn() ? C.violet : C.lime} /> : null}
       </Svg>
       <Text style={{ fontSize: size * 0.27, fontWeight: '700', color: dark ? '#fff' : C.ink, letterSpacing: -1 }}>{score === null ? '—' : score}</Text>
-      <Text style={{ fontSize: Math.max(9, size * 0.08), fontWeight: '700', color: dark ? 'rgba(255,255,255,0.6)' : C.inkSoft }}>{score === null ? 'Need 3+ reactions' : label}</Text>
+      <Text style={{ fontSize: Math.max(9, size * 0.08), fontWeight: '700', color: dark ? '#fff' : C.inkSoft }}>{score === null ? 'Need 3+ reactions' : label}</Text>
     </View>
   );
 }

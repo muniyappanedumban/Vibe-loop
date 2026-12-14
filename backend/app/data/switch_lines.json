@@ -967,6 +967,46 @@
 "name": "Built-in media player",
 "line": "Media in a person's library opens in LoopVib's own player with play, pause and skip 10 seconds."
 },
+"noiseControl": {
+"name": "Noise control",
+"line": "In calls and videos, people pick Quiet, Busy or Very loud, and voices get louder and clearer to match."
+},
+"playerEverywhere": {
+"name": "Player on every page",
+"line": "The player stays as a small bar while people use other pages, with next, previous, resume and a timer."
+},
+"playerBackground": {
+"name": "Background play",
+"line": "Sound keeps playing when the phone is locked or another app is open. Needs the next app version."
+},
+"playerWindow": {
+"name": "Small video window",
+"line": "A playing video moves to a small window when people open another app. Needs the next app version."
+},
+"playerOpenWith": {
+"name": "Open phone videos",
+"line": "People can play videos and songs kept on their phone. The files stay on the phone."
+},
+"playerCalls": {
+"name": "Play during calls",
+"line": "People can keep a video or song playing during a LoopVib call, with their microphone on or off."
+},
+"playerNext": {
+"name": "What to watch next",
+"line": "Under the player, people see what to play next from their own files. Each person can turn it off."
+},
+"playerRaji": {
+"name": "RAJI in the player",
+"line": "RAJI can offer to pause, carry on, change the sound or set the timer. The person taps yes first."
+},
+"playerFormats": {
+"name": "More movie files",
+"line": "More movie files such as MKV and AVI open in the player. The files stay on the phone. Needs the next app version."
+},
+"playerTv": {
+"name": "Play on a TV",
+"line": "People can send a video to a TV or speaker with Chromecast or AirPlay. Needs the next app version."
+},
 "indicSearch": {
 "name": "Search across scripts",
 "line": "A word typed in an Indian script also finds its English-letter spelling, so both give the same results."

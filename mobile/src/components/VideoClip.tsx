@@ -11,6 +11,8 @@ import Svg, { Path } from 'react-native-svg';
 import { useFlickMuted, ensurePlaybackMode } from '../lib/sound';
 import { oneVoice } from '../lib/smallRules';
 import { useVideoPlayer, VideoView } from 'expo-video';
+import { OpenInPlayer } from './OpenInPlayer';
+import { usePlaying } from '../lib/playingNow';
 import { LensOverlay } from './Lens';
 import { SlowZoom } from './SlowZoom';
 import { lensFx } from '../lib/lensFx';
@@ -63,7 +65,7 @@ export function VideoClip(props: Parameters<typeof Clip>[0]) {
   if (at === 'far') return <View style={{ width: '100%', height: props.h ?? 420, backgroundColor: '#000' }} />;
   return <Clip {...props} active={(props.active ?? true) && at === 'here'} />;
 }
-function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayAsked = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, frame, onReady, onError, onEnd, resumeId }: { /** item 30: a Drop's id; a long video offers to carry on where I stopped (features.library) */ resumeId?: string; /** R72 slice 3: the Flicks page's player parts (FlickParts); onTap = the page's own tap */ flick?: { onTap: () => void; paused?: boolean; plain?: boolean }; /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean }) {
+function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoPlay: autoPlayAsked = true, muted: fixedMuted = true, sound = false, localSound = false, active = true, once = false, fit = 'cover', seek = false, seekBottom, ctlTop, frame, onReady, onError, onEnd, resumeId }: { /** item 30: a Drop's id; a long video offers to carry on where I stopped (features.library) */ resumeId?: string; /** R72 slice 3: the Flicks page's player parts (FlickParts); onTap = the page's own tap */ flick?: { onTap: () => void; paused?: boolean; plain?: boolean }; /** the clip plays once and then says so (ads) */ onEnd?: () => void; side?: 'glow' | 'hush'; frame?: ViewStyle; seek?: boolean; seekBottom?: number; ctlTop?: number; once?: boolean; fit?: 'cover' | 'contain'; onReady?: () => void; onError?: (m: string) => void; uri: string; edit?: VideoEdit | null; lens?: string | null; city?: string | null; h?: number; autoPlay?: boolean; muted?: boolean; sound?: boolean; localSound?: boolean; active?: boolean; /** offers the app's player (OpenInPlayer); hush: a private video. A trimmed or decorated video stays here, where its edit is shown */ player?: { title?: string; post?: string; hush?: boolean; list?: any[]; before?: () => void; style?: any } }) {
   // L1801: a wide video in a tall feed box was cropped to its middle. In a feed card (not a Flick, not a fixed frame) a landscape video fits whole.
   const [wide, setWide] = useState(false);
   const [prefMuted, setPrefMuted] = useFlickMuted(); const stopAtEnd = useConfig(c => (c.cfg.features as any).flicksWatchAgain === true) && !!flick; const karaoke = useMotion('glow.r72_flicks_video_caption_line_karaoke');   // only then is the caption wrapped (off: the tree as before)
@@ -73,9 +75,10 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayA
   const autoPlay = autoPlayAsked && sw.autoplay;
   const vol = edit?.volume ?? 100; const muted = vol === 0 || (once ? onceMuted : sound ? prefMuted : localSound ? localMuted : fixedMuted);
   const toggle = () => once ? setOnceMuted(!muted) : sound ? setPrefMuted(!muted) : setLocal(muted);
-  const [fg, setFg] = useState(AppState.currentState !== 'background');
+  const [front, setFg] = useState(AppState.currentState !== 'background');
   useEffect(() => { const sub = AppState.addEventListener('change', st => setFg(st === 'active')); return () => sub.remove(); }, []);
   const [paused, setPaused] = useState(false);   // only the seek bar sets it
+  const hostOn = usePlaying(s => s.playing && s.q.at >= 0) && !muted; const fg = front && !hostOn;      // the app's player is heard: a video with sound under it waits
   const wants = autoPlay && active && fg; const playing = wants && !paused && !flick?.paused;
   const pausedNow = React.useRef(paused); pausedNow.current = paused; const speedNow = React.useRef(1); speedNow.current = edit?.speed || 1;
   const link = React.useRef(new SeekLink()); const sample = React.useRef<PlaySample | null>(null);
@@ -156,6 +159,7 @@ function Clip({ flick, uri, edit, lens, city, side, h = 420, autoPlay: autoPlayA
       {resumeAt ? <Pressable accessibilityRole="button" onPress={() => { try { player.currentTime = resumeAt; } catch { /* not ready */ } setResumeAt(null); }} style={s.resume}><Text style={s.resumeT}>{$t('app.components.VideoClip.resume', 'Carry on from {at}').replace('{at}', mmss(resumeAt))}</Text></Pressable> : null}
       {seek && !once ? <SeekBar key={uri} player={player} t={t} trim={tr} paused={paused} onPaused={pauseBy} onSeek={seekBy} bottom={seekBottom} /> : null}
       {extra ? <ClipControls player={player} muted={muted} top={(ctlTop ?? 64) + (stream.renditions.length ? 88 : 44)} onReplay={() => { const at = tr?.a ?? 0; seekBy(at); try { player.currentTime = at; } catch {} pauseBy(false); }} /> : null}
+      {host && !once && active && untouched(edit, lens) ? <OpenInPlayer uri={uri} {...host} at={() => player.currentTime} style={[{ position: 'absolute', left: 14, top: (ctlTop ?? 64) }, host.style]} /> : null}
       {cap ? (sound && karaoke ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Mo motionKey="glow.r72_flicks_video_caption_line_karaoke" now trigger={cap.at} key={cap.at} style={StyleSheet.absoluteFill}><CaptionView c={cap} /></Mo></View> : <CaptionView c={cap} />) : null}
       {flick ? <FlickParts player={player} uri={uri} baseSpeed={e.speed || 1} trimmed={!!tr} onTap={flick.onTap} plain={flick.plain} /> : null}
       {once || !active || !untouched(edit, lens) ? null : <Look360 uri={uri} kind="video" side={side} player={player} style={seek ? { bottom: (seekBottom ?? 60) + 60 } : sound ? { bottom: undefined, top: 150 } : null} />}

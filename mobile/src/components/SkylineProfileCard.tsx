@@ -33,7 +33,7 @@ export function SkylineProfileCard({ sky, frame, name, handle, bio, avatar, hue,
             <Text style={{ fontSize: 11, color: c.inkSoft }}>{x.label}</Text>
           </Pressable>)}
         </View> : null}
-        {primary && onPrimary ? <SkylineButtons sky={sky} primary={primary} onPrimary={onPrimary} secondary={secondary} onSecondary={onSecondary} /> : null}
+        {primary && onPrimary ? <View style={{ flexDirection: 'row' }}>{/* the buttons ask for 200 along the line; in a column that was 200 high: an empty gap under them */}<SkylineButtons sky={sky} primary={primary} onPrimary={onPrimary} secondary={secondary} onSecondary={onSecondary} /></View> : null}
       </View>
     </View>
   );

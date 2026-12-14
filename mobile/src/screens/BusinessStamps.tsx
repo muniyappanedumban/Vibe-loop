@@ -29,7 +29,7 @@ export function BusinessStampCard() {
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e: any) { show(e?.message ?? $t(K + 'failed', 'Not done. Try again.'), 'err'); } finally { setBusy(false); } };
   const n = Math.max(3, Math.min(20, parseInt(need, 10) || 8));
   const save = () => run(async () => { take({ ...(d as ShopCard), ...(await call<ShopCard>('PUT', '/me/stamp-card', { on: cardOn, need: n, reward: reward.trim() })) }); show($t(K + 'saved', 'Saved')); });
-  const give = (path: 'stamp' | 'used') => run(async () => { const r = await call<Mine & { handle: string }>('POST', `/me/stamp-card/${path}`, { handle: who.trim() }); setLast(r); show(path === 'stamp' ? $t(K + 'stamped', 'Stamp given') : $t(K + 'marked', 'Marked as given')); });
+  const give = (path: 'stamp' | 'used') => run(async () => { const r = path === 'stamp' ? await call<Mine & { handle: string }>('POST', '/me/stamp-card/stamp', { handle: who.trim() }) : await call<Mine & { handle: string }>('POST', '/me/stamp-card/used', { handle: who.trim() }); setLast(r); show(path === 'stamp' ? $t(K + 'stamped', 'Stamp given') : $t(K + 'marked', 'Marked as given')); });
   return <View style={{ flex: 1 }}><Screen>
     <Header title={title} sub={d ? $t(K + 'joined', '{n} customers joined').replace('{n}', String(d.joined)) : undefined} />
     {!d ? <LoadState loading={!err} err={err ?? undefined} onRetry={load} /> : <>

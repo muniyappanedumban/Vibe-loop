@@ -36,6 +36,9 @@ export function SoundControls({ c, p, speaker = false, live = false, video = tru
       options={[{ key: 'normal', label: $t(K + 'normal', 'Normal') }, { key: 'headphones', label: $t(K + 'headphones', 'Headset') }, { key: 'travel', label: $t(K + 'travel', 'Travel') }]} /> : null}
     {c.modes && c.headset && knowsHeadset ? <View style={{ gap: S.xs }}>{place === 'all' ? <ToggleRow label={$t(K + 'auto_headset', 'Use Headset mode when one is connected')} value={p.auto} onChange={v => setSound({ ...p, auto: v })} /> : null}
       {h !== 'none' && modeNow(c, p, h) === 'headphones' ? <Text accessibilityLiveRegion="polite" style={T.small}>{$t(K + 'headset_on', 'A headset is connected: Headset mode is on.')}</Text> : null}</View> : null}
+    {c.place && (call ? c.boost && !web : watch) ? <View style={{ gap: S.xs }}><Choice title={$t(K + 'place', 'Noise control')} note={$t(K + 'place_note', 'How loud is it around you? Voices get louder and clearer to match.')} value={p.place} onChange={v => setSound({ ...p, place: v, volume: null, watchVolume: null })}
+      options={[{ key: 'quiet', label: $t(K + 'quiet', 'Quiet') }, { key: 'busy', label: $t(K + 'busy', 'Busy') }, { key: 'loud', label: $t(K + 'very_loud', 'Very loud') }]} />
+      {h !== 'none' ? <Text style={T.small}>{$t(K + 'headset_anc', 'If your headphones can block outside noise, turn that on from the headphones too. Only they can do it.')}</Text> : null}</View> : null}
     {c.calls && call ? <Choice title={$t(K + 'clean', 'Clean my voice')} note={live && !web && !(c.strong && can.calls) ? $t(K + 'next_call', 'A change here starts with your next call.') : $t(K + 'clean_note', 'Less background noise for the other person.')} value={p.clean} onChange={v => setSound({ ...p, clean: v })}
       options={[{ key: 'off', label: $t(K + 'off', 'Off') }, { key: 'normal', label: $t(K + 'normal', 'Normal') }, { key: 'strong', label: $t(K + 'strong', 'Strong') }]} /> : null}
     {c.calls && c.strong && call && live && can.micModes && p.clean === 'strong' ? <Btn small kind="ghost" title={$t(K + 'isolation', 'Choose Voice Isolation')} onPress={openMicModes} /> : null}
@@ -48,7 +51,7 @@ export function SoundControls({ c, p, speaker = false, live = false, video = tru
         <Step sign="+" label={$t(K + 'louder', 'Louder')} disabled={now >= top} onPress={() => setSound({ ...p, volume: stepVolume(c, p, speaker, 1) })} /></View>
       {now > 150 ? <Text accessibilityRole="alert" style={T.small}>{$t(K + 'loud', 'Very loud sound can harm your hearing. Keep it short.')}</Text> : null}</View> : null}
     {watch ? <View style={{ gap: S.sm }}><Text style={T.h3}>{$t(K + 'tone', 'Equaliser for videos and stories')}</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{([['flat', $t(K + 'as_made', 'As made')], ['bass', $t(K + 'more_bass', 'More bass')], ['speech', $t(K + 'clear_speech', 'Clear speech')], ['own', $t(K + 'own', 'My own')]] as [Tone, string][]).map(([k, l]) =>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{([['flat', $t(K + 'as_made', 'As made')], ['bass', $t(K + 'more_bass', 'More bass')], ['speech', $t(K + 'clear_speech', 'Clear speech')], ['theatre', $t(K + 'theatre', 'Theatre')], ['night', $t(K + 'night', 'Night')], ['own', $t(K + 'own', 'My own')]] as [Tone, string][]).map(([k, l]) =>
         <Chip key={k} label={l} active={p.tone === k} onPress={() => setSound({ ...p, tone: k })} />)}</View>
       {p.tone === 'own' ? <Bands eq={p.own} onChange={own => setSound({ ...p, own })} /> : null}
       <Text style={T.h3}>{$t(K + 'watch_volume', 'Video volume')}</Text>
