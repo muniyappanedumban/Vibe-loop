@@ -1,3 +1,0 @@
--keep class app.loopvib.sound.VoiceCleaner { native <methods>; }
--keepclassmembers class org.webrtc.audio.WebRtcAudioRecord { android.media.AudioRecord audioRecord; }
--keepclassmembers class org.webrtc.audio.JavaAudioDeviceModule { org.webrtc.audio.WebRtcAudioRecord audioInput; }
