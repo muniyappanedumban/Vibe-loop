@@ -4,15 +4,23 @@ import { Platform, Share } from 'react-native';
 /** false = the person closed the sheet or the folder picker. */
 export const savePng = (base64: string, name: string) => saveFile(base64, name, 'png', 'image/png');
 /** The same for any file made here or sent by the server as base64 (a PDF of a design). */
-export async function saveFile(base64: string, name: string, ext: string, mime: string): Promise<boolean> {
-  const data = base64.replace(/\s/g, '');
-  if (Platform.OS === 'web') { const a = document.createElement('a'); a.href = `data:${mime};base64,${data}`; a.download = `${name}.${ext}`; a.click(); return true; }
+export const saveFile = (base64: string, name: string, ext: string, mime: string): Promise<boolean> => put(base64.replace(/\s/g, ''), true, name, ext, mime);
+/** A copy of somebody's words or data, whole, as a real file. Sent as text it was cut short, and a long one can't be shared at all on Android. */
+export const saveText = (text: string, name: string, ext: 'json' | 'csv' | 'txt'): Promise<boolean> => put(text, false, name, ext, { json: 'application/json', csv: 'text/csv', txt: 'text/plain' }[ext]);
+/** A chat's or person's name as part of a file name. */
+export const asFileName = (t: string, other = 'chat') => (t.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || other).slice(0, 40);
+async function put(data: string, b64: boolean, name: string, ext: string, mime: string): Promise<boolean> {
+  if (Platform.OS === 'web') {
+    const a = document.createElement('a'); const url = b64 ? `data:${mime};base64,${data}` : URL.createObjectURL(new Blob([data], { type: mime }));
+    a.href = url; a.download = `${name}.${ext}`; a.click(); if (!b64) setTimeout(() => URL.revokeObjectURL(url), 4000); return true;
+  }
+  const how = b64 ? { encoding: 'base64' } : undefined;
   const { File, Directory, Paths } = require('expo-file-system');
   if (Platform.OS === 'android') {
     let dir: any; try { dir = await Directory.pickDirectoryAsync(); } catch { return false; }
-    await dir.createFile(`${name}.${ext}`, mime).write(data, { encoding: 'base64' }); return true;
+    await dir.createFile(`${name}.${ext}`, mime).write(data, how); return true;
   }
   const f = new File(Paths.cache, `${name}.${ext}`); if (f.exists) f.delete();
-  await f.write(data, { encoding: 'base64' });
+  await f.write(data, how);
   return (await Share.share({ url: f.uri })).action !== Share.dismissedAction;
 }

@@ -32,7 +32,7 @@ test('deleting asks first with the in-app dialog, never Alert', () => {
   const all = fn('MemoryTab'); assert.ok(all.lastIndexOf('await confirm(') < all.lastIndexOf("'DELETE', '/rji/memory'"));
 });
 
-test('export shares the file', () => { assert.match(fn('ActivityTab'), /Share\.share\(/); });
+test('export shares the file', () => { assert.match(fn('ActivityTab'), /saveText\(json, 'loopvib-raji-data'/); });
 
 test('registered in the navigator and linked from RAJI settings', () => {
   assert.match(src('src/screens/extras/index.ts'), /import \{ RjiPanel \} from '\.\.\/RjiPanel';\nObject\.assign\(ADDON_SCREENS, \{ RjiPanel \}\)/);

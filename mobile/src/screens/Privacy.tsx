@@ -1,12 +1,13 @@
 // Privacy & standing: Delete account (grace period + cancel), Download my data, Account standing + appeals.
 // Server: /me/delete, /me/deletion, /me/deletion/cancel, /me/export, /me/standing, /appeals. Admin switches: privacy.*, safety.*.
+import { saveText } from '../lib/savePng';
 import { noGreen } from '../theme/skylineTheme';
 import { DetailsForm } from './Winners';
 import { Ev } from '../lib/motionEvent';
 import { usePulled } from '../lib/usePulled';
 import { t as $t } from '../lib/config';
 import React, { useCallback, useState } from 'react';
-import { View, Text, ActivityIndicator, Share, Platform } from 'react-native';
+import { View, Text, ActivityIndicator } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Row, Section, Btn, Field, useToast, Tag } from '../components/UI';
@@ -121,22 +122,13 @@ export function MyData() {
       const json = JSON.stringify(d, null, 2);
       const counts = `${d.posts.length} posts · ${d.comments.length} comments · ${d.chats.length} chats · ${d.media.length} files · ${d.securityEvents.length} security events`;
       setSum(counts);
-      let saved = false;
-      if (Platform.OS === 'android') {
-        try {
-          const { Directory } = require('expo-file-system');
-          const dir = await Directory.pickDirectoryAsync();
-          const f = dir.createFile(`loopvib-${d.account.handle.replace('@', '')}-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
-          await f.write(json); saved = true; show('Saved your data file');
-        } catch { /* user cancelled the folder picker, or saving isn't supported → share instead */ }
-      }
-      if (!saved) await Share.share({ title: 'My LoopVib data', message: json.length > 90000 ? json.slice(0, 90000) + '\n…(truncated — save to a folder for the full file)' : json });
+      if (await saveText(json, `loopvib-${d.account.handle.replace('@', '')}-${new Date().toISOString().slice(0, 10)}`, 'json')) show($t("app.screens.Privacy.data_saved", "Saved your data file"));
     } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   const graphOn = useFeature('graphExport');   // L1650 (OFF)
   const graph = async () => {
     setBusy(true);
-    try { const d = await call<any>('GET', '/me/graph', undefined, 60000); await Share.share({ title: 'vibeloop-graph.csv', message: d.csv }); }
+    try { const d = await call<any>('GET', '/me/graph', undefined, 60000); await saveText(d.csv, 'loopvib-people', 'csv'); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   return (

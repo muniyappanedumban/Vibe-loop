@@ -1,7 +1,8 @@
 // Notes & plans (features.myPlans, OFF): who it's shared with, folders, and a copy to keep. Nobody is put into anything: the server sends an invitation first.
+import { saveText } from '../lib/savePng';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
-import { Platform, Share, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
@@ -79,8 +80,7 @@ export function ExportNotes({ show }: { show: (m: string, k?: any) => void }) {
     try {
       const text = notesText(await call<ExportNote[]>('GET', '/me/notes/export?fmt=json', undefined, 60000), priv); if (!same(who)) return;
       if (!text) { show($t("app.screens.planShare.nothing", "There's nothing to save."), 'err'); return; }
-      if (Platform.OS === 'web') { const a = document.createElement('a'); const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.href = url; a.download = 'loopvib-notes.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); }
-      else await Share.share({ title: $t("app.screens.planShare.file_title", "My notes"), message: text });
+      await saveText(text, 'loopvib-notes', 'txt');
       if (same(who)) setOpen(false);
     } catch (e: any) { if (same(who)) show(e.message, 'err'); } finally { setBusy(false); }
   };

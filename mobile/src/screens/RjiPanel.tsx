@@ -1,8 +1,9 @@
 // RAJI panel (#12 user panel, #15 voice and edit plan): activity, export, memory, history, reminders, read aloud, plan an edit.
 // Each tab hides behind the switch its server route checks (features.rji master; memory and history need only rji so people can always see and delete their rows; rjiVoice, rjiEditor). All OFF until the owner turns them on.
 // Deleting asks first with the app's own dialog (lib/dialog confirm), never the phone's pop-up.
+import { saveText } from '../lib/savePng';
 import React, { useEffect, useState } from 'react';
-import { View, Text, Share, ScrollView } from 'react-native';
+import { View, Text, ScrollView } from 'react-native';
 import * as Speech from 'expo-speech';
 import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast, LoadState } from '../components/UI';
@@ -52,7 +53,7 @@ function ActivityTab({ show }: P) {
   useEffect(load, []);
   const exp = async () => { setBusy(true); try {
     const d = await call<any>('GET', '/rji/export', undefined, 60000); const json = JSON.stringify(d, null, 2);
-    await Share.share({ title: $t('app.screens.RjiPanel.export_title', 'My RAJI data'), message: json.length > 90000 ? json.slice(0, 90000) + '\n…' : json });
+    await saveText(json, 'loopvib-raji-data', 'json');
   } catch (e: any) { show(e?.message ?? 'Could not export', 'err'); } finally { setBusy(false); } };
   return <View>
     <Card><Row title={$t('app.screens.RjiPanel.export', 'Export my RAJI data')} sub={$t('app.screens.RjiPanel.export_sub', 'Settings, memory, reminders and chats as a file you can save or share')}
