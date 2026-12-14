@@ -15,7 +15,7 @@ def on(monkeypatch):
     from app import config
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
     def _on(off=()):
-        for k in ("storyVideo", "storyMaker", "designMaker", "makerRaji", "rji", *ENGINES): monkeypatch.setitem(BASE["features"], k, k not in off)
+        for k in ("sounds", "storyVideo", "storyMaker", "designMaker", "makerRaji", "rji", *ENGINES): monkeypatch.setitem(BASE["features"], k, k not in off)
     return _on
 
 def test_off_by_default_and_each_switch_is_needed(client, riya, on):
@@ -65,3 +65,28 @@ def test_raji_drafts_inside_the_makers_only_when_all_switches_are_on(client, riy
     d = client.post("/maker/raji/draft", headers=riya, json={**body, "tool": "design"}).json()
     assert d["aiMade"] is True and len(d["text"]) <= 300 and "draft" in d["note"]
     on(off=("designMaker",)); assert client.post("/maker/raji/draft", headers=riya, json={**body, "tool": "design"}).status_code == 404
+
+
+def test_only_a_library_sound_goes_under_the_video(client, riya, on, monkeypatch, tmp_path):
+    from app.db import SessionLocal
+    from app.models_sounds import Sound
+    from app.render import FFMPEG, FFPROBE
+    if not FFMPEG: pytest.skip("no ffmpeg on this machine")
+    wav = tmp_path / "tone.wav"; subprocess.run([FFMPEG, "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=1", str(wav)], check=True, capture_output=True, timeout=60)
+    monkeypatch.setattr("app.render.path_of", lambda url: str(wav) if url.endswith("tone.wav") else None)
+    with SessionLocal() as db:
+        db.merge(Sound(id="snd_lib_t", title="Morning", artist="LoopVib", url="/media/tone.wav", duration_sec=1, source="library", status="active", created_by="usr_riya"))
+        db.merge(Sound(id="snd_own_t", title="Mine", artist="u1", url="/media/tone.wav", duration_sec=1, source="original", status="active", created_by="usr_riya"))
+        db.merge(Sound(id="snd_hid_t", title="Hidden", artist="x", url="/media/tone.wav", duration_sec=1, source="library", status="hidden", created_by="usr_riya")); db.commit()
+    on(); body = {"slides": [png((37, 99, 235, 255)), png((240, 80, 60, 255))], "secEach": 2}
+    monkeypatch.setattr("app.rights.usable_ids", lambda db, kind: set())                       # no approved rights record: even a library sound is refused
+    assert client.post("/maker/story/video", headers=riya, json={**body, "sound": "snd_lib_t"}).status_code == 404
+    monkeypatch.setattr("app.rights.usable_ids", lambda db, kind: {"snd_lib_t", "snd_hid_t"})
+    for bad in ("snd_own_t", "snd_hid_t", "snd_nope"): assert client.post("/maker/story/video", headers=riya, json={**body, "sound": bad}).status_code == 404, bad
+    r = client.post("/maker/story/video", headers=riya, json={**body, "sound": "snd_lib_t"}); assert r.status_code == 200, r.text; j = r.json()
+    assert j["sound"] is True and j["soundCredit"] == {"id": "snd_lib_t", "title": "Morning", "artist": "LoopVib"} and j["seconds"] == 4
+    if FFPROBE:
+        f = tmp_path / "o.mp4"; f.write_bytes(base64.b64decode(j["mp4"]))
+        got = subprocess.run([FFPROBE, "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "csv=p=0", str(f)], capture_output=True, text=True, timeout=30).stdout
+        assert "audio" in got and 3.5 <= float(got.strip().splitlines()[-1]) <= 4.6, got      # the 1-second sound is repeated to the length of the slides, not longer
+    on(off=("sounds",)); assert client.post("/maker/story/video", headers=riya, json={**body, "sound": "snd_lib_t"}).status_code == 404

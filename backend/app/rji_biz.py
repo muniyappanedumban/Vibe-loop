@@ -135,8 +135,46 @@ class DraftIn(BaseModel):
 _HOURS = re.compile(r"\b(open|close[sd]?|timings?|hours?|sunday|today|tomorrow|when)\b", re.I)
 _STOP = {"the", "and", "for", "you", "have", "with", "what", "price", "cost", "much", "how", "any", "are", "is", "do", "does", "your", "this", "that", "please", "available", "stock"}
 
+# ---------------- the shop's own questions and answers (LoopVib Business row 14) ----------------
+# The owner writes them; RAJI only finds the one that fits and offers the owner's own words as the draft. Nothing is sent from here.
+FAQ_MAX = 30
+class FaqItem(BaseModel): q: str = Field(min_length=3, max_length=160); a: str = Field(min_length=2, max_length=500)
+class FaqIn(BaseModel): items: list[FaqItem] = Field(max_length=FAQ_MAX)
+
+def faq(db: Session, uid: str) -> list[dict]:
+    r = db.get(M.KV, (NS, f"bizfaq:{uid}")); v = (r.value if r else None) or {}      # the uid in the key: account erasure takes it with the rest of "rji"
+    return [x for x in (v.get("items") or []) if isinstance(x, dict) and isinstance(x.get("q"), str) and isinstance(x.get("a"), str)][:FAQ_MAX]
+
+_FAQ_STOP = {"can", "will", "there", "from", "about", "would", "could", "get", "our", "has", "was", "not", "but", "all"}
+def faq_match(items: list[dict], q: str) -> dict | None:
+    """The saved question that shares most of its own words with the customer's. A weak match is no match: better "I don't know" than a wrong answer."""
+    key = lambda t: {w for w in re.findall(r"[a-z0-9\u0900-\u0dff]+", t.lower()) if len(w) > 2 and w not in _STOP and w not in _FAQ_STOP}
+    asked = key(q); best, score = None, 0.0
+    for it in items:
+        mine = key(it["q"])
+        if not mine: continue
+        sc = len(mine & asked) / len(mine)
+        if sc > score: best, score = it, sc
+    return best if best and score >= 0.6 and len(key(best["q"]) & asked) >= 1 else None
+
+@router.get("/raji/business/faq")
+def faq_get(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _door(db, u); st = state(db, u, "draft")
+    if st["why"] in ("admin", "you"): raise HTTPException(403, "This tool is switched off")
+    return {"items": faq(db, u.id), "max": FAQ_MAX, "note": "Your own answers. RAJI offers them as drafts; you send them yourself."}
+
+@router.put("/raji/business/faq")
+def faq_put(b: FaqIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _door(db, u); st = state(db, u, "draft")
+    if st["why"] in ("admin", "you"): raise HTTPException(403, "This tool is switched off")
+    items = [{"q": " ".join(x.q.split()), "a": x.a.strip()} for x in b.items]; key = f"bizfaq:{u.id}"
+    r = kv_lock(db, NS, key); r.value = {"items": items}; db.commit()
+    return {"items": items, "max": FAQ_MAX}
+
 def draft_for(db: Session, u: M.User, q: str) -> dict:
     words = {w for w in re.findall(r"[a-z0-9]+", q.lower()) if len(w) > 2 and w not in _STOP}; hits = []
+    if got := faq_match(faq(db, u.id), q):
+        return {"kind": "draft", "draft": got["a"], "say": "Your own saved answer. Read it, then send it yourself.", "from": [{"kind": "faq", "q": got["q"]}]}
     for p in db.scalars(select(M.Product).where(M.Product.creator_id == u.id, M.Product.active.is_(True)).limit(200)):
         name = set(re.findall(r"[a-z0-9]+", (p.title or "").lower()))
         if name and len(name & words) / len(name) >= 0.5: hits.append(p)

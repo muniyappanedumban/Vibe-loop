@@ -198,7 +198,9 @@ def directions_answer(db: Session, u: M.User, q: str, lat: float | None, lng: fl
     if not found and not m.group("to"): return None      # "how do I reach more people": not a place we know, so not a directions question
     if not found: return {"kind": "directions", "to": None, "others": [], "say": f"I don't know {to} in our map data, so I can't start directions to it. Open the map and search for it there.", "open": "CityMap"}
     first = found[0]; far = f", about {first['km']:g} km away in a straight line" if "km" in first else ""
-    return {"kind": "directions", "to": first, "others": found[1:], "source": "LoopVib map data",
+    # inMap: True once the in-map road route is connected (vibeloop7 with vibeloop1's road server); then the app opens the route inside VibeMap first
+    # and the phone's map app is only the fallback. Until then it is False, and nothing here pretends a route exists.
+    return {"kind": "directions", "to": first, "others": found[1:], "source": "LoopVib map data", "inMap": False,
             "say": f"Directions to {first['name']}{far}. Tap Start: the route opens in your phone's map app. I don't know the road distance or the time."}
 
 EMERGENCY_ASK = re.compile(r"\b(emergenc(y|ies)|ambulance|police|fire (brigade|station|engine|service)|helplines?|accident|sos|in danger|help numbers?)\b", re.I)

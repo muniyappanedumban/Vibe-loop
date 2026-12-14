@@ -19,6 +19,9 @@ export function StoryMaker({ navigation, route }: any) {
   const [st, setSt] = useState<MakerState | null | undefined>(undefined); const [text, setText] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, STORY_TEXT_MAX) : '');
   const [from, setFrom] = useState(''); const [look, setLook] = useState('sky'); const [busy, setBusy] = useState(false); const [ask, setAsk] = useState<PriceAsk | null>(null); const { toast, show } = useToast();
   const sheets = useRef<(SheetRef | null)[]>([]); const idem = useRef(newIdem()); const counted = useRef(false); const want = useRef<number | 'pdf' | 'video'>('pdf');
+  // Sound under the video: only our own library sounds (staff-added, rights in order). None chosen = a silent video, and the page says so.
+  const [sounds, setSounds] = useState<{ id: string; title: string; source: string }[]>([]); const [sound, setSound] = useState<string | null>(null);
+  useEffect(() => { if (st?.video) call<{ items: { id: string; title: string; source: string }[] }>('GET', '/sounds').then(r => setSounds(r.items.filter(x => x.source === 'library').slice(0, 8))).catch(() => setSounds([])); }, [st?.video]);
   useEffect(() => { call<MakerState>('GET', '/maker').then(setSt).catch(() => setSt(null)); }, []);
   const slides = useMemo(() => slidesOf(text), [text]); const L = lookOf(look); const mine = st?.story;
   const png = (i: number) => sheets.current[i]!.png(SLIDE_PX.width, SLIDE_PX.height);
@@ -30,8 +33,8 @@ export function StoryMaker({ navigation, route }: any) {
       if (typeof which === 'number') { if (await savePng(await png(which), `story-slide-${which + 1}`)) show($t(K + 'saved_png', 'Picture saved')); return; }
       const all: string[] = []; for (let i = 0; i < slides.length; i++) all.push((await png(i)).replace(/\s/g, ''));
       if (which === 'video') {      // the same slides, one after another, 60 seconds at most, no sound; made by the server, which keeps nothing
-        const v = await call<{ mp4: string; seconds: number }>('POST', '/maker/story/video', { slides: all, secEach: Math.max(2, Math.min(8, Math.floor(60 / all.length))) }, 120000);
-        if (await saveFile(v.mp4, 'story-slides', 'mp4', 'video/mp4')) show($t(K + 'saved_video', 'Video saved: {n} seconds, no sound').replace('{n}', String(v.seconds))); return;
+        const v = await call<{ mp4: string; seconds: number; sound: boolean }>('POST', '/maker/story/video', { slides: all, secEach: Math.max(2, Math.min(8, Math.floor(60 / all.length))), ...(sound ? { sound } : {}) }, 120000);
+        if (await saveFile(v.mp4, 'story-slides', 'mp4', 'video/mp4')) show((v.sound ? $t(K + 'saved_video_sound', 'Video saved: {n} seconds, with sound') : $t(K + 'saved_video', 'Video saved: {n} seconds, no sound')).replace('{n}', String(v.seconds))); return;
       }
       const r = await call<{ pdf: string }>('POST', '/maker/design/pdf', { kind: 'slide', png: all[0], more: all.slice(1) }, 45000);
       if (await saveFile(r.pdf, 'story-slides', 'pdf', 'application/pdf')) show($t(K + 'saved_pdf', 'PDF saved'));
@@ -57,6 +60,9 @@ export function StoryMaker({ navigation, route }: any) {
         <Btn small kind="ghost" icon="image" style={{ alignSelf: 'flex-start', marginTop: 6 }} title={busy && want.current === i ? '…' : $t(K + 'save_one', 'Save this slide')} disabled={stop || (!counted.current && !online())} onPress={() => save(i)} /></View>)}
     </ScrollView> : <Text style={T.small}>{$t(K + 'empty', 'Type your story above to see the slides.')}</Text>}
     <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{counted.current ? $t(K + 'counted', 'This story is counted. Change it and save again as often as you like.') : leftLine(mine)}</Text>
+    {st?.video ? <View style={{ marginTop: S.md }}><Text style={T.small}>{sounds.length ? $t(K + 'video_sound', 'Sound for the video') : $t(K + 'video_silent', 'The video has no sound.')}</Text>
+      {sounds.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: 6 }}><Chip label={$t(K + 'no_sound', 'No sound')} active={!sound} onPress={() => setSound(null)} />
+        {sounds.map(x => <Chip key={x.id} label={x.title} active={sound === x.id} onPress={() => setSound(x.id)} />)}</View> : null}</View> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
       <Btn title={busy && want.current === 'pdf' ? '…' : $t(K + 'save_pdf', 'Save all as PDF')} icon="download" disabled={stop || !online()} onPress={() => save('pdf')} />
       {st?.video ? <Btn kind="ghost" icon="play" title={busy && want.current === 'video' ? '…' : $t(K + 'save_video', 'Save as a video')} disabled={stop || !online() || slides.length > 10} onPress={() => save('video')} /> : null}

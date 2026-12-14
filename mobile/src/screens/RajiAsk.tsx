@@ -70,7 +70,8 @@ export function RajiAsk({ navigation, route }: any) {
                 {t.a.kind === 'directions' ? <>{[t.a.to, ...(t.a.others ?? [])].filter(Boolean).map((p, j) => <View key={p!.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
                     <Text style={T.h3}>{p!.name}</Text>{p!.km != null ? <Text style={[T.small, { color: C.inkSoft }]}>{kmText(p!.km)}</Text> : null}
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.xs }}>
-                      <Btn small kind={j ? 'ghost' : 'prism'} icon="send" title={$t(K + 'start', 'Start directions')} onPress={() => Linking.openURL(startLink(Platform.OS, p!)).catch(() => navigation.navigate('CityMap', { lat: p!.lat, lng: p!.lng }))} />
+                      <Btn small kind={j ? 'ghost' : 'prism'} icon="send" title={$t(K + 'start', 'Start directions')} onPress={() => t.a!.inMap ? navigation.navigate('CityMap', { lat: p!.lat, lng: p!.lng, routeTo: { lat: p!.lat, lng: p!.lng, name: p!.name } })
+                        : Linking.openURL(startLink(Platform.OS, p!)).catch(() => navigation.navigate('CityMap', { lat: p!.lat, lng: p!.lng }))} />
                       <Btn small kind="ghost" icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', { lat: p!.lat, lng: p!.lng })} /></View></View>)}
                   {!t.a.to && t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'open_map', 'Open the map')} onPress={() => navigation.navigate('CityMap')} /> : null}</> : null}
                 {t.a.kind === 'places' ? (t.a.places ?? []).map(p => <View key={p.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>

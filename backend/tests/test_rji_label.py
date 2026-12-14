@@ -29,3 +29,9 @@ def test_release_keep_and_back_change_words_only(client, admin, riya, monkeypatc
     b = client.post("/admin/raji/label/back", headers=admin).json(); assert b["did"] == "went back one version" and b["live"]["version"] == "1.0"
     assert seen(client, riya)["label"] == "RAJI 1.0" and client.post("/admin/raji/label/back", headers=admin).status_code == 409
     assert {k: v for k, v in BASE["features"].items() if k != L.KEY} == feats and client.get("/admin/rji/models", headers=admin).json() == models
+
+
+def test_saving_the_live_words_again_is_not_a_release(client, admin):
+    live = client.get("/admin/raji/label", headers=admin).json()["live"]
+    r = client.put("/admin/raji/label", headers=admin, json={**live, "version": "9.9"}); assert r.status_code == 200 and r.json()["next"]["version"] == "9.9"
+    r = client.put("/admin/raji/label", headers=admin, json=live); assert r.status_code == 200 and r.json()["next"] is None      # put back: nothing is "being released"

@@ -72,7 +72,9 @@ def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return
 def admin_put(b: LabelIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .system_voice import impersonates
     if (x := impersonates(b.line, b.name, "")) and x.lower() != b.name.lower(): raise HTTPException(400, f"The assistant can't be named as {x}")
-    row = _row(db); row["next"] = b.model_dump(); kv_put(db, "rji", "label", row)
+    row = _row(db); new = b.model_dump()
+    row["next"] = None if new == _clean(row.get("live")) else new      # the same words as live are not a release: nothing is "being released"
+    kv_put(db, "rji", "label", row)
     audit(db, a.handle, "raji.label.next", f"{b.name} {b.version}"); db.commit(); return _view(db)
 
 @router.post("/admin/raji/label/keep")

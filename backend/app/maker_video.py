@@ -2,10 +2,11 @@
 features.storyVideo, OFF; it also needs the Story maker itself (storyMaker).
 
 Zero cost and honest: plain ffmpeg on our own server, no model, no outside service. The phone draws the slides (as it does for the PDF);
-this only shows them one after another, each for the same number of seconds, 60 seconds at most, without sound. Each picture is read as
+this only shows them one after another, each for the same number of seconds, 60 seconds at most. Silent, unless the person picks a sound
+from our own library (staff-added, rights approved; features.sounds): then that sound is put under it and credited. Each picture is read as
 a picture and written out again, so nothing but pixels goes in. Nothing is kept: the files live in a temporary folder for the length of
 the request. Counting and paying stay with POST /maker/use, as for the PDF. Without ffmpeg the answer is "not ready", never a fake file.
-  POST /maker/story/video {slides: [png base64], secEach} -> {mp4, seconds, slides, sound: false}
+  POST /maker/story/video {slides: [png base64], secEach, sound?} -> {mp4, seconds, slides, sound, soundCredit}
 
 RAJI inside the makers (features.makerRaji, OFF; needs the maker's own switch and RAJI itself): the person gives an idea in their own words and
 RAJI drafts the story text, or the "About you" lines of a resume, through the one draft function (rji_content.draft: free model layer, else
@@ -29,6 +30,21 @@ MAX_SEC, MAX_SLIDES, W, H = 60, 10, 720, 1280
 
 class VideoIn(BaseModel):
     slides: list[str] = Field(min_length=1, max_length=MAX_SLIDES); secEach: int = Field(default=6, ge=2, le=30)
+    sound: str | None = Field(default=None, max_length=40)      # a sound from our own library (staff-added, rights approved); none = a silent video
+
+def library_sound(db: Session, u: M.User, sid: str) -> tuple[str, dict]:
+    """Only a LIBRARY sound that is active and whose rights are in order may go under a saved video: never another person's recording."""
+    from .models_sounds import Sound
+    from .realtime import feature
+    from .routes_sounds import rights_ok
+    from sqlalchemy import select
+    if not feature(db, u, "sounds"): raise HTTPException(404, "Sounds aren't available right now")
+    s = db.scalar(select(Sound).where(Sound.id == sid, Sound.status == "active", Sound.source == "library", rights_ok(db)))
+    if not s: raise HTTPException(404, "That sound can't be used here")
+    from .render import path_of
+    path = path_of(s.url)
+    if not path or not os.path.exists(path): raise HTTPException(404, "That sound can't be used here")
+    return path, {"id": s.id, "title": s.title, "artist": s.artist}
 
 def seconds(n: int, each: int) -> int:
     """Each slide gets the same time; the whole never runs past 60 seconds."""
@@ -47,13 +63,15 @@ def _frames(raw: list[bytes], folder: str) -> None:
         k = min(W / flat.width, H / flat.height); small = flat.resize((max(2, int(flat.width * k)), max(2, int(flat.height * k))))
         page = Image.new("RGB", (W, H), "white"); page.paste(small, ((W - small.width) // 2, (H - small.height) // 2)); page.save(os.path.join(folder, f"s{i:02d}.png"), "PNG")
 
-def slideshow(raw: list[bytes], each: int) -> bytes:
+def slideshow(raw: list[bytes], each: int, audio: str | None = None) -> bytes:
     from .render import FFMPEG
     if not FFMPEG: raise HTTPException(503, "Video isn't ready on this server yet. Save the slides as pictures or a PDF.")
     with tempfile.TemporaryDirectory(prefix="lvslides") as d:
         _frames(raw, d); out = os.path.join(d, "out.mp4"); total = each * len(raw)
-        cmd = [FFMPEG, "-y", "-nostdin", "-framerate", f"1/{each}", "-i", os.path.join(d, "s%02d.png"), "-vf", "fps=25,format=yuv420p", "-t", str(total),
-               "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-movflags", "+faststart", "-an", "-metadata", "title=Made with LoopVib", out]
+        fade = f"afade=t=out:st={max(0, total - 2)}:d=2"      # the sound is repeated if it is shorter, cut at the end of the slides, and faded out
+        cmd = ([FFMPEG, "-y", "-nostdin", "-framerate", f"1/{each}", "-i", os.path.join(d, "s%02d.png")] + (["-stream_loop", "-1", "-i", audio] if audio else [])
+               + ["-vf", "fps=25,format=yuv420p", "-t", str(total), "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-movflags", "+faststart"]
+               + (["-map", "0:v:0", "-map", "1:a:0", "-af", fade, "-c:a", "aac", "-b:a", "128k"] if audio else ["-an"]) + ["-metadata", "title=Made with LoopVib", out])
         try: subprocess.run(cmd, check=True, timeout=120, capture_output=True)
         except (subprocess.SubprocessError, OSError): raise HTTPException(503, "The video couldn't be made just now. Try again, or save the slides as pictures.")
         with open(out, "rb") as f: return f.read()
@@ -66,8 +84,9 @@ def story_video(b: VideoIn, u: M.User = Depends(write_limit("upload_init")), db:
     if sum(len(x) for x in b.slides) > PNG_MAX_B64: raise HTTPException(413, "Too large. Use fewer slides.")
     try: raw = [base64.b64decode(x, validate=True) for x in b.slides]
     except (binascii.Error, ValueError): raise HTTPException(422, "That slide can't be made into a video")
-    each = seconds(len(raw), b.secEach); mp4 = slideshow(raw, each)
-    return {"mp4": base64.b64encode(mp4).decode(), "seconds": each * len(raw), "slides": len(raw), "sound": False}
+    audio, credit = library_sound(db, u, b.sound) if b.sound else (None, None)
+    each = seconds(len(raw), b.secEach); mp4 = slideshow(raw, each, audio)
+    return {"mp4": base64.b64encode(mp4).decode(), "seconds": each * len(raw), "slides": len(raw), "sound": bool(audio), "soundCredit": credit}
 
 
 class DraftIn(BaseModel): tool: Literal["story", "design"]; idea: str = Field(min_length=8, max_length=600); lang: str | None = Field(default=None, max_length=10)

@@ -50,10 +50,31 @@ export function RajiBusiness() {
         {draft ? <View>{draft.draft ? <Text style={[T.body, { color: C.ink }]}>{draft.draft}</Text> : null}<Text style={[T.tiny, { color: C.inkSoft, marginTop: S.xs }]}>{draft.say}</Text>
           {draft.draft ? <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} title={$t(K + 'copy', 'Copy')} onPress={() => copy(draft.draft as string)} /> : null}</View> : null}
       </View> : null}</Card> : null}
+    {r && r.why !== 'admin' && r.why !== 'you' ? <ShopAnswers show={show} /> : null}
     {opens.length ? <Card><Text style={[T.tiny, { color: C.inkSoft }]}>{$t(K + 'make', 'MAKE FOR YOUR SHOP')}</Text>
       {opens.map(x => <Row key={x.id} title={x.name} sub={x.on ? x.sub : whyLine(x)} onPress={x.on ? () => navigation.navigate(x.open as string, x.params ?? undefined) : undefined} />)}</Card> : null}
     {hub ? <Card><Text style={[T.tiny, { color: C.inkSoft }]}>{$t(K + 'mine', 'YOUR CHOICE')}</Text>
       {hub.tools.filter(x => x.why !== 'admin').map(x => <ToggleRow key={x.id} label={x.name} value={x.why !== 'you'} onChange={(v: boolean) => run(call('PUT', '/raji/business/me', { tools: { [x.id]: v } }), () => {})} />)}</Card> : null}
     {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
   </Screen>{toast}</View>;
+}
+
+// The shop's own questions and answers (LoopVib Business row 14). The owner writes them; RAJI offers the fitting one as a reply draft. Nothing is sent from here.
+type Faq = { q: string; a: string };
+function ShopAnswers({ show }: { show: (m: string, kind?: any) => void }) {
+  const [items, setItems] = useState<Faq[] | null>(null); const [max, setMax] = useState(30); const [q, setQ] = useState(''); const [a, setA] = useState(''); const [busy, setBusy] = useState(false); const [open, setOpen] = useState(false);
+  useEffect(() => { call<{ items: Faq[]; max: number }>('GET', '/raji/business/faq').then(r => { setItems(r.items); setMax(r.max); }).catch(() => setItems(null)); }, []);
+  if (!items) return null;
+  const save = (next: Faq[], done: string) => { if (busy) return; setBusy(true); call<{ items: Faq[] }>('PUT', '/raji/business/faq', { items: next }).then(r => { setItems(r.items); setQ(''); setA(''); show(done); }).catch(e => show(e?.message ?? $t(K + 'faq_failed', 'Not saved. Try again.'), 'err')).finally(() => setBusy(false)); };
+  return <Card><Row icon="book" title={$t(K + 'faq', 'Your own answers')} sub={$t(K + 'faq_sub', 'Questions customers ask often, with your answer. RAJI offers them as reply drafts; you send them.')} onPress={() => setOpen(!open)} />
+    {open ? <View style={{ marginTop: S.sm, gap: S.xs }}>
+      {items.map((x, i) => <View key={`${i}${x.q}`} style={{ paddingVertical: S.xs, borderTopWidth: i ? 1 : 0, borderTopColor: C.line }}>
+        <Text style={[T.body, { color: C.ink }]}>{x.q}</Text><Text style={[T.small, { color: C.inkSoft }]}>{x.a}</Text>
+        <Btn small kind="ghost" style={{ alignSelf: 'flex-start', marginTop: S.xs }} disabled={busy} title={$t(K + 'faq_remove', 'Remove')} onPress={() => save(items.filter((_, k) => k !== i), $t(K + 'faq_removed', 'Removed'))} /></View>)}
+      {items.length < max ? <>
+        <Field placeholder={$t(K + 'faq_q', 'A question, for example: Do you deliver?')} value={q} onChangeText={setQ} maxLength={160} />
+        <Field placeholder={$t(K + 'faq_a', 'Your answer')} value={a} onChangeText={setA} multiline maxLength={500} />
+        <Btn small style={{ alignSelf: 'flex-start' }} disabled={busy || q.trim().length < 3 || a.trim().length < 2} title={$t(K + 'faq_add', 'Save this answer')} onPress={() => save([...items, { q: q.trim(), a: a.trim() }], $t(K + 'faq_saved', 'Saved'))} /></>
+        : <Text style={[T.tiny, { color: C.inkSoft }]}>{$t(K + 'faq_full', 'You have saved {n}. Remove one to add another.').replace('{n}', String(max))}</Text>}
+    </View> : null}</Card>;
 }
