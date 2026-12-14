@@ -193,8 +193,9 @@ def test_models_admin_and_health(client, admin, on, monkeypatch):
     on()
     c = client.get("/admin/rji/models", headers=admin).json()
     assert c["serverOn"] and c["externalOn"] is False and c["serverPerDay"]["free"] == 30
-    c = client.put("/admin/rji/models", headers=admin, json={"serverModel": "qwen2.5:1.5b-instruct", "serverPerDay": {"free": 10}, "externalOn": True}).json()
-    assert c["serverPerDay"]["free"] == 10 and c["serverPerDay"]["plus"] == 300 and c["externalOn"]
+    c = client.put("/admin/rji/models", headers=admin, json={"serverModel": "qwen2.5:1.5b-instruct", "serverPerDay": {"free": 10}}).json()
+    assert c["serverPerDay"]["free"] == 10 and c["serverPerDay"]["plus"] == 300 and c["externalOn"] is False
+    assert client.put("/admin/rji/models", headers=admin, json={"externalOn": True}).status_code == 409      # the paid-AI lock is closed: a clear no, nothing saved
     assert client.put("/admin/rji/models", headers=admin, json={"serverUrl": "ftp://x"}).status_code == 422
     assert client.put("/admin/rji/models", headers=admin, json={"serverPerDay": {"gold": 1}}).status_code == 422
     import httpx
@@ -203,7 +204,7 @@ def test_models_admin_and_health(client, admin, on, monkeypatch):
         def json(self): return {"models": [{"name": "qwen2.5:1.5b-instruct"}]}
     monkeypatch.setattr(httpx, "get", lambda *a, **k: R())
     h = client.get("/admin/rji/models/health", headers=admin).json()
-    assert h["reachable"] and h["hasModel"] and h["external"]["on"] is True
+    assert h["reachable"] and h["hasModel"] and h["external"]["on"] is False
 
 
 def test_server_model_answers_and_the_quota(client, riya, admin, on, monkeypatch):
