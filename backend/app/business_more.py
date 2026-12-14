@@ -67,6 +67,26 @@ def tap(oid: str, b: TapIn, u: M.User = Depends(write_limit("edge")), db: Sessio
     r = kv_lock(db, NUM, f"{adv.id}:{_day()}", {"owner": adv.owner_id, "day": _day()})      # two first taps at once: one row, both counted
     r.value = {**(r.value or {}), b.what: int((r.value or {}).get(b.what, 0)) + 1}; db.commit(); return {"ok": True, "counted": True}
 
+@router.post("/companies/{oid}/message")
+def message(oid: str, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
+    """The page's Message button: opens THE chat of this person and the business's owner. Nothing is sent, and it is no stranger's
+    request for the shop (the shop asked for messages by showing the button). Counted as a tap when numbers are on."""
+    from . import business_page as BP
+    from .leaving import gone_for
+    from .routes_chat import open_dm, set_state
+    from .routes_trust import assert_not_restricted
+    adv = _shown(db, oid, u); owner = db.get(M.User, adv.owner_id)
+    if not (BP.page(db, adv.id).get("buttons") or {}).get("message"): raise HTTPException(404, "Not available")
+    if not owner or owner.id == u.id: raise HTTPException(400, "That's your own business")
+    if _resolve(db, u).get("modules", {}).get("chat") is False: raise HTTPException(404, "Not available")
+    assert_not_restricted(u)
+    if gone_for(u, owner): raise HTTPException(404, "Business not found")
+    c = open_dm(db, u, owner); set_state(c, owner.id, request=False)
+    if on(db, u, "bizNumbers"):
+        r = kv_lock(db, NUM, f"{adv.id}:{_day()}", {"owner": adv.owner_id, "day": _day()})
+        r.value = {**(r.value or {}), "message": int((r.value or {}).get("message", 0)) + 1}
+    db.commit(); return {"convId": c.id}
+
 @router.get("/org/numbers")
 def numbers(days: int = Query(7), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "bizNumbers"); adv = _mine(db, u)
