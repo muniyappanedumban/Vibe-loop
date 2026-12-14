@@ -57,7 +57,10 @@ export const BUBBLEMOJI: BubbleDef[] = (() => {
   return out;
 })();
 export const BUBBLE_CATEGORIES = CATS;
+/** Double tap sends this one: a plain heart, outside the 1,000 of the picker. An app from before 15 Dec draws emoji 1 instead (the modulo below). */
+export const HEART_MOJI = 1001;
 export function bubbleSvg(id: number, uid = ''): string {
+  if (id === HEART_MOJI) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="bmh${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7AA2"/><stop offset="1" stop-color="#F0386B"/></linearGradient></defs><path d="M24 42S5 30.5 5 17.6C5 11 10 6.5 15.4 6.5c3.7 0 6.9 2 8.6 5.2 1.7-3.2 4.9-5.2 8.6-5.2C38 6.5 43 11 43 17.6 43 30.5 24 42 24 42z" fill="url(#bmh${uid})"/><ellipse cx="15.5" cy="15" rx="4.6" ry="3" fill="#fff" opacity=".35" transform="rotate(-32 15.5 15)"/></svg>`;
   const d = BUBBLEMOJI[(id - 1 + BUBBLEMOJI.length) % BUBBLEMOJI.length]; const g = `bm${id}${uid}`; const [a, b] = GREEN_PALS.has(d.pal) && sky ? [sky.soft, sky.solid] : PALS[d.pal];
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><path d="${BODIES[d.body]}" fill="url(#${g})"/><path d="${BODIES[d.body]}" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="1.2"/><ellipse cx="17" cy="11" rx="8" ry="3.6" fill="#fff" opacity=".24"/>${EYES[d.eyes]}${MOUTHS[d.mouth]}${ACCS[d.acc]}</svg>`;
 }

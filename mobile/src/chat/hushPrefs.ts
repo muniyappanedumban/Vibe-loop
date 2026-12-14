@@ -15,12 +15,14 @@ type Who = 'everyone' | 'friends' | 'nobody';
 export type HushPrefs = {
   typingVisible: boolean; privateReactions?: boolean; allowUrgent?: 'nobody' | 'friends'; photoVisibility: Who; whoCanCall: Who; whoCanAdd?: Who | 'ask'; callDataSaver: boolean; hideCallAddress?: boolean; silenceUnknown?: boolean;
   notif: { messages: boolean; groups: boolean; calls: boolean; moods: boolean; previews: boolean; senders: boolean };
+  doubleTap?: boolean; pullReply?: boolean;      // messageGestures.ts
   defaultFadeSec: number | null; bubbleTheme: string; fontSize: 's' | 'm' | 'l' | 'xl'; enterToSend: boolean;
   autoDownload: { wifi: boolean; cellular: boolean }; chatLock: boolean;
 };
 export const HUSH_DEFAULTS: HushPrefs = {
   typingVisible: true, privateReactions: false, photoVisibility: 'everyone', whoCanCall: 'friends', callDataSaver: false, hideCallAddress: false, silenceUnknown: false,
   notif: { messages: true, groups: true, calls: true, moods: true, previews: true, senders: true },
+  doubleTap: true, pullReply: true,
   defaultFadeSec: null, bubbleTheme: 'aqua', fontSize: 'm', enterToSend: false, autoDownload: { wifi: true, cellular: false }, chatLock: false,
 };
 export const FONT_SCALE: Record<HushPrefs['fontSize'], number> = { s: 0.88, m: 1, l: 1.15, xl: 1.3 };

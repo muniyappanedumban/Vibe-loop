@@ -2006,6 +2006,14 @@
 "name": "Getting there",
 "line": "Place pages and the area guide list railway, metro and bus stations and ferry points nearby."
 },
+"chatDoubleTap": {
+"name": "Double tap to react",
+"line": "Double tap a message in Hush to send a heart. People can turn it off for themselves."
+},
+"chatPullReply": {
+"name": "Pull to reply",
+"line": "Pull a message in Hush or a comment in Glow to the right to reply. People can turn it off for themselves."
+},
 "trayGrid": {
 "name": "Chat tools grid",
 "line": "The tools in the Hush message box show as one tidy grid, and people can hide the tools they do not use."
