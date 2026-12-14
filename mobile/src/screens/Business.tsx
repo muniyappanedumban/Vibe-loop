@@ -28,7 +28,8 @@ import { LocationPicker } from '../components/LocationPicker';
 import { PaySheet, PayOrder } from '../components/PaySheet';
 import { countWord } from '../lib/glowGaps';
 import { CompanyRow } from './CompanyPanel';
-import { AdRun, AdStateTag, EasyAd, useAdOptions } from '../ads/shopAd';
+import { AdRun, AdStateTag, AdWho, EasyAd, useAdOptions, whoLine } from '../ads/shopAd';
+import { anyWho, NO_WHO, whoBody, whoProblem, type AdOptions } from '../lib/shopAd';
 
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
@@ -127,10 +128,10 @@ const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech'
 /** The four-step easy ad while the admin has it on; a post or profile to promote, and "Use the full form", open the six-step form. */
 export function BusinessCampaignNew(p: any) {
   const o = useAdOptions(), [full, setFull] = useState(false); const pre = !!(p.route?.params?.postId || p.route?.params?.kind);
-  if (full || pre || o === null) return <CampaignForm {...p} />;
-  return o === undefined ? <Screen><Header title={$t("app.screens.Business.new_campaign", "New campaign")} /><SkeletonCard media={false} /></Screen> : o.on.easy ? <EasyAd o={o} navigation={p.navigation} full={() => setFull(true)} /> : <CampaignForm {...p} />;
+  if (full || pre || o === null) return <CampaignForm {...p} o={o} />;
+  return o === undefined ? <Screen><Header title={$t("app.screens.Business.new_campaign", "New campaign")} /><SkeletonCard media={false} /></Screen> : o.on.easy ? <EasyAd o={o} navigation={p.navigation} full={() => setFull(true)} /> : <CampaignForm {...p} o={o} />;
 }
-function CampaignForm({ navigation, route }: any) {
+function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o?: AdOptions | null }) {
   const { toast, show } = useToast(); const [step, setStep] = useState(0); const [busy, setBusy] = useState(false);
   const [name, setName] = useState(''); const [objective, setObjective] = useState('reach');
   const pre = route?.params ?? {};   // 'Advertise this post' / 'Promote my profile' open the wizard pre-filled
@@ -152,9 +153,10 @@ function CampaignForm({ navigation, route }: any) {
   const [enq, setEnq] = useState<Enquiry>({ how: 'chat', fields: ['name', 'phone'], privacyUrl: '' }); const leads = asks && objective === 'leads';
   const rp = acct.d?.policy?.radius; const [cities, setCities] = useState(''), [at, setAt] = useState<{ lat: number; lng: number; label: string } | null>(null), [wish, setKm] = useState(10), [pickAt, setPickAt] = useState(false);
   const km = Math.min(Math.max(wish, rp?.minKm ?? 1), rp?.maxKm ?? 100), where = placed ? area(cities, at, km) : {}; const townsNo = placed && !at ? townsProblem(cities) : null;
+  const more = anyWho(o), [who, setWho] = useState(NO_WHO), narrow = more ? whoBody(who, o!) : {};      // small-shop ads: age, device, languages, hours; each part OFF until the admin opens it
   const goals = asks ? [...OBJECTIVES, ['leads', $t("app.screens.Business.customer_enquiries", "Customer enquiries"), $t("app.screens.Business.people_message_you_or_fill_in_a_form", "People message you or fill in a form")] as [string, string, string]] : OBJECTIVES;
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
-  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || !!postId), !townsNo, places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))), true][step];
+  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || !!postId), !townsNo && !(more && whoProblem(who, o!)), places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))), true][step];
   const create = async (submit: boolean) => {
     if (tray.isLocked()) return;
     setBusy(true); const release = tray.hold();
@@ -162,7 +164,7 @@ function CampaignForm({ navigation, route }: any) {
       let mediaUrl: string | undefined; if (tray.items.length) mediaUrl = (await tray.uploadAll())[0];
       const now = Date.now(); const start = now + 5 * 60_000;
       const c = await call<any>('POST', '/business/campaigns', { name: name.trim(), objective, type: kind, ...(kind === 'sponsored_post' ? { postId } : {}), pricing: 'cpm', budget: Math.round(Number(budget) * 100), dailyCap: daily ? Math.round(Number(daily) * 100) : null,
-        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly, ...where }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}), ...(brandId ? { brandId } : {}) } });
+        startAt: start, endAt: start + days * 86_400_000, placements: places, targeting: { interests, adultsOnly, ...where, ...narrow }, creative: { title: title.trim(), body: body.trim(), cta: cta.trim() || 'Learn more', ...(url ? { url } : {}), ...(mediaUrl ? { mediaUrl } : {}), ...(brandId ? { brandId } : {}) } });
       // the message button or the form is its own part of the ad, reviewed too. If it can't be added, the draft is taken away again: it would run without its button.
       if (leads) { try { const cr = await call<any>('POST', `/business/campaigns/${c.id}/creatives`, enquiryCreative(enq, { title: title.trim(), body: body.trim() }, mediaUrl ?? '')); if (submit) await call('POST', `/business/creatives/${cr.id}/submit`); }
         catch (e: any) {
@@ -198,7 +200,7 @@ function CampaignForm({ navigation, route }: any) {
         </>) : null}
         {goals.map(([k, t, d]) => <Card key={k} style={{ marginBottom: 8, borderColor: objective === k ? C.violet : C.line }} onPress={() => setObjective(k)}><Row icon={objective === k ? 'check' : 'bolt'} title={t} sub={d} /></Card>)}
       </>) : step === 1 ? (<>
-        <Text style={T.small}>{$t("app.screens.Business.targeting_is_privacy_safe_only_the_inter", "Targeting is privacy-safe: only the interests people chose and an adults-only switch. Never messages, Moods, health or location history.")}</Text>
+        <Text style={T.small}>{more ? $t("app.screens.Business.choose_who_sees", "Choose who sees the ad. We use only what people told us or allowed. Never messages, Moods, health or location history.") : $t("app.screens.Business.targeting_is_privacy_safe_only_the_inter", "Targeting is privacy-safe: only the interests people chose and an adults-only switch. Never messages, Moods, health or location history.")}</Text>
         <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>{$t("app.screens.Business.interests_optional_up_to_10", "INTERESTS (OPTIONAL, UP TO 10)")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{INTERESTS.map(i => <Chip key={i} label={i} active={interests.includes(i)} onPress={() => interests.length < 10 || interests.includes(i) ? toggle(interests, setInterests, i) : null} />)}</View>
         {placed ? <View style={{ marginTop: S.md }}>
@@ -210,6 +212,7 @@ function CampaignForm({ navigation, route }: any) {
             {at ? <RadiusMap at={at} km={km} bg={rp.map} /> : null}
             <LocationPicker visible={pickAt} onClose={() => setPickAt(false)} onPick={p => { if (p && p.lat != null && p.lng != null) setAt({ lat: p.lat, lng: p.lng, label: p.place }); else if (p) show('Choose a place from the list, so we know where it is', 'err'); else setAt(null); }} /></> : null}
         </View> : null}
+        {more ? <AdWho o={o!} w={who} onChange={setWho} targeting={{ countries: ['IN'], interests, adultsOnly, ...where, ...narrow }} /> : null}
         <Card style={{ marginTop: S.md }}><Row icon="shield" title={$t("app.screens.Business.adults_only_18", "Adults only (18+)")} sub={$t("app.screens.Business.required_for_restricted_categories", "Required for restricted categories")} right={<Toggle value={adultsOnly} onChange={setAdultsOnly} label={$t("app.screens.Business.adults_only", "Adults only")} />} /></Card>
       </>) : step === 2 ? (<>
         {PLACES.map(([k, t]) => allowed.includes(k)
@@ -238,7 +241,7 @@ function CampaignForm({ navigation, route }: any) {
       </>) : (
         <Card>
           <Row icon="bolt" title={name} sub={`${kind === 'sponsored_post' ? 'Boost a post' : 'Promote my profile'} · ${goals.find(o => o[0] === objective)?.[1]}`} />
-          <Row icon="users" title={$t("app.screens.Business.audience", "Audience")} sub={`${interests.length ? interests.join(', ') : 'Everyone in Glow'}${at && placed ? ` · ${km} km around ${at.label}` : 'cities' in where ? ` · ${(where.cities as string[]).join(', ')}` : ''}${adultsOnly ? ' · 18+' : ''}`} />
+          <Row icon="users" title={$t("app.screens.Business.audience", "Audience")} sub={`${interests.length ? interests.join(', ') : 'Everyone in Glow'}${at && placed ? ` · ${km} km around ${at.label}` : 'cities' in where ? ` · ${(where.cities as string[]).join(', ')}` : ''}${adultsOnly ? ' · 18+' : ''}${more && whoLine(who, o!) ? ` · ${whoLine(who, o!)}` : ''}`} />
           <Row icon="image" title={$t("app.screens.Business.placements", "Placements")} sub={places.map(p => PLACES.find(x => x[0] === p)?.[1]).join(', ')} />
           <Row icon="cash" title={`₹${Number(budget).toLocaleString('en-IN')} over ${days} days`} sub={daily ? `Up to ₹${daily} a day` : 'No daily cap'} />
           <Row icon="text" title={title} sub={body || '—'} />

@@ -51,3 +51,28 @@ export function easyProblem(step: number, e: Easy, o: AdOptions): string | null 
 /** What POST /business/ads/easy takes. All slots chosen is the same as none: all day. */
 export const easyBody = (e: Easy, o: AdOptions, photo?: string) => ({ line: e.line.trim(), ...(photo ? { photo } : {}), ...(e.url.trim() ? { url: e.url.trim() } : {}), ...(e.needsBrand && e.brandId ? { brandId: e.brandId } : {}), place: e.byPins ? { pins: pins(e.pins, o.maxPins).list } : { lat: e.at!.lat, lng: e.at!.lng, km: e.km, label: e.at!.label.slice(0, 80) },
   budget: Number(e.budget) * 100, days: Number(e.days), ...(o.on.slots && e.slots.length && e.slots.length < o.slots.length ? { slots: e.slots } : {}) });
+
+/** Who sees a full-form ad, and when. Empty everywhere means everybody, all day. */
+export type Who = { kind: '' | 'jobs' | 'property' | 'loans'; ages: string; from: string; to: string; gender: '' | 'women' | 'men'; devices: string[]; langs: string[]; slots: string[]; days: string[]; ownFrom: string; ownTo: string };
+export const NO_WHO: Who = { kind: '', ages: '', from: '', to: '', gender: '', devices: [], langs: [], slots: [], days: [], ownFrom: '', ownTo: '' };
+/** Ready age groups; 65 stands for 65 and over. "own" opens the two fields. */
+export const AGES: Record<string, [number, number]> = { '18 to 24': [18, 24], '25 to 34': [25, 34], '35 to 44': [35, 44], '45 to 54': [45, 54], '55 and over': [55, 65] };
+export const WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const ageOf = (w: Who): [number, number] | null => w.ages === 'own' ? [Number(w.from), Number(w.to)] : AGES[w.ages] ?? null;
+/** "17:30", "17.30" or "17" as HH:MM, or null. */
+export const clock = (s: string): string | null => { const m = /^(\d{1,2})(?:[:.](\d{2}))?$/.exec(s.trim()); return m && Number(m[1]) < 24 && Number(m[2] ?? 0) < 60 ? `${m[1].padStart(2, '0')}:${m[2] ?? '00'}` : null; };
+const minutes = (c: string) => Number(c.slice(0, 2)) * 60 + Number(c.slice(3));
+/** Jobs, property and loans go to everybody: age and gender can't be chosen for them. */
+export const mayNarrow = (w: Who, o: AdOptions) => !w.kind || !o.noAgeGender.includes(w.kind);
+export function whoProblem(w: Who, o: AdOptions): string | null {
+  const a = o.on.age && mayNarrow(w, o) ? ageOf(w) : null; if (a && !(Number.isInteger(a[0]) && Number.isInteger(a[1]) && a[0] >= 18 && a[1] <= 65 && a[0] <= a[1])) return 'Ages go from 18 to 65. 65 means 65 and over.';
+  if (o.on.slots && (w.ownFrom || w.ownTo)) { const f = clock(w.ownFrom), t = clock(w.ownTo); if (!f || !t) return 'Write both hours, like 17:00 and 20:30.'; const n = (minutes(t) - minutes(f) + 1440) % 1440; if (n < o.minSlotMinutes) return `Choose at least ${o.minSlotMinutes} minutes.`; }
+  return null;
+}
+/** The new keys of a campaign's targeting; a part that is off sends nothing. */
+export function whoBody(w: Who, o: AdOptions): Record<string, unknown> {
+  const a = ageOf(w), open = mayNarrow(w, o), f = clock(w.ownFrom), t = clock(w.ownTo), own = f && t ? [{ from: f, to: t }] : [], ids = w.slots.length < o.slots.length || own.length ? w.slots : [], days = w.days.length < 7 ? WEEK.filter(d => w.days.includes(d)) : [];
+  return { ...(w.kind && (o.on.age || o.on.gender) ? { category: w.kind } : {}), ...(o.on.age && open && a ? { age: { min: a[0], max: a[1] } } : {}), ...(o.on.gender && open && w.gender ? { gender: w.gender } : {}), ...(o.on.device && w.devices.length ? { devices: w.devices } : {}), ...(o.on.readLang && w.langs.length ? { langs: w.langs } : {}),
+    ...(o.on.slots && (ids.length || own.length || days.length) ? { slots: { ...(ids.length ? { ids } : {}), ...(own.length ? { own } : {}), ...(days.length ? { days } : {}) } } : {}) };
+}
+export const anyWho = (o?: AdOptions | null) => !!o && !!(o.on.age || o.on.gender || o.on.device || o.on.readLang || o.on.slots);
