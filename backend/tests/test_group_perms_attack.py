@@ -86,3 +86,20 @@ def test_a_member_never_sees_the_code(client, riya, sw):
     for r in (client.post(f"/towns/{tid}/invite", headers=h, json={"to": "u4"}), client.get(f"/towns/{tid}", headers=h), client.get("/towns", headers=h), client.get(f"/towns/{tid}/permissions", headers=h)):
         assert r.status_code == 200 and c not in r.text
     assert client.post(f"/towns/{tid}/invite", headers=h, json={"to": "u1"}).status_code >= 400      # not to oneself
+
+
+def test_other_cards_are_no_way_to_post_new_words(client, riya, sw):
+    """One that was there before: adding new words to it is a post too. Every way that still works is listed."""
+    cid, a, b, ua, ub, p = group(client, riya, sw); sw("addons.hush.meetingNotes", "addons.hush.pacts", "addons.hush.tripPlanner", "groupStickers")
+    pact = client.post(f"/addons/convs/{cid}/pacts", headers=ua, json={"title": "Old", "items": ["x"]}); trip = client.post(f"/addons/b7/convs/{cid}/trips", headers=ua, json={"title": "Old trip"})
+    note = client.post(f"/addons/b8/convs/{cid}/notes", headers=ua, json={"title": "Old note", "body": "b"})
+    assert (pact.status_code, trip.status_code, note.status_code) == (200, 200, 200), (pact.text, trip.text, note.text)
+    assert p(onlyAdminsPost=True).status_code == 200 and say(client, ua, cid) == 403
+    tries = {"new note": client.post(f"/addons/b8/convs/{cid}/notes", headers=ua, json={"title": "BUY", "body": "BUY MY THINGS"}),
+             "note text": client.patch(f"/addons/b8/notes/{note.json()['id']}", headers=ua, json={"body": "BUY MY THINGS"}),
+             "note task": client.patch(f"/addons/b8/notes/{note.json()['id']}", headers=ua, json={"add": {"text": "BUY MY THINGS", "assignee": b}}),
+             "pact title": client.patch(f"/addons/pacts/{pact.json()['id']}", headers=ua, json={"title": "BUY MY THINGS"}),
+             "pact item": client.patch(f"/addons/pacts/{pact.json()['id']}", headers=ua, json={"add": "BUY MY THINGS"}),
+             "trip name": client.patch(f"/addons/b7/trips/{trip.json()['id']}", headers=ua, json={"op": "rename", "title": "BUY MY THINGS"}),
+             "sticker": client.post(f"/conv/{cid}/stickers", headers=ua, json={"text": "BUY MY THINGS", "moji": 1})}
+    assert {k: (r.status_code, r.text[:80]) for k, r in tries.items() if r.status_code != 403} == {}
