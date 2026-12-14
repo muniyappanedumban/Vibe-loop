@@ -5,7 +5,7 @@ import { Linking, Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, Screen, Tag } from '../components/UI';
 import { ApiError, call } from '../lib/api';
-import { t as $t } from '../lib/config';
+import { LANG_NAMES, t as $t } from '../lib/config';
 import { actions, listingsPath, PRICE_WORD, routeLink, withoutStop, withStop, type LrCategory, type LrListing } from './learnRouteModel';
 
 function useGet<T>(path: string | null) {
@@ -43,9 +43,9 @@ function SavedAndRoute({ navigation }: any) {
   useEffect(() => navigation?.addListener?.('focus', () => { saved.load(); plan.load(); }), [navigation, saved.load, plan.load]);
   const link = routeLink(plan.data);
   return <>
-    {saved.data?.items.length ? <Card><Text style={T.h3}>{$t("app.learn.LearnRoute.saved", "Saved")}</Text>
+    {saved.data?.items.length ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>{$t("app.learn.LearnRoute.saved", "Saved")}</Text>
       {saved.data.items.map(l => <Text key={l.id} style={[T.body, { marginTop: S.xs }]} onPress={() => navigation.navigate('LearnRouteDetail', { id: l.id })}>{l.name}</Text>)}</Card> : null}
-    {plan.data?.stops.length ? <Card><Text style={T.h3}>{$t("app.learn.LearnRoute.my_route", "My route")}</Text>
+    {plan.data?.stops.length ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>{$t("app.learn.LearnRoute.my_route", "My route")}</Text>
       {plan.data.stops.map((l, i) => <Text key={l.id} style={[T.body, { marginTop: S.xs }]} onPress={() => navigation.navigate('LearnRouteDetail', { id: l.id })}>{i + 1}. {l.name}</Text>)}
       {link ? <Btn small kind="prism" title={$t("app.learn.LearnRoute.open_route", "Open the route in Maps")} onPress={() => { Linking.openURL(link).catch(() => undefined); }} style={{ marginTop: S.sm }} /> : null}</Card> : null}
   </>;
@@ -62,7 +62,7 @@ export function LearnRouteList({ navigation, route }: any) {
       {(['', 'free', 'paid'] as const).map(p => <Chip key={p || 'all'} label={p ? PRICE_WORD[p] : $t("app.learn.LearnRoute.all", "All")} active={price === p} onPress={() => setPrice(p)} />)}
     </View>
     {r.err ? <Note text={r.err} /> : !r.data ? null : !r.data.items.length ? <Note text={$t("app.learn.LearnRoute.nothing_found", "Nothing found.")} /> :
-      r.data.items.map(l => <Card key={l.id} onPress={() => navigation.navigate('LearnRouteDetail', { id: l.id })}>
+      r.data.items.map(l => <Card key={l.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('LearnRouteDetail', { id: l.id })}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, alignItems: 'center' }}>
           <Text style={[T.h3, { flexShrink: 1 }]}>{l.name}</Text><Tag label={PRICE_WORD[l.price]} />{l.featured ? <Tag label={$t("app.learn.LearnRoute.featured", "Featured")} /> : null}
         </View>
@@ -94,7 +94,7 @@ export function LearnRouteDetail({ route }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}><Tag label={PRICE_WORD[l.price]} />{l.priceText ? <Tag label={l.priceText} /> : null}</View>
       {l.description ? <Text style={[T.body, { marginTop: S.sm }]}>{l.description}</Text> : null}
       {l.address ? <Text style={[T.small, { marginTop: S.sm }]}>{l.address}</Text> : null}
-      {l.languages.length ? <Text style={T.small}>{l.languages.join(' · ')}</Text> : null}
+      {l.languages.length ? <Text style={T.small}>{l.languages.map(x => (LANG_NAMES as Record<string, string>)[x] ?? x).join(' · ')}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
         {actions(l).map(a => <Btn key={a.kind} small kind={a.kind === 'navigate' ? 'prism' : 'ghost'} title={word[a.kind]} onPress={() => { Linking.openURL(a.url).catch(() => a.kind === 'app' && l.open ? Linking.openURL(l.open) : undefined); }} />)}
         <KeepButtons l={l} />

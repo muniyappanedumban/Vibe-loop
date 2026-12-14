@@ -3,7 +3,8 @@
   GET/PUT /me/ads-about     what a person tells us for ads: gender (they may leave it unsaid) and the languages they read. Asked once, adults only,
                             never shown to anybody, deleted with the account, in their own download (export_kv).
 
-Rules: age, gender and areas reach only people known to be 18 or more who switched personalised ads on; a person we know too little about never matches.
+Rules: age and gender reach only people known to be 18 or more who switched personalised ads on; so does a place measured from the phone. A place matched by the PIN code in an adult's own
+profile works like an ad by PIN code: personalised ads are not needed, and count() counts it the same way. A person we know too little about never matches.
 Jobs, property, loan and risky finance ads can't choose age or gender. An ad for women or men never hands the business a named person (a chat, a form, a call, an order). With age or gender an ad needs at least policy shop.minPeople people (never under 1,000).
 A switch that goes OFF refuses new choices; an ad that was approved keeps its limits: it is never shown to more people than was chosen."""
 import datetime as dt

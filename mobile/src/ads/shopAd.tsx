@@ -71,7 +71,7 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
         <Row icon="pin" title={e.at ? e.at.label : $t(K + 'shop_at', 'Where is your shop?')} sub={e.at ? $t(K + 'change', 'Tap to change') : $t(K + 'search', 'Search for the street or town')} onPress={() => setPick(true)} />
         <View style={wrap}>{kmChoices(o.radius).map(k => <Chip key={k} label={`${k} km`} active={e.km === k} onPress={() => set({ km: k })} />)}</View>
         {e.at ? <RadiusMap at={e.at} km={e.km} bg={bg} /> : null}
-        <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'near_sub', 'We know people’s place only to about 1 km, so a small circle is a close guess.')}</Text></>}
+        <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'near_sub', 'We go by the PIN code people put in their profile, so a small circle is a close guess.')}</Text></>}
       <LocationPicker visible={pick} onClose={() => setPick(false)} onPick={p => { if (p && p.lat != null && p.lng != null) set({ at: { lat: p.lat, lng: p.lng, label: p.place } }); else if (p) show($t(K + 'from_list', 'Choose a place from the list, so we know where it is'), 'err'); else set({ at: null }); }} /></Card>
     : step === 2 ? <>
       <Card><Field label={$t(K + 'budget', 'Budget in all (₹)')} value={e.budget} onChangeText={x => set({ budget: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={6} />

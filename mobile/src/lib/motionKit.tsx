@@ -105,10 +105,10 @@ export function RipplePress({ motionKey, onPress, children, style, size = 72 }: 
 }
 
 /** Count-up number (stats, credits balance) — static number when off. */
-export function CountText({ motionKey, value, format = (n: number) => Math.round(n).toLocaleString('en-IN'), style }: { motionKey: string; value: number; format?: (n: number) => string; style?: StyleProp<TextStyle> }) {
+export function CountText({ motionKey, value, format = (n: number) => Math.round(n).toLocaleString('en-IN'), style, fit }: { motionKey: string; value: number; format?: (n: number) => string; style?: StyleProp<TextStyle>; fit?: boolean }) {
   const on = useMotion(motionKey); const v = useRef(new Animated.Value(on ? 0 : value)).current; const [shown, setShown] = React.useState(on ? 0 : value);
   useEffect(() => { if (!on) { setShown(value); return; } const id = v.addListener(({ value: x }) => setShown(x)); Animated.timing(v, { toValue: value, duration: DUR.calm, easing: Easing.out(Easing.cubic), useNativeDriver: false }).start(); return () => v.removeListener(id); }, [on, value]);  // eslint-disable-line react-hooks/exhaustive-deps
-  return <Text style={style} accessibilityLabel={format(value)}>{format(shown)}</Text>;
+  return <Text style={style} {...(fit ? { numberOfLines: 1, adjustsFontSizeToFit: true } : null)} accessibilityLabel={format(value)}>{format(shown)}</Text>;
 }
 
 /** Spinner in a rupee ring (paying). Static ₹ ring when off. */
