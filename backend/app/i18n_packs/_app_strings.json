@@ -7679,6 +7679,7 @@
   "app.screens.ScriptTogether.sub": "Write video scripts with your creator team.",
   "app.screens.ScriptTogether.new": "New script title",
   "app.screens.ScriptTogether.create": "Create",
+  "app.screens.ScriptTogether.none": "None yet. Write a title above and tap Create.",
   "app.screens.ScriptTogether.mine": "My scripts",
   "app.screens.ScriptTogether.shared": "Scripts I help write",
   "app.chat.MoodExtras.failed": "Insights didn’t load. Pull to try again.",

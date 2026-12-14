@@ -26,3 +26,12 @@ def test_hashtags_and_captions(client, riya, admin):
         assert tags[0] == "#chailover" and "#monsoon" not in tags and "#hiddentag" not in tags and "#friendstag" not in tags
         assert "POV: chai time" in r.json()["captions"]
     finally: set_features(client, admin, reelSuggest=False)
+
+def test_the_subject_ends_before_a_joining_word(client, riya, admin):
+    set_features(client, admin, reelSuggest=True)
+    try:
+        r = client.post("/studio/suggest", headers=riya, json={"text": "Monsoon chai with friends in Kochi"}).json()
+        assert "Who else loves Monsoon chai?" in r["captions"] and len(r["hashtags"]) >= 3
+        assert "POV: morning swim" in client.post("/studio/suggest", headers=riya, json={"text": "The morning swim"}).json()["captions"]
+        assert "Made this today" in client.post("/studio/suggest", headers=riya, json={"text": "with and for"}).json()["captions"]
+    finally: set_features(client, admin, reelSuggest=False)
