@@ -204,7 +204,7 @@ def caption_style(u: M.User = Depends(current_user), db: Session = Depends(get_d
     lens = sorted(len(p.text) for p in ps); words = [len(WORD.findall(p.text)) for p in ps]
     return {"drops": len(ps), "medianChars": lens[len(lens) // 2], "avgWords": round(sum(words) / len(words), 1),
             "withEmoji": round(sum(1 for p in ps if EMOJI.search(p.text)) / len(ps), 2), "avgHashtags": round(sum(p.text.count("#") for p in ps) / len(ps), 1),
-            "method": "your last 200 Drops with text"}
+            "method": "your last 200 posts with text"}
 
 
 @router.get("/me/best-times")
@@ -220,7 +220,7 @@ def best_times(u: M.User = Depends(current_user), db: Session = Depends(get_db))
     days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
     ranked = sorted(({"day": days[d], "hour": h, "drops": n, "avgEngagement": round(e / n, 1)} for (d, h), (n, e) in slots.items()), key=lambda x: -x["avgEngagement"])
     return {"drops": len(ps), "timezone": "Asia/Kolkata", "slots": ranked[:5], "method": "reactions + 2×comments per Drop, by IST weekday and hour you posted",
-            "caveat": "Based only on your own past Drops; fewer than 10 Drops in a slot is a weak signal."}
+            "caveat": "Based only on your own past posts; fewer than 10 posts in a slot is a weak signal."}
 
 
 def _toks(t): return {w.lower() for w in WORD.findall(t or "") if len(w) > 2}
@@ -236,7 +236,7 @@ def idea_check(b: dict = Body(...), u: M.User = Depends(current_user), db: Sessi
         if not t: continue
         j = len(q & t) / len(q | t)
         if j >= 0.25: hits.append({"postId": p.id, "similarity": round(j, 2), "text": (p.text or "")[:120], "at": p.at})
-    hits.sort(key=lambda x: -x["similarity"]); out = {"repeats": hits[:5], "method": "shared words with your past Drops (Jaccard ≥ 0.25)"}
+    hits.sort(key=lambda x: -x["similarity"]); out = {"repeats": hits[:5], "method": "shared words with your past posts (Jaccard ≥ 0.25)"}
     if _memory_on(db, u):      # L1651: what you said never to repeat comes back when an idea looks like it
         warn = []
         for m in _kv(db, f"memory:{u.id}", {"items": []}).get("items", []):
@@ -546,7 +546,7 @@ def proven_formats(u: M.User = Depends(current_user), db: Session = Depends(get_
     if not by: return {"formats": [], "proven": []}
     avg = sum(e for _, e in by.values()) / max(1, sum(n for n, _ in by.values()))
     fm = sorted(({"format": k, "drops": n, "avgEngagement": round(e / n, 1)} for k, (n, e) in by.items()), key=lambda x: -x["avgEngagement"])
-    return {"formats": fm, "proven": [f["format"] for f in fm if f["drops"] >= 2 and f["avgEngagement"] >= avg], "rule": "≥ 2 Drops and at or above your average engagement"}
+    return {"formats": fm, "proven": [f["format"] for f in fm if f["drops"] >= 2 and f["avgEngagement"] >= avg], "rule": "≥ 2 posts and at or above your average engagement"}
 
 
 @router.get("/me/calendar")
@@ -576,7 +576,7 @@ def content_gaps(u: M.User = Depends(current_user), db: Session = Depends(get_db
     for p in _my_posts(db, u, 500):
         for t in _tags(p): count[t] = count.get(t, 0) + 1; last[t] = max(last.get(t, 0), p.at)
     gaps = [{"tag": t, "drops": count[t], "daysSince": int((now - last[t]) / DAY)} for t in count if count[t] >= 2 and now - last[t] > 60 * DAY]
-    return {"gaps": sorted(gaps, key=lambda x: -x["drops"])[:10], "rule": "tags you used in ≥ 2 Drops but not in the last 60 days"}
+    return {"gaps": sorted(gaps, key=lambda x: -x["drops"])[:10], "rule": "tags you used in ≥ 2 posts but not in the last 60 days"}
 
 
 @router.get("/me/festival-memory")
@@ -596,7 +596,7 @@ def top_fans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     for uid, n in db.execute(select(M.PostReaction.user_id, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.user_id)).all(): score[uid] = score.get(uid, 0) + n
     for uid, n in db.execute(select(M.Comment.by, func.count()).where(M.Comment.post_id.in_(ids)).group_by(M.Comment.by)).all(): score[uid] = score.get(uid, 0) + 3 * n
     score.pop(u.id, None); top = sorted(score.items(), key=lambda x: -x[1])[:20]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([k for k, _ in top])))} if top else {}
-    return {"items": [{"id": k, "handle": users[k].handle, "name": users[k].name, "strength": v} for k, v in top if not gone_for(u, users.get(k))], "rule": "reactions + 3×comments on your last 200 Drops"}
+    return {"items": [{"id": k, "handle": users[k].handle, "name": users[k].name, "strength": v} for k, v in top if not gone_for(u, users.get(k))], "rule": "reactions + 3×comments on your last 200 posts"}
 
 
 @router.get("/me/collab-memory")
@@ -613,11 +613,11 @@ def next_experiments(u: M.User = Depends(current_user), db: Session = Depends(ge
     g = content_gaps(u, db)["gaps"]
     if g: s.append(f"Come back to #{g[0]['tag']} — you posted it {g[0]['drops']} times, last {g[0]['daysSince']} days ago.")
     bt = best_times(u, db).get("slots") or []
-    if bt: s.append(f"Try posting on {bt[0]['day']} around {bt[0]['hour']:02d}:00 IST, your best slot so far.")
+    if bt and bt[0]['avgEngagement'] > 0: s.append(f"Try posting on {bt[0]['day']} around {bt[0]['hour']:02d}:00 IST, your best slot so far.")
     pf = proven_formats(u, db)
-    if pf["proven"]: s.append(f"Your {pf['proven'][0]} Drops do best; plan the next one in that format.")
-    if not s: s.append("Post a few more Drops — suggestions need some history.")
-    return {"items": s[:3], "method": "plain rules on your own Drops"}
+    if pf["proven"]: s.append(f"Your {pf['proven'][0]} posts do best; plan the next one in that format.")
+    if not s: s.append("Post a few more posts — suggestions need some history.")
+    return {"items": s[:3], "method": "plain rules on your own posts"}
 
 
 # ================= batch 3 =================
@@ -657,7 +657,7 @@ def review_request(pid: str, b: dict = Body(...), u: M.User = Depends(current_us
     _people(db, u.id, rv.id)
     row, items = _items(db, f"rev:{u.id}:{rv.id}")
     if any(x["postId"] == pid and x["status"] == "open" for x in items): raise HTTPException(409, "Already waiting for this reviewer")
-    if sum(x["status"] == "open" for x in items) >= 10: raise HTTPException(429, "This person has 10 of your Drops to look at already")
+    if sum(x["status"] == "open" for x in items) >= 10: raise HTTPException(429, "This person has 10 of your posts to look at already")
     it = {"id": M.nid("rv"), "postId": pid, "author": u.id, "reviewer": rv.id, "note": str(b.get("note", "")).strip()[:500], "status": "open", "reply": "", "at": M.now_ms()}
     row.value = {"items": [*items, it][-50:]}
     for who, side, other in sorted([(u.id, "asked", rv.id), (rv.id, "asks", u.id)]):
@@ -742,7 +742,7 @@ def audience_languages(u: M.User = Depends(current_user), db: Session = Depends(
         overall[k] = overall.get(k, 0) + 1; per.setdefault(by, {}); per[by][k] = per[by].get(k, 0) + 1
     top = sorted(per.items(), key=lambda x: -sum(x[1].values()))[:10]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([k for k, _ in top])))} if top else {}
     return {"overall": overall, "topFans": [{"handle": users[k].handle, "prefers": max(v, key=v.get), "comments": sum(v.values())} for k, v in top if not gone_for(u, users.get(k))],
-            "method": "writing system of their comments on your Drops (hi = Devanagari, ur = Arabic script)"}
+            "method": "writing system of their comments on your posts (hi = Devanagari, ur = Arabic script)"}
 
 
 @router.put("/posts/{pid}/learned-from")
@@ -781,7 +781,7 @@ def cost_per_relationship(month: str, u: M.User = Depends(current_user), db: Ses
     for uid, c in db.execute(select(M.Comment.by, func.count()).where(M.Comment.post_id.in_(ids), M.Comment.at >= a, M.Comment.at < b).group_by(M.Comment.by)).all(): n[uid] = n.get(uid, 0) + c
     n.pop(u.id, None); rel = sum(1 for v in n.values() if v >= 3)
     return {"month": month, "costs": costs, "relationships": rel, "costPerRelationship": round(costs / rel) if rel else None,
-            "rule": "fans with ≥ 3 reactions/comments on your Drops that month; costs are what you logged in Earn → costs (IST month)"}
+            "rule": "fans with ≥ 3 reactions/comments on your posts that month; costs are what you logged in Earn → costs (IST month)"}
 
 
 # PRD-177 soft launch: a public Drop goes to your close circle first and opens to everyone after 1, 6 or 24 hours.
@@ -817,7 +817,7 @@ def softlaunch_loop(stop, every_sec: int = 60):
 def soft_launch(pid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u); p = _own_post(db, u, pid); h = b.get("hours")
     if h not in (1, 6, 24): raise HTTPException(400, "hours: 1, 6 or 24")
-    if p.audience != "public": raise HTTPException(409, "Only public Drops can be soft-launched")
+    if p.audience != "public": raise HTTPException(409, "Only public posts can be soft-launched")
     p.audience = "circle"; at = M.now_ms() + h * 3_600_000
     _put(db, f"soft:{pid}", {"state": "circle", "publicAt": at, "author": u.id}); audit(db, u.handle, "post.softlaunch", f"{pid} {h}h"); db.commit()
     return {"audience": "circle", "publicAt": at}
@@ -846,4 +846,4 @@ def best_openings(u: M.User = Depends(current_user), db: Session = Depends(get_d
     ranked = sorted(ps, key=lambda p: -(rc.get(p.id, 0) + 2 * cc.get(p.id, 0)))[:10]
     return {"items": [{"postId": p.id, "mediaUrl": p.media_url, "opening": {"start": float(((p.edit or {}).get("trimStart") or 0)), "seconds": 3},
                        "hook": (p.text or "").split("\n")[0][:80], "engagement": rc.get(p.id, 0) + 2 * cc.get(p.id, 0)} for p in ranked],
-            "method": "your video Drops by reactions + 2×comments; the window is the first 3 s after your trim"}
+            "method": "your video posts by reactions + 2×comments; the window is the first 3 s after your trim"}
