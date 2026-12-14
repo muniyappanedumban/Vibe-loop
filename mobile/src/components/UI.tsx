@@ -103,9 +103,9 @@ export function Header({ title, sub, right, back = true, onBack }: { /** back to
 }
 
 export function IconBtn({ name, onPress, label, dark, badge, size = 44 }: { name: IconName; onPress?: () => void; label: string; dark?: boolean; badge?: number; size?: number }) {
-  const sz = useBtnSize(size);
+  const sz = useBtnSize(size); const glass = useSkyline('glow')?.glass;   // glass: a frosted circle, not the solid navy of dark
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} new` : label} onPress={onPress} hitSlop={sz < 44 ? (44 - sz) / 2 : undefined} style={({ pressed }) => [{ width: sz, height: sz, borderRadius: sz / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.12)' : C.surface, borderWidth: dark ? 0 : 1, borderColor: C.line, opacity: pressed ? 0.7 : 1 }]}>
+    <Pressable accessibilityRole="button" accessibilityLabel={badge ? `${label}, ${badge} new` : label} onPress={onPress} hitSlop={sz < 44 ? (44 - sz) / 2 : undefined} style={({ pressed }) => [{ width: sz, height: sz, borderRadius: sz / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: dark ? 'rgba(255,255,255,0.12)' : glass ? glass.fill : C.surface, borderWidth: dark ? 0 : 1, borderColor: glass ? glass.line : C.line, opacity: pressed ? 0.7 : 1 }]}>
       <Icon name={name} size={20} color={dark ? '#fff' : C.ink} />
       {badge ? <View style={st.badge}><Text maxFontSizeMultiplier={1.4} style={{ color: inkOn(C.pink), fontSize: 10, fontWeight: '700' }}>{badge}</Text></View> : null}
     </Pressable>
