@@ -13,7 +13,7 @@ const openLegal = (d: 'terms' | 'privacy') => { try { require('../lib/consents')
 
 /** Quiet two-line credit. `dark` for use on dark backgrounds (splash / onboarding). */
 export function MadeBy({ dark, style, align = 'center' }: { dark?: boolean; style?: ViewStyle; align?: 'center' | 'left' }) {
-  const c = dark || isDark() ? 'rgba(255,255,255,0.55)' : 'rgba(14,24,56,0.45)';
+  const c = dark || isDark() ? 'rgba(255,255,255,0.7)' : 'rgba(14,24,56,0.68)';
   return (
     <View style={[{ alignItems: align === 'center' ? 'center' : 'flex-start', gap: 2, paddingVertical: 12 }, style]} accessible accessibilityLabel={`${MADE_BY.product}. ${MADE_BY.crafted}.`}>
       <Text style={{ color: c, fontSize: 12, fontWeight: '600' }}>{MADE_BY.product}</Text>
