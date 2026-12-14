@@ -29,11 +29,11 @@ from .enterprise import Ctx, company, note_act, on
 from .enterprise_admin import staff
 from .enterprise_models import EntCompany
 from .kvutil import kv_lock, kv_ms
-from .perms import is_staff
+from .perms import is_staff, perm
 from .security import audit, current_user
 from .stepup import require_step_up
 
-router = APIRouter()
+router = APIRouter(); MKT = perm("marketing")      # named here so the static guard check sees it (test_staff_access)
 # Every address is named: a page added later stays closed until somebody decides. Left out on purpose, because they are the person's own or act in their name: lead forms, chats with
 # leads, invitations, Glow settings, studio drafts, opening another business, changing this sign-in, "sign out everywhere".
 OPEN = {tuple(x.split(" ")) for x in """
@@ -284,13 +284,13 @@ def _staff_on(db: Session) -> None:
     if not feature_on(db): raise HTTPException(404, "Company sign-in is switched off")
 
 @router.get("/admin/ent/sso")
-def staff_list(a: M.User = Depends(staff), db: Session = Depends(get_db)):
+def staff_list(a: M.User = Depends(staff), _: M.User = Depends(MKT), db: Session = Depends(get_db)):
     _staff_on(db); rows = [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key != SITE))]
     names = dict(db.execute(select(A.Advertiser.id, A.Advertiser.business_name).where(A.Advertiser.id.in_([r.key for r in rows]))).all()) if rows else {}
     return {"returnUrl": _site(db), "items": [{"companyId": r.key, "name": names.get(r.key, r.key), **{k: r.value.get(k) for k in ("issuer", "domains", "status", "note", "at")}} for r in sorted(rows, key=lambda r: (r.value.get("status") != "waiting", -(r.value.get("at") or 0)))]}
 
 @router.put("/admin/ent/sso/site")
-def staff_site(b: SiteIn, a: M.User = Depends(staff), db: Session = Depends(get_db)):
+def staff_site(b: SiteIn, a: M.User = Depends(staff), _: M.User = Depends(MKT), db: Session = Depends(get_db)):
     """The page of the Ads website that people come back to. Each company enters this address in its own system."""
     _staff_on(db); v = _https(b.returnUrl, "Address of the Ads website", deep=False)
     if v and not v.startswith("https://") and not (v.startswith(("http://127.0.0.1:", "http://localhost:")) and _local()): raise HTTPException(400, "Use an https address")
@@ -301,7 +301,7 @@ def _local() -> bool:
     return not IS_PROD
 
 @router.post("/admin/ent/sso/{cid}/{what}")
-def staff_decide(cid: str, what: Literal["approve", "refuse", "stop"], b: WhyIn, a: M.User = Depends(staff), db: Session = Depends(get_db)):
+def staff_decide(cid: str, what: Literal["approve", "refuse", "stop"], b: WhyIn, a: M.User = Depends(staff), _: M.User = Depends(MKT), db: Session = Depends(get_db)):
     _staff_on(db); kv_lock(db, NS, SITE, {}); r = db.get(M.KV, (NS, cid[:40]), with_for_update=True)
     if not r or cid == SITE: raise HTTPException(404, "No such setup")
     v = dict(r.value); want = {"approve": ("waiting", "refused", "stopped"), "refuse": ("waiting",), "stop": ("on",)}[what]

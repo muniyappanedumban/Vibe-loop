@@ -6,10 +6,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
-from .maker import WRITE, _need, status
+from .maker import _need, status
+from .perms import perm
 from .security import audit, current_user
 
 router = APIRouter(tags=["maker"])
+WRITE = perm("config")      # named here so the static guard check sees it (test_staff_access)
 THEMES = {"comic": "Comic", "sketchbook": "Sketchbook", "sketch": "Pencil sketch", "coloursketch": "Colour sketch", "paint": "Painting", "film": "Film still", "quote": "Quote", "poster": "Poster",
           "festival": "Festival card", "birthday": "Birthday card", "photo": "Photo with words"}      # the app draws these (mobile lib/photoLooks.ts); a test checks both lists match
 
