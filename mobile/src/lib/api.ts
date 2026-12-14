@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { readBody } from './bodyRead';
 import { dropShared } from './sharedGet';
 import { plainError } from './plainError';
 const plainNames = (s: string): string => { try { return require('./config').plain(s); } catch { return s; } };   // config.ts imports this file, so it is asked for only when needed
@@ -147,7 +148,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
   try {
     const r = await fetch(apiUrl + path, { method, signal: ctl.signal, headers: { ...(extra ?? {}), 'content-type': 'application/json', 'x-app-version': APP_VERSION, ...(Platform.OS !== 'web' ? { 'x-platform': Platform.OS } : {}), 'x-device-id': DEVICE_ID || (await loadDeviceId()), 'x-device-name': DEVICE_NAME, ...(stepUp ? { 'x-step-up': stepUp } : {}), ...(unlock ? { 'x-private-unlock': unlock } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
     try { require('../components/SystemStates').reportLatency(Date.now() - t0); } catch {}
-    const data = await r.json().catch(() => ({}));
+    const data = await readBody(r, method);
     if (r.ok && renewsSession(method, path)) await keepRenewed({ has: id => useSession.getState().accounts.some(a => a.id === id), active: () => useSession.getState().activeId, set: secure.set, use: t => useSession.setState({ token: t }) }, callerId, data);
     if (gone()) throw changed();
     if (r.ok) try { noteViews(data, callerId); } catch { /* never in the way of the answer */ }
