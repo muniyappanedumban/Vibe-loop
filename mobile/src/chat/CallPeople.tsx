@@ -29,15 +29,16 @@ export function CallPeople({ seats, waiting, away, host, locked, rooms, onAdd, o
   onAdd: () => void; onLetIn: (id: string) => void; onRing: (id: string) => Promise<unknown>; onMuteAll: () => void; onLock: () => void; onClose: () => void }) {
   const [rung, setRung] = useState<Record<string, string>>({});
   const ring = (id: string) => onRing(id).then((r: any) => setRung(x => ({ ...x, [id]: r?.asked ? $t('app.chat.CallPeople.asked', 'Has to join the group first') : $t('app.chat.CallPeople.ringing', 'Ringing') }))).catch(e => setRung(x => ({ ...x, [id]: e?.message ?? '' })));
-  return <Sheet title={`${seats.length} ${$t('app.chat.CallPeople.on_call', 'on this call')}`} onClose={onClose} right={<IconBtn icon="plus" label={$t('app.chat.CallPeople.add', 'Add a person')} onPress={onAdd} />}>
+  return <Sheet title={`${seats.length} ${$t('app.chat.CallPeople.on_call', 'on this call')}`} onClose={onClose} right={locked ? undefined : <IconBtn icon="plus" label={$t('app.chat.CallPeople.add', 'Add a person')} onPress={onAdd} />}>
     <ScrollView style={{ maxHeight: 330 }}>
       {waiting.length ? <Text style={st.head}>{$t('app.chat.CallPeople.waiting', 'Waiting to join')}</Text> : null}
       {waiting.map(w => <View key={w.id} style={st.row}><CAvatar name={w.name} h={190} size={40} /><Text numberOfLines={1} style={st.name}>{w.name}</Text><Small main title={$t('app.chat.CallPeople.let_in', 'Let in')} onPress={() => onLetIn(w.id)} /></View>)}
       {seats.map(x => <View key={x.id} style={st.row} accessible accessibilityLabel={`${x.name}, ${x.note}${x.muted ? `, ${$t('app.chat.CallPeople.mic_off', 'microphone off')}` : ''}`}><CAvatar name={x.name} h={x.hue ?? 190} size={40} />
         <View style={{ flex: 1 }}><Text numberOfLines={1} style={st.name}>{x.name}</Text><Text style={st.note}>{x.note}</Text></View>
         {x.video ? <ChatIcon name="video" size={20} color={x.camOff ? 'rgba(255,255,255,.35)' : '#fff'} /> : null}<ChatIcon name={x.muted ? 'mute' : 'mic'} size={20} color="#fff" /></View>)}
+      {locked ? <Text style={[st.note, { marginTop: 8 }]}>{$t('app.chat.CallPeople.is_locked', 'This call is locked. Nobody else can join.')}</Text> : null}
       {away.length ? <Text style={st.head}>{$t('app.chat.CallPeople.away', 'Not on the call')}</Text> : null}
-      {away.map(a => <View key={a.id} style={st.row}><CAvatar name={a.name} h={a.hue ?? 190} size={40} /><View style={{ flex: 1 }}><Text numberOfLines={1} style={st.name}>{a.name}</Text>{rung[a.id] ? <Text style={st.note} accessibilityLiveRegion="polite">{rung[a.id]}</Text> : null}</View><Small title={$t('app.chat.CallPeople.ring', 'Ring')} onPress={() => { ring(a.id); }} /></View>)}
+      {away.map(a => <View key={a.id} style={st.row}><CAvatar name={a.name} h={a.hue ?? 190} size={40} /><View style={{ flex: 1 }}><Text numberOfLines={1} style={st.name}>{a.name}</Text>{rung[a.id] ? <Text style={st.note} accessibilityLiveRegion="polite">{rung[a.id]}</Text> : null}</View>{locked ? null : <Small title={$t('app.chat.CallPeople.ring', 'Ring')} onPress={() => { ring(a.id); }} />}</View>)}
     </ScrollView>
     {host && rooms ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><Small title={$t('app.chat.CallPeople.mute_all', 'Mute all')} onPress={onMuteAll} /><Small main={locked} title={locked ? $t('app.chat.CallPeople.unlock', 'Unlock the call') : $t('app.chat.CallPeople.lock', 'Lock the call')} onPress={onLock} /></View> : null}
   </Sheet>;

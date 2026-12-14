@@ -12,7 +12,7 @@ import { useChat, Conv, Msg } from './useChat';
 import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
 import { Ev } from '../lib/motionEvent';
-import { When, soon } from '../screens/MyPlans';
+import { When } from '../screens/MyPlans';
 
 type Plan = { type: 'callPlan'; media: 'audio' | 'video'; startsAt: number; title: string; remindMin: number; status: 'planned' | 'cancelled'; repeat?: 'weekly' };
 const MIN = 60_000; export const JOIN_BEFORE = 5 * MIN; export const JOIN_FOR = 60 * MIN;
@@ -39,8 +39,28 @@ export function CallPlanCard({ msg, me }: { msg: Msg; me: boolean }) {
         : over ? <Text style={{ color: ink, opacity: 0.8 }}>{$t('app.chat.CallPlan.over', 'This call time has passed')}</Text>
         : open ? <Ev motionKey="hush.call_plan_join" kind="pop"><CBtn small icon={p.media === 'video' ? 'video' : 'phone'} title={$t('app.chat.CallPlan.join', 'Join')} onPress={join} /></Ev>
         : <Text style={{ color: ink, opacity: 0.8 }}>{$t('app.chat.CallPlan.opens', 'Join opens 5 minutes before')}</Text>}
-      {me && on && p.status === 'planned' && !over ? <CBtn small kind="ghost" disabled={busy} title={$t('app.chat.CallPlan.cancel', 'Cancel this call')} onPress={cancel} /> : null}
+      {me && on && p.status === 'planned' && !over ? <CBtn small kind="ink" disabled={busy} title={$t('app.chat.CallPlan.cancel', 'Cancel this call')} onPress={cancel} /> : null}
     </View></Ev>);
+}
+
+const DAY = 86_400_000, HALF = [[10, 0], [18, 30], [20, 0]] as const;
+const on = (day: number, h: number, m: number) => { const d = new Date(Date.now() + day * DAY); d.setHours(h, m, 0, 0); return d.getTime(); };
+/** 6:30 in the evening: today while it is still to come, else tomorrow. */
+const evening = () => on(on(0, 18, 30) > Date.now() + 5 * MIN ? 0 : 1, 18, 30);
+/** The next days and the usual times to tap; "Other" opens the date and time to type. */
+function DayTime({ at, setAt }: { at: number | undefined; setAt: (v: number | undefined) => void }) {
+  const [other, setOther] = useState(false); const d = new Date(at ?? evening()); const day = [0, 1, 2, 3].find(n => new Date(Date.now() + n * DAY).toDateString() === d.toDateString());
+  const row = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8 };
+  if (other) return <><When future from={at ?? evening()} onChange={setAt} /><View style={row}><CChip label={$t('app.chat.CallPlan.quick', 'Show the usual times')} onPress={() => { setOther(false); setAt(evening()); }} /></View></>;
+  const times = HALF.filter(([h, m]) => on(day ?? 0, h, m) > Date.now() + MIN);
+  return <>
+    <Text style={{ color: CC.inkSoft }}>{$t('app.chat.CallPlan.day', 'Day')}</Text>
+    <View style={row}>{[0, 1, 2, 3].filter(n => HALF.some(([h, m]) => on(n, h, m) > Date.now() + MIN)).map(n => <CChip key={n} active={n === day} label={n === 0 ? $t('app.chat.CallPlan.today', 'Today') : new Date(Date.now() + n * DAY).toLocaleDateString([], { weekday: 'short', day: 'numeric' })}
+      onPress={() => { const same = on(n, d.getHours(), d.getMinutes()); const first = HALF.find(([h, m]) => on(n, h, m) > Date.now() + MIN)!; setAt(same > Date.now() + MIN ? same : on(n, first[0], first[1])); }} />)}
+      <CChip label={$t('app.chat.CallPlan.more_days', 'More')} onPress={() => setOther(true)} /></View>
+    <Text style={{ color: CC.inkSoft }}>{$t('app.chat.CallPlan.time', 'Time')}</Text>
+    <View style={row}>{times.map(([h, m]) => <CChip key={h} active={d.getHours() === h && d.getMinutes() === m} label={new Date(on(0, h, m)).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })} onPress={() => setAt(on(day ?? 0, h, m))} />)}
+      <CChip label={$t('app.chat.CallPlan.other', 'Other')} onPress={() => setOther(true)} /></View></>;
 }
 
 const REMIND = [0, 5, 10, 15, 30, 60] as const;
@@ -48,7 +68,7 @@ const REMIND = [0, 5, 10, 15, 30, 60] as const;
 // A hidden chat isn't listed; one opened from its own page is already behind the PIN.
 function CallPlanNewScreen({ navigation, route }: any) {
   const on = useOn(); const shown = useShown(); const convs = useChat(s => s.convs).filter((c: Conv) => !c.request && (shown(c.id) || c.id === route?.params?.convId)); const { toast, show } = useCToast();
-  const [cid, setCid] = useState<string | null>(route?.params?.convId ?? null); const [media, setMedia] = useState<'audio' | 'video'>('audio'); const [at, setAt] = useState<number | undefined>(soon());
+  const [cid, setCid] = useState<string | null>(route?.params?.convId ?? null); const [media, setMedia] = useState<'audio' | 'video'>('audio'); const [at, setAt] = useState<number | undefined>(evening);
   const [title, setTitle] = useState(''); const [remind, setRemind] = useState<number>(10); const [busy, setBusy] = useState(false); const [mine, setMine] = useState(true); const [weekly, setWeekly] = useState(false);
   useEffect(() => { if (on) call<{ on: boolean }>('GET', '/me/call-plans').then(r => setMine(r.on)).catch(() => {}); }, [on]);
   if (!on) return <CScreen><CHeader title={$t('app.chat.CallPlan.title', 'Plan a call')} /><Text style={{ color: CC.inkSoft }}>{$t('app.chat.CallPlan.off', 'Planned calls are not available right now.')}</Text></CScreen>;
@@ -71,7 +91,7 @@ function CallPlanNewScreen({ navigation, route }: any) {
       </CCard>
       {c ? <CCard style={{ gap: 10 }}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><CChip icon="phone" label={$t('app.chat.CallPlan.voice', 'Voice call')} active={media === 'audio'} onPress={() => setMedia('audio')} /><CChip icon="video" label={$t('app.chat.CallPlan.video', 'Video call')} active={media === 'video'} onPress={() => setMedia('video')} /></View>
-        <When future from={at ?? soon()} onChange={setAt} />
+        <DayTime at={at} setAt={setAt} />
         <CInput label={$t('app.chat.CallPlan.name', 'What it is about (optional)')} value={title} onChangeText={setTitle} maxLength={80} />
         <Text style={{ color: CC.inkSoft }}>{$t('app.chat.CallPlan.remind', 'Remind everyone')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{REMIND.map(m => <CChip key={m} label={m ? `${m} ${$t('app.chat.CallPlan.min', 'min before')}` : $t('app.chat.CallPlan.none', 'No reminder')} active={remind === m} onPress={() => setRemind(m)} />)}</View>

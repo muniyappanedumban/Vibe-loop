@@ -107,6 +107,10 @@ def _adds(db: Session, u: M.User) -> None:
     from .realtime import feature
     if not on(db, u, "callAddPeople") or feature(db, u, "groupCalls") is not True: raise HTTPException(404, "Not found")
 
+def _in_call(db: Session, conv_id: str) -> bool:
+    from .models_group_calls import GroupCall
+    return db.scalar(select(GroupCall.id).where(GroupCall.conv_id == conv_id, GroupCall.ended_at.is_(None)).limit(1)) is not None
+
 @router.post("/calls/{cid}/add")
 def add_person(cid: str, b: WhoIn, u: M.User = Depends(write_limit("conv_create")), db: Session = Depends(get_db)):
     """The group call is made here with both of them in it, so neither can end up outside; the 1:1 call ends without a missed call."""
@@ -114,15 +118,19 @@ def add_person(cid: str, b: WhoIn, u: M.User = Depends(write_limit("conv_create"
     from .group_calls import _seen_by, ring
     from .models_group_calls import GroupCall
     from .realtime import feature, publish
-    from .routes_chat import ConvIn, create_conv, my_state
+    from .routes_chat import ConvIn, create_conv, mine, my_state
     from .v2common import are_friends
     _adds(db, u); c = db.get(M.Call, cid[:40])
     if not c or u.id not in (c.caller_id, c.callee_id) or c.status != "answered": raise HTTPException(404, "Not found")
     peer = db.get(M.User, c.callee_id if u.id == c.caller_id else c.caller_id); new = db.get(M.User, b.id[:40])
     if not new or new.suspended or new.id in (u.id, peer.id) or not are_friends(db, u.id, new.id): raise HTTPException(400, "You can add your friends")
     if any(feature(db, x, "groupCalls") is not True or feature(db, x, "calls") is False for x in (peer, new)): raise HTTPException(409, "One of you can't use group calls yet")
-    conv = create_conv(ConvIn(members=[peer.id, new.id], title=f"Call: {', '.join(x.name.split()[0] for x in (u, peer, new))}"[:80]), u, db); g = db.get(M.Conv, conv["id"])
-    if not move(db, c, "answered", "ended"): db.delete(g); db.commit(); raise HTTPException(409, "This call has ended")
+    three = {u.id, peer.id, new.id}; g = next((x for x in db.scalars(select(M.Conv).where(mine(db, u), M.Conv.group.is_(True), M.Conv.title.like("Call: %")).order_by(M.Conv.at.desc()).limit(50))
+                                               if set(x.members or []) == three and not _in_call(db, x.id)), None); made = g is None      # the same three again: the same group, not one more for each call
+    if made: g = db.get(M.Conv, create_conv(ConvIn(members=[peer.id, new.id], title=f"Call: {', '.join(x.name.split()[0] for x in (u, peer, new))}"[:80]), u, db)["id"])
+    if not move(db, c, "answered", "ended"):
+        if made: db.delete(g); db.commit()
+        raise HTTPException(409, "This call has ended")
     now = M.now_ms(); gc = GroupCall(conv_id=g.id, started_by=u.id, media=c.media, participants=[{"id": x, "joinedAt": now, "leftAt": None} for x in (u.id, peer.id)]); db.add(gc); db.commit()
     asked = bool(my_state(g, new.id).get("request")); out = {"callId": gc.id, "convId": g.id, "title": g.title, "media": gc.media}
     publish([u.id, peer.id], {"type": "call.grow", "from": c.id, **out, "by": u.id, "added": new.name})
@@ -132,6 +140,7 @@ def add_person(cid: str, b: WhoIn, u: M.User = Depends(write_limit("conv_create"
 
 @router.post("/calls/group/{cid}/ring")
 def ring_person(cid: str, b: WhoIn, u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
+    from .group_call_rooms import state
     from .group_calls import _live, _seen_by, ring
     from .models_group_calls import GroupCall
     from .ratelimit import limiter
@@ -140,6 +149,7 @@ def ring_person(cid: str, b: WhoIn, u: M.User = Depends(write_limit("trust_write
     if not conv or u.id not in (conv.members or []) or u.id not in (ids := [p["id"] for p in _live(c)]): raise HTTPException(404, "Not found")
     if b.id not in conv.members: raise HTTPException(400, "Add them to the group first")
     if b.id in ids: raise HTTPException(409, "They are on the call already")
+    if state(db, c.id)["locked"]: raise HTTPException(409, "This call is locked. Unlock it first.")
     if my_state(conv, b.id).get("request"): return {"ok": True, "asked": True}      # they have not said yes to this group yet: nothing rings
     if limiter.hit(f"callring:{c.id}:{b.id}", 3, 600): raise HTTPException(429, "You rang them a few times already. Try again later.")
     ring(db, c, conv, u, _seen_by(db, u.id, [b.id])); db.commit(); return {"ok": True, "asked": False}

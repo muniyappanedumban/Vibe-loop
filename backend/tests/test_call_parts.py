@@ -86,8 +86,11 @@ def test_a_third_person_comes_into_the_call(client, riya, admin):
         ws.send_json({"type": "call.group.join", "callId": g["callId"]}); assert {p["id"] for p in recv_until(ws, "call.group.state")["participants"]} == {"usr_riya", "u1"}
         base = f"/calls/group/{g['callId']}"; assert client.put(f"{base}/lock", headers=a1, json={"on": True}).status_code == 403 and client.put(f"{base}/lock", headers=riya, json={"on": True}).json()["locked"] is True
         zws.send_json({"type": "call.group.join", "callId": g["callId"]}); assert recv_until(zws, "error")["code"] == "locked"
+        assert client.post(f"{base}/ring", headers=riya, json={"id": "u4"}).status_code == 409      # locked: nobody is rung into a call they can't join
         client.put(f"{base}/lock", headers=riya, json={"on": False}); assert client.post(f"{base}/ring", headers=riya, json={"id": "u4"}).json() == {"ok": True, "asked": False}; recv_until(zws, "call.group.ring")
         assert client.post(f"{base}/ring", headers=riya, json={"id": "u1"}).status_code == 409 and client.post(f"{base}/ring", headers=riya, json={"id": "u6"}).status_code == 400
         zws.send_json({"type": "call.group.join", "callId": g["callId"]}); recv_until(zws, "call.group.state")
         assert client.post(f"{base}/mute-all", headers=riya).json()["people"] == 2; recv_until(ws, "call.group.mute"); recv_until(zws, "call.group.mute")
         for w in (rws, ws, zws): w.send_json({"type": "call.group.leave", "callId": g["callId"]})
+        _ring(rws, ws, "cp_add2"); ws.send_json({"type": "call.answer", "callId": "cp_add2", "sdp": "a"}); recv_until(rws, "call.answer")
+        again = client.post("/calls/cp_add2/add", headers=riya, json={"id": "u4"}).json(); assert again["convId"] == g["convId"] and again["callId"] != g["callId"]      # the same three: the same group

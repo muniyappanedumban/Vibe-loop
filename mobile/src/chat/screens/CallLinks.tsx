@@ -25,7 +25,7 @@ export function CallLinks() {
   const load = () => call<{ items: any[] }>('GET', '/calls/links').then(r => { setRows(r.items); setErr(null); }).catch(e => setErr(off(e)));
   usePulled(() => load());
   useEffect(() => { load(); }, []);
-  const make = () => call<any>('POST', '/calls/links', { media, hours, uses }).then(r => { load(); setMade(r); setSent({}); setTo(false); }).catch(e => show(off(e), true));
+  const make = () => call<any>('POST', '/calls/links', { media, hours, uses }).then(r => { load(); setMade({ ...r, url: String(r.url).replace(/^vibeloop:/, 'loopvib:') }); setSent({}); setTo(false); }).catch(e => show(off(e), true));
   const words = (url: string) => `${$t('app.chat.screens.CallLinks.call_me', 'Call me on LoopVib Hush:')} ${url}`;
   const copy = () => made && Clipboard.setStringAsync(made.url).then(() => show($t('app.chat.screens.CallLinks.copied', 'Link copied'))).catch(() => show($t('app.chat.screens.CallLinks.not_copied', 'Could not copy the link'), true));
   const give = (id: string) => { if (!made || sent[id]) return; setSent(s => ({ ...s, [id]: 'busy' })); sayTo(id, words(made.url)).then(() => setSent(s => ({ ...s, [id]: 'ok' }))).catch(e => { setSent(({ [id]: _, ...s }) => s); show(e?.message ?? '', true); }); };
