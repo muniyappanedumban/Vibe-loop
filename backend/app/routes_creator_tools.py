@@ -616,7 +616,7 @@ def next_experiments(u: M.User = Depends(current_user), db: Session = Depends(ge
     if bt and bt[0]['avgEngagement'] > 0: s.append(f"Try posting on {bt[0]['day']} around {bt[0]['hour']:02d}:00 IST, your best slot so far.")
     pf = proven_formats(u, db)
     if pf["proven"]: s.append(f"Your {pf['proven'][0]} posts do best; plan the next one in that format.")
-    if not s: s.append("Post a few more posts — suggestions need some history.")
+    if not s: s.append("Post a little more first. Suggestions need some history.")
     return {"items": s[:3], "method": "plain rules on your own posts"}
 
 
