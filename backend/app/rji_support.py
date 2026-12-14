@@ -106,7 +106,7 @@ def ticket(b: TicketIn, req: Request, u: M.User = Depends(current_user), db: Ses
     from .support_desk import NewIn, create
     if not config(db)["autoTicket"]: raise HTTPException(403, "Tickets through RAJI are off; use the contact lines")
     gate(db, u, "support", risk="low")
-    t = create(NewIn(module=b.module, category=b.category, subject=b.subject, details=f"[asked RAJI first] {b.details}"), req, u, db)
+    t = create(NewIn(module=b.module, category=b.category, subject=b.subject, details=f"[asked RAJI first] {b.details}"[:2000]), req, u, db)
     audit(db, u.handle, "rji.support.ticket", t.get("ticket") or t.get("id") or ""); db.commit(); return t
 
 @router.get("/rji/support/account")
