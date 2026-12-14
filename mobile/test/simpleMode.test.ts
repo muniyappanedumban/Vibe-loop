@@ -75,3 +75,4 @@ test('glass: the Hush header card is frosted and the strip behind the clock fade
   assert.match(veil, /if \(!sky\?\.glass\) return <View/); assert.match(veil, /bg \+ '00'/);
   for (const f of ['../src/components/UI.tsx', '../src/chat/ui.tsx']) assert.match(readFileSync(new URL(f, import.meta.url), 'utf8'), /<StatusVeil top=\{ins\.top\}/);
 });
+test('Messages on Glow loads the chats itself: Hush may never have been open', () => { assert.match(src('src/chat/screens/ChatListSimple.tsx'), /export function GlowMessages[\s\S]{0,400}chat\.refreshConvs\(\)[\s\S]{0,60}chat\.ensure\(\)/); });

@@ -22,7 +22,9 @@ from .feature_registry import META
 BASE["features"].setdefault("reelSuggest", False); META["reelSuggest"] = ("glow", "vibeloop9", "utility", [])
 router = APIRouter()
 TAG = re.compile(r"#([\w]{2,30})"); WORD = re.compile(r"[\w]{3,30}")
+JOIN = set("with and for the from into about this that when while where are was were has have had but our your their his her its you they she near after before during today".split())      # words that can't end (or be) a subject
 STARTERS = ["{t} vibes only", "POV: {t}", "A little bit of {t} today", "{t}, but make it reel", "Who else loves {t}?"]
+PLAIN = ["Made this today", "One for the memories", "Who else feels this?"]      # nothing written yet
 
 
 class SuggestIn(BaseModel):
@@ -51,5 +53,11 @@ def suggest(b: SuggestIn, u: M.User = Depends(current_user), db: Session = Depen
     ok = lambda x: x not in have and not any(w in x for w in bad)  # noqa: E731
     out = [x for x, _ in near.most_common(30) if ok(x)][:8]
     out += [x for x, _ in all_.most_common(30) if ok(x) and x not in out][:8 - len(out)]
-    topic = " ".join(WORD.findall(TAG.sub(" ", b.text))[:3]) or b.interest or "today"
-    return {"hashtags": ["#" + x for x in out], "captions": [s.format(t=topic) for s in STARTERS]}
+    said = WORD.findall(TAG.sub(" ", b.text)); i = next((k for k, w in enumerate(said) if w.lower() not in JOIN), 0)      # "Monsoon chai with friends" is about "Monsoon chai"
+    head = []
+    for w in said[i:i + 3]:
+        if w.lower() in JOIN: break
+        head.append(w)
+    topic = " ".join(head) or b.interest
+    if head: out += [x for x in dict.fromkeys(("".join(head).lower()[:30], *(w.lower() for w in head))) if ok(x) and x not in out][:max(0, 3 - len(out))]      # few posts with tags yet: the person's own words
+    return {"hashtags": ["#" + x for x in out], "captions": [s.format(t=topic) for s in STARTERS] if topic else PLAIN}

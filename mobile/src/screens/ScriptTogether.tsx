@@ -52,7 +52,7 @@ export function ScriptTogether() {
       <Field label={$t('app.screens.ScriptTogether.new', 'New script title')} value={title} onChangeText={setTitle} />
       <Btn small title={$t('app.screens.ScriptTogether.create', 'Create')} disabled={busy || !title.trim()} onPress={create} />
     </Card>
-    <Card><Text style={T.h3}>{$t('app.screens.ScriptTogether.mine', 'My scripts')}</Text>{list?.mine.map(row)}</Card>
+    <Card><Text style={T.h3}>{$t('app.screens.ScriptTogether.mine', 'My scripts')}</Text>{list && !list.mine.length ? <Text style={T.small}>{$t('app.screens.ScriptTogether.none', 'None yet. Write a title above and tap Create.')}</Text> : list?.mine.map(row)}</Card>
     {list?.shared.length ? <Card><Text style={T.h3}>{$t('app.screens.ScriptTogether.shared', 'Scripts I help write')}</Text>{list.shared.map(row)}</Card> : null}
     {msg ? <Text style={T.small}>{msg}</Text> : null}
   </Screen>;

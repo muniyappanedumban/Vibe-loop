@@ -155,6 +155,8 @@ const FOLDER: Record<string, () => string> = { friends: () => $t(K + 'friends', 
 /** Glow's own Messages (features.glowMessages, OFF): only chats started on Glow. */
 export function GlowMessages({ navigation }: any) {
   const on = useConfig(s => (s.cfg.features as any)?.glowMessages === true);
+  // Hush's tabs load and refresh the chats; opened from Glow before Hush was ever open, nobody else would
+  useEffect(() => { if (!on) return; if (useChat.getState().ready) chat.refreshConvs().catch(() => {}); else chat.ensure(); }, [on]);
   if (!on) return <CScreen><CHeader title={$t(K + 'messages', 'Messages')} /><Text style={ct.small}>{$t(K + 'glow_off', 'Glow messages are switched off right now.')}</Text></CScreen>;
   return <ChatListSimple navigation={navigation} side="glow" />;
 }
