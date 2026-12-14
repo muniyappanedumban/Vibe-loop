@@ -1,6 +1,7 @@
 // My Day reminders ring from this phone; nothing is sent. The notice never says what a medicine, visit or own reminder is about: a locked screen can be read by others.
 // The list lives in the sealed phone store (myDayStore). Set again after every change, at start and when an account enters; taken away when it leaves, when the admin
 // switches them off, and when the health data is deleted (the store says so through onMyDay).
+import { permitted } from './pushTry';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { onForgetAccount, useSession } from './api';
@@ -48,4 +49,4 @@ export function startMyDayReminders(): () => void {
 }
 onLeave(gone); onForgetAccount(gone);
 /** May this phone show reminders? Asked when the first one is added. */
-export const mayRing = async (): Promise<boolean> => Platform.OS !== 'web' && (await Notifications.requestPermissionsAsync().catch(() => null))?.granted === true;
+export const mayRing = async (): Promise<boolean> => Platform.OS !== 'web' && (await permitted(Notifications).catch(() => false));

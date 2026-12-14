@@ -330,6 +330,7 @@
   "app.components.WorldWindow.nothing": "Nothing popular there in the last two days.",
   "app.components.WorldWindow.pick": "Pick a state to see what people there are watching.",
   "app.components.WorldWindow.title": "WORLD WINDOW · WHAT OTHER STATES ARE WATCHING",
+  "app.lib.media.photo_not_opened": "This photo is too big or damaged, so it can’t be opened on this phone. Try a smaller one.",
   "app.screens.Extras.vibe_pulse": "VibePulse",
   "app.screens.Extras.vibe_pulse_sub": "Your week: what you made, replies, time, focus",
   "app.screens.GlowCreator.cleared": "Cleared",
