@@ -80,14 +80,15 @@ export function QuickReply({ who, callId, open, setOpen, onDone, onChat }: { who
     <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, flexWrap: 'wrap' }}>{chip('reply', $t('app.chat.CallParts.message', 'Message'), 'say')}{chip('bell', $t('app.chat.CallParts.remind', 'Remind me'), 'remind')}</View></View>;
 }
 
+let lastDrag = 0;      // letting go after a drag is not a tap (a browser sends a click then too)
 /** Something small that can be put anywhere on the screen by hand (screens 4 and 30). A tap still reaches what is inside. */
-export function DragBox({ w, h, label, children, onTap, start }: { w: number; h: number; label: string; children: React.ReactNode; onTap?: () => void; start?: 'left' | 'right' }) {
-  const { width, height } = useWindowDimensions(); const at = useRef(inside(start === 'left' ? 0 : width, 70, w, h, width, height)); const pos = useRef(new Animated.ValueXY(at.current)).current;
+export function DragBox({ w, h, label, children, onTap, y = 70 }: { w: number; h: number; label: string; children: React.ReactNode; onTap?: () => void; y?: number }) {
+  const { width, height } = useWindowDimensions(); const at = useRef(inside(width, y, w, h, width, height)); const pos = useRef(new Animated.ValueXY(at.current)).current;
   const win = useRef({ width, height }); win.current = { width, height }; const tap = useRef(onTap); tap.current = onTap;
   const rest = (x: number, y: number) => { at.current = inside(x, y, w, h, win.current.width, win.current.height); Animated.spring(pos, { toValue: at.current, useNativeDriver: false, bounciness: 4 }).start(); };
   useEffect(() => { rest(at.current.x, at.current.y); }, [width, height]);      // the phone was turned
   const pan = useMemo(() => PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 6, onPanResponderTerminationRequest: () => false,
-    onPanResponderMove: (_, g) => pos.setValue({ x: at.current.x + g.dx, y: at.current.y + g.dy }), onPanResponderRelease: (_, g) => rest(at.current.x + g.dx, at.current.y + g.dy), onPanResponderTerminate: () => rest(at.current.x, at.current.y) }), []);
+    onPanResponderMove: (_, g) => pos.setValue({ x: at.current.x + g.dx, y: at.current.y + g.dy }), onPanResponderRelease: (_, g) => { lastDrag = Date.now(); rest(at.current.x + g.dx, at.current.y + g.dy); }, onPanResponderTerminate: () => rest(at.current.x, at.current.y) }), []);
   // a hand is not the only way: a screen reader moves it to the other corners
   const go = (a: string) => { const left = at.current.x < win.current.width / 2 - w / 2; if (a === 'activate') tap.current?.(); else if (a === 'side') rest(left ? win.current.width : 0, at.current.y); else rest(at.current.x, at.current.y < win.current.height / 2 ? win.current.height : 0); };
   return <Animated.View {...pan.panHandlers} accessibilityLabel={label} accessibilityActions={[...(onTap ? [{ name: 'activate' }] : []), { name: 'side', label: $t('app.chat.CallParts.other_side', 'Move to the other side') }, { name: 'updown', label: $t('app.chat.CallParts.up_down', 'Move up or down') }]} onAccessibilityAction={e => go(e.nativeEvent.actionName)}
@@ -97,9 +98,9 @@ export function DragBox({ w, h, label, children, onTap, start }: { w: number; h:
 export const MINI_W = 168, MINI_H = 124;
 /** Screen 30: the call in a small window over any page. */
 export function MiniCall({ name, hue, clock, muted, live, picture, onMute, onEnd, onFull }: { name: string; hue?: number; clock: string; muted: boolean; live: boolean; picture: React.ReactNode; onMute: () => void; onEnd: () => void; onFull: () => void }) {
-  return <DragBox w={MINI_W} h={MINI_H} onTap={onFull} label={`${$t('app.chat.CallParts.call_with', 'Call with')} ${name}`}>
+  return <DragBox w={MINI_W} h={MINI_H} y={116} onTap={onFull} label={`${$t('app.chat.CallParts.call_with', 'Call with')} ${name}`}>
     <View style={st.mini}>{picture}
-      <Pressable accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallParts.open_call', 'Open the call with')} ${name}`} onPress={onFull} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${$t('app.chat.CallParts.open_call', 'Open the call with')} ${name}`} onPress={() => { if (Date.now() - lastDrag > 300) onFull(); }} style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
         {picture ? null : <CAvatar name={name} h={hue ?? 190} size={34} />}<Text numberOfLines={1} style={st.miniT}>{name}</Text><Text style={st.miniS}>{clock}</Text></Pressable>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 14, paddingBottom: 8 }}>
         {live ? <Pressable accessibilityRole="button" accessibilityLabel={muted ? $t('app.chat.CallParts.unmute', 'Unmute') : $t('app.chat.CallParts.mute', 'Mute')} accessibilityState={{ selected: muted }} hitSlop={6} onPress={onMute} style={[st.miniB, muted && { backgroundColor: '#fff' }]}><ChatIcon name="mute" size={18} color={muted ? '#122A83' : '#fff'} /></Pressable> : null}

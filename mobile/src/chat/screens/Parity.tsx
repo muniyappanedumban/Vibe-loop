@@ -98,6 +98,8 @@ const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: 
   const b = <Pressable accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? (words ? '#1F5CFF' : '#0B1F24') : '#fff'} /></Pressable>;
   return words && CAP[icon] ? <View style={{ alignItems: 'center', gap: 5 }}>{b}<Text importantForAccessibility="no" accessibilityElementsHidden style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{CAP[icon]()}</Text></View> : b;
 };
+/** A word under Answer, Decline and End, only in the new call page (the row stays level then). */
+const Cap = ({ word, children }: { word: string; children: React.ReactNode }) => (useContext(CallNew) ? <View style={{ alignItems: 'center', gap: 5 }}>{children}<Text importantForAccessibility="no" accessibilityElementsHidden style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{word}</Text></View> : <>{children}</>);
 /** The route: with the small window or a second caller on, the call moves to CallHost above all pages and this page goes away again. */
 function ToHost({ navigation, route }: any) {
   useEffect(() => { setLines(s => opened(s, route?.params ?? {}, inOneCall())); if (navigation.canGoBack()) navigation.goBack(); else navigation.navigate('ChatMain'); }, []);
@@ -301,7 +303,8 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
   };
   const toggleSpeaker = () => { routeAudio(!speaker); setSpeaker(!speaker); };
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
-  const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: incoming?.silent === true ? `Silenced ${media} call · not your friend` : `Incoming ${media} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
+  const kindWord = media === 'video' ? 'video' : 'voice';
+  const label = { idle: 'Starting…', calling: 'Calling…', ringing: 'Ringing…', incoming: incoming?.silent === true ? `Silenced ${kindWord} call · not your friend` : `Incoming ${kindWord} call`, connected: clock, reconnecting: `Reconnecting… · ${clock}`, ended: 'Call ended' }[state];
   const first = (who?.name ?? 'Friend').split(' ')[0];
   const notes = live && v2 ? [peerSt.reconnecting && `${first}'s connection dropped — reconnecting`, held && $t("app.chat.screens.Parity.you_hold", "On hold. Neither of you can hear the other."), peerSt.held && `${first} put the call on hold`, peerSt.muted && `${first} is muted`, peerSt.sharing && `${first} is sharing their screen`, sharing && 'You are sharing your screen', media === 'video' && peerSt.camOff && `${first} turned their camera off`].filter(Boolean) as string[] : [];
   // callSimpleBar (OFF): Mute, Camera, Speaker, More and End stay; hold, switch to video, camera look, share screen and switch camera open under More.
@@ -340,7 +343,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
       <Ev motionKey="hush.r72_hush_calls_call_controls_auto_hide" kind="rise" when={!hideCtl} trigger={hideCtl} style={{ position: 'absolute', bottom: 60, left: 0, right: 0, opacity: hideCtl ? 0 : 1 }}><View pointerEvents={hideCtl ? 'none' : 'auto'} accessibilityElementsHidden={hideCtl} importantForAccessibility={hideCtl ? 'no-hide-descendants' : 'auto'} style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18, paddingHorizontal: 16 }}>
         {state === 'incoming' && quickOn ? <View style={{ width: '100%', alignItems: 'center', marginBottom: 4 }}><QuickReply who={who} callId={callId.current} open={quick} setOpen={setQuick} onDone={() => end()} onChat={p => { end(); clearTimeout(closing.current); close(); navigation.navigate('ChatRoom', p); }} /></View> : null}
         {state === 'incoming' && swipeAnswerOn ? <SwipeToAnswer label={$t("app.chat.screens.Parity.slide_to_answer", "Slide to answer")} onAnswer={answer} /> : null}
-        {state === 'incoming' && !swipeAnswerOn ? <Pressable accessibilityRole="button" onPress={answer} style={[cs.btn, { backgroundColor: '#fff' }]} accessibilityLabel={$t("app.chat.screens.Parity.answer", "Answer")}><ChatIcon name={media === 'video' ? 'video' : 'phone'} size={30} color="#1F5CFF" /></Pressable> : null}
+        {state === 'incoming' && !swipeAnswerOn ? <Cap word={$t("app.chat.screens.Parity.answer", "Answer")}><Pressable accessibilityRole="button" onPress={answer} style={[cs.btn, { backgroundColor: '#fff' }]} accessibilityLabel={$t("app.chat.screens.Parity.answer", "Answer")}><ChatIcon name={media === 'video' ? 'video' : 'phone'} size={30} color="#1F5CFF" /></Pressable></Cap> : null}
         {live ? <Btn on={muted} icon="mute" label={muted ? 'Unmute' : 'Mute'} onPress={toggleMute} /> : null}
         {live && xtra && hasControls(sndCfg, media === 'video') ? <Btn on={sndOpen} icon="tune" label={$t("app.components.SoundControls.title", "Sound")} onPress={() => setSndOpen(true)} /> : null}
         {live && xtra && (canHold || held) ? <Btn on={held} icon={held ? 'play' : 'pause'} label={held ? $t("app.chat.screens.Parity.resume", "Resume call") : $t("app.chat.screens.Parity.hold", "Hold call")} onPress={toggleHold} /> : null}
@@ -351,7 +354,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         {live && xtra && media === 'video' && mayShare ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
         {live && xtra && media === 'video' && Platform.OS !== 'web' ? <Ev motionKey="hush.camera_flip" kind="pop" trigger={flips}><Btn icon="switch" label={$t("app.chat.screens.Parity.switch_camera", "Switch camera")} onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.()); setFlips(n => n + 1); }} /></Ev> : null}
         {live && simpleBar ? <Btn on={more} icon="more" label={more ? $t('app.chat.screens.Parity.less', 'Fewer buttons') : $t('app.chat.screens.Parity.more', 'More')} onPress={() => setMore(v => !v)} /> : null}
-        {state !== 'ended' ? <Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable> : null}
+        {state !== 'ended' ? <Cap word={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.CallParts.c_end', 'End')}><Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable></Cap> : null}
       </View></Ev>
       {sndCfg ? <SoundSheet open={sndOpen && live} onClose={() => setSndOpen(false)} c={sndCfg} p={snd} speaker={loudOut} live video={media === 'video'} /> : null}
     </CallLook></>
