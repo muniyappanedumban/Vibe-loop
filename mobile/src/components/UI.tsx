@@ -10,7 +10,6 @@ import { remarkFor } from '../lib/remarks';
 import { oneTimer } from '../lib/smallRules';
 import { pullScreen } from '../lib/pulled';
 import { useScreenKey } from '../lib/usePulled';
-import { usePageMotion } from '../lib/pageMotion';
 import { cardLook, ambientFor, headerLook, avatarLook, sideRoom, controls } from '../theme/designLook';
 import { design, partOf } from '../theme/designs';
 import { isDark } from '../theme/appearance';
@@ -68,7 +67,7 @@ export function Screen({ children, scroll = true, pad = true, bottom = 120, styl
 }
 
 export function Header({ title, sub, right, back = true, onBack }: { /** back to a view inside this page, not the page before it */ onBack?: () => void; title: string; sub?: string; right?: React.ReactNode; back?: boolean }) {
-  const nav = useNavigation<any>(); const shown = useLexTitle(title); const rise = usePageMotion();
+  const nav = useNavigation<any>(); const shown = useLexTitle(title);
   const showBack = !!onBack || (back && nav.canGoBack()); const goBack = onBack ?? (() => nav.goBack());
   // EM-04 #360 header variant: plain (today), large (bigger title) or centered (title always centred)
   const hv = (() => { try { return require('../theme/applyTheme').TOKENS.social?.variants?.header ?? 'plain'; } catch { return 'plain'; } })();
@@ -80,10 +79,10 @@ export function Header({ title, sub, right, back = true, onBack }: { /** back to
     <View style={{ marginBottom: sky.space.l }}><View style={[st.header, { gap: sky.space.md, marginBottom: 0, minHeight: 48 }]}>
       {showBack ? <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel={$t("app.components.UI.back", "Back")} hitSlop={4}
         style={({ pressed }) => ({ width: 40, height: 40, borderRadius: sky.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: sky.c.surface2, opacity: pressed ? 0.7 : 1 })}><Icon name="back" size={18} color={sky.c.ink} /></Pressable> : null}
-      <Fx on={rise} kind="rise" style={{ flex: 1, minWidth: 0 }}>
+      <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.title, { color: sky.c.ink, fontFamily: sky.font.heading, textAlign: 'left' }, right && shown.length > 10 ? { fontSize: 19, lineHeight: 28 } : null, Platform.OS === 'web' ? ({ overflowWrap: 'normal', wordBreak: 'normal' } as any) : null]} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>{/* two lines: a long title is never cut (the web ignores adjustsFontSizeToFit) */}
         {sub && !right ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(skyText(sub)).text}</Text> : null}
-      </Fx>
+      </View>
       {right}
     </View>
       {/* with buttons on the right the note gets its own full line, so they never squeeze it into a column */}
@@ -93,11 +92,11 @@ export function Header({ title, sub, right, back = true, onBack }: { /** back to
   return (
     <View style={st.header}>
       {showBack ? <IconBtn name="back" onPress={goBack} label={$t("app.components.UI.back", "Back")} /> : right ? <View style={{ width: 44 }} /> : null}
-      <Fx on={rise} kind="rise" style={{ flex: 1, alignItems: center ? 'center' : 'flex-start' }}>
+      <View style={{ flex: 1, alignItems: center ? 'center' : 'flex-start' }}>
         <Text style={[hv === 'large' ? T.h1 : T.h2, hl?.title]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} accessibilityRole="header">{shown}</Text>
         {hl?.bar ? <View style={{ width: 28, height: 3, backgroundColor: hl.bar, marginTop: 4 }} /> : null}
         {sub ? <Text style={[T.small, { marginTop: 2, textAlign: center ? 'center' : 'left' }]}>{lexText(sub)}</Text> : null}
-      </Fx>
+      </View>
       {right}
     </View>
   );

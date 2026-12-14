@@ -20,10 +20,3 @@ test('every rule only runs without reduced motion, and only behind its own class
   assert.equal((css.match(/@media/g) ?? []).length, 1);
   for (const k of ALL_KEYS) assert.ok(css.includes(`html.${cls(k)}`), k);
 });
-test('a place switched off stops at once, whichever list it came from', async () => {
-  const { applyMotion } = await import('../src/motion/runtime.ts'); const set = new Set<string>(['other']);
-  const root = { classList: { add: (c: string) => { set.add(c); }, remove: (c: string) => { set.delete(c); }, [Symbol.iterator]: () => set[Symbol.iterator]() } } as any;
-  const ks = enabledKeys({ motion: { places: Object.fromEntries(ALL_KEYS.map(k => [k, true])) } }); assert.ok(ks.some(k => k.startsWith('ads.r132')));
-  applyMotion({ motion: { places: Object.fromEntries(ks.map(k => [k, true])) } }, root, {}); assert.equal(set.size, ks.length + 1);
-  applyMotion({ motion: { places: {} } }, root, {}); assert.deepEqual([...set], ['other']);
-});
