@@ -35,6 +35,7 @@ def test_few_people_show_no_numbers_and_enough_do(client, riya, live, monkeypatc
     cid, crid = live; _on(monkeypatch, "adsDayReports")
     assert _see(client, login(client, "u5@demo.vibeloop.app"), cid)["counted"] is True
     r = client.get(f"/business/campaigns/{cid}/parts", headers=riya).json(); t = r["days"][-1]
+    assert len(client.get(f"/business/campaigns/{cid}/parts?days=30", headers=riya).json()["days"]) == 30
     assert len(r["days"]) == 7 and t["few"] and t["impressions"] is None and t["spent"] > 0 and r["areas"] == [] and r["ads"][0]["id"] == crid and r["ads"][0]["few"] and r["ads"][0]["clicks"] is None and r["ideas"] == []
     with SessionLocal() as db:      # twenty-four more people, some from one town
         now = M.now_ms(); d = day(now)

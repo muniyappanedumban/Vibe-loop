@@ -1,5 +1,5 @@
 // Small-shop ads (shop_ads.py): pure parts, tested in test/shopModel.test.ts. The server answers what is open; nothing here decides it.
-export type Part = 'easy' | 'hold' | 'slots' | 'slotPrices' | 'age' | 'gender' | 'device' | 'readLang' | 'smallZones' | 'circle' | 'raji';
+export type Part = 'easy' | 'hold' | 'slots' | 'slotPrices' | 'age' | 'gender' | 'device' | 'readLang' | 'smallZones' | 'circle' | 'raji' | 'parts' | 'formatPage' | 'groups';
 export type Slot = { id: string; name: string; from: string; to: string; cpm: number | null };
 export type Options = { on: Record<Part, boolean>; slots: Slot[]; minBudget: number; cpm: number; radius: { enabled: boolean; minKm: number; maxKm: number };
   minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[] };

@@ -3,7 +3,6 @@
 Counted by the same event that is counted and charged (routes_advertisers.ad_event). A row with fewer than K_MIN different people is never shown: it says "few" and gives no numbers.
 Each idea names the figure it comes from and where to change it. Nothing here changes a campaign."""
 import hashlib, random
-from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
@@ -118,8 +117,8 @@ def ideas(c: A.Campaign, rows: list, areas: list, formats: list, ads: list) -> l
     return out
 
 @router.get("/business/campaigns/{cid}/parts")
-def parts(cid: str, days: Literal[7, 30] = Query(7), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def parts(cid: str, days: int = Query(7, ge=7, le=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     from .routes_advertisers import owned_campaign
     if feature(db, u, "adsDayReports") is not True: raise HTTPException(404, "Not found")
-    return report(db, owned_campaign(db, u, cid)[1], days)
+    return report(db, owned_campaign(db, u, cid)[1], 30 if days > 7 else 7)
