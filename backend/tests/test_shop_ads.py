@@ -57,7 +57,7 @@ def test_easy_ad_is_an_ordinary_draft_then_runs_its_days(client, admin, riya, sw
     assert [(x["format"], x["title"], x["status"]) for x in cr] == [("click_to_chat", "Fresh dosa daily", "pending")]
     r = client.post("/business/ads/easy", headers=riya, json={**b, "photo": f"/media/{img}.png", "url": "https://dosa.example"}).json()["campaign"]["id"]
     cr = client.get(f"/business/campaigns/{r}/creatives", headers=riya).json()["creatives"]; assert [(x["format"], x["url"]) for x in cr] == [("image", "https://dosa.example")]
-    assert client.delete(f"/business/campaigns/{r}", headers=riya).status_code == 200                # going back and starting again leaves no second draft
+    gone = client.delete(f"/business/campaigns/{r}", headers=riya); assert gone.status_code == 200                # going back and starting again leaves no second draft
     # refused, and nothing is left behind
     n = len(client.get("/business/campaigns", headers=riya).json())
     for bad in ({"line": "Dosa"}, {"place": {}}, {"place": {**CIRCLE, "pins": ["600001"]}}, {"place": {**CIRCLE, "km": 50}}, {"budget": 100}, {"category": "casino"}, {"photo": "/media/nobodys.png"}):

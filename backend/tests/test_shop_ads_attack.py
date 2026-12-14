@@ -1,7 +1,7 @@
 """vibeloop6: privacy and money attacks on small-shop ads, step A (easy ad, hold, run again)."""
 import threading
 import pytest
-from app import ad_hold as H, models as M, models_ads as A, shop_ads as SH
+from app import models as M, models_ads as A, shop_ads as SH
 from app.db import SessionLocal
 from tests.conftest import login
 from tests.test_ad_creatives import upload  # noqa: F401

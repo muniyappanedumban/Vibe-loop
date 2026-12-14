@@ -221,7 +221,7 @@ def test_staff_picks_show_near_the_map_only_with_their_switch(client, riya, admi
         assert sw("travelPicks", True); got = client.get("/travel/map/picks?lat=9.967&lng=76.24", headers=riya).json()
         assert got["label"] == "Picked by our team" and [(p["name"], p["line"]) for p in got["picks"]] == [("Pick Cafe", "Good filter coffee")]
         assert client.get("/travel/map/picks?lat=28.6&lng=77.2", headers=riya).json()["picks"] == []           # far away: nothing
-        assert all(x["id"] != "pickt1" for x in client.delete("/admin/travel/picks?id=pickt1", headers=admin).json()["picks"])
+        left = client.delete("/admin/travel/picks?id=pickt1", headers=admin).json()["picks"]; assert all(x["id"] != "pickt1" for x in left)
         assert client.get("/travel/map/picks?lat=9.967&lng=76.24", headers=riya).json()["picks"] == []
     finally:
         with SessionLocal() as db: db.query(T.TravelPlace).filter(T.TravelPlace.id == "pickt1").delete(); db.query(T.M.KV).filter(T.M.KV.ns == "settings", T.M.KV.key == "travelPicks").delete(); db.commit()

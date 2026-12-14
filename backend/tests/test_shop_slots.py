@@ -3,7 +3,6 @@ import datetime as dt
 import pytest
 from app import models as M, models_ads as A, shop_ads as SH
 from app.db import SessionLocal
-from tests.conftest import login
 from tests.test_ad_hold import run, slot, staff  # noqa: F401
 from tests.test_adworks import DAY, business, campaign, fake_provider, fund, on, post  # noqa: F401
 from tests.test_shop_ads import change, sw  # noqa: F401
