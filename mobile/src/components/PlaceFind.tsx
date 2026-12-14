@@ -47,7 +47,7 @@ export function PlacesForYou({ side, at, onPick, onErr }: { side: Side; at: At |
       <View style={{ flexDirection: 'row', gap: 8, marginTop: S.sm }}><Btn small disabled={busy} title={$t(K + 'yes', "Yes, pick for me")} onPress={() => set(true)} /><Btn small kind="ghost" disabled={busy} title={$t(K + 'no', "No")} onPress={() => set(false)} /></View></Card> : null}
     {s.recent.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>{s.recent.map(f => <Chip key={f.id} icon="clock" label={f.name} onPress={() => onPick(f)} />)}</View> : null}
     {s.places.length ? <Card style={{ paddingVertical: 4, marginTop: 6 }}>{s.places.map(f => <PressRow key={f.id} f={f} q="" onPress={() => onPick(f)} />)}</Card>
-      : at ? <Text style={T.small}>{$t(K + 'you_none', "No places to suggest here yet.")}</Text> : null}
+      : at && !s.ask ? <Text style={T.small}>{$t(K + 'you_none', "No places to suggest here yet.")}</Text> : null}
     {!s.ask ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
       <Btn small kind="ghost" disabled={busy} title={s.on ? $t(K + 'stop', "Stop picking for me") : $t(K + 'start', "Pick for me")} onPress={() => set(!s.on)} />
       {s.on ? <Btn small kind="ghost" icon="trash" disabled={busy} title={$t(K + 'clear', "Clear")} onPress={() => act(call('DELETE', '/travel/foryou'))} /> : null}</View> : null}

@@ -94,7 +94,7 @@ export function CityMap({ route, navigation }: any) {
   if (!open) return <Screen><Header title={$t("app.screens.CityMap.title", "City view")} /><Text style={T.small}>{$t("app.screens.CityMap.off", "The map isn't available right now.")}</Text></Screen>;
   const up = tilt && !!info?.tilt; const pl = plane(w, H, up);
   const tiles = (info?.tiles || kept.length) && w ? tilesFor(mid, z, pl.w, pl.h) : []; const src = (t: { z: number; x: number; y: number; left: number; top: number }) => { const h = holderOf(kept, t); return h ? localTile(h.area, t) : info?.tiles ? tileUrl(info.tiles.url, t) : null; };
-  const credit = info?.tiles?.credit || (off ? kept[0]?.credit : ''); const pins = w ? pinsIn(items, mid, z, pl.w, pl.h) : [];
+  const credit = info?.tiles?.credit || (off ? kept[0]?.credit : ''); const pins = w ? pinsIn(sel && !items.some(i => i.id === sel.id) ? [...items, sel] : items, mid, z, pl.w, pl.h) : [];
   const layers = ['places', ...(info?.layers ?? [])]; const fp = filterParts(layer); const groups = activeFirst([...(info?.near ?? []), ...(info?.more ?? [])], layer);      // the chosen group leads the row, so it is never off the screen
   const save = (p: TravelItem) => { if (busy) return; setBusy(true); call('POST', `/travel/list?side=${side}`, { place: p.name })
     .then(() => show($t("app.screens.CityMap.saved", "Saved to your travel list"))).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
