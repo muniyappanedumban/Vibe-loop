@@ -2450,6 +2450,10 @@
 "line": "The main switch for Business. Off: no business tool shows in the app. On: each tool still follows its own switch.",
 "name": "LoopVib Business"
 },
+"shopVehicles": {
+"line": "Rental shops add their own bikes, autos and cars. People see one only after your staff checked the shop's licence. No booking money.",
+"name": "Business: vehicles for rent"
+},
 "bizNumbers": {
 "line": "A business sees how often its page and buttons were used. Counts only, never who.",
 "name": "Business: numbers"
