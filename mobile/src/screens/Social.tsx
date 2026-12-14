@@ -74,7 +74,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { C, PRISM, R, S, T, VIVID, INK_ON_LIGHT } from '../theme/tokens';
 import { sendReport, reportWords, ReportState } from '../lib/report';
 import { LoadState } from '../components/UI';
-import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl, StatStrip, shadow, ctl } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Tag, DemoTag, Thumb, Avatar, Section, Field, Row, IconBtn, useToast, hsl, StatStrip, shadow, NO_SHADOW, ctl } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { VibeMoji } from '../components/VibeMoji';
 import { quickPicks, reactionMoji, REACTIONS } from '../lib/vibemoji';
@@ -404,8 +404,9 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
 const FEEDS = ['For You', 'Circle', 'Trending', 'Fresh', 'Mood', 'Interests', 'Topics'] as const;
 const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Up late' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'; };
 function HomeBg() {
-  const v = useHomeWallpaper(x => x.value);
-  return v.startsWith('personal:') ? <Wallpaper value={v} url={v.slice(9)} /> : <Wallpaper value={v} />;
+  const v = useHomeWallpaper(x => x.value); const may = useConfig(x => x.cfg.appearance?.wallpapers?.home === true);   // only when the admin turned it on (owner, 15 Dec)
+  if (!may) return null;
+  return v.startsWith('personal:') ? <Wallpaper mod="social" value={v} url={v.slice(9)} /> : <Wallpaper mod="social" value={v} />;
 }
 /** R110 layouts: the Tiles design draws the Glow feed as a two-column grid of square tiles (photo or words); a tap opens the Drop. */
 function TileGrid({ posts, navigation, cuAt, catchUp, boxes }: { posts: Post[]; navigation: any; cuAt: number; catchUp: React.ReactNode; boxes: React.MutableRefObject<Record<string, { y: number; h: number }>> }) {
@@ -551,7 +552,7 @@ export function Home({ navigation }: any) {
       <MindfulPause />
       {simple ? null : <MotionArt slot="admin.festival_header" motionKey="admin.festival_header" kind="float" style={{ width: '100%', height: 64, marginBottom: 6 }} />}
       {/* v7 Glow home: one floating top card (Me · Glow⇄Hush · Search · Pings) — Hush is reached through the switch only */}
-      <View style={[s.topCard, !ctl() && shadow, { gap: fit.gap, paddingHorizontal: fit.pad }, design() === 'tiles' && { marginRight: -64 }, ctl()?.bar, skyHome?.glass ? { backgroundColor: skyHome.glass.fill, borderColor: skyHome.glass.line } : null]}>
+      <View style={[s.topCard, !ctl() && shadow, { gap: fit.gap, paddingHorizontal: fit.pad }, design() === 'tiles' && { marginRight: -64 }, ctl()?.bar, skyHome?.glass ? { backgroundColor: skyHome.glass.fill, borderColor: skyHome.glass.line, ...NO_SHADOW } : null]}>
         <Pressable onPress={() => navigation.navigate('Main', { screen: tabAlias('Profile') })} accessibilityRole="button" accessibilityLabel={$t("app.screens.Social.your_profile", "Your profile")}><Avatar name={me?.name ?? 'Me'} hue={me?.hue ?? 260} size={38} ring /></Pressable>
         <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}><DSwitch active="social" /></View>
         <TopBtnCap.Provider value={fit.size}>

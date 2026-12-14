@@ -91,11 +91,12 @@ def words_of(id: str = Query(min_length=2, max_length=24), side: Side = "glow", 
     if p.kind in not_: raise HTTPException(404, "Place not found")
     return in_words(db, p, not_)
 
-HOUSE = re.compile(r"^(no\.?|door|shop|flat|plot|#)?\s*[-#:]?\s*\d[\w/-]*\s+", re.I)
+HOUSE = re.compile(r"^(?:no\.?|door|shop|flat|plot|#)? ?[-#:]? ?\d[\w/-]* ", re.I)      # on text with single spaces only, so it never runs slow
+NEAR = r"(?:near|close to|around|in|at) "
 def of_text(db: Session, u: M.User, text: str, side: str) -> tuple[dict | None, bool]:
     """A place as somebody wrote it ("12 Cross Cut Road, Gandhipuram, Coimbatore"): the one public place it names, or only its area (second answer True).
     A name that is in more than one town, with no town written, is nobody's guess: the area or nothing."""
-    parts = [HOUSE.sub("", _tidy(x)).strip().lower() for x in re.split(r"[,\n;]", text)]; parts = [x for x in parts if len(x) >= 3 and not x.isdigit()][:6]; not_ = _shut(db, u, side)
+    parts = [HOUSE.sub("", " ".join(_tidy(x).split())).strip().lower() for x in re.split(r"[,\n;]", text)]; parts = [x for x in parts if len(x) >= 3 and not x.isdigit()][:6]; not_ = _shut(db, u, side)
     for i, x in enumerate(parts):
         rest = [y for j, y in enumerate(parts) if j != i]; hits = [item(p, None) for p in _rows(db, x, not_, None, 40)]
         if rest: hits = [h for h in hits if any(y in h["where"].lower() for y in rest)]
@@ -208,8 +209,8 @@ def find_places(db: Session, u: M.User, q: str, lat: float | None = None, lng: f
     """None = not a question about places, or not open for this person. Never guesses: no area known = it asks; what the map can't know is said."""
     if not (T.may(db, u, "travelMap", side) and T.may(db, u, "travelAsk", side)): return None
     text = re.sub(r"[?!.]", " ", q.lower()); text = " ".join(text.split())[:200]
-    now = bool(re.search(r"\bopen(?: right)? now\b", text)); text = re.sub(r",?\s*\b(which is |that is |and )?open(?: right)? now\b", "", text).strip(" ,")
-    m = re.match(r"^(?:(.+?)\s+)?(?:near|close to|around|in|at)\s+(.+)$", text); said, spot = (m.group(1) or "", m.group(2)) if m else (text, "")
+    now = bool(re.search(r"\bopen(?: right)? now\b", text)); text = " ".join(re.sub(r"(?:, ?| )?\b(?:which is |that is |and )?open(?: right)? now\b", "", text).strip(" ,").split())
+    m = re.search(" " + NEAR, text) or re.match(NEAR, text); said, spot = (text[:m.start()], text[m.end():]) if m else (text, "")
     words = set(re.findall(r"[a-z]+", said)); kinds = next((k for w, k in ASK if words & set(w.split())), None)
     if kinds is None: return None
     not_ = _shut(db, u, side); kinds = tuple(k for k in kinds if k not in not_)

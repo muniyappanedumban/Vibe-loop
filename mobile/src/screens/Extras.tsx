@@ -289,8 +289,8 @@ function AppearanceCard() {
   return (
     <Card style={{ marginBottom: 12 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Fx on={moTheme} kind="spin" trigger={m}><Icon name="palette" size={20} /></Fx><Fx on={moLook} kind="rise" trigger={shown}><Text style={T.h3}>{$t("app.screens.Extras.appearance", "Appearance")}</Text></Fx></View>
-      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.look_live", "Light, Dark or follow your phone. It changes straight away.")}</Text>
-      <Choices options={opts()} value={fix(m)} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
+      <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.look_now", "It changes straight away.")}</Text>
+      <Choices options={opts()} value={opts().some(o => o.key === fix(m)) ? fix(m) : isDark('social') ? 'dark' : 'light'} onChange={(v: string) => { setM(v as AppearanceMode); setAppearance(v as AppearanceMode); }} />
       {splitOn ? <View style={{ marginTop: 12 }}>
         <Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.Extras.glow_and_hush_separately", "Glow and Hush separately")}</Text>
         <Text style={[T.small, { marginBottom: 4 }]}>{$t("app.screens.Extras.motion_glow", "Glow")}</Text><Choices options={opts('social')} value={fix(shown.social)} onChange={(v: string) => pick('social', v)} />
@@ -313,9 +313,9 @@ function AppearanceCard() {
         <Ev motionKey="both.keyboard_look" kind="pop" trigger={kb}><Segmented options={[{ key: 'auto', label: $t("app.screens.Extras.match_app", "Match app") }, { key: 'light', label: $t("app.screens.Extras.mode_light", "Light") }, { key: 'dark', label: $t("app.screens.Extras.mode_dark", "Dark") }]} value={kb} onChange={(v: string) => { setKb(v as any); setKeyboardLook(v as any); }} /></Ev>
       </> : null}
       <TypingThemePick />
-      {a?.wallpapers?.enabled === true ? <><Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Extras.glow_home_background", "Glow home background")}</Text><HomeWallpaperPicker /></> : null}
+      {a?.wallpapers?.enabled === true && a.wallpapers.home === true ? <><Text style={[T.small, { marginTop: 12 }]}>{$t("app.screens.Extras.glow_home_background", "Glow home background")}</Text><HomeWallpaperPicker /></> : null}
       {/* R190 (owner 12 Dec): the 11 designs and Theme Studio are retired with Skyline ON; stored picks stay readable */}
-      {splitOn || a?.keyboard?.enabled === true || a?.wallpapers?.enabled === true || a?.colorStudio?.enabled === true ? <Btn small kind="ghost" title={$t("app.screens.Extras.reset_looks_to_default", "Reset looks to default")} style={{ marginTop: 12 }} onPress={() => resetAppearance()} /> : null}
+      {splitOn || a?.keyboard?.enabled === true || (a?.wallpapers?.enabled === true && a.wallpapers.home === true) || a?.colorStudio?.enabled === true ? <Btn small kind="ghost" title={$t("app.screens.Extras.reset_looks_to_default", "Reset looks to default")} style={{ marginTop: 12 }} onPress={() => resetAppearance()} /> : null}
     </Card>
   );
 }
@@ -330,7 +330,7 @@ function AccessibilityCard() {
       <Text style={[T.small, { marginTop: 2, marginBottom: 10 }]}>{$t("app.screens.Extras.your_phone_s_text_size_still_applies_thi", "Your phone's text size still applies; this adds a step on top. The app restarts once to apply it.")}</Text>
       <Choices options={[{ key: 's', label: 'Small' }, { key: 'm', label: 'Default' }, { key: 'l', label: 'Large' }, { key: 'xl', label: 'Largest' }]} value={a.text}
         onChange={(v: string) => save({ ...a, text: v as any })} />
-      <View style={{ marginTop: 10 }}><Row title={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} right={<ToggleRow label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} />} /></View>
+      <View style={{ marginTop: 10 }}><Row title={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} right={<Toggle label={$t("app.screens.Extras.high_contrast_darker_text_and_clearer_bo", "High contrast — darker text and clearer borders")} value={a.contrast} onChange={v => save({ ...a, contrast: v })} />} /></View>
       {fontOn ? <View style={{ marginTop: 12 }}><Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.Extras.font", "Font")}</Text>
         <Choices options={fontChoices(Platform.OS)} value={fontPref()} onChange={(v: string) => { setFont(v as FontId); }} /></View> : null}
       <ComfortToggles />

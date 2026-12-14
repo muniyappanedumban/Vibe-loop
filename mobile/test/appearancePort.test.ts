@@ -9,8 +9,8 @@ test('Black is a dark mode and survives a restart; today\'s single saved mode st
   assert.deepEqual(applyChoice({ social: 'light', chat: 'light' }, { chat: 'black' }, false), { social: 'black', chat: 'black' });
 });
 test('every new control is strict: split, keyboard, wallpapers, colour studio, shared themes', () => {
-  const e = rd('src/screens/Extras.tsx'); assert.match(e, /const splitOn = a\?\.split === true;/); assert.match(e, /a\?\.keyboard\?\.enabled === true && Platform\.OS === 'ios'/); assert.match(e, /a\?\.wallpapers\?\.enabled === true \?/);
-  const w = rd('src/chat/Wallpaper.tsx'); assert.doesNotMatch(w, /enabled !== false|w && w\.enabled === false/); assert.equal((w.match(/w\?\.enabled !== true\) return null/g) ?? []).length, 2);
+  const e = rd('src/screens/Extras.tsx'); assert.match(e, /const splitOn = a\?\.split === true;/); assert.match(e, /a\?\.keyboard\?\.enabled === true && Platform\.OS === 'ios'/); assert.match(e, /a\?\.wallpapers\?\.enabled === true && a\.wallpapers\.home === true \?/);
+  const w = rd('src/chat/Wallpaper.tsx'); assert.doesNotMatch(w, /enabled !== false|w && w\.enabled === false/); assert.equal((w.match(/w\?\.enabled !== true( \|\| w\.home !== true)?\) return null/g) ?? []).length, 2);
   const c = rd('src/theme/appearance.ts'); assert.match(c, /if \(enabled !== true\) \{ await AsyncStorage\.removeItem\(MYC_KEY\); return; \}/);
 });
 test('the design dark tint and Black still apply per module', () => {
