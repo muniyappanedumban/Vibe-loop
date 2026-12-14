@@ -1,4 +1,5 @@
 import { HoodPermsCard, HoodPick, useHoodPerms, type HoodPerms } from '../GroupPerms';
+import { useSkyline } from '../../theme/skylineHooks';
 import { inkOn } from '../../lib/contrast';
 import { useStyles } from '../../theme/useStyles';
 import { confirm } from '../../lib/dialog';
@@ -120,15 +121,16 @@ export function MyCode(p: any) { const simple = useSimple(); const scan = useSec
 export function MyCodeFull({ top }: { top?: React.ReactNode }) {
   const s = useStyles(make_s, 'chat.People.s');
   const sess = useSession(); const me = sess.accounts.find(a => a.id === sess.activeId); const handle = me?.handle ?? '@you'; const link = profileLink(handle);
+  const ink = useSkyline('hush')?.c.onAccent ?? '#fff';   // the dark look's gradient is pale: white words on it could not be read
   return (
     <CScreen>
       {top ?? <CHeader title={$t("app.chat.screens.People.id_card", "ID Card")} sub={$t("app.chat.screens.People.share_this_instead_of_a_phone_number", "Share this instead of a phone number")} />}
       <LinearGradient colors={AQUA as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.card}>
         <CAvatar name={me?.name ?? 'You'} h={me?.hue ?? 180} size={64} />
-        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22, marginTop: 10 }}>{me?.name}</Text>
-        <Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>{handle}</Text>
+        <Text style={{ color: ink, fontWeight: '700', fontSize: 22, marginTop: 10 }}>{me?.name}</Text>
+        <Text style={{ color: ink, fontWeight: '700' }}>{handle}</Text>
         <Ev motionKey="hush.id_card" kind="pop"><View style={s.qr}><QRCode value={link} size={180} color="#0B1F24" backgroundColor="#fff" /></View></Ev>
-        <Text style={{ color: '#fff', fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
+        <Text style={{ color: ink, fontWeight: '700', marginTop: 10 }}>{link.replace('https://', '')}</Text>
       </LinearGradient>
       <CBtn title={$t("app.chat.screens.People.share_my_id_link", "Share my ID link")} icon="share" style={{ marginTop: S.lg }} onPress={() => Share.share({ message: `Find me on LoopVib: ${link}` }).catch(() => {})} />
     </CScreen>
