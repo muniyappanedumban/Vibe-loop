@@ -64,7 +64,15 @@ def test_each_money_switch_is_locked(client, admin, key):
     assert money_switches() == set(FINANCE_KEYS); h = as_role(client, "ops_admin"); b = base(client, admin)
     from app.config_resolver import BASE
     now = (b.get("features") or {}).get(key, BASE["features"][key]); assert refused(put(client, h, feats(b, **{key: not now}))) == [key]
-    assert put(client, admin, feats(b, **{key: not now})).status_code == 200
+    r = put(client, admin, feats(b, **{key: not now}))
+    if key in ("platformFees", "adAutoTopup"): assert refused(r) == [key]      # read from Money settings only: here it would do nothing
+    else: assert r.status_code == 200
+
+def test_automatic_top_up_is_switched_in_money_settings(client, admin):
+    client.put("/admin/approvals/settings", headers=admin, json={"enabled": False})
+    assert client.put("/admin/money/settings", headers=admin, json={"adAutoTopup": True}).status_code == 200
+    assert base(client, admin)["features"]["adAutoTopup"] is True and client.get("/admin/money/settings", headers=admin).json()["adAutoTopup"] is True
+    assert put(client, admin, feats(base(client, admin), blog=False)).status_code == 200      # an ordinary save keeps it
 
 def test_nobody_changes_the_fee_here_not_even_the_owner(client, admin):
     b = base(client, admin); assert refused(put(client, admin, {**b, "fees": {"platformFee": 0.2}})) == ["platformFee"]
