@@ -37,6 +37,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   ...Object.fromEntries(['Business', 'BusinessCampaignNew', 'BusinessCampaign', 'BusinessLeads', 'AdsMore', 'AdsCreatives', 'AdsReports', 'AdsLibrary', 'AdsAi', 'AdsLearn', 'AdsNotifications'].map(r => [r, ['adsManagerApp']])),
   // RAJI's pages follow the RAJI main switch (RajiAsk has its own switch, which needs it)
   ...Object.fromEntries(['Ads', 'Ai', 'Create', 'Inbox', 'Integrations', 'Learn', 'Outreach', 'Phone', 'Plans', 'Rules', 'Settings', 'Shield', 'Studio', 'Support', 'Tasks', 'Team', 'Tools', 'Vision', 'Write'].map(r => ['Rji' + r, ['rji']])),
+  RjiAds: ['rji', 'adsManagerApp'],      // RAJI's ad help goes with the Ads Manager
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
   Stash: ['money'], CreatorPlan: ['creatorTools'], DropTools: ['creatorTools'], CreatorLearn: ['creatorTools'], CreatorPlanner: ['creatorTools'], DropLabels: ['creatorTools'], SeriesView: ['creatorTools'], AskRemoval: ['creatorTools'], CreatorBooks: ['money', 'creatorBooks'], CreatorSales: ['money', 'creatorSales'],
   TravelPlace: ['travel'], TravelGuide: ['travel', 'travelGuide'], TravelSettings: ['travel|view360'],   // R154; a|b: one is enough

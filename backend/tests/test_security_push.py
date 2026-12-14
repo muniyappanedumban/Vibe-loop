@@ -39,6 +39,7 @@ def sent(monkeypatch):
     from app import user_app; monkeypatch.setattr(user_app, "setting", lambda *a, **k: None)      # the admin settings a push reads (sandbox, preview): none set
     monkeypatch.setattr(push, "in_quiet_hours", lambda s, now=None: bool((s.get("quietHours") or {}).get("on")))
     monkeypatch.setattr(FM, "gate", lambda db, u, m, d: (u.settings.get("focus") or {}).get("active") is None)
+    monkeypatch.setattr(CR, "resolve", lambda *a, **k: {"modules": {"chat": True, "social": True}})      # no side is switched off
     from app import notif_rules as NR
     for n, v in (("is_priority", False), ("allow", True), ("hold_for_digest", False), ("style", ("default", "default"))): monkeypatch.setattr(NR, n, lambda *a, _v=v: _v)
     monkeypatch.setattr(push.httpx, "post", lambda url, json=None, **k: out.extend(json) or Resp(len(json)))

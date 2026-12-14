@@ -44,3 +44,4 @@ test('what speaks about a closed side goes too: the notice number, the passport,
   const e = (id: string, route: string) => ({ id, t: id, route, side: 'glow' }) as any; assert.deepEqual([e('a', 'HushSecurity'), e('b', 'ChatMain'), e('c', 'HushPrivacy'), e('d', 'Devices')].filter(x => entryShown(x, {})).map(x => x.id), ['c', 'd']);
   setSides({ social: true, chat: true }); assert.equal(unreadNotices(N as any, []), 2);
 });
+test('RAJI ad help needs RAJI and the Ads Manager', () => { assert.equal(sectionOn('RjiAds', { rji: true, adsManagerApp: false }), false); assert.equal(sectionOn('RjiAds', { rji: false, adsManagerApp: true }), false); assert.equal(sectionOn('RjiAds', { rji: true, adsManagerApp: true }), true); });
