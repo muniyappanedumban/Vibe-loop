@@ -1,7 +1,7 @@
 """vibeloop6: privacy attacks on small-shop ads, steps C and D (age, women or men, areas)."""
 import pytest
 from sqlalchemy import insert
-from app import ad_people as PP, models as M, routes_advertisers as RA
+from app import ad_people as PP, models as M
 from app.db import SessionLocal
 from tests.test_ad_hold import run, staff  # noqa: F401
 from tests.test_ads_radius_audio_text import place_gate_open, viewer  # noqa: F401
@@ -36,7 +36,6 @@ def test_a_loan_or_job_ad_cannot_hide_behind_another_category(client, admin, riy
 @pytest.mark.parametrize("fmt", ["click_to_chat", "lead_form"])
 def test_a_business_never_learns_the_gender_of_the_person_who_writes_to_it(client, admin, riya, sw, fmt):
     """An ad shown only to women + a chat or a form from a named person = the business knows she told us she is a woman."""
-    from app.config_resolver import BASE
     on(client, admin); business(client, admin, riya); sw(*ALL); c = make(client, riya, {"gender": "women", "category": "beauty"}).json()["id"]
     with SessionLocal() as db: uid = client.get("/me", headers=riya).json()["id"]; db.add(M.MediaFile(id="ppic1", owner_id=uid, mime="image/jpeg", size=9, kind="image", scan_status="clean", name="a.jpg")); db.commit()
     body = {"format": fmt, "title": "Salon offer", "body": "Come and see us", "media": [{"mediaId": "ppic1"}], "cta": "Message us" if fmt == "click_to_chat" else "Sign up",
