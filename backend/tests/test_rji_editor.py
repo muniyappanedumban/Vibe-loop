@@ -16,7 +16,7 @@ def test_catalogue_is_honest(client, riya, admin, on):
     assert len(CATS) >= 20 and WAITING <= set(CATS)
     e = client.get("/rji/studio/edits", headers=riya); assert e.status_code == 200, e.text; e = e.json()
     by = {x["id"]: x for x in e["items"]}; assert e["count"] >= 20
-    assert by["lipsync"]["ready"] is False and "engine" in by["lipsync"]["why"] and by["script"]["ready"] and by["music"]["allowed"]
+    assert by["lipsync"]["ready"] is False and "not available yet" in by["lipsync"]["why"] and by["script"]["ready"] and by["music"]["allowed"]
     assert by["dub"]["allowed"] is False                                                                  # plus and up
     assert client.put("/admin/rji/editor", headers=admin, json={"cats": {"music": {"on": False}, "script": {"tier": "pro"}}}).status_code == 200
     by = {x["id"]: x for x in client.get("/rji/studio/edits", headers=riya).json()["items"]}; assert by["music"]["ready"] is False and by["script"]["allowed"] is False

@@ -218,7 +218,7 @@ def voice_sample(b: SampleIn, u: M.User = Depends(current_user), db: Session = D
     if "my own voice" not in b.consentText.lower() and "meri awaaz" not in b.consentText.lower() and "मेरी आवाज़" not in b.consentText: raise HTTPException(400, "Say the consent sentence: “This is my own voice and I allow RAJI to clone it for my clips.”")
     row = kv_lock(db, NS, f"voicesample:{u.id}", {}); row.value = {"url": f"/media/{mid}", "at": M.now_ms(), "consent": b.consentText[:300], "used": False}
     audit(db, u.handle, "rji.studio.voicesample", mid); db.commit()
-    return {"stored": True, "cloneReady": False, "note": "Kept with your consent sentence. A clone is made only when the owner installs a voice engine and the admin turns voiceClone on; you will be asked again then.", "tier": g["tier"]}
+    return {"stored": True, "cloneReady": False, "note": "Kept with your consent sentence. Nothing is made from it today. If copying your voice becomes possible, you will be asked again first.", "tier": g["tier"]}
 
 @router.delete("/rji/studio/voice-sample")
 def delete_sample(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -234,7 +234,7 @@ def allow_clone(b: AllowIn, u: M.User = Depends(current_user), db: Session = Dep
     from .rji_ai import gate
     gate(db, u, "voiceClone", risk="low", count=False)          # their plan must allow a cloned voice
     cfg = config(db)
-    if not (cfg.get("voiceClone") and rji_avatar.present(cfg, "voiceClone")): raise HTTPException(409, "No voice-clone engine is live yet; nothing to allow.")
+    if not (cfg.get("voiceClone") and rji_avatar.present(cfg, "voiceClone")): raise HTTPException(409, "Copying your voice isn't available yet, so there is nothing to allow.")
     r = db.get(M.KV, {"ns": NS, "key": f"voicesample:{u.id}"})
     if not r: raise HTTPException(404, "Record a consent voice sample first")
     if "my own voice" not in b.consentText.lower() and "meri awaaz" not in b.consentText.lower() and "मेरी आवाज़" not in b.consentText: raise HTTPException(400, "Say the consent sentence confirming it is your own voice.")
@@ -256,8 +256,8 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     return {"tier": g["tier"], "clipsPerMonth": cap, "usedThisMonth": int(((used.value if used else {}) or {}).get("n") or 0), "maxSec": cfg["maxSec"], "renderer": "ffmpeg" if FFMPEG else "waiting",
             "voices": [k for k in LANGS if local_ai.voice(k)], "lipSync": lip_live, "voiceClone": clone_live, "textToVideo": bool(cfg.get("textToVideo")) and rji_avatar.present(cfg, "textToVideo"), "textVideoMaxSec": cfg.get("textVideoMaxSec"), "hasVoiceSample": bool(smp), "cloneAllowed": bool((smp.value if smp else {} or {}).get("cloneOk")),
             "limits": ["Your own photo or a character you made; never another person.",
-                       ("Your cloned voice (you allowed it) in your language." if clone_live and (smp.value if smp else {} or {}).get("cloneOk") else "Our RAJI voice in your language (or subtitles only where no voice is installed); your cloned voice turns on only after you allow it and the owner installs a voice engine."),
-                       ("A lip-synced face from your photo." if lip_live else "A slow zoom on the photo, not a lip-synced face: lip-sync needs a model the owner installs on the server."),
+                       ("Your cloned voice (you allowed it) in your language." if clone_live and (smp.value if smp else {} or {}).get("cloneOk") else "Our RAJI voice in your language (or subtitles only where no voice is installed); a copy of your own voice is not available yet, and never used without your yes."),
+                       ("A lip-synced face from your photo." if lip_live else "A slow zoom on the photo. The lips don't move with the words yet."),
                        "Every clip carries the AI-made label; it cannot be removed."]}
 
 class EngineIn(BaseModel): bin: str = Field(min_length=1, max_length=400); model: str = Field(min_length=1, max_length=400)

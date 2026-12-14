@@ -6,7 +6,7 @@ import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Screen, Header, Btn, Chip, Field, Row, Section, Segmented, useToast } from '../components/UI';
 import { Card, Text } from './rjiKit';
-import { C, T } from '../theme/tokens';
+import { C, S, T } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
 import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
@@ -36,7 +36,7 @@ export function RjiCreate() {
   const makePlan = () => run(call<Plan>('POST', '/rji/video/plan', { idea, durationSec: Math.min(600, Math.max(5, parseInt(sec, 10) || 30)) }).then(setPlan));
   return <Screen>
     <Header title={title} sub={$t('app.screens.RjiCreate.sub', 'Drafts only. Nothing is posted until you post it.')} />
-    {tabs.length > 1 ? <Segmented options={tabs} value={cur} onChange={setTab} /> : null}
+    {tabs.length > 1 ? <View style={{ marginBottom: S.md }}><Segmented options={tabs} value={cur} onChange={setTab} /></View> : null}
     {cur !== 'tools' ? <Card>
       <Field placeholder={$t('app.screens.RjiCreate.idea', 'Your idea, in a line or two')} value={idea} onChangeText={setIdea} multiline maxLength={1200} />
       {cur === 'write' ? <>

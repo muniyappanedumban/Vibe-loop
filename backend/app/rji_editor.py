@@ -71,7 +71,7 @@ def config(db: Session) -> dict:
 def _ready(db: Session, cid: str, u: M.User) -> tuple[bool, str]:
     from .realtime import feature
     from .render import FFMPEG
-    if cid in WAITING: return False, "no engine installed; the owner has not approved a model download"
+    if cid in WAITING: return False, "not available yet"
     sw = CATS[cid][3]
     if sw == "render": return (bool(FFMPEG), "ffmpeg is not installed on this server") if not FFMPEG else (True, "")
     if sw == "rjiEditor": return True, ""
