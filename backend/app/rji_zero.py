@@ -166,7 +166,7 @@ def near_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | 
     return {"kind": "places", "group": group, "places": found, "source": "LoopVib map data",
             "say": (f"{name}: {len(found)} within {reach:g} km, nearest first." if found else f"{name}: I don't know of any within {reach:g} km. Our map data has none there.") + note}
 
-DIRECTIONS_ASK = re.compile(r"\b(directions?|navigat(e|ion)|take me|guide me|route)\b.*?\bto\b\s+(?P<to>.+)|\b(how (do|can|could) (i|we) (get|go|reach|drive|walk)|the way)\b( to)?\s+(?P<to2>.+)", re.I)
+DIRECTIONS_ASK = re.compile(r"\b(directions?|navigat(e|ion)|take me|guide me|route)\b.{0,80}?\bto\b\s{1,4}(?P<to>\S.{0,199})|\b(how (do|can|could) (i|we) (get|go|reach|drive|walk)|the way)\b( to)?\s{1,4}(?P<to2>\S.{0,199})", re.I)
 BASE["features"].setdefault("rajiDirections", False)
 from .feature_center import META as _META; _META.setdefault("rajiDirections", ("rji", "vibeloop10", "normal", ["rji", "travelNearMe"]))
 
@@ -178,7 +178,7 @@ def directions_answer(db: Session, u: M.User, q: str, lat: float | None, lng: fl
     from .realtime import feature
     from . import travel as T
     if not feature(db, u, "rajiDirections") or not T.may(db, u, "travelNearMe", "glow"): return None
-    to = re.sub(r"^(the|a|an|my)\s+|\b(please|now|from here|from my place|near me|nearby)\b|[?.!]+$", "", (m.group("to") or m.group("to2") or "").strip(), flags=re.I).strip(" ,")[:80]
+    to = re.sub(r"^(the|a|an|my)\s{1,4}|\b(please|now|from here|from my place|near me|nearby)\b", "", (m.group("to") or m.group("to2") or "").strip().rstrip("?.!"), flags=re.I).strip(" ,")[:80]
     if len(to) < 2 and not m.group("to"): return None
     if len(to) < 2: return {"kind": "directions", "to": None, "others": [], "say": "Where to? Say the name of the place, or something like the nearest petrol pump."}
     group = next((g for g, rx in NEAR_WORDS.items() if re.fullmatch(r"(nearest |closest |a |an |the )*(" + rx + r")", to, re.I)), None)
