@@ -33,7 +33,7 @@ export const APP_SCREENS: string[] = [
   'TimeZoneBoard', 'TongueSwap', 'TownRoom', 'Towns', 'TravelGuide', 'TravelList', 'TravelSettings', 'TripPlanner', 'Trips', 'Trust', 'TwoFactor',
   'TwoTruthsGame', 'Vault', 'VibeMeter', 'VibePulse', 'VibeSwap', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderLists',
   'WatchQueue', 'Wellbeing', 'WishShelf', 'WorkoutPair',
-  'InviteLink', 'MyDay', 'MyDayActivities', 'MyDayActivity', 'MyDayFood', 'MyDayHabits', 'MyDayMove', 'MyDayPlanner', 'MyDayReminders', 'MyDayVibe', 'MyDayWorkouts', 'MyDayYoga', 'SoundSettings'
+  'InviteLink', 'MyDay', 'MyDayActivities', 'MyDayActivity', 'MyDayFood', 'MyDayHabits', 'MyDayMove', 'MyDayPlanner', 'MyDayRecipes', 'MyDayReminders', 'MyDayVibe', 'MyDayWorkouts', 'MyDayYoga', 'SoundSettings'
 ];
 export const ESSENTIAL_SCREENS: string[] = [
   'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AppPin', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChangePassword',

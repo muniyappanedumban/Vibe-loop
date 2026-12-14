@@ -256,6 +256,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'MyDayHabits', folder: '64ui-mydayhabits' },
   { name: 'MyDayVibe', folder: '64uj-mydayvibe' },
   { name: 'MyDayReminders', folder: '64uk-mydayreminders' },
+  { name: 'MyDayRecipes', folder: '64ul-mydayrecipes' },
   { name: 'AudienceGrowth', folder: '246e-audience-growth' },
   { name: 'GameDots', folder: '207g-dots-boxes' },
   { name: 'GameSnakes', folder: '207h-snakes-ladders' },
