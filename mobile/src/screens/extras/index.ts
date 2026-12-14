@@ -145,6 +145,9 @@ ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Local groups near you', sub
 // Hush chat backup to your own phone/drive, passphrase-locked (EM-12-060)
 import { ChatBackup } from '../../chat/screens/ChatBackup';
 Object.assign(ADDON_SCREENS, { ChatBackup });
+import { FileTransfer } from '../../chat/screens/FileTransfer';
+Object.assign(ADDON_SCREENS, { FileTransfer });
+ADDON_ENTRIES.push({ route: 'FileTransfer', title: 'Send files', sub: 'Upload and share a link that opens for a short time', icon: 'link', module: 'hush', flag: 'hush.fileTransfers' });
 ADDON_ENTRIES.push({ route: 'ChatBackup', title: 'Back up chats', sub: 'A passphrase-locked file you keep', icon: 'lock', module: 'hush', flag: 'hush.chatBackup' });
 // Curated 020: app settings in a passphrase-locked file the person keeps. Opened from Control Room (features.prefsBackup, OFF)
 import { SettingsBackup } from '../SettingsBackup';
