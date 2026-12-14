@@ -135,6 +135,7 @@ import { quietKeyboard } from '../../lib/quietKeyboard';
 import { shownChat } from '../../lib/vaultRules';
 import { hushUnreadChats } from '../../lib/counts';
 import { pickMany } from '../../lib/media';
+import { opening } from '../../lib/ownWindow';
 import { MarkupSheet, type PickedPhoto } from '../MarkupSheet';
 import { multiMax, MULTI_DEFAULT_MAX } from '../../lib/multiSend';
 import { ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
@@ -501,7 +502,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     setTxt(''); setReply(null); show($t("app.chat.screens.Chats.multi_sent", "{n} files sent").replace('{n}', String(list.length)));
   };
   const pickFiles = () => { setAttach(false); run(async () => {
-    const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: true, type: '*/*' }); const list = !r.canceled ? r.assets : []; if (!list.length) return;
+    const r = await (opening(), DocumentPicker).getDocumentAsync({ copyToCacheDirectory: true, multiple: true, type: '*/*' }); const list = !r.canceled ? r.assets : []; if (!list.length) return;
     if (list.length > multiCap) throw new Error($t("app.chat.screens.Chats.multi_too_many", "Up to {n} files at once").replace('{n}', String(multiCap)));
     for (const a of list) { const no = pickProblem(a.name); if (no) throw new Error(no); if ((a.size ?? 0) > fileMB * 1048576) throw new Error(`Files can be up to ${fileMB} MB`); }
     await mayGoPlain(c, 'photo');
@@ -665,7 +666,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {secOn('date') && notesOn ? <CollapsibleSection hush screen="AttachSheet" id="date" index={7} title={$t("app.chat.screens.Chats.share_a_date", "Share a date")}>
               <EventPick onSend={(at, title) => { setAttach(false); run(() => sendCard(tok.timer(at, title.slice(0, 60)))); }} /></CollapsibleSection> : null}
             {secOn('share') ? <CollapsibleSection hush screen="AttachSheet" id="share" index={1} title={$t("app.chat.screens.Chats.share", "Share")}><View style={s.attach}>
-            {cards.placeDrop ? <CChip icon="globe" label={$t("app.chat.screens.Chats.place_drop", "Place Drop")} onPress={async () => { setAttach(false); try { const p = await Location.requestForegroundPermissionsAsync(); if (!p.granted) return show('Location is off', true); const pos = await Location.getCurrentPositionAsync({}); let name = ''; try { const g = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }); name = [g[0]?.district || g[0]?.name, g[0]?.city].filter(Boolean).join(', '); } catch {} await sendCard(tok.place(pos.coords.latitude, pos.coords.longitude, name)); } catch (e: any) { show(e.message, true); } }} /> : null}
+            {cards.placeDrop ? <CChip icon="globe" label={$t("app.chat.screens.Chats.place_drop", "Place Drop")} onPress={async () => { setAttach(false); try { opening(); const p = await Location.requestForegroundPermissionsAsync(); if (!p.granted) return show('Location is off', true); const pos = await Location.getCurrentPositionAsync({}); let name = ''; try { const g = await Location.reverseGeocodeAsync({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }); name = [g[0]?.district || g[0]?.name, g[0]?.city].filter(Boolean).join(', '); } catch {} await sendCard(tok.place(pos.coords.latitude, pos.coords.longitude, name)); } catch (e: any) { show(e.message, true); } }} /> : null}
             <Text style={[ct.small, { width: '100%' }]}>{$t("app.chat.screens.Chats.place_drop_who", "Place Drop sends your exact place to this chat. Your position goes to your phone maker’s map service to find the place’s name.")}</Text>
             {snapsOn ? <CChip icon="eye" label={$t("app.chat.screens.Chats.zap", "Zap")} onPress={() => { setAttach(false); navigation.navigate('LiveCamera', { convId: id, title: c.title }); }} /> : null}
             <CChip icon="user" label={$t("app.chat.screens.Chats.share_a_friend", "Share a friend")} onPress={() => { setAttach(false); setPickContact(true); }} />
@@ -696,7 +697,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {noFwdOn && !sealed ? <CChip icon="lock" active={noFwd} label={$t("app.chat.screens.Chats.no_forward", "Don’t let others forward")} onPress={() => setNoFwd(v => !v)} /> : null}
             {multiOn && !sealed ? <CChip icon="clip" label={$t("app.chat.screens.Chats.multi_files", "Several files · up to {n}").replace('{n}', String(multiCap))} onPress={pickFiles} /> : null}
             {multiOn && mediaOn && !sealMedia && !onceNoMedia ? <CChip icon="camera" label={original ? $t("app.chat.screens.Chats.original_on", "Original quality: on") : $t("app.chat.screens.Chats.original_off", "Original quality: off")} active={original} onPress={() => setOriginal(x => !x)} /> : null}
-            <CChip icon="clip" label={`File (up to ${sizeLabel(fileMB * 1048576)})`} onPress={async () => { setAttach(false); const r = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = !r.canceled ? r.assets[0] : null; if (!a) return; const no = pickProblem(a.name); if (no) return show(no, true); if ((a.size ?? 0) > fileMB * 1048576) return show(`Files can be up to ${fileMB} MB`, true); run(async () => { await chat.send(id, { text: a.name, kind: 'file', ...(noFwdOn && noFwd ? { noForward: true } : {}) } as any, { uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }); show(netOn ? 'Uploading — you can keep chatting' : 'Saved offline — sends when you reconnect'); }); }} />
+            <CChip icon="clip" label={`File (up to ${sizeLabel(fileMB * 1048576)})`} onPress={async () => { setAttach(false); const r = await (opening(), DocumentPicker).getDocumentAsync({ copyToCacheDirectory: true, multiple: false }); const a = !r.canceled ? r.assets[0] : null; if (!a) return; const no = pickProblem(a.name); if (no) return show(no, true); if ((a.size ?? 0) > fileMB * 1048576) return show(`Files can be up to ${fileMB} MB`, true); run(async () => { await chat.send(id, { text: a.name, kind: 'file', ...(noFwdOn && noFwd ? { noForward: true } : {}) } as any, { uri: a.uri, name: a.name, mime: a.mimeType ?? 'application/octet-stream', size: a.size ?? 0 }); show(netOn ? 'Uploading — you can keep chatting' : 'Saved offline — sends when you reconnect'); }); }} />
             </View></CollapsibleSection> : null}
           </View>) : null}</Mo>
         <Text style={[ct.small, { textAlign: 'center', marginBottom: S.xs }, skySt && { color: skySt.c.inkSoft }]}>{toApp ? '' : chatWords(said)}</Text>

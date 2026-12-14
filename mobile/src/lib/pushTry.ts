@@ -1,3 +1,4 @@
+import { opening } from './ownWindow';
 /** When the app may register for notifications by itself (push.ts, tested in test/pushTry.test.ts).
  *  14 Dec, owner's realme: on Android the permission question opens a window of its own even when the answer is already yes. Our app goes
  *  to the back and returns, "active" fires, and a registration that had failed asked again at once: the whole app blinked without end. */
@@ -9,5 +10,6 @@ export const mayTry = (last: Try, of: string | null, now: number): boolean =>
 type Perm = { granted: boolean; canAskAgain?: boolean };
 /** Look first; the phone's window opens only when there is something to answer. */
 export async function permitted(api: { getPermissionsAsync: () => Promise<Perm>; requestPermissionsAsync: () => Promise<Perm> }): Promise<boolean> {
-  return (await api.getPermissionsAsync()).granted || (await api.requestPermissionsAsync()).granted;
+  if ((await api.getPermissionsAsync()).granted) return true;
+  opening(); return (await api.requestPermissionsAsync()).granted;
 }

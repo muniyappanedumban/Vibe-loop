@@ -1,5 +1,6 @@
 // Curated 034: one reminder a day when unread Hush messages may need an answer. Worked out on this phone when the app is left, from messages already on it;
 // the reminder says nothing about them, and nothing is sent. Admin switch features.importantDigest (OFF) and the person's own choice (off).
+import { permitted } from '../lib/pushTry';
 import { AppState, Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { onForgetAccount, useSession } from '../lib/api';
@@ -34,4 +35,4 @@ export function startImportantDigest(): () => void {
 }
 onLeave(() => { cancel(); }); onForgetAccount(() => { cancel(); });
 /** Before it is turned on: may this phone show reminders? */
-export const mayRemind = async (): Promise<boolean> => Platform.OS !== 'web' && (await Notifications.requestPermissionsAsync().catch(() => null))?.granted === true;
+export const mayRemind = async (): Promise<boolean> => Platform.OS !== 'web' && (await permitted(Notifications).catch(() => false));

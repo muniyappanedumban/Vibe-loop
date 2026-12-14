@@ -9,7 +9,7 @@ const on = (k: string) => (useConfig.getState().cfg.features as any)?.[k] === tr
 async function lib() {
   // @ts-ignore: owner-approved package (12 Dec); types come with npm ci
   const M: any = await import('expo-media-library/legacy');      // in version 58 the plain import throws on every save
-  const p = await M.requestPermissionsAsync(true);      // write only: we add to the gallery, we never read it
+  let p = await M.getPermissionsAsync(true); if (p.status !== 'granted') p = await M.requestPermissionsAsync(true);      // write only: we add to the gallery, we never read it
   if (p.status !== 'granted') throw new Error('Photo access was not given');
   return M;
 }
