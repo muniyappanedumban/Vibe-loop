@@ -1,4 +1,6 @@
 import { skyHero, noGreen, onSpark, sparkOnHero } from '../theme/skylineTheme';
+import { Ev } from '../lib/motionEvent';
+import { EmptyArt } from '../components/EmptyArt';
 import { hushShown } from '../lib/sides';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
@@ -98,7 +100,7 @@ export default function CreatorHub({ navigation }: any) {
           </LinearGradient>
         </Pressable>
       ) : (
-        <Card style={{ marginTop: S.xl }} onPress={() => navigation.navigate('NewLoop')}><Text style={T.h3}>{$t("app.screens.CreatorHub.no_live_loop", "No live Loop")}</Text><Text style={T.small}>{$t("app.screens.CreatorHub.start_one_to_collect_real_reactions", "Start one to collect real reactions.")}</Text></Card>
+        <Card style={{ marginTop: S.xl }} onPress={() => navigation.navigate('NewLoop')}><EmptyArt k="both.r132_screen_creator_dashboard_empty_art" icon="spark" /><Text style={T.h3}>{$t("app.screens.CreatorHub.no_live_loop", "No live Loop")}</Text><Text style={T.small}>{$t("app.screens.CreatorHub.start_one_to_collect_real_reactions", "Start one to collect real reactions.")}</Text></Card>
       )}
 
       <View style={{ flexDirection: 'row', gap: 10, marginTop: S.lg }}>
@@ -164,7 +166,7 @@ export default function CreatorHub({ navigation }: any) {
 
       {bal !== null ? <Section title={$t("app.screens.CreatorHub.bag_check", "Bag Check")} action="Open" onAction={() => navigation.navigate('Earnings')}>
         <Card style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ flex: 1 }}><Text style={T.small}>{$t("app.screens.CreatorHub.available_balance", "Available balance")}</Text><Text style={[T.h1, { marginTop: 2 }]}>{money(bal!)}</Text></View>
+          <View style={{ flex: 1 }}><Text style={T.small}>{$t("app.screens.CreatorHub.available_balance", "Available balance")}</Text><Ev motionKey="glow.r132_creators_dash_earn_count" kind="rise"><Text style={[T.h1, { marginTop: 2 }]}>{money(bal!)}</Text></Ev></View>
         </Card>
       </Section> : null}
     </Screen>

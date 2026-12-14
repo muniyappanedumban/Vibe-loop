@@ -1,5 +1,7 @@
 // Studio tools (R130/R132 screens 66-69): save a video in a chosen quality and format, take the sound out of a video, cut a video or a sound.
 // The server makes the new file (backend studio_jobs.py); the original is never changed. Strict OFF: features.studioJobs.
+import { Ev } from '../lib/motionEvent';
+import { EmptyArt } from '../components/EmptyArt';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, Platform, Share, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -98,11 +100,11 @@ function Open() {
           <Text numberOfLines={1} style={[T.small, { marginTop: 8 }]}>{src.name}{src.dur ? ` · ${clock(src.dur)}` : ''}</Text>
           {tool === 'export' ? <>
             <Text style={[T.h3, { marginTop: S.md }]}>{$t("app.screens.StudioTools.quality", "Quality")}</Text>
-            <View style={row}>{can.qualities?.map(q => <Chip key={q.id} label={q.id} active={q.id === p.quality} onPress={() => (q.why ? show(q.why, 'err') : set({ quality: q.id }))} />)}</View>
+            <View style={row}>{can.qualities?.map(q => <React.Fragment key={q.id}><Ev motionKey="glow.r132_studio_download_quality" kind="pop" when={q.id === p.quality} trigger={q.id === p.quality}><Chip label={q.id} active={q.id === p.quality} onPress={() => (q.why ? show(q.why, 'err') : set({ quality: q.id }))} /></Ev></React.Fragment>)}</View>
             <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.StudioTools.never_bigger", "A video is never made bigger than the one you chose.")}</Text>
             <Text style={[T.h3, { marginTop: S.md }]}>{$t("app.screens.StudioTools.frames", "Pictures a second")}</Text>
             <View style={row}>{[0, 24, 30, 60].map(n => <Chip key={n} label={n ? String(n) : $t("app.screens.StudioTools.as_it_is", "As it is")} active={n === p.fps} onPress={() => set({ fps: n })} />)}</View></> : null}
-          {isCut(tool) ? <View style={row}>{(['keep', 'remove', 'split', 'silence'] as const).map(c => <Chip key={c} label={cutName(c)} active={p.cut === c} onPress={() => set({ cut: c, parts: c === 'split' ? Math.max(2, p.parts) : p.parts })} />)}</View> : null}
+          {isCut(tool) ? <Ev key={tool} motionKey={tool === 'cut_video' ? 'both.r132_screen_video_cutter_enter' : 'both.r132_screen_audio_cutter_enter'} kind="rise"><View style={row}>{(['keep', 'remove', 'split', 'silence'] as const).map(c => <React.Fragment key={c}><Ev motionKey="glow.r132_studio_cutter_split" kind="pop" when={c === 'split' && p.cut === c} trigger={p.cut === c}><Chip label={cutName(c)} active={p.cut === c} onPress={() => set({ cut: c, parts: c === 'split' ? Math.max(2, p.parts) : p.parts })} /></Ev></React.Fragment>)}</View></Ev> : null}
           {tool === 'photos' || (isCut(tool) && p.cut === 'split') ? <>
             <Text style={[T.h3, { marginTop: S.md }]}>{tool === 'photos' ? $t("app.screens.StudioTools.how_many_photos", "How many photos") : $t("app.screens.StudioTools.how_many_parts", "How many parts")}</Text>
             <View style={row}>{(tool === 'photos' ? [1, 2, 3, 5, 10] : [2, 3, 4, 5, 10]).map(n => <Chip key={n} label={String(n)} active={p.parts === n} onPress={() => set({ parts: n })} />)}</View></> : null}
@@ -111,7 +113,7 @@ function Open() {
             <View style={{ flexDirection: 'row', gap: 8 }}><Time label={$t("app.screens.StudioTools.start_at", "Start")} value={p.start} onSet={n => set({ start: n })} /><Time label={$t("app.screens.StudioTools.end_at", "End")} value={p.end} onSet={n => set({ end: n })} /></View>
             {tool === 'photos' ? <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.StudioTools.photo_times", "One photo is taken at the start time. More photos are spread evenly up to the end time.")}</Text> : null}</> : null}
           <Text style={[T.h3, { marginTop: S.md }]}>{$t("app.screens.StudioTools.format", "Format")}</Text>
-          <View style={row}>{can.formats.map(f => <Chip key={f} label={f.toUpperCase()} active={f === p.format} onPress={() => set({ format: f })} />)}</View>
+          <Ev key={`f-${tool}`} motionKey="both.r132_screen_download_format_enter" kind="rise"><View style={row}>{can.formats.map(f => <Chip key={f} label={f.toUpperCase()} active={f === p.format} onPress={() => set({ format: f })} />)}</View></Ev>
           {tool !== 'photos' && !isVideo(tool) && p.format !== 'wav' ? <View style={row}>{info.bitrates.map(b => <Chip key={b} label={`${b} kbps`} active={b === p.bitrate} onPress={() => set({ bitrate: b })} />)}</View> : null}
           {isVideo(tool) && info.watermark !== 'none' ? (info.withoutWatermark
             ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.md }}><Text style={T.body}>{$t("app.screens.StudioTools.no_watermark", "Without watermark")}</Text><Toggle value={p.plain} onChange={v => set({ plain: v })} label={$t("app.screens.StudioTools.no_watermark", "Without watermark")} /></View>
@@ -120,8 +122,9 @@ function Open() {
           {ads ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.md }}><Text style={T.body}>{$t("app.screens.StudioTools.for_ads", "Offer it in my Ads Manager")}</Text><Toggle value={p.ads} onChange={v => set({ ads: v })} label={$t("app.screens.StudioTools.for_ads", "Offer it in my Ads Manager")} /></View> : null}
           {whyText ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8, color: C.danger }]}>{whyText}</Text> : null}
           <Btn title={name(tool)} disabled={!!busy || !!why} onPress={start} style={{ marginTop: S.md }} /></View> : null}
-        {busy ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{busy}</Text> : null}
+        {busy ? <Ev motionKey="glow.r132_studio_convert_progress" kind="rise"><Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{busy}</Text></Ev> : null}
       </Card>}
+    {jobs && !jobs.length ? <EmptyArt k="both.r132_screen_converters_empty_art" icon="film" /> : null}
     {jobs?.length ? <Section title={$t("app.screens.StudioTools.your_files", "Your files")}>{jobs.slice(0, shown).map(j => <Card key={j.id} style={{ marginBottom: 8 }}>
       <Text style={T.h3}>{name(j.type)}{j.parts ? ` · ${j.part}/${j.parts}` : ''}</Text>
       <Text style={T.small}>{says(j)}{j.size ? ` · ${(j.size / 1_048_576).toFixed(1)} MB` : ''}</Text>
