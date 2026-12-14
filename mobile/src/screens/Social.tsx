@@ -446,7 +446,7 @@ export function Home({ navigation }: any) {
   // Older Drops page in from the server (/feed?mode=fresh) beyond what /bootstrap carries. null = no more pages, -1 = loading.
   const [more, setMore] = useState<number | null>(0);
   const loadMore = () => { const at = more ?? 0; setMore(-1); apiCall<any>('GET', `/feed?mode=fresh&cursor=${Math.max(at, st.posts.length)}`).then(r => {
-    useSocial.setState(x => ({ posts: [...x.posts, ...r.items.filter((p: any) => !x.posts.some(q => q.id === p.id))] })); setMore(r.nextCursor ?? null); }).catch(() => setMore(at)); };
+    useSocial.setState(x => ({ posts: [...x.posts, ...(r.items ?? []).filter((p: any) => !x.posts.some(q => q.id === p.id))] })); setMore(r.nextCursor ?? null); }).catch(() => setMore(at)); };
   // Server-driven tabs: each tab is its own ranked page from /feed?mode=… (admin decides which tabs exist).
   const MODE: Record<string, string> = { 'For You': 'foryou', Circle: 'circle', Trending: 'trending', Fresh: 'fresh', Mood: 'mood', Interests: 'interests', Topics: 'topics' };
   const LEGACY: Record<string, string> = { following: 'circle', nearby: 'trending' };
@@ -465,7 +465,7 @@ export function Home({ navigation }: any) {
     const tagQ = tag ? `&tag=${encodeURIComponent(tag)}` : '';
     const q = v2.current && feed !== 'Topics' ? `/feed/v2?mode=${MODE[feed]}${tagQ}${cursor ? `&cursor=${encodeURIComponent(String(cursor))}` : ''}` : `/feed?mode=${MODE[feed]}${tagQ}&cursor=${encodeURIComponent(String(cursor ?? 0))}`;
     setSrv(x => ({ ...x, key, loading: true, err: undefined, ...(cursor ? {} : { items: [] }) }));
-    apiCall<any>('GET', q).then(r => { if (keyNow.current === key) rememberBoosts('feed', r.items, !cursor); setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items, next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }); })
+    apiCall<any>('GET', q).then(r => { if (keyNow.current === key) rememberBoosts('feed', r.items, !cursor); setSrv(x => x.key !== key ? x : { key, items: cursor ? [...x.items, ...r.items.filter((p: any) => !x.items.some(q2 => q2.id === p.id))] : r.items ?? [], next: (v2.current ? r.next : r.nextCursor) ?? null, loading: false }); })
       .catch(e => { if (v2.current && e?.status === 404) { v2.current = false; return fetchTab(null); } if (keyNow.current === key) dropBoosts('feed'); setSrv(x => x.key !== key ? x : { ...x, loading: false, err: e.message }); });
   };
   // Infinite scroll + view pings: the Screen reports scroll position; cards report their position via onLayout.
