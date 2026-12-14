@@ -114,12 +114,14 @@ export function CompanyPageCard({ id, page: p, name, navigation, onChanged }: { 
   const today = p.hours?.[(new Date(Date.now() + 5.5 * 3600_000).getUTCDay() + 6) % 7];
   const sky = useSkyline('glow');      // R190 Skyline: the company page top uses the profile card; null (switch OFF) = today's card
   // LoopVib Business step 1: the buttons the business chose. The server lists Call and Directions only with a shown number and address behind them.
-  // Message is drawn once the business chat has a way in for customers (Hush business lane); until then it is not shown at all.
+  // Message opens the one chat of this person and the business's owner; the server refuses it unless the business switched the button on.
   const has = (k: string) => Array.isArray(p.buttons) && p.buttons.includes(k);
   const numbersOn = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).bizNumbers === true);
   const tap = (what: string) => { if (numbersOn) call('POST', `/companies/${id}/tap`, { what }).catch(() => {}); };      // a count for the business; never who
   useEffect(() => { tap('visit'); }, [id, numbersOn]);
-  const buttons = (has('call') && p.phone) || (has('directions') && p.address) ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
+  const message = async () => { try { const r = await call<{ convId: string }>('POST', `/companies/${encodeURIComponent(id)}/message`); navigation.navigate('ChatRoom', { id: r.convId }); } catch (e: any) { show(e.message, 'err'); } };
+  const buttons = has('message') || (has('call') && p.phone) || (has('directions') && p.address) ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
+    {has('message') ? <Btn small title={$t('app.screens.BusinessPage.b_message', 'Message')} onPress={message} /> : null}
     {has('call') && p.phone ? <Btn small title={$t('app.screens.BusinessPage.b_call', 'Call')} onPress={() => { tap('call'); Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}
     {has('directions') && p.address ? <Btn small kind="ghost" title={$t('app.screens.BusinessPage.b_directions', 'Directions')} onPress={() => { tap('directions'); Linking.openURL(`https://www.openstreetmap.org/search?query=${encodeURIComponent(p.address)}`).catch(() => {}); }} /> : null}</View> : null;
   const contact = <>{p.closedToday ? <Text style={[T.small, { marginTop: 4 }]}>{$t('app.screens.BusinessPage.closed_today', 'Closed today')}</Text> : null}{buttons}{p.phone ? <Row icon="bell" title={p.phone} onPress={() => { Linking.openURL(`tel:${p.phone}`).catch(() => {}); }} /> : null}

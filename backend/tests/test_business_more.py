@@ -66,3 +66,15 @@ def test_customers_are_counts_and_times(client, admin, riya):
     with SessionLocal() as db: c = db.get(M.Conv, cid); c.state = {**(c.state or {}), me: {"locked": True}}; db.commit()
     assert all(i["convId"] != cid for i in client.get("/org/customers", headers=riya).json()["items"])      # a locked chat's name stays behind its PIN
     assert client.get("/org/customers", headers=u1).status_code == 403 and client.get("/org/customers?days=5", headers=riya).status_code == 422
+
+
+def test_message_button_opens_the_chat_and_only_when_shown(client, admin, riya):
+    oid, u1 = shop(client, admin, riya, **ALL)
+    assert client.post(f"/companies/{oid}/message", headers=u1).status_code == 404            # the shop has not switched the button on
+    assert client.put("/org/page", headers=riya, json={**P, "handle": "shopkart7", "buttons": {"message": True}}).status_code == 200
+    assert "message" in client.get(f"/companies/{oid}", headers=u1).json()["page"]["buttons"]
+    r = client.post(f"/companies/{oid}/message", headers=u1); assert r.status_code == 200, r.text
+    cid = r.json()["convId"]
+    assert client.post(f"/companies/{oid}/message", headers=u1).json()["convId"] == cid       # one chat per pair, not a new one each tap
+    assert client.post(f"/companies/{oid}/message", headers=riya).status_code == 400          # the owner cannot message their own shop
+    assert client.get("/org/numbers?days=7", headers=riya).json()["total"]["message"] == 2
