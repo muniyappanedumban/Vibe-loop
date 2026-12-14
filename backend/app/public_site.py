@@ -442,7 +442,7 @@ def invite(token: str, req: Request):
     if not re.fullmatch(r"[A-Za-z0-9_-]{10,64}", token): return not_found(req)
     play = cfg(req)["play"]; get = f'<p><a href="{E(play)}">Get LoopVib for Android</a></p>' if play.startswith("https://") else ""
     r = page(req, "You’re invited on LoopVib", "Open this invite in the LoopVib app.",
-             f'<h1>You’re invited on LoopVib</h1><p>Open the invite in the app to see the group and ask to join.</p><p><a class="cta" href="loopvib://qr/{token}">Open in LoopVib</a></p>{get}', path="/qr", index=False)
+             f'<h1>You’re invited on LoopVib</h1><p>Open the invite in the app to see the group and ask to join.</p><p><a class="cta" href="loopvib://qr/{E(token)}">Open in LoopVib</a></p>{get}', path="/qr", index=False)
     r.headers["Cache-Control"] = "no-store"; r.headers["Referrer-Policy"] = "no-referrer"
     return r
 

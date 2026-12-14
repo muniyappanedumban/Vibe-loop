@@ -85,7 +85,8 @@ def intent(text: str) -> tuple[str, dict]:
 
 def tomorrow_plan(inc: Include, own: list[dict]) -> dict:
     """The next day from what the person included. Fewer and shorter things after missed ones: lighter, no blame."""
-    assumed = not (inc.wake and inc.sleep); wake, sleep = _mins(inc.wake or "06:30"), _mins(inc.sleep or "22:30")
+    guess = "" if inc.wake and inc.sleep else " I assumed waking at 06:30 and sleeping at 22:30: change them if that is wrong."
+    wake, sleep = _mins(inc.wake or "06:30"), _mins(inc.sleep or "22:30")
     if sleep <= wake: sleep += 24 * 60
     want = [w for w in (inc.want or ["water", "walk", "meals", "focus", "sleep"]) if w in WANTS]; light = inc.missed >= 2; very = inc.missed >= 4
     fixed = [{"time": f.time, "text": f.text, "kind": "own", "fixed": True} for f in inc.fixed] + [{"time": r["time"], "text": r["text"], "kind": "reminder", "fixed": True} for r in own]
@@ -105,8 +106,7 @@ def tomorrow_plan(inc: Include, own: list[dict]) -> dict:
         busy.add(at); slots.append({"time": _hhmm(at), "text": text, "kind": kind, "fixed": False})
     slots.sort(key=lambda x: (x["time"] < _hhmm(wake % (24 * 60)) and x["kind"] == "sleep", x["time"]))
     say = f"Plan for tomorrow: {len(slots)} things, {len(fixed)} of them your own." + (" I made it lighter after the missed ones. That happens; no blame." if light else "")
-    if assumed: say += " I assumed waking at 06:30 and sleeping at 22:30: change them if that is wrong."
-    return {"kind": "plan", "say": say, "slots": slots, "assumed": assumed, "lighter": light, "note": NOTE}
+    return {"kind": "plan", "say": say + guess, "slots": slots, "assumed": bool(guess), "lighter": light, "note": NOTE}
 
 def next_thing(inc: Include) -> dict:
     if not inc.today or not inc.now: return {"kind": "next", "say": "I can't see your plan from here. Open it on this phone, or ask me to plan tomorrow.", "slots": []}
