@@ -90,4 +90,4 @@ def test_my_list_is_mine_newest_first_and_says_how_long_a_link_lives(client, riy
     assert not {a, b} & {x["id"] for x in client.get("/transfers", headers=other).json()["items"]}
     assert client.get(f"/transfers/{a}", headers=riya).json()["viewSec"] == 300
     stop = client.delete(f"/transfers/{a}", headers=riya); assert stop.json()["cancelled"] is True
-    assert next(x for x in client.get("/transfers", headers=riya).json()["items"] if x["id"] == a)["cancelled"] is True
+    mine = [x for x in client.get("/transfers", headers=riya).json()["items"] if x["id"] == a]; assert mine[0]["cancelled"] is True

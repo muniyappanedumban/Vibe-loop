@@ -170,7 +170,6 @@
 /admin/pages/{slug}
 /admin/pages/{slug}/publish
 /admin/pages/{slug}/restore
-/admin/people/costs/{month}
 /admin/prices/ranges/{category}
 /admin/prices/rule-requests/{rid}/approve
 /admin/prices/rule-requests/{rid}/cancel
