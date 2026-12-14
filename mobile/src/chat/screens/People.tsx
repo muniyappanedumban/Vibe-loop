@@ -229,6 +229,7 @@ export function StatusCompose({ navigation }: any) {
     </CScreen>{toast}</View>
   );
 }
+const people = (n: number) => `${n} ${n === 1 ? $t("app.chat.screens.People.member_one", "member") : $t("app.chat.screens.People.members_word", "members")}`;
 /** L196 paid Hood: a 402 names the owner's tier; open the owner's profile, where the tier is joined (and paid, on the server). */
 export const paidHood = (e: any, navigation: any, show: (m: string, err?: boolean) => void) => {
   const d = e?.status === 402 ? e?.body?.detail : null; show(e.message, true);
@@ -253,7 +254,7 @@ export function Towns({ navigation }: any) {
       <Fx on={moHoods} kind="rise" changesOnly trigger={mine.length}>{mine.map(t => (
         <CCard key={t.id} onPress={() => navigation.navigate('TownRoom', { id: t.id })} style={{ marginBottom: S.sm, flexDirection: 'row', alignItems: 'center', gap: S.md }}>
           <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name="towns" color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
-          <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{isSimple() ? (t.open ? $t("app.chat.screens.People.open_group", "Open group") : $t("app.chat.screens.People.secret_group", "Secret group")) : t.open ? 'Open local group' : 'Secret local group'} · {t.members} {$t("app.chat.screens.People.members", "members ·")} {t.role}</Text></View>
+          <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{isSimple() ? (t.open ? $t("app.chat.screens.People.open_group", "Open group") : $t("app.chat.screens.People.secret_group", "Secret group")) : t.open ? 'Open local group' : 'Secret local group'} · {people(t.members)} · {t.role}</Text></View>
           {t.role === 'owner' ? <ChatIcon name="crown" size={18} color="#C98A00" /> : null}
         </CCard>))}</Fx>
       <Text style={[ct.tiny, { marginVertical: S.sm }]}>{$t("app.chat.screens.People.discover", "Discover")}</Text>
@@ -263,7 +264,7 @@ export function Towns({ navigation }: any) {
         <CCard key={t.id} style={{ marginBottom: S.sm }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
             <LinearGradient colors={[hue(t.hue, 70, 55), hue(t.hue + 50, 70, 40)]} style={s.townIcon}><ChatIcon name={t.open ? 'towns' : 'lock'} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>
-            <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.about || (t.open ? (isSimple() ? $t("app.chat.screens.People.open_group", "Open group") : 'Open local group') : 'Invite only')} · {t.members} {$t("app.chat.screens.People.members_2", "members")}</Text></View>
+            <View style={{ flex: 1 }}><Text style={ct.h3}>{t.name}</Text><Text style={ct.small}>{t.about || (t.open ? (isSimple() ? $t("app.chat.screens.People.open_group", "Open group") : 'Open local group') : 'Invite only')} · {people(t.members)}</Text></View>
           </View>
           {t.rules && rulesFor === t.id ? <Mo motionKey="glow.r72_squad_moods_hoods_town_card_unfold" now><View style={{ marginTop: 10, padding: S.md, borderRadius: 14, backgroundColor: CC.bg }}>
             <Text style={[ct.tiny, { marginBottom: 6 }]}>{isSimple() ? $t("app.chat.screens.People.group_rules", "Group rules") : $t("app.chat.screens.People.hood_rules", "HOOD RULES")}</Text><Text style={{ color: CC.ink, lineHeight: 20 }}>{t.rules}</Text>
@@ -305,7 +306,7 @@ export function TownRoom({ route, navigation }: any) {
   };
   return (
     <View style={{ flex: 1 }}><CScreen>
-      <Mo motionKey="glow.r72_squad_moods_hoods_member_join_bubble" trigger={t.members}><CHeader title={t.name} sub={simple ? `${t.open ? $t("app.chat.screens.People.open_group", "Open group") : $t("app.chat.screens.People.secret_group", "Secret group")} · ${t.members} ${$t("app.chat.screens.People.members_word", "members")}${t.role ? ` · ${t.role === 'owner' ? $t("app.chat.screens.People.you_own_it", "you own it") : t.role === 'member' ? $t("app.chat.screens.People.you_are_a_member", "you are a member") : $t("app.chat.screens.People.you_help_run_it", "you help run it")}` : ''}` : `${t.open ? 'Open' : 'Secret'} local group · ${t.members} members · ${t.role === 'owner' ? 'you are the owner' : `you are ${/^[aeiou]/i.test(t.role ?? 'visitor') ? 'an' : 'a'} ${t.role ?? 'visitor'}`}`} /></Mo>
+      <Mo motionKey="glow.r72_squad_moods_hoods_member_join_bubble" trigger={t.members}><CHeader title={t.name} sub={simple ? `${t.open ? $t("app.chat.screens.People.open_group", "Open group") : $t("app.chat.screens.People.secret_group", "Secret group")} · ${people(t.members)}${t.role ? ` · ${t.role === 'owner' ? $t("app.chat.screens.People.you_own_it", "you own it") : t.role === 'member' ? $t("app.chat.screens.People.you_are_a_member", "you are a member") : $t("app.chat.screens.People.you_help_run_it", "you help run it")}` : ''}` : `${t.open ? 'Open' : 'Secret'} local group · ${people(t.members)} · ${t.role === 'owner' ? 'you are the owner' : `you are ${/^[aeiou]/i.test(t.role ?? 'visitor') ? 'an' : 'a'} ${t.role ?? 'visitor'}`}`} /></Mo>
       {t.role ? <HoodIdentity id={id} admin={admin} show={show} /> : null}
       <TownCover tid={id} role={t.role} show={show} />
       {t.role ? null : <TownJoin id={id} code={code} town={t} show={show} onIn={open} />}

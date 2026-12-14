@@ -33,7 +33,7 @@ def join_gate(db: Session, t: M.Town, u: M.User) -> None:
     x = db.get(E.MembershipTier, tier)
     if not x or not x.active: return      # a tier taken off sale doesn't lock the Hood
     if not has_access(db, t, u, tier):
-        raise HTTPException(402, {"message": f"This Hood is for {x.name} members", "tierId": x.id, "creatorId": x.creator_id, "price": x.price})
+        raise HTTPException(402, {"message": f"This group is for {x.name} members", "tierId": x.id, "creatorId": x.creator_id, "price": x.price})
 
 class PaidIn(BaseModel): tierId: str | None = Field(default=None, max_length=40)
 
@@ -41,16 +41,16 @@ class PaidIn(BaseModel): tierId: str | None = Field(default=None, max_length=40)
 def get_paid(tid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _on(db, u): return {"on": False, "tier": None}
     t = db.get(M.Town, tid)
-    if not t or t.suspended: raise HTTPException(404, "Town not found")
+    if not t or t.suspended: raise HTTPException(404, "Group not found")
     x = db.get(E.MembershipTier, tier_of(db, tid) or "")
     return {"on": True, "tier": {"id": x.id, "name": x.name, "price": x.price, "access": has_access(db, t, u, x.id)} if x and x.active else None}
 
 @router.put("/towns/{tid}/paid")
 def set_paid(tid: str, b: PaidIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if not _on(db, u): raise HTTPException(403, "Paid Hoods are switched off")
+    if not _on(db, u): raise HTTPException(403, "Paid groups are switched off")
     t = db.get(M.Town, tid)
-    if not t or t.suspended: raise HTTPException(404, "Town not found")
-    if t.owner_id != u.id: raise HTTPException(403, "Only the Hood's owner can do this")
+    if not t or t.suspended: raise HTTPException(404, "Group not found")
+    if t.owner_id != u.id: raise HTTPException(403, "Only the owner of this group can do this")
     r = db.get(M.KV, (NS, tid))
     if b.tierId:
         x = db.get(E.MembershipTier, b.tierId)

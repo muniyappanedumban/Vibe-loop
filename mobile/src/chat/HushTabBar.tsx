@@ -9,6 +9,7 @@ import { HUSH_TABS as ALL_HUSH_TABS, type HushTab } from './hushTabs';
 import { SIMPLE_HUSH } from '../lib/simpleMode';
 const SIMPLE_HUSH_TABS = SIMPLE_HUSH.map(t => ({ key: t.key, label: t.label, route: t.route })) as HushTab[];
 import { pressTab } from '../navigation/tabPress';
+import { tabAlias } from '../lib/tabs';
 import { SkylineTabBar } from '../navigation/SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
 import { ChatIcon, ChatIconName } from './ChatIcon';
@@ -24,10 +25,12 @@ const SIMPLE_TAB_SCREENS = new Set(['Chats', 'Vibes', 'CallLog', 'ChatMe']);   /
 
 export function HushTabBar({ state, navigation, simple }: { state: any; navigation: any; simple?: boolean }) {
   const HUSH_TABS = simple ? SIMPLE_HUSH_TABS : ALL_HUSH_TABS;   /* Simple LoopVib: Chats, Updates, Calls, Me */
-  const current = HUSH_TABS.find(t => t.route === state?.routes?.[state?.index]?.name) ?? HUSH_TABS[0];
+  // With features.navV2 the same screens have other names (Chats = Inbox, Towns = Rooms, ChatMe = HushMe): press and light the one that exists here.
+  const has = (r: string) => !!state?.routes?.some((x: any) => x.name === r); const at = (r: string) => (has(r) ? r : tabAlias(r));
+  const here = state?.routes?.[state?.index]?.name; const current = HUSH_TABS.find(t => at(t.route) === here) ?? HUSH_TABS[0];
   const sky = useSkyline('hush'); const strings = useStrings();
   const unread = useInboxUnread('hush');
-  const go = (t: HushTab) => pressTab(state, navigation, t.route, () => ((simple ? SIMPLE_TAB_SCREENS : TAB_SCREENS).has(t.route) ? navigation : (navigation.getParent?.() ?? navigation)).navigate(t.route));
+  const go = (t: HushTab) => pressTab(state, navigation, at(t.route), () => ((simple ? SIMPLE_TAB_SCREENS : TAB_SCREENS).has(t.route) ? navigation : (navigation.getParent?.() ?? navigation)).navigate(at(t.route)));
   if (sky) return <SkylineTabBar sky={sky} items={HUSH_TABS.map(t => ({ key: t.key, name: t.route, icon: 'chat' as any, label: simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : (strings[`nav.hush.${t.key}`] ?? t.label), focused: t.key === current.key,
     badge: t.key === 'chats' ? unread : 0, iconEl: (color: string, size: number) => <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />, onPress: () => go(t) }))} />;
   return (

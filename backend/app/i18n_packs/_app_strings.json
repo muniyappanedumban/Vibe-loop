@@ -8487,6 +8487,7 @@
   "app.chat.screens.People.type_something": "Type something",
   "app.chat.screens.People.open_group": "Open group",
   "app.chat.screens.People.secret_group": "Secret group",
+  "app.chat.screens.People.member_one": "member",
   "app.chat.screens.People.members_word": "members",
   "app.chat.screens.People.you_own_it": "you own it",
   "app.chat.screens.People.you_are_a_member": "you are a member",
