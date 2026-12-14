@@ -121,3 +121,12 @@ def test_a_banned_person_is_refused_by_may_join(client, riya, monkeypatch):
     cid = a_group(client, riya)
     assert client.put(f"/conv/{cid}/bans/u3", headers=riya, json={"reason": "spam"}).status_code == 200
     with SessionLocal() as db: c = db.get(M.Conv, cid); assert may_join(db, c, "u3") is False and may_join(db, c, "u5") is True
+
+
+def test_a_group_note_is_marked_in_the_chat_list(client, riya, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "publicGroups", True)
+    cid = a_group(client, riya)
+    assert client.put(f"/conv/{cid}/visibility", headers=riya, json={"visibility": "public", "category": "sports"}).status_code == 200
+    row = lambda: next(c for c in client.get("/conv", headers=riya).json() if c["id"] == cid)["last"]
+    assert row()["kind"] == "system"
+    assert client.post(f"/conv/{cid}/messages", headers=riya, json={"text": "hello all"}).status_code == 200 and "kind" not in row()

@@ -92,6 +92,7 @@ def book(biz: str, b: BookIn, u: M.User = Depends(write_limit("message")), db: S
 
 @router.get("/conv/{cid}/business")
 def in_chat(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .leaving import gone_for
     from .routes_chat import get_conv
     from .v2common import blocked_between
     c = get_conv(db, cid, u); out: dict = {"mine": None, "shop": None}
@@ -101,7 +102,7 @@ def in_chat(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     lab, rep = BT._on(db, u, "bizLabels"), BT._on(db, u, "bizReplies")
     if (lab or rep) and BT.is_business(db, u.id):
         t = BT.tools(db, u.id); out["mine"] = {"labels": t["labels"] if lab else [], "picked": ((c.state or {}).get(u.id) or {}).get("bizLabels") or [], "replies": t["replies"] if rep else []}
-    if o.suspended or blocked_between(db, u.id, o.id) or not BT.is_business(db, o.id): return out
+    if o.suspended or gone_for(u, o) or blocked_between(db, u.id, o.id) or not BT.is_business(db, o.id): return out
     # only what this business has opened itself: a person who merely has an ads account is not shown as a shop
     items = BT._on(db, u, "bizCatalog") and bool(db.scalar(select(func.count()).select_from(M.Product).where(M.Product.creator_id == o.id, M.Product.kind == "physical", M.Product.active.is_(True))))
     casts = BT._on(db, u, "bizBroadcast") and bool(((db.get(M.KV, ("bizlists", o.id)) or M.KV(value=[])).value)); yes = u.id in BT.opted(db, o.id); books = takes_bookings(db, u, o.id)
