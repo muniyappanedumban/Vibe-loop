@@ -12,7 +12,7 @@ export default function PaidAiCard() {
   useEffect(() => { api<Lock>('/admin/paid-ai').then(setD).catch(e => setMsg((e as Error).message)); }, []);
   const save = async (on: boolean) => {
     setBusy(true); setMsg('');
-    try { setD(await api<Lock>('/admin/paid-ai', { method: 'PUT', body: JSON.stringify({ on, reason: reason.trim() }) })); setReason(''); }
+    try { setD(await api<Lock>('/admin/paid-ai', { method: 'PUT', body: { on, reason: reason.trim() } })); setReason(''); }
     catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   const short = reason.trim().length < 10;

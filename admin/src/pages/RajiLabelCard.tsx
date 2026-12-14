@@ -16,7 +16,7 @@ export default function RajiLabelCard() {
   useEffect(() => { api<View>('/admin/raji/label').then(take).catch(e => setMsg((e as Error).message)); }, []);
   const run = async (path: string, method: string, body?: unknown, done = 'Saved.') => {
     setBusy(true); setMsg('');
-    try { take(await api<View>(path, { method, ...(body ? { body: JSON.stringify(body) } : {}) })); setMsg(done); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
+    try { take(await api<View>(path, { method, ...(body ? { body } : {}) })); setMsg(done); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
   if (!d || !f) return <Card title="Name and version">{msg ? <p>{msg}</p> : <p>Loading…</p>}</Card>;
   return <Card title="Name and version" extra={<Pill tone={d.next ? 'coral' : 'mint'}>{d.next ? 'a new label is being released' : 'one label for everyone'}</Pill>}>
@@ -30,9 +30,9 @@ export default function RajiLabelCard() {
       <label>What is new (one line each, 8 at most)<textarea rows={4} value={news} onChange={e => setNews(e.target.value)} /></label>
     </div>
     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-      <button disabled={busy || !f.name.trim() || !f.version.trim()} onClick={() => run('/admin/raji/label', 'PUT', { ...f, whatsNew: news.split('\n').map(x => x.trim()).filter(Boolean) }, 'Saved as "next". Nobody sees it until you release it.')}>Save as next</button>
-      <button disabled={busy || !d.next} onClick={() => run('/admin/raji/label/keep', 'POST', undefined, 'Kept: everyone sees it now.')}>Keep for everyone</button>
-      <button disabled={busy || (!d.next && !d.before)} onClick={() => run('/admin/raji/label/back', 'POST', undefined, 'Done.')}>{d.next ? 'Drop the new label' : 'Go back one version'}</button>
+      <button type="button" className="btn sm" disabled={busy || !f.name.trim() || !f.version.trim()} onClick={() => run('/admin/raji/label', 'PUT', { ...f, whatsNew: news.split('\n').map(x => x.trim()).filter(Boolean) }, 'Saved as "next". Nobody sees it until you release it.')}>Save as next</button>
+      <button type="button" className="btn sm" disabled={busy || !d.next} onClick={() => run('/admin/raji/label/keep', 'POST', undefined, 'Kept: everyone sees it now.')}>Keep for everyone</button>
+      <button type="button" className="btn sm" disabled={busy || (!d.next && !d.before)} onClick={() => run('/admin/raji/label/back', 'POST', undefined, 'Done.')}>{d.next ? 'Drop the new label' : 'Go back one version'}</button>
     </div>
     <p style={{ opacity: 0.75 }}>{d.note}</p>
     {msg ? <p>{msg}</p> : null}

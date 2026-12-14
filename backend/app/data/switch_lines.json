@@ -1414,6 +1414,10 @@
 "name": "RAJI basic answers",
 "line": "People can ask RAJI simple questions and get an answer from our help pages or our own free model."
 },
+"rajiLabel": {
+"name": "New RAJI name and version",
+"line": "The people this reaches see the new name, version and line saved on the RAJI page; everyone else sees the current ones."
+},
 "rankingSimulator": {
 "name": "Feed ranking test",
 "line": "Staff can try new feed settings on a sample and compare with today's, without saving anything."

@@ -35,11 +35,10 @@ router = APIRouter(tags=["raji"])
 BASE["features"].setdefault("raji01", False)
 META["raji01"] = ("rji", "vibeloop10", "normal", ["rji"])
 STAFF = perm("config")
-LABEL = "RAJI 1.0"; NS = "rji"
+LABEL = "RAJI 1.0"; NS = "rji"      # the person's own switch sits in their rji settings row (already in export and erase); the admin row is rji / raji01
 def _label(db, u):      # the admin sets the name and version (rji_label.py); LABEL is only the default
     from .rji_label import label_for
     return label_for(db, u)
-#      # the person's own switch sits in their rji settings row (already in export and erase); the admin row is rji / raji01
 SEED = json.load(open(os.path.join(os.path.dirname(__file__), "data", "raji_facts.json"), encoding="utf-8"))
 FACT_KEYS = tuple(SEED["facts"])
 _any = lambda words: "(?:" + "|".join(re.escape(w) for w in words) + ")"
