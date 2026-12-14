@@ -16,8 +16,9 @@ export function SwipeReveal({ animate, label, color, onAction, children }: { ani
     onPanResponderRelease: (_, g) => to(settleAt(g.dx, open.current)), onPanResponderTerminate: () => to(open.current ? -REVEAL_W : 0),
   })).current;
   return <View style={{ overflow: 'hidden' }} accessibilityActions={[{ name: 'activate', label }]} onAccessibilityAction={() => onAction()}>
-    <Pressable onPress={() => { to(0); onAction(); }} accessibilityRole="button" accessibilityLabel={label} style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: REVEAL_W, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ color: '#fff', fontWeight: '700' }}>{label}</Text></Pressable>
+    <Animated.View style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: REVEAL_W, opacity: x.interpolate({ inputRange: [-8, 0], outputRange: [1, 0], extrapolate: 'clamp' }) }}>{/* drawn only while pulled: it showed through the call list's clear rows */}
+      <Pressable onPress={() => { to(0); onAction(); }} accessibilityRole="button" accessibilityLabel={label} style={{ flex: 1, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: '#fff', fontWeight: '700' }}>{label}</Text></Pressable></Animated.View>
     <Animated.View {...pan.panHandlers} style={{ transform: [{ translateX: x }] }}>{children}</Animated.View>
   </View>;
 }

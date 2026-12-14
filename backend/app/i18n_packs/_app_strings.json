@@ -6741,6 +6741,7 @@
   "app.chat.thread.earlier": "Earlier",
   "app.chat.thread.empty": "Nothing here yet.",
   "app.chat.thread.more": "Load more",
+  "app.chat.thread.reply_one": "reply",
   "app.chat.thread.replies": "replies",
   "app.chat.thread.reply": "Reply in thread",
   "app.chat.thread.send": "Send",

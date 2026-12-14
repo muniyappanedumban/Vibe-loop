@@ -79,7 +79,7 @@ export function ExportNotes({ show }: { show: (m: string, k?: any) => void }) {
     try {
       const text = notesText(await call<ExportNote[]>('GET', '/me/notes/export?fmt=json', undefined, 60000), priv); if (!same(who)) return;
       if (!text) { show($t("app.screens.planShare.nothing", "There's nothing to save."), 'err'); return; }
-      if (Platform.OS === 'web') { const a = document.createElement('a'); const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.href = url; a.download = 'vibeloop-notes.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); }
+      if (Platform.OS === 'web') { const a = document.createElement('a'); const url = URL.createObjectURL(new Blob([text], { type: 'text/plain' })); a.href = url; a.download = 'loopvib-notes.txt'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 4000); }
       else await Share.share({ title: $t("app.screens.planShare.file_title", "My notes"), message: text });
       if (same(who)) setOpen(false);
     } catch (e: any) { if (same(who)) show(e.message, 'err'); } finally { setBusy(false); }

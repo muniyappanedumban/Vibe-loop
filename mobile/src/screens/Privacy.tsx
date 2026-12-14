@@ -126,7 +126,7 @@ export function MyData() {
         try {
           const { Directory } = require('expo-file-system');
           const dir = await Directory.pickDirectoryAsync();
-          const f = dir.createFile(`vibeloop-${d.account.handle.replace('@', '')}-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
+          const f = dir.createFile(`loopvib-${d.account.handle.replace('@', '')}-${new Date().toISOString().slice(0, 10)}.json`, 'application/json');
           await f.write(json); saved = true; show('Saved your data file');
         } catch { /* user cancelled the folder picker, or saving isn't supported → share instead */ }
       }
