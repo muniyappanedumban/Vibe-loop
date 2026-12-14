@@ -4658,7 +4658,7 @@
   "app.screens.Studio.make": "Make",
   "app.screens.Studio.mini_vote_optional_poll": "MINI VOTE (OPTIONAL POLL)",
   "app.screens.Studio.mood_tag": "MOOD TAG",
-  "app.screens.Studio.non_destructive_your_original_clip_is_ke": "Non-destructive: your original clip is kept; trims & captions are saved as an edit.",
+  "app.screens.Studio.original_kept": "Your original clip is kept. Trims and captions can be changed later.",
   "app.screens.Studio.now": "Now",
   "app.screens.Studio.open_as_a_blink_chain": "Open as a Blink Chain",
   "app.screens.Studio.open_the_timeline": "Open the timeline",

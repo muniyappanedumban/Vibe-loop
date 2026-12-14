@@ -139,6 +139,8 @@ import { mediaUpdatedLabel } from '../lib/postVersions';     // R187 §19: Media
 import { SearchEntry } from '../components/SearchEntry';
 import { MyDayPin } from './MyDay';
 import { circles } from '../lib/storyRow';
+import { freshVideo } from '../lib/freshVideo';
+import { RepostOf } from '../components/PostR72';
 
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
@@ -163,6 +165,8 @@ export function SparkRow({ navigation }: any) {
 }
 
 const WHY_ICON: Record<string, any> = { boost: 'bolt', relationship: 'users', interaction: 'chat', category: 'hash', engagement: 'heart', recency: 'clock', completion: 'play', popular: 'flame' };  // codes from GET /posts/{id}/why
+/** A video that can't load: the server may have finished the edited one since (lib/freshVideo). */
+const newVideo = (p: Post) => { if (online()) freshVideo<any>(p, id => apiCall<any>('GET', `/posts/${encodeURIComponent(id)}`), f => useSocial.setState({ posts: f(useSocial.getState().posts) })).catch(() => {}); };
 const postActions = makePostActions<Post>({
   posts: () => useSocial.getState().posts, setPosts: f => useSocial.setState({ posts: f(useSocial.getState().posts) }),
   removed: () => useRemoved.getState().map, setRemoved: f => useRemoved.setState(x => ({ map: f(x.map) })),
@@ -309,13 +313,13 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
               <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? <>Boosted posts turned off <SkyGlyph name="check" off="✓" size={14} tone="accent" /></> : 'Turn off boosted posts'}</Text></Pressable></View> : null}
           <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: tabAlias('Home') }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: S.sm, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Social.tune_your_streamdial_on_home", "Tune your Streamdial on Home →")}</Text></Pressable></View> : null}
       </View> : null}
-      {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : p.kind === 'thought' ? (
+      {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : (p as any).canvas?.repostOf ? <RepostOf p={p} navigation={navigation} /> : p.kind === 'thought' ? (
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }, thoughtAr((p as any).canvas?.aspect)]}><ThoughtText text={p.text ?? ''} style={s.thoughtT} /></View>
       ) : p.kind === 'audio' && p.mediaUrl ? <AudioPost url={p.mediaUrl} text={p.text} durationSec={(p as any).durationSec} /> : (
         <Pressable onPress={tapPicture} accessible={!twoButtons} onLongPress={() => p.kind === 'motion' && !simpleShare && navigation.navigate('Main', { screen: tabAlias('Motion') })} accessibilityLabel={pictureLabel(p as any, c.name)} accessibilityHint={inDetail ? "Double tap to like" : "Tap to open, double tap to like"}>
           {p.media && p.media.length > 1 ? <View>{isDual((p as any).canvas, p.media) ? <DualPhoto onTap={tapPicture} labels={require('../lib/config').useConfig.getState().cfg?.features?.nowThen === true ? (p as any).canvas?.dualLabels : null} layout={dualLayout((p as any).canvas, p.media)!} items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} photos={(p as any).canvas?.photos} h={440} onIndex={i => { slide.current = i; }} /> : <Carousel items={p.media} lens={lensOf(p)} place={p.place} hue={p.hue} edit={(p as any).edit} photos={(p as any).canvas?.photos} h={360} sound={inDetail} active={playHere} onIndex={i => { slide.current = i; }} />}{burst ? <View style={s.burstSmall} pointerEvents="none"><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</View> :
           (p as any).edit?.duetOf && !(p as any).edit?.rendered && (p as any).edit?.duetMediaUrl ? <DuetPlayer post={p} h={440} /> :
-          (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} city={p.place} h={440} sound={inDetail} localSound={!inDetail} active={playHere} /> :
+          (p as any).mediaKind === 'video' && p.mediaUrl ? <VideoClip key={p.mediaUrl} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} city={p.place} h={440} sound={inDetail} localSound={!inDetail} active={playHere} /> :
           p.mediaUrl && (p as any).canvas?.photos?.[0] ? <EditedMedia uri={mediaUri(p.mediaUrl)!} edit={(p as any).canvas.photos[0]} minAr={0.8}><CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />{burst ? <View style={s.burstSmall}><Fx on={moTap} kind="pop"><VibeMoji id={7} size={96} /></Fx></View> : null}</EditedMedia> :
           <Media uri={mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} city={p.place?.split(',').pop()?.trim()} h={stageFeed ? (p.kind === 'motion' ? 500 : 440) : p.kind === 'motion' ? 420 : 340} alt={(p.media as any)?.[0]?.alt} radius={glassFeed ? R.lg : undefined}>
             <CanvasText stickers={(p as any).canvas?.stickers} play={playHere} /><CanvasDrawing drawing={(p as any).canvas?.drawing} />
@@ -332,7 +336,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {inDetail ? mv.viewer : null}{inDetail ? nv.viewer : null}
       {hides('sound') ? null : <SoundChip sound={(p as any).sound} navigation={navigation} />}
       {hides('products') ? null : <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} />}
-      {inDetail ? <WorthItLine postId={p.id} mine={p.by === 'me'} navigation={navigation} /> : null}
+      {inDetail && !(p as any).canvas?.repostOf ? <WorthItLine postId={p.id} mine={p.by === 'me'} navigation={navigation} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.md }}>
         {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }} accessibilityLabel={$t("app.screens.Social.react", "React")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
           <Fx on={mine ? moLike : moUnlike} kind={mine ? 'pop' : 'drop'} changesOnly trigger={mine ?? ''}>{mine ? <VibeMoji id={reactionMoji(mine)} size={26} /> : <MarkOr id="VL_SOCIAL_LIKE" size={24} state={mine ? 'active' : undefined}><Icon name="heart" size={24} /></MarkOr>}</Fx>
@@ -631,7 +635,7 @@ export function Motion({ navigation }: any) {
         ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Ev motionKey="glow.loading_flick" kind="pop" when={srv.loading}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{simple ? (srv.loading ? $t("app.screens.Social.loading_videos", "Loading videos…") : $t("app.screens.Social.no_videos", "No videos yet. Be the first to post one.")) : srv.loading ? 'Loading videos…' : 'No videos yet — be the first to post a video.'}</Text></Ev></View>}
         renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage key={p0.id} ad={p0.__ad} place="flicks" active={activeId === p0.id} height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; return (
           <Pressable key={p.id} {...HOLDS} onPress={() => tapVideo(p)} onLongPress={simple ? () => setHolding(true) : undefined} onPressOut={simple ? () => setHolding(false) : undefined} delayLongPress={250} style={{ width, height }}>
-            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple && (holding || stopped === p.id), plain: simple }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
+            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={p.mediaUrl} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple && (holding || stopped === p.id), plain: simple }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
             <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{simple ? $t("app.screens.Social.videos", "Videos") : tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
@@ -655,7 +659,7 @@ export function Motion({ navigation }: any) {
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Avatar name={c.name} hue={c.hue} size={38} ring />
                 <Mo motionKey="glow.r72_flicks_video_creator_name_marquee" style={{ flexShrink: 1 }}><Text style={{ color: '#fff', fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>{c.handle}</Text></Mo>
-                <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable></Ev>
+                {p.mine || p.by === 'me' ? null : <Ev motionKey="glow.follow_from_flick" kind="pop" trigger={followLabel(st, p.by)}><Pressable accessibilityRole="button" onPress={() => st.follow(p.by)} style={s.followBtn}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{followLabel(st, p.by)}</Text></Pressable></Ev>}
               </View>
               <Ev motionKey="glow.swipe_next" kind="pop" when={activeId === p.id} trigger={activeId}><Text style={{ color: '#fff', fontWeight: '600', marginTop: 10, fontSize: 15, lineHeight: 22 }} numberOfLines={REEL_MIN ? 2 : undefined}><MojiInline s={p.text ?? ''} size={18} /></Text></Ev>
               {p.aiMade ? <Text style={{ color: 'rgba(255,255,255,0.85)', fontSize: 12, marginTop: S.xs }}>{$t("app.screens.Social.ai_made", "Made with AI")}</Text> : null}
