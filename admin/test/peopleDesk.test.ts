@@ -11,3 +11,9 @@ test('typed dates the server would refuse are not sent', () => {
   assert.deepEqual(rangeOf('custom', '2026-12-14', '2026-12-01', '2026-12-14'), { first: '2026-12-01', last: '2026-12-14' });
 });
 test('a missing number is never shown as zero', () => { assert.equal(count(null), 'Not counted'); assert.equal(count(0), '0'); assert.equal(count(1234567), '12,34,567'); });
+import { paiseOf, profitOf, rupees } from '../src/peopleDesk.ts';
+test('rupees typed become paise, and profit is unknown until costs are typed', () => {
+  assert.equal(paiseOf('1,250.50'), 125050); assert.equal(paiseOf(''), 0); assert.equal(paiseOf('-5'), null); assert.equal(paiseOf('1.234'), null); assert.equal(paiseOf('abc'), null);
+  assert.equal(profitOf(1000, undefined), null); assert.equal(profitOf(1000, {}), null); assert.equal(profitOf(1000, { servers: 300, other: 900 }), -200);
+  assert.equal(rupees(125050), '₹1,250.5');
+});

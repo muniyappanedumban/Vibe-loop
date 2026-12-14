@@ -63,7 +63,7 @@ def test_costs_are_typed_by_finance_and_checked(client, cfg, admin):
     assert put("2026-10", {"marketing": 700}).status_code == 200
     j = client.get("/admin/people/costs", headers=admin).json(); assert j["months"] == {"2026-11": {"servers": 250000, "other": 500}, "2026-10": {"marketing": 700}} and "salaries" in j["kinds"]
     assert put("2026-11", {"salaries": 9}).json()["costs"] == {"salaries": 9}      # the whole month is replaced
-    with SessionLocal() as db: assert db.query(M.AuditLog).filter(M.AuditLog.action == "people.costs").count() == 3
+    with SessionLocal() as db: assert db.query(M.Audit).filter(M.Audit.action == "people.costs").count() == 3
 
 
 def test_site_visits_count_page_opens_only_while_on_and_keep_nothing_personal(client, cfg, admin):
