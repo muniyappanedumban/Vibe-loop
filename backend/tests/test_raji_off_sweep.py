@@ -10,7 +10,7 @@ OPEN = {("GET", "/rji/status"), ("GET", "/raji/status"), ("DELETE", "/rji/conver
 
 
 # Routes whose empty body is refused (422) before the switch is asked: each gets a valid body, so the switch is what answers.
-BODY = {("POST", "/raji/ask"): {"text": "hello there"}, ("PUT", "/raji/me"): {"on": True}, ("PUT", "/raji/business/me"): {"tools": {}},
+BODY = {("POST", "/raji/day/plan"): {"text": "plan tomorrow"}, ("POST", "/raji/ask"): {"text": "hello there"}, ("PUT", "/raji/me"): {"on": True}, ("PUT", "/raji/business/me"): {"tools": {}},
         ("POST", "/raji/business/describe"): {"name": "Cotton saree"}, ("POST", "/raji/business/draft"): {"question": "What is the price?"}}
 
 

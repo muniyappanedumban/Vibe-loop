@@ -412,3 +412,5 @@ Object.assign(ADDON_SCREENS, { MyDaySleep, MyDayCalendar, MyDayQuick });
 Object.assign(ADDON_SCREENS, { MyDay, MyDayActivity, MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga });
 import { MyDayRecipes } from '../MyDayRecipes';      // My Day recipes (myDayRecipes, OFF): only recipes a named person has checked
 Object.assign(ADDON_SCREENS, { MyDayRecipes });
+import { MyDayRaji } from '../MyDayRaji';      // My Day: RAJI plans the day (myDayRaji + rji, OFF); plan and chat stay on the phone
+Object.assign(ADDON_SCREENS, { MyDayRaji });
