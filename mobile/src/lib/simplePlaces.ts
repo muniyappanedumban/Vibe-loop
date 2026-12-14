@@ -17,3 +17,7 @@ const open = (cfg: Cfg, x: SimpleItem) => !cfg.features || sectionOn(x.route, cf
 /** Unknown ids (a newer server) are skipped. */
 export const toolsFrom = (cfg: Cfg): SimpleItem[] => (cfg.simple?.tools ?? []).map(i => SIMPLE_ITEMS[i]).filter(x => !!x && open(cfg, x));
 export const homeFrom = (cfg: Cfg): SimpleItem | null => [SIMPLE_ITEMS[cfg.simple?.home ?? '']].find(x => !!x && open(cfg, x)) ?? null;
+
+// Simple app, Profile > Tools (APK 217 fault): these rows wait behind "More". Nothing is removed.
+export const BEHIND_MORE = new Set(['CreatorInsights', 'Personas', 'Trips']);
+export const shownInTools = (route: string, simple: boolean, more: boolean): boolean => !simple || more || !BEHIND_MORE.has(route);

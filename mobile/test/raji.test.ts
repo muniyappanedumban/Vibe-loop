@@ -34,3 +34,20 @@ test('place answers: the place is asked for only on a tap, sent with that one qu
   assert.equal(scr.split('expo-location').length - 1, 1); assert.ok(scr.indexOf('expo-location') > scr.indexOf('const withPlace'));
   assert.doesNotMatch(scr, /useEffect\([^)]*withPlace|Background|watchPosition|AsyncStorage/); assert.match(scr, /onPress=\{\(\) => withPlace\(t\.q\)\}/);
 });
+
+// APK 217: one door in the RAJI chat, and three Tools rows behind "More" in the simple app.
+import { ruleLine } from '../src/lib/raji.ts';
+import { shownInTools } from '../src/lib/simplePlaces.ts';
+import { readFileSync as rf217 } from 'node:fs';
+test('the main chat asks the fixed rules first; pass goes on to the chat', () => {
+  assert.equal(ruleLine({ kind: 'pass' }, 'hi'), null); assert.equal(ruleLine(null, 'hi'), null);
+  assert.deepEqual(ruleLine({ kind: 'refused', say: 'No.', label: 'RAJI 0.1' }, 'x'), { text: 'No.', label: 'RAJI 0.1', actions: [] });
+  assert.deepEqual(ruleLine({ kind: 'places', say: 'Found 3.' }, 'food near me')!.actions, [{ label: 'Show', route: 'RajiAsk', params: { text: 'food near me' } }]);
+  assert.deepEqual(ruleLine({ kind: 'make', say: 'Open the maker.', open: 'PosterMaker', params: { a: 1 } }, 'q')!.actions, [{ label: 'Open', route: 'PosterMaker', params: { a: 1 } }]);
+  const s = rf217(new URL('../src/screens/RjiAi.tsx', import.meta.url), 'utf8');
+  assert.match(s, /'\/raji\/ask', \{ text: t, rulesOnly: true \}/); assert.match(s, /raji01 && !simple \? <Card/);
+});
+test('simple Tools: My numbers, Personas and Trips wait behind More; nothing is removed', () => {
+  for (const r of ['CreatorInsights', 'Personas', 'Trips']) { assert.equal(shownInTools(r, true, false), false); assert.equal(shownInTools(r, true, true), true); assert.equal(shownInTools(r, false, false), true); }
+  assert.equal(shownInTools('MyCode', true, false), true);
+});

@@ -29,3 +29,14 @@ export const storeLinks = (c: RajiCard): { label: string; url: string }[] => c.c
 export const STARTERS = ['What is 18% GST on ₹500?', 'How does my post reach more people?', 'How do I run an ad for my shop?', 'Who made LoopVib?'];
 /** "1.2 km" / "300 m" for a place card. */
 export const kmText = (km?: number) => km == null ? '' : km < 1 ? `${Math.round(km * 100) * 10} m` : `${km.toFixed(1)} km`;
+
+// One door (APK 217 fault): the main RAJI chat asks the fixed rules first ({ rulesOnly: true }). 'pass' = no rule spoke, the chat answers itself.
+// Answers with cards, places or a maker get one button to the page that shows them in full; nothing opens by itself.
+export type RuleLine = { text: string; label: string; actions: { label: string; route: string; params?: any }[] };
+export function ruleLine(a: any, q: string): RuleLine | null {
+  if (!a || a.kind === 'pass' || typeof a.say !== 'string' || !a.say) return null;
+  const actions = a.kind === 'make' && a.open ? [{ label: 'Open', route: a.open, params: a.params }]
+    : ['products', 'places', 'needPoint', 'trip'].includes(a.kind) ? [{ label: 'Show', route: 'RajiAsk', params: { text: q.slice(0, RAJI_MAX) } }]
+    : a.open ? [{ label: 'Open', route: a.open }] : [];
+  return { text: a.say, label: a.label ?? 'RAJI', actions };
+}
