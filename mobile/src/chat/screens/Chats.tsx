@@ -93,7 +93,8 @@ import { StickerStudio, StickerView, useStickersOn } from '../../components/Stic
 import { customToken, parseCustom } from '../../lib/stickerRules';
 import { shortWords } from '../shortWords';
 import { hasOwnControls, pressableWords } from '../ownControls';
-import { HEART_MOJI, gestureOn, heartable, tapper } from '../messageGestures';
+import { gestureOn, heartable, tapper } from '../messageGestures';
+import { HEART_MOJI } from '../bubblemoji';
 import { MessageInfo } from '../MessageInfo';
 import { EditHistory, EditNotice, forwardedWords } from '../EditHistory';
 import { behindLock, starBox } from '../starRules';

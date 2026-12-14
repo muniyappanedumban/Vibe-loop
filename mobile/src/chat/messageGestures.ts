@@ -1,10 +1,6 @@
 // Double tap a message for a heart, pull it to reply (owner, 15 Dec; features.chatDoubleTap and chatPullReply, OFF; own switch in Hush settings).
-// LoopVib's own emoji have no plain heart: the heart is the BubbleMoji that carries one. Pure: test/messageGestures.test.ts.
-import { BUBBLEMOJI } from './bubblemoji';
+// Pure: test/messageGestures.test.ts.
 import { DOUBLE_TAP_MS, isDoubleTap } from '../lib/doubleTap';
-
-const HEART_ACC = 6;      // bubblemoji.ts ACC: the small pink heart
-export const HEART_MOJI = BUBBLEMOJI.find(b => b.acc === HEART_ACC)!.id;
 
 type M = { kind: string; deleted?: boolean; pending?: boolean; reactions?: { by: string }[] };
 /** Only adds: somebody who reacted already keeps what they chose. */

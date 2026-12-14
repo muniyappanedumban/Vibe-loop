@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { HEART_MOJI, gestureOn, heartable, tapper } from '../src/chat/messageGestures.ts';
-import { bubbleSvg } from '../src/chat/bubblemoji.ts';
+import { gestureOn, heartable, tapper } from '../src/chat/messageGestures.ts';
+import { BUBBLEMOJI, HEART_MOJI, bubbleSvg } from '../src/chat/bubblemoji.ts';
 
-test('the heart is the emoji that carries a heart', () => assert.match(bubbleSvg(HEART_MOJI), /#FF5A8A/));
+test('the heart is its own drawing and is not in the picker', () => { assert.match(bubbleSvg(HEART_MOJI), /#F0386B/); assert.ok(!BUBBLEMOJI.some(b => b.id === HEART_MOJI)); });
 test('a double tap only adds: never on a removed, unsent or already answered message', () => {
   assert.equal(heartable({ kind: 'text', reactions: [{ by: 'u2' }] }), true); assert.equal(heartable({ kind: 'text', reactions: [{ by: 'me' }] }), false);
   for (const m of [{ kind: 'text', deleted: true }, { kind: 'text', pending: true }, { kind: 'system' }]) assert.equal(heartable(m), false);
