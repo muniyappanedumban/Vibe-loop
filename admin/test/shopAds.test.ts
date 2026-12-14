@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import { SWITCHES, bpsOf, percentOf, priceWords, slotMinutes, slotsProblem, type Slot } from '../src/shopAds.ts';
 
 const slot = (p: Partial<Slot> = {}): Slot => ({ id: 'evening', name: 'Evening', from: '17:00', to: '21:00', on: true, bps: 12000, ...p });
-test('ten switches, each with a plain line that is also in the server list', () => {
-  assert.equal(SWITCHES.length, 10); assert.equal(new Set(SWITCHES.map(s => s[0])).size, 10);
+test('eleven switches, each with a plain line that is also in the server list', () => {
+  assert.equal(SWITCHES.length, 11); assert.equal(new Set(SWITCHES.map(s => s[0])).size, 11);
   const lines = JSON.parse(fs.readFileSync(new URL('../../backend/app/data/switch_lines.json', import.meta.url), 'utf8'));
   for (const [k, , line] of SWITCHES) { assert.equal(lines[k]?.line, line, k); assert.ok(!/\b(flag|endpoint|bps|cpm)\b/i.test(line), k); }
 });

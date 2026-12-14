@@ -13,6 +13,7 @@ export const SWITCHES: [key: string, name: string, line: string][] = [
   ['adsDevice', 'Choose by device', 'A shop can choose phones, tablets or computers, and Android, iPhone or the website.'],
   ['adsReadLang', 'Languages people read', 'An ad in a language also reaches people who said they read that language.'],
   ['adsSmallZones', 'Small zones on the map', 'A shop can draw up to five small areas on the map for its ad.'],
+  ['adsCircle', 'Change the circle on the map', 'A shop makes the circle of its ad smaller or wider with minus and plus or by pulling it, and sees how many people match.'],
   ['adsRajiFill', 'RAJI fills the ad form', 'A shop tells RAJI what it wants and RAJI fills the form. The shop still confirms.'],
 ];
 export const LIMITS: [key: 'minSlotMinutes' | 'holdsPerDay' | 'minPeople', label: string, lo: number, hi: number][] = [

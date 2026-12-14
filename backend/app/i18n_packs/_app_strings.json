@@ -10390,5 +10390,11 @@
   "app.components.PlaceFind.you_none": "No places to suggest here yet.",
   "app.components.PlaceFind.stop": "Stop picking for me",
   "app.components.PlaceFind.start": "Pick for me",
-  "app.components.PlaceFind.clear": "Clear"
+  "app.components.PlaceFind.clear": "Clear",
+  "app.components.RadiusMap.wider": "Wider circle",
+  "app.components.RadiusMap.smaller": "Smaller circle",
+  "app.components.RadiusMap.sizes": "{a} to {b} km",
+  "app.components.RadiusMap.counting": "Counting people…",
+  "app.components.RadiusMap.match": "{n} people match today. A guess, not a promise.",
+  "app.components.RadiusMap.no_count": "The count will be back in a few minutes."
 }

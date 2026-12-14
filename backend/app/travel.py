@@ -229,6 +229,9 @@ def search(db: Session, u: M.User, q: str, n: int = 6) -> list[dict]:
     """For the place picker: imported places whose name begins like this."""
     q = " ".join(q.lower().split())
     if len(q) < 2 or not may(db, u, "travel", "glow"): return []
+    if may(db, u, "travelStreets", "glow"):      # streets and areas by name, said in words: every place picker of the app and the Ads website asks here
+        from .travel_search import lookup
+        return [{"name": x["name"], "address": ", ".join(v for v in (x["what"], x["where"]) if v), "lat": x["lat"], "lng": x["lng"], "placeId": None, "source": "vibeloop"} for x in lookup(db, u, q, None, "glow", n)]
     rows = db.scalars(select(TravelPlace).where(func.lower(TravelPlace.name).startswith(q, autoescape=True), TravelPlace.kind.not_in({"area", *hidden_kinds(db, u), *(() if may(db, u, "travelStreets", "glow") else ("street",))})).order_by(TravelPlace.name).limit(n))
     return [{"name": p.name, "address": p.area, "lat": p.lat, "lng": p.lng, "placeId": None, "source": "vibeloop"} for p in rows]
 

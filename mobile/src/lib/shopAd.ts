@@ -31,6 +31,12 @@ export function pins(text: string, max: number): { list: string[]; problem: stri
   return { list, problem: bad ? `“${bad}” isn’t a PIN code. A PIN code has 6 digits.` : list.length > max ? `Up to ${max} PIN codes.` : null };
 }
 export const kmChoices = (r: { minKm: number; maxKm: number }) => { const l = [1, 3, 5, 10, 25].filter(k => k >= r.minKm && k <= r.maxKm); return l.length ? l : [r.minKm]; };
+/** The next size with minus or plus: 1 km at a time up to 10, then 5, then 10; always inside the admin's smallest and widest. */
+export function nextKm(km: number, up: boolean, r: { minKm: number; maxKm: number }): number {
+  const s = up ? (km < 10 ? 1 : km < 50 ? 5 : 10) : km <= 10 ? 1 : km <= 50 ? 5 : 10; const n = up ? Math.floor(km / s) * s + s : Math.ceil(km / s) * s - s; return Math.min(r.maxKm, Math.max(r.minKm, n));
+}
+/** Pulling the edge: the finger is `px` from the middle of a circle drawn `r0` wide for `km0`. */
+export const pullKm = (km0: number, r0: number, px: number, r: { minKm: number; maxKm: number }) => Math.min(r.maxKm, Math.max(r.minKm, Math.max(1, Math.round(km0 * px / Math.max(1, r0)))));
 export const firstKm = (r: { minKm: number; maxKm: number }) => Math.min(Math.max(3, r.minKm), r.maxKm);
 
 export type Easy = { line: string; url: string; /** chosen where the company keeps its budgets per brand */ brandId: string | null; needsBrand: boolean; hasPhoto: boolean; at: { lat: number; lng: number; label: string } | null; km: number; byPins: boolean; pins: string; budget: string; days: string; slots: string[] };

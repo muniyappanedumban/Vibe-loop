@@ -7,7 +7,7 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Tag, useToast }
 import { LocationPicker } from '../components/LocationPicker';
 import { MediaTray } from '../components/MediaTray';
 import { AreaPick } from '../components/AreaPick';
-import { RadiusMap } from '../components/RadiusMap';
+import { RadiusMap, RadiusPick, useCircle } from '../components/RadiusMap';
 import { moduleCall, online, useSession } from '../lib/api';
 import { LANG_NAMES, t as $t, useConfig } from '../lib/config';
 import { useMediaTray } from '../lib/media';
@@ -32,6 +32,7 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
   const { toast, show } = useToast(); const tray = useMediaTray(1); const [step, setStep] = useState(0), [busy, setBusy] = useState(false), [pick, setPick] = useState(false), [tried, setTried] = useState(false), [refused, setRefused] = useState('');
   const [biz, setBiz] = useState<'ok' | 'none' | string | null>(null); const [bg, setBg] = useState<any>(null); const [brands, setBrands] = useState<{ id: string; name: string }[] | null>(null);
   const [e, setE] = useState<Easy>({ line: '', url: '', brandId: null, needsBrand: false, hasPhoto: false, at: null, km: firstKm(o.radius), byPins: !o.radius.enabled, pins: '', budget: String(o.minBudget / 100), days: '5', slots: [] }); const set = (x: Partial<Easy>) => { setE(v => ({ ...v, ...x })); setTried(false); setRefused(''); };
+  const circle = useCircle();
   const [saved, setSaved] = useState<{ id: string; key: string; quote: Quote } | null>(null); const up = useRef<{ item: string; url: string } | null>(null);
   const loadBiz = () => { setBiz(null); call<any>('GET', '/business/account').then(a => { setBg(a?.policy?.radius?.map ?? null); setBiz('ok');
     if (a?.needsBrand) { set({ needsBrand: true }); call<any[]>('GET', '/business/brands').then(l => setBrands(l.filter(b => b.status === 'active')), () => setBrands([])); } }, x => setBiz(x?.status === 404 ? 'none' : String(x?.message ?? ''))); };
@@ -69,8 +70,8 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
       {o.radius.enabled ? <View style={wrap}><Chip label={$t(K + 'around', 'Around my shop')} active={!e.byPins} onPress={() => set({ byPins: false })} /><Chip label={$t(K + 'by_pin', 'PIN codes')} active={e.byPins} onPress={() => set({ byPins: true })} /></View> : null}
       {e.byPins ? <View style={{ marginTop: S.md }}><Field label={$t(K + 'pins', 'PIN codes, with commas')} value={e.pins} onChangeText={x => set({ pins: x })} keyboardType="numbers-and-punctuation" maxLength={900} placeholder="636701, 636705" /></View> : <>
         <Row icon="pin" title={e.at ? e.at.label : $t(K + 'shop_at', 'Where is your shop?')} sub={e.at ? $t(K + 'change', 'Tap to change') : $t(K + 'search', 'Search for the street or town')} onPress={() => setPick(true)} />
-        <View style={wrap}>{kmChoices(o.radius).map(k => <Chip key={k} label={`${k} km`} active={e.km === k} onPress={() => set({ km: k })} />)}</View>
-        {e.at ? <RadiusMap at={e.at} km={e.km} bg={bg} /> : null}
+        {circle && e.at ? <RadiusPick at={e.at} km={e.km} bg={bg} limits={o.radius} onKm={k => set({ km: k })} targeting={{ countries: ['IN'] }} /> : <><View style={wrap}>{kmChoices(o.radius).map(k => <Chip key={k} label={`${k} km`} active={e.km === k} onPress={() => set({ km: k })} />)}</View>
+        {e.at ? <RadiusMap at={e.at} km={e.km} bg={bg} /> : null}</>}
         <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'near_sub', 'We go by the PIN code people put in their profile, so a small circle is a close guess.')}</Text></>}
       <LocationPicker visible={pick} onClose={() => setPick(false)} onPick={p => { if (p && p.lat != null && p.lng != null) set({ at: { lat: p.lat, lng: p.lng, label: p.place } }); else if (p) show($t(K + 'from_list', 'Choose a place from the list, so we know where it is'), 'err'); else set({ at: null }); }} /></Card>
     : step === 2 ? <>

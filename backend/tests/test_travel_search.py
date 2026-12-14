@@ -86,3 +86,9 @@ def test_a_place_is_said_in_words(client, riya, admin, map_):
     finally: client.delete("/admin/travel/places?area=Testpuram", headers=admin)
     assert client.get("/travel/words?id=b9", headers={}).status_code == 401
     _sw(client, admin, "travelStreets", False); assert client.get("/travel/words?id=s3", headers=riya).status_code == 403
+
+def test_every_place_picker_gets_streets_and_a_point_gets_a_name(client, riya, admin, map_):
+    i = client.get("/places/search?q=cross cut", headers=riya).json()["items"]; assert ("Cross Cut Road", "Street, Gandhipuram, Testbatore") in {(x["name"], x["address"]) for x in i}
+    assert client.get("/travel/at?lat=11.0171&lng=76.9671", headers=riya).json() == {"name": "Cross Cut Road, Gandhipuram, Testbatore"} and client.get("/travel/at?lat=11.0171&lng=76.9671").status_code == 401
+    _sw(client, admin, "travelStreets", False); assert client.get("/travel/at?lat=11.0171&lng=76.9671", headers=riya).status_code == 403
+    assert "Cross Cut Road" not in {x["name"] for x in client.get("/places/search?q=cross cut", headers=riya).json()["items"]}

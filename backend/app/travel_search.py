@@ -91,6 +91,15 @@ def words_of(id: str = Query(min_length=2, max_length=24), side: Side = "glow", 
     if p.kind in not_: raise HTTPException(404, "Place not found")
     return in_words(db, p, not_)
 
+@router.get("/travel/at")
+def at_point(lat: float = Query(ge=6, le=38), lng: float = Query(ge=68, le=98), side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The name of a point the person chose on a map (an ad's centre): the nearest street or known place within 500 m, else the PIN area. "" = not known; never numbers."""
+    T._need(db, u, "travelStreets", side); not_ = _shut(db, u, side)
+    r = T.near(db, lat, lng, ("street", *(k for k in LANDMARKS if k not in not_ and k in T.ALL_KINDS)), 0.5, n=1)
+    if r: p = db.get(TravelPlace, r[0]["id"]); return {"name": ", ".join(x for x in (p.name, where(p)) if x)}
+    from .geo_india import nearest_office
+    n = nearest_office(db, lat, lng) or ""; return {"name": f"PIN {n}" if n.isdigit() else n}
+
 
 # ---------- places for one person ----------
 LIKES = {"food": ("restaurant", "cafe"), "travel": ("attraction", "viewpoint", "museum"), "art": ("gallery", "museum"), "sports": ("sports_centre", "playground"), "fitness": ("fitness_centre", "park"), "fashion": ("mall",),

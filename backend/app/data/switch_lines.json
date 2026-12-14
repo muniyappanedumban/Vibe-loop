@@ -2450,6 +2450,10 @@
 "line": "An ad in a language also reaches people who said they read that language.",
 "name": "Shop ads: Languages people read"
 },
+"adsCircle": {
+"line": "A shop makes the circle of its ad smaller or wider with minus and plus or by pulling it, and sees how many people match.",
+"name": "Shop ads: Change the circle on the map"
+},
 "adsSmallZones": {
 "line": "A shop can draw up to five small areas on the map for its ad.",
 "name": "Shop ads: Small zones on the map"
