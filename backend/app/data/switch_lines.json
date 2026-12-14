@@ -2161,6 +2161,10 @@
 "name": "Quick Look camera tools",
 "line": "The Quick Look camera gets gallery, zoom and flash buttons."
 },
+"peopleDesk": {
+"line": "Staff get the People and money page in the admin: counts of accounts, active people, phones, places and payments. Numbers only, no names.",
+"name": "People and money desk"
+},
 "myDay": {
 "line": "People get a My Day page in Tools for moving, food, sleep, focus, a calendar and quick actions. Health data stays on their phone.",
 "name": "My Day"
