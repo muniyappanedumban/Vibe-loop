@@ -43,6 +43,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
     <CScreen>
       <CTop title={$t('app.chat.screens.ChatListV2.title', 'Chats')} sub={$t('app.chat.screens.ChatListV2.sub', 'Private, end-to-end where your chat allows')} />
       <CInput value={q} onChangeText={setQ} placeholder={$t('app.chat.screens.ChatListV2.search', 'Search chats')} style={{ borderRadius: sky.radius.pill }} />
+      {rows.length && !q ? <CBtn small icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} /> : null /* it was only there while the list was empty (APK 219) */}
       {rows.length === 0 ? <View style={{ alignItems: 'center', gap: sky.space.md, marginTop: sky.space.xl }}><Text style={[sky.type.body, { color: sky.c.inkSoft, textAlign: 'center', fontFamily: sky.font.body }]}>{q ? $t('app.chat.screens.ChatListV2.none_found', 'No chats match your search.') : $t('app.chat.screens.ChatListV2.empty2', 'No chats yet.')}</Text>
         {q ? null : <CBtn small icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} />}</View>
         : <CCard style={{ paddingVertical: sky.space.xs, paddingHorizontal: sky.space.l }}>{rows.map((c, i) => (
@@ -61,6 +62,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
     <CScreen>
       <CTop title={$t('app.chat.screens.ChatListV2.title', 'Chats')} sub={$t('app.chat.screens.ChatListV2.sub', 'Private, end-to-end where your chat allows')} />
       <TextInput value={q} onChangeText={setQ} placeholder={$t('app.chat.screens.ChatListV2.search', 'Search chats')} placeholderTextColor={C.inkSoft} style={st_.search} accessibilityLabel={$t('app.chat.screens.ChatListV2.search', 'Search chats')} />
+      {q ? null : <CBtn small icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} />}
       {rows.length === 0 ? <Text style={st_.empty}>{$t('app.chat.screens.ChatListV2.empty', 'No chats yet. Start one from New chat.')}</Text> : null}
       {rows.map(c => (
         <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [st_.row, pressed && { opacity: 0.85 }]}>
