@@ -137,7 +137,7 @@ import { wireTableCards } from './tableCards';
 import { SECTIONS as NAV20, byTreeOrder, sectionOf, subOf, subsOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
-import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode } from './api';
+import { STAFF, api, useApi, login, loginMfa, ApiError, getToken, getUser, setSession, API_URL, uploadFile, downloadCsv, requestCode, loginWithCode, SWITCHED_OFF } from './api';
 import { tagLike, was } from './settingsTag';
 import { UserAppSettingsPage, AllSwitchesPage } from './pages/UserAppSettings';
 import { SectionsPage } from './pages/Sections';
@@ -586,6 +586,7 @@ const statusTone: Record<string, string> = { pending: 'amber', pending_review: '
 const St = ({ v }: { v: string }) => <Pill tone={statusTone[v] ?? 'gray'}>{v.replace('_', ' ')}</Pill>;
 const NotReady = ({ children }: { children: ReactNode }) => <div className="notready"><Icon name="key" size={16} /><span>{children}</span></div>;
 function ApiErr({ msg, retry }: { msg: string; retry?: () => void }) {
+  if (msg === SWITCHED_OFF) return <Card><b>Switched off</b><p className="muted">{msg}</p></Card>;      // a part that is off is not a fault: no red box, no Retry
   return <Card className="apierr"><b>This could not be loaded</b><div className="errbox">{msg}</div>
     {retry && <button className="btn sm ghost" onClick={retry}>Retry</button>}</Card>;
 }
