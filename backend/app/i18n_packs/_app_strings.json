@@ -8745,6 +8745,7 @@
   "app.screens.LocalGuide.lines": "checked lines",
   "app.screens.LocalGuide.whole": "All of",
   "app.screens.LocalGuide.all": "All",
+  "app.screens.LocalGuide.no_places": "The list of states isn't loaded yet. Please try again later.",
   "app.screens.LocalGuide.none": "Our team hasn't checked anything here yet. The map still shows food, fuel and hospitals around you.",
   "app.screens.LocalGuide.open_map": "Open the map",
   "app.screens.LocalGuide.note": "Prices, timings and road rules change. Open the source before you go.",
