@@ -2,7 +2,7 @@
 // images: no map package, no key. Only places from the imported public list are pinned; never a person, never the phone's own position.
 import type { TravelItem } from './travel';
 
-export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean; reviews?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; near?: { key: string; name: string }[] };
+export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; offline?: boolean; reviews?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; near?: { key: string; name: string }[] };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };
 export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
@@ -84,3 +84,10 @@ export const villageLine = (v: Village) => [v.district, v.state, v.pin].filter(B
 export type SuggestKind = { kind: string; name: string };
 export const addReady = (name: string, kind: string) => name.trim().length >= 2 && !!kind;
 export const fixReady = (note: string) => note.trim().length >= 5;
+
+// Places looked at before (server switch travelHistory, OFF). Kept on this phone only, never sent; public places, not where the person was.
+export type Seen = { id: string; name: string; kind: string; lat: number; lng: number; at: number };
+export const SEEN_MAX = 30;
+export const withSeen = (list: Seen[], p: { id: string; name: string; kind: string; lat: number; lng: number }, now: number): Seen[] =>
+  [{ id: p.id, name: p.name, kind: p.kind, lat: p.lat, lng: p.lng, at: now }, ...list.filter(x => x.id !== p.id)].slice(0, SEEN_MAX);
+export const seenFrom = (raw: string | null): Seen[] => { try { const a = JSON.parse(raw ?? '[]'); return Array.isArray(a) ? a.filter(x => x && typeof x.id === 'string' && typeof x.name === 'string' && Number.isFinite(x.lat) && Number.isFinite(x.lng)).slice(0, SEEN_MAX) : []; } catch { return []; } };

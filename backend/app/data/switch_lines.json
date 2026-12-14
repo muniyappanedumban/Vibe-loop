@@ -2241,6 +2241,10 @@
 "name": "Add a place, report a mistake",
 "line": "People send a missing shop or a mistake to your staff desk. Nothing shows on the map until staff accept it."
 },
+"travelHistory": {
+"name": "Places looked at before",
+"line": "A short list of places a person opened on the map, kept on their own phone only. They can clear it."
+},
  "accountTypes": {
  "name": "Change account type",
  "line": "People can change to a professional or organisation account. Off: nobody can move up, and people who have one keep it."

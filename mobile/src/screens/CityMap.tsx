@@ -9,10 +9,11 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from
 import { Icon } from '../components/Icon';
 import { PlaceReviews } from '../components/PlaceReviews';
 import { AddPlace, ReportPlace } from '../components/PlaceSuggest';
+import { addSeen, clearSeen, loadSeen } from '../lib/placeHistory';
 import { call } from '../lib/api';
 import { openLinkSafely } from '../lib/linkSafety';
 import { Side, TravelItem, far, mapLink, useTravelOn } from '../lib/travel';
-import { At, INDIA, LAYER_NAMES, MapInfo, NEAR_ICON, NEAR_ZOOM, nearLayer, SavedMap, TILE, Village, VILLAGE_ZOOM, findable, villageLine, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
+import { At, INDIA, LAYER_NAMES, MapInfo, NEAR_ICON, NEAR_ZOOM, nearLayer, SavedMap, Seen, TILE, Village, VILLAGE_ZOOM, findable, villageLine, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
 import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
 import { word } from './Travel';
 
@@ -36,6 +37,9 @@ export function CityMap({ route, navigation }: any) {
   useEffect(() => { if (open) load(); }, [open]);
   // Near me: asks the phone once, with the phone's own permission box, and only moves the map there. Nothing is sent but the map's middle, as for any place search.
   const [locating, setLocating] = useState(false);
+  const [seen, setSeen] = useState<Seen[]>([]); const histOn = info?.history === true;      // on this phone only; never sent
+  useEffect(() => { if (histOn) loadSeen().then(setSeen); else setSeen([]); }, [histOn]);
+  const pickPin = (p: TravelItem) => { setSel(p); if (histOn) addSeen(p).then(setSeen); };
   const [vq, setVq] = useState(''); const [found, setFound] = useState<Village[] | null>(null); const [finding, setFinding] = useState(false);
   const findVillage = () => { if (!findable(vq) || finding) return; setFinding(true);
     call<{ found: Village[] }>('GET', `/travel/map/find?side=${side}&q=${encodeURIComponent(vq.trim())}`).then(r => setFound(r.found)).catch(e => { setFound(null); show(e?.message ?? 'Not found', 'err'); }).finally(() => setFinding(false)); };
@@ -90,7 +94,7 @@ export function CityMap({ route, navigation }: any) {
       <View onLayout={e => setW(e.nativeEvent.layout.width)} {...drag.panHandlers} accessibilityLabel={$t("app.screens.CityMap.map", "Map")}
         style={{ height: H, borderRadius: R.md, overflow: 'hidden', backgroundColor: C.violet + '14', borderWidth: 1, borderColor: C.line }}>
         {tiles.map(t => { const u = src(t); return u ? <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: u }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} /> : null; })}
-        {pins.map(p => <Pressable key={p.i.id} onPress={() => setSel(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} hitSlop={8}
+        {pins.map(p => <Pressable key={p.i.id} onPress={() => pickPin(p.i)} accessibilityRole="button" accessibilityLabel={`${p.i.name}, ${word(p.i.kind)}`} hitSlop={8}
           style={{ position: 'absolute', left: p.left - 15, top: p.top - 30, width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: sel?.id === p.i.id ? C.pink : C.violet, borderWidth: 2, borderColor: '#fff' }}>
           <Icon name="pin" size={15} color="#fff" /></Pressable>)}
         <View style={{ position: 'absolute', right: 10, top: 10, gap: 8 }}>
@@ -116,6 +120,11 @@ export function CityMap({ route, navigation }: any) {
         {info.reviews ? <PlaceReviews placeId={sel.id} side={side} /> : null}
         {info.suggest?.length && !off ? <ReportPlace key={sel.id} side={side} place={sel} /> : null}</Card> : null}
       {info.suggest?.length && !off && z >= 14 ? <AddPlace side={side} kinds={info.suggest} at={mid} /> : null}
+      {histOn && seen.length && !off ? <View style={{ marginTop: S.md }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 }}><Text style={[T.small, { flex: 1 }]}>{$t("app.screens.CityMap.seen", "Looked at before · kept on this phone only")}</Text>
+          <Btn small kind="ghost" icon="trash" title={$t("app.screens.CityMap.seen_clear", "Clear")} onPress={() => clearSeen().then(() => setSeen([]))} /></View>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{seen.slice(0, 8).map(p => <Chip key={p.id} label={p.name} icon="pin" onPress={() => { setMid({ lat: p.lat, lng: p.lng }); setZ(16); setSel(null); }} />)}</View>
+      </View> : null}
       {info.cities.length ? <View style={{ marginTop: S.md }}><Text style={[T.small, { marginBottom: 6 }]}>{$t("app.screens.CityMap.cities", "Cities")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{info.cities.map(c => <Chip key={c.area} label={c.area} icon={kept.some(s => s.area === c.area) ? 'download' : 'pin'} active={city === c.area} onPress={() => { go(c); setCity(c.area); }} />)}</View>
         {city && (info.offline || kept.some(s => s.area === city)) ? <Card style={{ marginTop: S.md }}>

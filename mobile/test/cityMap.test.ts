@@ -100,3 +100,12 @@ test('add a place needs a name and a kind; a mistake needs a few words; the page
   const s = readFileSync(new URL('../src/components/PlaceSuggest.tsx', import.meta.url), 'utf8');
   assert.match(s, /after they check it/); assert.doesNotMatch(s, /requestForegroundPermissions|getCurrentPosition/);      // the map's middle, never the phone's place
 });
+
+import { withSeen, seenFrom, SEEN_MAX } from '../src/lib/cityMap.ts';
+test('places looked at before: newest first, once each, 30 at most, a broken list is empty, and the list never leaves the phone', () => {
+  const p = (i: number) => ({ id: `p${i}`, name: `Place ${i}`, kind: 'cafe', lat: 9, lng: 76 });
+  let l = withSeen([], p(1), 1); l = withSeen(l, p(2), 2); l = withSeen(l, p(1), 3); assert.deepEqual(l.map(x => x.id), ['p1', 'p2']); assert.equal(l[0].at, 3);
+  for (let i = 0; i < 40; i++) l = withSeen(l, p(i + 10), i); assert.equal(l.length, SEEN_MAX);
+  assert.deepEqual(seenFrom('{bad'), []); assert.deepEqual(seenFrom('[{"id":1}]'), []); assert.equal(seenFrom(JSON.stringify(l)).length, SEEN_MAX);
+  const s = readFileSync(new URL('../src/lib/placeHistory.ts', import.meta.url), 'utf8'); assert.doesNotMatch(s, /call\(|fetch\(/);
+});

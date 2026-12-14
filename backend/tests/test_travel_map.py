@@ -197,3 +197,10 @@ def test_add_a_place_goes_to_the_staff_desk_and_shows_only_when_accepted(client,
     assert client.post("/travel/map/suggest", headers=riya, json={**new, "name": "One more"}).status_code == 429
     from app.db import SessionLocal
     with SessionLocal() as db: db.query(T.TravelSuggestion).delete(); db.query(T.TravelPlace).filter(T.TravelPlace.area == T.PEOPLE_AREA).delete(); db.commit()
+
+
+def test_places_looked_at_before_is_a_switch_only_the_server_keeps_nothing(client, riya, admin, on):
+    sw = lambda k, v: client.put("/admin/travel/switch", headers=admin, json={"key": k, "on": v}).status_code == 200 and (cache.clear() or True)
+    assert sw("travelHistory", False) and client.get("/travel/map", headers=riya).json()["history"] is False
+    assert sw("travelHistory", True) and client.get("/travel/map", headers=riya).json()["history"] is True
+    import inspect; assert "TravelHistory" not in inspect.getsource(T)          # no table: the list lives on the phone

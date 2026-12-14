@@ -100,3 +100,26 @@ def test_a_price_waits_for_a_second_person(client, admin, riya):
     assert ask(slab=slab, paid=True, freePerDay=3).status_code == 200      # the same price: one person
     assert yes(old, two).json()["status"] == "failed" and live()["slab"]["unit"] == 500      # the rules moved on: ask again
     assert ask().status_code == 200 and live()["paid"] is False      # stopping the sale never waits
+
+
+def test_a_design_becomes_a_one_page_pdf_and_only_a_real_picture_is_taken(client, riya, admin, on):
+    import base64, io
+    from PIL import Image
+    buf = io.BytesIO(); Image.new("RGBA", (420, 594), (37, 99, 235, 255)).save(buf, "PNG"); png = base64.b64encode(buf.getvalue()).decode()
+    r = client.post("/maker/design/pdf", headers=riya, json={"kind": "resume", "png": png}); assert r.status_code == 200, r.text
+    pdf = base64.b64decode(r.json()["pdf"]); assert pdf[:5] == b"%PDF-" and r.json()["pages"] == 1 and b"595.2" in pdf                # A4
+    assert client.post("/maker/design/pdf", headers=riya, json={"kind": "resume", "png": base64.b64encode(b"<script>" * 40).decode()}).status_code == 422
+    assert client.post("/maker/design/pdf", headers=riya, json={"kind": "resume", "png": "!" * 200}).status_code == 422
+    big = io.BytesIO(); Image.new("RGB", (K.SIDE_MAX + 1, 60), "white").save(big, "PNG")
+    assert client.post("/maker/design/pdf", headers=riya, json={"kind": "card", "png": base64.b64encode(big.getvalue()).decode()}).status_code == 422
+    assert client.post("/maker/design/pdf", headers=riya, json={"kind": "poster", "png": png}).status_code == 422
+    assert client.put("/admin/maker/switch", headers=admin, json={"key": "designMaker", "on": False}).status_code == 200; cache.clear()
+    assert client.post("/maker/design/pdf", headers=riya, json={"kind": "resume", "png": png}).status_code == 403
+
+
+def test_a_photo_cards_picture_is_not_too_large_for_the_door(client):
+    """A photo card's PNG is 2 to 4 MB as base64: the 1 MB limit for ordinary requests would refuse it before the route. The door itself stays shut without a sign-in."""
+    body = {"kind": "photo", "png": "A" * 4_000_000}
+    assert client.post("/maker/design/pdf", json=body).status_code == 401
+    assert client.post("/maker/design/pdf", json={"kind": "photo", "png": "A" * 8_200_000}).status_code == 413
+    assert client.post("/maker/use", json=body).status_code == 413
