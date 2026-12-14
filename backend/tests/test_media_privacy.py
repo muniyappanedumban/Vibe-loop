@@ -46,7 +46,8 @@ def _turned_photo(t, size=(64, 32)):
     up = Image.new("RGB", size, "blue"); up.paste("red", (0, 0, size[0] // 2, size[1] // 2))
     back = {3: "ROTATE_180", 6: "ROTATE_90", 8: "ROTATE_270", 2: "FLIP_LEFT_RIGHT", 4: "FLIP_TOP_BOTTOM", 5: "TRANSPOSE", 7: "TRANSVERSE"}[t]
     b = io.BytesIO(); up.transpose(getattr(Image.Transpose, back)).save(b, "JPEG", quality=95); src = keep_turn(b.getvalue(), t)
-    assert ImageOps.exif_transpose(Image.open(io.BytesIO(src))).size == size
+    shown = ImageOps.exif_transpose(Image.open(io.BytesIO(src))).size
+    assert shown == size
     return src
 
 
