@@ -2,6 +2,7 @@
 // our own player characters, a feathered shuttle with its shadow (height = shadow gap). Rules/flight: lib/games16/badminton.
 // Hold the arrows to move; tap Clear / Drop / Drive / Smash when the shuttle is in your reach (the ring glows). The computer always
 // plays at the hardest setting; there is no level to pick. Switch: chatGames AND game_badminton (OFF).
+import { Ev } from '../../lib/motionEvent';
 import { svgFace } from '../../theme/skylineFonts';
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
@@ -115,7 +116,7 @@ export function GameBadminton({ route, navigation }: any = {}) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: S.sm }}>
         {(['clear', 'drop', 'drive', 'smash'] as Shot[]).map(k => <Btn small key={k} title={k === 'drop' ? 'Soft' : k[0].toUpperCase() + k.slice(1)} kind={canHit || (serving && (k === 'clear' || k === 'drop')) ? 'prism' : 'ghost'} onPress={() => shoot(k)} />)}
       </View>
-    </> : matchId ? null : <Btn title={$t("app.screens.games16.Badminton.play_again", "Play again")} onPress={() => fresh(!!s.pair)} style={{ marginTop: S.sm }} />}
+    </> : matchId ? null : <Ev motionKey="glow.game_shared_rematch" kind="rise"><Btn title={$t("app.screens.games16.Badminton.play_again", "Play again")} onPress={() => fresh(!!s.pair)} style={{ marginTop: S.sm }} /></Ev>}
     </View>
     <GameSound key={live.g?.id} cues={[['hit', s.sh?.t0 ?? 0], ['point', s.score[0] + s.score[1]], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />

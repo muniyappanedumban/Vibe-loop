@@ -1,6 +1,7 @@
 // Design maker (owner 13 Dec 2026; server switch designMaker, OFF): the person's own words become a resume, an invitation, a visiting card
 // or a photo card, saved as a picture (PNG) or a PDF. The picture is drawn on this phone; the PDF is that same picture put on a page by
 // the server, which keeps nothing. One finished design counts once (free ones a day, then the admin's price: asked before paying).
+import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, useWindowDimensions } from 'react-native';
@@ -53,7 +54,7 @@ export function DesignMaker({ route }: any) {
     {kind === 'resume' && st?.raji?.design ? <RajiDraft tool="design" hint={$t(K + 'raji_hint', 'Your work and what you are good at, in a line or two')} useTitle={$t(K + 'raji_use', 'Use as “About you”')} use={t => setV(o => ({ ...o, about: t.slice(0, 300) }))} /> : null}
     {k.photo ? <Btn small kind="ghost" icon="image" style={{ alignSelf: 'flex-start', marginBottom: S.md }} title={photo ? $t(K + 'change_photo', 'Change photo') : $t(K + 'add_photo', 'Add your photo')} onPress={pick} /> : null}
     <Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'colour', 'Colour')}</Text>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{LOOKS.map(l => <Chip key={l.key} label={$t(`${K}look_${l.key}`, l.name)} color={l.accent} active={look === l.key} onPress={() => setLook(l.key)} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{LOOKS.map(l => <Ev key={l.key} motionKey="glow.r132_studio_graphics_theme" kind="slide" when={look === l.key} trigger={look === l.key}><Chip label={$t(`${K}look_${l.key}`, l.name)} color={l.accent} active={look === l.key} onPress={() => setLook(l.key)} /></Ev>)}</View>
     <Card style={{ padding: 0, overflow: 'hidden', alignSelf: 'center' }}><DesignSheet ref={sheet} ops={ops} w={k.w} h={k.h} shown={shown} photoUri={photo} /></Card>
     <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{counted.current ? $t(K + 'counted', 'This design is counted. Change it and save again as often as you like.') : leftLine(mine)}</Text>
     {!ok ? <Text style={[T.small, { color: C.inkSoft, marginTop: 4 }]}>{k.photo && !photo ? $t(K + 'need_photo', 'Add your photo and the big line first.') : $t(K + 'need_words', 'Fill in the first line to save.')}</Text> : null}

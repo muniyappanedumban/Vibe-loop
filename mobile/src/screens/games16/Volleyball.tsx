@@ -1,4 +1,5 @@
 import { svgFace } from '../../theme/skylineFonts';
+import { Ev } from '../../lib/motionEvent';
 import { OffNote } from '../../components/OffNote';
 // R77 Volleyball (vibeloop6): 2 vs 2, you + a teammate against two computer players, drawn in code (react-native-svg): sand court,
 // lines, net with posts, our own player figures, a striped ball with its shadow (height = shadow gap). Rules/flight: lib/games16/volleyball.
@@ -120,7 +121,7 @@ export function GameVolleyball({ route, navigation }: any = {}) {
         {serving ? <Btn small title={$t("app.screens.games16.Volleyball.serve", "Serve")} kind="prism" onPress={() => doShot('serve')} /> :
           (['bump', 'set', 'spike', 'tip'] as Shot[]).map(k => <Btn small key={k} title={k[0].toUpperCase() + k.slice(1)} kind={mine ? 'prism' : 'ghost'} onPress={() => doShot(k)} />)}
       </View>
-    </> : matchId ? null : <Btn title={$t("app.screens.games16.Volleyball.play_again", "Play again")} onPress={() => { const n = vbNew(Math.floor(Math.random() * 1e6)); cur.current = n; setS(n); }} style={{ marginTop: S.sm }} />}
+    </> : matchId ? null : <Ev motionKey="glow.game_shared_rematch" kind="rise"><Btn title={$t("app.screens.games16.Volleyball.play_again", "Play again")} onPress={() => { const n = vbNew(Math.floor(Math.random() * 1e6)); cur.current = n; setS(n); }} style={{ marginTop: S.sm }} /></Ev>}
     </View>
     <GameSound key={live.g?.id} cues={[['hit', s.ball?.t0 ?? 0], ['point', s.score[0] + s.score[1]], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
