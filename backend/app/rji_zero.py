@@ -160,6 +160,8 @@ def near_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | 
     return {"kind": "places", "group": group, "places": found, "source": "LoopVib map data",
             "say": f"{name}: {len(found)} within {T.NEAR_KM:g} km, nearest first." if found else f"{name}: I found none within {T.NEAR_KM:g} km in our map data."}
 
+MAKER_SWITCH = {"DesignMaker": "designMaker", "PosterMaker": "posterMaker"}
+
 def make_answer(cfg: dict, q: str) -> dict | None:
     """A request to make a picture or a video. RAJI cannot; it opens the maker with the person's own words and nothing added."""
     m = MAKE_ASK.match(" ".join(q.split()))      # single spaces, so the pattern never has to try the same run of spaces twice
@@ -199,7 +201,9 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
-    if (got := make_answer(cfg, q)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)): return {**out, **got}
+    if (got := make_answer(cfg, q)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+        if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
+        return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}
     left = _left(db, u, cfg)
     if left == 0: return {**out, "kind": "limit", "say": f"You have used today's {cfg['questionsPerDay']} questions. Come back tomorrow.", "left": 0}

@@ -138,7 +138,9 @@ def test_a_store_link_that_is_gone_twice_loses_its_button_and_comes_back(client,
     assert "googlePlay" in by()["ridePartner"] and client.get("/admin/raji", headers=admin).json()["links"]["ridePartner:googlePlay"]["fails"] == 0
 
 
-def test_pictures_and_videos_are_handed_to_the_makers_with_the_persons_own_words(client, admin, riya, raji):
+def test_pictures_and_videos_are_handed_to_the_makers_with_the_persons_own_words(client, admin, riya, raji, monkeypatch):
+    assert ask(client, riya, "make a resume").json()["open"] is None      # the Design maker is off: no button to it
+    for k in ("designMaker", "posterMaker"): monkeypatch.setitem(BASE["features"], k, True)
     r = ask(client, riya, "Make a poster for Diwali sale at Selvi Stores this Sunday, 20% off on all sweets").json()
     assert r["kind"] == "make" and r["tool"] == "design" and r["canMakeItself"] is False and r["open"] == "PosterMaker" and "can't draw" in r["say"]
     t = r["params"]["lines"]["title"]; assert len(t) <= 40 and "Diwali sale at Selvi Stores".startswith(t[:20]) and r["params"]["lines"]["detail"] == ""      # their words, cut short, nothing added
