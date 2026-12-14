@@ -11,6 +11,7 @@ test('drive alerts: the nearest marked point inside the reach, told once in ten 
   assert.equal(nextAlert(at, [toll, cam], { c1: 1_000_000 }, 1_000_000 + AGAIN_MS - 1), null);      // not again at once; the toll is too far
   assert.equal(nextAlert(at, [cam], { c1: 1_000_000 }, 1_000_000 + AGAIN_MS)!.p.id, 'c1');
   assert.equal(alertLine({ ...cam, kind: 'odd' }, 20), 'Road alert in about 50 metres');
+  assert.equal(alertLine(cam, 200, k => k === 'ahead' ? '{n} m: {what}' : 'CAM'), '200 m: CAM');
 });
 test('drive alerts: the speed is the person\u2019s own limit, and points are asked for again only after 2 km', () => {
   assert.equal(kmhOf(16.7), 60); assert.equal(kmhOf(-1), null); assert.equal(kmhOf(undefined), null);
