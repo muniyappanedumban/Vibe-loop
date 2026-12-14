@@ -1,7 +1,7 @@
 // Builds the app config from app.json, switched by APP_VARIANT:
 //   APP_VARIANT=staging     -> "LoopVib Staging", package app.vibeloop.mobile.staging (installs next to prod)
 //   APP_VARIANT=production  -> "LoopVib",         package app.vibeloop.mobile
-// The app ID is VibeLoop's again (owner, 14 Dec 2026: use the existing VibeLoop Firebase, SMS and payment set-up for now); the name people read is LoopVib.
+// The app ID is the first one again, app.vibeloop.mobile (owner, 14 Dec 2026: use the existing Firebase, SMS and payment set-up for now); the name people read is LoopVib.
 // A published app's ID can never change, so the last word on it comes before the first Play upload.
 // (unset = production names; local dev keeps using mobile/.env for EXPO_PUBLIC_API_URL)
 // ANDROID_VERSION_CODE (CI run number) must increase with every build for updates to install.
