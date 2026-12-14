@@ -2099,6 +2099,30 @@
     "category": "core",
     "place": "Feed"
   },
+  "callDirectChat": {
+    "name": "Messages in calls",
+    "purpose": "People can write to one person, or to the other person, during a call",
+    "category": "core",
+    "place": "Calls"
+  },
+  "callEmoji": {
+    "name": "Emoji in calls",
+    "purpose": "People can send emoji during a call",
+    "category": "core",
+    "place": "Calls"
+  },
+  "callSayName": {
+    "name": "Say who is calling",
+    "purpose": "The phone can say the name of the person calling, for voice, video and group calls",
+    "category": "core",
+    "place": "Calls"
+  },
+  "callEffects": {
+    "name": "Call effects",
+    "purpose": "Moving rings and buttons on the call pages",
+    "category": "core",
+    "place": "Calls"
+  },
   "groupCallRooms": {
     "name": "Call rooms",
     "purpose": "Lobby, host controls and screen sharing",

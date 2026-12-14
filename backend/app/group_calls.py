@@ -52,7 +52,8 @@ def _live(c: GroupCall) -> list[dict]:
 
 def _state(db: Session, c: GroupCall, viewer: str | None = None) -> dict:
     live = _live(c); no = blocked_with(db, viewer, [p["id"] for p in live]) if viewer else set(); live = [p for p in live if p["id"] not in no]; users = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([p["id"] for p in live] or [""])))}
-    return {"callId": c.id, "convId": c.conv_id, "media": c.media, "startedAt": c.started_at,
+    feel = next((p["feel"] for p in reversed(c.participants or []) if p.get("feel")), None)
+    return {"callId": c.id, "convId": c.conv_id, "media": c.media, "startedAt": c.started_at, **({"feel": feel} if feel else {}),
             "participants": [{**user_json(users[p["id"]]), "joinedAt": p["joinedAt"]} for p in live if p["id"] in users]}
 
 
@@ -171,8 +172,20 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         text = str(msg.get("text", "")).strip()[:300]
         if not text: return err("bad_request", "text required", t)
         if u.id not in ids: return err("bad_state", "Join the call first", t)
+        if msg.get("to"):      # to one person (call_extras.py, OFF)
+            from .call_extras import frame
+            db.commit(); return frame(db, u, t, msg, c.id, _seen_by(db, u.id, ids), False, "")
         db.commit(); publish_as(publish, _seen_by(db, u.id, ids), {"type": "call.group.chat", "callId": c.id, "from": user_json(u), "text": text, "at": now_ms()}, "from", u)
         return {"type": "call.group.chat.sent", "callId": c.id, "text": text}
+    if t in ("call.group.react", "call.group.feel"):      # emoji that fit the call (call_extras.py, OFF)
+        from .call_extras import frame
+        feel = next((p["feel"] for p in reversed(c.participants or []) if p.get("feel")), "friends")
+        if t == "call.group.react": db.commit(); return frame(db, u, t, msg, c.id, _seen_by(db, u.id, ids), False, feel)
+        from .group_call_rooms import is_host
+        out = frame(db, u, t, msg, c.id, _seen_by(db, u.id, ids), is_host(db, c, u.id), feel)
+        if out and out.get("feel"):
+            c.participants = [{k: v for k, v in p.items() if k != "feel"} for p in c.participants or []]; _set(c, u.id, feel=out["feel"])
+        db.commit(); return out
     if t == "call.group.leave":
         _set(c, u.id, leftAt=now_ms()); ended = _end_if_empty(db, c); db.commit()
         publish(_seen_by(db, u.id, ids), {"type": "call.group.left", "callId": c.id, "userId": u.id})

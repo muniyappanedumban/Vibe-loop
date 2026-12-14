@@ -260,6 +260,22 @@
 "name": "Call list filters",
 "line": "People can filter the call list by missed, incoming and outgoing, and load older calls."
 },
+"callDirectChat": {
+"name": "Messages in calls",
+"line": "People can write to one person, or to the other person, during a call. Messages are not kept."
+},
+"callEmoji": {
+"name": "Emoji in calls",
+"line": "People can send emoji during a call. The emoji fit the kind of call: friends, work or class."
+},
+"callSayName": {
+"name": "Say who is calling",
+"line": "The phone can say the name of the person calling, for voice, video and group calls. Each person turns it on."
+},
+"callEffects": {
+"name": "Call effects",
+"line": "Moving rings and buttons on the call pages. Each person can turn them off."
+},
 "callHold": {
 "name": "Call hold",
 "line": "People can put a one-to-one call on hold."
