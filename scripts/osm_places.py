@@ -128,7 +128,7 @@ class Bounds:
         for v in self.rows.values(): v.sort(key=lambda x: x[0])
     @staticmethod
     def _in(lat: float, lng: float, r: list) -> bool:
-        hit = False; n = len(r); b = r[-1]
+        hit = False; b = r[-1]
         for a in r:
             if (a[0] > lat) != (b[0] > lat) and lng < (b[1] - a[1]) * (lat - a[0]) / (b[0] - a[0]) + a[1]: hit = not hit
             b = a

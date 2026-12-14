@@ -39,7 +39,7 @@ def test_every_kind_the_script_writes_is_one_the_loader_takes(tmp_path, client, 
     src = tmp_path / "x.osm"; src.write_text(XML); O.make(str(src), str(tmp_path / "out"), "2026-12-14")
     body = json.loads((tmp_path / "out" / "kerala" / "district-not-in-the-data" / "kochi.json").read_text())
     assert client.post("/admin/travel/places", headers=admin, json=body).status_code == 200      # the file is exactly what the admin loader reads
-    assert client.delete("/admin/travel/places?area=Kochi", headers=admin).status_code == 200
+    gone = client.delete("/admin/travel/places?area=Kochi", headers=admin); assert gone.status_code == 200
 
 
 def test_two_towns_with_one_name_stay_two(tmp_path):

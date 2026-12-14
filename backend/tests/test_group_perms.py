@@ -34,7 +34,7 @@ def test_picked_people_post_and_add_and_view_once_can_be_off(client, riya, sw):
     assert say(client, ua, cid, viewOnce=True) == 200; assert p(viewOnce=False).json()["viewOnce"] is False
     assert say(client, ua, cid, viewOnce=True) == 403 and say(client, riya, cid, viewOnce=True) == 403 and say(client, ua, cid) == 200
     sw("groupPermissions", value=False); assert say(client, ua, cid) == 403 and say(client, riya, cid) == 200                  # off: only the admins, as the group says
-    sw("groupPermissions"); assert client.delete(f"/conv/{cid}/members/{a}", headers=riya).status_code == 200 and get(riya)["posters"] == []
+    sw("groupPermissions"); gone = client.delete(f"/conv/{cid}/members/{a}", headers=riya); assert gone.status_code == 200 and get(riya)["posters"] == []
     client.post(f"/conv/{cid}/members", headers=riya, json={"ids": [a]}); assert say(client, ua, cid) == 403                   # back as a plain member
 
 

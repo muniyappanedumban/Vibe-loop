@@ -47,7 +47,7 @@ def test_review_once_and_the_owner_answers(client, admin, riya):
     assert client.put(f"/org/reviews/{rid}/reply", headers=riya, json={"text": "Thank you, we added a second counter."}).status_code == 200
     seen = client.get(f"/companies/{oid}/reviews", headers=u1).json()
     assert seen["items"][0]["reply"]["text"].startswith("Thank you") and seen["mine"]["rating"] == 4
-    assert client.delete(f"/me/reviews/{rid}", headers=u1).status_code == 200
+    gone = client.delete(f"/me/reviews/{rid}", headers=u1); assert gone.status_code == 200
     with SessionLocal() as db: assert db.get(M.KV, ("bizrev_reply", rid)) is None      # the answer went with its review
     assert client.get(f"/companies/{oid}/reviews", headers=u1).json()["count"] == 0
 
