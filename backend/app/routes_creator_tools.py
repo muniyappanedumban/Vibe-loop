@@ -845,5 +845,5 @@ def best_openings(u: M.User = Depends(current_user), db: Session = Depends(get_d
     rc, cc = _scores(db, ps)
     ranked = sorted(ps, key=lambda p: -(rc.get(p.id, 0) + 2 * cc.get(p.id, 0)))[:10]
     return {"items": [{"postId": p.id, "mediaUrl": p.media_url, "opening": {"start": float(((p.edit or {}).get("trimStart") or 0)), "seconds": 3},
-                       "hook": (p.text or "").split("\n")[0][:80], "engagement": rc.get(p.id, 0) + 2 * cc.get(p.id, 0)} for p in ranked],
+                       "hook": (p.text or "").split("\n")[0][:80], "at": p.at, "engagement": rc.get(p.id, 0) + 2 * cc.get(p.id, 0)} for p in ranked],
             "method": "your video posts by reactions + 2×comments; the window is the first 3 s after your trim"}
