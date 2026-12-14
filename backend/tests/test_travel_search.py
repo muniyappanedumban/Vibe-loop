@@ -47,13 +47,13 @@ def test_for_you_asks_first_then_says_why_then_clears(client, riya, admin, map_)
         a = g(); assert a["ask"] and not a["on"] and {x["why"] for x in a["places"]} == {"Near this area"}      # nothing of theirs before the yes
         client.post("/travel/foryou/looked", headers=riya, json={"id": "s1"}); assert g()["recent"] == []
         assert client.put("/travel/foryou", headers=riya, json={"on": True}).json()["on"]
-        b = g(); assert not b["ask"] and next(x for x in b["places"] if x["id"] == "l1")["why"] == "Because you saved a post about Books"
+        b = g(); row = next(x for x in b["places"] if x["id"] == "l1"); assert not b["ask"] and row["why"] == "Because you saved a post about Books"
         client.post("/travel/foryou/looked", headers=riya, json={"id": "s1"}); assert [x["name"] for x in g()["recent"]] == ["Cross Cut Road"]
         client.put("/travel/me", headers=riya, json={"side": "glow", "key": "travelFood", "on": False}); assert g()["on"]      # the other switches don't wipe the answer
         client.put("/travel/me", headers=riya, json={"side": "glow", "key": "travelFood", "on": True})
         client.delete("/travel/foryou", headers=riya); c = g(); assert c["recent"] == [] and not any("Books" in x["why"] for x in c["places"])
         client.put("/travel/foryou", headers=riya, json={"on": False}); assert {x["why"] for x in g()["places"]} <= {"Near this area"}
-        _sw(client, admin, "travelForYou", False); assert client.get("/travel/foryou", headers=riya).status_code == 403 and client.delete("/travel/foryou", headers=riya).status_code == 200
+        _sw(client, admin, "travelForYou", False); gone = client.delete("/travel/foryou", headers=riya); assert client.get("/travel/foryou", headers=riya).status_code == 403 and gone.status_code == 200
     finally:
         with SessionLocal() as db:
             db.query(M.Edge).filter(M.Edge.target == pid).delete(); db.query(M.Post).filter(M.Post.id == pid).delete(); u = db.get(M.User, "usr_riya"); u.settings = {k: v for k, v in (u.settings or {}).items() if k != "placesForYou"}; db.commit()
