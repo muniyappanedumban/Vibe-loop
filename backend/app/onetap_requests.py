@@ -17,7 +17,7 @@ import datetime as dt, hashlib, json, re, unicodedata
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import cast, delete, func, select
+from sqlalchemy import and_, cast, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.orm import Session
 from . import models as M, models_ads as A
@@ -54,12 +54,17 @@ def kinds_on(db: Session, u: M.User) -> list[str]: return [k for k in KINDS if k
 def _need(db: Session, u: M.User, kind: str | None = None):
     if not (kind_on(db, u, kind) if kind else kinds_on(db, u)): raise HTTPException(404, "Not available")
 
+def _checked():
+    """SQL: staff checked this business, as an advertiser or as an organisation (/org/verify leaves the advertiser row pending). Rejected or suspended by staff stays out either way."""
+    org = select(M.KV.key).where(M.KV.ns == "org", M.KV.key == A.Advertiser.id, M.KV.value["verification"]["status"].as_string() == "verified").correlate(A.Advertiser).exists()
+    return or_(A.Advertiser.status == "verified", and_(A.Advertiser.status == "pending", org))
+
 def works_for(db: Session, u: M.User) -> tuple[A.Advertiser | None, str | None]:
     """The business this person answers for: its owner, or somebody of its workspace who may answer people who write in (biz_access: leads.write)."""
     from .biz_access import GRANTS, role_in
     from .enterprise import stopped
     a, role = role_in(db, u)
-    if not a or a.status != "verified" or "leads.write" not in GRANTS.get(role, set()) or stopped(db, a.id): return None, None
+    if not a or not db.scalar(select(A.Advertiser.id).where(A.Advertiser.id == a.id, _checked())) or "leads.write" not in GRANTS.get(role, set()) or stopped(db, a.id): return None, None
     return a, role
 
 def norm(town: str) -> str: return " ".join(re.sub(r"[.,;:/\\|()_'\"-]+", " ", unicodedata.normalize("NFC", town or "")).casefold().split())
@@ -69,7 +74,7 @@ def _shops(db: Session, u: M.User, where: list) -> dict[str, A.Advertiser]:
     from .enterprise import stopped
     from .leaving import away_sql
     rows = db.execute(select(A.Advertiser, M.User).join(M.User, M.User.id == A.Advertiser.owner_id)
-                      .where(A.Advertiser.status == "verified", M.User.suspended == False, A.Advertiser.owner_id != u.id, away_sql(A.Advertiser.owner_id, u.id), *where)).all()  # noqa: E712
+                      .where(_checked(), M.User.suspended == False, A.Advertiser.owner_id != u.id, away_sql(A.Advertiser.owner_id, u.id), *where)).all()  # noqa: E712
     return {a.owner_id: a for a, o in rows if is_known_adult(o) and not stopped(db, a.id)}
 
 def _open_kinds(v: dict) -> list[str]: return [k for k in KINDS if k in (v.get("kinds") or []) and k not in (v.get("hidden") or [])]
@@ -332,10 +337,10 @@ def admin_view(a: M.User = Depends(perm("support.read")), db: Session = Depends(
     from .feature_registry import asked
     f = resolve(db, None)["features"]; base = db.get(M.KV, ("config", "base")); own = ((base.value if base else None) or {}).get("features") or {}; by: dict = {k: {} for k in KINDS}; V = M.KV.value; kind, st = V["kind"].as_string(), V["state"].as_string()
     for k, s, n in db.execute(select(kind, st, func.count()).where(M.KV.ns == NS).group_by(kind, st)): by.setdefault(k, {})[s] = n
-    rows = db.execute(select(M.KV, A.Advertiser).join(A.Advertiser, A.Advertiser.owner_id == M.KV.key).where(M.KV.ns == SHOP).order_by(A.Advertiser.business_name, M.KV.key).limit(501)).all()
-    takes = {k: sum(1 for r, b in rows if b.status == "verified" and k in _open_kinds(r.value)) for k in KINDS}
+    rows = db.execute(select(M.KV, A.Advertiser, _checked()).join(A.Advertiser, A.Advertiser.owner_id == M.KV.key).where(M.KV.ns == SHOP).order_by(A.Advertiser.business_name, M.KV.key).limit(501)).all()
+    takes = {k: sum(1 for r, _, ok in rows if ok and k in _open_kinds(r.value)) for k in KINDS}
     return {"kinds": [{"kind": k, "switch": sw, "on": asked(f, sw, "glow") is True, "own": own.get(sw) is True, "counts": by[k], "shops": takes[k]} for k, sw in KINDS.items()], "more": len(rows) > 500,
-            "shops": [{"shop": r.key, "name": b.business_name, "status": b.status, "town": r.value.get("town"), "kinds": r.value.get("kinds") or [], "hidden": r.value.get("hidden") or []} for r, b in rows[:500]]}
+            "shops": [{"shop": r.key, "name": b.business_name, "status": b.status, "town": r.value.get("town"), "kinds": r.value.get("kinds") or [], "hidden": r.value.get("hidden") or []} for r, b, _ in rows[:500]]}
 
 class HideIn(BaseModel): kind: Kind; hidden: bool; reason: str = Field(min_length=5, max_length=300)
 

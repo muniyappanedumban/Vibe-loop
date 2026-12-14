@@ -1,7 +1,7 @@
 """One Tap requests: one flow for flights, hotels, grocery, gifts, parcel and deals. A request only: nothing is booked, paid or made up."""
 import datetime as dt, json, time
 import pytest
-from app import erase_extra as E, export_kv as X, models as M, onetap_requests as Q
+from app import erase_extra as E, export_kv as X, models as M, models_ads as A, onetap_requests as Q
 from app.config_resolver import BASE
 from app.crypto_store import decrypt
 from app.db import SessionLocal
@@ -78,6 +78,18 @@ def test_a_business_that_is_not_verified_is_not_found_and_takes_nothing(client, 
     assert client.put("/me/onetap-shop", headers=riya, json={"kinds": ["grocery"], "town": "Salem"}).status_code == 403 and client.put("/me/onetap-shop", headers=u1, json={"kinds": ["grocery"], "town": "Salem"}).status_code == 403
     with SessionLocal() as db: db.add(M.KV(ns=Q.SHOP, key=SHOP, value={"kinds": ["grocery"], "town": "Salem", "t": "salem"})); db.commit()
     assert client.get("/onetap/shops?kind=grocery&town=Salem", headers=u1).json()["items"] == [] and ask(client, u1).status_code == 404
+
+
+def test_a_business_checked_as_an_organisation_counts_until_staff_say_no(world, admin):
+    c, shop, u1 = world; find = lambda: len(c.get("/onetap/shops?kind=grocery&town=Salem", headers=u1).json()["items"])      # noqa: E731
+    takes = lambda: next(k["shops"] for k in c.get("/admin/onetap/requests", headers=admin).json()["kinds"] if k["kind"] == "grocery")      # noqa: E731
+    def state(status, org):
+        with SessionLocal() as db:
+            a = db.query(A.Advertiser).filter(A.Advertiser.owner_id == SHOP).one(); a.status = status
+            db.merge(M.KV(ns="org", key=a.id, value={"members": {}, "departments": [], "seats": 5, "legal": {}, "verification": {"status": org}})); db.commit()
+    for n, (status, org, ok) in enumerate([("pending", "verified", True), ("pending", "pending", False), ("pending", "none", False), ("rejected", "verified", False), ("suspended", "verified", False), ("verified", "none", True)]):
+        state(status, org); assert (find(), takes()) == (int(ok), int(ok)), (status, org)
+        assert c.get("/me/onetap-shop", headers=shop).status_code == (200 if ok else 403) and ask(c, u1, key=f"{n}" * 20).status_code == (200 if ok else 404)
 
 
 @pytest.mark.parametrize("kind", list(ASKS))
