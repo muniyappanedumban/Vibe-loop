@@ -8,7 +8,6 @@ from tests.test_rji_ads_fill import fill, ready  # noqa: F401
 from tests.test_rji_content import no_model, on  # noqa: F401
 from tests.test_rji_fill_attack import creative, women  # noqa: F401
 from tests.test_shop_ads import CIRCLE, sw  # noqa: F401
-from tests.test_shop_people import ALL
 pytestmark = pytest.mark.usefixtures("dated")
 
 @pytest.mark.parametrize("words", ["Kurtis from ₹599", "Kurtis at ₹599", "Kurtis starting ₹599", "₹600 off on every kurti", "Spend Rs 1,000-2,000 on my tea shop", "Spend 1000 to 2000 rupees", "Thali ₹599/-person", "₹600 daily"])
