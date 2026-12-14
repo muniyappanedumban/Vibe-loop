@@ -9,8 +9,9 @@ import { View, Text, Linking, Platform } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
+import { PlacesMap } from '../components/PlacesMap';
 import { openLinkSafely } from '../lib/linkSafety';
-import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks, kmText, startLink } from '../lib/raji';
+import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks, kmText, startLink, placeLine, mapReach } from '../lib/raji';
 
 const K = 'app.screens.RajiAsk.';
 export function RajiAsk({ navigation, route }: any) {
@@ -74,9 +75,10 @@ export function RajiAsk({ navigation, route }: any) {
                         : Linking.openURL(startLink(Platform.OS, p!)).catch(() => navigation.navigate('CityMap', { lat: p!.lat, lng: p!.lng }))} />
                       <Btn small kind="ghost" icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', { lat: p!.lat, lng: p!.lng })} /></View></View>)}
                   {!t.a.to && t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'open_map', 'Open the map')} onPress={() => navigation.navigate('CityMap')} /> : null}</> : null}
-                {t.a.kind === 'places' ? (t.a.places ?? []).map(p => <View key={p.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
-                  <Text style={T.h3}>{p.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{[kmText(p.km), p.hours].filter(Boolean).join(' · ')}</Text>
-                  <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', { lat: p.lat, lng: p.lng })} /></View>) : null}
+                {t.a.kind === 'places' && t.a.at && t.a.places?.length ? <PlacesMap at={t.a.at} km={mapReach(t.a.places)} places={t.a.places} bg={t.a.bg} onOpen={p => navigation.navigate('CityMap', { side: 'glow', lat: p.lat, lng: p.lng, zoom: 17, place: p })} /> : null}
+                {t.a.kind === 'places' ? (t.a.places ?? []).map((p, j) => <View key={p.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
+                  <Text style={T.h3}>{t.a!.at ? `${j + 1}. ${p.name}` : p.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{placeLine(p)}</Text>
+                  <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', t.a!.at ? { side: 'glow', lat: p.lat, lng: p.lng, zoom: 17, place: p } : { lat: p.lat, lng: p.lng })} /></View>) : null}
                 {t.a.kind === 'trip' ? <>{(t.a.items ?? []).map((it, j) => <Text key={j} style={[T.small, { marginTop: S.xs }]}>{it.place}{it.area ? `, ${it.area}` : ''}{it.budget != null ? ` · ₹${it.budget.toLocaleString('en-IN')}` : ''}</Text>)}
                   {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_travel', 'Open my travel list')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}</> : null}
                 {t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}

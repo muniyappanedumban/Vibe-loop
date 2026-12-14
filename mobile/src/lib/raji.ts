@@ -2,9 +2,9 @@
 // The server decides everything (refusals, fixed answers, help-page answers, the free model, the daily limit); the app only shows it.
 export type RajiCard = { id: string; name: string; line: string; googlePlay?: string; appStore?: string; comingSoon?: boolean };
 export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit' | 'needPoint' | 'places' | 'trip' | 'make' | 'emergency' | 'directions'; say: string; params?: any; group?: string;
-  to?: RajiPlace | null; others?: RajiPlace[]; /** the route can be shown inside VibeMap */ inMap?: boolean; places?: RajiPlace[]; numbers?: { n: string; name: string }[]; hospitals?: RajiPlace[]; police?: RajiPlace[]; needPoint?: boolean; source?: string; total?: number | null; estimate?: boolean; items?: { place: string; area?: string; budget?: number | null; month?: string | null }[]; why?: string; fact?: string;
+  to?: RajiPlace | null; others?: RajiPlace[]; /** the route can be shown inside VibeMap */ inMap?: boolean; places?: RajiPlace[]; /** the middle of the area asked about, and the admin's map background */ at?: { lat: number; lng: number }; bg?: { url: string; credit?: string } | null; numbers?: { n: string; name: string }[]; hospitals?: RajiPlace[]; police?: RajiPlace[]; needPoint?: boolean; source?: string; total?: number | null; estimate?: boolean; items?: { place: string; area?: string; budget?: number | null; month?: string | null }[]; why?: string; fact?: string;
   cards?: RajiCard[]; sources?: { slug: string; title: string }[]; open?: string; left?: number | null };
-export type RajiPlace = { id: string; name: string; kind: string; hours?: string | null; phone?: string | null; lat: number; lng: number; km?: number };
+export type RajiPlace = { id: string; name: string; kind: string; hours?: string | null; phone?: string | null; lat: number; lng: number; km?: number; /** from the place search: what it is, its area in words, open now (null = not known) */ what?: string; where?: string; open?: boolean | null };
 export type RajiStatus = { on: boolean; label?: string; mine?: boolean; perDay?: number; left?: number | null };
 export type RajiTurn = { q: string; a?: RajiAnswer; err?: string };
 export const RAJI_MAX = 600;
@@ -47,3 +47,7 @@ export function startLink(os: string, p: { lat: number; lng: number; name?: stri
   return os === 'ios' ? `http://maps.apple.com/?daddr=${at}&dirflg=d` : os === 'android' ? `geo:0,0?q=${at}${p.name ? `(${encodeURIComponent(p.name)})` : ''}`
     : `https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=16/${p.lat}/${p.lng}`;
 }
+/** Library · RS Puram, Coimbatore · 1.2 km · Open now. Hours that aren't in the data are left out, never guessed. */
+export const placeLine = (p: RajiPlace) => [p.what, p.where, kmText(p.km), p.open === true ? 'Open now' : p.open === false ? 'Closed now' : '', p.hours].filter(Boolean).join(' · ');
+/** How far the small map must reach to show every place of the answer. */
+export const mapReach = (places: RajiPlace[]) => Math.max(0.3, ...places.map(p => (p.km ?? 0) * 1.15));
