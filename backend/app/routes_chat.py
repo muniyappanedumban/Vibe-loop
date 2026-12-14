@@ -897,6 +897,8 @@ def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session
     m, c = get_msg(db, mid, u)
     if m.sender != u.id: raise HTTPException(403, "You can only edit your own messages")
     _may_touch(db, c, u)
+    from .routes_groups import can_post
+    if not can_post(c, u.id, db): raise HTTPException(403, "Only admins can post in this group")      # new words are a new post
     from .routes_trust import check_message; check_message(db, u, c, b.text)            # sweep 3: an edit passes the same filters as a send
     from . import group_tools; group_tools.check_send(db, c, u, b.text, False)
     if m.deleted or m.kind not in ("text",) or m.enc: raise HTTPException(409, "This message can't be edited")
@@ -1604,8 +1606,10 @@ def invite(tid: str, b: InviteIn | None = None, u: M.User = Depends(write_limit(
     staff = bool(mem) and mem.role in ("owner", "admin")
     if not staff and not (b.to and not b.revoke and hood_may(db, t, mem, u, "invite")): need_role(mem, "owner", "admin")      # a member invites one person; the code itself stays with the admins
     if not staff and t.approval and not t.open: raise HTTPException(403, "New members need an admin's OK here. Ask an admin to invite them")      # the code would let them past the OK
+    if not staff and (b.to == u.id or db.get(M.TownMember, (t.id, b.to))): raise HTTPException(409, "They are already in")
+    if not staff and not t.open and not t.invite_code: raise HTTPException(409, "The admins turned the invite code off. Ask an admin to invite them")      # only they make a code
     if b.revoke: t.invite_code = None
-    elif not b.to or not t.invite_code: t.invite_code = new_code()
+    elif staff and (not b.to or not t.invite_code): t.invite_code = new_code()
     if b.to and not b.revoke:
         target = db.get(M.User, b.to)
         if not target or target.suspended or (target.settings or {}).get("deletedAt") or blocked_between(db, u.id, target.id): raise HTTPException(404, "Unknown user")
@@ -1613,7 +1617,7 @@ def invite(tid: str, b: InviteIn | None = None, u: M.User = Depends(write_limit(
         if prof(target)["who_can_message"] == "friends" and not are_friends(db, u.id, target.id): raise HTTPException(403, "This person only takes invitations from friends")      # an invitation is a message to them
         if not db.get(M.TownMember, (t.id, target.id)): adding(db, u, target)      # their own choice (Who can add me to groups); an invitation is already a question
         if not staff and db.get(M.TownBan, (t.id, target.id)): raise HTTPException(404, "Unknown user")
-        chat_notice(db, target.id, "town", f"{u.name} invited you to {t.name}", f"Invite code {t.invite_code}" if not t.open else "", "Town", {"id": t.id, "code": t.invite_code})
+        chat_notice(db, target.id, "town", f"{u.name} invited you to {t.name}", f"Invite code {t.invite_code}" if not t.open else "", "Town", {"id": t.id, **({"code": t.invite_code} if staff or not t.open else {})})      # an open Hood needs no code, and a code would pass the admins' OK
     audit(db, u.handle, "town.invite_revoke" if b.revoke else "town.invite", t.id); db.commit(); return {"invite": t.invite_code if staff else None}
 
 class RoleIn(BaseModel): role: Literal["admin", "moderator", "member"]

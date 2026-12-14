@@ -219,13 +219,24 @@ def kudos_board(u: M.User = Depends(current_user), db: Session = Depends(get_db)
 # =====================================================================
 # Hush · Pacts
 # =====================================================================
-def conv_for(db: Session, cid: str, u: M.User, takes_away: bool = False) -> M.Conv:
+_OWN = ("/rules/ack", "/settled", "/anniversary/mute")      # one's own answer or setting: nothing is put before the others
+
+def _puts_in_chat() -> bool:
+    """A new card, poll or list made in the chat itself (/addons/.../convs/{cid}/..., /loop-chat/{cid}/...); an answer to one that is there has its own id."""
+    from .v2common import METHOD, PATH
+    p = PATH.get(); return METHOD.get() in ("POST", "PUT") and ("/convs/" in p or ("/loop-chat/" in p and not any(f"/loop-chat/{x}/" in p for x in ("tasks", "requests", "tabs")))) and not p.endswith(_OWN)
+
+
+def conv_for(db: Session, cid: str, u: M.User, takes_away: bool = False, posts: bool = False) -> M.Conv:
     """takes_away: this call ends or settles something and puts nothing new before the other one. Asked for at the route, where it can be seen."""
     from .routes_chat import get_conv
     from .v2common import ASKED, METHOD, blocked_between
     c = get_conv(db, cid, u)
     from .private_chats import reading; reading(db, u, c)
     # In a chat of two who blocked each other nothing new is put before the other one, as for a message. Reading, deleting and settling: still possible.
+    if c.group and not takes_away and (posts or _puts_in_chat()):      # "only admins post" holds for every add-on too
+        from .routes_groups import can_post
+        if not can_post(c, u.id, db): raise HTTPException(403, "Only admins can post in this group")
     if not takes_away and not c.group and METHOD.get() not in ("GET", "HEAD", "DELETE") and any(blocked_between(db, u.id, m) for m in c.members if m != u.id):
         raise HTTPException(403, "You can't do this in a chat with someone you blocked or who blocked you")
     if not takes_away and METHOD.get() != "DELETE" and (k := ASKED.get()):      # R152: the admin can close an add-on for one kind of chat
