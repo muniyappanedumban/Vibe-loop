@@ -327,6 +327,10 @@
 "name": "Story slides as a video",
 "line": "Turns story slides into one video of 60 seconds at most, silent or with a sound from our own library. Made on our own server."
 },
+"photoVideo": {
+"name": "Photo Maker: short video",
+"line": "Saves the finished picture as a silent video of 6 seconds that slowly draws back. Made on our own server and not kept."
+},
 "fileTransfers": {
 "name": "Send files by link",
 "line": "A page in Hush to upload files and copy a link that opens for a short time, for anyone who has it."

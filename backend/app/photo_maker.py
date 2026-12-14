@@ -24,7 +24,8 @@ def quotes(db: Session) -> list[str]:
 
 @router.get("/maker/photo")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _need(db, u, "photo"); return {"status": status(db, u, "photo", M.now_ms()), "themes": [{"key": t["key"], "name": t["name"]} for t in themes(db) if t["on"]], "quotes": quotes(db)}
+    from .realtime import feature
+    _need(db, u, "photo"); return {"video": feature(db, u, "photoVideo"), "status": status(db, u, "photo", M.now_ms()), "themes": [{"key": t["key"], "name": t["name"]} for t in themes(db) if t["on"]], "quotes": quotes(db)}
 
 class ThemeIn(BaseModel): key: str = Field(max_length=20); name: str = Field(min_length=2, max_length=30); on: bool = True
 class PhotoIn(BaseModel): themes: list[ThemeIn] = Field(max_length=40); quotes: list[str] = Field(default_factory=list, max_length=100)

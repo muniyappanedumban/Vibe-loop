@@ -8,6 +8,10 @@ a picture and written out again, so nothing but pixels goes in. Nothing is kept:
 the request. Counting and paying stay with POST /maker/use, as for the PDF. Without ffmpeg the answer is "not ready", never a fake file.
   POST /maker/story/video {slides: [png base64], secEach, sound?} -> {mp4, seconds, slides, sound, soundCredit}
 
+Photo Maker (features.photoVideo, OFF; needs photoMaker): the finished picture as a short silent video. It starts a little closer and draws back
+slowly until the whole picture is seen. Nothing in the photo moves by itself: that would need a paid model, and the page says so.
+  POST /maker/photo/video {png, sec} -> {mp4, seconds}
+
 RAJI inside the makers (features.makerRaji, OFF; needs the maker's own switch and RAJI itself): the person gives an idea in their own words and
 RAJI drafts the story text, or the "About you" lines of a resume, through the one draft function (rji_content.draft: free model layer, else
 the person's own words back). It never invents a price, offer, date or name, nothing is saved, and the person edits it before anything is made.
@@ -25,6 +29,7 @@ from .ratelimit import write_limit
 
 router = APIRouter(tags=["maker"])
 BASE["features"].setdefault("storyVideo", False); META.setdefault("storyVideo", ("glow", "vibeloop10", "normal", ["storyMaker"]))
+BASE["features"].setdefault("photoVideo", False); META.setdefault("photoVideo", ("glow", "vibeloop7", "normal", ["photoMaker"]))
 BASE["features"].setdefault("makerRaji", False); META.setdefault("makerRaji", ("rji", "vibeloop10", "normal", ["rji"]))
 MAX_SEC, MAX_SLIDES, W, H = 60, 10, 720, 1280
 
@@ -87,6 +92,39 @@ def story_video(b: VideoIn, u: M.User = Depends(write_limit("upload_init")), db:
     audio, credit = library_sound(db, u, b.sound) if b.sound else (None, None)
     each = seconds(len(raw), b.secEach); mp4 = slideshow(raw, each, audio)
     return {"mp4": base64.b64encode(mp4).decode(), "seconds": each * len(raw), "slides": len(raw), "sound": bool(audio), "soundCredit": credit}
+
+
+class PhotoVideoIn(BaseModel): png: str = Field(min_length=100); sec: int = Field(default=6, ge=3, le=10)
+
+def moving(raw: bytes, sec: int) -> bytes:
+    from PIL import Image
+    from .maker import SIDE_MAX
+    from .render import FFMPEG
+    if not FFMPEG: raise HTTPException(503, "Video isn't ready on this server yet. Save the picture instead.")
+    try:
+        im = Image.open(io.BytesIO(raw))
+        if im.format != "PNG" or max(im.size) > SIDE_MAX or min(im.size) < 50: raise ValueError
+        rgba = im.convert("RGBA")
+    except Exception: raise HTTPException(422, "That picture can't be made into a video")
+    flat = Image.new("RGB", rgba.size, "white"); flat.paste(rgba, mask=rgba.split()[3])
+    k = min(W / flat.width, H / flat.height); w, h = (max(2, int(x * k) // 2 * 2) for x in flat.size); n = sec * 25
+    with tempfile.TemporaryDirectory(prefix="lvphoto") as d:
+        src, out = os.path.join(d, "p.png"), os.path.join(d, "out.mp4"); flat.resize((w * 3, h * 3)).save(src, "PNG")      # three times the size: the slow movement then has no small jumps
+        move = f"zoompan=z='1+0.14*(1-on/{n - 1})*(1-on/{n - 1})':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d={n}:s={w}x{h}:fps=25,format=yuv420p"
+        cmd = [FFMPEG, "-y", "-nostdin", "-i", src, "-vf", move, "-frames:v", str(n), "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-movflags", "+faststart", "-an", "-metadata", "title=Made with LoopVib", out]
+        try: subprocess.run(cmd, check=True, timeout=90, capture_output=True)
+        except (subprocess.SubprocessError, OSError): raise HTTPException(503, "The video couldn't be made just now. Try again, or save the picture.")
+        with open(out, "rb") as f: return f.read()
+
+@router.post("/maker/photo/video")
+def photo_video(b: PhotoVideoIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
+    from .maker import PNG_MAX_B64, tool_on
+    from .realtime import feature
+    if not feature(db, u, "photoVideo") or not tool_on(db, u, "photo"): raise HTTPException(404, "Not available")
+    if len(b.png) > PNG_MAX_B64: raise HTTPException(413, "Too large. Use a smaller picture.")
+    try: raw = base64.b64decode(b.png, validate=True)
+    except (binascii.Error, ValueError): raise HTTPException(422, "That picture can't be made into a video")
+    return {"mp4": base64.b64encode(moving(raw, b.sec)).decode(), "seconds": b.sec}
 
 
 class DraftIn(BaseModel): tool: Literal["story", "design"]; idea: str = Field(min_length=8, max_length=600); lang: str | None = Field(default=None, max_length=10)

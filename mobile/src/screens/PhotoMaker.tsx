@@ -14,7 +14,7 @@ import { BAKE_MOST, FRAG, ONE_MAX, SHEET, SHEET_PX, TWO_MAX, Theme, ThemeRow, op
 import { bakeFrag } from '../lib/glBake';
 
 const K = 'app.screens.PhotoMaker.';
-type Pic = { uri: string; w: number; h: number }; type Info = { status: MakerStatus; themes: ThemeRow[]; quotes: string[] };
+type Pic = { uri: string; w: number; h: number }; type Info = { status: MakerStatus; themes: ThemeRow[]; quotes: string[]; video?: boolean };
 const STRONG = [['soft', 0.15, 'Soft'], ['medium', 0.5, 'Medium'], ['strong', 0.9, 'Strong']] as const;
 export function PhotoMaker({ navigation, route }: any) {
   const [d, setD] = useState<Info | null>(null); const [err, setErr] = useState<string | null>(null); const [off, setOff] = useState(false); const [k, setK] = useState<Theme>('comic'); const [pic, setPic] = useState<Pic | null>(null); const [made, setMade] = useState<{ of: string; uri: string } | null>(null);
@@ -48,7 +48,8 @@ export function PhotoMaker({ navigation, route }: any) {
       {th ? <><Field label={$t(`${K}one_${k}`, th.one)} value={one} maxLength={ONE_MAX} onChangeText={setOne} /><Field label={$t(`${K}two_${k}`, th.two)} value={two} maxLength={TWO_MAX} onChangeText={setTwo} /></> : null}
       {k === 'quote' && d.quotes.length ? <><Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'ready', 'Or use one of ours')}</Text><View style={[row, { marginBottom: S.md }]}>{d.quotes.slice(0, 12).map(q => <Chip key={q} label={q} active={one === q} onPress={() => { setOne(q); setTwo(''); }} />)}</View></> : null}
       {frag ? <><Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'strength', 'Strength')}</Text><View style={[row, { marginBottom: S.md }]}>{STRONG.map(([n, v, l]) => <Chip key={n} label={$t(`${K}s_${n}`, l)} active={power === v} onPress={() => setPower(v)} />)}</View></> : null}
-      <View style={row}><Btn title={busy === 'png' ? '…' : $t(K + 'save', 'Save picture')} icon="download" disabled={!go} onPress={() => save('png')} /><Btn kind="ink" title={busy === 'post' ? '…' : $t(K + 'post', 'Use in a post')} icon="plus" disabled={!go} onPress={() => save('post')} /><Btn kind="ghost" title={busy === 'pdf' ? '…' : $t(K + 'pdf', 'Save PDF')} disabled={!go || !online()} onPress={() => save('pdf')} /></View>
+      <View style={row}><Btn title={busy === 'png' ? '…' : $t(K + 'save', 'Save picture')} icon="download" disabled={!go} onPress={() => save('png')} /><Btn kind="ink" title={busy === 'post' ? '…' : $t(K + 'post', 'Use in a post')} icon="plus" disabled={!go} onPress={() => save('post')} /><Btn kind="ghost" title={busy === 'pdf' ? '…' : $t(K + 'pdf', 'Save PDF')} disabled={!go || !online()} onPress={() => save('pdf')} />{d?.video ? <Btn kind="ghost" title={busy === 'video' ? '…' : $t(K + 'video', 'Save short video')} disabled={!go || !online()} onPress={() => save('video')} /> : null}</View>
+      {d?.video ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'video_note', 'The video slowly draws back from your finished picture; nothing in the photo moves by itself. Our server makes it and keeps no copy.')}</Text> : null}
       <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{counted ? $t(K + 'counted', 'This photo is counted. Change the look and save again as often as you like.') : leftLine(d.status)}</Text>
       {price}
       <Text style={[T.small, { marginTop: S.md, color: C.inkSoft }]}>{$t(K + 'note', 'Use your own photo, or one you may use. Saving as a PDF sends the finished picture to make the page; it is not kept.')}</Text>

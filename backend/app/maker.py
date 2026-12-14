@@ -26,7 +26,7 @@ TOOLS = ("design", "story", "photo", "style")
 SWITCH = {"design": "designMaker", "story": "storyMaker", "photo": "photoMaker", "style": "myStyle"}
 LINK = "makerFromLink"
 OUTPUTS = {"map": "storyMap", "timeline": "storyTimeline", "quiz": "storyQuiz", "comic": "storyComic"}      # what a story can become besides slides; each needs storyMaker too
-KEYS = (*SWITCH.values(), LINK, *OUTPUTS.values(), "storyVideo")      # the video itself: maker_video.py
+KEYS = (*SWITCH.values(), LINK, *OUTPUTS.values(), "storyVideo", "photoVideo")      # the video itself: maker_video.py
 for _k in KEYS: BASE["features"].setdefault(_k, False)
 PLANS = ("plus", "pro", "business", "enterprise")
 DEFAULT = {"freePerDay": 5, "paid": False, "slab": None, "ads": False, "plans": []}
@@ -208,7 +208,7 @@ def _price_text(slab: dict) -> str:
     one = {"paid": True, "slab": slab}; p = [price_of_next(one, n) for n in (0, 1, 9, 99)]
     return "free" if not any(p) else ", ".join(f"no. {n} ₹{x / 100:g}" for n, x in zip((1, 2, 10, 100), p))
 
-class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink", "storyMap", "storyTimeline", "storyQuiz", "storyComic", "storyVideo"]; on: bool
+class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink", "storyMap", "storyTimeline", "storyQuiz", "storyComic", "storyVideo", "photoVideo"]; on: bool
 
 @router.put("/admin/maker/switch")
 def admin_switch(b: SwitchIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):

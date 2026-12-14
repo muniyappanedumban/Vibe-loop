@@ -134,7 +134,7 @@ class SecurityMiddleware:
         if path in ("/media", "/sound/note") and meth == "POST": cap = MEDIA_BODY  # photo/video uploads only
         elif meth == "PUT" and path.startswith("/uploads/") and path.endswith("/chunk"): cap = CHUNK_BODY  # resumable upload chunks
         elif meth == "POST" and path == "/me/trust/files": cap = DOC_BODY  # one ID document (trust.py checks the exact 10 MB)
-        elif meth == "POST" and path == "/maker/design/pdf": cap = DESIGN_BODY  # one design's own picture (maker.py checks size and form)
+        elif meth == "POST" and path in ("/maker/design/pdf", "/maker/photo/video", "/maker/story/video"): cap = DESIGN_BODY  # one design's own picture (maker.py checks size and form)
         else: cap = MAX_BODY
         cl = headers.get(b"content-length")
         if cl is not None:
