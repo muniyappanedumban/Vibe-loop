@@ -272,7 +272,7 @@ def pact_update(pid: str, b: PactPatch, u: M.User = Depends(current_user), db: S
     need(db, u, "addons.hush.pacts", "Pacts")
     p = db.get(M.Pact, pid)
     if not p: raise HTTPException(404, "Pact not found")
-    conv_for(db, p.conv_id, u, takes_away=bool(b.remove and not (b.add or b.toggle or b.title)))  # members only
+    conv_for(db, p.conv_id, u, takes_away=bool(b.remove and not (b.add or b.toggle or b.title)), posts=bool(b.add or b.title))  # members only
     items = [dict(i) for i in (p.items or [])]
     if b.add and b.add.strip():
         if len(items) >= 100: raise HTTPException(400, "A Pact holds up to 100 items")

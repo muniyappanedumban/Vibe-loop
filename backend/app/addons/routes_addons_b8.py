@@ -82,9 +82,9 @@ class AwayNote(Base):
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
 
 def today() -> str: from ..activity import today as _t; return _t()      # one India-day helper for every daily key (DUP-backend-1, F-DAY)
-def conv_of(db: Session, cid: str, u: M.User) -> M.Conv:
+def conv_of(db: Session, cid: str, u: M.User, posts: bool = False) -> M.Conv:
     from ..routes_addons import conv_for
-    return conv_for(db, cid, u)
+    return conv_for(db, cid, u, posts=posts)
 def friend_or_400(db: Session, u: M.User, other: str, what: str):
     if other == u.id or not db.get(M.User, other) or not are_friends(db, u.id, other): raise HTTPException(400, f"{what} must be in your Squad (friends)")
 
@@ -246,7 +246,7 @@ def notes_patch(nid_: str, b: NotePatch, u: M.User = Depends(current_user), db: 
     need(db, u, "addons.hush.meetingNotes", "Meeting Notes")
     n = db.get(MeetingNote, nid_)
     if not n: raise HTTPException(404, "Note not found")
-    c = conv_of(db, n.conv_id, u); items = [dict(i) for i in (n.items or [])]
+    c = conv_of(db, n.conv_id, u, posts=bool(b.add) or b.body is not None); items = [dict(i) for i in (n.items or [])]
     if b.tick:
         it = next((i for i in items if i["id"] == b.tick), None)
         if not it: raise HTTPException(404, "Action item not found")

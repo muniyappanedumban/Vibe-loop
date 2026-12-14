@@ -331,7 +331,7 @@ def pack_lists(cid: str, u: M.User = Depends(current_user), db: Session = Depend
 
 @router.patch("/addons/b16/packing/{pid}")
 def pack_update(pid: str, b: PackPatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, F_PK, "Packing Kits"); p = gone(db.get(B16PackList, pid), "Packing list"); conv_for(db, p.conv_id, u)
+    need(db, u, F_PK, "Packing Kits"); p = gone(db.get(B16PackList, pid), "Packing list"); conv_for(db, p.conv_id, u, posts=b.add is not None)
     items = [dict(i) for i in (p.items or [])]
     if b.add is not None:
         if not b.add.strip(): raise HTTPException(400, "Item can't be empty")
