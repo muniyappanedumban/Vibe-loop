@@ -379,7 +379,7 @@ const partWords = (): Partial<Record<CallPart, [string, string, 'bell' | 'reply'
   callNoAnswer: [$t('app.chat.CallParts.s_none', 'After a call with no answer'), $t('app.chat.CallParts.s_none_sub', 'Leave a message or be told when the person is free. Off: nobody is told when you are free.'), 'mic'],
 });
 export function HushCalls({ navigation }: any) {
-  const { st, err, patch, toast, reload } = useHush(); const fCalls = useFeature('calls'); const relayOn = useConfig(x => (x.cfg.features as any).callRelay === true);
+  const { st, err, patch, toast, reload } = useHush(); const fCalls = useFeature('calls'); const ex = useConfig(x => (x.cfg as any).callExtras ?? null); const relayOn = useConfig(x => (x.cfg.features as any).callRelay === true);
   if (!fCalls) return <CScreen><CHeader title={$t("app.chat.screens.HushSettings.calls", "Calls")} /><CNotReady what="Calls are switched off" why="LoopVib hasn't turned on voice & face calls yet." /></CScreen>;
   if (!st) return <Loading err={err} title={$t("app.chat.screens.HushSettings.calls", "Calls")} onRetry={reload} />;
   return (
@@ -399,6 +399,14 @@ export function HushCalls({ navigation }: any) {
         <CRow icon="clock" title={$t("app.chat.screens.HushSettings.ring_log", "Ring Log")} sub={$t("app.chat.screens.HushSettings.call_history", "Call history")} onPress={() => navigation.navigate('CallLog')} />
       </CCard>
       </CollapsibleSection>
+      {ex ? <CollapsibleSection hush screen="HushCalls" id="in-call" index={2} title={$t("app.chat.screens.HushSettings.in_call", "During a call")}>
+      <CCard>
+        {ex.sayName ? <CRow icon="speaker" title={$t("app.chat.screens.HushSettings.say_name", "Say who is calling")} sub={$t("app.chat.screens.HushSettings.say_name_sub", "Your phone says the name when a voice, video or group call comes in")} right={<CToggle value={(st.settings as any).callSayName === true} onChange={v => patch({ callSayName: v } as any)} label={$t("app.chat.screens.HushSettings.say_name", "Say who is calling")} />} /> : null}
+        {ex.chat ? <CRow icon="chats" title={$t("app.chat.screens.HushSettings.call_chat", "Messages in calls")} sub={$t("app.chat.screens.HushSettings.call_chat_sub", "From everyone or one person. They are not kept")} right={<CToggle value={(st.settings as any).callChat === true} onChange={v => patch({ callChat: v } as any)} label={$t("app.chat.screens.HushSettings.call_chat", "Messages in calls")} />} /> : null}
+        {ex.emoji ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.call_emoji", "Emoji in calls")} sub={$t("app.chat.screens.HushSettings.call_emoji_sub", "Emoji float up during a call")} right={<CToggle value={(st.settings as any).callEmoji === true} onChange={v => patch({ callEmoji: v } as any)} label={$t("app.chat.screens.HushSettings.call_emoji", "Emoji in calls")} />} /> : null}
+        {ex.effects ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.call_effects", "Call effects")} sub={$t("app.chat.screens.HushSettings.call_effects_sub", "Moving rings and buttons")} right={<CToggle value={(st.settings as any).callEffects === true} onChange={v => patch({ callEffects: v } as any)} label={$t("app.chat.screens.HushSettings.call_effects", "Call effects")} />} /> : null}
+      </CCard>
+      </CollapsibleSection> : null}
     </CScreen>{toast}</View>
   );
 }

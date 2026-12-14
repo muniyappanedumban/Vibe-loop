@@ -59,6 +59,8 @@ import { ViewerMark } from '../../components/ViewerMark';
 import { holdUntilAnswered, rtcConfig } from '../../lib/callIce';
 import { CallSound, CallVideo, callVideoWorks } from '../CallMedia';
 import { applyHold } from '../../lib/callHold';
+import { CallExtrasLayer, CallPress, CallRings, useSayCaller } from '../../components/CallExtras';
+import { useVaultForCounts } from '../vault';
 import { micNow, tuneCamera, tuneHeard, tuneMine } from '../../lib/callSound';
 import { useSound } from '../../lib/soundPrefs';
 import { useHeadset } from '../../lib/soundNative';
@@ -95,7 +97,7 @@ function CallWaking({ navigation, route, hostedHere }: any) {
 const CAP: Record<string, () => string> = { mute: () => $t('app.chat.CallParts.c_mute', 'Mute'), speaker: () => $t('app.chat.CallParts.c_speaker', 'Speaker'), video: () => $t('app.chat.CallParts.c_video', 'Video'), eye: () => $t('app.chat.CallParts.c_video', 'Video'), pause: () => $t('app.chat.CallParts.c_hold', 'Hold'), play: () => $t('app.chat.CallParts.c_resume', 'Resume'),
   switch: () => $t('app.chat.CallParts.c_flip', 'Flip'), share: () => $t('app.chat.CallParts.c_share', 'Share'), more: () => $t('app.chat.CallParts.c_more', 'More'), tune: () => $t('app.chat.CallParts.c_sound', 'Sound'), spark: () => $t('app.chat.CallParts.c_look', 'Effects'), close: () => $t('app.chat.CallParts.close', 'Close'), plus: () => $t('app.chat.CallParts.c_add', 'Add') };
 const Btn = ({ on, icon, label: l, onPress }: { on?: boolean; icon: any; label: string; onPress: () => void }) => { const cs = useStyles(make_cs, 'chat.Parity.cs'); const words = useContext(CallNew);
-  const b = <Pressable accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? (words ? '#1F5CFF' : '#0B1F24') : '#fff'} /></Pressable>;
+  const b = <CallPress accessibilityRole="button" onPress={onPress} style={[cs.btn, { backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }]} accessibilityLabel={l} accessibilityState={{ selected: !!on }}><ChatIcon name={icon} size={28} color={on ? (words ? '#1F5CFF' : '#0B1F24') : '#fff'} /></CallPress>;
   return words && CAP[icon] ? <View style={{ alignItems: 'center', gap: 5 }}>{b}<Text importantForAccessibility="no" accessibilityElementsHidden style={{ color: '#fff', fontSize: 13, fontWeight: '700' }}>{CAP[icon]()}</Text></View> : b;
 };
 /** A word under Answer, Decline and End, only in the new call page (the row stays level then). */
@@ -315,7 +317,9 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
   const wake = () => { setIdle(false); if (idleT.current) clearTimeout(idleT.current); idleT.current = setTimeout(() => setIdle(true), 4000); };
   useEffect(() => { AccessibilityInfo.isScreenReaderEnabled().then(setReader).catch(() => {}); const sub = AccessibilityInfo.addEventListener('screenReaderChanged', setReader); wake(); return () => { sub?.remove?.(); if (idleT.current) clearTimeout(idleT.current); }; }, []);
   const seen = media === 'video' && !!remote && callVideoWorks && !peerSt.camOff;
-  const hideCtl = autoHideOn && Platform.OS !== 'web' && seen && live && !onHold && !reader && idle;   // web: a mouse sends no touches, so never hidden there (vibeloop5 FIX 1)   // R72 (OFF): a watched video call hides its buttons after 4 s; a tap shows them
+  const hiddenIds = useVaultForCounts(); const convs = useChat(x => x.convs); const [barH, setBarH] = useState(72); const [extra, setExtra] = useState(false);   // a chat in the vault, or a vault not read yet: the name is never said aloud
+  useSayCaller(state === 'incoming' && !route?.params?.auto, { name: who?.name, media, silent: incoming?.silent === true, hidden: !who?.id || !hiddenIds || convs.some(c => !c.group && c.members?.some(m => m.id === who.id) && hiddenIds.includes(c.id)) });
+  const hideCtl = !extra && autoHideOn && Platform.OS !== 'web' && seen && live && !onHold && !reader && idle;   // web: a mouse sends no touches, so never hidden there (vibeloop5 FIX 1)   // R72 (OFF): a watched video call hides its buttons after 4 s; a tap shows them
   const name = who?.name ?? 'Friend';
   const sound = <CallSound key="sound" stream={remote} />;      // first in every look of the call, so making it small never cuts the sound
   if (mini) return <>{sound}<MiniCall name={name} hue={who?.hue} clock={label} muted={muted} live={live} onMute={toggleMute} onEnd={() => end()} onFull={onFull}
@@ -329,9 +333,9 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         ? <DragBox w={110} h={160} label={$t("app.chat.CallParts.my_picture", "Your picture. Drag it anywhere.")}><CallVideo key={`l${localN}`} stream={local} style={{ width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /></DragBox>
         : <CallVideo key={`l${localN}`} stream={local} style={{ position: 'absolute', right: 16, top: 70, width: 110, height: 160, borderRadius: 16, overflow: 'hidden' }} mirror /> : null}
       {onMini && live ? <View style={{ position: 'absolute', left: 14, top: 54, zIndex: 3 }}><Pressable accessibilityRole="button" accessibilityLabel={$t("app.chat.CallParts.make_small", "Make the call small")} onPress={onMini} style={{ width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.18)' }}><ChatIcon name="back" size={24} color="#fff" /></Pressable></View> : null}
-      <View style={{ alignItems: 'center', marginTop: 120, gap: 12 }}>
-        {seen ? null : <Mo motionKey="hush.r72_hush_calls_call_avatar_breath"><CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} /></Mo>}
-        <Ev motionKey="hush.ringing_out" kind="pop" when={state === 'ringing'} trigger={state}><Text style={{ color: '#fff', fontSize: 26, fontWeight: '700' }}>{who?.name ?? 'Friend'}</Text></Ev>
+      <View style={seen ? { alignItems: 'flex-start', marginTop: 56, marginLeft: onMini ? 74 : 18, marginRight: 140, gap: 4 } : { alignItems: 'center', marginTop: 120, gap: 12 }}>{/* a picture is on: the name sits at the top, off the face */}
+        {seen ? null : <CallRings on={state === 'incoming' || state === 'ringing'}><Mo motionKey="hush.r72_hush_calls_call_avatar_breath"><CAvatar name={who?.name ?? 'Friend'} h={who?.hue ?? 190} size={110} /></Mo></CallRings>}
+        <Ev motionKey="hush.ringing_out" kind="pop" when={state === 'ringing'} trigger={state}><Text numberOfLines={1} style={{ color: '#fff', fontSize: seen ? 18 : 26, fontWeight: '700', ...(seen ? { textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 4 } : null) }}>{who?.name ?? 'Friend'}</Text></Ev>
         <Mo motionKey="hush.r72_hush_calls_reconnecting_dots" trigger={state === 'reconnecting'}><Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text></Mo>
         {quality && state === 'connected' ? <Ev motionKey="hush.call_quality" kind="pop" trigger={quality}><Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#CFE0FF' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text></Ev> : null}
         {notes.map(n => <Text key={n} style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' }}>{n}</Text>)}
@@ -340,7 +344,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         {state === 'incoming' && incoming?.shield ? <Text accessibilityLabel="RAJI Shield" style={{ color: incoming.shield.verdict === 'trusted' ? '#CFE0FF' : incoming.shield.verdict === 'caution' ? '#FFD6A5' : '#E8E8FF', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden', textAlign: 'center', marginTop: 6 }}>
           {`RAJI Shield · ${incoming.shield.verdict === 'trusted' ? 'friend' : incoming.shield.verdict}${incoming.shield.why?.length ? ' · ' + incoming.shield.why.slice(0, 2).join(' · ') : ''}`}</Text> : null}{/* R192: the server's caller summary, only when the person's Shield is on */}
       </View>
-      <Ev motionKey="hush.r72_hush_calls_call_controls_auto_hide" kind="rise" when={!hideCtl} trigger={hideCtl} style={{ position: 'absolute', bottom: 60, left: 0, right: 0, opacity: hideCtl ? 0 : 1 }}><View pointerEvents={hideCtl ? 'none' : 'auto'} accessibilityElementsHidden={hideCtl} importantForAccessibility={hideCtl ? 'no-hide-descendants' : 'auto'} style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18, paddingHorizontal: 16 }}>
+      <Ev motionKey="hush.r72_hush_calls_call_controls_auto_hide" kind="rise" when={!hideCtl} trigger={hideCtl} style={{ position: 'absolute', bottom: 60, left: 0, right: 0, opacity: hideCtl ? 0 : 1 }}><View pointerEvents={hideCtl ? 'none' : 'auto'} accessibilityElementsHidden={hideCtl} importantForAccessibility={hideCtl ? 'no-hide-descendants' : 'auto'} onLayout={e => setBarH(Math.round(e.nativeEvent.layout.height))} style={{ flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 18, paddingHorizontal: 16 }}>
         {state === 'incoming' && quickOn ? <View style={{ width: '100%', alignItems: 'center', marginBottom: 4 }}><QuickReply who={who} callId={callId.current} open={quick} setOpen={setQuick} onDone={() => end()} onChat={p => { end(); clearTimeout(closing.current); close(); navigation.navigate('ChatRoom', p); }} /></View> : null}
         {state === 'incoming' && swipeAnswerOn ? <SwipeToAnswer label={$t("app.chat.screens.Parity.slide_to_answer", "Slide to answer")} onAnswer={answer} /> : null}
         {state === 'incoming' && !swipeAnswerOn ? <Cap word={$t("app.chat.screens.Parity.answer", "Answer")}><Pressable accessibilityRole="button" onPress={answer} style={[cs.btn, { backgroundColor: '#fff' }]} accessibilityLabel={$t("app.chat.screens.Parity.answer", "Answer")}><ChatIcon name={media === 'video' ? 'video' : 'phone'} size={30} color="#1F5CFF" /></Pressable></Cap> : null}
@@ -356,6 +360,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         {live && simpleBar ? <Btn on={more} icon="more" label={more ? $t('app.chat.screens.Parity.less', 'Fewer buttons') : $t('app.chat.screens.Parity.more', 'More')} onPress={() => setMore(v => !v)} /> : null}
         {state !== 'ended' ? <Cap word={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.CallParts.c_end', 'End')}><Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable></Cap> : null}
       </View></Ev>
+      {hideCtl ? null : <CallExtrasLayer callId={callId.current} live={live && state === 'connected' && !onHold} people={who?.id ? [{ id: who.id, name: who.name }] : []} host bottom={60 + barH + 14} onOpen={setExtra} />}
       {sndCfg ? <SoundSheet open={sndOpen && live} onClose={() => setSndOpen(false)} c={sndCfg} p={snd} speaker={loudOut} live video={media === 'video'} /> : null}
     </CallLook></>
   );
