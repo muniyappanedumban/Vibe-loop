@@ -13,7 +13,7 @@ import { LocationChoiceCard } from '../components/LocationConsentHost';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
 
-type Prefs = { personalized: boolean; canPersonalize: boolean; explain: string };
+type Prefs = { personalized: boolean; canPersonalize: boolean; offered?: boolean; explain: string };
 export function AdPreferences() {
   const [p, setP] = useState<Prefs | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const load = () => { if (!online()) { setErr('Sign in to manage ad preferences.'); return; } setErr(null); call<Prefs>('GET', '/me/ad-preferences').then(setP).catch(e => setErr(e.message)); };
@@ -26,8 +26,8 @@ export function AdPreferences() {
       <Header title={$t("app.screens.AdPreferences.ad_preferences", "Ad preferences")} sub={$t("app.screens.AdPreferences.sponsored_posts_in_glow", "Sponsored posts in Glow")} />
       {err ? <LoadError msg={err} onRetry={load} /> : !p ? <SkeletonCard media={false} /> : (<>
         <Card>
-          <Row icon="bulb" title={$t("app.screens.AdPreferences.personalised_ads", "Personalised ads")} sub={p.canPersonalize ? (p.personalized ? 'On — matched to the interests you picked' : 'Off — ranked only by where they appear') : 'Always off for accounts under 18'}
-            right={<Toggle value={p.personalized && p.canPersonalize} onChange={set} label={$t("app.screens.AdPreferences.personalised_ads", "Personalised ads")} />} />
+          {p.offered === false ? null : <Row icon="bulb" title={$t("app.screens.AdPreferences.personalised_ads", "Personalised ads")} sub={p.canPersonalize ? (p.personalized ? 'On — matched to the interests you picked' : 'Off — ranked only by where they appear') : 'Always off for accounts under 18'}
+            right={<Toggle value={p.personalized && p.canPersonalize} onChange={set} label={$t("app.screens.AdPreferences.personalised_ads", "Personalised ads")} />} />}
           <Text style={[T.small, { marginTop: 8 }]}>{p.explain}</Text>
         </Card>
         <AdsAboutCard fail={m => show(m, 'err')} />

@@ -1220,10 +1220,11 @@ class AdPrefsIn(BaseModel):
 
 @router.get("/me/ad-preferences")
 def get_ad_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    from .ads_auction import known_adult, personalized
+    from .ads_auction import admin_personalization_on, known_adult, personalized
     adult, teen = known_adult(u), bool((u.profile or {}).get("teen"))
-    return {"personalized": personalized(u, db), "canPersonalize": adult, "hiddenAds": len(hidden_ads(u)),
-            "explain": "Personalized ads use only the interests you chose. Sponsored posts never use your messages, Moods, location history or "
+    offered = admin_personalization_on(db)      # owner 29 Nov: the admin decides; while it is off nobody is shown a switch that does nothing
+    return {"personalized": personalized(u, db), "canPersonalize": adult, "offered": offered, "hiddenAds": len(hidden_ads(u)),
+            "explain": "Sponsored posts are ranked only by where they appear. They never use your messages, Moods, location history or anything private." if not offered else "Personalized ads use only the interests you chose. Sponsored posts never use your messages, Moods, location history or "
                        "anything private. They are off until you turn them on; off, you still see sponsored posts, ranked only by where they appear." +
                        (" Personalized ads are always off for accounts under 18." if teen else "" if adult else " They need a date of birth that says you are 18 or more.")}
 
