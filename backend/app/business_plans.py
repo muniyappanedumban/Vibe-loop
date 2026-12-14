@@ -34,7 +34,7 @@ SAYS = {"starter": "Basic business identity, business profile, basic discovery, 
         "growth": "Expanded discovery, business analytics, product catalogue, more business features",
         "pro": "Advanced campaign tools, team management, advanced analytics, lead management, more permissions",
         "enterprise": "Several business teams, advanced administration, expanded reporting, custom roles, enterprise controls",
-        "advertiser": "VibeReach access, campaign management, advanced reporting, campaign tools, advertising account management"}
+        "advertiser": "Ads Manager, campaign management, advanced reporting, campaign tools, advertising account management"}
 
 def tiers(db: Session, u: M.User) -> list[dict]:
     """Each slot with the plan staff put in it (active and offered to this person), or none: then it shows as not offered yet."""

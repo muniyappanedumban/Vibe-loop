@@ -9085,7 +9085,7 @@
   "app.chat.BizInbox.mine": "Mine",
   "app.chat.BizInbox.free": "Nobody’s",
   "app.chat.BizInbox.loading": "Loading…",
-  "app.chat.BizInbox.empty": "No chats here. The business owner opens a customer’s chat, taps the menu and asks to share it with the team.",
+  "app.chat.BizInbox.empty": "No chats here. The business owner opens a customer’s chat and taps “Share with my team” above the message box.",
   "app.chat.BizInbox.waiting": "Waiting for an answer",
   "app.chat.BizInbox.nobody": "Nobody yet",
   "app.chat.BizInbox.act_asked": "asked to share the chat",

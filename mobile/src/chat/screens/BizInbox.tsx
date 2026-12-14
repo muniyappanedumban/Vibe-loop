@@ -33,7 +33,7 @@ export function BizInbox({ navigation }: any) {
     <Text style={[ct.small, { marginBottom: S.md }]}>{PLAIN()}</Text>
     {no && !box ? <CCard><Text style={ct.small}>{no}</Text><CBtn small kind="ghost" title={$t('app.chat.BizInbox.retry', 'Try again')} onPress={load} /></CCard> : null}
     {box ? <CSegmented value={f} onChange={setF} style={{ marginBottom: S.md }} options={[{ key: 'all', label: $t('app.chat.BizInbox.all', 'All') }, { key: 'mine', label: $t('app.chat.BizInbox.mine', 'Mine') }, { key: 'free', label: $t('app.chat.BizInbox.free', 'Nobody’s') }]} /> : !no ? <Text style={ct.small}>{$t('app.chat.BizInbox.loading', 'Loading…')}</Text> : null}
-    {box && !box.items.length ? <CCard><Text style={ct.small}>{$t('app.chat.BizInbox.empty', 'No chats here. The business owner opens a customer’s chat, taps the menu and asks to share it with the team.')}</Text></CCard> : null}
+    {box && !box.items.length ? <CCard><Text style={ct.small}>{$t('app.chat.BizInbox.empty', 'No chats here. The business owner opens a customer’s chat and taps “Share with my team” above the message box.')}</Text></CCard> : null}
     {box?.items.map(x => <CRow key={x.id} icon="chats" title={x.customer?.name ?? '…'} onPress={() => navigation.navigate('BizInboxChat', { id: x.id })}
       sub={`${x.waiting ? $t('app.chat.BizInbox.waiting', 'Waiting for an answer') + ' · ' : ''}${x.assignee ? x.assignee.name : $t('app.chat.BizInbox.nobody', 'Nobody yet')} · ${words(x.last)}`} />)}
   </CScreen>;
