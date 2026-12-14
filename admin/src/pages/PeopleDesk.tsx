@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi, loadError } from '../api';
+import { TileCredit, TileLayer, useMapTiles } from './MapTiles';
+import { bubble, H, INDIA, STATE_AT, toXY, W } from '../mapShapes';
 import { RANGES, rangeOf, indiaDay, count, NOT_COUNTED_NAMES, rupees, profitOf, SITE_NAMES, daysIn, type Overview, type Visits, type Parts } from '../peopleDesk';
 
 const TABS: [string, string][] = [['overview', 'Overview'], ['phones', 'Phones'], ['kinds', 'Kinds of account'], ['parts', 'Glow, Hush and other parts'], ['places', 'Places'], ['payments', 'Payments'], ['web', 'Website visits'], ['profit', 'Profit'], ['later', 'Not counted yet'], ['more', 'Money, tax and help']];
@@ -41,6 +43,7 @@ export function PeopleDesk() {
       {tab === 'kinds' ? (d.kinds ? <>{tiles([['Personal', d.kinds.personal], ['Professional', d.kinds.professional], ['Organisation', d.kinds.organisation], ['Advertisers (Ads Manager)', d.kinds.advertisers], ['Enterprise companies', d.kinds.enterpriseCompanies],
           ['Accounts sharing an email', d.kinds.sharedEmailAccounts, 'more than one account'], ['Closing (asked to delete)', d.kinds.closing, 'still inside the waiting days'], ['Suspended', d.accounts.suspended]])}
         <Card title="Erased accounts"><p className="note">{d.notCounted.erased}</p></Card></> : <p className="muted">Kinds of account are counted for all of India. Choose "All of India" to see them.</p>) : null}
+      {tab === 'places' && d.places ? <PlacesMap by={d.places} /> : null}
       {tab === 'places' ? (d.places ? <Card title="Accounts by state"><p className="note">A state with very few people is not shown by itself; it is counted under Other. Numbers are rounded. {count(d.placeUnknown)} accounts have no state yet. Districts, zones and sub-zones are set up in <a className="link" href="#/zones">Zones</a>.</p>
         <div style={{ overflowX: 'auto' }}><table><thead><tr><th>State</th><th>Accounts</th></tr></thead><tbody>{Object.entries(d.places).sort((x, y) => y[1] - x[1]).map(([k, v]) => <tr key={k}><td>{k === 'other' ? 'Other' : k}</td><td>{count(v)}</td></tr>)}
           {Object.keys(d.places).length === 0 ? <tr><td colSpan={2}>No state has enough people to show yet.</td></tr> : null}</tbody></table></div></Card> : d.districts ? <Card title={`Accounts by district in ${state}`}><p className="note">From the district people chose in their profile. {count(d.districtUnknown)} accounts here have not chosen one. A district with very few people is counted under Other; numbers are rounded. {d.notCounted.subZones}</p>
@@ -57,6 +60,15 @@ export function PeopleDesk() {
         {LINKS.map(([k, l, why]) => <div key={k} className="frow"><div className="grow"><b>{l}</b><small>{why}</small></div><a className="btn sm ghost" href={`#/${k}`}>Open</a></div>)}</Card> : null}
     </>}
   </div>;
+}
+
+/** The same state totals as the table, on the map. One circle for a state, never for a person; small states are already folded under Other by the server. */
+function PlacesMap({ by }: { by: Record<string, number> }) {
+  const { Card } = KIT; const tiles = useMapTiles(); const rows = Object.entries(by).filter(([k]) => STATE_AT[k.toUpperCase()]).sort((a, b) => b[1] - a[1]); const max = Math.max(0, ...rows.map(x => x[1]));
+  return <Card title="Accounts on the map">{rows.length ? <div className="zmwrap"><svg viewBox={`0 0 ${W} ${H}`} className="zmap" style={{ cursor: 'default' }} role="img" aria-label="Map of India with accounts by state">
+    <rect width={W} height={H} className="zmbg" /><TileLayer cfg={tiles} v={INDIA} />
+    {rows.map(([k, n]) => { const [la, ln] = STATE_AT[k.toUpperCase()]; const [x, y] = toXY(INDIA, la, ln); return <g key={k}><circle cx={x} cy={y} r={bubble(n, max)} className="zmmine" /><text x={x} y={y + 4} textAnchor="middle" className="zmhittext">{k.toUpperCase()} {count(n)}</text></g>; })}
+  </svg><TileCredit cfg={tiles} /></div> : <p className="muted small">No state has enough people to place on the map yet.</p>}</Card>;
 }
 
 function WebVisits({ first, last }: { first: string; last: string }) {

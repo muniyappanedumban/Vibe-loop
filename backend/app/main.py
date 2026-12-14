@@ -1100,13 +1100,16 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
             "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": float(db.scalar(select(func.coalesce(func.sum(M.Txn.gross), 0)))),
             "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0))))}
 @app.get("/admin/users")
-def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
-    s = select(M.User).order_by(M.User.created_at, M.User.id).offset(offset).limit(page(limit))
+def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db),
+                state: str = Query("", max_length=10), status: str = Query("", max_length=12), kind: str = Query("", max_length=14), phone: str = Query("", max_length=8), paid: bool | None = None, newest: bool = False, more: bool = False):
+    from . import people_list as PL
+    s = PL.narrow(select(M.User), state, status, kind, phone, paid).order_by(*((M.User.created_at.desc(), M.User.id.desc()) if newest else (M.User.created_at, M.User.id))).offset(offset).limit(page(limit))
     if q: s = s.where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, a, q, f"%{q}%"))   # R113: email exact once encrypted
     from .staff_security import staff_zones
     if (z := staff_zones(db, a)): s = s.where(M.User.state.in_(z))
     from .staff_security import hide_email
-    return hide_email(db, a, [user_admin_json(u) for u in db.scalars(s)])
+    rows = db.scalars(s).all(); x = PL.extras(db, rows) if more else {}
+    return hide_email(db, a, [{**user_admin_json(u), **x.get(u.id, {})} for u in rows])
 from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
 app.include_router(_stepup.router)
 @app.patch("/admin/users/{uid}")

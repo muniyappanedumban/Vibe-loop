@@ -1,4 +1,5 @@
 import { ReviewSave } from './pages/ReviewSave';
+import { PEOPLE_FILTERS, PEOPLE_PAGE, peopleQuery } from './peopleList';
 import { ConnectionsDesk } from './pages/ConnectionsDesk';
 import { PLANNED_SWITCHES } from './deadSwitches';
 import { AskWindow, ask, sure, tell } from './Ask';
@@ -730,7 +731,8 @@ function Dashboard() {
 
 function Users() {
   const [q, setQ] = useState('');
-  const r = useApi<ApiUser[]>('/admin/users' + (q.trim() ? '?q=' + encodeURIComponent(q.trim()) : ''));
+  const [f, setF] = useState<Record<string, string>>({}); const [from, setFrom] = useState(0); const geo = useApi<{ code: string; name: string }[]>('/geo/states');
+  const r = useApi<ApiUser[]>(peopleQuery(q, f, from)); const filter = (k: string, v: string) => { setF(o => ({ ...o, [k]: v })); setFrom(0); };
   const { run, busy } = useAct();
   const patch = (u: ApiUser, body: Partial<ApiUser>, msg: string) => run(() => api(`/admin/users/${u.id}`, { method: 'PATCH', body }), msg, r.reload);
   const me = getUser(); const toast = useContext(ToastCtx);
@@ -741,26 +743,31 @@ function Users() {
     run(() => api<{ done: string[]; failed: Record<string, string> }>('/admin/users/suspend', { method: 'POST', body: { ids: picked.map(u => u.id), suspended, reason: why.trim() } }), undefined, x => {
       const bad = Object.values(x.failed); toast(`${x.done.length} ${suspended ? 'suspended' : 'restored'}${bad.length ? `, ${bad.length} not changed: ${bad[0]}` : ''}`); setSel([]); setWhy(''); r.reload(); }); };
   const openId = hp('open');
-  return <>{openId && <MemberDrawer id={openId} close={() => setHp('open', null)} />}<Card title={r.data ? `${r.data.length} accounts` : 'Accounts'} extra={<div className="row"><LivePill /><Search v={q} set={setQ} ph="Search name, handle, email" /></div>}>
+  return <>{openId && <MemberDrawer id={openId} close={() => setHp('open', null)} />}<Card title={r.data ? `Accounts ${r.data.length ? `${from + 1} to ${from + r.data.length}` : ''}` : 'Accounts'} extra={<div className="row"><LivePill /><Search v={q} set={v => { setQ(v); setFrom(0); }} ph="Search name, handle, email" /></div>}>
+    <div className="row mb" style={{ flexWrap: 'wrap' }}>{PEOPLE_FILTERS.map(([k, name, opts]) => <label key={k} className="small">{name} <select value={f[k] ?? ''} onChange={e => filter(k, e.target.value)}><option value="">Any</option>{opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
+      <label className="small">State <select value={f.state ?? ''} onChange={e => filter('state', e.target.value)}><option value="">All of India</option>{(geo.data ?? []).map(x => <option key={x.code} value={x.code}>{x.name}</option>)}</select></label>
+      {Object.values(f).some(Boolean) ? <button className="linkbtn" onClick={() => { setF({}); setFrom(0); }}>Clear filters</button> : null}</div>
     {r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="loading">Loading…</p> :
     <>{picked.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}><b>{picked.length} selected</b>
       <input aria-label="Reason" placeholder="Reason (kept in the audit log)" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} />
       <button className="btn sm danger" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(true)}>Suspend</button>
       <button className="btn sm ghost" disabled={busy || why.trim().length < 5 || picked.length > 50} onClick={() => bulk(false)}>Restore</button>
       <button className="linkbtn" onClick={() => setSel([])}>Clear</button>{picked.length > 50 ? <small>At most 50 at once</small> : null}</div> : null}
-    <table><thead><tr><th /><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Last seen</th><th>Joined</th><th /></tr></thead><tbody>
+    <table><thead><tr><th /><th>User</th><th>Role</th><th>2FA</th><th>Status</th><th>Kind</th><th>Place</th><th>Phone</th><th>Plan</th><th>Last seen</th><th>Joined</th><th /></tr></thead><tbody>
       {r.data.map(u => <tr key={u.id} className={u.suspended ? 'dim' : ''}>
         <td>{can(u) ? <input type="checkbox" aria-label={`Select ${u.handle}`} checked={sel.includes(u.id)} onChange={e => setSel(s => e.target.checked ? [...s, u.id] : s.filter(x => x !== u.id))} /> : null}</td>
         <td><button className="who linkrow" data-member={u.id} onClick={() => setHp('open', u.id)}><MemberAvatar src={u.avatar ?? null} name={u.name} size={32} /><div><b>{u.name}</b><small>{u.handle} · {u.email}</small></div></button></td>
         <td><select value={u.role} disabled={busy || u.id === me?.id} onChange={e => patch(u, { role: e.target.value }, `${u.handle} → ${cap(e.target.value)}`)}>{ROLES.filter(x => x !== 'Analyst').map(x => <option key={x} value={x.toLowerCase()}>{x}</option>)}<optgroup label="Staff (owner only)">{STAFF.filter(x => x !== 'owner' && x !== 'admin').map(x => <option key={x} value={x} disabled={x === 'custom'}>{cap(x.replace('_', ' '))}</option>)}</optgroup></select></td>
         <td>{u.twoFactor ? <Pill tone="mint">on</Pill> : <Pill tone="gray">off</Pill>}</td>
         <td>{u.suspended ? <Pill tone="red">suspended</Pill> : <Pill tone="mint">active</Pill>}</td>
+        <td className="small">{cap(u.kind ?? 'personal')}</td><td className="small">{u.state ? `${u.district ? `${u.district}, ` : ''}${u.state}` : <span className="muted">not given</span>}</td>
+        <td className="small">{u.phones?.length ? u.phones.map(x => x === 'ios' ? 'iPhone' : x === 'android' ? 'Android' : x).join(', ') : <span className="muted">not known</span>}<br /><small className="muted">{u.phoneChecked ? 'number checked' : 'number not checked'}</small></td><td className="small">{u.plan ?? 'Free'}</td>
         <td className="muted small">{ago(u.lastSeenAt ?? null)}</td>
         <td className="muted" style={{ whiteSpace: 'nowrap' }}>{new Date(u.createdAt).toISOString().slice(0, 10)}</td>
         <td className="r">{u.id !== me?.id && <button disabled={busy} className={'btn sm ' + (u.suspended ? 'ghost' : 'danger')} onClick={() => patch(u, { suspended: !u.suspended }, `${u.handle} ${u.suspended ? 'unsuspended' : 'suspended'}`)}>{u.suspended ? 'Unsuspend' : 'Suspend'}</button>}</td>
       </tr>)}
-      {!r.data.length && <tr><td colSpan={8} className="empty">No accounts match “{q}”.</td></tr>}
-    </tbody></table></>}
+      {!r.data.length && <tr><td colSpan={12} className="empty">No accounts match.</td></tr>}
+    </tbody></table><div className="row mt"><button className="btn sm ghost" disabled={!from} onClick={() => setFrom(Math.max(0, from - PEOPLE_PAGE))}>Back</button><button className="btn sm ghost" disabled={r.data.length < PEOPLE_PAGE} onClick={() => setFrom(from + PEOPLE_PAGE)}>Next {PEOPLE_PAGE}</button></div></>}
   </Card></>;
 }
 

@@ -30,7 +30,7 @@ type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?:
 const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
 const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business'] as const;
 type Vision = { features: Record<string, boolean>; device: string; perDayAll: number; devices: string[]; catalogue: Record<string, { name: string; needs: string; status: string }>; note: string };
-type SupportCfg = { autoTicket: boolean; escalateWords: string[]; note: string };
+type SupportCfg = { autoTicket: boolean; autoReply?: 'off' | 'closed' | 'always'; escalateWords: string[]; note: string };
 type Agent = { humanOnly: string[]; playbooks: Record<string, string>; tone: string; langs: string[]; autoQueue: boolean; categories: string[]; tones: string[]; languages: string[]; note: string };
 const rupees = (minor: number) => minor ? `₹${(minor / 100).toLocaleString('en-IN')}` : '₹0';
 
@@ -279,6 +279,7 @@ export function RjiAi() {
       </tbody></table>
       {sup ? <><h4>Help by RAJI</h4><table className="tbl"><tbody>
         <tr><td>RAJI may open a support ticket (off = it shows the contact lines)</td><td><Toggle on={sup.autoTicket} label="auto ticket" disabled={busy} onClick={() => saveSup({ autoTicket: !sup.autoTicket })} /></td></tr>
+        <tr><td>RAJI answers a new support ticket first, from the help pages. It never answers about money or the words below, says it is automatic, and a person still reads every ticket</td><td><select aria-label="RAJI answers new tickets" value={sup.autoReply ?? 'off'} disabled={busy} onChange={e => saveSup({ autoReply: e.target.value })}><option value="off">Never</option><option value="closed">Only while support is closed</option><option value="always">Always</option></select></td></tr>
         <tr><td>Words that always go to a person (comma separated)</td><td><input aria-label="escalate words" style={{ width: '100%' }} defaultValue={sup.escalateWords.join(', ')} disabled={busy} onBlur={e => e.target.value !== sup.escalateWords.join(', ') && saveSup({ escalateWords: e.target.value.split(',').map(x => x.trim()).filter(Boolean) })} /></td></tr>
       </tbody></table></> : null}
       <h4>Saved replies (playbooks), sent word for word</h4>

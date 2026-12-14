@@ -23,7 +23,9 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["rji"])
 NS = "rji"
-DEFAULTS = {"autoTicket": True, "greeting": {"en": "Hi, RAJI here. I answer from LoopVib's help pages; if I cannot, I open a ticket for our team.",
+REPLY = ("off", "closed", "always")      # RAJI writes the first line on a new ticket: never, only while support is closed, or always (owner 14 Dec)
+NOT_AUTO = ("payment", "ads_billing")    # money is answered by a person
+DEFAULTS = {"autoTicket": True, "autoReply": "off", "greeting": {"en": "Hi, RAJI here. I answer from LoopVib's help pages; if I cannot, I open a ticket for our team.",
                                                               "hi": "नमस्ते, मैं RAJI हूँ। मैं LoopVib के सहायता पृष्ठों से जवाब देता हूँ; न मिले तो हमारी टीम के लिए टिकट खोलता हूँ।",
                                                               "hi-Latn": "Namaste, RAJI yahan. Main LoopVib ke help pages se jawab deta hoon; na mile to team ke liye ticket kholta hoon."},
             "escalateWords": ["refund", "money", "paisa", "पैसे", "hacked", "hack", "police", "court", "suicide", "harass", "abuse", "child", "bachcha", "बच्चा"]}
@@ -40,7 +42,7 @@ def _category(q: str) -> str:
         if any(w in t for w in words): return cat
     return "technical"
 
-def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None) -> dict:
+def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None, rephrase: bool = True) -> dict:
     """The best help page for the question in the person's context; `escalate` when the words call for a person first."""
     from .help_center import _articles, _ctx
     from .public_help_ask import answer
@@ -48,7 +50,7 @@ def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None) ->
     out = answer(q, _articles(db, ctx)); out["lang"] = lang; out["label"] = label(lang)
     out.setdefault("sources", ([out["source"]] if out.get("source") else []) + list(out.get("more") or []))   # the same shape as Ask LoopVib on the website (vibeloop9, decision 9)
     out["escalate"] = any(w in q.lower() for w in cfg["escalateWords"])
-    if out.get("answer") and lang not in ("en",):
+    if rephrase and out.get("answer") and lang not in ("en",):
         from . import rji_models
         from .rji_ai import gate
         try:
@@ -57,6 +59,19 @@ def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None) ->
             if r: out["answer"], out["translated"] = r["text"], r["source"]
         except Exception: pass
     return out
+
+def first_reply(db: Session, u: M.User, category: str, module: str, department: str | None, text: str) -> str | None:
+    """RAJI's one automatic line on a new ticket, or None. Only words from our published help pages, no model, and it says a person still reads the ticket.
+    Never for money, for words that need a person first, or for a ticket that already went through RAJI."""
+    from .help_center import availability
+    from .realtime import feature
+    when = config(db)["autoReply"]
+    if when not in ("closed", "always") or category in NOT_AUTO or text.startswith("[asked RAJI first]") or feature(db, u, "rji") is not True or feature(db, u, "rjiSupport") is not True: return None
+    if when == "closed" and availability(db, department)["status"] in ("available", "limited"): return None
+    lang = detect(text, "en"); out = answer_for(db, u, text[:500], lang, module, rephrase=False)
+    if out["escalate"] or not out.get("answer"): return None
+    src = out["source"]["title"] if out.get("source") else None
+    return f"RAJI here, with an automatic answer from our help pages{f' ({src})' if src else ''}:\n\n{out['answer'][:1200]}\n\nIf this does not solve it, do nothing: a person from our team will still read your ticket."
 
 class AskIn(BaseModel):
     question: str = Field(min_length=2, max_length=500); lang: str | None = Field(default=None, max_length=10)
@@ -146,7 +161,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
                        "Money, safety and legal questions go to a person on the team (a ticket), not to the AI."]}
 
 class CfgIn(BaseModel):
-    autoTicket: bool | None = None
+    autoTicket: bool | None = None; autoReply: Literal["off", "closed", "always"] | None = None
     greeting: dict[str, str] | None = None; escalateWords: list[str] | None = Field(default=None, max_length=100)
 
 @router.get("/admin/rji/support")
@@ -156,9 +171,10 @@ def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))): return 
 def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
     row = kv_lock(db, NS, "support", {}); v = dict(row.value or {})
     if b.autoTicket is not None: v["autoTicket"] = b.autoTicket
+    if b.autoReply is not None: v["autoReply"] = b.autoReply
     if b.greeting is not None: v["greeting"] = {k[:8]: x.strip()[:300] for k, x in b.greeting.items() if x.strip()}
     if b.escalateWords is not None: v["escalateWords"] = [w.strip().lower()[:40] for w in b.escalateWords if w.strip()][:100]
-    row.value = v; audit(db, staff.handle, "rji.support.config", ",".join(k for k in ("autoTicket", "greeting", "escalateWords") if getattr(b, k) is not None)); db.commit(); return admin_get(db)
+    row.value = v; audit(db, staff.handle, "rji.support.config", ",".join(k for k in ("autoTicket", "autoReply", "greeting", "escalateWords") if getattr(b, k) is not None)); db.commit(); return admin_get(db)
 
 
 # ---------------- RAJI help for a company (LoopVib for Enterprise, features.entRji, OFF) ----------------
