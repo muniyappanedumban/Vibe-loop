@@ -26,6 +26,9 @@ PARTS = {
     "chatTools": ("Business chat tools", "Greeting, away message, quick replies, labels", "bizCatalog", "BizChatTools"),
     "inbox": ("Shared inbox", "Your team answers customer chats", "bizInbox", "BizInbox"),
     "raji": ("RAJI for business", "Descriptions, reply drafts, brief and makers", "rajiBusiness", "RajiBusiness"),
+    "customers": ("Customers", "People who wrote to you, and who is still waiting", "bizCustomers", "BusinessCustomers"),      # step 4 (business_more.py)
+    "reviews": ("Reviews", "What people say about your business, and your answers", "bizReviews", "BusinessReviews"),
+    "numbers": ("Numbers", "Profile visits and button taps, as counts", "bizNumbers", "BusinessNumbers"),
 }
 UNDER = ("businessPage", "glowBusiness", "hushBusiness", "bizCatalog", "bizInbox", "bizBroadcast", "bizPay", "bizWebhooks", "bizBooking", "businessPlans", "businessAppeals", "rajiBusiness")
 for _k in UNDER:

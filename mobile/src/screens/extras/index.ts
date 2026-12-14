@@ -225,6 +225,8 @@ import { BusinessHub } from '../BusinessHub';
 Object.assign(ADDON_SCREENS, { BusinessHub })      // LoopVib Business: the one way in (features.loopvibBusiness, OFF)
 import { BusinessSetup } from '../BusinessSetup';
 Object.assign(ADDON_SCREENS, { BusinessSetup });
+import { BusinessCustomers, BusinessReviews, BusinessNumbers } from '../BusinessMore';
+Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbers });
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
