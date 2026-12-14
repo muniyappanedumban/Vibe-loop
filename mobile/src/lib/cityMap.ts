@@ -98,7 +98,7 @@ export type FilterInfo = { wheels: number[]; fuel: string[]; plugs: string[] };
 export type MapFilter = { km?: number; open?: boolean; h24?: boolean; wheels?: number; fuel?: string; plug?: string; rent?: boolean };
 export const MAP_NAME = 'VibeMap';
 export const mapName = (i: { mapName?: string } | null | undefined) => (i?.mapName ?? '').trim() || MAP_NAME;
-export const MORE_ICON: Record<string, string> = { rental: 'motion', charge: 'bolt', night: 'star', public: 'globe' };
+export const MORE_ICON: Record<string, string> = { rental: 'motion', charge: 'bolt', night: 'star', public: 'globe', fit: 'motion' };
 export const PLUG_NAMES: Record<string, string> = { ccs2: 'CCS2', type2: 'Type 2', socket: 'Plain socket', swap: 'Battery swap', chademo: 'CHAdeMO' };
 export const FUEL_NAMES: Record<string, string> = { petrol: 'Petrol', diesel: 'Diesel', electric: 'Electric', cng: 'CNG' };
 export const wheelName = (n: number) => `${n} wheeler`;
@@ -128,7 +128,7 @@ export const CREDIT_MS = 5000;
 
 // Travel home (owner 14 Dec 2026, TRAVEL_14DEC 1): big buttons, and All India > state > district > town. Never asks for the person's place.
 export type HomeInfo = { mapName: string; buttons: { key: string; name: string }[]; search: boolean; cities: { area: string; places: number }[] };
-export const HOME_ICON: Record<string, string> = { map: 'layers', fuel: 'bolt', health: 'heart', food: 'gift', views: 'compass', rental: 'motion', charge: 'bolt', public: 'globe', night: 'star',
+export const HOME_ICON: Record<string, string> = { map: 'layers', fuel: 'bolt', health: 'heart', food: 'gift', views: 'compass', rental: 'motion', charge: 'bolt', public: 'globe', fit: 'motion', night: 'star',
   travelBus: 'layers', travelMetro: 'layers', emergency: 'shield', list: 'bookmark', trips: 'calendar' };
 /** Where a home button goes: its own page, or the map opened on that group. */
 export function homeTarget(key: string, side: string): { route: string; params: Record<string, unknown> } {

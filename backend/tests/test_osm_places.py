@@ -61,3 +61,11 @@ def test_two_towns_with_one_name_stay_two(tmp_path):
             with open(os.path.join(root, n)) as fh: f = json.load(fh)
             got[f["area"]] = [p["name"] for p in f["places"]]
     assert got == {"Aurangabad, Maharashtra": ["City Hospital"], "Aurangabad, Bihar": ["Sadar Hospital"]}
+
+
+def test_a_private_pool_is_left_out_and_a_public_gym_is_kept():
+    import os, importlib.util
+    spec = importlib.util.spec_from_file_location("osm_places", os.path.join(os.path.dirname(__file__), "..", "..", "scripts", "osm_places.py")); o = importlib.util.module_from_spec(spec); spec.loader.exec_module(o)
+    from app import travel as T
+    assert o.kind_of({"leisure": "swimming_pool", "access": "private"}) is None
+    for k in ("fitness_centre", "sports_centre", "swimming_pool", "playground"): assert o.kind_of({"leisure": k}) == k and k in T.MORE["fit"][2] and k in T.ALL_KINDS

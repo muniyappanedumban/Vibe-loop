@@ -2313,6 +2313,10 @@
 "name": "Night places",
 "line": "Bars, pubs and clubs on the map. Adults only."
 },
+"travelFit": {
+"name": "Gyms, pools and play areas",
+"line": "Gyms, sports centres, swimming pools and play areas on the map."
+},
 "travelPublic": {
 "name": "Public spots",
 "line": "Parks, gardens, beaches, toilets, drinking water and libraries on the map."

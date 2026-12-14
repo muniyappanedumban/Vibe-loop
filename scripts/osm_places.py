@@ -37,7 +37,8 @@ def kind_of(t: dict) -> str | None:
     if a in AMENITY: return a
     if t.get("tourism") in TOURISM: return t["tourism"]
     if t.get("shop") in SHOP: return t["shop"]
-    if t.get("leisure") in ("park", "garden"): return t["leisure"]
+    if t.get("leisure") in ("fitness_centre", "sports_centre", "swimming_pool", "playground") and t.get("access") in ("private", "no", "customers", "residents"): return None      # a pool at a house or hotel is not a place to send people
+    if t.get("leisure") in ("park", "garden", "fitness_centre", "sports_centre", "swimming_pool", "playground"): return t["leisure"]
     if t.get("natural") in ("beach", "peak"): return t["natural"]
     if t.get("railway") in ("station", "halt"): return "metro" if t.get("station") == "subway" or t.get("subway") == "yes" else "station"      # a halt is a small station
     if t.get("aeroway") == "aerodrome": return "aerodrome"
@@ -167,13 +168,14 @@ def slug(s: str) -> str: return re.sub(r"[^a-z0-9]+", "-", s.lower()).strip("-")
 def make(src: str, out: str, date: str) -> dict:
     """Two passes over what the reader gives: towns first, then every place under its nearest town."""
     bounds = Bounds()
-    rows = list(read_pbf(src, bounds) if src.endswith(".pbf") else read_xml(src)); bounds.done()
-    towns = Towns()
-    for _, t, la, lo in rows: towns.add(t, la, lo)
+    towns = Towns(); found: list = []      # only what is kept stays in memory: a town's name and point, and the small record of each place
+    for oid, t, la, lo in (read_pbf(src, bounds) if src.endswith(".pbf") else read_xml(src)):
+        towns.add(t, la, lo)
+        if (p := place_of(oid, t, la, lo)) is not None: found.append(p)
+    bounds.done()
     areas: dict = defaultdict(dict); state_of: dict = {}; dist_of: dict = {}; far = 0
-    for oid, t, la, lo in rows:
-        p = place_of(oid, t, la, lo)
-        if p is None: continue
+    for p in found:
+        la, lo = p["lat"], p["lng"]
         at = towns.nearest(la, lo)
         if at is None: far += 1; continue
         areas[at[0]][p["id"]] = p
