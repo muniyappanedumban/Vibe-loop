@@ -141,6 +141,8 @@ import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
 import { applyAdminMotion, wireClickMoments } from './motion';
 import { diff as settingsDiff, plainPath } from './settingsDiff';
 import { wireTableCards } from './tableCards';
+import { wirePressFeedback } from './pressFeedback';
+import { closedNote } from './closedNote';
 import { SECTIONS as NAV20, byTreeOrder, sectionOf, subOf, subsOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
@@ -544,7 +546,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   health: 'ops.read',
   costs: 'finance.read',
 };
-type MyPerms = { role: string; perms: string[]; granular: boolean };
+type MyPerms = { role: string; perms: string[]; granular: boolean; closed?: string[] };
 const PermCtx = createContext<MyPerms | null>(null);
 /** Does this staff member's role include a permission? A page asks only for what the role may read, so the rest of it still works. */
 const useMay = () => { const p = useContext(PermCtx)?.perms; return (k: string) => !!p?.includes(k); };
@@ -606,7 +608,7 @@ const statusTone: Record<string, string> = { pending: 'amber', pending_review: '
 const St = ({ v }: { v: string }) => <Pill tone={statusTone[v] ?? 'gray'}>{v.replace('_', ' ')}</Pill>;
 const NotReady = ({ children }: { children: ReactNode }) => <div className="notready"><Icon name="key" size={16} /><span>{children}</span></div>;
 function ApiErr({ msg, retry }: { msg: string; retry?: () => void }) {
-  if (msg === SWITCHED_OFF) return <Card><b>Switched off</b><p className="muted">{msg}</p></Card>;      // a part that is off is not a fault: no red box, no Retry
+  if (msg === SWITCHED_OFF) return <Card><b>Switched off</b><p className="muted">{msg}</p><a className="btn sm ghost" href="#/switchdesk">Open Switch desk</a></Card>;      // a part that is off is not a fault: no red box, no Retry
   return <Card className="apierr"><b>This could not be loaded</b><div className="errbox">{msg}</div>
     {retry && <button className="btn sm ghost" onClick={retry}>Retry</button>}</Card>;
 }
@@ -3280,7 +3282,7 @@ function Console() {
   useEffect(() => { countOpen(slug, localStorage); }, [slug]);
   const n20 = layers.data?.layers.base?.features?.adminNav20 !== false;   // ON by default (owner 12 Dec), like the server's own default: a server that never saved the switch shows the numbered sidebar; an admin can switch it off
   useEffect(() => { applyAdminMotion((layers.data?.layers.base as any)?.motion); wireClickMoments(); }, [layers.data]);
-  useEffect(() => { wireTableCards(); }, []);   // phone: tables become cards   // admin-panel-web motions (all OFF by default)
+  useEffect(() => { wireTableCards(); wirePressFeedback(); }, []);   // phone: tables become cards   // admin-panel-web motions (all OFF by default)
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];
@@ -3304,7 +3306,7 @@ function Console() {
             <LookPicker />
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
-        <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
+        <div className="content">{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
           : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<View /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace(/_/g, ' ')}) doesn't include <code>{PAGE_PERM[slug]?.split('|').join(' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}
