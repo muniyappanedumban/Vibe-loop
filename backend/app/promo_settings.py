@@ -15,6 +15,7 @@ business-ad creatives (routes_ad_creatives.for_slot).
 Owner decision (27 Nov, relayed by vibeloop2): non-skippable allowed only when switched on, ≤ 6 s, ≤ 2 per account per day.
 Switching it on needs a second person when maker-checker is on."""
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -105,11 +106,13 @@ def _kill_perm(db: Session, a: M.User):
     p = user_perms(db, a)
     if "marketing.write" not in p and "ops.write" not in p: raise HTTPException(403, "Requires permission: marketing.write or ops.write")
 
+class KillIn(BaseModel): reason: str = Field(default="", max_length=200)
+
 @router.post("/admin/promotions/kill")
-def kill(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
-    """Emergency stop. One call, no approval; pressing it again changes nothing."""
+def kill(b: KillIn | None = None, a: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    """Emergency stop. One call, no approval; pressing it again changes nothing. A reason is kept in the audit log; leaving it out never delays the stop."""
     _kill_perm(db, a); s = settings(db)
-    if not s["killedAt"]: s["killedAt"] = M.now_ms(); _save(db, s); audit(db, a.handle, "promotions.kill", str(s["killedAt"]))
+    if not s["killedAt"]: s["killedAt"] = M.now_ms(); _save(db, s); audit(db, a.handle, "promotions.kill", f"{s['killedAt']} {b.reason.strip() if b else ''}".strip())
     db.commit(); return get_settings(a, db)
 
 @router.post("/admin/promotions/unkill")

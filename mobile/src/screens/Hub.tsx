@@ -1,4 +1,5 @@
 import { SkylineButton } from '../components/SkylineButtons';
+import { PromoSlot } from '../components/PromoSlot';
 import { SkyGlyph, SkyStars } from '../components/SkyGlyph';
 import { CreatorCards } from '../components/CreatorCards';
 import { useSkyline } from '../theme/skylineHooks';
@@ -313,6 +314,7 @@ function CreatorProfileShown({ navigation, route }: any) {
           <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Hub.only_people_who_ve_actually_interacted_w", "Only people who've actually interacted with them can vouch.")}</Text></Card> : null}
       </CollapsibleSection> : null}
       </View>
+      <View style={{ marginTop: 28 }}><PromoSlot placement="profile" /></View>
     </Screen>{toast}</View>
   );
 }

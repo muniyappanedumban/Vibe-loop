@@ -28,7 +28,7 @@ import datetime as dt
 import hashlib
 import uuid
 from typing import Annotated
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import String, Integer, BigInteger, Boolean, JSON, Text, select, func
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -46,7 +46,7 @@ LADDER = {"essential": 0, "official": 1, "internal": 2, "external": 3, "commerci
 OWN_CLASSES = ("essential", "official", "internal")
 LABEL = {"essential": "From LoopVib", "official": "From LoopVib", "internal": "From LoopVib", "external": "Partner", "commercial": "Sponsored"}
 SURFACES = ("home", "explore", "launch", "feed", "flicks", "blinks", "web")
-CARD_EXTRA_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin")      # = promo_plus.NEW_SURFACES
+CARD_EXTRA_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin", "profile", "business")      # = promo_plus.NEW_SURFACES
 SURFACES = SURFACES + CARD_EXTRA_SURFACES
 CARD_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen", "story", "carousel", "shorts", "drift", "blink")  # what the model and the app can really render
 INAPP_FORMATS = ("toast_top", "toast_bottom", "banner", "card", "popup", "fullscreen")
@@ -90,6 +90,7 @@ class PromotionEvent(Base):
     user_id: Mapped[str] = mapped_column(String(40), index=True); device_id: Mapped[str] = mapped_column(String(64), default="")
     type: Mapped[str] = mapped_column(String(10)); kind: Mapped[str] = mapped_column(String(8), default="card")
     day: Mapped[str] = mapped_column(String(10), index=True); at: Mapped[int] = mapped_column(BigInteger, default=M.now_ms)
+    place: Mapped[str | None] = mapped_column(String(16), nullable=True); platform: Mapped[str | None] = mapped_column(String(16), nullable=True)      # on the server's own "serve" rows
 
 
 # ---------------- input ----------------
@@ -105,13 +106,16 @@ class Cta(BaseModel):
     url: str | None = Field(default=None, max_length=300, pattern=r"^https://\S+$")
 class Colors(BaseModel): fg: Hex; bg: Hex
 from . import promo_plus as _PP  # noqa: E402
+from .promo_report import SegDevice, Words  # noqa: E402
 from .promo_plus import Frame, Billing, SegPlus  # noqa: E402  owner 15 Dec: admin promotions for own products
 class Style(BaseModel):
     frames: list[Frame] = Field(default_factory=list, max_length=10); product: str | None = Field(default=None, max_length=40, pattern=r"^[a-z0-9_-]+$")
     billing: Billing | None = None
+    goal: str | None = Field(default=None, pattern="^(installs|awareness|visits|signups|features|views|launch|city|comeback|event|news)$")      # for our reports only
+    note: str = Field(default="", max_length=200); words: dict[str, Words] = Field(default_factory=dict, max_length=23)      # small print; one version per language
     colors: Colors | None = None; icon: str | None = Field(default=None, max_length=30, pattern=r"^[a-z0-9][a-z0-9_-]*$")
     durationSec: int = Field(default=5, ge=3, le=20); dismissible: bool = True
-class Seg(SegPlus):
+class Seg(SegPlus, SegDevice):
     countries: list[Country] = Field(default_factory=list, max_length=50); includeTeens: bool = True; adultsOnly: bool = False
 class Zone(BaseModel):
     strict: bool = False; states: list[StateCode] = Field(default_factory=list, max_length=60); pins: list[Pin] = Field(default_factory=list, max_length=2000)
@@ -200,10 +204,10 @@ def _apply(p: Promotion, b: PromotionIn, a: M.User):
     card = b.channel == "card"
     p.brand_id, p.channel, p.klass, p.priority, p.title, p.text, p.format = b.brandId, b.channel, b.klass, b.priority, b.title.strip(), b.text.strip(), b.format
     p.media = b.media.model_dump() if b.media else None; p.cta = b.cta.model_dump(exclude_none=True) if b.cta else None
-    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "billing") and v}
+    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "billing", "goal", "note", "words") and v}
     p.style = ({"mandatoryReason": b.mandatoryReason.strip()} if not b.skippable else {}) | plus if card else b.style.model_dump(exclude_none=True)
     p.surfaces, p.screens, p.modules = (sorted(set(b.surfaces)), [], ["glow"]) if card else ([], list(dict.fromkeys(b.screens)), sorted(set(b.modules)))
-    p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly, **{k: v for k, v in b.segment.model_dump().items() if k in SegPlus.model_fields and v and v != "all"}}
+    p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly, **{k: v for k, v in b.segment.model_dump().items() if (k in SegPlus.model_fields or k in SegDevice.model_fields) and v and v != "all"}}
     up = lambda xs: sorted({x.upper() for x in xs})  # noqa: E731
     p.zone = {"strict": b.zone.strict, "states": up(b.zone.states), "pins": sorted(set(b.zone.pins)), "excludeStates": up(b.zone.excludeStates), "excludePins": sorted(set(b.zone.excludePins)),
               "districts": sorted(set(b.zone.districts)), "excludeDistricts": sorted(set(b.zone.excludeDistricts)), **({"shapes": b.zone.shapes} if b.zone.shapes else {})}
@@ -395,7 +399,7 @@ def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str, distri
         elif strict: return False  # strict: nothing known to match → never served
     return True
 
-def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow", platform: str = "", installed: str = "") -> list[Promotion]:
+def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow", platform: str = "", installed: str = "", device: str = "", version: str = "") -> list[Promotion]:
     from .promo_settings import settings as promo_settings
     s = promo_settings(db)
     from .first_release import no_ads
@@ -414,11 +418,12 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
         PromotionEvent.user_id == u.id, PromotionEvent.day == day, PromotionEvent.promotion_id.in_([p.id for p in rows]),
         PromotionEvent.type == ("serve" if channel == "card" else "render")).group_by(PromotionEvent.promotion_id)).all())
     nonskip_today = None; out = []; _pt: dict = {}; _tot: dict = {}
-    from . import promo_plus as _PP      # the viewer's point, looked up at most once and only if a promotion has drawn areas
+    from . import promo_plus as _PP, promo_report as _PR      # the viewer's point, looked up at most once and only if a promotion has drawn areas
     for p in rows:
         if p.brand_id not in brands_ok or not s["formats"].get("toast" if p.format.startswith("toast") else p.format, True): continue
         if not _PP.place_on(s, surface) or not _PP.audience_ok(db, s, p, u, platform, now, _tot, installed): continue
         seg = p.segment or {}
+        if _PR.rules(seg) and not _PR.audience_ok(db, seg, u, device, version): continue
         if seg.get("adultsOnly") and not adult: continue  # needs a known adult, like business ads
         if teen and not seg.get("includeTeens", True): continue
         if not adult and (p.format == "fullscreen" or not p.skippable): continue   # what fills the screen or can't be skipped needs a known adult
@@ -436,8 +441,8 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
         out.append(p)
     return sorted(out, key=lambda p: (LADDER[p.klass], -p.priority, counts.get(p.id, 0), p.at))
 
-def _record_serve(db: Session, u: M.User, p: Promotion, device: str):
-    now = M.now_ms(); row = {"promotion_id": p.id, "version": p.version, "user_id": u.id, "device_id": device, "type": "serve", "day": _day(now), "at": now}
+def _record_serve(db: Session, u: M.User, p: Promotion, device: str, place: str | None = None, platform: str | None = None):
+    now = M.now_ms(); row = {"promotion_id": p.id, "version": p.version, "user_id": u.id, "device_id": device, "type": "serve", "day": _day(now), "at": now, "place": place or None, "platform": platform or None}
     if p.channel == "inapp":  # offered on every screen change: one row per person, device and day keeps the table bounded
         eid = "srv_" + hashlib.sha256(f"{p.id}:{u.id}:{device}:{row['day']}".encode()).hexdigest()[:40]
         db.execute(pg_insert(PromotionEvent).values(event_id=eid, kind="inapp", **row).on_conflict_do_nothing(index_elements=["event_id"]))
@@ -445,19 +450,20 @@ def _record_serve(db: Session, u: M.User, p: Promotion, device: str):
         db.add(PromotionEvent(event_id="srv_" + uuid.uuid4().hex, kind="card" if p.skippable else "nonskip", **row))
 
 @router.get("/promos/slot")
-def slot(surface: str = Query(..., pattern="^(" + "|".join(SURFACES) + ")$"), platform: str = Query("", pattern="^(android|ios|web)?$"), installed: str = Query("", pattern="^(yes|no)?$"), state: str = Query("", pattern=r"^[A-Za-z]{0,4}$"), pin: str = Query("", pattern=r"^(\d{6})?$"),
+def slot(surface: str = Query(..., pattern="^(" + "|".join(SURFACES) + ")$"), platform: str = Query("", pattern="^(android|ios|web)?$"), installed: str = Query("", pattern="^(yes|no)?$"), device: str = Query("", pattern="^(phone|tablet|desktop)?$"), version: str = Header("", alias="X-App-Version", max_length=20), state: str = Query("", pattern=r"^[A-Za-z]{0,4}$"), pin: str = Query("", pattern=r"^(\d{6})?$"),
          deviceId: str = Query("", max_length=64), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = candidates(db, u, "card", (state or u.state or "").upper(), pin, surface=surface, platform=platform, installed=installed)
+    c = candidates(db, u, "card", (state or u.state or "").upper(), pin, surface=surface, platform=platform, installed=installed, device=device, version=version)
     if not c: return {"item": None, "reason": "nothing eligible"}
-    p = c[0]; br = db.get(Brand, p.brand_id); _record_serve(db, u, p, deviceId)
+    p = c[0]; br = db.get(Brand, p.brand_id); _record_serve(db, u, p, deviceId, surface, f"{platform} {device}".strip())
     if installed and (p.style or {}).get("product"):      # one row per person, promotion and answer
         db.execute(pg_insert(PromotionEvent).values(event_id="srv_" + hashlib.sha256(f"{p.id}:{u.id}:{installed}".encode()).hexdigest()[:40], promotion_id=p.id, version=p.version, user_id=u.id,
                                                     device_id=deviceId, type="inst_" + installed, kind="card", day=_day(M.now_ms()), at=M.now_ms()).on_conflict_do_nothing(index_elements=["event_id"]))
-    db.commit()
+    from .promo_report import words
+    w = words(p, (u.profile or {}).get("lang") or "en"); db.commit()
     label = LABEL[p.klass]
     return {"item": {"id": p.id, "version": p.version, "brand": {"id": br.id, "name": br.name, "logo": br.logo_url, "verified": br.verified},
                      "label": label, "labelText": label if p.klass in OWN_CLASSES else f"{label} · {br.name}",
-                     "format": p.format, "title": p.title, "text": p.text, "media": p.media, "cta": p.cta, "skippable": p.skippable,
+                     "format": p.format, "title": w["title"], "text": w["text"], "media": p.media, "cta": w["cta"], **({"note": w["note"]} if w["note"] else {}), "skippable": p.skippable,
                      "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass, **_PP.card_extra(db, p)}, "reason": "ladder"}
 
 @router.get("/public/promos/web", dependencies=[Depends(ip_limit("web_promo"))])
@@ -483,7 +489,7 @@ def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin
         if br and br.status == "active": ok.append((p, br))
     if not ok: return {"item": None}
     p, br = min(ok, key=lambda x: (LADDER[x[0].klass], -x[0].priority, x[0].at)); label = LABEL[p.klass]
-    return {"item": {"id": p.id, "brand": br.name, "label": label if p.klass in OWN_CLASSES else f"{label} · {br.name}", "title": p.title, "text": p.text,
+    return {"item": {"id": p.id, "brand": br.name, "label": label if p.klass in OWN_CLASSES else f"{label} · {br.name}", "title": p.title, "text": p.text, **({"note": p.style["note"]} if (p.style or {}).get("note") else {}),
                      "cta": {"label": p.cta["label"], "url": p.cta["url"]} if p.cta else None, "format": p.format, "media": p.media, "frames": [f for f in (p.style or {}).get("frames") or [] if not f.get("ctaUrl") or f["ctaUrl"].startswith("https://")]}}
 
 @router.get("/inapp/messages")

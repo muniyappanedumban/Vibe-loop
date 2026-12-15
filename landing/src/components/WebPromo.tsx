@@ -3,11 +3,11 @@
 import { useEffect, useState } from 'react';
 import { config } from '../config';
 
-export type Promo = { id: string; label: string; title: string; text: string; cta: { label: string; url: string } | null };
+export type Promo = { id: string; label: string; title: string; text: string; note: string; cta: { label: string; url: string } | null };
 export const cleanPromo = (d: unknown): Promo | null => { const i = (d as { item?: unknown } | null)?.item as Record<string, unknown> | null | undefined;
   if (!i || typeof i.title !== 'string' || !i.title.trim() || typeof i.label !== 'string' || !i.label.trim()) return null;
   const c = i.cta as Record<string, unknown> | null; const good = !!c && typeof c.label === 'string' && typeof c.url === 'string' && /^https:\/\//.test(c.url);
-  return { id: String(i.id ?? ''), label: i.label, title: i.title, text: typeof i.text === 'string' ? i.text : '', cta: good ? { label: c!.label as string, url: c!.url as string } : null }; };
+  return { id: String(i.id ?? ''), label: i.label, title: i.title, text: typeof i.text === 'string' ? i.text : '', note: typeof i.note === 'string' ? i.note : '', cta: good ? { label: c!.label as string, url: c!.url as string } : null }; };
 
 export function WebPromo() {
   const [p, setP] = useState<Promo | null>(null);
@@ -18,7 +18,7 @@ export function WebPromo() {
     return () => ctrl.abort(); }, []);
   if (!p) return null;
   return <section className="section" aria-labelledby="webpromo-title"><div className="container">
-    <div className="section-head"><span className="eyebrow">{p.label}</span><h2 id="webpromo-title">{p.title}</h2>{p.text ? <p>{p.text}</p> : null}
+    <div className="section-head"><span className="eyebrow">{p.label}</span><h2 id="webpromo-title">{p.title}</h2>{p.text ? <p>{p.text}</p> : null}{p.note ? <p><small>{p.note}</small></p> : null}
       {p.cta ? <p><a className="btn btn--ghost" href={p.cta.url} target="_blank" rel="sponsored noopener noreferrer">{p.cta.label}</a></p> : null}</div>
   </div></section>;
 }

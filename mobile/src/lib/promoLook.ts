@@ -2,7 +2,7 @@
 export type Cta = { label?: string | null; url?: string | null; deepLink?: string | null } | null | undefined;
 export type PromoFrame = { url: string; kind: 'image' | 'video'; title?: string; text?: string; alt?: string; ctaLabel?: string; ctaUrl?: string | null };
 /** Places added on 15 Dec. They ask the server only while an admin has them on; the old places ask as before. */
-export const NEW_PLACES = ['search', 'notifications', 'header', 'bottombar', 'raji', 'webapp', 'signin'] as const;
+export const NEW_PLACES = ['search', 'notifications', 'header', 'bottombar', 'raji', 'webapp', 'signin', 'profile', 'business'] as const;
 export const STRIPS: readonly string[] = ['header', 'bottombar', 'webapp'];      // one slim line, never a tall card
 export const placeOn = (promotions: any, surface: string): boolean => !(NEW_PLACES as readonly string[]).includes(surface) || (Array.isArray(promotions?.places) && promotions.places.includes(surface));
 export const fullUrl = (u: string, api: string) => (u.startsWith('/') ? api + u : u);
@@ -23,3 +23,5 @@ export function linkOf(f: PromoFrame | undefined, cta: Cta, product: Record<stri
   const c = cta?.deepLink || cta?.url; if (c) return { label: cta?.label || null, to: c };
   const p = product?.[platform] || product?.web; return p && /^https:\/\//.test(p) ? { label: cta?.label || null, to: p } : null;
 }
+/** Phone, tablet or computer, from the window only (an admin may show a promotion on one kind). */
+export const screenKind = (os: string, short: number, width: number): 'phone' | 'tablet' | 'desktop' => (os === 'web' && width >= 1024 ? 'desktop' : short >= 600 ? 'tablet' : 'phone');
