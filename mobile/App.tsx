@@ -256,7 +256,7 @@ const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, ga
 const deepTab = (items: { key: string }[], side: string) => { const q0 = allowedWebTarget(qs()?.get('s')); const w = q0 ? (allowedWebTab(tabAlias(q0)) ?? q0) : q0; return pickTab(w || undefined, restoredTab(side), items.map(i => i.key), true); };   // L1776: else the last tab (recovery OFF: none)
 /** Own promotion just above the tab bar (place "bottombar", OFF): Home and Explore only, so it never covers a video, the maker or a profile. */
 function BottomPromo() {
-  const ins = useSafeAreaInsets(); const at = useRoute(s => s.name); const bubble = !useSimple();      // leaves room for the floating chat button
+  const ins = useSafeAreaInsets(); const at = useRoute(s => s.name); const simple = useSimple(); const bubble = useConfig(s => s.cfg.modules.chat !== false && s.cfg.features.chatBubble !== false) && !simple;      // leaves room for the floating chat button
   if (at !== 'Home' && at !== 'Explore') return null;
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: bubble ? 84 : 14, bottom: Math.max(ins.bottom, 14) + 78 }}><PromoSlot placement="bottombar" /></View>;
 }
