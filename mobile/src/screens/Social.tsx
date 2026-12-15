@@ -2,7 +2,8 @@ import { hideBars } from '../lib/videoBars';
 import { play, usePlayerCfg, usePlaying } from '../lib/playingNow';
 import { videosFor } from '../lib/playing';
 import { CatchMeUp, homeMosaic, Mosaic, OwnHello, StoryTiles } from '../components/OwnLook';
-import { useOwn } from '../lib/own';
+import { useOwn, useOwnLook, useOwnWord } from '../lib/own';
+import { WatchButtons } from '../components/WatchButtons';
 import { newFromPicks } from '../lib/ownLook';
 import { inkOn as readable } from '../lib/contrast';
 import { WatchSound } from '../components/SoundControls';
@@ -609,6 +610,7 @@ export function Motion({ navigation }: any) {
   useLiveSync();
   const tr = useT();
   const { height, width } = useWindowDimensions(); const ins = useSafeAreaInsets(); const short = height < 760; const partyOn = useFeature('watchParty'); const newLook = useFeature('videosLayout'); const rajiOn = useFeature('raji01'); const helpOn = newLook && rajiOn;
+  const word = useOwnWord(); const isOwnOn = useOwn(); const side = useOwnLook().videoSide === true; const under = isOwnOn && !side;   // our own places (ownNames, OFF): the buttons as words under the text, or at the side when the person chose that
   const simple = useSimple(); const [stopped, setStopped] = useState<string | null>(null); const [holding, setHolding] = useState(false);   // simple mode: tap = pause, double tap = like, hold = pause while held
   const tapAt = useRef(0); const tapT = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (tapT.current) clearTimeout(tapT.current); }, []);
   const st = useSocial(); const isVid = (p: Post) => p.kind === 'motion' || (p as any).mediaKind === 'video';
@@ -683,33 +685,38 @@ export function Motion({ navigation }: any) {
         getItemLayout={(_: any, index: number) => ({ length: height, offset: height * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
         ListEmptyComponent={<View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30 }}><Ev motionKey="glow.loading_flick" kind="pop" when={srv.loading}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{simple ? (srv.loading ? $t("app.screens.Social.loading_videos", "Loading videos…") : $t("app.screens.Social.no_videos", "No videos yet. Be the first to post one.")) : srv.loading ? 'Loading videos…' : 'No videos yet — be the first to post a video.'}</Text></Ev></View>}
-        renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage key={p0.id} ad={p0.__ad} place="flicks" active={activeId === p0.id} height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by, p.authors); const mine = st.myReacts[p.id]; return (
-          <Pressable key={p.id} {...HOLDS} onPress={() => tapVideo(p)} onLongPress={simple ? () => setHolding(true) : undefined} onPressOut={simple ? () => setHolding(false) : undefined} delayLongPress={250} style={{ width, height }}>
-            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={p.mediaUrl} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound ctlTop={ins.top + 58} ctlLeft={14} player={{ title: (p as any).text, post: p.id, list: flickList, style: { top: ins.top + 146 } }} active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple ? holding || stopped === p.id : touchOwn && stopped === p.id, plain: simple || touchOwn, clean }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
-            <View pointerEvents={clean ? 'none' : 'box-none'} accessibilityElementsHidden={clean} importantForAccessibility={clean ? 'no-hide-descendants' : 'auto'} style={[StyleSheet.absoluteFill, clean && { opacity: 0 }]}>
-            <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
-            {touchOwn && still && activeId === p.id ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><View style={s.bigPlay}><Icon name="play" size={40} color="#fff" /></View></View> : null}
-            {own.clean && pc?.everywhere && (p as any).mediaKind === 'video' && p.mediaUrl && untouched((p as any).edit, lensOf(p)) ? <Pressable accessibilityRole="button" onPress={() => { play(outside(mediaUri(p.mediaUrl)!, p.text, false, p.id), flickList, { small: true }); navigation.navigate(tabAlias('Home')); }} style={[s.smallBtn, { top: ins.top + 190 + (helpOn && !simple ? 40 : 0) }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{$t('app.screens.Social.make_small', 'Make it small')}</Text></Pressable> : null}
-            {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
-            <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{simple ? $t("app.screens.Social.videos", "Videos") : tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
-              {simple ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexShrink: 1 }}>{/* large text: the row slides, no tab is cut off */}{([['foryou', 'For you'], ['trending', 'Trending'], ['circle', 'Following'], ['fresh', 'Fresh'], ...(friendsOn ? [['friends', $t("app.screens.Social.friends", "Friends")]] : [])] as [typeof fmode, string][]).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: S.sm, paddingVertical: S.xs }}>
-                <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: 13 }}>{l}</Text></Pressable>)}</ScrollView>}</View>
-            <View style={[s.rail, { bottom: newLook ? 204 : 188 }, short && { gap: S.sm }, newLook && !short && { gap: 22 }]}>{/* videosLayout: evenly spaced, clear of the tabs and the place card */}
-              {[...(canLike(p) ? [{ i: mine ? null : 'heart', moji: mine ? reactionMoji(mine) : null, n: bare ? '' : reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React' }] : []),
+        renderItem={({ item: p0 }: { item: any }) => { if (p0.__ad) return <SponsoredPage key={p0.id} ad={p0.__ad} place="flicks" active={activeId === p0.id} height={height} onHide={() => setAdGone(true)} />; const p = p0 as Post; const c = creator(p.by, p.authors); const mine = st.myReacts[p.id];
+          const btns: any[] = [...(canLike(p) ? [{ i: mine ? null : 'heart', moji: mine ? reactionMoji(mine) : null, n: bare ? '' : reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React' }] : []),
                 { i: 'comment', n: bare ? '' : String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: bare ? '' : String(p.shares), on: () => { if (simple && online() && hushShown()) return navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, from: 'glow' }); st.share(p.id); shareOutside(p); }, l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
                 ...(simple && (p as any).mediaKind === 'video' ? [{ i: stopped === p.id ? 'play' : 'pause', n: '', on: () => flip(p), l: stopped === p.id ? $t("app.screens.Social.play", "Play") : $t("app.screens.Social.pause", "Pause") }] : []),
                 ...(!REEL_MIN && !simple && online() && hushShown() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
-                ...(!REEL_MIN && !simple && online() && hushShown() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
+                ...(!REEL_MIN && !simple && online() && hushShown() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])];
+          const more = <FlickMore post={p} navigation={navigation} onHidden={id => setSrv(x => ({ ...x, items: x.items.filter(q => q.id !== id) }))} />;
+          const sound = (p as any).mediaKind === 'video' ? <WatchSound style={[s.railBtn, short && s.railBtnS]} /> : null;
+          return (
+          <Pressable key={p.id} {...HOLDS} onPress={() => tapVideo(p)} onLongPress={simple ? () => setHolding(true) : undefined} onPressOut={simple ? () => setHolding(false) : undefined} delayLongPress={250} style={{ width, height }}>
+            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={p.mediaUrl} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound ctlTop={ins.top + 58} ctlLeft={14} player={{ title: (p as any).text, post: p.id, list: flickList, style: { top: ins.top + 146 } }} active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple ? holding || stopped === p.id : touchOwn && stopped === p.id, plain: simple || touchOwn, clean }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
+            <View pointerEvents={clean ? 'none' : 'box-none'} accessibilityElementsHidden={clean} importantForAccessibility={clean ? 'no-hide-descendants' : 'auto'} style={[StyleSheet.absoluteFill, clean && { opacity: 0 }]}>
+            <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
+            {under ? <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.6)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%' }} /> : null}
+            {touchOwn && still && activeId === p.id ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><View style={s.bigPlay}><Icon name="play" size={40} color="#fff" /></View></View> : null}
+            {own.clean && pc?.everywhere && (p as any).mediaKind === 'video' && p.mediaUrl && untouched((p as any).edit, lensOf(p)) ? <Pressable accessibilityRole="button" onPress={() => { play(outside(mediaUri(p.mediaUrl)!, p.text, false, p.id), flickList, { small: true }); navigation.navigate(tabAlias('Home')); }} style={[s.smallBtn, { top: ins.top + 190 + (helpOn && !simple ? 40 : 0) }]}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{$t('app.screens.Social.make_small', 'Make it small')}</Text></Pressable> : null}
+            {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
+            <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{isOwnOn ? word('watch', 'Videos') : simple ? $t("app.screens.Social.videos", "Videos") : tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
+              {simple ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexShrink: 1 }}>{/* large text: the row slides, no tab is cut off */}{([['foryou', 'For you'], ['trending', 'Trending'], ['circle', isOwnOn ? word('picks', 'Following') : 'Following'], ['fresh', 'Fresh'], ...(friendsOn ? [['friends', $t("app.screens.Social.friends", "Friends")]] : [])] as [typeof fmode, string][]).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: S.sm, paddingVertical: S.xs }}>
+                <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: 13 }}>{l}</Text></Pressable>)}</ScrollView>}</View>
+            {under ? null : <View style={[s.rail, { bottom: newLook ? 204 : 188 }, short && { gap: S.sm }, newLook && !short && { gap: 22 }]}>{/* videosLayout: evenly spaced, clear of the tabs and the place card */}
+              {btns.map((b: any) => (
                 <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: S.xs }}>
                   <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Ev motionKey="glow.pause" kind="pop" when={b.i === 'play' || b.i === 'pause'} trigger={b.i}><Icon name={b.i} size={short ? 22 : 26} color="#fff" /></Ev>}</View></Ev>
                   {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }}>{b.n}</Text> : null}
                 </Pressable>))}
-              {(p as any).mediaKind === 'video' ? <WatchSound style={[s.railBtn, short && s.railBtnS]} /> : null}
-              <FlickMore post={p} navigation={navigation} onHidden={id => setSrv(x => ({ ...x, items: x.items.filter(q => q.id !== id) }))} />
-            </View>
+              {sound}
+              {more}
+            </View>}
             {helpOn && !simple ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('RajiAsk')} hitSlop={8} accessibilityLabel={$t('app.screens.Social.raji_help', 'RAJI help')} style={{ position: 'absolute', left: 14, top: ins.top + 190, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: R.pill, paddingHorizontal: S.md, height: 32 }}><Icon name="spark" size={14} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t('app.screens.Social.raji_help', 'RAJI help')}</Text></Pressable> : null}
-            <View style={s.reelInfo}>
+            <View style={[s.reelInfo, under && { right: 18, bottom: 96 + ins.bottom }]}>
               <AnsweringTag post={p} dark />
               {fmode === 'friends' && (p as any).friendsLiked?.length ? <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700', marginBottom: S.xs }}>{$t("app.screens.Social.liked_by", "Liked by {names}").replace('{names}', (p as any).friendsLiked.join(', '))}</Text> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -722,6 +729,7 @@ export function Motion({ navigation }: any) {
               {(p as any).edit?.next ? <WhatNext key={p.id} id={p.id} navigation={navigation} flick /> : null}
               <Ev motionKey="glow.sound_tag" kind="pop" when={activeId === p.id} trigger={activeId}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.sm }}><FlickSound postId={p.id} has={!!p.sound} navigation={navigation}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Social.original_audio", "Original audio ·")} {c.name}</Text></FlickSound></View></Ev>
               <PlaceStrip p={p} navigation={navigation} light />
+              {under ? <WatchButtons p={p} list={btns} saved={st.saved.includes(p.id)} active={activeId === p.id} navigation={navigation}>{sound}{more}</WatchButtons> : null}
             </View>
             </View>
           </Pressable>); }} />

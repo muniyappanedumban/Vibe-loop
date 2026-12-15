@@ -29,3 +29,8 @@ test('home: three pictures or none; new posts from the people I picked', () => {
   assert.equal(newFromPicks([{ by: 'a', at: 50 }, { by: 'b', at: 90 }, { by: 'a', at: 95 }], ['a'], 60, 100), 1); assert.equal(freshBy([{ id: '1', by: 'a' }, { id: '2', by: 'a' }], ['1'], 'a'), 1);
 });
 test('one talk: counts pictures, plans and links, and only those', () => { assert.deepEqual(sharedOf([{ kind: 'image' }, { kind: null, plan: true }, { link: true }, {}]), { photos: 1, plans: 1, links: 1 }); });
+test('Watch: one list of buttons, two layouts; the old one stays while our names are off or the person chose the side', async () => {
+  const { readFileSync } = await import('node:fs'); const s = readFileSync('src/screens/Social.tsx', 'utf8'), o = readFileSync('src/components/OwnLook.tsx', 'utf8'), w = readFileSync('src/components/WatchButtons.tsx', 'utf8');
+  assert.match(s, /const under = isOwnOn && !side;/); assert.match(s, /\{under \? null : <View style=\{\[s\.rail/); assert.match(s, /btns\.map\(/); assert.match(s, /<WatchButtons p=\{p\} list=\{btns\}/); assert.match(o, /setOwnLook\(\{ videoSide: v \}\)/);
+  assert.match(w, /pass\.can \?/); assert.match(readFileSync('src/components/PostR72.tsx', 'utf8'), /if \(active && on && !of && !p\.mine && online\(\)\)/);      // passing on: only when the server says so, asked only for the video in view
+});

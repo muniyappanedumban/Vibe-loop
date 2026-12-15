@@ -11534,5 +11534,11 @@
   "app.components.OwnLook.way_voice": "Voice",
   "app.components.OwnLook.way_place": "Place",
   "app.components.OwnLook.way_money": "Money",
-  "app.components.OwnLook.new": "New"
+  "app.components.OwnLook.new": "New",
+  "app.components.WatchButtons.cheers": "Cheers",
+  "app.components.WatchButtons.reply": "Reply",
+  "app.components.WatchButtons.share": "Share",
+  "app.components.WatchButtons.kept": "Kept",
+  "app.components.WatchButtons.keep": "Keep",
+  "app.components.WatchButtons.talk": "Send in a chat"
 }

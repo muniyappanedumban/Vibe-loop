@@ -73,18 +73,24 @@ export function RepostOf({ p, navigation }: { p: Post; navigation: any }) {
   </View>;
 }
 
+/** Passing a Drop on: one rule for its page and for Watch. active: ask the server only for what is in view. show: where the answer is said; without it, `said` has it. */
+export function usePassOn(p: Post, navigation: any, active: boolean, show?: (m: string, k?: 'ok' | 'err') => void) {
+  const on = useSwitch('reposts'); const of = (p as any).canvas?.repostOf as string | undefined; const [busy, setBusy] = useState(false); const [said, setSaid] = useState('');
+  const [canRepost, setCanRepost] = useState(false);   // the server says (own Drop, reposts off, a minor author, a block: no button)
+  useEffect(() => { setCanRepost(false); setSaid(''); if (active && on && !of && !p.mine && online()) call<{ canRepost: boolean }>('GET', `/posts/${p.id}/repost-info`).then(r => setCanRepost(r.canRepost === true)).catch(() => setCanRepost(false)); }, [on, p.id, of, active]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const say = show ?? ((m: string) => setSaid(m));
+  const go = () => { if (busy) return; setBusy(true); call<any>('POST', `/posts/${p.id}/repost`, { text: '' }).then(r => { say($t("app.components.PostR72.reposted", "Reposted")); navigation.navigate('PostDetail', { id: r.id }); }).catch((e: any) => say(e?.message ?? 'Not reposted', 'err')).finally(() => setBusy(false)); };
+  return { can: on && canRepost, busy, go, said };
+}
 export function Reposts({ p, navigation, show }: { p: Post; navigation: any; show: (m: string, k?: 'ok' | 'err') => void }) {
   const on = useSwitch('reposts'); const of = (p as any).canvas?.repostOf as string | undefined;
-  const [allow, setAllow] = useState<boolean>((p as any).canvas?.allowReposts === true); const [busy, setBusy] = useState(false);
-  const [canRepost, setCanRepost] = useState(false);   // the server says (own Drop, reposts off, a minor author, a block: no button)
-  useEffect(() => { setCanRepost(false); if (on && !of && !p.mine && online()) call<{ canRepost: boolean }>('GET', `/posts/${p.id}/repost-info`).then(r => setCanRepost(r.canRepost === true)).catch(() => setCanRepost(false)); }, [on, p.id, of]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const [allow, setAllow] = useState<boolean>((p as any).canvas?.allowReposts === true); const [busy, setBusy] = useState(false); const pass = usePassOn(p, navigation, true, show);
   if (!on) return null;
   const flip = () => { setBusy(true); call('PUT', `/posts/${p.id}/reposts`, { allow: !allow }).then(() => setAllow(!allow)).catch((e: any) => show(e?.message ?? 'Failed', 'err')).finally(() => setBusy(false)); };
-  const repost = () => { setBusy(true); call<any>('POST', `/posts/${p.id}/repost`, { text: '' }).then(r => { show($t("app.components.PostR72.reposted", "Reposted")); navigation.navigate('PostDetail', { id: r.id }); }).catch((e: any) => show(e?.message ?? 'Not reposted', 'err')).finally(() => setBusy(false)); };
   return (
     <View style={{ marginTop: S.sm }}>
       {!of && p.mine ? <Btn small kind="ghost" disabled={busy} title={allow ? $t("app.components.PostR72.reposts_on", "Reposts allowed. Tap to stop") : $t("app.components.PostR72.reposts_off", "Allow reposts of this Drop")} onPress={flip} style={{ marginTop: 6 }} /> : null}
-      {!of && !p.mine && canRepost ? <Btn small kind="ghost" disabled={busy} title={$t("app.components.PostR72.repost", "Repost")} onPress={repost} style={{ marginTop: 6 }} /> : null}
+      {!of && !p.mine && pass.can ? <Btn small kind="ghost" disabled={pass.busy} title={$t("app.components.PostR72.repost", "Repost")} onPress={pass.go} style={{ marginTop: 6 }} /> : null}
     </View>
   );
 }
