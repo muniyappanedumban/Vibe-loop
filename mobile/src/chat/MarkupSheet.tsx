@@ -70,7 +70,7 @@ export function MarkupSheet({ photo, onDone, draw = true, magic = false }: { pho
         </View><BinSpot over={bin} w={box.w} h={box.h} />
         <TouchBar list={hand} onChange={setHand} at={hAt} setAt={setHAt} onAddText={() => addHand({ kind: 'text', value: $t('app.screens.Studio.your_text', 'Your text') + HINT, color: '#FFFFFF', outline: true })} editing={hEdit} setEditing={setHEdit} locked={[]} fit={fit} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }} accessibilityLabel={$t('app.chat.MarkupSheet.stickers', 'Stickers')}>
-          {EMOJI.map(e => <Pressable key={e} onPress={() => addHand({ kind: 'emoji', value: e })} accessibilityRole="button" accessibilityLabel={$t('app.chat.MarkupSheet.add_sticker', 'Add {e}').replace('{e}', e)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: C.surface }}><Text style={{ fontSize: 24 }}>{e}</Text></Pressable>)}
+          {EMOJI.map(e => <Pressable key={e} onPress={() => addHand({ kind: 'emoji', value: e })} accessibilityRole="button" accessibilityLabel={$t('app.chat.MarkupSheet.add_sticker', 'Add {e}').replace('{e}', e)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: C.surface }}><Text style={{ fontSize: 24, color: C.ink }}>{e}</Text></Pressable>)}
         </View>
       </View> : <Image source={{ uri: photo.uri }} style={{ width: '100%', height: 220, borderRadius: 12, marginTop: S.md }} resizeMode="contain" accessibilityLabel={$t('app.chat.MarkupSheet.photo', 'The photo you picked')} />}
       {draw ? <DrawPad strokes={strokes} onChange={setStrokes} /> : null}
