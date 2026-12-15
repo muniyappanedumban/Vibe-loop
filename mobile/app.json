@@ -46,7 +46,7 @@
         {
           "android": {
             "usesCleartextTraffic": true,
-            "extraProguardRules": "-keep class org.webrtc.** { *; }\n-dontwarn org.webrtc.**\n-keep class expo.modules.gl.** { *; }"
+            "extraProguardRules": "-keep class org.webrtc.** { *; }\n-dontwarn org.webrtc.**\n-keep class expo.modules.gl.** { *; }\n-keep class com.sun.jna.** { *; }\n-keep class * implements com.sun.jna.** { *; }\n-dontwarn java.awt.**\n-keep class org.vosk.** { *; }"
           }
         }
       ],
