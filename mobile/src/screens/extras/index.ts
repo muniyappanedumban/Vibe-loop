@@ -432,3 +432,5 @@ import { MyStyle } from '../MyStyle';      // dress colours, a week's plan and h
 Object.assign(ADDON_SCREENS, { MyStyle });
 import { PetCare } from '../PetCare';      // Pets: feelings, health signs, food (petMood, petHealth, petFood; OFF)
 Object.assign(ADDON_SCREENS, { PetCare });
+import { PetPlan } from '../PetPlan';      // Pets, part 2: care list, weight, help now (petRoutine, petWeight, petHelp; OFF)
+Object.assign(ADDON_SCREENS, { PetPlan });

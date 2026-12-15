@@ -2662,5 +2662,17 @@
   "bizStampCard": {
     "name": "Stamp card",
     "line": "A shop stamps the card of customers who joined it and gives its own reward when the card is full. LoopVib takes no money for it."
+  },
+  "petRoutine": {
+    "name": "Pet care list",
+    "line": "The pet's owner writes care items such as a tablet, walk, vaccine or grooming, with how often, marks them done and gets a reminder when one is due."
+  },
+  "petWeight": {
+    "name": "Pet weight log",
+    "line": "The pet's owner writes down the pet's weight over time and sees the list. Only the owner sees it."
+  },
+  "petHelp": {
+    "name": "Pet help now",
+    "line": "The owner makes a lost-pet notice to share themselves, and opens the map to find a vet."
   }
 }
