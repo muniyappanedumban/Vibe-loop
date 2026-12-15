@@ -25,7 +25,7 @@ import { BubbleMoji } from '../chat/BubbleMojiView';
 import { useSession, call, MAX_ACCOUNTS } from '../lib/api';
 import { passkeysHere } from '../lib/passkeys';
 import { passkeyError } from '../lib/passkeyWire';
-import { requestOtp, signIn, signInPasskey, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove, startQrPair, pollQrPair } from '../lib/sync';
+import { requestOtp, signIn, signInPasskey, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove, startQrPair, pollQrPair, enterQrCode } from '../lib/sync';
 import QRCode from 'react-native-qrcode-svg';
 import { PhoneField, validPhone, digitsOf } from '../components/PhoneField';
 import { ChooseAccount } from '../components/ChooseAccount';
@@ -228,8 +228,9 @@ export function SignInLegacy({ navigation, route }: any) {
           </>) : (
             <Card style={{ marginTop: 4, alignItems: 'center' }}>
               {approve.state === 'pending' && approve.qr ? <View style={{ padding: 12, backgroundColor: '#FFFFFF', borderRadius: 16 }} accessible accessibilityLabel={$t("app.screens.SignIn.qr_label", "Sign-in QR code")}><QRCode value={approve.qr} size={200} color="#0E1838" backgroundColor="#FFFFFF" /></View> : null}
-              <Text style={[T.small, { marginTop: 8, textAlign: 'center' }]}>{approve.state === 'pending' ? `Scan with your signed-in phone, then tap Approve. ${Math.max(0, Math.round((approve.until - Date.now()) / 1000))}s left.` : approve.state === 'denied' ? 'Denied on your phone.' : 'This code has expired.'}</Text>
-              {approve.state !== 'pending' ? <Btn small kind="ghost" title={$t("app.screens.SignIn.new_qr", "Show a new code")} style={{ marginTop: 8 }} onPress={() => { setApprove(null); startQr(); }} /> : null}
+              <Text style={[T.small, { marginTop: 8, textAlign: 'center' }]}>{approve.state === 'pending' ? `Scan with your signed-in phone, then tap Approve. ${Math.max(0, Math.round((approve.until - Date.now()) / 1000))}s left.` : approve.state === 'denied' ? 'Denied on your phone.' : approve.state === 'code' ? $t("app.screens.SignIn.qr_type_code", "Your phone shows 6 numbers. Type them here.") : 'This code has expired.'}</Text>
+              {approve.state === 'code' ? <QrCodeStep requestId={approve.requestId} secret={approve.secret} onDone={r => { setApprove(null); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setStep('mfa'); } else goHome(r); }} onGone={() => setApprove(a => a && { ...a, state: 'expired' })} /> : null}
+              {approve.state !== 'pending' && approve.state !== 'code' ? <Btn small kind="ghost" title={$t("app.screens.SignIn.new_qr", "Show a new code")} style={{ marginTop: 8 }} onPress={() => { setApprove(null); startQr(); }} /> : null}
             </Card>)) : dMode === 'code' ? (<>
             <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.on_a_phone_where_you_re_signed_in_securi", "On a phone where you're signed in: Security → Sign in another device. Type the 6-digit code shown there (it changes every minute).")}</Text>
             <TextInput value={dCode} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setDCode(c); }} keyboardType="number-pad" maxLength={6} accessibilityLabel={$t("app.screens.SignIn.code_from_your_other_device", "Code from your other device")} placeholder="••••••" placeholderTextColor={C.inkSoft}
@@ -328,4 +329,22 @@ export default function SignIn(props: any) {
   if (pf && !prm?.add && !prm?.other && !prm?.handoff) return <PhoneFirst navigation={props.navigation} />;
   if (prm?.other) return <SignInLegacy {...props} />;      // "Use email, @ID or a passkey instead": the page that takes all three (the new one takes a number or an email only)
   return on && !props.route?.params?.add && props.route?.params?.tab !== 'up' ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />;
+}
+
+/** Owner 15 Dec: the 6 numbers from the phone, typed on the computer (qrPairCode). Five wrong tries end it. */
+function QrCodeStep({ requestId, secret, onDone, onGone }: { requestId: string; secret: string; onDone: (r: any) => void; onGone: () => void }) {
+  const [c, setC] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
+  const go = async () => {
+    setBusy(true); setMsg(null);
+    try { onDone(await enterQrCode(requestId, secret, c)); }
+    catch (e: any) { if (/not found|expired|again/i.test(e.message || '')) { onGone(); } else { setMsg(e.message); setC(''); } }
+    finally { setBusy(false); }
+  };
+  return (<View style={{ alignSelf: 'stretch', marginTop: 8 }}>
+    <TextInput value={c} onChangeText={t => setC(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} autoFocus
+      accessibilityLabel={$t("app.screens.SignIn.qr_code_label", "Code from your phone")} placeholder="••••••" placeholderTextColor={C.inkSoft}
+      style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: 24, letterSpacing: 10, textAlign: 'center' }} />
+    {msg ? <Text style={[T.small, { marginTop: 6, color: C.danger }]}>{msg}</Text> : null}
+    <Btn style={{ marginTop: 8 }} title={busy ? $t("app.screens.SignIn.qr_checking", "Checking…") : $t("app.screens.SignIn.qr_sign_in", "Sign in")} disabled={busy || c.length !== 6} onPress={go} />
+  </View>);
 }
