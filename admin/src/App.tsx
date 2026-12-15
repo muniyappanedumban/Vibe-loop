@@ -114,6 +114,7 @@ import { FeedSearch } from './pages/FeedSearch';
 import { RightsRegistry } from './pages/RightsRegistry';
 import { UploadRights } from './pages/UploadRights';
 import { AdsDesk } from './pages/AdsDesk';
+import { BizApiDesk } from './pages/BizApiDesk';
 import { PromoLinks } from './pages/PromoLinks';
 import { AssessmentItems } from './pages/AssessmentItems';
 import { RefundTools } from './pages/StaffTools';
@@ -305,6 +306,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['adspricing', 'Ad prices and rates'],
   ['sparkboost', 'Spark Boost'],
   ['adsdesk', 'Ads Desk'],
+  ['bizapi', 'Business API'],
   ['promolinks', 'Short links'],
   ['assessq', 'Assessment Questions'],
   ['learnroute', 'Learn Route'],
@@ -380,6 +382,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   taxdesk: 'finance.read',
   adsdesk: 'finance.read|adreview.read',      // either one
   promolinks: 'marketing.read',
+  bizapi: 'config.read',
   assessq: 'content.read',
   learnroute: 'content.read',
   explog: 'config.read',
@@ -3046,6 +3049,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   blueprint: Blueprint,
   abuse: Abuse,
   adsdesk: AdsDesk,
+  bizapi: BizApiDesk,
   promolinks: PromoLinks,
   assessq: AssessmentItems,
   learnroute: LearnRouteDesk,

@@ -124,6 +124,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   adspricing: 'Growth',
   sparkboost: 'Growth',
   adsdesk: 'Growth',
+  bizapi: 'Growth',
   promolinks: 'Growth',
   assessq: 'Growth',
   learnroute: 'Growth',

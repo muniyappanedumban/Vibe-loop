@@ -43,7 +43,7 @@ import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativ
 import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
 import { BRAND_STOP, GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
-import { go } from './router';
+import { go, useRoute } from './router';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
 import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNote, inRange, linePath, mayHaveRun, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
 import { refundSteps } from './refundSteps';
@@ -54,6 +54,7 @@ import { HoldCard, loadOptions, Open } from './shop';
 import { noTimes, peopleText, placeText, shows, timesOut, timesText } from './shopModel';
 import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
 import { BusinessApi } from './bizApi';
+import { onDevSite } from './devModel';
 
 const SUPPORT = 'support@dendo.store';
 
@@ -72,6 +73,7 @@ type CampaignAction = keyof typeof CAMPAIGN_ACTION;
 const KIND_NOTE = 'Counted by LoopVib: impressions, clicks, views, completions, reach and spend. Linked to your ad by our rules: leads, installs and sales. Worked out in advance: quotes and audience sizes.';
 
 export function SignIn() {
+  const name = onDevSite(useRoute(), location.hostname) ? 'for Business' : 'Ads Manager';   // the developer website says its own name
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
   const a = useAction(); const [forgot, setForgot] = useState(false);
@@ -88,14 +90,14 @@ export function SignIn() {
   };
   const restart = () => { setStep({ kind: 'ask', method: 'code' }); setCode(''); };
   if (forgot) return <main className="auth" id="main"><ForgotPassword back={() => setForgot(false)} /></main>;
-  const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : 'Sign in to advertise on Glow';
+  const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : name === 'for Business' ? 'Sign in to manage keys, messages and billing' : 'Sign in to advertise on Glow';
   return (
     <main className="auth" id="main">
       <div className="auth__glow" aria-hidden />
       <form data-mscreen="SignIn" className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
-        <p className="brand brand--lg"><Logo size={36} /> <span>LoopVib <b>Ads Manager</b></span></p>
+        <p className="brand brand--lg"><Logo size={36} /> <span>LoopVib <b>{name}</b></span></p>
         <h1 id="auth-h">{title}</h1>
-        <p className="muted">{step.kind === 'code' ? `If ${step.identifier} belongs to a LoopVib account, a 6-digit code is on its way.` : 'Use your LoopVib account. There is no separate advertiser password.'}</p>
+        <p className="muted">{step.kind === 'code' ? `If ${step.identifier} belongs to a LoopVib account, a 6-digit code is on its way.` : 'Use your LoopVib account. There is no separate ' + (name === 'for Business' ? 'business' : 'advertiser') + ' password.'}</p>
         {step.kind === 'mfa' ? (
           <Field label="6-digit code or backup code"><input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required autoFocus /></Field>
         ) : step.kind === 'code' ? (
@@ -114,7 +116,7 @@ export function SignIn() {
         {step.kind === 'ask' && <GoogleSignIn run={a.run} done={done} />}
         {step.kind === 'ask' && <CompanySignInButton run={a.run} done={done} />}
         <p className="muted small">New to LoopVib? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.
-          Hush stays ad-free — advertising runs on Glow only.</p>
+          {name === 'for Business' ? 'Then add your business with its GSTIN or PAN.' : 'Hush stays ad-free — advertising runs on Glow only.'}</p>
       </form>
     </main>
   );
