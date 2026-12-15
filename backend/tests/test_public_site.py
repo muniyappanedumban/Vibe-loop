@@ -1,5 +1,6 @@
 """Public website: SEO/GEO markup, staging noindex, privacy gates for profiles/posts, sitemap, robots, llms.txt."""
 import json, re
+from urllib.parse import urlparse
 from app.db import SessionLocal
 from app import models as M
 from tests.test_v6 import u  # noqa: F401
@@ -129,7 +130,7 @@ def test_store_links_and_other_apps_come_from_app_family_admin(client):
     assert play in h and ios in h and "More from us" not in h
     put(True)
     h = client.get("/_site/").text
-    assert "More from us" in h and "https://ads.example.in" in re.findall(r'href="([^"]+)"', h)
+    assert "More from us" in h and any(urlparse(u).hostname == "ads.example.in" for u in re.findall(r'href="([^"]+)"', h))
     j = client.get("/_site/apps.json").json()
     assert j["play"] == play and j["ios"] == ios and [a["name"] for a in j["apps"]] == ["Sample Ads"]
     r = client.get("/_site/qr/abcdefghijkl", headers={"user-agent": "Mozilla/5.0 (Linux; Android 14)"})
