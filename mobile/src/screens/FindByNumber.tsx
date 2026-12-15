@@ -42,19 +42,7 @@ function Numbers({ navigation, glow, who }: any) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><Text style={[T.body, { flex: 1 }]}>{label}</Text><Toggle label={label} value={on} onChange={change} /></View>
           <Text style={[T.small, { marginTop: 8 }]}>{oneWay ? $t("app.screens.FindByNumber.your_choice", "You choose whether people who have your number can find you. Nobody sees your number.") : $t("app.screens.FindByNumber.both_ways", "It works both ways: you can find people who turned this on too. Nobody sees your number.")}</Text>
         </Card>
-        <Card style={{ marginBottom: 12 }}>
-          <Text style={T.small}>{(pickOn ? $t("app.screens.FindByNumber.explain_pick", "Only the numbers you type or pick here are used, and only for this search. Your contacts are read only when you tap Choose from contacts, and names stay on this phone. Turning this off, or deleting your data, removes what we keep.") : $t("app.screens.FindByNumber.explain", "Only the numbers you type here are used, and only for this search. Your phone's contacts are never read. Turning this off, or deleting your data, removes what we keep."))}</Text>
-          <Btn small kind="ghost" title={$t("app.screens.FindByNumber.delete", "Delete my matching data")} disabled={busy} onPress={wipe} />
-        </Card>
-        {(on || oneWay) && open ? <Card style={{ marginBottom: 12 }}>
-          {pickOn ? <><Text style={T.h3}>{$t("app.screens.FindByNumber.from_contacts", "From my contacts")}</Text>
-            <Text style={[T.small, { marginVertical: 6 }]}>{$t("app.screens.FindByNumber.from_contacts_sub", "Tick one person, a few or everyone. Search by name or number.")}</Text>
-            <Btn small icon="users" title={who ? $t("app.screens.FindByNumber.find_who", "Find {name} in my contacts").replace('{name}', who) : $t("app.screens.FindByNumber.choose_contacts", "Choose from contacts")} disabled={busy} onPress={() => setPicking(true)} style={{ marginBottom: 14 }} /></> : null}
-          <Field label={$t("app.screens.FindByNumber.numbers", "Phone numbers")} multiline keyboardType="numbers-and-punctuation" value={text} onChangeText={setText} placeholder={$t("app.screens.FindByNumber.one_per_line", "One per line")} />
-          <Text style={[T.small, { marginBottom: 8 }]}>{pickOn ? $t("app.screens.FindByNumber.not_stored_pick", "We look the numbers up once and don't store them.") : $t("app.screens.FindByNumber.not_stored", "We look the numbers up once and don't store them. Your contacts aren't read.")} {$t("app.screens.FindByNumber.a_day_n", "Searches a day: {n}. Add everyone at once.").replace('{n}', String(aDay))}</Text>
-          <Btn small title={$t("app.screens.FindByNumber.find", "Find")} disabled={busy || !phones.length} onPress={() => find(phones)} />
-        </Card> : null}
-        {(on || oneWay) && open && found ? <Card>{found.length ? found.map(p => <View key={p.id}>
+        {(on || oneWay) && open && found ? <Card style={{ marginBottom: 12 }}><Text accessibilityRole="header" accessibilityLiveRegion="polite" style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.FindByNumber.on_loopvib", "On LoopVib: {n}").replace('{n}', String(found.length))}</Text>{found.length ? found.map(p => <View key={p.id}>
             <Row icon="user" title={p.name + (p.verified ? ' ✓' : '')} sub={'@' + p.handle.replace(/^@/, '')} onPress={() => navigation.push('CreatorProfile', { id: p.id })} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
               <Btn small title={$t("app.screens.FindByNumber.message", "Message")} disabled={busy} onPress={() => message(p)} />
@@ -64,6 +52,18 @@ function Numbers({ navigation, glow, who }: any) {
           </View>)
           : <Text style={T.small}>{$t("app.screens.FindByNumber.nobody", "Nobody found. They may not be on LoopVib, or haven't turned this on.")}</Text>}
           {invite ? <Btn small kind="ghost" icon="send" title={$t("app.screens.FindByNumber.invite", "Invite someone")} onPress={() => navigation.navigate('InviteLink')} /> : null}</Card> : null}
+        {(on || oneWay) && open ? <Card style={{ marginBottom: 12 }}>
+          {pickOn ? <><Text style={T.h3}>{$t("app.screens.FindByNumber.from_contacts", "From my contacts")}</Text>
+            <Text style={[T.small, { marginVertical: 6 }]}>{$t("app.screens.FindByNumber.from_contacts_sub", "Tick one person, a few or everyone. Search by name or number.")}</Text>
+            <Btn small icon="users" title={who ? $t("app.screens.FindByNumber.find_who", "Find {name} in my contacts").replace('{name}', who) : $t("app.screens.FindByNumber.choose_contacts", "Choose from contacts")} disabled={busy} onPress={() => setPicking(true)} style={{ marginBottom: 14 }} /></> : null}
+          <Field label={$t("app.screens.FindByNumber.numbers", "Phone numbers")} multiline keyboardType="numbers-and-punctuation" value={text} onChangeText={setText} placeholder={$t("app.screens.FindByNumber.one_per_line", "One per line")} />
+          <Text style={[T.small, { marginBottom: 8 }]}>{pickOn ? $t("app.screens.FindByNumber.not_stored_pick", "We look the numbers up once and don't store them.") : $t("app.screens.FindByNumber.not_stored", "We look the numbers up once and don't store them. Your contacts aren't read.")} {$t("app.screens.FindByNumber.a_day_n", "Searches a day: {n}. Add everyone at once.").replace('{n}', String(aDay))}</Text>
+          <Btn small title={$t("app.screens.FindByNumber.find", "Find")} disabled={busy || !phones.length} onPress={() => find(phones)} />
+        </Card> : null}
+        <Card style={{ marginBottom: 12 }}>
+          <Text style={T.small}>{(pickOn ? $t("app.screens.FindByNumber.explain_pick", "Only the numbers you type or pick here are used, and only for this search. Your contacts are read only when you tap Choose from contacts, and names stay on this phone. Turning this off, or deleting your data, removes what we keep.") : $t("app.screens.FindByNumber.explain", "Only the numbers you type here are used, and only for this search. Your phone's contacts are never read. Turning this off, or deleting your data, removes what we keep."))}</Text>
+          <Btn small kind="ghost" title={$t("app.screens.FindByNumber.delete", "Delete my matching data")} disabled={busy} onPress={wipe} />
+        </Card>
         {raji ? <Btn small kind="ghost" icon="spark" title={$t("app.screens.FindByNumber.raji", "Ask RAJI for help with this")} onPress={() => navigation.navigate('RajiAsk', { text: $t("app.screens.FindByNumber.raji_q", "How do I find my contacts on LoopVib?") })} style={{ marginTop: 10 }} /> : null}
       </>}
     </Screen>{toast}</View>

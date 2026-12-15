@@ -11515,5 +11515,7 @@
   "app.chat.screens.Mood.stop_keep": "Stop, and keep these",
   "app.chat.screens.Mood.stop_delete": "Stop, and delete all",
   "app.chat.screens.Mood.delete_all": "Delete all",
-  "app.chat.screens.Mood.cancel": "Cancel"
+  "app.chat.screens.Mood.cancel": "Cancel",
+  "app.screens.FindByNumber.on_loopvib": "On LoopVib: {n}",
+  "app.components.ContactPicker.count_one": "1 contact"
 }
