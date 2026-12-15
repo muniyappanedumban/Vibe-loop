@@ -1,6 +1,6 @@
 // Verification badges (vlq #348): see which badge types are open, apply (18+), withdraw before review, and see results.
 // Paid reviews go through the price book quote → PaySheet; payment never buys approval — staff decide.
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text } from 'react-native';
@@ -13,14 +13,16 @@ type BType = { type: string; label: string; paid: boolean; sku: string };
 type Mine = { badges: string[]; verified: boolean; requests: { type: string; status: string; reason?: string }[] };
 const STATUS: Record<string, string> = { pending: 'In review', approved: 'Approved', rejected: 'Not approved', withdrawn: 'Withdrawn', closed_unreviewed: 'Closed — refunded', revoked: 'Removed' };
 
-export function Badges() {
+export function Badges({ navigation }: any) {
   const { toast, show } = useToast();
   const [types, setTypes] = useState<BType[] | null>(null); const [mine, setMine] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null);
   const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [pay, setPay] = useState<PayOrder | null>(null);
   const load = () => Promise.all([call<BType[]>('GET', '/badges/types'), call<Mine>('GET', '/me/badges')]).then(([t, m]) => { setTypes(t); setMine(m); }).catch(e => setErr(e.message));
+  const sealsOn = useFeature('trust');   // one badge system: badges are seals then, the server refuses here
   usePulled(load);
-  useEffect(() => { if (online()) load(); }, []);
+  useEffect(() => { if (online() && !sealsOn) load(); }, [sealsOn]);
   if (!online()) return <Screen><Header title={$t("app.screens.Badges.badges", "Badges")} /><Text style={T.small}>{$t("app.screens.Badges.sign_in_to_request_a_badge", "Sign in to request a badge.")}</Text></Screen>;
+  if (sealsOn) return <Screen><Header title={$t("app.screens.Badges.badges", "Badges")} /><Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.Badges.now_seals", "Badges are now seals. Ask for one in Trust & seals.")}</Text><Btn title={$t("app.screens.Badges.open_seals", "Open Trust & seals")} onPress={() => navigation.navigate('MyTrust')} /></Screen>;
   const req = (t: string) => mine?.requests.find(r => r.type === t);
   const apply = async (b: BType, orderId?: string) => { setBusy(true);
     try { await call('POST', `/me/badges/${b.type}/apply`, { note: note[b.type] ?? '', orderId }); show('Request sent — staff will review it'); load(); }

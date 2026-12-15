@@ -2352,6 +2352,8 @@
   "app.screens.Badges.in_review": "In review",
   "app.screens.Badges.last_request": "Last request:",
   "app.screens.Badges.no_badges_are_open_for_requests_right_no": "No badges are open for requests right now.",
+  "app.screens.Badges.now_seals": "Badges are now seals. Ask for one in Trust & seals.",
+  "app.screens.Badges.open_seals": "Open Trust & seals",
   "app.screens.Badges.show_people_your_account_is_who_it_says_": "Show people your account is who it says it is",
   "app.screens.Badges.sign_in_to_request_a_badge": "Sign in to request a badge.",
   "app.screens.Badges.tell_staff_why_links_to_your_work_busine": "Tell staff why (links to your work, business name…)",
