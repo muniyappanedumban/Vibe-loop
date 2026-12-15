@@ -134,7 +134,15 @@ def value_for(db: Session, u: M.User, fid: str) -> tuple[str, object]:
 def on_for(db: Session, u: M.User | None) -> bool:
     """The master switch, resolved for this person (layers, holds, rollouts)."""
     from .realtime import feature
-    return feature(db, u, "rji") is True
+    return feature(db, u, "rji") is True and not emergency(db)
+
+KILL = "rji"      # KV kill:rji, RAJI's own emergency stop (off for everyone now); the generic stops stay as they are
+def emergency(db: Session) -> bool:
+    """RAJI off for everyone now. No row = running; a row that is not {"on": false} or cannot be read = stopped."""
+    try:
+        from .v2common import stop_row
+        return stop_row(db, KILL)
+    except Exception: db.rollback(); return True
 
 def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: bool = False, count: bool = True, switches: bool = True) -> dict:
     """Every RAJI action passes here first. Returns {tier, value, risk}; raises with one plain sentence otherwise."""
@@ -266,8 +274,24 @@ def overview(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     today = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"use:%:{_day()}"))).all()
     reqs = sum(int(x) for r in today for x in (r.value or {}).values() if isinstance(x, int))
     acts = db.scalar(select(func.count()).select_from(M.Audit).where(M.Audit.action == "rji.act", M.Audit.at > now - 86_400_000)) or 0
-    return {"on": bool(BASE["features"].get("rji")), "stopped": stopped(db), "engines": {k: bool(BASE["features"].get(k)) for k in ENGINES},
+    return {"on": bool(BASE["features"].get("rji")), "stopped": stopped(db), "emergency": emergency_json(db), "engines": {k: bool(BASE["features"].get(k)) for k in ENGINES},
             "people": {"withSettings": settled, "activeToday": len(today), "paidByTier": by_tier}, "requestsToday": reqs, "actionsToday": acts, "plans": plans(db)}
+
+def emergency_json(db: Session) -> dict:
+    r = db.get(M.KV, ("kill", KILL)); v = (r.value if r else None) or {}
+    return {"on": emergency(db), "reason": v.get("reason", ""), "by": v.get("by", ""), "at": v.get("at")}
+
+class EmergencyIn(BaseModel):
+    on: bool; reason: str = Field(min_length=5, max_length=300)
+
+@router.post("/admin/rji/emergency")
+def set_emergency(b: EmergencyIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """RAJI off for everyone now (one person, at once) or back on (owner, or two people: owner decision 50, as every stop). Reason required, audited."""
+    if not b.on:
+        from . import makerchecker as MC
+        if (g := MC.stop_off(db, a, "kill.off", {"key": KILL}, f"take the RAJI emergency stop off: {b.reason.strip()}")): return g
+    row = kv_lock(db, "kill", KILL, {}); row.value = {"on": b.on, "reason": b.reason.strip(), "by": a.handle, "at": M.now_ms()}
+    audit(db, a.handle, "rji.emergency", f"{'on' if b.on else 'off'}: {b.reason.strip()}"); db.commit(); return emergency_json(db)
 
 @router.get("/admin/rji/entitlements")
 def get_entitlements(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
