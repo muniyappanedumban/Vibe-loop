@@ -1,4 +1,6 @@
 // What the calls of 15 Dec add to a 1:1 call page (preview screens 2, 4, 8, 28-30). Each part has its own switch, OFF (lib/callParts).
+import { useReduceMotion } from '../lib/motion';
+import { liveSheet } from '../theme/liveSheet';
 import React, { createContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, PanResponder, Pressable, StyleSheet, Text, TextInput, View, ViewProps, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -85,8 +87,8 @@ let lastDrag = 0;      // letting go after a drag is not a tap (a browser sends 
 /** Something small that can be put anywhere on the screen by hand (screens 4 and 30). A tap still reaches what is inside. */
 export function DragBox({ w, h, label, children, onTap, y = 70 }: { w: number; h: number; label: string; children: React.ReactNode; onTap?: () => void; y?: number }) {
   const { width, height } = useWindowDimensions(); const at = useRef(inside(width, y, w, h, width, height)); const pos = useRef(new Animated.ValueXY(at.current)).current;
-  const win = useRef({ width, height }); win.current = { width, height }; const tap = useRef(onTap); tap.current = onTap;
-  const rest = (x: number, y: number) => { at.current = inside(x, y, w, h, win.current.width, win.current.height); Animated.spring(pos, { toValue: at.current, useNativeDriver: false, bounciness: 4 }).start(); };
+  const rm = useReduceMotion(); const win = useRef({ width, height }); win.current = { width, height }; const tap = useRef(onTap); tap.current = onTap;
+  const rest = (x: number, y: number) => { at.current = inside(x, y, w, h, win.current.width, win.current.height); if (rm) pos.setValue(at.current); else Animated.spring(pos, { toValue: at.current, useNativeDriver: false, bounciness: 4 }).start(); };   // Reduce Motion: it moves without the spring
   useEffect(() => { rest(at.current.x, at.current.y); }, [width, height]);      // the phone was turned
   const pan = useMemo(() => PanResponder.create({ onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) + Math.abs(g.dy) > 6, onPanResponderTerminationRequest: () => false,
     onPanResponderMove: (_, g) => pos.setValue({ x: at.current.x + g.dx, y: at.current.y + g.dy }), onPanResponderRelease: (_, g) => { lastDrag = Date.now(); rest(at.current.x + g.dx, at.current.y + g.dy); }, onPanResponderTerminate: () => rest(at.current.x, at.current.y) }), []);
@@ -108,14 +110,14 @@ export function MiniCall({ name, hue, clock, muted, live, picture, onMute, onEnd
         <Pressable accessibilityRole="button" accessibilityLabel={$t('app.chat.CallParts.end', 'End call')} hitSlop={6} onPress={onEnd} style={[st.miniB, { backgroundColor: '#D91F3A' }]}><ChatIcon name="close" size={18} color="#fff" /></Pressable></View></View></DragBox>;
 }
 
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   big: { minHeight: 52, borderRadius: 18, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingHorizontal: 16 }, bigT: { fontSize: 16, fontWeight: '800', flexShrink: 1 },
   name: { color: '#fff', fontSize: 26, fontWeight: '800' }, sub: { color: 'rgba(255,255,255,.88)', fontSize: 16, fontWeight: '600' },
   chip: { minHeight: 44, flexDirection: 'row', gap: 7, alignItems: 'center', paddingHorizontal: 16, borderRadius: 22, backgroundColor: 'rgba(255,255,255,.2)' },
   word: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }, wordT: { color: '#fff', fontSize: 15, fontWeight: '600' },
   mini: { flex: 1, borderRadius: 22, overflow: 'hidden', backgroundColor: '#1B3DAE', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)' }, miniT: { color: '#fff', fontWeight: '800', maxWidth: MINI_W - 24, textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 3 },
   miniS: { color: '#fff', fontSize: 12, fontWeight: '600', textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 3 }, miniB: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.25)' },
-});
+}));
 
 /** The route: with the small window or a second caller on, the call moves to CallHost above all pages and this page goes away again. */
 export function ToHost({ navigation, route, group }: any) {

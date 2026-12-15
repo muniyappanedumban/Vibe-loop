@@ -1,4 +1,5 @@
 // Who is on the call, and bringing another person in (preview screens 3, 35, 36; callAddPeople, OFF). The server checks everything again (call_parts.py, group_call_rooms.py).
+import { liveSheet } from '../theme/liveSheet';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { t as $t } from '../lib/config';
@@ -43,9 +44,9 @@ export function CallPeople({ seats, waiting, away, host, locked, rooms, onAdd, o
     {host && rooms ? <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}><Small title={$t('app.chat.CallPeople.mute_all', 'Mute all')} onPress={onMuteAll} /><Small main={locked} title={locked ? $t('app.chat.CallPeople.unlock', 'Unlock the call') : $t('app.chat.CallPeople.lock', 'Lock the call')} onPress={onLock} /></View> : null}
   </Sheet>;
 }
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   sheet: { position: 'absolute', left: 10, right: 10, bottom: 18, zIndex: 8, maxHeight: '78%', borderRadius: 26, padding: 16, backgroundColor: '#14276E', borderWidth: 1, borderColor: 'rgba(255,255,255,.25)' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 58 }, name: { color: '#fff', fontWeight: '700', fontSize: 16, flexGrow: 1, flexShrink: 1 }, note: { color: 'rgba(255,255,255,.82)', fontSize: 14 }, head: { color: '#fff', fontWeight: '800', marginTop: 10 }, err: { color: '#FFC9C9', fontWeight: '700', marginBottom: 6 },
   small: { minHeight: 44, minWidth: 64, borderRadius: 22, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.2)' }, icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.2)' },
   find: { minHeight: 46, borderRadius: 16, paddingHorizontal: 14, marginBottom: 8, color: '#fff', backgroundColor: 'rgba(255,255,255,.16)', fontSize: 16 },
-});
+}));
