@@ -109,7 +109,7 @@ function Settings({ navigation }: any) {
 
 export function ElderMode(p: any) {
   const page = p.route?.params?.page ?? 'settings';
-  return page === 'call' ? <HushLock><Call {...p} /></HushLock> : page === 'messages' ? <HushLock><ChatListSimple navigation={p.navigation} /></HushLock> : page === 'photos' ? <HushLock><Photos {...p} /></HushLock> : page === 'help' ? <Help {...p} /> : <Settings {...p} />;
+  return page === 'call' ? <HushLock><Call {...p} /></HushLock> : page === 'messages' ? <HushLock><ChatListSimple navigation={p.navigation} pushed /></HushLock> : page === 'photos' ? <HushLock><Photos {...p} /></HushLock> : page === 'help' ? <Help {...p} /> : <Settings {...p} />;
 }
 
 /** In an open chat: a new message from somebody else is read out. What was there when the chat opened is not. */

@@ -43,7 +43,7 @@ export function LaunchControl() {
     <div className="row mt" role="group" aria-label="Show">{LAUNCH_TABS.map(([k, w]) => <button key={k} className={`btn sm${tab === k ? '' : ' ghost'}`} aria-pressed={tab === k} onClick={() => { setTab(k); setMore(60); }}>{w} {k === 'all' ? d.items.length : d.counts[k] ?? 0}</button>)}</div>
     <input className="mt" aria-label="Find a feature" placeholder="Find a feature" value={find} onChange={e => setFind(e.target.value)} />
     <div className="mt">{list.slice(0, more).map(r => { const [w, tone] = LAUNCH_WORD[r.state]; return <div key={r.id} style={{ padding: '10px 0', borderTop: '1px solid var(--line)' }}>
-      <div className="row" style={{ justifyContent: 'space-between', gap: 10 }}><div style={{ minWidth: 0, flex: 1 }}><strong>{r.name}</strong><div className="small muted">{r.state === 'on' ? r.line : r.why}{r.at && r.by ? ` · ${r.by}, ${day(r.at)}` : ''}</div></div>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}><div style={{ minWidth: 0, flex: '1 1 240px' }}><strong>{r.name}</strong><div className="small muted">{r.state === 'on' ? r.line : r.why}{r.at && r.by ? ` · ${r.by}, ${day(r.at)}` : ''}</div></div>
         <Pill tone={tone as never}>{w}</Pill>
         <button className="btn sm ghost" disabled={busy} onClick={() => setEdit(edit?.id === r.id ? null : { id: r.id, state: r.proof ? 'ready' : 'needs', words: r.proof ?? '', reason: '' })} aria-label={`Record a test: ${r.name}`}>Record</button>
         <a className="btn sm ghost" href="#/switchdesk" aria-label={`Switch desk: ${r.name}`} title={r.id}>Switch</a></div>

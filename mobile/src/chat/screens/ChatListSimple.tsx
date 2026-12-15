@@ -33,7 +33,7 @@ import { ElderOffer } from '../ElderMode';
 const K = 'app.chat.screens.ChatListSimple.';
 const PAGE = 30;
 
-export default function ChatListSimple({ navigation, side = 'hush' }: { navigation: any; side?: Side }) {
+export default function ChatListSimple({ navigation, side = 'hush', pushed }: { navigation: any; side?: Side; /** opened as its own page (Elder Mode): a back button, not the side switch */ pushed?: boolean }) {
   const st = useChat(); const shown = useShown(); const marked = useChatPrefs(s => s.unread); const lists = useChatLists(s => s.lists);
   const glowOn = useConfig(s => (s.cfg.features as any)?.glowMessages === true); const vaultOn = useFeature('hiddenVault'); const lockOn = useFeature('chatLock');
   const sky = useSkyline('hush'); const { toast, show } = useCToast();
@@ -84,7 +84,7 @@ export default function ChatListSimple({ navigation, side = 'hush' }: { navigati
     <View style={{ flex: 1 }}>
       <CScreen onNearEnd={() => setDrawn(n => (n < rows.length ? n + PAGE : n))} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         {back ? <CHeader title={title} onBack={back} />
-          : side === 'glow' ? <CHeader title={title} right={tools} />
+          : side === 'glow' || pushed ? <CHeader title={pushed ? $t(K + 'messages', 'Messages') : title} right={tools} />
           : <CTop title={title} right={tools} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} />}
         {side === 'hush' && !back ? <><ElderOffer navigation={navigation} /><BackupNudge navigation={navigation} /></> : null}
         {view !== 'requests' ? <CInput value={q} onChangeText={setQ} placeholder={$t(K + 'search', 'Search')} accessibilityLabel={$t(K + 'search_label', 'Search people and messages')} style={sky ? { borderRadius: sky.radius.pill } : undefined} /> : null}
