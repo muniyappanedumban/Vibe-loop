@@ -84,6 +84,7 @@ def start_loops(stop):
     from .house_ads import flush_loop as _houseads; jobs.start("houseads", _houseads, stop, leader=False, everywhere=True)   # scale: house-ad impressions, each process its own counts
     from .feed_scale import pool_loop as _fypool; jobs.start("feedpool", _fypool, stop)   # scale: For You candidate pool (features.feedPrecompute; idle while OFF)   # each process writes its own counts, so the API processes too
     from .rji_zero import loop as raji_links_loop; jobs.start("rajilinks", raji_links_loop, stop)   # RAJI product cards: store links asked a few times a day (only while the admin's linkCheck is on)
+    from .call_summary import loop as callsum_loop; jobs.start("callsummary", callsum_loop, stop)   # call summaries and their links go at their time
     from .call_plans import loop as callplan_loop; jobs.start("callplans", callplan_loop, stop)   # planned calls: reminders at their time (nothing is sent while callSchedule is OFF)
     from .chat_due import due_loop; jobs.start("chatdue", due_loop, stop)   # planned chat messages: the rules are asked again at their time
     from .routes_onetap_orders import onetap_loop; jobs.start("onetap", onetap_loop, stop)  # old events, orders whose time is over
@@ -1634,6 +1635,7 @@ from . import assessments; app.include_router(assessments.router); app.include_r
 from . import notice_words; app.include_router(notice_words.router)  # C/77: staff change the words of money and plan notices (vibeloop5)
 from . import site_look; app.include_router(site_look.router)  # C/79: banner, links and search details per website
 from . import call_extras; app.include_router(call_extras.router)  # messages and emoji during a call: switches (OFF), the admin's emoji
+from . import call_summary; app.include_router(call_summary.router)  # the summary of a call: chat, PDF, Word, picture, link (OFF)
 from . import clear_sound; app.include_router(clear_sound.router)  # Clear sound and picture: switches (OFF), the admin's range
 from . import media_player; app.include_router(media_player.router)  # the media player everywhere: switches (OFF), the admin's limits
 from . import simple_places; app.include_router(simple_places.router)  # Simple LoopVib: each tool on Home, under Tools, or not listed

@@ -1,4 +1,5 @@
 import { FeeLine } from '../components/FeeLine';
+import { appOf, appsOf, type App } from '../lib/myPlan';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
@@ -29,7 +30,7 @@ import { PlanBuy } from '../components/PlanBuy';
 export const useMoney = (flag?: string) => useConfig(s => s.cfg.features.money === true && (!flag || s.cfg.features[flag] === true));
 type Price = { amount: number; currency: string; display: string };
 type Product = { id: string; creatorId: string; title: string; desc: string; price: Price; mediaUrl?: string | null; locked?: boolean; owned?: boolean; kind: string; stock?: number | null; active: boolean };
-type Plan = { trialDays?: number; id: string; name: string; perks: string[]; period: string; price: Price };
+type Plan = { module?: string; trialDays?: number; id: string; name: string; perks: string[]; period: string; price: Price };
 
 function Off({ what }: { what: string }) {   // R114 remark: the money switch's note
   return <Screen><Header title={what} /><Card style={{ alignItems: 'center', gap: 8, paddingVertical: 30 }}><Icon name="lock" size={40} color={C.inkSoft} /><Text style={T.h3}>{$t("app.screens.Money2.not_switched_on", "Not switched on")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Money2.vibeloop_hasn_t_enabled", "LoopVib hasn't enabled")} {what} {$t("app.screens.Money2.in_your_region_yet", "in your region yet.")}</Text><Remark feature="money" /></Card></Screen>;
@@ -166,6 +167,8 @@ export function BackstagePass({ navigation, route }: any) {
   const skyOn = useSwitch('skyline');      // R190: no green under Skyline (money is the module's blue); OFF = today's green
   const forBiz = route?.params?.type === 'business';
   const on = useMoney('subscriptions'); const tr = useT(); const [plans, setPlans] = useState<Plan[]>([]); const [loading, setLoading] = useState(true); const [me, setMe] = useState<any>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
+  const apps = appsOf(plans); const [app, setApp] = useState<App | null>(null); const pick = apps.length > 1 ? (app && apps.includes(app) ? app : apps.includes('both') ? 'both' : apps[0]) : null; const shown = pick ? plans.filter(p => appOf(p) === pick) : plans;
+  const names: Record<App, string> = { glow: $t('app.screens.Money2.app_glow', 'Glow'), hush: $t('app.screens.Money2.app_hush', 'Hush'), both: $t('app.screens.Money2.app_both', 'Glow and Hush') };
   const load = () => {
     if (!online()) { setErr('Sign in to see Backstage Pass plans.'); setLoading(false); return; }
     setErr(null); setLoading(true);
@@ -181,7 +184,8 @@ export function BackstagePass({ navigation, route }: any) {
       {plans.length ? <><PayLabel /><PayMethods /></> : null /* nothing to buy: no word about paying */}
       {err ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.small, { color: C.danger }]}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.Money2.try_again", "Try again")} onPress={load} /></View> : null}
       {loading && !plans.length ? <ActivityIndicator color={C.violet} style={{ marginVertical: 24 }} /> : null}
-      {plans.map(p => (
+      {pick ? <View accessibilityRole="tablist" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>{apps.map(a => <Chip key={a} label={names[a]} active={a === pick} onPress={() => setApp(a)} />)}</View> : null}
+      {shown.map(p => (
         <Mo key={p.id} motionKey="glow.r72_brand_drops_promotions_pass_ticket_tear" trigger={!!me?.subscription}><LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{p.name}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>

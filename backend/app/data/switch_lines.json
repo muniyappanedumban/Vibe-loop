@@ -2674,5 +2674,9 @@
   "petHelp": {
     "name": "Pet help now",
     "line": "The owner makes a lost-pet notice to share themselves, and opens the map to find a vet."
+  },
+  "callSummaryShare": {
+    "name": "Share call summaries",
+    "line": "People can send a call summary to a chat, save it as PDF, Word or a picture, or share a link that ends. Each person can say no for their calls."
   }
 }

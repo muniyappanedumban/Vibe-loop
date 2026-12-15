@@ -8,13 +8,15 @@ import { Btn, Card, Header, LoadError, Screen, Section, Tag, useToast } from '..
 import { call, online } from '../lib/api';
 import { checkout, useMoney } from './Money2';
 import { PlanSeats } from '../components/PlanSeats';
-import { canCancel, canResume, cancelWords, changeWords, day, every, historyWords, isSub, isTrial, offer, others, says, type Plan, type Sub } from '../lib/myPlan';
+import { canCancel, appOf, canResume, cancelWords, changeWords, day, every, historyWords, isSub, isTrial, offer, others, says, thisMonth, type Plan, type Sub } from '../lib/myPlan';
 
 export function MyPlan({ navigation }: any) {
   const accessOn = useConfig(x => (x.cfg.features as any).access_v2 === true); const walletOn = useConfig(x => (x.cfg.features as any).wallet === true);   // R136
   const money = useMoney('subscriptions'); const { toast, show } = useToast(); const alive = useRef(true);
   const [sub, setSub] = useState<Sub | null | undefined>(undefined); const [history, setHistory] = useState<{ kind: string; at: number }[]>([]); const [plans, setPlans] = useState<Plan[]>([]);
   const [err, setErr] = useState<string | null>(null); const [ask, setAsk] = useState<'cancel' | Plan | null>(null); const [busy, setBusy] = useState(false);
+  const sumOn = useConfig(x => (x.cfg.features as any).callSummaryShare === true); const [sums, setSums] = useState<number | null>(null);
+  useEffect(() => { if (sumOn && online()) call<{ items: { at: number }[] }>('GET', '/me/call-summaries').then(r => alive.current && setSums(thisMonth(r.items.map(x => x.at), Date.now()))).catch(() => {}); }, [sumOn]);
   const load = async () => {
     if (!online()) { setErr('Sign in and connect to see your plan.'); return; }
     setErr(null);
@@ -38,7 +40,7 @@ export function MyPlan({ navigation }: any) {
         {money ? <Btn title={$t("app.screens.MyPlan.see_the_plans", "See the plans")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('BackstagePass')} /> : null}
       </>) : (<>
         <Card>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.h3, { flexShrink: 1 }]}>{s.planName}</Text><Tag label={w.title} /></View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.h3, { flexShrink: 1 }]}>{s.planName}</Text><Tag label={w.title} />{plan?.module ? <Tag label={appOf(plan) === 'both' ? $t('app.screens.Money2.app_both', 'Glow and Hush') : appOf(plan) === 'glow' ? $t('app.screens.Money2.app_glow', 'Glow') : $t('app.screens.Money2.app_hush', 'Hush')} /> : null}</View>
           {plan?.price ? <Text style={[T.body, { marginTop: 4 }]}>{plan.price.display} {every(plan.period)}</Text> : null}
           <Text accessibilityLiveRegion="polite" style={[T.body, { marginTop: 8 }]}>{w.line}</Text>
           {s.pendingPlan ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.MyPlan.chosen_for_your_next_payment", "Chosen for your next payment:")} {s.pendingPlan.name}.</Text> : null}
@@ -59,6 +61,7 @@ export function MyPlan({ navigation }: any) {
             : <Btn small kind="ghost" title={$t("app.screens.MyPlan.choose", "Choose")} disabled={busy} style={{ marginTop: 8 }} onPress={() => setAsk(p)} />}</Card>)}</Section> : null}
         {history.some(h => historyWords(h.kind)) ? <Section title={$t("app.screens.MyPlan.what_happened", "What happened")}>{history.filter(h => historyWords(h.kind)).map((h, i) => <Text key={i} style={[T.small, { marginBottom: 4 }]}>{day(h.at)}: {historyWords(h.kind)}</Text>)}</Section> : null}
       </>)}
+      {!err && sums !== null ? <Section title={$t('app.screens.MyPlan.used_month', 'Used this month')}><Text style={T.body}>{`${$t('app.chat.CallSummary.title', 'Call summaries')}: ${sums}`}</Text></Section> : null}
       {/* R67: payment history is the Payments screen (the orders list); receipts: MyReceipts (/me/invoices) */}
       {!err ? <Btn kind="ghost" title={$t("app.screens.MyPlan.my_payments", "My payments")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payments')} /> : null}
       {!err ? <Btn kind="ghost" title={$t("app.screens.MyPlan.my_receipts", "My receipts")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('MyReceipts')} /> : null}

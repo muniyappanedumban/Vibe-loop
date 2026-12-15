@@ -10968,5 +10968,8 @@
   "app.screens.SoundSettings.try_rec": "Record up to 15 seconds",
   "app.screens.SoundSettings.try_raw": "As recorded",
   "app.screens.SoundSettings.try_clean": "Cleaned",
-  "app.screens.SoundSettings.try_same": "Cleaning could not run just now, so both sound the same."
+  "app.screens.SoundSettings.try_same": "Cleaning could not run just now, so both sound the same.",
+  "app.chat.CallSummary.title": "Call summaries",
+  "app.chat.screens.HushSettings.call_summary": "Share call summaries",
+  "app.chat.screens.HushSettings.call_summary_sub": "Off: nobody makes files or links from summaries of your calls"
 }

@@ -240,6 +240,8 @@ export const chat = {
     if (by && m?.kind === 'text' && !m.enc && m.text) { if (by === 'v3') return chat.sendSealed(to, m.text); return chat.sendEncrypted(to, c!.members[0].id, m.text); }
     if (!m?.enc) await mayGoPlain(c, 'share');
     await wrap(call('POST', `/messages/${id}/forward`, { convId: to })); await shown(chat.refreshConvs()); },
+  /** Words made in the app (a call summary) into any chat: sealed where the chat is sealed. */
+  async sendWords(to: string, text: string): Promise<void> { const c = get().convs.find(x => x.id === to), by = c && sealBy(c); if (by === 'v3') { await chat.sendSealed(to, text); return; } if (by) { await chat.sendEncrypted(to, c!.members[0].id, text); return; } await chat.send(to, { text }); },
   async patchConv(id: string, body: Partial<{ folder: string | null; muted: boolean; muteForMin: number; pinned: boolean; locked: boolean; theme: string; wallpaper: string; fadeSec: number | null; accept: boolean }>) {
     const c = await wrap(call<Conv>('PATCH', `/conv/${id}`, body)); set(s => ({ convs: s.convs.map(x => (x.id === id ? { ...x, ...c } : x)) })); return c;
   },
