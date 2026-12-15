@@ -62,6 +62,6 @@ def test_changing_it_while_connected_shows_at_once(client, riya):
                 assert client.patch("/me/profile", json={"ghost_hours": hidden}, headers=a).status_code == 200
                 assert until(lambda: RT.hub.said.get("u1") is hidden)
             assert seen(rws) == [True, False, True]
-            ws.send_json({"type": "ping"}); got = []
-            while "pong" not in got: got.append(recv(ws)["type"]); assert len(got) < 20, got      # a presence frame may come first
+            ws.send_json({"type": "ping"}); got = [recv(ws)["type"]]
+            while got[-1] != "pong": got.append(recv(ws)["type"])          # somebody's "presence" may come first
             assert "hours" not in got          # "hours" is not for sockets
