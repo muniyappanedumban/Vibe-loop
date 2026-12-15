@@ -11109,5 +11109,17 @@
   "app.chat.screens.Chats.kept": "Kept",
   "app.chat.screens.Chats.kept_told": "Kept. They are told, and can undo it.",
   "app.chat.screens.Chats.unkeep": "Let it disappear",
-  "app.chat.screens.Chats.avatar_stickers": "My avatar stickers"
+  "app.chat.screens.Chats.avatar_stickers": "My avatar stickers",
+  "app.screens.Chains.starting": "Starting…",
+  "app.screens.Chains.with_who": "With {name}",
+  "app.screens.Chains.people": "People",
+  "app.screens.Chains.talk": "Talk",
+  "app.screens.Chains.chat": "Chat",
+  "app.screens.Chains.raji": "RAJI",
+  "app.screens.Chains.no_video": "No video yet",
+  "app.screens.Chains.no_video_note": "Open Videos, find one you like and tap Party on it.",
+  "app.screens.Chains.choose_video": "Choose a video",
+  "app.screens.Chains.party_code": "Party code",
+  "app.screens.Chains.share_party": "Share",
+  "app.screens.Chains.share_text": "Watch with me on LoopVib. Party code: {code}"
 }

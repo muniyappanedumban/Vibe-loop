@@ -90,7 +90,7 @@ def make_code(cid: str, u: M.User = Depends(current_user), db: Session = Depends
     if not code:
         code = "".join(secrets.choice(ALPHABET) for _ in range(7))
         db.add(M.KV(ns=CODES, key=code, value={"conv": c.id})); _set(db, r, code=code)
-    return {"code": code, "link": f"loopvib://party/{code}"}
+    return {"code": code, "link": f"loopvib://open/PartyJoin?code={code}"}
 
 class JoinIn(BaseModel):
     code: str = Field(min_length=4, max_length=12)
