@@ -11304,5 +11304,11 @@
   "app.components.RajiSide.wider": "Wider",
   "app.components.RajiSide.narrower": "Narrower",
   "app.components.RajiSide.full": "Full page",
-  "app.components.RajiSide.close": "Close"
+  "app.components.RajiSide.close": "Close",
+  "app.screens.SoundSettings.bar": "Show the volume bar on Videos",
+  "app.screens.Micro.link_closed": "Not everyone can open this link",
+  "app.screens.Micro.link_closed_why": "This post is not open to everyone. People who can’t see it in LoopVib will get a page that says so.",
+  "app.screens.Micro.link_anyway": "Share anyway",
+  "app.screens.Micro.link_cancel": "Cancel",
+  "app.components.ClipControls.volume_bar": "Volume"
 }

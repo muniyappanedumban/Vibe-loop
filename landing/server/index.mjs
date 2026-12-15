@@ -143,6 +143,24 @@ async function proxyApi(req, res, cfg) {
   req.pipe(fwd);
 }
 
+// A member's post, profile or invite link, and the two files phones read to open such links in the installed app, live on the API's public pages (/_site).
+// The marketing pages have none of them, so before this every shared link answered "page not found" (found live, 15 Dec 2026).
+const MEMBER = [/^\/p\/[A-Za-z0-9_-]{1,64}(?:\/captions\.vtt)?$/, /^\/@[A-Za-z0-9._-]{1,64}$/, /^\/qr\/[A-Za-z0-9_-]{10,64}$/, /^\/embed\/p\/[A-Za-z0-9_-]{1,64}$/, /^\/player\.js$/, /^\/\.well-known\/(?:assetlinks\.json|apple-app-site-association)$/];
+export const memberPath = path => MEMBER.some(r => r.test(path));
+const KEEP = ['content-type', 'cache-control', 'x-robots-tag', 'referrer-policy', 'vary', 'content-language'];
+async function memberPage(req, res, cfg) {
+  const [path, q] = req.url.split('?'); const look = /(?:^|&)look=(light|dark|glass)(?:&|$)/.exec(q || '')?.[1]; const get = /(?:^|&)get=1(?:&|$)/.test(q || '');
+  const to = new URL('/_site' + path, new URL(cfg.apiOrigin).origin); if (look) to.searchParams.set('look', look); if (get) to.searchParams.set('get', '1');
+  const fwd = (to.protocol === 'https:' ? httpsRequest : httpRequest)(to, { method: req.method, timeout: 15_000, headers: { 'user-agent': req.headers['user-agent'] || '', accept: '*/*', 'x-forwarded-for': clientIp(req, cfg) } }, r => {
+    const h = Object.fromEntries(KEEP.filter(k => r.headers[k]).map(k => [k, r.headers[k]]));
+    if (/html/.test(h['content-type'] || '')) h['Content-Security-Policy'] = `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https: ${to.origin}; media-src 'self' https: ${to.origin}; base-uri 'none'; form-action 'self'; frame-ancestors ${path.startsWith('/embed/') ? '*' : "'none'"}`;
+    res.writeHead(r.statusCode || 502, h); r.pipe(res);
+  });
+  fwd.on('timeout', () => fwd.destroy(new Error('timeout')));
+  fwd.on('error', () => { if (!res.headersSent) json(res, 502, { detail: 'LoopVib is having trouble right now. Please try again shortly.' }); });
+  fwd.end();
+}
+
 let cspCache;
 export const _resetCsp = () => { cspCache = undefined; };
 export async function csp(cfg) {
@@ -302,6 +320,7 @@ export function createApp(cfg = config()) {
       if (path === '/api/contact') return await handleContact(req, res, cfg);
       if (path.startsWith('/api/vibeloop/')) return await proxyApi(req, res, cfg);
       if (path.startsWith('/api/')) return json(res, 404, { detail: 'Not found' });
+      if (cfg.apiOrigin && ['GET', 'HEAD'].includes(req.method) && memberPath(path)) return await memberPage(req, res, cfg);
       return await serveStatic(req, res, cfg);
     } catch (e) {
       console.error('[server]', e);

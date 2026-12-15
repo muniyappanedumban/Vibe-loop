@@ -5,17 +5,18 @@ import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import { useVoiceRecorder } from '../chat/VoiceNote';
 import { cleanNote } from '../lib/soundNative';
 import { Text } from 'react-native';
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import { Screen, Header, Card, ToggleRow, Btn } from '../components/UI';
 import { SoundControls, hasControls, hasWatch } from '../components/SoundControls';
 import { setSound, useSound } from '../lib/soundPrefs';
 import { S, T } from '../theme/tokens';
 
 export function SoundSettings() {
-  const [c, p] = useSound(); const any = hasControls(c, true) || !!c?.notes || hasWatch(c);
+  const [c, p] = useSound(); const side = useConfig(x => (x.cfg.features as any).videosSideVolume === true && (x.cfg.features as any).videoControls === true); const any = hasControls(c, true) || !!c?.notes || hasWatch(c);
   return <Screen><Header title={$t('app.screens.SoundSettings.title', 'Sound and picture')} sub={$t('app.screens.SoundSettings.sub', 'Kept on this phone')} />
-    {!any && !c?.rji ? <Text style={T.small}>{$t('app.screens.SoundSettings.off', 'These settings are not available right now.')}</Text> : null}
+    {!any && !c?.rji && !side ? <Text style={T.small}>{$t('app.screens.SoundSettings.off', 'These settings are not available right now.')}</Text> : null}
     {c && any ? <Card><SoundControls c={c} p={p} place="all" /></Card> : null}
+    {side ? <Card style={{ marginTop: S.md }}><ToggleRow label={$t('app.screens.SoundSettings.bar', 'Show the volume bar on Videos')} value={p.bar} onChange={v => setSound({ ...p, bar: v })} /></Card> : null}
     {c?.notes && c.compare && p.notes ? <Card style={{ marginTop: S.md }}><NoteTry /></Card> : null}
     {c?.rji ? <Card style={{ marginTop: S.md }}><ToggleRow label={$t('app.screens.SoundSettings.rji', 'RAJI may change my sound')} value={p.rji} onChange={v => setSound({ ...p, rji: v })} />
       <Text style={T.small}>{$t('app.screens.SoundSettings.rji_note', 'RAJI always asks first. You tap yes or no.')}</Text></Card> : null}

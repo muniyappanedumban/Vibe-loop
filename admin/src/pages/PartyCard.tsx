@@ -16,6 +16,7 @@ const SWITCHES: [string, string, string][] = [
   ['partyRaji', 'RAJI in a party', 'A RAJI button on the party page. Needs RAJI.'],
   ['partyPlan', 'By plan', 'Off: free. On: only plans that include Watch together.'],
   ['videosLayout', 'New Videos layout', 'Even buttons, and RAJI help at the top left.'],
+  ['videosSideVolume', 'Volume on the left', 'On Videos the volume stands alone on the left, clear of the other buttons.'],
 ];
 const ROWS: [keyof Limits, string, number, number][] = [['maxPeople', 'Most people in one party', 2, 50], ['maxParties', 'Most parties at the same time', 1, 1000000]];
 

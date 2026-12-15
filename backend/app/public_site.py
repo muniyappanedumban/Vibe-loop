@@ -482,9 +482,12 @@ def invite(token: str, req: Request):
 @router.get("/p/{pid}", response_class=HTMLResponse)
 def post(pid: str, req: Request, db: Session = Depends(get_db)):
     p = db.get(M.Post, pid)
-    if not _post_ok(p): return not_found(req)
+    from . import share_page as SP
+    from .realtime import feature
+    share = SP.on(db); raji = feature(db, None, "landingHelpAsk") is True; nope = lambda: SP.gone(req, cfg(req), f"p/{pid}", raji=raji) if share and re.fullmatch(r"[A-Za-z0-9_-]{1,64}", pid) else not_found(req)      # noqa: E731
+    if not _post_ok(p): return nope()
     u = db.get(M.User, p.author_id)
-    if not _visible_user(u): return not_found(req)
+    if not _visible_user(u): return nope()
     from .serial import counts_hidden
     from .public_discover import snippet
     c = cfg(req); reacts = None if counts_hidden(u.social) else db.scalar(select(func.count()).select_from(M.PostReaction).where(M.PostReaction.post_id == p.id)) or 0
@@ -505,7 +508,15 @@ def post(pid: str, req: Request, db: Session = Depends(get_db)):
     tags = " ".join(f"#{E(t)}" for t in (p.tags or []))
     body = f"""<article class="card post"><h1 style="font-size:16px;margin:0 0 8px"><a href="{E(c['base'])}/@{E(u.handle.lstrip('@'))}">{E(u.name)}</a> <span class="muted" style="font-weight:400">{E(u.handle)} · {when.strftime('%d %b %Y')}</span></h1>
 {media}<p style="font-size:18px">{E(p.text or '')}</p><p class="muted">{tags}</p><p class="muted">{'' if reacts is None else f'{reacts} reactions · '}{comments} comments · Open in the LoopVib app to react and comment.</p></article>{in_web_app(db, 'PostDetail', p.id, 'React or comment')}{snippet(req, db, p, u)}"""
-    out = page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on LoopVib", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
+    if share:
+        face = f'<img class="av" src="{E(u.avatar_social)}" alt="">' if u.avatar_social else f'<span class="av" aria-hidden="true">{E((u.name or "L")[0])}</span>'
+        play = media if "data-player" in media else f'<video src="{E(p.media_url)}#t=0.1" controls playsinline preload="metadata"{poster_attr.split(" preload")[0]}></video>' if p.media_url and p.media_kind == "video" else f'<img class="m" src="{E(p.media_url)}" alt="{E((p.text or "Photo by " + u.name)[:100])}">' if p.media_url else ""
+        counts = " · ".join(x for x in (None if reacts is None else f"{reacts} likes", f"{comments} comments") if x)
+        inner = f'<article class="c">{play}<div class="p">{face}<div><h1>{E(u.name)}</h1><p class="s">{E(u.handle)} · {when.strftime("%d %b %Y")}</p></div></div><p class="x">{E(p.text or "")}</p><p class="s" style="margin:0 2px">{counts}</p></article>{in_web_app(db, "PostDetail", p.id, "React or comment")}{SP.more(db, c, p, u)}'
+        out = SP.render(req, c, f"p/{p.id}", f"{(p.text or 'A post')[:60]} · {u.name} on LoopVib", p.text or f"A post by {u.name}", inner, index=indexable_user(u), head="".join(_ld(x) for x in ld),
+                        image=p.media_url if p.media_url and p.media_kind != "video" else poster, video=p.media_url if p.media_kind == "video" else None, raji=raji)
+        SP.want_poster(db, p)
+    else: out = page(req, f"{(p.text or 'Drop')[:60]} · {u.name} on LoopVib", (p.text or f"A Drop by {u.name}")[:200], body, f"/p/{p.id}", index=indexable_user(u), ld=ld,
                 og_image=p.media_url if p.media_url and p.media_kind != "video" else None)
     from . import web_views; web_views.count(req, db, p.id)
     return out
@@ -648,6 +659,19 @@ def aasa():
 
 # ---------------------------------------------------------------- member setting
 class SeoIn(BaseModel): indexProfile: bool
+
+
+@me_router.get("/posts/{pid}/link-check")
+def link_check(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Asked just before a link leaves the app: would it open for everybody? Also makes the picture for the preview in time. While the new
+    page is OFF it answers yes, so nothing changes."""
+    from . import share_page as SP
+    from .routes_feed import viewable_post
+    p = viewable_post(db, pid[:64], u)
+    if not SP.on(db): return {"open": True}
+    ok = _post_ok(p) and _visible_user(db.get(M.User, p.author_id))
+    if ok: SP.want_poster(db, p)
+    return {"open": ok}
 
 
 @me_router.get("/me/seo")

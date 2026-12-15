@@ -1124,6 +1124,14 @@
     "name": "New Videos layout",
     "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."
   },
+  "videosSideVolume": {
+    "name": "Volume on the left of Videos",
+    "line": "On Videos the volume stands alone on the left, clear of the other buttons, and people can hide its bar."
+  },
+  "publicSite.sharePage": {
+    "name": "New page for shared links",
+    "line": "A shared post link opens the app if it is installed. Otherwise people can watch it in the browser or go to Google Play or the App Store."
+  },
   "partyHost": {
     "name": "Watch together host tools",
     "line": "Only the host plays, pauses, skips and ends, and can line up the next video for everyone."

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { proxied, proxyTarget } from '../../server/index.mjs';
+import { memberPath, proxied, proxyTarget } from '../../server/index.mjs';
 
 const SRC = new URL('../../src/', import.meta.url);
 const files = readdirSync(SRC, { recursive: true }).map(String).filter(f => /\.tsx?$/.test(f) && !/\.test\./.test(f));
@@ -23,4 +23,8 @@ test('nothing else is, and each only by its own method', () => {
   for (const [m, p] of [['GET', '/me'], ['GET', '/admin/web-properties'], ['GET', '/pages/../me'], ['GET', '/pages/other'], ['POST', '/app-config'], ['GET', '/auth/login'], ['DELETE', '/app-config'], ['GET', '/public/site/visit']]) assert.equal(proxied(m, p), false, `${m} ${p}`);
   assert.equal(String(proxyTarget('/app-config?x=1', 'http://api:8000')), 'http://api:8000/app-config?x=1');
   assert.equal(proxyTarget('/me', 'http://api:8000'), null);
+});
+test('shared links, profiles, invites and the app-link files go to the member pages, nothing else', () => {
+  for (const p of ['/p/cm_mxnuxtj10s6bbws', '/p/abc/captions.vtt', '/@riya.makes', '/qr/abcdefghij12', '/embed/p/abc', '/player.js', '/.well-known/assetlinks.json', '/.well-known/apple-app-site-association']) assert.ok(memberPath(p), p);
+  for (const p of ['/p/', '/p/a/b', '/p/../me', '/@', '/@a/b', '/qr/short', '/.well-known/other', '/me', '/admin', '/_site/p/a', '/sitemap.xml']) assert.equal(memberPath(p), false, p);
 });

@@ -10,8 +10,8 @@ export type Tone = 'flat' | 'bass' | 'speech' | 'theatre' | 'night' | 'own';
 export type Place = 'quiet' | 'busy' | 'loud';
 export type Headset = 'none' | 'wired' | 'bluetooth';
 /** auto: switch to the Headset mode while one is connected. notes: clean my voice notes. tone/own/watchVolume: while watching. */
-export type SoundPrefs = { mode: Mode; clean: Clean; volume: number | null; picture: Picture; rji: boolean; auto: boolean; notes: boolean; tone: Tone; own: number[]; watchVolume: number | null; place: Place };
-export const PREFS: SoundPrefs = { mode: 'normal', clean: 'normal', volume: null, picture: 'auto', rji: false, auto: true, notes: true, tone: 'flat', own: [0, 0, 0, 0, 0], watchVolume: null, place: 'quiet' };   // volume null = the admin's starting volume
+export type SoundPrefs = { mode: Mode; clean: Clean; volume: number | null; picture: Picture; rji: boolean; auto: boolean; notes: boolean; tone: Tone; own: number[]; watchVolume: number | null; place: Place; /** Videos: the volume bar stands beside the speaker (features.videosSideVolume) */ bar: boolean };
+export const PREFS: SoundPrefs = { mode: 'normal', clean: 'normal', volume: null, picture: 'auto', rji: false, auto: true, notes: true, tone: 'flat', own: [0, 0, 0, 0, 0], watchVolume: null, place: 'quiet', bar: true };   // volume null = the admin's starting volume
 
 const one = <T extends string>(v: unknown, of: readonly T[], or: T): T => of.includes(v as T) ? v as T : or;
 const pct = (v: unknown) => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(200, Math.round(v))) : null;
@@ -20,7 +20,7 @@ export function cleanPrefs(v: any): SoundPrefs {
   return { mode: one(v?.mode, ['normal', 'headphones', 'travel'] as const, 'normal'), clean: one(v?.clean, ['off', 'normal', 'strong'] as const, 'normal'),
     volume: pct(v?.volume), watchVolume: pct(v?.watchVolume), auto: v?.auto !== false, notes: v?.notes !== false, tone: one(v?.tone, ['flat', 'bass', 'speech', 'theatre', 'night', 'own'] as const, 'flat'), place: one(v?.place, ['quiet', 'busy', 'loud'] as const, 'quiet'),
     own: Array.isArray(v?.own) && v.own.length === 5 && v.own.every((g: unknown) => Number.isInteger(g)) ? v.own.map((g: number) => Math.max(-8, Math.min(8, g))) : [0, 0, 0, 0, 0],
-    picture: one(v?.picture, ['auto', 'clear', 'save'] as const, 'auto'), rji: v?.rji === true };
+    picture: one(v?.picture, ['auto', 'clear', 'save'] as const, 'auto'), rji: v?.rji === true, bar: v?.bar !== false };
 }
 export const MIN_VOLUME = 50;
 /** speaker: the sound really comes from the loudspeaker. At the ear, with a headset, or when we can't tell, the lower limit holds. */

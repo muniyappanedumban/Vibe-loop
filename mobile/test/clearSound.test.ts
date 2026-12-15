@@ -58,3 +58,4 @@ test('noise control lifts voices in a busy place, inside the admin\'s limits, an
   assert.equal(volumeNow(c, loud, true), 160); assert.equal(volumeNow(c, loud, false), 150); assert.equal(volumeNow(c, { ...loud, volume: 80 }, true), 80);
   assert.equal(cleanPrefs({ place: 'x' }).place, 'quiet'); assert.equal(cleanPrefs({ tone: 'theatre' }).tone, 'theatre');
 });
+test('Videos: hiding the volume bar is remembered', () => { assert.equal(PREFS.bar, true); assert.equal(cleanPrefs({ bar: false }).bar, false); assert.equal(cleanPrefs({}).bar, true); });

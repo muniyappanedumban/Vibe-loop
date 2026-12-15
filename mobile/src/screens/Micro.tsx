@@ -13,6 +13,7 @@ import { canComment, COMMENTS_OFF } from '../lib/postInteractions';
 // Small Gen-Z features: Comments (paged, like, delete), Love Trail, Save Stack collections, Mood Drop, Share sheet.
 import { lensOf } from '../lib/config';
 import { postLink } from '../lib/links';
+import { confirm } from '../lib/dialog';
 import React, { useEffect, useState } from 'react';
 import { MojiInline } from '../components/MojiText';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
@@ -234,6 +235,11 @@ export function MoodDrop({ navigation }: any) {
 /** Share sheet: send in Hush (Post2Chat) or share a link outside the app. */
 export async function shareOutside(post: { id: string; text: string }) {
   const url = postLink(post.id);
+  // a followers-only post: the link opens for nobody else, so the person is told before sending it (GET /posts/{id}/link-check)
+  if (online()) {
+    const seen = await call<{ open: boolean }>('GET', `/posts/${post.id}/link-check`).catch(() => null);
+    if (seen && !seen.open && !await confirm({ title: $t('app.screens.Micro.link_closed', 'Not everyone can open this link'), message: $t('app.screens.Micro.link_closed_why', 'This post is not open to everyone. People who can’t see it in LoopVib will get a page that says so.'), ok: $t('app.screens.Micro.link_anyway', 'Share anyway'), cancel: $t('app.screens.Micro.link_cancel', 'Cancel') })) return;
+  }
   await Share.share({ message: `${post.text.slice(0, 80)} — ${url}` }).catch(() => {});
   if (online()) call('POST', `/posts/${post.id}/share`, { to: 'external' }).catch(() => {});
 }
