@@ -50,6 +50,7 @@ GIVEN = {
     "bridge_in": (["{u}"], lambda v: {"askedOnto": sorted(v)}),   # item 30 Creator Bridge: the Drops they are asked onto
     "stickerown": (["{u}:*"], some("orderId", "at")),   # L199 sticker packs owned
     "forge": (["*:{u}"], some("status", "at")), "forge_off": (["{u}"], some("off")),   # R167-06 VibeForge
+    "calmtime": (["{u}"], some("until")), "duofeed": (["{u}:*", "*:{u}"], some("on", "at")),      # quiet time from strangers; that they share a video feed (not with whom)
     "shareGroups": (["{u}"], each("items", "name")),   # the names of their saved groups, not who is in them
     "read_hours": (["{u}"], some("h")), "filterhide": (["{u}"], some("ids")), "vibeid": (["{u}"], some("show")), "vibeflow": (["{u}"], some("done", "at")), "echochain": (["*:{u}"], _own), "echoparent": (["=by"], some("parent")), "capsule_drop": (["*:{u}"], _own), "capsule_drop_of": (["{u}:*"], some("post")), "capsule_place": (["{u}:*"], some("placeId", "name", "opened")),
     "rji": (["settings:{u}", "memory:{u}", "reminders:{u}"], _own),   # R192 RAJI: their own switches, memory and reminders (conversations: GET /rji/export)
@@ -93,6 +94,7 @@ GIVEN = {
 BY_THEIR_POST = {"nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
 
 LEFT = {
+    "ids of their photo stickers (the files are in their media) and how often they tried a secret code in the last hour": "photostick codetry",
     "a reminder to call back and who asked to be told when they are free (gone within a day)": "callpart",
     "Magic Edit: a font file they added (its name is in their fonts; the file is the one they uploaded) and a limit staff set for them": "ownfont_file magicedit_person",
     "items in transit between the person's own devices, deleted on delivery or after 10 minutes (owner 12 Dec (e))": "handoff",

@@ -124,6 +124,7 @@ import { useChat, chat, Conv, Msg, Status } from '../useChat';
 import { BackupNudge } from './ChatBackup';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../../components/MojiKeyboard';
 import { GifPicker } from '../GifPicker';
+import { PhotoStickers, PollPic, PollPics } from '../../screens/SocialMore'; import { isPhotoSticker, picsFor } from '../../lib/socialMore';
 import { useFeature, useT, useShownLang } from '../../lib/config';
 import { composeChips } from '../composeChips';
 import { switchModule } from '../../components/ModuleSwitch';
@@ -338,7 +339,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     tick(); const t = setInterval(tick, 15000); return () => { alive = false; clearInterval(t); }; }, [id]);
   const recentR = useRecentReactions(r => r.recent); const tipFor = msgs.find(m => m.from !== 'me' && !m.deleted && scamTip(m.plain ?? m.text))?.id; const [expSec, setExpSec] = useState(0); const [urgentNext, setUrgentNext] = useState(false); const [silentNext, setSilentNext] = useState(false); const silentOn = useConfig(x => { const f = x.cfg.features as any; const sec = ((st.convs.find(v => v.id === id) as any)?.module ?? 'hush') === 'hush' ? 'hush' : 'glow'; return f.silentMessages === true && f[`${sec}.silentMessages`] === true; });
   const myNewest = [...(st.msgs[id] ?? [])].reverse().find(m => m.from === 'me')?.id; useEffect(() => { setSilentNext(false); }, [myNewest]); /* a new message of mine (photo, voice, poll…) spends the silent choice; history loads don't */ /* audit-A H8 (OFF) */ const [txt, setTxt] = useState(''); const [reporting, setReporting] = useState<Msg | null>(null); const [remindFor, setRemindFor] = useState<Msg | null>(null); const remindOn = useConfig(x => (x.cfg as any).addons?.hush?.remindThem) !== false; const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
-  const [attach, setAttach] = useState(false); const typing = useTypingLook(), stickersOn = useStickersOn(), mojiFavsOn = useMojiFavsOn(); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
+  const [attach, setAttach] = useState(false); const typing = useTypingLook(), stickersOn = useStickersOn(), mojiFavsOn = useMojiFavsOn(); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [pollPics, setPollPics] = useState<Record<string, string>>({}); const pollPicsOn = useConfig(x => (x.cfg.features as any).chatPollPics === true); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const tanglishOn = useConfig(x => x.cfg.features.tanglishTyping === true);   // O7 (OFF): Roman → தமிழ் suggestion, on the phone only
   const indicOn = useConfig(x => (x.cfg.features as any).indicTyping === true); const typingScript = useChatPrefs(x => x.typingScript) as Script | null | undefined; const picked = indicOn && !!typingScript && SCRIPTS.includes(typingScript);   // an old or broken value counts as none   // R162 (OFF): the script the person picked in Hush settings
@@ -477,7 +478,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const sendOnce = async () => {
     if (slashOn && txt.trim().startsWith('/')) { const r = runSlash(txt, 'I'); if (!r) throw new Error('Unknown or incomplete command'); if (r.kind === 'poll') { await chat.send(id, { text: r.q, kind: 'poll', poll: { q: r.q, options: r.options } }); if (sealed) show('Poll sent · polls are not end-to-end encrypted'); } else await sendText(r.text, { sendAt: r.sendAt }); setTxt(''); return; }
     if (editing) { await chat.edit(id, editing.id, txt); setEditing(null); setTxt(''); return; }
-    if (mode === 'poll') { const opts = pollO.split(',').map(x => x.trim()).filter(Boolean); if (!pollQ.trim() || opts.length < 2) throw new Error('A poll needs a question and 2+ options'); await chat.send(id, { text: pollQ, kind: 'poll', poll: { q: pollQ, options: opts } }); setPollQ(''); setMode('text'); return; }
+    if (mode === 'poll') { const opts = pollO.split(',').map(x => x.trim()).filter(Boolean); if (!pollQ.trim() || opts.length < 2) throw new Error('A poll needs a question and 2+ options'); await chat.send(id, { text: pollQ, kind: 'poll', poll: { q: pollQ, options: opts, ...(pollPicsOn && picsFor(opts, pollPics) ? { pics: picsFor(opts, pollPics) } : {}) } }); setPollPics({}); setPollQ(''); setMode('text'); return; }
     if (!txt.trim()) return;
     if (mode === 'viewonce' && once === 'hidden') { setMode('text'); throw new Error($t('app.chat.screens.Chats.once_not_here', 'View-once isn’t available in this encrypted chat yet. Your text is still here: send it as a normal message.')); }
     if (mode === 'viewonce' && once === 'sealed') await sendText(txt.trim(), { replyTo: reply?.id, viewOnce: true });
@@ -670,7 +671,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         {indicOn && mode === 'text' ? (() => { const h = indic(txt, typingScript); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {hinglishOn && !picked && mode === 'text' ? (() => { const h = hinglish(txt); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {mode === 'text' && !editing ? <SuggestBar text={txt} kind="bubble" f={mf} onPick={m => run(() => sendCard(stickerToken('bubble', m)))} /> : null}
-        {mode === 'poll' ? (<View style={{ paddingHorizontal: S.xs }}><CInput placeholder={$t("app.chat.screens.Chats.poll_question", "Poll question")} value={pollQ} onChangeText={setPollQ} /><CInput placeholder={$t("app.chat.screens.Chats.options_comma_separated", "Options, comma separated")} value={pollO} onChangeText={setPollO} /></View>) : null}
+        {mode === 'poll' ? (<View style={{ paddingHorizontal: S.xs }}><CInput placeholder={$t("app.chat.screens.Chats.poll_question", "Poll question")} value={pollQ} onChangeText={setPollQ} /><CInput placeholder={$t("app.chat.screens.Chats.options_comma_separated", "Options, comma separated")} value={pollO} onChangeText={setPollO} />{sealedOn ? null : <PollPics options={pollO.split(',').map(x => x.trim()).filter(Boolean)} pics={pollPics} onChange={setPollPics} onError={m => show(m, true)} />}</View>) : null}
         {upiAsk && upiOn && !sealed && !c.group ? <UpiAsk cid={id} show={show} onClose={() => setUpiAsk(false)} /> : null}
         {pickContact ? (
           <Ev motionKey="hush.contact_card" kind="rise" style={s.attach}>
@@ -690,6 +691,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {composeChips({ sealedOn, once, laterOn, onceOn: viewOnceOn && !c.noViewOnce }).map(([k, l, i]) => <CChip key={k} icon={i as any} label={l} active={mode === k} onPress={() => { setMode(k as any); setAttach(false); }} />)}
             </View></CollapsibleSection> : null}
             {secOn('stickers') && stickersOn ? <CollapsibleSection hush screen="AttachSheet" id="stickers" index={5} title={$t("app.chat.screens.Chats.my_stickers", "My stickers")}>
+              {sealedOn ? null : <PhotoStickers onSend={url => { setAttach(false); run(() => chat.send(id, { text: '', kind: 'file', attachment: { url } } as any)); }} />}
               <StickerStudio onSend={x => { setAttach(false); run(() => sendCard(customToken(x))); }} /></CollapsibleSection> : null}
             {secOn('moji-favs') && mojiFavsOn ? <CollapsibleSection hush screen="AttachSheet" id="moji-favs" index={6} title={$t("app.chat.screens.Chats.favourite_mojis", "Favourite BubbleMojis")}>
               <FavMojis onSend={m => { setAttach(false); run(() => sendCard(stickerToken('bubble', m))); }} onMore={() => { setAttach(false); navigation.navigate('BubbleMojiGallery'); }} /></CollapsibleSection> : null}
@@ -845,7 +847,7 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
         {msg.poll.options.map((o, i) => { const tot = msg.poll!.options.reduce((a, x) => a + x.votes, 0) || 1; return (
           <Pressable accessibilityRole="button" key={i} onPress={() => onVote(i)} style={s.pollOpt} accessibilityState={{ selected: msg.poll!.myVote === i }} accessibilityLabel={`Vote ${o.text}, ${o.votes}`}>
             <View style={[s.pollFill, { width: `${(o.votes / tot) * 100}%` }, skyC && /^#[0-9a-f]{6}$/i.test(skyC.accent) ? { backgroundColor: skyC.accent + '33' } : null]} />{/* no green under Skyline: the Hush accent at 20 % */}
-            {msg.poll!.myVote === i ? <ChatIcon name="check" size={14} color={CC.teal} /> : null}<Text style={{ fontWeight: '700', flex: 1, color: CC.ink }}>{o.text}</Text><Fx on={moPoll} kind="pop" changesOnly trigger={o.votes}><Text style={{ fontWeight: '700', color: CC.ink }}>{o.votes}</Text></Fx>
+            {msg.poll!.myVote === i ? <ChatIcon name="check" size={14} color={CC.teal} /> : null}{o.pic ? <PollPic url={o.pic} label={o.text} /> : null}<Text style={{ fontWeight: '700', flex: 1, color: CC.ink, marginLeft: o.pic ? 10 : 0 }}>{o.text}</Text><Fx on={moPoll} kind="pop" changesOnly trigger={o.votes}><Text style={{ fontWeight: '700', color: CC.ink }}>{o.votes}</Text></Fx>
           </Pressable>); })}
       </View>)
     : payRef ? (
@@ -885,6 +887,7 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
         {msg.text ? <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, marginTop: 2 }}>{msg.text}</Text> : null}
         <Text style={{ color: me ? '#fff' : CC.teal, fontWeight: '700', marginTop: S.xs, fontSize: 12 }}>{msg.ref.type === 'mood' ? (msg.ref.gone ? '' : $t("app.chat.screens.Chats.open_mood", "Open the Mood")) : !pageSideOpen('glow') || (msg.ref as any).gone ? '' : msg.ref.type === 'learn' ? $t("app.learn.LearnRoute.open_card", "Open in Learn Route") : $t("app.chat.screens.Chats.open_in_glow", "Open in Glow →")}</Text>
       </Pressable>)
+    : msg.kind === 'file' && isPhotoSticker(msg.attachment as any) && msg.attachment?.url && !msg.pending && !hold ? <Pressable onPress={(onTap ? () => onTap(onMedia) : onMedia)} onLongPress={onLong} accessibilityRole="imagebutton" accessibilityLabel={$t("app.screens.SocialMore.sticker", "Photo sticker")}><Image source={{ uri: msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url }} style={{ width: 150, height: 150 }} resizeMode="contain" /></Pressable>
     : msg.kind === 'file' && msg.attachment && isMediaAtt(msg.attachment) ? <Ev motionKey="hush.photo_send" kind="rise" when={me && justNow(msg.at)}><ChatMediaBubble round={selfieRound} att={msg.attachment} caption={msg.text && msg.text !== msg.attachment.name ? msg.text : undefined} me={me} pending={msg.pending} progress={msg.progress} failed={waitReq ? undefined : msg.failed} onOpen={(onTap ? () => onTap(onMedia) : onMedia)} hold={hold} onLoad={onLoadMedia} onBroken={onBroken} /></Ev>
     : msg.kind === 'file' ? (
       <DocFile att={msg.attachment} me={me} pending={msg.pending}>

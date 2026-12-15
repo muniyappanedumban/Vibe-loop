@@ -1,6 +1,7 @@
 // R171 (vibeloop7, features.flicksMoreSheet, OFF): the "..." on a full-screen Flick opens one sheet with
 // Why am I seeing this, Interested, Not interested, Remix, Use as template, Playback speed and Report.
 // Every row uses a route that already exists; Use as template needs features.flicksTemplate (GET /posts/{id}/template).
+import { slotsOf } from '../lib/socialMore';
 import { t as $t, useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useState } from 'react';
@@ -44,7 +45,8 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
     template: () => call<any>('GET', `/posts/${p.id}/template`).then(async r => {
       // Sound picker line: goes once bg vibeloop7's Studio reads `preset` (until then the composer only knows the picked sound).
       if (r?.sound?.id) { const d = await call<any>('GET', `/sounds/${encodeURIComponent(r.sound.id)}`).catch(() => null); const x = d?.sound; if (x?.id) useSoundPick.getState().set({ id: x.id, title: x.title, artist: x.artist, url: x.url, durationSec: x.durationSec }); }
-      close(); navigation.navigate('NewPost', { mode: 'post', camera: true, preset: r }); }).catch(fail),
+      const slots = slotsOf(r?.cuts); close(); if (slots.length > 1) return navigation.navigate('JoinClips', { slots });
+      navigation.navigate('NewPost', { mode: 'post', camera: true, preset: r }); }).catch(fail),
     algo: () => { close(); navigation.navigate('MyAlgorithm'); },
     speed: () => setView('speed'),
     save: () => setView('save'),

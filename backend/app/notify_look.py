@@ -29,6 +29,19 @@ def source(kind: str, module: str | None) -> str:
     return "LoopVib"
 
 
+def why_on(db, u) -> bool:
+    """May the notification list show "Why?"? Read from the switches alone: opening the list is not a use of RAJI."""
+    from .config_resolver import resolve
+    f = resolve(db, u)["features"]
+    return all(f.get(k) is True for k in ("notifyLook", "raji01", "rji"))
+
+
+def why_of(n) -> str:
+    """The tag "why did I get this?" explains, for a row of the notification list."""
+    from .push import CATEGORY
+    return f"{source(n.kind, n.module)}:{'security' if n.kind == 'security' else CATEGORY.get(n.kind, 'account')}:{n.kind}"[:60]
+
+
 def mine(u) -> dict:
     """The person's own choices; every part OFF until they turn it on (privacy: as the admin set it)."""
     v = ((u.settings or {}).get("notifyLook") or {}) if u is not None else {}

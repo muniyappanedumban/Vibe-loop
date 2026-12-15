@@ -389,9 +389,9 @@
     "line": "People can hold a photo and drag it to a new place before sending or posting; the first one is the cover."
   },
   "adViewRules": {
-"name": "Ad view limits",
-"line": "Staff set how often one person sees an ad: once, per week, for good, and a pause after closing it. Staff see real counts."
-},
+    "name": "Ad view limits",
+    "line": "Staff set how often one person sees an ad: once, per week, for good, and a pause after closing it. Staff see real counts."
+  },
   "bizApi": {
     "name": "Business Messaging API",
     "line": "Checked businesses get keys so their own systems can message customers who said yes or wrote first. Keys are shown once."
@@ -2722,5 +2722,29 @@
   "financeStatements": {
     "name": "Profit and loss, and balance sheet",
     "line": "Finance staff see profit and loss for any dates and the balance sheet on any day, from the books, and can download them as CSV."
+  },
+  "chatPollPics": {
+    "name": "Pictures in chat polls",
+    "line": "People can add a photo to each choice of a poll in a chat."
+  },
+  "photoSticker": {
+    "name": "Stickers from own photos",
+    "line": "People can cut the subject out of their own photo and send it as a sticker."
+  },
+  "duoFeed": {
+    "name": "Videos for two friends",
+    "line": "Two friends who both say yes get a video feed picked for both of them."
+  },
+  "calmTime": {
+    "name": "Quiet time from strangers",
+    "line": "People can pause messages, group adds and comments from strangers for 1, 3 or 7 days."
+  },
+  "flicksCuts": {
+    "name": "Reuse a video's cuts",
+    "line": "Use as template also gives the length of each shot, so people can fill it with their own clips."
+  },
+  "codePosts": {
+    "name": "Posts with a secret code",
+    "line": "People can lock a post so that only those who know the code can open it."
   }
 }

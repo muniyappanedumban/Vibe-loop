@@ -2,7 +2,7 @@
 // Everything shown comes from POST /raji/ask: the app adds no answer of its own.
 import { t as $t } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
 import { View, Text, Linking, Platform, Pressable } from 'react-native';
@@ -35,6 +35,9 @@ export function RajiAsk({ navigation, route, toSettings }: any) {
     } catch (e: any) { setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? 'That did not work. Try again.' } : x))); }
     finally { setBusy(false); }
   };
+  // "Why?" on the notification list: the question is asked once, as soon as RAJI is ready
+  const asked = useRef(false); const whyRow = typeof route?.params?.why === 'string' ? route.params.why.slice(0, 60) : '';
+  useEffect(() => { if (!whyRow || !st || st.mine === false || asked.current) return; asked.current = true; send($t(K + 'why_notif', 'Why did I get that notification?'), undefined, whyRow); }, [st, whyRow]);
   // "Near me" questions: RAJI asks for the place once; the person taps, the phone's own box asks, and the point goes with that one question only.
   const withPlace = async (q: string) => {
     try { const Location = require('expo-location'); const perm = await askPlace(Location);
