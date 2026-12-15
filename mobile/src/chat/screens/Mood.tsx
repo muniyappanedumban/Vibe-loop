@@ -30,13 +30,14 @@ import { chat, normStatus, Status, useChat } from '../useChat';
 import { CAvatar, CBtn, CCard, CHeader, CIconBtn, CInput, CScreen, CToggle, ct, useCToast, when } from '../ui';
 import { MoodShareButton, MoodInsightsCard } from '../MoodExtras';
 import { VoicePlayer } from '../VoiceNote';
+import { MoodReplies } from '../MoodReplies';
 import { MoodSong } from '../MoodSong';
 import { SignInNeeded } from './Chats';
 import { Mo } from '../../lib/motionKit';
 
 // simple version: the same names as the Glow story page (the word list would turn "My Squad" into "My Group", which is not who sees it)
 export const audienceName = (a: string) => isSimple() && (a === 'close' || a === 'friends') ? (a === 'close' ? $t("app.chat.screens.Mood.close_friends", "Close friends") : $t("app.chat.screens.Mood.friends", "Friends")) : a === 'close' ? $t("app.chat.screens.Mood.inner_circle", "Inner Circle") : a === 'public' ? $t("app.chat.screens.Mood.everyone", "Everyone")
-  : a === 'selected' ? $t("app.chat.screens.Mood.chosen_people", "Chosen people") : $t("app.chat.screens.Mood.my_squad", "My Squad");
+  : a === 'me' ? $t('app.chat.MoodReplies.only_me', 'Only me') : a === 'selected' ? $t("app.chat.screens.Mood.chosen_people", "Chosen people") : $t("app.chat.screens.Mood.my_squad", "My Squad");
 const hoursText = (n: number) => n === 1 ? $t("app.chat.screens.Mood.1_hour", "1 hour") : `${n} ${$t("app.chat.screens.Mood.hours", "hours")}`;
 const STAGE = '#0B1214';
 
@@ -63,7 +64,7 @@ function Note({ icon, title, text, btn, onPress }: { icon: ChatIconName; title: 
 
 function StatusViewInner({ navigation, route }: any) {
   const id: string | undefined = route?.params?.id; const ins = useSafeAreaInsets(); const focused = useIsFocused(); const st = useChat(); const { toast, show } = useCToast();
-  const moRep = useMotion('hush.report_sent'); const [reported, setReported] = useState(0); const circleOn = useFeature('moodCircle');
+  const moRep = useMotion('hush.report_sent'); const [reported, setReported] = useState(0); const circleOn = useFeature('moodCircle'); const repliesOn = useFeature('moodReplies');
   // The list has it, or it is asked for by itself (a link, Glow, an older one). The answer also has a fresh link to the file.
   const [got, setGot] = useState<Status | null>(null); const [gone, setGone] = useState<'ended' | 'net' | null>(null);
   const fresh = useCallback(() => { if (!id || !online()) return; setGone(null); call<any>('GET', `/status/${id}/mood`).then(r => setGot(normStatus(r))).catch(e => setGone(e instanceof ApiError && e.status === 404 ? 'ended' : 'net')); }, [id]);
@@ -155,6 +156,7 @@ function StatusViewInner({ navigation, route }: any) {
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: S.sm }}>
           {mine ? <Pressable onPress={() => { loadViews(); setSheet('views'); }} accessibilityRole="button" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: S.sm, flexShrink: 1 }}><ChatIcon name="eye" size={20} color={CC.ink} fill="transparent" /><Text style={{ color: CC.ink, fontWeight: '600', fontSize: 15, flexShrink: 1 }}>{seen}</Text></Pressable> : <View />}
           <Text style={[ct.small, { color: CC.inkSoft }]}>{ends}</Text></View>
+        {mine && repliesOn ? <MoodReplies v={v} navigation={navigation} names={audienceName} show={show} onChange={s => setGot(s)} /> : null}
         {mine ? <RedBtn icon="trash" title={$t("app.chat.screens.Mood.delete_mood", "Delete Mood")} disabled={deleting} onPress={() => setSheet('delete')} /> : <>
           {v.canReact !== false ? <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>{CHAT_REACTIONS.map(m => <Pressable key={m} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Mood.react", "React")} ${m}`} accessibilityState={{ selected: reacted === m }} onPress={() => react(m)}
             style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: reacted === m ? CC.tealSoft : 'transparent' }}><BubbleMoji id={m} size={34} /></Pressable>)}</View> : null}
