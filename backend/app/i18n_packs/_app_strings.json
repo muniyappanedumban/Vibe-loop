@@ -11006,5 +11006,8 @@
   "app.components.Sponsored.report_wrong_info": "Wrong product details",
   "app.components.Sponsored.report_privacy": "Privacy worry",
   "app.components.Sponsored.report_other": "Something else",
-  "app.components.Sponsored.close_ad": "Close for now"
+  "app.components.Sponsored.close_ad": "Close for now",
+  "app.chat.WebDesk.back": "Back",
+  "app.chat.WebDesk.glow": "Glow",
+  "app.chat.WebDesk.hush": "Hush"
 }
