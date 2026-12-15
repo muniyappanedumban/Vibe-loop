@@ -10,6 +10,7 @@ import { C, R, S } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkyGlassGround } from '../components/SkyGlassGround';
 import { Fx, useMotion } from '../lib/motion';
+import { Ev } from '../lib/motionEvent';
 import { Icon } from '../components/Icon';
 import { useToast } from '../components/UI';
 import { t as $t, useConfig } from '../lib/config';
@@ -112,7 +113,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
       <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
         {step !== 'done' ? <View style={st.top}>
           {step !== 'phone' && step !== 'dob' ? <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={$t('app.screens.PhoneFirst.back', 'Back')} hitSlop={8} style={[st.backB, { backgroundColor: c.surface2 }]}><Icon name="back" size={18} color={c.ink} /></Pressable> : <View style={st.backB} />}
-          <View style={st.dots} accessibilityLabel={`${at + 1} / ${steps.length}`}>{steps.map((k, i) => <View key={k} style={[st.dot, { backgroundColor: i <= at ? c.accent : c.line }]} />)}</View>
+          <View style={st.dots} accessibilityLabel={`${at + 1} / ${steps.length}`}>{steps.map((k, i) => <Ev key={k} motionKey="both.signin_progress_fill" kind="slide" when={i === at} trigger={at} style={{ flex: 1 }}><View style={[st.dot, { backgroundColor: i <= at ? c.accent : c.line }]} /></Ev>)}</View>
           <Text style={[st.small, { color: c.inkSoft, minWidth: 44, textAlign: 'right' }]}>{at + 1} {$t('app.screens.PhoneFirst.of', 'of')} {steps.length}</Text>
         </View> : null}
         <Fx on={titleM} kind="rise" trigger={step}><View style={{ gap: S.xs }}>
@@ -121,14 +122,14 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
           {HINT[step] ? <Text style={[st.sub, { color: c.inkSoft }]}>{HINT[step]}</Text> : null}
         </View></Fx>
         <Fx on={rise} kind="rise" trigger={step}><View style={{ gap: S.md }}>
-          {step === 'phone' ? <View style={st.phoneRow}><View style={[st.cc, { backgroundColor: c.surface2, borderColor: c.line }]}><Text style={[st.inputT, { color: c.ink }]}>+91</Text></View>
+          {step === 'phone' ? <View style={st.phoneRow}><Ev motionKey="both.signin_flag_wave" kind="wobble"><View style={[st.cc, { backgroundColor: c.surface2, borderColor: c.line }]}><Text style={[st.inputT, { color: c.ink }]}>+91</Text></View></Ev>
             <TextInput value={spaced(digits(phone))} onChangeText={t => setPhone(digits(t))} {...fp} keyboardType="number-pad" maxLength={11} placeholder="98765 43210" autoComplete="tel" textContentType="telephoneNumber"
               accessibilityLabel={$t('app.screens.PhoneFirst.t_phone', 'Your mobile number')} onSubmitEditing={sendCode} style={[field, { flex: 1 }]} /></View> : null}
           {step === 'code' ? boxes(code, onCode) : null}
-          {step === 'dob' ? <TextInput value={dob} onChangeText={t => setDob(maskBirth(t))} {...fp} keyboardType="number-pad" maxLength={10} placeholder="DD-MM-YYYY" accessibilityLabel={$t('app.screens.PhoneFirst.t_dob', 'Your date of birth')} onSubmitEditing={afterDob} style={field} /> : null}
+          {step === 'dob' ? <Ev motionKey="both.signin_date_wheel" kind="drop"><TextInput value={dob} onChangeText={t => setDob(maskBirth(t))} {...fp} keyboardType="number-pad" maxLength={10} placeholder="DD-MM-YYYY" accessibilityLabel={$t('app.screens.PhoneFirst.t_dob', 'Your date of birth')} onSubmitEditing={afterDob} style={field} /></Ev> : null}
           {step === 'name' ? <TextInput value={name} onChangeText={setName} {...fp} maxLength={60} autoComplete="name" placeholder={$t('app.screens.PhoneFirst.p_name', 'Your name')} accessibilityLabel={$t('app.screens.PhoneFirst.t_name', 'Your name')} onSubmitEditing={afterName} style={field} /> : null}
           {step === 'email' ? <TextInput value={email} onChangeText={setEmail} {...fp} autoCapitalize="none" keyboardType="email-address" autoComplete="email" maxLength={200} placeholder="you@example.com" accessibilityLabel={$t('app.screens.PhoneFirst.t_email', 'Your email')} onSubmitEditing={afterEmail} style={field} /> : null}
-          {step === 'id' ? <HandlePicker value={handle} onChange={setHandle} onState={setAvail} look={look} autoFocus /> : null}
+          {step === 'id' ? <Ev motionKey="both.signin_id_card_tilt" kind="fan"><HandlePicker value={handle} onChange={setHandle} onState={setAvail} look={look} autoFocus /></Ev> : null}
           {step === 'emailCode' ? boxes(emailCode, onEmailCode) : null}
           {err && step !== 'done' ? <Text accessibilityRole="alert" style={[st.small, { color: c.danger, marginTop: 6 }]}>{err}</Text> : null}
           {step === 'done' && me.current ? <ShareProfileCard name={me.current.name} handle={me.current.handle} onForward={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ShareToChat', params: { type: 'profile', id: me.current!.handle, title: me.current!.name } }] })} onDone={m => show(m)} /> : null}
@@ -155,7 +156,7 @@ const st = liveSheet(() => StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: S.md },
   backB: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   dots: { flex: 1, flexDirection: 'row', gap: 5 },
-  dot: { flex: 1, height: 4, borderRadius: 4 },
+  dot: { height: 4, borderRadius: 4 },
   h1: { fontSize: 28, lineHeight: 36, fontWeight: '800' },
   sub: { fontSize: 15, lineHeight: 22 },
   small: { fontSize: 13, lineHeight: 18 },
