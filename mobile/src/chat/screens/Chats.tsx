@@ -308,6 +308,7 @@ export function ConvRow({ c, first, onPress: open, marked, onLong: hold, picked,
 }
 
 function ChatRoomScreen({ navigation, route }: any) {
+  const sendingNow = useRef(false);   // owner 15 Dec (real phone): a second tap or Enter while the first send is on its way sent the message twice
   const s = useStyles(make_s, 'chat.Chats.s');
   const selfieOn = useConfig(x => (x.cfg.features as any).reactionSelfie === true);
   const frankOn = useConfig(x => (x.cfg.features as any).messageFranking === true);   // L1531 proven reports (OFF)   // L1284 Reaction Selfie (OFF)
@@ -465,7 +466,8 @@ function ChatRoomScreen({ navigation, route }: any) {
   });
   const closeOnce = () => { const v = onceView; setOnceView(null); if (v?.media.length) import('../sealMedia').then(x => x.forgetOpened(v.media)).catch(() => {}); };
   const sendCard = (text: string): Promise<any> => (sealed ? sendText(text) : chat.send(id, { text }));
-  const send = () => run(async () => {
+  const send = () => { if (sendingNow.current) return; sendingNow.current = true; return run(sendOnce).finally(() => { sendingNow.current = false; }); };
+  const sendOnce = async () => {
     if (slashOn && txt.trim().startsWith('/')) { const r = runSlash(txt, 'I'); if (!r) throw new Error('Unknown or incomplete command'); if (r.kind === 'poll') { await chat.send(id, { text: r.q, kind: 'poll', poll: { q: r.q, options: r.options } }); if (sealed) show('Poll sent · polls are not end-to-end encrypted'); } else await sendText(r.text, { sendAt: r.sendAt }); setTxt(''); return; }
     if (editing) { await chat.edit(id, editing.id, txt); setEditing(null); setTxt(''); return; }
     if (mode === 'poll') { const opts = pollO.split(',').map(x => x.trim()).filter(Boolean); if (!pollQ.trim() || opts.length < 2) throw new Error('A poll needs a question and 2+ options'); await chat.send(id, { text: pollQ, kind: 'poll', poll: { q: pollQ, options: opts } }); setPollQ(''); setMode('text'); return; }
@@ -475,7 +477,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     else if (mode === 'viewonce') await chat.send(id, { text: txt.trim(), replyTo: reply?.id, viewOnce: true, ...(peek === 'three' ? { viewLimit: 3 } : peek === 'hour' ? { viewForSec: 3600 } : {}) } as any);
     else await sendText(txt.trim(), { replyTo: reply?.id, sendAt: mode === 'later' ? Date.now() + 3600_000 : undefined });
     setTxt(''); setReply(null); if (mode !== 'text') { show(mode === 'later' ? 'Scheduled for 1 hour from now' : 'Sent as view-once'); setMode('text'); }
-  });
+  };
   /** L1284: answer one message with a selfie from the front camera: a photo reply the app shows round. */
   const sendSelfie = (to: string) => run(async () => {
     const list = await pickMany('camera', { allow: 'images', max: 1, front: true }); if (!list.length) return;
@@ -884,7 +886,7 @@ function Bubble({ run, mood, m, me, theme, name, onLong, onVote, onOpen, onRef, 
     : parseToken(msg.text) ? <><TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />{dateOf(msg.text) ? <AddToPlans msg={msg} {...dateOf(msg.text)!} /> : null}</>
     : !me && msg.kind === 'text' ? <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} /><MsgTranslate msgId={msg.id} text={msg.text} at={msg.at} /></View>
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
-  const tick = me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 11, fontWeight: '700', color: msg.status === 'read' ? (me ? '#BFE3FF' : '#2B8CFF') : (me ? 'rgba(255,255,255,.8)' : CC.inkSoft) }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Fx> : null;
+  const tick = me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><Text accessibilityLabel={`Message ${msg.status}`} style={{ fontSize: 12, fontWeight: '800', color: msg.status === 'read' ? (me ? '#5CE1E6' : '#2B8CFF') : (me ? 'rgba(255,255,255,.62)' : CC.inkSoft) }}>{msg.status === 'sent' ? '✓' : '✓✓'}</Text></Fx> : null;
   const inMeta = v2 ? <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: S.xs, marginTop: 2, marginBottom: msg.reactions.length ? 8 : 0 }}><Text style={{ fontSize: 10, color: me ? 'rgba(255,255,255,.9)' : skyC?.inkSoft ?? CC.inkSoft }}>{msg.pending ? $t('app.chat.screens.Chats.sending', 'Sending…') : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : clock(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{tick}</View> : null;
   const ownControls = hasOwnControls(msg, pressableWords(said)) || !!parseToken(said);
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
