@@ -1,4 +1,8 @@
 {
+  "proformaInvoice": {
+    "name": "Proforma invoice",
+    "line": "A PDF of what will be charged, for a payment that is started and not paid yet. It says it is not a tax invoice or a receipt."
+  },
   "uploadQualityEach": {
     "name": "Choose quality for each upload",
     "line": "People who turn on Ask each time in Settings pick 720p, HD or Original before each photo or video. Off: their usual choice is used."

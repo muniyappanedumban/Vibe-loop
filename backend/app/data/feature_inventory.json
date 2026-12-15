@@ -1,4 +1,11 @@
 {
+  "proformaInvoice": {
+    "name": "Proforma invoice",
+    "purpose": "People can open a proforma invoice for a payment they started and have not paid yet",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
   "uploadQualityEach": {
     "name": "Choose quality for each upload",
     "purpose": "People who turn on Ask each time pick 720p, HD or Original before each photo or video",

@@ -47,6 +47,28 @@ def render(d: dict, seller: dict, buyer: str) -> bytes:
     return buf.getvalue()
 
 
+def render_proforma(d: dict, seller: dict, buyer: str) -> bytes:
+    """What will be charged, before it is paid. Not a tax invoice and not proof of payment, and it says so."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet
+    from .pdf_fonts import ready, markup, BASE
+    st = getSampleStyleSheet(); body, head = st["BodyText"], st["Heading2"]; body.fontSize = 9
+    if ready(): body.fontName = BASE; head.fontName = BASE
+    P = lambda s: Paragraph(markup(str(s)), body)
+    top = Table([[P(f"<b>{seller.get('legalName') or ''}</b><br/>{seller.get('address') or ''}" + (f"<br/>GSTIN {seller['gstin']}" if seller.get("gstin") else "")),
+                  P(f"No. {d['id']}<br/>Date {_date(d['at'])}<br/>Pay by {_date(d['until'])}")]], colWidths=[300, 200])
+    rows = [["Item", "Amount"], [P(d["label"] + (f" (SAC {d['sac']})" if d.get("sac") else "")), _rs(d["amount"])]]
+    if d["tax"]: rows += [["Taxable value", _rs(d["taxable"])], [f"GST {d['rateBps'] / 100:g}% (included)", _rs(d["tax"])]]
+    rows += [["Total to pay", _rs(d["amount"])]]
+    t = Table(rows, colWidths=[350, 150]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
+    buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"Proforma invoice {d['id']}")
+    doc.build([Paragraph(markup("Proforma invoice" + (" (TEST: not a real payment)" if d["testMode"] else "")), head), top, Spacer(1, 10), P(f"For: {buyer}"), Spacer(1, 8), t, Spacer(1, 10),
+               P(f"Order {d['orderId']} · Not paid yet"), P("This is not a tax invoice and not a receipt. Those come after the payment is confirmed.")])
+    return buf.getvalue()
+
+
 def render_ad(d: dict) -> bytes:
     """An advertiser's monthly ad invoice (routes_ad_billing.inv_json full=True): seller and buyer as recorded when it was made."""
     from reportlab.lib.pagesizes import A4

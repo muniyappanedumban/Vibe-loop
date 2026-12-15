@@ -1,6 +1,6 @@
 import { noGreen } from '../theme/skylineTheme';
 import { SkyGlyph } from '../components/SkyGlyph';
-import { t as $t, useSwitch } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { ListSkeleton } from '../lib/motion';
 // EM-17-110/111/113 · My payments: history, the result after checkout (pending / paid / failed + retry) and receipt.
@@ -70,6 +70,8 @@ export function PaymentResult({ route, navigation }: any) {
     try { const r = await call<{ payUrl: string; testMode: boolean }>('POST', `/me/orders/${encodeURIComponent(id)}/retry`); tries.current = 0; Linking.openURL(r.payUrl); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
+  const proforma = useConfig(c => (c.cfg.features as any).proformaInvoice === true), receiptPdf = useConfig(c => (c.cfg.features as any).invoicePdf === true);
+  const openPdf = async () => { setBusy(true); try { await Linking.openURL((await call<{ url: string }>('POST', `/me/invoices/${encodeURIComponent(id)}/link`)).url); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
   if (err) return <Screen><Header title={$t("app.screens.Payments.payment", "Payment")} /><Card><Text style={[T.body, { color: C.danger }]} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title={$t("app.screens.Payments.try_again", "Try again")} onPress={load} style={{ marginTop: 8 }} /></Card></Screen>;
   if (!o) return <Screen><Header title={$t("app.screens.Payments.payment", "Payment")} /><ActivityIndicator style={{ marginTop: 30 }} accessibilityLabel={$t("app.screens.Payments.loading_payment", "Loading payment")} /></Screen>;
   const unsure = o.status === 'pending' && !o.canRetry && !!o.statusNote && Date.now() - o.at > 86_400_000;   // a day on, nothing is on its way that we know of
@@ -93,6 +95,8 @@ export function PaymentResult({ route, navigation }: any) {
       <View style={{ gap: 8, marginTop: 4 }}>
         {o.canRetry ? <Btn title={busy ? 'Opening…' : 'Open payment again'} disabled={busy} onPress={retry} /> : null}
         {o.status === 'pending' ? <Btn kind="ghost" title={rest ? $t("app.screens.Payments.please_wait", "Please wait…") : $t("app.screens.Payments.check_again", "Check again")} disabled={rest} onPress={check} /> : null}
+        {o.canRetry && proforma ? <Btn kind="ghost" title={$t("app.screens.Payments.proforma", "Proforma invoice (PDF)")} disabled={busy} onPress={openPdf} /> : null}
+        {o.receipt && receiptPdf ? <Btn kind="ghost" title={$t("app.screens.Payments.receipt_pdf", "Open as PDF")} disabled={busy} onPress={openPdf} /> : null}
         {(o.status === 'failed' || o.status === 'expired') && o.restartRoute ? <Btn title={$t("app.screens.Payments.try_again", "Try again")} onPress={() => navigation.navigate(o.restartRoute, o.restartParams ?? undefined)} /> : null}
       </View>
       {o.receipt ? <Slide motionKey="both.receipt" from="top"><Card style={{ marginTop: 12 }}>

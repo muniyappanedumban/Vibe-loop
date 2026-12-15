@@ -1,4 +1,6 @@
 {
+  "app.screens.Payments.proforma": "Proforma invoice (PDF)",
+  "app.screens.Payments.receipt_pdf": "Open as PDF",
   "app.screens.System.quality_each": "Ask each time",
   "app.screens.System.quality_each_sub": "Pick 720p, HD or Original for every photo or video",
   "app.components.AskQuality.title": "Quality for this upload",
