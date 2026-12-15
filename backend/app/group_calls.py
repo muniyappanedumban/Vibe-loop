@@ -124,7 +124,7 @@ def ring(db: Session, c: GroupCall, conv: M.Conv, u: M.User, others: list[str]) 
 
 
 def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
-    from .realtime import feature, publish, err, hub
+    from .realtime import feature, publish, err
     from .calls import ENDS, may_start
     if t not in ENDS and not (may_start(db, u, msg, "calls", "groupCalls") if t == "call.group.start" else feature(db, u, "groupCalls")):
         return err("disabled", "Group calls are switched off", t)

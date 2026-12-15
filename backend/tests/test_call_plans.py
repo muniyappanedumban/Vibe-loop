@@ -126,5 +126,5 @@ def test_a_weekly_call_gives_one_new_card_a_week_until_cancelled(client, riya, o
     tick(at + 60 * MIN); got = [x for x in cards() if x["startsAt"] != at]; assert [(x["startsAt"], x["repeat"], x["by"]) for x in got] == [(at + WEEK, "weekly", "usr_riya")] and got[0]["id"] != one["id"]
     tick(at + 61 * MIN); assert len([x for x in cards() if x["startsAt"] != at]) == 1
     tick(at + WEEK); tick(at + 3 * WEEK); assert [x["startsAt"] for x in cards() if x["startsAt"] > at + WEEK] == [at + 4 * WEEK]      # down for two weeks: one card
-    last = next(x for x in cards() if x["startsAt"] == at + 4 * WEEK); assert client.delete(f"/call-plans/{last['id']}", headers=riya).status_code == 200
+    last = next(x for x in cards() if x["startsAt"] == at + 4 * WEEK); gone = client.delete(f"/call-plans/{last['id']}", headers=riya); assert gone.status_code == 200
     tick(at + 4 * WEEK + 2 * 60 * MIN); assert not [x for x in cards() if x["startsAt"] > at + 4 * WEEK]

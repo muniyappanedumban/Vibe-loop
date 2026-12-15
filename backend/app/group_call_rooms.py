@@ -142,7 +142,7 @@ def lobby(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: 
 def lock(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """callAddPeople: nobody else comes in until the host unlocks it. Whoever is in the call stays, also after a lost connection."""
     from .call_parts import on
-    c = _call(db, cid, u, host=True)
+    _call(db, cid, u, host=True)
     if not on(db, u, "callAddPeople"): raise HTTPException(404, "Not found")
     d = state(db, cid); d["locked"] = b.get("on") is True; save(db, cid, d); db.commit(); return room(cid, u, db)
 

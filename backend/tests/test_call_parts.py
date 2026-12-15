@@ -78,11 +78,11 @@ def test_a_third_person_comes_into_the_call(client, riya, admin):
     with client.websocket_connect(f"/ws?token={tok(riya)}") as rws, client.websocket_connect(f"/ws?token={tok(a1)}") as ws, client.websocket_connect(f"/ws?token={tok(a4)}") as zws:
         for w in (rws, ws, zws): recv_until(w, "hello")
         _ring(rws, ws, "cp_add"); add = lambda who, i: client.post("/calls/cp_add/add", headers=who, json={"id": i})
-        ws.send_json({"type": "call.answer", "callId": "cp_add", "sdp": "a"}); recv_until(rws, "call.answer"); assert add(riya, "u4").status_code == 404
-        set_features(client, admin, callAddPeople=True); assert add(a4, "u4").status_code == 404 and add(riya, "u1").status_code == 400 and add(riya, "u2").status_code == 400      # not in the call; in it already; not a friend
+        ws.send_json({"type": "call.answer", "callId": "cp_add", "sdp": "a"}); recv_until(rws, "call.answer"); r0 = add(riya, "u4"); assert r0.status_code == 404
+        set_features(client, admin, callAddPeople=True); codes = [add(a4, "u4").status_code, add(riya, "u1").status_code, add(riya, "u2").status_code]; assert codes == [404, 400, 400]      # not in the call; in it already; not a friend
         r = add(riya, "u4"); assert r.status_code == 200, r.text
         g = r.json(); assert recv_until(ws, "call.grow")["callId"] == g["callId"] and recv_until(rws, "call.grow")["added"] and recv_until(zws, "call.group.ring")["callId"] == g["callId"]
-        assert add(riya, "u4").status_code == 404      # that call is over
+        r1 = add(riya, "u4"); assert r1.status_code == 404      # that call is over
         ws.send_json({"type": "call.group.join", "callId": g["callId"]}); assert {p["id"] for p in recv_until(ws, "call.group.state")["participants"]} == {"usr_riya", "u1"}
         base = f"/calls/group/{g['callId']}"; assert client.put(f"{base}/lock", headers=a1, json={"on": True}).status_code == 403 and client.put(f"{base}/lock", headers=riya, json={"on": True}).json()["locked"] is True
         zws.send_json({"type": "call.group.join", "callId": g["callId"]}); assert recv_until(zws, "error")["code"] == "locked"
