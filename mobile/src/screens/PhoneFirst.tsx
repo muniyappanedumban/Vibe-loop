@@ -3,7 +3,7 @@
 // A number that already has an account is signed in after the code. Nothing of the sign-up engine is replaced: the codes are auth_otp's, the account is /auth/register's.
 import React, { useEffect, useRef, useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
-import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, ScrollView, KeyboardAvoidingView, Platform, useWindowDimensions } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, R, S } from '../theme/tokens';
 import { useSkyline } from '../theme/skylineHooks';
@@ -17,6 +17,8 @@ import { phoneFirstStart, phoneFirstVerify, registerPhoneFirst, verifySignup, re
 import { goHomeAfterLogin } from '../lib/afterLogin';
 import { HandlePicker, HandleState, bareHandle, handleFormOk } from '../components/HandlePicker';
 import { ShareProfileCard } from '../components/ShareProfileCard';
+import { QrSignIn } from '../components/QrSignIn';
+import { isDesk } from '../lib/webDesk';
 
 type Step = 'phone' | 'code' | 'dob' | 'name' | 'email' | 'id' | 'emailCode' | 'done';
 const digits = (v: string) => v.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '').slice(0, 10);
@@ -28,6 +30,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   const c = sky?.c ?? { bg: C.bg, surface: C.surface, surface2: C.bg, ink: C.ink, inkSoft: C.inkSoft, line: C.line, accent: C.violet, onAccent: '#fff', gradient: [C.violet, C.pink] as const, danger: C.warn };
   const look = { ink: c.ink, inkSoft: c.inkSoft, line: c.line, surface2: c.surface2, accent: c.accent, danger: c.danger };
   const rise = useMotion('both.signin_fields_rise'), titleM = useMotion('both.signin_title_rise'), press = useMotion('both.signin_button_press'), floats = useMotion('both.signin_floats');
+  const { width } = useWindowDimensions(); const qrOn = useConfig(x => (x.cfg.features as any).qrPair === true); const wide = isDesk(Platform.OS, width, true);
   const [step, setStep] = useState<Step>('phone'); const [phone, setPhone] = useState(''); const [code, setCode] = useState(''); const [dob, setDob] = useState(''); const [name, setName] = useState('');
   const [email, setEmail] = useState(''); const [handle, setHandle] = useState(''); const [avail, setAvail] = useState<HandleState>(null); const [emailCode, setEmailCode] = useState('');
   const [proof, setProof] = useState<string | null>(null); const [emailRequired, setEmailRequired] = useState(true);
@@ -108,9 +111,13 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
   return (
     <KeyboardAvoidingView style={[st.fill, { backgroundColor: c.bg }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {sky?.glass ? <SkyGlassGround glass={sky.glass} base={c.bg} drift={floats} /> : null}
-      <ScrollView contentContainerStyle={st.body} keyboardShouldPersistTaps="handled">
-        {step !== 'done' ? <View style={st.top}>
-          {step !== 'phone' && step !== 'dob' ? <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={$t('app.screens.PhoneFirst.back', 'Back')} hitSlop={8} style={[st.backB, { backgroundColor: c.surface2 }]}><Icon name="back" size={18} color={c.ink} /></Pressable> : <View style={st.backB} />}
+      <ScrollView contentContainerStyle={[st.body, wide && st.wide]} keyboardShouldPersistTaps="handled">
+        {/* owner 15 Dec: on a computer the QR code comes first, beside the mobile number; phones never change */}
+        {wide && qrOn && step === 'phone' ? <View style={{ width: 380 }}><QrSignIn title={$t('app.screens.PhoneFirst.qr_title', 'Sign in with your phone')}
+          onIn={r => { if (r.mfaTicket) navigation.replace('SignIn', { other: true, handoff: { mfaTicket: r.mfaTicket, pin: r.method === 'pin' } }); else goHomeAfterLogin(navigation, r); }} /></View> : null}
+        <View style={[{ gap: S.lg }, wide && { width: 420 }]}>
+        {step !== 'done' && step !== 'phone' ? /* the first page is for sign-in too, so no step count there */ <View style={st.top}>
+          {step !== 'dob' ? <Pressable onPress={back} accessibilityRole="button" accessibilityLabel={$t('app.screens.PhoneFirst.back', 'Back')} hitSlop={8} style={[st.backB, { backgroundColor: c.surface2 }]}><Icon name="back" size={18} color={c.ink} /></Pressable> : <View style={st.backB} />}
           <View style={st.dots} accessibilityLabel={`${at + 1} / ${steps.length}`}>{steps.map((k, i) => <View key={k} style={[st.dot, { backgroundColor: i <= at ? c.accent : c.line }]} />)}</View>
           <Text style={[st.small, { color: c.inkSoft, minWidth: 44, textAlign: 'right' }]}>{at + 1} {$t('app.screens.PhoneFirst.of', 'of')} {steps.length}</Text>
         </View> : null}
@@ -141,6 +148,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
         {step === 'done' && me.current?.addEmail ? <Pressable onPress={() => navigation.reset({ index: 1, routes: [{ name: 'Main' }, { name: 'ChangeEmail' }] })} accessibilityRole="button" style={st.link}>
           <Text style={[st.small, { color: c.accent, fontWeight: '700', textAlign: 'center' }]}>{$t('app.screens.PhoneFirst.add_email', 'Add an email now, so you can get back in if you lose your number')}</Text></Pressable> : null}
         {step === 'phone' ? <Pressable onPress={() => navigation.replace('SignIn', { other: true })} accessibilityRole="button" style={st.link}><Text style={[st.small, { color: c.accent, fontWeight: '700' }]}>{$t('app.screens.PhoneFirst.other', 'Use email, @ID or a passkey instead')}</Text></Pressable> : null}
+        </View>
       </ScrollView>
       {toast}
     </KeyboardAvoidingView>
@@ -150,6 +158,7 @@ export default function PhoneFirst({ navigation }: { navigation: any }) {
 const st = liveSheet(() => StyleSheet.create({
   fill: { flex: 1 },
   body: { flexGrow: 1, padding: S.xl, paddingTop: S.xl * 2, gap: S.lg, maxWidth: 520, width: '100%', alignSelf: 'center' },
+  wide: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: S.xl * 2, maxWidth: 1080 },
   top: { flexDirection: 'row', alignItems: 'center', gap: S.md },
   backB: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   dots: { flex: 1, flexDirection: 'row', gap: 5 },

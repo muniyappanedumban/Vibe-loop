@@ -1,3 +1,4 @@
+import { clockTime, date } from '../lib/locale';
 import { Fx } from '../lib/motion';
 import { usePageMotion } from '../lib/pageMotion';
 import { useSimple } from '../lib/simple';
@@ -281,7 +282,7 @@ export function CSegmented<K extends string>({ options, value, onChange, style }
     </View>
   );
 }
-export const when = (t: number) => { const d = new Date(t); const now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
+export const when = (t: number) => (date(t) === date(Date.now()) ? clockTime(t) : date(t, { day: 'numeric', month: 'short' }));
 const makeS = () => StyleSheet.create({
   topCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: CC.surface, borderRadius: 28, paddingHorizontal: 10, paddingVertical: 8, borderWidth: 1, borderColor: CC.line, shadowColor: '#0C1E28', shadowOpacity: 0.05, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 },
   lone: { paddingVertical: 5 },
