@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import models as M
+from . import models as M, plain_names
 from .db import get_db
 from .kvutil import kv_lock, kv_put
 from .ratelimit import client_ip, enforce_write
@@ -50,6 +50,19 @@ def take_me(text: str, on=None) -> dict | None:
         q = (m.group(1) or m.group(2)).strip(" \"'“”"); return {"label": f"Search “{q}”", "route": "Search", "params": {"q": q}, "say": f"Search LoopVib for “{q}”?"}
     if (m := GOTO.match(text)) and (hit := NAV.get((m.group(1) or m.group(2)).strip().lower())) and (len(hit) < 3 or (on is not None and on(hit[2]))):
         return {"label": f"Open {hit[1]}", "route": hit[0], **({"params": dict(hit[3])} if len(hit) > 3 else {}), "say": f"Open {hit[1]}?"}
+    return None
+
+# LoopVib names (owner 16 Dec, ownNames OFF): the page behind each name. Words the admin changed count too (plain_names.own). A name for a button, not a page, has no row.
+OWN_PAGE = {"home": ("Home", {}), "watch": ("Motion", {}), "my24": ("Home", {}), "keepsakes": ("Highlights", {}), "supporters": ("Profile", {}), "picks": ("Profile", {}), "together": ("Profile", {}),
+            "find": ("Explore", {}), "talks": ("Chats", {}), "moods": ("Vibes", {}), "hellos": ("Chats", {}), "make": ("Create", {})}
+_bare = lambda w: re.sub(r"^(?:my|the)\s", "", " ".join(w.split()).lower()).strip(" .!?")      # GOTO takes a leading "my" off, so "my 24" comes as "24"
+
+def take_me_own(text: str, words: dict) -> dict | None:
+    if not (m := GOTO.match(_flat(text).rstrip(" .!?"))): return None
+    asked = _bare(m.group(1) or m.group(2))
+    for i, w in words.items():
+        if i in OWN_PAGE and _bare(w) == asked:
+            route, params = OWN_PAGE[i]; return {"label": f"Open {w}", "route": route, **({"params": params} if params else {}), "say": f"Open {w}?"}
     return None
 
 STOP = re.compile(r"\b(stop (?:all|everything)|pause (?:all|everything)|stop all automations)\b", re.I)
@@ -211,7 +224,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         reply["intent"] = "sound"; parts.append(ask["say"]); reply["actions"].append({"label": ask["label"], "sound": ask["sound"]})
     elif (ask := media_player.raji_ask(db, u, _flat(text))):
         reply["intent"] = "player"; parts.append(ask["say"]); reply["actions"].append({"label": ask["label"], "player": ask["player"]})
-    elif (nav := take_me(text, lambda k: feature(db, u, k) is True)):
+    elif (nav := take_me(text, lambda k: feature(db, u, k) is True) or (take_me_own(text, plain_names.own(db)["words"]) if feature(db, u, "ownNames") is True and feature(db, u, "skyline") is True else None)):
         reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({k: nav[k] for k in ("label", "route", "params") if k in nav})
     elif s["switches"].get("phone") and feature(db, u, "rjiPhone") is True and (it := rji_phone.parse(text, rji_phone.config(db))):
         reply["intent"] = "phone"; reply["phone"] = it; parts.append(it["say"])

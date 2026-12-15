@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { changed, choose, placesOf, preview, reasonOk, type PlaceItem } from '../src/simplePlaces.ts';
+import { changed, choose, ownChanged, ownProblem, placesOf, preview, reasonOk, type PlaceItem } from '../src/simplePlaces.ts';
 
 const it = (id: string, place: PlaceItem['place'], on = true): PlaceItem => ({ id, name: id.toUpperCase(), route: id, needs: on ? null : id, place, on });
 const items = [it('a', 'tools'), it('b', 'home'), it('c', 'tools', false), it('d', 'hidden')];
@@ -17,4 +17,8 @@ test('the preview leaves out an item whose switch is off and an item not listed'
 });
 test('a reason is 5 to 300 characters', () => {
   assert.equal(reasonOk('  ok  '), false); assert.equal(reasonOk(null), false); assert.equal(reasonOk('simple home'), true); assert.equal(reasonOk('x'.repeat(301)), false);
+});
+test('LoopVib names: only real changes, and no two places in one bar with one name', () => {
+  assert.deepEqual(ownChanged({ watch: 'Watch', make: 'Make' }, { watch: 'Watch ', make: 'Create' }), ['make']);
+  assert.equal(ownProblem({ home: 'Home', watch: 'Watch', make: '' }), null); assert.match(ownProblem({ home: 'Home', watch: 'home' })!, /same name/);
 });

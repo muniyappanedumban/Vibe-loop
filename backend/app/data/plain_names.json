@@ -154,5 +154,121 @@
     "Hood",
     "Squads",
     "Squad"
+  ],
+  "own": [
+    {
+      "id": "home",
+      "plain": "Home",
+      "name": "Home",
+      "from": []
+    },
+    {
+      "id": "watch",
+      "plain": "Videos",
+      "name": "Watch",
+      "from": [
+        "Flicks"
+      ]
+    },
+    {
+      "id": "my24",
+      "plain": "Stories",
+      "name": "My 24",
+      "from": [
+        "Blinks"
+      ]
+    },
+    {
+      "id": "keepsakes",
+      "plain": "Pinned",
+      "name": "Keepsakes",
+      "from": [
+        "Glints"
+      ]
+    },
+    {
+      "id": "line",
+      "plain": "Not there yet",
+      "name": "Today’s line",
+      "from": []
+    },
+    {
+      "id": "cheer",
+      "plain": "Cheers",
+      "name": "Cheer",
+      "from": [
+        "Glows"
+      ]
+    },
+    {
+      "id": "passOn",
+      "plain": "Repost",
+      "name": "Pass on",
+      "from": [
+        "Repost"
+      ]
+    },
+    {
+      "id": "together",
+      "plain": "Tagged",
+      "name": "Together",
+      "from": [
+        "Tagged"
+      ]
+    },
+    {
+      "id": "supporters",
+      "plain": "Followers",
+      "name": "Supporters",
+      "from": [
+        "Followers",
+        "Fans"
+      ]
+    },
+    {
+      "id": "picks",
+      "plain": "Following",
+      "name": "My picks",
+      "from": [
+        "Circle"
+      ]
+    },
+    {
+      "id": "find",
+      "plain": "Find",
+      "name": "Find",
+      "from": [
+        "Drift",
+        "Roam"
+      ]
+    },
+    {
+      "id": "talks",
+      "plain": "Chats",
+      "name": "Talks",
+      "from": [
+        "Chats"
+      ]
+    },
+    {
+      "id": "moods",
+      "plain": "Moods",
+      "name": "Moods",
+      "from": []
+    },
+    {
+      "id": "hellos",
+      "plain": "Requests",
+      "name": "Hellos",
+      "from": [
+        "Message requests"
+      ]
+    },
+    {
+      "id": "make",
+      "plain": "Create",
+      "name": "Make",
+      "from": []
+    }
   ]
 }

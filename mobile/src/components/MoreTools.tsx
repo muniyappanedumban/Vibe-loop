@@ -6,9 +6,12 @@ import { T } from '../theme/tokens';
 import { Card, ToggleRow } from './UI';
 import { t as $t, useConfig } from '../lib/config';
 import { useStore } from '../store/useStore';
+import { OwnLookCard } from './OwnLook';
 import { setMoreTools } from '../lib/simple';
 
-export function MoreTools() {
+/** LoopVib names and places (ownNames) shares this spot, so the card is in every settings page. */
+export function MoreTools() { return <><OwnLookCard /><MoreToolsCard /></>; }
+function MoreToolsCard() {
   const on = useConfig(s => (s.cfg.features as any)?.simpleMode === true); const more = useStore(s => (s.settings as any)?.moreTools === true);
   if (!on) return null;
   return <Card style={{ marginBottom: 12 }}>

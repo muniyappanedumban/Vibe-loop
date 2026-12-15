@@ -251,6 +251,17 @@ def test_take_me_there_is_a_link_by_rule_and_sos_still_comes_first(client, riya,
     r = client.post("/rji/chat", headers=riya, json={"text": "show my earnings"}).json()["reply"]; assert r["actions"][0]["route"] == "Earnings"
 
 
+def test_loopvib_names_open_the_same_pages_while_their_switch_is_on(client, riya, on, no_model):
+    from app import plain_names
+    from app.rji_chat import OWN_PAGE, take_me_own
+    W = {i: x["name"] for i, x in plain_names.OWN.items()}; assert set(OWN_PAGE) <= set(W)
+    assert [take_me_own(t, W)["route"] for t in ("open Talks", "open my 24", "show me my picks", "go to hellos", "take me to find", "open Watch!")] == ["Chats", "Home", "Profile", "Chats", "Explore", "Motion"]
+    assert take_me_own("open cheer", W) is None and take_me_own("talks", W) is None and take_me_own("open baatein", {**W, "talks": "Baatein"})["label"] == "Open Baatein"
+    on(); ask = lambda: client.post("/rji/chat", headers=riya, json={"text": "open talks"}).json()["reply"]      # noqa: E731
+    assert not any(x.get("route") == "Chats" for x in ask()["actions"])      # ownNames OFF
+    on("ownNames", "skyline"); assert ask()["actions"][0]["route"] == "Chats"
+
+
 def test_conversations_search_pin_rename_archive(client, riya, on, no_model):
     on()
     a = client.post("/rji/chat", headers=riya, json={"text": "remember the tailor is near the temple"}).json()["conversationId"]

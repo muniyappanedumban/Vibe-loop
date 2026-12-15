@@ -3006,5 +3006,9 @@
   "storyAddYours": {
     "name": "Add yours",
     "line": "A story can ask others to add theirs. All answers are on one page. Only adults can start one, and staff can end one. Needs story chains."
+  },
+  "ownNames": {
+    "name": "LoopVib names and places",
+    "line": "Our own names and layout for Home, Watch, Find and Talks, with one floating bar. Each person can go back to the plain look."
   }
 }
