@@ -8,7 +8,7 @@ import { onEvent } from '../lib/realtime';
 import { liveSheet } from '../theme/liveSheet';
 import { addHeard, lineOf, view, type Heard, type RajiCallState, type Summary } from '../lib/rajiCall';
 
-export function RajiCallLayer({ callId, live, lang = 'en-IN', top = 60 }: { callId: string | null; live: boolean; lang?: string; top?: number }) {
+export function RajiCallLayer({ callId, live, lang = 'en-IN', top = 124 }: { callId: string | null; live: boolean; lang?: string; top?: number }) {
   const me = useSession(x => x.activeId) ?? '';
   const a = useSwitch('raji01'), b = useSwitch('rji'), c = useSwitch('rjiOnCall'), tr = useSwitch('rjiCallTranslate'), sm = useSwitch('rjiCallSummary');
   const shown = a && b && c && live && !!callId;

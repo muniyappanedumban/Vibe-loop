@@ -2770,5 +2770,9 @@
   "partyRaji": {
     "name": "RAJI in a party",
     "line": "A RAJI button on the party page to ask about the video, sum up the chat, or get help."
+  },
+  "voiceSearch": {
+    "name": "Search by speaking",
+    "line": "Hold the microphone in search and say what you look for. The phone makes the words."
   }
 }
