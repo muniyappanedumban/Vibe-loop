@@ -251,6 +251,8 @@ startParity(navRef as any);
 import('./src/lib/telemetry').then(m => m.startTelemetry()).catch(() => {});   // #381 aggregate telemetry: version, crash-free, module switches
 startGroupCalls(navRef as any);
 import('./src/lib/push').then(m => m.startPushAuto(navRef as any)).catch(() => {});   // push: auto re-register + tap-to-open
+// RAJI all day (rjiVoice247 + the person's voice247, both OFF): start or stop the "Hello RAJI" listener once signed in; quiet on failure.
+setTimeout(() => { Promise.all([import('./src/lib/rjiAlways'), import('./src/screens/RjiAi')]).then(([a, r]) => a.syncAlways(r.alwaysText(navRef as any))).catch(() => {}); }, 15_000);
 const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, gate(k, Comp)]));
 
 /** Web /app/?s=<Tab>: the tab navigators remount when config arrives (key = tab list), which dropped a deep-linked tab back to the first one. */

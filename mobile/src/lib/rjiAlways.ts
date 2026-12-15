@@ -8,7 +8,7 @@ const os = () => { try { return require('react-native').Platform.OS as string; }
 export type AlwaysState = 'off' | 'listening' | 'unavailable';
 export const WAKE = ['hello raji', 'hey raji', '[unk]'];
 const CHANNEL = 'raji-listening';
-let running = false; let vosk: any = null;
+let running = false; let vosk: any = null; let subs: any[] = [];
 
 /** May "always listening" run on this phone? All must hold: admin switch, person's switch, Android, a model on the phone, battery ok. */
 export function canRun(o: { admin: boolean; mine: boolean; os?: string; modelDir?: string | null; battery?: number | null }): boolean {
@@ -18,23 +18,69 @@ export function canRun(o: { admin: boolean; mine: boolean; os?: string; modelDir
 /** Is a heard phrase the wake word? Vosk returns lower-case text. */
 export const isWake = (said: string) => /\b(hello|hey)\s+raji\b/i.test(said || '');
 
+export type WakeModel = { version: string; files: { path: string; url: string; sha256: string }[] };
+
+/** Fetch the admin's wake-word files quietly: Wi-Fi only, while charging, each file kept only if its SHA-256 matches. Returns the folder or null. */
+export async function ensureModel(m: WakeModel | null | undefined): Promise<string | null> {
+  if (!m?.version || !m.files?.length || m.files.some(f => f.path.split('/').includes('..'))) return null;
+  try {
+    const { File, Directory, Paths } = require('expo-file-system'); const NetInfo = require('@react-native-community/netinfo').default;
+    const Battery = require('expo-battery'); const { sha256Hex } = require('./sha256Bytes');
+    const root = new Directory(Paths.document, 'raji-wake', m.version.replace(/[^A-Za-z0-9._-]/g, '_'));
+    const done = new File(root, '.ok');
+    if (done.exists) return root.uri.replace(/^file:\/\//, '');
+    const net = await NetInfo.fetch(); const st = await Battery.getBatteryStateAsync();
+    if (net.type !== 'wifi' || (st !== Battery.BatteryState.CHARGING && st !== Battery.BatteryState.FULL)) return null;    // try again later, quietly
+    for (const f of m.files) {
+      const parts = f.path.split('/'); const d = parts.length > 1 ? new Directory(root, ...parts.slice(0, -1)) : root;
+      if (!d.exists) d.create({ intermediates: true, idempotent: true });
+      const out = new File(d, parts[parts.length - 1]); if (out.exists) out.delete();
+      await File.downloadFileAsync(f.url, out, { idempotent: true });
+      const bytes: Uint8Array = await out.bytes(); const sub = (globalThis as any).crypto?.subtle;
+      const hex = sub ? Array.from(new Uint8Array(await sub.digest('SHA-256', bytes)), (b: number) => b.toString(16).padStart(2, '0')).join('') : sha256Hex(bytes);
+      if (hex !== f.sha256.toLowerCase()) { try { root.delete(); } catch {} return null; }
+    }
+    done.create(); done.write(m.version);
+    const top = new Directory(Paths.document, 'raji-wake'); for (const old of top.list()) if (old instanceof Directory && old.uri !== root.uri) { try { old.delete(); } catch {} }
+    return root.uri.replace(/^file:\/\//, '');
+  } catch { return null; }
+}
+
 export async function startAlways(o: { modelDir: string; title: string; body: string; stop: string; onWake: () => void }): Promise<AlwaysState> {
   if (running) return 'listening';
   let notifee: any, V: any;
-  try { notifee = require('@notifee/react-native').default; V = require('react-native-vosk').default; } catch { return 'unavailable'; }
+  try { notifee = require('@notifee/react-native').default; V = require('react-native-vosk'); } catch { return 'unavailable'; }
   try {
     await notifee.createChannel({ id: CHANNEL, name: o.title, importance: 2 });
     notifee.registerForegroundService(() => new Promise<void>(() => {}));   // lives until stopAlways()
     await notifee.displayNotification({ id: CHANNEL, title: o.title, body: o.body,
       android: { channelId: CHANNEL, asForegroundService: true, ongoing: true, foregroundServiceTypes: [128 /* microphone */], actions: [{ title: o.stop, pressAction: { id: 'raji-stop' } }] } });
-    vosk = new V(); await vosk.loadModel(o.modelDir);
-    vosk.onResult((r: any) => { if (isWake(typeof r === 'string' ? r : r?.text)) o.onWake(); });
-    await vosk.start({ grammar: WAKE }); running = true; return 'listening';
+    notifee.onForegroundEvent((e: any) => { if (e?.detail?.pressAction?.id === 'raji-stop') stopAlways(); });
+    vosk = V; await V.loadModel(o.modelDir);
+    subs = [V.onResult((r: any) => { if (isWake(typeof r === 'string' ? r : r?.text)) o.onWake(); })];
+    try { const B = require('expo-battery'); subs.push(B.addBatteryLevelListener(({ batteryLevel }: any) => { if (batteryLevel < 0.2) stopAlways(); })); } catch {}   // stops on low battery
+    await V.start({ grammar: WAKE }); running = true; return 'listening';
   } catch { await stopAlways(); return 'unavailable'; }
 }
 
 export async function stopAlways(): Promise<void> {
   running = false;
+  for (const x of subs) { try { x?.remove?.(); } catch {} } subs = [];
   try { vosk?.stop?.(); vosk?.unload?.(); } catch {} vosk = null;
   try { const n = require('@notifee/react-native').default; await n.stopForegroundService(); await n.cancelNotification(CHANNEL); } catch {}
+}
+
+/** Is it running right now? (for the settings screen and the listening sign) */
+export const isRunning = () => running;
+
+/** Bring the listener in line with the switches: admin + person ON and the files on the phone → start; otherwise stop. Quiet on failure. */
+export async function syncAlways(t: { title: string; body: string; stop: string; onWake: () => void }): Promise<AlwaysState> {
+  try {
+    const { call } = require('./api'); const Battery = require('expo-battery');
+    const cap = await call('GET', '/rji/voice/capabilities'); const a = cap?.always ?? {};
+    if (!(a.admin === true && a.mine === true)) { await stopAlways(); return 'off'; }
+    const modelDir = await ensureModel(a.model); const battery = await Battery.getBatteryLevelAsync().catch(() => null);
+    if (!canRun({ admin: a.admin, mine: a.mine, modelDir, battery })) { await stopAlways(); return 'unavailable'; }
+    return await startAlways({ modelDir: modelDir!, ...t });
+  } catch { await stopAlways(); return 'off'; }
 }
