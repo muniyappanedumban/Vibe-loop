@@ -963,6 +963,10 @@
 "name": "Idea board",
 "line": "People can suggest features and vote on them, and staff reply with what will happen to each idea."
 },
+"partyPlan": {
+"name": "Watch together by plan",
+"line": "Watch together needs a plan that includes it. While off, it stays free for everyone who has it."
+},
 "inAppPlayer": {
 "name": "Built-in media player",
 "line": "Media in a person's library opens in LoopVib's own player with play, pause and skip 10 seconds."
