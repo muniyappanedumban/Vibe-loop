@@ -10945,5 +10945,6 @@
   "app.chat.screens.Chats.you": "You",
   "app.chat.WebDesk.back": "Back",
   "app.chat.WebDesk.glow": "Glow",
-  "app.chat.WebDesk.hush": "Hush"
+  "app.chat.WebDesk.hush": "Hush",
+  "app.chat.screens.Chats.reconnecting": "Reconnecting…"
 }
