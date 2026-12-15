@@ -116,7 +116,7 @@ def undo(db: Session, uid: str, case: str) -> bool:
         row = dict(r["row"])
         if any((p := db.get(M.User, w)) is None or (p.settings or {}).get("deletedAt") for w in key.split(":")[2:]): continue
         if db.get(C, tuple(row[c.name] for c in t.primary_key)) is not None: continue
-        if r["t"] == "statuses": row["at"] += away
+        if r["t"] == "statuses" and row["at"] > it["at"] - 3 * DAY: row["at"] += away      # one that ended long ago and was kept goes back to its own day
         try:
             with db.begin_nested(): db.add(C(**{m.get_property_by_column(t.c[k]).key: _val(t.c[k], v) for k, v in row.items() if k in t.c})); db.flush()
             done = True

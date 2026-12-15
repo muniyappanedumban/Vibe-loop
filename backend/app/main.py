@@ -1481,6 +1481,7 @@ from . import vibe_trace; app.include_router(vibe_trace.router)  # R167-07 (feat
 from . import vibe_capsule_place; app.include_router(vibe_capsule_place.router)  # R167-08 place capsules (features.vibeCapsulePlace, OFF); before vibe_capsule: /vibe-capsules/place
 from . import vibe_capsule; app.include_router(vibe_capsule.router)  # R167-08 (features.vibeCapsule, OFF)
 from . import vibe_echo; app.include_router(vibe_echo.router)  # R167-09 (features.vibeEcho, OFF)
+from . import mood_archive; app.include_router(mood_archive.router)  # old Moods, the person's own only (features.moodArchive, OFF)
 from . import vibe_archive; app.include_router(vibe_archive.router)  # R167-10 (features.vibeArchive, OFF)
 from . import vibe_flow; app.include_router(vibe_flow.router)  # R167-15 (features.vibeFlow, OFF)
 from . import vibe_stage; app.include_router(vibe_stage.router)  # R167-16 (features.vibeStage, OFF)

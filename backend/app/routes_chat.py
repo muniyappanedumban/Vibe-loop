@@ -1299,7 +1299,8 @@ def purge_moods(db: Session) -> int:
     """Delete Moods older than the longest allowed lifetime (72 h). Run hourly by the purge loop."""
     from sqlalchemy import delete
     from .moods import one_by_one, remove
-    old = M.Status.at < M.now_ms() - MOOD_MAX_HOURS * 3600_000; n = 0
+    from .mood_archive import kept_ids
+    old = (M.Status.at < M.now_ms() - MOOD_MAX_HOURS * 3600_000) & M.Status.id.not_in(kept_ids()); n = 0      # a Mood its owner keeps stays, for them alone
     for sid in list(db.scalars(select(M.Status.id).where(old, one_by_one()))):      # with a file, or reported: one by one; one that fails doesn't keep the others
         try:
             if s := db.get(M.Status, sid): remove(db, s); db.commit(); n += 1
@@ -1386,7 +1387,8 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
     s = M.Status(id=b.id or M.nid("st"), user_id=u.id, kind=b.kind, text=(b.text or "").strip(), moji=b.moji, bg=b.bg, audience=b.audience, media=media,
                  audience_ids=aud_ids, hide_ids=hide_ids); db.add(s)
     from .moments import set_mood_hours
-    ttl = mood_ttl(db, u); set_mood_hours(db, s.id, moods.hours_for(u, b.hours, ttl), ttl); db.commit()
+    ttl = mood_ttl(db, u); set_mood_hours(db, s.id, moods.hours_for(u, b.hours, ttl), ttl)
+    from .mood_archive import keep; keep(db, u, s); db.commit()
     return status_json(db, s, u)
 
 @router.get("/status")

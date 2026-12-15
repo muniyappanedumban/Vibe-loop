@@ -157,7 +157,7 @@ class Viewer:
         if mode: return x.get(mode)
         return x["glow"] if len(x) == 2 and x["glow"] == x["hush"] else None      # which section isn't known: only what holds in both
 
-USER_OFF = {"vibeId", "vibeConstellation", "vibeTrace", "vibeCapsule", "vibeEcho", "vibeArchive", "vibeFlow", "vibeStage", "vibeCapsulePlace"}      # R167 (owner 5 Dec): every innovation module can be switched off by the person, unless the admin's rule says userOff false
+USER_OFF = {"vibeId", "vibeConstellation", "vibeTrace", "vibeCapsule", "vibeEcho", "vibeArchive", "vibeFlow", "vibeStage", "vibeCapsulePlace", "moodArchive"}      # R167 (owner 5 Dec): every innovation module can be switched off by the person, unless the admin's rule says userOff false
 # Admin switch audit (vibeloop7, .coord/ADMIN_SWITCH_GAPS_vibeloop7.md): Glow switches the code reads but META had no owner for.
 # Each stays at its BASE default (setdefault: never changes a released ON, unset ones start OFF), the app keeps reading `=== true`.
 GLOW7 = ("algorithmGuide audienceGrowth audioPosts autoEdits blinkChains blinkChoose canvasPosts captionExport captionGuide competitions creatorAnalytics "
@@ -218,6 +218,8 @@ BASE["features"].setdefault("postReactionSelfie", False); META.setdefault("postR
 BASE["features"].setdefault("callVideoUpgrade", False); META.setdefault("callVideoUpgrade", ("hush", "vibeloop7", "normal", ["calls", "callsV2"]))
 # L184 (register): share a Mood into a chat, and insights on my Moods. Both OFF until approved.
 BASE["features"].setdefault("sharedMoods", False); META.setdefault("sharedMoods", ("hush", "vibeloop7", "normal", ["statuses"]))
+# Owner, 16 Dec: a person keeps their own ended Moods in their Archive (mood_archive.py). OFF, and then off for each person until they turn it on.
+BASE["features"].setdefault("moodArchive", False); META.setdefault("moodArchive", ("hush", "vibeloop7", "normal", ["vibeArchive", "statuses"]))
 BASE["features"].setdefault("moodInsights", False); META.setdefault("moodInsights", ("hush", "vibeloop7", "normal", ["statuses"]))
 # R187 / owner order (7 Dec): the modern Hush chat list (appLayoutV2 section 1). OFF: the classic list stays.
 BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2", ("both", "vibeloop7", "normal", []))   # Hush tabs now; the Glow feed and Flicks come next on the same switch

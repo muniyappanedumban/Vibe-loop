@@ -2778,5 +2778,9 @@
   "filmSongs": {
     "name": "Indian film songs",
     "line": "Film songs under a music company's licence. Only songs with an approved licence in date are shown."
+  },
+  "moodArchive": {
+    "name": "Private archive of old Moods",
+    "line": "People who turn it on keep their own Moods after they end. Only they can open them."
   }
 }
