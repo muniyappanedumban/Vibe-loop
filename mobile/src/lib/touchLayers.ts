@@ -70,3 +70,6 @@ export const reordered = <X,>(xs: X[], from: number, to: number): X[] => { const
 const KEEP = ['kind', 'value', 'x', 'y', 'scale', 'rot', 'size', 'color', 'outline', 'align', 'opacity', 'flipX', 'flipY'] as const;
 export const toLayers = (list: { kind: string; value: string }[]): Record<string, unknown>[] => list.filter(l => !isHint(l) && (l.kind === 'text' ? l.value.trim() : true))
   .map(l => Object.fromEntries(KEEP.filter(k => (l as any)[k] != null).map(k => [k, (l as any)[k]])));
+
+/** CALLS_15DEC #24: where an item lands in a row after it is dragged dx pixels; step = one item's width plus the gap. */
+export const slotAfterDrag = (from: number, dx: number, step: number, count: number): number => Math.max(0, Math.min(count - 1, from + Math.round(dx / Math.max(1, step))));

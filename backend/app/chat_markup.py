@@ -91,6 +91,8 @@ def markup(b: MarkupIn, u: M.User = Depends(write_limit("trust_write")), db: Ses
 
 # ---------- CALLS_15DEC #13: trim a video before sending it in a chat (features.chatVideoTrim, OFF) ----------
 BASE["features"].setdefault("chatVideoTrim", False)
+BASE["features"].setdefault("trayDrag", False)          # CALLS_15DEC #24: hold and drag a photo to a new place before sending or posting
+META.setdefault("trayDrag", ("hush", "vibeloop3", "normal", []))
 META.setdefault("chatVideoTrim", ("hush", "vibeloop3", "normal", []))
 
 class ClipIn(BaseModel):
