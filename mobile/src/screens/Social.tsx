@@ -588,7 +588,7 @@ const pageKey = (p: any, i: number) => (Platform.OS === 'web' ? String(i) : p.id
 export function Motion({ navigation }: any) {
   useLiveSync();
   const tr = useT();
-  const { height, width } = useWindowDimensions(); const ins = useSafeAreaInsets(); const short = height < 760; const partyOn = useFeature('watchParty');
+  const { height, width } = useWindowDimensions(); const ins = useSafeAreaInsets(); const short = height < 760; const partyOn = useFeature('watchParty'); const newLook = useFeature('videosLayout'); const rajiOn = useFeature('raji01'); const helpOn = newLook && rajiOn;
   const simple = useSimple(); const [stopped, setStopped] = useState<string | null>(null); const [holding, setHolding] = useState(false);   // simple mode: tap = pause, double tap = like, hold = pause while held
   const tapAt = useRef(0); const tapT = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (tapT.current) clearTimeout(tapT.current); }, []);
   const st = useSocial(); const isVid = (p: Post) => p.kind === 'motion' || (p as any).mediaKind === 'video';
@@ -658,7 +658,7 @@ export function Motion({ navigation }: any) {
             <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{simple ? $t("app.screens.Social.videos", "Videos") : tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
               {simple ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexShrink: 1 }}>{/* large text: the row slides, no tab is cut off */}{([['foryou', 'For you'], ['trending', 'Trending'], ['circle', 'Following'], ['fresh', 'Fresh']] as const).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: S.sm, paddingVertical: S.xs }}>
                 <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: 13 }}>{l}</Text></Pressable>)}</ScrollView>}</View>
-            <View style={[s.rail, { bottom: 188 }, short && { gap: S.sm }]}>
+            <View style={[s.rail, { bottom: newLook ? 204 : 188 }, short && { gap: S.sm }, newLook && !short && { gap: 22 }]}>{/* videosLayout: evenly spaced, clear of the tabs and the place card */}
               {[...(canLike(p) ? [{ i: mine ? null : 'heart', moji: mine ? reactionMoji(mine) : null, n: bare ? '' : reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React' }] : []),
                 { i: 'comment', n: bare ? '' : String(p.comments.length), on: () => online() && navigation.navigate('Comments', { id: p.id }), l: 'Comments' }, { i: 'send', n: bare ? '' : String(p.shares), on: () => { if (simple && online() && hushShown()) return navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, from: 'glow' }); st.share(p.id); shareOutside(p); }, l: 'Share' },
                 { i: 'bookmark', n: st.saved.includes(p.id) ? 'Saved' : 'Save', on: () => st.save(p.id), l: 'Save' },
@@ -672,6 +672,7 @@ export function Motion({ navigation }: any) {
               {(p as any).mediaKind === 'video' ? <WatchSound style={[s.railBtn, short && s.railBtnS]} /> : null}
               <FlickMore post={p} navigation={navigation} onHidden={id => setSrv(x => ({ ...x, items: x.items.filter(q => q.id !== id) }))} />
             </View>
+            {helpOn && !simple ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('RajiAsk')} hitSlop={8} accessibilityLabel={$t('app.screens.Social.raji_help', 'RAJI help')} style={{ position: 'absolute', left: 14, top: ins.top + 152, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: R.pill, paddingHorizontal: S.md, height: 32 }}><Icon name="spark" size={14} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t('app.screens.Social.raji_help', 'RAJI help')}</Text></Pressable> : null}
             <View style={s.reelInfo}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Avatar name={c.name} hue={c.hue} size={38} ring />

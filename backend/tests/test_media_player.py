@@ -40,3 +40,9 @@ def test_raji_offers_only_with_every_switch(client, riya, monkeypatch):
     assert ask("more bass")["player"] == {"tone": "bass"} and ask("stop after 30 minutes")["player"] == {"stopIn": 30}
     assert [ask(t)["player"]["do"] for t in ("open player settings", "show the equalizer", "download this video", "mute the video", "unmute my movie", "make the picture brighter")] == ["settings", "sound", "save", "mute", "unmute", "brighter"]
     assert ask("carry on my movie")["player"] == {"do": "resume"} and ask("what is a movie") is None and ask("more bass " * 20) is None
+
+def test_party_by_plan_is_off_and_a_plan_key():
+    import json, pathlib
+    from app.entitlements import keys
+    assert BASE["features"]["partyPlan"] is False and "watch_party" in keys()
+    assert "partyPlan" in json.loads((pathlib.Path(MP.__file__).parent / "data" / "switch_lines.json").read_text())

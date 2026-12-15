@@ -10585,5 +10585,6 @@
   "app.components.PlayerHost.tint_warm": "Warm",
   "app.components.PlayerHost.tint_cool": "Cool",
   "app.components.PlayerHost.tint_rest": "Easy on the eyes",
-  "app.screens.Business.brand_first": "Choose a brand first. Your company keeps its ad budgets per brand."
+  "app.screens.Business.brand_first": "Choose a brand first. Your company keeps its ad budgets per brand.",
+  "app.screens.Social.raji_help": "RAJI help"
 }
