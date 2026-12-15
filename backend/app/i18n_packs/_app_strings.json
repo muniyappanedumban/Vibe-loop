@@ -7649,6 +7649,7 @@
   "app.screens.Connections.invite_how": "Share LoopVib with someone yourself. LoopVib never sends texts for you.",
   "app.screens.Connections.invite": "Invite a friend",
   "app.screens.Connections.invite_text": "Join me on LoopVib",
+  "app.screens.Connections.invite_link_text": "Join me on LoopVib: {link}",
   "app.screens.Connections.blocked_how": "People you blocked can't find or reach you.",
   "app.screens.Connections.open_blocked": "Blocked accounts",
   "app.screens.Connections.empty": "Nobody here yet.",

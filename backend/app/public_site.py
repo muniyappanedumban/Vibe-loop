@@ -20,6 +20,7 @@ Privacy (v7 §2.2 "SEO-safe public pages without leaking private or unlisted con
   - No Hush content, Moods, Blinks, follower lists, locations or private fields are ever rendered.
 """
 import html, json, os, re
+from urllib.parse import quote
 from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, Query
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response, JSONResponse
@@ -126,7 +127,7 @@ FAQ = [
     ("Where can I get LoopVib?", "LoopVib is available for Android."),
 ]
 
-def _faq(c: dict) -> list: return [x for x in FAQ if c["play"] or x[0] != "Where can I get LoopVib?"]      # only with a store link
+def _faq(c: dict) -> list: return [x for x in FAQ if c["play"] or c.get("ios") or x[0] != "Where can I get LoopVib?"]      # only with a store link
 
 
 MARKETING_MAP = {"/": "/", "/glow": "/features", "/hush": "/features", "/features": "/features", "/safety": "/safety", "/about": "/about"}
@@ -143,7 +144,36 @@ def marketing(path: str):
 def cfg(req: Request) -> dict:
     base = os.environ.get("SITE_URL", "").rstrip("/") or (str(req.base_url).rstrip("/") + "/_site")
     return {"base": base, "index": os.environ.get("SITE_INDEX", "") == "1", "train": os.environ.get("AI_TRAINING", "block") == "allow",
-            "play": os.environ.get("PLAY_URL", "")}
+            "play": (fam := family_site()).get("play") or os.environ.get("PLAY_URL", ""), "ios": fam.get("ios", ""), "apps": fam.get("apps", [])}
+
+
+def family_site() -> dict:
+    """Owner 15 Dec: the store links staff set for LoopVib itself in App Family (admin) win over PLAY_URL; "apps" is the sister-app list,
+    only while staff have the Our apps section ON. 60 s cache; a database that can't be read gives nothing (env link, no list)."""
+    from .cache import cache
+    def load():
+        from .db import SessionLocal
+        from .routes_app_family import live
+        with SessionLocal() as db: v = live(db)
+        me = v["apps"].get("vibeloop") or {}
+        url = lambda a, k: (a.get(k) or {}).get("url", "") if (a.get(k) or {}).get("enabled", True) else ""      # noqa: E731
+        apps = [{"name": a.get("name", k), "tagline": a.get("tagline", ""), "url": url(a, "web") or url(a, "android") or url(a, "ios")}
+                for k, a in sorted(v["apps"].items(), key=lambda x: x[1].get("order", 99)) if not a.get("selfApp") and a.get("enabled")
+                and (a.get("where") or {}).get("scope", "global") == "global"] if v["section"].get("enabled") else []
+        return {"play": url(me, "android") if url(me, "android").startswith("https://play.google.com/") else "",
+                "ios": url(me, "ios") if re.match(r"^https://(apps|itunes)\.apple\.com/", url(me, "ios")) else "",
+                "apps": [a for a in apps if a["url"].startswith("https://")]}
+    try: return cache.get_or_set("site_family", 60, load) or {}
+    except Exception: return {}
+
+
+def store_buttons(c: dict) -> str:
+    return "".join(f'<a class="cta" href="{E(u)}" rel="noopener">{t}</a> ' for u, t in ((c["play"], "Get it on Google Play"), (c["ios"], "Download on the App Store")) if u)
+
+
+def other_apps(c: dict) -> str:
+    if not c["apps"]: return ""
+    return '<h2>More from us</h2><div class="grid">' + "".join(f'<article class="card"><h3><a href="{E(a["url"])}" rel="noopener">{E(a["name"])}</a></h3><p>{E(a["tagline"])}</p></article>' for a in c["apps"]) + "</div>"
 
 
 def legal_live() -> set[str]:
@@ -250,9 +280,9 @@ def home(req: Request):
     cards = "".join(f'<article class="card"><span class="pill {m}">{E(m.title())}</span><h3>{E(n)}</h3><p>{E(d)}</p></article>' for n, m, d in FEATURES)
     asked = _faq(c)
     faq = "".join(f"<details><summary>{E(q)}</summary><p>{E(a)}</p></details>" for q, a in asked)
-    get = f'<a class="cta" href="{E(c["play"])}" rel="noopener">Get it on Google Play</a>' if c["play"] else ""
+    get = store_buttons(c)
     body = f"""<section class="hero"><h1>Share your world. Talk in private.</h1><p>{E(DESC)}</p>{get}</section>
-<h2>Everything in one app</h2><div class="grid">{cards}</div><h2 id="faq">Questions</h2>{faq}
+<h2>Everything in one app</h2><div class="grid">{cards}</div>{other_apps(c)}<h2 id="faq">Questions</h2>{faq}
 <p class="muted">Last updated {datetime.now(timezone.utc).strftime('%d %B %Y')}.</p>"""
     ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": "LoopVib", "url": c["base"] + "/", "inLanguage": "en-IN",
            "publisher": {"@id": c["base"] + "/#org"},
@@ -440,9 +470,12 @@ def invite(token: str, req: Request):
     """Where a room or group invite shared outside the app lands: one button that opens the app. Says nothing about the group or whether the
     link still works (the app asks the server once the person is signed in), and is never indexed."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{10,64}", token): return not_found(req)
-    play = cfg(req)["play"]; get = f'<p><a href="{E(play)}">Get LoopVib for Android</a></p>' if play.startswith("https://") else ""
+    c = cfg(req); play = c["play"]; get = f'<p>{store_buttons(c)}</p>' if play or c["ios"] else ""
+    # Android: the intent link opens the installed app, and Chrome sends a phone without it to Google Play (owner 15 Dec).
+    ua = req.headers.get("user-agent", ""); fb = f";S.browser_fallback_url={quote(play, safe='')}" if play else ""
+    open_url = f"intent://qr/{token}#Intent;scheme=loopvib;package=app.vibeloop.mobile{fb};end" if "Android" in ua else f"loopvib://qr/{token}"
     r = page(req, "You’re invited on LoopVib", "Open this invite in the LoopVib app.",
-             f'<h1>You’re invited on LoopVib</h1><p>Open the invite in the app to see the group and ask to join.</p><p><a class="cta" href="loopvib://qr/{E(token)}">Open in LoopVib</a></p>{get}', path="/qr", index=False)
+             f'<h1>You’re invited on LoopVib</h1><p>Open the invite in the app to see the group and ask to join.</p><p><a class="cta" href="{E(open_url)}">Open in LoopVib</a></p>{get}', path="/qr", index=False)
     r.headers["Cache-Control"] = "no-store"; r.headers["Referrer-Policy"] = "no-referrer"
     return r
 
@@ -514,6 +547,13 @@ def not_found(req: Request):
 
 
 # ---------------------------------------------------------------- machine files
+@router.get("/apps.json")
+def apps_json():
+    """For the marketing site (landing) footer: LoopVib's store links and the sister apps staff set in App Family. Empty while off."""
+    f = family_site()
+    return JSONResponse({"play": f.get("play", ""), "ios": f.get("ios", ""), "apps": f.get("apps", [])}, headers={"Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*"})
+
+
 @router.get("/robots.txt", response_class=PlainTextResponse)
 def robots(req: Request):
     c = cfg(req)
