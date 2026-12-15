@@ -2683,6 +2683,14 @@
     "name": "VibeMap where a place is written",
     "line": "A place on a post, shop, event, plan, job or Learn Route opens on VibeMap. Only public places."
   },
+  "travelCity3d": {
+    "name": "Cities in 3D",
+    "line": "Buildings, flyovers, metro lines and trees on the map, drawn on the phone. Old phones keep the flat map."
+  },
+  "travelMapVideo": {
+    "name": "Map videos",
+    "line": "A short flight over a 3D place with the person's own words, in Story maker."
+  },
   "travelMap3d": {
     "name": "3D look of the map",
     "line": "A button on the map that tilts it, so near places look big and far ones small."

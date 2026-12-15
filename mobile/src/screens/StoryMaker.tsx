@@ -2,17 +2,18 @@
 // comic (lib/storyKinds; each has its own switch), and any of them a short video (storyVideo, /maker/story/video). Saved as
 // pictures or as one PDF, or carried on into a story post. Nothing is written for the person: no model is used here, and the page says so.
 // One finished set counts once (free ones a day, then the admin's price: asked before paying).
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, useToast } from '../components/UI';
-import { call, online } from '../lib/api';
+import { call, online, useSession } from '../lib/api';
 import { savePng, saveFile } from '../lib/savePng';
 import { RajiDraft } from '../components/RajiDraft';
 import { DesignSheet, SheetRef } from '../components/DesignSheet';
 import { LOOKS, lookOf, SLIDE, SLIDE_PX, STORY_TEXT_MAX } from '../lib/designKinds';
 import { comicOf, leftOut, PLACES, quizOf, STORY_KINDS, storyPages, wasCut, type Place, type StoryKind } from '../lib/storyKinds';
+import { MapVideo } from '../components/MapVideo';
 import { StoryQuizPlay } from '../components/StoryQuizPlay';
 import { MakerState, leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
 import { rupeeText } from '../lib/applyFee';
@@ -36,9 +37,11 @@ export function StoryMaker({ navigation, route }: any) {
   const [st, setSt] = useState<MakerState | null | undefined>(undefined); const [text, setText] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, STORY_TEXT_MAX) : '');
   const [from, setFrom] = useState(''); const [look, setLook] = useState('sky'); const [busy, setBusy] = useState(false); const [ask, setAsk] = useState<PriceAsk | null>(null); const { toast, show } = useToast();
   const sheets = useRef<(SheetRef | null)[]>([]); const idem = useRef(newIdem()); const counted = useRef(false); const want = useRef<number | 'pdf' | 'video'>('pdf');
+  const [film, setFilm] = useState(!!route?.params?.mapVideo); const f1 = useFeature('travelMapVideo'), f2 = useFeature('travelCity3d'), filmOn = f1 && f2; const myId = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle);      // map video (16 Dec): the flight over a 3D place; its own page part
+  useEffect(() => { if (route?.params?.mapVideo) setFilm(true); }, [route?.params?.mapVideo]);
   // Sound under the video: only our own library sounds (staff-added, rights in order). None chosen = a silent video, and the page says so.
   const [sounds, setSounds] = useState<{ id: string; title: string; source: string }[]>([]); const [sound, setSound] = useState<string | null>(null);
-  useEffect(() => { if (st?.video) call<{ items: { id: string; title: string; source: string }[] }>('GET', '/sounds').then(r => setSounds(r.items.filter(x => x.source === 'library').slice(0, 8))).catch(() => setSounds([])); }, [st?.video]);
+  useEffect(() => { if (st?.video || filmOn) call<{ items: { id: string; title: string; source: string }[] }>('GET', '/sounds').then(r => setSounds(r.items.filter(x => x.source === 'library').slice(0, 8))).catch(() => setSounds([])); }, [st?.video, filmOn]);
   useEffect(() => { call<MakerState>('GET', '/maker').then(setSt).catch(() => setSt(null)); }, []);
   const [kind, setKind] = useState<StoryKind>('slides'); const [place, setPlace] = useState<Place>('outside'); const [play, setPlay] = useState(false);
   const outs = st?.outputs ?? {}; const kinds = STORY_KINDS.filter(k => k === 'slides' || outs[k as 'map'] === true);
@@ -71,8 +74,9 @@ export function StoryMaker({ navigation, route }: any) {
   const may = counted.current || canMake(mine); const stop = busy || !slides.length || !may || !!ask;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'Story maker')} sub={st?.raji?.story ? $t(K + 'sub_raji', 'Your words, made into pictures. RAJI drafts only when you ask.') : $t(K + 'sub', 'Your own words, made into pictures. Nothing is written for you.')} />
+    {kinds.length > 1 || filmOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }} accessibilityRole="radiogroup">{kinds.map(k => <Chip key={k} label={NAME[k]()} active={!film && kind === k} onPress={() => { if (!busy) { setFilm(false); setKind(k); } }} />)}{filmOn ? <Chip label={$t('app.screens.StoryMaker.kind_flight', 'Map video')} active={film} onPress={() => { if (!busy) setFilm(true); }} /> : null}</View> : null}
+    {film && filmOn ? <MapVideo navigation={navigation} start={route?.params?.mapVideo} show={show} sounds={sounds} myId={myId} /> : <>
     {st?.raji?.story ? <RajiDraft tool="story" hint={$t(K + 'raji_hint', 'What the story is about, in a line or two')} useTitle={$t(K + 'raji_use', 'Use as my story')} use={t => setText(t.slice(0, STORY_TEXT_MAX))} /> : null}
-    {kinds.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }} accessibilityRole="radiogroup">{kinds.map(k => <Chip key={k} label={NAME[k]()} active={kind === k} onPress={() => { if (!busy) setKind(k); }} />)}</View> : null}
     <Text style={[T.small, { marginBottom: S.sm }]}>{HINT[kind]()}</Text>
     <Field label={$t(K + 'words', 'Your story')} value={text} onChangeText={setText} multiline numberOfLines={7} maxLength={STORY_TEXT_MAX} />
     <Field label={$t(K + 'from', 'From')} value={from} onChangeText={setFrom} maxLength={44} />
@@ -104,6 +108,6 @@ export function StoryMaker({ navigation, route }: any) {
         {canPay(ask) ? <Btn small title={`${$t(K + 'pay_and_save', 'Pay and save')} · ${rupeeText(ask.paise)}`} icon="cash" disabled={busy} onPress={() => save(want.current, ask.paise)} /> : null}
         <Btn small kind="ghost" title={$t(K + 'not_now', 'Not now')} disabled={busy} onPress={() => setAsk(null)} /></View>
       {canPay(ask) ? null : <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'need_credits', 'Add credits first, or come back tomorrow for the free ones.')}</Text>}
-    </View> : null}
+    </View> : null}</>}
   </Screen>{toast}</View>;
 }

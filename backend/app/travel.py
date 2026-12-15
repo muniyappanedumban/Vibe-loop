@@ -53,6 +53,10 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelEverywhere": "VibeMap where a place is written: posts, shops, events, plans, jobs, meetings, Learn Route (owner 15 Dec)",
          "travelOfflineMap": "Save a city map on the phone (offline; only with a map background whose terms allow saving)"}
 MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks", "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelMap3d", "travelFilter", "travelHome", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere")
+# 16 Dec 2026 (city3d.py): the 3D city and the map video maker. On their own lines so they travel with the other map switches.
+PARTS |= {"travelCity3d": "Cities in 3D on the map (owner 16 Dec; old phones keep the flat map)", "travelMapVideo": "Map videos in Story maker: a short flight over a 3D place with your own words (owner 16 Dec)"}
+for _k in ("travelCity3d", "travelMapVideo"): BASE["features"].setdefault(_k, False)
+MAP_KEYS = (*MAP_KEYS, "travelCity3d", "travelMapVideo")
 NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
@@ -308,7 +312,7 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
             "offline": map_tiles(db) is not None and may(db, u, "travelOfflineMap", side),
             "near": ([{"key": k, "name": NEAR_NAMES[k]} for k in NEAR] if may(db, u, "travelNearMe", side) else []) + ([{"key": "road", "name": "Road alerts"}] if may(db, u, "travelRoadAlerts", side) else []),
             "more": [{"key": k, "name": name} for k, (sw, name, _) in MORE.items() if may(db, u, sw, side)],
-            "filter": ({"wheels": list(WHEELS), "fuel": list(FUELS), "plugs": list(PLUGS)} if may(db, u, "travelFilter", side) else None), "emergency": may(db, u, "travelEmergency", side), "home": may(db, u, "travelHome", side), "tilt": may(db, u, "travelMap3d", side), "reviews": may(db, u, "travelReviews", side),
+            "filter": ({"wheels": list(WHEELS), "fuel": list(FUELS), "plugs": list(PLUGS)} if may(db, u, "travelFilter", side) else None), "emergency": may(db, u, "travelEmergency", side), "home": may(db, u, "travelHome", side), "tilt": may(db, u, "travelMap3d", side), **__import__("app.city3d", fromlist=["map_part"]).map_part(db, u, side), "reviews": may(db, u, "travelReviews", side),
             "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side), "villages": may(db, u, "travelVillages", side), "streets": may(db, u, "travelStreets", side), "forYou": may(db, u, "travelForYou", side), "ask": may(db, u, "travelAsk", side), "history": may(db, u, "travelHistory", side), "picks": may(db, u, "travelPicks", side),
             "route": may(db, u, "travelRoute", side) and bool(__import__("app.trip_route", fromlist=["router_url"]).router_url()), "cost": may(db, u, "travelCost", side), "roadNotes": may(db, u, "travelRoadNotes", side), "local": may(db, u, "travelLocal", side),
             "suggest": [{"kind": k, "name": SUGGEST_KINDS[k]} for k in SUGGEST_KINDS] if may(db, u, "travelSuggest", side) else []}
