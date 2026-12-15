@@ -10891,5 +10891,7 @@
   "app.chat.screens.HushSettings.marks_sub": "How you see sent, delivered and seen on your messages.",
   "app.chat.StatusMark.seen": "Seen",
   "app.chat.StatusMark.delivered": "Delivered",
-  "app.chat.StatusMark.sent": "Sent"
+  "app.chat.StatusMark.sent": "Sent",
+  "app.screens.Chains.up_next": "Play next",
+  "app.screens.Chains.talk_while_watching": "Talk while watching"
 }

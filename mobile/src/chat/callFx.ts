@@ -1,7 +1,7 @@
 // Web 1:1 calls: change the camera frames in this browser before they are sent (nothing extra goes to the server).
 // blur = @livekit/track-processors BackgroundBlur (person segmentation); beauty looks = the same shaders as photos (beautyCore).
 import { FRAG, VERT, type BeautyLook } from '../lib/beautyCore';
-import { FX_FPS, type CallFx, type FxEnv } from './callFxCore';
+import { FX_FPS, TINT_FRAG, type CallFx, type CallTint, type FxEnv } from './callFxCore';
 
 export async function fxEnv(): Promise<FxEnv> {
   const g: any = globalThis; const web = typeof g.document !== 'undefined';
@@ -18,13 +18,13 @@ async function blurTrack(cam: MediaStreamTrack): Promise<Running> {
   const out: MediaStreamTrack = lt.processor?.processedTrack; if (!out) throw new Error("This browser can't blur the background");
   return { track: out, stop: () => { lt.stopProcessor?.().catch?.(() => {}); } };
 }
-function beautyTrack(cam: MediaStreamTrack, look: BeautyLook): Running {
+function beautyTrack(cam: MediaStreamTrack, look: BeautyLook | CallTint): Running {
   const g: any = globalThis; const v = g.document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = new g.MediaStream([cam]); v.play?.().catch?.(() => {});
   const s = cam.getSettings?.() ?? {}; const w = s.width || 640, h = s.height || 480;
   const cv = g.document.createElement('canvas'); cv.width = w; cv.height = h; const gl = cv.getContext('webgl');
   if (!gl) throw new Error("This browser can't use camera looks");
   const sh = (k: number, src: string) => { const x = gl.createShader(k)!; gl.shaderSource(x, src); gl.compileShader(x); return x; };
-  const prog = gl.createProgram()!; gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FRAG[look])); gl.linkProgram(prog); gl.useProgram(prog);
+  const prog = gl.createProgram()!; gl.attachShader(prog, sh(gl.VERTEX_SHADER, VERT)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, (FRAG as Record<string, string>)[look] ?? TINT_FRAG[look as CallTint])); gl.linkProgram(prog); gl.useProgram(prog);
   const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
   const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
   const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);

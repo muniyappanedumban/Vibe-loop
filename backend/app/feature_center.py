@@ -205,6 +205,7 @@ BASE["features"].setdefault("sealedSender", False); META.setdefault("sealedSende
 BASE["features"].setdefault("bootstrapBundle", False); META.setdefault("bootstrapBundle", ("core", "vibeloop7", "normal", []))
 BASE["features"].setdefault("callBackground1to1", False); META.setdefault("callBackground1to1", ("hush", "vibeloop7", "normal", []))
 BASE["features"].setdefault("callBeauty", False); META.setdefault("callBeauty", ("hush", "vibeloop7", "normal", []))
+BASE["features"].setdefault("callFilters", False); META.setdefault("callFilters", ("hush", "vibeloop7", "normal", []))
 BASE["features"].setdefault("messageFranking", False); META.setdefault("messageFranking", ("hush", "vibeloop7", "high", ["e2ee"]))
 BASE["features"].setdefault("flameExpiryPush", False); META.setdefault("flameExpiryPush", ("hush", "vibeloop7", "normal", ["addons.hush.chatStreak"]))
 # R187 s21: repost a public Blink, crediting the original (owner rule via the coordinator, 11 Dec). OFF until approved.
