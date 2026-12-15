@@ -1,28 +1,31 @@
 """Admin promotions for our own products (owner 15 Dec, preview f9c4d54b "OK all"): extends the Promotion Centre, no second ad engine.
 
-Adds, all OFF until an admin switches them on (promo_settings: places, products, ownDirect):
+Adds, all OFF until an admin switches them on (promo_settings: looks, places, products, ownDirect, notInterested):
   formats   story, carousel, shorts, drift, blink (frames in style.frames: photo or video, own title, text and button each)
-  places    stories, shorts, search, notifications, header, bottombar, raji, landing, webapp, adsmgr (never sign-in: R26 safety list); each has its own switch,
+  places    search, notifications, header, bottombar, raji, landing, webapp, adsmgr signin (owner 15 Dec: our own promotions only, below the form; R26 keeps every other ad out); every place, old ones too, has its own switch (stories = blinks, short videos = flicks),
             and a higher OFF wins (kill switch > all promotions > place > product > the promotion itself). Never Hush, chats, calls or payments.
   product   style.product: an App Family app id (LoopVib, Hush, Glow, RAJI ...); its own switch; the button falls back to its store link
   who       segment.langs, platforms, gender (only what the person told us for ads, never guessed), newWithinDays / olderThanDays
   when      segment.days (0 = Monday, India time), hours [from, to), totalCap (views in all, server counted)
+  how often segment.lifetimeCap (1 = once only), everyHours (rest between two views); "Not interested" (event hide) ends it for that person while notInterested is ON
+  report    GET /admin/promotions/{pid}/seen: views, people, repeat viewers, per day, state, district, installed or not, and who saw it when (the list is audited)
   cost      style.billing {mode free|paid, dailyPaise, totalPaise}: paid is recorded for reports only, nothing is ever charged
   publish   POST /admin/promotions/{pid}/publish-own: an own-brand promotion goes live at once, without a second reviewer,
             only while ownDirect is ON; every check of a normal publish still runs, and it is recorded."""
 import datetime as dt
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .perms import perm
+from .security import audit
 
 router = APIRouter()
 MKT = perm("marketing")
-NEW_SURFACES = ("stories", "shorts", "search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr")
-WEB_SURFACES = ("web", "landing", "webapp", "adsmgr")      # public pages: nobody is signed in, so no audience rules apply
+NEW_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin")
+WEB_SURFACES = ("web", "landing", "adsmgr", "signin")      # public pages: nobody is signed in, so no audience rules apply
 NEW_FORMATS = ("story", "carousel", "shorts", "drift", "blink")
 FRAMED = ("story", "carousel")
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -40,6 +43,8 @@ class SegPlus(BaseModel):
     langs: list[str] = Field(default_factory=list, max_length=22); platforms: list[str] = Field(default_factory=list, max_length=3)
     gender: str = Field(default="all", pattern="^(all|female|male)$"); newWithinDays: int = Field(default=0, ge=0, le=3650); olderThanDays: int = Field(default=0, ge=0, le=3650)
     days: list[int] = Field(default_factory=list, max_length=7); hours: list[int] = Field(default_factory=list, max_length=2); totalCap: int = Field(default=0, ge=0, le=10**9)
+    lifetimeCap: int = Field(default=0, ge=0, le=1000); everyHours: int = Field(default=0, ge=0, le=720)      # per person: in all (1 = once only), and the rest between two views
+    installed: str = Field(default="all", pattern="^(all|yes|no)$")      # is the promoted app on this phone? The app says so; unknown never matches
 
 
 def validate(db: Session, b) -> None:
@@ -50,6 +55,7 @@ def validate(db: Session, b) -> None:
     if b.format == "blink" and not b.media: raise HTTPException(400, "A blink needs a picture or a short video")
     seg = b.segment
     if any(not 0 <= d <= 6 for d in seg.days) or (seg.hours and (len(seg.hours) != 2 or not 0 <= seg.hours[0] < seg.hours[1] <= 24)): raise HTTPException(400, "days are 0-6 (Monday first); hours are [from, to) within 0-24")
+    if "signin" in b.surfaces and (b.klass not in ("essential", "official", "internal") or not b.skippable): raise HTTPException(400, "Sign-in takes our own promotions only, and people can always close them")
     if any(p not in ("android", "ios", "web") for p in seg.platforms): raise HTTPException(400, "platforms: android, ios, web")
     if (p := st.get("product")) is not None:
         from .routes_app_family import live
@@ -65,12 +71,18 @@ def product_on(s: dict, p) -> bool:
     prod = (p.style or {}).get("product")
     return prod is None or (s.get("products") or {}).get(prod) is True
 
-def audience_ok(db: Session, s: dict, p, u: M.User, platform: str, now: int, served_total: dict) -> bool:
+def time_ok(p, now: int) -> bool:
+    seg = p.segment or {}; t = dt.datetime.fromtimestamp(now / 1000, IST); h = seg.get("hours")
+    return not (seg.get("days") and t.weekday() not in seg["days"]) and not (h and not h[0] <= t.hour < h[1])
+
+def look_on(s: dict, p) -> bool: return p.format not in NEW_FORMATS or (s.get("looks") or {}).get(p.format) is True
+
+def public_ok(s: dict, p, now: int) -> bool: return product_on(s, p) and look_on(s, p) and time_ok(p, now)
+
+def audience_ok(db: Session, s: dict, p, u: M.User, platform: str, now: int, served_total: dict, installed: str = "") -> bool:
     seg = p.segment or {}
-    if not product_on(s, p): return False
-    t = dt.datetime.fromtimestamp(now / 1000, IST)
-    if seg.get("days") and t.weekday() not in seg["days"]: return False
-    if (h := seg.get("hours")) and not h[0] <= t.hour < h[1]: return False
+    if not public_ok(s, p, now): return False
+    if (p.style or {}).get("product") == "vibeloop" and platform in ("android", "ios"): installed = "yes"      # LoopVib itself is asking
     if seg.get("platforms") and platform not in seg["platforms"]: return False
     if seg.get("langs") and ((u.profile or {}).get("lang") or "en") not in seg["langs"]: return False
     age = (now - (u.created_at or now)) / 86_400_000
@@ -79,12 +91,25 @@ def audience_ok(db: Session, s: dict, p, u: M.User, platform: str, now: int, ser
     if seg.get("gender", "all") != "all":
         from .ad_people import about
         if about(db, u).get("gender") != seg["gender"]: return False      # only what the person told us; unknown never matches
+    if seg.get("installed", "all") != "all" and installed != seg["installed"]: return False
+    if not often_ok(db, s, p, u, now): return False
     if (cap := seg.get("totalCap")):
         if p.id not in served_total:
             from .promotions import PromotionEvent
             served_total[p.id] = db.scalar(select(func.count()).select_from(PromotionEvent).where(PromotionEvent.promotion_id == p.id, PromotionEvent.type == "serve")) or 0
         if served_total[p.id] >= cap: return False
     return True
+
+def often_ok(db: Session, s: dict, p, u: M.User, now: int) -> bool:
+    from .promotions import PromotionEvent as E
+    seg = p.segment or {}; cap, gap = seg.get("lifetimeCap"), seg.get("everyHours")
+    mine = (E.promotion_id == p.id, E.user_id == u.id)
+    if s.get("notInterested") is True and p.klass != "essential" and db.scalar(select(E.event_id).where(*mine, E.type == "hide").limit(1)): return False
+    if not cap and not gap: return True
+    n, last = db.execute(select(func.count(), func.max(E.at)).where(*mine, E.type == seen_type(p))).one()
+    return not (cap and n >= cap) and not (gap and last and now - last < gap * 3_600_000)
+
+def seen_type(p) -> str: return "serve" if p.channel == "card" else "render"      # the same view the daily cap counts
 
 def card_extra(db: Session, p) -> dict:
     st = p.style or {}; out = {}
@@ -108,3 +133,25 @@ def publish_own(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db
     p.status, p.reviewer, p.updated_at = "live", a.handle, M.now_ms()
     P._log(db, p, "publish_own", a, "own promotion, published directly"); db.commit()
     return P.pj(p, a)
+
+
+@router.get("/admin/promotions/{pid}/seen")
+def seen(pid: str, offset: int = Query(0, ge=0, le=100_000), limit: int = Query(50, ge=1, le=100), a: M.User = Depends(MKT), db: Session = Depends(get_db)):
+    """Counted from recorded events only. State and district are the person's own today, "" when they never said."""
+    from .promotions import PromotionEvent as E, _get
+    from .geo_india import GeoPin
+    p = _get(db, pid); w = (E.promotion_id == pid, E.type == seen_type(p))
+    per = select(E.user_id, func.count().label("n"), func.min(E.at).label("first"), func.max(E.at).label("last")).where(*w).group_by(E.user_id).subquery()
+    views, people, again = db.execute(
+        select(func.coalesce(func.sum(per.c.n), 0), func.count(per.c.user_id), func.count(per.c.user_id).filter(per.c.n > 1))).one()
+    num = lambda t: db.scalar(select(func.count(func.distinct(E.user_id))).where(E.promotion_id == pid, E.type == t)) or 0      # noqa: E731
+    days = db.execute(select(E.day, func.count(), func.count(func.distinct(E.user_id))).where(*w).group_by(E.day).order_by(E.day.desc()).limit(31)).all()
+    by = lambda col, q: [{"name": k or "", "views": int(v), "people": n} for k, v, n in db.execute(q.group_by(col).order_by(func.sum(per.c.n).desc()).limit(50))]      # noqa: E731
+    st = func.upper(func.coalesce(M.User.state, "")); di = func.coalesce(GeoPin.district_id, "")
+    rows = db.execute(select(M.User.handle, per.c.n, per.c.first, per.c.last).join(M.User, M.User.id == per.c.user_id).order_by(per.c.last.desc(), M.User.id).offset(offset).limit(limit)).all()
+    audit(db, a.handle, "promotion.seen", f"{pid} from {offset}"); db.commit()
+    return {"promotionId": pid, "views": int(views), "people": people, "repeatPeople": again, "notInterested": num("hide"), "installed": num("inst_yes"), "notInstalled": num("inst_no"),
+            "perDay": [{"day": d, "views": v, "people": n, "perPerson": round(v / n, 2)} for d, v, n in days],
+            "byState": by(st, select(st, func.sum(per.c.n), func.count()).select_from(per).join(M.User, M.User.id == per.c.user_id)),
+            "byDistrict": by(di, select(di, func.sum(per.c.n), func.count()).select_from(per).join(M.User, M.User.id == per.c.user_id).outerjoin(GeoPin, GeoPin.pin == M.User.profile["pin"].as_string())),
+            "history": [{"handle": h, "views": n, "firstAt": f, "lastAt": l} for h, n, f, l in rows]}

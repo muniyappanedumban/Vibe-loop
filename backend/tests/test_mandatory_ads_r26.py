@@ -4,11 +4,13 @@ admin-only to create, OFF until switched on, ≤ 6 s, ≤ 2 per person per day, 
 never on a safety, payment, security, support, Hush, call or Vault screen, and NO_ADS closes it."""
 from app import promotions as P, promo_settings as PS
 
-SAFETY = {"sos", "safety", "report", "payments", "checkout", "security", "login", "signin", "support", "hush", "chat", "call", "calls", "vault", "settings"}
+SAFETY = {"sos", "safety", "report", "payments", "checkout", "security", "login", "support", "hush", "chat", "call", "calls", "vault", "settings"}
 
 
 def test_surfaces_never_include_a_safety_or_private_screen():
     assert not set(P.SURFACES) & SAFETY, P.SURFACES
+    # owner 15 Dec: "signin" takes our own promotions only, below the form, and its switch starts OFF (tests/test_promo_plus.py)
+    assert not PS.DEFAULTS["places"].get("signin")
 
 
 def test_non_skippable_is_off_capped_and_short_by_default():
