@@ -26,7 +26,7 @@ type Desk = { sections: { key: string; name: string; on: boolean; page: string }
 type Audience = { promotionId: string; has: boolean; matched?: string; floor?: number; consent?: string; attested?: boolean; dpdpNote?: string };
 type Editor = { cats: Record<string, { on: boolean; tier: string; name: string; how: string; tool: string; switch: string; where: string; waiting: boolean }>; tiers: string[]; count: number; note: string };
 type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; emergencyNumber: string; apps: Record<string, string>; note: string };
-type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVideo?: boolean; device?: string; textVideoMaxSec?: number; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
+type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVideo?: boolean; textToImage?: boolean; device?: string; textVideoMaxSec?: number; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'AI Chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
@@ -244,6 +244,11 @@ export function RjiAi() {
         <tr><td>Longest clip (seconds)</td><td><input aria-label="t2v seconds" type="number" min={2} max={30} defaultValue={studio.textVideoMaxSec ?? 6} disabled={busy} onBlur={e => Number(e.target.value) !== (studio.textVideoMaxSec ?? 6) && saveStudio({ textVideoMaxSec: Number(e.target.value) })} /></td></tr>
         <tr><td>Runs on</td><td><select aria-label="engine device" value={studio.device ?? 'cpu'} disabled={busy} onChange={e => saveStudio({ device: e.target.value })}><option value="cpu">CPU (no extra cost)</option><option value="gpu">GPU (only if the server has one)</option></select></td></tr>
         <tr><td>Text to video ON</td><td><Toggle on={studio.textToVideo === true} label="textToVideo" disabled={busy} onClick={() => saveStudio({ textToVideo: !studio.textToVideo })} /></td></tr>
+      </tbody></table>
+      <h4>Pictures and videos made by AI</h4>
+      <p className="muted">{['textToImage', 'textToVideo'].every(k => /^none|missing/.test(studio.engines[k] ?? 'none')) ? 'Not available yet. Both stay OFF until a server that can run them is added and tested. People see nothing of them.' : 'An engine is on the server. People see only what is ON.'}</p>
+      <table className="tbl"><tbody>
+        <tr><td>Text to picture ON</td><td><Toggle on={studio.textToImage === true} label="textToImage" disabled={busy || /^none|missing/.test(studio.engines.textToImage ?? 'none')} onClick={() => saveStudio({ textToImage: !studio.textToImage })} /></td></tr>
       </tbody></table>
       <p className="muted">Jobs: {Object.entries(studio.jobs).map(([k, v]) => `${k} ${v}`).join(' · ')}</p>
     </Card>}

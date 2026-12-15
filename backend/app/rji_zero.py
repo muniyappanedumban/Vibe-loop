@@ -32,8 +32,8 @@ from .realtime import feature
 from .security import audit
 
 router = APIRouter(tags=["raji"])
-BASE["features"].setdefault("raji01", False)
-META["raji01"] = ("rji", "vibeloop10", "normal", ["rji"])
+BASE["features"].setdefault("raji01", False); BASE["features"].setdefault("rajiWeb", False); BASE["features"].setdefault("rajiTalk", False)
+META["raji01"] = ("rji", "vibeloop10", "normal", ["rji"]); META["rajiWeb"] = ("rji", "vibeloop10", "normal", ["rji"]); META["rajiTalk"] = ("rji", "vibeloop10", "normal", ["rji", "rjiChat", "rjiVoice"])
 STAFF = perm("config")
 LABEL = "RAJI 1.0"; NS = "rji"      # the person's own switch sits in their rji settings row (already in export and erase); the admin row is rji / raji01
 def _label(db, u):      # the admin sets the name and version (rji_label.py); LABEL is only the default

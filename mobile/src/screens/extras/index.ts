@@ -228,6 +228,8 @@ Object.assign(ADDON_SCREENS, { RajiAsk: RajiDoor, DriveAlerts, Emergency, Travel
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
+import { RajiTalk } from '../RajiTalk';
+Object.assign(ADDON_SCREENS, { RajiTalk });      // talk with RAJI, like a call (features.rajiTalk, OFF)
 import { RjiPanel } from '../RjiPanel';
 Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
 import { RajiBusiness } from '../RajiBusiness';

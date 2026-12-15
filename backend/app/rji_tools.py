@@ -25,7 +25,7 @@ for _k, _risk, _deps in (("rjiVideoSearch", "low", ["rji", "rjiTools"]), ("rjiMe
 router = APIRouter(tags=["rji"])
 KEEP = "Reply in the same language and script as the text. Keep names, numbers, dates and @handles exactly. Add no facts."
 # id, name, the switch that really runs it, the app screen it opens
-TOOLS = (("videoSearch", "Smart Video Search", "rjiVideoSearch", "RjiTools"), ("studio", "AI Studio", "rjiStudio", "RjiStudio"), ("meeting", "Meeting Assistant", "rjiMeeting", "RjiTools"),
+TOOLS = (("videoSearch", "Smart Video Search", "rjiVideoSearch", "RjiTools"), ("studio", "RAJI Studio", "rjiStudio", "RjiStudio"), ("meeting", "Meeting Assistant", "rjiMeeting", "RjiTools"),
          ("research", "Research Agent", "rjiTools", "RjiTools"), ("documents", "Smart Documents", "rjiDocuments", "RjiTools"), ("translator", "AI Translator", "rjiTranslate", "RjiAi"),
          ("voice", "Voice Assistant", "rjiVoice", "RjiAi"), ("knowledge", "Personal Knowledge Base", "rjiMemory", "RjiPanel"), ("ads", "Advertisement Assistant", "rjiAds", "RjiCreate"),
          ("tasks", "Task Automation", "rjiAutomation", "RjiTasks"), ("duet", "Duet (you, a friend and RAJI in one chat)", "rjiDuet", "Chat"))

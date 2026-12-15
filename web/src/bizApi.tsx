@@ -56,6 +56,8 @@ function Keys({ c, done }: { c: Panel; done: () => void }) {
 
 function Templates({ c, done }: { c: Panel; done: () => void }) {
   const a = useAction(); const [name, setName] = useState(''); const [text, setText] = useState(''); const [kind, setKind] = useState('update');
+  const raji = useLoad(() => api<{ tools: { id: string; on: boolean }[] }>('/raji/business').then(r => r.tools.some(t => t.id === 'template' && t.on)).catch(() => false), []);      // RAJI for business, off until the admin opens it
+  const draft = () => a.run(async () => { if (text.trim().length < 5) throw new Error('Write in a few words what the message is about, then tap Draft with RAJI.'); setText((await api<{ text: string }>('/raji/business/template', { method: 'POST', body: { about: text.trim().slice(0, 300) } })).text); });
   const add = () => a.run(async () => { const p = tplProblem(name, text); if (p) throw new Error(p);
     await api('/business/api/templates', { method: 'POST', body: { name, text: text.trim(), kind } }); setName(''); setText(''); done(); });
   return <>
@@ -68,7 +70,7 @@ function Templates({ c, done }: { c: Panel; done: () => void }) {
       <div className="grid2"><Field label="Name" hint="Like order_ready"><input value={name} onChange={e => setName(e.target.value)} maxLength={60} /></Field>
         <Field label="Kind"><select value={kind} onChange={e => setKind(e.target.value)}><option value="update">Update</option><option value="reminder">Reminder</option></select></Field></div>
       <Field label="Message"><textarea rows={3} maxLength={1000} value={text} onChange={e => setText(e.target.value)} placeholder="Hi {{name}}, your order {{order}} is ready." /></Field>
-      <FormError err={a.err} /><div className="row"><button className="btn" disabled={a.busy}>Send for review</button></div>
+      <FormError err={a.err} /><div className="row"><button className="btn" disabled={a.busy}>Send for review</button>{raji.data === true && <button type="button" className="btn btn--link" disabled={a.busy} onClick={draft}>Draft with RAJI</button>}</div>
     </form>
   </>;
 }

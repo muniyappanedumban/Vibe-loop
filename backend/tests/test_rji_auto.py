@@ -206,3 +206,21 @@ def test_unsent_and_hidden_words_leave_the_inbox_and_private_messages_never_ente
     state(locked=True); assert box() == []
     say(); assert _drain() == 0 and box() == []                      # a locked chat is not read at all
     state(locked=False)
+
+
+def test_a_rule_can_remind_or_tell_instead_of_replying_and_shows_what_it_did(client, riya, on, no_model):
+    on(); cid, dev = _friend_chat(client, riya); n0 = len(_msgs(client, cid, dev))
+    client.put("/rji/settings", headers=riya, json={"switches": {"autoReply": True, "messaging": True, "scheduling": True}, "approval": "auto"})
+    assert client.put("/rji/rules", headers=riya, json={"kind": "lead"}).status_code == 422      # replies to leads have their own page
+    r = client.put("/rji/rules", headers=riya, json={"kind": "dm", "mode": "auto", "when": "keywords", "keywords": ["price"], "then": "remind", "inMin": 30}).json()
+    say = lambda t: client.post(f"/conv/{cid}/messages", headers=dev, json={"text": t})
+    say("what is the price of the red saree?"); _drain(); say("price please"); _drain()      # twice in an hour is one reminder
+    assert len(_msgs(client, cid, dev)) == n0 + 2 and client.get("/rji/inbox", headers=riya).json()["items"] == []      # nothing sent, nothing drafted
+    t = [x for x in client.get("/rji/tasks", headers=riya).json()["items"] if x["status"] == "waiting"]; assert len(t) == 1 and "saree" not in str(t[0])
+    runs = client.get("/rji/rules", headers=riya).json()["runs"]; assert [x["did"] for x in runs] == ["reminder"] and "saree" not in str(runs)
+    client.put("/rji/rules", headers=riya, json={**{k: r[k] for k in ("id", "kind", "mode", "when", "keywords")}, "then": "notify", "text": "A price question came"})
+    with SessionLocal() as db:
+        row = db.get(M.KV, ("rji", f"runs:{_uid(client, riya)}")); row.value = {"items": [{**x, "at": x["at"] - 4_000_000} for x in row.value["items"]]}; db.commit()
+    say("price?"); _drain()
+    assert client.get("/rji/rules", headers=riya).json()["runs"][0]["did"] == "notice"
+    with SessionLocal() as db: assert db.scalar(select(M.Notice.id).where(M.Notice.user_id == _uid(client, riya), M.Notice.body == "A price question came"))

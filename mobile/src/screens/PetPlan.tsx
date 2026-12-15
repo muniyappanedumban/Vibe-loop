@@ -56,7 +56,7 @@ function Routine({ p, onPlan }: { p: Plan; onPlan: (p: Plan) => void }) {
       {p.today.length ? p.today.map(c => <Row key={c.id} title={c.title} sub={dateTime(c.next)} right={<Btn small title={$t("app.screens.PetPlan.done", "Done")} disabled={busy} onPress={() => done(c.id)} />} />)
         : <Text style={T.small}>{$t("app.screens.PetPlan.today_none", "Nothing due today.")}</Text>}</Card>
     <Card style={st.gap}><Text style={T.h3}>{$t("app.screens.PetPlan.all", "Care list")}</Text>
-      {p.care.map(c => <Row key={c.id} title={c.title} sub={c.every ? $t("app.screens.PetPlan.every", "Every {n} days").replace('{n}', String(c.every)) : $t("app.screens.PetPlan.once", "Once")} right={<Btn small kind="ghost" title={$t("app.screens.PetPlan.delete", "Delete")} disabled={busy} onPress={() => del(c.id)} />} />)}
+      {p.care.map(c => <Row key={c.id} title={c.title} sub={c.every === 1 ? $t("app.screens.PetPlan.every_day", "Every day") : c.every ? $t("app.screens.PetPlan.every", "Every {n} days").replace('{n}', String(c.every)) : $t("app.screens.PetPlan.once", "Once")} right={<Btn small kind="ghost" title={$t("app.screens.PetPlan.delete", "Delete")} disabled={busy} onPress={() => del(c.id)} />} />)}
       {p.care.length ? null : <Text style={T.small}>{$t("app.screens.PetPlan.none", "No care items yet. Your vet's advice comes first.")}</Text>}</Card>
     <Card style={st.gap}><Text style={T.h3}>{$t("app.screens.PetPlan.add", "Add a care item")}</Text>
       <View style={st.wrap}>{p.kinds.map(k => <Chip key={k} label={cap(k)} active={k === kind} onPress={() => setKind(k)} />)}</View>

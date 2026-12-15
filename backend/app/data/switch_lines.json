@@ -1672,6 +1672,14 @@
     "name": "Quiz timer",
     "line": "Each quiz question has a time limit; when it runs out the answer counts as wrong."
   },
+  "rajiWeb": {
+    "name": "RAJI on the web app",
+    "line": "Shows RAJI in LoopVib on a computer. Each person can also turn it off for themselves in RAJI settings."
+  },
+  "rajiTalk": {
+    "name": "Talk with RAJI",
+    "line": "A call-like screen where a person speaks with RAJI and hears the answer. The phone turns speech into words; no sound is sent or kept."
+  },
   "raji01": {
     "name": "RAJI basic answers",
     "line": "People can ask RAJI simple questions and get an answer from our help pages or our own free model."
