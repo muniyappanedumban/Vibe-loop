@@ -1676,8 +1676,16 @@
     "name": "RAJI on the web app",
     "line": "Shows RAJI in LoopVib on a computer. Each person can also turn it off for themselves in RAJI settings."
   },
+  "rajiCatchUp": {
+    "name": "Catch me up",
+    "line": "A short version of unread group messages, made on the person's own phone when they tap. Locked chats are never read."
+  },
+  "rajiMarketing": {
+    "name": "RAJI marketing helper",
+    "line": "Ideas and ad words for a shop from its own real results. The shop's owner approves every ad."
+  },
   "rajiTalk": {
-    "name": "Talk with RAJI",
+    "name": "Talk to RAJI",
     "line": "A call-like screen where a person speaks with RAJI and hears the answer. The phone turns speech into words; no sound is sent or kept."
   },
   "raji01": {

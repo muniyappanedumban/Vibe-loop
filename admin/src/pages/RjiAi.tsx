@@ -149,6 +149,7 @@ export function RjiAi() {
         <tr><td>Download over Wi-Fi only</td><td><Toggle on={models.phoneWifiOnly} label="wifi only" disabled={busy} onClick={() => saveModels({ phoneWifiOnly: !models.phoneWifiOnly })} /></td></tr>
       </tbody></table>
     </Card>}
+    {tab === 'Voice' && <RajiExtra />}
     {tab === 'Voice' && voice && <Card title="Voice and languages" extra={<Pill tone={voice.listen ? 'mint' : 'amber'}>{voice.listen ? 'listening works here (whisper.cpp)' : 'no whisper on this server: typing only'}</Pill>}>
       <p className="muted">{voice.note} Indian languages first: the language spoken or written is detected (Hinglish too) when the rjiLangDetect switch and the person's own auto-detect are on; the reply comes in that language, with ₹, lakh and crore.</p>
       <table className="tbl"><tbody>
@@ -315,4 +316,18 @@ export function RjiAi() {
     {tab === 'Business' && <RajiBusinessCard />}
     {tab === 'Pets' && <PetCareCard />}
   </>;
+}
+
+/** Catch me up, Talk to RAJI and the marketing helper (16 Dec): the admin's limits. The three switches are on the Switches page: rajiCatchUp, rajiTalk, rajiMarketing. */
+type Extra = { catchPerDay: number; catchMin: number; talkMinutes: number; ideasPerDay: number; notAllowed: string[] };
+function RajiExtra() {
+  const [x, setX] = useState<Extra | null>(null); const [err, setErr] = useState('');
+  useEffect(() => { api<Extra>('/admin/raji/extra').then(setX).catch(e => setErr(e?.message ?? 'Could not load')); }, []);
+  const save = (body: Partial<Extra>) => { setErr(''); api<Extra>('/admin/raji/extra', { method: 'PUT', body }).then(setX).catch(e => setErr(e?.message ?? 'Not saved')); };
+  const num = (k: 'catchPerDay' | 'catchMin' | 'talkMinutes' | 'ideasPerDay', label: string) => x && <tr><td>{label}</td><td><input key={x[k]} className="narrow" type="number" aria-label={label} defaultValue={x[k]} onBlur={e => Number(e.target.value) !== x[k] && save({ [k]: Number(e.target.value) })} /></td></tr>;
+  return <Card title="Catch me up, Talk to RAJI, marketing helper">
+    <p className="muted">All three start OFF: switch them on with rajiCatchUp, rajiTalk and rajiMarketing. Summaries are made on the person's phone; the server never sees a word of them.</p>
+    {x ? <table className="tbl"><tbody>{num('catchPerDay', 'Catch me up: uses a day, per person')}{num('catchMin', 'Catch me up: smallest number of unread')}{num('talkMinutes', 'Talk to RAJI: minutes a day, per person')}{num('ideasPerDay', 'Marketing helper: ideas a day')}
+      <tr><td>Words not allowed in an ad (one on each line)</td><td><textarea key={x.notAllowed.join()} aria-label="words not allowed" rows={4} defaultValue={x.notAllowed.join('\n')} onBlur={e => e.target.value !== x.notAllowed.join('\n') && save({ notAllowed: e.target.value.split('\n') })} /></td></tr></tbody></table> : !err && <p className="muted">Loading…</p>}
+    {err && <p role="alert">{err}</p>}</Card>;
 }

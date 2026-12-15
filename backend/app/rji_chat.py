@@ -158,7 +158,7 @@ def pick_lang(db: Session, u: M.User, s: dict, text: str, asked: str | None, hea
     return own
 
 def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, asked_lang: str | None, ip: str, *, store: bool = True, voice: bool = False, heard: str | None = None, g: dict | None = None,
-            temporary: bool = False, turns: list[dict] | None = None, redo: bool = False) -> dict:
+            temporary: bool = False, turns: list[dict] | None = None, redo: bool = False, ask_first: bool = False) -> dict:
     """One turn: gate, mask, intent or model, answer in the right language. store=False (a voice turn without transcript consent) keeps nothing."""
     from .assistant import mask
     from .rji_ai import gate, settings_of
@@ -183,6 +183,11 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         from .rji_ai import stop_all; stop_all(u, db); reply["intent"] = "stop"; parts.append("Done. All your RAJI automations are paused and the acting switches are off. Chat stays on.")
     elif (m := REMEMBER.match(_flat(text))) and (not use_memory or had_secret or NOT_KEPT.search(m.group(1))):
         reply["intent"] = "remember"; parts.append("I did not keep that. " + ("RAJI never remembers passwords, PINs, OTPs or card numbers." if use_memory else "Memory is off for this chat."))
+    elif ask_first and (m := REMEMBER.match(_flat(text))):      # a talk: nothing is kept before the person's yes
+        reply["intent"] = "confirm"; reply["confirm"] = {"do": "remember", "text": m.group(1)}; parts.append("Shall I remember that?")
+    elif ask_first and (m := REMIND.match(_flat(text))):
+        from .rji_extra import proposal
+        reply["intent"] = "confirm"; reply["confirm"] = proposal(m.group(1), m.group(2)); parts.append("Please check it. Shall I save this reminder?")
     elif (m := REMEMBER.match(_flat(text))):
         it = add_memory(db, u, m.group(1)); reply["intent"] = "remember"; parts.append(f"Remembered: “{it['text']}”. You can see and delete it under Memory & data.")
     elif (m := REMIND.match(_flat(text))):
@@ -233,10 +238,13 @@ def chat(b: ChatIn, req: Request, u: M.User = Depends(current_user), db: Session
         from .rji_ai import gate
         if feature(db, u, "rajiTalk") is not True: raise HTTPException(404, "Not available")
         gate(db, u, "voice", count=False)
+        from .rji_extra import talk_use
+        left = talk_use(db, u)
     if b.temporary and b.conversationId: raise HTTPException(422, "A temporary chat has no saved conversation")
     from .assistant import mask
-    return respond(db, u, b.text, b.conversationId, b.lang, client_ip(req), store=not b.temporary, temporary=b.temporary, redo=b.redo,
+    out = respond(db, u, b.text, b.conversationId, b.lang, client_ip(req), ask_first=b.talk, store=not b.temporary, temporary=b.temporary, redo=b.redo,
                    turns=[{"from": t.who, "text": mask(t.text)[0]} for t in b.turns] if b.temporary else None)
+    return {**out, "talkSecondsLeft": left} if b.talk else out
 
 
 @router.get("/rji/conversations")

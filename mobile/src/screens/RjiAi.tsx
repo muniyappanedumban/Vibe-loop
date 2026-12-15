@@ -157,7 +157,7 @@ export function RjiAi({ navigation, route }: any) {
       <Btn title={$t('app.screens.RjiAi.settings', 'Settings')} kind="ghost" small onPress={() => navigation.navigate('RjiSettings')} /></View>
     {chat ? <Text style={[T.small, { color: k.soft, marginBottom: 6 }]}>{typeof chat.value === 'number' ? `${chat.used} of ${chat.value} messages today` : ''}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{lines.length || temp ? <Chip label={$t('app.screens.RjiAi.new_chat', 'New chat')} color={k.accent} onPress={() => askNew(false)} /> : null}
-      {talk && !busy ? <Chip label={$t('app.screens.RajiTalk.title', 'Talk with RAJI')} color={k.accent} onPress={() => navigation.navigate('RajiTalk')} /> : null}
+      {talk && !busy ? <Chip label={$t('app.screens.RajiTalk.title', 'Talk to RAJI')} color={k.accent} onPress={() => navigation.navigate('RajiTalk')} /> : null}
       {!temp ? <Chip label={$t('app.screens.RjiAi.temp_start', 'Temporary chat')} onPress={() => askNew(true)} /> : null}</View>
     <View style={{ height: 8 }} />
     {lines.length === 0 ? <Card><Text style={[T.body, { color: k.ink }]}>{$t('app.screens.RjiAi.hello', 'Hi, I am RAJI. I can set reminders, remember things for you, find help, and chat. Anything that sends, posts or pays waits for your OK.')}</Text>
@@ -551,10 +551,10 @@ type AdCamp = { id: string; name: string; status: string; objective: string; spe
 type AdsOverview = { business: { id: string; name: string; status: string } | null; campaigns: AdCamp[]; totals?: { spentText: string; impressions: number; clicks: number }; message?: string; tier: string };
 const AD_GOALS: [string, string][] = [['reach', 'Reach'], ['sales', 'Sales / clicks'], ['leads', 'Leads'], ['followers', 'Followers'], ['visits', 'Profile visits'], ['video', 'Video views'], ['enquiries', 'Enquiries']];
 
-export function RjiAds({ navigation }: any) {
+export function RjiAds({ navigation, route }: any) {
   const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
   const [ov, setOv] = useState<AdsOverview | null>(null); const [err, setErr] = useState<string | null>(null);
-  const [goal, setGoal] = useState('reach'); const [idea, setIdea] = useState(''); const [budget, setBudget] = useState(''); const [days, setDays] = useState('7'); const [busy, setBusy] = useState(false);
+  const [goal, setGoal] = useState('reach'); const [idea, setIdea] = useState(typeof route?.params?.idea === 'string' ? route.params.idea.slice(0, 600) : ''); const [budget, setBudget] = useState(''); const [days, setDays] = useState('7'); const [busy, setBusy] = useState(false);
   const [newBudget, setNewBudget] = useState<Record<string, string>>({}); const [confirmCid, setConfirmCid] = useState<string | null>(null);
   const load = () => call<AdsOverview>('GET', '/rji/ads/overview').then(setOv).catch(e => setErr(e?.message ?? 'Could not load'));
   useEffect(() => { if (on) load(); }, [on]);

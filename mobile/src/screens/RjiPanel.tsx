@@ -64,7 +64,8 @@ function ActivityTab({ show }: P) {
   </View>;
 }
 
-const MEMORY_KINDS: [string, string][] = [['fact', 'About me'], ['preference', 'What I like'], ['language', 'Language'], ['writing', 'How I write'], ['work', 'Work'], ['business', 'My business'], ['app', 'How I use LoopVib']];
+const MEMORY_KINDS = ['fact', 'preference', 'language', 'writing', 'work', 'business', 'app'];
+const kindName = (k: string): string => ({ fact: $t('app.screens.RjiPanel.kind_fact', 'About me'), preference: $t('app.screens.RjiPanel.kind_preference', 'What I like'), language: $t('app.screens.RjiPanel.kind_language', 'Language'), writing: $t('app.screens.RjiPanel.kind_writing', 'How I write'), work: $t('app.screens.RjiPanel.kind_work', 'Work'), business: $t('app.screens.RjiPanel.kind_business', 'My business'), app: $t('app.screens.RjiPanel.kind_app', 'How I use LoopVib') } as Record<string, string>)[k] ?? k;
 function MemoryTab({ show }: P) {
   const on = useFlag('rji'); /* vl10: own rows stay visible and deletable with only rji on */ const [items, setItems] = useState<Item[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [days, setDays] = useState(0); const [d, setD] = useState<{ id?: string; text: string; kind: string }>({ text: '', kind: 'fact' });
@@ -84,9 +85,9 @@ function MemoryTab({ show }: P) {
   };
   if (!on) return <Off />;
   if (!items || err) return <LoadState loading={!items && !err} err={err} onRetry={load} />;
-  const kind = (k: string) => $t('app.screens.RjiPanel.kind_' + k, MEMORY_KINDS.find(x => x[0] === k)?.[1] ?? 'About me');
+  const kind = kindName;
   const top = <View><Card><Field label={d.id ? $t('app.screens.RjiPanel.memory_change', 'Change what RAJI remembers') : $t('app.screens.RjiPanel.memory_add', 'Remember this about me')} value={d.text} onChangeText={t => setD({ ...d, text: t })} maxLength={500} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: S.sm }}>{MEMORY_KINDS.map(([k]) => <Chip key={k} label={kind(k)} active={d.kind === k} onPress={() => setD({ ...d, kind: k })} />)}</View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: S.sm }}>{MEMORY_KINDS.map(k => <Chip key={k} label={kind(k)} active={d.kind === k} onPress={() => setD({ ...d, kind: k })} />)}</View>
       <View style={{ flexDirection: 'row', gap: 6 }}><Btn small title={$t('app.screens.RjiPanel.save', 'Save')} disabled={!d.text.trim()} onPress={save} />{d.id ? <Btn small kind="ghost" title={$t('app.screens.RjiPanel.cancel', 'Cancel')} onPress={() => setD({ text: '', kind: 'fact' })} /> : null}</View>
       <Text style={T.small}>{$t('app.screens.RjiPanel.memory_never', 'RAJI never remembers passwords, PINs, OTPs or card numbers.')}</Text></Card>
     <Card><Text style={T.small}>{$t('app.screens.RjiPanel.keep', 'How long RAJI remembers')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{[0, 30, 90, 365].map(n => <Chip key={n} label={n ? $t('app.screens.RjiPanel.keep_days', '{n} days').replace('{n}', String(n)) : $t('app.screens.RjiPanel.keep_always', 'Until I delete it')} active={days === n} onPress={() => keep(n)} />)}</View></Card></View>;
