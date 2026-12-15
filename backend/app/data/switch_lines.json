@@ -979,6 +979,18 @@
 "name": "Colour filters in video calls",
 "line": "People can make their camera Bright, Warm or Mono during a video call. It is done on their own phone or browser."
 },
+"partyJoin": {
+"name": "Join a party by code",
+"line": "A party code, link or QR lets people ask to join; the host lets them in, removes, mutes or locks the party."
+},
+"partyInvite": {
+"name": "Invite to a party",
+"line": "Invite a contact or a mobile number. Only existing accounts that allow it get it, and they must accept."
+},
+"partyRaji": {
+"name": "RAJI in a party",
+"line": "A RAJI button on the party page to ask about the video, sum up the chat, or get help."
+},
 "partyPlan": {
 "name": "Watch together by plan",
 "line": "Watch together needs a plan that includes it. While off, it stays free for everyone who has it."

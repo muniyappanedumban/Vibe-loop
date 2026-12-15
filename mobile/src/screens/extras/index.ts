@@ -430,3 +430,5 @@ import { MyStyle } from '../MyStyle';      // dress colours, a week's plan and h
 Object.assign(ADDON_SCREENS, { MyStyle });
 import { PetCare } from '../PetCare';      // Pets: feelings, health signs, food (petMood, petHealth, petFood; OFF)
 Object.assign(ADDON_SCREENS, { PetCare });
+import { PartyJoin } from '../PartyJoin';      // Party: join by code, invites, who can invite me (party_plus.py, OFF)
+Object.assign(ADDON_SCREENS, { PartyJoin });
