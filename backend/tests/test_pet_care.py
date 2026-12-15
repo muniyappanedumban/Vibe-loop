@@ -15,7 +15,7 @@ def on(monkeypatch):
     for k in KEYS: monkeypatch.setitem(BASE["features"], k, True)
 @pytest.fixture
 def checked(client, admin):
-    r = client.put("/admin/pets/care", headers=admin, json={"vetName": "Dr Test", "foods": []}); assert r.status_code == 200 and r.json()["vet"]["name"] == "Dr Test"; yield
+    r = client.put("/admin/pets/care", headers=admin, json={"vetName": "Dr Test", "vetSource": "Test vet clinic notes", "foods": []}); assert r.status_code == 200 and r.json()["vet"]["name"] == "Dr Test"; yield
     client.put("/admin/pets/care", headers=admin, json={"vetName": "", "foods": []})
 
 def test_off_by_default(client, riya, pet):
@@ -44,12 +44,13 @@ def test_health_and_food_wait_for_the_vet(client, riya, admin, pet, on):
     assert client.get("/pets/food", headers=riya).status_code == 404 and client.get(f"/pets/care/{pet}", headers=riya).json()["parts"] == {"mood": True, "health": False, "food": False, "raji": False}      # RAJI itself is off here
     put = lambda **b: client.put("/admin/pets/care", headers=admin, json=b).json()
     try:
-        put(vetName="Dr Test"); h = lambda *s: client.post(f"/pets/care/{pet}/health", headers=riya, json={"signs": list(s)}).json()
-        assert h()["level"] == "fine" and h("scratching")["level"] == "watch" and h("breath")["level"] == "vet" and h("tired", "eating", "vomit")["level"] == "vet" and "not a diagnosis" in h()["note"]
+        assert put(vetName="Dr Test")["vet"] is None      # a name alone no longer opens health or food
+        assert put(vetName="Dr Test", vetSource="Clinic notes", checkedOn="2026-12-15")["vet"]["on"] == "2026-12-15"; h = lambda *s: client.post(f"/pets/care/{pet}/health", headers=riya, json={"signs": list(s)}).json()
+        assert h()["level"] == "fine" and h("scratching")["level"] == "watch" and h("breath")["level"] == "vet" and h("tired", "eating", "vomit")["level"] == "vet" and "not a diagnosis" in h()["note"] and h()["checked"] == {"by": "Dr Test", "on": "2026-12-15", "source": "Clinic notes"}
         f = client.get("/pets/food?species=dog", headers=riya).json()["foods"]; assert f[0]["verdict"] == "never" and {"Chocolate", "Carrot"} <= {x["name"] for x in f}
         new = [{"name": "Mango", "words": ["mango"], "verdicts": {"dog": "little"}}]
-        assert put(vetName="Dr Test", foods=new)["vet"] is None and client.get("/pets/food", headers=riya).status_code == 404      # changed after the check: closed again
-        assert put(vetName="Dr Test", foods=new)["vet"]["name"] == "Dr Test" and "Mango" in {x["name"] for x in client.get("/pets/food", headers=riya).json()["foods"]}
+        assert put(vetName="Dr Test", vetSource="Clinic notes", foods=new)["vet"] is None and client.get("/pets/food", headers=riya).status_code == 404      # changed after the check: closed again
+        assert put(vetName="Dr Test", vetSource="Clinic notes", checkedOn="2026-12-16", foods=new)["vet"]["name"] == "Dr Test" and "Mango" in {x["name"] for x in client.get("/pets/food", headers=riya).json()["foods"]}
     finally: put(vetName="", foods=[])
 
 def test_raji_answers_only_from_the_checked_list(client, riya, pet, raji, on, checked, monkeypatch):  # noqa: F811
