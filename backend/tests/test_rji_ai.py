@@ -351,3 +351,10 @@ def test_talk_with_raji_needs_the_admin_and_the_persons_voice_switch(client, riy
     on("rajiTalk"); r = client.post("/rji/chat", headers=riya, json=b); assert r.status_code == 200 and r.json()["stored"] is False
     client.put("/rji/settings", headers=riya, json={"switches": {"voice": False}}); assert client.post("/rji/chat", headers=riya, json=b).status_code == 403
     client.put("/rji/settings", headers=riya, json={"switches": {"voice": True}})
+
+
+def test_chat_says_so_when_reminders_are_switched_off(client, riya, on, no_model, monkeypatch):
+    """Found by the virtual testers, 16 Dec: with only the scheduling switch off, asking for a reminder answered the whole message with "Not available"."""
+    on(); monkeypatch.setitem(BASE["features"], "rjiScheduling", False)
+    r = client.post("/rji/chat", headers=riya, json={"text": "remind me to call Ravi at 3 pm"})
+    assert r.status_code == 200 and "switched off" in r.json()["reply"]["text"], r.text

@@ -168,7 +168,8 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     g = g or gate(db, u, "chat"); enforce_write("assistant", u.id, ip)
     from . import clear_sound, media_player, rji_phone
     s = settings_of(db, u); text, had_secret = mask(text_in.strip()); text, woke = rji_phone.strip_wake(text, rji_phone.config(db)) if voice or text[:2].lower() in ("rj", "he", "ok", "आर") else (text, False)
-    lang = pick_lang(db, u, s, text or text_in, asked_lang, heard)
+    from .rji_languages import answers_in
+    lang = answers_in(db, pick_lang(db, u, s, text or text_in, asked_lang, heard))
     cid, v = _conv(db, u, conversation_id, lang) if store else (conversation_id or "", {"messages": list(turns or []), "lang": lang})
     if redo:      # only a plain question and answer is replaced; a reminder or memory made by it stays and can be deleted in its own place
         ms = list(v["messages"])
@@ -193,8 +194,12 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     elif (m := REMEMBER.match(_flat(text))):
         it = add_memory(db, u, m.group(1)); reply["intent"] = "remember"; parts.append(f"Remembered: “{it['text']}”. You can see and delete it under Memory & data.")
     elif (m := REMIND.match(_flat(text))):
-        it = add_reminder(db, u, m.group(1), m.group(2)); reply["intent"] = "remind"
-        parts.append(f"Reminder set: {it['text']}" + (f" ({it['when']})" if it["when"] else "") + "."); reply["actions"].append({"label": "My reminders", "route": "RjiTasks"})
+        reply["intent"] = "remind"
+        try: it = add_reminder(db, u, m.group(1), m.group(2))
+        except HTTPException as e:
+            if e.status_code != 404: raise
+            it = None; parts.append("Reminders are switched off right now, so I didn't set one.")      # scheduling has its own switch: the chat still answers
+        if it: parts.append(f"Reminder set: {it['text']}" + (f" ({it['when']})" if it["when"] else "") + "."); reply["actions"].append({"label": "My reminders", "route": "RjiTasks"})
     elif (ask := clear_sound.rji_ask(db, u, _flat(text))):
         reply["intent"] = "sound"; parts.append(ask["say"]); reply["actions"].append({"label": ask["label"], "sound": ask["sound"]})
     elif (ask := media_player.raji_ask(db, u, _flat(text))):
