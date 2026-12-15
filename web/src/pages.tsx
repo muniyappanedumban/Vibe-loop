@@ -53,6 +53,7 @@ import { BudgetChange } from './budgetChange';
 import { HoldCard, loadOptions, Open } from './shop';
 import { noTimes, peopleText, placeText, shows, timesOut, timesText } from './shopModel';
 import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
+import { BusinessApi } from './bizApi';
 
 const SUPPORT = 'support@dendo.store';
 
@@ -1114,6 +1115,7 @@ export function Settings({ signOut, looks = false }: { signOut: () => void; look
       <Devices signOut={signOut} />
       <PublicPage />
       <BusinessEvents />
+      <BusinessApi />
       <MotionChoice />
       {looks && <LookPicker />}
     </section>

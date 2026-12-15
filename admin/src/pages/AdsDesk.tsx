@@ -8,6 +8,7 @@ import { AdRefund } from './AdRefund';
 import { sure } from '../Ask';
 import { ShopAds } from './ShopAds';      // owner 14 Dec: small-shop ads, ten switches (OFF), limits and time-slot prices
 import { PlacesAds } from './PlacesAds';
+import { BizApiDesk } from './BizApiDesk';
 import { AdsControls } from './AdsControls';   // owner decision 28 Nov: every ad place on/off, Glow and Hush
 import { ReachStop } from './ReachStop';
 import { Calm } from '../calmView';
@@ -44,7 +45,7 @@ export function AdsDesk() {
   const money = all.data?.[0]?.spent !== undefined;      // the server leaves money out for staff who only review ads
   return (
     <div className="grid">
-      {perms.some(p => ['finance.read', 'marketing.write', 'ops.write'].includes(p)) ? <ReachStop /> : null}{fin ? <AdsControls /> : null}{fin ? <PlacesAds /> : null}{fin ? <ShopAds /> : null}
+      {perms.some(p => ['finance.read', 'marketing.write', 'ops.write'].includes(p)) ? <ReachStop /> : null}{fin ? <AdsControls /> : null}{fin ? <PlacesAds /> : null}{perms.some(p => p.startsWith('config')) ? <BizApiDesk /> : null}{fin ? <ShopAds /> : null}
       {money ? <Card title="Ads revenue" extra={sandbox ? <Pill tone="amber">SANDBOX · test money</Pill> : null}>
         <div className="kpis">
           <Kpi label={`Ad spend (${all.data!.length < 500 ? 'all' : 'newest 500'} campaigns)`} value={inr(totals.spend)} />

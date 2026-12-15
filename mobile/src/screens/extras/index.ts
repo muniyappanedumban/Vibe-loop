@@ -436,3 +436,5 @@ import { PetCare } from '../PetCare';      // Pets: feelings, health signs, food
 Object.assign(ADDON_SCREENS, { PetCare });
 import { PetPlan } from '../PetPlan';      // Pets, part 2: care list, weight, help now (petRoutine, petWeight, petHelp; OFF)
 Object.assign(ADDON_SCREENS, { PetPlan });
+import { BizApiPeople } from '../../chat/screens/BizApiPeople';
+Object.assign(ADDON_SCREENS, { BizApiPeople });      // Business API: businesses that can message me (bizApiPeople, OFF)
