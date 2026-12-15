@@ -368,6 +368,14 @@
 "name": "Save chat media",
 "line": "People can save a photo or video from a chat to their phone; viewing works either way."
 },
+"chatPhotoLayers": {
+"name": "Words and stickers on chat photos",
+"line": "People can add words, emoji and stickers to a photo before sending it in a chat."
+},
+"chatVideoTrim": {
+"name": "Trim chat videos",
+"line": "People can trim or mute a video before sending it in a chat."
+},
 "chatMarkup": {
 "name": "Draw on chat photos",
 "line": "People can draw on a photo before sending it in a chat."
