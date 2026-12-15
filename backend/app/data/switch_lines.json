@@ -2753,7 +2753,7 @@
   },
   "mediaCostModel": {
     "name": "Media and call cost estimate",
-    "line": "On the Costs page: storage, traffic, video sizes and call relays, measured here, times the prices you type. Traffic is counted only while this is on."
+    "line": "On the Costs page: storage, traffic, video sizes and call relays, times the prices you type. Traffic is counted only while this is on."
   },
   "financeStatements": {
     "name": "Profit and loss, and balance sheet",

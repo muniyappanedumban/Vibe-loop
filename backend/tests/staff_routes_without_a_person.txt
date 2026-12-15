@@ -285,3 +285,9 @@
 /admin/text-styles/fonts/{fid}
 /admin/ent/sso/{cid}/{what}
 /admin/travel/road/{rid}
+/admin/ads/view-rules/{cid}
+/admin/ads/views/{cid}
+/admin/biz-api/org/{oid}
+/admin/biz-api/org/{oid}/kill
+/admin/biz-api/reports/{key}
+/admin/biz-api/templates/{tid}
