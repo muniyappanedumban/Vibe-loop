@@ -322,6 +322,7 @@ export function RjiAi() {
 /** Catch me up, Talk to RAJI and the marketing helper (16 Dec): the admin's limits. The three switches are on the Switches page: rajiCatchUp, rajiTalk, rajiMarketing. */
 type Extra = { catchPerDay: number; catchMin: number; talkMinutes: number; ideasPerDay: number; notAllowed: string[] };
 function RajiExtra() {
+  const { Card } = KIT;
   const [x, setX] = useState<Extra | null>(null); const [err, setErr] = useState('');
   useEffect(() => { api<Extra>('/admin/raji/extra').then(setX).catch(e => setErr(e?.message ?? 'Could not load')); }, []);
   const save = (body: Partial<Extra>) => { setErr(''); api<Extra>('/admin/raji/extra', { method: 'PUT', body }).then(setX).catch(e => setErr(e?.message ?? 'Not saved')); };
