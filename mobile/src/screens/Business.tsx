@@ -161,7 +161,8 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const goals = asks ? [...OBJECTIVES, ['leads', $t("app.screens.Business.customer_enquiries", "Customer enquiries"), $t("app.screens.Business.people_message_you_or_fill_in_a_form", "People message you or fill in a form")] as [string, string, string]] : OBJECTIVES;
   const looks = !leads && o?.on.formatPage ? o.looks ?? [] : [], picked = look && looks.includes(look) ? look : null, lookNo = picked ? lookProblem(picked, tray.items.map(i => i.file.kind), places, title, body) : null;
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
-  const ok = [name.trim().length >= 2 && (kind === 'profile_promotion' || (kind === 'learn' ? !!lrId : !!postId)), !townsNo && !(more && whoProblem(who, o!, !!leads)), places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))) && !lookNo, true][step];
+  const brandNo = acct.d?.needsBrand === true && !brandId;      // the company keeps its budgets per brand: said on the first page, not after Submit
+  const ok = [name.trim().length >= 2 && !brandNo && (kind === 'profile_promotion' || (kind === 'learn' ? !!lrId : !!postId)), !townsNo && !(more && whoProblem(who, o!, !!leads)), places.length > 0 && (!leads || places.some(p => p === 'feed' || p === 'explore')), Number(budget) >= minBudget && (!daily || (Number(daily) >= 100 && Number(daily) <= Number(budget))), title.trim().length > 0 && (!url || /^https:\/\//.test(url)) && (!leads || !enquiryProblem(enq, tray.items.map(i => i.file.kind))) && !lookNo, true][step];
   const create = async (submit: boolean) => {
     if (tray.isLocked()) return;
     setBusy(true); const release = tray.hold();
@@ -192,10 +193,11 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
         {myBrands.length ? (<>
           <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.which_brand_is_this_for", "WHICH BRAND IS THIS FOR?")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
-            <Chip label={acct.d?.businessName ?? 'My business'} active={!brandId} onPress={() => setBrandId(null)} />
+            {acct.d?.needsBrand === true ? null : <Chip label={acct.d?.businessName ?? 'My business'} active={!brandId} onPress={() => setBrandId(null)} />}
             {myBrands.map((b: any) => <Chip key={b.id} label={b.verified ? `${b.name} ✓` : b.name} active={brandId === b.id} onPress={() => setBrandId(b.id)} />)}
           </View>
         </>) : null}
+        {brandNo ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginBottom: 12 }]}>{myBrands.length ? $t("app.screens.Business.brand_first", "Choose a brand first. Your company keeps its ad budgets per brand.") : $t("app.ads.shopAd.no_brand", "Your company has no brand yet. Add one on the Ads website first.")}</Text> : null}
         <Segmented options={[{ key: 'sponsored_post', label: 'Boost a post' }, { key: 'profile_promotion', label: 'Promote my profile' }, ...(places2.length ? [{ key: 'learn' as const, label: $t("app.learn.LearnRoute.title", "Learn Route") }] : [])]} value={kind} onChange={setKind} style={{ marginBottom: 12 }} />
         {kind === 'learn' ? <>
           <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.learn.LearnRoute.pick_ad", "WHICH LISTING IS THE AD FOR?")}</Text>
