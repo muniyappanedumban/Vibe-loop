@@ -10866,5 +10866,7 @@
   "app.chat.screens.HushSettings.marks_sub": "How you see sent, delivered and seen on your messages.",
   "app.chat.StatusMark.seen": "Seen",
   "app.chat.StatusMark.delivered": "Delivered",
-  "app.chat.StatusMark.sent": "Sent"
+  "app.chat.StatusMark.sent": "Sent",
+  "app.chat.screens.Chats.who_reacted": "Who reacted",
+  "app.chat.screens.Chats.you": "You"
 }

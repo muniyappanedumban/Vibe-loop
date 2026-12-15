@@ -1,4 +1,8 @@
 {
+"chatWhoReacted": {
+"name": "See who reacted",
+"line": "Tap the reactions under a message to see who reacted and with which one."
+},
 "msgMarks": {
 "name": "Round message status marks",
 "line": "Sent, delivered and seen shown with LoopVib's own round marks instead of ticks. Each person picks a style."
