@@ -44,7 +44,7 @@ export function DuetAsk({ c, post }: { c: { id: string; group?: boolean }; post:
       .then(r => (r.available && r.text ? setAns({ q: asked, text: r.text }) : setNote(r.note ?? 'RAJI could not answer right now.'))).catch(e => setNote(e?.message ?? 'RAJI could not answer right now.')).finally(() => setBusy(false)); };
   const send = () => { if (!ans) return; setBusy(true); post(duetPost(ans.q, ans.text)).then(() => { setAns(null); setQ(''); setOpen(false); }).catch(e => setNote(e?.message ?? 'Not sent')).finally(() => setBusy(false)); };
   return <View style={{ borderWidth: 1, borderColor: k.line, borderRadius: 16, padding: 10, marginBottom: 6, gap: 6 }}>
-    <Text style={[ct.tiny, { color: k.soft }]}>RAJI DUET</Text>
+    <Text style={[ct.tiny, { color: k.soft }]}>{c.group ? "RAJI" : "RAJI DUET"}</Text>
     <CInput label="Ask RAJI" value={q} onChangeText={setQ} maxLength={DUET_Q_MAX} multiline placeholder={c.group ? $t("app.chat.Duet.group_ph", "Type a question for the group") : "Type a question for both of you"} />
     <Text style={[ct.small, { color: k.soft }]}>{DUET_PRIVACY}</Text>
     {ans ? <View style={{ gap: 4 }}><Text style={[ct.tiny, { color: k.soft }]}>RAJI (AI-WRITTEN)</Text><Text style={{ color: k.ink }}>{ans.text}</Text></View> : null}

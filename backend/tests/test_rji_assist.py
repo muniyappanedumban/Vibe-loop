@@ -61,7 +61,7 @@ def test_a_whole_draft_uses_only_the_persons_points(client, riya, monkeypatch):
     for doc in ("email", "letter", "coverLetter", "proposal", "script", "caption", "week"):
         r = ask(doc=doc).json(); assert "20 sarees" in r["text"] and "Madurai" in r["text"] and r["model"] is None, doc
     w = client.post("/rji/assist", headers=riya, json={"kind": "draft", "doc": "week", "text": "Post the new sarees\nFriday: pay the tailor"}).json()["text"]
-    assert w.index("Post the new sarees") < w.index("Tuesday") and w.index("Friday\n- Friday: pay") < w.index("Saturday") and w.count("[free]") == 5
+    assert w.index("Post the new sarees") < w.index("Tuesday") and w.index("Friday\n- pay") < w.index("Saturday") and w.count("[free]") == 5
     monkeypatch.setattr(rji_models, "generate", lambda *a, **k: {"text": "Only 499 rupees! 20 sarees.", "model": "m", "source": "server"})
     assert "499" not in ask(doc="email").json()["text"]      # a price nobody gave: the plain layout is used
     monkeypatch.setattr(rji_models, "generate", lambda *a, **k: {"text": "We sell 20 sarees a day in Madurai. Write to [your name].", "model": "m", "source": "server"})

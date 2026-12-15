@@ -46,7 +46,7 @@ def week_of(points: list[str]) -> str:
     days: list[list[str]] = [[] for _ in DAYS]; rest = []
     for p in points:
         hit = next((i for i, d in enumerate(DAYS) if re.search(rf"\b{d}\b", p, re.I)), None)
-        rest.append(p) if hit is None else days[hit].append(p)
+        rest.append(p) if hit is None else days[hit].append(re.sub(rf"^{DAYS[hit]}\s*[:,-]\s*", "", p, flags=re.I) or p)
     for i, p in enumerate(rest): days[i * 7 // len(rest) if len(rest) <= 7 else i % 7].append(p)
     return "\n\n".join(f"{d}\n" + ("\n".join(f"- {x}" for x in days[i]) or "[free]") for i, d in enumerate(DAYS))
 
