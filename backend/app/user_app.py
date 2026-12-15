@@ -131,6 +131,8 @@ SETTINGS = [
     _s("limits.botPerMinute", "hush", "Group bots: messages a minute per bot (with features.groupBots)", "int", 20, True, min=1, max=600),
     _s("limits.fileMaxMB", "hush", "Max chat file size (MB)", "int", 100, True, min=1, max=1024),
     _s("limits.voiceNoteMaxSec", "hush", "Voice note max length (s)", "int", 300, True, min=5, max=300),
+    _s("elder.offerOver60", "global", "Elder Mode: offer it to people over 60", "bool", False, True, "Once, and only to a person whose own birth date says so. They decide."),
+    _s("elder.emergency", "global", "Elder Mode: emergency number", "str", "112", True, "Three to five digits. Anything else shows 112."),
     _s("limits.paperScanPages", "hush", "Scan a paper: most pages", "int", 20, True, min=1, max=50),
     _s("limits.movingPhotoSec", "glow", "Moving photos: longest film (s)", "int", 3, True, min=1, max=5),
     _s("limits.chatVideoMaxSec", "hush", "Chat video / video note max length (s)", "int", 60, True, min=5, max=600),

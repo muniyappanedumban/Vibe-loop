@@ -1,3 +1,4 @@
+import { ElderOffer, useElderVoice } from '../ElderMode';
 import { MovingAsk, PaperScan, PlayOnceRow } from '../PaperAndMore';
 import { allMembers, memberTotal, memberWords, useGroupNames } from '../groupMembers';
 import { asFileName, saveText } from '../../lib/savePng';
@@ -218,7 +219,7 @@ export function ChatListClassic({ navigation }: any) {
     <View style={{ flex: 1 }}>
       <CScreen onNearEnd={() => setDrawn(n => n < list.length ? n + 30 : n)} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         <CTop title={tr('nav.Chats', 'Hush')} sub={(() => { const u = hushUnreadChats(st.convs, vaultIds); const on = st.convs.filter(c => !c.group && c.members[0]?.lastSeen && Date.now() - c.members[0].lastSeen! < 120_000).length; return [u ? `${u} unread chat${u === 1 ? '' : 's'}` : 'All caught up', on ? `${on} online now` : null].filter(Boolean).join(' · '); })()} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} right={<View style={{ flexDirection: 'row', gap: S.sm }}><CIconBtn name="search" label={$t("app.chat.screens.Chats.find_messages", "Find messages")} onPress={() => navigation.navigate('ChatSearch')} /><CIconBtn name="star" label={$t("app.chat.screens.Chats.starred", "Starred")} onPress={() => navigation.navigate('Starred')} /></View>} />
-        <BackupNudge navigation={navigation} />
+        <ElderOffer navigation={navigation} /><BackupNudge navigation={navigation} />
         <Tip id="hush-longpress" app="hush" dark text="Long-press a chat to archive it or move it to your Vault." />
         {/* Notes (vlq #119): one entry per person — their newest Mood; a text Mood shows as a little note bubble above the avatar */}
         {(() => {
@@ -458,7 +459,7 @@ function ChatRoomScreen({ navigation, route }: any) {
       if (lines.length) setDevLines(x => [...x, ...lines].slice(-5)); await AsyncStorage.setItem(key, JSON.stringify(now)).catch(() => {}); })).catch(() => {});
     return () => { live = false; }; }, [v3, v3Ready, c?.group, c?.memberCount ?? c?.members.length, msgs.length]);
   const vaultHere = useVaultIds(); const quietKeys = quietKeyboard(useConfig(x => (x.cfg.features as any).quietKeyboard === true), vaultHere.includes(c?.id ?? ''));   // H14
-  const hushed = useCovered(); useEffect(() => { if (hushed) Speech.stop(); }, [hushed]); useEffect(() => () => { Speech.stop(); }, []);   // reading aloud ends with the chat, and when the vault locks
+  const hushed = useCovered(); useElderVoice(id, hushed); useEffect(() => { if (hushed) Speech.stop(); }, [hushed]); useEffect(() => () => { Speech.stop(); }, []);   // reading aloud ends with the chat, and when the vault locks
   const hadIt = useRef(false); if (c) hadIt.current = true;   // the chat went away while open (a block): say so, never spin
   if (!c) return <CScreen><CHeader title={$t("app.chat.screens.Chats.hush", "Hush")} /><Text style={ct.small}>{hadIt.current ? 'This chat is closed.' : no === 'gone' ? $t("app.chat.screens.Chats.not_here", "This chat isn't in your list any more.") : no ?? $t("app.chat.screens.Chats.loading", "Loading…")}</Text>{no && no !== 'gone' && !hadIt.current ? <CBtn small kind="ghost" title={$t("app.components.UI.try_again", "Try again")} onPress={look} /> : null}</CScreen>;
   if (c.locked && lockOn && !unlocked) return <LockGate onOpen={() => setUnlocked(true)} title={c.title} />;

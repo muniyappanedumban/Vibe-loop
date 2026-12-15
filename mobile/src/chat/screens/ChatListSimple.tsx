@@ -28,6 +28,7 @@ import { behindLock } from '../starRules';
 import { chat, Conv, Msg, useChat } from '../useChat';
 import { useShown, useVault } from '../vault';
 import { ConvRow, SignInNeeded } from './Chats';
+import { ElderOffer } from '../ElderMode';
 
 const K = 'app.chat.screens.ChatListSimple.';
 const PAGE = 30;
@@ -85,7 +86,7 @@ export default function ChatListSimple({ navigation, side = 'hush' }: { navigati
         {back ? <CHeader title={title} onBack={back} />
           : side === 'glow' ? <CHeader title={title} right={tools} />
           : <CTop title={title} right={tools} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} />}
-        {side === 'hush' && !back ? <BackupNudge navigation={navigation} /> : null}
+        {side === 'hush' && !back ? <><ElderOffer navigation={navigation} /><BackupNudge navigation={navigation} /></> : null}
         {view !== 'requests' ? <CInput value={q} onChangeText={setQ} placeholder={$t(K + 'search', 'Search')} accessibilityLabel={$t(K + 'search_label', 'Search people and messages')} style={sky ? { borderRadius: sky.radius.pill } : undefined} /> : null}
         {!back && !q ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: S.md }}>
           {([['all', $t(K + 'all', 'All')], ['unread', $t(K + 'unread', 'Unread')], ['groups', $t(K + 'groups', 'Groups')]] as const).map(([k, l]) => <CChip key={k} label={l} active={f === k} onPress={() => setF(k)} />)}

@@ -8,7 +8,7 @@ const ASKS: ReadonlySet<string> = new Set(['CallPlanNew', 'FileTransfer', ...CHA
   'PackingKits', 'MoodWeather', 'NightQuestion', 'LostFoundBoard', 'SharedNotesPad', 'GroupAnniversary', 'PollOfPlans', 'ExpenseCards', 'HouseRules', 'PlaceNoteDrop', 'CountdownTogether', 'WakeUpBuddy',
   'GratitudeRound', 'ChoreRotation', 'WatchQueue', 'SecretSanta', 'LendLog', 'HabitBuddies', 'TripPlanner', 'CheckInCircle', 'PlanBoard', 'BirthdayBuddy', 'RideRota', 'DecisionDice', 'GiftPool']);
 /** Hush screens that open without the lock: nothing from a chat is on them, or somebody may need help fast (EmergencyCard, SilentCheck). */
-export const OPEN_SCREENS: ReadonlySet<string> = new Set(['HushAbout', 'EmergencyCard', 'SilentCheck', 'FollowRequests', 'MyCode', 'StatusCompose', 'CreateTown', 'ChangeHandle', 'LanguageRegion', 'BubbleMojiGallery',
+export const OPEN_SCREENS: ReadonlySet<string> = new Set(['HushAbout', 'ElderMode', 'EmergencyCard', 'SilentCheck', 'FollowRequests', 'MyCode', 'StatusCompose', 'CreateTown', 'ChangeHandle', 'LanguageRegion', 'BubbleMojiGallery',
   'Accounts', 'LiveCamera', 'JoinCode', 'QrJoin', 'CallLinkOpen', 'RegionalHoods', 'PublicGroups']);
 /** A call must be answerable from the lock screen. */
 export const CALLS: ReadonlySet<string> = new Set(['Call', 'GroupCall']);
