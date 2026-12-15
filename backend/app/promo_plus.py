@@ -8,14 +8,14 @@ Adds, all OFF until an admin switches them on (promo_settings: looks, places, pr
   who       segment.langs, platforms, gender (only what the person told us for ads, never guessed), newWithinDays / olderThanDays
   when      segment.days (0 = Monday, India time), hours [from, to), totalCap (views in all, server counted)
   how often segment.lifetimeCap (1 = once only), everyHours (rest between two views); "Not interested" (event hide) ends it for that person while notInterested is ON
-  report    GET /admin/promotions/{pid}/seen: views, people, repeat viewers, per day, state, district, installed or not, and who saw it when (the list is audited)
+  report    GET /admin/promotions/{pid}/seen: views, people, repeat viewers, per day, zone, state, district, installed or not, and who saw it when (the list is audited)
   cost      style.billing {mode free|paid, dailyPaise, totalPaise}: paid is recorded for reports only, nothing is ever charged
   publish   POST /admin/promotions/{pid}/publish-own: an own-brand promotion goes live at once, without a second reviewer,
             only while ownDirect is ON; every check of a normal publish still runs, and it is recorded."""
 import datetime as dt
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, func
+from sqlalchemy import case, select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -148,10 +148,18 @@ def seen(pid: str, offset: int = Query(0, ge=0, le=100_000), limit: int = Query(
     days = db.execute(select(E.day, func.count(), func.count(func.distinct(E.user_id))).where(*w).group_by(E.day).order_by(E.day.desc()).limit(31)).all()
     by = lambda col, q: [{"name": k or "", "views": int(v), "people": n} for k, v, n in db.execute(q.group_by(col).order_by(func.sum(per.c.n).desc()).limit(50))]      # noqa: E731
     st = func.upper(func.coalesce(M.User.state, "")); di = func.coalesce(GeoPin.district_id, "")
+    from . import config_resolver as R
+    zs = R.zones(db); pin = func.coalesce(M.User.profile["pin"].as_string(), ""); own = {x for z in zs.values() for x in z.get("pins") or []}
+    di2 = func.coalesce(M.User.profile["district"].as_string(), GeoPin.district_id, ""); st2 = func.upper(func.coalesce(func.nullif(M.User.state, ""), GeoPin.state_code, "")); pi = case((pin.in_(own), pin), else_="")
+    zone: dict[str, list[int]] = {}      # one zone each, the one the app settings use, so the rows add up to the whole; only PINs a zone names are split out
+    for s1, d1, p1, v, n in db.execute(select(st2, di2, pi, func.sum(per.c.n), func.count()).select_from(per).join(M.User, M.User.id == per.c.user_id)
+                                       .outerjoin(GeoPin, GeoPin.pin == M.User.profile["pin"].as_string()).group_by(st2, di2, pi)):
+        k = R.zone_for("IN", zs, s1, d1, p1) if s1 or d1 or p1 else ""; t = zone.setdefault(k, [0, 0]); t[0] += int(v); t[1] += n
     rows = db.execute(select(M.User.handle, per.c.n, per.c.first, per.c.last).join(M.User, M.User.id == per.c.user_id).order_by(per.c.last.desc(), M.User.id).offset(offset).limit(limit)).all()
     audit(db, a.handle, "promotion.seen", f"{pid} from {offset}"); db.commit()
     return {"promotionId": pid, "views": int(views), "people": people, "repeatPeople": again, "notInterested": num("hide"), "installed": num("inst_yes"), "notInstalled": num("inst_no"),
             "perDay": [{"day": d, "views": v, "people": n, "perPerson": round(v / n, 2)} for d, v, n in days],
             "byState": by(st, select(st, func.sum(per.c.n), func.count()).select_from(per).join(M.User, M.User.id == per.c.user_id)),
             "byDistrict": by(di, select(di, func.sum(per.c.n), func.count()).select_from(per).join(M.User, M.User.id == per.c.user_id).outerjoin(GeoPin, GeoPin.pin == M.User.profile["pin"].as_string())),
+            "byZone": [{"name": (zs.get(k) or {}).get("name", k), "views": v, "people": n} for k, (v, n) in sorted(zone.items(), key=lambda x: -x[1][0])[:50]],
             "history": [{"handle": h, "views": n, "firstAt": f, "lastAt": l} for h, n, f, l in rows]}

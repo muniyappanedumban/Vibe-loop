@@ -54,7 +54,7 @@ export function PromoRules({ p, x, set, busy, run }: { p: PromoFull; x: Extra; s
 }
 
 type Seen = { views: number; people: number; repeatPeople: number; notInterested: number; installed: number; notInstalled: number; perDay: { day: string; views: number; people: number; perPerson: number }[];
-  byState: { name: string; views: number; people: number }[]; byDistrict: { name: string; views: number; people: number }[]; history: { handle: string; views: number; firstAt: number; lastAt: number }[] };
+  byZone?: { name: string; views: number; people: number }[]; byState: { name: string; views: number; people: number }[]; byDistrict: { name: string; views: number; people: number }[]; history: { handle: string; views: number; firstAt: number; lastAt: number }[] };
 const count = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 export function PromoSeen({ id }: { id: string }) {
@@ -63,6 +63,6 @@ export function PromoSeen({ id }: { id: string }) {
     return <div className="mt"><b className="small">Who saw it</b>
       <p className="small">{count(d.views, 'view', 'views')} · {count(d.people, 'person', 'people')} · {d.repeatPeople} saw it again · {d.notInterested} not interested · {d.installed} had the product · {d.notInstalled} did not</p>
       {d.views ? <div className="row wrap" style={{ alignItems: 'flex-start', gap: 24 }}>
-        <div><b className="small">By day</b><ul>{d.perDay.map(a => <li key={a.day}>{a.day}: {count(a.views, 'view', 'views')} · {count(a.people, 'person', 'people')} · {a.perPerson} each</li>)}</ul></div>{area('By state', d.byState)}{area('By district', d.byDistrict)}
+        <div><b className="small">By day</b><ul>{d.perDay.map(a => <li key={a.day}>{a.day}: {count(a.views, 'view', 'views')} · {count(a.people, 'person', 'people')} · {a.perPerson} each</li>)}</ul></div>{d.byZone ? area('By zone', d.byZone) : null}{area('By state', d.byState)}{area('By district', d.byDistrict)}
         <div><b className="small">Latest 50 people</b><ul>{d.history.map(h => <li key={h.handle}>{h.handle}: {h.views} · first {when(h.firstAt)} · last {when(h.lastAt)}</li>)}</ul></div></div> : null}</div>; }}</Gate>;
 }
