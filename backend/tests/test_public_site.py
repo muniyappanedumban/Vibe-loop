@@ -107,3 +107,31 @@ def test_ios_universal_links_file_is_empty_until_configured(client, monkeypatch)
     monkeypatch.setenv("ENV", "prod"); assert pk() == both; monkeypatch.setenv("ENV", "dev")
     monkeypatch.setenv("IOS_APP_IDS", "ABCDE12345.app.loopvib.mobile")
     assert client.get("/_site/.well-known/apple-app-site-association").json()["applinks"]["details"][0]["appIDs"] == ["ABCDE12345.app.loopvib.mobile"]
+
+
+def test_store_links_and_other_apps_come_from_app_family_admin(client):
+    """Owner 15 Dec: LoopVib's own Play / App Store links set in admin show on the site; sister apps only with the section ON;
+    an invite opened on Android tries the installed app first and falls back to Google Play."""
+    from app.cache import cache
+    from app.routes_app_family import NS
+    play, ios = "https://play.google.com/store/apps/details?id=app.vibeloop.mobile", "https://apps.apple.com/in/app/loopvib/id1"
+    apps = {"vibeloop": {"name": "LoopVib", "selfApp": True, "enabled": True, "android": {"url": play}, "ios": {"url": ios}},
+            "ads": {"name": "Sample Ads", "tagline": "Sample tagline", "enabled": True, "web": {"url": "https://ads.example.in"}}}
+    def put(on):
+        with SessionLocal() as db:
+            r = db.get(M.KV, (NS, "live"))
+            if r: r.value = {"section": {"enabled": on}, "apps": apps}
+            else: db.add(M.KV(ns=NS, key="live", value={"section": {"enabled": on}, "apps": apps}))
+            db.commit()
+        cache.delete("site_family")
+    put(False)
+    h = client.get("/_site/").text
+    assert play in h and ios in h and "More from us" not in h
+    put(True)
+    h = client.get("/_site/").text
+    assert "More from us" in h and "https://ads.example.in" in h
+    r = client.get("/_site/qr/abcdefghijkl", headers={"user-agent": "Mozilla/5.0 (Linux; Android 14)"})
+    assert "intent://qr/abcdefghijkl#Intent;scheme=loopvib;package=app.vibeloop.mobile;S.browser_fallback_url=" in r.text and ios in r.text
+    assert "loopvib://qr/abcdefghijkl" in client.get("/_site/qr/abcdefghijkl", headers={"user-agent": "iPhone"}).text
+    with SessionLocal() as db: db.delete(db.get(M.KV, (NS, "live"))); db.commit()
+    cache.delete("site_family")
