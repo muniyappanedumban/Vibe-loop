@@ -99,3 +99,24 @@ def test_raji_opens_the_new_pages():
     assert take_me("open the 3D map", on)["params"]["three"] is True and take_me("open the 3D map", lambda k: False) is None
     assert take_me("open my profile")["route"] == "Profile" and take_me("open my hush profile")["route"] == "ChatMe" and take_me("open edit profile")["route"] == "EditProfile"
     assert take_me("find people")["route"] == "Friends" and take_me("find my friends")["route"] == "Friends" and take_me("find biryani")["route"] == "Search"
+
+
+def test_each_engine_switch_closes_only_its_own_parts(client, riya, on, monkeypatch):
+    """rjiVideo, rjiSocial, rjiIntegrations and the rest: the door itself is asked, with every other switch on."""
+    from fastapi import HTTPException
+    from app.rji_ai import CATALOGUE, gate
+    on(); uid = _uid(client, riya)
+    for key in sorted({v[1] for v in CATALOGUE.values()}):
+        monkeypatch.setitem(BASE["features"], key, False)
+        with SessionLocal() as db:
+            u = db.get(M.User, uid)
+            for fid, (_, engine, _, _) in CATALOGUE.items():
+                try: gate(db, u, fid, count=False); closed = False
+                except HTTPException as e: closed = e.status_code == 404
+                assert closed is (engine == key), (key, fid)
+        monkeypatch.setitem(BASE["features"], key, True)
+
+
+def test_call_translation_has_its_own_switch(client, admin, on):
+    on("rjiOnCall"); sw = lambda: client.get("/admin/rji/call", headers=admin).json()["switches"]
+    assert sw()["rjiCallTranslate"] is False; on("rjiCallTranslate"); assert sw()["rjiCallTranslate"] is True

@@ -1840,6 +1840,10 @@
     "name": "RAJI scheduling",
     "line": "People can have RAJI schedule items for later, up to their plan's limit."
   },
+  "rjiSound": {
+    "name": "RAJI changes the sound when asked",
+    "line": "People can ask RAJI for clearer or louder sound. It changes only after their own tap."
+  },
   "rjiShield": {
     "name": "RAJI scam check",
     "line": "RAJI checks what people receive for scams, fake links and threats, and alerts them."
