@@ -60,7 +60,7 @@ def test_a_shared_video_gets_its_picture_once(client, admin, monkeypatch):
     with SessionLocal() as db:
         p = db.get(M.Post, pid); pic = SP.poster_of(p); assert pic and p.media_url.endswith(".mp4") and not db.get(M.KV, (SP.NS, pid))
         os.remove(os.path.join(R.media_dir(), pic.split("/")[-1]))
-    assert f'og:image" content="{pic}"' in (t := client.get(f"/_site/p/{pid}").text) or pic in t
+    t = client.get(f"/_site/p/{pid}").text; assert f'og:image" content="http://testserver{pic}"' in t and 'og:video" content="http://testserver/media/' in t      # whole addresses: WhatsApp can't read a short one
 
 
 def test_a_post_closed_meanwhile_gets_no_picture_and_failures_stop(client, admin, monkeypatch):

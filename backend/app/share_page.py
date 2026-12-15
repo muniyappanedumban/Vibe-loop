@@ -38,10 +38,15 @@ def app_link(req, c: dict, path: str) -> str:
     return f"intent://{path}#Intent;scheme=loopvib;package=app.vibeloop.mobile;S.browser_fallback_url={quote(back, safe='')};end"
 
 
+def site(c: dict) -> str:
+    """Where /media is: beside /_site on the API itself, at the root of the website (which passes the files through)."""
+    return c["base"].removesuffix("/_site")
+
+
 def render(req, c: dict, path: str, title: str, desc: str, inner: str, *, image: str | None = None, video: str | None = None, index: bool = False, status: int = 200, head: str = "", raji: bool = False) -> HTMLResponse:
     look = req.query_params.get("look"); look = look if look in LOOKS else None; url = f"{c['base']}/{path}"
     theme = {"light": f":root{{{LIGHT}}}", "dark": f":root{{color-scheme:dark;{DARK}}}", "glass": f":root{{{GLASS}}}"}.get(look or "", f":root{{{LIGHT}}}@media(prefers-color-scheme:dark){{:root{{color-scheme:dark;{DARK}}}}}")
-    go = app_link(req, c, path); img = image or c["base"] + "/og-image.png"
+    go = app_link(req, c, path); full = lambda u: site(c) + u if u and u.startswith("/") else u; img = full(image) or c["base"] + "/og-image.png"; video = full(video)      # WhatsApp and others need the whole address
     stores = "".join(f'<a class="btn two" rel="noopener" href="{E(u)}">{t}</a>' for u, t in ((c["play"], "Google Play"), (c.get("ios"), "App Store")) if u)
     get = f'<div class="row">{stores}</div>' if stores else '<p class="s" style="margin:12px 2px 0;text-align:center">LoopVib is coming to Google Play and the App Store.</p>'
     note = '<div class="c n" role="status"><b>LoopVib isn’t on this phone yet</b><p class="s">Get the app, then open the link again. You can also watch it here.</p></div>' if req.query_params.get("get") else ""

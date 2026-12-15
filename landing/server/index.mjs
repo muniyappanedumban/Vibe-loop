@@ -146,15 +146,19 @@ async function proxyApi(req, res, cfg) {
 // A member's post, profile or invite link, and the two files phones read to open such links in the installed app, live on the API's public pages (/_site).
 // The marketing pages have none of them, so before this every shared link answered "page not found" (found live, 15 Dec 2026).
 const MEMBER = [/^\/p\/[A-Za-z0-9_-]{1,64}(?:\/captions\.vtt)?$/, /^\/@[A-Za-z0-9._-]{1,64}$/, /^\/qr\/[A-Za-z0-9_-]{10,64}$/, /^\/embed\/p\/[A-Za-z0-9_-]{1,64}$/, /^\/player\.js$/, /^\/\.well-known\/(?:assetlinks\.json|apple-app-site-association)$/];
-export const memberPath = path => MEMBER.some(r => r.test(path));
-const KEEP = ['content-type', 'cache-control', 'x-robots-tag', 'referrer-policy', 'vary', 'content-language'];
+// The photos and videos on those pages: the API decides who may see a file (a visitor gets only what is open to everybody); here it only passes through.
+const FILES = [/^\/media\/[A-Za-z0-9_-]{6,64}\.[a-z0-9]{2,5}$/, /^\/hls\/[A-Za-z0-9_-]{6,64}\/(?:master|\d{3,4})(?:_\d{3,5})?\.(?:m3u8|ts)$/];
+const fileOf = path => FILES.some(r => r.test(path));
+export const memberPath = path => MEMBER.some(r => r.test(path)) || fileOf(path);
+const KEEP = ['content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'location', 'content-type', 'cache-control', 'x-robots-tag', 'referrer-policy', 'vary', 'content-language'];
 async function memberPage(req, res, cfg) {
   const [path, q] = req.url.split('?'); const look = /(?:^|&)look=(light|dark|glass)(?:&|$)/.exec(q || '')?.[1]; const get = /(?:^|&)get=1(?:&|$)/.test(q || '');
-  const to = new URL('/_site' + path, new URL(cfg.apiOrigin).origin); if (look) to.searchParams.set('look', look); if (get) to.searchParams.set('get', '1');
-  const fwd = (to.protocol === 'https:' ? httpsRequest : httpRequest)(to, { method: req.method, timeout: 15_000, headers: { 'user-agent': req.headers['user-agent'] || '', accept: '*/*', 'x-forwarded-for': clientIp(req, cfg) } }, r => {
+  const file = fileOf(path); const to = new URL((file ? '' : '/_site') + path, new URL(cfg.apiOrigin).origin); if (look) to.searchParams.set('look', look); if (get) to.searchParams.set('get', '1');
+  const fwd = (to.protocol === 'https:' ? httpsRequest : httpRequest)(to, { method: req.method, timeout: 15_000, headers: { 'user-agent': req.headers['user-agent'] || '', accept: '*/*', 'x-forwarded-for': clientIp(req, cfg), ...(file ? Object.fromEntries(['range', 'if-range', 'if-none-match'].filter(k => req.headers[k]).map(k => [k, req.headers[k]])) : {}) } }, r => {
     const h = Object.fromEntries(KEEP.filter(k => r.headers[k]).map(k => [k, r.headers[k]]));
     if (/html/.test(h['content-type'] || '')) h['Content-Security-Policy'] = `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https: ${to.origin}; media-src 'self' https: ${to.origin}; base-uri 'none'; form-action 'self'; frame-ancestors ${path.startsWith('/embed/') ? '*' : "'none'"}`;
-    res.writeHead(r.statusCode || 502, h); r.pipe(res);
+    if (file) { h['Content-Security-Policy'] = "default-src 'none'; sandbox"; h['X-Content-Type-Options'] = 'nosniff'; }
+    res.writeHead(r.statusCode || 502, h); r.pipe(res); res.on('close', () => r.destroy());
   });
   fwd.on('timeout', () => fwd.destroy(new Error('timeout')));
   fwd.on('error', () => { if (!res.headersSent) json(res, 502, { detail: 'LoopVib is having trouble right now. Please try again shortly.' }); });
