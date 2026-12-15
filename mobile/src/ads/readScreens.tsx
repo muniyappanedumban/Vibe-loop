@@ -12,6 +12,7 @@ import { OutreachLeads } from './outreachLeads';
 import { LeadChatBtn, FormGroups } from './leadChat';
 import { AdPicture } from './adPicture';
 import { AdRun, useAdOptions } from './shopAd';
+import { CampaignLevels } from './levels';
 import { Fx, useMotion } from '../lib/motion';
 import { Billing, BizNotice, NoticeCursor, CampaignFull, CreativeRow, GoalResults, Guide, InvoiceFull, Lead, LibraryAd, Report, Suggestion, archiveCampaign, campaignAction, changeBudget, loadOrg, loadNotices, markNoticeRead, setLeadStage, unarchiveCampaign, loadAdLibrary, loadBilling, loadCreatives, loadFeatures, loadGuide, loadGuides, loadSuggestions, loadInvoice, loadLeads, loadReport, loadResults } from './readApi';
 import { ACTION_WORDS, CampaignAction, budgetOn, checkBudget, mayEditBudget, STAGES, STAGE_LABEL, campaignActions, canSetStage, stageError, stageOf } from './actModel';
@@ -140,6 +141,7 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
       {rep.data.metricsNote ? <Text style={T.small}>{rep.data.metricsNote}</Text> : null}
       {(rep.data.byDay ?? []).slice(-14).reverse().map(d => <Row key={d.day} label={d.day} value={`${d.impressions.toLocaleString('en-IN')} seen · ${d.clicks} clicks · ${rupees(d.spend)}`} />)}
     </Card> : null}
+    <CampaignLevels id={cid} budget={now.budget} ended={['cancelled', 'completed', 'rejected', 'archived'].includes(now.status)} />
   </Screen>;
 }
 
@@ -355,10 +357,10 @@ export function MoreScreen({ open, only }: { open?: (page: string) => void; only
   if (may('learn')) return <LearnView onBack={back} />;
   if (may('notifications')) return <NoticesView onBack={back} />;
   return <Screen>
-    <Header title="More" back={false} />
+    <Header title={open ? 'Ads Manager' : 'More'} back={!!open} />
     {f.err || a.err ? <Note text={(f.err || a.err)!} /> : null}
     {f.data && a.data && !pages.length ? <Note text="Nothing more here for your role." /> : null}
-    {pages.map(p => <Pressable key={p.page} onPress={() => (open ? open(p.page) : setPage(p.page))} accessibilityRole="button" accessibilityLabel={p.title}>
+    {[...(open ? [{ page: 'business', title: 'Your ads and wallet' }] : []), ...pages].map(p => <Pressable key={p.page} onPress={() => (open ? open(p.page) : setPage(p.page))} accessibilityRole="button" accessibilityLabel={p.title} style={{ marginBottom: 10 }}>
       <Card><Text style={T.h3}>{p.title}</Text></Card>
     </Pressable>)}
   </Screen>;

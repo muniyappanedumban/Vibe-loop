@@ -3752,6 +3752,13 @@
     "place": "Hush",
     "screen": "Chats"
   },
+  "designLibrary": {
+    "name": "Design library",
+    "purpose": "Ready-made designs to start from in the Design maker, with search and filters. The admin can hide any one of them",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
   "designMaker": {
     "name": "Design maker",
     "purpose": "Make a card, invitation or poster from a few words. The admin sets the free ones a day, paid or free, the price steps, ads and the plans with no daily limit",
@@ -3762,6 +3769,20 @@
   "storyMaker": {
     "name": "Story maker",
     "purpose": "Make a story from text or a source. The admin sets the free ones a day, paid or free, the price steps, ads and the plans with no daily limit",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
+  "photoMaker": {
+    "name": "Photo Maker",
+    "purpose": "A person's own photo as a comic, sketch, film still, quote or card, made on the phone. The admin sets the themes, free ones a day, price and plans",
+    "category": "future",
+    "place": "Create and edit",
+    "status": "development"
+  },
+  "myStyle": {
+    "name": "My Style",
+    "purpose": "Colours, a week's dress plan, hair ideas and sizes from a person's own photo, read on the phone. Adults only. The admin sets the parts, texts, free ones a day, price and plans",
     "category": "future",
     "place": "Create and edit",
     "status": "development"
@@ -4036,6 +4057,66 @@
     "category": "social",
     "place": "Glow",
     "screen": "Drafts"
+  },
+  "noiseControl": {
+    "name": "Noise control",
+    "purpose": "Choose Quiet, Busy or Very loud; voices get louder and clearer in noisy places",
+    "category": "core",
+    "place": "Calls"
+  },
+  "playerEverywhere": {
+    "name": "Player on every page",
+    "purpose": "A small player stays while people use other pages; next, previous, resume and timer",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerBackground": {
+    "name": "Background play",
+    "purpose": "Sound goes on with the phone locked or another app open",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerWindow": {
+    "name": "Small video window",
+    "purpose": "The video stays in a small window over other apps",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerOpenWith": {
+    "name": "Open phone videos",
+    "purpose": "Play videos and songs kept on the phone",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerCalls": {
+    "name": "Play during calls",
+    "purpose": "A video or song can go on during a LoopVib call",
+    "category": "core",
+    "place": "Calls"
+  },
+  "playerNext": {
+    "name": "What to watch next",
+    "purpose": "Suggestions under the player from own files and people followed",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerRaji": {
+    "name": "RAJI in the player",
+    "purpose": "RAJI offers to pause, carry on, change sound or set the timer",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerFormats": {
+    "name": "More movie files",
+    "purpose": "Play MKV, AVI and other files the phone cannot open by itself",
+    "category": "core",
+    "place": "Posts and video"
+  },
+  "playerTv": {
+    "name": "Play on a TV",
+    "purpose": "Send a video to a TV or speaker with Chromecast or AirPlay",
+    "category": "core",
+    "place": "Posts and video"
   },
   "clearSound": {
     "name": "Clear sound and picture",

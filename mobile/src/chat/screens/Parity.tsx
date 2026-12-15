@@ -1,4 +1,5 @@
 import { CallStat, newStat, noteJoin, noteRow, statBody } from '../callStats';
+import { EmptyArt } from '../../components/EmptyArt';
 import { useKeyboardLift } from '../../lib/useKeyboardLift';
 import { LightStatusBar } from '../../components/LightStatusBar';
 // v6 parity screens: 1:1 calls (WebRTC), live camera + snaps, snap viewer, call log, follow requests, story viewers & replies.
@@ -351,6 +352,7 @@ export function CallLog({ navigation }: any) {
       {rows?.length ? <Ev motionKey="hush.call_log" kind="rise">{rows.map(r => { const back = () => navigation.navigate('Call', { peer: r.peer, media: r.media }); const missed = missedOn && r.status === 'missed' && r.direction !== 'out';
         const row = <CRow icon={r.media === 'video' ? 'video' : 'phone'} title={r.peer?.name ?? 'Unknown'} sub={`${r.direction === 'out' ? 'Outgoing' : 'Incoming'} · ${r.status} · ${when(r.startedAt)}`} onPress={back} right={missed ? <Ev motionKey="hush.r72_hush_calls_missed_call_tint" kind="rise"><Text style={{ color: CC.ink, backgroundColor: CC.coralSoft, borderColor: CC.coral, borderWidth: 1, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', fontWeight: '800', fontSize: 11 }}>{$t("app.chat.screens.Parity.missed", "MISSED")}</Text></Ev> : undefined} />;
         return swipeOn && r.peer ? <SwipeReveal key={r.id} animate={swipeMo} label={$t("app.chat.screens.Parity.call_back", "Call back")} color={CC.teal} onAction={back}>{row}</SwipeReveal> : <React.Fragment key={r.id}>{row}</React.Fragment>; })}</Ev> : null}
+      {rows && !rows.length && (end || !more) ? <EmptyArt k="both.r132_screen_calls_empty_art" icon="clock" /> : null}
       {rows && !rows.length && (end || !more) ? <Text style={ct.small}>{kind === 'all' ? simple ? $t("app.chat.screens.Parity.calls_none_simple", "No calls yet. Tap + to call someone.") : $t("app.chat.screens.Parity.no_calls_yet_start_one_from_any_1_1_chat", "No calls yet. Start one from any 1:1 chat.") : $t("app.chat.screens.Parity.calls_none", "No calls of this kind.")}</Text> : null}
       {more && all && !end && !err ? <CBtn small kind="ghost" disabled={busy} title={$t("app.chat.screens.Parity.calls_older", "Show older calls")} style={{ marginTop: 12 }} onPress={() => load(kind, all[all.length - 1]?.id)} /> : null}
     </CScreen>

@@ -1,0 +1,225 @@
+{
+ "seasons": {
+  "hot": {
+   "name": "Hot",
+   "wear": "Loose cotton in light colours.",
+   "shoes": "Breathable sandals or canvas shoes.",
+   "carry": "Cap, sunglasses, sunscreen and a water bottle."
+  },
+  "rainy": {
+   "name": "Rainy",
+   "wear": "A quick-dry top, a light rain jacket and a dark bottom.",
+   "shoes": "Rubber-sole shoes or sandals with grip.",
+   "carry": "Umbrella, waterproof phone cover and spare socks."
+  },
+  "cold": {
+   "name": "Cold",
+   "wear": "An inner tee, a shirt and a sweater or jacket.",
+   "shoes": "Closed shoes with socks.",
+   "carry": "Scarf or shawl, moisturiser and lip balm."
+  },
+  "mild": {
+   "name": "Pleasant",
+   "wear": "One light layer, with a thin jacket or shawl for the evening.",
+   "shoes": "Any closed shoes or sandals you walk well in.",
+   "carry": "Water bottle and a light scarf."
+  }
+ },
+ "places": {
+  "daily": {
+   "name": "Every day",
+   "wear": "Wear what you move easily in.",
+   "watch": "Your daily watch.",
+   "safety": "Keep your phone charged and tell one person if you will be late."
+  },
+  "hill": {
+   "name": "Hill station",
+   "wear": "Add one warm layer even at noon. Evenings turn cold fast.",
+   "watch": "A watch that can take water.",
+   "safety": "Check the last bus and the forest gate. Keep fuel half full. Stay away from cliff edges in mist."
+  },
+  "beach": {
+   "name": "Beach",
+   "wear": "A short kurta, shorts or a light dress. Skip heavy silk.",
+   "watch": "A rubber strap watch, no metal.",
+   "safety": "Swim only where a lifeguard is on duty. Follow the flags."
+  },
+  "temple": {
+   "name": "Temple or holy place",
+   "wear": "Cover shoulders and knees. Carry a cloth for the head where it is asked.",
+   "watch": "A simple watch, and footwear that comes off easily.",
+   "safety": "Some places do not allow shorts, leather or phones. Ask first."
+  },
+  "forest": {
+   "name": "Forest",
+   "wear": "Brown, grey or other dull colours. No bright red or white.",
+   "watch": "A simple watch, and shoes that cover the ankle.",
+   "safety": "Stay in the vehicle, give no food to animals, and leave before the gate closes."
+  },
+  "city": {
+   "name": "City tour",
+   "wear": "Easy layers and a small cross bag.",
+   "watch": "Your daily watch.",
+   "safety": "Keep phone and purse in front of you. Use a marked taxi at night."
+  },
+  "wedding": {
+   "name": "Wedding or festival",
+   "wear": "Silk or your best local dress. Keep one simple piece so the rest stands out.",
+   "watch": "A dress watch in the same metal as your jewellery.",
+   "safety": "Keep jewellery in sight. Share your place with one person."
+  }
+ },
+ "months": {
+  "IN": "cmhhhrrrrmmc",
+  "DL": "cmhhhhrrrmmc",
+  "HR": "cmhhhhrrrmmc",
+  "PB": "cmhhhhrrrmmc",
+  "CH": "cmhhhhrrrmmc",
+  "UP": "cmhhhhrrrmmc",
+  "BR": "cmhhhrrrrmmc",
+  "JH": "cmhhhrrrrmmc",
+  "MP": "cmhhhrrrrmmc",
+  "CG": "cmhhhrrrrmmc",
+  "RJ": "cmhhhhrrrhmc",
+  "GJ": "mmhhhrrrrhmm",
+  "DH": "mmhhhrrrrhmm",
+  "MH": "mmhhhrrrrmmm",
+  "GA": "mmhhhrrrrmmm",
+  "HP": "ccmmmmrrrmcc",
+  "UK": "ccmmmmrrrmcc",
+  "JK": "ccmmmmrrmmcc",
+  "LA": "cccmmmmmmccc",
+  "SK": "ccmmmrrrrmcc",
+  "AR": "ccmmmrrrrmcc",
+  "WB": "cmhhhrrrrmmc",
+  "OD": "mmhhhrrrrmmm",
+  "AS": "cmmhrrrrrmmc",
+  "TR": "cmhhrrrrrmmc",
+  "ML": "cmmmrrrrrmmc",
+  "MN": "cmmmrrrrrmmc",
+  "NL": "cmmmrrrrrmmc",
+  "MZ": "mmmmrrrrrmmm",
+  "KA": "mmhhhrrrrrmm",
+  "KL": "hhhhhrrrrrrm",
+  "TN": "mmhhhhhhrrrr",
+  "PY": "mmhhhhhhrrrr",
+  "AP": "mmhhhhrrrrrm",
+  "TG": "mmhhhrrrrmmm",
+  "AN": "mmhhrrrrrrrr",
+  "LD": "hhhhhrrrrrrm"
+ },
+ "local": {
+  "AP": {
+   "men": "Pancha or trousers with a kurta",
+   "women": "Uppada, Venkatagiri or Mangalagiri saree"
+  },
+  "AS": {
+   "men": "Dhoti and kurta with a gamosa",
+   "women": "Mekhela sador"
+  },
+  "BR": {
+   "men": "Dhoti or pyjama with a kurta",
+   "women": "Bhagalpuri silk saree"
+  },
+  "CG": {
+   "men": "Kosa silk kurta",
+   "women": "Kosa silk saree"
+  },
+  "GA": {
+   "men": "Linen shirt and trousers",
+   "women": "Kunbi saree"
+  },
+  "GJ": {
+   "men": "Kediyu or kurta",
+   "women": "Chaniya choli, or a Bandhani or Patola saree"
+  },
+  "HP": {
+   "men": "Kurta, woollen jacket and Himachali cap",
+   "women": "Salwar suit with a Kullu shawl"
+  },
+  "JH": {
+   "men": "Tussar silk kurta",
+   "women": "Tussar silk saree"
+  },
+  "JK": {
+   "men": "Pheran in the cold months",
+   "women": "Pheran in the cold months"
+  },
+  "KA": {
+   "men": "Panche and shirt",
+   "women": "Mysore silk or Ilkal saree"
+  },
+  "KL": {
+   "men": "Mundu and shirt",
+   "women": "Kasavu saree or set mundu"
+  },
+  "LA": {
+   "men": "Goncha, the woollen robe",
+   "women": "Goncha, the woollen robe"
+  },
+  "MP": {
+   "men": "Kurta with a Chanderi stole",
+   "women": "Chanderi or Maheshwari saree"
+  },
+  "MH": {
+   "men": "Dhotar or pyjama with a kurta",
+   "women": "Paithani or nine-yard saree"
+  },
+  "MN": {
+   "men": "Dhoti and kurta",
+   "women": "Phanek with an innaphi"
+  },
+  "ML": {
+   "men": "",
+   "women": "Jainsem"
+  },
+  "MZ": {
+   "men": "",
+   "women": "Puan"
+  },
+  "NL": {
+   "men": "Ask a local person before you wear a tribal shawl. Some are only for people who earned them.",
+   "women": "Ask a local person before you wear a tribal shawl. Some are only for people who earned them."
+  },
+  "OD": {
+   "men": "Dhoti or pyjama with a Sambalpuri kurta",
+   "women": "Sambalpuri or Bomkai saree"
+  },
+  "PB": {
+   "men": "Kurta pyjama",
+   "women": "Salwar suit with a Phulkari dupatta"
+  },
+  "PY": {
+   "men": "Veshti and shirt",
+   "women": "Silk or cotton saree"
+  },
+  "RJ": {
+   "men": "Angrakha or kurta, with a safa for functions",
+   "women": "Ghagra choli, or a Leheriya saree"
+  },
+  "SK": {
+   "men": "Bakhu",
+   "women": "Bakhu"
+  },
+  "TN": {
+   "men": "Veshti and shirt",
+   "women": "Kanchipuram silk or Chettinad cotton saree"
+  },
+  "TG": {
+   "men": "Pancha or trousers with a kurta",
+   "women": "Pochampally or Gadwal saree"
+  },
+  "TR": {
+   "men": "",
+   "women": "Rignai"
+  },
+  "UP": {
+   "men": "Chikankari kurta",
+   "women": "Banarasi saree or a Chikankari suit"
+  },
+  "WB": {
+   "men": "Dhuti and panjabi",
+   "women": "Tant or Baluchari saree"
+  }
+ }
+}

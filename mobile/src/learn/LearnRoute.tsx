@@ -1,5 +1,6 @@
 // R186 Learn Route screens in the app: categories → listings (search, free/paid) → details with Navigate / Open course.
 // Every call is decided on the server (learnRoute + learnRouteMobile and the part switches); a closed one shows "not available".
+import { OnMap } from '../components/OnMap';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -94,7 +95,7 @@ export function LearnRouteDetail({ navigation, route }: any) {
     {r.err ? <Note text={r.err} /> : !l ? null : <Card>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}><Tag label={PRICE_WORD[l.price]} />{l.priceText ? <Tag label={l.priceText} /> : null}</View>
       {l.description ? <Text style={[T.body, { marginTop: S.sm }]}>{l.description}</Text> : null}
-      {l.address ? <Text style={[T.small, { marginTop: S.sm }]}>{l.address}</Text> : null}
+      {l.address ? <><Text style={[T.small, { marginTop: S.sm }]}>{l.address}</Text><OnMap place={l.address} /></> : null}
       {l.languages.length ? <Text style={T.small}>{l.languages.map(x => (LANG_NAMES as Record<string, string>)[x] ?? x).join(' · ')}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
         {actions(l).map(a => <Btn key={a.kind} small kind={a.kind === 'navigate' ? 'prism' : 'ghost'} title={word[a.kind]} onPress={() => { Linking.openURL(a.url).catch(() => a.kind === 'app' && l.open ? Linking.openURL(l.open) : undefined); }} />)}

@@ -1,0 +1,150 @@
+[
+ {
+  "state": "TN",
+  "district": "%nilgiri%",
+  "town": "Ooty",
+  "facts": [
+   {
+    "group": "ride",
+    "title": "Nilgiri hill train, up",
+    "text": "Mettupalayam to Ooty, once a day. Stops when there are landslides: check on the day.",
+    "source": "IRCTC",
+    "url": "https://www.irctc.co.in/"
+   },
+   {
+    "group": "ride",
+    "title": "Nilgiri hill train, down",
+    "text": "Ooty to Mettupalayam, once a day.",
+    "source": "IRCTC",
+    "url": "https://www.irctc.co.in/"
+   },
+   {
+    "group": "see",
+    "title": "Doddabetta Peak",
+    "text": "The highest point of the Nilgiris.",
+    "source": "Nilgiris district",
+    "url": "https://nilgiris.nic.in/"
+   },
+   {
+    "group": "food",
+    "title": "Ooty varkey and Nilgiri tea",
+    "text": "A crisp baked snack, sold fresh in bakeries.",
+    "source": "Nilgiris district",
+    "url": "https://nilgiris.nic.in/"
+   },
+   {
+    "group": "rule",
+    "title": "E-pass for vehicles",
+    "text": "Vehicles going up to the Nilgiris have needed an e-pass. Check today's rule before you start.",
+    "source": "Nilgiris district",
+    "url": "https://nilgiris.nic.in/"
+   },
+   {
+    "group": "pack",
+    "title": "Warm layer",
+    "text": "Evenings are cold all year. Take a jacket, and a raincoat from June to November.",
+    "source": "Nilgiris district",
+    "url": "https://nilgiris.nic.in/"
+   },
+   {
+    "group": "book",
+    "title": "Hill train tickets",
+    "text": "Seats fill early.",
+    "source": "IRCTC",
+    "url": "https://www.irctc.co.in/"
+   }
+  ]
+ },
+ {
+  "state": "KA",
+  "district": "%chamarajanagar%",
+  "town": "Bandipur",
+  "facts": [
+   {
+    "group": "rule",
+    "title": "Bandipur road at night",
+    "text": "The forest road to Ooty and Wayanad is shut for most vehicles at night.",
+    "source": "Karnataka Forest Department",
+    "url": "https://aranya.gov.in/",
+    "gate": true,
+    "opens": "06:00",
+    "closes": "21:00"
+   }
+  ]
+ },
+ {
+  "state": "KL",
+  "district": "%ernakulam%",
+  "town": "Kochi",
+  "facts": [
+   {
+    "group": "ride",
+    "title": "Kochi Water Metro",
+    "text": "Boats from High Court jetty to Vypin and Fort Kochi, and from Vyttila to Kakkanad. The last boat differs by route.",
+    "source": "Kochi Water Metro",
+    "url": "https://watermetro.co.in/"
+   },
+   {
+    "group": "book",
+    "title": "Water Metro tickets",
+    "text": "Buy at the jetty or in the official app.",
+    "source": "Kochi Water Metro",
+    "url": "https://watermetro.co.in/"
+   },
+   {
+    "group": "safe",
+    "title": "Boats",
+    "text": "Wear the life jacket and wait for the boat to stop.",
+    "source": "Kochi Water Metro",
+    "url": "https://watermetro.co.in/"
+   }
+  ]
+ },
+ {
+  "state": "KL",
+  "district": "%alappuzha%",
+  "town": "Alappuzha",
+  "facts": [
+   {
+    "group": "ride",
+    "title": "Public boats",
+    "text": "Cheaper than a houseboat. Ask for today's times at the jetty.",
+    "source": "Kerala State Water Transport",
+    "url": "https://swtd.kerala.gov.in/"
+   },
+   {
+    "group": "rule",
+    "title": "Houseboats",
+    "text": "Ask for the licence and the life jackets before you pay.",
+    "source": "Kerala State Water Transport",
+    "url": "https://swtd.kerala.gov.in/"
+   }
+  ]
+ },
+ {
+  "state": "HP",
+  "facts": [
+   {
+    "group": "ride",
+    "title": "HRTC buses",
+    "text": "The state bus goes to almost every town.",
+    "source": "HRTC",
+    "url": "https://hrtchp.com/"
+   },
+   {
+    "group": "rule",
+    "title": "Rohtang Pass permit",
+    "text": "Vehicles need a permit. The pass is shut in winter.",
+    "source": "Rohtang permits, Himachal",
+    "url": "https://rohtangpermits.hp.gov.in/"
+   },
+   {
+    "group": "safe",
+    "title": "High places",
+    "text": "Go up slowly and rest the first day. Turn back if you have a bad headache or feel sick.",
+    "source": "Rohtang permits, Himachal",
+    "url": "https://rohtangpermits.hp.gov.in/"
+   }
+  ]
+ }
+]

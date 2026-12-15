@@ -26,3 +26,7 @@ test('every ad place uses the one button; joining is asked first', () => {
   const s = readFileSync(new URL('../src/components/Sponsored.tsx', import.meta.url), 'utf8');
   assert.equal((s.match(/useAdButton\(ad, ev\.click\)/g) ?? []).length, 3); assert.equal((s.match(/Linking\.openURL/g) ?? []).length, 1); assert.match(s, /b\.does === 'group' && !sure\) return setSure\(true\)/); assert.ok(s.indexOf('if (inIt())') > 0 && s.indexOf('if (inIt())') < s.indexOf('return setSure(true)'), 'a member goes to the chat, unasked');
 });
+
+test('a Learn Route ad opens our own page of the listing, also when it has a link', () => {
+  assert.deepEqual(adButton({ url: 'https://x.in', learnRoute: { id: 'lr_1', name: 'Hall' } }, {}), { does: 'learn', title: 'Open in Learn Route', id: 'lr_1' });
+});

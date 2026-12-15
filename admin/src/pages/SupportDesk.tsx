@@ -5,12 +5,13 @@ import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
 import { SupportProblems } from './SupportProblems';
+import { Bills } from './PersonBilling';
 import { due, ruleLine, rulesProblem, STEPS, WHEN_WORDS, DO_WORDS, type AgeRule, type Sla } from '../supportDue';
 
 type Row = { tags?: string[]; personFirst?: boolean; id: string; ticket: string; status: string; priority: string; category: string; module: string | null; subject: string | null;
   department: string | null; assignee: string | null; possibleDuplicateOf: string | null; updatedAt: number; sla?: Sla };
 type Msg = { at: number; from: string; by: string | null; text: string; internal?: boolean };
-type Ticket = Row & { details: string; conversation: Msg[]; related: string[]; live?: boolean; mergedInto: string | null; rating: { stars: number; note: string } | null };
+type Ticket = Row & { reporter?: { id: string } | null; details: string; conversation: Msg[]; related: string[]; live?: boolean; mergedInto: string | null; rating: { stars: number; note: string } | null };
 type Dept = { id: string; name: string };
 type Rule = { tags?: string[]; priority?: string | null; on?: boolean; department: string | null; category?: string | null; module?: string | null; keyword?: string | null };
 type Report = { file?: boolean; onlyNewest?: number | null; tickets: number; pendingByDepartment: Record<string, number>; csat: { ratings: number; average: number | null; distribution: Record<string, number> };
@@ -85,9 +86,10 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
       {x.assignee ? <button className="btn sm ghost" onClick={() => assign(null)}>Unassign</button> : null}
       {(d => d.text ? <Pill tone={d.late ? 'red' : 'gray'}>{d.text}</Pill> : null)(due(x.sla, Date.now()))}
     </div>
+    {x.reporter ? <TicketBills id={x.reporter.id} /> : null}
     <h6 className="dsec">Conversation{x.live ? ' · live, the person may be reading now' : ''}</h6>
     {x.conversation.length === 0 ? <p className="muted small">No messages yet.</p> : x.conversation.map((m, i) =>
-      <div key={i} className={m.internal ? 'note' : ''}><b className="small">{m.from === 'user' ? 'Member' : m.by ?? 'Staff'}{m.internal ? ' · internal' : ''}</b> <span className="muted small">{when(m.at)}</span><div>{m.text}</div></div>)}
+      <div key={i} className={m.internal ? 'note' : ''}><b className="small">{m.from === 'user' ? 'Member' : m.from === 'raji' ? 'RAJI (automatic, from the help pages)' : m.by ?? 'Staff'}{m.internal ? ' · internal' : ''}</b> <span className="muted small">{when(m.at)}</span><div>{m.text}</div></div>)}
     <div className="row wrap mt">
       <select value={cid} onChange={e => setCid(e.target.value)}><option value="">Write a reply…</option>{canned.data?.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}</select>
       {cid && <select value={lang} onChange={e => setLang(e.target.value)}>{['en', ...Object.keys(canned.data?.find(c => c.id === cid)?.texts ?? {})].map(l => <option key={l}>{l}</option>)}</select>}
@@ -101,6 +103,13 @@ function TicketView({ id, depts, go, reload }: { id: string; depts: Dept[]; go: 
       <button className="btn sm ghost" disabled={!into} onClick={() => go(() => api(`/admin/support/tickets/${id}/link`, { method: 'POST', body: { other: into } }), 'Linked', after)}>Link as related</button>
       {x.related.length > 0 && <span className="muted small">Related: {x.related.join(', ')}</span>}</div>
   </Card>; }}</Gate>;
+}
+
+/** The person's plan, orders and receipts beside the ticket: the same card as Person billing, opened only when asked for, because each look is recorded. */
+function TicketBills({ id }: { id: string }) {
+  const [open, setOpen] = useState(false); const [msg, setMsg] = useState('');
+  return <div className="mt"><button className="btn sm ghost" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Hide plan and invoices' : 'Plan and invoices'}</button>
+    {msg ? <p className="small" role="status">{msg}</p> : null}{open ? <div className="grid mt" style={{ gap: 12 }}><Bills id={id} say={setMsg} /></div> : null}</div>;
 }
 
 function Setup({ go }: { go: Go }) {

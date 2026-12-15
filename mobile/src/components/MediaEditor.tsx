@@ -45,10 +45,11 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
   const [tab, setTab] = useState<Tab>('size'); const [all, setAll] = useState(false); const [soundOn, setSoundOn] = useState(true);      // a video plays with its sound while it is edited
   const e: MediaEdit = (id && draft[id]) || it?.edit || NO_EDIT;
   const set = (p: Partial<MediaEdit>) => id && setDraft(d => ({ ...d, [id]: { ...e, ...p } }));
-  const frameW = Math.min(width - 32, 460);
   const srcAr = rotatedAr(it?.file.width, it?.file.height, e.rotate);
   const api = toApiEdit(e, it?.file.width, it?.file.height);
   const crop = cropOf(e, srcAr) ?? { x: 0, y: 0, w: 1, h: 1 };
+  // the whole frame fits between the top row and the panel, however tall the panel is: it never covers Done
+  const [room, setRoom] = useState(0); const full = Math.min(width - 32, 460); const frameW = room > 0 ? Math.max(120, Math.min(full, room * (crop.w * srcAr) / crop.h)) : full;
   // drag moves the crop window; the frame shows exactly what will be posted (R72: each drag replays the crop-grid fade)
   const start = useRef({ cx: 0.5, cy: 0.5 }); const [dragN, setDragN] = useState(0); const eRef = useRef(e); eRef.current = e; const cropRef = useRef(crop); cropRef.current = crop;
   const pan = useMemo(() => PanResponder.create({
@@ -81,7 +82,7 @@ export function MediaEditor({ items, startId, visible, onClose, onSave, onSaveAl
           <Pressable onPress={save} accessibilityRole="button" accessibilityLabel={$t("app.components.MediaEditor.save_edits", "Save edits")} hitSlop={10} style={[st.done, { backgroundColor: brand }]}><Text style={st.doneT}>{$t("app.components.MediaEditor.done", "Done")}</Text></Pressable>
         </View>
 
-        <View style={st.stage}>
+        <View style={st.stage} onLayout={l => setRoom(l.nativeEvent.layout.height)}>
           <Pressable onPressIn={() => setPeek(true)} onPressOut={() => setPeek(false)} accessibilityRole="button" accessibilityLabel={$t('app.components.MediaEditor.compare', 'Compare with the original')} hitSlop={10} style={{ position: 'absolute', top: 8, right: 8, zIndex: 2, paddingVertical: S.xs, paddingHorizontal: S.sm, borderRadius: 999, backgroundColor: 'rgba(0,0,0,0.45)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{'\u25C9'} {$t('app.components.MediaEditor.compare_short', 'Compare')}</Text></Pressable>
           <View {...pan.panHandlers} accessibilityLabel={$t("app.components.MediaEditor.drag_to_position_the_crop", "Drag to position the crop")} style={{ width: frameW }}>
             <EditedMedia uri={it.file.uri} kind={it.file.kind} edit={peek && api ? { ...api, filter: undefined, light: 0 } : (api ?? { rotate: 0, flip: false, srcAr })} width={frameW} radius={18} play sound={soundOn} />

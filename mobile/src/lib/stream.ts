@@ -23,7 +23,7 @@ const cache = new Map<string, Info | null>();
 const mediaId = (uri: string) => (/\/media\/([0-9a-f]{8,40})\.(mp4|mov|webm|m4v)/.exec(uri) || [])[1];
 
 /** The URL to play for `uri`, plus the renditions on offer (empty = original file only). */
-export function useStream(uri: string): { src: string; renditions: string[] } {
+export function useStream(uri: string, choose?: (picked: Quality, all: string[]) => Quality): { src: string; renditions: string[] } {
   const on = useConfig(s => (s.cfg.features as any)?.hlsRenditions === true);
   const [own] = useQuality(); const [sc, sp] = useSound(); const id = mediaId(uri);
   const [info, setInfo] = useState<Info | null>(id ? cache.get(id) ?? null : null);
@@ -34,6 +34,7 @@ export function useStream(uri: string): { src: string; renditions: string[] } {
   if (!on || !info) return { src: uri, renditions: [] };
   const base = useSession.getState().apiUrl;
   const q = own === 'auto' && sc?.picture ? qualityFor(sp.picture, info.renditions) : own;   // a size picked on the video itself wins over the Sound and picture page
-  const pick = q !== 'auto' && info.playlists[q] ? info.playlists[q] : info.master;
+  const want = choose ? choose(q, info.renditions) : q;      // the player everywhere: inside the admin's highest
+  const pick = want !== 'auto' && info.playlists[want] ? info.playlists[want] : info.master;
   return { src: base + pick, renditions: info.renditions };
 }

@@ -25,3 +25,13 @@ test('page titles that rise: real pages, known places, OFF until the admin, and 
   for (const [, page, k] of map) { assert.equal(ROWS[k]?.default, false, k); assert.ok(!none.includes(`'${k}'`), k); assert.match(all, new RegExp(`\\b${page}\\b`)); }
   for (const f of ['components/UI.tsx', 'chat/ui.tsx']) assert.equal(at(`../src/${f}`).split('<Fx on={rise} kind="rise"').length, 3, f);
 });
+// R132, 15 Dec: second batch, each on a real event or a real empty list.
+test('R132 second batch: in the catalogue, OFF, used once in the app, and off the "no screen yet" list', async () => {
+  const { readdirSync } = await import('node:fs'); const src = new URL('../src/', import.meta.url);
+  const text = (readdirSync(src, { recursive: true }) as string[]).filter(f => f.endsWith('.tsx')).map(f => readFileSync(new URL(f, src), 'utf8')).join('\n');
+  const none = readFileSync(new URL('../src/lib/motionNoScreen.ts', import.meta.url), 'utf8');
+  for (const k of ['both.r132_screen_audio_cutter_enter', 'both.r132_screen_audio_library_empty_art', 'both.r132_screen_blocked_seen_empty_art', 'both.r132_screen_business_verify_enter', 'both.r132_screen_calls_empty_art', 'both.r132_screen_choose_seal_empty_art', 'both.r132_screen_converters_empty_art', 'both.r132_screen_creator_dashboard_empty_art', 'both.r132_screen_doc_upload_empty_art', 'both.r132_screen_download_format_enter', 'both.r132_screen_exclusive_content_empty_art', 'both.r132_screen_exclusive_content_enter', 'both.r132_screen_filters_captions_empty_art', 'both.r132_screen_gaming_section_empty_art', 'both.r132_screen_login_security_empty_art', 'both.r132_screen_membership_prices_empty_art', 'both.r132_screen_other_checks_empty_art', 'both.r132_screen_pro_verify_empty_art', 'both.r132_screen_video_cutter_enter', 'glow.r132_creators_dash_earn_count', 'glow.r132_creators_dash_members_bar', 'glow.r132_creators_membership_join', 'glow.r132_seals_seal_granted', 'glow.r132_seals_seal_removed', 'glow.r132_seals_seal_renew_due', 'glow.r132_studio_convert_progress', 'glow.r132_studio_cutter_split', 'glow.r132_studio_download_quality', 'glow.r132_trust_check_progress']) {
+    assert.equal(ROWS[k]?.default, false, k); assert.match(text, new RegExp(`['"]${k}['"]`), k); assert.ok(!none.includes(`'${k}'`), k);
+  }
+  const art = readFileSync(new URL('../src/components/EmptyArt.tsx', import.meta.url), 'utf8'); assert.match(art, /if \(!on\) return null;/);
+});

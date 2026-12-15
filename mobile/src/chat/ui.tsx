@@ -72,7 +72,7 @@ export function CTop({ title, sub, right, onTitleLongPress }: { title: string; s
   const skyT = useSkyline('hush');   // vl9 iOS: the big title was dark-on-dark in dark and glass; Skyline ink follows the live mode
   return (
     <View style={{ marginBottom: 14 }}>
-      <View style={[s.topCard, { marginRight: -useSideRoom(), gap: fit.gap, paddingHorizontal: fit.pad }, ctl()?.bar, skyT?.glass ? { backgroundColor: skyT.glass.fill, borderColor: skyT.glass.line, borderWidth: 1 } : null]}>
+      <View style={[s.topCard, { marginRight: -useSideRoom(), gap: fit.gap, paddingHorizontal: fit.pad }, ctl()?.bar, skyT?.glass ? { backgroundColor: skyT.glass.fill, borderColor: skyT.glass.line, borderWidth: 1, shadowOpacity: 0, elevation: 0 } : null]}>
         <Pressable onPress={() => nav.navigate(tabAlias('ChatMe'))} accessibilityRole="button" accessibilityLabel={$t("app.chat.ui.your_hush_profile", "Your Hush profile")}><CAvatar name={me?.name ?? 'Me'} h={me?.hue ?? 190} size={38} /></Pressable>
         <View style={{ flex: 1, minWidth: 0, alignItems: 'center' }}><DSwitch active="chat" /></View>
         <TopBtnCap.Provider value={fit.size}>{right}

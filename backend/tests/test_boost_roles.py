@@ -214,6 +214,8 @@ def test_every_other_door_to_a_business_is_under_business():
         "rji_voice.py:turn /rji/voice/turn",
         # flagged by name only (unresolved bare call that shares a business helper's name):
         "app_installs.py:store /ads/campaigns/{cid}/store",
+        # Tue 12:00 cut, read by vibeloop8: company sign-in. The setup and connecting ask enterprise.company() for the role; start and finish name a company by its email domain and open only enterprise_sso.OPEN.
+        "enterprise_sso.py:connect /ent/sso/link", "enterprise_sso.py:finish /auth/company/finish", "enterprise_sso.py:put_sso /ent/sso", "enterprise_sso.py:start /auth/company/start",
         "notes.py:answer_invite /me/notes/invites/{owner}/{nid}",
         "notif_rules.py:put_item /me/notif-rules/item",
         "notif_rules.py:put_rules /me/notif-rules",

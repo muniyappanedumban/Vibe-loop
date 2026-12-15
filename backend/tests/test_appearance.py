@@ -4,9 +4,10 @@ from tests.test_v4 import upload, PNG
 
 def test_defaults_and_admin_layer(client, admin):
     a = client.get("/app-config").json()["appearance"]
-    # ON as in the released app: Black, separate looks, chat wallpapers, keyboard look (test_released_defaults.py).
     # Owner order 11 Dec (repeated 12 Dec): light, dark and glass only by default, light for both; system / schedule are the admin's to add.
-    assert a["split"] and a["amoled"]["enabled"] and a["wallpapers"]["enabled"] and a["keyboard"]["enabled"]
+    # Owner, 15 Dec: separate looks, a keyboard look, a background behind Home and Black show only when the admin turns them on.
+    assert a["wallpapers"]["enabled"] and not a["split"] and not a["keyboard"]["enabled"] and not a["wallpapers"]["home"] and client.get("/app-config").json()["features"]["amoledTheme"] is False
+    assert client.put("/admin/config/base", headers=admin, json={"appearance": {"wallpapers": {"home": "yes"}}}).status_code == 400
     assert a["modes"] == {"social": ["light", "dark", "glass"], "chat": ["light", "dark", "glass"]} and a["defaults"] == {"social": "light", "chat": "light"}
     assert client.put("/admin/config/base", headers=admin, json={"appearance": {"modes": {"social": ["light", "dark", "system", "schedule"], "chat": ["light", "dark", "system", "schedule"]}, "amoled": {"enabled": True}, "split": True}}).status_code == 200
     a = client.get("/app-config").json()["appearance"]

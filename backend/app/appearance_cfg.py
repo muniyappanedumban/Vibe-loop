@@ -22,10 +22,11 @@ DEFAULT = {
     "modes": {"social": ["light", "dark", "glass"], "chat": ["light", "dark", "glass"]},   # owner order 11 Dec (repeated 12 Dec): people get light, dark and glass only; system / schedule stay available, the admin adds them   # glass: Skyline is ON by default (R190); for_person drops it for anyone without Skyline
     "amoled": {"enabled": True},                      # pure-black dark variant; the switch people see is features.amoledTheme (R90 Black)
     "schedule": {"from": "19:00", "to": "07:00"},     # when "schedule" mode turns dark
-    "split": True,                                    # separate Glow/Hush controls; ON as in the released app
+    "split": False,                                   # separate Glow/Hush controls: people get light, dark and glass only; the admin turns the rest on (owner, 15 Dec)
     "defaults": {"social": "light", "chat": "light"},   # owner order 11 Dec: light for Glow and Hush
     "wallpapers": {
-        "enabled": True,                                # ON as in the released app
+        "enabled": True,                                # Hush chat wallpapers: ON as in the released app
+        "home": False,                                  # a background of one's own behind Glow home: only when the admin turns it on (owner, 15 Dec)
         "kinds": {k: True for k in KINDS},
         "presets": [
             {"id": "plain", "name": "Plain", "kind": "plain"},
@@ -35,7 +36,7 @@ DEFAULT = {
             {"id": "midnight", "name": "Midnight", "kind": "dark", "color": "#05090B"},
         ],
     },
-    "keyboard": {"enabled": True},                    # ON as in the released app
+    "keyboard": {"enabled": False},                   # only when the admin turns it on (owner, 15 Dec)
     "colorStudio": {"enabled": False},                          # APPEAR-3: people pick their own colours (WCAG AA enforced)
     "sharedThemes": {"enabled": False, "maxPublished": 10},     # APPEAR-3: share / import themes by code, report → staff hide
     "skyline": {"legacyDesigns": False},                        # R190: Skyline ON (owner 12 Dec): the older eleven designs are no longer sent
@@ -83,8 +84,8 @@ def validate(override: dict) -> str | None:
     for m, v in d.items():
         if m in modes and v not in modes[m]: return f"appearance.defaults.{m} must be one of the allowed modes"
     w = a.get("wallpapers", {})
-    if set(w) - {"enabled", "kinds", "presets"}: return "appearance.wallpapers has enabled, kinds, presets"
-    if "enabled" in w and not isinstance(w["enabled"], bool): return "appearance.wallpapers.enabled must be true/false"
+    if set(w) - {"enabled", "home", "kinds", "presets"}: return "appearance.wallpapers has enabled, home, kinds, presets"
+    if any(k in w and not isinstance(w[k], bool) for k in ("enabled", "home")): return "appearance.wallpapers.enabled and home must be true/false"
     if set(w.get("kinds", {})) - set(KINDS) or any(not isinstance(x, bool) for x in w.get("kinds", {}).values()): return f"appearance.wallpapers.kinds: {', '.join(KINDS)} → true/false"
     ps = w.get("presets")
     if ps is not None:

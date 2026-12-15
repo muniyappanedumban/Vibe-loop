@@ -409,7 +409,9 @@ def login(b: SignIn, req: Request, db: Session = Depends(get_db)):
     from .routes_security import sign_in_or_challenge
     return sign_in_or_challenge(db, u, req, "password", {"user": user_admin_json(u)}, proved=True)
 @app.get("/me")
-def me(u: M.User = Depends(current_user)): return user_admin_json(u)
+def me(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .enterprise_sso import only_name
+    return only_name(user_admin_json(u)) if str(db.info.get("vl_sid") or "").startswith("sesco_") else user_admin_json(u)
 
 # ---------- bootstrap: everything the app needs, in client shapes ----------
 def edges(db, u, kind, limit: int = 1000): return [t for t in db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == kind).order_by(M.Edge.at.desc()).limit(limit))]
@@ -761,6 +763,7 @@ class VideoEdit(BaseModel):
     # R171 hands-on video tools: render-time only, while features.videoTools is ON (render._process). -1..1 around "as filmed" (0).
     bright: float = Field(default=0, ge=-1, le=1); contrast: float = Field(default=0, ge=-1, le=1); saturation: float = Field(default=0, ge=-1, le=1)
     rotate: Literal[0, 90, 180, 270] = 0; quality: Literal["auto", "hd", "sd"] = "auto"
+    volume: Literal[0, 50, 100, 150, 200] = 100   # percent of the sound as filmed, 0 = no sound at all; only while features.postVolume is ON
     @model_validator(mode="after")
     def _order(self):
         if self.trimEnd <= self.trimStart: raise ValueError("trimEnd must be greater than trimStart")
@@ -1100,13 +1103,16 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
             "pendingPrivacy": c(M.PrivacyRequest, M.PrivacyRequest.status == "pending"), "gross": float(db.scalar(select(func.coalesce(func.sum(M.Txn.gross), 0)))),
             "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0))))}
 @app.get("/admin/users")
-def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
-    s = select(M.User).order_by(M.User.created_at, M.User.id).offset(offset).limit(page(limit))
+def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db),
+                state: str = Query("", max_length=10), status: str = Query("", max_length=12), kind: str = Query("", max_length=14), phone: str = Query("", max_length=8), paid: bool | None = None, newest: bool = False, more: bool = False):
+    from . import people_list as PL
+    s = PL.narrow(select(M.User), state, status, kind, phone, paid).order_by(*((M.User.created_at.desc(), M.User.id.desc()) if newest else (M.User.created_at, M.User.id))).offset(offset).limit(page(limit))
     if q: s = s.where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, a, q, f"%{q}%"))   # R113: email exact once encrypted
     from .staff_security import staff_zones
     if (z := staff_zones(db, a)): s = s.where(M.User.state.in_(z))
     from .staff_security import hide_email
-    return hide_email(db, a, [user_admin_json(u) for u in db.scalars(s)])
+    rows = db.scalars(s).all(); x = PL.extras(db, rows) if more else {}
+    return hide_email(db, a, [{**user_admin_json(u), **x.get(u.id, {})} for u in rows])
 from . import stepup as _stepup  # noqa: E402  HGV2-05 step-up + scoped codes
 app.include_router(_stepup.router)
 @app.patch("/admin/users/{uid}")
@@ -1374,6 +1380,7 @@ from . import legal_versions; app.include_router(legal_versions.router)  # legal
 from . import media_ready; app.include_router(media_ready.router)  # gap L1544: uploads refused while they can't be processed (features.uploadHealthGate OFF)
 from . import ad_pools; app.include_router(ad_pools.router)  # R170 (a): house and external campaigns on the one engine (features.adPools OFF)
 from . import ad_zone_rules; app.include_router(ad_zone_rules.router)  # R170 (c): named ad zones (features.adZones OFF)
+from . import ad_parts; app.include_router(ad_parts.router)  # 15 Dec: what worked, by day, area, look and group (adsDayReports OFF)
 from . import ad_groups; app.include_router(ad_groups.router)  # L1549: ad groups (features.adGroups OFF)
 from . import biz_webhooks; app.include_router(biz_webhooks.router)  # L277: outbound signed webhooks (features.bizWebhooks OFF)
 from . import short_id as _sid, emergency; app.include_router(_sid.router); app.include_router(emergency.router)  # R138 short ID + emergency info (OFF)
@@ -1438,9 +1445,13 @@ from . import routes_copyright; app.include_router(routes_copyright.router)  # c
 from . import routes_blink_stickers; app.include_router(routes_blink_stickers.router)  # interactive Blink stickers
 from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (LoopVib Earn)
 from . import maker; app.include_router(maker.router)  # Design maker + Story maker (owner 13 Dec), OFF
+from . import design_library; app.include_router(design_library.router)  # ready-made designs for the Design maker (features.designLibrary, OFF)
 from . import maker_video; app.include_router(maker_video.router)  # Story slides as a 60-second video (features.storyVideo, OFF)
+from . import biz_stamps; app.include_router(biz_stamps.router)  # Stamp card for a shop's customers (features.bizStampCard, OFF)
 from . import travel; app.include_router(travel.router)  # R154 places and travel, OFF
 from . import trips; app.include_router(trips.router)  # R154 trips, OFF
+from . import trip_route, trip_local, trip_extras, photo_maker, my_style; [app.include_router(x.router) for x in (trip_route, trip_local, trip_extras, photo_maker, my_style)]  # directions by vehicle and trip cost (owner 14 Dec), OFF
+from . import travel_search; app.include_router(travel_search.router)  # VibeMap places by name, for you, in plain words, OFF
 from . import travel_guide; app.include_router(travel_guide.router)  # R154 area guide, alerts, day plans, OFF
 from . import routes_places; app.include_router(routes_places.router)  # Places: Google Maps search/preview, nearby (features.places)
 from . import moments; app.include_router(moments.router)  # Moments/Sparks: names, show time, replays, shorter Moods (vlq #335)
@@ -1621,6 +1632,7 @@ from . import assessments; app.include_router(assessments.router); app.include_r
 from . import notice_words; app.include_router(notice_words.router)  # C/77: staff change the words of money and plan notices (vibeloop5)
 from . import site_look; app.include_router(site_look.router)  # C/79: banner, links and search details per website
 from . import clear_sound; app.include_router(clear_sound.router)  # Clear sound and picture: switches (OFF), the admin's range
+from . import media_player; app.include_router(media_player.router)  # the media player everywhere: switches (OFF), the admin's limits
 from . import simple_places; app.include_router(simple_places.router)  # Simple LoopVib: each tool on Home, under Tools, or not listed
 from . import plain_names; app.include_router(plain_names.router)  # one list of plain names for the admin panel, the Ads website and the landing site
 from . import vibemoji_art; app.include_router(vibemoji_art.router)  # V4: pictures for VibeMoji (off)
@@ -1686,6 +1698,7 @@ from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoo
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)
 from . import creator_cards; app.include_router(creator_cards.router)  # L1538 Collab Map + Creator Trust Card, read-only (features.collabMap / creatorTrustCard OFF; vibeloop6)
 from . import routes_learn_route_more; app.include_router(routes_learn_route_more.router)  # R186 Learn Route: saved, planner, map point, landing names (each switch OFF; vibeloop5)
+from . import learn_route_ads; app.include_router(learn_route_ads.router)  # R186 Learn Route ads (learnRouteAds + learnRouteAdsWeb / learnRouteAdsMobile, OFF)
 from . import ads_guide21  # noqa: F401  R191 part 5: the 21-step campaign guide on the Ads website (features["adworks.guide21"] OFF; vibeloop5)
 from . import main_switches; app.include_router(main_switches.router); app.add_middleware(main_switches.RjiOff)  # owner 13 Dec: the six main switches on one card, each writing the switch that already exists (vibeloop5)
 from . import config_person_layer; app.include_router(config_person_layer.router)  # R67: read one person's settings layer for the admin editor (vibeloop5)
@@ -1694,6 +1707,7 @@ from . import enterprise, enterprise_admin, enterprise_budgets, enterprise_campa
 from . import my_day as _my_day; app.include_router(_my_day.router)  # My Day: switches, access and prices, recipes (features.myDay OFF; health data stays on the phone)
 from . import myday_moves as _mdm; app.include_router(_mdm.router)  # My Day: workouts and yoga texts, hidden until checked (myDayWorkouts, myDayYoga OFF)
 from . import staff_google as _staff_google; app.include_router(_staff_google.router)  # staff sign-in with Google (features.staffGoogleSignIn OFF; allowed list; second step stays)
+from . import enterprise_sso as _ent_sso; app.include_router(_ent_sso.router)  # Company sign-in with OpenID Connect (features.entSso OFF)
 from . import enterprise_help as _ent_help; app.include_router(_ent_help.router)  # Enterprise help pages (features.entHelp OFF)
 from . import routes_people_desk as _people_desk; app.include_router(_people_desk.router)  # People and money desk: counts about accounts for the admin (features.peopleDesk OFF)
 from . import routes_site_visits as _site_visits; app.include_router(_site_visits.router)  # Website visits: plain page-open counters for the admin (features.siteVisits OFF)

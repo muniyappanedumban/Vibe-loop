@@ -851,7 +851,7 @@ entBranchMap|Enterprise branch map|A company's branches on Vibe Map
 entRji|Enterprise RJI help|RJI answers a company from its help pages and what the person may see
 entRequestForm|Enterprise request form|A business asks for a company panel; staff approve each one
 entHelp|Enterprise help pages|Step-by-step pages for companies
-entSso|Enterprise company sign-in|Sign in with the company's own system; nothing is built behind it yet
+entSso|Enterprise company sign-in|Company sign-in on the Ads website with OpenID Connect, approved by staff
 businessAppeals|Business appeals|A business whose account staff refused can appeal once; staff decide in the one Appeals desk and a reversal only sends it back to review
 featureRulesBusiness|Rules by business|Feature Centre rules can include or leave out businesses by their category or by the business itself
 postVersions|Media versions after posting|Replacing a posted Drop's media keeps its id, likes and comments; the old media is kept as a version the author can see

@@ -1,9 +1,9 @@
 """Clear sound and picture (owner approved the preview on 13 Dec): noise clean-up, sound modes, equaliser, volume above normal and a clearer picture.
 
-Twelve switches, all OFF. `clearSound` is the main one: while it is off for a person, every other one is off for them too.
+Thirteen switches, all OFF. `clearSound` is the main one: while it is off for a person, every other one is off for them too.
   GET /admin/sound/range → {range, limits}
   PUT /admin/sound/range {range, was, reason}     `was` = what the page showed: 409 when somebody changed it since
-The app reads GET /app-config → sound: {calls, modes, boost, edit, picture, rji, compare, notes, watch, headset, strong, range} or null. Volume is a percentage of the normal signal
+The app reads GET /app-config → sound: {calls, modes, boost, edit, picture, rji, compare, notes, watch, headset, strong, place, range} or null. Volume is a percentage of the normal signal
 (200 = twice, about 6 dB); headphones have their own, never higher, limit.
 Editing: Post.edit.noise (off|less|least), eq (five bands, dB) and picture (0-200 %) are used when the video is rendered, plain FFmpeg on our own
 server, and only while `clearEdit` / `clearPicture` are on for the author."""
@@ -27,7 +27,7 @@ NS, KEY, CACHE_KEY = "clearsound", "range", "clearsound:range"
 MAIN = "clearSound"
 # the app's word: the switch
 PARTS = {"calls": "clearCalls", "modes": "soundModes", "boost": "soundBoost", "edit": "clearEdit", "picture": "clearPicture", "rji": "rjiSound",
-         "compare": "soundCompare", "notes": "clearNotes", "watch": "soundWatch", "headset": "headsetDetect", "strong": "strongClean"}
+         "compare": "soundCompare", "notes": "clearNotes", "watch": "soundWatch", "headset": "headsetDetect", "strong": "strongClean", "place": "noiseControl"}
 for _k in (MAIN, *PARTS.values()):
     BASE["features"].setdefault(_k, False); META[_k] = ("both", "vibeloop7", "normal", [] if _k == MAIN else [MAIN])
 

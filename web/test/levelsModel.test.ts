@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { dayName, groupLine, groupsProblem, LOOKS, loose, newGroup, openLooks, putAd, share } from '../src/levelsModel.ts';
+import fs from 'node:fs';
+const FORMATS = /export const FORMATS = \[([^\]]*)\]/.exec(fs.readFileSync(new URL('../src/api.ts', import.meta.url), 'utf8'))![1].match(/\w+/g)!;
+const g = (x = {}) => ({ ...newGroup(1), ...x });
+test('a group is said in words', () => { assert.equal(groupLine(g()), 'Same place as the campaign · 0 ads'); assert.equal(groupLine(g({ on: false, dayCap: 30000, creatives: ['a'], targeting: { radius: { lat: 11, lng: 77, km: 5, label: 'Cross Cut Road' }, hours: { from: '17:00', to: '21:00' } } })), 'Off · 5 km around Cross Cut Road · ₹300 a day · 17:00 to 21:00 · 1 ad'); });
+test('what is wrong is said', () => { assert.equal(groupsProblem([g()], 1000), null); assert.match(groupsProblem([g({ name: ' ' })], 1)!, /name/); assert.match(groupsProblem([g(), g()], 1)!, /Two/); assert.match(groupsProblem([g({ dayCap: 5000 })], 1000)!, /more than/); assert.match(groupsProblem([g({ targeting: { hours: { from: '09:00', to: '09:00' } } })], 1)!, /hours/); });
+test('an ad is in one group only', () => { const l = putAd(putAd([g({ name: 'A' }), g({ name: 'B' })], 0, 'x', true), 1, 'x', true); assert.deepEqual(l.map(x => x.creatives), [[], ['x']]); assert.deepEqual(loose(l, ['x', 'y']), ['y']); });
+test('bars, days, looks', () => { assert.equal(share(5, [10, null, 5]), 50); assert.equal(share(null, [1]), 0); assert.match(dayName('2026-12-15'), /Tue/); assert.deepEqual(LOOKS.map(l => l[0]).sort(), [...FORMATS].sort()); assert.deepEqual(openLooks(f => f === 'image', 'event').map(l => l[0]), ['image', 'event']); });

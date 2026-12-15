@@ -1,0 +1,45 @@
+"""Filters and extra columns of the admin People list (owner 14 Dec). Read by GET /admin/users; same permission and zone rules as that list.
+The extra columns are read in one query each for the rows on the page, never one query per person."""
+from fastapi import HTTPException
+from sqlalchemy import exists, func, select
+from sqlalchemy.orm import Session
+from . import models as M
+from .india_states import codes
+
+DAY = 86_400_000
+STATUS = ("active", "suspended", "closing", "quiet30", "never")
+KINDS = ("personal", "professional", "organisation")
+PHONES = ("android", "ios", "none")
+U = M.User
+
+
+def narrow(s, state: str = "", status: str = "", kind: str = "", phone: str = "", paid: bool | None = None):
+    """The list's query with the chosen filters added. An unknown value is refused, so a typing mistake never looks like "nobody"."""
+    for v, allowed, what in ((status, STATUS, "status"), (kind, KINDS, "kind"), (phone, PHONES, "phone")):
+        if v and v not in allowed: raise HTTPException(400, f"{what}: one of {', '.join(allowed)}")
+    now = M.now_ms()
+    if state: s = s.where(U.state.in_(codes(state)))
+    if status == "active": s = s.where(U.suspended.is_(False), U.last_seen_at >= now - 30 * DAY)
+    elif status == "suspended": s = s.where(U.suspended.is_(True))
+    elif status == "closing": s = s.where(U.settings["deleteAt"].as_string().is_not(None))
+    elif status == "quiet30": s = s.where(U.last_seen_at < now - 30 * DAY)
+    elif status == "never": s = s.where(U.last_seen_at.is_(None))
+    if kind:
+        mode = select(M.KV.value["mode"].as_string()).where(M.KV.ns == "acct_mode", M.KV.key == U.id).scalar_subquery()
+        s = s.where(mode == kind) if kind != "personal" else s.where(func.coalesce(mode, "general").not_in(("professional", "organisation")))
+    if phone:
+        has = lambda *w: exists().where(M.PushToken.user_id == U.id, *w)      # noqa: E731
+        s = s.where(~has()) if phone == "none" else s.where(has(M.PushToken.platform == phone))
+    if paid is not None:
+        pays = exists().where(M.Subscription.user_id == U.id, M.Subscription.status == "active", M.Subscription.renews_at > now); s = s.where(pays if paid else ~pays)
+    return s
+
+
+def extras(db: Session, users: list) -> dict[str, dict]:
+    ids = [u.id for u in users] or [""]; phones: dict[str, set] = {}
+    for uid, p in db.execute(select(M.PushToken.user_id, M.PushToken.platform).where(M.PushToken.user_id.in_(ids))): phones.setdefault(uid, set()).add(p)
+    mode = dict(db.execute(select(M.KV.key, M.KV.value["mode"].as_string()).where(M.KV.ns == "acct_mode", M.KV.key.in_(ids))).all())
+    plan = dict(db.execute(select(M.Subscription.user_id, func.max(M.Plan.name)).join(M.Plan, M.Plan.id == M.Subscription.plan_id)
+                           .where(M.Subscription.user_id.in_(ids), M.Subscription.status == "active", M.Subscription.renews_at > M.now_ms()).group_by(M.Subscription.user_id)).all())
+    return {u.id: {"state": u.state or None, "district": (u.profile or {}).get("district") or None, "kind": mode.get(u.id) if mode.get(u.id) in KINDS else "personal", "phones": sorted(phones.get(u.id, ())),
+                   "phoneChecked": bool(u.phone_verified), "emailChecked": bool(u.email_verified), "plan": plan.get(u.id), "closing": bool((u.settings or {}).get("deleteAt"))} for u in users}

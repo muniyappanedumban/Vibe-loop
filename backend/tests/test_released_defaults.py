@@ -43,7 +43,8 @@ def test_released_features_stay_on_and_nothing_else_starts_on():
 
 def test_released_looks_stay_on():
     for a in (AP.DEFAULT, CR.BASE["appearance"]):
-        assert a["split"] is a["amoled"]["enabled"] is a["wallpapers"]["enabled"] is a["keyboard"]["enabled"] is True
+        assert a["amoled"]["enabled"] is a["wallpapers"]["enabled"] is True
+        assert a["split"] is a["keyboard"]["enabled"] is a["wallpapers"]["home"] is False      # owner, 15 Dec: light, dark and glass; the rest when the admin turns it on
         assert all(a["modes"][m] == ["light", "dark", "glass"] for m in ("social", "chat"))   # owner order 11 Dec: light / dark / glass only; schedule is the admin's to add
 
 

@@ -50,3 +50,11 @@ test('a connected headset picks its mode, unless the person chose another or sai
 test('own equaliser values are kept only when they are five whole numbers', () => {
   assert.deepEqual(cleanPrefs({ own: [99, 0, 0, 0, -99] }).own, [8, 0, 0, 0, -8]); assert.deepEqual(cleanPrefs({ own: [1, 2] }).own, [0, 0, 0, 0, 0]);
 });
+
+test('noise control lifts voices in a busy place, inside the admin\'s limits, and only with its switch', () => {
+  const c: SoundCfg = { ...on, watch: true, place: true }, busy = { ...PREFS, place: 'busy' as const }, loud = { ...PREFS, place: 'loud' as const };
+  assert.deepEqual(watchTune({ ...c, place: false }, busy, 'none'), { eq: [0, 0, 0, 0, 0], volume: 100 });
+  assert.equal(watchTune(c, busy, 'none').volume, 130); assert.equal(watchTune(c, loud, 'none').volume, 160); assert.equal(watchTune(c, loud, 'bluetooth').volume, 150); assert.ok(watchTune(c, busy, 'none').eq[3] > 0);
+  assert.equal(volumeNow(c, loud, true), 160); assert.equal(volumeNow(c, loud, false), 150); assert.equal(volumeNow(c, { ...loud, volume: 80 }, true), 80);
+  assert.equal(cleanPrefs({ place: 'x' }).place, 'quiet'); assert.equal(cleanPrefs({ tone: 'theatre' }).tone, 'theatre');
+});

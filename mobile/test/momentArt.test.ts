@@ -30,7 +30,14 @@ test('every wired key is in the catalogue and has a drawing', () => {
   for (const m of at('../src/screens/WorthIt.tsx').matchAll(/<MomentArt motionKey="(both\.moment_[a-z]+_\d\d)"/g)) wired.add(m[1]);
   for (const f of ['../src/screens/OneTap.tsx', '../src/components/HomeDistrict.tsx', '../src/components/Sponsored.tsx']) for (const m of at(f).matchAll(/<MomentArt motionKey="(both\.moment_[a-z]+_\d\d)"/g)) wired.add(m[1]);
   for (const m of at('../src/screens/Nearby.tsx').matchAll(/['"](both\.moment_[a-z]+_\d\d)['"]/g)) wired.add(m[1]);
-  assert.equal(wired.size, 23);
+  assert.equal(wired.size, 33);
   const none = at('../src/lib/motionNoScreen.ts'); for (const k of wired) assert.ok(!none.includes(`'${k}'`), `${k} has a screen now`);
   for (const k of wired) { assert.ok(KEYS.has(k), k); assert.ok(sceneOf(k), k); }
+});
+test('app motion places marked "not applicable": real keys, one reason each, and none of them is used in the app', async () => {
+  const { MOTION_NOT_APPLICABLE } = await import('../src/lib/motionNotApplicable.ts'); const { readdirSync } = await import('node:fs');
+  const src = new URL('../src/', import.meta.url); const all = MOTION_NOT_APPLICABLE.flatMap(x => x.keys);
+  const text = (readdirSync(src, { recursive: true }) as string[]).filter(f => f.endsWith('.tsx')).map(f => readFileSync(new URL(f, src), 'utf8')).join('\n');
+  assert.equal(new Set(all).size, all.length); for (const x of MOTION_NOT_APPLICABLE) assert.ok(x.why.length > 20 && x.keys.length);
+  for (const k of all) { assert.ok(KEYS.has(k), k); assert.ok(!text.includes(`'${k}'`) && !text.includes(`"${k}"`), k); }
 });

@@ -127,7 +127,7 @@ function FormInbox({ id }: { id: string }) {
   const triage = (rid: string, status: string) => a.run(async () => { await api(`/lead-forms/${id}/responses/${rid}`, { method: 'PATCH', body: { status } }); q.reload(); });
   return (
     <div data-mscreen="FormInbox" className="card">
-      <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><label className="small"><input type="checkbox" checked={due} onChange={e => setDue(e.target.checked)} /> Follow-ups due</label><span className="grow" />
+      <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><label className="small check-line"><input type="checkbox" checked={due} onChange={e => setDue(e.target.checked)} /> Follow-ups due</label><span className="grow" />
         <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { const p = await api<{ link: string }>(`/lead-forms/${id}/placements`, { method: 'POST', body: { kind: 'web' } }); setLink(p.link); })}>Get web link</button>
         <button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.csv`, `lead-form-${id}.csv`))}>Export CSV</button>
         {(['xlsx', 'pdf'] as const).map(x => <button key={x} className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.${x}`, `lead-form-${id}.${x}`))}>{x === 'xlsx' ? 'Excel' : 'PDF'}</button>)}

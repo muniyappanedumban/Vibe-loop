@@ -22,6 +22,7 @@ Duplicate detection: a new ticket from the same person, same category, open in t
 flagged `possibleDuplicateOf` (the person sees it, staff can merge). Canned replies (grievance_desk) take per-language
 texts, so templates are multilingual. Privacy: a ticket holds only what the person sent; staff get no access to their
 chats or Hush messages through it."""
+import logging
 import re
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -37,6 +38,7 @@ from .perms import perm
 
 BASE["features"].setdefault("liveSupport", False)
 BASE["features"].setdefault("supportReportFile", False)      # R67 the support report as a file (staff)
+log = logging.getLogger(__name__)
 router = APIRouter()
 SUP = perm("support")
 REPORT_MAX = 20_000      # tickets one report reads, the newest first; the page and the file say when there were more
@@ -160,6 +162,12 @@ def create(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Sessio
     else: m = {"module": b.module, "subject": b.subject.strip(), "department": route(db, b.category, b.module, text)}
     if dup: m["possibleDuplicateOf"] = dup.code
     _save_meta(db, t.id, m)
+    if t.priority != "urgent" and not m.get("personFirst"):      # RAJI's own first line (admin: RAJI, Super agent; off by default). No "by": it never counts as a staff answer, so the timers keep running
+        try:
+            from .rji_support import first_reply
+            with db.begin_nested(): said = first_reply(db, u, b.category, b.module, m.get("department"), f"{b.subject.strip()}. {b.details.strip()}" if not b.details.startswith("[asked RAJI first]") else b.details)
+            if said: _log(t, {"from": "raji", "msg": said})
+        except Exception: log.exception("raji first reply failed")      # a ticket is never lost because of it
     audit(db, u.handle, "support.create", f"{t.code} {b.module}/{b.category}" + (f" dup?{dup.code}" if dup else "")); db.commit()
     return view(db, t)
 

@@ -1,3 +1,4 @@
+import { Levels } from './levels';
 import { applySkyline } from './skyline';   // R190: the Skyline look while features.skyline is ON
 import { useEffect, useState } from 'react';
 import { advertiserId } from './shortId';
@@ -98,6 +99,7 @@ function Workspace() {
     else if (seg[0] === 'campaigns' && seg[1] === 'new') body = <CampaignWizard adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'edit') body = <CampaignEdit id={seg[1]} adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'duplicate') body = <CampaignDuplicate id={seg[1]} adv={adv} />;
+    else if (seg[0] === 'campaigns' && seg[2] === 'groups') body = <Levels key={seg[1]} id={seg[1]} adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1]) body = <CampaignDetail id={seg[1]} />;
     else if (seg[0] === 'campaigns') body = <Campaigns adv={adv} />;
     else if (seg[0] === 'leads' && pageOn(f, 'adworks.leadsInbox')) body = <Leads />;

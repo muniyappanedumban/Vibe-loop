@@ -11,6 +11,8 @@ import { t as $t } from '../lib/config';
 import { clipSource } from '../lib/showUrl';
 import { inkOn } from '../lib/contrast';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { OpenInPlayer } from './OpenInPlayer';
+import { VideoControls } from './VideoControls';
 import { usePlayerSwitches } from '../lib/playerSwitches';
 
 const SPEEDS = [0.5, 1, 1.5, 2];
@@ -45,6 +47,7 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
             <Text style={st.btnT}>{$t('app.components.InAppVideo.close_short', 'Close')}</Text>
           </Pressable>
           {title ? <Text numberOfLines={1} style={st.title}>{title}</Text> : <View style={{ flex: 1 }} />}
+          <OpenInPlayer uri={uri} title={title} before={onClose} at={() => player.currentTime} />
         </View>
         {failed ? (
           <View style={st.center}>
@@ -53,7 +56,8 @@ export default function InAppVideo({ uri, title, onClose }: { uri: string; title
           </View>
         ) : (
           <View style={{ flex: 1 }}>
-            <VideoView key={attempt} player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls fullscreenOptions={{ enable: false }} allowsPictureInPicture={false} />{/* this sheet is already full screen; the native fullscreen button handed the video to a separate system screen (owner bug 12 Dec) */}
+            <VideoView key={attempt} player={player} style={StyleSheet.absoluteFill} contentFit="contain" nativeControls={false} />
+            <VideoControls player={player} bottom={sw.speedChip ? 12 : ins.bottom + 12} speeds={false} />{/* the app's own buttons; the speeds are in the row below */}
             {loading ? <View style={st.loading} pointerEvents="none"><ActivityIndicator color="#FFFFFF" /><Text style={st.msg}>{$t('app.components.InAppVideo.loading', 'Loading')}</Text></View> : null}
           </View>
         )}

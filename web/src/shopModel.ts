@@ -1,8 +1,8 @@
 // Small-shop ads (shop_ads.py): pure parts, tested in test/shopModel.test.ts. The server answers what is open; nothing here decides it.
-export type Part = 'easy' | 'hold' | 'slots' | 'slotPrices' | 'age' | 'gender' | 'device' | 'readLang' | 'smallZones' | 'raji';
+export type Part = 'easy' | 'hold' | 'slots' | 'slotPrices' | 'age' | 'gender' | 'device' | 'readLang' | 'smallZones' | 'circle' | 'raji' | 'parts' | 'formatPage' | 'groups';
 export type Slot = { id: string; name: string; from: string; to: string; cpm: number | null };
 export type Options = { on: Record<Part, boolean>; slots: Slot[]; minBudget: number; cpm: number; radius: { enabled: boolean; minKm: number; maxKm: number };
-  minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[] };
+  minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[]; /** the looks open to this business, by the admin's switches */ looks?: string[] };
 export type AdState = { key: string; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number };
 export type Circle = { lat: number; lng: number; km: number; label: string } | null;
 export type Easy = { line: string; photo: string | null; how: 'circle' | 'pins'; circle: Circle; pins: string; budget: string; days: string; url?: string; brandId?: string; slots?: string[] };
@@ -81,8 +81,15 @@ export const holdMode = (s: AdState | undefined): 'hold' | 'run' | 'stopped' | n
 export function placeText(t: Record<string, unknown>): string {
   const r = t.radius as { km?: number; minKm?: number; label?: string; lat?: number; lng?: number } | null | undefined, z = (t.zone ?? {}) as Record<string, string[] | undefined>; const out: string[] = [];
   const few = (v: string[] | undefined, one: string) => { if (v?.length) out.push(`${one} ${v.slice(0, 5).join(', ')}${v.length > 5 ? ` and ${v.length - 5} more` : ''}`); };
-  if (r?.km) out.push(`${r.minKm ? `${r.minKm} to ${r.km}` : `Within ${r.km}`} km of ${r.label || `${r.lat}, ${r.lng}`}`);
+  if (r?.km) out.push(`${r.minKm ? `${r.minKm} to ${r.km}` : `Within ${r.km}`} km of ${r.label || 'the place you chose'}`);
   if (t.polygon) out.push('A map area you drew');
   few(z.pins, 'PIN codes'); few(z.states, 'States'); few(z.districts, 'Districts'); few(t.cities as string[] | undefined, 'Cities'); few(z.excludePins, 'Not PIN codes'); few(z.excludeStates, 'Not states'); few(z.excludeDistricts, 'Not districts');
   return out.join(' · ');
 }
+
+/** The next circle with minus or plus: 1 km at a time up to 10, then 5, then 10; always inside the admin's smallest and widest (same steps as the app). */
+export function nextKm(km: number, up: boolean, r: { minKm: number; maxKm: number }): number {
+  const s = up ? (km < 10 ? 1 : km < 50 ? 5 : 10) : km <= 10 ? 1 : km <= 50 ? 5 : 10; const n = up ? Math.floor(km / s) * s + s : Math.ceil(km / s) * s - s; return Math.min(r.maxKm, Math.max(r.minKm, n));
+}
+/** Pulling the edge: the pointer is `px` from the middle of a circle drawn `r0` wide for `km0`. */
+export const pullKm = (km0: number, r0: number, px: number, r: { minKm: number; maxKm: number }) => Math.min(r.maxKm, Math.max(r.minKm, Math.max(1, Math.round(km0 * px / Math.max(1, r0)))));

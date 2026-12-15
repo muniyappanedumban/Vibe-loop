@@ -11,10 +11,9 @@ test('every screen Money2 navigates to is registered in App.tsx', () => {
   for (const name of new Set(targets)) assert.match(app, new RegExp(`\\b${name}\\b`), `navigate('${name}') has no screen`);
 });
 
-test('no screen navigates to the unregistered Subscription screen', () => {
-  for (const f of ['Money2.tsx', 'Earn.tsx', 'Extras.tsx']) {
-    const src = __fs.readFileSync(new URL(`../src/screens/${f}`, import.meta.url), 'utf8');
-    assert.doesNotMatch(src, /navigate\('Subscription'\)/, f);
+test('My plan opens the page where a plan is seen, changed and cancelled', () => {
+  assert.match(app, /Subscription: MyPlan/);
+  for (const [f, n] of [['Money2.tsx', 2], ['Earn.tsx', 1], ['Extras.tsx', 1]] as const) {
+    const src = __fs.readFileSync(new URL(`../src/screens/${f}`, import.meta.url), 'utf8'); assert.equal((src.match(/navigate\('Subscription'\)/g) ?? []).length, n, f);
   }
-  assert.match(money2, /onDone=\{\(\) => navigation\.navigate\('BackstagePass'\)\}/);
 });

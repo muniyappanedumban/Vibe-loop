@@ -1,5 +1,5 @@
 // Places and travel (R154, off): what is around the place of a Drop or a Place Drop, a private travel list, and the person's own switches.
-// Real places only (OpenStreetMap). What the list doesn't say isn't shown: no prices, free rooms or ratings are made up.
+// Real places only (open map data). What the list doesn't say isn't shown: no prices, free rooms or ratings are made up.
 import { noGreen } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
@@ -8,6 +8,7 @@ import Svg, { Circle } from 'react-native-svg';
 import { C, R, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Toggle, useToast } from '../components/UI';
 import { Icon, IconName } from '../components/Icon';
+import { MapCredit } from '../components/MapCredit';
 import { call } from '../lib/api';
 import { linkKey } from '../lib/linkKey';
 import { openLinkSafely } from '../lib/linkSafety';
@@ -52,9 +53,9 @@ export function TravelPlace({ navigation, route }: any) {
       {here && parts.length ? <Sketch at={here} parts={shown} /> : null}
       {parts.length > 1 ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}><Chip label={$t("app.screens.Travel.all", "All")} active={!tab} onPress={() => setTab('')} />{parts.map(p => <Chip key={p.key} icon={ICON[p.key]} label={p.title} active={tab === p.key} onPress={() => setTab(p.key)} />)}</View> : null}
       {shown.map(p => <Section key={p.key} title={p.title}><Card>{p.items.map((i, n) => <Item key={i.id} i={i} icon={ICON[p.key]} tint={TINT[p.key]} last={n === p.items.length - 1} />)}</Card></Section>)}
-      {!parts.length && !v.about ? <Text style={T.small}>{$t("app.screens.Travel.we_have_no_details_for_this_place_yet", "We have no details for this place yet.")}</Text> : null}
+      {!parts.length && !v.about ? <Text style={T.small}>{$t("app.screens.Travel.we_have_no_details_for_this_place_yet", "VibeMap has no details for this place yet.")}</Text> : null}
       {parts.length && !v.exact ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.Travel.distances_are_from_the_middle_of_the_are", "Distances are from the middle of the area.")}</Text> : null}
-      <TextLink on={() => openLinkSafely('https://www.openstreetmap.org/copyright')} style={[T.small, { marginTop: S.lg }]}>{"\u00a9"} OpenStreetMap contributors</TextLink>
+      <MapCredit show={!!parts.length || !!pl?.id} />
     </> : null}
   </Screen>{toast}</View>;
 }

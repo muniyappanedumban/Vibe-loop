@@ -1,4 +1,5 @@
 import { useSkyline } from '../../theme/skylineHooks';
+import { OnMap } from '../../components/OnMap';
 import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 6 (Hush) — Check-in Circle · Plan Board · Birthday Buddy · Ride Rota · Decision Dice · Gift Pool.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b6/* and respects addons.hush.* switches (server returns 403 when off).
@@ -91,6 +92,7 @@ function PlanBoardScreen({ route }: any) {
     {!d ? <Wait err={err} retry={reload} /> : d.map(p => <Ev key={p.id} motionKey="hush.r72_squad_moods_hoods_plan_card_drag" kind="slide"><Card style={{ marginTop: S.md }}>
       <Text style={T.h3}>{p.title}</Text>
       <Text style={[T.small, { marginTop: 2 }]}>{when(p.startsAt)}{p.place ? ` · ${p.place}` : ''} · by {p.createdBy?.name}</Text>
+      <OnMap place={p.place} side="hush" />
       <Fx on={moEvent} kind="pop" changesOnly trigger={p.me ?? ''}><View style={{ flexDirection: 'row', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
         {(['yes', 'maybe', 'no'] as const).map(a => <Chip key={a} label={`${a === 'yes' ? 'Going' : a === 'maybe' ? 'Maybe' : 'Can’t'} · ${p.counts[a]}`} active={p.me === a}
           onPress={() => act('POST', `/addons/b6/plans/${p.id}/rsvp`, { answer: a })} />)}

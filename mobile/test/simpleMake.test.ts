@@ -15,6 +15,6 @@ test('every advanced tool sits behind More, and who sees it never does', () => {
 });
 test('each tool a section waits for is on one of the lists, so nothing is out of reach', () => {
   const s = readFileSync(new URL('../src/screens/Studio.tsx', import.meta.url), 'utf8'); const used = new Set([...s.matchAll(/adv\('(\w+)'\)/g)].map(m => m[1]));
-  for (const k of used) assert.ok(s.includes(`['${k}', $t(`) || s.includes(`['${k}', mode`) || s.includes(`x === '${k}'`), k);
+  for (const k of used) assert.ok(s.includes(`['${k}', $t(`) || s.includes(`['${k}', '`) || s.includes(`['${k}', mode`) || s.includes(`x === '${k}'`), k);
 });
 test('simple: no mood unless picked', () => assert.match(readFileSync(new URL('../src/screens/Studio.tsx', import.meta.url), 'utf8'), /simpleMood && !moodPicked \? ''/));

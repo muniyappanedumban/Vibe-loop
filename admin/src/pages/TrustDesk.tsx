@@ -21,24 +21,29 @@ function TakeSeal() {
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
+type Waiting = { docId: string; userId: string; handle: string; kind: string; at: number; checks: { check: string; ok: boolean }[] };
+const CHECK_WORDS: Record<string, string> = { photo: 'picture', aadhaar_masked: 'masked Aadhaar', name_matches: 'name', dob_matches: 'date of birth', old_enough: 'age' };
+
 export function TrustDesk() {
   const { Card, Pill } = KIT;
   const [q, setQ] = useState<Check[] | null>(null); const [user, setUser] = useState(''); const [docs, setDocs] = useState<Doc[] | null>(null);
   const [why, setWhy] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [rules, setRules] = useState<Record<string, unknown> | null>(null); const [keep, setKeep] = useState<Record<string, string>>({});
+  const [ups, setUps] = useState<{ on: boolean; items: Waiting[]; next: string | null } | null>(null);
   const load = useCallback(async () => {
+    try { setUps(await api('/admin/trust/signups')); } catch (e) { setUps(null); setMsg((e as Error).message); }
     try { setQ((await api<{ items: Check[] }>('/admin/trust/queue?limit=100')).items); } catch (e) { setQ([]); setMsg((e as Error).message); }
     try { setRules(await api<Record<string, unknown>>('/admin/trust/rules')); } catch { setRules(null); }
   }, []);
   useEffect(() => { load(); }, [load]);
-  const findDocs = async (who: string = user) => { setMsg(null); setDocs(null); try { setDocs(await api<Doc[]>(`/admin/trust/docs?user=${encodeURIComponent(who.trim())}`)); } catch (e) { setDocs([]); setMsg((e as Error).message); } };
+  const findDocs = async (who: string = user, quiet = false) => { if (!quiet) setMsg(null); setDocs(null); try { setDocs(await api<Doc[]>(`/admin/trust/docs?user=${encodeURIComponent(who.trim())}`)); } catch (e) { setDocs([]); setMsg((e as Error).message); } };
   const run = async (f: () => Promise<unknown>, ok: string, after: () => Promise<void>) => { setBusy(true); setMsg(null);
     try { await f(); setMsg(ok); } catch (e) { setMsg(e instanceof ApiError && e.status === 409 ? 'It changed while you were reading it. Reloaded: read it again.' : (e as Error).message); }
     finally { await after(); setBusy(false); } };
   const decideCheck = (k: Check, action: 'approve' | 'refuse' | 'unable') => { const r = checkDecision(k, action, why[k.id] ?? ''); if (r.problem) { setMsg(r.problem); return; }
     run(() => api(`/admin/trust/checks/${encodeURIComponent(k.id)}/decide`, { method: 'POST', body: r.body }), { approve: 'Check approved', refuse: 'Check refused', unable: 'Marked as unable to check' }[action], load); };
   const decideDoc = (d: Doc, action: 'accept' | 'refuse' | 'reupload', unmaskedAadhaar = false) => { const r = docDecision(d, action, why[d.id] ?? '', { unmaskedAadhaar }); if (r.problem) { setMsg(r.problem); return; }
-    run(() => api(`/admin/trust/docs/${encodeURIComponent(d.id)}/decide`, { method: 'POST', body: r.body }), unmaskedAadhaar ? 'Refused: unmasked Aadhaar. The picture is deleted now.' : { accept: 'Document accepted', refuse: 'Document refused', reupload: 'Asked for a new upload' }[action], () => findDocs()); };
+    run(() => api(`/admin/trust/docs/${encodeURIComponent(d.id)}/decide`, { method: 'POST', body: r.body }), unmaskedAadhaar ? 'Refused: unmasked Aadhaar. The picture is deleted now.' : { accept: 'Document accepted', refuse: 'Document refused', reupload: 'Asked for a new upload' }[action], async () => { await findDocs(d.userId, true); await load(); }); };
   const view = (d: Doc, n: number) => { const reason = why[`v:${d.id}`] ?? ''; const p = viewProblem(reason); if (p) { setMsg(p); return; }
     run(() => postDownload(`/admin/trust/docs/${encodeURIComponent(d.id)}/file/${n}`, { reason: reason.trim() }, `${d.id}-${n}`), 'Opened (written to the audit log)', async () => {}); };
   const saveKeep = () => { const body: Record<string, number> = {};
@@ -60,6 +65,15 @@ export function TrustDesk() {
         {q && !q.length ? <tr><td colSpan={5} className="muted small">Nothing waiting.</td></tr> : null}
       </tbody></table>
     </Card>
+    {ups?.on ? <Card title="New accounts waiting for their ID check">
+      <p className="muted small">Oldest first. These people can't use LoopVib until one document is accepted. Press Read to open their documents below, then accept or refuse.</p>
+      <table className="tbl stack"><thead><tr><th>Person</th><th>Document</th><th>Sent</th><th>Checked by the server</th><th></th></tr></thead><tbody>
+        {ups.items.map(w => <tr key={w.docId}><td>@{w.handle.replace(/^@/, '')}</td><td>{w.kind.replace(/_/g, ' ')}</td><td>{day(w.at)}</td>
+          <td><span className="row">{w.checks.map(c => <Pill key={c.check} tone={c.ok ? 'mint' : 'coral'}>{`${CHECK_WORDS[c.check] ?? c.check}: ${c.ok ? 'ok' : 'look closer'}`}</Pill>)}</span></td>
+          <td><button className="btn sm" disabled={busy} onClick={() => { setUser(w.userId); findDocs(w.userId); }}>Read</button></td></tr>)}
+        {!ups.items.length ? <tr><td colSpan={5} className="muted small">Nobody is waiting.</td></tr> : null}
+      </tbody></table>{ups.next ? <p className="muted small">More are waiting. They appear here as you decide these.</p> : null}
+    </Card> : null}
     <TakeSeal />
     <Card title="Document centre">
       <p className="muted small">Masked values only (kind and last 4). Opening a picture needs a reason (10–300 characters) and confirming it's you; it is kept in the history and downloads as a file. An Aadhaar picture showing the full number: use "Unmasked Aadhaar" (refused and deleted now).</p>

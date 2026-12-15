@@ -340,7 +340,7 @@ def admin_view(a: M.User = Depends(perm("support.read")), db: Session = Depends(
     rows = db.execute(select(M.KV, A.Advertiser, _checked()).join(A.Advertiser, A.Advertiser.owner_id == M.KV.key).where(M.KV.ns == SHOP).order_by(A.Advertiser.business_name, M.KV.key).limit(501)).all()
     takes = {k: sum(1 for r, _, ok in rows if ok and k in _open_kinds(r.value)) for k in KINDS}
     return {"kinds": [{"kind": k, "switch": sw, "on": asked(f, sw, "glow") is True, "own": own.get(sw) is True, "counts": by[k], "shops": takes[k]} for k, sw in KINDS.items()], "more": len(rows) > 500,
-            "shops": [{"shop": r.key, "name": b.business_name, "status": b.status, "town": r.value.get("town"), "kinds": r.value.get("kinds") or [], "hidden": r.value.get("hidden") or []} for r, b, _ in rows[:500]]}
+            "shops": [{"shop": r.key, "name": b.business_name, "status": "verified" if ok else b.status, "town": r.value.get("town"), "kinds": r.value.get("kinds") or [], "hidden": r.value.get("hidden") or []} for r, b, ok in rows[:500]]}
 
 class HideIn(BaseModel): kind: Kind; hidden: bool; reason: str = Field(min_length=5, max_length=300)
 

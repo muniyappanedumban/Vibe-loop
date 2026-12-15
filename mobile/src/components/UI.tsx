@@ -219,7 +219,7 @@ export function ScoreRing({ score, size = 120, stroke = 12, dark, label = 'Loop 
         {target ? <Circle cx={size / 2 + r * Math.cos(2 * Math.PI * target / 100)} cy={size / 2 + r * Math.sin(2 * Math.PI * target / 100)} r={stroke / 2.6} fill={dark && skylineOn() ? C.violet : C.lime} /> : null}
       </Svg>
       <Text style={{ fontSize: size * 0.27, fontWeight: '700', color: dark ? '#fff' : C.ink, letterSpacing: -1 }}>{score === null ? '—' : score}</Text>
-      <Text style={{ fontSize: Math.max(9, size * 0.08), fontWeight: '700', color: dark ? 'rgba(255,255,255,0.6)' : C.inkSoft }}>{score === null ? 'Need 3+ reactions' : label}</Text>
+      <Text style={{ fontSize: Math.max(9, size * 0.08), fontWeight: '700', color: dark ? '#fff' : C.inkSoft }}>{score === null ? 'Need 3+ reactions' : label}</Text>
     </View>
   );
 }
@@ -421,7 +421,7 @@ export function Choices<K extends string>({ options, value, onChange }: { option
 export function StatStrip({ items, style, motionKey, wrap }: { items: { label: string; value: string; money?: boolean }[]; style?: ViewStyle; motionKey?: string; wrap?: boolean }) {
   // wrap: a label may take two lines instead of being cut (narrow phones; adjustsFontSizeToFit does nothing on web)
   // motionKey (266-place plan): when given, the count-up follows that place's admin switch + Reduce Motion
-  const sky = useSkyline('glow'); const frost = sky?.glass ? { backgroundColor: sky.glass.fill, borderColor: sky.glass.line, borderWidth: 1 } : null;   // glass: the numbers sit on a frosted panel like the cards below them
+  const sky = useSkyline('glow'); const frost = sky?.glass ? { backgroundColor: sky.glass.fill, borderColor: sky.glass.line, borderWidth: 1, ...NO_SHADOW } : null;   // glass: the numbers sit on a frosted panel like the cards below them
   return (
     <View style={[seg.strip, ctl() ? { borderRadius: Math.min(24, ctl()!.r) } : shadow, style, frost]}>
       {items.map((it, i) => (
@@ -445,6 +445,8 @@ const seg = liveSheet(() => StyleSheet.create({
   statL: { fontSize: 13, color: C.inkSoft, fontWeight: '500' }, statV: { fontSize: 22, fontWeight: '700', color: C.ink, letterSpacing: -0.3 },
 }));
 
+/** Glass panels are see-through: on Android a shadow shows INSIDE them as a grey frame (owner's phone, 15 Dec), so they have none. */
+export const NO_SHADOW: ViewStyle = Platform.OS === 'web' ? ({ boxShadow: 'none' } as any) : { shadowOpacity: 0, elevation: 0 };
 export const shadow = Platform.select<ViewStyle>({ web: { boxShadow: '0 6px 20px rgba(14,24,56,0.06)' } as any, default: { shadowColor: '#0E1838', shadowOpacity: 0.06, shadowRadius: 14, shadowOffset: { width: 0, height: 6 }, elevation: 2 } });
 
 const st = liveSheet(() => StyleSheet.create({

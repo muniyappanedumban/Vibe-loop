@@ -16,8 +16,8 @@ type Pin = { pin: string; office: string };
 export function HomeDistrict({ state }: { state: string }) {
   const on = useConfig(s => (s.cfg.features as any).homeDistrict === true) && online() && !!state;
   const [all, setAll] = useState<District[]>([]); const [found, setFound] = useState<District[] | null>(null); const [mine, setMine] = useState<Region | null>(null);
-  const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [no, setNo] = useState('');
-  useEffect(() => { let live = true; setAll([]); setFound(null); setQ(''); setNo(''); if (!on) return;
+  const [q, setQ] = useState(''); const [busy, setBusy] = useState(false); const [no, setNo] = useState(''); const [last, setLast] = useState<'new' | 'changed' | 'gone'>('new');
+  useEffect(() => { let live = true; setLast('new'); setAll([]); setFound(null); setQ(''); setNo(''); if (!on) return;
     Promise.all([call<District[]>('GET', `/geo/states/${encodeURIComponent(state)}/districts`), call<Region>('GET', '/me/region')]).then(([d, r]) => { if (live) { setAll(d); setMine(r); } }).catch(e => { if (live) setNo(e?.message ?? ''); });
     return () => { live = false; }; }, [on, state]);
   useEffect(() => {      // the server searches by name; the newest answer wins
@@ -28,12 +28,13 @@ export function HomeDistrict({ state }: { state: string }) {
   const cur = all.find(d => d.id === mine?.district);
   const hits = (found ?? all).filter(d => d.id !== cur?.id).slice(0, 8);
   const put = (district: string | null, pin?: string | null) => { if (busy) return; const me = scope(); setBusy(true); setNo('');
-    call<Region>('PUT', '/me/region', { state, district, ...(pin !== undefined ? { pin } : {}) }).then(r => { if (same(me)) { setMine(r); setQ(''); } })
+    call<Region>('PUT', '/me/region', { state, district, ...(pin !== undefined ? { pin } : {}) }).then(r => { if (same(me)) { if (district !== cur?.id) setLast(!district ? 'gone' : cur ? 'changed' : 'new'); setMine(r); setQ(''); } })
       .catch(e => { if (same(me)) setNo(e?.message ?? $t("app.components.HomeDistrict.failed", "Not saved. Try again.")); }).finally(() => setBusy(false)); };
   return <View style={{ marginTop: 14 }}>
     <Text style={T.h3}>{$t("app.components.HomeDistrict.title", "District")}</Text>
     <Text style={[T.small, { marginVertical: 6 }]}>{$t("app.components.HomeDistrict.why", "Optional. For local news and offers. Nobody sees it, and it is saved at once.")}</Text>
-    {cur ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}><Chip label={cur.name} active onPress={() => {}} /><MomentArt motionKey="both.moment_adsloc_55" trigger={cur.id} /><Btn small kind="ghost" disabled={busy} title={$t("app.components.HomeDistrict.remove", "Remove")} onPress={() => put(null)} /></View> : null}
+    {cur ? <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}><Chip label={cur.name} active onPress={() => {}} /><MomentArt motionKey={last === 'changed' ? 'both.moment_adsloc_56' : 'both.moment_adsloc_55'} trigger={cur.id} /><Btn small kind="ghost" disabled={busy} title={$t("app.components.HomeDistrict.remove", "Remove")} onPress={() => put(null)} /></View> : all.length ? <MomentArt motionKey={last === 'gone' ? 'both.moment_adsloc_60' : 'both.moment_adsloc_58'} size={28} /> : null}
+    {q.trim() && found?.length ? <MomentArt motionKey="both.moment_adsloc_52" size={28} /> : null}
     {all.length > 8 ? <Field label={$t("app.components.HomeDistrict.find", "Find a district")} value={q} onChangeText={setQ} maxLength={60} autoCorrect={false} /> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hits.map(d => <Chip key={d.id} label={d.name} onPress={() => put(d.id)} />)}</View>
     {cur ? <PinPicker district={cur.id} pin={mine?.pin ?? null} busy={busy} onPick={p => put(cur.id, p)} /> : null}
