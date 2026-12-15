@@ -4,7 +4,7 @@ import { ApiError } from './api';
 /** Owner GO 15 Dec (features.notifyLook, OFF): the LoopVib logo on alerts. App.tsx sets it from /app-config. */
 let alertLogo = false;
 export const setAlertLogo = (on: boolean) => { alertLogo = on; };
-const Logo = () => alertLogo ? <img src="/favicon.png" alt="LoopVib" width={18} height={18} style={{ borderRadius: 5, verticalAlign: 'middle', marginRight: 6 }} /> : null;
+const Logo = () => alertLogo ? <img src="/favicon.png" alt="LoopVib" width={18} height={18} style={{ borderRadius: 'var(--radius)', verticalAlign: 'middle', marginRight: 6 }} /> : null;
 
 /** Loads data with loading / error / retry states. `reload` re-runs the loader. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
