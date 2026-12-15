@@ -787,7 +787,7 @@ function ChatRoomScreen({ navigation, route }: any) {
 export const ChatRoom = withVault('ChatRoom', ChatRoomScreen);
 /** The ChatRoom page itself: on a computer a chat opened from a link or a notification also sits beside the list (webDesk, OFF). */
 export function ChatRoomPage(props: any) {
-  return useDesk() && props.route?.params?.id ? <DeskChats navigation={props.navigation} List={ChatListInner} Room={ChatRoom} first={props.route.params} /> : <ChatRoom {...props} />;
+  return useDesk() && props.route?.params?.id ? <DeskChats navigation={props.navigation} List={ChatListInner} Room={ChatRoom} New={NewChat} first={props.route.params} /> : <ChatRoom {...props} />;
 }
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false);

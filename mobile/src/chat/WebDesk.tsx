@@ -34,7 +34,7 @@ export function DeskChats({ navigation, List, Room, New, first }: { /** a chat o
 
 /** Pages opened on top (Settings, Security, a profile…) on a wide browser: the left rail stays, the page sits in a centred column (webDesk, OFF). */
 export const DESK_HOME = new Set(['Main', 'ChatMain', 'SignIn', 'Onboarding', 'AccountRecovery']);
-export function DeskPage({ navigation, children }: { navigation: any; children: React.ReactNode }) {
+export function DeskPage({ navigation, wide, children }: { /** a chat: the list and the chat need the whole width */ wide?: boolean; navigation: any; children: React.ReactNode }) {
   const go = (to: string) => navigation.navigate(to);
   const items: [string, any, () => void][] = [
     [$t('app.chat.WebDesk.back', 'Back'), 'back', () => (navigation.canGoBack() ? navigation.goBack() : go('Main'))],
@@ -50,7 +50,7 @@ export function DeskPage({ navigation, children }: { navigation: any; children: 
             <Text numberOfLines={1} style={[T.small, { fontSize: 11 }]}>{label}</Text>
           </Pressable>))}
       </View>
-      <View style={{ flex: 1, alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 760 }}>{children}</View></View>
+      <View style={{ flex: 1, alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: wide ? undefined : 760 }}>{children}</View></View>
     </View>
   );
 }
