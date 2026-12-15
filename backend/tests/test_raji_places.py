@@ -18,3 +18,10 @@ def test_a_place_near_a_named_area(client, riya, admin, raji, map_, monkeypatch)
     for q in ("Which bank is best in India", "how do I read faster in English", "what is a metro"): assert ask(q)["kind"] not in ("places", "needPoint"), q
     _sw(client, admin, "travelAsk", False); cache.clear()
     r = ask("A quiet place to study near DB Road"); assert r["kind"] not in ("places", "needPoint") and "bg" not in r
+
+
+def test_notify_why_answer():
+    from app.rji_zero import why_answer
+    a = why_answer("Hush:messages:message")
+    assert a["from"] == "Hush" and a["category"] == "messages" and "System > LoopVib notifications" in a["say"]
+    assert why_answer("bad") is None and why_answer(None) is None and why_answer("a::b") is None
