@@ -11623,5 +11623,8 @@
   "app.components.ProfileHero.ai_person": "AI-made person",
   "app.screens.EditProfile.links_up_to_n": "Links (optional, up to {n}, space separated)",
   "app.chat.screens.Chats.profile": "Profile",
-  "app.components.ProfileTabs.no_posts": "No posts yet."
+  "app.components.ProfileTabs.no_posts": "No posts yet.",
+  "app.components.ProfileTabs.videos": "Videos",
+  "app.components.ProfileTabs.reposts": "Reposts",
+  "app.components.ProfileTabs.tagged": "Tagged"
 }

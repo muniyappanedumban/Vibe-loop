@@ -24,11 +24,11 @@ type Tab = 'media' | 'files' | 'links' | 'groups';
 type Page = { user: { id: string; handle: string; name: string; hue: number; bio?: string; avatar?: string | null }; friend: boolean; pending: boolean; me: boolean; line: { text?: string } | null; since: number | null; groups: { id: string; title: string }[]; glow: boolean; aiPerson: boolean; request: { id: string; text: string } | null };
 
 export function HushPerson({ route, navigation }: any) {
-  const id = String(route.params?.id ?? ''); const pageOn = useSwitch('hushPerson'), askOn = useSwitch('findRequest'); const calls = useFeature('calls'); const me = useSession(s => s.activeId);
+  const id = String(route.params?.id ?? ''); const pageOn = useSwitch('hushPerson'), askOn = useSwitch('findRequest'); const calls = useFeature('calls'); const me = useSession(s => s.activeId); const ready = useSession(s => s.mode === 'online' && !!s.token);      // opened from a link: the sign-in can come after the page
   const [d, setD] = useState<Page | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState<Tab>('media'); const [text, setText] = useState(''); const [busy, setBusy] = useState(false); const { toast, show } = useCToast();
   const shown = useShown(); const convs = useChat(s => s.convs); const turn = React.useRef(0);
   const load = () => { if (!id || !online()) return; const n = ++turn.current; const mine = scope(); setErr(null); call<Page>('GET', `/people/${encodeURIComponent(id)}/hush`).then(r => { if (n === turn.current && same(mine)) setD(r); }).catch((e: any) => { if (n === turn.current) setErr(e?.message ?? ''); }); };
-  useEffect(() => { setD(null); load(); return () => { turn.current++; }; }, [id, me, pageOn, askOn]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setD(null); load(); return () => { turn.current++; }; }, [id, me, ready, pageOn, askOn]);   // eslint-disable-line react-hooks/exhaustive-deps
   usePulled(load);
   if (!pageOn && !askOn) return <CNotReady what={$t(K + 'title', 'Profile')} why={$t('app.screens.GlowLists.not_on_yet', "This isn't switched on yet.")} />;
   if (!d) return <CScreen><CHeader title={$t(K + 'title', 'Profile')} /><Text accessibilityLiveRegion="polite" style={ct.small}>{err ?? $t(K + 'loading', 'Loading…')}</Text>{err !== null ? <CBtn small kind="ghost" title={$t(K + 'retry', 'Try again')} onPress={load} /> : null}</CScreen>;
@@ -57,7 +57,7 @@ export function HushPerson({ route, navigation }: any) {
         {askOn ? <><CInput label={$t(K + 'say', 'Say who you are')} value={text} onChangeText={setText} maxLength={200} multiline placeholder={$t(K + 'say_eg', 'Hi, we met at the film club')} /><Text style={[ct.small, { marginBottom: S.md }]}>{$t(K + 'only_one', 'One request with a few words. No photos, links or calls until {who} says yes.').replace('{who}', u.name.split(' ')[0])}</Text></> : null}
         <CBtn title={$t(K + 'send', 'Send request')} disabled={busy} onPress={() => run(async () => { await chat.friendRequest(at, askOn ? text.trim() : undefined); setText(''); }, $t(K + 'sent', 'Request sent'))} /></CCard>}
     {pageOn && d.friend ? <><CSegmented options={tabs.map(([key, label]) => ({ key, label }))} value={tab} onChange={setTab} style={{ marginBottom: S.md }} />
-      {tab === 'groups' ? groups.length ? <CCard>{groups.map(g => <CRow key={g.id} icon="friends" title={g.title} onPress={() => navigation.navigate('ChatRoom', { id: g.id })} />)}</CCard> : <Text style={ct.small}>{$t(K + 'no_groups', 'No groups together.')}</Text>
+      {tab === 'groups' ? groups.length ? <CCard>{groups.filter(g => shown(g.id)).map(g => <CRow key={g.id} icon="friends" title={g.title} onPress={() => navigation.navigate('ChatRoom', { id: g.id })} />)}</CCard> : <Text style={ct.small}>{$t(K + 'no_groups', 'No groups together.')}</Text>
         : !conv ? <Text style={ct.small}>{$t(K + 'no_chat', 'Nothing shared yet.')}</Text> : conv.locked ? <Text style={ct.small}>{$t(K + 'locked', 'This chat is locked. Open the chat to see what is in it.')}</Text>
         : <ChatMedia key={conv.id} navigation={navigation} route={{ ...route, params: { id: conv.id, title: u.name, inside: tab } }} />}</> : null}
     {d.glow ? <CCard style={{ marginTop: S.md }}><CRow icon="star" title={$t(K + 'glow', 'Glow profile')} sub={$t(K + 'glow_by', 'Linked by {who}').replace('{who}', u.name.split(' ')[0])} onPress={() => navigation.navigate('CreatorProfile', { id: u.id })} /></CCard> : null}

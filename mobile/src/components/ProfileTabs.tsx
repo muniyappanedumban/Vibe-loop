@@ -5,6 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
 import { call, online } from '../lib/api';
+import { useOwn, useOwnWord } from '../lib/own';
 import { inkOn } from '../lib/contrast';
 import { Mo } from '../lib/motionKit';
 import { pictureLabel } from '../lib/pictureLabel';
@@ -23,7 +24,7 @@ function Tile({ p, h, big, onPress, by }: { p: any; h: number; big?: boolean; on
   const clip = isClip(p); const pic = clip ? posterOf(p) : mediaUri(p.mediaUrl); const bg = p.bg ?? `hsl(${p.hue ?? 260}, 45%, 45%)`; const [bad, setBad] = useState(false);
   return <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${pictureLabel(p, by)}${p.text ? `. ${p.text.slice(0, 60)}` : ''}`} style={{ height: h, borderRadius: big ? 20 : 14, overflow: 'hidden', backgroundColor: pic && !bad ? C.line : bg }}>
     {pic && !bad ? <Image source={{ uri: pic }} style={{ width: '100%', height: '100%' }} resizeMode="cover" onError={() => setBad(true)} />
-      : <Text style={{ padding: big ? 16 : 10, color: p.bg ? inkOn(p.bg) : '#fff', fontWeight: '700', fontSize: big ? 18 : 12, lineHeight: big ? 24 : 16 }} numberOfLines={big ? 8 : 5}>{p.text || p.kind}</Text>}
+      : <Text style={{ padding: big ? 16 : 10, color: p.bg ? inkOn(p.bg) : '#fff', fontWeight: '700', fontSize: big ? 18 : 12, lineHeight: big ? 24 : 16 }} numberOfLines={big ? 8 : 4}>{p.text || p.kind}</Text>}
     {clip ? <View style={{ position: 'absolute', right: 8, bottom: 8, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 12, padding: 5 }}><Icon name="play" size={big ? 16 : 11} color="#fff" /></View> : null}
     {p.pinned ? <View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")} style={{ position: 'absolute', left: 8, top: 8, backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 12, padding: 5 }}><Icon name="pin" size={12} color="#fff" /></View> : null}
   </Pressable>;
@@ -45,6 +46,7 @@ export function Mosaic({ items, open, by }: { items: any[]; open: (p: any) => vo
 export function ProfileTabs({ uid, own, name, posts, parts, open, navigation, state, empty, more }: { uid: string; own?: boolean; name: string; posts: any[]; parts: Parts; open: (p: any) => void; navigation: any;
   /** loading, an error or a private account, shown in place of the posts */ state?: React.ReactNode; empty: string; /** my Saved and Liked tabs (glowProfileTabs) */ more?: { options: { key: string; label: string }[]; tab: string; setTab: (t: any) => void; items: any[] | null; err?: string } }) {
   const [tab, setTab] = useState<Tab>('posts'); const [got, setGot] = useState<{ tab: Tab; items: any[]; next: number | null } | null>(null); const [err, setErr] = useState<string | null>(null); const [waiting, setWaiting] = useState(0); const [busy, setBusy] = useState(false);
+  const own1 = useOwn(), word = useOwnWord(); const name1 = (id: string, plain: string) => (own1 ? word(id, plain) : plain);      // our names (ownNames, OFF) or the plain ones
   const askOn = useSwitch('collabRequests'); const far = tab === 'passed' || tab === 'together'; const turn = React.useRef(0);
   const load = (from = 0) => { if (!far || !uid || !online()) return; const n = ++turn.current; setErr(null); setBusy(true); if (!from) setGot(null);
     call<any>('GET', `/users/${encodeURIComponent(uid)}/${tab === 'passed' ? 'passed-on' : 'tagged'}?cursor=${from}`).then(r => { if (n === turn.current) setGot(g => ({ tab, items: from && g ? [...g.items, ...r.items] : r.items ?? [], next: r.nextCursor ?? null })); })
@@ -52,7 +54,7 @@ export function ProfileTabs({ uid, own, name, posts, parts, open, navigation, st
   useEffect(() => { load(); return () => { turn.current++; }; }, [tab, uid]);   // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (own && tab === 'together' && askOn) call<any[]>('GET', '/me/collab-requests').then(r => setWaiting(r.length)).catch(() => {}); }, [own, tab, askOn]);
   const mine = posts.filter(p => !p.canvas?.repostOf || !parts?.reposts); const clips = mine.filter(isClip);      // passed-on posts have their own tab; without it they stay here
-  const options = ([['posts', $t(K + 'posts', 'Posts')], ['watch', $t(K + 'watch', 'Watch')], ...(parts?.reposts ? [['passed', $t(K + 'passed', 'Passed on')]] : []), ...(parts?.together ? [['together', $t(K + 'together', 'Together')]] : [])] as [Tab, string][])
+  const options = ([['posts', $t(K + 'posts', 'Posts')], ['watch', name1('watch', $t(K + 'videos', 'Videos'))], ...(parts?.reposts ? [['passed', own1 ? $t(K + 'passed', 'Passed on') : $t(K + 'reposts', 'Reposts')]] : []), ...(parts?.together ? [['together', name1('together', $t(K + 'tagged', 'Tagged'))]] : [])] as [Tab, string][])
     .map(([key, label]) => ({ key, label })).concat((more?.options ?? []) as any);
   const pick = (t: Tab) => { setTab(t); more?.setTab(t === 'saved' || t === 'liked' ? t : 'all'); };
   const say = (w: string) => <Text style={[T.small, { marginVertical: S.md }]}>{w}</Text>;
@@ -60,14 +62,14 @@ export function ProfileTabs({ uid, own, name, posts, parts, open, navigation, st
   return <View style={{ marginTop: S.lg }}>
     <Mo motionKey="glow.r72_profile_creator_tab_indicator_stretch" trigger={tab}><Segmented options={options} value={tab} onChange={pick} style={{ marginBottom: S.md }} /></Mo>
     {kept ? more?.err ? <LoadState err={more.err} /> : <>{<Mosaic items={more?.items ?? []} by={name} open={open} />}{!more?.items?.length ? say($t(K + 'nothing', 'Nothing here yet.')) : null}</>
-      : !far ? <>{state}<Mosaic items={tab === 'watch' ? clips : mine} by={name} open={open} />{!state && !(tab === 'watch' ? clips : mine).length ? say(tab === 'watch' ? $t(K + 'no_videos', 'No videos yet.') : empty) : null}</>
+      : !far ? <>{mine.length ? null : state}<Mosaic items={tab === 'watch' ? clips : mine} by={name} open={open} />{!state && !(tab === 'watch' ? clips : mine).length ? say(tab === 'watch' ? $t(K + 'no_videos', 'No videos yet.') : empty) : null}</>
       : err ? <LoadState err={err} onRetry={() => load()} /> : !list ? <LoadState loading /> : tab === 'passed' ? <>
         {list.items.map(x => <Card key={x.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('PostDetail', { id: x.post.id })}>
           <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}>
             <View style={{ width: 84 }}><Tile p={x.post} h={84} by={x.author.name} onPress={() => navigation.navigate('PostDetail', { id: x.post.id })} /></View>
             <View style={{ flex: 1 }}>{x.words ? <Text style={T.small} numberOfLines={2}>{x.words}</Text> : null}<Text style={[T.body, { fontWeight: '700' }]} numberOfLines={2}>{x.post.text || $t(K + 'a_post', 'A post')}</Text>
               <Text style={T.small}>{$t(K + 'first', 'First posted by {who}').replace('{who}', '@' + x.author.handle.replace(/^@/, ''))}</Text></View></View></Card>)}
-        {!list.items.length ? say($t(K + 'none_passed', 'Nothing passed on yet.')) : null}<Text style={T.small}>{$t(K + 'allowed', 'Only posts whose author allows it.')}</Text></> : <>
+        {!list.items.length ? say($t(K + 'nothing', 'Nothing here yet.')) : null}<Text style={T.small}>{$t(K + 'allowed', 'Only posts whose author allows it.')}</Text></> : <>
         {own && waiting ? <Card style={{ marginBottom: S.md }}><Row icon="users" title={$t(K + 'waiting', 'Waiting for your yes: {n}').replace('{n}', String(waiting))} onPress={() => navigation.navigate('CollabRequests')} /></Card> : null}
         <Mosaic items={list.items} by={name} open={p => navigation.navigate('PostDetail', { id: p.id })} />
         {!list.items.length ? say($t(K + 'none_together', 'No posts with others yet.')) : null}{own ? <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'yes_first', 'Nobody sees these until you say yes.')}</Text> : null}</>}

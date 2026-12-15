@@ -5,7 +5,7 @@ import { Text, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { chat, useChat } from '../chat/useChat';
 import { hushSettings, patchHush } from '../chat/hushPrefs';
-import { call, online } from '../lib/api';
+import { call, online, useSession } from '../lib/api';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { hushShown } from '../lib/sides';
 import { usePulled } from '../lib/usePulled';
@@ -19,9 +19,10 @@ export type Parts = { line: Who; reposts: boolean; together: boolean; numbers: b
 export const whoWords = (): [Who, string][] => [['everyone', $t(K + 'everyone', 'Everyone')], ['friends', $t(K + 'friends', 'Friends')], ['nobody', $t(K + 'nobody', 'Nobody')]];
 /** My choices. A change shows at once and goes back if the server says no. */
 export function useParts(on: boolean, show: Say) {
+  const ready = useSession(s => s.mode === 'online' && !!s.token);
   const [v, setV] = useState<Parts | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { if (!on || !online()) return; setErr(null); call<Parts>('GET', '/me/profile-parts').then(setV).catch((e: any) => setErr(e?.message ?? '')); };
-  useEffect(load, [on]); usePulled(load);
+  useEffect(load, [on, ready]); usePulled(load);
   const put = (b: Partial<Parts>) => { const was = v; setV(x => x && { ...x, ...b }); return call<Parts>('PUT', '/me/profile-parts', b).then(setV).catch((e: any) => { setV(was); show(e?.message ?? $t(K + 'failed', 'That did not work. Try again.'), 'err'); }); };
   return { v, put, load, err };
 }
@@ -81,10 +82,10 @@ export function WhatOthersSee({ navigation }: any) {
 /** One page over settings that exist: the @ID search (profile.hidden), the number search (contact_match), suggestions, who may write and who may add me to groups. */
 export function WhoFindsMe({ navigation }: any) {
   const { toast, show } = useToast(); const on = useSwitch('findRequest'); const number = useSwitch('contactMatch'), addOn = useSwitch('groupAddChoice'); const p = useChat(s => s.profile); const { v, put, err, load } = useParts(on, show);
-  const [byNumber, setByNumber] = useState<boolean | null>(null); const [add, setAdd] = useState<string | null>(null);
+  const ready = useSession(s => s.mode === 'online' && !!s.token); const [byNumber, setByNumber] = useState<boolean | null>(null); const [add, setAdd] = useState<string | null>(null);
   const bad = (e: any) => show(e?.message ?? $t(K + 'failed', 'That did not work. Try again.'), 'err');
   useEffect(() => { if (!on || !online()) return; if (!p) chat.loadAll().catch(() => {}); if (number) call<any>('GET', '/me/contacts/findable').then(r => setByNumber(r.on)).catch(() => {});
-    if (addOn) hushSettings<any>().then(r => setAdd(r.settings.whoCanAdd ?? 'everyone')).catch(() => {}); }, [on, number, addOn]);   // eslint-disable-line react-hooks/exhaustive-deps
+    if (addOn) hushSettings<any>().then(r => setAdd(r.settings.whoCanAdd ?? 'everyone')).catch(() => {}); }, [on, number, addOn, ready]);   // eslint-disable-line react-hooks/exhaustive-deps
   const numbers = (x: boolean) => { setByNumber(x); call<any>('PUT', '/me/contacts/findable', { on: x }).then(r => setByNumber(r.on)).catch(e => { setByNumber(!x); bad(e); }); };
   const groups = (x: string) => { const was = add; setAdd(x); patchHush({ whoCanAdd: x } as any).then(() => {}, (e: any) => { setAdd(was); bad(e); }); };
   return <View style={{ flex: 1 }}><Screen><Header title={$t(K + 'find_me', 'Who can find me')} />

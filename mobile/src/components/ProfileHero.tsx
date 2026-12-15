@@ -21,6 +21,7 @@ import { isDark } from '../theme/appearance';
 import { profileLook, avatarLook } from '../theme/designLook';
 import { coverColours, nameFont, frameRadius, type ProfileTheme } from '../lib/profileTheme';
 import { useSimple } from '../lib/simple';
+import { isOwn, useOwn, useOwnWord } from '../lib/own';
 import { useSkyline } from '../theme/skylineHooks';
 
 const abs = (u?: string | null) => showUrl(u);
@@ -46,8 +47,9 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
   const mutualLine = m && m.count ? `Followed by ${names.slice(0, 2).join(', ')}${m.count > 2 ? ` and ${m.count - Math.min(2, names.length)} other${m.count - Math.min(2, names.length) === 1 ? '' : 's'}` : ''} you follow` : null;
   const base = profileLook(partOf('profile'), isDark()); const look = ours ? { ...(base ?? { cover: {}, statTiles: false, sheet: null, center: false }), nameOnCover: true } as NonNullable<typeof base> : base; const mid = look?.center ? { textAlign: 'center' as const } : null;   // R110: no design = today's header
   const paint = coverColours(user.theme), font = nameFont(user.theme, Platform.OS);   // P2: the owner's own look; none = as before
-  const simple = useSimple(); const word = simple ? (x: string) => x : lexText;   // simple mode: Posts, Followers, Following
-  const stats = [{ label: simple ? 'Posts' : 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }].slice(0, user.numbers === false ? 1 : 3);
+  const simple = useSimple(); const word = simple || isOwn() ? (x: string) => x : lexText;   // simple mode: Posts, Followers, Following
+  const own = useOwn(), ownWord = useOwnWord();      // our own names for the numbers (ownNames, OFF)
+  const stats = [{ label: simple || own ? 'Posts' : 'Drops', value: fmt(user.posts ?? 0) }, { label: own ? ownWord('supporters', 'Followers') : 'Followers', value: fmt(user.followers ?? 0) }, { label: own ? ownWord('picks', 'Following').replace(/^My (.)/, (_, c) => c.toUpperCase()) : 'Following', value: fmt(user.following ?? 0) }].slice(0, user.numbers === false ? 1 : 3);
   const sky = useSkyline('glow'); const c = sky?.c;      // R190 Skyline choice 1 (cover with left avatar); null while the skyline switch is OFF: today's header
   return (
     <View>

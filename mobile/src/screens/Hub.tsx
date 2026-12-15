@@ -219,7 +219,8 @@ function CreatorProfileShown({ navigation, route }: any) {
   const [srv, setSrv] = useState<{ user: any; items: any[]; locked: boolean } | null>(null);
   const [srvErr, setSrvErr] = useState<string | null>(null);   // a profile that didn't load says so, instead of looking like an empty one
   const loadSrv = () => { if (online() && id) call<any>('GET', `/users/${id}/posts`).then(r => { setSrv(r); setSrvErr(null); }).catch((e: any) => setSrvErr(e?.message || 'Could not load posts')); };
-  useEffect(loadSrv, [id, so.following.length, (so.requested ?? []).length]);
+  const ready = useSession(s => s.mode === 'online' && !!s.token);      // opened from a link: the sign-in can come after the page
+  useEffect(loadSrv, [id, ready, so.following.length, (so.requested ?? []).length]);
   const posts: any[] = srv ? srv.items : so.posts.filter(p => p.by === id);
   const nv = useViewer(); const nvOn = useViewerOn(); const openDrop = (p: any) => { const set = nvOn ? gridSet(posts, p.id, x => mediaUri(x)!) : null; if (!set) return navigation.navigate('PostDetail', { id: p.id }); nv.open({ ...set, actions: it => { nv.close(); navigation.navigate('PostDetail', { id: postOf(it.key) }); } }); };
   const c = (srv?.user ?? c0) as typeof c0;

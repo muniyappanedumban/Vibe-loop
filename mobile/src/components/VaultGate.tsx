@@ -49,7 +49,7 @@ export function VaultGate({ screen, params, navigation, children }: { screen: st
   const outerCovered = useContext(Covered); const around = useMemo(() => ({ screen, key }), [screen, key]);
   // One structure, covered or not: a different one would make React unmount the screen.
   return (
-    <View onStartShouldSetResponder={onTap} style={[st.fill, { backgroundColor: CC.bg }]}>
+    <View onStartShouldSetResponder={onTap} style={[st.fill, { backgroundColor: !covered && (params as any)?.inside ? undefined : CC.bg }]}>{/* shown inside another page: no ground of its own unless it is covered */}
       <View ref={box} style={[st.fill, covered && { opacity: 0 }]} pointerEvents={covered ? 'none' : 'auto'} accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} aria-hidden={covered}>
         <Around.Provider value={around}><Covered.Provider value={covered || outerCovered}>{mounted ? <React.Fragment key={keyed.current}>{children}</React.Fragment> : null}</Covered.Provider></Around.Provider>
       </View>

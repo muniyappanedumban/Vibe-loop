@@ -63,6 +63,7 @@ function ChatMediaScreen({ route, navigation }: any) {
   );
 }
 export const ChatMedia = withVault('ChatMedia', ChatMediaScreen);
+/** Inside a person's page (HushPerson), which shows it only for a chat the vault shows now and takes it away when the vault locks. */
 
 /** #368: your OWN photo/video from Hush becomes a public Glow Drop only when you confirm. Others' media can't be picked here
  *  (and the server refuses to make anyone else's chat file public). Snaps are never offered. */
