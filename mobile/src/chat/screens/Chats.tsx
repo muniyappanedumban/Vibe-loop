@@ -504,7 +504,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     await mayGoPlain(c, 'photo');   // one question for the whole pick
     if (!(await okToUploadNow(list.reduce((n, f) => n + (f.size ?? 0), 0), 'hush'))) return;   // big, and on mobile data
     if (many && list.length > 1) { await sendMany(list); return; }
-    for (let i = 0; i < list.length; i++) { const f = list[i]; await chat.send(id, { text: i === 0 ? txt.trim() : '', kind: 'file', replyTo: i === 0 ? reply?.id : undefined, ...(expSec ? { expireAfterSec: expSec } : {}) }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size }, true); }
+    for (let i = 0; i < list.length; i++) { const f = list[i]; await chat.send(id, { text: i === 0 ? txt.trim() : '', kind: 'file', replyTo: i === 0 ? reply?.id : undefined, ...(expSec ? { expireAfterSec: expSec } : {}), ...((f as any).coverUrl ? { attachmentPoster: (f as any).coverUrl } : {}) }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size }, true); }
     const one = list.length === 1 ? (list[0].kind === 'video' ? 'Video' : 'Photo') : `${list.length} items`;
     setTxt(''); setReply(null); show(netOn ? `${one} uploading — keep chatting` : 'Saved offline — sends when you reconnect');
   }); };

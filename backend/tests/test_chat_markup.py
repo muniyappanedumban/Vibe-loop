@@ -79,3 +79,35 @@ def test_trim_a_video_before_sending(client, riya, monkeypatch):
         for u in (j["url"], j["cover"]):
             f = db.get(M.MediaFile, u.split("/")[-1].split(".")[0]); assert f.owner_id == ME and f.public is False
     assert os.path.exists(path)                                                    # the original stays
+
+
+def test_words_on_a_video_and_its_cover_in_the_chat(client, monkeypatch):
+    """CALLS_15DEC #13b: words over the trimmed clip (needs chatPhotoLayers too), and the cover shown on the chat message (chatVideoTrim)."""
+    import shutil, subprocess, pytest
+    if not shutil.which("ffmpeg"): pytest.skip("no ffmpeg here")
+    from tests.test_live import person
+    from tests.test_chat_export import friends, dm
+    from app.routes_media import MEDIA_DIR
+    a = person("usr_vt_a"); person("usr_vt_b"); friends("usr_vt_a", "usr_vt_b")
+    os.makedirs(MEDIA_DIR, exist_ok=True); path = os.path.join(MEDIA_DIR, "vt_src.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=white:size=200x200:rate=10", "-t", "3", "-c:v", "libx264", "-pix_fmt", "yuv420p", path], check=True)
+    with SessionLocal() as db: db.merge(M.MediaFile(id="vt_src", owner_id="usr_vt_a", mime="video/mp4", size=1, kind="video", duration_sec=3, scan_status="clean")); db.commit()
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "chatVideoTrim", True)
+    word = {"kind": "text", "value": "Hello", "x": 0.5, "y": 0.5, "scale": 3, "color": "#000000"}
+    body = {"url": "/media/vt_src.mp4", "start": 0, "end": 2, "coverAt": 1, "layers": [word]}
+    assert client.post("/media/chat-clip", json=body, headers=a).status_code == 404            # words need chatPhotoLayers too
+    monkeypatch.setitem(BASE["features"], "chatPhotoLayers", True); monkeypatch.setitem(BASE["features"], "chatMarkup", True)   # words sit under drawing
+    r = client.post("/media/chat-clip", json=body, headers=a); assert r.status_code == 200, r.text
+    with Image.open(os.path.join(MEDIA_DIR, r.json()["cover"].split("/")[-1])) as im:     # the cover is a frame of the clip with the words
+        g = im.convert("L"); assert min(g.crop((144, 252, 576, 468)).getdata()) < 80 and g.getpixel((5, 5)) > 230
+    vid, cover = r.json()["url"], r.json()["cover"]
+    with SessionLocal() as db:
+        db.get(M.MediaFile, vid.split("/")[-1].split(".")[0]).scan_status = "clean"; db.get(M.MediaFile, cover.split("/")[-1].split(".")[0]).scan_status = "clean"; db.commit()
+    monkeypatch.setitem(BASE["features"], "chatMedia", True); monkeypatch.setitem(BASE["features"], "chatVideos", True)
+    cid = dm(client, a, "usr_vt_b").json()["id"]
+    m = client.post(f"/conv/{cid}/messages", headers=a, json={"kind": "file", "attachment": {"url": vid, "poster": cover}})
+    assert m.status_code == 200, m.text and m.json()
+    att = [x for x in client.get(f"/conv/{cid}/messages", headers=a).json() if x["kind"] == "file"][-1]["attachment"]
+    assert vid.split("/")[-1].split(".")[0] in att["url"] and cover.split("/")[-1].split(".")[0] in att["poster"] and "sig=" in att["poster"], att
+    monkeypatch.setitem(BASE["features"], "chatVideoTrim", False)
+    assert client.post(f"/conv/{cid}/messages", headers=a, json={"kind": "file", "attachment": {"url": vid, "poster": cover}}).status_code == 403

@@ -587,7 +587,9 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
                 if t.id not in away and not quiet and (not is_muted(my_state(c, t.id)) or priority(db, t.id, u.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", notice_words(text), "ChatRoom", {"id": c.id})
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
-class AttachIn(BaseModel): url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
+class AttachIn(BaseModel):
+    url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
+    poster: str | None = Field(default=None, pattern=r"^/media/[A-Za-z0-9]+\.(jpg|jpeg|png|webp)$")   # CALLS_15DEC #13: a video's cover (chatVideoTrim)
 B64 = r"^[A-Za-z0-9+/]+={0,2}$"
 class EncIn(BaseModel):
     """v1: one box sealed to one device. v2: one box per recipient device public key (peer's devices + sender's own)."""
@@ -714,6 +716,11 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
             if mf.kind == "video":
                 if mf.duration_sec and mf.duration_sec > (vmx := ua_setting(db, "limits.chatVideoMaxSec", u)) + 0.5: raise HTTPException(400, f"Chat videos must be {vmx} seconds or shorter")
                 if mf.duration_sec: att["durationSec"] = round(mf.duration_sec, 1)
+                if b.attachment.poster:
+                    if not feature(db, u, "chatVideoTrim"): raise HTTPException(403, "Video covers aren't available")
+                    pf = db.get(M.MediaFile, b.attachment.poster.split("/")[-1].split(".")[0])
+                    if not pf or pf.owner_id != u.id or pf.kind != "image" or pf.scan_status != "clean": raise HTTPException(400, "Use a cover you made yourself")
+                    att["poster"] = b.attachment.poster
         if kind == "voice":
             if not (mf.mime or "").startswith("audio/"): raise HTTPException(400, "A voice note must be audio")
             if not b.durationSec: raise HTTPException(400, "durationSec (1–300) is required")

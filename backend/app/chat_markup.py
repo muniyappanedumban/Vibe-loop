@@ -98,6 +98,26 @@ class ClipIn(BaseModel):
     start: float = Field(ge=0, le=3600); end: float = Field(gt=0, le=3600)
     mute: bool = False
     coverAt: float | None = Field(default=None, ge=0, le=3600)     # a second of the kept part, for the cover picture
+    layers: list[LayerIn] = Field(default_factory=list, max_length=30)   # words and stickers over the whole clip (also needs chatPhotoLayers)
+
+
+def _words_on(vid: str, layers: list, out: list) -> str:
+    """The clip with the words and stickers drawn over every frame: the layers are burned onto a see-through picture of the frame's size
+    (the same burn as photos, so they sit where the person put them), then laid over the video. → the new file's path."""
+    import json as _json, subprocess
+    from .render import FFMPEG, FFPROBE, run
+    from .layer_export import burn
+    info = _json.loads(subprocess.run([FFPROBE, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", vid],
+                                      capture_output=True, text=True, timeout=20).stdout or "{}")
+    st = (info.get("streams") or [{}])[0]; W, H = int(st.get("width") or 0), int(st.get("height") or 0)
+    if not W or not H: raise HTTPException(422, "This video couldn't be read")
+    pic, skipped = burn(Image.new("RGBA", (W, H), (0, 0, 0, 0)), [l.model_dump(exclude_none=True) for l in layers])
+    if skipped: raise HTTPException(422, "One of the stickers can't be added. Remove it and try again.")
+    fd, png = tempfile.mkstemp(suffix=".png"); os.close(fd); out.append(png); pic.save(png)
+    fd, done = tempfile.mkstemp(suffix=".mp4"); os.close(fd); out.append(done)
+    run([FFMPEG, "-y", "-v", "error", "-i", vid, "-i", png, "-filter_complex", "[0:v][1:v]overlay=0:0:format=auto,format=yuv420p", "-c:v", "libx264",
+         "-preset", "veryfast", "-crf", "23", "-c:a", "copy", "-movflags", "+faststart", done])
+    return done
 
 
 @router.post("/media/chat-clip")
@@ -107,6 +127,7 @@ def chat_clip(b: ClipIn, u: M.User = Depends(write_limit("trust_write")), db: Se
     from .realtime import feature
     if feature(db, u, "chatVideoTrim") is not True: raise HTTPException(404, "Not available")
     if b.end - b.start < 1: raise HTTPException(422, "Keep at least one second")
+    if b.layers and feature(db, u, "chatPhotoLayers") is not True: raise HTTPException(404, "Words and stickers on a video aren't available")
     f = db.get(M.MediaFile, b.url.split("/")[-1].split(".")[0])
     if not f or f.owner_id != u.id or f.kind != "video" or f.scan_status != "clean": raise HTTPException(400, "Only your own video can be trimmed")
     if f.duration_sec and b.start >= f.duration_sec: raise HTTPException(422, "The start is after the end of the video")
@@ -118,6 +139,7 @@ def chat_clip(b: ClipIn, u: M.User = Depends(write_limit("trust_write")), db: Se
     try:
         fd, vid = tempfile.mkstemp(suffix=".mp4"); os.close(fd); out.append(vid)
         run(build_cmd(src, vid, {"trimStart": b.start, "trimEnd": b.end}, has_audio(src) and not b.mute))
+        if b.layers: vid = _words_on(vid, b.layers, out)
         cover_url = None
         if b.coverAt is not None:
             fd, jpg = tempfile.mkstemp(suffix=".jpg"); os.close(fd); out.append(jpg)

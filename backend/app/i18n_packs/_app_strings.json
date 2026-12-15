@@ -9676,6 +9676,7 @@
   "app.chat.VideoTrimSheet.video": "The video you picked",
   "app.chat.VideoTrimSheet.keeps": "Keeps {a} to {b}",
   "app.chat.VideoTrimSheet.mute": "Send without sound",
+  "app.chat.VideoTrimSheet.cover": "Cover picture from the middle",
   "app.chat.VideoTrimSheet.send_trimmed": "Send trimmed video",
   "app.chat.VideoTrimSheet.send_plain": "Send as is",
   "app.chat.VideoTrimSheet.cancel": "Cancel",
