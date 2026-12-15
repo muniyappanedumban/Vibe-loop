@@ -8,7 +8,7 @@ import { MyDayPart, NotRead, useMyWeek, type Act } from '../components/MyDayPart
 import { t as $t } from '../lib/config';
 import { dayOf, removeMyDay, saveMyDay, saveMyDayList, useMyDayList } from '../lib/myDayStore';
 import { dateLabel, parseDate, parseTime, timeLabel } from '../lib/myDayRules';
-import { datesOn, indiaDay, meanSleep, monthGrid, QUICK, SAKA, sakaOf, sleptMinutes, type OwnDate, type Quick, type Sleep } from '../lib/myDayRest';
+import { datesOn, indiaDay, meanSleep, monthGrid, QUICK, SAKA, sakaOf, TAMIL, tamilOf, sleptMinutes, type OwnDate, type Quick, type Sleep } from '../lib/myDayRest';
 
 const K = 'app.screens.MyDayRest.'; const gap = { marginBottom: S.md } as const; const line = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 const hm = (m: number) => $t(K + 'hm', '{h} h {m} min').replace('{h}', String(Math.floor(m / 60))).replace('{m}', String(m % 60));
@@ -44,14 +44,15 @@ function moonDays(y: number, m: number): Record<number, 'new' | 'full'> {
     for (let i = 0; i < 2; i++) { const hit = SearchMoonPhase(lon, at, 32); if (!hit) break; const d = indiaDay(hit.date.getTime()); if (d.m === m && d.y === y) out[d.d] = name; at = new Date(hit.date.getTime() + 86_400_000); } }
   return out;
 }
-export const MyDayCalendar = () => <MyDayPart part="calendar" title={$t(K + 'calendar', 'Calendar')}>{(act, busy) => <Month act={act} busy={busy} />}</MyDayPart>;
-function Month({ act, busy }: { act: Act; busy: boolean }) {
+export const MyDayCalendar = () => <MyDayPart part="calendar" title={$t(K + 'calendar', 'Calendar')}>{(act, busy, info) => <Month act={act} busy={busy} vakya={info.tradition === 'vakya'} />}</MyDayPart>;
+const sunLon = (ms: number) => (require('astronomy-engine') as typeof import('astronomy-engine')).SunPosition(new Date(ms)).elon;
+function Month({ act, busy, vakya }: { act: Act; busy: boolean; vakya: boolean }) {
   const now = new Date(); const [at, setAt] = useState({ y: now.getFullYear(), m: now.getMonth() }); const [day, setDay] = useState(dayOf()); const own = useMyDayList<OwnDate[]>('dates', []);
   const [name, setName] = useState(''); const [when, setWhen] = useState(''); const [yearly, setYearly] = useState(true);
   const moon = useMemo(() => moonDays(at.y, at.m), [at]); const key = (d: number) => `${at.y}-${String(at.m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   const turn = (n: number) => { const d = new Date(at.y, at.m + n, 1), here = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); setAt({ y: d.getFullYear(), m: d.getMonth() }); setDay(here ? dayOf() : dayOf(new Date(d.getFullYear(), d.getMonth(), 1, 12))); };
   if (own.failed) return <NotRead />; if (!own.ready) return <LoadState loading />;
-  const [py, pm, pd] = day.split('-').map(Number), s = sakaOf(py, pm - 1, pd), phase = py === at.y && pm - 1 === at.m ? moon[pd] : undefined, picked = datesOn(own.value, day), iso = when.trim() ? parseDate(when) : day;
+  const [py, pm, pd] = day.split('-').map(Number), s = sakaOf(py, pm - 1, pd), ta = tamilOf(py, pm - 1, pd, sunLon), phase = py === at.y && pm - 1 === at.m ? moon[pd] : undefined, picked = datesOn(own.value, day), iso = when.trim() ? parseDate(when) : day;
   return <>
     <Card style={gap}><View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
       <Btn small kind="ghost" iconOnly icon="back" title={$t(K + 'before', 'Month before')} onPress={() => turn(-1)} /><Text style={T.h3}>{new Date(at.y, at.m, 1).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</Text><Btn small kind="ghost" iconOnly icon="chevron" title={$t(K + 'after', 'Next month')} onPress={() => turn(1)} /></View>
@@ -63,9 +64,11 @@ function Month({ act, busy }: { act: Act; busy: boolean }) {
           <View style={{ flexDirection: 'row', gap: 3, height: 8 }}>{moon[d] ? <View style={{ width: 7, height: 7, borderRadius: 4, borderWidth: 1, borderColor: C.ink, backgroundColor: moon[d] === 'new' ? C.ink : 'transparent' }} /> : null}{mine ? <View style={{ width: 7, height: 7, borderRadius: 2, backgroundColor: C.violet }} /> : null}</View></Pressable>; })}</View>)}</Card>
     <Card style={gap}><Text style={T.h3}>{dateLabel(day)}</Text>
       <Text style={[T.body, { marginTop: S.sm }]}>{$t(K + 'saka', 'Indian national calendar: {d} {m} {y} Saka').replace('{d}', String(s.day)).replace('{m}', SAKA[s.month]).replace('{y}', String(s.year))}</Text>
+      <Text style={T.body}>{$t(K + 'tamil', 'Tamil calendar: {m} {d}').replace('{m}', TAMIL[ta.month]).replace('{d}', String(ta.day))}</Text>
+      <Text style={T.small}>{vakya ? $t(K + 'tamil_vakya', 'Worked out from the sun (Thirukanitha). Vakya dates are not here yet and can differ by a day.') : $t(K + 'tamil_note', 'Worked out from the sun (Thirukanitha). A month can start a day apart from place to place.')}</Text>
       {phase ? <Text style={T.body}>{phase === 'full' ? $t(K + 'full', 'Full moon') : $t(K + 'new', 'New moon')}</Text> : null}
       {picked.map(x => <View key={x.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: S.sm }}><Text style={[T.body, { flex: 1, fontWeight: '700' }]}>{x.name}</Text><Btn small kind="danger" disabled={busy} title={$t(K + 'remove', 'Remove')} onPress={() => act(() => saveMyDayList('dates', own.value.filter(o => o.id !== x.id)), undefined, true)} /></View>)}
-      <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'no_festivals', 'Festivals and Tamil or other regional dates are not here: they differ from place to place, and a person has to check them first.')}</Text></Card>
+      <Text style={[T.small, { marginTop: S.md }]}>{$t(K + 'no_festivals', 'Festivals and other regional dates are not here: they differ from place to place, and a person has to check them first.')}</Text></Card>
     {own.value.length < 200 ? <Card><Text style={T.h3}>{$t(K + 'add_date', 'Add an important date')}</Text>
       <Field label={$t(K + 'what', 'What is it?')} placeholder={$t(K + 'what_example', 'Amma’s birthday')} value={name} onChangeText={setName} maxLength={60} />
       <Field label={$t(K + 'date', 'Date (day/month/year)')} placeholder={dateLabel(day)} value={when} onChangeText={setWhen} maxLength={10} />
