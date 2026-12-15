@@ -35,10 +35,10 @@ export function Splash() {
     <View style={{ flex: 1, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' }}>
       <LinearGradient colors={authLook(design()).night} style={StyleSheet.absoluteFill} />
       <Animated.View style={{ alignItems: 'center', opacity: fade, transform: [{ scale: fade.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
-        <Logo size={84} />
+        <Ev motionKey="both.splash_aura" kind="shimmer"><Ev motionKey="both.splash_loops_join" kind="fan"><Logo size={84} /></Ev></Ev>
         <Ev motionKey="both.splash_letters" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', fontSize: 38, letterSpacing: -1.4, marginTop: 18 }}>{$t("app.screens.Onboarding.vibeloop", "loopvib")}</Text></Ev>
-        <Text style={{ color: 'rgba(255,255,255,0.6)', fontWeight: '700', marginTop: 6 }}>{$t("app.screens.Onboarding.glow_hush", "Glow · Hush")}</Text>
-        <ActivityIndicator color={C.lime} size="large" style={{ marginTop: 34 }} accessibilityLabel={$t("app.screens.Onboarding.loading", "Loading")} />
+        <Ev motionKey="both.splash_ripple" kind="pop"><Text style={{ color: 'rgba(255,255,255,0.6)', fontWeight: '700', marginTop: 6 }}>{$t("app.screens.Onboarding.glow_hush", "Glow · Hush")}</Text></Ev>
+        <Ev motionKey="both.splash_beads" kind="rise"><ActivityIndicator color={C.lime} size="large" style={{ marginTop: 34 }} accessibilityLabel={$t("app.screens.Onboarding.loading", "Loading")} /></Ev>
       </Animated.View>
       <Ev motionKey="both.splash_credit" kind="rise" style={{ position: 'absolute', bottom: 36 }}><MadeBy dark /></Ev>
     </View>
@@ -59,7 +59,7 @@ function Art({ k, on }: { k: string; on: boolean }) {
   if (k === 'glow') return (
     <View style={s.collage}>
       <View style={[s.tile, { transform: [{ rotate: '-8deg' }], left: 8, top: 30 }]}><Thumb hue={265} w={112} h={170} label={$t("app.screens.Onboarding.golden_hour", "Golden hour")} /></View>
-      <View style={[s.tile, { zIndex: 2, left: 104, top: 0 }]}><Thumb hue={330} w={128} h={196} label={$t("app.screens.Onboarding.new_drop", "New post")} /></View>
+      <View style={[s.tile, { zIndex: 2, left: 104, top: 0 }]}><Ev motionKey="both.intro_lens_sweep" kind="shimmer" when={on}><Thumb hue={330} w={128} h={196} label={$t("app.screens.Onboarding.new_drop", "New post")} /></Ev></View>
       <View style={[s.tile, { transform: [{ rotate: '8deg' }], left: 214, top: 34 }]}><Thumb hue={sky ? 215 : 40} w={112} h={170} label={$t("app.screens.Onboarding.chai_run", "Chai run")} /></View>
       {sky ? null : <><View style={[s.vibe, { left: 0, top: 196 }]}><Vibe kind="share" size={46} /></View><View style={[s.vibe, { right: 6, top: 4 }]}><Vibe kind="work" size={38} /></View></>}{/* Skyline: icons, not face stickers */}
     </View>);
@@ -67,7 +67,7 @@ function Art({ k, on }: { k: string; on: boolean }) {
     <View style={[s.collage, { justifyContent: 'center', gap: 10, paddingHorizontal: 6 }]}>
       <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.saturday_8am", "Saturday 8am?")}</Text></View>
       <View style={[s.bub, { alignSelf: 'flex-end', backgroundColor: sky ? sky.c.accent : '#0D795C' }]}><Text style={s.bubT}>{$t("app.screens.Onboarding.in_bringing_the_camera", "In. Bringing the camera")}</Text>{sky ? <View style={{ flexDirection: 'row', alignSelf: 'flex-end' }}><Icon name="check" size={12} color="#fff" /><Icon name="check" size={12} color="#fff" /></View> : <Text style={{ color: '#9BE7FF', fontSize: 11, fontWeight: '700', alignSelf: 'flex-end' }}>✓✓</Text>}</View>
-      <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)', flexDirection: 'row', alignItems: 'center', gap: 8 }]}><Icon name="mic" size={16} color="#fff" /><View style={{ width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.4)' }} /><Text style={s.bubT}>0:12</Text></View>
+      <View style={[s.bub, { alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.12)', flexDirection: 'row', alignItems: 'center', gap: 8 }]}><Icon name="mic" size={16} color="#fff" /><Ev motionKey="both.intro_voice_wave" kind="slide" when={on}><View style={{ width: 120, height: 4, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.4)' }} /></Ev><Text style={s.bubT}>0:12</Text></View>
       <Ev motionKey="both.intro_typing" kind="shimmer" when={on}><Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '700', marginLeft: 4 }}>{$t("app.screens.Onboarding.typing", "typing…")}</Text></Ev>
     </View>);
   return (
@@ -80,6 +80,10 @@ function Art({ k, on }: { k: string; on: boolean }) {
       <Text style={{ color: 'rgba(255,255,255,0.55)', fontWeight: '600', fontSize: 12, marginTop: 10 }}>{MADE_BY.crafted}</Text>
     </View>);
 }
+
+/** The three slide points that have a move of their own: the spark twinkles, the lock clicks, the languages turn over. */
+const POINT_MOVES: Record<string, [string, 'shimmer' | 'stamp' | 'fan']> = { spark: ['both.intro_spark_twinkle', 'shimmer'], shield: ['both.intro_lock', 'stamp'], globe: ['both.intro_language_cards', 'fan'] };
+function PointMove({ icon, on, children }: { icon: string; on: boolean; children: React.ReactNode }) { const m = POINT_MOVES[icon]; return m ? <Ev motionKey={m[0]} kind={m[1]} when={on}>{children}</Ev> : <>{children}</>; }
 
 function OnboardingInner({ navigation }: any) {
   const ins = useSafeAreaInsets(); const { width } = useWindowDimensions();
@@ -111,7 +115,7 @@ function OnboardingInner({ navigation }: any) {
             <Ev motionKey="both.intro_text_rise" kind="pop" when={n === i}><Text style={[s.p, mid, sky && { fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(sl.body).replace(/\btints\b/, 'looks').replace(' — ', ', ') : sl.body}</Text></Ev>
             {lay.copyFirst ? art : null}
             {sl.points.map(([ic, t]) => (
-              <View key={t} style={[s.point, lay.points, sky && { marginTop: 8 }]}><View style={[s.pointIcon, sky && { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: sky.radius.chip }]}><Icon name={ic as any} size={18} color={sky ? '#fff' : bright} /></View><Text style={[{ color: '#fff', fontWeight: '700', flex: 1 }, sky && { ...sky.type.body, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(t) : t}</Text></View>))}
+              <View key={t} style={[s.point, lay.points, sky && { marginTop: 8 }]}><View style={[s.pointIcon, sky && { backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: sky.radius.chip }]}><PointMove icon={ic} on={n === i}><Icon name={ic as any} size={18} color={sky ? '#fff' : bright} /></PointMove></View><Text style={[{ color: '#fff', fontWeight: '700', flex: 1 }, sky && { ...sky.type.body, fontWeight: '600', fontFamily: sky.font.body, textAlign: 'left' }]}>{sky ? skyName(t) : t}</Text></View>))}
           </ScrollView>); })}
       </ScrollView>
       <View style={[{ paddingHorizontal: 22, paddingBottom: ins.bottom + 20 }, sky && { width: '100%', maxWidth: 764, alignSelf: 'center' }]}>

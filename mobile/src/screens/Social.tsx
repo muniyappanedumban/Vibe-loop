@@ -39,6 +39,8 @@ import { AddEmailCard } from '../components/AddEmailCard';
 import { refresh, useLiveSync } from '../lib/sync';
 import { Wallpaper } from '../chat/Wallpaper';
 import { useHomeWallpaper } from '../theme/homeWallpaper';
+import { ClosedBlink } from '../components/LimitedBlink';
+import { closedFor } from '../lib/blinkLimit';
 import { SparkExtras } from '../chat/screens/Parity';
 import { OfflinePill } from '../components/OfflinePill';
 import { MissingParam, withParams } from '../components/RouteGuard';
@@ -566,6 +568,7 @@ export function Home({ navigation }: any) {
         <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} max={fit.shown - msgBtn - searchBtn} />
         </TopBtnCap.Provider>
       </View>
+      <PromoSlot placement={Platform.OS === 'web' ? 'webapp' : 'header'} />
       {simple ? <><OutboxBanner onPress={() => navigation.navigate('Outbox')} /><SparkRow navigation={navigation} /><HomePin navigation={navigation} /></> : <Mo motionKey="both.r72_shared_app_cold_start_stagger">{home ? <>{home.before.map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" /></>
         : <>{bits.quick}{bits.hello}{bits.stats}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
@@ -669,8 +672,8 @@ export function Motion({ navigation }: any) {
                 ...(!REEL_MIN && !simple && online() && hushShown() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
                 ...(!REEL_MIN && !simple && online() && hushShown() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
                 <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: S.xs }}>
-                  <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Icon name={b.i} size={short ? 22 : 26} color="#fff" />}</View></Ev>
-                  {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{b.n}</Text> : null}
+                  <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Ev motionKey="glow.pause" kind="pop" when={b.i === 'play' || b.i === 'pause'} trigger={b.i}><Icon name={b.i} size={short ? 22 : 26} color="#fff" /></Ev>}</View></Ev>
+                  {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12, textShadowColor: 'rgba(0,0,0,0.7)', textShadowRadius: 4 }}>{b.n}</Text> : null}
                 </Pressable>))}
               {(p as any).mediaKind === 'video' ? <WatchSound style={[s.railBtn, short && s.railBtnS]} /> : null}
               <FlickMore post={p} navigation={navigation} onHidden={id => setSrv(x => ({ ...x, items: x.items.filter(q => q.id !== id) }))} />
@@ -720,9 +723,11 @@ function SparksScreen({ navigation, start }: any) {
   // R187 s21: a repost Blink has no media of its own; with blinkReposts on and the server's `repost` card present it draws the ORIGINAL
   // (media, lens, place, layers) through the same calls; otherwise exactly today's Blink.
   const rp: any = sp && repostOn && !sp.mediaUrl ? (sp as any).repost : null;   // only the drawing fields: the Blink stays the reposter's (author, id, text)
-  const shown: any = rp ? { ...sp, mediaUrl: rp.mediaUrl, hue: rp.hue, lens: rp.lens, place: rp.place, layers: rp.layers } : sp;
+  const [opened, setOpened] = useState<{ id: string; mediaUrl: string } | null>(null); const closed = sp ? closedFor(sp, sp.by === 'me') : null; const looking = !!closed && opened?.id === sp!.id;   // a Story with a look limit (blinkLimits)
+  useEffect(() => { if (!opened) return; const t = setTimeout(() => setOpened(null), (closed?.sec ?? 10) * 1000); return () => clearTimeout(t); }, [opened]); useEffect(() => setOpened(null), [i]);
+  const shown: any = looking ? { ...sp, mediaUrl: opened!.mediaUrl } : rp ? { ...sp, mediaUrl: rp.mediaUrl, hue: rp.hue, lens: rp.lens, place: rp.place, layers: rp.layers } : sp;
   useEffect(() => { if (!sp) return; st.seeSpark(sp.id); setProg(0); setSent(null); setPaused(false); }, [i]);
-  useEffect(() => { if (!sp || held || paused) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held, paused]);  // hold anywhere to pause
+  useEffect(() => { if (!sp || held || paused || closed) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [i, held, paused, !closed]);  // hold anywhere to pause
   // #74: one sponsored page after the 3rd Blink (Glow only), auto-continues after 6 s or on tap
   const blinkAd = useAd('blinks'); const [adOn, setAdOn] = useState(false); const adShown = useRef(false); const { height: winH } = useWindowDimensions();
   const advance = () => { if (blinkAd && !adShown.current && i === 2 && st.sparks.length > 3) { adShown.current = true; setAdOn(true); return; } if (i < st.sparks.length - 1) setI(i + 1); else navigation.goBack(); };
@@ -777,6 +782,7 @@ function SparksScreen({ navigation, start }: any) {
           <Pressable accessibilityRole="button" key={id} onPress={() => setSent(id)} style={[s.sparkMoji, sent === id && { backgroundColor: 'rgba(200,244,90,0.3)' }]} accessibilityLabel={`React ${id}`}><VibeMoji id={id} size={34} /></Pressable>
         ))}
       </Ev>
+      {closed && !looking ? <ClosedBlink key={sp.id} id={sp.id} left={closed.left} sec={closed.sec} onOpen={o => { useSocial.setState(s => ({ sparks: s.sparks.map(x => (x.id === sp.id ? { ...x, limit: { ...(x as any).limit, left: o.left } } : x)) })); setOpened({ id: sp.id, mediaUrl: o.mediaUrl }); }} /> : null}
       <SparkExtras id={sp.id} to={String(sp.by)} mine={sp.by === 'me'} bottom={ins.bottom + (simple ? 84 : 140)} glow={simple} onSent={m => setSentMsg(m)} onTyping={setHeld} />
       {sentMsg ? <Text style={[s.sentT, { bottom: ins.bottom + 196 }]}>{sentMsg}</Text> : null}
       {sent ? <Mo motionKey="glow.r72_blinks_stories_reaction_float_up" now trigger={sent} style={[s.sentT, { bottom: ins.bottom + 84 }]}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{$t("app.screens.Social.reaction_sent_to", "Reaction sent to")} {c.name.split(' ')[0]}</Text></Mo> : null}

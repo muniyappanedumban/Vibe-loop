@@ -36,7 +36,7 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["rji-ai"])
 NAME = "RAJI"
-ENGINES = {"rjiShield": "RAJI Shield (scam and safety checks)", "rjiChat": "AI Chat", "rjiVoice": "Voice assistant", "rjiAutomation": "Automation engine", "rjiSocial": "Social media automation",
+ENGINES = {"rjiShield": "RAJI Shield (scam and safety checks)", "rjiChat": "RAJI chat", "rjiVoice": "Voice assistant", "rjiAutomation": "Automation engine", "rjiSocial": "Social media automation",
            "rjiMessaging": "Messaging automation", "rjiPhone": "Phone assistant", "rjiAds": "Advertising assistant", "rjiVideo": "Video assistance",
            "rjiScheduling": "Scheduling", "rjiIntegrations": "External integrations", "rjiMemory": "AI memory", "rjiLearning": "AI learning",
            "rjiExternalModels": "External AI models", "rjiStudio": "Avatar video and voice studio", "rjiSupport": "AI support desk"}

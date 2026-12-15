@@ -1,5 +1,6 @@
 // Studio hub (STUDIO-029): one place for every creative tool, grouped like the owner's Studio map. Only tools that open
 // are shown (R151): one that is switched off or not built is left out, and so is a group with nothing in it.
+import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
 import React from 'react';
@@ -52,7 +53,7 @@ export function StudioHub({ navigation }: any) {
       {shown.map(([g, tools]) => (
         <Section key={g} title={g}>
           {tools.map(t => <Card key={t.title} style={{ marginBottom: 8 }} onPress={t.route ? () => navigation.navigate(t.route!, t.params) : undefined}>
-            <Row icon={t.icon} title={t.title} sub={t.sub} />
+            {g === 'Start something' ? <Ev motionKey="glow.create_menu" kind="fan"><Row icon={t.icon} title={t.title} sub={t.sub} /></Ev> : <Row icon={t.icon} title={t.title} sub={t.sub} />}
           </Card>)}
         </Section>))}
     </Screen>

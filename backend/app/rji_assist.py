@@ -60,7 +60,7 @@ def _gate(db: Session, u: M.User):
     from .realtime import feature
     from .rji_ai import on_for, settings_of
     if not on_for(db, u) or feature(db, u, "rjiAssist") is not True: raise HTTPException(404, "Not available")
-    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "Chat is off in your RAJI settings")
+    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "RAJI chat is off in your RAJI settings")
 
 class AssistIn(BaseModel):
     kind: Literal["summary", "reply", "polish", "tone", "reminders", "actions", "draft"]; text: str = Field(min_length=2, max_length=4000)

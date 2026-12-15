@@ -28,3 +28,8 @@ test('only post and profile app links are resolved, and never with a query', () 
   assert.deepEqual(parseIncoming('https://s.example/p/1?token=secret#x'), { kind: 'resolve', url: 'https://s.example/p/1' });
   assert.deepEqual(parseIncoming('vibeloop://p/1?token=secret'), { kind: 'resolve', url: 'vibeloop://p/1' });
 });
+
+test('a party link only fills in the code', () => {
+  assert.deepEqual(parseIncoming('loopvib://open/PartyJoin?code=YEYV4GR&convId=x'), { kind: 'open', target: { route: 'PartyJoin', params: { code: 'YEYV4GR' } } });
+  assert.equal(parseIncoming('loopvib://open/PartyJoin?code=1O'), null);
+});

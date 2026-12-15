@@ -1,6 +1,7 @@
 // RAJI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
+import { PromoSlot } from '../components/PromoSlot';
 import { doAsk } from '../lib/playingNow';
 import { hushShown } from '../lib/sides';
 import { ruleLine, askable, planWords, STARTERS } from '../lib/raji';
@@ -19,6 +20,7 @@ import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
+import { inkOn } from '../lib/contrast';
 import { useNavigation } from '@react-navigation/native';
 import { Share, View, ScrollView, Linking, Platform } from 'react-native';
 import { syncAlways, setupNow, modelReady } from '../lib/rjiAlways';
@@ -136,7 +138,7 @@ export function RjiAi({ navigation, route }: any) {
     {st?.ownAiOff ? <Card><Text style={T.small}>{$t('app.screens.RjiAi.ownoff', 'AI features are off in your settings. Turn them on under Settings → AI to use RAJI.')}</Text></Card> : null}
     {lines.map((l, i) => <View key={i} style={{ alignSelf: l.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '86%', marginBottom: 8 }}>
       <View style={{ backgroundColor: l.from === 'user' ? k.accent : k.surface, borderRadius: k.radius, padding: 12 }}>
-        <Text style={{ color: l.from === 'user' ? C.white : k.ink, fontSize: T.body.fontSize, lineHeight: 22 }}>{l.text}</Text>
+        <Text style={{ color: l.from === 'user' ? inkOn(k.accent) : k.ink, fontSize: T.body.fontSize, lineHeight: 22 }}>{l.text}</Text>
         {l.from === 'rji' ? <Text style={{ color: k.soft, fontSize: 11, marginTop: 4 }}>{l.label}</Text> : null}
         {l.actions?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{l.actions.map(a => <Chip key={a.route ?? a.url ?? a.label} label={a.label} color={k.accent} onPress={() => openAction(a)} />)}</View> : null}
       </View>
@@ -163,13 +165,14 @@ export function RjiAi({ navigation, route }: any) {
     {lines.length === 0 ? <Card><Text style={[T.body, { color: k.ink }]}>{$t('app.screens.RjiAi.hello', 'Hi, I am RAJI. I can set reminders, remember things for you, find help, and chat. Anything that sends, posts or pays waits for your OK.')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>{raji01 && why ? <Chip label={$t('app.screens.RajiAsk.why_notif', 'Why did I get that notification?')} color={k.accent} onPress={() => send($t('app.screens.RajiAsk.why_notif', 'Why did I get that notification?'), why)} /> : null}
         {[...QUICK, ...(raji01 ? STARTERS : [])].map(q => <Chip key={q} label={q} color={k.accent} onPress={() => send(q)} />)}</View></Card> : null}
+    {lines.length === 0 ? <PromoSlot placement="raji" /> : null}
     <BriefCard navigation={navigation} />
     {bizOn && !simple ? <Card onPress={() => navigation.navigate('RajiBusiness')}><Row icon="spark" title={$t('app.screens.RajiBusiness.title', 'RAJI for business')} sub={$t('app.screens.RajiBusiness.open_sub', 'Descriptions, reply drafts and tools for your shop')} /></Card> : null}
   </Screen>{toast}</View>;
 }
 
 const GROUPS: [string, [string, string][]][] = [
-  ['Assistant', [['chat', 'Chat'], ['voice', 'Voice assistant'], ['microphone', 'Microphone access'], ['voiceReplies', 'Voice replies'], ['support', 'Help and support by RAJI'], ['accountChecks', 'Account checks (my plan, payments, tickets)']]],
+  ['Assistant', [['chat', 'RAJI chat'], ['voice', 'Voice assistant'], ['microphone', 'Microphone access'], ['voiceReplies', 'Voice replies'], ['support', 'Help and support by RAJI'], ['accountChecks', 'Account checks (my plan, payments, tickets)']]],
   ['Automation', [['autoReply', 'Automatic replies'], ['autoComments', 'Automatic comments'], ['autoPost', 'Automatic posting'], ['scheduling', 'Post scheduling'], ['background', 'Background automation'], ['social', 'Social media automation']]],
   ['Messaging and phone', [['messaging', 'Messaging integrations'], ['email', 'Email'], ['sms', 'SMS'], ['phone', 'Phone assistance'], ['calls', 'Call assistance'], ['autoAnswer', 'Auto call accept']]],
   ['Content and ads', [['video', 'Video assistance'], ['avatarVideo', 'Avatar video'], ['voiceClone', 'My voice clone'], ['ads', 'Advertising assistant']]],
@@ -223,8 +226,8 @@ export function RjiSettings({ navigation }: any) {
           <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.alldaysub', 'A “RAJI is listening” notice stays on while it is on. Only “Hello RAJI” is heard; nothing is kept. It stops on low battery.')}</Text></> : null}
         {wakeAdmin && allDay && Platform.OS === 'android' && (s as any).voice247 === true && always && always.fetch?.userButton && !modelReady(always.model) ? <Btn small kind="ghost" title={setup === 'busy' ? $t('app.screens.RjiSettings.settingup', 'Setting up…') : $t('app.screens.RjiSettings.setupnow', 'Set up voice on this phone now')} onPress={() => { if (setup === 'busy') return; setSetup('busy'); setupNow(alwaysText(navigation)).then(r => { setSetup(r); show(r === 'ready' ? $t('app.screens.RjiSettings.setupdone', 'RAJI is ready to hear “Hello RAJI”.') : r === 'nonet' ? $t('app.screens.RjiSettings.setupnonet', 'Not now: connect to Wi-Fi and try again.') : $t('app.screens.RjiSettings.setupoff', 'Not available yet.')); }); }} /> : null}
         {callVoiceAdmin ? <><ToggleRow label={$t('app.screens.RjiSettings.callvoice', 'Let RAJI speak in my calls when I ask')} value={(s as any).callVoice === true} onChange={v => save({ callVoice: v } as any)} />
-          <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.callvoicesub', 'RAJI first tells the other person that an AI assistant is speaking. RAJI never records calls.')}</Text></> : null}
-        <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.voicenote', 'Voice is self-hosted or your phone\'s own voice. Nothing you say goes to a paid service. Off: voice chats are answered and forgotten.')}</Text></Card> : null}
+          <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.callvoicesub', 'RAJI first tells the other person that an automated assistant is speaking. RAJI never records calls.')}</Text></> : null}
+        <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.voicenote', 'When this is off, voice chats are answered and then forgotten.')}</Text></Card> : null}
       {tab !== 'approvals' ? null : GROUPS.map(([g, items]) => <Card key={g}><Text style={[T.tiny, { color: k.soft, marginBottom: 4 }]}>{g.toUpperCase()}</Text>
         {items.filter(([key]) => (key !== 'ads' || adsOn) && (!['calls', 'autoAnswer'].includes(key) || hushShown())).map(([key, label]) => <ToggleRow key={key} label={label} value={s.switches[key] !== false} onChange={v => save({ switches: { [key]: v } })} />)}</Card>)}
       {tab === 'main' ? <Card>{f('rjiAutomation') ? <Row title={$t('app.screens.RjiSettings.inbox', 'Inbox and rules')} sub={$t('app.screens.RjiSettings.inboxsub', 'Drafted replies waiting for you; when RAJI may reply')} onPress={() => navigation.navigate('RjiInbox')} /> : null}

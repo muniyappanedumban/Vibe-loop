@@ -1,3 +1,4 @@
+import { SupportMail } from './supportMail';
 import { Levels } from './levels';
 import { applySkyline } from './skyline';   // R190: the Skyline look while features.skyline is ON
 import { useEffect, useState } from 'react';
@@ -37,6 +38,7 @@ import { ErrorBox, Loading, useLoad, setAlertLogo } from './ui';
 import { EasyAd } from './shop';
 import { Developers, DevShell } from './devPage';
 import { devOn, onDevSite } from './devModel';
+import { WebPromo } from './webPromo';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
 import {
   BillingPage, CampaignDetail, CampaignDuplicate, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
@@ -54,7 +56,7 @@ export default function App() {
   useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0] & NonNullable<Parameters<typeof applySkyline>[0]>>('/app-config').then(c => { applyMotion(c); applySkyline(c); }).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
   const boot = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
   if (route.startsWith('/hush') && !boot.loading && pageOn(boot.data?.features, 'adworks.hushLanding')) return <HushLanding />;   // separate Hush business landing (no ads)
-  return tok ? <Workspace key={tok} /> : <><SignIn /><div className="page narrow"><Grievance signedOut /></div></>;   // r.3(2): also for people with no account
+  return tok ? <Workspace key={tok} /> : <><SignIn /><div className="page narrow"><Grievance signedOut /></div><div className="page narrow"><WebPromo place="signin" /></div></>;   // r.3(2): also for people with no account
 }
 
 function Workspace() {
@@ -80,7 +82,7 @@ function Workspace() {
   const offByVibeLoop = adsManagerOff(cfg.data?.features) || offAnswer(acc.error);   // R67 part 1: one clean page, server enforces too
   if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;
   else if (offByVibeLoop && seg[0] === 'support') body = seg[1] ? <TicketView key={seg[1]} id={decodeURIComponent(seg[1])} /> : <Support />;   // tickets stay reachable too   // R67: switching off never hides billing records
-  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">LoopVib has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
+  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">LoopVib has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: <SupportMail /></p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
   else if (seg[0] === 'company' && entOn) body = ent.data ? <Company me={ent.data} part={seg[1]} /> : ent.loading ? <Loading rows={4} label="Loading your company" /> : <CompanyRequest f={f} />;
   else if (seg[0] === 'enterprise' && requestOn(f)) body = <CompanyRequest f={f} />;
   else if (ent.data && acc.error && !isNoAccount(acc.error)) body = <Company me={ent.data} part={seg[0] === 'company' ? seg[1] : undefined} />;
@@ -125,7 +127,7 @@ function Workspace() {
     else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
     // SKYLINE_ON_CHECK #16: a known page whose switch is off says so, instead of quietly showing Overview under its address
     else if (KNOWN_OFF.includes(seg[0] ?? '')) body = <section className="page narrow"><h1>This page is turned off</h1><p className="muted">LoopVib has switched this part of the Ads Manager off for now.</p><p><a className="btn" href="#/">Go to Overview</a></p></section>;
-    else body = <Dashboard adv={adv} />;
+    else body = <><Dashboard adv={adv} /><div className="page"><WebPromo place="adsmgr" /></div></>;
   }
   const site = useSiteLook();   // C/79
   body = <Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}><SiteBanner look={site} />{body}<SiteFooter look={site} /></Keeping.Provider>;

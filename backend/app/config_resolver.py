@@ -233,6 +233,7 @@ BASE["features"].setdefault("officialMeetings", True)  # ON: the released app al
 BASE["features"].setdefault("meetingPages", False)  # setting up meetings and interviews in the app, and a page per meeting
 BASE["features"].setdefault("mojiFavs", False)  # E/079 favourite BubbleMojis, kept on the phone
 BASE["features"].setdefault("uploadHealthGate", False)  # gap L1544: a video upload is refused while ffmpeg/ffprobe are missing (media_ready.py)
+BASE["features"].setdefault("voiceSearch", False)  # owner, 8 Dec: search by speaking; the words are made on the phone, no sound is sent
 BASE["features"].setdefault("searchMoreTypes", False)  # gap L362: open jobs and businesses with a live page in Glow search (search_v3.MORE)
 BASE["features"].setdefault("partnerHubRoles", False)  # R169 §9: Marketing Manager and Customer Support roles in a business team (biz_access.NEW_ROLES)
 BASE["features"].setdefault("adPools", False)  # R170 (a): house campaigns of owned products, never charged (ad_pools.py)

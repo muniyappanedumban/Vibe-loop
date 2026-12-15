@@ -1,10 +1,10 @@
+import { useCompany } from '../lib/businessName';
 import { useBusinessName } from '../lib/businessName';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { Crumbs, Notice } from '../components/ui';
-import { config, isContactConnected } from '../config';
-import { COMPANY } from '../content/company';
+import { isContactConnected } from '../config';
 import { ApiError, sendContact } from '../lib/api';
 import { track } from '../lib/analytics';
 import { TOPICS, isTopic, validateContact, type ContactInput, type Errors } from '../lib/validation';
@@ -17,6 +17,7 @@ export function FieldError({ id, msg }: { id: string; msg?: string }) {
 }
 
 export default function Contact() {
+  const { supportEmail } = useCompany();
   const COMPANY_LEGAL = useBusinessName();
   const [params] = useSearchParams();
   const initialTopic = params.get('topic') ?? '';
@@ -43,7 +44,7 @@ export default function Contact() {
     if (!connected) {
       // No form backend: hand the message to the visitor's email app, addressed to LoopVib support. Nothing is sent by us.
       const topic = TOPICS.find(t => t.value === v.topic)?.label ?? 'LoopVib';
-      const href = `mailto:${COMPANY.email}?subject=${encodeURIComponent(`LoopVib: ${topic}`)}&body=${encodeURIComponent(`${v.message.trim()}\n\n— ${v.name.trim()} (${v.email.trim()})`)}`;
+      const href = `mailto:${supportEmail}?subject=${encodeURIComponent(`LoopVib: ${topic}`)}&body=${encodeURIComponent(`${v.message.trim()}\n\n— ${v.name.trim()} (${v.email.trim()})`)}`;
       setState({ kind: 'mailto', href });
       track({ name: 'form_result', form: 'contact', outcome: 'not_configured' });
       window.location.href = href;
@@ -71,7 +72,7 @@ export default function Contact() {
           <h1 style={{ fontSize: 'clamp(2rem,1.4rem + 2.8vw,3.25rem)', letterSpacing: '-0.04em', lineHeight: 1.08 }}>Talk to the LoopVib team.</h1>
           <p className="lead">Questions, feedback, partnership ideas or a safety concern — send us a message.</p>
           <dl className="kv">
-            <div><dt>Email</dt><dd><a href={`mailto:${config.supportEmail || COMPANY.email}`}>{config.supportEmail || COMPANY.email}</a></dd></div>
+            <div><dt>Email</dt><dd><a href={`mailto:${supportEmail}`}>{supportEmail}</a></dd></div>
             <div><dt>Business name</dt><dd>{COMPANY_LEGAL}</dd></div>
           </dl>
           <Notice tone="error" title="In danger right now?">Call <a href="tel:112">112</a>. For cyber crime, call <a href="tel:1930">1930</a>.</Notice>
@@ -79,7 +80,7 @@ export default function Contact() {
         <div className="form-card">
           {state.kind === 'mailto' ? (
             <div className="stack" role="status" aria-live="polite">
-              <Notice tone="info" title="Finish sending in your email app.">Your email app should have opened with your message to {COMPANY.email}. Press send there to deliver it. If it didn't open, <a href={state.href}>open it here</a> or email us directly.</Notice>
+              <Notice tone="info" title="Finish sending in your email app.">Your email app should have opened with your message to {supportEmail}. Press send there to deliver it. If it didn't open, <a href={state.href}>open it here</a> or email us directly.</Notice>
               <button type="button" className="btn" onClick={() => setState({ kind: 'idle' })}>Back to the form</button>
             </div>
           ) : state.kind === 'sent' ? (

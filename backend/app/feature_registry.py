@@ -206,6 +206,7 @@ META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adwor
 META.update({"adworks.adLibraryPublic": ("glow", "vibeloop3", "normal", ["adworks.adLibrary"])})   # gap L1552: the Ad Library signed out too, OFF
 META.update({"adworks.linkRecheck": ("glow", "vibeloop3", "normal", ["adsManager"])})   # gap L1525: approved ad links checked again hourly, OFF
 META.update({"uploadHealthGate": ("core", "vibeloop3", "normal", [])})   # gap L1544, OFF
+META["voiceSearch"] = ("core", "vibeloop8", "normal", [])      # search by speaking (words on the phone), OFF
 META.update({"searchMoreTypes": ("glow", "vibeloop3", "normal", [])})   # gap L362, OFF
 META.update({k: ("glow", "vibeloop4", "normal", ["adsManager"]) for k in ("adsEasy", "adsHold", "adsSlots", "adsAge", "adsGender", "adsDevice", "adsReadLang", "adsSmallZones", "adsCircle", "adsDayReports", "adsFormatPage")}); META["adsRajiFill"] = ("glow", "vibeloop4", "normal", ["adsEasy"]); META["adsSlotPrices"] = ("glow", "vibeloop4", "normal", ["adsSlots"])      # small-shop ads, OFF
 META["adsBudgetChange"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # R177, OFF

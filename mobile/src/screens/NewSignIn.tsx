@@ -1,5 +1,6 @@
 // Redesigned sign-in (owner order, 7 Dec): phone or email, a 6-digit code, then in. Reuses today's sign-in API (requestOtp, verifyOtp).
 // Shown only while features.newAuthUI is ON. Sign-up has one engine: the full SignIn sign-up (age, name, @ID, phone and email codes), opened from "Create an account". MFA and passkeys stay in SignIn too.
+import { SignInPromo } from '../components/SignInPromo';
 import React, { useState } from 'react';
 import { liveSheet } from '../theme/liveSheet';
 import { View, Text, StyleSheet, Pressable, TextInput } from 'react-native';
@@ -69,6 +70,7 @@ export default function NewSignIn({ navigation }: { navigation: any }) {
         </Pressable>
       ) : null}
       {note ? <Text style={st.note} accessibilityRole="alert">{note}</Text> : null}
+      <SignInPromo />
       {toast}
     </Screen>
   );
