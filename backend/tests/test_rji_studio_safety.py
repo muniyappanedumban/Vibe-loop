@@ -57,5 +57,5 @@ def test_a_long_ticket_through_raji_is_taken(client, riya):
 def test_ai_pictures_stay_off_until_an_engine_is_on_the_server(client, admin):
     got = client.get("/admin/rji/studio", headers=admin).json()
     assert got["textToImage"] is False and got["engines"]["textToImage"].startswith("none installed")
-    r = client.put("/admin/rji/studio", headers=admin, json={"textToImage": True}); assert r.status_code == 409 and r.json()["detail"].startswith("Not available yet")
+    r = client.put("/admin/rji/studio", headers=admin, json={"textToImage": True}); assert r.status_code == 409 and r.json()["detail"].startswith("Pictures from words can’t be turned on yet")
     assert client.get("/admin/rji/studio", headers=admin).json()["textToImage"] is False
