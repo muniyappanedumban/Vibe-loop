@@ -7,8 +7,9 @@ from app.ad_view_rules import capped
 pytestmark = pytest.mark.usefixtures("dated")
 
 def _seen(db, cid, uid, n, kind="impression"):
+    at = M.nid("s")      # every show has its own key
     from app.routes_advertisers import day
-    for i in range(n): db.add(A.AdEvent(campaign_id=cid, user_id=uid, kind=kind, dedupe=f"t{kind}{cid}{uid}{i}", day=day(M.now_ms())))
+    for i in range(n): db.add(A.AdEvent(campaign_id=cid, user_id=uid, kind=kind, dedupe=f"t{kind}{cid}{uid}{at}{i}", day=day(M.now_ms())))
     db.commit()
 
 def test_rules_off_then_on(client, admin):
