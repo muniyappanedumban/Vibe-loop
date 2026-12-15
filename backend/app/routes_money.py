@@ -90,7 +90,9 @@ def usable(db: Session, p: str | None) -> bool:
     """A gateway the server may use: keys stored AND switched on in Connect (and not under the emergency off)."""
     from . import connect
     from .pay_live import open_for
-    cfg = get_config(db, p) if p in ("razorpay", "cashfree") else None
+    from .providers.adapters import ADAPTERS, CHOSEN
+    cfg = get_config(db, p) if p in ADAPTERS else None
+    if cfg and p in CHOSEN and p not in (connect.routes(db).get("payments") or {}).values(): return False
     if not cfg or not open_for(db, p, cfg): return False      # live keys take nothing until the owner allows live payments
     return connect.policy(db, p)["enabled"] and not connect.global_state(db).get("emergencyOff")
 
@@ -99,8 +101,9 @@ def checkout_provider(db: Session) -> str:
     """ONE LIST 684, one checkout: the server picks the gateway, never the person. The admin's Connect routes for payments
     (primary, then fallback) are tried in order; a gateway counts only when its keys are stored AND its switch is on."""
     from . import connect
+    from .providers.adapters import ADAPTERS
     r = connect.routes(db).get("payments") or {}
-    order = [p for p in (r.get("primary"), r.get("fallback"), "razorpay", "cashfree") if p in ("razorpay", "cashfree")]
+    order = [p for p in (r.get("primary"), r.get("fallback"), "razorpay", "cashfree") if p in ADAPTERS]
     for p in dict.fromkeys(order):
         if usable(db, p): return p
     return "razorpay"   # none usable: the sandbox (staging) or the 409 below answers
@@ -134,7 +137,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
     from . import sandbox, pay_methods, pay_orders as PO
     from .providers.common import ProviderRefused
-    from .providers.adapters import ADAPTERS
+    from .providers.adapters import ADAPTERS, own_page
     if provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")
     cfg = get_config(db, provider) if usable(db, provider) else None   # a gateway switched off or under emergency off is never called
     # The admin's money switch, for every kind of order (vibeloop1, 3 Dec): a route that forgets its own check still can't reach a gateway.
@@ -143,7 +146,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     if cfg: gate(db, u, "money")
     methods = pay_methods.check_order(db, amount)  # ADMIN-4
     if not cfg and not sandbox.enabled():
-        if any(get_config(db, p) for p in ("razorpay", "cashfree")): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
+        if any(get_config(db, p) for p in ADAPTERS): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
         raise HTTPException(409, NOT_CONFIGURED)
     # One attempt at a time for the same thing: while an earlier one is unresolved a second link could be paid too.
     what = (kind, ref_id, creator_id, amount, currency, note[:200])
@@ -167,7 +170,11 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     if provider == "cashfree": args["phone"] = (u.profile or {}).get("phone")
     db.commit()  # from here the order exists whatever happens to the call; no lock or transaction is held during it
     try:
-        link = ADAPTERS[provider].create_link(cfg, **args)
+        if own_page(provider):      # the gateway itself is asked when the person opens our page
+            from .pay_pages import link as own
+            if provider == "payu" and not args["email"]: raise ProviderRefused("PayU needs an email address and this account has none")
+            link = own(oid)
+        else: link = ADAPTERS[provider].create_link(cfg, **args)
         if not link.get("ref") or not link.get("url") or len(link["ref"]) > 80 or len(link["url"]) > 300: raise ProviderError("unusable link")
     except Exception as e:  # noqa: BLE001  anything but a definite refusal may have created a link
         refused = isinstance(e, ProviderRefused)
@@ -193,7 +200,7 @@ def late(db: Session, o: M.Order):
 REPEATED = ("tip", "gift", "ad_topup")   # kinds people rightly buy again, also with two pages open
 def same_thing(o: M.Order):
     """A plan bought with a coupon is the same plan (another amount and note); a renewal is only the same renewal."""
-    return M.Order.note.not_like("renewal:%") if o.kind == "subscription" and not (o.note or "").startswith("renewal:") else M.Order.note == o.note
+    return M.Order.note.not_like("renewal:%") if o.kind == "subscription" and not (o.note or "").startswith(("renewal:", "change:")) else M.Order.note == o.note
 
 def began_again(db: Session, o: M.Order) -> str | None:
     """An earlier order for the same thing that was still open when this one was started, and was paid since: the person may have started
@@ -233,7 +240,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     o.fee = round(o.amount * float(s["feePercent"]) / 100) if s.get("platformFees") and o.kind != "subscription" else 0
     if o.kind == "subscription":
         from .routes_subs import on_renewal_paid, period_ms
-        if not on_renewal_paid(db, o):  # first purchase: new subscription for the plan's period
+        from .plan_now import on_paid as _changed
+        if not _changed(db, o) and not on_renewal_paid(db, o):  # first purchase: new subscription for the plan's period
             db.add(M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + period_ms(db, o.ref_id), order_id=o.id))
     if o.kind == "product" and not __import__("app.product_variants", fromlist=["take_stock"]).take_stock(db, o.user_id, o.id, lambda: alert(db, o, "paid, but this colour was sold out by then: decide about a refund. Nothing is refunded by itself")) and (p := db.get(M.Product, o.ref_id, with_for_update=True, populate_existing=True)) and p.stock is not None:   # R72: a colour with its own stock
         if p.stock <= 0: alert(db, o, "paid, but the item was sold out by then: decide about a refund. Nothing is refunded by itself")

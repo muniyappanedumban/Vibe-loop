@@ -6,7 +6,7 @@ from .db import get_db
 from . import models as M
 from .security import require, audit
 from . import crypto_store as C
-from .providers import razorpay, cashfree, msg91
+from .providers import razorpay, cashfree, msg91, paytm, payu, phonepe
 from .providers.common import TIMEOUT, err_text
 
 router = APIRouter()
@@ -25,6 +25,8 @@ SPEC = {"razorpay": (["mode", "keyId"], ["keySecret", "webhookSecret"], ["keyId"
         "cashfreePayouts": (["mode", "clientId"], ["clientSecret", "webhookSecret"], ["clientId", "clientSecret"]),
         # Owner rule (27 Nov 2026): every provider key is entered here by staff, encrypted at rest — never in code or the repo.
         "payu": (["mode", "merchantKey"], ["salt", "webhookSecret"], ["merchantKey", "salt"]),
+        "phonepe": (["mode", "clientId", "clientVersion"], ["clientSecret", "webhookSecret"], ["clientId", "clientSecret"]),      # webhookSecret: "username:password", as set in PhonePe's dashboard
+        "paytm": (["mode", "mid", "website"], ["merchantKey"], ["mid", "merchantKey"]),
         "jioTrueConnect": (["mode", "entityId", "senderId", "templateId", "apiUrl", "enabled"], ["apiKey"], ["apiKey", "entityId", "senderId"]),
         "smtp": (["host", "port", "username", "fromEmail", "fromName", "tls", "enabled"], ["password"], ["host", "fromEmail"]),
         "ai": (["provider", "model", "enabled"], ["apiKey"], ["apiKey"]),
@@ -42,7 +44,7 @@ DEFAULTS = {"razorpay": {"mode": "test", "keyId": ""}, "cashfree": {"mode": "tes
             "msg91": {"mode": "test", "emailTemplateId": "", "emailSender": "", "emailFromName": "LoopVib", "smsTemplateId": "", "dltTemplateId": "", "templateId": "", "sender": "", "enabled": False}, "maps": {"mode": "test", "provider": "google"},
             "turn": {"urls": "", "username": ""}, "expo": {}, "scanner": {"url": "", "enabled": False},
             "razorpayx": {"mode": "test", "keyId": "", "accountNumber": ""}, "cashfreePayouts": {"mode": "test", "clientId": ""},
-            "payu": {"mode": "test", "merchantKey": ""}, "jioTrueConnect": {"mode": "test", "entityId": "", "senderId": "", "templateId": "", "apiUrl": "", "enabled": False},
+            "payu": {"mode": "test", "merchantKey": ""}, "phonepe": {"mode": "test", "clientId": "", "clientVersion": "1"}, "paytm": {"mode": "test", "mid": "", "website": ""}, "jioTrueConnect": {"mode": "test", "entityId": "", "senderId": "", "templateId": "", "apiUrl": "", "enabled": False},
             "smtp": {"host": "", "port": "587", "username": "", "fromEmail": "", "fromName": "LoopVib", "tls": True, "enabled": False},
             "ai": {"provider": "anthropic", "model": AI_DEFAULT_MODEL, "enabled": False}, "livekit": {"url": "", "apiKey": ""}, "googleSignIn": {"clientIds": "", "enabled": False}}
 
@@ -213,6 +215,6 @@ def test_integration(name: str, a: M.User = Depends(STAFF), db: Session = Depend
     cfg = get_config(db, name)
     if not cfg: return {"ok": False, "configured": False, "message": "Not configured — add the keys and save first"}
     from .providers import razorpayx, cashfree_payouts
-    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": test_stored_only("PayU"), "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}, "foodOrders": test_onetap("food"), "cabs": test_onetap("ride")}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
+    res = {"razorpayx": razorpayx.test, "cashfreePayouts": cashfree_payouts.test, "razorpay": razorpay.test, "cashfree": cashfree.test, "msg91": msg91.test, "maps": test_maps, "turn": test_turn, "expo": test_expo, "smtp": test_smtp, "ai": test_ai, "payu": payu.test, "phonepe": phonepe.test, "paytm": paytm.test, "jioTrueConnect": test_stored_only("Jio TrueConnect"), "scanner": test_scanner, **{k: test_stored_only(t) for k, t in PARTNERS.items()}, "foodOrders": test_onetap("food"), "cabs": test_onetap("ride")}.get(name, lambda c: {"ok": True, "message": "Saved. This one has no test call; it is tried when the feature is used."})(cfg)
     audit(db, a.handle, "integrations.test", f"{name} ok={res['ok']}"); db.commit()
     return {**res, "configured": True, "mode": cfg.get("mode")}

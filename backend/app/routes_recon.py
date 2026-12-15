@@ -119,6 +119,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
             o.status = "refunded"
             if (case := _RR.open_case(db, o)): _RR.close(db, case, r, by)   # refunds the server makes itself end here too
             if o.kind == "subscription":
+                from .plan_now import money_back; money_back(db, o, by)
                 for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")):
                     from .routes_subs import event
                     s.status = "cancelled"; event(db, s, "cancelled", "payment refunded", by)
@@ -348,7 +349,7 @@ class SettlementRow(BaseModel):
     amount: int = Field(ge=0)  # minor units actually settled for this order (before provider fees)
 
 class SettlementIn(BaseModel):
-    provider: Literal["razorpay", "cashfree"]
+    provider: Literal["razorpay", "cashfree", "phonepe", "paytm", "payu"]
     rows: list[SettlementRow] = Field(max_length=20000)
     fromMs: int | None = None  # with toMs: our paid orders in this window must appear in the file
     toMs: int | None = None

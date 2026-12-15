@@ -1,4 +1,8 @@
 {
+  "planChangeNow": {
+    "name": "Change plan part-way",
+    "line": "People can start a dearer plan today and pay only the difference for the days left. The renewal date stays the same."
+  },
   "chatWhoReacted": {
     "name": "See who reacted",
     "line": "Tap the reactions under a message to see who reacted and with which one."

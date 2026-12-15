@@ -1353,6 +1353,7 @@ from . import pulse_score as _pulse; app.include_router(_pulse.router)  # Pulse 
 from . import module_stats as _mst; app.include_router(_mst.router)  # item 34: use of each part of the app
 from . import routes_roles; app.include_router(routes_roles.router)  # granular admin roles (Role Matrix)
 from . import demo_seed; app.include_router(demo_seed.router)  # staging demo data (owner, sandbox only)
+from . import pay_pages as _pay_pages; app.include_router(_pay_pages.router)  # PhonePe, Paytm, PayU: page, return and signed events
 from . import sandbox as _sandbox; app.include_router(_sandbox.router)  # staging/dev money sandbox (SANDBOX_MONEY; refused in prod)
 from .pay_orders import request_key as _pay_request_key, PayError as _PayError, pay_error_response as _pay_error_response
 app.add_exception_handler(_PayError, _pay_error_response)

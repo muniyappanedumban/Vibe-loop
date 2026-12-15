@@ -1,4 +1,10 @@
 {
+  "planChangeNow": {
+    "name": "Change plan part-way",
+    "purpose": "People can start a dearer plan today and pay only the difference for the days left. The renewal date stays the same.",
+    "category": "utility",
+    "place": "Plan"
+  },
   "mediaCostModel": {
     "name": "Media and call cost estimate",
     "purpose": "Admin sees what storage, traffic, video sizes and call relays would cost a month, from prices the admin types",

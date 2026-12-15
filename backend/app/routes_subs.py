@@ -21,6 +21,8 @@ from .perms import perm
 router = APIRouter()
 from . import plan_extras as _PX  # noqa: E402  #175 plan module/type, team seats, admin-enabled trials
 router.include_router(_PX.router)
+from . import plan_now as _PN  # noqa: E402  part-month price, planChangeNow (OFF)
+router.include_router(_PN.router)
 log = logging.getLogger("vibeloop.subs")
 FIN = perm("finance")
 DAY = 86_400_000

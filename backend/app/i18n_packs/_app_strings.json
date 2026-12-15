@@ -1,4 +1,5 @@
 {
+  "app.components.ChangeNow.change_now": "Change now for",
   "app.screens.PetPlan.tab_care": "Care list",
   "app.screens.PetPlan.tab_weight": "Weight",
   "app.screens.PetPlan.tab_help": "Help now",

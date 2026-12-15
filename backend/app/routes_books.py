@@ -127,7 +127,7 @@ def creator_statement(cid: str, month: str | None = Query(None, max_length=7), f
 
 # ---------- settlement report ----------
 @router.get("/admin/books/settlement")
-def settlement(fromMs: int = Query(ge=0), toMs: int = Query(ge=0), provider: Literal["razorpay", "cashfree"] | None = None,
+def settlement(fromMs: int = Query(ge=0), toMs: int = Query(ge=0), provider: Literal["razorpay", "cashfree", "phonepe", "paytm", "payu"] | None = None,
                format: Literal["json", "csv"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Per paid order in the window: provider, gross, commission, creator share, refunded, net to platform. Live orders only."""
     if toMs <= fromMs: raise HTTPException(400, "toMs must be after fromMs")

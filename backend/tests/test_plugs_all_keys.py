@@ -29,6 +29,6 @@ def test_ai_test_calls_models_endpoint(monkeypatch):
 
 
 def test_stored_only_is_honest(client, admin):
-    client.put("/admin/integrations", headers=admin, json={"payu": {"merchantKey": "mk", "salt": "s"}})
-    r = client.post("/admin/integrations/payu/test", headers=admin).json()
-    assert r["ok"] and "doesn't call PayU yet" in r["message"]
+    client.put("/admin/integrations", headers=admin, json={"jioTrueConnect": {"apiKey": "k"}})
+    r = client.post("/admin/integrations/jioTrueConnect/test", headers=admin).json()
+    assert r["ok"] and "doesn't call Jio TrueConnect yet" in r["message"]

@@ -14,7 +14,10 @@ from .security import audit
 
 router = APIRouter(); FIN = perm("finance")
 ENV = {"razorpay": {"keyId": "RAZORPAY_KEY_ID", "keySecret": "RAZORPAY_KEY_SECRET", "webhookSecret": "RAZORPAY_WEBHOOK_SECRET"},
-       "cashfree": {"appId": "CASHFREE_APP_ID", "secretKey": "CASHFREE_SECRET_KEY", "webhookSecret": "CASHFREE_WEBHOOK_SECRET"}}
+       "cashfree": {"appId": "CASHFREE_APP_ID", "secretKey": "CASHFREE_SECRET_KEY", "webhookSecret": "CASHFREE_WEBHOOK_SECRET"},
+       "phonepe": {"clientId": "PHONEPE_CLIENT_ID", "clientSecret": "PHONEPE_CLIENT_SECRET", "webhookSecret": "PHONEPE_WEBHOOK_SECRET"},
+       "paytm": {"mid": "PAYTM_MID", "merchantKey": "PAYTM_MERCHANT_KEY"},
+       "payu": {"merchantKey": "PAYU_MERCHANT_KEY", "salt": "PAYU_SALT"}}
 
 
 def from_env(name: str) -> dict:

@@ -131,6 +131,7 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "", lines: 
         if o.kind == "rji" and back + d["amount"] >= o.amount:
             from .rji_plans import on_money_back; on_money_back(db, o)
         if o.kind == "subscription" and back + d["amount"] >= o.amount:   # all of it went back: the plan ends, as after a refund
+            from .plan_now import money_back; money_back(db, o, "dispute")
             for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")): s.status = "cancelled"
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Payment dispute closed", body="Your bank's chargeback was accepted." + (" Other purchases in this order are under review, not refused." if d["amount"] < o.amount and lines is None else ""), route="Payments"))
     d.pop("outcome", None); _release(db, d); d["status"] = outcome; _unlocks(db, d, lines if outcome == "lost" else None); _log(d, by, f"{outcome}{' — ' + note if note else ''}")

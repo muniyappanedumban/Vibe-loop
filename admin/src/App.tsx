@@ -2082,7 +2082,7 @@ function MoneyPage() {
   return <Gate rs={[st]}>{() => {
     if (!d) return null;
     const dirty = JSON.stringify(d) !== JSON.stringify(st.data); const set = (p: Partial<MoneySettings>) => setD({ ...d, ...p });
-    const payReady = !plugs.data || plugs.data.razorpay?.configured || plugs.data.cashfree?.configured;
+    const payReady = !plugs.data || ['razorpay', 'cashfree', 'phonepe', 'paytm', 'payu'].some(k => plugs.data?.[k]?.configured);
     return <>
       <EarnSwitches />
       <ProfessionPrices />
@@ -2238,7 +2238,9 @@ const PLUGS: { k: string; name: string; desc: string; fields: [string, string, b
   { k: 'maps', name: 'Maps', desc: 'Place search & location tags. Google Geocoding or Mapbox.', fields: [['key', 'API key / access token', true]] },
   { k: 'turn', name: 'TURN (calls)', desc: 'Relay for voice & video calls behind strict NATs. Use a shared secret (coturn use-auth-secret) for short-lived credentials, or a static username + credential.', fields: [['urls', 'URLs (comma-separated turn:, turns:, stun:)', false], ['username', 'Static username', false], ['credential', 'Static credential', true], ['sharedSecret', 'Shared secret (coturn static-auth-secret)', true]] },
   { k: 'expo', name: 'Expo push', desc: 'Push notifications via the Expo Push API. Works without a token; add an access token if Enhanced Push Security is on.', fields: [['accessToken', 'Access token (optional)', true]] },
-  { k: 'payu', name: 'PayU', desc: 'PayU payment keys (merchant key + salt). Stored encrypted now; checkout uses Razorpay/Cashfree until the PayU adapter ships.', fields: [['merchantKey', 'Merchant key', false], ['salt', 'Salt (v2)', true], ['webhookSecret', 'Webhook secret (optional)', true]] },
+  { k: 'payu', name: 'PayU', desc: 'PayU checkout. Used only when you pick it as a payment route in Connect. PayU needs the payer to have an email address.', fields: [['merchantKey', 'Merchant key', false], ['salt', 'Salt (v2)', true], ['webhookSecret', 'Webhook secret (optional)', true]] },
+  { k: 'phonepe', name: 'PhonePe', desc: 'PhonePe checkout. Used only when you pick it as a payment route in Connect. Webhook: choose SHA in PhonePe, and enter its username:password here.', fields: [['clientId', 'Client ID', false], ['clientVersion', 'Client version', false], ['clientSecret', 'Client secret', true], ['webhookSecret', 'Webhook username:password', true]] },
+  { k: 'paytm', name: 'Paytm', desc: 'Paytm checkout. Used only when you pick it as a payment route in Connect.', fields: [['mid', 'Merchant ID (MID)', false], ['website', 'Website name (optional)', false], ['merchantKey', 'Merchant key', true]] },
   { k: 'jioTrueConnect', name: 'Jio TrueConnect (SMS)', desc: 'Alternative DLT SMS route. Stored encrypted now; login SMS uses MSG91 until this adapter ships.', fields: [['apiKey', 'API key', true], ['entityId', 'DLT entity ID', false], ['senderId', 'Sender ID (header)', false], ['templateId', 'OTP template ID', false], ['apiUrl', 'API base URL', false]] },
   { k: 'razorpayx', name: 'RazorpayX (creator payouts)', desc: 'Sends creator payouts. Nothing is paid out until payouts are switched on.', fields: [['keyId', 'Key ID', false], ['accountNumber', 'Account number', false], ['keySecret', 'Key secret', true], ['webhookSecret', 'Webhook secret', true]] },
   { k: 'cashfreePayouts', name: 'Cashfree Payouts', desc: 'The other way to send creator payouts.', fields: [['clientId', 'Client ID', false], ['clientSecret', 'Client secret', true], ['webhookSecret', 'Webhook secret', true]] },
@@ -2607,7 +2609,7 @@ type ReconRun = { id: string; kind: string; by: string; at: number; summary: Rec
 function ReconPage() {
   const runs = useApi<ReconRun[]>('/admin/money/reconcile/runs'); const { run, busy } = useAct();
   const [open, setOpen] = useState<ReconRun | null>(null);
-  const [provider, setProvider] = useState<'razorpay' | 'cashfree'>('razorpay'); const [csv, setCsv] = useState('');
+  const [provider, setProvider] = useState<'razorpay' | 'cashfree' | 'phonepe' | 'paytm' | 'payu'>('razorpay'); const [csv, setCsv] = useState('');
   const ledger = () => run(() => api<ReconRun>('/admin/money/reconcile', { method: 'POST' }), 'Ledger check finished', x => { setOpen(x); runs.reload(); });
   const settle = () => {
     const rows = csv.split(/\r?\n/).map(l => l.split(/[,\t;]/).map(c => c.trim())).filter(c => c.length >= 2 && c[0] && /^\d+(\.\d+)?$/.test(c[1])).map(c => ({ orderId: c[0], amount: Math.round(Number(c[1]) * 100) }));
@@ -2620,7 +2622,7 @@ function ReconPage() {
     <div className="grid g2">
       <Card title="Check our own records"><p className="note">Checks every order: stale unpaid, fees, missing subscriptions, over-refunds, status mismatches. Money totals count real (not test) orders only.</p>
         <button className="btn prism" disabled={busy} onClick={ledger}>Run the check</button></Card>
-      <Card title="Compare the provider's settlement file"><div className="row"><select value={provider} onChange={e => setProvider(e.target.value as any)}><option value="razorpay">Razorpay</option><option value="cashfree">Cashfree</option></select></div>
+      <Card title="Compare the provider's settlement file"><div className="row"><select value={provider} onChange={e => setProvider(e.target.value as any)}><option value="razorpay">Razorpay</option><option value="cashfree">Cashfree</option><option value="phonepe">PhonePe</option><option value="paytm">Paytm</option><option value="payu">PayU</option></select></div>
         <textarea className="wide" rows={5} placeholder={'One row per order: orderId, amount in ₹\nord_abc123, 499\nord_def456, 99.50'} value={csv} onChange={e => setCsv(e.target.value)} />
         <button className="btn prism" disabled={busy || !csv.trim()} onClick={settle}>Compare with our records</button></Card>
     </div>
@@ -2934,6 +2936,11 @@ GUIDES.push(
     <>In the Cashfree Merchant Dashboard switch to <b>Sandbox</b> → Developers → API Keys and copy the App ID and Secret key.</>,
     <>In Plugs → Cashfree keep mode <b>Test</b> (uses <code>sandbox.cashfree.com</code>), paste both, Save and Test connection.</>,
     <>Add a webhook to <code>{API_URL}/webhooks/cashfree</code> for payment-link events. Signatures are verified with <code>timestamp + body</code> HMAC-SHA256.</>] },
+  { t: 'Connect PhonePe, Paytm or PayU', icon: 'plugs', href: '#/plugs', link: 'Open Plugs', steps: [
+    <>In Plugs open the gateway, keep mode <b>Test</b>, paste the test keys from its dashboard, Save and <b>Test connection</b>.</>,
+    <>Add the webhook in its dashboard: <code>{API_URL}/webhooks/phonepe</code>, <code>{API_URL}/webhooks/paytm</code> or <code>{API_URL}/webhooks/payu</code>.</>,
+    <>In Connect pick it as the first or second payment route. Until then its keys are stored and nothing uses them.</>,
+    <>An order is marked paid only after the server has asked the gateway itself.</>] },
   { t: 'Run a brand promo for one state', icon: 'promos', href: '#/promos?edit=new', link: 'Open Promos', steps: [
     <>Promos are our own brand messages (not ads): they show to everyone the targeting matches, labelled “From LoopVib”.</>,
     <>In Promos press <b>New promo</b>. Add a title, body, CTA label and https link; upload an image or video (resumable, checked by contents) or paste a media URL.</>,

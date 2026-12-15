@@ -197,13 +197,13 @@ def test_a_signed_event_without_a_gateway_reference_is_not_proof(rzp, monkeypatc
 
 
 def test_an_unknown_gateway_is_refused_everywhere(client, admin, monkeypatch):
-    with pytest.raises(ProviderRefused): adapter("payu")
+    with pytest.raises(ProviderRefused): adapter("stripe")
     for name in ("link_paid", "find_links", "create_link", "refund"): monkeypatch.setattr(cashfree, name, raiser(AssertionError("sent to another gateway")))
     with SessionLocal() as db:
-        with pytest.raises(Exception) as e: create_order(db, db.get(M.User, "usr_riya"), kind="product", ref_id="p", creator_id=None, amount=4900, currency="INR", provider="payu", description="d")
+        with pytest.raises(Exception) as e: create_order(db, db.get(M.User, "usr_riya"), kind="product", ref_id="p", creator_id=None, amount=4900, currency="INR", provider="stripe", description="d")
         assert e.value.status_code == 400
     oid = order("created", ref="x1")
-    with SessionLocal() as db: db.get(M.Order, oid).provider = "payu"; db.commit()
+    with SessionLocal() as db: db.get(M.Order, oid).provider = "stripe"; db.commit()
     with SessionLocal() as db: assert PO.ask(db, db.get(M.Order, oid))["state"] == "down"
 
 

@@ -45,9 +45,9 @@ export function StoreAccess() {
 
 /* ---- Vibe Connect page ---- */
 type Conn = { global: { emergencyOff?: boolean; reason?: string }; routes: Record<string, { primary?: string; fallback?: string | null }>; capabilities: Record<string, string[]> };
-const USED = ['sms', 'email', 'payments'];      // what the server asks a choice for today (auth_otp.py, routes_money.py; it skips payu)
+const USED = ['sms', 'email', 'payments'];      // what the server asks a choice for today (auth_otp.py, routes_money.py)
 export function ConnectRoutes({ o, reload }: { o: Conn; reload: () => void }) {
-  const { Card } = KIT; const { busy, run, said } = useRun(reload); const off = !!o.global.emergencyOff; const caps = USED.map((c): [string, string[]] => [c, (o.capabilities[c] ?? []).filter(p => p !== 'payu')]).filter(([, p]) => p.length);
+  const { Card } = KIT; const { busy, run, said } = useRun(reload); const off = !!o.global.emergencyOff; const caps = USED.map((c): [string, string[]] => [c, o.capabilities[c] ?? []]).filter(([, p]) => p.length);
   const stop = () => run(async () => { const reason = await why(off ? 'Why may outside services be used again?' : 'Why stop all outside services? Nobody gets a sign-in code and nobody can pay until it’s on again.', 5); if (!reason) return; await api('/admin/connect/emergency', { method: 'POST', body: { on: !off, reason } }); return off ? 'Running again' : 'Stopped'; });
   const put = (cap: string, primary: string, fallback: string | null) => run(async () => { const reason = await why('Why this change?'); if (!reason) return; await api('/admin/connect/routes', { method: 'PUT', body: { routes: { [cap]: { primary, fallback } }, reason } }); return 'Saved'; });
   return <Card title="Which service is used" extra={<button className={'btn sm ' + (off ? '' : 'danger')} disabled={busy} onClick={stop}>{off ? 'Use outside services again' : 'Stop all outside services'}</button>}>
