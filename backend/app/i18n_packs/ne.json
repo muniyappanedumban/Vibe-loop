@@ -220,7 +220,6 @@
   "app.screens.RjiSettings.tasks": "टास्क र रिमाइन्डर",
   "app.screens.RjiSettings.taskssub": "तपाईंले रोजेको समयमा",
   "app.screens.RjiSettings.transcripts": "मेरा भ्वाइस च्याटका ट्रान्सक्रिप्ट राख्नुहोस्",
-  "app.screens.RjiSettings.voicenote": "आवाज हाम्रै सर्भरमा चल्छ वा तपाईंको फोनकै आवाज हो। तपाईंले भनेको केही पनि कुनै पेड सर्भिसमा जाँदैन। अफ: भ्वाइस च्याटको जवाफ दिएर बिर्सिइन्छ।",
   "app.screens.RjiSettings.write": "लेख्न मद्दत",
   "app.screens.RjiSettings.writesub": "तपाईंले पेस्ट गरेको टेक्स्टबाट सारांश, जवाफ, पोलिस, टोन, रिमाइन्डर",
   "app.screens.RjiShield.ask": "चेक गर्नुहोस्",

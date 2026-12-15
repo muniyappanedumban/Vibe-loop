@@ -104,6 +104,7 @@ import { EditHistory, EditNotice, forwardedWords } from '../EditHistory';
 import { behindLock, starBox } from '../starRules';
 import { RichText, TokenCard, parseToken, tok, SLASH, runSlash, smartReplies, suggestOn, useChatPrefs } from '../smart';
 import { CatchUpRow } from './HushCatchUp';
+import { CatchMeUpBar } from './CatchMeUp';
 import { SMART, isSmart, inSmart, smartOn } from '../smartFolders';
 import { autoFolders } from '../autoFolders';
 import * as Speech from 'expo-speech';
@@ -155,7 +156,7 @@ import { multiMax, MULTI_DEFAULT_MAX } from '../../lib/multiSend';
 import { ChatMediaBubble, RoundVideo, isMediaAtt, mediaKind, useMediaViewer } from '../media';
 import { SealedBubble } from '../SealedBubble';
 import { TeamInboxBar } from './BizInbox';
-import { BizBar } from './BizShopKeep';
+import { BizBar } from './BizShopKeep'; import { ScamWarn } from '../../components/ScamShield';
 import { OrderCard, UpiAsk, UpiCard } from '../MoneyCards';
 import { LiveAsk, LiveCard, useLiveHere } from '../LiveLocation';
 import { rupeesOf } from '../../lib/bizShopRules';
@@ -575,6 +576,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {skyRoom ? null : <CIconBtn name="search" label={$t("app.chat.screens.Chats.search_this_chat", "Search this chat")} onPress={() => navigation.navigate('ChatSearch', { convId: id })} />}
             <CIconBtn name="more" label={$t("app.chat.screens.Chats.chat_settings", "Chat settings")} onPress={() => showSettings(!settings)} /></View>} />
       </View>
+      {c.group ? <CatchMeUpBar convId={id} navigation={navigation} /> : null}
       <View style={{ flex: 1 }}><Ev motionKey="hush.wallpaper_change" kind="rise" trigger={c.wallpaper ?? c.wallpaperUrl} style={StyleSheet.absoluteFill}><Wallpaper value={c.wallpaper} url={c.wallpaperUrl} /></Ev>
       <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={32} onScrollBeginDrag={() => { pos.drag = true; }} onContentSizeChange={onSize} onLayout={onView} refreshControl={<RefreshControl refreshing={olderBusy} onRefresh={pull} tintColor={CC.teal} colors={[CC.teal]} />} contentContainerStyle={{ paddingTop: S.sm, paddingHorizontal: 18, paddingBottom: S.xl }}>
         {more || olderErr ? <Pressable onPress={more ? loadOlder : pull} disabled={olderBusy} accessibilityRole="button" accessibilityState={{ busy: olderBusy }} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: S.lg }}><Text style={{ fontWeight: '700', color: CC.teal }}>{olderBusy ? 'Loading older messages…' : olderErr ? 'Couldn’t load. Tap to try again' : 'Load older messages'}</Text></Pressable> : null}
@@ -765,6 +767,7 @@ function ChatRoomScreen({ navigation, route }: any) {
           </View>) : null}</Mo>
         <Text style={[ct.small, { textAlign: 'center', marginBottom: S.xs }, skySt && { color: skySt.c.inkSoft }]}>{toApp ? '' : chatWords(said)}</Text>
         <TeamInboxBar convId={id} stamp={c.e2ee} />
+        {toApp || c.group || c.self ? null : <ScamWarn msgs={msgs as any} peer={c.members[0]?.id} onShow={show} />}
         {toApp ? null : <BizBar convId={id} group={c.group} draft={txt} setDraft={setTxt} navigation={navigation} />}
         {v3 && newDevs.length ? <View style={{ backgroundColor: CC.sunSoft, borderRadius: 12, padding: 10, marginBottom: 6 }} accessibilityRole="alert">
           <Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{newDevs.some(d => d.joined) ? $t("app.chat.screens.Chats.new_member_check", "Someone was added to this chat. Approve them only if you want them to read what you send from now on.") : $t("app.chat.screens.Chats.new_device_check", "Someone in this chat has a new device. Check it before sending.")}</Text>

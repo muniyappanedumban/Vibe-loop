@@ -67,6 +67,10 @@ def app_config(req: Request, country: str | None = None, lang: str | None = None
     cfg = {**cfg, "callExtras": CEx.public(db, cfg.get("features") or {})}
     from . import rji_label as RLx  # the assistant's name, version, line and "what is new", set by the admin; the one source for app, admin, help and landing
     cfg = {**cfg, "assistant": RLx.public(db, cfg.get("features") or {})}
+    from .rji_extra import public as catch_up      # Catch me up: made on the phone; only its switch and limits come from here
+    cfg = {**cfg, "catchMeUp": catch_up(db, cfg.get("features") or {})}
+    from .rji_ai import web_for      # RAJI on the web app: the admin's switch and this person's own
+    cfg = {**cfg, "rajiWeb": web_for(db, u, cfg.get("features") or {})}
     cfg = {**cfg, "payments": {**(cfg.get("payments") or {}), "methods": PMx.public(db)}, "media": {**(cfg.get("media") or {}), "presets": MP.for_client(db, (cfg.get("resolvedFor") or {}).get("zone"), bool(u and (u.profile or {}).get("teen")))}}
     # Share links (#169): the public site's origin (SITE_URL, else this API's /_site). The app builds
     # {site}/p/<id> and {site}/@<handle> from it and never hardcodes a domain.

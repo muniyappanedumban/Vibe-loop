@@ -55,3 +55,26 @@ export const digestOffered = (features: F) => features?.importantDigest === true
 export const anyImportant = (b: readonly Brief[]): boolean => b.some(c => c.lines.some(l => l.why === 'mention' || l.why === 'ask'));
 /** The next time it is `hour` o'clock on this phone. */
 export function nextAt(hour: number, now: number): Date { const d = new Date(now); d.setHours(hour, 0, 0, 0); if (d.getTime() <= now) d.setDate(d.getDate() + 1); return d; }
+
+// ---------------- Catch me up: the short version of one group's unread messages (rajiCatchUp, OFF; owner's yes 16 Dec) ----------------
+// Made on this phone from messages that are already on it, so an encrypted group stays encrypted: nothing is sent. The lines are people's own words, sorted by
+// plain rules; RAJI never rewrites or guesses what somebody meant.
+const DECIDED = /\b(final|finalised|finalized|confirmed|decided|booked|fixed|let['’]?s (go|do|take|meet)|we(['’]?ll| will) (go|take|meet|do)|i(['’]?ll| will) (book|bring|pay|buy|come|do)|done deal|pakka|theek hai)\b/i;
+const ASKS = /\?\s*$|^(who|what|when|where|which|shall|should|can|kaun|kya|kab|kaha|yaar|enna|eppo|enga)\b.*\?/i;
+export type Short = { decided: Line[]; asked: Line[]; open: Line[]; read: number; missing: number };
+export function shortVersion(list: M[], unread: number, handle: string, blocked: readonly string[], now: number): Short {
+  const fresh = list.filter(m => m.from !== 'me' && m.kind !== 'system').sort((a, b) => a.at - b.at).slice(-Math.max(1, unread)); const answered = new Set(list.filter(m => m.replyTo).map(m => m.replyTo!.id));
+  const all = fresh.flatMap(m => { const t = blocked.includes(m.from) ? null : words(m, now); return t ? [{ id: m.id, from: m.from, text: t, why: why(t, handle), at: m.at }] : []; });
+  const used = new Set<string>(); const take = (f: (l: Line) => boolean, n: number) => { const r = all.filter(l => !used.has(l.id) && f(l)).slice(-n); r.forEach(l => used.add(l.id)); return r; };
+  const asked = take(l => l.why === 'mention', 3); const open = take(l => ASKS.test(l.text) && !answered.has(l.id), 3); const decided = take(l => DECIDED.test(l.text), 4);
+  return { decided, asked, open, read: all.length, missing: Math.max(0, unread - fresh.length) };
+}
+export type CatchCfg = { on?: boolean; perDay?: number; min?: number } | undefined;
+export type Catch = { offer: boolean; keep: boolean; never: string[]; day: string; n: number; kept: { id: string; at: number; unread: number }[] };
+export const NO_CATCH: Catch = { offer: true, keep: false, never: [], day: '', n: 0, kept: [] };
+export const cleanCatch = (v: any): Catch => ({ offer: v?.offer !== false, keep: v?.keep === true, never: Array.isArray(v?.never) ? v.never.filter((x: unknown) => typeof x === 'string').slice(-200) : [], day: typeof v?.day === 'string' ? v.day : '', n: Number(v?.n) || 0,
+  kept: Array.isArray(v?.kept) ? v.kept.filter((x: any) => typeof x?.id === 'string').slice(-10).map((x: any) => ({ id: x.id, at: Number(x.at) || 0, unread: Number(x.unread) || 0 })) : [] });
+export const usesLeft = (c: Catch, cfg: CatchCfg, day: string): number => Math.max(0, (cfg?.perDay ?? 0) - (c.day === day ? c.n : 0));
+/** May the button be shown in this chat? Never in a locked, hidden, requested or archived chat, nor where the person said no. */
+export const catchOffered = (c: C | undefined, unread: number, shownHere: boolean, mine: Catch, cfg: CatchCfg, day: string): boolean =>
+  !!c && cfg?.on === true && c.group && shownHere && readable(c) && mine.offer && !mine.never.includes(c.id) && unread >= (cfg.min ?? 30) && usesLeft(mine, cfg, day) > 0;

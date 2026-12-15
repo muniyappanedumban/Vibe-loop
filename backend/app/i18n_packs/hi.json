@@ -964,7 +964,7 @@
   "app.screens.RjiSettings.tasks": "टास्क और रिमाइंडर",
   "app.screens.RjiSettings.taskssub": "आपके चुने हुए समय पर",
   "app.screens.RjiSettings.transcripts": "मेरी वॉइस चैट के ट्रांसक्रिप्ट रखें",
-  "app.screens.RjiSettings.voicenote": "आवाज़ सेल्फ़-होस्टेड है या आपके फ़ोन की अपनी आवाज़। आप जो बोलते हैं वह किसी पेड सर्विस तक नहीं जाता। बंद: वॉइस चैट का जवाब मिलता है और फिर भुला दी जाती है।",
+  "app.screens.RjiSettings.voicenote": "यह बंद हो तो वॉइस चैट का जवाब मिलता है और फिर उसे भुला दिया जाता है।",
   "app.screens.RjiSettings.write": "लिखने में मदद",
   "app.screens.RjiSettings.writesub": "सारांश, जवाब, पॉलिश, टोन, आपके पेस्ट किए टेक्स्ट से रिमाइंडर",
   "app.screens.RjiShield.ask": "जाँचें",

@@ -42,6 +42,9 @@ GIVEN = {
     "petplan": (["{u}:*"], some("care", "weights")),      # Pet Corner: the care list and weight log they wrote for their pets      # Pet Corner: the feelings they kept for their pets (never health ticks)
     "vibestage_on": (["{u}:*"], some("title", "scenes", "since", "ended")),
     "live_ticket": (["~holders"], lambda v: {"price": v.get("price"), "holder": True}),      # L1659 the lives a person holds a ticket for (key = live id)
+    "famshield": (["{u}", "{u}:*"], some("warn", "tell", "otp", "links", "state", "at")),   # their choices, and whether their trusted person said yes
+    "winback": (["got:{u}:*", "shop:{u}"], each("items", "percent", "days", "away", "state", "at", "until", "used", "sent")),   # offers they got; their own shop's offers
+    "shopvisit": (["code:{u}:*", "n:{u}:*"], some("name", "at", "by")),   # their own shop's codes and counts (no person in them)
     "bizstamp": (["*:{u}"], some("n", "used", "at", "on", "need", "reward")),   # their stamps at each shop (the key names the shop), and their own shop's card
     "bizorder": (["=owner"], some("id", "shop", "items", "total", "status", "at", "kind", "when", "note")),   # a buyer's own orders placed with a business in chat (biz_tools); owner = the buyer. The shop sees them on its business side, which is not a person's own data
     "ordervar": (["{u}:*"], some("product", "name", "hex", "at")),   # R72 the colour they chose
@@ -113,6 +116,7 @@ LEFT = {
     "a game question waiting for its answer (seconds; gone once answered)": "gameRounds",
     "Learn Route categories and listings: staff content; who added one is a one-way tag, never a person": "learnRoute",
     "a business's campaign QR codes and their scans per day (no person)": "adqr adqr_n",
+    "a keyed hash that holds one shop visit a day, deleted the day after (can't be read back to a person)": "shopvisit_d",
     "staff's experiment log: findings, never a person": "expLog",
     "a business's own reminder date on an answer it received (the answer is the business's, not the person's download)": "leadFollow",
     "in the download already, from elsewhere": "guardian worth_post worth_review phone_also phone_also_of biz_handle",
