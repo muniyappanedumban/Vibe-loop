@@ -37,8 +37,11 @@ for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("business",
 router = APIRouter(tags=["business-api"])
 READ = WRITE = perm("config")
 SCOPES = ("send", "templates", "status", "webhooks")
+# What a key is for (owner 15 Dec): each one has its own admin switch, OFF until staff turn it on. Stored in the key's scopes as "p:<name>".
+PURPOSES = ("otp", "alerts", "inbox", "offers", "signin", "payInChat", "raji", "places")
 CFG, ORG_OFF, ME, COUNT, REPORTS = "bizapi_cfg", "bizapi_org", "bizapi_me", "bizapi_count", "bizapi_report"
-DEFAULTS = {"rule24h": True, "verifiedOnly": True, "priceModel": "message", "msgPaise": None, "monthPaise": None, "perKeyDay": 2000, "perMinute": 60, "keysPerOrg": 10}
+DEFAULTS = {"rule24h": True, "verifiedOnly": True, "priceModel": "message", "msgPaise": None, "monthPaise": None, "perKeyDay": 2000, "perMinute": 60, "keysPerOrg": 10,
+            "purposes": {p: False for p in PURPOSES}, "plansOff": [], "frozen": False, "slowReports": 3, "slowPerMinute": 5}
 DAY_MS, IST_MS = 86_400_000, 19_800_000
 EVENTS = ("message.sent", "consent.yes", "consent.stopped")
 
@@ -107,6 +110,9 @@ def _need(db: Session, u: M.User | None, key: str = NAME):
 
 def org_allowed(db: Session, adv: A.Advertiser) -> bool:
     if (r := db.get(M.KV, (ORG_OFF, adv.id))) and (r.value or {}).get("off"): return False
+    if (offp := cfg(db)["plansOff"]):
+        from .routes_advertisers import advertiser_type
+        if advertiser_type(db, adv) in offp: return False
     if cfg(db)["verifiedOnly"]:
         from .shop_vehicles import checked
         return checked(db, adv)
@@ -129,7 +135,7 @@ def _biz(db: Session, u: M.User, owner: bool = False) -> A.Advertiser:
 
 def key_view(k: BizApiKey) -> dict:
     now = M.now_ms(); state = "revoked" if k.ends_at and k.ends_at <= now else ("ending" if k.ends_at else "active")
-    return {"id": k.id, "name": k.name, "last4": k.prefix[-4:], "scopes": k.scopes, "ips": k.ips, "dayLimit": k.day_limit, "test": k.test,
+    return {"id": k.id, "name": k.name, "last4": k.prefix[-4:], "scopes": [s for s in k.scopes if not s.startswith("p:")], "purposes": [s[2:] for s in k.scopes if s.startswith("p:")], "ips": k.ips, "dayLimit": k.day_limit, "test": k.test,
             "createdAt": k.created_at, "lastUsedAt": k.last_used_at, "endsAt": k.ends_at, "state": state}
 
 def tpl_view(t: BizApiTemplate) -> dict:
@@ -152,10 +158,11 @@ def panel(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     return {"owner": adv.owner_id == u.id, "keys": [key_view(k) for k in keys], "templates": [tpl_view(t) for t in tpls], "usage": usage(db, adv.id),
             "rules": {"rule24h": c["rule24h"], "perMinute": c["perMinute"], "perKeyDay": c["perKeyDay"]},
             "plan": {"model": c["priceModel"], "msgPaise": c["msgPaise"], "monthPaise": c["monthPaise"]},
-            "parts": {k: _feat(db, u, k) for k in PARTS}, "scopes": list(SCOPES), "events": list(EVENTS)}
+            "parts": {k: _feat(db, u, k) for k in PARTS}, "scopes": list(SCOPES), "purposes": [p for p in PURPOSES if c["purposes"].get(p)], "events": list(EVENTS)}
 
 class KeyIn(BaseModel):
     name: str = Field(min_length=2, max_length=60); scopes: list[Literal["send", "templates", "status", "webhooks"]] = Field(min_length=1, max_length=4)
+    purposes: list[Literal[PURPOSES]] = Field(default_factory=lambda: ["inbox"], min_length=1, max_length=8)
     dayLimit: int = Field(1000, ge=1, le=100_000); ips: list[str] = Field(default_factory=list, max_length=20); test: bool = False
 class KeyEdit(BaseModel):
     name: str | None = Field(None, min_length=2, max_length=60); dayLimit: int | None = Field(None, ge=1, le=100_000); ips: list[str] | None = Field(None, max_length=20)
@@ -178,7 +185,7 @@ def make_key(b: KeyIn, u: M.User = Depends(write_limit("trust_write")), db: Sess
     if b.test: _need(db, u, "bizApiSandbox")
     live = db.scalar(select(func.count()).select_from(BizApiKey).where(BizApiKey.org_id == adv.id, (BizApiKey.ends_at.is_(None)) | (BizApiKey.ends_at > M.now_ms())))
     if (live or 0) >= cfg(db)["keysPerOrg"]: raise HTTPException(409, "Too many keys. Revoke one first.")
-    k, raw = _new_key(db, adv, u, b.name, b.scopes, b.dayLimit, _ips(b.ips), b.test)
+    k, raw = _new_key(db, adv, u, b.name, [*b.scopes, *("p:" + p for p in b.purposes)], b.dayLimit, _ips(b.ips), b.test)
     audit(db, u.handle, "bizapi.key.create", f"{adv.id} {k.id} {','.join(k.scopes)}"); db.commit()
     return {**key_view(k), "key": raw}      # the only time the full key is shown
 
@@ -260,8 +267,19 @@ def _count(db: Session, k: BizApiKey):
     if n >= k.day_limit: raise HTTPException(429, "This key's daily limit is used up")
     r.value = {"day": day, "n": n + 1}
     o = kv_lock(db, COUNT, "o:" + k.org_id); w = dict(o.value or {}); m = w.get("n", 0) if w.get("min") == minute else 0
-    if m >= c["perMinute"]: raise HTTPException(429, "Too many messages this minute")
+    lim = c["perMinute"]
+    if c["slowReports"] and _reports(db, k.org_id, now) >= c["slowReports"]: lim = min(lim, c["slowPerMinute"])      # spam slow-down: many reports in a day
+    if m >= lim: raise HTTPException(429, "Too many messages this minute")
     o.value = {"min": minute, "n": m + 1}; db.commit()
+
+def _reports(db: Session, org_id: str, now: int) -> int:
+    rows = db.scalars(select(M.KV).where(M.KV.ns == REPORTS, M.KV.key.like(org_id + ":%"))).all()
+    return sum(1 for r in rows if (r.value or {}).get("at", 0) > now - DAY_MS)
+
+def _price(db: Session, k: BizApiKey) -> int:
+    """Per-message price in paise, or 0. Paid from the business's prepaid wallet; top-ups are verified on the server where they are made."""
+    c = cfg(db)
+    return 0 if k.test or c["priceModel"] not in ("message", "both") else int(c["msgPaise"] or 0)
 
 def _last_from(db: Session, conv: M.Conv | None, uid: str) -> int | None:
     if not conv: return None
@@ -276,6 +294,7 @@ def _fill(text: str, fields: dict) -> str:
 class SendIn(BaseModel):
     to: str = Field(min_length=2, max_length=40, pattern=r"^\w+$"); text: str | None = Field(None, min_length=1, max_length=2000)
     template: str | None = Field(None, max_length=60); lang: str = Field("en", max_length=8); fields: dict[str, str | int] = Field(default_factory=dict, max_length=20)
+    purpose: Literal[PURPOSES] = "inbox"
 
 def msg_view(db: Session, m: BizApiMessage) -> dict:
     r = db.get(M.MessageReceipt, (m.msg_id, m.user_id)) if m.msg_id else None
@@ -285,7 +304,10 @@ def msg_view(db: Session, m: BizApiMessage) -> dict:
 
 @router.post("/business-api/messages")
 def send(b: SendIn, idempotency_key: str | None = Header(default=None, max_length=80), k: BizApiKey = Depends(api_key), db: Session = Depends(get_db)):
-    _scope(k, "send")
+    _scope(k, "send"); c0 = cfg(db)
+    if c0["frozen"]: raise HTTPException(503, "The business API is paused")
+    if not c0["purposes"].get(b.purpose): raise HTTPException(403, f"Not available for: {b.purpose}")
+    _scope(k, "p:" + b.purpose)
     if idempotency_key and (old := db.scalar(select(BizApiMessage).where(BizApiMessage.org_id == k.org_id, BizApiMessage.idem == idempotency_key))): return msg_view(db, old)
     if bool(b.text) == bool(b.template): raise HTTPException(400, "Send either text or a template")
     adv = db.get(A.Advertiser, k.org_id); owner = db.get(M.User, adv.owner_id); to = db.get(M.User, b.to)
@@ -306,12 +328,19 @@ def send(b: SendIn, idempotency_key: str | None = Header(default=None, max_lengt
         text, tname = _fill(t.text, b.fields), t.name
     elif cfg(db)["rule24h"] and not k.test and not (wrote and M.now_ms() - wrote < DAY_MS):
         raise HTTPException(403, "outside_24h: use an approved template")
+    price = _price(db, k)
+    if price:
+        from .routes_advertisers import wallet
+        if wallet(db, adv.id) < price: raise HTTPException(402, "Add money to your wallet first")
     _count(db, k)
     from .routes_chat import MsgIn, open_dm, send_into
     conv = conv or open_dm(db, owner, to)
     msg = send_into(db, conv, MsgIn(text=text), owner, ref={"type": "bizapi", "org": adv.id})
     m = BizApiMessage(org_id=adv.id, key_id=k.id, user_id=to.id, msg_id=getattr(msg, "id", None) if msg is not None else None, template=tname, idem=idempotency_key, test=k.test)
     db.add(m); db.flush()
+    if price:
+        from .routes_advertisers import wallet_add
+        wallet_add(db, adv.id, "bizapi", -price, f"bizapi:{m.id}")
     if _feat(db, None, "bizApiEvents") and not k.test:
         from .biz_webhooks import enqueue
         enqueue(db, adv.id, "message.sent", {"id": m.id, "to": to.id, "template": tname, "at": m.at})
@@ -409,16 +438,20 @@ def admin_view(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     reports = [{"key": r.key, **(r.value or {})} for r in db.scalars(select(M.KV).where(M.KV.ns == REPORTS).limit(200))]
     return {"settings": cfg(db), "templates": [{**tpl_view(t), "business": n} for t, n in waiting],
             "businesses": [{"org": o, "name": n, "keys": c, "on": o not in off} for o, n, c in orgs], "reports": sorted(reports, key=lambda x: -(x.get("at") or 0)),
-            "switches": [NAME, *PARTS]}
+            "switches": [NAME, *PARTS], "purposes": list(PURPOSES)}
 
 class CfgIn(BaseModel):
     rule24h: bool | None = None; verifiedOnly: bool | None = None; priceModel: Literal["message", "monthly", "both"] | None = None
     msgPaise: int | None = Field(None, ge=0, le=100_000); monthPaise: int | None = Field(None, ge=0, le=100_000_000)
+    purposes: dict[Literal[PURPOSES], bool] | None = None; plansOff: list[Literal["normal", "professional"]] | None = None; frozen: bool | None = None
+    slowReports: int | None = Field(None, ge=0, le=1000); slowPerMinute: int | None = Field(None, ge=1, le=10_000)
     perKeyDay: int | None = Field(None, ge=1, le=100_000); perMinute: int | None = Field(None, ge=1, le=10_000); keysPerOrg: int | None = Field(None, ge=1, le=50)
 
 @router.put("/admin/biz-api/settings")
 def admin_cfg(b: CfgIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    v = {**cfg(db), **b.model_dump(exclude_unset=True)}
+    old = cfg(db); d = b.model_dump(exclude_unset=True)
+    if "purposes" in d: d["purposes"] = {**old["purposes"], **d["purposes"]}
+    v = {**old, **d}
     db.merge(M.KV(ns=CFG, key="all", value=v)); audit(db, a.handle, "bizapi.settings", ",".join(sorted(b.model_dump(exclude_unset=True)))); db.commit(); return v
 
 @router.put("/admin/biz-api/org/{oid}")
