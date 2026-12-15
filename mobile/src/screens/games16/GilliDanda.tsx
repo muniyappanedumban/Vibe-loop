@@ -1,4 +1,5 @@
 import { svgFace } from '../../theme/skylineFonts';
+import { Ev } from '../../lib/motionEvent';
 import { skyTint } from '../../theme/skylineTheme';
 import { OffNote } from '../../components/OffNote';
 // R77 first playable: Gilli-Danda (new style, id gillidanda2), side view drawn in code: village ground at dusk, the batter with the danda,
@@ -77,7 +78,7 @@ export function GameGilliDanda() {
     {phase === 'pop' ? <Bar v={v} label={$t("app.screens.games16.GilliDanda.pop_tap_when_the_bar_is_high", "Pop: tap when the bar is high")} good={x => x > 0.7} /> : phase === 'swing' ? <Bar v={v} label={$t("app.screens.games16.GilliDanda.strike_tap_in_the_green_middle", "Strike: tap in the green middle")} good={x => Math.abs(x - 0.5) < 0.1} /> : null}
     <Text style={[T.body, { textAlign: 'center', marginTop: S.sm, fontWeight: '700' }]}>{m.over ? `${m.scores[0] === m.scores[1] ? 'A tie' : `${names[m.scores[0] > m.scores[1] ? 0 : 1]} wins`} · ${m.scores[0]} – ${m.scores[1]} m` : word}</Text>
     {!m.over ? <Btn title={phase === 'ready' ? `${names[m.turn]}: ready` : phase === 'pop' ? 'Pop!' : phase === 'swing' ? 'Strike!' : '…'} disabled={phase === 'fly'} onPress={tap} style={{ marginTop: S.sm }} />
-      : <Btn kind="ghost" title={$t("app.screens.games16.GilliDanda.play_again", "Play again")} onPress={() => { setM(matchNew()); setFly(null); setParty(false); }} style={{ marginTop: S.sm }} />}
+      : <Ev motionKey="glow.game_shared_rematch" kind="rise"><Btn kind="ghost" title={$t("app.screens.games16.GilliDanda.play_again", "Play again")} onPress={() => { setM(matchNew()); setFly(null); setParty(false); }} style={{ marginTop: S.sm }} /></Ev>}
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;
 }

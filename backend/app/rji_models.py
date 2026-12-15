@@ -252,7 +252,8 @@ def my_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     and the optional advanced model's fee — which is simply the admin-set plan price. Free is always included."""
     from .rji_ai import entitlements, on_for, value_for
     from .rji_plans import TIERS, plans, tier_of
-    if not on_for(db, u): raise HTTPException(404, "Not available")
+    from .perms import is_staff
+    if not on_for(db, u) or not is_staff(u): raise HTTPException(404, "Not available")      # owner, 15 Dec: people see plans and prices only, never a model (an app already installed hides its card on 404)
     cfg = config(db); meta = MODELS.get(cfg["serverModel"], {})
     ent = entitlements(db).get("externalModels", {}); p = plans(db)
     unlock = next(((t, p[t].get("month") or 0) for t in TIERS if t not in ("free", "enterprise")

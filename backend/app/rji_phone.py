@@ -136,7 +136,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
             "callVoice": _call_voice(db, u, s),
             "limits": ["Wake word works only while the RAJI screen is open and the mic is on; no always-on listening.",
                        "Every action opens on your screen for your tap; nothing runs by itself.", "UPI: your UPI app asks your PIN; RAJI never pays, never sees the PIN, has no wallet.",
-                       "iPhone does not let apps set alarms: RAJI sets a reminder instead.", "English and Hindi/Hinglish by rules; other Indian languages need a model to be on."]}
+                       "iPhone does not let apps set alarms: RAJI sets a reminder instead.", "English and Hindi/Hinglish by rules; other Indian languages may not be understood yet."]}
 
 @router.post("/rji/phone/intent")
 def intent(b: IntentIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

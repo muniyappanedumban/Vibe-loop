@@ -297,6 +297,7 @@ export function HushChats({ navigation }: any) {
   const { st, err, patch, toast, show, reload } = useHush(); const fFade = useFeature('fadeChat'); const fExport = useFeature('chatExport');
   const smartAdmin = useConfig(x => (x.cfg.features as any).smartFolders === true); const smartUser = useChatPrefs(x => x.smartFolders);   // audit-A H11
   const scriptAdmin = useConfig(x => (x.cfg.features as any).indicTyping === true); const script = useChatPrefs(x => x.typingScript);   // R162 (OFF): typing help for more scripts
+  const tapAdmin = useConfig(x => (x.cfg.features as any).chatDoubleTap === true); const pullAdmin = useConfig(x => (x.cfg.features as any).chatPullReply === true);   // owner, 15 Dec
   const suggestAdmin = useConfig(x => (x.cfg.features as any).smartReplyChoice === true); const suggestUser = useChatPrefs(x => x.suggest);   // curated 089
   // how much this phone keeps for offline reading, before you clear it
   const [cacheKB, setCacheKB] = useState<number | null>(null);
@@ -331,6 +332,8 @@ export function HushChats({ navigation }: any) {
             {SCRIPTS.map(k => <CChip key={k} label={SCRIPT_NAMES[k]} active={script === k} onPress={() => useChatPrefs.getState().setTypingScript(k)} />)}</View></View> : null}
         {suggestAdmin ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} sub={$t("app.chat.screens.HushSettings.suggested_replies_sub", "Made on this phone. A tap fills the message box; you send it.")} right={<CToggle value={suggestUser !== false} onChange={v => useChatPrefs.getState().setSuggest(v)} label={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} />} /> : null}
         <CRow icon="send" title={$t("app.chat.screens.HushSettings.enter_to_send", "Enter to send")} sub={$t("app.chat.screens.HushSettings.return_key_sends_instead_of_new_line", "Return key sends instead of new line")} right={<CToggle value={s.enterToSend} onChange={v => patch({ enterToSend: v })} label={$t("app.chat.screens.HushSettings.enter_to_send", "Enter to send")} />} />
+        {tapAdmin ? <CRow icon="heart" title={$t("app.chat.screens.HushSettings.double_tap", "Double tap to react")} sub={$t("app.chat.screens.HushSettings.double_tap_sub", "Two taps on a message send a heart")} right={<CToggle value={s.doubleTap !== false} onChange={v => patch({ doubleTap: v })} label={$t("app.chat.screens.HushSettings.double_tap", "Double tap to react")} />} /> : null}
+        {pullAdmin ? <CRow icon="reply" title={$t("app.chat.screens.HushSettings.pull_reply", "Pull to reply")} sub={$t("app.chat.screens.HushSettings.pull_reply_sub", "Pull a message or a Glow comment to the right")} right={<CToggle value={s.pullReply !== false} onChange={v => patch({ pullReply: v })} label={$t("app.chat.screens.HushSettings.pull_reply", "Pull to reply")} />} /> : null}
       </CCard>
       <Sec t="MEDIA AUTO-DOWNLOAD" />
       <CCard>

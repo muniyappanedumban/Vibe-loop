@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { latestOnly, once } from './loadGuard';
 import { ApiError } from './api';
+/** Owner GO 15 Dec (features.notifyLook, OFF): the LoopVib logo on alerts. App.tsx sets it from /app-config. */
+let alertLogo = false;
+export const setAlertLogo = (on: boolean) => { alertLogo = on; };
+const Logo = () => alertLogo ? <img src="/favicon.png" alt="LoopVib" width={18} height={18} style={{ borderRadius: 5, verticalAlign: 'middle', marginRight: 6 }} /> : null;
 
 /** Loads data with loading / error / retry states. `reload` re-runs the loader. */
 export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
@@ -29,7 +33,7 @@ export function Loading({ label = 'Loading…', rows = 0 }: { label?: string; ro
 export function ErrorBox({ error, retry }: { error: ApiError | Error; retry?: () => void }) {
   const status = (error as ApiError).status;
   const text = status === 403 ? `You don’t have access to this. ${error.message}` : error.message;
-  return <div className="state state--err" role="alert"><p>{text}</p>{retry && <button className="btn" onClick={retry}>Try again</button>}</div>;
+  return <div className="state state--err" role="alert"><p><Logo />{text}</p>{retry && <button className="btn" onClick={retry}>Try again</button>}</div>;
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return <div className="state state--empty"><h3>{title}</h3>{children}</div>;
@@ -55,7 +59,7 @@ export function useAction() {
   }, [single]);
   return { busy, err, run, setErr };
 }
-export const FormError = ({ err }: { err: string | null }) => err ? <p className="form-err" role="alert">{err}</p> : null;
+export const FormError = ({ err }: { err: string | null }) => err ? <p className="form-err" role="alert"><Logo />{err}</p> : null;
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return <label className="field"><span className="field__label">{label}</span>{children}{hint && <span className="field__hint">{hint}</span>}</label>;

@@ -8,6 +8,7 @@ import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyli
 import { useSkyline } from '../theme/skylineHooks';
 import { useSwitch } from '../lib/config';
 import { NotifTypes } from '../components/PersonRules';
+import { NotifyLook } from '../components/NotifyLook';
 import { t as $t } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
 import { followBackId } from '../lib/smallRules';
@@ -132,6 +133,7 @@ export function PushPrefsCard() {
       {PUSH_CATS.filter(([k]) => (k === 'messages' || k === 'calls' ? pageSideOpen('hush') : k !== 'social' || pageSideOpen('glow'))).map(([k, icon, t, sub]) => <Row key={k} icon={icon} title={t} sub={sub} right={<Fx on={moBell && !!ring?.startsWith(k)} kind="wobble" trigger={ring}><Toggle value={p.categories[k] !== false} onChange={v => set(k, v)} label={t} /></Fx>} />)}
       {no ? <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{no}</Text> : ok ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{$t("app.screens.System.saved", "Saved")}</Text> : null}
       <NotifTypes />
+      <NotifyLook />
       <NotifTools onReset={setP} />
       <Text style={[T.small, { marginTop: 8 }]}>{p.devices ? `Sent to ${p.devices} device${p.devices === 1 ? '' : 's'} signed in to this account.` : 'No device has push turned on yet — allow notifications when the app asks.'}</Text>
     </Card>

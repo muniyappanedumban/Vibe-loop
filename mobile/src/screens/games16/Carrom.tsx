@@ -1,4 +1,5 @@
 import { skyTint } from '../../theme/skylineTheme';
+import { Ev } from '../../lib/motionEvent';
 import { OffNote } from '../../components/OffNote';
 // R77 first playable: Carrom, drawn in code (wooden board, corner pockets with nets, base lines, centre rose; real physics from lib/games16/carrom).
 // Pass-the-phone for 2. Place the striker, aim, set power, shoot. Reduce Motion: the shot is worked out at once. Switch: chatGames AND game_carrom (OFF).
@@ -108,7 +109,7 @@ export function GameCarrom({ route, navigation }: any = {}) {
       <Btn title={$t("app.screens.games16.Carrom.shoot", "Shoot")} onPress={fire} style={{ marginTop: S.sm }} />
     </> : null}
     {msg ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', color: C.danger, marginTop: S.sm }]}>{msg}</Text> : null}
-    {s.winner != null && !matchId ? <Btn kind="ghost" title={$t("app.screens.games16.Carrom.play_again", "Play again")} onPress={restart} style={{ marginTop: S.md }} /> : null}
+    {s.winner != null && !matchId ? <Ev motionKey="glow.game_shared_rematch" kind="rise"><Btn kind="ghost" title={$t("app.screens.games16.Carrom.play_again", "Play again")} onPress={restart} style={{ marginTop: S.md }} /></Ev> : null}
     <GameSound cues={[['point', s.score[0] + s.score[1]], ['out', s.fouls[0] + s.fouls[1]], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;

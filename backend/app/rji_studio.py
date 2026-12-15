@@ -28,7 +28,7 @@ from .security import audit, current_user
 log = logging.getLogger("vibeloop.rji")
 router = APIRouter(tags=["rji"])
 NS = "rji"
-DEFAULTS = {"maxSec": 60, "lipSync": False, "voiceClone": False, "textToVideo": False, "device": "cpu", "textVideoMaxSec": 6, "perDayAll": 200, "engines": {}, "note": "Avatar clips: your photo, our voice, subtitles; not lip-synced. Lip-sync and voice clone turn on only after the owner installs a model and the admin registers its path."}
+DEFAULTS = {"maxSec": 60, "lipSync": False, "voiceClone": False, "textToVideo": False, "device": "cpu", "textVideoMaxSec": 6, "perDayAll": 200, "engines": {}, "note": "Avatar clips: your photo, our voice, subtitles; not lip-synced. Lip-sync and voice clone are not available yet."}
 MAX_TRIES = 2
 STUCK = 30 * 60_000      # a clip still "running" after this was cut off by a restart
 CLIP_NAMES = ("rji-avatar.mp4", "rji-text-video.mp4")      # ai_label.py: a post with one of these always says AI-made
@@ -87,7 +87,7 @@ def text_video(b: TextVideoIn, u: M.User = Depends(write_limit("upload_init")), 
     from . import rji_avatar
     from .rji_ai import CATALOGUE, gate
     g = gate(db, u, "avatarVideo", risk="low"); cfg = config(db)
-    if not (cfg.get("textToVideo") and rji_avatar.present(cfg, "textToVideo")): raise HTTPException(409, "Text to video is waiting: no video model is installed on the server yet.")
+    if not (cfg.get("textToVideo") and rji_avatar.present(cfg, "textToVideo")): raise HTTPException(409, "Text to video is not available yet.")
     if not b.noRealPerson: raise HTTPException(400, "Confirm that no real person is shown or named. RAJI does not make clips of real people from text.")
     cap = CATALOGUE["avatarVideo"][3][("free", "plus", "pro", "business", "enterprise").index(g["tier"])]
     used = kv_lock(db, NS, _month_key(u.id), {"n": 0})

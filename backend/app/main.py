@@ -1426,6 +1426,7 @@ from . import blink_order; app.include_router(blink_order.router)
 from . import ideas; app.include_router(ideas.router)
 from . import flashcards; app.include_router(flashcards.router)
 from . import notif_reset; app.include_router(notif_reset.router)
+from . import notify_look; app.include_router(notify_look.router)  # owner GO 15 Dec: LoopVib notifications (features.notifyLook, OFF)
 from . import conv_merge  # noqa: F401  two changes to one chat at the same moment: both stay
 from . import routes_app_feedback; app.include_router(routes_app_feedback.router)
 from . import passkeys; app.include_router(passkeys.router)  # A11 passkey sign-in (features.passkeys, OFF)
@@ -1532,6 +1533,7 @@ from . import drop_series; app.include_router(drop_series.router)  # gap L850 cr
 from . import sticker_store; app.include_router(sticker_store.router)  # gap L199 sticker store (features.stickerStore, OFF; no packs until the admin uploads art)
 from . import vibe_forge; app.include_router(vibe_forge.router)  # R167-06 VibeForge roles: may_edit() for co-editing (features.vibeForge, OFF)
 from . import loop_seasonal  # noqa: F401  festival Loop templates follow the admin festival theme (features.loopSeasonal, OFF)
+from . import chat_gestures  # noqa: F401  double tap and pull to reply (chatDoubleTap, chatPullReply), OFF
 from . import r171_make  # noqa: F401  R171 Make/camera/editor switches (tab vibeloop6), all OFF
 from . import looks_meta  # noqa: F401  registry rows + per-person off for look switches (admin-switch audit)
 from . import low_battery  # noqa: F401  low-battery mode switch (features.lowBatteryMode, OFF)
@@ -1690,6 +1692,7 @@ from . import rji_tools; app.include_router(rji_tools.router)
 from . import call_plans; app.include_router(call_plans.router)   # planned calls in a chat (callSchedule, OFF)   # RAJI Intelligence: ten tools on the shared engine (OFF)
 from . import paid_ai; app.include_router(paid_ai.router)   # the owner's lock over every paid AI service (OFF)
 from . import rji_zero; app.include_router(rji_zero.router)   # RAJI 1.0: basic questions, fixed answers only when asked (OFF)
+from . import pet_care; app.include_router(pet_care.router)   # Pets, part 1: feelings, health signs, food, RAJI for pets (OFF)
 from . import rji_day; app.include_router(rji_day.router)   # My Day part "raji": the next hours and tomorrow from own reminders (OFF)
 from . import rji_biz; app.include_router(rji_biz.router)   # RAJI for business 1.0: tools hub, description, reply draft, brief (OFF)
 from . import loopvib_business; app.include_router(loopvib_business.router)   # the Business master switch and the one way in (OFF)

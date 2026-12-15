@@ -319,6 +319,22 @@
 "name": "RAJI drafts in the makers",
 "line": "In the Design and Story makers, RAJI drafts text from the person's idea. They change it before anything is made."
 },
+"petMood": {
+"name": "Pet feelings",
+"line": "In Pet Corner, the owner picks clues about their pet and gets a guess at its feeling, and keeps a diary."
+},
+"petHealth": {
+"name": "Pet health signs",
+"line": "The owner ticks signs and is told to watch or to call a vet. Opens only after a vet's check is written down."
+},
+"petFood": {
+"name": "Pet food guide",
+"line": "Shows what an animal may eat and what is dangerous. Opens only after a vet's check is written down."
+},
+"rajiPets": {
+"name": "RAJI for pets",
+"line": "RAJI answers pet food and urgent-sign questions from the checked lists only."
+},
 "rajiDirections": {
 "name": "RAJI starts directions",
 "line": "Asked for directions, RAJI finds the place in our map data and opens the route in the phone's map app."
@@ -946,6 +962,14 @@
 "ideas": {
 "name": "Idea board",
 "line": "People can suggest features and vote on them, and staff reply with what will happen to each idea."
+},
+"videosLayout": {
+"name": "New Videos layout",
+"line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."
+},
+"partyPlan": {
+"name": "Watch together by plan",
+"line": "Watch together needs a plan that includes it. While off, it stays free for everyone who has it."
 },
 "inAppPlayer": {
 "name": "Built-in media player",
@@ -2029,6 +2053,14 @@
 "travelWays": {
 "name": "Getting there",
 "line": "Place pages and the area guide list railway, metro and bus stations and ferry points nearby."
+},
+"chatDoubleTap": {
+"name": "Double tap to react",
+"line": "Double tap a message in Hush to send a heart. People can turn it off for themselves."
+},
+"chatPullReply": {
+"name": "Pull to reply",
+"line": "Pull a message in Hush or a comment in Glow to the right to reply. People can turn it off for themselves."
 },
 "trayGrid": {
 "name": "Chat tools grid",

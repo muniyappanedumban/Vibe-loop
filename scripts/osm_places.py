@@ -229,7 +229,8 @@ def make(src: str, out: str, date: str) -> dict:
     for keys in seen.values():
         for key in keys:
             st = state_of.get(key); name = key[0] if len(keys) == 1 else (key[0][:36] + ", " + st[:20] if st else key[0][:42])
-            if sum(1 for k in keys if (state_of.get(k) or "") == (st or "")) > 1 and len(keys) > 1: name = "%s (%.2f, %.2f)" % (name[:42], key[1], key[2])
+            if sum(1 for k in keys if (state_of.get(k) or "") == (st or "")) > 1 and len(keys) > 1:      # its district in words; the point only where even that is the same, and the app never shows it
+                dn = dist_of.get(key) or ""; name = key[0][:30] + ", " + dn[:28] if dn and sum(1 for k in keys if dist_of.get(k) == dn) == 1 else "%s (%.2f, %.2f)" % (name[:42], key[1], key[2])
             label[key] = name
     os.makedirs(out, exist_ok=True); report: dict = defaultdict(lambda: {"districts": set(), "towns": 0, "places": 0, "bytes": 0, "kinds": defaultdict(int)}); split = 0
     rank = {k: i for i, k in enumerate(RANK)}; used: set = set()

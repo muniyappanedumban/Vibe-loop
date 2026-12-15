@@ -1,4 +1,5 @@
 import { glowShown, hushShown } from '../lib/sides';
+import { Ev } from '../lib/motionEvent';
 import { OffNote } from '../components/OffNote';
 import { liveSheet } from '../theme/liveSheet';
 // Creator Passport (features.creatorPassport, OFF; port of 0eaca4566): a card to share one's profile, Glow, Hush or both. Never looks like an ID: the card says so.
@@ -37,15 +38,15 @@ export function Passport() {
     {!on || !online() ? <OffNote text={$t("app.screens.Passport.off", "This isn’t available right now.")} /> : <>
       {!hushShown() || !glowShown() ? null : <Segmented value={v} onChange={setV} options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }, { key: 'combined', label: $t("app.screens.Passport.both", "Both") }]} />}
       {!d ? <LoadState loading={!err} err={err} onRetry={() => setN(x => x + 1)} /> : <>
-        <View style={[s.card, { borderTopColor: ACCENT[v] }]}>
+        <Ev motionKey="glow.creator_passport" kind="rise" trigger={v}><View style={[s.card, { borderTopColor: ACCENT[v] }]}>
           <Text style={s.brand}>LoopVib</Text><Text style={s.soft}>{kinds[v]}</Text>
           <View style={s.name}><Text accessibilityRole="header" style={s.big}>{d.name}</Text><Seals of={d} side={v === 'hush' ? 'hush' : 'glow'} size={20} /></View>
           <Text style={s.soft}>{d.handle}</Text>
           {[d.tagline, d.bio, d.chatBio].filter(Boolean).map((x, i) => <Text key={i} style={s.soft}>{x}</Text>)}
           {stats ? <Text style={s.stats}>{stats}</Text> : null}
-          {d.link ? <View style={s.qr} accessible accessibilityLabel={$t("app.screens.Passport.qr", "QR code of your profile link")}><QRCode value={d.link} size={120} color="#0E1838" backgroundColor="#fff" /></View> : null}
+          {d.link ? <Ev motionKey="glow.passport_qr" kind="pop"><View style={s.qr} accessible accessibilityLabel={$t("app.screens.Passport.qr", "QR code of your profile link")}><QRCode value={d.link} size={120} color="#0E1838" backgroundColor="#fff" /></View></Ev> : null}
           <Text style={s.note}>{note}</Text>
-        </View>
+        </View></Ev>
         <View style={{ gap: S.sm, marginTop: S.md }}>
           {d.link ? <Btn icon="send" title={$t("app.screens.Passport.share", "Share profile link")} onPress={() => { Share.share({ message: shareMessage(d.name, d.link) }).catch(() => {}); }} /> : <Text style={T.small}>{$t("app.screens.Passport.no_link", "Other people can’t open your profile on the web, so the card has no link or QR code.")}</Text>}
           <Btn kind="ink" disabled={busy} title={$t("app.screens.Passport.pdf", "Save as PDF")} onPress={save} />

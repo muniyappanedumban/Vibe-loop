@@ -79,6 +79,9 @@ export function RajiAsk({ navigation, route, toSettings }: any) {
                 {t.a.kind === 'places' ? (t.a.places ?? []).map((p, j) => <View key={p.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
                   <Text style={T.h3}>{t.a!.at ? `${j + 1}. ${p.name}` : p.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{placeLine(p)}</Text>
                   <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', t.a!.at ? { side: 'glow', lat: p.lat, lng: p.lng, zoom: 17, place: p } : { lat: p.lat, lng: p.lng })} /></View>) : null}
+                {t.a.kind === 'pet' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
+                  {t.a.level === 'vet' || t.a.verdict === 'never' ? <Btn small icon="pin" title={$t(K + 'find_vet', 'Find a vet on the map')} onPress={() => navigation.navigate('CityMap')} /> : null}
+                  <Btn small kind="ghost" icon="heart" title={$t(K + 'open_pets', 'Open Pet Corner')} onPress={() => navigation.navigate('PetCorner')} /></View> : null}
                 {t.a.kind === 'trip' ? <>{(t.a.items ?? []).map((it, j) => <Text key={j} style={[T.small, { marginTop: S.xs }]}>{it.place}{it.area ? `, ${it.area}` : ''}{it.budget != null ? ` · ₹${it.budget.toLocaleString('en-IN')}` : ''}</Text>)}
                   {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_travel', 'Open my travel list')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}</> : null}
                 {t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}

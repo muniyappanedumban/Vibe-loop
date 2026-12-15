@@ -428,3 +428,5 @@ import { PhotoMaker } from '../PhotoMaker';      // photo looks made on the phon
 Object.assign(ADDON_SCREENS, { PhotoMaker });
 import { MyStyle } from '../MyStyle';      // dress colours, a week's plan and hair ideas from one's own photo (myStyle, OFF)
 Object.assign(ADDON_SCREENS, { MyStyle });
+import { PetCare } from '../PetCare';      // Pets: feelings, health signs, food (petMood, petHealth, petFood; OFF)
+Object.assign(ADDON_SCREENS, { PetCare });

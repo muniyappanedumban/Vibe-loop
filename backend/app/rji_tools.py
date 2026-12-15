@@ -53,8 +53,8 @@ def _digest(db: Session, u: M.User, text: str, system: str) -> dict:
     out = _write(db, u, system, text[:6000]); now = M.now_ms()
     times = [{"text": l[:200], "dueAt": at} for l in _lines(text)[:80] if (at := parse_when(l[:80], now))][:20]
     return {"available": bool(out), "summary": out["text"].strip()[:3000] if out else None, "model": out.get("model") if out else None,
-            "actions": keyword_actions(text), "actionsFoundBy": "keywords in the text (no model)", "times": times,
-            "note": None if out else "No language model is switched on, so RAJI wrote no summary. The action lines and times were found by keywords in your own text.",
+            "actions": keyword_actions(text), "actionsFoundBy": "keywords in the text", "times": times,
+            "note": None if out else "RAJI can't write a summary right now. The action lines and times were found by keywords in your own text.",
             "stored": False}
 
 @router.post("/rji/tools/meeting")
@@ -147,4 +147,4 @@ def duet_ask(conv_id: str, b: DuetAsk, u: M.User = Depends(write_limit("assistan
     if not st["active"]: raise HTTPException(409, "Duet is not on for both of you in this chat")
     out = _write(db, u, "Two people are chatting and one of them asks you this. Answer in 1-4 short sentences, for both of them. You cannot see their chat or their accounts: never invent facts about them. " + KEEP, b.q)
     return {"available": bool(out), "text": out["text"].strip()[:2000] if out else None, "model": out.get("model") if out else None, "label": "RAJI (AI-written)", "stored": False,
-            "note": None if out else "No language model is switched on yet, so RAJI cannot answer here. Nothing is guessed."}
+            "note": None if out else "RAJI can't answer here right now. Nothing is guessed."}

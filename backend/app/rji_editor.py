@@ -88,7 +88,7 @@ def edits(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         out.append({"id": cid, "name": name, "how": how, "tool": tool, "where": where, "on": c["on"], "tier": c["tier"], "allowed": c["on"] and TIERS.index(c["tier"]) <= mine,
                     "ready": ready and c["on"], "why": why if not ready else ("" if c["on"] else "turned off by the admin")})
     return {"tier": g["tier"], "items": out, "count": len(out), "languages": sorted(WRITE),
-            "note": "Manual = you do it with the app's tools; AI-assisted = RAJI proposes, you decide; AI-made = made by our own models on our server and labelled. Nothing here is a paid service. Another person's face is never used."}
+            "note": "Manual = you do it with the app's tools; AI-assisted = RAJI proposes, you decide; AI-made = made on our server and labelled. Nothing here is a paid service. Another person's face is never used."}
 
 class PlanIn(BaseModel):
     script: str = Field(min_length=10, max_length=4000); lang: str | None = Field(default=None, max_length=10); altLang: str | None = Field(default=None, max_length=10)
@@ -132,7 +132,7 @@ def plan(db: Session, u: M.User, b: PlanIn, tier: str) -> dict:
     return {"lang": lang, "altLang": want_alt if alt else None, "durationSec": sec, "tracks": tracks,
             "shots": [{"n": i + 1, "at": round(i * each, 1), "sec": round(each, 1), "show": s} for i, s in enumerate(shots)],
             "voiceOver": {"how": "Studio › Text to audio (our Piper voice) or record yourself", "text": " ".join(c["text"] for c in caps)},
-            "label": "Plan by RAJI: captions timed by word count; check them on the timeline. Translation line only when a model is on."}
+            "label": "Plan by RAJI: captions timed by word count; check them on the timeline. A translation line is added only when translation is available."}
 
 @router.post("/rji/studio/plan-edit")
 def plan_edit(b: PlanIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):

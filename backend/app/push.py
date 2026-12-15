@@ -483,12 +483,16 @@ def _deliver(db, u: M.User, uid: str, kind: str, as_kind: str, camp, title: str,
         hdr = {"Accept": "application/json", "Content-Type": "application/json"}
         if cfg.get("accessToken"): hdr["Authorization"] = f"Bearer {cfg['accessToken']}"
         cat = CATEGORY.get(kind, "account")
+        from . import notify_look as NL      # owner GO 15 Dec (features.notifyLook, OFF): logo tile, source label, reply/read, grouping, badge, lock-screen privacy
+        nl = NL.shape(db, u, kind, module, title, body, data, force); extra: dict = {}
+        if nl and nl[0] == "drop": return "none"
+        if nl: title, body, data, extra = nl
         from . import notif_rules as NR
         snd, vib = NR.style(db, u, data) if not force else ("default", "default")
         data = {**data, **({"vibration": vib} if vib != "default" else {}), **({"sound": snd} if snd not in ("default", "none") else {})}  # app plays its bundled tone
         alarm = is_alarm(full, force); loud = with_safety(db, [t.token for t in expo]) if alarm else set()
         msgs = [{"to": t.token, "title": title[:100], "body": body[:180], "data": {**data, "for": mark(t.token, uid)}, "sound": None if snd == "none" else "default", "channelId": SAFETY_CHANNEL if t.token in loud else cat,
-                 "priority": "high" if cat in ("messages", "calls") or alarm else "default"} for t in expo]
+                 "priority": "high" if cat in ("messages", "calls") or alarm else "default", **extra} for t in expo]
         tickets = _ask_expo(db, msgs, hdr, line, len(expo))
         said, pending = _rows(db, uid, kind, as_kind, camp, title, body, full, module, force, _retrying, by, only_row, expo, tickets, said)
         db.flush()

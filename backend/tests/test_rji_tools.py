@@ -39,7 +39,7 @@ def test_off_by_default_and_needs_the_main_switch(client, riya, on, monkeypatch)
 def test_meeting_and_document_without_a_model_guess_nothing(client, riya, on, monkeypatch):
     _all(monkeypatch)
     m = client.post("/rji/tools/meeting", headers=riya, json={"text": NOTES}).json()
-    assert m["available"] is False and m["summary"] is None and "No language model" in m["note"] and m["stored"] is False
+    assert m["available"] is False and m["summary"] is None and "right now" in m["note"] and "model" not in m["note"] and m["stored"] is False
     assert any("call the printer" in a for a in m["actions"]) and all(a in NOTES for a in m["actions"])      # the person's own lines, not reworded
     assert m["times"] and m["times"][0]["dueAt"] > 0
     d = client.post("/rji/tools/document", headers=riya, json={"text": NOTES}).json()

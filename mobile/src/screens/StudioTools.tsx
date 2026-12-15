@@ -124,7 +124,7 @@ function Open() {
           <Btn title={name(tool)} disabled={!!busy || !!why} onPress={start} style={{ marginTop: S.md }} /></View> : null}
         {busy ? <Ev motionKey="glow.r132_studio_convert_progress" kind="rise"><Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 8 }]}>{busy}</Text></Ev> : null}
       </Card>}
-    {jobs && !jobs.length ? <EmptyArt k="both.r132_screen_converters_empty_art" icon="film" /> : null}
+    {info?.ready && can && jobs && !jobs.length ? <EmptyArt k="both.r132_screen_converters_empty_art" icon="film" /> : null}
     {jobs?.length ? <Section title={$t("app.screens.StudioTools.your_files", "Your files")}>{jobs.slice(0, shown).map(j => <Card key={j.id} style={{ marginBottom: 8 }}>
       <Text style={T.h3}>{name(j.type)}{j.parts ? ` · ${j.part}/${j.parts}` : ''}</Text>
       <Text style={T.small}>{says(j)}{j.size ? ` · ${(j.size / 1_048_576).toFixed(1)} MB` : ''}</Text>

@@ -11,7 +11,7 @@ export function AiInsights() {
   return (
     <section className="page">
       <h1>AI insights</h1>
-      <p className="muted">Suggestions from LoopVib's own models, with the reason for each. Nothing changes in your campaign unless you change it.</p>
+      <p className="muted">Suggestions from LoopVib, with the reason for each. Nothing changes in your campaign unless you change it.</p>
       {list.error ? <ErrorBox error={list.error} retry={list.reload} /> : list.loading ? <Loading rows={2} label="Loading campaigns" />
         : !list.data?.length ? <Empty title="No campaigns yet">Create a campaign and suggestions appear here once it has data.</Empty>
         : <>
@@ -35,7 +35,6 @@ function ForCampaign({ id }: { id: string }) {
         <h2>{s.title}</h2>
         {s.value != null && s.value !== '' ? <p><b>{String(s.value)}</b></p> : null}
         <p>{s.explain}</p>
-        {s.model ? <p className="muted small">From LoopVib's {s.model.name} model, version {String(s.model.version)}.</p> : null}
       </li>); })}</ul>
   );
 }

@@ -273,6 +273,9 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     others = [m for m in c.members if m != u.id]
     row = db.get(M.KV, (PARTY_NS, c.id)); now = M.now_ms()
     if t == "party.start":
+        if feature(db, u, "partyPlan"):      # admin: Party by plan; free while OFF, or when entitlements.free names watch_party
+            from .entitlements import has
+            if not has(db, u, "watch_party"): return err("plan", "Watch together comes with a plan", t)
         pid = str(msg.get("postId", ""))[:40]
         from .routes_feed import viewable_post
         try: p = viewable_post(db, pid, u)

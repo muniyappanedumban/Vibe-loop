@@ -143,6 +143,7 @@ export function MyMeetings({ navigation }: any) {
           <Fx on={moBooked && m.myResponse === 'accepted'} kind="stamp" trigger={m.myResponse} changesOnly><Text style={T.h3}>{m.title}</Text></Fx>
           <Text style={T.small}>{ist(m.startsAt, WHEN)} · {m.durationMin} min · {m.mode === 'video' ? 'Video' : m.mode === 'phone' ? 'Phone' : m.place || 'In person'} · {m.status !== 'scheduled' ? m.status : m.startsAt + m.durationMin * 60_000 > Date.now() ? 'waiting for an answer' : 'not confirmed'}</Text>
           {m.agenda ? <Text style={[T.small, { marginTop: 4 }]} numberOfLines={3}>{m.agenda}</Text> : null}
+          {!pages && tab === 'upcoming' && m.status !== 'cancelled' && m.mode !== 'video' && m.mode !== 'phone' ? <OnMap place={m.place} side="hush" /> : null}
           {tab === 'upcoming' && m.status !== 'cancelled' && m.startsAt + m.durationMin * 60_000 > Date.now() ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
             {(m.myRole !== 'host' ? m.myResponse !== 'accepted' : m.myResponse === 'pending') ? <Btn small title="Accept" onPress={() => respond(m.id, 'accept')} /> : null}
             {(m.myRole !== 'host' ? m.myResponse !== 'declined' : m.myResponse === 'pending') ? <Btn small kind="ghost" title="Decline" onPress={() => respond(m.id, 'decline')} /> : null}
