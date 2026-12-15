@@ -49,3 +49,23 @@ def test_reply_module_new_chat_goes_where_asked_and_an_existing_chat_stays(clien
     again = client.post(url, headers=a, json={"text": "again"}).json()["conv"]
     assert again["id"] == c1["id"] and again["module"] == c1["module"]
     assert client.post(url, headers=a, json={"text": "x", "module": "other"}).status_code == 422
+
+
+def test_quick_emoji_and_sticker_replies(client, riya, admin, monkeypatch):
+    """CALLS_15DEC #15: one tap sends a quick emoji, or one of our drawn stickers as a picture. features.blinkQuickReplies, OFF; refused while OFF."""
+    import app.config_resolver as _CR
+    assert _CR.BASE["features"]["blinkQuickReplies"] is False
+    a1 = u(client, "u1"); s = _blink(client, riya); url = f"/sparks/{s['id']}/reply"
+    assert client.post(url, headers=a1, json={"emoji": "😍"}).status_code == 403
+    set_features(client, admin, blinkQuickReplies=True)
+    r = client.post(url, headers=a1, json={"emoji": "😍"}); assert r.status_code == 200, r.text
+    assert r.json()["message"]["text"].endswith("😍") and r.json()["message"]["ref"]["id"] == s["id"]
+    assert client.post(url, headers=a1, json={"emoji": "<b>"}).status_code == 400
+    assert client.post(url, headers=a1, json={"sticker": "nothere"}).status_code == 400
+    assert client.post(url, headers=a1, json={"sticker": "../x"}).status_code == 422
+    set_features(client, admin, blinkRichReplies=True)
+    m = client.post(url, headers=a1, json={"sticker": "chai"}); assert m.status_code == 200, m.text
+    att = m.json()["message"]["attachment"]; assert att["kind"] == "image" and m.json()["message"]["ref"]["type"] == "spark"
+    with SessionLocal() as db:
+        f = db.get(M.MediaFile, att["url"].split("/")[-1].split(".")[0].split("?")[0]); assert f.owner_id == "u1" and f.public is False
+    set_features(client, admin, blinkQuickReplies=False, blinkRichReplies=False)
