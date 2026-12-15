@@ -1,17 +1,19 @@
 // My plan: what it is, what it costs, until when, cancel and take it back, change. Never behind the money switch: whoever has a plan can always see it and end it.
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Header, LoadError, Screen, Section, Tag, useToast } from '../components/UI';
+import { Btn, Card, LoadError, Screen, Section, Tag, useToast } from '../components/UI';
 import { call, online } from '../lib/api';
 import { checkout, useMoney } from './Money2';
+import { MoneyHead, moneyPage } from '../components/MoneyTabs';
 import { PlanSeats } from '../components/PlanSeats';
 import { canCancel, canResume, cancelWords, changeWords, day, every, historyWords, isSub, isTrial, offer, others, says, type Plan, type Sub } from '../lib/myPlan';
 
-export function MyPlan({ navigation }: any) {
-  const accessOn = useConfig(x => (x.cfg.features as any).access_v2 === true); const walletOn = useConfig(x => (x.cfg.features as any).wallet === true);   // R136
+/** R67: payments and receipts are the tabs beside this one (MoneyTabs), never a second list here. */
+export const MyPlan = moneyPage('plan', PlanBody);
+function PlanBody({ navigation }: any) {
   const money = useMoney('subscriptions'); const { toast, show } = useToast(); const alive = useRef(true);
   const [sub, setSub] = useState<Sub | null | undefined>(undefined); const [history, setHistory] = useState<{ kind: string; at: number }[]>([]); const [plans, setPlans] = useState<Plan[]>([]);
   const [err, setErr] = useState<string | null>(null); const [ask, setAsk] = useState<'cancel' | Plan | null>(null); const [busy, setBusy] = useState(false);
@@ -32,7 +34,7 @@ export function MyPlan({ navigation }: any) {
   const s = sub ?? null, w = s ? says(s, isTrial(history)) : null, plan = s ? plans.find(p => p.id === s.planId) : null, rest = s ? others(s, plans) : [], pay = s ? offer(s, money, Date.now(), plan) : null;
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={$t("app.screens.MyPlan.my_plan", "My plan")} />
+      <MoneyHead />
       {err ? <LoadError msg={err} onRetry={load} /> : sub === undefined ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} /> : !s || !w ? (<>
         <Text style={T.body}>{$t("app.screens.MyPlan.you_have_no_plan_everything_you_use_now_", "You have no plan. Everything you use now is free.")}</Text>
         {money ? <Btn title={$t("app.screens.MyPlan.see_the_plans", "See the plans")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('BackstagePass')} /> : null}
@@ -59,11 +61,6 @@ export function MyPlan({ navigation }: any) {
             : <Btn small kind="ghost" title={$t("app.screens.MyPlan.choose", "Choose")} disabled={busy} style={{ marginTop: 8 }} onPress={() => setAsk(p)} />}</Card>)}</Section> : null}
         {history.some(h => historyWords(h.kind)) ? <Section title={$t("app.screens.MyPlan.what_happened", "What happened")}>{history.filter(h => historyWords(h.kind)).map((h, i) => <Text key={i} style={[T.small, { marginBottom: 4 }]}>{day(h.at)}: {historyWords(h.kind)}</Text>)}</Section> : null}
       </>)}
-      {/* R67: payment history is the Payments screen (the orders list); receipts: MyReceipts (/me/invoices) */}
-      {!err ? <Btn kind="ghost" title={$t("app.screens.MyPlan.my_payments", "My payments")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('Payments')} /> : null}
-      {!err ? <Btn kind="ghost" title={$t("app.screens.MyPlan.my_receipts", "My receipts")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('MyReceipts')} /> : null}
-      {accessOn ? <Btn kind="ghost" title="My access" style={{ marginTop: S.sm }} onPress={() => navigation.navigate('MyAccess')} /> : null}
-      {walletOn ? <Btn kind="ghost" title="Wallet" style={{ marginTop: S.sm }} onPress={() => navigation.navigate('Wallet')} /> : null}
     </Screen>{toast}</View>
   );
 }
