@@ -27,7 +27,7 @@ router = APIRouter(tags=["rji-voice"])
 NS = "rji"
 BASE["features"].setdefault("rjiLangDetect", False); META["rjiLangDetect"] = ("core", "vibeloop-rji", "normal", ["rji", "rjiVoice"])
 BASE["features"].setdefault("rjiVoice247", False); META["rjiVoice247"] = ("core", "vibeloop-rji", "medium", ["rji", "rjiVoice", "rjiWakeWord"])   # owner 15 Dec: 24/7 voice, OFF
-DEFAULTS = {"maxClipSec": 60, "languages": list(LANGS), "deviceSpeech": True, "maxSayChars": 1500}
+DEFAULTS = {"wakeModel": {"version": "", "files": []}, "maxClipSec": 60, "languages": list(LANGS), "deviceSpeech": True, "maxSayChars": 1500}
 
 
 def config(db: Session) -> dict:
@@ -69,7 +69,8 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     langs = [{"code": c, "name": LANGS[c][0], "native": LANGS[c][1], "tag": LANGS[c][2], "serverVoice": bool(local_ai.voice(c))} for c in cfg["languages"]]
     return {"listen": captions.capable(), "maxClipSec": cfg["maxClipSec"], "deviceSpeech": cfg["deviceSpeech"], "languages": langs, "hinglish": True,
             "autoDetect": {"admin": feature(db, u, "rjiLangDetect") is True, "mine": bool(s.get("autoDetect", True))}, "saveVoiceTranscripts": bool(s.get("saveVoiceTranscripts")),
-            "always": {"admin": feature(db, u, "rjiVoice247") is True, "mine": bool(s.get("voice247")), "onPhone": False},   # onPhone: True only once the app build has the background listener
+            "always": {"admin": (a247 := feature(db, u, "rjiVoice247") is True), "mine": bool(s.get("voice247")), "onPhone": False,
+                       "model": cfg["wakeModel"] if a247 and cfg["wakeModel"].get("files") else None},   # onPhone: True only once the app build has the background listener
             "lang": s.get("lang") or "en-IN", "disclosure": disclosure(base(s.get("lang")), u.handle or "the account owner")}
 
 
@@ -107,7 +108,17 @@ def say(b: SayIn, u: M.User = Depends(write_limit("rji_voice")), db: Session = D
 
 
 # ---------------------------------------------------------------- admin
+class WakeFile(BaseModel):
+    path: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$")
+    url: str = Field(min_length=12, max_length=400, pattern=r"^https://"); sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+class WakeModelIn(BaseModel):
+    """The "Hello RAJI" listener's word files (Vosk, unzipped), hosted by us. The phone fetches them quietly; people never see this."""
+    version: str = Field(default="", max_length=40); files: list[WakeFile] = Field(default_factory=list, max_length=40)
+
+
 class VoiceCfgIn(BaseModel):
+    wakeModel: WakeModelIn | None = None
     maxClipSec: int | None = Field(default=None, ge=5, le=300); languages: list[str] | None = None; deviceSpeech: bool | None = None
     maxSayChars: int | None = Field(default=None, ge=100, le=5000)
 
@@ -126,6 +137,7 @@ def admin_put(b: VoiceCfgIn, db: Session = Depends(get_db), staff=Depends(perm("
         if "en" not in b.languages: raise HTTPException(422, "English stays on as the fallback")
     row = kv_lock(db, NS, "voice", {}); v = {**DEFAULTS, **dict(row.value or {})}
     for k in DEFAULTS:
-        if getattr(b, k) is not None: v[k] = getattr(b, k)
+        if getattr(b, k) is not None: v[k] = getattr(b, k).model_dump() if k == "wakeModel" else getattr(b, k)
+    if b.wakeModel and any(".." in f.path.split("/") for f in b.wakeModel.files): raise HTTPException(422, "bad file path")
     row.value = v; audit(db, staff.handle, "rji.voice", ",".join(k for k in DEFAULTS if getattr(b, k) is not None)); db.commit()
     return admin_get(db)
