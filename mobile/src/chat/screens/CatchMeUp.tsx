@@ -19,7 +19,8 @@ const useCfg = () => useConfig(s => (s.cfg as any).catchMeUp as CatchCfg);
 
 /** In the room. The unread number is the one from when the chat was opened: opening it marks it read. */
 export function CatchMeUpBar({ convId, navigation }: { convId: string; navigation: any }) {
-  const cfg = useCfg(), mine = useCatch(), shown = useShown(); const c = useChat(s => s.convs.find(x => x.id === convId)); const first = useRef<number | null>(null); if (first.current === null && c) first.current = c.unread ?? 0; const unread = first.current ?? 0; const [gone, setGone] = useState(false);
+  const cfg = useCfg(), mine = useCatch(), shown = useShown(); const c = useChat(s => s.convs.find(x => x.id === convId)); const first = useRef(0); first.current = Math.max(first.current, c?.unread ?? 0); const unread = first.current;      // the most seen: the list can still be loading when the room opens
+  const [gone, setGone] = useState(false);
   if (gone || !catchOffered(c as any, unread, shown(convId), mine, cfg, today())) return null;
   return <CCard style={{ marginHorizontal: 18, marginVertical: 8 }}><Text style={ct.small}>{$t('app.chat.screens.CatchMeUp.unread', '{n} unread messages').replace('{n}', String(unread))}</Text>
     <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}><CBtn small title={$t('app.chat.screens.CatchMeUp.title', 'Catch me up')} onPress={() => { setGone(true); useCatchUp.getState().used(today()); useCatchUp.getState().keepOne(convId, unread); navigation.navigate('HushCatchUp', { id: convId, unread: unread }); }} />

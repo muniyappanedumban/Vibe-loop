@@ -12,6 +12,7 @@ import { clock, micOpen, saysBye, talkState } from '../lib/rajiTalk';
 import { tempTurns, type ChatLine } from '../lib/rajiChat';
 import { Btn, Field, Header, Screen, ToggleRow } from '../components/UI';
 import { dateTime } from '../lib/locale';
+import { inkOn } from '../lib/contrast';
 import { Card, Text } from './rjiKit';
 import { useSkyline } from '../theme/skylineHooks';
 import { C, S, T } from '../theme/tokens';
@@ -61,7 +62,7 @@ export function RajiTalk({ navigation }: any) {
   return <Screen>
     <Header title={title} sub={$t('app.screens.RajiTalk.sub', 'RAJI is an automated assistant. No sound is sent or kept.')} />
     <Card><View accessibilityLiveRegion="polite" style={{ alignItems: 'center', paddingVertical: S.lg }}>
-      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: accent, opacity: state === 'listening' || state === 'speaking' ? 1 : 0.45, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.white, fontSize: 22, fontWeight: '800' }}>{live ? clock(sec) : 'RAJI'}</Text></View>
+      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: accent, borderWidth: state === 'listening' || state === 'speaking' ? 6 : 0, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: inkOn(accent), fontSize: 22, fontWeight: '800' }}>{live ? clock(sec) : 'RAJI'}</Text></View>
       <Text style={[T.body, { color: ink, marginTop: S.md, textAlign: 'center' }]}>{says}</Text></View>
       {!can ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.cannot', 'This device cannot turn speech into words by itself. You can still type to RAJI.')}</Text>
         : blocked ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.blocked', 'Turn on Voice assistant and Microphone access in RAJI settings first.')}</Text> : null}
