@@ -1,4 +1,20 @@
 {
+"msgMarks": {
+"name": "Round message status marks",
+"line": "Sent, delivered and seen shown with LoopVib's own round marks instead of ticks. Each person picks a style."
+},
+"msgMarksRings": {
+"name": "Status style: rings",
+"line": "A ring when sent, a ring with a dot when delivered, a filled circle with a check when seen."
+},
+"msgMarksFace": {
+"name": "Status style: their face",
+"line": "A ring when sent, a filled ring when delivered, the friend's small round picture when seen."
+},
+"msgMarksWords": {
+"name": "Status style: words",
+"line": "A small round label on the message: Sending, Sent, Delivered, Seen."
+},
 "qrPairCode": {
 "name": "6-digit code after the QR scan",
 "line": "After the phone approves a computer, the phone shows 6 numbers that must be typed on the computer to sign in."
