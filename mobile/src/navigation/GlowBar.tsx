@@ -11,14 +11,21 @@ import { switchModule } from '../components/ModuleSwitch';
 import { useConfig } from '../lib/config';
 import { SkylineTabBar } from './SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
-import type { IconName } from '../components/Icon';
+import { Icon, type IconName } from '../components/Icon';
 
 const SKY_ICON: Record<string, IconName> = { home: 'home', videos: 'play', create: 'plus', messages: 'chat', library: 'library' };
 
 /** Simple LoopVib: Home, Search, +, Videos, Profile. Drawn by the Skyline bar; with Skyline off, the same five as plain labels. */
-export function SimpleGlowBar({ state, navigation }: { state: any; navigation: any }) {
+export function SimpleGlowBar({ state, navigation, rail }: { state: any; navigation: any; rail?: boolean }) {
   const cur = simpleTabFor(SIMPLE_GLOW, state?.routes?.[state?.index]?.name); const sky = useSkyline('glow');
   const go = (t: typeof SIMPLE_GLOW[number]) => pressTab(state, navigation, t.route, () => navigation.navigate(t.route));
+  if (rail) return (   /* owner 15 Dec: Glow on a wide browser, sections in a rail on the left (webDesk) */
+    <View style={st.rail} accessibilityRole="tablist">
+      {SIMPLE_GLOW.filter(t => state?.routes?.some((r: any) => r.name === t.route)).map(t => { const on = t.key === cur.key; return (
+        <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => go(t)} style={[st.railItem, on && { backgroundColor: C.violetSoft }]}>
+          <Icon name={t.icon as IconName} size={22} color={on ? C.violet : C.inkSoft} />
+          <Text numberOfLines={1} style={[st.railLabel, { color: on ? C.violet : C.inkSoft }]}>{t.label}</Text></Pressable>); })}
+    </View>);
   if (sky) return <SkylineTabBar sky={sky} items={SIMPLE_GLOW.map(t => ({ key: t.key, name: t.route, label: t.label, icon: t.icon as IconName, focused: t.key === cur.key, centre: t.centre === true, onPress: () => go(t) }))} />;
   return (
     <View style={st.bar} accessibilityRole="tablist">
@@ -54,6 +61,9 @@ export function GlowBar({ state, navigation }: { state: any; navigation: any }) 
 }
 
 const st = liveSheet(() => StyleSheet.create({
+  rail: { width: 76, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.line, paddingTop: 16, gap: 6, alignItems: 'center' },
+  railItem: { width: 64, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  railLabel: { fontSize: 11, fontWeight: '700' },
   bar: { flexDirection: 'row', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: S.sm, paddingBottom: S.md },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   label: { ...T.small },
