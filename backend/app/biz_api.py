@@ -279,7 +279,8 @@ def _reports(db: Session, org_id: str, now: int) -> int:
 def _price(db: Session, k: BizApiKey) -> int:
     """Per-message price in paise, or 0. Paid from the business's prepaid wallet; top-ups are verified on the server where they are made."""
     c = cfg(db)
-    return 0 if k.test or c["priceModel"] not in ("message", "both") else int(c["msgPaise"] or 0)
+    from .first_release import no_payments
+    return 0 if k.test or no_payments() or c["priceModel"] not in ("message", "both") else int(c["msgPaise"] or 0)
 
 def _last_from(db: Session, conv: M.Conv | None, uid: str) -> int | None:
     if not conv: return None
@@ -306,6 +307,8 @@ def msg_view(db: Session, m: BizApiMessage) -> dict:
 def send(b: SendIn, idempotency_key: str | None = Header(default=None, max_length=80), k: BizApiKey = Depends(api_key), db: Session = Depends(get_db)):
     _scope(k, "send"); c0 = cfg(db)
     if c0["frozen"]: raise HTTPException(503, "The business API is paused")
+    from .first_release import no_payments
+    if b.purpose == "payInChat" and no_payments(): raise HTTPException(403, "Not available for: payInChat")     # money parts stay inert (NO_PAYMENTS)
     if not c0["purposes"].get(b.purpose): raise HTTPException(403, f"Not available for: {b.purpose}")
     _scope(k, "p:" + b.purpose)
     if idempotency_key and (old := db.scalar(select(BizApiMessage).where(BizApiMessage.org_id == k.org_id, BizApiMessage.idem == idempotency_key))): return msg_view(db, old)

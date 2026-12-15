@@ -124,3 +124,15 @@ def test_purposes_freeze_wallet_and_slowdown(client, admin, riya):
     client.put("/admin/biz-api/settings", headers=admin, json={"msgPaise": None, "slowReports": 1, "slowPerMinute": 1})
     client.post(f"/biz-api/{oid}/report", headers=u1, json={"reason": "spam spam"})
     codes = [send().status_code for _ in range(2)]; assert 429 in codes
+
+
+def test_no_payments_keeps_money_parts_inert(client, admin, riya, monkeypatch):
+    oid, u1, uid = setup(client, admin, riya); client.put("/admin/biz-api/settings", headers=admin, json={"rule24h": False, "msgPaise": 50, "purposes": {"payInChat": True}})
+    client.post(f"/biz-api/{oid}/allow", headers=u1, json={}); k = key(client, riya, purposes=["inbox", "payInChat"])
+    monkeypatch.setenv("NO_PAYMENTS", "1")
+    from app.routes_advertisers import wallet
+    with SessionLocal() as db: before = wallet(db, oid)
+    send = lambda **j: client.post("/business-api/messages", headers=api(k), json={"to": uid, "text": "Hi", **j})
+    assert send(purpose="payInChat").status_code == 403
+    assert send().status_code == 200                                       # no charge, no 402, even with a price set
+    with SessionLocal() as db: assert wallet(db, oid) == before
