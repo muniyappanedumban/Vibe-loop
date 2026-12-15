@@ -10893,5 +10893,7 @@
   "app.chat.StatusMark.delivered": "Delivered",
   "app.chat.StatusMark.sent": "Sent",
   "app.screens.Chains.up_next": "Play next",
-  "app.screens.Chains.talk_while_watching": "Talk while watching"
+  "app.screens.Chains.talk_while_watching": "Talk while watching",
+  "app.screens.Chains.raji_next": "RAJI: what next?",
+  "app.screens.Chains.raji_added": "Added to Up next"
 }
