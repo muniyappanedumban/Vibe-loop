@@ -11,17 +11,23 @@ type Ask = { device: string; city: string | null; ip: string; at: number; expire
 
 export function QrPairApprove({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''); const n = String(route?.params?.n ?? '');
-  const { show, toast } = useToast(); const [ask, setAsk] = useState<Ask | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const { show, toast } = useToast(); const [ask, setAsk] = useState<Ask | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [code, setCode] = useState<string | null>(null);
   useEffect(() => { call<Ask>('POST', `/me/qr-pair/${encodeURIComponent(id)}/look`, { n }).then(setAsk).catch(e => setErr(e.message)); }, [id, n]);
   const decide = async (approve: boolean) => {
     setBusy(true);
-    try { await call('POST', `/me/qr-pair/${encodeURIComponent(id)}`, { n, approve }); show(approve ? $t('app.screens.QrPairApprove.done', 'Approved. The computer is signing in.') : $t('app.screens.QrPairApprove.denied', 'Denied')); setTimeout(() => navigation.goBack(), 900); }
+    try { const r = await call<{ code?: string }>('POST', `/me/qr-pair/${encodeURIComponent(id)}`, { n, approve }); if (approve && r?.code) { setCode(r.code); return; } show(approve ? $t('app.screens.QrPairApprove.done', 'Approved. The computer is signing in.') : $t('app.screens.QrPairApprove.denied', 'Denied')); setTimeout(() => navigation.goBack(), 900); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
   return (
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t('app.screens.QrPairApprove.title', 'Sign in a computer?')} sub={$t('app.screens.QrPairApprove.sub', 'Approve only if you are at that computer right now')} />
-      {err ? <Card><Text style={T.body}>{err}</Text></Card> : !ask ? <Text style={T.small}>{$t('app.screens.QrPairApprove.checking', 'Checking the code…')}</Text> : (
+      {code ? (
+        <Card style={{ alignItems: 'center' }}>
+          <Text style={T.small}>{$t('app.screens.QrPairApprove.type_code', 'Type this code on the computer')}</Text>
+          <Text accessibilityLabel={code.split('').join(' ')} style={[T.h1, { letterSpacing: 8, marginVertical: S.md }]}>{code.slice(0, 3) + ' ' + code.slice(3)}</Text>
+          <Text style={[T.small, { textAlign: 'center' }]}>{$t('app.screens.QrPairApprove.code_note', 'It works once, for 2 minutes. Only type it on loopvib.in. Nobody from LoopVib will ask you for it.')}</Text>
+          <Btn kind="ghost" style={{ marginTop: S.md }} title={$t('app.screens.QrPairApprove.close', 'Close')} onPress={() => navigation.goBack()} />
+        </Card>) : err ? <Card><Text style={T.body}>{err}</Text></Card> : !ask ? <Text style={T.small}>{$t('app.screens.QrPairApprove.checking', 'Checking the code…')}</Text> : (
         <Card>
           <Text style={T.h3}>{ask.device}</Text>
           <Text style={[T.small, { marginTop: 4 }]}>{[ask.city, ask.ip].filter(Boolean).join(' · ')}</Text>

@@ -14,6 +14,10 @@ const TAB = { mood: () => $t(K + 'feelings', 'Feelings'), health: () => $t(K + '
 const ASK: Record<string, () => string> = { sound: () => $t(K + 'sound', 'What do you hear?'), look: () => $t(K + 'look', 'What do you see?'), now: () => $t(K + 'now', 'What is happening?') };
 
 /** The button on the owner's own pet. Nothing is shown while every part is off. */
+/** Reference book: every health or food answer shows who checked it, when, and the source. */
+type Checked = { by: string; on: string; source: string };
+const checkedLine = (c: Checked) => $t('app.screens.PetCare.checked', 'Checked by {by} on {on}. Source: {source}').replace('{by}', c.by).replace('{on}', c.on).replace('{source}', c.source);
+
 export function PetCareEntry({ id, name }: { id: string; name: string }) {
   const nav = require('@react-navigation/native').useNavigation(); const [c, setC] = useState<Care | null>(null);
   useEffect(() => { call<Care>('GET', `/pets/care/${id}`).then(setC).catch(() => setC(null)); }, [id]);
@@ -61,25 +65,26 @@ function Feelings({ c, onMoods }: { c: Care; onMoods: (m: Kept[]) => void }) {
 }
 
 function Health({ c, toMap }: { c: Care; toMap: () => void }) {
-  const [on, setOn] = useState<string[]>([]); const [r, setR] = useState<{ level: string; say: string; note: string } | null>(null); const [err, setErr] = useState('');
-  const go = () => { setErr(''); call<{ level: string; say: string; note: string }>('POST', `/pets/care/${c.id}/health`, { signs: on }).then(setR).catch(e => setErr(e?.message ?? 'That did not work. Try again.')); };
+  const [on, setOn] = useState<string[]>([]); const [r, setR] = useState<{ level: string; say: string; note: string; checked?: Checked } | null>(null); const [err, setErr] = useState('');
+  const go = () => { setErr(''); call<{ level: string; say: string; note: string; checked?: Checked }>('POST', `/pets/care/${c.id}/health`, { signs: on }).then(setR).catch(e => setErr(e?.message ?? 'That did not work. Try again.')); };
   return <Card style={gap}><Text style={T.h3}>{$t(K + 'signs', 'What do you notice?')}</Text><Text style={T.small}>{$t(K + 'signs_s', 'What you tick is used for this answer only and is not kept.')}</Text>
     <View style={wrap}>{c.signs.map(s => <Chip key={s.id} label={s.name} active={on.includes(s.id)} onPress={() => { setR(null); setOn(x => x.includes(s.id) ? x.filter(i => i !== s.id) : [...x, s.id]); }} />)}</View>
     <Btn style={{ marginTop: S.md }} title={$t(K + 'check', 'Check')} onPress={go} />
     {r ? <View accessibilityLiveRegion="polite" style={{ marginTop: S.md, padding: S.md, borderRadius: 14, backgroundColor: r.level === 'vet' ? C.dangerSoft : r.level === 'watch' ? C.warnSoft : C.moneySoft }}>
-      <Text style={[T.h3, { color: r.level === 'vet' ? C.danger : r.level === 'watch' ? C.warn : C.money }]}>{r.say}</Text><Text style={[T.small, { color: r.level === 'vet' ? C.danger : r.level === 'watch' ? C.warn : C.money }]}>{r.note}</Text></View> : null}
+      <Text style={[T.h3, { color: r.level === 'vet' ? C.danger : r.level === 'watch' ? C.warn : C.money }]}>{r.say}</Text><Text style={[T.small, { color: r.level === 'vet' ? C.danger : r.level === 'watch' ? C.warn : C.money }]}>{r.note}</Text>{r.checked ? <Text style={[T.tiny, { marginTop: 4 }]}>{checkedLine(r.checked)}</Text> : null}</View> : null}
     {r && r.level !== 'fine' ? <Btn small icon="pin" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'find_vet', 'Find a vet on the map')} onPress={toMap} /> : null}
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginTop: S.sm }]}>{err}</Text> : null}</Card>;
 }
 
 function Foods({ c, toMap }: { c: Care; toMap: () => void }) {
-  const [d, setD] = useState<{ foods: Food[]; note: string } | null>(null); const [err, setErr] = useState<string | null>(null); const [q, setQ] = useState('');
-  const load = () => { setErr(null); call<{ foods: Food[]; note: string }>('GET', `/pets/food?species=${encodeURIComponent(c.species)}`).then(setD).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const [d, setD] = useState<{ foods: Food[]; note: string; checked?: Checked } | null>(null); const [err, setErr] = useState<string | null>(null); const [q, setQ] = useState('');
+  const load = () => { setErr(null); call<{ foods: Food[]; note: string; checked?: Checked }>('GET', `/pets/food?species=${encodeURIComponent(c.species)}`).then(setD).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(load, [c.species]); const list = (d?.foods ?? []).filter(f => f.name.toLowerCase().includes(q.trim().toLowerCase()));
   return <><LoadState loading={!d && !err} err={err} onRetry={load} />{d ? <Card style={gap}>
     <Field label={$t(K + 'search_food', 'Search a food')} value={q} onChangeText={setQ} />
     {list.map(f => <Row key={f.name} title={f.name} sub={f.say} tint={f.verdict === 'never' ? C.danger : f.verdict === 'little' ? C.warn : C.money} />)}
     {list.length ? null : <Text style={T.small}>{$t(K + 'food_none', 'Not in the list. Ask a vet before you give it.')}</Text>}
     <Text style={[T.small, { marginTop: S.sm }]}>{d.note}</Text>
+    {d.checked ? <Text style={[T.tiny, { marginTop: 4 }]}>{checkedLine(d.checked)}</Text> : null}
     <Btn small kind="ghost" icon="pin" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'find_vet', 'Find a vet on the map')} onPress={toMap} /></Card> : null}</>;
 }

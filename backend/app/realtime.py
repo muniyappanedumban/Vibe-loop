@@ -675,6 +675,10 @@ def _presence(uid: str, online: bool):
         no_online, no_seen = PR.hidden_presence(db, u)
         seen = u.last_seen_at if u.last_seen_visible is not False else None
         from .v2common import blocked_ids
+        if online:
+            from .call_parts import free_now
+            try: free_now(db, uid)      # whoever asked "tell me when free" after a call (callNoAnswer)
+            except Exception: db.rollback(); log.exception("tell when free failed")
         blocked = blocked_ids(db, uid)   # R114 port (722cb000d): blocks from before end_ties kept their friendship rows; presence stops across them both ways
     finally: db.close()
     for t in presence_targets(uid):

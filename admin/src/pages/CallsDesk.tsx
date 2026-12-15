@@ -7,6 +7,7 @@ import { RoomThemes } from './RoomThemes';
 import { ClearSound } from './ClearSound';
 import { MediaPlayerCard } from './MediaPlayer';
 import { was } from '../settingsTag';
+import { CallEmojiCard } from './CallEmojiCard';
 import { CALLS, SCOPES, choiceOf, withChoice, type Choice, type Layer } from '../callSwitches';
 
 type Layers = { layers: Record<string, Layer> };
@@ -26,8 +27,9 @@ export function CallsDesk() {
   return <div className="grid"><GroupCallsNow /><Card title="Calls: who can start one">
     <p className="muted small">"No rule" follows the main switch. When rules disagree, the app's rule wins over the account type's, and that wins over the plan's. A call that is already on can always be hung up.</p>
     {msg ? <p className="small" role="status">{msg}</p> : null}
-    {ls ? <table className="tbl"><thead><tr><th>For</th>{CALLS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead><tbody>
+    {ls ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>For</th>{CALLS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead><tbody>
       {[...SCOPES, ...plans].map(([s, l]) => <tr key={s}><td>{l}</td>{CALLS.map(([k, n]) => <td key={k}><select aria-label={`${l}: ${n}`} disabled={busy} value={choiceOf(ls[s], k)} onChange={e => set(s, k, e.target.value as Choice)}>
-        <option value="same">No rule</option><option value="on">On</option><option value="off">Off</option></select></td>)}</tr>)}</tbody></table> : <p className="muted">Loading…</p>}
-  </Card><RoomThemes /><ClearSound /><MediaPlayerCard /></div>;
+        <option value="same">No rule</option><option value="on">On</option><option value="off">Off</option></select></td>)}</tr>)}</tbody></table></div> : <p className="muted">Loading…</p>}
+    <p className="muted small">To give or stop one part for one person, use <a className="link" href="#/accessdesk">Access &amp; Credits</a>.</p>
+  </Card><CallEmojiCard /><RoomThemes /><ClearSound /><MediaPlayerCard /></div>;
 }

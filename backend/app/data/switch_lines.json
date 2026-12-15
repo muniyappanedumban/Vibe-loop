@@ -1,4 +1,53 @@
 {
+"msgMarks": {
+"name": "Round message status marks",
+"line": "Sent, delivered and seen shown with LoopVib's own round marks instead of ticks. Each person picks a style."
+},
+"msgMarksRings": {
+"name": "Status style: rings",
+"line": "A ring when sent, a ring with a dot when delivered, a filled circle with a check when seen."
+},
+"msgMarksFace": {
+"name": "Status style: their face",
+"line": "A ring when sent, a filled ring when delivered, the friend's small round picture when seen."
+},
+"msgMarksWords": {
+"name": "Status style: words",
+"line": "A small round label on the message: Sending, Sent, Delivered, Seen."
+},
+"qrPairCode": {
+"name": "6-digit code after the QR scan",
+"line": "After the phone approves a computer, the phone shows 6 numbers that must be typed on the computer to sign in."
+},
+"webDesk": {
+"name": "LoopVib on a computer",
+"line": "On a wide browser, chats sit beside the open chat and sections are in a bar on the left. Glow shows in a centred column."
+},
+"callRinging": {
+"name": "Ringing on a locked phone",
+"line": "A call fills the screen and rings when the app is closed or the phone is locked.",
+"ready": false
+},
+"callQuickReply": {
+"name": "Answer a call with a message",
+"line": "When a call comes in, people can decline it with a short message or be reminded to call back."
+},
+"callWaiting": {
+"name": "A second person calls",
+"line": "Answer, decline or message a second caller during a call. They are told the person is speaking to someone else, never who."
+},
+"callMini": {
+"name": "Small call window",
+"line": "People make a call small and keep using LoopVib while they talk."
+},
+"callAddPeople": {
+"name": "Add people to a call",
+"line": "People see who is on the call and add another person to it."
+},
+"callNoAnswer": {
+"name": "After no answer",
+"line": "When nobody answers, the caller can leave a voice or video message, call again or be told when the person is free."
+},
 "groupAddChoice": {
 "name": "Who can add me to groups",
 "line": "People choose who may add them to groups: everyone, only friends, ask me first, or nobody."
@@ -234,6 +283,22 @@
 "callFilters": {
 "name": "Call list filters",
 "line": "People can filter the call list by missed, incoming and outgoing, and load older calls."
+},
+"callDirectChat": {
+"name": "Messages in calls",
+"line": "People can write to one person, or to the other person, during a call. Messages are not kept."
+},
+"callEmoji": {
+"name": "Emoji in calls",
+"line": "People can send emoji during a call. The emoji fit the kind of call: friends, work or class."
+},
+"callSayName": {
+"name": "Say who is calling",
+"line": "The phone can say the name of the person calling, for voice, video and group calls. Each person turns it on."
+},
+"callEffects": {
+"name": "Call effects",
+"line": "Moving rings and buttons on the call pages. Each person can turn them off."
 },
 "callHold": {
 "name": "Call hold",
@@ -1718,6 +1783,22 @@
 "rjiVoiceActions": {
 "name": "Voice note action list",
 "line": "Under a voice note's written text, people can tap to have RAJI make a list of actions."
+},
+"rjiOnCall": {
+"name": "RAJI on a call",
+"line": "RAJI can join a one-to-one call only after both adults say yes on that call; a sign shows on both screens and no sound is kept."
+},
+"rjiCallTranslate": {
+"name": "RAJI translates a call",
+"line": "When both said yes, each side's words are shown translated into the other person's language, by our own translation server."
+},
+"rjiCallSummary": {
+"name": "RAJI call summary",
+"line": "When both said yes, RAJI writes the points and to-dos of the call for both people; the words are wiped afterwards."
+},
+"rjiVoice247": {
+"name": "RAJI voice, all day",
+"line": "RAJI can listen for 'Hello RAJI' with the screen off, with a listening sign shown; each person turns it on."
 },
 "rjiWakeWord": {
 "name": "Hello RAJI",

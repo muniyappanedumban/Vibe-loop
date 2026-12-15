@@ -25,6 +25,11 @@ from .routes_device_login import _finish, _held, _lives, _mark
 from .security import current_sid, current_user, audit
 
 BASE["features"].setdefault("qrPair", False); META["qrPair"] = ("both", "vibeloop9", "security", [])
+# Owner 15 Dec: after the scan the phone shows a random 6-digit code that the computer must type (qrPairCode, OFF).
+BASE["features"].setdefault("qrPairCode", False); META["qrPairCode"] = ("both", "vibeloop2", "security", [])
+# Owner 15 Dec: LoopVib on a wide browser looks like WhatsApp Web (rail + list beside the open chat). App-only look, OFF.
+BASE["features"].setdefault("webDesk", False); META["webDesk"] = ("both", "vibeloop2", "normal", [])
+CODE_TRIES = 5
 router = APIRouter()
 TTL_MS = 120_000
 GONE = "Request not found or expired"
@@ -98,10 +103,19 @@ def decide(rid: str, b: DecideIn, req: Request, u: M.User = Depends(current_user
     from .routes_security import event
     event(db, u, "device_approved" if b.approve else "device_denied", name, client_ip(req))
     audit(db, u.handle, "auth.qr_pair." + ("approved" if b.approve else "denied"), name[:80])
-    if b.approve: r.user_id = u.id; r.verified = True; r.target = _mark(sid, came)
+    code = None
+    if b.approve:
+        r.user_id = u.id; r.verified = True; r.target = _mark(sid, came)
+        from .realtime import feature
+        if feature(db, u, "qrPairCode"):
+            from .routes_identity import otp_hash
+            code = f"{secrets.randbelow(1_000_000):06d}"
+            r.identifier = "qc:" + otp_hash(r.id + ":c", code); r.attempts = 0; r.expires_at = M.now_ms() + TTL_MS
     else: r.used_at = M.now_ms()
     db.commit()
-    return {"id": rid, "status": "approved" if b.approve else "denied"}
+    out = {"id": rid, "status": "approved" if b.approve else "denied"}
+    if code: out["code"] = code
+    return out
 
 
 class PollIn(BaseModel):
@@ -119,7 +133,35 @@ def poll(b: PollIn, req: Request, db: Session = Depends(get_db)):
     if r.used_at and not r.verified: return {"status": "denied"}
     if r.used_at or r.expires_at < M.now_ms(): return {"status": "expired"}
     if not r.verified or not u: return {"status": "pending"}
+    if (r.identifier or "").startswith("qc:"): return {"status": "code", "tries": CODE_TRIES - (r.attempts or 0)}
     r.used_at = M.now_ms()
     if not _lives(db, r, u): db.commit(); return {"status": "expired"}
     out = _finish(db, u, req, "QR from another device")
+    return {"status": "approved", **out}
+
+
+class CodeIn(PollIn):
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+@router.post("/auth/qr-pair/code")
+def enter_code(b: CodeIn, req: Request, db: Session = Depends(get_db)):
+    """The computer types the 6 numbers its person's phone shows. Five wrong tries end the request (scan again)."""
+    from .routes_identity import otp_hash
+    _on(db)
+    enforce("otp_verify", "qrcode:" + b.requestId, ip=client_ip(req))
+    r, u = _held(db, M.OtpRequest.id == b.requestId)
+    if not r or r.channel != "qr" or r.purpose != "qr_pair" or not r.code_hash or not u: raise HTTPException(404, GONE)
+    if not hmac.compare_digest(r.code_hash, otp_hash(r.id, b.secret)): raise HTTPException(400, "Invalid request")
+    if r.used_at or r.expires_at < M.now_ms() or not r.verified or not (r.identifier or "").startswith("qc:"): raise HTTPException(404, GONE)
+    if not hmac.compare_digest(r.identifier[3:], otp_hash(r.id + ":c", b.code)):
+        r.attempts = (r.attempts or 0) + 1
+        if r.attempts >= CODE_TRIES: r.used_at = M.now_ms(); audit(db, u.handle, "auth.qr_pair.code_locked", "")
+        db.commit()
+        left = max(0, CODE_TRIES - r.attempts)
+        raise HTTPException(400, f"Wrong code. {left} tries left." if left else "Too many wrong codes. Scan the QR code again.")
+    r.used_at = M.now_ms()
+    if not _lives(db, r, u): db.commit(); raise HTTPException(404, GONE)
+    audit(db, u.handle, "auth.qr_pair.code_ok", "")
+    out = _finish(db, u, req, "QR and code from another device")
     return {"status": "approved", **out}

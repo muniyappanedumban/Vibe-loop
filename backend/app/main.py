@@ -1633,6 +1633,7 @@ from . import hood_plus; app.include_router(hood_plus.router)  # audit A HD2/HD4
 from . import assessments; app.include_router(assessments.router); app.include_router(assessments.staff)  # R78 Assessment Centre (features.assessments OFF; 18+; vibeloop8)
 from . import notice_words; app.include_router(notice_words.router)  # C/77: staff change the words of money and plan notices (vibeloop5)
 from . import site_look; app.include_router(site_look.router)  # C/79: banner, links and search details per website
+from . import call_extras; app.include_router(call_extras.router)  # messages and emoji during a call: switches (OFF), the admin's emoji
 from . import clear_sound; app.include_router(clear_sound.router)  # Clear sound and picture: switches (OFF), the admin's range
 from . import media_player; app.include_router(media_player.router)  # the media player everywhere: switches (OFF), the admin's limits
 from . import simple_places; app.include_router(simple_places.router)  # Simple LoopVib: each tool on Home, under Tools, or not listed
@@ -1687,6 +1688,7 @@ from . import hype_circle; app.include_router(hype_circle.router)  # L731 Hype C
 from . import content_licence; app.include_router(content_licence.router)  # L1421 content licensing terms: an author picks reuse terms, the list is an admin setting (features.contentLicensing OFF; vibeloop5)
 from . import rji_ai, rji_plans, rji_models, rji_chat, rji_voice, rji_auto, rji_content, rji_shield, rji_phone, rji_support, rji_studio, rji_editor, rji_admin, rji_match, rji_brief, rji_vision, rji_translate, rji_agent, rji_assist, rji_team, rji_learn, rji_insights, lawful_requests  # RAJI (owner GO 12 Dec): the assistant; features.rji + 15 engine switches, all OFF
 app.include_router(rji_ai.router); app.include_router(rji_plans.router); app.include_router(rji_models.router); app.include_router(rji_chat.router); app.include_router(rji_voice.router); app.include_router(rji_auto.router); app.include_router(rji_content.router); app.include_router(rji_shield.router); app.include_router(rji_phone.router); app.include_router(rji_support.router); app.include_router(rji_studio.router); app.include_router(rji_admin.router); app.include_router(rji_editor.router); app.include_router(rji_match.router); app.include_router(rji_brief.router); app.include_router(rji_vision.router); app.include_router(rji_translate.router); app.include_router(rji_agent.router); app.include_router(rji_assist.router); app.include_router(rji_team.router); app.include_router(rji_learn.router); app.include_router(rji_insights.router); app.include_router(lawful_requests.router)
+from . import rji_call; app.include_router(rji_call.router)  # RAJI on a call (owner 15 Dec): both say yes, adults, no sound kept; rjiOnCall OFF
 from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # the assistant's name, version and line from admin (rajiLabel release, OFF)
 from . import rji_tools; app.include_router(rji_tools.router)
 from . import call_plans; app.include_router(call_plans.router)   # planned calls in a chat (callSchedule, OFF)   # RAJI Intelligence: ten tools on the shared engine (OFF)

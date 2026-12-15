@@ -10,3 +10,5 @@ test('R132 screen 54: one call switch changes, the rest of the layer stays', () 
   assert.equal(withChoice({ features: { calls: true } }, 'calls', 'same'), null);
   assert.deepEqual(l.features, { calls: false, push: true });
 });
+import { emojiOf } from '../src/callSwitches.ts';
+test('typed emoji: split, each once, eight at most', () => { assert.deepEqual(emojiOf(' 👍 👏,👍 '), ['👍', '👏']); assert.equal(emojiOf('1 2 3 4 5 6 7 8 9').length, 8); });

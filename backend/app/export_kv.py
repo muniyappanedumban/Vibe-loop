@@ -91,6 +91,7 @@ GIVEN = {
 BY_THEIR_POST = {"nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
 
 LEFT = {
+    "a reminder to call back and who asked to be told when they are free (gone within a day)": "callpart",
     "Magic Edit: a font file they added (its name is in their fonts; the file is the one they uploaded) and a limit staff set for them": "ownfont_file magicedit_person",
     "items in transit between the person's own devices, deleted on delivery or after 10 minutes (owner 12 Dec (e))": "handoff",
     "R72: a marker that a notice was sent; the seller's product colours (in the store listing already); L1567 a marker that a Flame reminder was sent": "phototold prodvar flamewarn",

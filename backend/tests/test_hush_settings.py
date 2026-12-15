@@ -53,3 +53,10 @@ def test_push_test_counts_devices(client, riya, monkeypatch):
     assert client.post("/me/push-test", headers=riya).json() == {"devices": 0, "sent": False}
     client.post("/push/token", headers=riya, json={"token": "ExponentPushToken[abc12345]", "platform": "ios"})
     assert client.post("/me/push-test", headers=riya).json()["devices"] == 1 and len(sent) == 1
+
+
+def test_status_marks_choice(client, riya):
+    """Owner 15 Dec: each person keeps their message-status style (rings, face, words or ticks)."""
+    assert client.patch("/me/hush-settings", headers=riya, json={"marks": "face"}).status_code == 200
+    assert client.get("/me/hush-settings", headers=riya).json()["settings"]["marks"] == "face"
+    assert client.patch("/me/hush-settings", headers=riya, json={"marks": "stars"}).status_code == 422

@@ -63,7 +63,12 @@ def _feature(db: Session, u: M.User, key: str) -> bool:
 
 def config(db: Session) -> dict:
     r = db.get(M.KV, (CFG, "config")); v = (r.value if r else None) or {}
-    return {"vet": v.get("vet") or None, "foods": v.get("foods") or []}
+    vet = v.get("vet") or None
+    return {"vet": vet if vet and vet.get("source") else None, "foods": v.get("foods") or []}      # an older check without a source no longer opens anything
+
+def checked(db: Session) -> dict | None:
+    """What people see under a health or food answer: who checked it, when, and the source."""
+    v = config(db)["vet"]; return {"by": v["name"], "on": v["on"], "source": v["source"]} if v else None
 
 def foods(db: Session) -> list[tuple]:
     """The admin's own rows come first and win over a built-in row of the same name."""
@@ -126,12 +131,12 @@ def health(pid: str, b: SignsIn, u: M.User = Depends(current_user), db: Session 
     _need(db, u, "health"); _own(db, u, pid)
     if any(s not in SIGNS for s in b.signs): raise HTTPException(422, "Unknown sign")
     lv = "vet" if any(SIGNS[s][1] == "vet" for s in b.signs) or len(set(b.signs)) >= 3 else "watch" if b.signs else "fine"
-    return {"level": lv, "say": {"vet": VET_NOW, "watch": "Watch closely today. If it goes on or gets worse, ask a vet.", "fine": "No warning sign ticked."}[lv], "note": NOT_VET}
+    return {"level": lv, "say": {"vet": VET_NOW, "watch": "Watch closely today. If it goes on or gets worse, ask a vet.", "fine": "No warning sign ticked."}[lv], "note": NOT_VET, "checked": checked(db)}
 
 @router.get("/pets/food")
 def food_list(species: str = "dog", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "food"); rank = {"never": 0, "little": 1, "fine": 2}
-    return {"species": species, "foods": sorted(({"name": n, "verdict": v[species], "say": VERDICT[v[species]]} for n, _, v in foods(db) if species in v), key=lambda f: rank[f["verdict"]]), "note": "General advice. Your own vet knows your pet best."}
+    return {"species": species, "foods": sorted(({"name": n, "verdict": v[species], "say": VERDICT[v[species]]} for n, _, v in foods(db) if species in v), key=lambda f: rank[f["verdict"]]), "note": "General advice. Your own vet knows your pet best.", "checked": checked(db)}
 
 def pet_answer(db: Session, u: M.User, q: str) -> dict | None:
     """RAJI on pets. An urgent sign always gets "call a vet now"; a food gets the checked list or "I don't know". Anything else is left to the other answers."""
@@ -157,15 +162,19 @@ class FoodIn(BaseModel):
     name: str = Field(min_length=2, max_length=60); words: list[str] = Field(min_length=1, max_length=8)
     verdicts: dict[Literal["dog", "cat", "bird", "fish", "rabbit", "hamster", "reptile", "horse"], Literal["fine", "little", "never"]] = Field(min_length=1)
 class CfgIn(BaseModel):
+    """Reference book (owner 15 Dec): a health or food text opens only with who checked it, the date and the source."""
+    vetSource: str = Field(default="", max_length=200); checkedOn: str = Field(default="", pattern=r"^(\d{4}-\d{2}-\d{2})?$")
     vetName: str = Field(default="", max_length=80); foods: list[FoodIn] = Field(default_factory=list, max_length=200)
 def _view(db: Session) -> dict:
     return {**config(db), "builtIn": [{"name": n, "verdicts": v} for n, _, v in FOODS], "signs": [{"name": n, "level": lv} for n, lv in SIGNS.values()], "switches": {k: BASE["features"][k] for k in ("petMood", "petHealth", "petFood", "rajiPets")},
-            "note": "Health and food stay closed until you write the name of the vet who checked both lists, even with their switches on. Changing a food asks for the check again."}
+            "note": "Health and food stay closed until you write who checked both lists, the date and the source, even with their switches on. Changing a food asks for the check again."}
 @router.get("/admin/pets/care")
 def admin_get(db: Session = Depends(get_db), _=Depends(CONFIG)): return _view(db)
 @router.put("/admin/pets/care")
 def admin_put(b: CfgIn, a: M.User = Depends(CONFIG), db: Session = Depends(get_db)):
-    row = kv_lock(db, CFG, "config"); old = row.value or {}; new = [{"name": f.name.strip(), "words": [w.strip().lower() for w in f.words if w.strip()] or [f.name.strip().lower()], "verdicts": dict(f.verdicts)} for f in b.foods]; name = b.vetName.strip()
-    vet = None if not name else old.get("vet") if (old.get("vet") or {}).get("name") == name and new == (old.get("foods") or []) else {"name": name, "at": M.now_ms()}
-    if vet and new != (old.get("foods") or []) and (old.get("vet") or {}).get("name") == name: vet = None      # the list changed after the check
+    row = kv_lock(db, CFG, "config"); old = row.value or {}; new = [{"name": f.name.strip(), "words": [w.strip().lower() for w in f.words if w.strip()] or [f.name.strip().lower()], "verdicts": dict(f.verdicts)} for f in b.foods]; name = b.vetName.strip(); src = b.vetSource.strip()
+    on = b.checkedOn or __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Asia/Kolkata")).date().isoformat()
+    ov = old.get("vet") or {}; same = ov.get("name") == name and ov.get("source") == src
+    vet = None if not (name and src) else ov if same and new == (old.get("foods") or []) and (not b.checkedOn or ov.get("on") == on) else {"name": name, "source": src, "on": on, "at": M.now_ms()}
+    if vet and new != (old.get("foods") or []) and same and not b.checkedOn: vet = None      # the list changed after the check: a new date is needed
     row.value = {"vet": vet, "foods": new}; audit(db, a.id, "pets.care", f"vet check {'on' if vet else 'off'}, {len(new)} own foods"); db.commit(); return _view(db)

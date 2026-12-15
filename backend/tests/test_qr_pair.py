@@ -39,3 +39,25 @@ def test_denied_never_signs_in(client, riya, admin):
         assert client.post(f"/me/qr-pair/{d['requestId']}", headers=riya, json={"n": n, "approve": False}).json()["status"] == "denied"
         assert client.post("/auth/qr-pair/poll", json={"requestId": d["requestId"], "secret": d["secret"]}).json()["status"] == "denied"
     finally: set_features(client, admin, qrPair=False)
+
+
+def test_six_digit_code_after_scan(client, riya, admin):
+    """Owner 15 Dec: with qrPairCode on, the phone gets 6 numbers; the computer signs in only after typing them; 5 wrong = over."""
+    set_features(client, admin, qrPair=True, qrPairCode=True)
+    try:
+        d, n = _ask(client); poll = {"requestId": d["requestId"], "secret": d["secret"]}
+        ok = client.post(f"/me/qr-pair/{d['requestId']}", headers=riya, json={"n": n, "approve": True}).json()
+        code = ok["code"]; assert len(code) == 6 and code.isdigit()
+        assert client.post("/auth/qr-pair/poll", json=poll).json()["status"] == "code"
+        bad = "000000" if code != "000000" else "111111"
+        r = client.post("/auth/qr-pair/code", json={**poll, "code": bad}); assert r.status_code == 400 and "4 tries" in r.text
+        assert client.post("/auth/qr-pair/code", json={**poll, "secret": "y" * 32, "code": code}).status_code == 400
+        out = client.post("/auth/qr-pair/code", json={**poll, "code": code}).json()
+        assert out["status"] == "approved" and (out.get("token") or out.get("ticket") or out.get("challenge"))
+        assert client.post("/auth/qr-pair/code", json={**poll, "code": code}).status_code == 404                     # used once
+        d, n = _ask(client); poll = {"requestId": d["requestId"], "secret": d["secret"]}
+        code = client.post(f"/me/qr-pair/{d['requestId']}", headers=riya, json={"n": n, "approve": True}).json()["code"]
+        bad = "000000" if code != "000000" else "111111"
+        for _ in range(5): client.post("/auth/qr-pair/code", json={**poll, "code": bad})
+        assert client.post("/auth/qr-pair/code", json={**poll, "code": code}).status_code == 404                     # locked out
+    finally: set_features(client, admin, qrPair=False, qrPairCode=False)

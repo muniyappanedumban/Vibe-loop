@@ -631,13 +631,14 @@ class PlaceIn(BaseModel):
 
 class FileIn(BaseModel): area: str = Field(min_length=2, max_length=60); places: list[PlaceIn] = Field(min_length=1, max_length=5_000)   # about what fits in one request (1 MB)
 
-def _load(db: Session, f: FileIn) -> int:
+def _load(db: Session, f: FileIn, fresh: bool = True) -> int:   # fresh=False adds a second file of the same area (host loader)
     if bad := {p.kind for p in f.places} - ALL_KINDS - {"area"}: raise HTTPException(422, f"Unknown kind: {', '.join(sorted(bad))[:100]}")
     rows = {p.id: p for p in f.places}; now = M.now_ms()
     ids = list(rows)
     for i in range(0, len(ids), 500):   # an id that came with another area's file moves here
         db.execute(delete(TravelPlace).where(TravelPlace.id.in_(ids[i:i + 500])))
-    db.execute(delete(TravelPlace).where(TravelPlace.area == f.area)); db.flush()
+    if fresh: db.execute(delete(TravelPlace).where(TravelPlace.area == f.area))
+    db.flush()
     db.add_all(TravelPlace(**p.model_dump(exclude={"more"}), more={k: v for k, v in (p.more.model_dump() if p.more else {}).items() if v}, area=f.area, cell="{}:{}".format(*_cell(p.lat, p.lng)), at=now) for p in rows.values())
     return len(rows)
 

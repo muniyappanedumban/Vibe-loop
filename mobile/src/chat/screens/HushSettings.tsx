@@ -1,4 +1,5 @@
 import { saveText } from '../../lib/savePng';
+import { allowedMarks, markStyle } from '../../lib/statusMarks';
 import { EmptyArt } from '../../components/EmptyArt';
 import { useSimple } from '../../lib/simple';
 import { SettingsSimple } from '../../screens/SettingsSimple';
@@ -36,7 +37,8 @@ import { scope, same } from '../../lib/accountScope';
 import { sharedGet } from '../../lib/sharedGet';
 import { call, useSession, online } from '../../lib/api';
 import { signOutEverywhere } from '../../lib/sync';
-import { useFeature, useConfig } from '../../lib/config';
+import { feature, useFeature, useConfig } from '../../lib/config';
+import { CALL_PARTS, wants, type CallPart } from '../../lib/callParts';
 import { useChatPrefs } from '../smart';
 import { SCRIPTS, SCRIPT_NAMES } from '../../lib/indicTyping';
 import { visibleSections } from '../../lib/creatorGrowth';
@@ -88,6 +90,7 @@ const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6)
 
 // ---------------- hub ----------------
 import { SettingsFinder, SettingsSearchToggle } from '../../screens/SettingsFinder';
+const MARK_NAME: Record<string, string> = { ticks: 'Ticks', rings: 'Rings', face: 'Their face', words: 'Words' };
 export function HushSettings({ navigation, route }: any) {
   const simple = useSimple() && route?.params?.full !== true;   // Simple LoopVib: the same 8 groups as Glow; "All settings" opens this page in full
   const on = useFeature('hushSettings'); const sess = useSession(); const p = useChat(s => s.profile); const { st } = useHush();
@@ -297,6 +300,7 @@ export function HushChats({ navigation }: any) {
   const { st, err, patch, toast, show, reload } = useHush(); const fFade = useFeature('fadeChat'); const fExport = useFeature('chatExport');
   const smartAdmin = useConfig(x => (x.cfg.features as any).smartFolders === true); const smartUser = useChatPrefs(x => x.smartFolders);   // audit-A H11
   const scriptAdmin = useConfig(x => (x.cfg.features as any).indicTyping === true); const script = useChatPrefs(x => x.typingScript);   // R162 (OFF): typing help for more scripts
+  const featsHere = useConfig(x => x.cfg.features as any); const marksOk = allowedMarks(featsHere);   // owner 15 Dec: round status marks (msgMarks, OFF)
   const tapAdmin = useConfig(x => (x.cfg.features as any).chatDoubleTap === true); const pullAdmin = useConfig(x => (x.cfg.features as any).chatPullReply === true);   // owner, 15 Dec
   const suggestAdmin = useConfig(x => (x.cfg.features as any).smartReplyChoice === true); const suggestUser = useChatPrefs(x => x.suggest);   // curated 089
   // how much this phone keeps for offline reading, before you clear it
@@ -331,6 +335,9 @@ export function HushChats({ navigation }: any) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><CChip label={$t("app.chat.screens.HushSettings.typing_help_off", "Off")} active={!script} onPress={() => useChatPrefs.getState().setTypingScript(null)} />
             {SCRIPTS.map(k => <CChip key={k} label={SCRIPT_NAMES[k]} active={script === k} onPress={() => useChatPrefs.getState().setTypingScript(k)} />)}</View></View> : null}
         {suggestAdmin ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} sub={$t("app.chat.screens.HushSettings.suggested_replies_sub", "Made on this phone. A tap fills the message box; you send it.")} right={<CToggle value={suggestUser !== false} onChange={v => useChatPrefs.getState().setSuggest(v)} label={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} />} /> : null}
+        {marksOk.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{$t("app.chat.screens.HushSettings.marks", "Message status marks")}</Text>
+          <Text style={[ct.small, { marginTop: 2, marginBottom: 8 }]}>{$t("app.chat.screens.HushSettings.marks_sub", "How you see sent, delivered and seen on your messages.")}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{(['ticks', ...marksOk] as const).map(k => <CChip key={k} label={MARK_NAME[k]} active={markStyle(featsHere, s.marks) === k} onPress={() => patch({ marks: k } as any)} />)}</View></View> : null}
         <CRow icon="send" title={$t("app.chat.screens.HushSettings.enter_to_send", "Enter to send")} sub={$t("app.chat.screens.HushSettings.return_key_sends_instead_of_new_line", "Return key sends instead of new line")} right={<CToggle value={s.enterToSend} onChange={v => patch({ enterToSend: v })} label={$t("app.chat.screens.HushSettings.enter_to_send", "Enter to send")} />} />
         {tapAdmin ? <CRow icon="heart" title={$t("app.chat.screens.HushSettings.double_tap", "Double tap to react")} sub={$t("app.chat.screens.HushSettings.double_tap_sub", "Two taps on a message send a heart")} right={<CToggle value={s.doubleTap !== false} onChange={v => patch({ doubleTap: v })} label={$t("app.chat.screens.HushSettings.double_tap", "Double tap to react")} />} /> : null}
         {pullAdmin ? <CRow icon="reply" title={$t("app.chat.screens.HushSettings.pull_reply", "Pull to reply")} sub={$t("app.chat.screens.HushSettings.pull_reply_sub", "Pull a message or a Glow comment to the right")} right={<CToggle value={s.pullReply !== false} onChange={v => patch({ pullReply: v })} label={$t("app.chat.screens.HushSettings.pull_reply", "Pull to reply")} />} /> : null}
@@ -369,8 +376,16 @@ export function HushArchive({ navigation }: any) {
 }
 
 // ---------------- calls ----------------
+const partWords = (): Partial<Record<CallPart, [string, string, 'bell' | 'reply' | 'phone' | 'chats' | 'friends' | 'mic']>> => ({
+  callRinging: [$t('app.chat.CallParts.s_ring', 'Ring when the phone is locked'), $t('app.chat.CallParts.s_ring_sub', 'A call fills the screen, also when LoopVib is closed'), 'bell'],
+  callQuickReply: [$t('app.chat.CallParts.s_quick', 'Answer a call with a message'), $t('app.chat.CallParts.s_quick_sub', 'Message and Remind me are shown when someone calls'), 'reply'],
+  callWaiting: [$t('app.chat.CallParts.s_second', 'A second person calling'), $t('app.chat.CallParts.s_second_sub', 'You can answer them during a call. They are told you are speaking to someone else, never who.'), 'phone'],
+  callMini: [$t('app.chat.CallParts.s_mini', 'Small call window'), $t('app.chat.CallParts.s_mini_sub', 'Keep talking while you chat or look around'), 'chats'],
+  callAddPeople: [$t('app.chat.CallParts.s_add', 'Add people to a call'), $t('app.chat.CallParts.s_add_sub', 'You can bring another person into a call'), 'friends'],
+  callNoAnswer: [$t('app.chat.CallParts.s_none', 'After a call with no answer'), $t('app.chat.CallParts.s_none_sub', 'Leave a message or be told when the person is free. Off: nobody is told when you are free.'), 'mic'],
+});
 export function HushCalls({ navigation }: any) {
-  const { st, err, patch, toast, reload } = useHush(); const fCalls = useFeature('calls'); const relayOn = useConfig(x => (x.cfg.features as any).callRelay === true);
+  const { st, err, patch, toast, reload } = useHush(); const fCalls = useFeature('calls'); const ex = useConfig(x => (x.cfg as any).callExtras ?? null); const relayOn = useConfig(x => (x.cfg.features as any).callRelay === true);
   if (!fCalls) return <CScreen><CHeader title={$t("app.chat.screens.HushSettings.calls", "Calls")} /><CNotReady what="Calls are switched off" why="LoopVib hasn't turned on voice & face calls yet." /></CScreen>;
   if (!st) return <Loading err={err} title={$t("app.chat.screens.HushSettings.calls", "Calls")} onRetry={reload} />;
   return (
@@ -386,9 +401,18 @@ export function HushCalls({ navigation }: any) {
       <CCard>
         <CRow icon="spark" title={$t("app.chat.screens.HushSettings.data_saver", "Data saver")} sub={$t("app.chat.screens.HushSettings.lower_call_quality_to_use_less_data", "Lower call quality to use less data")} right={<CToggle value={st.settings.callDataSaver} onChange={v => patch({ callDataSaver: v })} label={$t("app.chat.screens.HushSettings.call_data_saver", "Call data saver")} />} />
         {relayOn ? <CRow icon="shield" title={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} sub={$t("app.chat.screens.HushSettings.hide_address_sub", "Calls go through LoopVib’s relay, so the other person can’t see your address. Quality may be lower.")} right={<CToggle value={st.settings.hideCallAddress === true} onChange={v => patch({ hideCallAddress: v })} label={$t("app.chat.screens.HushSettings.hide_address", "Hide my network address in calls")} />} /> : null}
+        {CALL_PARTS.filter(k => feature(k) && k in partWords()).map(k => { const [n, l, icon] = partWords()[k]!; return <CRow key={k} icon={icon} title={n} sub={l} right={<CToggle value={wants(st.settings.callParts, k)} onChange={v => patch({ callParts: { [k]: v } })} label={n} />} />; })}
         <CRow icon="clock" title={$t("app.chat.screens.HushSettings.ring_log", "Ring Log")} sub={$t("app.chat.screens.HushSettings.call_history", "Call history")} onPress={() => navigation.navigate('CallLog')} />
       </CCard>
       </CollapsibleSection>
+      {ex ? <CollapsibleSection hush screen="HushCalls" id="in-call" index={2} title={$t("app.chat.screens.HushSettings.in_call", "During a call")}>
+      <CCard>
+        {ex.sayName ? <CRow icon="speaker" title={$t("app.chat.screens.HushSettings.say_name", "Say who is calling")} sub={$t("app.chat.screens.HushSettings.say_name_sub", "Your phone says the name when a voice, video or group call comes in")} right={<CToggle value={(st.settings as any).callSayName === true} onChange={v => patch({ callSayName: v } as any)} label={$t("app.chat.screens.HushSettings.say_name", "Say who is calling")} />} /> : null}
+        {ex.chat ? <CRow icon="chats" title={$t("app.chat.screens.HushSettings.call_chat", "Messages in calls")} sub={$t("app.chat.screens.HushSettings.call_chat_sub", "From everyone or one person. They are not kept")} right={<CToggle value={(st.settings as any).callChat === true} onChange={v => patch({ callChat: v } as any)} label={$t("app.chat.screens.HushSettings.call_chat", "Messages in calls")} />} /> : null}
+        {ex.emoji ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.call_emoji", "Emoji in calls")} sub={$t("app.chat.screens.HushSettings.call_emoji_sub", "Emoji float up during a call")} right={<CToggle value={(st.settings as any).callEmoji === true} onChange={v => patch({ callEmoji: v } as any)} label={$t("app.chat.screens.HushSettings.call_emoji", "Emoji in calls")} />} /> : null}
+        {ex.effects ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.call_effects", "Call effects")} sub={$t("app.chat.screens.HushSettings.call_effects_sub", "Moving rings and buttons")} right={<CToggle value={(st.settings as any).callEffects === true} onChange={v => patch({ callEffects: v } as any)} label={$t("app.chat.screens.HushSettings.call_effects", "Call effects")} />} /> : null}
+      </CCard>
+      </CollapsibleSection> : null}
     </CScreen>{toast}</View>
   );
 }

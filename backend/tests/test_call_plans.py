@@ -28,7 +28,7 @@ def test_off_by_default_and_registered(client, riya):
     assert BASE["features"]["callSchedule"] is False and FR.META["callSchedule"][3] == ["calls"]
     now = M.now_ms()
     assert client.post("/conv/cv_u1/call-plans", json={"startsAt": now + 30 * MIN}, headers=riya).status_code == 404
-    for p in ("/conv/cv_u1/call-plans", "/me/call-plans"): assert client.get(p, headers=riya).status_code == 404
+    for p in ("/conv/cv_u1/call-plans", "/me/call-plans", "/me/planned-calls"): assert client.get(p, headers=riya).status_code == 404
     did = client.delete("/call-plans/x", headers=riya); assert did.status_code == 404 and tick(now) == 0
 
 
@@ -41,6 +41,7 @@ def test_plan_card_reminder_join_window_and_cancel(client, riya, on):
     m = r.json(); assert m["ref"] == {"type": "callPlan", "media": "video", "startsAt": at, "title": "Weekly catch-up", "remindMin": 10, "status": "planned"} and m["text"] == "Planned a video call"
     seen = client.get("/conv/cv_u1/call-plans", headers=a1).json()["items"]; assert [p["id"] for p in seen] == [m["id"]] and seen[0]["joinOpen"] is False      # the other person sees it
     assert client.get("/conv/cv_u1/call-plans", headers=stranger).status_code == 404
+    assert [p["id"] for p in client.get("/me/planned-calls", headers=a1).json()["items"]] == [m["id"]] and client.get("/me/planned-calls", headers=stranger).json()["items"] == []
     assert tick(at - 11 * MIN) == 0 and notices("u1") == []                         # not yet
     assert tick(at - 10 * MIN) == 2 and notices("u1") == ["Video call in 10 minutes"] and tick(at - 10 * MIN) == 0      # once, to both
     assert tick(at) == 2 and "Video call starts now" in notices("u1")
@@ -114,3 +115,16 @@ def test_call_stats_keep_daily_totals_only(client, riya, monkeypatch):
     assert it[0]["calls"] == 2 and it[0]["avgJoinMs"] == 5250 and it[0]["droppedPct"] == 5.0 and it[0]["join"] == {"under1s": 0, "under2s": 1, "under4s": 0, "under8s": 0, "slower": 1} and it[0]["platform"] == "android"
     with SessionLocal() as db: raw = str([(r.key, r.value) for r in db.scalars(select(M.KV).where(M.KV.ns == "callstats"))])
     assert "usr_riya" not in raw and "u1" not in raw and "call_t1" not in raw
+
+
+def test_a_weekly_call_gives_one_new_card_a_week_until_cancelled(client, riya, on):
+    now = M.now_ms(); at = now + 30 * MIN; WEEK = 7 * 86_400_000
+    one = client.post("/conv/cv_u1/call-plans", json={"startsAt": at, "title": "Sunday", "repeat": "weekly"}, headers=riya).json()
+    cards = lambda: [x for x in client.get("/conv/cv_u1/call-plans", headers=riya).json()["items"] if x["title"] == "Sunday"]
+    assert client.post("/conv/cv_u1/call-plans", json={"startsAt": at, "repeat": "daily"}, headers=riya).status_code == 422
+    tick(at); assert [x["startsAt"] for x in cards()] == [at]
+    tick(at + 60 * MIN); got = [x for x in cards() if x["startsAt"] != at]; assert [(x["startsAt"], x["repeat"], x["by"]) for x in got] == [(at + WEEK, "weekly", "usr_riya")] and got[0]["id"] != one["id"]
+    tick(at + 61 * MIN); assert len([x for x in cards() if x["startsAt"] != at]) == 1
+    tick(at + WEEK); tick(at + 3 * WEEK); assert [x["startsAt"] for x in cards() if x["startsAt"] > at + WEEK] == [at + 4 * WEEK]      # down for two weeks: one card
+    last = next(x for x in cards() if x["startsAt"] == at + 4 * WEEK); gone = client.delete(f"/call-plans/{last['id']}", headers=riya); assert gone.status_code == 200
+    tick(at + 4 * WEEK + 2 * 60 * MIN); assert not [x for x in cards() if x["startsAt"] > at + 4 * WEEK]
