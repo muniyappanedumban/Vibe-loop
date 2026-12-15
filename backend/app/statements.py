@@ -66,14 +66,15 @@ def _on(db: Session) -> None:
     from .realtime import feature
     if not feature(db, None, SWITCH): raise HTTPException(404, "Not found")
 
-def _csv(name: str, rows: list[tuple]) -> Response:
+def _csv(name: str, rows: list[tuple], fmt: str = "csv") -> Response:
+    from .csv_safe import as_asked
     f = io.StringIO(); w = csv.writer(f); [w.writerow(r) for r in rows]
-    return Response("﻿" + f.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{name}.csv"', "Cache-Control": "no-store"})
+    return as_asked(Response("﻿" + f.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{name}.csv"', "Cache-Control": "no-store"}), fmt)
 
 R = lambda p: f"{p / 100:.2f}"      # noqa: E731  rupees in a CSV cell
 
 @router.get("/admin/journal/profit-and-loss")
-def pnl(start: str = Query(alias="from", pattern=DAY), to: str = Query(pattern=DAY), includeTest: bool = False, format: str = Query("json", pattern="^(json|csv)$"),
+def pnl(start: str = Query(alias="from", pattern=DAY), to: str = Query(pattern=DAY), includeTest: bool = False, format: str = Query("json", pattern="^(json|csv|xlsx)$"),
         a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     _on(db); s, e = _ms(start), _ms(to, True)
     if e <= s: raise HTTPException(400, "The end day is before the start day")
@@ -81,14 +82,14 @@ def pnl(start: str = Query(alias="from", pattern=DAY), to: str = Query(pattern=D
     if format == "json": return out
     audit(db, a.handle, "finance.export", f"profit and loss {start}..{to}"); db.commit()
     return _csv(f"profit-and-loss-{start}-to-{to}", [("Part", "Account", "Rupees")] + [("Income", r["label"], R(r["amount"])) for r in out["income"]]
-                + [("Cost", r["label"], R(r["amount"])) for r in out["costs"]] + [("Total income", "", R(out["totalIncome"])), ("Total costs", "", R(out["totalCosts"])), ("Profit", "", R(out["profit"]))])
+                + [("Cost", r["label"], R(r["amount"])) for r in out["costs"]] + [("Total income", "", R(out["totalIncome"])), ("Total costs", "", R(out["totalCosts"])), ("Profit", "", R(out["profit"]))], format)
 
 @router.get("/admin/journal/balance-sheet")
-def bs(asOf: str = Query(pattern=DAY), includeTest: bool = False, format: str = Query("json", pattern="^(json|csv)$"),
+def bs(asOf: str = Query(pattern=DAY), includeTest: bool = False, format: str = Query("json", pattern="^(json|csv|xlsx)$"),
        a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)):
     _on(db); out = {"asOf": asOf, "includesTest": includeTest, "currency": "INR", "unit": "paise", **balance_sheet(db, _ms(asOf, True), includeTest)}
     if format == "json": return out
     audit(db, a.handle, "finance.export", f"balance sheet {asOf}"); db.commit()
     return _csv(f"balance-sheet-{asOf}", [("Part", "Account", "Rupees")] + [("Asset", r["label"], R(r["amount"])) for r in out["assets"]]
                 + [("Liability", r["label"], R(r["amount"])) for r in out["liabilities"]] + [("Profit kept", "", R(out["profitKept"])), ("Total assets", "", R(out["totalAssets"])),
-                ("Total liabilities", "", R(out["totalLiabilities"])), ("Balanced", "", "yes" if out["balanced"] else "NO")])
+                ("Total liabilities", "", R(out["totalLiabilities"])), ("Balanced", "", "yes" if out["balanced"] else "NO")], format)

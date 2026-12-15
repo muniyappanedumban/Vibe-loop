@@ -44,7 +44,7 @@ def rows(db: Session, s: int, e: int, category: str | None) -> list[dict]:
 
 @router.get("/admin/finance/invoices")
 def register(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$"), to: str = Query(..., pattern=r"^\d{4}-\d{2}$"),
-             category: Literal["", "orders", "ads"] = "", format: Literal["json", "csv"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+             category: Literal["", "orders", "ads"] = "", format: Literal["json", "csv", "xlsx"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     from .realtime import feature
     if feature(db, None, "invoiceRegister") is not True: raise HTTPException(404, "Not available")
     from .routes_ad_billing import _period
@@ -56,4 +56,5 @@ def register(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$"), to: 
         w.writerow([dt.datetime.fromtimestamp((r["at"] + IST_MS) / 1000, dt.timezone.utc).strftime("%Y-%m-%d"), r["category"], r["document"], r["number"], r["ref"],
                     r["customer"], m(r["gross"]), m(r["taxable"]), m(r["cgst"]), m(r["sgst"]), m(r["igst"]), r["status"], "yes" if r["testMode"] else "no"])
     audit(db, a.handle, "finance.invoices.export", f"{frm}..{to} {category}"); db.commit()
-    return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="invoices-{frm}-{to}.csv"'})
+    from .csv_safe import as_asked
+    return as_asked(Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="invoices-{frm}-{to}.csv"'}), format)
