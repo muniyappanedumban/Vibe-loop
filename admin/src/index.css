@@ -673,6 +673,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 .easytop__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .easytop__card { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line, #DCE4F5); border-radius: 14px; background: var(--card, #fff); color: inherit; text-decoration: none; min-width: 0; }
 .easytop__card:hover, .easytop__card:focus-visible { border-color: var(--accent, #2F6BFF); }
+.easytop__card svg { flex: none; }
 .easytop__card span { min-width: 0; display: grid; gap: 2px; }
 .easytop__card small { color: var(--muted, #5B6785); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .easyline { margin: 0 0 6px; }
