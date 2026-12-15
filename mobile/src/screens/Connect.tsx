@@ -1,4 +1,5 @@
 import { glowShown, hushShown } from '../lib/sides';
+import { PromoSlot } from '../components/PromoSlot';
 import { useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { useSkyline } from '../theme/skylineHooks';
@@ -115,6 +116,7 @@ export function Search({ navigation, route }: any) {
       {savedOn && !k && saved.length ? <Section title={$t("app.screens.Connect.saved_searches", "Saved searches")}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{saved.map(h => <Chip key={h.q} label={h.q} icon="star" onPress={() => setQ(h.q)} />)}</View>
       </Section> : null}
+      {!k ? <View style={{ marginTop: 12 }}><PromoSlot placement="search" /></View> : null}
       {!k && glowShown() ? <><MoodSearch navigation={navigation} /><ColourSearch navigation={navigation} /></> : null}
       <Mo motionKey="glow.r72_discover_search_clear_query_collapse" trigger={clearN}>{!k && hist.length ? <Section title={$t("app.screens.Connect.recent_searches", "Recent searches")} action="Clear all" onAction={() => clearHist()}>{histErr ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: 8 }]}>{histErr}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{hist.map((h, hi) => <Rise motionKey="glow.recent_searches" index={hi} key={h.q}>{oneOff ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>{/* R72: useLeave('glow.r72_discover_search_recent_remove_swipe') (vl4-r72) when joined */}<Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} /><Pressable onPress={() => { clearHist(h.q); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.Connect.remove_recent", "Remove {q} from recent searches").replace('{q}', h.q)} style={{ padding: 4 }}><Icon name="close" size={14} color={C.inkSoft} /></Pressable></View> : <Chip label={h.q} icon="clock" onPress={() => setQ(h.q)} />}</Rise>)}</View>

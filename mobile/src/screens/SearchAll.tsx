@@ -1,6 +1,7 @@
 // R165 / R169 s10: one search over every category (GET /search/all). Switch features.unifiedSearch (OFF): the screen isn't offered without it.
 // Each category is a section; a result can be reported (POST /speakup with the target the server names). "Private" keeps no history.
 // Marks: the server names a VL_* id per category (vibemarks.json, tab vibeloop6); they are drawn once the shared mark component is in this copy.
+import { PromoSlot } from '../components/PromoSlot';
 import { glowShown } from '../lib/sides';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
@@ -110,6 +111,7 @@ export function SearchAll({ navigation, route }: any) {
         <Chip label={$t(K + 'clear', 'Clear history')} onPress={clearAll} /></Card> : null}
       {!q.trim() && trend.length ? <Card style={sk ? sk.card : { marginBottom: S.md }}><Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + 'trending', 'Trending')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{trend.map(r => <Chip key={'t' + r.q} label={r.q} onPress={() => setQ(r.q)} />)}</View></Card> : null}
+      {!q.trim() && !priv ? <PromoSlot placement="search" /> : null}
       {d && !cats.length ? <Card><Text style={T.body}>{$t(K + 'none', 'Nothing found. Try other words.')}</Text></Card> : null}
       {cats.map(c => <Card key={c} style={sk ? sk.card : { marginBottom: S.md }}>
         <Text style={sk ? sk.title : [T.h3, { marginBottom: 6 }]}>{$t(K + c, TITLES[c] ?? c)}</Text>
