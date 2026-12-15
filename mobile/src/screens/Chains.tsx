@@ -22,6 +22,7 @@ import { mediaUri } from './Studio';
 import { call, online } from '../lib/api';
 import { useFeature } from '../lib/config';
 import { useChat } from '../chat/useChat';
+import { PhoneField, storedPhone } from '../components/PhoneField';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { rtSend, onEvent } from '../lib/realtime';
 import { ago } from '../lib/util';
@@ -65,7 +66,7 @@ const PARTY_MOJI = [7, 42, 118, 203, 311];
 export const WatchParty = withVault('WatchParty', withParams(WatchPartyScreen, ['convId'], 'Watch party'));
 function WatchPartyScreen({ navigation, route }: any) {
   const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
-  const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const hostTools = useFeature('partyHost'); const rajiA = useFeature('raji01'), rajiB = useFeature('rji'); const [sugg, setSugg] = useState<{ postId: string; title: string; why: string }[] | null>(null); const pv = useFeature('partyVoice'); const callsOk = useFeature('calls'); const voiceOn = pv && callsOk; const conv = useChat(x => x.convs.find(v => v.id === convId)); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
+  const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const hostTools = useFeature('partyHost'); const joinOn = useFeature('partyJoin'), inviteOn = useFeature('partyInvite'), rajiOn = useFeature('partyRaji'); const [panel, setPanel] = useState(false); const rajiA = useFeature('raji01'), rajiB = useFeature('rji'); const [sugg, setSugg] = useState<{ postId: string; title: string; why: string }[] | null>(null); const pv = useFeature('partyVoice'); const callsOk = useFeature('calls'); const voiceOn = pv && callsOk; const conv = useChat(x => x.convs.find(v => v.id === convId)); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
   const playerRef = useRef<any>(null); const ins = useSafeAreaInsets();
   useEffect(() => {
     if (!on) return;
@@ -75,6 +76,8 @@ function WatchPartyScreen({ navigation, route }: any) {
       onEvent('party.sync', e => { if (e.convId !== convId) return; setState(e.state); playerRef.current?.apply?.(e.state); }),
       onEvent('party.react', e => e.convId === convId && burst(e.moji)), onEvent('party.end', e => { if (e.convId === convId) { show('The host ended the watch-party'); setTimeout(() => navigation.goBack(), 900); } }),
       onEvent('error', e => String(e.ref ?? '').startsWith('party.') && show(e.message, 'err')),
+      onEvent('party.waiting', e => e.convId === convId && show($t('app.screens.Chains.someone_waiting', 'Someone is asking to join'))), onEvent('party.admitted', e => e.convId === convId && setState(e.state)),
+      onEvent('party.removed', e => { if (e.convId === convId) navigation.goBack(); }),
     ];
     return () => offs.forEach(f => f());
   }, [convId, on]);
@@ -86,12 +89,15 @@ function WatchPartyScreen({ navigation, route }: any) {
       <View style={{ paddingTop: ins.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <IconBtn dark name="back" label={$t("app.screens.Chains.back", "Back")} size={40} onPress={() => navigation.goBack()} />
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }}>{$t("app.screens.Chains.watch_party", "Watch-party")}</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }} numberOfLines={1}>{state?.title ?? 'Starting…'}</Text></View>
+        {rajiOn ? <IconBtn dark name="spark" label={$t('app.screens.Chains.ask_raji', 'Ask RAJI')} size={40} onPress={() => navigation.navigate('RajiAsk')} /> : null}
+        {state && (joinOn || inviteOn) ? <IconBtn dark name="users" label={$t('app.screens.Chains.party_people', 'People and invites')} size={40} onPress={() => setPanel(!panel)} /> : null}
         {voiceOn && conv && !conv.group && conv.members?.[0] ? <IconBtn dark name="mic" label={$t('app.screens.Chains.talk_while_watching', 'Talk while watching')} size={40} onPress={() => navigation.navigate('Call', { peer: conv.members[0], media: 'audio' })} /> : null}
         {hostTools && state?.next?.length ? <Btn small kind="ghost" title={$t('app.screens.Chains.up_next', 'Play next')} onPress={() => rtSend({ type: 'party.start', convId, postId: state.next[0] })} /> : null}
         {hostTools && rajiA && rajiB && state ? <Btn small kind="ghost" title={$t('app.screens.Chains.raji_next', 'RAJI: what next?')} onPress={() => call<any>('GET', `/raji/party/${convId}/suggest`).then(r => { setSugg(r.items); if (!r.items.length) show(r.say); }).catch((e: any) => show(e?.message ?? 'Not now'))} /> : null}
         {state ? <Btn small kind="danger" title={$t("app.screens.Chains.end", "End")} onPress={() => rtSend({ type: 'party.end', convId })} /> : null}
       </View>
       {sugg && sugg.length ? <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 6 }}>{sugg.map(x => <Pressable key={x.postId} accessibilityRole="button" onPress={() => { rtSend({ type: 'party.next', convId, postId: x.postId }); setSugg(v => (v ?? []).filter(y => y.postId !== x.postId)); show($t('app.screens.Chains.raji_added', 'Added to Up next')); }} style={{ backgroundColor: 'rgba(124,92,255,.85)', borderRadius: 14, padding: 10 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{x.title}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12 }}>{x.why}</Text></Pressable>)}</View> : null}
+      {panel && state ? <PartyPanel convId={convId} host={state.host} locked={!!state.locked} join={joinOn} invite={inviteOn} show={show} /> : null}
       <View style={{ flex: 1, justifyContent: 'center' }}>
         {state?.mediaUrl ? <SyncedVideo ref={playerRef} uri={mediaUri(state.mediaUrl)!} initial={state} onUser={sync} /> : <Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.screens.Chains.waiting_for_the_host_to_pick_a_flick", "Waiting for the host to pick a Flick…")}</Text>}
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bursts.map((b, n) => <View key={b.k} style={{ position: 'absolute', right: 24 + (n % 3) * 26, bottom: 60 + n * 40 }}><VibeMoji id={b.moji} size={44} /></View>)}</View>
@@ -163,3 +169,21 @@ const st = liveSheet(() => StyleSheet.create({
   center: { position: 'absolute', top: '32%', left: 24, right: 24, alignItems: 'center' }, text: { color: '#fff', fontSize: 28, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8 },
   bottom: { position: 'absolute', left: 20, right: 20 },
 }));
+
+/** Party people (partyJoin / partyInvite, OFF): the code to share, who is waiting, lock; invite by mobile number. */
+function PartyPanel({ convId, host, locked, join, invite, show }: { convId: string; host: string; locked: boolean; join: boolean; invite: boolean; show: (m: string, k?: any) => void }) {
+  const [code, setCode] = useState(''); const [wait, setWait] = useState<any[]>([]); const [phone, setPhone] = useState(''); const [amHost, setAmHost] = useState(false);
+  const load = () => { if (join) call<any>('GET', `/conv/${convId}/party/waiting`).then(r => { setAmHost(true); setWait(r.waiting ?? []); }).catch(() => setAmHost(false)); };
+  useEffect(() => { const off = onEvent('party.waiting', e => { if (e.convId === convId) load(); }); return () => { off(); }; }, [convId]);
+  useEffect(() => { load(); if (join) call<any>('POST', `/conv/${convId}/party/code`).then(r => setCode(r.code)).catch(() => {}); }, [convId, host]);
+  const admit = (userId: string, yes: boolean) => call('POST', `/conv/${convId}/party/admit`, { userId, yes }).then(load).catch((e: any) => show(e.message, 'err'));
+  const send = () => call('POST', `/conv/${convId}/party/invite`, { phone: storedPhone(phone) }).then(() => { setPhone(''); show($t('app.screens.Chains.invite_sent', 'Invite sent. If this number is on LoopVib and allows invites, they will see it.')); }).catch((e: any) => show(e.message, 'err'));
+  return <Card style={{ marginHorizontal: S.md, marginTop: S.sm }}>
+    {join && amHost && code ? <Row icon="link" title={code} sub={$t('app.screens.Chains.share_code', 'Party code. Share it, or the link loopvib://party/') + code} /> : null}
+    {join && amHost ? wait.map(w => <View key={w.id} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.xs }}><Text style={[T.body, { flex: 1 }]}>{w.name}</Text>
+      <Btn small title={$t('app.screens.Chains.let_in', 'Let in')} onPress={() => admit(w.id, true)} /><Btn small kind="ghost" title={$t('app.screens.Chains.no', 'No')} onPress={() => admit(w.id, false)} /></View>) : null}
+    {join && amHost ? <Btn small kind="ghost" style={{ marginTop: S.sm }} title={locked ? $t('app.screens.Chains.unlock', 'Unlock the party') : $t('app.screens.Chains.lock', 'Lock the party')} onPress={() => call('POST', `/conv/${convId}/party/lock`, { on: !locked }).catch((e: any) => show(e.message, 'err'))} /> : null}
+    {invite ? <View style={{ marginTop: S.sm }}><PhoneField label={$t('app.screens.Chains.invite_number', 'Invite by mobile number')} value={phone} onChange={setPhone} />
+      <Btn small title={$t('app.screens.Chains.send_invite', 'Send invite')} disabled={phone.replace(/\D/g, '').length < 10} onPress={send} style={{ marginTop: S.xs }} /></View> : null}
+  </Card>;
+}

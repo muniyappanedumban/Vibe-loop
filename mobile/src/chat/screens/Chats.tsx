@@ -1073,6 +1073,7 @@ export function ShareToChat({ navigation, route }: any) {
       <CCard style={{ marginBottom: S.md }}><Text style={ct.tiny}>{place ? 'PLACE' : type === 'loop' ? 'PRIVATE DRAFT' : type === 'mood' ? 'MOOD' : type === 'profile' ? 'PROFILE' : type === 'learn' ? 'LEARN ROUTE' : 'POST'}</Text><Text style={[ct.h3, { marginTop: S.xs }]}>{title?.trim() || (type === 'post' ? $t("app.chat.screens.Chats.photo_or_video", "A photo or video") : id)}</Text></CCard>
       <CInput label={$t("app.chat.screens.Chats.add_a_note_optional", "Add a note (optional)")} value={note} onChangeText={setNote} placeholder={type === 'loop' ? 'Be honest — does the hook land?' : 'Thought of you'} />
       {route?.params?.from === 'glow' ? <GlowShareTop shown={shown} id={id} text={title} type={type} note={note} onSent={(t, hush) => { show(hush ? $t('app.chat.screens.Chats.sent_hush', 'Sent. It is in your Hush chat with {name}').replace('{name}', t) : `Sent to ${t}`); setTimeout(() => navigation.goBack(), hush ? 1400 : 700); }} onError={m => show(m, true)} /> : null}
+      {party ? <PartyCodeRow navigation={navigation} /> : null}
       {st.convs.filter(c => shown(c.id) && !c.request && (route?.params?.from !== 'glow' || c.module === 'glow')).map(c => <CRow key={c.id} icon={c.group ? 'friends' : 'chats'} title={c.title} sub={c.group ? 'Group' : c.members[0]?.handle} right={sentTo === c.id ? <Mo motionKey="hush.r72_hush_media_private_share_targets_tick" now><ChatIcon name="check" size={18} color={CC.teal} /></Mo> : undefined} onPress={() => party ? chat.share(c.id, type, id, note || 'Join my watch-party').then(() => navigation.replace('WatchParty', { convId: c.id, postId: id })).catch(e => show(e.message, true)) : (place ? chat.send(c.id, { text: tok.place(place.lat, place.lng, String(title ?? '')) }).then(() => (note.trim() ? chat.send(c.id, { text: note.trim() }) : null)) : chat.share(c.id, type, id, note)).then(() => { setSentTo(c.id); show(`Sent to ${c.title}`); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />)}
     </CScreen>{toast}</View>
   );
@@ -1231,4 +1232,9 @@ function TranslateChat({ convId, locked }: { convId: string; locked: boolean }) 
       right={<CToggle value={!!st?.auto} onChange={v => put(v, v ? target : null)} label={$t('app.chat.screens.Chats.translate_this_chat', 'Translate this chat')} />} />
     {st?.auto ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: 6 }}>{TR_LANGS.map(l => <CChip key={l} label={langName(l)} active={l === target} onPress={() => put(true, l)} />)}</View> : null}
     {err ? <Text style={ct.small}>{err}</Text> : null}</View>;
+}
+/** Party: the way in for somebody with a code or an invite (partyJoin / partyInvite, OFF). */
+function PartyCodeRow({ navigation }: any) {
+  const join = useFeature('partyJoin'), inv = useFeature('partyInvite');
+  return join || inv ? <CRow icon="friends" title={$t('app.chat.screens.Chats.party_code', 'Join a party')} sub={$t('app.chat.screens.Chats.party_code_sub', 'With a code or an invite')} onPress={() => navigation.navigate('PartyJoin')} /> : null;
 }

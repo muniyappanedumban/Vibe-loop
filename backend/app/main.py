@@ -1642,6 +1642,7 @@ from . import call_extras; app.include_router(call_extras.router)  # messages an
 from . import call_summary; app.include_router(call_summary.router)  # the summary of a call: chat, PDF, Word, picture, link (OFF)
 from . import clear_sound; app.include_router(clear_sound.router)  # Clear sound and picture: switches (OFF), the admin's range
 from . import media_player; app.include_router(media_player.router)  # the media player everywhere: switches (OFF), the admin's limits
+from . import party_plus; app.include_router(party_plus.router)  # Party: join by code, invites, waiting room, admin limits (all OFF)
 from . import simple_places; app.include_router(simple_places.router)  # Simple LoopVib: each tool on Home, under Tools, or not listed
 from . import plain_names; app.include_router(plain_names.router)  # one list of plain names for the admin panel, the Ads website and the landing site
 from . import vibemoji_art; app.include_router(vibemoji_art.router)  # V4: pictures for VibeMoji (off)

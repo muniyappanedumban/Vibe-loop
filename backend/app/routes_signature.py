@@ -254,7 +254,8 @@ def user_face(uid: str, u: M.User = Depends(current_user), db: Session = Depends
 PARTY_NS = "party"
 def _party_conv(db: Session, u: M.User, cid: str) -> M.Conv:
     c = db.get(M.Conv, str(cid)[:40])
-    if not c or u.id not in c.members: raise HTTPException(404, "Conversation not found")
+    from .party_plus import may_see
+    if not c or not may_see(db, u, c): raise HTTPException(404, "Conversation not found")      # guests let into a Party see it too
     return c
 
 @router.get("/conv/{cid}/party")
@@ -269,20 +270,24 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     from .realtime import feature, err, publish
     if not feature(db, u, "watchParty"): return err("disabled", "Watch-party is switched off", t)
     c = db.get(M.Conv, str(msg.get("convId", ""))[:40])
-    if not c or u.id not in c.members: return err("not_found", "Conversation not found", t)
-    others = [m for m in c.members if m != u.id]
+    from .party_plus import may_see, members, busy, limits
+    if not c or not may_see(db, u, c): return err("not_found", "Conversation not found", t)
     row = db.get(M.KV, (PARTY_NS, c.id)); now = M.now_ms()
+    others = [m for m in members(db, c, row.value if row else None) if m != u.id]      # the chat and any guests let in
     if t == "party.start":
         if feature(db, u, "partyPlan"):      # admin: Party by plan; free while OFF, or when entitlements.free names watch_party
             from .entitlements import has
             if not has(db, u, "watch_party"): return err("plan", "Watch together comes with a plan", t)
+        if u.id not in c.members and (not row or row.value.get("host") != u.id): return err("forbidden", "Only the host can do that", t)
+        if not (row and now - row.value.get("updatedAt", 0) < 6 * 3_600_000) and busy(db) >= limits(db)["maxParties"]: return err("busy", "Too many parties right now. Try again soon", t)
         pid = str(msg.get("postId", ""))[:40]
         from .routes_feed import viewable_post
         try: p = viewable_post(db, pid, u)
         except HTTPException: return err("not_found", "That Flick isn't available", t)
         if not p.media_url or p.media_kind != "video": return err("rejected", "Watch-parties need a video Drop", t)
         left = [x for x in ((row.value or {}).get("next") or []) if x != p.id] if row else []
-        st = {"next": left, "postId": p.id, "mediaUrl": p.media_url, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "host": u.id, "playing": False, "pos": 0.0, "updatedAt": now, "by": u.id}
+        keep = {k: row.value[k] for k in ("guests", "muted", "locked", "code", "waiting") if row and row.value.get(k)}
+        st = {**keep, "next": left, "postId": p.id, "mediaUrl": p.media_url, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "host": u.id, "playing": False, "pos": 0.0, "updatedAt": now, "by": u.id}
         if row: row.value = st
         else: db.add(M.KV(ns=PARTY_NS, key=c.id, value=st))
         db.commit(); publish_as(publish, others, {"type": "party.start", "convId": c.id, "state": st, "from": user_json(u)}, "from", u); return {"type": "party.state", "convId": c.id, "state": st}
@@ -305,11 +310,14 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         row.value = {**row.value, "playing": bool(msg.get("playing")), "pos": pos, "updatedAt": now, "by": u.id}; db.commit()
         publish(others, {"type": "party.sync", "convId": c.id, "state": row.value}); return None
     if t == "party.react":
+        if u.id in (row.value.get("muted") or []): return err("forbidden", "The host has muted you in this party", t)
         try: moji = int(msg.get("moji"))
         except (TypeError, ValueError): return err("rejected", "Bad reaction", t)
         if not 1 <= moji <= 1000: return err("rejected", "Bad reaction", t)
         publish(others, {"type": "party.react", "convId": c.id, "moji": moji, "userId": u.id, "at": now}); return None
     if t == "party.end":
+        if u.id not in c.members and row.value.get("host") != u.id: return err("forbidden", "Only the host can do that", t)
+        if (code := row.value.get("code")) and (k := db.get(M.KV, ("partycode", code))): db.delete(k)
         db.delete(row); db.commit(); publish(others, {"type": "party.end", "convId": c.id}); return None
     return err("unknown", f"Unknown frame type {t}", t)
 

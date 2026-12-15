@@ -438,3 +438,5 @@ import { PetPlan } from '../PetPlan';      // Pets, part 2: care list, weight, h
 Object.assign(ADDON_SCREENS, { PetPlan });
 import { BizApiPeople } from '../../chat/screens/BizApiPeople';
 Object.assign(ADDON_SCREENS, { BizApiPeople });      // Business API: businesses that can message me (bizApiPeople, OFF)
+import { PartyJoin } from '../PartyJoin';      // Party: join by code, invites, who can invite me (party_plus.py, OFF)
+Object.assign(ADDON_SCREENS, { PartyJoin });

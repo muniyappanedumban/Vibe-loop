@@ -1,0 +1,233 @@
+"""Party (owner approved the preview, 15 Dec): today's watch-party in a Hush chat, extended. Every part is OFF; `watchParty` stays the main switch.
+  partyJoin    a code, link or QR; asking to join waits for the host, who lets in, removes, mutes or locks
+  partyInvite  invite a contact or a mobile number. A number reaches only an existing account that allows it, which must accept;
+               the answer is always "sent", so nobody learns who owns a number
+  partyRaji    RAJI on the party page (the app opens RajiAsk; no model words anywhere)
+People choose who may invite them (everyone, contacts, nobody). The admin sets the most people in one party and the most parties at once.
+  POST /conv/{cid}/party/code · POST /party/join {code} · GET /conv/{cid}/party/waiting · POST /conv/{cid}/party/{admit|remove|mute|lock}
+  POST /conv/{cid}/party/invite {userId | phone} · GET /me/party/invites · POST /me/party/invites/{cid} {yes}
+  GET/PUT /me/party/prefs · GET/PUT /admin/party/limits"""
+import secrets
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from . import models as M
+from .cache import cache
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .perms import perm
+from .ratelimit import write_limit
+from .security import audit, current_user
+
+router = APIRouter(tags=["party"])
+PARTS = ("partyJoin", "partyInvite", "partyRaji")
+for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop7", "normal", ["watchParty"])
+NS, CODES, INV, PREFS, LIM, CACHE_KEY = "party", "partycode", "partyinv", "partypref", "partylim", "party:limits"
+LIVE_MS = 6 * 3_600_000
+ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"      # no 0/O or 1/I
+
+
+class Limits(BaseModel):
+    maxPeople: int = Field(default=8, ge=2, le=50)
+    maxParties: int = Field(default=2000, ge=1, le=1_000_000)
+
+class LimitsIn(BaseModel):
+    limits: Limits; was: Limits; reason: str = Field(min_length=5, max_length=300)
+
+def limits(db: Session) -> dict:
+    def read():
+        r = db.get(M.KV, (LIM, "limits")); return Limits(**((r.value if r else None) or {})).model_dump()
+    return cache.get_or_set(CACHE_KEY, 30, read)
+
+
+def on(db: Session, u: M.User, key: str) -> bool:
+    from .realtime import feature
+    return feature(db, u, "watchParty") is True and feature(db, u, key) is True
+
+def need(db: Session, u: M.User, key: str):
+    if not on(db, u, key): raise HTTPException(404, "Not found")
+
+def live(db: Session, cid: str) -> M.KV | None:
+    r = db.get(M.KV, (NS, str(cid)[:40]))
+    return r if r and r.value and M.now_ms() - r.value.get("updatedAt", 0) < LIVE_MS else None
+
+def members(db: Session, c: M.Conv, st: dict | None) -> list[str]:
+    """Everyone in the party: the chat's members and the guests let in."""
+    return list(dict.fromkeys([*c.members, *((st or {}).get("guests") or [])]))
+
+def may_see(db: Session, u: M.User, c: M.Conv) -> bool:
+    r = live(db, c.id); return u.id in c.members or (bool(r) and u.id in (r.value.get("guests") or []))
+
+def busy(db: Session) -> int:
+    """Parties going now (for the admin's most-at-once)."""
+    return db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == NS, M.KV.value["updatedAt"].as_float() > M.now_ms() - LIVE_MS)) or 0
+
+def full(db: Session, c: M.Conv, st: dict) -> bool:
+    return len(members(db, c, st)) >= limits(db)["maxPeople"]
+
+
+def _host(db: Session, u: M.User, cid: str) -> tuple[M.Conv, M.KV]:
+    c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
+    if not c or not r: raise HTTPException(404, "No watch-party in this chat")
+    if r.value.get("host") != u.id: raise HTTPException(403, "Only the host can do that")
+    return c, r
+
+def _set(db: Session, r: M.KV, **kv) -> dict:
+    r.value = {**r.value, **kv, "updatedAt": M.now_ms()}; db.commit(); return r.value
+
+def _tell(db: Session, c: M.Conv, st: dict, evt: dict, also: list[str] = ()):
+    from .realtime import publish
+    publish(list(dict.fromkeys([*members(db, c, st), *also])), evt)
+
+
+@router.post("/conv/{cid}/party/code")
+def make_code(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyJoin"); c, r = _host(db, u, cid)
+    code = r.value.get("code")
+    if not code:
+        code = "".join(secrets.choice(ALPHABET) for _ in range(7))
+        db.add(M.KV(ns=CODES, key=code, value={"conv": c.id})); _set(db, r, code=code)
+    return {"code": code, "link": f"loopvib://party/{code}"}
+
+class JoinIn(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+
+@router.post("/party/join")
+def join(b: JoinIn, u: M.User = Depends(write_limit("party_join")), db: Session = Depends(get_db)):
+    need(db, u, "partyJoin")
+    from .v2common import blocked_between
+    k = db.get(M.KV, (CODES, b.code.strip().upper().replace("-", "")[:12]))
+    c = db.get(M.Conv, (k.value or {}).get("conv", "")) if k else None; r = live(db, c.id) if c else None
+    if not c or not r or blocked_between(db, u.id, r.value.get("host", "")): raise HTTPException(404, "That party code isn't valid any more")
+    if u.id in members(db, c, r.value): return {"state": "in", "convId": c.id}
+    if r.value.get("locked"): raise HTTPException(403, "The host has locked this party")
+    if full(db, c, r.value): raise HTTPException(409, "This party is full")
+    wait = [x for x in (r.value.get("waiting") or []) if x != u.id][-49:] + [u.id]
+    st = _set(db, r, waiting=wait)
+    from .realtime import publish
+    publish([st["host"]], {"type": "party.waiting", "convId": c.id, "count": len(wait)})
+    return {"state": "waiting", "convId": c.id}
+
+@router.get("/conv/{cid}/party/waiting")
+def waiting(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyJoin"); c, r = _host(db, u, cid)
+    from .v2common import user_json
+    ppl = [db.get(M.User, x) for x in (r.value.get("waiting") or [])]
+    return {"waiting": [user_json(p) for p in ppl if p and not p.suspended], "guests": r.value.get("guests") or [], "muted": r.value.get("muted") or [], "locked": bool(r.value.get("locked"))}
+
+class WhoIn(BaseModel):
+    userId: str = Field(max_length=40); yes: bool = True
+
+@router.post("/conv/{cid}/party/admit")
+def admit(cid: str, b: WhoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyJoin"); c, r = _host(db, u, cid)
+    wait = [x for x in (r.value.get("waiting") or []) if x != b.userId]
+    if b.yes and b.userId in (r.value.get("waiting") or []):
+        if full(db, c, r.value): raise HTTPException(409, "This party is full")
+        st = _set(db, r, waiting=wait, guests=[*(r.value.get("guests") or []), b.userId])
+        _tell(db, c, st, {"type": "party.admitted", "convId": c.id, "userId": b.userId, "state": st})
+    else: st = _set(db, r, waiting=wait)
+    return {"ok": True}
+
+@router.post("/conv/{cid}/party/remove")
+def remove(cid: str, b: WhoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyJoin"); c, r = _host(db, u, cid)
+    if b.userId in c.members: raise HTTPException(400, "People in the chat leave the party themselves")
+    st = _set(db, r, guests=[x for x in (r.value.get("guests") or []) if x != b.userId])
+    _tell(db, c, st, {"type": "party.removed", "convId": c.id, "userId": b.userId}, [b.userId]); return {"ok": True}
+
+@router.post("/conv/{cid}/party/mute")
+def mute(cid: str, b: WhoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyJoin"); c, r = _host(db, u, cid)
+    m = [x for x in (r.value.get("muted") or []) if x != b.userId] + ([b.userId] if b.yes else [])
+    st = _set(db, r, muted=m); _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": st}); return {"ok": True}
+
+class LockIn(BaseModel):
+    on: bool
+
+@router.post("/conv/{cid}/party/lock")
+def lock(cid: str, b: LockIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyJoin"); c, r = _host(db, u, cid)
+    st = _set(db, r, locked=b.on); _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": st}); return {"ok": True}
+
+
+# ---------- invites ----------
+class InviteIn(BaseModel):
+    userId: str | None = Field(default=None, max_length=40); phone: str | None = Field(default=None, max_length=20)
+
+def pref(db: Session, uid: str) -> str:
+    r = db.get(M.KV, (PREFS, uid)); return ((r.value if r else None) or {}).get("invite", "contacts")
+
+@router.post("/conv/{cid}/party/invite")
+def invite(cid: str, b: InviteIn, u: M.User = Depends(write_limit("party_invite")), db: Session = Depends(get_db)):
+    """Always {"sent": true}: whether a number belongs to anybody is never told."""
+    need(db, u, "partyInvite")
+    c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
+    if not c or not r or not may_see(db, u, c): raise HTTPException(404, "No watch-party in this chat")
+    from .v2common import are_friends, blocked_between
+    t = db.get(M.User, b.userId) if b.userId else None
+    if not t and b.phone:
+        from .pii import phone_is
+        t = db.scalars(select(M.User).where(phone_is(db, b.phone))).first()
+    ok = t and t.id != u.id and not t.suspended and not blocked_between(db, u.id, t.id) and t.id not in members(db, c, r.value) \
+        and (p := pref(db, t.id)) != "nobody" and (p == "everyone" or are_friends(db, u.id, t.id))
+    if ok:
+        from .kvutil import kv_lock
+        row = kv_lock(db, INV, t.id, {}); inv = {k: v for k, v in (row.value or {}).items() if M.now_ms() - v.get("at", 0) < LIVE_MS}
+        inv[c.id] = {"from": u.id, "title": r.value.get("title", ""), "at": M.now_ms()}; row.value = dict(list(inv.items())[-20:]); db.commit()
+        from .realtime import publish
+        publish([t.id], {"type": "party.invite", "convId": c.id})
+    return {"sent": True}
+
+@router.get("/me/party/invites")
+def my_invites(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if not on(db, u, "partyInvite"): return {"invites": []}
+    from .v2common import user_json
+    r = db.get(M.KV, (INV, u.id)); out = []
+    for cid, v in ((r.value if r else None) or {}).items():
+        f = db.get(M.User, v.get("from", ""))
+        if f and live(db, cid) and M.now_ms() - v.get("at", 0) < LIVE_MS: out.append({"convId": cid, "title": v.get("title", ""), "from": user_json(f)})
+    return {"invites": out}
+
+class AnswerIn(BaseModel):
+    yes: bool
+
+@router.post("/me/party/invites/{cid}")
+def answer(cid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u, "partyInvite")
+    from .kvutil import kv_lock
+    row = kv_lock(db, INV, u.id, {}); inv = dict(row.value or {}); got = inv.pop(str(cid)[:40], None); row.value = inv; db.commit()
+    if not got or not b.yes: return {"ok": True}
+    c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
+    if not c or not r: raise HTTPException(404, "This party has ended")
+    if full(db, c, r.value): raise HTTPException(409, "This party is full")
+    st = _set(db, r, guests=list(dict.fromkeys([*(r.value.get("guests") or []), u.id])))
+    _tell(db, c, st, {"type": "party.admitted", "convId": c.id, "userId": u.id, "state": st}); return {"ok": True, "convId": c.id}
+
+class PrefIn(BaseModel):
+    invite: Literal["everyone", "contacts", "nobody"]
+
+@router.get("/me/party/prefs")
+def get_pref(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return {"invite": pref(db, u.id)}
+
+@router.put("/me/party/prefs")
+def put_pref(b: PrefIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    kv_lock(db, PREFS, u.id, {}).value = {"invite": b.invite}; db.commit(); return {"invite": b.invite}
+
+
+@router.get("/admin/party/limits")
+def get_limits(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)): return {"limits": limits(db)}
+
+@router.put("/admin/party/limits")
+def put_limits(b: LimitsIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    r = kv_lock(db, LIM, "limits", {}); now, new = Limits(**(r.value or {})).model_dump(), b.limits.model_dump()
+    if now != b.was.model_dump(): db.rollback(); raise HTTPException(409, "Somebody changed this since. Load the page again")
+    diff = [k for k in new if new[k] != now[k]]
+    if not diff: db.rollback(); return {"limits": now}
+    r.value = new; audit(db, a.handle, "party.limits", f"({b.reason}): " + "; ".join(f"{k}: {now[k]} → {new[k]}" for k in diff)); db.commit(); cache.delete(CACHE_KEY)
+    return {"limits": new}

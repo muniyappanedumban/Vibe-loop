@@ -389,9 +389,9 @@
     "line": "People can hold a photo and drag it to a new place before sending or posting; the first one is the cover."
   },
   "adViewRules": {
-"name": "Ad view limits",
-"line": "Staff set how often one person sees an ad: once, per week, for good, and a pause after closing it. Staff see real counts."
-},
+    "name": "Ad view limits",
+    "line": "Staff set how often one person sees an ad: once, per week, for good, and a pause after closing it. Staff see real counts."
+  },
   "bizApi": {
     "name": "Business Messaging API",
     "line": "Checked businesses get keys so their own systems can message customers who said yes or wrote first. Keys are shown once."
@@ -2722,5 +2722,17 @@
   "financeStatements": {
     "name": "Profit and loss, and balance sheet",
     "line": "Finance staff see profit and loss for any dates and the balance sheet on any day, from the books, and can download them as CSV."
+  },
+  "partyJoin": {
+    "name": "Join a party by code",
+    "line": "A party code, link or QR lets people ask to join; the host lets them in, removes, mutes or locks the party."
+  },
+  "partyInvite": {
+    "name": "Invite to a party",
+    "line": "Invite a contact or a mobile number. Only existing accounts that allow it get it, and they must accept."
+  },
+  "partyRaji": {
+    "name": "RAJI in a party",
+    "line": "A RAJI button on the party page to ask about the video, sum up the chat, or get help."
   }
 }

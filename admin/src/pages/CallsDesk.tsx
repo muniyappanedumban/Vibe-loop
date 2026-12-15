@@ -6,6 +6,7 @@ import { GroupCallsNow } from './SmallCards';
 import { RoomThemes } from './RoomThemes';
 import { ClearSound } from './ClearSound';
 import { MediaPlayerCard } from './MediaPlayer';
+import { PartyCard } from './PartyCard';
 import { was } from '../settingsTag';
 import { CallEmojiCard } from './CallEmojiCard';
 import { CallSummaryCard } from './CallSummaryCard';
@@ -32,5 +33,5 @@ export function CallsDesk() {
       {CALLS.map(([k, n]) => <tr key={k}><td>{n}</td>{[...SCOPES, ...plans].map(([s, l]) => <td key={s}><select aria-label={`${l}: ${n}`} disabled={busy} value={choiceOf(ls[s], k)} onChange={e => set(s, k, e.target.value as Choice)}>
         <option value="same">No rule</option><option value="on">On</option><option value="off">Off</option></select></td>)}</tr>)}</tbody></table></div> : <p className="muted">Loading…</p>}
     <p className="muted small">To give or stop one part for one person, use <a className="link" href="#/accessdesk">Access &amp; Credits</a>.</p>
-  </Card><CallEmojiCard /><CallSummaryCard /><RoomThemes /><ClearSound /><MediaPlayerCard /></div>;
+  </Card><CallEmojiCard /><CallSummaryCard /><RoomThemes /><ClearSound /><MediaPlayerCard /><PartyCard /></div>;
 }
