@@ -547,6 +547,13 @@ def not_found(req: Request):
 
 
 # ---------------------------------------------------------------- machine files
+@router.get("/apps.json")
+def apps_json():
+    """For the marketing site (landing) footer: LoopVib's store links and the sister apps staff set in App Family. Empty while off."""
+    f = family_site()
+    return JSONResponse({"play": f.get("play", ""), "ios": f.get("ios", ""), "apps": f.get("apps", [])}, headers={"Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*"})
+
+
 @router.get("/robots.txt", response_class=PlainTextResponse)
 def robots(req: Request):
     c = cfg(req)

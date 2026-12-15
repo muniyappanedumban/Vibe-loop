@@ -130,6 +130,8 @@ def test_store_links_and_other_apps_come_from_app_family_admin(client):
     put(True)
     h = client.get("/_site/").text
     assert "More from us" in h and "https://ads.example.in" in h
+    j = client.get("/_site/apps.json").json()
+    assert j["play"] == play and j["ios"] == ios and [a["name"] for a in j["apps"]] == ["Sample Ads"]
     r = client.get("/_site/qr/abcdefghijkl", headers={"user-agent": "Mozilla/5.0 (Linux; Android 14)"})
     assert "intent://qr/abcdefghijkl#Intent;scheme=loopvib;package=app.vibeloop.mobile;S.browser_fallback_url=" in r.text and ios in r.text
     assert "loopvib://qr/abcdefghijkl" in client.get("/_site/qr/abcdefghijkl", headers={"user-agent": "iPhone"}).text

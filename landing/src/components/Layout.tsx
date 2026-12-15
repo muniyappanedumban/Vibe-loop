@@ -157,7 +157,21 @@ const FOOT = [
   { h: 'Legal', links: [['/privacy', 'Privacy'], ['/terms', 'Terms'], ['/refund', 'Refunds & cancellation'], ['/shipping', 'Shipping & delivery'], ['/cookies', 'Cookies'], ['/delete-account', 'Delete your account'], ['/child-safety', 'Child safety standards'], ['/contact', 'Contact']] },
 ];
 
+type Fam = { play: string; ios: string; apps: { name: string; url: string }[] };
+/** Owner 15 Dec: the store links and sister apps staff set in admin (App Family). Nothing from the server: the fixed list stays. */
+function useFamily(): Fam | null {
+  const [fam, setFam] = useState<Fam | null>(null);
+  useEffect(() => {
+    if (!config.apiBaseUrl) return;
+    fetch(`${config.apiBaseUrl}/_site/apps.json`).then(r => (r.ok ? r.json() : null)).then((j: Fam | null) => {
+      if (j && (j.apps?.length || j.play || j.ios)) setFam({ play: j.play || '', ios: j.ios || '', apps: (j.apps || []).filter(a => a.url?.startsWith('https://')) });
+    }).catch(() => {});
+  }, []);
+  return fam;
+}
+
 function Footer({ look }: { look: SiteLook | null }) {
+  const fam = useFamily();
   return (
     <footer className="site-footer">
       <div className="container">
@@ -166,10 +180,10 @@ function Footer({ look }: { look: SiteLook | null }) {
             <Brand compact />
             <p>LoopVib is crafted in Dharmapuri, Tamil Nadu. Share in Glow, talk privately in Hush, and find your people in local groups.</p>
           </div>
-          {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
+          {FOOT.filter(col => !(col.h === 'Our other apps' && sectionOff(look, 'otherApps'))).map(col => col.h === 'Our other apps' && fam ? { ...col, links: [...fam.apps.map(a => [a.url, a.name] as [string, string]), ...(fam.play ? [[fam.play, 'Get LoopVib on Google Play'] as [string, string]] : []), ...(fam.ios ? [[fam.ios, 'Get LoopVib on the App Store'] as [string, string]] : []), ['/products', 'All our apps']] } : col).map(col => ({ ...col, links: [...col.links, ...(col.h === 'For you' && look?.enterprise ? [['/enterprise', 'Enterprise']] : [])].filter(([to]) => shows(look)(to)) })).filter(col => col.links.length).map(col => (
             <nav key={col.h} aria-label={col.h}>
               <h2>{col.h}</h2>
-              <ul>{col.links.map(([to, label]) => <li key={to}><Link to={to}>{label}</Link></li>)}</ul>
+              <ul>{col.links.map(([to, label]) => <li key={to}>{to.startsWith('https://') ? <a href={to} rel="noopener">{label}</a> : <Link to={to}>{label}</Link>}</li>)}</ul>
             </nav>
           ))}
         </div>
