@@ -10861,5 +10861,10 @@
   "app.screens.SignIn.qr_type_code": "Your phone shows 6 numbers. Type them here.",
   "app.screens.SignIn.qr_code_label": "Code from your phone",
   "app.screens.SignIn.qr_checking": "Checking…",
-  "app.screens.SignIn.qr_sign_in": "Sign in"
+  "app.screens.SignIn.qr_sign_in": "Sign in",
+  "app.chat.screens.HushSettings.marks": "Message status marks",
+  "app.chat.screens.HushSettings.marks_sub": "How you see sent, delivered and seen on your messages.",
+  "app.chat.StatusMark.seen": "Seen",
+  "app.chat.StatusMark.delivered": "Delivered",
+  "app.chat.StatusMark.sent": "Sent"
 }

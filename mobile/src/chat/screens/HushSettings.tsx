@@ -1,4 +1,5 @@
 import { saveText } from '../../lib/savePng';
+import { allowedMarks, markStyle } from '../../lib/statusMarks';
 import { EmptyArt } from '../../components/EmptyArt';
 import { useSimple } from '../../lib/simple';
 import { SettingsSimple } from '../../screens/SettingsSimple';
@@ -89,6 +90,7 @@ const mb = (b: number) => (b > 1e9 ? `${(b / 1e9).toFixed(2)} GB` : `${(b / 1e6)
 
 // ---------------- hub ----------------
 import { SettingsFinder, SettingsSearchToggle } from '../../screens/SettingsFinder';
+const MARK_NAME: Record<string, string> = { ticks: 'Ticks', rings: 'Rings', face: 'Their face', words: 'Words' };
 export function HushSettings({ navigation, route }: any) {
   const simple = useSimple() && route?.params?.full !== true;   // Simple LoopVib: the same 8 groups as Glow; "All settings" opens this page in full
   const on = useFeature('hushSettings'); const sess = useSession(); const p = useChat(s => s.profile); const { st } = useHush();
@@ -298,6 +300,7 @@ export function HushChats({ navigation }: any) {
   const { st, err, patch, toast, show, reload } = useHush(); const fFade = useFeature('fadeChat'); const fExport = useFeature('chatExport');
   const smartAdmin = useConfig(x => (x.cfg.features as any).smartFolders === true); const smartUser = useChatPrefs(x => x.smartFolders);   // audit-A H11
   const scriptAdmin = useConfig(x => (x.cfg.features as any).indicTyping === true); const script = useChatPrefs(x => x.typingScript);   // R162 (OFF): typing help for more scripts
+  const featsHere = useConfig(x => x.cfg.features as any); const marksOk = allowedMarks(featsHere);   // owner 15 Dec: round status marks (msgMarks, OFF)
   const tapAdmin = useConfig(x => (x.cfg.features as any).chatDoubleTap === true); const pullAdmin = useConfig(x => (x.cfg.features as any).chatPullReply === true);   // owner, 15 Dec
   const suggestAdmin = useConfig(x => (x.cfg.features as any).smartReplyChoice === true); const suggestUser = useChatPrefs(x => x.suggest);   // curated 089
   // how much this phone keeps for offline reading, before you clear it
@@ -332,6 +335,9 @@ export function HushChats({ navigation }: any) {
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}><CChip label={$t("app.chat.screens.HushSettings.typing_help_off", "Off")} active={!script} onPress={() => useChatPrefs.getState().setTypingScript(null)} />
             {SCRIPTS.map(k => <CChip key={k} label={SCRIPT_NAMES[k]} active={script === k} onPress={() => useChatPrefs.getState().setTypingScript(k)} />)}</View></View> : null}
         {suggestAdmin ? <CRow icon="spark" title={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} sub={$t("app.chat.screens.HushSettings.suggested_replies_sub", "Made on this phone. A tap fills the message box; you send it.")} right={<CToggle value={suggestUser !== false} onChange={v => useChatPrefs.getState().setSuggest(v)} label={$t("app.chat.screens.HushSettings.suggested_replies", "Suggested replies")} />} /> : null}
+        {marksOk.length ? <View style={{ paddingVertical: 10 }}><Text style={{ fontWeight: '700', fontSize: 15, color: CC.ink }}>{$t("app.chat.screens.HushSettings.marks", "Message status marks")}</Text>
+          <Text style={[ct.small, { marginTop: 2, marginBottom: 8 }]}>{$t("app.chat.screens.HushSettings.marks_sub", "How you see sent, delivered and seen on your messages.")}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{(['ticks', ...marksOk] as const).map(k => <CChip key={k} label={MARK_NAME[k]} active={markStyle(featsHere, s.marks) === k} onPress={() => patch({ marks: k } as any)} />)}</View></View> : null}
         <CRow icon="send" title={$t("app.chat.screens.HushSettings.enter_to_send", "Enter to send")} sub={$t("app.chat.screens.HushSettings.return_key_sends_instead_of_new_line", "Return key sends instead of new line")} right={<CToggle value={s.enterToSend} onChange={v => patch({ enterToSend: v })} label={$t("app.chat.screens.HushSettings.enter_to_send", "Enter to send")} />} />
         {tapAdmin ? <CRow icon="heart" title={$t("app.chat.screens.HushSettings.double_tap", "Double tap to react")} sub={$t("app.chat.screens.HushSettings.double_tap_sub", "Two taps on a message send a heart")} right={<CToggle value={s.doubleTap !== false} onChange={v => patch({ doubleTap: v })} label={$t("app.chat.screens.HushSettings.double_tap", "Double tap to react")} />} /> : null}
         {pullAdmin ? <CRow icon="reply" title={$t("app.chat.screens.HushSettings.pull_reply", "Pull to reply")} sub={$t("app.chat.screens.HushSettings.pull_reply_sub", "Pull a message or a Glow comment to the right")} right={<CToggle value={s.pullReply !== false} onChange={v => patch({ pullReply: v })} label={$t("app.chat.screens.HushSettings.pull_reply", "Pull to reply")} />} /> : null}
