@@ -112,6 +112,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
     if status == "processed" and o:
         from . import ledger; ledger.record_refund(db, o, r.id, r.amount)  # reverse creator + platform shares proportionally
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund processed", body=f"₹{r.amount / 100:g} is on its way back to you.", route="Payments"))
+        from .pay_notices import tell; tell(db, o, "refund", r.amount, f"{r.id}:refund")
         if o.status == "chargeback":
             from .pay_orders import alert
             alert(db, o, "a refund completed on an order that was already charged back; the money may have gone back twice")
@@ -119,6 +120,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
             o.status = "refunded"
             if (case := _RR.open_case(db, o)): _RR.close(db, case, r, by)   # refunds the server makes itself end here too
             if o.kind == "subscription":
+                from .plan_now import money_back; money_back(db, o, by)
                 for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")):
                     from .routes_subs import event
                     s.status = "cancelled"; event(db, s, "cancelled", "payment refunded", by)
@@ -348,7 +350,7 @@ class SettlementRow(BaseModel):
     amount: int = Field(ge=0)  # minor units actually settled for this order (before provider fees)
 
 class SettlementIn(BaseModel):
-    provider: Literal["razorpay", "cashfree"]
+    provider: Literal["razorpay", "cashfree", "phonepe", "paytm", "payu"]
     rows: list[SettlementRow] = Field(max_length=20000)
     fromMs: int | None = None  # with toMs: our paid orders in this window must appear in the file
     toMs: int | None = None

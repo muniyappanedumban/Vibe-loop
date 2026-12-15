@@ -371,13 +371,14 @@ def gst_report_csv(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$")
                    a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     s, e = _period(frm, to)
     buf = io.StringIO(); w = csv.writer(buf)
-    w.writerow(["date", "invoice_no", "source", "sac", "ref", "party", "buyer_gstin", "place_of_supply", "gross", "taxable", "rate_pct", "cgst", "sgst", "igst", "test_mode"])
+    w.writerow(["date", "invoice_no", "source", "sac", "ref", "party", "buyer_gstin", "place_of_supply", "gross", "taxable", "rate_pct", "cgst", "sgst", "igst", "test_mode", "doc_type"])
     import datetime as dt
     from .gst_series import number_for
+    from .tax_rules import sac_for      # only a code finance typed, never a guess
     for x in gst.report(db, s, e, includeTest)["rows"]:
         w.writerow([dt.datetime.fromtimestamp((x.at + IST_MS) / 1000, dt.timezone.utc).strftime("%Y-%m-%d"), csv_safe(number_for(db, x.ref) or ""), csv_safe(x.source),
-                    SAC.get(x.source, ""), *(csv_safe(v) for v in (x.ref, x.party_id or "", x.buyer_gstin or "", x.place_of_supply)), *(f"{v / 100:.2f}" for v in (x.gross, x.taxable)), f"{x.rate_bps / 100:g}",
-                    *(f"{v / 100:.2f}" for v in (x.cgst, x.sgst, x.igst)), "yes" if x.test_mode else "no"])
+                    SAC.get(x.source) or sac_for(db, x.source) or "", *(csv_safe(v) for v in (x.ref, x.party_id or "", x.buyer_gstin or "", x.place_of_supply)), *(f"{v / 100:.2f}" for v in (x.gross, x.taxable)), f"{x.rate_bps / 100:g}",
+                    *(f"{v / 100:.2f}" for v in (x.cgst, x.sgst, x.igst)), "yes" if x.test_mode else "no", "credit note" if x.gross < 0 else "debit note" if x.source == "debit" else "invoice"])
     audit(db, a.handle, "gst.export", f"{frm}..{to}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="gst-{frm}-{to}.csv"'})
 
@@ -396,8 +397,8 @@ def gstr1(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), a: M.User = Depends
     day = lambda x: dt.datetime.fromtimestamp((x.at + IST_MS) / 1000, dt.timezone.utc).strftime("%d-%m-%Y")      # noqa: E731
     doc = lambda x: {"ref": x.ref, "date": day(x), "gstin": x.buyer_gstin, "placeOfSupply": x.place_of_supply, "ratePct": x.rate_bps / 100, "value": x.gross,
                      "taxable": x.taxable, "igst": x.igst, "cgst": x.cgst, "sgst": x.sgst}
-    b2b = [doc(x) for x in rows if x.buyer_gstin and x.gross >= 0]
-    cdnr = [{**{k: (abs(v) if k in ("value", "taxable", "igst", "cgst", "sgst") else v) for k, v in doc(x).items()}, "noteType": "C"} for x in rows if x.buyer_gstin and x.gross < 0]
+    b2b = [doc(x) for x in rows if x.buyer_gstin and x.gross >= 0 and x.source != "debit"]
+    cdnr = [{**{k: (abs(v) if k in ("value", "taxable", "igst", "cgst", "sgst") else v) for k, v in doc(x).items()}, "noteType": "D" if x.source == "debit" else "C"} for x in rows if x.buyer_gstin and (x.gross < 0 or x.source == "debit")]
     b2cl_limit = money_limits.get(db, "b2clLimit")   # paise, ₹1 lakh by default (GSTR-1 B2CL from Aug 2024)
     large = lambda x: not x.buyer_gstin and x.igst and x.gross > b2cl_limit      # noqa: E731  inter-state (IGST) and above the limit
     b2cl = [doc(x) for x in rows if large(x)]

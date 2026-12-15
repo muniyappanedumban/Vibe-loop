@@ -130,7 +130,7 @@ def meta_json(db: Session, m: M.ChatMsg, me: M.User, flags: tuple[bool, bool] | 
     fwd_on, edit_on = flags if flags is not None else _meta_flags(db, me)
     x = m.meta or {}; n = x.get("fwd") or 0
     from .social_extras import kept_json
-    return {**kept_json(m, me.id), **({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") not in (None, "order", "delivery") else {}), **({"selfie": True} if x.get("selfie") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
+    return {**kept_json(m, me.id), **({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") not in (None, "order", "delivery") else {}), **({"selfie": True} if x.get("selfie") else {}), **({"round": True} if x.get("round") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
 
 
 def _meta_flags(db: Session, me: M.User) -> tuple[bool, bool]:
@@ -631,6 +631,7 @@ class MsgIn(BaseModel):
     encFiles: list[str] = Field(default=[], max_length=10)      # features.e2eeMedia: the encrypted photos/videos whose keys are inside enc
     replyTo: str | None = Field(default=None, max_length=40); poll: PollIn | None = None; viewOnce: bool = False; sendAt: int | None = None
     noForward: bool = False   # roadmap M52 share permission (features.fileSharePermission, OFF): the sender asks that this file isn't forwarded
+    round: bool = False       # round video message (features.roundVideo, OFF): this video is shown in a circle and plays in the chat
     selfie: bool = False      # L1284 Reaction Selfie (features.reactionSelfie, OFF): this photo reply is a selfie reacting to replyTo
     # HGV2-17 Peekvault: a view-once text can allow 1 or 3 opens per person and/or close after a time window
     viewLimit: Literal[1, 3] = 1; viewForSec: int | None = Field(default=None, ge=60, le=7 * 86400)
@@ -768,6 +769,14 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
         if enc: raise HTTPException(400, "Selfie reactions aren't in sealed chats yet")      # the mark would sit beside the ciphertext in the clear (bg vibeloop2): a later version puts it inside the seal
         if not (att and str(att.get("mime") or "").startswith("image/")): raise HTTPException(400, "A selfie reaction is one photo")
         extra_kw["meta"] = {**(extra_kw.get("meta") or {}), "selfie": True}
+    if b.round:
+        from .feature_center import may
+        if feature(db, u, "roundVideo") is not True or not may(db, u, "roundVideo"): raise HTTPException(403, "Round video messages aren't available")
+        if enc: raise HTTPException(400, "Round video messages aren't in sealed chats yet")
+        if kind != "file" or not (att and str(att.get("mime") or "").startswith("video/")): raise HTTPException(400, "A round video message is one video")
+        from .user_app import limit as _lim
+        if (att.get("durationSec") or 0) > (mx := _lim(db, "limits.roundVideoMaxSec", 60, 5, 120, user=u)) + 0.5: raise HTTPException(400, f"Round video messages are at most {mx} seconds")
+        extra_kw["meta"] = {**(extra_kw.get("meta") or {}), "round": True}
     if b.noForward:      # M52: only for a file, only with the switch; kept with the message's other marks
         from .realtime import feature
         if feature(db, u, "fileSharePermission") is not True: raise HTTPException(403, "Share permission isn't available")

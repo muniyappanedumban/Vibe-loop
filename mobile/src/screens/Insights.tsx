@@ -9,6 +9,7 @@ import { CollapsibleSection } from '../components/Collapsible';
 // vibeloop3 feature screens: Wellbeing, Blink archive + highlights, Creator insights, Privacy dashboard, Copyright.
 // All talk to the server (signed in only); offline they show a short explanation instead of fake data.
 import { TravelKept } from './Travel';
+import { TrialsRow } from './TrialVideos';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Image } from 'react-native';
 import { mediaUri } from './Studio';
@@ -186,6 +187,7 @@ export function CreatorInsights() {
   return (
     <Screen>
       <Header title={$t("app.screens.Insights.creator_insights", "Creator insights")} sub={$t("app.screens.Insights.how_your_glow_posts_are_doing", "How your Glow posts are doing")} />
+      <TrialsRow />
       <View style={st2.chips}>{WINDOWS.map(w => <Chip key={w} label={`${w} days`} active={days === w} onPress={() => setDays(w)} />)}</View>
       {a.err ? <Empty text={a.err} /> : !d ? <Empty text="Loading…" /> : (<>
         <Card style={{ marginTop: S.md }}>

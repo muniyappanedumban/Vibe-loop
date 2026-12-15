@@ -8,7 +8,7 @@ import { KIT } from '../App';
 
 type PlaceRate = { id: string; name: string; states: string[]; districts?: string[]; pins?: string[]; cpmRate: number };
 type Fee = { id: string; name: string; bps: number; places?: { states?: string[]; districts?: string[]; pins?: string[] } };
-type Series = { enabled: boolean; invoicePrefix: string; creditPrefix: string; digits: number; caReference: string; fy: string; maxLength: number;
+type Series = { enabled: boolean; invoicePrefix: string; creditPrefix: string; debitPrefix: string; digits: number; caReference: string; fy: string; maxLength: number;
   series: Record<'inv' | 'cn', { issued: number; next: string }>; by?: string };
 const rs = (p: number) => `₹${(p / 100).toLocaleString('en-IN')}`;
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'x';
@@ -85,9 +85,9 @@ export function AdPlacePrices() {
 export function GstSeriesCard() {
   const { Card, Pill } = KIT;
   const [s, setS] = useState<Series | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ invoicePrefix: '', creditPrefix: '', digits: 5, caReference: '', reason: '' });
+  const [f, setF] = useState({ invoicePrefix: '', creditPrefix: '', debitPrefix: 'VLDN', digits: 5, caReference: '', reason: '' });
   const load = useCallback(async () => {
-    try { const v = await api<Series>('/admin/finance/gst-series'); setS(v); setF(x => ({ ...x, invoicePrefix: v.invoicePrefix, creditPrefix: v.creditPrefix, digits: v.digits, caReference: v.caReference })); }
+    try { const v = await api<Series>('/admin/finance/gst-series'); setS(v); setF(x => ({ ...x, invoicePrefix: v.invoicePrefix, creditPrefix: v.creditPrefix, debitPrefix: v.debitPrefix, digits: v.digits, caReference: v.caReference })); }
     catch (e) { setMsg((e as Error).message); }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -107,6 +107,7 @@ export function GstSeriesCard() {
       <div className="row">
         <label className="small">Invoice prefix <input aria-label="Invoice prefix" value={f.invoicePrefix} maxLength={6} onChange={e => setF({ ...f, invoicePrefix: e.target.value.toUpperCase() })} /></label>
         <label className="small">Credit note prefix <input aria-label="Credit note prefix" value={f.creditPrefix} maxLength={6} onChange={e => setF({ ...f, creditPrefix: e.target.value.toUpperCase() })} /></label>
+        <label className="small">Debit note prefix <input aria-label="Debit note prefix" value={f.debitPrefix} maxLength={6} onChange={e => setF({ ...f, debitPrefix: e.target.value.toUpperCase() })} /></label>
         <label className="small">Digits <select aria-label="Digits" value={f.digits} onChange={e => setF({ ...f, digits: Number(e.target.value) })}>{[3, 4, 5, 6].map(n => <option key={n}>{n}</option>)}</select></label>
       </div>
       <label className="small">CA confirmation (who, date, document) <input aria-label="CA confirmation" value={f.caReference} maxLength={200} onChange={e => setF({ ...f, caReference: e.target.value })} /></label>

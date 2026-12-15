@@ -22,6 +22,9 @@ def can_see(db: Session, p: M.Post, me: M.User, circles: set | None = None, hidd
     if p.audience == "chosen":      # chosen people (chosen_posts): asked first and also for a private link; what follows still counts
         from .chosen_posts import may_see as chosen
         if not chosen(db, p, me): return False
+    if p.audience == "trial":      # trial videos: people who don't follow the author yet, while it runs; what follows still counts
+        from .trial_videos import may_see as trial
+        if not trial(db, p, me): return False
     if p.publish_at is not None: return False  # scheduled: only the author until it goes live
     from .v2common import pending
     if p.author_id in pending(db): return False  # the author's deletion is waiting: hidden, as if gone
@@ -287,12 +290,12 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     following = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.user_id == t.id)) or 0
     from .routes_schedule import publish_due
     publish_due(db)
-    q = select(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(*__import__("app.social_extras", fromlist=["x"]).order_by(db, t), M.Post.at.desc(), M.Post.id)  # noqa: E712
+    q = select(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None), *(() if t.id == u.id else (M.Post.audience != "trial",))).order_by(*__import__("app.social_extras", fromlist=["x"]).order_by(db, t), M.Post.at.desc(), M.Post.id)  # noqa: E712
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
     more = len(rows) > PAGE; rows = rows[:PAGE]
     vis = [p for p in rows if can_see(db, p, u)]
     total = db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None),  # noqa: E712
-                                                                   *(() if t.id == u.id else (M.Post.audience.not_in(("quiet", "chosen")),)))) or 0      # nobody else counts "Only me" posts
+                                                                   *(() if t.id == u.id else (M.Post.audience.not_in(("quiet", "chosen", "trial")),)))) or 0      # nobody else counts "Only me" posts
     locked = t.id != u.id and any(p.audience not in ("quiet", "chosen") for p in rows) and not vis      # "Only me" posts are nobody's reason to show a lock
     from .trust import add_seals
     from .multi_identity import overlay   # L1179: the creator presentation while it is active (features.multiIdentity)

@@ -120,7 +120,7 @@ def _whole(x: Ctx):
 
 def test_only(db: Session):
     from .routes_money import get_config
-    if any((get_config(db, p) or {}).get("mode") == "live" for p in ("razorpay", "cashfree")): raise HTTPException(403, "Company payments run in test mode only for now")
+    if any((get_config(db, p) or {}).get("mode") == "live" for p in ("razorpay", "cashfree", "phonepe", "paytm", "payu")): raise HTTPException(403, "Company payments run in test mode only for now")
 
 def payj(x: Ctx, p: EntPayment, n: dict) -> dict:
     o = x.db.get(M.Order, p.order_id) if p.order_id else None; w = x.db.scalar(select(EntApproval.status).where(EntApproval.company_id == x.id, EntApproval.kind == "payment", EntApproval.ref == p.id).order_by(EntApproval.at.desc()).limit(1))

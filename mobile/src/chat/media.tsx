@@ -41,6 +41,24 @@ function InlineVideo({ uri, h, onError }: { uri: string; h: number; onError?: ()
   return <VideoView player={player} style={{ width: '100%', height: h }} contentFit="cover" nativeControls={false} />;
 }
 
+/** A round video message: one tap plays it here with sound, the next stops it. */
+export function RoundVideo({ att, onBroken }: { att: { url: string | null; durationSec?: number }; onBroken?: () => Promise<unknown> | void }) {
+  const D = 190, uri = absUrl(att.url); const [on, setOn] = useState(false), [bad, setBad] = useState(false); const back = React.useRef(onBroken); back.current = onBroken;
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.muted = false; });
+  React.useEffect(() => { setBad(false); setOn(false); const subs: any[] = []; try { subs.push(player.addListener('playToEnd', () => { setOn(false); try { player.currentTime = 0; } catch {} }), player.addListener('statusChange', (e: any) => { if (e?.status === 'error') setBad(true); })); } catch {} return () => { subs.forEach(s => { try { s.remove(); } catch {} }); }; }, [player]);
+  const tap = async () => {
+    if (bad) { await back.current?.(); setBad(false); return; }
+    if (on) { try { player.pause(); } catch {} setOn(false); return; }
+    await ensurePlaybackMode(); safePlay(player); setOn(true);
+  };
+  return <Pressable onPress={tap} accessibilityRole="button" accessibilityLabel={bad ? $t('app.chat.media.round_again', 'Couldn’t load. Tap to try again') : on ? $t('app.chat.media.round_stop', 'Stop the video message') : $t('app.chat.media.round_play', 'Play the video message')}
+    style={{ width: D, height: D, borderRadius: D / 2, overflow: 'hidden', borderWidth: 3, borderColor: CC.teal, backgroundColor: '#14161c', alignItems: 'center', justifyContent: 'center' }}>
+    {uri && !bad ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /></View> : null}
+    {bad ? <Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center', paddingHorizontal: 20 }}>{$t('app.chat.media.round_again', 'Couldn’t load. Tap to try again')}</Text> : on ? null : <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }}><Icon name="play" size={22} color="#fff" /></View>}
+    {att.durationSec && !on ? <Text style={{ position: 'absolute', bottom: 14, color: '#fff', fontSize: 13, fontWeight: '700', backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 8, overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 2 }}>{fmtDur(att.durationSec)}</Text> : null}
+  </Pressable>;
+}
+
 /** Inline photo/video in a chat bubble. Pending (outbox) items show the local file with an upload overlay. */
 export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad, onBroken, round }: { round?: boolean; onBroken?: () => Promise<unknown> | void; att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number; poster?: string | null }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
   const st = useStyles(make_st, 'chat.media.st');

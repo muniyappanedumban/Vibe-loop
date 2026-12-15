@@ -167,7 +167,7 @@ export function Settings({ route, navigation }: any) {
   const plainSec: Record<string, string> = { account: $t("app.screens.System.account_security", "Account & security"), privacy: $t("app.screens.System.privacy_data", "Privacy & data"), notifications: $t("app.chat.screens.HushSettings.notifications", "Notifications"), creation: $t("app.screens.System.creation_costs", "Creation & costs"), monetisation: $t("app.screens.System.monetisation", "Monetisation"), audit: $t("app.screens.System.audit_trail_this_device", "Audit trail (this device)") };
   const sec: string | undefined = route?.params?.section; const show_ = (k: string) => !sec || sec === k;
   const newAuth = useSwitch('newAuthUI');
-  const duetsOn = useConfig(c => (c.cfg.features as any).duets === true);
+  const duetsOn = useConfig(c => (c.cfg.features as any).duets === true); const eachOn = useConfig(c => (c.cfg.features as any).uploadQualityEach === true);
   const autoSaveOn = useConfig(c => (c.cfg.features as any).autoSaveOwnPosts === true); const autoSave = useStore(s => (s.settings as any).autoSaveOwn === true);   // owner OK 12 Dec (OFF)
   const trustOn = useConfig(c => { const f = c.cfg.features as any; return f.trust === true && (f.trustVault === true || f.realmark === true); });   // R123
   const emergencyOn = useConfig(c => (c.cfg.features as any).emergency_info === true); const [emergencyKept, setEmergencyKept] = useState(false); const meNow = useSession(x => x.activeId);   // R138: off, but saved info must stay deletable
@@ -237,6 +237,8 @@ export function Settings({ route, navigation }: any) {
             <Text style={T.tiny}>{$t("app.screens.System.upload_quality", "UPLOAD QUALITY")}</Text>
             <View style={{ flexDirection: 'row', gap: 8, marginVertical: 10, flexWrap: 'wrap' }}>{UPLOAD_QUALITY.map(o => <Chip key={o.key} label={o.label} active={uq.q === o.key} onPress={() => uq.set(o.key)} />)}</View>
             <Text style={[T.small, { marginBottom: 10 }]}>{qualitySub(uq.q, cfgLimits)}. {qualityNote(cfgLimits)}</Text>
+            {eachOn && Platform.OS !== 'web' ? <Row icon="image" title={$t("app.screens.System.quality_each", "Ask each time")} sub={$t("app.screens.System.quality_each_sub", "Pick 720p, HD or Original for every photo or video")}
+              right={<Toggle value={uq.each} onChange={v => uq.setEach(v)} label={$t("app.screens.System.quality_each", "Ask each time")} />} /> : null}
             {autoSaveOn && Platform.OS !== 'web' ? <Row icon="download" title={$t("app.screens.System.auto_save_own", "Save my posts to my gallery")} sub={$t("app.screens.System.auto_save_own_sub", "After a post goes up, keep a copy of its photo or video on this phone")}
               right={<Toggle value={autoSave} onChange={v => useStore.getState().setSetting('autoSaveOwn' as any, v)} label={$t("app.screens.System.auto_save_own", "Save my posts to my gallery")} />} /> : null}
             {duetsOn ? <Row icon="play" title={$t("app.screens.Duet.duets", "Pairclips")} sub={$t("app.screens.Duet.let_others_put_their_video_next_to_yours", "Let others put their video next to yours")} onPress={() => navigation.navigate('DuetSettings')} /> : null}

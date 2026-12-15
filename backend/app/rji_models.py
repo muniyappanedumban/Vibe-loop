@@ -157,6 +157,10 @@ def external_reply(db: Session, u: M.User, cfg: dict, messages: list[dict]) -> s
     except Exception as e:
         log.info("external model not used: %s", type(e).__name__); return None
 
+def _one_at_a_time(db: Session, u: M.User, tier: str, cfg: dict, messages: list[dict]) -> str | None:
+    from .rji_limits import place
+    with place(db, u, tier): return server_reply(cfg, messages)
+
 def generate(db: Session, u: M.User, tier: str, messages: list[dict], prefer: str = "auto") -> dict | None:
     """{text, model, source} or None when no model answered (the caller falls back to rules). Counts a server use against the tier's quota."""
     cfg = config(db)
@@ -164,7 +168,7 @@ def generate(db: Session, u: M.User, tier: str, messages: list[dict], prefer: st
     if prefer in ("auto", "server"):
         from .rji_ai import usage, count_use
         quota = int(cfg["serverPerDay"].get(tier) or 0)
-        if int(usage(db, u.id).get("server") or 0) < quota and (t := server_reply(cfg, messages)):
+        if int(usage(db, u.id).get("server") or 0) < quota and (t := _one_at_a_time(db, u, tier, cfg, messages)):
             count_use(db, u.id, "server"); return {"text": t, "model": cfg["serverModel"], "source": "server"}
     return None
 

@@ -19,14 +19,22 @@ def can():
     with SessionLocal() as db: return usable(db, "razorpay")
 
 
-def test_live_keys_take_nothing_until_the_owner_allows(client, admin):
+def test_live_keys_take_nothing_until_the_owner_allows(client, admin, monkeypatch):
     keys(client, admin, "rzp_test_x"); assert can()
     keys(client, admin, "rzp_live_x"); assert not can()                       # the page still says "test": the key decides
     r = client.get("/admin/money/live", headers=admin); g = r.json()["gateways"][0]
     assert r.json()["live"] is False and (g["set"], g["mode"], g["source"]) == (True, "live", "admin") and "sekret" not in r.text and "rzp_live" not in r.text
     fin = as_role(client, "finance_admin")
     assert client.put("/admin/money/live", json={"on": True}, headers=fin).status_code == 403 and not can()
-    assert client.put("/admin/money/live", json={"on": True}, headers=admin).status_code == 200 and can()
+    # every step first (owner, 16 Dec): one missing step keeps it shut
+    put = lambda b, h=admin: client.put("/admin/money/live/steps", json=b, headers=h); shut = lambda: client.put("/admin/money/live", json={"on": True}, headers=admin)      # noqa: E731
+    r = shut(); assert r.status_code == 409 and "accountant" in r.json()["detail"] and not can()
+    assert put({"approved": {"gateway": "razorpay", "yes": True}}, fin).status_code == 200; put({"accountant": {"name": "A. Rao", "date": "2026-12-16", "ok": True}}); assert shut().status_code == 409
+    put({"trial": {"gateway": "razorpay", "reference": "pay_123", "amount": 100, "ok": True}}); assert "not tested" in shut().json()["detail"]
+    monkeypatch.setattr("app.providers.razorpay.test", lambda cfg: {"ok": True, "message": "ok"}); client.post("/admin/integrations/razorpay/test", headers=admin)
+    s = client.get("/admin/money/live", headers=admin); assert s.json()["ready"] and s.json()["gateways"][0]["missing"] == [] and "sekret" not in s.text
+    keys(client, admin, "rzp_live_y"); assert shut().status_code == 409      # new keys: the old test says nothing about them
+    client.post("/admin/integrations/razorpay/test", headers=admin); assert shut().status_code == 200 and can()
     assert client.put("/admin/money/live", json={"on": False}, headers=fin).status_code == 200 and not can()
 
 

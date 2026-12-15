@@ -81,6 +81,12 @@ def grant(b: GrantIn, a: M.User = Depends(perm("ops")), db: Session = Depends(ge
     if not who: raise HTTPException(404, "User not found")
     need_credits(db, who)
     if b.amount > 0: _may_receive(who)
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "grant", "credits.grant", b.model_dump(), abs(b.amount), f"points {who.handle} {b.amount:+d} {b.reason}")): return g
     bal = _add(db, who, b.amount, b.reason, ref, a.id)
     audit(db, a.handle, "credits.grant", f"{who.id} {b.amount:+d} {b.reason}"); db.commit()
     return {"userId": who.id, "balance": bal}
+
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("credits.grant")(lambda db, p, ap: grant(GrantIn(**p), ap, db))

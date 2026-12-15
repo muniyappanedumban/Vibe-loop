@@ -6,6 +6,7 @@
    Amounts from these APIs are paise (minor units). */
 import { ask } from '../Ask';
 import { useState } from 'react';
+import { usePeriod } from '../period';
 import { CreatorMoney, StoreAccess } from './StaffTools';
 import { KIT } from '../App';
 import { api, useApi, downloadCsv } from '../api';
@@ -84,7 +85,7 @@ function Liability() {
       <Kpi label="Available now" value={paise(r.data!.creators.reduce((a, c) => a + c.available, 0))} />
       <Kpi label="Pending (refund window)" value={paise(r.data!.creators.reduce((a, c) => a + c.pending, 0))} />
       <Kpi label="Payouts requested" value={paise(r.data!.creators.reduce((a, c) => a + c.payoutRequested, 0))} /></div>
-    <Card title="Owed to creators" extra={<button className="btn sm ghost" onClick={() => downloadCsv('/admin/books/liability?format=csv&limit=1000', 'creator-liability.csv').catch(e => setErr(e.message))}>Download CSV</button>}>
+    <Card title="Owed to creators" extra={<><button className="btn sm ghost" onClick={() => downloadCsv('/admin/books/liability?format=csv&limit=1000', 'creator-liability.csv').catch(e => setErr(e.message))}>Download CSV</button> <button className="btn sm ghost" onClick={() => downloadCsv('/admin/books/liability?format=xlsx&limit=1000', 'creator-liability.xlsx').catch(e => setErr(e.message))}>Excel</button></>}>
       {err && <p className="note">{err}</p>}
       <table><thead><tr><th>Creator</th><th className="r">Available</th><th className="r">Pending</th><th className="r">Held</th><th className="r">Requested</th><th className="r">Owed</th><th className="r">Paid to date</th><th /></tr></thead><tbody>
         {r.data!.creators.map(c => <tr key={c.creatorId}><td className="mono">{c.handle || c.creatorId}</td><td className="r num">{paise(c.available)}</td><td className="r num">{paise(c.pending)}</td>
@@ -109,7 +110,8 @@ function Statement() {
     <div className="row"><input aria-label="creator id" placeholder="Creator id (usr_…)" value={cid} onChange={e => setCid(e.target.value)} />
       <input aria-label="month" type="month" value={month} onChange={e => setMonth(e.target.value)} />
       <button className="btn sm prism" disabled={busy} onClick={load}>Show</button>
-      {s && <button className="btn sm ghost" onClick={() => downloadCsv(path + '&format=csv', `statement-${s.creatorId}-${s.month}.csv`).catch(e => setErr(e.message))}>Download CSV</button>}</div>
+      {s && <button className="btn sm ghost" onClick={() => downloadCsv(path + '&format=csv', `statement-${s.creatorId}-${s.month}.csv`).catch(e => setErr(e.message))}>Download CSV</button>}
+      {s && <button className="btn sm ghost" onClick={() => downloadCsv(path + '&format=xlsx', `statement-${s.creatorId}-${s.month}.xlsx`).catch(e => setErr(e.message))}>Excel</button>}</div>
     {err && <p className="note">{err}</p>}
     {s && <>
       <div className="kpis mt"><Kpi label="Opening" value={paise(s.opening)} /><Kpi label="Gross" value={paise(s.gross)} /><Kpi label="Fees" value={paise(s.commission)} /><Kpi label="Closing" value={paise(s.closing)} /></div>
@@ -125,16 +127,17 @@ function Statement() {
 function Settlement() {
   const { Card, Kpi } = KIT;
   const today = new Date(); const first = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1));
-  const [from, setFrom] = useState(first.toISOString().slice(0, 10)); const [to, setTo] = useState(today.toISOString().slice(0, 10));
+  const [{ from, to }, setP] = usePeriod({ from: first.toISOString().slice(0, 10), to: today.toISOString().slice(0, 10) }); const setFrom = (v: string) => setP({ from: v }), setTo = (v: string) => setP({ to: v });
   const [provider, setProvider] = useState(''); const [s, setS] = useState<Settle | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const fromMs = Date.parse(from + 'T00:00:00Z'), toMs = Date.parse(to + 'T00:00:00Z') + 86_400_000;
   const path = `/admin/books/settlement?fromMs=${fromMs}&toMs=${toMs}${provider ? '&provider=' + provider : ''}`;
   const load = async () => { setBusy(true); setErr(null); try { setS(await api<Settle>(path)); } catch (e: any) { setS(null); setErr(e?.message ?? 'Could not load'); } finally { setBusy(false); } };
   return <Card title="Settlement report (live paid orders)">
     <div className="row"><input aria-label="from date" type="date" value={from} onChange={e => setFrom(e.target.value)} /><input aria-label="to date" type="date" value={to} onChange={e => setTo(e.target.value)} />
-      <select aria-label="provider" value={provider} onChange={e => setProvider(e.target.value)}><option value="">All providers</option><option value="razorpay">Razorpay</option><option value="cashfree">Cashfree</option></select>
+      <select aria-label="provider" value={provider} onChange={e => setProvider(e.target.value)}><option value="">All providers</option><option value="razorpay">Razorpay</option><option value="cashfree">Cashfree</option><option value="phonepe">PhonePe</option><option value="paytm">Paytm</option><option value="payu">PayU</option></select>
       <button className="btn sm prism" disabled={busy} onClick={load}>Run</button>
-      {s && <button className="btn sm ghost" onClick={() => downloadCsv(path + '&format=csv', `settlement-${from}-${to}.csv`).catch(e => setErr(e.message))}>Download CSV</button>}</div>
+      {s && <button className="btn sm ghost" onClick={() => downloadCsv(path + '&format=csv', `settlement-${from}-${to}.csv`).catch(e => setErr(e.message))}>Download CSV</button>}
+      {s && <button className="btn sm ghost" onClick={() => downloadCsv(path + '&format=xlsx', `settlement-${from}-${to}.xlsx`).catch(e => setErr(e.message))}>Excel</button>}</div>
     {err && <p className="note">{err}</p>}
     {s && <>
       <div className="kpis mt"><Kpi label="Orders" value={String(s.orders)} /><Kpi label="Gross" value={paise(s.totals.gross)} /><Kpi label="Refunded" value={paise(s.totals.refunded)} />

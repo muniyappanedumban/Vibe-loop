@@ -156,6 +156,8 @@ def grant(b: Grant, a: M.User = Depends(perm("finance.write")), db: Session = De
         from .adult import is_known_adult
         if not is_known_adult(t): raise HTTPException(403, "Cash rewards are for adults only")
     key = f"{w['uid']}:{w['id']}:{r['id']}"
+    from . import makerchecker as MC
+    if not db.get(M.KV, ("r78grant", key)) and (g := MC.gate(db, a, "grant", "r78.grant", b.model_dump(), int(r.get("amount") or 0), f"reward {r['name']} to {t.handle}")): return g
     db.get(M.KV, ("r78winner", b.winnerKey), with_for_update=True, populate_existing=True)   # one grant at a time per winner (vibeloop2 MED)
     row = db.get(M.KV, ("r78grant", key), populate_existing=True)
     if row: return row.value                                                      # once per winner and reward
@@ -246,3 +248,7 @@ def staff_details(uid: str, b: ReasonIn, a: M.User = Depends(perm("users.write")
     from .crypto_store import decrypt
     audit(db, a.handle, "r78.details.view", f"{uid} reason: {reason}"); db.commit()
     return {**_public(v), **json.loads(decrypt(v["private"]) or "{}")}
+
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("r78.grant")(lambda db, p, ap: grant(Grant(**p), ap, db))

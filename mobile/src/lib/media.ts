@@ -12,7 +12,7 @@ import { requireOptionalNativeModule } from 'expo';
 import { smaller, type Shrinker } from './smallPhoto';
 import { opening } from './ownWindow';
 import { offInSettings } from './permission';
-import { originalQuality, pickerQuality } from './uploadQuality';
+import { askEachOn, askQuality, originalQuality, pickerQuality } from './uploadQuality';
 
 export type PickedMedia = UploadFile & { kind: 'image' | 'video'; durationSec?: number; width?: number; height?: number };
 export type PickOpts = {
@@ -52,7 +52,8 @@ export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): 
   if (source === 'camera') { let p = await ImagePicker.getCameraPermissionsAsync(); if (!p.granted) { opening(); p = await ImagePicker.requestCameraPermissionsAsync(); } if (!p.granted) { if (!p.canAskAgain) await offInSettings('camera'); return []; } }   // the gallery needs no permission: the phone's own picker gives only what is picked
   const maxVid = o.maxVideoSec ?? limit('chatVideoMaxSec', MAX_VIDEO_SEC); const maxBytes = (() => { const m = currentUploadMax(); return limit('uploadMaxBytes', 0) > 0 ? m : Math.min(m, limit('fileMaxMB', m / 1048576) * 1048576); })();
   const crop = !!o.aspect && max === 1 && allow === 'images';
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...(o.original ? originalQuality() : pickerQuality()), preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible, videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };   // an iPhone keeps photos as HEIC, which nobody else can open: it hands over a JPEG
+  const one = !o.original && askEachOn(useConfig.getState().cfg.features) ? await askQuality() : undefined; if (one === null) return [];   // chosen for this upload only
+  const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...(o.original ? originalQuality() : pickerQuality(one)), preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible, videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };   // an iPhone keeps photos as HEIC, which nobody else can open: it hands over a JPEG
   const tool: Shrinker | null = Platform.OS === 'android' && (useConfig.getState().cfg.features as any)?.photoShrink === true && (opts.quality ?? 1) < 1 ? requireOptionalNativeModule('VlPhoto') : null; const q = opts.quality ?? 1; if (tool) opts.quality = 1;   // 1 = the picker only copies the file
   opening(); const r = source === 'camera' ? await ImagePicker.launchCameraAsync(o.front ? { ...opts, cameraType: ImagePicker.CameraType.front } : opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (r.canceled || !r.assets?.length) return [];

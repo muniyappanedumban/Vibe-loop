@@ -10,6 +10,7 @@ Detectors (thresholds in KV risk/settings, all admin-editable):
   fake_engagement    a post whose recent reactions mostly come from accounts created in the last 24 h
   ad_clicks          (adClickCheck, OFF) a campaign clicked mostly by new accounts, or one account clicking very many campaigns in a day
   coupon_abuse       (couponCheck, OFF) one coupon code paid with by several accounts signed in on one device
+  failed_payments    (failedCheck, OFF) one person started very many payments in a day that did not go through (someone trying cards)
 Flags are deduplicated per detector + subject + day. High-severity creator flags can put payouts on hold automatically
 (ledger payout hold, reason "risk:<flag id>"). Staff review: dismiss, confirm, hold, release, suspend — all audited.
 The scan runs in the background every scanEveryMin (advisory lock) and on demand."""
@@ -35,7 +36,7 @@ DEFAULTS = {"enabled": True, "scanEveryMin": 15, "autoHoldOnHigh": True,
             "spikeMultiplier": 10, "spikeMin24h": 500_000, "newAccountDays": 7, "newAccountEarnings": 200_000,
             "fakeEngagementWindowH": 6, "fakeEngagementMinReactions": 20, "fakeEngagementNewShare": 0.6,
             "adClickCheck": False, "adClicksMin": 30, "adClicksNewShare": 0.6, "adClicksPerPerson": 40,
-            "couponCheck": False, "couponAccounts": 3}
+            "couponCheck": False, "couponAccounts": 3, "failedCheck": False, "failedOrders24h": 10}
 
 
 class RiskFlag(Base):
@@ -195,6 +196,11 @@ def d_ad_clicks(db, cfg, now):
     db.merge(M.KV(ns="risk", key="adClicksDay", value={"day": d}))
     return out
 
+def d_failed(db, cfg, now):
+    if not cfg["failedCheck"]: return []
+    O = M.Order; rows = db.execute(select(O.user_id, func.count()).where(O.status.in_(("failed", "expired")), O.at >= now - DAY, ~O.note.startswith("demo")).group_by(O.user_id).having(func.count() >= cfg["failedOrders24h"])).all()
+    return [flag(db, "failed_payments", "medium", "user", uid, {"notCompleted24h": n}, cfg) for uid, n in rows]
+
 def d_coupons(db, cfg, now):
     """A code counts once per person, so the way round it is more accounts. Families share phones: couponAccounts decides how many are too many.
     One flag per person and code, for whoever paid in the last day; another when the accounts have doubled."""
@@ -211,7 +217,7 @@ def d_coupons(db, cfg, now):
     for uid, n, c in rows: most[uid, n] = max(c, most.get((uid, n), 0))      # several shared devices: the one with the most accounts
     return [flag(db, "coupon_abuse", "medium", "user", uid, {"coupon": n.removeprefix(note("")), "accountsOnDevice": c}, cfg, key=f"{n}:{c.bit_length()}") for (uid, n), c in most.items()]
 
-DETECTORS = [d_velocity, d_refunds, d_circular, d_shared_device, d_spike, d_fake_engagement, d_ad_clicks, d_coupons]
+DETECTORS = [d_velocity, d_refunds, d_circular, d_shared_device, d_spike, d_fake_engagement, d_ad_clicks, d_coupons, d_failed]
 
 def scan(db: Session, force: bool = False) -> dict | None:
     if not db.scalar(text("SELECT pg_try_advisory_xact_lock(:k)"), {"k": LOCK}): return None

@@ -1,0 +1,111 @@
+// Live location in a chat (server live_location.py; switch liveLocation, OFF). One chat the person picks, for a time they pick; it ends by itself.
+// The phone sends its place only while LoopVib is open, and a bar says so all the time. Only the newest place is kept on the server, and it goes at the end.
+import React, { useCallback, useEffect, useState } from 'react';
+import { AppState, Image, Text, View } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { create } from 'zustand';
+import { CBtn, CCard, CChip, ct } from './ui';
+import { CC } from './theme';
+import { S } from '../theme/tokens';
+import { call, useSession } from '../lib/api';
+import { pinAt, TILE, tilesFor, tileUrl } from '../lib/cityMap';
+import { t as $t, useConfig } from '../lib/config';
+import { ageOf, choices, kmBetween, LOOK_MS, minutesLeft, running, SEND_MS, type Look, type Share } from '../lib/liveLocation';
+import { askPlace } from '../lib/placePerm';
+import { useTravelOn } from '../lib/travel';
+
+type Show = (m: string, err?: boolean) => void;
+type Mine = { available: boolean; longest: number; groups: boolean; sharing: Share[] };
+const K = 'app.chat.LiveLocation.';
+const useSwitch = () => useConfig(x => (x.cfg.features as any).liveLocation === true);
+/** What this account shares now, for the bar, the card and the sheet. null = not asked yet. */
+const useMine = create<{ of: string | null; d: Mine | null; last: { lat: number; lng: number } | null }>(() => ({ of: null, d: null, last: null }));
+const load = async () => { const of = useSession.getState().activeId; if (!of) return; const d = await call<Mine>('GET', '/me/live-location').catch(() => null); if (d && useSession.getState().activeId === of) useMine.setState({ of, d }); };
+/** Coordinates only: the phone maker's service isn't asked for the place's name. */
+async function point(): Promise<{ lat: number; lng: number } | null> {
+  const L = require('expo-location'); let t: any;
+  const p = await Promise.race([L.getCurrentPositionAsync({ accuracy: L.Accuracy.High }).catch(() => null), new Promise(r => { t = setTimeout(() => r(null), 12_000); })]).finally(() => clearTimeout(t)) as any;
+  if (!p) return null; const at = { lat: p.coords.latitude, lng: p.coords.longitude }; useMine.setState({ last: at }); return at;
+}
+const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+const timeName = (m: number) => (m < 60 ? $t(K + 'minutes', '{n} minutes').replace('{n}', String(m)) : m === 60 ? $t(K + 'hour', '1 hour') : $t(K + 'hours', '{n} hours').replace('{n}', String(m / 60)));
+
+/** May this chat show "Live location"? The server decides who; one switch off and nothing is asked. */
+export function useLiveHere(group: boolean): boolean {
+  const on = useSwitch(), of = useSession(s => s.activeId), m = useMine(); useEffect(() => { if (on && of !== useMine.getState().of) load(); }, [on, of]);
+  return on && m.of === of && m.d?.available === true && (!group || m.d.groups);
+}
+
+export function LiveAsk({ cid, onClose, show }: { cid: string; onClose: () => void; show: Show }) {
+  const d = useMine(s => s.d), can = choices(d?.longest ?? 480); const [min, setMin] = useState(can.includes(60) ? 60 : can[0] ?? 15); const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (busy) return; setBusy(true);
+    try {
+      if (!(await askPlace(require('expo-location'))).granted) return show($t(K + 'no_perm', 'Location is off for LoopVib. Switch it on in your phone settings.'), true);
+      const at = await point(); if (!at) return show($t(K + 'no_fix', "Couldn't find your place. Try again near a window or outside."), true);
+      await call('POST', `/conv/${cid}/live-location`, { ...at, minutes: min }); await load(); onClose();
+    } catch (e: any) { show(e.message, true); } finally { setBusy(false); }
+  };
+  return <CCard style={{ gap: S.sm, marginBottom: S.sm }}>
+    <Text style={ct.h3}>{$t(K + 'ask', 'Share my live location')}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{can.map(m => <CChip key={m} label={timeName(m)} active={min === m} onPress={() => setMin(m)} />)}</View>
+    <Text style={ct.small}>{$t(K + 'why', 'Only this chat can see it. It stops by itself, and you can stop it at any moment. It updates while LoopVib is open.')}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CBtn small title={busy ? $t(K + 'finding', 'Finding your place…') : $t(K + 'start', 'Start sharing')} disabled={busy} onPress={go} /><CBtn small kind="ghost" title={$t(K + 'close', 'Close')} onPress={onClose} /></View>
+  </CCard>;
+}
+
+function Map({ at, you, bg, letter, tall }: { at: { lat: number; lng: number }; you: { lat: number; lng: number } | null; bg?: Look['map']; letter: string; tall: boolean }) {
+  const [w, setW] = useState(0); const h = tall ? 300 : 150, z = 15; if (!bg?.url) return null;
+  const pin = (p: { lat: number; lng: number }, t: string, c: string) => { const a = pinAt(p, at, z, w, h); return a.left < 0 || a.top < 0 || a.left > w || a.top > h ? null
+    : <View key={t} style={{ position: 'absolute', left: a.left - 16, top: a.top - 16, minWidth: 32, height: 32, borderRadius: 16, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: c, borderWidth: 2, borderColor: '#fff' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{t}</Text></View>; };
+  return <View onLayout={e => setW(Math.round(e.nativeEvent.layout.width))} style={{ height: h, borderRadius: 16, overflow: 'hidden', backgroundColor: CC.line }}>
+    {w ? tilesFor(at, z, w, h, 24).map(t => <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: tileUrl(bg.url, t) }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} />) : null}
+    {w && you ? pin(you, $t(K + 'you', 'You'), '#1F5FD6') : null}{w ? pin(at, letter, '#5A55E0') : null}
+    {bg.credit ? <Text style={{ position: 'absolute', left: 6, bottom: 4, fontSize: 10, color: '#14161c', backgroundColor: '#ffffffcc', paddingHorizontal: 4, borderRadius: 4 }}>{bg.credit}</Text> : null}
+  </View>;
+}
+
+/** Under the message that started it: the map while it runs, one line after. */
+export function LiveCard({ sid, until, me, show }: { sid: string; until: number; me: boolean; show: Show }) {
+  const on = useSwitch(), nav = useNavigation<any>(), maps = useTravelOn('travelMap', 'hush'), last = useMine(s => s.last); const [d, setD] = useState<Look | null>(null), [tall, setTall] = useState(false), [busy, setBusy] = useState(false), [now, setNow] = useState(Date.now());
+  const look = useCallback(() => { if (AppState.currentState !== 'active') return; setNow(Date.now()); call<Look>('GET', `/live-location/${encodeURIComponent(sid)}`).then(setD).catch((e: any) => { if (e?.status === 404) setD(null); }); }, [sid]);
+  const live = on && until > now && d?.live !== false;
+  useEffect(() => { if (!on) return; look(); }, [on, look]); useEffect(() => { if (!live) return; const t = setInterval(look, LOOK_MS); return () => clearInterval(t); }, [live, look]);
+  const box = { gap: S.sm, marginTop: S.xs, alignSelf: me ? 'flex-end' : 'flex-start', width: 280 } as const;
+  if (!on || !d) return null;
+  if (!live || d.lat == null || d.lng == null) return <CCard style={box}><Text style={ct.small}>{$t(K + 'ended', 'Live location ended')}</Text></CCard>;
+  const at = { lat: d.lat, lng: d.lng }, a = ageOf(d.at ?? now, now), km = !me && last ? kmBetween(last, at) : null;
+  const stop = async () => { if (busy) return; setBusy(true); try { await call('POST', `/live-location/${encodeURIComponent(sid)}/stop`); await load(); look(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); } };
+  return <CCard style={box}>
+    <Map at={at} you={me ? null : last} bg={d.map} letter={(d.name ?? '?').trim().charAt(0).toUpperCase() || '?'} tall={tall} />
+    <Text style={ct.h3}>{$t(K + 'until', 'Live until {t}').replace('{t}', clock(d.until))}</Text>
+    <Text style={ct.small}>{a.kind === 'now' ? $t(K + 'now', 'Updated just now') : (a.kind === 'min' ? $t(K + 'ago', 'Updated {n} min ago') : $t(K + 'old', 'Last place, {n} min ago. Their app may be closed.')).replace('{n}', String(a.n))}{km == null ? '' : ` · ${$t(K + 'away', '{n} km away').replace('{n}', km < 10 ? km.toFixed(1) : String(Math.round(km)))}`}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+      {d.map?.url ? <CBtn small kind="ghost" title={tall ? $t(K + 'smaller', 'Smaller map') : $t(K + 'bigger', 'Bigger map')} onPress={() => setTall(!tall)} /> : null}
+      {maps ? <CBtn small kind="ghost" title={$t(K + 'open', 'Open in VibeMap')} onPress={() => nav.navigate('CityMap', at)} /> : null}
+      {me ? <CBtn small kind="ghost" title={$t(K + 'stop', 'Stop sharing')} disabled={busy} onPress={stop} /> : null}
+    </View>
+  </CCard>;
+}
+
+/** Over every page while this account shares: the visible sign, the sending, and Stop. */
+export function LiveShareHost() {
+  const on = useSwitch(), of = useSession(s => s.activeId), m = useMine(), top = useSafeAreaInsets().top; const [now, setNow] = useState(Date.now()), [err, setErr] = useState(false); const list = m.of === of ? running(m.d?.sharing ?? [], now) : []; const n = list.length;
+  useEffect(() => { useMine.setState({ of: null, d: null, last: null }); if (on && of) load(); }, [on, of]);
+  useEffect(() => {
+    if (!n) return; let busy = false;
+    const send = async () => {
+      setNow(Date.now()); if (busy || AppState.currentState !== 'active') return; busy = true;
+      try { const at = await point(); if (at) for (const s of running(useMine.getState().d?.sharing ?? [], Date.now())) { const r = await call<{ live: boolean }>('PUT', `/live-location/${encodeURIComponent(s.id)}`, at).catch(() => null); if (r && !r.live) await load(); } } finally { busy = false; }
+    };
+    send(); const t = setInterval(send, SEND_MS); const a = AppState.addEventListener('change', s => { if (s === 'active') send(); }); return () => { clearInterval(t); a.remove(); };
+  }, [n, of]);
+  if (!n) return null;
+  const stop = () => { setErr(false); call('POST', '/me/live-location/stop').then(load).catch(() => setErr(true)); };
+  const left = minutesLeft(Math.max(...list.map(s => s.until)), now);
+  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: top + 4, alignItems: 'center' }}>
+    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, maxWidth: '94%', backgroundColor: '#5A55E0', borderRadius: 22, paddingLeft: 14, paddingRight: 6, paddingVertical: 4 }}>
+      <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13, flexShrink: 1 }}>{err ? $t(K + 'not_stopped', "Couldn't stop it. Try again.") : $t(K + 'bar', 'Sharing your live location, {n} min left').replace('{n}', String(left))}</Text>
+      <CBtn small title={$t(K + 'stop_short', 'Stop')} onPress={stop} /></View></View>;
+}

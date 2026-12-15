@@ -1,5 +1,7 @@
 /* C/27: GST details, the GST report with its file, and the invoices for ads. Servers: routes_ad_billing.py (finance permission).
    Changing the GST details can need a second person (approvals, "tax"). Amounts are in paise. */
+import { DebitNotes } from './DebitNotes';
+import { lastDay, usePeriod } from '../period';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
@@ -96,11 +98,11 @@ function TaxRules() {
 
 /** R193: every invoice and receipt in one list (routes_invoice_register.py, switch invoiceRegister). */
 function Register() {
-  const { Card } = KIT; const [from, setFrom] = useState(thisMonth); const [to, setTo] = useState(thisMonth); const [cat, setCat] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const { Card } = KIT; const [p, setP] = usePeriod({ from: thisMonth() + '-01', to: lastDay(thisMonth()) }); const from = p.from.slice(0, 7), to = p.to.slice(0, 7); const setFrom = (v: string) => v && setP({ from: v + '-01' }), setTo = (v: string) => v && setP({ to: lastDay(v) }); const [cat, setCat] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const ok = !!from && !!to && from <= to; const q = `from=${from}&to=${to}&category=${cat}`;
   const r = useApi<{ items: { at: number; category: string; document: string; number: string; ref: string; gross: number; status: string }[]; count: number }>(ok ? `/admin/finance/invoices?${q}` : null);
-  const file = async () => { setBusy(true); setMsg(''); try { await downloadCsv(`/admin/finance/invoices?${q}&format=csv`, `invoices-${from}-${to}.csv`); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  return <Card title="Invoice register" extra={<button className="btn sm ghost" disabled={busy || !ok} onClick={file}>Download file</button>}>
+  const file = async (kind: 'csv' | 'xlsx' | 'zip') => { setBusy(true); setMsg(''); try { await downloadCsv(kind === 'zip' ? `/admin/finance/invoices.zip?${q}` : `/admin/finance/invoices?${q}&format=${kind}`, `invoices-${from}-${to}.${kind}`); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <Card title="Invoice register" extra={<><button className="btn sm ghost" disabled={busy || !ok} onClick={() => void file('csv')}>Download file</button> <button className="btn sm ghost" disabled={busy || !ok} onClick={() => void file('xlsx')}>Excel</button> <button className="btn sm ghost" disabled={busy || !ok} onClick={() => void file('zip')}>All PDFs (ZIP)</button></>}>
     <div className="row"><input type="month" value={from} onChange={e => setFrom(e.target.value)} /><input type="month" value={to} onChange={e => setTo(e.target.value)} />
       <select value={cat} onChange={e => setCat(e.target.value)}><option value="">All</option><option value="orders">Payments</option><option value="ads">Advertising</option></select></div>
     {r.error ? <p className="small">{r.error}</p> : r.data ? <table className="mt"><thead><tr><th>Date</th><th>Category</th><th>Document</th><th>Number</th><th>Amount</th><th>Status</th></tr></thead>
@@ -108,4 +110,4 @@ function Register() {
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
-export function TaxDesk() { return <div className="grid"><Details /><TaxRules /><Summary /><Register /><Invoices /></div>; }
+export function TaxDesk() { return <div className="grid"><Details /><TaxRules /><Summary /><Register /><DebitNotes /><Invoices /></div>; }

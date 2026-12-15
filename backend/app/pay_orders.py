@@ -18,6 +18,7 @@ from .security import audit
 log = logging.getLogger("vibeloop.payorders")
 UNRESOLVED = ("creating", "unknown")
 OPEN = ("created", *UNRESOLVED)
+OWN_PAGE_MS = 2 * 3_600_000      # a gateway page opened in the last minute can live an hour; another for safety
 FINAL = ("paid", "refunded", "chargeback", "voided")  # mark_paid never moves an order out of these
 GRACE_MS = 120_000          # a create call may still be in flight (10 s timeouts; generous)
 ABSENT_MS = 600_000         # "no such link" counts as failed only after this
@@ -85,7 +86,7 @@ def alert(db: Session, o: M.Order, why: str):
 def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = False, free: bool = False) -> dict:
     """free: the caller holds nothing, so no transaction is open during the call. What the gateway itself says. state: paid | open | dead | absent | mismatch | down. Writes nothing."""
     from . import sandbox
-    from .providers.adapters import adapter
+    from .providers.adapters import adapter, own_page
     from .providers.common import ProviderError
     from .routes_integrations import get_config
     if (o.provider_ref or "").startswith("sbx_"):
@@ -95,6 +96,15 @@ def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = Fa
         mod, cfg = adapter(o.provider), get_config(db, o.provider) or {}
         if not cfg: return {"state": "down", "why": "gateway not configured"}   # never call without a key
         if free: db.commit()
+        if own_page(o.provider):
+            if (cfg.get("mode") == "live") == o.test_mode: return {"state": "down", "why": "test/live keys changed since this order"}
+            from .pay_pages import link
+            oid, amount, over = o.id, o.amount, M.now_ms() - o.at > link_ttl_ms(db) + OWN_PAGE_MS
+            if free: db.commit()
+            got = mod.look(cfg, oid)
+            if got["state"] == "paid": return {"state": "paid", "paid": amount, **link(oid)} if got["paid"] == amount else {"state": "mismatch", "why": f"gateway shows {got['paid']} paid, order is {amount}"}
+            # "none" is also what the gateway says of an order whose page nobody opened yet: over only when no page can still be open
+            return {"state": "dead"} if got["state"] == "dead" or (over and got["state"] == "none") else {"state": "open", **link(oid)}
         if o.provider_ref and not by_order:
             paid = mod.link_paid(cfg, o.provider_ref)
             return {"state": "paid" if paid >= o.amount else "open", "ref": o.provider_ref, "paid": paid}
@@ -132,10 +142,13 @@ def apply(db: Session, oid: str, ans: dict, by: str, claimed_paid: bool = False)
         if o.status in UNRESOLVED and ans.get("ref"):
             if not o.provider_ref: o.provider_ref, o.pay_url = ans["ref"], ans.get("url")
             o.status = "created" if o.pay_url else "unknown"
-    elif o.status == "created" and st == "dead": o.status = "expired"; audit(db, by, "order.expired", o.id)
+    elif o.status == "created" and st == "dead": o.status = "expired"; audit(db, by, "order.expired", o.id); _over(db, o)
     elif o.status in UNRESOLVED and (st == "dead" or M.now_ms() - o.at >= ABSENT_MS):
-        o.status = "failed"; audit(db, by, "order.failed", f"{o.id} gateway: {st}")
+        o.status = "failed"; audit(db, by, "order.failed", f"{o.id} gateway: {st}"); _over(db, o)
     db.flush(); return o
+
+def _over(db: Session, o: M.Order) -> None:
+    from .pay_notices import tell; tell(db, o, "over")
 
 def check(db: Session, oid: str, by: str, by_order: bool = False) -> tuple[M.Order | None, dict]:
     o = db.get(M.Order, oid)
@@ -201,4 +214,8 @@ def loop(stop: threading.Event, every_sec: int = 60):
         except Exception: log.exception("approval check failed"); db.rollback()
         try: sweep(db)
         except Exception: log.exception("order sweep failed"); db.rollback()
+        try:
+            from .pay_notices import send_due
+            send_due(db)
+        except Exception: log.exception("payment mails failed"); db.rollback()
         finally: db.close()
