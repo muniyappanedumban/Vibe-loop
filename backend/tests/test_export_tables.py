@@ -35,7 +35,7 @@ JSON_READ = {"assets.versions", "b10_poll_questions.options", "b11_truth_games.s
              "b3_goals.steps", "b4_recipes.ingredients", "b4_recipes.steps", "b5_polls.options", "b6_dice.options", "b8_emergency_cards.contacts", "b9_budgets.categories", "collections.items",
              "creator_monetization.features", "drafts.body", "highlights.spark_ids", "lead_forms.spec", "statuses.media",
              "hiring_applications.answers", "hiring_jobs.skills", "hiring_jobs.screening",
-             "loop_quizzes.options"}   # 5 Dec: the host's own quiz answers to choose from   # 1 Dec: the applicant's own answers; the poster's skills and questions
+             "loop_quizzes.options", "biz_api_keys.scopes", "biz_api_keys.ips"}   # 5 Dec: the host's own quiz answers to choose from   # 1 Dec: the applicant's own answers; the poster's skills and questions
 
 
 def test_json_columns_are_given_only_after_reading():

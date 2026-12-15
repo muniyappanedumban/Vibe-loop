@@ -4,6 +4,10 @@ is not plainly known to both."""
 
 # The row is the person's own: the columns they get. Every column is here or in DROP (a new one is left out, and the test fails until it is placed).
 OWN = {t: cols.split() for t, cols in {
+    "biz_api_keys": "id name scopes ips day_limit test created_at last_used_at ends_at",   # Business API keys the person made (never the key or its hash)
+    "biz_api_messages": "id org_id template at",       # Business API: messages a business sent the person through its key
+    "biz_api_consents": "org_id state source at",      # the person's yes or stop for each business
+    "biz_api_consent_log": "org_id action source at",  # every yes and stop, with time and source
     "advertisers": "id owner_id business_name legal_name email phone category website address tax_id representative status at",
     "loop_sessions": "id module side host_id title about kind how area place starts_at minutes seats status at",
     "loop_help_answers": "check_id user_id status at",
@@ -199,6 +203,9 @@ OWN = {t: cols.split() for t, cols in {
 
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
+    "biz_api_keys": "org_id prefix hash created_by",   # the business's id and the key's secret parts
+    "biz_api_messages": "key_id user_id msg_id idem test",
+    "biz_api_consents": "user_id", "biz_api_consent_log": "id user_id",
     "travel_suggestions": "by",   # the staff member who decided: their handle is not the person's data
     "credit_entries": "by",   # the staff member who granted it
     "install_events": "id event_id campaign_id creative_id placement_id zone_id source",   # the advertiser's and the engine's own keys

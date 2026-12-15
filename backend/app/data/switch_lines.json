@@ -388,7 +388,27 @@
     "name": "Drag to reorder photos",
     "line": "People can hold a photo and drag it to a new place before sending or posting; the first one is the cover."
   },
-  "chatMarkup": {
+  "bizApi": {
+"name": "Business Messaging API",
+"line": "Checked businesses get keys so their own systems can message customers who said yes or wrote first. Keys are shown once."
+},
+"bizApiTemplates": {
+"name": "Business message templates",
+"line": "Businesses write message templates; staff approve them. Outside 24 hours only an approved template may be sent."
+},
+"bizApiEvents": {
+"name": "Business API webhook events",
+"line": "The business's webhook hears when a message is sent and when a person says yes or stop."
+},
+"bizApiSandbox": {
+"name": "Business API test keys",
+"line": "Test keys reach only the business's own team and are never billed."
+},
+"bizApiPeople": {
+"name": "Business chats: label and stop",
+"line": "Chats from businesses show a Business label and a Stop button; people manage who may message them in Settings."
+},
+"chatMarkup": {
     "name": "Draw on chat photos",
     "line": "People can draw on a photo before sending it in a chat."
   },
