@@ -1,3 +1,4 @@
+import { CodePosts } from './SocialMore';
 import { SkylineButton } from '../components/SkylineButtons';
 import { PromoSlot } from '../components/PromoSlot';
 import { SkyGlyph, SkyStars } from '../components/SkyGlyph';
@@ -262,6 +263,7 @@ function CreatorProfileShown({ navigation, route }: any) {
         <Row icon="close" tint={C.danger} title={blockSure ? 'Tap again to block' : 'Block'} sub={$t("app.screens.Hub.they_can_t_find_you_follow_you_or_messag", "They can't find you, follow you or message you")} onPress={() => { if (!blockSure) return setBlockSure(true); block(id, true).then(() => { show('Blocked'); setTimeout(() => navigation.goBack(), 600); }).catch(e => show(e.message, 'err')); }} />
         {books ? <Row icon="clock" title={$t("app.screens.Hub.book_a_session", "Book a session")} sub={$t("app.screens.Hub.book_a_session_sub", "Choose a service and a time. They confirm it.")} onPress={() => { setMore(false); navigation.navigate('BookService', { handle: bookAs }); }} /> : null}
         {require('../lib/config').feature('brandEnquiries') ? <Row icon="send" title={$t("app.screens.Hub.work_with_me", "Work with me")} sub={$t("app.screens.Hub.send_a_brand_enquiry_em_13_112", "Send a brand enquiry")} onPress={() => { setMore(false); navigation.navigate('WorkWithMe', { userId: id }); }} /> : null}
+        {(f as any).duoFeed === true && online() ? <Row icon="users" title={$t("app.screens.SocialMore.duo", "Videos for two")} sub={$t("app.screens.SocialMore.duo_row", "For friends: videos that suit you both")} onPress={() => { setMore(false); navigation.navigate('DuoFeed', { id }); }} /> : null}
         <ContactNoteRow userId={id} name={shown.name} navigation={navigation} />
         <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
       </Card> : null}
@@ -282,6 +284,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       </View>
       {personasOn && work && online() ? <Pressable onPress={toggleWork} accessibilityRole="switch" accessibilityState={{ checked: inWork }} aria-checked={inWork} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
         <Icon name="shop" size={16} color={inWork ? C.violet : C.inkSoft} /><Text style={{ fontWeight: '700', color: inWork ? C.violet : C.inkSoft }}>{inWork ? 'They see your work face · tap to undo' : 'Show them my work face'}</Text></Pressable> : null}
+      <CodePosts uid={srv?.user?.id ?? ''} navigation={navigation} show={show} />
       {hl.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14, paddingVertical: 4 }} style={{ marginTop: S.lg }}>
         {hl.map(h => <Pressable key={h.id} onPress={() => navigation.navigate('Highlights', { userId: id })} style={{ alignItems: 'center', width: 70 }} accessibilityRole="button" accessibilityLabel={`Highlight ${h.title}`}>
           <View style={{ width: 64, height: 64, borderRadius: 32, padding: 3, borderWidth: 2, borderColor: C.line }}>

@@ -2822,5 +2822,29 @@
   "filmSongs": {
     "name": "Indian film songs",
     "line": "Film songs under a music company's licence. Only songs with an approved licence in date are shown."
+  },
+  "chatPollPics": {
+    "name": "Pictures in chat polls",
+    "line": "People can add a photo to each choice of a poll in a chat."
+  },
+  "photoSticker": {
+    "name": "Stickers from own photos",
+    "line": "People can cut the subject out of their own photo and send it as a sticker."
+  },
+  "duoFeed": {
+    "name": "Videos for two friends",
+    "line": "Two friends who both say yes get a video feed picked for both of them."
+  },
+  "calmTime": {
+    "name": "Quiet time from strangers",
+    "line": "People can pause messages, group adds and comments from strangers for 1, 3 or 7 days."
+  },
+  "flicksCuts": {
+    "name": "Reuse a video's cuts",
+    "line": "Use as template also gives the length of each shot, so people can fill it with their own clips."
+  },
+  "codePosts": {
+    "name": "Posts with a secret code",
+    "line": "People can lock a post so that only those who know the code can open it."
   }
 }

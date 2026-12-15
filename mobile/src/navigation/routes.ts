@@ -311,6 +311,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'StudioTools', folder: '31f-studio-tools' },
   { name: 'MyPlans', folder: '31e-notes-and-plans' },
   { name: 'HeldComments', folder: '31f-comments-to-review' },
+  { name: 'DuoFeed', folder: '31g-videos-for-two' },
+  { name: 'LockPost', folder: '31h-secret-code' },
   { name: 'MyTrust', folder: '31a-my-trust' },
   { name: 'MyTrustDoc', folder: '31b-my-trust-document' },
   { name: 'MyTrustAsk', folder: '31c-my-trust-ask' },

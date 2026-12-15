@@ -305,6 +305,8 @@ import { MyPlans } from '../MyPlans';   // notes & plans, strict OFF
 Object.assign(ADDON_SCREENS, { MyPlans });
 import { HeldComments } from '../HeldComments';   // comments to review, strict OFF
 Object.assign(ADDON_SCREENS, { HeldComments });
+import { DuoFeed, LockPost } from '../SocialMore';   // videos for two, posts behind a code: strict OFF
+Object.assign(ADDON_SCREENS, { DuoFeed, LockPost });
 import { MyAccess, Wallet } from '../MyAccess';   // R136 app half, strict OFF
 Object.assign(ADDON_SCREENS, { MyAccess, Wallet });
 import { EmergencyInfo } from '../EmergencyInfo';   // R138, strict OFF

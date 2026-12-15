@@ -277,6 +277,8 @@ def can_message(db: Session, me: M.User, target: M.User):
     if blocked_between(db, me.id, target.id) or gone_for(me, target): raise HTTPException(403, "You can't message this person")      # new contact only: a chat that is there doesn't ask
     w = prof(target)["who_can_message"]
     if w == "nobody": raise HTTPException(403, "This person isn't accepting messages")
+    from .social_more import keeps_away
+    if keeps_away(db, target, me): raise HTTPException(403, "This person isn't accepting messages")      # a quiet time from strangers (features.calmTime): the same words, so nobody learns of it
 
 def shown_params(n) -> dict | None:
     """As it goes out: whose name stands in a safety notice ("by") is for the erasure only."""

@@ -148,6 +148,10 @@ WRITE_LIMITS = {
     "orbit_share":    (20, 200, 3600),   # Orbit Map share starts (each notifies friends)
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
     "search_page":    (60, 1500, 60),      # R187: "show more" pages of one search kind per minute (a late page reads more rows)
+    "photo_sticker":  (10, 60, 600),      # cutting a sticker out of an own photo (social_more)
+    "duo":            (20, 200, 3600),    # asking a friend for a video feed for two
+    "code_post":      (30, 200, 3600),    # locking a post with a secret code
+    "unlock":         (30, 120, 3600),    # trying a post's secret code
     "chosen":         (30, 300, 60),       # changing who a Drop is for, and saved groups, per minute
     "private_link":   (30, 300, 60),       # L744: making or opening a private share link, per minute
     "lead_reveal":    (30, 300, 60),       # L1452: revealing a lead's masked phone/email, per minute

@@ -26,3 +26,9 @@ test('mayFetch follows the admin rules: quiet needs charging, cellular only when
   assert.equal(mayFetch({ ...f, quiet: false }, { type: 'wifi', isConnected: true }, true), false);
   assert.equal(mayFetch(f, { type: 'none', isConnected: false }, true), false);
 });
+
+test('leaving the account stops the all-day listener and forgets the last notification (a shared phone)', () => {
+  const read = (p: string) => createRequire(import.meta.url)('node:fs').readFileSync(new URL('../src/' + p, import.meta.url), 'utf8') as string;
+  assert.match(read('lib/rjiAlways.ts'), /onLeave\(\(\) => \{ if \(running\) stopAlways\(\); \}\)/);
+  assert.match(read('lib/push.ts'), /onLeave\(\(\) => \{ lastWhy = null; \}\)/);
+});

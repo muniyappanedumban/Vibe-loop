@@ -1,6 +1,6 @@
 """v2 chat module: conversations, messages, search, bridge, vibes (status), towns."""
 import hmac, json, re, secrets
-from typing import Literal
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Header, Request, Response
 from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select, func, or_, and_
@@ -151,7 +151,7 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
     poll = None
     if m.poll and not m.deleted:
         voters = m.poll.get("voters", {})
-        poll = {"q": m.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in m.poll["options"]], "myVote": voters.get(me.id)}
+        poll = {"q": m.poll["q"], "options": [{"text": o["text"], "votes": o["votes"], **({"pic": _poll_pic(db, m, me, o["pic"])} if o.get("pic") else {})} for o in m.poll["options"]], "myVote": voters.get(me.id)}
     mine = m.sender == me.id
     limit, until = peek_rules(m)
     if m.kind == "snap":
@@ -179,6 +179,10 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
             **({"threadRoot": m.thread_root} if m.thread_root else {}), **({"topic": m.topic} if m.topic else {}),
             **({"viewsLeft": max(0, limit - seen), "viewUntil": until} if m.kind == "viewonce" and not mine else {}),
             **({"views": len(m.opened_by or [])} if m.kind == "viewonce" and mine else {}), **({"sealedOnce": True} if sealed_once(m) else {})}
+
+def _poll_pic(db: Session, m: M.ChatMsg, me: M.User, url: str) -> str | None:
+    from .routes_media import signed_attachment
+    return (signed_attachment({"url": url}, db=db, viewer=me.id, conv=db.get(M.Conv, m.conv_id)) or {}).get("url")
 
 def peek_rules(m: M.ChatMsg) -> tuple[int, int | None]:
     r = m.ref if isinstance(m.ref, dict) and m.ref.get("type") == "peek" else {}
@@ -590,7 +594,9 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
         if not quiet:
             from .social_extras import everyone; everyone(db, c, u, m, told)      # @everyone (groupEveryone, OFF)
 
-class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
+class PollIn(BaseModel):
+    q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
+    pics: list[Annotated[str, Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$", max_length=200)] | None] | None = Field(default=None, max_length=6)      # chatPollPics (OFF): one picture per choice
 class AttachIn(BaseModel):
     url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
     poster: str | None = Field(default=None, pattern=r"^/media/[A-Za-z0-9]+\.(jpg|jpeg|png|webp)$")   # CALLS_15DEC #13: a video's cover (chatVideoTrim)
@@ -703,7 +709,11 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     text = b.text.strip(); poll = None; att = None
     if kind == "poll":
         if not b.poll or any(not o.strip() or len(o) > 80 for o in b.poll.options): raise HTTPException(400, "A poll needs a question and 2–6 options")
-        poll = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
+        from .social_more import poll_pics
+        pics = poll_pics(db, u, b.poll.pics, len(b.poll.options))
+        poll = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0, **({"pic": x} if x else {})} for o, x in zip(b.poll.options, pics)], "voters": {}}
+        if not dry:
+            for x in filter(None, pics): grant_media(db, x.split("/")[-1].split(".")[0], c.id)
     elif kind in ("file", "voice", "snap"):
         if not b.attachment: raise HTTPException(400, f"A {kind} message needs an attachment")
         mf = db.get(M.MediaFile, b.attachment.url.split("/")[-1].split(".")[0])
@@ -929,18 +939,19 @@ def edit_msg(mid: str, b: EditIn, u: M.User = Depends(current_user), db: Session
 
 @router.delete("/messages/{mid}")
 def delete_msg(mid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .social_more import poll_atts
     from .taken_back import take_back
     m, _ = get_msg(db, mid, u)
     if m.sender != u.id: raise HTTPException(403, "You can only unsend your own messages")
     from .chat_due import waiting
     if waiting(m) or not_sent(m):     # planned or never sent: cancelled any time, and only its writer hears of it
-        m.deleted, m.text, m.poll, m.ref, m.enc = True, "", None, None, None
+        pics = poll_atts(m.poll); m.deleted, m.text, m.poll, m.ref, m.enc = True, "", None, None, None
         if r := db.get(M.KV, ("chat_due", m.id)): db.delete(r)
-        take_back(db, m.conv_id, [m.attachment]); db.commit()
+        take_back(db, m.conv_id, [m.attachment, *pics]); db.commit()
         from .realtime import publish; publish([u.id], {"type": "message.updated", "convId": m.conv_id, "message": msg_json(db, m, u)}); return msg_json(db, m, u)
     from .user_app import setting as ua_setting
     if M.now_ms() - m.at > (w := ua_setting(db, "limits.undoWindowMin", u)) * 60_000: raise HTTPException(409, f"Undo window ({w} min) has passed")
-    m.deleted, m.text, m.poll, m.ref, m.enc, m.meta = True, "", None, None, None, None; take_back(db, m.conv_id, [m.attachment]); db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
+    pics = poll_atts(m.poll); m.deleted, m.text, m.poll, m.ref, m.enc, m.meta = True, "", None, None, None, None; take_back(db, m.conv_id, [m.attachment, *pics]); db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
 
 class ReactIn(BaseModel): moji: int = Field(ge=0, le=10000)
 @router.post("/messages/{mid}/react")

@@ -278,14 +278,19 @@ def trip_answer(db: Session, u: M.User, q: str) -> dict | None:
     return {"kind": "trip", "total": total, "estimate": True, "open": "Travel", "items": [{"place": r.place, "area": r.area, "budget": r.budget, "month": r.month} for r in with_budget],
             "say": f"Your own estimate for {len(with_budget)} saved place{'s' if len(with_budget) != 1 else ''}: ₹{total:,}. These are the amounts you wrote, not prices or fares."}
 
+WHY_NAMES = {"messages": "Messages", "calls": "Calls", "social": "Glow activity", "money": "Money", "location": "Location", "account": "Account & security"}
+
 def why_answer(why: str | None) -> dict | None:
     """Explain a notification from its data.why tag: where from, why it came, which switch turns it off."""
     parts = (why or "").split(":")
     if len(parts) != 3 or not all(p.strip() for p in parts): return None
     src, cat, kind = (p.strip() for p in parts)
+    if kind == "security" or cat == "security":
+        return {"kind": "notifyWhy", "from": src, "category": "security", "type": kind, "say": "This is a safety notice about your account. It always comes, even in quiet hours, and it cannot be turned off."}
+    name = WHY_NAMES.get(cat, cat)      # the names on the person's own settings page
     return {"kind": "notifyWhy", "from": src, "category": cat, "type": kind,
-            "say": f"This came from {src} ({cat}): a {kind.replace('_', ' ')} for you. To stop this kind, open System > LoopVib notifications and turn off {cat}. "
-                   "If you no longer see it there, the admin has switched it off for everyone."}
+            "say": f"This came from {src}, under {name}. To stop this kind, open System > LoopVib notifications and turn off {name}. "
+                   + ("Sign-in alerts still come, to keep your account safe. " if cat == "account" else "") + "If you no longer see it there, the admin has switched it off for everyone."}
 
 
 class AskIn(BaseModel):
