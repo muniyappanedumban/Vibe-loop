@@ -64,7 +64,7 @@ const PARTY_MOJI = [7, 42, 118, 203, 311];
 export const WatchParty = withVault('WatchParty', withParams(WatchPartyScreen, ['convId'], 'Watch party'));
 function WatchPartyScreen({ navigation, route }: any) {
   const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
-  const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
+  const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const hostTools = useFeature('partyHost'); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
   const playerRef = useRef<any>(null); const ins = useSafeAreaInsets();
   useEffect(() => {
     if (!on) return;
@@ -85,6 +85,7 @@ function WatchPartyScreen({ navigation, route }: any) {
       <View style={{ paddingTop: ins.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
         <IconBtn dark name="back" label={$t("app.screens.Chains.back", "Back")} size={40} onPress={() => navigation.goBack()} />
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }}>{$t("app.screens.Chains.watch_party", "Watch-party")}</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }} numberOfLines={1}>{state?.title ?? 'Starting…'}</Text></View>
+        {hostTools && state?.next?.length ? <Btn small kind="ghost" title={$t('app.screens.Chains.up_next', 'Play next')} onPress={() => rtSend({ type: 'party.start', convId, postId: state.next[0] })} /> : null}
         {state ? <Btn small kind="danger" title={$t("app.screens.Chains.end", "End")} onPress={() => rtSend({ type: 'party.end', convId })} /> : null}
       </View>
       <View style={{ flex: 1, justifyContent: 'center' }}>

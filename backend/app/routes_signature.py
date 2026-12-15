@@ -281,11 +281,24 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         try: p = viewable_post(db, pid, u)
         except HTTPException: return err("not_found", "That Flick isn't available", t)
         if not p.media_url or p.media_kind != "video": return err("rejected", "Watch-parties need a video Drop", t)
-        st = {"postId": p.id, "mediaUrl": p.media_url, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "host": u.id, "playing": False, "pos": 0.0, "updatedAt": now, "by": u.id}
+        left = [x for x in ((row.value or {}).get("next") or []) if x != p.id] if row else []
+        st = {"next": left, "postId": p.id, "mediaUrl": p.media_url, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "host": u.id, "playing": False, "pos": 0.0, "updatedAt": now, "by": u.id}
         if row: row.value = st
         else: db.add(M.KV(ns=PARTY_NS, key=c.id, value=st))
         db.commit(); publish_as(publish, others, {"type": "party.start", "convId": c.id, "state": st, "from": user_json(u)}, "from", u); return {"type": "party.state", "convId": c.id, "state": st}
     if not row: return err("not_found", "No watch-party in this chat", t)
+    host_tools = feature(db, u, "partyHost")      # host tools (OFF): only the host plays, pauses, seeks, queues and ends
+    if host_tools and t in ("party.sync", "party.next", "party.end") and row.value.get("host") != u.id: return err("forbidden", "Only the host can do that", t)
+    if t == "party.next":      # Up next: the host queues a video for after this one (at most 20)
+        if not host_tools: return err("disabled", "Up next is switched off", t)
+        from .routes_feed import viewable_post
+        pid = str(msg.get("postId", ""))[:40]
+        try: p = viewable_post(db, pid, u)
+        except HTTPException: return err("not_found", "That Flick isn't available", t)
+        if not p.media_url or p.media_kind != "video": return err("rejected", "Watch-parties need a video Drop", t)
+        nxt = [x for x in (row.value.get("next") or []) if x != p.id][-19:] + [p.id]
+        row.value = {**row.value, "next": nxt, "updatedAt": now}; db.commit()
+        publish(others, {"type": "party.sync", "convId": c.id, "state": row.value}); return {"type": "party.state", "convId": c.id, "state": row.value}
     if t == "party.sync":
         try: pos = max(0.0, min(36_000.0, float(msg.get("pos", 0))))
         except (TypeError, ValueError): return err("rejected", "Bad position", t)

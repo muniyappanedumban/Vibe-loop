@@ -967,6 +967,10 @@
 "name": "New Videos layout",
 "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."
 },
+"partyHost": {
+"name": "Watch together host tools",
+"line": "Only the host plays, pauses, skips and ends, and can line up the next video for everyone."
+},
 "partyPlan": {
 "name": "Watch together by plan",
 "line": "Watch together needs a plan that includes it. While off, it stays free for everyone who has it."
