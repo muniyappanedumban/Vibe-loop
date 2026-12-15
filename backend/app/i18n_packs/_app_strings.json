@@ -10966,5 +10966,17 @@
   "app.components.MoneyTabs.wallet": "Wallet",
   "app.components.MoneyTabs.plan_and_payments": "Plan and payments",
   "app.screens.Payments.see_the_plans": "See the plans",
-  "app.screens.Payments.see_my_plan": "See my plan"
+  "app.screens.Payments.see_my_plan": "See my plan",
+  "app.screens.Chains.party_title": "Party",
+  "app.screens.Chains.starting": "Starting…",
+  "app.screens.Chains.party_sub": "Watch together at the same moment",
+  "app.screens.Chains.with_who": "With {name}",
+  "app.screens.Chains.talk": "Talk",
+  "app.screens.Chains.chat": "Chat",
+  "app.screens.Chains.up_next": "Play next",
+  "app.screens.Chains.no_video": "No video yet",
+  "app.screens.Chains.no_video_note": "Open Videos, find one you like and tap Party on it.",
+  "app.screens.Chains.choose_video": "Choose a video",
+  "app.screens.Money.open_hush": "Open Hush",
+  "app.screens.Money.new_post": "New post"
 }

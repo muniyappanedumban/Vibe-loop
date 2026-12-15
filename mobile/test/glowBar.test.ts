@@ -5,8 +5,8 @@ import { readFileSync } from 'node:fs';
 import { GLOW_TABS, glowTabFor } from '../src/navigation/glowTabs.ts';
 const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
 
-test('five Glow tabs in the R179 order: Home, Videos, Create, Messages, Library', () => {
-  assert.deepEqual(GLOW_TABS.map(t => t.label), ['Home', 'Videos', 'Create', 'Messages', 'Library']);
+test('five Glow tabs in the R179 order: Home, Videos, Create, Messages, Profile', () => {
+  assert.deepEqual(GLOW_TABS.map(t => t.label), ['Home', 'Videos', 'Create', 'Messages', 'Profile']);
 });
 test('Videos opens Flicks (Motion); Messages opens the Hush chat list; Library opens Profile', () => {
   assert.equal(GLOW_TABS.find(t => t.key === 'videos')!.route, 'Motion');
