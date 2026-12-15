@@ -88,10 +88,12 @@ function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat'
 }
 
 /** start: the tab the app opened on; the navigator doesn't say until the first tab change. */
+const BUBBLE_FREE = new Set(['Home', 'Today', 'Profile', 'Me']);
 export function ChatBubble({ start }: { start?: string }) {
   const nav = useNavigation<any>(); const p = usePulse(); const mode = useSession(s => s.mode); const skH = useSkyline('hush');
   const tab = useNavigationState(x => { const r: any = x?.routes?.[x.index ?? 0]; return r ? getFocusedRouteNameFromRoute(r) : undefined; }) ?? start;
   if (mode !== 'online' || tab === 'Create') return null;   // on Create it lay over Publish and over the message that says why a post can't go
+  if (BUBBLE_FREE.has(tab ?? 'Home')) return null;   // home has the Glow/Hush switch and the profile its own chat button, so it no longer lies over a post or a card
   return (
     <Pressable onPress={() => switchModule(nav, 'chat')} style={s.bubble} accessibilityRole="button" accessibilityLabel={`Open Hush chat${p.chat ? `, ${p.chat} new` : ''}`}>
       <LinearGradient colors={(skH ? skH.c.gradient : AQUA) as any} style={[s.bubbleIn, skH && { shadowColor: skH.c.accent }]}><ChatIcon name="chats" size={24} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>

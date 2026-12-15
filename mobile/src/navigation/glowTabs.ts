@@ -9,7 +9,7 @@ export const GLOW_TABS: GlowTab[] = [
   { key: 'videos', label: 'Videos', route: 'Motion', space: 'social' },        // Flicks
   { key: 'create', label: 'Create', route: 'Create', space: 'social' },       // the composer
   { key: 'messages', label: 'Messages', route: 'Chats', space: 'chat' },      // the Hush chat list (its own tab space)
-  { key: 'library', label: 'Library', route: 'Profile', space: 'social' },    // saved, downloads and settings live here
+  { key: 'library', label: 'Profile', route: 'Profile', space: 'social' },    // saved, downloads and settings live here
 ];
 
 /** The tab for a route, or Home when the route isn't one of them (so the bar always has a tab selected). */
