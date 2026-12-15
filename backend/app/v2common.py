@@ -135,7 +135,9 @@ def blocked_ids(db, uid) -> set[str]:
 
 def mood_drop(u: M.User) -> dict | None:
     md = (u.profile or {}).get("moodDrop")
-    return md if md and md.get("at", 0) > M.now_ms() - DAY else None
+    if not md or md.get("at", 0) <= M.now_ms() - DAY: return None
+    from .profile_parts import line_shown      # who may see it: the person's own choice
+    return md if line_shown(u) else None
 
 def photo_rule(u: M.User) -> str:
     """everyone | nobody | friends. Any other stored value counts as friends, in single lookups and lists alike."""

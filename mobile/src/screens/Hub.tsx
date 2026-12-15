@@ -1,4 +1,5 @@
 import { CodePosts } from './SocialMore';
+import { ProfileTabs } from '../components/ProfileTabs';
 import { SkylineButton } from '../components/SkylineButtons';
 import { PromoSlot } from '../components/PromoSlot';
 import { SkyGlyph, SkyStars } from '../components/SkyGlyph';
@@ -247,13 +248,14 @@ function CreatorProfileShown({ navigation, route }: any) {
             : chat.newConv([id], undefined, 'glow').then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => { if (e.status === 403 && /friends/i.test(e.message ?? '')) { setDmGate('ask'); show(e.message); } else show(e.message, 'err'); });      // Message, or ask to be friends first; the same for both looks
   // Below the fold (Tagged, Kiosk, Passport, memberships, tip jar, shelf, cards: ~12 calls) mounts once the page is scrolled, or after a short pause.
   const [near, setNear] = useState(false); useEffect(() => { setNear(false); const t = setTimeout(() => setNear(true), 1500); return () => clearTimeout(t); }, [id]);
+  const tabsOn = useSwitch('profileTabs'); const lineOn = useSwitch('profileLine');      // our own layout and the 24-hour line (OFF)
   const fl0 = followLabel(so, id); const fl = fl0 === 'Follow' && srv?.user?.followState === 'requested' ? 'Requested' : fl0; const following = fl !== 'Follow';
   return (
     <View style={{ flex: 1 }}><Screen pad={false} onScrollY={y => { if (y > 40 && !near) setNear(true); }}>
       <View style={{ alignItems: 'flex-end', paddingHorizontal: 20, paddingTop: 8 }}><SearchEntry navigation={navigation} from="profile" who={{ id: srv?.user?.id ?? id, name: shown.name }} /></View>
-      <ProfileHero onMutuals={undefined} tag={srv?.user?.tagline ? String(srv.user.tagline).toUpperCase() : undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
+      <ProfileHero ours={tabsOn} line={lineOn ? srv?.user?.moodDrop?.text : undefined} onMutuals={undefined} tag={srv?.user?.tagline ? String(srv.user.tagline).toUpperCase() : undefined} onStat={k => navigation.push('FollowList', { uid: srv?.user?.id ?? id, tab: k === 'following' ? 'following' : 'followers', name: shown.name })}
         user={{ name: shown.name, handle: `${c.handle}${c.city ? ` · ${c.city}` : ''}${face && face.face !== 'public' ? ` · ${face.face === 'close' ? 'Inner Circle face' : 'Work face'}` : ''}`, hue: c.hue, avatar: creatorOn && ident!.avatar ? ident!.avatar : (c as any).avatar, cover: srv?.user?.cover,
-          profileVideo: srv?.user?.profileVideo, theme: srv?.user?.theme, thanksFrame: srv?.user?.thanksFrame, song: srv?.user?.song, pronouns: srv?.user?.pronouns, posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0, mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
+          profileVideo: srv?.user?.profileVideo, theme: srv?.user?.theme, thanksFrame: srv?.user?.thanksFrame, aiPerson: srv?.user?.aiPerson, numbers: srv?.user?.parts?.numbers, song: srv?.user?.song, pronouns: srv?.user?.pronouns, posts: srv?.user?.posts ?? posts.length, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? 0, mutuals: srv?.user?.mutuals, mutualFriends: srv?.user?.mutualFriends }}
         top={<View style={{ flex: 1, flexDirection: 'row', justifyContent: 'space-between' }}><IconBtn dark name="back" label={$t("app.screens.Hub.back", "Back")} onPress={() => navigation.goBack()} /><IconBtn dark name="more" label={$t("app.screens.Hub.more_options", "More options")} onPress={() => setMore(m => !m)} /></View>} />
       <View style={{ paddingHorizontal: 20 }}>
       <ShortIdChip id={srv?.user?.shortId} onCopied={() => show('ID copied')} />
@@ -293,13 +295,15 @@ function CreatorProfileShown({ navigation, route }: any) {
           <Text style={{ fontSize: 11, fontWeight: '700', marginTop: 4, color: C.ink }} numberOfLines={1}>{h.title}</Text>
         </Pressable>)}
       </ScrollView> : null}
+      {tabsOn ? <>{nv.viewer}<ProfileTabs uid={srv?.user?.id ?? id} name={shown.name} posts={posts} parts={srv?.user?.parts} navigation={navigation} open={openDrop} empty={$t('app.components.ProfileTabs.no_posts', 'No posts yet.')}
+        state={!srv && online() ? <LoadState loading={!srvErr} err={srvErr} onRetry={loadSrv} /> : srv?.locked ? <Text style={T.small}>{$t("app.screens.Hub.this_profile_is_private_follow_to_see_th", "This profile is private — follow to see their Drops.")}</Text> : null} /></> :
       <CollapsibleSection screen="CreatorProfile" id="drops" index={0} title={`Posts · ${srv?.user?.posts ?? posts.length}`}>
         {!srv && online() ? <LoadState loading={!srvErr} err={srvErr} onRetry={loadSrv} /> : null}
         {srv?.locked ? <Text style={T.small}>{$t("app.screens.Hub.this_profile_is_private_follow_to_see_th", "This profile is private — follow to see their Drops.")}</Text> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{nv.viewer}{posts.map((p, gi) => <Rise motionKey="glow.grid_load" index={gi} key={p.id} style={{ width: dropWidth(srv?.user?.theme, gi, '32%') as any }}>{p.pinned ? <Drop motionKey="glow.pinned_post" style={{ position: 'absolute', top: 4, left: 4, zIndex: 2 }}><View accessible accessibilityLabel={$t("app.screens.Hub.pinned", "Pinned")}><Icon name="pin" size={16} color={C.ink} /></View></Drop> : null}<Pressable accessibilityRole="button" accessibilityLabel={pictureLabel(p as any, creator(p.by, p.authors).name)} style={{ width: '100%' }} onPress={() => openDrop(p)}><Media uri={p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? posterOf(p) : mediaUri(p.mediaUrl)} hue={p.hue} lens={lensOf(p)} h={dropHeight(srv?.user?.theme, gi, 130)} radius={12}>{p.mediaKind === 'video' || isVideoUrl(p.mediaUrl) ? <Icon name="play" size={18} color="#fff" /> : null}</Media></Pressable></Rise>)}</View>
-      </CollapsibleSection>
+      </CollapsibleSection>}
       {near ? <>
-      <TaggedShelf id={id} navigation={navigation} />
+      {tabsOn && srv?.user?.parts?.together ? null : <TaggedShelf id={id} navigation={navigation} />}{/* with the new layout it is the Together tab */}
       <ShopShelf creatorId={id} navigation={navigation} />
       {!srv?.locked ? <PassportRow id={id} navigation={navigation} /> : null}
       {online() && !srv?.locked ? <MembersJoinCard creatorId={id} show={show} /> : null}

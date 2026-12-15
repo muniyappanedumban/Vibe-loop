@@ -20,10 +20,12 @@ import { mediaKindOf } from '../../lib/mediaFile';
 type Kind = 'media' | 'files' | 'links';
 const size = (b?: number) => (!b ? '' : b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
+const Page = ({ inside, children }: { inside: boolean; children: React.ReactNode }) => (inside ? <View>{children}</View> : <CScreen>{children}</CScreen>);
 function ChatMediaScreen({ route, navigation }: any) {
   const repostOn = useFeature('hushToGlow');  // #368 owner's own Hush media → Glow (explicit, never automatic)
   const id: string = route?.params?.id; const title: string = route?.params?.title ?? 'Chat';
-  const [kind, setKind] = useState<Kind>('media'); const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<number | null>(null);
+  const inside = route?.params?.inside as Kind | undefined;      // shown inside a person's page (HushPerson): that page has the title and the tabs
+  const [picked, setKind] = useState<Kind>('media'); const kind = inside ?? picked; const [items, setItems] = useState<any[]>([]); const [next, setNext] = useState<number | null>(null);
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const { open, viewer } = useMediaViewer();
   const load = (before?: number | null) => { setBusy(true); setErr(null);
     chat.convMedia(id, kind, before).then(r => { setItems(x => (before ? [...x, ...r.items] : r.items)); setNext(r.next); }).catch(e => setErr(e.message ?? 'Could not load')).finally(() => setBusy(false)); };
@@ -34,9 +36,9 @@ function ChatMediaScreen({ route, navigation }: any) {
   const k = q.trim().toLowerCase();
   const shown = !k ? items : items.filter(x => kind === 'files' ? String(x.attachment?.name ?? '').toLowerCase().includes(k) : (x.links ?? []).some((l: string) => l.toLowerCase().includes(k)));
   return (
-    <View style={{ flex: 1 }}><CScreen>
-      <CHeader title={$t("app.chat.screens.ChatMedia.media_files_links", "Media, files & links")} sub={title} />
-      <Ev motionKey="hush.r72_hush_media_private_media_grid_segment" kind="slide" trigger={kind}><CSegmented options={[{ key: 'media', label: 'Media' }, { key: 'files', label: 'Files' }, { key: 'links', label: 'Links' }]} value={kind} onChange={setKind} style={{ marginBottom: 14 }} /></Ev>
+    <View style={inside ? undefined : { flex: 1 }}><Page inside={!!inside}>
+      {inside ? null : <><CHeader title={$t("app.chat.screens.ChatMedia.media_files_links", "Media, files & links")} sub={title} />
+      <Ev motionKey="hush.r72_hush_media_private_media_grid_segment" kind="slide" trigger={kind}><CSegmented options={[{ key: 'media', label: 'Media' }, { key: 'files', label: 'Files' }, { key: 'links', label: 'Links' }]} value={kind} onChange={setKind} style={{ marginBottom: 14 }} /></Ev></>}
       {err ? <Text style={ct.small}>{err}</Text> : null}
       {findOn && kind !== 'media' ? <CInput placeholder={kind === 'files' ? 'Find a file by name' : 'Find a link'} value={q} onChangeText={setQ} accessibilityLabel={kind === 'files' ? 'Find a file by name' : 'Find a link'} /> : null}
       {kind === 'media' ? (
@@ -57,7 +59,7 @@ function ChatMediaScreen({ route, navigation }: any) {
       {kind === 'media' && !items.length && !busy ? <Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.ChatMedia.photos_and_videos_you_share_in_this_chat", "Photos and videos you share in this chat show up here.")}</Text> : null}
       {busy ? <View style={{ flexDirection: 'row', gap: 4, marginTop: 4 }}>{[0, 1, 2].map(k => <Skeleton key={k} w="32.5%" h={110} r={10} />)}</View> : next ? <Pressable onPress={() => load(next)} style={{ marginTop: 14, alignSelf: 'center' }} accessibilityRole="button"><Text style={{ color: CC.teal, fontWeight: '700' }}>{$t("app.chat.screens.ChatMedia.load_older", "Load older")}</Text></Pressable> : null}
       <Text style={[ct.small, { marginTop: 16 }]}>{$t("app.chat.screens.ChatMedia.end_to_end_encrypted_messages_aren_t_lis", "End-to-end encrypted messages aren't listed here — only your devices can read them.")}</Text>
-    </CScreen>{viewer}</View>
+    </Page>{viewer}</View>
   );
 }
 export const ChatMedia = withVault('ChatMedia', ChatMediaScreen);

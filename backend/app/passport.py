@@ -32,7 +32,8 @@ def card(db: Session, u: M.User, variant: str) -> dict:
          "link": f"{site}/@{u.handle.lstrip('@')}" if site and _visible_user(u) else None}
     if variant != "hush":
         d["bio"] = (u.bio or "")[:160]; d["tagline"] = (p.get("tagline") or "")[:80]
-        d["glow"] = {"followers": n(M.Edge.target == u.id), "following": n(M.Edge.user_id == u.id),
+        from .profile_parts import shown_numbers
+        if shown_numbers(u): d["glow"] = {"followers": n(M.Edge.target == u.id), "following": n(M.Edge.user_id == u.id),
                      "posts": db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id, M.Post.hidden.is_(False), M.Post.publish_at.is_(None), M.Post.audience.not_in(("quiet", "chosen")))) or 0}
     if variant != "glow": d["chatBio"] = (p.get("chat_bio") or "")[:120]
     return add_seals(db, [d], "hush" if variant == "hush" else "glow")[0]

@@ -449,3 +449,6 @@ import { PartyJoin } from '../PartyJoin';      // Party: join by code, invites, 
 Object.assign(ADDON_SCREENS, { PartyJoin });
 import { OldMoods } from '../../chat/screens/OldMoods';      // my own ended Moods, for me only (moodArchive, OFF)
 Object.assign(ADDON_SCREENS, { OldMoods });
+import { WhatOthersSee, WhoFindsMe } from '../ProfileParts';      // what others see of me, who can find me (profile_parts.py, OFF)
+import { HushPerson } from '../../chat/screens/HushPerson';
+Object.assign(ADDON_SCREENS, { WhatOthersSee, WhoFindsMe, HushPerson });

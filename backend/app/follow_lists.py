@@ -23,6 +23,8 @@ def _list(uid: str, which: Literal["followers", "following"], cursor: int, q: st
     if not t or (t.settings or {}).get("deletedAt") or hidden_from(u, t) or blocked_between(db, u.id, t.id): raise HTTPException(404, "Not found")
     from .routes_v6 import is_private
     if is_private(t) and u.id != t.id and not db.get(M.Edge, (u.id, "follow", t.id)): raise HTTPException(403, "This account is private")
+    from .profile_parts import parts
+    if u.id != t.id and not parts(t)["numbers"]: raise HTTPException(403, "This person keeps these lists to themselves")
     col_me, col_other = (M.Edge.target, M.Edge.user_id) if which == "followers" else (M.Edge.user_id, M.Edge.target)
     ids = db.scalars(select(col_other).where(M.Edge.kind == "follow", col_me == t.id)).all()
     blocked = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "block"))) | set(db.scalars(select(M.Edge.user_id).where(M.Edge.target == u.id, M.Edge.kind == "block")))
