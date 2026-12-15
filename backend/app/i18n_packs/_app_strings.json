@@ -13,6 +13,7 @@
   "app.screens.RjiVision.use": "Use in Create",
   "app.screens.RjiVision.entryline": "What is ready today",
   "app.screens.RjiCreate.by_words": "Built from your own words only.",
+  "app.screens.PetCare.checked": "Checked by {by} on {on}. Source: {source}",
   "app.screens.RjiSettings.allday": "Listen for “Hello RAJI” all day",
   "app.screens.RjiSettings.settingup": "Setting up…",
   "app.screens.RjiSettings.setupnow": "Set up voice on this phone now",
