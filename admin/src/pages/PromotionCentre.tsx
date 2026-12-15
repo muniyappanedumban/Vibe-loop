@@ -11,7 +11,7 @@ import { KIT } from '../App';
 import { api, useApi, uploadFile } from '../api';
 import { BrandTools } from './BrandTools';
 import { PromoEdit } from './PromoEdit';
-import { PromoSeen } from './PromoRules';
+import { PromoSeen, PromoSummary } from './PromoRules';
 import { NAMES } from '../promoRules';
 import type { PromoFull } from '../promoEdit';
 
@@ -67,7 +67,7 @@ export function PromotionCentre() {
       </Card>
       {tab === 'settings' && <SettingsTab go={go} />}
       {tab === 'brands' && <BrandsTab go={go} />}
-      {tab === 'promotions' && <PromotionsTab go={go} />}
+      {tab === 'promotions' && <><PromoSummary /><PromotionsTab go={go} /></>}
       {tab === 'rules' && <RulesTab />}
     </div>
   );
@@ -83,7 +83,7 @@ function SettingsTab({ go }: { go: Go }) {
       <p className="note">Stops every promotion, in-app message, business ad, “From LoopVib” promo and Spark Boost at once. Security announcements are never affected.</p>
       {d.killedAt
         ? <button className="btn" onClick={() => go(() => api('/admin/promotions/unkill', { method: 'POST' }), 'Resumed', s.reload)}>Resume promotions</button>
-        : <button className="btn danger" onClick={async () => await sure('Stop all promotions and ads now?') && go(() => api('/admin/promotions/kill', { method: 'POST' }), 'Stopped', s.reload)}>Stop promotions and ads now</button>}
+        : <button className="btn danger" onClick={async () => { const reason = await ask('Stop all promotions and ads now? You can write why, or leave it empty.'); if (reason !== null && reason !== undefined) await go(() => api('/admin/promotions/kill', { method: 'POST', body: { reason } }), 'Stopped', s.reload); }}>Stop promotions and ads now</button>}
     </Card>
     <Card title="Switches">
       <div className="row"><Toggle on={d.enabled} label="Promotions on" onClick={() => put({ enabled: !d.enabled })} /><span>Promotions on (master switch)</span></div>

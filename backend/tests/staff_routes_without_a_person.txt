@@ -192,6 +192,8 @@
 /admin/promotions/{pid}/rollback
 /admin/promotions/{pid}/publish-own
 /admin/promotions/{pid}/seen
+/admin/promotions/{pid}/seen.csv
+/admin/promotions/rule-templates/{name}
 /admin/promotions/{pid}/versions
 /admin/promotions/{pid}/{action}
 /admin/r78/rewards/{rid}

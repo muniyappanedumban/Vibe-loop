@@ -4,6 +4,7 @@
 //   Companies (EM-11-017 directory) · CompanyPage (EM-15-005) · CompanyEnquiry (EM-17-107) · OrgEnquiries (inbox)
 //   LocalJobs (EM-11-012) · ProServices (EM-21-013 offerings) · BookService (EM-17-105 booking; the meetings list is MyMeetings in Jobs.tsx)
 // Every number and list comes from the API — no sample data. Adults only (the server enforces it; screens explain it).
+import { PromoSlot } from '../../components/PromoSlot';
 import { ReportFlag } from '../../components/ReportFlag';
 import { WorkFee } from '../../components/WorkFee';
 import React, { useEffect, useState } from 'react';
@@ -248,6 +249,7 @@ export function CompanyPage({ route, navigation }: any) {
       <Text style={[T.h3, { marginTop: 8 }]}>Open jobs</Text>
       {!c.openJobs.length ? <Text style={T.small}>No open jobs right now.</Text> : c.openJobs.map((j: any) => <Row key={j.id} title={j.title} sub={j.location || j.workMode} onPress={() => navigation.navigate('JobDetail', { id: j.id })} />)}
     </> : null}
+    <View style={{ marginTop: 28 }}><PromoSlot placement="business" /></View>
   </Screen>;
 }
 

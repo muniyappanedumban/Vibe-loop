@@ -12,6 +12,6 @@ export function WebPromo({ place }: { place: 'adsmgr' | 'signin' }) {
   if (!p) return null;
   return <aside className="card webpromo" aria-label={p.label}>
     <div className="row"><span className="muted small">{p.label}</span><span className="grow" /><button type="button" className="btn btn--link" onClick={() => setP(null)}>Hide</button></div>
-    {p.image ? <img src={p.image} alt="" /> : null}<h2>{p.title}</h2>{p.text ? <p>{p.text}</p> : null}
+    {p.image ? <img src={p.image} alt="" /> : null}<h2>{p.title}</h2>{p.text ? <p>{p.text}</p> : null}{p.note ? <p><small>{p.note}</small></p> : null}
     {p.cta ? <p><a className="btn btn--primary" href={p.cta.url} target="_blank" rel="noopener noreferrer">{p.cta.label}</a></p> : null}</aside>;
 }

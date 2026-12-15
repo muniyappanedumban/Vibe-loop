@@ -24,7 +24,8 @@ from .security import audit
 
 router = APIRouter()
 MKT = perm("marketing")
-NEW_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin")
+NEW_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin", "profile", "business")
+OWN_ONLY = ("signin", "profile", "business")      # owner 16 Dec: on a person's or a business's own page only our own promotions, after their content
 WEB_SURFACES = ("web", "landing", "adsmgr", "signin")      # public pages: nobody is signed in, so no audience rules apply
 NEW_FORMATS = ("story", "carousel", "shorts", "drift", "blink")
 FRAMED = ("story", "carousel")
@@ -55,12 +56,15 @@ def validate(db: Session, b) -> None:
     if b.format == "blink" and not b.media: raise HTTPException(400, "A blink needs a picture or a short video")
     seg = b.segment
     if any(not 0 <= d <= 6 for d in seg.days) or (seg.hours and (len(seg.hours) != 2 or not 0 <= seg.hours[0] < seg.hours[1] <= 24)): raise HTTPException(400, "days are 0-6 (Monday first); hours are [from, to) within 0-24")
+    if set(b.surfaces) & {"profile", "business"} and (b.klass not in ("essential", "official", "internal") or not b.skippable): raise HTTPException(400, "Profile and business pages take our own promotions only, and people can always close them")
     if "signin" in b.surfaces and (b.klass not in ("essential", "official", "internal") or not b.skippable): raise HTTPException(400, "Sign-in takes our own promotions only, and people can always close them")
     if any(p not in ("android", "ios", "web") for p in seg.platforms): raise HTTPException(400, "platforms: android, ios, web")
     if (p := st.get("product")) is not None:
         from .routes_app_family import live
         if p not in live(db)["apps"]: raise HTTPException(400, "Pick a product from App Family")
-    if set(b.surfaces) & set(WEB_SURFACES) and (seg.langs or seg.platforms or seg.gender != "all" or seg.newWithinDays or seg.olderThanDays):
+    from .promo_report import validate as more, rules
+    more(b)
+    if set(b.surfaces) & set(WEB_SURFACES) and (rules(seg.model_dump()) or seg.langs or seg.platforms or seg.gender != "all" or seg.newWithinDays or seg.olderThanDays):
         raise HTTPException(400, "Website places show to visitors who aren't signed in: no audience rules there")
 
 
@@ -140,6 +144,7 @@ def seen(pid: str, offset: int = Query(0, ge=0, le=100_000), limit: int = Query(
     """Counted from recorded events only. State and district are the person's own today, "" when they never said."""
     from .promotions import PromotionEvent as E, _get
     from .geo_india import GeoPin
+    from .promo_report import split
     p = _get(db, pid); w = (E.promotion_id == pid, E.type == seen_type(p))
     per = select(E.user_id, func.count().label("n"), func.min(E.at).label("first"), func.max(E.at).label("last")).where(*w).group_by(E.user_id).subquery()
     views, people, again = db.execute(
@@ -161,5 +166,6 @@ def seen(pid: str, offset: int = Query(0, ge=0, le=100_000), limit: int = Query(
             "perDay": [{"day": d, "views": v, "people": n, "perPerson": round(v / n, 2)} for d, v, n in days],
             "byState": by(st, select(st, func.sum(per.c.n), func.count()).select_from(per).join(M.User, M.User.id == per.c.user_id)),
             "byDistrict": by(di, select(di, func.sum(per.c.n), func.count()).select_from(per).join(M.User, M.User.id == per.c.user_id).outerjoin(GeoPin, GeoPin.pin == M.User.profile["pin"].as_string())),
+            "byPlace": split(db, w, E.place), "byPlatform": split(db, w, E.platform),
             "byZone": [{"name": (zs.get(k) or {}).get("name", k), "views": v, "people": n} for k, (v, n) in sorted(zone.items(), key=lambda x: -x[1][0])[:50]],
             "history": [{"handle": h, "views": n, "firstAt": f, "lastAt": l} for h, n, f, l in rows]}
