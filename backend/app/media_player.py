@@ -30,6 +30,7 @@ NEEDS = {p: [MAIN] if p == "everywhere" else [MAIN, "playerEverywhere"] for p in
 for _p, _k in PARTS.items():
     BASE["features"].setdefault(_k, False); META[_k] = ("both", "vibeloop7", "normal", NEEDS[_p])
 # Party by plan (Videos + Party redesign): OFF = Watch together stays free; ON = it needs the plan key watch_party
+BASE["features"].setdefault("videosLayout", False); META["videosLayout"] = ("glow", "vibeloop7", "normal", [])
 BASE["features"].setdefault("partyPlan", False); META["partyPlan"] = ("glow", "vibeloop7", "normal", ["watchParty"])
 
 
