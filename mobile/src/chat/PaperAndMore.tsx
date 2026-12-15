@@ -1,6 +1,7 @@
 // Owner 16 Dec (yes to the features page): small additions to Hush, each behind its own switch (OFF). Servers: chat_story_extras.py, photo_paper_extras.py.
 import React, { useEffect, useState } from 'react';
-import { Image, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
+import { MoModal } from '../lib/motion';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as $t, useLimit, useSwitch } from '../lib/config';
 import { call } from '../lib/api';
@@ -52,7 +53,7 @@ export function PaperScan({ open, onClose, onSend }: { open: boolean; onClose: (
     for (const f of got) { const up = await uploadMedia(f.uri, f.mime, f.name); const p = await scan(up.url, look); setPages(x => [...x, p]); } });
   const change = (l: Look) => job($t("app.chat.PaperAndMore.changing", "Changing the pages…"), async () => { setLook(l); const out: Page[] = []; for (const p of pages) out.push(p.look === l ? p : await scan(p.photo, l)); setPages(out); });
   const send = () => job($t("app.chat.PaperAndMore.making", "Making the PDF…"), async () => { const f = await call<any>('POST', '/paper/pdf', { pages: pages.map(p => p.url), photos: pages.map(p => p.photo), name: name.trim() }); await onSend(f); onClose(); });
-  return <Modal visible={open} animationType="slide" onRequestClose={busy ? () => {} : onClose} statusBarTranslucent><View style={{ flex: 1, backgroundColor: CC.bg, paddingTop: ins.top + 8 }}>
+  return <MoModal visible={open} animationType="slide" onRequestClose={busy ? () => {} : onClose} statusBarTranslucent><View style={{ flex: 1, backgroundColor: CC.bg, paddingTop: ins.top + 8 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 10 }}><Text style={[ct.h1, { flex: 1 }]} accessibilityRole="header">{$t("app.chat.PaperAndMore.scan", "Scan a paper")}</Text>
       <Pressable onPress={onClose} disabled={!!busy} accessibilityRole="button" accessibilityLabel={$t("app.chat.PaperAndMore.close", "Close")} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="close" size={22} color={CC.ink} /></Pressable></View>
     <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: ins.bottom + 30, gap: 12 }} keyboardShouldPersistTaps="handled">
@@ -68,18 +69,18 @@ export function PaperScan({ open, onClose, onSend }: { open: boolean; onClose: (
         : <Text style={ct.small}>{$t("app.chat.PaperAndMore.full", "That is the most pages for one PDF.")}</Text>}
       {busy || err ? <Text style={[ct.small, err ? { color: CC.coral, fontWeight: '700' } : null]} accessibilityLiveRegion="polite">{busy || err}</Text> : null}
       {pages.length ? <CBtn title={`${$t("app.chat.PaperAndMore.send_pdf", "Send as PDF")} (${pages.length})`} icon="send" disabled={!!busy} onPress={send} /> : null}
-    </ScrollView></View></Modal>;
+    </ScrollView></View></MoModal>;
 }
 
 /** movingPhotos: asked once, before a photo that has a film goes out. Closing sends nothing. */
 export function MovingAsk({ file, onDone }: { file: PickedMedia | null; onDone: (f: PickedMedia | null) => void }) {
   const ins = useSafeAreaInsets(); const [on, setOn] = useState(true); const [sound, setSound] = useState(false); useEffect(() => { setOn(true); setSound(false); }, [file?.uri]);
-  return <Modal visible={!!file} transparent animationType="slide" onRequestClose={() => onDone(null)}><View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,.45)' }}>
+  return <MoModal visible={!!file} transparent animationType="slide" onRequestClose={() => onDone(null)}><View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,.45)' }}>
     <View accessibilityViewIsModal style={{ backgroundColor: CC.bg, borderTopLeftRadius: 26, borderTopRightRadius: 26, padding: 18, paddingBottom: ins.bottom + 18, gap: 10 }}>
       <Text style={ct.h3} accessibilityRole="header">{$t("app.chat.PaperAndMore.this_moves", "This photo can move")}</Text>
       {file ? <Image source={{ uri: file.uri }} style={{ width: '100%', height: 220, borderRadius: 16 }} resizeMode="cover" /> : null}
       <CToggleRow value={on} onChange={setOn} label={$t("app.chat.PaperAndMore.moving", "Moving photo")} />
       {on ? <CToggleRow value={sound} onChange={setSound} label={$t("app.chat.PaperAndMore.with_sound", "With sound")} /> : null}
       <CBtn title={$t("app.chat.PaperAndMore.use", "Continue")} onPress={() => file && onDone({ ...file, moving: on ? (sound ? 'sound' : 'on') : undefined })} />
-      <CBtn kind="ghost" title={$t("app.chat.PaperAndMore.cancel", "Cancel")} onPress={() => onDone(null)} /></View></View></Modal>;
+      <CBtn kind="ghost" title={$t("app.chat.PaperAndMore.cancel", "Cancel")} onPress={() => onDone(null)} /></View></View></MoModal>;
 }

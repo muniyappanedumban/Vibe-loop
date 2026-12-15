@@ -25,7 +25,7 @@ export function StoryComments({ id, onBusy }: { id: string; onBusy?: (b: boolean
   if (!on || !d || (!d.items.length && !d.may)) return null;
   const show = (b: boolean) => { setOpen(b); onBusy?.(b); };
   const act = (f: () => Promise<any>) => { if (busy) return; setBusy(true); setErr(''); f().then(load).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
-  const line = (c: Cm) => <Text style={[white, { fontSize: 13 }]} numberOfLines={open ? undefined : 1}><Text style={{ fontWeight: '700' }}>{c.mine ? $t("app.components.StoryMore.you", "You") : c.user.name}: </Text>{c.text}</Text>;
+  const line = (c: Cm) => <Text style={[white, { fontSize: 13 }]} numberOfLines={open ? undefined : 1}><Text style={[white, { fontWeight: '700' }]}>{c.mine ? $t("app.components.StoryMore.you", "You") : c.user.name}: </Text>{c.text}</Text>;
   if (!open) return <View style={{ alignItems: 'flex-start', gap: 6, marginBottom: 8 }}>
     {d.items.slice(-2).map(c => <View key={c.id} pointerEvents="none" style={[pill, { maxWidth: '88%' }]}>{line(c)}</View>)}
     <Pressable onPress={() => show(true)} accessibilityRole="button" hitSlop={8} style={[pill, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}><Icon name="comment" size={15} color="#fff" />
