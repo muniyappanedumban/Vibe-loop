@@ -1,4 +1,18 @@
 {
+  "payNotDone": {
+    "name": "Payment not completed notice",
+    "purpose": "People get one line in the app when a payment they started didn't go through",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
+  "payMail": {
+    "name": "Payment e-mails",
+    "purpose": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
   "rjiPricesLimits": {
     "name": "RAJI prices by area and person, and monthly limits",
     "purpose": "Staff set a RAJI plan price for an area or one person, and limits for the month, talking time, text length and answers at the same time",

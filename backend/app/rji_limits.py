@@ -56,8 +56,8 @@ def get_prices(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
 @router.put("/admin/rji/prices")
 def put_prices(b: PricesIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     from .config_resolver import zones
-    from .india_states import codes
-    known = {z.upper() for z in zones(db)}; bad = next((k for k in b.areas if k.upper() not in known and not codes(k.upper())), None)
+    from .gst import STATE_BY_NAME
+    known = {z.upper() for z in zones(db)} | {k for k in STATE_BY_NAME if len(k) == 2}; bad = next((k for k in b.areas if k.upper() not in known), None)
     if bad: raise HTTPException(422, f"Unknown area {bad}: use a state code or a zone name")
     row = kv_lock(db, NS, "prices", {}); row.value = {k.upper(): v for k, x in b.areas.items() if (v := _clean(x))}
     audit(db, a.handle, "rji.prices", str(row.value)[:200]); db.commit(); return get_prices(a, db)

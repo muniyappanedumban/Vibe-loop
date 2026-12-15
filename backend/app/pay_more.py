@@ -1,0 +1,152 @@
+"""The rest of the owner's payment plan (PAYMENTS_GAPS_16DEC.md, "Build next"): staff pages only, nothing here moves money.
+  GET  /admin/money/events?gateway=&result=    the last signed and refused messages of each payment gateway: never their contents
+  GET  /admin/money/files/{what}?format=      refunds, disputes, journal, trial-balance, credits, service-credits, ad-wallet for a time
+  GET  /admin/money/close-month/{YYYY-MM}      the month's figures, its open days, and what changed since it was closed
+  POST /admin/money/close-month/{YYYY-MM}      closes it (features.financeClose): every day first, or a written note; POST …/reopen {reason}
+The books never take an entry with an old date (journal.post stamps now), so a closed month's entries can't change; a correction is a new entry today."""
+import csv, datetime as dt, io, logging, threading, time
+from zoneinfo import ZoneInfo
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from . import models as M
+from .db import get_db
+from .finance_close import CloseIn, FIN, NS as DAYS, READ, ReopenIn, _on, _today, figures
+from .security import audit
+
+router = APIRouter(tags=["finance"]); log = logging.getLogger("vibeloop.payevents")
+GATEWAYS = ("razorpay", "cashfree", "phonepe", "paytm", "payu"); EVENTS = "payevents"; KEEP = 150; ROWS = 50_000
+FN = {"_wh_razorpay": "razorpay", "_wh_cashfree": "cashfree", "_phonepe": "phonepe"}
+_last: dict[str, float] = {}; _missed: dict[str, int] = {}; _lock = threading.Lock()
+
+
+# ---------- what each gateway sent ----------
+def gateway_of(fn: str, args: tuple) -> str | None: return FN.get(fn) or (args[0] if fn == "_form" and args and args[0] in ("paytm", "payu") else None)
+
+def keep(gw: str, result: str, why: str = "", order: str | None = None) -> None:
+    """One line about a message: when, what became of it, its order. In its own session and never in the way of the payment. Refused ones can be sent
+    by anybody, so at most one line in ten seconds is written for them; the rest are only counted."""
+    from .db import SessionLocal
+    from .kvutil import kv_lock
+    n = 1
+    if result == "refused":
+        with _lock:
+            if time.monotonic() - _last.get(gw, -99) < 10: _missed[gw] = _missed.get(gw, 0) + 1; return
+            _last[gw] = time.monotonic(); n += _missed.pop(gw, 0)
+    try:
+        with SessionLocal() as db:
+            r = kv_lock(db, EVENTS, gw); v = dict(r.value or {}); now = M.now_ms()
+            v["rows"] = [{"at": now, "result": result, "why": why[:160], "order": order, "n": n}, *v.get("rows", [])][:KEEP]
+            v["count"] = {**v.get("count", {}), result: v.get("count", {}).get(result, 0) + n}; v[f"{result}At"] = now
+            r.value = v; db.commit()
+    except Exception: log.exception("a payment message of %s wasn't listed", gw)
+
+def told(fn: str, args: tuple, out=None, err: Exception | None = None) -> None:
+    """After a webhook was handled (routes_money._in_thread)."""
+    if not (gw := gateway_of(fn, args)): return
+    if err is None:
+        o = out or {}; keep(gw, "repeat" if o.get("duplicate") else "received", f"ignored: {o['ignored']}" if o.get("ignored") else "refund" if "refund" in o else "dispute" if "dispute" in o else str(o.get("status") or "no order of ours"), o.get("order"))
+    elif isinstance(err, HTTPException): keep(gw, "later" if err.status_code == 503 else "refused", str(err.detail))
+    else: keep(gw, "failed", type(err).__name__)
+
+@router.get("/admin/money/events")
+def events(gateway: str | None = Query(default=None, max_length=12), result: str | None = Query(default=None, max_length=10), a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    last = dict(db.execute(select(M.Order.provider, func.max(M.Order.paid_at)).where(M.Order.provider.in_(GATEWAYS), M.Order.paid_at.is_not(None), ~func.coalesce(M.Order.note, "").startswith("demo")).group_by(M.Order.provider)).all())
+    kept = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == EVENTS))}
+    rows = [{"gateway": g, **x} for g, v in kept.items() for x in v.get("rows", []) if (not gateway or g == gateway) and (not result or x["result"] == result)]
+    return {"gateways": [{"name": g, "lastPaid": last.get(g), "lastMessage": kept.get(g, {}).get("receivedAt"), "lastRefused": kept.get(g, {}).get("refusedAt"), "count": kept.get(g, {}).get("count", {})} for g in GATEWAYS],
+            "rows": sorted(rows, key=lambda x: -x["at"])[:300]}
+
+
+# ---------- files ----------
+def _when(ms) -> str: return dt.datetime.fromtimestamp(ms / 1000, ZoneInfo("Asia/Kolkata")).strftime("%Y-%m-%d %H:%M") if ms else ""
+def _rs(n) -> str: return f"{int(n or 0) / 100:.2f}"
+
+def _refunds(db, s, e):
+    from .models_recon import Refund as R
+    yield ["time", "refund", "order", "gateway", "amount", "status", "reason", "asked by", "done by", "done"]
+    for r, p in db.execute(select(R, M.Order.provider).outerjoin(M.Order, M.Order.id == R.order_id).where(R.at >= s, R.at < e).order_by(R.at, R.id).limit(ROWS + 1)): yield [_when(r.at), r.id, r.order_id, p, _rs(r.amount), r.status, r.reason, r.requested_by, r.processed_by or "", _when(r.processed_at)]
+
+def _disputes(db, s, e):
+    yield ["time", "dispute", "order", "amount", "status", "taken back", "answer by", "reason"]
+    for d in sorted((r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "disputes"))), key=lambda d: d["at"]):
+        if s <= d["at"] < e: yield [_when(d["at"]), d["id"], d.get("orderId") or "", _rs(d["amount"]), d["status"], _rs(d.get("takenBack")), _when(d.get("dueAt")), d["reason"]]
+
+def _journal(db, s, e):
+    from .journal import JournalEntry as E, JournalLine as L
+    yield ["time", "entry", "kind", "about", "account", "party", "debit", "credit", "currency", "test", "by", "memo"]
+    for x, l in db.execute(select(E, L).join(L, L.entry_id == E.id).where(E.at >= s, E.at < e).order_by(E.at, E.id, L.id).limit(ROWS + 1)): yield [_when(x.at), x.id, x.kind, x.ref, l.account, l.party_id or "", _rs(max(l.amount, 0)), _rs(max(-l.amount, 0)), x.currency, "yes" if x.test_mode else "", x.by, x.memo]
+
+def _trial(db, s, e):
+    """Every account at the end of the time asked for, real money only."""
+    from .journal import ACCOUNTS, JournalEntry as E, JournalLine as L
+    yield ["account", "type", "debit", "credit"]; d = c = 0
+    for acc, n in db.execute(select(L.account, func.sum(L.amount)).join(E, E.id == L.entry_id).where(E.at < e, E.test_mode.is_(False)).group_by(L.account).order_by(L.account)):
+        n = int(n or 0); d += max(n, 0); c += max(-n, 0); yield [acc, ACCOUNTS.get(acc, ""), _rs(max(n, 0)), _rs(max(-n, 0))]
+    yield ["total", "", _rs(d), _rs(c)]
+
+def _credits(db, s, e):
+    C = M.CreditEntry; yield ["time", "person", "points", "reason", "about", "by"]
+    for r in db.scalars(select(C).where(C.at >= s, C.at < e).order_by(C.at, C.id).limit(ROWS + 1)): yield [_when(r.at), r.user_id, r.delta, r.reason, r.ref or "", r.by]
+
+def _service(db, s, e):
+    from .service_credits import ServiceCreditEntry as C
+    yield ["time", "person", "kind", "credits", "reserved", "about", "note", "by"]
+    for r in db.scalars(select(C).where(C.at >= s, C.at < e).order_by(C.at, C.id).limit(ROWS + 1)): yield [_when(r.at), r.user_id, r.kind, r.available, r.reserved, r.ref, r.note, r.by]
+
+def _ads(db, s, e):
+    from .models_ads import AdWalletEntry as W
+    yield ["time", "advertiser", "kind", "amount", "campaign", "order", "note"]
+    for r in db.scalars(select(W).where(W.at >= s, W.at < e).order_by(W.at, W.id).limit(ROWS + 1)): yield [_when(r.at), r.advertiser_id, r.kind, _rs(r.amount), r.campaign_id or "", r.order_id or "", r.note]
+
+FILES = {"refunds": _refunds, "disputes": _disputes, "journal": _journal, "trial-balance": _trial, "credits": _credits, "service-credits": _service, "ad-wallet": _ads}
+
+@router.get("/admin/money/files/{what}")
+def file(what: str, frm: int = Query(alias="from", ge=0), to: int = Query(ge=0), format: str = Query(default="csv", pattern="^(csv|xlsx)$"), a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    from .csv_safe import as_asked, row
+    if what not in FILES: raise HTTPException(404, "No such file")
+    if not frm < to <= frm + 367 * 86_400_000: raise HTTPException(400, "Choose up to one year")
+    rows = list(FILES[what](db, frm, to))
+    if len(rows) > ROWS + 1: raise HTTPException(400, "Too many rows. Choose a shorter time")      # never a file with some missing
+    buf = io.StringIO(); w = csv.writer(buf)
+    for r in rows: w.writerow(row(r))
+    audit(db, a.handle, "money.file", f"{what} {_when(frm)} to {_when(to)}: {len(rows) - 1} rows"); db.commit()
+    return as_asked(Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="{what}.csv"', "Cache-Control": "no-store"}), format)
+
+
+# ---------- a month ----------
+MONTHS = "finmonth"
+def _month(m: str) -> list[str]:
+    try: first = dt.date.fromisoformat(f"{m}-01")
+    except ValueError: raise HTTPException(422, "month is YYYY-MM")
+    d, out = first, []
+    while d.month == first.month: out.append(d.isoformat()); d += dt.timedelta(days=1)
+    return out
+
+KEYS = ("gross", "fees", "refunded", "paidOut")
+def _month_json(db: Session, m: str) -> dict:
+    ds = _month(m); r = db.get(M.KV, (MONTHS, m)); v = (r.value if r else None) or {}; per = [figures(db, d, book=False) for d in ds if d < _today()]
+    now = {k: sum(x[k] for x in per) for k in KEYS}; shut = {x.key for x in db.scalars(select(M.KV).where(M.KV.ns == DAYS, M.KV.key >= ds[0], M.KV.key <= ds[-1])) if x.value.get("closed")}
+    return {"month": m, "ended": ds[-1] < _today(), "closed": bool(v.get("closed")), "closedBy": v.get("by"), "closedAt": v.get("at"), "note": v.get("note"), "figures": now, "openDays": [d for d in ds if d not in shut],
+            "changedSinceClose": ({k: now[k] - v["figures"][k] for k in KEYS if now[k] != v["figures"][k]} or None) if v.get("closed") else None, "history": v.get("history", [])}
+
+@router.get("/admin/money/close-month/{month}")
+def month(month: str, a: M.User = Depends(READ), db: Session = Depends(get_db)): _on(db); return _month_json(db, month)
+
+@router.post("/admin/money/close-month/{month}")
+def close_month(month: str, b: CloseIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    _on(db); _month(month); r = kv_lock(db, MONTHS, month); x = _month_json(db, month); note = b.note.strip()
+    if not x["ended"]: raise HTTPException(409, "Only a month that has ended can be closed")
+    if x["closed"]: raise HTTPException(409, "This month is closed already")
+    if x["openDays"] and len(note) < 10: raise HTTPException(409, f"{len(x['openDays'])} days of this month aren't closed. Close them, or write why the month closes anyway (10 letters or more)")
+    now = M.now_ms(); r.value = {"closed": True, "by": a.handle, "at": now, "note": note or None, "figures": x["figures"], "history": [*x["history"], {"at": now, "by": a.handle, "what": "closed", "note": note[:200]}]}
+    audit(db, a.handle, "finance.close_month", f"{month} open days {len(x['openDays'])}"); db.commit(); return _month_json(db, month)
+
+@router.post("/admin/money/close-month/{month}/reopen")
+def reopen_month(month: str, b: ReopenIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    from .kvutil import kv_lock
+    _on(db); _month(month); r = kv_lock(db, MONTHS, month); v = dict(r.value or {})
+    if not v.get("closed"): raise HTTPException(409, "This month isn't closed")
+    r.value = {**v, "closed": False, "history": [*v["history"], {"at": M.now_ms(), "by": a.handle, "what": "reopened", "note": b.reason.strip()}]}
+    audit(db, a.handle, "finance.reopen_month", f"{month}: {b.reason.strip()}"); db.commit(); return _month_json(db, month)

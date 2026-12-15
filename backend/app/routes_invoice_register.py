@@ -1,7 +1,8 @@
 """R193 part 4: one invoice register for finance across every category (features.invoiceRegister, OFF: 404). Read-only over what is
 already recorded: paid or refunded orders (receipts, tax invoices, wallet deposit receipts) and monthly ad invoices. Nothing is computed
 fresh: numbers and tax come from the saved snapshots.
-  GET /admin/finance/invoices?from=YYYY-MM&to=YYYY-MM&category=&format=json|csv   (finance)"""
+  GET /admin/finance/invoices?from=YYYY-MM&to=YYYY-MM&category=&format=json|csv   (finance)
+  GET /admin/finance/invoices.zip?from=&to=&category=   every one of them as a PDF in one file (features.invoicePdf too)"""
 import csv, io, datetime as dt
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -58,3 +59,28 @@ def register(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$"), to: 
     audit(db, a.handle, "finance.invoices.export", f"{frm}..{to} {category}"); db.commit()
     from .csv_safe import as_asked
     return as_asked(Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="invoices-{frm}-{to}.csv"'}), format)
+
+
+ZIP_MAX = 300      # each PDF is made while staff wait: a longer time is asked for in parts
+
+@router.get("/admin/finance/invoices.zip")
+def all_pdfs(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$"), to: str = Query(..., pattern=r"^\d{4}-\d{2}$"), category: Literal["", "orders", "ads"] = "", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """The same PDFs people get, with the register as a list inside. Never a file with some missing."""
+    import zipfile
+    from .realtime import feature
+    if feature(db, None, "invoiceRegister") is not True or feature(db, None, "invoicePdf") is not True: raise HTTPException(404, "Not available")
+    from . import invoice_pdf
+    from .routes_ad_billing import AdInvoice, _period, inv_json
+    from .routes_my_orders import _doc, receipt_pdf
+    s, e = _period(frm, to); rs = rows(db, s, e, category or None)
+    if len(rs) > ZIP_MAX: raise HTTPException(400, f"{len(rs)} documents. One file holds at most {ZIP_MAX}: choose fewer months, or orders and ads apart")
+    out = io.BytesIO(); names = []
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for r in rs:
+            if r["category"] == "Advertising" and (i := db.get(AdInvoice, r["ref"])): pdf = invoice_pdf.render_ad(inv_json(i, db, full=True))
+            else:
+                o = db.get(M.Order, r["ref"]); u = db.get(M.User, o.user_id); pdf = receipt_pdf(db, _doc(db, o, True), u)
+            name = f"{dt.datetime.fromtimestamp((r['at'] + IST_MS) / 1000, dt.timezone.utc):%Y-%m-%d}_{(r['number'] or r['ref']).replace('/', '-')}.pdf"; names.append(name); z.writestr(name, pdf)
+        z.writestr("list.csv", register(frm, to, category, "csv", a, db).body)
+    audit(db, a.handle, "finance.invoices.zip", f"{frm}..{to} {category}: {len(names)} PDFs"); db.commit()
+    return Response(out.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="invoices-{frm}-{to}.zip"', "Cache-Control": "no-store"})

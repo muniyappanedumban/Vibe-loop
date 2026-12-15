@@ -112,6 +112,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
     if status == "processed" and o:
         from . import ledger; ledger.record_refund(db, o, r.id, r.amount)  # reverse creator + platform shares proportionally
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund processed", body=f"₹{r.amount / 100:g} is on its way back to you.", route="Payments"))
+        from .pay_notices import tell; tell(db, o, "refund", r.amount, f"{r.id}:refund")
         if o.status == "chargeback":
             from .pay_orders import alert
             alert(db, o, "a refund completed on an order that was already charged back; the money may have gone back twice")

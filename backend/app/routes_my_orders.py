@@ -165,12 +165,15 @@ def my_invoice_pdf(oid: str, u: M.User = Depends(current_user), db: Session = De
     if feature(db, None, "invoicePdf") is not True: raise HTTPException(404, "Not available")
     d = my_invoice(oid, u, db)
     from fastapi.responses import Response
+    pdf = receipt_pdf(db, d, u)
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{d["id"]}.pdf"', "Cache-Control": "private, no-store"})
+
+
+def receipt_pdf(db: Session, d: dict, u: M.User) -> bytes:
     from .gst import settings
     from . import invoice_pdf
     from .tax_rules import sac_for
-    d = {**d, "sac": sac_for(db, d.get("kind") or "")}                   # owner decision 2: only the SAC finance set, never a guess
-    pdf = invoice_pdf.render(d, settings(db), u.name or u.handle)
-    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{d["id"]}.pdf"', "Cache-Control": "private, no-store"})
+    return invoice_pdf.render({**d, "sac": sac_for(db, d.get("kind") or "")}, settings(db), u.name or u.handle)      # owner decision 2: only the SAC finance set, never a guess
 
 
 # ---- a file the phone can open: a 15-minute link, because a browser can't send the sign-in. Paid: the receipt above. Not paid yet: a proforma invoice (proformaInvoice, OFF).

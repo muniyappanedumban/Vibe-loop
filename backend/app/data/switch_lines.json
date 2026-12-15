@@ -1,4 +1,12 @@
 {
+  "payNotDone": {
+    "name": "Payment not completed notice",
+    "line": "People get one line in the app when a payment they started didn't go through."
+  },
+  "payMail": {
+    "name": "Payment e-mails",
+    "line": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS."
+  },
   "rjiPricesLimits": {
     "name": "RAJI prices by area and person, and monthly limits",
     "line": "A RAJI plan price for an area or one person, and limits for the month. Nothing is limited or priced until you type it. Off: the plan's own price and the daily limits."

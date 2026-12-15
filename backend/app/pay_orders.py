@@ -142,10 +142,13 @@ def apply(db: Session, oid: str, ans: dict, by: str, claimed_paid: bool = False)
         if o.status in UNRESOLVED and ans.get("ref"):
             if not o.provider_ref: o.provider_ref, o.pay_url = ans["ref"], ans.get("url")
             o.status = "created" if o.pay_url else "unknown"
-    elif o.status == "created" and st == "dead": o.status = "expired"; audit(db, by, "order.expired", o.id)
+    elif o.status == "created" and st == "dead": o.status = "expired"; audit(db, by, "order.expired", o.id); _over(db, o)
     elif o.status in UNRESOLVED and (st == "dead" or M.now_ms() - o.at >= ABSENT_MS):
-        o.status = "failed"; audit(db, by, "order.failed", f"{o.id} gateway: {st}")
+        o.status = "failed"; audit(db, by, "order.failed", f"{o.id} gateway: {st}"); _over(db, o)
     db.flush(); return o
+
+def _over(db: Session, o: M.Order) -> None:
+    from .pay_notices import tell; tell(db, o, "over")
 
 def check(db: Session, oid: str, by: str, by_order: bool = False) -> tuple[M.Order | None, dict]:
     o = db.get(M.Order, oid)
@@ -211,4 +214,8 @@ def loop(stop: threading.Event, every_sec: int = 60):
         except Exception: log.exception("approval check failed"); db.rollback()
         try: sweep(db)
         except Exception: log.exception("order sweep failed"); db.rollback()
+        try:
+            from .pay_notices import send_due
+            send_due(db)
+        except Exception: log.exception("payment mails failed"); db.rollback()
         finally: db.close()

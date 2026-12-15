@@ -35,7 +35,7 @@ def _span(day: str) -> tuple[int, int]:
     except ValueError: raise HTTPException(422, "day is YYYY-MM-DD")
     s = (d - dt.date(1970, 1, 1)).days * DAY - IST; return s, s + DAY
 
-def figures(db: Session, day: str) -> dict:
+def figures(db: Session, day: str, book: bool = True) -> dict:
     """The day's money, from the orders, refunds and payouts themselves (live only; test-mode and demo orders apart)."""
     s, e = _span(day); O = M.Order; real = (O.test_mode.is_(False), ~O.note.startswith("demo"))
     paid = {k: {"orders": int(n), "amount": int(a or 0), "fees": int(f or 0)} for k, n, a, f in db.execute(
@@ -44,7 +44,7 @@ def figures(db: Session, day: str) -> dict:
     from .payouts import PayoutTransfer as T
     out = int(db.scalar(select(func.coalesce(func.sum(M.Payout.amount_paise), 0)).join(T, T.payout_id == M.Payout.id).where(T.status == "paid", T.settled_at >= s, T.settled_at < e)) or 0)      # payouts are in rupees
     from . import journal
-    tb = journal.trial_balance(db)
+    tb = journal.trial_balance(db) if book else {"balanced": None}      # the whole book is summed once, not for each day of a month
     return {"day": day, "paid": paid, "gross": sum(x["amount"] for x in paid.values()), "fees": sum(x["fees"] for x in paid.values()), "refunded": back, "paidOut": out,
             "journalBalanced": tb["balanced"], "currency": "INR"}
 

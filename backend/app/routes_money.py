@@ -237,6 +237,7 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     from .realtime import feature
     if not o.test_mode and feature(db, None, "invoiceNotice") is True:   # R193: once per order (only the first caller gets here)
         db.add(M.Notice(user_id=o.user_id, kind="account", title="Your receipt is ready", body="View or download it in My receipts.", route="MyReceipts"))
+    from .pay_notices import tell; tell(db, o, "paid")
     o.fee = round(o.amount * float(s["feePercent"]) / 100) if s.get("platformFees") and o.kind != "subscription" else 0
     if o.kind == "subscription":
         from .routes_subs import on_renewal_paid, period_ms
@@ -406,7 +407,11 @@ async def _in_thread(fn, *a):
     from starlette.concurrency import run_in_threadpool
     def work():
         from .db import SessionLocal
-        with SessionLocal() as db: return fn(db, *a)
+        from .pay_more import told
+        try:
+            with SessionLocal() as db: out = fn(db, *a)
+        except Exception as e: told(fn.__name__, a, err=e); raise
+        told(fn.__name__, a, out); return out
     return await run_in_threadpool(work)
 
 @router.post("/webhooks/razorpay")
