@@ -56,9 +56,10 @@ export async function flush() {
         if (it.file) { const size = await fileSize(it.file.uri).catch(() => 0); if (size && size !== it.file.size) { it.file = { ...it.file, size }; patch(it.id, { file: it.file }); } }  // the real size, not the picker's
         if (it.file) {
           const done = await uploadResumable(it.file, it.up ?? {}, up => { if ((up.received ?? 0) > (it.up?.received ?? 0)) moved = true; patch(it.id, { up }); }, p => patch(it.id, { progress: p }), () => pausing.has(it.id));
-          if (it.fileField === 'attachment') body.attachment = { url: done.url, name: it.file.name, size: it.file.size, mime: done.mime, kind: done.kind };
+          if (it.fileField === 'attachment') body.attachment = { url: done.url, name: it.file.name, size: it.file.size, mime: done.mime, kind: done.kind, ...(body.attachmentPoster ? { poster: body.attachmentPoster } : {}) };   // CALLS_15DEC #13 a video's cover
           else body.mediaUrl = done.url;
         }
+        delete body.attachmentPoster;
         if (!stillMine(it)) { patch(it.id, { status: 'queued', error: undefined }); break; }
         const res = await call<any>('POST', it.path, body);  // no await between the check and call() reading the token
         pausing.delete(it.id);   // a pause that came during the last chunk is spent

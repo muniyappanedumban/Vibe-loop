@@ -23,7 +23,7 @@ export type PickedPhoto = { uri: string; name: string; mime: string; size?: numb
 export const toMarkup = (s: DrawStroke[]) => s.map(x => ({ tool: x.tool ?? 'pen', color: x.color, width: Math.min(0.2, x.width / 360), opacity: x.opacity ?? 1, points: x.pts }));
 
 /** CALLS_15DEC #12 (features.chatPhotoLayers, OFF): the emoji our server can draw on a photo, so what is sent is what was seen. */
-const EMOJI = ['😂', '❤', '😍', '🔥', '👍', '🙏', '🎉', '😎', '🥳', '💯', '✨', '🌸'];
+export const EMOJI = ['😂', '❤', '😍', '🔥', '👍', '🙏', '🎉', '😎', '🥳', '💯', '✨', '🌸'];
 async function fetchCopy(url: string): Promise<PickedPhoto> {
   const { apiUrl, token } = useSession.getState(); const headers = { authorization: `Bearer ${token}` };
   const name = `drawn-${Date.now()}.jpg`;

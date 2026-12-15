@@ -144,6 +144,8 @@ def signed_attachment(att: dict | None, ttl: int | None = None, db: Session | No
     (system browser / share sheet) without the bearer header. Expiry is bucketed to the TTL so URLs stay cacheable.
     R23 (c): in a group, with features.groupMediaLinks ON, the link names the member and the group (5 minutes; re-checked at every opening)."""
     if not att or not str(att.get("url", "")).startswith("/media/"): return att
+    if str(att.get("poster") or "").startswith("/media/"):      # CALLS_15DEC #13: a video's cover is private too, signed the same way
+        att = {**att, "poster": signed_attachment({"url": att["poster"]}, ttl, db, viewer, conv)["url"]}
     name = att["url"].split("/")[-1].split("?")[0]
     if viewer and conv is not None and conv.group and members_only(db):
         exp = window_end(GROUP_LINK_TTL_SEC)
