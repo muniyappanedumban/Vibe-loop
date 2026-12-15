@@ -1,4 +1,5 @@
 import { OffNote } from '../components/OffNote';
+import { ArrangePosts, FriendsLikesChoice } from '../components/SocialExtras';
 // Glow gaps batch 2 (tab vibeloop7; server backend/app/glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and
 // hidden numbers. Each reads its own switch with === true.
 import { t as $t } from '../lib/config';
@@ -6,7 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { T, S } from '../theme/tokens';
-import { Screen, Header, Card, Chip, Row, Toggle } from '../components/UI';
+import { Screen, Header, Card, Chip, Row, Toggle, useToast } from '../components/UI';
 import { call } from '../lib/api';
 import { useSwitch } from '../lib/config';
 import { useSocial } from '../store/useSocial';
@@ -54,11 +55,12 @@ type Layout = 'grid' | 'list' | 'featured';
 /** L67 layout + L1676 hidden numbers. */
 export function ProfileOptions() {
   const layoutOn = useSwitch('profileLayout'); const metricsOn = useSwitch('hideMetrics'); const p = useSocial(s => s.privacy); const setPrivacy = useSocial(s => s.setPrivacy);
-  const [layout, setLayout] = useState<Layout>('grid');
+  const [layout, setLayout] = useState<Layout>('grid'); const orderOn = useSwitch('profileOrder'), friendsOn = useSwitch('videosFriends'); const { show, toast } = useToast();
   useEffect(() => { if (layoutOn) call<any>('GET', '/users/me/layout').then(r => setLayout(r.layout)).catch(() => {}); }, [layoutOn]);
   const pick = (l: Layout) => { setLayout(l); call('PUT', '/me/profile-layout', { layout: l }).catch(() => {}); };
-  return <Screen><Header title={$t("app.screens.GlowProfile.options_title", "Profile look and numbers")} sub={$t("app.screens.GlowProfile.options_sub", "How your profile is laid out and which numbers others see")} />
-    {!layoutOn && !metricsOn ? <Off /> : null}
+  return <><Screen><Header title={$t("app.screens.GlowProfile.options_title", "Profile look and numbers")} sub={$t("app.screens.GlowProfile.options_sub", "How your profile is laid out and which numbers others see")} />
+    {!layoutOn && !metricsOn && !orderOn && !friendsOn ? <Off /> : null}
+    <ArrangePosts show={show} /><FriendsLikesChoice />
     {layoutOn ? <Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{$t("app.screens.GlowProfile.layout", "Layout")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: S.sm }}>
@@ -72,5 +74,5 @@ export function ProfileOptions() {
       <Row icon="chat" title={$t("app.screens.GlowProfile.hide_comment_count", "Hide comment counts")} right={<Toggle value={!!p.hideCommentCount} onChange={v => setPrivacy('hideCommentCount', v)} label={$t("app.screens.GlowProfile.hide_comment_count", "Hide comment counts")} />} />
       <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.GlowProfile.you_still_see", "You still see your own numbers.")}</Text>
     </Card> : null}
-  </Screen>;
+  </Screen>{toast}</>;
 }

@@ -122,6 +122,7 @@ import { Share } from 'react-native';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, faceR, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Conv, Msg, Status } from '../useChat';
 import { BackupNudge } from './ChatBackup';
+import { AvatarStickers, GoToDate } from '../ChatExtras';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../../components/MojiKeyboard';
 import { GifPicker } from '../GifPicker';
 import { useFeature, useT, useShownLang } from '../../lib/config';
@@ -401,6 +402,18 @@ function ChatRoomScreen({ navigation, route }: any) {
   const growOn = useMotion('hush.r72_hush_messages_composer_grow_smooth'); const boxH = useRef(0);   // R72 (OFF, and still under Reduce Motion): the box grows a line at a time
   const layoutV2 = useConfig(x => (x.cfg.features as any).chatLayoutV2 === true); const dateChipsOn = useConfig(x => (x.cfg.features as any).chatDateChips === true) || layoutV2; const lineOn = useConfig(x => (x.cfg.features as any).chatUnreadDivider === true);   // R72 (OFF)
   const unreadLine = useRef<string | null | undefined>(undefined); if (unreadLine.current === undefined && msgs.length) unreadLine.current = firstUnread(msgs, c?.unread ?? 0);   // fixed when the chat opens
+  const keepOn = useConfig(x => (x.cfg.features as any).chatKeepMsg === true), avStickersOn = useConfig(x => (x.cfg.features as any).avatarStickers === true);   // owner 15 Dec (OFF)
+  const goDay = async (date: string) => {   // chatGoToDate: the first message of that day; older pages are read until it is here
+    try {
+      const r = await call<{ id: string | null; at: number; sameDay: boolean }>('GET', `/conv/${id}/day?date=${date}&tz=${-new Date(`${date}T12:00:00`).getTimezoneOffset()}`);
+      if (!r.id) return show($t("app.chat.screens.Chats.no_msgs_after", "There are no messages on or after that day"));
+      const here = () => (useChat.getState().msgs[id] ?? []).some(m => m.id === r.id);
+      for (let n = 0; n < 60 && !here() && useChat.getState().older[id]; n++) await chat.loadOlder(id);
+      if (!here()) return show($t("app.chat.screens.Chats.day_too_far", "That day is too far back to open here"), true);
+      if (!r.sameDay) show($t("app.chat.screens.Chats.next_day", "Nothing on that day. Showing the next message."));
+      showSettings(false); navigation.setParams({ at: r.id, tap: Date.now() });
+    } catch (e: any) { show(e.message, true); }
+  };
   const [jump, setJump] = useState(false); const moJump = useMotion('hush.scroll_to_bottom'); const moTyping = useMotion('hush.typing'); const last = msgs[msgs.length - 1];
   useEffect(() => { if (last?.from === 'me' && !goTo.current) pos.atEnd = true; if (!pos.atEnd || settings) return; const t = setTimeout(() => scroll.current?.scrollToEnd({ animated: false }), 50); return () => clearTimeout(t); }, [last?.id]);
   const firstId = msgs[0]?.id; const prevIds = useRef<string[]>([]);
@@ -554,6 +567,7 @@ function ChatRoomScreen({ navigation, route }: any) {
       <View style={{ flex: 1 }}><Ev motionKey="hush.wallpaper_change" kind="rise" trigger={c.wallpaper ?? c.wallpaperUrl} style={StyleSheet.absoluteFill}><Wallpaper value={c.wallpaper} url={c.wallpaperUrl} /></Ev>
       <ScrollView ref={scroll} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={32} onScrollBeginDrag={() => { pos.drag = true; }} onContentSizeChange={onSize} onLayout={onView} refreshControl={<RefreshControl refreshing={olderBusy} onRefresh={pull} tintColor={CC.teal} colors={[CC.teal]} />} contentContainerStyle={{ paddingTop: S.sm, paddingHorizontal: 18, paddingBottom: S.xl }}>
         {more || olderErr ? <Pressable onPress={more ? loadOlder : pull} disabled={olderBusy} accessibilityRole="button" accessibilityState={{ busy: olderBusy }} style={{ alignSelf: 'center', minHeight: 44, justifyContent: 'center', paddingHorizontal: S.lg }}><Text style={{ fontWeight: '700', color: CC.teal }}>{olderBusy ? 'Loading older messages…' : olderErr ? 'Couldn’t load. Tap to try again' : 'Load older messages'}</Text></Pressable> : null}
+        {settings ? <GoToDate find={goDay} /> : null}
         {settings ? <ConvSettings c={c} onDone={() => showSettings(false)} show={show} /> : null}
         {gcall && groupCallsOn ? <Pressable onPress={() => navigation.navigate('GroupCall', { convId: id, callId: gcall.callId, media: gcall.media, title: c.title })} accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.join_the_group_call", "Join the group call")}
           style={{ flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: CC.tealSoft, borderRadius: R.md, padding: S.md, marginBottom: 10 }}>
@@ -608,6 +622,8 @@ function ChatRoomScreen({ navigation, route }: any) {
             {ext && frankOn && sel.from !== 'me' && (sel as any).enc?.fc ? <CChip icon="shield" label={$t("app.chat.screens.Chats.report_proven", "Report with proof")} onPress={() => { const m = sel; setSel(null); run(async () => { const { frankKey } = await import('../e2ee'); const k = await frankKey((m as any).enc, (c.members as any)[0]?.id ?? ""); if (!k) throw new Error($t("app.chat.screens.Chats.report_proven_none", "This message can't be proven. Report the person instead.")); await call('POST', `/conv/${id}/messages/${m.id}/report-proven`, { text: k.text, fk: k.fk, reason: 'Reported message' }); }, $t("app.chat.screens.Chats.report_proven_done", "Reported with proof. Only this message is shared with the safety team.")); }} /> : null}
             {mayCopyOrForward(sel) && !((sel as any).noForward && sel.from !== 'me') ? <CChip icon="forward" label={$t("app.chat.screens.Chats.forward", "Forward")} onPress={() => { setFwd(sel); setSel(null); }} /> : null}
             {copyOn && !sel.deleted && mayCopyOrForward(sel) ? <CChip icon="share" label={$t("app.chat.screens.Chats.copy", "Copy")} onPress={() => { Clipboard.setStringAsync(sel.text).then(() => show('Copied')); setSel(null); }} /> : null}
+            {ext && keepOn && sel.expiresAt && !sel.deleted && !sel.pending && sel.kind !== 'viewonce' && sel.kind !== 'snap' ? <CChip icon="check" label={$t("app.chat.screens.Chats.keep", "Keep in chat")} onPress={() => { const m = sel; setSel(null); run(async () => { await call('POST', `/messages/${m.id}/keep`); await chat.resync(id); }, m.from === 'me' ? $t("app.chat.screens.Chats.kept", "Kept") : $t("app.chat.screens.Chats.kept_told", "Kept. They are told, and can undo it.")); }} /> : null}
+            {ext && (sel as any).kept && (sel as any).canUnkeep ? <CChip icon="fade" label={$t("app.chat.screens.Chats.unkeep", "Let it disappear")} onPress={() => { const m = sel; setSel(null); run(async () => { await call('POST', `/messages/${m.id}/unkeep`); await chat.resync(id); }); }} /> : null}
             {ext && copyOn && notesOn && canNote(sel, c, vaultNow()) && !parseToken(sel.text) && !parseSticker(sel.text) && !parseCustom(sel.text) ? <CChip icon="edit" label={$t("app.chat.screens.Chats.save_to_notes", "Save to my notes")} onPress={() => { const m = sel; setSel(null); run(() => call('POST', '/me/notes', { title: c.title.slice(0, 120) || null, body: m.text.slice(0, 10000) }), $t("app.chat.screens.Chats.saved_to_notes", "Saved to your notes")); }} /> : null}
             {ext && phraseOn && sel.kind === 'text' ? <CChip icon="globe" label={$t("app.chat.screens.Chats.phrasebook", "Phrasebook")} onPress={() => { const hi = phrasebook(sel.text, 'hi'), ta = phrasebook(sel.text, 'ta'), en = phrasebook(sel.text, 'en'); setTr({ text: sel.text, out: [hi && `हिन्दी: ${hi}`, ta && `தமிழ்: ${ta}`, en && `English: ${en}`].filter(Boolean).join('\n') || null }); setSel(null); }} /> : null}
             {ext && sel.from !== 'me' && !sel.deleted ? <CChip icon="close" label={$t("app.chat.screens.Chats.report", "Report")} onPress={() => { setReporting(sel); setSel(null); }} /> : null}
@@ -683,7 +699,7 @@ function ChatRoomScreen({ navigation, route }: any) {
           <View>
             {once === 'hidden' ? <Text style={ct.small}>{$t('app.chat.screens.Chats.once_hidden', 'View-once isn’t available in this encrypted chat yet, so its button is hidden.')}</Text> : null}
             {sealedOn ? <Text style={ct.small}>Sealed is on: only text is sealed for now, so files, photos, voice notes, polls and cards won't send, and messages can't be planned for later.</Text> : null}
-            {gridOn ? <TrayGrid tiles={trayTiles({ avail: (k: string) => (k !== 'stickers' || stickersOn) && (k !== 'moji-favs' || mojiFavsOn) && (k !== 'date' || notesOn), admin: (k: string) => sectionShownByAdmin(secCfg, 'AttachSheet', k), hidden: trayHidden, editing: trayEdit })}
+            {gridOn ? <TrayGrid tiles={trayTiles({ avail: (k: string) => (k !== 'stickers' || stickersOn) && (k !== 'avatar-stickers' || (avStickersOn && !sealed)) && (k !== 'moji-favs' || mojiFavsOn) && (k !== 'date' || notesOn), admin: (k: string) => sectionShownByAdmin(secCfg, 'AttachSheet', k), hidden: trayHidden, editing: trayEdit })}
               picked={trayPick} hidden={trayHidden} editing={trayEdit} onPick={k => { useSectionsOpen.getState().set('AttachSheet', k, true); setTrayPick(p => (p === k ? null : k)); }}
               onToggle={k => setTrayHidden(h => { const n = toggled(h, k); saveHidden(trayAcct, n); return n; })} onEdit={() => setTrayEdit(e => !e)} /> : null}
             {secOn('send-as') ? <CollapsibleSection hush screen="AttachSheet" id="send-as" index={4} title={$t("app.chat.screens.Chats.send_as", "Send as")}><View style={s.attach}>
@@ -691,6 +707,8 @@ function ChatRoomScreen({ navigation, route }: any) {
             </View></CollapsibleSection> : null}
             {secOn('stickers') && stickersOn ? <CollapsibleSection hush screen="AttachSheet" id="stickers" index={5} title={$t("app.chat.screens.Chats.my_stickers", "My stickers")}>
               <StickerStudio onSend={x => { setAttach(false); run(() => sendCard(customToken(x))); }} /></CollapsibleSection> : null}
+            {secOn('avatar-stickers') && avStickersOn && !sealed ? <CollapsibleSection hush screen="AttachSheet" id="avatar-stickers" index={5} title={$t("app.chat.screens.Chats.avatar_stickers", "My avatar stickers")}>
+              <AvatarStickers onSend={url => { setAttach(false); run(() => chat.send(id, { text: '', kind: 'file', attachment: { url } } as any)); }} /></CollapsibleSection> : null}
             {secOn('moji-favs') && mojiFavsOn ? <CollapsibleSection hush screen="AttachSheet" id="moji-favs" index={6} title={$t("app.chat.screens.Chats.favourite_mojis", "Favourite BubbleMojis")}>
               <FavMojis onSend={m => { setAttach(false); run(() => sendCard(stickerToken('bubble', m))); }} onMore={() => { setAttach(false); navigation.navigate('BubbleMojiGallery'); }} /></CollapsibleSection> : null}
             {secOn('date') && notesOn ? <CollapsibleSection hush screen="AttachSheet" id="date" index={7} title={$t("app.chat.screens.Chats.share_a_date", "Share a date")}>
@@ -923,7 +941,7 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
         {msg.automatic ? <Text style={[ct.small, { fontSize: 10, fontStyle: 'italic' }]}>{$t('app.chat.BizChatTools.automatic', 'Automatic reply')} ·</Text> : null}
         {(msg.ref as any)?.type === 'teamReply' ? <Text style={[ct.small, { fontSize: 10, fontStyle: 'italic' }]}>{$t('app.chat.BizInbox.team_reply', 'Answered by the business’s team')} ·</Text> : null}
         {forwardedWords(msg) ? <Text style={[ct.small, { fontSize: 10, fontStyle: 'italic' }]}>{forwardedWords(msg)} ·</Text> : null}
-        {msg.starred ? <Fx on={moStar} kind="pop" changesOnly trigger={msg.starred}><ChatIcon name="star" size={11} color={CC.sun} /></Fx> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={CC.teal} /> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
+        {msg.starred ? <Fx on={moStar} kind="pop" changesOnly trigger={msg.starred}><ChatIcon name="star" size={11} color={CC.sun} /></Fx> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={CC.teal} /> : null}{(msg as any).kept ? <Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.85)' : CC.teal }}>{$t("app.chat.screens.Chats.kept", "Kept")}</Text> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
         {msg.unverified ? <Text style={[ct.small, { fontSize: 10, color: CC.coral }]}>{unverifiedSenderNote(name || 'this person')}</Text> : null}
         {msg.keyState ? <Text style={[ct.small, { fontSize: 10, color: msg.keyState === 'changed' ? CC.coral : CC.inkSoft }]}>{keyStateNote(name || 'this person', msg.keyState)}</Text> : null}
         {v2 ? null : (() => { const t = <Text style={[ct.small, { fontSize: 10 }, skyC && { color: skyC.inkSoft }]}>{msg.pending ? (msg.failed && msg.kind === 'file' && !waitReq ? msg.failed : $t('app.chat.screens.Chats.sending', 'Sending…')) : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}</Text>; const b = ownControls ? <Pressable onPress={onLong} hitSlop={{ top: 2, bottom: 14, left: 14, right: 14 }} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Chats.message_actions", "Message actions")}, ${when(msg.at)}`}>{t}</Pressable> : t; return msg.pending ? <Mo motionKey="hush.r72_hush_messages_pending_clock_tick">{b}</Mo> : b; })()}<Mo motionKey="hush.r72_hush_messages_edited_label_fade" trigger={msg.edited}>{msg.edited && !v2 ? <Text style={[ct.small, { fontSize: 10 }]}> · edited</Text> : null}</Mo>{msg.silent ? <Text style={[ct.small, { fontSize: 10 }]} accessibilityLabel={$t("app.chat.screens.Chats.sent_silently", "Sent silently")}> · silent</Text> : null}{me && msg.status && !v2 ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><StatusMark status={msg.status} style={marks} onBubble={false} face={peer} dim={CC.inkSoft} read={'#2B8CFF'} /></Fx> : null}

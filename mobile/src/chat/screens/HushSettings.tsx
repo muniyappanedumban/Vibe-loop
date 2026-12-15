@@ -49,6 +49,7 @@ import { QuietNights } from '../QuietNights'; import type { Nights } from '../qu
 
 import { useHushPrefs, HushPrefs, hushSettings, patchHush, dropHush } from '../hushPrefs';
 import { useShown } from '../vault';
+import { HushChoices } from '../ChatExtras';
 export type { HushPrefs };
 type Who = HushPrefs['whoCanCall'];
 type Quiet = { on: boolean; from: number; to: number; tzOffsetMin: number; weekend?: { on: boolean; from: number; to: number }; days?: Nights };
@@ -177,6 +178,7 @@ export function HushPrivacy({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} sub={$t("app.chat.screens.HushSettings.vibe_check_who_gets_in", "Who can reach you and what they see")} />
+      <HushChoices />
       {s1 + s2 ? <Ev motionKey="hush.r72_hush_safety_privacy_setting_row_confirm_tick" kind="pop" trigger={s1 + s2} style={{ alignSelf: 'flex-end', marginTop: -36, marginBottom: 12 }}><View accessible accessibilityLabel={$t("app.chat.screens.HushSettings.saved", "Saved")}><ChatIcon name="check" size={18} color={CC.teal} /></View></Ev> : null}
       <MySnapScore uid={useSession.getState().activeId} />
       {s1 + s2 ? <Ev motionKey="hush.r72_hush_safety_privacy_setting_row_confirm_tick" kind="pop" trigger={s1 + s2} style={{ alignSelf: 'flex-end', marginTop: -36, marginBottom: 12 }}><View accessible accessibilityLabel={$t("app.chat.screens.HushSettings.saved", "Saved")}><ChatIcon name="check" size={18} color={CC.teal} /></View></Ev> : null}

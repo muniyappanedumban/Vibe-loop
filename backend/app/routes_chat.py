@@ -129,7 +129,8 @@ def meta_json(db: Session, m: M.ChatMsg, me: M.User, flags: tuple[bool, bool] | 
     decided by the caller (publish_msg decides them once per kind of reader, not once per member)."""
     fwd_on, edit_on = flags if flags is not None else _meta_flags(db, me)
     x = m.meta or {}; n = x.get("fwd") or 0
-    return {**({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") not in (None, "order", "delivery") else {}), **({"selfie": True} if x.get("selfie") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
+    from .social_extras import kept_json
+    return {**kept_json(m, me.id), **({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") not in (None, "order", "delivery") else {}), **({"selfie": True} if x.get("selfie") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
 
 
 def _meta_flags(db: Session, me: M.User) -> tuple[bool, bool]:
@@ -577,14 +578,17 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
         from . import group_notices; group_notices.track(db, u, m)
     if c.group and "@" in (text or "") and not enc:
         import re as _re
-        handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}
+        handles = {"@" + h.lower() for h in _re.findall(r"@([a-z0-9._]{3,20})", text.lower())}; told: set = set()
         if handles:
             hit = [t for t in db.scalars(select(M.User).where(M.User.id.in_([i for i in c.members if i != u.id]), M.User.handle.in_(handles))) if not t.suspended]
             # R114 port of e082dfaee: a block either way (and leaving / deactivated) stops the mention notice, as it stops a direct message; one query for all.
             from .leaving import Away
             away = Away(db, u).among({t.id for t in hit}) if hit else set()
             for t in hit:
+                told.add(t.id)
                 if t.id not in away and not quiet and (not is_muted(my_state(c, t.id)) or priority(db, t.id, u.id)): chat_notice(db, t.id, "mention", f"{u.name} mentioned you in {c.title}", notice_words(text), "ChatRoom", {"id": c.id})
+        if not quiet:
+            from .social_extras import everyone; everyone(db, c, u, m, told)      # @everyone (groupEveryone, OFF)
 
 class PollIn(BaseModel): q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
 class AttachIn(BaseModel):

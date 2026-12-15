@@ -287,7 +287,7 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     following = db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.user_id == t.id)) or 0
     from .routes_schedule import publish_due
     publish_due(db)
-    q = select(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(M.Post.at.desc(), M.Post.id)  # noqa: E712
+    q = select(M.Post).where(M.Post.author_id == t.id, M.Post.hidden == False, M.Post.publish_at.is_(None)).order_by(*__import__("app.social_extras", fromlist=["x"]).order_by(db, t), M.Post.at.desc(), M.Post.id)  # noqa: E712
     rows = db.scalars(q.offset(cursor).limit(PAGE + 1)).all()
     more = len(rows) > PAGE; rows = rows[:PAGE]
     vis = [p for p in rows if can_see(db, p, u)]

@@ -930,7 +930,9 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     if media_url is not None:
         if not isinstance(media_url, str) or not re.match(r'^/media/[\w.-]+$', media_url): raise HTTPException(400, "Invalid mediaUrl")
         mf = db.get(M.MediaFile, media_url.split("/")[-1].split(".")[0])
-        if not mf or mf.owner_id != u.id or mf.kind not in ("image", "video"): raise HTTPException(400, "Upload the photo or video first")
+        from .gif_library import is_shared_gif
+        shared_gif = bool(mf) and mf.owner_id != u.id and feature(db, u, "commentGifs") and is_shared_gif(db, mf.id)      # commentGifs: a GIF a moderator approved for everyone
+        if not mf or (mf.owner_id != u.id and not shared_gif) or mf.kind not in ("image", "video"): raise HTTPException(400, "Upload the photo or video first")
         if mf.kind == "video":  # EM-13-053 video replies: short clips only (admin limit, default 30 s)
             from .user_app import setting as _ua
             mx = _ua(db, "limits.commentVideoMaxSec", u) or 30
@@ -1710,6 +1712,7 @@ from . import business_more as _business_more; app.include_router(_business_more
 from . import shop_vehicles as _shop_vehicles; app.include_router(_shop_vehicles.router)  # rental shops add their own vehicles (OFF)
 from . import biz_api as _biz_api; app.include_router(_biz_api.router)  # Business Messaging API: keys we give to businesses (bizApi, OFF)
 from . import ad_view_rules as _ad_view_rules; app.include_router(_ad_view_rules.router)  # how often a person sees an ad + staff counts (adViewRules, OFF)
+from . import social_extras as _social_extras; app.include_router(_social_extras.router)  # nine additions to Glow and Hush, each with its own switch (OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)
 from . import creator_cards; app.include_router(creator_cards.router)  # L1538 Collab Map + Creator Trust Card, read-only (features.collabMap / creatorTrustCard OFF; vibeloop6)
