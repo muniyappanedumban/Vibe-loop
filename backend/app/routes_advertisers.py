@@ -74,7 +74,7 @@ NO_GAMBLING = "Ads for online money games, betting or gambling aren't allowed in
 def never_gambling(c) -> None:
     """R127 (owner): never allowed and no staff override. Asked at every step, so a campaign saved before the rule stops there too."""
     if prohibited((c.targeting or {}).get("category")): raise HTTPException(400, NO_GAMBLING)
-POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
+POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000, "maxBudgetRs": 0, "minDays": 0,      # 0 = no limit
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
                    "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False},
                    "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000, "looksFor": {}},      # shop_ads.DEFAULTS
@@ -407,7 +407,9 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
         import datetime as _dt; b.name = f"Campaign {_dt.datetime.fromtimestamp(b.startAt / 1000, _dt.timezone(_dt.timedelta(hours=5, minutes=30))):%d %b %Y}"
     pol = policy(db)
     if b.budget < pol["minBudget"]: raise HTTPException(400, f"Minimum budget is ₹{pol['minBudget'] / 100:g}")
+    if (top := int(pol.get("maxBudgetRs") or 0)) and b.budget > top * 100: raise HTTPException(400, f"The largest budget for one campaign is ₹{top:,}")
     if b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
+    if (short := int(pol.get("minDays") or 0)) and b.endAt - b.startAt < short * DAY: raise HTTPException(400, f"A campaign runs at least {short} day{'' if short == 1 else 's'}")
     if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
     if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
     goal_on(db, b.objective)
@@ -946,7 +948,7 @@ def fee_places_check(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     from . import ad_pricing as _ADP
     return {"rows": _ADP.unknown_places(db, _stored_policy(db).get("fees") or [])}
 
-POLICY_RANGES = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
+POLICY_RANGES = {"maxBudgetRs": (0, 10_000_000), "minDays": (0, 90), "maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
                  "floorCpm": (100, 10_000_000), "budgetSecondPersonAbove": (100, 100_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
 
 

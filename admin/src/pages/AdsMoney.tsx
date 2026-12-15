@@ -7,7 +7,7 @@ import { whole } from '../adView';
 
 type Row = { id: string; name?: string; business: string; status?: string; campaigns?: number; left?: number; impressions: number; clicks: number; views: number; invalid: number; spent: number; refunds: number; ctr: number | null; cpc: number | null; cpm: number | null };
 type Totals = { from: string; to: string; advertisers: Row[]; campaigns: Row[]; how: string };
-type Jumps = { rule: { times: number; minPaise: number }; items: { advertiserId: string; business: string; today: number; usual: number; at: number }[] };
+type Jumps = { rule: { times: number; minPaise: number }; items: { advertiserId: string; business: string; today: number; usual: number; at: number }[]; odd: { userId: string; handle: string; events: number; refused: number }[] };
 type Limits = { campaigns: boolean; topups: boolean; wallet: boolean; reason: string | null; by: string | null };
 const inr = (p: number | null | undefined) => p == null ? '–' : `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const IST = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
@@ -39,6 +39,7 @@ function JumpsCard({ write }: { write: boolean }) {
       {write ? <button disabled={busy || !ok} onClick={() => void save()}>Save</button> : null}</div>
     {!ok ? <p className="small" role="alert">Times: 2 to 50. Amount: a whole number of rupees.</p> : null}{msg ? <p role="status">{msg}</p> : null}
     {q.data.items.length ? <ul className="small">{q.data.items.map(i => <li key={`${i.advertiserId}${i.at}`}>{IST(i.at)} · {i.business || i.advertiserId}: {inr(i.today)} today, usual day {inr(i.usual)}</li>)}</ul> : <p className="muted small">No jumps in the last 60 days.</p>}
+    {q.data.odd.length ? <><h4>Accounts with unusually many ad taps today</h4><ul className="small">{q.data.odd.map(o => <li key={o.userId}>{o.handle} ({o.userId}): {o.events} taps, {o.refused} refused and not charged</li>)}</ul></> : null}
   </Card>;
 }
 

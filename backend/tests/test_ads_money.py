@@ -44,6 +44,9 @@ def test_a_jump_is_told_once_a_day_and_a_first_day_never(client, admin, riya, li
         spend(70_000, "y1", M.now_ms() - 2 * DAY); db.commit(); assert AM.spend_jumps(db) == 1 and AM.spend_jumps(db) == 0
         assert db.query(M.Notice).filter(M.Notice.title == "Your ad spending is much higher today").count() == 1
     r = client.get("/admin/ads/spend-jumps", headers=admin).json(); assert r["items"][0]["today"] == 80_000 and r["items"][0]["usual"] == 10_000 and r["rule"]["times"] == 3
+    assert r["odd"] == []
+    with SessionLocal() as db: db.add_all([A.AdEvent(campaign_id=cid, user_id="u4", kind="invalid" if i % 2 else "click", dedupe=f"odd{i}", cost=0, day=day()) for i in range(40)]); db.commit()
+    o = client.get("/admin/ads/spend-jumps", headers=admin).json()["odd"]; assert [(x["userId"], x["events"], x["refused"]) for x in o] == [("u4", 40, 20)]
     assert client.put("/admin/ads/spend-jumps", headers=riya, json={"times": 5, "minPaise": 0}).status_code == 403
     assert client.put("/admin/ads/spend-jumps", headers=admin, json={"times": 5, "minPaise": 0}).json() == {"times": 5, "minPaise": 0}
 
@@ -86,3 +89,13 @@ def test_totals_are_counted_events_and_the_file_is_safe(client, admin, live, mon
     r = client.get("/admin/ads/totals?days=1", headers=admin).json(); c = r["campaigns"][0]
     assert c["id"] == cid and c["impressions"] == 1 and c["invalid"] == 1 and c["spent"] == spent and r["advertisers"][0]["campaigns"] == 1 and r["from"] == r["to"] == day()
     f = client.get("/admin/ads/totals.csv?days=1", headers=admin); assert f.status_code == 200 and "'=cmd()" in f.text
+
+
+def test_largest_budget_and_fewest_days(client, admin, riya, live, monkeypatch):
+    from app import routes_advertisers as RA
+    with SessionLocal() as db: p = RA.policy(db)
+    assert p["maxBudgetRs"] == 0 and p["minDays"] == 0      # no limit until the admin sets one
+    b = {"name": "Short", "type": "profile_promotion", "objective": "clicks", "creative": {"url": "https://dosa.example.com"}, "budget": 200_000, "startAt": M.now_ms() + DAY, "endAt": M.now_ms() + 2 * DAY, "placements": ["feed"]}
+    assert client.put("/admin/ads/policy", headers=admin, json={"maxBudgetRs": 1000}).status_code == 200
+    r = client.post("/business/campaigns", headers=riya, json=b); assert r.status_code == 400 and "largest budget" in r.text
+    client.put("/admin/ads/policy", headers=admin, json={"maxBudgetRs": 0, "minDays": 3}); r = client.post("/business/campaigns", headers=riya, json=b); assert r.status_code == 400 and "at least 3 days" in r.text

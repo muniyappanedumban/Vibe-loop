@@ -9,7 +9,7 @@ release 23). Nothing here is a second campaign, wallet or report: it reads ad_ev
 import csv, io
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 from . import models as M, models_ads as A
 from .config_resolver import BASE
@@ -83,6 +83,17 @@ def spend_jumps(db: Session) -> int:
     db.commit(); return n
 
 
+ODD = 40      # clicks and refused events of one account in a day; a person tapping ads normally stays far below
+
+
+def odd_accounts(db: Session) -> list[dict]:
+    """Accounts with far more ad taps today than a person makes. Refused events were never charged; staff look and decide, nothing is done by itself."""
+    from .routes_advertisers import day
+    E = A.AdEvent; n, bad = func.count(), func.sum(case((E.kind == "invalid", 1), else_=0))
+    rows = db.execute(select(E.user_id, M.User.handle, n, bad).join(M.User, M.User.id == E.user_id).where(E.day == day(), E.kind.in_(("click", "invalid"))).group_by(E.user_id, M.User.handle).having(n >= ODD).order_by(n.desc()).limit(50)).all()
+    return [{"userId": u, "handle": h, "events": int(k), "refused": int(b or 0)} for u, h, k, b in rows]
+
+
 class RuleIn(BaseModel):
     times: int = Field(ge=2, le=50); minPaise: int = Field(ge=0, le=100_000_000)
 
@@ -92,7 +103,7 @@ def jumps(a: M.User = Depends(READ), db: Session = Depends(get_db)):
     need(db, "adsSpendAlert")
     rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == JUMP, M.KV.key != "rule").order_by(M.KV.key.desc()).limit(200))]
     names = dict(db.execute(select(A.Advertiser.id, A.Advertiser.business_name).where(A.Advertiser.id.in_([r["advertiserId"] for r in rows] or [""]))).all())
-    return {"rule": rule(db), "items": [{**r, "business": names.get(r["advertiserId"], "")} for r in rows]}
+    return {"rule": rule(db), "items": [{**r, "business": names.get(r["advertiserId"], "")} for r in rows], "odd": odd_accounts(db)}
 
 
 @router.put("/admin/ads/spend-jumps")
