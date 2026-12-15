@@ -5,7 +5,7 @@ import { Platform, Text, View, useWindowDimensions } from 'react-native';
 import { useConfig, t as $t } from '../lib/config';
 import { C, T } from '../theme/tokens';
 import { ChatIcon } from './ChatIcon';
-import { isDesk, deskNav } from '../lib/webDesk';
+import { isDesk, deskNav, type Pane } from '../lib/webDesk';
 export { isDesk, deskNav, DESK_MIN } from '../lib/webDesk';
 
 export function useDesk() {
@@ -13,14 +13,15 @@ export function useDesk() {
   return isDesk(Platform.OS, width, on);
 }
 
-export function DeskChats({ navigation, List, Room }: { navigation: any; List: React.ComponentType<any>; Room: React.ComponentType<any> }) {
-  const [id, setId] = useState<string | null>(null);
-  const nav = useMemo(() => deskNav(navigation, setId), [navigation]);
+export function DeskChats({ navigation, List, Room, New }: { navigation: any; List: React.ComponentType<any>; Room: React.ComponentType<any>; New?: React.ComponentType<any> }) {
+  const [pane, setPane] = useState<Pane>(null);
+  const nav = useMemo(() => deskNav(navigation, setPane), [navigation]);
+  const Here = pane?.name === 'NewChat' ? New : pane ? Room : null;
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
       <View style={{ width: 380, borderRightWidth: 1, borderRightColor: C.line }}><List navigation={nav} /></View>
       <View style={{ flex: 1 }}>
-        {id ? <Room key={id} navigation={nav} route={{ key: 'desk-' + id, name: 'ChatRoom', params: { id } }} /> : (
+        {pane && Here ? <Here key={pane.name + (pane.params?.id ?? '')} navigation={nav} route={{ key: 'desk-' + pane.name + (pane.params?.id ?? ''), name: pane.name, params: pane.params ?? {} }} /> : (
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             <ChatIcon name="lock" size={40} color={C.inkSoft} />
             <Text style={[T.h3, { marginTop: 12 }]}>{$t('app.chat.WebDesk.empty_title', 'LoopVib on your computer')}</Text>
