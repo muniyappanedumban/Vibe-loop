@@ -1,14 +1,17 @@
 import { isSimple } from '../../lib/simple';
 import { LightStatusBar } from '../../components/LightStatusBar';
 // One Mood, full screen (owner, 3 Dec 2026), and the person's own Mood settings. What staff allow comes with GET /me/moods/rules.
-import { patchHush } from '../hushPrefs';
+import { patchHush, useHushPrefs } from '../hushPrefs';
+import { gestureOn } from '../messageGestures';
+import { isDoubleTap } from '../../lib/doubleTap';
+import { HEART_MOJI } from '../bubblemoji';
 import { inkOn } from '../../lib/contrast';
 import { useSkyline } from '../../theme/skylineHooks';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { t as $t, useFeature } from '../../lib/config';
+import { t as $t, useConfig, useFeature } from '../../lib/config';
 import { ApiError, call, online } from '../../lib/api';
 import { Fx, MoModal, useMotion } from '../../lib/motion';
 import { dayOf, endChoices, left, step, together } from '../../lib/moodView';
@@ -71,6 +74,8 @@ function StatusViewInner({ navigation, route }: any) {
   const same = v ? together(st.statuses, v) : []; const at = v ? same.findIndex(x => x.id === v.id) : 0;
 
   const [pct, setPct] = useState(0); const [held, setHeld] = useState(false); const [ready, setReady] = useState(false); const [bad, setBad] = useState(false); const [tries, setTries] = useState(0);
+  const hp = useHushPrefs(x => x.prefs); const heartOn = useConfig((x: any) => gestureOn(x.cfg.features.chatDoubleTap, true)) && hp.doubleTap !== false;
+  const tapAt = useRef(0); const tapWait = useRef<ReturnType<typeof setTimeout> | null>(null); useEffect(() => () => { if (tapWait.current) clearTimeout(tapWait.current); }, []);
   const [sheet, setSheet] = useState<'views' | 'delete' | 'more' | null>(null); const [r, setR] = useState(''); const [reacted, setReacted] = useState<number | null>(null); const [h, setH] = useState(0);
   const [views, setViews] = useState<{ count: number; hidden?: boolean; reactions: number; items: any[] } | null>(null); const [awake, setAwake] = useState(true); const pic = useMediaViewer(); const w = useRef(1);
   useEffect(() => { const s = AppState.addEventListener('change', x => setAwake(x === 'active')); return () => s.remove(); }, []);
@@ -113,7 +118,12 @@ function StatusViewInner({ navigation, route }: any) {
   const sub = [`${day}, ${time}`, v.city, mine ? audienceName(v.audience) : null].filter(Boolean).join(' · ');
   const l = left(v.expiresAt, Date.now()); const ends = l ? `${$t("app.chat.screens.Mood.ends_in", "Ends in")} ${l.unit === 'hours' ? hoursText(l.n) : `${l.n} ${$t("app.chat.screens.Mood.min", "min")}`}` : '';
   const seen = !views ? $t("app.chat.screens.Mood.views", "Views") : views.hidden && !views.count ? $t("app.chat.screens.Mood.views_are_off", "Views are off") : !views.count ? $t("app.chat.screens.Mood.no_views_yet", "No views yet") : views.count === 1 ? $t("app.chat.screens.Mood.1_view", "1 view") : `${views.count} ${$t("app.chat.screens.Mood.views_many", "views")}`;
-  const press = (x: number, w: number) => { if (x < w * 0.28) go(-1); else if (x > w * 0.72) go(1); else if (kind === 'image' && ready) pic.open({ uri: v.media!.url, kind: 'image', caption: v.text || undefined }); };
+  // CALLS_15DEC #22: double tap the middle for a heart (the chats' own switch: features.chatDoubleTap and the person's Hush setting); it never replaces a reaction already chosen
+  const pressOne = (x: number, w: number) => { if (x < w * 0.28) go(-1); else if (x > w * 0.72) go(1); else if (kind === 'image' && ready) pic.open({ uri: v.media!.url, kind: 'image', caption: v.text || undefined }); };
+  const press = (x: number, w: number) => { const middle = x >= w * 0.28 && x <= w * 0.72;
+    if (!middle || !heartOn || mine || v.canReact === false) return pressOne(x, w);
+    const t = Date.now(); if (isDoubleTap(t, tapAt.current)) { tapAt.current = 0; if (tapWait.current) clearTimeout(tapWait.current); tapWait.current = null; if (reacted == null) react(HEART_MOJI); return; }
+    tapAt.current = t; tapWait.current = setTimeout(() => { tapWait.current = null; pressOne(x, w); }, 320); };
   const dark = kind !== 'words';
   return (
     <View style={{ flex: 1, backgroundColor: CC.bg }}><KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
