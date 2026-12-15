@@ -272,3 +272,10 @@ def test_the_admin_overview_shows_the_switches_as_they_are_now(client, admin):
         assert client.put("/admin/config/base", headers=admin, json={**b, "features": {**was, "rji": True, "rjiChat": True}}).status_code == 200
         ov = client.get("/admin/rji/overview", headers=admin).json(); assert ov["on"] is True and ov["engines"]["rjiChat"] is True and ov["engines"]["rjiVoice"] is False
     finally: client.put("/admin/config/base", headers=admin, json={**b, "features": {**was, "rji": False, "rjiChat": False}})
+
+
+def test_chat_says_so_when_reminders_are_switched_off(client, riya, on, no_model, monkeypatch):
+    """Found by the virtual testers, 16 Dec: with only the scheduling switch off, asking for a reminder answered the whole message with "Not available"."""
+    on(); monkeypatch.setitem(BASE["features"], "rjiScheduling", False)
+    r = client.post("/rji/chat", headers=riya, json={"text": "remind me to call Ravi at 3 pm"})
+    assert r.status_code == 200 and "switched off" in r.json()["reply"]["text"], r.text
