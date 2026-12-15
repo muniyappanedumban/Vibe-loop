@@ -19,6 +19,8 @@ from .layer_export import MAX_SIDE, _draw_tile, own_picture
 router = APIRouter(tags=["chat-markup"])
 BASE["features"].setdefault("chatMarkup", False)
 META.setdefault("chatMarkup", ("hush", "vibeloop3", "normal", []))   # L1706: draw on a photo before sending it
+BASE["features"].setdefault("chatPhotoLayers", False)
+META.setdefault("chatPhotoLayers", ("hush", "vibeloop3", "normal", ["chatMarkup"]))   # CALLS_15DEC #12: text, stickers and emoji on a chat photo
 
 Tool = Literal["pen", "marker", "highlighter", "line", "arrow", "circle", "rect"]
 
@@ -29,9 +31,22 @@ class StrokeIn(BaseModel):
     opacity: float = Field(default=1, ge=0.05, le=1)
     points: list[tuple[float, float]] = Field(min_length=2, max_length=500)
 
+class LayerIn(BaseModel):
+    """CALLS_15DEC #12: a word, emoji or sticker put on by hand (the Studio's TouchLayers). x, y are 0..1 of the picture."""
+    kind: Literal["text", "emoji", "art", "icon"]
+    value: str = Field(min_length=1, max_length=200)
+    x: float = Field(ge=0, le=1); y: float = Field(ge=0, le=1)
+    scale: float = Field(default=1, ge=0.2, le=6); rot: float = Field(default=0, ge=-360, le=360)
+    size: float | None = Field(default=None, gt=0, le=2)
+    color: str | None = Field(default=None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    outline: bool | None = None; align: Literal["left", "right"] | None = None
+    opacity: float | None = Field(default=None, ge=0.05, le=1)
+    flipX: bool | None = None; flipY: bool | None = None
+
 class MarkupIn(BaseModel):
     url: str = Field(max_length=300)
-    strokes: list[StrokeIn] = Field(min_length=1, max_length=40)
+    strokes: list[StrokeIn] = Field(default_factory=list, max_length=40)
+    layers: list[LayerIn] = Field(default_factory=list, max_length=30)
 
 
 def burn_strokes(im: Image.Image, strokes: list[dict]) -> Image.Image:
@@ -48,6 +63,8 @@ def markup(b: MarkupIn, u: M.User = Depends(write_limit("trust_write")), db: Ses
     """→ {url}: a new private copy of the sender's own photo with the drawing on it."""
     from .realtime import feature
     if feature(db, u, "chatMarkup") is not True: raise HTTPException(404, "Not available")
+    if b.layers and feature(db, u, "chatPhotoLayers") is not True: raise HTTPException(404, "Words and stickers on a photo aren't available")
+    if not b.strokes and not b.layers: raise HTTPException(422, "Draw or add something first")
     mf = own_picture(db, u.id, b.url)
     if not mf: raise HTTPException(400, "Only your own photo can be drawn on")
     from .render import path_of, release, _new_media
@@ -57,7 +74,11 @@ def markup(b: MarkupIn, u: M.User = Depends(write_limit("trust_write")), db: Ses
     try:
         with Image.open(src) as im:
             im.thumbnail((MAX_SIDE, MAX_SIDE))
-            out = burn_strokes(im, [s.model_dump() for s in b.strokes])
+            out = burn_strokes(im, [s.model_dump() for s in b.strokes]) if b.strokes else im.convert("RGBA")
+            if b.layers:
+                from .layer_export import burn
+                out, skipped = burn(out, [l.model_dump(exclude_none=True) for l in b.layers])   # no image layers: nothing else's file can be opened
+                if skipped: raise HTTPException(422, "One of the stickers can't be added. Remove it and try again.")   # never a photo missing what the person saw
         out.convert("RGB").save(tmp, "JPEG", quality=92)
         new, new_url = _new_media(db, u.id, tmp, "image", "image/jpeg", "jpg", mf)
         new.public = False

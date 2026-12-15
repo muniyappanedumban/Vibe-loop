@@ -31,3 +31,23 @@ def test_drawing_is_burned_into_a_new_private_copy(client, riya, monkeypatch):
     assert client.post("/media/markup", json={"url": other, "strokes": [STROKE]}, headers=riya).status_code == 400
     bad = {**STROKE, "color": "red"}
     assert client.post("/media/markup", json={"url": url, "strokes": [bad]}, headers=riya).status_code == 422
+
+
+def test_words_and_stickers_need_their_own_switch_and_are_burned_in(client, riya, monkeypatch):
+    """CALLS_15DEC #12: text and emoji put on by hand. chatPhotoLayers is OFF by default and the server refuses while it is OFF."""
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "chatMarkup", True)
+    assert BASE["features"]["chatPhotoLayers"] is False
+    url = media("mk_layers", ME, Image.new("RGB", (400, 400), "white"))
+    word = {"kind": "text", "value": "Hello", "x": 0.5, "y": 0.5, "scale": 3, "color": "#000000"}
+    assert client.post("/media/markup", json={"url": url, "layers": [word]}, headers=riya).status_code == 404
+    monkeypatch.setitem(BASE["features"], "chatPhotoLayers", True)
+    assert client.post("/media/markup", json={"url": url}, headers=riya).status_code == 422                     # nothing to put on
+    assert client.post("/media/markup", json={"url": url, "layers": [{**word, "kind": "image"}]}, headers=riya).status_code == 422   # never another file
+    odd = {"kind": "emoji", "value": "\U0001FAE8", "x": 0.5, "y": 0.5}      # an emoji the server can't draw: refused, not left out
+    assert client.post("/media/markup", json={"url": url, "layers": [word, odd]}, headers=riya).status_code == 422
+    heart = {"kind": "emoji", "value": "\u2764", "x": 0.2, "y": 0.2}
+    r = client.post("/media/markup", json={"url": url, "layers": [word, heart]}, headers=riya); assert r.status_code == 200, r.text
+    from app.routes_media import MEDIA_DIR
+    with Image.open(os.path.join(MEDIA_DIR, r.json()["url"].split("/")[-1])) as im:
+        g = im.convert("L"); assert min(g.crop((120, 160, 280, 240)).getdata()) < 80        # dark letters near the middle
+        assert g.getpixel((10, 10)) > 240

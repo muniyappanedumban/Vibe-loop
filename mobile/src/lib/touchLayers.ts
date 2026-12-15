@@ -65,3 +65,8 @@ export function dropAt(from: number, dy: number, heights: number[]): number {
   while (heights[to + step] != null && left > heights[to + step] / 2) { left -= heights[to + step]; to += step; } return to;
 }
 export const reordered = <X,>(xs: X[], from: number, to: number): X[] => { const n = [...xs]; const [m] = n.splice(from, 1); n.splice(to, 0, m); return n; };
+
+/** CALLS_15DEC #12: words and stickers put on a chat photo by hand, as /media/markup takes them. Words still showing the hint are left out. */
+const KEEP = ['kind', 'value', 'x', 'y', 'scale', 'rot', 'size', 'color', 'outline', 'align', 'opacity', 'flipX', 'flipY'] as const;
+export const toLayers = (list: { kind: string; value: string }[]): Record<string, unknown>[] => list.filter(l => !isHint(l) && (l.kind === 'text' ? l.value.trim() : true))
+  .map(l => Object.fromEntries(KEEP.filter(k => (l as any)[k] != null).map(k => [k, (l as any)[k]])));
