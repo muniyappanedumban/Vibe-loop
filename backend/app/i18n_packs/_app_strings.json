@@ -10868,5 +10868,8 @@
   "app.chat.StatusMark.delivered": "Delivered",
   "app.chat.StatusMark.sent": "Sent",
   "app.chat.screens.Chats.who_reacted": "Who reacted",
-  "app.chat.screens.Chats.you": "You"
+  "app.chat.screens.Chats.you": "You",
+  "app.chat.WebDesk.back": "Back",
+  "app.chat.WebDesk.glow": "Glow",
+  "app.chat.WebDesk.hush": "Hush"
 }

@@ -1,7 +1,7 @@
 /** Owner 15 Dec "OK all": LoopVib on a computer looks like WhatsApp Web (features.webDesk, OFF).
  *  Wide browser only: a rail of sections on the left, the chat list beside the open chat. Phones never change. */
 import React, { useMemo, useState } from 'react';
-import { Platform, Text, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useConfig, t as $t } from '../lib/config';
 import { C, T } from '../theme/tokens';
 import { ChatIcon } from './ChatIcon';
@@ -28,6 +28,29 @@ export function DeskChats({ navigation, List, Room, New }: { navigation: any; Li
             <Text style={[T.small, { marginTop: 6, textAlign: 'center', maxWidth: 360 }]}>{$t('app.chat.WebDesk.empty_sub', 'Pick a chat on the left. Your messages stay locked end to end.')}</Text>
           </View>)}
       </View>
+    </View>
+  );
+}
+
+/** Pages opened on top (Settings, Security, a profile…) on a wide browser: the left rail stays, the page sits in a centred column (webDesk, OFF). */
+export const DESK_HOME = new Set(['Main', 'ChatMain', 'SignIn', 'Onboarding', 'AccountRecovery']);
+export function DeskPage({ navigation, children }: { navigation: any; children: React.ReactNode }) {
+  const go = (to: string) => navigation.navigate(to);
+  const items: [string, any, () => void][] = [
+    [$t('app.chat.WebDesk.back', 'Back'), 'back', () => (navigation.canGoBack() ? navigation.goBack() : go('Main'))],
+    [$t('app.chat.WebDesk.glow', 'Glow'), 'vibes', () => go('Main')],
+    [$t('app.chat.WebDesk.hush', 'Hush'), 'chats', () => go('ChatMain')],
+  ];
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
+      <View style={{ width: 76, paddingTop: 16, gap: 8, alignItems: 'center', borderRightWidth: 1, borderRightColor: C.line }} accessibilityRole="tablist">
+        {items.map(([label, icon, on]) => (
+          <Pressable key={icon} onPress={on} accessibilityRole="button" accessibilityLabel={label} style={{ width: 64, paddingVertical: 8, borderRadius: 12, alignItems: 'center', gap: 4 }}>
+            <ChatIcon name={icon} size={22} color={C.inkSoft} />
+            <Text numberOfLines={1} style={[T.small, { fontSize: 11 }]}>{label}</Text>
+          </Pressable>))}
+      </View>
+      <View style={{ flex: 1, alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 760 }}>{children}</View></View>
     </View>
   );
 }
