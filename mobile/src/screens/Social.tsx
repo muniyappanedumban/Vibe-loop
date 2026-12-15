@@ -563,6 +563,7 @@ export function Home({ navigation }: any) {
         <TopMenu navigation={navigation} unread={unread} IconBtn={IconBtn} max={fit.shown - msgBtn - searchBtn} />
         </TopBtnCap.Provider>
       </View>
+      <PromoSlot placement={Platform.OS === 'web' ? 'webapp' : 'header'} />
       {simple ? <><OutboxBanner onPress={() => navigation.navigate('Outbox')} /><SparkRow navigation={navigation} /><HomePin navigation={navigation} /></> : <Mo motionKey="both.r72_shared_app_cold_start_stagger">{home ? <>{home.before.map(k => <React.Fragment key={k}>{bits[k]}</React.Fragment>)}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />
       <PromoSlot placement="home_banner" /></>
         : <>{bits.quick}{bits.hello}{bits.stats}<OutboxBanner onPress={() => navigation.navigate('Outbox')} />

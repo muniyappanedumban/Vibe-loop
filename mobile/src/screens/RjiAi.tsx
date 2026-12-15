@@ -1,6 +1,7 @@
 // RAJI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
+import { PromoSlot } from '../components/PromoSlot';
 import { doAsk } from '../lib/playingNow';
 import { hushShown } from '../lib/sides';
 import { ruleLine, askable } from '../lib/raji';
@@ -111,6 +112,7 @@ export function RjiAi({ navigation }: any) {
     {chat ? <Text style={[T.small, { color: k.soft, marginBottom: 6 }]}>{typeof chat.value === 'number' ? `${chat.used} of ${chat.value} messages today` : ''}</Text> : null}
     {lines.length === 0 ? <Card><Text style={[T.body, { color: k.ink }]}>{$t('app.screens.RjiAi.hello', 'Hi, I am RAJI. I can set reminders, remember things for you, find help, and chat. Anything that sends, posts or pays waits for your OK.')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>{QUICK.map(q => <Chip key={q} label={q} color={k.accent} onPress={() => send(q)} />)}</View></Card> : null}
+    {lines.length === 0 ? <PromoSlot placement="raji" /> : null}
     {lines.map((l, i) => <View key={i} style={{ alignSelf: l.from === 'user' ? 'flex-end' : 'flex-start', maxWidth: '86%', marginBottom: 8 }}>
       <View style={{ backgroundColor: l.from === 'user' ? k.accent : k.surface, borderRadius: k.radius, padding: 12 }}>
         <Text style={{ color: l.from === 'user' ? C.white : k.ink, fontSize: T.body.fontSize, lineHeight: 22 }}>{l.text}</Text>

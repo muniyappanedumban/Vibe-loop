@@ -1,4 +1,5 @@
 import { useSimple } from '../lib/simple';
+import { PromoSlot } from '../components/PromoSlot';
 import { pageSideOpen } from '../lib/sides';
 import { NotifTools } from '../components/NotifTools';
 import { auditWords } from '../lib/auditWords';
@@ -87,6 +88,7 @@ export function Notifications({ navigation }: any) {
   return (
     <Screen onRefresh={() => import('../lib/sync').then(m => m.pullSync())}>
       <Header title={$t("app.screens.System.pings", "Pings")} sub={`${unreadNotices(st.notices as any, vault)} unread`} right={sky ? undefined : PINGS_ACTIONS} />
+      <PromoSlot placement="notifications" />
       {sky ? <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: -8 }}>{PINGS_ACTIONS}</View> : null}
       <QuietHoursRow show={show} />
       {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}

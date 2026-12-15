@@ -15,7 +15,7 @@ import { openIncoming } from './src/lib/links';
 import { allowedWebTarget, allowedWebTab, webParams, startScreen } from './src/lib/webTarget';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { NavigationContainer, createNavigationContainerRef, DefaultTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -52,6 +52,7 @@ import { AdsAboutHost } from './src/components/AdsAbout';   // small-shop ads, O
 import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
+import { PromoSlot } from './src/components/PromoSlot';
 import { PromoInterstitial } from './src/components/PromoInterstitial';
 import { useRoute, setNavigator } from './src/lib/guard';
 import { ChatBubble } from './src/components/ModuleSwitch';
@@ -253,6 +254,12 @@ const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, ga
 
 /** Web /app/?s=<Tab>: the tab navigators remount when config arrives (key = tab list), which dropped a deep-linked tab back to the first one. */
 const deepTab = (items: { key: string }[], side: string) => { const q0 = allowedWebTarget(qs()?.get('s')); const w = q0 ? (allowedWebTab(tabAlias(q0)) ?? q0) : q0; return pickTab(w || undefined, restoredTab(side), items.map(i => i.key), true); };   // L1776: else the last tab (recovery OFF: none)
+/** Own promotion just above the tab bar (place "bottombar", OFF): Home and Explore only, so it never covers a video, the maker or a profile. */
+function BottomPromo() {
+  const ins = useSafeAreaInsets(); const at = useRoute(s => s.name); const bubble = !useSimple();      // leaves room for the floating chat button
+  if (at !== 'Home' && at !== 'Explore') return null;
+  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: bubble ? 84 : 14, bottom: Math.max(ins.bottom, 14) + 78 }}><PromoSlot placement="bottombar" /></View>;
+}
 function SocialTabs() {
   const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg);
@@ -267,6 +274,7 @@ function SocialTabs() {
       <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
+      <BottomPromo />
       {cfg.modules.chat !== false && cfg.features.chatBubble !== false && !simple ? <ChatBubble start={deepTab(items, 'social')} /> : null}
     </View>
   );

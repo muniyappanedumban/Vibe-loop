@@ -1,4 +1,5 @@
 import { refusedByServer } from '../lib/retryId';
+import { SignInPromo } from '../components/SignInPromo';
 import { liveSheet } from '../theme/liveSheet';
 import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { authLook, authLayout, authPanel } from '../theme/authLook';
@@ -295,6 +296,7 @@ export function SignInLegacy({ navigation, route }: any) {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}><Btn small kind="ghost" title={$t("app.screens.SignIn.test_connection", "Test connection")} onPress={test} />{ping ? <Tag label={ping.toUpperCase()} color={ping === 'Connected' ? noGreen('#0D795C') : C.danger} bg={ping === 'Connected' ? C.mintSoft : C.dangerSoft} /> : null}</View>
           </Card>) : null}
         <MadeBy style={{ marginTop: 8 }} />
+        <SignInPromo />
       </Screen>
       {toast}
     </View>
