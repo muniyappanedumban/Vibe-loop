@@ -694,3 +694,7 @@ BASE["features"].setdefault("beautyFilters", False); META.setdefault("beautyFilt
 # Owner 15 Dec: three round message-status styles (not WhatsApp's ticks). Master + one switch per style, all OFF; each person picks (Hush prefs "marks").
 for _k in ("msgMarks", "msgMarksRings", "msgMarksFace", "msgMarksWords"):
     BASE["features"].setdefault(_k, False); META.setdefault(_k, ("hush", "vibeloop2", "normal", ["msgMarks"] if _k != "msgMarks" else []))
+# Owner 15 Dec: tap the reactions under a message to see who reacted with what. OFF.
+BASE["features"].setdefault("chatWhoReacted", False); META.setdefault("chatWhoReacted", ("hush", "vibeloop2", "normal", []))
+# Owner 15 Dec ("go your recommend"): photos and videos I send sit on a calm dark card, not the purple text colour. OFF.
+BASE["features"].setdefault("chatMediaCard", False); META.setdefault("chatMediaCard", ("hush", "vibeloop2", "normal", []))

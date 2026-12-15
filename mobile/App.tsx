@@ -27,7 +27,7 @@ import { HushTabBar } from './src/chat/HushTabBar';
 import { GlowBar, SimpleGlowBar } from './src/navigation/GlowBar';
 import { GLOW_TABS } from './src/navigation/glowTabs';
 import { SIMPLE_GLOW, SIMPLE_HUSH } from './src/lib/simpleMode';
-import { useDesk } from './src/chat/WebDesk';
+import { useDesk, DeskPage, DESK_HOME } from './src/chat/WebDesk';
 import { useSimple } from './src/lib/simple';
 import { useStore } from './src/store/useStore';
 import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/api';
@@ -298,6 +298,7 @@ const GlowSide = sideGate('social', SocialTabs), HushSide = sideGate('chat', Cha
 const qs = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
 
 export default function App() {
+  const desk = useDesk();   // owner 15 Dec: on a wide browser pages opened on top keep the left rail (webDesk, OFF)
   const [ready, setReady] = useState(false); const [splashDone, setSplashDone] = useState(false);
   useBackNav(navRef);  // EM-05-016 admin-configured back on the home screens
   const linkSub = useRef<{ remove(): void } | null>(null);  // §18 incoming-link listener (set in onReady)
@@ -358,7 +359,7 @@ export default function App() {
       <AppErrorBoundary>
       <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
-        <Stack.Navigator initialRouteName={initial} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
+        <Stack.Navigator initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation} wide={route.name === 'ChatRoom'}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="SignIn" component={SignIn} />
           <Stack.Screen name="AccountRecovery" component={AccountRecovery} />

@@ -10,10 +10,13 @@ test('WhatsApp-Web layout only on a wide browser with the switch on', () => {
 });
 
 test('opening a chat fills the right side; other pages still navigate', () => {
-  const went: any[] = []; let opened: string | null = '';
-  const nav = deskNav({ navigate: (n: string, p: any) => went.push([n, p]), goBack() {} }, id => { opened = id; });
-  nav.navigate('ChatRoom', { id: 'c1' }); nav.navigate('NewChat');
-  assert.equal(opened, 'c1'); nav.goBack(); assert.equal(opened, null); assert.deepEqual(went, [['NewChat', undefined]]); assert.equal(typeof nav.goBack, 'function');
+  const went: any[] = []; let opened: any = 'x';
+  const nav = deskNav({ navigate: (n: string, p: any) => went.push([n, p]), replace: (n: string, p: any) => went.push(['r:' + n, p]), push() {}, goBack() {} }, p => { opened = p; });
+  nav.navigate('ChatRoom', { id: 'c1' }); assert.deepEqual(opened, { name: 'ChatRoom', params: { id: 'c1' } });
+  nav.navigate('NewChat'); assert.equal(opened.name, 'NewChat');                  // contacts open on the right too
+  nav.replace('ChatRoom', { id: 'c2' }); assert.equal(opened.params.id, 'c2');      // New chat -> the chat it starts, in the same place
+  nav.goBack(); assert.equal(opened, null);
+  nav.navigate('Settings'); assert.deepEqual(went, [['Settings', undefined]]);
 });
 
 test('RAJI sits at the foot of both computer rails, only while both RAJI switches are on', async () => {
