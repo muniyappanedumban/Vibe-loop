@@ -10,6 +10,7 @@ import { usePulled } from '../../lib/usePulled';
 import { t as $t } from '../../lib/config';
 import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
 import { Mo, Rise } from '../../lib/motionKit';
+import { Fx, useMotion } from '../../lib/motion';
 import { MySnapScore } from '../SnapScore';
 import { offeredTones, toneName, type Tone } from '../../lib/tonePreview';
 import { Ev, Leaving, useLeave } from '../../lib/motionEvent';
