@@ -359,7 +359,7 @@ function SettingsHubFull({ navigation }: any) {
       <SyncCard navigation={navigation} />
       <SettingsFinder navigation={navigation} side="glow" />
       <MoreTools />
-      {(feats as any).vibeControl === true ? <Card><Row icon="spark" title={$t("app.screens.Extras.vibecontrol", "VibeControl")} sub={$t("app.screens.Extras.vibecontrol_sub", "Every setting of yours, in one place")} onPress={() => navigation.navigate('VibeControl')} /></Card> : null}
+      {(feats as any).vibeControl === true ? <Card style={{ marginBottom: 12 }}><Row icon="spark" title={$t("app.screens.Extras.full_settings_list", "Full settings list")} sub={$t("app.screens.Extras.vibecontrol_sub", "Every setting of yours, in one place")} onPress={() => navigation.navigate('VibeControl')} /></Card> : null}
       {liteOn ? <LiteCard /> : null}
       <AppLockCard />
       <QuickTapEditor />
@@ -440,6 +440,7 @@ function SettingsHubFull({ navigation }: any) {
       </CollapsibleSection>
       <MadeBy style={{ marginTop: 8 }} />
       <SponsoredCard place="settings" />
+      <SignOutButton navigation={navigation} />
     </Screen>
   );
 }
@@ -450,10 +451,15 @@ function SyncCard({ navigation }: any) {
       <Row icon={on ? 'globe' : 'eye'} tint={on ? noGreen('#0D795C') : C.tangerine} title={on ? signedInLabel(ss.accounts.find(a => a.id === ss.activeId)?.handle, ss.email) : 'Signed out'} sub={on ? `${__DEV__ ? ss.apiUrl + ' · ' : ''}${ss.lastSync ? 'synced ' + new Date(ss.lastSync).toLocaleTimeString('en-IN') : 'not synced'}${ss.error ? ' · ' + ss.error : ''}` : 'Sign in to see your account.'} />
       <View style={{ flexDirection: 'row', gap: 8 }}>
         {on ? <Btn small kind="ghost" icon="undo" title={$t("app.screens.Extras.sync_now", "Sync now")} onPress={() => refresh()} style={{ flex: 1 }} /> : null}
-        <Btn small kind={on ? 'danger' : 'prism'} title={on ? 'Sign out' : 'Sign in'} onPress={async () => { if (on) { if (!(await maySignOut())) return; await signOut(); if (useSession.getState().activeId) return navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); } navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} style={{ flex: 1 }} />
+        {on ? null : <Btn small kind="prism" title="Sign in" onPress={() => navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] })} style={{ flex: 1 }} />}
       </View>
     </Card>
   );
+}
+/** Last on the page, so nobody hits it on the way to a setting. */
+function SignOutButton({ navigation }: any) {
+  const on = useSession(x => x.mode === 'online'); if (!on) return null;
+  return <Btn kind="danger" title="Sign out" style={{ marginTop: S.lg }} onPress={async () => { if (!(await maySignOut())) return; await signOut(); if (useSession.getState().activeId) return navigation.reset({ index: 0, routes: [{ name: 'Main' }] }); navigation.reset({ index: 0, routes: [{ name: 'SignIn' }] }); }} />;
 }
 export const SETTINGS_SECTIONS = SET_SECTIONS.map(s => s.key);
 
