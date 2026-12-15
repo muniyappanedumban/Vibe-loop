@@ -1714,6 +1714,7 @@ from . import shop_vehicles as _shop_vehicles; app.include_router(_shop_vehicles
 from . import biz_api as _biz_api; app.include_router(_biz_api.router)  # Business Messaging API: keys we give to businesses (bizApi, OFF)
 from . import ad_view_rules as _ad_view_rules; app.include_router(_ad_view_rules.router)  # how often a person sees an ad + staff counts (adViewRules, OFF)
 from . import chat_story_extras as _chat_story; app.include_router(_chat_story.router)  # groupHistory, voiceOnce, replyPrivately, storyComments, photoComment, yourActivity (all OFF)
+from . import photo_paper_extras as _photo_paper; app.include_router(_photo_paper.router)  # paperScan, movingPhotos, storyMentionShare, storyAddYours (all OFF)
 from . import social_extras as _social_extras; app.include_router(_social_extras.router)  # nine additions to Glow and Hush, each with its own switch (OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)

@@ -2776,5 +2776,9 @@
   "replyPrivately": {"name": "Reply privately", "line": "Answer one person's group message in your own chat with them. Only they see it."},
   "storyComments": {"name": "Comments under stories", "line": "People leave short comments on a story. Each person chooses who may comment and can remove any of them."},
   "photoComment": {"name": "Comment on one photo", "line": "When a post has several photos, a comment can be about exactly one of them."},
-  "yourActivity": {"name": "Your activity", "line": "People see their own likes, comments and posts in one place and can take back many at once."}
+  "yourActivity": {"name": "Your activity", "line": "People see their own likes, comments and posts in one place and can take back many at once."},
+  "paperScan": {"name": "Scan a paper", "line": "In a chat, take a photo of a bill or a form. It is straightened, cleaned and sent as one PDF. You set the most pages."},
+  "movingPhotos": {"name": "Moving photos", "line": "Photos can keep the short film the phone saved with them, with or without sound. Others press and hold to play it. You set the longest film."},
+  "storyMentionShare": {"name": "Share a story that mentions you", "line": "A person who is mentioned in a public story gets a button to share it to their own story, with the author's name. Needs story reposts."},
+  "storyAddYours": {"name": "Add yours", "line": "A story can ask others to add theirs. All answers are on one page. Only adults can start one, and staff can end one. Needs story chains."}
 }

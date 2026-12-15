@@ -466,6 +466,8 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     check_video_length(media_for(db, b.mediaUrl), ua_get(ucfg, "limits.blinkVideoMaxSec"))
     look = look_recipe.check(db, u, b.recipe, b.lens, bool(b.mediaUrl)); layers = look_recipe.check_layers(db, u, b.layers, not b.close)
     chain_id = None
+    if b.chainOpen and not b.chainOf and inc is None:
+        from .photo_paper_extras import may_start; may_start(db, u)
     if b.chainOf:
         from .routes_signature import check_chain_join
         root = check_chain_join(db, u, b.chainOf); chain_id = root.id
