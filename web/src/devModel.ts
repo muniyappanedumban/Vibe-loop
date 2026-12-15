@@ -1,11 +1,23 @@
 // The developer website (owner 15 Dec): its switch, its sections and the playground's checks. The server decides everything else.
 export const devOn = (f?: Record<string, unknown> | null) => f?.bizApi === true;
 
-/** The jump links at the top of #/developers. */
-export function devSections(f?: Record<string, unknown> | null): [string, string][] {
-  return [['dev-overview', 'Overview'], ['dev-keys', 'Keys and templates'], ['dev-try', 'Try it'], ['dev-webhooks', 'Webhooks'], ['dev-logs', 'Logs'], ['dev-more', 'Inbox, billing, team']]
-    .filter(([id]) => id !== 'dev-try' || f?.bizApiSandbox === true) as [string, string][];
+/** The pages of the developer website: #/developers (Dashboard) and #/developers/<part>. Try it needs its own switch. */
+export type DevPart = '' | 'keys' | 'try' | 'webhooks' | 'logs' | 'inbox' | 'billing' | 'team';
+export function devSections(f?: Record<string, unknown> | null): [DevPart, string][] {
+  return ([['', 'Dashboard'], ['keys', 'Keys and templates'], ['try', 'Try it'], ['webhooks', 'Webhooks'], ['logs', 'Logs'], ['inbox', 'Customer inbox'], ['billing', 'Billing and wallet'], ['team', 'Team and roles']] as [DevPart, string][])
+    .filter(([id]) => id !== 'try' || f?.bizApiSandbox === true);
 }
+export const devPart = (route: string, f?: Record<string, unknown> | null): DevPart => devSections(f).find(([p]) => p === (route.split('/')[2] ?? ''))?.[0] ?? '';
+
+/** One line of the request log. The server never sends the message or the customer. */
+export type Call = { at: number; key: string; last4: string; test: boolean; call: string; status: number; why: string };
+const WHY: Record<string, string> = { not_allowed: 'The person did not say yes, or pressed Stop', 'outside_24h: use an approved template': 'More than 24 hours since they wrote: use an approved template' };
+const DONE: Record<string, string> = { 'POST /business-api/messages': 'Send a message', 'GET /business-api/messages/{mid}': 'Read a message status', 'GET /business-api/templates': 'List templates', 'GET /business-api/webhook': 'Read webhook settings' };
+export const callName = (c: string): string => (Object.hasOwn(DONE, c) ? DONE[c] : c);
+export const callResult = (c: Pick<Call, 'status' | 'why'>): { ok: boolean; text: string } => (c.status < 400 ? { ok: true, text: `${c.status} Done` } : { ok: false, text: `${c.status} ${Object.hasOwn(WHY, c.why) ? WHY[c.why] : c.why.startsWith('Not available for: ') ? 'LoopVib has not turned on this kind of message yet' : c.why || 'Refused'}` });
+
+/** The wallet lines made by the Business API, newest first as the server sends them. */
+export const apiMoves = <T extends { kind: string }>(h: T[] | undefined): T[] => (h ?? []).filter(x => x.kind === 'bizapi');
 
 /** The first thing wrong with a test request, or null. Live keys are refused here, so the playground never bills. */
 export function tryProblem(key: string, to: string, text: string): string | null {

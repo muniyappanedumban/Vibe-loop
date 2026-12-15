@@ -36,7 +36,7 @@ import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad, setAlertLogo } from './ui';
 import { EasyAd } from './shop';
 import { Developers, DevShell } from './devPage';
-import { devOn, onDevSite } from './devModel';
+import { devOn, devPart, onDevSite } from './devModel';
 import { WebPromo } from './webPromo';
 import { grouped, type Item } from './navGroups';
 import { ModePick } from './looks';
@@ -133,8 +133,8 @@ function Workspace() {
   const site = useSiteLook();   // C/79
   body = <Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}><SiteBanner look={site} />{body}<SiteFooter look={site} /></Keeping.Provider>;
   // owner 15 Dec, point 67: the developer website has its own frame, so it also opens while the Ads Manager is switched off (bizApi, OFF)
-  if (onDevSite(route, location.hostname) && (cfg.loading || devOn(f))) return <DevShell cfg={cfg.data} f={f} business={acc.data?.businessName} signOut={signOut}>
-    {cfg.loading ? <Loading rows={4} label="Loading your business account" /> : acc.data && mayOpen(acc.data.can, '/developers') ? <Developers adv={acc.data} f={f} /> : body}<Grievance /></DevShell>;
+  if (onDevSite(route, location.hostname) && (cfg.loading || devOn(f))) return <DevShell cfg={cfg.data} part={devPart(route, f)} f={f} business={acc.data?.businessName} signOut={signOut}>
+    {cfg.loading ? <Loading rows={4} label="Loading your business account" /> : acc.data && mayOpen(acc.data.can, '/developers') ? <Developers key={devPart(route, f)} adv={acc.data} f={f} part={devPart(route, f)} /> : body}<Grievance /></DevShell>;
   const active = '/' + (seg[0] ?? '');
   return (
     <div className="shell">

@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { accessProblem, accessTicket, devLooks, devOn, devSections, onDevSite, openRequest, pickLook, tryProblem } from '../src/devModel.ts';
+import { accessProblem, accessTicket, apiMoves, callName, callResult, devLooks, devPart, devOn, devSections, onDevSite, openRequest, pickLook, tryProblem } from '../src/devModel.ts';
 
 test('the developer page is OFF unless bizApi is true', () => {
   assert.equal(devOn(undefined), false); assert.equal(devOn({ bizApi: 'yes' }), false); assert.equal(devOn({ bizApi: true }), true);
 });
 test('Try it shows only while the sandbox part is on', () => {
-  assert.ok(!devSections({}).some(([id]) => id === 'dev-try'));
-  assert.ok(devSections({ bizApiSandbox: true }).some(([id]) => id === 'dev-try'));
+  assert.ok(!devSections({}).some(([id]) => id === 'try'));
+  assert.ok(devSections({ bizApiSandbox: true }).some(([id]) => id === 'try'));
 });
 test('the playground refuses live keys and empty fields', () => {
   assert.match(tryProblem('lvb_live_abc', 'u1', 'hi')!, /test key/);
@@ -32,4 +32,10 @@ test('point 68: an open request is found again, a closed one is not', () => {
   const d = accessTicket('Asha Stores', 'Order updates').details;
   assert.equal(openRequest([{ id: 'a', details: 'Other', status: 'open' }, { id: 'b', details: d, status: 'open' }]), 'b');
   assert.equal(openRequest([{ id: 'b', details: d, status: 'resolved' }]), undefined); assert.equal(openRequest(null), undefined);
+});
+test('parts, log words and wallet lines', () => {
+  assert.equal(devPart('/developers', {}), ''); assert.equal(devPart('/developers/logs', {}), 'logs'); assert.equal(devPart('/developers/try', {}), ''); assert.equal(devPart('/developers/nope', {}), '');
+  assert.equal(callName('POST /business-api/messages'), 'Send a message'); assert.equal(callName('toString'), 'toString');
+  assert.deepEqual(callResult({ status: 200, why: '' }), { ok: true, text: '200 Done' }); assert.match(callResult({ status: 403, why: 'not_allowed' }).text, /pressed Stop/); assert.equal(callResult({ status: 401, why: 'Key not valid' }).text, '401 Key not valid');
+  assert.deepEqual(apiMoves([{ kind: 'topup' }, { kind: 'bizapi' }]), [{ kind: 'bizapi' }]); assert.deepEqual(apiMoves(undefined), []);
 });
