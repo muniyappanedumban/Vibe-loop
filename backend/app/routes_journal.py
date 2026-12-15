@@ -13,6 +13,8 @@ router = APIRouter()
 FIN = perm("finance")
 from . import routes_finance_dash as _FD  # noqa: E402  LS-4 finance overview + settlements (mounted here; main.py untouched)
 router.include_router(_FD.router)
+from . import statements as _ST  # noqa: E402  profit and loss, balance sheet (financeStatements OFF)
+router.include_router(_ST.router)
 
 
 def entry_json(db: Session, e: J.JournalEntry) -> dict:

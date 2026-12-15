@@ -965,118 +965,118 @@
     "place": "Ads"
   },
   "experimentLog": {
-  "name": "Experiment log",
-  "purpose": "A permanent staff record of experiments and what was learnt",
-  "category": "future",
-  "place": "Admin",
-  "status": "development"
- },
- "rootedWarning": {
-  "name": "Rooted phone warning",
-  "purpose": "A warning in Login & security when the phone looks rooted or jailbroken",
-  "category": "future",
-  "place": "Settings",
-  "status": "development"
- },
- "adworks.ctaByGoal": {
-  "name": "Buttons by goal",
-  "purpose": "An ad's button must fit its campaign goal",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "trustAutoDecide": {
-  "name": "Automatic proof check",
-  "purpose": "A genuine proof is accepted by itself; a wrong number is asked again",
-  "category": "future",
-  "place": "Trust",
-  "status": "development"
- },
- "invoiceRegister": {
-  "name": "Invoice register",
-  "purpose": "One list of every invoice and receipt for finance, with CSV export",
-  "category": "future",
-  "place": "Admin",
-  "status": "development"
- },
- "invoiceNotice": {
-  "name": "Receipt notice",
-  "purpose": "An in-app notice when a payment's receipt is ready",
-  "category": "future",
-  "place": "Payments",
-  "status": "development"
- },
- "shopShipping": {
-  "name": "Shop delivery",
-  "purpose": "Physical goods from a chat order: address, shipped with tracking, received; shop needs a verified PAN/GSTIN",
-  "category": "future",
-  "place": "Business",
-  "status": "development"
- },
- "adsPerson": {
-  "name": "Ads for this person",
-  "purpose": "Staff can switch advertising off for one person, a region or a role",
-  "category": "future",
-  "place": "Both",
-  "status": "development"
- },
- "earlyAccess": {
-  "name": "Creator early access",
-  "purpose": "Fans pay the admin-set price to see a creator's Drop before everyone else",
-  "category": "future",
-  "place": "Glow",
-  "status": "development"
- },
- "campaignMirror": {
-  "name": "Campaign Mirror",
-  "purpose": "A campaign placed on the web also shows on the public website",
-  "category": "future",
-  "place": "Glow",
-  "status": "development"
- },
- "adsMoreBids": {
-  "name": "More ways to pay for ads",
-  "purpose": "Advertisers can pay per action, per engagement, a flat price per day or for the whole run",
-  "category": "future",
-  "place": "Glow",
-  "status": "development"
- },
- "forgotPassword": {
-  "name": "Forgot password",
-  "purpose": "People reset a forgotten password with a code sent to their email or phone",
-  "category": "future",
-  "place": "Both",
-  "status": "development"
- },
- "leadChat": {
-  "name": "Chat with leads",
-  "purpose": "Open a chat with a lead who agreed to be contacted, and a Hush group per lead form",
-  "category": "future",
-  "place": "Both",
-  "status": "development"
- },
- "taxRules": {
-  "name": "Tax rules",
-  "purpose": "TDS/TCS rates, SAC per category and promo credit booking, set by finance",
-  "category": "future",
-  "place": "Admin",
-  "status": "development"
- },
- "invoicePdf": {
-  "name": "Invoice PDF",
-  "purpose": "Download a receipt or tax invoice as an A4 PDF",
-  "category": "future",
-  "place": "Payments",
-  "status": "development"
- },
- "adsPrepayFull": {
-  "name": "Pay before the ad starts",
-  "purpose": "A campaign starts only when the ad wallet covers its whole budget",
-  "category": "future",
-  "place": "Ads",
-  "status": "development"
- },
- "adworks.planner": {
+    "name": "Experiment log",
+    "purpose": "A permanent staff record of experiments and what was learnt",
+    "category": "future",
+    "place": "Admin",
+    "status": "development"
+  },
+  "rootedWarning": {
+    "name": "Rooted phone warning",
+    "purpose": "A warning in Login & security when the phone looks rooted or jailbroken",
+    "category": "future",
+    "place": "Settings",
+    "status": "development"
+  },
+  "adworks.ctaByGoal": {
+    "name": "Buttons by goal",
+    "purpose": "An ad's button must fit its campaign goal",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "trustAutoDecide": {
+    "name": "Automatic proof check",
+    "purpose": "A genuine proof is accepted by itself; a wrong number is asked again",
+    "category": "future",
+    "place": "Trust",
+    "status": "development"
+  },
+  "invoiceRegister": {
+    "name": "Invoice register",
+    "purpose": "One list of every invoice and receipt for finance, with CSV export",
+    "category": "future",
+    "place": "Admin",
+    "status": "development"
+  },
+  "invoiceNotice": {
+    "name": "Receipt notice",
+    "purpose": "An in-app notice when a payment's receipt is ready",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
+  "shopShipping": {
+    "name": "Shop delivery",
+    "purpose": "Physical goods from a chat order: address, shipped with tracking, received; shop needs a verified PAN/GSTIN",
+    "category": "future",
+    "place": "Business",
+    "status": "development"
+  },
+  "adsPerson": {
+    "name": "Ads for this person",
+    "purpose": "Staff can switch advertising off for one person, a region or a role",
+    "category": "future",
+    "place": "Both",
+    "status": "development"
+  },
+  "earlyAccess": {
+    "name": "Creator early access",
+    "purpose": "Fans pay the admin-set price to see a creator's Drop before everyone else",
+    "category": "future",
+    "place": "Glow",
+    "status": "development"
+  },
+  "campaignMirror": {
+    "name": "Campaign Mirror",
+    "purpose": "A campaign placed on the web also shows on the public website",
+    "category": "future",
+    "place": "Glow",
+    "status": "development"
+  },
+  "adsMoreBids": {
+    "name": "More ways to pay for ads",
+    "purpose": "Advertisers can pay per action, per engagement, a flat price per day or for the whole run",
+    "category": "future",
+    "place": "Glow",
+    "status": "development"
+  },
+  "forgotPassword": {
+    "name": "Forgot password",
+    "purpose": "People reset a forgotten password with a code sent to their email or phone",
+    "category": "future",
+    "place": "Both",
+    "status": "development"
+  },
+  "leadChat": {
+    "name": "Chat with leads",
+    "purpose": "Open a chat with a lead who agreed to be contacted, and a Hush group per lead form",
+    "category": "future",
+    "place": "Both",
+    "status": "development"
+  },
+  "taxRules": {
+    "name": "Tax rules",
+    "purpose": "TDS/TCS rates, SAC per category and promo credit booking, set by finance",
+    "category": "future",
+    "place": "Admin",
+    "status": "development"
+  },
+  "invoicePdf": {
+    "name": "Invoice PDF",
+    "purpose": "Download a receipt or tax invoice as an A4 PDF",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
+  "adsPrepayFull": {
+    "name": "Pay before the ad starts",
+    "purpose": "A campaign starts only when the ad wallet covers its whole budget",
+    "category": "future",
+    "place": "Ads",
+    "status": "development"
+  },
+  "adworks.planner": {
     "name": "Campaign planner",
     "purpose": "A month calendar of a business's campaigns",
     "category": "future",
@@ -3969,12 +3969,48 @@
     "place": "Blinks",
     "screen": "Sparks"
   },
-  "chatAlbums": {"name": "Albums in chat", "purpose": "Send several photos and videos as one album that shows as a grid", "category": "social", "place": "Hush", "screen": "ChatRoom"},
-  "placeLanguages": {"name": "Languages by state", "purpose": "The languages of a person\u2019s state come first in the language list", "category": "utility", "place": "Settings", "screen": "Language"},
-  "placePayouts": {"name": "Creator share by state", "purpose": "A creator share for sales by creators of a state; states with none follow the all-India rule", "category": "utility", "place": "Admin", "screen": "RefundRequests"},
-  "regionalCalendar": {"name": "Regional calendar", "purpose": "Festivals coming up in the state you pick, from the admin festival schedule", "category": "social", "place": "Glow", "screen": "FestivalFlow"},
-  "regionalTalkModes": {"name": "Conversation style", "purpose": "Pick how the help assistant talks: English, Hinglish, Tanglish or your language's own script", "category": "core", "place": "Settings", "screen": "VibeControl"},
-  "contactsPicker": {"name": "Pick from contacts", "purpose": "On Find by number, fill the box from your phone contacts when you tap, after the phone asks permission", "category": "social", "place": "Hush", "screen": "FindByNumber"},
+  "chatAlbums": {
+    "name": "Albums in chat",
+    "purpose": "Send several photos and videos as one album that shows as a grid",
+    "category": "social",
+    "place": "Hush",
+    "screen": "ChatRoom"
+  },
+  "placeLanguages": {
+    "name": "Languages by state",
+    "purpose": "The languages of a person’s state come first in the language list",
+    "category": "utility",
+    "place": "Settings",
+    "screen": "Language"
+  },
+  "placePayouts": {
+    "name": "Creator share by state",
+    "purpose": "A creator share for sales by creators of a state; states with none follow the all-India rule",
+    "category": "utility",
+    "place": "Admin",
+    "screen": "RefundRequests"
+  },
+  "regionalCalendar": {
+    "name": "Regional calendar",
+    "purpose": "Festivals coming up in the state you pick, from the admin festival schedule",
+    "category": "social",
+    "place": "Glow",
+    "screen": "FestivalFlow"
+  },
+  "regionalTalkModes": {
+    "name": "Conversation style",
+    "purpose": "Pick how the help assistant talks: English, Hinglish, Tanglish or your language's own script",
+    "category": "core",
+    "place": "Settings",
+    "screen": "VibeControl"
+  },
+  "contactsPicker": {
+    "name": "Pick from contacts",
+    "purpose": "On Find by number, fill the box from your phone contacts when you tap, after the phone asks permission",
+    "category": "social",
+    "place": "Hush",
+    "screen": "FindByNumber"
+  },
   "postQr": {
     "name": "Post QR and link",
     "purpose": "A post's page with its QR code and link to copy or share; the in-app scanner opens post and profile links in the app, never a browser",
@@ -4030,25 +4066,139 @@
     "place": "Glow",
     "screen": "ScriptTogether"
   },
-  "sharedMoods": {"name": "Share a Mood to a chat", "purpose": "Send a Mood you can see into a chat as a card; each reader sees it only if they may see the Mood", "category": "social", "place": "Hush", "screen": "StatusView"},
-  "moodInsights": {"name": "Mood insights", "purpose": "How many saw and reacted to each of your Moods; counts only", "category": "social", "place": "Hush", "screen": "MoodSettings"},
-  "callVideoUpgrade": {"name": "Switch a voice call to video", "purpose": "Turn on the camera during a voice call; the call becomes a video call for both", "category": "core", "place": "Hush", "screen": "Call"},
-  "postReactionSelfie": {"name": "Selfie reaction to a Drop", "purpose": "React to a friend's Drop with a selfie, sent privately to them in Hush", "category": "social", "place": "Glow", "screen": "PostDetail"},
-  "photoReplyChain": {"name": "Photo chain", "purpose": "Start a prompt in a chat that friends answer with photos instead of words", "category": "social", "place": "Hush", "screen": "ChatRoom"},
-  "signinCinema": {"name": "Cinematic sign-in", "purpose": "Moving light, bobbing moji and hover effects on the sign-in hero, with Sign in and Create account inside it", "category": "utility", "place": "Both", "screen": "SignIn"},
-  "viewerVideoZoom": {"name": "Zoom and fill for videos", "purpose": "Pinch to zoom and switch between the whole video and filling the screen while a video plays", "category": "utility", "place": "Glow", "screen": "MediaViewer"},
-  "callBackground1to1": {"name": "Background blur in 1:1 calls", "purpose": "Blur what is behind you in a 1:1 video call (in the browser for now)", "category": "core", "place": "Hush", "screen": "Call"},
-  "callBeauty": {"name": "Camera looks in calls", "purpose": "Smooth skin, portrait blur or face light on your camera in a 1:1 video call (in the browser for now)", "category": "core", "place": "Hush", "screen": "Call"},
-  "bootstrapBundle": {"name": "One-trip app start", "purpose": "The app's first-screen reads come back with /bootstrap in one round trip", "category": "core", "place": "App", "screen": "Home"},
-  "sealedSender": {"name": "Sealed sender", "purpose": "Sealed Hush messages are delivered without the server learning who sent them", "category": "core", "place": "Hush", "screen": "ChatRoom"},
-  "messageFranking": {"name": "Proven reports of sealed messages", "purpose": "Report a sealed Hush message with proof the sender really sent it; staff see only what the reporter shares", "category": "core", "place": "Hush", "screen": "ChatRoom"},
-  "flameExpiryPush": {"name": "Flame ending reminder", "purpose": "One evening push when a Chat Flame ends tonight and you haven't sent anything today", "category": "social", "place": "Hush", "screen": "ChatRoom"},
-  "moodTimeline": {"name": "My moods over time", "purpose": "Week by week, the moods you tag your own Drops with; only you see it", "category": "social", "place": "Glow", "screen": "Insights"},
-  "flameBadges": {"name": "Flame badge beside a friend", "purpose": "A flame and the day count beside a friend you keep a Chat Flame with (3 days or more)", "category": "social", "place": "Hush", "screen": "Chats"},
-  "groupStories": {"name": "Group story", "purpose": "A Blink only a Hush group's members see, which they can add their own frames to", "category": "social", "place": "Hush", "screen": "ChatRoom"},
-  "chainFrameRepair": {"name": "Repair: private files for older chain frames", "purpose": "One-off staff repair: frames added to a chosen-people Blink Chain before the fix get its audience and a private file", "category": "core", "place": "Admin", "screen": "Switches"},
-  "fileSharePermission": {"name": "Don't forward this file", "purpose": "When you send a file you can ask that others don't forward it", "category": "social", "place": "Hush", "screen": "ChatRoom"},
-  "recentFiles": {"name": "Recent files", "purpose": "Your documents from all your chats in one list, newest first; locked chats stay out", "category": "utility", "place": "Hush", "screen": "ChatMedia"},
+  "sharedMoods": {
+    "name": "Share a Mood to a chat",
+    "purpose": "Send a Mood you can see into a chat as a card; each reader sees it only if they may see the Mood",
+    "category": "social",
+    "place": "Hush",
+    "screen": "StatusView"
+  },
+  "moodInsights": {
+    "name": "Mood insights",
+    "purpose": "How many saw and reacted to each of your Moods; counts only",
+    "category": "social",
+    "place": "Hush",
+    "screen": "MoodSettings"
+  },
+  "callVideoUpgrade": {
+    "name": "Switch a voice call to video",
+    "purpose": "Turn on the camera during a voice call; the call becomes a video call for both",
+    "category": "core",
+    "place": "Hush",
+    "screen": "Call"
+  },
+  "postReactionSelfie": {
+    "name": "Selfie reaction to a Drop",
+    "purpose": "React to a friend's Drop with a selfie, sent privately to them in Hush",
+    "category": "social",
+    "place": "Glow",
+    "screen": "PostDetail"
+  },
+  "photoReplyChain": {
+    "name": "Photo chain",
+    "purpose": "Start a prompt in a chat that friends answer with photos instead of words",
+    "category": "social",
+    "place": "Hush",
+    "screen": "ChatRoom"
+  },
+  "signinCinema": {
+    "name": "Cinematic sign-in",
+    "purpose": "Moving light, bobbing moji and hover effects on the sign-in hero, with Sign in and Create account inside it",
+    "category": "utility",
+    "place": "Both",
+    "screen": "SignIn"
+  },
+  "viewerVideoZoom": {
+    "name": "Zoom and fill for videos",
+    "purpose": "Pinch to zoom and switch between the whole video and filling the screen while a video plays",
+    "category": "utility",
+    "place": "Glow",
+    "screen": "MediaViewer"
+  },
+  "callBackground1to1": {
+    "name": "Background blur in 1:1 calls",
+    "purpose": "Blur what is behind you in a 1:1 video call (in the browser for now)",
+    "category": "core",
+    "place": "Hush",
+    "screen": "Call"
+  },
+  "callBeauty": {
+    "name": "Camera looks in calls",
+    "purpose": "Smooth skin, portrait blur or face light on your camera in a 1:1 video call (in the browser for now)",
+    "category": "core",
+    "place": "Hush",
+    "screen": "Call"
+  },
+  "bootstrapBundle": {
+    "name": "One-trip app start",
+    "purpose": "The app's first-screen reads come back with /bootstrap in one round trip",
+    "category": "core",
+    "place": "App",
+    "screen": "Home"
+  },
+  "sealedSender": {
+    "name": "Sealed sender",
+    "purpose": "Sealed Hush messages are delivered without the server learning who sent them",
+    "category": "core",
+    "place": "Hush",
+    "screen": "ChatRoom"
+  },
+  "messageFranking": {
+    "name": "Proven reports of sealed messages",
+    "purpose": "Report a sealed Hush message with proof the sender really sent it; staff see only what the reporter shares",
+    "category": "core",
+    "place": "Hush",
+    "screen": "ChatRoom"
+  },
+  "flameExpiryPush": {
+    "name": "Flame ending reminder",
+    "purpose": "One evening push when a Chat Flame ends tonight and you haven't sent anything today",
+    "category": "social",
+    "place": "Hush",
+    "screen": "ChatRoom"
+  },
+  "moodTimeline": {
+    "name": "My moods over time",
+    "purpose": "Week by week, the moods you tag your own Drops with; only you see it",
+    "category": "social",
+    "place": "Glow",
+    "screen": "Insights"
+  },
+  "flameBadges": {
+    "name": "Flame badge beside a friend",
+    "purpose": "A flame and the day count beside a friend you keep a Chat Flame with (3 days or more)",
+    "category": "social",
+    "place": "Hush",
+    "screen": "Chats"
+  },
+  "groupStories": {
+    "name": "Group story",
+    "purpose": "A Blink only a Hush group's members see, which they can add their own frames to",
+    "category": "social",
+    "place": "Hush",
+    "screen": "ChatRoom"
+  },
+  "chainFrameRepair": {
+    "name": "Repair: private files for older chain frames",
+    "purpose": "One-off staff repair: frames added to a chosen-people Blink Chain before the fix get its audience and a private file",
+    "category": "core",
+    "place": "Admin",
+    "screen": "Switches"
+  },
+  "fileSharePermission": {
+    "name": "Don't forward this file",
+    "purpose": "When you send a file you can ask that others don't forward it",
+    "category": "social",
+    "place": "Hush",
+    "screen": "ChatRoom"
+  },
+  "recentFiles": {
+    "name": "Recent files",
+    "purpose": "Your documents from all your chats in one list, newest first; locked chats stay out",
+    "category": "utility",
+    "place": "Hush",
+    "screen": "ChatMedia"
+  },
   "contactLookOneWay": {
     "name": "Look up numbers without being findable",
     "purpose": "On: a person may look for friends by number without being findable by number themselves. Off: it works both ways only. Nobody is ever findable without turning it on themselves",
@@ -4231,5 +4381,11 @@
     "purpose": "RNNoise on Android, Voice Isolation on iPhone",
     "category": "core",
     "place": "Calls"
+  },
+  "financeStatements": {
+    "name": "Profit and loss, and balance sheet",
+    "purpose": "Finance staff see profit and loss and the balance sheet from the double-entry books",
+    "category": "utility",
+    "place": "Finance"
   }
 }
