@@ -1,3 +1,4 @@
+import { SupportMail } from './supportMail';
 import { Levels } from './levels';
 import { applySkyline } from './skyline';   // R190: the Skyline look while features.skyline is ON
 import { useEffect, useState } from 'react';
@@ -82,7 +83,7 @@ function Workspace() {
   const offByVibeLoop = adsManagerOff(cfg.data?.features) || offAnswer(acc.error);   // R67 part 1: one clean page, server enforces too
   if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;
   else if (offByVibeLoop && seg[0] === 'support') body = seg[1] ? <TicketView key={seg[1]} id={decodeURIComponent(seg[1])} /> : <Support />;   // tickets stay reachable too   // R67: switching off never hides billing records
-  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">LoopVib has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: support@dendo.store</p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
+  else if (offByVibeLoop) body = <section className="page narrow"><h1>Ads Manager is turned off</h1><p className="muted">LoopVib has switched the Ads Manager off for now. Your campaigns, wallet and invoices are kept. Questions: <SupportMail /></p>{acc.data ? <p>Ad wallet: <b>{rupees(acc.data.wallet)}</b></p> : null}<p className="row"><a className="btn" href="#/invoices">See your invoices</a><a className="btn" href="#/support">Help &amp; support</a></p></section>;
   else if (seg[0] === 'company' && entOn) body = ent.data ? <Company me={ent.data} part={seg[1]} /> : ent.loading ? <Loading rows={4} label="Loading your company" /> : <CompanyRequest f={f} />;
   else if (seg[0] === 'enterprise' && requestOn(f)) body = <CompanyRequest f={f} />;
   else if (ent.data && acc.error && !isNoAccount(acc.error)) body = <Company me={ent.data} part={seg[0] === 'company' ? seg[1] : undefined} />;

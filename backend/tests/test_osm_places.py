@@ -16,6 +16,7 @@ XML = """<?xml version='1.0'?><osm>
 <node id='7' lat='28.6' lon='77.2'><tag k='amenity' v='hospital'/><tag k='name' v='Far Hospital'/></node>
 <node id='8' lat='9.9761' lon='76.2861'/><node id='9' lat='9.9763' lon='76.2863'/>
 <way id='20'><nd ref='8'/><nd ref='9'/><tag k='amenity' v='hospital'/><tag k='name' v='General Hospital'/><tag k='phone' v='0484 000000'/><tag k='website' v='ftp://x'/></way>
+<node id='11' lat='9.9755' lon='76.2855'><tag k='amenity' v='veterinary'/><tag k='name' v='Animal Clinic'/></node>
 <node id='10' lat='9.9' lon='76.2'><tag k='amenity' v='bar'/><tag k='name' v='Harbour Bar'/></node>
 </osm>"""
 
@@ -24,17 +25,17 @@ def test_only_known_kinds_and_only_what_the_data_says(tmp_path):
     src = tmp_path / "x.osm"; src.write_text(XML); m = O.make(str(src), str(tmp_path / "out"), "2026-12-14")
     assert m["credit"].startswith("© OpenStreetMap contributors") and m["dataDate"] == "2026-12-14" and m["noTownNear"] == 1      # the Delhi hospital has no town in this extract
     f = json.loads((tmp_path / "out" / "kerala" / "district-not-in-the-data" / "kochi.json").read_text()); by = {p["id"]: p for p in f["places"]}
-    assert f["area"] == "Kochi" and set(by) == {"n2", "n3", "n5", "w20", "n10"}      # no name: the restaurant is left out; a hairdresser is not a kind we show
+    assert f["area"] == "Kochi" and set(by) == {"n2", "n3", "n5", "w20", "n10", "n11"}      # no name: the restaurant is left out; a hairdresser is not a kind we show
     assert by["n2"]["name"] == "Charging station" and by["n2"]["more"] == {"wheels": [4], "plugs": ["ccs2"]} and by["n2"]["hours"] == "24/7"
     assert by["n3"]["kind"] == "scooter_rental" and by["n3"]["more"] == {"wheels": [2], "rent": "500 INR/day"}
     assert by["n5"]["name"] == "Indian Oil" and by["n5"]["more"] == {"fuel": ["petrol", "diesel"]}
     assert by["w20"]["kind"] == "hospital" and abs(by["w20"]["lat"] - 9.9762) < 1e-4 and by["w20"]["phone"] and "site" not in by["w20"] and "more" not in by["w20"]
     assert f["places"][0]["id"] == "w20"      # what matters most comes first, so it stays when a town is over the limit
-    assert m["states"]["Kerala"]["places"] == 5 and m["states"]["Kerala"]["kinds"]["bar"] == 1
+    assert m["states"]["Kerala"]["places"] == 6 and m["states"]["Kerala"]["kinds"]["bar"] == 1
 
 
 def test_every_kind_the_script_writes_is_one_the_loader_takes(tmp_path, client, admin):
-    kinds = O.AMENITY | O.TOURISM | O.SHOP | {"park", "garden", "beach", "peak", "station", "metro", "aerodrome", "speed_camera", "speed_breaker", "toll", "scooter_rental"}
+    kinds = O.AMENITY | O.TOURISM | O.SHOP | {"park", "garden", "dog_park", "beach", "peak", "station", "metro", "aerodrome", "speed_camera", "speed_breaker", "toll", "scooter_rental"}
     assert not kinds - T.ALL_KINDS, sorted(kinds - T.ALL_KINDS)
     src = tmp_path / "x.osm"; src.write_text(XML); O.make(str(src), str(tmp_path / "out"), "2026-12-14")
     body = json.loads((tmp_path / "out" / "kerala" / "district-not-in-the-data" / "kochi.json").read_text())

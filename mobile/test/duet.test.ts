@@ -8,7 +8,8 @@ const all = { rji: true, rjiTools: true, rjiDuet: true };
 test('shown only with rji, rjiTools and rjiDuet on, and only in a chat of two', () => {
   assert.equal(duetShown(all, { group: false }), true);
   for (const k of Object.keys(all)) assert.equal(duetShown({ ...all, [k]: false }, {}), false, k);
-  assert.equal(duetShown(all, { group: true }), false); assert.equal(duetShown(null, {}), false); assert.equal(duetShown(all, null), false);
+  assert.equal(duetShown(all, { group: true }), false); assert.equal(duetShown({ ...all, rjiGroupHelp: true }, { group: true }), true);
+  assert.equal(duetSub({ you: false, other: false, active: false, group: true, canChange: false }, 'x'), 'The group’s owner or an admin can turn this on'); assert.equal(duetShown(null, {}), false); assert.equal(duetShown(all, null), false);
 });
 test('the line under the toggle says who is still to turn it on', () => {
   assert.match(duetSub(null, 'Meena'), /both of you/);

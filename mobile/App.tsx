@@ -12,6 +12,7 @@ import { PrivacyCover } from './src/chat/PrivacyCover';
 import { useRealtime } from './src/lib/realtime';
 import { Platform, View, AppState, Text, Pressable, Image, Linking } from 'react-native';
 import { openIncoming } from './src/lib/links';
+import { RajiSide } from './src/components/RajiSide';
 import { allowedWebTarget, allowedWebTab, webParams, startScreen } from './src/lib/webTarget';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
@@ -23,8 +24,9 @@ import { C } from './src/theme/tokens';
 import { CC } from './src/chat/theme';
 import { TabBar } from './src/navigation/TabBar';
 import { ChatTabBar } from './src/chat/ChatTabBar';
-import { HushTabBar } from './src/chat/HushTabBar';
-import { GlowBar, SimpleGlowBar } from './src/navigation/GlowBar';
+import { HushTabBar, OwnHushBar } from './src/chat/HushTabBar';
+import { useOwn } from './src/lib/own';
+import { GlowBar, OwnGlowBar, SimpleGlowBar } from './src/navigation/GlowBar';
 import { GLOW_TABS } from './src/navigation/glowTabs';
 import { SIMPLE_GLOW, SIMPLE_HUSH } from './src/lib/simpleMode';
 import { useDesk, DeskPage, DESK_HOME } from './src/chat/WebDesk';
@@ -262,14 +264,15 @@ const GATED = Object.fromEntries(Object.entries(STACK).map(([k, Comp]) => [k, ga
 const deepTab = (items: { key: string }[], side: string) => { const q0 = allowedWebTarget(qs()?.get('s')); const w = q0 ? (allowedWebTab(tabAlias(q0)) ?? q0) : q0; return pickTab(w || undefined, restoredTab(side), items.map(i => i.key), true); };   // L1776: else the last tab (recovery OFF: none)
 /** Own promotion just above the tab bar (place "bottombar", OFF): Home and Explore only, so it never covers a video, the maker or a profile. */
 function BottomPromo() {
-  const ins = useSafeAreaInsets(); const at = useRoute(s => s.name); const simple = useSimple(); const bubble = useConfig(s => s.cfg.modules.chat !== false && s.cfg.features.chatBubble !== false) && !simple;      // leaves room for the floating chat button
+  const ins = useSafeAreaInsets(); const at = useRoute(s => s.name); const simple = useSimple(); const own = useOwn(); const bubble = useConfig(s => s.cfg.modules.chat !== false && s.cfg.features.chatBubble !== false) && !simple && !own;      // leaves room for the floating chat button
   if (at !== 'Home' && at !== 'Explore') return null;
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: bubble ? 84 : 14, bottom: Math.max(ins.bottom, 14) + 78 }}><PromoSlot placement="bottombar" /></View>;
 }
 function SocialTabs() {
   const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg);
-  const simple = useSimple();   // Simple LoopVib (OFF): Home, Search, +, Videos, Profile; no floating chat button
+  const own = useOwn();   // LoopVib names and places (OFF): Home, Watch, Me and Make
+  const simple = useSimple() || own;   // Simple LoopVib (OFF): Home, Search, +, Videos, Profile; no floating chat button
   const desk = useDesk();   // owner 15 Dec: wide browser, Glow in a centred column with a rail on the left (webDesk, OFF)
   const appLayoutOnGlow = useConfig(s => (s.cfg.features as any)?.appLayoutV2 === true);   // appLayoutV2 (OFF): Glow's five-tab bar
   // appLayoutV2: the tabs are the bar's own routes (Home/Motion/Create/Profile), whatever navV2 or the Nav Builder lists, so every tab in the bar opens
@@ -279,7 +282,7 @@ function SocialTabs() {
   const onlyVideo = useVideoBars(x => x.hidden) && !desk;   // Videos without its buttons (videosClean, OFF)
   return (
     <View style={{ flex: 1 }}>
-      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (onlyVideo ? null : desk ? <SimpleGlowBar {...p} rail /> : simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: desk ? { backgroundColor: C.bg, width: '100%', maxWidth: 760, alignSelf: 'center' } : { backgroundColor: C.bg } } as any}>
+      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (onlyVideo ? null : desk ? <SimpleGlowBar {...p} rail /> : own ? <OwnGlowBar {...p} /> : simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: desk ? { backgroundColor: C.bg, width: '100%', maxWidth: 760, alignSelf: 'center' } : { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
       <BottomPromo />
@@ -292,14 +295,15 @@ function ChatTabsOpen() {
   const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg); const listedChat = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);
   const appLayoutOn = useConfig(s => (s.cfg.features as any)?.appLayoutV2 === true);   // appLayoutV2 (OFF): five Hush tabs
-  const simple = useSimple();   // Simple LoopVib (OFF): Chats, Updates, Calls, Me
+  const own = useOwn();   // LoopVib names and places (OFF): Talks, Moods, Calls and New
+  const simple = useSimple() || own;   // Simple LoopVib (OFF): Chats, Updates, Calls, Me
   const desk = useDesk();   // owner 15 Dec: wide browser, sections in a rail on the left (webDesk, OFF)
   // Simple: its four tabs are real tabs (vibeloop9: Calls opened as a pushed page and the bar vanished); every listed tab stays behind them
   const items = simple ? [...SIMPLE_HUSH.filter(t => CHAT_TABS[t.route]).map(t => ({ key: t.route })), ...listedChat.map(i => ({ key: i.key }))].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i) : listedChat;
   useEffect(() => { chat.loadAll().catch(() => {}); let n = 0; const t = setInterval(() => { if (AppState.currentState === 'background' || (n++ % 12 && useRealtime.getState().status === 'live')) return; chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   return (
-    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items as any, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (desk ? <HushTabBar {...p} simple={simple} rail /> : simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
+    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items as any, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (desk ? <HushTabBar {...p} simple={simple} rail /> : own ? <OwnHushBar {...p} /> : simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
     </ChatTab.Navigator>
   );
@@ -370,6 +374,7 @@ export default function App() {
       <AppErrorBoundary>
       <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
+        <View style={{ flex: 1, flexDirection: 'row' }}><View style={{ flex: 1, minWidth: 0 }}>
         <Stack.Navigator initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="SignIn" component={SignIn} />
@@ -379,6 +384,7 @@ export default function App() {
           <Stack.Screen name="ChatMain" component={HushSide} options={{ animation: 'none', contentStyle: { backgroundColor: CC.bg } }} />
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
+        </View><RajiSide navRef={navRef} /></View>
       </NavigationContainer>
       </AppErrorBoundary>
       <ConsentGate />

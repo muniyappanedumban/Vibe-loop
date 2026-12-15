@@ -48,6 +48,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
   Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them
   OldMoods: ['moodArchive', 'vibeArchive', 'statuses'],   // mood_archive.py
+  ShopVisits: ['bizQrVisits'], ShopVisit: ['bizQrVisits'], WinBack: ['bizWinBack'], WinBackOffers: ['bizWinBack'], FamilyAlert: ['familyShield'],
   PartyJoin: ['watchParty'], PlayerSettings: ['inAppPlayer', 'playerEverywhere'], PhoneVideos: ['inAppPlayer', 'playerEverywhere', 'playerOpenWith'],   // media_player.py
 };
 export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { if (!routeShown(route)) return false; const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => k.split('|').some(x => features?.[x] === true))) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };

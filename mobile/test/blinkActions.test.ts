@@ -33,7 +33,7 @@ test('a repost Blink draws its ORIGINAL (server card) only with blinkReposts on;
   const s = src('src/screens/Social.tsx');
   assert.match(s, /const repostOn = useSwitch\('blinkReposts'\)/);
   assert.match(s, /const rp: any = sp && repostOn && !sp\.mediaUrl \? \(sp as any\)\.repost : null;/);
-  assert.match(s, /const shown: any = rp \? \{ \.\.\.sp, mediaUrl: rp\.mediaUrl, hue: rp\.hue, lens: rp\.lens, place: rp\.place, layers: rp\.layers \} : sp;/);
+  assert.match(s, /const shown: any = looking \? \{ \.\.\.sp, mediaUrl: opened!\.mediaUrl \} : rp \? \{ \.\.\.sp, mediaUrl: rp\.mediaUrl, hue: rp\.hue, lens: rp\.lens, place: rp\.place, layers: rp\.layers \} : sp;/);
   assert.match(s, /isAudioUrl\(shown\.mediaUrl\)/);
   assert.match(s, /<CanvasText stickers=\{shown\.layers\}/);
 });

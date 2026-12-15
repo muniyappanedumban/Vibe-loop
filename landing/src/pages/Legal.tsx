@@ -1,3 +1,4 @@
+import { SupportMail } from '../components/SupportMail';
 import { useBusinessName, useCompany } from '../lib/businessName';
 import { usePublishedPolicy } from '../lib/legalPolicy';
 import { FeaturePrivacy } from '../components/FeaturePrivacy';
@@ -260,7 +261,6 @@ function PlainPolicy({ text }: { text: string }) {
 
 export function Refunds() {
   const COMPANY_LEGAL = useBusinessName(); const co = useCompany();
-  const mail = `mailto:${COMPANY.email}?subject=${encodeURIComponent('Refund request: LoopVib')}`;
   if (co.refundText) return (
     <LegalShell title="Refund and cancellation policy" crumb="Refunds" updated={co.refundUpdatedAt ? new Date(co.refundUpdatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }) : MONEY_UPDATED} intro={`This page explains how paid LoopVib features are cancelled and when you get money back. LoopVib is provided by ${COMPANY_LEGAL} ("we", "us").`}>
       <PlainPolicy text={co.refundText} />
@@ -311,7 +311,7 @@ export function Refunds() {
       </ul>
 
       <h2>6. How to ask for a refund</h2>
-      <p>Email <a href={mail}>{COMPANY.email}</a>, or raise a support ticket in the app. Tell us your @ID, the date and amount of the payment, and the payment reference shown by your bank or UPI app.</p>
+      <p>Email <SupportMail subject="Refund request: LoopVib" />, or raise a support ticket in the app. Tell us your @ID, the date and amount of the payment, and the payment reference shown by your bank or UPI app.</p>
       <p>We review each request and tell you the result, normally within 7 working days.</p>
 
       <h2>7. How refunds are paid</h2>
@@ -341,7 +341,7 @@ export function Delivery() {
         <li>Business accounts get a monthly tax invoice in the app for what they spent on advertising.</li>
       </ul>
       <h2>If something you paid for does not arrive</h2>
-      <p>If a paid feature has not appeared in your account 24 hours after a successful payment, email <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> with your @ID and the payment reference. If we cannot deliver it, we refund it under the <Link to="/refund">refund and cancellation policy</Link>.</p>
+      <p>If a paid feature has not appeared in your account 24 hours after a successful payment, email <SupportMail /> with your @ID and the payment reference. If we cannot deliver it, we refund it under the <Link to="/refund">refund and cancellation policy</Link>.</p>
       <h2>Where LoopVib is available</h2>
       <p>LoopVib is offered in India, and prices are in Indian rupees (₹).</p>
       <h2>Contact</h2>

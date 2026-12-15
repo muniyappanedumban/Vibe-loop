@@ -16,3 +16,7 @@ export function preview(items: PlaceItem[], now: Record<string, Place>): { home:
   return { home: ok.find(i => now[i.id] === 'home')?.name ?? null, tools: ok.filter(i => now[i.id] === 'tools').map(i => i.name) };
 }
 export const reasonOk = (v: string | null) => !!v && v.trim().length >= 5 && v.trim().length <= 300;
+
+/** LoopVib names: which words changed, and what the server would refuse (two places in one bar with one name). */
+export const ownChanged = (was: Record<string, string>, now: Record<string, string>): string[] => Object.keys(was).filter(i => (now[i] ?? '').trim() !== was[i]);
+export const ownProblem = (w: Record<string, string>): string | null => { for (const bar of [['home', 'watch', 'make'], ['talks', 'moods']]) { const n = bar.map(i => (w[i] ?? '').trim().toLowerCase()).filter(Boolean); if (new Set(n).size < n.length) return 'Two places in the bar can’t have the same name.'; } return null; };

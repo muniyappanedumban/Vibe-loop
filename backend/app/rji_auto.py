@@ -66,9 +66,10 @@ def _held(db: Session, key: str) -> tuple:
 
 # ---------------------------------------------------------------- rules
 class RuleIn(BaseModel):
-    id: str | None = Field(default=None, max_length=40); kind: Literal["dm", "comment"] = "dm"; mode: Literal["suggest", "approve", "auto"] = "approve"
+    id: str | None = Field(default=None, max_length=40); kind: Literal["dm", "comment", "lead"] = "dm"; mode: Literal["suggest", "approve", "auto"] = "approve"
     when: Literal["always", "away", "keywords"] = "always"; keywords: list[str] = Field(default_factory=list, max_length=20)
     hours: dict | None = None; text: str = Field(default="", max_length=600); on: bool = True
+    then: Literal["reply", "remind", "notify"] = "reply"; inMin: int = Field(default=60, ge=5, le=10080)      # remind: a reminder to myself after inMin minutes; notify: one notice. Neither sends anything to anybody
 
 def rules_of(db: Session, uid: str) -> list: return _items(db, f"rules:{uid}")
 
@@ -76,13 +77,14 @@ def rules_of(db: Session, uid: str) -> list: return _items(db, f"rules:{uid}")
 def get_rules(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import gate
     g = gate(db, u, "automations", count=False, switches=False)
-    return {"items": rules_of(db, u.id), "limit": g["value"], "modes": ["suggest", "approve", "auto"], "note": "auto sends by itself only when your approval mode is also 'auto'; money, security and deletions always ask."}
+    return {"items": rules_of(db, u.id), "limit": g["value"], "runs": _items(db, f"runs:{u.id}")[::-1], "modes": ["suggest", "approve", "auto"], "note": "auto sends by itself only when your approval mode is also 'auto'; money, security and deletions always ask."}
 
 @router.put("/rji/rules")
 def put_rule(b: RuleIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import gate
     g = gate(db, u, "automations", count=False, switches=False)
     if b.when == "keywords" and not b.keywords: raise HTTPException(422, "Give at least one keyword")
+    if b.kind == "lead" and b.then == "reply": raise HTTPException(422, "Replies to leads are set under Leads. A lead rule can remind you or tell you.")
     if b.hours is not None and not (isinstance(b.hours, dict) and re.fullmatch(r"\d\d:\d\d", str(b.hours.get("from", ""))) and re.fullmatch(r"\d\d:\d\d", str(b.hours.get("to", "")))): raise HTTPException(422, "hours need from and to as HH:MM")
     row = kv_lock(db, NS, f"rules:{u.id}", {"items": []}); items = list((row.value or {}).get("items") or [])
     it = {**b.model_dump(), "id": b.id or M.nid("rule"), "at": M.now_ms(), "keywords": [k.strip().lower()[:40] for k in b.keywords if k.strip()][:20]}
@@ -238,6 +240,21 @@ def after_comment(db: Session, p: M.Post, cm: M.Comment, by: M.User) -> None:
         _enqueue(db, owner.id, {"kind": "comment", "postId": p.id, "commentId": cm.id, "senderId": by.id, "from": by.handle, "heard": cm.text[:300]}); db.commit()
     except Exception: db.rollback(); log.exception("rji comment note failed")
 
+def _ran(db: Session, owner: M.User, rule: dict, where: str, who: str | None, did: str) -> None:
+    """The person's own list of what their rules did: which rule, when, whose message and the result. Never the words of the message."""
+    row, items = _held(db, f"runs:{owner.id}"); items.append({"rule": rule["id"], "kind": rule["kind"], "where": where, "from": who, "did": did, "at": M.now_ms()}); row.value = {"items": items[-50:]}
+
+def run_note(db: Session, owner: M.User, rule: dict, where: str, who: str | None) -> bool:
+    """A rule that reminds or tells the person instead of replying. Once an hour for the same rule and the same chat, post or form, so a busy chat is one notice."""
+    now = M.now_ms(); kind = {"dm": "message", "comment": "comment", "lead": "lead"}[rule["kind"]]; by = f"@{who}" if who else "someone"
+    if any(x["rule"] == rule["id"] and x["where"] == where and now - x["at"] < 3_600_000 for x in _items(db, f"runs:{owner.id}")): return False
+    text = (rule.get("text") or "").strip()[:200] or (f"Reply to the {kind} from {by}" if rule["then"] == "remind" else f"New {kind} from {by}")
+    if rule["then"] == "remind":
+        g = _ready(db, owner, "scheduling"); waiting = [x for x in _items(db, f"tasks:{owner.id}") if x.get("status") == "waiting"]
+        if not g or (isinstance(g["value"], int) and len(waiting) >= g["value"]): _ran(db, owner, rule, where, who, "full"); return False
+        plan(db, owner, "remind", now + int(rule.get("inMin") or 60) * 60_000, {"text": text}); _ran(db, owner, rule, where, who, "reminder"); return True
+    db.add(M.Notice(user_id=owner.id, kind="rji", title="RAJI: your rule matched", body=text, route="RjiRules", params={"id": rule["id"]})); _ran(db, owner, rule, where, who, "notice"); return True
+
 def _work_one(db: Session, owner: M.User, n: dict) -> None:
     """One pending note: the rule again (it may have changed), the draft, then auto-send or the inbox. Raises on a real fault; the caller logs and drops it."""
     if n["kind"] == "call":
@@ -252,6 +269,7 @@ def _work_one(db: Session, owner: M.User, n: dict) -> None:
     if n["kind"] == "dm":
         c = db.get(M.Conv, n["convId"]); X = M.ChatMsg
         if not c or owner.id not in (c.members or []) or _private_chat(db, owner.id, c.id) or not _still_there(db, n.get("msgId")): return
+        if rule.get("then", "reply") != "reply": run_note(db, owner, rule, c.id, n.get("from")); return
         last = db.scalar(select(X.at).where(X.conv_id == c.id, X.sender == owner.id, X.meta["auto"].as_string() == "rji").order_by(X.at.desc()).limit(1))
         if last and now - last < 3_600_000: return      # once an hour per chat
         # a reply accepts a message request: only the person's own tap may do that, so a stranger's message waits in the inbox
@@ -260,16 +278,17 @@ def _work_one(db: Session, owner: M.User, n: dict) -> None:
         if alone:
             from .routes_chat import add_message, publish_msg
             with db.begin_nested(): r = add_message(db, c, owner, "text", text, meta={"auto": "rji", "lang": lang})
-            audit(db, owner.handle, "rji.act", f"autoReply dm {c.id} risk=medium tier={g['tier']}"); db.commit(); publish_msg(db, c, r); return
-        _queue(db, owner, {"kind": "dm", "convId": c.id, "msgId": n.get("msgId"), "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); return
+            audit(db, owner.handle, "rji.act", f"autoReply dm {c.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, c.id, n.get("from"), "sent"); db.commit(); publish_msg(db, c, r); return
+        _queue(db, owner, {"kind": "dm", "convId": c.id, "msgId": n.get("msgId"), "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); _ran(db, owner, rule, c.id, n.get("from"), "draft"); return
     p = db.get(M.Post, n["postId"]); cm = db.get(M.Comment, n["commentId"])
     if not p or not cm or p.author_id != owner.id: return
+    if rule.get("then", "reply") != "reply": run_note(db, owner, rule, p.id, n.get("from")); return
     mark = db.get(M.KV, (NS, f"commented:{owner.id}:{p.id}"))      # a marker, not the text: the disclosure goes out once per post
     alone = rule["mode"] == "auto" and may_self_send(db, owner, g.get("approval"), None)
     text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], mark is None, alone)
     if alone:
-        _comment_as(db, owner, p, cm, text); audit(db, owner.handle, "rji.act", f"comments {p.id} risk=medium tier={g['tier']}"); db.commit(); return
-    _queue(db, owner, {"kind": "comment", "postId": p.id, "commentId": cm.id, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]})
+        _comment_as(db, owner, p, cm, text); audit(db, owner.handle, "rji.act", f"comments {p.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, p.id, n.get("from"), "sent"); db.commit(); return
+    _queue(db, owner, {"kind": "comment", "postId": p.id, "commentId": cm.id, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); _ran(db, owner, rule, p.id, n.get("from"), "draft")
 
 def _comment_as(db: Session, owner: M.User, p: M.Post, under: M.Comment | None, text: str) -> M.Comment:
     """A comment by the person, the way the comment route stores one: the safety words look and the notices go out too (vibeloop8 LOW)."""
@@ -374,7 +393,8 @@ def parse_when(text: str, now: int) -> int | None:
     return None
 
 def plan(db: Session, owner: M.User, action: str, due_at: int, payload: dict, trigger: str = "at", approval: str = "auto") -> dict:
-    row = kv_lock(db, NS, f"tasks:{owner.id}", {"items": []}); items = [x for x in ((row.value or {}).get("items") or []) if x.get("status") in ("waiting", "paused")][-(MAX_TASKS - 1):]
+    row = kv_lock(db, NS, f"tasks:{owner.id}", {"items": []}); old = (row.value or {}).get("items") or []
+    items = [*[x for x in old if x.get("status") not in ("waiting", "paused")][-20:], *[x for x in old if x.get("status") in ("waiting", "paused")][-(MAX_TASKS - 21):]]      # the last finished ones stay: the person sees what ran
     it = {"id": M.nid("task"), "owner": owner.id, "trigger": trigger, "conditions": {}, "action": action, "payload": payload, "permission": "granted", "approval": approval, "dueAt": due_at, "tz": "Asia/Kolkata",
           "status": "waiting", "tries": 0, "result": None, "error": None, "at": M.now_ms()}
     items.append(it); row.value = {"items": items}; return it
@@ -472,6 +492,7 @@ def loop(stop: threading.Event, every_sec: int = 15):
                     from .rji_leads import run_leads; run_leads(db)      # each minute: drafts only, for people who switched lead replies on
                 from .rji_studio import run_studio; run_studio(db)
                 if n % 240 == 0:
+                    from .rji_chat import forget_old; forget_old(db)      # hourly: memories past the person's own limit are deleted
                     from .rji_outreach import run_auto; run_auto(db)      # hourly: drafts only, for people who asked
         except Exception: log.exception("rji loop")
 

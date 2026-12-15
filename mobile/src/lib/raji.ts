@@ -37,7 +37,7 @@ export type RuleLine = { text: string; label: string; actions: { label: string; 
 export function ruleLine(a: any, q: string): RuleLine | null {
   if (!a || a.kind === 'pass' || typeof a.say !== 'string' || !a.say) return null;
   const actions = a.kind === 'make' && a.open ? [{ label: 'Open', route: a.open, params: a.params }]
-    : ['products', 'places', 'needPoint', 'trip', 'emergency', 'directions', 'pet'].includes(a.kind) ? [{ label: 'Show', route: 'RajiAsk', params: { text: q.slice(0, RAJI_MAX) } }]
+    : ['products', 'places', 'needPoint', 'trip', 'emergency', 'directions', 'pet'].includes(a.kind) ? [{ label: 'Show', route: 'RajiAsk', params: { text: q.slice(0, RAJI_MAX), full: true } }]
     : a.open ? [{ label: 'Open', route: a.open }] : [];
   return { text: a.say, label: a.label ?? 'RAJI', actions };
 }
@@ -54,3 +54,11 @@ export const placeLine = (p: RajiPlace) => [p.what, p.where, kmText(p.km), p.ope
 export const mapReach = (places: RajiPlace[]) => Math.max(0.3, ...places.map(p => (p.km ?? 0) * 1.15));
 /** An address somebody wrote: the phone's own map app looks it up. No map company is named. */
 export const addressLink = (os: string, address: string): string => (os === 'ios' ? 'http://maps.apple.com/?q=' : 'geo:0,0?q=') + encodeURIComponent(address);
+
+/** What a RAJI plan gives, in words anyone knows. The numbers are the admin's. */
+export function planWords(f: Record<string, string | number>): string[] {
+  const n = (v: string | number | undefined) => typeof v === 'number' && v > 0 ? v.toLocaleString('en-IN') : null;
+  const chat = n(f.chat), mem = n(f.memory), auto = n(f.automations);
+  return [chat && `${chat} messages a day`, mem && `Remembers up to ${mem} things you tell it`, auto && `Up to ${auto} ${auto === '1' ? 'job' : 'jobs'} it does for you, like reminders and replies`,
+    f.voice === 'advanced' ? 'Talk to RAJI, with more voice choices' : f.voice === 'basic' ? 'Talk to RAJI' : null].filter(Boolean) as string[];
+}

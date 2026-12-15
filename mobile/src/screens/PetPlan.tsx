@@ -34,7 +34,7 @@ export function PetPlan({ route, navigation }: any) {
     <LoadState loading={!p && !err} err={err} onRetry={load} />
     {p ? <>
       {tabs.length > 1 ? <View style={[st.wrap, st.gap, { marginTop: 0 }]}>{tabs.map(x => <Chip key={x} label={TAB[x]()} active={x === t} onPress={() => setTab(x)} />)}</View> : null}
-      {t === 'routine' ? <Routine p={p} onPlan={setP} /> : t === 'weight' ? <Weight p={p} onPlan={setP} /> : t === 'help' ? <Help p={p} toMap={() => navigation.navigate('CityMap')} /> : null}
+      {t === 'routine' ? <Routine p={p} onPlan={setP} /> : t === 'weight' ? <Weight p={p} onPlan={setP} /> : t === 'help' ? <Help p={p} toMap={() => navigation.navigate('CityMap', { side: 'glow', layer: 'near:pets' })} /> : null}
     </> : null}
   </Screen>;
 }
@@ -56,10 +56,10 @@ function Routine({ p, onPlan }: { p: Plan; onPlan: (p: Plan) => void }) {
       {p.today.length ? p.today.map(c => <Row key={c.id} title={c.title} sub={dateTime(c.next)} right={<Btn small title={$t("app.screens.PetPlan.done", "Done")} disabled={busy} onPress={() => done(c.id)} />} />)
         : <Text style={T.small}>{$t("app.screens.PetPlan.today_none", "Nothing due today.")}</Text>}</Card>
     <Card style={st.gap}><Text style={T.h3}>{$t("app.screens.PetPlan.all", "Care list")}</Text>
-      {p.care.map(c => <Row key={c.id} title={c.title} sub={c.every ? $t("app.screens.PetPlan.every", "Every {n} days").replace('{n}', String(c.every)) : $t("app.screens.PetPlan.once", "Once")} right={<Btn small kind="ghost" title={$t("app.screens.PetPlan.delete", "Delete")} disabled={busy} onPress={() => del(c.id)} />} />)}
+      {p.care.map(c => <Row key={c.id} title={c.title} sub={c.every === 1 ? $t("app.screens.PetPlan.every_day", "Every day") : c.every ? $t("app.screens.PetPlan.every", "Every {n} days").replace('{n}', String(c.every)) : $t("app.screens.PetPlan.once", "Once")} right={<Btn small kind="ghost" title={$t("app.screens.PetPlan.delete", "Delete")} disabled={busy} onPress={() => del(c.id)} />} />)}
       {p.care.length ? null : <Text style={T.small}>{$t("app.screens.PetPlan.none", "No care items yet. Your vet's advice comes first.")}</Text>}</Card>
     <Card style={st.gap}><Text style={T.h3}>{$t("app.screens.PetPlan.add", "Add a care item")}</Text>
-      <View style={st.wrap}>{p.kinds.map(k => <Chip key={k} label={cap(k)} active={k === kind} onPress={() => setKind(k)} />)}</View>
+      <View style={st.wrap}>{p.kinds.map(k => <Chip key={k} label={k === 'vet' ? $t("app.screens.PetPlan.vet_visit", "Vet visit") : cap(k)} active={k === kind} onPress={() => setKind(k)} />)}</View>
       <Field label={$t("app.screens.PetPlan.what", "What")} value={title} onChangeText={setTitle} maxLength={60} />
       <Field label={$t("app.screens.PetPlan.every_days", "Every how many days (0 = once)")} value={every} onChangeText={setEvery} keyboardType="number-pad" />
       <Field label={$t("app.screens.PetPlan.starts", "Starts in how many days")} value={start} onChangeText={setStart} keyboardType="number-pad" />

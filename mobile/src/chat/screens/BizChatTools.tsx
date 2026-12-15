@@ -2,7 +2,7 @@
 import { noGreen } from '../../theme/skylineTheme';   // R190: no green under Skyline
 import { t as $t } from '../../lib/config';
 import React, { useEffect, useState } from 'react';
-import { Image, View, Text, Switch } from 'react-native';
+import { Image, View, Text } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CInput, CToggleRow, useCToast, ct } from '../ui';
 import { call } from '../../lib/api';
 import { mediaUri } from '../../screens/Studio';
@@ -33,12 +33,10 @@ export function BizChatTools({ navigation }: any) {
     {t.parts.bizBooking ? <CCard style={{ marginBottom: 12 }}><CToggleRow label={$t('app.chat.BizChatTools.booking', 'Customers may ask for a time')} value={t.booking.on} onChange={on => save({ booking: { ...t.booking, on } })} />
       <CInput label={$t('app.chat.BizChatTools.booking_hint', 'What they can book, e.g. Haircut, 30 minutes')} value={t.booking.text} maxLength={500} multiline onChangeText={text => setT({ ...t, booking: { ...t.booking, text } })} />
       <CBtn small kind="ghost" title={$t('app.chat.BizChatTools.save', 'Save')} disabled={busy} onPress={() => save({ booking: t.booking })} /></CCard> : null}
-    {t.parts.bizGreeting ? <CCard style={{ marginBottom: 12 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={ct.h3}>{$t('app.chat.BizChatTools.greeting', 'Greeting message')}</Text>
-      <Switch accessibilityLabel={$t('app.chat.BizChatTools.greeting', 'Greeting message')} value={t.greeting.on} onValueChange={on => save({ greeting: { ...t.greeting, on } })} /></View>
+    {t.parts.bizGreeting ? <CCard style={{ marginBottom: 12 }}><CToggleRow label={$t('app.chat.BizChatTools.greeting', 'Greeting message')} value={t.greeting.on} onChange={on => save({ greeting: { ...t.greeting, on } })} />
       <CInput label={$t('app.chat.BizChatTools.greeting_hint', 'Sent once to somebody who writes for the first time')} value={t.greeting.text} maxLength={500} multiline onChangeText={text => setT({ ...t, greeting: { ...t.greeting, text } })} />
       <CBtn small kind="ghost" title={$t('app.chat.BizChatTools.save', 'Save')} disabled={busy} onPress={() => save({ greeting: t.greeting })} /></CCard> : null}
-    {t.parts.bizAway ? <CCard style={{ marginBottom: 12 }}><View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={ct.h3}>{$t('app.chat.BizChatTools.away', 'Away message')}</Text>
-      <Switch accessibilityLabel={$t('app.chat.BizChatTools.away', 'Away message')} value={a.on} onValueChange={on => save({ away: { ...a, on } })} /></View>
+    {t.parts.bizAway ? <CCard style={{ marginBottom: 12 }}><CToggleRow label={$t('app.chat.BizChatTools.away', 'Away message')} value={a.on} onChange={on => save({ away: { ...a, on } })} />
       <CInput label={$t('app.chat.BizChatTools.away_hint', 'Sent outside your hours, once a day per chat')} value={a.text} maxLength={500} multiline onChangeText={text => setT({ ...t, away: { ...a, text } })} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>{DAYS.map((d, i) => <CBtn key={d} small kind={a.days.includes(i) ? 'aqua' : 'ghost'} title={d} onPress={() => setT({ ...t, away: { ...a, days: a.days.includes(i) ? a.days.filter(x => x !== i) : [...a.days, i].sort() } })} />)}</View>
       <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><CInput label={$t('app.chat.BizChatTools.opens', 'Opens (HH:MM)')} value={a.from} maxLength={5} onChangeText={from => setT({ ...t, away: { ...a, from } })} /></View>

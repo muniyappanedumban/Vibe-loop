@@ -234,7 +234,7 @@ MORE_PLACES = [{"id": "r1", "name": "Testpur Bike Rent", "kind": "motorcycle_ren
                {"id": "c2", "name": "Old Charger", "kind": "charging_station", "lat": 9.9675, "lng": 76.2404, "more": {"plugs": ["socket"]}},
                {"id": "n1", "name": "Testpur Bar", "kind": "bar", "lat": 9.9668, "lng": 76.2401}, {"id": "p1", "name": "Testpur Park", "kind": "park", "lat": 9.9667, "lng": 76.2402},
                {"id": "h1", "name": "Testpur Hospital", "kind": "hospital", "lat": 9.9690, "lng": 76.2410, "phone": "0484 000000"}, {"id": "po1", "name": "Testpur Police", "kind": "police", "lat": 9.9650, "lng": 76.2390}]
-NEW = ("travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelFilter", "travelMap3d")
+NEW = ("travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelPets", "travelFilter", "travelMap3d")
 
 def _load_more(client, admin): assert client.post("/admin/travel/places", headers=admin, json={**KOCHI, "places": KOCHI["places"] + MORE_PLACES}).status_code == 200
 def _sw(client, admin, key, on_=True):
@@ -246,7 +246,7 @@ def test_new_parts_start_off():
 def test_new_groups_are_off_then_each_has_its_own_switch(client, riya, admin, on):
     _load_more(client, admin); at = "lat=9.967&lng=76.24"
     for k in (*NEW, "travelEmergency"): _sw(client, admin, k, False)
-    for layer in ("rental", "charge", "night", "public", "fit"): assert client.get(f"/travel/map/places?{at}&layer=near:{layer}", headers=riya).status_code == 403
+    for layer in ("rental", "charge", "night", "public", "fit", "pets"): assert client.get(f"/travel/map/places?{at}&layer=near:{layer}", headers=riya).status_code == 403
     m = client.get("/travel/map", headers=riya).json(); assert m["filter"] is None and m["emergency"] is False and m["more"] == []
     _sw(client, admin, "travelRental")
     got = client.get(f"/travel/map/places?{at}&layer=near:rental", headers=riya).json()["places"]
@@ -254,6 +254,11 @@ def test_new_groups_are_off_then_each_has_its_own_switch(client, riya, admin, on
     assert next(p for p in got if p["id"] == "r1")["more"] == {"wheels": [2], "fuel": ["petrol"], "rent": "Rs 500 a day"} and "more" not in next(p for p in got if p["id"] == "r2")   # never invented
     assert client.get(f"/travel/map/places?{at}&layer=near:night", headers=riya).status_code == 403
     assert [x["key"] for x in client.get("/travel/map", headers=riya).json()["more"]] == ["rental"]
+
+def test_pet_places_have_their_own_switch(client, riya, admin, on):
+    pets = [{"id": "v1", "name": "Testpur Animal Clinic", "kind": "veterinary", "lat": 9.9668, "lng": 76.2402, "phone": "0484 000001"}, {"id": "v2", "name": "Testpur Pet Shop", "kind": "pet", "lat": 9.9669, "lng": 76.2401}]
+    assert client.post("/admin/travel/places", headers=admin, json={**KOCHI, "places": KOCHI["places"] + MORE_PLACES + pets}).status_code == 200; _sw(client, admin, "travelPets")
+    assert {p["id"] for p in client.get("/travel/map/places?lat=9.967&lng=76.24&layer=near:pets", headers=riya).json()["places"]} == {"v1", "v2"}
 
 def test_filter_leaves_out_what_is_not_known_and_counts_it(client, riya, admin, on):
     _load_more(client, admin); at = "lat=9.967&lng=76.24"

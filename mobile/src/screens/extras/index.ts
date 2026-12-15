@@ -218,17 +218,19 @@ import { Saathi } from '../Saathi';
 Object.assign(ADDON_SCREENS, { Saathi });
 // RAJI (owner GO 12 Dec): chat, settings, plans (features.rji + rjiChat, OFF)
 import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite } from '../RjiAi';
-import { RajiAsk } from '../RajiAsk';
+import { RajiDoor } from '../RjiAi';
 import { DriveAlerts } from '../DriveAlerts';
 import { Emergency } from '../Emergency';
 import { TravelHome } from '../TravelHome';
 import { PrivateLink } from '../PrivateLink';
 import { DesignMaker } from '../DesignMaker';
 import { StoryMaker } from '../StoryMaker';
-Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, Emergency, TravelHome, PrivateLink, DesignMaker, StoryMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
+Object.assign(ADDON_SCREENS, { RajiAsk: RajiDoor, DriveAlerts, Emergency, TravelHome, PrivateLink, DesignMaker, StoryMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
+import { RajiTalk } from '../RajiTalk';
+Object.assign(ADDON_SCREENS, { RajiTalk });      // talk with RAJI, like a call (features.rajiTalk, OFF)
 import { RjiPanel } from '../RjiPanel';
 Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
 import { RajiBusiness } from '../RajiBusiness';
@@ -240,6 +242,9 @@ Object.assign(ADDON_SCREENS, { BusinessSetup });
 import { BusinessCustomers, BusinessReviews, BusinessNumbers } from '../BusinessMore';
 Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbers });
 import { BusinessStampCard, MyStamps } from '../BusinessStamps';
+import { ShopVisit, ShopVisits, WinBack, WinBackOffers } from '../ShopVisits';
+import { FamilyAlert } from '../../components/ScamShield';
+Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, FamilyAlert });      // features.bizQrVisits, bizWinBack, familyShield (OFF)
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
 Object.assign(ADDON_SCREENS, { RentVehicles, ShopVehicles });      // rental shops' own vehicles (features.shopVehicles, OFF)

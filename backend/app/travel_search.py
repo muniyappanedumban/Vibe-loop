@@ -21,7 +21,7 @@ WORDS = {"street": "Street", "area": "Area", "restaurant": "Food", "cafe": "Tea 
          "drinking_water": "Drinking water", "library": "Library", "community_centre": "Community hall", "bus_station": "Bus stand", "station": "Railway station", "metro": "Metro station", "ferry_terminal": "Boat jetty", "aerodrome": "Airport",
          "marketplace": "Market", "supermarket": "Supermarket", "convenience": "Small shop", "mall": "Mall", "shop": "Shop", "tea_stall": "Tea stall", "park": "Park", "garden": "Garden", "beach": "Beach", "fitness_centre": "Gym",
          "sports_centre": "Sports centre", "swimming_pool": "Swimming pool", "playground": "Play area", "bar": "Bar", "pub": "Pub", "nightclub": "Club", "car_rental": "Car rental", "motorcycle_rental": "Bike rental", "scooter_rental": "Scooter rental",
-         "bicycle_rental": "Cycle rental", "auto_rental": "Auto rental"}
+         "bicycle_rental": "Cycle rental", "auto_rental": "Auto rental", "veterinary": "Animal doctor", "pet": "Pet shop", "pet_grooming": "Pet grooming", "dog_park": "Dog park"}
 _tidy = lambda q: " ".join(q.replace(",", " ").split())
 def _town(area: str) -> str:
     while area.endswith(")") and (i := area.rfind(" (")) >= 0 and re.fullmatch(r"[\d., -]+", area[i + 2:-1]): area = area[:i]
@@ -201,7 +201,7 @@ def foryou_looked(b: LookedIn, side: Side = "glow", u: M.User = Depends(current_
 
 # ---------- a place in plain words (RAJI) ----------
 ASK = (("study read reading library books", ("library",)), ("tea coffee cafe chai", ("cafe", "tea_stall")), ("dosa idli biryani eat food restaurant lunch dinner breakfast meals hungry", ("restaurant", "cafe", "fast_food")),
-       ("medicine medicines pharmacy tablet tablets chemist", ("pharmacy",)), ("hospital doctor clinic", ("hospital", "clinic")), ("petrol diesel fuel bunk", ("fuel",)), ("charger charging ev", ("charging_station",)), ("atm cash", ("atm",)), ("bank", ("bank",)),
+       ("vet vets veterinary pet pets grooming", ("veterinary", "pet", "pet_grooming", "dog_park")), ("medicine medicines pharmacy tablet tablets chemist", ("pharmacy",)), ("hospital doctor clinic", ("hospital", "clinic")), ("petrol diesel fuel bunk", ("fuel",)), ("charger charging ev", ("charging_station",)), ("atm cash", ("atm",)), ("bank", ("bank",)),
        ("stay hotel room lodge hostel", ("hotel", "guest_house", "hostel")), ("walk park garden jog", ("park", "garden")), ("beach", ("beach",)), ("gym workout fitness", ("fitness_centre",)), ("swim swimming pool", ("swimming_pool",)), ("play kids children", ("playground", "park")),
        ("toilet toilets washroom", ("toilets",)), ("police", ("police",)), ("mall shopping", ("mall",)), ("grocery groceries vegetables supermarket shop", ("supermarket", "convenience", "marketplace", "shop")), ("bus", ("bus_station",)), ("train railway", ("station",)), ("metro", ("metro",)),
        ("sightseeing visit tourist museum sights", ("attraction", "museum", "viewpoint")))

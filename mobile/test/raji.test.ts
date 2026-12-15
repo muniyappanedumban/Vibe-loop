@@ -42,10 +42,10 @@ import { readFileSync as rf217 } from 'node:fs';
 test('the main chat asks the fixed rules first; pass goes on to the chat', () => {
   assert.equal(ruleLine({ kind: 'pass' }, 'hi'), null); assert.equal(ruleLine(null, 'hi'), null);
   assert.deepEqual(ruleLine({ kind: 'refused', say: 'No.', label: 'RAJI 0.1' }, 'x'), { text: 'No.', label: 'RAJI 0.1', actions: [] });
-  assert.deepEqual(ruleLine({ kind: 'places', say: 'Found 3.' }, 'food near me')!.actions, [{ label: 'Show', route: 'RajiAsk', params: { text: 'food near me' } }]);
+  assert.deepEqual(ruleLine({ kind: 'places', say: 'Found 3.' }, 'food near me')!.actions, [{ label: 'Show', route: 'RajiAsk', params: { text: 'food near me', full: true } }]);
   assert.deepEqual(ruleLine({ kind: 'make', say: 'Open the maker.', open: 'PosterMaker', params: { a: 1 } }, 'q')!.actions, [{ label: 'Open', route: 'PosterMaker', params: { a: 1 } }]);
   const s = rf217(new URL('../src/screens/RjiAi.tsx', import.meta.url), 'utf8');
-  assert.match(s, /'\/raji\/ask', \{ text: t, rulesOnly: true \}/); assert.match(s, /raji01 && !simple \? <Card/);
+  assert.match(s, /'\/raji\/ask', \{ text: t, rulesOnly: true, /); assert.doesNotMatch(s, /raji01 && !simple \? <Card/, 'no second RAJI page on the home (owner, 15 Dec)');
 });
 test('simple Tools: My numbers, Personas and Trips wait behind More; nothing is removed', () => {
   for (const r of ['CreatorInsights', 'Personas', 'Trips']) { assert.equal(shownInTools(r, true, false), false); assert.equal(shownInTools(r, true, true), true); assert.equal(shownInTools(r, false, false), true); }

@@ -21,16 +21,16 @@ INDIA = (6.0, 38.0, 68.0, 98.0)
 TOWN_KM = {"city": 30.0, "town": 15.0, "village": 6.0}      # how far a place may be from the town it is filed under
 
 AMENITY = {"restaurant", "cafe", "fast_food", "hospital", "clinic", "pharmacy", "police", "fuel", "charging_station", "atm", "bank", "toilets", "drinking_water", "library",
-           "community_centre", "car_rental", "motorcycle_rental", "bicycle_rental", "bar", "pub", "nightclub", "bus_station", "ferry_terminal", "marketplace"}
+           "community_centre", "car_rental", "motorcycle_rental", "bicycle_rental", "bar", "pub", "nightclub", "bus_station", "ferry_terminal", "marketplace", "veterinary"}
 TOURISM = {"attraction", "museum", "gallery", "viewpoint", "hotel", "guest_house", "hostel"}
 ROADS = {"trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street", "pedestrian", "service"}      # only ways with a name of their own
 PARTS = {"suburb": 4.0, "neighbourhood": 1.5, "quarter": 2.0}      # km: how far a street may be from the middle of the part of town it is filed under
 SAME_STREET_KM = 2.0
-SHOP = {"supermarket", "convenience", "mall"}
+SHOP = {"supermarket", "convenience", "mall", "pet", "pet_grooming"}
 NO_NAME = {"fuel": "Fuel station", "charging_station": "Charging station", "atm": "ATM", "toilets": "Public toilet", "drinking_water": "Drinking water", "speed_camera": "Speed camera",
            "speed_breaker": "Speed breaker", "toll": "Toll gate", "police": "Police"}      # these are useful without a name; every other kind needs one
 # what matters most stays when a town has more than one file can hold
-RANK = ["hospital", "police", "fuel", "charging_station", "pharmacy", "clinic", "station", "metro", "bus_station", "aerodrome", "car_rental", "motorcycle_rental", "scooter_rental", "bicycle_rental",
+RANK = ["hospital", "police", "fuel", "charging_station", "pharmacy", "clinic", "veterinary", "station", "metro", "bus_station", "aerodrome", "car_rental", "motorcycle_rental", "scooter_rental", "bicycle_rental",
         "attraction", "museum", "viewpoint", "hotel", "atm", "bank", "restaurant"]      # kinds not named here come after, streets last of all
 
 def kind_of(t: dict) -> str | None:
@@ -41,7 +41,7 @@ def kind_of(t: dict) -> str | None:
     if t.get("tourism") in TOURISM: return t["tourism"]
     if t.get("shop") in SHOP: return t["shop"]
     if t.get("leisure") in ("fitness_centre", "sports_centre", "swimming_pool", "playground") and t.get("access") in ("private", "no", "customers", "residents"): return None      # a pool at a house or hotel is not a place to send people
-    if t.get("leisure") in ("park", "garden", "fitness_centre", "sports_centre", "swimming_pool", "playground"): return t["leisure"]
+    if t.get("leisure") in ("park", "garden", "fitness_centre", "sports_centre", "swimming_pool", "playground", "dog_park"): return t["leisure"]
     if t.get("natural") in ("beach", "peak"): return t["natural"]
     if t.get("railway") in ("station", "halt"): return "metro" if t.get("station") == "subway" or t.get("subway") == "yes" else "station"      # a halt is a small station
     if t.get("aeroway") == "aerodrome": return "aerodrome"
