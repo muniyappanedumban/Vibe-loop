@@ -1,6 +1,6 @@
 // Small-shop ads (owner 14 Dec; contract v1 in .coord/ADS_TARGETING_14DEC.md, section 6). Plain helpers for the admin card: no React here.
 export type Slot = { id: string; name: string; from: string; to: string; on: boolean; bps: number; dayBps?: Record<string, number> };
-export type Shop = { app: boolean; web: boolean; minSlotMinutes: number; holdsPerDay: number; minPeople: number; looksFor?: LooksFor };
+export type Shop = { app: boolean; web: boolean; minSlotMinutes: number; holdsPerDay: number; minPeople: number; versionViews: number; versionDays: number; looksFor?: LooksFor };
 
 /** The ten switches, in the order the owner's steps ship (A to E). Each has the line an admin reads. */
 export const SWITCHES: [key: string, name: string, line: string][] = [
@@ -17,11 +17,16 @@ export const SWITCHES: [key: string, name: string, line: string][] = [
   ['adsDayReports', 'What worked, with ideas', 'A business sees what worked by day, area, ad and group, with an idea for each. Groups under 20 people are never shown.'],
   ['adsFormatPage', 'Choose how the ad looks', 'A business chooses how its ad looks from one page with previews, showing only the ways that are switched on.'],
   ['adGroups', 'Ad groups inside a campaign', 'A campaign can have ad groups, each with its own place, people, hours and budget for a day, and the ads that belong to it.'],
+  ['adsOffer', 'Make an offer', 'A business turns a photo and a price into a poster, then a post, a story or an ad.'],
+  ['adsFestival', 'Festival planner', 'A business gets a ready plan of posts for Indian festivals. Only dates checked below are shown.'],
+  ['adsReach', 'Reach and budget estimate', 'Before paying, a business sees about how many people may see its ad and the most it will pay. Hidden when there is too little data.'],
+  ['adsVersions', 'Try two versions', 'Two approved ads of a campaign run side by side. The better one is named only when both have enough views.'],
   ['adsRajiFill', 'RAJI fills the ad form', 'A shop tells RAJI what it wants and RAJI fills the form. The shop still confirms.'],
 ];
-export const LIMITS: [key: 'minSlotMinutes' | 'holdsPerDay' | 'minPeople', label: string, lo: number, hi: number][] = [
+export const LIMITS: [key: 'minSlotMinutes' | 'holdsPerDay' | 'minPeople' | 'versionViews' | 'versionDays', label: string, lo: number, hi: number][] = [
   ['minSlotMinutes', 'Shortest run in one time slot, in minutes', 15, 720], ['holdsPerDay', 'Most holds by one shop on one ad in a day', 1, 50],
-  ['minPeople', 'Fewest people an ad with age or women/men may reach', 1000, 100000]];
+  ['minPeople', 'Fewest people an ad with age or women/men may reach', 1000, 100000],
+  ['versionViews', 'Two versions: views each one needs before a result', 200, 100000], ['versionDays', 'Two versions: longest test, in days', 2, 30]];
 export const MAX_SLOTS = 12; export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/, ID = /^[a-z][a-z0-9_]{1,19}$/;
 
@@ -74,3 +79,11 @@ export function circleProblem(min: string, max: string): string | null {
 }
 /** One tick turned over; a look with no tick is taken out, so it is open to every business. */
 export function withWho(all: LooksFor, look: string, who: string): LooksFor { const now = all[look] ?? [], next = now.includes(who) ? now.filter(x => x !== who) : [...now, who], { [look]: _old, ...rest } = all; return next.length ? { ...rest, [look]: next } : rest; }
+
+// Festival planner: a date counts only when a named person checked it and wrote where (GET/PUT/DELETE /admin/ads/festivals). The name is the one signed in, set by the server.
+export type Fest = { date: string; name: string; kind: string; check: { states: string[]; by: string; at: number; source: string } | null };
+export function festProblem(f: { date: string; name: string; source: string }, today: string): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date) || f.date < today) return 'Choose a date from today on.'; if (f.name.trim().length < 2) return 'Write the name of the festival.';
+  return f.source.trim().length < 4 ? 'Say where you checked the date, like the state holiday order.' : null;
+}
+export const festWhere = (states: string[], name: (c: string) => string) => states.length ? states.map(name).join(', ') : 'All of India';
