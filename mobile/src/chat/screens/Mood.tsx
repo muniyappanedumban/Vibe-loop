@@ -50,7 +50,7 @@ function Sheet({ open, onClose, children }: { open: boolean; onClose: () => void
     </View></MoModal>;
 }
 /** Red, readable on both themes. */
-function RedBtn({ title, icon, onPress, disabled }: { title: string; icon?: ChatIconName; onPress: () => void; disabled?: boolean }) {
+export function RedBtn({ title, icon, onPress, disabled }: { title: string; icon?: ChatIconName; onPress: () => void; disabled?: boolean }) {
   const dark = isDark('chat'); const fg = dark ? '#FFB4A3' : '#B3261E';
   const sky = useSkyline('hush');   // R190 full rebuild: Skyline danger pill
   return <Pressable onPress={onPress} disabled={disabled} accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ disabled: !!disabled }}
@@ -188,7 +188,8 @@ function StatusViewInner({ navigation, route }: any) {
 }
 
 export type MoodChoices = { post: boolean; audience: string; hours: number; glow: boolean; city: boolean; seen: boolean; react: string; reply: string };
-export type MoodRules = { post: boolean; photo: boolean; video: boolean; voice: boolean; viewers: boolean; reactions: boolean; replies: boolean; videoSec: number; fileMB: number; moodGlow: boolean; moodCity: boolean; moodCircle: boolean; moodMedia: boolean; maxHours: number; city: string; mood: MoodChoices };
+export type MoodRules = { post: boolean; photo: boolean; video: boolean; voice: boolean; viewers: boolean; reactions: boolean; replies: boolean; videoSec: number; fileMB: number; moodGlow: boolean; moodCity: boolean; moodCircle: boolean; moodMedia: boolean; maxHours: number; city: string; mood: MoodChoices; archive?: Archive };
+type Archive = { offered: boolean; on: boolean; kept: number; max: number; full: boolean };
 export const loadMoodRules = () => call<MoodRules>('GET', '/me/moods/rules');
 
 function Row({ title, sub, children, onPress, last }: { title: string; sub?: string; children?: React.ReactNode; onPress?: () => void; last?: boolean }) {
@@ -196,10 +197,33 @@ function Row({ title, sub, children, onPress, last }: { title: string; sub?: str
   const inner = <><View style={{ flex: 1 }}><Text style={{ color: CC.ink, fontSize: 15, fontWeight: '600' }}>{title}</Text>{sub ? <Text style={ct.small}>{sub}</Text> : null}</View>{children}</>;
   return onPress ? <Pressable onPress={onPress} accessibilityRole="button" style={box}>{inner}</Pressable> : <View style={box}>{inner}</View>;
 }
+/** Old Moods (mood_archive.py): my choice, off until I turn it on. When staff close it, only "delete all" is left, so that mine never stay without a way to delete them. */
+function KeepOld({ a, set, navigation, show }: { a: Archive; set: (a: Archive) => void; navigation: any; show: (m: string, bad?: boolean) => void }) {
+  const [ask, setAsk] = useState<'stop' | 'all' | null>(null); const busy = useRef(false); const [wait, setWait] = useState(false);
+  if (!a.offered && !a.kept) return null;
+  const go = (f: () => Promise<Archive>, said: string) => { if (busy.current) return; busy.current = true; setWait(true); f().then(x => { set(x); setAsk(null); show(said); }).catch(e => show(e.message, true)).finally(() => { busy.current = false; setWait(false); }); };
+  const saved = $t('app.chat.screens.Mood.saved', 'Saved'), gone = $t('app.chat.screens.Mood.old_deleted', 'Your old Moods are deleted');
+  const put = (on: boolean, all = false) => go(() => call<Archive>('PUT', '/me/moods/archive/setting', { on, delete: all }), all ? gone : saved);
+  const name = $t('app.chat.screens.Mood.keep_old', 'Keep my old Moods');
+  return <><Text style={[ct.small, { fontWeight: '700', marginTop: S.lg, marginBottom: S.sm }]} accessibilityRole="header">{$t('app.chat.screens.OldMoods.title', 'Old Moods')}</Text>
+    <CCard style={{ paddingVertical: 4 }}>
+      {a.offered ? <><Row title={name} sub={$t('app.chat.screens.Mood.keep_old_sub', 'Only you can see them')}><CToggle label={name} value={a.on} onChange={x => (x ? put(true) : a.kept ? setAsk('stop') : put(false))} /></Row>
+        <Text style={[ct.small, { paddingVertical: S.sm }]}>{$t('app.chat.screens.Mood.keep_old_how', 'Your Moods still disappear for everyone else. While this is on, yours also go to your Archive. Moods that are already gone can’t come back.')}</Text>
+        <Row title={$t('app.chat.screens.Mood.open_old', 'Open my old Moods')} sub={a.full ? $t('app.chat.screens.OldMoods.full', 'Your old Moods are full') : `${a.kept} ${$t('app.chat.screens.Mood.kept', 'kept')}`} last={!a.kept} onPress={() => navigation.navigate('OldMoods')}><ChatIcon name="lock" size={20} color={CC.inkSoft} fill="transparent" /></Row></>
+        : <Text style={[ct.small, { paddingVertical: S.sm }]}>{$t('app.chat.screens.Mood.old_closed', 'Old Moods can’t be opened right now. Yours are not deleted.')}</Text>}
+      {a.kept ? <Row title={`${$t('app.chat.screens.Mood.delete_old', 'Delete all old Moods')} (${a.kept})`} last onPress={() => setAsk('all')}><ChatIcon name="trash" size={20} color={isDark('chat') ? '#FFB4A3' : '#B3261E'} fill="transparent" /></Row> : null}
+    </CCard>
+    <Sheet open={!!ask} onClose={() => { if (!busy.current) setAsk(null); }}><Text style={[ct.h3, { fontSize: 19 }]} accessibilityRole="header">{ask === 'stop' ? $t('app.chat.screens.Mood.stop_keeping', 'Stop keeping old Moods?') : $t('app.chat.screens.Mood.delete_old_ask', 'Delete all your old Moods?')}</Text>
+      <Text style={[ct.small, { fontSize: 15, lineHeight: 22 }]}>{ask === 'stop' ? `${$t('app.chat.screens.Mood.stop_sub', 'New ones will no longer be kept. In your archive now:')} ${a.kept}.` : $t('app.chat.screens.Mood.delete_old_sub', 'They are removed from our server with their photos and videos. You can’t get them back.')}</Text>
+      {ask === 'stop' ? <CBtn disabled={wait} title={`${$t('app.chat.screens.Mood.stop_keep', 'Stop, and keep these')} ${a.kept}`} onPress={() => put(false)} /> : null}
+      <RedBtn icon="trash" disabled={wait} title={wait ? $t('app.chat.screens.Mood.deleting', 'Deleting…') : `${ask === 'stop' ? $t('app.chat.screens.Mood.stop_delete', 'Stop, and delete all') : $t('app.chat.screens.Mood.delete_all', 'Delete all')} ${a.kept}`} onPress={() => (ask === 'stop' ? put(false, true) : go(() => call<Archive>('DELETE', '/me/moods/archive'), gone))} />
+      <CBtn kind="ghost" disabled={wait} title={$t('app.chat.screens.Mood.cancel', 'Cancel')} onPress={() => setAsk(null)} /></Sheet></>;
+}
 export function MoodSettings({ navigation }: any) {
   const [r, setRules] = useState<MoodRules | null>(null); const [err, setErr] = useState(false); const [pick, setPick] = useState<'audience' | 'react' | 'reply' | 'hours' | null>(null);
   const [ask, setAsk] = useState(false); const busy = useRef(false); const [wait, setWait] = useState(false); const { toast, show } = useCToast();
   const load = useCallback(() => { setErr(false); if (online()) loadMoodRules().then(setRules).catch(() => setErr(true)); }, []); useEffect(load, [load]);
+  useEffect(() => navigation.addListener?.('focus', load), [navigation, load]);      // back from Old Moods: how many are kept may have changed
   if (!online()) return <SignInNeeded navigation={navigation} />;
   const title = $t("app.chat.screens.Mood.mood_settings", "Mood settings");
   if (!r) return <CScreen><CHeader title={title} />{err ? <Note icon="globe" title={$t("app.chat.screens.Mood.settings_didn_t_load", "Your settings didn’t load")} text={$t("app.chat.screens.Mood.check_your_connection", "Check your connection and try again.")} btn={$t("app.chat.screens.Mood.try_again", "Try again")} onPress={load} /> : <Text style={ct.small}>{$t("app.chat.screens.Mood.loading", "Loading…")}</Text>}</CScreen>;
@@ -233,7 +257,8 @@ export function MoodSettings({ navigation }: any) {
       <Row title={$t("app.chat.screens.Mood.let_me_post_moods", "Let me post Moods")}><CToggle label={$t("app.chat.screens.Mood.let_me_post_moods", "Let me post Moods")} value={m.post} onChange={x => save({ post: x })} /></Row>
       <Row title={names.hours} onPress={() => setPick('hours')}>{pill(hoursText(hours))}</Row>
       <Row title={$t("app.chat.screens.Mood.delete_my_current_moods", "Delete my current Moods")} last onPress={() => setAsk(true)}><ChatIcon name="trash" size={20} color={isDark('chat') ? '#FFB4A3' : '#B3261E'} fill="transparent" /></Row>
-    </CCard></CScreen>
+    </CCard>
+    {r.archive ? <KeepOld a={r.archive} set={x => setRules(o => o && { ...o, archive: x })} navigation={navigation} show={show} /> : null}</CScreen>
     <Sheet open={!!pick} onClose={() => setPick(null)}>{pick ? <><Text style={[ct.h3, { fontSize: 19 }]} accessibilityRole="header">{names[pick]}</Text>
       <ScrollView style={{ flexShrink: 1 }}>{opts.map(([k, n]) => { const on = (pick === 'hours' ? hours : m[pick]) === k;
         return <Pressable key={k} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => save({ [pick]: k } as any)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center' }}><Text style={{ flex: 1, color: CC.ink, fontSize: 16, fontWeight: on ? '700' : '500' }}>{n}</Text>{on ? <ChatIcon name="check" size={20} color={CC.ink} /> : null}</Pressable>; })}</ScrollView></> : null}</Sheet>

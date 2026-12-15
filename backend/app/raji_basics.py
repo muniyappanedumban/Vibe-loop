@@ -13,6 +13,8 @@ ABOUT = [      # (question, answer, screen to open). Only what the app really do
      "Open Ads Manager, create a campaign, choose the place and the budget, and send it for review. Our team checks every ad before it can be shown.", None),
     (re.compile(r"\bwatch\b.{0,40}\b(together|with (a |my |the )?(friends?|family|group|someone))\b|\b(watch|start|join|make)\b.{0,15}\bparty\b", re.I),
      "Open Videos, find a video and tap Party. Pick a chat, and everyone in it sees the same moment. If you don't see Party there, it isn't switched on for you yet.", None),
+    (re.compile(r"\b(old|past|ended|expired|previous) moods?\b|\b(keep|save|see|find|get back)\b.{0,20}\bmy moods?\b", re.I),
+     "Open Mood settings and turn on Keep my old Moods. Moods you post after that stay in your Archive when they end, and only you can open them. Moods that are already gone can't come back. If you don't see it there, it isn't switched on for you yet.", "MoodSettings"),
 ]
 _N = r"(?:₹|rs\.?|inr)?\s?(\d[\d,]{0,15}(?:\.\d{1,4})?)"
 PERCENT = re.compile(r"(\d{1,3}(?:\.\d{1,3})?)\s?(?:%|percent|per cent)\s?(gst|tax|discount|off)?\s?(?:of|on|for|from)?\s+" + _N + r" ?(?:rupees|/-)? ?[=?.]*$", re.I)      # the number ends the question: "12% for 5 years" is no sum

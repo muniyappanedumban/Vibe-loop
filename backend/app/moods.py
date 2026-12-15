@@ -15,8 +15,8 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["moods"])
 SWITCHES = ("post", "photo", "video", "voice", "viewers", "reactions", "replies")
-FEATURES = ("statuses", "moodMedia", "moodCircle", "moodGlow", "moodCity")
-LIMITS = ("limits.statusHours", "limits.moodVideoSec", "limits.moodFileMB")
+FEATURES = ("statuses", "moodMedia", "moodCircle", "moodGlow", "moodCity", "moodArchive")
+LIMITS = ("limits.statusHours", "limits.moodVideoSec", "limits.moodFileMB", "limits.moodKeepMax")
 P = "defaults.hush.moods."
 HELD = "mood_held"      # a reported Mood that went before staff decided: what they need to decide, nothing more
 
@@ -117,6 +117,7 @@ def remove(db: Session, s: M.Status, by: str | None = None):
         if not held: _erase(db, mf, s.media["url"])
     if held: db.merge(M.KV(ns=HELD, key=s.id, value={"user": s.user_id, "kind": s.kind, "text": s.text, "at": s.at, "media": s.media}))
     if r := db.get(M.KV, ("mood_exp", s.id)): db.delete(r)
+    from .mood_archive import forget; forget(db, s.id)
     db.delete(s)
     if by: audit(db, by, "mood.delete", f"{s.id} {s.kind}")
 
@@ -143,11 +144,15 @@ def my_rules(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
     from .routes_chat import mood_ttl
     return {**rules(db, u), "moodGlow": feature(db, u, "moodGlow"), "moodCity": feature(db, u, "moodCity"), "moodCircle": feature(db, u, "moodCircle"),
-            "moodMedia": feature(db, u, "moodMedia"), "maxHours": mood_ttl(db, u) // 3600_000, "city": u.city or "", "mood": choices(u)}
+            "moodMedia": feature(db, u, "moodMedia"), "maxHours": mood_ttl(db, u) // 3600_000, "city": u.city or "", "mood": choices(u),
+            "archive": __import__("app.mood_archive", fromlist=["state"]).state(db, u)}
 
 @router.delete("/me/moods")
 def delete_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    rows = list(db.scalars(select(M.Status).where(M.Status.user_id == u.id)))
+    """Their current Moods. Those that ended and are kept have their own page and their own "delete all" (mood_archive)."""
+    from .mood_archive import _alive, kept_ids
+    rows = list(db.scalars(select(M.Status).where(M.Status.user_id == u.id))); mine = set(db.scalars(kept_ids().where(M.KV.value["by"].as_string() == u.id))); kept = [s for s in rows if s.id in mine]
+    gone = {s.id for s in kept} - _alive(db, kept, u); rows = [s for s in rows if s.id not in gone]
     for s in rows: remove(db, s, u.handle); db.flush()
     db.commit(); return {"deleted": len(rows)}
 
@@ -158,7 +163,7 @@ def insights(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     they saw isn't counted, and while I don't share what I see, my view counts are hidden too; a reaction is said openly and always counts."""
     from .realtime import feature
     if not feature(db, u, "moodInsights"): raise HTTPException(403, "Mood insights are turned off")
-    mine = list(db.scalars(select(M.Status).where(M.Status.user_id == u.id).order_by(M.Status.at.desc()).limit(50)))
+    mine = list(db.scalars(select(M.Status).where(M.Status.user_id == u.id, M.Status.at > M.now_ms() - 72 * 3600_000).order_by(M.Status.at.desc()).limit(50)))
     views = list(db.scalars(select(M.StatusView).where(M.StatusView.status_id.in_([s.id for s in mine] or [""]))))
     viewers = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({v.viewer_id for v in views} or {""})))}
     both = rules(db, u)["viewers"] and seen_ok(u)
