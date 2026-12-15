@@ -121,7 +121,7 @@ def test_admin_voice_config(client, admin, riya, on):
 def test_wake_model_manifest_admin_only(client, admin, riya, on):
     on("rjiWakeWord")
     f = {"path": "am/final.mdl", "url": "https://files.example.in/w/final.mdl", "sha256": "a" * 64}
-    assert client.get("/rji/voice/capabilities", headers=riya).json()["always"] == {"admin": False, "mine": False, "onPhone": False, "model": None}
+    assert client.get("/rji/voice/capabilities", headers=riya).json()["always"] == {"admin": False, "mine": False, "onPhone": False, "model": None, "fetch": {"quiet": True, "cellular": False, "userButton": True}}
     for bad in ({**f, "url": "http://x.in/a"}, {**f, "path": "../etc"}, {**f, "path": "a/../b"}, {**f, "sha256": "zz"}):
         assert client.put("/admin/rji/voice", headers=admin, json={"wakeModel": {"version": "1", "files": [bad]}}).status_code == 422
     assert client.put("/admin/rji/voice", headers=admin, json={"wakeModel": {"version": "1", "files": [f]}}).status_code == 200
@@ -129,3 +129,5 @@ def test_wake_model_manifest_admin_only(client, admin, riya, on):
     on("rjiWakeWord", "rjiVoice247")
     m = client.get("/rji/voice/capabilities", headers=riya).json()["always"]["model"]
     assert m["version"] == "1" and m["files"][0]["sha256"] == "a" * 64
+    assert client.put("/admin/rji/voice", headers=admin, json={"wakeFetch": {"quiet": False, "cellular": True, "userButton": True}}).status_code == 200
+    assert client.get("/rji/voice/capabilities", headers=riya).json()["always"]["fetch"] == {"quiet": False, "cellular": True, "userButton": True}

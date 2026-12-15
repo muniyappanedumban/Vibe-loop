@@ -19,9 +19,20 @@ export function canRun(o: { admin: boolean; mine: boolean; os?: string; modelDir
 export const isWake = (said: string) => /\b(hello|hey)\s+raji\b/i.test(said || '');
 
 export type WakeModel = { version: string; files: { path: string; url: string; sha256: string }[] };
+/** Admin's fetch rules (owner 15 Dec): quiet = fetch by itself; cellular = mobile data allowed too; userButton = a setup row in settings. */
+export type WakeFetch = { quiet: boolean; cellular: boolean; userButton: boolean };
+export const FETCH_DEFAULT: WakeFetch = { quiet: true, cellular: false, userButton: true };
 
-/** Fetch the admin's wake-word files quietly: Wi-Fi only, while charging, each file kept only if its SHA-256 matches. Returns the folder or null. */
-export async function ensureModel(m: WakeModel | null | undefined): Promise<string | null> {
+/** May a fetch start now? Quiet fetch: on Wi-Fi (or any network when the admin allows mobile data) and only while charging. A tap from the person (now=true) skips the charging rule but still needs a network the admin allows. */
+export function mayFetch(f: WakeFetch, net: { type?: string; isConnected?: boolean | null }, charging: boolean, now = false): boolean {
+  if (!net.isConnected && net.type !== 'wifi') return false;
+  if (net.type !== 'wifi' && !f.cellular) return false;
+  if (now) return f.userButton;
+  return f.quiet && charging;
+}
+
+/** Fetch the admin's wake-word files: each file kept only if its SHA-256 matches. Returns the folder or null (try again later, quietly). */
+export async function ensureModel(m: WakeModel | null | undefined, f: WakeFetch = FETCH_DEFAULT, now = false): Promise<string | null> {
   if (!m?.version || !m.files?.length || m.files.some(f => f.path.split('/').includes('..'))) return null;
   try {
     const { File, Directory, Paths } = require('expo-file-system'); const NetInfo = require('@react-native-community/netinfo').default;
@@ -30,7 +41,7 @@ export async function ensureModel(m: WakeModel | null | undefined): Promise<stri
     const done = new File(root, '.ok');
     if (done.exists) return root.uri.replace(/^file:\/\//, '');
     const net = await NetInfo.fetch(); const st = await Battery.getBatteryStateAsync();
-    if (net.type !== 'wifi' || (st !== Battery.BatteryState.CHARGING && st !== Battery.BatteryState.FULL)) return null;    // try again later, quietly
+    if (!mayFetch(f, net, st === Battery.BatteryState.CHARGING || st === Battery.BatteryState.FULL, now)) return null;
     for (const f of m.files) {
       const parts = f.path.split('/'); const d = parts.length > 1 ? new Directory(root, ...parts.slice(0, -1)) : root;
       if (!d.exists) d.create({ intermediates: true, idempotent: true });
@@ -79,8 +90,26 @@ export async function syncAlways(t: { title: string; body: string; stop: string;
     const { call } = require('./api'); const Battery = require('expo-battery');
     const cap = await call('GET', '/rji/voice/capabilities'); const a = cap?.always ?? {};
     if (!(a.admin === true && a.mine === true)) { await stopAlways(); return 'off'; }
-    const modelDir = await ensureModel(a.model); const battery = await Battery.getBatteryLevelAsync().catch(() => null);
+    const modelDir = await ensureModel(a.model, { ...FETCH_DEFAULT, ...(a.fetch ?? {}) }); const battery = await Battery.getBatteryLevelAsync().catch(() => null);
     if (!canRun({ admin: a.admin, mine: a.mine, modelDir, battery })) { await stopAlways(); return 'unavailable'; }
     return await startAlways({ modelDir: modelDir!, ...t });
   } catch { await stopAlways(); return 'off'; }
+}
+
+/** The person tapped "Set up now" in settings: fetch over the network the admin allows, then start. Returns 'ready' | 'nonet' | 'off'. */
+export async function setupNow(t: { title: string; body: string; stop: string; onWake: () => void }): Promise<'ready' | 'nonet' | 'off'> {
+  try {
+    const { call } = require('./api');
+    const cap = await call('GET', '/rji/voice/capabilities'); const a = cap?.always ?? {};
+    if (!(a.admin === true && a.mine === true)) return 'off';
+    const dir = await ensureModel(a.model, { ...FETCH_DEFAULT, ...(a.fetch ?? {}) }, true);
+    if (!dir) return 'nonet';
+    await syncAlways(t); return 'ready';
+  } catch { return 'nonet'; }
+}
+
+/** Are the current word files already on this phone? Quiet check, no network. */
+export function modelReady(m: WakeModel | null | undefined): boolean {
+  if (!m?.version) return false;
+  try { const { File, Directory, Paths } = require('expo-file-system'); return new File(new Directory(Paths.document, 'raji-wake', m.version.replace(/[^A-Za-z0-9._-]/g, '_')), '.ok').exists; } catch { return false; }
 }
