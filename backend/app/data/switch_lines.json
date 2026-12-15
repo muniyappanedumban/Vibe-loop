@@ -1132,6 +1132,14 @@
     "name": "Noise control",
     "line": "In calls and videos, people pick Quiet, Busy or Very loud, and voices get louder and clearer to match."
   },
+  "videosClean": {
+    "name": "Hide the buttons while a video plays",
+    "line": "In Videos, every button and the bottom bar go away after 2 seconds of play, and a touch brings them back."
+  },
+  "videosTapPause": {
+    "name": "Double tap to pause in Videos",
+    "line": "Two taps pause a video and two taps play it again. The heart button still likes; people can choose the old way."
+  },
   "playerEverywhere": {
     "name": "Player on every page",
     "line": "The player stays as a small bar while people use other pages, with next, previous, resume and a timer."
