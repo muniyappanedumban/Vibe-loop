@@ -5,7 +5,8 @@ import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
-import { View, Text, Linking, Platform } from 'react-native';
+import { View, Text, Linking, Platform, Pressable } from 'react-native';
+import { useHoldToTalk } from '../lib/holdToTalk';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
@@ -15,12 +16,15 @@ import { openLinkSafely } from '../lib/linkSafety';
 import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks, kmText, startLink, placeLine, mapReach } from '../lib/raji';
 
 const K = 'app.screens.RajiAsk.';
-export function RajiAsk({ navigation, route, toSettings }: any) {
+export function RajiAsk({ navigation, route }: any) {
+  const full = route?.params?.full === true;      // opened by "Show" under an answer on the RAJI home: that answer in full, and no second box or count
   const as = useAssistant();      // the name, version and line the admin set (lib/assistantLabel)
   const [st, setSt] = useState<RajiStatus | null>(null); const [err, setErr] = useState<string | null>(null);
   const [turns, setTurns] = useState<RajiTurn[]>([]); const [txt, setTxt] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, RAJI_MAX) : ''); const [busy, setBusy] = useState(false);
   const load = () => { setErr(null); call<RajiStatus>('GET', '/raji/status').then(setSt).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(load, []);
+  useEffect(() => { if (full && st?.on && st.mine !== false && !turns.length) send(); }, [st]);      // eslint-disable-line react-hooks/exhaustive-deps
+  const hold = useHoldToTalk('en-IN', w => setTxt(x => (x ? `${x} ${w}` : w).slice(0, RAJI_MAX)), () => setErr($t(K + 'no_mic', "This phone can't listen right now. Check the microphone permission, or type.")));
   const why = recentWhy();
   const send = async (q0?: string, at?: { lat: number; lng: number }, notifyWhy?: string) => {
     const q = (q0 ?? txt).trim(); if (busy || !askable(q)) return;
@@ -46,14 +50,7 @@ export function RajiAsk({ navigation, route, toSettings }: any) {
       {as.whatsNew.length ? <View style={{ marginBottom: 8 }} accessibilityLabel={$t(K + 'whats_new', 'What is new')}><Text style={T.small}>{$t(K + 'whats_new', 'What is new')}</Text>{as.whatsNew.map((w, i) => <Text key={i} style={T.small}>· {w}</Text>)}</View> : null}
       <LoadState loading={!st && !err} err={err} onRetry={load} />
       {st ? <>
-        <Card style={{ marginBottom: S.md }}>
-          <Row icon="spark" title={st.label ?? 'RAJI'} sub={st.mine === false ? $t(K + 'mine_off', 'You switched RAJI off. Switch it on to ask.') : leftToday(st.left) || $t(K + 'ready', 'Ask a question in simple words.')}
-            right={<Toggle value={st.mine !== false} onChange={mine} label={$t(K + 'mine', 'RAJI on for me')} />} />
-        </Card>
         {st.mine === false ? null : <>
-          {turns.length ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
-            {why ? <Chip label={$t(K + 'why_notif', 'Why did I get that notification?')} onPress={() => send($t(K + 'why_notif', 'Why did I get that notification?'), undefined, why)} /> : null}
-            {STARTERS.map(q => <Chip key={q} label={q} onPress={() => send(q)} />)}</View>}
           <View style={{ gap: S.sm, marginBottom: S.md }}>
             {turns.map((t, i) => <View key={i} style={{ gap: S.xs }}>
               <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: C.violet, borderRadius: 18, paddingHorizontal: S.md, paddingVertical: S.sm }}><Text style={[T.body, { color: '#fff' }]}>{t.q}</Text></View>
@@ -95,10 +92,24 @@ export function RajiAsk({ navigation, route, toSettings }: any) {
                 : <Text style={[T.small, { color: C.inkSoft }]} accessibilityLiveRegion="polite">{$t(K + 'thinking', 'Thinking…')}</Text>}
             </View>)}
           </View>
-          <Field label={`${$t(K + 'ask', 'Ask RAJI')} (${txt.length}/${RAJI_MAX})`} value={txt} onChangeText={v => setTxt(v.slice(0, RAJI_MAX))} onSubmitEditing={() => send()} returnKeyType="send" />
-          <Btn title={busy ? $t(K + 'thinking', 'Thinking…') : $t(K + 'send', 'Ask')} icon="send" disabled={busy || !online() || !askable(txt) || st.left === 0} onPress={() => send()} />
+          {full ? null : <>
+            <Field label={`${$t(K + 'ask', 'Ask RAJI')} (${txt.length}/${RAJI_MAX})`} value={txt} onChangeText={v => setTxt(v.slice(0, RAJI_MAX))} onSubmitEditing={() => send()} returnKeyType="send" />
+            <Btn title={busy ? $t(K + 'thinking', 'Thinking…') : $t(K + 'send', 'Ask')} icon="send" disabled={busy || !online() || !askable(txt) || st.left === 0} onPress={() => send()} />
+            {hold.can ? <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'hold', 'Hold to talk')} onPressIn={hold.down} onPressOut={hold.up}
+              style={{ minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginTop: S.sm, borderWidth: 1, borderColor: C.line, backgroundColor: hold.on ? C.violetSoft : 'transparent' }}>
+              <Text style={{ color: C.ink, fontWeight: '700' }}>{hold.on ? $t(K + 'listening', 'Listening… let go to stop') : $t(K + 'hold', 'Hold to talk')}</Text></Pressable> : null}
+            <View style={{ height: S.md }} />
+          {turns.length ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
+            {why ? <Chip label={$t(K + 'why_notif', 'Why did I get that notification?')} onPress={() => send($t(K + 'why_notif', 'Why did I get that notification?'), undefined, why)} /> : null}
+            {STARTERS.map(q => <Chip key={q} label={q} onPress={() => send(q)} />)}</View>}
+          </>}
         </>}
-        {toSettings ? <Btn kind="ghost" style={{ marginTop: S.md }} title={$t('app.screens.RjiAi.open_settings', 'RAJI settings')} onPress={() => navigation.navigate('RjiSettings')} /> : null}
+        {full ? null : <View style={{ height: S.md }} />}
+        {full && st.mine !== false ? null : <Card style={{ marginBottom: S.md }}>
+          <Row icon="spark" title={st.label ?? 'RAJI'} sub={st.mine === false ? $t(K + 'mine_off', 'You switched RAJI off. Switch it on to ask.') : leftToday(st.left) || $t(K + 'ready', 'Ask a question in simple words.')}
+            right={<Toggle value={st.mine !== false} onChange={mine} label={$t(K + 'mine', 'RAJI on for me')} />} />
+        </Card>}
+        {!full ? <Btn kind="ghost" style={{ marginTop: S.md }} title={$t('app.screens.RjiAi.open_settings', 'RAJI settings')} onPress={() => navigation.navigate('RjiSettings')} /> : null}
       </> : null}
     </Screen>
   );
