@@ -56,3 +56,9 @@ def test_an_unclear_gateway_leaves_it_to_the_re_check(client, admin, riya, gatew
     from app import pay_orders as PO
     with SessionLocal() as db: PO.check(db, oid, "test"); db.commit()
     assert status(oid) == "paid"
+
+
+def test_a_short_payment_through_cashfree_never_pays(client, admin, riya, gateway):
+    setup(client, admin); adult("usr_riya"); fan = login(client, "u4@demo.vibeloop.app")
+    oid = client.post("/money/tips", json={"to": "usr_riya", "amount": 5000, "provider": "cashfree"}, headers=fan).json()["orderId"]
+    gateway["cf_" + oid] = 100; body, h = event(oid); client.post("/webhooks/cashfree", content=body, headers=h); assert status(oid) != "paid"

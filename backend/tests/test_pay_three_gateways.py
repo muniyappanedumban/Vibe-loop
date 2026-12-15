@@ -19,7 +19,7 @@ class R:
 class Net:
     """The gateway's side. paid: {order id: paise}; calls: what was sent."""
     HTTPError = httpx.HTTPError
-    def __init__(self): self.paid, self.calls, self.down, self.refunds = {}, [], False, {}
+    def __init__(self): self.paid, self.calls, self.down, self.refunds, self.declined = {}, [], False, {}, set()
     def post(self, url, data=None, json=None, content=None, headers=None, timeout=None):
         if self.down: raise httpx.ConnectError("down")
         self.calls.append((url, data or json or content))
@@ -31,13 +31,13 @@ class Net:
             assert paytm.verify(content[len('{"body":'):content.rindex(',"head":')], KEYS["paytm"]["merchantKey"], sig)
             ok = lambda s, **k: R({"body": {"resultInfo": {"resultStatus": s, "resultCode": k.pop("code", "01"), "resultMsg": s}, **k}})      # noqa: E731
             if "initiateTransaction" in url: return ok("S", txnToken="TT")
-            if "order/status" in url: p = self.paid.get(body["orderId"]); return ok("TXN_SUCCESS", orderId=body["orderId"], txnId="T1", txnAmount=f"{p / 100:.2f}") if p else ok("NO_RECORD_FOUND")
+            if "order/status" in url: p = self.paid.get(body["orderId"]); return ok("TXN_SUCCESS", orderId=body["orderId"], txnId="T1", txnAmount=f"{p / 100:.2f}") if p else ok("TXN_FAILURE", orderId=body["orderId"], code="227") if body["orderId"] in self.declined else ok("NO_RECORD_FOUND")
             if "refund/apply" in url:
                 if body["refId"] in self.refunds: return ok("TXN_FAILURE", code="617")
                 self.refunds[body["refId"]] = body; return ok("PENDING", code="601", refundId="PT1")
             r = self.refunds.get(body["refId"]); return ok("TXN_SUCCESS", code="10", refId=body["refId"], refundId="PT1", refundAmount=r["refundAmount"]) if r else ok("TXN_FAILURE", code="631")
         c, v = data["command"], data["var1"]
-        if c == "verify_payment": p = self.paid.get(v); return R({"status": 1 if p else 0, "transaction_details": {v: {"mihpayid": "403", "status": "success", "amt": f"{p / 100:.2f}"} if p else {"mihpayid": "Not Found", "status": "Not Found"}}})
+        if c == "verify_payment": p = self.paid.get(v); return R({"status": 1 if p else 0, "transaction_details": {v: {"mihpayid": "403", "status": "success", "amt": f"{p / 100:.2f}"} if p else {"mihpayid": "404", "status": "failure", "amt": "49.00"} if v in self.declined else {"mihpayid": "Not Found", "status": "Not Found"}}})
         if c == "cancel_refund_transaction":
             if data["var2"] in self.refunds: return R({"status": 0, "msg": "token already used or request pending"})
             self.refunds[data["var2"]] = data; return R({"status": 1, "request_id": "77", "error_code": 102})
@@ -47,7 +47,9 @@ class Net:
         assert headers["Authorization"] == "O-Bearer tok"
         if "/refund/" in url:
             j = self.refunds.get(url.split("/")[-2]); return R({"refundId": "PR1", "originalMerchantOrderId": j["originalMerchantOrderId"], "amount": j["amount"], "state": "COMPLETED"}) if j else R({}, 404)
-        p = self.paid.get(url.split("/order/")[1].split("/")[0]); return R({"state": "COMPLETED", "amount": str(p)}) if p else R({"code": "INVALID_MERCHANT_ORDER_ID"}, 400)
+        oid = url.split("/order/")[1].split("/")[0]; p = self.paid.get(oid)
+        if oid in self.declined: return R({"state": "FAILED", "amount": "4900"})
+        return R({"state": "COMPLETED", "amount": str(p)}) if p else R({"code": "INVALID_MERCHANT_ORDER_ID"}, 400)
 
 @pytest.fixture()
 def net(client, admin, monkeypatch):
@@ -152,3 +154,12 @@ def test_connection_check_and_admin_page(client, admin, net, p):
     assert client.post(f"/admin/integrations/{p}/test", headers=admin).json()["ok"]
     net.down = True; phonepe._tok.clear(); assert not client.post(f"/admin/integrations/{p}/test", headers=admin).json()["ok"]
     text = client.get("/admin/integrations", headers=admin).text; assert not any(s in text for s in ("csec", "pass1", "0123456789abcdef"))
+
+@pytest.mark.parametrize("p", list(KEYS))
+def test_a_declined_payment_never_pays(client, net, p):
+    oid, _ = order(p); net.declined.add(oid); event(client, p, oid); assert status(oid) != "paid"
+
+@pytest.mark.parametrize("p", list(KEYS))
+def test_a_full_refund_then_nothing_is_left(net, p):
+    m, cfg = MODS[p], KEYS[p]; a = dict(link_id="ord_f", refund_id="rfd_" + "f" * 24); net.paid["ord_f"] = 4900
+    m.refund(cfg, amount=4900, **a); f = m.find_refund(cfg, **a); assert f["amount"] == 4900 and f["status"] == "processed"
