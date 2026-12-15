@@ -322,3 +322,4 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;cursor:point
 input[type=file]:disabled::file-selector-button{opacity:.55;cursor:not-allowed}
 @media (max-width:760px){.side{max-height:calc(100dvh - 56px);overflow-y:auto}:root[data-skyline="glass"] .side{background:#1B1E36}}   /* phones: the open menu scrolls and is solid, so the page doesn't show through */
 @media (max-width:560px){.top>.modepick{display:none}}
+meter::-webkit-meter-optimum-value{background:var(--brand)}meter::-moz-meter-bar{background:var(--brand)}

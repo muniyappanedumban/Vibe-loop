@@ -27,7 +27,8 @@ export function MediaPlayerCard() {
     {q.error ? <p className="muted">{q.error}</p> : !now || !was ? <p className="muted">Loading…</p> : <>
       <table className="tbl"><tbody>
         <tr><td><label htmlFor="mp-h">Highest picture for videos on LoopVib</label></td><td><select id="mp-h" value={now.maxHeight} disabled={busy} onChange={e => setNow({ ...now, maxHeight: Number(e.target.value) })}>{HEIGHTS.map(h => <option key={h} value={h}>{h}{h >= 720 ? ' HD' : ''}</option>)}</select></td></tr>
-        <tr><td><label htmlFor="mp-d">Days a phone remembers where a video was left</label></td><td><input id="mp-d" type="number" min={1} max={365} value={Number.isNaN(now.resumeDays) ? '' : now.resumeDays} disabled={busy} onChange={e => setNow({ ...now, resumeDays: e.target.value === '' ? NaN : Number(e.target.value) })} /></td></tr></tbody></table>
+        <tr><td><label htmlFor="mp-d">Days a phone remembers where a video was left</label></td><td><input id="mp-d" type="number" min={1} max={365} value={Number.isNaN(now.resumeDays) ? '' : now.resumeDays} disabled={busy} onChange={e => setNow({ ...now, resumeDays: e.target.value === '' ? NaN : Number(e.target.value) })} /></td></tr>
+        <tr><td><label htmlFor="mp-s">Videos: seconds before the buttons go</label></td><td><input id="mp-s" type="number" min={1} max={10} value={Number.isNaN(now.hideSec) ? '' : now.hideSec ?? 2} disabled={busy} onChange={e => setNow({ ...now, hideSec: e.target.value === '' ? NaN : Number(e.target.value) })} /></td></tr></tbody></table>
       {bad ? <p role="alert">{bad}</p> : null}
       <div className="row" style={{ gap: 8, marginTop: 12 }}>
         <button className="btn" disabled={busy || !diff.length || !!bad} onClick={() => save(`Change ${diff.join(', ')}.`, reason => api('/admin/player/limits', { method: 'PUT', body: { limits: now, was, reason } }), q.reload)}>{busy ? 'Saving…' : 'Review and save'}</button>

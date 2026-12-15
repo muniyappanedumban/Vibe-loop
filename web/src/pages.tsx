@@ -46,6 +46,7 @@ import { AlertLogo, CopyButton, Empty, Field, FormError, Gate, Loading, Stat, St
 import { BRAND_STOP, GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go, useRoute } from './router';
+import { ReachPanel, VersionsCard } from './adTools';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
 import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNote, inRange, linePath, mayHaveRun, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
 import { refundSteps } from './refundSteps';
@@ -211,7 +212,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   return (
     <section data-mscreen="Dashboard" className="page">
-      <div className="page__head"><h1>{adv.businessName}</h1>{mayOpen(adv.can, '/campaigns/new') && <div className="row"><Open part="easy"><button className="btn" onClick={() => go('/easy')}>Easy ad</button></Open><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>}</div>
+      <div className="page__head"><h1>{adv.businessName}</h1>{mayOpen(adv.can, '/campaigns/new') && <div className="row"><Open part="offer"><button className="btn" onClick={() => go('/offer')}>Make an offer</button></Open><Open part="festival"><button className="btn" onClick={() => go('/festivals')}>Festival planner</button></Open><Open part="easy"><button className="btn" onClick={() => go('/easy')}>Easy ad</button></Open><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>}</div>
       {adv.status !== 'verified' && <div className="notice">Your business is <b>{adv.status}</b>. You can draft campaigns now; adding funds and submitting wait for staff verification.</div>}
       <Gate q={q}>{cs => {
         const live = cs.filter(c => c.status === 'active' || c.status === 'approved');
@@ -588,6 +589,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           </div>
           <HolidayNote start={d.start} end={d.end} />
           <QuotePanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null, extraToTargeting(d.extra))} />
+          <ReachPanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null, extraToTargeting(d.extra))} />
         </>}
         {step === 3 && <div>
           <h2>Review</h2>
@@ -667,6 +669,7 @@ export function CampaignDetail({ id }: { id: string }) {
         {c.status === 'archived' && <div className="notice">Archived: hidden from your campaign list, kept for reports and invoices.</div>}
         <BudgetChange c={c} done={q.reload} />
         <WhatWorked id={c.id} />
+        {['approved', 'active', 'paused'].includes(c.status) ? <VersionsCard id={c.id} /> : null}
         <GoalResult id={id} /><EarnedStat id={id} />
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}

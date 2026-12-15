@@ -31,6 +31,8 @@ import { LocationPicker } from '../components/LocationPicker';
 import { PaySheet, PayOrder } from '../components/PaySheet';
 import { countWord } from '../lib/glowGaps';
 import { CompanyRow } from './CompanyPanel';
+import { reachBody } from '../lib/adTools';
+import { BizToolsCard, ReachCard, VersionsCard } from '../ads/bizTools';
 import { AdRun, AdStateTag, AdWho, EasyAd, useAdOptions, whoLine } from '../ads/shopAd';
 import { anyWho, NO_WHO, whoBody, whoProblem, type AdOptions } from '../lib/shopAd';
 
@@ -85,6 +87,7 @@ export function Business({ navigation }: any) {
       <Header title={$t("app.screens.Business.ads_manager", "Ads Manager")} sub={a?.businessName ?? 'Your business'} />
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
       <CompanyRow navigation={navigation} />
+      <BizToolsCard navigation={navigation} />
       {rjiAds ? <Card style={{ marginBottom: S.md }}><Row icon="spark" title={$t("app.screens.Business.rji_suggests", "RAJI suggests an audience, budget and ad text")} sub={$t("app.screens.Business.rji_suggests_sub", "A draft for you to check; nothing is sent or spent")} onPress={() => navigation.navigate('RjiAds')} /></Card> : null}
       {acc.err ? <LoadError msg={acc.err.msg} onRetry={acc.reload} /> : !a ? <SkeletonCard media={false} /> : (<>
         <Card>
@@ -132,7 +135,7 @@ const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech'
 export function BusinessCampaignNew(p: any) {
   const o = useAdOptions(), [full, setFull] = useState(false); const pre = !!(p.route?.params?.postId || p.route?.params?.kind);
   if (full || pre || o === null) return <CampaignForm {...p} o={o} />;
-  return o === undefined ? <Screen><Header title={$t("app.screens.Business.new_campaign", "New campaign")} /><SkeletonCard media={false} /></Screen> : o.on.easy ? <EasyAd o={o} navigation={p.navigation} full={() => setFull(true)} /> : <CampaignForm {...p} o={o} />;
+  return o === undefined ? <Screen><Header title={$t("app.screens.Business.new_campaign", "New campaign")} /><SkeletonCard media={false} /></Screen> : o.on.easy ? <EasyAd o={o} navigation={p.navigation} start={p.route?.params?.easy} full={() => setFull(true)} /> : <CampaignForm {...p} o={o} />;
 }
 function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o?: AdOptions | null }) {
   const { toast, show } = useToast(); const [step, setStep] = useState(0); const [busy, setBusy] = useState(false);
@@ -237,6 +240,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
         <Text style={[T.tiny, { marginBottom: 8 }]}>{$t("app.screens.Business.run_for", "RUN FOR")}</Text>
         <Segmented options={[{ key: '3', label: '3 days' }, { key: '7', label: '7 days' }, { key: '14', label: '14 days' }, { key: '30', label: '30 days' }]} value={String(days) as any} onChange={(v: any) => setDays(Number(v))} />
         <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Business.starts_after_approval_billed_per_1_000_i", "Starts after approval · billed per 1,000 impressions from your ad wallet.")}</Text>
+        <ReachCard body={reachBody(Number(budget) * 100, days, { interests, adultsOnly, ...where, ...narrow }, places, daily ? Number(daily) * 100 : null)} />
       </>) : step === 4 ? (<>
         {looks.length ? <LookPick open={looks} look={picked} onLook={setLook} problem={lookNo} /> : null}
         <Field label={$t("app.screens.Business.headline", "Headline")} value={title} onChangeText={setTitle} maxLength={80} />
@@ -330,6 +334,7 @@ export function BusinessCampaign({ route }: any) {
           <Text style={[T.small, { marginTop: 8 }]}>{c.metricsNote}</Text>
         </Card>
         {id ? <CampaignLevels id={id} budget={c.budget} ended={['cancelled', 'completed'].includes(c.status)} /> : null}
+        {id && ['approved', 'active', 'paused'].includes(c.status) ? <VersionsCard id={id} /> : null}
         {toSend ? <BillCard b={bill} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
           {toSend ? <Btn small title={$t("app.screens.Business.submit_for_review", "Submit for review")} icon="send" disabled={busy || !bill.ready} onPress={() => act('submit')} /> : null}

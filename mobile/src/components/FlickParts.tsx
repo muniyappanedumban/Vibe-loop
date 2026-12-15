@@ -18,7 +18,7 @@ import { useFlickRate } from './FlickMore';
 import { nextChipRate, playRate, rateLabel } from '../lib/flickRate';
 const STEP = 5;
 
-export function FlickParts({ player, uri, baseSpeed, trimmed, onTap, plain, chipStyle }: { chipStyle?: any; player: any; uri: string; baseSpeed: number; trimmed: boolean; onTap: () => void; /** simple mode: a double tap likes, so it can't also jump 5 s */ plain?: boolean }) {
+export function FlickParts({ player, uri, baseSpeed, trimmed, onTap, plain, chipStyle, clean }: { chipStyle?: any; player: any; uri: string; baseSpeed: number; trimmed: boolean; onTap: () => void; /** simple mode: a double tap likes, so it can't also jump 5 s */ plain?: boolean; clean?: boolean }) {
   const seekOn = useSwitch('flicksSeekTap') && !plain, speedOn = useSwitch('flicksSpeedChip'), bufOn = useSwitch('flicksBuffering'), againOn = useSwitch('flicksWatchAgain') && !trimmed;
   const [picked, setPicked] = useState<number | null>(null); const [loading, setLoading] = useState(false); const [ended, setEnded] = useState(false);   // the viewer's pick for this Flick (null = the post's own speed)
   const [seek, setSeek] = useState<{ side: 'back' | 'fwd'; n: number }>({ side: 'fwd', n: 0 });
@@ -46,7 +46,7 @@ export function FlickParts({ player, uri, baseSpeed, trimmed, onTap, plain, chip
         <Pressable onPress={() => tap('fwd')} style={[s.zone, { right: 0 }]} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickParts.fwd_5", "Double-tap to go forward 5 seconds")} />
         {seek.n ? <View pointerEvents="none" style={[s.seekLbl, seek.side === 'fwd' ? { right: 30 } : { left: 30 }]}><Mo motionKey="glow.r72_flicks_video_double_tap_seek_ripple" now trigger={seek.n} key={seek.n}><Text style={s.seekT}>{seek.side === 'fwd' ? '+5s' : '-5s'}</Text></Mo></View> : null}
       </> : null}
-      {speedOn && !(plain && sheetOn) ? <Pressable onPress={() => setPicked(nextChipRate(effective))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickParts.speed", "Playback speed {n}x. Tap to change").replace('{n}', rateLabel(effective))} style={[s.chip, chipStyle]}>
+      {speedOn && !clean && !(plain && sheetOn) ? <Pressable onPress={() => setPicked(nextChipRate(effective))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.components.FlickParts.speed", "Playback speed {n}x. Tap to change").replace('{n}', rateLabel(effective))} style={[s.chip, chipStyle]}>
         <Mo motionKey="glow.r72_flicks_video_speed_chip_cycle" trigger={effective}><Text style={s.chipT}>{rateLabel(effective)}</Text></Mo></Pressable> : null}
       {bufOn && loading ? <View pointerEvents="none" style={s.center}><Mo motionKey="glow.r72_flicks_video_buffering_ring_soft"><ActivityIndicator size="large" color="rgba(255,255,255,0.85)" accessibilityLabel={$t("app.components.FlickParts.loading", "Loading video")} /></Mo></View> : null}
       {againOn && ended ? <View style={s.center}><Mo motionKey="glow.r72_flicks_video_watch_again_loop_arrow"><Pressable onPress={again} accessibilityRole="button" style={s.again}><Text style={s.chipT}>{$t("app.components.FlickParts.watch_again", "Watch again")}</Text></Pressable></Mo></View> : null}

@@ -57,6 +57,7 @@ import { InAppHost } from './src/components/InAppHost';
 import { LiveShareHost } from './src/chat/LiveLocation';   // live location in a chat (liveLocation OFF): the bar while one shares
 import { PromoSlot } from './src/components/PromoSlot';
 import { PromoInterstitial } from './src/components/PromoInterstitial';
+import { useVideoBars } from './src/lib/videoBars';
 import { useRoute, setNavigator } from './src/lib/guard';
 import { ChatBubble } from './src/components/ModuleSwitch';
 import Onboarding from './src/screens/Onboarding';
@@ -280,13 +281,14 @@ function SocialTabs() {
   const listed = navItems(cfg, 'social').filter(i => SOCIAL_TABS[i.key]).map(i => ({ key: i.key }));      // the bar's routes first; the listed ones (e.g. Explore) stay reachable
   const items = simple ? [...SIMPLE_GLOW.filter(t => SOCIAL_TABS[t.route]).map(t => ({ key: t.route })), ...listed].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i)
     : appLayoutOnGlow ? [...GLOW_TABS.filter(t => t.space === 'social' && SOCIAL_TABS[t.route]).map(t => ({ key: t.route })), ...listed].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i) : listed;
+  const onlyVideo = useVideoBars(x => x.hidden) && !desk;   // Videos without its buttons (videosClean, OFF)
   return (
     <View style={{ flex: 1 }}>
-      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (desk ? <SimpleGlowBar {...p} rail /> : simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: desk ? { backgroundColor: C.bg, width: '100%', maxWidth: 760, alignSelf: 'center' } : { backgroundColor: C.bg } } as any}>
+      <SocialTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items, 'social')} screenListeners={({ route }) => ({ focus: () => rememberTab('social', route.name) })} tabBar={p => (onlyVideo ? null : desk ? <SimpleGlowBar {...p} rail /> : simple ? <SimpleGlowBar {...p} /> : appLayoutOnGlow ? <GlowBar {...p} /> : <TabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), headerShown: false, animation: !moTab ? 'none' : 'shift', sceneStyle: desk ? { backgroundColor: C.bg, width: '100%', maxWidth: 760, alignSelf: 'center' } : { backgroundColor: C.bg } } as any}>
         {items.map(i => <SocialTab.Screen key={i.key} name={i.key} component={SOCIAL_TABS[i.key]} />)}
       </SocialTab.Navigator>
       <BottomPromo />
-      {cfg.modules.chat !== false && cfg.features.chatBubble !== false && !simple ? <ChatBubble start={deepTab(items, 'social')} /> : null}
+      {!onlyVideo && cfg.modules.chat !== false && cfg.features.chatBubble !== false && !simple ? <ChatBubble start={deepTab(items, 'social')} /> : null}
     </View>
   );
 }

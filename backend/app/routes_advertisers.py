@@ -37,6 +37,8 @@ router = APIRouter()
 router.include_router(ZN.router)
 from . import shop_ads as SHOP  # noqa: E402  small-shop ads (owner 14 Dec): easy ad, hold, run again
 router.include_router(SHOP.router)      # before /business/campaigns/{cid}/{action}
+from . import ad_tools as TOOLS  # noqa: E402  festival plans, reach estimate, two versions (owner 16 Dec)
+router.include_router(TOOLS.router)
 from . import ad_people as PPL  # noqa: E402  small-shop ads: age, gender, device, language, small areas
 router.include_router(PPL.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
@@ -77,7 +79,7 @@ def never_gambling(c) -> None:
 POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000, "maxBudgetRs": 0, "minDays": 0,      # 0 = no limit
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
                    "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False},
-                   "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000, "looksFor": {}},      # shop_ads.DEFAULTS
+                   "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000, "looksFor": {}, "versionViews": 1000, "versionDays": 14},      # shop_ads.DEFAULTS
                    "slots": [{"id": i, "name": n, "from": f, "to": t, "on": True, "bps": 10000} for i, n, f, t in      # shop_ads: four times at the normal price (owner 14 Dec); nothing shows while adsSlots is OFF
                              (("morning", "Morning", "06:00", "11:00"), ("noon", "Noon", "11:00", "16:00"), ("evening", "Evening", "16:00", "22:00"), ("night", "Night", "22:00", "06:00"))],
                    "kycFreeMonthly": {"IN": 1_000_000}}      # owner 12 Dec: up to ₹10,000 a month without KYC, per region (ad_limits)
@@ -939,7 +941,7 @@ def get_bid(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 # ================= staff =================
 @router.get("/admin/ads/policy")
-def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**policy(db), "goalsOff": _goals_off(db)}
+def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**(p := policy(db)), "shop": SHOP.settings(p), "goalsOff": _goals_off(db)}      # settings saved before a limit existed still carry it
 
 
 @router.get("/admin/ads/fee-places-check")

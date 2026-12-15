@@ -9,6 +9,8 @@ import { clampKm } from './placeTargets';
 import type { Quote } from './quote';
 import { shownRange } from './quote';
 import { go } from './router';
+import { ReachPanel, takeOffer } from './adTools';
+import { easyReach } from './adToolsModel';
 import { easyBody, heldFor, holdMode, fromRaji, shows, span, DEVICES, type Area, type People, type RajiForm, type Times, type AdState, type Easy, type Options, type Part } from './shopModel';
 import { Field, FormError, Loading, useAction, useLoad } from './ui';
 
@@ -77,12 +79,13 @@ export function EasyAd({ adv }: { adv: Advertiser }) {
 }
 
 function EasyForm({ adv, o }: { adv: Advertiser; o: Options }) {
-  const circles = o.radius.enabled; const [d, setD] = useState<Easy>({ ...BLANK, how: circles ? 'circle' : 'pins', budget: String(o.minBudget / 100) });
-  const [made, setMade] = useState<{ campaign: Campaign; quote: Quote } | null>(null); const [seen, setSeen] = useState(''); const a = useAction(); const up = useAction();
+  const circles = o.radius.enabled; const [from] = useState(takeOffer); const [d, setD] = useState<Easy>({ ...BLANK, ...(from ? { line: from.line, photo: from.photo } : {}), how: circles ? 'circle' : 'pins', budget: String(o.minBudget / 100) });
+  const [made, setMade] = useState<{ campaign: Campaign; quote: Quote } | null>(null); const [seen, setSeen] = useState(from?.seen ?? ''); const a = useAction(); const up = useAction();
   const set = <K extends keyof Easy>(k: K, v: Easy[K]) => setD(p => ({ ...p, [k]: v }));
   const brands = useLoad(() => adv.needsBrand ? api<{ id: string; name: string; status: string }[]>('/business/brands').then(r => r.filter(b => b.status === 'active')) : Promise.resolve([]), []);
   const pick = (f?: File) => { if (f) void up.run(async () => { const u = await uploadMedia(f); if (u.kind !== 'image') throw new Error('Choose a photo'); setSeen(await readAsDataUrl(f)); set('photo', u.url); }); };
   const save = () => a.run(async () => { const b = easyBody(d, o, adv.needsBrand === true); if ('problem' in b) throw new Error(b.problem); setMade(await api('/business/ads/easy', { method: 'POST', body: b.body })); scrollTo(0, 0); });
+  const b = easyBody(d, o, adv.needsBrand === true), ready = easyReach('body' in b ? b.body : null);
   if (made) return <Ready adv={adv} made={made} photo={d.photo ? seen : null} />;
   return (
     <section className="page narrow" data-mscreen="EasyAd">
@@ -107,6 +110,7 @@ function EasyForm({ adv, o }: { adv: Advertiser; o: Options }) {
           <div className="grid2"><Field label="Total budget (₹)" hint={`From ${rupees(o.minBudget)}`}><input inputMode="decimal" value={d.budget} onChange={e => set('budget', e.target.value)} /></Field>
             <Field label="Days"><input type="number" min={1} max={90} value={d.days} onChange={e => set('days', e.target.value)} /></Field></div>
           <p className="muted small">{shows(o, 'slotPrices') && d.slots?.length ? 'The price for 1,000 times shown is beside the time you chose.' : `${rupees(o.cpm)} for 1,000 times shown.`} You pay only for what is shown.</p></div>
+        <ReachPanel body={ready} />
         <FormError err={a.err} />
         <button className="btn btn--primary" disabled={a.busy || up.busy}>{a.busy ? 'Saving…' : 'See the price'}</button>
         <p className="muted small">Nothing is charged now.</p>

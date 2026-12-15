@@ -15,8 +15,8 @@ const K = 'app.components.VideoControls.'; const HIDE_MS = 4000;
 export const slideTo = (from: number, dy: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, from + dy / 400));
 
 /** Tap: show or hide the buttons. Two taps on a side: 10 seconds. A slide on a side changes the picture or the volume; the middle stays free for "swipe down to close". */
-export function Touch({ locked = false, inline = false, onTap, onSkip, onShade, shade, onVol, vol }: { locked?: boolean; /** on a page that scrolls: no slides, the page keeps them */ inline?: boolean; onTap: () => void; onSkip: (by: number) => void; onShade: (v: number) => void; shade: number; onVol: (v: number) => void; vol: number }) {
-  const w = useRef(1), last = useRef({ at: 0, side: 0 }), wait = useRef<any>(null), from = useRef({ shade: 0, vol: 1, side: 0 }); const L = useRef<any>(null); L.current = { locked, inline, onTap, onSkip, onShade, shade, onVol, vol };
+export function Touch({ locked = false, inline = false, onMid, onTap, onSkip, onShade, shade, onVol, vol }: { locked?: boolean; /** on a page that scrolls: no slides, the page keeps them */ inline?: boolean; /** two taps in the middle */ onMid?: () => void; onTap: () => void; onSkip: (by: number) => void; onShade: (v: number) => void; shade: number; onVol: (v: number) => void; vol: number }) {
+  const w = useRef(1), last = useRef({ at: 0, side: 0 }), wait = useRef<any>(null), from = useRef({ shade: 0, vol: 1, side: 0 }); const L = useRef<any>(null); L.current = { locked, inline, onMid, onTap, onSkip, onShade, shade, onVol, vol };
   useEffect(() => () => clearTimeout(wait.current), []);
   const sideOf = (x: number) => { const r = x / w.current; return r < 0.35 ? -1 : r > 0.65 ? 1 : 0; };
   const pan = useRef(PanResponder.create({
@@ -26,7 +26,8 @@ export function Touch({ locked = false, inline = false, onTap, onSkip, onShade, 
     onPanResponderRelease: (_, g) => {
       if (Math.abs(g.dy) > 12 || Math.abs(g.dx) > 12) return; const side = from.current.side, now = Date.now();
       if (!L.current.locked && side && last.current.side === side && now - last.current.at < 300) { clearTimeout(wait.current); last.current.at = now; L.current.onSkip(side * 10); return; }
-      last.current = { at: now, side }; clearTimeout(wait.current); wait.current = setTimeout(() => L.current.onTap(), side ? 300 : 0);
+      if (!L.current.locked && !side && L.current.onMid && last.current.side === 0 && now - last.current.at < 300) { clearTimeout(wait.current); last.current.at = 0; L.current.onMid(); return; }
+      last.current = { at: now, side }; clearTimeout(wait.current); wait.current = setTimeout(() => L.current.onTap(), side || L.current.onMid ? 300 : 0);
     },
   })).current;
   return <View {...pan.panHandlers} onLayout={e => { w.current = e.nativeEvent.layout.width || 1; }} style={StyleSheet.absoluteFill} accessible accessibilityRole="button" accessibilityLabel={$t(K + 'buttons', 'Show or hide the buttons')} onAccessibilityTap={onTap} />;

@@ -64,7 +64,13 @@
           "locationWhenInUsePermission": "LoopVib uses your location only in features you choose, such as tagging or sending a place, finding things nearby or sharing where you are with friends."
         }
       ],
-      "expo-video",
+      [
+        "expo-video",
+        {
+          "supportsBackgroundPlayback": true,
+          "supportsPictureInPicture": true
+        }
+      ],
       [
         "expo-local-authentication",
         {
