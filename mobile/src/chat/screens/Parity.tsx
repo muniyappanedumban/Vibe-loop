@@ -1,3 +1,5 @@
+import { PlayOnce } from '../PaperAndMore';
+import { StoryComments } from '../../components/StoryMore';
 import { CallStat, newStat, noteJoin, noteRow, statBody } from '../callStats';
 import { EmptyArt } from '../../components/EmptyArt';
 import { useKeyboardLift } from '../../lib/useKeyboardLift';
@@ -530,7 +532,9 @@ function SnapViewScreen({ navigation, route }: any) {
   const moClose = useMotion('hush.r72_hush_media_private_view_once_closed_fade'); const fade = useRef(new Animated.Value(1)).current; const closing = useRef(false);
   const close = () => { if (closing.current) return; closing.current = true; if (moClose) Animated.timing(fade, { toValue: 0, duration: DUR.quick, useNativeDriver: true }).start(() => navigation.goBack()); else navigation.goBack(); };   // the view is over: it fades instead of cutting
   useEffect(() => { if (!ready) return; const t = setInterval(() => setLeft(x => { if (x <= 1) { clearInterval(t); close(); } return x - 1; }), 1000); return () => clearInterval(t); }, [ready]);
-  const full = url?.startsWith('/') ? base + url : url; const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
+  const full = url?.startsWith('/') ? base + url : url;
+  const audio = kind === 'audio'; const me = useSession(s => s.accounts.find(a => a.id === s.activeId)?.handle); const mark = useConfig(s => (s.cfg.features as any).viewOnceMark === true);
+  if (audio && full) return <PlayOnce uri={full} sec={route?.params?.sec} onClose={() => navigation.goBack()} />;
   return (
     <Animated.View style={{ flex: 1, opacity: fade }}><Pressable {...HOLDS} onAccessibilityEscape={close} style={{ flex: 1, backgroundColor: '#000' }} onPress={close} onLongPress={() => msgId && call('POST', `/messages/${msgId}/screenshot`).catch(() => {})}>
       {!full ? <Text style={{ color: '#fff', margin: 60 }}>{lexText('This Quick Look is no longer available')}</Text>
@@ -576,15 +580,17 @@ export function SparkExtras({ id, to, mine, bottom, glow, onSent, onTyping }: { 
   const rich = useFeature('blinkRichReplies');  // vlq #372
   const on = useFeature('storyViewers'); const [viewers, setViewers] = useState<any[] | null>(null); const [open, setOpen] = useState(false); const [txt, setTxt] = useState('');
   useEffect(() => { if (on && online() && !mine) call('POST', `/sparks/${id}/view`).catch(() => {}); if (on && mine && online()) call<any[]>('GET', `/sparks/${id}/viewers`).then(setViewers).catch(() => setViewers([])); }, [id]);
-  if (!on || !online()) return <View style={{ position: 'absolute', left: 16, right: 16, bottom }}><BlinkActions id={id} mine={mine} /></View>;   // Save / Repost don't need viewers on
+  if (!on || !online()) return <View style={{ position: 'absolute', left: 16, right: 16, bottom }}><StoryComments id={id} onBusy={onTyping} /><BlinkActions id={id} mine={mine} /></View>;   // Save / Repost don't need viewers on
   if (mine) return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
+      <StoryComments id={id} onBusy={onTyping} />
       <BlinkActions id={id} mine />
       <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} accessibilityLabel={$t("app.chat.screens.Parity.seen_by", "Seen by")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.Parity.seen_by", "Seen by")} {viewers?.length ?? 0}</Text></Pressable>
       {open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
     </View>);
   return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom: lift ? lift + 10 : bottom }}>
+      <StoryComments id={id} onBusy={onTyping} />
       <BlinkActions id={id} mine={false} />
       {rich ? <BlinkReplyBar id={id} to={to} glow={glow} text={txt} onBusy={b => onTyping?.(b)} onSent={m => { setTxt(''); onSent?.(m); }} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>

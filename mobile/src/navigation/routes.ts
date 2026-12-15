@@ -102,6 +102,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'EditProfile', folder: '15b-edit-profile-two-faces' },
   { name: 'Comments', folder: '20b-comments', query: 'id=p1' },
   { name: 'LoveTrail', folder: '15c-love-trail' },
+  { name: 'YourActivity', folder: '15c2-your-activity' },
   { name: 'TravelList', folder: '15f-travel-list' },
   { name: 'TravelSettings', folder: '15g-travel-settings' },
   { name: 'Trips', folder: '15h-trips' },

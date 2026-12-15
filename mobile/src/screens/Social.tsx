@@ -1,3 +1,4 @@
+import { AddYoursCard } from '../components/StoryMore';
 import { inkOn as readable } from '../lib/contrast';
 import { WatchSound } from '../components/SoundControls';
 import { useInboxUnread } from '../chat/useInboxUnread';
@@ -771,6 +772,7 @@ function SparksScreen({ navigation, start }: any) {
               </Pressable>); })}
           </Ev>
         ) : null}
+        <AddYoursCard spark={sp} />
         <BlinkStickers sparkId={sp.id} mine={sp.by === 'me'} />
       </View>
       <Ev motionKey="glow.quick_reactions" kind="rise" style={[s.sparkReact, { bottom: ins.bottom + 20 }]}>

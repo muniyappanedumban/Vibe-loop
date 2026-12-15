@@ -7,14 +7,16 @@ import * as ImagePicker from 'expo-image-picker';
 import { currentUploadMax, UploadFile, uploadMedia } from './uploads';
 import { limit, useConfig, t as $t } from './config';
 import { Platform } from 'react-native';
-import { File } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import { requireOptionalNativeModule } from 'expo';
 import { smaller, type Shrinker } from './smallPhoto';
 import { opening } from './ownWindow';
 import { offInSettings } from './permission';
 import { originalQuality, pickerQuality } from './uploadQuality';
+import { filmAt } from './movingPhoto';
+import { call } from './api';
 
-export type PickedMedia = UploadFile & { kind: 'image' | 'video'; durationSec?: number; width?: number; height?: number };
+export type PickedMedia = UploadFile & { kind: 'image' | 'video'; durationSec?: number; width?: number; height?: number; /** the short film the phone kept with this photo (movingPhotos) */ film?: string; moving?: 'on' | 'sound' };
 export type PickOpts = {
   /** camera only: open the front camera (a selfie, L1284) */
   front?: boolean;
@@ -54,11 +56,30 @@ export async function pickMany(source: 'gallery' | 'camera', o: PickOpts = {}): 
   const crop = !!o.aspect && max === 1 && allow === 'images';
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes, quality: 0.85, ...(o.original ? originalQuality() : pickerQuality()), preferredAssetRepresentationMode: ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible, videoMaxDuration: maxVid, allowsMultipleSelection: max > 1, selectionLimit: max > 1 ? max : undefined, orderedSelection: max > 1, allowsEditing: crop, aspect: crop ? o.aspect : undefined };   // an iPhone keeps photos as HEIC, which nobody else can open: it hands over a JPEG
   const tool: Shrinker | null = Platform.OS === 'android' && (useConfig.getState().cfg.features as any)?.photoShrink === true && (opts.quality ?? 1) < 1 ? requireOptionalNativeModule('VlPhoto') : null; const q = opts.quality ?? 1; if (tool) opts.quality = 1;   // 1 = the picker only copies the file
+  const films = source === 'gallery' && allow !== 'videos' && Platform.OS !== 'web' && (useConfig.getState().cfg.features as any)?.movingPhotos === true;   // the phone keeps the film behind the photo: only an untouched copy still has it
+  if (films) { if (Platform.OS === 'ios') opts.mediaTypes = [...mediaTypes, 'livePhotos']; else opts.quality = 1; }
   opening(); const r = source === 'camera' ? await ImagePicker.launchCameraAsync(o.front ? { ...opts, cameraType: ImagePicker.CameraType.front } : opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (r.canceled || !r.assets?.length) return [];
-  const got = r.assets.slice(0, max);
+  const got = r.assets.slice(0, max); const film = films && got.length === 1 && !crop ? await filmOf(got[0]) : undefined;
   const ready = tool ? await smaller(got, tool, q, $t('app.lib.media.photo_not_opened', 'This photo is too big or damaged, so it can’t be opened on this phone. Try a smaller one.'), u => { try { new File(u).delete(); } catch {} }) : got;
-  return ready.map(a => toPicked(a, maxVid, maxBytes));
+  return ready.map(a => ({ ...toPicked(a, maxVid, maxBytes), ...(film ? { film } : {}) }));
+}
+
+/** The film of one picked photo as a file of its own, or undefined: an iPhone hands it over, an Android phone keeps it at the end of the photo. */
+async function filmOf(a: ImagePicker.ImagePickerAsset): Promise<string | undefined> {
+  if (a.type === 'video') return undefined;
+  if (a.pairedVideoAsset?.uri) return a.pairedVideoAsset.uri;
+  if (Platform.OS !== 'android' || (a.fileSize ?? 0) > 40_000_000) return undefined;
+  try { const b = await new File(a.uri).bytes(); const at = filmAt(b); if (at < 0) return undefined;
+    const f = new File(Paths.cache, `moving-${Date.now()}.mp4`); f.create(); f.write(b.slice(at)); return f.uri;
+  } catch { return undefined; }      // the photo still goes, without its film
+}
+
+/** Uploads a picked photo or video; a photo whose film was chosen goes as a moving photo. */
+export async function uploadPicked(f: PickedMedia, onProgress?: (p: number) => void): Promise<{ url: string; kind?: string; mime?: string }> {
+  const ph = await uploadMedia(f.uri, f.mime, f.name, onProgress); if (!f.film || !f.moving) return ph;
+  const mov = /\.mov$/i.test(f.film); const fi = await uploadMedia(f.film, mov ? 'video/quicktime' : 'video/mp4', mov ? 'film.mov' : 'film.mp4');
+  return call('POST', '/media/moving', { photo: ph.url, film: fi.url, sound: f.moving === 'sound' });
 }
 
 /** Single pick (kept for existing callers). Null when cancelled. */
@@ -108,7 +129,7 @@ export type TrayItem = { id: string; file: PickedMedia; status: 'ready' | 'uploa
 export function useMediaTray(max = 10) {
   const [snap, setSnap] = useState<TraySnapshot>({ items: [], locked: false }); const maxRef = useRef(max); maxRef.current = max;
   const ref = useRef<ReturnType<typeof makeTray> | null>(null);
-  if (!ref.current) ref.current = makeTray({ upload: (f, p) => uploadMedia(f.uri, f.mime, f.name, p), changed: setSnap, max: () => maxRef.current, noEdit: NO_EDIT });
+  if (!ref.current) ref.current = makeTray({ upload: uploadPicked, changed: setSnap, max: () => maxRef.current, noEdit: NO_EDIT });
   const t = ref.current; const { items, locked } = snap;
   /** Per-item edits for the API (null where unedited); null when nothing is edited at all. */
   const apiEdits = (): (ApiEdit | null)[] | null => { const l = t.items.map(x => toApiEdit(x.edit, x.file.width, x.file.height)); return l.some(Boolean) ? l : null; };

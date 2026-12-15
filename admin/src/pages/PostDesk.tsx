@@ -25,7 +25,7 @@ export function PostDesk() {
       setItems(xs => (xs ?? []).filter(x => x.id !== id)); setOpen(null); setReason(''); setMsg('Taken down. The author has been told.');
     } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); }
   };
-  return <Card title="Post desk">
+  return <><Card title="Post desk">
     <p className="note">Recent public Glow posts that are still up. Taking one down is the same takedown a report uses, and the author is told. Nothing is deleted.</p>
     <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
       <input aria-label="Search words" placeholder="Words in the post" value={q} maxLength={60} onChange={e => setQ(e.target.value)} />
@@ -43,5 +43,23 @@ export function PostDesk() {
           <button className="btn sm ghost" disabled={busy} onClick={() => { setOpen(null); setReason(''); }}>Cancel</button></span>
           : <button className="btn sm ghost" disabled={busy} onClick={() => { setOpen(p.id); setReason(''); }}>Take down…</button>}</td></tr>)}
     </tbody></table> : null}
+  </Card><PromptsCard /></>;
+}
+
+/* "Add yours" (features.storyAddYours, vibeloop2): open prompts on stories everyone can see. Ending one stops new answers; what is there stays until it ends by itself.
+   GET /admin/chains · POST /admin/chains/{id}/end (moderation). */
+type Prompt = { id: string; text: string; by: string; at: number; answers: number };
+function PromptsCard() {
+  const { Card } = KIT; const [items, setItems] = useState<Prompt[] | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const load = useCallback(() => api<{ items: Prompt[] }>('/admin/chains').then(r => setItems(r.items)).catch(e => { setItems([]); setMsg(loadError(e as Error)); }), []);
+  useEffect(() => { load(); }, [load]);
+  const end = async (p: Prompt) => { setBusy(true); setMsg(''); try { await api(`/admin/chains/${encodeURIComponent(p.id)}/end`, { method: 'POST' }); setMsg('Ended. Nobody can add to it any more.'); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <Card title="Add yours prompts">
+    <p className="note">Public stories that ask others to add theirs. Ending one stops new answers; the answers already there stay until the story ends. Stories for friends only are not listed.</p>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    {items === null ? <p className="muted">Loading…</p> : !items.length && !msg ? <p className="muted">No open prompts.</p> : null}
+    {items?.length ? <table className="stack"><thead><tr><th>Prompt</th><th>By</th><th>Answers</th><th>When</th><th /></tr></thead><tbody>
+      {items.map(p => <tr key={p.id}><td data-l="Prompt">{p.text || <span className="muted">(no words)</span>}</td><td data-l="By">{p.by}</td><td data-l="Answers">{p.answers}</td><td data-l="When">{when(p.at)}</td>
+        <td><button className="btn sm ghost" disabled={busy} onClick={() => end(p)}>End it</button></td></tr>)}</tbody></table> : null}
   </Card>;
 }
