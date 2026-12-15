@@ -99,6 +99,13 @@ def _base_change_clears_config_cache(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _raji_door_starts_fresh():
+    """RAJI's model door (rji_gateway) keeps its queue, its short private cache and its rest after failures in memory: none of it may reach the next test."""
+    from app import rji_gateway
+    rji_gateway.reset()
+
+
+@pytest.fixture(autouse=True)
 def _no_expo(monkeypatch):
     """Nothing goes to Expo from any test: its URL answers here (empty tickets), and sends run inline so none outlives this stub on push.POOL.
     Any other URL goes to the real httpx.post (the outbound guard still refuses it). A test that looks at what was sent sets its own post over this one."""

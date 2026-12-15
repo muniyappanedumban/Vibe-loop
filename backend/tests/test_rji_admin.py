@@ -43,11 +43,11 @@ def test_emergency_stop_turns_raji_off_for_everyone(client, admin, riya, on):
 
 def test_models_rollback_goes_back_one_step_with_audit(client, admin, riya, on):
     assert client.post("/admin/rji/models/rollback", headers=admin, json={"reason": "nothing yet"}).status_code == 409
-    assert client.put("/admin/rji/models", headers=admin, json={"serverModel": "qwen2.5:3b-instruct"}).status_code == 200
+    assert client.put("/admin/rji/models", headers=admin, json={"serverModel": "llama3.2:3b"}).status_code == 200
     assert client.put("/admin/rji/models", headers=admin, json={"serverModel": "qwen2.5:7b"}).status_code == 200
-    h = client.get("/admin/rji/models/history", headers=admin).json()["items"]; assert h[0]["serverModel"] == "qwen2.5:3b-instruct"
+    h = client.get("/admin/rji/models/history", headers=admin).json()["items"]; assert h[0]["serverModel"] == "llama3.2:3b"
     assert client.post("/admin/rji/models/rollback", headers=admin, json={"reason": "x"}).status_code == 422
     assert client.post("/admin/rji/models/rollback", headers=riya, json={"reason": "go back now"}).status_code == 403
     r = client.post("/admin/rji/models/rollback", headers=admin, json={"reason": "7b too slow"}); assert r.status_code == 200, r.text
-    assert r.json()["serverModel"] == "qwen2.5:3b-instruct"
+    assert r.json()["serverModel"] == "llama3.2:3b"
     assert client.get("/admin/rji/models/history", headers=admin).json()["items"][0]["serverModel"] == "qwen2.5:7b"
