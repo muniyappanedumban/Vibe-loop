@@ -506,6 +506,8 @@ export function RjiAds({ navigation }: any) {
     call('POST', '/rji/ads/draft', { goal, idea: idea.trim(), budget: b, days: parseInt(days, 10) || 7 })
       .then(() => { show('Draft made in Ads Manager'); setIdea(''); setBudget(''); load(); }).catch(e => setErr(e?.message ?? 'Not made')).finally(() => setBusy(false));
   };
+  const turnOn = () => { setBusy(true);      // the person's own switch, the same one RAJI settings shows
+    call('PUT', '/rji/settings', { switches: { ads: true } }).then(() => { setErr(null); load(); }).catch(e => setErr(e?.message ?? 'Could not turn it on')).finally(() => setBusy(false)); };
   const changeBudget = (c: AdCamp) => {
     const b = parseInt(newBudget[c.id] ?? '', 10); if (!b) { setErr('Type the new budget first'); return; }
     if (confirmCid !== c.id) { setConfirmCid(c.id); return; }                                   // first tap asks, second confirms (high risk)
@@ -516,7 +518,8 @@ export function RjiAds({ navigation }: any) {
     <Header title={$t("app.screens.RjiAi.rji_ai_advertising", "RAJI Advertising")} sub={$t('app.screens.RjiAds.sub', 'RAJI drafts and reads your ads. Nothing is submitted or spent without you.')} />
     <View style={{ flexDirection: 'row', marginBottom: 8 }}><Chip label={$t('app.screens.RjiAds.manual', 'Ads Manager')} color={k.accent} onPress={() => navigation.navigate('Business')} /></View>
     {err && /is off in your RAJI settings/i.test(err) ? <Card><Text style={[T.body, { color: k.ink }]}>{err}</Text>
-      <Btn small kind="ghost" title={$t('app.screens.RjiAds.settings', 'RAJI settings')} style={{ marginTop: 8 }} onPress={() => navigation.navigate('RjiSettings')} /></Card>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn small title={$t('app.screens.RjiAds.turn_on', 'Turn it on')} disabled={busy} onPress={turnOn} />
+        <Btn small kind="ghost" title={$t('app.screens.RjiAds.settings', 'RAJI settings')} onPress={() => navigation.navigate('RjiSettings')} /></View></Card>
       : <LoadState loading={!ov && !err} err={err} />}
     {ov && !b ? <Card><Text style={[T.body, { color: k.ink }]}>{ov.message ?? 'No business account yet.'}</Text>
       <Btn small title={$t('app.screens.RjiAds.open', 'Open Ads Manager')} style={{ marginTop: 8 }} onPress={() => navigation.navigate('Business')} /></Card> : null}
