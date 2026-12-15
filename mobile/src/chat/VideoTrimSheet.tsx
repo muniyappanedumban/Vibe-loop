@@ -37,7 +37,7 @@ export function VideoTrimSheet({ video, onDone }: { video: PickedMedia | null; o
   const ins = useSafeAreaInsets(); const dur = video?.durationSec ?? 0;
   const [start, setStart] = useState(0); const [end, setEnd] = useState(dur); const [mute, setMute] = useState(false); const [cover, setCover] = useState(false);
   // words and stickers over the clip: the same hand tools as a chat photo (features.chatPhotoLayers, under chatMarkup)
-  const handOn = useFeature('chatPhotoLayers') && useFeature('chatMarkup'); const [hand, setHand] = useState<Layer[]>([]); const [hAt, setHAt] = useState(-1); const [hEdit, setHEdit] = useState(false);
+  const layersOn = useFeature('chatPhotoLayers'), markupOn = useFeature('chatMarkup'); const handOn = layersOn && markupOn; const [hand, setHand] = useState<Layer[]>([]); const [hAt, setHAt] = useState(-1); const [hEdit, setHEdit] = useState(false);
   const [bin, setBin] = useState<boolean | null>(null); const [hold, setHold] = useState(false); const win = useWindowDimensions();
   const host = useMemo(() => ({ reveal: () => {}, hold: setHold }), []); const fit = useState<{ current: (l: EdLayer) => EdLayer }>(() => ({ current: l => l }))[0];
   const box = frame(video?.width && video?.height ? video.width / video.height : 16 / 9, win.width - 2 * S.lg, 360); const hands = toLayers(hand);
@@ -70,7 +70,7 @@ export function VideoTrimSheet({ video, onDone }: { video: PickedMedia | null; o
       {handOn ? <View>
         <TouchBar list={hand} onChange={setHand} at={hAt} setAt={setHAt} onAddText={() => addHand({ kind: 'text', value: $t('app.screens.Studio.your_text', 'Your text') + HINT, color: '#FFFFFF', outline: true })} editing={hEdit} setEditing={setHEdit} locked={[]} fit={fit} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }} accessibilityLabel={$t('app.chat.MarkupSheet.stickers', 'Stickers')}>
-          {EMOJI.map(e => <Pressable key={e} onPress={() => addHand({ kind: 'emoji', value: e })} accessibilityRole="button" accessibilityLabel={$t('app.chat.MarkupSheet.add_sticker', 'Add {e}').replace('{e}', e)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: C.surface }}><Text style={{ fontSize: 24 }}>{e}</Text></Pressable>)}
+          {EMOJI.map(e => <Pressable key={e} onPress={() => addHand({ kind: 'emoji', value: e })} accessibilityRole="button" accessibilityLabel={$t('app.chat.MarkupSheet.add_sticker', 'Add {e}').replace('{e}', e)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: C.surface }}><Text style={{ fontSize: 24, color: C.ink }}>{e}</Text></Pressable>)}
         </View>
       </View> : null}
       {dur > 1 ? <View style={{ marginTop: S.md }}>
