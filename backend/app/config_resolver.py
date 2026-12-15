@@ -405,6 +405,7 @@ BASE["features"]["safetyWords"] = False  # R127: word check of public text, for 
 BASE["features"]["safetyRules"] = False  # R132 safety rules, alerts, actions (safety_rules.py); OFF until a detector and the staff screens exist
 BASE["features"]["sealedGroups"] = False  # R23: Sealed (Megolm) in GROUP chats, on top of features.sealed; OFF until the legal r.4(2) sign-off and the app half are proven
 BASE["features"]["messageInfo"] = False  # R114 port: message info (who got / read my message), OFF until an admin turns it on
+BASE["features"]["notifyLook"] = False  # owner GO 15 Dec: LoopVib logo + source label + reply/read + grouping + badge + lock-screen privacy on notifications (notify_look.py); OFF until an admin turns it on
 BASE["features"]["pushCounts"] = False  # a Hush message push says how many wait in that chat ("3 new messages"); OFF until an admin turns it on
 BASE["features"]["phoneColors"] = False  # curated 060: a person may keep their own colours on the phone only; OFF until an admin turns it on
 BASE["features"]["remarks"] = False  # R114 Remarks shown by the apps (vibeloop5 admin page, vibeloop4 Gate/NotReady); OFF until an admin turns it on
