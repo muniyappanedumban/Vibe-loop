@@ -5,7 +5,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useNavigation } from '@react-navigation/native';
-import { Screen, Header, Btn, Field, Row, ToggleRow, useToast } from '../components/UI';
+import { Screen, Header, Btn, Field, LoadState, Row, ToggleRow, useToast } from '../components/UI';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
@@ -31,6 +31,7 @@ export function RajiBusiness() {
   const opens = (hub?.tools ?? []).filter(x => x.open); const b = tool('brief'), d = tool('describe'), r = tool('draft');
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'RAJI for business')} sub={$t(K + 'sub', 'Tools for your shop. RAJI drafts; you decide what is sent or posted.')} />
+    {hub ? null : <LoadState loading={!err} err={err} onRetry={() => { setErr(null); load(); }} />}
     {hub ? <Text style={[T.tiny, { color: C.inkSoft, marginBottom: S.sm }]}>{hub.label}{hub.plan.offered && !hub.plan.mine ? ` · ${hub.plan.name} ${rupees(hub.plan.priceMonth)} ${$t(K + 'a_month', 'a month')}` : ''}</Text> : null}
     {b ? <Card><Row icon="spark" title={$t(K + 'brief', 'Morning brief')} sub={b.on ? (brief?.say ?? $t(K + 'brief_sub', 'Orders and stock that need you today')) : whyLine(b)} />
       {b.on ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} disabled={busy} title={$t(K + 'brief_get', 'Show today')} onPress={() => run(call<{ say: string; note: string }>('GET', '/raji/business/brief'), setBrief)} /> : null}
@@ -58,7 +59,7 @@ export function RajiBusiness() {
       {opens.map(x => <Row key={x.id} title={x.name} sub={x.on ? x.sub : whyLine(x)} onPress={x.on ? () => navigation.navigate(x.open as string, x.params ?? undefined) : undefined} />)}</Card> : null}
     {hub ? <Card><Text style={[T.tiny, { color: C.inkSoft }]}>{$t(K + 'mine', 'YOUR CHOICE')}</Text>
       {hub.tools.filter(x => x.why !== 'admin').map(x => <ToggleRow key={x.id} label={x.name} value={x.why !== 'you'} onChange={(v: boolean) => run(call('PUT', '/raji/business/me', { tools: { [x.id]: v } }), () => {})} />)}</Card> : null}
-    {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
+    {err && hub ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
   </Screen>{toast}</View>;
 }
 
