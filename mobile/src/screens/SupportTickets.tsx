@@ -25,7 +25,7 @@ const STATUS: Record<string, string> = { open: 'New', assigned: 'Assigned', revi
 export function ContactSupport({ navigation, route }: any) {
   const { toast, show } = useToast(); const [module, setModule] = useState<'glow' | 'hush'>(route?.params?.module === 'hush' ? 'hush' : 'glow');
   const autoOn = useConfig(x => x.cfg.features.ticketAutoCategory === true);   // R71 #47 (OFF)
-  const [cat, setCat] = useState('technical'); const [picked, setPicked] = useState(false); const [subject, setSubject] = useState(''); const [details, setDetails] = useState(''); const [busy, setBusy] = useState(false);
+  const [cat, setCat] = useState(''); const [picked, setPicked] = useState(false); const [subject, setSubject] = useState(''); const [details, setDetails] = useState(''); const [busy, setBusy] = useState(false);
   const guess = autoOn && !picked ? suggestCategory(`${subject} ${details}`) : null;
   useEffect(() => { if (guess) setCat(guess); }, [guess]);
   const send = async () => {
@@ -40,12 +40,14 @@ export function ContactSupport({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.SupportTickets.contact_support", "Contact support")} sub={$t("app.screens.SupportTickets.a_person_on_our_team_replies_here", "A person on our team replies here")} />
       <AvailabilityBadge />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{(['glow', 'hush'] as const).map(m => <Chip key={m} label={m === 'glow' ? 'Glow' : 'Hush'} active={module === m} onPress={() => setModule(m)} />)}</View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{TOPICS.map(([k, l]) => <Chip key={k} label={l} active={cat === k} onPress={() => { setCat(k); setPicked(true); }} />)}</View>
-      {guess && cat === guess ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SupportTickets.topic_suggested_from_what_you_wrote_tap_", "Topic suggested from what you wrote. Tap another to change it.")}</Text> : null}
       <Field label={$t("app.screens.SupportTickets.subject", "Subject")} value={subject} onChangeText={setSubject} maxLength={120} placeholder={$t("app.screens.SupportTickets.e_g_can_t_upload_a_video", "e.g. Can't upload a video")} />
       <Field label={$t("app.screens.SupportTickets.what_happened", "What happened?")} value={details} onChangeText={setDetails} multiline maxLength={2000} placeholder={$t("app.screens.SupportTickets.steps_what_you_expected_what_you_saw", "Steps, what you expected, what you saw")} />
-      <Btn title={busy ? 'Sending…' : 'Send to support'} disabled={busy || subject.trim().length < 4 || details.trim().length < 10} onPress={send} />
+      <Text style={[T.small, { marginBottom: 8 }]} accessibilityRole="header">{$t("app.screens.SupportTickets.what_is_it_about", "What is it about?")}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{TOPICS.map(([k, l]) => <Chip key={k} label={l} active={cat === k} onPress={() => { setCat(k); setPicked(true); }} />)}</View>
+      {guess && cat === guess ? <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SupportTickets.topic_suggested_from_what_you_wrote_tap_", "Topic suggested from what you wrote. Tap another to change it.")}</Text> : null}
+      <Text style={[T.small, { marginBottom: 8 }]} accessibilityRole="header">{$t("app.screens.SupportTickets.where_did_it_happen", "Where did it happen?")}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{(['glow', 'hush'] as const).map(m => <Chip key={m} label={m === 'glow' ? 'Glow' : 'Hush'} active={module === m} onPress={() => setModule(m)} />)}</View>
+      <Btn title={busy ? 'Sending…' : 'Send to support'} disabled={busy || !cat || subject.trim().length < 4 || details.trim().length < 10} onPress={send} />
       <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.SupportTickets.never_share_your_password_or_otp_our_tea", "Never share your password or OTP — our team will never ask for them. To report a person or a post, use Speak Up.")}</Text>
     </Screen>{toast}</View>
   );

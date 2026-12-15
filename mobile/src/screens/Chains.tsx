@@ -21,6 +21,8 @@ import { isVideoUrl } from '../lib/uploads';
 import { mediaUri } from './Studio';
 import { call, online } from '../lib/api';
 import { useFeature } from '../lib/config';
+import { useChat } from '../chat/useChat';
+import { openRoute } from '../lib/guard';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { rtSend, onEvent } from '../lib/realtime';
 import { ago } from '../lib/util';
@@ -64,7 +66,7 @@ const PARTY_MOJI = [7, 42, 118, 203, 311];
 export const WatchParty = withVault('WatchParty', withParams(WatchPartyScreen, ['convId'], 'Watch party'));
 function WatchPartyScreen({ navigation, route }: any) {
   const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
-  const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
+  const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const conv = useChat(x => x.convs.find(v => v.id === convId)); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
   const playerRef = useRef<any>(null); const ins = useSafeAreaInsets();
   useEffect(() => {
     if (!on) return;
@@ -81,21 +83,21 @@ function WatchPartyScreen({ navigation, route }: any) {
   const sync = (playing: boolean, pos: number) => rtSend({ type: 'party.sync', convId, playing, pos });
   if (!on) return <Screen><Header title={$t("app.screens.Chains.watch_party", "Watch-party")} /><Text style={T.small}>{$t("app.screens.Chains.watch_party_is_switched_off", "Watch-party is switched off.")}</Text></Screen>;
   return (
-    <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <View style={{ paddingTop: ins.top + 8, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-        <IconBtn dark name="back" label={$t("app.screens.Chains.back", "Back")} size={40} onPress={() => navigation.goBack()} />
-        <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }}>{$t("app.screens.Chains.watch_party", "Watch-party")}</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }} numberOfLines={1}>{state?.title ?? 'Starting…'}</Text></View>
-        {state ? <Btn small kind="danger" title={$t("app.screens.Chains.end", "End")} onPress={() => rtSend({ type: 'party.end', convId })} /> : null}
+    <><Screen bottom={40}>
+      <Header title={$t('app.screens.Chains.party_title', 'Party')} sub={state?.title ?? (startPost ? $t('app.screens.Chains.starting', 'Starting…') : $t('app.screens.Chains.party_sub', 'Watch together at the same moment'))}
+        right={state ? <Btn small kind="danger" title={$t("app.screens.Chains.end", "End")} onPress={() => rtSend({ type: 'party.end', convId })} /> : undefined} />
+      {conv ? <Text style={[T.small, { marginBottom: S.sm }]} numberOfLines={2}>{$t('app.screens.Chains.with_who', 'With {name}').replace('{name}', conv.title)}{state?.guests?.length ? ` + ${state.guests.length}` : ''}</Text> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>
+        {conv ? <Btn small kind="ghost" icon="comment" title={$t('app.screens.Chains.chat', 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: convId })} /> : null}
       </View>
-      <View style={{ flex: 1, justifyContent: 'center' }}>
-        {state?.mediaUrl ? <SyncedVideo ref={playerRef} uri={mediaUri(state.mediaUrl)!} initial={state} onUser={sync} /> : <Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.screens.Chains.waiting_for_the_host_to_pick_a_flick", "Waiting for the host to pick a Flick…")}</Text>}
-        <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bursts.map((b, n) => <View key={b.k} style={{ position: 'absolute', right: 24 + (n % 3) * 26, bottom: 60 + n * 40 }}><VibeMoji id={b.moji} size={44} /></View>)}</View>
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-around', paddingBottom: ins.bottom + 16, paddingTop: 12 }}>
+      {state?.mediaUrl ? <View><SyncedVideo key={state.mediaUrl} ref={playerRef} uri={mediaUri(state.mediaUrl)!} initial={state} onUser={sync} />
+        <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bursts.map((b, n) => <View key={b.k} style={{ position: 'absolute', right: 24 + (n % 3) * 26, bottom: 90 + n * 40 }}><VibeMoji id={b.moji} size={44} /></View>)}</View></View>
+        : <Card><Text style={T.h3}>{$t('app.screens.Chains.no_video', 'No video yet')}</Text><Text style={[T.small, { marginVertical: S.sm }]}>{$t('app.screens.Chains.no_video_note', 'Open Videos, find one you like and tap Party on it.')}</Text>
+          <Btn icon="play" title={$t('app.screens.Chains.choose_video', 'Choose a video')} onPress={() => openRoute('Motion')} /></Card>}
+      {state ? <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginTop: S.md }}>
         {party.map(m => <Pressable accessibilityRole="button" key={m} onPress={() => { burst(m); rtSend({ type: 'party.react', convId, moji: m }); }} accessibilityLabel={`React ${m}`}><VibeMoji id={m} size={40} /></Pressable>)}
-      </View>
-      {toast}
-    </View>
+      </View> : null}
+    </Screen>{toast}</>
   );
 }
 
@@ -115,11 +117,11 @@ const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial, onUser
   const jump = (d: number) => { player.currentTime = Math.max(0, (player.currentTime ?? 0) + d); onUser(player.playing, player.currentTime); };
   return (
     <View>
-      <VideoView player={player} style={{ width: '100%', aspectRatio: 9 / 16, maxHeight: 520 }} contentFit="contain" nativeControls={false} />
+      <View style={{ backgroundColor: '#000', borderRadius: R.lg, overflow: 'hidden' }}><VideoView player={player} style={{ width: '100%', height: 400 }} contentFit="contain" nativeControls={false} /></View>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 18, marginTop: 12 }}>
-        <IconBtn dark name="undo" label={$t("app.screens.Chains.back_10_seconds", "Back 10 seconds")} onPress={() => jump(-10)} />
-        <IconBtn dark name="play" label={$t("app.screens.Chains.play_or_pause_for_everyone", "Play or pause for everyone")} size={56} onPress={toggle} />
-        <IconBtn dark name="redo" label={$t("app.screens.Chains.forward_10_seconds", "Forward 10 seconds")} onPress={() => jump(10)} />
+        <IconBtn name="undo" label={$t("app.screens.Chains.back_10_seconds", "Back 10 seconds")} onPress={() => jump(-10)} />
+        <IconBtn name="play" label={$t("app.screens.Chains.play_or_pause_for_everyone", "Play or pause for everyone")} size={56} onPress={toggle} />
+        <IconBtn name="redo" label={$t("app.screens.Chains.forward_10_seconds", "Forward 10 seconds")} onPress={() => jump(10)} />
       </View>
     </View>
   );
@@ -158,3 +160,4 @@ const st = liveSheet(() => StyleSheet.create({
   center: { position: 'absolute', top: '32%', left: 24, right: 24, alignItems: 'center' }, text: { color: '#fff', fontSize: 28, fontWeight: '700', textAlign: 'center', letterSpacing: -0.8 },
   bottom: { position: 'absolute', left: 20, right: 20 },
 }));
+

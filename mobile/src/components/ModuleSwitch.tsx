@@ -1,6 +1,6 @@
 // D-Switch (tap) + Swipe Worlds (swipe the track) + Dual Pulse (separate badges) + Chat Bubble (floating shortcut).
 import { ROUTE_ALIAS } from '../lib/pushOpen';
-import { pageFor } from '../lib/pushOpen';
+import { landing, pageFor } from '../lib/pushOpen';
 import { sideOpen } from '../lib/sides';
 import { flash } from '../lib/flash';
 import { liveSheet } from '../theme/liveSheet';
@@ -33,6 +33,14 @@ const lastSpot: Record<'social' | 'chat', { screen: string; params?: any } | und
 const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'MoodSettings', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery']);
 export { ROUTE_ALIAS };   // old notice routes → current screen names
 const TAB_NAMES = new Set(['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'Home', 'Explore', 'Create', 'Motion', 'Profile']);
+/** A tap on a notice in a list: the same landing as a tap on the phone's own notification, so a Hush tab (Towns, Friends…) opens on the Hush side whoever sent it. */
+export function openNotice(nav: any, n: { route?: string | null; params?: any; module?: string | null }) {
+  if (!n.route) { if (n.module === 'chat') switchModule(nav, 'chat'); return; }
+  let root = nav; try { while (root?.getParent?.()) root = root.getParent(); } catch {}
+  const to = landing(n.route, root?.getState?.()?.routeNames ?? [], n.params); const p = n.params ?? undefined;
+  if (n.module === 'chat' || to.tab === 'chat') switchModule(nav, 'chat', { screen: to.screen, params: p });
+  else if (to.tab) nav.navigate('Main', { screen: to.screen, params: p }); else nav.navigate(to.screen, p);
+}
 export function switchModule(nav0: any, m: 'social' | 'chat', then?: { screen: string; params?: any }) {
   if (!sideOpen(useConfig.getState().cfg.modules, m)) { flash($t('app.components.Gate.this_section_is_turned_off_right_now', 'This section is turned off right now'), 'err'); return; }   // a side the admin switched off can't be opened from anywhere
   try { if (useSession.getState().module !== m) require('../lib/telemetry').trackModuleSwitch(m); } catch {}
@@ -88,10 +96,12 @@ function TwoSides({ dark, active }: { dark?: boolean; active?: 'social' | 'chat'
 }
 
 /** start: the tab the app opened on; the navigator doesn't say until the first tab change. */
+const BUBBLE_FREE = new Set(['Home', 'Today', 'Profile', 'Me']);
 export function ChatBubble({ start }: { start?: string }) {
   const nav = useNavigation<any>(); const p = usePulse(); const mode = useSession(s => s.mode); const skH = useSkyline('hush');
   const tab = useNavigationState(x => { const r: any = x?.routes?.[x.index ?? 0]; return r ? getFocusedRouteNameFromRoute(r) : undefined; }) ?? start;
   if (mode !== 'online' || tab === 'Create') return null;   // on Create it lay over Publish and over the message that says why a post can't go
+  if (BUBBLE_FREE.has(tab ?? 'Home')) return null;   // home has the Glow/Hush switch and the profile its own chat button, so it no longer lies over a post or a card
   return (
     <Pressable onPress={() => switchModule(nav, 'chat')} style={s.bubble} accessibilityRole="button" accessibilityLabel={`Open Hush chat${p.chat ? `, ${p.chat} new` : ''}`}>
       <LinearGradient colors={(skH ? skH.c.gradient : AQUA) as any} style={[s.bubbleIn, skH && { shadowColor: skH.c.accent }]}><ChatIcon name="chats" size={24} color="#fff" fill="rgba(255,255,255,.3)" /></LinearGradient>

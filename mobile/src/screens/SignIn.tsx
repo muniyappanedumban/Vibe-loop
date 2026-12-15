@@ -25,8 +25,8 @@ import { BubbleMoji } from '../chat/BubbleMojiView';
 import { useSession, call, MAX_ACCOUNTS } from '../lib/api';
 import { passkeysHere } from '../lib/passkeys';
 import { passkeyError } from '../lib/passkeyWire';
-import { requestOtp, signIn, signInPasskey, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove, startQrPair, pollQrPair, enterQrCode } from '../lib/sync';
-import QRCode from 'react-native-qrcode-svg';
+import { requestOtp, signIn, signInPasskey, register, verifyOtp, verifyMfa, OtpTicket, verifySignup, resendSignupCode, deviceCodeLogin, startDeviceApprove, pollDeviceApprove } from '../lib/sync';
+import { QrSignIn } from '../components/QrSignIn';
 import { PhoneField, validPhone, digitsOf } from '../components/PhoneField';
 import { ChooseAccount } from '../components/ChooseAccount';
 import { useStore } from '../store/useStore';
@@ -57,6 +57,7 @@ export function SignInLegacy({ navigation, route }: any) {
   useEffect(() => { const h = handle.replace(/^@/, ''); if (!h || handleProblem(handle)) return; const t = setTimeout(() => call<any>('GET', `/handles/check?h=${encodeURIComponent(h)}`).then(r => setAvail({ h: handle, ...r })).catch(() => setAvail(null)), 400); return () => clearTimeout(t); }, [handle]);
   // #137 sign-up verifies both: separate codes, tickets and resend timers for email and SMS
   // device sign-in: code from a signed-in device, or approve there (no SMS/email)
+  const pf = useConfig(x => (x.cfg.features as any)?.phoneFirstSignup === true);
   const [dMode, setDMode] = useState<'code' | 'approve' | 'qr'>('code'); const qrOn = useConfig(x => (x.cfg.features as any).qrPair === true); /* owner 12 Dec (e): QR from your phone (OFF) */ const [dHandle, setDHandle] = useState(''); const [dCode, setDCode] = useState(''); const [approve, setApprove] = useState<{ requestId: string; secret: string; until: number; state: string; qr?: string } | null>(null);
   const [two, setTwo] = useState<{ email: any; phone: any } | null>(null); const [eCode, setECode] = useState(''); const [pCode, setPCode] = useState(''); const [done2, setDone2] = useState({ email: false, phone: false }); const [eWait, setEWait] = useState(0); const [pWait, setPWait] = useState(0);
   const [ticket, setTicket] = useState<OtpTicket | null>(null); const [code, setCode] = useState(''); const [busy, setBusy] = useState(false); const [wait, setWait] = useState(0); const [refused, setRefused] = useState<string | null>(null);
@@ -136,16 +137,11 @@ export function SignInLegacy({ navigation, route }: any) {
     try { const a = await startDeviceApprove(dHandle.startsWith('@') ? dHandle : '@' + dHandle); setApprove({ requestId: a.requestId, secret: a.secret, until: Date.now() + a.expiresIn * 1000, state: 'pending' }); }
     catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
   };
-  const startQr = async () => {
-    setBusy(true);
-    try { const a = await startQrPair(); setApprove({ requestId: a.requestId, secret: a.secret, until: Date.now() + a.expiresIn * 1000, state: 'pending', qr: a.qr }); }
-    catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); }
-  };
   useEffect(() => {
     if (!approve || approve.state !== 'pending') return;
     const t = setInterval(async () => {
       if (Date.now() > approve.until) { setApprove(a => a && { ...a, state: 'expired' }); return; }
-      try { const r: any = await (approve.qr ? pollQrPair : pollDeviceApprove)(approve.requestId, approve.secret);
+      try { const r: any = await pollDeviceApprove(approve.requestId, approve.secret);
         if (r.user || r.mfaTicket) { clearInterval(t); setApprove(null); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setStep('mfa'); } else goHome(r); }
         else if (r.status && r.status !== 'pending') setApprove(a => a && { ...a, state: r.status });
       } catch (e: any) { setApprove(a => a && { ...a, state: 'error' }); show(e.message, 'err'); }
@@ -171,20 +167,25 @@ export function SignInLegacy({ navigation, route }: any) {
   };
   const test = async () => { sess.setApiUrl(url); setPing('…'); try { const h = await call<any>('GET', '/health'); setPing(h.ok ? 'Connected' : 'Unhealthy'); } catch (e: any) { setPing(e.message); } };
 
+  const one = !!sky && pf;   // owner 15 Dec: one sign-in design; the banner stays only while phone-first is off
   return (
     <View style={{ flex: 1 }}>
       <Screen background={sky?.glass ? <SkyGlassGround glass={sky.glass} base={sky.c.bg} drift={drift} /> : undefined}>
         {sky && tab === 'up' ? <View style={{ flexDirection: 'row', gap: 6, marginBottom: 12 }} accessibilityLabel={`${$t("app.screens.SignIn.step", "Step")} ${step === 'id' ? 1 : step === 'account' ? 3 : 2} ${$t("app.screens.SignIn.of", "of")} 3`}>
           {[0, 1, 2].map(k => <View key={k} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: k <= (step === 'id' ? 0 : step === 'account' ? 2 : 1) ? sky.c.accent : sky.c.surface2 }} />)}</View> : null}
         {adding ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12 }}><IconBtn name="back" label={$t("app.screens.SignIn.back", "Back")} onPress={() => navigation.goBack()} /><Text style={T.h3}>{$t("app.screens.SignIn.add_account", "Add account (")}{sess.accounts.length}/{maxAcc})</Text></View> : null}
-        <Ev motionKey="both.signin_bg" kind="rise"><Pressable disabled={!cinema} accessible={false} onHoverIn={() => setHeroHot(true)} onHoverOut={() => setHeroHot(false)} style={{ cursor: 'auto' } as any}><LinearGradient colors={(sky ? sky.c.gradient : authLook(design()).hero) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: 22 + authLayout(design()).lift } : null, cinema ? { overflow: 'hidden' } : null]}>
+        {one ? <View style={{ gap: S.xs, marginTop: S.lg }}>{/* the same plain heading as the first page (PhoneFirst) */}
+          {step === 'id' && !adding && !hand ? <Pressable onPress={() => navigation.replace('SignIn')} accessibilityRole="button" style={s.link}><Text style={[T.small, { color: sky!.c.accent, fontWeight: '700' }]}>{$t('app.screens.SignIn.use_number', 'Use your mobile number')}</Text></Pressable> : null}
+          <Text style={[s.h, { color: sky!.c.ink, marginTop: 0, fontWeight: '800', letterSpacing: 0 }]} accessibilityRole="header">{step === 'mfa' ? 'One more step' : step === 'device' ? 'Use your other device' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text>
+          <Text style={[s.p, { color: sky!.c.inkSoft }]}>{step === 'verify2' ? 'Two quick codes and you’re in.' : step === 'id' && tab === 'up' ? 'Pick an @ID. You’ll verify your email and phone.' : 'Sign in with your phone, email or @ID.'}</Text>
+        </View> : <Ev motionKey="both.signin_bg" kind="rise"><Pressable disabled={!cinema} accessible={false} onHoverIn={() => setHeroHot(true)} onHoverOut={() => setHeroHot(false)} style={{ cursor: 'auto' } as any}><LinearGradient colors={(sky ? sky.c.gradient : authLook(design()).hero) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.hero, { borderRadius: authLook(design()).heroRadius }, authLayout(design()).lift ? { paddingBottom: 22 + authLayout(design()).lift } : null, cinema ? { overflow: 'hidden' } : null]}>
           {cinema ? <CinemaLayer hot={heroHot} /> : null}
           {authLook(design()).kicker ? <Text style={{ color: '#fff', fontWeight: '800', letterSpacing: 3, fontSize: 13, marginBottom: authLook(design()).moji ? 12 : 0 }}>LOOPVIB</Text> : null}{authLook(design()).moji ? <View style={{ flexDirection: 'row', gap: 4, alignSelf: authLook(design()).align === 'center' ? 'center' : 'flex-start' }}>{cinema ? <><CinemaBob i={0} hot={heroHot}><VibeMoji id={7} size={42} /></CinemaBob><CinemaBob i={1} hot={heroHot}><BubbleMoji id={17} size={42} /></CinemaBob><CinemaBob i={2} hot={heroHot}><VibeMoji id={3} size={42} /></CinemaBob><CinemaBob i={3} hot={heroHot}><BubbleMoji id={88} size={42} /></CinemaBob></> : <><VibeMoji id={7} size={42} /><BubbleMoji id={17} size={42} /><VibeMoji id={3} size={42} /><BubbleMoji id={88} size={42} /></>}</View> : null}
           <Ev key={step} motionKey="both.signin_title_rise" kind="rise"><Text style={[s.h, { textAlign: authLook(design()).align }]}>{step === 'mfa' ? 'One more step' : step === 'device' ? 'Use your other device' : step === 'verify2' ? 'Verify email & phone' : step === 'code' ? 'Check your code' : tab === 'in' ? 'Sign in with your @ID' : 'Claim your @ID'}</Text></Ev>
           <Text style={[s.p, { textAlign: authLook(design()).align }]}>{step === 'verify2' ? 'Two quick codes and you’re in.' : step === 'id' && tab === 'up' ? 'Pick an @ID. You’ll verify your email and phone.' : 'Sign in with your phone, email or @ID.'}</Text>
           {cinema && step === 'id' ? <CinemaTabs tab={tab} signupOpen={signupOpen} onTab={setTab} /> : null}
-        </LinearGradient></Pressable></Ev>
-        <View style={authPanel(design(), isDark(), C.surface)}>
+        </LinearGradient></Pressable></Ev>}
+        <View style={one ? undefined : authPanel(design(), isDark(), C.surface)}>
         {full ? <Card style={{ marginTop: S.lg }}><Text style={T.h3}>{maxAcc} {$t("app.screens.SignIn.of", "of")} {maxAcc} {$t("app.screens.SignIn.accounts_used", "accounts used")}</Text><Text style={T.small}>{$t("app.screens.SignIn.remove_an_account_from_me_accounts_befor", "Remove an account from Me → Accounts before adding another.")}</Text></Card> : step === 'account' ? <ChooseAccount ticket={phoneTicket} say={show} onEnd={() => { setPhoneTicket(''); setCode(''); setStep('id'); }} onIn={r => { if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setMfaCode(''); setStep('mfa'); } else goHome(r); }} /> : step === 'mfa' ? (<>
           <Text style={[T.body, { marginTop: S.lg }]}>{$t("app.screens.SignIn.two_factor_is_on_for", "Two-factor is on for")} <Text style={{ fontWeight: '700', color: C.ink }}>{identifier}</Text>. {mfaPin ? $t("app.screens.SignIn.enter_two_step_pin", "Enter your six-digit two-step PIN.") : 'Enter the 6-digit code from your authenticator app, or one of your recovery codes.'}</Text>
           <Field label={$t("app.screens.SignIn.authenticator_or_recovery_code", "Authenticator or recovery code")} value={mfaCode} onChangeText={t => setMfaCode(t.replace(/[^0-9a-fA-F-]/g, '').slice(0, 19))} autoCapitalize="none" keyboardType="default" placeholder="123456 or abcd-ef12-…" />
@@ -222,16 +223,7 @@ export function SignInLegacy({ navigation, route }: any) {
             {(qrOn ? ['code', 'approve', 'qr'] as const : ['code', 'approve'] as const).map(m => <Pressable key={m} onPress={() => { setDMode(m); setApprove(null); }} style={[s.seg, authLayout(design()).seg, dMode === m && s.segOn]} accessibilityRole="tab" accessibilityState={{ selected: dMode === m }} aria-selected={dMode === m}><Text style={{ fontWeight: '700', color: dMode === m ? '#fff' : C.ink }}>{m === 'code' ? 'Enter a code' : m === 'qr' ? 'Scan a QR' : 'Approve there'}</Text></Pressable>)}
           </View>
           {dMode !== 'qr' ? <Field label={$t("app.screens.SignIn.your_id", "Your @ID")} value={dHandle} onChangeText={t => setDHandle(t.replace(/\s/g, '').toLowerCase())} autoCapitalize="none" autoCorrect={false} placeholder="@name" /> : null}
-          {dMode === 'qr' ? (!approve ? (<>
-            <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.qr_how", "Show a code here, then scan it with LoopVib on your signed-in phone (Scan to join) and approve.")}</Text>
-            <Btn title={busy ? 'Making a code…' : 'Show a QR code'} icon="camera" disabled={busy} onPress={startQr} />
-          </>) : (
-            <Card style={{ marginTop: 4, alignItems: 'center' }}>
-              {approve.state === 'pending' && approve.qr ? <View style={{ padding: 12, backgroundColor: '#FFFFFF', borderRadius: 16 }} accessible accessibilityLabel={$t("app.screens.SignIn.qr_label", "Sign-in QR code")}><QRCode value={approve.qr} size={200} color="#0E1838" backgroundColor="#FFFFFF" /></View> : null}
-              <Text style={[T.small, { marginTop: 8, textAlign: 'center' }]}>{approve.state === 'pending' ? `Scan with your signed-in phone, then tap Approve. ${Math.max(0, Math.round((approve.until - Date.now()) / 1000))}s left.` : approve.state === 'denied' ? 'Denied on your phone.' : approve.state === 'code' ? $t("app.screens.SignIn.qr_type_code", "Your phone shows 6 numbers. Type them here.") : 'This code has expired.'}</Text>
-              {approve.state === 'code' ? <QrCodeStep requestId={approve.requestId} secret={approve.secret} onDone={r => { setApprove(null); if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin((r as any).method === 'pin'); setStep('mfa'); } else goHome(r); }} onGone={() => setApprove(a => a && { ...a, state: 'expired' })} /> : null}
-              {approve.state !== 'pending' && approve.state !== 'code' ? <Btn small kind="ghost" title={$t("app.screens.SignIn.new_qr", "Show a new code")} style={{ marginTop: 8 }} onPress={() => { setApprove(null); startQr(); }} /> : null}
-            </Card>)) : dMode === 'code' ? (<>
+          {dMode === 'qr' ? <QrSignIn onIn={r => { if (r.mfaTicket) { setMfaTicket(r.mfaTicket); setMfaPin(r.method === 'pin'); setStep('mfa'); } else goHome(r); }} /> : dMode === 'code' ? (<>
             <Text style={[T.small, { marginBottom: 8 }]}>{$t("app.screens.SignIn.on_a_phone_where_you_re_signed_in_securi", "On a phone where you're signed in: Security → Sign in another device. Type the 6-digit code shown there (it changes every minute).")}</Text>
             <TextInput value={dCode} onChangeText={t => { const c = t.replace(/\D/g, '').slice(0, 6); setDCode(c); }} keyboardType="number-pad" maxLength={6} accessibilityLabel={$t("app.screens.SignIn.code_from_your_other_device", "Code from your other device")} placeholder="••••••" placeholderTextColor={C.inkSoft}
               style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: 24, letterSpacing: 10, textAlign: 'center' }} />
@@ -329,22 +321,4 @@ export default function SignIn(props: any) {
   if (pf && !prm?.add && !prm?.other && !prm?.handoff) return <PhoneFirst navigation={props.navigation} />;
   if (prm?.other) return <SignInLegacy {...props} />;      // "Use email, @ID or a passkey instead": the page that takes all three (the new one takes a number or an email only)
   return on && !props.route?.params?.add && props.route?.params?.tab !== 'up' ? <NewSignIn navigation={props.navigation} /> : <SignInLegacy {...props} />;
-}
-
-/** Owner 15 Dec: the 6 numbers from the phone, typed on the computer (qrPairCode). Five wrong tries end it. */
-function QrCodeStep({ requestId, secret, onDone, onGone }: { requestId: string; secret: string; onDone: (r: any) => void; onGone: () => void }) {
-  const [c, setC] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
-  const go = async () => {
-    setBusy(true); setMsg(null);
-    try { onDone(await enterQrCode(requestId, secret, c)); }
-    catch (e: any) { if (/not found|expired|again/i.test(e.message || '')) { onGone(); } else { setMsg(e.message); setC(''); } }
-    finally { setBusy(false); }
-  };
-  return (<View style={{ alignSelf: 'stretch', marginTop: 8 }}>
-    <TextInput value={c} onChangeText={t => setC(t.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} autoFocus
-      accessibilityLabel={$t("app.screens.SignIn.qr_code_label", "Code from your phone")} placeholder="••••••" placeholderTextColor={C.inkSoft}
-      style={{ height: 56, borderRadius: 16, borderWidth: 1.5, borderColor: C.line, backgroundColor: C.surface, color: C.ink, fontSize: 24, letterSpacing: 10, textAlign: 'center' }} />
-    {msg ? <Text style={[T.small, { marginTop: 6, color: C.danger }]}>{msg}</Text> : null}
-    <Btn style={{ marginTop: 8 }} title={busy ? $t("app.screens.SignIn.qr_checking", "Checking…") : $t("app.screens.SignIn.qr_sign_in", "Sign in")} disabled={busy || c.length !== 6} onPress={go} />
-  </View>);
 }

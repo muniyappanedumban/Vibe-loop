@@ -54,7 +54,7 @@ import { HoldCard, loadOptions, Open } from './shop';
 import { noTimes, peopleText, placeText, shows, timesOut, timesText } from './shopModel';
 import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
 
-const SUPPORT = 'support@dendo.store';
+const SUPPORT = 'support@dendo.store', SUPPORT_LABEL = 'Email support';   // owner 15 Dec: the old company name is never shown
 
 // ================= sign in (shared LoopVib identity) =================
 /** One whole literal server call per campaign action (path written out in full), so the r236 API map names every route (vibeloop4). */
@@ -120,7 +120,7 @@ export function SignIn() {
 }
 
 // ================= business account =================
-const EMPTY_ADV = { businessName: '', legalName: '', email: '', phone: '', category: 'other', website: '', address: '', taxId: '', representative: '' };
+const EMPTY_ADV = { businessName: '', legalName: '', email: '', phone: '', category: '', website: '', address: '', taxId: '', representative: '' };
 export function Onboard({ done }: { done: () => void }) {
   const [f, setF] = useState(EMPTY_ADV); const a = useAction();
   const [addr, setAddr] = useState<IndianAddress>({ line: '', city: '', state: '', pin: '' });
@@ -134,12 +134,12 @@ export function Onboard({ done }: { done: () => void }) {
       <form className="card grid2" onSubmit={e => { e.preventDefault(); a.run(async () => {
         if (phone === null) throw new Error('Enter a 10-digit Indian mobile number.');
         if (taxErr) throw new Error(taxErr); if (addrErr) throw new Error(addrErr);
-        await api('/business/account', { method: 'POST', body: { ...f, phone, taxId: f.taxId.trim().toUpperCase(), address: joinAddress(addr) } }); done(); }); }}>
+        await api('/business/account', { method: 'POST', body: { ...f, category: f.category || undefined, phone, taxId: f.taxId.trim().toUpperCase(), address: joinAddress(addr) } }); done(); }); }}>
         <Field label="Business name *"><input value={f.businessName} onChange={set('businessName')} required minLength={2} maxLength={120} /></Field>
         <Field label="Legal name"><input value={f.legalName} onChange={set('legalName')} maxLength={160} /></Field>
         <Field label="Business email *"><input type="email" value={f.email} onChange={set('email')} required /></Field>
         <Field label="Mobile number" hint={phone === null ? 'A 10-digit Indian mobile number' : 'India (+91)'}><div className="row nowrap"><span className="prefix" aria-hidden="true">+91</span><input type="tel" inputMode="numeric" autoComplete="tel-national" aria-invalid={phone === null} value={f.phone} onChange={set('phone')} maxLength={16} placeholder="98765 43210" /></div></Field>
-        <Field label="Category"><select value={f.category} onChange={set('category')}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></Field>
+        <Field label="Category"><select value={f.category} onChange={set('category')}><option value="">Choose one</option>{CATEGORIES.map(c => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}</select></Field>
         <Field label="Website" hint="https:// only"><input type="url" value={f.website} onChange={set('website')} pattern="https://.*" /></Field>
         <Field label="Address"><input value={addr.line} onChange={e => setAddr({ ...addr, line: e.target.value })} maxLength={200} autoComplete="street-address" /></Field>
         <Field label="City or town"><input value={addr.city} onChange={e => setAddr({ ...addr, city: e.target.value })} maxLength={60} autoComplete="address-level2" /></Field>
@@ -192,7 +192,7 @@ export function Profile({ adv, advId = null }: { adv: Advertiser; advId?: string
           {([['Business', adv.businessName], ['Advertiser type', adv.advertiserType ? ADV_TYPE[adv.advertiserType] : ''], ['Legal name', adv.legalName], ['Email', adv.email], ['Phone', adv.phone], ['Category', adv.category], ['Website', adv.website],
             ['Address', adv.address], ['Tax ID', adv.can && !adv.can.includes('billing.read') ? 'Shown to people who manage billing' : adv.taxId], ['Representative', adv.representative], ['Created', when(adv.at)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}
         </dl>
-        {adv.status !== 'verified' && <p className="muted small">Verification is done by LoopVib staff. To change details or ask about the review, email <a href={`mailto:${SUPPORT}`}>{SUPPORT}</a>.</p>}
+        {adv.status !== 'verified' && <p className="muted small">Verification is done by LoopVib staff. To change details or ask about the review, use <a href={`mailto:${SUPPORT}`}>{SUPPORT_LABEL}</a>.</p>}
       </div>
       <Brands />
     </section>
@@ -1030,7 +1030,7 @@ export function PaymentResult({ refresh, adv }: { refresh: () => void; adv: Adve
             <div className="row"><button className="btn btn--primary" onClick={again}>Check again</button>
               {q.data?.canRetry && <button className="btn" disabled={retry.busy} onClick={reopen}>Open payment again</button>}
               <button className="btn" onClick={() => go('/billing')}>Back to billing</button></div><FormError err={retry.err} /></>}
-        {order && <p className="muted small">Order reference: <code>{order}</code>. Questions? <a href={`mailto:${SUPPORT}?subject=${encodeURIComponent(`Ad wallet payment ${order}`)}`}>{SUPPORT}</a></p>}
+        {order && <p className="muted small">Order reference: <code>{order}</code>. Questions? <a href={`mailto:${SUPPORT}?subject=${encodeURIComponent(`Ad wallet payment ${order}`)}`}>{SUPPORT_LABEL}</a></p>}
       </div>
     </section>
   );
@@ -1160,7 +1160,7 @@ export function Support() {
       <h1>Helpdesk</h1>
       <div className="card">
         <ul className="list">
-          <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Ads%20Manager%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
+          <li><b>Payments, refunds, invoices:</b> use <a href={`mailto:${SUPPORT}?subject=Ads%20Manager%20billing`}>{SUPPORT_LABEL}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
           <li><b>Campaign review:</b> the reviewer note on the campaign tells you what to change; edit and submit again.</li>
           <li><b>What we never do:</b> show ads in Hush, chats or calls; target by messages, health or other sensitive traits; target teens; sell personal data; guarantee reach, leads or installs.</li>
         </ul>

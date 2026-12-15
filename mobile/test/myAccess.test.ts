@@ -17,7 +17,7 @@ test('shapes are checked; a negative or fractional balance is refused', () => {
   assert.equal(isAccessItem({ ...base, layer: 7 }), false); assert.equal(isWallet({ balance: -1, available: 0, expired: 0, history: [] }), false); assert.equal(isWallet({ balance: 1.5, available: 0, expired: 0, history: [] }), false); assert.equal(isWallet({ balance: 0, available: 0, expired: 0, history: [] }), true);
 });
 test('wallet lines sign the amount and show the balance after', () => {
-  assert.equal(walletLine({ id: 'a', kind: 'debit', amount: 150, reason: 'Creator Pro', at: Date.UTC(2026, 11, 3) }).title, 'Used −150 wallet credits');
+  assert.equal(walletLine({ id: 'a', kind: 'debit', amount: 150, reason: 'Creator Pro', at: Date.UTC(2026, 11, 3) }).title, 'Used −150');
   assert.match(walletLine({ id: 'b', kind: 'credit', amount: 500, reason: 'Promo', at: Date.UTC(2026, 11, 3), expiresAt: Date.UTC(2027, 2, 3) }).sub, /^Promo · 3 Dec 2026 · expires 3 Mar 2027$/);
 });
 test('the wallet screen says "not cash" and offers no withdraw or transfer, and both screens are strictly gated', () => {

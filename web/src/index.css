@@ -311,3 +311,12 @@ button.card{font:inherit;color:inherit;cursor:pointer;display:flex;flex-directio
 .lookshow { max-width: 340px; border: 1px solid var(--line); border-radius: 18px; padding: 14px; display: grid; gap: 8px; } .lookshow p { margin: 0; } .lookpics { display: flex; gap: 8px; overflow: hidden; } .lookpic { flex: 1 0 100%; height: 190px; border-radius: 12px; background: linear-gradient(140deg, color-mix(in srgb, var(--brand) 35%, transparent), color-mix(in srgb, var(--brand) 12%, transparent)) center/cover; } .lookshow--carousel .lookpic { flex: 0 0 62%; } .lookshow--collection_ad .lookpics { flex-wrap: wrap; } .lookshow--collection_ad .lookpic { flex: 1 0 45%; height: 92px; } .lookshow--blink .lookpic, .lookshow--flick .lookpic { height: 360px; } .lookshow--blink, .lookshow--flick { max-width: 230px; } .lookshow--banner_ad .lookpic { height: 84px; }
 .lookform { display: grid; gap: 6px; } .lookform span { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; color: var(--muted); } .lookaudio { display: flex; gap: 5px; align-items: center; height: 56px; } .lookaudio i { width: 6px; border-radius: 6px; background: var(--brand); height: 40%; } .lookaudio i:nth-child(even) { height: 85%; }
 @media (max-width: 820px) { .levels { grid-template-columns: minmax(0, 1fr); } .levels__tree { position: static; } }
+
+/* Release 22: the menu in groups, the look picker, one file button instead of the browser's plain one */
+.side__group{display:flex;flex-direction:column;gap:2px}.side__name{padding:12px 12px 2px;color:var(--muted);font-size:.85em;font-weight:600}
+.modepick{min-height:40px;width:auto;max-width:150px}
+input[type=file]{font:inherit;color:var(--muted);max-width:100%}
+input[type=file]::file-selector-button{font:inherit;font-weight:600;cursor:pointer;margin-right:12px;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--text)}
+input[type=file]:disabled::file-selector-button{opacity:.55;cursor:not-allowed}
+@media (max-width:760px){.side{max-height:calc(100dvh - 56px);overflow-y:auto}:root[data-skyline="glass"] .side{background:#1B1E36}}   /* phones: the open menu scrolls and is solid, so the page doesn't show through */
+@media (max-width:560px){.top>.modepick{display:none}}

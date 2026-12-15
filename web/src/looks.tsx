@@ -1,6 +1,7 @@
 /* R114 port (from e8454ee5f looks.tsx): the Look picker for Settings and the code that applies a stored look. Shown and applied only
    while the admin switch 'adworks.looks' is on (looksOn). Native radio buttons (keyboard + screen reader). Data in looksModel.ts. */
 import { useEffect, useState } from 'react';
+import { applySkyline, keepMode, keptMode, modesOf } from './skyline.ts';
 import { PALETTES, PATTERNS, LOOK_COUNT, LOOK_KEY, DEFAULT_LOOK, parseLook, lookVars, type Look } from './looksModel.ts';
 
 const VARS = ['--look-l', '--look-d', '--look-pat-l', '--look-pat-d'];
@@ -31,4 +32,12 @@ export function LookPicker() {
       <button type="button" className="btn" onClick={() => pick(DEFAULT_LOOK)}>Use the standard look</button>
     </div>
   );
+}
+
+/** Light, dark or glass, as in the app and the admin panel (release 22 point 64). Shown only while Skyline is on and there is a choice. */
+export function ModePick({ cfg }: { cfg: Parameters<typeof applySkyline>[0] }) {
+  const ms = modesOf(cfg); const [m, setM] = useState(keptMode);
+  if (ms.length < 2) return null;
+  return <select className="modepick" aria-label="Look" value={(ms as string[]).includes(m) ? m : ''} onChange={e => { const v = e.target.value; keepMode(v); setM(v); applySkyline(cfg, undefined, v); }}>
+    <option value="">Standard look</option>{ms.map(x => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select>;
 }

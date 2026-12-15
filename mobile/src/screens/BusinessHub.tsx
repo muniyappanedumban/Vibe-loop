@@ -3,12 +3,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { Screen, Header, Row, ToggleRow } from '../components/UI';
+import { Screen, Header, Row, Section, ToggleRow } from '../components/UI';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
-import { shown, type Home } from '../lib/businessHub';
+import { grouped, partIcon, shown, type Home } from '../lib/businessHub';
 
 const K = 'app.screens.BusinessHub.';
 
@@ -23,9 +23,10 @@ export function BusinessHub() {
     <Header title={$t(K + 'title', 'Business')} sub={$t(K + 'sub', 'Everything for your shop or service, in one place.')} />
     {h ? <Card><ToggleRow label={$t(K + 'mine', 'Use Business on this account')} value={h.on} onChange={(v: boolean) => { call('PUT', '/business/me', { on: v }).then(load).catch(e => setErr(e?.message ?? 'Not saved')); }} />
       {h.note ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{h.note}</Text> : null}</Card> : null}
-    {rows.length ? <Card>{rows.map(p => <Row key={p.id} icon="shop" title={p.name} sub={p.sub} onPress={() => navigation.navigate(p.open)} />)}</Card> : null}
+    {grouped(rows).map(([g, list]) => <Section key={g} title={g === 'shop' ? $t(K + 'g_shop', 'Shop') : g === 'customers' ? $t(K + 'g_customers', 'Customers') : $t(K + 'g_numbers', 'Reviews and numbers')}>
+      <Card>{list.map(p => <Row key={p.id} icon={partIcon(p.id)} title={p.name} sub={p.sub} onPress={() => navigation.navigate(p.open)} />)}</Card></Section>)}
     {h && h.on ? <Card>
-      {pageOn ? <Row icon="shop" title={$t(K + 'setup', 'Open a business account')} sub={$t(K + 'setup_sub', 'Five small steps: name, page, hours, buttons, check.')} onPress={() => navigation.navigate('BusinessSetup')} /> : null}
+      {pageOn ? <Row icon="plus" title={$t(K + 'setup', 'Open a business account')} sub={$t(K + 'setup_sub', 'Five small steps: name, page, hours, buttons, check.')} onPress={() => navigation.navigate('BusinessSetup')} /> : null}
       <Row icon="user" title={$t(K + 'mode', 'Personal or business')} sub={$t(K + 'mode_sub', 'Switch how this account is used.')} onPress={() => navigation.navigate('AccountMode')} />
     </Card> : null}
     {h && h.on && !rows.length ? <Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'none', 'No business tools are switched on yet.')}</Text> : null}
