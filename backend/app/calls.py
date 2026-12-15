@@ -178,6 +178,7 @@ def _end(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dic
     from .realtime import publish
     if c.status == "ringing": missed(db, c)
     if c.status == "answered": move(db, c, "answered", "ended")      # also when it was answered at this very moment
+    from .rji_call import call_ended; call_ended(db, c.id)      # RAJI leaves and the call's words are wiped
     db.commit()
     publish([peer, u.id], {"type": "call.end", "callId": c.id, "by": u.id, "status": c.status})
     if c.answered_at:
