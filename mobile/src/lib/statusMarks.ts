@@ -8,7 +8,7 @@ export function allowedMarks(f: Record<string, any> | undefined): MarkStyle[] {
   return MARK_STYLES.filter(k => f[FLAG[k]] === true);
 }
 /** The style this person sees: their own pick when the admin allows it, else the first allowed one; 'ticks' when off or when they chose ticks. */
-export function markStyle(f: Record<string, any> | undefined, pref: MarkStyle | undefined): MarkStyle {
+export function markStyle(f: Record<string, any> | undefined, pref: MarkStyle | null | undefined): MarkStyle {
   const ok = allowedMarks(f); if (!ok.length || pref === 'ticks') return 'ticks';
   return pref && ok.includes(pref) ? pref : ok[0];
 }
