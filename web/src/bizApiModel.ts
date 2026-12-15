@@ -1,9 +1,10 @@
 // Business Messaging API (owner 15 Dec, preview boards 1, 2, 6): words and checks for the business's developer page. The server decides; this only explains.
-export type Key = { id: string; name: string; last4: string; scopes: string[]; ips: string[]; dayLimit: number; test: boolean; createdAt: number; lastUsedAt: number | null; endsAt: number | null; state: 'active' | 'ending' | 'revoked' };
+export type Key = { id: string; name: string; last4: string; scopes: string[]; purposes?: string[]; ips: string[]; dayLimit: number; test: boolean; createdAt: number; lastUsedAt: number | null; endsAt: number | null; state: 'active' | 'ending' | 'revoked' };
 export type Tpl = { id: string; name: string; lang: string; kind: string; text: string; status: 'new' | 'ok' | 'no'; reason: string; at: number };
 export type Panel = { owner: boolean; keys: Key[]; templates: Tpl[]; usage: { days: number[]; month: number }; rules: { rule24h: boolean; perMinute: number; perKeyDay: number };
-  plan: { model: 'message' | 'monthly' | 'both'; msgPaise: number | null; monthPaise: number | null }; parts: Record<string, boolean>; scopes: string[]; events: string[] };
+  plan: { model: 'message' | 'monthly' | 'both'; msgPaise: number | null; monthPaise: number | null }; parts: Record<string, boolean>; scopes: string[]; purposes?: string[]; events: string[] };
 
+export const PURPOSE_WORDS: Record<string, string> = { otp: 'Sign-in codes', alerts: 'Alerts', inbox: 'Inbox replies', offers: 'Offers', signin: 'Sign in with LoopVib', payInChat: 'Pay in chat', raji: 'RAJI replies', places: 'Places and ads' };
 export const SCOPE_WORDS: Record<string, string> = { send: 'Send messages', templates: 'Templates', status: 'Delivery status', webhooks: 'Webhook settings' };
 export const STATE_WORDS = { active: 'Active', ending: 'Ends within 24 hours', revoked: 'Revoked' } as const;
 export const TPL_WORDS = { new: 'Waiting for review', ok: 'Approved', no: 'Refused' } as const;

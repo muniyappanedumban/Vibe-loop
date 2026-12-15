@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { api, ApiError, API_URL, when } from './api';
 import { ask } from './ask';
 import { CopyButton, Field, FormError, useAction, useLoad } from './ui';
-import { example, ipList, keyProblem, planLine, SCOPE_WORDS, STATE_WORDS, TPL_WORDS, tplProblem, type Key, type Panel } from './bizApiModel';
+import { example, ipList, keyProblem, planLine, PURPOSE_WORDS, SCOPE_WORDS, STATE_WORDS, TPL_WORDS, tplProblem, type Key, type Panel } from './bizApiModel';
 
 const quiet = <T,>(p: Promise<T>) => p.catch(e => { if (e instanceof ApiError && [403, 404, 405].includes(e.status)) return null; throw e; });
 const DAYS = ['6 days ago', '5', '4', '3', '2', 'Yesterday', 'Today'];
@@ -25,10 +25,10 @@ export function BusinessApi() {
 }
 
 function Keys({ c, done }: { c: Panel; done: () => void }) {
-  const a = useAction(); const [name, setName] = useState(''); const [scopes, setScopes] = useState<string[]>(['send', 'status']); const [day, setDay] = useState('1000');
+  const a = useAction(); const [name, setName] = useState(''); const [scopes, setScopes] = useState<string[]>(['send', 'status']); const [day, setDay] = useState('1000'); const [purposes, setPurposes] = useState<string[]>([]);
   const [ips, setIps] = useState(''); const [test, setTest] = useState(false); const [shown, setShown] = useState('');
-  const make = () => a.run(async () => { const p = keyProblem(name, scopes, day, ips); if (p) throw new Error(p);
-    const r = await api<Key & { key: string }>('/business/api/keys', { method: 'POST', body: { name: name.trim(), scopes, dayLimit: Number(day), ips: ipList(ips), test } });
+  const make = () => a.run(async () => { const p = keyProblem(name, scopes, day, ips) ?? (c.purposes?.length && !purposes.length ? 'Choose at least one purpose.' : null); if (p) throw new Error(p);
+    const r = await api<Key & { key: string }>('/business/api/keys', { method: 'POST', body: { name: name.trim(), scopes, ...(purposes.length ? { purposes } : {}), dayLimit: Number(day), ips: ipList(ips), test } });
     setShown(r.key); setName(''); done(); });
   const rotate = (k: Key) => a.run(async () => { if (!await ask(`Make a new key for "${k.name}"? The old one keeps working for 24 hours, then stops.`, 'Make a new key')) return;
     setShown((await api<{ key: string }>(`/business/api/keys/${k.id}/rotate`, { method: 'POST' })).key); done(); });
@@ -39,13 +39,14 @@ function Keys({ c, done }: { c: Panel; done: () => void }) {
       <div className="row"><CopyButton text={shown} label="Copy key" /><button type="button" className="btn" onClick={() => setShown('')}>I have saved it</button></div></div>}
     {c.keys.length > 0 && <div className="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">Can</th><th scope="col">Last used (IST)</th><th scope="col">State</th><th scope="col"><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>{c.keys.map(k => <tr key={k.id}><td><b>{k.name}</b>{k.test && <> <span className="pill pill--muted">Test</span></>}<br /><span className="small muted">…{k.last4} · {k.dayLimit.toLocaleString('en-IN')} a day{k.ips.length ? ` · ${k.ips.length} addresses` : ''}</span></td>
-        <td className="small">{k.scopes.map(s => SCOPE_WORDS[s] ?? s).join(', ')}</td><td className="nowrap small">{k.lastUsedAt ? when(k.lastUsedAt) : 'Not yet'}</td>
+        <td className="small">{[...k.scopes.map(s => SCOPE_WORDS[s] ?? s), ...(k.purposes ?? []).map(s => PURPOSE_WORDS[s] ?? s)].join(', ')}</td><td className="nowrap small">{k.lastUsedAt ? when(k.lastUsedAt) : 'Not yet'}</td>
         <td><span className={`pill pill--${k.state === 'active' ? 'ok' : 'muted'}`}>{STATE_WORDS[k.state]}</span></td>
         <td>{c.owner && k.state === 'active' && <div className="row"><button type="button" className="btn" disabled={a.busy} onClick={() => rotate(k)}>New key</button><button type="button" className="btn btn--danger" disabled={a.busy} onClick={() => revoke(k)}>Revoke</button></div>}</td></tr>)}</tbody></table></div>}
     {c.owner ? <form onSubmit={e => { e.preventDefault(); make(); }}>
       <div className="grid2"><Field label="Name of the key"><input value={name} onChange={e => setName(e.target.value)} maxLength={60} placeholder="Billing system" /></Field>
         <Field label="Most messages a day" hint={`Up to ${c.rules.perKeyDay.toLocaleString('en-IN')}`}><input inputMode="numeric" value={day} onChange={e => setDay(e.target.value)} /></Field></div>
       <fieldset><legend className="small">This key may</legend>{c.scopes.map(s => <label key={s} className="check"><input type="checkbox" checked={scopes.includes(s)} onChange={e => setScopes(x => e.target.checked ? [...x, s] : x.filter(y => y !== s))} /> {SCOPE_WORDS[s] ?? s}</label>)}</fieldset>
+      {c.purposes?.length ? <fieldset><legend className="small">Used for</legend>{c.purposes.map(s => <label key={s} className="check"><input type="checkbox" checked={purposes.includes(s)} onChange={e => setPurposes(x => e.target.checked ? [...x, s] : x.filter(y => y !== s))} /> {PURPOSE_WORDS[s] ?? s}</label>)}</fieldset> : null}
       <Field label="Only from these IP addresses (optional)" hint="One per line. Empty: from anywhere."><textarea rows={2} value={ips} onChange={e => setIps(e.target.value)} /></Field>
       {c.parts.bizApiSandbox && <label className="check"><input type="checkbox" checked={test} onChange={e => setTest(e.target.checked)} /> Test key: reaches only your own team, never billed</label>}
       <FormError err={a.err} /><div className="row"><button className="btn btn--primary" disabled={a.busy}>Make a key</button></div>
