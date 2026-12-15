@@ -1,4 +1,8 @@
 {
+"chatMediaCard": {
+"name": "Photos on a calm card",
+"line": "Photos and videos you send sit on a dark card instead of the message colour, so pictures and words look different."
+},
 "chatWhoReacted": {
 "name": "See who reacted",
 "line": "Tap the reactions under a message to see who reacted and with which one."
