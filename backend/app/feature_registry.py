@@ -137,6 +137,7 @@ META["contactLookOneWay"] = ("core", "vibeloop3", "normal", ["contactMatch"])
 META["glowMessages"] = ("glow", "vibeloop3", "normal", [])
 META["mentionJump"] = ("hush", "vibeloop6", "normal", [])
 META["photoShrink"] = ("core", "vibeloop6", "normal", [])   # starts OFF; a crash fix for very big photos
+META["uploadQualityEach"] = ("core", "vibeloop5", "normal", [])   # 15 Dec owner "OK all": choose 720p, HD or Original for each upload
 META["chatMultiSend"] = ("hush", "vibeloop6", "normal", [])   # L1203/L1204/L1208, OFF
 META["multiIdentity"] = ("glow", "vibeloop6", "normal", [])   # L1179, OFF
 META["townBoard"] = ("hush", "vibeloop6", "normal", [])   # L1025/L1329, OFF

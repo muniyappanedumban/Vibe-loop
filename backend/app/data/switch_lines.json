@@ -1,4 +1,8 @@
 {
+  "uploadQualityEach": {
+    "name": "Choose quality for each upload",
+    "line": "People who turn on Ask each time in Settings pick 720p, HD or Original before each photo or video. Off: their usual choice is used."
+  },
   "planChangeNow": {
     "name": "Change plan part-way",
     "line": "People can start a dearer plan today and pay only the difference for the days left. The renewal date stays the same."

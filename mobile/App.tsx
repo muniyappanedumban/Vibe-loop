@@ -94,6 +94,7 @@ import { ADDON_SCREENS } from './src/screens/extras/index';
 import { MenuHost } from './src/components/MenuHost';
 import { AppErrorBoundary, openStore, SlowNetworkPill, UpdateNote } from './src/components/SystemStates';
 import { StepUpHost } from './src/components/StepUpHost';
+import { AskQuality } from './src/components/AskQuality';
 import { Downloads } from './src/screens/Downloads';
 import { MediaLibrary } from './src/screens/MediaLibrary';   // R179 (OFF)
 import { PlayerHost } from './src/components/PlayerHost';   // the media player everywhere (playerEverywhere, OFF)
@@ -393,6 +394,7 @@ export default function App() {
       <DialogHost hush={chatRoot} />
       <PromoInterstitial />
       <StepUpHost />
+      <AskQuality />
       <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
       <SlowNetworkPill />
       <UpdateNote />
