@@ -30,6 +30,43 @@ PROMPTS = {"summary": "Summarise the text in at most 4 short lines. " + KEEP,
            "reminders": "List each thing in the text that must be done at a time, one per line as: what - when. If there is none, reply NONE. " + KEEP,
            "actions": "List the action items in the text, one per line, each starting with a verb. If there is none, reply NONE. " + KEEP}
 
+# "draft": a whole piece from the person's own points. With no model, or when the model adds a number, the plain layout is given with the points in it
+# and [brackets] where the person must fill in; nothing is made up.
+DOCS = {"email": ("an e-mail with a subject line", "Subject: [what this is about]\n\nHello [name],\n\n{points}\n\nThank you,\n[your name]"),
+        "letter": ("a formal letter", "[Your name and address]\n[Date]\n\nTo\n[Name and address]\n\nSubject: [what this is about]\n\nDear Sir or Madam,\n\n{points}\n\nYours faithfully,\n[Your name]"),
+        "coverLetter": ("a short cover letter for a job", "Dear [hiring manager],\n\nI am applying for the role of [role] at [company].\n\n{points}\n\nMy resume is attached. I would be glad to speak with you.\n\nSincerely,\n[Your name]"),
+        "proposal": ("a short business proposal with the headings Need, What we offer, Price and time, Next step", "Need\n[what the customer needs]\n\nWhat we offer\n{points}\n\nPrice and time\n[price] · [time]\n\nNext step\n[how to say yes]"),
+        "script": ("a short video script with the parts Start, Middle and End", "Start (first 3 seconds)\n[one line that makes people stay]\n\nMiddle\n{points}\n\nEnd\n[what the viewer should do]"),
+        "caption": ("one social post caption of at most three lines, with no more than three hashtags", "{points}"),
+        "week": ("a plan of the week for posts and work, Monday to Sunday, one or two short lines for each day", "{points}")}
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+def week_of(points: list[str]) -> str:
+    """The person's own points spread over the seven days, in their order. A point that names a day goes to that day. A day with nothing stays open."""
+    days: list[list[str]] = [[] for _ in DAYS]; rest = []
+    for p in points:
+        hit = next((i for i, d in enumerate(DAYS) if re.search(rf"\b{d}\b", p, re.I)), None)
+        rest.append(p) if hit is None else days[hit].append(re.sub(rf"^{DAYS[hit]}\s*[:,-]\s*", "", p, flags=re.I) or p)
+    for i, p in enumerate(rest): days[i * 7 // len(rest) if len(rest) <= 7 else i % 7].append(p)
+    return "\n\n".join(f"{d}\n" + ("\n".join(f"- {x}" for x in days[i]) or "[free]") for i, d in enumerate(DAYS))
+
+def keeps_numbers(text: str, given: str) -> bool:
+    from .rji_biz import keeps_to_facts
+    return keeps_to_facts(text, given)
+
+def draft_of(db: Session, u: M.User, doc: str, text: str, lang: str | None, tone: str | None) -> dict:
+    from . import rji_models
+    from .rji_plans import tier_of
+    what, layout = DOCS[doc]; points = [x.strip(" -•*") for x in text.splitlines() if x.strip()]
+    plain = week_of(points) if doc == "week" else layout.format(points="\n".join((f"- {x}" for x in points) if len(points) > 1 and doc != "caption" else points))
+    rule = (f"Write {what} from the person's points" + (f", in a {tone} tone" if tone else "") + (f", in {WRITE[wbase(lang)][0]}" if lang else ", in the same language as the points") +
+            ". Use only these points. Where a name, price, date or address is missing, put it in [square brackets] for the person to fill in. Never invent one. Only the text itself.")
+    try: out = rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": rule}, {"from": "user", "text": text}], prefer="server")
+    except Exception: out = None
+    t = ((out or {}).get("text") or "").strip()[:4000]; ok = bool(t) and keeps_numbers(t, text)
+    return {"kind": "draft", "doc": doc, "available": True, "text": t if ok else plain, "items": [], "model": out.get("model") if ok and out else None,
+            "note": "A draft by RAJI. Fill in the [brackets] and check every line before you use it." if ok else "A plain layout with your own points. Fill in the [brackets]."}
+
 def _gate(db: Session, u: M.User):
     from .realtime import feature
     from .rji_ai import on_for, settings_of
@@ -37,7 +74,8 @@ def _gate(db: Session, u: M.User):
     if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "RAJI chat is off in your RAJI settings")
 
 class AssistIn(BaseModel):
-    kind: Literal["summary", "reply", "polish", "tone", "reminders", "actions"]; text: str = Field(min_length=2, max_length=4000)
+    kind: Literal["summary", "reply", "polish", "tone", "reminders", "actions", "draft"]; text: str = Field(min_length=2, max_length=4000)
+    doc: Literal["email", "letter", "coverLetter", "proposal", "script", "caption", "week"] | None = None      # draft only
     tone: Literal[TONES] | None = None; lang: str | None = Field(default=None, max_length=10)  # type: ignore[valid-type]
     source: Literal["voiceNote"] | None = None      # where the text came from: a voice note's transcript needs features.rjiVoiceActions
 
@@ -65,6 +103,9 @@ def assist(b: AssistIn, u: M.User = Depends(write_limit("assistant")), db: Sessi
     from .assistant import mask
     from .rji_plans import tier_of
     text, _ = mask(b.text.strip())                                   # card numbers, OTPs and the like never reach a model
+    if b.kind == "draft":
+        if not b.doc: raise HTTPException(422, "Pick what to write")
+        return draft_of(db, u, b.doc, text, b.lang, b.tone)
     system = PROMPTS[b.kind].format(tone=b.tone or "")
     if b.lang: system = system.replace("Reply in the same language and script as the text.", f"Reply in {WRITE[wbase(b.lang)][0]}.")
     out = rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": system}, {"from": "user", "text": text}], prefer="server")
@@ -90,5 +131,5 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     _gate(db, u)
     from . import rji_models
     cfg = rji_models.config(db)
-    return {"kinds": sorted(PROMPTS), "tones": TONES, "modelOn": bool(cfg.get("serverOn") or cfg.get("externalOn")),
+    return {"kinds": sorted([*PROMPTS, "draft"]), "docs": list(DOCS), "tones": TONES, "modelOn": bool(cfg.get("serverOn") or cfg.get("externalOn")),
             "limits": ["Works on the text you send; RAJI does not read your chats.", "Nothing you send here is stored.", "Reminder times are found by fixed rules."]}

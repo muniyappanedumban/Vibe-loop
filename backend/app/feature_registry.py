@@ -137,6 +137,7 @@ META["contactLookOneWay"] = ("core", "vibeloop3", "normal", ["contactMatch"])
 META["glowMessages"] = ("glow", "vibeloop3", "normal", [])
 META["mentionJump"] = ("hush", "vibeloop6", "normal", [])
 META["photoShrink"] = ("core", "vibeloop6", "normal", [])   # starts OFF; a crash fix for very big photos
+META["uploadQualityEach"] = ("core", "vibeloop5", "normal", [])   # 15 Dec owner "OK all": choose 720p, HD or Original for each upload
 META["chatMultiSend"] = ("hush", "vibeloop6", "normal", [])   # L1203/L1204/L1208, OFF
 META["multiIdentity"] = ("glow", "vibeloop6", "normal", [])   # L1179, OFF
 META["townBoard"] = ("hush", "vibeloop6", "normal", [])   # L1025/L1329, OFF
@@ -156,6 +157,7 @@ META["vibeId"] = ("glow", "vibeloop7", "normal", [])   # R167-01
 META["vibeConstellation"] = ("glow", "vibeloop7", "normal", [])   # R167-04
 META["vibeTrace"] = ("glow", "vibeloop7", "normal", [])   # R167-07
 META["vibeCapsule"] = ("glow", "vibeloop7", "normal", [])   # R167-08 (Glow part; needs addons.glow.capsules, asked by routes_addons)
+META["roundVideo"] = ("hush", "vibeloop5", "normal", ["chatMedia", "chatVideos"])   # round video messages
 META["vibeCapsulePlace"] = ("glow", "vibeloop7", "normal", ["vibeCapsule"])   # R167-08 place capsules (location: asked by location_gate.allowed)
 META["vibeEcho"] = ("glow", "vibeloop7", "normal", ["echoes"])   # R167-09
 META["vibeArchive"] = ("glow", "vibeloop7", "normal", [])   # R167-10
@@ -243,6 +245,10 @@ META["campaignMirror"] = ("reach", "vibeloop4", "normal", [])      # 41 decision
 META["adsMoreBids"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # vl5 audit #44: CPA/CPE/day/whole-run bids, OFF
 META["forgotPassword"] = ("core", "vibeloop4", "normal", [])      # vl5 audit #31: forgot password by code, OFF
 META["leadChat"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # owner 12 Dec leads part B: chat with a lead, a group per form, OFF
+META["rjiPricesLimits"] = ("core", "vibeloop5", "money", ["rji"])
+META["creditsLow"] = ("money", "vibeloop5", "normal", ["money"]); META["planPause"] = ("money", "vibeloop5", "normal", ["money"]); META["buyerGstin"] = ("money", "vibeloop5", "normal", ["money"]); META["debitNotes"] = ("money", "vibeloop5", "money", ["money"])
+META["payNotDone"] = ("money", "vibeloop5", "normal", ["money"]); META["payMail"] = ("money", "vibeloop5", "normal", ["money"])      # notices about a payment, OFF
+META["proformaInvoice"] = ("money", "vibeloop5", "money", [])      # proforma invoice before paying, OFF
 META["invoicePdf"] = ("money", "vibeloop4", "money", [])      # R193 invoice PDFs, OFF
 META["adsPrepayFull"] = ("money", "vibeloop4", "money", ["adsManager"])      # R191 pay before start, OFF
 META["adworks.ctaByGoal"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # R191 buttons by goal, OFF

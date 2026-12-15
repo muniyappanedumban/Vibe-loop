@@ -1,0 +1,137 @@
+"""Launch control (owner 16 Dec, yes to "LoopVib before we build"): one simple list of what is ready, and a button that turns on everything that is.
+It extends the feature centre: the same features, names and switches, the same guards and the same history (config layers).
+
+  GET  /admin/launch                 every feature: on | ready | needs | no, with the reason in words
+  PUT  /admin/launch/{key}           {state, words, reason}: staff record a proof (ready) or what is missing (needs, no)
+  POST /admin/launch/on              {reason, dryRun, keys?}: turns on what is Ready, and only that
+  POST /admin/launch/undo            {reason}: turns off what the last run turned on, where nobody changed it since
+
+Ready is never a guess: without a recorded proof a feature says "No test recorded yet". Money, ads, what guards people, unlicensed and unbuilt
+parts are never part of the button, whatever is recorded: each is switched on alone, on its own page, with its own guards."""
+import copy, re
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import Field
+from sqlalchemy.orm import Session
+from . import feature_center as FC, feature_registry as FR, models as M
+from .db import get_db
+from .security import audit
+
+router = APIRouter(tags=["admin"])
+PROOF, LAST, MOST = "launchProof", "launchLast", 300
+ALONE_RISK = {"money", "privacy", "security", "protected", "safety", "staff", "high"}
+ALONE_SIDE = {"money", "reach", "ads", "security", "admin", "trust"}
+ALONE_NAME = re.compile(r"^ads?([A-Z.]|$)|Ads|^adworks|[pP]ay|[wW]allet|[uU]pi|[mM]oney|^earn|[pP]aid|[sS]hop(?!List)|[gG]ift|[bB]oost|[pP]rice")
+LICENCE = re.compile(r"[mM]usic|[sS]ong(?!s?Link)|[fF]ilm|[lL]icen")
+
+def _kv(db: Session, key: str) -> dict:
+    r = db.get(M.KV, ("appcfg", key), populate_existing=True); return dict(r.value) if r and isinstance(r.value, dict) else {}
+
+def alone(key: str, seen: tuple = ()) -> str | None:
+    """Why this one is never part of the button, or None. What it needs counts too."""
+    from .settings_guard import money_switches
+    side, _, risk, needs = (*FR.META.get(key, ("core", "", "normal", [])), None, None, None, None)[:4]
+    if key in money_switches() or risk == "money" or side in ("money", "reach", "ads") or ALONE_NAME.search(key.split(".")[-1]) or key.startswith("adworks"): return "Money or ads: switched on alone, on its own page"
+    if LICENCE.search(key): return "Needs a licence: switched on alone"
+    if FC.essential(key) or key in FC.QUIET or risk in ALONE_RISK or side in ALONE_SIDE: return "Protects people or data: switched on alone"
+    for n in needs or []:
+        if n not in seen and (w := alone(n, (*seen, key))): return f"Works only with {FC.about(n)['name']}. {w}"
+    return None
+
+def rows(db: Session) -> list[dict]:
+    from .config_resolver import resolve
+    cfg = resolve(db, None, narrow=False); proof = _kv(db, PROOF); holds, modes = FR.holds(db), FR.modes(db); ids = FC.ids(); out = {}
+    def is_on(k):
+        b = k.split("."); return (((cfg.get("addons") or {}).get(b[1]) or {}).get(b[2]) if k.startswith("addons.") else cfg["features"].get(k)) is True
+    def one(k, seen=()):
+        if k in out: return out[k]
+        a = FC.about(k); p = proof.get(k) if isinstance(proof.get(k), dict) else {}; why = alone(k)
+        r = {"id": k, "name": a["name"], "line": a["purpose"], "module": FC.side(k) or "core", "proof": p.get("words") if p.get("state") == "ready" else None, "by": p.get("by"), "at": p.get("at"), "alone": bool(why)}
+        if is_on(k): s, w = "on", "On"
+        elif a.get("notReady"): s, w = "no", "Not built yet, or no screen uses it"
+        elif k in holds: s, w = "no", "Held by staff"
+        elif (modes.get(k) or {}).get("mode") in ("off", "maintenance"): s, w = "no", "Closed in All switches"
+        elif p.get("state") in ("needs", "no"): s, w = p["state"], p["words"]
+        elif why: s, w = "needs", why
+        elif p.get("state") != "ready": s, w = "needs", "No test recorded yet"
+        else:
+            s, w = "ready", p["words"]
+            for n in (*FR.META.get(k, ("", "", "", [])), [])[3] or []:
+                if n in ids and n not in seen and one(n, (*seen, k))["state"] not in ("on", "ready"): s, w = "needs", f"Works only with {FC.about(n)['name']}, which is not ready"; break
+        out[k] = {**r, "state": s, "why": w}; return out[k]
+    return [one(k) for k in sorted(ids)]
+
+@router.get("/admin/launch")
+def page(a: M.User = Depends(FC.STAFF), db: Session = Depends(get_db)):
+    items = rows(db); last = _kv(db, LAST)
+    return {"items": items, "counts": {s: sum(i["state"] == s for i in items) for s in ("on", "ready", "needs", "no")},
+            "last": {"at": last["at"], "by": last["by"], "reason": last["reason"], "n": len(last["keys"])} if last.get("keys") else None}
+
+class ProofIn(FC.Strict):
+    state: Literal["ready", "needs", "no", "clear"]; words: str = Field(default="", max_length=300); reason: str = FC.REASON
+
+@router.put("/admin/launch/{key}")
+def record(key: str, b: ProofIn, a: M.User = Depends(FC.STAFF), db: Session = Depends(get_db)):
+    from .settings_guard import hold_settings
+    if key not in FC.ids(): raise HTTPException(404, "Unknown feature")
+    words = b.words.strip(); hold_settings(db)
+    if b.state == "ready" and len(words) < 15: raise HTTPException(422, "Write what was tested, by whom and the result (15 characters or more)")
+    if b.state == "ready" and FC.about(key).get("notReady"): raise HTTPException(409, "This part is not built yet, so it can't be ready")
+    if b.state in ("needs", "no") and len(words) < 5: raise HTTPException(422, "Write what is missing")
+    v = _kv(db, PROOF); v.pop(key, None)
+    if b.state != "clear": v[key] = {"state": b.state, "words": words, "by": a.handle, "at": M.now_ms()}
+    db.merge(M.KV(ns="appcfg", key=PROOF, value=v)); audit(db, a.handle, "launch.record", f"{key} {b.state}: {words} · {b.reason}"[:300]); db.commit()
+    return next(r for r in rows(db) if r["id"] == key)
+
+def _box(base: dict, key: str) -> tuple[dict, str]:
+    box = base; b = key.split(".")
+    for part in b[:2] if key.startswith("addons.") else ["features"]: box = box.setdefault(part, {})
+    return box, b[2] if key.startswith("addons.") else key
+
+def _save(db: Session, a: M.User, base: dict, why: str):
+    """Through the one door of every settings change: its guards, its history and, where the owner asked for it, a second person."""
+    from .routes_config import save_layer
+    return save_layer(db, a, "base", base, commit=False, why=why)
+
+def _done(r) -> bool: return isinstance(r, dict) and r.get("ok") is True
+
+class OnIn(FC.Strict):
+    reason: str = FC.REASON; dryRun: bool = False; keys: list[str] | None = Field(default=None, min_length=1, max_length=MOST)      # keys: what the page showed; anything that stopped being ready since is refused
+
+@router.post("/admin/launch/on")
+def turn_on(b: OnIn, a: M.User = Depends(FC.STAFF), db: Session = Depends(get_db)):
+    from .settings_guard import hold_settings
+    hold_settings(db); items = rows(db); ready = {r["id"]: r for r in items if r["state"] == "ready"}
+    if b.keys and (bad := [k for k in b.keys if k not in ready]): raise HTTPException(409, f"Not ready any more: {', '.join(bad)[:200]}. Nothing was changed")
+    want = sorted(set(b.keys or ready))
+    for k in [*want]:      # what it needs comes with it
+        stack = [k]
+        while stack:
+            for n in (*FR.META.get(stack.pop(), ("", "", "", [])), [])[3] or []:
+                if n in ready and n not in want: want.append(n); stack.append(n)
+    if b.dryRun: return {"dryRun": True, "on": [{"id": k, "name": ready[k]["name"], "why": ready[k]["why"]} for k in sorted(want)], "left": sum(r["state"] in ("needs", "no") for r in items)}
+    if not want: raise HTTPException(409, "Nothing is ready to turn on")
+    if len(want) > MOST: raise HTTPException(422, f"At most {MOST} at a time")
+    r = db.get(M.KV, ("config", "base"), populate_existing=True); base = copy.deepcopy(r.value) if r and isinstance(r.value, dict) else {}; was = {}
+    for k in want: box, n = _box(base, k); was[k] = box.get(n); box[n] = True
+    got = _save(db, a, base, b.reason)
+    if not _done(got): return got      # waits for a second person: nothing is on yet, so there is nothing to undo
+    db.merge(M.KV(ns="appcfg", key=LAST, value={"keys": was, "by": a.handle, "at": M.now_ms(), "reason": b.reason})); audit(db, a.handle, "launch.on", f"{len(want)} features: {b.reason} · {', '.join(want)}"[:300]); db.commit()
+    return {"dryRun": False, "on": [{"id": k, "name": ready[k]["name"]} for k in sorted(want)], "version": got["version"]}
+
+class UndoIn(FC.Strict): reason: str = FC.REASON
+
+@router.post("/admin/launch/undo")
+def undo(b: UndoIn, a: M.User = Depends(FC.STAFF), db: Session = Depends(get_db)):
+    from .settings_guard import hold_settings
+    hold_settings(db); last = _kv(db, LAST)
+    if not last.get("keys"): raise HTTPException(409, "There is nothing to undo")
+    r = db.get(M.KV, ("config", "base"), populate_existing=True); base = copy.deepcopy(r.value) if r and isinstance(r.value, dict) else {}; off, left = [], []
+    for k, was in last["keys"].items():
+        box, n = _box(base, k)
+        if box.get(n) is not True: left.append(k); continue      # somebody changed it since: theirs stays
+        if was is None: box.pop(n)
+        else: box[n] = was
+        off.append(k)
+    if off and not _done(got := _save(db, a, base, b.reason)): return got
+    db.merge(M.KV(ns="appcfg", key=LAST, value={})); audit(db, a.handle, "launch.undo", f"{len(off)} features: {b.reason}"[:300]); db.commit(); return {"off": sorted(off), "left": sorted(left)}

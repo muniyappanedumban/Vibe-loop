@@ -34,6 +34,10 @@ def row(o: M.Order) -> dict:
             "providerRef": o.provider_ref, "status": o.status, "fee": o.fee, "testMode": o.test_mode, "sandbox": (o.provider_ref or "").startswith("sbx_"),
             "at": o.at, "paidAt": o.paid_at}
 
+def hows(db: Session, ids: list[str]) -> dict[str, dict]:
+    """How each was paid and why it failed, as the gateway said (pay_more.note_how)."""
+    return {k: {"way": v.get("way"), "failReason": v.get("why")} for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == "payhow", M.KV.key.in_(ids)))} if ids else {}
+
 def stages(db: Session, rows: list[M.Order]) -> dict[str, str]:
     """Audit C-66: the order's status, or what the refunds and disputes say about it. Whether the provider settled it isn't kept per order."""
     from .models_recon import Refund
@@ -55,7 +59,8 @@ def orders(status: str | None = Filters["status"], provider: str | None = Filter
     total = db.scalar(select(func.count()).select_from(s.subquery()))
     rows = db.scalars(s.order_by(M.Order.at.desc()).limit(limit).offset(offset)).all()
     st = stages(db, rows)
-    return {"total": total, "orders": [{**row(o), "stage": st[o.id]} for o in rows]}
+    how = hows(db, [o.id for o in rows])
+    return {"total": total, "orders": [{**row(o), "stage": st[o.id], **how.get(o.id, {})} for o in rows]}
 
 @router.get("/admin/money/orders.csv")
 def orders_csv(status: str | None = Filters["status"], provider: str | None = Filters["provider"], kind: str | None = Filters["kind"], q: str | None = Filters["q"],

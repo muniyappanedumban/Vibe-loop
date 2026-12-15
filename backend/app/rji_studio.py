@@ -28,7 +28,7 @@ from .security import audit, current_user
 log = logging.getLogger("vibeloop.rji")
 router = APIRouter(tags=["rji"])
 NS = "rji"
-DEFAULTS = {"maxSec": 60, "lipSync": False, "voiceClone": False, "textToVideo": False, "device": "cpu", "textVideoMaxSec": 6, "perDayAll": 200, "engines": {}, "note": "Avatar clips: your photo, our voice, subtitles; not lip-synced. Lip-sync and voice clone are not available yet."}
+DEFAULTS = {"maxSec": 60, "lipSync": False, "voiceClone": False, "textToVideo": False, "textToImage": False, "device": "cpu", "textVideoMaxSec": 6, "perDayAll": 200, "engines": {}, "note": "Avatar clips: your photo, our voice, subtitles; not lip-synced. Lip-sync and voice clone are not available yet."}
 MAX_TRIES = 2
 STUCK = 30 * 60_000      # a clip still "running" after this was cut off by a restart
 CLIP_NAMES = ("rji-avatar.mp4", "rji-text-video.mp4")      # ai_label.py: a post with one of these always says AI-made
@@ -301,13 +301,13 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
 
 class EngineIn(BaseModel): bin: str = Field(min_length=1, max_length=400); model: str = Field(min_length=1, max_length=400)
 class CfgIn(BaseModel):
-    maxSec: int | None = Field(default=None, ge=5, le=180); lipSync: bool | None = None; voiceClone: bool | None = None; textToVideo: bool | None = None; device: str | None = Field(default=None, pattern="^(cpu|gpu)$"); textVideoMaxSec: int | None = Field(default=None, ge=2, le=30); perDayAll: int | None = Field(default=None, ge=0, le=10000)
-    lipSyncEngine: EngineIn | None = None; voiceCloneEngine: EngineIn | None = None; textToVideoEngine: EngineIn | None = None      # owner-installed paths; registering does not turn it on
+    maxSec: int | None = Field(default=None, ge=5, le=180); lipSync: bool | None = None; voiceClone: bool | None = None; textToVideo: bool | None = None; textToImage: bool | None = None; device: str | None = Field(default=None, pattern="^(cpu|gpu)$"); textVideoMaxSec: int | None = Field(default=None, ge=2, le=30); perDayAll: int | None = Field(default=None, ge=0, le=10000)
+    lipSyncEngine: EngineIn | None = None; voiceCloneEngine: EngineIn | None = None; textToVideoEngine: EngineIn | None = None; textToImageEngine: EngineIn | None = None      # owner-installed paths; registering does not turn it on
 
 def _engine_status(cfg: dict) -> dict:
     from . import rji_avatar
     out = {}
-    for name, cls in (("lipSync", "Wav2Lip/SadTalker class"), ("voiceClone", "XTTS/OpenVoice class"), ("textToVideo", "open text-to-video class")):
+    for name, cls in (("lipSync", "Wav2Lip/SadTalker class"), ("voiceClone", "XTTS/OpenVoice class"), ("textToVideo", "open text-to-video class"), ("textToImage", "open text-to-picture class")):
         e = (cfg.get("engines") or {}).get(name) or {}
         out[name] = (f"installed: {e.get('bin')}" if rji_avatar.present(cfg, name) else (f"registered but files missing ({e.get('bin')})" if e.get("bin") else f"none installed ({cls}: owner's yes needed)"))
     return out
@@ -326,13 +326,13 @@ def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
 def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("config"))):
     from . import rji_avatar
     row = kv_lock(db, NS, "studio", {}); v = dict(row.value or {}); v.setdefault("engines", {}); v["engines"] = dict(v["engines"])
-    for name, eng in (("lipSync", b.lipSyncEngine), ("voiceClone", b.voiceCloneEngine), ("textToVideo", b.textToVideoEngine)):
+    for name, eng in (("lipSync", b.lipSyncEngine), ("voiceClone", b.voiceCloneEngine), ("textToVideo", b.textToVideoEngine), ("textToImage", b.textToImageEngine)):
         if eng is not None:
             if not (rji_avatar.allowed_path(eng.bin) and rji_avatar.allowed_path(eng.model)): raise HTTPException(422, "An engine must be inside the server's engines folder (RJI_ENGINES_DIR)")
             v["engines"][name] = {"bin": eng.bin, "model": eng.model}       # register the owner's installed paths
-    for name, want in (("lipSync", b.lipSync), ("voiceClone", b.voiceClone), ("textToVideo", b.textToVideo)):
+    for name, want in (("lipSync", b.lipSync), ("voiceClone", b.voiceClone), ("textToVideo", b.textToVideo), ("textToImage", b.textToImage)):
         if want and not rji_avatar.present(v, name):
-            raise HTTPException(409, f"No {name} engine is installed (register its bin and model path first, and make sure the files are really on the server). It stays off until the owner approves and installs a model download.")
-    for k in ("maxSec", "lipSync", "voiceClone", "textToVideo", "device", "textVideoMaxSec", "perDayAll"):
+            raise HTTPException(409, f"{dict(lipSync='Lip-sync', voiceClone='Voice clone', textToVideo='Text to video')[name]} can’t be turned on yet: no engine is installed on the server. Put the program and its model there first, then fill in both paths here.")
+    for k in ("maxSec", "lipSync", "voiceClone", "textToVideo", "textToImage", "device", "textVideoMaxSec", "perDayAll"):
         if getattr(b, k) is not None: v[k] = getattr(b, k)
-    row.value = v; audit(db, staff.handle, "rji.studio.config", ",".join(k for k in ("maxSec", "lipSync", "voiceClone", "textToVideo", "device", "textVideoMaxSec", "perDayAll", "lipSyncEngine", "voiceCloneEngine", "textToVideoEngine") if getattr(b, k) is not None)); db.commit(); return admin_get(db)
+    row.value = v; audit(db, staff.handle, "rji.studio.config", ",".join(k for k in ("maxSec", "lipSync", "voiceClone", "textToVideo", "textToImage", "device", "textVideoMaxSec", "perDayAll", "lipSyncEngine", "voiceCloneEngine", "textToVideoEngine", "textToImageEngine") if getattr(b, k) is not None)); db.commit(); return admin_get(db)

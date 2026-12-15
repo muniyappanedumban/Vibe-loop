@@ -94,3 +94,15 @@ def test_duet_needs_both_people_and_never_guesses(client, riya, admin, on, monke
     assert client.post("/rji/duet/cvduet1/ask", headers=riya, json={"q": "Still there?"}).status_code == 409
     monkeypatch.setitem(BASE["features"], "rjiDuet", False)
     assert client.get("/rji/duet/cvduet1", headers=riya).status_code == 404
+
+
+def test_group_help_is_turned_on_by_the_groups_lead_only(client, riya, admin, on, monkeypatch):
+    _all(monkeypatch); monkeypatch.setitem(BASE["features"], "rjiGroupHelp", True)
+    with SessionLocal() as db:
+        db.add(M.Conv(id="cvgrp2", members=["usr_riya", "usr_admin"], group=True, created_by="usr_riya", state={"_g": {"owner": "usr_riya", "admins": []}})); db.commit()
+    assert client.put("/rji/duet/cvgrp2", headers=admin, json={"on": True}).status_code == 403
+    st = client.get("/rji/duet/cvgrp2", headers=admin).json(); assert st["active"] is False and st["canChange"] is False
+    assert client.post("/rji/duet/cvgrp2/ask", headers=admin, json={"q": "Where should we meet?"}).status_code == 409
+    assert client.put("/rji/duet/cvgrp2", headers=riya, json={"on": True}).json()["active"] is True
+    a = client.post("/rji/duet/cvgrp2/ask", headers=admin, json={"q": "Where should we meet?"}); assert a.status_code == 200 and a.json()["stored"] is False
+    assert client.put("/rji/duet/cvgrp2", headers=riya, json={"on": False}).json()["active"] is False

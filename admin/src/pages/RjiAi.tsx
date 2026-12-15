@@ -1,12 +1,16 @@
 /* RAJI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All switches: features.rji + rji*),
    feature × tier entitlements, plans and prices of the separate RAJI subscription, one person's overrides, and the models. Every change is a
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
+import { RjiLimits, RjiPrices } from './RjiLimits';
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
+import RjiGatewayCard from './RjiGatewayCard';
+import RjiLanguagesCard from './RjiLanguagesCard';
 import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import PaidAiCard from './PaidAiCard';
 import RajiLabelCard from './RajiLabelCard';
 import RajiBusinessCard from './RajiBusinessCard';
+import { FamilyShieldCard, ShopVisitsCard, WinBackCard } from './ShieldWinBackCards';
 import PetCareCard from './PetCareCard';
 import RjiEmergencyCard, { RjiModelRollbackCard } from './RjiEmergencyCard';
 import { useCallback, useEffect, useState } from 'react';
@@ -27,7 +31,7 @@ type Desk = { sections: { key: string; name: string; on: boolean; page: string }
 type Audience = { promotionId: string; has: boolean; matched?: string; floor?: number; consent?: string; attested?: boolean; dpdpNote?: string };
 type Editor = { cats: Record<string, { on: boolean; tier: string; name: string; how: string; tool: string; switch: string; where: string; waiting: boolean }>; tiers: string[]; count: number; note: string };
 type Phone = { wakeWords: string[]; actions: Record<string, boolean>; upiMaxRupees: number; emergencyNumber: string; apps: Record<string, string>; note: string };
-type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVideo?: boolean; device?: string; textVideoMaxSec?: number; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
+type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVideo?: boolean; textToImage?: boolean; device?: string; textVideoMaxSec?: number; renderer: string; piper: boolean; engines: Record<string, string>; enginePaths: Record<string, { bin: string | null; model: string | null }>; jobs: Record<string, number> };
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'RAJI chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
@@ -130,6 +134,8 @@ export function RjiAi() {
       </tbody></table>
       <p className="small">Bundle a tier into a LoopVib plan: add the key rji:plus, rji:pro or rji:business to that plan's features (Subscriptions desk). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
     </Card>}
+    {tab === 'Plans' && fin && <RjiPrices />}
+    {tab === 'Plans' && <RjiLimits />}
     {tab === 'Person' && <Card title="One person">
       <div className="row"><input aria-label="user id" placeholder="user id (usr_…)" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn" disabled={busy || !uid.trim()} onClick={findPerson}>Open</button></div>
       {person && <>
@@ -165,6 +171,8 @@ export function RjiAi() {
         <tr><td>Download over Wi-Fi only</td><td><Toggle on={models.phoneWifiOnly} label="wifi only" disabled={busy} onClick={() => saveModels({ phoneWifiOnly: !models.phoneWifiOnly })} /></td></tr>
       </tbody></table>
     </Card>}
+    {tab === 'Voice' && <RajiExtra />}
+    {tab === 'Models' && models && <RjiGatewayCard installed={health?.models ?? []} />}
     {tab === 'Voice' && voice && <Card title="Voice and languages" extra={<Pill tone={voice.listen ? 'mint' : 'amber'}>{voice.listen ? 'listening works here (whisper.cpp)' : 'no whisper on this server: typing only'}</Pill>}>
       <p className="muted">{voice.note} Indian languages first: the language spoken or written is detected (Hinglish too) when the rjiLangDetect switch and the person's own auto-detect are on; the reply comes in that language, with ₹, lakh and crore.</p>
       <table className="tbl"><tbody>
@@ -179,6 +187,7 @@ export function RjiAi() {
         <tr><td>Disclosure (always spoken first to somebody else)</td><td>{Object.entries(voice.disclosure).map(([c, t]) => <div key={c} className="muted">{c}: {t}</div>)}</td></tr>
       </tbody></table>
     </Card>}
+    {tab === 'Voice' && <RjiLanguagesCard />}
     {tab === 'Integrations' && integ && <Card title="Integrations: what RAJI may read and reply to">
       <p className="muted">{integ.note} A person can connect only an integration that is available and configured; the others show as unavailable in the app, with this note.</p>
       <table className="tbl"><thead><tr><th>Integration</th><th>Available</th><th>Configured</th><th>Note shown to people</th></tr></thead><tbody>
@@ -187,6 +196,7 @@ export function RjiAi() {
           <td><input aria-label={`${i.name} note`} defaultValue={i.note} disabled={busy} onBlur={e => e.target.value !== i.note && saveInteg(i.id, { note: e.target.value })} /></td></tr>)}
       </tbody></table>
     </Card>}
+    {tab === 'Shield' && <FamilyShieldCard />}
     {tab === 'Shield' && shield && <Card title="RAJI Shield: scam, phishing and threat checks" extra={shieldOv ? <Pill tone={shieldOv.openAdminAlerts ? 'amber' : 'mint'}>{shieldOv.openAdminAlerts} open alerts</Pill> : null}>
       <p className="muted">{shield.limits}</p>
       <table className="tbl"><tbody>
@@ -261,6 +271,11 @@ export function RjiAi() {
         <tr><td>Runs on</td><td><select aria-label="engine device" value={studio.device ?? 'cpu'} disabled={busy} onChange={e => saveStudio({ device: e.target.value })}><option value="cpu">CPU (no extra cost)</option><option value="gpu">GPU (only if the server has one)</option></select></td></tr>
         <tr><td>Text to video ON</td><td><Toggle on={studio.textToVideo === true} label="textToVideo" disabled={busy} onClick={() => saveStudio({ textToVideo: !studio.textToVideo })} /></td></tr>
       </tbody></table>
+      <h4>Pictures and videos made by AI</h4>
+      <p className="muted">{['textToImage', 'textToVideo'].every(k => /^none|missing/.test(studio.engines[k] ?? 'none')) ? 'Not available yet. Both stay OFF until a server that can run them is added and tested. People see nothing of them.' : 'An engine is on the server. People see only what is ON.'}</p>
+      <table className="tbl"><tbody>
+        <tr><td>Text to picture ON</td><td><Toggle on={studio.textToImage === true} label="textToImage" disabled={busy || /^none|missing/.test(studio.engines.textToImage ?? 'none')} onClick={() => saveStudio({ textToImage: !studio.textToImage })} /></td></tr>
+      </tbody></table>
       <p className="muted">Jobs: {Object.entries(studio.jobs).map(([k, v]) => `${k} ${v}`).join(' · ')}</p>
     </Card>}
     {tab === 'Editor' && editor && <Card title={`RAJI editor catalogue: ${editor.count} categories, each an existing LoopVib tool`}>
@@ -323,7 +338,22 @@ export function RjiAi() {
     </Card>}
     {tab === 'Outreach' && <><RjiOutreachCard /><RjiLeadsCard /></>}
     {tab === 'Insights' && <><RjiInsightsCard /><RjiLessonsCard /></>}
-    {tab === 'Business' && <RajiBusinessCard />}
+    {tab === 'Business' && <><RajiBusinessCard /><WinBackCard /><ShopVisitsCard /></>}
     {tab === 'Pets' && <PetCareCard />}
   </>;
+}
+
+/** Catch me up, Talk to RAJI and the marketing helper (16 Dec): the admin's limits. The three switches are on the Switches page: rajiCatchUp, rajiTalk, rajiMarketing. */
+type Extra = { catchPerDay: number; catchMin: number; talkMinutes: number; ideasPerDay: number; notAllowed: string[] };
+function RajiExtra() {
+  const { Card } = KIT;
+  const [x, setX] = useState<Extra | null>(null); const [err, setErr] = useState('');
+  useEffect(() => { api<Extra>('/admin/raji/extra').then(setX).catch(e => setErr(e?.message ?? 'Could not load')); }, []);
+  const save = (body: Partial<Extra>) => { setErr(''); api<Extra>('/admin/raji/extra', { method: 'PUT', body }).then(setX).catch(e => setErr(e?.message ?? 'Not saved')); };
+  const num = (k: 'catchPerDay' | 'catchMin' | 'talkMinutes' | 'ideasPerDay', label: string) => x && <tr><td>{label}</td><td><input key={x[k]} className="narrow" type="number" aria-label={label} defaultValue={x[k]} onBlur={e => Number(e.target.value) !== x[k] && save({ [k]: Number(e.target.value) })} /></td></tr>;
+  return <Card title="Catch me up, Talk to RAJI, marketing helper">
+    <p className="muted">All three start OFF: switch them on with rajiCatchUp, rajiTalk and rajiMarketing. Summaries are made on the person's phone; the server never sees a word of them.</p>
+    {x ? <table className="tbl"><tbody>{num('catchPerDay', 'Catch me up: uses a day, per person')}{num('catchMin', 'Catch me up: smallest number of unread')}{num('talkMinutes', 'Talk to RAJI: minutes a day, per person')}{num('ideasPerDay', 'Marketing helper: ideas a day')}
+      <tr><td>Words not allowed in an ad (one on each line)</td><td><textarea key={x.notAllowed.join()} aria-label="words not allowed" rows={4} defaultValue={x.notAllowed.join('\n')} onBlur={e => e.target.value !== x.notAllowed.join('\n') && save({ notAllowed: e.target.value.split('\n') })} /></td></tr></tbody></table> : !err && <p className="muted">Loading…</p>}
+    {err && <p role="alert">{err}</p>}</Card>;
 }

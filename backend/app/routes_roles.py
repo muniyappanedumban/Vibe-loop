@@ -3,6 +3,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
+from . import first_release
 from .db import get_db
 from .security import audit
 from .perms import perm, user_perms, role_perms, granular_on, AREAS, PERMISSIONS, EDITABLE_ROLES, DEFAULT_MATRIX, OWNER_ONLY, ACTION_PERMS, LIMITED, ACTIONS
@@ -17,7 +18,8 @@ def owner_only(u: M.User = Depends(perm())) -> M.User:
 
 @router.get("/admin/me/permissions")
 def my_perms(u: M.User = Depends(perm()), db: Session = Depends(get_db)):
-    return {"role": u.role, "perms": sorted(user_perms(db, u)), "granular": granular_on(db, u)}
+    return {"role": u.role, "perms": sorted(user_perms(db, u)), "granular": granular_on(db, u),
+            "closed": [k for k, v in (("ads", first_release.no_ads()), ("payments", first_release.no_payments())) if v]}      # held by the server itself; the pages say so
 
 @router.get("/admin/roles")
 def matrix(u: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db)):

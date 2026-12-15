@@ -87,7 +87,10 @@ def turn(b: TurnIn, req: Request, u: M.User = Depends(write_limit("rji_voice")),
     g = gate(db, u, "voice"); s = settings_of(db, u); cfg = config(db)
     if not s["switches"].get("microphone", True): raise HTTPException(403, "Microphone access is off in your RAJI settings")
     want = base(b.lang or s.get("lang")); whisper_lang = "auto" if (s.get("autoDetect", True) and b.lang is None) else want
+    from . import rji_limits as RL
+    RL.voice_open(db, u, g["tier"]); clip = db.get(M.MediaFile, b.url.split("/")[-1].split("?")[0].split(".")[0]); sec = float(clip.duration_sec or 0) if clip else 0.0
     text, heard = clip_to_text(db, u, b.url, whisper_lang if whisper_lang in ("auto", *LANGS) else "auto", cfg["maxClipSec"])
+    RL.voice_used(db, u, sec or len(text.split()) / 2.5)      # a clip with no known length counts by its words
     if not text: return {"heard": "", "reply": None, "speak": None, "stored": False, "message": "I did not catch that. Please try again or type."}
     out = respond(db, u, text, b.conversationId, b.lang, client_ip(req), store=bool(s.get("saveVoiceTranscripts")), voice=True, heard=heard, g={**g, "tier": g["tier"]})
     lang = out["reply"]["lang"]

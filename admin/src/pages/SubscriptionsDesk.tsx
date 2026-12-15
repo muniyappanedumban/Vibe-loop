@@ -7,7 +7,7 @@ import { SealPrices } from './SealPrices';
 
 type Sub = { id: string; planName: string; status: string; renewsAt: number; cancelAtPeriodEnd: boolean; graceUntil: number | null; failedRenewals: number; userId: string; handle: string };
 type Rules = { graceDays: number; renewalNoticeDays: number; allowPlanChange: boolean; advanceEverySec: number };
-const STATUS: [string, string][] = [['active', 'Active'], ['past_due', 'Payment late'], ['cancelled', 'Cancelled'], ['expired', 'Ended']];
+const STATUS: [string, string][] = [['active', 'Active'], ['past_due', 'Payment late'], ['paused', 'Paused'], ['cancelled', 'Cancelled'], ['expired', 'Ended']];
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 const PAGE = 100;
 
@@ -23,6 +23,14 @@ function Files() {
     <label className="small"><input type="checkbox" checked={test} onChange={e => setTest(e.target.checked)} /> Test payments instead</label></div>
     <div className="row mt">{FILES.map(([k, l]) => <button key={k} className="btn sm ghost" disabled={busy || !ok} onClick={() => get(k)}>{l}</button>)}</div>
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+}
+
+/** How long a paused plan may wait before it starts by itself (plan_pause.py, switch planPause OFF). */
+function PauseDays() {
+  const { Card } = KIT; const r = useApi<{ days: number; on: boolean; pausedNow: number }>('/admin/subscriptions/pause-days'); const [v, setV] = useState(''); const [msg, setMsg] = useState(''); const n = Number(v);
+  const save = async () => { setMsg(''); try { await api('/admin/subscriptions/pause-days', { method: 'PUT', body: { days: n } }); setV(''); r.reload(); setMsg('Saved'); } catch (e) { setMsg((e as Error).message); } };
+  return <Card title="Pausing a plan">{!r.data ? <p className="muted small">{r.error ?? 'Loading…'}</p> : <><p className="muted small">{r.data.on ? 'On.' : 'Off. Turn on “Pause a plan” in Switches.'} {r.data.pausedNow} paused now. After {r.data.days} days a paused plan starts again by itself.</p>
+    <div className="row"><label className="small">Longest pause in days (1 to 90) <input inputMode="numeric" style={{ width: 70 }} value={v} onChange={e => setV(e.target.value)} /></label><button className="btn sm" disabled={!Number.isInteger(n) || n < 1 || n > 90} onClick={() => void save()}>Save</button></div></>}{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
 export function SubscriptionsDesk() {
@@ -54,6 +62,7 @@ export function SubscriptionsDesk() {
       {num('renewalNoticeDays', 'Remind people this many days before renewal (0 to 30)')}{num('graceDays', 'Days to pay after a missed renewal (0 to 30)')}
       <div className="frow"><div className="grow">People can change plan</div><Toggle label="People can change plan" on={r.allowPlanChange} disabled={busy} onClick={() => put({ allowPlanChange: !r.allowPlanChange })} /></div>
     </> : <p className="muted small">Not available.</p>}</Card>
+    <PauseDays />
     <SealPrices />
     <Files />
     <Card title="Subscriptions">

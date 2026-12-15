@@ -35,3 +35,7 @@ test('plans say what you get in plain words; the last words of Hold to talk are 
   assert.deepEqual(planWords({ chat: 0, voice: 'off' }), []);
   const h = src('lib/holdToTalk.ts'); assert.match(h, /const up = [^\n]*\.stop\(\)/); assert.doesNotMatch(h.slice(h.indexOf('const up'), h.indexOf('useEffect(() => () =>')), /abort|clear\(\)/);
 });
+test('RAJI on the web needs the admin and the person; a phone does not ask', () => {
+  const s = src('lib/rajiHere.ts'); const rule = /export const rajiHere = \(.+?\): boolean => (.+);/.exec(s)![1]; const here = new Function('os', 'web', `return (${rule})`) as (os: string, web?: any) => boolean;
+  assert.equal(here('android'), true); assert.equal(here('web'), false); assert.equal(here('web', { admin: true, mine: false }), false); assert.equal(here('web', { admin: false, mine: true }), false); assert.equal(here('web', { admin: true, mine: true }), true);
+});

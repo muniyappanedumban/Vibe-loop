@@ -3,9 +3,9 @@ from sqlalchemy.orm import Session
 
 from . import models as M
 
-DEFAULTS = {"briefFeeMin": 10_000, "briefFeeMax": 10_000_000, "payLinkHours": 24, "pendingHours": 24, "quoteMinutes": 30, "b2clLimit": 10_000_000}
+DEFAULTS = {"briefFeeMin": 10_000, "briefFeeMax": 10_000_000, "payLinkHours": 24, "pendingHours": 24, "quoteMinutes": 30, "b2clLimit": 10_000_000, "lowCredits": 10}
 RANGES = {"briefFeeMin": (0, 1_000_000_000), "briefFeeMax": (1, 1_000_000_000), "payLinkHours": (1, 168), "pendingHours": (1, 168),
-          "quoteMinutes": (5, 1440), "b2clLimit": (1, 1_000_000_000)}
+          "quoteMinutes": (5, 1440), "b2clLimit": (1, 1_000_000_000), "lowCredits": (0, 1_000)}      # lowCredits: tell a person when fewer are left; 0 = never
 
 
 def get(db: Session, key: str) -> int:

@@ -14,7 +14,7 @@ import { Btn, Card, Field, Row, Toggle } from './UI';
 /** commentVideoAnswer: on a video that answers a comment, the comment itself. Opens the comments it came from. */
 export function AnsweringTag({ post, dark }: { post: any; dark?: boolean }) {
   const nav = useNavigation<any>(); const a = post?.answering; if (!a) return null;
-  return <Pressable onPress={() => nav.navigate('Comments', { id: a.postId, about: a.commentId })} accessibilityRole="button" style={{ alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: dark ? 'rgba(255,255,255,0.94)' : C.violetSoft, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, marginVertical: S.xs }}>
+  return <Pressable onPress={() => nav.navigate('Comments', { id: a.postId, comment: a.commentId })} accessibilityRole="button" style={{ alignSelf: 'flex-start', maxWidth: '88%', backgroundColor: dark ? 'rgba(255,255,255,0.94)' : C.violetSoft, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, marginVertical: S.xs }}>
     <Text style={{ fontSize: 11, fontWeight: '700', color: dark ? '#5A5A66' : C.inkSoft }}>{$t("app.components.SocialExtras.answering", "Answer to {name}").replace('{name}', a.handle)}</Text>
     <Text numberOfLines={3} style={{ fontSize: 14, fontWeight: '700', color: dark ? '#15151C' : C.ink }}>{a.text || $t("app.components.SocialExtras.photo_comment", "A photo comment")}</Text></Pressable>;
 }

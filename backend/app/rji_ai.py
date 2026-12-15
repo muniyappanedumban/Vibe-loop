@@ -75,16 +75,16 @@ CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
 LOCKED_FREE = ("chat", "voice", "memory", "automations", "scheduling", "support", "shield")   # the Free plan's core: never "off" on Free
 USER_SWITCHES = ("chat", "voice", "microphone", "voiceReplies", "autoReply", "autoComments", "autoPost", "scheduling", "video", "messaging",
                  "email", "sms", "phone", "calls", "memory", "notifications", "ads", "social", "externalApps", "background",
-                 "avatarVideo", "voiceClone", "autoAnswer", "support", "shield", "accountChecks")
+                 "avatarVideo", "voiceClone", "autoAnswer", "support", "shield", "accountChecks", "web")
 # what each user switch guards, by catalogue id
 GUARD = {"chat": ("chat", "documents"), "voice": ("voice",), "autoReply": ("autoReply",), "autoComments": ("comments",), "autoPost": ("autoPost",),
          "scheduling": ("scheduling",), "video": ("video",), "messaging": ("autoReply",), "phone": ("phone",), "calls": ("autoAnswer",),
          "memory": ("memory",), "ads": ("ads", "adSpend"), "social": ("autoPost", "comments"), "background": ("automations",),
          "avatarVideo": ("avatarVideo",), "voiceClone": ("voiceClone",), "autoAnswer": ("autoAnswer",), "support": ("support",), "shield": ("shield",)}
 ACTS = ("medium", "high")           # risks that "pause all" stops
-DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield", "accountChecks")) for k in USER_SWITCHES},
+DEFAULT_SETTINGS = {"switches": {k: (k in ("chat", "voice", "voiceReplies", "scheduling", "memory", "notifications", "support", "video", "shield", "accountChecks", "web")) for k in USER_SWITCHES},
                     "approval": "approve", "paused": False, "lang": "en-IN", "voice": "", "model": "auto", "awayText": "",
-                    "autoDetect": True, "saveVoiceTranscripts": False, "speechRate": 1.0, "elderMode": False, "wakeWord": False, "callVoice": False}      # R192 voice: the other side's language may override lang per conversation; voice turns are kept only with consent
+                    "autoDetect": True, "saveVoiceTranscripts": False, "speechRate": 1.0, "elderMode": False, "wakeWord": False, "callVoice": False, "voice247": False, "memoryDays": 0}      # R192 voice: the other side's language may override lang per conversation; voice turns are kept only with consent
 NS = "rji"
 
 
@@ -104,6 +104,11 @@ def entitlements(db: Session) -> dict:
 def user_admin(db: Session, uid: str) -> dict:
     """The admin's row for one person: {tier, until, limits: {fid: n}, off: [fid], suspended, note}."""
     r = db.get(M.KV, (NS, f"admin:{uid}")); return dict((r.value if r else None) or {})
+
+def web_for(db: Session, u: M.User | None, features: dict) -> dict:
+    """RAJI on the web app: the admin's switch (rajiWeb, OFF) and the person's own. The phone app does not read this."""
+    admin = features.get("rji") is True and features.get("rajiWeb") is True
+    return {"admin": admin, "mine": bool(admin and (u is None or settings_of(db, u)["switches"]["web"]))}
 
 def settings_of(db: Session, u: M.User) -> dict:
     r = db.get(M.KV, (NS, f"settings:{u.id}")); v = (r.value if r else None) or {}
@@ -167,6 +172,7 @@ def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: 
         used = int(usage(db, u.id).get(fid) or 0)
         if used + (1 if count else 0) > v: raise HTTPException(429, f"Today's limit for {name} is {v}. It resets at midnight.")
         if count: count_use(db, u.id, fid)
+    from .rji_limits import take; take(db, u, fid, tier, name, count)      # the month's limit (OFF: nothing)
     if risk == "high" and not confirm: raise HTTPException(409, f"{name} needs your confirmation")                                  # 9 risk
     if risk in ACTS: audit(db, u.handle, "rji.act", f"{fid} risk={risk} tier={tier}")
     return {"tier": tier, "value": v, "risk": risk, "approval": s["approval"]}
@@ -186,7 +192,7 @@ def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     feats = {fid: {"name": c[0], "risk": c[2], "value": value_for(db, u, fid)[1], "used": int(use.get(fid) or 0), "engineOn": feature(db, u, c[1]) is True}
              for fid, c in CATALOGUE.items()}
     return {"on": True, "name": NAME, "tier": tier, "plan": sub_json(db, u), "stopped": stopped(db), "ownAiOff": own_off(u), "suspended": bool(a.get("suspended")),
-            "engines": {k: feature(db, u, k) is True for k in ENGINES}, "features": feats, "settings": settings_of(db, u)}
+            "engines": {k: feature(db, u, k) is True for k in ENGINES}, "left": __import__("app.rji_limits", fromlist=["x"]).left(db, u, tier), "features": feats, "settings": settings_of(db, u)}
 
 class SettingsIn(BaseModel):
     switches: dict[str, bool] | None = None
@@ -194,6 +200,7 @@ class SettingsIn(BaseModel):
     lang: str | None = Field(default=None, max_length=10); voice: str | None = Field(default=None, max_length=40); model: str | None = Field(default=None, max_length=40)
     autoDetect: bool | None = None; saveVoiceTranscripts: bool | None = None; speechRate: float | None = Field(default=None, ge=0.5, le=2.0)
     callVoice: bool | None = None      # owner 13 Dec: let RAJI speak inside my live calls; the person's own opt-in, OFF by default (needs features.rjiCallVoice)
+    memoryDays: Literal[0, 30, 90, 365] | None = None      # how long RAJI remembers: 0 = until I delete it
     voice247: bool | None = None       # owner 15 Dec: RAJI voice 24/7 (background listening); own opt-in, OFF by default (needs features.rjiVoice247)
     wakeWord: bool | None = None       # audit row 13: "Hello RAJI" listening on this phone; the person's own opt-in, OFF by default (needs features.rjiWakeWord)
     elderMode: bool | None = None      # preview #6: bigger text + slower voice + double-confirm (the app reads this; RAJI also slows the spoken voice)
@@ -213,7 +220,7 @@ def put_settings(b: SettingsIn, u: M.User = Depends(current_user), db: Session =
         bad = [k for k in b.switches if k not in USER_SWITCHES]
         if bad: raise HTTPException(422, f"unknown switch {bad[0]}")
         v["switches"] = {**(v.get("switches") or {}), **b.switches}
-    for k in ("approval", "lang", "voice", "model", "autoDetect", "saveVoiceTranscripts", "speechRate", "awayText", "elderMode", "wakeWord", "callVoice"):
+    for k in ("approval", "lang", "voice", "model", "autoDetect", "saveVoiceTranscripts", "speechRate", "awayText", "elderMode", "wakeWord", "callVoice", "voice247", "memoryDays"):
         if getattr(b, k) is not None: v[k] = getattr(b, k)
     row.value = v; audit(db, u.handle, "rji.settings", ",".join(sorted(b.switches or {})) or "prefs"); db.commit()
     return settings_of(db, u)
@@ -232,7 +239,7 @@ def stop_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """STOP ALL: pause, every switch that acts goes off, queued automations of mine are cancelled. Chat stays, so the person can still ask what happened."""
     if not on_for(db, u): raise HTTPException(404, "Not available")
     row = kv_lock(db, NS, f"settings:{u.id}", {}); v = {**DEFAULT_SETTINGS, **dict(row.value or {})}
-    v["paused"] = True; v["switches"] = {**(v.get("switches") or {}), **{k: False for k in USER_SWITCHES if k not in ("chat", "support", "notifications", "shield")}}
+    v["paused"] = True; v["switches"] = {**(v.get("switches") or {}), **{k: False for k in USER_SWITCHES if k not in ("chat", "support", "notifications", "shield", "web")}}
     row.value = v
     n = 0
     try:

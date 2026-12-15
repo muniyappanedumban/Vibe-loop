@@ -6,7 +6,7 @@ import { KIT } from '../App';
 import { ApiError, ApprovalPending, api, useApi } from '../api';
 
 type Order = { id: string; userId: string; creatorId: string | null; kind: string; amount: number; currency: string; provider: string; providerRef: string | null; status: string; at: number };
-type Dispute = { id: string; provider: string; providerRef: string; orderId: string | null; amount: number; takenBack?: number | null; status: 'open' | 'unmatched' | 'won' | 'lost'; outcome?: 'won' | 'lost' | null; reason: string; at: number; history: { at: number; by: string; what: string }[] };
+type Dispute = { id: string; provider: string; providerRef: string; orderId: string | null; amount: number; takenBack?: number | null; status: 'open' | 'unmatched' | 'won' | 'lost'; outcome?: 'won' | 'lost' | null; reason: string; at: number; history: { at: number; by: string; what: string }[]; dueAt?: number | null; proof?: { at: number; by: string; note: string }[] | null };
 type Detail = Dispute & { order: Order | null; creator: { id: string; handle: string } | null; hold: { reason: string; by: string; at: number } | null; holdsToo?: string[]; holdEnded?: { by: string; reason: string; at: number } | null };
 type Step = { what: 'link' | 'won' | 'lost' | 'unhold'; text: string; red?: boolean; send: () => Promise<unknown> };
 
@@ -90,6 +90,20 @@ function DisputeDetail({ id, canWrite, close, changed }: { id: string; canWrite:
         <button className="btn sm" disabled={busy || note.trim().length < 3 || !lostAmount || tooMuch || badAmount} onClick={() => ask({ what: 'lost', text: `Close as LOST. ${money(lostAmount!)} of order ${d.orderId} is taken back in the books from creator ${who} and the platform (never more than is left of the sale after refunds), and the order becomes a chargeback. This can’t be undone here.`, send: () => api(`${url}/resolve`, { method: 'POST', body: { outcome: 'lost', note: note.trim(), ...(needs ? { amount: typed } : {}) } }) })}>Lost</button></div></div> : null}
     {step ? <div className={step.red ? 'banner bad mt' : 'banner mt'} role="alertdialog" aria-label="Confirm"><p>{step.text}</p><div className="row"><button className="btn sm prism" disabled={busy} aria-busy={busy} onClick={() => run(step)}>{busy ? 'Working…' : step.what === 'unhold' ? 'Yes, ask for it' : step.what === 'link' ? 'Yes, link it' : `Yes, close as ${step.what}`}</button><button className="btn sm ghost" disabled={busy} onClick={() => setStep(null)}>Back</button></div></div> : null}
     <h4 className="mt">History</h4>
+    <Proof d={d} canWrite={canWrite && !!live} saved={() => { q.reload(); changed(); }} />
     {d.history?.length ? <table><tbody>{[...d.history].reverse().map((h, i) => <tr key={i}><td className="muted">{when(h.at)} IST</td><td>{h.by}</td><td>{h.what}</td></tr>)}</tbody></table> : <p className="empty">Nothing recorded.</p>}
   </Card>;
+}
+
+/** The last day the bank takes an answer, and what we have: kept with the dispute. Files go up in the gateway's own dashboard. */
+function Proof({ d, canWrite, saved }: { d: Dispute; canWrite: boolean; saved: () => void }) {
+  const [day, setDay] = useState(''); const [note, setNote] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const save = async () => { setBusy(true); setMsg(''); try { await api(`/admin/money/disputes/${encodeURIComponent(d.id)}/proof`, { method: 'POST', body: { note, ...(day ? { dueAt: Date.parse(`${day}T23:59:00+05:30`) } : {}) } }); setDay(''); setNote(''); saved(); } catch (e) { setMsg(`Not saved: ${(e as Error).message}`); } finally { setBusy(false); } };
+  return <div className="mt"><h4>Answer to the bank</h4>
+    <p className={d.dueAt && d.dueAt < Date.now() + 2 * 86_400_000 && canWrite ? 'error' : 'small'}>{d.dueAt ? `Last day to answer: ${when(d.dueAt)} IST` : 'No last day written yet. It is in the gateway’s dashboard or the bank’s letter.'}</p>
+    {d.proof?.length ? <ul className="small">{d.proof.map((p, i) => <li key={i}>{p.note} <span className="muted">({p.by}, {when(p.at)})</span></li>)}</ul> : null}
+    {canWrite ? <><div className="row" style={{ flexWrap: 'wrap' }}><label className="small">Last day <input type="date" value={day} onChange={e => setDay(e.target.value)} /></label>
+      <label className="small grow">What we have or sent (it can’t be changed later) <input value={note} maxLength={1000} onChange={e => setNote(e.target.value)} /></label><button className="btn sm" disabled={busy || (!day && !note.trim())} onClick={() => void save()}>Save</button></div>
+      <p className="muted small">Nothing is sent from here. Put the files in the gateway’s own dashboard.</p></> : null}
+    {msg ? <p className="small error" role="alert">{msg}</p> : null}</div>;
 }

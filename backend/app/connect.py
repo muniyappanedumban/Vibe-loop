@@ -24,7 +24,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 DEFAULT = {"enabled": True, "timeoutSec": 15, "retries": 1, "ratePerMin": 0, "dailyCallQuota": 0, "dailySpendCapPaise": 0,
            "monthlySpendCapPaise": 0, "modules": [], "zones": []}   # 0 = no limit
 CAPABILITIES = {  # capability → plugs that can serve it (order = suggested primary first)
-    "sms": ["msg91", "jioTrueConnect"], "email": ["smtp", "msg91"], "push": ["expo"], "maps": ["maps"], "payments": ["razorpay", "cashfree", "payu"],
+    "sms": ["msg91", "jioTrueConnect"], "email": ["smtp", "msg91"], "push": ["expo"], "maps": ["maps"], "payments": ["razorpay", "cashfree", "phonepe", "paytm", "payu"],
     "payouts": ["razorpayx", "cashfreePayouts"], "calls": ["turn"], "moderation": ["scanner"], "ai": ["ai"]}
 
 _local: dict[str, dict] = {}

@@ -42,6 +42,8 @@ def conv_media(cid: str, kind: Literal["media", "files", "links"] = "media", bef
                                 or_(M.ChatMsg.expires_at == None, M.ChatMsg.expires_at > now),  # noqa: E711
                                 or_(M.ChatMsg.send_at == None, M.ChatMsg.send_at <= now),  # noqa: E711
                                 M.ChatMsg.kind.notin_(("snap", "viewonce")), func.coalesce(M.ChatMsg.attachment["viewOnce"].as_string(), "false") != "true")
+    from .chat_story_extras import since
+    if (cut := since(db, c, u.id)): q = q.where(M.ChatMsg.at >= cut)      # groupHistory
     if hidden: q = q.where(M.ChatMsg.id.notin_(hidden))
     if kind == "links": q = q.where(M.ChatMsg.text.regexp_match(URL_SQL, flags="i"))
     else:

@@ -47,8 +47,11 @@ def answer_for(db: Session, u: M.User, q: str, lang: str, module: str | None, re
     from .help_center import _articles, _ctx
     from .public_help_ask import answer
     cfg = config(db); ctx = _ctx(module, "app", None, base(lang), getattr(u, "state", None), None, None)
-    out = answer(q, _articles(db, ctx)); out["lang"] = lang; out["label"] = label(lang)
+    from .rji_languages import answers_in
+    lang = answers_in(db, lang); pages = _articles(db, ctx); out = answer(q, pages); out["lang"] = lang; out["label"] = label(lang)
     out.setdefault("sources", ([out["source"]] if out.get("source") else []) + list(out.get("more") or []))   # the same shape as Ask LoopVib on the website (vibeloop9, decision 9)
+    when = {p["slug"]: (p.get("version"), p.get("updatedAt")) for p in pages}      # a source says which version of the page it was, and from when (RAJI command 28)
+    out["sources"] = [{**x, "version": when[x["slug"]][0], "updatedAt": when[x["slug"]][1]} if x.get("slug") in when else x for x in out["sources"]]
     out["escalate"] = any(w in q.lower() for w in cfg["escalateWords"])
     if rephrase and out.get("answer") and lang not in ("en",):
         from . import rji_models

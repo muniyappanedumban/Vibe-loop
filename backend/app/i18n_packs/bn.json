@@ -974,7 +974,6 @@
   "app.screens.RjiSettings.tasks": "টাস্ক ও রিমাইন্ডার",
   "app.screens.RjiSettings.taskssub": "আপনার বেছে নেওয়া সময়ে",
   "app.screens.RjiSettings.transcripts": "আমার ভয়েস চ্যাটের ট্রান্সক্রিপ্ট রাখুন",
-  "app.screens.RjiSettings.voicenote": "ভয়েস সেলফ-হোস্টেড বা আপনার ফোনের নিজস্ব ভয়েস। আপনি যা বলেন তার কিছুই কোনো পেইড সার্ভিসে যায় না। বন্ধ: ভয়েস চ্যাটের উত্তর দিয়ে তা ভুলে যাওয়া হয়।",
   "app.screens.RjiSettings.write": "লেখায় সাহায্য",
   "app.screens.RjiSettings.writesub": "আপনার পেস্ট করা লেখা থেকে সারাংশ, উত্তর, পলিশ, টোন, রিমাইন্ডার",
   "app.screens.RjiShield.ask": "চেক করুন",

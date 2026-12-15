@@ -34,7 +34,7 @@ def card(db: Session, u: M.User, variant: str) -> dict:
         d["bio"] = (u.bio or "")[:160]; d["tagline"] = (p.get("tagline") or "")[:80]
         from .profile_parts import shown_numbers
         if shown_numbers(u): d["glow"] = {"followers": n(M.Edge.target == u.id), "following": n(M.Edge.user_id == u.id),
-                     "posts": db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id, M.Post.hidden.is_(False), M.Post.publish_at.is_(None), M.Post.audience.not_in(("quiet", "chosen")))) or 0}
+                     "posts": db.scalar(select(func.count()).select_from(M.Post).where(M.Post.author_id == u.id, M.Post.hidden.is_(False), M.Post.publish_at.is_(None), M.Post.audience.not_in(("quiet", "chosen", "trial")))) or 0}
     if variant != "glow": d["chatBio"] = (p.get("chat_bio") or "")[:120]
     return add_seals(db, [d], "hush" if variant == "hush" else "glow")[0]
 

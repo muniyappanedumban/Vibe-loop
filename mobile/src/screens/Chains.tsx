@@ -1,3 +1,5 @@
+import { AllAnswers } from '../components/StoryMore';
+import { useSwitch } from '../lib/config';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { clipSource } from '../lib/showUrl';
@@ -36,12 +38,13 @@ import { Mo } from '../lib/motionKit';
 export const BlinkChain = withParams(BlinkChainScreen, ['id'], 'Story chain');
 function BlinkChainScreen({ navigation, route }: any) {
   const ins = useSafeAreaInsets(); const [chain, setChain] = useState<{ rootId: string; open: boolean; frames: any[] } | null>(null); const [err, setErr] = useState('');
-  const [i, setI] = useState(0); const [prog, setProg] = useState(0); const [held, setHeld] = useState(false);
+  const [i, setI] = useState(0); const [prog, setProg] = useState(0); const [held, setHeld] = useState(false); const allOn = useSwitch('storyAddYours'); const [grid, setGrid] = useState(true);
   useEffect(() => { call<any>('GET', `/chains/${route?.params?.id}`).then(setChain).catch(e => setErr(e.message)); }, [route?.params?.id]);
   useEffect(() => { setProg(0); }, [i]);
-  useEffect(() => { if (!chain || held) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [chain, i, held]);
+  useEffect(() => { if (!chain || held || (allOn && grid)) return; const t = setInterval(() => setProg(p => p + 0.02), 100); return () => clearInterval(t); }, [chain, i, held]);
   useEffect(() => { if (prog >= 1 && chain) (i < chain.frames.length - 1 ? setI(i + 1) : setProg(1)); }, [prog]);
   if (err || !chain) return <Screen><Header title={$t("app.screens.Chains.blink_chain", "Blink Chain")} /><Text style={T.small}>{err || 'Loading…'}</Text></Screen>;
+  if (allOn && grid) return <AllAnswers chain={chain} onPlay={n => { setI(n); setGrid(false); }} onAdd={() => navigation.navigate('NewPost', { mode: 'story', chainOf: chain.rootId })} />;
   const f = chain.frames[i]; const last = i === chain.frames.length - 1 && prog >= 1;
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>

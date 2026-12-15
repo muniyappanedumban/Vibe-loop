@@ -39,7 +39,7 @@ def validate(c: dict, min_topup: int) -> None:
 
 def live_gateway(db: Session) -> bool:
     from .routes_money import get_config, usable
-    return any(usable(db, p) and get_config(db, p) for p in ("razorpay", "cashfree"))
+    return any(usable(db, p) and get_config(db, p) for p in ("razorpay", "cashfree", "phonepe", "paytm", "payu"))
 
 
 def new_mandate() -> dict:

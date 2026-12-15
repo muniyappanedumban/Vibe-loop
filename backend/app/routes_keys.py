@@ -18,7 +18,9 @@ router = APIRouter()
 PLUGS = {
     "razorpay": ("payments", "Razorpay (checkout)", "Paid plans, boosts and store checkout"),
     "cashfree": ("payments", "Cashfree (checkout)", "Alternative checkout"),
-    "payu": ("payments", "PayU (checkout)", "Stored only — not called yet"),
+    "payu": ("payments", "PayU (checkout)", "Used only when chosen in Connect; the payer needs an email"),
+    "phonepe": ("payments", "PhonePe (checkout)", "Used only when chosen in Connect"),
+    "paytm": ("payments", "Paytm (checkout)", "Used only when chosen in Connect"),
     "razorpayx": ("payouts", "RazorpayX (creator payouts)", "Sending creator payouts"),
     "cashfreePayouts": ("payouts", "Cashfree Payouts", "Alternative payout rail"),
     "msg91": ("messaging", "MSG91 (SMS + email codes)", "Phone sign-in and email codes"),
@@ -55,7 +57,7 @@ def _gaps(name: str, view: dict) -> list[str]:
         ch = view.get("channels") or {}
         if not ch.get("sms"): g.append("SMS template ID missing — phone codes can't be sent")
         if not ch.get("email"): g.append("Email template / sender missing")
-    if name in ("razorpay", "cashfree", "razorpayx", "cashfreePayouts") and view.get("configured") and view.get("mode") == "test":
+    if name in ("razorpay", "cashfree", "phonepe", "paytm", "payu", "razorpayx", "cashfreePayouts") and view.get("configured") and view.get("mode") == "test":
         g.append("Test mode — live keys not entered")
     return g
 

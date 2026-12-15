@@ -272,3 +272,89 @@ def test_the_admin_overview_shows_the_switches_as_they_are_now(client, admin):
         assert client.put("/admin/config/base", headers=admin, json={**b, "features": {**was, "rji": True, "rjiChat": True}}).status_code == 200
         ov = client.get("/admin/rji/overview", headers=admin).json(); assert ov["on"] is True and ov["engines"]["rjiChat"] is True and ov["engines"]["rjiVoice"] is False
     finally: client.put("/admin/config/base", headers=admin, json={**b, "features": {**was, "rji": False, "rjiChat": False}})
+
+
+def test_raji_on_the_web_needs_the_admin_and_the_person(client, riya, on):
+    def web(d):      # wherever the app's config sits in this answer
+        if isinstance(d, dict): return d["rajiWeb"] if isinstance(d.get("rajiWeb"), dict) else next((x for x in map(web, d.values()) if x), None)
+    from app.config_resolver import BASE
+    was = dict(BASE["features"])
+    try:
+        BASE["features"].update(rji=True, rajiWeb=False); assert web(client.get("/app-config", headers=riya).json()) == {"admin": False, "mine": False}
+        BASE["features"].update(rajiWeb=True); assert web(client.get("/app-config", headers=riya).json()) == {"admin": True, "mine": True}
+        assert client.put("/rji/settings", headers=riya, json={"switches": {"web": False}}).status_code == 200
+        assert web(client.get("/app-config", headers=riya).json()) == {"admin": True, "mine": False}
+        client.put("/rji/settings", headers=riya, json={"switches": {"web": True}})
+    finally: BASE["features"].clear(); BASE["features"].update(was)
+
+
+def test_memory_edit_kinds_secrets_and_used_in_the_answer(client, riya, u1, on, monkeypatch):
+    on()
+    from app import rji_models
+    seen = []
+    monkeypatch.setattr(rji_models, "server_reply", lambda cfg, msgs: seen.append(msgs) or "ok")
+    it = client.post("/rji/memory", headers=riya, json={"text": "I like short answers", "kind": "writing"}).json(); assert it["kind"] == "writing"
+    got = client.patch(f"/rji/memory/{it['id']}", headers=riya, json={"text": "I like very short answers", "kind": "preference"}).json()["items"][0]
+    assert got["text"] == "I like very short answers" and got["kind"] == "preference"
+    assert client.patch(f"/rji/memory/{it['id']}", headers=u1, json={"text": "changed by another person"}).status_code == 404
+    for bad in ("my password is hunter22", "ATM PIN 4321", "card 4111 1111 1111 1111", "OTP 889900"):
+        assert client.post("/rji/memory", headers=riya, json={"text": bad}).status_code == 422, bad
+        assert client.patch(f"/rji/memory/{it['id']}", headers=riya, json={"text": bad}).status_code == 422, bad
+    assert client.post("/rji/memory", headers=riya, json={"text": "My pin code is 600001"}).status_code == 200      # a place, not a secret
+    r = client.post("/rji/chat", headers=riya, json={"text": "remember my password is hunter22"}).json()["reply"]; assert "did not keep" in r["text"]
+    cid = client.post("/rji/chat", headers=riya, json={"text": "tell me about tea"}).json()["conversationId"]
+    assert "very short answers" in seen[-1][0]["text"]
+    assert client.patch(f"/rji/conversations/{cid}", headers=riya, json={"noMemory": True}).json()["noMemory"] is True
+    client.post("/rji/chat", headers=riya, json={"text": "tell me about coffee", "conversationId": cid}); assert "very short" not in seen[-1][0]["text"]
+    r = client.post("/rji/chat", headers=riya, json={"text": "remember I drink tea", "conversationId": cid}).json()["reply"]; assert "Memory is off" in r["text"]
+    client.delete("/rji/memory", headers=riya); client.delete("/rji/conversations", headers=riya)
+
+
+def test_temporary_chat_keeps_nothing_and_redo_replaces_the_last_pair(client, riya, on, monkeypatch):
+    on()
+    from app import rji_models
+    seen = []
+    monkeypatch.setattr(rji_models, "server_reply", lambda cfg, msgs: seen.append(msgs) or f"answer {len(seen)}")
+    client.delete("/rji/conversations", headers=riya); client.delete("/rji/memory", headers=riya); client.post("/rji/memory", headers=riya, json={"text": "I live in Madurai"})
+    r = client.post("/rji/chat", headers=riya, json={"text": "and in winter?", "temporary": True, "turns": [{"from": "user", "text": "tell me about mangoes"}, {"from": "rji", "text": "They are sweet"}]}).json()
+    assert r["stored"] is False and r["conversationId"] is None and "mangoes" in str(seen[-1]) and "Madurai" not in str(seen[-1])
+    r = client.post("/rji/chat", headers=riya, json={"text": "remember I am away", "temporary": True}).json()["reply"]; assert "Memory is off" in r["text"]
+    assert client.get("/rji/conversations", headers=riya).json()["items"] == [] and len(client.get("/rji/memory", headers=riya).json()["items"]) == 1
+    cid = client.post("/rji/chat", headers=riya, json={"text": "tell me about tea"}).json()["conversationId"]
+    assert client.post("/rji/chat", headers=riya, json={"text": "hi there", "temporary": True, "conversationId": cid}).status_code == 422
+    client.post("/rji/chat", headers=riya, json={"text": "tell me about coffee", "conversationId": cid, "redo": True})
+    ms = client.get(f"/rji/conversations/{cid}", headers=riya).json()["messages"]; assert [m["text"] for m in ms if m["from"] == "user"] == ["tell me about coffee"] and len(ms) == 2
+    client.delete("/rji/memory", headers=riya); client.delete("/rji/conversations", headers=riya)
+
+
+def test_memory_is_forgotten_after_the_persons_own_limit_and_247_is_saved(client, riya, on):
+    on()
+    from app import models as M
+    from app.db import SessionLocal
+    from app.rji_chat import forget_old
+    it = client.post("/rji/memory", headers=riya, json={"text": "old thing"}).json()
+    s = client.put("/rji/settings", headers=riya, json={"memoryDays": 30, "voice247": True}).json(); assert s["memoryDays"] == 30 and s["voice247"] is True
+    assert client.get("/rji/settings", headers=riya).json()["voice247"] is True
+    with SessionLocal() as db:
+        row = next(r for r in db.query(M.KV).filter(M.KV.ns == "rji", M.KV.key.like("memory:%")) if it["id"] in str(r.value))
+        row.value = {"items": [{**x, "at": x["at"] - 31 * 86_400_000} for x in row.value["items"]]}; db.commit(); key = row.key
+    assert client.get("/rji/memory", headers=riya).json()["items"] == []
+    with SessionLocal() as db:
+        assert forget_old(db) >= 1 and db.get(M.KV, ("rji", key)).value["items"] == []
+    assert client.put("/rji/settings", headers=riya, json={"memoryDays": 7}).status_code == 422
+    client.put("/rji/settings", headers=riya, json={"memoryDays": 0, "voice247": False})
+
+
+def test_talk_with_raji_needs_the_admin_and_the_persons_voice_switch(client, riya, on, no_model):
+    on(); b = {"text": "remind me to call Ravi at 3 pm", "talk": True, "temporary": True}
+    assert client.post("/rji/chat", headers=riya, json=b).status_code == 404      # its own switch is OFF
+    on("rajiTalk"); r = client.post("/rji/chat", headers=riya, json=b); assert r.status_code == 200 and r.json()["stored"] is False
+    client.put("/rji/settings", headers=riya, json={"switches": {"voice": False}}); assert client.post("/rji/chat", headers=riya, json=b).status_code == 403
+    client.put("/rji/settings", headers=riya, json={"switches": {"voice": True}})
+
+
+def test_chat_says_so_when_reminders_are_switched_off(client, riya, on, no_model, monkeypatch):
+    """Found by the virtual testers, 16 Dec: with only the scheduling switch off, asking for a reminder answered the whole message with "Not available"."""
+    on(); monkeypatch.setitem(BASE["features"], "rjiScheduling", False)
+    r = client.post("/rji/chat", headers=riya, json={"text": "remind me to call Ravi at 3 pm"})
+    assert r.status_code == 200 and "switched off" in r.json()["reply"]["text"], r.text

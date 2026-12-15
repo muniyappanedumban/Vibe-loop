@@ -1,6 +1,7 @@
 // Whether a row on a Me page is shown. The screen's own switch counts even when the row doesn't name it: sections saved by an admin may
 // carry no `needs`, and a row must not lead to a "switched off" page. ROUTE_NEEDS must equal App.tsx's needs(...) (test/meSections.test.ts).
 export const ROUTE_NEEDS = new Map<string, string>([
+  ['YourActivity', 'yourActivity'],
   ['PublishPreview', 'publishRules'], ['ProfessionDocs', 'professionPlans'],
   ['AccountHub', 'newAuthUI'],
   ['CityMap', 'travelMap'], ['GlowMessages', 'glowMessages'],

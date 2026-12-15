@@ -5,6 +5,7 @@ import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C } from '../theme/tokens';
 import { liveSheet } from '../theme/liveSheet';
 import { Icon } from './Icon';
+import { useRajiHere } from '../lib/rajiHere';
 import { useSwitch, t as $t } from '../lib/config';
 import { useDesk } from '../chat/WebDesk';
 import { useRajiSide } from '../lib/rajiSide';
@@ -13,7 +14,8 @@ export const rajiRailShown = (a: boolean, b: boolean) => a && b;
 
 export function RajiRailItem({ navigation }: { navigation: any }) {
   const a = useSwitch('raji01'), b = useSwitch('rji'); const desk = useDesk(); const toggle = useRajiSide(s => s.toggle);   // on a computer: the panel beside the page
-  if (!rajiRailShown(a, b)) return null;
+  const here = useRajiHere();
+  if (!rajiRailShown(a, b)) return null; if (!here) return null;
   const label = $t('app.nav.raji', 'RAJI');
   return (<View style={st.foot}>
     <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={() => desk ? toggle() : (navigation.getParent?.()?.getParent?.() ?? navigation.getParent?.() ?? navigation).navigate('RajiAsk')} style={st.item}>
