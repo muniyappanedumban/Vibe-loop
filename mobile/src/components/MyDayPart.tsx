@@ -11,7 +11,7 @@ import { useGet } from '../lib/useGet';
 import { dayOf, daysUpTo, MY_DAY_KEPT, onMyDay, readMyDay, type MyDayEntry } from '../lib/myDayStore';
 
 const K = 'app.components.MyDayPart.';
-export type MyDayInfo = { parts: Record<string, { on: boolean; allowed: boolean; why: string | null; usesLeft: number | null }>; notDoctor: string; adult: boolean };
+export type MyDayInfo = { parts: Record<string, { on: boolean; allowed: boolean; why: string | null; usesLeft: number | null }>; notDoctor: string; adult: boolean; tradition?: 'thirukanitha' | 'vakya' };
 /** `free`: taking away or switching off one's own things is never counted and never refused, also when the free uses or the plan are over. */
 export type Act = (run: () => Promise<unknown>, done?: string, free?: boolean) => Promise<boolean>;
 const WHY: Record<string, () => string> = {
