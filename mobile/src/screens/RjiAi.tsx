@@ -5,6 +5,7 @@ import { FamilyControls } from '../components/ScamShield';
 import { PromoSlot } from '../components/PromoSlot';
 import { doAsk } from '../lib/playingNow';
 import { hushShown } from '../lib/sides';
+import { openRoute } from '../lib/guard';
 import { ruleLine, askable, planWords, STARTERS } from '../lib/raji';
 import { recentWhy } from '../lib/push';
 import { useRajiHere } from '../lib/rajiHere';
@@ -117,7 +118,7 @@ export function RjiAi({ navigation, route }: any) {
       const r = doAsk(pl); if (r === 'tone' && soundCfg()?.watch) { setSound({ ...useSoundPrefs.getState().p, tone: pl.tone }); show($t('app.screens.RjiAi.sound_changed', 'Sound changed')); } else if (r !== 'done') navigation.navigate('PlayerSettings'); return; }
     const url = Platform.OS === 'ios' ? (a.ios ?? a.url) : (a.android ?? a.url);
     if (url) { Linking.openURL(url).catch(() => setErr('That app is not installed or does not accept this link.')); return; }
-    if (a.route) { const [r, p] = a.route.split(':'); navigation.navigate(r, (a as any).params ?? (p ? { slug: p } : undefined)); }
+    if (a.route) { const [r, p] = a.route.split(':'); openRoute(r, (a as any).params ?? (p ? { slug: p } : undefined)); }
   };
   useEffect(() => () => { Speech.stop(); }, []);
   // "Hello RAJI": only with the admin's switch, the person's own opt-in and microphone switch, the app in front and the battery not low (lib/rjiWake).

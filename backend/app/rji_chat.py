@@ -36,15 +36,20 @@ NAV = {"trips": ("Trips", "your trips"), "trip": ("Trips", "your trips"), "trip 
        "notifications": ("Notifications", "your notifications"), "earnings": ("Earnings", "your earnings"), "explore": ("Explore", "Explore"), "safe arrival": ("SafeArrival", "Safe Arrival"),
        "plans": ("RjiPlans", "RAJI plans"), "inbox": ("RjiInbox", "your RAJI inbox"), "reminders": ("RjiTasks", "your reminders"), "tasks": ("RjiTasks", "your tasks"), "support": ("RjiSupport", "Help by RAJI"),
        "family shield": ("RjiShield", "RAJI Shield", "familyShield"), "trusted person": ("RjiShield", "RAJI Shield", "familyShield"), "win back": ("WinBack", "Win back customers", "bizWinBack"),
-       "win back customers": ("WinBack", "Win back customers", "bizWinBack"), "shop visits": ("ShopVisits", "Shop visits", "bizQrVisits"), "counter code": ("ShopVisits", "your counter code", "bizQrVisits")}
+       "win back customers": ("WinBack", "Win back customers", "bizWinBack"), "shop visits": ("ShopVisits", "Shop visits", "bizQrVisits"), "counter code": ("ShopVisits", "your counter code", "bizQrVisits"),
+       **{k: ("CityMap", "the 3D map", "travelMap3d", {"side": "glow", "three": True}) for k in ("3d map", "map in 3d", "3d vibemap", "vibemap in 3d", "vibemap 3d", "map 3d")},      # owner 16 Dec: RAJI opens the new pages
+       "profile": ("Profile", "your Glow profile"), "glow profile": ("Profile", "your Glow profile"), "hush profile": ("ChatMe", "your Hush profile"),
+       **{k: ("EditProfile", "Edit profile") for k in ("edit profile", "profile settings", "profile editor")}, **{k: ("Friends", "Find people") for k in ("people", "find people", "friends", "people finder")}}
+PEOPLE = re.compile(r"^(?:find|search(?:\sfor)?|look\sfor|add)\s(?:new\s|my\s|some\s)?(?:people|friends|someone i know)$", re.I)
 
 def take_me(text: str, on=None) -> dict | None:
     """{label, route, params?, say} for a search or a named screen; None for anything else."""
     text = _flat(text)
+    if PEOPLE.match(text): return {"label": "Find people", "route": "Friends", "say": "Open Find people? You can search by name, @ID or number there."}
     if (m := FIND.match(text)):
         q = (m.group(1) or m.group(2)).strip(" \"'“”"); return {"label": f"Search “{q}”", "route": "Search", "params": {"q": q}, "say": f"Search LoopVib for “{q}”?"}
     if (m := GOTO.match(text)) and (hit := NAV.get((m.group(1) or m.group(2)).strip().lower())) and (len(hit) < 3 or (on is not None and on(hit[2]))):
-        return {"label": f"Open {hit[1]}", "route": hit[0], "say": f"Open {hit[1]}?"}
+        return {"label": f"Open {hit[1]}", "route": hit[0], **({"params": dict(hit[3])} if len(hit) > 3 else {}), "say": f"Open {hit[1]}?"}
     return None
 
 STOP = re.compile(r"\b(stop (?:all|everything)|pause (?:all|everything)|stop all automations)\b", re.I)
