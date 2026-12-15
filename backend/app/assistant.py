@@ -82,8 +82,10 @@ def settings(db: Session) -> dict:
 
 def _t(key: str, lang: str) -> str: return TEXT[key].get(lang) or TEXT[key]["en"]
 
+# letters nobody can see, used to hide orders to RAJI or to split a card number past the mask. The joiners of Indian scripts (200C, 200D) stay.
+HIDDEN_RE = re.compile("[\u00ad\u200b\u2060-\u2064\u202a-\u202e\u2066-\u2069\ufeff\U000e0000-\U000e007f]")
 def mask(text: str) -> tuple[str, bool]:
-    out, n = SECRET_RE.subn("•••", text); return out, n > 0
+    out, n = SECRET_RE.subn("•••", HIDDEN_RE.sub("", text)); return out, n > 0
 
 def intent(text: str) -> str:
     t = text.lower()
