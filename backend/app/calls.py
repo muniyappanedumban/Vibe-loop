@@ -15,6 +15,10 @@ router = APIRouter()
 RING_TIMEOUT_MS = 60_000; NEWS_MS = 10 * 60_000
 CALL_ID = re.compile(r"^[\w-]{3,40}$")
 
+# Modules that add to a call register here when they load (no import back into them, so no import cycle).
+PLUGINS: dict = {}
+
+
 def silenced(db: Session, a: M.User, b: M.User) -> bool:
     """b asked for unknown callers to be silenced and a isn't b's friend (a call link or an open chat lets a ring, but quietly)."""
     return bool(((b.settings or {}).get("hush") or {}).get("silenceUnknown")) and not are_friends(db, a.id, b.id)
@@ -168,8 +172,9 @@ def _renegotiate(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str
 
 def _extra(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dict | None:
     """Messages and emoji while two people talk (call_extras.py, OFF). Either may choose how the call feels; their app keeps it."""
-    from .call_extras import FEELS, frame
     from .realtime import err
+    if "extra" not in PLUGINS: return err("disabled", "Call messages are turned off", t)
+    FEELS, frame = PLUGINS["extra"]
     if c.status != "answered": return err("bad_state", f"Call is {c.status}", t)
     return frame(db, u, t, msg, c.id, [peer], True, msg.get("feel") if msg.get("feel") in FEELS else "friends")
 
@@ -178,7 +183,7 @@ def _end(db: Session, u: M.User, t: str, msg: dict, c: M.Call, peer: str) -> dic
     from .realtime import publish
     if c.status == "ringing": missed(db, c)
     if c.status == "answered": move(db, c, "answered", "ended")      # also when it was answered at this very moment
-    from .rji_call import call_ended; call_ended(db, c.id)      # RAJI leaves and the call's words are wiped
+    for hook in PLUGINS.get("ended", ()): hook(db, c.id)      # e.g. RAJI leaves and the call's words are wiped (rji_call registers itself)
     db.commit()
     publish([peer, u.id], {"type": "call.end", "callId": c.id, "by": u.id, "status": c.status})
     if c.answered_at:

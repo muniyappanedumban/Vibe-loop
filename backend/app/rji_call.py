@@ -190,3 +190,7 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
     for k in DEFAULTS:
         if getattr(b, k) is not None: v[k] = getattr(b, k)
     row.value = v; audit(db, staff.handle, "rji.call.config", ",".join(f"{k}={v[k]}" for k in DEFAULTS if k in v)); db.commit(); return admin_get(db)
+
+
+from . import calls as _calls  # noqa: E402  calls runs this when a call ends; calls never imports this module back
+_calls.PLUGINS.setdefault("ended", []).append(call_ended)

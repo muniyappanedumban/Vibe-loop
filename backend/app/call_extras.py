@@ -98,3 +98,7 @@ def put_emoji(b: EmojiIn, a: M.User = Depends(perm("config.write")), db: Session
     if now != b.was.model_dump(by_alias=True): db.rollback(); raise HTTPException(409, "Somebody changed this since. Load the page again")
     r.value = new; audit(db, a.handle, "calls.emoji", f"({b.reason}): " + "; ".join(f"{f}: {' '.join(new[f])}" for f in FEELS if new[f] != now[f])); db.commit(); cache.delete(CACHE_KEY)
     return {"emoji": new}
+
+
+from . import calls as _calls  # noqa: E402  register with calls (calls never imports this module back)
+_calls.PLUGINS["extra"] = (FEELS, frame)
