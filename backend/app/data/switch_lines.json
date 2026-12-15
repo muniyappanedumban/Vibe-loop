@@ -2782,5 +2782,9 @@
   "partyRaji": {
     "name": "RAJI in a party",
     "line": "A RAJI button on the party page to ask about the video, sum up the chat, or get help."
+  },
+  "partyTalk": {
+    "name": "Chat in a party",
+    "line": "People in a party write and reply beside the video. The words are passed on and not kept."
   }
 }
