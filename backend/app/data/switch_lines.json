@@ -1768,6 +1768,10 @@
 "name": "Voice note action list",
 "line": "Under a voice note's written text, people can tap to have RAJI make a list of actions."
 },
+"rjiVoice247": {
+"name": "RAJI voice, all day",
+"line": "People can let RAJI listen for 'Hello RAJI' even with the screen off, with a listening sign always shown; each person turns it on themselves."
+},
 "rjiWakeWord": {
 "name": "Hello RAJI",
 "line": "With the RAJI screen open, people can say 'Hello RAJI' to start; each person turns it on themselves."

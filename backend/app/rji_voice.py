@@ -26,6 +26,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["rji-voice"])
 NS = "rji"
 BASE["features"].setdefault("rjiLangDetect", False); META["rjiLangDetect"] = ("core", "vibeloop-rji", "normal", ["rji", "rjiVoice"])
+BASE["features"].setdefault("rjiVoice247", False); META["rjiVoice247"] = ("core", "vibeloop-rji", "medium", ["rji", "rjiVoice", "rjiWakeWord"])   # owner 15 Dec: 24/7 voice, OFF
 DEFAULTS = {"maxClipSec": 60, "languages": list(LANGS), "deviceSpeech": True, "maxSayChars": 1500}
 
 
@@ -68,6 +69,7 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     langs = [{"code": c, "name": LANGS[c][0], "native": LANGS[c][1], "tag": LANGS[c][2], "serverVoice": bool(local_ai.voice(c))} for c in cfg["languages"]]
     return {"listen": captions.capable(), "maxClipSec": cfg["maxClipSec"], "deviceSpeech": cfg["deviceSpeech"], "languages": langs, "hinglish": True,
             "autoDetect": {"admin": feature(db, u, "rjiLangDetect") is True, "mine": bool(s.get("autoDetect", True))}, "saveVoiceTranscripts": bool(s.get("saveVoiceTranscripts")),
+            "always": {"admin": feature(db, u, "rjiVoice247") is True, "mine": bool(s.get("voice247")), "onPhone": False},   # onPhone: True only once the app build has the background listener
             "lang": s.get("lang") or "en-IN", "disclosure": disclosure(base(s.get("lang")), u.handle or "the account owner")}
 
 
