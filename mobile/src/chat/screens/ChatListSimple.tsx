@@ -21,6 +21,10 @@ import { CC } from '../theme';
 import { ChatIcon, ChatIconName } from '../ChatIcon';
 import { CBtn, CCard, CChip, CHeader, CIconBtn, CInput, CRow, CScreen, CTop, ct, useCToast, when } from '../ui';
 import { type Filter, inInbox, rowsOf, type Side } from '../inbox';
+import { useOwn, useOwnLook, useOwnWord } from '../../lib/own';
+import { hushUnreadChats } from '../../lib/counts';
+import { facesOf } from '../../lib/ownLook';
+import { TalkFaces } from '../TalkFaces';
 import { useChatLists } from '../chatLists';
 import { useChatPrefs } from '../smart';
 import { shortWords } from '../shortWords';
@@ -39,6 +43,7 @@ export default function ChatListSimple({ navigation, side = 'hush' }: { navigati
   const [q, setQ] = useState(''); const [f, setF] = useState<Filter>('all'); const [view, setView] = useState<'chats' | 'requests' | 'archived'>('chats');
   const [more, setMore] = useState(false); const [menu, setMenu] = useState<Conv | null>(null); const [drawn, setDrawn] = useState(PAGE);
   const [found, setFound] = useState<Msg[] | null>(null); const ask = useRef(0);
+  const own = useOwn(), word = useOwnWord(), faceOff = useOwnLook().facesOff === true;   // LoopVib names and places (OFF)
   useEffect(() => { useChatLists.getState().load(); }, []);
   // words inside messages: the same server search as "Find Anything"; an older answer never replaces a newer one
   useEffect(() => {
@@ -49,7 +54,7 @@ export default function ChatListSimple({ navigation, side = 'hush' }: { navigati
   if (!online()) return <SignInNeeded navigation={navigation} />;
 
   const pick = { side, glowOn, shown, marked, filter: f, q };
-  const rows = rowsOf(st.convs, { ...pick, view }); const asks = rowsOf(st.convs, { ...pick, q: '', filter: 'all', view: 'requests' }); const kept = rowsOf(st.convs, { ...pick, q: '', filter: 'all', view: 'archived' });
+  const all = rowsOf(st.convs, { ...pick, view }); const top = own && !faceOff && view === 'chats' && f === 'all' && !q.trim() ? facesOf(all) : null; const rows = top ? top.rest : all; const wrote = own ? hushUnreadChats(all, []) : 0; const asks = rowsOf(st.convs, { ...pick, q: '', filter: 'all', view: 'requests' }); const kept = rowsOf(st.convs, { ...pick, q: '', filter: 'all', view: 'archived' });
   const mine = new Set(st.convs.filter(c => shown(c.id) && inInbox(c, side, glowOn) && !c.request).map(c => c.id));      // message hits only from this inbox
   const hits = view === 'chats' ? (found ?? []).filter(m => mine.has(m.convId) && shown(m.convId) && !behindLock(st.convs, lockOn, m.convId)).slice(0, 20) : [];
   const fail = (e: any) => show(e?.message ?? $t(K + 'failed', 'That did not work. Try again.'), true);
@@ -71,7 +76,8 @@ export default function ChatListSimple({ navigation, side = 'hush' }: { navigati
   const icon = (name: ChatIconName, color: string) => <ChatIcon name={name} size={20} color={color} />;
   const act = (key: string, label: string, name: ChatIconName, color: string, go: () => void) => ({ key, label, icon: icon(name, inkOn(color)), color, ink: inkOn(color), onPress: go });
   const back = view !== 'chats' ? () => { setView('chats'); setQ(''); } : undefined;
-  const title = view === 'requests' ? $t(K + 'requests', 'Message requests') : view === 'archived' ? $t(K + 'archived', 'Archived') : side === 'glow' ? $t(K + 'messages', 'Messages') : $t(K + 'chats', 'Chats');
+  const asksName = own ? word('hellos', $t(K + 'requests', 'Message requests')) : $t(K + 'requests', 'Message requests');
+  const title = view === 'requests' ? asksName : view === 'archived' ? $t(K + 'archived', 'Archived') : side === 'glow' ? $t(K + 'messages', 'Messages') : own ? word('talks', 'Chats') : $t(K + 'chats', 'Chats');
   const tools = <View style={{ flexDirection: 'row', gap: S.sm }}>
     <CIconBtn size={44} name="more" label={$t(K + 'more', 'More')} onPress={() => setMore(!more)} />
     <CIconBtn size={44} name="plus" label={$t(K + 'new_chat', 'New chat')} onPress={write} /></View>;
@@ -84,7 +90,7 @@ export default function ChatListSimple({ navigation, side = 'hush' }: { navigati
       <CScreen onNearEnd={() => setDrawn(n => (n < rows.length ? n + PAGE : n))} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         {back ? <CHeader title={title} onBack={back} />
           : side === 'glow' ? <CHeader title={title} right={tools} />
-          : <CTop title={title} right={tools} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} />}
+          : <CTop title={title} sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : undefined} right={tools} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} />}
         {side === 'hush' && !back ? <BackupNudge navigation={navigation} /> : null}
         {view !== 'requests' ? <CInput value={q} onChangeText={setQ} placeholder={$t(K + 'search', 'Search')} accessibilityLabel={$t(K + 'search_label', 'Search people and messages')} style={sky ? { borderRadius: sky.radius.pill } : undefined} /> : null}
         {!back && !q ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: S.md }}>
@@ -103,7 +109,8 @@ export default function ChatListSimple({ navigation, side = 'hush' }: { navigati
         </CCard> : null}
         {st.error ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: S.sm }}><Text accessibilityRole="alert" style={[ct.small, { color: CC.coral, flex: 1 }]}>{st.error}</Text>
           <CBtn small title={$t(K + 'retry', 'Try again')} onPress={() => chat.loadAll().catch((e: any) => useChat.setState({ error: e?.message ?? 'Couldn’t load chats' }))} /></View> : null}
-        {!back && !q && asks.length ? <CCard style={{ marginBottom: S.md, paddingVertical: S.xs }}><CRow icon="shield" title={$t(K + 'requests', 'Message requests')} sub={asks.slice(0, 2).map(c => c.title).join(', ')} onPress={() => setView('requests')}
+        {top ? <TalkFaces rows={top.faces} marked={marked} onOpen={open} onHold={setMenu} onAdd={write} /> : null}
+        {!back && !q && asks.length ? <CCard style={{ marginBottom: S.md, paddingVertical: S.xs }}><CRow icon="shield" title={asksName} sub={own ? (asks.length === 1 ? $t('app.components.OwnLook.one_hello', '1 person wants to talk') : $t('app.components.OwnLook.n_hello', '{n} people want to talk').replace('{n}', String(asks.length))) : asks.slice(0, 2).map(c => c.title).join(', ')} onPress={() => setView('requests')}
           right={<Text style={{ fontWeight: '700', color: CC.ink }}>{asks.length}</Text>} /></CCard> : null}
 
         {rows.length ? <View style={card}>{rows.slice(0, drawn).map((c, i) => view === 'requests' ? (
@@ -130,12 +137,12 @@ export default function ChatListSimple({ navigation, side = 'hush' }: { navigati
           <CCard>{hits.map(m => <CRow key={m.id} icon="chats" title={shortWords(m.plain ?? m.text)} sub={`${st.convs.find(c => c.id === m.convId)?.title ?? ''} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId, at: m.id })} />)}</CCard></> : null}
 
         {!st.ready && !st.error ? <ListSkeleton rows={5} label={$t(K + 'loading', 'Loading chats')} /> : null}
-        {!rows.length && !hits.length && st.ready && !(st.error && !st.convs.length) ? <View style={{ alignItems: 'center', gap: S.md, marginTop: S.xl }}>
+        {!all.length && !hits.length && st.ready && !(st.error && !st.convs.length) ? <View style={{ alignItems: 'center', gap: S.md, marginTop: S.xl }}>
           <Text style={[ct.h3, { textAlign: 'center' }]}>{none}</Text>
           {view === 'chats' && !q && f === 'all' ? <><Text style={[ct.small, { textAlign: 'center' }]}>{side === 'glow' ? $t(K + 'glow_hint', 'Write to someone you found on Glow.') : $t(K + 'hush_hint', 'Say hello to a friend or your family.')}</Text>
             <CBtn icon="plus" title={$t(K + 'new_chat', 'New chat')} onPress={write} /></> : null}
         </View> : null}
-        {rows.length > 1 && view === 'chats' ? <View style={{ marginTop: S.md }}><Tip id="hush-swipe" app="hush" dark text={$t(K + 'tip', 'Swipe a chat to pin, mute or archive it. Holding it shows the same choices.')} /></View> : null}
+        {all.length > 1 && view === 'chats' ? <View style={{ marginTop: S.md }}><Tip id="hush-swipe" app="hush" dark text={$t(K + 'tip', 'Swipe a chat to pin, mute or archive it. Holding it shows the same choices.')} /></View> : null}
       </CScreen>
       {menu ? <View accessibilityViewIsModal style={{ position: 'absolute', left: 14, right: 14, bottom: 110 }}><CCard>
         <Text style={[ct.h3, { marginBottom: S.sm }]} numberOfLines={1}>{menu.title}</Text>

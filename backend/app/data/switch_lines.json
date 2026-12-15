@@ -1776,6 +1776,10 @@
     "name": "RAJI in a group chat",
     "line": "Members can ask RAJI a question in a group. The group's owner or an admin turns it on. RAJI never reads the group."
   },
+  "ownNames": {
+    "name": "LoopVib names and places",
+    "line": "Our own names and layout for Home, Watch, Find and Talks, with one floating bar. Each person can go back to the plain look."
+  },
   "rjiDuet": {
     "name": "RAJI in private chat",
     "line": "Two people in a Hush chat can bring RAJI into that chat as a third voice."
