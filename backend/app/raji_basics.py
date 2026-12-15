@@ -13,6 +13,14 @@ ABOUT = [      # (question, answer, screen to open). Only what the app really do
      "Open Ads Manager, create a campaign, choose the place and the budget, and send it for review. Our team checks every ad before it can be shown.", None),
     (re.compile(r"\bwatch\b.{0,40}\b(together|with (a |my |the )?(friends?|family|group|someone))\b|\b(watch|start|join|make)\b.{0,15}\bparty\b", re.I),
      "Open Videos, find a video and tap Party. Pick a chat, and everyone in it sees the same moment. If you don't see Party there, it isn't switched on for you yet.", None),
+    (re.compile(r"\b(bring|import|move|copy|transfer|add)\b.{0,40}\bwhats ?app\b|\bwhats ?app\b.{0,30}\b(import|old chats?|history|backup)\b", re.I),
+     "In WhatsApp, open the chat and choose Export chat. Then in Hush open Settings, Chats, Bring a WhatsApp chat, and pick that file. It stays on your device, read only, and the other person is not told. If you don't see it, it isn't switched on for you yet.", None),
+    (re.compile(r"\binvit\w+\b.{0,40}\b(gift|reward|ring|friends?|bonus)\b|\b(gift|reward|ring)\b.{0,30}\binvit\w+", re.I),
+     "Share your invite link from Invite friends. When enough friends join and really use LoopVib, you get a ring around your profile photo as a thank-you. It is never money. If you don't see the gift there, it isn't switched on for you yet.", None),
+    (re.compile(r"\bcatch me up\b|\bsum(?:marise|marize| up)\b.{0,30}\b(group|unread|chats?)\b|\bwhat did i miss\b", re.I),
+     "Open a group with many unread messages and tap Catch me up. Your phone picks out what sounds decided, who asked you and what is still open. I can't read your chats from here. If you don't see the button, it isn't switched on for you yet.", None),
+    (re.compile(r"\bideas?\b.{0,30}\b(market\w*|sell\w*|my shop)\b|\bhelp\b.{0,20}\b(marketing|sell more)\b|\bmarketing\b.{0,20}\b(ideas?|help\w*)\b", re.I),
+     "Open RAJI for business. There you get ideas from your own last 30 days and words for an ad. Nothing is posted or spent until you approve it. If you don't see it, it isn't switched on for you yet.", None),
 ]
 _N = r"(?:₹|rs\.?|inr)?\s?(\d[\d,]{0,15}(?:\.\d{1,4})?)"
 PERCENT = re.compile(r"(\d{1,3}(?:\.\d{1,3})?)\s?(?:%|percent|per cent)\s?(gst|tax|discount|off)?\s?(?:of|on|for|from)?\s+" + _N + r" ?(?:rupees|/-)? ?[=?.]*$", re.I)      # the number ends the question: "12% for 5 years" is no sum

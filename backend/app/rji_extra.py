@@ -23,7 +23,7 @@ from .perms import is_staff, perm
 from .ratelimit import write_limit
 from .security import audit, current_user
 
-for _k, _needs in (("rajiCatchUp", ["rji"]), ("rajiMarketing", ["rji", "rajiBusiness"])):
+for _k, _needs in (("rajiCatchUp", ["rji", "hushCatchUp"]), ("rajiMarketing", ["rji", "rajiBusiness"])):
     BASE["features"].setdefault(_k, False); META[_k] = ("rji", "vibeloop10", "normal", _needs)
 router = APIRouter(tags=["raji"])
 NS, KEY = "rji", "rajiExtra"
@@ -35,7 +35,7 @@ def config(db: Session) -> dict:
 
 def public(db: Session, features: dict) -> dict:
     """For /app-config: the on-phone part and its limits."""
-    c = config(db); return {"on": features.get("rji") is True and features.get("rajiCatchUp") is True, "perDay": c["catchPerDay"], "min": c["catchMin"]}
+    c = config(db); return {"on": features.get("rji") is True and features.get("rajiCatchUp") is True and features.get("hushCatchUp") is not False, "perDay": c["catchPerDay"], "min": c["catchMin"]}
 
 
 # ---------------- talk: minutes a day, and ask first ----------------

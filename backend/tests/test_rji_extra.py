@@ -67,3 +67,9 @@ def test_ad_words_keep_to_the_owners_words(client, riya, admin, on, monkeypatch)
     assert go("100% cure for cough").status_code == 422
     client.put("/admin/raji/extra", headers=admin, json={"notAllowed": ["ghee"]}); assert go("Ghee dosa").status_code == 422
     assert client.get("/raji/marketing", headers=riya).status_code == 200
+
+
+@pytest.mark.parametrize("q,has", [("how do I bring my WhatsApp chats here", "Export chat"), ("what is the gift for inviting friends", "never money"), ("catch me up on my group", "I can't read your chats"), ("give me marketing ideas", "last 30 days")])
+def test_raji_knows_the_new_parts(q, has):
+    from app.raji_basics import basic
+    assert has in basic(q)["say"]
