@@ -2814,5 +2814,9 @@
   "partyTalk": {
     "name": "Chat in a party",
     "line": "People in a party write and reply beside the video. The words are passed on and not kept."
+  },
+  "voiceSearch": {
+    "name": "Search by speaking",
+    "line": "Hold the microphone in search and say what you look for. The phone makes the words."
   }
 }

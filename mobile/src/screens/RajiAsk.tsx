@@ -7,6 +7,7 @@ import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
 import { View, Text, Linking, Platform, Pressable } from 'react-native';
 import { useHoldToTalk } from '../lib/holdToTalk';
+import { inkOn } from '../lib/contrast';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
@@ -53,7 +54,7 @@ export function RajiAsk({ navigation, route }: any) {
         {st.mine === false ? null : <>
           <View style={{ gap: S.sm, marginBottom: S.md }}>
             {turns.map((t, i) => <View key={i} style={{ gap: S.xs }}>
-              <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: C.violet, borderRadius: 18, paddingHorizontal: S.md, paddingVertical: S.sm }}><Text style={[T.body, { color: '#fff' }]}>{t.q}</Text></View>
+              <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: C.violet, borderRadius: 18, paddingHorizontal: S.md, paddingVertical: S.sm }}><Text style={[T.body, { color: inkOn(C.violet) }]}>{t.q}</Text></View>
               {t.a ? <Card style={{ alignSelf: 'flex-start', maxWidth: '92%' }}>
                 <Text style={T.body} selectable>{t.a.say}</Text>
                 {t.a.kind === 'products' ? (t.a.cards ?? []).map(c => <View key={c.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
