@@ -18,7 +18,7 @@ export const APP_SCREENS: string[] = [
   'GoalLadder', 'GratitudeJar', 'GratitudeRound', 'GroupAnniversary', 'GroupCall', 'Growth', 'GuardianConsent', 'GuideList', 'HabitBuddies',
   'HeldComments', 'HiddenGems', 'Highlights', 'Home', 'HoodEvents', 'HotTakeDuels', 'HouseRules', 'HushAbout', 'HushArchive', 'HushBlocked',
   'HushCalls', 'HushCatchUp', 'HushChatStreak', 'HushChats', 'HushDeadlinePolls', 'HushExtras', 'HushGroupRoles', 'HushNightOwl',
-  'HushNotifications', 'HushPrivacy', 'HushProfile', 'HushSecurity', 'HushSettings', 'HushShopList', 'HushStorage', 'HushTab', 'HushVault',
+  'HushNotifications', 'HushPerson', 'WhoFindsMe', 'WhatOthersSee', 'HushPrivacy', 'HushProfile', 'HushSecurity', 'HushSettings', 'HushShopList', 'HushStorage', 'HushTab', 'HushVault',
   'HushVoiceNoteNotes', 'IconKit', 'KindnessStreak', 'Kudos', 'LanguageRegion', 'Learn', 'LendAHand', 'LendLog', 'Library', 'LifeReel', 'Live',
   'LiveCamera', 'LocalDealsBoard', 'LocalPulse', 'LockPost', 'LoopDetail', 'Loops', 'LostFoundBoard', 'LoveTrail', 'MeetingNotes', 'MeetupBoard', 'Memory',
   'MemoryJar', 'MemoryLane', 'MentorMatch', 'MicroChallenges', 'MoodDrop', 'MoodSettings', 'MoodWeather', 'MoodboardPins', 'Motion', 'MyAccess',
