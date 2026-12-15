@@ -171,7 +171,11 @@ class AdjustIn(BaseModel):
 
 @router.post("/admin/ledger/adjustments")
 def adjustment(b: AdjustIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
-    if (g := MC.gate(db, a, "adjustment", "ledger.adjustment", b.model_dump(), abs(b.amount), f"{b.creatorId} {b.amount} — {b.reason}")): return g
+    # LEDGER-10: several small ones to one creator in a day count together, so a large one can't be split to skip the second person
+    L.creator_lock(db, b.creatorId)
+    day = db.scalar(select(func.coalesce(func.sum(func.abs(L.LedgerEntry.net)), 0)).where(L.LedgerEntry.creator_id == b.creatorId, L.LedgerEntry.kind == "adjustment",
+                    L.LedgerEntry.at >= M.now_ms() - 86_400_000, L.LedgerEntry.idem != f"adjust:{b.idempotencyKey}"))
+    if (g := MC.gate(db, a, "adjustment", "ledger.adjustment", b.model_dump(), abs(b.amount), f"{b.creatorId} {b.amount} — {b.reason}", earlier=int(day))): return g
     if b.amount == 0: raise HTTPException(400, "Amount can't be 0")
     if not db.get(M.User, b.creatorId): raise HTTPException(404, "Creator not found")
     e = L.adjust(db, b.creatorId, b.amount, b.reason, b.idempotencyKey, a.handle)

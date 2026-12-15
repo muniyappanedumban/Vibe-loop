@@ -2,7 +2,7 @@
 
 When enabled (KV money/makerchecker), these actions don't execute when a staff member asks for them; they create an
 approval request that a *different* finance staff member must approve (then it executes with the approver recorded):
-  adjustment      manual ledger credit/debit above adjustmentAbove (paise, absolute)
+  adjustment      manual ledger credit/debit above adjustmentAbove (paise, absolute; a day's small ones for one person count together)
   refund          refund requests at or above refundAbove
   payout_paid     marking a payout paid at or above payoutAbove
   commission      any commission-rule change (create / end / launch defaults) when commissionRules is on
@@ -74,11 +74,11 @@ def needed(db: Session, action: str, amount: int = 0) -> bool:
     if action == "policy": return True  # no per-policy opt-out: with maker-checker on, loosening a safety policy always needs a second person
     return False
 
-def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amount: int = 0, summary: str = "", always: bool = False) -> JSONResponse | None:
+def gate(db: Session, who: M.User, action: str, target: str, payload: dict, amount: int = 0, summary: str = "", always: bool = False, earlier: int = 0) -> JSONResponse | None:
     """Call at the top of a sensitive endpoint. Returns a 202 response (request created) or None (go ahead)."""
     if target == "makerchecker.settings" or always:   # always: a second person even when maker-checker is off (owner decision per endpoint)
         if _executing.get(): return None
-    elif not needed(db, action, amount): return None
+    elif not needed(db, action, abs(amount) + earlier if earlier else amount): return None      # earlier: what the last day already moved (split requests)
     r = ApprovalRequest(action=action, target=target, payload=payload, amount=amount, summary=summary[:300], requested_by=who.id, requested_handle=who.handle)
     db.add(r); db.flush(); audit(db, who.handle, f"approval.request", f"{r.id} {target} {summary}"); db.commit()
     return JSONResponse(status_code=202, content={"approvalRequired": True, "request": req_json(r),

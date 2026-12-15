@@ -24,6 +24,8 @@ SETTINGS = [
     _s("defaults.glow.privateProfile", "glow", "New profiles are private", "bool", False, help="Default for new accounts; users can change it."),
     _s("defaults.glow.whoCanComment", "glow", "Default: who can comment", "enum", "everyone", options=["everyone", "followers", "nobody"]),
     _s("limits.blinkHours", "glow", "Blink (story) max duration (hours)", "enum", 24, True, "Longest timer a Blink may use.", options=[1, 6, 12, 24]),
+    _s("limits.contactLooksDay", "global", "Find people by number: searches a day per person", "int", 5, True, "features.contactMatch. Low on purpose: it stops somebody trying out numbers.", min=1, max=50),
+    _s("limits.contactNumbersLook", "global", "Find people by number: most numbers in one search", "int", 500, True, "Raise it when people may look for their whole contact list at once (features.contactsPickAll).", min=10, max=5000),
     _s("limits.chatUpiMaxRupees", "hush", "UPI in chat: most one request may ask (₹)", "int", 2000, True, "features.chatUpi. The payer's own UPI app also applies its bank limits.", min=1, max=100000),
     _s("limits.orgDefaultSeats", "global", "Seats a new organisation workspace starts with", "int", 5, True, "Also counts for an organisation that has never saved anything in its workspace.", min=1, max=10000),
     _s("limits.postVideoMaxSec", "glow", "Full video max length (s)", "int", 60, True, "vlq #378: longest 'Full video' Drop after trimming (also the cap for videos in carousels).", min=5, max=3600),

@@ -2846,5 +2846,17 @@
   "codePosts": {
     "name": "Posts with a secret code",
     "line": "People can lock a post so that only those who know the code can open it."
+  },
+  "contactsPicker": {
+    "name": "Choose from phone contacts",
+    "line": "In Find people by number, people tick names from their phone's contacts. Names stay on the phone."
+  },
+  "contactsPickAll": {
+    "name": "Select all contacts at once",
+    "line": "Adds Select all to the contact list. Raise the most numbers in one search with it."
+  },
+  "contactMatch": {
+    "name": "Find people by number",
+    "line": "People who both allow it can find each other by phone number. Nobody sees a number."
   }
 }

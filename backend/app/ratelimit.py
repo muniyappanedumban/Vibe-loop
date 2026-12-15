@@ -103,10 +103,10 @@ def net(ip: str) -> str:
     if a.version == 4: return ip
     return str(a.ipv4_mapped) if a.ipv4_mapped else str(ipaddress.ip_network((a, 64), strict=False))
 
-def enforce_daily(bucket: str, *keys: str, ip: str = ""):
-    """keys: people, numbers, addresses of mail. ip: the network address, with its own higher limit."""
+def enforce_daily(bucket: str, *keys: str, ip: str = "", cap: int | None = None):
+    """keys: people, numbers, addresses of mail. cap: the admin's own number instead of the one above. ip: the network address, with its own higher limit."""
     for k in keys:
-        if k and (retry := limiter.hit(f"{bucket}:day:{k}", DAILY[bucket], 86_400)): _deny(retry)
+        if k and (retry := limiter.hit(f"{bucket}:day:{k}", cap or DAILY[bucket], 86_400)): _deny(retry)
     if ip and (retry := limiter.hit(f"net:{bucket}:day:{net(ip)}", NET_DAILY[bucket], 86_400)): _deny(retry)
 
 def enforce(bucket: str, *keys: str, ip: str = ""):

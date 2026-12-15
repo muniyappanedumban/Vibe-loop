@@ -266,6 +266,22 @@ def make_answer(cfg: dict, q: str) -> dict | None:
     return {"kind": "make", "tool": "design", "canMakeItself": False, "open": "PosterMaker", "params": {"lines": {"title": words[:40], "detail": "", "from": ""}},
             "say": "I can't draw pictures yet. I can open the Design maker with your words, and you finish it there."}
 
+CONTACTS_ASK = re.compile(r"\b(my|all|phone|whole|the) (phone )?contacts?\b|\bcontacts? list\b|\bphone ?book\b|\bfrom contacts\b", re.I)
+CONTACTS_DO = re.compile(r"\b(find|add|search|select|choose|pick|fetch|get|show|look|import|bring|sync|see)\b", re.I)
+CONTACT_WHO = re.compile(r"\b(?:find|add|search|search for|look for|pick|choose|select)\s+(?P<who>[^\W\d_][\w .'-]{0,38}?)\s+(?:in|from)\s+(?:my |the )?(?:phone )?(?:contacts?|phone ?book)\b", re.I)
+NOT_WHO = {"people", "friends", "someone", "somebody", "everyone", "all", "person", "a friend", "numbers", "a person", "friend", "my friends"}
+
+def contacts_answer(db: Session, u: M.User, q: str) -> dict | None:
+    """"Find Ravi in my contacts": opens the page with that name ready. RAJI never reads the contacts; the phone asks the person there."""
+    if not CONTACTS_ASK.search(q) or not CONTACTS_DO.search(q) or re.search(r"\bemergency\b", q, re.I): return None
+    from .realtime import feature
+    if feature(db, u, "contactMatch") is not True: return {"kind": "unknown", "say": "Finding people by number is switched off right now. You can still search by name or @ID."}
+    m = CONTACT_WHO.search(q); who = m["who"].strip() if m else ""; who = "" if who.lower() in NOT_WHO else who
+    if feature(db, u, "contactsPicker") is not True: return {"kind": "contacts", "open": "FindByNumber", "params": {}, "say": "I can open Find people by number. Type the number there. I don't see your phone's contacts."}
+    return {"kind": "contacts", "open": "FindByNumber", "params": {"who": who} if who else {},
+            "say": (f"I can open the page where you look for {who} in your contacts. " if who else "I can open the page where you choose from your contacts: one person, a few or everyone. ")
+                   + "Your phone asks you first, names stay on your phone, and I don't see them. People are found only if they allow it."}
+
 def trip_answer(db: Session, u: M.User, q: str) -> dict | None:
     """The person's own saved places and the budgets they wrote. An estimate of theirs, never a price of ours."""
     if not TRIP_ASK.search(q): return None
@@ -309,7 +325,7 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
         if key == "products": return {**out, "kind": "products", "say": told(db, cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": told(db, cfg, key)}
     from .pet_care import pet_answer
-    if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+    if (got := make_answer(cfg, q)) or (got := contacts_answer(db, u, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
         return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}

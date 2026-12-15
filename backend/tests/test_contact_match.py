@@ -60,7 +60,7 @@ def test_nothing_is_kept_and_the_day_has_an_end(client, riya, on):
     with SessionLocal() as db: n = db.query(M.KV).count(), db.query(M.Audit).count()
     got = [ask(client, riya, A).status_code for _ in range(6)]; assert got == [200] * 5 + [429]
     with SessionLocal() as db: assert (db.query(M.KV).count(), db.query(M.Audit).count()) == n
-    assert ask(client, riya, *[A] * 501).status_code == 422
+    assert ask(client, riya, *[A] * 501).status_code == 400
 
 
 def test_you_need_a_confirmed_number_and_age(client, riya, on):
@@ -162,7 +162,8 @@ def test_looking_without_being_findable_is_the_admins_choice(client, riya, on, m
 def test_a_result_says_what_is_already_between_the_two(client, riya, on, monkeypatch):
     from sqlalchemy import delete
     from app import ratelimit
-    for k in ("contact_match", "contact_match_ip"): monkeypatch.setitem(ratelimit.DAILY, k, 1000)      # the tests above used the day's searches
+    for k in ("contact_match", "contact_match_ip"): monkeypatch.setitem(ratelimit.DAILY, k, 1000)
+    from app import user_app as UA; real = UA.limit; monkeypatch.setattr(UA, "limit", lambda db, path, *a, **k: 1000 if path == "limits.contactLooksDay" else real(db, path, *a, **k))      # the tests above used the day's searches
     want(client, riya)
     with SessionLocal() as db:
         db.execute(delete(M.Friend).where(M.Friend.user_id == "usr_riya", M.Friend.friend_id == "u1")); db.execute(delete(M.Edge).where(M.Edge.user_id == "usr_riya", M.Edge.target == "u1")); db.execute(delete(M.FriendRequest).where(M.FriendRequest.from_id == "usr_riya", M.FriendRequest.to_id == "u1")); db.commit()
@@ -172,3 +173,28 @@ def test_a_result_says_what_is_already_between_the_two(client, riya, on, monkeyp
     assert said() == [False, True, True]
     with SessionLocal() as db: db.merge(M.Friend(user_id="usr_riya", friend_id="u1")); db.commit()
     assert said()[0] is True
+
+
+def test_the_admin_sets_how_many_numbers_and_how_often(client, riya, on, monkeypatch):
+    """limits.contactNumbersLook and limits.contactLooksDay (owner, 16 Dec): choosing a whole contact list at once needs a higher number."""
+    from app import user_app as UA
+    real = UA.limit; now = {"limits.contactNumbersLook": 12, "limits.contactLooksDay": 2}
+    monkeypatch.setattr(UA, "limit", lambda db, path, *a, **k: now.get(path) or real(db, path, *a, **k))
+    want(client, riya); many = [f"98111{i:05d}" for i in range(13)]
+    r = ask(client, riya, *many); assert r.status_code == 400 and "12" in r.json()["detail"]      # refused before it is counted
+    now["limits.contactNumbersLook"] = 5000
+    assert ids(ask(client, riya, *[f"98{i:08d}" for i in range(3000)], A)) == ["u1"]
+    assert ask(client, riya, A).status_code == 200 and ask(client, riya, A).status_code == 429
+
+
+def test_raji_opens_the_contact_page_and_reads_nothing(client, dated, on, monkeypatch):
+    from app import rji_zero as R
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        assert R.contacts_answer(db, u, "find Ravi in my contacts")["params"] == {}      # the contact list is switched off
+    monkeypatch.setitem(BASE["features"], "contactsPicker", True); cache.clear()
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya")
+        a = R.contacts_answer(db, u, "Find Ravi Kumar in my contacts"); assert a["open"] == "FindByNumber" and a["params"] == {"who": "Ravi Kumar"}
+        assert R.contacts_answer(db, u, "select all my contacts")["params"] == {} and R.contacts_answer(db, u, "How do I find my contacts on LoopVib?")["kind"] == "contacts"
+        for q in ("contact support", "add my emergency contacts", "find a hospital near me"): assert R.contacts_answer(db, u, q) is None, q

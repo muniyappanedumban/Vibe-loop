@@ -222,7 +222,10 @@ def admin_adjust(uid: str, b: AdjustIn, a: M.User = Depends(perm("finance.write"
     _user(db, uid)
     if b.amount == 0: raise HTTPException(400, "Amount can't be zero")
     from . import makerchecker as MC
-    if (g := MC.gate(db, a, "adjustment", "credits.adjust", {"uid": uid, **b.model_dump()}, abs(b.amount), f"credits {uid} {b.amount:+} {b.reason}"[:300])): return g
+    _lock(db, uid)      # LEDGER-10: a day's small corrections for one person count together
+    day = db.scalar(select(func.coalesce(func.sum(func.abs(ServiceCreditEntry.available)), 0)).where(ServiceCreditEntry.user_id == uid, ServiceCreditEntry.kind == "adjust",
+                    ServiceCreditEntry.at >= M.now_ms() - 86_400_000, ServiceCreditEntry.idem != f"adjust:{uid}:{b.key}"))
+    if (g := MC.gate(db, a, "adjustment", "credits.adjust", {"uid": uid, **b.model_dump()}, abs(b.amount), f"credits {uid} {b.amount:+} {b.reason}"[:300], earlier=int(day))): return g
     return _adjust(db, a, uid, b)
 
 @router.post("/admin/service-credits/{uid}/{action}")
