@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { getRandomBytes } from 'expo-crypto';
+import nacl from 'tweetnacl';
 import { File, Paths } from 'expo-file-system';
 import { t as $t, useSwitch } from '../../lib/config';
 import { call, useSession } from '../../lib/api';
@@ -27,7 +27,7 @@ export function MoveChats() {
   if (!on) return <CScreen><CHeader title={$t("app.chat.screens.MoveChats.title", "Move chats to a new phone")} /><CNotReady what={$t("app.chat.screens.MoveChats.off", "Moving chats is switched off")} why={$t("app.chat.screens.MoveChats.off_why", "LoopVib hasn't turned this on yet.")} /></CScreen>;
   const send = async () => { setTaken(false);
     try { setBusy($t("app.chat.screens.MoveChats.reading", "Reading your chats…")); const data = await collect(convs, (d, n) => setBusy(`${$t("app.chat.screens.MoveChats.reading", "Reading your chats…")} ${d}/${n}`)); if (!data.convs.length) throw new Error($t("app.chat.screens.MoveChats.none", "There are no chats to move."));
-      const c = newCode(getRandomBytes); setBusy($t("app.chat.screens.MoveChats.locking", "Locking them…")); const ps = parts(await lock(data, c)); if (!ps) throw new Error($t("app.chat.screens.MoveChats.too_big", "This history is too big to move this way. Use Back up chats instead."));
+      const c = newCode(n => nacl.randomBytes(n)); setBusy($t("app.chat.screens.MoveChats.locking", "Locking them…")); const ps = parts(await lock(data, c)); if (!ps) throw new Error($t("app.chat.screens.MoveChats.too_big", "This history is too big to move this way. Use Back up chats instead."));
       for (let i = 0; i < ps.length; i++) { setBusy(`${$t("app.chat.screens.MoveChats.sending", "Sending…")} ${i + 1}/${ps.length}`); await call('POST', '/me/chat-move', { part: i, total: ps.length, data: ps[i] }); }
       setCode(c); } catch (e: any) { show(e.message, true); } finally { setBusy(null); } };
   const take = async () => { const c = readCode(typed); if (!c) return show($t("app.chat.screens.MoveChats.bad_code", "Type the 16 letters shown on your old phone"), true);
