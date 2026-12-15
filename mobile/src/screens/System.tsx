@@ -38,7 +38,7 @@ import { ago } from '../lib/util';
 import { online, useSession, call } from '../lib/api';
 import { signOut, refresh } from '../lib/sync';
 import { useSocial } from '../store/useSocial';
-import { switchModule, ROUTE_ALIAS } from '../components/ModuleSwitch';
+import { openNotice } from '../components/ModuleSwitch';
 import { canOpen } from '../lib/pushOpen';
 import { unreadNotices, visibleNotices } from '../lib/counts';
 import { useVaultForCounts } from '../chat/vault';
@@ -91,7 +91,7 @@ export function Notifications({ navigation }: any) {
       {sky ? <View style={{ flexDirection: 'row', justifyContent: 'flex-end', marginTop: -8 }}>{PINGS_ACTIONS}</View> : null}
       <QuietHoursRow show={show} />
       {soc.privacy?.privateAccount ? <Row icon="user" title={$t("app.screens.System.follow_requests", "Follow requests")} sub={$t("app.screens.System.accept_or_decline_who_wants_to_follow_yo", "Accept or decline who wants to follow you")} onPress={() => navigation.navigate('FollowRequests')} /> : null}
-      {sky ? <SkylinePills sky={sky} options={['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => ({ key: k, label: k[0].toUpperCase() + k.slice(1) }))} value={f} onChange={setF} />
+      {sky ? <SkylinePills sky={sky} options={['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => ({ key: k, label: k[0].toUpperCase() + k.slice(1) }))} value={f} onChange={setF} wrap />
         : <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap', marginBottom: S.lg }}>{['all', 'unread', 'reaction', 'approval', 'earning', 'system'].map(k => <Chip key={k} label={k[0].toUpperCase() + k.slice(1)} active={f === k} onPress={() => setF(k)} />)}</View>}
       {done ? <Fx on={moDone} kind="stamp" trigger={done} style={{ alignSelf: 'center', marginBottom: 8 }}><Icon name="check" size={22} color={C.mint} /></Fx> : null}
       <Fx on={moSweep && sweep > 0} kind="shimmer" trigger={sweep}>{/* R72: useLeave('glow.r72_notifications_screen_notif_swipe_dismiss') (vl4-r72) when joined: on the ping that leaves, not the list */}
@@ -101,7 +101,7 @@ export function Notifications({ navigation }: any) {
           <Card style={[{ padding: 6, paddingHorizontal: 12, borderColor: g.some(n => !n.read) ? C.violet : C.line }, ...(sky ? [skyRow(g.some(n => !n.read))!] : [])]}><Row icon={(KIND[g[0].kind] ?? KIND.system).icon} tint={tintOf(g[0].kind)} title={`${g.length} ${g[0].kind === 'reaction' ? 'reactions' : sky ? 'notifications' : 'pings'}`} sub={`${g[0].title} and ${g.length - 1} more · ${ago(g[0].at)}`} /></Card>
         </Pressable></Fx>
       ) : g.map(n => (
-        <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={[{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }, ...(sky ? [skyRow(!n.read)!] : [])]} onPress={n.read && !opens(n) ? undefined : () => { st.readNotice(n.id); if (!opens(n)) return; const m = (n as any).module; if (m === 'chat') switchModule(navigation, 'chat', n.route ? { screen: n.route, params: n.params } : undefined); else if (n.route && !REMOVED.has(n.route)) { const r = n.route === 'Profile' && (n.params as any)?.id ? 'CreatorProfile' : ROUTE_ALIAS[n.route] ?? n.route; if (['Home', 'Explore', 'Create', 'Motion', 'Profile'].includes(r)) navigation.navigate('Main', { screen: r, params: n.params }); else navigation.navigate(r, n.params); } }}>
+        <Fx key={n.id} on={moNew && !n.read} kind="drop"><Card holds style={[{ marginBottom: 10, padding: 6, paddingHorizontal: 12, borderColor: n.read ? C.line : C.violet }, ...(sky ? [skyRow(!n.read)!] : [])]} onPress={n.read && !opens(n) ? undefined : () => { st.readNotice(n.id); if (opens(n)) openNotice(navigation, n as any); }}>
           <Row icon={(KIND[n.kind] ?? KIND.system).icon} tint={tintOf(n.kind)} title={n.title} sub={`${(n as any).module === 'chat' ? 'Chat · ' : ''}${n.body} · ${ago(n.at)}`} right={<Mo motionKey="glow.r72_notifications_screen_follow_back_inline" trigger={!!followBackId(n as any, soc.following, soc.requested)}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>{followBackId(n as any, soc.following, soc.requested) ? <Pressable onPress={() => { soc.follow((n.params as any).id); st.readNotice(n.id); }} hitSlop={8} accessibilityRole="button" accessibilityLabel={$t("app.screens.System.follow_back", "Follow back")} style={{ backgroundColor: C.violet, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t("app.screens.System.follow_back", "Follow back")}</Text></Pressable> : null}{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: C.pink }} /> : null}<Pressable accessibilityRole="button" onPress={() => remove(n.id)} hitSlop={10} accessibilityLabel={$t("app.screens.System.delete_ping", "Delete ping")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View></Mo>} />
         </Card></Fx>
       ))}</React.Fragment>)}

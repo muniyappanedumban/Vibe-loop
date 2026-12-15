@@ -73,7 +73,7 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
   const tap = tapped({ token: ownToken, ready: () => { if (!(useSession as any).persist?.hasHydrated?.()) return false;   // cold start: the saved accounts aren't read yet (vibeloop5)
       const s = useSession.getState(); return !s.activeId || s.mode !== 'online' || !!s.token; },
     active: () => useSession.getState().activeId, here: () => useSession.getState().accounts.map((a: { id: string }) => a.id),
-    switchTo: id => require('./sync').switchAccount(id), go: (r, p) => { const to = landing(r, (nav as any).getRootState?.()?.routeNames ?? []);
+    switchTo: id => require('./sync').switchAccount(id), go: (r, p) => { const to = landing(r, (nav as any).getRootState?.()?.routeNames ?? [], p);
       if (to.tab) require('../components/ModuleSwitch').switchModule(nav, to.tab, { screen: to.screen, params: p }); else nav.navigate(to.screen, p); }, nav: () => nav.isReady(), after: f => setTimeout(f, 0),
     say: m => { notify(m); }, wait: ms => new Promise(res => setTimeout(res, ms)) });
   const { actionCall, ACTIONS, CHAT_CATEGORY } = require('./pushActions');
