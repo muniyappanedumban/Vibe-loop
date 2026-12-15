@@ -2,7 +2,7 @@
 
 Adds, all OFF until an admin switches them on (promo_settings: looks, places, products, ownDirect, notInterested):
   formats   story, carousel, shorts, drift, blink (frames in style.frames: photo or video, own title, text and button each)
-  places    search, notifications, header, bottombar, raji, landing, webapp, adsmgr (never sign-in: R26 safety list); every place, old ones too, has its own switch (stories = blinks, short videos = flicks),
+  places    search, notifications, header, bottombar, raji, landing, webapp, adsmgr signin (owner 15 Dec: our own promotions only, below the form; R26 keeps every other ad out); every place, old ones too, has its own switch (stories = blinks, short videos = flicks),
             and a higher OFF wins (kill switch > all promotions > place > product > the promotion itself). Never Hush, chats, calls or payments.
   product   style.product: an App Family app id (LoopVib, Hush, Glow, RAJI ...); its own switch; the button falls back to its store link
   who       segment.langs, platforms, gender (only what the person told us for ads, never guessed), newWithinDays / olderThanDays
@@ -24,8 +24,8 @@ from .security import audit
 
 router = APIRouter()
 MKT = perm("marketing")
-NEW_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr")
-WEB_SURFACES = ("web", "landing", "webapp", "adsmgr")      # public pages: nobody is signed in, so no audience rules apply
+NEW_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin")
+WEB_SURFACES = ("web", "landing", "adsmgr", "signin")      # public pages: nobody is signed in, so no audience rules apply
 NEW_FORMATS = ("story", "carousel", "shorts", "drift", "blink")
 FRAMED = ("story", "carousel")
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -55,6 +55,7 @@ def validate(db: Session, b) -> None:
     if b.format == "blink" and not b.media: raise HTTPException(400, "A blink needs a picture or a short video")
     seg = b.segment
     if any(not 0 <= d <= 6 for d in seg.days) or (seg.hours and (len(seg.hours) != 2 or not 0 <= seg.hours[0] < seg.hours[1] <= 24)): raise HTTPException(400, "days are 0-6 (Monday first); hours are [from, to) within 0-24")
+    if "signin" in b.surfaces and (b.klass not in ("essential", "official", "internal") or not b.skippable): raise HTTPException(400, "Sign-in takes our own promotions only, and people can always close them")
     if any(p not in ("android", "ios", "web") for p in seg.platforms): raise HTTPException(400, "platforms: android, ios, web")
     if (p := st.get("product")) is not None:
         from .routes_app_family import live
@@ -70,12 +71,18 @@ def product_on(s: dict, p) -> bool:
     prod = (p.style or {}).get("product")
     return prod is None or (s.get("products") or {}).get(prod) is True
 
+def time_ok(p, now: int) -> bool:
+    seg = p.segment or {}; t = dt.datetime.fromtimestamp(now / 1000, IST); h = seg.get("hours")
+    return not (seg.get("days") and t.weekday() not in seg["days"]) and not (h and not h[0] <= t.hour < h[1])
+
+def look_on(s: dict, p) -> bool: return p.format not in NEW_FORMATS or (s.get("looks") or {}).get(p.format) is True
+
+def public_ok(s: dict, p, now: int) -> bool: return product_on(s, p) and look_on(s, p) and time_ok(p, now)
+
 def audience_ok(db: Session, s: dict, p, u: M.User, platform: str, now: int, served_total: dict, installed: str = "") -> bool:
     seg = p.segment or {}
-    if not product_on(s, p) or (p.format in NEW_FORMATS and (s.get("looks") or {}).get(p.format) is not True): return False
-    t = dt.datetime.fromtimestamp(now / 1000, IST)
-    if seg.get("days") and t.weekday() not in seg["days"]: return False
-    if (h := seg.get("hours")) and not h[0] <= t.hour < h[1]: return False
+    if not public_ok(s, p, now): return False
+    if (p.style or {}).get("product") == "vibeloop" and platform in ("android", "ios"): installed = "yes"      # LoopVib itself is asking
     if seg.get("platforms") and platform not in seg["platforms"]: return False
     if seg.get("langs") and ((u.profile or {}).get("lang") or "en") not in seg["langs"]: return False
     age = (now - (u.created_at or now)) / 86_400_000

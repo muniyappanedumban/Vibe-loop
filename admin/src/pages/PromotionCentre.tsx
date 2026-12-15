@@ -98,7 +98,7 @@ function SettingsTab({ go }: { go: Go }) {
         <div className="row wrap">{(fs as string[]).map(f => <span key={f} className="row"><Toggle on={d.formats[f] !== false} label={f} onClick={() => put({ formats: { [f]: d.formats[f] === false } })} />{f.replace(/_/g, ' ')}</span>)}</div></div>)}
     </Card>
     {d.newLooks ? <Card title="Our own products">
-      <p className="note">New looks, new places and products start off. A promotion shows only while its look, its place and its product are all on. Never in chats, calls, payments or sign-in.</p>
+      <p className="note">New looks, new places and products start off. A promotion shows only while its look, its place and its product are all on. Never in chats, calls or payments. Sign-in takes our own promotions only, below the form.</p>
       <div className="row"><Toggle on={!!d.ownDirect} label="Publish our own at once" onClick={() => put({ ownDirect: !d.ownDirect })} /><span>Publish our own promotions at once, without a second reviewer</span></div>
       <div className="row"><Toggle on={!!d.notInterested} label="Not interested ends it" onClick={() => put({ notInterested: !d.notInterested })} /><span>“Not interested” ends a promotion for that person for good</span></div>
       {([['Looks', 'looks', d.newLooks.map(k => ({ id: k, name: NAMES[k] ?? k }))], ['Places', 'places', (d.allPlaces ?? []).map(k => ({ id: k, name: NAMES[k] ?? k }))], ['Products', 'products', d.productList ?? []]] as const).map(([l, k, xs]) => <div key={k}><b className="small">{l}</b>

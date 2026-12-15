@@ -73,3 +73,17 @@ def test_installed_rule_needs_the_phones_answer(client, admin, riya):
     assert sid(client, riya, installed="no") == pid
     assert client.get(f"/admin/promotions/{pid}/seen", headers=admin).json()["notInstalled"] == 1
     client.put("/admin/promotions/settings", json={"products": {prod: False}}, headers=admin)
+
+
+def test_signin_place_is_off_own_only_and_skippable(client, admin, monkeypatch):
+    from app import config; from app.cache import cache; from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "campaignMirror", True); cache.clear()
+    get = lambda place: client.get(f"/public/promos/web?place={place}").json()["item"]      # noqa: E731
+    rev = staff(client, "u5"); bid = brand(client, admin)
+    import pytest; from app import promo_plus as PP; from app.promotions import PromotionIn
+    with pytest.raises(Exception, match="our own promotions only"): PP.validate(None, PromotionIn(**P(bid, klass="commercial", surfaces=["signin"])))
+    pid = live(client, admin, rev, P(bid, surfaces=["signin"]))["id"]
+    assert get("signin") is None
+    client.put("/admin/promotions/settings", json={"places": {"signin": True}}, headers=admin)
+    assert get("signin")["id"] == pid and get("web") is None and get("landing") is None
+    client.put("/admin/promotions/settings", json={"places": {"signin": False}}, headers=admin); assert get("signin") is None

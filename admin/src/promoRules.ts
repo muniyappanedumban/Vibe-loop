@@ -6,7 +6,7 @@ export type Extra = { format: string; surfaces: string[]; style: Style; segment:
 export const NEW_LOOKS = ['story', 'carousel', 'shorts', 'drift', 'blink'];
 export const NAMES: Record<string, string> = { image: 'Picture', video: 'Video', banner: 'Banner', card: 'Card', text: 'Words only', story: 'Story', carousel: 'Carousel', shorts: 'Short video', drift: 'Drift', blink: 'Flash card',
   home: 'Home', explore: 'Explore', feed: 'Feed', flicks: 'Short videos', blinks: 'Stories', web: 'Website', search: 'Search', notifications: 'Notifications', header: 'Top bar', bottombar: 'Bottom bar',
-  raji: 'RAJI', landing: 'Landing page', webapp: 'Web app', adsmgr: 'Ads Manager website' };
+  raji: 'RAJI', landing: 'Landing page', webapp: 'Web app', adsmgr: 'Ads Manager website', signin: 'Sign-in page, below the form' };
 export const toggle = <T,>(xs: T[], v: T): T[] => xs.includes(v) ? xs.filter(x => x !== v) : [...xs, v];
 export const frameAt = (x: Extra, i: number, b: Partial<Frame>): Extra => ({ ...x, style: { ...x.style, frames: (x.style.frames ?? []).map((f, j) => j === i ? { ...f, ...b } : f) } });
 export const extraOf = (p: unknown): Extra => { const q = p as Partial<Extra> & { format: string }; return { format: q.format, surfaces: q.surfaces ?? [], style: q.style ?? {}, segment: q.segment ?? {}, perUserDaily: q.perUserDaily ?? 3 }; };

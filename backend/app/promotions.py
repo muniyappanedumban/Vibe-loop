@@ -46,7 +46,7 @@ LADDER = {"essential": 0, "official": 1, "internal": 2, "external": 3, "commerci
 OWN_CLASSES = ("essential", "official", "internal")
 LABEL = {"essential": "From LoopVib", "official": "From LoopVib", "internal": "From LoopVib", "external": "Partner", "commercial": "Sponsored"}
 SURFACES = ("home", "explore", "launch", "feed", "flicks", "blinks", "web")
-CARD_EXTRA_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr")      # = promo_plus.NEW_SURFACES
+CARD_EXTRA_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin")      # = promo_plus.NEW_SURFACES
 SURFACES = SURFACES + CARD_EXTRA_SURFACES
 CARD_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen", "story", "carousel", "shorts", "drift", "blink")  # what the model and the app can really render
 INAPP_FORMATS = ("toast_top", "toast_bottom", "banner", "card", "popup", "fullscreen")
@@ -461,21 +461,22 @@ def slot(surface: str = Query(..., pattern="^(" + "|".join(SURFACES) + ")$"), pl
                      "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass, **_PP.card_extra(db, p)}, "reason": "ladder"}
 
 @router.get("/public/promos/web", dependencies=[Depends(ip_limit("web_promo"))])
-def mirror(db: Session = Depends(get_db)):
+def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin)$"), db: Session = Depends(get_db)):
     """Campaign Mirror (41 decisions #32; features.campaignMirror, OFF): a live campaign whose places include "web" is also shown on the
     public site, never in Hush. The visitor is unknown and may be a child, so a campaign with any audience, age or area rule, one that
-    can't be skipped, or one whose button only opens the app isn't given. Nothing about the visitor is read, stored or counted."""
+    can't be skipped, or one whose button only opens the app isn't given. Nothing about the visitor is read, stored or counted. place (owner 15 Dec): which public page asks; each has its own switch, and sign-in takes our own promotions only."""
     from .realtime import feature
     from .promo_settings import live, settings as promo_settings
     if feature(db, None, "campaignMirror") is not True: raise HTTPException(404, "Not found")
     if not live(db): return {"item": None}
     s = promo_settings(db); now = M.now_ms(); ok = []
+    if not _PP.place_on(s, place): return {"item": None}
     from .rji_match import NS as MATCH
     r = db.get(M.KV, (MATCH, "audiences")); matched = set(((r.value if r else None) or {}).get("ids") or [])      # made for a matched audience: never public
     for p in db.scalars(select(Promotion).where(Promotion.channel == "card", Promotion.status == "live")):
         seg = p.segment or {}; z = p.zone or {}
-        if p.id in matched or "web" not in (p.surfaces or []) or effective(p, now) != "live" or not p.skippable or not s["formats"].get(p.format, True): continue
-        if seg.get("countries") or seg.get("adultsOnly") or not seg.get("includeTeens", True) or any(v for k, v in seg.items() if k not in ("countries", "adultsOnly", "includeTeens")): continue
+        if p.id in matched or place not in (p.surfaces or []) or not _PP.public_ok(s, p, now) or effective(p, now) != "live" or not p.skippable or not s["formats"].get(p.format, True): continue
+        if seg.get("countries") or seg.get("adultsOnly") or not seg.get("includeTeens", True) or any(v for k, v in seg.items() if k not in ("countries", "adultsOnly", "includeTeens", "days", "hours")): continue
         if any(v for k, v in z.items() if k != "strict"): continue
         if p.cta and not str(p.cta.get("url") or "").startswith("https://"): continue
         br = db.get(Brand, p.brand_id)
@@ -483,7 +484,7 @@ def mirror(db: Session = Depends(get_db)):
     if not ok: return {"item": None}
     p, br = min(ok, key=lambda x: (LADDER[x[0].klass], -x[0].priority, x[0].at)); label = LABEL[p.klass]
     return {"item": {"id": p.id, "brand": br.name, "label": label if p.klass in OWN_CLASSES else f"{label} · {br.name}", "title": p.title, "text": p.text,
-                     "cta": {"label": p.cta["label"], "url": p.cta["url"]} if p.cta else None}}
+                     "cta": {"label": p.cta["label"], "url": p.cta["url"]} if p.cta else None, "format": p.format, "media": p.media, "frames": [f for f in (p.style or {}).get("frames") or [] if not f.get("ctaUrl") or f["ctaUrl"].startswith("https://")]}}
 
 @router.get("/inapp/messages")
 def inapp(screen: str = Query(..., max_length=60), module: str = Query("glow", pattern="^(glow|hush)$"), deviceId: str = Query("", max_length=64),

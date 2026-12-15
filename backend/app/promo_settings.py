@@ -54,7 +54,7 @@ def format_on(db: Session, fmt: str) -> bool:
 
 def public(db: Session) -> dict:
     from .first_release import no_ads
-    s = settings(db); return {**{k: s[k] for k in ("enabled", "killedAt", "nonSkippable", "maxNonSkipSec", "formats")}, **({"enabled": False} if no_ads() else {})}
+    s = settings(db); return {"places": [k for k, on in s["places"].items() if on], **{k: s[k] for k in ("enabled", "killedAt", "nonSkippable", "maxNonSkipSec", "formats")}, **({"enabled": False} if no_ads() else {})}
 
 def _save(db: Session, s: dict):
     db.merge(M.KV(ns="promotions", key="settings", value=s)); db.info.pop("promo_formats", None)
