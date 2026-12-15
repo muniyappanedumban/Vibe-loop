@@ -393,6 +393,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
   const moHelp = useMotion('both.help_search_help');
   const [home, setHome] = useState<{ welcome?: string; categories: { id: string; name: string; articles: HelpItem[] }[]; popular: HelpItem[] } | null>(null);
   const botOn = useConfig(x => chatbotOn(x.cfg.features));   // R44 #10 (OFF)
+  const rajiA = useSwitch('raji01'), rajiB = useSwitch('rji'); const rajiOn = rajiA && rajiB;      // RAJI 1.0: Ask RAJI from Help (owner 15 Dec), only while RAJI is on
   const [q, setQ] = useState(''); const [res, setRes] = useState<{ items: HelpItem[]; contactSupport: boolean } | null>(null); const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { call<any>('GET', `/support/help/home?module=${module}`).then(setHome).catch(() => setHome(null)); }, [module]);
   useEffect(() => { const k = q.trim(); if (k.length < 2) { setRes(null); return; } const t = setTimeout(() => call<any>('GET', `/support/help/search?q=${encodeURIComponent(k)}`).then(setRes).catch(() => setRes(null)), 300); return () => clearTimeout(t); }, [q]);
@@ -402,6 +403,7 @@ function HelpCentreTop({ module, navigation }: { module: 'glow' | 'hush'; naviga
     <View>
       {home.welcome ? <Text style={[T.small, { marginBottom: 8 }]}>{home.welcome}</Text> : null}
       <Field value={q} onChangeText={setQ} placeholder={$t("app.screens.Hub.search_help_short", "Search help")} />
+      {rajiOn ? <Btn small icon="spark" title={$t("app.screens.Hub.ask_raji", "Ask RAJI")} onPress={() => navigation.navigate('RajiAsk', q.trim().length >= 2 ? { text: q.trim() } : undefined)} style={{ alignSelf: 'flex-start', marginBottom: 8 }} /> : null}
       {q.trim().length >= 2 && !res ? <Fx on={moHelp} kind="nudge" style={{ alignSelf: 'flex-start', marginBottom: 8 }}><Text style={{ color: C.inkSoft, fontWeight: '900', letterSpacing: 2 }} accessibilityLabel={$t("app.screens.Hub.searching", "Searching")}>•••</Text></Fx> : null}
       {res ? <Card style={{ marginBottom: 12 }}>{res.items.length ? res.items.map(i => <Row key={i.slug} icon="book" title={i.title} sub={i.summary} onPress={() => go(i.slug)} />)
         : <Text style={T.small}>{$t("app.screens.Hub.no_articles_matched", "No articles matched.")}</Text>}
