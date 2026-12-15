@@ -169,7 +169,7 @@ def summary(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     if not (points or todos): db.commit(); return {"points": [], "todos": [], "kept": None, "say": "Not enough was said for a summary."}
     kept = None
     try:
-        from . import call_summary                                               # vibeloop5's keeper (call summary share); kept for both people
+        import importlib; call_summary = importlib.import_module("app.call_summary")  # vibeloop5's keeper, when merged; kept for both people
         kept = call_summary.keep(db, c.id, "Call", False, c.media, c.started_at, max(0, ((c.ended_at or M.now_ms()) - (c.answered_at or c.started_at)) // 1000), [c.caller_id, c.callee_id], points, todos)
     except (ImportError, ValueError): kept = None
     audit(db, u.id, "rji.call.summary", f"{cid} points={len(points)} todos={len(todos)}"); db.commit()
