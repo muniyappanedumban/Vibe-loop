@@ -90,6 +90,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'BusinessCustomers', folder: '61s-business-customers' },
   { name: 'BusinessReviews', folder: '61t-business-reviews' },
   { name: 'BusinessNumbers', folder: '61u-business-numbers' },
+  { name: 'ShopVehicles', folder: '61v-shop-vehicles' },
+  { name: 'RentVehicles', folder: '61w-rent-vehicles' },
   { name: 'ScreenProtection', folder: '61b-screen-protection' },
   { name: 'CreatorProfile', folder: '62-creator-profile-vouches', query: 'id=u1' },
   { name: 'ProductView', folder: '63-product-real-talk', query: 'id=prod_u1_presets' },

@@ -10455,6 +10455,7 @@
   "app.screens.TravelHome.source": "Towns and villages come from India Post's open list. Small hamlets may be missing.",
   "app.screens.Emergency.no_phone": "no phone number in the map data",
   "app.screens.CityMap.pick_city": "Pick a city to see places, or zoom in",
+  "app.screens.CityMap.shop_rent": "Vehicles from checked shops",
   "app.screens.PrivateLink.title": "Private link",
   "app.screens.PrivateLink.sub_make": "A link to this Drop that ends by itself",
   "app.screens.PrivateLink.sub_open": "Open a Drop someone shared with you",
