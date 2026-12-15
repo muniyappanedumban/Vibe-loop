@@ -7,7 +7,7 @@ import { api, useApi } from '../api';
 import { Icon } from '../icons';
 import { featureKeys, featureOn, isGameSwitch, DEAD, deadNote, type RegRow } from '../switchState';
 import { differing, matrix, scopes } from '../controlMatrix';
-import { switchMatches, switchRank, switchWords, type About } from '../easyAdmin';
+import { keyWords, switchMatches, switchRank, switchWords, type About } from '../easyAdmin';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type J = any;
@@ -103,7 +103,7 @@ export function UserAppSettingsPage() {
       </Card>
       {!t && related.length > 0 && <Card title={`Related ${MOD_LABEL[mod]} switches`} extra={<a href="#/switches" className="linkbtn">All switches →</a>}>
         {related.map(k => { const on = eff.features?.[k] === true; const set = e.draft.features && k in e.draft.features;
-          return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k] ?? k}</b><code className="easykey">features.{k}</code></div>
+          return <div key={k} className="frow" data-feature={k}><div className="grow"><b title={`features.${k}`}>{FEATURE_DESC[k] ?? keyWords(k)}</b></div>
             {set ? <Pill tone="violet">Changed here</Pill> : <Pill tone="gray">Normal setting</Pill>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
       </Card>}
@@ -151,13 +151,14 @@ export function AllSwitchesPage() {
         <Search v={q} set={setQ} ph="Search switches…" /></div>}>
         <p className="small muted">What each scope itself sets: on, off, or blank (inherits). "Base" is everyone's default. Per-person choices live with each person and are not shown. To change a cell, open the list with that group picked.</p>
         <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Switch</th><th>Everyone gets</th>{cols.map(c => <th key={c}><a href={`#/switches?layer=${encodeURIComponent(c)}`} onClick={() => setView('list')}>{c}</a></th>)}</tr></thead><tbody>
-          {shown.map(r => <tr key={r.sec + r.key}><td><code>{r.sec}.{r.key}</code></td><td>{r.effective ? 'on' : 'off'}</td>
+          {shown.map(r => <tr key={r.sec + r.key}><td title={`${r.sec}.${r.key}`}>{keyWords(r.key)}</td><td>{r.effective ? 'on' : 'off'}</td>
             {r.cells.map((c, i) => <td key={i} className={c === 'off' ? 'red' : ''}>{c}</td>)}</tr>)}
         </tbody></table></div>
         {!shown.length && <p className="empty">Nothing to show.</p>}
       </Card>;
     }
     return <>
+      <p className="note">This page is for many switches at once, or for one place, plan or language. For one feature, with its reason and history, open the <a className="link" href="#/switchdesk">Switch desk</a>.</p>
       <div className="tabs" style={{ marginBottom: 8 }}><button className="on">List</button><button onClick={() => setView('matrix')}>Table: every place and plan</button></div>
       <LayerBar e={e} note="Every switch in one list. Nothing changes until you press Save: look over your changes first. The buttons below act on the rows you see. Every save is kept in the history." />
       <Card title={`All switches · ${rows.length} shown`} extra={<div className="row"><Pill tone="red">{off} off</Pill>
@@ -170,7 +171,7 @@ export function AllSwitchesPage() {
           <button className="btn sm ghost" disabled={e.isLang || !rows.length} onClick={clear}>Put all shown back to normal</button></div>
         {rows.map(r => { const on = isOn(r); const set = e.draft[r.sec] && r.k in e.draft[r.sec];
           return <div key={r.sec + r.k} className="frow" data-switch={`${r.sec}.${r.k}`}>
-            <div className="grow"><b>{words(r).name}</b>{words(r).notice ? <small>{words(r).notice}</small> : null}<code className="easykey">{r.sec}.{r.k}</code></div>
+            <div className="grow"><b title={`${r.sec}.${r.k}`}>{words(r).name}</b>{words(r).notice ? <small>{words(r).notice}</small> : null}</div>
             <Pill tone={r.mod === 'hush' ? 'mint' : r.mod === 'glow' ? 'violet' : 'gray'}>{r.mod}</Pill>
             {set ? <Pill tone="violet">changed here</Pill> : <Pill tone="gray">normal setting</Pill>}
             {r.sec === 'features' && DEAD.has(r.k) ? <span title={deadNote(r.k)}><Pill tone="coral">not connected</Pill></span> : null}

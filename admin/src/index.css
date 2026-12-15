@@ -111,7 +111,7 @@ input[type=range] { accent-color: var(--pink); flex: 1; }
 
 .svc { padding: 18px 20px; } .svc-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 15px; }
 .dot { width: 9px; height: 9px; border-radius: 99px; } .dot.ok { background: var(--mint); box-shadow: 0 0 0 4px #DDF9F0; } .dot.warn { background: var(--tangerine); box-shadow: 0 0 0 4px #FFF0E3; } .dot.off { background: #c4c0d6; }
-.svc-m { display: flex; gap: 24px; margin-top: 14px; } .svc-m b { font-size: 18px; }
+.svc-m { display: flex; flex-wrap: wrap; gap: 12px 24px; margin-top: 14px; } .svc-m > div { min-width: 0; } .svc-m b { font-size: 18px; overflow-wrap: anywhere; }
 .qrow { display: grid; grid-template-columns: 160px 1fr 90px; gap: 14px; align-items: center; padding: 8px 0; } .qrow .num { text-align: right; }
 .bar { height: 8px; background: #F0EEF6; border-radius: 99px; overflow: hidden; } .bar i { display: block; height: 100%; border-radius: 99px; background: var(--prism); } .bar i.warm { background: linear-gradient(90deg, var(--tangerine), var(--danger)); }
 
