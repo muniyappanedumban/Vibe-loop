@@ -5,6 +5,7 @@ import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Platform, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MoModal } from '../lib/motion';
+import { CanvasArt } from '../components/CanvasArt';
 import { t as $t, useFeature } from '../lib/config';
 import { BinSpot, TouchBar, TouchLayers } from '../components/TouchLayers';
 import { ScrollHostCtx } from '../components/ScrollHost';
@@ -22,8 +23,8 @@ export type PickedPhoto = { uri: string; name: string; mime: string; size?: numb
 /** DrawPad strokes as the server takes them (widths are px of a 360-wide box, as DrawPad's own preview reads them). */
 export const toMarkup = (s: DrawStroke[]) => s.map(x => ({ tool: x.tool ?? 'pen', color: x.color, width: Math.min(0.2, x.width / 360), opacity: x.opacity ?? 1, points: x.pts }));
 
-/** CALLS_15DEC #12 (features.chatPhotoLayers, OFF): the emoji our server can draw on a photo, so what is sent is what was seen. */
-export const EMOJI = ['😂', '❤', '😍', '🔥', '👍', '🙏', '🎉', '😎', '🥳', '💯', '✨', '🌸'];
+/** CALLS_15DEC #12 (features.chatPhotoLayers, OFF): our own drawn stickers (CanvasArt); the server draws the same pictures (assets/stickers/art-*.png). */
+export const ARTS = ['chai', 'diya', 'kolam', 'lotus', 'marigold', 'kite', 'parrot', 'elephant', 'sun', 'star', 'rain', 'holi'];
 async function fetchCopy(url: string): Promise<PickedPhoto> {
   const { apiUrl, token } = useSession.getState(); const headers = { authorization: `Bearer ${token}` };
   const name = `drawn-${Date.now()}.jpg`;
@@ -44,7 +45,7 @@ export function MarkupSheet({ photo, onDone, draw = true, magic = false }: { pho
   const host = useMemo(() => ({ reveal: () => {}, hold: setHold }), []); const fit = useState<{ current: (l: EdLayer) => EdLayer }>(() => ({ current: l => l }))[0];
   React.useEffect(() => { if (!photo || !handOn) return; let live = true; Image.getSize(photo.uri, (w, h) => { if (live && w && h) setRatio(w / h); }, () => {}); return () => { live = false; }; }, [photo?.uri, handOn]);
   const box = frame(ratio, win.width - 2 * S.lg); const hands = toLayers(hand);
-  const addHand = (l: Partial<Layer>) => { if (hand.length >= MAX_DROP) return; const n = { id: `h${Date.now()}`, x: 0.5, y: 0.5, scale: l.kind === 'emoji' ? 2 : 1, ...l } as unknown as Layer; setHand(h => [...h, n]); setHAt(hand.length); setHEdit(l.kind === 'text'); };
+  const addHand = (l: Partial<Layer>) => { if (hand.length >= MAX_DROP) return; const n = { id: `h${Date.now()}`, x: 0.5, y: 0.5, scale: l.kind === 'art' ? 2 : 1, ...l } as unknown as Layer; setHand(h => [...h, n]); setHAt(hand.length); setHEdit(l.kind === 'text'); };
   const ins = useSafeAreaInsets(); const [strokes, setStrokes] = useState<DrawStroke[]>([]); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   if (!photo) return null;
   const close = (p: PickedPhoto | null) => { setStrokes([]); setHand([]); setHAt(-1); setHEdit(false); setAsk(null); setErr(''); setBusy(false); onDone(p); };
@@ -70,7 +71,7 @@ export function MarkupSheet({ photo, onDone, draw = true, magic = false }: { pho
         </View><BinSpot over={bin} w={box.w} h={box.h} />
         <TouchBar list={hand} onChange={setHand} at={hAt} setAt={setHAt} onAddText={() => addHand({ kind: 'text', value: $t('app.screens.Studio.your_text', 'Your text') + HINT, color: '#FFFFFF', outline: true })} editing={hEdit} setEditing={setHEdit} locked={[]} fit={fit} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }} accessibilityLabel={$t('app.chat.MarkupSheet.stickers', 'Stickers')}>
-          {EMOJI.map(e => <Pressable key={e} onPress={() => addHand({ kind: 'emoji', value: e })} accessibilityRole="button" accessibilityLabel={$t('app.chat.MarkupSheet.add_sticker', 'Add {e}').replace('{e}', e)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: C.surface }}><Text style={{ fontSize: 24, color: C.ink }}>{e}</Text></Pressable>)}
+          {ARTS.map(a => <Pressable key={a} onPress={() => addHand({ kind: 'art', value: a })} accessibilityRole="button" accessibilityLabel={$t('app.chat.MarkupSheet.add_sticker', 'Add {e}').replace('{e}', a)} style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: C.surface }}><CanvasArt art={a} size={40} /></Pressable>)}
         </View>
       </View> : <Image source={{ uri: photo.uri }} style={{ width: '100%', height: 220, borderRadius: 12, marginTop: S.md }} resizeMode="contain" accessibilityLabel={$t('app.chat.MarkupSheet.photo', 'The photo you picked')} />}
       {draw ? <DrawPad strokes={strokes} onChange={setStrokes} /> : null}
