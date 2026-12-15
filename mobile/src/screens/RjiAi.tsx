@@ -611,7 +611,7 @@ const ASSIST_KINDS: [string, string][] = [['summary', 'Summary'], ['reply', 'Sug
 const ASSIST_TONES = ['friendly', 'formal', 'short', 'polite', 'confident'];
 const XLATE_LANGS: [string, string][] = [['en', 'English'], ['hi', 'हिन्दी'], ['ta', 'தமிழ்'], ['te', 'తెలుగు'], ['bn', 'বাংলা'], ['mr', 'मराठी'], ['gu', 'ગુજરાતી'], ['kn', 'ಕನ್ನಡ'], ['ml', 'മലയാളം'], ['pa', 'ਪੰਜਾਬੀ']];
 
-const WRITE_DOCS: [string, string][] = [['email', 'E-mail'], ['letter', 'Letter'], ['coverLetter', 'Cover letter'], ['proposal', 'Business proposal'], ['script', 'Video script'], ['caption', 'Post caption']];
+const WRITE_DOCS: [string, string][] = [['email', 'E-mail'], ['letter', 'Letter'], ['coverLetter', 'Cover letter'], ['proposal', 'Business proposal'], ['script', 'Video script'], ['caption', 'Post caption'], ['week', 'Plan of the week']];
 export function RjiWrite() {
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiAssist === true); const k = useSky(); const { toast, show } = useToast();
   const [text, setText] = useState(''); const [kind, setKind] = useState('summary'); const [tone, setTone] = useState('friendly'); const [doc, setDoc] = useState('email'); const [out, setOut] = useState<Assist | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);

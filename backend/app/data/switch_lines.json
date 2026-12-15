@@ -1772,6 +1772,10 @@
     "name": "RAJI document summary",
     "line": "People can paste a document's text and get a summary and its key lines from RAJI."
   },
+  "rjiGroupHelp": {
+    "name": "RAJI in a group chat",
+    "line": "Members can ask RAJI a question in a group. The group's owner or an admin turns it on. RAJI never reads the group."
+  },
   "rjiDuet": {
     "name": "RAJI in private chat",
     "line": "Two people in a Hush chat can bring RAJI into that chat as a third voice."

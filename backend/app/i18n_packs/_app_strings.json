@@ -11275,5 +11275,8 @@
   "app.components.RajiSide.narrower": "Narrower",
   "app.components.RajiSide.full": "Full page",
   "app.components.RajiSide.close": "Close",
-  "app.components.SpeakToSearch.hold": "Hold and say what you look for"
+  "app.components.SpeakToSearch.hold": "Hold and say what you look for",
+  "app.chat.Duet.group": "RAJI in this group",
+  "app.chat.Duet.group_ph": "Type a question for the group",
+  "app.screens.RjiWrite.doc_week": "Plan of the week"
 }

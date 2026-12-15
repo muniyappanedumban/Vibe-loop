@@ -113,6 +113,8 @@ def tools(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 # ---- Duet: two people and RAJI in one 1:1 Hush chat. Both must turn it on for that chat; either can turn it off. RAJI never reads the chat:
 # it answers only the words the asker sends here, and the app posts the answer into the chat as a labelled RAJI message.
+# In a GROUP (features.rjiGroupHelp, OFF, needs rjiDuet) the group's owner or an admin turns it on or off for that group; each member still needs their own RAJI on to ask.
+BASE["features"].setdefault("rjiGroupHelp", False); META["rjiGroupHelp"] = ("core", "vibeloop-rji", "medium", ["rji", "rjiTools", "rjiDuet"])
 NS = "rji"
 class DuetIn(BaseModel): on: bool
 class DuetAsk(BaseModel): q: str = Field(min_length=2, max_length=600)
@@ -121,11 +123,22 @@ def _duet_conv(db: Session, u: M.User, conv_id: str) -> M.Conv:
     _gate(db, u, "rjiDuet")
     c = db.get(M.Conv, conv_id)
     if not c or u.id not in (c.members or []): raise HTTPException(404, "Chat not found")
+    if c.group:
+        from .realtime import feature
+        if feature(db, u, "rjiGroupHelp") is True: return c
     if c.group or len(c.members or []) != 2: raise HTTPException(409, "Duet works in 1:1 chats only")
     return c
 
+def _leads(c: M.Conv, uid: str) -> bool:
+    from .routes_groups import settings
+    g = settings(c); return uid == g["owner"] or uid in g["admins"]
+
 def _duet_state(db: Session, u: M.User, c: M.Conv) -> dict:
     r = db.get(M.KV, {"ns": NS, "key": f"duet:{c.id}"}); yes = set(((r.value if r else None) or {}).get("yes") or []) & set(c.members or [])
+    if c.group:      # on only while the person who turned it on still leads the group
+        on = any(_leads(c, x) for x in yes)
+        return {"convId": c.id, "group": True, "you": on, "other": on, "active": on, "canChange": _leads(c, u.id),
+                "note": "Your group's owner or an admin turns this on. RAJI answers only what a member asks it, and never reads the group's messages."}
     return {"convId": c.id, "you": u.id in yes, "other": any(m in yes for m in c.members if m != u.id), "active": yes == set(c.members),
             "note": "RAJI joins only when both of you turn Duet on for this chat. It answers only what one of you asks it, and never reads your other messages."}
 
@@ -136,15 +149,18 @@ def duet_get(conv_id: str, u: M.User = Depends(current_user), db: Session = Depe
 def duet_put(conv_id: str, b: DuetIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .kvutil import kv_lock
     from .security import audit
-    c = _duet_conv(db, u, conv_id); row = kv_lock(db, NS, f"duet:{c.id}", {"yes": []})
-    yes = set((row.value or {}).get("yes") or []); yes.add(u.id) if b.on else yes.discard(u.id)
+    c = _duet_conv(db, u, conv_id)
+    if c.group and not _leads(c, u.id): raise HTTPException(403, "Only the group's owner or an admin can change this")
+    row = kv_lock(db, NS, f"duet:{c.id}", {"yes": []})
+    yes = set((row.value or {}).get("yes") or []); yes = set() if c.group and not b.on else yes; yes.add(u.id) if b.on else yes.discard(u.id)
     row.value = {"yes": sorted(yes)}; audit(db, u.handle, "rji.duet", f"{c.id} {'on' if b.on else 'off'}"); db.commit()
     return _duet_state(db, u, c)
 
 @router.post("/rji/duet/{conv_id}/ask")
 def duet_ask(conv_id: str, b: DuetAsk, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     c = _duet_conv(db, u, conv_id); st = _duet_state(db, u, c)
-    if not st["active"]: raise HTTPException(409, "Duet is not on for both of you in this chat")
-    out = _write(db, u, "Two people are chatting and one of them asks you this. Answer in 1-4 short sentences, for both of them. You cannot see their chat or their accounts: never invent facts about them. " + KEEP, b.q)
+    if not st["active"]: raise HTTPException(409, "RAJI is not on in this group" if c.group else "Duet is not on for both of you in this chat")
+    who = "People in a group are chatting and one of them asks you this. Answer in 1-4 short sentences, for all of them. You" if c.group else "Two people are chatting and one of them asks you this. Answer in 1-4 short sentences, for both of them. You"
+    out = _write(db, u, who + " cannot see their chat or their accounts: never invent facts about them. " + KEEP, b.q)
     return {"available": bool(out), "text": out["text"].strip()[:2000] if out else None, "model": out.get("model") if out else None, "label": "RAJI (AI-written)", "stored": False,
             "note": None if out else "RAJI can't answer here right now. Nothing is guessed."}
