@@ -74,8 +74,6 @@ export const MOTION_NO_SCREEN: string[] = [
   'hush.moment_opened',
   'hush.moment_reply',
   'hush.moment_sent',
-  'hush.online_dot',
-  'hush.peek_preview',
   'hush.photo_send',
   'hush.squad_streak',
   'hush.swipe_actions',
