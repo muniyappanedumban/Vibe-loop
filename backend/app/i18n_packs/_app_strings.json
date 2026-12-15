@@ -11124,5 +11124,18 @@
   "app.screens.Chains.choose_video": "Choose a video",
   "app.screens.Chains.party_code": "Party code",
   "app.screens.Chains.share_party": "Share",
-  "app.screens.Chains.share_text": "Watch with me on LoopVib. Party code: {code}"
+  "app.screens.Chains.share_text": "Watch with me on LoopVib. Party code: {code}",
+  "app.components.LimitedBlink.how_often": "How often each person can open it",
+  "app.components.LimitedBlink.no_limit": "No limit",
+  "app.components.LimitedBlink.once": "Once",
+  "app.components.LimitedBlink.times": "{n} times",
+  "app.components.LimitedBlink.how_long": "How long it stays open",
+  "app.components.LimitedBlink.secs": "{n} seconds",
+  "app.components.LimitedBlink.honest": "People can still take a screenshot.",
+  "app.components.LimitedBlink.closed": "This story opens only a few times",
+  "app.components.LimitedBlink.done": "You've seen this as often as its author allows",
+  "app.components.LimitedBlink.left_one": "You can open it once more. It stays for {s} seconds.",
+  "app.components.LimitedBlink.left": "You can open it {n} more times. It stays for {s} seconds.",
+  "app.components.LimitedBlink.open": "Open",
+  "app.chat.BizBar.ask_pay": "Ask for payment"
 }

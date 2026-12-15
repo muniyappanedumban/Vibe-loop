@@ -66,6 +66,8 @@ import { applyCuts, cleanCuts, makeCutsOn, type Cut } from '../lib/makeCuts';
 import { VideoClip, VideoEdit, Caption } from '../components/VideoClip';
 import { HookRow, type HookPick } from '../components/HookRow'; import { withHook } from '../lib/hookTemplates';
 import { useSocial } from '../store/useSocial';
+import { LimitPick } from '../components/LimitedBlink';
+import { limBody, limOf, type Lim } from '../lib/blinkLimit';
 import { blinkAudience, draftHasChoice, BLINK_NOT_YET } from '../lib/blinkAudience';
 import { call, online, useSession } from '../lib/api';
 import { countFaces, shouldNudge } from '../lib/faceCount';
@@ -128,7 +130,7 @@ export function NewPost({ navigation, route }: any) {
   const choose = (a: typeof audience) => { setAudience(a); setHeldChoice(false); };
   const myTiers = useMyLockTiers(); const membersOk = useConfig(s => offerMembers(s.cfg.features as any, myTiers));   // R105 (OFF)
   useEffect(() => { if (audience === 'members' && (!membersOk || mode === 'story')) setAudience('circle'); }, [audience, membersOk, mode]);   // never posts to members when it's off
-  const [hours, setHours] = useState(24); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState(''); const [toChat, setToChat] = useState(false); const [busy, setBusy] = useState(false); const [prog, setProg] = useState<number | null>(null);
+  const [hours, setHours] = useState(24); const limOn = useSwitch('blinkLimits'); const [lim, setLim] = useState<Lim | null>(null); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState(''); const [toChat, setToChat] = useState(false); const [busy, setBusy] = useState(false); const [prog, setProg] = useState<number | null>(null);
   const [schedAt, setSchedAt] = useState<number | null>(null);
   const chainOf: string | undefined = route?.params?.chainOf; const chainsOn = useFeature('blinkChains'); const [chainOpen, setChainOpen] = useState(false);
   const canvasOn = useFeature('canvasPosts'); const [capOn, setCapOn] = useState(false); const [canvasCap, setCanvasCap] = useState(''); const [capColor, setCapColor] = useState('#FFFFFF');
@@ -157,9 +159,9 @@ export function NewPost({ navigation, route }: any) {
   const [party, setParty] = useState(false); const firstRef = React.useRef(!so.posts.some((p: any) => p.mine || p.by === 'me'));
   // Draftbox: autosave to the server so the draft follows you to another device (features.drafts). Media stays local.
   const restore = (b: any) => { if (Array.isArray(b.layers)) setLayers(b.layers as Layer[]); setAiText(b.ai === true); if (b.mode) setMode(b.mode); setText(b.text ?? ''); setLens(b.lens ?? 'none'); setPower(typeof b.power === 'number' ? b.power : 1); setVEdit(v => ({ ...v, voice: voiceOf(b) ?? v.voice })); if (b.hue != null) setHue(b.hue); if (b.bg) setBg(b.bg); setPlace(b.place ?? '');
-    setCollab(b.collab ?? ''); setSound(b.sound ?? null); setHeldChoice(draftHasChoice(b)); if (b.audience === 'public' || b.audience === 'circle' || b.audience === 'quiet') setAudience(b.audience); else if (b.audience === 'chosen') { setAudience('chosen'); setChosen(chosenFrom(b.chosen)); } else if (b.audience) setAudience('circle'); if (b.hours) setHours(b.hours); setPollQ(b.pollQ ?? ''); setPollO(b.pollO ?? ''); setSchedAt(b.schedAt ?? null); };
+    setCollab(b.collab ?? ''); setSound(b.sound ?? null); setHeldChoice(draftHasChoice(b)); if (b.audience === 'public' || b.audience === 'circle' || b.audience === 'quiet') setAudience(b.audience); else if (b.audience === 'chosen') { setAudience('chosen'); setChosen(chosenFrom(b.chosen)); } else if (b.audience) setAudience('circle'); if (b.hours) setHours(b.hours); setLim(limOf(b.lim)); setPollQ(b.pollQ ?? ''); setPollO(b.pollO ?? ''); setSchedAt(b.schedAt ?? null); };
   const draftBody = { mode, text, lens, ...(layers.some(l => !isHint(l)) ? { layers: layers.filter(l => !isHint(l)) } : {}),   // R187: the draft keeps the layers, with their draft-only name and hidden
-  ...(looks && power < 1 ? { power } : {}), ...(voiceOf(vEdit) ? { voice: vEdit.voice } : {}), hue, bg, place, collab, sound, audience, ...(audience === 'chosen' ? { chosen } : {}), hours, pollQ, pollO, schedAt, ...(heldChoice ? { held: true } : {}), ...(aiText ? { ai: true } : {}) };
+  ...(looks && power < 1 ? { power } : {}), ...(voiceOf(vEdit) ? { voice: vEdit.voice } : {}), hue, bg, place, collab, sound, audience, ...(audience === 'chosen' ? { chosen } : {}), hours, ...(lim ? { lim } : {}), pollQ, pollO, schedAt, ...(heldChoice ? { held: true } : {}), ...(aiText ? { ai: true } : {}) };
   // Opening a saved draft: don't autosave over it until it has loaded (a failed load shows a retry instead of an empty composer).
   const [draftLoad, setDraftLoad] = useState<'idle' | 'loading' | 'failed'>(route?.params?.draftId ? 'loading' : 'idle');
   const savedOnce = React.useRef(false);   // the draft saves itself after every pause: the motion plays for the first time only
@@ -215,7 +217,7 @@ export function NewPost({ navigation, route }: any) {
   const [catalog, setCatalog] = useState<{ items: CatalogItem[]; hidden: string[]; categories: string[] } | null>(null); const [fcat, setFcat] = useState<string | null>(null);
   useEffect(() => { if (!catOn || !online()) { setCatalog(null); return; } let live = true; call<any>('GET', `/filters?kind=${catKind}`).then(r => { if (live) setCatalog(r); }).catch(() => { if (live) setCatalog(null); }); return () => { live = false; }; }, [catOn, catKind]);
   const catRow = useMemo(() => catalog ? rowOf(catalog.items, catalog.hidden, fcat).filter(x => !x.lens || x.lens === 'none' || lenses.some(l => l.key === x.lens)).map(x => ({ key: keyOf(x), name: x.lens ? (LENSES.find(l => l.key === x.lens)?.name ?? x.name) : x.name })) : null, [catalog, fcat, lenses]);
-  const hourOpts = [1, 6, 12, 24].filter(h => h <= blinkMax); const hoursOk = hourOpts.includes(hours) ? hours : (hourOpts[hourOpts.length - 1] ?? 1);
+  const hourOpts = [1, 6, 12, 24].filter(h => h <= blinkMax); const hoursOk = hourOpts.includes(hours) ? hours : (hourOpts[hourOpts.length - 1] ?? 1); const limCan = !!local && !chainOf && !chainOpen;   // a look limit needs a photo or video, and no chain
   const tags = useMemo(() => Array.from(new Set((text.match(/[#@][\w.]{2,30}/g) ?? []).map(t => t.toLowerCase()))).filter(t => (t.startsWith('#') ? hashOn : mentOn)), [text, hashOn, mentOn]);
   // L1633 hashtag memory (features.tagMemory, OFF): the hashtags this person used before, kept on this phone, offered again
   const tagMemOn = useSwitch('tagMemory') && hashOn; const tagAccount = useSession(x => x.activeId); const [myTags, setMyTags] = useState<string[]>([]);
@@ -343,13 +345,13 @@ export function NewPost({ navigation, route }: any) {
         const queueSpark = (b: any, file?: any) => enqueue({ id: b.id, kind: 'spark', path: '/sparks', body: b, file, fileField: file ? 'mediaUrl' : undefined, label: `Story · ${b.text.slice(0, 30)}` });
         if (isOnline && urls.length > 1) {
           for (let i = 1; i < urls.length; i++) {
-            const fb = { id: frameId(tray.items[i]?.id ?? `i${i}`), text: text.trim(), hue, lens: lens === 'none' ? null : lens, ...(local ? recipeOf(lens, power, looks) : {}), ...blinkLayers, mediaUrl: urls[i], place: place || null, hours: hoursOk, ...blinkAudience(audience, chosen), ...(chainOf ? { chainOf } : {}) };
+            const fb = { id: frameId(tray.items[i]?.id ?? `i${i}`), text: text.trim(), hue, lens: lens === 'none' ? null : lens, ...(local ? recipeOf(lens, power, looks) : {}), ...blinkLayers, mediaUrl: urls[i], place: place || null, hours: hoursOk, ...limBody(limOn ? lim : null, limCan), ...blinkAudience(audience, chosen), ...(chainOf ? { chainOf } : {}) };
             if (lost) { queueSpark(fb); continue; }
             try { const sp = await call<any>('POST', '/sparks', fb); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); }
             catch (e: any) { if (!isNetworkError(e)) throw e; lost = true; queueSpark(fb); }
           }
         }
-        const spBody: any = { id: frameId(first?.id ?? 'main'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, ...(local ? recipeOf(lens, power, looks) : {}), ...blinkLayers, mediaUrl, place: place || null, hours: hoursOk, ...blinkAudience(audience, chosen), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
+        const spBody: any = { id: frameId(first?.id ?? 'main'), text: text.trim(), hue, lens: lens === 'none' ? null : lens, ...(local ? recipeOf(lens, power, looks) : {}), ...blinkLayers, mediaUrl, place: place || null, hours: hoursOk, ...limBody(limOn ? lim : null, limCan), ...blinkAudience(audience, chosen), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) };
         if (isOnline && lost) { queueSpark(spBody); draft.discard(); show('Saved offline — the rest of your stories go live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; }
         if (isOnline) { try { const sp = await call<any>('POST', '/sparks', spBody); useSocial.setState(s => ({ sparks: [sp, ...s.sparks.filter(x => x.id !== sp.id)] })); } catch (e: any) { if (!isNetworkError(e)) throw e; queueSpark(spBody, spBody.mediaUrl ? undefined : fileOf()); show('Saved offline — your story goes live when you reconnect'); setTimeout(() => navigation.goBack(), 900); return; } }
         else useSocial.setState(s => ({ sparks: [{ id: uid('s'), by: 'me', hue, text: text.trim(), at: Date.now(), lens, ...recipeOf(lens, power, looks), ...blinkLayers, mediaUrl: local?.uri ?? null, place, close: audience !== 'public', expiresAt: Date.now() + hoursOk * 3600_000 }, ...s.sparks] }));
@@ -378,7 +380,7 @@ export function NewPost({ navigation, route }: any) {
         if (lossy) { show("You're offline — couldn't upload your media. Your post is kept here; try again when you reconnect", 'err'); return; }
         const id = isStory ? frameId(first?.id ?? 'main') : uid('p');
         const poll = pollQ.trim() && pollO.split(',').filter(x => x.trim()).length >= 2 ? { q: pollQ.trim(), options: pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4) } : undefined;
-        const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, ...(local ? recipeOf(lens, power, looks) : {}), ...blinkLayers, place: place || null, hours: hoursOk, ...blinkAudience(audience, chosen), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) }
+        const body: any = isStory ? { id, text: text.trim(), hue, lens: lens === 'none' ? null : lens, ...(local ? recipeOf(lens, power, looks) : {}), ...blinkLayers, place: place || null, hours: hoursOk, ...limBody(limOn ? lim : null, limCan), ...blinkAudience(audience, chosen), ...(chainOf ? { chainOf } : chainOpen ? { chainOpen: true } : {}) }
           : { id, poll, kind: 'photo', text: text.trim(), hue, mood, interest: 'Life', place: place || undefined, lens: lens === 'none' ? undefined : lens, ...(local && mode !== 'thought' ? recipeOf(lens, power, looks) : {}), lat: coords?.lat, lng: coords?.lng, tags, collab: collab.trim() || undefined, sound: soundPick?.id, ...membersBody(audience, minTier, myTiers), ...chosenBody(audience, chosen), mediaKind: local?.kind, edit: local?.kind === 'video' ? withCover(vEdit) : undefined, ...(aiText && text.trim() ? { aiMade: true } : {}) };
         enqueue({ id, kind: isStory ? 'spark' : 'post', path: isStory ? '/sparks' : '/posts', body, file: fileOf(), fileField: 'mediaUrl', label: `${isStory ? 'Story' : 'Post'} · ${text.trim().slice(0, 30)}` });
         draft.discard(); show('Saved offline — uploads automatically when you reconnect'); setTimeout(() => navigation.goBack(), 900);
@@ -609,6 +611,7 @@ export function NewPost({ navigation, route }: any) {
             <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.blink_timer", "BLINK TIMER")}</Text>
             {chainOf ? <Text style={[T.small, { color: C.violet }]}>{$t("app.screens.Studio.adding_your_frame_to_a_blink_chain_it_la", "Adding your frame to a Blink Chain — it lasts as long as the chain.")}</Text>
               : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{hourOpts.map(h => <Chip key={h} icon="clock" label={`${h}h`} active={hoursOk === h} onPress={() => setHours(h)} />)}</View>}
+            {limOn && limCan ? <LimitPick value={lim} onChange={setLim} /> : null}
             {chainsOn && !chainOf && isOnline ? <Row icon="link" title={$t("app.screens.Studio.open_as_a_blink_chain", "Open as a Blink Chain")} sub={$t("app.screens.Studio.friends_can_add_their_own_frame_it_plays", "Friends can add their own frame — it plays as one group Blink")} right={<Toggle value={chainOpen} onChange={setChainOpen} label={$t("app.screens.Studio.open_as_a_blink_chain", "Open as a Blink Chain")} />} /> : null}
           </>)}
         </Card>
