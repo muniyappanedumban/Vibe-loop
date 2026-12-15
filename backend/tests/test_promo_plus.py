@@ -10,6 +10,8 @@ def test_new_place_is_off_until_switched_on_and_carousel_needs_frames(client, ad
     p = live(client, admin, rev, P(bid, format="carousel", surfaces=["stories"], style={"frames": FR}))
     assert slot(client, riya, surface="stories") is None                       # new place: OFF
     assert client.put("/admin/promotions/settings", json={"places": {"stories": True}}, headers=admin).status_code == 200
+    assert slot(client, riya, surface="stories") is None                       # the look (carousel) is OFF too
+    assert client.put("/admin/promotions/settings", json={"looks": {"carousel": True}}, headers=admin).status_code == 200
     it = slot(client, riya, surface="stories"); assert it["id"] == p["id"] and len(it["frames"]) == 2
     client.put("/admin/promotions/settings", json={"enabled": False}, headers=admin)
     assert slot(client, riya, surface="stories") is None                       # a higher OFF wins
@@ -32,3 +34,42 @@ def test_publish_own_needs_its_switch_and_an_own_brand(client, admin):
     r = client.post(f"/admin/promotions/{pid}/publish-own", headers=admin); assert r.status_code == 200, r.text
     assert r.json()["status"] in ("live", "scheduled")
     client.put("/admin/promotions/settings", json={"ownDirect": False}, headers=admin)
+
+
+def test_once_only_rest_between_views_not_interested_and_the_seen_report(client, admin, riya):
+    from app.db import SessionLocal
+    from app import promotions as PR
+    from tests.test_promotions import send
+    rev = staff(client, "u5"); bid = brand(client, admin); place(state="TN")
+    once = live(client, admin, rev, P(bid, segment={"lifetimeCap": 1}))["id"]
+    assert sid(client, riya) == once and sid(client, riya) is None
+    rest = live(client, admin, rev, P(bid, segment={"everyHours": 6}, perUserDaily=20))["id"]
+    assert sid(client, riya) == rest and sid(client, riya) is None
+    with SessionLocal() as db:
+        db.query(PR.PromotionEvent).filter_by(promotion_id=rest).update({"at": PR.PromotionEvent.at - 7 * 3_600_000}); db.commit()
+    assert sid(client, riya) == rest
+    act(client, admin, rest, "pause")
+    free = live(client, admin, rev, P(bid, perUserDaily=20))["id"]
+    assert sid(client, riya) == free and send(client, riya, free, "hide")["accepted"] == 1
+    assert sid(client, riya) == free                                           # switch OFF: as before
+    client.put("/admin/promotions/settings", json={"notInterested": True}, headers=admin)
+    assert sid(client, riya) is None
+    client.put("/admin/promotions/settings", json={"notInterested": False}, headers=admin)
+    r = client.get(f"/admin/promotions/{rest}/seen", headers=admin).json()
+    assert (r["views"], r["people"], r["repeatPeople"]) == (2, 1, 1) and r["byState"] == [{"name": "TN", "views": 2, "people": 1}] and r["history"][0]["views"] == 2
+    assert client.get(f"/admin/promotions/{free}/seen", headers=admin).json()["notInterested"] == 1
+    assert client.get(f"/admin/promotions/{free}/seen", headers=riya).status_code == 403
+
+
+def test_installed_rule_needs_the_phones_answer(client, admin, riya):
+    from app.db import SessionLocal
+    from app.routes_app_family import live as fam
+    with SessionLocal() as db: prod = next(iter(fam(db)["apps"]))
+    rev = staff(client, "u5"); bid = brand(client, admin); place()
+    pid = live(client, admin, rev, P(bid, style={"product": prod}, segment={"installed": "no"}))["id"]
+    assert sid(client, riya, installed="no") is None                           # the product is OFF
+    client.put("/admin/promotions/settings", json={"products": {prod: True}}, headers=admin)
+    assert sid(client, riya) is None and sid(client, riya, installed="yes") is None
+    assert sid(client, riya, installed="no") == pid
+    assert client.get(f"/admin/promotions/{pid}/seen", headers=admin).json()["notInstalled"] == 1
+    client.put("/admin/promotions/settings", json={"products": {prod: False}}, headers=admin)

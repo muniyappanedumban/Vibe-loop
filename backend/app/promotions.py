@@ -395,7 +395,7 @@ def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str, distri
         elif strict: return False  # strict: nothing known to match → never served
     return True
 
-def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow", platform: str = "") -> list[Promotion]:
+def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow", platform: str = "", installed: str = "") -> list[Promotion]:
     from .promo_settings import settings as promo_settings
     s = promo_settings(db)
     from .first_release import no_ads
@@ -417,7 +417,7 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
     from . import promo_plus as _PP      # the viewer's point, looked up at most once and only if a promotion has drawn areas
     for p in rows:
         if p.brand_id not in brands_ok or not s["formats"].get("toast" if p.format.startswith("toast") else p.format, True): continue
-        if not _PP.place_on(s, surface) or not _PP.audience_ok(db, s, p, u, platform, now, _tot): continue
+        if not _PP.place_on(s, surface) or not _PP.audience_ok(db, s, p, u, platform, now, _tot, installed): continue
         seg = p.segment or {}
         if seg.get("adultsOnly") and not adult: continue  # needs a known adult, like business ads
         if teen and not seg.get("includeTeens", True): continue
@@ -445,11 +445,15 @@ def _record_serve(db: Session, u: M.User, p: Promotion, device: str):
         db.add(PromotionEvent(event_id="srv_" + uuid.uuid4().hex, kind="card" if p.skippable else "nonskip", **row))
 
 @router.get("/promos/slot")
-def slot(surface: str = Query(..., pattern="^(" + "|".join(SURFACES) + ")$"), platform: str = Query("", pattern="^(android|ios|web)?$"), state: str = Query("", pattern=r"^[A-Za-z]{0,4}$"), pin: str = Query("", pattern=r"^(\d{6})?$"),
+def slot(surface: str = Query(..., pattern="^(" + "|".join(SURFACES) + ")$"), platform: str = Query("", pattern="^(android|ios|web)?$"), installed: str = Query("", pattern="^(yes|no)?$"), state: str = Query("", pattern=r"^[A-Za-z]{0,4}$"), pin: str = Query("", pattern=r"^(\d{6})?$"),
          deviceId: str = Query("", max_length=64), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = candidates(db, u, "card", (state or u.state or "").upper(), pin, surface=surface, platform=platform)
+    c = candidates(db, u, "card", (state or u.state or "").upper(), pin, surface=surface, platform=platform, installed=installed)
     if not c: return {"item": None, "reason": "nothing eligible"}
-    p = c[0]; br = db.get(Brand, p.brand_id); _record_serve(db, u, p, deviceId); db.commit()
+    p = c[0]; br = db.get(Brand, p.brand_id); _record_serve(db, u, p, deviceId)
+    if installed and (p.style or {}).get("product"):      # one row per person, promotion and answer
+        db.execute(pg_insert(PromotionEvent).values(event_id="srv_" + hashlib.sha256(f"{p.id}:{u.id}:{installed}".encode()).hexdigest()[:40], promotion_id=p.id, version=p.version, user_id=u.id,
+                                                    device_id=deviceId, type="inst_" + installed, kind="card", day=_day(M.now_ms()), at=M.now_ms()).on_conflict_do_nothing(index_elements=["event_id"]))
+    db.commit()
     label = LABEL[p.klass]
     return {"item": {"id": p.id, "version": p.version, "brand": {"id": br.id, "name": br.name, "logo": br.logo_url, "verified": br.verified},
                      "label": label, "labelText": label if p.klass in OWN_CLASSES else f"{label} · {br.name}",
