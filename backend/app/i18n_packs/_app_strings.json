@@ -25,6 +25,7 @@
   "app.screens.PetPlan.save": "Save",
   "app.screens.PetPlan.weight_none": "Nothing written yet.",
   "app.screens.PetPlan.unwell": "Is your pet unwell?",
+  "app.screens.PetPlan.vet_visit": "Vet visit",
   "app.screens.PetPlan.vet_now": "If it is urgent, call a vet now.",
   "app.screens.PetPlan.find_vet": "Find a vet on the map",
   "app.screens.PetPlan.lost": "Is your pet lost?",

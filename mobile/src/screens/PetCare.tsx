@@ -36,7 +36,7 @@ export function PetCare({ route, navigation }: any) {
     <LoadState loading={!c && !err} err={err} onRetry={load} />
     {c ? <>
       {tabs.length > 1 ? <View style={[wrap, gap, { marginTop: 0 }]}>{tabs.map(x => <Chip key={x} label={TAB[x]()} active={x === t} onPress={() => setTab(x)} />)}</View> : null}
-      {t === 'mood' ? <Feelings c={c} onMoods={moods => setC({ ...c, moods })} /> : t === 'health' ? <Health c={c} toMap={() => navigation.navigate('CityMap')} /> : t === 'food' ? <Foods c={c} toMap={() => navigation.navigate('CityMap')} /> : null}
+      {t === 'mood' ? <Feelings c={c} onMoods={moods => setC({ ...c, moods })} /> : t === 'health' ? <Health c={c} toMap={() => navigation.navigate('CityMap', { side: 'glow', layer: 'near:pets' })} /> : t === 'food' ? <Foods c={c} toMap={() => navigation.navigate('CityMap', { side: 'glow', layer: 'near:pets' })} /> : null}
       {c.parts.raji ? <Btn kind="ghost" icon="spark" title={$t(K + 'ask_raji', 'Ask RAJI')} onPress={() => navigation.navigate('RajiAsk')} /> : null}
     </> : null}
   </Screen>;

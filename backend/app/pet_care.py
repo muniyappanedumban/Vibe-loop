@@ -188,7 +188,7 @@ def admin_put(b: CfgIn, a: M.User = Depends(CONFIG), db: Session = Depends(get_d
 # Stored: KV "petplan" / "{owner}:{pet}" = {care: [...], weights: [...]}; only the owner reads or changes it; deleted with the pet's care data.
 for _k in ("petRoutine", "petWeight", "petHelp"):
     BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop-pets", "normal", [])
-PLAN = "petplan"; CARE_KINDS = ("tablet", "walk", "food", "vaccine", "deworming", "grooming", "other"); DAY_MS = 86_400_000; MAX_CARE, MAX_W = 30, 200
+PLAN = "petplan"; CARE_KINDS = ("tablet", "walk", "food", "vaccine", "deworming", "grooming", "vet", "other"); DAY_MS = 86_400_000; MAX_CARE, MAX_W = 30, 200
 
 def parts2(db: Session, u: M.User) -> dict:
     return {"routine": _feature(db, u, "petRoutine"), "weight": _feature(db, u, "petWeight"), "help": _feature(db, u, "petHelp")}
