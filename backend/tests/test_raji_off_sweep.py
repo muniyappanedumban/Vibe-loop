@@ -11,7 +11,7 @@ OPEN = {("GET", "/rji/status"), ("GET", "/raji/status"), ("DELETE", "/rji/conver
 
 # Routes whose empty body is refused (422) before the switch is asked: each gets a valid body, so the switch is what answers.
 BODY = {("POST", "/raji/day/plan"): {"text": "plan tomorrow"}, ("POST", "/raji/ask"): {"text": "hello there"}, ("PUT", "/raji/me"): {"on": True}, ("PUT", "/raji/business/me"): {"tools": {}}, ("PUT", "/raji/business/faq"): {"items": []},
-        ("POST", "/raji/business/describe"): {"name": "Cotton saree"}, ("POST", "/raji/business/draft"): {"question": "What is the price?"}, ("POST", "/raji/business/template"): {"about": "Your order is ready"}, ("POST", "/raji/marketing/words"): {"about": "fresh dosa"}, ("POST", "/rji/ads/draft"): {"idea": "Run an ad for my saree shop for 500 rupees a day", "dailyPaise": 50000, "days": 3, "budget": 50000}}
+        ("POST", "/raji/business/describe"): {"name": "Cotton saree"}, ("POST", "/raji/business/draft"): {"question": "What is the price?"}, ("POST", "/raji/business/template"): {"about": "Your order is ready"}, ("POST", "/raji/marketing/words"): {"about": "fresh dosa"}, ("POST", "/raji/map/points"): {"stops": [{"name": "Home"}]}, ("POST", "/rji/ads/draft"): {"idea": "Run an ad for my saree shop for 500 rupees a day", "dailyPaise": 50000, "days": 3, "budget": 50000}}
 
 
 def _routes(client):
