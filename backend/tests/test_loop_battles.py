@@ -152,8 +152,8 @@ def test_the_list_costs_the_same_for_one_battle_as_for_many(client, w):
         try: r = client.get("/loop-battles", headers=w["cat"]).json()
         finally: event.remove(engine, "before_cursor_execute", hook)
         return n[0], len(r["live"])
-    start(client, w); cost(); a = cost()
+    start(client, w); cost(); a = min(cost(), cost())   # the cheaper of two: a once-a-minute write (last seen) can land in either, never in both
     with SessionLocal() as db:
         for k in range(8): db.add(LoopBattle(a_user="lb_ann", b_user="lb_bob", a_post="po_ann", b_post="po_bob", a_loop="lo_ann", b_loop="lo_bob", status="live", ends_at=M.now_ms() + 9_000_000))
         db.commit()
-    b = cost(); assert a[1] == 1 and b[1] == 9 and b[0] <= a[0], (a, b)
+    b = min(cost(), cost()); assert a[1] == 1 and b[1] == 9 and b[0] <= a[0], (a, b)

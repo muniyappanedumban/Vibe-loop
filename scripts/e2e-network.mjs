@@ -6,14 +6,17 @@
 // Usage: build first (cd mobile && npx expo export --platform web --output-dir dist), then
 //   API_URL=http://127.0.0.1:8000 node scripts/e2e-network.mjs      (backend in dev mode with the demo seed + demo OTP)
 import { assertLocal, lockToLocal } from './local-only.mjs';
-import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
+import http from 'node:http'; import zlib from 'node:zlib'; import fs from 'node:fs'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'); const dist = path.join(root, 'mobile/dist');
 const API = process.env.API_URL || 'http://127.0.0.1:8000';
 const PW = createRequire(path.join(root, 'admin/package.json'))('playwright');
 const ENGINE = process.env.BROWSER || 'chromium';   // EM-24-027: chromium | firefox | webkit
 const chromium = PW[ENGINE];
-const srv = http.createServer((q, r) => { let p = path.join(dist, q.url.split('?')[0]); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
-  r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : p.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream' }); if (q.method === 'HEAD') return r.end(); fs.createReadStream(p).pipe(r); }).listen(4178);
+const FILES = new Map(fs.readdirSync(dist, { recursive: true }).map((f) => path.join(dist, f)).filter((f) => fs.statSync(f).isFile()).map((f) => ['/' + path.relative(dist, f).split(path.sep).join('/'), f]));
+const srv = http.createServer((q, r) => { const p = FILES.get(q.url.split('?')[0]) ?? path.join(dist, 'index.html');   // only files that exist in the built site, never a path taken from the request
+  // Compressed like staging and production (Caddy encode zstd gzip, nginx gzip): the slow-network check measures what a phone really downloads.
+  const gz = /\.(js|html|json|css)$/.test(p) && /\bgzip\b/.test(q.headers['accept-encoding'] || '');
+  r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : p.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream', ...(gz ? { 'content-encoding': 'gzip', vary: 'accept-encoding' } : {}) }); if (q.method === 'HEAD') return r.end(); const f = fs.createReadStream(p); (gz ? f.pipe(zlib.createGzip({ level: 5 })) : f).pipe(r); }).listen(4178);
 const api = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined })).json();
 assertLocal(API);
 const T = (await api('POST', '/auth/login', { email: 'riya@vibeloop.app', password: process.env.SEED_PASSWORD ?? (() => { throw new Error('Set SEED_PASSWORD'); })() })).token;

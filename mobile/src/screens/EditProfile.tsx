@@ -14,7 +14,7 @@ import { ProfileThemeCard } from '../components/ProfileThemeCard';
 import { usePassportOn } from './Passport';
 import { ProfileSongCard } from '../components/ProfileSong';
 import { HomeDistrict } from '../components/HomeDistrict';
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
 import { Pop } from '../lib/motionKit';
 import { IN_STATES } from '../lib/india';
 import React, { useEffect, useState } from 'react';
@@ -51,7 +51,8 @@ function StatePicker({ value, onChange }: { value: string; onChange: (code: stri
 }
 
 export function EditProfile({ navigation, route }: any) {
-  const badgesOn = useSectionOn('Badges');
+  const sealsOn = useFeature('trust');   // one badge system: with Trust & seals on, badges are seals (server answers 409)
+  const badgesOn = useSectionOn('Badges') && !sealsOn;
   const [saved, setSaved] = useState(0); const [allTags, setAllTags] = useState(false);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const sky = useSkyline(which === 'chat' ? 'hush' : 'glow');      // R190 Skyline (the preview's Edit profile): rounded 48 fields with plain labels and the gradient Save; null (switch OFF) = today

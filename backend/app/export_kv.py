@@ -34,6 +34,7 @@ GIVEN = {
     "myday_ent": (["{u}"], some("plan", "parts", "trial")), "myday_use": (["{u}:*"], lambda v: {"uses": dict(v)}),      # My Day: what they paid for and counts of use; never health data
     "ad_about": (["{u}"], some("gender", "readLangs", "at")),      # what they told us for ads
     "vibestage": (["{u}"], lambda v: {"shows": v.get("shows") or []}),   # R167-16 their running orders
+    "petcare": (["{u}:*"], some("moods")),      # Pet Corner: the feelings they kept for their pets (never health ticks)
     "vibestage_on": (["{u}:*"], some("title", "scenes", "since", "ended")),
     "live_ticket": (["~holders"], lambda v: {"price": v.get("price"), "holder": True}),      # L1659 the lives a person holds a ticket for (key = live id)
     "bizstamp": (["*:{u}"], some("n", "used", "at", "on", "need", "reward")),   # their stamps at each shop (the key names the shop), and their own shop's card
@@ -90,6 +91,7 @@ GIVEN = {
 BY_THEIR_POST = {"nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
 
 LEFT = {
+    "a reminder to call back and who asked to be told when they are free (gone within a day)": "callpart",
     "Magic Edit: a font file they added (its name is in their fonts; the file is the one they uploaded) and a limit staff set for them": "ownfont_file magicedit_person",
     "items in transit between the person's own devices, deleted on delivery or after 10 minutes (owner 12 Dec (e))": "handoff",
     "R72: a marker that a notice was sent; the seller's product colours (in the store listing already); L1567 a marker that a Flame reminder was sent": "phototold prodvar flamewarn",

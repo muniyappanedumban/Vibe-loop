@@ -196,6 +196,9 @@ KEPT = {
         "POST /conv/{cid}/photo-chain", "POST /conv/{cid}/group-story", "GET /conv/{cid}/photo-chain/{mid}", "PATCH /conv/{cid}", "PATCH /conv/{cid}/group", "POST /conv/{cid}/group/reports", "POST /groups/{cid}/join", "PUT /conv/{cid}/visibility", "GET /conv/{cid}/bans", "POST /conv", "POST /conv/{cid}/close", "POST /conv/{cid}/members", "POST /conv/{cid}/messages", "POST /conv/{cid}/messages/batch", "POST /conv/{cid}/owner", "POST /conv/{cid}/owner/answer", "POST /vibe-circle/chat", "POST /rooms/one-tap", "POST /me/hush-business/circles", "POST /conv/{cid}/guests",
         "POST /conv/{cid}/reopen", "POST /conv/{cid}/rooms", "POST /conv/{cid}/rooms/{rid}/join", "POST /status", "PUT /conv/{cid}/community", "PUT /conv/{cid}/wrapup",
     ],
+    'Calls among people already in the chat: ringing a group, adding someone to a live call, telling the other side a call is free, the RAJI call summary for those in the call; names stay inside the chat': [
+        "POST /calls/group/{cid}/ring", "POST /calls/{cid}/add", "POST /calls/{cid}/tell-free", "POST /rji/call/{cid}/summary",
+    ],
     "shown() asks gone_for about each post's author, also for kept lists (test_public_discover: leaving, erased, suspended)": [
         "GET /_site/c/{name}", "GET /_site/trending", "GET /_site/watch",
     ],
@@ -396,4 +399,6 @@ KEPT = {
     "Tue 20:00 cut (15 Dec), read by vibeloop8. Place search, street names and places for you answer with public places from the map file only, never a person or where one is. The ad look options and an ad's own words and pictures answer the business with its own campaign": [
         "GET /travel/ask", "GET /travel/at", "GET /travel/foryou", "POST /travel/foryou/looked", "GET /travel/search", "GET /travel/words", "GET /travel/written",
         "GET /business/ads/options", "POST /business/campaigns/{cid}/creatives", "POST /business/creatives/{crid}/copy", "PUT /business/creatives/{crid}"],
+    "Wed 12:00 cut (15 Dec), read by vibeloop8. Pet care answers the pet's owner with their own pet and the feelings they kept (_own: owner only)": [
+        "GET /pets/care/{pid}"],
 }

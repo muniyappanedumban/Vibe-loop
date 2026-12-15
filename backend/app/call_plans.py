@@ -1,8 +1,9 @@
 """Planned calls in a chat or group (owner 13 Dec; features.callSchedule, OFF, needs calls). One call engine: this plans, reminds and shows a card;
 joining is the ordinary 1:1 or group call started from the card.
 
-  POST   /conv/{cid}/call-plans {media: audio|video, startsAt, title?, remindMin: 0|5|10|15|30|60}  -> the chat message that carries the card
+  POST   /conv/{cid}/call-plans {media: audio|video, startsAt, title?, remindMin: 0|5|10|15|30|60, repeat?: none|weekly}  -> the chat message that carries the card
   GET    /conv/{cid}/call-plans                 the calls still to come in this chat
+  GET    /me/planned-calls                      the calls still to come in all my chats, soonest first (the Calls page asks when its Planned list is opened)
   DELETE /call-plans/{mid}                       the person who planned it takes it back (the card says "cancelled")
   GET/PUT /me/call-plans {on}                    a person's own switch: off = they get no reminders and can't plan
 
@@ -44,13 +45,30 @@ def _waiting(db: Session, cid: str, now: int) -> list[M.ChatMsg]:
     rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.id.in_(ids), M.ChatMsg.deleted == False)).all() if ids else []      # noqa: E712
     return sorted((m for m in rows if (m.ref or {}).get("type") == "callPlan" and m.ref.get("status") == "planned" and m.ref["startsAt"] + OPEN_FOR > now), key=lambda m: m.ref["startsAt"])
 
+def _timers(db: Session, c: M.Conv, m: M.ChatMsg, now: int):
+    start, remind = m.ref["startsAt"], m.ref["remindMin"]
+    for at, what in ((start - remind * MIN, "remind"), (start, "start")):
+        if what == "start" or (remind and at > now): db.add(M.KV(ns=NS, key=_key(at, m.id), value={"conv": c.id, "what": what}))
+
+def _next_week(db: Session, c: M.Conv, by: M.User, m: M.ChatMsg, now: int) -> M.ChatMsg | None:
+    """A weekly call whose hour is over: a new card for the same day and time next week, from the person who planned it, while they may still write there.
+    Cancelling the card that is waiting ends them all. A server that was down for weeks makes one card, not one for each week."""
+    from .routes_chat import announce, check_can_send, fade_at
+    if not wants(by): return None
+    try: check_can_send(db, c, by)
+    except HTTPException: return None
+    at = m.ref["startsAt"]
+    while at <= now: at += 7 * DAY
+    n = M.ChatMsg(conv_id=c.id, sender=by.id, kind="text", text=m.text, at=now, expires_at=fade_at(c, now, None, db, by), ref={**m.ref, "startsAt": at})
+    db.add(n); db.flush(); _timers(db, c, n, now); announce(db, c, by, n); return n
+
 def plan_json(m: M.ChatMsg, now: int) -> dict:
-    r = m.ref; return {"id": m.id, "convId": m.conv_id, "by": m.sender, "media": r["media"], "title": r.get("title", ""), "startsAt": r["startsAt"], "remindMin": r.get("remindMin", 0),
+    r = m.ref; return {"id": m.id, "convId": m.conv_id, "by": m.sender, "media": r["media"], "title": r.get("title", ""), "repeat": r.get("repeat", "none"), "startsAt": r["startsAt"], "remindMin": r.get("remindMin", 0),
                        "status": r["status"], "joinOpen": r["status"] == "planned" and r["startsAt"] - 5 * MIN <= now < r["startsAt"] + OPEN_FOR}
 
 
 class PlanIn(BaseModel):
-    media: Literal["audio", "video"] = "audio"; startsAt: int = Field(gt=0); title: str = Field(default="", max_length=80); remindMin: Literal[0, 5, 10, 15, 30, 60] = 10
+    media: Literal["audio", "video"] = "audio"; startsAt: int = Field(gt=0); title: str = Field(default="", max_length=80); remindMin: Literal[0, 5, 10, 15, 30, 60] = 10; repeat: Literal["none", "weekly"] = "none"
 
 @router.post("/conv/{cid}/call-plans")
 def make(cid: str, b: PlanIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
@@ -66,10 +84,9 @@ def make(cid: str, b: PlanIn, u: M.User = Depends(write_limit("message")), db: S
     if not now + MIN <= b.startsAt <= now + MOST_AHEAD: raise HTTPException(400, "Choose a time from one minute to 90 days from now")
     if len(_waiting(db, c.id, now)) >= MOST_PER_CHAT: raise HTTPException(409, f"This chat already has {MOST_PER_CHAT} planned calls")
     m = M.ChatMsg(conv_id=c.id, sender=u.id, kind="text", text=said, at=now, expires_at=fade_at(c, now, None, db, u),
-                  ref={"type": "callPlan", "media": b.media, "startsAt": b.startsAt, "title": title, "remindMin": b.remindMin, "status": "planned"})
+                  ref={"type": "callPlan", "media": b.media, "startsAt": b.startsAt, "title": title, "remindMin": b.remindMin, "status": "planned", **({"repeat": "weekly"} if b.repeat == "weekly" else {})})
     db.add(m); db.flush()
-    for at, what in ((b.startsAt - b.remindMin * MIN, "remind"), (b.startsAt, "start")):
-        if what == "start" or (b.remindMin and at > now): db.add(M.KV(ns=NS, key=_key(at, m.id), value={"conv": c.id, "what": what}))
+    _timers(db, c, m, now)
     announce(db, c, u, m); db.commit(); publish_msg(db, c, m)
     return msg_json(db, m, u)
 
@@ -78,6 +95,15 @@ def listed(cid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     from .routes_chat import get_conv
     _on(db, u); c = get_conv(db, cid, u); now = M.now_ms()
     return {"items": [plan_json(m, now) for m in _waiting(db, c.id, now)], "most": MOST_PER_CHAT, "mine": wants(u)}
+
+@router.get("/me/planned-calls")
+def mine_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .routes_chat import mine as in_chat, my_convs
+    _on(db, u); now = M.now_ms()
+    keys = db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == NS, M.KV.value["conv"].as_string().in_(select(M.Conv.id).where(in_chat(db, u)))).order_by(M.KV.key).limit(200)).all()
+    open_ = {c.id for c in my_convs(db, u, db.scalars(select(M.Conv).where(M.Conv.id.in_({v["conv"] for _, v in keys}))).all())} if keys else set()      # a decoy session sees no locked chat
+    rows = db.scalars(select(M.ChatMsg).where(M.ChatMsg.id.in_({k.split(":", 1)[1] for k, v in keys if v["conv"] in open_}), M.ChatMsg.deleted == False)).all() if open_ else []      # noqa: E712
+    return {"items": sorted((plan_json(m, now) for m in rows if (m.ref or {}).get("type") == "callPlan" and m.ref.get("status") == "planned" and m.ref["startsAt"] + OPEN_FOR > now), key=lambda p: p["startsAt"])[:50]}
 
 @router.delete("/call-plans/{mid}")
 def cancel(mid: str, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
@@ -111,14 +137,15 @@ def run(db: Session, now: int | None = None, limit: int = 200) -> int:
     from .realtime import feature
     from .routes_chat import is_muted, my_state
     from .v2common import blocked_between, chat_notice
-    now = now or M.now_ms(); sent = 0
+    now = now or M.now_ms(); sent = 0; fresh = []
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key <= _key(now, "~")).order_by(M.KV.key).limit(limit).with_for_update(skip_locked=True)).all():
         at, mid = r.key.split(":", 1); m = db.get(M.ChatMsg, mid); what = (r.value or {}).get("what"); db.delete(r)
-        if not m or m.deleted or (m.ref or {}).get("status") != "planned" or (m.expires_at and m.expires_at <= now) or now - int(at) > OPEN_FOR: continue
+        if not m or m.deleted or (m.ref or {}).get("status") != "planned" or (m.expires_at and m.expires_at <= now) or (what != "end" and now - int(at) > OPEN_FOR): continue
         c = db.get(M.Conv, m.conv_id); by = db.get(M.User, m.sender)
         if not c or not by or by.suspended or not is_member(db, c, by): continue      # the planner left, was removed or suspended since: nobody is told
         if feature(db, by, "callSchedule") is not True or feature(db, by, "calls") is False: continue
         if not c.group and any(blocked_between(db, by.id, t) for t in c.members if t != by.id): continue      # a block made after the plan: the call can't happen, nobody is reminded
+        if what == "end" and m.ref.get("repeat") == "weekly" and (n := _next_week(db, c, by, m, now)): fresh.append((c, n))
         if what == "end": continue                                   # only kept the plan on the chat's list while its Join was open
         if what == "start": db.add(M.KV(ns=NS, key=_key(m.ref["startsAt"] + OPEN_FOR, m.id), value={"conv": c.id, "what": "end"}))
         kind = "Video call" if m.ref["media"] == "video" else "Voice call"; name = m.ref.get("title") or (c.title if c.group else "")
@@ -129,7 +156,10 @@ def run(db: Session, now: int | None = None, limit: int = 200) -> int:
             if feature(db, t, "callSchedule") is not True or feature(db, t, "calls") is False: continue      # switched off for this person (admin's per-person OFF holds)
             if uid != by.id and blocked_between(db, by.id, uid): continue                                 # a block made after the plan stops the reminders
             chat_notice(db, uid, "call", title, name, "ChatRoom", {"id": c.id, "callPlan": m.id}); sent += 1
-    db.commit(); return sent
+    db.commit()
+    from .routes_chat import publish_msg
+    for c, n in fresh: publish_msg(db, c, n)
+    return sent
 
 def loop(stop, every_sec: int = 20):
     from .db import SessionLocal

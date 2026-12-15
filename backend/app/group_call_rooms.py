@@ -50,7 +50,7 @@ def max_for(db: Session, u: M.User, mesh_max: int) -> int:
 
 def state(db: Session, cid: str) -> dict:
     r = db.get(M.KV, (NS, cid)); d = copy.deepcopy(r.value) if r else {}
-    for k, v in {"lobby": False, "admitted": [], "waiting": [], "removed": [], "perms": {}}.items(): d.setdefault(k, v)
+    for k, v in {"lobby": False, "locked": False, "admitted": [], "waiting": [], "removed": [], "perms": {}}.items(): d.setdefault(k, v)
     return d
 def save(db: Session, cid: str, d: dict): db.merge(M.KV(ns=NS, key=cid, value=d))
 
@@ -73,6 +73,8 @@ def gate_join(db: Session, c: GroupCall, u: M.User) -> dict | None:
     if not enabled(db, u): return None
     d = state(db, c.id)
     if u.id in d["removed"]: return {"type": "error", "code": "removed", "message": "The host removed you from this call", "for": "call.group.join", "ref": "call.group.join"}
+    if d["locked"] and not is_host(db, c, u.id) and u.id not in d["admitted"] and not any(p["id"] == u.id and not p.get("leftAt") for p in c.participants or []):
+        return {"type": "error", "code": "locked", "message": "This call is locked. Ask the host to open it.", "for": "call.group.join", "ref": "call.group.join"}
     if d["lobby"] and not is_host(db, c, u.id) and u.id not in d["admitted"]:
         if u.id not in d["waiting"]:
             d["waiting"] = (d["waiting"] + [u.id])[-100:]; save(db, c.id, d); db.commit()
@@ -123,7 +125,7 @@ def _tell(uids: list[str], evt: dict):
 def room(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .group_calls import _live
     c = _call(db, cid, u); d = state(db, cid); live = _live(c); host = is_host(db, c, u.id)
-    return {"callId": c.id, "mode": mode(c, len(live), db), "host": host, "lobby": d["lobby"], "myPerms": perms(d, u.id),
+    return {"callId": c.id, "mode": mode(c, len(live), db), "host": host, "lobby": d["lobby"], "locked": d["locked"], "myPerms": perms(d, u.id),
             **({"waiting": d["waiting"], "perms": {p["id"]: perms(d, p["id"]) for p in live}} if host else {})}
 
 
@@ -134,6 +136,25 @@ def lobby(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: 
         from .group_calls import _live
         d["admitted"] = sorted(set(d["admitted"]) | {p["id"] for p in _live(c)})
     save(db, cid, d); db.commit(); return room(cid, u, db)
+
+
+@router.put("/calls/group/{cid}/lock")
+def lock(cid: str, b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """callAddPeople: nobody else comes in until the host unlocks it. Whoever is in the call stays, also after a lost connection."""
+    from .call_parts import on
+    _call(db, cid, u, host=True)
+    if not on(db, u, "callAddPeople"): raise HTTPException(404, "Not found")
+    d = state(db, cid); d["locked"] = b.get("on") is True; save(db, cid, d); db.commit(); return room(cid, u, db)
+
+
+@router.post("/calls/group/{cid}/mute-all")
+def mute_all(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """callAddPeople: everyone else's microphone goes off once; each person can turn their own on again."""
+    from .call_parts import on
+    from .group_calls import _live
+    c = _call(db, cid, u, host=True)
+    if not on(db, u, "callAddPeople"): raise HTTPException(404, "Not found")
+    ids = [p["id"] for p in _live(c) if p["id"] != u.id]; db.commit(); _tell(ids, {"type": "call.group.mute", "callId": c.id}); return {"ok": True, "people": len(ids)}
 
 
 @router.post("/calls/group/{cid}/admit/{uid}")

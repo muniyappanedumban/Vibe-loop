@@ -1,3 +1,4 @@
+import { alertLogo } from '../lib/assistant';
 import { useEffect, type ReactNode } from 'react';
 import { Link, useLocation, type LinkProps } from 'react-router-dom';
 import { Icon } from './Icon';
@@ -102,6 +103,7 @@ export function Notice({ tone = 'info', title, children, live }: { tone?: 'info'
   const icon = tone === 'success' ? 'check' : tone === 'info' ? 'info' : 'alert';
   return (
     <div className={`notice notice--${tone}`} role={live ? (tone === 'error' ? 'alert' : 'status') : undefined}>
+      {alertLogo() && <img src="/favicon.png" alt="LoopVib" width={20} height={20} style={{ borderRadius: 'var(--r-sm)' }} />}
       <Icon name={icon} size={20} />
       <div>{title && <strong>{title}</strong>}{children && <div className={title ? 'small muted' : 'small'}>{children}</div>}</div>
     </div>

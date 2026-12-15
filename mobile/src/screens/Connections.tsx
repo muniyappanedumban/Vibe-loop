@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from 'react';
 import { Share, Text, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
+import { siteBase } from '../lib/links';
 import { t as $t, useConfig } from '../lib/config';
 import { TABS, connectionsOn, type Tab } from '../lib/connections';
 import { Avatar, Btn, Card, Chip, Header, LoadState, Screen } from '../components/UI';
@@ -52,7 +53,7 @@ function ConnectionsFull({ navigation }: any) {
     : tab === 'nearby' ? <Card><Text style={T.body}>{$t("app.screens.Connections.nearby_how", "Nearby is off until you turn it on. Others see only a rough distance, never where you are.")}</Text>
       <Btn title={$t("app.screens.Connections.open_nearby", "Open Nearby")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('Orbit')} /></Card>
     : tab === 'invite' ? <Card><Text style={T.body}>{$t("app.screens.Connections.invite_how", "Share LoopVib with someone yourself. LoopVib never sends texts for you.")}</Text>
-      <Btn title={$t("app.screens.Connections.invite", "Invite a friend")} style={{ marginTop: S.sm }} onPress={() => { Share.share({ message: $t("app.screens.Connections.invite_text", "Join me on LoopVib") }).catch(() => {}); }} /></Card>
+      <Btn title={$t("app.screens.Connections.invite", "Invite a friend")} style={{ marginTop: S.sm }} onPress={() => { Share.share({ message: $t("app.screens.Connections.invite_link_text", "Join me on LoopVib: {link}").replace('{link}', siteBase() + '/') }).catch(() => {}); }} /></Card>
     : tab === 'blocked' ? <Card><Text style={T.body}>{$t("app.screens.Connections.blocked_how", "People you blocked can't find or reach you.")}</Text>
       <Btn kind="ghost" title={$t("app.screens.Connections.open_blocked", "Blocked accounts")} style={{ marginTop: S.sm }} onPress={() => navigation.navigate('HushBlocked')} /></Card>
     : <>{msg ? <Text style={[T.small, { marginBottom: S.sm }]}>{msg}</Text> : null}

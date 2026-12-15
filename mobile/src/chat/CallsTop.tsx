@@ -1,29 +1,47 @@
-// R171 Hush Calls (features.callsHub, OFF): the top of the Ring Log in the redesign — make a call link, plan a call, and your favourites.
-// No new call system: the link is Call links (its own switch), planning is the Calendar, favourites are the 1:1 chats you pinned.
+// R171 Hush Calls (features.callsHub, OFF): the top of the Calls page — voice, video, link and plan in one row, the planned calls, and your favourites.
+// No new call system: the link is Call links (its own switch), planning is the plan card (callSchedule) or the Calendar, favourites are the 1:1 chats you pinned.
 // No keypad: Hush calls go to people, not phone numbers.
-import React from 'react';
-import { View, Text, Pressable } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, View, Text, Pressable } from 'react-native';
 import { t as $t, useConfig } from '../lib/config';
+import { call } from '../lib/api';
 import { useChat } from './useChat';
-import { CCard, CBtn, CAvatar, ct } from './ui';
-import { useVaultView } from './vault';
+import { CCard, CBtn, CAvatar, CIconBtn, CInput, CRow, ct } from './ui';
+import { CC } from './theme';
+import { ChatIcon, type ChatIconName } from './ChatIcon';
+import { useShown, useVaultView } from './vault';
 import { shownChat } from '../lib/vaultRules';
 import { itemId, useCatalogOn } from '../lib/catalog10k';
+import { whenWords } from './CallPlanCard';
 
 export const favourites = (convs: any[], vault: { on: boolean; ready: boolean; ids: readonly string[] }) => convs.filter(c => shownChat(vault, c.id) && c.pinned && !c.group && !c.request && !c.archived && c.members?.[0]).slice(0, 8);
+export const useCallsHub = () => useConfig(s => (s.cfg.features as any)?.callsHub === true);
+export const usePlans = () => useConfig(s => (s.cfg.features as any)?.callSchedule === true && (s.cfg.features as any)?.calls !== false);
 
 export function CallsTop({ navigation }: { navigation: any }) {
-  const on = useConfig(s => (s.cfg.features as any)?.callsHub === true); const linksOn = useConfig(s => (s.cfg.features as any)?.callLinks === true); const planOn = useConfig(s => (s.cfg.features as any)?.callSchedule === true);
+  const on = useCallsHub(), planOn = usePlans(); const linksOn = useConfig(s => (s.cfg.features as any)?.callLinks === true);
   const calOn = useCatalogOn(itemId(35, 1, 1), 'hush');      // the Calendar's own switch (planner M035 "event")
-  const vault = useVaultView(); const favs = favourites(useChat(s => s.convs), vault);      // a vaulted chat never shows while the vault is shut
+  const vault = useVaultView(); const convs = useChat(s => s.convs), friends = useChat(s => s.friends); const favs = favourites(convs, vault);      // a vaulted chat never shows while the vault is shut
+  const [pick, setPick] = useState<'audio' | 'video' | null>(null); const [q, setQ] = useState('');
   if (!on) return null;
+  const cell = (icon: ChatIconName, word: string, label: string, onPress: () => void, sel = false) => <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ selected: sel }} onPress={onPress}
+    style={{ flex: 1, minHeight: 72, borderRadius: 18, alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: sel ? CC.teal : CC.tealSoft }}><ChatIcon name={icon} size={24} color={sel ? '#fff' : CC.teal} /><Text numberOfLines={1} style={{ fontWeight: '700', fontSize: 13, color: sel ? '#fff' : CC.ink }}>{word}</Text></Pressable>;
+  const start = (m: 'audio' | 'video') => setPick(p => (p === m ? null : m)); const s = q.trim().toLowerCase();
+  const list = friends.filter(f => `${f.name} ${f.handle}`.toLowerCase().includes(s) && !convs.some(c => !c.group && c.members?.[0]?.id === f.id && !shownChat(vault, c.id))).slice(0, 40);
   return (
     <CCard style={{ marginBottom: 12, gap: 10 }}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {linksOn ? <CBtn small icon="link" title={$t('app.chat.CallsTop.link', 'Call link')} onPress={() => navigation.navigate('CallLinks')} /> : null}
-        {planOn ? <CBtn small kind="ghost" title={$t('app.chat.CallsTop.plan', 'Plan a call')} onPress={() => navigation.navigate('CallPlanNew')} />      // a call card in the chat (callSchedule); else the Calendar's event
-          : calOn ? <CBtn small kind="ghost" title={$t('app.chat.CallsTop.plan', 'Plan a call')} onPress={() => navigation.navigate('Calendar')} /> : null}
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        {cell('phone', $t('app.chat.CallsTop.voice', 'Voice'), $t('app.chat.CallsTop.voice_l', 'Start a voice call'), () => start('audio'), pick === 'audio')}
+        {cell('video', $t('app.chat.CallsTop.video', 'Video'), $t('app.chat.CallsTop.video_l', 'Start a video call'), () => start('video'), pick === 'video')}
+        {linksOn ? cell('link', $t('app.chat.CallsTop.link_w', 'Link'), $t('app.chat.CallsTop.link', 'Call link'), () => navigation.navigate('CallLinks')) : null}
+        {planOn || calOn ? cell('clock', $t('app.chat.CallsTop.plan_w', 'Plan'), $t('app.chat.CallsTop.plan', 'Plan a call'), () => navigation.navigate(planOn ? 'CallPlanNew' : 'Calendar')) : null}
       </View>
+      {pick ? <View>
+        {friends.length > 8 ? <CInput value={q} onChangeText={setQ} placeholder={$t('app.chat.CallPeople.find', 'Find a friend')} accessibilityLabel={$t('app.chat.CallPeople.find', 'Find a friend')} /> : null}
+        {list.map(f => <CRow key={f.id} lead={<CAvatar name={f.name} h={f.hue ?? 180} size={40} uri={f.avatar} />} title={f.name} sub={f.handle} onPress={() => { setPick(null); navigation.navigate('Call', { peer: f, media: pick }); }} right={<ChatIcon name={pick === 'video' ? 'video' : 'phone'} size={22} color={CC.teal} />} />)}
+        {list.length ? null : friends.length ? <Text style={ct.small}>{$t('app.chat.CallsTop.no_match', 'No friend with that name.')}</Text>
+          : <CBtn small title={$t('app.chat.screens.Parity.find_people', 'Find people')} onPress={() => navigation.navigate('HushFriendsPage')} />}
+      </View> : null}
       {favs.length ? <>
         <Text style={ct.small}>{$t('app.chat.CallsTop.favourites', 'Favourites · your pinned chats')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
@@ -34,3 +52,18 @@ export function CallsTop({ navigation }: { navigation: any }) {
     </CCard>
   );
 }
+
+/** The calls still to come in all my chats (GET /me/planned-calls). A tap opens the chat with the card. */
+export function PlannedCalls({ navigation }: { navigation: any }) {
+  const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState(''); const convs = useChat(s => s.convs); const shown = useShown();
+  const load = () => { setErr(''); call<{ items: any[] }>('GET', '/me/planned-calls').then(r => setRows(r.items)).catch(e => setErr(e?.message ?? '')); }; useEffect(load, []);
+  if (err) return <CCard style={{ gap: 8 }}><Text style={ct.small}>{err}</Text><CBtn small kind="ghost" title={$t('app.chat.screens.Parity.calls_again', 'Try again')} onPress={load} /></CCard>;
+  if (!rows) return <ActivityIndicator color={CC.teal} />;
+  const list = rows.filter(r => shown(r.convId)).map(r => ({ r, c: convs.find(c => c.id === r.convId) })).filter(x => x.c);
+  return <>{list.map(({ r, c }) => <CRow key={r.id} icon={r.media === 'video' ? 'video' : 'phone'} title={r.title || c!.title} sub={`${r.title ? `${c!.title} · ` : ''}${whenWords(r.startsAt)}${r.repeat === 'weekly' ? ` · ${$t('app.chat.CallsTop.weekly', 'every week')}` : ''}`}
+    onPress={() => navigation.navigate('ChatRoom', { id: r.convId })} right={r.remindMin ? <ChatIcon name="bell" size={20} color={CC.teal} /> : undefined} />)}
+    {list.length ? null : <View style={{ gap: 10 }}><Text style={ct.small}>{$t('app.chat.CallsTop.no_plans', 'No planned calls.')}</Text><CBtn small title={$t('app.chat.CallsTop.plan', 'Plan a call')} onPress={() => navigation.navigate('CallPlanNew')} /></View>}</>;
+}
+/** The button beside a name: calls back the same way. */
+export const CallBack = ({ name, media, onPress }: { name: string; media: string; onPress: () => void }) => <CIconBtn size={44} tint={CC.teal} name={media === 'video' ? 'video' : 'phone'} onPress={onPress}
+  label={`${media === 'video' ? $t('app.chat.screens.Parity.video_call_to', 'Video call') : $t('app.chat.screens.Parity.voice_call_to', 'Voice call')}: ${name}`} />;

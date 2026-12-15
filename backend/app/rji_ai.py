@@ -186,6 +186,7 @@ class SettingsIn(BaseModel):
     lang: str | None = Field(default=None, max_length=10); voice: str | None = Field(default=None, max_length=40); model: str | None = Field(default=None, max_length=40)
     autoDetect: bool | None = None; saveVoiceTranscripts: bool | None = None; speechRate: float | None = Field(default=None, ge=0.5, le=2.0)
     callVoice: bool | None = None      # owner 13 Dec: let RAJI speak inside my live calls; the person's own opt-in, OFF by default (needs features.rjiCallVoice)
+    voice247: bool | None = None       # owner 15 Dec: RAJI voice 24/7 (background listening); own opt-in, OFF by default (needs features.rjiVoice247)
     wakeWord: bool | None = None       # audit row 13: "Hello RAJI" listening on this phone; the person's own opt-in, OFF by default (needs features.rjiWakeWord)
     elderMode: bool | None = None      # preview #6: bigger text + slower voice + double-confirm (the app reads this; RAJI also slows the spoken voice)
     awayText: str | None = Field(default=None, max_length=300)      # what RAJI says for a missed call (autoAnswer); empty = the default in the caller's language

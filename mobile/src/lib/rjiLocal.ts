@@ -37,10 +37,10 @@ export async function localState(m?: PhoneModel | null): Promise<LocalState> {
 
 /** Download after the person said yes. Wi-Fi only when the admin set it. The file is kept only if its size and MD5 match the admin's. */
 export async function download(m: PhoneModel): Promise<void> {
-  if (!engine) throw new Error('This app version cannot run the model yet. It comes with an app update.');
+  if (!engine) throw new Error('This app version cannot do this yet. It comes with an app update.');
   const net = await NetInfo.fetch();
   if (!net.isConnected) throw new Error('No internet right now.');
-  if (m.wifiOnly && net.type !== 'wifi') throw new Error(`Connect to Wi-Fi first: the model is about ${m.sizeMb} MB.`);
+  if (m.wifiOnly && net.type !== 'wifi') throw new Error(`Connect to Wi-Fi first: the download is about ${m.sizeMb} MB.`);
   const d = dir(); if (!d.exists) d.create({ intermediates: true, idempotent: true });
   const f = fileFor(m); if (f.exists) f.delete();
   await File.downloadFileAsync(m.url, f, { idempotent: true });

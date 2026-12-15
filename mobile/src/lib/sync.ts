@@ -80,7 +80,7 @@ export async function verifySignup(email: string, codes: { emailCode?: string; p
 /** Device sign-in (server lane server, stacked on #137): a code shown on a signed-in device, or approve-by-push. */
 export async function deviceCodeLogin(handle: string, code: string) { return loginStep(await call<any>('POST', '/auth/device-code', { handle: handle.trim(), code })); }
 export const startDeviceApprove = (handle: string) => call<{ requestId: string; secret: string; expiresIn: number; pollAfter: number }>('POST', '/auth/device-approve', { handle: handle.trim() });
-export async function pollDeviceApprove(requestId: string, secret: string): Promise<{ status: 'pending' | 'denied' | 'expired' } | LoginStep> {
+export async function pollDeviceApprove(requestId: string, secret: string): Promise<{ status: 'pending' | 'denied' | 'expired' | 'code' } | LoginStep> {
   const r = await call<any>('POST', '/auth/device-approve/poll', { requestId, secret });
   return r.status === 'approved' ? loginStep(r) : r;
 }
@@ -89,6 +89,10 @@ export const startQrPair = () => call<{ requestId: string; secret: string; qr: s
 export async function pollQrPair(requestId: string, secret: string): Promise<{ status: 'pending' | 'denied' | 'expired' } | LoginStep> {
   const r = await call<any>('POST', '/auth/qr-pair/poll', { requestId, secret });
   return r.status === 'approved' ? loginStep(r) : r;
+}
+/** Owner 15 Dec (qrPairCode): after the scan the phone shows 6 numbers; the computer types them here. */
+export async function enterQrCode(requestId: string, secret: string, code: string): Promise<LoginStep> {
+  return loginStep(await call<any>('POST', '/auth/qr-pair/code', { requestId, secret, code }));
 }
 export const resendSignupCode = (email: string, channel: 'email' | 'sms') => call<OtpTicket>('POST', '/auth/otp/resend', { email: email.trim(), channel });
 /** Result of a sign-in step: signed in, or the account has two-factor on and needs a second code. */

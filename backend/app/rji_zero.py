@@ -268,19 +268,32 @@ def trip_answer(db: Session, u: M.User, q: str) -> dict | None:
     return {"kind": "trip", "total": total, "estimate": True, "open": "Travel", "items": [{"place": r.place, "area": r.area, "budget": r.budget, "month": r.month} for r in with_budget],
             "say": f"Your own estimate for {len(with_budget)} saved place{'s' if len(with_budget) != 1 else ''}: ₹{total:,}. These are the amounts you wrote, not prices or fares."}
 
+def why_answer(why: str | None) -> dict | None:
+    """Explain a notification from its data.why tag: where from, why it came, which switch turns it off."""
+    parts = (why or "").split(":")
+    if len(parts) != 3 or not all(p.strip() for p in parts): return None
+    src, cat, kind = (p.strip() for p in parts)
+    return {"kind": "notifyWhy", "from": src, "category": cat, "type": kind,
+            "say": f"This came from {src} ({cat}): a {kind.replace('_', ' ')} for you. To stop this kind, open System > LoopVib notifications and turn off {cat}. "
+                   "If you no longer see it there, the admin has switched it off for everyone."}
+
+
 class AskIn(BaseModel):
     text: str = Field(min_length=2, max_length=600); lat: float | None = Field(default=None, ge=-90, le=90); lng: float | None = Field(default=None, ge=-180, le=180)
+    notifyWhy: str | None = Field(default=None, max_length=60)      # a push's data.why "Source:category:kind" (notify_look): "why did I get this?"
     rulesOnly: bool = False      # the main chat asks the fixed rules first and answers the rest itself: no model, nothing counted
 
 @router.post("/raji/ask")
 def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": _label(db, u)}
+    if b.notifyWhy and (got := why_answer(b.notifyWhy)): return {**out, **got}
     if why := refused(q): return {**out, "kind": "refused", "why": why, "say": REFUSAL[why]}
     if HELLO.match(q): return {**out, "kind": "hello", "say": "Hello, I'm RAJI. Ask me about LoopVib, a place near you, or a trip."}
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
-    if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+    from .pet_care import pet_answer
+    if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
         return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}

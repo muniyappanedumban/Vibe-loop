@@ -29,7 +29,7 @@ DAY = 86_400_000
 PERIOD_MS = {"month": 30 * DAY, "year": 365 * DAY}
 DEFAULT_PLANS = {
     "free":       {"name": "Free",            "month": 0,     "year": 0,      "trialDays": 0,  "on": True,  "custom": False, "blurb": "On-device AI chat, voice, basic automation. No card needed."},
-    "plus":       {"name": "RAJI Plus",     "month": 19900, "year": 199900, "trialDays": 7,  "on": True,  "custom": False, "blurb": "More usage, advanced models, more automation rules."},
+    "plus":       {"name": "RAJI Plus",     "month": 19900, "year": 199900, "trialDays": 7,  "on": True,  "custom": False, "blurb": "More usage and more automation rules."},
     "pro":        {"name": "RAJI Pro",      "month": 49900, "year": 499900, "trialDays": 7,  "on": True,  "custom": False, "blurb": "Workflows, business replies, advertising analysis."},
     "business":   {"name": "RAJI Business", "month": 99900, "year": 999900, "trialDays": 14, "on": True,  "custom": False, "blurb": "Team, business inbox, multiple accounts, knowledge base."},
     "enterprise": {"name": "RAJI Enterprise","month": 0,    "year": 0,      "trialDays": 0,  "on": False, "custom": True,  "blurb": "Custom deployment, policies and integrations."},

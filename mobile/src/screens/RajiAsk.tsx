@@ -10,6 +10,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
 import { PlacesMap } from '../components/PlacesMap';
+import { recentWhy } from '../lib/push';
 import { openLinkSafely } from '../lib/linkSafety';
 import { RajiAnswer, RajiStatus, RajiTurn, RAJI_MAX, STARTERS, askable, noteUnder, leftToday, storeLinks, kmText, startLink, placeLine, mapReach } from '../lib/raji';
 
@@ -20,11 +21,12 @@ export function RajiAsk({ navigation, route, toSettings }: any) {
   const [turns, setTurns] = useState<RajiTurn[]>([]); const [txt, setTxt] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, RAJI_MAX) : ''); const [busy, setBusy] = useState(false);
   const load = () => { setErr(null); call<RajiStatus>('GET', '/raji/status').then(setSt).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(load, []);
-  const send = async (q0?: string, at?: { lat: number; lng: number }) => {
+  const why = recentWhy();
+  const send = async (q0?: string, at?: { lat: number; lng: number }, notifyWhy?: string) => {
     const q = (q0 ?? txt).trim(); if (busy || !askable(q)) return;
     setBusy(true); setTxt(''); setTurns(t => [...t, { q }]);
     try {
-      const a = await call<RajiAnswer>('POST', '/raji/ask', { text: q, ...(at ?? {}) }, 60000);
+      const a = await call<RajiAnswer>('POST', '/raji/ask', { text: q, ...(at ?? {}), ...(notifyWhy ? { notifyWhy } : {}) }, 60000);
       setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, a } : x)));
       if (a.left !== undefined) setSt(s => (s ? { ...s, left: a.left } : s));
     } catch (e: any) { setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? 'That did not work. Try again.' } : x))); }
@@ -50,6 +52,7 @@ export function RajiAsk({ navigation, route, toSettings }: any) {
         </Card>
         {st.mine === false ? null : <>
           {turns.length ? null : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>
+            {why ? <Chip label={$t(K + 'why_notif', 'Why did I get that notification?')} onPress={() => send($t(K + 'why_notif', 'Why did I get that notification?'), undefined, why)} /> : null}
             {STARTERS.map(q => <Chip key={q} label={q} onPress={() => send(q)} />)}</View>}
           <View style={{ gap: S.sm, marginBottom: S.md }}>
             {turns.map((t, i) => <View key={i} style={{ gap: S.xs }}>
@@ -79,6 +82,9 @@ export function RajiAsk({ navigation, route, toSettings }: any) {
                 {t.a.kind === 'places' ? (t.a.places ?? []).map((p, j) => <View key={p.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
                   <Text style={T.h3}>{t.a!.at ? `${j + 1}. ${p.name}` : p.name}</Text><Text style={[T.small, { color: C.inkSoft }]}>{placeLine(p)}</Text>
                   <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} icon="pin" title={$t(K + 'on_map', 'Open on the map')} onPress={() => navigation.navigate('CityMap', t.a!.at ? { side: 'glow', lat: p.lat, lng: p.lng, zoom: 17, place: p } : { lat: p.lat, lng: p.lng })} /></View>) : null}
+                {t.a.kind === 'pet' ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
+                  {t.a.level === 'vet' || t.a.verdict === 'never' ? <Btn small icon="pin" title={$t(K + 'find_vet', 'Find a vet on the map')} onPress={() => navigation.navigate('CityMap')} /> : null}
+                  <Btn small kind="ghost" icon="heart" title={$t(K + 'open_pets', 'Open Pet Corner')} onPress={() => navigation.navigate('PetCorner')} /></View> : null}
                 {t.a.kind === 'trip' ? <>{(t.a.items ?? []).map((it, j) => <Text key={j} style={[T.small, { marginTop: S.xs }]}>{it.place}{it.area ? `, ${it.area}` : ''}{it.budget != null ? ` · ₹${it.budget.toLocaleString('en-IN')}` : ''}</Text>)}
                   {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_travel', 'Open my travel list')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}</> : null}
                 {t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}

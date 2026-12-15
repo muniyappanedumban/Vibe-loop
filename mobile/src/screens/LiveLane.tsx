@@ -1,4 +1,5 @@
 // Live Lane — upcoming lives & reminders (broadcast itself needs a media server). Admin-switchable.
+import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { usePulled } from '../lib/usePulled';
@@ -69,7 +70,7 @@ function ScheduledLives({ navigation }: any) {
       <Btn small title={busy ? 'Announcing…' : 'Announce'} icon="bell" disabled={busy} onPress={add} />
     </Card>
     {(list ?? []).map(v => <Card key={v.id} style={{ marginBottom: 10, padding: 12 }}>
-      <Text style={T.h3}>{v.title}</Text><Text style={T.small}>{v.host?.name ?? ''} {startsIn(v.at, Date.now())} · {v.reminders} {$t("app.screens.LiveLane.reminded", "reminded")}</Text>
+      <Text style={T.h3}>{v.title}</Text><Ev motionKey="glow.go_live_countdown" kind="pop" trigger={startsIn(v.at, Date.now())}><Text style={T.small}>{v.host?.name ?? ''} {startsIn(v.at, Date.now())} · {v.reminders} {$t("app.screens.LiveLane.reminded", "reminded")}</Text></Ev>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
         {v.mine ? <>{canStart(v.at, Date.now()) ? <Btn small title={$t("app.screens.LiveLane.go_live_2", "Go live")} icon="bolt" onPress={() => start(v)} /> : null}<Btn small kind="ghost" title={$t("app.screens.LiveLane.cancel", "Cancel")} onPress={() => cancel(v)} /></>
           : <Mo motionKey="glow.r72_glow_live_live_reminder_bell" trigger={!!v.remindMe}><Btn small title={v.remindMe ? 'Reminded' : 'Remind me'} kind={v.remindMe ? 'lime' : 'ghost'} icon="bell" onPress={() => remind(v)} /></Mo>}

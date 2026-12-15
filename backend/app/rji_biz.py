@@ -125,7 +125,7 @@ def describe(b: DescribeIn, u: M.User = Depends(current_user), db: Session = Dep
     text = (got or {}).get("text"); ok = bool(text) and keeps_to_facts(text, base) and len(text) <= 600
     _count(db, u, "describe")
     return {"label": LABEL, "text": text.strip() if ok else base, "source": "model" if ok else "words", "left": None if st["left"] is None else st["left"] - 1,
-            "note": "Written by RAJI from your points. Check it before you use it." if ok else "These are your own words, put in order. No writing model is running right now."}
+            "note": "Written by RAJI from your points. Check it before you use it." if ok else "These are your own words, put in order. RAJI could not add to them right now."}
 
 
 # ---------------- reply draft: from the catalogue and the hours, never sent ----------------

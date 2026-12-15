@@ -21,7 +21,7 @@ test('every kind of reply has words and says where it came from', () => {
 });
 test('the source line never promises help pages that are off, and says no model writes the answers', () => {
   const on = sourceLine({ on: true, helpPages: 7, topics: [], automated: true, note: '' }); const off = sourceLine({ on: true, helpPages: 0, topics: [], automated: true, note: '' });
-  assert.match(on, /7 Enterprise help pages/); assert.match(off, /not turned on/); for (const s of [on, off]) assert.match(s, /No AI model writes them/);
+  assert.match(on, /7 Enterprise help pages/); assert.match(off, /not turned on/); for (const s of [on, off]) assert.match(s, /Nothing is guessed/);
 });
 test('the screen marks every reply as automated and calls only the two routes', () => {
   const src = readFileSync(new URL('../src/entRji.tsx', import.meta.url), 'utf8');

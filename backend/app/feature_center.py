@@ -230,6 +230,7 @@ BASE["features"].setdefault("publishRules", False); META.setdefault("publishRule
 MAGIC = {"magicEdit", "magicErase", "magicTextRemove", "magicTextFix", "magicSizes", "magicOwnMark", "magicFonts", "magicIcons", "magicOwnFonts", "magicPicture", "magicChange"}      # owner 13 Dec: each person may switch these off for themselves
 USER_OFF |= MAGIC
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
+USER_OFF |= {"webDesk", "qrPairCode", "msgMarks"}   # owner 15 Dec (web, "OK all"): each person may switch off the computer layout and the 6-digit step for themselves
 
 
 def may_switch_off(key: str, rule: dict) -> bool:
@@ -690,3 +691,6 @@ BASE["features"].setdefault("phoneTranscripts", False); META.setdefault("phoneTr
 BASE["features"].setdefault("callBackground", False); META.setdefault("callBackground", ("hush", "vibeloop7", "normal", []))
 # Owner decision 11 (12 Dec, expo-gl): beauty looks on photos (smooth skin, portrait blur, face light), baked on the phone. OFF.
 BASE["features"].setdefault("beautyFilters", False); META.setdefault("beautyFilters", ("glow", "vibeloop7", "normal", []))
+# Owner 15 Dec: three round message-status styles (not WhatsApp's ticks). Master + one switch per style, all OFF; each person picks (Hush prefs "marks").
+for _k in ("msgMarks", "msgMarksRings", "msgMarksFace", "msgMarksWords"):
+    BASE["features"].setdefault(_k, False); META.setdefault(_k, ("hush", "vibeloop2", "normal", ["msgMarks"] if _k != "msgMarks" else []))

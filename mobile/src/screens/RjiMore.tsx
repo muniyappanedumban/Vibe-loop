@@ -48,9 +48,9 @@ export function RjiVision({ navigation }: any) {
   useEffect(() => { if (on) call<{ items: Tool[]; note: string }>('GET', '/rji/vision/capabilities').then(r => { setItems(r.items); setNote(r.note); }).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
   if (!on) return <Off title={$t('app.screens.RjiVision.title', 'Photo and video tools')} />;
   const shown = (items ?? []).filter(x => x.status !== 'off');
-  const label = (s: Tool['status']) => s === 'ready' ? $t('app.screens.RjiVision.ready', 'Ready') : $t('app.screens.RjiVision.waiting', 'Waiting for a model');
+  const label = (s: Tool['status']) => s === 'ready' ? $t('app.screens.RjiVision.ready', 'Ready') : $t('app.screens.RjiVision.notyet', 'Not yet');
   return <Screen>
-    <Header title={$t('app.screens.RjiVision.title', 'Photo and video tools')} sub={$t('app.screens.RjiVision.sub', 'What RAJI can do with your photos and videos today. A tool that waits for a model is not faked.')} />
+    <Header title={$t('app.screens.RjiVision.title', 'Photo and video tools')} sub={$t('app.screens.RjiVision.subtitle', 'What RAJI can do with your photos and videos today.')} />
     <LoadState loading={!items && !err} err={err} empty={items && shown.length === 0 ? $t('app.screens.RjiVision.empty', 'No photo or video tool is switched on yet.') : null} />
     {shown.map(x => <Card key={x.key}><Row title={x.name} sub={label(x.status)} tint={x.status === 'ready' ? k.accent : k.soft}
       right={x.status === 'ready' && createOn ? <Chip label={$t('app.screens.RjiVision.use', 'Use in Create')} color={k.accent} onPress={() => navigation.navigate('RjiCreate')} /> : undefined} /></Card>)}
@@ -166,7 +166,7 @@ export function RjiMoreEntries({ navigation }: { navigation: any }) {
   return <>
     {f.rjiLearning === true ? <Row title={$t('app.screens.RjiLearn.title', 'Learn RAJI')} sub={$t('app.screens.RjiLearn.entry', 'Short lessons, each with “Take me there”')} onPress={() => navigation.navigate('RjiLearn')} /> : null}
     {f.rjiPhone === true ? <Row title={$t('app.screens.RjiPhone.title', 'Phone actions')} sub={$t('app.screens.RjiPhone.entry', 'Alarms, calls and apps in plain words')} onPress={() => navigation.navigate('RjiPhone')} /> : null}
-    {f.rjiVision === true ? <Row title={$t('app.screens.RjiVision.title', 'Photo and video tools')} sub={$t('app.screens.RjiVision.entry', 'What is ready and what waits for a model')} onPress={() => navigation.navigate('RjiVision')} /> : null}
+    {f.rjiVision === true ? <Row title={$t('app.screens.RjiVision.title', 'Photo and video tools')} sub={$t('app.screens.RjiVision.entryline', 'What is ready today')} onPress={() => navigation.navigate('RjiVision')} /> : null}
     {f.rjiTools === true ? <Row title={$t('app.screens.RjiTools.title', 'RAJI tools')} sub={$t('app.screens.RjiTools.entry', 'Meeting notes, documents, answers from your notes, video search')} onPress={() => navigation.navigate('RjiTools')} /> : null}
     {f.rjiTeam === true ? <Row title={$t('app.screens.RjiTeam.title', 'Team seats')} sub={$t('app.screens.RjiTeam.entry', 'Share a Business plan with people you invite')} onPress={() => navigation.navigate('RjiTeam')} /> : null}
   </>;

@@ -130,6 +130,7 @@ def due_loop(stop, every_sec: int = 10):
         except Exception: log.exception("scheduled chat messages failed"); db.rollback()
         try:
             from .calls import sweep
-            sweep(db)
+            from .call_parts import run as call_parts_run
+            sweep(db); call_parts_run(db)
         except Exception: log.exception("missed calls failed"); db.rollback()
         finally: db.close()

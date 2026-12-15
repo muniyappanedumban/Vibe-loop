@@ -16,6 +16,6 @@ test('the Ring Log uses it only behind callLogSwipe, and the label only behind c
 test('slide to answer: past 70 % answers, the Answer button stays when the switch is OFF', () => {
   const t = readFileSync(new URL('../src/components/SwipeToAnswer.tsx', import.meta.url), 'utf8'); assert.ok(t.includes('dx >= (TRACK_W - KNOB) * 0.7'));
   const p = readFileSync(new URL('../src/chat/screens/Parity.tsx', import.meta.url), 'utf8');
-  assert.ok(p.includes("state === 'incoming' && swipeAnswerOn ? <SwipeToAnswer") && p.includes("state === 'incoming' && !swipeAnswerOn ? <Pressable"));
+  assert.ok(p.includes("state === 'incoming' && swipeAnswerOn ? <SwipeToAnswer") && /state === 'incoming' && !swipeAnswerOn \? (<Cap word=\{[^}]*\}>)?<Pressable/.test(p));   // the Answer button may carry its caption (calls part 2)
   assert.ok(p.includes('&& !reader && idle'), 'controls never hide for a screen reader'); assert.ok(p.includes("autoHideOn && Platform.OS !== 'web'"), 'never on the web: a mouse sends no touches');
 });

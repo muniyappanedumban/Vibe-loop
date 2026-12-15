@@ -13,14 +13,18 @@ export const patchHush = <T = any>(body: any): Promise<T> => { dropHush(); retur
 
 type Who = 'everyone' | 'friends' | 'nobody';
 export type HushPrefs = {
-  typingVisible: boolean; privateReactions?: boolean; allowUrgent?: 'nobody' | 'friends'; photoVisibility: Who; whoCanCall: Who; whoCanAdd?: Who | 'ask'; callDataSaver: boolean; hideCallAddress?: boolean; silenceUnknown?: boolean;
+  typingVisible: boolean; privateReactions?: boolean; allowUrgent?: 'nobody' | 'friends'; photoVisibility: Who; whoCanCall: Who; whoCanAdd?: Who | 'ask'; callDataSaver: boolean; callChat?: boolean; callEmoji?: boolean; callSayName?: boolean; callEffects?: boolean; hideCallAddress?: boolean; silenceUnknown?: boolean;
+  /** Parts of calls this person turned off (lib/callParts). */ callParts?: Partial<Record<'callRinging' | 'callQuickReply' | 'callWaiting' | 'callMini' | 'callAddPeople' | 'callNoAnswer', boolean>>;
   notif: { messages: boolean; groups: boolean; calls: boolean; moods: boolean; previews: boolean; senders: boolean };
+  doubleTap?: boolean; pullReply?: boolean;      // messageGestures.ts
   defaultFadeSec: number | null; bubbleTheme: string; fontSize: 's' | 'm' | 'l' | 'xl'; enterToSend: boolean;
   autoDownload: { wifi: boolean; cellular: boolean }; chatLock: boolean;
+  marks?: 'ticks' | 'rings' | 'face' | 'words' | null;   // owner 15 Dec: this person's message-status style (lib/statusMarks)
 };
 export const HUSH_DEFAULTS: HushPrefs = {
-  typingVisible: true, privateReactions: false, photoVisibility: 'everyone', whoCanCall: 'friends', callDataSaver: false, hideCallAddress: false, silenceUnknown: false,
+  typingVisible: true, privateReactions: false, photoVisibility: 'everyone', whoCanCall: 'friends', callDataSaver: false, callChat: true, callEmoji: true, callSayName: false, callEffects: true, hideCallAddress: false, silenceUnknown: false,
   notif: { messages: true, groups: true, calls: true, moods: true, previews: true, senders: true },
+  doubleTap: true, pullReply: true,
   defaultFadeSec: null, bubbleTheme: 'aqua', fontSize: 'm', enterToSend: false, autoDownload: { wifi: true, cellular: false }, chatLock: false,
 };
 export const FONT_SCALE: Record<HushPrefs['fontSize'], number> = { s: 0.88, m: 1, l: 1.15, xl: 1.3 };

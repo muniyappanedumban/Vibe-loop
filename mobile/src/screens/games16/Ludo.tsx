@@ -1,4 +1,5 @@
 import { svgFace } from '../../theme/skylineFonts';
+import { Ev } from '../../lib/motionEvent';
 import { OffNote } from '../../components/OffNote';
 // R77 first playable: Ludo, drawn in code (R75 style). Pass-the-phone for 2 or 4; real name on your colour. Switch: chatGames AND game_ludo (OFF).
 import { t as $t } from '../../lib/config';
@@ -106,7 +107,7 @@ export function GameLudo({ route, navigation }: any = {}) {
     </View>
     {v && !over && ludoLast(v, nameOf) ? <Text style={[T.small, { textAlign: 'center', marginTop: S.sm }]}>{ludoLast(v, nameOf)}</Text> : null}
     {msg ? <Text accessibilityRole="alert" style={[T.small, { textAlign: 'center', color: C.danger, marginTop: S.sm }]}>{msg}</Text> : null}
-    {s.winner != null && !matchId ? <Btn kind="ghost" title={$t("app.screens.games16.Ludo.play_again", "Play again")} onPress={() => restart(four)} style={{ marginTop: S.md }} /> : null}
+    {s.winner != null && !matchId ? <Ev motionKey="glow.game_shared_rematch" kind="rise"><Btn kind="ghost" title={$t("app.screens.games16.Ludo.play_again", "Play again")} onPress={() => restart(four)} style={{ marginTop: S.md }} /></Ev> : null}
     <GameSound cues={[['dice', rolls], ['move', moves], ['hit', ev.cap], ['point', ev.home], ['win', party ? 1 : 0]]} />
     <Celebrate show={party} onDone={() => setParty(false)} />
   </View></Screen>;

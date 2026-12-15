@@ -47,7 +47,7 @@ export function RjiCreate() {
     </Card> : null}
     {cur === 'write' && draft ? <Section title={$t('app.screens.RjiCreate.draft', 'Your draft')}><Card>
       <Field value={text} onChangeText={setText} multiline maxLength={10000} />
-      <Text style={[T.small, { color: soft }]}>{draft.source === 'rules' ? $t('app.screens.RjiCreate.by_rules', 'No model answered: built from your own words only.') : $t('app.screens.RjiCreate.by_model', 'Written by RAJI. Edit it before you post.')}</Text>
+      <Text style={[T.small, { color: soft }]}>{draft.source === 'rules' ? $t('app.screens.RjiCreate.by_words', 'Built from your own words only.') : $t('app.screens.RjiCreate.by_model', 'Written by RAJI. Edit it before you post.')}</Text>
       <Btn small kind="ghost" title={$t('app.screens.RjiCreate.copy', 'Copy')} onPress={() => copy(text)} />
       {draft.kind === 'caption' || draft.kind === 'promo' || draft.kind === 'announcement' ? <Btn small title={$t('app.screens.RjiCreate.post', 'Post this now')} disabled={busy || !text.trim()} onPress={post} /> : null}
     </Card></Section> : null}
