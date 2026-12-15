@@ -24,10 +24,14 @@ def test_off_sends_as_before(monkeypatch):
 def test_parts_need_admin_and_person(monkeypatch):
     _fake(monkeypatch)
     d = {"params": {"id": "c_abc123"}}
-    t, b, data, extra = NL.shape(None, NS(id="u", settings={}), "message", "chat", "Riya", "New message", d)
+    r = NL.shape(None, NS(id="u", settings={}), "message", "chat", "Riya", "New message", d)
+    assert r is not None and len(r) == 4
+    t, b, data, extra = r
     assert extra == {} and data["src"] == "Hush" and data["why"].startswith("Hush:messages")
     u = NS(id="u", settings={"notifyLook": {"source": True, "actions": True, "group": True, "badge": True}})
-    _t, _b, _d, extra = NL.shape(None, u, "message", "chat", "Riya", "New message", d)
+    r = NL.shape(None, u, "message", "chat", "Riya", "New message", d)
+    assert r is not None and len(r) == 4
+    _t, _b, _d, extra = r
     assert extra == {"subtitle": "Hush", "categoryId": "vl_chat", "threadId": "c_abc123"}      # badge not allowed by the admin
 
 
