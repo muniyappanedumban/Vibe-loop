@@ -10,7 +10,7 @@ import { CAvatar, ct } from './ui';
 import type { Conv } from './useChat';
 
 export function DragShare({ convs, title, busy, onDrop }: { convs: Conv[]; title: string; busy: boolean; onDrop: (c: Conv) => void }) {
-  const row = dropRow(convs); const host = useContext(ScrollHostCtx); const refs = useRef<Record<string, View | null>>({}); const spots = useRef<Spot[]>([]);
+  const row = dropRow(convs); const host = useContext(ScrollHostCtx); const refs = useRef<Record<string, React.ComponentRef<typeof View> | null>>({}); const spots = useRef<Spot[]>([]);
   const held = useRef(false); const overNow = useRef<string | null>(null); const [at, setAt] = useState<{ x: number; y: number } | null>(null); const [over, setOver] = useState<string | null>(null);
   const live = useRef({ row, busy, onDrop }); live.current = { row, busy, onDrop };
   const grab = () => { if (live.current.busy) return; held.current = true; overNow.current = null; host?.hold?.(true); buzz(); setAt({ x: 0, y: 0 }); spots.current = [];

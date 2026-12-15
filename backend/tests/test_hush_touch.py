@@ -1,12 +1,17 @@
 """CALLS_15DEC #21, #23, #25: a Mood made by hand, its replies in one place, who sees it. All OFF by default; the server refuses while OFF."""
 import os
+import pytest
 from PIL import Image
 from app import config, models as M
 from app.config_resolver import BASE
 from app.db import SessionLocal
+from tests.conftest import login
 from tests.test_layer_export_api import ME, OTHER
 
 WORD = {"kind": "text", "value": "Calm today", "x": 0.5, "y": 0.5, "scale": 2, "color": "#FFFFFF"}
+
+@pytest.fixture()
+def other(client): return login(client, "u1@demo.vibeloop.app")
 
 def _on(mp, *keys):
     mp.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
