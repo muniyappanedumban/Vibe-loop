@@ -221,7 +221,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
             **({"self": True} if not c.group and c.pair_key == pair_key(me.id, me.id) else {}),      # "Message yourself": nobody to call or to encrypt to
-            "unread": unread, "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), "parent": room_parent(db, c, me, pre),
+            "unread": unread, **({"openedUnread": op["n"]} if c.group and isinstance(op := st.get("opened"), dict) and M.now_ms() - op["at"] < 60_000 else {}), "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), "parent": room_parent(db, c, me, pre),
             **({"memberCount": len(c.members or [])} if c.group and db.info.get("vl_member_cap") else {}),
             **_group_limits(db, c, me),
             **({"link": {"until": lk.get("until", 0), "files": bool(lk.get("files")), "mine": lk.get("by") == me.id}} if not c.group and isinstance(lk := (c.state or {}).get("_link"), dict) else {})}      # R167.13 VibeLink
@@ -453,7 +453,9 @@ def get_messages(cid: str, limit: int = Query(100, ge=1), before: int | None = N
     newly = {}
     if not peek:
         if rr: newly = mark_delivered_ids(db, u, msgs)
-        if before is None: set_state(c, u.id, lastRead=now)
+        if before is None:
+            n = unread_count(db, c, u) if c.group and feature(db, u, "rajiCatchUp") is True else 0      # Catch me up: opening a chat from a notice marks it read before the list has loaded
+            set_state(c, u.id, lastRead=now, **({"opened": {"n": n, "at": now}} if n else {}))
         db.commit()
     for s_, mid in newly.items(): publish([s_], {"type": "receipt", "convId": c.id, "messageId": mid, "userId": u.id, "kind": "delivered", "at": now})
     st = statuses(db, msgs, u, c) if rr else {}

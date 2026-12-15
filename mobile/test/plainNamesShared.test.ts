@@ -2,11 +2,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { OWN_NAMES } from '../src/lib/ownLook.ts';
 import { SKY_NAMES, SKY_IN_TEXT, skyName } from '../src/lib/lexicon.ts';
 
 test('the app copy equals the shared list', () => {
   const shared = JSON.parse(readFileSync('../backend/app/data/plain_names.json', 'utf8'));
-  assert.deepEqual(shared.names, SKY_NAMES); assert.deepEqual(shared.inText, SKY_IN_TEXT);
+  assert.deepEqual(shared.names, SKY_NAMES); assert.deepEqual(shared.inText, SKY_IN_TEXT); assert.deepEqual(shared.own.map((r: any) => ({ ...r })), OWN_NAMES);
 });
 test('the three web helpers are one file, and they swap whole words only', async () => {
   const a = readFileSync('../admin/src/plainNames.ts', 'utf8');

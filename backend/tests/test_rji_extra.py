@@ -73,3 +73,11 @@ def test_ad_words_keep_to_the_owners_words(client, riya, admin, on, monkeypatch)
 def test_raji_knows_the_new_parts(q, has):
     from app.raji_basics import basic
     assert has in basic(q)["say"]
+
+
+def test_a_group_opened_from_a_notice_still_says_how_many_were_unread(client, riya, on):
+    get = lambda: next(c for c in client.get("/conv", headers=riya).json() if c["id"] == "cv_weekend"); msgs = lambda: client.get("/conv/cv_weekend/messages", headers=riya)
+    def more():
+        with SessionLocal() as db: db.add_all([M.ChatMsg(conv_id="cv_weekend", sender="u1", kind="text", text=f"hi {i}", at=M.now_ms()) for i in range(6)]); db.commit()
+    msgs(); more(); msgs(); assert get()["unread"] == 0 and "openedUnread" not in get()                # OFF: nothing new in the answer
+    on("rajiCatchUp"); more(); msgs(); assert get()["unread"] == 0 and get()["openedUnread"] == 6

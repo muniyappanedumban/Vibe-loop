@@ -11,7 +11,9 @@ import { SIMPLE_HUSH } from '../lib/simpleMode';
 const SIMPLE_HUSH_TABS = SIMPLE_HUSH.map(t => ({ key: t.key, label: t.label, route: t.route })) as HushTab[];
 import { pressTab } from '../navigation/tabPress';
 import { tabAlias } from '../lib/tabs';
-import { SkylineTabBar } from '../navigation/SkylineTabBar';
+import { useOwnLook, useOwnWord } from '../lib/own';
+import { OWN_HUSH, placeFor } from '../lib/ownLook';
+import { OwnBar, SkylineTabBar } from '../navigation/SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
 import { ChatIcon, ChatIconName } from './ChatIcon';
 import { useInboxUnread } from './useInboxUnread';
@@ -23,6 +25,14 @@ const ICON: Record<string, ChatIconName> = { chats: 'chats', updates: 'bell', ca
 // The tabs that are screens of the Hush tab navigator. The others are app screens: navigate to them from the root.
 const TAB_SCREENS = new Set(['Chats', 'Towns', 'ChatMe', 'Vibes']);
 const SIMPLE_TAB_SCREENS = new Set(['Chats', 'Vibes', 'CallLog', 'ChatMe']);   // in Simple all four are tabs, so the bar stays
+
+/** LoopVib places (ownNames): Talks, Moods, Calls and the New button. "Me" stays the picture on top. */
+export function OwnHushBar({ state, navigation }: { state: any; navigation: any }) {
+  const sky = useSkyline('hush'), word = useOwnWord(), left = useOwnLook().makeLeft === true, unread = useInboxUnread('hush'); const str = useStrings(); if (!sky) return null;
+  const at = (r: string) => (state?.routes?.some((x: any) => x.name === r) ? r : tabAlias(r)); const now = placeFor(OWN_HUSH, state?.routes?.[state?.index]?.name, at);
+  return <OwnBar sky={sky} left={left} make={{ label: str['app.components.OwnLook.new'] ?? 'New', onPress: () => navigation.navigate('NewChat') }}
+    items={OWN_HUSH.map(p => ({ key: p.id, label: word(p.id, p.plain), focused: p.id === now?.id, badge: p.id === 'talks' ? unread : 0, onPress: () => pressTab(state, navigation, at(p.route), () => navigation.navigate(at(p.route))) }))} />;
+}
 
 export function HushTabBar({ state, navigation, simple, rail }: { state: any; navigation: any; simple?: boolean; rail?: boolean }) {
   const HUSH_TABS = simple ? SIMPLE_HUSH_TABS : ALL_HUSH_TABS;   /* Simple LoopVib: Chats, Updates, Calls, Me */
