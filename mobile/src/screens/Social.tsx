@@ -666,7 +666,7 @@ export function Motion({ navigation }: any) {
                 ...(!REEL_MIN && !simple && online() && hushShown() ? [{ i: 'chat', n: 'Talk', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text }), l: 'Reel2Talk' }] : []),
                 ...(!REEL_MIN && !simple && online() && hushShown() && partyOn && (p as any).mediaKind === 'video' ? [{ i: 'users', n: 'Party', on: () => navigation.navigate('ShareToChat', { type: 'post', id: p.id, title: p.text, party: true }), l: 'Watch together' }] : [])].map((b: any) => (
                 <Pressable accessibilityRole="button" key={b.l} onPress={b.on} accessibilityLabel={b.l} style={{ alignItems: 'center', gap: S.xs }}>
-                  <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Icon name={b.i} size={short ? 22 : 26} color="#fff" />}</View></Ev>
+                  <Ev motionKey="glow.like_on_flick" kind="pop" when={b.l === 'React' && !!mine} trigger={mine}><View style={[s.railBtn, short && s.railBtnS]}>{b.moji ? <VibeMoji id={b.moji} size={short ? 26 : 30} /> : <Ev motionKey="glow.pause" kind="pop" when={b.i === 'play' || b.i === 'pause'} trigger={b.i}><Icon name={b.i} size={short ? 22 : 26} color="#fff" /></Ev>}</View></Ev>
                   {!short || /^\d/.test(b.n) ? <Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{b.n}</Text> : null}
                 </Pressable>))}
               {(p as any).mediaKind === 'video' ? <WatchSound style={[s.railBtn, short && s.railBtnS]} /> : null}

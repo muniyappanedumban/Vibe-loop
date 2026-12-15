@@ -338,7 +338,7 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         <Ev motionKey="hush.ringing_out" kind="pop" when={state === 'ringing'} trigger={state}><Text numberOfLines={1} style={{ color: '#fff', fontSize: seen ? 18 : 26, fontWeight: '700', ...(seen ? { textShadowColor: 'rgba(0,0,0,.6)', textShadowRadius: 4 } : null) }}>{who?.name ?? 'Friend'}</Text></Ev>
         <Mo motionKey="hush.r72_hush_calls_reconnecting_dots" trigger={state === 'reconnecting'}><Text style={{ color: state === 'reconnecting' ? '#FFD580' : 'rgba(255,255,255,.75)', fontWeight: '700' }} accessibilityLiveRegion="polite">{media === 'video' ? 'Face Call' : 'Voice Call'} · {label}</Text></Mo>
         {quality && state === 'connected' ? <Ev motionKey="hush.call_quality" kind="pop" trigger={quality}><Text accessibilityLiveRegion="polite" style={{ color: quality === 'good' ? '#CFE0FF' : quality === 'fair' ? '#FFD580' : '#FFB4B4', fontSize: 13, fontWeight: '700' }}>{quality === 'good' ? '▮▮▮ Good connection' : quality === 'fair' ? '▮▮▯ Fair connection' : '▮▯▯ Weak connection — video may freeze'}</Text></Ev> : null}
-        {notes.map(n => <Text key={n} style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' }}>{n}</Text>)}
+        {notes.map(n => <Ev key={n} motionKey="hush.call_hold" kind="shimmer" when={onHold}><Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden' }}>{n}</Text></Ev>)}
         {busyThere && (state === 'calling' || state === 'ringing') ? <WaitLine callId={callId.current} first={first} offer={noAnsOn} onChat={p => { end(); clearTimeout(closing.current); close(); navigation.navigate('ChatRoom', p); }} who={who} /> : null}
         {err ? <Text style={{ color: '#FFB4B4', fontWeight: '700', textAlign: 'center', paddingHorizontal: 30 }}>{err}</Text> : null}
         {state === 'incoming' && incoming?.shield ? <Text accessibilityLabel="RAJI Shield" style={{ color: incoming.shield.verdict === 'trusted' ? '#CFE0FF' : incoming.shield.verdict === 'caution' ? '#FFD6A5' : '#E8E8FF', fontSize: 13, fontWeight: '600', backgroundColor: 'rgba(255,255,255,.12)', paddingHorizontal: 12, paddingVertical: 5, borderRadius: 12, overflow: 'hidden', textAlign: 'center', marginTop: 6 }}>
@@ -352,12 +352,12 @@ function CallRoom({ navigation, route, mini = false, front = true, line, onMini,
         {live && xtra && hasControls(sndCfg, media === 'video') ? <Btn on={sndOpen} icon="tune" label={$t("app.components.SoundControls.title", "Sound")} onPress={() => setSndOpen(true)} /> : null}
         {live && xtra && (canHold || held) ? <Btn on={held} icon={held ? 'play' : 'pause'} label={held ? $t("app.chat.screens.Parity.resume", "Resume call") : $t("app.chat.screens.Parity.hold", "Hold call")} onPress={toggleHold} /> : null}
         {live && v2 && Platform.OS !== 'web' ? <Mo motionKey="hush.r72_hush_calls_speaker_toggle_wave" trigger={speaker}><Btn on={speaker} icon="speaker" label={speaker ? 'Use earpiece' : 'Use speaker'} onPress={toggleSpeaker} /></Mo> : null}
-        {live && media === 'video' ? <Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /> : null}
+        {live && media === 'video' ? <Ev motionKey="hush.voice_video_switch" kind="fan"><Btn on={camOff} icon={camOff ? 'eye' : 'video'} label={camOff ? 'Turn camera on' : 'Turn camera off'} onPress={toggleCam} /></Ev> : null}
         {live && xtra && media === 'audio' && upOn ? <Btn icon="video" label={$t("app.chat.screens.Parity.switch_to_video", "Switch to video")} onPress={upgrade} /> : null}
         {live && xtra && media === 'video' && fxList.length && !sharing ? <Btn on={fx !== 'none'} icon="spark" label={fxList.find(c => c.key === fx)?.name ?? 'Camera look'} onPress={cycleFx} /> : null}
         {live && xtra && media === 'video' && mayShare ? <Btn on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /> : null}
         {live && xtra && media === 'video' && Platform.OS !== 'web' ? <Ev motionKey="hush.camera_flip" kind="pop" trigger={flips}><Btn icon="switch" label={$t("app.chat.screens.Parity.switch_camera", "Switch camera")} onPress={() => { stream.current?.getVideoTracks().forEach((t: any) => t._switchCamera?.()); setFlips(n => n + 1); }} /></Ev> : null}
-        {live && addOn && !onHold ? <Btn icon="plus" label={$t('app.chat.CallPeople.add', 'Add a person')} onPress={() => setAdding(true)} /> : null}
+        {live && addOn && !onHold ? <Ev motionKey="hush.add_to_call" kind="fan"><Btn icon="plus" label={$t('app.chat.CallPeople.add', 'Add a person')} onPress={() => setAdding(true)} /></Ev> : null}
         {live && simpleBar ? <Btn on={more} icon="more" label={more ? $t('app.chat.screens.Parity.less', 'Fewer buttons') : $t('app.chat.screens.Parity.more', 'More')} onPress={() => setMore(v => !v)} /> : null}
         {state !== 'ended' ? <Cap word={state === 'incoming' ? $t('app.chat.CallHost.decline', 'Decline') : $t('app.chat.CallParts.c_end', 'End')}><Pressable accessibilityRole="button" onPress={() => end()} style={[cs.btn, { backgroundColor: '#E5484D' }]} accessibilityLabel={state === 'incoming' ? 'Decline' : 'End call'}><ChatIcon name="close" size={30} color="#fff" /></Pressable></Cap> : null}
       </View></Ev>
@@ -476,6 +476,7 @@ function LiveCameraScreen({ navigation, route }: any) {
       {gridOn && grid && !shot ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Mo motionKey="glow.r72_create_make_grid_toggle_lines" now trigger={gridN} style={StyleSheet.absoluteFill}>
         {['33.3%', '66.6%'].map(p => <React.Fragment key={p}><View style={{ position: 'absolute', left: p as any, top: 0, bottom: 0, width: 1, backgroundColor: 'rgba(255,255,255,0.5)' }} /><View style={{ position: 'absolute', top: p as any, left: 0, right: 0, height: 1, backgroundColor: 'rgba(255,255,255,0.5)' }} /></React.Fragment>)}</Mo></View> : null}
       <View style={StyleSheet.absoluteFill} pointerEvents="none"><LensOverlay lens={lens} />{shot ? <CanvasText stickers={onIt} /> : null}</View>
+      {shot ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><ShutterFlash key={shot} /></View> : null}
       <View style={{ position: 'absolute', top: 50, left: 16, right: 16, flexDirection: 'row', justifyContent: 'space-between' }}>
         <Pressable accessibilityRole="button" onPress={() => navigation.goBack()} accessibilityLabel={$t("app.chat.screens.Parity.close", "Close")} style={lc.round}><ChatIcon name="close" size={22} color="#fff" /></Pressable>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }}>{convId ? `${mc.labelHush.replace(/s$/, "")} to ${route?.params?.title ?? "chat"}` : 'Lensbox'}</Text>
@@ -514,6 +515,10 @@ function LiveCameraScreen({ navigation, route }: any) {
 export const LiveCamera = withVault('LiveCamera', LiveCameraScreen);
 const make_lc = () => StyleSheet.create({ field: { minWidth: 0, minHeight: 44, borderRadius: 12, paddingHorizontal: 12, color: '#fff', backgroundColor: 'rgba(0,0,0,.6)' }, round: { width: 44, height: 44, borderRadius: 22, backgroundColor: 'rgba(0,0,0,.35)', alignItems: 'center', justifyContent: 'center' }, lens: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1.5, borderColor: 'rgba(255,255,255,.5)' }, shutter: { width: 78, height: 78, borderRadius: 39, borderWidth: 6, borderColor: '#fff', backgroundColor: 'rgba(255,255,255,.25)' } });
 
+/** The picture is taken: the screen flashes white once (OFF, or Reduce Motion: nothing). */
+function ShutterFlash() { const on = useMotion('hush.capture'); const v = useRef(new Animated.Value(on ? 0.8 : 0)).current;
+  useEffect(() => { if (on) Animated.timing(v, { toValue: 0, duration: DUR.base, useNativeDriver: true }).start(); }, [on]);
+  return on ? <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#fff', opacity: v }]} /> : null; }
 /** Opens a snap once: the signed URL lives 60 s, then the server stops serving it. */
 function SnapViewScreen({ navigation, route }: any) {
   // Moments (#335): show for the sender's chosen time (1–60 s); say how many replays are left
@@ -533,7 +538,7 @@ function SnapViewScreen({ navigation, route }: any) {
         : <Image key={go} source={{ uri: full }} style={StyleSheet.absoluteFill} resizeMode="contain" onLoad={() => { setFailed(false); setReady(true); }} onError={() => { if (!ready) setFailed(true); }} />}
       {ready && look ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><LensOverlay lens={look.lens} /><CanvasText stickers={look.layers} /></View> : null}
       {failed ? <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, padding: 30 }}><Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.chat.screens.Parity.couldn_t_load_it_try_again_soon_the_link", "Couldn't load it. Try again soon: the link closes after about a minute.")}</Text><CBtn title={$t("app.chat.screens.Parity.try_again", "Try again")} onPress={() => { setFailed(false); setGo(x => x + 1); }} /></View> : null}
-      <Text style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */, color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text>
+      <Ev motionKey="hush.expiry" kind="pop" when={ready && left <= 5} trigger={left} style={{ position: 'absolute', top: 56, ...(kind === 'video' ? { left: 20 } : { right: 20 }) /* the speaker button is top right */ }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 18 }} accessibilityLabel={`${left} seconds left`}>{left}</Text></Ev>
       {mark && ready && me ? <ViewerMark name={me} /> : null}
       {typeof replaysLeft === 'number' ? <Text style={{ position: 'absolute', bottom: 40, alignSelf: 'center', color: 'rgba(255,255,255,.8)', fontSize: 13 }}>{replaysLeft ? `${replaysLeft} replay${replaysLeft === 1 ? '' : 's'} left` : 'No replays left'}</Text> : null}
     </Pressable></Animated.View>

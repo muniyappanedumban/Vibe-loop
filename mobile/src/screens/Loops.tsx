@@ -58,7 +58,7 @@ export function LoopsScreen({ navigation }: any) {
                 <Text style={[T.h3, { marginTop: 8 }]} numberOfLines={2}>{l.title}</Text>
                 <Text style={[T.small, { marginTop: 4 }]}>{l.template} · {l.members.length}/{l.sizeLimit} {$t("app.screens.Loops.members", "members ·")} {l.drafts.length > 1 ? 'A/B' : 'single'}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
-                  <View style={{ flex: 1 }}><Bar pct={(b.total / Math.max(1, l.members.length * l.drafts.length)) * 100} /></View>
+                  <View style={{ flex: 1 }}><Ev motionKey="glow.loop_progress" kind="slide"><Bar pct={(b.total / Math.max(1, l.members.length * l.drafts.length)) * 100} /></Ev></View>
                   <Text style={{ fontWeight: '700', fontSize: 12, color: C.ink }}>{b.total} {$t("app.screens.Loops.reactions", "reactions")}</Text>
                 </View>
               </View>
@@ -152,7 +152,7 @@ export function LoopDetail({ navigation, route }: any) {
               {(['share', 'forme', 'work', 'skip'] as VibeKind[]).map(k => (
                 <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                   <Vibe kind={k} size={22} />
-                  <View style={{ flex: 1 }}><Bar pct={b.total ? (b[k] / b.total) * 100 : 0} color={VIBE_META[k].color === '#6B6785' ? '#B9B5CC' : VIBE_META[k].color} bg="rgba(255,255,255,0.1)" h={6} /></View>
+                  <View style={{ flex: 1 }}><Ev motionKey="glow.experiment_result" kind="slide" trigger={b[k]}><Bar pct={b.total ? (b[k] / b.total) * 100 : 0} color={VIBE_META[k].color === '#6B6785' ? '#B9B5CC' : VIBE_META[k].color} bg="rgba(255,255,255,0.1)" h={6} /></Ev></View>
                   <Text style={{ color: '#fff', fontWeight: '700', width: 18, textAlign: 'right' }}>{b[k]}</Text>
                 </View>
               ))}
