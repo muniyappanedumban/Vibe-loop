@@ -19,7 +19,7 @@ KINDS = ("impression", "click", "view")
 
 def counting(db: Session) -> bool:
     from .realtime import feature
-    return feature(db, None, "adsDayReports") is True or feature(db, None, "adGroups") is True
+    return feature(db, None, "adsDayReports") is True or feature(db, None, "adGroups") is True or feature(db, None, "adsVersions") is True
 
 def _add(v: dict, crid: str, kind: str, cost: int, mark: str) -> dict:
     v = {k: dict(x) for k, x in v.items()}; row = v.setdefault(crid, {}); row["cost"] = row.get("cost", 0) + cost

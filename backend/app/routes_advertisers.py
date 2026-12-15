@@ -37,6 +37,8 @@ router = APIRouter()
 router.include_router(ZN.router)
 from . import shop_ads as SHOP  # noqa: E402  small-shop ads (owner 14 Dec): easy ad, hold, run again
 router.include_router(SHOP.router)      # before /business/campaigns/{cid}/{action}
+from . import ad_tools as TOOLS  # noqa: E402  festival plans, reach estimate, two versions (owner 16 Dec)
+router.include_router(TOOLS.router)
 from . import ad_people as PPL  # noqa: E402  small-shop ads: age, gender, device, language, small areas
 router.include_router(PPL.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}

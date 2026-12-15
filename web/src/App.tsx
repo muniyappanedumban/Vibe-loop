@@ -13,6 +13,7 @@ import { Company, CompanyRequest } from './company';
 import { companyOn, requestOn, type Me as CompanyMe } from './companyModel';
 import { plannerOn } from './planModel';
 import { useRoute } from './router';
+import { FestivalPlanner, OfferMaker } from './adTools';
 import { mayOpen } from './roleMenu';
 import { Learn } from './learn';
 import { SiteBanner, SiteFooter, SiteMenu, useSiteLook } from './siteLook';
@@ -99,6 +100,8 @@ function Workspace() {
     else if (seg[0] === 'analytics') body = <Analytics />;
     else if (seg[0] === 'installs' && pageOn(f, 'adworks.installs')) body = <Installs />;
     else if (seg[0] === 'team' && pageOn(f, 'adworks.team')) body = <OrgPage />;
+    else if (seg[0] === 'offer') body = <OfferMaker />;      // owner 16 Dec: their own switches (adsOffer, adsFestival)
+    else if (seg[0] === 'festivals') body = <FestivalPlanner />;
     else if (seg[0] === 'easy') body = <EasyAd adv={adv} />;      // small-shop ads: its own switch (adsEasy)
     else if (seg[0] === 'campaigns' && seg[1] === 'new') body = <CampaignWizard adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'edit') body = <CampaignEdit id={seg[1]} adv={adv} />;

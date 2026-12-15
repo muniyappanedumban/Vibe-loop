@@ -17,6 +17,8 @@ const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><T
 export function PlayerSettings({ navigation }: any) {
   const c = usePlayerCfg(); const p = usePlaying(s => s.prefs); const title = $t(K + 'title', 'Player'); if (!c) return <Off title={title} />;
   const rows: [keyof Prefs, boolean, string, string?][] = [
+    ['clean', !!c.clean, $t(K + 'clean', 'Hide the buttons while a video plays'), $t(K + 'clean_note', 'In Videos they go after a moment. Touch the screen to see them again.')],
+    ['tapPause', !!c.tapPause, $t(K + 'tap_pause', 'Double tap to pause and play'), $t(K + 'tap_pause_note', 'Off: a double tap gives a heart, as before.')],
     ['background', c.background, $t(K + 'background', 'Keep playing in the background'), $t(K + 'background_note', 'With the phone locked, or another app open.')],
     ['window', c.window, $t(K + 'window', 'Small window over other apps')],
     ['calls', c.calls, $t(K + 'calls', 'Play during LoopVib calls'), $t(K + 'calls_note', 'Use headphones, or the other person may hear it through your microphone.')],

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { circleProblem, withWho, SWITCHES, bpsOf, percentOf, priceWords, slotMinutes, slotsProblem, type Slot } from '../src/shopAds.ts';
+import { festProblem, festWhere, circleProblem, withWho, SWITCHES, bpsOf, percentOf, priceWords, slotMinutes, slotsProblem, type Slot } from '../src/shopAds.ts';
 
 const slot = (p: Partial<Slot> = {}): Slot => ({ id: 'evening', name: 'Evening', from: '17:00', to: '21:00', on: true, bps: 12000, ...p });
-test('fourteen switches, each with a plain line that is also in the server list', () => {
-  assert.equal(SWITCHES.length, 14); assert.equal(new Set(SWITCHES.map(s => s[0])).size, 14);
+test('eighteen switches, each with a plain line that is also in the server list', () => {
+  assert.equal(SWITCHES.length, 18); assert.equal(new Set(SWITCHES.map(s => s[0])).size, 18);
   const lines = JSON.parse(fs.readFileSync(new URL('../../backend/app/data/switch_lines.json', import.meta.url), 'utf8'));
   for (const [k, , line] of SWITCHES) { assert.equal(lines[k]?.line, line, k); assert.ok(!/\b(flag|endpoint|bps|cpm)\b/i.test(line), k); }
 });
@@ -40,4 +40,9 @@ test('another price on some days is typed as "sat 150, sun 150"', async () => {
 test('the circle has two sizes in order, and no tick means every business', () => {
   assert.equal(circleProblem('1', '100'), null); assert.match(circleProblem('0.2', '5')!, /0\.5/); assert.match(circleProblem('9', '5')!, /bigger/); assert.match(circleProblem('', '5')!, /numbers/); assert.match(circleProblem('1', '900')!, /500/);
   const a = withWho({}, 'event', 'verified'); assert.deepEqual(a, { event: ['verified'] }); assert.deepEqual(withWho(a, 'event', 'verified'), {});
+});
+test('a festival date needs a real coming date, a name and where it was checked', () => {
+  const f = { date: '2027-01-15', name: 'Pongal', source: 'State holiday order' }; assert.equal(festProblem(f, '2026-12-16'), null);
+  assert.match(festProblem({ ...f, date: '2026-12-01' }, '2026-12-16')!, /from today/); assert.match(festProblem({ ...f, name: ' ' }, '2026-12-16')!, /name/); assert.match(festProblem({ ...f, source: '' }, '2026-12-16')!, /where/i);
+  assert.equal(festWhere([], x => x), 'All of India'); assert.equal(festWhere(['TN'], () => 'Tamil Nadu'), 'Tamil Nadu');
 });

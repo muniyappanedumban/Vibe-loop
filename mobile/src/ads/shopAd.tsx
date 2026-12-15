@@ -12,6 +12,8 @@ import { moduleCall, online, useSession } from '../lib/api';
 import { LANG_NAMES, t as $t, useConfig } from '../lib/config';
 import { useMediaTray } from '../lib/media';
 import { rupees } from '../lib/billPreview';
+import { reachBody } from '../lib/adTools';
+import { ReachCard } from './bizTools';
 import { AD_LANGS, AGES, WEEK, clockText, mayNarrow, whoProblem, type Who, easyBody, easyProblem, firstKm, heldDays, holdDays, kmChoices, mayHold, mayRunAgain, fromRaji, type RajiFill, pins, whenText, type AdOptions, type AdState, type Easy } from '../lib/shopAd';
 
 const call = moduleCall('ads'); const K = 'app.ads.shopAd.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
@@ -19,7 +21,7 @@ const idOf = encodeURIComponent;
 
 /** What the admin opened for shops. undefined: still asking; null: nothing (off, or an older server), so today's screens stay as they are. */
 export function useAdOptions(): AdOptions | null | undefined {
-  const uid = useSession(s => s.activeId), any = useConfig(s => { const f = s.cfg.features as any; return ['adsEasy', 'adsHold', 'adsSlots', 'adsAge', 'adsGender', 'adsDevice', 'adsReadLang', 'adsSmallZones', 'adsDayReports', 'adsFormatPage', 'adGroups'].some(k => f?.[k] === true); });
+  const uid = useSession(s => s.activeId), any = useConfig(s => { const f = s.cfg.features as any; return ['adsEasy', 'adsHold', 'adsSlots', 'adsAge', 'adsGender', 'adsDevice', 'adsReadLang', 'adsSmallZones', 'adsDayReports', 'adsFormatPage', 'adGroups', 'adsFestival', 'adsOffer', 'adsReach', 'adsVersions'].some(k => f?.[k] === true); });
   const [o, setO] = useState<AdOptions | null | undefined>(undefined);
   useEffect(() => { if (!any || !uid || !online()) return setO(null); let live = true; setO(undefined); call<AdOptions>('GET', '/business/ads/options').then(r => { if (live) setO(r?.on ? r : null); }, () => { if (live) setO(null); }); return () => { live = false; }; }, [any, uid]);
   return o;
@@ -28,23 +30,23 @@ export function useAdOptions(): AdOptions | null | undefined {
 type Quote = { rate?: { cpm: number } | null; estImpressions?: { min: number; max: number }; lines?: { label: string; amount: number | null }[]; problems?: string[]; slots?: { id: string; name: string; cpm: number | null }[] };
 const STEPS = () => [$t(K + 's_what', 'What'), $t(K + 's_where', 'Where'), $t(K + 's_much', 'How much'), $t(K + 's_check', 'Check')];
 
-export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any; full: () => void }) {
+export function EasyAd({ o, navigation, full, start }: { o: AdOptions; navigation: any; full: () => void; /** from the offer maker or the festival planner: the line and a photo already uploaded */ start?: { line?: string; photo?: string } }) {
   const { toast, show } = useToast(); const tray = useMediaTray(1); const [step, setStep] = useState(0), [busy, setBusy] = useState(false), [pick, setPick] = useState(false), [tried, setTried] = useState(false), [refused, setRefused] = useState('');
   const [biz, setBiz] = useState<'ok' | 'none' | string | null>(null); const [bg, setBg] = useState<any>(null); const [brands, setBrands] = useState<{ id: string; name: string }[] | null>(null);
-  const [e, setE] = useState<Easy>({ line: '', url: '', brandId: null, needsBrand: false, hasPhoto: false, at: null, km: firstKm(o.radius), byPins: !o.radius.enabled, pins: '', budget: String(o.minBudget / 100), days: '5', slots: [] }); const set = (x: Partial<Easy>) => { setE(v => ({ ...v, ...x })); setTried(false); setRefused(''); };
+  const [e, setE] = useState<Easy>({ line: start?.line ?? '', url: '', brandId: null, needsBrand: false, hasPhoto: false, at: null, km: firstKm(o.radius), byPins: !o.radius.enabled, pins: '', budget: String(o.minBudget / 100), days: '5', slots: [] }); const set = (x: Partial<Easy>) => { setE(v => ({ ...v, ...x })); setTried(false); setRefused(''); };
   const circle = useCircle();
   const [saved, setSaved] = useState<{ id: string; key: string; quote: Quote } | null>(null); const up = useRef<{ item: string; url: string } | null>(null);
   const loadBiz = () => { setBiz(null); call<any>('GET', '/business/account').then(a => { setBg(a?.policy?.radius?.map ?? null); setBiz('ok');
     if (a?.needsBrand) { set({ needsBrand: true }); call<any[]>('GET', '/business/brands').then(l => setBrands(l.filter(b => b.status === 'active')), () => setBrands([])); } }, x => setBiz(x?.status === 404 ? 'none' : String(x?.message ?? ''))); };
   useEffect(loadBiz, []);
-  const no = easyProblem(step, { ...e, hasPhoto: tray.items.length > 0 }, o), slotsOn = o.on.slots === true && o.slots.length > 0, picked = o.slots.filter(s => e.slots.includes(s.id));
+  const no = easyProblem(step, { ...e, hasPhoto: tray.items.length > 0 || !!start?.photo }, o), slotsOn = o.on.slots === true && o.slots.length > 0, picked = o.slots.filter(s => e.slots.includes(s.id));
   const when = !slotsOn || !picked.length || picked.length === o.slots.length ? $t(K + 'all_day', 'All day') : picked.map(s => s.name).join(', ');
   /** The draft is saved once; going back and changing something makes a new one and takes the old one away, so one ad is never there twice. */
   const check = async () => {
     if (busy || tray.isLocked()) return; setBusy(true); const release = tray.hold();
     try {
       const item = tray.items[0]; if (item && up.current?.item !== item.id) up.current = { item: item.id, url: (await tray.uploadAll())[0] };
-      const body = easyBody(e, o, item ? up.current!.url : undefined), key = JSON.stringify(body);
+      const body = easyBody(e, o, item ? up.current!.url : start?.photo), key = JSON.stringify(body);
       if (saved?.key !== key) {
         const r = await call<{ campaign: { id: string }; quote: Quote }>('POST', '/business/ads/easy', body); const old = saved; setSaved({ id: r.campaign.id, key, quote: r.quote });
         if (old) call('DELETE', `/business/campaigns/${idOf(old.id)}`).catch(() => {});      // a draft only; if it stays, it is in the list and can be deleted there
@@ -61,6 +63,7 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
     <Header title={$t(K + 'easy', 'Easy ad')} sub={$t(K + 'step', 'Step {n} of 4: {name}').replace('{n}', String(step + 1)).replace('{name}', names[step])} onBack={step ? () => { setStep(step - 1); setTried(false); } : undefined} />
     <View accessible={false} style={{ flexDirection: 'row', gap: 4, marginBottom: S.md }}>{names.map((_, i) => <View key={i} style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: i <= step ? C.violet : C.line }} />)}</View>
     {step === 0 ? <>
+      {start?.photo && !tray.items.length ? <Card style={{ marginBottom: S.md }}><Text style={T.body}>{$t(K + 'offer_photo', 'The photo of your offer is used. Add another below to change it.')}</Text></Card> : null}
       {o.on.raji ? <AskRaji onFill={f => setE(v => fromRaji(v, f))} /> : null}
       <Card><Text style={T.h3}>{$t(K + 'photo', 'Your photo')}</Text><Text style={[T.small, { marginBottom: S.sm }]}>{$t(K + 'photo_sub', 'A clear photo of what you sell. You can leave it out.')}</Text><MediaTray tray={tray} allow="images" magic="ads" onError={m => show(m, 'err')} editable={false} /></Card>
       <Card style={{ marginTop: S.md }}><Field label={$t(K + 'line', 'One line')} value={e.line} onChangeText={line => set({ line })} maxLength={80} placeholder={$t(K + 'line_eg', 'Hot tea and bajji, ₹25')} /><Text style={T.small}>{$t(K + 'line_sub', 'Write it as you would say it.')}</Text>
@@ -78,6 +81,7 @@ export function EasyAd({ o, navigation, full }: { o: AdOptions; navigation: any;
       <Card><Field label={$t(K + 'budget', 'Budget in all (₹)')} value={e.budget} onChangeText={x => set({ budget: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={6} />
         <Field label={$t(K + 'days', 'Days')} value={e.days} onChangeText={x => set({ days: x.replace(/\D/g, '') })} keyboardType="number-pad" maxLength={2} />
         <View style={[wrap, { marginTop: 0 }]}>{[3, 5, 7, 14, 30].map(n => <Chip key={n} label={$t(K + 'n_days', '{n} days').replace('{n}', String(n))} active={e.days === String(n)} onPress={() => set({ days: String(n) })} />)}</View></Card>
+      <ReachCard body={reachBody(Number(e.budget) * 100, Number(e.days), e.byPins ? { zone: { pins: pins(e.pins, o.maxPins).list } } : e.at ? { radius: { lat: e.at.lat, lng: e.at.lng, km: e.km, label: e.at.label.slice(0, 80) } } : {})} />
       {slotsOn ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'when', 'When (optional)')}</Text><Text style={T.small}>{$t(K + 'when_sub', 'Nothing chosen: all day.')}</Text>
         <View style={wrap}>{o.slots.map(s => <Chip key={s.id} label={s.name} active={e.slots.includes(s.id)} onPress={() => set({ slots: e.slots.includes(s.id) ? e.slots.filter(x => x !== s.id) : [...e.slots, s.id] })} />)}</View>
         {o.slots.map(s => <Text key={s.id} style={[T.small, { marginTop: 4 }]}>{`${s.name}: ${clockText(s.from)} ${$t(K + 'to', 'to')} ${clockText(s.to)}${s.cpm ? ` · ${$t(K + 'per_1000', '{p} for 1,000 showings').replace('{p}', rupees(s.cpm))}` : ''}`}</Text>)}</Card> : null}</>

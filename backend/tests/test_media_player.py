@@ -21,9 +21,14 @@ def test_off_by_default_and_parts_wait_for_their_main_switch(client, riya, monke
     switch(monkeypatch, "playerEverywhere"); p = mine(client, riya)
     assert p["background"] is True and p["calls"] is True and p["window"] is False and p["limits"] == STD
 
+def test_videos_clean_picture_needs_the_player(client, riya, monkeypatch):
+    switch(monkeypatch, "videosClean", "videosTapPause"); assert mine(client, riya) is None
+    switch(monkeypatch, MP.MAIN, "playerEverywhere"); p = mine(client, riya); assert p["clean"] is True and p["tapPause"] is True and p["limits"]["hideSec"] == 2
+
 def test_the_limits_are_checked_and_recorded(client, admin, riya):
     assert client.get("/admin/player/limits", headers=riya).status_code == 403 and put(client, riya, STD).status_code == 403
-    new = {"maxHeight": 720, "resumeDays": 30}
+    new = {"maxHeight": 720, "resumeDays": 30, "hideSec": 3}
+    assert put(client, admin, {**STD, "hideSec": 0}).status_code == 422 and put(client, admin, {**STD, "hideSec": 11}).status_code == 422
     assert put(client, admin, {**STD, "maxHeight": 999}).status_code == 422 and put(client, admin, new, reason="x").status_code == 422
     assert put(client, admin, new).status_code == 200 and "maxHeight: 1080 → 720" in client.get("/admin/audit", headers=admin).text
     assert put(client, admin, STD).status_code == 409 and put(client, admin, STD, was=new).status_code == 200
@@ -39,6 +44,7 @@ def test_raji_offers_only_with_every_switch(client, riya, monkeypatch):
     switch(monkeypatch, "playerRaji")
     assert ask("more bass")["player"] == {"tone": "bass"} and ask("stop after 30 minutes")["player"] == {"stopIn": 30}
     assert [ask(t)["player"]["do"] for t in ("open player settings", "show the equalizer", "download this video", "mute the video", "unmute my movie", "make the picture brighter")] == ["settings", "sound", "save", "mute", "unmute", "brighter"]
+    assert all(ask(t)["player"] == {"do": "settings"} for t in ("hide the buttons on videos", "keep the buttons while a video"))
     assert ask("carry on my movie")["player"] == {"do": "resume"} and ask("what is a movie") is None and ask("more bass " * 20) is None
 
 def test_party_by_plan_is_off_and_a_plan_key():

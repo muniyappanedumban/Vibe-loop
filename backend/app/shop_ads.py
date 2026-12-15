@@ -24,10 +24,11 @@ IST = 19_800_000
 MOST_ADDED = 90      # days a campaign's end can move in all
 NS = "ad_shop"       # KV ad_shop/<campaign>, written by the server only: {easy, days: what its owner chose on the easy form, end: the end date before any hold moved it}
 SWITCHES = {"easy": "adsEasy", "hold": "adsHold", "slots": "adsSlots", "slotPrices": "adsSlotPrices", "age": "adsAge", "gender": "adsGender",
-            "device": "adsDevice", "readLang": "adsReadLang", "smallZones": "adsSmallZones", "raji": "adsRajiFill", "circle": "adsCircle", "parts": "adsDayReports", "formatPage": "adsFormatPage", "groups": "adGroups"}
-DEFAULTS = {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000, "looksFor": {}}
+            "device": "adsDevice", "readLang": "adsReadLang", "smallZones": "adsSmallZones", "raji": "adsRajiFill", "circle": "adsCircle", "parts": "adsDayReports", "formatPage": "adsFormatPage", "groups": "adGroups",
+            "festival": "adsFestival", "offer": "adsOffer", "reach": "adsReach", "versions": "adsVersions"}      # owner 16 Dec: ad_tools.py
+DEFAULTS = {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000, "looksFor": {}, "versionViews": 1000, "versionDays": 14}
 WHO_LOOKS = ("professional", "organisation", "verified")      # who may use a way an ad looks; none named for it = every business
-RANGES = {"minSlotMinutes": (15, 720), "holdsPerDay": (1, 50), "minPeople": (1000, 100_000)}
+RANGES = {"minSlotMinutes": (15, 720), "holdsPerDay": (1, 50), "minPeople": (1000, 100_000), "versionViews": (200, 100_000), "versionDays": (2, 30)}
 NO_AGE_GENDER = ("jobs", "property", "loans", "finance_risky")
 
 
