@@ -100,7 +100,7 @@ function HistoryTab({ show }: P) {
       <Btn small title={$t('app.screens.RjiPanel.save', 'Save')} disabled={!ren.title.trim()} onPress={() => edit({ id: ren.id } as Conv, { title: ren.title.trim() })} /></Card> : null}</View>;
   if (!items || err) return <View>{top}<LoadState loading={!items && !err} err={err} onRetry={load} /></View>;
   if (items.length === 0) return <View>{top}<LoadState empty={q.trim() ? $t('app.screens.RjiPanel.conv_none', 'Nothing matches that.') : $t('app.screens.RjiPanel.history_empty', 'No conversations yet.')} /></View>;
-  return <View>{top}<Card>{items.map(c => <Row key={c.id} title={(c.pinned ? '📌 ' : '') + (c.title || $t('app.screens.RjiPanel.untitled', 'Conversation'))} sub={`${when(c.at)} · ${c.messages}`}
+  return <View>{top}<Card>{items.map(c => <Row key={c.id} title={(c.pinned ? $t('app.screens.RjiPanel.pinned', 'Pinned') + ' · ' : '') + (c.title || $t('app.screens.RjiPanel.untitled', 'Conversation'))} sub={`${when(c.at)} · ${c.messages}`}
     right={<View style={{ flexDirection: 'row', gap: 4 }}>
       <Btn small kind="ghost" title={c.pinned ? $t('app.screens.RjiPanel.unpin', 'Unpin') : $t('app.screens.RjiPanel.pin', 'Pin')} onPress={() => edit(c, { pinned: !c.pinned })} />
       <Btn small kind="ghost" title={$t('app.screens.RjiPanel.conv_rename', 'Rename')} onPress={() => setRen({ id: c.id, title: c.title })} />

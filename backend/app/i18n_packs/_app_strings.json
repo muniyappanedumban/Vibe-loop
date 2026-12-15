@@ -34,6 +34,7 @@
   "app.screens.RjiPanel.conv_rename": "Rename",
   "app.screens.RjiPanel.save": "Save",
   "app.screens.RjiPanel.conv_none": "Nothing matches that.",
+  "app.screens.RjiPanel.pinned": "Pinned",
   "app.screens.RjiPanel.pin": "Pin",
   "app.screens.RjiPanel.unpin": "Unpin",
   "app.screens.RjiPanel.archive": "Archive",
