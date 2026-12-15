@@ -1786,7 +1786,7 @@
 },
 "rjiVoice247": {
 "name": "RAJI voice, all day",
-"line": "People can let RAJI listen for 'Hello RAJI' even with the screen off, with a listening sign always shown; each person turns it on themselves."
+"line": "RAJI can listen for 'Hello RAJI' with the screen off, with a listening sign shown; each person turns it on."
 },
 "rjiWakeWord": {
 "name": "Hello RAJI",
