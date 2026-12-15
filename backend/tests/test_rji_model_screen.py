@@ -53,11 +53,11 @@ def test_phone_model_is_off_until_the_admin_enters_a_file_and_turns_it_on(client
     assert client.get("/rji/model/phone", headers=riya).status_code == 404                                    # off by default
     assert client.put("/admin/rji/models", headers=admin, json={"phoneOn": True}).status_code == 409          # no file yet
     assert client.put("/admin/rji/models", headers=admin, json={"phoneModelUrl": "http://x/m.gguf"}).status_code == 422      # https and .gguf only
-    assert client.put("/admin/rji/models", headers=admin, json={"phoneModelMd5": "nothex"}).status_code == 422
-    r = client.put("/admin/rji/models", headers=admin, json={"phoneOn": True, "phoneModelName": "Qwen 2.5 1.5B", "phoneModelUrl": "https://models.example/qwen.gguf", "phoneModelMb": 1000, "phoneModelMd5": "0" * 32})
+    assert client.put("/admin/rji/models", headers=admin, json={"phoneModelSha256": "nothex"}).status_code == 422
+    r = client.put("/admin/rji/models", headers=admin, json={"phoneOn": True, "phoneModelName": "Qwen 2.5 1.5B", "phoneModelUrl": "https://models.example/qwen.gguf", "phoneModelMb": 1000, "phoneModelSha256": "0" * 64})
     assert r.status_code == 200, r.text
     j = client.get("/rji/model/phone", headers=riya).json()
-    assert j["url"].endswith(".gguf") and j["md5"] == "0" * 32 and j["sizeMb"] == 1000 and j["wifiOnly"] is True and "never leaves the phone" in j["note"]
+    assert j["url"].endswith(".gguf") and j["sha256"] == "0" * 64 and j["sizeMb"] == 1000 and j["wifiOnly"] is True and "never leaves the phone" in j["note"]
     client.put("/rji/settings", headers=riya, json={"switches": {"chat": False}})
     assert client.get("/rji/model/phone", headers=riya).status_code == 403                                    # the person's own switch wins
     client.put("/admin/rji/models", headers=admin, json={"phoneOn": False}); client.put("/rji/settings", headers=riya, json={"switches": {"chat": True}})
@@ -76,7 +76,7 @@ def test_reply_language_is_decided_in_code_and_sent_to_the_model(monkeypatch):
     class Resp:
         status_code = 200
         def json(self): return {"message": {"content": "ok"}}
-    monkeypatch.setattr(httpx, "post", lambda url, json, timeout: (sent.update(json) or Resp()))
+    monkeypatch.setattr(httpx, "post", lambda url, json, timeout, **kw: (sent.update(json) or Resp()))
     cfg = {**R.DEFAULTS, "serverOn": True, "serverModel": "stub"}
     assert R.server_reply(cfg, [{"from": "user", "text": "hello"}, {"from": "rji", "text": "नमस्ते"}, {"from": "user", "text": "నా ఆర్డర్ ఎక్కడ ఉంది?"}]) == "ok"
     assert sent["messages"][0]["content"].endswith("Reply only in Telugu, in its own script.")          # the person's LAST message decides, not RAJI's
@@ -105,7 +105,7 @@ def test_replies_are_checked_in_code_retried_once_then_dropped(monkeypatch):
         status_code = 200
         def __init__(self, t): self.t = t
         def json(self): return {"message": {"content": self.t}}
-    def post(url, json, timeout): calls.append(json); return Resp(answers.pop(0))
+    def post(url, json, timeout, **kw): calls.append(json); return Resp(answers.pop(0))
     monkeypatch.setattr(httpx, "post", post)
     cfg = {**R.DEFAULTS, "serverOn": True, "serverModel": "big", "modelByLang": {"hi-Latn": "small", "ta": "gone"}, "disabledModels": ["gone"]}
     answers[:] = ["Look in the Orders section.", "Please look in the app."]
