@@ -1049,6 +1049,8 @@ def report(b: dict, u: M.User = Depends(write_limit("report")), db: Session = De
     from .review_account import report_ok; report_ok(db, u, "report", target)
     ticket = general_ticket(db, u, str(b.get("reason", ""))[:120]) if target == GENERAL else None
     r = M.Report(reporter_id=u.id, target=target, reason=str(b.get("reason", ""))[:120]); db.add(r)
+    from .ad_view_rules import AD_REPORT_CODES
+    if target.startswith("ad:") and b.get("code") in AD_REPORT_CODES: r.reason_code = b["code"]      # owner 15 Dec: the nine ad report reasons
     audit(db, u.handle, "report.create", f"{r.target} · {r.reason}"); db.flush()
     from .user_app import setting as ua_setting
     from .report_desk import hidden_by_reports, kept_at, kept_lately
@@ -1704,6 +1706,7 @@ from . import loopvib_business; app.include_router(loopvib_business.router)   # 
 from . import business_more as _business_more; app.include_router(_business_more.router)  # LoopVib Business step 4: numbers, reviews, customers (OFF)
 from . import shop_vehicles as _shop_vehicles; app.include_router(_shop_vehicles.router)  # rental shops add their own vehicles (OFF)
 from . import biz_api as _biz_api; app.include_router(_biz_api.router)  # Business Messaging API: keys we give to businesses (bizApi, OFF)
+from . import ad_view_rules as _ad_view_rules; app.include_router(_ad_view_rules.router)  # how often a person sees an ad + staff counts (adViewRules, OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)
 from . import creator_cards; app.include_router(creator_cards.router)  # L1538 Collab Map + Creator Trust Card, read-only (features.collabMap / creatorTrustCard OFF; vibeloop6)

@@ -10996,5 +10996,15 @@
   "app.bizApi.loading": "Loading…",
   "app.bizApi.all": "Businesses can message me",
   "app.bizApi.all_why": "Only the ones below, and only after you allowed them or wrote first. Off: none of them can.",
-  "app.bizApi.none": "No business has asked yet."
+  "app.bizApi.none": "No business has asked yet.",
+  "app.components.Sponsored.report_misleading": "Misleading",
+  "app.components.Sponsored.report_scam": "Scam or suspicious link",
+  "app.components.Sponsored.report_unsuitable": "Not suitable",
+  "app.components.Sponsored.report_harmful": "Harmful",
+  "app.components.Sponsored.report_impersonation": "Pretends to be someone else",
+  "app.components.Sponsored.report_fake_offer": "Fake offer",
+  "app.components.Sponsored.report_wrong_info": "Wrong product details",
+  "app.components.Sponsored.report_privacy": "Privacy worry",
+  "app.components.Sponsored.report_other": "Something else",
+  "app.components.Sponsored.close_ad": "Close for now"
 }

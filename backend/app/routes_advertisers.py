@@ -789,7 +789,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
 class EventIn(BaseModel):
-    type: Literal["impression", "click", "view", "complete", "skip"]  # complete = video watched to the end (#179); skip = the viewer skipped it (EM-16-014); neither is charged
+    type: Literal["impression", "click", "view", "complete", "skip", "close"]  # complete = video watched to the end (#179); skip = the viewer skipped it (EM-16-014); neither is charged
     session: str = Field(default="", max_length=40)
     token: str = Field(default="", max_length=400)  # sealed delivery token from /ads/slot (carries the cleared auction price)
 
@@ -817,7 +817,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         if not has_imp(): CR.record_invalid(db, cid, u.id, "no_impression", now); return {"counted": False, "reason": "no impression"}
         if b.type == "complete" and not db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "view")):
             CR.record_invalid(db, cid, u.id, "no_view", now); return {"counted": False, "reason": "no view"}
-        key = f"{ {'complete': 'o', 'skip': 'k'}.get(b.type, b.type[0])}:{cid}:{u.id}:{day(now)}"  # skip ≠ 's' (store visits use s:)
+        key = f"{ {'complete': 'o', 'skip': 'k', 'close': 'z'}.get(b.type, b.type[0])}:{cid}:{u.id}:{day(now)}"  # skip ≠ 's' (store visits use s:)
     if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): db.rollback(); CR.record_invalid(db, cid, u.id, "duplicate", now); return {"counted": False, "reason": "duplicate"}
     bid = AU.bid_of(db, c)
     billing = tok["t"]

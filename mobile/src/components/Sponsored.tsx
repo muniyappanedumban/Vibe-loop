@@ -38,6 +38,8 @@ import { MomentArt } from './MomentArt';
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
 export type Place = 'feed' | 'explore' | 'search' | 'settings' | 'flicks' | 'blinks' | HushPlace;
 const isHush = (p: Place) => p.startsWith('hush_');
+/** The nine reasons (server: ad_view_rules.AD_REPORT_CODES). */
+export const AD_REPORT_REASONS: [string, string][] = [['misleading', 'Misleading'], ['scam', 'Scam or suspicious link'], ['unsuitable', 'Not suitable'], ['harmful', 'Harmful'], ['impersonation', 'Pretends to be someone else'], ['fake_offer', 'Fake offer'], ['wrong_info', 'Wrong product details'], ['privacy', 'Privacy worry'], ['other', 'Something else']];
 type Ad = { campaignId?: string; id?: string; label: string; sponsor: string; title?: string; body?: string; cta?: string; url?: string; mediaUrl?: string; token?: string; type?: string; learnRoute?: { id: string; name: string } | null; /** plain sentences for this viewer, from the server */ why?: string[] };
 /** The kind of device, for ads made for one kind (contract v1 §5). A size, nothing that names the phone. */
 const adForm = () => { const { width, height } = Dimensions.get('window'); return Platform.OS === 'web' && width >= 1024 ? 'computer' : Math.min(width, height) >= 600 ? 'tablet' : 'mobile'; };
@@ -129,7 +131,10 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
   const fg = dark ? '#fff' : K.ink; const soft = dark ? 'rgba(255,255,255,.8)' : K.inkSoft;
   const showWhy = () => { setOpen('why'); call<any>('GET', '/me/ad-preferences').then(p => setWhy(ad.why?.length ? `${ad.why.map(w => w.replace(/\.?$/, '.')).join(' ')} Paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}` : `${p.personalized ? 'Matched to the interests you picked.' : 'Not personalised — shown because of where it appears.'} It's a ${place === 'feed' ? 'feed' : place} placement paid for by ${ad.sponsor || 'an advertiser'}. ${p.explain}`)).catch(() => setWhy(`Paid for by ${ad.sponsor || 'an advertiser'}. Sponsored posts never use your messages or anything private.`)); };
   const hide = async () => { const h = await loadHidden(); h.add(ad.campaignId ?? ad.id ?? ''); AsyncStorage.setItem(HIDDEN_KEY, JSON.stringify([...h].slice(-500))).catch(() => {}); if (ad.campaignId) call('POST', `/ads/${ad.campaignId}/hide`).catch(() => {}); onHide(); };
-  const report = () => { setNo(null); sendReport(call, `ad:${ad.campaignId ?? ad.id}`, 'Reported from a sponsored post', setReported, setNo); };
+  const [pick, setPick] = useState(false);   // owner 15 Dec: pick one of nine reasons; staff see it in the moderation desk
+  const report = (code: string, words: string) => { setNo(null); setPick(false); sendReport(call, `ad:${ad.campaignId ?? ad.id}`, `Ad report: ${words}`, setReported, setNo, code); };
+  const close = () => { if (ad.campaignId && (ad as any).token) call('POST', `/ads/campaigns/${ad.campaignId}/event`, { type: 'close', token: (ad as any).token }).catch(() => {}); setOpen(null); onHide(); };   // not a click, not "not interested"
+  const reasons = (ink: string) => pick && reported === 'idle' ? AD_REPORT_REASONS.map(([k, w]) => <Pressable key={k} onPress={() => report(k, w)} style={[st.row, { paddingLeft: 40 }]} accessibilityRole="button"><Text style={[st.rowT, { color: ink }]}>{$t(`app.components.Sponsored.report_${k}`, w)}</Text></Pressable>) : null;
   const trigger = <Pressable onPress={() => setOpen((o: any) => (o ? null : 'menu'))} hitSlop={10} accessibilityRole="button" accessibilityLabel={$t("app.components.Sponsored.ad_options", "Ad options")}><Icon name="more" size={20} color={soft} /></Pressable>;
   if (part === 'trigger') return trigger;
   if (part === 'panel') return open ? (
@@ -138,7 +143,8 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
       {open === 'why' ? <Text style={[T.small, { color: K.ink, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
         <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{$t("app.components.Sponsored.why_this_ad", "Why this ad")}</Text></Pressable>
         <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{$t("app.components.Sponsored.hide_this_ad", "Hide this ad")}</Text></Pressable>
-        <Pressable onPress={report} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text>{reported === 'sent' ? <MomentArt motionKey="both.moment_adsloc_37" size={28} /> : null}</Pressable>
+        <Pressable onPress={close} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{$t("app.components.Sponsored.close_ad", "Close for now")}</Text></Pressable>
+        <Pressable onPress={() => setPick(x => !x)} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={K.ink} /><Text style={[st.rowT, { color: K.ink }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text>{reported === 'sent' ? <MomentArt motionKey="both.moment_adsloc_37" size={28} /> : null}</Pressable>{reasons(K.ink)}
         {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: 12 }]}>{no}</Text> : null}
       </>)}
     </View>) : null;
@@ -151,7 +157,8 @@ function AdMenu({ ad, place, onHide, dark, part = 'both', state, pal }: { ad: Ad
           {open === 'why' ? <Text style={[T.small, { color: fg, padding: 12 }]}>{why ?? 'Loading…'}</Text> : (<>
             <Pressable onPress={showWhy} style={st.row} accessibilityRole="button"><Icon name="bulb" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{$t("app.components.Sponsored.why_this_ad", "Why this ad")}</Text></Pressable>
             <Pressable onPress={hide} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{$t("app.components.Sponsored.hide_this_ad", "Hide this ad")}</Text></Pressable>
-            <Pressable onPress={report} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text>{reported === 'sent' ? <MomentArt motionKey="both.moment_adsloc_37" size={28} /> : null}</Pressable>
+            <Pressable onPress={close} style={st.row} accessibilityRole="button"><Icon name="close" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{$t("app.components.Sponsored.close_ad", "Close for now")}</Text></Pressable>
+        <Pressable onPress={() => setPick(x => !x)} disabled={reported !== 'idle'} style={st.row} accessibilityRole="button"><Icon name="flag" size={16} color={fg} /><Text style={[st.rowT, { color: fg }]}>{reportWords(reported, 'Report ad', 'Reported — thanks')}</Text>{reported === 'sent' ? <MomentArt motionKey="both.moment_adsloc_37" size={28} /> : null}</Pressable>{reasons(fg)}
         {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, padding: 12 }]}>{no}</Text> : null}
           </>)}
         </View>) : null}

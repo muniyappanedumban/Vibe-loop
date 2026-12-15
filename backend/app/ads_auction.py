@@ -148,7 +148,9 @@ def freq_capped(db: Session, c, b: AdBid, u: M.User, cfg: dict, now: int) -> boo
     cap = b.freq_cap_per_day or cfg["defaultFreqCapPerDay"]
     seen = db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.campaign_id == c.id, A.AdEvent.user_id == u.id,
                                                                         A.AdEvent.kind == "impression", A.AdEvent.day == day(now))) or 0
-    return seen >= cap
+    if seen >= cap: return True
+    from .ad_view_rules import capped
+    return capped(db, c, u, now)        # owner 15 Dec: week, lifetime, once-only and close cool-down (features.adViewRules, OFF = no change)
 
 def run(db: Session, u: M.User, candidates: list, cfg: dict, now: int, outcome: dict | None = None) -> dict | None:
     """candidates: eligible active campaigns. Returns {campaign, bid, price (billing unit), ecpm, qs, runnerUp} or None.
