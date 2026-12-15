@@ -388,6 +388,10 @@
     "name": "Drag to reorder photos",
     "line": "People can hold a photo and drag it to a new place before sending or posting; the first one is the cover."
   },
+  "adViewRules": {
+"name": "Ad view limits",
+"line": "Staff set how often one person sees an ad: once, per week, for good, and a pause after closing it. Staff see real counts."
+},
   "bizApi": {
     "name": "Business Messaging API",
     "line": "Checked businesses get keys so their own systems can message customers who said yes or wrote first. Keys are shown once."

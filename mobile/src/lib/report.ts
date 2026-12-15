@@ -1,10 +1,10 @@
 /** "Reported" is said only after the server has taken the report. One at a time per target: a second tap sends nothing again. */
 export type ReportState = 'idle' | 'sending' | 'sent';
 const running = new Map<string, Promise<void>>();
-export function sendReport(call: (m: string, p: string, b: object) => Promise<any>, target: string, reason: string, set: (s: ReportState) => void, refused: (words: string) => void): Promise<void> {
+export function sendReport(call: (m: string, p: string, b: object) => Promise<any>, target: string, reason: string, set: (s: ReportState) => void, refused: (words: string) => void, code?: string): Promise<void> {
   const now = running.get(target); if (now) return now;
   set('sending');
-  const p = Promise.resolve().then(() => call('POST', '/reports', { target, reason })).then(r => { if (!r?.id) throw new Error(''); set('sent'); })
+  const p = Promise.resolve().then(() => call('POST', '/reports', { target, reason, ...(code ? { code } : {}) })).then(r => { if (!r?.id) throw new Error(''); set('sent'); })
     .catch((e: any) => { set('idle'); refused(`Your report wasn’t sent. ${e?.message || 'Please try again.'}`); });
   running.set(target, p); const done = () => { running.delete(target); }; p.then(done, done); return p;
 }
