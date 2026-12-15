@@ -7,7 +7,7 @@ Intents before any model: remember (memory), remind (reminder), my reminders / m
   GET/POST/DELETE /rji/memory[/{id}]                  what RAJI remembers (counted against the tier's memory items)
   GET/POST/DELETE /rji/reminders[/{id}]               reminders (counted against scheduled items)"""
 import re
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
@@ -186,14 +186,34 @@ def chat(b: ChatIn, req: Request, u: M.User = Depends(current_user), db: Session
 
 
 @router.get("/rji/conversations")
-def conversations(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def conversations(q: str = Query("", max_length=80), archived: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """RAJI 1.0 (owner 15 Dec): search the titles and words, pinned first, archived apart. A person's own rows only."""
     from .rji_ai import on_for
     if not on_for(db, u): raise HTTPException(404, "Not available")
-    out = []
+    out, ql = [], q.strip().lower()
     for c in _doc(db, f"convs:{u.id}").get("items") or []:
         v = _doc(db, f"conv:{c}")
-        if v: out.append({"id": c, "title": v.get("title") or "", "at": v.get("at"), "messages": len(v.get("messages") or [])})
+        if not v or bool(v.get("archived")) != archived: continue
+        if ql and ql not in (v.get("title") or "").lower() and not any(ql in str(m.get("text") or "").lower() for m in v.get("messages") or []): continue
+        out.append({"id": c, "title": v.get("title") or "", "at": v.get("at"), "messages": len(v.get("messages") or []), "pinned": bool(v.get("pinned")), "archived": bool(v.get("archived"))})
+    out.sort(key=lambda x: (not x["pinned"], -(x["at"] or 0)))
     return {"items": out}
+
+class ConvEdit(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=60); pinned: bool | None = None; archived: bool | None = None
+
+@router.patch("/rji/conversations/{cid}")
+def edit_conversation(cid: str, b: ConvEdit, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Rename, pin or archive one of my conversations."""
+    from .rji_ai import on_for
+    if not on_for(db, u): raise HTTPException(404, "Not available")
+    row = db.get(M.KV, (NS, f"conv:{cid[:40]}"))
+    if not row or (row.value or {}).get("user") != u.id: raise HTTPException(404, "Conversation not found")
+    v = dict(row.value)
+    if b.title is not None: v["title"] = " ".join(b.title.split())
+    if b.pinned is not None: v["pinned"] = b.pinned
+    if b.archived is not None: v["archived"] = b.archived
+    row.value = v; db.commit(); return {"id": cid, "title": v.get("title") or "", "pinned": bool(v.get("pinned")), "archived": bool(v.get("archived"))}
 
 @router.get("/rji/conversations/{cid}")
 def conversation(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
