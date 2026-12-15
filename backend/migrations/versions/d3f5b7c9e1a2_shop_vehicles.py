@@ -1,7 +1,7 @@
 """Rental shops' own vehicles (one new table; nothing existing changes).
 
 Revision ID: d3f5b7c9e1a2
-Revises: c2e4a6b8d0f1
+Revises: d4f6a8c0e2b9
 Create Date: 2026-12-14
 """
 from typing import Sequence, Union
@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision: str = "d3f5b7c9e1a2"
-down_revision: Union[str, Sequence[str], None] = "c2e4a6b8d0f1"
+down_revision: Union[str, Sequence[str], None] = "d4f6a8c0e2b9"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
