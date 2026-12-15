@@ -417,7 +417,8 @@ def asked(features: dict, key: str, side: str | None = None) -> bool:
         if side not in SIDES: _tell("unknown section", side); return False
         if key not in PAIRED: _tell("has no switch per section", key); return False
         return asked(features, key) and features.get(f"{side}.{key}") is True
-    if key not in _known() and key not in ALIASES: _tell("asked but not registered", key); return False
+    from .config_resolver import BASE
+    if key not in BASE["features"] and key not in V2_SET and key not in PAIR_SET and key not in ALIASES: _tell("asked but not registered", key); return False
     return features.get(key) is True
 
 # Their OFF is the open side: a value, hold, mode or rollout nobody can read must not lift them. Safe search is also out of reach of every hold,
@@ -444,7 +445,7 @@ ALIASES = {"game_mokshapatam": "game_snakeladder", "glow.video.live": "live", "g
            "glow.moments": "momentCards", "glow.digest": "dailyDigest", "glow.skills": "skillJourney", "glow.requests": "creatorRequests",
            "glow.focus": "focusViewing", "glow.premiere": "communityPremiere", "glow.reset": "discoveryReset",
            "glow.library": "library"}  # F021 (vibeloop5 #371)
-V2_KEYS = [k for k in V2.values() if k not in ALIASES]
+V2_KEYS = [k for k in V2.values() if k not in ALIASES]; V2_SET, PAIR_SET = frozenset(V2_KEYS), frozenset(PAIR_KEYS)      # for asked(): called many times a request
 
 def parents(key: str) -> list[str]:
     """glow.discovery.mood → [glow.discovery] (registry keys only); the module switch is checked separately."""
