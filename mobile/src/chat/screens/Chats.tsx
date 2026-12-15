@@ -13,6 +13,7 @@ import { useStyles } from '../../theme/useStyles';
 import { speakUp } from '../../lib/speakUp';
 import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
+import { clockTime } from '../../lib/locale';
 import { useDesk, DeskChats } from '../WebDesk';
 import { StatusMark } from '../StatusMark';
 import { markStyle } from '../../lib/statusMarks';
@@ -658,7 +659,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         <EditNotice m={editing} />
         {mode !== 'text' ? <View style={s.replyBar}><Ev motionKey="hush.send_later" kind="pop" when={mode === 'later'}><Ev motionKey="hush.view_once" kind="pop" when={mode === 'viewonce'}><ChatIcon name={mode === 'poll' ? 'poll' : mode === 'later' ? 'clock' : 'eye'} size={16} color={CC.aqua} /></Ev></Ev><Text style={[ct.small, { flex: 1 }]}>{mode === 'poll' ? 'Quick Poll' : mode === 'later' ? 'Send Later · delivers in 1 hour' : 'View once'}</Text>{mode === 'viewonce' && once !== 'sealed' ? (['once', 'three', 'hour'] as const).map(k => <CChip key={k} label={k === 'once' ? 'Once' : k === 'three' ? '3 views' : '1 hour'} active={peek === k} onPress={() => setPeek(k)} />) : null}<Pressable accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.close", "Close")} hitSlop={12} onPress={() => setMode('text')}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable></View> : null}
         {slashOn && txt.startsWith('/') ? <View style={s.attach}>{SLASH.filter(x => x.cmd.startsWith(txt.split(' ')[0])).map(x => <CChip key={x.cmd} label={x.hint} onPress={() => setTxt(x.cmd + ' ')} />)}</View> : null}
-        {!simple && !txt && mode === 'text' && !editing ? <View style={s.attach}>{(suggestOn(chipsOn, prefs.suggest) ? smartReplies : () => [])((m => m?.plain ?? m?.text)([...msgs].reverse().find(m => m.from !== 'me'))).map(r => <CChip key={r} label={r} icon="spark" onPress={() => onType(r)} />)}{showQuick ? prefs.quick.map(q => <CChip key={q} label={q} onPress={() => run(() => sendCard(q))} />) : null}<CChip label={showQuick ? 'Hide quick' : 'Quick replies'} icon="spark" onPress={() => setShowQuick(!showQuick)} /></View> : null}
+        {!simple && !txt && mode === 'text' && !editing ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, marginBottom: S.sm }} contentContainerStyle={{ gap: S.sm }}>{(suggestOn(chipsOn, prefs.suggest) ? smartReplies : () => [])((m => m?.plain ?? m?.text)([...msgs].reverse().find(m => m.from !== 'me'))).map(r => <CChip key={r} label={r} icon="spark" onPress={() => onType(r)} />)}{showQuick ? prefs.quick.map(q => <CChip key={q} label={q} onPress={() => run(() => sendCard(q))} />) : null}<CChip label={showQuick ? 'Hide quick' : 'Quick replies'} icon="spark" onPress={() => setShowQuick(!showQuick)} /></ScrollView> : null}
         {tanglishOn && !picked && mode === 'text' ? (() => { const h = tanglish(txt); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {indicOn && mode === 'text' ? (() => { const h = indic(txt, typingScript); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {hinglishOn && !picked && mode === 'text' ? (() => { const h = hinglish(txt); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
@@ -759,6 +760,10 @@ function ChatRoomScreen({ navigation, route }: any) {
   );
 }
 export const ChatRoom = withVault('ChatRoom', ChatRoomScreen);
+/** The ChatRoom page itself: on a computer a chat opened from a link or a notification also sits beside the list (webDesk, OFF). */
+export function ChatRoomPage(props: any) {
+  return useDesk() && props.route?.params?.id ? <DeskChats navigation={props.navigation} List={ChatListInner} Room={ChatRoom} first={props.route.params} /> : <ChatRoom {...props} />;
+}
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -801,7 +806,7 @@ function ChainBar({ convId, msgId, me, onReply, onOpen }: { convId: string; msgI
 
 // grouped runs (chatLayoutV2): the same sender within 5 minutes and the same day reads as one block
 const near5 = (a?: any, b?: any) => !!a && !!b && a.from === b.from && Math.abs(b.at - a.at) < 300_000 && new Date(a.at).toDateString() === new Date(b.at).toDateString();
-const clock = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };   // the day is on the chip above
+const clock = clockTime;   // the day is on the chip above
 // dark mode: Skyline's gradient is pale there, so white text needs a deeper fill (vibeloop2 check: contrast)
 const DEEP_SENT = ['#3346D6', '#6236C9'];
 const sameDaySender = (a?: any, b?: any) => !!a && !!b && a.from === b.from && new Date(a.at).toDateString() === new Date(b.at).toDateString();   // the name shows once per run of one sender
@@ -890,7 +895,9 @@ function Bubble({ peer, run, mood, m, me, theme, name, onLong, onVote, onOpen, o
     : !me && msg.kind === 'text' ? <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} /><MsgTranslate msgId={msg.id} text={msg.text} at={msg.at} /></View>
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
   const tick = me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><StatusMark status={msg.status} style={marks} onBubble={me} face={peer} dim={me ? 'rgba(255,255,255,.62)' : CC.inkSoft} read={me ? '#5CE1E6' : '#2B8CFF'} /></Fx> : null;
-  const inMeta = v2 ? <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: S.xs, marginTop: 2, marginBottom: msg.reactions.length ? 8 : 0 }}><Text style={{ fontSize: 10, color: me ? 'rgba(255,255,255,.9)' : skyC?.inkSoft ?? CC.inkSoft }}>{msg.pending ? $t('app.chat.screens.Chats.sending', 'Sending…') : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : clock(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{tick}</View> : null;
+  const markTone = v2 && me ? '#FFFFFF' : undefined;   // inside the bubble, beside the time
+  const starPin = <>{msg.starred ? <Fx on={moStar} kind="pop" changesOnly trigger={msg.starred}><ChatIcon name="star" size={11} color={markTone ?? CC.sun} /></Fx> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={markTone ?? CC.teal} /> : null}</>;
+  const inMeta = v2 ? <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: S.xs, marginTop: 2, marginBottom: msg.reactions.length ? 8 : 0 }}>{starPin}<Text style={{ fontSize: 10, color: me ? 'rgba(255,255,255,.9)' : skyC?.inkSoft ?? CC.inkSoft }}>{msg.pending ? $t('app.chat.screens.Chats.sending', 'Sending…') : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : clock(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{tick}</View> : null;
   const ownControls = hasOwnControls(msg, pressableWords(said)) || !!parseToken(said);
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
   return (
@@ -912,7 +919,7 @@ function Bubble({ peer, run, mood, m, me, theme, name, onLong, onVote, onOpen, o
         {msg.automatic ? <Text style={[ct.small, { fontSize: 10, fontStyle: 'italic' }]}>{$t('app.chat.BizChatTools.automatic', 'Automatic reply')} ·</Text> : null}
         {(msg.ref as any)?.type === 'teamReply' ? <Text style={[ct.small, { fontSize: 10, fontStyle: 'italic' }]}>{$t('app.chat.BizInbox.team_reply', 'Answered by the business’s team')} ·</Text> : null}
         {forwardedWords(msg) ? <Text style={[ct.small, { fontSize: 10, fontStyle: 'italic' }]}>{forwardedWords(msg)} ·</Text> : null}
-        {msg.starred ? <Fx on={moStar} kind="pop" changesOnly trigger={msg.starred}><ChatIcon name="star" size={11} color={CC.sun} /></Fx> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={CC.teal} /> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
+        {v2 ? null : starPin}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
         {msg.unverified ? <Text style={[ct.small, { fontSize: 10, color: CC.coral }]}>{unverifiedSenderNote(name || 'this person')}</Text> : null}
         {msg.keyState ? <Text style={[ct.small, { fontSize: 10, color: msg.keyState === 'changed' ? CC.coral : CC.inkSoft }]}>{keyStateNote(name || 'this person', msg.keyState)}</Text> : null}
         {v2 ? null : (() => { const t = <Text style={[ct.small, { fontSize: 10 }, skyC && { color: skyC.inkSoft }]}>{msg.pending ? (msg.failed && msg.kind === 'file' && !waitReq ? msg.failed : $t('app.chat.screens.Chats.sending', 'Sending…')) : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}</Text>; const b = ownControls ? <Pressable onPress={onLong} hitSlop={{ top: 2, bottom: 14, left: 14, right: 14 }} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Chats.message_actions", "Message actions")}, ${when(msg.at)}`}>{t}</Pressable> : t; return msg.pending ? <Mo motionKey="hush.r72_hush_messages_pending_clock_tick">{b}</Mo> : b; })()}<Mo motionKey="hush.r72_hush_messages_edited_label_fade" trigger={msg.edited}>{msg.edited && !v2 ? <Text style={[ct.small, { fontSize: 10 }]}> · edited</Text> : null}</Mo>{msg.silent ? <Text style={[ct.small, { fontSize: 10 }]} accessibilityLabel={$t("app.chat.screens.Chats.sent_silently", "Sent silently")}> · silent</Text> : null}{me && msg.status && !v2 ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><StatusMark status={msg.status} style={marks} onBubble={false} face={peer} dim={CC.inkSoft} read={'#2B8CFF'} /></Fx> : null}

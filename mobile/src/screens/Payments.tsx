@@ -104,7 +104,7 @@ export function PaymentResult({ route, navigation }: any) {
       <Card style={{ marginTop: 12 }}>
         <Text style={T.small}>{$t("app.screens.Payments.reference", "Reference")}</Text><Text style={T.body} selectable>{o.id}</Text>
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Payments.started", "Started")} {when(o.at)}</Text>
-        <Row icon="send" title={$t("app.screens.Payments.help_with_this_payment", "Help with this payment")} sub={o.support ?? 'support@dendo.store'} onPress={() => Linking.openURL(`mailto:${o.support ?? 'support@dendo.store'}?subject=${encodeURIComponent(`Payment ${o.id}`)}`)} />
+        <Row icon="send" title={$t("app.screens.Payments.help_with_this_payment", "Help with this payment")} sub={o.support ?? $t('app.screens.Payments.email_support', 'Email support')} onPress={() => Linking.openURL(`mailto:${o.support ?? 'support@dendo.store'}?subject=${encodeURIComponent(`Payment ${o.id}`)}`)} />
       </Card>
     </Screen>
   );
