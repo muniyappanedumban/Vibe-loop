@@ -9746,6 +9746,7 @@
   "app.chat.MarkupSheet.stickers": "Stickers",
   "app.chat.MarkupSheet.add_sticker": "Add {e}",
   "app.chat.VideoTrimSheet.title": "Trim the video",
+  "app.components.MediaTray.cover": "Cover",
   "app.chat.BlinkReplyBar.send_sticker": "Send the {a} sticker",
   "app.chat.VideoTrimSheet.video": "The video you picked",
   "app.chat.VideoTrimSheet.keeps": "Keeps {a} to {b}",
