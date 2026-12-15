@@ -12,7 +12,8 @@ import { ScrollHostCtx } from '../components/ScrollHost';
 import { HINT, frame, toLayers } from '../lib/touchLayers';
 import { MAX_DROP, type Layer } from '../lib/layers';
 import type { EdLayer } from '../lib/layerDoc';
-import { EMOJI } from './MarkupSheet';
+import { ARTS } from './MarkupSheet';
+import { CanvasArt } from '../components/CanvasArt';
 import { call, useSession } from '../lib/api';
 import { uploadMedia } from '../lib/uploads';
 import { clipSource } from '../lib/showUrl';
@@ -37,11 +38,11 @@ export function VideoTrimSheet({ video, onDone }: { video: PickedMedia | null; o
   const ins = useSafeAreaInsets(); const dur = video?.durationSec ?? 0;
   const [start, setStart] = useState(0); const [end, setEnd] = useState(dur); const [mute, setMute] = useState(false); const [cover, setCover] = useState(false);
   // words and stickers over the clip: the same hand tools as a chat photo (features.chatPhotoLayers, under chatMarkup)
-  const handOn = useFeature('chatPhotoLayers') && useFeature('chatMarkup'); const [hand, setHand] = useState<Layer[]>([]); const [hAt, setHAt] = useState(-1); const [hEdit, setHEdit] = useState(false);
+  const layersOn = useFeature('chatPhotoLayers'), markupOn = useFeature('chatMarkup'); const handOn = layersOn && markupOn; const [hand, setHand] = useState<Layer[]>([]); const [hAt, setHAt] = useState(-1); const [hEdit, setHEdit] = useState(false);
   const [bin, setBin] = useState<boolean | null>(null); const [hold, setHold] = useState(false); const win = useWindowDimensions();
   const host = useMemo(() => ({ reveal: () => {}, hold: setHold }), []); const fit = useState<{ current: (l: EdLayer) => EdLayer }>(() => ({ current: l => l }))[0];
   const box = frame(video?.width && video?.height ? video.width / video.height : 16 / 9, win.width - 2 * S.lg, 360); const hands = toLayers(hand);
-  const addHand = (l: Partial<Layer>) => { if (hand.length >= MAX_DROP) return; const n = { id: `h${Date.now()}`, x: 0.5, y: 0.5, scale: l.kind === 'emoji' ? 2 : 1, ...l } as unknown as Layer; setHand(h => [...h, n]); setHAt(hand.length); setHEdit(l.kind === 'text'); };
+  const addHand = (l: Partial<Layer>) => { if (hand.length >= MAX_DROP) return; const n = { id: `h${Date.now()}`, x: 0.5, y: 0.5, scale: l.kind === 'art' ? 2 : 1, ...l } as unknown as Layer; setHand(h => [...h, n]); setHAt(hand.length); setHEdit(l.kind === 'text'); };
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   useEffect(() => { setStart(0); setEnd(video?.durationSec ?? 0); setMute(false); setCover(false); setHand([]); setHAt(-1); setHEdit(false); setErr(''); setBusy(false); }, [video?.uri]);
   const player = useVideoPlayer(video ? clipSource(video.uri) : null, p => { p.loop = true; p.muted = true; });
@@ -70,7 +71,7 @@ export function VideoTrimSheet({ video, onDone }: { video: PickedMedia | null; o
       {handOn ? <View>
         <TouchBar list={hand} onChange={setHand} at={hAt} setAt={setHAt} onAddText={() => addHand({ kind: 'text', value: $t('app.screens.Studio.your_text', 'Your text') + HINT, color: '#FFFFFF', outline: true })} editing={hEdit} setEditing={setHEdit} locked={[]} fit={fit} />
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }} accessibilityLabel={$t('app.chat.MarkupSheet.stickers', 'Stickers')}>
-          {EMOJI.map(e => <Pressable key={e} onPress={() => addHand({ kind: 'emoji', value: e })} accessibilityRole="button" accessibilityLabel={$t('app.chat.MarkupSheet.add_sticker', 'Add {e}').replace('{e}', e)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22, backgroundColor: C.surface }}><Text style={{ fontSize: 24 }}>{e}</Text></Pressable>)}
+          {ARTS.map(a => <Pressable key={a} onPress={() => addHand({ kind: 'art', value: a })} accessibilityRole="button" accessibilityLabel={$t('app.chat.MarkupSheet.add_sticker', 'Add {e}').replace('{e}', a)} style={{ width: 52, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: 14, backgroundColor: C.surface }}><CanvasArt art={a} size={40} /></Pressable>)}
         </View>
       </View> : null}
       {dur > 1 ? <View style={{ marginTop: S.md }}>
