@@ -69,7 +69,7 @@ def test_reminded_to_call_back_once(client, riya, admin):
     assert client.post("/calls/cp_rem/remind", headers=a1, json={"min": 11}).status_code == 422
     client.post("/calls/cp_rem/remind", headers=a1, json={"min": 60}); at = client.post("/calls/cp_rem/remind", headers=a1, json={"min": 10}).json()["at"]
     with SessionLocal() as db:
-        n0 = len(_notices("u1", " back")); assert P.run(db, at - 1) == 0 and P.run(db, at) == 1 and P.run(db, at + 3_600_000) == 0
+        n0 = len(_notices("u1", " back")); ran = [P.run(db, at - 1), P.run(db, at), P.run(db, at + 3_600_000)]; assert ran == [0, 1, 0]
     assert len(_notices("u1", " back")) == n0 + 1
 
 
