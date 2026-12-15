@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import AffiliateCard from './AffiliateCard';
+import { MediaCostCard } from './MediaCostCard';
 
 type Month = { month: string; bills: { service: string; amount: number }[]; total: number; budget: number | null; over: boolean; v: number };
 type Data = { now: string; months: Month[]; measured: { service: string; spend: number; cap: number | null; callsToday: number }[] };
@@ -50,6 +51,7 @@ export function Costs() {
       {mg.services.length ? <table><thead><tr><th>Bill</th><th className="num">Amount</th><th>Belongs to</th></tr></thead>
         <tbody>{mg.services.map(sv => <tr key={sv.service}><td>{sv.service}</td><td className="num">{inr(sv.amount)}</td><td><select aria-label={`${sv.service} belongs to`} value={sv.stream} disabled={busy} onChange={e => give(sv.service, e.target.value)}><option value="shared">Shared (all streams)</option>{mg.streams.map(x => <option key={x.key} value={x.key}>{x.label}</option>)}</select></td></tr>)}</tbody></table> : <p className="muted">No bills typed for this month yet, so there is no cost to set against income.</p>}
     </Card> : null}
+    <MediaCostCard />
     <AffiliateCard />
     <Card title="Months">{!d.months.length ? <p className="muted">No bills yet.</p> : <table><thead><tr><th>Month</th><th className="num">Bills</th><th className="num">Budget</th><th></th><th></th></tr></thead>
       <tbody>{d.months.map(m => <tr key={m.month}><td>{name(m.month)}</td><td className="num">{inr(m.total)}</td><td className="num">{m.budget ? inr(m.budget) : 'None'}</td>

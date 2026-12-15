@@ -2662,5 +2662,9 @@
   "bizStampCard": {
     "name": "Stamp card",
     "line": "A shop stamps the card of customers who joined it and gives its own reward when the card is full. LoopVib takes no money for it."
+  },
+  "mediaCostModel": {
+    "name": "Media and call cost estimate",
+    "line": "On the Costs page: storage, traffic, video sizes and call relays, measured here, times the prices you type. Traffic is counted only while this is on."
   }
 }

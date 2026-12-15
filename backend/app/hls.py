@@ -134,4 +134,7 @@ def hls_file(mid: str, name: str, db: Session = Depends(get_db)):
     path = inside(hls_dir(mid), name)
     if path is None or not os.path.isfile(path): raise HTTPException(404, "Not found")
     mime = "application/vnd.apple.mpegurl" if name.endswith(".m3u8") else "video/mp2t"
+    from .media_costs import count_out
+    try: count_out(os.path.getsize(path))      # traffic for the cost model
+    except OSError: pass
     return FileResponse(path, media_type=mime, headers={"Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-site"})
