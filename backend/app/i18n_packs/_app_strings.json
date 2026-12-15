@@ -10587,5 +10587,7 @@
   "app.components.PlayerHost.tint_rest": "Easy on the eyes",
   "app.screens.Business.brand_first": "Choose a brand first. Your company keeps its ad budgets per brand.",
   "app.screens.Social.raji_help": "RAJI help",
+  "app.screens.Chains.raji_next": "RAJI: what next?",
+  "app.screens.Chains.raji_added": "Added to Up next",
   "app.screens.Chains.up_next": "Play next"
 }

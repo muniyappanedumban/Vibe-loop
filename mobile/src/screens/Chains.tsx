@@ -64,7 +64,7 @@ const PARTY_MOJI = [7, 42, 118, 203, 311];
 export const WatchParty = withVault('WatchParty', withParams(WatchPartyScreen, ['convId'], 'Watch party'));
 function WatchPartyScreen({ navigation, route }: any) {
   const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
-  const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const hostTools = useFeature('partyHost'); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
+  const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const hostTools = useFeature('partyHost'); const rajiA = useFeature('raji01'), rajiB = useFeature('rji'); const [sugg, setSugg] = useState<{ postId: string; title: string; why: string }[] | null>(null); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
   const playerRef = useRef<any>(null); const ins = useSafeAreaInsets();
   useEffect(() => {
     if (!on) return;
@@ -86,8 +86,10 @@ function WatchPartyScreen({ navigation, route }: any) {
         <IconBtn dark name="back" label={$t("app.screens.Chains.back", "Back")} size={40} onPress={() => navigation.goBack()} />
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 17 }}>{$t("app.screens.Chains.watch_party", "Watch-party")}</Text><Text style={{ color: 'rgba(255,255,255,.7)', fontSize: 12 }} numberOfLines={1}>{state?.title ?? 'Starting…'}</Text></View>
         {hostTools && state?.next?.length ? <Btn small kind="ghost" title={$t('app.screens.Chains.up_next', 'Play next')} onPress={() => rtSend({ type: 'party.start', convId, postId: state.next[0] })} /> : null}
+        {hostTools && rajiA && rajiB && state ? <Btn small kind="ghost" title={$t('app.screens.Chains.raji_next', 'RAJI: what next?')} onPress={() => call<any>('GET', `/raji/party/${convId}/suggest`).then(r => { setSugg(r.items); if (!r.items.length) show(r.say); }).catch((e: any) => show(e?.message ?? 'Not now'))} /> : null}
         {state ? <Btn small kind="danger" title={$t("app.screens.Chains.end", "End")} onPress={() => rtSend({ type: 'party.end', convId })} /> : null}
       </View>
+      {sugg && sugg.length ? <View style={{ paddingHorizontal: 16, paddingTop: 8, gap: 6 }}>{sugg.map(x => <Pressable key={x.postId} accessibilityRole="button" onPress={() => { rtSend({ type: 'party.next', convId, postId: x.postId }); setSugg(v => (v ?? []).filter(y => y.postId !== x.postId)); show($t('app.screens.Chains.raji_added', 'Added to Up next')); }} style={{ backgroundColor: 'rgba(124,92,255,.85)', borderRadius: 14, padding: 10 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{x.title}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontSize: 12 }}>{x.why}</Text></Pressable>)}</View> : null}
       <View style={{ flex: 1, justifyContent: 'center' }}>
         {state?.mediaUrl ? <SyncedVideo ref={playerRef} uri={mediaUri(state.mediaUrl)!} initial={state} onUser={sync} /> : <Text style={{ color: '#fff', textAlign: 'center' }}>{$t("app.screens.Chains.waiting_for_the_host_to_pick_a_flick", "Waiting for the host to pick a Flick…")}</Text>}
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bursts.map((b, n) => <View key={b.k} style={{ position: 'absolute', right: 24 + (n % 3) * 26, bottom: 60 + n * 40 }}><VibeMoji id={b.moji} size={44} /></View>)}</View>
