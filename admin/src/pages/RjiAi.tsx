@@ -8,11 +8,12 @@ import PaidAiCard from './PaidAiCard';
 import RajiLabelCard from './RajiLabelCard';
 import RajiBusinessCard from './RajiBusinessCard';
 import PetCareCard from './PetCareCard';
+import RjiEmergencyCard, { RjiModelRollbackCard } from './RjiEmergencyCard';
 import { useCallback, useEffect, useState } from 'react';
 import { api, useApi } from '../api';
 import { KIT } from '../App';
 
-type Overview = { on: boolean; stopped: boolean; engines: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
+type Overview = { on: boolean; stopped: boolean; emergency?: { on: boolean; reason: string; by: string; at: number | null }; engines: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
 type Ent = { tiers: string[]; catalogue: Record<string, { name: string; engine: string; risk: string; lockedFree: boolean }>; values: Record<string, Record<string, string | number>> };
 type Plans = Record<string, { name: string; month: number; year: number; trialDays: number; on: boolean; custom: boolean; blurb: string }>;
 type Person = { user: { id: string; handle: string }; tier: string; admin: { tier?: string; until?: number; limits?: Record<string, number>; off?: string[]; suspended?: boolean; note?: string }; usageToday: Record<string, number> };
@@ -89,6 +90,7 @@ export function RjiAi() {
       {msg ? <p className="small" role="status">{msg}</p> : null}
     </Card>
     {tab === 'Overview' && (ov ? <>
+      <RjiEmergencyCard state={ov.emergency} onChange={load} />
       <div className="kpis"><Kpi label="People with RAJI settings" value={String(ov.people.withSettings)} /><Kpi label="Active today" value={String(ov.people.activeToday)} /><Kpi label="Requests today" value={String(ov.requestsToday)} /><Kpi label="Actions today (medium/high risk)" value={String(ov.actionsToday)} /></div>
       <Card title="Engines (read-only here; switch them in All switches)" extra={ov.stopped ? <Pill tone="coral">AI emergency stop is ON</Pill> : null}>
         <table className="tbl"><tbody>{ENGINES.map(([k, n]) => <tr key={k}><td>{n}</td><td className="muted">features.{k}</td><td><Pill tone={(k === 'rji' ? ov.on : ov.engines[k]) ? 'mint' : 'gray'}>{(k === 'rji' ? ov.on : ov.engines[k]) ? 'on' : 'off'}</Pill></td></tr>)}</tbody></table>
@@ -128,6 +130,7 @@ export function RjiAi() {
     </Card>}
     {tab === 'Overview' && <RajiLabelCard />}
     {tab === 'Models' && <PaidAiCard />}
+    {tab === 'Models' && <RjiModelRollbackCard onDone={() => run(async () => setModels(await api<Models>('/admin/rji/models')))} />}
     {tab === 'Models' && models && <Card title="Models" extra={health ? <Pill tone={health.reachable ? (health.hasModel ? 'mint' : 'amber') : 'coral'}>{health.reachable ? (health.hasModel ? 'server model ready' : 'server up, model missing') : 'server model unreachable'}</Pill> : null}>
       <p className="muted">Order: the person's own key or the external provider (off until the owner approves the spend) → the LoopVib server model (Ollama, open models, CPU) → rules. A model on the phone itself is set below; phones can run it only from an app version that includes the engine.</p>
       <table className="tbl"><tbody>

@@ -212,7 +212,31 @@ def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     if "serverPerDay" in d: d["serverPerDay"] = {**(v.get("serverPerDay") or {}), **d["serverPerDay"]}
     nv = {**v, **d}
     if nv.get("phoneOn") and not (nv.get("phoneModelUrl") and nv.get("phoneModelMd5") and nv.get("phoneModelMb")): raise HTTPException(409, "Enter the phone model's file address, size and MD5 before turning it on")
-    row.value = nv; audit(db, a.handle, "rji.models", ",".join(sorted(d))); db.commit(); return config(db)
+    _keep(db, v, a); row.value = nv; audit(db, a.handle, "rji.models", ",".join(sorted(d))); db.commit(); return config(db)
+
+HISTORY = 10      # earlier saved model settings kept for a rollback
+def _keep(db: Session, prev: dict, a: M.User):
+    h = kv_lock(db, NS, "models_history", {}); items = list((h.value or {}).get("items") or [])
+    h.value = {"items": [{"value": prev, "by": a.handle, "at": M.now_ms()}, *items][:HISTORY]}
+
+@router.get("/admin/rji/models/history")
+def model_history(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    r = db.get(M.KV, (NS, "models_history")); items = (r.value if r else None) or {}
+    return {"items": [{"by": x.get("by"), "at": x.get("at"), "serverModel": (x.get("value") or {}).get("serverModel", DEFAULTS["serverModel"]), "phoneModelName": (x.get("value") or {}).get("phoneModelName", "")} for x in items.get("items") or []]}
+
+class RollbackIn(BaseModel):
+    reason: str = Field(min_length=5, max_length=300)
+
+@router.post("/admin/rji/models/rollback")
+def model_rollback(b: RollbackIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Back to the settings saved before the last change (audited, reason required). The rollback itself can be rolled back the same way."""
+    h = kv_lock(db, NS, "models_history", {}); items = list((h.value or {}).get("items") or [])
+    if not items: raise HTTPException(409, "There is no earlier model setting to go back to")
+    prev = items[0]["value"] or {}; from . import paid_ai
+    if prev.get("serverUrl") and not paid_ai.url_allowed(paid_ai.on(db), prev["serverUrl"]): raise HTTPException(409, "The earlier setting uses a public address while the paid-AI lock is closed")
+    row = kv_lock(db, NS, "models", {}); cur = dict(row.value or {})
+    h.value = {"items": [{"value": cur, "by": a.handle, "at": M.now_ms()}, *items[1:]][:HISTORY]}
+    row.value = dict(prev); audit(db, a.handle, "rji.models.rollback", b.reason.strip()); db.commit(); return config(db)
 
 @router.get("/rji/model/phone")
 def phone_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
