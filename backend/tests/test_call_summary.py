@@ -22,7 +22,8 @@ def test_off_then_only_people_who_said_yes(client, riya, admin):
     assert r["points"][0].startswith(names["u1"]) and r["todos"] == [{"who": names["u1"], "text": "Send the tickets"}, {"who": None, "text": "Bring water"}] and r["link"] is None and "u1" not in str(r["people"])
     assert client.get("/me/call-summaries", headers=riya).json()["items"][0]["id"] == sid
     assert client.get(f"/me/call-summaries/{sid}", headers=a4).status_code == 404 and not any(x["id"] == sid for x in client.get("/me/call-summaries", headers=a4).json()["items"])
-    assert client.delete(f"/me/call-summaries/{sid}", headers=riya).status_code == 200
+    gone = client.delete(f"/me/call-summaries/{sid}", headers=riya)
+    assert gone.status_code == 200
     assert client.get(f"/me/call-summaries/{sid}", headers=riya).status_code == 404 and client.get(f"/me/call-summaries/{sid}", headers=a1).status_code == 200      # the other keeps theirs
     client.delete(f"/me/call-summaries/{sid}", headers=a1)
     with SessionLocal() as db: assert db.get(M.KV, (CS.NS, sid)) is None
@@ -48,7 +49,8 @@ def test_link_and_saying_no(client, riya, admin):
         assert client.get(base, headers=riya).json()["ways"] == ["chat"]
     finally: client.patch("/me/hush-settings", headers=a1, json={"callSummaryShare": True})
     assert client.get("/_site" + path).status_code == 200
-    assert client.delete(base + "/link", headers=a1).status_code == 200 and client.get("/_site" + path).status_code == 404      # anybody on the call ends it
+    ended = client.delete(base + "/link", headers=a1)      # anybody on the call ends it
+    assert ended.status_code == 200 and client.get("/_site" + path).status_code == 404
 
 def test_admin_rules(client, riya, admin):
     set_features(client, admin, callSummaryShare=True); sid, _ = _keep(); path = client.post(f"/me/call-summaries/{sid}/link", headers=riya).json()["path"]
