@@ -10871,5 +10871,6 @@
   "app.screens.SignIn.qr_type_code": "Your phone shows 6 numbers. Type them here.",
   "app.screens.SignIn.qr_code_label": "Code from your phone",
   "app.screens.SignIn.qr_checking": "Checking…",
-  "app.screens.SignIn.qr_sign_in": "Sign in"
+  "app.screens.SignIn.qr_sign_in": "Sign in",
+  "app.nav.raji": "RAJI"
 }

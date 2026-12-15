@@ -15,3 +15,9 @@ test('opening a chat fills the right side; other pages still navigate', () => {
   nav.navigate('ChatRoom', { id: 'c1' }); nav.navigate('NewChat');
   assert.equal(opened, 'c1'); nav.goBack(); assert.equal(opened, null); assert.deepEqual(went, [['NewChat', undefined]]); assert.equal(typeof nav.goBack, 'function');
 });
+
+test('RAJI sits at the foot of both computer rails, only while both RAJI switches are on', async () => {
+  const fs = await import('node:fs'); const item = fs.readFileSync('src/components/RajiRailItem.tsx', 'utf8');
+  assert.match(item, /useSwitch\('raji01'\), b = useSwitch\('rji'\)/); assert.match(item, /if \(!rajiRailShown\(a, b\)\) return null;/); assert.match(item, /navigate\('RajiAsk'\)/);
+  for (const f of ['src/chat/HushTabBar.tsx', 'src/navigation/GlowBar.tsx']) assert.match(fs.readFileSync(f, 'utf8'), /<RajiRailItem navigation=\{navigation\} \/>/);
+});

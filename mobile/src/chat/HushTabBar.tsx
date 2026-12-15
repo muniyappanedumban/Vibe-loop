@@ -2,6 +2,7 @@
 // Shown only while features.appLayoutV2 is ON (default OFF); with it OFF the existing ChatTabBar is drawn, as before.
 // Each tab opens an existing screen (see hushTabs.ts). Colours and type come from the theme tokens.
 import React from 'react';
+import { RajiRailItem } from '../components/RajiRailItem';
 import { liveSheet } from '../theme/liveSheet';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -39,6 +40,7 @@ export function HushTabBar({ state, navigation, simple, rail }: { state: any; na
           <Text numberOfLines={1} style={[st.railLabel, { color: on ? C.violet : C.inkSoft }]}>{simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : t.label}</Text>
           {t.key === 'chats' && unread ? <View style={st.dot} /> : null}
         </Pressable>); })}
+      <RajiRailItem navigation={navigation} />
     </View>);
   if (sky) return <SkylineTabBar sky={sky} items={HUSH_TABS.map(t => ({ key: t.key, name: t.route, icon: 'chat' as any, label: simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : (strings[`nav.hush.${t.key}`] ?? t.label), focused: t.key === current.key,
     badge: t.key === 'chats' ? unread : 0, iconEl: (color: string, size: number) => <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />, onPress: () => go(t) }))} />;

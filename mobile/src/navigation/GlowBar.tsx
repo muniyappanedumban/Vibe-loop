@@ -1,6 +1,7 @@
 // appLayoutV2: the Glow bottom bar (Home / Videos / Create / Messages / Library). Drawn only while features.appLayoutV2 is ON.
 // Colours and type come from the theme tokens; each tab opens an existing screen (see glowTabs.ts).
 import React from 'react';
+import { RajiRailItem } from '../components/RajiRailItem';
 import { liveSheet } from '../theme/liveSheet';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -25,6 +26,7 @@ export function SimpleGlowBar({ state, navigation, rail }: { state: any; navigat
         <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => go(t)} style={[st.railItem, on && { backgroundColor: C.violetSoft }]}>
           <Icon name={t.icon as IconName} size={22} color={on ? C.violet : C.inkSoft} />
           <Text numberOfLines={1} style={[st.railLabel, { color: on ? C.violet : C.inkSoft }]}>{t.label}</Text></Pressable>); })}
+      <RajiRailItem navigation={navigation} />
     </View>);
   if (sky) return <SkylineTabBar sky={sky} items={SIMPLE_GLOW.map(t => ({ key: t.key, name: t.route, label: t.label, icon: t.icon as IconName, focused: t.key === cur.key, centre: t.centre === true, onPress: () => go(t) }))} />;
   return (
