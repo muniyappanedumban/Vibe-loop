@@ -1,4 +1,5 @@
 // R155: sessions people plan together (SkillSwap first). Server: loop_sessions.py. Each module has its own switch with a Hush and a Glow side, all OFF.
+import { OnMap } from '../components/OnMap';
 import { t as $t, useConfig } from '../lib/config';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -177,7 +178,7 @@ export function LoopSession({ navigation, route }: any) {
       <Text style={T.body}>{line(s)}</Text>
       <Text style={[T.small, { marginTop: 4 }]}>{s.isHost ? $t(K + 'you_host', 'You are the host') : `${$t(K + 'host', 'Host')}: ${s.host.name} (${s.host.handle})`}</Text>
       {s.about ? <Text style={[T.body, { marginTop: 10 }]}>{s.about}</Text> : null}
-      {s.place ? <Text style={[T.body, { marginTop: 10 }]}>{s.place}</Text> : null}
+      {s.place ? <><Text style={[T.body, { marginTop: 10 }]}>{s.place}</Text><OnMap place={s.place} /></> : null}
       {s.blockedComing ? <Text style={[T.body, { marginTop: 10, color: C.danger }]}>{$t(K + 'blocked_coming', 'Somebody you blocked is also coming.')}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
         {s.convId && s.status === 'live' ? <Btn small title={$t(K + 'join', 'Open session chat')} icon="comment" onPress={() => navigation.navigate('ChatRoom', { id: s.convId })} /> : null}

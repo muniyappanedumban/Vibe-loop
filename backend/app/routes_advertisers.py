@@ -32,6 +32,7 @@ from . import ad_zones as ZN  # noqa: E402  #177 ZoneLock for paid campaigns
 from . import ad_pools as AP  # noqa: E402  R170: house campaigns are never charged
 from . import ad_zone_rules as ZR  # noqa: E402  R170 (c): named zones
 from . import campaign_reports as CR  # noqa: E402  #179 report extensions
+from . import ad_groups as AG, ad_parts as PARTS  # noqa: E402  15 Dec: a group's budget for a day; what worked
 router = APIRouter()
 router.include_router(ZN.router)
 from . import shop_ads as SHOP  # noqa: E402  small-shop ads (owner 14 Dec): easy ad, hold, run again
@@ -76,11 +77,16 @@ def never_gambling(c) -> None:
 POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
                    "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False},
-                   "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000},      # shop_ads.DEFAULTS
+                   "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000, "looksFor": {}},      # shop_ads.DEFAULTS
                    "slots": [{"id": i, "name": n, "from": f, "to": t, "on": True, "bps": 10000} for i, n, f, t in      # shop_ads: four times at the normal price (owner 14 Dec); nothing shows while adsSlots is OFF
                              (("morning", "Morning", "06:00", "11:00"), ("noon", "Noon", "11:00", "16:00"), ("evening", "Evening", "16:00", "22:00"), ("night", "Night", "22:00", "06:00"))],
                    "kycFreeMonthly": {"IN": 1_000_000}}      # owner 12 Dec: up to ₹10,000 a month without KYC, per region (ad_limits)
 
+
+def open_places(pol: dict) -> list[str]:
+    """Where an ad may run now: the policy's places and the Hush places whose own two switches are on. The forms show exactly what validate_campaign accepts."""
+    from .ads_auction import HUSH_PLACEMENTS as HP
+    return list(dict.fromkeys([*pol["placements"], *(x for x in HP if hush_on(pol, x))]))
 
 def hush_on(pol: dict, place: str) -> bool:
     """Is this Hush placement open? Both admin controls stay OFF by default: the place is in the policy's placements (owner R26,
@@ -269,7 +275,7 @@ def get_account(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     can = GRANTS.get(role_in(db, u)[1], set()); money = "billing.read" in can      # payments and the tax ID only for roles that may see billing
     hist = db.scalars(select(A.AdWalletEntry).where(A.AdWalletEntry.advertiser_id == a.id).order_by(A.AdWalletEntry.at.desc()).limit(50)) if money else []
     return {**adv_json(a, db), **({} if money else {"taxId": ""}), "can": sorted(can), "walletHistory": [{"kind": e.kind, "amount": e.amount, "campaignId": e.campaign_id, "orderId": e.order_id, "note": "" if e.kind == "topup_back" else e.note, "at": e.at} for e in hist],
-            "policy": {**{k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate", "placements")}, "goalsOff": _goals_off(db), "radius": {**radius_policy(db), **({"map": _mt} if (_mt := __import__("app.map_shapes", fromlist=["map_tiles"]).map_tiles(db)) else {})}}}   # the web shows radius only when enabled; "map" = the admin's map background, when set
+            "policy": {**{k: policy(db)[k] for k in ("minBudget", "minTopup", "cpmRate")}, "placements": open_places(policy(db)), "goalsOff": _goals_off(db), "radius": {**radius_policy(db), **({"map": _mt} if (_mt := __import__("app.map_shapes", fromlist=["map_tiles"]).map_tiles(db)) else {})}}}   # the web shows radius only when enabled; "map" = the admin's map background, when set
 
 class TopupIn(BaseModel): amount: int = Field(ge=100, le=100_000_000); provider: Literal["razorpay", "cashfree"] | None = None
 
@@ -405,8 +411,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
     if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
     goal_on(db, b.objective)
-    from .ads_auction import HUSH_PLACEMENTS as _HP
-    allowed = list(dict.fromkeys([*pol["placements"], *(x for x in _HP if hush_on(pol, x))]))
+    allowed = open_places(pol)
     if any(p not in allowed for p in b.placements): raise HTTPException(400, f"Allowed placements: {', '.join(allowed)}")
     from .ad_pricing import account_types, adjustments      # owner 12 Dec: a choice the admin closed (Hush/Glow/both, a spot, a targeting, an account type)
     if (closed := adjustments(pol, b.targeting if isinstance(getattr(b, "targeting", None), dict) else {}, b.placements, account_types(db, db.get(M.User, a.owner_id)))[1]): raise HTTPException(400, closed[0])
@@ -417,6 +422,7 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
     if cr.get("url") and not str(cr["url"]).startswith("https://"): raise HTTPException(400, "Landing page must be https://")
     from .business_brands import check_campaign_brand; check_campaign_brand(db, a.id, cr)   # A01: one of this business's own brands
     _AI.validate(b.objective, cr)  # #178 store links
+    from .learn_route_ads import check as _lr; _lr(db, a, cr, b.type, b.placements)      # R186: a checked Learn Route listing of this business
     validate_targeting(b.targeting if b.targeting is not None else {}, db, db.get(M.User, a.owner_id))
 
 
@@ -607,11 +613,13 @@ def blocked_advertisers(db: Session, u: M.User, cs) -> set[str]:
 def eligible(db: Session, u: M.User, c: A.Campaign, place: str, now: int, at: tuple[float, float] | None = None, blocked: set[str] | None = None) -> bool:
     """blocked: the advertiser ids whose owner is in a block with this viewer, worked out once per slot (blocked_advertisers); None = asked here."""
     from .routes_money import country_of
+    db.info["viewer_at"] = at      # an ad group's own circle asks the same point (ad_groups.creative_ok)
     if place not in (c.placements or []): return False
     if _no_sale(db, c): return False  # nothing more is sold for somebody whose account is being deleted
     if AP.is_house(db, c) and not AP.house_may_run(db, c): return False  # R170: a house campaign stops with its product (paused, inactive, not authorised) or the switch
     if c.id in hidden_ads(u): return False  # HGV2-D5: "Hide this ad" is saved on the server and applies on every device
     if not CRV.servable(db, c, place, u): return False  # has creatives but none approved for this placement
+    if (c.creative or {}).get("learnRouteId") and not __import__("app.learn_route_ads", fromlist=["x"]).for_viewer(db, u, c, place): return False  # R186: only to people who may open that listing now
     if not MEAS.allowed(db, c.id, u): return False  # running A/B test: this viewer belongs to another arm
     if not c.start_at <= now < c.end_at: return False
     from .adult import is_known_adult
@@ -776,7 +784,8 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
                    "url": say("url"), "mediaUrl": (c.creative or {}).get("mediaUrl"),
                    **({"seals": sl} if (sl := ad_seals(db, adv.owner_id, "hush" if place in CRV._HUSH else "glow") if adv else []) else {}),
                    "why": PPL.why(db, u, c.targeting or {}),
-                   "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place)},
+                   **({"learnRoute": lr} if old.get("learnRouteId") and (lr := __import__("app.learn_route_ads", fromlist=["x"]).for_viewer(db, u, c, place)) else {}),
+                   "billing": w["bid"].bid_type, "token": AU.seal(c.id, u.id, w["bid"].bid_type, w["price"], now, place, cr.id if cr else None)},
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
 class EventIn(BaseModel):
@@ -825,6 +834,9 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
             spent_today = spent_on(db, cid, day(now))
             if spent_today >= c.daily_cap: CR.record_invalid(db, cid, u.id, "daily_cap", now); db.commit(); return {"counted": False, "reason": "daily cap reached"}
             cost = min(cost, c.daily_cap - spent_today)
+        if (left := AG.left_today(db, c, tok.get("cr"), day(now))) is not None:      # 15 Dec: the day's budget of its ad group
+            if left <= 0: CR.record_invalid(db, cid, u.id, "daily_cap", now); db.commit(); return {"counted": False, "reason": "the ad group's budget for today is used"}
+            cost = min(cost, left)
         cost = BILL.can_spend(db, c.advertiser_id, min(cost, c.budget - c.spent), now, cid)  # wallet + credit line, monthly spend limit
         if cost <= 0:
             if c.spent >= c.budget: c.status = "completed"; db.commit(); return {"counted": False, "reason": "budget spent"}
@@ -837,6 +849,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
     if b.type == "impression": c.impressions += 1; ZR.count_impression(db, c, now)
     elif b.type == "click": c.clicks += 1
     _count_place(db, cid, tok.get("pl") or "feed", b.type, cost)
+    PARTS.count(db, cid, tok.get("cr"), u.id, b.type, cost, day(now))
     if cost:
         c.spent += cost
         wallet_add(db, c.advertiser_id, "spend", -cost, idem=f"spend:{ev.id}", campaign_id=cid)

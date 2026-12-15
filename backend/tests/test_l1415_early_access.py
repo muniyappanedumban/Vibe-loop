@@ -9,7 +9,7 @@ from tests.test_earn import on, fake_provider  # noqa: F401
 def test_early_access(client, admin, riya, monkeypatch):
     pid = client.post("/posts", json={"kind": "thought", "text": "first look"}, headers=riya).json()["id"]
     assert client.put(f"/posts/{pid}/early-access", json={"hours": 5}, headers=riya).status_code == 404      # switch OFF
-    monkeypatch.setitem(BASE["features"], "earlyAccess", True); from app.cache import cache; cache.clear()
+    monkeypatch.setitem(BASE["features"], "earlyAccess", True); monkeypatch.setitem(BASE["features"], "tips", True); from app.cache import cache; cache.clear()
     import app.monetize_eligibility as ME; monkeypatch.setattr(ME, "eligible", lambda db, u: True)
     assert client.put(f"/posts/{pid}/early-access", json={"hours": 5}, headers=riya).status_code == 409      # no price set yet
     fan = login(client, "u4@demo.vibeloop.app")
@@ -20,6 +20,8 @@ def test_early_access(client, admin, riya, monkeypatch):
     assert client.put(f"/posts/{pid}/early-access", json={"hours": 5}, headers=riya).status_code == 200
     def seen(h): return client.get(f"/posts/{pid}", headers=h).json()
     p = seen(fan); assert p["earlyAccess"]["locked"] and p["text"] is None and p["earlyAccess"]["pricePaise"] == 4900
+    monkeypatch.setitem(BASE["features"], "tips", False); cache.clear(); assert seen(fan)["earlyAccess"]["pricePaise"] is None      # paying is off: no buy button
+    monkeypatch.setitem(BASE["features"], "tips", True); cache.clear()
     assert seen(riya)["text"] == "first look"                                                                 # the author always sees it
     on(client, admin)
     o = client.post(f"/posts/{pid}/early-access/buy", json={}, headers=fan); assert o.status_code == 200, o.text

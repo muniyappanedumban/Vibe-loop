@@ -23,6 +23,8 @@ export async function saveUrlToGallery(url: string, name: string): Promise<'gall
   try { const M = await lib(); await M.saveToLibraryAsync(out.uri).catch(() => { throw new Error('The photo or video could not be saved. Try again.'); }); } finally { F.deleteAsync(out.uri, { idempotent: true }).catch(() => {}); }
   return 'gallery';
 }
+/** A picture or video made on this phone by the person's own tap on Save. */
+export const toGallery = async (localUri: string) => { await (await lib()).saveToLibraryAsync(localUri); };
 export const autoSaveWanted = () => Platform.OS !== 'web' && on('autoSaveOwnPosts') && ((require('../store/useStore').useStore.getState().settings ?? {}) as any).autoSaveOwn === true;
 /** After one's own post is published: copy the photo/video that is already on this phone into the gallery. Never blocks or fails the post. */
 export async function autoSaveOwn(localUri?: string | null) {

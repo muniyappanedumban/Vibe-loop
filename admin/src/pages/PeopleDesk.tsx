@@ -1,8 +1,11 @@
 // People and money desk (owner 14 Dec; features.peopleDesk, OFF): counts about accounts on one page, read from /admin/people/overview.
 // Numbers only. What the server does not collect is shown as "Not counted" with the reason, never as zero. Money totals, tax and support stay on their own pages and are linked.
+import { districtText } from '../adZoneForm';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { useApi, loadError } from '../api';
+import { TileCredit, TileLayer, useMapTiles } from './MapTiles';
+import { bubble, H, INDIA, STATE_AT, toXY, W } from '../mapShapes';
 import { RANGES, rangeOf, indiaDay, count, NOT_COUNTED_NAMES, rupees, profitOf, SITE_NAMES, daysIn, type Overview, type Visits, type Parts } from '../peopleDesk';
 
 const TABS: [string, string][] = [['overview', 'Overview'], ['phones', 'Phones'], ['kinds', 'Kinds of account'], ['parts', 'Glow, Hush and other parts'], ['places', 'Places'], ['payments', 'Payments'], ['web', 'Website visits'], ['profit', 'Profit'], ['later', 'Not counted yet'], ['more', 'Money, tax and help']];
@@ -17,13 +20,14 @@ export function PeopleDesk() {
   const res = useApi<Overview>(`/admin/people/overview?first=${r.first}&last=${r.last}${state ? `&state=${encodeURIComponent(state)}` : ''}`);
   const d = res.data; const all = useApi<Overview>(`/admin/people/overview?first=${today}&last=${today}`);   // the list of states comes from the all-India answer
   const states = Object.keys(all.data?.places ?? {}).filter(k => k !== 'other').sort();
+  const geo = useApi<{ code: string; name: string }[]>('/geo/states'); const stateName = (k: string) => geo.data?.find(x => x.code === k)?.name ?? k;
   const tiles = (rows: [string, number | null | undefined, string?][]) => <div className="kpis">{rows.map(([l, v, s]) => <Kpi key={l} label={l} value={count(v)} sub={s} />)}</div>;
   return <div className="grid" style={{ gap: 14 }}>
     <div className="row" role="tablist" aria-label="People and money">{TABS.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={'btn sm' + (tab === k ? '' : ' ghost')} onClick={() => setTab(k)}>{l}</button>)}</div>
     {tab !== 'more' && tab !== 'later' && tab !== 'profit' ? <div className="row" style={{ flexWrap: 'wrap' }}>
       <label className="small">Days <select value={kind} onChange={e => setKind(e.target.value)}>{RANGES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       {kind === 'custom' ? <><label className="small">From <input type="date" max={today} value={a} onChange={e => setA(e.target.value)} /></label><label className="small">To <input type="date" max={today} value={b} onChange={e => setB(e.target.value)} /></label></> : null}
-      {tab === 'web' ? null : <label className="small">State <select value={state} onChange={e => setState(e.target.value)}><option value="">All of India</option>{states.map(s => <option key={s} value={s}>{s}</option>)}</select></label>}
+      {tab === 'web' ? null : <label className="small">State <select value={state} onChange={e => setState(e.target.value)}><option value="">All of India</option>{states.map(s => <option key={s} value={s}>{stateName(s)}</option>)}</select></label>}
       <span className="muted small">{r.first === r.last ? r.first : `${r.first} to ${r.last}`}{state && tab !== 'web' ? ` · ${state}` : ''}</span>
     </div> : null}
     {badDates ? <p className="small" role="alert">Choose a first and a last day, not after today and at most a year apart. Showing the last 30 days until then.</p> : null}
@@ -41,10 +45,11 @@ export function PeopleDesk() {
       {tab === 'kinds' ? (d.kinds ? <>{tiles([['Personal', d.kinds.personal], ['Professional', d.kinds.professional], ['Organisation', d.kinds.organisation], ['Advertisers (Ads Manager)', d.kinds.advertisers], ['Enterprise companies', d.kinds.enterpriseCompanies],
           ['Accounts sharing an email', d.kinds.sharedEmailAccounts, 'more than one account'], ['Closing (asked to delete)', d.kinds.closing, 'still inside the waiting days'], ['Suspended', d.accounts.suspended]])}
         <Card title="Erased accounts"><p className="note">{d.notCounted.erased}</p></Card></> : <p className="muted">Kinds of account are counted for all of India. Choose "All of India" to see them.</p>) : null}
+      {tab === 'places' && d.places ? <PlacesMap by={d.places} /> : null}
       {tab === 'places' ? (d.places ? <Card title="Accounts by state"><p className="note">A state with very few people is not shown by itself; it is counted under Other. Numbers are rounded. {count(d.placeUnknown)} accounts have no state yet. Districts, zones and sub-zones are set up in <a className="link" href="#/zones">Zones</a>.</p>
-        <div style={{ overflowX: 'auto' }}><table><thead><tr><th>State</th><th>Accounts</th></tr></thead><tbody>{Object.entries(d.places).sort((x, y) => y[1] - x[1]).map(([k, v]) => <tr key={k}><td>{k === 'other' ? 'Other' : k}</td><td>{count(v)}</td></tr>)}
-          {Object.keys(d.places).length === 0 ? <tr><td colSpan={2}>No state has enough people to show yet.</td></tr> : null}</tbody></table></div></Card> : d.districts ? <Card title={`Accounts by district in ${state}`}><p className="note">From the district people chose in their profile. {count(d.districtUnknown)} accounts here have not chosen one. A district with very few people is counted under Other; numbers are rounded. {d.notCounted.subZones}</p>
-        <div style={{ overflowX: 'auto' }}><table><thead><tr><th>District</th><th>Accounts</th></tr></thead><tbody>{Object.entries(d.districts).sort((x, y) => y[1] - x[1]).map(([k, v]) => <tr key={k}><td>{k === 'other' ? 'Other' : k}</td><td>{count(v)}</td></tr>)}
+        <div style={{ overflowX: 'auto' }}><table><thead><tr><th>State</th><th>Accounts</th></tr></thead><tbody>{Object.entries(d.places).sort((x, y) => y[1] - x[1]).map(([k, v]) => <tr key={k}><td>{k === 'other' ? 'Other' : stateName(k)}</td><td>{count(v)}</td></tr>)}
+          {Object.keys(d.places).length === 0 ? <tr><td colSpan={2}>No state has enough people to show yet.</td></tr> : null}</tbody></table></div></Card> : d.districts ? <Card title={`Accounts by district in ${stateName(state)}`}><p className="note">From the district people chose in their profile. {count(d.districtUnknown)} accounts here have not chosen one. A district with very few people is counted under Other; numbers are rounded. {d.notCounted.subZones}</p>
+        <div style={{ overflowX: 'auto' }}><table><thead><tr><th>District</th><th>Accounts</th></tr></thead><tbody>{Object.entries(d.districts).sort((x, y) => y[1] - x[1]).map(([k, v]) => <tr key={k}><td>{k === 'other' ? 'Other' : districtText(k)}</td><td>{count(v)}</td></tr>)}
           {Object.keys(d.districts).length === 0 ? <tr><td colSpan={2}>No district has enough people to show yet.</td></tr> : null}</tbody></table></div></Card> : null) : null}
       {tab === 'places' && d.zones ? <Card title="Accounts by zone"><p className="note">A zone is a group of states, set up in <a className="link" href="#/zones">Zones</a>. Choose a state above to see its districts.</p>
         <div style={{ overflowX: 'auto' }}><table><thead><tr><th>Zone</th><th>Accounts</th></tr></thead><tbody>{d.zones.map(z => <tr key={z.zone}><td>{z.name}</td><td>{count(z.accounts)}</td></tr>)}
@@ -57,6 +62,15 @@ export function PeopleDesk() {
         {LINKS.map(([k, l, why]) => <div key={k} className="frow"><div className="grow"><b>{l}</b><small>{why}</small></div><a className="btn sm ghost" href={`#/${k}`}>Open</a></div>)}</Card> : null}
     </>}
   </div>;
+}
+
+/** The same state totals as the table, on the map. One circle for a state, never for a person; small states are already folded under Other by the server. */
+function PlacesMap({ by }: { by: Record<string, number> }) {
+  const { Card } = KIT; const tiles = useMapTiles(); const rows = Object.entries(by).filter(([k]) => STATE_AT[k.toUpperCase()]).sort((a, b) => b[1] - a[1]); const max = Math.max(0, ...rows.map(x => x[1]));
+  return <Card title="Accounts on the map">{rows.length ? <div className="zmwrap"><svg viewBox={`0 0 ${W} ${H}`} className="zmap" style={{ cursor: 'default' }} role="img" aria-label="Map of India with accounts by state">
+    <rect width={W} height={H} className="zmbg" /><TileLayer cfg={tiles} v={INDIA} />
+    {rows.map(([k, n]) => { const [la, ln] = STATE_AT[k.toUpperCase()]; const [x, y] = toXY(INDIA, la, ln); return <g key={k}><circle cx={x} cy={y} r={bubble(n, max)} className="zmmine" /><text x={x} y={y + 4} textAnchor="middle" className="zmhittext">{k.toUpperCase()} {count(n)}</text></g>; })}
+  </svg><TileCredit cfg={tiles} /></div> : <p className="muted small">No state has enough people to place on the map yet.</p>}</Card>;
 }
 
 function WebVisits({ first, last }: { first: string; last: string }) {

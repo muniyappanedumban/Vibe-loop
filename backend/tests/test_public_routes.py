@@ -37,6 +37,7 @@ PUBLIC = {
     "GET /motion/assets",      # admin artwork for motion slots: the same for everyone, no personal data (motion_cfg)
     "POST /auth/session/end",      # a sign-out told later: proven by its own end code, never a bearer (session_end)
     "GET /auth/google/config",      # what a sign-in screen needs to show the Google button: on/off and the public client id, the same for everyone (google_signin)
+    "GET /auth/company/config", "POST /auth/company/start", "POST /auth/company/finish",      # company sign-in (entSso, OFF): before a sign-in there is nobody; start and finish share the login limit
     "GET /_site",
     "GET /_site/",
     "GET /_site/.well-known/apple-app-site-association",

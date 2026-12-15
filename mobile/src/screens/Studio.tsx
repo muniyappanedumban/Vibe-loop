@@ -100,13 +100,15 @@ async function upload(localUri: string, mime = 'image/jpeg', onProgress?: (p: nu
   catch (e: any) { if (e instanceof ApiError && e.status === 0) throw new Error('Network offline'); throw e; }
 }
 
+// A look changes the colours (and may shorten the clip, as its line says), never the speed: "Slow reveal" used to post people's videos at half
+// speed (owner, 15 Dec 2026). Speed is only what the person taps under Speed.
 const LOOKS = [
-  { key: 'slowreveal', name: 'Slow reveal', lens: 'cinematic', speed: 0.5, maxSec: 10, hint: 'half speed, first 10 s, teal-orange grade' },
-  { key: 'quickcut', name: 'Quick cut', lens: 'none', speed: 1.5, maxSec: 15, hint: '1.5× speed, 15 s hook' },
-  { key: 'goldenhour', name: 'Golden hour', lens: 'warm', speed: 1, maxSec: 0, hint: 'warm sunset grade' },
-  { key: 'nightdrive', name: 'Night drive', lens: 'midnight', speed: 1, maxSec: 0, hint: 'deep night grade' },
-  { key: 'oldreel', name: 'Old reel', lens: 'vintage', speed: 1, maxSec: 0, hint: 'faded film grade' },
-  { key: 'festreel', name: 'Festival reel', lens: 'festival', speed: 1.5, maxSec: 15, hint: 'festive glow, 1.5×, 15 s' },
+  { key: 'slowreveal', name: 'Slow reveal', lens: 'cinematic', maxSec: 10, hint: 'first 10 s, teal-orange grade' },
+  { key: 'quickcut', name: 'Quick cut', lens: 'none', maxSec: 15, hint: 'first 15 s' },
+  { key: 'goldenhour', name: 'Golden hour', lens: 'warm', maxSec: 0, hint: 'warm sunset grade' },
+  { key: 'nightdrive', name: 'Night drive', lens: 'midnight', maxSec: 0, hint: 'deep night grade' },
+  { key: 'oldreel', name: 'Old reel', lens: 'vintage', maxSec: 0, hint: 'faded film grade' },
+  { key: 'festreel', name: 'Festival reel', lens: 'festival', maxSec: 15, hint: 'festive glow, first 15 s' },
 ];
 export function NewPost({ navigation, route }: any) {
   const [tAspect, setTAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16' | null>(null);  // #366 text-post crop preset
@@ -143,6 +145,8 @@ export function NewPost({ navigation, route }: any) {
   useEffect(() => { const d = first?.file.durationSec ?? 0; setVEdit(v => ({ trimStart: 0, trimEnd: d, speed: startSpeed(presetRef.current, first?.file.kind), captions: [], coverAt: undefined, ...(v.voice ? { voice: v.voice } : {}) })); }, [first?.id]);
   const simple = useSimple(); const [open, setOpen] = useState<'edit' | 'more' | null>(null); const [tool, setTool] = useState<string | null>(null);   // simple LoopVib (OFF): one share page; a short list of tools, one open at a time, each opening under its list. What was set in a closed one still counts
   const adv = (k: string) => !simple || tool === k;
+  // Owner, 15 Dec 2026: the tools sit in one row right under the picture; while one is open, only its own choices stand below it.
+  const volOn = useConfig(c => (c.cfg.features as any).postVolume === true) && mode === 'post'; const [hear, setHear] = useState(true); const QUICK = ['sound', 'looks', 'video', 'layers', 'draw']; const quick = simple && !!tool && QUICK.includes(tool);
   const tools = (which: 'edit' | 'more', icon: 'wand' | 'gear', title: string, list: [string, string, boolean][]) => !simple ? null : <Card style={{ marginTop: S.md, marginBottom: S.sm }}>
     <Row icon={icon} title={title} sub={list.filter(x => x[2]).map(x => x[1]).join(', ')} onPress={() => { setTool(null); setOpen(o => (o === which ? null : which)); }} />
     {open === which ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{list.filter(x => x[2]).map(([k, label]) => <Chip key={k} label={label} active={tool === k} onPress={() => setTool(x => (x === k ? null : k))} />)}</View> : null}
@@ -225,15 +229,14 @@ export function NewPost({ navigation, route }: any) {
 
   // A cinema look, and a campaign's saved style (StyleLocks, features.creatorTools OFF)
   const looksNow = LOOKS.filter(lk => lk.lens === 'none' || lenses.some(l => l.key === lk.lens)); const [styleColor, setStyleColor] = useState('');
-  const takeLook = (lk: typeof LOOKS[number]) => { const d = local?.duration || 15; setLook(lk.key); setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, speed: lk.speed, trimStart: 0, trimEnd: lk.maxSec ? Math.min(d, lk.maxSec) : d })); };
+  const takeLook = (lk: typeof LOOKS[number]) => { const d = local?.duration || 15; setLook(lk.key); setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, trimStart: 0, trimEnd: lk.maxSec ? Math.min(d, lk.maxSec) : d })); };
   const styleNow: Lock = { lens, look: local?.kind === 'video' ? look ?? '' : '', font: capStyle ?? '', color: layers.find(l => l.kind === 'text')?.color ?? styleColor };
   const takeStyle = (l: Lock) => {
     const u = usable(l, { lenses: lenses.filter(x => offeredFor(x.key, local?.kind)).map(x => x.key), looks: local?.kind === 'video' ? looksNow.map(x => x.key) : [], fonts: ['pop', 'clean', 'neon'] });
     const lk = looksNow.find(x => x.key === u.look);
-    // The person's own trim stays; a look with a longest length only shortens it. Without a look, the speed the last look set goes too.
-    const was = LOOKS.find(x => x.key === look); setLook(lk?.key ?? null);
-    if (lk) { setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, speed: lk.speed, trimEnd: lk.maxSec ? Math.min(v.trimEnd || local?.duration || lk.maxSec, v.trimStart + lk.maxSec) : v.trimEnd })); }
-    else if (was) setVEdit(v => (v.speed === was.speed ? { ...v, speed: 1 } : v));
+    // The person's own trim stays; a look with a longest length only shortens it. The speed is theirs too.
+    setLook(lk?.key ?? null);
+    if (lk) { setLens(lk.lens); setPower(1); setVEdit(v => ({ ...v, trimEnd: lk.maxSec ? Math.min(v.trimEnd || local?.duration || lk.maxSec, v.trimStart + lk.maxSec) : v.trimEnd })); }
     if (u.lens) { setLens(u.lens); setPower(1); }
     if (u.font) { const style = u.font as Caption['style']; setCapStyle(style); setVEdit(v => ({ ...v, captions: v.captions.map(c => ({ ...c, style })) })); }
     if (u.color) { const color = u.color; setStyleColor(color); setCapColor(color); setLayers(a => a.map(x => (x.kind === 'text' ? { ...x, color } : x))); }
@@ -387,7 +390,7 @@ export function NewPost({ navigation, route }: any) {
     <Segmented options={MODES.map(m => ({ key: m, label: m === 'post' ? lxDrop : m === 'story' ? lxBlink : lxThought }))} value={mode as any} onChange={k => setMode(k as any)} />
     <View style={{ flexDirection: 'row', gap: S.sm }}>{btns}</View></View> : btns;
   // Simple: the words come right under the photo, where they are seen without scrolling.
-  const captionUp = simple && !!local && mode !== 'thought'; const captionBox = <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Story text' : 'Caption — use #tags and @mentions'} value={toBox(text)} onChangeText={b => { const v = fromBox(b); setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><SuggestBar text={text} kind="vibe" f={mf} /><MojiKeyboard f={mf} /></View>;
+  const captionUp = simple && !!local && mode !== 'thought' && !quick; const captionBox = <View style={{ marginTop: S.lg }}><Field label={mode === 'story' ? 'Story text' : 'Caption — use #tags and @mentions'} value={toBox(text)} onChangeText={b => { const v = fromBox(b); setText(v); if (!v.trim()) setAiText(false); }} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} multiline placeholder={mode === 'story' ? 'Say it in a line' : 'Say something real… #chai @name'} maxLength={capMax} /><View style={{ alignItems: 'flex-end' }}><MojiKeyButton f={mf} /></View><SuggestBar text={text} kind="vibe" f={mf} /><MojiKeyboard f={mf} /></View>;
   return (
     <FooterHost>
       <Screen bottom={200} noTop>
@@ -420,9 +423,9 @@ export function NewPost({ navigation, route }: any) {
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginTop: S.sm, paddingHorizontal: swipeOn ? S.lg + 4 : 0 }}>{([null, '1:1', '4:5', '16:9', '9:16'] as const).map(a => <Chip key={a ?? 'auto'} label={a ?? 'Auto'} active={tAspect === a} onPress={() => setTAspect(a)} />)}</View></View>
           ) : (
             touch && local ? <View style={{ alignSelf: 'center', width: tf.w, height: tf.h }}><View style={{ width: tf.w, height: tf.h, borderRadius: 26, overflow: 'hidden' }}>
-              {local.kind === 'video' ? <VideoClip uri={local.uri} edit={vEdit} lens={drawn} city={place.split(',').pop()?.trim()} h={tf.h} /> : apiEdit ? <EditedMedia uri={local.uri} edit={apiEdit} width={tf.w} height={tf.h} /> : <Media uri={local.uri} hue={hue} lens={drawn} city={place.split(',').pop()?.trim()} h={tf.h} />}
+              {local.kind === 'video' ? <VideoClip uri={local.uri} edit={vEdit} lens={drawn} city={place.split(',').pop()?.trim()} muted={!simple || !hear || busy} h={tf.h} /> : apiEdit ? <EditedMedia uri={local.uri} edit={apiEdit} width={tf.w} height={tf.h} /> : <Media uri={local.uri} hue={hue} lens={drawn} city={place.split(',').pop()?.trim()} h={tf.h} />}
               {drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}{touchOn}</View><BinSpot over={bin} w={tf.w} h={tf.h} /></View> :
-            local?.kind === 'video' ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><VideoClip uri={local.uri} edit={vEdit} lens={drawn} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 380} />{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</View> :
+            local?.kind === 'video' ? <View style={{ borderRadius: 26, overflow: 'hidden' }}><VideoClip uri={local.uri} edit={vEdit} lens={drawn} city={place.split(',').pop()?.trim()} muted={!simple || !hear || busy} h={mode === 'story' ? 420 : 380} />{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</View> :
             local && first && !isNoEdit(first.edit) ? <EditedMedia uri={local.uri} edit={toApiEdit(first.edit, first.file.width, first.file.height)} radius={26}>{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}</EditedMedia> :
             <Media uri={local?.uri} hue={hue} lens={drawn} city={place.split(',').pop()?.trim()} h={mode === 'story' ? 420 : 330} radius={26}>
               {mode === 'story' && text ? <Text style={s.storyText}>{text}</Text> : null}{textOk ? <CanvasText stickers={layers} /> : null}{drawOk ? <CanvasDrawing drawing={toServer(drawing)} /> : null}
@@ -432,9 +435,20 @@ export function NewPost({ navigation, route }: any) {
         </View>
 
         {touch ? <TouchBar list={layers} onChange={setLayers} at={tAt} setAt={setTAt} onAddText={addWords} editing={tEdit} setEditing={setTEdit} locked={held[0]} fit={fit} /> : null}
+        {simple && local && mode !== 'thought' ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: S.md }} contentContainerStyle={{ gap: S.sm, paddingRight: S.md }} accessibilityLabel={$t("app.screens.Studio.edit", "Edit")}>
+          {([['sound', hear && vEdit.volume !== 0 ? 'wave' : 'mic', $t("app.screens.Studio.quick_sound", "Sound"), local.kind === 'video'], ['looks', 'palette', $t("app.screens.Studio.quick_filters", "Filters"), true], ['video', 'scissors', $t("app.screens.Studio.quick_trim", "Trim and speed"), local.kind === 'video'],
+            ['layers', 'text', $t("app.screens.Studio.tool_layers", "Text and stickers"), textOk], ['draw', 'wand', $t("app.screens.Studio.tool_draw", "Draw"), drawOk]] as [string, any, string, boolean][]).filter(x => x[3]).map(([k, icon, label]) => <Chip key={k} icon={icon} label={label} active={tool === k} onPress={() => setTool(x => (x === k ? null : k))} />)}
+          {quick ? <Chip icon="check" label={$t("app.screens.Studio.quick_done", "Done")} onPress={() => setTool(null)} /> : null}
+        </ScrollView> : null}
+        {simple && tool === 'sound' && local?.kind === 'video' ? <Card style={{ marginTop: S.md }}>
+          <Row icon="wave" title={$t("app.screens.Studio.hear_it", "Play the sound here")} sub={$t("app.screens.Studio.hear_why", "Only on this page. It changes nothing in the post.")} right={<Toggle value={hear} onChange={setHear} label={$t("app.screens.Studio.hear_it", "Play the sound here")} />} />
+          {volOn ? <><Text style={[T.small, { marginTop: S.sm, marginBottom: S.xs }]}>{$t("app.screens.Studio.post_volume", "How loud the post is")}</Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>{([[0, $t("app.screens.Studio.vol_mute", "No sound")], [50, $t("app.screens.Studio.vol_half", "Half")], [100, $t("app.screens.Studio.vol_filmed", "As filmed")], [150, $t("app.screens.Studio.vol_louder", "Louder")], [200, $t("app.screens.Studio.vol_loudest", "Twice as loud")]] as [number, string][]).map(([v, label]) => <Chip key={v} label={label} active={(vEdit.volume ?? 100) === v} onPress={() => setVEdit(x => ({ ...x, volume: v }))} />)}</View>
+            {(vEdit.volume ?? 100) > 100 ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Studio.vol_louder_why", "You hear the louder sound once it is posted.")}</Text> : null}</> : null}
+        </Card> : null}
         {captionUp ? captionBox : null}
         {mode !== 'thought' ? (<>
-          <View style={{ marginTop: S.md }}>
+          <View style={{ marginTop: S.md, display: quick ? 'none' : 'flex' }}>
             {mode === 'post' && local?.kind === 'video' && vTypes.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }} accessibilityLabel={$t("app.screens.Studio.video_type", "Video type")}>
               <Chip label={`Post · ${fmtDur(postVidMax)}`} active={!videoType} onPress={() => setVideoType(null)} />
               {vTypes.map(t => <Chip key={t.key} label={`${t.label} · ${fmtDur(videoMaxSec(t.key, limits, postVidMax))}`} active={videoType === t.key} onPress={() => setVideoType(t.key)} />)}
@@ -455,7 +469,6 @@ export function NewPost({ navigation, route }: any) {
             {busy && prog == null && tray.items.length ? <Ev motionKey="glow.upload_progress" kind="rise"><Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Studio.uploading", "Uploading")} {Math.round(tray.progress * 100)}%…</Text></Ev> : null}
           </View>
           {!isOnline && local ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Studio.sign_in_to_upload_this_photo", "Sign in to upload this photo.")}</Text> : null}
-          {local ? tools('edit', 'wand', $t("app.screens.Studio.edit", "Edit"), [['video', $t("app.screens.Studio.tool_video", "Trim, speed, captions"), local.kind === 'video'], ['looks', $t("app.screens.Studio.tool_looks", "Looks"), true], ['layers', $t("app.screens.Studio.tool_layers", "Text and stickers"), textOk], ['draw', $t("app.screens.Studio.tool_draw", "Draw"), drawOk]]) : null}
           {adv('video') && local?.kind === 'video' ? (
             <Card style={{ marginTop: S.md }}>
               <Text style={T.h3}>{$t("app.screens.Studio.auto_edit", "Auto Edit")}</Text>
@@ -555,7 +568,7 @@ export function NewPost({ navigation, route }: any) {
           <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}>{(swipeOn ? BGS.map(x => x === '#14B88D' ? '#38BDF8' : x) : BGS).map(b => <Pressable accessibilityRole="button" key={b} onPress={() => setBg(b)} accessibilityLabel={`Background ${b}`} style={[s.swatch, { backgroundColor: b }, swipeOn && { borderWidth: 1, borderColor: C.line }, bg === b && { borderColor: swipeOn ? C.violet : C.lime, borderWidth: 3 }]} />)}</View>
         )}
 
-        {captionUp ? null : captionBox}
+        {captionUp || quick ? null : captionBox}
         {tools('more', 'gear', $t("app.screens.Studio.more_tools", "More"), [['words', $t("app.screens.Studio.tool_words", "Help with words"), mode === 'post' || sugOn], ['about', mode === 'story' ? $t("app.screens.Studio.tool_timer", "How long it stays") : $t("app.screens.Studio.tool_about", "Mood, poll, sound"), true], ['canvas', $t("app.screens.Studio.tool_canvas", "Audio and big caption"), canvasOn && mode === 'post' && isOnline], ['studio', $t("app.screens.Studio.tool_studio", "Studio"), true]])}
         {simple && adv('studio') ? <Chip label={$t("app.screens.Studio.studio_memes_sounds_more", "Studio · memes, sounds & more")} icon="palette" onPress={() => navigation.navigate('StudioHub')} /> : null}
         {adv('words') && mode === 'post' ? <WriteHelp idea={text} kinds={['caption', 'description', 'title']} use={$t("app.screens.Studio.use_text", "Add to my text")} onUse={v => { setText(x => (x.trim() ? `${x.trimEnd()}\n\n${v}` : v).slice(0, 2200)); setAiText(true); }} /> : null}

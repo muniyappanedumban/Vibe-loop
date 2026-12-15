@@ -12,6 +12,8 @@ import { savePng, saveFile } from '../lib/savePng';
 import { RajiDraft } from '../components/RajiDraft';
 import { DesignSheet, SheetRef } from '../components/DesignSheet';
 import { DesignKind, KINDS, KIND_ORDER, LOOKS, layout, lookOf, pixels, ready, fileName } from '../lib/designKinds';
+import { LSet, Template, drawTemplate, templateFile, templatePixels, templateReady } from '../lib/designLibrary';
+import { TemplatePicker } from '../components/TemplatePicker';
 import { MakerState, leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
 import { rupeeText } from '../lib/applyFee';
 
@@ -23,17 +25,22 @@ export function DesignMaker({ route }: any) {
   const [busy, setBusy] = useState(false); const [ask, setAsk] = useState<PriceAsk | null>(null); const { toast, show } = useToast(); const { width } = useWindowDimensions();
   const sheet = useRef<SheetRef>(null); const idem = useRef(newIdem()); const counted = useRef(false); const want = useRef<'png' | 'pdf'>('png');
   useEffect(() => { call<MakerState>('GET', '/maker').then(setSt).catch(() => setSt(null)); }, []);
-  const k = KINDS[kind]; const ops = useMemo(() => layout(kind, v, lookOf(look)), [kind, v, look]); const mine = st?.design;
-  const pickKind = (n: DesignKind) => { if (n === kind) return; setKind(n); counted.current = false; idem.current = newIdem(); setAsk(null); };      // another kind is another design
+  const [tpl, setTpl] = useState<{ t: Template; set: LSet } | null>(null); const [browse, setBrowse] = useState(false);      // a ready-made design (designLibrary); null = the four plain kinds
+  const k = tpl ? tpl.set : KINDS[kind]; const part = tpl ? tpl.t.set : kind; const mine = st?.design;
+  const ops = useMemo(() => (tpl ? drawTemplate(tpl.t, tpl.set, v, lookOf(look), !Object.values(v).some(x => x?.trim())) : layout(kind, v, lookOf(look))), [tpl, kind, v, look]);
+  const another = () => { counted.current = false; idem.current = newIdem(); setAsk(null); };
+  const pickTpl = (t: Template, set: LSet) => { if (t.id !== tpl?.t.id) another(); setTpl({ t, set }); setLook(t.look); setBrowse(false); };
+  const pickKind = (n: DesignKind) => { if (n === kind && !tpl) return; setTpl(null); setKind(n); another(); };      // another kind is another design
   const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (m) setPhoto(m.uri); } catch (e: any) { show(e.message, 'err'); } };
+  const ok = tpl ? templateReady(tpl.set, v, !!photo) : ready(kind, v, !!photo);
   // The first save of a design counts it. Past the free ones the server answers with the price; nothing is paid until the person taps the price.
   const save = async (as: 'png' | 'pdf', payPaise?: number) => {
-    if (busy || !ready(kind, v, !!photo)) return; want.current = as; setBusy(true);
+    if (busy || !ok) return; want.current = as; setBusy(true);
     try {
       if (!counted.current) { const now = await call<any>('POST', '/maker/use', { tool: 'design', idem: idem.current, ...(payPaise ? { payPaise } : {}) }); setSt(s => (s ? { ...s, design: now } : s)); counted.current = true; setAsk(null); }
-      const px = pixels(kind); const png = await sheet.current!.png(px.width, px.height); const name = fileName(kind, v);
+      const px = tpl ? templatePixels(tpl.set) : pixels(kind); const png = await sheet.current!.png(px.width, px.height); const name = tpl ? templateFile(tpl.set, v) : fileName(kind, v);
       if (as === 'png') { if (await savePng(png, name)) show($t(K + 'saved_png', 'Picture saved')); return; }
-      const r = await call<{ pdf: string }>('POST', '/maker/design/pdf', { kind, png: png.replace(/\s/g, '') }, 30000);
+      const r = await call<{ pdf: string }>('POST', '/maker/design/pdf', { kind: part, png: png.replace(/\s/g, '') }, 30000);
       if (await saveFile(r.pdf, name, 'pdf', 'application/pdf')) show($t(K + 'saved_pdf', 'PDF saved'));
     } catch (e: any) {
       const price = askFrom(e?.status, e?.body);
@@ -44,13 +51,17 @@ export function DesignMaker({ route }: any) {
   };
   if (st === undefined) return <Screen><Header title={$t(K + 'title', 'Design maker')} /></Screen>;
   if (!mine?.on) return <Screen><Header title={$t(K + 'title', 'Design maker')} /><Text style={T.small}>{$t(K + 'off', "The design maker isn't available right now.")}</Text></Screen>;
-  const shown = Math.min(width - S.lg * 2, 420); const ok = ready(kind, v, !!photo); const may = counted.current || canMake(mine);
+  const shown = Math.min(width - S.lg * 2, 420); const may = counted.current || canMake(mine);
+  if (browse) return <Screen><Header title={$t(K + 'lib_title', 'Ready-made designs')} sub={$t(K + 'lib_sub', 'Tap one, then put in your own words.')} onBack={() => setBrowse(false)} /><TemplatePicker onPick={pickTpl} /></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'Design maker')} sub={$t(K + 'sub', 'Your words, made into a design. Save it as a picture or a PDF.')} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{KIND_ORDER.map(n => <Chip key={n} label={$t(`${K}kind_${n}`, KINDS[n].name)} active={kind === n} onPress={() => pickKind(n)} />)}</View>
-    {k.fields.map(f => <Field key={`${kind}.${f.key}`} label={$t(`${K}f_${kind}_${f.key}`, f.label)} placeholder={f.hint ? $t(`${K}h_${kind}_${f.key}`, f.hint) : undefined} value={v[f.key] ?? ''} maxLength={f.max}
+    {st?.library ? <View style={{ marginBottom: S.md }}>
+      <Btn kind={tpl ? 'ghost' : 'prism'} icon="layers" title={tpl ? $t(K + 'lib_change', 'Choose another design') : $t(K + 'lib_open', 'Start from a ready-made design')} onPress={() => setBrowse(true)} />
+      {tpl ? <Text style={[T.small, { marginTop: 6 }]}>{`${tpl.set.name}: ${tpl.t.name}`}</Text> : null}</View> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{KIND_ORDER.map(n => <Chip key={n} label={$t(`${K}kind_${n}`, KINDS[n].name)} active={!tpl && kind === n} onPress={() => pickKind(n)} />)}</View>
+    {k.fields.map(f => <Field key={`${part}.${f.key}`} label={$t(`${K}f_${part}_${f.key}`, f.label)} placeholder={f.hint ? $t(`${K}h_${part}_${f.key}`, f.hint) : undefined} value={v[f.key] ?? ''} maxLength={f.max}
       multiline={!!f.lines} numberOfLines={f.lines} onChangeText={(t: string) => setV(o => ({ ...o, [f.key]: t }))} />)}
-    {kind === 'resume' && st?.raji?.design ? <RajiDraft tool="design" hint={$t(K + 'raji_hint', 'Your work and what you are good at, in a line or two')} useTitle={$t(K + 'raji_use', 'Use as “About you”')} use={t => setV(o => ({ ...o, about: t.slice(0, 300) }))} /> : null}
+    {!tpl && kind === 'resume' && st?.raji?.design ? <RajiDraft tool="design" hint={$t(K + 'raji_hint', 'Your work and what you are good at, in a line or two')} useTitle={$t(K + 'raji_use', 'Use as “About you”')} use={t => setV(o => ({ ...o, about: t.slice(0, 300) }))} /> : null}
     {k.photo ? <Btn small kind="ghost" icon="image" style={{ alignSelf: 'flex-start', marginBottom: S.md }} title={photo ? $t(K + 'change_photo', 'Change photo') : $t(K + 'add_photo', 'Add your photo')} onPress={pick} /> : null}
     <Text style={[T.small, { marginBottom: 6 }]}>{$t(K + 'colour', 'Colour')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{LOOKS.map(l => <Chip key={l.key} label={$t(`${K}look_${l.key}`, l.name)} color={l.accent} active={look === l.key} onPress={() => setLook(l.key)} />)}</View>

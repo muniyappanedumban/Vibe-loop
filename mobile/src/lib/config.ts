@@ -27,7 +27,7 @@ export type Wallpaper = { id: string; name: string; kind: 'plain' | 'color' | 'g
 export type AppearanceCfg = { modes: Record<'social' | 'chat', ('light' | 'dark' | 'system' | 'schedule')[]>; split: boolean; defaults: Record<'social' | 'chat', 'light' | 'dark' | 'system' | 'schedule'>;
   amoled?: { enabled: boolean }; schedule?: { from: string; to: string };
   colorStudio?: { enabled: boolean }; sharedThemes?: { enabled: boolean; maxPublished: number };
-  wallpapers: { enabled: boolean; kinds: Record<string, boolean>; presets: Wallpaper[] }; keyboard: { enabled: boolean } };
+  wallpapers: { enabled: boolean; home?: boolean; kinds: Record<string, boolean>; presets: Wallpaper[] }; keyboard: { enabled: boolean } };
 export type Aud3 = 'everyone' | 'friends' | 'nobody';
 export type UserAppDefaults = {
   glow: { privateProfile: boolean; whoCanComment: 'everyone' | 'followers' | 'nobody'; lenses: string[]; feedTabs: string[]; reactions: string[]; hashtags: boolean; mentions: boolean; schedulePosts?: boolean; videoTypes?: string[] };

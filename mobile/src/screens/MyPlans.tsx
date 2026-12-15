@@ -1,4 +1,5 @@
 import { t as $t, useConfig } from '../lib/config';
+import { OnMap } from '../components/OnMap';
 import { usePulled } from '../lib/usePulled';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -73,6 +74,7 @@ export function MyPlans({ route }: any) {
         {tab === 'notes' && !edit && items.some((n: Note) => isMine(n, me)) ? <ExportNotes show={show} /> : null}
         {tab === 'plans' ? inOrder(items as Plan[], Date.now()).map(e => <Card key={e.id} style={{ marginBottom: S.sm, gap: S.sm }}>
           <Text style={T.h3}>{e.title}</Text><Text style={T.small}>{[new Date(e.at).toLocaleString('en-IN', { day: 'numeric', month: 'long', ...(e.yearly ? {} : { year: 'numeric' }), hour: 'numeric', minute: '2-digit' }), e.yearly ? $t("app.screens.MyPlans.yearly", "every year") : '', e.location].filter(Boolean).join(' · ')}</Text>
+          <OnMap place={e.location} />
           <Answers plan={e} mine={isMine(e, me)} run={run} busy={busy} />
           {isMine(e, me) ? remove(e.id, () => run('DELETE', `/me/planner/events/${e.id}`)) : theirs(e, '/me/planner')}
         </Card>) : null}

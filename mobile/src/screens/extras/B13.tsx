@@ -1,4 +1,5 @@
 import { SessionsLink } from '../LoopSessions';
+import { OnMap } from '../../components/OnMap';
 import { SkyGlyph } from '../../components/SkyGlyph';
 import { t as $t, useConfig } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -368,6 +369,7 @@ export function LendAHandNeed({ route, navigation }: any) {
     {!d ? <Wait err={err} retry={reload} /> : <>
       <Card style={{ backgroundColor: C.violetSoft }}>
         <Row icon="pin" title={d.place} sub={when(d.startsAt)} />
+        <OnMap place={d.place} />
         <Row icon="users" title={`${d.confirmed} of ${d.slots} slots confirmed`} sub={`${d.pending} waiting for the organiser${d.past ? ' · this date has passed' : d.status === 'closed' ? ' · sign-ups closed' : ''}`} />
         {d.details ? <Text style={[T.body, { marginTop: 6 }]}>{d.details}</Text> : null}<ReportFlag id={`need:${d.id}`} mine={d.mine} />
       </Card>

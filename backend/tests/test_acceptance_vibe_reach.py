@@ -313,6 +313,7 @@ def test_a05b_hush_switch_on_only_allowed_surfaces_adults_labelled(client, admin
     if "hushAds" not in pol: pytest.skip("NOT RUN: Hush placement switches (#487) not in this checkout")
     on(client, admin, cpmRate=20000, maxPerUserDay=10, hushAds=True, hushPlacements={"hush_inbox": True}, reason="A05b acceptance test (throwaway DB)")
     business(client, admin, riya); fund(client, riya, 200000)
+    assert client.get("/business/account", headers=riya).json()["policy"]["placements"] == ["feed", "explore", "hush_inbox"]      # the forms offer what is open, and only that
     c = campaign(client, riya, post(client, riya), placements=["hush_inbox"])
     assert client.post("/business/campaigns", headers=riya, json={"name": "Moods off", "postId": post(client, riya), "budget": 100000, "startAt": M.now_ms(),
                                                                   "endAt": M.now_ms() + 86_400_000, "placements": ["hush_moods"]}).status_code == 400  # switch off → can't buy

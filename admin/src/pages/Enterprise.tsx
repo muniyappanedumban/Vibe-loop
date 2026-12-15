@@ -1,6 +1,7 @@
 /* LoopVib for Enterprise: the staff desk (owner approved 13 Dec). Requests from businesses, the companies that were opened, and the
    starting templates by business type. Server: /admin/ent/* (backend/app/enterprise_admin.py), permission marketing; spending limits
    need finance. Everything answers 404 while the `enterprise` switch is off, and this page then says so. Each change asks for a reason. */
+import { CompanySignIn } from './EnterpriseSso';
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
@@ -146,12 +147,12 @@ function Templates({ say }: { say: Say }) {
 }
 
 export function Enterprise() {
-  const { Card } = KIT; const [tab, setTab] = useState<'requests' | 'companies' | 'templates' | 'prices' | 'help'>('requests'); const [msg, setMsg] = useState<string | null>(null);
+  const { Card } = KIT; const [tab, setTab] = useState<'requests' | 'companies' | 'templates' | 'prices' | 'sso' | 'help'>('requests'); const [msg, setMsg] = useState<string | null>(null);
   const probe = useApi<unknown>('/admin/ent/templates');
   if (probe.error) return <Card title="LoopVib for Enterprise"><p className="muted">Enterprise is switched off on the server, or your account may not open it. Turn on the "enterprise" switch in Switch desk to use this page. ({probe.error})</p></Card>;
   return <>
-    <div className="tabs" role="tablist" aria-label="Enterprise">{([['requests', 'Requests'], ['companies', 'Companies'], ['templates', 'Templates'], ['prices', 'Prices'], ['help', 'Help pages']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
+    <div className="tabs" role="tablist" aria-label="Enterprise">{([['requests', 'Requests'], ['companies', 'Companies'], ['templates', 'Templates'], ['prices', 'Prices'], ['sso', 'Company sign-in'], ['help', 'Help pages']] as const).map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
     {msg ? <p className="muted" role="status">{msg}</p> : null}
-    {tab === 'requests' ? <Requests say={setMsg} /> : tab === 'companies' ? <Companies say={setMsg} /> : tab === 'templates' ? <Templates say={setMsg} /> : tab === 'prices' ? <Prices say={setMsg} /> : <HelpPages say={setMsg} />}
+    {tab === 'requests' ? <Requests say={setMsg} /> : tab === 'companies' ? <Companies say={setMsg} /> : tab === 'templates' ? <Templates say={setMsg} /> : tab === 'prices' ? <Prices say={setMsg} /> : tab === 'sso' ? <CompanySignIn say={setMsg} /> : <HelpPages say={setMsg} />}
   </>;
 }

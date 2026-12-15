@@ -4,7 +4,8 @@ from app import config_resolver as CR, designs as DES
 from app.main import app  # noqa: F401  (every module's defaults loaded)
 from app.user_app import SETTINGS
 
-ON = {"tabEditor", "amoledTheme", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
+# amoledTheme left this set on 15 Dec (owner: people get light, dark and glass; Black when the admin turns it on)
+ON = {"tabEditor", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
       "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "wellbeing", "adworks.ai", "adworks.learn"}
 STAY_OFF = {"gameRewards", "rewardBadge", "rewardSkin", "chatExport", "scheduledLive", "rewardCoupon", "rewardGift", "rewardCash", "winnerDetails", "internships", "assessments", "gamingPassport",
             "proPassport", "membersPosts", "competitions", "adsManager"}

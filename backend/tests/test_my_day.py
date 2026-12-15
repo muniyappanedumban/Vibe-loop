@@ -147,6 +147,11 @@ def test_recipes_are_hidden_until_checked_by_somebody_else(client, cfg, dated, a
     j = client.get("/myday/recipes?diet=veg&maxMinutes=30", headers=riya).json()
     assert [x["slug"] for x in j["items"]] == ["ven-pongal"] and j["items"][0]["energy"]["estimate"] is True and "ingredients" not in j["items"][0]
     assert client.get("/myday/recipes?diet=egg", headers=riya).json()["items"] == []
+    import base64, io
+    from PIL import Image
+    buf = io.BytesIO(); Image.new("RGB", (420, 900), "white").save(buf, "PNG"); png = base64.b64encode(buf.getvalue()).decode()
+    d = client.post("/myday/recipes/ven-pongal/pdf", headers=riya, json={"png": png}); assert d.status_code == 200 and base64.b64decode(d.json()["pdf"]).startswith(b"%PDF")      # the card as a PDF, with the Design maker off
+    assert client.post("/myday/recipes/no-such/pdf", headers=riya, json={"png": png}).status_code == 404 and client.post("/myday/recipes/ven-pongal/pdf", headers=riya, json={"png": "x" * 200}).status_code == 422
     one = client.get("/myday/recipes/ven-pongal?servings=4", headers=riya).json()
     assert one["servings"] == 4 and [i["qty"] for i in one["ingredients"]] == [2, 1, None] and one["checkedBy"] == {"name": "A. Checker", "role": "nutritionist"}
     assert one["energy"] == {"low": 280, "high": 360, "per": "serving", "estimate": True, "source": RECIPE["energySource"]}
@@ -169,4 +174,6 @@ def test_no_route_takes_health_data():
     fields = set(MD.SubscribeIn.model_fields)                                    # the only body a person's app sends
     assert not fields & {"steps", "distance", "route", "meals", "water", "weight", "sleep", "mood", "vibe", "medicine", "heartRate", "calories"}, fields
     person = [r.path for r in MD.router.routes if "POST" in r.methods and not r.path.startswith("/admin")]
-    assert sorted(person) == ["/myday/subscribe", "/myday/trial", "/myday/use/{part}"]
+    # the recipe card: one picture of a published recipe, sent only when the person taps Save PDF (the screen says so); nothing is kept
+    assert set(MD.CardIn.model_fields) == {"png"}
+    assert sorted(person) == ["/myday/recipes/{slug}/pdf", "/myday/subscribe", "/myday/trial", "/myday/use/{part}"]

@@ -10,6 +10,8 @@ import { chat, Conv } from './useChat';
 import { absUrl } from './media';
 import { CC } from './theme';
 import { ct } from './ui';
+import { wallVeil } from '../theme/wallVeil';
+import { isDark } from '../theme/appearance';
 import { Ev } from '../lib/motionEvent';
 
 const presetOf = (value?: string | null): WP | undefined => {
@@ -18,7 +20,15 @@ const presetOf = (value?: string | null): WP | undefined => {
 };
 
 /** Full-bleed background behind the messages. Renders nothing for "plain" or no choice. */
-export function Wallpaper({ value, url }: { value?: string | null; url?: string | null }) {
+export function Wallpaper({ value, url, mod = 'chat', sample }: { value?: string | null; url?: string | null; mod?: 'social' | 'chat'; /** a small picture in the picker: the true colours */ sample?: boolean }) {
+  const body = <WallBody value={value} url={url} />; const on = useConfig(s => s.cfg.appearance?.wallpapers?.enabled === true);
+  if (!on || sample || !value || value === 'none') return body;
+  const p = presetOf(value); if (value.startsWith('preset:') && (!p || p.kind === 'plain')) return body;
+  const colors = value.startsWith('color:') ? [value.slice(6)] : p?.kind === 'gradient' ? p.colors ?? [] : p?.color ? [p.color] : null;
+  const veil = colors || mod === 'social' ? wallVeil(colors, isDark(mod)) : null;      // a photo behind a chat stays as it is: its bubbles have their own ground
+  return <>{body}{veil ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: veil }]} /> : null}</>;
+}
+function WallBody({ value, url }: { value?: string | null; url?: string | null }) {
   const on = useConfig(s => s.cfg.appearance?.wallpapers?.enabled === true);   // R114 port: missing = OFF (strict)
   if (!on || !value) return null;
   if (value.startsWith('color:')) return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: value.slice(6) }]} />;
@@ -39,7 +49,7 @@ function Swatch({ value, active, label, onPress }: { value: string; active: bool
   return (
     <Ev motionKey="both.wallpaper_pick" kind="pop" when={active} trigger={active}><Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Wallpaper ${label}`} accessibilityState={{ selected: active }}
       style={{ width: 48, height: 64, borderRadius: 12, overflow: 'hidden', borderWidth: active ? 3 : 1, borderColor: active ? CC.sun : CC.line, backgroundColor: CC.surface }}>
-      <Wallpaper value={value} />
+      <Wallpaper value={value} sample />
       {value === 'none' || presetOf(value)?.kind === 'plain' ? <Text style={[ct.tiny, { textAlign: 'center', marginTop: 24 }]}>Plain</Text> : null}
     </Pressable></Ev>);
 }
@@ -51,7 +61,7 @@ export function HomeWallpaperPicker() {
   const w = useConfig(s => s.cfg.appearance?.wallpapers);
   const { useHomeWallpaper } = require('../theme/homeWallpaper');
   const cur: string = useHomeWallpaper((x: any) => x.value); const set: (v: string) => void = useHomeWallpaper((x: any) => x.set);
-  if (w?.enabled !== true) return null;   // R114 port: missing = OFF (strict)
+  if (w?.enabled !== true || w.home !== true) return null;   // R114 port: missing = OFF (strict)
   const allow = (k: string) => (w?.kinds ?? {})[k] !== false;
   const photo = async () => { try { const [f] = await pickMany('gallery', { allow: 'images', max: 1 }); if (f) set(`personal:${f.uri}`); } catch {} };
   return (

@@ -42,7 +42,7 @@ def the_preferences(S):
 def adults_only(S):
     keep = R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed, R._no_sale
     R.CRV.servable = R.MEAS.allowed = R.ZN.allowed = lambda *a: True; R.BILL.can_spend = lambda *a: 10; R._no_sale = lambda *a: False      # the advertiser is not what is proved here
-    c = lambda **t: N(id="c", placements=["feed"], start_at=0, end_at=10, targeting=t, spent=0, budget=5, daily_cap=0, pricing="cpm", advertiser_id="a")
+    c = lambda **t: N(id="c", placements=["feed"], start_at=0, end_at=10, targeting=t, spent=0, budget=5, daily_cap=0, pricing="cpm", advertiser_id="a", creative={})
     cat = sorted(R.RESTRICTED)[0]
     try:
         with S() as db:

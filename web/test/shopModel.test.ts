@@ -42,6 +42,6 @@ test('RAJI fills only what it understood', () => {
 test('the place of an ad is said in words', () => {
   assert.equal(placeText({ countries: ['IN'] }), '');
   assert.equal(placeText({ radius: { lat: 13, lng: 80, km: 3, label: 'T Nagar' } }), 'Within 3 km of T Nagar');
-  assert.equal(placeText({ radius: { lat: 13, lng: 80, km: 9, minKm: 2 } }), '2 to 9 km of 13, 80');
+  assert.equal(placeText({ radius: { lat: 13, lng: 80, km: 9, minKm: 2 } }), '2 to 9 km of the place you chose');
   assert.equal(placeText({ zone: { pins: ['1', '2', '3', '4', '5', '6', '7'], excludeStates: ['KA'] } }), 'PIN codes 1, 2, 3, 4, 5 and 2 more · Not states KA');
 });

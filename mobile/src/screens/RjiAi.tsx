@@ -1,6 +1,7 @@
 // RAJI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
+import { doAsk } from '../lib/playingNow';
 import { hushShown } from '../lib/sides';
 import { ruleLine, askable } from '../lib/raji';
 import { useSimple } from '../lib/simple';
@@ -9,6 +10,7 @@ import { RjiOutreachEntry } from './RjiOutreach';
 import { RjiMoreEntries } from './RjiMore';
 import { useWakeWord } from '../lib/rjiWake';
 import { step, canUndo, optionNames, word, type Plan } from '../lib/rjiDoIt';
+import { RajiAsk } from './RajiAsk';
 import { RjiCreateEntry } from './RjiCreate';
 import { RjiLeadsCard } from './RjiLeads';
 import { t as $t } from '../lib/config';
@@ -80,6 +82,8 @@ export function RjiAi({ navigation }: any) {
   const openAction = (a: Reply['actions'][number]) => {
     const ask = (a as any).sound; if (ask) {   // clear sound: changed only by this tap, only what the admin and the person allow; else their own page
       const next = fromRji(soundCfg(), useSoundPrefs.getState().p, ask); if (next) { setSound(next); show($t('app.screens.RjiAi.sound_changed', 'Sound changed')); return; } navigation.navigate('SoundSettings'); return; }
+    const pl = (a as any).player; if (pl) {   // the player: the same rules as sound, one tap at a time
+      const r = doAsk(pl); if (r === 'tone' && soundCfg()?.watch) { setSound({ ...useSoundPrefs.getState().p, tone: pl.tone }); show($t('app.screens.RjiAi.sound_changed', 'Sound changed')); } else if (r !== 'done') navigation.navigate('PlayerSettings'); return; }
     const url = Platform.OS === 'ios' ? (a.ios ?? a.url) : (a.android ?? a.url);
     if (url) { Linking.openURL(url).catch(() => setErr('That app is not installed or does not accept this link.')); return; }
     if (a.route) { const [r, p] = a.route.split(':'); navigation.navigate(r, (a as any).params ?? (p ? { slug: p } : undefined)); }
@@ -90,6 +94,8 @@ export function RjiAi({ navigation }: any) {
   useEffect(() => { if (on && wakeOpt) call<{ wakeWords: string[] }>('GET', '/rji/phone/capabilities').then(r => { if (r.wakeWords?.length) setWakeWords(r.wakeWords); }).catch(() => {}); }, [on, wakeOpt]);
   const wake = useWakeWord({ optedIn: on && wakeOpt, micOn: st?.settings?.switches?.microphone === true, words: wakeWords, lang: st?.settings?.lang ?? 'en-IN', onWake: said => { if (said) send(said); else show('Yes? Say what you need after “Hello RAJI”.'); } });
   // Chat can be off while RAJI is on: settings (and the stop button) must still be reachable.
+  // Chat off but RAJI 1.0 on (how production runs): this page is RAJI 1.0 itself, so RAJI never opens on a closed door.
+  if (rjiOn && !on && raji01) return <RajiAsk navigation={navigation} toSettings />;
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai", "RAJI")} /><Text style={T.small}>{rjiOn ? $t('app.screens.RjiAi.chat_off', 'RAJI chat is off right now. Your settings still work.') : $t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text>
     {rjiOn ? <Btn title={$t('app.screens.RjiAi.open_settings', 'RAJI settings')} onPress={() => navigation.navigate('RjiSettings')} /> : null}</Screen>;
   const tier = st?.tier ?? 'free'; const chat = st?.features?.chat;

@@ -56,7 +56,7 @@ export function Nearby({ navigation }: any) {
       <Header title={$t("app.screens.Nearby.nearby", "Nearby")} sub={$t("app.screens.Nearby.public_posts_tagged_around_you", "Public posts tagged around you")} />
       {!online() ? <Text style={T.small}>{$t("app.screens.Nearby.sign_in_to_see_what_s_nearby", "Sign in to see what’s nearby.")}</Text> : !pos ? (
         <Card>
-          <MomentArt motionKey="both.moment_adsloc_47" />
+          <MomentArt motionKey={busy ? 'both.moment_adsloc_49' : 'both.moment_adsloc_47'} />
           <Text style={T.h3}>{$t("app.screens.Nearby.see_what_s_happening_around_you", "See what’s happening around you")}</Text>
           <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Nearby.we_use_your_approximate_area_about_1_km_", "We use your approximate area (about 1 km) only while this screen is open. Nothing is saved, and nobody can see where you are.")}</Text>
           <Drop motionKey="glow.nearby" style={{ marginTop: S.md }}><Btn title={busy ? 'Locating…' : 'Show what’s near me'} icon="pin" onPress={start} disabled={busy} /></Drop>

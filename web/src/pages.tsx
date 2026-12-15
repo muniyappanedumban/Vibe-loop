@@ -6,11 +6,13 @@ import { pageOn } from './roleMenu';
 import { brandSwitchOn, savedBrand, saveBrand, current, byBrand, ALL } from './brandModel';
 import { Logo } from './brand';
 import { GoogleSignIn } from './googleSignIn';
+import { CompanySignInButton } from './sso';
 import { Icon } from './icons';
 import { defaultName } from './optional';
 import { Tickets } from './support';
 import { feeText, quoteBody, shownRange, type Quote } from './quote';
 import { WINDOWS, hasWindows, winTiles, type Win, type WinReport } from './windows';
+import { LookPick, WhatWorked } from './levels';
 import { NEW_FORMATS, bannerProblem, ctaFor, eventProblem, formatLabel, formatOn } from './adFormats';
 import { leadRow } from './csv';
 import { LeadChatBtn } from './leadChat';
@@ -109,6 +111,7 @@ export function SignIn() {
           : <button type="button" className="btn btn--link" onClick={restart}>Start again</button>}
         {step.kind === 'ask' && step.method === 'password' && <button type="button" className="btn btn--link" onClick={() => setForgot(true)}>Forgot password?</button>}
         {step.kind === 'ask' && <GoogleSignIn run={a.run} done={done} />}
+        {step.kind === 'ask' && <CompanySignInButton run={a.run} done={done} />}
         <p className="muted small">New to LoopVib? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.
           Hush stays ad-free — advertising runs on Glow only.</p>
       </form>
@@ -422,7 +425,7 @@ function GoalResult({ id }: { id: string }) {
 }
 
 type Draft = { name: string; type: string; objective: string; postId: string; url: string; pricing: string; budget: string; dailyCap: string; start: string; end: string;
-  countries: string; interests: string; adultsOnly: boolean; placements: string[]; extra: ExtraTargeting; androidUrl: string; iosUrl: string; brandId: string };
+  countries: string; interests: string; adultsOnly: boolean; placements: string[]; extra: ExtraTargeting; androidUrl: string; iosUrl: string; brandId: string; learnRouteId: string };
 const toDraft = (c?: Campaign): Draft => {
   const now = Date.now() + 3600_000;
   const qs = new URLSearchParams(location.hash.split('?')[1] ?? '');
@@ -431,7 +434,7 @@ const toDraft = (c?: Campaign): Draft => {
     start: toIstInput(c?.startAt ?? now), end: toIstInput(c?.endAt ?? now + 7 * 86_400_000),
     countries: ((c?.targeting?.countries as string[]) ?? []).join(', '), /* what an older campaign targeted: only to warn before saving it as India */ interests: ((c?.targeting?.interests as string[]) ?? []).join(', '),
     adultsOnly: Boolean(c?.targeting?.adultsOnly), placements: c?.placements ?? ['feed'], extra: emptyExtra(c?.targeting),
-    androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? ''), brandId: String(c?.creative?.brandId ?? '') };
+    androidUrl: String(c?.creative?.androidUrl ?? ''), iosUrl: String(c?.creative?.iosUrl ?? ''), brandId: String(c?.creative?.brandId ?? ''), learnRouteId: String(c?.creative?.learnRouteId ?? '') };
 };
 const STEPS = ['Goal', 'Audience', 'Budget & schedule', 'Review'] as const;
 
@@ -492,12 +495,13 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
   // A company's campaign needs a brand (the server refuses it otherwise): asked for at the first step, filled in when there is only one
   const noBrand = adv.needsBrand === true && !d.brandId;
   useEffect(() => { const one = brands.data?.filter(b => b.status === 'active') ?? []; if (noBrand && one.length === 1) setD(x => x.brandId ? x : { ...x, brandId: one[0].id }); }, [noBrand, brands.data]);
+  const lrn = useLoad(() => api<{ items: { id: string; name: string }[] }>('/business/learn-route/listings').then(r => r.items).catch(() => [] as { id: string; name: string }[]), []);      // R186 Learn Route ads (learnRouteAds + learnRouteAdsWeb, OFF: 404)
   const [est, setEst] = useState<{ estimate: number | null; atLeast: string | null; note: string; audience?: Audience } | null>(null);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD({ ...d, [k]: v });
   const list = (s: string) => s.split(',').map(x => x.trim()).filter(Boolean);
   const budget = Math.round(Number(d.budget) * 100), cap = d.dailyCap ? Math.round(Number(d.dailyCap) * 100) : null;
   const body = () => ({ name: d.name.trim().length >= 2 ? d.name.trim() : defaultName(d.objective, d.start), type: d.type, objective: d.objective, postId: d.type === 'sponsored_post' ? d.postId.trim() || null : null,
-    creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
+    creative: { ...(d.url ? { url: d.url.trim() } : {}), ...(d.brandId ? { brandId: d.brandId } : {}), ...(d.type === 'profile_promotion' && d.learnRouteId ? { learnRouteId: d.learnRouteId } : {}), ...(d.objective === 'app_installs' ? { ...(d.androidUrl ? { androidUrl: d.androidUrl.trim() } : {}), ...(d.iosUrl ? { iosUrl: d.iosUrl.trim() } : {}) } : {}) }, pricing: d.pricing, budget, dailyCap: cap, startAt: fromIstInput(d.start), endAt: fromIstInput(d.end),
     targeting: { countries: [...INDIA_ONLY], interests: list(d.interests), adultsOnly: d.adultsOnly, ...extraToTargeting(d.extra) }, placements: d.placements });
   const save = () => a.run(async () => {
     if (noBrand) { setStep(0); if (mode === 'everything') setStop(BRAND_STOP); throw new Error(brands.data?.length ? 'Choose the brand this campaign is for.' : 'Add a brand first: Company page, Brands.'); }
@@ -525,7 +529,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           {adv.needsBrand && brands.data && !brands.data.length ? <p className="notice" role="status">Your company has no brand yet. A campaign needs one. <a href="#/company">Add a brand on the Company page</a>.</p> : null}
           {brands.data?.length ? <Field label={adv.needsBrand ? 'Brand *' : 'Brand'} hint={adv.needsBrand ? 'Your company’s budgets are kept for each brand.' : 'Shown as the advertiser on the ad. Leave as your business if unsure.'}><select value={d.brandId} required={adv.needsBrand === true} onChange={e => set('brandId', e.target.value)}><option value="">{adv.needsBrand ? 'Choose the brand' : adv.businessName}</option>{brands.data.map(b => <option key={b.id} value={b.id}>{b.name}{b.verified ? ' (verified)' : ''}</option>)}</select></Field> : null}
           <Field label="Campaign name" hint="Optional. Left empty, it's named after the objective and start date."><input value={d.name} onChange={e => set('name', e.target.value)} maxLength={120} /></Field>
-          <Field label="What are you promoting?"><select value={d.type} onChange={e => set('type', e.target.value)}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option></select></Field>
+          <Field label="What are you promoting?"><select value={d.type === 'profile_promotion' && d.learnRouteId ? `lr:${d.learnRouteId}` : d.type} onChange={e => { const v = e.target.value; setD({ ...d, type: v.startsWith('lr:') ? 'profile_promotion' : v, learnRouteId: v.startsWith('lr:') ? v.slice(3) : '' }); }}><option value="profile_promotion">Your Glow profile</option><option value="sponsored_post">One of your Glow posts</option>{lrn.data?.map(l => <option key={l.id} value={`lr:${l.id}`}>{`Learn Route: ${l.name}`}</option>)}{d.learnRouteId && lrn.data && !lrn.data.some(l => l.id === d.learnRouteId) ? <option value={`lr:${d.learnRouteId}`}>A Learn Route listing that is not open now</option> : null}</select></Field>
           {d.type === 'sponsored_post' && <Field label="Post ID *" hint="Open the post in Glow → Share → Copy ID. It must be your own visible post."><input value={d.postId} onChange={e => set('postId', e.target.value)} required maxLength={40} /></Field>}
           <Field label="Goal" hint={goalHint(d.objective)}><select value={d.objective} onChange={e => set('objective', e.target.value)}>{goalsOffered(adv.policy?.goalsOff, d.objective).map(([g, label]) => <option key={g} value={g}>{label}</option>)}</select></Field>
           <Field label="Landing page (optional)" hint="https:// only; checked by review"><input type="url" value={d.url} onChange={e => set('url', e.target.value)} pattern="https://.*" /></Field>
@@ -571,7 +575,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
         {step === 3 && <div>
           <h2>Review</h2>
           <dl className="dl">
-            <div><dt>Name</dt><dd>{d.name || '—'}</dd></div><div><dt>Promoting</dt><dd>{d.type === 'sponsored_post' ? `Post ${d.postId}` : 'Your profile'}</dd></div>
+            <div><dt>Name</dt><dd>{d.name || '—'}</dd></div><div><dt>Promoting</dt><dd>{d.type === 'sponsored_post' ? `Post ${d.postId}` : d.learnRouteId ? `Learn Route: ${lrn.data?.find(l => l.id === d.learnRouteId)?.name ?? 'your listing'}` : 'Your profile'}</dd></div>
             <div><dt>Goal</dt><dd>{goalLabel(d.objective)}</dd></div><div><dt>Placements</dt><dd>{d.placements.join(', ') || '—'}</dd></div>
             <div><dt>Audience</dt><dd>India{d.interests && ` · ${d.interests}`}{d.adultsOnly && ' · 18+'}</dd></div>
             {[['Where', placeText(extraToTargeting(d.extra))], ['For', peopleText(extraToTargeting(d.extra))]].map(([k, v]) => v ? <div key={k}><dt>{k}</dt><dd>{v}</dd></div> : null)}
@@ -622,6 +626,7 @@ export function CampaignDetail({ id }: { id: string }) {
         <p><a href="#/campaigns" className="back-link"><Icon name="back" size={14} /> Campaigns</a> · <a href={`#/campaigns/${c.id}/preview`}>Full-screen preview</a> · <span className="muted small">ID {c.id}</span> <CopyButton text={c.id} label="Copy ID" /></p>
         <div className="page__head"><h1>{c.name} <Status s={statusOf(c)} /></h1>
           <div className="row">
+            {shows(shop.data, 'groups') ? <button className="btn" onClick={() => go(`/campaigns/${id}/groups`)}>Ad groups</button> : null}
             <button className="btn" onClick={() => go(`/campaigns/${id}/duplicate`)}>Duplicate</button>
             {['draft', 'changes', 'rejected'].includes(c.status) && <><button className="btn" onClick={() => go(`/campaigns/${id}/edit`)}>Edit</button><button className="btn btn--primary" disabled={a.busy} onClick={() => act('submit')}>Submit for review</button></>}
             {!hold && ['approved', 'active'].includes(c.status) && <button className="btn" disabled={a.busy} onClick={() => act('pause')}>Pause</button>}
@@ -644,6 +649,7 @@ export function CampaignDetail({ id }: { id: string }) {
         </div>
         {c.status === 'archived' && <div className="notice">Archived: hidden from your campaign list, kept for reports and invoices.</div>}
         <BudgetChange c={c} done={q.reload} />
+        <WhatWorked id={c.id} />
         <GoalResult id={id} />
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
@@ -772,6 +778,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
   const problem = isEvent ? eventProblem(ev) : isBanner ? bannerProblem(f.title, f.body) : isGroup && !f.groupId.trim() ? 'Give the ID of a public group you run.' : isJob && !(f.jobId ?? '').trim() ? 'Give the ID of an open job of your business.'
     : f.format === 'product_ad' && shopIds.length !== 1 ? 'Give the ID of one item of your store.' : f.format === 'collection_ad' && (shopIds.length < 2 || shopIds.length > 6) ? 'Give 2–6 item IDs of your store.'
     : isService && !(f.serviceId ?? '').trim() ? 'Give the ID of one of your services.' : null;
+  const opts = useLoad(loadOptions, []), looks = shows(opts.data, 'formatPage');
   const a = useAction();
   const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
@@ -791,8 +798,9 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
         ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}), ...(isJob ? { jobId: (f.jobId ?? '').trim() } : {}), ...(f.format === 'product_ad' ? { productId: shopIds[0] } : {}), ...(f.format === 'collection_ad' ? { productIds: shopIds } : {}), ...(isService ? { serviceId: (f.serviceId ?? '').trim() } : {}) } });
       sent(); done();
     }); }}>{kept}
+      {looks ? <LookPick now={f.format} on={x => opts.data?.looks ? opts.data.looks.includes(x) : !formats.data || formatOn(formats.data, x)} pick={x => setF({ ...f, format: x, cta: ctaFor(x, f.cta) })} title={f.title} body={f.body} cta={f.cta} photo={f.media.find(m => m.local)?.local} /> : null}
       <div className="grid2">
-        <Field label="Format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value, cta: ctaFor(e.target.value, f.cta) })}>{FORMATS.map(x => <option key={x} value={x}>{formatLabel(x)}{(NEW_FORMATS as readonly string[]).includes(x) && formats.data && !formatOn(formats.data, x) ? ' (not showing yet)' : ''}</option>)}</select></Field>
+        {looks ? null : <Field label="Format"><select value={f.format} onChange={e => setF({ ...f, format: e.target.value, cta: ctaFor(e.target.value, f.cta) })}>{FORMATS.map(x => <option key={x} value={x}>{formatLabel(x)}{(NEW_FORMATS as readonly string[]).includes(x) && formats.data && !formatOn(formats.data, x) ? ' (not showing yet)' : ''}</option>)}</select></Field>}
         <Field label="Button" hint={f.format === 'click_to_chat' ? 'Click-to-chat ads always use “Message us”.' : isGroup ? 'Group invites always use “Join group”.' : undefined}><select value={f.cta} disabled={f.format === 'click_to_chat' || isGroup} onChange={e => setF({ ...f, cta: e.target.value })}>{CTAS.filter(x => x === f.cta || (x !== 'Join group' && x !== 'Message us')).map(x => <option key={x}>{x}</option>)}</select></Field>
         <div><Field label={isBanner ? 'Banner line *' : 'Headline'} hint={isBanner ? '2–40 characters' : undefined}><input value={f.title} onChange={e => setF({ ...f, title: e.target.value })} maxLength={headMax} required={isBanner} aria-describedby="cf-head-count" /></Field>
           <span id="cf-head-count" className={`counter${hc.near ? ' counter--near' : ''}`} aria-live="polite">{hc.text}</span></div>
@@ -812,7 +820,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
       {isGroup && <Field label="Group ID *" hint="The ID of a public group you own or admin. The ad stops if the group goes private or you stop running it."><input value={f.groupId} onChange={e => setF({ ...f, groupId: e.target.value })} maxLength={40} required /></Field>}
       {isText && <Field label="Text style" hint="A professional layout for a text-only ad"><div className="row">{TEXT_STYLES.map(x => <label key={x} className="check"><input type="radio" name="style" checked={f.style === x} onChange={() => setF({ ...f, style: x })} /> {x}</label>)}</div></Field>}
       {/* R113: one live preview for every format (text ads keep their style); plain text only — React escapes it */}
-      {(f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}
+      {!looks && (f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}
         {(!isText || f.url) && <span key={f.cta} className="btn btn--primary">{f.cta}</span>}</div>}
       {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'Photo *' : 'Image or video *'} hint={`${isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'JPEG, PNG, WebP or GIF up to 5 MB.' : 'JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB.'} Files are safety-scanned and location data is removed.`}>
         <div className={`drop${over ? ' drop--over' : ''}`} onDragOver={e => { if (up.busy) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); }} onDragLeave={() => setOver(false)}

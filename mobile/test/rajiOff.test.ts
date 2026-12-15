@@ -16,3 +16,10 @@ test('search and Profile tools: nothing while RAJI is off, even when the admin p
   assert.match(src('screens/SearchAll.tsx'), /feats\.rji === true && feats\.rjiEverywhere === true \? <Chip label=\{\$t\(K \+ 'ask_rji'/);
   for (const features of [{ rji: false }]) { assert.deepEqual(toolsFrom({ features, simple: { tools: ['rji'] } }), []); assert.equal(homeFrom({ features, simple: { home: 'rji' } }), null); assert.equal(sectionOn('RjiAi', features), false); }
 });
+
+test('RAJI chat off and RAJI 1.0 on: the RAJI page opens RAJI 1.0, before the "chat is off" page', () => {
+  const s = readFileSync(new URL('../src/screens/RjiAi.tsx', import.meta.url), 'utf8');
+  const open = s.indexOf('if (rjiOn && !on && raji01) return <RajiAsk'), shut = s.indexOf('if (!on) return <Screen>');
+  assert.ok(open > 0 && open < shut);
+  assert.match(readFileSync(new URL('../src/screens/RajiAsk.tsx', import.meta.url), 'utf8'), /toSettings \? <Btn/);
+});

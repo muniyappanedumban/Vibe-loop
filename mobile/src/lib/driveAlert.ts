@@ -23,7 +23,9 @@ export function nextAlert(at: Fix, points: RoadPoint[], told: Record<string, num
   return best;
 }
 const WORDS: Record<string, string> = { speed_camera: 'Speed camera', speed_breaker: 'Speed breaker', toll: 'Toll gate', check_post: 'Check post', animal_crossing: 'Animal crossing' };
-export const alertLine = (p: RoadPoint, m: number) => `${WORDS[p.kind] ?? 'Road alert'} in about ${Math.max(50, Math.round(m / 50) * 50)} metres`;
+/** tr: the app's translator; the key is the kind. Without it the words stay English. */
+export const alertLine = (p: RoadPoint, m: number, tr: (key: string, text: string) => string = (_k, text) => text) => { const kind = WORDS[p.kind] ? p.kind : 'road';
+  return tr('ahead', '{what} in about {n} metres').replace('{what}', tr(kind, WORDS[kind] ?? 'Road alert')).replace('{n}', String(Math.max(50, Math.round(m / 50) * 50))); };
 /** Over the person's own limit by more than 3 km/h (a phone's speed is not exact). */
 export const tooFast = (kmh: number | null, limit: number | null) => kmh != null && limit != null && kmh > limit + 3;
 export const needPoints = (at: Fix, last: { lat: number; lng: number } | null) => !last || metres(at, last) > REFETCH_KM * 1000;

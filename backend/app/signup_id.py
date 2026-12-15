@@ -8,11 +8,12 @@ While waiting, the account can sign in, read its own data, upload the proof, exp
 answers 403 code id_pending until a document of an allowed kind is accepted."""
 import time
 from .route_path import route_path
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
+from .perms import perm
 from .security import current_user_any
 
 router = APIRouter()
@@ -89,6 +90,19 @@ def my_signup_id(u: M.User = Depends(current_user_any), db: Session = Depends(ge
         if d: res["checks"] = checks(db, u, d)
         if d and st == "refused" and d.reason: res["reason"] = d.reason      # the person is told what to correct
     return res
+
+
+@router.get("/admin/trust/signups")
+def waiting(after: str | None = Query(None, max_length=80), limit: int = Query(50, ge=1, le=100), a: M.User = Depends(perm("trust_docs")), db: Session = Depends(get_db)):
+    """New accounts whose ID proof staff still have to read, oldest first. The check queue doesn't hold them: a sign-up sends a document, not a check."""
+    from .paging import oldest
+    from .trust_models import TrustDoc
+    if not on(db, None): return {"on": False, "items": [], "next": None}
+    q = select(TrustDoc).join(M.User, M.User.id == TrustDoc.user_id).where(TrustDoc.status.in_(("added", "in_review")), TrustDoc.kind.in_(kinds(db)), TrustDoc.user_id != a.id,
+                                                                           M.User.profile["idPending"].as_boolean() == True)  # noqa: E712
+    rows, nxt = oldest(db, q, TrustDoc.at, TrustDoc.id, limit, after)
+    who = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_([d.user_id for d in rows] or [""])))}
+    return {"on": True, "next": nxt, "items": [{"docId": d.id, "userId": d.user_id, "handle": who[d.user_id].handle, "kind": d.kind, "at": d.at, "checks": checks(db, who[d.user_id], d)} for d in rows if d.user_id in who]}
 
 
 _cache: dict = {"at": 0.0, "any": False}

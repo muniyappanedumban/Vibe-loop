@@ -2,6 +2,7 @@ import { DuckPicker } from '../components/PostR72';
 // R49 multi-layer timeline (owner pictures): 10 tracks on one time axis; tap an element to move, resize, hide, lock, duplicate,
 // delete or restore it; undo/redo; typed commands (rules, no AI); SRT/VTT export. OFF unless features.videoTimeline is exactly true.
 // Hush: private — only your own media, nothing is published from here. Rendering uses the existing server worker (not here).
+import { EmptyArt } from '../components/EmptyArt';
 import { t as $t } from '../lib/config';
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, Share } from 'react-native';
@@ -76,7 +77,7 @@ export function VideoTimeline({ route, navigation }: any) {
     </> : null}
     {id ? <TimelineSync id={id} h={h} setH={setH} ask={ask} onOpen={onOpen} onTeaser={url => navigation?.navigate('NewPost', { fromTeaser: { url } })} /> : mode === 'glow' ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.VideoTimeline.try_out", "This page is for trying out and isn't kept. To put cuts, captions and music on your video, post it, then open Edit post, Timeline.")}</Text> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_srt", "Subtitles (SRT)")} onPress={() => setOut(toSrt(cues()))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_vtt", "Subtitles (VTT)")} onPress={() => setOut(toVtt(cues()))} /></View>
-    {out != null ? <View style={{ marginTop: S.sm }}><Text selectable style={[T.small, { fontFamily: 'monospace' }]}>{out || 'No captions yet.'}</Text>{out ? <Btn small kind="ghost" title={$t("app.screens.VideoTimeline.share_subtitle_file_text", "Share subtitle file text")} onPress={() => Share.share({ message: out }).catch(() => {})} /> : null}</View> : null}
+    {out != null ? <View style={{ marginTop: S.sm }}>{!out ? <EmptyArt k="both.r132_screen_filters_captions_empty_art" icon="film" /> : null}<Text selectable style={[T.small, { fontFamily: 'monospace' }]}>{out || 'No captions yet.'}</Text>{out ? <Btn small kind="ghost" title={$t("app.screens.VideoTimeline.share_subtitle_file_text", "Share subtitle file text")} onPress={() => Share.share({ message: out }).catch(() => {})} /> : null}</View> : null}
   </View></Screen>;
 }
 export type { El };

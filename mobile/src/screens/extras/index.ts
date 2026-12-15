@@ -233,6 +233,8 @@ import { BusinessSetup } from '../BusinessSetup';
 Object.assign(ADDON_SCREENS, { BusinessSetup });
 import { BusinessCustomers, BusinessReviews, BusinessNumbers } from '../BusinessMore';
 Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbers });
+import { BusinessStampCard, MyStamps } from '../BusinessStamps';
+Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
@@ -404,6 +406,8 @@ import { ProfileTools } from '../ProfileTools';      // simple mode: Profile > T
 Object.assign(ADDON_SCREENS, { ProfileTools });
 import { SoundSettings } from '../SoundSettings';      // clear sound and picture (clearSound, OFF)
 Object.assign(ADDON_SCREENS, { SoundSettings });
+import { PhoneVideos, PlayerSettings } from '../PlayerSettings';      // the media player everywhere (playerEverywhere, OFF)
+Object.assign(ADDON_SCREENS, { PhoneVideos, PlayerSettings });
 import { MyDayHabits, MyDayVibe, MyDayReminders } from '../MyDayCare';      // My Day (myDay + one switch per part, OFF); rows are on the My Day page
 import { MyDayFood, MyDayPlanner } from '../MyDayFood';
 Object.assign(ADDON_SCREENS, { MyDayHabits, MyDayVibe, MyDayReminders, MyDayFood, MyDayPlanner });
@@ -416,3 +420,11 @@ import { MyDayRecipes } from '../MyDayRecipes';      // My Day recipes (myDayRec
 Object.assign(ADDON_SCREENS, { MyDayRecipes });
 import { MyDayRaji } from '../MyDayRaji';      // My Day: RAJI plans the day (myDayRaji + rji, OFF); plan and chat stay on the phone
 Object.assign(ADDON_SCREENS, { MyDayRaji });
+import { TripCost } from '../TripCost';      // trip cost by vehicle (travelCost, OFF)
+Object.assign(ADDON_SCREENS, { TripCost });
+import { LocalGuide } from '../LocalGuide';      // local guide by state and district (travelLocal, OFF)
+Object.assign(ADDON_SCREENS, { LocalGuide });
+import { PhotoMaker } from '../PhotoMaker';      // photo looks made on the phone (photoMaker, OFF)
+Object.assign(ADDON_SCREENS, { PhotoMaker });
+import { MyStyle } from '../MyStyle';      // dress colours, a week's plan and hair ideas from one's own photo (myStyle, OFF)
+Object.assign(ADDON_SCREENS, { MyStyle });

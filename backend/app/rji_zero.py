@@ -166,6 +166,25 @@ def near_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | 
     return {"kind": "places", "group": group, "places": found, "source": "LoopVib map data",
             "say": (f"{name}: {len(found)} within {reach:g} km, nearest first." if found else f"{name}: I don't know of any within {reach:g} km. Our map data has none there.") + note}
 
+SPOT_ASK = re.compile(r"\b(find|where|any|show me|places?|shops?)\b.{0,120}?\b(in|at)\b\s{1,4}\S", re.I)      # "a place to study in RS Puram"; a plain "in" alone is no place question
+MINE = re.compile(r"\b(near|around|close to) (me|here|my place)\b|\bnear ?by\b|\bnearest\b", re.I)
+OPEN_NOW = re.compile(r"\bopen (right )?now\b", re.I)
+
+def place_answer(db: Session, u: M.User, q: str, lat: float | None, lng: float | None) -> dict | None:
+    """ "A quiet place to study near RS Puram": the place search (switch travelAsk) reads the street or area in the question. Around the person
+    themselves near_answer stays first, unless "open now" is asked. With a background chosen by the admin the answer carries it for a small map."""
+    if not (NEAR_ASK.search(q) or SPOT_ASK.search(q)): return None
+    mine = bool(MINE.search(q))
+    if mine and not OPEN_NOW.search(q) and (got := near_answer(db, u, q, lat, lng)): return got
+    from .travel_search import find_places
+    ask = re.sub(r"\b(please|right away)\b", " ", q, flags=re.I)
+    if mine: ask = re.sub(r"\bnear ?by\b", "near me", re.sub(r"\bnearest\b", "", ask, flags=re.I), flags=re.I)
+    got = find_places(db, u, ask, lat, lng)
+    if not got: return None
+    if "at" not in got and lat is None and mine: return {"kind": "needPoint", "say": "Share where you are for this answer, or name a street or area. It is used once and not saved."}
+    from .map_shapes import map_tiles
+    return {"kind": "places", **got, "bg": map_tiles(db) if got["places"] else None}
+
 DIRECTIONS_ASK = re.compile(r"\b(directions?|navigat(e|ion)|take me|guide me|route)\b.{0,80}?\bto\b\s{1,4}(?P<to>\S.{0,199})|\b(how (do|can|could) (i|we) (get|go|reach|drive|walk)|the way)\b( to)?\s{1,4}(?P<to2>\S.{0,199})", re.I)
 BASE["features"].setdefault("rajiDirections", False)
 from .feature_center import META as _META; _META.setdefault("rajiDirections", ("rji", "vibeloop10", "normal", ["rji", "travelNearMe"]))
@@ -261,7 +280,7 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     if key := asked(q):
         if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
         return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
-    if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+    if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
         return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}

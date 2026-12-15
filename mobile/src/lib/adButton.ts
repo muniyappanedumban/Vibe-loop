@@ -2,8 +2,8 @@
 // "Message us" opens a chat with the business; "Join group" joins the one public group the ad is for (features.publicGroups).
 import { adForm, type AdForm } from './adForm';
 type Creative = { id?: string; format?: string; phone?: string | null; group?: { id: string; title: string } | null; leadForm?: { fields?: string[]; privacyUrl?: string; keptDays?: number } | null };
-type Ad = { cta?: string | null; url?: string | null; creative?: Creative | null };
-export type AdButton = { does: 'call' | 'link'; title: string; url: string; phone?: string } | { does: 'chat'; title: string; id: string } | { does: 'group'; title: string; id: string; group: string } | { does: 'form'; title: string; form: AdForm };
+type Ad = { cta?: string | null; url?: string | null; creative?: Creative | null; learnRoute?: { id: string; name: string } | null };
+export type AdButton = { does: 'call' | 'link'; title: string; url: string; phone?: string } | { does: 'chat'; title: string; id: string } | { does: 'group'; title: string; id: string; group: string } | { does: 'learn'; title: string; id: string } | { does: 'form'; title: string; form: AdForm };
 /** Digits only, or nothing: a number with codes like * or # could do something other than call. */
 const dial = (n?: string | null) => { const d = (n ?? '').replace(/[\s().-]/g, ''); return /^\+?\d{7,15}$/.test(d) ? d : null; };
 export function adButton(ad: Ad | null, f: { adCallButton?: boolean; publicGroups?: boolean; adLeadForm?: boolean }): AdButton | null {
@@ -11,6 +11,7 @@ export function adButton(ad: Ad | null, f: { adCallButton?: boolean; publicGroup
   const to = f.adCallButton === true ? dial(c?.phone) : null; if (to) return { does: 'call', title: 'Call now', url: `tel:${to}`, phone: to };
   if (c?.format === 'click_to_chat' && c.id) return { does: 'chat', title: 'Message us', id: c.id };
   if (c?.format === 'group_invite' && c.group && f.publicGroups === true) return { does: 'group', title: 'Join group', id: c.group.id, group: c.group.title };
+  if (ad.learnRoute?.id) return { does: 'learn', title: 'Open in Learn Route', id: ad.learnRoute.id };      // R186 Learn Route ads: our own page of the listing, never a link out
   const title = ad.cta && !['Call now', 'Message us', 'Join group'].includes(ad.cta) ? ad.cta : 'Learn more';
   const form = f.adLeadForm === true ? adForm(c) : null; if (form) return { does: 'form', title, form };      // its short form, inside the ad (feed and Explore only)
   return ad.url ? { does: 'link', title, url: ad.url } : null;      // a link never promises more

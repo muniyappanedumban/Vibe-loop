@@ -3,6 +3,7 @@ import { Mo } from '../lib/motionKit';
 //  Record → preview → save as your own sound (POST /sounds) and/or post it as an audio Drop (POST /posts kind "audio").
 //  Library → trending this week (GET /sounds/trending) + most used / search (GET /sounds) → preview → "Use this sound" (picked sound is attached to your next post).
 // Admin switches: features.sounds (library + saving), features.audioPosts (audio Drops), limits.soundMaxSec.
+import { EmptyArt } from '../components/EmptyArt';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import { audio } from '../lib/sound';
@@ -92,7 +93,7 @@ function Library({ show }: { show: (m: string, k?: 'ok' | 'err') => void }) {
       </>) : null}
       <Text style={{ color: C.inkSoft, fontWeight: '700', marginTop: 14, marginBottom: 8, fontSize: 12 }}>{q.trim() ? 'RESULTS' : 'MOST USED'}</Text>
       {busy && !items.length ? <ActivityIndicator color={C.violet} /> : null}
-      {!busy && !items.length ? <Text style={{ color: C.inkSoft }}>{q.trim() ? 'No sounds match that.' : 'No sounds yet. Record one to start the library.'}</Text> : null}
+      {!busy && !items.length ? <><EmptyArt k="both.r132_screen_audio_library_empty_art" icon="music" /><Text style={{ color: C.inkSoft }}>{q.trim() ? 'No sounds match that.' : 'No sounds yet. Record one to start the library.'}</Text></> : null}
       {items.map(s => renderSound(s))}
       <SoundRights />
     </View>

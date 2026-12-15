@@ -65,6 +65,13 @@ def _ses(db: Session, sid: str):
     if m is not None: m[k] = v
     return v
 
+def _company_ok(db: Session, u: M.User, sid: str) -> bool:
+    """A sign-in that a company's own system proved (enterprise_sso) opens the Ads website's pages of that company and nothing of the person's own."""
+    if not sid.startswith("sesco_"): return True
+    from .enterprise_sso import may
+    from .v2common import METHOD, PATH
+    return may(db, u, sid, METHOD.get(), PATH.get())
+
 def signed_in(db: Session, authorization: str) -> M.User | None:
     """For routes that also answer people who aren't signed in: the person, by the same rules as _auth, or None. Writes nothing."""
     if not authorization.startswith("Bearer "): return None
@@ -74,7 +81,7 @@ def signed_in(db: Session, authorization: str) -> M.User | None:
     if not u or u.suspended or data.get("tv", 0) != (u.token_version or 0) or (u.settings or {}).get("deletedAt"): return None
     if sid := data.get("sid"):
         ses = _ses(db, str(sid))
-        if not ses or ses[0] != u.id or ses[1]: return None
+        if not ses or ses[0] != u.id or ses[1] or not _company_ok(db, u, str(sid)): return None
     db.info["vl_sid"] = str(data.get("sid") or "") or None   # decoy PIN: every way of signing a request in tells which session it is
     return u
 
@@ -96,6 +103,7 @@ def _auth(authorization: str, db: Session, allow_suspended: bool) -> M.User:
     if sid := data.get("sid"):
         ses = _ses(db, str(sid))
         if not ses or ses[0] != u.id or ses[1]: raise HTTPException(401, "Session ended — sign in again")
+        if not _company_ok(db, u, str(sid)): raise HTTPException(403, "You signed in with your company. That opens the company's part of the Ads website only")
         now = M.now_ms()
         if now - (ses[2] or 0) > 60_000 and (row := db.get(M.AuthSession, str(sid))): row.last_seen = now; db.commit()  # throttled: one write per minute per session
     from .activity import touch; touch(db, u.id)  # analytics: at most one write per user per day per process

@@ -74,6 +74,7 @@ export function OneTap() {
             {o.text ? <Text style={[T.body, { marginTop: 6 }]}>{o.text}</Text> : null}
             {said?.id === o.id ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }]}>{said.text}</Text> : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
+              {busy === o.id ? <MomentArt motionKey="both.moment_onetap_41" size={28} /> : null}
               {mayAsk(o, linked(o.app)) ? <Btn small kind="ghost" title={busy === o.id ? 'Asking…' : `Ask ${nameOf(o.app)}`} disabled={!!busy} onPress={() => ask(o)} /> : null}
               {mayForget(o) ? <Btn small kind="ghost" title={sure === o.id ? 'Remove it from LoopVib' : 'Remove'} disabled={!!busy} onPress={() => (sure === o.id ? forget(o) : setSure(o.id))} /> : null}
             </View>

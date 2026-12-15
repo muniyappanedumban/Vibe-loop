@@ -327,6 +327,10 @@
 "name": "Story slides as a video",
 "line": "Turns story slides into one video of 60 seconds at most, silent or with a sound from our own library. Made on our own server."
 },
+"photoVideo": {
+"name": "Photo Maker: short video",
+"line": "Saves the finished picture as a silent video of 6 seconds that slowly draws back. Made on our own server and not kept."
+},
 "fileTransfers": {
 "name": "Send files by link",
 "line": "A page in Hush to upload files and copy a link that opens for a short time, for anyone who has it."
@@ -597,8 +601,7 @@
 },
 "entSso": {
 "name": "Company sign-in",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "People of a company can sign in on the Ads website with the company's own sign-in, after staff approved it and they connected their account."
 },
 "enterprise": {
 "name": "LoopVib for Enterprise",
@@ -948,6 +951,46 @@
 "name": "Built-in media player",
 "line": "Media in a person's library opens in LoopVib's own player with play, pause and skip 10 seconds."
 },
+"noiseControl": {
+"name": "Noise control",
+"line": "In calls and videos, people pick Quiet, Busy or Very loud, and voices get louder and clearer to match."
+},
+"playerEverywhere": {
+"name": "Player on every page",
+"line": "The player stays as a small bar while people use other pages, with next, previous, resume and a timer."
+},
+"playerBackground": {
+"name": "Background play",
+"line": "Sound keeps playing when the phone is locked or another app is open. Needs the next app version."
+},
+"playerWindow": {
+"name": "Small video window",
+"line": "A playing video moves to a small window when people open another app. Needs the next app version."
+},
+"playerOpenWith": {
+"name": "Open phone videos",
+"line": "People can play videos and songs kept on their phone. The files stay on the phone."
+},
+"playerCalls": {
+"name": "Play during calls",
+"line": "People can keep a video or song playing during a LoopVib call, with their microphone on or off."
+},
+"playerNext": {
+"name": "What to watch next",
+"line": "Under the player, people see what to play next from their own files. Each person can turn it off."
+},
+"playerRaji": {
+"name": "RAJI in the player",
+"line": "RAJI can offer to pause, carry on, change the sound or set the timer. The person taps yes first."
+},
+"playerFormats": {
+"name": "More movie files",
+"line": "More movie files such as MKV and AVI open in the player. The files stay on the phone. Needs the next app version."
+},
+"playerTv": {
+"name": "Play on a TV",
+"line": "People can send a video to a TV or speaker with Chromecast or AirPlay. Needs the next app version."
+},
 "indicSearch": {
 "name": "Search across scripts",
 "line": "A word typed in an Indian script also finds its English-letter spelling, so both give the same results."
@@ -1002,18 +1045,15 @@
 },
 "learnRouteAds": {
 "name": "Learn Route ads",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "A business can advertise its own checked Learn Route listing in Glow. Also needs the website or app switch below."
 },
 "learnRouteAdsMobile": {
 "name": "Learn Route ads (app)",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "Businesses can make Learn Route ads in the app."
 },
 "learnRouteAdsWeb": {
 "name": "Learn Route ads (website)",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "Businesses can make Learn Route ads on the Ads website."
 },
 "learnRouteFeatured": {
 "name": "Featured learning listings",
@@ -1025,13 +1065,11 @@
 },
 "learnRouteGlow": {
 "name": "Learn Route in Glow",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "Shows Learn Route as a row on the Find page in Glow."
 },
 "learnRouteHush": {
 "name": "Learn Route in Hush",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "People can send a checked Learn Route place or course into a Hush chat as a card."
 },
 "learnRouteLanding": {
 "name": "Learn Route on website",
@@ -1051,8 +1089,7 @@
 },
 "learnRouteNotify": {
 "name": "Learn Route notices",
-"line": "Not built yet: turning it on changes nothing.",
-"ready": false
+"line": "People who saved a Learn Route listing get a notice in the app when it changes or is taken off."
 },
 "learnRouteOnline": {
 "name": "Online courses",
@@ -2121,6 +2158,10 @@
 "name": "Restart and volume",
 "line": "Full-screen videos show a start-again button and a volume control."
 },
+"postVolume": {
+"name": "Volume of a posted video",
+"line": "When posting a video, people choose how loud it is: no sound, half, as filmed or louder."
+},
 "videoTools": {
 "name": "Video colour tools",
 "line": "When editing a video, creators get brightness, contrast and colour sliders, rotate, and a choice of export quality."
@@ -2192,6 +2233,10 @@
 "worldWindow": {
 "name": "Other states' trends",
 "line": "In Discover, people can pick another state and see what people there are watching."
+},
+"designLibrary": {
+"name": "Design library",
+"line": "The Design maker gets ready-made designs to start from, with search and filters. The admin can hide any one of them."
 },
 "zapTools": {
 "name": "Quick Look camera tools",
@@ -2329,6 +2374,26 @@
 "name": "Night places",
 "line": "Bars, pubs and clubs on the map. Adults only."
 },
+"travelStreets": {
+"name": "Search streets and places",
+"line": "Streets, shops and areas by name while typing, with the area and town in words. No numbers."
+},
+"travelForYou": {
+"name": "Places for you",
+"line": "Places picked for each person with the reason. Asked once, adults only, off and cleared by the person."
+},
+"travelAsk": {
+"name": "Ask for a place in plain words",
+"line": "RAJI and the map answer questions like medical shop near Cross Cut Road. Nothing is guessed."
+},
+"travelEverywhere": {
+"name": "VibeMap where a place is written",
+"line": "A place on a post, shop, event, plan, job or Learn Route opens on VibeMap. Only public places."
+},
+"travelMap3d": {
+"name": "3D look of the map",
+"line": "A button on the map that tilts it, so near places look big and far ones small."
+},
 "travelFit": {
 "name": "Gyms, pools and play areas",
 "line": "Gyms, sports centres, swimming pools and play areas on the map."
@@ -2340,6 +2405,34 @@
 "travelFilter": {
 "name": "Map filter",
 "line": "One filter for distance, open now, 24 hours, vehicle, fuel, plug and rent. Places with no details are left out and counted."
+},
+"travelRoute": {
+"name": "Directions in the map",
+"line": "The way, time and turns by vehicle from our own road server. No traffic. Without that server the phone's map app opens."
+},
+"photoMaker": {
+"name": "Photo Maker",
+"line": "A person's own photo as a comic, sketch, film still, quote or card, made on the phone."
+},
+"travelLocal": {
+"name": "Local guide",
+"line": "Food, tickets, timings, gate hours, permits and safety by state and district, as your staff wrote it with a source."
+},
+"travelRoadNotes": {
+"name": "Road reports",
+"line": "People say a road is closed, flooded or jammed. Shown after a second person or your staff confirm it."
+},
+"travelSheet": {
+"name": "Trip sheet (PDF)",
+"line": "A trip as a PDF to keep without internet: stops, costs, local rules and emergency numbers."
+},
+"travelCost": {
+"name": "Trip cost",
+"line": "Fuel or charge, toll and cost per person by vehicle, with the prices your staff typed for each state."
+},
+"myStyle": {
+"name": "My Style",
+"line": "Dress colours, a week's plan, hair ideas and sizes for adults. The photo, height and weight stay on the phone."
 },
 "travelHome": {
 "name": "Travel home",
@@ -2405,6 +2498,22 @@
 "line": "An ad in a language also reaches people who said they read that language.",
 "name": "Shop ads: Languages people read"
 },
+"adsCircle": {
+"line": "A shop makes the circle of its ad smaller or wider with minus and plus or by pulling it, and sees how many people match.",
+"name": "Shop ads: Change the circle on the map"
+},
+"adsDayReports": {
+"line": "A business sees what worked by day, area, ad and group, with an idea for each. Groups under 20 people are never shown.",
+"name": "Shop ads: What worked, with ideas"
+},
+"adsFormatPage": {
+"line": "A business chooses how its ad looks from one page with previews, showing only the ways that are switched on.",
+"name": "Shop ads: Choose how the ad looks"
+},
+"adGroups": {
+"line": "A campaign can have ad groups, each with its own place, people, hours and budget for a day, and the ads that belong to it.",
+"name": "Ad groups inside a campaign"
+},
 "adsSmallZones": {
 "line": "A shop can draw up to five small areas on the map for its ad.",
 "name": "Shop ads: Small zones on the map"
@@ -2412,5 +2521,9 @@
 "adsRajiFill": {
 "line": "A shop tells RAJI what it wants and RAJI fills the form. The shop still confirms.",
 "name": "Shop ads: RAJI fills the ad form"
+},
+"bizStampCard": {
+  "name": "Stamp card",
+  "line": "A shop stamps the card of customers who joined it and gives its own reward when the card is full. LoopVib takes no money for it."
 }
 }

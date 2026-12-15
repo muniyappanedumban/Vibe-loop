@@ -53,3 +53,15 @@ test('the chosen group leads the one-row list', async () => {
   const { activeFirst } = await import('../src/lib/cityMap.ts'); const g = [{ key: 'food' }, { key: 'fuel' }, { key: 'rental' }];
   assert.deepEqual(activeFirst(g, 'near:rental').map(x => x.key), ['rental', 'food', 'fuel']); assert.deepEqual(activeFirst(g, 'places').map(x => x.key), ['food', 'fuel', 'rental']);
 });
+
+test('3D look: behind its own answer from the server, a bigger plane when tilted, pins turned back', async () => {
+  const { plane, TILT } = await import('../src/lib/cityMap.ts');
+  assert.deepEqual(plane(360, 420, false), { w: 360, h: 420, left: 0, top: 0 });
+  const p = plane(360, 420, true);
+  assert.ok(p.w > 360 && p.h > 420 && p.left < 0 && p.top < 0 && Math.abs(p.left * 2 + p.w - 360) <= 1);      // centred, and wider than the window on both sides
+  const src = readFileSync(new URL('../src/screens/CityMap.tsx', import.meta.url), 'utf8');
+  assert.match(src, /const up = tilt && !!info\?\.tilt;/);                    // the button and the tilt need the server's yes
+  assert.match(src, /\{info\.tilt \? <Pressable onPress=\{\(\) => setTilt\(!tilt\)\}/);
+  assert.match(src, /rotateX: `-\$\{TILT\.deg\}deg`/);                        // pins stand upright
+  assert.ok(TILT.deg > 0 && TILT.deg < 70);
+});

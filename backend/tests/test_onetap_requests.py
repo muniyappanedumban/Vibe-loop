@@ -89,6 +89,7 @@ def test_a_business_checked_as_an_organisation_counts_until_staff_say_no(world, 
             db.merge(M.KV(ns="org", key=a.id, value={"members": {}, "departments": [], "seats": 5, "legal": {}, "verification": {"status": org}})); db.commit()
     for n, (status, org, ok) in enumerate([("pending", "verified", True), ("pending", "pending", False), ("pending", "none", False), ("rejected", "verified", False), ("suspended", "verified", False), ("verified", "none", True)]):
         state(status, org); assert (find(), takes()) == (int(ok), int(ok)), (status, org)
+        assert (c.get("/admin/onetap/requests", headers=admin).json()["shops"][0]["status"] == "verified") is ok      # the desk says the same
         assert c.get("/me/onetap-shop", headers=shop).status_code == (200 if ok else 403) and ask(c, u1, key=f"{n}" * 20).status_code == (200 if ok else 404)
 
 

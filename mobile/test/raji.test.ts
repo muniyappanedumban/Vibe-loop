@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { askable, noteUnder, leftToday, storeLinks, kmText, RAJI_MAX } from '../src/lib/raji';
+import { askable, noteUnder, leftToday, storeLinks, kmText, RAJI_MAX, placeLine, mapReach } from '../src/lib/raji';
 
 const A = (o: any) => ({ label: 'RAJI 1.0', kind: 'answer', say: 'x', ...o });
 test('only a model answer carries the "can be wrong" line; help answers name Help; fixed lines carry the label only', () => {
@@ -57,7 +57,13 @@ test('start directions goes to the place only, in the phone map app', async () =
   const p = { lat: 9.969, lng: 76.242, name: 'Tea & House' };
   assert.equal(startLink('ios', p), 'http://maps.apple.com/?daddr=9.969,76.242&dirflg=d');
   assert.equal(startLink('android', p), 'geo:0,0?q=9.969,76.242(Tea%20%26%20House)');
-  assert.ok(startLink('web', p).startsWith('https://www.openstreetmap.org/?mlat=9.969&mlon=76.242'));
+  assert.ok(startLink('web', p).startsWith('geo:9.969,76.242'));
   assert.ok(!/origin|saddr/.test(startLink('ios', p) + startLink('android', p) + startLink('web', p)));
   assert.equal(ruleLine({ kind: 'directions', say: 'Directions to X.' }, 'directions to x')?.actions[0].route, 'RajiAsk');
+});
+
+test('a place from the search says only what is known', () => {
+  const p = { id: 'l1', name: 'Test Library', kind: 'library', lat: 1, lng: 1, km: 2, what: 'Library', where: 'RS Puram, Coimbatore', open: null };
+  assert.ok(!/open|closed/i.test(placeLine(p))); assert.ok(placeLine({ ...p, open: true }).includes('Open now')); assert.ok(placeLine(p).startsWith('Library · RS Puram, Coimbatore · '));
+  assert.equal(mapReach([p]), 2.3); assert.equal(mapReach([{ ...p, km: 0 }]), 0.3);
 });

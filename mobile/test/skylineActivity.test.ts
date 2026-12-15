@@ -34,7 +34,7 @@ test('SupportTicket: chat bubbles while ON, today\'s cards while OFF', () => {
   const s = readFileSync('src/screens/SupportTickets.tsx', 'utf8');
   const body = s.slice(s.indexOf('export function SupportTicket('));
   assert.match(body, /const sky = useSkyline\('glow'\)/);
-  assert.match(body, /style=\{sky \? \{[^}]*alignSelf: m\.from === 'staff'[^}]*\} : \{ marginBottom: 6, backgroundColor: m\.from === 'staff' \? C\.violetSoft : C\.surface \}\}/);
+  assert.match(body, /style=\{sky \? \{[^}]*alignSelf: m\.from !== 'user'[^}]*\} : \{ marginBottom: 6, backgroundColor: m\.from !== 'user' \? C\.violetSoft : C\.surface \}\}/);
 });
 test('CreatorPlanner: format pills while ON, chips while OFF', () => {
   const s = readFileSync('src/screens/CreatorLearn.tsx', 'utf8');

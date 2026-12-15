@@ -282,3 +282,5 @@
 /admin/myday/recipes/{slug}/check
 /admin/myday/recipes/{slug}/publish
 /admin/text-styles/fonts/{fid}
+/admin/ent/sso/{cid}/{what}
+/admin/travel/road/{rid}

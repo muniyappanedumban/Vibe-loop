@@ -238,7 +238,7 @@ BASE["features"].setdefault("partnerHubRoles", False)  # R169 §9: Marketing Man
 BASE["features"].setdefault("adPools", False)  # R170 (a): house campaigns of owned products, never charged (ad_pools.py)
 BASE["features"].setdefault("adZones", False)  # R170 (c): named ad zones with their own rules (ad_zone_rules.py)
 BASE["features"]["adsManagerApp"] = False      # step 2 of the Ads Manager plan: the separate Ads Manager app (ads-manager/, mobile) is shown only while ON; needs adsManager
-for _k in ("adsEasy", "adsHold", "adsSlots", "adsSlotPrices", "adsAge", "adsGender", "adsDevice", "adsReadLang", "adsSmallZones", "adsRajiFill"): BASE["features"].setdefault(_k, False)      # small-shop ads (owner 14 Dec, shop_ads.py): each its own switch, needs adsManager
+for _k in ("adsEasy", "adsHold", "adsSlots", "adsSlotPrices", "adsAge", "adsGender", "adsDevice", "adsReadLang", "adsSmallZones", "adsRajiFill", "adsCircle", "adsDayReports", "adsFormatPage"): BASE["features"].setdefault(_k, False)      # small-shop ads (owner 14 Dec, shop_ads.py): each its own switch, needs adsManager
 BASE["features"]["adsBudgetChange"] = False      # R177: owners change a running campaign budget (campaign_budget.py); raises by the owner only, large raises need a second person
 # R186 Learn Route (owner, 8 Dec): every switch OFF until the owner turns it on; the master and the platform switches gate the rest
 BASE["features"].setdefault("learnRoute", False)
@@ -416,7 +416,7 @@ BASE["features"]["feedPrecompute"] = False  # scale (vl9 13 Dec): For You reads 
 # Left OFF on purpose: chatExport (a chat's messages, the other person's too, leave the platform as a file; also waits on the Indian-script font pack, R21),
 # and gameRewards, rewardBadge and rewardSkin until a lawyer has checked Game Rewards (rewards already given stay with their owners).
 # blinkRichReplies (vlq #372) was taken out again: it is not in the released app (android-prod-2026120202) and the owner has not approved it, so it stays OFF.
-R112_ON = ("tabEditor", "amoledTheme", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
+R112_ON = ("tabEditor", "emojiSections", "smartFolders", "catchUp", "commentThreads", "mentionSuggest", "shareProfileCard",
            "silentMessages", "creatorHeart", "savedSearches", "topicFollow", "wellbeing", "adworks.ai", "adworks.learn")
 R112_MOTION_ON = json.load(open(__import__("os").path.join(__import__("os").path.dirname(__file__), "data", "r112_motion_on.json")))   # vibeloop3's 199 proven web places
 BASE["motion"] = copy.deepcopy(BASE["motion"]); BASE["motion"]["places"].update(dict.fromkeys(R112_MOTION_ON, True))   # the other places keep their catalogue default
