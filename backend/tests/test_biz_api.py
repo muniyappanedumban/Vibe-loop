@@ -136,3 +136,24 @@ def test_no_payments_keeps_money_parts_inert(client, admin, riya, monkeypatch):
     assert send(purpose="payInChat").status_code == 403
     assert send().status_code == 200                                       # no charge, no 402, even with a price set
     with SessionLocal() as db: assert wallet(db, oid) == before
+
+
+def test_log_lists_calls_without_customer_or_text(client, admin, riya):
+    oid, u1, uid = setup(client, admin, riya); k = key(client, riya); SECRET = "Your parcel 7781"
+    assert client.post("/business-api/messages", headers=api(k), json={"to": uid, "text": SECRET}).status_code == 403
+    client.post(f"/biz-api/{oid}/allow", headers=u1, json={"source": "page"}); client.put("/admin/biz-api/settings", headers=admin, json={"rule24h": False})
+    assert client.post("/business-api/messages", headers=api(k), json={"to": uid, "text": SECRET}).status_code == 200
+    assert client.post("/business-api/messages", headers=api(k), json={"text": SECRET}).status_code == 422
+    assert client.post("/business-api/messages", headers={"Authorization": "Bearer lvb_live_" + "x" * 40}, json={"to": uid, "text": SECRET}).status_code == 401
+    r = client.get("/business/api/logs", headers=riya).json(); rows = r["items"]
+    assert [x["status"] for x in rows] == [422, 200, 403] and rows[2]["why"] == "not_allowed" and rows[0]["call"] == "POST /business-api/messages" and rows[0]["last4"] == k["last4"]
+    assert SECRET not in str(r) and uid not in str(r) and k["key"] not in str(r)
+    assert client.get("/business/api/logs", headers=u1).status_code in (403, 404)      # another person's business is never shown
+
+def test_log_keeps_the_newest_and_drops_old_ones(client, admin, riya):
+    from app import biz_api as B
+    oid, _, _ = setup(client, admin, riya); now = M.now_ms(); row = lambda at: {"at": at, "key": "K", "last4": "abcd", "test": False, "call": "GET /x", "status": 200, "why": ""}
+    with SessionLocal() as db:
+        db.merge(M.KV(ns=B.LOGNS, key=oid, value={"items": [row(now - i) for i in range(B.LOG_MAX)] + [row(now - 40 * B.DAY_MS)]})); db.commit()
+    B._log_call(oid, row(now + 1)); items = client.get("/business/api/logs", headers=riya).json()["items"]
+    assert len(items) == B.LOG_MAX and items[0]["at"] == now + 1 and items[-1]["at"] > now - B.DAY_MS
