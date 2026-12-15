@@ -717,3 +717,5 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 @media (max-width: 900px) {      /* small tablets: the same squeeze, fewer places */
   .frow, .mitem { flex-wrap: wrap; } .frow > .grow, .mitem > .grow { flex: 1 1 240px; min-width: min(240px, 100%); overflow-wrap: anywhere; } .frow > select { max-width: 100%; }
 }
+/* A chip that is a button (RAJI desk and lawful requests): it had the browser's own grey border and no selected look. */
+button.chip { border: 1px solid transparent; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; } button.chip.on { background: var(--violet); color: #fff; }
