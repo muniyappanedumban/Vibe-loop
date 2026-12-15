@@ -41,7 +41,7 @@ import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stage
 import { dailyRows } from './csv';
 import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
-import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
+import { AlertLogo, CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
 import { BRAND_STOP, GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go, useRoute } from './router';
@@ -360,7 +360,7 @@ function BudgetCell({ c, minBudget, onSaved }: { c: Campaign; minBudget?: number
   return (<>
     <input className="budget-in" type="number" min={minBudget ? minBudget / 100 : 1} step="0.01" inputMode="decimal" value={v} disabled={busy} aria-label={`Budget for ${c.name} (₹)`} aria-invalid={err ? true : undefined} aria-describedby={err ? `${id}-err` : `${id}-hint`}
       onChange={e => { setV(e.target.value); setErr(null); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { setV(start); setErr(null); } }} />
-    {err ? <div id={`${id}-err`} className="form-err small" role="alert">{err}</div> : <div id={`${id}-hint`} className="sr">Enter saves, Escape cancels</div>}
+    {err ? <div id={`${id}-err`} className="form-err small" role="alert"><AlertLogo />{err}</div> : <div id={`${id}-hint`} className="sr">Enter saves, Escape cancels</div>}
   </>);
 }
 
@@ -908,7 +908,7 @@ export function Leads() {
             {hasStages(r.leads) && <td><span key={s0} className={`pill stage ${stagePill(s0)}`}>{STAGE_LABEL[s0]}</span>
               {owner && <label className="stage__set"><span className="sr">Change stage of lead received {when(l.at)}</span><select value={s0} disabled={st.busy} onChange={e => setStage(l, e.target.value as Stage)}>
                 {STAGES.map(x => <option key={x} value={x}>{STAGE_LABEL[x]}</option>)}</select></label>}
-              {stErr?.id === l.id && <p className="form-err small" role="alert">{stErr.text}</p>}</td>}
+              {stErr?.id === l.id && <p className="form-err small" role="alert"><AlertLogo />{stErr.text}</p>}</td>}
             <td>{Object.entries(l.fields).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}<LeadChatBtn lid={l.id} /></td></tr>; })}</tbody></table></div>
       </>) : <Empty title="No leads yet">Add a lead-form creative to a campaign to collect consented enquiries.</Empty>}</Gate>
       <OutreachLeads />

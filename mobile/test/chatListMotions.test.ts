@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { placeAllowed } from '../src/lib/motionAllow';
 const at = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const ROWS = Object.fromEntries(JSON.parse(at('../src/lib/motionCatalogue.json')).map((r: any) => [r.key, r]));
-const KEYS = ['hush.folders_tabs', 'hush.requests', 'hush.archive', 'hush.search_chats', 'hush.r72_hush_chats_contact_pick_chip', 'hush.r72_hush_chats_new_group_step_slide',
+const KEYS = ['hush.decision_tap', 'hush.photo_send', 'hush.file_upload', 'hush.delete_for_all', 'hush.folders_tabs', 'hush.requests', 'hush.archive', 'hush.search_chats', 'hush.r72_hush_chats_contact_pick_chip', 'hush.r72_hush_chats_new_group_step_slide',
   'hush.long_press_menu', 'hush.forward', 'hush.edit_message', 'hush.quoted_reply', 'hush.send_later', 'hush.view_once', 'hush.contact_card',
   'hush.r72_hush_chats_chat_moved_to_top', 'hush.r72_hush_chats_muted_icon_settle',
   'hush.r72_hush_messages_date_chip_float', 'hush.r72_hush_messages_new_messages_divider', 'hush.voice_record', 'hush.wallpaper_change'];   // R72 slice 1 (vibeloop4)
