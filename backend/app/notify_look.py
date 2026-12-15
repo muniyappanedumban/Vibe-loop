@@ -119,5 +119,6 @@ def patch_look(b: LookIn, u: M.User = Depends(current_user), db: Session = Depen
         if "privacy" not in parts: raise HTTPException(403, "Switched off by LoopVib")
         if PRIVACY.index(d["privacy"]) < PRIVACY.index(priv): raise HTTPException(400, "Can't show more than LoopVib allows")
     if "kindsOff" in d and any(k not in KINDS for k in d["kindsOff"] or []): raise HTTPException(400, "Unknown kind")
+    from .private_account import fresh_settings; fresh_settings(db, u)      # settings are one JSON, written whole
     s = dict(u.settings or {}); s["notifyLook"] = {**mine(u), **{k: v for k, v in d.items() if v is not None}}; u.settings = s
     db.commit(); return view(db, u)
