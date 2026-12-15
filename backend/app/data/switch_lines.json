@@ -380,7 +380,15 @@
     "name": "Trim chat videos",
     "line": "People can trim or mute a video before sending it in a chat."
   },
-  "chatMarkup": {
+  "blinkQuickReplies": {
+"name": "Quick sticker replies to stories",
+"line": "People can answer a story with one tap that sends one of our drawn stickers as a picture."
+},
+"trayDrag": {
+"name": "Drag to reorder photos",
+"line": "People can hold a photo and drag it to a new place before sending or posting; the first one is the cover."
+},
+"chatMarkup": {
     "name": "Draw on chat photos",
     "line": "People can draw on a photo before sending it in a chat."
   },
@@ -2665,7 +2673,7 @@
   },
   "petRoutine": {
     "name": "Pet care list",
-    "line": "The pet's owner writes care items such as a tablet, walk, vaccine or grooming, with how often, marks them done and gets a reminder when one is due."
+    "line": "The pet's owner lists care items such as a tablet, walk, vaccine or grooming, marks them done and gets a reminder when one is due."
   },
   "petWeight": {
     "name": "Pet weight log",
@@ -2677,6 +2685,6 @@
   },
   "callSummaryShare": {
     "name": "Share call summaries",
-    "line": "People can send a call summary to a chat, save it as PDF, Word or a picture, or share a link that ends. Each person can say no for their calls."
+    "line": "People can send a call summary to a chat, save it as PDF, Word or a picture, or share a link that ends. Each person can say no to it."
   }
 }
