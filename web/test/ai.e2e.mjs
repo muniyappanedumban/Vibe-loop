@@ -19,10 +19,10 @@ async function run(on) {
       { kind: 'quality', title: '<b>bold</b>', explain: 'Text is shown as text.' }] });
     return j([]); });
   await p.goto(base + '/#/', { waitUntil: 'networkidle' });
-  const nav = await p.locator('nav a', { hasText: 'AI insights' }).count();
-  if (!on) ok(nav === 0, 'switch OFF: no AI insights in the menu');
+  const nav = await p.locator('nav a', { hasText: 'Ad suggestions' }).count();
+  if (!on) ok(nav === 0, 'switch OFF: no Ad suggestions in the menu');
   else {
-    ok(nav === 1, 'switch ON: AI insights in the menu'); await p.locator('nav a', { hasText: 'AI insights' }).click();
+    ok(nav === 1, 'switch ON: Ad suggestions in the menu'); await p.locator('nav a', { hasText: 'Ad suggestions' }).click();
     await p.getByText('Campaign health: good').waitFor();
     const titles = await p.locator('ul.ai h2').allInnerTexts();
     ok(titles[0] === 'Campaign health: good', 'health comes first');
