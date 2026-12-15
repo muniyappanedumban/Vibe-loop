@@ -10,7 +10,7 @@ export function AiInsights() {
   const cid = id || list.data?.[0]?.id || '';
   return (
     <section className="page">
-      <h1>AI insights</h1>
+      <h1>Ad suggestions</h1>
       <p className="muted">Suggestions from LoopVib, with the reason for each. Nothing changes in your campaign unless you change it.</p>
       {list.error ? <ErrorBox error={list.error} retry={list.reload} /> : list.loading ? <Loading rows={2} label="Loading campaigns" />
         : !list.data?.length ? <Empty title="No campaigns yet">Create a campaign and suggestions appear here once it has data.</Empty>

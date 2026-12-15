@@ -14,7 +14,7 @@ import { SkylineTabBar } from './SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
 import { Icon, type IconName } from '../components/Icon';
 
-const SKY_ICON: Record<string, IconName> = { home: 'home', videos: 'play', create: 'plus', messages: 'chat', library: 'library' };
+const SKY_ICON: Record<string, IconName> = { home: 'home', videos: 'play', create: 'plus', messages: 'chat', library: 'user' };
 
 /** Simple LoopVib: Home, Search, +, Videos, Profile. Drawn by the Skyline bar; with Skyline off, the same five as plain labels. */
 export function SimpleGlowBar({ state, navigation, rail }: { state: any; navigation: any; rail?: boolean }) {

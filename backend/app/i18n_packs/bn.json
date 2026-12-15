@@ -1014,7 +1014,7 @@
   "app.screens.RjiSupport.ph": "কীসে সাহায্য লাগবে?",
   "app.screens.RjiSupport.speak": "বলুন",
   "app.screens.RjiSupport.stop": "থামান",
-  "app.screens.RjiSupport.sub": "আপনার ভাষায়, টেক্সট বা ভয়েসে জিজ্ঞেস করুন। RAJI LoopVib-এর হেল্প পেজ থেকে উত্তর দেয়; যার উত্তর দিতে পারে না তা টিকিট হিসেবে আমাদের টিমের একজনের কাছে যায়।",
+  "app.screens.RjiSupport.sub": "আপনার ভাষায়, টেক্সট বা ভয়েসে জিজ্ঞেস করুন।",
   "app.screens.RjiSupport.ticket": "আমাদের টিমকে পাঠান",
   "app.screens.RjiTasks.add": "যোগ করুন",
   "app.screens.RjiTasks.daily": "প্রতিদিন এই সময়ে",

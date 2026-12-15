@@ -115,7 +115,7 @@
 :root[data-adminlook] .card.ink .tg { background: var(--surface2); }
 :root[data-adminlook] .demo { background: var(--surface2); border-color: var(--line); }
 :root[data-adminlook] td { border-bottom-color: var(--line); }
-:root[data-adminlook] .tabs button.on { background: var(--surface2); }
+:root[data-adminlook] .tabs button.on { background: var(--accentInk); color: #0C1638; }
 :root[data-adminlook] .hero { background: var(--surface2); }
 :root[data-adminlook] .notready { border-color: var(--line); }
 :root[data-adminlook] .stile.set { border-color: var(--line); background: var(--surface2); }

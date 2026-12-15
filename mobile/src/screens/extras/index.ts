@@ -217,14 +217,14 @@ import { Saathi } from '../Saathi';
 Object.assign(ADDON_SCREENS, { Saathi });
 // RAJI (owner GO 12 Dec): chat, settings, plans (features.rji + rjiChat, OFF)
 import { RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite } from '../RjiAi';
-import { RajiAsk } from '../RajiAsk';
+import { RajiDoor } from '../RjiAi';
 import { DriveAlerts } from '../DriveAlerts';
 import { Emergency } from '../Emergency';
 import { TravelHome } from '../TravelHome';
 import { PrivateLink } from '../PrivateLink';
 import { DesignMaker } from '../DesignMaker';
 import { StoryMaker } from '../StoryMaker';
-Object.assign(ADDON_SCREENS, { RajiAsk, DriveAlerts, Emergency, TravelHome, PrivateLink, DesignMaker, StoryMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
+Object.assign(ADDON_SCREENS, { RajiAsk: RajiDoor, DriveAlerts, Emergency, TravelHome, PrivateLink, DesignMaker, StoryMaker, RjiAi, RjiSettings, RjiPlans, RjiInbox, RjiRules, RjiTasks, RjiIntegrations, RjiShield, RjiSupport, RjiStudio, RjiAds, RjiWrite });
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)

@@ -34,7 +34,7 @@ import { useSocial, compact } from '../store/useSocial';
 import { VibeMoji } from '../components/VibeMoji';
 import { ago, money, DAY } from '../lib/util';
 import { online } from '../lib/api';
-import { switchModule } from '../components/ModuleSwitch';
+import { switchModule, usePulse } from '../components/ModuleSwitch';
 import { useMoney } from './Money2';
 import { openLink } from '../lib/guard';
 import { useConfig, useFeature, useStrings } from '../lib/config';
@@ -69,6 +69,7 @@ export function Profile({ navigation }: any) {
   const sky = useSkyline('glow');      // R190 Skyline choice 1: Edit and Share; null (switch OFF) = today's buttons
   const room = useWindowDimensions().width - (design() === 'tiles' ? 64 : 0) - sideRoom(partOf('bar')).left; const tight = room < 300;   // R110: Tiles keeps 64 px for its side bar; below 300 the buttons take two lines
   const narrowMe = room < 400;  // vlq #374: keep 'New post' on one line on small phones
+  const hushNew = usePulse()['chat']; const chatOn = useConfig(x => x.cfg.modules.chat !== false && x.cfg.features.chatBubble !== false);   // the floating chat button stood over this page's cards
   const st = useStore(); const so = useSocial(); const moneyOn = useMoney(); const adsOn = useMoney('ads'); const prof = useChat(s => s.profile); const base = useSess(s => s.apiUrl); const screensCfg = useConfig(s => s.cfg.screens); const scr = (k: string) => screensCfg[k] !== false; const feats = useConfig(s => s.cfg.features);
   const menuCfg = useConfig(s => (s.cfg as any).menus?.profile) as any[] | undefined; const strings = useStrings(); const ads = useAdsEntry(); const adsSection = ads.show; const lrOn = useSwitch('learnRoute'), lrApp = useSwitch('learnRouteMobile'); const learnOn = lrOn && lrApp;
   // same switches the hard-coded rows use: money for Cash Flow, screen switches, follow requests and live camera features
@@ -96,7 +97,7 @@ export function Profile({ navigation }: any) {
       <ProfileHero parallax={coverOn ? coverY : undefined} tag={simple && !(prof as any)?.tagline ? undefined : sky ? ((prof as any)?.tagline || 'Creator') : ((prof as any)?.tagline || 'CREATOR').toUpperCase()} onStat={k => navigation.navigate('FollowList', { uid: useSess.getState().activeId, tab: k === 'following' ? 'following' : 'followers', name: 'You' })}
         user={{ name: prof?.name ?? acct?.name ?? st.user.name, handle: prof?.handle ?? acct?.handle ?? st.user.handle, hue: acct?.hue ?? 280, avatar: prof?.avatar_social ?? srv?.user?.avatar, cover: prof?.cover ?? srv?.user?.cover,
           profileVideo: prof?.profile_video ?? srv?.user?.profileVideo, pronouns: prof?.pronouns, posts: dropCount, followers: srv?.user?.followers ?? 0, following: srv?.user?.following ?? so.following.length, theme: srv?.user?.theme, song: srv?.user?.song }}
-        top={<><IconBtn dark name="search" label={$t("app.screens.Money.search", "Search")} onPress={() => navigation.navigate('Search')} /><IconBtn dark name="gear" label={$t("app.screens.Money.settings", "Settings")} onPress={() => navigation.navigate('SettingsHub')} /></>} />
+        top={<><IconBtn dark name="search" label={$t("app.screens.Money.search", "Search")} onPress={() => navigation.navigate('Search')} />{!simple && chatOn ? <IconBtn dark name="chat" label={$t('app.screens.Money.open_hush', 'Open Hush')} badge={hushNew} onPress={() => switchModule(navigation, 'chat')} /> : null}<IconBtn dark name="gear" label={$t("app.screens.Money.settings", "Settings")} onPress={() => navigation.navigate('SettingsHub')} /></>} />
       <View style={{ paddingHorizontal: 20 }}>
         <Text style={[T.body, { marginTop: S.sm, lineHeight: 20 }]}>{prof?.social_bio || so.bio}</Text>
         {(prof?.links?.length || (moneyOn && feats.store && !simple)) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: 10 }}>
@@ -110,12 +111,12 @@ export function Profile({ navigation }: any) {
           {sky ? <SkylineButtons sky={sky} primary={$t("app.screens.Money.edit", "Edit")} onPrimary={() => navigation.navigate('EditProfile')}
             secondary={$t("app.screens.Money.share", "Share")} onSecondary={() => (shareCardOn ? setShowShare(v => !v) : navigation.navigate('MyCode'))} />
             : <Btn small title={$t("app.screens.Money.edit_profile", "Edit profile")} kind="ink" style={{ flex: 1, minWidth: tight ? 92 : undefined }} onPress={() => navigation.navigate('EditProfile')} />}
-          {simple ? <Btn small kind="ghost" title={$t("app.screens.Money.tools", "Tools")} icon="layers" onPress={() => navigation.navigate('ProfileTools')} /> : <>{personasOn && online() ? <IconBtn size={42} name="users" label={$t("app.screens.Money.personas", "Personas")} onPress={() => navigation.navigate('Personas')} /> : null}
-          {reelOn && online() ? <IconBtn size={42} name="spark" label={$t("app.screens.Money.lifereel", "Yearbook")} onPress={() => navigation.navigate('LifeReel')} /> : null}
-          {adsOn && online() ? <IconBtn size={42} name="chart" label={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
-          {learnOn && online() ? <IconBtn size={42} name="book" label={$t("app.screens.Money.learn_route", "Learn Route")} onPress={() => navigation.navigate('LearnRouteHome')} /> : null}
-          {adsSection && online() ? <IconBtn size={42} name="shop" label={$t("app.screens.Money.ads_manager", "Ads Manager")} onPress={() => navigation.navigate(ads.route)} /> : null}
-          <Btn small title={narrowMe ? 'New' : 'New post'} icon="plus" style={{ flex: 1, minWidth: sky && !narrowMe ? 128 : 92 }} onPress={() => navigation.navigate('NewPost')} /></>}
+          {simple ? <Btn small kind="ghost" title={$t("app.screens.Money.tools", "Tools")} icon="layers" onPress={() => navigation.navigate('ProfileTools')} /> : <>{personasOn && online() ? <Btn small kind="ghost" icon="users" title={$t("app.screens.Money.personas", "Personas")} onPress={() => navigation.navigate('Personas')} /> : null}
+          {reelOn && online() ? <Btn small kind="ghost" icon="spark" title={$t("app.screens.Money.lifereel", "Yearbook")} onPress={() => navigation.navigate('LifeReel')} /> : null}
+          {adsOn && online() ? <Btn small kind="ghost" icon="chart" title={$t("app.screens.Money.promote_my_profile", "Promote my profile")} onPress={() => navigation.navigate('BusinessCampaignNew', { kind: 'profile_promotion' })} /> : null}
+          {learnOn && online() ? <Btn small kind="ghost" icon="book" title={$t("app.screens.Money.learn_route", "Learn Route")} onPress={() => navigation.navigate('LearnRouteHome')} /> : null}
+          {adsSection && online() ? <Btn small kind="ghost" icon="shop" title={$t("app.screens.Money.ads_manager", "Ads Manager")} onPress={() => navigation.navigate(ads.route)} /> : null}
+          <Btn small title={$t('app.screens.Money.new_post', 'New post')} icon="plus" style={{ flex: 1, minWidth: sky && !narrowMe ? 128 : 92 }} onPress={() => navigation.navigate('NewPost')} /></>}
         </View>}
         {simple ? null : <GetStartedCard navigation={navigation} />}
         {hl.length ? <Section title={$t("app.screens.Money.highlights", "Glints")} action="Manage" onAction={() => navigation.navigate('Highlights')}>

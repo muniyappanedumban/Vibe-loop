@@ -21,5 +21,17 @@ test('RAJI chat off and RAJI 1.0 on: the RAJI page opens RAJI 1.0, before the "c
   const s = readFileSync(new URL('../src/screens/RjiAi.tsx', import.meta.url), 'utf8');
   const open = s.indexOf('if (rjiOn && !on && raji01) return <RajiAsk'), shut = s.indexOf('if (!on) return <Screen>');
   assert.ok(open > 0 && open < shut);
-  assert.match(readFileSync(new URL('../src/screens/RajiAsk.tsx', import.meta.url), 'utf8'), /toSettings \? <Btn/);
+  assert.match(readFileSync(new URL('../src/screens/RajiAsk.tsx', import.meta.url), 'utf8'), /!full \? <Btn/);
+});
+test('one RAJI page: with chat on, every Ask RAJI door is the RAJI home; only "Show" opens the full answer', () => {
+  const s = src('screens/RjiAi.tsx'); assert.match(s, /return chat && p\.route\?\.params\?\.full !== true \? <RjiAi \{\.\.\.p\} \/> : <RajiAsk/);
+  assert.match(src('screens/extras/index.ts'), /RajiAsk: RajiDoor/); assert.doesNotMatch(s, /navigate\('RajiAsk'\)\}><Row/);
+  const home = s.slice(s.indexOf('export function RjiAi('), s.indexOf('const GROUPS')); assert.ok(home.indexOf("'Ask RAJI')} value={txt}") < home.indexOf('<BriefCard'), 'the ask box comes before the cards');
+  const set = s.slice(s.indexOf('export function RjiSettings('), s.indexOf('export function RjiPlans(')); assert.ok(set.indexOf('Stop all RAJI activity') > set.indexOf('RjiPanel'), 'Stop is last');
+});
+test('plans say what you get in plain words; the last words of Hold to talk are kept', async () => {
+  const { planWords } = await import('../src/lib/raji');
+  assert.deepEqual(planWords({ chat: 100, memory: 50000, automations: 3, voice: 'basic' }), ['100 messages a day', 'Remembers up to 50,000 things you tell it', 'Up to 3 jobs it does for you, like reminders and replies', 'Talk to RAJI']);
+  assert.deepEqual(planWords({ chat: 0, voice: 'off' }), []);
+  const h = src('lib/holdToTalk.ts'); assert.match(h, /const up = [^\n]*\.stop\(\)/); assert.doesNotMatch(h.slice(h.indexOf('const up'), h.indexOf('useEffect(() => () =>')), /abort|clear\(\)/);
 });

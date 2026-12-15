@@ -8,7 +8,6 @@ import { Lx } from '../lib/lexicon';
 import { t as $t } from '../lib/config';
 import { greeting } from '../lib/delight';
 import { sectionOn } from '../lib/sectionSwitches';
-import { routeFor } from '../lib/pushOpen';
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,7 +19,7 @@ import { Fx, useMotion } from '../lib/motion';
 import { useStore } from '../store/useStore';
 import { loopScore, breakdown } from '../lib/score';
 import { ago, money } from '../lib/util';
-import { DSwitch, switchModule } from '../components/ModuleSwitch';
+import { DSwitch, openNotice, switchModule } from '../components/ModuleSwitch';
 import { useFeature, useT, useConfig, loadConfig, langPacksOn, useShownLang } from '../lib/config';
 import { Header } from '../components/UI';
 import { call, online } from '../lib/api';
@@ -123,12 +122,12 @@ export default function CreatorHub({ navigation }: any) {
         {ready.map(l => (
           <Card key={l.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => navigation.navigate('ReleaseGate', { id: l.id })}>
             <View style={[s.pendIcon, { backgroundColor: C.mintSoft }]}><Icon name="shield" color={noGreen('#0D795C')} /></View>
-            <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.screens.CreatorHub.ready_for_release_gate", "Ready for release gate")}</Text><Text style={T.small}>{l.title} {$t("app.screens.CreatorHub.cleared", "cleared")} {l.minScore}</Text></View>
+            <View style={{ flex: 1 }}><Text style={T.h3}>{$t("app.screens.CreatorHub.ready_for_release_gate", "Ready to publish")}</Text><Text style={T.small}>{l.title} {$t("app.screens.CreatorHub.cleared", "cleared")} {l.minScore}</Text></View>
             <Icon name="chevron" color={C.inkSoft} />
           </Card>
         ))}
         {st.notices.filter(n => n.kind === 'approval' && !n.read).slice(0, 2).map(n => (
-          <Card key={n.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => { st.readNotice(n.id); n.route && navigation.navigate(routeFor(n.route), n.params); }}>
+          <Card key={n.id} style={{ marginBottom: 10, flexDirection: 'row', alignItems: 'center', gap: 12 }} onPress={() => { st.readNotice(n.id); if (n.route) openNotice(navigation, n as any); }}>
             <View style={[s.pendIcon, { backgroundColor: C.violetSoft }]}><Icon name="fingerprint" color={C.violet} /></View>
             <View style={{ flex: 1 }}><Text style={T.h3}>{n.title}</Text><Text style={T.small} numberOfLines={1}>{n.body}</Text></View>
             <Icon name="chevron" color={C.inkSoft} />

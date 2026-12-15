@@ -13,7 +13,7 @@ import { RolloutCard, type Rollout } from './RolloutCard';
 import { LocationRulesCard } from './LocationRulesCard';
 import { DEAD_FEATURES, NOT_BUILT } from '../deadSwitches';
 import { KIT } from '../App';
-import { MODE_WORDS, stateLine, switchFind, switchWords, type About } from '../easyAdmin';
+import { MODE_WORDS, SWITCH_GROUPS, stateLine, switchFind, switchGroup, switchWords, type About, type SwitchGroup } from '../easyAdmin';
 
 type Item = About & { notReady?: boolean; switchOn: boolean; mode?: string; hold?: { kind: string } | null; essential?: boolean };
 
@@ -60,7 +60,9 @@ export function SwitchDesk() {
   /** Registered, but nothing is built behind it or no screen uses it: kept out of the main list so nobody turns it on by mistake. */
   const notReady = useCallback((k: string) => about[k]?.notReady === true || DEAD_FEATURES.includes(k) || k in NOT_BUILT, [about]);
   const waiting = useMemo(() => (reg ?? []).filter(r => notReady(r.key)).length, [reg, notReady]);
-  const found = useMemo(() => switchFind((reg ?? []).filter(r => notReady(r.key) === unready), q, words), [reg, q, words, notReady, unready]); const shown = found.slice(0, more ? 300 : 12);
+  const [group, setGroup] = useState<SwitchGroup>('all'); const groupOf = useCallback((k: string, module?: string) => switchGroup(k, (module && ['glow', 'hush'].includes(module) ? module : null) ?? about[k]?.place), [about]);
+  const matched = useMemo(() => switchFind((reg ?? []).filter(r => notReady(r.key) === unready), q, words), [reg, q, words, notReady, unready]);
+  const found = useMemo(() => group === 'all' ? matched : matched.filter(r => groupOf(r.key, r.module) === group), [matched, group, groupOf]); const shown = found.slice(0, more ? 300 : 12);
   /** The big switch in the list: the feature's own switch for everyone. A reason is asked; the server may send it to a second person. */
   const turn = async (k: string, on: boolean) => {
     const w = words(k); const why = await ask(`Turn ${on ? 'ON' : 'OFF'}: ${w.name}.${w.notice ? ` ${w.notice}` : ''}\nIt can take up to a minute to reach everyone.\nWhy? (5 characters or more, kept in the history)`);
@@ -91,6 +93,8 @@ export function SwitchDesk() {
         <input className="easyfind" type="search" aria-label="Search switches" placeholder="Search by name, for example story, call, payment" value={q} onChange={e => { setQ(e.target.value); setMore(false); }} />
         <div className="tabs" style={{ margin: '8px 0' }}><button className={unready ? '' : 'on'} aria-pressed={!unready} onClick={() => { setUnready(false); setMore(false); }}>Ready to use</button>
           <button className={unready ? 'on' : ''} aria-pressed={unready} onClick={() => { setUnready(true); setMore(false); }}>Not ready ({waiting})</button></div>
+        <div><div className="tabs" role="group" aria-label="Part of LoopVib" style={{ margin: '0 0 8px', flexWrap: 'wrap' }}>{SWITCH_GROUPS.map(([g, n]) => <button key={g} className={group === g ? 'on' : ''} aria-pressed={group === g} onClick={() => { setGroup(g); setMore(false); }}>{n} {g === 'all' ? matched.length : matched.filter(r => groupOf(r.key, r.module) === g).length}</button>)}</div></div>
+        <p className="muted small">To change many at once, or for one place or plan, open <a className="link" href="#/switches">All switches</a>.</p>
         {unready ? <p className="muted small">These are not built yet, or no screen uses them. Turning one on changes nothing for people, so they have no switch here unless one is already on.</p> : null}
         <p className="muted small" role="status">{reg ? `${found.length} of ${reg.length - (unready ? reg.length - waiting : waiting)} switches` : 'Loading…'}{note ? ` · ${note}` : ''}</p>
         {err && !v ? <p className="muted">{err}</p> : null}

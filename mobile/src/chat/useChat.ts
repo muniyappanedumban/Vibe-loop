@@ -145,7 +145,7 @@ export const chat = {
     const offline = errs.length > 0 && errs.every(e => isNetworkError(e));
     set(st => ({
       ready: true,
-      error: expired ? 'Your session ended — sign in again' : offline ? 'Offline — showing saved chats' : convs === null ? (errs[0]?.message ?? 'Could not load chats') : null,
+      error: expired ? 'Your session ended — sign in again' : offline ? 'Offline — showing saved chats' : convs === null ? ((r[1] as PromiseRejectedResult).reason?.message ?? 'Could not load chats') : null,
       ...(fr ? { friends: fr.friends, incoming: fr.incoming, outgoing: fr.outgoing } : {}),
       ...(convs && (list === lists || !st.convsOf) ? { convs, convsOf: mine } : {}),   // a list asked for later wins
       statuses: normS(ok<any[]>(2, st.statuses as any) as any), towns: ok<Town[]>(3, st.towns), profile: ok<Profile | null>(4, st.profile), pulse: ok<any>(5, st.pulse),

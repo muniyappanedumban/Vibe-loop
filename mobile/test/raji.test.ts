@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { askable, noteUnder, leftToday, storeLinks, kmText, RAJI_MAX, placeLine, mapReach } from '../src/lib/raji';
+import { askable, noteUnder, leftToday, storeLinks, kmText, RAJI_MAX, placeLine, mapReach, planWords } from '../src/lib/raji';
 
 const A = (o: any) => ({ label: 'RAJI 1.0', kind: 'answer', say: 'x', ...o });
 test('only a model answer carries the "can be wrong" line; help answers name Help; fixed lines carry the label only', () => {
@@ -42,10 +42,10 @@ import { readFileSync as rf217 } from 'node:fs';
 test('the main chat asks the fixed rules first; pass goes on to the chat', () => {
   assert.equal(ruleLine({ kind: 'pass' }, 'hi'), null); assert.equal(ruleLine(null, 'hi'), null);
   assert.deepEqual(ruleLine({ kind: 'refused', say: 'No.', label: 'RAJI 0.1' }, 'x'), { text: 'No.', label: 'RAJI 0.1', actions: [] });
-  assert.deepEqual(ruleLine({ kind: 'places', say: 'Found 3.' }, 'food near me')!.actions, [{ label: 'Show', route: 'RajiAsk', params: { text: 'food near me' } }]);
+  assert.deepEqual(ruleLine({ kind: 'places', say: 'Found 3.' }, 'food near me')!.actions, [{ label: 'Show', route: 'RajiAsk', params: { text: 'food near me', full: true } }]);
   assert.deepEqual(ruleLine({ kind: 'make', say: 'Open the maker.', open: 'PosterMaker', params: { a: 1 } }, 'q')!.actions, [{ label: 'Open', route: 'PosterMaker', params: { a: 1 } }]);
   const s = rf217(new URL('../src/screens/RjiAi.tsx', import.meta.url), 'utf8');
-  assert.match(s, /'\/raji\/ask', \{ text: t, rulesOnly: true \}/); assert.match(s, /raji01 && !simple \? <Card/);
+  assert.match(s, /'\/raji\/ask', \{ text: t, rulesOnly: true, /); assert.doesNotMatch(s, /raji01 && !simple \? <Card/, 'no second RAJI page on the home (owner, 15 Dec)');
 });
 test('simple Tools: My numbers, Personas and Trips wait behind More; nothing is removed', () => {
   for (const r of ['CreatorInsights', 'Personas', 'Trips']) { assert.equal(shownInTools(r, true, false), false); assert.equal(shownInTools(r, true, true), true); assert.equal(shownInTools(r, false, false), true); }
@@ -72,4 +72,9 @@ test('people never read about AI models: plans and prices only (owner, 15 Dec)',
   const { readFileSync, readdirSync } = await import('node:fs'); const dir = new URL('../src/screens/', import.meta.url);
   for (const f of readdirSync(dir).filter(f => /^(Rji|Raji).*\.tsx$/.test(f))) for (const line of readFileSync(new URL(f, dir), 'utf8').split('\n'))
     assert.ok(!/(basic|advanced|AI|language|server|own|the|a|no) model\b/i.test(line.replace(/\/\/.*|\/\*.*?\*\//g, '')), `${f}: ${line.trim().slice(0, 120)}`);
+});
+
+test('a RAJI plan is told in plain words, with Indian number groups', () => {
+  assert.deepEqual(planWords({ chat: 10000, memory: 500000, automations: 1, voice: 'basic' }), ['10,000 messages a day', 'Remembers up to 5,00,000 things you tell it', 'Up to 1 job it does for you, like reminders and replies', 'Talk to RAJI']);
+  assert.equal(planWords({ chat: 'off', memory: 50, automations: 3, voice: 'off' }).length, 2);
 });

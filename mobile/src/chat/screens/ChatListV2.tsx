@@ -6,9 +6,9 @@ import { liveSheet } from '../../theme/liveSheet';
 // Folders, requests, the long-press menu and archive stay on the classic list, reached from "Classic view".
 import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable, TextInput, StyleSheet } from 'react-native';
-import { useChat, Conv } from '../useChat';
+import { useChat, chat, Conv } from '../useChat';
 import { useShown } from '../vault';
-import { CScreen, CTop, CAvatar, CCard, CInput, CBtn } from '../ui';
+import { CScreen, CTop, CAvatar, CCard, CInput, CBtn, when as shortWhen } from '../ui';
 import { useSkyline } from '../../theme/skylineHooks';
 import { C, R, S, T } from '../../theme/tokens';
 import { t as $t, useFeature } from '../../lib/config';
@@ -16,14 +16,10 @@ import { call, online } from '../../lib/api';
 import { Icon } from '../../components/Icon';
 import { Ev } from '../../lib/motionEvent';
 import { flameOf } from '../flameBadge';   // L1567 friend badges (flameBadges, OFF)
-import { date, dateTime } from '../../lib/locale';
 
-// India time, as the classic list shows it (lib/locale pins IST): today shows the time, other days the date.
-const when = (at?: number) => {
-  if (!at) return '';
-  const day = (t: number) => date(t, { day: 'numeric', month: 'numeric', year: 'numeric' });
-  return day(at) === day(Date.now()) ? dateTime(at, { hour: '2-digit', minute: '2-digit' }) : date(at, { day: 'numeric', month: 'short' });
-};
+const when = (at?: number) => (at ? shortWhen(at) : '');   // today the time, other days the date, as in the chat itself
+// a shared post, a photo or a locked message arrives without words: say so, never an empty line
+const preview = (c: Conv) => (c.last ? shortWords(c.last.text) || $t('app.chat.screens.ChatListV2.open_to_see', 'Open to see this message') : $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet'));
 
 
 export default function ChatListV2({ navigation, onClassic }: { navigation: any; onClassic: () => void }) {
@@ -44,15 +40,15 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
     <CScreen>
       <CTop title={$t('app.chat.screens.ChatListV2.title', 'Chats')} sub={$t('app.chat.screens.ChatListV2.sub', 'Private, end-to-end where your chat allows')} />
       <CInput value={q} onChangeText={setQ} placeholder={$t('app.chat.screens.ChatListV2.search', 'Search chats')} style={{ borderRadius: sky.radius.pill }} />
-      {rows.length && !q ? <CBtn small icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} /> : null /* it was only there while the list was empty (APK 219) */}
-      {rows.length === 0 ? <View style={{ alignItems: 'center', gap: sky.space.md, marginTop: sky.space.xl }}><Text style={[sky.type.body, { color: sky.c.inkSoft, textAlign: 'center', fontFamily: sky.font.body }]}>{q ? $t('app.chat.screens.ChatListV2.none_found', 'No chats match your search.') : $t('app.chat.screens.ChatListV2.empty2', 'No chats yet.')}</Text>
-        {q ? null : <CBtn small icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} />}</View>
+      {rows.length && !q ? <CBtn small style={{ marginVertical: sky.space.md }} icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} /> : null /* it was only there while the list was empty (APK 219) */}
+      {rows.length === 0 ? <View style={{ alignItems: 'center', gap: sky.space.md, marginTop: sky.space.xl }}><Text style={[sky.type.body, { color: sky.c.inkSoft, textAlign: 'center', fontFamily: sky.font.body }]}>{q ? $t('app.chat.screens.ChatListV2.none_found', 'No chats match your search.') : st.error || $t('app.chat.screens.ChatListV2.empty2', 'No chats yet.')}</Text>
+        {q ? null : st.error ? <CBtn small kind="ink" title={$t('app.chat.screens.ChatListV2.retry', 'Try again')} onPress={() => chat.loadAll().catch(() => {})} /> : <CBtn small icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} />}</View>
         : <CCard style={{ paddingVertical: sky.space.xs, paddingHorizontal: sky.space.l }}>{rows.map((c, i) => (
         <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: sky.space.md, minHeight: 64, paddingVertical: sky.space.md, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: sky.c.line }, pressed && { opacity: 0.85 }]}>
           <CAvatar name={c.title} size={46} online={!c.group && !!c.members[0]?.lastSeen && Date.now() - (c.members[0].lastSeen ?? 0) < 300000} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={st_.line}>{c.pinned ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: sky.c.accent }} accessibilityLabel={$t('app.chat.screens.ChatListV2.pinned', 'Pinned')} /> : null}<Text style={[sky.type.body, { color: sky.c.ink, fontWeight: '700', flex: 1, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{c.title}</Text><Text style={[sky.type.small, { color: c.unread > 0 ? sky.c.accent : sky.c.inkSoft, fontFamily: sky.font.body }]}>{when(c.last?.at)}</Text></View>
-            <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{(c.last ? shortWords(c.last.text) : null) ?? $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet')}</Text>
+            <Text style={[sky.type.small, { color: sky.c.inkSoft, marginTop: 2, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={1}>{preview(c)}</Text>
           </View>
           {c.unread > 0 ? <View style={[st_.badge, { backgroundColor: sky.c.accent }]}><Text style={[st_.badgeT, { color: sky.c.onAccent }]}>{c.unread > 99 ? '99+' : c.unread}</Text></View> : null}
         </Pressable>))}</CCard>}
@@ -64,13 +60,13 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
       <CTop title={$t('app.chat.screens.ChatListV2.title', 'Chats')} sub={$t('app.chat.screens.ChatListV2.sub', 'Private, end-to-end where your chat allows')} />
       <TextInput value={q} onChangeText={setQ} placeholder={$t('app.chat.screens.ChatListV2.search', 'Search chats')} placeholderTextColor={C.inkSoft} style={st_.search} accessibilityLabel={$t('app.chat.screens.ChatListV2.search', 'Search chats')} />
       {q ? null : <CBtn small icon="plus" title={$t('app.chat.screens.ChatListV2.new_chat', 'New chat')} onPress={() => navigation.navigate('NewChat')} />}
-      {rows.length === 0 ? <Text style={st_.empty}>{$t('app.chat.screens.ChatListV2.empty', 'No chats yet. Start one from New chat.')}</Text> : null}
+      {rows.length === 0 ? <Text style={st_.empty}>{st.error || $t('app.chat.screens.ChatListV2.empty', 'No chats yet. Start one from New chat.')}</Text> : null}
       {rows.map(c => (
         <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [st_.row, pressed && { opacity: 0.85 }]}>
           <CAvatar name={c.title} size={48} online={!c.group && !!c.members[0]?.lastSeen && Date.now() - (c.members[0].lastSeen ?? 0) < 300000} />
           <View style={{ flex: 1, minWidth: 0 }}>
             <View style={st_.line}><Text style={st_.title} numberOfLines={1}>{c.pinned ? '● ' : ''}{c.title}</Text>{flameOf(flames, c.id) ? <View style={st_.flame} accessibilityLabel={`${flameOf(flames, c.id)} ${$t('app.chat.screens.ChatListV2.flame_days', 'day Flame')}`}><Ev motionKey="hush.squad_streak" kind="shimmer"><Icon name="flame" size={13} color={C.lime} /></Ev><Text style={st_.flameT}>{flameOf(flames, c.id)}</Text></View> : null}<Text style={st_.time}>{when(c.last?.at)}</Text></View>
-            <Text style={st_.preview} numberOfLines={1}>{(c.last ? shortWords(c.last.text) : null) ?? $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet')}</Text>
+            <Text style={st_.preview} numberOfLines={1}>{preview(c)}</Text>
           </View>
           {c.unread > 0 ? <View style={st_.badge}><Text style={st_.badgeT}>{c.unread > 99 ? '99+' : c.unread}</Text></View> : null}
         </Pressable>
