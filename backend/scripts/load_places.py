@@ -9,11 +9,15 @@ from app.db import SessionLocal
 from app.security import audit
 from app.travel import FileIn, TravelPlace, _load, _AREAS
 
+def _read(f):
+    with open(f) as h: return h.read()
+
+
 def main(d, apply):
     by = collections.defaultdict(list)
     for f in sorted(glob.glob(os.path.join(d, "**/*.json"), recursive=True)):
-        if os.path.basename(f) != "manifest.json": by[json.load(open(f))["area"]].append(f)
-    old = [x for x in open(os.path.join(d, "_old_areas.txt")).read().splitlines() if x.strip()]
+        if os.path.basename(f) != "manifest.json": by[json.loads(_read(f))["area"]].append(f)
+    old = [x for x in _read(os.path.join(d, "_old_areas.txt")).splitlines() if x.strip()]
     print("areas", len(by), "files", sum(map(len, by.values())), "old areas to clear", len(old))
     if not apply: print("dry run; add --apply to load"); return
     t = time.time(); db = SessionLocal(); gone = n = bad = 0
@@ -24,7 +28,7 @@ def main(d, apply):
         audit(db, "host-loader", "travel.places.remove", f"old set: {gone}"); db.commit()
         for k, (area, fs) in enumerate(by.items()):
             try:
-                for j, f in enumerate(fs): n += _load(db, FileIn(**json.load(open(f))), fresh=j == 0)
+                for j, f in enumerate(fs): n += _load(db, FileIn(**json.loads(_read(f))), fresh=j == 0)
                 db.commit()
             except Exception as e:
                 db.rollback(); bad += 1; print("failed", area, str(e)[:120])
