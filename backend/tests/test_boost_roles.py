@@ -202,6 +202,7 @@ def test_every_other_door_to_a_business_is_under_business():
         "onetap_requests.py:put_shop /me/onetap-shop",
         "onetap_requests.py:requests /onetap/requests",
         "onetap_requests.py:send /onetap/requests",
+        "public_site.py:invite /qr/{token}",      # reviewed (vibeloop1, 15 Dec): a static "open in the app" page; reads no business and no group, flagged by a shared helper name
         "rji_agent.py:do_it /rji/do",      # reviewed (vibeloop8): only plans a change to the person's own setting (settings_registry), writes nothing; flagged by a bare name
         # R192 RAJI (vibeloop10), reviewed: /rji/ads/* enforce a real business-role check via rji_content._ads_access (biz_access.role_in + GRANTS),
         # not a list entry — ads_overview needs campaigns.read, ads_draft needs campaigns.write, ads_budget is owner/admin only; each raises 403 on a role
