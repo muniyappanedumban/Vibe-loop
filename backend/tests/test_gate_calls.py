@@ -154,6 +154,11 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.post("/admin/ent/prices", headers=admin, json={"companyId": aid, "charge": "view", "model": {"type": "per_unit", "unit": 9000}, "on": True, "reason": "gate calls"}).status_code == 202
     from tests.test_maker import RULE      # the price of one more design: always a second person
     assert client.put("/admin/maker", headers=admin, json={"design": {**RULE, "paid": True, "slab": {"type": "per_unit", "unit": 500}}, "story": RULE}).status_code == 202
+    import app.debit_notes as DN      # a debit note: always a second person
+    with monkeypatch.context() as mp:
+        mp.setitem(BASE["features"], "debitNotes", True); cache.clear(); mp.setattr(DN, "_sale", lambda db, ref: _NS(ref=ref)); mp.setattr(DN.gst, "on", lambda *a: True)
+        assert client.post("/admin/finance/debit-notes", headers=admin, json={"ref": "gate-calls", "amount": 100, "reason": "gate calls", "idemKey": "gatecalls1"}).status_code == 202
+    cache.clear()
     assert TARGETS - set(asked) == set()
 
 
