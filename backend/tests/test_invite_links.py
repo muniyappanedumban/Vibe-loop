@@ -83,3 +83,35 @@ def test_erasure_and_export(client, riya, on):
 def test_the_first_week_is_when_one_can_say(client, riya, on):
     _age("usr_riya", 2); assert client.get("/me/invited-by", headers=riya).json()["canSay"] is True
     _age("usr_riya", 30); assert client.get("/me/invited-by", headers=riya).json()["canSay"] is False
+
+
+def test_rewards_count_only_real_friends(client, riya, on, monkeypatch):
+    """inviteRewards (OFF): a ring, never money; only friends who are somebody else and stayed count."""
+    from app.activity import ActiveDay, day_add, today
+    from app import invite_links as I
+    _age("usr_riya", 300); code = client.get("/me/invite", headers=riya).json()["code"]; people = _people(client, 5)
+    for h in people: assert client.post("/me/invited-by", headers=h, json={"code": code}).status_code == 200
+    def again():
+        with SessionLocal() as db:
+            p = db.get(M.KV, ("invite_of", "usr_riya")); p.value = {k: v for k, v in p.value.items() if k != "realDay"}; db.commit()
+        return client.get("/me/invite", headers=riya).json()
+    assert "gift" not in again()      # OFF
+    monkeypatch.setitem(BASE["features"], "inviteRewards", True); cache.clear()
+    assert again()["gift"] == {"friends": 0, "need": 3, "days": 7, "got": False, "show": False}      # new accounts
+    with SessionLocal() as db:
+        db.query(ActiveDay).filter(ActiveDay.user_id.in_([f"m{i}" for i in range(5)])).delete()
+        db.query(M.AuthSession).filter(M.AuthSession.user_id.in_(["usr_riya", *(f"m{i}" for i in range(5))])).update({"device_id": ""})
+        for i in range(5):
+            db.get(M.User, f"m{i}").created_at = M.now_ms() - 20 * DAY
+            for d in range(7 if i != 1 else 6): db.add(ActiveDay(user_id=f"m{i}", day=day_add(today(), -d)))      # m1 used it on six days only
+            db.add(M.AuthSession(user_id=f"m{i}", device_id={2: "riyas-phone", 4: "phone-3"}.get(i, f"phone-{i}")))      # m2 is Riya's own phone; m4 and m3 share one
+        db.add(M.AuthSession(user_id="usr_riya", device_id="riyas-phone")); db.commit()
+        assert I.real_friends(db, "usr_riya") == 2      # m0 and one of m3/m4
+    g = again()["gift"]; assert g["friends"] == 2 and not g["got"]
+    assert client.put("/me/invite/frame", headers=riya, json={"show": True}).status_code == 404
+    with SessionLocal() as db: db.add(ActiveDay(user_id="m1", day=day_add(today(), -9))); db.commit()
+    assert again()["gift"] == {"friends": 3, "need": 3, "days": 7, "got": True, "show": True}
+    ring = lambda: client.get("/users/usr_riya/posts", headers=people[0]).json()["user"]["thanksFrame"]
+    assert ring() is True
+    assert client.put("/me/invite/frame", headers=riya, json={"show": False}).json() == {"show": False} and ring() is False
+    client.put("/me/invite/frame", headers=riya, json={"show": True}); monkeypatch.setitem(BASE["features"], "inviteRewards", False); cache.clear(); assert ring() is False

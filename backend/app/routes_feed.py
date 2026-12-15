@@ -297,7 +297,7 @@ def user_posts(uid: str, cursor: int = Query(0, ge=0), u: M.User = Depends(curre
     from .trust import add_seals
     from .multi_identity import overlay   # L1179: the creator presentation while it is active (features.multiIdentity)
     return {"user": {**overlay(db, u, t, add_seals(db, [creator_json(t, followers)], "glow")[0]), "following": following, "posts": total, "followState": "self" if t.id == u.id else _follow_state(db, u, t),
-                     "profileVideo": (t.profile or {}).get("profile_video"), **_relation(db, u, t), "theme": __import__("app.profile_theme", fromlist=["x"]).shown(db, u, t),
+                     "profileVideo": (t.profile or {}).get("profile_video"), **_relation(db, u, t), "theme": __import__("app.profile_theme", fromlist=["x"]).shown(db, u, t), "thanksFrame": __import__("app.invite_links", fromlist=["x"]).frame_shown(db, t),
                      "song": __import__("app.profile_song", fromlist=["x"]).shown(db, u, t)},
             "items": posts_json(db, vis, u), "locked": locked, "nextCursor": cursor + PAGE if more else None}
 

@@ -2858,5 +2858,13 @@
   "contactMatch": {
     "name": "Find people by number",
     "line": "People who both allow it can find each other by phone number. Nobody sees a number."
+  },
+  "waImport": {
+    "name": "Bring WhatsApp chats",
+    "line": "People can open an exported WhatsApp chat on their phone and keep it there, read only. Nothing is sent to us or to the other person."
+  },
+  "inviteRewards": {
+    "name": "Invite rewards",
+    "line": "A thank-you ring around the profile photo for bringing friends who stay. Never money, with checks against fake accounts."
   }
 }

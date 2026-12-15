@@ -157,6 +157,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'HushCalls', folder: '64i-hush-calls' },
   { name: 'HushSecurity', folder: '64j-hush-security' },
   { name: 'HushStorage', folder: '64k-hush-storage' },
+  { name: 'HushOldImport', folder: '64u-bring-whatsapp-chat' },
+  { name: 'HushOldChat', folder: '64v-old-chat' },
   { name: 'HushAbout', folder: '64l-hush-about' },
   { name: 'HushVault', folder: '64m-hush-vault' },
   { name: 'Personas', folder: '15f-personas' },
