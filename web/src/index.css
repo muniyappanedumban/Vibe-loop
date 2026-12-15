@@ -313,3 +313,4 @@ button.card{font:inherit;color:inherit;cursor:pointer;display:flex;flex-directio
 @media (max-width: 820px) { .levels { grid-template-columns: minmax(0, 1fr); } .levels__tree { position: static; } }
 
 .webpromo{margin-bottom:16px}.webpromo img{width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin:8px 0}
+meter::-webkit-meter-optimum-value{background:var(--brand)}meter::-moz-meter-bar{background:var(--brand)}

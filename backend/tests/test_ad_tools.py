@@ -81,3 +81,18 @@ def test_two_versions(client, admin, riya, monkeypatch):
         ad = client.get("/ads/slot?place=feed", headers=login(client, f"{who}@demo.vibeloop.app")).json()["ad"]; assert not ad or ad["creative"]["id"] == b
     assert client.post(url + "/end", json={}, headers=riya).json()["test"]["use"] is None
     with SessionLocal() as db: assert db.get(A.Campaign, cid).status == "active"
+
+def test_admin_gets_every_shop_limit_also_from_an_older_saved_policy(client, admin):
+    from app import models as M, shop_ads as SHOP
+    from app.db import SessionLocal
+    assert set(client.get("/admin/ads/policy", headers=admin).json()["shop"]) >= set(SHOP.DEFAULTS)
+    with SessionLocal() as db:
+        r = db.query(M.KV).filter_by(ns="ads", key="policy").first(); old = r.value if r else None
+        db.merge(M.KV(ns="ads", key="policy", value={**(old or {}), "shop": {"app": True, "web": True, "minSlotMinutes": 60, "holdsPerDay": 5, "minPeople": 1000, "looksFor": {}}})); db.commit()
+    try: s = client.get("/admin/ads/policy", headers=admin).json()["shop"]; assert s["versionViews"] == 1000 and s["versionDays"] == 14 and s["minSlotMinutes"] == 60
+    finally:
+        with SessionLocal() as db:
+            r = db.query(M.KV).filter_by(ns="ads", key="policy").first()
+            if old is None: db.delete(r)
+            else: r.value = old
+            db.commit()
