@@ -10940,5 +10940,6 @@
   "app.screens.SignIn.qr_failed": "The code could not be made. Please try again.",
   "app.screens.SignIn.qr_steps": "On your signed-in phone, open LoopVib, choose Scan to join, scan this code and tap Approve.",
   "app.screens.SignIn.qr_denied": "Denied on your phone.",
-  "app.screens.SignIn.qr_expired": "This code has expired."
+  "app.screens.SignIn.qr_expired": "This code has expired.",
+  "app.chat.screens.Chats.reconnecting": "Reconnecting…"
 }

@@ -17,7 +17,6 @@ import { clockTime } from '../../lib/locale';
 import { useDesk, DeskChats } from '../WebDesk';
 import { StatusMark } from '../StatusMark';
 import { markStyle } from '../../lib/statusMarks';
-import { linkKey } from '../../lib/linkKey';
 import { canNote } from '../../lib/plans';
 import { same, scope } from '../../lib/accountScope';
 import { AddToPlans, EventPick } from '../EventShare';
@@ -60,7 +59,7 @@ import { FadeInUp, Fx, useMotion, reduceMotion } from '../../lib/motion';
 import { Ev, Leaving, useLeave } from '../../lib/motionEvent';
 import { lexText } from '../../lib/lexicon';
 import { View, Text, Pressable, ScrollView, Image, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, ActivityIndicator, RefreshControl, LayoutAnimation } from 'react-native';
-import { chatWords, deviceWords, hasLock } from '../../lib/encryptionWords';
+import { chatWords, hasLock } from '../../lib/encryptionWords';
 import { useMyKey } from '../useMyKey';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSkyline } from '../../theme/skylineHooks';
@@ -1185,19 +1184,15 @@ const make_s = () => StyleSheet.create({
   attach: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
 });
 
+/** The end of the chat list. Owner, 15 Dec: no connection or encryption text here; how messages are protected is on Hush's About page (and Me).
+ *  Only a lost connection is said, because messages are late then. */
 function LiveFooter() {
-  const s = useStyles(make_s, 'chat.Chats.s');
-  const now = useRealtime(s => s.status); const [st, setSt] = useState(now); const e2ee = useFlag('e2ee');
-  useEffect(() => { if (now === 'live') return setSt(now); const t = setTimeout(() => setSt(now), 2500); return () => clearTimeout(t); }, [now]);   // back from the photo picker: connected again before anyone reads this
-  const w = deviceWords(e2ee, useMyKey(e2ee)); const nav = useNavigation<any>(); const moLock = useMotion('hush.encrypted_lock');
+  const now = useRealtime(s => s.status); const [st, setSt] = useState(now);
+  useEffect(() => { if (now === 'live' || now === 'off') return setSt(now); const t = setTimeout(() => setSt(now), 2500); return () => clearTimeout(t); }, [now]);   // back from the photo picker: connected again before anyone reads this
   const skyBar = !!useSkyline('hush'); const ins = useSafeAreaInsets();
-  // v7 §13/§30.2: say exactly what the encryption does today — no stronger claim than the code (chat/e2ee.ts).
   return (
-    <View style={{ alignItems: 'center', marginTop: S.lg, gap: S.xs, paddingBottom: 72 + (skyBar ? 78 + Math.max(ins.bottom, 14) : 0) /* clear of the new chat button, and of Skyline's floating tab bar (check #8) */ }}>
-      <Text style={[ct.small, { textAlign: 'center' }]}>{st === 'live' ? 'Live · instant delivery' : st === 'off' ? 'Updates every 5 seconds' : 'Reconnecting… (updates every 5 seconds meanwhile)'}</Text>
-      {e2ee ? <Fx on={moLock} kind="shimmer" loop={false}><ChatIcon name="lock" size={16} color={CC.teal} /></Fx> : null}
-      <Text style={[ct.small, { textAlign: 'center' }]}>{w.body}{' '}
-        <Text style={{ color: CC.teal, fontWeight: '700' }} {...linkKey(() => nav.navigate('HushAbout', { section: 'e2ee' }))} onPress={() => nav.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Chats.learn_more", "Learn more")}</Text></Text>
+    <View style={{ alignItems: 'center', marginTop: S.lg, paddingBottom: 72 + (skyBar ? 78 + Math.max(ins.bottom, 14) : 0) /* clear of the new chat button, and of Skyline's floating tab bar (check #8) */ }}>
+      {st === 'live' || st === 'off' ? null : <Text style={[ct.small, { textAlign: 'center' }]}>{$t('app.chat.screens.Chats.reconnecting', 'Reconnecting…')}</Text>}
     </View>
   );
 }
