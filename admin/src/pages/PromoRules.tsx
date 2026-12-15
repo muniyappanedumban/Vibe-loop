@@ -26,7 +26,7 @@ export function PromoRules({ p, x, set, busy, run }: { p: PromoFull; x: Extra; s
         {(o.productList ?? []).map(a => <option key={a.id} value={a.id}>{a.name + off(o.products, a.id)}</option>)}</select></label>
       <label className="small">Cost <select value={st.billing?.mode ?? 'free'} onChange={e => set({ ...x, style: { ...st, billing: { dailyPaise: 0, totalPaise: 0, ...st.billing, mode: e.target.value } } })}><option value="free">Free, our own</option><option value="paid">Paid, for reports only</option></select></label>
       {st.billing?.mode === 'paid' ? <label className="small">Budget in all (₹) <input type="number" min={0} value={(st.billing.totalPaise ?? 0) / 100} onChange={e => set({ ...x, style: { ...st, billing: { dailyPaise: 0, ...st.billing!, totalPaise: Math.round(Math.max(0, +e.target.value || 0) * 100) } } })} /></label> : null}</div>
-    {['story', 'carousel'].includes(x.format) ? <div className="mt"><b className="small">Frames (2 to 10)</b>{frames.map((f, i) => <div key={f.url + i} className="row wrap">
+    {['story', 'carousel'].includes(x.format) ? <div className="mt"><b className="small">Frames (2 to 10)</b>{frames.map((f, i) => <div key={f.url + i} className="row wrap mt">
       <span className="small">{i + 1}. {f.kind}</span>
       <input aria-label={`Frame ${i + 1} title`} placeholder="Title" maxLength={80} value={f.title ?? ''} onChange={e => set(frameAt(x, i, { title: e.target.value }))} />
       <input aria-label={`Frame ${i + 1} button`} placeholder="Button text" maxLength={30} value={f.ctaLabel ?? ''} onChange={e => set(frameAt(x, i, { ctaLabel: e.target.value }))} />
@@ -35,7 +35,7 @@ export function PromoRules({ p, x, set, busy, run }: { p: PromoFull; x: Extra; s
       <button className="btn sm ghost" disabled={!i} onClick={() => set({ ...x, style: { ...st, frames: frames.map((y, j) => j === i - 1 ? f : j === i ? frames[i - 1] : y) } })}>Move up</button>
       <button className="btn sm ghost" onClick={() => set({ ...x, style: { ...st, frames: frames.filter((_, j) => j !== i) } })}>Remove</button></div>)}
       {frames.length < 10 ? <label className="small">Add a picture or video <input type="file" accept="image/*,video/*" disabled={busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(f); }} /></label> : null}</div> : null}
-    <div className="row wrap mt"><b className="small">Places</b>{[...OLD_PLACES, ...(o.newPlaces ?? [])].map(k => box(n(k) + off(o.places, k, !OLD_PLACES.includes(k)), x.surfaces.includes(k), () => set({ ...x, surfaces: toggle(x.surfaces, k) })))}</div>
+    <div className="row wrap mt"><b className="small">Places</b>{[...OLD_PLACES, ...(o.newPlaces ?? [])].map(k => box(n(k) + (OLD_PLACES.includes(k) ? o.places?.[k] === false ? ' (switched off)' : '' : off(o.places, k)), x.surfaces.includes(k), () => set({ ...x, surfaces: toggle(x.surfaces, k) })))}</div>
     <div className="row wrap mt"><b className="small">Phone</b>{([['android', 'Android'], ['ios', 'iPhone'], ['web', 'Web']] as const).map(([k, l]) => box(l, (seg.platforms ?? []).includes(k), () => sg({ platforms: toggle(seg.platforms ?? [], k) })))}
       <b className="small">Language</b>{LANGS.map(([k, l]) => box(l, (seg.langs ?? []).includes(k), () => sg({ langs: toggle(seg.langs ?? [], k) })))}</div>
     <div className="row wrap mt"><label className="small">Gender, only as people told us <select value={seg.gender ?? 'all'} onChange={e => sg({ gender: e.target.value })}><option value="all">Everyone</option><option value="female">Female</option><option value="male">Male</option></select></label>
@@ -55,13 +55,14 @@ export function PromoRules({ p, x, set, busy, run }: { p: PromoFull; x: Extra; s
 
 type Seen = { views: number; people: number; repeatPeople: number; notInterested: number; installed: number; notInstalled: number; perDay: { day: string; views: number; people: number; perPerson: number }[];
   byState: { name: string; views: number; people: number }[]; byDistrict: { name: string; views: number; people: number }[]; history: { handle: string; views: number; firstAt: number; lastAt: number }[] };
+const count = (k: number, one: string, many: string) => `${k} ${k === 1 ? one : many}`;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 export function PromoSeen({ id }: { id: string }) {
   const { Gate } = KIT; const r = useApi<Seen>(`/admin/promotions/${id}/seen`);
-  return <Gate rs={[r]}>{() => { const d = r.data!; const area = (l: string, xs: Seen['byState']) => <div><b className="small">{l}</b><ul>{xs.map(a => <li key={a.name}>{a.name || 'Not known'}: {a.views} views · {a.people} people</li>)}</ul></div>;
+  return <Gate rs={[r]}>{() => { const d = r.data!; const area = (l: string, xs: Seen['byState']) => <div><b className="small">{l}</b><ul>{xs.map(a => <li key={a.name}>{a.name || 'Not known'}: {count(a.views, 'view', 'views')} · {count(a.people, 'person', 'people')}</li>)}</ul></div>;
     return <div className="mt"><b className="small">Who saw it</b>
-      <p className="small">{d.views} views · {d.people} people · {d.repeatPeople} saw it again · {d.notInterested} not interested · {d.installed} had the product · {d.notInstalled} did not</p>
+      <p className="small">{count(d.views, 'view', 'views')} · {count(d.people, 'person', 'people')} · {d.repeatPeople} saw it again · {d.notInterested} not interested · {d.installed} had the product · {d.notInstalled} did not</p>
       {d.views ? <div className="row wrap" style={{ alignItems: 'flex-start', gap: 24 }}>
-        <div><b className="small">By day</b><ul>{d.perDay.map(a => <li key={a.day}>{a.day}: {a.views} views · {a.people} people · {a.perPerson} each</li>)}</ul></div>{area('By state', d.byState)}{area('By district', d.byDistrict)}
+        <div><b className="small">By day</b><ul>{d.perDay.map(a => <li key={a.day}>{a.day}: {count(a.views, 'view', 'views')} · {count(a.people, 'person', 'people')} · {a.perPerson} each</li>)}</ul></div>{area('By state', d.byState)}{area('By district', d.byDistrict)}
         <div><b className="small">Latest 50 people</b><ul>{d.history.map(h => <li key={h.handle}>{h.handle}: {h.views} · first {when(h.firstAt)} · last {when(h.lastAt)}</li>)}</ul></div></div> : null}</div>; }}</Gate>;
 }

@@ -4,8 +4,8 @@ export type Seg = { langs?: string[]; platforms?: string[]; gender?: string; ins
 export type Style = { frames?: Frame[]; product?: string; billing?: { mode: string; dailyPaise: number; totalPaise: number }; [k: string]: unknown };
 export type Extra = { format: string; surfaces: string[]; style: Style; segment: Seg; perUserDaily: number };
 export const NEW_LOOKS = ['story', 'carousel', 'shorts', 'drift', 'blink'];
-export const NAMES: Record<string, string> = { image: 'Picture', video: 'Video', banner: 'Banner', card: 'Card', text: 'Words only', story: 'Story', carousel: 'Carousel', shorts: 'Short video', drift: 'Drift', blink: 'Blink',
-  home: 'Home', explore: 'Explore', feed: 'Feed', flicks: 'Flicks', blinks: 'Blinks', web: 'Website', stories: 'Stories', search: 'Search', notifications: 'Notifications', header: 'Top bar', bottombar: 'Bottom bar',
+export const NAMES: Record<string, string> = { image: 'Picture', video: 'Video', banner: 'Banner', card: 'Card', text: 'Words only', story: 'Story', carousel: 'Carousel', shorts: 'Short video', drift: 'Drift', blink: 'Flash card',
+  home: 'Home', explore: 'Explore', feed: 'Feed', flicks: 'Short videos', blinks: 'Stories', web: 'Website', search: 'Search', notifications: 'Notifications', header: 'Top bar', bottombar: 'Bottom bar',
   raji: 'RAJI', landing: 'Landing page', webapp: 'Web app', adsmgr: 'Ads Manager website' };
 export const toggle = <T,>(xs: T[], v: T): T[] => xs.includes(v) ? xs.filter(x => x !== v) : [...xs, v];
 export const frameAt = (x: Extra, i: number, b: Partial<Frame>): Extra => ({ ...x, style: { ...x.style, frames: (x.style.frames ?? []).map((f, j) => j === i ? { ...f, ...b } : f) } });

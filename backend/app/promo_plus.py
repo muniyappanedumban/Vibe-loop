@@ -2,7 +2,7 @@
 
 Adds, all OFF until an admin switches them on (promo_settings: looks, places, products, ownDirect, notInterested):
   formats   story, carousel, shorts, drift, blink (frames in style.frames: photo or video, own title, text and button each)
-  places    stories, shorts, search, notifications, header, bottombar, raji, landing, webapp, adsmgr (never sign-in: R26 safety list); each has its own switch,
+  places    search, notifications, header, bottombar, raji, landing, webapp, adsmgr (never sign-in: R26 safety list); every place, old ones too, has its own switch (stories = blinks, short videos = flicks),
             and a higher OFF wins (kill switch > all promotions > place > product > the promotion itself). Never Hush, chats, calls or payments.
   product   style.product: an App Family app id (LoopVib, Hush, Glow, RAJI ...); its own switch; the button falls back to its store link
   who       segment.langs, platforms, gender (only what the person told us for ads, never guessed), newWithinDays / olderThanDays
@@ -24,7 +24,7 @@ from .security import audit
 
 router = APIRouter()
 MKT = perm("marketing")
-NEW_SURFACES = ("stories", "shorts", "search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr")
+NEW_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr")
 WEB_SURFACES = ("web", "landing", "webapp", "adsmgr")      # public pages: nobody is signed in, so no audience rules apply
 NEW_FORMATS = ("story", "carousel", "shorts", "drift", "blink")
 FRAMED = ("story", "carousel")

@@ -17,7 +17,7 @@ import type { PromoFull } from '../promoEdit';
 
 type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number; eventCap?: number;
   formats: Record<string, boolean>; promoFormats: string[]; adFormats: string[];
-  ownDirect?: boolean; notInterested?: boolean; looks?: Record<string, boolean>; places?: Record<string, boolean>; products?: Record<string, boolean>; newLooks?: string[]; newPlaces?: string[]; productList?: { id: string; name: string }[] };
+  ownDirect?: boolean; notInterested?: boolean; looks?: Record<string, boolean>; places?: Record<string, boolean>; products?: Record<string, boolean>; newLooks?: string[]; newPlaces?: string[]; allPlaces?: string[]; productList?: { id: string; name: string }[] };
 type Brand = { id: string; name: string; slug: string; ownership: string; advertiserId: string | null; website: string; verified: boolean; status: string; admins: string[] };
 type Promo = PromoFull & { id: string; brandId: string; channel: string; klass: string; title: string; text: string; format: string; status: string; version: number;
   label: string; editedBy: string; reviewer: string | null; reason: string; mine?: boolean; modules: string[]; surfaces: string[]; updatedAt: number };
@@ -98,11 +98,11 @@ function SettingsTab({ go }: { go: Go }) {
         <div className="row wrap">{(fs as string[]).map(f => <span key={f} className="row"><Toggle on={d.formats[f] !== false} label={f} onClick={() => put({ formats: { [f]: d.formats[f] === false } })} />{f.replace(/_/g, ' ')}</span>)}</div></div>)}
     </Card>
     {d.newLooks ? <Card title="Our own products">
-      <p className="note">Everything here starts off. A promotion shows only while its look, its place and its product are all on. Never in chats, calls, payments or sign-in.</p>
+      <p className="note">New looks, new places and products start off. A promotion shows only while its look, its place and its product are all on. Never in chats, calls, payments or sign-in.</p>
       <div className="row"><Toggle on={!!d.ownDirect} label="Publish our own at once" onClick={() => put({ ownDirect: !d.ownDirect })} /><span>Publish our own promotions at once, without a second reviewer</span></div>
       <div className="row"><Toggle on={!!d.notInterested} label="Not interested ends it" onClick={() => put({ notInterested: !d.notInterested })} /><span>“Not interested” ends a promotion for that person for good</span></div>
-      {([['Looks', 'looks', d.newLooks.map(k => ({ id: k, name: NAMES[k] ?? k }))], ['Places', 'places', (d.newPlaces ?? []).map(k => ({ id: k, name: NAMES[k] ?? k }))], ['Products', 'products', d.productList ?? []]] as const).map(([l, k, xs]) => <div key={k}><b className="small">{l}</b>
-        <div className="row wrap">{xs.map(x => { const on = d[k]?.[x.id] === true; return <span key={x.id} className="row"><Toggle on={on} label={x.name} onClick={() => put({ [k]: { [x.id]: !on } })} />{x.name}</span>; })}</div></div>)}
+      {([['Looks', 'looks', d.newLooks.map(k => ({ id: k, name: NAMES[k] ?? k }))], ['Places', 'places', (d.allPlaces ?? []).map(k => ({ id: k, name: NAMES[k] ?? k }))], ['Products', 'products', d.productList ?? []]] as const).map(([l, k, xs]) => <div key={k}><b className="small">{l}</b>
+        <div className="row wrap">{xs.map(x => { const on = d[k]?.[x.id] ?? (k === 'places' && !d.newPlaces?.includes(x.id)); return <span key={x.id} className="row"><Toggle on={on} label={x.name} onClick={() => put({ [k]: { [x.id]: !on } })} />{x.name}</span>; })}</div></div>)}
     </Card> : null}</>; }}</Gate>;
 }
 

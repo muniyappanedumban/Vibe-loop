@@ -6,15 +6,15 @@ FR = [{"url": "https://cdn.example.in/1.jpg", "kind": "image", "title": "One"}, 
 
 def test_new_place_is_off_until_switched_on_and_carousel_needs_frames(client, admin, riya):
     rev = staff(client, "u5"); bid = brand(client, admin); place()
-    assert client.post("/admin/promotions", json=P(bid, format="carousel", surfaces=["stories"]), headers=admin).status_code == 400
-    p = live(client, admin, rev, P(bid, format="carousel", surfaces=["stories"], style={"frames": FR}))
-    assert slot(client, riya, surface="stories") is None                       # new place: OFF
-    assert client.put("/admin/promotions/settings", json={"places": {"stories": True}}, headers=admin).status_code == 200
-    assert slot(client, riya, surface="stories") is None                       # the look (carousel) is OFF too
+    assert client.post("/admin/promotions", json=P(bid, format="carousel", surfaces=["raji"]), headers=admin).status_code == 400
+    p = live(client, admin, rev, P(bid, format="carousel", surfaces=["raji"], style={"frames": FR}))
+    assert slot(client, riya, surface="raji") is None                       # new place: OFF
+    assert client.put("/admin/promotions/settings", json={"places": {"raji": True}}, headers=admin).status_code == 200
+    assert slot(client, riya, surface="raji") is None                       # the look (carousel) is OFF too
     assert client.put("/admin/promotions/settings", json={"looks": {"carousel": True}}, headers=admin).status_code == 200
-    it = slot(client, riya, surface="stories"); assert it["id"] == p["id"] and len(it["frames"]) == 2
+    it = slot(client, riya, surface="raji"); assert it["id"] == p["id"] and len(it["frames"]) == 2
     client.put("/admin/promotions/settings", json={"enabled": False}, headers=admin)
-    assert slot(client, riya, surface="stories") is None                       # a higher OFF wins
+    assert slot(client, riya, surface="raji") is None                       # a higher OFF wins
     client.put("/admin/promotions/settings", json={"enabled": True}, headers=admin)
 
 

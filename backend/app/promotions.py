@@ -46,7 +46,7 @@ LADDER = {"essential": 0, "official": 1, "internal": 2, "external": 3, "commerci
 OWN_CLASSES = ("essential", "official", "internal")
 LABEL = {"essential": "From LoopVib", "official": "From LoopVib", "internal": "From LoopVib", "external": "Partner", "commercial": "Sponsored"}
 SURFACES = ("home", "explore", "launch", "feed", "flicks", "blinks", "web")
-CARD_EXTRA_SURFACES = ("stories", "shorts", "search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr")      # = promo_plus.NEW_SURFACES
+CARD_EXTRA_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr")      # = promo_plus.NEW_SURFACES
 SURFACES = SURFACES + CARD_EXTRA_SURFACES
 CARD_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen", "story", "carousel", "shorts", "drift", "blink")  # what the model and the app can really render
 INAPP_FORMATS = ("toast_top", "toast_bottom", "banner", "card", "popup", "fullscreen")

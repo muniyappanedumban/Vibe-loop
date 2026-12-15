@@ -64,8 +64,9 @@ def _save(db: Session, s: dict):
 @router.get("/admin/promotions/settings")
 def get_settings(a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     from .promo_plus import NEW_FORMATS, NEW_SURFACES
+    from .promotions import SURFACES
     from .routes_app_family import live as family
-    return {**settings(db), "promoFormats": list(PROMO_FORMATS), "adFormats": ["image", "video", *AD_FORMATS], "newLooks": list(NEW_FORMATS), "newPlaces": list(NEW_SURFACES),
+    return {**settings(db), "promoFormats": list(PROMO_FORMATS), "adFormats": ["image", "video", *AD_FORMATS], "newLooks": list(NEW_FORMATS), "newPlaces": list(NEW_SURFACES), "allPlaces": [x for x in SURFACES if x != "launch"],
             "productList": [{"id": k, "name": x.get("name", k)} for k, x in family(db)["apps"].items()]}
 
 @router.put("/admin/promotions/settings")
