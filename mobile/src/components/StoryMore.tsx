@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { t as $t, lensOf, useSwitch } from '../lib/config';
+import { Lx } from '../lib/lexicon';
 import { call, online } from '../lib/api';
 import { ago } from '../lib/util';
 import { usePulled } from '../lib/usePulled';
@@ -100,7 +101,7 @@ export function YourActivity({ navigation }: any) {
   const list = tab === 'likes' ? likes ?? [] : d?.items ?? [];
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t("app.components.StoryMore.only_you", "Only you can see this")} />
     {d ? <><View style={{ flexDirection: 'row', gap: 8, marginBottom: S.md }}>{([['likes', $t("app.components.StoryMore.likes", "Likes"), d.likes], ['comments', $t("app.components.StoryMore.comments", "Comments"), d.comments], ['posts', $t("app.components.StoryMore.posts", "Posts"), d.posts]] as [string, string, number][]).map(([k, l, n]) =>
-        <Card key={k} style={{ flex: 1, alignItems: 'center' }}><Text style={T.h2}>{n}</Text><Text style={T.small}>{l}</Text></Card>)}</View>
+        <Card key={k} style={{ flex: 1, alignItems: 'center' }}><Text style={T.h2}>{n}</Text><Text style={T.small}><Lx s={l} /></Text></Card>)}</View>
       <Segmented value={tab} onChange={(k: any) => { setTab(k); setPicked([]); setSure(false); }} options={[{ key: 'comments', label: $t("app.components.StoryMore.comments", "Comments") }, { key: 'likes', label: $t("app.components.StoryMore.likes", "Likes") }]} />
       <Text style={[T.small, { marginVertical: S.sm }]}>{$t("app.components.StoryMore.pick_why", "Tap to choose, then take back many at once.")}</Text></> : null}
     {tab === 'comments' ? (d?.items ?? []).map(c => <Card key={c.id} style={{ marginBottom: S.sm, ...(picked.includes(c.id) ? { borderWidth: 2, borderColor: C.violet } : {}) }}><Pressable onPress={() => tap(c.id)} accessibilityRole="checkbox" accessibilityState={{ checked: picked.includes(c.id) }} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
