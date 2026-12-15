@@ -190,6 +190,7 @@ def add_members(cid: str, b: AddIn, u: M.User = Depends(current_user), db: Sessi
     if not ids: raise HTTPException(400, "They're already in the group")
     from .user_app import setting as ua_setting
     if len(c.members) + len(ids) > (mx := ua_setting(db, "limits.maxGroupSize", u)): raise HTTPException(400, f"Groups can have at most {mx} people")
+    if parent_of(c) and (rm := int(ua_setting(db, "limits.roomMembersMax", u) or 0)) and len(c.members) + len(ids) > rm: raise HTTPException(400, f"A room can have at most {rm} people")   # gap register: room quota (0 = only the group size)
     users = [db.get(M.User, i) for i in ids]
     if any(x is None or x.suspended for x in users): raise HTTPException(404, "Unknown member")
     st = {k: dict(v) for k, v in (c.state or {}).items()}
@@ -406,6 +407,12 @@ class RoomIn(BaseModel):
     onlyAdminsPost: bool = False
 
 
+def rooms_max(db: Session, u: M.User) -> int:
+    """Gap register (owner OK all, 15 Dec): rooms per group is an admin setting; 50 as before."""
+    from .user_app import setting as ua_setting
+    return int(ua_setting(db, "limits.groupRoomsMax", u) or 50)
+
+
 def parent_of(c: M.Conv) -> str | None: return ((c.state or {}).get(G) or {}).get("parent")
 
 
@@ -430,7 +437,7 @@ def create_room(cid: str, b: RoomIn, u: M.User = Depends(current_user), db: Sess
     p = group(db, cid, u); need_admin(p, u)
     if parent_of(p): raise HTTPException(400, "Rooms can't hold rooms")
     pg = {**((p.state or {}).get(G) or {}), **settings(p)}
-    if len(pg.get("rooms") or []) >= 50: raise HTTPException(400, "A group can have up to 50 rooms")
+    if len(pg.get("rooms") or []) >= (rmx := rooms_max(db, u)): raise HTTPException(400, f"A group can have up to {rmx} rooms")
     ids = [i for i in dict.fromkeys(b.members) if i != u.id]
     if any(i not in p.members for i in ids): raise HTTPException(400, "Everyone in a room must be in the group")
     from .group_perms import wants_asking
@@ -457,7 +464,7 @@ def rooms_from_template(cid: str, b: TemplateIn, u: M.User = Depends(current_use
     p = _held(db, p); pg = {**((p.state or {}).get(G) or {}), **settings(p)}; have = list(pg.get("rooms") or [])
     names = {r.title for r in db.scalars(select(M.Conv).where(M.Conv.id.in_(have or [""])))}
     todo = [x for x in ROOM_TEMPLATES[b.template] if x[0] not in names]      # a second tap makes nothing twice
-    if len(have) + len(todo) > 50: raise HTTPException(400, "A group can have up to 50 rooms")
+    if len(have) + len(todo) > (rmx := rooms_max(db, u)): raise HTTPException(400, f"A group can have up to {rmx} rooms")
     made = [M.Conv(title=n, group=True, members=[u.id], created_by=u.id, state={u.id: {}, G: {"owner": u.id, "admins": [], "parent": p.id, "onlyAdminsPost": only}}) for n, only in todo]
     if made:
         db.add_all(made); db.flush(); pg["rooms"] = [*have, *(r.id for r in made)]; save(p, pg)
