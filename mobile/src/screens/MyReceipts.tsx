@@ -4,6 +4,7 @@ import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Share } from 'react-native';
+import { BillingDetails } from '../components/BillingDetails';
 import { Screen, Header, Card, Row, Btn, Chip, useToast } from '../components/UI';
 import { useSwitch } from '../lib/config';
 import { downloadPdf } from '../lib/downloadPdf';   // R193: the server makes the PDF from the saved record
@@ -31,6 +32,7 @@ export function MyReceipts({ navigation }: any) {
       : <><View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}>{(['all', 'paid', 'refunded'] as const).map(k => <Chip key={k} label={k === 'all' ? 'All' : k === 'paid' ? 'Paid' : 'Refunded'} active={f === k} onPress={() => setF(k)} />)}</View>
       <Card>{rows.filter(r => f === 'all' || (f === 'refunded') === (r.status === 'refunded')).map(r => <Row key={r.id} icon="book" title={`${r.label} · ${money(r.amount, r.currency)}`} sub={`${(r as any).taxInvoice === true ? r.document : docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)}</Card></>}
     {next ? <Btn kind="ghost" title={busy ? 'Loading…' : 'Older receipts'} disabled={busy} onPress={() => load(next)} style={{ marginTop: S.sm }} /> : null}
+    <BillingDetails />
   </Screen>;
 }
 

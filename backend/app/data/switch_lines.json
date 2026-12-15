@@ -1,4 +1,16 @@
 {
+  "planPause": {
+    "name": "Pause a plan",
+    "line": "People can pause a paid plan once in a paid time and keep the days that were left. Staff set how long a pause may last."
+  },
+  "buyerGstin": {
+    "name": "GST details of a buyer",
+    "line": "People can give their business name, GSTIN and address, and their next receipts show them."
+  },
+  "debitNotes": {
+    "name": "Debit notes",
+    "line": "Finance can bill more on an earlier tax invoice, with a second person's approval. Nobody is charged by it."
+  },
   "payNotDone": {
     "name": "Payment not completed notice",
     "line": "People get one line in the app when a payment they started didn't go through."

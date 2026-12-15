@@ -244,6 +244,7 @@ META["adsMoreBids"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # vl5
 META["forgotPassword"] = ("core", "vibeloop4", "normal", [])      # vl5 audit #31: forgot password by code, OFF
 META["leadChat"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # owner 12 Dec leads part B: chat with a lead, a group per form, OFF
 META["rjiPricesLimits"] = ("core", "vibeloop5", "money", ["rji"])
+META["planPause"] = ("money", "vibeloop5", "normal", ["money"]); META["buyerGstin"] = ("money", "vibeloop5", "normal", ["money"]); META["debitNotes"] = ("money", "vibeloop5", "money", ["money"])
 META["payNotDone"] = ("money", "vibeloop5", "normal", ["money"]); META["payMail"] = ("money", "vibeloop5", "normal", ["money"])      # notices about a payment, OFF
 META["proformaInvoice"] = ("money", "vibeloop5", "money", [])      # proforma invoice before paying, OFF
 META["invoicePdf"] = ("money", "vibeloop4", "money", [])      # R193 invoice PDFs, OFF

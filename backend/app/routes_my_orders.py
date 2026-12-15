@@ -124,10 +124,11 @@ def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
     elif no: d["taxInvoice"], d["document"] = True, "Tax invoice"       # R82: only with a number from the owner's series
     if not full: return d
     if tax_inv:
+        from .buyer_gst import kept
         from .gst import seller_for
         d["tax"] = {"supplier": seller_for(db, snap.ref),      # R111: as when the sale was taxed
                     "placeOfSupply": snap.place_of_supply, "taxable": snap.taxable, "rateBps": snap.rate_bps, "cgst": snap.cgst, "sgst": snap.sgst,
-                    "igst": snap.igst, "total": snap.gross, "number": no}   # R82 series number, or None while numbering is off
+                    "igst": snap.igst, "total": snap.gross, "number": no, **({"buyer": b} if (b := kept(db, snap.ref)) else {})}   # R82 series number, or None while numbering is off
     refunds = db.scalars(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.status == "processed").order_by(RR.Refund.id)).all()
     notes = {t.ref: t for t in db.scalars(select(TaxSnapshot).where(TaxSnapshot.ref.in_([f"refund:{r.id}" for r in refunds] or [""])))}
     d["creditNotes"] = [{"number": number_for(db, f"refund:{r.id}"), "ref": f"RFND-{r.id.upper()}", "refundId": r.id, "amount": r.amount,

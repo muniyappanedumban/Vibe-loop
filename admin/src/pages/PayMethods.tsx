@@ -5,7 +5,7 @@ import { KIT } from '../App';
 import { StoreRules } from './CareCards';
 import { api, useApi } from '../api';
 
-type Methods = { upi: { enabled: boolean; intent: boolean; collect: boolean; qr: boolean; maxPerTxn: number }; card: boolean; netbanking: boolean; wallet: boolean; minOrder: number; unreadable?: boolean };
+type Methods = { upi: { enabled: boolean; intent: boolean; collect: boolean; qr: boolean; maxPerTxn: number }; card: boolean; netbanking: boolean; wallet: boolean; minOrder: number; maxOf: Record<'card' | 'netbanking' | 'wallet', number>; unreadable?: boolean };
 
 export function PayMethods() {
   const { Card, ApiErr } = KIT;
@@ -32,6 +32,7 @@ export function PayMethods() {
         {tog('Netbanking', m.netbanking, v => setM({ ...m, netbanking: v }))}
         {tog('Wallets', m.wallet, v => setM({ ...m, wallet: v }))}
         <label className="row small">Minimum payment (₹) <input type="number" min={1} max={10000} value={m.minOrder / 100} onChange={e => setM({ ...m, minOrder: Math.round(Number(e.target.value) * 100) })} /></label>
+        {([['card', 'cards'], ['netbanking', 'netbanking'], ['wallet', 'wallets']] as const).map(([k, l]) => <label className="row small" key={k}>Largest payment with {l} (₹, 0 = no limit) <input type="number" min={0} max={1000000} value={m.maxOf[k] / 100} onChange={e => setM({ ...m, maxOf: { ...m.maxOf, [k]: Math.round(Number(e.target.value) * 100) } })} /></label>)}
         <div className="row mt"><button className="btn sm prism" disabled={busy} aria-busy={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></div>
         <p className="muted small">A payment provider's own page picks the UPI way by itself. These three UPI choices are for the payment screen inside the app and for test payments.</p>
       </Card>

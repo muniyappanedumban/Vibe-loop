@@ -27,7 +27,7 @@ router = APIRouter(tags=["finance"])
 SWITCH = "financeStatements"
 BASE["features"].setdefault(SWITCH, False); META[SWITCH] = ("both", "vibeloop5", "normal", ["finance"])
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); DAY = r"^20\d\d-\d\d-\d\d$"
-LABEL = {"gateway_clearing": "Money at payment gateways, not yet in the bank", "bank": "Bank", "gst_input_credit": "GST on gateway fees we can claim back",
+LABEL = {"gateway_clearing": "Money at payment gateways, not yet in the bank", "bank": "Bank", "gst_input_credit": "GST on gateway fees we can claim back", "receivable": "Customers still owe us (debit notes)",
          "creator_payable": "Owed to creators", "advertiser_wallet": "Advertisers' prepaid balances", "tax_payable": "GST owed to the government",
          "deferred_revenue": "Plans paid for, not yet earned", "revenue_commission": "Commission on creator sales", "revenue_subscription": "Plans",
          "revenue_ads": "Ads and leads", "gateway_fees": "Payment gateway fees", "adjustments_expense": "Goodwill and corrections"}

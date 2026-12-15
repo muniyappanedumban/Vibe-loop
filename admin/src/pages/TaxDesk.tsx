@@ -1,5 +1,6 @@
 /* C/27: GST details, the GST report with its file, and the invoices for ads. Servers: routes_ad_billing.py (finance permission).
    Changing the GST details can need a second person (approvals, "tax"). Amounts are in paise. */
+import { DebitNotes } from './DebitNotes';
 import { lastDay, usePeriod } from '../period';
 import { useState } from 'react';
 import { KIT } from '../App';
@@ -109,4 +110,4 @@ function Register() {
     {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
 
-export function TaxDesk() { return <div className="grid"><Details /><TaxRules /><Summary /><Register /><Invoices /></div>; }
+export function TaxDesk() { return <div className="grid"><Details /><TaxRules /><Summary /><Register /><DebitNotes /><Invoices /></div>; }

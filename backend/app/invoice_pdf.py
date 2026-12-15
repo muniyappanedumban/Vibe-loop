@@ -41,7 +41,7 @@ def render(d: dict, seller: dict, buyer: str) -> bytes:
     t = Table(rows, colWidths=[350, 150]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")),
                                                                 ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
     buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{d['document']} {no}")
-    doc.build([Paragraph(markup(title), head), top, Spacer(1, 10), P(f"Billed to: {buyer}"), Spacer(1, 8), t, Spacer(1, 10),
+    doc.build([Paragraph(markup(title), head), top, Spacer(1, 10), P(f"Billed to: {buyer}" if not tax.get("buyer") else f"Billed to: {tax['buyer']['name']}<br/>{tax['buyer']['address']}<br/>GSTIN {tax['buyer']['gstin']}"), Spacer(1, 8), t, Spacer(1, 10),
                P(f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"), P("Payment confirmed by the payment provider to LoopVib's server.")]
               + ([P("This is not an invoice: ad invoices are issued each month for what the ads actually spent.")] if dep else []))
     return buf.getvalue()
@@ -114,4 +114,24 @@ def render_refund(r: dict, seller: dict, buyer: str) -> bytes:
     buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{title} {r.get('number') or r['id']}")
     doc.build([Paragraph(title, head), top, Spacer(1, 10), P(f"Refunded to: {buyer}"), Spacer(1, 8), t,
                Spacer(1, 8), P("The amount is returned to where you paid from.")])
+    return buf.getvalue()
+
+
+def render_debit(d: dict, seller: dict, buyer: dict) -> bytes:
+    """A debit note (debit_notes.py): more is owed on an earlier tax invoice."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet
+    from .pdf_fonts import ready, markup, BASE
+    st = getSampleStyleSheet(); body, head = st["BodyText"], st["Heading2"]; body.fontSize = 9
+    if ready(): body.fontName = BASE; head.fontName = BASE
+    P = lambda s: Paragraph(markup(str(s)), body)  # noqa: E731
+    who = lambda x, n: f"<b>{x.get(n) or ''}</b><br/>{x.get('address') or ''}" + (f"<br/>GSTIN {x['gstin']}" if x.get("gstin") else "")  # noqa: E731
+    top = Table([[P(who(seller, "legalName")), P(f"No. {d.get('number') or d['id']}<br/>Date {_date(d['at'])}<br/>On invoice {d['original']}<br/>Place of supply {d['placeOfSupply']}")]], colWidths=[300, 200])
+    r = d["rateBps"]; rows = [["Description", "Amount"], [P(d["reason"]), ""], ["Taxable value", _rs(d["taxable"])]]
+    rows += [[f"IGST {r / 100:g}%", _rs(d["igst"])]] if d["igst"] else [[f"CGST {r / 200:g}%", _rs(d["cgst"])], [f"SGST {r / 200:g}%", _rs(d["sgst"])]]
+    rows += [["To pay", _rs(d["amount"])]]
+    t = Table(rows, colWidths=[370, 130]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
+    buf = io.BytesIO(); SimpleDocTemplate(buf, pagesize=A4, title=f"Debit note {d.get('number') or d['id']}").build([Paragraph("Debit note", head), top, Spacer(1, 10), P("Billed to: " + who(buyer, "name")), Spacer(1, 8), t] + ([Spacer(1, 8), P("Paid. Thank you.")] if d.get("receivedAt") else []))
     return buf.getvalue()

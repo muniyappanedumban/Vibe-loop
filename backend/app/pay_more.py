@@ -41,11 +41,38 @@ def keep(gw: str, result: str, why: str = "", order: str | None = None) -> None:
             r.value = v; db.commit()
     except Exception: log.exception("a payment message of %s wasn't listed", gw)
 
+def how(gw: str, raw) -> dict:
+    """From a message whose signature was right: the way that was used and, when it failed, the gateway's own reason. Only these two; nothing about the card or the person."""
+    import json
+    from urllib.parse import parse_qsl
+    try: ev = dict(parse_qsl(raw.decode())) if gw in ("paytm", "payu") else json.loads(raw)
+    except (ValueError, AttributeError): return {}
+    g = lambda *ks: next((str(x)[:120] for x in ks if x), "")  # noqa: E731
+    dig = lambda d, *ks: dig(d.get(ks[0]), *ks[1:]) if ks and isinstance(d, dict) else (d if not ks else None)  # noqa: E731
+    if gw == "razorpay": p = dig(ev, "payload", "payment", "entity") or {}; way, why = g(p.get("method")), g(p.get("error_description")); oid = dig(p, "notes", "orderId")
+    elif gw == "cashfree": p = dig(ev, "data", "payment") or {}; way, why = g(p.get("payment_group")), g(dig(ev, "data", "error_details", "error_description")); oid = dig(ev, "data", "order", "order_tags", "link_id")
+    elif gw == "phonepe": p = dig(ev, "payload") or {}; d = (p.get("paymentDetails") or [{}])[0]; way, why = g(dig(d, "paymentMode")), g(p.get("errorCode"), dig(d, "errorCode")); oid = p.get("merchantOrderId")
+    elif gw == "paytm": way, why = g(ev.get("PAYMENTMODE")), g(ev.get("RESPMSG")) if ev.get("STATUS") == "TXN_FAILURE" else ""; oid = ev.get("ORDERID")
+    else: way, why = g(ev.get("mode")), g(ev.get("error_Message"), ev.get("field9")) if str(ev.get("status")).lower() == "failure" else ""; oid = ev.get("txnid")
+    return {k: v for k, v in (("way", way.lower().replace("_", " ")), ("why", why)) if v} | ({"order": oid} if isinstance(oid, str) else {})
+
+def note_how(gw: str, args: tuple, out: dict) -> None:
+    raw = args[1] if args and args[0] in ("paytm", "payu") else args[0] if args else None
+    try: h = how(gw, raw) if isinstance(raw, bytes) else {}
+    except Exception: log.exception("a message of %s has another shape", gw); return      # never in the way of the payment
+    oid = out.get("order") or h.pop("order", None); h.pop("order", None)
+    if not oid or not h: return
+    from .db import SessionLocal
+    try:
+        with SessionLocal() as db:
+            if (o := db.get(M.Order, oid[:40])) and o.provider == gw: db.merge(M.KV(ns="payhow", key=o.id, value=h)); db.commit()
+    except Exception: log.exception("how %s was paid wasn't kept", oid)
+
 def told(fn: str, args: tuple, out=None, err: Exception | None = None) -> None:
     """After a webhook was handled (routes_money._in_thread)."""
     if not (gw := gateway_of(fn, args)): return
     if err is None:
-        o = out or {}; keep(gw, "repeat" if o.get("duplicate") else "received", f"ignored: {o['ignored']}" if o.get("ignored") else "refund" if "refund" in o else "dispute" if "dispute" in o else str(o.get("status") or "no order of ours"), o.get("order"))
+        o = out or {}; note_how(gw, args, o); keep(gw, "repeat" if o.get("duplicate") else "received", f"ignored: {o['ignored']}" if o.get("ignored") else "refund" if "refund" in o else "dispute" if "dispute" in o else str(o.get("status") or "no order of ours"), o.get("order"))
     elif isinstance(err, HTTPException): keep(gw, "later" if err.status_code == 503 else "refused", str(err.detail))
     else: keep(gw, "failed", type(err).__name__)
 

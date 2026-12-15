@@ -1,4 +1,25 @@
 {
+  "planPause": {
+    "name": "Pause a plan",
+    "purpose": "People can pause a paid plan once in a paid time and keep the days that were left. Staff set how long a pause may last",
+    "category": "future",
+    "place": "My plan",
+    "status": "development"
+  },
+  "buyerGstin": {
+    "name": "GST details of a buyer",
+    "purpose": "People can give their business name, GSTIN and address, and their next receipts show them",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
+  "debitNotes": {
+    "name": "Debit notes",
+    "purpose": "Finance can bill more on an earlier tax invoice, with a second person's approval. Nobody is charged by it",
+    "category": "future",
+    "place": "Admin",
+    "status": "development"
+  },
   "payNotDone": {
     "name": "Payment not completed notice",
     "purpose": "People get one line in the app when a payment they started didn't go through",
