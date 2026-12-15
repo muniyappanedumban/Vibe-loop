@@ -71,7 +71,11 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
     switchTo: id => require('./sync').switchAccount(id), go: (r, p) => { const to = landing(r, (nav as any).getRootState?.()?.routeNames ?? []);
       if (to.tab) require('../components/ModuleSwitch').switchModule(nav, to.tab, { screen: to.screen, params: p }); else nav.navigate(to.screen, p); }, nav: () => nav.isReady(), after: f => setTimeout(f, 0),
     say: m => { notify(m); }, wait: ms => new Promise(res => setTimeout(res, ms)) });
-  const open = (resp: any) => { tap(resp?.notification?.request?.identifier, resp?.notification?.request?.content?.data ?? {}); };
+  const { actionCall, ACTIONS, CHAT_CATEGORY } = require('./pushActions');
+  if (feature('notifyLook')) (Notifications as any).setNotificationCategoryAsync?.(CHAT_CATEGORY, ACTIONS)?.catch?.(() => {});
+  const open = (resp: any) => { const job = actionCall(resp?.actionIdentifier, resp?.notification?.request?.content?.data, resp?.userText);
+    if (job) { call('POST', job.path, job.body).catch(() => notify('Couldn’t send from the notification. Open the chat and try again.')); return; }
+    tap(resp?.notification?.request?.identifier, resp?.notification?.request?.content?.data ?? {}); };
   Notifications.addNotificationResponseReceivedListener(open);
   Notifications.getLastNotificationResponseAsync().then(r => r && open(r)).catch(() => {});
 }

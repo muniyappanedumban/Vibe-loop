@@ -14,7 +14,7 @@ import { usePageMotion } from '../lib/pageMotion';
 import { cardLook, ambientFor, headerLook, avatarLook, sideRoom, controls } from '../theme/designLook';
 import { design, partOf } from '../theme/designs';
 import { isDark } from '../theme/appearance';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch as useSwitchUI } from '../lib/config';
 import { useScrollHost, ScrollHostCtx, BackToTop, TopEdge } from './ScrollHost';
 import React from 'react';
 import { useBtnSize } from '../lib/topFit';
@@ -351,10 +351,11 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
 }
 
 export function Toast({ msg, kind = 'ok' }: { msg: string | null; kind?: 'ok' | 'err' }) {
-  const mo = useMotion('both.toasts');
+  const mo = useMotion('both.toasts'); const logo = useSwitchUI('notifyLook');
   if (!msg) return null;
   return (
     <Fx on={mo} kind="rise" trigger={msg} style={[st.toast, { backgroundColor: kind === 'ok' ? C.ink : C.danger }]}>
+      {logo ? <Image source={require('../../assets/icon.png')} style={{ width: 18, height: 18, borderRadius: 5 }} accessibilityLabel="LoopVib" /> : null /* owner GO 15 Dec: LoopVib logo on toasts (features.notifyLook, OFF) */}
       <Icon name={kind === 'ok' ? 'check' : 'close'} size={16} color={inkOn(kind === 'ok' ? C.ink : C.danger)} />
       <Text accessibilityLiveRegion="polite" style={{ color: inkOn(kind === 'ok' ? C.ink : C.danger)/* dark: the bar is light, white words vanished on it */, fontWeight: '700', flex: 1 }}>{msg}</Text>
     </Fx>

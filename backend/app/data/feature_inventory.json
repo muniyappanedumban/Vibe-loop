@@ -3012,6 +3012,12 @@
     "category": "core",
     "place": "Notifications"
   },
+  "notifyLook": {
+    "name": "LoopVib notifications",
+    "purpose": "Logo, where it is from, reply and mark read, grouped chats, badge, lock-screen privacy",
+    "category": "core",
+    "place": "Notifications"
+  },
   "pushCounts": {
     "name": "Message count",
     "purpose": "A notice says how many messages wait",

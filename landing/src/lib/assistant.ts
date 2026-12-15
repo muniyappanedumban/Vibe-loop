@@ -28,8 +28,11 @@ export function renamed(text: string, a: Assistant): string {
 }
 
 let pending: Promise<Assistant> | null = null;
+/** Owner GO 15 Dec (features.notifyLook, OFF): the LoopVib logo on the website's alerts (components/ui Notice). Read from the same /app-config. */
+let logoOn = false;
+export const alertLogo = (): boolean => logoOn;
 const load = (): Promise<Assistant> => (config.apiBaseUrl
-  ? pending ??= fetch(`${config.apiBaseUrl}/app-config`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(readAssistant).catch(() => BUILT)
+  ? pending ??= fetch(`${config.apiBaseUrl}/app-config`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(j => { logoOn = j?.features?.notifyLook === true; return readAssistant(j); }).catch(() => BUILT)
   : Promise.resolve(BUILT));
 
 const ATTRS = ['alt', 'aria-label', 'title', 'placeholder'];

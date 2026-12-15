@@ -340,6 +340,7 @@ META.update({"chatDateChips": ("hush", "vibeloop4", "normal", []), "chatUnreadDi
 META.update({"callControlsAutoHide": ("hush", "vibeloop4", "normal", ["calls"]), "callSwipeAnswer": ("hush", "vibeloop4", "normal", ["calls"])})   # R72, OFF
 META.update({"expenseSettled": ("hush", "vibeloop4", "normal", [])})   # R72, OFF; needs addons.hush.expenseCards
 META.update({"messageInfo": ("hush", "vibeloop2", "normal", [])})   # R114 port: message info
+META.update({"notifyLook": ("both", "vibeloop6", "normal", ["push"])})   # notifications look like LoopVib, like WhatsApp/Instagram
 META.update({"pushCounts": ("hush", "vibeloop2", "normal", ["push"])})   # message pushes say how many are waiting
 META.update({"phoneColors": ("core", "vibeloop9", "normal", [])})   # curated 060: own colours kept on the phone only
 META.update({"remarks": ("core", "vibeloop2", "normal", [])})   # R114 Remarks in /app-config
