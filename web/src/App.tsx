@@ -35,8 +35,8 @@ import { adsManagerOff, offAnswer } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
 import { ErrorBox, Loading, useLoad, setAlertLogo } from './ui';
 import { EasyAd } from './shop';
-import { Developers } from './devPage';
-import { devOn } from './devModel';
+import { Developers, DevShell } from './devPage';
+import { devOn, onDevSite } from './devModel';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
 import {
   BillingPage, CampaignDetail, CampaignDuplicate, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
@@ -98,7 +98,6 @@ function Workspace() {
     else if (seg[0] === 'analytics') body = <Analytics />;
     else if (seg[0] === 'installs' && pageOn(f, 'adworks.installs')) body = <Installs />;
     else if (seg[0] === 'team' && pageOn(f, 'adworks.team')) body = <OrgPage />;
-    else if (seg[0] === 'developers' && devOn(f)) body = <Developers adv={adv} f={f} />;      // owner 15 Dec: developer website (bizApi, OFF)
     else if (seg[0] === 'easy') body = <EasyAd adv={adv} />;      // small-shop ads: its own switch (adsEasy)
     else if (seg[0] === 'campaigns' && seg[1] === 'new') body = <CampaignWizard adv={adv} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'edit') body = <CampaignEdit id={seg[1]} adv={adv} />;
@@ -130,6 +129,9 @@ function Workspace() {
   }
   const site = useSiteLook();   // C/79
   body = <Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}><SiteBanner look={site} />{body}<SiteFooter look={site} /></Keeping.Provider>;
+  // owner 15 Dec, point 67: the developer website has its own frame, so it also opens while the Ads Manager is switched off (bizApi, OFF)
+  if (onDevSite(route, location.hostname) && (cfg.loading || devOn(f))) return <DevShell cfg={cfg.data} f={f} business={acc.data?.businessName} signOut={signOut}>
+    {cfg.loading ? <Loading rows={4} label="Loading your business account" /> : acc.data && mayOpen(acc.data.can, '/developers') ? <Developers adv={acc.data} f={f} /> : body}<Grievance /></DevShell>;
   const active = '/' + (seg[0] ?? '');
   return (
     <div className="shell">

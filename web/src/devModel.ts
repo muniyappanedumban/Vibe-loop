@@ -17,3 +17,30 @@ export function tryProblem(key: string, to: string, text: string): string | null
   if (text.trim().length < 1) return 'Write the message.';
   return null;
 }
+
+/** Points 67 and 69 (owner, 15 Dec): the developer website stands on its own. It opens at #/developers, and at "/" on a developers.* address. */
+export const devHost = (host: string): boolean => /^developers?\./i.test(host);
+export const onDevSite = (route: string, host: string): boolean => /^\/developers(\/|$)/.test(route) || (devHost(host) && (route === '/' || route === ''));
+
+export type DevLook = 'light' | 'dark' | 'glass';
+export const LOOK_WORDS: Record<DevLook, string> = { light: 'Light', dark: 'Dark', glass: 'Glass' };
+const LOOK_KEY = 'vibeloop.dev.look';
+type LookCfg = { features?: Record<string, unknown>; appearance?: { modes?: { social?: unknown } } } | null | undefined;
+/** The looks the admin allows for this person (appearance.modes.social); none while Skyline is off. The server takes glass out where it is not allowed. */
+export function devLooks(cfg: LookCfg): DevLook[] {
+  if (cfg?.features?.skyline !== true) return [];
+  const m = cfg.appearance?.modes?.social; const allowed: unknown[] = Array.isArray(m) ? m : ['light', 'dark'];
+  return (['light', 'dark', 'glass'] as const).filter(x => allowed.includes(x));
+}
+export const savedLook = (): string | null => { try { return localStorage.getItem(LOOK_KEY); } catch { return null; } };
+export const saveLook = (l: DevLook) => { try { localStorage.setItem(LOOK_KEY, l); } catch { /* storage blocked: the look lasts until the page closes */ } };
+/** The person's own choice, when the admin still allows it; else null and the site keeps the admin's look. */
+export const pickLook = (cfg: LookCfg, saved: string | null): DevLook | null => devLooks(cfg).find(l => l === saved) ?? null;
+
+const ASKS = 'asks for access to the Business API. What it is for:';
+/** Point 68: what "Ask for access" sends to the support desk that already exists. */
+export const accessTicket = (business: string, about: string) => ({ module: 'glow', category: 'technical', subject: 'Business API access', details: `${business} ${ASKS} ${about.trim()}` });
+/** A request that is still open, so nobody asks twice. The desk's own list has no subject, so the words are the mark. */
+export const openRequest = (list: { id: string; details?: string; status?: string }[] | null | undefined): string | undefined =>
+  (list ?? []).find(t => (t.details ?? '').includes(ASKS) && !['resolved', 'closed', 'rejected'].includes(t.status ?? ''))?.id;
+export const accessProblem = (about: string): string | null => (about.trim().length < 10 ? 'Write in a few words what you want to send, like order updates from your shop.' : null);
