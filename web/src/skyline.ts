@@ -6,17 +6,25 @@ import { onDevSite, pickLook, savedLook } from './devModel.ts';
 export type SkyWeb = 'light' | 'dark' | 'glass' | 'auto';
 type Cfg = { features?: Record<string, unknown>; appearance?: { modes?: { social?: unknown }; defaults?: { social?: unknown } } } | null | undefined;
 
-export function skylineMode(cfg: Cfg): SkyWeb | null {
+/** The looks this person may choose on this website: only while Skyline is on, and glass only where the server allows it. */
+export const modesOf = (cfg: Cfg): ('light' | 'dark' | 'glass')[] => { if (cfg?.features?.skyline !== true) return [];
+  const a = Array.isArray(cfg.appearance?.modes?.social) ? (cfg.appearance!.modes!.social as unknown[]) : ['light', 'dark']; return (['light', 'dark', 'glass'] as const).filter(m => a.includes(m)); };
+const KEPT = 'vibeloop.ads.mode';      // this browser's own choice; none = as the admin set it
+export const keptMode = (): string => { try { return localStorage.getItem(KEPT) ?? ''; } catch { return ''; } };
+export const keepMode = (m: string) => { try { if (m) localStorage.setItem(KEPT, m); else localStorage.removeItem(KEPT); } catch { /* private window: for this visit only */ } };
+
+export function skylineMode(cfg: Cfg, own = ''): SkyWeb | null {
   if (cfg?.features?.skyline !== true) return null;
-  const allowed = Array.isArray(cfg.appearance?.modes?.social) ? (cfg.appearance!.modes!.social as unknown[]) : ['light', 'dark'];
+  const allowed = modesOf(cfg) as string[];
+  if (allowed.includes(own)) return own as SkyWeb;
   const d = cfg.appearance?.defaults?.social;
   if ((d === 'light' || d === 'dark' || d === 'glass') && allowed.includes(d)) return d;
   return 'auto';
 }
 
 /** Sets <html data-skyline="…"> (or removes it) for index.css. */
-export function applySkyline(cfg: Cfg, root: { dataset: DOMStringMap } = document.documentElement): void {
+export function applySkyline(cfg: Cfg, root: { dataset: DOMStringMap } = document.documentElement, own = keptMode()): void {
   const dev = typeof location !== 'undefined' && onDevSite(location.hash.slice(1) || '/', location.hostname);   // the developer website: the person's own look, when the admin allows it
-  const m = (dev ? pickLook(cfg, savedLook()) : null) ?? skylineMode(cfg);
+  const m = (dev ? pickLook(cfg, savedLook()) : null) ?? skylineMode(cfg, own);
   if (m) root.dataset.skyline = m; else delete root.dataset.skyline;
 }

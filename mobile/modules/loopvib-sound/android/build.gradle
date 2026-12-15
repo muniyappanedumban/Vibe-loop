@@ -1,0 +1,29 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.loopvib.sound'
+version = '1.0.0'
+
+android {
+  namespace "app.loopvib.sound"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+    testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+  externalNativeBuild { cmake { path "CMakeLists.txt" } }
+}
+
+dependencies {
+  // expo-video comes as a project or as its own published library, as Expo decides for this build
+  implementation findProject(':expo-video') ?: "host.exp.exponent:expo.modules.video:${new groovy.json.JsonSlurper().parse(file('../../../node_modules/expo-video/package.json')).version}"
+  implementation project(':react-native-webrtc')
+  implementation "androidx.media3:media3-exoplayer:1.9.1"   // the same version as expo-video
+
+  androidTestImplementation "androidx.test:runner:1.6.2"
+  androidTestImplementation "androidx.test:rules:1.6.1"
+  androidTestImplementation "androidx.test.ext:junit:1.2.1"
+}

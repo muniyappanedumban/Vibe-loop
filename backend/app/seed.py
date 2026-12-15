@@ -57,9 +57,8 @@ def run(reset=False):
         db.add(M.Asset(id=id, owner_id="usr_riya", title=title, kind=kind, hue=hue, synthetic=syn, core_identity=core, versions=[{"v": i + 1, "at": t - (len(vs) - i) * D, "note": n} for i, n in enumerate(vs)]))
     for id, tx, src in [("i1", "Cold opens under 3s beat slow builds for your comedy shorts.", "Loops l1, l3"), ("i2", "Your audience saves practical, numbers-first travel guides.", "Loop l2"), ("i3", 'Videos over 60s get "slow"/"long" feedback from your Loop.', "Loop l3")]:
         db.add(M.Insight(id=id, owner_id="usr_riya", text=tx, source=src))
-    db.add_all([M.Notice(user_id="usr_riya", kind="approval", title="Publish approval waiting", body="Hampi in ₹3k is ready for public release gate", route="ReleaseGate", params={"id": "l2"}, at=t - 3 * H),
-                M.Notice(user_id="usr_riya", kind="earning", title="Meera sent a ₹150 tip", body="On “Chai-break comedy · Ep 4”", route="Earnings", at=t - 2 * H),
-                M.Notice(user_id="usr_riya", kind="system", title="Voice tone matcher", body="Not ready yet — we will tell you when it is.", read=True, at=t - D)])
+    db.add_all([M.Notice(user_id="usr_riya", kind="approval", title="Your post is ready to publish", body="Hampi in ₹3k", route="ReleaseGate", params={"id": "l2"}, at=t - 3 * H),
+                M.Notice(user_id="usr_riya", kind="earning", title="Meera sent a ₹150 tip", body="On “Chai-break comedy · Ep 4”", route="Earnings", at=t - 2 * H)])
     P = lambda id, by, kind, text, hue, mood, interest, h, **k: M.Post(id=id, author_id=by, kind=kind, text=text, hue=hue, mood=mood, interest=interest, at=t - h * H, shares=4 + h, views=900 + h * 140,
                                                                        seed_reactions={"heart": 40 + h * 3, "fire": 12 + h, "laugh": 30 if mood == "Funny" else 2, "touch": 5, "clap": 9, "boom": 3}, **k)
     db.add_all([P("p1", "u1", "photo", "Benne dosa at 7am hits different. Tag your breakfast buddy.", 25, "Happy", "Food", 1, place="VV Puram, Bengaluru"),

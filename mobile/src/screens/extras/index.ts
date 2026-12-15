@@ -310,6 +310,10 @@ import { MyPlans } from '../MyPlans';   // notes & plans, strict OFF
 Object.assign(ADDON_SCREENS, { MyPlans });
 import { HeldComments } from '../HeldComments';   // comments to review, strict OFF
 Object.assign(ADDON_SCREENS, { HeldComments });
+import { HushOldChat, HushOldImport } from '../../chat/screens/OldChats';   // WhatsApp chat import: strict OFF
+Object.assign(ADDON_SCREENS, { HushOldChat, HushOldImport });
+import { DuoFeed, LockPost } from '../SocialMore';   // videos for two, posts behind a code: strict OFF
+Object.assign(ADDON_SCREENS, { DuoFeed, LockPost });
 import { MyAccess, Wallet } from '../MyAccess';   // R136 app half, strict OFF
 Object.assign(ADDON_SCREENS, { MyAccess, Wallet });
 import { EmergencyInfo } from '../EmergencyInfo';   // R138, strict OFF
@@ -448,3 +452,5 @@ import { BizApiPeople } from '../../chat/screens/BizApiPeople';
 Object.assign(ADDON_SCREENS, { BizApiPeople });      // Business API: businesses that can message me (bizApiPeople, OFF)
 import { PartyJoin } from '../PartyJoin';      // Party: join by code, invites, who can invite me (party_plus.py, OFF)
 Object.assign(ADDON_SCREENS, { PartyJoin });
+import { OldMoods } from '../../chat/screens/OldMoods';      // my own ended Moods, for me only (moodArchive, OFF)
+Object.assign(ADDON_SCREENS, { OldMoods });

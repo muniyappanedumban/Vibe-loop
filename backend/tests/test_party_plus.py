@@ -55,3 +55,38 @@ def test_invites_and_limits(client, riya, admin, monkeypatch):
     u2 = login(client, "u2@demo.vibeloop.app"); client.put("/me/party/prefs", headers=u2, json={"invite": "everyone"})
     client.post("/conv/cv_u1/party/invite", headers=riya, json={"userId": "u2"})
     assert client.post("/me/party/invites/cv_u1", headers=u2, json={"yes": True}).status_code == 409      # riya, u1, u4 = 3
+
+def test_people_chat_and_host_tools(client, riya, monkeypatch):
+    on(monkeypatch, "partyJoin", "partyHost"); start(client, riya)
+    u1 = login(client, "u1@demo.vibeloop.app"); u4 = login(client, "u4@demo.vibeloop.app")
+    assert client.get("/conv/cv_u1/party/people", headers=u4).status_code == 404
+    code = client.post("/conv/cv_u1/party/code", headers=riya).json()["code"]; client.post("/party/join", headers=u4, json={"code": code})
+    client.post("/conv/cv_u1/party/admit", headers=riya, json={"userId": "u4"})
+    ppl = {p["id"]: p for p in client.get("/conv/cv_u1/party/people", headers=u4).json()["people"]}
+    assert ppl["u4"]["guest"] and not ppl["u1"]["guest"] and [i for i, p in ppl.items() if p["host"]] not in ([], ["u4"], ["u1"])
+    with client.websocket_connect(f"/ws?token={tok(u1)}") as w1, client.websocket_connect(f"/ws?token={tok(u4)}") as w4:
+        w1.receive_json(); w4.receive_json()
+        w1.send_json({"type": "party.say", "convId": "cv_u1", "text": "hi"}); assert recv_until(w1, "error")["code"] == "disabled"
+        on(monkeypatch, "partyTalk")
+        w1.send_json({"type": "party.say", "convId": "cv_u1", "text": " hi ", "re": {"name": "R", "text": "x", "no": 1}})
+        got = recv_until(w4, "party.say"); assert got["text"] == "hi" and got["re"] == {"name": "R", "text": "x"} and got["userId"] == "u1"
+        w1.send_json({"type": "party.sync", "convId": "cv_u1", "playing": True, "pos": 5}); assert recv_until(w1, "error")["code"] == "forbidden"
+        assert client.post("/conv/cv_u1/party/control", headers=u1, json={"on": True}).status_code == 403
+        assert client.post("/conv/cv_u1/party/control", headers=riya, json={"on": True}).json()["ok"]
+        w1.send_json({"type": "party.sync", "convId": "cv_u1", "playing": True, "pos": 5})
+        while (s := recv_until(w4, "party.sync")["state"])["pos"] < 5: pass
+        assert s["playing"]
+        client.post("/conv/cv_u1/party/mute-all", headers=riya, json={"on": True})
+        w1.send_json({"type": "party.say", "convId": "cv_u1", "text": "hello"}); assert "muted" in recv_until(w1, "error")["message"]
+        client.post("/conv/cv_u1/party/mute-all", headers=riya, json={"on": False}); client.post("/edges/block/u1", headers=u4).raise_for_status()
+        w1.send_json({"type": "party.say", "convId": "cv_u1", "text": "not for u4"}); assert recv_until(w1, "party.say")["text"] == "not for u4"
+        w1.send_json({"type": "party.react", "convId": "cv_u1", "moji": 7})
+        seen = [];
+        while not seen or seen[-1]["type"] != "party.react": seen.append(w4.receive_json())
+        assert not [e for e in seen if e["type"] == "party.say"]
+    assert client.post("/conv/cv_u1/party/leave", headers=u4).json()["ok"]; assert client.get("/conv/cv_u1/party", headers=u4).status_code == 404
+
+def test_the_position_moves_on_by_itself():
+    from app import models as M
+    from app.party_plus import shown
+    assert shown({"pos": 5.0, "at": M.now_ms() - 10_000, "playing": True})["pos"] >= 15; assert shown({"pos": 5.0, "at": 1, "playing": False})["pos"] == 5.0

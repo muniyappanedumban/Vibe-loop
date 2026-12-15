@@ -13,9 +13,9 @@ export function useDesk() {
   return isDesk(Platform.OS, width, on);
 }
 
-export function DeskChats({ navigation, List, Room, New }: { navigation: any; List: React.ComponentType<any>; Room: React.ComponentType<any>; New?: React.ComponentType<any> }) {
-  const [pane, setPane] = useState<Pane>(null);
-  const nav = useMemo(() => deskNav(navigation, setPane), [navigation]);
+export function DeskChats({ navigation, List, Room, New, first }: { /** a chat opened straight from a link or a notification */ first?: any; navigation: any; List: React.ComponentType<any>; Room: React.ComponentType<any>; New?: React.ComponentType<any> }) {
+  const [pane, setPane] = useState<Pane>(first?.id ? { name: 'ChatRoom', params: first } as Pane : null);
+  const nav = useMemo(() => deskNav(navigation, x => (x || !first ? setPane(x) : navigation.canGoBack() ? navigation.goBack() : navigation.navigate('ChatMain'))), [navigation]);
   const Here = pane?.name === 'NewChat' ? New : pane ? Room : null;
   return (
     <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
@@ -25,7 +25,7 @@ export function DeskChats({ navigation, List, Room, New }: { navigation: any; Li
           <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
             <ChatIcon name="lock" size={40} color={C.inkSoft} />
             <Text style={[T.h3, { marginTop: 12 }]}>{$t('app.chat.WebDesk.empty_title', 'LoopVib on your computer')}</Text>
-            <Text style={[T.small, { marginTop: 6, textAlign: 'center', maxWidth: 360 }]}>{$t('app.chat.WebDesk.empty_sub', 'Pick a chat on the left. Your messages stay locked end to end.')}</Text>
+            <Text style={[T.small, { marginTop: 6, textAlign: 'center', maxWidth: 360 }]}>{$t('app.chat.WebDesk.empty_sub', 'Pick a chat on the left. Each chat shows how it is protected.')}</Text>
           </View>)}
       </View>
     </View>
@@ -34,7 +34,7 @@ export function DeskChats({ navigation, List, Room, New }: { navigation: any; Li
 
 /** Pages opened on top (Settings, Security, a profile…) on a wide browser: the left rail stays, the page sits in a centred column (webDesk, OFF). */
 export const DESK_HOME = new Set(['Main', 'ChatMain', 'SignIn', 'Onboarding', 'AccountRecovery']);
-export function DeskPage({ navigation, children }: { navigation: any; children: React.ReactNode }) {
+export function DeskPage({ navigation, wide, children }: { /** a chat: the list and the chat need the whole width */ wide?: boolean; navigation: any; children: React.ReactNode }) {
   const go = (to: string) => navigation.navigate(to);
   const items: [string, any, () => void][] = [
     [$t('app.chat.WebDesk.back', 'Back'), 'back', () => (navigation.canGoBack() ? navigation.goBack() : go('Main'))],
@@ -50,7 +50,7 @@ export function DeskPage({ navigation, children }: { navigation: any; children: 
             <Text numberOfLines={1} style={[T.small, { fontSize: 11 }]}>{label}</Text>
           </Pressable>))}
       </View>
-      <View style={{ flex: 1, alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: 760 }}>{children}</View></View>
+      <View style={{ flex: 1, alignItems: 'center' }}><View style={{ flex: 1, width: '100%', maxWidth: wide ? undefined : 760 }}>{children}</View></View>
     </View>
   );
 }

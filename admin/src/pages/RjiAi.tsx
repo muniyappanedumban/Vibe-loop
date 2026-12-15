@@ -1,6 +1,7 @@
 /* RAJI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All switches: features.rji + rji*),
    feature × tier entitlements, plans and prices of the separate RAJI subscription, one person's overrides, and the models. Every change is a
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
+import { RjiLimits, RjiPrices } from './RjiLimits';
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
 import RjiGatewayCard from './RjiGatewayCard';
@@ -13,7 +14,8 @@ import { FamilyShieldCard, ShopVisitsCard, WinBackCard } from './ShieldWinBackCa
 import PetCareCard from './PetCareCard';
 import RjiEmergencyCard, { RjiModelRollbackCard } from './RjiEmergencyCard';
 import { useCallback, useEffect, useState } from 'react';
-import { api, useApi } from '../api';
+import { api, ApprovalPending, useApi } from '../api';
+import { ask } from '../Ask';
 import { KIT } from '../App';
 
 type Overview = { on: boolean; stopped: boolean; emergency?: { on: boolean; reason: string; by: string; at: number | null }; engines: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
@@ -34,6 +36,8 @@ type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; 
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'RAJI chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
 const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business', 'Pets'] as const;
+/** The tabs in five groups, so a person sees at most five at a time (owner, 15 Dec). Every tab is in exactly one. */
+export const TAB_GROUPS: [string, (typeof TABS)[number][]][] = [['Today', ['Overview', 'Admin desk', 'Insights']], ['Plans and people', ['Plans', 'Entitlements', 'Person', 'Audience']], ['Talking and help', ['Voice', 'Phone', 'Super agent', 'Integrations', 'Shield']], ['Make', ['Studio', 'Editor', 'Vision', 'Models']], ['Business and pets', ['Business', 'Outreach', 'Pets']]];
 type Vision = { features: Record<string, boolean>; device: string; perDayAll: number; devices: string[]; catalogue: Record<string, { name: string; needs: string; status: string }>; note: string };
 type SupportCfg = { autoTicket: boolean; autoReply?: 'off' | 'closed' | 'always'; escalateWords: string[]; note: string };
 type Agent = { humanOnly: string[]; playbooks: Record<string, string>; tone: string; langs: string[]; autoQueue: boolean; categories: string[]; tones: string[]; languages: string[]; note: string };
@@ -52,6 +56,16 @@ export function RjiAi() {
   const load = useCallback(async () => { try { setOv(await api<Overview>('/admin/rji/overview')); } catch (e) { setMsg((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]);
   const run = async (f: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const isOn = (k: string) => !!ov && (k === 'rji' ? ov.on : ov.engines[k] === true);
+  /** The same server call as the Switch desk: a reason, the history, and a second person where the rule asks for one. */
+  const turn = async (k: string, name: string) => {
+    const on = !isOn(k); const why = await ask(`Turn ${on ? 'ON' : 'OFF'}: ${name}, for everyone.\nWhy? (5 characters or more, kept in the history)`);
+    if (why === null) return; if (why.trim().length < 5) { setMsg('Not changed: write a reason of 5 characters or more.'); return; }
+    setBusy(true); setMsg(null);
+    try { await api(`/admin/features/center/${encodeURIComponent(k)}/switch`, { method: 'PUT', body: { on, reason: why.trim() } }); setMsg(`${name} is now ${on ? 'ON' : 'OFF'}.`); }
+    catch (e) { setMsg(e instanceof ApprovalPending ? `${name}: sent. A second person must approve it in Approvals before it changes.` : `Not changed: ${(e as Error).message}`); }
+    finally { await load(); setBusy(false); }
+  };
   const open = (t: (typeof TABS)[number]) => { setTab(t); if (t === 'Entitlements' && !ent) run(async () => setEnt(await api<Ent>('/admin/rji/entitlements')));
     if (t === 'Plans' && !plans && fin) run(async () => setPlans(await api<Plans>('/admin/rji/plans')));
     if (t === 'Admin desk' && !desk) run(async () => { try { setDesk(await api<Desk>('/admin/rji/desk')); } catch (e) { setDeskErr((e as Error).message); } });
@@ -87,16 +101,18 @@ export function RjiAi() {
   const saveVoice = (patch: Record<string, unknown>) => run(async () => setVoice(await api<VoiceCfg>('/admin/rji/voice', { method: 'PUT', body: patch })));
   const saveModels = (patch: Record<string, unknown>) => run(async () => { setModels(await api<Models>('/admin/rji/models', { method: 'PUT', body: patch })); setHealth(await api<Health>('/admin/rji/models/health')); });
   return <>
-    <Card title="RAJI" extra={ov ? <Pill tone={ov.on ? 'mint' : 'gray'}>{ov.on ? 'on' : 'off (features.rji)'}</Pill> : null}>
-      <p className="muted">The assistant inside LoopVib. A Free plan you control, paid tiers as a separate subscription, every engine behind its own switch. Switch rows: All switches → rji, rjiChat … rjiSupport.</p>
-      <div className="tabs" style={{ flexWrap: 'wrap' }}>{TABS.map(t => <button key={t} className={tab === t ? 'on' : ''} onClick={() => open(t)}>{t}</button>)}</div>
+    <Card title="RAJI" extra={ov ? <Pill tone={ov.on ? 'mint' : 'gray'}>{ov.on ? 'on' : 'off'}</Pill> : null}>
+      <p className="muted">The assistant inside LoopVib. A Free plan you control, paid tiers as a separate subscription, every engine behind its own switch. The main ones are on Overview; every RAJI switch is in the Switch desk, under RAJI.</p>
+      <div><div className="tabs" role="group" aria-label="RAJI pages" style={{ flexWrap: 'wrap' }}>{TAB_GROUPS.map(([g, ts]) => <button key={g} className={ts.includes(tab) ? 'on' : ''} aria-pressed={ts.includes(tab)} onClick={() => { if (!ts.includes(tab)) open(ts[0]); }}>{g}</button>)}</div></div>
+      <div className="tabs" style={{ marginTop: 10, flexWrap: 'wrap' }}>{(TAB_GROUPS.find(([, ts]) => ts.includes(tab)) ?? TAB_GROUPS[0])[1].map(t => <button key={t} className={tab === t ? 'on' : ''} aria-pressed={tab === t} onClick={() => open(t)}>{t}</button>)}</div>
       {msg ? <p className="small" role="status">{msg}</p> : null}
     </Card>
     {tab === 'Overview' && (ov ? <>
       <RjiEmergencyCard state={ov.emergency} onChange={load} />
       <div className="kpis"><Kpi label="People with RAJI settings" value={String(ov.people.withSettings)} /><Kpi label="Active today" value={String(ov.people.activeToday)} /><Kpi label="Requests today" value={String(ov.requestsToday)} /><Kpi label="Actions today (medium/high risk)" value={String(ov.actionsToday)} /></div>
-      <Card title="Engines (read-only here; switch them in All switches)" extra={ov.stopped ? <Pill tone="coral">AI emergency stop is ON</Pill> : null}>
-        <table className="tbl"><tbody>{ENGINES.map(([k, n]) => <tr key={k}><td>{n}</td><td className="muted">features.{k}</td><td><Pill tone={(k === 'rji' ? ov.on : ov.engines[k]) ? 'mint' : 'gray'}>{(k === 'rji' ? ov.on : ov.engines[k]) ? 'on' : 'off'}</Pill></td></tr>)}</tbody></table>
+      <Card title="Engines" extra={ov.stopped ? <Pill tone="coral">AI emergency stop is ON</Pill> : null}>
+        <table className="tbl"><tbody>{ENGINES.map(([k, n]) => <tr key={k}><td>{n}</td><td style={{ textAlign: 'right' }}><Toggle label={`${n}: turn ${isOn(k) ? 'off' : 'on'}`} on={isOn(k)} disabled={busy} onClick={() => void turn(k, n)} /></td></tr>)}</tbody></table>
+        <p className="note">For everyone. Each change asks for a reason and is kept in the history; some wait for a second person. An engine works only while RAJI master is on.</p>
       </Card>
       <Card title="Paid RAJI plans, active now"><table className="tbl"><tbody>{Object.entries(ov.people.paidByTier).map(([t, n]) => <tr key={t}><td>{ov.plans[t]?.name ?? t}</td><td>{n}</td></tr>)}</tbody></table></Card>
     </> : <Card title="Overview"><p className="muted">{msg ?? 'Loading…'}</p></Card>)}
@@ -118,6 +134,8 @@ export function RjiAi() {
       </tbody></table>
       <p className="small">Bundle a tier into a LoopVib plan: add the key rji:plus, rji:pro or rji:business to that plan's features (Subscriptions desk). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
     </Card>}
+    {tab === 'Plans' && fin && <RjiPrices />}
+    {tab === 'Plans' && <RjiLimits />}
     {tab === 'Person' && <Card title="One person">
       <div className="row"><input aria-label="user id" placeholder="user id (usr_…)" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn" disabled={busy || !uid.trim()} onClick={findPerson}>Open</button></div>
       {person && <>
@@ -153,8 +171,8 @@ export function RjiAi() {
         <tr><td>Download over Wi-Fi only</td><td><Toggle on={models.phoneWifiOnly} label="wifi only" disabled={busy} onClick={() => saveModels({ phoneWifiOnly: !models.phoneWifiOnly })} /></td></tr>
       </tbody></table>
     </Card>}
-    {tab === 'Models' && models && <RjiGatewayCard installed={health?.models ?? []} />}
     {tab === 'Voice' && <RajiExtra />}
+    {tab === 'Models' && models && <RjiGatewayCard installed={health?.models ?? []} />}
     {tab === 'Voice' && voice && <Card title="Voice and languages" extra={<Pill tone={voice.listen ? 'mint' : 'amber'}>{voice.listen ? 'listening works here (whisper.cpp)' : 'no whisper on this server: typing only'}</Pill>}>
       <p className="muted">{voice.note} Indian languages first: the language spoken or written is detected (Hinglish too) when the rjiLangDetect switch and the person's own auto-detect are on; the reply comes in that language, with ₹, lakh and crore.</p>
       <table className="tbl"><tbody>

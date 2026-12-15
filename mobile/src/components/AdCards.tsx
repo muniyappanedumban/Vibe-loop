@@ -1,8 +1,10 @@
 // The cards of a carousel ad, and the time and place of an event ad.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
 import { C, T } from '../theme/tokens';
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
+import { call } from '../lib/api';
+import { Btn } from './UI';
 import { dateTime } from '../lib/locale';
 import { cardAt, type AdCard } from '../lib/adCards';
 import { Icon } from './Icon';
@@ -32,4 +34,14 @@ export function AdEventLine({ e, color }: { e?: { name: string; place: string; s
   return e?.name ? <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}><Icon name="calendar" size={18} color={color ?? C.violet} />
     <View style={{ flex: 1 }}><Text style={[T.small, { fontWeight: '700', color: color ?? C.ink }]}>{e.name}</Text>
       <Text style={[T.small, color ? { color } : null]}>{dateTime(e.startAt, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })} · {e.place}</Text></View></View> : null;
+}
+
+/** "I'll be there" on an event ad (features.adsEventJoin, OFF). The business is told how many come, never who. */
+export function AdEventJoin({ id }: { id: string }) {
+  const on = useFeature('adsEventJoin'); const [yes, setYes] = useState<boolean | null>(null); const [err, setErr] = useState(''); const at = `/ads/creatives/${id}/event-join`;
+  useEffect(() => { let live = true; if (on) call<{ joined: boolean }>('GET', at).then(r => { if (live) setYes(r.joined); }).catch(() => {}); return () => { live = false; }; }, [on, at]);
+  if (!on || yes === null) return null;
+  const tap = () => { const v = !yes; setYes(v); setErr(''); call('POST', at, { join: v }).catch(e => { setYes(!v); setErr(e?.message ?? $t('app.components.AdCards.join_failed', 'That did not work. Try again.')); }); };
+  return <View style={{ marginTop: 10, gap: 4 }}><Btn small kind={yes ? 'ink' : 'ghost'} icon={yes ? 'check' : 'calendar'} title={yes ? $t('app.components.AdCards.coming', 'You’re coming. Tap to change') : $t('app.components.AdCards.join', 'I’ll be there')} onPress={tap} />
+    <Text style={T.small}>{err || $t('app.components.AdCards.join_note', 'The business sees how many people are coming, not who.')}</Text></View>;
 }

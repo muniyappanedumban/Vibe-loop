@@ -172,6 +172,7 @@ def gate(db: Session, u: M.User, fid: str, *, risk: str | None = None, confirm: 
         used = int(usage(db, u.id).get(fid) or 0)
         if used + (1 if count else 0) > v: raise HTTPException(429, f"Today's limit for {name} is {v}. It resets at midnight.")
         if count: count_use(db, u.id, fid)
+    from .rji_limits import take; take(db, u, fid, tier, name, count)      # the month's limit (OFF: nothing)
     if risk == "high" and not confirm: raise HTTPException(409, f"{name} needs your confirmation")                                  # 9 risk
     if risk in ACTS: audit(db, u.handle, "rji.act", f"{fid} risk={risk} tier={tier}")
     return {"tier": tier, "value": v, "risk": risk, "approval": s["approval"]}
@@ -191,7 +192,7 @@ def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     feats = {fid: {"name": c[0], "risk": c[2], "value": value_for(db, u, fid)[1], "used": int(use.get(fid) or 0), "engineOn": feature(db, u, c[1]) is True}
              for fid, c in CATALOGUE.items()}
     return {"on": True, "name": NAME, "tier": tier, "plan": sub_json(db, u), "stopped": stopped(db), "ownAiOff": own_off(u), "suspended": bool(a.get("suspended")),
-            "engines": {k: feature(db, u, k) is True for k in ENGINES}, "features": feats, "settings": settings_of(db, u)}
+            "engines": {k: feature(db, u, k) is True for k in ENGINES}, "left": __import__("app.rji_limits", fromlist=["x"]).left(db, u, tier), "features": feats, "settings": settings_of(db, u)}
 
 class SettingsIn(BaseModel):
     switches: dict[str, bool] | None = None

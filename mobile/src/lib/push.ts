@@ -4,6 +4,7 @@ import { confirm, notify } from './dialog';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import { call } from './api';
+import { onLeave } from './accountScope';
 import { feature, t as $t } from './config';
 import { landing, tapped } from './pushOpen';
 import { makeChannels } from './pushChannels';
@@ -55,6 +56,7 @@ let last: Try = null;   // whose notifications this phone gets, and how the last
  *  permission granted later in system settings starts working without the user hunting for a button. */
 /** The last tapped notification's data.why ("Source:category:kind", notify_look), so RAJI can explain it. Kept in memory only, for 30 minutes. */
 let lastWhy: { why: string; at: number } | null = null;
+onLeave(() => { lastWhy = null; });      // a shared phone: the next account is never told about this one's notification
 export function keepWhy(d: any) { const w = typeof d?.why === 'string' ? d.why.slice(0, 60) : ''; if (w.split(':').length === 3) lastWhy = { why: w, at: Date.now() }; }
 export function recentWhy(): string | null { return lastWhy && Date.now() - lastWhy.at < 30 * 60_000 ? lastWhy.why : null; }
 
@@ -73,7 +75,7 @@ export function startPushAuto(nav: { navigate: (r: string, p?: any) => void; isR
   const tap = tapped({ token: ownToken, ready: () => { if (!(useSession as any).persist?.hasHydrated?.()) return false;   // cold start: the saved accounts aren't read yet (vibeloop5)
       const s = useSession.getState(); return !s.activeId || s.mode !== 'online' || !!s.token; },
     active: () => useSession.getState().activeId, here: () => useSession.getState().accounts.map((a: { id: string }) => a.id),
-    switchTo: id => require('./sync').switchAccount(id), go: (r, p) => { const to = landing(r, (nav as any).getRootState?.()?.routeNames ?? []);
+    switchTo: id => require('./sync').switchAccount(id), go: (r, p) => { const to = landing(r, (nav as any).getRootState?.()?.routeNames ?? [], p);
       if (to.tab) require('../components/ModuleSwitch').switchModule(nav, to.tab, { screen: to.screen, params: p }); else nav.navigate(to.screen, p); }, nav: () => nav.isReady(), after: f => setTimeout(f, 0),
     say: m => { notify(m); }, wait: ms => new Promise(res => setTimeout(res, ms)) });
   const { actionCall, ACTIONS, CHAT_CATEGORY } = require('./pushActions');

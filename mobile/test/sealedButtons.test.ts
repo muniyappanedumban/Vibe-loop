@@ -30,7 +30,7 @@ for (const [name, anchor, prop, text] of BUTTONS) {
 }
 test('no other button sends bare words', () => {
   const bare = [...src.matchAll(/chat\.send\(id, \{/g)].map(m => { const [a, e] = block(m.index!); return src.slice(a, e); }).filter(b => !/kind:|viewOnce:/.test(b));
-  assert.deepEqual(bare.map(b => b.slice(0, 18)), ['{ text, ...meta, .', '{ text }']);   // sendText and sendCard, both only when the chat isn't encrypted
+  assert.deepEqual(bare.map(b => b.slice(0, 18)), ['{ text, ...meta, .', '{ text }', '{ text: mine, priv']);   // sendText, sendCard and a private reply, all only when the chat isn't encrypted
 });
 test('Edit is not offered on an encrypted message; cards are drawn from the opened text', () => {
   assert.match(src, /sel\.kind === 'text' && !sel\.enc && !sel\.deleted \? <CChip icon="edit"/); assert.match(src, /const said = \(msg\.enc \? msg\.plain : msg\.text\) \?\? '';/); assert.match(src, /\|\| !!parseToken\(said\);/);

@@ -4,8 +4,10 @@ import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Share } from 'react-native';
+import { BillingDetails } from '../components/BillingDetails';
 import { Screen, Header, Card, Row, Btn, Chip, useToast } from '../components/UI';
 import { useSwitch } from '../lib/config';
+import { MoneyHead, moneyPage } from '../components/MoneyTabs';
 import { downloadPdf } from '../lib/downloadPdf';   // R193: the server makes the PDF from the saved record
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
@@ -19,18 +21,20 @@ export const money = (paise: number, cur = 'INR') => `${cur === 'INR' ? '₹' : 
 export const isTaxInvoice = (r: Partial<Receipt> & { taxInvoice?: boolean }) => r.taxInvoice === true && !!(r.tax as any)?.number;   // only once the GST series is on (vibeloop5 c8ef4d47)
 export const docName = (r: Pick<Receipt, 'document'> & { taxInvoice?: boolean; tax?: any }) => (isTaxInvoice(r) ? r.document : /invoice/i.test(r.document ?? '') ? 'Receipt' : r.document || 'Receipt');
 
-export function MyReceipts({ navigation }: any) {
+export const MyReceipts = moneyPage('receipts', ReceiptsBody);
+function ReceiptsBody({ navigation }: any) {
   const [rows, setRows] = useState<Receipt[] | null>(null); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [f, setF] = useState<'all' | 'paid' | 'refunded'>('all');
   const load = (before?: string) => { if (!online()) { setErr('Sign in and connect to see your receipts.'); return; } setBusy(true);
     call<{ items: Receipt[]; next: string | null }>('GET', `/me/invoices${before ? `?before=${encodeURIComponent(before)}` : ''}`).then(r => { setRows(x => [...(before ? x ?? [] : []), ...(r.items ?? [])]); setNext(r.next ?? null); setErr(null); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   usePulled(() => load());
   useEffect(() => { load(); }, []);
-  return <Screen><Header title={$t("app.screens.MyReceipts.my_receipts", "My receipts")} sub={$t("app.screens.MyReceipts.every_payment_that_went_through_newest_f", "Every payment that went through, newest first")} />
+  return <Screen><MoneyHead sub={$t("app.screens.MyReceipts.every_payment_that_went_through_newest_f", "Every payment that went through, newest first")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : rows === null ? <ActivityIndicator color={C.violet} style={{ marginTop: S.lg }} />
       : !rows.length ? <Text style={T.body}>{$t("app.screens.MyReceipts.no_receipts_yet_they_appear_here_once_a_", "No receipts yet. They appear here once a payment goes through.")}</Text>
       : <><View style={{ flexDirection: 'row', gap: 6, marginBottom: S.sm }}>{(['all', 'paid', 'refunded'] as const).map(k => <Chip key={k} label={k === 'all' ? 'All' : k === 'paid' ? 'Paid' : 'Refunded'} active={f === k} onPress={() => setF(k)} />)}</View>
       <Card>{rows.filter(r => f === 'all' || (f === 'refunded') === (r.status === 'refunded')).map(r => <Row key={r.id} icon="book" title={`${r.label} · ${money(r.amount, r.currency)}`} sub={`${(r as any).taxInvoice === true ? r.document : docName(r)} · ${date(r.paidAt)}${r.status === 'refunded' ? ' · refunded' : ''}${r.testMode ? ' · test' : ''}`} onPress={() => navigation.navigate('MyReceipt', { oid: r.orderId })} />)}</Card></>}
     {next ? <Btn kind="ghost" title={busy ? 'Loading…' : 'Older receipts'} disabled={busy} onPress={() => load(next)} style={{ marginTop: S.sm }} /> : null}
+    <BillingDetails />
   </Screen>;
 }
 

@@ -185,6 +185,10 @@ def external_reply(db: Session, u: M.User, cfg: dict, messages: list[dict]) -> s
     except Exception as e:
         log.info("external model not used: %s", type(e).__name__); return None
 
+def _one_at_a_time(db: Session, u: M.User, tier: str, cfg: dict, messages: list[dict]) -> str | None:
+    from .rji_limits import place
+    with place(db, u, tier): return server_reply(cfg, messages)
+
 def generate(db: Session, u: M.User, tier: str, messages: list[dict], prefer: str = "auto", feature: str | None = None) -> dict | None:
     """{text, model, source} or None when no model answered (the caller falls back to rules). Counts a server use against the tier's quota."""
     import sys
@@ -195,9 +199,9 @@ def generate(db: Session, u: M.User, tier: str, messages: list[dict], prefer: st
         from .rji_ai import usage, count_use
         quota = int(cfg["serverPerDay"].get(tier) or 0)
         if int(usage(db, u.id).get("server") or 0) < quota:
-            t, name = server_reply(cfg, messages), cfg["serverModel"]
+            t, name = _one_at_a_time(db, u, tier, cfg, messages), cfg["serverModel"]
             if not t and cfg["fallbackModel"] and cfg["fallbackModel"] not in (name, *cfg["disabledModels"]):      # the second free model, once, on the same server
-                name = cfg["fallbackModel"]; t = server_reply({**cfg, "serverModel": name, "modelByLang": {}, "modelByFeature": {}, "modelByPlan": {}}, messages)
+                name = cfg["fallbackModel"]; t = _one_at_a_time(db, u, tier, {**cfg, "serverModel": name, "modelByLang": {}, "modelByFeature": {}, "modelByPlan": {}}, messages)
             if t: count_use(db, u.id, "server"); return {"text": t, "model": name, "source": "server"}
     return None
 

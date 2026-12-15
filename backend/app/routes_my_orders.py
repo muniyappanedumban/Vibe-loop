@@ -14,7 +14,8 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
 from .legal_settings import support_email
-from .money_limits import pending_ttl_ms
+from .money_limits import link_ttl_ms, pending_ttl_ms
+from .ratelimit import ip_limit
 from .security import current_user
 
 router = APIRouter()
@@ -119,13 +120,15 @@ def _doc(db: Session, o: M.Order, full: bool, taxed: set | None = None) -> dict:
          "taxInvoice": False, "document": "Receipt with tax details" if tax_inv else "Receipt", "testMode": bool(o.test_mode)}
     from .gst_series import number_for
     no = number_for(db, f"sale:{o.id}") if tax_inv else None
-    if no: d["taxInvoice"], d["document"] = True, "Tax invoice"       # R82: only with a number from the owner's series
+    if no and not (snap.rate_bps if snap else db.scalar(select(TaxSnapshot.rate_bps).where(TaxSnapshot.ref == f"sale:{o.id}"))): d["document"] = "Bill of supply"      # numbered, and sold without GST: no tax may be shown as charged
+    elif no: d["taxInvoice"], d["document"] = True, "Tax invoice"       # R82: only with a number from the owner's series
     if not full: return d
     if tax_inv:
+        from .buyer_gst import kept
         from .gst import seller_for
         d["tax"] = {"supplier": seller_for(db, snap.ref),      # R111: as when the sale was taxed
                     "placeOfSupply": snap.place_of_supply, "taxable": snap.taxable, "rateBps": snap.rate_bps, "cgst": snap.cgst, "sgst": snap.sgst,
-                    "igst": snap.igst, "total": snap.gross, "number": no}   # R82 series number, or None while numbering is off
+                    "igst": snap.igst, "total": snap.gross, "number": no, **({"buyer": b} if (b := kept(db, snap.ref)) else {})}   # R82 series number, or None while numbering is off
     refunds = db.scalars(select(RR.Refund).where(RR.Refund.order_id == o.id, RR.Refund.status == "processed").order_by(RR.Refund.id)).all()
     notes = {t.ref: t for t in db.scalars(select(TaxSnapshot).where(TaxSnapshot.ref.in_([f"refund:{r.id}" for r in refunds] or [""])))}
     d["creditNotes"] = [{"number": number_for(db, f"refund:{r.id}"), "ref": f"RFND-{r.id.upper()}", "refundId": r.id, "amount": r.amount,
@@ -163,12 +166,50 @@ def my_invoice_pdf(oid: str, u: M.User = Depends(current_user), db: Session = De
     if feature(db, None, "invoicePdf") is not True: raise HTTPException(404, "Not available")
     d = my_invoice(oid, u, db)
     from fastapi.responses import Response
+    pdf = receipt_pdf(db, d, u)
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{d["id"]}.pdf"', "Cache-Control": "private, no-store"})
+
+
+def receipt_pdf(db: Session, d: dict, u: M.User) -> bytes:
     from .gst import settings
     from . import invoice_pdf
     from .tax_rules import sac_for
-    d = {**d, "sac": sac_for(db, d.get("kind") or "")}                   # owner decision 2: only the SAC finance set, never a guess
-    pdf = invoice_pdf.render(d, settings(db), u.name or u.handle)
-    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{d["id"]}.pdf"', "Cache-Control": "private, no-store"})
+    return invoice_pdf.render({**d, "sac": sac_for(db, d.get("kind") or "")}, settings(db), u.name or u.handle)      # owner decision 2: only the SAC finance set, never a guess
+
+
+# ---- a file the phone can open: a 15-minute link, because a browser can't send the sign-in. Paid: the receipt above. Not paid yet: a proforma invoice (proformaInvoice, OFF).
+DOC_MS = 15 * 60_000
+
+def _doc_sig(oid: str, end: int) -> str:
+    from .hmac_keys import mac
+    return mac("sandbox", f"paydoc:{oid}:{end}".encode(), 32)
+
+def _doc_kind(db: Session, o: M.Order | None) -> str | None:
+    from .realtime import feature
+    if not o: return None
+    if o.status in ("paid", "refunded") and o.paid_at: return "invoicePdf" if feature(db, None, "invoicePdf") is True else None
+    return "proformaInvoice" if o.status == "created" and M.now_ms() - o.at <= link_ttl_ms(db) and feature(db, None, "proformaInvoice") is True else None
+
+@router.post("/me/invoices/{oid}/link")
+def document_link(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .sandbox import base_url
+    if not _doc_kind(db, own(db, u, oid)): raise HTTPException(404, "Not available")
+    end = M.now_ms() + DOC_MS; return {"url": f"{base_url()}/pay/document/{oid}?e={end}&t={_doc_sig(oid, end)}", "until": end}
+
+@router.get("/pay/document/{oid}", dependencies=[Depends(ip_limit("sandbox_pay"))])
+def document(oid: str, e: int = 0, t: str = Query("", max_length=80), db: Session = Depends(get_db)):
+    import hmac
+    from fastapi.responses import Response
+    if e < M.now_ms() or not hmac.compare_digest(t.encode(), _doc_sig(oid, e).encode()): raise HTTPException(404, "This link has ended. Open it again in the LoopVib app.")
+    o = db.get(M.Order, oid); kind = _doc_kind(db, o); u = db.get(M.User, o.user_id) if o else None
+    if not kind or not u: raise HTTPException(404, "Not available")
+    if kind == "invoicePdf": return my_invoice_pdf(oid, u, db)
+    from . import gst, invoice_pdf
+    from .tax_rules import sac_for
+    s = gst.settings(db); taxable, tax = gst.split_inclusive(o.amount, s["rateBps"]) if gst.on(db) and s["rateBps"] else (o.amount, 0)
+    pdf = invoice_pdf.render_proforma({"id": f"PRO-{o.id.removeprefix('ord_').upper()}", "orderId": o.id, "label": LABEL.get(o.kind, o.kind), "sac": sac_for(db, o.kind), "amount": o.amount, "taxable": taxable, "tax": tax,
+                                       "rateBps": s["rateBps"], "at": o.at, "until": o.at + link_ttl_ms(db), "testMode": bool(o.test_mode)}, gst.seller_now(db), u.name or u.handle)
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="proforma-{o.id}.pdf"', "Cache-Control": "private, no-store"})
 
 
 @router.get("/me/refunds/{rid}/pdf")

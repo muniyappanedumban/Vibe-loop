@@ -14,3 +14,9 @@ export const dayOf = (at: number, now: number): 'today' | 'yesterday' | 'before'
 };
 /** The ending times a person may pick; what they picked earlier stays in the list while it is allowed. */
 export const endChoices = (max: number, now: number): number[] => [...new Set([1, 6, 12, 24, 48, 72, max, now])].filter(h => h > 0 && h <= max).sort((a, b) => b - a);
+/** Old Moods by month in India time, in the order they came (newest first). */
+export const byMonth = <T extends { at: number }>(all: T[]): { month: string; items: T[] }[] => {
+  const out: { month: string; items: T[] }[] = [];
+  for (const x of all) { const month = date(x.at, { month: 'long', year: 'numeric' }); const g = out[out.length - 1]; if (g?.month === month) g.items.push(x); else out.push({ month, items: [x] }); }
+  return out;
+};

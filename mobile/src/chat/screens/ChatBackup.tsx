@@ -8,6 +8,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { Directory, File } from 'expo-file-system';
 import { CScreen, CHeader, CCard, CBtn, CInput, CNotReady, useCToast } from '../ui';
 import { CC } from '../theme';
+import { BringChatRow } from './OldChats';
 import { useChat, chat, Conv } from '../useChat';
 import { useFeature } from '../../lib/config';
 import { Ev } from '../../lib/motionEvent';
@@ -124,6 +125,7 @@ export function ChatBackup({ navigation }: any) {
           <CInput label={$t("app.chat.screens.ChatBackup.passphrase", "Passphrase")} value={openPass} onChangeText={setOpenPass} secureTextEntry autoCapitalize="none" />
           <CBtn kind="ghost" title={$t("app.chat.screens.ChatBackup.choose_backup_file", "Choose backup file")} disabled={!!busy || !openPass} onPress={open} />
         </CCard>
+        <BringChatRow navigation={navigation} />
         {Platform.OS === 'web' ? <Text style={{ color: CC.inkSoft, marginTop: 8 }}>{$t("app.chat.screens.ChatBackup.saving_a_backup_works_in_the_phone_app", "Saving a backup works in the phone app.")}</Text> : null}
       </> : conv ? <>
         <CBtn small kind="ghost" title={$t("app.chat.screens.ChatBackup.back_to_chats_in_this_backup", "Back to chats in this backup")} onPress={() => setView(null)} />

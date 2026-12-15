@@ -1,4 +1,56 @@
 {
+  "trialVideo": {
+    "name": "Trial videos",
+    "line": "People can show a new video to people who don't follow them first, and share it with everyone later."
+  },
+  "roundVideo": {
+    "name": "Round video messages",
+    "line": "People can record a short round video and send it in a chat."
+  },
+  "liveLocation": {
+    "name": "Live location in a chat",
+    "line": "A person can share where they are with one chat for a set time. It ends by itself."
+  },
+  "creditsLow": {
+    "name": "Low credits notice",
+    "line": "People get one line in the app when their service credits run low. Staff set the number in money settings."
+  },
+  "planPause": {
+    "name": "Pause a plan",
+    "line": "People can pause a paid plan once in a paid time and keep the days that were left. Staff set how long a pause may last."
+  },
+  "buyerGstin": {
+    "name": "GST details of a buyer",
+    "line": "People can give their business name, GSTIN and address, and their next receipts show them."
+  },
+  "debitNotes": {
+    "name": "Debit notes",
+    "line": "Finance can bill more on an earlier tax invoice, with a second person's approval. Nobody is charged by it."
+  },
+  "payNotDone": {
+    "name": "Payment not completed notice",
+    "line": "People get one line in the app when a payment they started didn't go through."
+  },
+  "payMail": {
+    "name": "Payment e-mails",
+    "line": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS."
+  },
+  "rjiPricesLimits": {
+    "name": "RAJI prices by area, monthly limits",
+    "line": "A RAJI plan price for an area or one person, and limits for the month. Nothing changes until you type a price or a limit."
+  },
+  "proformaInvoice": {
+    "name": "Proforma invoice",
+    "line": "A PDF of what will be charged, for a payment that is started and not paid yet. It says it is not a tax invoice or a receipt."
+  },
+  "uploadQualityEach": {
+    "name": "Choose quality for each upload",
+    "line": "People who turn on Ask each time in Settings pick 720p, HD or Original before each photo or video. Off: their usual choice is used."
+  },
+  "planChangeNow": {
+    "name": "Change plan part-way",
+    "line": "People can start a dearer plan today and pay only the difference for the days left. The renewal date stays the same."
+  },
   "chatWhoReacted": {
     "name": "See who reacted",
     "line": "Tap the reactions under a message to see who reacted and with which one."
@@ -384,6 +436,18 @@
     "name": "Quick sticker replies to stories",
     "line": "People can answer a story with one tap that sends one of our drawn stickers as a picture."
   },
+  "moodByHand": {
+    "name": "Make a Mood by hand",
+    "line": "People can make a Mood with words, stickers and drawing on a colour. It is posted as a photo Mood, with the same rules."
+  },
+  "moodReplies": {
+    "name": "Replies to a Mood in one place",
+    "line": "People see the replies to their own Mood together, and can change who sees it while it is up."
+  },
+  "dragShare": {
+    "name": "Drag to share",
+    "line": "On the share page, people can hold a post and drop it on a friend to send it."
+  },
   "trayDrag": {
     "name": "Drag to reorder photos",
     "line": "People can hold a photo and drag it to a new place before sending or posting; the first one is the cover."
@@ -423,6 +487,26 @@
   "chatMovePhone": {
     "name": "Move chats to a new phone",
     "line": "Chat history moves from the old phone to the new one, locked with a code only the person sees."
+  },
+  "adsEarnings": {
+    "name": "Earned against cost",
+    "line": "A business sees the sales it reported for an ad beside what the ad cost. Real records only, and no number when few people bought."
+  },
+  "adsSpendAlert": {
+    "name": "Spending jump warning",
+    "line": "A business gets one notice a day when its ad spending is far above its usual day, and finance sees the list."
+  },
+  "adsEventJoin": {
+    "name": "I'll be there on event ads",
+    "line": "People can say they are coming to an event in an ad. The business sees how many, never who."
+  },
+  "adsAccountLimits": {
+    "name": "Limits on one advertiser",
+    "line": "Finance can stop new campaigns, stop top-ups or put the ad wallet on hold for one business, with a reason."
+  },
+  "adsTotals": {
+    "name": "Ads totals for staff",
+    "line": "Shows, clicks, refused events, spending and refunds per business and campaign for 1 to 92 days, with a file to download."
   },
   "adViewRules": {
     "name": "Ad view limits",
@@ -1112,6 +1196,14 @@
     "name": "New Videos layout",
     "line": "Videos buttons spaced evenly above the tabs, plus a RAJI help button at the top left when RAJI is on."
   },
+  "videosSideVolume": {
+    "name": "Volume on the left of Videos",
+    "line": "On Videos the volume stands alone on the left, clear of the other buttons, and people can hide its bar."
+  },
+  "publicSite.sharePage": {
+    "name": "New page for shared links",
+    "line": "A shared post link opens the app if it is installed. Otherwise people can watch it in the browser or go to Google Play or the App Store."
+  },
   "partyHost": {
     "name": "Watch together host tools",
     "line": "Only the host plays, pauses, skips and ends, and can line up the next video for everyone."
@@ -1672,22 +1764,6 @@
     "name": "Quiz timer",
     "line": "Each quiz question has a time limit; when it runs out the answer counts as wrong."
   },
-  "rajiWeb": {
-    "name": "RAJI on the web app",
-    "line": "Shows RAJI in LoopVib on a computer. Each person can also turn it off for themselves in RAJI settings."
-  },
-  "rajiCatchUp": {
-    "name": "Catch me up",
-    "line": "A short version of unread group messages, made on the person's own phone when they tap. Locked chats are never read."
-  },
-  "rajiMarketing": {
-    "name": "RAJI marketing helper",
-    "line": "Ideas and ad words for a shop from its own real results. The shop's owner approves every ad."
-  },
-  "rajiTalk": {
-    "name": "Talk to RAJI",
-    "line": "A call-like screen where a person speaks with RAJI and hears the answer. The phone turns speech into words; no sound is sent or kept."
-  },
   "raji01": {
     "name": "RAJI basic answers",
     "line": "People can ask RAJI simple questions and get an answer from our help pages or our own free model."
@@ -1771,10 +1847,6 @@
   "rjiDocuments": {
     "name": "RAJI document summary",
     "line": "People can paste a document's text and get a summary and its key lines from RAJI."
-  },
-  "rjiGroupHelp": {
-    "name": "RAJI in a group chat",
-    "line": "Members can ask RAJI a question in a group. The group's owner or an admin turns it on. RAJI never reads the group."
   },
   "rjiDuet": {
     "name": "RAJI in private chat",
@@ -2803,9 +2875,85 @@
     "name": "RAJI in a party",
     "line": "A RAJI button on the party page to ask about the video, sum up the chat, or get help."
   },
+  "partyTalk": {
+    "name": "Chat in a party",
+    "line": "People in a party write and reply beside the video. The words are passed on and not kept."
+  },
   "voiceSearch": {
     "name": "Search by speaking",
     "line": "Hold the microphone in search and say what you look for. The phone makes the words."
+  },
+  "filmSongs": {
+    "name": "Indian film songs",
+    "line": "Film songs under a music company's licence. Only songs with an approved licence in date are shown."
+  },
+  "chatPollPics": {
+    "name": "Pictures in chat polls",
+    "line": "People can add a photo to each choice of a poll in a chat."
+  },
+  "photoSticker": {
+    "name": "Stickers from own photos",
+    "line": "People can cut the subject out of their own photo and send it as a sticker."
+  },
+  "duoFeed": {
+    "name": "Videos for two friends",
+    "line": "Two friends who both say yes get a video feed picked for both of them."
+  },
+  "calmTime": {
+    "name": "Quiet time from strangers",
+    "line": "People can pause messages, group adds and comments from strangers for 1, 3 or 7 days."
+  },
+  "flicksCuts": {
+    "name": "Reuse a video's cuts",
+    "line": "Use as template also gives the length of each shot, so people can fill it with their own clips."
+  },
+  "codePosts": {
+    "name": "Posts with a secret code",
+    "line": "People can lock a post so that only those who know the code can open it."
+  },
+  "contactsPicker": {
+    "name": "Choose from phone contacts",
+    "line": "In Find people by number, people tick names from their phone's contacts. Names stay on the phone."
+  },
+  "contactsPickAll": {
+    "name": "Select all contacts at once",
+    "line": "Adds Select all to the contact list. Raise the most numbers in one search with it."
+  },
+  "contactMatch": {
+    "name": "Find people by number",
+    "line": "People who both allow it can find each other by phone number. Nobody sees a number."
+  },
+  "waImport": {
+    "name": "Bring WhatsApp chats",
+    "line": "People can open an exported WhatsApp chat on their phone and keep it there, read only. Nothing is sent to us or to the other person."
+  },
+  "inviteRewards": {
+    "name": "Invite rewards",
+    "line": "A thank-you ring around the profile photo for bringing friends who stay. Never money, with checks against fake accounts."
+  },
+  "moodArchive": {
+    "name": "Private archive of old Moods",
+    "line": "People who turn it on keep their own Moods after they end. Only they can open them."
+  },
+  "rajiWeb": {
+    "name": "RAJI on the web app",
+    "line": "Shows RAJI in LoopVib on a computer. Each person can also turn it off for themselves in RAJI settings."
+  },
+  "rajiCatchUp": {
+    "name": "Catch me up",
+    "line": "A short version of unread group messages, made on the person's own phone when they tap. Locked chats are never read."
+  },
+  "rajiMarketing": {
+    "name": "RAJI marketing helper",
+    "line": "Ideas and ad words for a shop from its own real results. The shop's owner approves every ad."
+  },
+  "rajiTalk": {
+    "name": "Talk to RAJI",
+    "line": "A call-like screen where a person speaks with RAJI and hears the answer. The phone turns speech into words; no sound is sent or kept."
+  },
+  "rjiGroupHelp": {
+    "name": "RAJI in a group chat",
+    "line": "Members can ask RAJI a question in a group. The group's owner or an admin turns it on. RAJI never reads the group."
   },
   "familyShield": {
     "name": "Family Scam Shield",
@@ -2818,5 +2966,45 @@
   "bizQrVisits": {
     "name": "QR to shop visits",
     "line": "Customers scan a code at the counter and say which ad brought them. The shop sees counts only."
+  },
+  "groupHistory": {
+    "name": "Older messages for new members",
+    "line": "Group admins choose how many earlier messages a person can read when they join: none, the last 25, the last 100 or all."
+  },
+  "voiceOnce": {
+    "name": "Voice messages that play once",
+    "line": "A voice message the other person can play one time. It can't be saved or forwarded, and is gone after 14 days if not played."
+  },
+  "replyPrivately": {
+    "name": "Reply privately",
+    "line": "Answer one person's group message in your own chat with them. Only they see it."
+  },
+  "storyComments": {
+    "name": "Comments under stories",
+    "line": "People leave short comments on a story. Each person chooses who may comment and can remove any of them."
+  },
+  "photoComment": {
+    "name": "Comment on one photo",
+    "line": "When a post has several photos, a comment can be about exactly one of them."
+  },
+  "yourActivity": {
+    "name": "Your activity",
+    "line": "People see their own likes, comments and posts in one place and can take back many at once."
+  },
+  "paperScan": {
+    "name": "Scan a paper",
+    "line": "In a chat, take a photo of a bill or a form. It is straightened, cleaned and sent as one PDF. You set the most pages."
+  },
+  "movingPhotos": {
+    "name": "Moving photos",
+    "line": "Photos can keep the short film the phone saved with them, with or without sound. Others tap Moving to play it. You set the longest film."
+  },
+  "storyMentionShare": {
+    "name": "Share a story that mentions you",
+    "line": "A person who is mentioned in a public story gets a button to share it to their own story, with the author's name. Needs story reposts."
+  },
+  "storyAddYours": {
+    "name": "Add yours",
+    "line": "A story can ask others to add theirs. All answers are on one page. Only adults can start one, and staff can end one. Needs story chains."
   }
 }

@@ -3,6 +3,7 @@
 // The listener is Vosk on the phone (react-native-vosk, MIT; models Apache-2.0): only the words "hello raji" are matched, no audio
 // is kept or sent anywhere. It never runs when the app is force-closed (Android stops it) and stops on low battery.
 // iOS has no such service: there it stays the foreground listener in rjiWake.ts. People never see how this works, only the notice.
+import { onLeave } from './accountScope';
 const os = () => { try { return require('react-native').Platform.OS as string; } catch { return 'unknown'; } };
 
 export type AlwaysState = 'off' | 'listening' | 'unavailable';
@@ -80,6 +81,8 @@ export async function stopAlways(): Promise<void> {
   try { vosk?.stop?.(); vosk?.unload?.(); } catch {} vosk = null;
   try { const n = require('@notifee/react-native').default; await n.stopForegroundService(); await n.cancelNotification(CHANNEL); } catch {}
 }
+
+onLeave(() => { if (running) stopAlways(); });      // signed out or another account: the microphone stops; it starts again when its owner opens RAJI
 
 /** Is it running right now? (for the settings screen and the listening sign) */
 export const isRunning = () => running;

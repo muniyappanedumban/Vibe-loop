@@ -69,7 +69,7 @@ def get_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     from .routes_media import blink_url
     from .look_recipe import blinks
     looks = blinks(db, u, frames)
-    return {"rootId": root.id, "open": bool(root.chain_open), "frames": [{
+    return {"rootId": root.id, "open": bool(root.chain_open), "people": len({f.author_id for f in frames}), "frames": [{
         "id": f.id, "by": "me" if f.author_id == u.id else f.author_id, "user": user_json(users[f.author_id]) if f.author_id in users else None,
         "hue": f.hue, "text": f.text, "lens": f.lens, "mediaUrl": blink_url(f), "place": _safe_place(f.place), "at": f.at, **looks.get(f.id, {})} for f in frames]}
 
@@ -263,14 +263,15 @@ def party_state(cid: str, u: M.User = Depends(current_user), db: Session = Depen
     need(db, u, "watchParty"); c = _party_conv(db, u, cid)
     row = db.get(M.KV, (PARTY_NS, c.id))
     st = row.value if row else None
-    return st if st and M.now_ms() - st.get("updatedAt", 0) < 6 * 3_600_000 else None
+    from .party_plus import shown
+    return shown(st) if st and M.now_ms() - st.get("updatedAt", 0) < 6 * 3_600_000 else None
 
 def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
     """Realtime frames from a party member → state saved per chat + relayed to the other members."""
     from .realtime import feature, err, publish
     if not feature(db, u, "watchParty"): return err("disabled", "Watch-party is switched off", t)
     c = db.get(M.Conv, str(msg.get("convId", ""))[:40])
-    from .party_plus import may_see, members, busy, limits
+    from .party_plus import may_see, members, busy, limits, on as part_on, say, shown
     if not c or not may_see(db, u, c): return err("not_found", "Conversation not found", t)
     row = db.get(M.KV, (PARTY_NS, c.id)); now = M.now_ms()
     others = [m for m in members(db, c, row.value if row else None) if m != u.id]      # the chat and any guests let in
@@ -286,14 +287,14 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         except HTTPException: return err("not_found", "That Flick isn't available", t)
         if not p.media_url or p.media_kind != "video": return err("rejected", "Watch-parties need a video Drop", t)
         left = [x for x in ((row.value or {}).get("next") or []) if x != p.id] if row else []
-        keep = {k: row.value[k] for k in ("guests", "muted", "locked", "code", "waiting") if row and row.value.get(k)}
-        st = {**keep, "next": left, "postId": p.id, "mediaUrl": p.media_url, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "host": u.id, "playing": False, "pos": 0.0, "updatedAt": now, "by": u.id}
+        keep = {k: row.value[k] for k in ("guests", "muted", "locked", "code", "waiting", "open") if row and row.value.get(k)}
+        st = {**keep, "next": left, "postId": p.id, "mediaUrl": p.media_url, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "host": u.id, "playing": False, "pos": 0.0, "at": now, "updatedAt": now, "by": u.id}
         if row: row.value = st
         else: db.add(M.KV(ns=PARTY_NS, key=c.id, value=st))
         db.commit(); publish_as(publish, others, {"type": "party.start", "convId": c.id, "state": st, "from": user_json(u)}, "from", u); return {"type": "party.state", "convId": c.id, "state": st}
     if not row: return err("not_found", "No watch-party in this chat", t)
     host_tools = feature(db, u, "partyHost")      # host tools (OFF): only the host plays, pauses, seeks, queues and ends
-    if host_tools and t in ("party.sync", "party.next", "party.end") and row.value.get("host") != u.id: return err("forbidden", "Only the host can do that", t)
+    if host_tools and t in ("party.sync", "party.next", "party.end") and row.value.get("host") != u.id and not (t == "party.sync" and row.value.get("open")): return err("forbidden", "Only the host can do that", t)
     if t == "party.next":      # Up next: the host queues a video for after this one (at most 20)
         if not host_tools: return err("disabled", "Up next is switched off", t)
         from .routes_feed import viewable_post
@@ -303,12 +304,17 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         if not p.media_url or p.media_kind != "video": return err("rejected", "Watch-parties need a video Drop", t)
         nxt = [x for x in (row.value.get("next") or []) if x != p.id][-19:] + [p.id]
         row.value = {**row.value, "next": nxt, "updatedAt": now}; db.commit()
-        publish(others, {"type": "party.sync", "convId": c.id, "state": row.value}); return {"type": "party.state", "convId": c.id, "state": row.value}
+        publish(others, {"type": "party.sync", "convId": c.id, "state": shown(row.value)}); return {"type": "party.state", "convId": c.id, "state": shown(row.value)}
     if t == "party.sync":
         try: pos = max(0.0, min(36_000.0, float(msg.get("pos", 0))))
         except (TypeError, ValueError): return err("rejected", "Bad position", t)
-        row.value = {**row.value, "playing": bool(msg.get("playing")), "pos": pos, "updatedAt": now, "by": u.id}; db.commit()
-        publish(others, {"type": "party.sync", "convId": c.id, "state": row.value}); return None
+        row.value = {**row.value, "playing": bool(msg.get("playing")), "pos": pos, "at": now, "updatedAt": now, "by": u.id}; db.commit()
+        publish(others, {"type": "party.sync", "convId": c.id, "state": shown(row.value)}); return None
+    if t == "party.say":
+        if not part_on(db, u, "partyTalk"): return err("disabled", "Party chat is switched off", t)
+        got = say(db, u, c, row.value, msg)
+        if isinstance(got, str): return err("rejected", got, t)
+        publish(*got); return got[1]
     if t == "party.react":
         if u.id in (row.value.get("muted") or []): return err("forbidden", "The host has muted you in this party", t)
         try: moji = int(msg.get("moji"))

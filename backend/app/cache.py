@@ -6,6 +6,7 @@
 Values must be JSON-serialisable. Every hit returns a fresh copy, so callers may mutate what they get."""
 import json, logging, threading, time
 from .config import REDIS_URL
+from .reqcache import drop, memo
 
 log = logging.getLogger("vibeloop")
 PREFIX = "vl:c:"
@@ -26,13 +27,19 @@ class Cache:
 
     def _get(self, key: str) -> str | None:
         if self.url:
-            v = self._redis().get(PREFIX + key); return v.decode() if v is not None else None
+            # Config is asked many times in one request: one Redis read per key and request (a miss is never kept; _set, incr and delete forget it).
+            m = memo() if key.startswith("cfg:") else None
+            if m is not None and ("cache", key) in m: return m[("cache", key)]
+            v = self._redis().get(PREFIX + key); raw = v.decode() if v is not None else None
+            if m is not None and raw is not None: m[("cache", key)] = raw
+            return raw
         with self.lock:
             hit = self.local.get(key)
             if hit and hit[0] > time.monotonic(): return hit[1]
             self.local.pop(key, None); return None
 
     def _set(self, key: str, raw: str, ttl: float):
+        drop(("cache", key))
         if self.url: self._redis().set(PREFIX + key, raw, px=max(1, int(ttl * 1000))); return
         with self.lock:
             if len(self.local) > 10_000: self.local.clear()  # bounded; keys are few (country × slab × lang)
@@ -63,6 +70,7 @@ class Cache:
 
     def incr(self, key: str) -> int | None:
         """A shared counter with no expiry (Redis INCR; in memory without Redis). None on a cache error."""
+        drop(("cache", key))
         try:
             if self.url: return int(self._redis().incr(PREFIX + key))
             with self.lock:
@@ -70,6 +78,7 @@ class Cache:
         except Exception as e: self.errors += 1; log.warning("cache incr failed (%s)", type(e).__name__); return None
 
     def delete(self, *keys: str):
+        for k in keys: drop(("cache", k))
         with self.lock:
             for k in keys: self.local.pop(k, None)
         if self.url:

@@ -1,4 +1,5 @@
 /* "Confirm it's you" for the ads portal: same server rules and methods as the admin and the app (POST /me/step-up). Mounted once. */
+import { AlertLogo } from './ui';
 import { useEffect, useRef, useState } from 'react';
 import { api, setStepUpHandler, type StepUpNeed } from './api';
 
@@ -38,7 +39,7 @@ export function StepUpSheet() {
         {!method ? <p>There is no way to confirm on this account yet. Set a password or an authenticator in the LoopVib app, under Login and security.</p>
           : code && !sent ? <button type="button" className="btn" disabled={busy} onClick={() => void send()}>Send code</button>
           : <input autoFocus type={method === 'password' ? 'password' : 'text'} inputMode={method === 'password' ? undefined : 'numeric'} autoComplete={method === 'password' ? 'current-password' : 'one-time-code'} aria-label={LABEL[method] ?? method} value={value} onChange={e => setValue(e.target.value)} />}
-        {err ? <p role="alert">{err}</p> : null}
+        {err ? <p role="alert"><AlertLogo />{err}</p> : null}
         <p><button type="submit" className="btn btn--primary" disabled={busy || !method || !value || (code && !sent)}>Confirm</button> <button type="button" className="btn" disabled={busy} onClick={() => done(null)}>Cancel</button></p>
       </form>
     </div>

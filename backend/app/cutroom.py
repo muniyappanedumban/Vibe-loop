@@ -72,7 +72,7 @@ def music_url(db: Session, u: M.User, m: MusicIn) -> str:
     from .routes_sounds import rights_ok
     s = db.get(Sound, m.soundId)
     if not s or s.status != "active": raise HTTPException(400, "That sound isn't available")
-    if s.source == "library" and not db.scalar(select(Sound.id).where(Sound.id == s.id, rights_ok(db))): raise HTTPException(400, "That sound isn't cleared for use yet")
+    if s.source == "library" and not db.scalar(select(Sound.id).where(Sound.id == s.id, rights_ok(db, u))): raise HTTPException(400, "That sound isn't cleared for use yet")
     if s.source != "library" and s.created_by != u.id: raise HTTPException(400, "Only library sounds or your own sounds can be mixed in")
     return s.url
 

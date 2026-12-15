@@ -47,6 +47,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   OneTap: ['oneTap'], OneTapShop: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
   Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them
+  OldMoods: ['moodArchive', 'vibeArchive', 'statuses'],   // mood_archive.py
   ShopVisits: ['bizQrVisits'], ShopVisit: ['bizQrVisits'], WinBack: ['bizWinBack'], WinBackOffers: ['bizWinBack'], FamilyAlert: ['familyShield'],
   PartyJoin: ['watchParty'], PlayerSettings: ['inAppPlayer', 'playerEverywhere'], PhoneVideos: ['inAppPlayer', 'playerEverywhere', 'playerOpenWith'],   // media_player.py
 };

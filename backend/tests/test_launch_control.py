@@ -1,0 +1,53 @@
+"""Owner 16 Dec: Launch control. Only what has a recorded proof goes on with the button; money, ads, safety, unlicensed and unbuilt parts never do."""
+import pytest
+from app import launch_control as L, models as M
+from app.db import SessionLocal
+
+R = {"reason": "Launch day test"}
+PROOF = {"state": "ready", "words": "Server and app test passed, 16 Dec", **R}
+
+@pytest.fixture(autouse=True)
+def clean():
+    with SessionLocal() as db: r = db.get(M.KV, ("config", "base")); was = r.value if r else None
+    yield
+    with SessionLocal() as db:
+        for k in (L.PROOF, L.LAST):
+            if x := db.get(M.KV, ("appcfg", k)): db.delete(x)
+        r = db.get(M.KV, ("config", "base"))
+        if r and was is None: db.delete(r)
+        elif r: r.value = was
+        db.commit()
+    from app.cache import cache; cache.clear()
+
+def items(c, h): r = c.get("/admin/launch", headers=h); assert r.status_code == 200, r.text; return {i["id"]: i for i in r.json()["items"]}
+def put(c, h, k, **kw): return c.put(f"/admin/launch/{k}", headers=h, json={**PROOF, **kw})
+
+
+def test_nothing_is_ready_by_itself(client, admin, riya):
+    assert client.get("/admin/launch", headers=riya).status_code == 403 and client.post("/admin/launch/on", headers=riya, json=R).status_code == 403
+    got = items(client, admin); assert not [i for i in got.values() if i["state"] == "ready"]
+    assert got["voiceOnce"]["state"] == "needs" and got["voiceOnce"]["why"] == "No test recorded yet" and got["callSimpleBar"]["state"] in ("no", "needs")
+    assert client.post("/admin/launch/on", headers=admin, json=R).status_code == 409
+
+
+def test_a_proof_then_on_then_undo(client, admin, riya):
+    assert put(client, admin, "voiceOnce", words="ok").status_code == 422 and put(client, admin, "nosuch").status_code == 404
+    for k in ("voiceOnce", "storyAddYours"): assert put(client, admin, k).status_code == 200
+    got = items(client, admin); assert got["voiceOnce"]["state"] == "ready" and got["voiceOnce"]["by"]
+    if got["blinkChains"]["state"] != "on":
+        assert got["storyAddYours"]["state"] == "needs"; assert put(client, admin, "blinkChains").status_code == 200; assert items(client, admin)["storyAddYours"]["state"] == "ready"
+    d = client.post("/admin/launch/on", headers=admin, json={**R, "dryRun": True}).json(); n = {x["id"] for x in d["on"]}
+    assert {"voiceOnce", "storyAddYours"} <= n and len(n) <= 3 and items(client, admin)["voiceOnce"]["state"] == "ready"
+    assert client.post("/admin/launch/on", headers=admin, json={**R, "keys": ["voiceOnce", "groupHistory"]}).status_code == 409 and items(client, admin)["voiceOnce"]["state"] == "ready"
+    r = client.post("/admin/launch/on", headers=admin, json=R); assert r.status_code == 200, r.text
+    assert {x["id"] for x in r.json()["on"]} == n and all(items(client, admin)[k]["state"] == "on" for k in n) and items(client, admin)["groupHistory"]["state"] == "needs"
+    assert client.get("/admin/launch", headers=admin).json()["last"]["n"] == len(n)
+    assert client.put("/admin/features/center/voiceOnce/switch", headers=admin, json={"on": False, **R}).status_code == 200      # somebody switches one off in between
+    u = client.post("/admin/launch/undo", headers=admin, json=R).json(); assert set(u["off"]) == n - {"voiceOnce"} and u["left"] == ["voiceOnce"]
+    assert items(client, admin)["storyAddYours"]["state"] == "ready" and client.post("/admin/launch/undo", headers=admin, json=R).status_code == 409
+
+
+@pytest.mark.parametrize("key", ["ads", "adCards", "wallet", "moodSong", "chatLock", "duressPin"])
+def test_some_are_never_part_of_the_button(client, admin, key):
+    assert L.alone(key); put(client, admin, key); i = items(client, admin)[key]; assert i["state"] in ("on", "needs", "no") and i["alone"]
+    r = client.post("/admin/launch/on", headers=admin, json={**R, "dryRun": True}); assert key not in {x["id"] for x in r.json()["on"]}

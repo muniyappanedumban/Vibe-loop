@@ -103,10 +103,10 @@ def net(ip: str) -> str:
     if a.version == 4: return ip
     return str(a.ipv4_mapped) if a.ipv4_mapped else str(ipaddress.ip_network((a, 64), strict=False))
 
-def enforce_daily(bucket: str, *keys: str, ip: str = ""):
-    """keys: people, numbers, addresses of mail. ip: the network address, with its own higher limit."""
+def enforce_daily(bucket: str, *keys: str, ip: str = "", cap: int | None = None):
+    """keys: people, numbers, addresses of mail. cap: the admin's own number instead of the one above. ip: the network address, with its own higher limit."""
     for k in keys:
-        if k and (retry := limiter.hit(f"{bucket}:day:{k}", DAILY[bucket], 86_400)): _deny(retry)
+        if k and (retry := limiter.hit(f"{bucket}:day:{k}", cap or DAILY[bucket], 86_400)): _deny(retry)
     if ip and (retry := limiter.hit(f"net:{bucket}:day:{net(ip)}", NET_DAILY[bucket], 86_400)): _deny(retry)
 
 def enforce(bucket: str, *keys: str, ip: str = ""):
@@ -121,6 +121,8 @@ WRITE_LIMITS = {
     "message":        (60, 600, 60),     # chat messages / town messages
     "gameRounds":     (60, 600, 3600),   # a question round inside a game (game_rounds.draw)
     "conv_create":    (20, 200, 600),
+    "live_location":  (10, 100, 3600),   # starting a share of one's place in a chat
+    "live_location_move": (12, 600, 60), # the sharer's phone while it runs
     "upi_request":    (10, 100, 3600),   # payment requests in a chat (chat_upi.ask)
     "post":           (30, 300, 600),
     "trust_write":    (10, 100, 3600),   # R123 vault documents, files and checks (vibeloop2)
@@ -148,6 +150,10 @@ WRITE_LIMITS = {
     "orbit_share":    (20, 200, 3600),   # Orbit Map share starts (each notifies friends)
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
     "search_page":    (60, 1500, 60),      # R187: "show more" pages of one search kind per minute (a late page reads more rows)
+    "photo_sticker":  (10, 60, 600),      # cutting a sticker out of an own photo (social_more)
+    "duo":            (20, 200, 3600),    # asking a friend for a video feed for two
+    "code_post":      (30, 200, 3600),    # locking a post with a secret code
+    "unlock":         (30, 120, 3600),    # trying a post's secret code
     "chosen":         (30, 300, 60),       # changing who a Drop is for, and saved groups, per minute
     "private_link":   (30, 300, 60),       # L744: making or opening a private share link, per minute
     "lead_reveal":    (30, 300, 60),       # L1452: revealing a lead's masked phone/email, per minute

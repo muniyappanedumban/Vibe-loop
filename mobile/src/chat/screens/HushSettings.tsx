@@ -1,3 +1,4 @@
+import { BringChatRow } from './OldChats';
 import { saveText } from '../../lib/savePng';
 import { allowedMarks, markStyle } from '../../lib/statusMarks';
 import { EmptyArt } from '../../components/EmptyArt';
@@ -10,6 +11,7 @@ import { usePulled } from '../../lib/usePulled';
 import { t as $t } from '../../lib/config';
 import { block } from '../../lib/blocked';   // R114 port: unblock sends 'off', never a toggle that could block again
 import { Mo, Rise } from '../../lib/motionKit';
+import { Fx, useMotion } from '../../lib/motion';
 import { MySnapScore } from '../SnapScore';
 import { offeredTones, toneName, type Tone } from '../../lib/tonePreview';
 import { Ev, Leaving, useLeave } from '../../lib/motionEvent';
@@ -321,6 +323,7 @@ export function HushChats({ navigation }: any) {
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.chats", "Chats")} sub={$t("app.chat.screens.HushSettings.how_hush_looks_behaves", "How Hush looks & behaves")} />
       <SkySide.Provider value="hush"><FeedbackPrompt app="hush" /></SkySide.Provider>
+      <BringChatRow navigation={navigation} />
       {fFade ? <CCard>
         <Text style={[ct.small, { fontWeight: '700', color: CC.ink }]}>{$t("app.chat.screens.HushSettings.default_fade_timer_for_new_chats", "Default fade timer for new chats")}</Text>
         <Chips opts={[[null, 'Off'], [3600, '1 hour'], [86400, '24 hours'], [604800, '7 days']]} value={s.defaultFadeSec} onPick={v => patch({ defaultFadeSec: v })} />
@@ -423,14 +426,14 @@ export function HushCalls({ navigation }: any) {
 // ---------------- security ----------------
 export function HushSecurity({ navigation }: any) {
   const { st, err, patch, toast, show, reload } = useHush(); const fE2ee = useFeature('e2ee'); const fLock = useFeature('chatLock');
-  const pk = useMyKey(fE2ee); const said = deviceWords(fE2ee, pk);
+  const pk = useMyKey(fE2ee); const said = deviceWords(fE2ee, pk); const moLock = useMotion('hush.encrypted_lock');
   useEffect(() => { if (fE2ee && !myPublicKey()) ensureKeys().catch(() => {}); }, [fE2ee]);
   if (!st) return <Loading err={err} title={$t("app.chat.screens.HushSettings.security", "Security")} onRetry={reload} />;
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.security", "Security")} sub={$t("app.chat.screens.HushSettings.locks_keys_sessions", "Locks, keys & sessions")} />
       <CCard style={pk ? { borderColor: CC.teal } : { borderColor: CC.sun, backgroundColor: CC.sunSoft }}>
-        <View style={{ flexDirection: 'row', gap: 10 }}><ChatIcon name="lock" size={22} color={pk ? CC.teal : '#C98A00'} /><View style={{ flex: 1 }}>
+        <View style={{ flexDirection: 'row', gap: 10 }}><Fx on={moLock && !!pk} kind="shimmer" loop={false}><ChatIcon name="lock" size={22} color={pk ? CC.teal : '#C98A00'} /></Fx><View style={{ flex: 1 }}>
           <Text style={ct.h3}>{said.title}</Text>
           <Text style={[ct.small, { marginTop: 4 }]}>{said.body}</Text>
           {pk ? <Text style={[ct.small, { marginTop: 8, fontWeight: '700', color: CC.ink, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace' }]}>{$t("app.chat.screens.HushSettings.my_key", "My key:")} {fingerprint(pk)}</Text> : null}

@@ -1,6 +1,7 @@
 // Group info (HGV2-08, #266): settings, members with roles, add / remove / leave, admins, hand-over, linked Hoods community.
 // GET/PATCH /conv/{cid}/group, POST/DELETE /conv/{cid}/members, POST /conv/{cid}/leave, PUT /conv/{cid}/admins/{uid},
 // POST /conv/{cid}/owner, PUT /conv/{cid}/community. The server enforces every rule; buttons only show what your role allows.
+import { HistoryCard } from '../PaperAndMore';
 import { HandOver, OfferCard, type OwnerOffer } from '../GroupOwner';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
@@ -138,6 +139,7 @@ function GroupInfoScreen({ navigation, route }: any) {
       </CollapsibleSection>
       <CollapsibleSection hush screen="GroupInfo" id="manage" index={5} title={$t("app.chat.screens.GroupInfo.manage_the_group", "Manage the group")}>
       <EveryoneCard id={id} admin={admin} />
+      <HistoryCard id={id} admin={admin} />
       {owner && hypeOn ? <CCard style={{ marginBottom: 10 }}>
         <Text style={ct.h3}>{$t("app.chat.screens.GroupInfo.hype_title", "Hype Circle")}</Text>
         <Text style={ct.small}>{hype === id ? $t("app.chat.screens.GroupInfo.hype_on", "Your new public Drops come to this group as cards, up to 5 a day.") : $t("app.chat.screens.GroupInfo.hype_off", "Send your new public Drops to this group as cards, up to 5 a day. Only for a group with nobody under 18.")}</Text>

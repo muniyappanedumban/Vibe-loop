@@ -68,10 +68,11 @@ def results(db: Session, c) -> dict:
     elif o == "enquiries": n = ev.get("chat", 0) + conv("lead")      # a chat opened from the ad ("Message us") or a lead form sent
     elif o == "subscriptions": n = conv("subscribe")              # reported with the advertiser's measurement key, as app installs
     elif o == "sales": n = conv("purchase")                       # R191: from the advertiser's measurement (purchase events)
-    elif o == "conversions": n = db.scalar(select(func.count()).select_from(AdConversion).where(AdConversion.campaign_id == c.id, AdConversion.attribution != "none")) or 0
+    elif o == "conversions": n = db.scalar(select(func.count()).select_from(AdConversion).where(AdConversion.campaign_id == c.id, AdConversion.attribution != "none", AdConversion.event != "signup_off")) or 0
     elif o == "products": n = ev.get("click", 0)                  # taps that open the item, as discovery
     elif o == "app_engagement": n = conv("first_open")
     elif o == "local": n = reach                                  # location-targeted reach (targeting does the "local")
+    elif o == "events" and __import__("app.ads_money", fromlist=["x"]).on(db, "adsEventJoin"): n = conv("signup")      # "I'll be there" on the ad, or sign-ups the business reports
     elif o in ("followers", "creator_promo"):
         adv = db.get(A.Advertiser, c.advertiser_id)
         first = select(A.AdEvent.user_id, func.min(A.AdEvent.at).label("t")).where(A.AdEvent.campaign_id == c.id, A.AdEvent.kind == "impression").group_by(A.AdEvent.user_id).subquery()

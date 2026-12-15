@@ -3,7 +3,7 @@
 Keys that LoopVib gives to a checked business, so its own systems (shop, booking, billing) can message customers in LoopVib.
 The opposite direction of routes_integrations (which keeps LoopVib's own provider keys); the two never share a table or a route.
 
-  Business panel (owner of the business):  GET /business/api · POST /business/api/keys · PUT|DELETE /business/api/keys/{id} · POST .../rotate
+  Business panel (owner of the business):  GET /business/api · GET /business/api/logs (newest 100 calls, 30 days) · POST /business/api/keys · PUT|DELETE /business/api/keys/{id} · POST .../rotate
                                            POST /business/api/templates · DELETE /business/api/templates/{id}
   API (Bearer lvb_..., also under /v1):  POST /business-api/messages (Idempotency-Key) · GET .../messages/{id} · GET .../templates · GET .../webhook
   Customer:                                POST /biz-api/{org}/allow|stop|report · GET /biz-api/label/{uid} · GET/PUT /me/biz-api · PUT /me/biz-api/{org}
@@ -18,6 +18,9 @@ business's own people and are not billed. Every yes and stop is kept with time a
 import hashlib, hmac, ipaddress, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.exceptions import RequestValidationError
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from sqlalchemy import JSON, BigInteger, Boolean, ForeignKey, Index, Integer, String, Text, UniqueConstraint, func, select, update
 from sqlalchemy.orm import Mapped, Session, mapped_column
@@ -234,13 +237,52 @@ def drop_template(tid: str, u: M.User = Depends(write_limit("trust_write")), db:
     db.delete(t); audit(db, u.handle, "bizapi.template.remove", f"{adv.id} {tid}"); db.commit(); return {"ok": True}
 
 
+# ---------- the request log (owner's board 6) ----------
+LOGNS, LOG_MAX, LOG_DAYS = "bizapi_log", 100, 30
+
+def _log_call(org_id: str, row: dict) -> None:
+    """Its own short transaction after the answer is known; a log that can't be written never changes the answer."""
+    from .db import SessionLocal
+    from .kvutil import kv_lock
+    try:
+        with SessionLocal() as db:
+            r = kv_lock(db, LOGNS, org_id, {"items": []}); old = [x for x in (r.value or {}).get("items") or [] if x["at"] > row["at"] - LOG_DAYS * DAY_MS]
+            r.value = {"items": ([row] + old)[:LOG_MAX]}; db.commit()
+    except Exception:      # noqa: BLE001
+        import logging
+        logging.getLogger("vibeloop").warning("bizapi log not written", exc_info=True)
+
+class LoggedRoute(APIRoute):
+    """Every call made with a known key is listed for the business: when, which key, what, the answer. Never the message, the customer or an address."""
+    def get_route_handler(self):
+        inner, path = super().get_route_handler(), self.path
+        async def handler(req: Request):
+            status, why = 500, ""
+            try:
+                res = await inner(req); status = res.status_code; return res
+            except HTTPException as e: status, why = e.status_code, str(e.detail); raise
+            except RequestValidationError: status, why = 422, "A field is missing or not valid"; raise
+            finally:
+                if (k := getattr(req.state, "bizapi_key", None)):
+                    await run_in_threadpool(_log_call, k["org"], {"at": M.now_ms(), "key": k["name"], "last4": k["last4"], "test": k["test"], "call": f"{req.method} {path}", "status": status, "why": why[:120]})
+        return handler
+
+@router.get("/business/api/logs")
+def logs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    adv = _biz(db, u); r = db.get(M.KV, (LOGNS, adv.id)); since = M.now_ms() - LOG_DAYS * DAY_MS
+    return {"items": [x for x in ((r.value or {}).get("items") or []) if x["at"] > since] if r else [], "days": LOG_DAYS, "most": LOG_MAX}
+
+
 # ---------- the API itself ----------
+calls = APIRouter(route_class=LoggedRoute)
+
 def api_key(req: Request, authorization: str = Header(default=""), db: Session = Depends(get_db)) -> BizApiKey:
     """The key behind this call, or 401. A switched-off API, a business that may not use it, an ended key, a wrong IP: all refused."""
     if not _feat(db, None, NAME): raise HTTPException(404, "Not available")
     raw = authorization.removeprefix("Bearer ").strip()
     k = db.scalar(select(BizApiKey).where(BizApiKey.prefix == raw[:20])) if raw.startswith(("lvb_live_", "lvb_test_")) and len(raw) > 30 else None
     if not k or not hmac.compare_digest(k.hash, _hash(raw)) or (k.ends_at and k.ends_at <= M.now_ms()): raise HTTPException(401, "Key not valid")
+    req.state.bizapi_key = {"org": k.org_id, "name": k.name, "last4": k.prefix[-4:], "test": k.test}      # from here on the call is listed in the business's log
     if k.test and not _feat(db, None, "bizApiSandbox"): raise HTTPException(401, "Test keys are switched off")
     adv = db.get(A.Advertiser, k.org_id)
     if not adv or not org_allowed(db, adv): raise HTTPException(403, "This business may not use the API")
@@ -303,7 +345,7 @@ def msg_view(db: Session, m: BizApiMessage) -> dict:
     c = db.get(BizApiConsent, (m.org_id, m.user_id))
     return {"id": m.id, "to": m.user_id, "template": m.template, "status": st, "stopped": bool(c and c.state == "stop"), "at": m.at, "test": m.test}
 
-@router.post("/business-api/messages")
+@calls.post("/business-api/messages")
 def send(b: SendIn, idempotency_key: str | None = Header(default=None, max_length=80), k: BizApiKey = Depends(api_key), db: Session = Depends(get_db)):
     _scope(k, "send"); c0 = cfg(db)
     if c0["frozen"]: raise HTTPException(503, "The business API is paused")
@@ -349,23 +391,26 @@ def send(b: SendIn, idempotency_key: str | None = Header(default=None, max_lengt
         enqueue(db, adv.id, "message.sent", {"id": m.id, "to": to.id, "template": tname, "at": m.at})
     db.commit(); return msg_view(db, m)
 
-@router.get("/business-api/messages/{mid}")
+@calls.get("/business-api/messages/{mid}")
 def status(mid: str, k: BizApiKey = Depends(api_key), db: Session = Depends(get_db)):
     _scope(k, "status"); m = db.get(BizApiMessage, mid)
     if not m or m.org_id != k.org_id: raise HTTPException(404, "Not found")
     return msg_view(db, m)
 
-@router.get("/business-api/templates")
+@calls.get("/business-api/templates")
 def api_templates(k: BizApiKey = Depends(api_key), db: Session = Depends(get_db)):
     _scope(k, "templates")
     return {"templates": [tpl_view(t) for t in db.scalars(select(BizApiTemplate).where(BizApiTemplate.org_id == k.org_id).order_by(BizApiTemplate.name))]}
 
-@router.get("/business-api/webhook")
+@calls.get("/business-api/webhook")
 def api_webhook(k: BizApiKey = Depends(api_key), db: Session = Depends(get_db)):
     _scope(k, "webhooks")
     from .biz_webhooks import _cfg
     c = _cfg(db, k.org_id)
     return {"url": c.get("url", ""), "on": bool(c.get("on")), "events": c.get("events") or [], "signature": "X-VibeLoop-Signature: t=<unix>,v1=<HMAC-SHA256(secret, t.body)>"}
+
+
+router.include_router(calls)
 
 
 # ---------- the customer ----------

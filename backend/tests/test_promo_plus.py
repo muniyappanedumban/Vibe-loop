@@ -1,4 +1,5 @@
 """Owner 15 Dec (preview f9c4d54b): admin promotions for our own products — new formats and places, switches OFF, rules, direct publishing."""
+import pytest
 from tests.test_promotions import staff, brand, P, act, live, slot, sid, place, IMG
 
 FR = [{"url": "https://cdn.example.in/1.jpg", "kind": "image", "title": "One"}, {"url": "https://cdn.example.in/2.jpg", "kind": "image", "title": "Two"}]
@@ -57,6 +58,15 @@ def test_once_only_rest_between_views_not_interested_and_the_seen_report(client,
     client.put("/admin/promotions/settings", json={"notInterested": False}, headers=admin)
     r = client.get(f"/admin/promotions/{rest}/seen", headers=admin).json()
     assert (r["views"], r["people"], r["repeatPeople"]) == (2, 1, 1) and r["byState"] == [{"name": "TN", "views": 2, "people": 1}] and r["history"][0]["views"] == 2
+    assert r["byZone"] == [{"name": "India South", "views": 2, "people": 1}]
+    from app import config_resolver as R
+    with SessionLocal() as db:
+        from app import models as M
+        u = db.get(M.User, "usr_riya"); u.profile = {**(u.profile or {}), "pin": "641001"}; db.commit()
+    mine = {"MY-PIN": {"name": "Our own area", "countries": [], "pins": ["641001"]}, **R.DEFAULT_ZONES}
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(R, "zones", lambda db: mine)
+        assert client.get(f"/admin/promotions/{rest}/seen", headers=admin).json()["byZone"] == [{"name": "Our own area", "views": 2, "people": 1}]
     assert client.get(f"/admin/promotions/{free}/seen", headers=admin).json()["notInterested"] == 1
     assert client.get(f"/admin/promotions/{free}/seen", headers=riya).status_code == 403
 

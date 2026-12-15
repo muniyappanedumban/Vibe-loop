@@ -7,6 +7,7 @@ import { pageOn } from './roleMenu';
 import { brandSwitchOn, savedBrand, saveBrand, current, byBrand, ALL } from './brandModel';
 import { Logo } from './brand';
 import { GoogleSignIn } from './googleSignIn';
+import { QrSignIn } from './qrSignIn';
 import { CompanySignInButton } from './sso';
 import { Icon } from './icons';
 import { defaultName } from './optional';
@@ -41,7 +42,7 @@ import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stage
 import { dailyRows } from './csv';
 import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
-import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
+import { AlertLogo, CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
 import { BRAND_STOP, GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
 import { go, useRoute } from './router';
@@ -76,7 +77,8 @@ export function SignIn() {
   const name = onDevSite(useRoute(), location.hostname) ? 'for Business' : 'Ads Manager';   // the developer website says its own name
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
-  const a = useAction(); const [forgot, setForgot] = useState(false);
+  const a = useAction(); const [forgot, setForgot] = useState(false); const [qr, setQr] = useState(false);
+  const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
   const done = (r: SignInAnswer) => { const n = afterAnswer(r); if ('token' in n) setToken(n.token, n.refreshToken); else if ('step' in n) { setCode(''); setStep(n.step); } else throw new Error(n.error); };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -90,6 +92,7 @@ export function SignIn() {
   };
   const restart = () => { setStep({ kind: 'ask', method: 'code' }); setCode(''); };
   if (forgot) return <main className="auth" id="main"><ForgotPassword back={() => setForgot(false)} /></main>;
+  if (qr) return <main className="auth" id="main"><div className="auth__glow" aria-hidden /><QrSignIn done={r => { done(r); setQr(false); }} back={() => setQr(false)} /></main>;
   const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : name === 'for Business' ? 'Sign in to manage keys, messages and billing' : 'Sign in to advertise on Glow';
   return (
     <main className="auth" id="main">
@@ -113,6 +116,7 @@ export function SignIn() {
           ? <button type="button" className="btn btn--link" onClick={() => setStep({ kind: 'ask', method: step.method === 'code' ? 'password' : 'code' })}>{step.method === 'code' ? 'Use a password instead' : 'Email me a code instead'}</button>
           : <button type="button" className="btn btn--link" onClick={restart}>Start again</button>}
         {step.kind === 'ask' && step.method === 'password' && <button type="button" className="btn btn--link" onClick={() => setForgot(true)}>Forgot password?</button>}
+        {step.kind === 'ask' && name === 'for Business' && cfg.data?.features?.qrPair === true && <button type="button" className="btn btn--block" onClick={() => setQr(true)}>Sign in with a QR code</button>}
         {step.kind === 'ask' && <GoogleSignIn run={a.run} done={done} />}
         {step.kind === 'ask' && <CompanySignInButton run={a.run} done={done} />}
         <p className="muted small">New to LoopVib? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.
@@ -123,7 +127,7 @@ export function SignIn() {
 }
 
 // ================= business account =================
-const EMPTY_ADV = { businessName: '', legalName: '', email: '', phone: '', category: 'other', website: '', address: '', taxId: '', representative: '' };
+const EMPTY_ADV = { businessName: '', legalName: '', email: '', phone: '', category: '', website: '', address: '', taxId: '', representative: '' };
 export function Onboard({ done }: { done: () => void }) {
   const [f, setF] = useState(EMPTY_ADV); const a = useAction();
   const [addr, setAddr] = useState<IndianAddress>({ line: '', city: '', state: '', pin: '' });
@@ -137,12 +141,12 @@ export function Onboard({ done }: { done: () => void }) {
       <form className="card grid2" onSubmit={e => { e.preventDefault(); a.run(async () => {
         if (phone === null) throw new Error('Enter a 10-digit Indian mobile number.');
         if (taxErr) throw new Error(taxErr); if (addrErr) throw new Error(addrErr);
-        await api('/business/account', { method: 'POST', body: { ...f, phone, taxId: f.taxId.trim().toUpperCase(), address: joinAddress(addr) } }); done(); }); }}>
+        await api('/business/account', { method: 'POST', body: { ...f, category: f.category || undefined, phone, taxId: f.taxId.trim().toUpperCase(), address: joinAddress(addr) } }); done(); }); }}>
         <Field label="Business name *"><input value={f.businessName} onChange={set('businessName')} required minLength={2} maxLength={120} /></Field>
         <Field label="Legal name"><input value={f.legalName} onChange={set('legalName')} maxLength={160} /></Field>
         <Field label="Business email *"><input type="email" value={f.email} onChange={set('email')} required /></Field>
         <Field label="Mobile number" hint={phone === null ? 'A 10-digit Indian mobile number' : 'India (+91)'}><div className="row nowrap"><span className="prefix" aria-hidden="true">+91</span><input type="tel" inputMode="numeric" autoComplete="tel-national" aria-invalid={phone === null} value={f.phone} onChange={set('phone')} maxLength={16} placeholder="98765 43210" /></div></Field>
-        <Field label="Category"><select value={f.category} onChange={set('category')}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></Field>
+        <Field label="Category"><select value={f.category} onChange={set('category')}><option value="">Choose one</option>{CATEGORIES.map(c => <option key={c} value={c}>{c[0].toUpperCase() + c.slice(1)}</option>)}</select></Field>
         <Field label="Website" hint="https:// only"><input type="url" value={f.website} onChange={set('website')} pattern="https://.*" /></Field>
         <Field label="Address"><input value={addr.line} onChange={e => setAddr({ ...addr, line: e.target.value })} maxLength={200} autoComplete="street-address" /></Field>
         <Field label="City or town"><input value={addr.city} onChange={e => setAddr({ ...addr, city: e.target.value })} maxLength={60} autoComplete="address-level2" /></Field>
@@ -356,7 +360,7 @@ function BudgetCell({ c, minBudget, onSaved }: { c: Campaign; minBudget?: number
   return (<>
     <input className="budget-in" type="number" min={minBudget ? minBudget / 100 : 1} step="0.01" inputMode="decimal" value={v} disabled={busy} aria-label={`Budget for ${c.name} (₹)`} aria-invalid={err ? true : undefined} aria-describedby={err ? `${id}-err` : `${id}-hint`}
       onChange={e => { setV(e.target.value); setErr(null); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { setV(start); setErr(null); } }} />
-    {err ? <div id={`${id}-err`} className="form-err small" role="alert">{err}</div> : <div id={`${id}-hint`} className="sr">Enter saves, Escape cancels</div>}
+    {err ? <div id={`${id}-err`} className="form-err small" role="alert"><AlertLogo />{err}</div> : <div id={`${id}-hint`} className="sr">Enter saves, Escape cancels</div>}
   </>);
 }
 
@@ -417,6 +421,16 @@ function Packages() {
       <div className="row"><button className="btn btn--primary" disabled={a.busy || !postId.trim()}>Create draft</button><button type="button" className="btn btn--link" onClick={() => setPick(null)}>Cancel</button></div>
     </form>}
   </>);
+}
+
+/** Sales the business reported for this ad, beside what it cost (adsEarnings; hidden while it is OFF). */
+type Earned = { cost: number; sales: number | null; value: number | null; perRupee: number | null; state: 'none' | 'few' | 'known'; note: string };
+function EarnedStat({ id }: { id: string }) {
+  const q = useLoad(() => api<Earned>(`/business/campaigns/${id}/earnings`).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), [id]);
+  const d = q.data; if (!d?.state) return null;
+  return <><div className="stats" aria-label="Earned against cost"><Stat label="What this ad cost" value={rupees(d.cost)} />
+    <Stat label="Sales reported" value={d.state === 'known' ? rupees(d.value ?? 0) : d.state === 'few' ? 'Hidden' : 'None yet'} note={d.state === 'known' ? `${d.sales} sales${d.perRupee == null ? '' : ` · ₹${d.perRupee} for every ₹1 spent`}` : undefined} /></div>
+    <p className="muted small">{d.note}</p></>;
 }
 
 /** R90: the result for the campaign's goal, counted only from what LoopVib measures. Hidden on servers without it. */
@@ -653,7 +667,7 @@ export function CampaignDetail({ id }: { id: string }) {
         {c.status === 'archived' && <div className="notice">Archived: hidden from your campaign list, kept for reports and invoices.</div>}
         <BudgetChange c={c} done={q.reload} />
         <WhatWorked id={c.id} />
-        <GoalResult id={id} />
+        <GoalResult id={id} /><EarnedStat id={id} />
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
         <DeliveryCard id={c.id} />
@@ -904,7 +918,7 @@ export function Leads() {
             {hasStages(r.leads) && <td><span key={s0} className={`pill stage ${stagePill(s0)}`}>{STAGE_LABEL[s0]}</span>
               {owner && <label className="stage__set"><span className="sr">Change stage of lead received {when(l.at)}</span><select value={s0} disabled={st.busy} onChange={e => setStage(l, e.target.value as Stage)}>
                 {STAGES.map(x => <option key={x} value={x}>{STAGE_LABEL[x]}</option>)}</select></label>}
-              {stErr?.id === l.id && <p className="form-err small" role="alert">{stErr.text}</p>}</td>}
+              {stErr?.id === l.id && <p className="form-err small" role="alert"><AlertLogo />{stErr.text}</p>}</td>}
             <td>{Object.entries(l.fields).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}<LeadChatBtn lid={l.id} /></td></tr>; })}</tbody></table></div>
       </>) : <Empty title="No leads yet">Add a lead-form creative to a campaign to collect consented enquiries.</Empty>}</Gate>
       <OutreachLeads />

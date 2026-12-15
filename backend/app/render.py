@@ -521,11 +521,12 @@ def render_loop(stop: threading.Event, every_sec: float = 3.0):
             from . import wm_copy; wm_copy.run_pending()  # watermarked copies for free downloads
             from . import video_ops; video_ops.run_pending()  # R49 automatic edit suggestions share it too
             from . import dubbing; dubbing.run_pending()  # R49/R125 dubbing (one at a time; OFF unless autoDub)
+            from . import share_page; share_page.run_posters()  # a picture for a shared video that has none (publicSite.sharePage)
             ticks += 1
             if ticks % 10 == 0: from .ai_stop import resume_all; resume_all()
             if ticks % 1000 == 0: wm_copy.sweep(); from . import layer_export; layer_export.sweep()
             if ticks % 100 == 0:
                 db = SessionLocal()
-                try: requeue_stale(db)
+                try: requeue_stale(db); share_page.sweep(db)
                 finally: db.close()
         except Exception: log.exception("render loop failed")

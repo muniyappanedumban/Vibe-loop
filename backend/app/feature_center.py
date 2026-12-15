@@ -157,7 +157,7 @@ class Viewer:
         if mode: return x.get(mode)
         return x["glow"] if len(x) == 2 and x["glow"] == x["hush"] else None      # which section isn't known: only what holds in both
 
-USER_OFF = {"vibeId", "vibeConstellation", "vibeTrace", "vibeCapsule", "vibeEcho", "vibeArchive", "vibeFlow", "vibeStage", "vibeCapsulePlace"}      # R167 (owner 5 Dec): every innovation module can be switched off by the person, unless the admin's rule says userOff false
+USER_OFF = {"vibeId", "vibeConstellation", "vibeTrace", "vibeCapsule", "vibeEcho", "vibeArchive", "vibeFlow", "vibeStage", "vibeCapsulePlace", "moodArchive"}      # R167 (owner 5 Dec): every innovation module can be switched off by the person, unless the admin's rule says userOff false
 # Admin switch audit (vibeloop7, .coord/ADMIN_SWITCH_GAPS_vibeloop7.md): Glow switches the code reads but META had no owner for.
 # Each stays at its BASE default (setdefault: never changes a released ON, unset ones start OFF), the app keeps reading `=== true`.
 GLOW7 = ("algorithmGuide audienceGrowth audioPosts autoEdits blinkChains blinkChoose canvasPosts captionExport captionGuide competitions creatorAnalytics "
@@ -218,6 +218,8 @@ BASE["features"].setdefault("postReactionSelfie", False); META.setdefault("postR
 BASE["features"].setdefault("callVideoUpgrade", False); META.setdefault("callVideoUpgrade", ("hush", "vibeloop7", "normal", ["calls", "callsV2"]))
 # L184 (register): share a Mood into a chat, and insights on my Moods. Both OFF until approved.
 BASE["features"].setdefault("sharedMoods", False); META.setdefault("sharedMoods", ("hush", "vibeloop7", "normal", ["statuses"]))
+# Owner, 16 Dec: a person keeps their own ended Moods in their Archive (mood_archive.py). OFF, and then off for each person until they turn it on.
+BASE["features"].setdefault("moodArchive", False); META.setdefault("moodArchive", ("hush", "vibeloop7", "normal", ["vibeArchive", "statuses"]))
 BASE["features"].setdefault("moodInsights", False); META.setdefault("moodInsights", ("hush", "vibeloop7", "normal", ["statuses"]))
 # R187 / owner order (7 Dec): the modern Hush chat list (appLayoutV2 section 1). OFF: the classic list stays.
 BASE["features"].setdefault("appLayoutV2", False); META.setdefault("appLayoutV2", ("both", "vibeloop7", "normal", []))   # Hush tabs now; the Glow feed and Flicks come next on the same switch
@@ -230,6 +232,7 @@ for _mk in ("storyMap", "storyTimeline", "storyQuiz", "storyComic"): BASE["featu
 BASE["features"].setdefault("publishRules", False); META.setdefault("publishRules", ("core", "vibeloop7", "normal", []))
 MAGIC = {"magicEdit", "magicErase", "magicTextRemove", "magicTextFix", "magicSizes", "magicOwnMark", "magicFonts", "magicIcons", "magicOwnFonts", "magicPicture", "magicChange"}      # owner 13 Dec: each person may switch these off for themselves
 USER_OFF |= MAGIC
+USER_OFF |= {"liveLocation", "roundVideo", "trialVideo"}
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
 USER_OFF |= {"webDesk", "qrPairCode", "msgMarks"}   # owner 15 Dec (web, "OK all"): each person may switch off the computer layout and the 6-digit step for themselves
 
@@ -679,6 +682,8 @@ BASE["features"].setdefault("regionalCalendar", False); META.setdefault("regiona
 BASE["features"].setdefault("regionalTalkModes", False); META.setdefault("regionalTalkModes", ("core", "vibeloop2", "normal", ["saathiClaude"]))
 # R172/R183 (owner OK 12 Dec: expo-contacts): pick numbers from the phone's contacts on Find by number, only on tap. OFF.
 BASE["features"].setdefault("contactsPicker", False); META.setdefault("contactsPicker", ("core", "vibeloop2", "normal", ["contactMatch"]))
+BASE["features"].setdefault("contactsPickAll", False); META.setdefault("contactsPickAll", ("core", "vibeloop4", "normal", ["contactsPicker"]))      # owner 16 Dec: "Select all" in the contact list
+USER_OFF |= {"contactsPicker"}      # each person may put it away for themselves
 # Owner OK 12 Dec (expo-media-library): copy one's own post to the phone gallery after upload, when the person turns it on. OFF.
 BASE["features"].setdefault("autoSaveOwnPosts", False); META.setdefault("autoSaveOwnPosts", ("glow", "vibeloop2", "normal", ["mediaDownloads"]))
 # Owner 12 Dec (#35): per state. OFF = all India. place_rules.py

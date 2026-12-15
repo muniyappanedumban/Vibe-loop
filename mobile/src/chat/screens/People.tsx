@@ -1,4 +1,5 @@
 import { HoodPermsCard, HoodPick, useHoodPerms, type HoodPerms } from '../GroupPerms';
+import { MoodByHand } from '../MoodByHand';
 import { useSkyline } from '../../theme/skylineHooks';
 import { inkOn } from '../../lib/contrast';
 import { useStyles } from '../../theme/useStyles';
@@ -190,11 +191,14 @@ export function StatusCompose({ navigation }: any) {
   const [rules, setRules] = useState<MoodRules | null>(null);   // what staff allow, and this person's own usual choices
   useEffect(() => { if (online()) loadMoodRules().then(r => { setRules(r); setAud(a => (a === 'friends' && (r.mood.audience !== 'selected' || r.moodCircle) ? r.mood.audience : a)); setHours(h => h ?? (r.mood.hours && r.mood.hours < r.maxHours ? r.mood.hours : null)); }).catch(() => {}); }, []);
   const { toast, show } = useCToast(); const moMood = useMotion('hush.post_a_mood'); const [moodN, setMoodN] = useState(0);
+  const handOn = useFeature('moodByHand') && mediaOn && (rules?.photo ?? true); const [hand, setHand] = useState(false);   // CALLS_15DEC #21 (OFF): made by hand, then shared as a photo Mood
   const rec = useVoiceRecorder(f => setVoiceClip({ uri: f.uri, durationSec: Math.min(60, f.durationSec) }), m => show(m, true));  // EM-12-081 voice Mood, ≤60 s
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.People.new_mood", "New Mood")} sub={simple ? undefined : `${statusH} hours · you choose who sees it`} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}><CChip label={simple ? $t("app.chat.screens.People.words", "Words") : $t("app.chat.screens.People.text_mood", "Text Mood")} icon="edit" active={kind === 'text'} onPress={() => setKind('text')} />{!simple || more || kind === 'mood' ? <CChip label={simple ? $t("app.chat.screens.People.emoji", "Emoji") : $t("app.chat.screens.People.emoji_mood", "Emoji Mood")} icon="spark" active={kind === 'mood'} onPress={() => setKind('mood')} /> : null}{mediaOn && rules?.voice !== false ? <CChip label={simple ? $t("app.chat.screens.People.voice", "Voice") : $t("app.chat.screens.People.voice_mood", "Voice Mood")} icon="mic" active={kind === 'voice'} onPress={() => setKind('voice')} /> : null}{mediaOn && (rules?.photo !== false || rules?.video !== false) ? <CChip label={simple ? $t("app.chat.screens.People.photo_or_video", "Photo or video") : $t("app.chat.screens.People.photo_video", "Photo / Video")} icon="camera" active={kind === 'photo' || kind === 'video'} onPress={() => setKind(file?.kind === 'video' ? 'video' : 'photo')} /> : null}</View>
+      {handOn ? <CBtn small kind="ghost" icon="edit" title={$t('app.chat.MoodByHand.open', 'Make it by hand')} style={{ marginBottom: S.md, alignSelf: 'flex-start' }} onPress={() => setHand(true)} /> : null}
+      <MoodByHand open={hand} onDone={p => { setHand(false); if (!p) return; if (tray.add([{ ...p, size: p.size ?? 0, kind: 'image' } as PickedMedia])) setKind('photo'); else show($t('app.chat.MoodByHand.busy', 'Your Mood is being shared. Try again after that.'), true); }} />
       {kind === 'voice' ? (<View style={[s.preview, { backgroundColor: CC.teal, gap: 10 }]}>
         {voiceClip ? <><VoicePlayer uri={voiceClip.uri} me durationSec={voiceClip.durationSec} /><CBtn small kind="ghost" title={$t("app.chat.screens.People.record_again", "Record again")} onPress={() => setVoiceClip(null)} /></>
           : <CBtn title={rec.on ? 'Stop (max 60 s)' : 'Hold the mic: tap to record'} icon="mic" onPress={() => (rec.on ? rec.stop(true) : rec.start())} />}

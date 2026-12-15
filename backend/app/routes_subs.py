@@ -21,6 +21,8 @@ from .perms import perm
 router = APIRouter()
 from . import plan_extras as _PX  # noqa: E402  #175 plan module/type, team seats, admin-enabled trials
 router.include_router(_PX.router)
+from . import plan_now as _PN  # noqa: E402  part-month price, planChangeNow (OFF)
+router.include_router(_PN.router)
 log = logging.getLogger("vibeloop.subs")
 FIN = perm("finance")
 DAY = 86_400_000
@@ -152,6 +154,7 @@ def subs_loop(stop: threading.Event, every_sec: int | None = None):
         db = SessionLocal()
         try:
             advance_all(db)
+            from .plan_pause import end_due; end_due(db)
             from .notice_words import remind
             if remind(db): db.commit()
         except Exception: log.exception("subscription advance failed"); db.rollback()
@@ -357,7 +360,7 @@ def run_all(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     return r
 
 @router.get("/admin/subscriptions")
-def admin_list(status: Literal["active", "past_due", "expired", "cancelled"] | None = None, planId: str | None = None,
+def admin_list(status: Literal["active", "past_due", "paused", "expired", "cancelled"] | None = None, planId: str | None = None,
                limit: int = Query(100, ge=1, le=500), offset: int = Query(0, ge=0), a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     q = select(M.Subscription).order_by(M.Subscription.at.desc()).offset(offset).limit(limit)
     if status: q = q.where(M.Subscription.status == status)

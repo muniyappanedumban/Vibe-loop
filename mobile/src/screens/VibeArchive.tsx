@@ -14,7 +14,7 @@ import { vibeArchiveOn } from '../lib/vibeModules';
 type Arch = { collections: { id: string; name: string; count: number }[]; saved: string[]; archived: string[]; archivedItems?: { id: string; text: string; at: number }[] };
 
 export function VibeArchive({ navigation }: any) {
-  const on = useConfig(s => vibeArchiveOn(s.cfg.features)); const stackOn = useSectionOn('SaveStack');
+  const on = useConfig(s => vibeArchiveOn(s.cfg.features)); const stackOn = useSectionOn('SaveStack'); const moods = useSectionOn('OldMoods');
   const [d, setD] = useState<Arch | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => { if (!online()) return; setErr(null); call<Arch>('GET', '/me/vibe-archive').then(setD).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(() => { if (on) load(); }, [on]);
@@ -25,6 +25,7 @@ export function VibeArchive({ navigation }: any) {
       <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.VibeArchive.collections", "Collections")}</Text>
       {d.collections.map(c => <Row key={c.id} icon="library" title={c.name} sub={String(c.count)} onPress={stackOn ? () => navigation.navigate('SaveStack') : undefined} />)}
       <Row icon="library" title={$t("app.screens.VibeArchive.saved", "Saved Drops")} sub={String(d.saved.length)} onPress={stackOn ? () => navigation.navigate('SaveStack') : undefined} />
+      {moods ? <Row icon="lock" title={$t("app.chat.screens.OldMoods.title", "Old Moods")} sub={$t("app.chat.screens.OldMoods.sub", "Only you can see these")} onPress={() => navigation.navigate('OldMoods')} /> : null}
       <Text style={[T.tiny, { marginTop: S.md }]}>{$t("app.screens.VibeArchive.archived", "Archived Drops")}</Text>
       {!(d.archivedItems ?? d.archived).length ? <Text style={T.small}>{$t("app.screens.VibeArchive.none_archived", "No archived Drops yet. Archive one from its menu and it waits here.")}</Text> : null}
       {(d.archivedItems ?? d.archived.map(id => ({ id, text: '', at: 0 }))).map(x => <Row key={x.id} icon="library" title={x.text || $t("app.screens.VibeArchive.untitled", "Drop without words")} sub={x.at ? ago(x.at) : undefined} onPress={() => navigation.navigate('PostDetail', { id: x.id })} />)}

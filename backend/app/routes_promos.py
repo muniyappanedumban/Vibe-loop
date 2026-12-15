@@ -20,6 +20,8 @@ from . import promo_settings as _PS, announce_rules as _AR  # noqa: E402  Promot
 router.include_router(_PS.router); router.include_router(_AR.router)
 from . import promotions as _PROMO  # noqa: E402  unified promotion (slot, in-app, events, review states)
 from . import promo_plus as _PPL  # noqa: E402  owner 15 Dec: publish-own (mounted before /{pid}/{action})
+from . import promo_report as _PRP  # noqa: E402  goal, words, templates, summary, file
+router.include_router(_PRP.router)
 router.include_router(_PPL.router)
 router.include_router(_PROMO.router)
 from .perms import perm

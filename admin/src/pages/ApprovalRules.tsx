@@ -22,6 +22,7 @@ export function ApprovalRules() {
   const bad = Object.values(f).some(v => v.trim() === '' || !(Number(v) >= 0));
   return <Card title="What needs a second person">{said}<Got r={r}>{d => <>
     {row('enabled', 'Approvals', 'Off: only what always needs a second person waits, such as price changes.', d, () => main(!d.enabled))}
+    {row('everyMoneyMove', 'Every refund and balance change', 'Refunds, corrections, points and competition rewards given by hand, whatever the amount. Works while approvals are off.', d, () => put({ everyMoneyMove: !d.everyMoneyMove }))}
     {d.enabled ? <>{TICKS.map(([k, t, n]) => row(k, t, n, d, () => put({ [k]: !d[k] })))}
       <p className="note">Always, while approvals are on: free extra days on a plan, weaker earning, payout or fraud checks, and closing a payment dispute without the bank’s decision.</p>
       <table className="stack"><tbody>{SUMS.map(([k, l]) => <tr key={k}><td><label htmlFor={`ap-${k}`}>{l} (₹)</label></td><td className="r"><input id={`ap-${k}`} type="number" min={0} step="any" style={{ width: 130 }} disabled={!can} value={f[k] ?? String(Number(d[k]) / 100)} onChange={e => setF({ ...f, [k]: e.target.value })} /></td></tr>)}

@@ -96,7 +96,8 @@ def thread(cid: str, mid: str, after: int | None = None, afterId: str | None = Q
     """The first message and its replies, oldest first. Page on with after/afterId from "next"."""
     if not _on(db, u, "groupThreads"): raise HTTPException(403, "Threads are turned off")
     c = _group(db, cid, u); root = db.get(M.ChatMsg, mid)
-    if not root or root.conv_id != c.id: raise HTTPException(404, "Message not found")
+    from .chat_story_extras import since
+    if not root or root.conv_id != c.id or root.at < since(db, c, u.id): raise HTTPException(404, "Message not found")
     from .routes_chat import msg_json
     out = _page(db, c, u, select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.thread_root == mid), after, afterId, limit)
     return {"root": {**msg_json(db, root, u), "replies": reply_counts(db, c.id, [mid]).get(mid, 0)}, **out}
@@ -133,4 +134,4 @@ def topic_messages(cid: str, tid: str, before: int | None = None, beforeId: str 
     c = _group(db, cid, u)
     if tid not in {t["id"] for t in _topics(c)}: raise HTTPException(404, "No such topic in this group")
     """The newest messages of the topic, oldest first; page back with before/beforeId from "older"."""
-    return _page(db, c, u, select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.topic == tid), None, None, limit, before, beforeId if before is not None else "")
+    return _page(db, c, u, select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.topic == tid, M.ChatMsg.at >= __import__("app.chat_story_extras", fromlist=["x"]).since(db, c, u.id)), None, None, limit, before, beforeId if before is not None else "")

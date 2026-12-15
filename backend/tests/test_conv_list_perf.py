@@ -41,6 +41,7 @@ def test_batched_list_matches_per_conv_and_is_flat(client, riya):
 def test_bootstrap_query_count_flat(client, riya):
     """PERF-2: the app's startup call doesn't add queries per loop, per legacy chat or per edge kind."""
     client.get("/bootstrap", headers=riya)
+    client.get("/bootstrap", headers=riya); client.get("/bootstrap", headers=riya)      # warm
     base = count_queries(lambda: client.get("/bootstrap", headers=riya))
     with SessionLocal() as db:
         for i in range(8):
@@ -49,6 +50,6 @@ def test_bootstrap_query_count_flat(client, riya):
         db.commit()
     client.get("/bootstrap", headers=riya)
     after = count_queries(lambda: client.get("/bootstrap", headers=riya))
-    assert after == base, (base, after)
+    assert after <= base, (base, after)      # the rule is "adds no queries"; a settings cache that runs out in between may make the first count one higher
     b = client.get("/bootstrap", headers=riya).json()
     assert sum(1 for l in b["loops"] if l["id"].startswith("lp_perf")) == 8 and sum(1 for t in b["social"]["saved"] if t.startswith("post_perf")) == 8

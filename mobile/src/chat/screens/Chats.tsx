@@ -1,4 +1,6 @@
+import { MovingAsk, PaperScan, PlayOnceRow } from '../PaperAndMore';
 import { allMembers, memberTotal, memberWords, useGroupNames } from '../groupMembers';
+import { DragShare } from '../DragShare';
 import { asFileName, saveText } from '../../lib/savePng';
 import { placeNow } from '../../lib/placeNow';
 import { useSectionsOpen } from '../../lib/sectionsOpenStore';
@@ -12,11 +14,11 @@ import { useChatModules } from '../../screens/LoopChat';
 import { useStyles } from '../../theme/useStyles';
 import { speakUp } from '../../lib/speakUp';
 import { inkOn } from '../../lib/contrast';
-import { t as $t } from '../../lib/config';
+import { t as $t, useSwitch } from '../../lib/config';
+import { clockTime } from '../../lib/locale';
 import { useDesk, DeskChats } from '../WebDesk';
 import { StatusMark } from '../StatusMark';
 import { markStyle } from '../../lib/statusMarks';
-import { linkKey } from '../../lib/linkKey';
 import { canNote } from '../../lib/plans';
 import { same, scope } from '../../lib/accountScope';
 import { AddToPlans, EventPick } from '../EventShare';
@@ -59,7 +61,7 @@ import { FadeInUp, Fx, useMotion, reduceMotion } from '../../lib/motion';
 import { Ev, Leaving, useLeave } from '../../lib/motionEvent';
 import { lexText } from '../../lib/lexicon';
 import { View, Text, Pressable, ScrollView, Image, TextInput, StyleSheet, Platform, KeyboardAvoidingView, Keyboard, ActivityIndicator, RefreshControl, LayoutAnimation } from 'react-native';
-import { chatWords, deviceWords, hasLock } from '../../lib/encryptionWords';
+import { chatWords, hasLock } from '../../lib/encryptionWords';
 import { useMyKey } from '../useMyKey';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSkyline } from '../../theme/skylineHooks';
@@ -122,10 +124,11 @@ import * as Location from 'expo-location';
 import { Share } from 'react-native';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, faceR, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Conv, Msg, Status } from '../useChat';
-import { BackupNudge } from './ChatBackup';
+import { BackupNudge } from './ChatBackup'; import { OldChatRows } from './OldChats';
 import { AvatarStickers, GoToDate } from '../ChatExtras';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../../components/MojiKeyboard';
 import { GifPicker } from '../GifPicker';
+import { PhotoStickers, PollPic, PollPics } from '../../screens/SocialMore'; import { isPhotoSticker, picsFor } from '../../lib/socialMore';
 import { useFeature, useT, useShownLang } from '../../lib/config';
 import { composeChips } from '../composeChips';
 import { switchModule } from '../../components/ModuleSwitch';
@@ -146,16 +149,17 @@ import { useShown, useVault, useVaultForCounts, useVaultIds, vaultNow } from '..
 import { quietKeyboard } from '../../lib/quietKeyboard';
 import { shownChat } from '../../lib/vaultRules';
 import { hushUnreadChats } from '../../lib/counts';
-import { pickMany, type PickedMedia } from '../../lib/media';
+import { uploadPicked, pickMany, type PickedMedia } from '../../lib/media';
 import { opening } from '../../lib/ownWindow';
 import { MarkupSheet, type PickedPhoto } from '../MarkupSheet';
 import { VideoTrimSheet } from '../VideoTrimSheet';
 import { multiMax, MULTI_DEFAULT_MAX } from '../../lib/multiSend';
-import { ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
+import { ChatMediaBubble, RoundVideo, isMediaAtt, mediaKind, useMediaViewer } from '../media';
 import { SealedBubble } from '../SealedBubble';
 import { TeamInboxBar } from './BizInbox';
 import { BizBar } from './BizShopKeep'; import { ScamWarn } from '../../components/ScamShield';
 import { OrderCard, UpiAsk, UpiCard } from '../MoneyCards';
+import { LiveAsk, LiveCard, useLiveHere } from '../LiveLocation';
 import { rupeesOf } from '../../lib/bizShopRules';
 import { BizCard } from '../BizCard';
 import { BizApiBar } from '../BizApiBar';
@@ -255,6 +259,7 @@ export function ChatListClassic({ navigation }: any) {
         {archived.length || showArch ? <CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: S.sm, padding: S.md, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Ev motionKey="hush.archive" kind="pop" trigger={archived.length} style={{ flex: 1 }}><Text style={ct.h3}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></Ev></CCard> : null}
         <CatchUpRow navigation={navigation} />
         <Mo motionKey="hush.r72_hush_chats_unread_filter_swap" trigger={f} style={skyList ? [look?.list, skyList] : look?.list}>{list.slice(0, drawn).map((c, i) => <Rise motionKey="hush.chats_list" key={c.id} index={i} style={look?.cell}><ConvRow c={c} first={i === 0} marked={prefs.unread.includes(c.id)} picked={pk ? pk.includes(c.id) : undefined} onPick={() => setPicked(p => toggle(stillThere(p, list.map(x => x.id)), c.id))} onLong={() => setMenu(c)} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} />{i === 2 && !look?.cell && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}</Rise>)}</Mo>
+        {f === 'all' && !showArch ? <OldChatRows navigation={navigation} /> : null}
         {look?.cell && list.length > 2 && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}
         {!st.ready && !st.error ? <ListSkeleton rows={5} label={$t("app.chat.screens.Chats.loading_chats", "Loading chats")} /> : null}
         {!list.length && st.ready && !(st.error && !st.convs.length) ? <CCard style={{ alignItems: 'center', gap: 6 }}><BubbleMoji id={120} size={56} /><Text style={ct.h3}>{f === 'requests' ? 'No message requests' : 'No chats here yet'}</Text><Text style={ct.small}>{$t("app.chat.screens.Chats.find_friends_by_their_exact_id", "Find friends by their exact @ID.")}</Text></CCard> : null}
@@ -340,7 +345,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     tick(); const t = setInterval(tick, 15000); return () => { alive = false; clearInterval(t); }; }, [id]);
   const recentR = useRecentReactions(r => r.recent); const tipFor = msgs.find(m => m.from !== 'me' && !m.deleted && scamTip(m.plain ?? m.text))?.id; const [expSec, setExpSec] = useState(0); const [urgentNext, setUrgentNext] = useState(false); const [silentNext, setSilentNext] = useState(false); const silentOn = useConfig(x => { const f = x.cfg.features as any; const sec = ((st.convs.find(v => v.id === id) as any)?.module ?? 'hush') === 'hush' ? 'hush' : 'glow'; return f.silentMessages === true && f[`${sec}.silentMessages`] === true; });
   const myNewest = [...(st.msgs[id] ?? [])].reverse().find(m => m.from === 'me')?.id; useEffect(() => { setSilentNext(false); }, [myNewest]); /* a new message of mine (photo, voice, poll…) spends the silent choice; history loads don't */ /* audit-A H8 (OFF) */ const [txt, setTxt] = useState(''); const [reporting, setReporting] = useState<Msg | null>(null); const [remindFor, setRemindFor] = useState<Msg | null>(null); const remindOn = useConfig(x => (x.cfg as any).addons?.hush?.remindThem) !== false; const [reply, setReply] = useState<Msg | null>(null); const [sel, setSel] = useState<Msg | null>(null); const [editing, setEditing] = useState<Msg | null>(null);
-  const [attach, setAttach] = useState(false); const typing = useTypingLook(), stickersOn = useStickersOn(), mojiFavsOn = useMojiFavsOn(); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
+  const [attach, setAttach] = useState(false); const typing = useTypingLook(), stickersOn = useStickersOn(), mojiFavsOn = useMojiFavsOn(); const [pickContact, setPickContact] = useState(false); const [pollQ, setPollQ] = useState(''); const [pollO, setPollO] = useState('Yes,No'); const [pollPics, setPollPics] = useState<Record<string, string>>({}); const pollPicsOn = useConfig(x => (x.cfg.features as any).chatPollPics === true); const [mode, setMode] = useState<'text' | 'viewonce' | 'later' | 'poll'>('text'); const [peek, setPeek] = useState<'once' | 'three' | 'hour'>('once');
   const [unlocked, setUnlocked] = useState(false); const [lib, setLib] = useState<Msg | null>(null); const [showQuick, setShowQuick] = useState(false); const prefs = useChatPrefs(); const [tr, setTr] = useState<{ text: string; out: string | null } | null>(null);
   const tanglishOn = useConfig(x => x.cfg.features.tanglishTyping === true);   // O7 (OFF): Roman → தமிழ் suggestion, on the phone only
   const indicOn = useConfig(x => (x.cfg.features as any).indicTyping === true); const typingScript = useChatPrefs(x => x.typingScript) as Script | null | undefined; const picked = indicOn && !!typingScript && SCRIPTS.includes(typingScript);   // an old or broken value counts as none   // R162 (OFF): the script the person picked in Hush settings
@@ -375,6 +380,10 @@ function ChatRoomScreen({ navigation, route }: any) {
   const [markup, setMarkup] = useState<{ p: PickedPhoto; done: (p: PickedPhoto | null) => void } | null>(null);
   const trimOn = useConfig(x => (x.cfg.features as any)?.chatVideoTrim === true);   // CALLS_15DEC #13 trim a video before sending (OFF)
   const [trim, setTrim] = useState<{ v: PickedMedia; done: (v: PickedMedia | null) => void } | null>(null);
+  // Owner 16 Dec, yes to the features page (all OFF): voice that plays once, a private answer to a group message, a scanned paper, a photo that moves
+  const voiceOnceOn = useSwitch('voiceOnce'), privOn = useSwitch('replyPrivately'), paperOn = useSwitch('paperScan'); const [playOnce, setPlayOnce] = useState(false); const playOnceRef = useRef(false); playOnceRef.current = playOnce; const [scanOpen, setScanOpen] = useState(false);
+  const [priv, setPriv] = useState<{ id: string; group: string; text: string } | null>(route?.params?.privately ?? null);
+  const [moving, setMoving] = useState<{ f: PickedMedia; done: (x: PickedMedia | null) => void } | null>(null); const askMoving = (f: PickedMedia) => new Promise<PickedMedia | null>(res => setMoving({ f, done: x => { setMoving(null); res(x); } }));
   const askTrim = (v: PickedMedia) => new Promise<PickedMedia | null>(res => setTrim({ v, done: x => { setTrim(null); res(x); } }));
   const askMarkup = (p: PickedPhoto) => new Promise<PickedPhoto | null>(res => setMarkup({ p, done: x => { setMarkup(null); res(x); } }));
   const gamesOnNow = useConfig(x => gamesOn(x.cfg.features));   // R44 #8 (OFF)
@@ -382,7 +391,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const gifOn = useFlag('gifLibrary'); const [gifOpen, setGifOpen] = useState(false);
   const sealedRef = useRef(false);   // an encrypted chat: its voice notes are cleaned on the phone or not at all
   const voiceOk = useRef(false); const voiceEnds = useRef<any>(null); const voiceTold = useRef(false);   // in an encrypted chat the question comes before recording, so a No never costs a recording
-  const voice = useVoiceRecorder(f => run(async () => { const uri = await cleanNote(f.uri, !!sealedRef.current); return chat.send(id, { text: `Voice note · ${f.durationSec}s`, kind: 'voice', durationSec: Math.max(1, f.durationSec) }, { uri, name: `voice-${Date.now()}.m4a`, mime: 'audio/m4a', size: 0 }, voiceTold.current).then(() => show('Voice note sent')); }), m => show(m, true));
+  const voice = useVoiceRecorder(f => run(async () => { const uri = await cleanNote(f.uri, !!sealedRef.current); return chat.send(id, { text: `Voice note · ${f.durationSec}s`, kind: 'voice', durationSec: Math.max(1, f.durationSec), ...(playOnceRef.current && voiceOnceOn && !sealedRef.current ? { viewOnce: true } : {}) }, { uri, name: `voice-${Date.now()}.m4a`, mime: 'audio/m4a', size: 0 }, voiceTold.current).then(() => { setPlayOnce(false); show('Voice note sent'); }); }), m => show(m, true));
   useEffect(() => { if (!voice.on) { setHands(false); setRecSec(0); return; } const t = setInterval(() => setRecSec(n => n + 1), 1000); return () => clearInterval(t); }, [voice.on]);
   useEffect(() => { setSelMore(false); }, [sel?.id]);
   const [no, setNo] = useState<string | null>(null);      // why a chat that isn't on this phone yet can't be shown
@@ -439,7 +448,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   const viewOnceOn = useFeature('viewOnce');   // OFF: no View once chip, and the server refuses it
   useEffect(() => { if ((!viewOnceOn || c?.noViewOnce) && mode === 'viewonce') setMode('text'); }, [viewOnceOn, mode, c?.noViewOnce]);   // turned off while it was picked: back to a plain send
   useEffect(() => { if (!laterOn && mode === 'later') setMode('text'); }, [laterOn, mode]);   // turned off while it was picked: back to a plain send (bg vibeloop8)
-  const upiOn = useConfig(x => (x.cfg.features as any).chatUpi === true); const [upiAsk, setUpiAsk] = useState(false);
+  const upiOn = useConfig(x => (x.cfg.features as any).chatUpi === true); const [upiAsk, setUpiAsk] = useState(false); const [liveAsk, setLiveAsk] = useState(false); const liveHere = useLiveHere(!!c?.group); const roundOn = useConfig(x => (x.cfg.features as any).roundVideo === true) && Platform.OS !== 'web', roundMax = useLimit('roundVideoMaxSec', 60);
   const sealedOn = useConfig(x => x.cfg.features.sealed === true); const sealedGroupsOn = useConfig(x => (x.cfg.features as any).sealedGroups === true);
   const appOnly = useConfig(x => (x.cfg.features as any).webSealOpenApp === true); const webKeys = useWebKeys(appOnly);
   const v3 = !!(sealedOn && c?.e2ee && (!c?.group || sealedGroupsOn) && sealedSupported());
@@ -491,11 +500,12 @@ function ChatRoomScreen({ navigation, route }: any) {
   const sendOnce = async () => {
     if (slashOn && txt.trim().startsWith('/')) { const r = runSlash(txt, 'I'); if (!r) throw new Error('Unknown or incomplete command'); if (r.kind === 'poll') { await chat.send(id, { text: r.q, kind: 'poll', poll: { q: r.q, options: r.options } }); if (sealed) show('Poll sent · polls are not end-to-end encrypted'); } else await sendText(r.text, { sendAt: r.sendAt }); setTxt(''); return; }
     if (editing) { await chat.edit(id, editing.id, txt); setEditing(null); setTxt(''); return; }
-    if (mode === 'poll') { const opts = pollO.split(',').map(x => x.trim()).filter(Boolean); if (!pollQ.trim() || opts.length < 2) throw new Error('A poll needs a question and 2+ options'); await chat.send(id, { text: pollQ, kind: 'poll', poll: { q: pollQ, options: opts } }); setPollQ(''); setMode('text'); return; }
+    if (mode === 'poll') { const opts = pollO.split(',').map(x => x.trim()).filter(Boolean); if (!pollQ.trim() || opts.length < 2) throw new Error('A poll needs a question and 2+ options'); await chat.send(id, { text: pollQ, kind: 'poll', poll: { q: pollQ, options: opts, ...(pollPicsOn && picsFor(opts, pollPics) ? { pics: picsFor(opts, pollPics) } : {}) } }); setPollPics({}); setPollQ(''); setMode('text'); return; }
     if (!txt.trim()) return;
     if (mode === 'viewonce' && once === 'hidden') { setMode('text'); throw new Error($t('app.chat.screens.Chats.once_not_here', 'View-once isn’t available in this encrypted chat yet. Your text is still here: send it as a normal message.')); }
     if (mode === 'viewonce' && once === 'sealed') await sendText(txt.trim(), { replyTo: reply?.id, viewOnce: true });
     else if (mode === 'viewonce') await chat.send(id, { text: txt.trim(), replyTo: reply?.id, viewOnce: true, ...(peek === 'three' ? { viewLimit: 3 } : peek === 'hour' ? { viewForSec: 3600 } : {}) } as any);
+    else if (priv && privOn) { const mine = txt.trim(); if (sealed) await sendText(`${$t('app.chat.screens.Chats.from_group', 'From {group}').replace('{group}', priv.group)}: “${priv.text.slice(0, 200)}”\n${mine}`); else await chat.send(id, { text: mine, privateReplyTo: priv.id } as any); setPriv(null); }   // encrypted: their words go inside the message, our server is not told
     else await sendText(txt.trim(), { replyTo: reply?.id, sendAt: mode === 'later' ? Date.now() + 3600_000 : undefined });
     setTxt(''); setReply(null); if (mode !== 'text') { show(mode === 'later' ? 'Scheduled for 1 hour from now' : 'Sent as view-once'); setMode('text'); }
   };
@@ -506,6 +516,13 @@ function ChatRoomScreen({ navigation, route }: any) {
     if (!(await okToUploadNow(list[0].size ?? 0, 'hush'))) return;
     await chat.send(id, { text: '', kind: 'file', replyTo: to, selfie: true }, { uri: list[0].uri, name: list[0].name, mime: list[0].mime, size: list[0].size }, true);
     show(netOn ? $t("app.chat.screens.Chats.selfie_sending", "Selfie sending") : $t("app.chat.screens.Chats.selfie_offline", "Saved offline. It sends when you reconnect"));
+  });
+  /** Round video message (roundVideo, OFF): the front camera, then straight to the chat. */
+  const sendRound = () => run(async () => {
+    const list = await pickMany('camera', { allow: 'videos', max: 1, front: true, maxVideoSec: roundMax }); if (!list.length) return;
+    await mayGoPlain(c, 'photo');
+    if (!(await okToUploadNow(list[0].size ?? 0, 'hush'))) return;
+    await chat.send(id, { text: '', kind: 'file', replyTo: reply?.id, round: true }, { uri: list[0].uri, name: list[0].name, mime: list[0].mime, size: list[0].size }, true); setReply(null);
   });
   const ext = !simple || selMore;      // the hold menu: everything, or the everyday choices and a "More" button
   const canVoice = !txt.trim() && mode !== 'poll' && voiceOn && Platform.OS !== 'web';
@@ -530,6 +547,8 @@ function ChatRoomScreen({ navigation, route }: any) {
       setTxt(''); setReply(null); return;
     }
     await mayGoPlain(c, 'photo');   // one question for the whole pick
+    if (list.length === 1 && list[0].film) { const m = await askMoving(list[0]); if (!m) return;
+      if (m.moving) { if (!(await okToUploadNow(m.size ?? 0, 'hush'))) return; show($t('app.chat.screens.Chats.moving_up', 'Sending the moving photo…')); const up = await uploadPicked(m); await chat.send(id, { text: txt.trim(), kind: 'file', replyTo: reply?.id, ...(expSec ? { expireAfterSec: expSec } : {}), attachment: { url: up.url, name: m.name, mime: m.mime } } as any, undefined, true); setTxt(''); setReply(null); return; } }
     if (!(await okToUploadNow(list.reduce((n, f) => n + (f.size ?? 0), 0), 'hush'))) return;   // big, and on mobile data
     if (many && list.length > 1) { await sendMany(list); return; }
     for (let i = 0; i < list.length; i++) { const f = list[i]; await chat.send(id, { text: i === 0 ? txt.trim() : '', kind: 'file', replyTo: i === 0 ? reply?.id : undefined, ...(expSec ? { expireAfterSec: expSec } : {}), ...((f as any).coverUrl ? { attachmentPoster: (f as any).coverUrl } : {}) }, { uri: f.uri, name: f.name, mime: f.mime, size: f.size }, true); }
@@ -555,6 +574,8 @@ function ChatRoomScreen({ navigation, route }: any) {
     // Android draws edge-to-edge, so the window no longer shrinks for the keyboard: the composer is pushed up by padding instead.
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: roomGlass ? roomGlass.c.bg : CC.bg }}>
       <VideoTrimSheet video={trim?.v ?? null} onDone={v => trim?.done(v)} />
+      <MovingAsk file={moving?.f ?? null} onDone={f => moving?.done(f)} />
+      {paperOn ? <PaperScan open={scanOpen} onClose={() => setScanOpen(false)} onSend={f => chat.send(id, { text: '', kind: 'file', replyTo: reply?.id, ...(expSec ? { expireAfterSec: expSec } : {}), attachment: f } as any).then(() => setReply(null))} /> : null}
       <MarkupSheet draw={markupOn} magic={magicOn} photo={markup?.p ?? null} onDone={p => markup?.done(p)} />
       {roomGlass && !c.wallpaper && !c.wallpaperUrl ? <SkyGlassGround glass={roomGlass.glass!} base={roomGlass.c.bg} /> : null}{/* R190 Skyline glass: the glows behind the room, unless the chat has its own wallpaper */}
       <View style={{ paddingTop: insTop, paddingHorizontal: 18, backgroundColor: roomGlass ? 'transparent' : CC.bg }}>
@@ -599,9 +620,9 @@ function ChatRoomScreen({ navigation, route }: any) {
           onTap={heartOn && !toApp ? (one?: () => void) => taps(m.id, one, () => { if (heartable(m)) { buzz(); run(() => chat.msgAction(id, m.id, 'react', { moji: HEART_MOJI })); } }) : undefined}
           onMedia={() => m.attachment?.url && viewer.open({ uri: m.attachment.url, kind: mediaKind(m.attachment), caption: m.text || undefined })}
           onSealedOpen={(uri: string, kind: 'image' | 'video') => viewer.open({ uri, kind, caption: m.plain || undefined })}
-          onSnap={() => run(async () => { const r = await chat.openSnap(id, m.id); navigation.navigate('SnapView', { url: r.mediaUrl, kind: r.message?.attachment?.kind ?? m.attachment?.kind, msgId: m.id, convId: id, showSec: r.showSec, replaysLeft: r.replaysLeft, look: r.look }); })}
+          onSnap={() => run(async () => { const r = await chat.openSnap(id, m.id); navigation.navigate('SnapView', { url: r.mediaUrl, kind: (m.ref as any)?.type === 'voiceOnce' ? 'audio' : r.message?.attachment?.kind ?? m.attachment?.kind, sec: m.durationSec ?? m.attachment?.durationSec, msgId: m.id, convId: id, showSec: r.showSec, replaysLeft: r.replaysLeft, look: r.look }); })}
           onRef={() => m.ref && (m.ref.type === 'mood' || pageSideOpen('glow')) && (m.ref.type === 'mood' ? (m.ref.gone ? undefined : navigation.navigate('StatusView', { id: m.ref.id })) : switchModule(navigation, 'social', m.ref.type === 'learn' ? { screen: (m.ref as any).gone ? 'LearnRouteHome' : 'LearnRouteDetail', params: { id: m.ref.id } } : m.ref.type === 'profile' ? { screen: 'CreatorProfile', params: { id: m.ref.id } } : m.ref.type === 'loop' ? { screen: 'LoopDetail', params: { id: m.ref.id } } : m.ref.type === 'lifereel' ? { screen: 'LifeReel', params: { id: m.ref.id } } : { screen: 'Main' }))}
-          onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} /></Mo>} /></Mo></SwipeToReply></RowPlace>{chainOn && m.ref?.type === 'photoChain' ? <ChainBar convId={id} msgId={m.id} me={m.from === 'me'} onReply={() => { setReply(m); sendMedia('gallery', 'images'); }} onOpen={(uri: string) => viewer.open({ uri, kind: 'image' })} /> : null}{m.deleted ? null : (m.ref as any)?.upiRequest ? <UpiCard rid={(m.ref as any).upiRequest.id} me={m.from === 'me'} show={show} /> : (m.ref as any)?.order && lastOrder[(m.ref as any).order.id] === m.id ? <OrderCard key={m.id} oid={(m.ref as any).order.id} me={m.from === 'me'} show={show} /> : null}</React.Fragment>)}
+          onId={(h: string) => chat.lookup(h).then(u => chat.newConv([u.id])).then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => show(e.message, true))} /></Mo>} /></Mo></SwipeToReply></RowPlace>{chainOn && m.ref?.type === 'photoChain' ? <ChainBar convId={id} msgId={m.id} me={m.from === 'me'} onReply={() => { setReply(m); sendMedia('gallery', 'images'); }} onOpen={(uri: string) => viewer.open({ uri, kind: 'image' })} /> : null}{m.deleted ? null : (m.ref as any)?.liveLocation ? <LiveCard sid={(m.ref as any).liveLocation.id} until={(m.ref as any).liveLocation.until} me={m.from === 'me'} show={show} /> : (m.ref as any)?.upiRequest ? <UpiCard rid={(m.ref as any).upiRequest.id} me={m.from === 'me'} show={show} /> : (m.ref as any)?.order && lastOrder[(m.ref as any).order.id] === m.id ? <OrderCard key={m.id} oid={(m.ref as any).order.id} me={m.from === 'me'} show={show} /> : null}</React.Fragment>)}
         {devLines.map((l, k) => <Text key={`dl${k}`} accessibilityRole="alert" style={[ct.small, { textAlign: 'center', color: CC.coral, marginVertical: S.xs }]}>{l}</Text>)}
         {!msgs.length ? <Text style={[ct.small, { textAlign: 'center', marginTop: 30 }]}>{$t("app.chat.screens.Chats.no_messages_yet_say_hi", "No messages yet — say hi.")}</Text> : null}
       </ScrollView>
@@ -618,6 +639,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {ext && sel.reactions?.length ? <CChip icon="heart" label={`Reactions (${sel.reactions.length})`} onPress={() => { const who = sel.reactions.map(r => r.by === 'me' ? 'You' : r.by === 'someone' ? 'Someone' : c.members.find(mm => mm.id === r.by)?.name ?? 'Someone'); show(who.join(', ')); setSel(null); }} /> : null}{/* CAT10K M020 reaction summary (respects private reactions) */}
             <CChip icon="reply" label={$t("app.chat.screens.Chats.reply", "Reply")} onPress={() => { setReply(sel); setSel(null); }} />
             {ext && selfieOn && !sealMedia && !sel.pending ? <CChip icon="camera" label={$t("app.chat.screens.Chats.react_selfie", "Selfie")} onPress={() => { const to = sel.id; setSel(null); sendSelfie(to); }} /> : null}
+            {privOn && c.group && sel.from !== 'me' && !sel.deleted && !sel.pending && !sel.enc && !['system', 'snap', 'viewonce'].includes(sel.kind) ? <CChip icon="lock" label={$t("app.chat.screens.Chats.reply_privately", "Reply privately")} onPress={() => { const m = sel; setSel(null); run(async () => { const d = await chat.newConv([m.from]); navigation.push('ChatRoom', { id: d.id, privately: { id: m.id, group: c.title, text: m.text } }); }); }} /> : null}
             {ext && threadsOn && c.group ? <CChip icon="reply" label={$t("app.chat.screens.Chats.reply_in_thread", "Reply in thread")} onPress={() => { navigation.navigate('GroupThread', { convId: id, rootId: (sel as any).threadRoot || sel.id, title: c.title }); setSel(null); }} /> : null}
             {ext ? <CChip icon="star" label={sel.starred ? 'Unstar' : 'Star'} onPress={() => { run(() => chat.msgAction(id, sel.id, 'star')); setSel(null); }} /> : null}
             {ext ? <CChip icon="pin" label={sel.pinned ? 'Unpin' : 'Pin'} onPress={() => { run(() => chat.msgAction(id, sel.id, 'pin')); setSel(null); }} /> : null}
@@ -681,14 +703,17 @@ function ChatRoomScreen({ navigation, route }: any) {
       <View onLayout={e => setCompH(Math.round(e.nativeEvent.layout.height))} style={[s.composerWrap, c.canPost === false && { display: 'none' }, roomGlass && { backgroundColor: 'transparent' }, typing && { borderTopWidth: 3, borderTopColor: typing.bar }, { paddingBottom: kbOpen ? 8 : Math.max(ins.bottom, 10) + 4 }]}>
         {reply || editing ? <Mo motionKey="hush.r72_hush_messages_reply_preview_dismiss" now trigger={reply?.id ?? editing?.id}><View style={s.replyBar}><Ev motionKey="hush.edit_message" kind="pop" when={!!editing}><Ev motionKey="hush.quoted_reply" kind="pop" when={!!reply && !editing}><ChatIcon name={editing ? 'edit' : 'reply'} size={16} color={CC.teal} /></Ev></Ev><Text style={[ct.small, { flex: 1 }]} numberOfLines={1}>{editing ? 'Editing message' : `Replying to ${nameOf(reply!.from)}: ${shortWords(reply!.text)}`}</Text><Pressable accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.close", "Close")} hitSlop={12} onPress={() => { setReply(null); setEditing(null); setTxt(''); }}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable></View></Mo> : null}
         <EditNotice m={editing} />
+        {priv && privOn ? <View style={s.replyBar}><ChatIcon name="lock" size={16} color={CC.aqua} /><Text style={[ct.small, { flex: 1 }]} numberOfLines={2}>{$t("app.chat.screens.Chats.from_group", "From {group}").replace('{group}', priv.group)}: “{priv.text}”</Text>
+          <Pressable accessibilityRole="button" onPress={() => setPriv(null)} hitSlop={14} accessibilityLabel={$t("app.chat.screens.Chats.drop_private", "Don't answer that message")}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable></View> : null}
         {mode !== 'text' ? <View style={s.replyBar}><Ev motionKey="hush.send_later" kind="pop" when={mode === 'later'}><Ev motionKey="hush.view_once" kind="pop" when={mode === 'viewonce'}><ChatIcon name={mode === 'poll' ? 'poll' : mode === 'later' ? 'clock' : 'eye'} size={16} color={CC.aqua} /></Ev></Ev><Text style={[ct.small, { flex: 1 }]}>{mode === 'poll' ? 'Quick Poll' : mode === 'later' ? 'Send Later · delivers in 1 hour' : 'View once'}</Text>{mode === 'viewonce' && once !== 'sealed' ? (['once', 'three', 'hour'] as const).map(k => <CChip key={k} label={k === 'once' ? 'Once' : k === 'three' ? '3 views' : '1 hour'} active={peek === k} onPress={() => setPeek(k)} />) : null}<Pressable accessibilityRole="button" accessibilityLabel={$t("app.chat.screens.Chats.close", "Close")} hitSlop={12} onPress={() => setMode('text')}><ChatIcon name="close" size={16} color={CC.inkSoft} /></Pressable></View> : null}
         {slashOn && txt.startsWith('/') ? <View style={s.attach}>{SLASH.filter(x => x.cmd.startsWith(txt.split(' ')[0])).map(x => <CChip key={x.cmd} label={x.hint} onPress={() => setTxt(x.cmd + ' ')} />)}</View> : null}
-        {!simple && !txt && mode === 'text' && !editing ? <View style={s.attach}>{(suggestOn(chipsOn, prefs.suggest) ? smartReplies : () => [])((m => m?.plain ?? m?.text)([...msgs].reverse().find(m => m.from !== 'me'))).map(r => <CChip key={r} label={r} icon="spark" onPress={() => onType(r)} />)}{showQuick ? prefs.quick.map(q => <CChip key={q} label={q} onPress={() => run(() => sendCard(q))} />) : null}<CChip label={showQuick ? 'Hide quick' : 'Quick replies'} icon="spark" onPress={() => setShowQuick(!showQuick)} /></View> : null}
+        {!simple && !txt && mode === 'text' && !editing ? <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, marginBottom: S.sm }} contentContainerStyle={{ gap: S.sm }}>{(suggestOn(chipsOn, prefs.suggest) ? smartReplies : () => [])((m => m?.plain ?? m?.text)([...msgs].reverse().find(m => m.from !== 'me'))).map(r => <CChip key={r} label={r} icon="spark" onPress={() => onType(r)} />)}{showQuick ? prefs.quick.map(q => <CChip key={q} label={q} onPress={() => run(() => sendCard(q))} />) : null}<CChip label={showQuick ? 'Hide quick' : 'Quick replies'} icon="spark" onPress={() => setShowQuick(!showQuick)} /></ScrollView> : null}
         {tanglishOn && !picked && mode === 'text' ? (() => { const h = tanglish(txt); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {indicOn && mode === 'text' ? (() => { const h = indic(txt, typingScript); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {hinglishOn && !picked && mode === 'text' ? (() => { const h = hinglish(txt); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {mode === 'text' && !editing ? <SuggestBar text={txt} kind="bubble" f={mf} onPick={m => run(() => sendCard(stickerToken('bubble', m)))} /> : null}
-        {mode === 'poll' ? (<View style={{ paddingHorizontal: S.xs }}><CInput placeholder={$t("app.chat.screens.Chats.poll_question", "Poll question")} value={pollQ} onChangeText={setPollQ} /><CInput placeholder={$t("app.chat.screens.Chats.options_comma_separated", "Options, comma separated")} value={pollO} onChangeText={setPollO} /></View>) : null}
+        {mode === 'poll' ? (<View style={{ paddingHorizontal: S.xs }}><CInput placeholder={$t("app.chat.screens.Chats.poll_question", "Poll question")} value={pollQ} onChangeText={setPollQ} /><CInput placeholder={$t("app.chat.screens.Chats.options_comma_separated", "Options, comma separated")} value={pollO} onChangeText={setPollO} />{sealedOn ? null : <PollPics options={pollO.split(',').map(x => x.trim()).filter(Boolean)} pics={pollPics} onChange={setPollPics} onError={m => show(m, true)} />}</View>) : null}
+        {liveAsk && liveHere && !sealed ? <LiveAsk cid={id} show={show} onClose={() => setLiveAsk(false)} /> : null}
         {upiAsk && upiOn && !sealed && !c.group ? <UpiAsk cid={id} show={show} onClose={() => setUpiAsk(false)} /> : null}
         {pickContact ? (
           <Ev motionKey="hush.contact_card" kind="rise" style={s.attach}>
@@ -708,6 +733,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {composeChips({ sealedOn, once, laterOn, onceOn: viewOnceOn && !c.noViewOnce }).map(([k, l, i]) => <CChip key={k} icon={i as any} label={l} active={mode === k} onPress={() => { setMode(k as any); setAttach(false); }} />)}
             </View></CollapsibleSection> : null}
             {secOn('stickers') && stickersOn ? <CollapsibleSection hush screen="AttachSheet" id="stickers" index={5} title={$t("app.chat.screens.Chats.my_stickers", "My stickers")}>
+              {sealedOn ? null : <PhotoStickers onSend={url => { setAttach(false); run(() => chat.send(id, { text: '', kind: 'file', attachment: { url } } as any)); }} />}
               <StickerStudio onSend={x => { setAttach(false); run(() => sendCard(customToken(x))); }} /></CollapsibleSection> : null}
             {secOn('avatar-stickers') && avStickersOn && !sealed ? <CollapsibleSection hush screen="AttachSheet" id="avatar-stickers" index={5} title={$t("app.chat.screens.Chats.avatar_stickers", "My avatar stickers")}>
               <AvatarStickers onSend={url => { setAttach(false); run(() => chat.send(id, { text: '', kind: 'file', attachment: { url } } as any)); }} /></CollapsibleSection> : null}
@@ -719,7 +745,11 @@ function ChatRoomScreen({ navigation, route }: any) {
             {cards.placeDrop ? <CChip icon="globe" label={$t("app.chat.screens.Chats.place_drop", "Place Drop")} onPress={async () => { setAttach(false); try { const p = await askPlace(Location); if (!p.granted) return show('Location is off', true); show($t('app.chat.screens.Chats.finding_place', 'Finding your place…')); const at = await placeNow(Location as any); if (!at) return show($t('app.chat.screens.Chats.no_place', 'Your place could not be found. Try again near a window or outside.'), true); await sendCard(tok.place(at.lat, at.lng, at.name)); } catch (e: any) { show(e.message, true); } }} /> : null}
             <Text style={[ct.small, { width: '100%' }]}>{$t("app.chat.screens.Chats.place_drop_who", "Place Drop sends your exact place to this chat. Your position goes to your phone maker’s map service to find the place’s name.")}</Text>
             {snapsOn ? <CChip icon="eye" label={$t("app.chat.screens.Chats.zap", "Zap")} onPress={() => { setAttach(false); navigation.navigate('LiveCamera', { convId: id, title: c.title }); }} /> : null}
+            {paperOn && !sealed ? <CChip icon="camera" label={$t("app.chat.PaperAndMore.scan", "Scan a paper")} onPress={() => { setAttach(false); setScanOpen(true); }} /> : null}
+            {voiceOnceOn && voiceOn && !sealed && !c.noViewOnce && Platform.OS !== 'web' ? <CChip icon="mic" label={playOnce ? $t("app.chat.screens.Chats.voice_once_next", "Next voice message: plays once") : $t("app.chat.screens.Chats.voice_once", "Voice message that plays once")} active={playOnce} onPress={() => setPlayOnce(!playOnce)} /> : null}
             <CChip icon="user" label={$t("app.chat.screens.Chats.share_a_friend", "Share a friend")} onPress={() => { setAttach(false); setPickContact(true); }} />
+            {roundOn && !sealed ? <CChip icon="video" label={$t("app.chat.screens.Chats.round_video", "Round video message")} onPress={() => { setAttach(false); sendRound(); }} /> : null}
+            {liveHere && !sealed ? <CChip icon="pin" label={$t("app.chat.LiveLocation.chip", "Live location")} onPress={() => { setAttach(false); setLiveAsk(true); }} /> : null}
             {upiOn && !sealed && !c.group && c.members.length === 1 ? <CChip icon="send" label={$t("app.chat.Upi.ask", "Ask for money by UPI")} onPress={() => { setAttach(false); setUpiAsk(true); }} /> : null}
             <CChip icon="qr" label={$t("app.chat.screens.Chats.id_card", "ID Card")} onPress={() => { setAttach(false); const a = useSession.getState(); const me = a.accounts.find(x => x.id === a.activeId); if (me) run(() => sendCard(tok.id(me.handle, me.name))); }} />
             </View></CollapsibleSection> : null}
@@ -762,6 +792,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             <Pressable accessibilityRole="button" onPress={() => decideDevice(d.userId, d.deviceId, false).then(() => setNewDevs(x => x.filter(y => y !== d)))} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={{ color: CC.coral, fontWeight: '700' }}>{$t("app.chat.screens.Chats.block", "Block")}</Text></Pressable>
           </View>)}</View> : null}
         {toApp ? null : <DuetAsk c={c} post={sendCard} />}
+        {voice.on && hands && voiceOnceOn && !sealed && !c.noViewOnce ? <PlayOnceRow value={playOnce} onChange={setPlayOnce} /> : null}
         {toApp ? <CCard style={{ alignItems: 'center', gap: S.sm }}><ChatIcon name="lock" size={24} color={CC.teal} /><Text style={ct.h3}>{$t('app.chat.webKeys.title', 'Open this chat in the app')}</Text><Text style={[ct.small, { textAlign: 'center' }]}>{$t('app.chat.webKeys.why', 'This chat is end-to-end encrypted, and this browser can’t keep its key safely. Use the LoopVib app on your phone to read and write here.')}</Text></CCard> : voice.on && hands ? (      // tapped, not held: two plain buttons, no gesture needed
           <View style={[s.composer, { alignItems: 'center', gap: S.sm }]} accessibilityLiveRegion="polite">
             <Pressable accessibilityRole="button" onPress={() => { voice.stop(false); show($t("app.chat.screens.Chats.voice_dropped", "Voice note deleted")); }} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }} accessibilityLabel={$t("app.chat.screens.Chats.voice_delete", "Delete voice note")}><ChatIcon name="trash" size={22} color={CC.coral} /></Pressable>
@@ -787,6 +818,10 @@ function ChatRoomScreen({ navigation, route }: any) {
   );
 }
 export const ChatRoom = withVault('ChatRoom', ChatRoomScreen);
+/** The ChatRoom page itself: on a computer a chat opened from a link or a notification also sits beside the list (webDesk, OFF). */
+export function ChatRoomPage(props: any) {
+  return useDesk() && props.route?.params?.id ? <DeskChats navigation={props.navigation} List={ChatListInner} Room={ChatRoom} New={NewChat} first={props.route.params} /> : <ChatRoom {...props} />;
+}
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -798,6 +833,8 @@ function useKeyboardOpen() {
 }
 const dateOf = (text: string) => { const k = parseToken(text); return k?.t === 'timer' ? { at: k.at, title: k.label } : null; };
 /** What can change a bubble's height, or must be seen again at once. */
+/** Sent in the last few seconds: a chat that opens with old files moves nothing. */
+const justNow = (at: number) => Date.now() - at < 5000;
 const rowSig = (m: Msg, look: string) => [look, m.text, m.plain, m.edited, m.deleted, m.reactions.length, m.starred, m.pinned, m.opened, m.status, m.failed, m.attachment?.url ? 1 : 0, m.poll?.options.map(o => o.votes).join()].join('|');
 // M22 albums: the batch's messages share ref {type:'album', id}; the first one draws the grid, the rest are folded into it.
 function AlbumGrid({ msgs, me, onOpen, onLong }: { msgs: any[]; me: boolean; onOpen: (m: any) => void; onLong: (m: any) => void }) {
@@ -829,7 +866,7 @@ function ChainBar({ convId, msgId, me, onReply, onOpen }: { convId: string; msgI
 
 // grouped runs (chatLayoutV2): the same sender within 5 minutes and the same day reads as one block
 const near5 = (a?: any, b?: any) => !!a && !!b && a.from === b.from && Math.abs(b.at - a.at) < 300_000 && new Date(a.at).toDateString() === new Date(b.at).toDateString();
-const clock = (t: number) => { const d = new Date(t); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };   // the day is on the chip above
+const clock = clockTime;   // the day is on the chip above
 // dark mode: Skyline's gradient is pale there, so white text needs a deeper fill (vibeloop2 check: contrast)
 const DEEP_SENT = ['#3346D6', '#6236C9'];
 /** Owner 15 Dec ("go your recommend"): a photo or video I send sits on a calm dark card, not the purple text colour, so pictures and words look different (chatMediaCard, OFF). */
@@ -856,14 +893,15 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
   // catalogued motion places (owner-approved 28 Nov): each one switchable by admin and off under Reduce Motion
   const moSend = useMotion('hush.send_message'); const moReact = useMotion('hush.reactions'); const moStar = useMotion('hush.star_message'); const moRead = useMotion('hush.delivered_read'); const moPoll = useMotion('hush.poll_in_chat');
   const said = (msg.enc ? msg.plain : msg.text) ?? '';   // cards and stickers look the same when the message came encrypted
-  const body = msg.deleted ? <Text style={{ fontStyle: 'italic', color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{$t("app.chat.screens.Chats.message_unsent", "Message unsent")}</Text>
+  const wasThere = useRef(!msg.deleted);      // it was read here before it was unsent: only then does the note move
+  const body = msg.deleted ? <Ev motionKey="hush.delete_for_all" kind="drop" when={wasThere.current}><Text style={{ fontStyle: 'italic', color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{$t("app.chat.screens.Chats.message_unsent", "Message unsent")}</Text></Ev>
     : msg.kind === 'poll' && msg.poll ? (
       <View style={{ minWidth: 220 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="poll" size={16} color={me ? '#fff' : CC.teal} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.poll.q}</Text></View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><Ev motionKey="hush.decision_tap" kind="stamp" trigger={msg.poll.myVote}><ChatIcon name="poll" size={16} color={me ? '#fff' : CC.teal} /></Ev><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.poll.q}</Text></View>
         {msg.poll.options.map((o, i) => { const tot = msg.poll!.options.reduce((a, x) => a + x.votes, 0) || 1; return (
           <Pressable accessibilityRole="button" key={i} onPress={() => onVote(i)} style={s.pollOpt} accessibilityState={{ selected: msg.poll!.myVote === i }} accessibilityLabel={`Vote ${o.text}, ${o.votes}`}>
             <View style={[s.pollFill, { width: `${(o.votes / tot) * 100}%` }, skyC && /^#[0-9a-f]{6}$/i.test(skyC.accent) ? { backgroundColor: skyC.accent + '33' } : null]} />{/* no green under Skyline: the Hush accent at 20 % */}
-            {msg.poll!.myVote === i ? <ChatIcon name="check" size={14} color={CC.teal} /> : null}<Text style={{ fontWeight: '700', flex: 1, color: CC.ink }}>{o.text}</Text><Fx on={moPoll} kind="pop" changesOnly trigger={o.votes}><Text style={{ fontWeight: '700', color: CC.ink }}>{o.votes}</Text></Fx>
+            {msg.poll!.myVote === i ? <ChatIcon name="check" size={14} color={CC.teal} /> : null}{o.pic ? <PollPic url={o.pic} label={o.text} /> : null}<Text style={{ fontWeight: '700', flex: 1, color: CC.ink, marginLeft: o.pic ? 10 : 0 }}>{o.text}</Text><Fx on={moPoll} kind="pop" changesOnly trigger={o.votes}><Text style={{ fontWeight: '700', color: CC.ink }}>{o.votes}{o.votes ? ` · ${Math.round((o.votes / tot) * 100)}%` : ''}</Text></Fx>
           </Pressable>); })}
       </View>)
     : payRef ? (
@@ -903,16 +941,17 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
         {msg.text ? <Text style={{ color: me ? 'rgba(255,255,255,.85)' : CC.inkSoft, marginTop: 2 }}>{msg.text}</Text> : null}
         <Text style={{ color: me ? '#fff' : CC.teal, fontWeight: '700', marginTop: S.xs, fontSize: 12 }}>{msg.ref.type === 'mood' ? (msg.ref.gone ? '' : $t("app.chat.screens.Chats.open_mood", "Open the Mood")) : !pageSideOpen('glow') || (msg.ref as any).gone ? '' : msg.ref.type === 'learn' ? $t("app.learn.LearnRoute.open_card", "Open in Learn Route") : $t("app.chat.screens.Chats.open_in_glow", "Open in Glow →")}</Text>
       </Pressable>)
-    : msg.kind === 'file' && msg.attachment && isMediaAtt(msg.attachment) ? <ChatMediaBubble round={selfieRound} att={msg.attachment} caption={msg.text && msg.text !== msg.attachment.name ? msg.text : undefined} me={me} pending={msg.pending} progress={msg.progress} failed={waitReq ? undefined : msg.failed} onOpen={(onTap ? () => onTap(onMedia) : onMedia)} hold={hold} onLoad={onLoadMedia} onBroken={onBroken} />
+    : msg.kind === 'file' && isPhotoSticker(msg.attachment as any) && msg.attachment?.url && !msg.pending && !hold ? <Pressable onPress={(onTap ? () => onTap(onMedia) : onMedia)} onLongPress={onLong} accessibilityRole="imagebutton" accessibilityLabel={$t("app.screens.SocialMore.sticker", "Photo sticker")}><Image source={{ uri: msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url }} style={{ width: 150, height: 150 }} resizeMode="contain" /></Pressable>
+    : msg.kind === 'file' && msg.attachment && isMediaAtt(msg.attachment) ? msg.round && !msg.pending && !hold && mediaKind(msg.attachment) === 'video' ? <RoundVideo att={msg.attachment} onBroken={onBroken} /> : <Ev motionKey="hush.photo_send" kind="rise" when={me && justNow(msg.at)}><ChatMediaBubble round={selfieRound} att={msg.attachment} caption={msg.text && msg.text !== msg.attachment.name ? msg.text : undefined} me={me} pending={msg.pending} progress={msg.progress} failed={waitReq ? undefined : msg.failed} onOpen={(onTap ? () => onTap(onMedia) : onMedia)} hold={hold} onLoad={onLoadMedia} onBroken={onBroken} /></Ev>
     : msg.kind === 'file' ? (
       <DocFile att={msg.attachment} me={me} pending={msg.pending}>
-        <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="clip" size={20} color={me ? '#fff' : CC.teal} /></View>
+        <Ev motionKey="hush.file_upload" kind="pop" when={me && justNow(msg.at)}><View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: me ? 'rgba(255,255,255,.18)' : CC.tealSoft, alignItems: 'center', justifyContent: 'center' }}><ChatIcon name="clip" size={20} color={me ? '#fff' : CC.teal} /></View></Ev>
         <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }} numberOfLines={1}>{msg.attachment?.name ?? msg.text}</Text><Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{msg.attachment ? sizeLabel(msg.attachment.size ?? 0) : ''}{msg.failed ? ` · ${msg.failed}` : msg.pending ? ' · uploading' : ' · tap to open'}</Text></View>
       </DocFile>)
     : msg.kind === 'voice' && msg.attachment?.url && !msg.pending ? <View><VoicePlayer uri={msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url} me={me} durationSec={msg.durationSec ?? undefined} /><VoiceTranscript msgId={msg.id} me={me} uri={msg.attachment.url.startsWith('/') ? useSession.getState().apiUrl + msg.attachment.url : msg.attachment.url} /></View>
     : msg.kind === 'voice' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>Voice note{msg.failed ? ` · ${msg.failed}` : msg.pending ? ' · sending…' : ''}</Text>
     : msg.kind === 'snap' ? (
-      <Pressable accessibilityRole="button" onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }} accessibilityLabel={$t("app.chat.screens.Chats.open_zap", "Open Zap")}><View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} /><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.pending ? 'Quick Look · sending' : msg.opened ? 'Quick Look opened' : me ? 'Quick Look delivered' : 'Tap to view Quick Look'}</Text></Pressable>)
+      <Pressable accessibilityRole="button" onPress={me ? undefined : onSnap} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }} accessibilityLabel={(msg.ref as any)?.type === 'voiceOnce' ? $t("app.chat.screens.Chats.listen_once", "Listen to the voice message. It plays once") : $t("app.chat.screens.Chats.open_zap", "Open Zap")}>{(msg.ref as any)?.type === 'voiceOnce' ? <ChatIcon name="mic" size={18} color={me ? '#fff' : CC.aqua} /> : <View style={{ width: 14, height: 14, borderRadius: 4, backgroundColor: msg.opened ? 'transparent' : (me ? '#fff' : '#E5484D'), borderWidth: 2, borderColor: me ? '#fff' : '#E5484D' }} />}<Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{(msg.ref as any)?.type === 'voiceOnce' ? `${$t('app.chat.screens.Chats.voice_message', 'Voice message')} · ${msg.opened ? $t('app.chat.screens.Chats.played', 'Played') : msg.pending ? $t('app.chat.screens.Chats.sending', 'Sending…') : me ? $t('app.chat.screens.Chats.not_played', 'Not played yet') : $t('app.chat.screens.Chats.plays_once_tap', 'Plays once. Tap to listen')}` : msg.pending ? 'Quick Look · sending' : msg.opened ? 'Quick Look opened' : me ? 'Quick Look delivered' : 'Tap to view Quick Look'}</Text></Pressable>)
     : msg.kind === 'call' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
     : msg.enc ? <View>{hasLock(msg.enc, msg.plain) ? <Text style={{ fontSize: 10, fontWeight: '700', color: me ? 'rgba(255,255,255,.8)' : CC.teal }}>END-TO-END</Text> : null}{msg.media?.length ? <SealedBubble files={msg.media} caption={msg.plain || undefined} me={me} onOpen={onSealedOpen} /> : parseSticker(said) ? <ToneMoji id={parseSticker(said)!.id} size={84} /> : parseCustom(said) ? <StickerView s={parseCustom(said)!} /> : parseToken(said) ? <TokenCard tk={parseToken(said)!} me={me} onOpenId={onId} /> : <RichText text={msg.plain ?? 'Decrypting…'} me={me} onMention={onId} scale={fs} />}{/* an encrypted message is never sent for translation (owner, 4 Dec) */}</View>
     : msg.kind === 'ping' ? <Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>{msg.text}</Text>
@@ -922,7 +961,10 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
     : !me && msg.kind === 'text' ? <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} /><MsgTranslate msgId={msg.id} text={msg.text} at={msg.at} /></View>
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
   const tick = me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><StatusMark status={msg.status} style={marks} onBubble face={peer} dim="rgba(255,255,255,.62)" read="#5CE1E6" /></Fx> : null;
-  const inMeta = v2 ? <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: S.xs, marginTop: 2, marginBottom: msg.reactions.length ? 8 : 0 }}><Text style={{ fontSize: 10, color: me ? 'rgba(255,255,255,.9)' : skyC?.inkSoft ?? CC.inkSoft }}>{msg.pending ? $t('app.chat.screens.Chats.sending', 'Sending…') : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : clock(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{tick}</View> : null;
+  const markTone = v2 && me ? '#FFFFFF' : undefined;   // inside the bubble, beside the time
+  const starPin = <>{msg.starred ? <Fx on={moStar} kind="pop" changesOnly trigger={msg.starred}><ChatIcon name="star" size={11} color={markTone ?? CC.sun} /></Fx> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={markTone ?? CC.teal} /> : null}</>;
+  const inMeta = v2 ? <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: S.xs, marginTop: 2, marginBottom: msg.reactions.length ? 8 : 0 }}>{starPin}<Text style={{ fontSize: 10, color: me ? 'rgba(255,255,255,.9)' : skyC?.inkSoft ?? CC.inkSoft }}>{msg.pending ? $t('app.chat.screens.Chats.sending', 'Sending…') : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : clock(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{tick}</View> : null;
+  const gr = msg.ref as any; const quoted = msg.replyTo ?? (gr?.type === 'groupReply' ? { text: `${$t('app.chat.screens.Chats.from_group', 'From {group}').replace('{group}', gr.group ?? '')}: “${gr.text ?? ''}”` } : null);      // replyPrivately: their words from the group
   const ownControls = hasOwnControls(msg, pressableWords(said)) || !!parseToken(said);
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
   return (
@@ -933,8 +975,8 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
       <View style={{ maxWidth: '82%' }}><Mo motionKey="hush.r72_hush_messages_send_failed_retry_nudge" trigger={msg.failed}>
       <Fx on={moSend && me && !!msg.pending} kind="rise" trigger={msg.id}>
       <Pressable accessible={!ownControls} tabIndex={ownControls ? -1 : undefined} accessibilityRole={ownControls ? undefined : 'button'} onLongPress={onLong} onPress={onTap ? () => onTap(ownControls ? undefined : onLong) : ownControls ? undefined : onLong} delayLongPress={300} accessibilityHint={ownControls ? undefined : 'Opens message actions'}>
-        {me ? <LinearGradient colors={cleanMedia ? MEDIA_CARD : (mood && MOOD_BUBBLES[mood]) || (skyG && isDark('chat') ? DEEP_SENT : v2 && skyG ? (skyG as any) : theme)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.bub, { borderBottomRightRadius: 6 }, bubbleLook(design(), true, isDark('chat')), cleanMedia && { padding: S.xs }]}>{msg.replyTo ? <View style={[s.quote, { borderLeftColor: '#fff', backgroundColor: 'rgba(255,255,255,.15)' }]}><Text style={{ color: '#fff', fontSize: 12 }} numberOfLines={2}>{shortWords(msg.replyTo.text)}</Text></View> : null}{body}{inMeta}</LinearGradient>
-          : <View style={[s.bub, s.them, bubbleLook(design(), false, isDark('chat')), mood && MOOD_BUBBLES[mood] ? { backgroundColor: MOOD_BUBBLES[mood][0] + '2E' } : skyGl ? { backgroundColor: skyGl.fillStrong, borderWidth: 1, borderColor: skyGl.line } : null]}>{msg.replyTo ? <View style={[s.quote, skyC && { borderLeftColor: skyC.accent, backgroundColor: skyC.surface2 }]}><Text style={{ fontSize: 12, color: skyC?.inkSoft ?? CC.inkSoft }} numberOfLines={2}>{shortWords(msg.replyTo.text)}</Text></View> : null}{body}{inMeta}</View>}
+        {me ? <LinearGradient colors={cleanMedia ? MEDIA_CARD : (mood && MOOD_BUBBLES[mood]) || (skyG && isDark('chat') ? DEEP_SENT : v2 && skyG ? (skyG as any) : theme)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.bub, { borderBottomRightRadius: 6 }, bubbleLook(design(), true, isDark('chat')), cleanMedia && { padding: S.xs }]}>{quoted ? <View style={[s.quote, { borderLeftColor: '#fff', backgroundColor: 'rgba(255,255,255,.15)' }]}><Text style={{ color: '#fff', fontSize: 12 }} numberOfLines={2}>{shortWords(quoted.text)}</Text></View> : null}{body}{inMeta}</LinearGradient>
+          : <View style={[s.bub, s.them, bubbleLook(design(), false, isDark('chat')), mood && MOOD_BUBBLES[mood] ? { backgroundColor: MOOD_BUBBLES[mood][0] + '2E' } : skyGl ? { backgroundColor: skyGl.fillStrong, borderWidth: 1, borderColor: skyGl.line } : null]}>{quoted ? <View style={[s.quote, skyC && { borderLeftColor: skyC.accent, backgroundColor: skyC.surface2 }]}><Text style={{ fontSize: 12, color: skyC?.inkSoft ?? CC.inkSoft }} numberOfLines={2}>{shortWords(quoted.text)}</Text></View> : null}{body}{inMeta}</View>}
         {Object.keys(reacts).length ? <Pressable disabled={!whoOn} onPress={() => setWho(w => !w)} style={[{ position: 'absolute', bottom: -14, zIndex: 2 }, v2 || !me ? { left: 8 } : { right: 8 }]} accessibilityRole="button" accessibilityLabel={$t('app.chat.screens.Chats.who_reacted', 'Who reacted')}><Fx on={moReact} kind="pop" changesOnly trigger={msg.reactions.length} style={[s.reacts, { position: 'relative', bottom: 0 }, skyGl && { backgroundColor: skyC!.bg, borderColor: skyGl.line }]}>{Object.entries(reacts).map(([k, n]) => <View key={k} style={{ flexDirection: 'row', alignItems: 'center' }}><BubbleMoji id={Number(k)} size={20} />{n > 1 ? <Text style={{ fontSize: 10, fontWeight: '700', color: CC.ink }}>{n}</Text> : null}</View>)}</Fx></Pressable> : null}{whoOn && who && msg.reactions.length ? <View style={{ alignSelf: me ? 'flex-end' : 'flex-start', marginTop: S.xl, backgroundColor: skyC?.bg ?? CC.surface, borderRadius: R.md, borderWidth: 1, borderColor: skyGl?.line ?? CC.line, paddingVertical: S.xs, paddingHorizontal: S.md, gap: S.xs }}>{msg.reactions.map((r: any, i: number) => <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm }}><BubbleMoji id={r.moji} size={18} /><Text style={{ fontSize: 13, color: skyC?.ink ?? CC.ink }}>{r.by === 'me' ? $t('app.chat.screens.Chats.you', 'You') : nameOf?.(r.by) ?? '…'}</Text></View>)}</View> : null}
       </Pressable>
       </Fx>
@@ -944,7 +986,7 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
         {msg.automatic ? <Text style={[ct.small, { fontSize: 10, fontStyle: 'italic' }]}>{$t('app.chat.BizChatTools.automatic', 'Automatic reply')} ·</Text> : null}
         {(msg.ref as any)?.type === 'teamReply' ? <Text style={[ct.small, { fontSize: 10, fontStyle: 'italic' }]}>{$t('app.chat.BizInbox.team_reply', 'Answered by the business’s team')} ·</Text> : null}
         {forwardedWords(msg) ? <Text style={[ct.small, { fontSize: 10, fontStyle: 'italic' }]}>{forwardedWords(msg)} ·</Text> : null}
-        {msg.starred ? <Fx on={moStar} kind="pop" changesOnly trigger={msg.starred}><ChatIcon name="star" size={11} color={CC.sun} /></Fx> : null}{msg.pinned ? <ChatIcon name="pin" size={11} color={CC.teal} /> : null}{(msg as any).kept ? <Text style={{ fontSize: 10, fontWeight: '700', color: CC.teal }}>{$t("app.chat.screens.Chats.kept", "Kept")}</Text> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
+        {v2 ? null : starPin}{(msg as any).kept ? <Text style={{ fontSize: 10, fontWeight: '700', color: CC.teal }}>{$t("app.chat.screens.Chats.kept", "Kept")}</Text> : null}{msg.expiresAt ? <ChatIcon name="fade" size={11} color={CC.aqua} /> : null}
         {msg.unverified ? <Text style={[ct.small, { fontSize: 10, color: CC.coral }]}>{unverifiedSenderNote(name || 'this person')}</Text> : null}
         {msg.keyState ? <Text style={[ct.small, { fontSize: 10, color: msg.keyState === 'changed' ? CC.coral : CC.inkSoft }]}>{keyStateNote(name || 'this person', msg.keyState)}</Text> : null}
         {v2 ? null : (() => { const t = <Text style={[ct.small, { fontSize: 10 }, skyC && { color: skyC.inkSoft }]}>{msg.pending ? (msg.failed && msg.kind === 'file' && !waitReq ? msg.failed : $t('app.chat.screens.Chats.sending', 'Sending…')) : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : when(msg.at)}</Text>; const b = ownControls ? <Pressable onPress={onLong} hitSlop={{ top: 2, bottom: 14, left: 14, right: 14 }} accessibilityRole="button" accessibilityLabel={`${$t("app.chat.screens.Chats.message_actions", "Message actions")}, ${when(msg.at)}`}>{t}</Pressable> : t; return msg.pending ? <Mo motionKey="hush.r72_hush_messages_pending_clock_tick">{b}</Mo> : b; })()}<Mo motionKey="hush.r72_hush_messages_edited_label_fade" trigger={msg.edited}>{msg.edited && !v2 ? <Text style={[ct.small, { fontSize: 10 }]}> · edited</Text> : null}</Mo>{msg.silent ? <Text style={[ct.small, { fontSize: 10 }]} accessibilityLabel={$t("app.chat.screens.Chats.sent_silently", "Sent silently")}> · silent</Text> : null}{me && msg.status && !v2 ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><StatusMark status={msg.status} style={marks} onBubble={false} face={peer} dim={CC.inkSoft} read={'#2B8CFF'} /></Fx> : null}
@@ -1086,6 +1128,7 @@ import { GlowShareTop } from '../GlowShareTop';
 export function ShareToChat({ navigation, route }: any) {
   const shown = useShown();
   const { type, id, title, party } = route?.params ?? {}; const place = type === 'place' ? route.params as { lat: number; lng: number } : null; /* a public place picked on the map (travelSendPlace): sent as the same place card as Place Drop */ const st = useChat(); const [note, setNote] = useState(''); const { toast, show } = useCToast(); const [sentTo, setSentTo] = useState<string | null>(null);
+  const dragOn = useFeature('dragShare'); const [dropping, setDropping] = useState(false);   // CALLS_15DEC #25 (OFF)
   useEffect(() => { if (!st.ready) chat.loadAll().catch(() => {}); }, []);
   if (!online()) return <SignInNeeded navigation={navigation} />;
   return (
@@ -1095,6 +1138,7 @@ export function ShareToChat({ navigation, route }: any) {
       <CInput label={$t("app.chat.screens.Chats.add_a_note_optional", "Add a note (optional)")} value={note} onChangeText={setNote} placeholder={type === 'loop' ? 'Be honest — does the hook land?' : 'Thought of you'} />
       {route?.params?.from === 'glow' ? <GlowShareTop shown={shown} id={id} text={title} type={type} note={note} onSent={(t, hush) => { show(hush ? $t('app.chat.screens.Chats.sent_hush', 'Sent. It is in your Hush chat with {name}').replace('{name}', t) : `Sent to ${t}`); setTimeout(() => navigation.goBack(), hush ? 1400 : 700); }} onError={m => show(m, true)} /> : null}
       {party ? <PartyCodeRow navigation={navigation} /> : null}
+      {dragOn && !party && !place ? <DragShare busy={!!sentTo || dropping} title={title?.trim() || $t("app.chat.screens.Chats.photo_or_video", "A photo or video")} convs={st.convs.filter(c => shown(c.id) && !c.request)} onDrop={c => { setDropping(true); chat.share(c.id, type, id, note).then(() => { setSentTo(c.id); show(`Sent to ${c.title}`); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true)).finally(() => setDropping(false)); }} /> : null}
       {st.convs.filter(c => shown(c.id) && !c.request && (route?.params?.from !== 'glow' || c.module === 'glow')).map(c => <CRow key={c.id} icon={c.group ? 'friends' : 'chats'} title={c.title} sub={c.group ? 'Group' : c.members[0]?.handle} right={sentTo === c.id ? <Mo motionKey="hush.r72_hush_media_private_share_targets_tick" now><ChatIcon name="check" size={18} color={CC.teal} /></Mo> : undefined} onPress={() => party ? chat.share(c.id, type, id, note || 'Join my watch-party').then(() => navigation.replace('WatchParty', { convId: c.id, postId: id })).catch(e => show(e.message, true)) : (place ? chat.send(c.id, { text: tok.place(place.lat, place.lng, String(title ?? '')) }).then(() => (note.trim() ? chat.send(c.id, { text: note.trim() }) : null)) : chat.share(c.id, type, id, note)).then(() => { setSentTo(c.id); show(`Sent to ${c.title}`); setTimeout(() => navigation.goBack(), 700); }).catch(e => show(e.message, true))} />)}
     </CScreen>{toast}</View>
   );
@@ -1211,19 +1255,15 @@ const make_s = () => StyleSheet.create({
   attach: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
 });
 
+/** The end of the chat list. Owner, 15 Dec: no connection or encryption text here; how messages are protected is on Hush's About page (and Me).
+ *  Only a lost connection is said, because messages are late then. */
 function LiveFooter() {
-  const s = useStyles(make_s, 'chat.Chats.s');
-  const now = useRealtime(s => s.status); const [st, setSt] = useState(now); const e2ee = useFlag('e2ee');
-  useEffect(() => { if (now === 'live') return setSt(now); const t = setTimeout(() => setSt(now), 2500); return () => clearTimeout(t); }, [now]);   // back from the photo picker: connected again before anyone reads this
-  const w = deviceWords(e2ee, useMyKey(e2ee)); const nav = useNavigation<any>(); const moLock = useMotion('hush.encrypted_lock');
+  const now = useRealtime(s => s.status); const [st, setSt] = useState(now);
+  useEffect(() => { if (now === 'live' || now === 'off') return setSt(now); const t = setTimeout(() => setSt(now), 2500); return () => clearTimeout(t); }, [now]);   // back from the photo picker: connected again before anyone reads this
   const skyBar = !!useSkyline('hush'); const ins = useSafeAreaInsets();
-  // v7 §13/§30.2: say exactly what the encryption does today — no stronger claim than the code (chat/e2ee.ts).
   return (
-    <View style={{ alignItems: 'center', marginTop: S.lg, gap: S.xs, paddingBottom: 72 + (skyBar ? 78 + Math.max(ins.bottom, 14) : 0) /* clear of the new chat button, and of Skyline's floating tab bar (check #8) */ }}>
-      <Text style={[ct.small, { textAlign: 'center' }]}>{st === 'live' ? 'Live · instant delivery' : st === 'off' ? 'Updates every 5 seconds' : 'Reconnecting… (updates every 5 seconds meanwhile)'}</Text>
-      {e2ee ? <Fx on={moLock} kind="shimmer" loop={false}><ChatIcon name="lock" size={16} color={CC.teal} /></Fx> : null}
-      <Text style={[ct.small, { textAlign: 'center' }]}>{w.body}{' '}
-        <Text style={{ color: CC.teal, fontWeight: '700' }} {...linkKey(() => nav.navigate('HushAbout', { section: 'e2ee' }))} onPress={() => nav.navigate('HushAbout', { section: 'e2ee' })} accessibilityRole="link">{$t("app.chat.screens.Chats.learn_more", "Learn more")}</Text></Text>
+    <View style={{ alignItems: 'center', marginTop: S.lg, paddingBottom: 72 + (skyBar ? 78 + Math.max(ins.bottom, 14) : 0) /* clear of the new chat button, and of Skyline's floating tab bar (check #8) */ }}>
+      {st === 'live' || st === 'off' ? null : <Text style={[ct.small, { textAlign: 'center' }]}>{$t('app.chat.screens.Chats.reconnecting', 'Reconnecting…')}</Text>}
     </View>
   );
 }

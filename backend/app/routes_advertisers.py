@@ -74,7 +74,7 @@ NO_GAMBLING = "Ads for online money games, betting or gambling aren't allowed in
 def never_gambling(c) -> None:
     """R127 (owner): never allowed and no staff override. Asked at every step, so a campaign saved before the rule stops there too."""
     if prohibited((c.targeting or {}).get("category")): raise HTTPException(400, NO_GAMBLING)
-POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
+POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000, "maxBudgetRs": 0, "minDays": 0,      # 0 = no limit
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
                    "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False},
                    "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000, "looksFor": {}},      # shop_ads.DEFAULTS
@@ -284,7 +284,7 @@ def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(g
     """Creates a provider payment link (test mode on staging). The wallet is credited only by the verified webhook."""
     from .routes_money import create_order, feature_on
     if not feature_on(db, u, "ads"): raise HTTPException(403, NOT_OPEN)      # off means off: no order and no payment page, also for a business that already has an account
-    a = my_adv(db, u); pol = policy(db)
+    a = my_adv(db, u); pol = policy(db); __import__("app.ads_money", fromlist=["x"]).must(db, a.id, "topups")
     if a.status != "verified" and pol["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification before adding funds")
     if b.amount < pol["minTopup"]: raise HTTPException(400, f"Minimum top-up is ₹{pol['minTopup'] / 100:g}")
     from .enterprise import on as _ent_on; from .enterprise_models import EntCompany
@@ -407,7 +407,9 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
         import datetime as _dt; b.name = f"Campaign {_dt.datetime.fromtimestamp(b.startAt / 1000, _dt.timezone(_dt.timedelta(hours=5, minutes=30))):%d %b %Y}"
     pol = policy(db)
     if b.budget < pol["minBudget"]: raise HTTPException(400, f"Minimum budget is ₹{pol['minBudget'] / 100:g}")
+    if (top := int(pol.get("maxBudgetRs") or 0)) and b.budget > top * 100: raise HTTPException(400, f"The largest budget for one campaign is ₹{top:,}")
     if b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
+    if (short := int(pol.get("minDays") or 0)) and b.endAt - b.startAt < short * DAY: raise HTTPException(400, f"A campaign runs at least {short} day{'' if short == 1 else 's'}")
     if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
     if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
     goal_on(db, b.objective)
@@ -462,6 +464,7 @@ def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Sessio
 
 def make_campaign(db: Session, u: M.User, a: A.Advertiser, b: CampaignIn) -> A.Campaign:
     """One draft, checked; the caller commits (the company panel makes several at once)."""
+    from .ads_money import must; must(db, a.id, "campaigns")
     from .enterprise_budgets import branded; branded(db, a.id, b.creative)
     validate_campaign(db, a, b)
     t = ZR.clean_targeting(db, ZN.clean(dict(b.targeting or {})))
@@ -514,6 +517,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
 def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action: str) -> None:
     """submit, pause, resume or cancel, on a campaign whose row is locked; the caller commits."""
     if action in ("submit", "resume"):
+        from .ads_money import must; must(db, a.id, "campaigns"); must(db, a.id, "wallet")
         from .ad_limits import kyc_open, person_open; person_open(db, u); kyc_open(db, a, c, policy(db))      # owner 12 Dec: per person, and PAN above the monthly limit
         spending_open(db, u)      # A13 (money and ads), released: pausing and cancelling always go
         from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
@@ -944,7 +948,7 @@ def fee_places_check(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     from . import ad_pricing as _ADP
     return {"rows": _ADP.unknown_places(db, _stored_policy(db).get("fees") or [])}
 
-POLICY_RANGES = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
+POLICY_RANGES = {"maxBudgetRs": (0, 10_000_000), "minDays": (0, 90), "maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
                  "floorCpm": (100, 10_000_000), "budgetSecondPersonAbove": (100, 100_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
 
 

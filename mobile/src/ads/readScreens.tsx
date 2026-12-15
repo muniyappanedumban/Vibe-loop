@@ -5,6 +5,7 @@ import { Pressable, Text, TextInput, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { Btn, Card, Header, Screen } from '../components/UI';
 import { ApiError } from '../lib/api';
+import { t as $t } from '../lib/config';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
 import { rupees, statusLabel } from './model';
 import { shownPages } from './gates';
@@ -26,7 +27,12 @@ function useLoad<X>(fn: () => Promise<X>, deps: unknown[] = []) {
   return { data, err, run };
 }
 
-const Note = ({ text }: { text: string }) => <Card><Text style={T.body}>{text}</Text></Card>;
+const Note = ({ text }: { text: string }) => <Card style={{ marginBottom: S.md }}><Text style={T.body}>{text}</Text></Card>;
+/** No business account yet: say so with a way to make one (the same page Business shows). */
+export const noAccount = (e?: string | null) => !!e && /no business account/i.test(e);
+export const CreateAccount = ({ open }: { open: () => void }) => <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{$t('app.ads.no_account', 'No business account yet')}</Text>
+  <Text style={[T.small, { marginTop: 4 }]}>{$t('app.ads.no_account_sub', 'Create one to make ads and see reports. LoopVib checks every business first.')}</Text>
+  <Btn small title={$t('app.ads.create_account', 'Create a business account')} style={{ marginTop: 10, alignSelf: 'flex-start' }} onPress={open} /></Card>;
 const Row = ({ label, value }: { label: string; value: string }) => (
   <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: S.xs }}><Text style={T.small}>{label}</Text><Text style={T.body}>{value}</Text></View>
 );
@@ -358,9 +364,9 @@ export function MoreScreen({ open, only }: { open?: (page: string) => void; only
   if (may('notifications')) return <NoticesView onBack={back} />;
   return <Screen>
     <Header title={open ? 'Ads Manager' : 'More'} back={!!open} />
-    {f.err || a.err ? <Note text={(f.err || a.err)!} /> : null}
+    {open && noAccount(a.err) ? <CreateAccount open={() => open('business')} /> : f.err || a.err ? <Note text={(f.err || a.err)!} /> : null}
     {f.data && a.data && !pages.length ? <Note text="Nothing more here for your role." /> : null}
-    {[...(open ? [{ page: 'business', title: 'Your ads and wallet' }] : []), ...pages].map(p => <Pressable key={p.page} onPress={() => (open ? open(p.page) : setPage(p.page))} accessibilityRole="button" accessibilityLabel={p.title} style={{ marginBottom: 10 }}>
+    {[...(open && !noAccount(a.err) ? [{ page: 'business', title: 'Your ads and wallet' }] : []), ...pages].map(p => <Pressable key={p.page} onPress={() => (open ? open(p.page) : setPage(p.page))} accessibilityRole="button" accessibilityLabel={p.title} style={{ marginBottom: 10 }}>
       <Card><Text style={T.h3}>{p.title}</Text></Card>
     </Pressable>)}
   </Screen>;

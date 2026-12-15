@@ -26,8 +26,9 @@ const TABS = ['Home', 'Explore', 'Create', 'Motion', 'Profile', 'Chats', 'Friend
 /** Does a notice in the list lead anywhere? `names`: the screens this app has (empty: not known, so yes). */
 export const canOpen = (route: unknown, names: readonly string[]): boolean => { const r = routeFor(route); return r !== 'Notifications' && (!names.length || TABS.includes(r) || names.includes(r)); };
 /** Where a tapped notification lands. A screen this app doesn't have: the notices, which say it all (a tap never does nothing). */
-export function landing(route: unknown, names: readonly string[]): { tab?: 'social' | 'chat'; screen: string } {
-  const r = routeFor(route), i = TABS.indexOf(r); return i >= 0 ? { tab: i < 5 ? 'social' : 'chat', screen: r } : { screen: !names.length || names.includes(r) ? r : 'Notifications' };
+export function landing(route: unknown, names: readonly string[], params?: any): { tab?: 'social' | 'chat'; screen: string } {
+  const r = route === 'Profile' && params?.id ? 'CreatorProfile' : routeFor(route), i = TABS.indexOf(r);   // somebody's profile is a page; without an id it is your own tab
+  return i >= 0 ? { tab: i < 5 ? 'social' : 'chat', screen: r } : { screen: !names.length || names.includes(r) ? r : 'Notifications' };
 }
 /** Friends and Vibes are pages of their own when the Hush bar doesn't carry them (the simple app): a friend request opened the chat list (APK 219). */
 export const PAGE_OF_TAB: Record<string, string> = { Friends: 'HushFriendsPage', Vibes: 'HushVibesPage' };

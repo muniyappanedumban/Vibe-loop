@@ -91,12 +91,36 @@ const P: Record<string, string> = {
   't-message': 'M4 5h16v11H9l-5 4z',
   't-sparkle': 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z',
   't-town': 'M3 21h18M5 21V10l4-3 4 3v11M13 21V6l3-3 3 3v15M8 13h2M8 17h2M15 9h2M15 13h2',
+  heart: 'M12 20s-8-5-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 9c0 6-8 11-8 11z',
+  pin: 'M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  pen: 'M4 20l1-5L16 4l4 4L9 19zM14 6l4 4',
+  case: 'M3 8h18v12H3zM9 8V5h6v3M3 13h18',
+  funnel: 'M3 4h18l-7 9v6l-4 2v-8z',
+  badge: 'M12 14a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM8.5 13L7 21l5-2.5L17 21l-1.5-8',
+  robot: 'M5 9h14v10H5zM12 9V5M12 5a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM9.5 13v1.5M14.5 13v1.5M2 13v3M22 13v3',
+  stop: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8',
+  chip: 'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
+  ticket: 'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10',
+  taxbill: 'M5 3h14v18l-2.3-1.5L14.3 21 12 19.5 9.7 21l-2.4-1.5L5 21zM9 8h6M9 12h6',
+  bag: 'M5 8h14l1 13H4zM9 11V7a3 3 0 0 1 6 0v4',
+  game: 'M7 8h10a5 5 0 0 1 1 9.9c-2 0-2.5-1.9-4-1.9h-4c-1.5 0-2 1.9-4 1.9A5 5 0 0 1 7 8zM8 11v3M6.5 12.5h3M16 12.5h.01',
+  building: 'M5 21V3h14v18M3 21h18M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-5h4v5',
+  calendar: 'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',
+  cup: 'M7 4h10v5a5 5 0 0 1-10 0zM7 6H4c0 3 1 5 3 5M17 6h3c0 3-1 5-3 5M12 14v4M8 21h8M9 18h6',
+  scales: 'M12 4v16M8 20h8M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z',
+  link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
+  flask: 'M9 3h6M10 3v6l-6 11h16L14 9V3M7 15h10',
+  truck: 'M2 6h12v11H2zM14 10h4l4 4v3h-8M7 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17.5 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+  card: 'M3 5h18v14H3zM3 10h18M7 15h4',
+  help: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 16.5v.01',
 };
+/** A menu page without its own drawing uses one that says what it is, not the same star for all (owner, 15 Dec). */
+export const PAGE_ICON: Record<string, string> = { bizapi: 'plugs', launch: 'switches', connections: 't-users', pinning: 'key', retention: 'x-clock', addondesk: 'plugs', ideas: 'star', legaldesk: 'finance', companylegal: 'finance', peopledesk: 'users', trends: 'cashflow', feedsearch: 'search', wordcards: 'blog', campus: 'learn', matchvibes: 'heart', moments: 'sparkboost', obart: 'content', gifs: 'render', connect: 't-users', statusnotices: 'health', appfeedback: 'speakup', location: 'pin', travel: 't-compass', maker: 'pen', campaigns: 'announcements', staffaccess: 'kyc', blueprint: 'slabs', appearance: 'branding', presets: 'limits', catalog10k: 'general', schedules: 'x-clock', discovery: 't-compass', moods: 'emoji', workdesk: 'case', leads: 'funnel', trustdesk: 'moderation', emergency: 'incidents', lawful: 'finance', safetydesk: 'security', childsafety: 'abuse', safetytools: 'realtime', wordrules: 'languages', openwork: 'approvals', accounttools: 'admins', commission: 'revenue', systemcheck: 'check', breaches: 'abuse', professioncerts: 'badge', publicwebsite: 'zones', accessdesk: 'key', rjiai: 'robot', subsdesk: 'plans', safetyrules: 'stop', callsdesk: 'calls', festivals: 'branding', noticewords: 'bell', aimodels: 'chip', coupons: 'ticket', personbilling: 'taxbill', settingshealth: 'health', studioadmin: 'render', controltower: 'realtime', postdesk: 'content', settingsregistry: 'userapp', onetap: 'bag', themesmod: 'themes', gamesdesk: 'game', smartfilters: 'funnel', filtermanager: 'limits', switchdesk: 'switches', settingstools: 'settings', enterprise: 'building', simpleplaces: 't-home', myday: 'calendar', dailychecks: 'check', gamerewards: 'cup', competitions: 'cup', internships: 'learn', privacyctl: 'privacy', sections: 'slabs', websites: 'zones', compare: 'scales', mktplans: 'announcements', geo: 'pin', i18n: 'languages', channels: 'announcements', workpricing: 'money', adspricing: 'money', promolinks: 'link', learnroute: 'learn', explog: 'flask', shopdelivery: 'truck', earlyaccess: 'key', reach: 'realtime', monetization: 'revenue', promocentre: 'promos', settingsapprovals: 'approvals', txmon: 'cashflow', taxdesk: 'taxbill', disputes: 'scales', earn: 'blog', paymethods: 'card', badges: 'badge', glowtools: 'case', motion: 't-play', vibemarks: 'star', stickerpacks: 'stickers', hooks: 'pen', allkeys: 'key', appfamily: 'extras', grievance: 'speakup', helpcentre: 'help', supportdesk: 'chat', compliance: 'moderation', pulse: 'heart', creators: 't-user', hooddesk: 't-town', rights: 'copyright', uploadrights: 'uploads' };
 
 export function Icon({ name, size = 18, filled = false }: { name: string; size?: number; filled?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-      <path d={P[name] ?? P['t-sparkle']} />
+      <path d={P[name] ?? P[PAGE_ICON[name]] ?? P['t-sparkle']} />
     </svg>
   );
 }

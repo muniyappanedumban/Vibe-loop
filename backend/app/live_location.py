@@ -1,0 +1,151 @@
+"""Live location in a chat (owner 16 Dec 2026, "OK all"). features.liveLocation, OFF, and each person's own off switch (feature_center USER_OFF).
+A person shares where they are with ONE chat they pick, for a time they pick; it ends by itself, or when they stop it. There is no way to find a person by number or name:
+only the people who were in that chat when it started, and still are, can open the share from its message.
+
+  GET  /me/live-location                        may I, how long at most, and what I am sharing now
+  POST /me/live-location/stop                   stop all of mine (works with the switch OFF too)
+  POST /conv/{cid}/live-location                {minutes, lat, lng}: starts; the message in the chat is the visible sign
+  PUT  /live-location/{sid}                     {lat, lng}: the sharer's phone, while LoopVib is open
+  GET  /live-location/{sid}                     the card
+  POST /live-location/{sid}/stop
+
+Places pass the one gate (location_gate.allowed), asked for the person whose place it is on every start, update and read: until the owner opens places, only its test accounts.
+Known adults only, on both sides. Only the newest point is kept, never a trail, never logged; it is deleted when the share ends (read or sweep(), every 10 seconds from chat_due).
+Staff see no place: the admin has the switch, the longest time and groups on or off. KV ns "liveloc", key "{uid}:{random}"; rows go a day after the end, and with the account."""
+import secrets
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .kvutil import kv_lock
+from .ratelimit import write_limit
+from .security import current_user
+from . import models as M
+
+NAME, NS, MOST, DAY = "liveLocation", "liveloc", 5, 86_400_000
+BASE["features"].setdefault(NAME, False); META[NAME] = ("hush", "vibeloop5", "safety", [])
+router = APIRouter(tags=["live-location"])
+
+
+def _why_not(db: Session, u: M.User) -> str | None:
+    from .adult import is_known_adult
+    from .feature_center import may
+    from .location_gate import allowed
+    from .realtime import feature
+    if feature(db, u, NAME) is not True: return "off"
+    if not may(db, u, NAME): return "mine"
+    if not is_known_adult(u): return "age"
+    return None if allowed(db, u) else "places"
+
+def _need(db: Session, u: M.User):
+    w = _why_not(db, u)
+    if w == "age": raise HTTPException(403, "Live location is for people aged 18 or over")
+    if w: raise HTTPException(404, "Not available")
+
+def longest(db: Session, u: M.User) -> int:
+    from .user_app import limit
+    return limit(db, "limits.liveLocationMaxMin", 480, 15, 480, user=u)
+
+def _mine(db: Session, uid: str) -> list[M.KV]:
+    return [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{uid}:", autoescape=True))) if r.value.get("until", 0) > M.now_ms() and not r.value.get("end")]
+
+def _over(v: dict, at: int | None = None) -> dict:
+    """Ended: the place and the list of people go, only the times stay for a day."""
+    return {"conv": v.get("conv"), "from": v.get("from"), "until": v.get("until"), "end": at or M.now_ms()}
+
+def _end(db: Session, key: str) -> dict:
+    r = kv_lock(db, NS, key)
+    if not r.value.get("end"): r.value = _over(r.value)
+    return r.value
+
+
+@router.get("/me/live-location")
+def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .user_app import setting
+    rows = _mine(db, u.id)
+    return {"available": _why_not(db, u) is None, "longest": longest(db, u), "groups": setting(db, "limits.liveLocationGroups", u) is True,
+            "sharing": [{"id": r.key, "convId": r.value["conv"], "until": r.value["until"]} for r in rows]}
+
+@router.post("/me/live-location/stop")
+def stop_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    rows = [r.key for r in _mine(db, u.id)]
+    for k in rows: _end(db, k)
+    db.commit(); return {"stopped": len(rows)}
+
+
+class At(BaseModel):
+    lat: float = Field(ge=-90, le=90, allow_inf_nan=False); lng: float = Field(ge=-180, le=180, allow_inf_nan=False)
+class Start(At): minutes: int = Field(ge=15, le=480)
+
+@router.post("/conv/{cid}/live-location")
+def start(cid: str, b: Start, u: M.User = Depends(write_limit("live_location")), db: Session = Depends(get_db)):
+    from .private_chats import reading
+    from .routes_chat import MsgIn, get_conv, send_into
+    from .user_app import setting
+    _need(db, u); c = get_conv(db, cid, u); reading(db, u, c)
+    if u.id not in c.members: raise HTTPException(404, "Conversation not found")
+    if c.group and setting(db, "limits.liveLocationGroups", u) is not True: raise HTTPException(403, "Live location isn't available in groups")
+    if ((c.state or {}).get("_g") or {}).get("sealedAt"): raise HTTPException(409, "Live location isn't available in Sealed chats")
+    if b.minutes > (m := longest(db, u)): raise HTTPException(400, f"You can share for up to {m} minutes")
+    db.get(M.User, u.id, with_for_update=True)      # two taps at once: one share in a chat
+    old = _mine(db, u.id)
+    for r in old:
+        if r.value["conv"] == c.id: _end(db, r.key)
+    if sum(r.value["conv"] != c.id for r in old) >= MOST: raise HTTPException(409, f"You can share with up to {MOST} chats at once")
+    now = M.now_ms(); key = f"{u.id}:{secrets.token_hex(8)}"; until = now + b.minutes * 60_000
+    db.add(M.KV(ns=NS, key=key, value={"conv": c.id, "from": u.id, "to": [i for i in c.members if i != u.id], "until": until, "lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": now}))
+    out = send_into(db, c, MsgIn(text="Live location"), u, ref={"liveLocation": {"id": key, "until": until}})      # one commit: no share without its message
+    return {"id": key, "until": until, "message": out}
+
+
+def _seen(db: Session, sid: str, u: M.User) -> tuple[dict, M.User]:
+    """The share for someone who may know of it; anything else is "not found", without a reason."""
+    from .adult import is_known_adult
+    from .leaving import gone_for
+    from .private_chats import reading
+    from .routes_chat import get_conv
+    from .v2common import blocked_between
+    r = db.get(M.KV, (NS, sid), populate_existing=True); v = (r.value if r else None) or {}; no = HTTPException(404, "Not found")
+    if not v or not (who := db.get(M.User, v["from"])): raise no
+    c = get_conv(db, v["conv"], u); reading(db, u, c)
+    if who.id == u.id: return v, who
+    if who.id not in c.members or blocked_between(db, u.id, who.id) or gone_for(u, who) or who.suspended: raise no
+    if not v.get("end") and (u.id not in (v.get("to") or []) or not is_known_adult(u)): raise no
+    return v, who
+
+@router.get("/live-location/{sid}")
+def look(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    v, who = _seen(db, sid, u); mine_ = who.id == u.id
+    if v.get("end") or v["until"] <= M.now_ms(): return {"id": sid, "live": False, "mine": mine_, "until": v.get("end") or v["until"]}
+    if _why_not(db, who) is not None: raise HTTPException(404, "Not found")      # the switch, their own switch or the gate closed since
+    from .map_shapes import map_tiles
+    return {"id": sid, "live": True, "mine": mine_, "name": who.name, "until": v["until"], "at": v["at"], "lat": v["lat"], "lng": v["lng"], "map": map_tiles(db)}
+
+@router.put("/live-location/{sid}")
+def move(sid: str, b: At, u: M.User = Depends(write_limit("live_location_move")), db: Session = Depends(get_db)):
+    if not sid.startswith(f"{u.id}:") or not db.get(M.KV, (NS, sid)): raise HTTPException(404, "Not found")
+    r = kv_lock(db, NS, sid); v = r.value; closed = _why_not(db, u) is not None
+    if v.get("end") or v["until"] <= M.now_ms() or closed:
+        if not v.get("end"): r.value = _over(v, None if closed else v["until"])
+        db.commit(); return {"live": False}
+    r.value = {**v, "lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": M.now_ms()}; db.commit()
+    return {"live": True, "until": v["until"]}
+
+@router.post("/live-location/{sid}/stop")
+def stop(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The sharer, always: also with the switch OFF."""
+    if not sid.startswith(f"{u.id}:") or not db.get(M.KV, (NS, sid)): raise HTTPException(404, "Not found")
+    _end(db, sid); db.commit(); return {"live": False}
+
+
+def sweep(db: Session) -> int:
+    """Over: the place goes. A day later the row does."""
+    now = M.now_ms(); n = 0
+    for k in [r.key for r in db.scalars(select(M.KV).where(M.KV.ns == NS)) if (r.value.get("end") or r.value.get("until", 0)) <= (now - DAY if r.value.get("end") else now)]:
+        r = kv_lock(db, NS, k)
+        if not r.value or (r.value.get("end") or now) <= now - DAY: db.delete(r)
+        elif not r.value.get("end"): r.value = _over(r.value, r.value["until"]); n += 1
+    db.commit(); return n

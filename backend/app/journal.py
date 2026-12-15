@@ -29,7 +29,7 @@ from . import models as M
 ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
             "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense",
             "tax_payable": "liability", "deferred_revenue": "liability",
-            "gateway_fees": "expense", "gst_input_credit": "asset"}
+            "gateway_fees": "expense", "gst_input_credit": "asset", "receivable": "asset"}      # receivable: debit notes not paid yet
 PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet"}
 
 
@@ -101,7 +101,9 @@ def _gst(db: Session, source: str, ref: str, gross: int, party_id: str | None, t
     from . import gst
     if not gross or not gst.on(db): return 0
     s = gst.settings(db); u = db.get(M.User, party_id) if party_id else None
-    return gst.total_tax(gst.snapshot(db, source, ref, gross, party_id, buyer_state=gst.state_of_user(u, s["stateCode"]), test_mode=test_mode))
+    from . import buyer_gst
+    if (b := buyer_gst.of(db, party_id)): db.merge(M.KV(ns=buyer_gst.DOC, key=ref[:80], value=b))      # printed on this document for good
+    return gst.total_tax(gst.snapshot(db, source, ref, gross, party_id, buyer_gstin=b["gstin"] if b else None, buyer_state=gst.state_of_user(u, s["stateCode"]), test_mode=test_mode))
 
 def on_creator_sale(db: Session, o: M.Order, product: str, creator_share: int, commission: int, parts: dict[str, int] | None = None):
     tax = _gst(db, "commission", f"sale:{o.id}", commission, o.creator_id, o.test_mode)  # our fee is a supply to the creator

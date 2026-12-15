@@ -27,6 +27,7 @@ import { EarlyAccess } from './pages/EarlyAccess';
 import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
+import { LaunchControl } from './pages/LaunchControl';
 import { MyDayPage } from './pages/MyDay';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
 import { PeopleDesk } from './pages/PeopleDesk';
@@ -59,7 +60,7 @@ import { SystemCheck } from './pages/SystemCheck';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
 import { Zones } from './pages/Zones';
-import { PersonBilling } from './pages/PersonBilling';
+import { Bills, PersonBilling } from './pages/PersonBilling';
 import { Coupons } from './pages/Coupons';
 import { Costs } from './pages/Costs';
 import { AiModels } from './pages/AiModels';
@@ -123,6 +124,8 @@ import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { FinanceStatements, MoneyPages } from './pages/FinanceHome';
+import { PayReady } from './pages/PayReady';
+import { BankCheck, MoneyFiles, PayEvents } from './pages/PayEvents';
 import { AllKeys } from './pages/AllKeys';
 import type { ReactNode } from 'react';
 import { ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
@@ -139,6 +142,8 @@ import { V2_GROUPS, v2GroupOf } from './layoutV2Groups';
 import { applyAdminMotion, wireClickMoments } from './motion';
 import { diff as settingsDiff, plainPath } from './settingsDiff';
 import { wireTableCards } from './tableCards';
+import { wirePressFeedback } from './pressFeedback';
+import { closedNote } from './closedNote';
 import { SECTIONS as NAV20, byTreeOrder, sectionOf, subOf, subsOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
@@ -270,6 +275,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['gamesdesk', 'Games'],
   ['smartfilters', 'Smart Filters'],
   ['filtermanager', 'Filter Manager'],
+  ['launch', 'Launch control'],
   ['switchdesk', 'Switch desk'],
   ['settingstools', 'Settings tools'],
   ['enterprise', 'Enterprise'],
@@ -396,6 +402,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   gamesdesk: 'config.read',
   smartfilters: 'config.read',
   filtermanager: 'config.read',
+  launch: 'config.read',
   switchdesk: 'config.read',
   settingstools: 'config.read',
   enterprise: 'marketing.read',
@@ -542,7 +549,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   health: 'ops.read',
   costs: 'finance.read',
 };
-type MyPerms = { role: string; perms: string[]; granular: boolean };
+type MyPerms = { role: string; perms: string[]; granular: boolean; closed?: string[] };
 const PermCtx = createContext<MyPerms | null>(null);
 /** Does this staff member's role include a permission? A page asks only for what the role may read, so the rest of it still works. */
 const useMay = () => { const p = useContext(PermCtx)?.perms; return (k: string) => !!p?.includes(k); };
@@ -604,7 +611,7 @@ const statusTone: Record<string, string> = { pending: 'amber', pending_review: '
 const St = ({ v }: { v: string }) => <Pill tone={statusTone[v] ?? 'gray'}>{v.replace('_', ' ')}</Pill>;
 const NotReady = ({ children }: { children: ReactNode }) => <div className="notready"><Icon name="key" size={16} /><span>{children}</span></div>;
 function ApiErr({ msg, retry }: { msg: string; retry?: () => void }) {
-  if (msg === SWITCHED_OFF) return <Card><b>Switched off</b><p className="muted">{msg}</p></Card>;      // a part that is off is not a fault: no red box, no Retry
+  if (msg === SWITCHED_OFF) return <Card><b>Switched off</b><p className="muted">{msg}</p><a className="btn sm ghost" href="#/switchdesk">Open Switch desk</a></Card>;      // a part that is off is not a fault: no red box, no Retry
   return <Card className="apierr"><b>This could not be loaded</b><div className="errbox">{msg}</div>
     {retry && <button className="btn sm ghost" onClick={retry}>Retry</button>}</Card>;
 }
@@ -1763,7 +1770,7 @@ function LimitsPage() {
     <div className="grid g2">
       <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => !(k in PLANNED_SWITCHES) && e.eff.features[k] !== true).length} off</Pill>}>
         {FEATURE_KEYS.filter(k => !(k in PLANNED_SWITCHES)).map(k => { const on = e.eff.features[k] === true; const set = e.draft.features && k in e.draft.features;
-          return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k] ?? keyWords(k)}</b><code className="easykey">features.{k}</code></div><Src set={!!set} />
+          return <div key={k} className="frow" data-feature={k}><div className="grow"><b title={`features.${k}`}>{FEATURE_DESC[k] ?? keyWords(k)}</b></div><Src set={!!set} />
             {set && <button className="iconbtn sm" aria-label={'Clear ' + k} onClick={() => e.upd(d => { delete d.features[k]; })}><Icon name="x" size={13} /></button>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
       </Card>
@@ -2082,7 +2089,7 @@ function MoneyPage() {
   return <Gate rs={[st]}>{() => {
     if (!d) return null;
     const dirty = JSON.stringify(d) !== JSON.stringify(st.data); const set = (p: Partial<MoneySettings>) => setD({ ...d, ...p });
-    const payReady = !plugs.data || plugs.data.razorpay?.configured || plugs.data.cashfree?.configured;
+    const payReady = !plugs.data || ['razorpay', 'cashfree', 'phonepe', 'paytm', 'payu'].some(k => plugs.data?.[k]?.configured);
     return <>
       <EarnSwitches />
       <ProfessionPrices />
@@ -2238,7 +2245,9 @@ const PLUGS: { k: string; name: string; desc: string; fields: [string, string, b
   { k: 'maps', name: 'Maps', desc: 'Place search & location tags. Google Geocoding or Mapbox.', fields: [['key', 'API key / access token', true]] },
   { k: 'turn', name: 'TURN (calls)', desc: 'Relay for voice & video calls behind strict NATs. Use a shared secret (coturn use-auth-secret) for short-lived credentials, or a static username + credential.', fields: [['urls', 'URLs (comma-separated turn:, turns:, stun:)', false], ['username', 'Static username', false], ['credential', 'Static credential', true], ['sharedSecret', 'Shared secret (coturn static-auth-secret)', true]] },
   { k: 'expo', name: 'Expo push', desc: 'Push notifications via the Expo Push API. Works without a token; add an access token if Enhanced Push Security is on.', fields: [['accessToken', 'Access token (optional)', true]] },
-  { k: 'payu', name: 'PayU', desc: 'PayU payment keys (merchant key + salt). Stored encrypted now; checkout uses Razorpay/Cashfree until the PayU adapter ships.', fields: [['merchantKey', 'Merchant key', false], ['salt', 'Salt (v2)', true], ['webhookSecret', 'Webhook secret (optional)', true]] },
+  { k: 'payu', name: 'PayU', desc: 'PayU checkout. Used only when you pick it as a payment route in Connect. PayU needs the payer to have an email address.', fields: [['merchantKey', 'Merchant key', false], ['salt', 'Salt (v2)', true], ['webhookSecret', 'Webhook secret (optional)', true]] },
+  { k: 'phonepe', name: 'PhonePe', desc: 'PhonePe checkout. Used only when you pick it as a payment route in Connect. Webhook: choose SHA in PhonePe, and enter its username:password here.', fields: [['clientId', 'Client ID', false], ['clientVersion', 'Client version', false], ['clientSecret', 'Client secret', true], ['webhookSecret', 'Webhook username:password', true]] },
+  { k: 'paytm', name: 'Paytm', desc: 'Paytm checkout. Used only when you pick it as a payment route in Connect.', fields: [['mid', 'Merchant ID (MID)', false], ['website', 'Website name (optional)', false], ['merchantKey', 'Merchant key', true]] },
   { k: 'jioTrueConnect', name: 'Jio TrueConnect (SMS)', desc: 'Alternative DLT SMS route. Stored encrypted now; login SMS uses MSG91 until this adapter ships.', fields: [['apiKey', 'API key', true], ['entityId', 'DLT entity ID', false], ['senderId', 'Sender ID (header)', false], ['templateId', 'OTP template ID', false], ['apiUrl', 'API base URL', false]] },
   { k: 'razorpayx', name: 'RazorpayX (creator payouts)', desc: 'Sends creator payouts. Nothing is paid out until payouts are switched on.', fields: [['keyId', 'Key ID', false], ['accountNumber', 'Account number', false], ['keySecret', 'Key secret', true], ['webhookSecret', 'Webhook secret', true]] },
   { k: 'cashfreePayouts', name: 'Cashfree Payouts', desc: 'The other way to send creator payouts.', fields: [['clientId', 'Client ID', false], ['clientSecret', 'Client secret', true], ['webhookSecret', 'Webhook secret', true]] },
@@ -2490,6 +2499,13 @@ function MemberAccountMode({ id }: { id: string }) {
     </>}
   </>;
 }
+/** One person's billing inside their own panel. It loads only when asked for, because every look is kept in the history. */
+function MemberBilling({ id }: { id: string }) {
+  const [open, setOpen] = useState(false); const toast = useContext(ToastCtx);
+  const fin = (useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []).includes('finance.read');
+  if (!fin) return null;
+  return <><h6 className="dsec">Billing</h6>{open ? <Bills id={id} say={toast} /> : <div><button className="btn sm ghost" onClick={() => setOpen(true)}>Show orders, plans and refunds</button><p className="note">Opening this is kept in the history.</p></div>}</>;
+}
 function MemberDrawer({ id, close }: { id: string; close: () => void }) {
   const r = useApi<Member>('/admin/users/' + encodeURIComponent(id));
   useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && close(); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [close]);
@@ -2514,6 +2530,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
         <span>Joined</span><span>{when(m.createdAt)}</span><span>User id</span><code>{m.id}</code></div>
       <MemberSecurity id={m.id} />
       <MemberAccountMode id={m.id} />
+      <MemberBilling key={m.id} id={m.id} />
     </>}
   </aside></div>;
 }
@@ -2607,7 +2624,7 @@ type ReconRun = { id: string; kind: string; by: string; at: number; summary: Rec
 function ReconPage() {
   const runs = useApi<ReconRun[]>('/admin/money/reconcile/runs'); const { run, busy } = useAct();
   const [open, setOpen] = useState<ReconRun | null>(null);
-  const [provider, setProvider] = useState<'razorpay' | 'cashfree'>('razorpay'); const [csv, setCsv] = useState('');
+  const [provider, setProvider] = useState<'razorpay' | 'cashfree' | 'phonepe' | 'paytm' | 'payu'>('razorpay'); const [csv, setCsv] = useState('');
   const ledger = () => run(() => api<ReconRun>('/admin/money/reconcile', { method: 'POST' }), 'Ledger check finished', x => { setOpen(x); runs.reload(); });
   const settle = () => {
     const rows = csv.split(/\r?\n/).map(l => l.split(/[,\t;]/).map(c => c.trim())).filter(c => c.length >= 2 && c[0] && /^\d+(\.\d+)?$/.test(c[1])).map(c => ({ orderId: c[0], amount: Math.round(Number(c[1]) * 100) }));
@@ -2620,7 +2637,7 @@ function ReconPage() {
     <div className="grid g2">
       <Card title="Check our own records"><p className="note">Checks every order: stale unpaid, fees, missing subscriptions, over-refunds, status mismatches. Money totals count real (not test) orders only.</p>
         <button className="btn prism" disabled={busy} onClick={ledger}>Run the check</button></Card>
-      <Card title="Compare the provider's settlement file"><div className="row"><select value={provider} onChange={e => setProvider(e.target.value as any)}><option value="razorpay">Razorpay</option><option value="cashfree">Cashfree</option></select></div>
+      <Card title="Compare the provider's settlement file"><div className="row"><select value={provider} onChange={e => setProvider(e.target.value as any)}><option value="razorpay">Razorpay</option><option value="cashfree">Cashfree</option><option value="phonepe">PhonePe</option><option value="paytm">Paytm</option><option value="payu">PayU</option></select></div>
         <textarea className="wide" rows={5} placeholder={'One row per order: orderId, amount in ₹\nord_abc123, 499\nord_def456, 99.50'} value={csv} onChange={e => setCsv(e.target.value)} />
         <button className="btn prism" disabled={busy || !csv.trim()} onClick={settle}>Compare with our records</button></Card>
     </div>
@@ -2765,7 +2782,11 @@ function FinancePage() {
   return <Gate rs={[r]}>{() => { const d = r.data!; const mmax = Math.max(1, ...d.revenue.byMonth.map(m => m.gross)); const lc = d.settlements.ledgerCheck;
     return <>
       <MoneyPages />
+      <PayReady />
+      <PayEvents />
       <FinanceStatements />
+      <MoneyFiles />
+      <BankCheck />
       <Card title="Income by stream · last 6 months (from the books)" extra={<LivePill />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
         : !inc.data.total ? <p className="empty">No income booked yet. Each stream fills in from the journal once paid orders, ad spend or subscriptions are booked (test mode is left out).</p>
         : <table><thead><tr><th>Stream</th><th className="r">Income</th></tr></thead><tbody>{inc.data.streams.map(x => <tr key={x.key}><td>{x.label}</td><td className="r num">{paise(x.total)}</td></tr>)}
@@ -2934,6 +2955,11 @@ GUIDES.push(
     <>In the Cashfree Merchant Dashboard switch to <b>Sandbox</b> → Developers → API Keys and copy the App ID and Secret key.</>,
     <>In Plugs → Cashfree keep mode <b>Test</b> (uses <code>sandbox.cashfree.com</code>), paste both, Save and Test connection.</>,
     <>Add a webhook to <code>{API_URL}/webhooks/cashfree</code> for payment-link events. Signatures are verified with <code>timestamp + body</code> HMAC-SHA256.</>] },
+  { t: 'Connect PhonePe, Paytm or PayU', icon: 'plugs', href: '#/plugs', link: 'Open Plugs', steps: [
+    <>In Plugs open the gateway, keep mode <b>Test</b>, paste the test keys from its dashboard, Save and <b>Test connection</b>.</>,
+    <>Add the webhook in its dashboard: <code>{API_URL}/webhooks/phonepe</code>, <code>{API_URL}/webhooks/paytm</code> or <code>{API_URL}/webhooks/payu</code>.</>,
+    <>In Connect pick it as the first or second payment route. Until then its keys are stored and nothing uses them.</>,
+    <>An order is marked paid only after the server has asked the gateway itself.</>] },
   { t: 'Run a brand promo for one state', icon: 'promos', href: '#/promos?edit=new', link: 'Open Promos', steps: [
     <>Promos are our own brand messages (not ads): they show to everyone the targeting matches, labelled “From LoopVib”.</>,
     <>In Promos press <b>New promo</b>. Add a title, body, CTA label and https link; upload an image or video (resumable, checked by contents) or paste a media URL.</>,
@@ -3145,6 +3171,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   gamesdesk: GamesDesk,
   smartfilters: SmartFilters,
   filtermanager: FilterManager,
+  launch: LaunchControl,
   switchdesk: SwitchDesk,
   settingstools: SettingsTools,
   enterprise: Enterprise,
@@ -3259,7 +3286,7 @@ function Console() {
   useEffect(() => { countOpen(slug, localStorage); }, [slug]);
   const n20 = layers.data?.layers.base?.features?.adminNav20 !== false;   // ON by default (owner 12 Dec), like the server's own default: a server that never saved the switch shows the numbered sidebar; an admin can switch it off
   useEffect(() => { applyAdminMotion((layers.data?.layers.base as any)?.motion); wireClickMoments(); }, [layers.data]);
-  useEffect(() => { wireTableCards(); }, []);   // phone: tables become cards   // admin-panel-web motions (all OFF by default)
+  useEffect(() => { wireTableCards(); wirePressFeedback(); }, []);   // phone: tables become cards   // admin-panel-web motions (all OFF by default)
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
   const View = VIEWS[slug];
   const title = PAGES.find(p => p[0] === slug)![1];
@@ -3283,7 +3310,7 @@ function Console() {
             <LookPicker />
             <button className="btn sm ghost" onClick={() => setSession(null)}>Sign out</button></div>
         </header>
-        <div className="content">{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
+        <div className="content">{closedNote(slug, sectionOf(slug), mp.data?.closed) && <p className="notready" role="note"><Icon name="key" size={16} /><span>{closedNote(slug, sectionOf(slug), mp.data?.closed)}</span></p>}{showsIntro(slug) && <section className="card page-intro" aria-label={`About ${title}`}><p><b>{HELP[slug] ?? title}</b></p><p className="muted">{NEXT[slug]}</p></section>}<PermCtx.Provider value={mp.data}>{mp.error ? <ApiErr msg={mp.error} retry={mp.reload} /> : !mp.data ? <p className="loading">Loading your permissions…</p>
           : can(slug) ? <>{['announcements', 'boosts', 'promocentre', 'promos'].includes(slug) ? <ContentApprovals /> : null}<View /></> : <Card title="No access"><p className="muted">Your role ({mp.data.role.replace(/_/g, ' ')}) doesn't include <code>{PAGE_PERM[slug]?.split('|').join(' or ')}</code>. Ask the owner to grant it in the Roles and permissions.</p></Card>}</PermCtx.Provider></div>
       </main>
       {toastMsg && <div className={'toast' + (toastMsg.startsWith('Error') ? ' bad' : '')} role="status"><Icon name={toastMsg.startsWith('Error') ? 'x' : 'check'} size={16} />{toastMsg}</div>}

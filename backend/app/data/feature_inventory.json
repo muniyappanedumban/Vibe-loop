@@ -1,4 +1,93 @@
 {
+  "trialVideo": {
+    "name": "Trial videos",
+    "purpose": "A video is shown first to people who do not follow its author. The author sees the numbers and decides whether to share it with everyone. Adults only",
+    "category": "future",
+    "place": "Make",
+    "status": "development"
+  },
+  "roundVideo": {
+    "name": "Round video messages",
+    "purpose": "A short video from the front camera, shown in a circle and played inside the chat",
+    "category": "future",
+    "place": "A chat",
+    "status": "development"
+  },
+  "liveLocation": {
+    "name": "Live location in a chat",
+    "purpose": "A person shares where they are with one chat, for a time they pick. It ends by itself, and they can stop it at any moment. Adults only",
+    "category": "future",
+    "place": "A chat",
+    "status": "development"
+  },
+  "creditsLow": {
+    "name": "Low credits notice",
+    "purpose": "One line in the app when a person's service credits run low. Staff set the number",
+    "category": "future",
+    "place": "Wallet",
+    "status": "development"
+  },
+  "planPause": {
+    "name": "Pause a plan",
+    "purpose": "People can pause a paid plan once in a paid time and keep the days that were left. Staff set how long a pause may last",
+    "category": "future",
+    "place": "My plan",
+    "status": "development"
+  },
+  "buyerGstin": {
+    "name": "GST details of a buyer",
+    "purpose": "People can give their business name, GSTIN and address, and their next receipts show them",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
+  "debitNotes": {
+    "name": "Debit notes",
+    "purpose": "Finance can bill more on an earlier tax invoice, with a second person's approval. Nobody is charged by it",
+    "category": "future",
+    "place": "Admin",
+    "status": "development"
+  },
+  "payNotDone": {
+    "name": "Payment not completed notice",
+    "purpose": "People get one line in the app when a payment they started didn't go through",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
+  "payMail": {
+    "name": "Payment e-mails",
+    "purpose": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
+  "rjiPricesLimits": {
+    "name": "RAJI prices by area and person, and monthly limits",
+    "purpose": "Staff set a RAJI plan price for an area or one person, and limits for the month, talking time, text length and answers at the same time",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
+  "proformaInvoice": {
+    "name": "Proforma invoice",
+    "purpose": "People can open a proforma invoice for a payment they started and have not paid yet",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
+  "uploadQualityEach": {
+    "name": "Choose quality for each upload",
+    "purpose": "People who turn on Ask each time pick 720p, HD or Original before each photo or video",
+    "category": "utility",
+    "place": "Settings"
+  },
+  "planChangeNow": {
+    "name": "Change plan part-way",
+    "purpose": "People can start a dearer plan today and pay only the difference for the days left. The renewal date stays the same.",
+    "category": "utility",
+    "place": "Plan"
+  },
   "mediaCostModel": {
     "name": "Media and call cost estimate",
     "purpose": "Admin sees what storage, traffic, video sizes and call relays would cost a month, from prices the admin types",

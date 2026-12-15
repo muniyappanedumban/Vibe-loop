@@ -179,10 +179,11 @@ def export_all(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 
 def collect_chats(u: M.User, db: Session, own_only: bool = False) -> list:
     """own_only (staff): other people's words, names and a chat title made of a name are left out."""
+    from .chat_story_extras import since
     from .routes_chat import my_convs, visible
     now = M.now_ms(); out = []
     for c in my_convs(db, u):
-        msgs = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id).order_by(M.ChatMsg.at).limit(5000)).all()
+        msgs = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.at >= since(db, c, u.id)).order_by(M.ChatMsg.at).limit(5000)).all()
         if own_only:
             out.append({"id": c.id, "group": c.group, **({"title": c.title} if c.group else {}),
                         "messages": [{"at": m.at, "from": "me" if m.sender == u.id else "other", "kind": m.kind,

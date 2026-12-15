@@ -21,9 +21,9 @@ export function PayLive() {
   const set = async (on: boolean) => { if (on && !(await sure('Allow live payments? Customers will then pay real money when live keys are set.'))) return; setBusy(true); setMsg('');
     try { await api('/admin/money/live', { method: 'PUT', body: { on } }); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="banner"><p><b>Customer payments</b></p>
-    {q.data.gateways.map(g => <p key={g.name}>{g.name === 'razorpay' ? 'Razorpay' : 'Cashfree'}: {g.set ? `keys set (${g.source === 'server' ? 'server secrets' : 'saved in admin'}), ${g.mode === 'live' ? 'LIVE: real money' : 'test: no real money'}, webhook secret ${g.webhookSet ? 'set' : 'not set'}` : 'keys not set'}.</p>)}
+    {q.data.gateways.map(g => <p key={g.name}>{({ razorpay: 'Razorpay', cashfree: 'Cashfree', phonepe: 'PhonePe', paytm: 'Paytm', payu: 'PayU' } as Record<string, string>)[g.name] ?? g.name}: {g.set ? `keys set (${g.source === 'server' ? 'server secrets' : 'saved in admin'}), ${g.mode === 'live' ? 'LIVE: real money' : 'test: no real money'}, webhook secret ${g.webhookSet ? 'set' : 'not set'}` : 'keys not set'}.</p>)}
     <p>Taking real money is {q.data.live ? <b>ALLOWED by the owner</b> : 'refused by the server until the owner allows it'}.</p>
-    {q.data.live ? <button className="btn sm" disabled={busy} onClick={() => set(false)}>Stop live payments</button> : me.data?.role === 'owner' ? <button className="btn sm ghost" disabled={busy} onClick={() => set(true)}>Allow live payments…</button> : null}
+    {q.data.live ? <button className="btn sm" disabled={busy} onClick={() => set(false)}>Stop live payments</button> : me.data?.role === 'owner' ? <a className="btn sm ghost" href="#/finance">Steps before real payments</a> : null}
     {msg ? <p role="alert">{msg}</p> : null}</div>;
 }
 

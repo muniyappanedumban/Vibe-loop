@@ -610,8 +610,8 @@ def feature(db: Session, u: M.User | None, flag: str, side: str | None = None) -
     """side: "glow" or "hush" for a switch that has one per section (feature_registry.PAIRED). Resolved per user; cached on the session (one request / one frame) so loops don't re-resolve the config."""
     from . import config_resolver as R
     ck = ("vl_features", u.id if u else None)
-    if ck not in db.info: db.info[ck] = R.resolve(db, u)["features"]
-    from .feature_registry import asked
+    from .feature_registry import CLIENT, asked
+    if ck not in db.info: db.info[ck] = R.resolve(db, u, client=CLIENT.get())["features"]      # the phone asking: device and app version layers hold here too, as in /app-config
     ok = asked(db.info[ck], flag, side)
     if ok and u is not None:
         from .pulse import note_use; note_use(db, u.id, flag)
