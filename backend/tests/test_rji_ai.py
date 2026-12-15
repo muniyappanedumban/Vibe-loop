@@ -249,3 +249,17 @@ def test_take_me_there_is_a_link_by_rule_and_sos_still_comes_first(client, riya,
     on(); r = client.post("/rji/chat", headers=riya, json={"text": "find chai shops"}).json()["reply"]
     assert r["intent"] == "navigate" and r["source"] == "rules" and r["actions"] == [{"label": "Search “chai shops”", "route": "Search", "params": {"q": "chai shops"}}]
     r = client.post("/rji/chat", headers=riya, json={"text": "show my earnings"}).json()["reply"]; assert r["actions"][0]["route"] == "Earnings"
+
+
+def test_conversations_search_pin_rename_archive(client, riya, on, no_model):
+    on()
+    a = client.post("/rji/chat", headers=riya, json={"text": "remember the tailor is near the temple"}).json()["conversationId"]
+    b = client.post("/rji/chat", headers=riya, json={"text": "remind me to pay rent at 9 am"}).json()["conversationId"]
+    L = lambda **q: [x["id"] for x in client.get("/rji/conversations", headers=riya, params=q).json()["items"]]      # noqa: E731
+    assert L(q="tailor") == [a] and a in L() and b in L()
+    assert client.patch(f"/rji/conversations/{a}", headers=riya, json={"pinned": True, "title": "Tailor"}).json()["title"] == "Tailor"
+    assert L()[0] == a
+    client.patch(f"/rji/conversations/{b}", headers=riya, json={"archived": True})
+    assert b not in L() and L(archived=True) == [b]
+    assert client.patch(f"/rji/conversations/{a}", headers=login(client, "u1@demo.vibeloop.app"), json={"pinned": False}).status_code == 404     # not mine
+    client.delete("/rji/conversations", headers=riya)
