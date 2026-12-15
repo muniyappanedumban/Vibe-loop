@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { canRun, isWake, WAKE } from '../src/lib/rjiAlways';
+import { canRun, isWake, WAKE, mayFetch } from '../src/lib/rjiAlways';
 import { createRequire } from 'node:module'; const plug = createRequire(import.meta.url)('../plugins/withRajiAlways.js')._test;
 test('always listening runs only with both switches, Android, a model and battery', () => {
   const ok = { admin: true, mine: true, os: 'android', modelDir: '/m', battery: 0.8 };
@@ -13,4 +13,16 @@ test('manifest gets mic permissions and a microphone foreground service', () => 
   for (const p of plug.PERMS) assert.ok(m.manifest['uses-permission'].some((x: any) => x.$['android:name'] === p));
   const s = m.manifest.application[0].service.find((x: any) => x.$['android:name'] === plug.SERVICE); assert.equal(s.$['android:foregroundServiceType'], 'microphone');
   assert.equal(plug.apply(m).manifest['uses-permission'].length, plug.PERMS.length);
+});
+
+test('mayFetch follows the admin rules: quiet needs charging, cellular only when allowed, a tap skips charging', () => {
+  const f = { quiet: true, cellular: false, userButton: true };
+  assert.equal(mayFetch(f, { type: 'wifi', isConnected: true }, true), true);
+  assert.equal(mayFetch(f, { type: 'wifi', isConnected: true }, false), false);
+  assert.equal(mayFetch(f, { type: 'cellular', isConnected: true }, true), false);
+  assert.equal(mayFetch({ ...f, cellular: true }, { type: 'cellular', isConnected: true }, true), true);
+  assert.equal(mayFetch(f, { type: 'wifi', isConnected: true }, false, true), true);
+  assert.equal(mayFetch({ ...f, userButton: false }, { type: 'wifi', isConnected: true }, false, true), false);
+  assert.equal(mayFetch({ ...f, quiet: false }, { type: 'wifi', isConnected: true }, true), false);
+  assert.equal(mayFetch(f, { type: 'none', isConnected: false }, true), false);
 });

@@ -19,7 +19,7 @@ import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
 import { useNavigation } from '@react-navigation/native';
 import { View, ScrollView, Linking, Platform } from 'react-native';
-import { syncAlways } from '../lib/rjiAlways';
+import { syncAlways, setupNow, modelReady } from '../lib/rjiAlways';
 import { Screen, Header, Btn, Chip, Field, Row, ToggleRow, Tag, useToast, LoadState } from '../components/UI';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
@@ -144,6 +144,8 @@ export const alwaysText = (nav: { navigate: (r: string) => void }) => ({ title: 
 export function RjiSettings({ navigation }: any) {
   const adsOn = useConfig(x => sectionOn('Business', x.cfg.features as any));      // Ads Manager off: no ad help either
   const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast(); const wakeAdmin = useConfig(x => (x.cfg.features as any).rjiWakeWord === true); const callVoiceAdmin = useConfig(x => (x.cfg.features as any).rjiCallVoice === true); const allDay = useConfig(x => (x.cfg.features as any).rjiVoice247 === true);
+  const [always, setAlways] = React.useState<any>(null); const [setup, setSetup] = React.useState<'idle' | 'busy' | 'ready' | 'nonet' | 'off'>('idle');
+  React.useEffect(() => { if (allDay && Platform.OS === 'android') call('GET', '/rji/voice/capabilities').then(c => setAlways(c?.always ?? null)).catch(() => {}); }, [allDay, setup]);
   const [s, setS] = useState<Settings | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { if (on) call<Settings>('GET', '/rji/settings').then(setS).catch(e => setErr(e?.message ?? 'Could not load')); }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_settings", "RAJI Settings")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
@@ -170,6 +172,7 @@ export function RjiSettings({ navigation }: any) {
           <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.wakesub', 'On this phone only. A listening sign shows. It stops on low battery and when you leave the app.')}</Text></> : null}
         {wakeAdmin && allDay && Platform.OS === 'android' ? <><ToggleRow label={$t('app.screens.RjiSettings.allday', 'Listen for “Hello RAJI” all day')} value={(s as any).voice247 === true} onChange={v => save({ voice247: v } as any).then(() => syncAlways(alwaysText(navigation)))} />
           <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.alldaysub', 'A “RAJI is listening” notice stays on while it is on. Only “Hello RAJI” is heard; nothing is kept. It stops on low battery.')}</Text></> : null}
+        {wakeAdmin && allDay && Platform.OS === 'android' && (s as any).voice247 === true && always && always.fetch?.userButton && !modelReady(always.model) ? <Btn small kind="ghost" title={setup === 'busy' ? $t('app.screens.RjiSettings.settingup', 'Setting up…') : $t('app.screens.RjiSettings.setupnow', 'Set up voice on this phone now')} onPress={() => { if (setup === 'busy') return; setSetup('busy'); setupNow(alwaysText(navigation)).then(r => { setSetup(r); show(r === 'ready' ? $t('app.screens.RjiSettings.setupdone', 'RAJI is ready to hear “Hello RAJI”.') : r === 'nonet' ? $t('app.screens.RjiSettings.setupnonet', 'Not now: connect to Wi-Fi and try again.') : $t('app.screens.RjiSettings.setupoff', 'Not available yet.')); }); }} /> : null}
         {callVoiceAdmin ? <><ToggleRow label={$t('app.screens.RjiSettings.callvoice', 'Let RAJI speak in my calls when I ask')} value={(s as any).callVoice === true} onChange={v => save({ callVoice: v } as any)} />
           <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.callvoicesub', 'RAJI first tells the other person that an AI assistant is speaking. RAJI never records calls.')}</Text></> : null}
         <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiSettings.voicenote', 'Voice is self-hosted or your phone\'s own voice. Nothing you say goes to a paid service. Off: voice chats are answered and forgotten.')}</Text></Card>

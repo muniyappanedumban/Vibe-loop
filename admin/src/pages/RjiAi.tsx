@@ -17,7 +17,7 @@ type Ent = { tiers: string[]; catalogue: Record<string, { name: string; engine: 
 type Plans = Record<string, { name: string; month: number; year: number; trialDays: number; on: boolean; custom: boolean; blurb: string }>;
 type Person = { user: { id: string; handle: string }; tier: string; admin: { tier?: string; until?: number; limits?: Record<string, number>; off?: string[]; suspended?: boolean; note?: string }; usageToday: Record<string, number> };
 type Models = { paidOpen?: boolean; disabledModels?: string[]; serverUrl: string; serverModel: string; serverOn: boolean; externalOn: boolean; externalModel: string; timeoutSec: number; maxTokens: number; serverPerDay: Record<string, number>; phoneOn: boolean; phoneModelName: string; phoneModelUrl: string; phoneModelMb: number; phoneModelMd5: string; phoneMinRamGb: number; phoneWifiOnly: boolean };
-type VoiceCfg = { maxClipSec: number; languages: string[]; deviceSpeech: boolean; maxSayChars: number; listen: boolean; serverVoices: string[]; all: { code: string; name: string; native: string }[]; disclosure: Record<string, string>; note: string };
+type VoiceCfg = { wakeFetch?: { quiet: boolean; cellular: boolean; userButton: boolean }; maxClipSec: number; languages: string[]; deviceSpeech: boolean; maxSayChars: number; listen: boolean; serverVoices: string[]; all: { code: string; name: string; native: string }[]; disclosure: Record<string, string>; note: string };
 type Integ = { items: { id: string; name: string; available: boolean; configured: boolean; note: string }[]; note: string };
 type Shield = { adminAlertLevel: 'caution' | 'warning' | 'danger'; notifyUsers: boolean; extraKeywords: string[]; keepDays: number; takeMeThere: { label: string; page: string }[]; patterns: string[]; limits: string };
 type Desk = { sections: { key: string; name: string; on: boolean; page: string }[]; queues: { what: string; n: number; page: string }[]; numbers: Record<string, any>; suggestions: string[];
@@ -151,6 +151,11 @@ export function RjiAi() {
       <table className="tbl"><tbody>
         <tr><td>Longest clip (s)</td><td><input className="narrow" aria-label="max clip seconds" defaultValue={voice.maxClipSec} disabled={busy} onBlur={e => Number(e.target.value) !== voice.maxClipSec && saveVoice({ maxClipSec: Number(e.target.value) })} /></td></tr>
         <tr><td>Phone's own voice may read replies</td><td><Toggle on={voice.deviceSpeech} label="device speech" disabled={busy} onClick={() => saveVoice({ deviceSpeech: !voice.deviceSpeech })} /> <span className="muted">Server voices installed (Piper): {voice.serverVoices.length ? voice.serverVoices.join(', ') : 'none'}</span></td></tr>
+        <tr><td>“Hello RAJI” word files reach the phone</td><td className="row" style={{ gap: 10, flexWrap: 'wrap' }}>{(() => { const f = { quiet: true, cellular: false, userButton: true, ...(voice.wakeFetch ?? {}) }; return <>
+          <Toggle on={f.quiet} label="quietly on Wi-Fi while charging" disabled={busy} onClick={() => saveVoice({ wakeFetch: { ...f, quiet: !f.quiet } })} />
+          <Toggle on={f.cellular} label="mobile data allowed too" disabled={busy} onClick={() => saveVoice({ wakeFetch: { ...f, cellular: !f.cellular } })} />
+          <Toggle on={f.userButton} label="“Set up now” row in the person's settings" disabled={busy} onClick={() => saveVoice({ wakeFetch: { ...f, userButton: !f.userButton } })} />
+          <span className="muted">Owner 15 Dec: both ways, each on/off here. People never see file or model names.</span></>; })()}</td></tr>
         <tr><td>Languages offered</td><td className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{voice.all.map(l => { const on = voice.languages.includes(l.code); return <button key={l.code} className={'chip' + (on ? ' on' : '')} disabled={busy || l.code === 'en'} onClick={() => saveVoice({ languages: on ? voice.languages.filter(x => x !== l.code) : [...voice.languages, l.code] })}>{l.name} · {l.native}</button>; })}</td></tr>
         <tr><td>Disclosure (always spoken first to somebody else)</td><td>{Object.entries(voice.disclosure).map(([c, t]) => <div key={c} className="muted">{c}: {t}</div>)}</td></tr>
       </tbody></table>
