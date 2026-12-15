@@ -241,6 +241,9 @@ Object.assign(ADDON_SCREENS, { BusinessSetup });
 import { BusinessCustomers, BusinessReviews, BusinessNumbers } from '../BusinessMore';
 Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbers });
 import { BusinessStampCard, MyStamps } from '../BusinessStamps';
+import { ShopVisit, ShopVisits, WinBack, WinBackOffers } from '../ShopVisits';
+import { FamilyAlert } from '../../components/ScamShield';
+Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, FamilyAlert });      // features.bizQrVisits, bizWinBack, familyShield (OFF)
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
 Object.assign(ADDON_SCREENS, { RentVehicles, ShopVehicles });      // rental shops' own vehicles (features.shopVehicles, OFF)

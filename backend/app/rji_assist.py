@@ -37,7 +37,18 @@ DOCS = {"email": ("an e-mail with a subject line", "Subject: [what this is about
         "coverLetter": ("a short cover letter for a job", "Dear [hiring manager],\n\nI am applying for the role of [role] at [company].\n\n{points}\n\nMy resume is attached. I would be glad to speak with you.\n\nSincerely,\n[Your name]"),
         "proposal": ("a short business proposal with the headings Need, What we offer, Price and time, Next step", "Need\n[what the customer needs]\n\nWhat we offer\n{points}\n\nPrice and time\n[price] · [time]\n\nNext step\n[how to say yes]"),
         "script": ("a short video script with the parts Start, Middle and End", "Start (first 3 seconds)\n[one line that makes people stay]\n\nMiddle\n{points}\n\nEnd\n[what the viewer should do]"),
-        "caption": ("one social post caption of at most three lines, with no more than three hashtags", "{points}")}
+        "caption": ("one social post caption of at most three lines, with no more than three hashtags", "{points}"),
+        "week": ("a plan of the week for posts and work, Monday to Sunday, one or two short lines for each day", "{points}")}
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+def week_of(points: list[str]) -> str:
+    """The person's own points spread over the seven days, in their order. A point that names a day goes to that day. A day with nothing stays open."""
+    days: list[list[str]] = [[] for _ in DAYS]; rest = []
+    for p in points:
+        hit = next((i for i, d in enumerate(DAYS) if re.search(rf"\b{d}\b", p, re.I)), None)
+        rest.append(p) if hit is None else days[hit].append(re.sub(rf"^{DAYS[hit]}\s*[:,-]\s*", "", p, flags=re.I) or p)
+    for i, p in enumerate(rest): days[i * 7 // len(rest) if len(rest) <= 7 else i % 7].append(p)
+    return "\n\n".join(f"{d}\n" + ("\n".join(f"- {x}" for x in days[i]) or "[free]") for i, d in enumerate(DAYS))
 
 def keeps_numbers(text: str, given: str) -> bool:
     from .rji_biz import keeps_to_facts
@@ -47,7 +58,7 @@ def draft_of(db: Session, u: M.User, doc: str, text: str, lang: str | None, tone
     from . import rji_models
     from .rji_plans import tier_of
     what, layout = DOCS[doc]; points = [x.strip(" -•*") for x in text.splitlines() if x.strip()]
-    plain = layout.format(points="\n".join((f"- {x}" for x in points) if len(points) > 1 and doc != "caption" else points))
+    plain = week_of(points) if doc == "week" else layout.format(points="\n".join((f"- {x}" for x in points) if len(points) > 1 and doc != "caption" else points))
     rule = (f"Write {what} from the person's points" + (f", in a {tone} tone" if tone else "") + (f", in {WRITE[wbase(lang)][0]}" if lang else ", in the same language as the points") +
             ". Use only these points. Where a name, price, date or address is missing, put it in [square brackets] for the person to fill in. Never invent one. Only the text itself.")
     try: out = rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": rule}, {"from": "user", "text": text}], prefer="server")
@@ -64,7 +75,7 @@ def _gate(db: Session, u: M.User):
 
 class AssistIn(BaseModel):
     kind: Literal["summary", "reply", "polish", "tone", "reminders", "actions", "draft"]; text: str = Field(min_length=2, max_length=4000)
-    doc: Literal["email", "letter", "coverLetter", "proposal", "script", "caption"] | None = None      # draft only
+    doc: Literal["email", "letter", "coverLetter", "proposal", "script", "caption", "week"] | None = None      # draft only
     tone: Literal[TONES] | None = None; lang: str | None = Field(default=None, max_length=10)  # type: ignore[valid-type]
     source: Literal["voiceNote"] | None = None      # where the text came from: a voice note's transcript needs features.rjiVoiceActions
 

@@ -1772,6 +1772,10 @@
     "name": "RAJI document summary",
     "line": "People can paste a document's text and get a summary and its key lines from RAJI."
   },
+  "rjiGroupHelp": {
+    "name": "RAJI in a group chat",
+    "line": "Members can ask RAJI a question in a group. The group's owner or an admin turns it on. RAJI never reads the group."
+  },
   "rjiDuet": {
     "name": "RAJI in private chat",
     "line": "Two people in a Hush chat can bring RAJI into that chat as a third voice."
@@ -2790,5 +2794,17 @@
   "voiceSearch": {
     "name": "Search by speaking",
     "line": "Hold the microphone in search and say what you look for. The phone makes the words."
+  },
+  "familyShield": {
+    "name": "Family Scam Shield",
+    "line": "The phone warns about messages that look like a scam. One tap tells a trusted person who agreed, never the message."
+  },
+  "bizWinBack": {
+    "name": "Win back customers",
+    "line": "A shop sends an offer to old customers who agreed to its messages. Staff approve it first. One tap stops it."
+  },
+  "bizQrVisits": {
+    "name": "QR to shop visits",
+    "line": "Customers scan a code at the counter and say which ad brought them. The shop sees counts only."
   }
 }

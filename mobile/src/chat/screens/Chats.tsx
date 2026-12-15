@@ -154,7 +154,7 @@ import { multiMax, MULTI_DEFAULT_MAX } from '../../lib/multiSend';
 import { ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
 import { SealedBubble } from '../SealedBubble';
 import { TeamInboxBar } from './BizInbox';
-import { BizBar } from './BizShopKeep';
+import { BizBar } from './BizShopKeep'; import { ScamWarn } from '../../components/ScamShield';
 import { OrderCard, UpiAsk, UpiCard } from '../MoneyCards';
 import { rupeesOf } from '../../lib/bizShopRules';
 import { BizCard } from '../BizCard';
@@ -752,6 +752,7 @@ function ChatRoomScreen({ navigation, route }: any) {
           </View>) : null}</Mo>
         <Text style={[ct.small, { textAlign: 'center', marginBottom: S.xs }, skySt && { color: skySt.c.inkSoft }]}>{toApp ? '' : chatWords(said)}</Text>
         <TeamInboxBar convId={id} stamp={c.e2ee} />
+        {toApp || c.group || c.self ? null : <ScamWarn msgs={msgs as any} peer={c.members[0]?.id} onShow={show} />}
         {toApp ? null : <BizBar convId={id} group={c.group} draft={txt} setDraft={setTxt} navigation={navigation} />}
         {v3 && newDevs.length ? <View style={{ backgroundColor: CC.sunSoft, borderRadius: 12, padding: 10, marginBottom: 6 }} accessibilityRole="alert">
           <Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{newDevs.some(d => d.joined) ? $t("app.chat.screens.Chats.new_member_check", "Someone was added to this chat. Approve them only if you want them to read what you send from now on.") : $t("app.chat.screens.Chats.new_device_check", "Someone in this chat has a new device. Check it before sending.")}</Text>
