@@ -1,4 +1,25 @@
 {
+  "trialVideo": {
+    "name": "Trial videos",
+    "purpose": "A video is shown first to people who do not follow its author. The author sees the numbers and decides whether to share it with everyone. Adults only",
+    "category": "future",
+    "place": "Make",
+    "status": "development"
+  },
+  "roundVideo": {
+    "name": "Round video messages",
+    "purpose": "A short video from the front camera, shown in a circle and played inside the chat",
+    "category": "future",
+    "place": "A chat",
+    "status": "development"
+  },
+  "liveLocation": {
+    "name": "Live location in a chat",
+    "purpose": "A person shares where they are with one chat, for a time they pick. It ends by itself, and they can stop it at any moment. Adults only",
+    "category": "future",
+    "place": "A chat",
+    "status": "development"
+  },
   "creditsLow": {
     "name": "Low credits notice",
     "purpose": "One line in the app when a person's service credits run low. Staff set the number",

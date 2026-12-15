@@ -53,6 +53,7 @@ import { AdsAboutHost } from './src/components/AdsAbout';   // small-shop ads, O
 import { LocationConsentHost } from './src/components/LocationConsentHost';   // R144, strict OFF
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
+import { LiveShareHost } from './src/chat/LiveLocation';   // live location in a chat (liveLocation OFF): the bar while one shares
 import { PromoSlot } from './src/components/PromoSlot';
 import { PromoInterstitial } from './src/components/PromoInterstitial';
 import { useRoute, setNavigator } from './src/lib/guard';
@@ -174,6 +175,7 @@ import { HushVault } from './src/chat/vault';
 import { BlinkChain, WatchParty, Personas } from './src/screens/Chains';
 import { Drafts } from './src/screens/Drafts';
 import { Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport } from './src/screens/Insights';
+import { TrialVideos } from './src/screens/TrialVideos';
 import { Nearby } from './src/screens/Nearby';
 import { Orbit } from './src/screens/Orbit';
 import { LeadFormFill } from './src/screens/LeadFormFill';
@@ -213,7 +215,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
   CreatorTeam: needs('creatorTeams', CreatorTeam), ScriptTogether: needs('scriptTogether', ScriptTogether), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, CityMap: needs('travelMap', CityMap), Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, VibeStage, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
   FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
-  Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport, Nearby, Orbit, BlinkStickersEdit,
+  TrialVideos, Wellbeing, BlinkArchive, Highlights, CreatorInsights, PrivacyDashboard, Copyright, CopyrightReport, Nearby, Orbit, BlinkStickersEdit,
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
   CreatorHub, OneTap, Passport, WorthIt, WorthItCompare, WorthItEdit, Loops: LoopsScreen, NewLoop, LoopDetail, FanReact, Archive, CreateHub, Copilot, Editor, Audio, Library, Memory, ReleaseGate, Earnings, Payout, Features, Learn, IconKit: IconKitScreen, Live, Vault,
   Call: needs('calls', CallScreen), GroupCall: needs('groupCalls', GroupCall), CallLog: needs('calls', CallLog), LiveCamera: needs('liveCamera', LiveCamera), SnapView: needs('snaps', SnapView), FollowRequests: needs('followRequests', bySide(FollowRequests)),
@@ -388,6 +390,7 @@ export default function App() {
       <KindNudge /><LowBatteryHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
+      <LiveShareHost />
       <InAppHost />
       <FlashHost />
       <LeaveDialog />

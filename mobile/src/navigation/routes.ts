@@ -111,6 +111,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'VibeId', folder: '15k-vibe-id' },
   { name: 'Constellation', folder: '15l-constellation' },
   { name: 'VibeTrace', folder: '15m-vibe-trace' },
+  { name: 'TrialVideos', folder: '15o-trial-videos' },
   { name: 'VibeCapsules', folder: '15n-vibe-capsules' },
   { name: 'VibeArchive', folder: '15o-vibe-archive' },
   { name: 'VibeFlow', folder: '15p-vibe-flow' },

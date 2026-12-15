@@ -230,6 +230,7 @@ for _mk in ("storyMap", "storyTimeline", "storyQuiz", "storyComic"): BASE["featu
 BASE["features"].setdefault("publishRules", False); META.setdefault("publishRules", ("core", "vibeloop7", "normal", []))
 MAGIC = {"magicEdit", "magicErase", "magicTextRemove", "magicTextFix", "magicSizes", "magicOwnMark", "magicFonts", "magicIcons", "magicOwnFonts", "magicPicture", "magicChange"}      # owner 13 Dec: each person may switch these off for themselves
 USER_OFF |= MAGIC
+USER_OFF |= {"liveLocation", "roundVideo", "trialVideo"}
 USER_OFF |= GLOW7_LOOKS      # looks: each person may switch them off for themselves (feature_center user toggle), unless the admin's rule says userOff false
 USER_OFF |= {"webDesk", "qrPairCode", "msgMarks"}   # owner 15 Dec (web, "OK all"): each person may switch off the computer layout and the 6-digit step for themselves
 

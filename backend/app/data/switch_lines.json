@@ -1,4 +1,16 @@
 {
+  "trialVideo": {
+    "name": "Trial videos",
+    "line": "People can show a new video to people who don't follow them first, and share it with everyone later."
+  },
+  "roundVideo": {
+    "name": "Round video messages",
+    "line": "People can record a short round video and send it in a chat."
+  },
+  "liveLocation": {
+    "name": "Live location in a chat",
+    "line": "A person can share where they are with one chat for a set time. It ends by itself."
+  },
   "creditsLow": {
     "name": "Low credits notice",
     "line": "People get one line in the app when their service credits run low. Staff set the number in money settings."

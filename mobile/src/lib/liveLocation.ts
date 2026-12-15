@@ -1,0 +1,14 @@
+/** Live location in a chat (server live_location.py; switch liveLocation, OFF). Only rules here, no phone: test/liveLocation.test.ts. */
+export type Share = { id: string; convId: string; until: number };
+export type Look = { id: string; live: boolean; mine: boolean; until: number; name?: string; at?: number; lat?: number; lng?: number; map?: { url: string; credit?: string } | null };
+export const SEND_MS = 20_000, LOOK_MS = 20_000;
+export const choices = (longest: number): number[] => [15, 60, 480].filter(m => m <= longest);
+/** What still runs: the phone stops by itself at the end, without asking the server. */
+export const running = (list: Share[], now: number): Share[] => list.filter(s => s.until > now);
+export const minutesLeft = (until: number, now: number): number => Math.max(0, Math.ceil((until - now) / 60_000));
+/** Said under the map. A point that is old is called old: the sharer's app may be closed. */
+export const ageOf = (at: number, now: number): { kind: 'now' | 'min' | 'old'; n: number } => { const m = Math.floor((now - at) / 60_000); return m < 1 ? { kind: 'now', n: 0 } : { kind: m < 5 ? 'min' : 'old', n: m }; };
+export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2), y = Math.sin((b.lng - a.lng) * r / 2);
+  return 12742 * Math.asin(Math.min(1, Math.sqrt(x * x + Math.cos(a.lat * r) * Math.cos(b.lat * r) * y * y)));
+}

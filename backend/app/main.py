@@ -818,7 +818,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if media: b.mediaUrl = media[0]["url"]; b.slides = len(media) if len(media) > 1 else b.slides
     if media and len(media) > 1 and b.kind == "photo": b.kind = "carousel"
     if not ua_get(ucfg, "defaults.glow.hashtags"): b.tags = []
-    if b.audience not in ('public', 'circle', 'quiet', 'members', 'chosen'): raise HTTPException(400, 'Audience must be public, circle, quiet, members or chosen')
+    if b.audience not in ('public', 'circle', 'quiet', 'members', 'chosen', 'trial'): raise HTTPException(400, 'Audience must be public, circle, quiet, members or chosen')
     if b.chosen and b.audience != 'chosen': raise HTTPException(400, 'People were picked, but the audience is not "chosen". Nothing was posted')
     _chosen = None
     _members = None
@@ -834,6 +834,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .routes_media import mark_public
     if publish_at is None: mark_public(db, b.mediaUrl, u)  # own media becomes public; someone else's private chat file is refused
     else: from .routes_schedule import may; may(db, b.mediaUrl, u)
+    if b.audience == 'trial': from .trial_videos import check_create as _trial_check; _trial_check(db, u, bool(mf and mf.kind == 'video'), publish_at is not None, bool(b.collab))
     if b.edit and (not mf or mf.kind != "video"): raise HTTPException(400, 'Video edits need an uploaded video')
     if b.collab and not db.scalar(select(M.User).where(M.User.handle == ('@' + b.collab.lstrip('@')).lower())): raise HTTPException(404, 'Collab partner @ID not found')
     data = b.model_dump(); aspect = data.pop('aspect', None); vtype = data.pop('videoType', None); data['media_url'] = data.pop('mediaUrl'); data['tags'] = [t.strip()[:40] for t in data['tags'] if t.strip()]; data['id'] = data['id'] or M.nid('p')
@@ -860,6 +861,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     data.pop('minTier', None); data.pop('hook', None); data.pop('chosen', None)
     from .language_pulse import detect as _lang_of; data['lang'] = _lang_of(data.get('text'))   # L1151: stored for every new post (cheap, no AI); read only while languagePulse is ON
     p = M.Post(author_id=u.id, **data, **defaults_for_new(db, u)); db.add(p); db.flush()   # R44 item 6: the person's own defaults
+    if b.audience == 'trial': from .trial_videos import begin as _trial; _trial(db, p, u); db.flush()
     if _chosen is not None: from .chosen_posts import remember as _cr, tell as _ct; _cr(db, p, _chosen); db.flush(); _ct(db, p, u)
     if _members is not None: from .members_posts import remember; remember(db, p, _members)   # R105 minTier
     from .ai_label import set_by_author; set_by_author(db, u, p, ai_made)   # ONE LIST 1507 (features.aiLabels)
@@ -878,7 +880,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     from .routes_sounds import link_post_sound; link_post_sound(db, p, u, b.sound)  # sound="snd_…" → catalogue sound
     from . import render
     render.enqueue(db, p, u)  # video Drops: real trim/speed render + faststart + poster in the background
-    if not publish_at:
+    if not publish_at and b.audience != 'trial':      # a trial tells the people it names when it is shared with everyone
         from .social_notify import mentions as _notify_mentions; _notify_mentions(db, p.text, u, p, "in a post")
     from .media_rights import inherit; inherit(db, u, p)      # the author's "others may save my media" becomes this Drop's choice (features.mediaDownloads)
     if not publish_at: from .hype_circle import after_post as _hype; _hype(db, u, p)      # L731 Hype Circle (features.hypeCircle OFF): the creator's own group gets the card
@@ -1663,6 +1665,8 @@ from . import trust_score; app.include_router(trust_score.router)  # R72 slice 4
 from . import word_cards; app.include_router(word_cards.router)  # R72 slice 4: team-written word cards in Indian languages (features.wordCards OFF; tab vibeloop4)
 from . import campaign_budget; app.include_router(campaign_budget.router)  # R177: running-campaign budget change (adsBudgetChange OFF)
 from . import business_notices; app.include_router(business_notices.router)  # R176 35: the Ads Manager notifications (adsManager, /business/*)
+from . import trial_videos; app.include_router(trial_videos.router)  # a video shown to people who don't follow its author first (features.trialVideo OFF)
+from . import live_location; app.include_router(live_location.router)  # live location in a chat (features.liveLocation OFF; the place gate too)
 from . import chat_upi; app.include_router(chat_upi.router)  # owner decision 4: UPI in chat (features.chatUpi OFF)
 from . import biz_tools; app.include_router(biz_tools.router)  # R163 business chat tools (features.bizAway/bizGreeting/bizLabels/bizReplies/bizStats OFF; vibeloop3)
 from . import biz_shop; app.include_router(biz_shop.router)  # LoopVib Business: own catalogue, orders list, enquiries, bookings (features.bizBooking OFF; vibeloop3)
