@@ -32,7 +32,7 @@ import { advertiserTypeOn, showSeal, studioCreativesOn, trustcheckOn } from './t
 import { TrustcheckPage, TrustedSeal, type TrustAccount } from './trust';
 import { adsManagerOff, offAnswer } from './configHooks';
 import { Audiences, CreateHub, LeadForms } from './reach';
-import { ErrorBox, Loading, useLoad } from './ui';
+import { ErrorBox, Loading, useLoad, setAlertLogo } from './ui';
 import { EasyAd } from './shop';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
 import {
@@ -73,6 +73,7 @@ function Workspace() {
   const limited = !!ent.data?.scope;      // sees part of a company: the whole-business pages are closed to them, the company page is their home
 
   let body;
+  setAlertLogo(cfg.data?.features?.notifyLook === true);   // owner GO 15 Dec: LoopVib logo on alerts (OFF)
   const offByVibeLoop = adsManagerOff(cfg.data?.features) || offAnswer(acc.error);   // R67 part 1: one clean page, server enforces too
   if (offByVibeLoop && seg[0] === 'invoices') body = seg[1] ? <InvoiceDetail id={seg[1]} /> : <Invoices />;
   else if (offByVibeLoop && seg[0] === 'support') body = seg[1] ? <TicketView key={seg[1]} id={decodeURIComponent(seg[1])} /> : <Support />;   // tickets stay reachable too   // R67: switching off never hides billing records

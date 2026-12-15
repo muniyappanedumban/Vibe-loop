@@ -4,6 +4,8 @@ push._deliver then sends exactly what it sent before. Forced pushes (security, s
 The logo itself is the app icon (app.json notification icon, next native build); the in-app banner draws the same logo from data.tile."""
 from __future__ import annotations
 
+import re
+
 from sqlalchemy import func, select
 
 from . import models as M
@@ -38,7 +40,8 @@ def _admin(db) -> tuple[list, list, str, str]:
     parts = [p for p in (setting(db, "notify.parts") or []) if p in PARTS]
     kinds = [k for k in (setting(db, "notify.kindsOn") or KINDS) if k in KINDS]
     priv = setting(db, "notify.lockPrivacy") or "full"
-    tile = str(setting(db, "notify.logoTile") or "#2541B2")[:9]
+    tile = str(setting(db, "notify.logoTile") or "")
+    tile = tile if re.fullmatch(r"#[0-9A-Fa-f]{6}", tile) else "#2541B2"      # a wrong colour falls back to LoopVib blue
     return parts, kinds, priv if priv in PRIVACY else "full", tile
 
 

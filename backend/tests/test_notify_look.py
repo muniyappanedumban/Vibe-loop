@@ -40,3 +40,9 @@ def test_kinds_and_privacy(monkeypatch):
     u = NS(id="u", settings={"notifyLook": {"privacy": "hidden", "kindsOff": ["social"]}})
     assert NL.shape(None, u, "like", "social", "Asha", "x", {}) == ("drop", "kind_off")
     assert NL.shape(None, u, "message", "chat", "Riya", "x", {})[:2] == ("LoopVib", "New notification")
+
+
+def test_bad_tile_falls_back(monkeypatch):
+    import app.user_app as UA
+    monkeypatch.setattr(UA, "setting", lambda db, k: {"notify.logoTile": "red;x"}.get(k))
+    assert NL._admin(None)[3] == "#2541B2"
