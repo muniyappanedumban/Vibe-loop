@@ -8,7 +8,7 @@ export const APP_SCREENS: string[] = [
   'ChatMedia', 'ChatRoom', 'ChatSearch', 'ChatSecurity', 'ChatThread', 'Chats', 'CheckInCircle', 'ChoreRotation', 'CollabCanvas', 'Comments',
   'Compare', 'CompareProduct', 'ComplimentCards', 'ConfessionBox', 'ContentHub', 'Copilot', 'Copyright', 'CopyrightReport', 'CountdownTogether',
   'Create', 'CreateHub', 'CreateTown', 'CreatorGrowth', 'CreatorHub', 'CreatorInsights', 'CreatorMilestones', 'CreatorPollsBoard', 'CreatorProfile',
-  'CuriousCorner', 'DailyDoodlePrompt', 'DailySpark', 'DecisionDice', 'DeleteAccount', 'Devices', 'Drafts', 'DualCamera', 'DuoFeed', 'Earnings', 'EditPost',
+  'CuriousCorner', 'DailyDoodlePrompt', 'DailySpark', 'DecisionDice', 'DeleteAccount', 'Devices', 'Drafts', 'DualCamera', 'DuoFeed', 'HushOldImport', 'HushOldChat', 'Earnings', 'EditPost',
   'EditProfile', 'Editor', 'EmergencyCard', 'EmergencyInfo', 'Emoji', 'EventCountdowns', 'ExpenseCards', 'Explore', 'FanMissions', 'FanReact',
   'Features', 'FindByNumber', 'FitCheck', 'FollowRequests', 'Friends', 'GameAntakshari', 'GameAshta', 'GameBadminton', 'GameBoat', 'GameCarrom',
   'GameCarromTarget', 'GameChess', 'GameChowka', 'GameColours', 'GameConsole', 'GameCricket', 'GameDots', 'GameDraw', 'GameDuel', 'GameEmoji',
