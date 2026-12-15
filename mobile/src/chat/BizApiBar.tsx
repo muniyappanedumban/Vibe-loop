@@ -8,10 +8,16 @@ import { confirm, showDialog } from '../lib/dialog';
 import { t as $t, useConfig } from '../lib/config';
 import type { Label } from '../lib/bizApi';
 import { S } from '../theme/tokens';
+import { useNavigation } from '@react-navigation/native';
+import { useSwitch } from '../lib/config';
+
+// RAJI 1.0 in a business chat (board 8, vibeloop10): shown only while raji01 and rji are on; each tap opens the existing RajiAsk with the ask filled in.
+export const RAJI_BIZ = [['sum', 'Sum up this chat'], ['draft', 'Draft a reply'], ['order', 'Find an order'], ['help', 'Help']] as const;
 
 const K = 'app.bizApi.';
 export function BizApiBar({ uid, show }: { uid: string; show: (m: string, err?: boolean) => void }) {
   const on = useConfig(x => (x.cfg.features as any).bizApi === true && (x.cfg.features as any).bizApiPeople === true);
+  const nav = useNavigation<any>(); const r1 = useSwitch('raji01'), r2 = useSwitch('rji'); const raji = r1 && r2;
   const [b, setB] = useState<Label['business']>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { let live = true; setB(null); if (on) call<Label>('GET', `/biz-api/label/${encodeURIComponent(uid)}`).then(r => { if (live) setB(r.business); }).catch(() => {}); return () => { live = false; }; }, [on, uid]);
   if (!on || !b) return null;
@@ -40,5 +46,9 @@ export function BizApiBar({ uid, show }: { uid: string; show: (m: string, err?: 
       {b.state === 'stop' ? <CBtn small title={$t(K + 'allow', 'Allow again')} onPress={() => go('allow')} disabled={busy} /> : <CBtn small kind="coral" title={$t(K + 'stop', 'Stop')} onPress={() => go('stop')} disabled={busy} />}
       <CBtn small kind="ghost" title={$t(K + 'report', 'Report')} onPress={report} disabled={busy} />
     </View>
+    {raji ? <View style={{ flexDirection: 'row', gap: S.sm, flexWrap: 'wrap', marginTop: S.sm }}>
+      <Text style={[ct.small, { alignSelf: 'center' }]}>{$t(K + 'raji', 'Ask RAJI, any time:')}</Text>
+      {RAJI_BIZ.map(([k, d]) => <CBtn key={k} small kind="ghost" title={$t(K + 'raji_' + k, d)} onPress={() => nav.navigate('RajiAsk', { text: `${$t(K + 'raji_' + k, d)}: ${b.name}` })} />)}
+    </View> : null}
   </CCard>;
 }
