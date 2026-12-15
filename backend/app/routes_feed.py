@@ -1,7 +1,7 @@
 """v4 paged feed + comments (paged list, delete, like). /bootstrap stays as is."""
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import select, func, case, update
+from sqlalchemy import select, func, case, delete, update
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -195,7 +195,7 @@ def _fold(db: Session, me: M.User, c: M.Comment):
     return fold(db, me, c)
 
 @router.get("/posts/{pid}/comments")
-def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "new", "top"] = "old", first: str | None = Query(None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "new", "top"] = "old", first: str | None = Query(None, max_length=40), slide: int | None = Query(None, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """first: the comment a notification is about; it and what it answers lead the list."""
     _post = viewable_post(db, pid, u)  # hidden / visibility / blocks in both directions
     q = select(M.Comment).where(M.Comment.post_id == pid, (M.Comment.held == False) | (M.Comment.by == u.id))  # noqa: E712
@@ -204,6 +204,8 @@ def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "
     from .comment_review import waiting
     vis = comments_visible([pid], u) & away_sql(M.Comment.by, u.id)
     q = q.where(vis)
+    from . import chat_story_extras as CSE
+    if slide and CSE.feature(db, u, "photoComment"): q = q.where(CSE.on_slide(slide))      # only what is about that photo
     likes = func.coalesce(func.json_array_length(M.Comment.liked_by), 0)
     order = {"old": (M.Comment.at, M.Comment.id), "new": (M.Comment.at.desc(), M.Comment.id.desc()), "top": (likes.desc(), M.Comment.at)}[sort]
     lead, at = [], first
@@ -215,7 +217,8 @@ def list_comments(pid: str, cursor: int = Query(0, ge=0), sort: Literal["old", "
     total = db.scalar(select(func.count()).select_from(M.Comment).where(M.Comment.post_id == pid, M.Comment.held == False, vis))  # noqa: E712
     page = rows[:PAGE]; parents = {c.reply_to for c in page if c.reply_to}
     shown = set(db.scalars(select(M.Comment.id).where(M.Comment.id.in_(parents), vis))) if parents else set()
-    return {"items": [{**comment_json(db, c, u), **({"replyTo": None} if c.reply_to and c.reply_to not in shown else {})} for c in page],  # your own reply to a hidden comment stands alone
+    at_slide = CSE.slides(db, u, [c.id for c in page])
+    return {"items": [{**comment_json(db, c, u), **({"slide": at_slide[c.id]} if c.id in at_slide else {}), **({"replyTo": None} if c.reply_to and c.reply_to not in shown else {})} for c in page],  # your own reply to a hidden comment stands alone
              "nextCursor": cursor + PAGE if len(rows) > PAGE else None, "total": total, "waiting": waiting(db, u, pid)}
 
 @router.delete("/comments/{cid}")
@@ -225,7 +228,7 @@ def delete_comment(cid: str, u: M.User = Depends(current_user), db: Session = De
     if not c or not p: raise HTTPException(404, "Comment not found")
     if u.id not in (c.by, p.author_id): raise HTTPException(403, "Only the author or the post owner can delete this")
     db.execute(update(M.Comment).where(M.Comment.reply_to == c.id).values(reply_to=None))   # one statement, however many replies
-    db.delete(c); db.commit(); return {"ok": True}
+    db.execute(delete(M.KV).where(M.KV.ns == "comment_slide", M.KV.key == c.id)); db.delete(c); db.commit(); return {"ok": True}
 
 @router.post("/comments/{cid}/like")
 def like_comment(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db), req: Request = None):

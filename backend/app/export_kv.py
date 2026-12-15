@@ -34,7 +34,8 @@ GIVEN = {
     "ownfont": (["{u}"], lambda v: {"fonts": [some("name", "at")(x) for x in v]}), "magicedit_day": (["{u}"], some("day", "n", "month", "extra")),   # Magic Edit (13 Dec): fonts they added, edits they made
     "myday_ent": (["{u}"], some("plan", "parts", "trial")), "myday_use": (["{u}:*"], lambda v: {"uses": dict(v)}),      # My Day: what they paid for and counts of use; never health data
     "bizapi_me": (["{u}"], some("off", "at")), "bizapi_report": (["*:{u}"], some("name", "reason", "at")),      # Business API: their choice, and what they reported
-    "extras_prefs": (["{u}"], some("keepMine", "everyone", "showLikes")), "profile_order": (["{u}"], some("ids")),      # their own choices and the order of their posts (social_extras)
+    "extras_prefs": (["{u}"], some("keepMine", "everyone", "showLikes", "storyComments")), "profile_order": (["{u}"], some("ids")),      # their own choices and the order of their posts (social_extras)
+    "storycomment": (["=by"], some("text", "at")), "comment_slide": (["=by"], some("n")),      # their comments under stories; which photo a comment is about (chat_story_extras)
     "ad_about": (["{u}"], some("gender", "readLangs", "at")),      # what they told us for ads
     "vibestage": (["{u}"], lambda v: {"shows": v.get("shows") or []}),   # R167-16 their running orders
     "petcare": (["{u}:*"], some("moods")),

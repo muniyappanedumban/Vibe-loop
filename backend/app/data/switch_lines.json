@@ -2770,5 +2770,11 @@
   "partyRaji": {
     "name": "RAJI in a party",
     "line": "A RAJI button on the party page to ask about the video, sum up the chat, or get help."
-  }
+  },
+  "groupHistory": {"name": "Older messages for new members", "line": "Group admins choose how many earlier messages a person can read when they join: none, the last 25, the last 100 or all."},
+  "voiceOnce": {"name": "Voice messages that play once", "line": "A voice message the other person can play one time. It can't be saved or forwarded, and is gone after 14 days if not played."},
+  "replyPrivately": {"name": "Reply privately", "line": "Answer one person's group message in your own chat with them. Only they see it."},
+  "storyComments": {"name": "Comments under stories", "line": "People leave short comments on a story. Each person chooses who may comment and can remove any of them."},
+  "photoComment": {"name": "Comment on one photo", "line": "When a post has several photos, a comment can be about exactly one of them."},
+  "yourActivity": {"name": "Your activity", "line": "People see their own likes, comments and posts in one place and can take back many at once."}
 }

@@ -29,7 +29,8 @@ def _on(db: Session, u: M.User):
 def rows_for(db: Session, c: M.Conv, u: M.User) -> list[list[str]]:
     import datetime as dt
     hidden = set(my_state(c, u.id).get("hidden") or []); now = M.now_ms()
-    q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id)
+    from .chat_story_extras import since
+    q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.at >= since(db, c, u.id))      # groupHistory
     if hidden: q = q.where(M.ChatMsg.id.notin_(hidden))   # CE2: before the limit, like get_messages
     from .user_app import setting
     mx = setting(db, "limits.chatExportMaxMsgs", u); mx = MAX_MSGS if mx is None else max(100, min(20000, int(mx)))   # R96: admin value
