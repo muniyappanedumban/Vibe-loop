@@ -245,7 +245,6 @@ export function Thumb({ hue, w = 120, h = 180, label, children, radius = R.md }:
         <Circle cx="78" cy="30" r="26" fill="rgba(255,255,255,0.16)" />
         <Circle cx="20" cy="95" r="34" fill="rgba(255,255,255,0.08)" />
         <Path d="M0 120 Q30 100 55 118 T100 110 V150 H0z" fill="rgba(18,15,36,0.35)" />
-        <Rect x="10" y="16" width="26" height="4" rx="2" fill="rgba(255,255,255,0.5)" />
       </Svg>
       {label ? <Text numberOfLines={2} style={{ position: 'absolute', left: 10, right: 10, bottom: 10, color: '#fff', fontWeight: '700', fontSize: 13, letterSpacing: -0.2 }}>{label}</Text> : null}
       {children}
@@ -331,7 +330,7 @@ export function Row({ icon, title, sub, right, onPress, tint = C.violet }: { ico
       {icon ? <View style={{ width: 40, height: 40, borderRadius: sky.radius.chip, alignItems: 'center', justifyContent: 'center', backgroundColor: tint + '1F' }}><Icon name={icon} size={19} color={tint} /></View> : null}
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text style={[sky.type.body, { fontWeight: '600', color: sky.c.ink, fontFamily: sky.font.body, textAlign: 'left' }]}>{skyWords(skyTitle).text}</Text>
-        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 4}>{skyWords(skyText(sub)).text}</Text> : null}
+        {sub ? <Text style={[sky.type.small, { color: sky.c.inkSoft, fontFamily: sky.font.body, textAlign: 'left' }]} numberOfLines={PixelRatio.getFontScale() > 1.2 ? undefined : 6}>{skyWords(skyText(sub)).text}</Text> : null}
       </View>
       {right ?? (onPress ? <Icon name="chevron" size={18} color={sky.c.inkSoft} /> : null)}
     </>);

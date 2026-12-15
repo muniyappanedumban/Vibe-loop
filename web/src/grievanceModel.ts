@@ -21,7 +21,8 @@ export function grievanceView(d: GrievanceAnswer | null | undefined, co?: Compan
     if (go.phone?.trim()) c.push({ kind: 'phone', label: go.phone.trim(), value: go.phone.trim(), href: `tel:${go.phone.replace(/[^\d+]/g, '')}` });
     return { title: 'Grievance Officer', body: [go.name.trim(), go.postalAddress?.trim()].filter(Boolean).join(', '), contacts: c, times, pending: false };
   }
+  const shown = sup === SUPPORT_EMAIL ? 'Email support' : sup;   // the old company name is never shown; an address saved by the admin is
   if (!d || d.configured !== true || !contacts.length)
-    return { title: 'Complaints', body: 'Have a complaint? Send it through Helpdesk or by email.', contacts: [{ kind: 'email', label: 'Support', value: sup, href: `mailto:${sup}` }], times, pending: true };
+    return { title: 'Complaints', body: 'Have a complaint? Send it through Helpdesk or by email.', contacts: [{ kind: 'email', label: shown, value: shown, href: `mailto:${sup}` }], times, pending: true };
   return { title: (d.title || '').trim() || 'Grievance Officer', body: (d.body || '').trim(), contacts, times, pending: false };
 }

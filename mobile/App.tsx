@@ -119,7 +119,7 @@ import { InviteLink } from './src/screens/InviteLink';
 import { SendToDevices } from './src/screens/SendToDevices';
 import { QrPairApprove } from './src/screens/QrPairApprove';
 import { GlowMessages } from './src/chat/screens/ChatListSimple';
-import { ChatList, ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions } from './src/chat/screens/Chats';
+import { ChatList, ChatRoomPage as ChatRoom, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions } from './src/chat/screens/Chats';
 import { ChatMedia } from './src/chat/screens/ChatMedia';
 import { useHushPrefs } from './src/chat/hushPrefs';
 import { CallHost } from './src/chat/CallHost';

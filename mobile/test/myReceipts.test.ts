@@ -9,7 +9,7 @@ test('receipts screen', () => {
   const docName = (r: { document: string }) => (/invoice/i.test(r.document ?? '') ? 'Receipt' : r.document || 'Receipt');
   assert.equal(docName({ document: 'Tax invoice' }), 'Receipt'); assert.equal(docName({ document: 'Receipt with tax details' }), 'Receipt with tax details');
   assert.match(s, /isTaxInvoice\(r\) \? r\.document : \/invoice\/i\.test/);   // CE 3 Dec: a real tax invoice keeps its name (vibeloop5 c8ef4d47)
-  assert.match(__RFS(new URL('../src/screens/MyPlan.tsx', import.meta.url), 'utf8'), /navigate\('MyReceipts'\)/);
+  assert.match(__RFS(new URL('../src/screens/MyPlan.tsx', import.meta.url), 'utf8'), /<MoneyHead/);
 });
 test('a real tax invoice (GST series on) shows its own name and number; otherwise never "invoice"', () => {
   const s = __RFS(new URL('../src/screens/MyReceipts.tsx', import.meta.url), 'utf8'); assert.match(s, /r\.taxInvoice === true && !!\(r\.tax as any\)\?\.number/);

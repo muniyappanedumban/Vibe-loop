@@ -75,7 +75,7 @@ export function useSwipeHint(swiped: boolean) {
   return on && show;
 }
 export function SwipeHint() {
-  return <View pointerEvents="none" style={[s.center, { justifyContent: 'flex-end', paddingBottom: 120 }]}><Mo motionKey="glow.r72_flicks_video_swipe_up_hint"><View style={s.again}><Text style={s.chipT}>{$t("app.components.FlickParts.swipe_up", "Swipe up for more Flicks")}</Text></View></Mo></View>;
+  return <View pointerEvents="none" style={s.center}><Mo motionKey="glow.r72_flicks_video_swipe_up_hint"><View style={s.again}><Text style={s.chipT}>{$t("app.components.FlickParts.swipe_up", "Swipe up for more Flicks")}</Text></View></Mo></View>;
 }
 
 /** flicksSoundPage: the sound line becomes a disc; a tap opens the sound and the other Drops that use it (GET /posts/{id}/sound). */
