@@ -10917,5 +10917,7 @@
   "app.screens.Chains.up_next": "Play next",
   "app.screens.Chains.talk_while_watching": "Talk while watching",
   "app.screens.Chains.raji_next": "RAJI: what next?",
-  "app.screens.Chains.raji_added": "Added to Up next"
+  "app.screens.Chains.raji_added": "Added to Up next",
+  "app.chat.screens.Chats.who_reacted": "Who reacted",
+  "app.chat.screens.Chats.you": "You"
 }
