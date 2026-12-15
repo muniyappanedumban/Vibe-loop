@@ -23,6 +23,8 @@ import { VideoClip } from '../components/VideoClip';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { useFeature, useConfig, useSwitch } from '../lib/config';
 import { SwipeToReply } from '../components/SwipeRow';
+import { AnswerVideo } from '../components/SocialExtras';
+import { GifPicker } from '../chat/GifPicker';
 import { useHushPrefs } from '../chat/hushPrefs';
 import * as Clipboard from 'expo-clipboard';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
@@ -76,6 +78,7 @@ export function Comments({ route, navigation }: any) {
   const mentionOn = useConfig(c => (c.cfg.features as any).mentionSuggest === true); const mq = mentionOn ? mentionQuery(txt) : null; const [ment, setMent] = useState<any[]>([]);
   useEffect(() => { if (!mentionOn || !mq || !online()) { setMent([]); return; } const t = setTimeout(() => call<any>('GET', `/search/v2?q=${encodeURIComponent(mq)}&type=people&limit=5`).then(r => setMent((r?.people ?? []).filter((p: any) => p?.handle).slice(0, 5))).catch(() => setMent([])), 250); return () => clearTimeout(t); }, [mq, mentionOn]);
   const foldOn = useConfig(c => (c.cfg.features as any).commentThreads === true); const [openT, setOpenT] = useState<Record<string, boolean>>({});
+  const cGifs = useSwitch('commentGifs'), gifLib = useSwitch('gifLibrary'), gifOn = cGifs && gifLib; const [gifOpen, setGifOpen] = useState(false); const vidOn = useSwitch('commentVideoAnswer'); const [ansFor, setAnsFor] = useState<Cm | null>(null);   // owner 15 Dec (OFF)
   const richOn = useFeature('richReplies'); const [mojiOpen, setMojiOpen] = useState(false); const [busyPhoto, setBusyPhoto] = useState(false);
   const sendRich = async (extra: { mediaUrl?: string; moji?: number }) => {
     try { await kindly(call)('POST', `/posts/${pid}/comments`, { id: 'cm_' + Date.now().toString(36), text: txt.trim() || undefined, replyTo: replyTo?.id, ...extra }); reset(); load(); }
@@ -126,6 +129,7 @@ export function Comments({ route, navigation }: any) {
           <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/like`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityState={{ selected: !!c.liked }} accessibilityLabel={$t("app.screens.Micro.glow_comment", "Glow comment")}><Mo motionKey="glow.r72_glow_feed_comment_like_pip" trigger={c.liked}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="heart" size={14} color={c.liked ? C.violet : C.inkSoft} /><Text style={[T.small, c.liked && { color: C.violet }]}>{c.likes || ''}</Text></View></Mo></Pressable>
           <Pressable onPress={() => { setEditing(null); setReplyTo(c); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={$t("app.screens.Micro.reply", "Reply")}><Text style={T.small}>{$t("app.screens.Micro.reply", "Reply")}</Text></Pressable>
           {copyOn && c.text && !stk ? <Pressable onPress={() => Clipboard.setStringAsync(c.text).then(() => show($t("app.screens.Micro.copied", "Copied")))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={$t("app.screens.Micro.copy_comment", "Copy comment")}><Text style={T.small}>{$t("app.screens.Micro.copy", "Copy")}</Text></Pressable> : null}
+          {vidOn && isAuthor && !c.mine ? <Pressable onPress={() => setAnsFor(c)} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }}><Text style={T.small}>{$t("app.screens.Micro.answer_video", "Answer with a video")}</Text></Pressable> : null}
           {!c.mine ? <ReportComment id={c.id} refused={w => show(w, 'err')} /> : null}
           {c.mine && !stk ? <Pressable onPress={() => { setReplyTo(null); setEditing(c); setTxt(c.text); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={$t("app.screens.Micro.edit_comment", "Edit comment")}><Text style={T.small}>{$t("app.screens.Micro.edit", "Edit")}</Text></Pressable> : null}
           {isAuthor && !child ? <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/pin`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={c.pinned ? 'Unpin comment' : 'Pin comment'}><Text style={T.small}>{c.pinned ? 'Unpin' : 'Pin'}</Text></Pressable> : null}
@@ -151,7 +155,10 @@ export function Comments({ route, navigation }: any) {
       {richOn && !editing ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
         <Chip icon="image" label={busyPhoto ? 'Uploading…' : 'Photo / video'} onPress={busyPhoto ? undefined : pickPhoto} />
         <Chip icon="smile" label={$t("app.screens.Micro.vibemoji", "VibeMoji")} onPress={() => setMojiOpen(true)} />
+        {gifOn ? <Chip icon="image" label={$t("app.screens.Micro.gif", "GIF")} active={gifOpen} onPress={() => setGifOpen(!gifOpen)} /> : null}
       </View> : null}
+      {gifOn && gifOpen && richOn && !editing ? <GifPicker onClose={() => setGifOpen(false)} onPick={url => { setGifOpen(false); sendRich({ mediaUrl: url }); }} /> : null}
+      {ansFor ? <AnswerVideo comment={{ id: ansFor.id, text: ansFor.text, handle: ansFor.user?.handle }} onDone={() => setAnsFor(null)} show={show} /> : null}
       <ReactionSheet kind="vibe" open={mojiOpen} onClose={() => setMojiOpen(false)} onPick={m => { setMojiOpen(false); sendRich({ moji: m }); }} />
       {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}>{mentionOn && mq && ment.length ? <Mo motionKey="glow.r72_glow_feed_mention_autocomplete_rise" trigger={ment.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.xs }}>{ment.map((p: any) => <Chip key={p.id ?? p.handle} icon="user" label={`@${String(p.handle).replace(/^@/, '')}`} onPress={() => { setTxt(applyMention(txt, p.handle)); setMent([]); }} />)}</View></Mo> : null}<Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={toBox(txt)} onChangeText={v => setTxt(fromBox(v))} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} maxLength={1000} /></View><MojiKeyButton f={mf} /><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>}
       {commentsOff ? null : <MojiKeyboard f={mf} />}

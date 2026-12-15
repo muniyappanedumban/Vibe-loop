@@ -145,6 +145,9 @@ ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Local groups near you', sub
 // Hush chat backup to your own phone/drive, passphrase-locked (EM-12-060)
 import { ChatBackup } from '../../chat/screens/ChatBackup';
 Object.assign(ADDON_SCREENS, { ChatBackup });
+import { MoveChats } from '../../chat/screens/MoveChats';
+Object.assign(ADDON_SCREENS, { MoveChats });   // owner 15 Dec, features.chatMovePhone (OFF)
+ADDON_ENTRIES.push({ route: 'MoveChats', title: 'Move chats to a new phone', sub: 'Locked on the way, with a code only you see', icon: 'lock', module: 'hush', flag: 'hush.chatMovePhone' });
 import { FileTransfer } from '../../chat/screens/FileTransfer';
 Object.assign(ADDON_SCREENS, { FileTransfer });
 ADDON_ENTRIES.push({ route: 'FileTransfer', title: 'Send files', sub: 'Upload and share a link that opens for a short time', icon: 'link', module: 'hush', flag: 'hush.fileTransfers' });

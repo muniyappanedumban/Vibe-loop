@@ -11,7 +11,7 @@ test('grid on: only the picked tool opens, never a hidden one', () => {
 });
 test('tiles follow the admin switch, the screen and the person (edit mode still lists hidden ones)', () => {
   const ids = (x: { id: string }[]) => x.map(t => t.id);
-  assert.deepEqual(ids(trayTiles({ avail: all, admin: k => k !== 'later', hidden: new Set(['fun']), editing: false })), ['media', 'send-as', 'stickers', 'moji-favs', 'date', 'share']);
+  assert.deepEqual(ids(trayTiles({ avail: all, admin: k => k !== 'later', hidden: new Set(['fun']), editing: false })), ['media', 'send-as', 'stickers', 'avatar-stickers', 'moji-favs', 'date', 'share']);
   assert.ok(ids(trayTiles({ avail: all, admin: all, hidden: new Set(['fun']), editing: true })).includes('fun'));
   assert.ok(!ids(trayTiles({ avail: k => k !== 'stickers', admin: all, hidden: new Set(), editing: true })).includes('stickers'));
 });

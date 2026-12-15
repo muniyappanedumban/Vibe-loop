@@ -143,6 +143,8 @@ import { MyDayPin } from './MyDay';
 import { circles } from '../lib/storyRow';
 import { freshVideo } from '../lib/freshVideo';
 import { RepostOf } from '../components/PostR72';
+import { AnsweringTag } from '../components/SocialExtras';
+import { flicksPath } from '../lib/chatExtras';
 
 export function SparkRow({ navigation }: any) {
   const sp = useSocial(s => s.sparks); const seen = useSocial(s => s.seenSparks); const me = useStore(s => s.user);
@@ -321,6 +323,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
               <Text style={{ color: C.violet, fontWeight: '700' }}>{boostsOff ? <>Boosted posts turned off <SkyGlyph name="check" off="✓" size={14} tone="accent" /></> : 'Turn off boosted posts'}</Text></Pressable></View> : null}
           <Pressable onPress={() => { setMenu(false); navigation.navigate('Main', { screen: tabAlias('Home') }); }} accessibilityRole="button"><Text style={[T.small, { marginTop: S.sm, color: C.violet, fontWeight: '700' }]}>{$t("app.screens.Social.tune_your_streamdial_on_home", "Tune your Streamdial on Home →")}</Text></Pressable></View> : null}
       </View> : null}
+      <AnsweringTag post={p} />
       {(p.kind as string) === 'question' ? <QuestionCard p={p} onAnswer={() => navigation.navigate('PostDetail', { id: p.id })} /> : (p.kind as string) === 'link' ? <LinkCard p={p} /> : (p as any).canvas?.repostOf ? <RepostOf p={p} navigation={navigation} /> : p.kind === 'thought' ? (
         <View style={[s.thought, { backgroundColor: p.bg ?? C.violet }, thoughtAr((p as any).canvas?.aspect)]}><ThoughtText text={p.text ?? ''} style={[s.thoughtT, { color: readable(p.bg ?? C.violet) }]} /></View>
       ) : p.kind === 'audio' && p.mediaUrl ? <AudioPost url={p.mediaUrl} text={p.text} durationSec={(p as any).durationSec} /> : (
@@ -598,10 +601,10 @@ export function Motion({ navigation }: any) {
   // Flicks from the ranked server feed (/feed/v2?kind=video), paged as you swipe; the cached posts are the offline fallback.
   const [srv, setSrv] = useState<{ items: Post[]; next: string | null; loading: boolean; failed: boolean }>({ items: [], next: null, loading: false, failed: false });
   // EM-13-092: For you / Trending / Following / Fresh — the same ranked feed modes as the Stream, Flicks only
-  const [fmode, setFmode] = useState<'foryou' | 'trending' | 'circle' | 'fresh'>('foryou'); const fmodeRef = useRef(fmode); fmodeRef.current = fmode;
+  const [fmode, setFmode] = useState<'foryou' | 'trending' | 'circle' | 'fresh' | 'friends'>('foryou'); const friendsOn = useConfig(c => (c.cfg.features as any).videosFriends === true); const fmodeRef = useRef(fmode); fmodeRef.current = fmode;
   const load = (cursor: string | null = null) => {
     if (!online()) return; setSrv(x => ({ ...x, loading: true }));
-    apiCall<any>('GET', `/feed/v2?mode=${fmodeRef.current}&kind=video${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`)
+    apiCall<any>('GET', flicksPath(fmodeRef.current, cursor))
       .then(r => { rememberBoosts('flicks', r.items, !cursor); setSrv(x => ({ items: cursor ? [...x.items, ...r.items.filter((p: any) => isVid(p) && !x.items.some(q => q.id === p.id))] : r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false })); })
       .catch(() => { dropBoosts('flicks'); setSrv(x => ({ ...x, loading: false, failed: true })); });
   };
@@ -609,7 +612,7 @@ export function Motion({ navigation }: any) {
   const [pulling, setPulling] = useState(false); const [pullErr, setPullErr] = useState(false);
   const pull = async () => {
     if (!online()) return; const mode = fmodeRef.current; setPulling(true); setPullErr(false);
-    try { const r = await apiCall<any>('GET', `/feed/v2?mode=${mode}&kind=video`); if (fmodeRef.current === mode) { rememberBoosts('flicks', r.items, true); empties.current = 0; setSrv({ items: r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false }); } }
+    try { const r = await apiCall<any>('GET', flicksPath(mode)); if (fmodeRef.current === mode) { rememberBoosts('flicks', r.items, true); empties.current = 0; setSrv({ items: r.items.filter(isVid), next: r.next ?? null, loading: false, failed: false }); } }
     catch { setPullErr(true); } finally { setPulling(false); }
   };
   useEffect(() => { empties.current = 0; dropBoosts('flicks'); setSrv({ items: [], next: null, loading: false, failed: false }); load(); }, [fmode]);
@@ -656,7 +659,7 @@ export function Motion({ navigation }: any) {
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {burst === p.id ? <View style={s.burst}><VibeMoji id={7} size={120} /></View> : null}
             <View pointerEvents="box-none" style={[s.reelTop, { top: ins.top + 10 }]}><Text style={s.reelTitle}>{simple ? $t("app.screens.Social.videos", "Videos") : tr('nav.Motion', 'Flicks')}</Text><View style={{ flex: 1 }} />
-              {simple ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexShrink: 1 }}>{/* large text: the row slides, no tab is cut off */}{([['foryou', 'For you'], ['trending', 'Trending'], ['circle', 'Following'], ['fresh', 'Fresh']] as const).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: S.sm, paddingVertical: S.xs }}>
+              {simple ? null : <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexShrink: 1 }}>{/* large text: the row slides, no tab is cut off */}{([['foryou', 'For you'], ['trending', 'Trending'], ['circle', 'Following'], ['fresh', 'Fresh'], ...(friendsOn ? [['friends', $t("app.screens.Social.friends", "Friends")]] : [])] as [typeof fmode, string][]).map(([k, l]) => <Pressable key={k} onPress={() => setFmode(k)} accessibilityRole="tab" accessibilityState={{ selected: fmode === k }} hitSlop={6} style={{ paddingHorizontal: S.sm, paddingVertical: S.xs }}>
                 <Text style={{ color: fmode === k ? '#fff' : 'rgba(255,255,255,0.6)', fontWeight: fmode === k ? '800' : '600', fontSize: 13 }}>{l}</Text></Pressable>)}</ScrollView>}</View>
             <View style={[s.rail, { bottom: newLook ? 204 : 188 }, short && { gap: S.sm }, newLook && !short && { gap: 22 }]}>{/* videosLayout: evenly spaced, clear of the tabs and the place card */}
               {[...(canLike(p) ? [{ i: mine ? null : 'heart', moji: mine ? reactionMoji(mine) : null, n: bare ? '' : reactionText(p, compact), on: () => st.react(p.id, 'heart'), l: 'React' }] : []),
@@ -674,6 +677,8 @@ export function Motion({ navigation }: any) {
             </View>
             {helpOn && !simple ? <Pressable accessibilityRole="button" onPress={() => navigation.navigate('RajiAsk')} hitSlop={8} accessibilityLabel={$t('app.screens.Social.raji_help', 'RAJI help')} style={{ position: 'absolute', left: 14, top: ins.top + 190, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.45)', borderRadius: R.pill, paddingHorizontal: S.md, height: 32 }}><Icon name="spark" size={14} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700', fontSize: 12 }}>{$t('app.screens.Social.raji_help', 'RAJI help')}</Text></Pressable> : null}
             <View style={s.reelInfo}>
+              <AnsweringTag post={p} dark />
+              {fmode === 'friends' && (p as any).friendsLiked?.length ? <Text numberOfLines={1} style={{ color: '#fff', fontWeight: '700', marginBottom: S.xs }}>{$t("app.screens.Social.liked_by", "Liked by {names}").replace('{names}', (p as any).friendsLiked.join(', '))}</Text> : null}
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                 <Avatar name={c.name} hue={c.hue} size={38} ring />
                 <Mo motionKey="glow.r72_flicks_video_creator_name_marquee" style={{ flexShrink: 1 }}><Text style={{ color: '#fff', fontWeight: '700', flexShrink: 1 }} numberOfLines={1}>{c.handle}</Text></Mo>

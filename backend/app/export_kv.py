@@ -33,6 +33,8 @@ GIVEN = {
     "onetapreq": (["{u}:*"], lambda v: {**some("kind", "state", "at", "updatedAt", "price")(v), "asked": json.loads(decrypt(v.get("text") or "") or "{}")}), "onetapshop": (["{u}"], some("kinds", "town")),      # One Tap: what they asked shops for (a shop's words are the shop's), what their own shop takes
     "ownfont": (["{u}"], lambda v: {"fonts": [some("name", "at")(x) for x in v]}), "magicedit_day": (["{u}"], some("day", "n", "month", "extra")),   # Magic Edit (13 Dec): fonts they added, edits they made
     "myday_ent": (["{u}"], some("plan", "parts", "trial")), "myday_use": (["{u}:*"], lambda v: {"uses": dict(v)}),      # My Day: what they paid for and counts of use; never health data
+    "bizapi_me": (["{u}"], some("off", "at")), "bizapi_report": (["*:{u}"], some("name", "reason", "at")),      # Business API: their choice, and what they reported
+    "extras_prefs": (["{u}"], some("keepMine", "everyone", "showLikes")), "profile_order": (["{u}"], some("ids")),      # their own choices and the order of their posts (social_extras)
     "ad_about": (["{u}"], some("gender", "readLangs", "at")),      # what they told us for ads
     "vibestage": (["{u}"], lambda v: {"shows": v.get("shows") or []}),   # R167-16 their running orders
     "petcare": (["{u}:*"], some("moods")),
@@ -95,10 +97,12 @@ BY_THEIR_POST = {"nammaVoice": some("lang", "durationSec")}     # L992: the Namm
 LEFT = {
     "a reminder to call back and who asked to be told when they are free (gone within a day)": "callpart",
     "Magic Edit: a font file they added (its name is in their fonts; the file is the one they uploaded) and a limit staff set for them": "ownfont_file magicedit_person",
+    "chat history on its way to their new phone, locked with a code we never get; deleted on arrival or after 15 minutes": "chatmove",
     "items in transit between the person's own devices, deleted on delivery or after 10 minutes (owner 12 Dec (e))": "handoff",
     "R72: a marker that a notice was sent; the seller's product colours (in the store listing already); L1567 a marker that a Flame reminder was sent": "phototold prodvar flamewarn",
     "L1514 sealed sender: a hash of their access key and sealed envelopes waiting for them (only they can open these, on their phone)": "ssaccess ssbox ssshare",
     "R187 s21: which Blink a repost points at (the repost Blink itself is exported with their Blinks; the original is someone else's)": "blinkrepost",
+    "which comment a video of theirs answers, or whose comment it was (the comment itself is in the download of whoever wrote it)": "answer_post",
     "codes, proofs and locks: giving them would weaken the account": "invite_code pwreset campus_code campus_email matchban matchreacted totpUsed email_change email_own late_proof recovered recovery_cooldown signup_from trust_subject short_id_reissue vibeid_link vibeid_link_of phone_key phone_ticket friendcode_of friendcode vibelink_of vibelink hushbiz_day e2eesign e2eevouch e2eeroot",
     "a game question waiting for its answer (seconds; gone once answered)": "gameRounds",
     "Learn Route categories and listings: staff content; who added one is a one-way tag, never a person": "learnRoute",

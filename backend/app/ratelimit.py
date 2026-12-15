@@ -149,6 +149,7 @@ WRITE_LIMITS = {
     "chosen":         (30, 300, 60),       # changing who a Drop is for, and saved groups, per minute
     "private_link":   (30, 300, 60),       # L744: making or opening a private share link, per minute
     "lead_reveal":    (30, 300, 60),       # L1452: revealing a lead's masked phone/email, per minute
+    "chatmove":       (130, 1300, 600),    # pieces of a chat history moving to a new phone (two full moves)
     "handoff":        (30, 300, 60),       # owner 12 Dec (e): sending text/files to your own devices, per minute
     "reelsuggest":    (30, 300, 60),       # owner 12 Dec (c): reel hashtag/caption suggestions, per minute
     "pref":           (120, 1200, 3600),   # content preferences (Not interested, mute, hide)

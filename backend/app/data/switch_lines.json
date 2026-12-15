@@ -388,6 +388,42 @@
     "name": "Drag to reorder photos",
     "line": "People can hold a photo and drag it to a new place before sending or posting; the first one is the cover."
   },
+  "profileOrder": {
+    "name": "Arrange your profile",
+    "line": "People put their own posts in the order they like on their profile."
+  },
+  "commentGifs": {
+    "name": "GIFs in comments",
+    "line": "People add a GIF from the shared, checked pack to a comment. Needs the GIF library and rich replies."
+  },
+  "commentVideoAnswer": {
+    "name": "Answer a comment with a video",
+    "line": "A creator answers a comment with a new video, and the video shows that comment."
+  },
+  "videosFriends": {
+    "name": "Friends in Videos",
+    "line": "A Friends list in Videos: what friends posted, and liked if they allow it."
+  },
+  "avatarStickers": {
+    "name": "Avatar stickers",
+    "line": "Eight stickers drawn from a person's own avatar, to send in chats."
+  },
+  "groupEveryone": {
+    "name": "@everyone in groups",
+    "line": "One mention reaches the whole group. Group admins choose who may use it; muted people stay undisturbed."
+  },
+  "chatGoToDate": {
+    "name": "Go to a date in a chat",
+    "line": "People pick a date and the chat opens at that day."
+  },
+  "chatKeepMsg": {
+    "name": "Keep a disappearing message",
+    "line": "People keep one message from disappearing. Its writer is told and can refuse."
+  },
+  "chatMovePhone": {
+    "name": "Move chats to a new phone",
+    "line": "Chat history moves from the old phone to the new one, locked with a code only the person sees."
+  },
   "adViewRules": {
 "name": "Ad view limits",
 "line": "Staff set how often one person sees an ad: once, per week, for good, and a pause after closing it. Staff see real counts."
