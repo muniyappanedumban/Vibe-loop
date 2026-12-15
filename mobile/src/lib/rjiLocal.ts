@@ -7,7 +7,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import { Directory, File, Paths } from 'expo-file-system';
+import * as Battery from 'expo-battery';
 import { call } from './api';
+import { whyNot } from './rjiRoom';
 
 export type PhoneModel = { name: string; url: string; sizeMb: number; sha256: string; minRamGb: number; wifiOnly: boolean; system: string; maxTokens: number; note: string };
 export type Engine = { load(path: string): Promise<void>; complete(system: string, turns: { from: 'user' | 'rji'; text: string }[], maxTokens: number): Promise<string>; unload(): Promise<void> };
@@ -41,6 +43,8 @@ export async function download(m: PhoneModel): Promise<void> {
   const net = await NetInfo.fetch();
   if (!net.isConnected) throw new Error('No internet right now.');
   if (m.wifiOnly && net.type !== 'wifi') throw new Error(`Connect to Wi-Fi first: the download is about ${m.sizeMb} MB.`);
+  const bat = await Battery.getPowerStateAsync().catch(() => null); let free: number | null = null; try { free = Paths.availableDiskSpace; } catch {}
+  const no = whyNot(m.sizeMb, free, bat?.batteryLevel ?? null, bat?.batteryState === Battery.BatteryState.CHARGING || bat?.batteryState === Battery.BatteryState.FULL); if (no) throw new Error(no);
   const d = dir(); if (!d.exists) d.create({ intermediates: true, idempotent: true });
   const f = fileFor(m); if (f.exists) f.delete();
   await File.downloadFileAsync(m.url, f, { idempotent: true });
