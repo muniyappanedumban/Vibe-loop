@@ -12,7 +12,8 @@ const API = process.env.API_URL || 'http://127.0.0.1:8000';
 const PW = createRequire(path.join(root, 'admin/package.json'))('playwright');
 const ENGINE = process.env.BROWSER || 'chromium';   // EM-24-027: chromium | firefox | webkit
 const chromium = PW[ENGINE];
-const srv = http.createServer((q, r) => { let p = path.resolve(dist, '.' + decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(dist + path.sep) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) p = path.join(dist, 'index.html');
+const FILES = new Map(fs.readdirSync(dist, { recursive: true }).map((f) => path.join(dist, f)).filter((f) => fs.statSync(f).isFile()).map((f) => ['/' + path.relative(dist, f).split(path.sep).join('/'), f]));
+const srv = http.createServer((q, r) => { const p = FILES.get(q.url.split('?')[0]) ?? path.join(dist, 'index.html');   // only files that exist in the built site, never a path taken from the request
   // Compressed like staging and production (Caddy encode zstd gzip, nginx gzip): the slow-network check measures what a phone really downloads.
   const gz = /\.(js|html|json|css)$/.test(p) && /\bgzip\b/.test(q.headers['accept-encoding'] || '');
   r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : p.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream', ...(gz ? { 'content-encoding': 'gzip', vary: 'accept-encoding' } : {}) }); if (q.method === 'HEAD') return r.end(); const f = fs.createReadStream(p); (gz ? f.pipe(zlib.createGzip({ level: 5 })) : f).pipe(r); }).listen(4178);
