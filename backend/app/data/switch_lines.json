@@ -2818,5 +2818,9 @@
   "voiceSearch": {
     "name": "Search by speaking",
     "line": "Hold the microphone in search and say what you look for. The phone makes the words."
+  },
+  "filmSongs": {
+    "name": "Indian film songs",
+    "line": "Film songs under a music company's licence. Only songs with an approved licence in date are shown."
   }
 }
