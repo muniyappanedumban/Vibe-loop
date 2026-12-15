@@ -11985,5 +11985,6 @@
   "app.chat.screens.Chats.voice_message": "Voice message",
   "app.chat.screens.Chats.played": "Played",
   "app.chat.screens.Chats.not_played": "Not played yet",
-  "app.chat.screens.Chats.plays_once_tap": "Plays once. Tap to listen"
+  "app.chat.screens.Chats.plays_once_tap": "Plays once. Tap to listen",
+  "app.screens.PlaceBlinks.no_place": "Open this from a place on a post or a Story."
 }

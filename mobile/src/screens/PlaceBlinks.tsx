@@ -18,6 +18,7 @@ export function PlaceBlinks({ navigation, route }: any) {
   return <Screen>
     <Header title={name || $t("app.screens.PlaceBlinks.title", "Blinks from a place")} sub={$t("app.screens.PlaceBlinks.sub", "Blinks for everyone, tagged with this place")} />
     {!on ? <Text style={T.small}>{$t("app.screens.PlaceBlinks.off", "This isn't available right now.")}</Text>
+      : !name ? <Text style={T.small}>{$t("app.screens.PlaceBlinks.no_place", "Open this from a place on a post or a Story.")}</Text>      // no place in the link: it kept loading
       : err ? <View><Text style={T.small}>{err}</Text><Btn small kind="ghost" title={$t("app.screens.PlaceBlinks.again", "Try again")} onPress={load} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /></View>
       : !d ? <Text style={T.small}>{$t("app.screens.PlaceBlinks.loading", "Loading…")}</Text>
       : !d.items.length ? <Text style={T.small}>{$t("app.screens.PlaceBlinks.none", "No Blinks from here right now.")}</Text>
