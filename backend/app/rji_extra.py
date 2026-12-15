@@ -6,6 +6,7 @@ This file holds what they need from the server; each extends a part that was the
                  a reminder or a memory heard in a talk is only proposed; the person's own yes saves it.
   rajiMarketing  ideas for the shop from its OWN records of the last 30 days (posts' real views, real orders, public comments on its posts) and words for
                  an ad. Too few records give no idea, and the page says so. Nothing is posted, sent or spent: "Use it" opens the ad draft page.
+  rajiMapWords   the first draft of the words on a map video's points (vibeloop5's Map video maker asks for it): POST /raji/map/points
   GET/PUT /admin/raji/extra {catchPerDay, catchMin, talkMinutes, ideasPerDay, notAllowed}      · GET /raji/marketing · POST /raji/marketing/words"""
 import datetime as dt
 import re
@@ -23,7 +24,7 @@ from .perms import is_staff, perm
 from .ratelimit import write_limit
 from .security import audit, current_user
 
-for _k, _needs in (("rajiCatchUp", ["rji", "hushCatchUp"]), ("rajiMarketing", ["rji", "rajiBusiness"])):
+for _k, _needs in (("rajiCatchUp", ["rji", "hushCatchUp"]), ("rajiMarketing", ["rji", "rajiBusiness"]), ("rajiMapWords", ["rji"])):
     BASE["features"].setdefault(_k, False); META[_k] = ("rji", "vibeloop10", "normal", _needs)
 router = APIRouter(tags=["raji"])
 NS, KEY = "rji", "rajiExtra"
@@ -121,6 +122,50 @@ def words(b: WordsIn, u: M.User = Depends(write_limit("assistant")), db: Session
     lines = [x for x in lines if 4 <= len(x) <= 120 and keeps_to_facts(x, about) and allowed(x, c["notAllowed"])][:3]
     count_use(db, u.id, "mk:words"); db.commit()
     return {"lines": lines or [about], "byRaji": bool(lines), "note": "You can change them. Nothing is shown to anyone until you approve the ad." if lines else "RAJI can't write new lines right now. These are your own words."}
+
+
+
+# ---------------- map video: the first draft of the words on each point (owner's yes 16 Dec, 03:35) ----------------
+class StopIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80); note: str = Field("", max_length=160)      # what the person typed about it; the only facts RAJI has
+
+class PointsIn(BaseModel):
+    title: str = Field("", max_length=80); stops: list[StopIn] = Field(min_length=1, max_length=12); lang: Literal["en", "ta", "hi"] = "en"
+
+PLAIN = {"en": ("Start: {p}", "Next: {p}", "Last stop: {p}"), "ta": ("தொடக்கம்: {p}", "அடுத்து: {p}", "கடைசி இடம்: {p}"), "hi": ("शुरुआत: {p}", "आगे: {p}", "आखिरी जगह: {p}")}
+def plain_point(i: int, n: int, s: StopIn, lang: str) -> str:
+    t = PLAIN[lang][0 if i == 0 else 2 if i == n - 1 else 1].format(p=s.name.strip()); return f"{t}. {s.note.strip()}" if s.note.strip() else t
+
+def only_given(line: str, given: str) -> bool:
+    """No number, name or place that the person did not write: RAJI does not know these places."""
+    from .rji_biz import keeps_to_facts
+    known = {w.lower() for w in re.findall(r"[^\W\d_]+", given)}; names = re.findall(r"(?<![.!?]\s)(?<!^)\b[A-Z][a-z]+", line)
+    return keeps_to_facts(line, given) and all(w.lower() in known for w in names)
+
+@router.post("/raji/map/points")
+def map_points(b: PointsIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    """{points: [{name, text}], byRaji, note}, one for each stop in the same order. Always answers: without our own model the plain words are used."""
+    from . import rji_models
+    from .assistant import mask
+    from .realtime import feature
+    from .rji_ai import count_use, on_for, usage
+    from .rji_plans import tier_of
+    if not on_for(db, u) or feature(db, u, "rajiMapWords") is not True: raise HTTPException(404, "Not available")
+    stops = [StopIn(name=mask(" ".join(s.name.split()))[0][:80] or "-", note=mask(" ".join(s.note.split()))[0][:160]) for s in b.stops]; n = len(stops)
+    base = [plain_point(i, n, s, b.lang) for i, s in enumerate(stops)]; out = list(base); mine = 0; lines: list[str] = []
+    if is_staff(u) or int(usage(db, u.id).get("map:points") or 0) < 20:
+        name = {"en": "English", "ta": "Tamil in Tamil script", "hi": "Hindi in Devanagari"}[b.lang]
+        rule = f"Write one short line for each stop of a map video, in {name}, at most ten words, one on each line, in the same order, and nothing else. Use only the words given. You do not know these places: add no fact, number, date, history or name."
+        ask = "\n".join(f"{s.name}: {s.note}" if s.note else s.name for s in stops)
+        try: lines = [x.strip(" -•*\"“”") for x in (((rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": rule}, {"from": "user", "text": ask}], prefer="server") or {}).get("text")) or "").splitlines() if x.strip()]
+        except Exception: lines = []
+        count_use(db, u.id, "map:points"); db.commit()
+    if len(lines) == n:      # another number of lines can't be matched to the stops
+        bad = config(db)["notAllowed"]
+        for i, (x, s) in enumerate(zip(lines, stops)):
+            x = re.sub(r"^\d{1,2}[.)]\s*", "", x)
+            if 3 <= len(x) <= 120 and only_given(x, f"{s.name} {s.note}") and allowed(x, bad): out[i] = x; mine += 1
+    return {"points": [{"name": s.name, "text": t} for s, t in zip(stops, out)], "byRaji": mine > 0, "note": "A first draft. Please check it: RAJI doesn't know these places."}
 
 
 # ---------------- admin ----------------

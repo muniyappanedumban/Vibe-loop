@@ -81,3 +81,42 @@ def test_a_group_opened_from_a_notice_still_says_how_many_were_unread(client, ri
         with SessionLocal() as db: db.add_all([M.ChatMsg(conv_id="cv_weekend", sender="u1", kind="text", text=f"hi {i}", at=M.now_ms()) for i in range(6)]); db.commit()
     msgs(); more(); msgs(); assert get()["unread"] == 0 and "openedUnread" not in get()                # OFF: nothing new in the answer
     on("rajiCatchUp"); more(); msgs(); assert get()["unread"] == 0 and get()["openedUnread"] == 6
+
+
+def test_map_video_points_keep_to_what_was_typed(client, riya, on, monkeypatch):
+    from app import rji_models
+    body = {"stops": [{"name": "Marina Beach"}, {"name": "Guindy", "note": "lunch with Amma"}, {"name": "Home"}]}; go = lambda **b: client.post("/raji/map/points", headers=riya, json={**body, **b})
+    assert go().status_code == 404
+    on("rajiMapWords"); r = go().json(); assert r["byRaji"] is False and [p["text"] for p in r["points"]] == ["Start: Marina Beach", "Next: Guindy. lunch with Amma", "Last stop: Home"]
+    monkeypatch.setattr(rji_models, "generate", lambda *a, **k: {"text": "1. Morning walk at Marina Beach\n2. Guindy, built in 1854 by Lord Clive\n3. Back home", "model": "m", "source": "server"})
+    r = go().json(); assert r["byRaji"] is True and [p["text"] for p in r["points"]] == ["Morning walk at Marina Beach", "Next: Guindy. lunch with Amma", "Back home"]
+    monkeypatch.setattr(rji_models, "generate", lambda *a, **k: {"text": "only one line"}); assert go(lang="ta").json()["points"][0]["text"].startswith("தொடக்கம்")
+
+
+def test_raji_opens_the_new_pages():
+    from app.rji_chat import take_me
+    on = lambda k: True
+    assert take_me("open the 3D map", on)["params"]["three"] is True and take_me("open the 3D map", lambda k: False) is None
+    assert take_me("open my profile")["route"] == "Profile" and take_me("open my hush profile")["route"] == "ChatMe" and take_me("open edit profile")["route"] == "EditProfile"
+    assert take_me("find people")["route"] == "Friends" and take_me("find my friends")["route"] == "Friends" and take_me("find biryani")["route"] == "Search"
+
+
+def test_each_engine_switch_closes_only_its_own_parts(client, riya, on, monkeypatch):
+    """rjiVideo, rjiSocial, rjiIntegrations and the rest: the door itself is asked, with every other switch on."""
+    from fastapi import HTTPException
+    from app.rji_ai import CATALOGUE, gate
+    on(); uid = _uid(client, riya)
+    for key in sorted({v[1] for v in CATALOGUE.values()}):
+        monkeypatch.setitem(BASE["features"], key, False)
+        with SessionLocal() as db:
+            u = db.get(M.User, uid)
+            for fid, (_, engine, _, _) in CATALOGUE.items():
+                try: gate(db, u, fid, count=False); closed = False
+                except HTTPException as e: closed = e.status_code == 404
+                assert closed is (engine == key), (key, fid)
+        monkeypatch.setitem(BASE["features"], key, True)
+
+
+def test_call_translation_has_its_own_switch(client, admin, on):
+    on("rjiOnCall"); sw = lambda: client.get("/admin/rji/call", headers=admin).json()["switches"]
+    assert sw()["rjiCallTranslate"] is False; on("rjiCallTranslate"); assert sw()["rjiCallTranslate"] is True

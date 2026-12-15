@@ -3042,5 +3042,13 @@
   "elderMode": {
     "name": "Elder Mode",
     "line": "Four big buttons: Call, Messages, Photos and Help. People switch it on for themselves in Settings. You can offer it to people over 60."
+  },
+  "rjiSound": {
+    "name": "RAJI changes the sound when asked",
+    "line": "People can ask RAJI for clearer or louder sound. It changes only after their own tap."
+  },
+  "rajiMapWords": {
+    "name": "RAJI writes map video points",
+    "line": "In the map video maker, RAJI writes a first draft of the words on each point from what the person typed. They check and change it."
   }
 }
