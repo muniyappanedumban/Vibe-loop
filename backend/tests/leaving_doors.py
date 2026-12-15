@@ -80,6 +80,12 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "the Business API (biz_api.py, vibeloop4): key_view and tpl_view name the business's own keys and templates, not people; a send goes to one customer who said yes or wrote first, through send_into (blocks and leaving checked there)": [
+        "GET /business/api", "POST /business/api/keys", "PUT /business/api/keys/{kid}", "DELETE /business/api/keys/{kid}", "POST /business/api/keys/{kid}/rotate",
+        "POST /business/api/templates", "GET /business-api/templates", "POST /business-api/messages"],
+    "rental shops' vehicles (shop_vehicles.py, vibeloop1): the name is the vehicle's model, the shop is a checked business; no person is named": [
+        "GET /org/vehicles", "POST /org/vehicles", "PATCH /org/vehicles/{vid}", "GET /travel/rentals"],
+    "a pet's care plan (pet_care.py, vibeloop10): the pet's name, for the pet's own owner only": ["GET /pets/plan/{pid}"],
     "a One Tap answer (onetap_requests.py, vibeloop3): only the two sides of that request; the buyer's name comes from _names, the notice goes to the buyer alone, only if they said yes, and says nothing of the request": [
         "POST /onetap/requests/{rid}/answer"],
     "a shop order's delivery (shop_shipping.py, vibeloop4): only the buyer or the seller of that order; the address is the buyer's own, and the chat note goes into their existing order chat through publish_msg, whose rules hold": [
