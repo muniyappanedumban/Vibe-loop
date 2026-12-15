@@ -98,6 +98,7 @@ def test_raji_opens_the_new_pages():
     on = lambda k: True
     assert take_me("open the 3D map", on)["params"]["three"] is True and take_me("open the 3D map", lambda k: False) is None
     assert take_me("open my profile")["route"] == "Profile" and take_me("open my hush profile")["route"] == "ChatMe" and take_me("open edit profile")["route"] == "EditProfile"
+    assert take_me("show me what others see", on)["route"] == "WhatOthersSee" and take_me("show me what others see") is None and take_me("open who can find me", on)["route"] == "WhoFindsMe"
     assert take_me("find people")["route"] == "Friends" and take_me("find my friends")["route"] == "Friends" and take_me("find biryani")["route"] == "Search"
 
 

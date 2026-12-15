@@ -38,6 +38,8 @@ NAV = {"trips": ("Trips", "your trips"), "trip": ("Trips", "your trips"), "trip 
        "family shield": ("RjiShield", "RAJI Shield", "familyShield"), "trusted person": ("RjiShield", "RAJI Shield", "familyShield"), "win back": ("WinBack", "Win back customers", "bizWinBack"),
        "win back customers": ("WinBack", "Win back customers", "bizWinBack"), "shop visits": ("ShopVisits", "Shop visits", "bizQrVisits"), "counter code": ("ShopVisits", "your counter code", "bizQrVisits"),
        **{k: ("CityMap", "the 3D map", "travelMap3d", {"side": "glow", "three": True}) for k in ("3d map", "map in 3d", "3d vibemap", "vibemap in 3d", "vibemap 3d", "map 3d")},      # owner 16 Dec: RAJI opens the new pages
+       **{k: ("WhatOthersSee", "what others see on your profile", "profileTabs") for k in ("what others see", "what people see", "profile view")},
+       **{k: ("WhoFindsMe", "who can find you", "findRequest") for k in ("who can find me", "who finds me", "find me settings")},
        "profile": ("Profile", "your Glow profile"), "glow profile": ("Profile", "your Glow profile"), "hush profile": ("ChatMe", "your Hush profile"),
        **{k: ("EditProfile", "Edit profile") for k in ("edit profile", "profile settings", "profile editor")}, **{k: ("Friends", "Find people") for k in ("people", "find people", "friends", "people finder")}}
 PEOPLE = re.compile(r"^(?:find|search(?:\sfor)?|look\sfor|add)\s(?:new\s|my\s|some\s)?(?:people|friends|someone i know)$", re.I)
