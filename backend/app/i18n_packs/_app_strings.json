@@ -10920,5 +10920,13 @@
   "app.screens.Chains.raji_next": "RAJI: what next?",
   "app.screens.Chains.raji_added": "Added to Up next",
   "app.chat.screens.Chats.who_reacted": "Who reacted",
-  "app.chat.screens.Chats.you": "You"
+  "app.chat.screens.Chats.you": "You",
+  "app.screens.SoundSettings.try_title": "Hear a voice note before and after cleaning",
+  "app.screens.SoundSettings.try_note": "Say a few words. Nothing is sent or kept. Turn cleaning off above to send voice notes in original quality.",
+  "app.screens.SoundSettings.try_stop": "Stop",
+  "app.screens.SoundSettings.try_busy": "Cleaning...",
+  "app.screens.SoundSettings.try_rec": "Record up to 15 seconds",
+  "app.screens.SoundSettings.try_raw": "As recorded",
+  "app.screens.SoundSettings.try_clean": "Cleaned",
+  "app.screens.SoundSettings.try_same": "Cleaning could not run just now, so both sound the same."
 }
