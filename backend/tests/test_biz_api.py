@@ -15,6 +15,7 @@ def setup(client, admin, riya, **f):
     uid = client.get("/me", headers=u1).json()["id"]
     with SessionLocal() as db:      # the seed has chats between the demo people: this customer starts as one who never wrote to the shop
         db.query(M.ChatMsg).filter(M.ChatMsg.sender == uid).update({"deleted": True}); db.commit()
+    assert client.put("/admin/biz-api/settings", headers=admin, json={"purposes": {"inbox": True}}).status_code == 200
     return oid, u1, uid
 
 def key(client, riya, **f):
@@ -99,3 +100,39 @@ def test_business_switched_off_and_test_keys(client, admin, riya):
     assert client.post("/business-api/messages", headers=api(k), json={"to": uid, "text": "x"}).status_code == 403
     assert client.get("/admin/biz-api", headers=admin).json()["businesses"][0]["on"] is False
     assert client.get("/admin/biz-api", headers=u1).status_code in (401, 403)
+
+
+def test_purposes_freeze_wallet_and_slowdown(client, admin, riya):
+    oid, u1, uid = setup(client, admin, riya); client.put("/admin/biz-api/settings", headers=admin, json={"rule24h": False})
+    client.post(f"/biz-api/{oid}/allow", headers=u1, json={}); k = key(client, riya, purposes=["inbox", "otp"])
+    assert set(k["purposes"]) == {"inbox", "otp"} and all(not s.startswith("p:") for s in k["scopes"])
+    send = lambda **j: client.post("/business-api/messages", headers=api(k), json={"to": uid, "text": "Hi", **j})
+    assert send(purpose="otp").status_code == 403                       # each purpose has its own switch, OFF by default
+    assert send(purpose="offers").status_code == 403
+    client.put("/admin/biz-api/settings", headers=admin, json={"purposes": {"otp": True}})
+    assert client.get("/admin/biz-api", headers=admin).json()["settings"]["purposes"]["inbox"] is True     # merged, not replaced
+    assert send(purpose="otp").status_code == 200
+    client.put("/admin/biz-api/settings", headers=admin, json={"frozen": True}); assert send().status_code == 503
+    client.put("/admin/biz-api/settings", headers=admin, json={"frozen": False, "msgPaise": 50})
+    from app.routes_advertisers import wallet
+    with SessionLocal() as db: before = wallet(db, oid)
+    r = send()
+    if before >= 50:
+        assert r.status_code == 200
+        with SessionLocal() as db: assert wallet(db, oid) == before - 50
+    else: assert r.status_code == 402
+    client.put("/admin/biz-api/settings", headers=admin, json={"msgPaise": None, "slowReports": 1, "slowPerMinute": 1})
+    client.post(f"/biz-api/{oid}/report", headers=u1, json={"reason": "spam spam"})
+    codes = [send().status_code for _ in range(2)]; assert 429 in codes
+
+
+def test_no_payments_keeps_money_parts_inert(client, admin, riya, monkeypatch):
+    oid, u1, uid = setup(client, admin, riya); client.put("/admin/biz-api/settings", headers=admin, json={"rule24h": False, "msgPaise": 50, "purposes": {"payInChat": True}})
+    client.post(f"/biz-api/{oid}/allow", headers=u1, json={}); k = key(client, riya, purposes=["inbox", "payInChat"])
+    monkeypatch.setenv("NO_PAYMENTS", "1")
+    from app.routes_advertisers import wallet
+    with SessionLocal() as db: before = wallet(db, oid)
+    send = lambda **j: client.post("/business-api/messages", headers=api(k), json={"to": uid, "text": "Hi", **j})
+    assert send(purpose="payInChat").status_code == 403
+    assert send().status_code == 200                                       # no charge, no 402, even with a price set
+    with SessionLocal() as db: assert wallet(db, oid) == before
