@@ -1,4 +1,5 @@
 import { BringChatRow } from './OldChats';
+import { LineCard, Pick, useParts, whoWords } from '../../screens/ProfileParts';
 import { saveText } from '../../lib/savePng';
 import { allowedMarks, markStyle } from '../../lib/statusMarks';
 import { EmptyArt } from '../../components/EmptyArt';
@@ -39,7 +40,7 @@ import { scope, same } from '../../lib/accountScope';
 import { sharedGet } from '../../lib/sharedGet';
 import { call, useSession, online } from '../../lib/api';
 import { signOutEverywhere } from '../../lib/sync';
-import { feature, useFeature, useConfig } from '../../lib/config';
+import { feature, useFeature, useConfig, useSwitch } from '../../lib/config';
 import { CALL_PARTS, wants, type CallPart } from '../../lib/callParts';
 import { useChatPrefs } from '../smart';
 import { SCRIPTS, SCRIPT_NAMES } from '../../lib/indicTyping';
@@ -146,6 +147,17 @@ export function HushSettings({ navigation, route }: any) {
 }
 
 // ---------------- profile ----------------
+/** What a friend sees on my page in Hush (features.profileLine, hushPerson, hushGlowLink, all OFF). */
+function HushProfileMore({ navigation }: any) {
+  const { toast, show } = useCToast(); const say = (m: string, k?: any) => show(m, k === 'err'); const page = useSwitch('hushPerson'), glow = useSwitch('hushGlowLink'); const { v, put } = useParts(page, say); const { st, patch } = useHush(); const me = useSession(s => s.activeId);
+  return <SkySide.Provider value="hush"><View style={{ marginTop: 12 }}><LineCard show={say} />
+    {page ? <CCard>
+      {st ? <Pick title={$t('app.chat.screens.HushSettings.who_photo', 'Who sees my Hush photo')} opts={whoWords()} value={st.settings.photoVisibility as any} onPick={x => patch({ photoVisibility: x })} /> : null}
+      {glow && v ? <CRow icon="spark" title={$t('app.chat.screens.HushSettings.show_glow', 'Show my Glow profile here')} right={<CToggle label={$t('app.chat.screens.HushSettings.show_glow', 'Show my Glow profile here')} value={v.glowInHush} onChange={x => put({ glowInHush: x })} />} /> : null}
+      <CRow icon="qr" title={$t('app.chat.screens.HushSettings.my_code', 'My code')} onPress={() => navigation.navigate('MyCode')} />
+      <CRow icon="user" title={$t('app.chat.screens.HushSettings.see_mine', 'What friends see')} onPress={() => navigation.navigate('HushPerson', { id: me })} />
+    </CCard> : null}{toast}</View></SkySide.Provider>;
+}
 export function HushProfile({ navigation }: any) {
   const { p, save, toast, saved } = useProfileSave(); const [name, setName] = useState(p?.name ?? ''); const [bio, setBio] = useState(p?.chat_bio ?? '');
   useEffect(() => { setName(p?.name ?? ''); setBio(p?.chat_bio ?? ''); }, [p?.name, p?.chat_bio]);
@@ -162,11 +174,13 @@ export function HushProfile({ navigation }: any) {
         <Ev motionKey="hush.r72_hush_settings_about_text_saved" kind="rise" trigger={saved}><CInput label={$t("app.chat.screens.HushSettings.hush_bio_140", "Hush bio (140)")} value={bio} onChangeText={setBio} maxLength={140} placeholder={$t("app.chat.screens.HushSettings.lowkey_online", "lowkey online")} /></Ev>
         <CBtn small title={$t("app.chat.screens.HushSettings.save", "Save")} icon="check" disabled={!name.trim()} onPress={() => save({ name: name.trim(), chat_bio: bio }, 'Profile updated')} />
       </CCard>
+      <HushProfileMore navigation={navigation} />
     </CScreen>{toast}</View>
   );
 }
 
 // ---------------- privacy ----------------
+const FindMeRow = ({ navigation }: any) => (useSwitch('findRequest') ? <CCard style={{ marginBottom: 12 }}><CRow icon="search" title={$t('app.screens.ProfileParts.find_me', 'Who can find me')} onPress={() => navigation.navigate('WhoFindsMe')} /></CCard> : null);
 export function HushPrivacy({ navigation }: any) {
   const growthOn = useConfig(x => visibleSections({ features: x.cfg.features as any, defaults: (x.cfg as any).defaults }, 'hush').length > 0);   // R53/R54 picture P: Hush's own switches (OFF)
   const { p, save, toast: t1, saved: s1 } = useProfileSave(); const { st, err, patch, toast, show, reload, saved: s2 } = useHush();
@@ -180,7 +194,7 @@ export function HushPrivacy({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} sub={$t("app.chat.screens.HushSettings.vibe_check_who_gets_in", "Who can reach you and what they see")} />
-      <HushChoices />
+      <HushChoices /><FindMeRow navigation={navigation} />
       {s1 + s2 ? <Ev motionKey="hush.r72_hush_safety_privacy_setting_row_confirm_tick" kind="pop" trigger={s1 + s2} style={{ alignSelf: 'flex-end', marginTop: -36, marginBottom: 12 }}><View accessible accessibilityLabel={$t("app.chat.screens.HushSettings.saved", "Saved")}><ChatIcon name="check" size={18} color={CC.teal} /></View></Ev> : null}
       <MySnapScore uid={useSession.getState().activeId} />
       {s1 + s2 ? <Ev motionKey="hush.r72_hush_safety_privacy_setting_row_confirm_tick" kind="pop" trigger={s1 + s2} style={{ alignSelf: 'flex-end', marginTop: -36, marginBottom: 12 }}><View accessible accessibilityLabel={$t("app.chat.screens.HushSettings.saved", "Saved")}><ChatIcon name="check" size={18} color={CC.teal} /></View></Ev> : null}

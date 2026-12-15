@@ -19,6 +19,8 @@ ABOUT = [      # (question, answer, screen to open). Only what the app really do
      "In WhatsApp, open the chat and choose Export chat. Then in Hush open Settings, Chats, Bring a WhatsApp chat, and pick that file. It stays on your device, read only, and the other person is not told. If you don't see it, it isn't switched on for you yet.", None),
     (re.compile(r"\binvit\w+\b.{0,40}\b(gift|reward|ring|friends?|bonus)\b|\b(gift|reward|ring)\b.{0,30}\binvit\w+", re.I),
      "Share your invite link from Invite friends. When enough friends join and really use LoopVib, you get a ring around your profile photo as a thank-you. It is never money. If you don't see the gift there, it isn't switched on for you yet.", None),
+    (re.compile(r"\b(who can|who could|stop people|how do people)\b.{0,20}\b(find|finding|search(ing)?( for)?) me\b", re.I),
+     "In Hush settings open Who can find me. There you choose how people may reach you. If you don't see it, it isn't switched on for you yet.", None),
     (re.compile(r"\bcatch me up\b|\bsum(?:marise|marize| up)\b.{0,30}\b(group|unread|chats?)\b|\bwhat did i miss\b", re.I),
      "Open a group with many unread messages and tap Catch me up. Your phone picks out what sounds decided, who asked you and what is still open. I can't read your chats from here. If you don't see the button, it isn't switched on for you yet.", None),
     (re.compile(r"\bideas?\b.{0,30}\b(market\w*|sell\w*|my shop)\b|\bhelp\b.{0,20}\b(marketing|sell more)\b|\bmarketing\b.{0,20}\b(ideas?|help\w*)\b", re.I),

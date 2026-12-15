@@ -63,6 +63,8 @@ import { TownFilesCard } from '../TownFiles';
 
 export function Friends(p: any) { const simple = useSimple(); return simple && online() ? <PeopleSimple {...p} /> : <FriendsFull {...p} />; }   // simple version: one People page
 function FriendsFull({ navigation }: any) {
+  const ask = useConfig(x => (x.cfg.features as any).findRequest === true); const page = useConfig(x => (x.cfg.features as any).hushPerson === true) || ask;      // a person's page in Hush, and one request with words (OFF)
+  const person = (id: string) => navigation.navigate(page ? 'HushPerson' : 'CreatorProfile', { id });
   const s = useStyles(make_s, 'chat.People.s');
   const st = useChat(); const tr = useT(); const { toast, show } = useCToast();
   const { going, leave } = useLeave('hush.r72_squad_moods_hoods_friend_removed_fold');   // R72 (OFF)
@@ -78,8 +80,9 @@ function FriendsFull({ navigation }: any) {
       <CTop title={tr('nav.Friends', 'Squad')} right={<View style={{ flexDirection: 'row', gap: 6 }}>{connOn ? <CIconBtn name="friends" label={$t("app.chat.screens.People.connections", "Connections")} onPress={() => navigation.navigate('Connections')} /> : null}<CIconBtn name="qr" label={$t("app.chat.screens.People.my_code", "My code")} onPress={() => navigation.navigate('MyCode')} /></View>} />
       <Fx on={moReq} kind="pop" changesOnly trigger={sentN}><PeopleFinder navigation={navigation} known={false} right={p => st.friends.some(f => f.id === p.id) ? undefined
         : st.outgoing.some(o => o.to.id === p.id) ? <Text style={ct.small}>{$t('app.chat.screens.People.asked', 'Asked')}</Text>
+        : ask ? <CBtn small title={$t('app.chat.screens.PeopleSimple.request', 'Request')} onPress={() => person(p.id)} />
         : <CBtn small title={$t("app.chat.screens.People.add", "Add")} icon="plus" onPress={() => chat.friendRequest('@' + p.handle.replace(/^@/, '')).then(() => { show($t('app.chat.screens.People.sent', 'Friend request sent')); setSentN(n => n + 1); }).catch(e => show(e.message, true))} />}
-        onPick={p => navigation.navigate('CreatorProfile', { id: p.id })} /></Fx>
+        onPick={p => person(p.id)} /></Fx>
       <FriendCodeCard show={show} />
       <VibeLinkCard show={show} navigation={navigation} />
       {circleOn ? <CCard style={{ marginBottom: S.md }}><CRow icon="friends" title={$t("app.screens.VibeCircle.title", "My Circle")} sub={$t("app.screens.VibeCircle.sub", "The friends you trust most")} onPress={() => navigation.navigate('VibeCircle')} /></CCard> : null}
@@ -90,7 +93,7 @@ function FriendsFull({ navigation }: any) {
       {st.incoming.length ? (<><Text style={[ct.tiny, { marginBottom: S.sm }]}>{$t("app.chat.screens.People.requests", "Requests ·")} {st.incoming.length}</Text>
         {st.incoming.map(r => (
           <CCard key={r.id} style={{ marginBottom: S.sm, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <CAvatar name={r.from.name} h={r.from.hue} /><View style={{ flex: 1 }}><Text style={ct.h3}>{r.from.name}</Text><Text style={ct.small}>{r.from.handle} · {when(r.at)}</Text></View>
+            <CAvatar name={r.from.name} h={r.from.hue} /><Pressable disabled={!page} onPress={() => person(r.from.id)} accessibilityRole={page ? 'button' : undefined} style={{ flex: 1 }}><Text style={ct.h3}>{r.from.name}</Text><Text style={ct.small}>{r.from.handle} · {when(r.at)}</Text>{r.text ? <Text style={[ct.small, { color: CC.ink }]} numberOfLines={3}>{r.text}</Text> : null}</Pressable>
             <CBtn small title={$t("app.chat.screens.People.accept", "Accept")} onPress={() => chat.answer(r.id, true).then(() => { show(`You and ${r.from.name} are friends`); setAcceptN(n => n + 1); }).catch(e => show(e.message, true))} />
             <CIconBtn name="close" label={$t("app.chat.screens.People.decline", "Decline")} onPress={() => run(chat.answer(r.id, false), 'Declined')} />
           </CCard>))}</>) : null}

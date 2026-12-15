@@ -21,6 +21,7 @@ import { isDark } from '../theme/appearance';
 import { profileLook, avatarLook } from '../theme/designLook';
 import { coverColours, nameFont, frameRadius, type ProfileTheme } from '../lib/profileTheme';
 import { useSimple } from '../lib/simple';
+import { isOwn, useOwn, useOwnWord } from '../lib/own';
 import { useSkyline } from '../theme/skylineHooks';
 
 const abs = (u?: string | null) => showUrl(u);
@@ -37,28 +38,29 @@ function CoverVideo({ uri }: { uri: string }) {
   return <VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} />;
 }
 
-export type HeroUser = { name: string; handle: string; hue?: number; avatar?: string | null; cover?: string | null; profileVideo?: string | null; pronouns?: string; badge?: boolean;
+export type HeroUser = { name: string; handle: string; hue?: number; avatar?: string | null; cover?: string | null; profileVideo?: string | null; pronouns?: string; badge?: boolean; /** the person says this profile shows an AI-made person */ aiPerson?: boolean; /** false: they keep their follower numbers to themselves */ numbers?: boolean;
   posts?: number; followers?: number; following?: number; mutuals?: { count: number; sample: { id: string; name: string; hue?: number; avatar?: string | null }[] }; mutualFriends?: number; theme?: ProfileTheme | null; /** the thank-you ring for bringing friends (features.inviteRewards) */ thanksFrame?: boolean; song?: Song | null };
 
-export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, parallax }: { /** R72 slice 3 (features.profileCoverParallax): the page's scroll, the cover moves at half speed */ parallax?: Animated.Value; user: HeroUser; top?: React.ReactNode; tag?: string; onStat?: (k: 'posts' | 'followers' | 'following') => void; onMutuals?: () => void; onAvatar?: () => void }) {
+export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, parallax, ours, line }: { /** our own layout (features.profileTabs): the name and today's line on a wide cover */ ours?: boolean; line?: string | null; /** R72 slice 3 (features.profileCoverParallax): the page's scroll, the cover moves at half speed */ parallax?: Animated.Value; user: HeroUser; top?: React.ReactNode; tag?: string; onStat?: (k: 'posts' | 'followers' | 'following') => void; onMutuals?: () => void; onAvatar?: () => void }) {
   const video = abs(user.profileVideo); const cover = abs(user.cover);
   const m = user.mutuals; const names = m?.sample.map(x => x.name.split(' ')[0]) ?? [];
   const mutualLine = m && m.count ? `Followed by ${names.slice(0, 2).join(', ')}${m.count > 2 ? ` and ${m.count - Math.min(2, names.length)} other${m.count - Math.min(2, names.length) === 1 ? '' : 's'}` : ''} you follow` : null;
-  const look = profileLook(partOf('profile'), isDark()); const mid = look?.center ? { textAlign: 'center' as const } : null;   // R110: no design = today's header
+  const base = profileLook(partOf('profile'), isDark()); const look = ours ? { ...(base ?? { cover: {}, statTiles: false, sheet: null, center: false }), nameOnCover: true } as NonNullable<typeof base> : base; const mid = look?.center ? { textAlign: 'center' as const } : null;   // R110: no design = today's header
   const paint = coverColours(user.theme), font = nameFont(user.theme, Platform.OS);   // P2: the owner's own look; none = as before
-  const simple = useSimple(); const word = simple ? (x: string) => x : lexText;   // simple mode: Posts, Followers, Following
-  const stats = [{ label: simple ? 'Posts' : 'Drops', value: fmt(user.posts ?? 0) }, { label: 'Followers', value: fmt(user.followers ?? 0) }, { label: 'Following', value: fmt(user.following ?? 0) }];
+  const simple = useSimple(); const word = simple || isOwn() ? (x: string) => x : lexText;   // simple mode: Posts, Followers, Following
+  const own = useOwn(), ownWord = useOwnWord();      // our own names for the numbers (ownNames, OFF)
+  const stats = [{ label: simple || own ? 'Posts' : 'Drops', value: fmt(user.posts ?? 0) }, { label: own ? ownWord('supporters', 'Followers') : 'Followers', value: fmt(user.followers ?? 0) }, { label: own ? ownWord('picks', 'Following').replace(/^My (.)/, (_, c) => c.toUpperCase()) : 'Following', value: fmt(user.following ?? 0) }].slice(0, user.numbers === false ? 1 : 3);
   const sky = useSkyline('glow'); const c = sky?.c;      // R190 Skyline choice 1 (cover with left avatar); null while the skyline switch is OFF: today's header
   return (
     <View>
-      <View style={[st.cover, look?.cover, c && { height: 120, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, backgroundColor: c.accent }]} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
+      <View style={[st.cover, look?.cover, c && { height: ours ? 232 : 120, borderBottomLeftRadius: 0, borderBottomRightRadius: 0, backgroundColor: c.accent }]} accessibilityLabel={video ? 'Profile video' : cover ? 'Cover photo' : undefined}>
         {parallax ? <Mo motionKey="glow.r72_profile_creator_header_parallax" style={StyleSheet.absoluteFill}><Animated.View style={[StyleSheet.absoluteFill, { transform: [{ translateY: parallax.interpolate({ inputRange: [-200, 0, 400], outputRange: [-100, 0, 200], extrapolate: 'clamp' }) }, { scale: parallax.interpolate({ inputRange: [-200, 0], outputRange: [1.4, 1], extrapolate: 'clamp' }) }] }]}>{video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /></Settle> : <LinearGradient colors={(paint ?? c?.gradient ?? VIVID) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}</Animated.View></Mo> : null}
         {parallax ? null : video ? <CoverVideo uri={video} /> : cover ? <Settle motionKey="glow.cover_photo" style={StyleSheet.absoluteFill}><Image source={{ uri: cover }} style={StyleSheet.absoluteFill} resizeMode="cover" /></Settle> : <LinearGradient colors={(paint ?? c?.gradient ?? VIVID) as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />}
         <LinearGradient colors={['rgba(0,0,0,0.25)', 'rgba(0,0,0,0)']} style={[StyleSheet.absoluteFill, { height: 80 }]} pointerEvents="none" />
         {video ? <View style={st.vBadge}><Text style={st.vBadgeT}>Profile video</Text></View> : null}
         <View style={st.topRow}>{top}</View>
         {look?.nameOnCover ? <><LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)']} style={st.veil} pointerEvents="none" />
-          <View style={st.onCover} pointerEvents="none"><Text style={[T.h1, { color: '#fff' }, font]} numberOfLines={2} accessibilityRole="header">{user.name}</Text><Text style={[T.small, { color: 'rgba(255,255,255,0.88)' }]} numberOfLines={1}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text></View></> : null}
+          <View style={st.onCover} pointerEvents="none"><Text style={[T.h1, { color: '#fff' }, font]} numberOfLines={2} accessibilityRole="header">{user.name}</Text><Text style={[T.small, { color: 'rgba(255,255,255,0.88)' }]} numberOfLines={1}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>{line ? <Text style={{ color: '#fff', fontSize: 14, fontWeight: '600', marginTop: 4 }} numberOfLines={2}>{line}</Text> : null}</View></> : null}
       </View>
       <View style={[{ paddingHorizontal: 20, marginTop: -48 }, look?.sheet, c && { paddingHorizontal: 18, marginTop: -40 }]}>
         <RipplePress motionKey="glow.avatar_tap" size={104} onPress={onAvatar} style={[st.avatarWrap, { borderRadius: frameRadius(user.theme, 104) ?? avatarLook(design(), 104)?.radius ?? 60 }, look?.center && { alignSelf: 'center', marginTop: 14 }, paint && { borderColor: paint[0] }, { alignItems: 'center', justifyContent: 'center' }, c && { borderRadius: (frameRadius(user.theme, 76) ?? 24) + 4, borderWidth: 4, borderColor: 'white', backgroundColor: 'white' }, user.thanksFrame === true && { borderColor: c?.accent ?? C.violet }]}>{c ? <Avatar name={user.name} hue={user.hue ?? 260} size={76} radius={frameRadius(user.theme, 76) ?? 24} uri={abs(user.avatar) ?? undefined} /> : <Avatar name={user.name} hue={user.hue ?? 260} size={96} ring uri={abs(user.avatar) ?? undefined} radius={frameRadius(user.theme, 96) ?? undefined} />}</RipplePress>
@@ -66,6 +68,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
           {look?.nameOnCover ? null : <Text style={[T.h1, mid, sky && { fontFamily: sky.font.heading, fontSize: 21, lineHeight: 31, fontWeight: '800', color: sky.c.ink }]} accessibilityRole="header"><Text style={font}>{user.name}</Text></Text>}<Seals of={user} size={20} />{user.badge ? <Shine motionKey="glow.verified_badge"><Text style={{ color: C.violet, fontWeight: '900' }} accessibilityLabel={$t("app.components.ProfileHero.verified", "Verified")}>✓</Text></Shine> : null}{user.badge ? <MotionArt slot="admin.badge_artwork" motionKey="admin.badge_artwork" kind="fade" style={{ width: 22, height: 22 }} /> : null}{tag ? <Tag label={tag} /> : null}
         </View>
         {look?.nameOnCover ? null : <Text style={[T.small, mid, sky && { fontSize: 13, color: sky.c.inkSoft }]}>{user.handle}{user.pronouns ? ` · ${user.pronouns}` : ''}</Text>}
+        {user.aiPerson ? <View style={{ alignSelf: 'flex-start', marginTop: 8 }}><Tag label={$t('app.components.ProfileHero.ai_person', 'AI-made person')} /></View> : null}
         <ProfileSong song={user.song} />
         {mutualLine || user.mutualFriends ? (
           <Pressable onPress={onMutuals} disabled={!onMutuals} accessibilityRole={onMutuals ? 'button' : undefined} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 }}>
@@ -77,7 +80,7 @@ export function ProfileHero({ user, top, tag, onStat, onMutuals, onAvatar, paral
           <Mo motionKey="glow.r72_profile_creator_follower_count_roll">{look?.statTiles ? <View style={{ flexDirection: 'row', gap: 8 }}>{stats.map(x => <View key={x.label} style={st.statTile} accessible accessibilityLabel={`${x.label}: ${x.value}`}><Text style={T.h2} numberOfLines={1} adjustsFontSizeToFit>{x.value}</Text><Text style={T.small} numberOfLines={1}>{word(x.label)}</Text></View>)}</View>
             : sky ? <View style={[{ flexDirection: 'row', justifyContent: 'space-around', backgroundColor: sky.c.surface, borderRadius: 20, padding: 12 }, sky.mode === 'light' ? sky.shadow.card : { borderWidth: 1, borderColor: sky.c.line }]}>{stats.map(x => <View key={x.label} style={{ alignItems: 'center' }} accessible accessibilityLabel={`${x.label}: ${x.value}`}><Text style={{ fontFamily: sky.font.heading, fontSize: 17, fontWeight: '800', color: sky.c.ink }} numberOfLines={1}>{x.value}</Text><Text style={{ fontSize: 11, color: sky.c.inkSoft }} numberOfLines={1}>{word(x.label)}</Text></View>)}</View>
             : <StatStrip motionKey="glow.stats" items={stats} />}</Mo>
-          {onStat ? <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
+          {onStat && user.numbers !== false ? <View style={[StyleSheet.absoluteFill, { flexDirection: 'row' }]}>
             <View style={{ flex: 1 }} />
             <Pressable style={{ flex: 1 }} onPress={() => onStat('followers')} accessibilityRole="button" accessibilityLabel={`${user.followers ?? 0} followers — see who`} />
             <Pressable style={{ flex: 1 }} onPress={() => onStat('following')} accessibilityRole="button" accessibilityLabel={`Following ${user.following ?? 0} — see who`} />

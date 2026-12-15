@@ -1,4 +1,5 @@
 import { hushShown } from '../lib/sides';
+import { EditMore, LineCard } from './ProfileParts';
 import { LinearGradient } from 'expo-linear-gradient';
 import { toBox, fromBox } from '../lib/mojiText';
 import { liveSheet } from '../theme/liveSheet';
@@ -14,7 +15,7 @@ import { ProfileThemeCard } from '../components/ProfileThemeCard';
 import { usePassportOn } from './Passport';
 import { ProfileSongCard } from '../components/ProfileSong';
 import { HomeDistrict } from '../components/HomeDistrict';
-import { t as $t, useFeature } from '../lib/config';
+import { t as $t, useFeature, useLimit } from '../lib/config';
 import { Pop } from '../lib/motionKit';
 import { IN_STATES } from '../lib/india';
 import React, { useEffect, useState } from 'react';
@@ -53,6 +54,7 @@ function StatePicker({ value, onChange }: { value: string; onChange: (code: stri
 export function EditProfile({ navigation, route }: any) {
   const sealsOn = useFeature('trust');   // one badge system: with Trust & seals on, badges are seals (server answers 409)
   const badgesOn = useSectionOn('Badges') && !sealsOn;
+  const linksMost = useLimit('profileLinks', 3);
   const [saved, setSaved] = useState(0); const [allTags, setAllTags] = useState(false);   // glow.edit_profile_save
   const which: 'social' | 'chat' = route?.params?.module === 'chat' ? 'chat' : 'social';
   const sky = useSkyline(which === 'chat' ? 'hush' : 'glow');      // R190 Skyline (the preview's Edit profile): rounded 48 fields with plain labels and the gradient Save; null (switch OFF) = today
@@ -82,7 +84,7 @@ export function EditProfile({ navigation, route }: any) {
   const save = async () => {
     if (!p) return show('Your profile hasn’t loaded yet. Nothing was changed.', 'err');   // else empty fields would be saved over it
     setBusy(true);
-    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, 3); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); base.current = '';   /* what came back is the new starting point: nothing is unsaved */ useChat.setState({ profile: r }); setSaved(n => n + 1); show('Profile saved'); markClean(); setTimeout(() => navigation.goBack(), 600); }
+    try { const links = String(f.links || '').split(/\s+/).filter(Boolean).slice(0, linksMost); const r = await call<any>('PATCH', '/me/profile', { ...f, links }); base.current = '';   /* what came back is the new starting point: nothing is unsaved */ useChat.setState({ profile: r }); setSaved(n => n + 1); show('Profile saved'); markClean(); setTimeout(() => navigation.goBack(), 600); }
     catch (e: any) { revealFor(e.message); show(e.message, 'err'); } finally { setBusy(false); }
   };
   // A refused field may sit in a closed section: open the section the error is about, so the person sees what to fix.
@@ -145,9 +147,10 @@ export function EditProfile({ navigation, route }: any) {
       </CollapsibleSection>
       <CollapsibleSection screen="EditProfile" id="links" index={4} title={$t("app.screens.EditProfile.links", "Links")}>
       <Card>
-        <Field {...fs} label={$t("app.screens.EditProfile.links_optional_up_to_3_space_separated", "Links (optional, up to 3, space separated)")} value={f.links ?? ''} onChangeText={v => setF({ ...f, links: v })} autoCapitalize="none" placeholder={$t("app.screens.EditProfile.https", "https://…")} />
+        <Field {...fs} label={linksMost === 3 ? $t("app.screens.EditProfile.links_optional_up_to_3_space_separated", "Links (optional, up to 3, space separated)") : $t("app.screens.EditProfile.links_up_to_n", "Links (optional, up to {n}, space separated)").replace('{n}', String(linksMost))} value={f.links ?? ''} onChangeText={v => setF({ ...f, links: v })} autoCapitalize="none" placeholder={$t("app.screens.EditProfile.https", "https://…")} />
       </Card>
       </CollapsibleSection>
+      <LineCard show={show} />{which === 'social' ? <EditMore show={show} /> : null}
       <CollapsibleSection screen="EditProfile" id="state" index={5} title={$t("app.screens.EditProfile.state", "State")} summary={f.state ? (IN_STATES.find(x => x.code === f.state)?.name ?? f.state) : 'Not set'}>
       <Card>
         <Text style={T.tiny}>{$t("app.screens.EditProfile.state_optional_for_local_hoods_promos_ta", "STATE (OPTIONAL · for local Hoods & promos · tap again to clear)")}</Text>

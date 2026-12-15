@@ -44,6 +44,7 @@ def cancel(rid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     r = db.get(M.FriendRequest, rid[:40])
     if not r or r.from_id != u.id: raise HTTPException(404, "Request not found")
     if r.status != "pending": raise HTTPException(409, "Request already handled")
+    from .profile_parts import drop_words; drop_words(db, r)
     r.status = "cancelled"; db.commit(); return {"ok": True, "status": r.status}
 
 

@@ -260,7 +260,10 @@ def search_v2(q: str = Query(..., min_length=1, max_length=60), type: Literal["a
     if not nq: raise HTTPException(400, "Empty query")
     from .v2common import sides_shut
     out: dict = {"q": q, "fuzzy": has_trgm(db)}; shut = sides_shut(db, u)
-    if type in ("all", "people"): out["people"] = [person_json(x) for x in people(db, u, nq, limit)]
+    if type in ("all", "people"): 
+        from .profile_parts import together
+        who = people(db, u, nq, limit); n = together(db, u, [x.id for x in who])
+        out["people"] = [person_json(x) | ({"together": n[x.id]} if x.id in n else {}) for x in who]
     if type in ("all", "tags") and "tags" not in shut: out["tags"] = tags(db, u, nq, limit)
     if type in ("all", "posts") and "posts" not in shut:
         from .serial import posts_json

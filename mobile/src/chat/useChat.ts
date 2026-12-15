@@ -78,7 +78,7 @@ type S = {
   /** Whose chat list `convs` is, when it came complete from the server. Null: none yet, from the saved copy, or a load that failed. */
   convsOf: Scope | null;
   ready: boolean; error: string | null; profile: Profile | null;
-  friends: CUser[]; incoming: { id: string; from: CUser; at: number }[]; outgoing: { id: string; to: CUser; at: number }[];
+  friends: CUser[]; incoming: { id: string; from: CUser; at: number; /** the words in the request (findRequest) */ text?: string }[]; outgoing: { id: string; to: CUser; at: number }[];
   convs: Conv[]; msgs: Record<string, Msg[]>; older: Record<string, boolean>; statuses: Status[]; towns: Town[]; townMsgs: Record<string, TMsg[]>; pulse: { social: number; chat: number; detail?: { messages: number; requests: number; notices: number } };
 };
 let ensuring: Promise<any> | null = null;
@@ -250,7 +250,7 @@ export const chat = {
   /** R44 #5: one chat per pair whichever side starts it; `module` only labels where a NEW chat began (server 50b3e311). */
   async newConv(members: string[], title?: string, module: 'hush' | 'glow' = 'hush') { const c = await wrap(call<Conv>('POST', '/conv', { members, title, module })); await shown(chat.refreshConvs()); if (!get().convs.some(x => x.id === c.id)) set(s => ({ convs: [c, ...s.convs] })); return c; },
   async lookup(handle: string) { return wrap(call<CUser>('GET', `/users/lookup?handle=${encodeURIComponent(handle)}`)); },
-  async friendRequest(handle: string) { await wrap(call('POST', '/friends/request', { handle })); await shown(chat.loadFriends()); },
+  async friendRequest(handle: string, text?: string) { await wrap(call('POST', '/friends/request', text ? { handle, text } : { handle })); await shown(chat.loadFriends()); },
   async answer(id: string, ok: boolean) { await wrap(call('POST', `/friends/requests/${id}/${ok ? 'accept' : 'decline'}`)); await shown(chat.loadFriends()); },
   async unfriend(id: string) { await wrap(call('DELETE', `/friends/${id}`)); await shown(chat.loadFriends()); },
   async friendFlag(id: string, body: { close?: boolean; bestie?: boolean }) { await wrap(call('PATCH', `/friends/${id}`, body)); await shown(chat.loadFriends()); },

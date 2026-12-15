@@ -2887,6 +2887,34 @@
     "name": "Indian film songs",
     "line": "Film songs under a music company's licence. Only songs with an approved licence in date are shown."
   },
+  "profileTabs": {
+    "name": "New profile layout",
+    "line": "The Glow profile gets a wide cover with the name on it, tabs, and one large post first."
+  },
+  "profileLine": {
+    "name": "Today's line on profiles",
+    "line": "People can write a short line that shows on their profile for 24 hours, to everyone or friends only."
+  },
+  "repostsTab": {
+    "name": "Passed on tab",
+    "line": "A profile tab with posts the person passed on. It names the first author and shows only what they allow."
+  },
+  "aiPersonLabel": {
+    "name": "AI-made person label",
+    "line": "People can mark their own profile as showing an AI-made person."
+  },
+  "hushPerson": {
+    "name": "Hush profile page",
+    "line": "A calm page for a friend in Hush, without follower numbers, with shared media, files, links and groups."
+  },
+  "hushGlowLink": {
+    "name": "Link from Hush to Glow",
+    "line": "A friend's Hush page can show their Glow profile, only if that friend links it."
+  },
+  "findRequest": {
+    "name": "Find people and send one request",
+    "line": "A friend request can carry a few words, and people get one page to choose who can find them."
+  },
   "chatPollPics": {
     "name": "Pictures in chat polls",
     "line": "People can add a photo to each choice of a poll in a chat."
