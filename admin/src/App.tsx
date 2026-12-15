@@ -121,6 +121,7 @@ import { ReachOverview } from './pages/ReachOverview';
 import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
+import { FinanceStatements, MoneyPages } from './pages/FinanceHome';
 import { AllKeys } from './pages/AllKeys';
 import type { ReactNode } from 'react';
 import { ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
@@ -2760,6 +2761,8 @@ function FinancePage() {
   const inc = useApi<{ total: number; streams: { key: string; label: string; total: number }[]; byMonth: ({ month: string; total: number } & Record<string, number | string>)[] }>('/admin/finance/income?months=6');
   return <Gate rs={[r]}>{() => { const d = r.data!; const mmax = Math.max(1, ...d.revenue.byMonth.map(m => m.gross)); const lc = d.settlements.ledgerCheck;
     return <>
+      <MoneyPages />
+      <FinanceStatements />
       <Card title="Income by stream · last 6 months (from the books)" extra={<LivePill />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
         : !inc.data.total ? <p className="empty">No income booked yet. Each stream fills in from the journal once paid orders, ad spend or subscriptions are booked (test mode is left out).</p>
         : <table><thead><tr><th>Stream</th><th className="r">Income</th></tr></thead><tbody>{inc.data.streams.map(x => <tr key={x.key}><td>{x.label}</td><td className="r num">{paise(x.total)}</td></tr>)}
