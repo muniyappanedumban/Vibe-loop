@@ -27,6 +27,7 @@ import { EarlyAccess } from './pages/EarlyAccess';
 import { SmartFilters } from './pages/SmartFilters';
 import { FilterManager } from './pages/FilterManager';
 import { SwitchDesk } from './pages/SwitchDesk';
+import { LaunchControl } from './pages/LaunchControl';
 import { MyDayPage } from './pages/MyDay';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
 import { PeopleDesk } from './pages/PeopleDesk';
@@ -270,6 +271,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['gamesdesk', 'Games'],
   ['smartfilters', 'Smart Filters'],
   ['filtermanager', 'Filter Manager'],
+  ['launch', 'Launch control'],
   ['switchdesk', 'Switch desk'],
   ['settingstools', 'Settings tools'],
   ['enterprise', 'Enterprise'],
@@ -396,6 +398,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   gamesdesk: 'config.read',
   smartfilters: 'config.read',
   filtermanager: 'config.read',
+  launch: 'config.read',
   switchdesk: 'config.read',
   settingstools: 'config.read',
   enterprise: 'marketing.read',
@@ -3145,6 +3148,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   gamesdesk: GamesDesk,
   smartfilters: SmartFilters,
   filtermanager: FilterManager,
+  launch: LaunchControl,
   switchdesk: SwitchDesk,
   settingstools: SettingsTools,
   enterprise: Enterprise,
