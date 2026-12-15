@@ -61,7 +61,6 @@ def shape(db, u, kind: str, module: str | None, title: str, body: str, data: dic
     parts, kinds, priv, tile = _admin(db)
     me = mine(u)
     if cat in KINDS and cat not in kinds: return ("drop", "admin_kind_off")
-    if cat in KINDS and cat in (me.get("kindsOff") or []): return ("drop", "kind_off")
     on = lambda p: p in parts and me.get(p) is True
     src = source(kind, module)
     d = {**(data or {}), "src": src, "tile": tile, "why": f"{src}:{cat}:{kind}"[:60]}      # why: what "why did I get this?" (RAJI / Help) explains
@@ -90,13 +89,13 @@ router = APIRouter(tags=["notify-look"])
 
 class LookIn(BaseModel):
     source: bool | None = None; actions: bool | None = None; group: bool | None = None; badge: bool | None = None
-    privacy: str | None = None; kindsOff: list[str] | None = None
+    privacy: str | None = None      # each kind ON/OFF for a person is the existing /me/push-prefs
 
 
 def view(db, u) -> dict:
     parts, kinds, priv, tile = _admin(db); me = mine(u)
     return {"allowed": parts, "kinds": kinds, "adminPrivacy": priv, "tile": tile, **{p: me.get(p) is True for p in PARTS if p != "privacy"},
-            "privacy": me.get("privacy") if me.get("privacy") in PRIVACY else priv, "kindsOff": [k for k in (me.get("kindsOff") or []) if k in KINDS]}
+            "privacy": me.get("privacy") if me.get("privacy") in PRIVACY else priv}
 
 
 def _on(db, u):
@@ -118,6 +117,5 @@ def patch_look(b: LookIn, u: M.User = Depends(current_user), db: Session = Depen
         if d["privacy"] not in PRIVACY: raise HTTPException(400, "privacy must be full, name or hidden")
         if "privacy" not in parts: raise HTTPException(403, "Switched off by LoopVib")
         if PRIVACY.index(d["privacy"]) < PRIVACY.index(priv): raise HTTPException(400, "Can't show more than LoopVib allows")
-    if "kindsOff" in d and any(k not in KINDS for k in d["kindsOff"] or []): raise HTTPException(400, "Unknown kind")
     s = dict(u.settings or {}); s["notifyLook"] = {**mine(u), **{k: v for k, v in d.items() if v is not None}}; u.settings = s
     db.commit(); return view(db, u)

@@ -37,8 +37,7 @@ def test_kinds_and_privacy(monkeypatch):
     _fake(monkeypatch, priv="name")
     u = NS(id="u", settings={"notifyLook": {"privacy": "full"}})
     assert NL.shape(None, u, "like", "social", "Asha", "liked your post", {})[:2] == ("Asha", "New notification")      # the person can't show more than the admin
-    u = NS(id="u", settings={"notifyLook": {"privacy": "hidden", "kindsOff": ["social"]}})
-    assert NL.shape(None, u, "like", "social", "Asha", "x", {}) == ("drop", "kind_off")
+    u = NS(id="u", settings={"notifyLook": {"privacy": "hidden"}})
     assert NL.shape(None, u, "message", "chat", "Riya", "x", {})[:2] == ("LoopVib", "New notification")
 
 
