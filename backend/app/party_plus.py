@@ -2,9 +2,11 @@
   partyJoin    a code, link or QR; asking to join waits for the host, who lets in, removes, mutes or locks
   partyInvite  invite a contact or a mobile number. A number reaches only an existing account that allows it, which must accept;
                the answer is always "sent", so nobody learns who owns a number
+  partyTalk    words beside the video: passed on to the people in the party and never kept; people who blocked each other don't see each other's
   partyRaji    RAJI on the party page (the app opens RajiAsk; no model words anywhere)
 People choose who may invite them (everyone, contacts, nobody). The admin sets the most people in one party and the most parties at once.
   POST /conv/{cid}/party/code · POST /party/join {code} · GET /conv/{cid}/party/waiting · POST /conv/{cid}/party/{admit|remove|mute|lock}
+  GET /conv/{cid}/party/people · POST /conv/{cid}/party/{leave|mute-all|control}
   POST /conv/{cid}/party/invite {userId | phone} · GET /me/party/invites · POST /me/party/invites/{cid} {yes}
   GET/PUT /me/party/prefs · GET/PUT /admin/party/limits"""
 import secrets
@@ -23,7 +25,7 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["party"])
-PARTS = ("partyJoin", "partyInvite", "partyRaji")
+PARTS = ("partyJoin", "partyInvite", "partyRaji", "partyTalk")
 for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop7", "normal", ["watchParty"])
 NS, CODES, INV, PREFS, LIM, CACHE_KEY = "party", "partycode", "partyinv", "partypref", "partylim", "party:limits"
 LIVE_MS = 6 * 3_600_000
@@ -53,6 +55,14 @@ def need(db: Session, u: M.User, key: str):
 def live(db: Session, cid: str) -> M.KV | None:
     r = db.get(M.KV, (NS, str(cid)[:40]))
     return r if r and r.value and M.now_ms() - r.value.get("updatedAt", 0) < LIVE_MS else None
+
+def any_on(db: Session, u: M.User):
+    if not any(on(db, u, k) for k in PARTS): raise HTTPException(404, "Not found")
+
+def shown(st: dict) -> dict:
+    """The party as people get it: the position is where the video is now, not where it was at the last play or pause."""
+    at = st.get("at")
+    return {**st, "pos": round(st.get("pos", 0.0) + max(0, M.now_ms() - at) / 1000, 2)} if at and st.get("playing") else st
 
 def members(db: Session, c: M.Conv, st: dict | None) -> list[str]:
     """Everyone in the party: the chat's members and the guests let in."""
@@ -90,7 +100,7 @@ def make_code(cid: str, u: M.User = Depends(current_user), db: Session = Depends
     if not code:
         code = "".join(secrets.choice(ALPHABET) for _ in range(7))
         db.add(M.KV(ns=CODES, key=code, value={"conv": c.id})); _set(db, r, code=code)
-    return {"code": code, "link": f"loopvib://party/{code}"}
+    return {"code": code, "link": f"loopvib://open/PartyJoin?code={code}"}
 
 class JoinIn(BaseModel):
     code: str = Field(min_length=4, max_length=12)
@@ -128,22 +138,39 @@ def admit(cid: str, b: WhoIn, u: M.User = Depends(current_user), db: Session = D
     if b.yes and b.userId in (r.value.get("waiting") or []):
         if full(db, c, r.value): raise HTTPException(409, "This party is full")
         st = _set(db, r, waiting=wait, guests=[*(r.value.get("guests") or []), b.userId])
-        _tell(db, c, st, {"type": "party.admitted", "convId": c.id, "userId": b.userId, "state": st})
+        _tell(db, c, st, {"type": "party.admitted", "convId": c.id, "userId": b.userId, "state": shown(st)})
     else: st = _set(db, r, waiting=wait)
     return {"ok": True}
 
 @router.post("/conv/{cid}/party/remove")
 def remove(cid: str, b: WhoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, "partyJoin"); c, r = _host(db, u, cid)
+    any_on(db, u); c, r = _host(db, u, cid)
     if b.userId in c.members: raise HTTPException(400, "People in the chat leave the party themselves")
     st = _set(db, r, guests=[x for x in (r.value.get("guests") or []) if x != b.userId])
     _tell(db, c, st, {"type": "party.removed", "convId": c.id, "userId": b.userId}, [b.userId]); return {"ok": True}
 
 @router.post("/conv/{cid}/party/mute")
 def mute(cid: str, b: WhoIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    need(db, u, "partyJoin"); c, r = _host(db, u, cid)
+    any_on(db, u); c, r = _host(db, u, cid)
     m = [x for x in (r.value.get("muted") or []) if x != b.userId] + ([b.userId] if b.yes else [])
-    st = _set(db, r, muted=m); _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": st}); return {"ok": True}
+    st = _set(db, r, muted=m); _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": shown(st)}); return {"ok": True}
+
+@router.get("/conv/{cid}/party/people")
+def people(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    any_on(db, u); c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
+    if not c or not r or not may_see(db, u, c): raise HTTPException(404, "No watch-party in this chat")
+    from .v2common import user_json
+    st, ids = r.value, members(db, c, r.value)[:200]
+    ppl = {p.id: p for p in db.scalars(select(M.User).where(M.User.id.in_(ids)))}
+    return {"people": [{**user_json(ppl[i]), "host": i == st.get("host"), "guest": i not in c.members, "muted": i in (st.get("muted") or [])} for i in ids if i in ppl and not ppl[i].suspended]}
+
+@router.post("/conv/{cid}/party/leave")
+def leave(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """A guest goes: always allowed, whatever is switched off. People of the chat simply close the page."""
+    c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
+    if c and r and u.id in (r.value.get("guests") or []):
+        st = _set(db, r, guests=[x for x in r.value["guests"] if x != u.id]); _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": shown(st)})
+    return {"ok": True}
 
 class LockIn(BaseModel):
     on: bool
@@ -151,7 +178,31 @@ class LockIn(BaseModel):
 @router.post("/conv/{cid}/party/lock")
 def lock(cid: str, b: LockIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "partyJoin"); c, r = _host(db, u, cid)
-    st = _set(db, r, locked=b.on); _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": st}); return {"ok": True}
+    st = _set(db, r, locked=b.on); _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": shown(st)}); return {"ok": True}
+
+
+@router.post("/conv/{cid}/party/mute-all")
+def mute_all(cid: str, b: LockIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    any_on(db, u); c, r = _host(db, u, cid)
+    st = _set(db, r, muted=[x for x in members(db, c, r.value) if x != u.id] if b.on else [])
+    _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": shown(st)}); return {"ok": True}
+
+@router.post("/conv/{cid}/party/control")
+def control(cid: str, b: LockIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The host lets everyone play and pause (on), or only the host (off)."""
+    need(db, u, "partyHost"); c, r = _host(db, u, cid)
+    st = _set(db, r, open=b.on); _tell(db, c, st, {"type": "party.sync", "convId": c.id, "state": shown(st)}); return {"ok": True}
+
+def say(db: Session, u: M.User, c: M.Conv, st: dict, msg: dict) -> tuple[list[str], dict] | str:
+    """Words in the party: who gets them and the frame, or why not. Nothing is stored."""
+    if u.id in (st.get("muted") or []): return "The host has muted you in this party"
+    text = str(msg.get("text") or "").strip()[:500]
+    if not text: return "Write something first"
+    from .ratelimit import limiter
+    if limiter.hit(f"partysay:{u.id}", 20, 30): return "Slow down a little"
+    from .v2common import blocked_ids
+    blocked = blocked_ids(db, u.id); re = msg.get("re"); re = {k: str(re.get(k) or "")[:120] for k in ("name", "text")} if isinstance(re, dict) else None
+    return [m for m in members(db, c, st) if m != u.id and m not in blocked], {"type": "party.say", "convId": c.id, "id": secrets.token_hex(6), "userId": u.id, "name": u.name, "text": text, "re": re, "at": M.now_ms()}
 
 
 # ---------- invites ----------
@@ -205,7 +256,7 @@ def answer(cid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
     if not c or not r: raise HTTPException(404, "This party has ended")
     if full(db, c, r.value): raise HTTPException(409, "This party is full")
     st = _set(db, r, guests=list(dict.fromkeys([*(r.value.get("guests") or []), u.id])))
-    _tell(db, c, st, {"type": "party.admitted", "convId": c.id, "userId": u.id, "state": st}); return {"ok": True, "convId": c.id}
+    _tell(db, c, st, {"type": "party.admitted", "convId": c.id, "userId": u.id, "state": shown(st)}); return {"ok": True, "convId": c.id}
 
 class PrefIn(BaseModel):
     invite: Literal["everyone", "contacts", "nobody"]
