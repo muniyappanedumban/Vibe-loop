@@ -1,4 +1,10 @@
 {
+  "mediaCostModel": {
+    "name": "Media and call cost estimate",
+    "purpose": "Admin sees what storage, traffic, video sizes and call relays would cost a month, from prices the admin types",
+    "category": "utility",
+    "place": "Costs"
+  },
   "addons.glow.dailySpark": {
     "name": "Daily Spark",
     "purpose": "One question a day, everyone answers",
