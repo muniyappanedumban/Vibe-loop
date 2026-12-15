@@ -1,4 +1,10 @@
 {
+  "financeStatements": {
+    "name": "Profit and loss, and balance sheet",
+    "purpose": "Finance staff see profit and loss and the balance sheet from the double-entry books",
+    "category": "utility",
+    "place": "Finance"
+  },
   "addons.glow.dailySpark": {
     "name": "Daily Spark",
     "purpose": "One question a day, everyone answers",

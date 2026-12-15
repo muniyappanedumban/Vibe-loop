@@ -2662,5 +2662,9 @@
   "bizStampCard": {
     "name": "Stamp card",
     "line": "A shop stamps the card of customers who joined it and gives its own reward when the card is full. LoopVib takes no money for it."
+  },
+  "financeStatements": {
+    "name": "Profit and loss, and balance sheet",
+    "line": "Finance staff see profit and loss for any dates and the balance sheet on any day, from the books, and can download them as CSV."
   }
 }
