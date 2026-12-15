@@ -13,6 +13,7 @@ import { useStyles } from '../../theme/useStyles';
 import { speakUp } from '../../lib/speakUp';
 import { inkOn } from '../../lib/contrast';
 import { t as $t } from '../../lib/config';
+import { useDesk, DeskChats } from '../WebDesk';
 import { linkKey } from '../../lib/linkKey';
 import { canNote } from '../../lib/plans';
 import { same, scope } from '../../lib/accountScope';
@@ -177,6 +178,10 @@ export function SignInNeeded({ navigation }: any) {
 const FOLDERS = [['all', 'All'], ['unread', 'Unread'], ['pinnedf', 'Pinned'], ['mutedf', 'Muted'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
 const noteRing = () => faceR(48) + (faceR(48) > 4 ? 4.5 : 0);   // the note picture's own corner plus the ring around it, so it fits in every design
 export function ChatList(props: any) {
+  if (useDesk()) return <DeskChats navigation={props.navigation} List={ChatListInner} Room={ChatRoom} />;   // owner 15 Dec: WhatsApp-Web layout on a wide browser (webDesk, OFF)
+  return <ChatListInner {...props} />;
+}
+function ChatListInner(props: any) {
   // Owner order (7 Dec): the modern list behind features.appLayoutV2 (OFF keeps the classic list exactly as before).
   const v2 = useConfig(c => (c.cfg.features as any)?.appLayoutV2 === true); const [classic, setClassic] = useState(false); const simple = useSimple();
   if (simple) return <ChatListSimple navigation={props.navigation} />;   // owner 13 Dec: one list with requests, archive and the hold menu; no "Classic view"

@@ -27,6 +27,7 @@ import { HushTabBar } from './src/chat/HushTabBar';
 import { GlowBar, SimpleGlowBar } from './src/navigation/GlowBar';
 import { GLOW_TABS } from './src/navigation/glowTabs';
 import { SIMPLE_GLOW, SIMPLE_HUSH } from './src/lib/simpleMode';
+import { useDesk } from './src/chat/WebDesk';
 import { useSimple } from './src/lib/simple';
 import { useStore } from './src/store/useStore';
 import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/api';
@@ -278,12 +279,13 @@ function ChatTabsOpen() {
   const cfg = useConfig(s => s.cfg); const listedChat = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);
   const appLayoutOn = useConfig(s => (s.cfg.features as any)?.appLayoutV2 === true);   // appLayoutV2 (OFF): five Hush tabs
   const simple = useSimple();   // Simple LoopVib (OFF): Chats, Updates, Calls, Me
+  const desk = useDesk();   // owner 15 Dec: wide browser, sections in a rail on the left (webDesk, OFF)
   // Simple: its four tabs are real tabs (vibeloop9: Calls opened as a pushed page and the bar vanished); every listed tab stays behind them
   const items = simple ? [...SIMPLE_HUSH.filter(t => CHAT_TABS[t.route]).map(t => ({ key: t.route })), ...listedChat.map(i => ({ key: i.key }))].filter((x, i, a) => a.findIndex(y => y.key === x.key) === i) : listedChat;
   useEffect(() => { chat.loadAll().catch(() => {}); let n = 0; const t = setInterval(() => { if (AppState.currentState === 'background' || (n++ % 12 && useRealtime.getState().status === 'live')) return; chat.refreshConvs().catch(() => {}); chat.pulse().catch(() => {}); }, 5000); return () => clearInterval(t); }, []);
   useEffect(() => { useHushPrefs.getState().load(); }, []);
   return (
-    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items as any, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
+    <ChatTab.Navigator key={items.map(i => i.key).join()} initialRouteName={deepTab(items as any, 'chat')} screenListeners={({ route }) => ({ focus: () => rememberTab('chat', route.name) })} tabBar={p => (desk ? <HushTabBar {...p} simple={simple} rail /> : simple ? <HushTabBar {...p} simple /> : appLayoutOn ? <HushTabBar {...p} /> : <ChatTabBar {...p} />)} screenOptions={{ ...(desk ? { tabBarPosition: 'left' } : null), headerShown: false, animation: !moTab ? 'none' : 'fade', sceneStyle: { backgroundColor: CC.bg } } as any}>
       {items.map(i => <ChatTab.Screen key={i.key} name={i.key} component={CHAT_TABS[i.key]} />)}
     </ChatTab.Navigator>
   );

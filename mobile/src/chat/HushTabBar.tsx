@@ -23,7 +23,7 @@ const ICON: Record<string, ChatIconName> = { chats: 'chats', updates: 'bell', ca
 const TAB_SCREENS = new Set(['Chats', 'Towns', 'ChatMe', 'Vibes']);
 const SIMPLE_TAB_SCREENS = new Set(['Chats', 'Vibes', 'CallLog', 'ChatMe']);   // in Simple all four are tabs, so the bar stays
 
-export function HushTabBar({ state, navigation, simple }: { state: any; navigation: any; simple?: boolean }) {
+export function HushTabBar({ state, navigation, simple, rail }: { state: any; navigation: any; simple?: boolean; rail?: boolean }) {
   const HUSH_TABS = simple ? SIMPLE_HUSH_TABS : ALL_HUSH_TABS;   /* Simple LoopVib: Chats, Updates, Calls, Me */
   // With features.navV2 the same screens have other names (Chats = Inbox, Towns = Rooms, ChatMe = HushMe): press and light the one that exists here.
   const has = (r: string) => !!state?.routes?.some((x: any) => x.name === r); const at = (r: string) => (has(r) ? r : tabAlias(r));
@@ -31,6 +31,15 @@ export function HushTabBar({ state, navigation, simple }: { state: any; navigati
   const sky = useSkyline('hush'); const strings = useStrings();
   const unread = useInboxUnread('hush');
   const go = (t: HushTab) => pressTab(state, navigation, at(t.route), () => ((simple ? SIMPLE_TAB_SCREENS : TAB_SCREENS).has(t.route) ? navigation : (navigation.getParent?.() ?? navigation)).navigate(at(t.route)));
+  if (rail) return (   /* owner 15 Dec: on a wide browser the sections sit in a rail on the left, like WhatsApp Web (webDesk) */
+    <View style={st.rail} accessibilityRole="tablist">
+      {HUSH_TABS.map(t => { const on = t.key === current.key; return (
+        <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => go(t)} style={[st.railItem, on && { backgroundColor: C.violetSoft }]}>
+          <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={22} color={on ? C.violet : C.inkSoft} />
+          <Text numberOfLines={1} style={[st.railLabel, { color: on ? C.violet : C.inkSoft }]}>{simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : t.label}</Text>
+          {t.key === 'chats' && unread ? <View style={st.dot} /> : null}
+        </Pressable>); })}
+    </View>);
   if (sky) return <SkylineTabBar sky={sky} items={HUSH_TABS.map(t => ({ key: t.key, name: t.route, icon: 'chat' as any, label: simple ? (strings[`nav.simple.${t.key}`] ?? t.label) : (strings[`nav.hush.${t.key}`] ?? t.label), focused: t.key === current.key,
     badge: t.key === 'chats' ? unread : 0, iconEl: (color: string, size: number) => <ChatIcon name={simple && t.key === 'updates' ? 'vibes' : ICON[t.key]} size={size} color={color} />, onPress: () => go(t) }))} />;
   return (
@@ -53,4 +62,8 @@ const st = liveSheet(() => StyleSheet.create({
   bar: { flexDirection: 'row', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: S.sm, paddingBottom: S.md },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   label: { ...T.small },
+  rail: { width: 76, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.line, paddingTop: S.md, gap: 6, alignItems: 'center' },
+  railItem: { width: 64, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  railLabel: { fontSize: 11, fontWeight: '700' },
+  dot: { position: 'absolute', top: 8, right: 14, width: 8, height: 8, borderRadius: 4, backgroundColor: C.violet },
 }));
