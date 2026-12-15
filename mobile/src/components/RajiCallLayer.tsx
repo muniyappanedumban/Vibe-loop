@@ -49,7 +49,7 @@ export function RajiCallLayer({ callId, live, lang = 'en-IN', top = 60 }: { call
 }
 
 /** My own speech to words, on this phone only (requiresOnDeviceRecognition). Off on the web and when the phone can't. */
-function useHearMe(go: boolean, lang: string, send: (t: string) => void) {
+export function useHearMe(go: boolean, lang: string, send: (t: string) => void) {
   const cb = useRef(send); cb.current = send;
   useEffect(() => {
     if (!go || Platform.OS === 'web') return;
