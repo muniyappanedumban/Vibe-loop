@@ -11,6 +11,8 @@ ABOUT = [      # (question, answer, screen to open). Only what the app really do
      "Post to everyone, not only your circle. Add a clear first line, the right tags and your place, and answer the comments you get. Nobody can promise you a number of views, and I don't either.", None),
     (re.compile(r"\b(run|make|create|start|place|put|give)\b.{0,20}\b(ads?|advert\w*|campaign|promot\w+)\b|\badvertis\w+\b.{0,30}\b(shop|business|store)\b", re.I),
      "Open Ads Manager, create a campaign, choose the place and the budget, and send it for review. Our team checks every ad before it can be shown.", None),
+    (re.compile(r"\bwatch\b.{0,40}\b(together|with (a |my |the )?(friends?|family|group|someone))\b|\b(watch|start|join|make)\b.{0,15}\bparty\b", re.I),
+     "Open Videos, find a video and tap Party. Pick a chat, and everyone in it sees the same moment. If you don't see Party there, it isn't switched on for you yet.", None),
 ]
 _N = r"(?:₹|rs\.?|inr)?\s?(\d[\d,]{0,15}(?:\.\d{1,4})?)"
 PERCENT = re.compile(r"(\d{1,3}(?:\.\d{1,3})?)\s?(?:%|percent|per cent)\s?(gst|tax|discount|off)?\s?(?:of|on|for|from)?\s+" + _N + r" ?(?:rupees|/-)? ?[=?.]*$", re.I)      # the number ends the question: "12% for 5 years" is no sum

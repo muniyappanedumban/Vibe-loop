@@ -20,7 +20,7 @@ test('paths match the exact strings the screens ask for', () => {
     assert.ok(ps.includes(p), p);
   assert.ok(src('components/OurApps.tsx').includes('/apps/family?platform=${PLATFORM}'));
   assert.ok(src('components/AnnouncementHost.tsx').includes('/announcements/pending?trigger=${trigger}&deviceId=${encodeURIComponent(await deviceId())}'));
-  assert.ok(src('components/PromoInterstitial.tsx').includes('/promos/slot?surface=launch&deviceId=${encodeURIComponent(await deviceId())}'));
+  assert.ok(src('components/PromoInterstitial.tsx').includes('/promos/slot?surface=launch&platform=${Platform.OS}&deviceId=${encodeURIComponent(await deviceId())}'));
   assert.equal(withQuery(['/a?b=1&c=2']), '/bootstrap?with=%2Fa%3Fb%3D1%26c%3D2');
 });
 test('api and sync are wired, and only when the switch is on', () => {

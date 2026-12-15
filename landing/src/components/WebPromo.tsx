@@ -12,8 +12,9 @@ export const cleanPromo = (d: unknown): Promo | null => { const i = (d as { item
 export function WebPromo() {
   const [p, setP] = useState<Promo | null>(null);
   useEffect(() => { if (!config.apiBaseUrl) return; const ctrl = new AbortController();
-    fetch(config.apiBaseUrl + '/public/promos/web', { credentials: 'omit', signal: ctrl.signal, headers: { Accept: 'application/json' } })
-      .then(r => r.ok ? r.json() : null).then(d => setP(cleanPromo(d))).catch(() => undefined);
+    const ask = (place: string) => fetch(`${config.apiBaseUrl}/public/promos/web?place=${place}`, { credentials: 'omit', signal: ctrl.signal, headers: { Accept: 'application/json' } })
+      .then(r => r.ok ? r.json() : null).then(cleanPromo);
+    ask('landing').then(x => x ?? ask('web')).then(setP).catch(() => undefined);      // this page's own place first, then the older "web" one: one promotion, never two
     return () => ctrl.abort(); }, []);
   if (!p) return null;
   return <section className="section" aria-labelledby="webpromo-title"><div className="container">

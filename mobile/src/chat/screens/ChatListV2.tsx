@@ -14,6 +14,7 @@ import { C, R, S, T } from '../../theme/tokens';
 import { t as $t, useFeature } from '../../lib/config';
 import { call, online } from '../../lib/api';
 import { Icon } from '../../components/Icon';
+import { Ev } from '../../lib/motionEvent';
 import { flameOf } from '../flameBadge';   // L1567 friend badges (flameBadges, OFF)
 import { date, dateTime } from '../../lib/locale';
 
@@ -68,7 +69,7 @@ export default function ChatListV2({ navigation, onClassic }: { navigation: any;
         <Pressable key={c.id} onPress={() => open(c)} accessibilityRole="button" accessibilityLabel={c.title} style={({ pressed }) => [st_.row, pressed && { opacity: 0.85 }]}>
           <CAvatar name={c.title} size={48} online={!c.group && !!c.members[0]?.lastSeen && Date.now() - (c.members[0].lastSeen ?? 0) < 300000} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <View style={st_.line}><Text style={st_.title} numberOfLines={1}>{c.pinned ? '● ' : ''}{c.title}</Text>{flameOf(flames, c.id) ? <View style={st_.flame} accessibilityLabel={`${flameOf(flames, c.id)} ${$t('app.chat.screens.ChatListV2.flame_days', 'day Flame')}`}><Icon name="flame" size={13} color={C.lime} /><Text style={st_.flameT}>{flameOf(flames, c.id)}</Text></View> : null}<Text style={st_.time}>{when(c.last?.at)}</Text></View>
+            <View style={st_.line}><Text style={st_.title} numberOfLines={1}>{c.pinned ? '● ' : ''}{c.title}</Text>{flameOf(flames, c.id) ? <View style={st_.flame} accessibilityLabel={`${flameOf(flames, c.id)} ${$t('app.chat.screens.ChatListV2.flame_days', 'day Flame')}`}><Ev motionKey="hush.squad_streak" kind="shimmer"><Icon name="flame" size={13} color={C.lime} /></Ev><Text style={st_.flameT}>{flameOf(flames, c.id)}</Text></View> : null}<Text style={st_.time}>{when(c.last?.at)}</Text></View>
             <Text style={st_.preview} numberOfLines={1}>{(c.last ? shortWords(c.last.text) : null) ?? $t('app.chat.screens.ChatListV2.no_messages', 'No messages yet')}</Text>
           </View>
           {c.unread > 0 ? <View style={st_.badge}><Text style={st_.badgeT}>{c.unread > 99 ? '99+' : c.unread}</Text></View> : null}
