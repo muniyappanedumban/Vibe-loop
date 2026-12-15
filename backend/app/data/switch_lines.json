@@ -381,14 +381,14 @@
     "line": "People can trim or mute a video before sending it in a chat."
   },
   "blinkQuickReplies": {
-"name": "Quick sticker replies to stories",
-"line": "People can answer a story with one tap that sends one of our drawn stickers as a picture."
-},
-"trayDrag": {
-"name": "Drag to reorder photos",
-"line": "People can hold a photo and drag it to a new place before sending or posting; the first one is the cover."
-},
-"chatMarkup": {
+    "name": "Quick sticker replies to stories",
+    "line": "People can answer a story with one tap that sends one of our drawn stickers as a picture."
+  },
+  "trayDrag": {
+    "name": "Drag to reorder photos",
+    "line": "People can hold a photo and drag it to a new place before sending or posting; the first one is the cover."
+  },
+  "chatMarkup": {
     "name": "Draw on chat photos",
     "line": "People can draw on a photo before sending it in a chat."
   },
@@ -2686,5 +2686,9 @@
   "callSummaryShare": {
     "name": "Share call summaries",
     "line": "People can send a call summary to a chat, save it as PDF, Word or a picture, or share a link that ends. Each person can say no to it."
+  },
+  "chatMediaCard": {
+    "name": "Photos on a calm card",
+    "line": "Photos and videos you send sit on a dark card instead of the message colour, so pictures and words look different."
   }
 }
