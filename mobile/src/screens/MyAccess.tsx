@@ -6,16 +6,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { usePulled } from '../lib/usePulled';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Screen, Header, Card, Row, Btn, Toggle, Segmented, LoadState, useToast } from '../components/UI';
+import { Screen, Card, Row, Btn, Toggle, Segmented, LoadState, useToast } from '../components/UI';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { inTurn, saver } from '../lib/saver';
+import { MoneyHead, moneyPage } from '../components/MoneyTabs';
 import { AsksCard, useAsks } from '../components/AccessAsks';
 import { accessLine, isAccessItem, isWallet, labelOf, showsPref, walletLine, NOT_CASH, type AccessItem, type Mode, type Wallet as W } from '../lib/myAccess';
 
 const OFF_WORDS = 'This isn’t available yet.';
 
-export function MyAccess() {
+export const MyAccess = moneyPage('access', AccessBody);
+function AccessBody() {
   const on = useConfig(x => (x.cfg.features as any).access_v2 === true);
   const account = useSession(s => s.activeId); const [mode, setMode] = useState<Mode>('glow'); const [items, setItems] = useState<AccessItem[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const { toast, show } = useToast(); const asked = useRef(0); const modeNow = useRef(mode); modeNow.current = mode;
@@ -28,8 +30,8 @@ export function MyAccess() {
   const keep = useRef(inTurn(saver<AccessItem[]>({ set: setItems, load: () => call<any>('GET', `/me/access?mode=${modeNow.current}`).then(r => r.items), fail: e => show(e.message, 'err') }))).current;
   const setPref = (i: AccessItem, v: boolean) => keep(() => call('PUT', `/me/access/${encodeURIComponent(i.feature)}`, { mode, on: v }).then(() => call<any>('GET', `/me/access?mode=${mode}`)).then(r => r.items));
   const asks = useAsks(on, show);
-  if (!on) return <Screen><Header title="My access" /><Text style={T.small}>{OFF_WORDS}</Text></Screen>;
-  return <Screen><Header title="My access" sub="What your account can use, and what it costs, before you pay" />
+  if (!on) return <Screen><MoneyHead /><Text style={T.small}>{OFF_WORDS}</Text></Screen>;
+  return <Screen><MoneyHead sub="What your account can use, and what it costs, before you pay" />
     <Segmented options={[{ key: 'glow', label: 'Glow' }, { key: 'hush', label: 'Hush' }]} value={mode} onChange={setMode} style={{ marginBottom: S.sm }} />
     {!items ? <LoadState loading={!err} err={err} onRetry={load} /> : !items.length ? <Text style={T.body}>Nothing extra applies to your account here yet.</Text>
       : <Card>{items.map(i => { const l = accessLine(i); return <Row key={i.feature} icon={l.state === 'on' ? 'check' : l.state === 'price' ? 'cash' : 'lock'} title={labelOf(i.feature)} sub={l.words}
@@ -40,7 +42,8 @@ export function MyAccess() {
   </Screen>;
 }
 
-export function Wallet() {
+export const Wallet = moneyPage('wallet', WalletBody);
+function WalletBody() {
   const on = useConfig(x => (x.cfg.features as any).wallet === true);
   const account = useSession(s => s.activeId); const [w, setW] = useState<W | null>(null); const [err, setErr] = useState<string | null>(null); const [more, setMore] = useState(false); const [busy, setBusy] = useState(false);
   const load = (before?: number) => { if (!on) return; if (!online()) { setErr('Sign in and connect to see your wallet.'); return; } setBusy(true);
@@ -48,16 +51,16 @@ export function Wallet() {
       setW(x => (before && x ? { ...r, history: [...x.history, ...r.history] } : r)); setMore(r.history.length >= 50); setErr(null); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   usePulled(() => load()); const moCredits = useMotion('both.credits_balance');   // R124 (OFF)
   useEffect(() => { setW(null); load(); }, [on, account]);
-  if (!on) return <Screen><Header title="Wallet" /><Text style={T.small}>{OFF_WORDS}</Text></Screen>;
-  return <Screen><Header title="Wallet" sub="Wallet credits" />
+  if (!on) return <Screen><MoneyHead /><Text style={T.small}>{OFF_WORDS}</Text></Screen>;
+  return <Screen><MoneyHead />
     {!w ? <LoadState loading={!err} err={err} onRetry={() => load()} /> : <>
       <Card style={{ marginBottom: S.sm }}>
-        <Text style={T.small}>Available</Text><Fx on={moCredits} kind="pop" trigger={w.available}><Text style={{ fontSize: 28, fontWeight: '700', color: C.ink }}>{w.available} wallet credits</Text></Fx>
-        {w.expired ? <Text style={T.small}>{w.expired} wallet credits expired</Text> : null}
+        <Text style={T.small}>Available</Text><Fx on={moCredits} kind="pop" trigger={w.available}><Text style={{ fontSize: 28, fontWeight: '700', color: C.ink }}>{w.available} credits</Text></Fx>
+        {w.expired ? <Text style={T.small}>{w.expired} expired</Text> : null}
         <Text style={[T.small, { marginTop: S.sm }]}>{NOT_CASH}</Text>
         {w.eligible.length ? <Text style={[T.small, { marginTop: S.xs }]}>Can be used for: {w.eligible.join(', ')}</Text> : null}
       </Card>
-      {!w.history.length ? <Text style={T.body}>No wallet credits yet.</Text>
+      {!w.history.length ? <Text style={T.body}>Nothing added or used yet.</Text>
         : <Card>{w.history.map(e => { const l = walletLine(e); return <Row key={e.id} icon={e.kind === 'credit' ? 'plus' : e.kind === 'expire' ? 'clock' : 'cash'} title={l.title} sub={l.sub} />; })}</Card>}
       {more ? <Btn kind="ghost" title={busy ? 'Loading…' : 'Older'} disabled={busy} onPress={() => load(w.history[w.history.length - 1]?.at)} style={{ marginTop: S.sm }} /> : null}
       {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}

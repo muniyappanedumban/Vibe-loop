@@ -1,4 +1,12 @@
 {
+  "app.components.MoneyTabs.plan": "Plan",
+  "app.components.MoneyTabs.payments": "Payments",
+  "app.components.MoneyTabs.receipts": "Receipts",
+  "app.components.MoneyTabs.access": "Access",
+  "app.components.MoneyTabs.wallet": "Wallet",
+  "app.components.MoneyTabs.plan_and_payments": "Plan and payments",
+  "app.screens.Payments.see_the_plans": "See the plans",
+  "app.screens.Payments.see_my_plan": "See my plan",
   "app.chat.MsgExtras.no_actions": "No action items found.",
   "app.chat.MsgExtras.by_model": "Automatic list by RAJI. Check it against the note.",
   "app.chat.MsgExtras.by_words": "Picked by keywords. Check it against the note.",

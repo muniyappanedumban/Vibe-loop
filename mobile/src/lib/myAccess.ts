@@ -31,7 +31,7 @@ export const NOT_CASH = 'Wallet credits can be used for LoopVib purchases only. 
 export function walletLine(e: WalletEntry): { title: string; sub: string } {
   const plus = e.kind === 'credit' || (e.kind === 'correction' && e.amount > 0);
   const what = { credit: 'Added', debit: 'Used', expire: 'Expired', correction: 'Correction' }[e.kind];
-  return { title: `${what} ${plus ? '+' : '−'}${Math.abs(e.amount)} wallet credits`, sub: `${e.reason} · ${day(e.at)}${e.expiresAt && e.kind === 'credit' ? ` · expires ${day(e.expiresAt)}` : ''}` };
+  return { title: `${what} ${plus ? '+' : '−'}${Math.abs(e.amount)}`, sub: `${e.reason} · ${day(e.at)}${e.expiresAt && e.kind === 'credit' ? ` · expires ${day(e.expiresAt)}` : ''}` };
 }
 
 // ---- asking for access (R136 §9; features.accessRequests) ----
