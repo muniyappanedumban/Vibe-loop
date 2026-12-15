@@ -91,8 +91,7 @@ export function OwnLookCard() {
   return <Card style={{ marginBottom: 12 }}><Text style={T.h3} accessibilityRole="header">{$t(K + 'title', 'Names and places')}</Text><Text style={T.small}>{$t(K + 'title_sub', 'How my app looks')}</Text>
     {may ? two($t(K + 'names', 'Names'), $t(K + 'names_own', 'LoopVib names'), $t(K + 'names_plain', 'Plain look'), plain, v => setOwnLook({ plain: v })) : null}
     {plain ? null : <><ToggleRow label={$t(K + 'faces', 'Big faces on top')} value={me.facesOff !== true} onChange={(v: boolean) => setOwnLook({ facesOff: !v })} />
-      {two($t(K + 'make_side', 'Make button'), $t(K + 'right', 'Right side'), $t(K + 'left', 'Left side'), me.makeLeft === true, v => setOwnLook({ makeLeft: v }))}
-      {two($t(K + 'video_buttons', 'Video buttons'), $t(K + 'under', 'Under the video'), $t(K + 'side', 'At the side'), me.videoSide === true, v => setOwnLook({ videoSide: v }))}</>}
+      {two($t(K + 'make_side', 'Make button'), $t(K + 'right', 'Right side'), $t(K + 'left', 'Left side'), me.makeLeft === true, v => setOwnLook({ makeLeft: v }))}</>}{/* the Video buttons choice (videoSide) is added here together with the player that reads it (vibeloop7) */}
   </Card>;
 }
 export type { SkyModule };
