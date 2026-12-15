@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from . import models as M
 from .db import get_db
-from .legal_settings import company
+from .legal_settings import support_email
 from .money_limits import pending_ttl_ms
 from .security import current_user
 
@@ -30,7 +30,7 @@ def status_note(db: Session, o: M.Order) -> str | None:
     age = M.now_ms() - o.at; real = not (o.provider_ref or "").startswith("sbx_")
     if o.status not in ("creating", "unknown") and not (o.status == "created" and real and age > pending_ttl_ms(db)): return None
     if o.status != "created" and age < 2 * pending_ttl_ms(db): return "We're still confirming this payment. If money left your account, don't pay again: check here first."
-    email = company(db)["supportEmail"]; how = f"Contact {email} with {o.id}" if email else f"Open Help in the app with {o.id}"
+    how = f"Contact {support_email(db)} with {o.id}"
     return (f"We couldn't confirm this payment automatically. {how}. If money left your account, "
             "our team will check it and either complete the order or have it returned.")
 
@@ -50,7 +50,7 @@ def order_json(o: M.Order, db: Session, full: bool = False) -> dict:
                   # What the payer paid; the creator/platform split is internal and not a tax invoice (GST invoices: ads → /business/invoices).
                   "receipt": {"number": f"RCPT-{o.id.removeprefix('ord_').upper()}", "paidTotal": o.amount if state in ("paid", "refunded") else 0,
                               "isTaxInvoice": False} if state in ("paid", "refunded") else None,
-                  "support": company(db)["supportEmail"] or None})
+                  "support": support_email(db)})
     return d
 
 

@@ -12,6 +12,7 @@ import { PrivacyCover } from './src/chat/PrivacyCover';
 import { useRealtime } from './src/lib/realtime';
 import { Platform, View, AppState, Text, Pressable, Image, Linking } from 'react-native';
 import { openIncoming } from './src/lib/links';
+import { RajiSide } from './src/components/RajiSide';
 import { allowedWebTarget, allowedWebTab, webParams, startScreen } from './src/lib/webTarget';
 import { StatusBar } from 'expo-status-bar';
 import { isDark } from './src/theme/appearance';
@@ -368,6 +369,7 @@ export default function App() {
       <AppErrorBoundary>
       <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
         <ShareInbox go={(r, p) => { if (navRef.isReady()) navRef.navigate(r, p); }} />
+        <View style={{ flex: 1, flexDirection: 'row' }}><View style={{ flex: 1, minWidth: 0 }}>
         <Stack.Navigator initialRouteName={initial} screenLayout={desk ? ({ children, route, navigation }: any) => (DESK_HOME.has(route.name) ? children : <DeskPage navigation={navigation}>{children}</DeskPage>) : undefined} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: C.bg }, animation: reduceMotion() ? 'none' : 'slide_from_right' }}>
           <Stack.Screen name="Onboarding" component={Onboarding} />
           <Stack.Screen name="SignIn" component={SignIn} />
@@ -377,6 +379,7 @@ export default function App() {
           <Stack.Screen name="ChatMain" component={HushSide} options={{ animation: 'none', contentStyle: { backgroundColor: CC.bg } }} />
           {Object.entries(GATED).map(([k, Comp]) => <Stack.Screen key={k} name={k} component={Comp} />)}
         </Stack.Navigator>
+        </View><RajiSide navRef={navRef} /></View>
       </NavigationContainer>
       </AppErrorBoundary>
       <ConsentGate />

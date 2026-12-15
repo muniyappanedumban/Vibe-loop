@@ -1,3 +1,4 @@
+import { SupportMail } from './supportMail';
 import { firstPicture } from './firstPicture';
 import { mayOpen } from './roleMenu';
 import { HolidayNote } from './holidays';
@@ -56,7 +57,6 @@ import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
 import { BusinessApi } from './bizApi';
 import { onDevSite } from './devModel';
 
-const SUPPORT = 'support@dendo.store';
 
 // ================= sign in (shared LoopVib identity) =================
 /** One whole literal server call per campaign action (path written out in full), so the r236 API map names every route (vibeloop4). */
@@ -195,7 +195,7 @@ export function Profile({ adv, advId = null }: { adv: Advertiser; advId?: string
           {([['Business', adv.businessName], ['Advertiser type', adv.advertiserType ? ADV_TYPE[adv.advertiserType] : ''], ['Legal name', adv.legalName], ['Email', adv.email], ['Phone', adv.phone], ['Category', adv.category], ['Website', adv.website],
             ['Address', adv.address], ['Tax ID', adv.can && !adv.can.includes('billing.read') ? 'Shown to people who manage billing' : adv.taxId], ['Representative', adv.representative], ['Created', when(adv.at)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}
         </dl>
-        {adv.status !== 'verified' && <p className="muted small">Verification is done by LoopVib staff. To change details or ask about the review, email <a href={`mailto:${SUPPORT}`}>{SUPPORT}</a>.</p>}
+        {adv.status !== 'verified' && <p className="muted small">Verification is done by LoopVib staff. To change details or ask about the review, email <SupportMail />.</p>}
       </div>
       <Brands />
     </section>
@@ -1033,7 +1033,7 @@ export function PaymentResult({ refresh, adv }: { refresh: () => void; adv: Adve
             <div className="row"><button className="btn btn--primary" onClick={again}>Check again</button>
               {q.data?.canRetry && <button className="btn" disabled={retry.busy} onClick={reopen}>Open payment again</button>}
               <button className="btn" onClick={() => go('/billing')}>Back to billing</button></div><FormError err={retry.err} /></>}
-        {order && <p className="muted small">Order reference: <code>{order}</code>. Questions? <a href={`mailto:${SUPPORT}?subject=${encodeURIComponent(`Ad wallet payment ${order}`)}`}>{SUPPORT}</a></p>}
+        {order && <p className="muted small">Order reference: <code>{order}</code>. Questions? <SupportMail subject={`Ad wallet payment ${order}`} /></p>}
       </div>
     </section>
   );
@@ -1164,7 +1164,7 @@ export function Support() {
       <h1>Helpdesk</h1>
       <div className="card">
         <ul className="list">
-          <li><b>Payments, refunds, invoices:</b> email <a href={`mailto:${SUPPORT}?subject=Ads%20Manager%20billing`}>{SUPPORT}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
+          <li><b>Payments, refunds, invoices:</b> email <SupportMail subject="Ads Manager billing" /> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
           <li><b>Campaign review:</b> the reviewer note on the campaign tells you what to change; edit and submit again.</li>
           <li><b>What we never do:</b> show ads in Hush, chats or calls; target by messages, health or other sensitive traits; target teens; sell personal data; guarantee reach, leads or installs.</li>
         </ul>

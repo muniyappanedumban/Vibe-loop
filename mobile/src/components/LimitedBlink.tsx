@@ -28,7 +28,7 @@ export function LimitPick({ value, onChange }: { value: Lim | null; onChange: (v
 export function ClosedBlink({ id, left, sec, onOpen }: { id: string; left: number; sec: number; onOpen: (r: { mediaUrl: string; sec: number; left: number }) => void }) {
   const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const open = () => { if (busy) return; setBusy(true); setErr(''); call<{ mediaUrl: string; sec: number; left: number }>('POST', `/sparks/${id}/open`).then(onOpen).catch(e => setErr(e?.message ?? '')).finally(() => setBusy(false)); };
-  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 24, right: 24, top: '34%', alignItems: 'center', gap: S.sm }}>
+  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 24, right: 24, top: '42%', alignItems: 'center', gap: S.sm }}>
     <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: 'rgba(0,0,0,.45)', alignItems: 'center', justifyContent: 'center' }}><Icon name={left ? 'eye' : 'lock'} size={30} color="#fff" /></View>
     <Text style={{ color: '#fff', fontWeight: '700', fontSize: 18, textAlign: 'center' }}>{left ? $t('app.components.LimitedBlink.closed', 'This story opens only a few times') : $t('app.components.LimitedBlink.done', "You've seen this as often as its author allows")}</Text>
     {left ? <Text style={{ color: '#fff', textAlign: 'center' }}>{(left === 1 ? $t('app.components.LimitedBlink.left_one', 'You can open it once more. It stays for {s} seconds.') : $t('app.components.LimitedBlink.left', 'You can open it {n} more times. It stays for {s} seconds.')).replace('{n}', String(left)).replace('{s}', String(sec))}</Text> : null}

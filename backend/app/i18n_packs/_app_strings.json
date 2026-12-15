@@ -11137,5 +11137,9 @@
   "app.components.LimitedBlink.left_one": "You can open it once more. It stays for {s} seconds.",
   "app.components.LimitedBlink.left": "You can open it {n} more times. It stays for {s} seconds.",
   "app.components.LimitedBlink.open": "Open",
-  "app.chat.BizBar.ask_pay": "Ask for payment"
+  "app.chat.BizBar.ask_pay": "Ask for payment",
+  "app.components.RajiSide.wider": "Wider",
+  "app.components.RajiSide.narrower": "Narrower",
+  "app.components.RajiSide.full": "Full page",
+  "app.components.RajiSide.close": "Close"
 }
