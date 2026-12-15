@@ -2,7 +2,7 @@
 
 Adds, all OFF until an admin switches them on (promo_settings: places, products, ownDirect):
   formats   story, carousel, shorts, drift, blink (frames in style.frames: photo or video, own title, text and button each)
-  places    stories, shorts, search, notifications, header, bottombar, raji, landing, signin, webapp, adsmgr; each has its own switch,
+  places    stories, shorts, search, notifications, header, bottombar, raji, landing, webapp, adsmgr (never sign-in: R26 safety list); each has its own switch,
             and a higher OFF wins (kill switch > all promotions > place > product > the promotion itself). Never Hush, chats, calls or payments.
   product   style.product: an App Family app id (LoopVib, Hush, Glow, RAJI ...); its own switch; the button falls back to its store link
   who       segment.langs, platforms, gender (only what the person told us for ads, never guessed), newWithinDays / olderThanDays
@@ -21,8 +21,8 @@ from .perms import perm
 
 router = APIRouter()
 MKT = perm("marketing")
-NEW_SURFACES = ("stories", "shorts", "search", "notifications", "header", "bottombar", "raji", "landing", "signin", "webapp", "adsmgr")
-WEB_SURFACES = ("web", "landing", "signin", "webapp", "adsmgr")      # public pages: nobody is signed in, so no audience rules apply
+NEW_SURFACES = ("stories", "shorts", "search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr")
+WEB_SURFACES = ("web", "landing", "webapp", "adsmgr")      # public pages: nobody is signed in, so no audience rules apply
 NEW_FORMATS = ("story", "carousel", "shorts", "drift", "blink")
 FRAMED = ("story", "carousel")
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
@@ -44,20 +44,16 @@ class SegPlus(BaseModel):
 
 def validate(db: Session, b) -> None:
     """Called from promotions._validate for the new parts only; the old rules stay as they were."""
-    st = b.style.model_dump() if hasattr(b.style, "model_dump") else dict(b.style or {})
-    extra = getattr(b.style, "model_extra", None) or {}
-    st.update(extra)
-    frames = [Frame(**f) for f in st.get("frames") or []]
+    st = b.style.model_dump(); frames = b.style.frames
     if b.format in FRAMED and not 2 <= len(frames) <= 10: raise HTTPException(400, f"A {b.format} needs 2 to 10 frames")
     if b.format in ("shorts", "drift") and not (b.media and b.media.kind == "video") and not frames: raise HTTPException(400, f"A {b.format} promotion needs a video")
     if b.format == "blink" and not b.media: raise HTTPException(400, "A blink needs a picture or a short video")
-    if st.get("billing"): Billing(**st["billing"])
-    seg = SegPlus(**{k: v for k, v in (b.segment.model_dump() if hasattr(b.segment, "model_dump") else {}).items() if k in SegPlus.model_fields})
+    seg = b.segment
     if any(not 0 <= d <= 6 for d in seg.days) or (seg.hours and (len(seg.hours) != 2 or not 0 <= seg.hours[0] < seg.hours[1] <= 24)): raise HTTPException(400, "days are 0-6 (Monday first); hours are [from, to) within 0-24")
     if any(p not in ("android", "ios", "web") for p in seg.platforms): raise HTTPException(400, "platforms: android, ios, web")
     if (p := st.get("product")) is not None:
-        from .app_family import apps
-        if p not in {a.get("id") for a in apps(db)}: raise HTTPException(400, "Pick a product from App Family")
+        from .routes_app_family import live
+        if p not in live(db)["apps"]: raise HTTPException(400, "Pick a product from App Family")
     if set(b.surfaces) & set(WEB_SURFACES) and (seg.langs or seg.platforms or seg.gender != "all" or seg.newWithinDays or seg.olderThanDays):
         raise HTTPException(400, "Website places show to visitors who aren't signed in: no audience rules there")
 
@@ -94,9 +90,9 @@ def card_extra(db: Session, p) -> dict:
     st = p.style or {}; out = {}
     if st.get("frames"): out["frames"] = st["frames"]
     if (prod := st.get("product")):
-        from .app_family import apps
-        a = next((x for x in apps(db) if x.get("id") == prod), None)
-        if a: out["product"] = {"id": prod, "name": a.get("name"), "android": a.get("android"), "ios": a.get("ios"), "web": a.get("web")}
+        from .routes_app_family import live
+        a = live(db)["apps"].get(prod)
+        if a: out["product"] = {"id": prod, "name": a.get("name", prod), **{k: (a.get(k) or {}).get("url", "") for k in ("android", "ios", "web")}}
     return out
 
 
