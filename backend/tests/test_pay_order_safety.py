@@ -305,7 +305,7 @@ def test_the_error_body_names_the_order_for_new_apps_and_stays_plain_for_old_one
     b = client.post("/money/tips", json=body, headers=riya); assert b.status_code == 409 and b.json()["orderId"] == j["orderId"]
     d = client.get(f"/me/orders/{j['orderId']}", headers=riya).json(); assert "still confirming" in d["statusNote"]
     with SessionLocal() as db: db.get(M.Order, j["orderId"]).at = M.now_ms() - 3 * LINK_MS; db.commit()
-    note = client.get(f"/me/orders/{j['orderId']}", headers=riya).json()["statusNote"]; assert "couldn't confirm" in note and j["orderId"] in note and "Help in the app" in note
+    note = client.get(f"/me/orders/{j['orderId']}", headers=riya).json()["statusNote"]; assert "couldn't confirm" in note and j["orderId"] in note and "Contact " in note
     h = client.options("/money/tips", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "idempotency-key"}).headers
     assert "idempotency-key" in h.get("access-control-allow-headers", "").lower(); clear()
 

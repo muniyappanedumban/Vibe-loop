@@ -196,7 +196,7 @@ def plant_emergency(monkeypatch):
     from app.config_resolver import BASE
     from app.db import SessionLocal
     from app.emergency import EmergencyRequest
-    for k in ("short_id", "emergency_info", "personBilling", "money", "financeClose", "pulseScore", "trustHorizon", "langReview", "ads", "adsManager", "enterprise", "adViewRules"): monkeypatch.setitem(BASE["features"], k, True)      # financeClose (it depends on money): /admin/money/close/{day} opens with a day id
+    for k in ("short_id", "emergency_info", "personBilling", "money", "financeClose", "pulseScore", "trustHorizon", "langReview", "ads", "adsManager", "enterprise", "adViewRules", "adsAccountLimits"): monkeypatch.setitem(BASE["features"], k, True)      # financeClose (it depends on money): /admin/money/close/{day} opens with a day id
     cache.clear()
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya")
@@ -209,9 +209,11 @@ def plant_emergency(monkeypatch):
 def test_no_admin_route_with_parameters_returns_private_messages(client, riya, admin, part, monkeypatch):
     import itertools, re
     from app import catalog10k as C
+    from app.pay_more import FILES
+    import time; now = int(time.time() * 1000); span = f"?from={now - 300 * 86_400_000}&to={now + 86_400_000}"      # a money file is asked for with its days
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_company(), plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood(), plant_rollout()] + plant_emergency(monkeypatch) + ["workouts", "settings", "riya.chats", "terms", "shield.private", "00001", "00023", "M001", "M001.A01", "A01", "live", __import__("datetime").date.today().isoformat()]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_company(), plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood(), plant_rollout()] + plant_emergency(monkeypatch) + ["workouts", "settings", "riya.chats", "terms", "shield.private", "00001", "00023", "M001", "M001.A01", "A01", "live", __import__("datetime").date.today().isoformat(), __import__("datetime").date.today().isoformat()[:7], *FILES]; every = admin_param_gets(); assert len(every) >= 34, len(every)
     ids = list(dict.fromkeys(ids))      # the rows of fill_empty_tables are among real_ids already
     paths = part_of(every, part); takes = takes_reason()
     client = type(client)(app, raise_server_exceptions=False); leaks, opened, sent = [], set(), 0
@@ -222,7 +224,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
                 u = p
                 for n, v in zip(names, combo): u = u.replace(n, v, 1)
                 r = None
-                for q in ("", "?reason=Access request 12"):
+                for q in ((span,) if "/money/files/" in p else ("", "?reason=Access request 12")):
                     if q and r is not None and r.status_code == 404 and p not in takes: continue
                     sent += 1; r = client.get(u + q, headers=admin)
                     if r.status_code == 200: opened.add(p)
