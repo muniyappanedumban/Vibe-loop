@@ -2774,5 +2774,9 @@
   "partyTalk": {
     "name": "Chat in a party",
     "line": "People in a party write and reply beside the video. The words are passed on and not kept."
+  },
+  "filmSongs": {
+    "name": "Indian film songs",
+    "line": "Film songs under a music company's licence. Only songs with an approved licence in date are shown."
   }
 }

@@ -44,7 +44,7 @@ def library_sound(db: Session, u: M.User, sid: str) -> tuple[str, dict]:
     from .routes_sounds import rights_ok
     from sqlalchemy import select
     if not feature(db, u, "sounds"): raise HTTPException(404, "Sounds aren't available right now")
-    s = db.scalar(select(Sound).where(Sound.id == sid, Sound.status == "active", Sound.source == "library", rights_ok(db)))
+    s = db.scalar(select(Sound).where(Sound.id == sid, Sound.status == "active", Sound.source == "library", rights_ok(db, u)))
     if not s: raise HTTPException(404, "That sound can't be used here")
     from .render import path_of
     path = path_of(s.url)
