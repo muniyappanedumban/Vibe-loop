@@ -10978,5 +10978,6 @@
   "app.screens.Chains.no_video_note": "Open Videos, find one you like and tap Party on it.",
   "app.screens.Chains.choose_video": "Choose a video",
   "app.screens.Money.open_hush": "Open Hush",
-  "app.screens.Money.new_post": "New post"
+  "app.screens.Money.new_post": "New post",
+  "app.chat.screens.Chats.reconnecting": "Reconnecting…"
 }
