@@ -1768,6 +1768,18 @@
 "name": "Voice note action list",
 "line": "Under a voice note's written text, people can tap to have RAJI make a list of actions."
 },
+"rjiOnCall": {
+"name": "RAJI on a call",
+"line": "RAJI can join a one-to-one call only after both adults say yes on that call; a sign shows on both screens and no sound is kept."
+},
+"rjiCallTranslate": {
+"name": "RAJI translates a call",
+"line": "When both said yes, each side's words are shown translated into the other person's language, by our own translation server."
+},
+"rjiCallSummary": {
+"name": "RAJI call summary",
+"line": "When both said yes, RAJI writes the points and to-dos of the call for both people; the words are wiped afterwards."
+},
 "rjiVoice247": {
 "name": "RAJI voice, all day",
 "line": "People can let RAJI listen for 'Hello RAJI' even with the screen off, with a listening sign always shown; each person turns it on themselves."
