@@ -5,7 +5,8 @@ import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
-import { View, Text, Linking, Platform } from 'react-native';
+import { View, Text, Linking, Platform, Pressable } from 'react-native';
+import { useHearMe } from '../components/RajiCallLayer';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
@@ -19,6 +20,8 @@ export function RajiAsk({ navigation, route, toSettings }: any) {
   const as = useAssistant();      // the name, version and line the admin set (lib/assistantLabel)
   const [st, setSt] = useState<RajiStatus | null>(null); const [err, setErr] = useState<string | null>(null);
   const [turns, setTurns] = useState<RajiTurn[]>([]); const [txt, setTxt] = useState<string>(typeof route?.params?.text === 'string' ? route.params.text.slice(0, RAJI_MAX) : ''); const [busy, setBusy] = useState(false);
+  const [hold, setHold] = useState(false);   // Hold to talk: words on this phone only, added to the box; nothing is sent until Ask
+  useHearMe(hold, 'en-IN', w => setTxt(x => (x ? x + ' ' + w : w).slice(0, RAJI_MAX)));
   const load = () => { setErr(null); call<RajiStatus>('GET', '/raji/status').then(setSt).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(load, []);
   const why = recentWhy();
@@ -96,6 +99,10 @@ export function RajiAsk({ navigation, route, toSettings }: any) {
             </View>)}
           </View>
           <Field label={`${$t(K + 'ask', 'Ask RAJI')} (${txt.length}/${RAJI_MAX})`} value={txt} onChangeText={v => setTxt(v.slice(0, RAJI_MAX))} onSubmitEditing={() => send()} returnKeyType="send" />
+          {Platform.OS !== 'web' ? <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'hold', 'Hold to talk')} onPressIn={() => setHold(true)} onPressOut={() => setHold(false)}
+            style={{ minHeight: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', marginBottom: S.sm, borderWidth: 1, borderColor: C.line, backgroundColor: hold ? C.violetSoft : 'transparent' }}>
+            <Text style={{ color: C.ink, fontWeight: '700' }}>{hold ? $t(K + 'listening', 'Listening… let go to stop') : $t(K + 'hold', 'Hold to talk')}</Text>
+          </Pressable> : null}
           <Btn title={busy ? $t(K + 'thinking', 'Thinking…') : $t(K + 'send', 'Ask')} icon="send" disabled={busy || !online() || !askable(txt) || st.left === 0} onPress={() => send()} />
         </>}
         {toSettings ? <Btn kind="ghost" style={{ marginTop: S.md }} title={$t('app.screens.RjiAi.open_settings', 'RAJI settings')} onPress={() => navigation.navigate('RjiSettings')} /> : null}
