@@ -76,10 +76,12 @@ def test_a_phone_that_fetches_the_chat_meanwhile_does_not_stop_the_message(clien
     import threading
     from app import models as M, routes_chat as C
     from app.db import SessionLocal
-    sent = []; monkeypatch.setattr(RT.hub, "publish", lambda uids, evt: sent.extend(uids)); monkeypatch.setattr(RT.hub, "online_many", lambda ids: {"u2"}); monkeypatch.setattr(RT, "feature", lambda *a: True)
+    sent = []; monkeypatch.setattr(RT.hub, "online_many", lambda ids: {"u2"}); monkeypatch.setattr(RT, "feature", lambda *a: True)
     with SessionLocal() as db:
         c = M.Conv(title="", group=False, members=["u1", "u2"]); db.add(c); db.flush()
         m = M.ChatMsg(conv_id=c.id, sender="u1", kind="text", text="hello"); db.add(m); db.commit(); cid, mid = c.id, m.id
+    import json   # only this chat's events: a job left running by an earlier test may publish to other people meanwhile
+    monkeypatch.setattr(RT.hub, "publish", lambda uids, evt: sent.extend(uids) if cid in json.dumps(evt, default=str) else None)
     bad = []
     def say():
         try:
