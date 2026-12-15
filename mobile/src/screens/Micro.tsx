@@ -42,7 +42,8 @@ import { scope } from '../lib/accountScope';
 import { pictureLabel } from '../lib/pictureLabel';
 import { creator, useSocial } from '../store/useSocial';
 import { ago } from '../lib/util';
-import { VIBEMOJI } from '../lib/vibemoji';
+import { VIBEMOJI, quickPicks } from '../lib/vibemoji';
+import { isDoubleTap } from '../lib/doubleTap';
 import { EchoPanel } from '../components/Signature';
 import { PostVoiceNote } from '../components/VoiceBits';
 
@@ -112,11 +113,15 @@ export function Comments({ route, navigation }: any) {
       {folded ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: true }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{(n => n === 1 ? $t("app.screens.Micro.view_1_reply", "View 1 reply") : $t("app.screens.Micro.view_n_replies", "View {n} replies").replace('{n}', String(n)))(countReplies(items, c.id))}</Text></Pressable>
         : <Mo motionKey="glow.r72_glow_feed_thread_expand_line" trigger={!!openT[c.id]}>{rs.map(r => tree(r, Math.min(depth + 1, 2)))}{foldOn && rs.length ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: false }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.Micro.hide_replies", "Hide replies")}</Text></Pressable> : null}</Mo>}</View>; };
   const pullMine = useHushPrefs(h => h.prefs.pullReply !== false); const pullOn = useConfig(c => (c.cfg.features as any).chatPullReply === true) && pullMine;   // pull a comment to reply (owner, 15 Dec, OFF)
-  useEffect(() => { if (pullOn) useHushPrefs.getState().load(); }, [pullOn]);
+  
+  // CALLS_15DEC #26: two taps on a comment love it (the chats' double-tap switch and Hush setting); it never takes a like away.
+  const tapMine = useHushPrefs(h => h.prefs.doubleTap !== false); const tapOn = useConfig(c => (c.cfg.features as any).chatDoubleTap === true) && tapMine; const lastTap = React.useRef({ id: '', at: 0 });
+  const tapped = (c: Cm) => { const t = Date.now(); if (lastTap.current.id === c.id && isDoubleTap(t, lastTap.current.at)) { lastTap.current = { id: '', at: 0 }; if (!c.liked) act(() => call('POST', `/comments/${c.id}/like`)); } else lastTap.current = { id: c.id, at: t }; };
+  useEffect(() => { if (pullOn || tapOn) useHushPrefs.getState().load(); }, [pullOn, tapOn]);
   const one = (c: Cm, child = false) => { const u = c.user ?? (typeof c.by === 'string' ? creator(c.by) : c.by); const stk = parseSticker(c.text); return (
     <SwipeToReply on={pullOn} key={c.id} onReply={() => { setEditing(null); setReplyTo(c); }} icon={<Icon name="comment" size={20} color={C.violet} />}><View style={{ flexDirection: 'row', gap: 10, marginBottom: 14, ...(c.id === about ? { backgroundColor: C.violetSoft, borderRadius: 14, padding: 8 } : {}) }}>
       <Avatar name={u?.name ?? '?'} hue={u?.hue ?? 200} size={child ? 28 : 34} uri={u?.avatar} />
-      <View style={{ flex: 1 }}>
+      <Pressable style={{ flex: 1 }} accessible={false} onPress={tapOn ? () => tapped(c) : undefined} disabled={!tapOn}>
         <Mo motionKey="glow.r72_glow_feed_comment_pin_slide_top" trigger={!!c.pinned}>{c.pinned ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}><Icon name="pin" size={12} color={C.violet} /><Text style={[T.tiny, { color: C.violet }]}>{$t("app.screens.Micro.pinned_by_author", "PINNED BY AUTHOR")}</Text></View> : null}</Mo>
         <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{u?.handle ?? 'someone'} <Text style={T.small}>{ago(c.at)}{c.editedAt ? ' · edited' : ''}</Text></Text>
         <Mo motionKey="glow.r72_glow_feed_creator_heart_badge" trigger={!!(heartOn && c.creatorHeart)}>{heartOn && c.creatorHeart ? (() => { const a = typeof postBy === 'string' ? creator(postBy) : null; return <View accessibilityLabel={$t("app.screens.Micro.loved_by_the_creator", "Loved by the creator")} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}><Avatar name={a?.name ?? '?'} hue={a?.hue ?? 200} size={16} uri={(a as any)?.avatar} /><Icon name="heart" size={12} color={C.danger} /><Text style={[T.tiny, { color: C.danger }]}>{$t("app.screens.Micro.creator", "Creator")}</Text></View>; })() : null}</Mo>
@@ -135,7 +140,7 @@ export function Comments({ route, navigation }: any) {
           {isAuthor && !child ? <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/pin`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={c.pinned ? 'Unpin comment' : 'Pin comment'}><Text style={T.small}>{c.pinned ? 'Unpin' : 'Pin'}</Text></Pressable> : null}
           {c.mine || isAuthor ? <Pressable onPress={() => { if (sureDel !== c.id) { setSureDel(c.id); return; } setSureDel(null); act(() => call('DELETE', `/comments/${c.id}`)); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={sureDel === c.id ? 'Confirm delete comment' : 'Delete comment'}><Text style={[T.small, sureDel === c.id && { color: C.danger, fontWeight: '700' }]}>{sureDel === c.id ? 'Tap again to delete' : 'Delete'}</Text></Pressable> : null}
         </View>
-      </View>
+      </Pressable>
     </View></SwipeToReply>); };
   return (
     <View style={{ flex: 1 }}><Screen>
@@ -152,6 +157,7 @@ export function Comments({ route, navigation }: any) {
         <Text style={[T.small, { flex: 1, color: C.ink }]} numberOfLines={1}>{editing ? 'Editing your comment' : `Replying to ${(replyTo!.user ?? creator(replyTo!.by))?.handle ?? 'comment'}`}</Text>
         <Pressable accessibilityRole="button" onPress={reset} accessibilityLabel={$t("app.screens.Micro.cancel", "Cancel")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
       <SuggestBar text={txt} kind="vibe" f={mf} onPick={m => send(stickerToken('vibe', m))} />
+      {tapOn && !commentsOff && !editing && !txt ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>{quickPicks().slice(0, 5).map(x => <Pressable key={x.key} onPress={() => send(stickerToken('vibe', x.id))} accessibilityRole="button" accessibilityLabel={$t('app.screens.Micro.answer_with', 'Answer with {name}').replace('{name}', x.label)} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><VibeMoji id={x.id} size={32} /></Pressable>)}</View> : null}
       {richOn && !editing ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
         <Chip icon="image" label={busyPhoto ? 'Uploading…' : 'Photo / video'} onPress={busyPhoto ? undefined : pickPhoto} />
         <Chip icon="smile" label={$t("app.screens.Micro.vibemoji", "VibeMoji")} onPress={() => setMojiOpen(true)} />

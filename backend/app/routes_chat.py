@@ -1446,7 +1446,7 @@ def reply_status(sid: str, b: ReplyIn, u: M.User = Depends(current_user), db: Se
     c = open_dm(db, u, db.get(M.User, s.user_id)); check_can_send(db, c, u)
     from .routes_trust import check_message; check_message(db, u, c, b.text)      # a reply is a message
     snippet = s.text[:60] if s.text else {"photo": "photo", "video": "video"}.get(s.kind, "mood")
-    m = add_message(db, c, u, "text", f"{VIBE_REPLY}“{snippet}”: {b.text.strip()}"); db.commit(); publish_msg(db, c, m)
+    m = add_message(db, c, u, "text", f"{VIBE_REPLY}“{snippet}”: {b.text.strip()}", meta={"mood": s.id}); db.commit(); publish_msg(db, c, m)
     return {"conv": conv_json(db, c, u), "message": msg_json(db, m, u)}
 
 @router.delete("/status/{sid}")

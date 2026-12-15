@@ -384,6 +384,18 @@
     "name": "Quick sticker replies to stories",
     "line": "People can answer a story with one tap that sends one of our drawn stickers as a picture."
   },
+  "moodByHand": {
+    "name": "Make a Mood by hand",
+    "line": "People can make a Mood with words, stickers and drawing on a colour. It is posted as a photo Mood, with the same rules."
+  },
+  "moodReplies": {
+    "name": "Replies to a Mood in one place",
+    "line": "People see the replies to their own Mood together, and can change who sees it while it is up."
+  },
+  "dragShare": {
+    "name": "Drag to share",
+    "line": "On the share page, people can hold a post and drop it on a friend to send it."
+  },
   "trayDrag": {
     "name": "Drag to reorder photos",
     "line": "People can hold a photo and drag it to a new place before sending or posting; the first one is the cover."

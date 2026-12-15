@@ -25,7 +25,7 @@ export const toMarkup = (s: DrawStroke[]) => s.map(x => ({ tool: x.tool ?? 'pen'
 
 /** CALLS_15DEC #12 (features.chatPhotoLayers, OFF): our own drawn stickers (CanvasArt); the server draws the same pictures (assets/stickers/art-*.png). */
 export const ARTS = ['chai', 'diya', 'kolam', 'lotus', 'marigold', 'kite', 'parrot', 'elephant', 'sun', 'star', 'rain', 'holi'];
-async function fetchCopy(url: string): Promise<PickedPhoto> {
+export async function fetchCopy(url: string): Promise<PickedPhoto> {
   const { apiUrl, token } = useSession.getState(); const headers = { authorization: `Bearer ${token}` };
   const name = `drawn-${Date.now()}.jpg`;
   if (Platform.OS === 'web') {
