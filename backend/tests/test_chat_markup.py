@@ -51,3 +51,31 @@ def test_words_and_stickers_need_their_own_switch_and_are_burned_in(client, riya
     with Image.open(os.path.join(MEDIA_DIR, r.json()["url"].split("/")[-1])) as im:
         g = im.convert("L"); assert min(g.crop((120, 160, 280, 240)).getdata()) < 80        # dark letters near the middle
         assert g.getpixel((10, 10)) > 240
+
+
+def test_trim_a_video_before_sending(client, riya, monkeypatch):
+    """CALLS_15DEC #13: features.chatVideoTrim, OFF; own clean video only; a new private copy, muted on request, with a cover."""
+    import shutil, subprocess, pytest
+    if not shutil.which("ffmpeg"): pytest.skip("no ffmpeg here")
+    from app.routes_media import MEDIA_DIR
+    os.makedirs(MEDIA_DIR, exist_ok=True); path = os.path.join(MEDIA_DIR, "clip_src.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=size=160x120:rate=10", "-f", "lavfi", "-i", "sine=frequency=440",
+                    "-t", "4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", path], check=True)
+    with SessionLocal() as db:
+        db.merge(M.MediaFile(id="clip_src", owner_id=ME, mime="video/mp4", size=1, kind="video", duration_sec=4, scan_status="clean"))
+        db.merge(M.MediaFile(id="clip_other", owner_id=OTHER, mime="video/mp4", size=1, kind="video", duration_sec=4, scan_status="clean")); db.commit()
+    body = {"url": "/media/clip_src.mp4", "start": 1, "end": 3, "mute": True, "coverAt": 2}
+    assert BASE["features"]["chatVideoTrim"] is False
+    assert client.post("/media/chat-clip", json=body, headers=riya).status_code == 404
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "chatVideoTrim", True)
+    assert client.post("/media/chat-clip", json={**body, "url": "/media/clip_other.mp4"}, headers=riya).status_code == 400
+    assert client.post("/media/chat-clip", json={**body, "end": 1.5}, headers=riya).status_code == 422
+    r = client.post("/media/chat-clip", json=body, headers=riya); assert r.status_code == 200, r.text
+    j = r.json(); out = os.path.join(MEDIA_DIR, j["url"].split("/")[-1])
+    probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type", "-of", "json", out], capture_output=True, text=True).stdout
+    import json as _j; d = _j.loads(probe)
+    assert 1.5 < float(d["format"]["duration"]) < 2.6 and {s["codec_type"] for s in d["streams"]} == {"video"}    # two seconds, no sound
+    with SessionLocal() as db:
+        for u in (j["url"], j["cover"]):
+            f = db.get(M.MediaFile, u.split("/")[-1].split(".")[0]); assert f.owner_id == ME and f.public is False
+    assert os.path.exists(path)                                                    # the original stays

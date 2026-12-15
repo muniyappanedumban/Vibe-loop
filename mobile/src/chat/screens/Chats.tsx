@@ -141,9 +141,10 @@ import { useShown, useVault, useVaultForCounts, useVaultIds, vaultNow } from '..
 import { quietKeyboard } from '../../lib/quietKeyboard';
 import { shownChat } from '../../lib/vaultRules';
 import { hushUnreadChats } from '../../lib/counts';
-import { pickMany } from '../../lib/media';
+import { pickMany, type PickedMedia } from '../../lib/media';
 import { opening } from '../../lib/ownWindow';
 import { MarkupSheet, type PickedPhoto } from '../MarkupSheet';
+import { VideoTrimSheet } from '../VideoTrimSheet';
 import { multiMax, MULTI_DEFAULT_MAX } from '../../lib/multiSend';
 import { ChatMediaBubble, isMediaAtt, mediaKind, useMediaViewer } from '../media';
 import { SealedBubble } from '../SealedBubble';
@@ -361,6 +362,9 @@ function ChatRoomScreen({ navigation, route }: any) {
   const markupOn = useConfig(x => (x.cfg.features as any)?.chatMarkup === true);   // L1706 draw on a photo before sending (OFF)
   const magicOn = useConfig(x => (x.cfg.features as any)?.magicEdit === true) && mode !== 'viewonce';   // Magic Edit works on our server, so never for view-once or sealed photos
   const [markup, setMarkup] = useState<{ p: PickedPhoto; done: (p: PickedPhoto | null) => void } | null>(null);
+  const trimOn = useConfig(x => (x.cfg.features as any)?.chatVideoTrim === true);   // CALLS_15DEC #13 trim a video before sending (OFF)
+  const [trim, setTrim] = useState<{ v: PickedMedia; done: (v: PickedMedia | null) => void } | null>(null);
+  const askTrim = (v: PickedMedia) => new Promise<PickedMedia | null>(res => setTrim({ v, done: x => { setTrim(null); res(x); } }));
   const askMarkup = (p: PickedPhoto) => new Promise<PickedPhoto | null>(res => setMarkup({ p, done: x => { setMarkup(null); res(x); } }));
   const gamesOnNow = useConfig(x => gamesOn(x.cfg.features));   // R44 #8 (OFF)
   const chainOn = useConfig(x => (x.cfg.features as any)?.photoReplyChain === true);   // L1270 photo chain (OFF)
@@ -489,6 +493,7 @@ function ChatRoomScreen({ navigation, route }: any) {
     const many = multiOn && !sealMedia && source === 'gallery' && !cropFirst;
     const list = await pickMany(source, cropFirst ? { allow: 'images', max: 1, aspect: [4, 3], original: multiOn && original } : { allow, max: source === 'gallery' ? (many ? multiCap : 10) : 1, original: multiOn && original }); if (!list.length) return;  // curated #075: crop/rotate in the system editor first
     if ((markupOn || magicOn) && !sealMedia && list.length === 1 && /^image\//.test(list[0].mime)) { const m = await askMarkup(list[0]); if (!m) return; list[0] = { ...list[0], ...m }; }   // L1706 (OFF)
+    if (trimOn && !sealMedia && list.length === 1 && list[0].kind === 'video' && (list[0].durationSec ?? 0) > 1) { const v = await askTrim(list[0]); if (!v) return; list[0] = v; }   // CALLS_15DEC #13 (OFF)
     if (sealMedia) {   // encrypted on this phone: cleaned, sealed, uploaded, then one encrypted message carries the keys
       if (!(await okToUploadNow(list.reduce((n, f) => n + (f.size ?? 0), 0), 'hush'))) return;
       show(list.length === 1 ? (list[0].kind === 'video' ? 'Encrypting the video…' : 'Encrypting the photo…') : `Encrypting ${list.length} items…`);
@@ -521,6 +526,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   return (
     // Android draws edge-to-edge, so the window no longer shrinks for the keyboard: the composer is pushed up by padding instead.
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: roomGlass ? roomGlass.c.bg : CC.bg }}>
+      <VideoTrimSheet video={trim?.v ?? null} onDone={v => trim?.done(v)} />
       <MarkupSheet draw={markupOn} magic={magicOn} photo={markup?.p ?? null} onDone={p => markup?.done(p)} />
       {roomGlass && !c.wallpaper && !c.wallpaperUrl ? <SkyGlassGround glass={roomGlass.glass!} base={roomGlass.c.bg} /> : null}{/* R190 Skyline glass: the glows behind the room, unless the chat has its own wallpaper */}
       <View style={{ paddingTop: insTop, paddingHorizontal: 18, backgroundColor: roomGlass ? 'transparent' : CC.bg }}>

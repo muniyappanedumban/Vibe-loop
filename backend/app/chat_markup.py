@@ -87,3 +87,47 @@ def markup(b: MarkupIn, u: M.User = Depends(write_limit("trust_write")), db: Ses
         release(src)
         if os.path.exists(tmp): os.remove(tmp)
     return {"url": new_url}
+
+
+# ---------- CALLS_15DEC #13: trim a video before sending it in a chat (features.chatVideoTrim, OFF) ----------
+BASE["features"].setdefault("chatVideoTrim", False)
+META.setdefault("chatVideoTrim", ("hush", "vibeloop3", "normal", []))
+
+class ClipIn(BaseModel):
+    url: str = Field(max_length=300)
+    start: float = Field(ge=0, le=3600); end: float = Field(gt=0, le=3600)
+    mute: bool = False
+    coverAt: float | None = Field(default=None, ge=0, le=3600)     # a second of the kept part, for the cover picture
+
+
+@router.post("/media/chat-clip")
+def chat_clip(b: ClipIn, u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
+    """→ {url, cover?}: a new private copy of the sender's own clean video, cut to start..end, without sound when mute.
+    The original stays as it was. The cover is a still from the kept part, also new and private."""
+    from .realtime import feature
+    if feature(db, u, "chatVideoTrim") is not True: raise HTTPException(404, "Not available")
+    if b.end - b.start < 1: raise HTTPException(422, "Keep at least one second")
+    f = db.get(M.MediaFile, b.url.split("/")[-1].split(".")[0])
+    if not f or f.owner_id != u.id or f.kind != "video" or f.scan_status != "clean": raise HTTPException(400, "Only your own video can be trimmed")
+    if f.duration_sec and b.start >= f.duration_sec: raise HTTPException(422, "The start is after the end of the video")
+    from .render import FFMPEG, FFmpegError, build_cmd, has_audio, path_of, poster_cmd, release, run, _new_media
+    if not FFMPEG: raise HTTPException(503, "Trimming isn't available right now. Send the video as it is.")
+    src = path_of(b.url)
+    if not src: raise HTTPException(404, "The video file isn't here")
+    out = []
+    try:
+        fd, vid = tempfile.mkstemp(suffix=".mp4"); os.close(fd); out.append(vid)
+        run(build_cmd(src, vid, {"trimStart": b.start, "trimEnd": b.end}, has_audio(src) and not b.mute))
+        cover_url = None
+        if b.coverAt is not None:
+            fd, jpg = tempfile.mkstemp(suffix=".jpg"); os.close(fd); out.append(jpg)
+            run(poster_cmd(vid, jpg, max(0.0, min(b.coverAt, b.end) - b.start)))
+            c, cover_url = _new_media(db, u.id, jpg, "image", "image/jpeg", "jpg", f); c.public = False
+        new, new_url = _new_media(db, u.id, vid, "video", "video/mp4", "mp4", f); new.public = False
+        db.commit()
+    except FFmpegError: raise HTTPException(422, "This video couldn't be trimmed. Send it as it is or try another.")
+    finally:
+        release(src)
+        for p in out:
+            if os.path.exists(p): os.remove(p)
+    return {"url": new_url, **({"cover": cover_url} if cover_url else {})}
