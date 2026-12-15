@@ -164,7 +164,8 @@ def patch_group(cid: str, b: GroupPatch, u: M.User = Depends(current_user), db: 
             if any(i not in c.members for i in d[k]): raise HTTPException(400, "Pick people who are in the group")
     if (vo := d.pop("viewOnce", None)) is not None: d["noViewOnce"] = not vo
     if "slowModeSec" in d and d["slowModeSec"] not in SLOW: raise HTTPException(400, f"Slow mode must be one of {', '.join(map(str, SLOW))} seconds")
-    if d.get("photo") and not (d["photo"].startswith("/media/") or d["photo"].startswith("https://")): raise HTTPException(400, "Photo must be an uploaded image")
+    # An outside address would tell its server who opens the group, and when. One saved before this rule may stay as it is.
+    if d.get("photo") and not d["photo"].startswith("/media/") and d["photo"] != ((c.state or {}).get(G) or {}).get("photo"): raise HTTPException(400, "Photo must be an uploaded image")
     if (d.get("photo") or "").startswith("/media/"):
         from .routes_uploads import media_for
         mf = media_for(db, d["photo"].split("?")[0])
