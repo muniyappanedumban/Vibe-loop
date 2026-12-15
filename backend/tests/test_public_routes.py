@@ -150,7 +150,6 @@ PUBLIC = {
     "POST /client-sessions",
     "POST /f/{code}",
     "POST /measure/conversions",
-    "POST /pay/back/{oid}",
     "POST /pay/go/{oid}",
     "POST /sandbox/pay/{oid}",
     "POST /webhooks/cashfree",

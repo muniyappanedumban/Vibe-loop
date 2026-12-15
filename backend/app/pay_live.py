@@ -1,10 +1,12 @@
 """Owner 13 Dec: taking real money from customers stays refused until the owner allows it (off by default), the twin of payouts.put_live.
   GET /admin/money/live   finance: per gateway set / not set, test or live, and where the keys come from. Never a key, not even a part of one.
-  PUT /admin/money/live   {on}: only the owner allows; any finance person may take it back at once. Audited.
+  PUT /admin/money/live   {on}: only the owner allows; any finance person may take it back at once. Audited. It opens only when every step is done for one gateway.
+  PUT /admin/money/live/steps   account approved, accountant check, the one small real payment: what people did outside the app. Audited.
 Keys can come from the server's secrets (ENV below). Those win over what staff stored in Admin -> Plugs."""
 import os
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
@@ -37,20 +39,64 @@ def allowed(db: Session) -> bool:
 def open_for(db: Session, name: str, cfg: dict) -> bool: return mode(name, cfg) == "test" or allowed(db)
 
 
-@router.get("/admin/money/live")
-def read(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+# ---- "Ready for payments" (owner, 16 Dec): every step is ticked in admin, and the last switch opens only when one gateway has them all.
+SIGNS_WITH_KEY = ("paytm", "payu")      # their messages are signed with the merchant key or salt itself: no separate webhook secret exists
+
+def _steps(db: Session) -> dict:
+    v = db.scalar(select(M.KV.value).where(M.KV.ns == "money", M.KV.key == "goLive")); return dict(v) if isinstance(v, dict) else {}
+
+def _print(cfg: dict) -> str:
+    """Tells changed keys from unchanged ones without keeping any of them: a test of old keys says nothing about new ones."""
+    import json
+    from .hmac_keys import mac
+    return mac("sandbox", ("golive:" + json.dumps(cfg, sort_keys=True, default=str)).encode(), 24)
+
+def note_test(db: Session, name: str, cfg: dict, ok: bool) -> None:
+    """Called by the keys page after "Test connection". The caller commits."""
+    if name not in ENV: return
+    from .kvutil import kv_lock
+    row = kv_lock(db, "money", "goLive", {}); v = dict(row.value or {}); row.value = {**v, "tests": {**(v.get("tests") or {}), name: {"ok": bool(ok), "at": M.now_ms(), "keys": _print(cfg)}}}
+
+def ready(db: Session) -> dict:
+    from . import connect
+    from .first_release import no_payments
     from .routes_integrations import get_config
-    out = []
+    v = _steps(db); out = []; off = connect.global_state(db).get("emergencyOff")
     for n in ENV:
-        c = get_config(db, n)
-        out.append({"name": n, "set": bool(c), "webhookSet": bool(c and c.get("webhookSecret")), "mode": mode(n, c) if c else None,
-                    "source": ("server" if from_env(n) else "admin") if c else None})
-    return {"live": allowed(db), "gateways": out}
+        c = get_config(db, n); t = (v.get("tests") or {}).get(n); fresh = bool(c and t and t.get("keys") == _print(c)); m = mode(n, c) if c else None
+        hook = bool(c) and (n in SIGNS_WITH_KEY or bool(c.get("webhookSecret"))); on = connect.policy(db, n)["enabled"] is True and not off; yes = (v.get("approved") or {}).get(n) is True
+        miss = [w for w, ok in (("switched off in Connect", on), ("account not approved yet", yes), ("no keys", bool(c)), ("no webhook secret", hook), ("test keys, not live ones", m == "live"), ("these keys are not tested, or the test failed", fresh and t["ok"] is True)) if not ok]
+        out.append({"name": n, "set": bool(c), "webhookSet": hook, "mode": m, "source": ("server" if from_env(n) else "admin") if c else None, "on": on, "approved": yes,
+                    "lastTest": {"ok": t["ok"], "at": t["at"], "oldKeys": not fresh} if t else None, "missing": miss})
+    ac, tr = v.get("accountant") or {}, v.get("trial") or {}
+    general = [w for w, ok in (("accountant check", ac.get("ok") is True), ("one small real payment", tr.get("ok") is True)) if not ok]
+    return {"live": allowed(db), "gateways": out, "accountant": ac or None, "trial": tr or None, "missing": general, "ready": not general and any(not g["missing"] for g in out), "serverLock": no_payments()}
+
+
+@router.get("/admin/money/live")
+def read(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return ready(db)
 
 class LiveIn(BaseModel): on: bool
 
 @router.put("/admin/money/live")
 def write(b: LiveIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if b.on and a.role != "owner": raise HTTPException(403, "Only the owner can allow live payments")
+    if b.on and not (r := ready(db))["ready"]:
+        best = min(r["gateways"], key=lambda g: len(g["missing"])); raise HTTPException(409, "Not ready: " + ", ".join([*r["missing"], *(f"{best['name']}: {w}" for w in best["missing"])]))
     db.merge(M.KV(ns="money", key="livePayments", value={"on": b.on})); audit(db, a.handle, "money.live", str(b.on)); db.commit()
     return {"live": b.on}
+
+class ApprovedIn(BaseModel): gateway: Literal["razorpay", "cashfree", "phonepe", "paytm", "payu"]; yes: bool
+class AccountantIn(BaseModel): name: str = Field(min_length=2, max_length=80); date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); ok: bool
+class TrialIn(BaseModel): gateway: Literal["razorpay", "cashfree", "phonepe", "paytm", "payu"]; reference: str = Field(min_length=4, max_length=80); amount: int = Field(ge=100, le=100_000); ok: bool; note: str = Field(default="", max_length=200)
+class StepIn(BaseModel): approved: ApprovedIn | None = None; accountant: AccountantIn | None = None; trial: TrialIn | None = None
+
+@router.put("/admin/money/live/steps")
+def step(b: StepIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Records what people did outside the app. It opens nothing by itself."""
+    from .kvutil import kv_lock
+    row = kv_lock(db, "money", "goLive", {}); v = dict(row.value or {}); by = {"by": a.handle, "at": M.now_ms()}
+    if b.approved: v["approved"] = {**(v.get("approved") or {}), b.approved.gateway: b.approved.yes}
+    if b.accountant: v["accountant"] = {**b.accountant.model_dump(), **by}
+    if b.trial: v["trial"] = {**b.trial.model_dump(), **by}
+    row.value = v; audit(db, a.handle, "money.live.step", str(b.model_dump(exclude_none=True))[:200]); db.commit(); return ready(db)

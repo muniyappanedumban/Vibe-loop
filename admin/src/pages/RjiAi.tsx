@@ -1,6 +1,7 @@
 /* RAJI (owner GO 12 Dec): the assistant's Super Admin desk. Overview, engine switches (the real rows live in All switches: features.rji + rji*),
    feature × tier entitlements, plans and prices of the separate RAJI subscription, one person's overrides, and the models. Every change is a
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
+import { RjiLimits, RjiPrices } from './RjiLimits';
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
 import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
@@ -115,6 +116,8 @@ export function RjiAi() {
       </tbody></table>
       <p className="small">Bundle a tier into a LoopVib plan: add the key rji:plus, rji:pro or rji:business to that plan's features (Subscriptions desk). Current prices: {Object.entries(plans).filter(([, p]) => p.month).map(([, p]) => `${p.name} ${rupees(p.month)}/month`).join(' · ')}.</p>
     </Card>}
+    {tab === 'Plans' && fin && <RjiPrices />}
+    {tab === 'Plans' && <RjiLimits />}
     {tab === 'Person' && <Card title="One person">
       <div className="row"><input aria-label="user id" placeholder="user id (usr_…)" value={uid} onChange={e => setUid(e.target.value)} /><button className="btn" disabled={busy || !uid.trim()} onClick={findPerson}>Open</button></div>
       {person && <>

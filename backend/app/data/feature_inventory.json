@@ -1,4 +1,11 @@
 {
+  "rjiPricesLimits": {
+    "name": "RAJI prices by area and person, and monthly limits",
+    "purpose": "Staff set a RAJI plan price for an area or one person, and limits for the month, talking time, text length and answers at the same time",
+    "category": "future",
+    "place": "Payments",
+    "status": "development"
+  },
   "proformaInvoice": {
     "name": "Proforma invoice",
     "purpose": "People can open a proforma invoice for a payment they started and have not paid yet",

@@ -1,4 +1,8 @@
 {
+  "rjiPricesLimits": {
+    "name": "RAJI prices by area and person, and monthly limits",
+    "line": "A RAJI plan price for an area or one person, and limits for the month. Nothing is limited or priced until you type it. Off: the plan's own price and the daily limits."
+  },
   "proformaInvoice": {
     "name": "Proforma invoice",
     "line": "A PDF of what will be charged, for a payment that is started and not paid yet. It says it is not a tax invoice or a receipt."

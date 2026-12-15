@@ -44,7 +44,7 @@ type Settings = { awayText?: string; switches: Record<string, boolean>; approval
 type Speak = { engine: 'server' | 'device' | 'none'; url?: string; text?: string; lang: string; rate?: number };
 type VoiceTurn = { heard: string; heardLang?: string; conversationId: string | null; reply: Reply | null; speak: Speak | null; stored: boolean; message?: string };
 const LANGS: [string, string][] = [['en-IN', 'English'], ['hi-IN', 'हिन्दी'], ['ta-IN', 'தமிழ்'], ['te-IN', 'తెలుగు'], ['kn-IN', 'ಕನ್ನಡ'], ['ml-IN', 'മലയാളം'], ['mr-IN', 'मराठी'], ['bn-IN', 'বাংলা'], ['gu-IN', 'ગુજરાતી'], ['pa-IN', 'ਪੰਜਾਬੀ'], ['or-IN', 'ଓଡ଼ିଆ']];
-type Plans = { needsPlan?: boolean; mine: { tier: string; name: string; paid: { tier: string; endsAt: number; source: string } | null; bundled: string | null }; note: string; tiers: { tier: string; name: string; month: number; year: number; trialDays: number; blurb: string; features: Record<string, string | number> }[] };
+type Plans = { left?: { what: string; left: number; of: number }[]; needsPlan?: boolean; mine: { tier: string; name: string; paid: { tier: string; endsAt: number; source: string } | null; bundled: string | null }; note: string; tiers: { tier: string; name: string; month: number; year: number; trialDays: number; blurb: string; features: Record<string, string | number> }[] };
 const QUICK = ['Summarise my reminders', 'Remind me to call the customer at 5 pm', 'Remember my shop closes on Sunday', 'How do I get my payout?'];
 const rupees = (m: number) => m ? `₹${(m / 100).toLocaleString('en-IN')}` : '₹0';
 
@@ -211,6 +211,7 @@ export function RjiPlans({ navigation }: any) {
     <LoadState loading={!p && !err} err={err} />
     {p ? <>
       {p.needsPlan ? <Card><Text style={[T.small, { color: k.ink }]}>{$t('app.screens.RjiPlans.needs', 'Choose a plan to use RAJI. You are charged only when you pay, and nothing renews by itself.')}</Text></Card> : null}
+      {p.left?.length ? <Card><Text style={[T.h3, { color: k.ink }]}>{$t('app.screens.RjiPlans.left', 'What is left')}</Text>{p.left.map(x => <Text key={x.what} style={[T.small, { color: x.left ? k.ink : C.danger, marginTop: 4 }]}>{`${x.what}: ${x.left.toLocaleString('en-IN')} of ${x.of.toLocaleString('en-IN')}`}</Text>)}</Card> : null}
       {p.tiers.map(t => { const mine = t.tier === p.mine.tier; return <Card key={t.tier} style={mine ? { borderColor: k.accent, borderWidth: 1 } : undefined}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={[T.h3, { color: k.ink }]}>{t.name} {mine && !p.needsPlan ? <Text style={{ color: k.accent, fontSize: 12 }}>· current</Text> : null}</Text><Text style={[T.small, { color: k.soft }]}>{t.blurb}</Text></View>
           <Text style={[T.h3, { color: k.ink }]}>{t.month ? rupees(t.month) : t.tier === 'free' ? '₹0' : 'Contact'}</Text></View>

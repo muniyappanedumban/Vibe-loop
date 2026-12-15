@@ -1,4 +1,5 @@
 {
+  "app.screens.RjiPlans.left": "What is left",
   "app.screens.Payments.proforma": "Proforma invoice (PDF)",
   "app.screens.Payments.receipt_pdf": "Open as PDF",
   "app.screens.System.quality_each": "Ask each time",

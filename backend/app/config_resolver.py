@@ -309,6 +309,7 @@ BASE["features"].setdefault("campaignMirror", False)  # 41 decisions #32: a camp
 BASE["features"].setdefault("adsMoreBids", False)  # vl5 audit #44: CPA, CPE, flat per-day and whole-run bids (ads_auction, ad_outcomes)
 BASE["features"].setdefault("forgotPassword", False)  # vl5 audit #31: self-service forgot password by email/phone code (password_forgot.py)
 BASE["features"].setdefault("leadChat", False)  # owner 12 Dec leads part B: chat with a lead (Hush/Glow), a group per lead form
+BASE["features"].setdefault("rjiPricesLimits", False)  # 16 Dec, OFF: RAJI prices for an area or one person, and monthly, talking-time, length and at-once limits
 BASE["features"].setdefault("proformaInvoice", False)  # 16 Dec, OFF: a proforma invoice PDF for a payment that is started and not paid yet
 BASE["features"].setdefault("invoicePdf", False)  # R193: download a receipt or tax invoice as PDF
 BASE["features"].setdefault("adsPrepayFull", False)  # R191: a per-impression campaign starts only when the wallet covers its whole budget

@@ -139,8 +139,9 @@ def _on(db: Session, u: M.User):
 def list_plans(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
     from .rji_ai import CATALOGUE, entitlements
-    ent = entitlements(db); p = plans(db)
-    return {"mine": sub_json(db, u), "renewsItself": False, "note": "Nothing renews by itself: you pay each period when you choose to. No card details are stored by LoopVib.",
+    from .rji_limits import left, priced
+    ent = entitlements(db); p = priced(db, u, plans(db))
+    return {"mine": sub_json(db, u), "left": left(db, u, tier_of(db, u)), "renewsItself": False, "note": "Nothing renews by itself: you pay each period when you choose to. No card details are stored by LoopVib.",
             "tiers": [{"tier": t, **p[t], "features": {fid: ent[fid][t] for fid in CATALOGUE}} for t in TIERS if p[t]["on"] or (t != "free" and t == tier_of(db, u))], "needsPlan": not free_open(db, u)}
 
 class SubscribeIn(BaseModel):
@@ -150,7 +151,8 @@ class SubscribeIn(BaseModel):
 @router.post("/rji/subscribe")
 def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u)
-    p = plans(db)[b.tier]
+    from .rji_limits import priced
+    p = priced(db, u, plans(db))[b.tier]
     if not p["on"] or p["custom"]: raise HTTPException(404, "This plan is not offered right now")
     amount = int(p[b.period] or 0)
     if amount <= 0: raise HTTPException(409, "This plan has no price yet")

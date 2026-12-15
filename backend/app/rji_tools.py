@@ -50,6 +50,9 @@ class TextIn(BaseModel): text: str = Field(min_length=20, max_length=12000)
 def _digest(db: Session, u: M.User, text: str, system: str) -> dict:
     from .rji_assist import keyword_actions
     from .rji_auto import parse_when
+    from .rji_limits import doc_ok
+    from .rji_plans import tier_of
+    doc_ok(db, u, tier_of(db, u), len(text))
     out = _write(db, u, system, text[:6000]); now = M.now_ms()
     times = [{"text": l[:200], "dueAt": at} for l in _lines(text)[:80] if (at := parse_when(l[:80], now))][:20]
     return {"available": bool(out), "summary": out["text"].strip()[:3000] if out else None, "model": out.get("model") if out else None,

@@ -5,7 +5,8 @@ import { Pressable, Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
 import { t as $t, useConfig } from '../lib/config';
 import { MoModal } from '../lib/motion';
-import { UPLOAD_QUALITY, answerQuality, qualitySub, useAskQuality, useUploadQuality } from '../lib/uploadQuality';
+import { answerQuality, useAskQuality } from '../lib/qualityAsk';
+import { UPLOAD_QUALITY, qualitySub, useUploadQuality } from '../lib/uploadQuality';
 import { Btn, Card } from './UI';
 
 export function AskQuality() {

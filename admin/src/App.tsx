@@ -123,6 +123,7 @@ import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { FinanceStatements, MoneyPages } from './pages/FinanceHome';
+import { PayReady } from './pages/PayReady';
 import { AllKeys } from './pages/AllKeys';
 import type { ReactNode } from 'react';
 import { ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
@@ -2767,6 +2768,7 @@ function FinancePage() {
   return <Gate rs={[r]}>{() => { const d = r.data!; const mmax = Math.max(1, ...d.revenue.byMonth.map(m => m.gross)); const lc = d.settlements.ledgerCheck;
     return <>
       <MoneyPages />
+      <PayReady />
       <FinanceStatements />
       <Card title="Income by stream · last 6 months (from the books)" extra={<LivePill />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
         : !inc.data.total ? <p className="empty">No income booked yet. Each stream fills in from the journal once paid orders, ad spend or subscriptions are booked (test mode is left out).</p>
