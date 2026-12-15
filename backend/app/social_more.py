@@ -25,7 +25,8 @@ from .ratelimit import write_limit
 from .security import current_user
 
 SWITCHES = {"chatPollPics": ("hush", "normal", []), "photoSticker": ("hush", "normal", ["stickerStudio"]), "duoFeed": ("glow", "normal", []), "calmTime": ("glow", "privacy", []),
-            "flicksCuts": ("glow", "normal", ["flicksTemplate"]), "codePosts": ("glow", "privacy", [])}
+            "flicksCuts": ("glow", "normal", ["flicksTemplate"]), "codePosts": ("glow", "privacy", []),
+            "waImport": ("hush", "privacy", [])}      # bring an old WhatsApp chat (16 Dec): read and kept on the phone only (mobile/src/lib/waImport.ts); the server has nothing but this switch
 for _k, (_m, _risk, _need) in SWITCHES.items(): BASE["features"].setdefault(_k, False); META[_k] = (_m, "vibeloop6", _risk, _need)
 from . import feature_center as _FC
 _FC.USER_OFF |= set(SWITCHES)

@@ -121,7 +121,7 @@ import * as Location from 'expo-location';
 import { Share } from 'react-native';
 import { CScreen, CTop, CHeader, CIconBtn, CAvatar, faceR, CCard, CBtn, CChip, CRow, CInput, CNotReady, CToggle, useSideRoom, useCToast, ct, when, hue } from '../ui';
 import { useChat, chat, Conv, Msg, Status } from '../useChat';
-import { BackupNudge } from './ChatBackup';
+import { BackupNudge } from './ChatBackup'; import { OldChatRows } from './OldChats';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../../components/MojiKeyboard';
 import { GifPicker } from '../GifPicker';
 import { PhotoStickers, PollPic, PollPics } from '../../screens/SocialMore'; import { isPhotoSticker, picsFor } from '../../lib/socialMore';
@@ -254,6 +254,7 @@ export function ChatListClassic({ navigation }: any) {
         {archived.length || showArch ? <CCard onPress={() => setShowArch(!showArch)} style={{ marginBottom: S.sm, padding: S.md, flexDirection: 'row', alignItems: 'center', gap: 10 }}><ChatIcon name="folder" size={18} color={CC.teal} /><Ev motionKey="hush.archive" kind="pop" trigger={archived.length} style={{ flex: 1 }}><Text style={ct.h3}>{showArch ? '← Back to chats' : `Archived (${archived.length})`}</Text></Ev></CCard> : null}
         <CatchUpRow navigation={navigation} />
         <Mo motionKey="hush.r72_hush_chats_unread_filter_swap" trigger={f} style={skyList ? [look?.list, skyList] : look?.list}>{list.slice(0, drawn).map((c, i) => <Rise motionKey="hush.chats_list" key={c.id} index={i} style={look?.cell}><ConvRow c={c} first={i === 0} marked={prefs.unread.includes(c.id)} picked={pk ? pk.includes(c.id) : undefined} onPick={() => setPicked(p => toggle(stillThere(p, list.map(x => x.id)), c.id))} onLong={() => setMenu(c)} onPress={() => navigation.navigate('ChatRoom', { id: c.id })} />{i === 2 && !look?.cell && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}</Rise>)}</Mo>
+        {f === 'all' && !showArch ? <OldChatRows navigation={navigation} /> : null}
         {look?.cell && list.length > 2 && !showArch && f !== 'requests' ? <HushSponsoredRow place="hush_inbox" /> : null}
         {!st.ready && !st.error ? <ListSkeleton rows={5} label={$t("app.chat.screens.Chats.loading_chats", "Loading chats")} /> : null}
         {!list.length && st.ready && !(st.error && !st.convs.length) ? <CCard style={{ alignItems: 'center', gap: 6 }}><BubbleMoji id={120} size={56} /><Text style={ct.h3}>{f === 'requests' ? 'No message requests' : 'No chats here yet'}</Text><Text style={ct.small}>{$t("app.chat.screens.Chats.find_friends_by_their_exact_id", "Find friends by their exact @ID.")}</Text></CCard> : null}

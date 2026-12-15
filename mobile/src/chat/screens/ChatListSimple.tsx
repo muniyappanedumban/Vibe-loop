@@ -12,7 +12,7 @@ import { confirm } from '../../lib/dialog';
 import { inkOn } from '../../lib/contrast';
 import { useSkyline } from '../../theme/skylineHooks';
 import { S } from '../../theme/tokens';
-import { BackupNudge } from './ChatBackup';
+import { BackupNudge } from './ChatBackup'; import { OldChatRows } from './OldChats';
 import { HushSponsoredRow } from '../../components/Sponsored';
 import { justSwiped, SwipeRow } from '../../components/SwipeRow';
 import { ListSkeleton } from '../../lib/motion';
@@ -125,6 +125,7 @@ export default function ChatListSimple({ navigation, side = 'hush' }: { navigati
             </View>
             {side === 'hush' && i === 2 && view === 'chats' && !q ? <HushSponsoredRow place="hush_inbox" /> : null}
           </React.Fragment>))}</View> : null}
+        {side === 'hush' && !back && view === 'chats' && f === 'all' && !q ? <OldChatRows navigation={navigation} /> : null}
 
         {hits.length ? <><Text style={[ct.h3, { marginTop: S.lg, marginBottom: S.sm }]} accessibilityRole="header">{$t(K + 'in_messages', 'In messages')}</Text>
           <CCard>{hits.map(m => <CRow key={m.id} icon="chats" title={shortWords(m.plain ?? m.text)} sub={`${st.convs.find(c => c.id === m.convId)?.title ?? ''} · ${when(m.at)}`} onPress={() => navigation.navigate('ChatRoom', { id: m.convId, at: m.id })} />)}</CCard></> : null}

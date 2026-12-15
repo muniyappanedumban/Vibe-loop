@@ -2746,5 +2746,13 @@
   "codePosts": {
     "name": "Posts with a secret code",
     "line": "People can lock a post so that only those who know the code can open it."
+  },
+  "waImport": {
+    "name": "Bring WhatsApp chats",
+    "line": "People can open an exported WhatsApp chat on their phone and keep it there, read only. Nothing is sent to us or to the other person."
+  },
+  "inviteRewards": {
+    "name": "Invite rewards",
+    "line": "A thank-you ring around the profile photo for bringing friends who stay. Never money, with checks against fake accounts."
   }
 }
