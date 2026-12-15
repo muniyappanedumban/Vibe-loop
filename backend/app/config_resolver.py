@@ -740,7 +740,8 @@ def meta_cached(db: Session, ttl: float) -> dict:
 
 
 def _meta(db: Session) -> dict:
-    return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db),
+    ver = version(db)      # FIRST: read last, a save between the two gave the OLD layers the NEW number, and resolve() kept that answer under it for the whole TTL (virtual testers, 16 Dec)
+    return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": ver,
             "camps": (kv(db, "appcfg", "themeCampaigns") or {}).get("items", []),
             "schedules": (kv(db, "appcfg", "featureSchedules") or {}).get("items", []),
             "rollouts": kv(db, "appcfg", "featureRollouts") or {}, "holds": kv(db, "appcfg", "featureHolds") or {}, "modes": kv(db, "appcfg", "featureModes") or {}, "rules": kv(db, "appcfg", "featureRules") or {},

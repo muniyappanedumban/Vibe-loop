@@ -3,6 +3,8 @@
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
+import RjiGatewayCard from './RjiGatewayCard';
+import RjiLanguagesCard from './RjiLanguagesCard';
 import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import PaidAiCard from './PaidAiCard';
 import RajiLabelCard from './RajiLabelCard';
@@ -151,6 +153,7 @@ export function RjiAi() {
         <tr><td>Download over Wi-Fi only</td><td><Toggle on={models.phoneWifiOnly} label="wifi only" disabled={busy} onClick={() => saveModels({ phoneWifiOnly: !models.phoneWifiOnly })} /></td></tr>
       </tbody></table>
     </Card>}
+    {tab === 'Models' && models && <RjiGatewayCard installed={health?.models ?? []} />}
     {tab === 'Voice' && <RajiExtra />}
     {tab === 'Voice' && voice && <Card title="Voice and languages" extra={<Pill tone={voice.listen ? 'mint' : 'amber'}>{voice.listen ? 'listening works here (whisper.cpp)' : 'no whisper on this server: typing only'}</Pill>}>
       <p className="muted">{voice.note} Indian languages first: the language spoken or written is detected (Hinglish too) when the rjiLangDetect switch and the person's own auto-detect are on; the reply comes in that language, with ₹, lakh and crore.</p>
@@ -166,6 +169,7 @@ export function RjiAi() {
         <tr><td>Disclosure (always spoken first to somebody else)</td><td>{Object.entries(voice.disclosure).map(([c, t]) => <div key={c} className="muted">{c}: {t}</div>)}</td></tr>
       </tbody></table>
     </Card>}
+    {tab === 'Voice' && <RjiLanguagesCard />}
     {tab === 'Integrations' && integ && <Card title="Integrations: what RAJI may read and reply to">
       <p className="muted">{integ.note} A person can connect only an integration that is available and configured; the others show as unavailable in the app, with this note.</p>
       <table className="tbl"><thead><tr><th>Integration</th><th>Available</th><th>Configured</th><th>Note shown to people</th></tr></thead><tbody>

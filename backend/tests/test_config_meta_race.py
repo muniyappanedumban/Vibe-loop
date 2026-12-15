@@ -69,3 +69,24 @@ def test_a_cached_meta_missing_a_key_is_a_miss(monkeypatch):
 def test_the_guard_knows_every_key_the_meta_has(client):
     from app.db import SessionLocal
     with SessionLocal() as db: assert set(R._meta(db)) == set(R.META_KEYS)      # a key added to _meta must be added to META_KEYS
+
+
+def test_a_save_in_the_middle_of_a_read_never_keeps_the_old_settings_under_the_new_number(client, monkeypatch):
+    """Found by the virtual testers (16 Dec): layers read, then a switch saved elsewhere, then the version read: the old layers under the new number."""
+    from app import config, models as M
+    from app.db import SessionLocal
+    from app.routes_config import bump
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 5); cache.clear()
+    real, done = R.layers, []
+
+    def layers_then_a_save(db):
+        out = real(db)
+        if not done:
+            done.append(1)
+            with SessionLocal() as other:
+                r = other.get(M.KV, ("config", "base")); v = dict(r.value) if r else {}
+                other.merge(M.KV(ns="config", key="base", value={**v, "features": {**(v.get("features") or {}), "postsSave": False}})); bump(other); other.commit()
+        return out
+    monkeypatch.setattr(R, "layers", layers_then_a_save)
+    with SessionLocal() as db: R.resolve(db, None)                        # the request that was in the middle of it
+    with SessionLocal() as db: assert R.resolve(db, None)["features"]["postsSave"] is False      # the next one: the new setting, at once

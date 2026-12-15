@@ -1,0 +1,111 @@
+"""RAJI command 05/07: the door in front of our own model server: queue, sharing, private cache, rest after failures, limits, licences, counts, install."""
+import json, threading, time
+import httpx, pytest
+from app import models as M, rji_gateway as G, rji_models as R
+from app.db import SessionLocal
+
+CFG = {**R.DEFAULTS, "serverModel": "qwen2.5:7b", "timeoutSec": 5}
+def me(uid="a", feat="chat", tier="free", **k): return {**CFG, "_who": uid, "_feature": feat, "_tier": tier, **k}
+MSG = [{"from": "user", "text": "hello"}]
+
+
+@pytest.fixture(autouse=True)
+def counted(monkeypatch):
+    got = []; monkeypatch.setattr(G, "_count", lambda cfg, model, feat, tier, **k: got.append({a: b for a, b in k.items() if a not in ("wait", "took") and b})); return got
+
+
+def test_the_same_question_of_one_person_is_asked_once_and_never_shared_between_people(counted):
+    calls = []; go = threading.Event()
+    def slow(): calls.append(1); go.wait(5); return "hi"
+    out = []; ask = lambda uid: out.append(G.run(me(uid, maxAtOnce=5), "m", "s", MSG, slow))
+    ts = [threading.Thread(target=ask, args=(u,)) for u in ("a", "a", "a", "b")]; [t.start() for t in ts]; time.sleep(.3); go.set(); [t.join(5) for t in ts]
+    assert out == ["hi"] * 4 and len(calls) == 2      # one for a, one for b
+    G.run(me("a"), "m", "s", MSG, slow); assert len(calls) == 3      # chat is never kept: the same words later are a new question
+
+
+def test_rewording_is_kept_for_the_same_person_only():
+    calls = []; ask = lambda uid, feat="translate": G.run(me(uid, feat), "m", "s", MSG, lambda: calls.append(uid) or "ok")
+    assert [ask("a"), ask("a"), ask("b")] == ["ok"] * 3 and calls == ["a", "b"]
+    G._cache.update({k: (0, v[1]) for k, v in G._cache.items()}); ask("a"); assert calls == ["a", "b", "a"]      # past 5 minutes
+
+
+def test_the_queue_is_short_bounded_and_paid_plans_go_first(counted):
+    go = threading.Event(); order = []
+    def work(n): order.append(n); go.wait(5); return n
+    first = threading.Thread(target=lambda: G.run(me("x", maxAtOnce=1, queueSec=5), "m", "s", MSG, lambda: work("x"))); first.start(); time.sleep(.15)
+    ts = []
+    for n, tier in (("free", "free"), ("pro", "pro"), ("business", "business")):
+        t = threading.Thread(target=lambda n=n, tier=tier: G.run(me(n, tier=tier, maxAtOnce=1, queueSec=5), "m", "s", MSG, lambda: work(n))); t.start(); ts.append(t); time.sleep(.1)
+    assert G.run(me("late", maxAtOnce=1, queueMax=3, queueSec=5), "m", "s", MSG, lambda: work("late")) is None      # the queue is full
+    assert G.run(me("quick", maxAtOnce=1, queueSec=0), "m", "s", MSG, lambda: work("quick")) is None                # would have to wait longer than allowed
+    go.set(); first.join(5); [t.join(5) for t in ts]
+    assert order == ["x", "business", "pro", "free"] and G._q.running == 0 and not G._q.waiting and counted.count({"refused": 1}) == 2
+
+
+def test_after_failures_the_server_rests_and_then_is_tried_again(monkeypatch):
+    calls = []
+    def broken(): calls.append(1); raise httpx.ConnectError("x")
+    for i in range(G.BREAK_AFTER):
+        with pytest.raises(httpx.ConnectError): G.run(me(str(i)), "m", "s", MSG, broken)
+    assert G.resting(CFG["serverUrl"]) and G.run(me("z"), "m", "s", MSG, broken) is None and len(calls) == G.BREAK_AFTER
+    G._bad[CFG["serverUrl"]] = (5, 0.0); assert G.run(me("z"), "m", "s", MSG, lambda: "back") == "back" and not G._bad and G._q.running == 0
+
+
+def test_little_memory_means_no_model(monkeypatch):
+    monkeypatch.setattr(G, "free_ram_mb", lambda: 300)
+    assert G.run(me(minFreeRamMb=500), "m", "s", MSG, lambda: "x") is None and G.run(me(minFreeRamMb=200), "m", "s", MSG, lambda: "x") == "x"
+    assert G.run(me(minFreeRamMb=500, serverUrl="http://models:11434"), "m", "s", MSG, lambda: "x") == "x"      # another machine's memory is not ours to judge
+
+
+def test_the_newest_talk_is_kept_when_it_is_too_long():
+    ms = [{"from": "user", "text": str(i) * 100} for i in range(9)]
+    assert [m["text"][0] for m in G.fit(ms, 350)] == ["6", "7", "8"] and len(G.fit([{"text": "x" * 9999}], 512)) == 1
+
+
+def test_limits_reach_the_model_and_the_plan_or_feature_picks_it(monkeypatch):
+    sent = []
+    class Resp:
+        status_code = 200
+        def json(self): return {"message": {"content": "Please look in the app."}}
+    monkeypatch.setattr(httpx, "post", lambda url, json, **k: sent.append(json) or Resp())
+    c = {"contextTokens": 2048, "temperature": 0.2, "keepAliveMin": 3, "modelByPlan": {"pro": "llama3.2:3b"}, "modelByFeature": {"translate": "gemma2:2b"}}
+    R.server_reply(me(tier="pro", **c), [{"from": "user", "text": "Where is my order?"}]); R.server_reply(me(feat="translate", tier="pro", **c), [{"from": "system", "text": "x"}, *MSG]); R.server_reply(me(**c), [{"from": "user", "text": "Where is my order?"}])
+    assert [x["model"] for x in sent] == ["llama3.2:3b", "gemma2:2b", "qwen2.5:7b"] and sent[0]["keep_alive"] == "3m" and sent[0]["options"] == {"num_predict": 400, "num_ctx": 2048, "temperature": 0.2}
+    n = len(sent); assert R.server_reply(me(serverModel="qwen2.5:3b-instruct"), MSG) is None and len(sent) == n      # research-only licence: never asked, also when saved earlier
+
+
+def test_only_checked_licences_can_be_chosen_or_installed(client, admin, riya, monkeypatch):
+    pulled = []; monkeypatch.setattr(G, "_pull", lambda url, model: pulled.append((url, model)))
+    put = lambda **j: client.put("/admin/rji/models", headers=admin, json=j)
+    for bad in ("qwen2.5:3b-instruct", "some/unknown:latest"):
+        assert put(serverModel=bad).status_code == 422 and put(fallbackModel=bad).status_code == 422 and put(modelByFeature={"chat": bad}).status_code == 422 and put(modelByLang={"hi": bad}).status_code == 422
+        assert client.post("/admin/rji/models/install", headers=admin, json={"model": bad}).status_code == 422
+    assert put(modelByPlan={"gold": "qwen2.5:7b"}).status_code == 422 and put(fallbackModel="llama3.2:1b", maxAtOnce=3).json()["maxAtOnce"] == 3 and put(fallbackModel="").status_code == 200
+    r = client.get("/admin/rji/models", headers=admin).json()["catalogue"]; assert r["qwen2.5:7b"]["licence"] == "Apache-2.0" and all("business" in m for m in r.values())
+    assert client.post("/admin/rji/models/install", headers=admin, json={"model": "qwen2.5:7b"}).json()["state"] == "starting"; time.sleep(.1); assert pulled == [("http://127.0.0.1:11434", "qwen2.5:7b")]
+    assert client.post("/admin/rji/models/install", headers=admin, json={"model": "qwen2.5:7b"}).status_code == 409
+    cur = client.get("/admin/rji/models", headers=admin).json()["serverModel"]; assert client.request("DELETE", "/admin/rji/models/install", headers=admin, json={"model": cur}).status_code == 409
+    for m, p in (("GET", "figures"), ("POST", "install"), ("DELETE", "install")): assert client.request(m, "/admin/rji/models/" + p, headers=riya, json={"model": "qwen2.5:7b"}).status_code == 403
+
+
+def test_install_progress_and_failure(client, admin, monkeypatch):
+    lines = [json.dumps({"status": "pulling", "total": 100, "completed": 40}), json.dumps({"status": "success"})]
+    class S:
+        status_code = 200
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+        def iter_lines(self): return iter(lines)
+    monkeypatch.setattr(httpx, "stream", lambda *a, **k: S()); see = lambda: client.get("/admin/rji/models/figures", headers=admin).json()["installs"]["llama3.2:1b"]
+    G._pull("http://127.0.0.1:11434", "llama3.2:1b"); assert see()["state"] == "done" and see()["pct"] == 100
+    lines[:] = [json.dumps({"error": "no space left"})]; G._pull("http://127.0.0.1:11434", "llama3.2:1b"); assert see()["state"] == "failed" and see()["error"] == "no space left"
+    lines[:] = []; G._pull("http://127.0.0.1:11434", "llama3.2:1b"); assert "before the end" in see()["error"]
+
+
+def test_counts_name_no_person_and_no_words(client, admin, monkeypatch):
+    monkeypatch.undo()      # the real counter
+    with SessionLocal() as db: db.query(M.KV).filter(M.KV.ns == G.FIGS).delete(); db.merge(M.KV(ns=G.FIGS, key="2020-01-01", value={"x|y|z": {"asked": 1}})); db.commit()
+    G.run(me("usr_secret", tier="pro"), "qwen2.5:7b", "s", [{"from": "user", "text": "my private words"}], lambda: "ok"); G.run(me("usr_b"), "qwen2.5:7b", "s", MSG, lambda: None)
+    j = client.get("/admin/rji/models/figures", headers=admin).json()
+    assert j["paidSpendInr"] == 0 and j["total"]["asked"] == 2 and j["total"]["failed"] == 1 and {x["name"] for x in j["plan"]} == {"pro", "free"} and j["model"][0]["name"] == "qwen2.5:7b" and j["feature"][0]["name"] == "chat"
+    with SessionLocal() as db: rows = [(r.key, str(r.value)) for r in db.query(M.KV).filter(M.KV.ns == G.FIGS)]
+    assert len(rows) == 1 and "usr_" not in rows[0][1] and "private" not in rows[0][1]      # and the old day is gone

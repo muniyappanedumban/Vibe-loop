@@ -24,6 +24,8 @@ DEFAULTS = {"serverUrl": os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434"),
             "externalModel": "", "disabledModels": [], "modelByLang": {}, "serverDevice": "cpu", "hfAccount": "",
             # the model a phone may download and run by itself (owner go, 12 Dec): OFF until the admin enters a file and turns it on
             "phoneOn": False, "phoneModelName": "", "phoneModelUrl": "", "phoneModelMb": 0, "phoneModelSha256": "", "phoneMinRamGb": 4, "phoneWifiOnly": True, "timeoutSec": 20, "maxTokens": 400,
+            # RAJI command 05/07 (rji_gateway): how much of the server RAJI may use, and which model answers for a feature or a plan
+            "fallbackModel": "", "modelByFeature": {}, "modelByPlan": {}, "temperature": 0.4, "contextTokens": 4096, "maxAtOnce": 2, "queueMax": 20, "queueSec": 8, "keepAliveMin": 5, "minFreeRamMb": 0,
             "serverPerDay": {"free": 30, "plus": 300, "pro": 1000, "business": 5000, "enterprise": 100000}}
 # Owner decision 7 (12 Dec): the admin picks the free on-device model and where it runs; the Hugging Face account that pulls models is the owner's.
 # Every model here is open-weight and free to run locally (Ollama); no outside AI spend. Sizes are honest, for the model-transparency screen.
@@ -36,6 +38,24 @@ MODELS = {
     "llama3.2:3b":           {"size": "2.0 GB", "ram": "~4 GB",   "offline": True, "note": "Balanced quality and size."},
     "gemma2:2b":             {"size": "1.6 GB", "ram": "~3 GB",   "offline": True, "note": "Strong small model."},
 }
+# The licence of each model (read 16 Dec; owner: only licences that allow business use). business False = never installed, chosen or asked.
+LICENCES = {"qwen2.5:1.5b-instruct": ("Apache-2.0", True, ""), "qwen2.5:7b": ("Apache-2.0", True, ""),
+            "qwen2.5:3b-instruct": ("Qwen Research License", False, "Research only: no business use."),
+            "gemma3:4b": ("Gemma Terms of Use", True, "Google's own terms: business use allowed, with a list of forbidden uses."), "gemma2:2b": ("Gemma Terms of Use", True, "Google's own terms: business use allowed, with a list of forbidden uses."),
+            "llama3.2:1b": ("Llama 3.2 Community License", True, "Business use allowed; \"Built with Llama\" must be shown."), "llama3.2:3b": ("Llama 3.2 Community License", True, "Business use allowed; \"Built with Llama\" must be shown.")}
+for _k, (_l, _b, _n) in LICENCES.items(): MODELS[_k].update(licence=_l, business=_b, licenceNote=_n)
+
+def may_use(model: str) -> bool:
+    """A model of the checked list whose licence allows business use."""
+    return MODELS.get(model, {}).get("business") is True
+
+def must_allow(model: str) -> None:
+    if model not in MODELS: raise HTTPException(422, f"{model}: its licence has not been checked, so it cannot be used. Choose a model of the list.")
+    if not may_use(model): raise HTTPException(422, f"{model}: its licence does not allow business use.")
+
+def chosen(cfg: dict) -> set[str]:
+    return {m for m in (cfg["serverModel"], cfg["fallbackModel"], *cfg["modelByLang"].values(), *cfg["modelByFeature"].values(), *cfg["modelByPlan"].values()) if m}
+
 DEVICES = ("cpu", "gpu", "phone")
 SYSTEM = ("You are RAJI, the assistant inside LoopVib, an Indian social and business app. Use 1-4 short sentences. "
           "You cannot see the person's account, payments, orders or messages unless they are in this chat: never guess or invent them, say you cannot see it and where in the app to look. "
@@ -110,9 +130,15 @@ def reply_faults(answer: str, plan: dict) -> list[str]:
     return out
 
 def _ask(cfg: dict, model: str, system: str, messages: list[dict]) -> str | None:
+    from .rji_gateway import run
+    if MODELS.get(model, {}).get("business") is False: log.info("server model not used: its licence does not allow business use"); return None
+    return run(cfg, model, system, messages, lambda: _call(cfg, model, system, messages))
+
+def _call(cfg: dict, model: str, system: str, messages: list[dict]) -> str | None:
     import httpx
-    body = {"model": model, "stream": False, "options": {"num_predict": int(cfg["maxTokens"])},
-            "messages": [{"role": "system", "content": system}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in messages[-12:] if m["from"] != "system"]]}
+    from .rji_gateway import fit
+    body = {"model": model, "stream": False, "keep_alive": f"{int(cfg['keepAliveMin'])}m", "options": {"num_predict": int(cfg["maxTokens"]), "num_ctx": int(cfg["contextTokens"]), "temperature": float(cfg["temperature"])},
+            "messages": [{"role": "system", "content": system}, *[{"role": "assistant" if m["from"] == "rji" else "user", "content": _scrub(m["text"])} for m in fit([m for m in messages[-12:] if m["from"] != "system"], int(cfg["contextTokens"]))]]}
     from .paid_ai import url_allowed
     if not url_allowed(cfg["serverUrl"]): log.info("server model not used: its address is not on the server's list"); return None
     r = httpx.post(cfg["serverUrl"].rstrip("/") + "/api/chat", json=body, timeout=float(cfg["timeoutSec"]), trust_env=False)      # httpx follows no redirect unless asked: a 30x is no answer (test_paid_ai)
@@ -127,10 +153,12 @@ def server_reply(cfg: dict, messages: list[dict]) -> str | None:
     if not cfg["serverOn"] or not cfg["serverModel"] or cfg["serverModel"] in off: return None      # a model the admin disabled never answers
     try:
         own = [m["text"] for m in messages if m["from"] == "system"]
-        if own: return _ask(cfg, cfg["serverModel"], " ".join([SYSTEM, *own, DATA_RULE]), messages)
+        base = (cfg.get("modelByFeature") or {}).get(cfg.get("_feature") or "") or (cfg.get("modelByPlan") or {}).get(cfg.get("_tier") or "") or cfg["serverModel"]
+        if base in off: base = cfg["serverModel"]
+        if own: return _ask(cfg, base, " ".join([SYSTEM, *own, DATA_RULE]), messages)
         plan = reply_plan(next((m["text"] for m in reversed(messages) if m["from"] != "rji"), ""))
-        by = cfg.get("modelByLang") or {}; model = by.get(plan["lang"]) or cfg["serverModel"]
-        if model in off: model = cfg["serverModel"]
+        by = cfg.get("modelByLang") or {}; model = by.get(plan["lang"]) or base
+        if model in off: model = base
         if plan["lang"] == "ta-Latn": return CANT_READ             # 13 Dec: both free models misread Tamil in English letters; an honest line beats a wrong answer
         system = f'{SYSTEM} Never name an app screen, section, tab or menu: say only that it is in the app. Use no quotation marks. {plan["rule"]}'
         for strict in ("", " Your last answer broke a rule. Name no app section at all, use no quotation marks and no English words, and use only the letters of the language asked for."):
@@ -157,15 +185,20 @@ def external_reply(db: Session, u: M.User, cfg: dict, messages: list[dict]) -> s
     except Exception as e:
         log.info("external model not used: %s", type(e).__name__); return None
 
-def generate(db: Session, u: M.User, tier: str, messages: list[dict], prefer: str = "auto") -> dict | None:
+def generate(db: Session, u: M.User, tier: str, messages: list[dict], prefer: str = "auto", feature: str | None = None) -> dict | None:
     """{text, model, source} or None when no model answered (the caller falls back to rules). Counts a server use against the tier's quota."""
+    import sys
     cfg = config(db)
+    cfg["_who"], cfg["_tier"], cfg["_feature"] = u.id, tier, feature or sys._getframe(1).f_globals.get("__name__", "").split(".")[-1].removeprefix("rji_")      # counted by the part of RAJI that asked
     if prefer in ("auto", "external") and (t := external_reply(db, u, cfg, messages)): return {"text": t, "model": cfg["externalModel"] or "external", "source": "external"}
     if prefer in ("auto", "server"):
         from .rji_ai import usage, count_use
         quota = int(cfg["serverPerDay"].get(tier) or 0)
-        if int(usage(db, u.id).get("server") or 0) < quota and (t := server_reply(cfg, messages)):
-            count_use(db, u.id, "server"); return {"text": t, "model": cfg["serverModel"], "source": "server"}
+        if int(usage(db, u.id).get("server") or 0) < quota:
+            t, name = server_reply(cfg, messages), cfg["serverModel"]
+            if not t and cfg["fallbackModel"] and cfg["fallbackModel"] not in (name, *cfg["disabledModels"]):      # the second free model, once, on the same server
+                name = cfg["fallbackModel"]; t = server_reply({**cfg, "serverModel": name, "modelByLang": {}, "modelByFeature": {}, "modelByPlan": {}}, messages)
+            if t: count_use(db, u.id, "server"); return {"text": t, "model": name, "source": "server"}
     return None
 
 
@@ -178,6 +211,9 @@ class ModelsIn(BaseModel):
     phoneModelMb: int | None = Field(default=None, ge=0, le=8000); phoneModelSha256: str | None = Field(default=None, pattern=r"^([0-9a-f]{64})?$"); phoneMinRamGb: int | None = Field(default=None, ge=2, le=32); phoneWifiOnly: bool | None = None
     modelByLang: dict[str, str] | None = None      # e.g. {"hi-Latn": "qwen2.5:7b"}: a language answered by another installed model; empty = serverModel for all
     disabledModels: list[str] | None = Field(default=None, max_length=50)      # owner 13 Dec: the admin picks, enables and disables local models
+    fallbackModel: str | None = Field(default=None, max_length=80); modelByFeature: dict[str, str] | None = Field(default=None, max_length=40); modelByPlan: dict[str, str] | None = None
+    temperature: float | None = Field(default=None, ge=0, le=1.5); contextTokens: int | None = Field(default=None, ge=512, le=32768); maxAtOnce: int | None = Field(default=None, ge=1, le=64)
+    queueMax: int | None = Field(default=None, ge=0, le=1000); queueSec: int | None = Field(default=None, ge=0, le=60); keepAliveMin: int | None = Field(default=None, ge=0, le=1440); minFreeRamMb: int | None = Field(default=None, ge=0, le=512000)
     timeoutSec: int | None = Field(default=None, ge=2, le=120); maxTokens: int | None = Field(default=None, ge=32, le=4000); serverPerDay: dict[str, int] | None = None
 
 def _cloud_internal(url: str) -> bool:
@@ -210,6 +246,9 @@ def put_models(b: ModelsIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     if "modelByLang" in d:
         from .rji_lang import WRITE
         if any((k not in WRITE and k != "hi-Latn") or not (0 < len(m) <= 80) for k, m in d["modelByLang"].items()): raise HTTPException(422, "modelByLang: a language code and a model name")
+    if "modelByPlan" in d and any(t not in TIERS for t in d["modelByPlan"]): raise HTTPException(422, "modelByPlan: a plan and a model name")
+    for m in (d.get("serverModel"), d.get("fallbackModel"), *(x for k in ("modelByLang", "modelByFeature", "modelByPlan") for x in d.get(k, {}).values())):
+        if m: must_allow(m)
     if "disabledModels" in d: d["disabledModels"] = sorted({m.strip()[:80] for m in d["disabledModels"] if m.strip()})
     off = d.get("disabledModels", (v.get("disabledModels") or [])); pick = d.get("serverModel")
     if pick and pick in off: raise HTTPException(409, "That model is disabled. Enable it first.")
