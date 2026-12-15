@@ -296,6 +296,7 @@ from . import flick_template; app.include_router(flick_template.router)  # R171 
 from . import vibe_circle; app.include_router(vibe_circle.router)  # R167.5 VibeCircle (features.vibeCircle OFF)
 from . import vibe_link; app.include_router(vibe_link.router)  # R167.13 VibeLink (features.vibeLink OFF)
 from . import settings_registry; app.include_router(settings_registry.router)  # R168 VibeControl home + settings registry (features.vibeControl OFF)
+from . import profile_parts; app.include_router(profile_parts.router)  # what others see of a person, and how they are found (all OFF)
 from . import invite_links; app.include_router(invite_links.router)  # L281 invite attribution (features.inviteAttribution OFF)
 from . import push_lang  # noqa: F401  L305 pushes in the person's reviewed language (features.pushInLanguage OFF)
 from . import hush_business; app.include_router(hush_business.router)  # R169 Hush Business (features.hushBusiness OFF)

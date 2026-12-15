@@ -6,7 +6,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
+import { useSectionOn } from '../lib/useSection';
 import { S } from '../theme/tokens';
 import { CAvatar, CBtn, CCard, CInput, CRow, ct } from './ui';
 import { CC } from './theme';
@@ -16,7 +17,7 @@ import { chat, useChat } from './useChat';
 const K = 'app.chat.PeopleFinder.';
 export function PeopleFinder({ navigation, onPick, right, known = true, hide, glow, note, children, after }: { /** people who are in already */ hide?: readonly string[]; navigation: any; onPick?: (p: Person) => void; /** a button or tick at the end of a row */ right?: (p: Person) => React.ReactNode;
   /** list friends and people I follow before anything is typed */ known?: boolean; glow?: boolean; /** under people I don't know */ note?: string; /** shown while the box is empty */ children?: React.ReactNode; /** the same, under the contacts card */ after?: React.ReactNode }) {
-  const me = useSession(s => s.activeId); const friends = useChat(s => s.friends); const numbersOn = useConfig(s => (s.cfg.features as any).contactMatch === true);
+  const me = useSession(s => s.activeId); const friends = useChat(s => s.friends); const askOn = useSwitch('findRequest'); const codeOn = useSectionOn('QrJoin'); const inviteOn = useSwitch('inviteAttribution'); const numbersOn = useConfig(s => (s.cfg.features as any).contactMatch === true);
   const [q, setQ] = useState(''); const [following, setFollowing] = useState<Person[]>([]); const [found, setFound] = useState<Person[]>([]); const [said, setSaid] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [done, setDone] = useState(false); const [findable, setFindable] = useState<boolean | null>(null);
   const turn = useRef(0); const num = numberIn(q); const w = wordOf(q); const exact = q.trim().startsWith('@');
@@ -39,7 +40,7 @@ export function PeopleFinder({ navigation, onPick, right, known = true, hide, gl
       .catch((e: any) => { if (same(mine) && n === turn.current) setSaid(e?.message ?? null); }).finally(() => setBusy(false)); };
   const beFound = () => { if (busy) return; const mine = scope(); setBusy(true); setSaid(null); call<{ on: boolean }>('PUT', '/me/contacts/findable', { on: true }).then(r => { if (same(mine)) setFindable(r.on); }).catch((e: any) => { if (same(mine)) setSaid(e?.message ?? null); }).finally(() => setBusy(false)); };
   const list = peopleRows({ me, q: num ? '' : q, friends: num || (!known && !w) ? [] : friends, following: num || (!known && !w) ? [] : following, found, hide });
-  const row = (p: Person) => <CRow key={p.id} title={p.name} sub={'@' + p.handle.replace(/^@/, '')} onPress={onPick ? () => onPick(p) : undefined} right={right?.(p)} lead={<CAvatar name={p.name} h={p.hue ?? 180} size={40} uri={p.avatar} />} />;
+  const row = (p: Person) => <CRow key={p.id} title={p.name} sub={['@' + p.handle.replace(/^@/, ''), p.together ? (p.together === 1 ? $t(K + 'one_together', '1 friend together') : $t(K + 'n_together', '{n} friends together').replace('{n}', String(p.together))) : ''].filter(Boolean).join(', ')} onPress={onPick ? () => onPick(p) : undefined} right={right?.(p)} lead={<CAvatar name={p.name} h={p.hue ?? 180} size={40} uri={p.avatar} />} />;
   const hint = numbersOn ? $t(K + 'search_number', 'Name, @ID or phone number') : $t(K + 'search', 'Name or @ID');
   return (
     <View>
@@ -49,6 +50,11 @@ export function PeopleFinder({ navigation, onPick, right, known = true, hide, gl
         <CRow icon="phone" title={$t(K + 'contacts', 'Find people from my contacts')} onPress={() => navigation.navigate('FindByNumber', glow ? { module: 'glow' } : undefined)} />
         {findable === false ? <><CBtn small kind="ghost" title={$t(K + 'be_found', 'Let people who have my number find me')} disabled={busy} onPress={beFound} />
           <Text style={[ct.small, { marginTop: S.xs }]}>{$t(K + 'be_found_note', 'Nobody sees your number. You can turn this off at any time in Find people by number.')}</Text></> : null}
+      </CCard> : null}
+      {!q && askOn ? <CCard style={{ marginBottom: S.lg }}>
+        {codeOn ? <CRow icon="qr" title={$t(K + 'scan', 'Scan a code')} onPress={() => navigation.navigate('QrJoin')} /> : null}
+        {inviteOn ? <CRow icon="share" title={$t(K + 'invite', 'Invite someone new')} sub={$t(K + 'invite_note', 'Nothing is sent by itself')} onPress={() => navigation.navigate('InviteLink')} /> : null}
+        <CRow icon="shield" title={$t('app.screens.ProfileParts.find_me', 'Who can find me')} onPress={() => navigation.navigate('WhoFindsMe')} />
       </CCard> : null}
       {!q ? after : null}
       {num ? numbersOn ? <CBtn icon="search" title={$t(K + 'look_up', 'Look up this number')} disabled={busy} onPress={lookUp} /> : <Text style={ct.small}>{$t(K + 'numbers_off', 'Finding people by number is switched off. Use their name or @ID.')}</Text> : null}

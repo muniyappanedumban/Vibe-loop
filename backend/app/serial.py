@@ -255,9 +255,10 @@ def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
 
 def creator_json(u: M.User, followers: int, friends: set | None = None) -> dict:
     from .v2common import glow_photo, last_seen_for, mood_drop
-    return {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "city": u.city, "badge": u.badge, "bio": u.bio, "followers": followers,
+    from .profile_parts import public
+    return public(u, {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "city": u.city, "badge": u.badge, "bio": u.bio, "followers": followers,
             "avatar": glow_photo(u, friends), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "pronouns": u.pronouns or "", "cover": u.cover,
-            "tagline": (u.profile or {}).get("tagline") or "", "links": u.links or []}
+            "tagline": (u.profile or {}).get("tagline") or "", "links": u.links or []})
 
 def chat_json(db: Session, c: M.Chat, me: M.User, msgs: list | None = None) -> dict:
     st = (c.state or {}).get(me.id, {})

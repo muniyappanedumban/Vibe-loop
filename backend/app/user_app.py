@@ -263,6 +263,8 @@ SETTINGS += [
     _s("limits.supportReopenDays", "global", "Days a closed support ticket can be reopened", "int", 7, True, "R96: was REOPEN_DAYS", min=1, max=60),
     _s("limits.inviteFriends", "global", "Invite rewards: friends needed for the gift", "int", 3, True, "features.inviteRewards. A ring around the profile photo, never money.", min=1, max=50),
     _s("limits.inviteActiveDays", "global", "Invite rewards: days a friend must use LoopVib before they count", "int", 7, True, "Their account must be at least this many days old too.", min=3, max=60),
+    _s("limits.friendRequestsDay", "hush", "Friend requests a day per person", "int", 20, True, "features.findRequest: one request with a few words. It stops one person asking everybody.", min=1, max=200),
+    _s("limits.profileLinks", "global", "Links on a profile, most", "int", 3, True, "Links a person already has stay until they save them again.", min=0, max=3),
     _s("limits.inviteMonth", "global", "Invite rewards: most friends that count per person a month", "int", 10, True, "Against fake accounts.", min=1, max=100),
     _s("limits.waImportMb", "hush", "WhatsApp chat import: largest file (MB)", "int", 1024, True, "features.waImport. The file is read on the person's phone and never sent here.", min=5, max=1024),
     _s("limits.waImportMedia", "hush", "WhatsApp chat import: allow photos, videos and voice messages", "bool", True, True, "OFF = only the words."),

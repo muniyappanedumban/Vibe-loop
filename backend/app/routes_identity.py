@@ -356,10 +356,12 @@ def friends(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     out = db.execute(select(M.FriendRequest, M.User).join(M.User, M.User.id == M.FriendRequest.to_id).where(M.FriendRequest.from_id == u.id, _not_blocked(M.FriendRequest.to_id, u.id), M.FriendRequest.status == "pending").order_by(M.FriendRequest.at.desc())).all()
     from .leaving import gone_for, hidden_from
     from .routes_micro import flame_of
+    from .profile_parts import words_for
+    said = words_for(db, [r for r, _ in inc])
     return {"friends": [{**user_json(x), "close": f.close, "bestie": f.bestie, "since": f.since, "flame": flame_of(f)} for f, x in rows if not hidden_from(u, x)],      # leaving: hidden from friends too; back if they cancel
-            "incoming": [{"id": r.id, "from": user_json(x), "at": r.at} for r, x in inc if not gone_for(u, x)], "outgoing": [{"id": r.id, "to": user_json(x), "at": r.at} for r, x in out if not gone_for(u, x)]}
+            "incoming": [{"id": r.id, "from": user_json(x), "at": r.at, "text": said.get(r.id, "")} for r, x in inc if not gone_for(u, x)], "outgoing": [{"id": r.id, "to": user_json(x), "at": r.at} for r, x in out if not gone_for(u, x)]}
 
-class FriendReqIn(BaseModel): handle: str = Field(min_length=3, max_length=30)
+class FriendReqIn(BaseModel): handle: str = Field(min_length=3, max_length=30); text: str | None = Field(default=None, max_length=200)
 @router.post("/friends/request")
 def friend_request(b: FriendReqIn, u: M.User = Depends(write_limit("friend_request")), db: Session = Depends(get_db)):
     t = find_by_handle(db, b.handle)
@@ -371,7 +373,9 @@ def friend_request(b: FriendReqIn, u: M.User = Depends(write_limit("friend_reque
     if are_friends(db, u.id, t.id): raise HTTPException(409, "You're already friends")
     if db.scalar(select(M.FriendRequest).where(M.FriendRequest.status == "pending", or_(and_(M.FriendRequest.from_id == u.id, M.FriendRequest.to_id == t.id), and_(M.FriendRequest.from_id == t.id, M.FriendRequest.to_id == u.id)))):
         raise HTTPException(409, "A friend request is already pending")
-    r = M.FriendRequest(from_id=u.id, to_id=t.id); db.add(r); db.flush()
+    from .profile_parts import ask_words, keep_words
+    words = ask_words(db, u, b.text)
+    r = M.FriendRequest(from_id=u.id, to_id=t.id); db.add(r); db.flush(); keep_words(db, r, words)
     chat_notice(db, t.id, "friend", f"{u.name} sent you a friend request", u.handle, "Friends", {"requestId": r.id})
     db.commit(); return {"id": r.id, "to": user_json(t), "at": r.at}
 
@@ -391,6 +395,7 @@ def friend_decide(rid: str, action: str, u: M.User = Depends(current_user), db: 
     if not r or r.to_id != u.id: raise HTTPException(404, "Request not found")
     if r.status != "pending": raise HTTPException(409, "Request already handled")
     r.status = "accepted" if action == "accept" else "declined"
+    from .profile_parts import drop_words; drop_words(db, r)
     if action == "accept":
         if blocked_between(db, u.id, r.from_id): raise HTTPException(403, "Unblock first")
         from .leaving import gone_for
