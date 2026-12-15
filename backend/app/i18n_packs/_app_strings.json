@@ -11287,5 +11287,22 @@
   "app.screens.Chains.double_tap": "Double tap the video to react",
   "app.screens.Chains.in_step": "In step",
   "app.screens.Chains.catching_up": "Catching up",
-  "app.screens.Chains.host_steers": "The host plays and pauses the video"
+  "app.screens.Chains.host_steers": "The host plays and pauses the video",
+  "app.components.LimitedBlink.how_often": "How often each person can open it",
+  "app.components.LimitedBlink.no_limit": "No limit",
+  "app.components.LimitedBlink.once": "Once",
+  "app.components.LimitedBlink.times": "{n} times",
+  "app.components.LimitedBlink.how_long": "How long it stays open",
+  "app.components.LimitedBlink.secs": "{n} seconds",
+  "app.components.LimitedBlink.honest": "People can still take a screenshot.",
+  "app.components.LimitedBlink.closed": "This story opens only a few times",
+  "app.components.LimitedBlink.done": "You've seen this as often as its author allows",
+  "app.components.LimitedBlink.left_one": "You can open it once more. It stays for {s} seconds.",
+  "app.components.LimitedBlink.left": "You can open it {n} more times. It stays for {s} seconds.",
+  "app.components.LimitedBlink.open": "Open",
+  "app.chat.BizBar.ask_pay": "Ask for payment",
+  "app.components.RajiSide.wider": "Wider",
+  "app.components.RajiSide.narrower": "Narrower",
+  "app.components.RajiSide.full": "Full page",
+  "app.components.RajiSide.close": "Close"
 }

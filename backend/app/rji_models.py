@@ -245,7 +245,7 @@ def phone_model(u: M.User = Depends(current_user), db: Session = Depends(get_db)
     from .rji_ai import on_for, settings_of
     cfg = config(db)
     if not on_for(db, u) or not cfg["phoneOn"]: raise HTTPException(404, "Not available")
-    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "AI Chat is off in your RAJI settings")
+    if settings_of(db, u)["switches"].get("chat", True) is False: raise HTTPException(403, "RAJI chat is off in your RAJI settings")
     return {"name": cfg["phoneModelName"] or "RAJI on this phone", "url": cfg["phoneModelUrl"], "sizeMb": cfg["phoneModelMb"], "md5": cfg["phoneModelMd5"],
             "minRamGb": cfg["phoneMinRamGb"], "wifiOnly": cfg["phoneWifiOnly"], "system": SYSTEM, "maxTokens": min(int(cfg["maxTokens"]), 400),
             "note": "Free. Runs on this phone, works with no internet, and what you ask it never leaves the phone. It can chat; it cannot send, post or pay."}

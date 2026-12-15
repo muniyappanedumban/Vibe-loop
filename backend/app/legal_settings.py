@@ -99,6 +99,19 @@ def company(db: Session) -> dict:
     return out
 
 
+SUPPORT_EMAIL = "support@dendo.store"      # shown until Admin > Company & legal says another
+
+def support_email(db: Session) -> str: return (company(db)["supportEmail"] or "").strip() or SUPPORT_EMAIL
+
+def with_support(db: Session, v):
+    """A saved text (or a list of contacts) that names the built-in address, with the address of today."""
+    to = support_email(db)
+    if to == SUPPORT_EMAIL: return v
+    if isinstance(v, str): return v.replace(SUPPORT_EMAIL, to)
+    if isinstance(v, list): return [with_support(db, x) for x in v]
+    return {k: with_support(db, x) for k, x in v.items()} if isinstance(v, dict) else v
+
+
 def public_company(c: dict) -> dict:
     g = c["grievanceOfficer"]
     return {"registeredBusinessName": c["registeredBusinessName"], "brandName": c["brandName"],

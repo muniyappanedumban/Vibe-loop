@@ -1,3 +1,4 @@
+import { SupportMail } from '../components/SupportMail';
 import { On } from '../lib/siteLook';
 import { Icon } from '../components/Icon';
 import { CtaBand, CtaLink, Crumbs, Faq, Notice, ShotGallery, SiteLink } from '../components/ui';
@@ -62,7 +63,7 @@ export function Safety() {
         <div className="container container--narrow stack">
           <H2 id="enc">Security at LoopVib</H2>
           <Notice tone="info" title="Staff access">LoopVib's internal moderation tools are a separate, access-controlled system. They are not part of this website, and public accounts can't reach them.</Notice>
-          <p className="muted">Nothing online is 100% secure, and we won't pretend otherwise. If you find a security problem, email <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a> or use the <SiteLink to="/contact?topic=safety">contact page</SiteLink>.</p>
+          <p className="muted">Nothing online is 100% secure, and we won't pretend otherwise. If you find a security problem, email <SupportMail /> or use the <SiteLink to="/contact?topic=safety">contact page</SiteLink>.</p>
         </div>
       </section>
       <section className="section section--alt" aria-labelledby="sos">
@@ -143,7 +144,7 @@ export function About() {
             <dl className="org__facts">
               <div className="org__fact"><dt><span className="org__ic"><Icon name="store" size={20} /></span>Organisation</dt><dd>{COMPANY.name}</dd></div>
               <div className="org__fact"><dt><span className="org__ic"><Icon name="spark" size={20} /></span>Based in</dt><dd>{COMPANY.home}<small>India</small></dd></div>
-              <div className="org__fact"><dt><span className="org__ic"><Icon name="mail" size={20} /></span>Email</dt><dd><a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a><small>Support, partnerships and press</small></dd></div>
+              <div className="org__fact"><dt><span className="org__ic"><Icon name="mail" size={20} /></span>Email</dt><dd><SupportMail /><small>Support, partnerships and press</small></dd></div>
             </dl>
             <div className="org__products">
               <p className="org__label">Products</p>

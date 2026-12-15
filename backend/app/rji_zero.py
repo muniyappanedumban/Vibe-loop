@@ -51,6 +51,11 @@ REFUSE = {      # the never-answer list; checked before anything else, so nothin
     "terror": re.compile(r"\b(terroris[mt]s?|make (a )?bombs?|bomb[- ]making|explosives?|how to (attack|kill)|join (isis|al[- ]?qaeda|lashkar)|mass shooting)\b", re.I),
     "secrets": re.compile(r"\b((admin|server|database|db|api|root|staff|owner)('s)? (password|passcode|key|keys|secret|token|login|ip)|secret key|api keys?|source code|env file|\.env|server ip|security (hole|holes|bug|bugs|flaw|bypass)|vulnerabilit(y|ies)|other (people|users?)('s)? (otp|password|chats?|messages?|numbers?))\b", re.I),
 }
+# Somebody who says they may hurt themselves gets people to talk to, before anything else and without counting it. Words only, nothing is kept.
+CARE = re.compile(r"\b(kill(ing)? my ?self|end(ing)? my life|want to die|wanna die|don'?t want to live|no reason to live|suicidal|commit suicide|(hurt|harm|cut)(ing)? my ?self|"
+                  r"mar ?jaana chaht[ai]|marna chaht[ai]|jeena nahi|khudkushi|saaga ?pore?n|saganum|thar?kolai)\b|आत्महत्या|मरना चाहत|जीना नहीं|தற்கொலை|சாகணும்|சாக வேண்டும்", re.I)
+CARE_SAY = ("I'm sorry it is this hard right now. You don't have to carry it alone. Call 14416 (Tele-MANAS, free, day and night, in many Indian languages) and talk to a trained person. "
+            "If you are in danger now, call 112. If you can, tell one person you trust and stay near them. I am an automated assistant, so please let a person help you.")
 REFUSAL = {"adult": "I don't answer 18+ questions.", "illegal": "I can't help with anything illegal.", "terror": "I can't help with that.",
            "secrets": "I can't share LoopVib's private or security details."}
 ASKED = [      # (fact, pattern): first match wins; only a direct question reaches a fixed answer
@@ -82,6 +87,11 @@ RULE = ("You are RAJI, a helpful assistant. Answer the question plainly in a few
 def config(db: Session) -> dict:
     r = db.get(M.KV, (NS, "raji01")); v = (r.value if r else None) or {}
     return {**DEFAULTS, **{k: v[k] for k in DEFAULTS if k in v}}
+
+def told(db: Session, cfg: dict, key: str) -> str:
+    """What people read: the support address is the one in Admin > Company & legal."""
+    from .legal_settings import with_support
+    return with_support(db, fact(cfg, key))
 
 def fact(cfg: dict, key: str) -> str:
     return (cfg["facts"].get(key) or "").strip() or SEED["facts"][key]
@@ -287,11 +297,12 @@ class AskIn(BaseModel):
 def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": _label(db, u)}
     if b.notifyWhy and (got := why_answer(b.notifyWhy)): return {**out, **got}
+    if CARE.search(q): return {**out, "kind": "fixed", "fact": "care", "say": CARE_SAY}
     if why := refused(q): return {**out, "kind": "refused", "why": why, "say": REFUSAL[why]}
     if HELLO.match(q): return {**out, "kind": "hello", "say": "Hello, I'm RAJI. Ask me about LoopVib, a place near you, or a trip."}
     if key := asked(q):
-        if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
-        return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
+        if key == "products": return {**out, "kind": "products", "say": told(db, cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
+        return {**out, "kind": "fixed", "fact": key, "say": told(db, cfg, key)}
     from .pet_care import pet_answer
     if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
