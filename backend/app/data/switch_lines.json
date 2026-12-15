@@ -3026,5 +3026,13 @@
   "travelPets": {
     "name": "Pet places",
     "line": "Animal doctors, pet shops, grooming and dog parks on the map. Shows only what the map data has."
+  },
+  "travelRetiring": {
+    "name": "Railway retiring rooms",
+    "line": "Where a station has retiring rooms, as your staff wrote it with a source and a date. No booking, prices or free rooms."
+  },
+  "elderMode": {
+    "name": "Elder Mode",
+    "line": "Four big buttons: Call, Messages, Photos and Help. People switch it on for themselves in Settings. You can offer it to people over 60."
   }
 }

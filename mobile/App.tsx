@@ -92,6 +92,7 @@ import { FocusModes, Tasks, Notes, Calendar, Timers } from './src/screens/Person
 import { PrivateUnlock, PrivateChatSettings } from './src/screens/PrivateChats';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
 import { sideGate } from './src/components/SideGate';
+import { ElderMode, withElder } from './src/chat/ElderMode';
 import { landOn } from './src/lib/sides';
 import { pageFor } from './src/lib/pushOpen';
 import { ADDON_SCREENS } from './src/screens/extras/index';
@@ -223,7 +224,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   // Creator Studio & classic screens — restored; each can be switched off in Admin → Screen Switches.
   CreatorHub, OneTap, Passport, WorthIt, WorthItCompare, WorthItEdit, Loops: LoopsScreen, NewLoop, LoopDetail, FanReact, Archive, CreateHub, Copilot, Editor, Audio, Library, Memory, ReleaseGate, Earnings, Payout, Features, Learn, IconKit: IconKitScreen, Live, Vault,
   Call: needs('calls', CallScreen), GroupCall: needs('groupCalls', GroupCall), CallLog: needs('calls', CallLog), LiveCamera: needs('liveCamera', LiveCamera), SnapView: needs('snaps', SnapView), FollowRequests: needs('followRequests', bySide(FollowRequests)),
-  HushCatchUp: needs('hushCatchUp', HushCatchUp), ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView: needs('statuses', StatusView), MoodSettings: needs('statuses', MoodSettings), CreateTown: needs('towns', CreateTown), TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion: bySide(LanguageRegion), BubbleMojiGallery: needs('bubbleMojiGallery', BubbleMojiGallery), Accounts: bySide(Accounts), Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, YourActivity: needs('yourActivity', YourActivity), SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
+  HushCatchUp: needs('hushCatchUp', HushCatchUp), ChatRoom, ChatMedia, NewChat, ShareToChat, ChatSearch, Starred, ChatDecisions, DataUse, MyCode, StatusCompose, StatusView: needs('statuses', StatusView), MoodSettings: needs('statuses', MoodSettings), CreateTown: needs('towns', CreateTown), TownRoom, Channels, Channel, ChangeHandle, ChatSecurity, LanguageRegion: bySide(LanguageRegion), BubbleMojiGallery: needs('bubbleMojiGallery', BubbleMojiGallery), Accounts: bySide(Accounts), Stash, BackstagePass, Props, CashFlow, Payments, PaymentResult, Outbox: OutboxScreen, EditProfile, Comments, LoveTrail, YourActivity: needs('yourActivity', YourActivity), ElderMode: needs('elderMode', ElderMode), SaveStack, MoodDrop, ContentHub, PageView, Blog, SpeakUp, CreatorProfile, ChangeEmail, ProductView, VibeSafe,
 };
 /** both.launch_logo: the app logo pops in over the first frame, then fades away (skipped when motion is off). */
 function LaunchLogo() {
@@ -272,7 +273,8 @@ function BottomPromo() {
   if (at !== 'Home' && at !== 'Explore') return null;
   return <View pointerEvents="box-none" style={{ position: 'absolute', left: 14, right: bubble ? 84 : 14, bottom: Math.max(ins.bottom, 14) + 78 }}><PromoSlot placement="bottombar" /></View>;
 }
-function SocialTabs() {
+const SocialTabs = withElder(SocialTabsOpen);   // Elder Mode (OFF): four big buttons instead, the person's own choice
+function SocialTabsOpen() {
   const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg);
   const own = useOwn();   // LoopVib names and places (OFF): Home, Watch, Me and Make
@@ -294,7 +296,7 @@ function SocialTabs() {
     </View>
   );
 }
-const ChatTabs = () => <HushLock><ChatTabsOpen /></HushLock>;   // the person's Lock Hush setting
+const ChatTabs = withElder(() => <HushLock><ChatTabsOpen /></HushLock>);   // the person's Lock Hush setting
 function ChatTabsOpen() {
   const moTab = useMotion('both.tab_change');
   const cfg = useConfig(s => s.cfg); const listedChat = navItems(cfg, 'chat').filter(i => CHAT_TABS[i.key]);

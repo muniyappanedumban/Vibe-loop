@@ -30,6 +30,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
     "mood_keep": (["{u}"], some("on", "at")),      # whether they keep their old Moods (the Moods themselves are in statuses)
+    "elder": (["{u}"], some("on", "big", "aloud", "people")),      # Elder Mode: their choices and their four people
     "callsum": (["~people"], some("title", "at", "secs", "points")),      # the summaries of calls they said yes to
     "onetapreq": (["{u}:*"], lambda v: {**some("kind", "state", "at", "updatedAt", "price")(v), "asked": json.loads(decrypt(v.get("text") or "") or "{}")}), "onetapshop": (["{u}"], some("kinds", "town")),      # One Tap: what they asked shops for (a shop's words are the shop's), what their own shop takes
     "ownfont": (["{u}"], lambda v: {"fonts": [some("name", "at")(x) for x in v]}), "magicedit_day": (["{u}"], some("day", "n", "month", "extra")),   # Magic Edit (13 Dec): fonts they added, edits they made

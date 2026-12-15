@@ -34,6 +34,7 @@ export const SETTINGS_INDEX: Entry[] = ([
   { id: 'travel', t: 'Places and travel', d: 'Place details, street view, 360°', route: 'TravelSettings', words: 'travel places map trip 360 street' },
   { id: 'datause', t: 'What uses your data', d: 'Optional features, device vs server', route: 'DataUse', words: 'data map privacy features' },
   { id: 'pdash', t: 'Privacy dashboard', d: 'What we hold about you, devices', route: 'PrivacyDashboard' },
+  { id: 'elder', t: 'Elder Mode', d: 'Four big buttons, extra large words, messages read aloud', route: 'ElderMode', words: 'elder senior old parents big large easy simple buttons grandmother grandfather' },
   { id: 'well', t: 'Wellbeing', d: 'Daily limit, break reminders, bedtime', route: 'Wellbeing', words: 'screen time sleep' },
   { id: 'feed', t: 'Stream preferences', d: 'Interests, hidden posts, search history', route: 'FeedPrefs', words: 'not interested topics' },
   { id: 'algo', t: 'Your algorithm', d: 'Topics to see more or less of', route: 'MyAlgorithm', words: 'recommendations tune topics videos flicks' },

@@ -12,7 +12,7 @@ export const SIMPLE_GROUPS: SimpleGroup[] = [
   { key: 'security', label: 'Security', icon: 'shield', ids: ['twofactor', 'devices', 'activity', 'seccenter', 'hsec'] },
   { key: 'notify', label: 'Notifications', icon: 'bell', ids: ['notifs', 'hnotif', 'hn-quiet'] },
   { key: 'chats', label: 'Chats and calls', icon: 'chat', ids: ['hchats', 'hcalls', 'sound', 'player', 'hstorage', 'harchive'] },
-  { key: 'display', label: 'Language and feed', icon: 'globe', ids: ['region', 'feed', 'well'] },
+  { key: 'display', label: 'Language and feed', icon: 'globe', ids: ['region', 'elder', 'feed', 'well'] },
   { key: 'payments', label: 'Payments and ads', icon: 'wallet', ids: ['money', 'ads'] },
   { key: 'help', label: 'Help and about', icon: 'book', ids: ['datause', 'habout'] },
 ];
@@ -23,7 +23,7 @@ export const PLAIN: Record<string, string> = {
   twofactor: 'Two-step sign-in', devices: 'Devices', activity: 'Account activity', seccenter: 'Security check', hsec: 'Chat lock',
   notifs: 'Notifications', hnotif: 'Chat notifications', 'hn-quiet': 'Quiet hours',
   hchats: 'Chats', hcalls: 'Calls', sound: 'Sound and picture', player: 'Player', hstorage: 'Storage', harchive: 'Archived chats',
-  region: 'Language and state', feed: 'What I see in my feed', well: 'Time limits and breaks',
+  region: 'Language and state', elder: 'Elder Mode', feed: 'What I see in my feed', well: 'Time limits and breaks',
   money: 'Payouts', ads: 'Ad preferences', datause: 'What uses my data', habout: 'About',
 };
 export type SimpleRow = { e: SettingEntry; title: string };

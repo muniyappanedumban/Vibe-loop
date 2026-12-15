@@ -17,8 +17,9 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["travel"]); KEY, NS, DAY = "travelLocal", "tripLocal", 86_400_000
 READ = perm("config"); WRITE = perm("config")      # as travel.py; named here so the static guard check sees them
-GROUPS = {"see": "See", "food": "Eat and buy", "ride": "Get around", "rule": "Rules and permits", "book": "Book", "safe": "Stay safe", "pack": "Wear and carry"}
-Group = Literal["see", "food", "ride", "rule", "book", "safe", "pack"]
+GROUPS = {"see": "See", "food": "Eat and buy", "ride": "Get around", "rule": "Rules and permits", "book": "Book", "safe": "Stay safe", "pack": "Wear and carry", "rail": "Railway retiring rooms"}
+Group = Literal["see", "food", "ride", "rule", "book", "safe", "pack", "rail"]
+RAIL, RAIL_NOTE = "travelRetiring", "Please confirm with the station before you go."      # its own switch: where the rooms are, never a price, a time or a free room
 FRESH = 90            # days a price, a timing or a gate hour may be shown after staff checked it
 MOST = 200            # lines in one area
 STARTER = pathlib.Path(__file__).parent / "data" / "trip_local_starter.json"
@@ -37,6 +38,7 @@ class FactIn(BaseModel):
         if self.gate and not self.opens: raise ValueError("A gate needs its opening and closing time")
         if self.high is not None and (self.low is None or self.high < self.low): raise ValueError("The higher price must not be under the lower one")
         if (self.lat is None) != (self.lng is None): raise ValueError("Give both map numbers or none")
+        if self.group == "rail" and (self.low is not None or self.opens or not self.town.strip()): raise ValueError("Retiring rooms: name the station as the town, and give no price or times")
         if any(m < 1 or m > 12 for m in self.months): raise ValueError("Months are 1 to 12")
         self.months = sorted(set(self.months)); return self
 
@@ -61,6 +63,7 @@ def shown(f: dict, now: int) -> dict:
     """One line for people. An old price or timing is taken out and said so, never shown as if it still held."""
     o = {k: f.get(k) for k in ("id", "group", "title", "text", "town", "low", "high", "unit", "opens", "closes", "gate", "months", "url", "source", "lat", "lng", "checked")}
     if stale(f, now): o.update(low=None, high=None, opens=None, closes=None, gate=False, old=True)
+    if f.get("group") == "rail": o["note"] = RAIL_NOTE
     return o
 
 def nearest(db: Session, lat: float, lng: float) -> tuple[str, str] | None:
@@ -69,12 +72,12 @@ def nearest(db: Session, lat: float, lng: float) -> tuple[str, str] | None:
     r = db.execute(select(GeoPin.state_code, GeoPin.district_id).where(GeoPin.lat.between(lat - 0.5, lat + 0.5), GeoPin.lng.between(lng - 0.5, lng + 0.5), GeoPin.demo.is_(False)).order_by(dy * dy + dx * dx).limit(1)).first()
     return (r[0], r[1] or "") if r else None
 
-def facts(db: Session, state: str, district: str = "", group: str = "", month: int | None = None) -> list[dict]:
+def facts(db: Session, state: str, district: str = "", group: str = "", month: int | None = None, rail: bool = False) -> list[dict]:
     """The lines people may see for a district and its state. Also what RAJI answers from, so it can say no more than this."""
     now = M.now_ms(); keys = [k for k in (district[:80], state.upper()) if k]; out = []
     for k in keys:
         for f in _rows(db, k):
-            if f.get("live") and (not group or f["group"] == group) and (not month or not f.get("months") or month in f["months"]): out.append({**shown(f, now), "wide": k == state.upper()})
+            if f.get("live") and (rail or f["group"] != "rail") and (not group or f["group"] == group) and (not month or not f.get("months") or month in f["months"]): out.append({**shown(f, now), "wide": k == state.upper()})
     return out
 
 
@@ -90,7 +93,7 @@ def local(state: str = Query("", max_length=4), district: str = Query("", max_le
     if not state and not district:
         have = {k: n for k, v in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == NS)).all() if (n := sum(1 for f in (v or {}).get("items") or [] if f.get("live")))}
         return {"states": [{"code": s.code, "name": s.name, "lines": sum(n for k, n in have.items() if k == s.code or k.startswith(s.code + ":"))} for s in db.scalars(select(GeoState).order_by(GeoState.name))]}
-    key, name = _area(db, state, district); st = key.split(":")[0] if district else key; s = db.get(GeoState, st); items = facts(db, st, key if district else "")
+    key, name = _area(db, state, district); st = key.split(":")[0] if district else key; s = db.get(GeoState, st); items = facts(db, st, key if district else "", rail=T.may(db, u, RAIL, side))
     ds = db.execute(select(GeoDistrict.id, GeoDistrict.name).where(GeoDistrict.state_code == st, GeoDistrict.demo.is_(False)).order_by(GeoDistrict.name)).all()
     return {"state": {"code": st, "name": s.name if s else st}, "district": {"id": district, "name": name} if district else None, "districts": [{"id": i, "name": n} for i, n in ds],
             "groups": [{"key": k, "name": n} for k, n in GROUPS.items() if any(f["group"] == k for f in items)], "items": items, "freshDays": FRESH}

@@ -15,7 +15,7 @@ const GLOW = `Highlights Sparks NewPost PostDetail Scheduled EditPost Drafts Bli
   Asks Trails TrailView TrailNew Cheers First100 ColorDay Fame SeriesView VibeSphere DropTools DropLabels DuetSettings HeldComments DuoFeed LockPost CreatorPlanner CreatorGrowth AudienceGrowth ReachWindows
   LoopPulse OpenLoops CreatorLearn CreatorMemory Competitions CompetitionView BrandPage DualCamera
   LoopTools CreatorTeam Constellation VibeTrace VibeCapsules VibeFlow VibeStage VibeMarket ForgeTeam RetentionView AskOrShare FollowRequests ScriptTogether`.split(/\s+/);
-const HUSH = `ChatRoom ChatMedia NewChat ShareToChat ChatSearch Starred ChatDecisions StatusCompose StatusView MoodSettings CreateTown TownRoom Channels Channel BubbleMojiGallery
+const HUSH = `ElderMode ChatRoom ChatMedia NewChat ShareToChat ChatSearch Starred ChatDecisions StatusCompose StatusView MoodSettings CreateTown TownRoom Channels Channel BubbleMojiGallery
   HushCatchUp HushFriendsPage HushVibesPage HushExtras HushTab GroupInvites GroupInfo GroupThread JoinCode QrJoin Call GroupCall CallLog CallSummary CallLinks CallLinkOpen SnapView HushBusiness BizInbox BizInboxChat BizChatTools BizBroadcasts BizShop BizCatalogue BizOrders BizBook CallPlanNew HoodEvents RegionalHoods PublicGroups ChatTasks ChatApprovals ChatGamesList ChatGameRoom
   HushProfile HushNotifications HushChats HushOldImport HushOldChat HushArchive HushCalls HushVault PrivateUnlock PrivateChatSettings Pacts VibeCircle VibeBridge SendToDevices`.split(/\s+/);
 const SIDE: Record<string, Side> = { ...Object.fromEntries(GLOW.map(r => [r, 'social'])), ...Object.fromEntries(HUSH.map(r => [r, 'chat'])) };

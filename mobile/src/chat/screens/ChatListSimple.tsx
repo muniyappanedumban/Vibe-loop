@@ -32,11 +32,12 @@ import { behindLock } from '../starRules';
 import { chat, Conv, Msg, useChat } from '../useChat';
 import { useShown, useVault } from '../vault';
 import { ConvRow, SignInNeeded } from './Chats';
+import { ElderOffer } from '../ElderMode';
 
 const K = 'app.chat.screens.ChatListSimple.';
 const PAGE = 30;
 
-export default function ChatListSimple({ navigation, side = 'hush' }: { navigation: any; side?: Side }) {
+export default function ChatListSimple({ navigation, side = 'hush', pushed }: { navigation: any; side?: Side; /** opened as its own page (Elder Mode): a back button, not the side switch */ pushed?: boolean }) {
   const st = useChat(); const shown = useShown(); const marked = useChatPrefs(s => s.unread); const lists = useChatLists(s => s.lists);
   const glowOn = useConfig(s => (s.cfg.features as any)?.glowMessages === true); const vaultOn = useFeature('hiddenVault'); const lockOn = useFeature('chatLock');
   const sky = useSkyline('hush'); const { toast, show } = useCToast();
@@ -89,9 +90,9 @@ export default function ChatListSimple({ navigation, side = 'hush' }: { navigati
     <View style={{ flex: 1 }}>
       <CScreen onNearEnd={() => setDrawn(n => (n < rows.length ? n + PAGE : n))} onRefresh={() => Promise.all([chat.loadAll(), chat.refreshConvs()])}>
         {back ? <CHeader title={title} onBack={back} />
-          : side === 'glow' ? <CHeader title={title} right={tools} />
+          : side === 'glow' || pushed ? <CHeader title={pushed ? $t(K + 'messages', 'Messages') : title} right={tools} />
           : <CTop title={title} sub={wrote ? (wrote === 1 ? $t('app.components.OwnLook.one_wrote', '1 person wrote') : $t('app.components.OwnLook.n_wrote', '{n} people wrote').replace('{n}', String(wrote))) : undefined} right={tools} onTitleLongPress={vaultOn ? () => navigation.navigate('HushVault') : undefined} />}
-        {side === 'hush' && !back ? <BackupNudge navigation={navigation} /> : null}
+        {side === 'hush' && !back ? <><ElderOffer navigation={navigation} /><BackupNudge navigation={navigation} /></> : null}
         {view !== 'requests' ? <CInput value={q} onChangeText={setQ} placeholder={$t(K + 'search', 'Search')} accessibilityLabel={$t(K + 'search_label', 'Search people and messages')} style={sky ? { borderRadius: sky.radius.pill } : undefined} /> : null}
         {!back && !q ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: S.md }}>
           {([['all', $t(K + 'all', 'All')], ['unread', $t(K + 'unread', 'Unread')], ['groups', $t(K + 'groups', 'Groups')]] as const).map(([k, l]) => <CChip key={k} label={l} active={f === k} onPress={() => setF(k)} />)}

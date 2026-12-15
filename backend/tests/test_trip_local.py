@@ -23,7 +23,7 @@ def india():
         db.query(M.KV).filter(M.KV.ns == L.NS).delete(); db.query(GeoPin).filter(GeoPin.pin == "643001").delete(); db.query(GeoDistrict).filter(GeoDistrict.id == "TN:nil").delete(); db.commit()
 
 def test_off(client, riya, admin, india):
-    assert all(BASE["features"][k] is False for k in ("travelLocal", "travelRoadNotes", "travelSheet"))
+    assert all(BASE["features"][k] is False for k in ("travelLocal", "travelRoadNotes", "travelSheet", "travelRetiring"))
     assert client.get("/travel/local", headers=riya).status_code == 403 and client.get("/travel/road?lat=11&lng=76", headers=riya).status_code == 403 and client.put("/admin/travel/local", headers=riya, json={"state": "TN", "fact": F}).status_code in (401, 403)
 
 def test_drafts_source_and_age(client, riya, admin, on, india):
@@ -63,3 +63,12 @@ def test_trip_sheet(client, riya, arjun, admin, on, india):
     t = client.post("/travel/trips", headers=riya, json={"title": "ऊटी trip", "days": 2, "starts": "2026-12-25"}); assert t.status_code in (200, 201), t.text; tid = t.json()["id"]
     r = client.get(f"/travel/trips/{tid}/sheet.pdf", headers=riya); assert r.status_code == 200 and r.content[:4] == b"%PDF" and "no-store" in r.headers["cache-control"]
     assert client.get(f"/travel/trips/{tid}/sheet.pdf", headers=arjun).status_code == 404
+
+
+def test_retiring_rooms_are_a_place_and_nothing_more(client, riya, admin, on, india, monkeypatch):
+    R = {"group": "rail", "title": "Retiring rooms", "text": "First floor, platform 1.", "town": "Udagamandalam", "url": "https://indianrailways.gov.in/", "source": "Indian Railways"}
+    put = lambda **x: client.put("/admin/travel/local", headers=admin, json={"district": "TN:nil", "live": True, "fact": {**R, **x}})
+    assert put(low=500).status_code == put(opens="06:00", closes="21:00").status_code == put(town="").status_code == 422 and put().status_code == 200
+    get = lambda: [f for f in client.get("/travel/local?district=TN:nil", headers=riya).json()["items"] if f["group"] == "rail"]
+    f = get()[0]; assert f["note"].startswith("Please confirm with the station") and f["source"] == "Indian Railways" and f["checked"] and f["low"] is None
+    monkeypatch.setitem(BASE["features"], "travelRetiring", False); assert get() == []
