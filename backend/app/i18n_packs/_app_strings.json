@@ -1,4 +1,7 @@
 {
+  "app.chat.CallSummary.title": "Call summaries",
+  "app.chat.screens.HushSettings.call_summary": "Share call summaries",
+  "app.chat.screens.HushSettings.call_summary_sub": "Off: nobody makes files or links from summaries of your calls",
   "app.chat.MsgExtras.no_actions": "No action items found.",
   "app.chat.MsgExtras.by_model": "Automatic list by RAJI. Check it against the note.",
   "app.chat.MsgExtras.by_words": "Picked by keywords. Check it against the note.",
