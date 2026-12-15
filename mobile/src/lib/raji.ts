@@ -54,3 +54,10 @@ export const placeLine = (p: RajiPlace) => [p.what, p.where, kmText(p.km), p.ope
 export const mapReach = (places: RajiPlace[]) => Math.max(0.3, ...places.map(p => (p.km ?? 0) * 1.15));
 /** An address somebody wrote: the phone's own map app looks it up. No map company is named. */
 export const addressLink = (os: string, address: string): string => (os === 'ios' ? 'http://maps.apple.com/?q=' : 'geo:0,0?q=') + encodeURIComponent(address);
+
+/** What a RAJI plan gives, in plain words. The server sends a number, "basic", "advanced" or "off" for each part. */
+export function planLine(f: Record<string, unknown>): string {
+  const count = (v: unknown, one: string, many: string) => typeof v === 'number' && v > 0 ? `${v.toLocaleString('en-IN')} ${v === 1 ? one : many}` : '';
+  return [count(f.chat, 'question a day', 'questions a day'), count(f.memory, 'thing remembered', 'things remembered'), count(f.automations, 'rule', 'rules'),
+    f.voice === 'advanced' ? 'full voice' : f.voice === 'basic' ? 'simple voice' : ''].filter(Boolean).join(' · ');
+}

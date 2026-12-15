@@ -3,7 +3,7 @@
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
 import { doAsk } from '../lib/playingNow';
 import { hushShown } from '../lib/sides';
-import { ruleLine, askable } from '../lib/raji';
+import { ruleLine, askable, planLine } from '../lib/raji';
 import { useSimple } from '../lib/simple';
 import { sectionOn } from '../lib/sectionSwitches';
 import { RjiOutreachEntry } from './RjiOutreach';
@@ -212,7 +212,7 @@ export function RjiPlans({ navigation }: any) {
       {p.tiers.map(t => { const mine = t.tier === p.mine.tier; return <Card key={t.tier} style={mine ? { borderColor: k.accent, borderWidth: 1 } : undefined}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={[T.h3, { color: k.ink }]}>{t.name} {mine && !p.needsPlan ? <Text style={{ color: k.accent, fontSize: 12 }}>· current</Text> : null}</Text><Text style={[T.small, { color: k.soft }]}>{t.blurb}</Text></View>
           <Text style={[T.h3, { color: k.ink }]}>{t.month ? rupees(t.month) : t.tier === 'free' ? '₹0' : 'Contact'}</Text></View>
-        <Text style={[T.small, { color: k.soft, marginTop: 6 }]}>{`Chat ${t.features.chat} a day · memory ${t.features.memory} · automations ${t.features.automations} · voice ${t.features.voice}`}</Text>
+        <Text style={[T.small, { color: k.soft, marginTop: 6 }]}>{planLine(t.features)}</Text>
         {t.month && (!mine || p.needsPlan) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{t.trialDays ? <Btn title={`${t.trialDays}-day trial`} kind="ghost" small onPress={() => trial(t.tier)} disabled={busy} /> : null}
           <Btn title={`${rupees(t.month)} / month`} small onPress={() => buy(t.tier, 'month')} disabled={busy} />{t.year ? <Btn title={`${rupees(t.year)} / year`} kind="ghost" small onPress={() => buy(t.tier, 'year')} disabled={busy} /> : null}</View> : null}
       </Card>; })}

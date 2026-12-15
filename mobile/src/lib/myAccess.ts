@@ -6,7 +6,7 @@ export type AccessItem = { feature: string; allowed: boolean; layer: 1 | 2 | 3 |
 export type WalletEntry = { id: string; kind: 'credit' | 'debit' | 'expire' | 'correction'; amount: number; reason: string; at: number; expiresAt?: number | null; category?: string | null };
 export type Wallet = { balance: number; available: number; expired: number; notCash: string; history: WalletEntry[]; eligible: string[] };
 
-const LABELS: Record<string, string> = { studio_video: 'Video editing', studio_audio: 'Audio editing', hd_download: 'HD download', watermark_removal: 'Remove watermark',
+const LABELS: Record<string, string> = { studio_video: 'Video editing', studio_audio: 'Audio editing', hd_download: 'HD download', uhd_download: '4K download', hd_export: 'HD export', uhd_export: '4K export', ad_free_glow: 'No ads in Glow', ad_free_hush: 'No ads in Hush', watermark_removal: 'Remove watermark',
   exclusive: 'Exclusive content', creator_tools: 'Creator tools', badges: 'Badges', campaigns: 'Campaigns', games: 'Games', subscription: 'Subscription' };
 export const labelOf = (f: string) => LABELS[f] ?? f.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });

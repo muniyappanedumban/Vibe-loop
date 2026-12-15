@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { askable, noteUnder, leftToday, storeLinks, kmText, RAJI_MAX, placeLine, mapReach } from '../src/lib/raji';
+import { askable, noteUnder, leftToday, storeLinks, kmText, RAJI_MAX, placeLine, mapReach, planLine } from '../src/lib/raji';
 
 const A = (o: any) => ({ label: 'RAJI 1.0', kind: 'answer', say: 'x', ...o });
 test('only a model answer carries the "can be wrong" line; help answers name Help; fixed lines carry the label only', () => {
@@ -72,4 +72,9 @@ test('people never read about AI models: plans and prices only (owner, 15 Dec)',
   const { readFileSync, readdirSync } = await import('node:fs'); const dir = new URL('../src/screens/', import.meta.url);
   for (const f of readdirSync(dir).filter(f => /^(Rji|Raji).*\.tsx$/.test(f))) for (const line of readFileSync(new URL(f, dir), 'utf8').split('\n'))
     assert.ok(!/(basic|advanced|AI|language|server|own|the|a|no) model\b/i.test(line.replace(/\/\/.*|\/\*.*?\*\//g, '')), `${f}: ${line.trim().slice(0, 120)}`);
+});
+
+test('a RAJI plan is told in plain words, with Indian number groups', () => {
+  assert.equal(planLine({ chat: 10000, memory: 500000, automations: 1, voice: 'basic' }), '10,000 questions a day · 5,00,000 things remembered · 1 rule · simple voice');
+  assert.equal(planLine({ chat: 'off', memory: 50, automations: 3, voice: 'off' }), '50 things remembered · 3 rules');
 });
