@@ -1460,6 +1460,7 @@ from . import routes_blink_stickers; app.include_router(routes_blink_stickers.ro
 from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (LoopVib Earn)
 from . import maker; app.include_router(maker.router)  # Design maker + Story maker (owner 13 Dec), OFF
 from . import design_library; app.include_router(design_library.router)  # ready-made designs for the Design maker (features.designLibrary, OFF)
+from . import city3d; app.include_router(city3d.router)  # VibeMap in 3D and map videos (features.travelCity3d, travelMapVideo, OFF)
 from . import maker_video; app.include_router(maker_video.router)  # Story slides as a 60-second video (features.storyVideo, OFF)
 from . import biz_stamps; app.include_router(biz_stamps.router)  # Stamp card for a shop's customers (features.bizStampCard, OFF)
 from . import family_shield, biz_winback, biz_visits  # Family Scam Shield, Win back, QR to shop visits (features.familyShield, bizWinBack, bizQrVisits, all OFF)

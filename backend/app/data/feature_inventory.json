@@ -13,6 +13,20 @@
     "place": "A chat",
     "status": "development"
   },
+  "travelCity3d": {
+    "name": "Cities in 3D on VibeMap",
+    "purpose": "The map drawn as a model city on the phone, from our own cut of the open map. Only cities the admin ticks; old phones keep the flat map",
+    "category": "future",
+    "place": "VibeMap",
+    "status": "development"
+  },
+  "travelMapVideo": {
+    "name": "Map videos",
+    "purpose": "A short flight over a 3D place with the person's own words, in Story maker. Marked computer-made, with the map credit",
+    "category": "future",
+    "place": "Story maker",
+    "status": "development"
+  },
   "liveLocation": {
     "name": "Live location in a chat",
     "purpose": "A person shares where they are with one chat, for a time they pick. It ends by itself, and they can stop it at any moment. Adults only",

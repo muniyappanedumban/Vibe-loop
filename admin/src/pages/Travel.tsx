@@ -1,6 +1,7 @@
 /* Places and travel (R154). One click per switch: everyone, Glow, Hush. The same switches as the feature registry and the config layers
    (state, city, plan, language, share of people), so nothing is kept twice. GET /admin/travel · PUT /admin/travel/switch, /account ·
    POST /admin/travel/places, /starter · DELETE /admin/travel/places */
+import { City3dCard } from './City3d';
 import { useState } from 'react';
 import { sure as areYouSure } from '../Ask';
 import { KIT } from '../App';
@@ -52,6 +53,7 @@ export function TravelPage() {
           <input type="number" min={lim?.[0]} max={lim?.[1]} value={off[k] ?? r.data!.offline![k]} disabled={busy} onChange={e => setOff({ ...off, [k]: Number(e.target.value) })} /></label>; })}</div>
         <button className="btn" disabled={busy || !Object.keys(off).length} onClick={() => run(async () => { await api('/admin/travel/offline', { method: 'PUT', body: { ...r.data!.offline!, ...off } }); setOff({}); }, 'Saved city map limits kept')}>Save limits</button>
       </Card> : null}
+      <City3dCard />
       <TravelRoute />
       <TravelLocal />
       <StateNumbers run={run} busy={busy} />
