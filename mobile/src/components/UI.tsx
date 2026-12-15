@@ -308,11 +308,14 @@ export function ToggleRow({ value, onChange, label }: { value: boolean; onChange
 export function Field(p: TextInputProps & { label?: string; labelPlain?: boolean; labelStyle?: TextStyle }) {      // labelPlain/labelStyle: a screen's own label (R190 Skyline); none = today
   const sky = useSkyline('glow'); const [focus, setFocus] = React.useState(false);
   // R190 full rebuild: a sentence-case label above a soft filled box; the border takes the accent while typing.
+  // 13 Dec conform: a long example sentence wraps onto a second line instead of being cut (Enter still sends; not for passwords)
+  const wrap = !!sky && !p.multiline && !p.secureTextEntry && (p.placeholder?.length ?? 0) > 34;
   if (sky) return (
     <View style={{ marginBottom: sky.space.md }}>
       {p.label ? <Text style={[sky.type.label, { color: sky.c.inkSoft, marginBottom: sky.space.s, fontFamily: sky.font.body, textAlign: 'left' }, p.labelStyle]}>{p.label}</Text> : null}
       <TextInput placeholderTextColor={sky.c.inkSoft} accessibilityLabel={p.label ?? p.placeholder} {...p} onFocus={e => { setFocus(true); p.onFocus?.(e); }} onBlur={e => { setFocus(false); p.onBlur?.(e); }}
-        style={[st.input, { height: tall(50), borderRadius: sky.radius.input, backgroundColor: sky.c.surface2, borderColor: focus ? sky.c.accent : sky.c.line, color: sky.c.ink, fontWeight: '500', fontFamily: sky.font.body }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, p.style as any]} />
+        style={[st.input, { height: tall(50), borderRadius: sky.radius.input, backgroundColor: sky.c.surface2, borderColor: focus ? sky.c.accent : sky.c.line, color: sky.c.ink, fontWeight: '500', fontFamily: sky.font.body }, p.multiline && { height: 96, textAlignVertical: 'top', paddingTop: 14 }, wrap && { height: undefined, minHeight: tall(50), paddingVertical: 12 }, p.style as any]}
+        {...(wrap ? { multiline: true, blurOnSubmit: p.blurOnSubmit ?? true, returnKeyType: p.returnKeyType ?? 'done' } : null)} />
     </View>
   );
   return (
