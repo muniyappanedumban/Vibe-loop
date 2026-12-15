@@ -358,16 +358,23 @@ def gst_report(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$"), to
     r = gst.report(db, s, e, includeTest); r.pop("rows")
     return {"from": frm, "to": to, "settings": gst.settings(db), **r}
 
+SAC = {"ad_spend": "998365"}      # internet advertising space; other sources stay blank until the CA confirms their code
+
+def csv_safe(v: str) -> str:
+    """A text cell a spreadsheet would run as a formula (= + - @, tab, CR) gets a leading quote. Only text cells: amounts stay numbers."""
+    v = str(v); return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+
 @router.get("/admin/gst/report.csv")
 def gst_report_csv(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$"), to: str = Query(..., pattern=r"^\d{4}-\d{2}$"), includeTest: bool = False,
                    a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     s, e = _period(frm, to)
     buf = io.StringIO(); w = csv.writer(buf)
-    w.writerow(["date", "source", "ref", "party", "buyer_gstin", "place_of_supply", "gross", "taxable", "rate_pct", "cgst", "sgst", "igst", "test_mode"])
+    w.writerow(["date", "invoice_no", "source", "sac", "ref", "party", "buyer_gstin", "place_of_supply", "gross", "taxable", "rate_pct", "cgst", "sgst", "igst", "test_mode"])
     import datetime as dt
+    from .gst_series import number_for
     for x in gst.report(db, s, e, includeTest)["rows"]:
-        w.writerow([dt.datetime.fromtimestamp((x.at + IST_MS) / 1000, dt.timezone.utc).strftime("%Y-%m-%d"), x.source, x.ref, x.party_id or "", x.buyer_gstin or "",
-                    x.place_of_supply, *(f"{v / 100:.2f}" for v in (x.gross, x.taxable)), f"{x.rate_bps / 100:g}",
+        w.writerow([dt.datetime.fromtimestamp((x.at + IST_MS) / 1000, dt.timezone.utc).strftime("%Y-%m-%d"), csv_safe(number_for(db, x.ref) or ""), csv_safe(x.source),
+                    SAC.get(x.source, ""), *(csv_safe(v) for v in (x.ref, x.party_id or "", x.buyer_gstin or "", x.place_of_supply)), *(f"{v / 100:.2f}" for v in (x.gross, x.taxable)), f"{x.rate_bps / 100:g}",
                     *(f"{v / 100:.2f}" for v in (x.cgst, x.sgst, x.igst)), "yes" if x.test_mode else "no"])
     audit(db, a.handle, "gst.export", f"{frm}..{to}"); db.commit()
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f'attachment; filename="gst-{frm}-{to}.csv"'})

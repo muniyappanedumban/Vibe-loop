@@ -75,3 +75,17 @@ def test_an_event_is_refused_while_the_gateway_cannot_be_asked_and_counts_when_s
     with SessionLocal() as db:      # only then are the owners told
         told = lambda o: db.query(M.Audit).filter(M.Audit.action == "order.unknown_alert", M.Audit.detail.startswith(o)).count()      # noqa: E731
         assert (told(oid), told(late)) == (0, 1)
+
+
+def test_a_replay_outside_the_window_is_ignored_and_a_short_payment_never_pays(rzp, monkeypatch):
+    """Launch gap: a signed Razorpay event older than 48 h changes nothing; mark_paid refuses a gateway amount below the order's."""
+    import hashlib, hmac, json, time
+    from app.routes_money import mark_paid
+    monkeypatch.setattr(razorpay, "link_paid", lambda c, r: 4900)
+    oid = order("created", ref="pl_old")
+    b = json.dumps({"event": "payment_link.paid", "created_at": int(time.time()) - RM.RAZORPAY_MAX_AGE_SEC - 60, "payload": {"payment_link": {"entity": {"reference_id": oid}}}}).encode()
+    assert send(b, {"X-Razorpay-Signature": hmac.new(b"whsec_r", b, hashlib.sha256).hexdigest()}) == {"ok": True, "ignored": "stale"}
+    assert get(oid).status == "created"
+    with SessionLocal() as db:
+        o = mark_paid(db, oid, "razorpay", paid=100); db.commit(); assert o.status == "unknown"
+    assert get(oid).status == "unknown"
