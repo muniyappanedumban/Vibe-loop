@@ -971,6 +971,14 @@
 "name": "Watch together host tools",
 "line": "Only the host plays, pauses, skips and ends, and can line up the next video for everyone."
 },
+"partyVoice": {
+"name": "Talk while watching together",
+"line": "A call button on Watch together starts a voice call with the friend in the chat while the video keeps playing."
+},
+"callFilters": {
+"name": "Colour filters in video calls",
+"line": "People can make their camera Bright, Warm or Mono during a video call. It is done on their own phone or browser."
+},
 "partyPlan": {
 "name": "Watch together by plan",
 "line": "Watch together needs a plan that includes it. While off, it stays free for everyone who has it."

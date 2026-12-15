@@ -261,9 +261,9 @@ function CallRoom({ navigation, route }: any) {
     } catch (e: any) { if (s) { s.getTracks().forEach((x: any) => x.stop()); screen.current = null; } if (e?.name !== 'NotAllowedError') setErr("Couldn't share your screen"); }
   };
   // 1:1 call effects (features.callBackground1to1 / callBeauty, OFF; vibeloop7): background blur or a beauty look, changed in this browser before sending.
-  const fxBlur = useConfig(x => (x.cfg.features as any).callBackground1to1 === true), fxBeauty = useConfig(x => (x.cfg.features as any).callBeauty === true); const fxCfg = { blur: fxBlur, beauty: fxBeauty };
+  const fxBlur = useConfig(x => (x.cfg.features as any).callBackground1to1 === true), fxBeauty = useConfig(x => (x.cfg.features as any).callBeauty === true); const fxFilters = useConfig(x => (x.cfg.features as any).callFilters === true); const fxCfg = { blur: fxBlur, beauty: fxBeauty, filters: fxFilters };
   const [fxList, setFxList] = useState<{ key: any; name: string }[]>([]); const [fx, setFxNow] = useState<any>('none'); const fxRun = useRef<any>(null);
-  useEffect(() => { if (!fxCfg.blur && !fxCfg.beauty) { setFxList([]); return; } let live = true; require('../callFx').fxEnv().then((env: any) => live && setFxList(require('../callFxCore').fxChoices(fxCfg, env))).catch(() => {}); return () => { live = false; }; }, [fxCfg.blur, fxCfg.beauty]);
+  useEffect(() => { if (!fxCfg.blur && !fxCfg.beauty && !fxCfg.filters) { setFxList([]); return; } let live = true; require('../callFx').fxEnv().then((env: any) => live && setFxList(require('../callFxCore').fxChoices(fxCfg, env))).catch(() => {}); return () => { live = false; }; }, [fxCfg.blur, fxCfg.beauty, fxCfg.filters]);
   useEffect(() => () => fxRun.current?.stop(), []);
   const cycleFx = async () => {
     const cam = stream.current?.getVideoTracks()[0]; if (!pc.current || !cam || screen.current) return;
