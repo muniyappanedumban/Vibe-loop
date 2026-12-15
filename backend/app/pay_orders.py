@@ -97,7 +97,7 @@ def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = Fa
         if free: db.commit()
         if o.provider_ref and not by_order:
             paid = mod.link_paid(cfg, o.provider_ref)
-            return {"state": "paid" if paid >= o.amount else "open", "ref": o.provider_ref}
+            return {"state": "paid" if paid >= o.amount else "open", "ref": o.provider_ref, "paid": paid}
         if (cfg.get("mode") != "live") != o.test_mode: return {"state": "down", "why": "test/live keys changed since this order"}
         links = mod.find_links(cfg, o.id)
     except (ProviderError, KeyError) as e:
@@ -109,7 +109,7 @@ def ask(db: Session, o: M.Order, claimed_paid: bool = False, by_order: bool = Fa
     if len(paid) > 1: return {"state": "mismatch", "why": "more than one paid link for this order"}
     if paid and (paid[0]["state"] != "paid" or paid[0]["paid"] != o.amount):
         return {"state": "mismatch", "why": f"gateway shows {paid[0]['paid']} paid, order is {o.amount}"}
-    if paid: return {"state": "paid", **{k: paid[0][k] for k in ("ref", "url")}}
+    if paid: return {"state": "paid", "paid": paid[0]["paid"], **{k: paid[0][k] for k in ("ref", "url")}}
     live = [l for l in links if l["state"] == "open"]
     if len(live) > 1: return {"state": "mismatch", "why": "more than one open link for this order"}
     return {"state": "open", "ref": live[0]["ref"], "url": live[0]["url"]} if live else {"state": "dead"}
@@ -121,7 +121,7 @@ def apply(db: Session, oid: str, ans: dict, by: str, claimed_paid: bool = False)
     if not o or o.status in FINAL: return o
     if st == "paid":
         if not o.provider_ref and ans.get("ref"): o.provider_ref, o.pay_url = ans["ref"], ans.get("url")
-        return mark_paid(db, o.id, o.provider)
+        return mark_paid(db, o.id, o.provider, paid=ans.get("paid"))
     if claimed_paid: audit(db, by, "order.paid_unconfirmed", f"{o.id} provider={'unreachable' if st == 'down' else 'not paid'}")
     if st in ("down", "mismatch") or (claimed_paid and not o.provider_ref and st != "open"):
         if o.status in (*OPEN, "failed") and (st != "down" or claimed_paid or o.status == "creating"): o.status = "unknown"

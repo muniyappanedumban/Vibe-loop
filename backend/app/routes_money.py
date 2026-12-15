@@ -204,7 +204,7 @@ def began_again(db: Session, o: M.Order) -> str | None:
     if o.kind in REPEATED: q = q.where(M.Order.amount == o.amount, M.Order.at <= o.at - link_ttl_ms(db))
     return db.scalar(q.order_by(M.Order.at).limit(1))
 
-def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | None:
+def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None = None) -> M.Order | None:
     """The only way an order becomes paid. The row lock makes every caller (webhooks, recheck, sandbox, job) take turns; the
     second one sees the committed status and does nothing. Refunded, charged-back and voided orders never become paid again."""
     from .pay_orders import FINAL, locked
@@ -213,6 +213,9 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     if o.status in FINAL:
         if o.status != "paid": late(db, o)
         return o
+    from .pay_orders import alert
+    if paid is not None and paid < o.amount:      # the gateway's paid amount, when known, must cover the order: less is never paid
+        o.status = "unknown"; alert(db, o, f"gateway shows {paid} paid, order is {o.amount}"); db.flush(); return o
     s = settings(db)
     # The person was told it was over, or could start again because its page had expired, or owns the item already: maybe paid twice.
     from .pay_orders import alert
@@ -352,6 +355,7 @@ def ask_first(db: Session, ref: str | None, provider: str, event_id: str) -> dic
     if not o or o.provider != provider or o.status in PO.FINAL: return None
     return PO.ask(db, o, claimed_paid=True, free=True)
 
+RAZORPAY_MAX_AGE_SEC = 48 * 3600   # Razorpay retries for 24 h; anything older (or from the future) is a replay
 RESEND_SEC = 6 * 3600      # Razorpay sends a refused event again for 24 hours and then switches the webhook off: older ones are accepted, and the re-check or staff find the payment
 def refuse_for_now(db: Session, ref: str | None, ans: dict | None, made_at) -> None:
     """The gateway couldn't be asked: the order waits as "unknown" (nobody pays twice meanwhile), the event isn't counted as received, and Razorpay sends it again.
@@ -406,6 +410,9 @@ def _wh_razorpay(db: Session, body: bytes, x_razorpay_signature: str | None):
         log.warning("razorpay webhook rejected: bad signature"); raise HTTPException(401, "Invalid signature")
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")
+    made = ev.get("created_at") if isinstance(ev, dict) else None
+    if isinstance(made, (int, float)) and abs(time.time() - made) > RAZORPAY_MAX_AGE_SEC:   # created_at is inside the signed body (Razorpay always sends it)
+        log.warning("razorpay webhook ignored: created_at outside the window"); return {"ok": True, "ignored": "stale"}
     eid = "sha256:" + hashlib.sha256(body).hexdigest()  # the event-id header isn't signed; the body (with its event id + created_at) is
     ref = razorpay.paid_reference(ev); ans = ask_first(db, ref, "razorpay", eid); refuse_for_now(db, ref, ans, ev.get("created_at"))
     if not first_time(db, "razorpay", eid): return {"ok": True, "duplicate": True}

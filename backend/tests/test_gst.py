@@ -90,7 +90,7 @@ def test_months_and_dates_are_indias(client, admin):
     db.add(gst.TaxSnapshot(source="subscription", ref="sale:ist", party_id="u3", place_of_supply="33", gross=11800, taxable=10000, rate_bps=1800, cgst=900, sgst=900, igst=0, test_mode=False, at=at)); db.commit(); db.close()
     n = lambda m: client.get(f"/admin/gst/report?from={m}&to={m}", headers=admin).json()["totals"]["count"]
     assert (n("2025-01"), n("2025-02")) == (0, 1)
-    assert "2025-02-01,subscription,sale:ist" in client.get("/admin/gst/report.csv?from=2025-02&to=2025-02", headers=admin).text
+    assert "2025-02-01,,subscription,,sale:ist" in client.get("/admin/gst/report.csv?from=2025-02&to=2025-02", headers=admin).text
 
 
 def test_gst_off_changes_nothing(client, admin):
@@ -110,3 +110,13 @@ def test_tax_settings_go_through_maker_checker(client, admin):
     r = client.put("/admin/gst/settings", json={"enabled": True, "gstin": GSTIN_TN, "stateCode": "33"}, headers=admin)
     assert r.status_code == 202 and r.json()["approvalRequired"]
     assert client.get("/admin/gst/settings", headers=admin).json()["on"] is False
+
+
+def test_csv_has_invoice_no_sac_and_no_formulas(client, admin):
+    """Launch gap: the CSV carries the invoice number and SAC, and a text cell never runs as a spreadsheet formula."""
+    db = SessionLocal(); at = 1740800000000      # March 2025
+    db.add(gst.TaxSnapshot(source="ad_spend", ref="=HYPERLINK(1)", party_id="@x", place_of_supply="33", gross=-11800, taxable=-10000, rate_bps=1800, cgst=-900, sgst=-900, igst=0, test_mode=False, at=at))
+    db.add(M.KV(ns="gstno", key="=HYPERLINK(1)", value={"no": "INV/24-25/7"})); db.commit(); db.close()
+    t = client.get("/admin/gst/report.csv?from=2025-03&to=2025-03", headers=admin).text
+    assert t.splitlines()[0].startswith("date,invoice_no,source,sac,ref")
+    assert ",INV/24-25/7,ad_spend,998365,'=HYPERLINK(1),'@x," in t and ",-118.00,-100.00," in t
