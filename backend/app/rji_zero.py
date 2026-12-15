@@ -28,6 +28,7 @@ from .db import get_db
 from .feature_registry import META
 from .perms import perm, is_staff
 from .ratelimit import write_limit
+from .security import current_user
 from .realtime import feature
 from .security import audit
 
@@ -350,7 +351,8 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     return {**out, "kind": "answer", "say": text, "left": None if left is None else left - 1}
 
 @router.get("/raji/status")
-def status(u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Only looked at (Videos and other pages ask it to know whether to show RAJI): it never uses up the person's questions."""
     if feature(db, u, "rji") is not True or feature(db, u, "raji01") is not True: return {"on": False}
     cfg = config(db); return {"on": True, "label": _label(db, u), "mine": _mine(db, u).get("on") is not False, "perDay": cfg["questionsPerDay"], "left": _left(db, u, cfg)}
 
