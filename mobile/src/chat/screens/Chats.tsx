@@ -840,7 +840,7 @@ function Bubble({ run, mood, m, me, theme, name, onLong, onVote, onOpen, onRef, 
     : (msg.ref as any)?.type === 'callPlan' ? <CallPlanCard msg={msg} me={me} />      // a planned call (callSchedule): the card draws itself
     : msg.kind === 'post' && msg.ref?.type === 'lifereel' ? (
       <Pressable onPress={onRef} style={{ width: 230 }} accessibilityRole="button" accessibilityLabel={`Open ${msg.ref.title}`}>
-        <LinearGradient colors={['#E5488A', '#7B4DFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: R.md, padding: 14, gap: 6 }}>
+        <LinearGradient colors={['#CF2F73', '#7B4DFF']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ borderRadius: R.md, padding: 14, gap: 6 }}>
           <Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700', fontSize: 11, letterSpacing: 1 }}>{$t("app.chat.screens.Chats.lifereel", "LIFEREEL")}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 16 }} numberOfLines={2}>{msg.ref.title}</Text>
           <View style={{ flexDirection: 'row', gap: 14, marginTop: S.xs }}>{[['Posts', msg.ref.stats?.drops], ['Reactions', msg.ref.stats?.reactions], ['Friends', msg.ref.stats?.friends]].filter(([, n]) => n != null).map(([l, n]) => (

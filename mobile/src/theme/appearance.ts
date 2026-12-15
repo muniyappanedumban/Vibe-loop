@@ -80,7 +80,7 @@ function applyGlowDark(black: boolean) {
 function applyHushDark(black: boolean) {
   Object.assign(CC, { teal: '#5FA8E8', aqua: '#3FC1C9' });
   Object.assign(CC, { bg: '#0A1418', surface: '#13222A', ink: '#E8F1F3', ink2: '#D2E0E3', inkSoft: '#93A6AD', line: '#25363D', track: '#1E2E34',
-    tealSoft: '#16283A', aquaSoft: '#0F2E31', coralSoft: '#3A2219', sunSoft: '#0F2F2C', moneySoft: '#113322', money: '#3CCB86', them: '#1B2C33', me: '#E8F1F3' });
+    tealSoft: '#16283A', aquaSoft: '#0F2E31', coral: '#FF7A59', coralSoft: '#3A2219', sunSoft: '#0F2F2C', moneySoft: '#113322', money: '#3CCB86', them: '#1B2C33', me: '#E8F1F3' });
   try { const { TOKENS } = require('./applyTheme'); const d = TOKENS.chat?.dark ?? {};
     for (const [k, v] of [['bg', d.bg], ['surface', d.card ?? d.surface], ['ink', d.ink], ['line', d.border]] as const) if (H.test(v ?? '')) (CC as any)[k] = v; } catch {}
   try { const { TOKENS } = require('./applyTheme'); const cp = TOKENS.chat?.dark?.primary; if (H.test(cp ?? '')) CC.teal = cp; } catch {}

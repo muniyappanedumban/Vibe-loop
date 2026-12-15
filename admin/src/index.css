@@ -1,7 +1,7 @@
 :root {
   --bg: #F4F2FA; --surface: #FFFFFF; --ink: #120F24; --inkSoft: #6B6785; --line: #E7E3F3;
   --violet: #6C3BFF; --pink: #FF3D9A; --tangerine: #FF8A3D; --lime: #C8F45A; --mint: #2BD9A8; --danger: #FF4D5E;
-  --prism: linear-gradient(135deg, #6C3BFF, #FF3D9A 60%, #FF8A3D);
+  --prism: linear-gradient(135deg, #6C3BFF, #D6146F 60%, #B5500B);
   --r1: 12px; --r2: 20px; --r3: 28px;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
   color: var(--ink); background: var(--bg); font-size: 14px; -webkit-font-smoothing: antialiased;
@@ -509,7 +509,7 @@ code { overflow-wrap: anywhere; }
    cards with soft shadow, pill buttons and segmented tabs, green for money. Colours/shape only; layout rules above stay. */
 :root {
   --bg: #F3F4F8; --surface: #FFFFFF; --ink: #0E1838; --inkSoft: #69718C; --line: #E2E6F0; --muted: #69718C;
-  --accent: #1B2A7A; --accentSoft: #E6E9F5; --accentInk: #1B2A7A; --vivid: #E5488A; --money: #0E7A4F; --moneySoft: #E3F4EC;
+  --accent: #1B2A7A; --accentSoft: #E6E9F5; --accentInk: #1B2A7A; --vivid: #CF2F73; --money: #0E7A4F; --moneySoft: #E3F4EC;
   --violet: var(--accent); --pink: var(--vivid); --lime: var(--vivid); --prism: linear-gradient(135deg, #1B2A7A, #3A3FB8);
   --r1: 10px; --r2: 20px; --r3: 24px;
 }
