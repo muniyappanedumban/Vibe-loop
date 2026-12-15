@@ -32,14 +32,16 @@ GOTO = re.compile(r"^(?:open|go to|show(?: me)?|take me to)\s(?:my\s|the\s)?(.{2
 NAV = {"trips": ("Trips", "your trips"), "trip": ("Trips", "your trips"), "trip planner": ("TripPlanner", "the trip planner"), "travel": ("TravelList", "your travel list"), "travel list": ("TravelList", "your travel list"),
        "towns": ("Towns", "Towns"), "ads manager": ("Business", "Ads Manager"), "ads": ("RjiAds", "your ads with RAJI"), "campaigns": ("RjiAds", "your ads with RAJI"),
        "notifications": ("Notifications", "your notifications"), "earnings": ("Earnings", "your earnings"), "explore": ("Explore", "Explore"), "safe arrival": ("SafeArrival", "Safe Arrival"),
-       "plans": ("RjiPlans", "RAJI plans"), "inbox": ("RjiInbox", "your RAJI inbox"), "reminders": ("RjiTasks", "your reminders"), "tasks": ("RjiTasks", "your tasks"), "support": ("RjiSupport", "Help by RAJI")}
+       "plans": ("RjiPlans", "RAJI plans"), "inbox": ("RjiInbox", "your RAJI inbox"), "reminders": ("RjiTasks", "your reminders"), "tasks": ("RjiTasks", "your tasks"), "support": ("RjiSupport", "Help by RAJI"),
+       "family shield": ("RjiShield", "RAJI Shield", "familyShield"), "trusted person": ("RjiShield", "RAJI Shield", "familyShield"), "win back": ("WinBack", "Win back customers", "bizWinBack"),
+       "win back customers": ("WinBack", "Win back customers", "bizWinBack"), "shop visits": ("ShopVisits", "Shop visits", "bizQrVisits"), "counter code": ("ShopVisits", "your counter code", "bizQrVisits")}
 
-def take_me(text: str) -> dict | None:
+def take_me(text: str, on=None) -> dict | None:
     """{label, route, params?, say} for a search or a named screen; None for anything else."""
     text = _flat(text)
     if (m := FIND.match(text)):
         q = (m.group(1) or m.group(2)).strip(" \"'“”"); return {"label": f"Search “{q}”", "route": "Search", "params": {"q": q}, "say": f"Search LoopVib for “{q}”?"}
-    if (m := GOTO.match(text)) and (hit := NAV.get((m.group(1) or m.group(2)).strip().lower())):
+    if (m := GOTO.match(text)) and (hit := NAV.get((m.group(1) or m.group(2)).strip().lower())) and (len(hit) < 3 or (on is not None and on(hit[2]))):
         return {"label": f"Open {hit[1]}", "route": hit[0], "say": f"Open {hit[1]}?"}
     return None
 
@@ -148,7 +150,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         reply["intent"] = "sound"; parts.append(ask["say"]); reply["actions"].append({"label": ask["label"], "sound": ask["sound"]})
     elif (ask := media_player.raji_ask(db, u, _flat(text))):
         reply["intent"] = "player"; parts.append(ask["say"]); reply["actions"].append({"label": ask["label"], "player": ask["player"]})
-    elif (nav := take_me(text)):
+    elif (nav := take_me(text, lambda k: feature(db, u, k) is True)):
         reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({k: nav[k] for k in ("label", "route", "params") if k in nav})
     elif s["switches"].get("phone") and feature(db, u, "rjiPhone") is True and (it := rji_phone.parse(text, rji_phone.config(db))):
         reply["intent"] = "phone"; reply["phone"] = it; parts.append(it["say"])
