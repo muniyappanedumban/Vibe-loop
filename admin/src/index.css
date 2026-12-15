@@ -718,3 +718,6 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible, [tabindex]
 @media (max-width: 900px) {      /* small tablets: the same squeeze, fewer places */
   .frow, .mitem { flex-wrap: wrap; } .frow > .grow, .mitem > .grow { flex: 1 1 240px; min-width: min(240px, 100%); overflow-wrap: anywhere; } .frow > select { max-width: 100%; }
 }
+/* the copy of an answer that stands outside the screen (pressFeedback.ts) */
+.toast.press { z-index: 1001; max-width: min(640px, calc(100vw - 24px)); border-radius: 14px; white-space: normal; text-align: left; pointer-events: none; }
+@media (max-width: 640px) { table:not(.cards):not(.strings):not(.stack) td > :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { width: 100%; max-width: 46vw; min-width: 0; } }

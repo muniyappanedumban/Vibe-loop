@@ -332,7 +332,7 @@ def admin_put(b: CfgIn, db: Session = Depends(get_db), staff=Depends(perm("confi
             v["engines"][name] = {"bin": eng.bin, "model": eng.model}       # register the owner's installed paths
     for name, want in (("lipSync", b.lipSync), ("voiceClone", b.voiceClone), ("textToVideo", b.textToVideo)):
         if want and not rji_avatar.present(v, name):
-            raise HTTPException(409, f"No {name} engine is installed (register its bin and model path first, and make sure the files are really on the server). It stays off until the owner approves and installs a model download.")
+            raise HTTPException(409, f"{dict(lipSync='Lip-sync', voiceClone='Voice clone', textToVideo='Text to video')[name]} can’t be turned on yet: no engine is installed on the server. Put the program and its model there first, then fill in both paths here.")
     for k in ("maxSec", "lipSync", "voiceClone", "textToVideo", "device", "textVideoMaxSec", "perDayAll"):
         if getattr(b, k) is not None: v[k] = getattr(b, k)
     row.value = v; audit(db, staff.handle, "rji.studio.config", ",".join(k for k in ("maxSec", "lipSync", "voiceClone", "textToVideo", "device", "textVideoMaxSec", "perDayAll", "lipSyncEngine", "voiceCloneEngine", "textToVideoEngine") if getattr(b, k) is not None)); db.commit(); return admin_get(db)
