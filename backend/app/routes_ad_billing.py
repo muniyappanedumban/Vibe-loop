@@ -78,6 +78,8 @@ def profile(db: Session, adv_id: str) -> AdBilling:
 def spendable(db: Session, adv_id: str) -> int:
     """Wallet balance plus any credit line (agencies on post-paid terms)."""
     from .routes_advertisers import wallet
+    from .ads_money import stopped
+    if stopped(db, adv_id, "wallet"): return 0      # staff put the wallet on hold: nothing is shown or charged
     return wallet(db, adv_id) + (profile(db, adv_id).credit_limit or 0)
 
 IST_MS = 19_800_000

@@ -11310,5 +11310,9 @@
   "app.screens.Micro.link_closed_why": "This post is not open to everyone. People who can’t see it in LoopVib will get a page that says so.",
   "app.screens.Micro.link_anyway": "Share anyway",
   "app.screens.Micro.link_cancel": "Cancel",
-  "app.components.ClipControls.volume_bar": "Volume"
+  "app.components.ClipControls.volume_bar": "Volume",
+  "app.components.AdCards.join_failed": "That did not work. Try again.",
+  "app.components.AdCards.coming": "You’re coming. Tap to change",
+  "app.components.AdCards.join": "I’ll be there",
+  "app.components.AdCards.join_note": "The business sees how many people are coming, not who."
 }

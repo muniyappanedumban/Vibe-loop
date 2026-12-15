@@ -284,7 +284,7 @@ def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(g
     """Creates a provider payment link (test mode on staging). The wallet is credited only by the verified webhook."""
     from .routes_money import create_order, feature_on
     if not feature_on(db, u, "ads"): raise HTTPException(403, NOT_OPEN)      # off means off: no order and no payment page, also for a business that already has an account
-    a = my_adv(db, u); pol = policy(db)
+    a = my_adv(db, u); pol = policy(db); __import__("app.ads_money", fromlist=["x"]).must(db, a.id, "topups")
     if a.status != "verified" and pol["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification before adding funds")
     if b.amount < pol["minTopup"]: raise HTTPException(400, f"Minimum top-up is ₹{pol['minTopup'] / 100:g}")
     from .enterprise import on as _ent_on; from .enterprise_models import EntCompany
@@ -462,6 +462,7 @@ def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Sessio
 
 def make_campaign(db: Session, u: M.User, a: A.Advertiser, b: CampaignIn) -> A.Campaign:
     """One draft, checked; the caller commits (the company panel makes several at once)."""
+    from .ads_money import must; must(db, a.id, "campaigns")
     from .enterprise_budgets import branded; branded(db, a.id, b.creative)
     validate_campaign(db, a, b)
     t = ZR.clean_targeting(db, ZN.clean(dict(b.targeting or {})))
@@ -514,6 +515,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
 def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action: str) -> None:
     """submit, pause, resume or cancel, on a campaign whose row is locked; the caller commits."""
     if action in ("submit", "resume"):
+        from .ads_money import must; must(db, a.id, "campaigns"); must(db, a.id, "wallet")
         from .ad_limits import kyc_open, person_open; person_open(db, u); kyc_open(db, a, c, policy(db))      # owner 12 Dec: per person, and PAN above the monthly limit
         spending_open(db, u)      # A13 (money and ads), released: pausing and cancelling always go
         from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go

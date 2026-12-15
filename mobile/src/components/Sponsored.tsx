@@ -24,7 +24,7 @@ import { CC } from '../chat/theme';   // Hush rows use the Hush palette
 import { Card, Btn, Tag } from './UI';
 import { Icon } from './Icon';
 import { AdLeadForm } from './AdLeadForm';
-import { AdCards, AdEventLine } from './AdCards';
+import { AdCards, AdEventJoin, AdEventLine } from './AdCards';
 import { adCards } from '../lib/adCards';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
@@ -191,6 +191,7 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' 
         {ad.title ? <Text style={[T.h3, textAd && { color: ts.fg, fontSize: 20 }]}>{ad.title}</Text> : null}
         {ad.body ? <Text style={[T.small, { marginTop: 4 }, textAd && { color: ts.fg, fontSize: 15 }]}>{ad.body}</Text> : null}
         {cards ? <AdEventLine e={(cr as any)?.event} /> : null}
+        {cards && (cr as any)?.event && (cr as any).id ? <AdEventJoin id={(cr as any).id} /> : null}
         {go?.form ? <AdLeadForm {...go.form} sponsor={ad.sponsor} /> : go ? <Fx on={moCta} kind="pop" trigger={ad.campaignId ?? ad.id}><Btn small kind="ink" title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 10 }} onPress={go.press} /></Fx> : null}
         {go?.busy ? <MomentArt motionKey="both.moment_adsloc_34" size={28} /> : null}
         {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }, textAd && { color: ts.fg }]}>{go.under}</Text> : null}

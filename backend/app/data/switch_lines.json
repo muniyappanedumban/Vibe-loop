@@ -436,6 +436,26 @@
     "name": "Move chats to a new phone",
     "line": "Chat history moves from the old phone to the new one, locked with a code only the person sees."
   },
+  "adsEarnings": {
+    "name": "Earned against cost",
+    "line": "A business sees the sales it reported for an ad beside what the ad cost. Real records only, and no number when few people bought."
+  },
+  "adsSpendAlert": {
+    "name": "Spending jump warning",
+    "line": "A business gets one notice a day when its ad spending is far above its usual day, and finance sees the list."
+  },
+  "adsEventJoin": {
+    "name": "I'll be there on event ads",
+    "line": "People can say they are coming to an event in an ad. The business sees how many, never who."
+  },
+  "adsAccountLimits": {
+    "name": "Limits on one advertiser",
+    "line": "Finance can stop new campaigns, stop top-ups or put the ad wallet on hold for one business, with a reason."
+  },
+  "adsTotals": {
+    "name": "Ads totals for staff",
+    "line": "Shows, clicks, refused events, spending and refunds per business and campaign for 1 to 92 days, with a file to download."
+  },
   "adViewRules": {
     "name": "Ad view limits",
     "line": "Staff set how often one person sees an ad: once, per week, for good, and a pause after closing it. Staff see real counts."

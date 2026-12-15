@@ -423,6 +423,16 @@ function Packages() {
   </>);
 }
 
+/** Sales the business reported for this ad, beside what it cost (adsEarnings; hidden while it is OFF). */
+type Earned = { cost: number; sales: number | null; value: number | null; perRupee: number | null; state: 'none' | 'few' | 'known'; note: string };
+function EarnedStat({ id }: { id: string }) {
+  const q = useLoad(() => api<Earned>(`/business/campaigns/${id}/earnings`).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), [id]);
+  const d = q.data; if (!d?.state) return null;
+  return <><div className="stats" aria-label="Earned against cost"><Stat label="What this ad cost" value={rupees(d.cost)} />
+    <Stat label="Sales reported" value={d.state === 'known' ? rupees(d.value ?? 0) : d.state === 'few' ? 'Hidden' : 'None yet'} note={d.state === 'known' ? `${d.sales} sales${d.perRupee == null ? '' : ` · ₹${d.perRupee} for every ₹1 spent`}` : undefined} /></div>
+    <p className="muted small">{d.note}</p></>;
+}
+
 /** R90: the result for the campaign's goal, counted only from what LoopVib measures. Hidden on servers without it. */
 function GoalResult({ id }: { id: string }) {
   const q = useLoad(() => api<GoalResults>(`/business/campaigns/${id}/results`).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), [id]);
@@ -657,7 +667,7 @@ export function CampaignDetail({ id }: { id: string }) {
         {c.status === 'archived' && <div className="notice">Archived: hidden from your campaign list, kept for reports and invoices.</div>}
         <BudgetChange c={c} done={q.reload} />
         <WhatWorked id={c.id} />
-        <GoalResult id={id} />
+        <GoalResult id={id} /><EarnedStat id={id} />
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
         <DeliveryCard id={c.id} />
