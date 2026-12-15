@@ -2615,6 +2615,10 @@
     "name": "Photo Maker",
     "line": "A person's own photo as a comic, sketch, film still, quote or card, made on the phone."
   },
+  "travelRetiring": {
+    "name": "Railway retiring rooms",
+    "line": "Where a station has retiring rooms, as your staff wrote it with a source and a date. No booking, prices or free rooms."
+  },
   "travelLocal": {
     "name": "Local guide",
     "line": "Food, tickets, timings, gate hours, permits and safety by state and district, as your staff wrote it with a source."
