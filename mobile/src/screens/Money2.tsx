@@ -189,6 +189,7 @@ export function BackstagePass({ navigation, route }: any) {
         <Mo key={p.id} motionKey="glow.r72_brand_drops_promotions_pass_ticket_tear" trigger={!!me?.subscription}><LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.plan}>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 22 }}>{p.name}</Text>
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
+          {(p.price as any).gstIncluded > 0 ? <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 13 }}>{$t('app.screens.Money2.gst_inside', 'GST inside this price:')} ₹{((p.price as any).gstIncluded / 100).toFixed(2)} ({(p.price as any).gstPercent}%)</Text> : null}
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
           <PlanBuy planId={p.id} onBuy={b => checkout('/money/subscribe', b, show)} />
           {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}

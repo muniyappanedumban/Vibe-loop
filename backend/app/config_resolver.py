@@ -310,7 +310,7 @@ BASE["features"].setdefault("adsMoreBids", False)  # vl5 audit #44: CPA, CPE, fl
 BASE["features"].setdefault("forgotPassword", False)  # vl5 audit #31: self-service forgot password by email/phone code (password_forgot.py)
 BASE["features"].setdefault("leadChat", False)  # owner 12 Dec leads part B: chat with a lead (Hush/Glow), a group per lead form
 BASE["features"].setdefault("rjiPricesLimits", False)  # 16 Dec, OFF: RAJI prices for an area or one person, and monthly, talking-time, length and at-once limits
-for _k in ("planPause", "buyerGstin", "debitNotes"): BASE["features"].setdefault(_k, False)  # 16 Dec, OFF: plan_pause.py, buyer_gst.py, debit_notes.py
+for _k in ("planPause", "buyerGstin", "debitNotes", "creditsLow"): BASE["features"].setdefault(_k, False)  # 16 Dec, OFF: plan_pause.py, buyer_gst.py, debit_notes.py
 BASE["features"].setdefault("payNotDone", False); BASE["features"].setdefault("payMail", False)  # 16 Dec, OFF: notices about a payment (pay_notices.py)
 BASE["features"].setdefault("proformaInvoice", False)  # 16 Dec, OFF: a proforma invoice PDF for a payment that is started and not paid yet
 BASE["features"].setdefault("invoicePdf", False)  # R193: download a receipt or tax invoice as PDF

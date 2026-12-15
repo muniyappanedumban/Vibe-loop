@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
-import { todayIST } from '../financeHome';
+import { bankRows } from '../bankRows';
+import { rupees, todayIST } from '../financeHome';
 import { usePeriod } from '../period';
 
 type Row = { gateway: string; at: number; result: string; why: string; order: string | null; n: number };
@@ -36,4 +37,16 @@ export function MoneyFiles() {
     <div className="row"><label className="small">From <input type="date" max={p.to} value={p.from} onChange={x => x.target.value && setP({ from: x.target.value })} /></label><label className="small">To <input type="date" min={p.from} max={today} value={p.to} onChange={x => x.target.value && setP({ to: x.target.value })} /></label></div>
     {msg ? <p className="note" role="alert">{msg}</p> : null}
     <table className="tbl"><tbody>{FILES.map(([k, n]) => <tr key={k}><td>{n}</td><td className="r"><button className="btn sm" aria-label={`${n}, CSV`} onClick={() => void get(k, 'csv')}>CSV</button> <button className="btn sm" aria-label={`${n}, Excel`} onClick={() => void get(k, 'xlsx')}>Excel</button></td></tr>)}</tbody></table></Card>;
+}
+
+export function BankCheck() {
+  const { Card } = KIT; const [raw, setRaw] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const p = bankRows(raw);
+  const [r, setR] = useState<{ agree: number; notAtBank: { ref: string; amount: number; day: string; memo: string }[]; notInBooks: { day: string; amount: number; text: string }[]; from: string; to: string } | null>(null);
+  const go = async () => { setBusy(true); setMsg(''); try { setR(await api('/admin/money/bank-check', { method: 'POST', body: { rows: p.rows } })); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <Card title="Compare with the bank"><p className="muted small">Paste only the payments that came in, one line each: date, text, amount in rupees. They are compared with the settlements in our books. The lines are not kept.</p>
+    <label className="small">Lines from the bank’s file<textarea rows={5} style={{ width: '100%' }} value={raw} onChange={e => { setRaw(e.target.value); setR(null); }} placeholder="15/12/2026, NEFT settlement setl_123, 12,500.00" /></label>
+    {raw.trim() ? <p className="small">{p.rows.length} payment(s) read{p.left ? `, ${p.left} line(s) left out because they have no date or no amount` : ''}.</p> : null}
+    <button className="btn sm" disabled={busy || !p.rows.length} onClick={() => void go()}>Compare</button>{msg ? <p className="note" role="alert">{msg}</p> : null}
+    {r ? <><p><b>{r.agree} agree.</b> {r.from} to {r.to}</p>{r.notAtBank.length ? <><h4>In our books, not at the bank</h4><table className="tbl"><tbody>{r.notAtBank.map((x, i) => <tr key={i}><td>{x.day}</td><td>{x.memo} <span className="mono">{x.ref}</span></td><td className="num">{rupees(x.amount)}</td></tr>)}</tbody></table></> : null}
+      {r.notInBooks.length ? <><h4>At the bank, not in our books</h4><table className="tbl"><tbody>{r.notInBooks.map((x, i) => <tr key={i}><td>{x.day}</td><td>{x.text}</td><td className="num">{rupees(x.amount)}</td></tr>)}</tbody></table></> : null}</> : null}</Card>;
 }

@@ -1,4 +1,11 @@
 {
+  "creditsLow": {
+    "name": "Low credits notice",
+    "purpose": "One line in the app when a person's service credits run low. Staff set the number",
+    "category": "future",
+    "place": "Wallet",
+    "status": "development"
+  },
   "planPause": {
     "name": "Pause a plan",
     "purpose": "People can pause a paid plan once in a paid time and keep the days that were left. Staff set how long a pause may last",

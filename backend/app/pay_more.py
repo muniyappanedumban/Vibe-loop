@@ -3,10 +3,12 @@
   GET  /admin/money/files/{what}?format=      refunds, disputes, journal, trial-balance, credits, service-credits, ad-wallet for a time
   GET  /admin/money/close-month/{YYYY-MM}      the month's figures, its open days, and what changed since it was closed
   POST /admin/money/close-month/{YYYY-MM}      closes it (features.financeClose): every day first, or a written note; POST …/reopen {reason}
+  POST /admin/money/bank-check {rows}          the bank's statement against the settlements in the books; nothing is kept but the count in the action log
 The books never take an entry with an old date (journal.post stamps now), so a closed month's entries can't change; a correction is a new entry today."""
 import csv, datetime as dt, io, logging, threading, time
 from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M
@@ -177,3 +179,29 @@ def reopen_month(month: str, b: ReopenIn, a: M.User = Depends(FIN), db: Session 
     if not v.get("closed"): raise HTTPException(409, "This month isn't closed")
     r.value = {**v, "closed": False, "history": [*v["history"], {"at": M.now_ms(), "by": a.handle, "what": "reopened", "note": b.reason.strip()}]}
     audit(db, a.handle, "finance.reopen_month", f"{month}: {b.reason.strip()}"); db.commit(); return _month_json(db, month)
+
+
+# ---------- the bank's statement ----------
+class BankRow(BaseModel): date: dt.date; amount: int = Field(ge=1, le=100_000_000_000); text: str = Field(default="", max_length=300)      # money in, paise
+class BankIn(BaseModel): rows: list[BankRow] = Field(min_length=1, max_length=5000)
+
+@router.post("/admin/money/bank-check")
+def bank_check(b: BankIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """Each settlement booked to the bank, against what the bank shows: the same amount with its reference in the text, else the same amount within four days."""
+    from .journal import JournalEntry as E, JournalLine as L
+    day = lambda ms: dt.datetime.fromtimestamp(ms / 1000, ZoneInfo("Asia/Kolkata")).date()  # noqa: E731
+    lo, hi = min(r.date for r in b.rows), max(r.date for r in b.rows)
+    if (hi - lo).days > 366: raise HTTPException(400, "At most one year at once")
+    s = int(dt.datetime.combine(lo - dt.timedelta(days=4), dt.time(), ZoneInfo("Asia/Kolkata")).timestamp() * 1000); e = int(dt.datetime.combine(hi + dt.timedelta(days=1), dt.time(), ZoneInfo("Asia/Kolkata")).timestamp() * 1000)
+    books = [{"ref": x.ref, "amount": int(n), "day": day(x.at), "memo": x.memo} for x, n in db.execute(select(E, func.sum(L.amount)).join(L, L.entry_id == E.id).where(L.account == "bank", L.amount > 0, E.test_mode.is_(False), E.at >= s, E.at < e).group_by(E.id).order_by(E.at, E.id))]
+    left = list(b.rows); wait, same = [], 0
+    for want in (True, False):      # first those that name the reference
+        rest = []
+        for x in books:
+            hit = next((r for r in left if r.amount == x["amount"] and (x["ref"] and x["ref"].lower() in r.text.lower() if want else abs((r.date - x["day"]).days) <= 4)), None)
+            if hit: left.remove(hit); same += 1
+            else: rest.append(x)
+        books = rest
+    wait = [{**x, "day": x["day"].isoformat()} for x in books]
+    audit(db, a.handle, "money.bank_check", f"{lo} to {hi}: {same} agree, {len(wait)} not at the bank, {len(left)} not in the books"); db.commit()
+    return {"agree": same, "notAtBank": wait[:500], "notInBooks": [{"day": r.date.isoformat(), "amount": r.amount, "text": r.text} for r in left][:500], "from": lo.isoformat(), "to": hi.isoformat()}

@@ -7,6 +7,18 @@ import { api, useApi } from '../api';
 
 type Methods = { upi: { enabled: boolean; intent: boolean; collect: boolean; qr: boolean; maxPerTxn: number }; card: boolean; netbanking: boolean; wallet: boolean; minOrder: number; maxOf: Record<'card' | 'netbanking' | 'wallet', number>; unreadable?: boolean };
 
+/** Times and limits of payments (backend money_limits.py): rupees are kept in paise. [setting, words, lowest, highest, rupees?] */
+const TIMES: [string, string, number, number, boolean][] = [['payLinkHours', 'A payment page stays open, in hours', 1, 168, false], ['pendingHours', 'An unfinished payment is shown as open, in hours', 1, 168, false], ['quoteMinutes', 'A price we quoted stays the same, in minutes', 5, 1440, false],
+  ['briefFeeMin', 'Creator work: smallest fee (₹)', 0, 10_000_000, true], ['briefFeeMax', 'Creator work: largest fee (₹)', 1, 10_000_000, true], ['b2clLimit', 'GST file: an invoice to another state is listed by itself above (₹)', 1, 10_000_000, true], ['lowCredits', 'Tell a person when fewer service credits are left than (0 = never)', 0, 1000, false]];
+function MoneyTimes() {
+  const { Card, ApiErr } = KIT; const r = useApi<Record<string, number>>('/admin/money/settings'); const [e, setE] = useState<Record<string, string>>({}); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const bad = TIMES.find(([k, , lo, hi]) => k in e && !(e[k]!.trim() && Number(e[k]) >= lo && Number(e[k]) <= hi));
+  const save = async () => { setBusy(true); setMsg(''); try { const x = await api<{ approvalRequired?: boolean; message?: string }>('/admin/money/settings', { method: 'PUT', body: Object.fromEntries(TIMES.filter(([k]) => k in e).map(([k, , , , rs]) => [k, Math.round(Number(e[k]) * (rs ? 100 : 1))])) }); setMsg(x.approvalRequired ? x.message ?? 'Sent for approval. Nothing has changed yet.' : 'Saved'); setE({}); r.reload(); } catch (x) { setMsg((x as Error).message); } finally { setBusy(false); } };
+  return <Card title="Times and limits">{r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="muted">Loading…</p> : <>
+    {TIMES.filter(([k]) => typeof r.data![k] === 'number').map(([k, l, lo, hi, rs]) => <label key={k} className="row small">{l} <input type="number" min={lo} max={hi} style={{ width: 120 }} value={e[k] ?? String(r.data![k]! / (rs ? 100 : 1))} onChange={x => setE({ ...e, [k]: x.target.value })} /></label>)}
+    <button className="btn sm mt" disabled={busy || !Object.keys(e).length || !!bad} onClick={() => void save()}>Save</button>{bad ? <p className="small error">{bad[1]}: {bad[2]} to {bad[3].toLocaleString('en-IN')}</p> : null}{msg ? <p className="small" role="status">{msg}</p> : null}</>}</Card>;
+}
+
 export function PayMethods() {
   const { Card, ApiErr } = KIT;
   const cur = useApi<Methods>('/admin/money/methods');
@@ -36,6 +48,7 @@ export function PayMethods() {
         <div className="row mt"><button className="btn sm prism" disabled={busy} aria-busy={busy} onClick={save}>{busy ? 'Saving…' : 'Save'}</button></div>
         <p className="muted small">A payment provider's own page picks the UPI way by itself. These three UPI choices are for the payment screen inside the app and for test payments.</p>
       </Card>
+      <MoneyTimes />
       <StoreRules />
     </div>
   );

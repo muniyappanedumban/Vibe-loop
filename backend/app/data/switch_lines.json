@@ -1,4 +1,8 @@
 {
+  "creditsLow": {
+    "name": "Low credits notice",
+    "line": "People get one line in the app when their service credits run low. Staff set the number in money settings."
+  },
   "planPause": {
     "name": "Pause a plan",
     "line": "People can pause a paid plan once in a paid time and keep the days that were left. Staff set how long a pause may last."

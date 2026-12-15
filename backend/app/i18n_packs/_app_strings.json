@@ -1,4 +1,5 @@
 {
+  "app.screens.Money2.gst_inside": "GST inside this price:",
   "app.components.PlanPause.paused": "paused",
   "app.components.PlanPause.days_left": "Days kept for you:",
   "app.components.PlanPause.starts_by_itself": "It starts again by itself on",

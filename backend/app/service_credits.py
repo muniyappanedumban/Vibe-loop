@@ -142,7 +142,15 @@ def spend(db: Session, uid: str, amount: int, ref: str, note: str = "") -> Servi
     if balance(db, uid)["available"] < amount: raise HTTPException(402, "Not enough service credits — buy a credit pack")
     e = _entry(db, uid, "spend", f"spend:{ref}", available=-amount, ref=ref, note=note)
     if not e: raise HTTPException(409, "Already paid")
-    return e
+    _low(db, uid, amount); return e
+
+def _low(db: Session, uid: str, spent: int) -> None:
+    """Said once, when this payment is the one that takes the credits below the mark (creditsLow, OFF)."""
+    from .money_limits import get
+    from .realtime import feature
+    if feature(db, None, "creditsLow") is not True: return
+    left, mark = balance(db, uid)["available"], get(db, "lowCredits")
+    if left < mark <= left + spent: db.add(M.Notice(user_id=uid, kind="payment", title="Your service credits are low", body=f"{left} left. You can add a pack in Wallet.", route="Wallet"))
 
 def reserve(db: Session, uid: str, amount: int, ref: str, note: str = "") -> ServiceCreditEntry:
     a = _lock(db, uid); _usable(a)

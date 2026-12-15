@@ -182,3 +182,20 @@ def test_how_it_was_paid(client, admin):
     _, at = yesterday(); oid = order(at)
     P.note_how("razorpay", (json.dumps({"payload": {"payment": {"entity": {"method": "card"}}}}).encode(),), {"order": oid})
     assert client.get(f"/admin/money/orders?q={oid}", headers=admin).json()["orders"][0]["way"] == "card"
+
+def test_bank_statement_and_failed_payments_and_low_credits(client, admin, riya, monkeypatch):
+    import datetime as dt
+    from app import journal, routes_risk as RR, service_credits as SC
+    ref = "setl_bankcheck"; today = dt.datetime.fromtimestamp((M.now_ms() + IST_) / 1000, dt.timezone.utc).date().isoformat()
+    with SessionLocal() as db: journal.on_settlement(db, "razorpay", ref, 100_000, 2_000, 360, "t"); journal.on_settlement(db, "cashfree", "setl_two", 5_000, 0, 0, "t"); db.commit()
+    r = client.post("/admin/money/bank-check", headers=admin, json={"rows": [{"date": today, "amount": 97_640, "text": f"NEFT {ref.upper()}"}, {"date": today, "amount": 777, "text": "rent back"}]}).json()
+    assert r["agree"] == 1 and any(x["ref"] == "setl_two" for x in r["notAtBank"]) and not any(x["ref"] == ref for x in r["notAtBank"]) and [x["amount"] for x in r["notInBooks"]] == [777]
+    assert client.post("/admin/money/bank-check", headers=riya, json={"rows": [{"date": today, "amount": 5}]}).status_code == 403
+    for _ in range(3): order(M.now_ms(), status="failed")
+    with SessionLocal() as db:
+        cfg = {**RR.DEFAULTS, "failedOrders24h": 3}; assert RR.d_failed(db, cfg, M.now_ms()) == []
+        assert any(f and f.subject_id == "u1" for f in RR.d_failed(db, {**cfg, "failedCheck": True}, M.now_ms())); db.rollback()
+        SC._entry(db, "usr_riya", "topup", "t:low", available=30); switches(monkeypatch, "creditsLow"); said = lambda: len(db.scalars(select(M.Notice).where(M.Notice.user_id == "usr_riya", M.Notice.title == "Your service credits are low")).all())  # noqa: E731
+        left = SC.balance(db, "usr_riya")["available"]; SC.spend(db, "usr_riya", left - 12, "low-a"); assert said() == 0
+        SC.spend(db, "usr_riya", 5, "low-b"); SC.spend(db, "usr_riya", 1, "low-c"); assert said() == 1; db.rollback()
+IST_ = 19_800_000

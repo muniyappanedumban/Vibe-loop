@@ -280,6 +280,10 @@ def plans(module: Literal["glow", "hush"] | None = None, type: Literal["business
     ps = list(db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at)))  # noqa: E712
     ms = {p.id: _meta(db, p.id) for p in ps}                                                  # one read of each plan's extras
     out = [plan_json(db, p, c, u, ms[p.id]) for p in ps if offered(db, u, p.id, ms[p.id])]   # where-am-I is asked once per request
+    from . import gst
+    if gst.on(db) and (bps := gst.settings(db)["rateBps"]):      # the GST that is inside the price, said before paying
+        for x in out:
+            if x.get("price"): x["price"] = {**x["price"], "gstIncluded": gst.split_inclusive(x["price"]["amount"], bps)[1], "gstPercent": bps / 100}
     from .business_plans import listed
     from .routes_subs import current_sub
     mine = s.plan_id if (s := current_sub(db, u.id)) else None
@@ -467,7 +471,7 @@ def ad_revenue(db: Session) -> int:
 
 # ---------- admin ----------
 @router.get("/admin/money/settings")
-def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return settings(db)
+def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return {**money_limits.DEFAULTS, **settings(db)}      # the times and limits too, so staff see what applies
 
 @router.put("/admin/money/settings")
 def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
