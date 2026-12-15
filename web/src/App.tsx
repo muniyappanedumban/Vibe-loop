@@ -37,6 +37,7 @@ import { ErrorBox, Loading, useLoad, setAlertLogo } from './ui';
 import { EasyAd } from './shop';
 import { Developers, DevShell } from './devPage';
 import { devOn, onDevSite } from './devModel';
+import { WebPromo } from './webPromo';
 import { AccountSwitcher, Analytics, Compose, HushLanding, Installs, OrgPage, Preview, forgetCurrent, rememberCurrent } from './extra';
 import {
   BillingPage, CampaignDetail, CampaignDuplicate, CampaignEdit, CampaignWizard, Campaigns, Dashboard, InvoiceDetail, Invoices, Leads, Library, Onboard, PaymentResult, Profile, Settings, SignIn, Support, isNoAccount,
@@ -54,7 +55,7 @@ export default function App() {
   useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0] & NonNullable<Parameters<typeof applySkyline>[0]>>('/app-config').then(c => { applyMotion(c); applySkyline(c); }).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
   const boot = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
   if (route.startsWith('/hush') && !boot.loading && pageOn(boot.data?.features, 'adworks.hushLanding')) return <HushLanding />;   // separate Hush business landing (no ads)
-  return tok ? <Workspace key={tok} /> : <><SignIn /><div className="page narrow"><Grievance signedOut /></div></>;   // r.3(2): also for people with no account
+  return tok ? <Workspace key={tok} /> : <><SignIn /><div className="page narrow"><Grievance signedOut /></div><div className="page narrow"><WebPromo place="signin" /></div></>;   // r.3(2): also for people with no account
 }
 
 function Workspace() {
@@ -125,7 +126,7 @@ function Workspace() {
     else if (seg[0] === 'learn' && learn) body = <Learn slug={seg[1] ? decodeURIComponent(seg[1]) : undefined} />;
     // SKYLINE_ON_CHECK #16: a known page whose switch is off says so, instead of quietly showing Overview under its address
     else if (KNOWN_OFF.includes(seg[0] ?? '')) body = <section className="page narrow"><h1>This page is turned off</h1><p className="muted">LoopVib has switched this part of the Ads Manager off for now.</p><p><a className="btn" href="#/">Go to Overview</a></p></section>;
-    else body = <Dashboard adv={adv} />;
+    else body = <><Dashboard adv={adv} /><div className="page"><WebPromo place="adsmgr" /></div></>;
   }
   const site = useSiteLook();   // C/79
   body = <Keeping.Provider value={autosaveOn(cfg.data?.features) ? me.data?.handle ?? null : null}><SiteBanner look={site} />{body}<SiteFooter look={site} /></Keeping.Provider>;
