@@ -1,3 +1,4 @@
+import { StoryCommentsChoice } from '../components/StoryMore';
 import { OffNote } from '../components/OffNote';
 import { ArrangePosts, FriendsLikesChoice } from '../components/SocialExtras';
 // Glow gaps batch 2 (tab vibeloop7; server backend/app/glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and
@@ -60,7 +61,7 @@ export function ProfileOptions() {
   const pick = (l: Layout) => { setLayout(l); call('PUT', '/me/profile-layout', { layout: l }).catch(() => {}); };
   return <><Screen><Header title={$t("app.screens.GlowProfile.options_title", "Profile look and numbers")} sub={$t("app.screens.GlowProfile.options_sub", "How your profile is laid out and which numbers others see")} />
     {!layoutOn && !metricsOn && !orderOn && !friendsOn ? <Off /> : null}
-    <ArrangePosts show={show} /><FriendsLikesChoice />
+    <ArrangePosts show={show} /><FriendsLikesChoice /><StoryCommentsChoice />
     {layoutOn ? <Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{$t("app.screens.GlowProfile.layout", "Layout")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: S.sm }}>

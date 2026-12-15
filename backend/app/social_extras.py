@@ -44,11 +44,12 @@ def _v(db: Session, ns: str, key: str) -> dict:
 class PrefsIn(BaseModel):
     keepMine: bool | None = None          # others may keep my disappearing messages
     everyone: bool | None = None          # @everyone may reach me
+    storyComments: Literal["all", "friends", "off"] | None = None      # who may comment on my stories (chat_story_extras)
     showLikes: bool | None = None         # friends may see videos I liked in their Friends list
 
 def prefs(u: M.User, v: dict) -> dict:
     from .adult import is_minor
-    return {"keepMine": v.get("keepMine", True), "everyone": v.get("everyone", True), "showLikes": v.get("showLikes", not is_minor(u))}
+    return {"keepMine": v.get("keepMine", True), "everyone": v.get("everyone", True), "showLikes": v.get("showLikes", not is_minor(u)), "storyComments": v.get("storyComments", "friends")}
 
 @router.get("/me/extras")
 def get_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)): return prefs(u, _v(db, PREFS, u.id))
@@ -230,7 +231,8 @@ def day(cid: str, date: dt.date, tz: int = Query(330, ge=-720, le=840), u: M.Use
     c = get_conv(db, cid, u); PCx.reading(db, u, c); now = M.now_ms()
     start = int((dt.datetime(date.year, date.month, date.day, tzinfo=dt.timezone.utc) - dt.timedelta(minutes=tz)).timestamp() * 1000)
     hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])
-    q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.at >= start, M.ChatMsg.at <= now, or_(M.ChatMsg.expires_at.is_(None), M.ChatMsg.expires_at > now),
+    from .chat_story_extras import since
+    q = select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.at >= max(start, since(db, c, u.id)), M.ChatMsg.at <= now, or_(M.ChatMsg.expires_at.is_(None), M.ChatMsg.expires_at > now),
                                 or_(M.ChatMsg.send_at.is_(None), M.ChatMsg.send_at <= now), M.ChatMsg.id.notin_(hidden))
     m = db.scalars(q.order_by(M.ChatMsg.at, M.ChatMsg.id).limit(1)).first()
     return {"id": m.id if m else None, "at": m.at if m else None, "sameDay": bool(m and m.at < start + 86_400_000)}

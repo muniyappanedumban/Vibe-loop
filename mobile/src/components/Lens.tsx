@@ -1,5 +1,6 @@
 // "Vibe Lenses" — original overlay filters for photos, posts and stories (no third-party filter assets).
 // They are overlays rendered on top of the media, saved with the post as a lens key, so every viewer sees the same look.
+import { MovingOver } from './MovingPhoto';
 import { picture } from '../lib/picture';
 import { liveSheet } from '../theme/liveSheet';
 import React from 'react';
@@ -108,6 +109,7 @@ export function Media({ uri: full, hue, lens, city, h = 340, radius = 0, childre
         </View> : null}</SlowZoom> : (
         <LinearGradient colors={[`hsl(${hue},42%,56%)`, `hsl(${hue + 30},38%,38%)`, '#0E1838']} locations={[0, 0.55, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />)}
       <LensOverlay lens={lens} city={city} />
+      <MovingOver uri={full} h={h} />
       {children}
     </View>
   );

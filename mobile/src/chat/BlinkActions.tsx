@@ -13,14 +13,14 @@ const label = { color: '#fff', fontWeight: '700' as const };
 export function BlinkActions({ id, mine }: { id: string; mine: boolean }) {
   const media = useSwitch('mediaDownloads'), stories = useSwitch('storiesDownloads'); const dlOn = media && stories;   // both hooks every render
   const repostOn = useSwitch('blinkReposts');
-  const [can, setCan] = useState(false); const [of, setOf] = useState<string | null>(null);
+  const [can, setCan] = useState(false); const [named, setNamed] = useState(false); const [of, setOf] = useState<string | null>(null);
   const [allow, setAllow] = useState<boolean | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => {
-    setCan(false); setOf(null); setMsg('');
+    setCan(false); setNamed(false); setOf(null); setMsg('');
     if (!repostOn || !online()) return;
     call<any>('GET', `/sparks/${id}/repost-of`).then(r => setOf(r?.author?.handle ?? null)).catch(() => setOf(null));   // credit the original
     if (mine) call<{ allow: boolean }>('GET', '/me/blink-reposts').then(r => setAllow(r.allow)).catch(() => setAllow(null));
-    else call<{ canRepost: boolean }>('GET', `/sparks/${id}/repost-info`).then(r => setCan(r.canRepost === true)).catch(() => setCan(false));
+    else call<{ canRepost: boolean; mentioned?: boolean }>('GET', `/sparks/${id}/repost-info`).then(r => { setCan(r.canRepost === true); setNamed(r.mentioned === true); }).catch(() => setCan(false));
   }, [id, mine, repostOn]);
   const run = (f: () => Promise<string>) => { if (busy) return; setBusy(true); f().then(setMsg).catch((e: any) => setMsg(e?.message ?? $t('app.chat.BlinkActions.failed', 'That didn’t work'))).finally(() => setBusy(false)); };
   const save = () => run(async () => {
@@ -43,7 +43,7 @@ export function BlinkActions({ id, mine }: { id: string; mine: boolean }) {
       {of ? <Text style={label} accessibilityRole="text">{$t('app.chat.BlinkActions.reposted_from', 'Reposted from {who}').replace('{who}', of)}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {showSave ? <Pressable accessibilityRole="button" disabled={busy} onPress={save} style={chip}><Text style={label}>{$t('app.chat.BlinkActions.save', 'Save')}</Text></Pressable> : null}
-        {showRepost ? <Pressable accessibilityRole="button" disabled={busy} onPress={repost} style={chip}><Text style={label}>{$t('app.chat.BlinkActions.repost', 'Repost')}</Text></Pressable> : null}
+        {showRepost ? <Pressable accessibilityRole="button" disabled={busy} onPress={repost} style={chip}><Text style={label}>{named ? $t('app.chat.BlinkActions.add_mine', 'You are mentioned. Add to my story') : $t('app.chat.BlinkActions.repost', 'Repost')}</Text></Pressable> : null}
         {showFlip ? <Pressable accessibilityRole="button" disabled={busy} onPress={flip} style={chip}><Text style={label}>{allow ? $t('app.chat.BlinkActions.stop_reposts', 'Stop reposts of my Blinks') : $t('app.chat.BlinkActions.allow_reposts', 'Allow reposts of my Blinks')}</Text></Pressable> : null}
       </View>
       {msg ? <Text style={label} accessibilityRole="alert">{msg}</Text> : null}

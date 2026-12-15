@@ -69,7 +69,7 @@ def get_chain(sid: str, u: M.User = Depends(current_user), db: Session = Depends
     from .routes_media import blink_url
     from .look_recipe import blinks
     looks = blinks(db, u, frames)
-    return {"rootId": root.id, "open": bool(root.chain_open), "frames": [{
+    return {"rootId": root.id, "open": bool(root.chain_open), "people": len({f.author_id for f in frames}), "frames": [{
         "id": f.id, "by": "me" if f.author_id == u.id else f.author_id, "user": user_json(users[f.author_id]) if f.author_id in users else None,
         "hue": f.hue, "text": f.text, "lens": f.lens, "mediaUrl": blink_url(f), "place": _safe_place(f.place), "at": f.at, **looks.get(f.id, {})} for f in frames]}
 

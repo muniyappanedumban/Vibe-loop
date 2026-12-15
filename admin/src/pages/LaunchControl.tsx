@@ -1,0 +1,59 @@
+/* Launch control (owner 16 Dec): one simple list of what is ready, and one button for everything that is. GET /admin/launch, PUT /admin/launch/{key},
+   POST /admin/launch/on and /undo (config). It extends All switches and Switch desk; money, ads, protection and unlicensed parts are never in the button. */
+import { useCallback, useEffect, useState } from 'react';
+import { KIT } from '../App';
+import { ask, sure } from '../Ask';
+import { api } from '../api';
+import { LAUNCH_TABS, LAUNCH_WORD, pickLaunch, proofProblem, type LaunchRow } from '../launch';
+
+type Page = { items: LaunchRow[]; counts: Record<string, number>; last: { at: number; by: string; reason: string; n: number } | null };
+type OnReply = { on?: { id: string; name: string }[]; left?: number };
+type OffReply = { off?: string[]; left?: string[] };
+const day = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const WAITS = 'Sent to a second person. Nothing changes until they approve.';
+
+export function LaunchControl() {
+  const { Card, Pill } = KIT;
+  const [d, setD] = useState<Page | null>(null); const [tab, setTab] = useState('all'); const [find, setFind] = useState(''); const [more, setMore] = useState(60);
+  const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [edit, setEdit] = useState<{ id: string; state: string; words: string; reason: string } | null>(null);
+  const load = useCallback(async () => { try { setD(await api<Page>('/admin/launch')); } catch (e) { setMsg((e as Error).message); } }, []);
+  useEffect(() => { void load(); }, [load]);
+  if (!d) return <Card title="Launch control"><p className="muted">{msg ?? 'Loading…'}</p></Card>;
+  const run = async (f: () => Promise<string | null>) => { setBusy(true); setMsg(null); try { const m = await f(); if (m) setMsg(m); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const allOn = () => run(async () => {
+    const c = await api<OnReply>('/admin/launch/on', { method: 'POST', body: { reason: 'Check before turning on', dryRun: true } }); const on = c.on ?? [];
+    if (!on.length) return 'Nothing is ready to turn on.';
+    if (!await sure(`Turn on ${on.length} ${on.length === 1 ? 'feature' : 'features'} for everyone?\n\n${on.map(x => x.name).join('\n')}\n\n${c.left ?? 0} others stay off.`)) return null;
+    const reason = (await ask('Reason (kept in the history)'))?.trim(); if (!reason || reason.length < 5) return 'Write a reason of 5 letters or more. Nothing was changed.';
+    const r = await api<OnReply>('/admin/launch/on', { method: 'POST', body: { reason, keys: on.map(x => x.id) } });
+    return r.on ? `${r.on.length} turned on.` : WAITS; });
+  const undo = () => run(async () => {
+    const reason = (await ask(`Turn off the ${d.last?.n} that were turned on last? Reason (kept in the history)`))?.trim(); if (!reason || reason.length < 5) return 'Write a reason of 5 letters or more. Nothing was changed.';
+    const r = await api<OffReply>('/admin/launch/undo', { method: 'POST', body: { reason } });
+    return r.off ? `${r.off.length} turned off again.${r.left?.length ? ` ${r.left.length} were changed since, so they stay as they are.` : ''}` : WAITS; });
+  const save = () => edit && run(async () => { await api(`/admin/launch/${encodeURIComponent(edit.id)}`, { method: 'PUT', body: { state: edit.state, words: edit.words.trim(), reason: edit.reason.trim() } }); setEdit(null); return 'Saved.'; });
+  const list = pickLaunch(d.items, tab, find); const problem = edit ? proofProblem(edit.state, edit.words, edit.reason) : null;
+  return <Card title="Launch control">
+    <p className="muted small">A feature is Ready only when somebody recorded a test. Payments, ads, safety locks and unlicensed parts are never in the button: turn those on alone.</p>
+    <div className="row mt"><button className="btn" disabled={busy || !d.counts.ready} onClick={allOn}>Turn on all ready{d.counts.ready ? ` (${d.counts.ready})` : ''}</button>
+      <button className="btn ghost" disabled={busy || !d.last} onClick={undo}>Undo the last change</button></div>
+    {d.last ? <p className="muted small">Last: {d.last.n} turned on by {d.last.by}, {day(d.last.at)}. {d.last.reason}</p> : null}
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    <div className="row mt" role="group" aria-label="Show">{LAUNCH_TABS.map(([k, w]) => <button key={k} className={`btn sm${tab === k ? '' : ' ghost'}`} aria-pressed={tab === k} onClick={() => { setTab(k); setMore(60); }}>{w} {k === 'all' ? d.items.length : d.counts[k] ?? 0}</button>)}</div>
+    <input className="mt" aria-label="Find a feature" placeholder="Find a feature" value={find} onChange={e => setFind(e.target.value)} />
+    <div className="mt">{list.slice(0, more).map(r => { const [w, tone] = LAUNCH_WORD[r.state]; return <div key={r.id} style={{ padding: '10px 0', borderTop: '1px solid var(--line)' }}>
+      <div className="row" style={{ justifyContent: 'space-between', gap: 10 }}><div style={{ minWidth: 0, flex: 1 }}><strong>{r.name}</strong><div className="small muted">{r.state === 'on' ? r.line : r.why}{r.at && r.by ? ` · ${r.by}, ${day(r.at)}` : ''}</div></div>
+        <Pill tone={tone as never}>{w}</Pill>
+        <button className="btn sm ghost" disabled={busy} onClick={() => setEdit(edit?.id === r.id ? null : { id: r.id, state: r.proof ? 'ready' : 'needs', words: r.proof ?? '', reason: '' })} aria-label={`Record a test: ${r.name}`}>Record</button>
+        <a className="btn sm ghost" href="#/switchdesk" aria-label={`Switch desk: ${r.name}`} title={r.id}>Switch</a></div>
+      {edit?.id === r.id ? <div className="mt"><select aria-label="State" value={edit.state} onChange={e => setEdit({ ...edit, state: e.target.value })}>
+          <option value="ready">Ready: tested</option><option value="needs">Needs something</option><option value="no">Not yet</option><option value="clear">Remove the record</option></select>
+        {edit.state !== 'clear' ? <textarea className="mt" aria-label="What was tested, or what is missing" placeholder={edit.state === 'ready' ? 'What was tested, by whom, and the result' : 'What is missing'} maxLength={300} value={edit.words} onChange={e => setEdit({ ...edit, words: e.target.value })} /> : null}
+        <input className="mt" aria-label="Reason" placeholder="Reason" maxLength={300} value={edit.reason} onChange={e => setEdit({ ...edit, reason: e.target.value })} />
+        <div className="row mt"><button className="btn sm" disabled={busy || !!problem} onClick={save}>Save</button>{problem ? <span className="small muted">{problem}</span> : null}</div></div> : null}
+    </div>; })}
+      {!list.length ? <p className="muted small">Nothing here.</p> : null}
+      {list.length > more ? <button className="btn sm ghost mt" onClick={() => setMore(more + 60)}>Show more ({list.length - more})</button> : null}</div>
+  </Card>;
+}
