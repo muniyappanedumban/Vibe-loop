@@ -1,6 +1,7 @@
 // RAJI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
+import { FamilyControls } from '../components/ScamShield';
 import { PromoSlot } from '../components/PromoSlot';
 import { doAsk } from '../lib/playingNow';
 import { hushShown } from '../lib/sides';
@@ -436,6 +437,7 @@ export function RjiShield() {
   const tone = (l: string) => l === 'danger' ? C.pink : l === 'warning' ? C.warn : k.accent;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_shield", "RAJI Shield")} sub={$t('app.screens.RjiShield.subtitle', 'Scam, phishing and threat signs in what you receive. Fixed rules; nothing of yours is read beyond what LoopVib already stores.')} />
+    <FamilyControls />
     <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiShield.check', 'IS THIS REAL?')}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6, marginBottom: 8 }}>{(['message', 'payment', 'document', 'link', 'contact'] as const).map(x => <Chip key={x} label={$t(`app.screens.RjiShield.kind_${x}`, x[0].toUpperCase() + x.slice(1))} active={kind === x} color={k.accent} onPress={() => setKind(x)} />)}</View>
       <Field placeholder={$t('app.screens.RjiShield.paste', 'Paste the message, link or request here')} value={text} onChangeText={setText} multiline />

@@ -1456,6 +1456,8 @@ from . import maker; app.include_router(maker.router)  # Design maker + Story ma
 from . import design_library; app.include_router(design_library.router)  # ready-made designs for the Design maker (features.designLibrary, OFF)
 from . import maker_video; app.include_router(maker_video.router)  # Story slides as a 60-second video (features.storyVideo, OFF)
 from . import biz_stamps; app.include_router(biz_stamps.router)  # Stamp card for a shop's customers (features.bizStampCard, OFF)
+from . import family_shield, biz_winback, biz_visits  # Family Scam Shield, Win back, QR to shop visits (features.familyShield, bizWinBack, bizQrVisits, all OFF)
+for _m in (family_shield, biz_winback, biz_visits): app.include_router(_m.router)
 from . import travel; app.include_router(travel.router)  # R154 places and travel, OFF
 from . import trips; app.include_router(trips.router)  # R154 trips, OFF
 from . import trip_route, trip_local, trip_extras, photo_maker, my_style; [app.include_router(x.router) for x in (trip_route, trip_local, trip_extras, photo_maker, my_style)]  # directions by vehicle and trip cost (owner 14 Dec), OFF
