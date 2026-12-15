@@ -59,7 +59,7 @@ import { SystemCheck } from './pages/SystemCheck';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
 import { Zones } from './pages/Zones';
-import { PersonBilling } from './pages/PersonBilling';
+import { Bills, PersonBilling } from './pages/PersonBilling';
 import { Coupons } from './pages/Coupons';
 import { Costs } from './pages/Costs';
 import { AiModels } from './pages/AiModels';
@@ -1759,7 +1759,7 @@ function LimitsPage() {
     <div className="grid g2">
       <Card title="Feature switches" extra={<Pill tone="red">{FEATURE_KEYS.filter(k => !(k in PLANNED_SWITCHES) && e.eff.features[k] !== true).length} off</Pill>}>
         {FEATURE_KEYS.filter(k => !(k in PLANNED_SWITCHES)).map(k => { const on = e.eff.features[k] === true; const set = e.draft.features && k in e.draft.features;
-          return <div key={k} className="frow" data-feature={k}><div className="grow"><b>{FEATURE_DESC[k] ?? keyWords(k)}</b><code className="easykey">features.{k}</code></div><Src set={!!set} />
+          return <div key={k} className="frow" data-feature={k}><div className="grow"><b title={`features.${k}`}>{FEATURE_DESC[k] ?? keyWords(k)}</b></div><Src set={!!set} />
             {set && <button className="iconbtn sm" aria-label={'Clear ' + k} onClick={() => e.upd(d => { delete d.features[k]; })}><Icon name="x" size={13} /></button>}
             <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.features = { ...(d.features ?? {}), [k]: !on }; })} /></div>; })}
       </Card>
@@ -2486,6 +2486,13 @@ function MemberAccountMode({ id }: { id: string }) {
     </>}
   </>;
 }
+/** One person's billing inside their own panel. It loads only when asked for, because every look is kept in the history. */
+function MemberBilling({ id }: { id: string }) {
+  const [open, setOpen] = useState(false); const toast = useContext(ToastCtx);
+  const fin = (useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []).includes('finance.read');
+  if (!fin) return null;
+  return <><h6 className="dsec">Billing</h6>{open ? <Bills id={id} say={toast} /> : <div><button className="btn sm ghost" onClick={() => setOpen(true)}>Show orders, plans and refunds</button><p className="note">Opening this is kept in the history.</p></div>}</>;
+}
 function MemberDrawer({ id, close }: { id: string; close: () => void }) {
   const r = useApi<Member>('/admin/users/' + encodeURIComponent(id));
   useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && close(); addEventListener('keydown', f); return () => removeEventListener('keydown', f); }, [close]);
@@ -2510,6 +2517,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
         <span>Joined</span><span>{when(m.createdAt)}</span><span>User id</span><code>{m.id}</code></div>
       <MemberSecurity id={m.id} />
       <MemberAccountMode id={m.id} />
+      <MemberBilling key={m.id} id={m.id} />
     </>}
   </aside></div>;
 }
