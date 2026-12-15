@@ -113,7 +113,22 @@ def strip_image(data: bytes, mime: str) -> bytes:
         if mime == "image/webp": return strip_webp(data)
     except Exception as e:                         # never fail an upload over metadata; keep and log
         log.warning("metadata strip failed (%s)", type(e).__name__)
+        return _drawn_again(data, mime)
     return data
+
+
+def _drawn_again(data: bytes, mime: str) -> bytes:
+    """A picture whose parts can't be walked may still say where it was taken: draw it again without its notes. One that can't be opened at all is kept."""
+    import io
+    from PIL import Image, ImageOps
+    try:
+        with Image.open(io.BytesIO(data)) as im:
+            fmt = {"image/jpeg": "JPEG", "image/png": "PNG", "image/webp": "WEBP"}[mime]; im = ImageOps.exif_transpose(im)
+            if fmt == "JPEG" and im.mode not in ("RGB", "L", "CMYK"): im = im.convert("RGB")
+            new = Image.new(im.mode, im.size); new.paste(im)
+            if im.mode == "P" and im.getpalette(): new.putpalette(im.getpalette())
+            out = io.BytesIO(); new.save(out, fmt, **({} if fmt == "PNG" else {"quality": 92})); return out.getvalue()
+    except Exception as e: log.warning("picture not drawn again (%s)", type(e).__name__); return data
 
 
 def strip_file(path: str, mime: str) -> bool:
