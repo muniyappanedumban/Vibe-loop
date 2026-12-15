@@ -21,7 +21,7 @@ export function Developers({ adv, f, part }: { adv: Advertiser; f?: Record<strin
   return (
     <section className="page" data-mscreen="Developers" aria-labelledby="dev-title">
       <h1 id="dev-title">{devSections(f).find(([p]) => p === part)?.[1]}</h1>
-      {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : null}
+      {q.error ? <ErrorBox error={q.error} retry={q.reload} /> : q.loading && !c && (part === 'logs' || part === 'try') ? <Loading /> : null}
       {part === '' && <><p className="muted">Connect your shop, booking or billing system to LoopVib. Prices are set by LoopVib; nothing is charged while no price is set.</p>
         <div className="stats">
           <Stat label="Messages, last 30 days" value={c ? c.usage.month.toLocaleString('en-IN') : '—'} note="Test keys not counted" />
@@ -47,8 +47,8 @@ function Logs() {
   const { items, days, most } = q.data;
   return <section className="card"><div className="row"><h2 className="grow">API calls</h2><button type="button" className="btn" onClick={q.reload}>Refresh</button></div>
     <p className="small muted">The newest {most} calls of the last {days} days. Messages and customers are never written here. Answers from your own system are under <a href="#/developers/webhooks">Webhooks</a>.</p>
-    {items.length ? <div className="table-wrap"><table><thead><tr><th scope="col">When (IST)</th><th scope="col">Call</th><th scope="col">Key</th><th scope="col">Answer</th></tr></thead>
-      <tbody>{items.map((x, i) => { const r = callResult(x); return <tr key={`${x.at}-${i}`}><td className="nowrap">{when(x.at)}</td><td>{callName(x.call)}</td><td>{x.key} …{x.last4}{x.test && <> <span className="pill pill--muted">Test</span></>}</td><td><span className={`pill pill--${r.ok ? 'ok' : 'warn'}`} style={{ whiteSpace: 'normal' }}>{r.text}</span></td></tr>; })}</tbody></table></div>
+    {items.length ? <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>{items.map((x, i) => { const r = callResult(x); return <li key={`${x.at}-${i}`} className="row" style={{ padding: '10px 0', borderTop: '1px solid var(--line)' }}>
+      <span className="grow" style={{ flexBasis: 200 }}><b>{callName(x.call)}</b><br /><span className="small muted">{when(x.at)} · {x.key} …{x.last4}{x.test ? ' · test key' : ''}</span></span><span className={`pill pill--${r.ok ? 'ok' : 'warn'}`} style={{ whiteSpace: 'normal' }}>{r.text}</span></li>; })}</ul>
       : <Empty title="No calls yet">Each call you make with a key is listed here.</Empty>}
   </section>;
 }
@@ -91,8 +91,9 @@ function Thread({ id, box, assignee, done }: { id: string; box: Box; assignee: s
     <form onSubmit={e => { e.preventDefault(); a.run(async () => { if (!text.trim()) throw new Error('Write a message.'); await api(`${at}/reply`, { method: 'POST', body: { text: text.trim() } }); setText(''); q.reload(); done(); }); }}>
       <Field label="Reply"><textarea rows={2} maxLength={4000} value={text} onChange={e => setText(e.target.value)} /></Field>
       <FormError err={a.err} /><div className="row"><button className="btn btn--primary" disabled={a.busy}>Send</button>
-        {box.canAssign ? <select aria-label="Who answers" disabled={a.busy} value={assignee} onChange={e => give(e.target.value)}><option value="">Nobody yet</option>{box.team.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+        {box.canAssign ? null
           : assignee === box.me ? <button type="button" className="btn" disabled={a.busy} onClick={() => give('')}>Give it back</button> : !assignee && <button type="button" className="btn" disabled={a.busy} onClick={() => give(box.me)}>I will answer</button>}</div>
+      {box.canAssign && <Field label="Who answers"><select disabled={a.busy} value={assignee} onChange={e => give(e.target.value)}><option value="">Nobody yet</option>{box.team.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>}
     </form></div>;
 }
 

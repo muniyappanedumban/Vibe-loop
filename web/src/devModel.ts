@@ -14,7 +14,7 @@ export type Call = { at: number; key: string; last4: string; test: boolean; call
 const WHY: Record<string, string> = { not_allowed: 'The person did not say yes, or pressed Stop', 'outside_24h: use an approved template': 'More than 24 hours since they wrote: use an approved template' };
 const DONE: Record<string, string> = { 'POST /business-api/messages': 'Send a message', 'GET /business-api/messages/{mid}': 'Read a message status', 'GET /business-api/templates': 'List templates', 'GET /business-api/webhook': 'Read webhook settings' };
 export const callName = (c: string): string => (Object.hasOwn(DONE, c) ? DONE[c] : c);
-export const callResult = (c: Pick<Call, 'status' | 'why'>): { ok: boolean; text: string } => (c.status < 400 ? { ok: true, text: `${c.status} Done` } : { ok: false, text: `${c.status} ${Object.hasOwn(WHY, c.why) ? WHY[c.why] : c.why || 'Refused'}` });
+export const callResult = (c: Pick<Call, 'status' | 'why'>): { ok: boolean; text: string } => (c.status < 400 ? { ok: true, text: `${c.status} Done` } : { ok: false, text: `${c.status} ${Object.hasOwn(WHY, c.why) ? WHY[c.why] : c.why.startsWith('Not available for: ') ? 'LoopVib has not turned on this kind of message yet' : c.why || 'Refused'}` });
 
 /** The wallet lines made by the Business API, newest first as the server sends them. */
 export const apiMoves = <T extends { kind: string }>(h: T[] | undefined): T[] => (h ?? []).filter(x => x.kind === 'bizapi');
