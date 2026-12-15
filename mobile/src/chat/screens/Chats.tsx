@@ -900,7 +900,7 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
     : parseToken(msg.text) ? <><TokenCard tk={parseToken(msg.text)!} me={me} onOpenId={onId} />{dateOf(msg.text) ? <AddToPlans msg={msg} {...dateOf(msg.text)!} /> : null}</>
     : !me && msg.kind === 'text' ? <View><RichText text={msg.text} me={me} onMention={onId} scale={fs} /><MsgTranslate msgId={msg.id} text={msg.text} at={msg.at} /></View>
     : <RichText text={msg.text} me={me} onMention={onId} scale={fs} />;
-  const tick = me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><StatusMark status={msg.status} style={marks} onBubble={me} face={peer} dim={me ? 'rgba(255,255,255,.62)' : CC.inkSoft} read={me ? '#5CE1E6' : '#2B8CFF'} /></Fx> : null;
+  const tick = me && msg.status ? <Fx on={moRead} kind="pop" changesOnly trigger={msg.status}><StatusMark status={msg.status} style={marks} onBubble face={peer} dim="rgba(255,255,255,.62)" read="#5CE1E6" /></Fx> : null;
   const inMeta = v2 ? <View style={{ flexDirection: 'row', alignSelf: 'flex-end', alignItems: 'center', gap: S.xs, marginTop: 2, marginBottom: msg.reactions.length ? 8 : 0 }}><Text style={{ fontSize: 10, color: me ? 'rgba(255,255,255,.9)' : skyC?.inkSoft ?? CC.inkSoft }}>{msg.pending ? $t('app.chat.screens.Chats.sending', 'Sending…') : msg.sendAt && msg.sendAt > Date.now() ? `Scheduled ${when(msg.sendAt)}` : clock(msg.at)}{msg.edited ? ' · edited' : ''}</Text>{tick}</View> : null;
   const ownControls = hasOwnControls(msg, pressableWords(said)) || !!parseToken(said);
   const reacts = msg.reactions.reduce<Record<number, number>>((a, r) => ((a[r.moji] = (a[r.moji] || 0) + 1), a), {});
