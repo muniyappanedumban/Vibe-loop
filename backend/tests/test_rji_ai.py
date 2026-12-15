@@ -263,3 +263,12 @@ def test_conversations_search_pin_rename_archive(client, riya, on, no_model):
     assert b not in L() and L(archived=True) == [b]
     assert client.patch(f"/rji/conversations/{a}", headers=login(client, "u1@demo.vibeloop.app"), json={"pinned": False}).status_code == 404     # not mine
     client.delete("/rji/conversations", headers=riya)
+
+
+def test_the_admin_overview_shows_the_switches_as_they_are_now(client, admin):
+    """It read the built-in defaults, so it said Off while RAJI was on for everyone."""
+    b = (client.get("/admin/config/layers", headers=admin).json()["layers"].get("base")) or {}; was = dict(b.get("features") or {})
+    try:
+        assert client.put("/admin/config/base", headers=admin, json={**b, "features": {**was, "rji": True, "rjiChat": True}}).status_code == 200
+        ov = client.get("/admin/rji/overview", headers=admin).json(); assert ov["on"] is True and ov["engines"]["rjiChat"] is True and ov["engines"]["rjiVoice"] is False
+    finally: client.put("/admin/config/base", headers=admin, json={**b, "features": {**was, "rji": False, "rjiChat": False}})

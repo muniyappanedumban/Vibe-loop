@@ -27,7 +27,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M
-from .config_resolver import BASE
+from .config_resolver import BASE, resolve
 from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
@@ -274,7 +274,8 @@ def overview(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     today = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.like(f"use:%:{_day()}"))).all()
     reqs = sum(int(x) for r in today for x in (r.value or {}).values() if isinstance(x, int))
     acts = db.scalar(select(func.count()).select_from(M.Audit).where(M.Audit.action == "rji.act", M.Audit.at > now - 86_400_000)) or 0
-    return {"on": bool(BASE["features"].get("rji")), "stopped": stopped(db), "emergency": emergency_json(db), "engines": {k: bool(BASE["features"].get(k)) for k in ENGINES},
+    live = resolve(db)["features"]      # what the switches say now, not the built-in defaults
+    return {"on": live.get("rji") is True, "stopped": stopped(db), "emergency": emergency_json(db), "engines": {k: live.get(k) is True for k in ENGINES},
             "people": {"withSettings": settled, "activeToday": len(today), "paidByTier": by_tier}, "requestsToday": reqs, "actionsToday": acts, "plans": plans(db)}
 
 def emergency_json(db: Session) -> dict:
