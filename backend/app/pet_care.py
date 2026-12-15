@@ -137,7 +137,7 @@ def pet_answer(db: Session, u: M.User, q: str) -> dict | None:
     """RAJI on pets. An urgent sign always gets "call a vet now"; a food gets the checked list or "I don't know". Anything else is left to the other answers."""
     if not _feature(db, u, "rajiPets") or re.search(r"\b(bit|bite|bites|bitten|scratched me)\b", q, re.I): return None      # a person who was hurt is never sent to a vet
     kinds = [k for k, rx in ANIMAL.items() if re.search(rf"\b({rx})\b", q, re.I)]
-    if not kinds and (m := re.search(r"\bmy pet\b", q, re.I)) is None:
+    if not kinds and not re.search(r"\bmy pet\b", q, re.I):
         names = {p.name.lower(): p.species for p in db.scalars(select(B12Pet).where(B12Pet.owner_id == u.id).limit(20))}
         kinds = [s for n, s in names.items() if re.search(rf"\b{re.escape(n)}\b", q, re.I)][:1]
         if not kinds: return None
