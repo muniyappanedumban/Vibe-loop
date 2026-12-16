@@ -197,6 +197,8 @@ SHOP_DOORS = [
     "shop_store_tools.py:kitchen /shop/stores/{sid}/kitchen", "shop_store_tools.py:look /shop/stores/{sid}/photos/look", "shop_store_tools.py:names /shop/stores/{sid}/names",
     "shop_store_tools.py:read_it /shop/stores/{sid}/products/read", "shop_store_tools.py:read_list /shop/stores/{sid}/list/read", "shop_store_tools.py:sort_photos /shop/stores/{sid}/photos/sort",
     "shop_store_tools.py:today /shop/stores/{sid}/today",
+    # read by vibeloop6, 16 Dec: shop_base.store_of with the "orders" role first, then the order must be that store's
+    "shop_order_times.py:new_code /shop/stores/{sid}/hand-code/{pid}",
 ]
 
 def test_every_other_door_to_a_business_is_under_business():
