@@ -34,9 +34,11 @@ def brief(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     due_today = sorted((x for x in tasks if isinstance(x.get("dueAt"), int) and x["dueAt"] <= end_today), key=lambda z: z.get("dueAt") or 0)
     overdue = [x for x in tasks if isinstance(x.get("dueAt"), int) and x["dueAt"] < now]
     inbox = [x for x in (_doc(db, f"inbox:{u.id}").get("items") or []) if x.get("status") == "waiting"]
+    asks = [x for x in inbox if x.get("kind") == "ask"]; inbox = [x for x in inbox if x.get("kind") != "ask"]      # raji_yes: requests, not messages
     flags = [x for x in (_doc(db, f"shield:{u.id}").get("items") or []) if isinstance(x.get("at"), int) and now - x["at"] < DAY_MS]
 
     bits = []
+    if asks: bits.append(f"{len(asks)} request{'s' if len(asks) != 1 else ''} waiting for your yes")
     if inbox: bits.append(f"{len(inbox)} message{'s' if len(inbox) != 1 else ''} waiting for a reply")
     if due_today: bits.append(f"{len(due_today)} reminder{'s' if len(due_today) != 1 else ''} due today")
     if overdue: bits.append(f"{len(overdue)} overdue")

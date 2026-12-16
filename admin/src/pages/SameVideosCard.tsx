@@ -5,7 +5,7 @@ import { api } from '../api';
 
 type Side = { id: string; by: string; at: number; text: string; url: string };
 type Pair = { id: string; exact: boolean; sameAuthor: boolean; new: Side; old: Side; seen: { by: string; at: number } | null };
-const day = (ms: number) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const day = (ms: number) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
 export default function SameVideosCard() {
   const { Card, Pill } = KIT; const [d, setD] = useState<{ on: boolean; since: number | null; items: Pair[] } | null>(null); const [seen, setSeen] = useState(false); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);

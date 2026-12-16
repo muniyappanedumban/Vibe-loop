@@ -140,6 +140,7 @@ def _here(db: Session, u: M.User) -> None:
 
 def _may(db: Session, u: M.User, host: str, want: str) -> dict:
     """Asked fresh at every step. Raises with one plain sentence; gives the admin's row of the site."""
+    db.info.pop(("vl_features", u.id), None)      # the session keeps the switches of its start: switched off while a page was on its way must count
     from .rji_ai import gate, settings_of
     _here(db, u); gate(db, u, "integrations", count=False)
     if settings_of(db, u)["switches"].get("sites") is not True: raise HTTPException(403, "Help with websites is off in your RAJI settings")
@@ -266,13 +267,20 @@ def go(tid: str, b: Values, u: M.User = Depends(write_limit("assistant")), db: S
     t["state"] = "handed"; t.pop("yes"); _step(t, "hand", len(vals)); row.value = v; audit(db, u.handle, "rji.sites.fill", f"{t['host']} {len(vals)} boxes"); db.commit()
     return {"task": show(t), "url": t["url"], "host": t["host"], "fill": [{"name": k, "value": x} for k, x in vals.items()]}
 
+def _receipt(db: Session, u: M.User, t: dict) -> None:
+    """The yes and what came of it among the person's receipts (raji_yes, rjiYes OFF). The names of the boxes only, never what was typed."""
+    from . import raji_yes as Y
+    if not Y.on(db, u): return
+    names = ", ".join(x["label"] for x in t.get("fields") or [] if x["mine"]); n = t["filled"]
+    Y.receipt(db, u.id, {"id": t["id"], "title": "Fill in a form", "draft": names, "where": t["host"], "costPaise": 0}, "done" if n else "failed", f"{n} boxes typed into the page. You press the button yourself." if n else "Nothing was typed.")
+
 class DoneIn(BaseModel): filled: int = Field(ge=0, le=FIELDS); left: int = Field(ge=0, le=FIELDS)
 
 @router.post("/rji/sites/{tid}/done")
 def done(tid: str, b: DoneIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """What the phone says it typed. Asked twice: the first answer stays."""
     row, v, t = _mine(db, u, tid)
-    if t["state"] == "handed": t["state"] = "done"; t["filled"] = b.filled; t["left"] = b.left; _step(t, "filled", b.filled); row.value = v
+    if t["state"] == "handed": t["state"] = "done"; t["filled"] = b.filled; t["left"] = b.left; _step(t, "filled", b.filled); row.value = v; _receipt(db, u, t)
     db.commit(); return {"task": show(t)}
 
 @router.post("/rji/sites/{tid}/stop")

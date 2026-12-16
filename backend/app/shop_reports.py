@@ -78,7 +78,7 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
         return PA.by_service(recs)
     if name == "gst": return PA.gst_rows(_papers(db, a, b, store, near))
     if name == "money_back":
-        return [{"at": x["at"], "order": o.number, "store": s.name, "why": x["why"], "amount": x["gross"] + (x.get("buyerFee") or 0), "tax": x["tax"], "paidBy": s.name if p.state == "delivered" else "Nobody: it wasn't delivered", "state": "Asked for" if x["state"] == "asked" else "By hand"} for x, p, o, s in _backs(db, a, b, store, near) if x["state"] != "nothing was paid"]
+        return [{"at": x["at"], "order": o.number, "store": s.name, "why": x["why"], "amount": x["gross"] + (x.get("buyerFee") or 0), "tax": x["tax"], "paidBy": s.name if p.state == "delivered" else "Nobody: it wasn't delivered", "state": "Asked for" if x["state"] == "asked" else "Paid back" if x.get("paid") else "By hand"} for x, p, o, s in _backs(db, a, b, store, near) if x["state"] != "nothing was paid"]
     if name == "cash_book":
         if not store: raise HTTPException(422, "Choose a store")
         from .shop_pay import cash_rows

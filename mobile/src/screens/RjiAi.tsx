@@ -19,6 +19,8 @@ import { step, canUndo, optionNames, word, type Plan } from '../lib/rjiDoIt';
 import { RajiAsk } from './RajiAsk';
 import { RjiCreateEntry } from './RjiCreate';
 import { RjiLeadsCard } from './RjiLeads';
+import { AskFacts, AskUnsure, Receipts } from '../components/RajiYes';
+import { yesBody } from '../lib/rajiYes';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
@@ -291,7 +293,7 @@ export function RjiPlans({ navigation }: any) {
 }
 
 // ---------------------------------------------------------------- phase 3: inbox, rules, tasks, integrations (R192)
-type InboxItem = { id: string; kind: 'dm' | 'comment' | 'lead'; convId?: string; from?: string; heard: string; draft: string; lang?: string; mode: string; at: number; status: string };
+type InboxItem = { title?: string; canEdit?: boolean; where?: string; costPaise?: number; endsAt?: number; fp?: string; id: string; kind: 'dm' | 'comment' | 'lead' | 'ask'; convId?: string; from?: string; heard: string; draft: string; lang?: string; mode: string; at: number; status: string };
 type Rule = { id: string; kind: 'dm' | 'comment' | 'lead'; mode: 'suggest' | 'approve' | 'auto'; when: 'always' | 'away' | 'keywords'; keywords: string[]; text: string; on: boolean ; then?: 'reply' | 'remind' | 'notify'; inMin?: number };
 type RuleRun = { rule: string; kind: Rule['kind']; from: string | null; did: 'draft' | 'sent' | 'reminder' | 'notice' | 'full'; at: number };
 const ruleKind = (x: Rule['kind']) => x === 'dm' ? $t('app.screens.RjiRules.k_dm', 'Messages') : x === 'comment' ? $t('app.screens.RjiRules.k_comment', 'Comments') : $t('app.screens.RjiRules.k_lead', 'New leads');
@@ -353,25 +355,40 @@ function PhoneModelCard() {
 
 export function RjiInbox({ navigation }: any) {
   const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
-  const [items, setItems] = useState<InboxItem[] | null>(null); const [err, setErr] = useState<string | null>(null); const [edit, setEdit] = useState<Record<string, string>>({}); const [autoIds, setAutoIds] = useState<string[]>([]);
-  const load = () => { call<{ convIds: string[] }>('GET', '/rji/autochat').then(r => setAutoIds(r.convIds)).catch(() => {}); return call<{ items: InboxItem[] }>('GET', '/rji/inbox').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const [items, setItems] = useState<InboxItem[] | null>(null); const [err, setErr] = useState<string | null>(null); const [edit, setEdit] = useState<Record<string, string>>({}); const [autoIds, setAutoIds] = useState<string[]>([]); const [bound, setBound] = useState(false); const [busy, setBusy] = useState(''); const [again, setAgain] = useState(0);
+  const load = () => { call<{ convIds: string[] }>('GET', '/rji/autochat').then(r => setAutoIds(r.convIds)).catch(() => {}); return call<{ items: InboxItem[]; bound?: boolean }>('GET', '/rji/inbox').then(r => { setItems(r.items); setBound(r.bound === true); setAgain(n => n + 1); }).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_inbox", "RAJI Inbox")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
   const act = (p: Promise<unknown>, done: string) => p.then(() => { show(done); load(); }).catch(e => setErr(e?.message ?? 'Not done'));
+  // The yes goes out with the mark of what is on this screen. When anything changed meanwhile the server does nothing, and the new version is loaded here.
+  const yes = (it: InboxItem) => { if (busy) return; setBusy(it.id); setErr(null); const mine = edit[it.id];
+    (mine && mine !== it.draft ? call<InboxItem>('PUT', `/rji/inbox/${it.id}`, { draft: mine }) : Promise.resolve(it)).then(now => call<{ status?: string; result?: string }>('POST', `/rji/inbox/${it.id}/send`, yesBody(now)))
+      .then(r => { if (r?.status === 'failed') setErr(r.result || $t('app.screens.RjiInbox.failed', 'That did not work.')); else show(it.kind === 'ask' ? $t('app.components.RajiYes.done', 'Done') : 'Sent'); })
+      .catch(e => { setErr(e?.message ?? 'Not done'); if (bound) setEdit(x => { const { [it.id]: _, ...rest } = x; return rest; }); }).finally(() => { setBusy(''); load(); }); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_ai_inbox", "RAJI Inbox")} sub={$t('app.screens.RjiInbox.sub', 'Replies RAJI drafted for you. Nothing goes out without your tap.')} right={<Chip label={$t("app.screens.RjiAi.rules", "Rules")} color={k.accent} onPress={() => navigation.navigate('RjiRules')} />} />
     <LoadState loading={!items && !err} err={err} onRetry={() => { setErr(null); load(); }} empty={items && items.length === 0 ? $t('app.screens.RjiInbox.empty', 'Nothing waiting. Drafts appear here when a rule matches a message or comment.') : null} />
-    {(items ?? []).map(it => <Card key={it.id}>
+    {(items ?? []).map(it => it.kind === 'ask' || it.status !== 'waiting' ? <Card key={it.id}>
+      <Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiInbox.need_yes', 'YOUR YES IS NEEDED')} · {when(it.at)}</Text>
+      <Text style={[T.h3, { color: k.ink, marginTop: 4 }]}>{it.title ?? ''}</Text>
+      {it.canEdit && it.status === 'waiting' ? <Field label={$t('app.screens.RjiInbox.words', 'The exact words (you can change them)')} value={edit[it.id] ?? it.draft} onChangeText={v => setEdit(e => ({ ...e, [it.id]: v }))} multiline /> : <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>“{it.draft}”</Text>}
+      <AskFacts it={it} ink={k.ink} soft={k.soft} />
+      {it.status !== 'waiting' ? <AskUnsure it={it} soft={k.soft} done={() => act(call('DELETE', `/rji/inbox/${it.id}`), $t('app.components.RajiYes.put_away', 'Put away'))} /> : <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+        <Btn small title={$t('app.screens.RjiInbox.approve', 'Approve')} style={{ flex: 1 }} disabled={!!busy} onPress={() => yes(it)} />
+        <Btn small kind="ghost" title={$t('app.screens.RjiInbox.no', 'No')} disabled={!!busy} onPress={() => act(call('DELETE', `/rji/inbox/${it.id}`), 'Discarded')} /></View>}
+    </Card> : <Card key={it.id}>
       <Text style={[T.tiny, { color: k.soft }]}>{it.kind === 'dm' ? 'MESSAGE' : it.kind === 'lead' ? 'NEW LEAD' : 'COMMENT'} · {it.from ?? ''} · {when(it.at)}</Text>
       <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>“{it.heard}”</Text>
       <Field label={$t('app.screens.RjiInbox.draft', 'Reply (edit before sending)')} value={edit[it.id] ?? it.draft} onChangeText={v => setEdit(e => ({ ...e, [it.id]: v }))} multiline />
+      <AskFacts it={it} ink={k.ink} soft={k.soft} />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-        <Btn small title={$t('app.screens.RjiInbox.send', 'Send')} style={{ flex: 1 }} onPress={() => act((edit[it.id] && edit[it.id] !== it.draft ? call('PUT', `/rji/inbox/${it.id}`, { draft: edit[it.id] }) : Promise.resolve()).then(() => call('POST', `/rji/inbox/${it.id}/send`)), 'Sent')} />
+        <Btn small title={$t('app.screens.RjiInbox.send', 'Send')} style={{ flex: 1 }} disabled={!!busy} onPress={() => yes(it)} />
         <Btn small kind="ghost" title={$t('app.screens.RjiInbox.drop', 'Discard')} onPress={() => act(call('DELETE', `/rji/inbox/${it.id}`), 'Discarded')} />
       </View>
       {it.kind === 'dm' && it.convId ? <ToggleRow label={$t('app.screens.RjiInbox.autochat', 'Pick this chat for “Only chats I pick” (sends by itself only in that approval mode, with an Auto rule; labelled RAJI)')} value={autoIds.includes(it.convId)} onChange={v => act(call('PUT', `/rji/autochat/${it.convId}`, { on: v }), v ? 'Chat picked' : 'Chat no longer picked')} /> : null}</Card>)}
     {autoIds.length ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiInbox.autolist', 'CHATS I PICKED FOR SENDING BY ITSELF')} · {autoIds.length}</Text>
       {autoIds.map(id => <Row key={id} title={id} right={<Chip label={$t('app.screens.RjiInbox.autooff', 'Turn off')} color={k.accent} onPress={() => act(call('PUT', `/rji/autochat/${id}`, { on: false }), 'Chat no longer picked')} />} />)}</Card> : null}
+    {bound ? <Receipts accent={k.accent} soft={k.soft} when={when} again={again} /> : null}
   </Screen>{toast}</View>;
 }
 

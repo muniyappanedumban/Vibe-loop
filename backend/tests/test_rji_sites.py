@@ -137,3 +137,10 @@ def test_stop_now_and_other_people(client, riya, other, on, net):
 def test_limits_must_be_set_and_are_kept(client, riya, admin, on):
     client.put("/admin/rji/sites", headers=admin, json={"perDay": 1}); assert ask(client, riya).status_code == 200 and ask(client, riya).status_code == 429
     client.put("/admin/rji/sites", headers=admin, json={"perDay": None}); assert ask(client, riya).status_code == 409
+
+def test_the_yes_leaves_a_receipt_without_the_typed_words(client, riya, on, monkeypatch):
+    def fill():
+        tid = ask(client, riya, "fill").json()["task"]["id"]; do(client, riya, tid, "yes"); do(client, riya, tid, "go"); return client.post(f"/rji/sites/{tid}/done", headers=riya, json={"filled": 4, "left": 3}).json()["task"]["id"]
+    off = fill(); monkeypatch.setitem(BASE["features"], "rjiYes", True); tid = fill()
+    got = client.get("/rji/receipts", headers=riya).json()["items"]; mine = [x for x in got if x["id"] in (off, tid)]
+    assert [x["id"] for x in mine] == [tid] and mine[0]["status"] == "done" and mine[0]["where"] == "hall.example.org" and not any(v in str(mine) for v in ("Riya", "636001", "Is the hall free"))
