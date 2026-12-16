@@ -11,6 +11,7 @@ import { Screen, Header, Card, Btn, Chip, Field, LoadState, useToast } from '../
 import { call, online } from '../lib/api';
 import { AvailabilityBadge } from './Hub';
 import { useConfig } from '../lib/config';
+import { AboutAnOrder } from './shop/bits';
 import { useSkyline } from '../theme/skylineHooks';
 import { suggestCategory } from '../lib/ticketCategory';
 import { feature } from '../lib/config';
@@ -25,7 +26,7 @@ const STATUS: Record<string, string> = { open: 'New', assigned: 'Assigned', revi
 export function ContactSupport({ navigation, route }: any) {
   const { toast, show } = useToast(); const [module, setModule] = useState<'glow' | 'hush'>(route?.params?.module === 'hush' ? 'hush' : 'glow');
   const autoOn = useConfig(x => x.cfg.features.ticketAutoCategory === true);   // R71 #47 (OFF)
-  const [cat, setCat] = useState(''); const [picked, setPicked] = useState(false); const [subject, setSubject] = useState(String(route?.params?.subject ?? '').slice(0, 120)); const [details, setDetails] = useState(String(route?.params?.details ?? '').slice(0, 1500)); const [busy, setBusy] = useState(false);
+  const [cat, setCat] = useState(''); const [picked, setPicked] = useState(false); const [subject, setSubject] = useState(String(route?.params?.subject ?? route?.params?.about ?? '').slice(0, 120)); const [details, setDetails] = useState(String(route?.params?.details ?? '').slice(0, 1500)); const [busy, setBusy] = useState(false);
   const guess = autoOn && !picked ? suggestCategory(`${subject} ${details}`) : null;
   useEffect(() => { if (guess) setCat(guess); }, [guess]);
   const send = async () => {
@@ -40,6 +41,7 @@ export function ContactSupport({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={$t("app.screens.SupportTickets.contact_support", "Contact support")} sub={$t("app.screens.SupportTickets.a_person_on_our_team_replies_here", "A person on our team replies here")} />
       <AvailabilityBadge />
+      {route?.params?.about ? null : <AboutAnOrder navigation={navigation} />}
       <Field label={$t("app.screens.SupportTickets.subject", "Subject")} value={subject} onChangeText={setSubject} maxLength={120} placeholder={$t("app.screens.SupportTickets.e_g_can_t_upload_a_video", "e.g. Can't upload a video")} />
       <Field label={$t("app.screens.SupportTickets.what_happened", "What happened?")} value={details} onChangeText={setDetails} multiline maxLength={2000} placeholder={$t("app.screens.SupportTickets.steps_what_you_expected_what_you_saw", "Steps, what you expected, what you saw")} />
       <Text style={[T.small, { marginBottom: 8 }]} accessibilityRole="header">{$t("app.screens.SupportTickets.what_is_it_about", "What is it about?")}</Text>

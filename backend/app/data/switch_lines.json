@@ -3430,5 +3430,21 @@
   "shopCards": {
     "name": "Cards and bank",
     "line": "Needs a payment company."
+  },
+  "shopNear": {
+    "name": "Shops near me",
+    "line": "Shops near the person, on a list and on the map."
+  },
+  "shopVideos": {
+    "name": "Products in videos and posts",
+    "line": "People choose whether they see products in videos and posts."
+  },
+  "shopPriceDrop": {
+    "name": "Price drop messages",
+    "line": "A message when something on a person's wish list gets cheaper."
+  },
+  "shopBack": {
+    "name": "Tell me when it is back",
+    "line": "A message when a product that was out of stock can be ordered again."
   }
 }

@@ -1,0 +1,109 @@
+// The shop, the buyer's side: the pieces its pages share. Skyline in light, dark and glass; wide screens show more products in a row.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Image, Pressable, Text, View } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
+import { C, S, T } from '../../theme/tokens';
+import { Card, LoadState, Row, Screen } from '../../components/UI';
+import { Icon, type IconName } from '../../components/Icon';
+import { online } from '../../lib/api';
+import { inr } from '../../lib/locale';
+import { picture } from '../../lib/picture';
+import { t as $t, useSwitch } from '../../lib/config';
+import { mediaUri } from '../Studio';
+import { columns, isVideo, kmText, notNow, percentOff, starsText } from '../../shop/rules';
+import { useSkyline } from '../../theme/skylineHooks';
+import { loadMine, shop, useShop, usePart } from '../../shop/api';
+import type { Cart, Cost, Product } from '../../shop/types';
+
+/** The quiet fill of round buttons and tiles: Skyline's own in light, dark and glass. */
+export const useSoft = (): string => useSkyline('glow')?.c.surface2 ?? C.violetSoft;
+export const failed = (e: any): string => e?.message ?? $t('app.shop.failed', 'That didn’t work. Try again.');
+export const wrap = { flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: S.sm };
+export const gap = { marginTop: S.md };
+export const bold = () => ({ color: C.ink, fontWeight: '700' as const, fontSize: 15 });
+export const head = () => ({ color: C.ink, fontWeight: '700' as const, fontSize: 16, marginTop: S.lg, marginBottom: S.sm });
+export const rupees = (p: number | null): string => (p === null ? $t('app.shop.ask_price', 'Ask the shop for the price') : inr(p));
+
+/** Loads when the page opens and each time the person comes back to it. An old answer never replaces a newer one. */
+export function useLoad<A>(get: () => Promise<A>, deps: unknown[]) {
+  const [d, setD] = useState<A | null>(null); const [err, setErr] = useState<string | null>(null); const n = useRef(0);
+  const run = useRef(get); run.current = get;
+  const load = useCallback(async () => { const me = ++n.current; setErr(null); try { const r = await run.current(); if (me === n.current) setD(r); } catch (e) { if (me === n.current) setErr(failed(e)); } }, []);
+  const put = useCallback((r: A) => { n.current++; setD(r); setErr(null); }, []);
+  useFocusEffect(useCallback(() => { load(); return () => { n.current++; }; }, [load, ...deps]));   // eslint-disable-line react-hooks/exhaustive-deps
+  return { d, err, load, put, state: !d ? <LoadState loading={!err} err={err} offline={!!err && !online()} onRetry={load} /> : null };
+}
+
+/** The page every shop screen sits on: nothing of it is drawn while the shop is off. */
+export function ShopPage({ children, wide, kept, onRefresh, onEndReached, toast }: { children: React.ReactNode; wide?: boolean; /** stays open while the shop is off: orders already placed go on to their end */ kept?: boolean; onRefresh?: () => Promise<any>; onEndReached?: () => void; toast?: React.ReactNode }) {
+  const on = useSwitch('shop'); const mine = useShop(s => s.mine);
+  useEffect(() => { if (on && !mine) loadMine(); }, [on, mine]);
+  if (!on && !kept) return <Screen><LoadState empty={$t('app.shop.off', 'The shop isn’t open yet.')} /></Screen>;
+  return <View style={{ flex: 1 }}><Screen style={wide ? { maxWidth: 1120 } : undefined} onRefresh={onRefresh} onEndReached={onEndReached}>{children}</Screen>{toast}</View>;
+}
+
+const ICONS: Record<string, IconName> = { food: 'flame', quick: 'bolt', fashion: 'user', clothes: 'user', phones: 'bell', electronics: 'bolt', home: 'home', creators: 'star', gifts: 'gift', books: 'book', music: 'music', all: 'library', beauty: 'spark', print: 'copy', tools: 'gear' };
+export const iconOf = (k?: string | null): IconName => ICONS[k ?? ''] ?? 'shop';
+
+/** A product's picture; without one, a quiet tile with the kind's mark. */
+export function Pic({ uri, kind, size, ratio = 1, name }: { uri: string | null; kind?: string | null; size?: number; ratio?: number; name?: string }) {
+  const soft = useSoft();
+  const box = { width: size ?? ('100%' as const), aspectRatio: ratio, borderRadius: size && size < 80 ? 12 : 18, backgroundColor: soft, alignItems: 'center' as const, justifyContent: 'center' as const, overflow: 'hidden' as const };
+  return <View style={box}>{uri && !isVideo(uri) ? <Image source={{ uri: picture(mediaUri(uri) ?? uri, size ?? 400) }} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessible={!!name} accessibilityLabel={name} /> : <Icon name={isVideo(uri) ? 'play' : iconOf(kind)} size={size && size < 80 ? 22 : 36} color={C.violet} />}</View>;
+}
+
+export function Price({ price, was, big }: { price: number | null; was: number | null; big?: boolean }) {
+  const off = percentOff(price, was);
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 6 }}>
+    <Text style={{ color: C.ink, fontWeight: '800', fontSize: big ? 26 : 15 }}>{rupees(price)}</Text>
+    {off !== null ? <><Text style={[T.small, { textDecorationLine: 'line-through' }]}>{inr(was)}</Text><Text style={{ color: C.violet, fontWeight: '700', fontSize: big ? 15 : 12 }}>{$t('app.shop.off_percent', '{n}% off').replace('{n}', String(off))}</Text></> : null}</View>;
+}
+
+/** Where it comes from and how: plain labels, so the buyer knows before opening it. */
+export const wayText = (p: Pick<Product, 'way' | 'reach'>): string => (p.way === 'online' ? $t('app.shop.way_online', 'Opens their page') : p.reach ?? (p.way === 'quick' ? $t('app.shop.way_quick', 'Quick') : $t('app.shop.way_standard', 'By delivery')));
+
+export function ProductCard({ p, width, navigation }: { p: Product; width: number; navigation: any }) {
+  const cmp = usePart('compare'); const picked = useShop(s => s.compare.includes(p.id));
+  return <Card style={{ width, padding: 10, gap: 4, borderColor: cmp && picked ? C.violet : C.line }} onPress={() => navigation.push('ShopProduct', { id: p.id })}>
+    <Pic uri={p.picture} kind={p.kind} />
+    <Text numberOfLines={2} style={[bold(), { fontSize: 14, marginTop: 4 }]}>{p.name}</Text>
+    <Price price={p.price} was={p.was} />
+    <Text numberOfLines={2} style={T.small}>{[p.store.name, p.km === null ? '' : kmText(p.km)].filter(Boolean).join(', ')}</Text>
+    <Text numberOfLines={1} style={{ color: notNow(p, $t) ? C.inkSoft : C.violet, fontWeight: '700', fontSize: 12 }}>{notNow(p, $t) ?? wayText(p)}</Text>
+    {p.reviews > 0 ? <Text style={T.small}>{starsText(p.stars, p.reviews, $t)}</Text> : null}
+  </Card>;
+}
+
+/** Products next to each other: two on a phone, up to five on a wide screen. */
+export function Products({ items, navigation, row }: { items: Product[]; navigation: any; row?: number }) {
+  const [w, setW] = useState(0); const n = columns(w); const one = Math.floor((w - S.sm * (n - 1)) / n);
+  return <View onLayout={e => setW(Math.floor(e.nativeEvent.layout.width))} style={wrap}>{w ? items.slice(0, row ? Math.max(row * n, n) : undefined).map(p => <ProductCard key={p.id} p={p} width={one} navigation={navigation} />) : null}</View>;
+}
+
+/** Every charge on its own line; nothing is hidden in the total. */
+export function Costs({ costs, total, gst, name }: { costs: Cost[]; total: number; gst?: boolean; name?: string }) {
+  return <Card style={{ gap: 8 }}>
+    {costs.map(c => <View key={c.key} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={{ color: C.ink, flex: 1 }}>{c.name}</Text><Text style={{ color: C.ink, fontWeight: '600' }}>{c.amount < 0 ? `−${inr(-c.amount)}` : inr(c.amount)}</Text></View>)}
+    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 }}><View style={{ flex: 1 }}><Text style={bold()}>{name ?? $t('app.shop.to_pay', 'To pay')}</Text>{gst ? <Text style={T.small}>{$t('app.shop.gst_in', 'GST included')}</Text> : null}</View><Text style={[bold(), { fontSize: 18 }]}>{inr(total)}</Text></View>
+  </Card>;
+}
+
+/** The cart with its number, at the top right of the shop's pages. */
+export function CartButton({ navigation }: { navigation: any }) {
+  const n = useShop(s => s.cart); const soft = useSoft();
+  return <Pressable onPress={() => navigation.navigate('ShopCart')} accessibilityRole="button" accessibilityLabel={$t('app.shop.cart_n', 'My cart, {n}').replace('{n}', String(n))} hitSlop={6}
+    style={{ minWidth: 44, height: 44, paddingHorizontal: 12, borderRadius: 22, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: soft }}><Text maxFontSizeMultiplier={1.3} style={{ color: C.violet, fontWeight: '800' }}>{n > 0 ? $t('app.shop.cart_short_n', 'Cart {n}').replace('{n}', String(n)) : $t('app.shop.cart_short', 'Cart')}</Text></Pressable>;
+}
+export const keepCart = (c: Cart): Cart => { useShop.setState({ cart: c.count }); return c; };
+export const putLine = (productId: string, variantId: string | null, qty: number) => shop.line(productId, variantId, qty).then(keepCart);
+/** On the help page for somebody who ordered something: also the way in to My orders while the shop is off. */
+export function AboutAnOrder({ navigation }: { navigation: any }) {
+  const [has, setHas] = useState(false); useEffect(() => { let on = true; if (online()) shop.orders('all', '').then(r => { if (on) setHas(r.items.length > 0); }).catch(() => {}); return () => { on = false; }; }, []);
+  return has ? <Card style={{ marginBottom: S.md, paddingVertical: 4 }}><Row icon="archive" title={$t('app.shop.about_order', 'Is it about an order?')} sub={$t('app.shop.about_order_sub', 'Open My orders')} onPress={() => navigation.navigate('ShopOrders')} /></Card> : null;
+}
+/** A product with sizes can't go in without one: its page is opened to choose. */
+export const needsSize = (e: any): boolean => e?.status === 400 && /size/i.test(String(e?.message ?? ''));
+/** A shop's own page (vibeloop10). */
+export const STORE = 'ShopStorePage';
+/** Opens the chat with the shop, about a product or an order. */
+export const askShop = (navigation: any, store: string, about?: string) => shop.chat(store, about).then(r => navigation.navigate('ChatRoom', { id: r.convId }));
