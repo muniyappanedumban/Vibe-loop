@@ -500,7 +500,9 @@ import { ShopProduct, ShopReviews, ShopCompare } from '../shop/Product';
 import { ShopCart, ShopCheckout } from '../shop/Buy';
 import { ShopOrders, ShopOrder, ShopProblem, ShopBill } from '../shop/Orders';
 import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings } from '../shop/Mine';
-Object.assign(ADDON_SCREENS, { ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { ShopBrandList, ShopBrand, ShopBrandChoice } from '../shop/Brands';
+import { OwnApp } from '../OwnApp';
+Object.assign(ADDON_SCREENS, { OwnApp, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
 import { ShopDriverMoney } from '../../shop/DriverMoney';
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)

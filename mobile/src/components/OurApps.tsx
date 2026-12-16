@@ -1,13 +1,13 @@
 // "Our apps" (sister apps) — server-driven: GET /apps/family?platform=… decides whether anything shows, where
 // (home section, a top-bar icon that opens a sheet, or both), the style (cards or an icon grid), labels, logos and links.
-// Tapping an app tries its app link first (myapp:// or intent://) so an installed app opens directly; if that fails the
+// Tapping an app opens it when it is on the phone (Android by its name, or an app link myapp:// or intent://; lib/ownApps.ts); if that fails the
 // store opens (Google Play on Android, App Store on iPhone) or the web link. Nothing renders when the server says off.
 // The update note itself is vibeloop2's UpdateNote (SystemStates.tsx, #330), which reads /apps/update.
 import { useBtnSize } from '../lib/topFit';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useState } from 'react';
-import { AppState, View, Text, Pressable, Image, Linking, Platform, ScrollView, Modal } from 'react-native';
+import { AppState, View, Text, Pressable, Image, Platform, ScrollView, Modal } from 'react-native';
 import { Rise } from '../lib/motionKit';
 import { Ev } from '../lib/motionEvent';
 import { MomentArt } from './MomentArt';
@@ -15,13 +15,14 @@ import { tileMoment, type TileStep } from '../lib/appTileMoment';
 import { T, C, R } from '../theme/tokens';
 import { call, useSession } from '../lib/api';
 import { Icon, IconName } from './Icon';
+import { openOwnApp } from '../lib/ownApps';
 import { useNavigation } from '@react-navigation/native';
-import { useConfig } from '../lib/config';
+import { useConfig, useSwitch } from '../lib/config';
 import { onLeave, same, scope } from '../lib/accountScope';
 
 const PLATFORM = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
 const CTA: Record<string, string> = { play_store: 'Get it on Google Play', app_store: 'Download on the App Store', link: 'Open link' };
-type Item = { id: string; name: string; tagline: string; iconUrl: string | null; link: { platform: string; url: string; kind: string; appUrl: string | null } };
+type Item = { id: string; name: string; tagline: string; iconUrl: string | null; link: { platform: string; url: string; kind: string; appUrl: string | null; package?: string } };
 type Family = { enabled: boolean; title?: string; subtitle?: string; placement?: 'home' | 'top' | 'both'; style?: 'cards' | 'icons';
   top?: { icon: string; imageUrl: string | null; label: string }; showTagline?: boolean; openLabel?: string | null; items: Item[] };
 
@@ -38,14 +39,7 @@ function useFamily() {
   return data?.enabled && data.items.length ? data : null;
 }
 
-async function openApp(it: Item, step: (s: TileStep) => void) {
-  call('POST', `/apps/family/${it.id}/open`, { platform: PLATFORM }).catch(() => {});
-  if (it.link.appUrl && PLATFORM !== 'web') {
-    try { await Linking.openURL(it.link.appUrl); step('opened'); return; } catch { step('missing'); /* not installed → store */ }
-  }
-  else step('store');
-  Linking.openURL(it.link.url).catch(() => {});
-}
+const openApp = (it: Item, step: (s: TileStep) => void) => { openOwnApp(it, step); };
 
 /** Our logos are white on see-through: they need something dark behind them, in a light screen too. A picture with its own background covers it. */
 function Logo({ it, size }: { it: Item; size: number }) {
@@ -55,10 +49,11 @@ function Logo({ it, size }: { it: Item; size: number }) {
       <Text style={{ fontWeight: '800', color: C.violet, fontSize: size * 0.4 }}>{it.name[0]}</Text></View>;
 }
 
-function Apps({ d, inSheet }: { d: Family; inSheet?: boolean }) {
+function Apps({ d, inSheet, close }: { d: Family; inSheet?: boolean; close?: () => void }) {
+  const nav = useNavigation<any>(), page = useSwitch('ownApps');      // each app has its own page (OwnApp) while ownApps is on
   // The tile that was pressed, and what came of it: it went to the app, the app is not here, the store opens, or the person is back.
   const [at, setAt] = useState<{ id: string; n: number; step: TileStep } | null>(null); const gone = React.useRef(false);
-  const go = (it: Item) => { setAt(a => ({ id: it.id, n: (a?.n ?? 0) + 1, step: 'pressed' })); openApp(it, step => { gone.current = step === 'opened'; setAt(a => (a?.id === it.id ? { ...a, step } : a)); }); };
+  const go = (it: Item) => { if (page) { close?.(); nav.navigate('OwnApp', { id: it.id }); return; } setAt(a => ({ id: it.id, n: (a?.n ?? 0) + 1, step: 'pressed' })); openApp(it, step => { gone.current = step === 'opened'; setAt(a => (a?.id === it.id ? { ...a, step } : a)); }); };
   useEffect(() => { const s = AppState.addEventListener('change', x => { if (x === 'active' && gone.current) { gone.current = false; setAt(a => (a ? { ...a, step: 'back' } : a)); } }); return () => s.remove(); }, []);
   const Tile = (it: Item, i: number, size: number) => { const here = at?.id === it.id ? at : null; const k = tileMoment(it.id, here?.step ?? 'rest');
     return <View style={{ alignItems: 'center' }}><Rise motionKey="both.moment_onetap_01" index={i}><Ev motionKey="both.moment_onetap_02" kind="pop" when={!!here} trigger={here?.n}><Logo it={it} size={size} /></Ev></Rise>{k ? <MomentArt motionKey={k} trigger={here?.n} size={28} /> : null}</View>; };
@@ -129,7 +124,7 @@ export function OurAppsTopButton({ size: size0 = 40 }: { size?: number }) {
       <View accessibilityViewIsModal style={{ backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 20, paddingBottom: 36 }}>
         <Text style={T.h2 ?? T.h3}>{d.title}</Text>
         {d.subtitle ? <Text style={T.small}>{d.subtitle}</Text> : null}
-        <Apps d={d} inSheet />
+        <Apps d={d} inSheet close={() => setOpen(false)} />
       </View>
     </MoModal>
   </>);

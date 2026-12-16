@@ -35,3 +35,10 @@ export type Repeat = { id: string; lines: { productId: string; variantId: string
 export const PARTS = ['near', 'offers', 'rewards', 'wishes', 'compare', 'videos', 'raji', 'priceDrop', 'back'] as const;
 export type Part = (typeof PARTS)[number];
 export type Mine = { simple: boolean; parts: Record<Part, { allowed: boolean; on: boolean }> };
+// Other brands: a link and a promotion, nothing else.
+export type BrandCard = { id: string; name: string; what: string; picture: string | null; label: 'partner' | 'sponsored'; host: string; about?: string; pictures?: string[]; until?: number | null };
+export type Brands = { kinds: { id: string; name: string }[]; items: BrandCard[]; next: string | null };
+export type BrandChoice = { show: boolean; pick: boolean; hidden: { id: string; name: string }[] };
+// The live map before ordering. Drivers are rough spots without a name; null = not known yet.
+export type Span = { from: number; to: number; unit?: 'minute' | 'day' };
+export type LiveNow = { map: { url: string; credit?: string } | null; stores: (Store & { minutes?: Span | null })[]; drivers: { lat: number; lng: number; vehicle: string }[]; free: number | null; times: { id: string; name: string; from: number | null; to: number | null; unit: 'minute' | 'day' }[]; again: number };
