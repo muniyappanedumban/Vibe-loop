@@ -1,4 +1,5 @@
 """Other brands in the shop: a link and a promotion only (shopBrands, OFF)."""
+from urllib.parse import urlsplit
 import pytest
 from app import link_preview as LP, models as M, shop_partners as N
 from app.brands import Brand
@@ -56,7 +57,7 @@ def test_a_page_that_is_gone_takes_the_card_away_and_silence_does_not(client, ad
 def test_a_partner_with_a_website_needs_no_card(client, admin, riya, monkeypatch):
     on(monkeypatch, "shop", "shopBrands"); bid = client.post("/admin/brands", headers=admin, json={"name": "Mossy", "ownership": "partner", "website": "https://mossy.example/"}).json()["id"]
     it = next(i for i in client.get("/shop/brands", headers=riya).json()["items"] if i["id"] == bid); assert it["host"] == "mossy.example" and it["label"] == "partner"
-    assert client.post(f"/shop/brands/{bid}/tap", headers=riya).json()["url"].startswith("https://mossy.example")
+    to = urlsplit(client.post(f"/shop/brands/{bid}/tap", headers=riya).json()["url"]); assert (to.scheme, to.hostname) == ("https", "mossy.example")
     client.get("/admin/shop-brands", headers=admin)
     with SessionLocal() as db: assert N.counts(db, [bid]) == {bid: {"seen": 1, "taps": 1}}
     assert client.post(f"/admin/shop-brands/{bid}/stop", headers=admin, json=WHY).json()["state"] == "stopped" and client.get(f"/shop/brands/{bid}", headers=riya).status_code == 404
