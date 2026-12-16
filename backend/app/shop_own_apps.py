@@ -30,7 +30,7 @@ SAY = {"shown": "Its own section", "opens": "Or the right store page", "inside":
 FOOD = {"stores", "together", "video"}      # only for an app that has stores
 JOINED: dict[str, Callable[[Session], bool]] = {}; NEEDS = ("inside", "stores", "drivers", "parcels", "together", "bills")
 def joined(app: str, fn: Callable[[Session], bool]) -> None: JOINED[app] = fn
-def _is_joined(db: Session, app: str) -> bool: return app in JOINED and JOINED[app](db) is True
+def _is_joined(db: Session, app: str) -> bool: return app not in OPEN_ONLY and app in JOINED and JOINED[app](db) is True
 
 def _kv(db: Session) -> dict:
     r = db.get(M.KV, (NS, KEY), populate_existing=True); return dict(r.value) if r and isinstance(r.value, dict) else {}
@@ -49,7 +49,8 @@ def link(db: Session, app: str, role: str, platform: str) -> dict | None:
 def _hours(v: dict) -> bool:
     n = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).strftime("%H:%M"); a, b = v.get("from"), v.get("till")
     return not (a and b) or (a <= n < b if a < b else n >= a or n < b)
-def has(app: str, line: str) -> bool: return line in LINES and (line not in FOOD or "store" in START.get(app, {}))
+OPEN_ONLY = {"nxaride"}      # the owner, 16 Dec: LoopVib opens it, there is no joining step and no link
+def has(app: str, line: str) -> bool: return line in LINES and (line not in FOOD or "store" in START.get(app, {})) and not (app in OPEN_ONLY and line in NEEDS)
 def may(db: Session, app: str, line: str, state: str | None = None, district: str | None = None, store: str | None = None, plan: str | None = None, person: str | None = None) -> bool:
     v = _kv(db).get(app) or {}; at = v.get("at") or {}; said = [at[k][line] for k in ("IN", state, district, f"plan:{plan}" if plan else None, f"store:{store}" if store else None, f"user:{person}" if person else None) if k and line in (at.get(k) or {})]
     return has(app, line) and bool(said) and said[-1] is True and _hours(v) and (line == "shown" or may(db, app, "shown", state, district, store, plan, person)) and (line not in NEEDS or _is_joined(db, app))
@@ -68,10 +69,11 @@ def _f(key, name, kind="text", must=False, note="", value=None, **kw) -> dict: r
 def _place_name(db: Session, k: str) -> str:
     if k == "IN": return "Everyone"
     if k.startswith("plan:"): return f"Plan: {k[5:]}"
-    if k.startswith("user:"): x = db.get(M.User, k[5:]); return f"Person: @{x.handle}" if x else f"Person: {k[5:]}"
+    if k.startswith("user:"): x = db.get(M.User, k[5:]); return f"Person: {x.handle}" if x else f"Person: {k[5:]}"
     if k.startswith("store:"): s = db.get(S.ShopStore, k[6:]); return f"Store: {s.name if s else k[6:]}"
     return (SA._names(db, k) or {}).get("name", k)
 
+def _link_word(db: Session, app: str) -> str: return "Opens the app only" if app in OPEN_ONLY else "Connected" if _is_joined(db, app) else "Not connected"
 def _at(db: Session) -> dict[str, dict]: return {k: (v.get("at") or {}) for k, v in _kv(db).items() if isinstance(v, dict)}
 def _now(at: dict, app: str, k: str, line: str):
     """On or off here; "As above" when this place says nothing itself; "Not for this app"."""
@@ -84,7 +86,7 @@ def _key(db: Session, who: str, which: str) -> str:
     if who == "place" and SA.KEY.match(which) and which != "IN" and not which.startswith("store:") and SA._names(db, which): return which
     if who == "store" and db.get(S.ShopStore, which): return f"store:{which}"
     if who == "plan" and re.fullmatch(r"[a-z0-9_-]{2,40}", which) and (which == "free" or db.get(M.Plan, which)): return f"plan:{which}"
-    if who == "person" and (x := db.scalar(select(M.User).where(M.User.handle == which.lstrip("@")))): return f"user:{x.id}"
+    if who == "person" and (x := db.scalar(select(M.User).where(M.User.handle == "@" + which.lstrip("@").lower()))): return f"user:{x.id}"
     raise HTTPException(422, "We can't find that one")
 def _life(db: Session, app: str | None = None, link_id: str | None = None) -> int | None:
     J = S.ShopOwnJob; a = db.scalar(select(func.max(J.updated_at)).where(J.link_id == link_id if link_id else J.app == app))
@@ -104,12 +106,12 @@ def read(db: Session, a: M.User, q: SA.Ask) -> dict:
         L = S.ShopOwnLink; off = int(q.after) if q.after.isdigit() else 0; w = [M.User.handle.icontains(q.q, autoescape=True) | M.User.name.icontains(q.q, autoescape=True)] if q.q else []
         got = db.execute(select(L, M.User).join(M.User, M.User.id == L.user_id).where(L.state != "no", *w).order_by(L.at.desc(), L.id).offset(off).limit(q.limit + 1)).all()
         return {**base, "note": "Everyone who joined by hand. A join is never made by us, and no password is here.", "head": ["Who", "App", "For", "Joined", "Last sign of life", "Allowed"], "next": str(off + q.limit) if len(got) > q.limit else None,
-                "rows": [{"id": f"who:{x.id}", "cells": [f"{u.name} @{u.handle}", names.get(x.app, x.app), _roles(db, x), JOIN.get(x.state, "No"), {"at": n} if (n := _life(db, link_id=x.id) or x.joined_at) else "Not yet", _allowed(at, x)]} for x, u in got[:q.limit]]}
+                "rows": [{"id": f"who:{x.id}", "cells": [f"{u.name} {u.handle}", names.get(x.app, x.app), _roles(db, x), JOIN.get(x.state, "No"), {"at": n} if (n := _life(db, link_id=x.id) or x.joined_at) else "Not yet", _allowed(at, x)]} for x, u in got[:q.limit]]}
     if q.tab == "link":
         return {**base, "note": "Stopping the link changes nothing in those apps. Their own apps keep working, and their page in LoopVib still opens them.", "head": ["App", "Link", "Last message from it"],
-                "rows": [{"id": f"link:{k}", "cells": [n, "Connected" if _is_joined(db, k) else "Not connected", {"at": y} if (y := _life(db, k)) else "Never"]} for k, n in names.items() if t in n.lower()]}
+                "rows": [{"id": f"link:{k}", "cells": [n, _link_word(db, k), {"at": y} if (y := _life(db, k)) else "Never"]} for k, n in names.items() if t in n.lower()]}
     if q.tab == "apps":
-        return {**base, "note": "Their pages in the stores, and the hours. A new app of ours: add it under Our apps, and it appears here.", "head": ["App", "Open between", "Link"], "rows": [{"id": k, "cells": [n, f"{v['from']} to {v['till']}" if (v := _kv(db).get(k) or {}).get("from") else "All day", "Connected" if _is_joined(db, k) else "Not connected"]} for k, n in names.items() if t in n.lower()]}
+        return {**base, "note": "Their pages in the stores, and the hours. A new app of ours: add it under Our apps, and it appears here.", "head": ["App", "Open between", "Link"], "rows": [{"id": k, "cells": [n, f"{v['from']} to {v['till']}" if (v := _kv(db).get(k) or {}).get("from") else "All day", _link_word(db, k)]} for k, n in names.items() if t in n.lower()]}
     n = {l: len({k for v in at.values() for k, x in v.items() if k != "IN" and l in x}) for l in LINES}
     return {**base, "note": "Each part by app, and who gets it. A part that is off is not shown. Some parts need that app's link first.", "head": ["Part", "What", *names.values(), "Own values"],
             "rows": [{"id": f"part:{l}", "cells": [x, SAY[l], *(_now(at, k, "IN", l) for k in names), n[l] or ""]} for l, x in LINES.items() if t in f"{x} {SAY[l]}".lower()]}
@@ -131,10 +133,10 @@ def one(db: Session, a: M.User, rid: str) -> dict | None:
     if kind == "at" and (x == "IN" or any(x in v for v in at.values())):
         return {"title": _place_name(db, x), "place": {}, "table": {"head": ["Part", *names.values()], "rows": [[n, *(_now(at, k, x, l) for k in names)] for l, n in LINES.items()]}, "actions": [] if x == "IN" else [{"key": "gone", "name": "Take this place away", "danger": True}]}
     if kind == "who" and (l := db.get(S.ShopOwnLink, x)) and l.state != "no" and (u := db.get(M.User, l.user_id)):
-        ok = _allowed(at, l); return {"title": f"{u.name} @{u.handle}", "tags": [JOIN.get(l.state, "No"), "Allowed" if ok else "Not allowed"], "place": {}, "facts": [["App", "", names.get(l.app, l.app)], ["For", "", _roles(db, l)], ["Joined", "", {"at": l.joined_at} if l.joined_at else "Not yet"], ["Last sign of life", "", {"at": n} if (n := _life(db, link_id=l.id)) else "Not yet"]],
+        ok = _allowed(at, l); return {"title": f"{u.name} {u.handle}", "tags": [JOIN.get(l.state, "No"), "Allowed" if ok else "Not allowed"], "place": {}, "facts": [["App", "", names.get(l.app, l.app)], ["For", "", _roles(db, l)], ["Joined", "", {"at": l.joined_at} if l.joined_at else "Not yet"], ["Last sign of life", "", {"at": n} if (n := _life(db, link_id=l.id)) else "Not yet"]],
                                   "actions": [{"key": "stop" if ok else "let", "name": "Don't allow in LoopVib" if ok else "Allow again", "danger": ok}]}
     if kind == "link" and x in names:
-        ok = _is_joined(db, x); return {"title": names[x], "tags": ["Connected" if ok else "Not connected"], "place": {}, "facts": [["Last message from it", "", {"at": n} if (n := _life(db, x)) else "Never"], ["People who joined", "", db.scalar(select(func.count()).select_from(S.ShopOwnLink).where(S.ShopOwnLink.app == x, S.ShopOwnLink.state == "yes"))],
+        ok = _is_joined(db, x); return {"title": names[x], "tags": [_link_word(db, x)], "place": {}, "facts": [["Last message from it", "", {"at": n} if (n := _life(db, x)) else "Never"], ["People who joined", "", db.scalar(select(func.count()).select_from(S.ShopOwnLink).where(S.ShopOwnLink.app == x, S.ShopOwnLink.state == "yes"))],
                                         ["Address, key and starting it", "", "Page “All keys”"]], "actions": [{"key": "cut", "name": "Stop the link now", "danger": True}] if ok else []}
     return _app(db, rid)
 
@@ -142,7 +144,7 @@ def _app(db: Session, rid: str) -> dict | None:
     n = apps(db).get(rid)
     if not n: return None
     v = _kv(db).get(rid) or {}; at = v.get("at") or {}; now = at.get("IN") or {}; ok = _is_joined(db, rid); lines = [l for l in LINES if has(rid, l) and (l not in NEEDS or ok)]; roles = [(r, w) for r, w in (("buyer", "Buyers"), ("store", "Stores"), ("driver", "Delivery people")) if r == "buyer" or START.get(rid, {}).get(r)]      # noqa: E741
-    return {"title": n, "tags": ["Its server is joined" if ok else "Its server is not joined yet: the lines that need it wait"], "place": {}, "facts": [["Open between", "India time", f"{v['from']} to {v['till']}" if v.get("from") else "All day"], ["App Family", "Its name, picture and links for buyers", "Page “Our apps”"]],
+    return {"title": n, "tags": [_link_word(db, rid) if ok or rid in OPEN_ONLY else "Not connected yet: the parts that need it wait"], "place": {}, "facts": [["Open between", "India time", f"{v['from']} to {v['till']}" if v.get("from") else "All day"], ["App Family", "Its name, picture and links for buyers", "Page “Our apps”"]],
             "table": {"head": ["For", "Android", "iPhone", "Website"], "rows": [[w, *((link(db, rid, r, p) or {}).get("url") or "Not set" for p in ("android", "ios", "web"))] for r, w in roles] + [[_place_name(db, k), ", ".join(f"{LINES[l]}: {'on' if x else 'off'}" for l, x in p.items()), "", ""] for k, p in at.items()]},      # noqa: E741
             "actions": [{"key": "lines", "name": "Lines for a place", "fields": [_f("place", "Where", note="Empty for everyone. TN, TN:salem or store: and its number"), *(_f(l, LINES[l], "switch", value=now.get(l) is True) for l in lines)]},      # noqa: E741
                         {"key": "hours", "name": "Open between", "fields": [_f("from", "From", "time", value=v.get("from")), _f("till", "To", "time", note="Both empty: all day", value=v.get("till"))]},

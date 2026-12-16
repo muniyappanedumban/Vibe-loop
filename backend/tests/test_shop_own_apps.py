@@ -42,15 +42,17 @@ def test_parts_places_people_and_the_link(client, admin, riya):
     assert post(client, admin, part, "part", who="place", which="ZZ", **{A: True}).status_code == 422 and post(client, admin, part, "part", who="person", which="@nobody_at_all", **{A: True}).status_code == 422 and post(client, admin, f"{APPS}/part:bills", "part", who="everyone", **{A: True}).status_code == 409
     me = client.get("/me", headers=riya).json()
     with SessionLocal() as db: u_ = db.get(M.User, me["id"]); assert O.may_for(db, A, "onway", u_) and not O.may_for(db, two[1], "onway", u_) and not O.may_for(db, two[1], "video", u_)
-    for who, which, on in (("plan", "free", False), ("person", "@" + me["handle"], True)): assert post(client, admin, part, "part", who=who, which=which, **{A: on}).status_code == 200
+    for who, which, on in (("plan", "free", False), ("person", me["handle"].lstrip("@"), True)): assert post(client, admin, part, "part", who=who, which=which, **{A: on}).status_code == 200
     with SessionLocal() as db: u_ = db.get(M.User, me["id"]); assert O.may(db, A, "onway", "TN") and not O.may(db, A, "onway", "TN", plan="free") and O.may_for(db, A, "onway", u_)
     assert post(client, admin, part, "part", who="place", which="TN", **{A: False}).status_code == 200; d = client.get(f"{APPS}?tab=places", headers=admin).json(); assert {x["id"] for x in d["rows"]} == {"at:IN", "at:TN", "at:plan:free"}
     assert post(client, admin, f"{APPS}/at:TN", "gone").status_code == 200 and post(client, admin, part, "same", at="plan:free").status_code == 200
     with SessionLocal() as db: assert O.may(db, A, "onway", "TN", plan="free"); db.execute(delete(S.ShopOwnLink).where(S.ShopOwnLink.user_id == me["id"])); l = S.ShopOwnLink(user_id=me["id"], app=A, state="yes", roles=["driver"], joined_at=M.now_ms()); db.add(l); db.commit(); i = l.id
-    rows = client.get(f"{APPS}?tab=people&q={me['handle']}", headers=admin).json()["rows"]; assert [x["id"] for x in rows] == [f"who:{i}"] and rows[0]["cells"][2:4] == ["Delivery person", "Yes"] and rows[0]["cells"][5] is True
+    rows = client.get(f"{APPS}?tab=people&q={me['handle'][1:]}", headers=admin).json()["rows"]; assert [x["id"] for x in rows] == [f"who:{i}"] and rows[0]["cells"][2:4] == ["Delivery person", "Yes"] and rows[0]["cells"][5] is True
     assert post(client, admin, f"{APPS}/who:{i}", "stop").status_code == 200
     with SessionLocal() as db: assert not O.may_for(db, A, "onway", db.get(M.User, me["id"]))
     assert post(client, admin, f"{APPS}/who:{i}", "let").status_code == 200
     with SessionLocal() as db: assert O.may_for(db, A, "onway", db.get(M.User, me["id"])); db.execute(delete(S.ShopOwnLink).where(S.ShopOwnLink.id == i)); db.commit()
+    O.joined(two[1], lambda db: True)
+    with SessionLocal() as db: assert not any(O.has(two[1], l) for l in O.NEEDS) and not O._is_joined(db, two[1])      # it is only opened, never joined
     assert A in CODE and post(client, admin, f"{APPS}/link:{A}", "cut").status_code == 409      # nothing is connected: nothing to stop
     O.joined(A, lambda db: True); assert "Stop the link now" in client.get(f"{APPS}/link:{A}", headers=admin).text and client.get(APPS, headers=riya).status_code in (401, 403)

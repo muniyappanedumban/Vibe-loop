@@ -10,7 +10,7 @@ R = "checked for the test"; URL = "/admin/shop/desks/opening"; YES = {"who": "A.
 def clean(client):
     def wipe():
         with SessionLocal() as db:
-            db.execute(delete(S.ShopFeeRule)); db.execute(delete(S.ShopPlan)); db.execute(delete(M.KV).where(M.KV.ns == "shop", M.KV.key.in_(("opening", "ruleWords", "sending")))); db.commit()
+            db.execute(delete(S.ShopFeeRule)); db.execute(delete(S.ShopPlan)); db.execute(delete(M.KV).where(M.KV.ns == "shop", M.KV.key.in_(("opening", "ruleWords", "sending", "liftpermits")))); db.commit()
     wipe(); yield; wipe()
 
 def fill(client, h, key, values, action="fill"): return client.post(f"{URL}/{key}", headers=h, json={"action": action, "values": values, "reason": R})
@@ -90,3 +90,21 @@ def test_before_we_go_live(client, admin):
     one = client.get(f"{URL}/live_phones", headers=admin).json(); assert one["tags"][0] == "Given" and len(one["table"]["rows"]) == len(SO.TRIES)
     assert fill(client, admin, "live_server", {"disk": 100, "memory": 80}).status_code == 422 and fill(client, admin, "live_server", {"disk": 1, "memory": 1}).status_code == 200
     with SessionLocal() as db: assert W._disks(db)["firing"] and "Disk now" in str(SO.one(db, M.User(handle="x", role="owner"), "live_server")["facts"])
+
+def test_a_paid_lift_needs_the_states_paper(client, admin):
+    """One paper per state and vehicle; only a checked one that has not ended opens it; whoever gave it doesn't check it."""
+    from app import lift_permits as LP
+    me = client.get("/me", headers=admin).json()["id"]; url = f"{URL}/live_lift"; P = {"state": "tn", "kind": "bike", "who": "Transport office", "day": "2026-12-01", "ref": "No 1", "ends": "2030-01-01", "paper": "/media/liftpaper1.jpg"}
+    with SessionLocal() as db: db.merge(M.MediaFile(id="liftpaper1", owner_id=me, mime="image/jpeg", size=3)); db.commit(); assert not LP.paid_ok(db, "TN", "bike")
+    assert fill(client, admin, "live_lift", {**P, "state": "ZZ"}, "permit").status_code == 422 and fill(client, admin, "live_lift", {**P, "paper": None}, "permit").status_code == 422 and fill(client, admin, "live_lift", {**P, "ends": "2020-01-01"}, "permit").status_code == 422
+    assert fill(client, admin, "live_lift", P, "permit").status_code == 200
+    with SessionLocal() as db:
+        assert not LP.paid_ok(db, "TN", "bike"); by = LP._all(db)["TN:bike"]["by"]
+        with pytest.raises(Exception) as e: LP.act(db, M.User(id="x", handle=by, role="admin"), "permit_ok", {"at": "TN:bike"})
+        assert e.value.status_code == 409; db.rollback()
+    assert fill(client, admin, "live_lift", {"at": "TN:bike"}, "permit_ok").status_code == 200 and client.get(url, headers=admin).json()["tags"][0] == "Checked"
+    with SessionLocal() as db:
+        assert LP.paid_ok(db, "TN", "bike") and not LP.paid_ok(db, "TN", "car") and not LP.paid_ok(db, "KA", "bike") and not LP.paid_ok(db, None, "bike")
+        r = db.get(M.KV, ("shop", "liftpermits")); x = dict(r.value); x["TN:bike"] = {**x["TN:bike"], "values": {**x["TN:bike"]["values"], "ends": "2026-01-01"}}; r.value = x; db.flush(); assert not LP.paid_ok(db, "TN", "bike"); db.rollback()
+    assert fill(client, admin, "live_lift", {"at": "TN:bike"}, "permit_off").status_code == 200
+    with SessionLocal() as db: assert not LP.paid_ok(db, "TN", "bike"); db.delete(db.get(M.MediaFile, "liftpaper1")); db.commit()

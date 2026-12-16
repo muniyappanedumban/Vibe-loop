@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA, shop_money as SM
 from .db import get_db
 from .kvutil import kv_lock
-from .shop_own_apps import ROWS
+from .shop_own_apps import OPEN_ONLY, ROWS
 from .security import current_user
 
 router = APIRouter(tags=["shop"])
@@ -46,7 +46,8 @@ LINES: dict[str, tuple] = {
     "live_phones": ("Tried on real phones", "Testers, phone by phone", "Calls, alerts, live place", (), []),
     "live_words": ("Words read by a person", "Readers, in Languages", "Each language", (), []),
     "live_children": ("Children's consent", "Your lawyer, with the paper", "Accounts of children", (), PAPER),
-    **{f"live_join_{r['app']}": (f"{r['name']}: joining", "Your own yes. Not started before that", f"Orders, rides and jobs of {r['name']} inside LoopVib", (), YES) for r in ROWS if r["role"] == "buyer"},
+    "live_lift": ("State permission for paid lifts", "The transport office of each state, with the paper", "Paid lifts by bike, auto and car, in that state", (), []),
+    **{f"live_join_{r['app']}": (f"{r['name']}: joining", "Your own yes. Not started before that", f"Orders, rides and jobs of {r['name']} inside LoopVib", (), YES) for r in ROWS if r["role"] == "buyer" and r["app"] not in OPEN_ONLY},
 }
 LIVE = {k for k in LINES if k.startswith("live_")}; MOST = {"live_server": 99}
 TRIES = {"speech": "Speaking and listening", "listen": "Listening all day", "calls": "Calls with sound", "push": "Messages with the app closed", "alert": "Full-screen order alert", "place": "Live place", "widget": "Widget", "camera": "Camera", "offline": "RAJI without internet",
@@ -99,6 +100,9 @@ def line(db: Session, key: str) -> tuple[bool, dict]:
         from .i18n_admin import pack_meta
         from . import config_resolver as R
         ls = [x for x in R.languages(db)["available"] if x != "en"]; n = sum(pack_meta(db, x)["reviewed"] for x in ls); return bool(ls) and n == len(ls), {"words": f"{n} of {len(ls)} languages read"}
+    elif key == "live_lift":
+        from . import lift_permits as LP
+        ok, w = LP.line(db); return ok, {"words": w}
     elif key == "live_backups": return False, {}      # its own file says it: done("live_backups", fn)
     ok = all(v.get(k) is not None for k in need)
     if key == "tax":      # TCS and TDS have one home, where two people set them
@@ -109,7 +113,9 @@ def line(db: Session, key: str) -> tuple[bool, dict]:
     return ok, {"values": v, "by": saved.get("by"), "at": saved.get("at")}
 
 def state(db: Session, key: str) -> str:
-    ok, _ = line(db, key); c = (_kv(db, OPENED).get("checked") or {}).get(key); return "Not given" if not ok else "Checked" if c else "Given"
+    ok, _ = line(db, key)
+    if key == "live_lift": return "Checked" if ok else "Not given"      # each paper has its own check
+    c = (_kv(db, OPENED).get("checked") or {}).get(key); return "Not given" if not ok else "Checked" if c else "Given"
 
 def now_used() -> dict:
     """How full this server is, in percent. None: not known on this machine."""
@@ -154,6 +160,9 @@ def one(db: Session, a: M.User, rid: str) -> dict | None:
     if d.get("by"): from_ += [["Written by", "", d["by"]], ["When", "", {"at": d["at"]}]]
     acts = [{"key": "fill", "name": "Fill in" if not ok else "Change", "fields": [{**f, "value": v.get(f["key"])} for f in fields]}] if fields else []
     if v and rid not in ("stores", "delivery"): acts.append({"key": "clear", "name": "Not true any more", "danger": True})
+    if rid == "live_lift":
+        from . import lift_permits as LP
+        x = LP.one(db); return {"title": name, "tags": [state(db, rid), src], "place": {}, **x, "facts": [["Opens when done", "", opens], *from_, *x["facts"]]}
     if rid == "live_server":
         u = now_used(); w = warn_at(db); from_ = [[n, "", "Not known here" if u[k] is None else f"{u[k]}% full" + (", over your line" if w[k] and u[k] >= w[k] else "")] for k, n in (("disk", "Disk now"), ("memory", "Memory now"))] + from_
     if rid == "live_phones": acts = [{"key": "tried", "name": "Write down a try", "fields": [_f("phone", "Phone"), _f("what", "What", "choice", choices=[[k, n] for k, n in TRIES.items()]), _f("ok", "Did it work?", "choice", choices=[["yes", "Yes"], ["no", "No"]]), _f("note", "What happened", must=False)]}] + ([{"key": "clear", "name": "Start again", "danger": True}] if d.get("tries") else [])
@@ -192,6 +201,9 @@ def _clean(db: Session, a: M.User, fields: list[dict], v: dict, had: dict, most:
 
 @SA.act("opening")
 def act(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
+    if rid == "live_lift":
+        from . import lift_permits as LP
+        return LP.act(db, a, action, dict(values))
     fields = LINES[rid][4]; r = kv_lock(db, NS, OPENED); had = dict(r.value or {})
     seen = {k: x for k, x in (had.get("checked") or {}).items() if k != rid}
     if action == "check":
