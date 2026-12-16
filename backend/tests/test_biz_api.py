@@ -157,3 +157,17 @@ def test_log_keeps_the_newest_and_drops_old_ones(client, admin, riya):
         db.merge(M.KV(ns=B.LOGNS, key=oid, value={"items": [row(now - i) for i in range(B.LOG_MAX)] + [row(now - 40 * B.DAY_MS)]})); db.commit()
     B._log_call(oid, row(now + 1)); items = client.get("/business/api/logs", headers=riya).json()["items"]
     assert len(items) == B.LOG_MAX and items[0]["at"] == now + 1 and items[-1]["at"] > now - B.DAY_MS
+
+
+def test_the_key_of_a_closed_owner_opens_nothing_and_keeps_no_name(client, admin, riya):
+    setup(client, admin, riya); k = key(client, riya)
+    assert client.get("/business-api/templates", headers=api(k)).status_code == 200
+    from sqlalchemy import text
+    from app.biz_api import BizApiKey
+    from app.routes_trust import _clear_sql
+    uid = client.get("/me", headers=riya).json()["id"]
+    with SessionLocal() as db:
+        sql, p = _clear_sql("biz_api_keys", "created_by"); db.execute(text(sql), {"u": uid, **p})
+        db.get(M.User, uid).suspended = True; db.commit()
+        assert db.get(BizApiKey, k["id"]).created_by is None      # the row stays, the name goes
+    assert client.get("/business-api/templates", headers=api(k)).status_code == 403

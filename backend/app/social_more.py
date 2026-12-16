@@ -1,4 +1,4 @@
-"""Six things people know from other apps (owner's yes, 15 Dec, page "WhatsApp/Instagram features"). Every switch is OFF; each person may switch each one off for themselves (feature_center.USER_OFF).
+"""Six things people know from other apps (owner's yes, 15 Dec, the page of features from other apps). Every switch is OFF; each person may switch each one off for themselves (feature_center.USER_OFF).
 
   features.chatPollPics   a picture on each choice of a chat poll (routes_chat PollIn.pics; poll_pics() here)
   features.photoSticker   POST /media/photo-sticker {url}  the subject of one's own photo cut out on this server (OpenCV GrabCut, no model, nothing leaves the server) → a see-through PNG
