@@ -1,5 +1,6 @@
 // The shop, the store's own side (features.shop, OFF): what the server answers (.coord/SHOP_API.md section 6; tools: shop_store_tools.py; money: shop_pay.py).
 // Money is whole paise. null = not set or not known: the screen says so.
+import type { Needs, Times } from './types';
 export type Hours = Partial<Record<Day, [string, string][]>>;
 export const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type Day = (typeof DAYS)[number];
@@ -27,7 +28,7 @@ export type PartState = 'placed' | 'accepted' | 'packed' | 'picked_up' | 'delive
 export type Problem = { id: string; what: string; text: string; media: string[]; want: string; state: string; answer: string | null; lineId: string | null; at: number };
 export type StoreOrder = { id: string; orderId: string; number: string; at: number; way: OrderWay; payWay: string; payState: string; state: PartState; stateAt: number; service: Service; answerBy: number | null; laterAt: number | null; total: number;
   buyer: { id: string; name: string } | null; town: string | null; lines: { id: string; productId: string; name: string; variant: string | null; picture: string | null; qty: number; price: number }[]; next: PartState[]; collectCash: number | null;
-  address?: { name: string; text: string; pin: string; phone: string | null; lat: number | null; lng: number | null } | null; callOnArrival?: boolean; steps?: { state: PartState; at: number; why?: string | null }[]; photos?: { step: string; url: string; at: number }[]; problems?: Problem[] };
+  address?: { name: string; text: string; pin: string; phone: string | null; lat: number | null; lng: number | null } | null; callOnArrival?: boolean; steps?: { state: PartState; at: number; why?: string | null }[]; photos?: { step: string; url: string; at: number }[]; problems?: Problem[]; times?: Times | null; needs?: Needs; handCode?: string | null; handStuck?: boolean };
 export type Person = { id: string; name: string; handle: string; role: Role; at: number };
 export type Cooking = { items: { partId: string; number: string; at: number; laterAt: number | null; service: Service; lines: { name: string; variant: string | null; qty: number }[]; from: number | null; minutes: number | null; ready: number | null }[];
   busyMin: number; menu: { productId: string; name: string; finished: boolean }[] };

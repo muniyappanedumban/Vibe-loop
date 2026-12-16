@@ -1808,6 +1808,7 @@ from . import shop_links as _shop_links, shop_brands as _shop_brands; app.includ
 from . import ring as _ring, shop_alerts as _shop_alerts; app.include_router(_ring.router); app.include_router(_shop_alerts.router)  # orders that ring, for stores and drivers (features.shopRing OFF)
 from . import shop_drivers as _shop_drivers; app.include_router(_shop_drivers.router)  # drivers of the shop, their jobs and the buyer's map (features.shop, shopDrivers, shopLiveMap OFF)
 from . import shop_send as _shop_send; app.include_router(_shop_send.router)  # by courier or post: the slip, send by, the days, late (features.shop, shopNormal OFF)
+from . import shop_order_times as _shop_order_times; app.include_router(_shop_order_times.router)  # times of an order, the store's hand-over code (shopTimesShown, shopHandCode OFF)
 from . import shop_live as _shop_live, shop_live_desk as _shop_live_desk; app.include_router(_shop_live.router)  # noqa: F401  some only register themselves; the live map before ordering (features.shopLiveMap OFF)
 from . import shop_parcels as _shop_parcels; app.include_router(_shop_parcels.router)  # parcels of people and stores (features.shop, shopParcels OFF)
 from . import driver_day as _driver_day, help_now as _help_now; app.include_router(_driver_day.router); app.include_router(_help_now.router)  # My driver day; help in danger (driverMyDay, helpNow OFF)
