@@ -130,3 +130,28 @@ def test_leaving(lift):
     x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x); yes(x, o); pick(x, o)
     with SessionLocal() as db: F.erase(db, x.uid); db.commit(); r = db.get(L.LiftOrder, o["id"]); assert r.state == "cancelled" and r.exact_enc is None and r.from_name == "" and r.code_enc is None
     with SessionLocal() as db: F.erase(db, x.did); db.commit(); v = db.get(L.LiftVehicle, x.v["bike"]); assert v.state == "ended" and v.plate_enc is None
+
+def test_the_driver_forgets_where_somebody_lives(lift):
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x); yes(x, o); p = pick(x, o); do(x, o, "here"); do(x, o, "riding", code=p["code"]); assert see(x, o, x.d)["to"]["lat"] == 12.2; do(x, o, "done")
+    d = see(x, o, x.d); assert d["from"]["lat"] is None and d["to"]["lng"] is None and see(x, o)["from"]["lat"] == 12.0
+
+def test_here_too_early_starts_no_clock(lift, monkeypatch):
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x, laterAt=M.now_ms() + 5 * F.HOUR); yes(x, o); pick(x, o); do(x, o, "here"); now = M.now_ms(); monkeypatch.setattr(M, "now_ms", lambda: now + F.HOUR)
+    ok(x.c.post(f"/lift/orders/{o['id']}/not-there", headers=x.d), 409); monkeypatch.setattr(M, "now_ms", lambda: now + 6 * F.HOUR); assert ok(x.c.post(f"/lift/orders/{o['id']}/not-there", headers=x.d))["state"] == "not_there"
+
+def test_a_stopped_driver_doesnt_come(lift):
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x, laterAt=M.now_ms() + 5 * F.HOUR); yes(x, o); pick(x, o)
+    with SessionLocal() as db: assert F.sweep(db) == 0; db.get(ShopDriver, x.did).state = "blocked"; db.commit(); assert F.sweep(db) == 1
+    assert see(x, o)["state"] == "cancelled"
+
+def test_women_only_needs_papers_seen(lift, monkeypatch):
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; monkeypatch.setattr(F, "is_woman", lambda db, u: u.id in (x.did, x.uid)); want(x, women=True, code=409); trip(x, women=True, code=409)
+    with SessionLocal() as db: a = db.scalar(select(M.User).where(M.User.role == "owner")); F.set_woman(db, a, x.did, True); db.commit()
+    try: assert want(x, women=True)["asked"] == 1
+    finally:
+        with SessionLocal() as db: F.set_woman(db, db.scalar(select(M.User).where(M.User.role == "owner")), x.did, False); db.commit()
+
+def test_a_refused_vehicle_gets_its_money_back(lift):
+    x = lift; seen = []; x.m.vehicle_refused = lambda db, v, why: seen.append((v.id, why))
+    with SessionLocal() as db: v = db.get(L.LiftVehicle, x.v["bike"]); v.state = "waiting"; db.flush(); F.decide_vehicle(db, db.scalar(select(M.User).where(M.User.role == "owner")), v.id, "refused", "Plate not readable"); db.rollback()
+    assert seen == [(x.v["bike"], "Plate not readable")]

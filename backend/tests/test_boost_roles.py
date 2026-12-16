@@ -168,6 +168,8 @@ def _doors(root):
 # The shop and our own apps (16 Dec), read by vibeloop9: a store isn't a business account. Every route with a store asks shop_base.store_of (its owner or the role the owner gave, the same 404
 # for everybody else), or shop_print.store_for / shop_base.store_open for a customer; a buyer's or a driver's own order, booking, parcel or job is found by their own id. Media files are opened by media_scope's rules.
 SHOP_DOORS = [
+    # read by vibeloop9, 16 Dec: shop_book._mine (the booking's own customer, or its store's people); a parcel is its sender's own (the key begins with their id), and a store's number in it goes through shop_base.store_of
+    "shop_book.py:calendar /shop/bookings/{bid}/calendar.ics", "shop_parcels.py:book /shop/parcels", "shop_parcels.py:see /shop/parcels/ways", "shop_parcels.py:sent /shop/parcels/{pid}/sent",
     # read by vibeloop1, 16 Dec: each asks shop_base.store_of first (the store's own people, the same 404 for everybody else)
     "own_raji.py:grow /shop/stores/{sid}/grow", "own_raji.py:one_list /shop/stores/{sid}/one-list", "shop_banners.py:pay /shop/stores/{sid}/banners/{bid}/pay", "shop_banners.py:report /shop/stores/{sid}/banners/report",
     "own_apps.py:jobs /own-jobs", "own_apps.py:join /own-apps/{aid}/join", "own_apps.py:step /own-jobs/{jid}/{step}", "photo_paper_extras.py:film /media/moving/{name}", "routes_media.py:serve /media/{name}",
