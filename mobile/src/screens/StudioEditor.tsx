@@ -44,7 +44,7 @@ export function StudioEditor({ route, navigation }: any) {
     <Btn title={w('new', 'New film')} icon="plus" onPress={() => navigation.push('StudioEditor', { id: uid('sp') })} style={gap} />
     <LoadState loading={!list && !bad} err={bad} onRetry={load} empty={list && !list.length ? w('none', 'No films yet.') : null} />
     {list?.map(d => { const p = E.open(d.body); return <Card key={d.id} style={gap}><Text style={T.h3}>{d.title || w('no_name', 'No name')}</Text>
-      <Text style={T.small}>{w('line', '{n} clips · {t}').replace('{n}', String(p.clips.length)).replace('{t}', E.clock(E.total(p.clips)))}</Text>
+      <Text style={T.small}>{(p.clips.length === 1 ? w('line_one', '1 clip · {t}') : w('line', '{n} clips · {t}').replace('{n}', String(p.clips.length))).replace('{t}', E.clock(E.total(p.clips)))}</Text>
       {ask === d.id ? <><Text style={[T.body, { marginTop: 8 }]}>{w('delete_sure', 'Delete this film? It can’t be brought back. Your own videos stay.')}</Text><View style={[wrap, { marginTop: 8 }]}>
         <Btn small kind="danger" title={w('delete', 'Delete')} onPress={() => deleteDraft(d.id).then(() => { setAsk(null); load(); }, e => show(tell(e), 'err'))} /><Btn small kind="ghost" title={w('no', 'No')} onPress={() => setAsk(null)} /></View></>
         : <View style={[wrap, { marginTop: 8 }]}><Btn small title={w('open', 'Open')} onPress={() => navigation.push('StudioEditor', { id: d.id })} /><Btn small kind="ghost" title={w('delete', 'Delete')} onPress={() => setAsk(d.id)} /></View>}</Card>; })}
