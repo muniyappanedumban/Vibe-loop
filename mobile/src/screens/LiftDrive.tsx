@@ -13,7 +13,7 @@ import { rupeeText } from '../lib/applyFee';
 import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { clockTime, date } from '../lib/locale';
-import { openMapApp } from '../lib/openMapApp';
+import { WayButton } from '../components/WayButton';
 import { HALF, days, firstTime, isOver, newKey, onDay, sameDay, seatsWord, serviceName, stateWord, timeNames, type Order, type Place, type Service } from '../lib/lift';
 import { CAR_STATE, KIND, MISSING, NEXT, awayKm, best, codeFor, filters, left, leaveFirst, pays, photoFor, pickAt, plateOk, priceStep, rupeesToPaise, stays, stepPrice, type Asked, type Car, type Cars, type Only, type Pt, type Trip, type Work } from '../lift/drive';
 import { FromTo } from '../lift/where';
@@ -98,7 +98,7 @@ export function LiftJob({ navigation, route }: any) {
       {o.driverFee == null ? <Text style={[T.small, gap]}>{$t(K + 'fee_later', 'Our fee for this order is shown here when it is written down.')}</Text> : <View style={gap}><Sides a={$t(K + 'fare', 'Fare')} b={rupeeText(o.price ?? 0)} /><Sides a={$t(K + 'fee', 'LoopVib’s fee, once')} b={o.driverFee ? `-${rupeeText(o.driverFee)}` : rupeeText(0)} />{stay == null ? null : <Sides strong a={$t(K + 'stays', 'Stays with you')} b={rupeeText(stay)} />}</View>}</Card> : null}
     {o.live && o.map && !isOver(o.state) ? <View style={{ marginBottom: S.md }}><Map at={o.live} you={{ lat: go.lat, lng: go.lng }} youName={o.state === 'riding' ? $t('app.lift.end', 'End') : $t('app.lift.start', 'Start')} bg={o.map} letter={$t(K + 'me', 'Me')} tall /></View> : null}
     <Card style={o.state === 'done' ? gap : undefined}><Text style={T.h3}>{who}</Text>{[o.from, o.to].map((p, k) => <Row key={k} icon={k ? 'pin' : 'user'} title={p.name || $t(K + 'gone', 'Place taken away after the end')} sub={p.text || undefined} />)}<Text style={T.small}>{[o.laterAt ? when(o.laterAt) : '', `${o.km} km`, parcel ? '' : seatsWord(o.seats, $t), o.price == null || o.state === 'done' ? '' : rupeeText(o.price)].filter(Boolean).join(', ')}</Text>
-      {to && go.lat != null ? <Btn small kind="ghost" icon="compass" style={{ ...gap, alignSelf: 'flex-start' }} title={$t(K + 'way', 'Show me the way')} onPress={() => openMapApp({ lat: go.lat, lng: go.lng, name: go.name })} /> : null}<OrderNumber number={o.number} /></Card><OrderTimes times={o.times} names={timeNames(o, $t)} style={gap} />
+      {to && go.lat != null ? <WayButton style={gap} to={{ lat: go.lat, lng: go.lng, name: go.name }} title={$t(K + 'way', 'Show me the way')} /> : null}<OrderNumber number={o.number} /></Card><OrderTimes times={o.times} names={timeNames(o, $t)} style={gap} />
     {need ? <Card style={gap}><Field label={need === 'end' && parcel ? $t(K + 'code_end', 'The code of the one who gets it') : $t(K + 'code', '{a} tells you 4 digits').replace('{a}', who)} value={code} onChangeText={x => setCode(x.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" maxLength={4} /></Card> : null}<LiftProof order={o} onPhoto={setPhoto} />
     {to ? <Btn style={gap} title={busy ? $t(K + 'wait', 'One moment…') : name[to]} disabled={busy} onPress={step} /> : null}
     {isOver(o.state) ? <>{o.why ? <Card style={gap}><Text style={T.body}>{o.why}</Text></Card> : null}<Btn style={gap} title={$t(K + 'next', 'Next order')} onPress={() => navigation.navigate('LiftWork')} /></>

@@ -1701,6 +1701,8 @@ from . import child_safety; app.include_router(child_safety.router)  # vlq #355 
 from . import safety_now; app.include_router(safety_now.router)  # R132 screen 59: fixed safety rules beside what runs now (features.safetyRules OFF; vibeloop7)
 from . import holidays; app.include_router(holidays.router)  # C/8 the staff's holiday list for anyone choosing a date (features.holidayDates OFF; vibeloop3)
 from . import app_packages; app.include_router(app_packages.router)  # owner decision 5: switches and pins for certificate pinning, receiving shares, 360° sphere (all OFF; native parts wait for the install; tab vibeloop4)
+from . import service_pay; app.include_router(service_pay.router)  # paying for a booked service (servicePay, OFF)
+from . import phone_trials; app.include_router(phone_trials.router)  # phones we tried, typed in by staff
 from . import follow_alerts; app.include_router(follow_alerts.router)  # R72 slice 4: opt in to brand drop alerts, follow an info page (features.dropAlerts, pageFollow OFF; tab vibeloop4)
 from . import trust_score; app.include_router(trust_score.router)  # R72 slice 4: own trust score and today's vibe, seen only by the person (features.trustScore, vibeMeter OFF; tab vibeloop4)
 from . import word_cards; app.include_router(word_cards.router)  # R72 slice 4: team-written word cards in Indian languages (features.wordCards OFF; tab vibeloop4)
@@ -1828,5 +1830,8 @@ from . import lift_times as _lift_times  # noqa: F401  when the driver comes, th
 from . import lift_money as _lift_money; app.include_router(_lift_money.router); _lift_money.ready()  # the fees of Lift, money back, receipts, tips as a note (lift, liftTips OFF)
 from . import lift_raji as _lift_raji, read_aloud as _read_aloud; app.include_router(_lift_raji.router); app.include_router(_read_aloud.router)  # RAJI in Lift (liftRaji), a ringing order read aloud (readAloud), all OFF
 from . import lift_chat as _lift_chat  # noqa: F401  the one chat of a lift, its alerts and calls (lift, OFF); runs with the shop's clock
+from . import loop_passport as _loop_passport; app.include_router(_loop_passport.router)  # LoopVib Passport: profile, store, rides and parcels (loopPassport, OFF)
+from . import shop_fee_papers as _shop_fee_papers; app.include_router(_shop_fee_papers.router)  # LoopVib's monthly tax invoice to a store (shop, OFF; only with GST and its numbers on)
+from . import shop_chat as _shop_chat  # noqa: F401  the chat of a shop order: its steps and the bill (shopOrderChat, OFF)
 from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)
 from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_paths as _loop_paths; app.include_router(_ad_bundles.router); app.include_router(_hood_sponsor.router); app.include_router(_loop_paths.router)  # old wishes of 25 Nov (adBundles, hoodSponsor, loopPaths, all OFF)

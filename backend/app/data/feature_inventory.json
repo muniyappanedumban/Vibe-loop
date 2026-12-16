@@ -257,6 +257,34 @@
     "place": "The shop",
     "status": "development"
   },
+  "shopOrderChat": {
+    "name": "Chat for each order",
+    "purpose": "When a store says yes, a Hush chat with the buyer opens for that order: every step, questions, and buttons for the bill. It closes some time after the order. The delivery person isn't in it",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "loopPassport": {
+    "name": "LoopVib Passport",
+    "purpose": "One passport with pages for the profile, a store, and rides with parcels. Three designs, light, dark and glass. The person chooses who sees it. Counted from finished orders and trips; picture, PDF and Excel. Not an identity document",
+    "category": "future",
+    "place": "Profile",
+    "status": "development"
+  },
+  "liveEta": {
+    "name": "Arrival time by road",
+    "purpose": "Minutes until a delivery person or a Lift driver arrives, worked out on real roads by LoopVib's own road server while they are on the way. Without a road server the straight estimate stays",
+    "category": "future",
+    "place": "Maps",
+    "status": "development"
+  },
+  "mapChoice": {
+    "name": "Choose the map",
+    "purpose": "The person chooses which map opens for Show me the way: VibeMap, Google Maps or the phone's own map app. Only the place to go to is handed over, never where they are",
+    "category": "future",
+    "place": "Maps",
+    "status": "development"
+  },
   "shopLiveMap": {
     "name": "Where my order is",
     "purpose": "The buyer sees the driver on a map while the order is on the way. Only the newest place is kept, and it is gone when the job ends",
@@ -1320,7 +1348,7 @@
   },
   "rootedWarning": {
     "name": "Rooted phone warning",
-    "purpose": "A warning in Login & security when the phone looks rooted or jailbroken",
+    "purpose": "One warning after start, and a line in Login & security, when the phone looks rooted or jailbroken. Nothing is blocked",
     "category": "future",
     "place": "Settings",
     "status": "development"

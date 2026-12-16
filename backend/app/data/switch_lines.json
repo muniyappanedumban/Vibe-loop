@@ -211,6 +211,22 @@
     "name": "Delivery people",
     "line": "People join to deliver orders. Nobody gets a job before staff accepted every paper."
   },
+  "shopOrderChat": {
+    "name": "Chat for each order",
+    "line": "When a store says yes, a Hush chat with the buyer opens for that order: every step, questions, and buttons for the bill. It closes some time after the order."
+  },
+  "loopPassport": {
+    "name": "LoopVib Passport",
+    "line": "One passport with pages for the profile, a store, and rides with parcels. Three designs, light, dark and glass. The person chooses who sees it."
+  },
+  "liveEta": {
+    "name": "Arrival time by road",
+    "line": "The minutes until a delivery person or a lift arrives follow the real roads, from LoopVib's own road server. Without one, the estimate stays."
+  },
+  "mapChoice": {
+    "name": "Choose the map",
+    "line": "People choose which map shows the way: VibeMap, Google Maps or the phone's own map app. No key is needed."
+  },
   "shopLiveMap": {
     "name": "Where my order is",
     "line": "Buyers see the driver on a map while the order is on the way. Gone when the job ends."
@@ -615,6 +631,14 @@
   "captionTracks": {
     "name": "Translated captions",
     "line": "Creators can add translated captions, and viewers see them in their own app language."
+  },
+  "servicePay": {
+    "name": "Pay for a booking",
+    "line": "After a professional says yes to a booking, the person can pay its price on our checkout. Needs payments to be open."
+  },
+  "rootedWarning": {
+    "name": "Rooted phone warning",
+    "line": "A phone that looks rooted or jailbroken gets one warning. Nothing is blocked and nothing is sent to us."
   },
   "certPinning": {
     "name": "Server identity check",

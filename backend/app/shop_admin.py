@@ -74,6 +74,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopBranches": ("Branches and suppliers", "One store with several places. When off it is hidden and the list is kept.", "Who sells"),
     "shopDrivers": ("Delivery people", "People join to deliver.", "Who sells"),
     "shopLiveMap": ("Live map", "Before ordering: open stores and free delivery people near, without names. After it: where the order is, only while it is on the way.", "Who sells"),
+    "shopOrderChat": ("Chat for each order", "A Hush chat of the buyer and the store opens for each order, with its steps and the bill.", "Extras"),
     "shopRing": ("Ring for a new order", "A store's or delivery person's phone rings for a new order or job.", "Who sells"),
     "shopBrands": ("Other brands", "A page with links to partner brands. Marked Partner or Sponsored.", "Ways to buy"),
     "shopOffers": ("Offers", "Offer codes of stores and of LoopVib.", "Extras"),

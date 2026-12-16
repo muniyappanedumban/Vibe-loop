@@ -1,7 +1,7 @@
 """The rows of the shop's reports, read from the kept records: bills, settlements, money back, wallets, plans. The columns, totals and files are shop_papers.table(). Test payments are left out.
 What isn't known stays empty (None), it is never shown as 0. What stores sold is never added to what LoopVib earned."""
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_money as MO, shop_papers as PA
 
@@ -34,7 +34,11 @@ def _papers(db: Session, a: int, b: int, store: ST | None, near) -> list[dict]:
     q = select(M.KV, P).join(P, P.id == M.KV.key).join(ST, ST.id == P.store_id).where(M.KV.ns == "shop_bill", P.at < b).order_by(P.at)
     if store: q = q.where(P.store_id == store.id)
     if near is not None: q = q.where(near)
-    return [d for kv, p in _all(db, q) for d in (kv.value or {}).get("papers", []) if a <= d["at"] < b and (d["who"] == store.id if store else d["who"] == "loopvib")]
+    out = [d for kv, p in _all(db, q) for d in (kv.value or {}).get("papers", []) if a <= d["at"] < b and (d["who"] == store.id if store else d["who"] == "loopvib")]
+    if store: return out
+    more = select(M.KV, ST.id).join(ST, ST.id == func.split_part(M.KV.key, ":", 1)).where(M.KV.ns == "shop_fee_bill").order_by(M.KV.key)      # our invoices to the stores (shop_fee_papers.py)
+    if near is not None: more = more.where(near)
+    return out + [d for kv, _ in _all(db, more) for d in (kv.value or {}).get("papers", []) if a <= d["at"] < b]
 
 def _group(rows: list[dict], key: tuple, adds: tuple) -> list[dict]:
     out: dict = {}
@@ -51,7 +55,7 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
             out = [{"id": s.id, "store": s.name, "city": s.town, "orders": 1, "sold": x.sums["sold"], "back": 0} for x, p, o, s in ps] + [{"id": s.id, "store": s.name, "city": s.town, "orders": 0, "sold": sum(l["gross"] for l in r["lines"]), "back": sum(l["gross"] for l in r["lines"])} for r, p, o, s in _backs(db, a, b, store, near) if p.state == "delivered"]
             return [{**r, "net": r["sold"] - r["back"]} for r in _group(out, ("id", "store", "city"), ("orders", "sold", "back"))]
         if name == "store_fees": return _group([{"id": s.id, "store": s.name, "sold": x.sums["sold"], "fee": x.sums["fee"] - x.sums["feeTax"], "feeTax": x.sums["feeTax"]} for x, p, o, s in ps], ("id", "store"), ("sold", "fee", "feeTax"))
-        if name == "to_stores": return [{"at": x.at, "order": o.number, "comes": x.sums.get("comes"), "store": s.name, **{k: x.sums.get(k) for k in ("sold", "packing", "delivery", "fee", "tcs", "tds", "tookCash", "toStore")}, "state": {"waiting": "Coming", "ready": "Ready", "paid": "Sent", "held": "Held"}[x.state], "reference": x.ref} for x, p, o, s in ps]
+        if name == "to_stores": return [{"at": x.at, "order": o.number, "comes": x.sums.get("comes"), "store": s.name, **{k: x.sums.get(k) for k in ("sold", "packing", "delivery", "storePays", "fee", "tcs", "tds", "tookCash", "toStore")}, "state": {"waiting": "Coming", "ready": "Ready", "paid": "Sent", "held": "Held"}[x.state], "reference": x.ref} for x, p, o, s in ps]
         if name == "collected":
             seen: set = set(); out = []
             for x, p, o, s in ps:
@@ -64,12 +68,12 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
             out: dict = {}
             for x, p, o, s in ps:
                 if p.service == "collect": continue
-                r = out.setdefault((s.town, p.service), {"city": s.town, "service": {"quick": "Quick", "standard": "Normal", "courier": "Courier"}[p.service], "jobs": 0, "amount": 0, "toDriver": 0}); r["jobs"] += 1; r["amount"] += sum(l["gross"] for l in p.quote["extra"] if l["kind"] != "packing")
+                r = out.setdefault((s.town, p.service), {"city": s.town, "service": {"quick": "Quick", "standard": "Normal", "courier": "Courier"}[p.service], "jobs": 0, "amount": 0, "stores": 0, "toDriver": 0}); r["jobs"] += 1; r["amount"] += sum(l["gross"] for l in p.quote["extra"] if l["kind"] != "packing"); r["stores"] += sum(l["gross"] for l in p.quote.get("storePays") or [])
                 if not p.quote["selfDelivery"]: r["toDriver"] = None if r["toDriver"] is None or pay.get(p.id) is None else r["toDriver"] + pay[p.id]
-            return [{**r, "left": None if r["toDriver"] is None else r["amount"] - r["toDriver"]} for r in out.values()]
+            return [{**r, "left": None if r["toDriver"] is None else r["amount"] + r["stores"] - r["toDriver"]} for r in out.values()]
         recs = []; seen = set()
         for x, p, o, s in ps:
-            m = x.sums; carry = sum(l["gross"] for l in p.quote["extra"] if l["kind"] != "packing"); tax = sum(l["tax"] for l in p.quote["extra"] if l["kind"] != "packing")
+            m = x.sums; carry = sum(l["gross"] for l in [*p.quote["extra"], *(p.quote.get("storePays") or [])] if l["kind"] != "packing"); tax = sum(l["tax"] for l in [*p.quote["extra"], *(p.quote.get("storePays") or [])] if l["kind"] != "packing")
             recs.append({"service": "Stores", "sold": m["sold"], "fee": m["fee"] - m["feeTax"], "feeTax": m["feeTax"], "cost": m["gift"]})
             if m["forCarrying"]: recs.append({"service": "Delivery", "fee": carry - tax, "feeTax": tax, "cost": pay.get(p.id)})
             if o.id not in seen and (f := next((c for c in o.costs or [] if c["key"] == "fee" and c["amount"]), None)): recs.append({"service": "Buyers' fee", "fee": f["amount"] - (f.get("tax") or 0), "feeTax": f.get("tax") or 0})
@@ -78,7 +82,7 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
         return PA.by_service(recs)
     if name == "gst": return PA.gst_rows(_papers(db, a, b, store, near))
     if name == "money_back":
-        return [{"at": x["at"], "order": o.number, "store": s.name, "why": x["why"], "amount": x["gross"] + (x.get("buyerFee") or 0), "tax": x["tax"], "paidBy": s.name if p.state == "delivered" else "Nobody: it wasn't delivered", "state": "Asked for" if x["state"] == "asked" else "By hand"} for x, p, o, s in _backs(db, a, b, store, near) if x["state"] != "nothing was paid"]
+        return [{"at": x["at"], "order": o.number, "store": s.name, "why": x["why"], "amount": x["gross"] + (x.get("buyerFee") or 0), "tax": x["tax"], "paidBy": s.name if p.state == "delivered" else "Nobody: it wasn't delivered", "state": "Asked for" if x["state"] == "asked" else "Paid back" if x.get("paid") else "By hand"} for x, p, o, s in _backs(db, a, b, store, near) if x["state"] != "nothing was paid"]
     if name == "cash_book":
         if not store: raise HTTPException(422, "Choose a store")
         from .shop_pay import cash_rows

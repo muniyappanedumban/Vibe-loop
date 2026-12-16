@@ -16,7 +16,7 @@ import { ProfileThemeCard } from '../components/ProfileThemeCard';
 import { usePassportOn } from './Passport';
 import { ProfileSongCard } from '../components/ProfileSong';
 import { HomeDistrict } from '../components/HomeDistrict';
-import { t as $t, useFeature, useLimit } from '../lib/config';
+import { t as $t, useFeature, useLimit, useSwitch } from '../lib/config';
 import { Pop } from '../lib/motionKit';
 import { IN_STATES } from '../lib/india';
 import React, { useEffect, useState } from 'react';
@@ -62,7 +62,7 @@ export function EditProfile({ navigation, route }: any) {
   const fs = sky ? { labelPlain: true, labelStyle: { fontSize: 12, fontWeight: '600' as const, color: sky.c.inkSoft, letterSpacing: 0 },
     style: { minHeight: 48, borderRadius: 16, borderWidth: 1, borderColor: sky.c.line, backgroundColor: sky.c.surface, color: sky.c.ink, paddingHorizontal: 14, fontSize: 15 } } : {};
   const p = useChat(s => s.profile); const me = useStore(s => s.user); const { toast, show } = useToast();
-  const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(); const [busy, setBusy] = useState(false);
+  const ins = useSafeAreaInsets(); const [f, setF] = useState<any>({}); const passportOn = usePassportOn(), loopPass = useSwitch('loopPassport'); const [busy, setBusy] = useState(false);
   const gBio = useMojiField(f.social_bio ?? '', v => setF((x: any) => (v.length > 160 ? x : { ...x, social_bio: v }))); const hBio = useMojiField(f.chat_bio ?? '', v => setF((x: any) => (v.length > 140 ? x : { ...x, chat_bio: v })));   /* an emoji that would pass the limit is not put in (never cut half-way) */   // L124: the same emoji keyboard as captions and comments (its own admin switch)
   useEffect(() => { if (!p) chat.loadAll().catch(() => {}); }, []);
   const base = React.useRef<string>('');
@@ -124,7 +124,7 @@ export function EditProfile({ navigation, route }: any) {
         right={f.profile_video ? <Btn small kind="ghost" title={$t("app.screens.EditProfile.remove", "Remove")} onPress={() => setF((x: any) => ({ ...x, profile_video: null }))} /> : undefined} />
       </Card>
       </CollapsibleSection>
-      {which === 'social' ? <>{passportOn ? <Btn small kind="ink" title={$t("app.screens.EditProfile.passport", "Creator Passport")} onPress={() => navigation.navigate('Passport')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}<ProfileThemeCard show={show} /><ProfileSongCard show={show} /></> : null}
+      {which === 'social' ? <>{loopPass ? <Btn small kind="ink" title={$t('app.screens.LoopPassport.title', 'LoopVib Passport')} onPress={() => navigation.navigate('LoopPassport')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : passportOn ? <Btn small kind="ink" title={$t("app.screens.EditProfile.passport", "Creator Passport")} onPress={() => navigation.navigate('Passport')} style={{ alignSelf: 'flex-start', marginBottom: S.sm }} /> : null}<ProfileThemeCard show={show} /><ProfileSongCard show={show} /></> : null}
       <CollapsibleSection screen="EditProfile" id="basics" index={0} title={$t("app.screens.EditProfile.basics", "Basics")}>
       <Card>
         <Field {...fs} label={$t("app.screens.EditProfile.display_name", "Display name")} value={f.name ?? ''} onChangeText={v => setF({ ...f, name: v })} maxLength={40} />

@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
-import { Card, LoadState, Row, Screen } from '../../components/UI';
+import { Card, Chip, LoadState, Row, Screen } from '../../components/UI';
 import { Icon, type IconName } from '../../components/Icon';
 import { online } from '../../lib/api';
 import { inr } from '../../lib/locale';
@@ -81,10 +81,13 @@ export function Products({ items, navigation, row }: { items: Product[]; navigat
 }
 
 /** Every charge on its own line; nothing is hidden in the total. */
-export function Costs({ costs, total, gst, name }: { costs: Cost[]; total: number; gst?: boolean; name?: string }) {
+/** split: the same sum before GST and the GST in it, opened with one press. The price to pay never changes with it. */
+export function Costs({ costs, total, gst, name, split }: { costs: Cost[]; total: number; gst?: boolean; name?: string; split?: { before: number; tax: number } | null }) {
+  const [open, setOpen] = useState(false); const small = (a: string, n: number) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={T.small}>{a}</Text><Text style={T.small}>{inr(n)}</Text></View>;
   return <Card style={{ gap: 8 }}>
     {costs.map(c => <View key={c.key} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={{ color: C.ink, flex: 1 }}>{c.name}</Text><Text style={{ color: C.ink, fontWeight: '600' }}>{c.amount < 0 ? `−${inr(-c.amount)}` : inr(c.amount)}</Text></View>)}
     <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 }}><View style={{ flex: 1 }}><Text style={bold()}>{name ?? $t('app.shop.to_pay', 'To pay')}</Text>{gst ? <Text style={T.small}>{$t('app.shop.gst_in', 'GST included')}</Text> : null}</View><Text style={[bold(), { fontSize: 18 }]}>{inr(total)}</Text></View>
+    {split && split.tax > 0 && split.before + split.tax === total ? <><Chip label={open ? $t('app.shop.gst_hide', 'Hide the GST') : $t('app.shop.gst_show', 'Show the GST')} onPress={() => setOpen(x => !x)} />{open ? <>{small($t('app.shop.gst_before', 'Before GST'), split.before)}{small($t('app.shop.gst_word', 'GST'), split.tax)}</> : null}</> : null}
   </Card>;
 }
 

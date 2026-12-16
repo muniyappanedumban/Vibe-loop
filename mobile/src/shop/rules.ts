@@ -36,7 +36,7 @@ export const nextQty = (now: number, by: 1 | -1, max: number | null): number => 
 /** The lines of the cost have to add up to the total the person pays; if they don't, the order can't be placed. */
 export const addsUp = (costs: Cost[], total: number): boolean => costs.every(c => Number.isInteger(c.amount)) && Number.isInteger(total) && total >= 0 && costs.reduce((a, c) => a + c.amount, 0) === total;
 /** What still stops this cart, in order; null = it can go on. */
-export const cartStop = (c: Cart): 'empty' | 'line' | 'sum' | null => (!c.parts.some(p => p.lines.length) ? 'empty' : c.parts.some(p => p.lines.some(l => l.problem || l.qty < 1 || (l.max !== null && l.qty > l.max))) ? 'line' : !addsUp(c.costs, c.total) ? 'sum' : null);
+export const cartStop = (c: Cart): 'empty' | 'line' | 'limit' | 'sum' | null => (!c.parts.some(p => p.lines.length) ? 'empty' : c.parts.some(p => p.lines.some(l => l.problem || l.qty < 1 || (l.max !== null && l.qty > l.max))) ? 'line' : c.parts.some(p => p.limit) ? 'limit' : !addsUp(c.costs, c.total) ? 'sum' : null);
 export const wayStop = (c: Cart): 'address' | 'way' | null => (c.parts.some(p => !p.ways.some(w => w.id === p.way && w.open)) ? 'way' : !c.address && c.parts.some(p => p.way !== 'collect') ? 'address' : null);
 export const openPay = (w: PayWay[]): PayWay[] => w.filter(x => x.open);
 export const PIN = /^[1-9]\d{5}$/;

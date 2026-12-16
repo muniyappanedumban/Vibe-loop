@@ -10,12 +10,12 @@ The number plate is encrypted; the same plate can't be in two running accounts. 
 the person saw before saying yes, and only after several points in a row: it tells, it never blames."""
 import re
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from . import crypto_store as C, lift as F, models as M, models_lift as L, shop_drivers as D
+from . import crypto_store as C, lift as F, live_eta as LE, models as M, models_lift as L, shop_drivers as D
 from .db import get_db
 from .hmac_keys import mac
 from .ratelimit import write_limit
@@ -123,7 +123,7 @@ def end(vid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
 def off_way(line: list, lat: float, lng: float, near: int) -> bool: return len(line or []) > 2 and F.along(line, lat, lng, near) is None      # two points are only a straight guess, never a way somebody was shown
 class At(BaseModel): lat: float = Field(ge=6, le=38, allow_inf_nan=False); lng: float = Field(ge=68, le=98, allow_inf_nan=False)
 @router.put("/lift/orders/{oid}/place")
-def place(oid: str, b: At, u: M.User = Depends(write_limit("shop_place")), db: Session = Depends(get_db)):
+def place(oid: str, b: At, after: BackgroundTasks, u: M.User = Depends(write_limit("shop_place")), db: Session = Depends(get_db)):
     """The driver's phone, from an hour before the beginning until the end. The old point is overwritten; the end of the order takes the last one away (lift.move)."""
     from .lift_times import first_point
     o = F._of(db, u, oid, "driver"); now = M.now_ms()
@@ -132,7 +132,9 @@ def place(oid: str, b: At, u: M.User = Depends(write_limit("shop_place")), db: S
     if o.state == "riding" and o.trip_id and (t := db.get(T, o.trip_id)):
         far = (was.get("off") or 0) + 1 if off_way(t.line, b.lat, b.lng, rule(db, "liftOffM", place={"state": o.state_code, "district": o.district})) else 0
         if far >= AWAY and not told: told = now; F.tell(db, o.person_id, "The way changed", "Your driver takes another way than the one shown. Look at the map, or press Help in danger", o.id); F.tell(db, u.id, "You left the shown way", "The person was told. A block on the road? Tell them in the chat", o.id, "LiftWork")
-    o.live = {"lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": now, **({"off": far} if far else {}), **({"turned": told} if told else {})}; first_point(o, now); db.commit(); return {"live": True, "turned": told}
+    o.live = {"lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": now, **({"off": far} if far else {}), **({"turned": told} if told else {})}; o.live = LE.keep(was, o.live); to = "end" if o.state == "riding" else "start"; first_point(o, now)
+    if o.state != "here" and LE.due(o.live, to) and LE.on(db, u): after.add_task(LE.work_out, O, o.id, to, (o.to_lat, o.to_lng) if to == "end" else (o.from_lat, o.from_lng), o.service)
+    db.commit(); return {"live": True, "turned": told}
 
 
 # ---------------------------------------------------------------- my driver day

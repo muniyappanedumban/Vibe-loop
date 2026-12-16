@@ -1,10 +1,11 @@
 """The admin's money desks of the shop (shop_admin draws them, checks the staff right, the place and the reason, and writes the history).
 Nothing here has an amount of its own: every price, percent and limit starts as not set. A rule is ended and a new one made, never changed, so an old order keeps its own."""
+import re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.orm import Session
-from . import makerchecker as MC, models as M, models_shop as S, shop_admin as SA, shop_money as MO, shop_papers as PA, shop_pay as SP
+from . import makerchecker as MC, models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_money as MO, shop_papers as PA, shop_pay as SP
 from .db import get_db
 from .kvutil import kv_lock
 from .perms import perm
@@ -14,13 +15,39 @@ SE, ST, U, PL, W, R = S.ShopSettlement, S.ShopStore, S.ShopPlanUse, S.ShopPlan, 
 money = lambda n: {"unset": True} if n is None else {"paise": n}  # noqa: E731
 DRIVER = ("self_delivery",)
 EVERY = {"amount": ("Amount", "paise"), "bps": ("Hundredths of a percent (250 = 2.5%)", "number"), "least": ("Never less than", "paise"), "most": ("Never more than", "paise"), "freeFrom": ("Free from this order value", "paise"), "perKm": ("For each km", "paise"), "freeMetres": ("Metres included", "number"),
-         "perKg": ("For each kg", "paise"), "freeGrams": ("Grams included", "number"), "gstBps": ("GST, hundredths of a percent", "number"), "gstOnTop": ("GST comes on top", "switch")}
+         "perKg": ("For each kg", "paise"), "freeGrams": ("Grams included", "number"), "gstBps": ("GST, hundredths of a percent", "number"), "gstOnTop": ("GST comes on top", "switch"), "ownFree": ("No charge when the store brings it itself", "switch"), "busyFrom": ("Only when so many orders wait for each free delivery person", "number"),
+         "leastOrder": ("Order limits: smallest order", "paise"), "mostOrder": ("Order limits: biggest order", "paise"), "mostMetres": ("Order limits: farthest, in metres", "number"), "perHour": ("Order limits: orders an hour for one store", "number")}
+TEXTS = (("steps", "Price steps", "Order value from, up to km, price; the next step after a semicolon. Like 0, 3, 25; 199, 3, 15; 400, any, 0. Price 0 is free"), ("hours", "Only at these hours", "Like 22:00-06:00, also over midnight"), ("days", "Only on these days", "Like sat, sun, 2027-01-14"))
+PAYER = [["store", "The store"], ["buyer", "The buyer"]]
+def _paise(x: str, name: str) -> int:
+    if not re.fullmatch(r"\d{1,9}(\.\d{1,2})?", x): raise HTTPException(422, f"{name}: an amount like 25 or 25.50")
+    a, _, b = x.partition("."); return int(a) * 100 + int((b + "00")[:2])
+def read_steps(t: str) -> list[dict]:
+    out = []
+    for s in (y.strip() for y in t.replace("\n", ";").split(";")):
+        if not s: continue
+        x = [y.strip().lower().lstrip("₹").strip() for y in s.split(",")]
+        if len(x) != 3 or not (x[1] in ("any", "") or re.fullmatch(r"\d{1,3}(\.\d{1,3})?", x[1])): raise HTTPException(422, f"Step “{s[:40]}”: order value, km or any, price")
+        out.append({"from": _paise(x[0], "Order value"), "upTo": None if x[1] in ("any", "") else round(float(x[1]) * 1000), "amount": _paise(x[2], "Price of the step")})
+    return out
+def say_steps(ss: list[dict]) -> str: return "; ".join(f"from ₹{PA.rupees(x['from'])}, {'any distance' if x.get('upTo') is None else 'up to ' + format(x['upTo'] / 1000, 'g') + ' km'}: {'free' if not x['amount'] else '₹' + PA.rupees(x['amount'])}" for x in ss)
+def say_hours(h) -> str: return "-".join(f"{m // 60:02d}:{m % 60:02d}" for m in h)
+def _read_more(v: dict) -> dict:
+    out: dict = {}
+    if t := str(v.get("steps") or "").strip(): out["steps"] = read_steps(t)
+    if t := str(v.get("hours") or "").strip():
+        if not (m := re.fullmatch(r"(\d\d?):(\d\d)\s*-\s*(\d\d?):(\d\d)", t)) or any(int(m[i]) > 59 for i in (2, 4)): raise HTTPException(422, "Hours: like 22:00-06:00")
+        out["hours"] = [int(m[1]) * 60 + int(m[2]), int(m[3]) * 60 + int(m[4])]
+    if t := str(v.get("days") or "").strip(): out["days"] = [x.strip().lower()[:3] if x.strip()[:1].isalpha() else x.strip() for x in t.split(",") if x.strip()]
+    if v.get("payer"): out["payer"] = v["payer"]
+    return out
 def _int(v, name: str):
     if v in (None, ""): return None
     try: return int(str(v).strip())
     except ValueError: raise HTTPException(422, f"{name}: a whole number") from None
 def _words(r: dict) -> str:
-    out = [f"₹{PA.rupees(r['amount'])}" if r.get("amount") is not None else "", f"{r['bps'] / 100:g}%" if r.get("bps") is not None else "", f"₹{PA.rupees(r['perKm'])} a km" if r.get("perKm") is not None else "", f"₹{PA.rupees(r['perKg'])} a kg" if r.get("perKg") is not None else ""]
+    out = [f"₹{PA.rupees(r['amount'])}" if r.get("amount") is not None else "", f"{r['bps'] / 100:g}%" if r.get("bps") is not None else "", f"₹{PA.rupees(r['perKm'])} a km" if r.get("perKm") is not None else "", f"₹{PA.rupees(r['perKg'])} a kg" if r.get("perKg") is not None else "",
+           f"{len(r['steps'])} steps" if r.get("steps") else "", "limits" if any(r.get(k) is not None for k in MO.LIMITS) else ""]
     return " + ".join(x for x in out if x)
 def _scope(sc: dict) -> str: return " · ".join(f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in (sc or {}).items()) or "Everyone, all India"
 
@@ -37,11 +64,11 @@ def _fees(db: Session, side: str, q: SA.Ask) -> dict:
 def _fee_one(db: Session, side: str, rid: str) -> dict | None:
     kinds = [[k, PA.FEES[k]] for k in MO.KINDS if k != "banner" and (k in MO.LIFT) == (side == "lift") and (k != "driver_pay" or side == "driver")]
     fields = [{"key": "kind", "name": "Which fee", "kind": "choice", "choices": kinds, "value": None}, {"key": "on", "name": "This fee is taken", "note": "Off: the fee is not taken for these people, also when a wider rule takes it", "kind": "switch", "value": True},
-              *({"key": k, "name": n, "kind": t, "value": None} for k, (n, t) in EVERY.items()), *({"key": f"for_{k}", "name": n, "note": "Empty: everyone. Several with commas", "kind": "text", "value": None} for k, n in FOR), {"key": "from", "name": "From which day", "note": "Like 2026-12-20. Empty: now", "kind": "text", "value": None}]
+              *({"key": k, "name": n, "kind": t, "value": None} for k, (n, t) in EVERY.items()), *({"key": k, "name": n, "note": t, "kind": "text", "value": None} for k, n, t in TEXTS if side == "store"), *([{"key": "payer", "name": "Who pays it", "note": "Only night, festival, weather and demand. Empty: the store in Quick, the buyer elsewhere", "kind": "choice", "choices": PAYER, "value": None}] if side == "store" else []), *({"key": f"for_{k}", "name": n, "note": "Empty: everyone. Several with commas", "kind": "text", "value": None} for k, n in FOR), {"key": "from", "name": "From which day", "note": "Like 2026-12-20. Empty: now", "kind": "text", "value": None}]
     if rid == "new": return {"title": "A new fee", "tags": [], "place": {}, "facts": [], "actions": [{"key": "add", "name": "Add this fee", "fields": fields}]}
     x = db.get(R, rid)
     if not x or x.kind == "banner" or _side_of(x) != side: return None
-    facts = [["How much", "", _words(x.rule) or {"unset": True}], ["For whom", "", _scope(x.rule.get("scope"))], *([n, "", money(x.rule[k]) if t == "paise" else x.rule[k]] for k, (n, t) in EVERY.items() if x.rule.get(k) is not None and k != "bps"), ["From", "", {"at": x.from_at}], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"]]
+    facts = [["How much", "", _words(x.rule) or {"unset": True}], ["For whom", "", _scope(x.rule.get("scope"))], *([n, "", money(x.rule[k]) if t == "paise" else x.rule[k]] for k, (n, t) in EVERY.items() if x.rule.get(k) is not None and k != "bps"), *([["Steps", "", say_steps(x.rule["steps"])]] if x.rule.get("steps") else []), *([["Hours", "", say_hours(x.rule["hours"])]] if x.rule.get("hours") else []), *([["Days", "", ", ".join(x.rule["days"])]] if x.rule.get("days") else []), *([["Who pays", "", dict(PAYER)[x.rule["payer"]]]] if x.rule.get("payer") else []), ["From", "", {"at": x.from_at}], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"]]
     return {"title": PA.FEES.get(x.kind, x.kind), "tags": ["On" if x.rule.get("on") else "Off"], "place": {}, "facts": facts, "actions": [] if x.until_at else [{"key": "end", "name": "End this fee now"}]}
 FOR = (("state", "States (TN, KL)"), ("city", "Districts (TN:dharmapuri)"), ("zone", "Zones"), ("pin", "PIN codes"), ("store", "Stores"), ("person", "People"), ("brand", "Brands"), ("plan", "Plans"), ("category", "Kinds"), ("service", "Ways it comes (quick, standard, courier, collect), or kinds of lift (bike, auto, car, way, parcel)"), ("way", "Ways to order (loopvib, outside, store)"))
 
@@ -53,7 +80,7 @@ def _fee_act(db: Session, a: M.User, side: str, rid: str, action: str, reason: s
         if not x or x.until_at: raise HTTPException(409, "It has ended already")
         x.until_at, x.ended_by = now, a.id; return {"said": "Ended. Orders made before keep it"}
     sc = {k: [y.strip() for y in str(v[f"for_{k}"]).split(",") if y.strip()] for k, _ in FOR if v.get(f"for_{k}")} | ({"side": "driver"} if side == "driver" else {})
-    rule = {k: (v.get(k) is True if k == "gstOnTop" else _int(v.get(k), EVERY[k][0])) for k in EVERY}; rule = {k: x for k, x in rule.items() if x is not None and x is not False} | {"on": v.get("on") is not False, "scope": sc}
+    rule = {k: (v.get(k) is True if EVERY[k][1] == "switch" else _int(v.get(k), EVERY[k][0])) for k in EVERY}; rule = {k: x for k, x in rule.items() if x is not None and x is not False} | (_read_more(v) if side == "store" else {}) | {"on": v.get("on") is not False, "scope": sc}
     at = PA.period("day", str(v["from"]).strip())[0] if v.get("from") else now
     if v.get("from") and at < now and at + SP.DAY > now: at = now      # today
     if at < now - 60_000: raise HTTPException(422, "A fee can't begin in the past")
@@ -288,6 +315,47 @@ def _cash_yes(db, p, approver):
     SP.cash_in(db, p["rid"], p["amount"], p["ref"], approver.handle); audit(db, approver.handle, "shop.to-drivers.cash", f"{p['rid']}: {p['reason']}"); db.commit(); return {"came": p["amount"]}
 
 
+# ---------------------------------------------------------------- money back of cash orders: paid by hand, written down here
+def _back_parts(w=None):
+    q = select(S.ShopOrderPart, S.ShopOrder, ST, M.KV).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).join(ST, ST.id == S.ShopOrderPart.store_id).join(M.KV, (M.KV.ns == SP.BACK) & (M.KV.key == S.ShopOrderPart.id)).where(S.ShopOrder.pay_way == "cash", S.ShopOrderPart.state == "delivered")
+    return q if w is None else q.where(w)
+def _unpaid_back(db) -> bool: return any(SP.owed_back(db, p) for p, *_ in db.execute(_back_parts().order_by(S.ShopOrderPart.state_at.desc()).limit(500)))
+
+@SA.desk("cash-back", "Cash to pay back", area="shop_money", group="Money", busy=_unpaid_back)
+def _cash_back(db, a, q):
+    s = _back_parts(q.where.sql(ST.state_code, ST.district))
+    if q.state: s = s.where(ST.state_code == q.state)
+    if q.district: s = s.where(ST.district == q.district)
+    if q.q: s = s.where(S.ShopOrder.number.icontains(q.q, autoescape=True) | ST.name.icontains(q.q, autoescape=True))
+    rows = []
+    for p, o, st, kv in db.execute(s.order_by(S.ShopOrderPart.state_at.desc()).limit(2000)):
+        due = sum(x["gross"] for x in SP.owed_back(db, p)); done = sum(x["gross"] for x in kv.value.get("refunds", []) if x.get("paid"))
+        if (done if q.tab == "paid" else due): rows.append({"id": p.id, "cells": [o.number, st.name, money(due), money(done)]})
+    return {"head": ["Order", "Store", "To pay back", "Paid back"], "rows": rows[:q.limit], "next": None, "tabs": [["", "To pay back"], ["paid", "Paid back"]], "note": "Cash orders: the money goes back by hand, and is written down here"}
+
+@SA.one("cash-back")
+def _cash_back_one(db, a, rid):
+    r = db.execute(_back_parts(S.ShopOrderPart.id == rid)).first()
+    if not r: return None
+    p, o, st, kv = r; due = SP.owed_back(db, p); refunds = kv.value.get("refunds", [])
+    f = [{"key": "which", "name": "Which one", "kind": "choice", "choices": [[x["key"], f"₹{PA.rupees(x['gross'])}, {x['why'][:60]}"] for x in due], "value": due[0]["key"] if len(due) == 1 else None, "must": True},
+         {"key": "amount", "name": "How much was paid back", "kind": "paise", "value": due[0]["gross"] if len(due) == 1 else None, "must": True}, {"key": "by", "name": "Who paid it back", "kind": "choice", "choices": [list(x) for x in SP.PAID_BY.items()], "value": None, "must": True},
+         {"key": "how", "name": "How", "kind": "choice", "choices": [list(x) for x in SP.HOW.items()], "value": None, "must": True}, {"key": "day", "name": "Which day", "note": "Like 2026-12-20", "kind": "text", "value": None, "must": True}, {"key": "ref", "name": "Reference", "note": "Not needed for cash", "kind": "text", "value": None}]
+    return {"title": o.number, "tags": [st.name], "place": {"state": st.state_code, "district": st.district}, "facts": [["To pay back", "", money(sum(x["gross"] for x in due))]], "actions": [{"key": "paid", "name": "It was paid back", "fields": f}] if due else [],
+            "table": {"head": ["When", "Why", "Amount", "Who paid", "How", "Day", "Reference", "Written down by"], "rows": [[{"at": x["at"]}, x["why"], money(x["gross"]), *((SP.PAID_BY[d["by"]], SP.HOW[d["how"]], d["day"], d["ref"], d["staff"]) if (d := x.get("paid")) else ("Not yet", "", "", "", ""))] for x in refunds]}}
+
+@SA.act("cash-back")
+def _cash_back_act(db, a, rid, action, reason, v):
+    p = {"pid": rid, "key": str(v.get("which") or ""), "n": _int(v.get("amount"), "How much was paid back") or 0, "by": str(v.get("by") or ""), "how": str(v.get("how") or ""), "day": str(v.get("day") or "").strip()[:10], "ref": str(v.get("ref") or "").strip()[:80]}
+    o, *_ = SP.may_pay_back(db, **p)
+    if (g := MC.gate(db, a, "refund", "shop.cashback", {**p, "reason": reason}, p["n"], f"₹{PA.rupees(p['n'])} of {o.number} paid back to the buyer, {SP.PAID_BY[p['by']]}, {SP.HOW[p['how']]}, {p['day']}. {reason}")): return g
+    return _wrote(SP.pay_back(db, **p, staff=a.handle), p["n"])
+
+@MC.register("shop.cashback")
+def _cash_back_yes(db, p, approver):
+    why = p["reason"]; SP.pay_back(db, **{k: v for k, v in p.items() if k != "reason"}, staff=approver.handle); audit(db, approver.handle, "shop.cash-back.paid", f"{p['pid']}: {why}"); db.commit(); return {"paidBack": p["n"]}
+
+
 # ---------------------------------------------------------------- what was collected, and the reports
 @SA.desk("collected", "Payments collected", area="shop_money", group="Money", busy=_se_busy)
 def _collected(db, a, q):
@@ -317,7 +385,7 @@ def report(name: str, day: str = Query(..., max_length=10), kind: str = Query("m
 # ---------------------------------------------------------------- offers
 STATE = {"waiting": "Asks for a yes", "live": "Runs", "ended": "Ended", "refused": "No"}
 OFFER_F = [("name", "Name", "text"), ("text", "Words for the buyer", "text"), ("code", "Code (empty: no code needed)", "text"), ("amount", "Amount off", "paise"), ("bps", "Hundredths of a percent off", "number"), ("most", "Never more than", "paise"), ("leastOrder", "From this order value", "paise"), ("freeDelivery", "Free delivery", "switch"),
-           ("state", "States (TN, KL)", "text"), ("city", "Districts (TN:dharmapuri)", "text"), ("pin", "PIN codes", "text"), ("category", "Kinds", "text"), ("days", "Days it runs", "number"), ("mostUses", "How many times in all", "number")]
+           ("state", "States (TN, KL)", "text"), ("city", "Districts (TN:dharmapuri)", "text"), ("pin", "PIN codes", "text"), ("category", "Kinds", "text"), ("days", "Days it runs", "number"), ("mostUses", "How many times in all", "number"), ("perPerson", "How many times for one person (empty: a code works once)", "number")]
 
 @SA.desk("offers", "Offers", area="shop_money", part="shopOffers")
 def _offers(db, a, q):
@@ -337,13 +405,13 @@ def _offer_one(db, a, rid):
     if rid == "new": return {"title": "An offer of LoopVib", "tags": [], "place": {}, "facts": [["Who pays", "", "LoopVib: the store gets its whole price"]], "actions": [{"key": "add", "name": "Start this offer", "fields": [{"key": k, "name": n, "kind": t, "value": None} for k, n, t in OFFER_F]}]}
     x = db.get(S.ShopOffer, rid); s = db.get(ST, x.store_id) if x and x.store_id else None
     if not x: return None
-    return {"title": x.name, "tags": [STATE.get(x.state, x.state)], "place": {"state": s.state_code, "district": s.district} if s else {}, "facts": [["Store", "", s.name if s else "LoopVib"], ["Code", "", x.code or "No code needed"], ["Gives", "", (_words(x.rule) or "") + (" free delivery" if x.rule.get("freeDelivery") else "")], ["Where", "", _scope(x.rule.get("scope"))], ["From an order of", "", money(x.rule.get("leastOrder"))], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"], ["Used", "", x.used]],
+    return {"title": x.name, "tags": [STATE.get(x.state, x.state)], "place": {"state": s.state_code, "district": s.district} if s else {}, "facts": [["Store", "", s.name if s else "LoopVib"], ["Code", "", x.code or "No code needed"], ["Gives", "", (_words(x.rule) or "") + (" free delivery" if x.rule.get("freeDelivery") else "")], ["Where", "", _scope(x.rule.get("scope"))], ["From an order of", "", money(x.rule.get("leastOrder"))], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"], ["Used", "", x.used], ["For one person", "", n if (n := B.per_person(x.rule, x.code)) else "No limit"]],
             "actions": [{"key": "yes", "name": "Yes, start it"}, {"key": "no", "name": "No"}] if x.state == "waiting" else [{"key": "stop", "name": "Stop it"}] if x.state == "live" else []}
 
 @SA.act("offers")
 def _offer_act(db, a, rid, action, reason, v):
     if action == "add":
-        sc = {k: [y.strip() for y in str(v[k]).split(",") if y.strip()] for k in ("state", "city", "pin", "category") if v.get(k)}; rule = {k: n for k in ("amount", "bps", "most", "leastOrder") if (n := _int(v.get(k), k)) is not None} | {"freeDelivery": v.get("freeDelivery") is True, "scope": sc}; days = _int(v.get("days"), "Days")
+        sc = {k: [y.strip() for y in str(v[k]).split(",") if y.strip()] for k in ("state", "city", "pin", "category") if v.get(k)}; rule = {k: n for k in ("amount", "bps", "most", "leastOrder", "perPerson") if (n := _int(v.get(k), k)) is not None} | {"freeDelivery": v.get("freeDelivery") is True, "scope": sc}; days = _int(v.get("days"), "Days")
         try: b = SP.OfferIn(name=str(v.get("name") or ""), text=str(v.get("text") or ""), code=v.get("code") or None, rule=rule, untilAt=M.now_ms() + MO.whole(days, "Days", 1, 1100) * SP.DAY if days else None, mostUses=_int(v.get("mostUses"), "How many times"))
         except ValueError: raise HTTPException(422, "An offer needs a name, and a code has 3 to 24 letters and digits") from None
         return {"said": "It runs", "id": SP.new_offer(db, b, None, "live").id}

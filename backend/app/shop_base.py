@@ -2,7 +2,7 @@
 import json
 from datetime import date, datetime, timedelta, timezone
 from fastapi import HTTPException
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA
 from .crypto_store import decrypt, encrypt
@@ -14,7 +14,7 @@ NAMES = {"quick": "Quick delivery", "standard": "Normal delivery", "courier": "B
 # name -> (starting value, smallest, biggest, what it is). The admin changes them in the Orders desk.
 NUMBERS = {"holdMin": (10, 1, 60, "Minutes a product is kept while the buyer pays"), "answerQuickMin": (5, 1, 120, "Minutes a store has to answer a Quick order"),
            "ringSec": (120, 20, 900, "Seconds a new order rings in the store"), "answerStandardH": (24, 1, 168, "Hours a store has to answer any other order"), "reportDays": (7, 1, 90, "Days to report a problem after delivery"), "codeTries": (5, 3, 10, "Wrong codes before staff must help"),
-           "cartMost": (50, 5, 200, "Different products in one cart"), "checkProducts": (1, 0, 1, "Staff check every new product first (1 yes, 0 no)"),
+           "cartMost": (50, 5, 200, "Different products in one cart"), "ownDriverCash": (0, 0, 1, "A store's own delivery person gives the cash to the store (no: to LoopVib)"), "checkProducts": (1, 0, 1, "Staff check every new product first (1 yes, 0 no)"),
            "paperTries": (3, 1, 20, "How often a paper may be sent again without paying"), "paperAgainFee": (None, 0, 100_000, "Checking a paper again after that, in paise with GST")}
 
 def need(db: Session, u: M.User | None, part: str = "shop", store: S.ShopStore | None = None) -> None:
@@ -147,6 +147,18 @@ def fee_rules(db: Session) -> list[dict]:
     from . import gst
     has = gst.on(db); no = () if has else ("gstBps", "gstOnTop"); rate = {"gstBps": int(gst.settings(db)["rateBps"] or 0)} if has else {}      # a rule of ours that says no rate has our own one, as the books have
     return [{**(rate if r.kind not in ("packing", "delivery", "courier", "driver_pay") else {}), **{k: v for k, v in r.rule.items() if k not in no}, "id": r.id, "kind": r.kind, "from": r.from_at, "until": r.until_at} for r in live_rows(db, S.ShopFeeRule)]
+
+def per_person(rule: dict, code: str | None) -> int | None:
+    """How often one person may use an offer. A code that says nothing: once. An offer without a code: no limit."""
+    return (rule or {}).get("perPerson") or (1 if code else None)
+
+def used_up(db: Session, uid: str, rows: list[dict], but: str | None = None) -> set[str]:
+    """The offers this person has no use left of. One order is one use, however many stores it has; a refused, cancelled or unpaid order is none. but: the order being made now."""
+    most = {o["id"]: n for o in rows if (n := per_person(o, o.get("code")))}
+    if not most: return set()
+    which = S.ShopOrderPart.quote["offer"]["id"].as_string(); s = select(which, func.count(func.distinct(S.ShopOrder.id))).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).where(S.ShopOrder.buyer_id == uid, S.ShopOrderPart.state.not_in(("refused", "cancelled")), which.in_(list(most)))
+    if but: s = s.where(S.ShopOrder.id != but)
+    return {i for i, n in db.execute(s.group_by(which)) if n >= most[i]}
 
 def offers(db: Session) -> list[dict]:
     out = []

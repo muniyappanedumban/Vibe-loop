@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from . import crypto_store as C, models as M, models_lift as L, ring
+from . import crypto_store as C, live_eta as LE, models as M, models_lift as L, ring
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
@@ -224,7 +224,7 @@ def order_json(db: Session, o: O, me: M.User) -> dict:
     x = json.loads(C.decrypt(o.exact_enc)) if o.exact_enc and (person or both and o.state not in L.OVER) else {}
     map_ok = person or o.state not in L.OVER      # the driver sees where somebody lives only while it is needed
     d = {"id": o.id, "number": o.number, "side": "person" if person else "driver", "service": o.service, "state": o.state, "at": o.at, "seats": o.seats, "from": {"name": o.from_name, "lat": o.from_lat if map_ok else None, "lng": o.from_lng if map_ok else None, "text": x.get("from", "")}, "to": {"name": o.to_name, "lat": o.to_lat if map_ok else None, "lng": o.to_lng if map_ok else None, "text": x.get("to", "")}, "km": o.km, "far": o.far, "laterAt": o.later_at, "until": o.until_at,
-         "price": o.price, "offer": o.offer, "tripId": o.trip_id, "women": o.women, "parcel": o.parcel or None, "why": o.why or None, "steps": [{"to": s["to"], "at": s["at"], "who": s["who"]} for s in o.steps or []], "live": o.live if o.state in ("booked", "here", "riding") and o.begin_at < now + HOUR else None,
+         "price": o.price, "offer": o.offer, "tripId": o.trip_id, "women": o.women, "parcel": o.parcel or None, "why": o.why or None, "steps": [{"to": s["to"], "at": s["at"], "who": s["who"]} for s in o.steps or []], "live": LE.shown(o.live) if o.state in ("booked", "here", "riding") and o.begin_at < now + HOUR else None,
          "canCancel": o.state in ("asking", "paying", "booked", "here")}
     if person:
         d |= {"fee": o.fee, "feeGst": o.fee_gst, "driver": driver_card(db, o.driver_id, v, both, gone=_left(db, me, o, o.driver_id)) if o.driver_id else None, "code": C.decrypt(o.code_enc) if o.code_enc and o.state in ("booked", "here") else None, "endCode": C.decrypt(o.end_code_enc) if o.end_code_enc and o.state in ("booked", "here", "riding") else None}
@@ -575,4 +575,5 @@ def erase(db: Session, uid: str) -> None:
     for i in list(db.scalars(select(O.id).where(or_(O.person_id == uid, O.driver_id == uid), O.state.not_in(L.OVER)).order_by(O.id))): move(db, locked(db, i), "cancelled", "A", "", "The account was closed")
     db.execute(update(O).where(O.person_id == uid).values(exact_enc=None, from_name="", to_name="", from_lat=None, from_lng=None, to_lat=None, to_lng=None, parcel={}, why=""), execution_options={"synchronize_session": False})
     db.execute(update(T).where(T.driver_id == uid, T.state.in_(("open", "going"))).values(state="cancelled")); db.execute(update(T).where(T.driver_id == uid).values(from_name="", to_name="", from_lat=0, from_lng=0, to_lat=0, to_lng=0, line=[], lat0=0, lat1=0, lng0=0, lng1=0))
+    db.execute(update(L.LiftStar).where(L.LiftStar.by_id == uid).values(words=""), execution_options={"synchronize_session": False})      # the star stays for the other side, their words do not
     db.execute(update(V).where(V.user_id == uid).values(state="ended", plate_enc=None, plate_hash=None, photos=[], name="", reason=""))

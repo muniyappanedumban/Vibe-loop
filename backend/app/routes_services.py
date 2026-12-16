@@ -1,8 +1,8 @@
 """Professional service offerings (EM-21-013, folded into HGV2-03 profile + HGV2-21 meetings by agreement with vibeloop1).
 
 A verified professional (or a verified organisation) lists services — title, description, duration, price — and people book
-them as official meeting requests. Price is in paise; 0 = free. Paid bookings need checkout from the price book (#157,
-vibeloop3) and are refused until it exists rather than faked. State: kv ns "pro_services" (key = owner user id).
+them as official meeting requests. Price is in paise; 0 = free. A booking with a price is paid after the
+professional said yes to the time, through the checkout of every other order (service_pay.py, features.servicePay OFF); while that is closed it is refused. State: kv ns "pro_services" (key = owner user id).
 
   GET/PUT /me/services                         [{id?, title, description, durationMin, pricePaise, mode, active}]  (≤ 20)
   GET     /users/{handle}/services             active offerings (verified providers only)
@@ -58,8 +58,9 @@ def theirs(handle: str, u: M.User = Depends(current_user), db: Session = Depends
     from .routes_meetings import _hidden
     if not t or t.suspended or not _verified_provider(db, t) or (t.id != u.id and (not is_known_adult(t) or _hidden(db, u, [t.id]))): raise HTTPException(404, "No services")      # as the booking
     from .realtime import feature
+    from .service_pay import ready; pay = ready(db, u)      # a service with a price can be booked only while it can be paid
     open_ = feature(db, u, "officialMeetings")      # a booking is a meeting: nothing to book while new ones are off
-    return {"provider": {"handle": t.handle, "name": t.name, "verified": True}, "items": [i for i in _list(db, t.id) if i.get("active")] if open_ else []}
+    return {"provider": {"handle": t.handle, "name": t.name, "verified": True}, "items": [{**i, "canBook": not i.get("pricePaise") or pay} for i in _list(db, t.id) if i.get("active")] if open_ else []}
 
 class BookIn(BaseModel): startsAt: int; note: str = Field(default="", max_length=500)
 
@@ -79,7 +80,8 @@ def book(handle: str, sid: str, b: BookIn, u: M.User = Depends(write_limit("post
     if _hidden(db, u, [t.id]) or not is_known_adult(t): raise HTTPException(404, "No such service")      # blocked either way, leaving, or not known to be an adult
     if not is_known_adult(u): raise HTTPException(403, "Bookings are for adults (18+)")
     assert_not_restricted(u); check_words(b.note)
-    if svc["pricePaise"]: raise HTTPException(409, "Paid bookings open with checkout — not available yet")
+    from . import service_pay as SP
+    if svc["pricePaise"] and not SP.ready(db, u): raise HTTPException(409, "Paid bookings open with checkout — not available yet")
     if b.startsAt < M.now_ms() + 30 * 60_000: raise HTTPException(400, "Pick a time at least 30 minutes from now")
     from .routes_meetings import _busy, _one_at_a_time
     _one_at_a_time(db, t.id)
@@ -93,6 +95,7 @@ def book(handle: str, sid: str, b: BookIn, u: M.User = Depends(write_limit("post
     db.add(m); db.flush()
     db.add(H.MeetingParticipant(meeting_id=m.id, user_id=t.id, role="host", response="pending"))   # the provider must accept
     db.add(H.MeetingParticipant(meeting_id=m.id, user_id=u.id, role="guest", response="accepted"))
-    db.add(M.Notice(user_id=t.id, kind="meeting", title=f"Booking request: {svc['title']}", body=f"{u.name} asked for {m.code}", route="MyMeetings", params={"meetingId": m.id}))
+    if svc["pricePaise"]: SP.keep(db, u, t, m, svc)      # the price of this moment; paid after the professional says yes
+    db.add(M.Notice(user_id=t.id, kind="meeting", title=f"Booking request: {svc['title']}", body=f"{u.name} asked for {m.code}" + (f" · ₹{svc['pricePaise'] / 100:g}, paid after you say yes" if svc["pricePaise"] else ""), route="MyMeetings", params={"meetingId": m.id}))
     audit(db, u.handle, "services.book", f"{t.handle} {sid} {m.code}"); db.commit()
     return {"meetingId": m.id, "code": m.code, "status": m.status}
