@@ -7,7 +7,7 @@ import { api, useApi } from '../api';
 
 export function PinningPage() {
   const { Gate, Card } = KIT;
-  const r = useApi<{ hosts: Record<string, string[]> }>('/admin/pinning');
+  const r = useApi<{ hosts: Record<string, string[]>; publicKey: string | null; waitsFor: string[]; on: boolean; rootedWarning: boolean }>('/admin/pinning');
   const [rows, setRows] = useState<{ host: string; pins: string }[]>([]); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { if (r.data) setRows(Object.entries(r.data.hosts).map(([host, p]) => ({ host, pins: p.join('\n') }))); }, [r.data]);
   const save = async () => {
@@ -19,6 +19,9 @@ export function PinningPage() {
   };
   return <Card title="Certificate pinning" extra={<span className="muted small">Phones pin only while the switch certPinning is on. Turning it off lets everybody back in on their next launch.</span>}>
     <Gate rs={[r]}>{() => <>
+      <p className="note">{r.data!.waitsFor.length ? `Waits for ${r.data!.waitsFor.join(' and ')}. Until then no phone checks, also with the switch on.` : r.data!.on ? 'Ready and on.' : 'Ready. The switch is off.'}</p>
+      {r.data!.publicKey ? <p className="small">For the app build (EXPO_PUBLIC_PIN_SIGN_KEY, not a secret): <code className="mono">{r.data!.publicKey}</code>. An app built without it never checks.</p> : null}
+      <p className="small muted">Rooted phone warning: {r.data!.rootedWarning ? 'on' : 'off'} (switch rootedWarning). It only warns, once; nobody is locked out.</p>
       {rows.map((x, i) => <div key={i} className="row" style={{ gap: 8, alignItems: 'flex-start', marginBottom: 8 }}>
         <input aria-label="Host" placeholder="api.example.in" value={x.host} onChange={e => setRows(v => v.map((y, j) => (j === i ? { ...y, host: e.target.value } : y)))} />
         <textarea aria-label="Keys, one per line" rows={3} cols={52} placeholder="base64 SHA-256 of the live key&#10;base64 SHA-256 of the backup key" value={x.pins} onChange={e => setRows(v => v.map((y, j) => (j === i ? { ...y, pins: e.target.value } : y)))} />

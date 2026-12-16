@@ -318,8 +318,8 @@ SETTINGS += _SES
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
 def _rate_settings():
     """R96 write-rate table (vibeloop2): every write bucket's per-person and per-IP limit is an admin key, kept inside a security floor/ceiling."""
-    from .ratelimit import WRITE_LIMITS, ADMIN_KEYS, rate_keys, rate_range
-    out = []
+    from .ratelimit import WRITE_LIMITS, ADMIN_KEYS, NEW_PER_IP, new_key, new_range, rate_keys, rate_range
+    out = [_s(new_key(b), "global", f"Rate: {b} per IP per 1 h, all accounts younger than a day together", "int", d, True, "Fresh accounts behind one address share this number; older ones have their own.", min=new_range(b)[0], max=new_range(b)[1]) for b, d in NEW_PER_IP.items()]
     for b, (pu, pi, win) in WRITE_LIMITS.items():
         if b in ADMIN_KEYS: continue          # edge/react: listed above under their own names
         ku, ki = rate_keys(b); (ul, uh), (il, ih) = rate_range(b); per = f"{win // 60} min" if win < 3600 else f"{win // 3600} h"

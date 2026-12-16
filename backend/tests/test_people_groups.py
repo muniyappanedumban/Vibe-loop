@@ -17,11 +17,11 @@ def club(client, monkeypatch):
     with SessionLocal() as db: db.execute(delete(AC.AccessGrant)); db.execute(delete(M.KV).where(M.KV.ns == "access_groups")); db.commit()
     cache.clear()
 
-def grant(client, admin, key, feature="storyMaker", model="free", **k): return client.post("/admin/access/grants", headers=admin, json={"subject": "group", "subjectId": key, "feature": feature, "model": model, "reason": "for the test", **k})
-def has(feature="storyMaker"):
+def grant(client, admin, key, feature="moodTimeline", model="free", **k): return client.post("/admin/access/grants", headers=admin, json={"subject": "group", "subjectId": key, "feature": feature, "model": model, "reason": "for the test", **k})
+def has(feature="moodTimeline"):
     from app.realtime import feature as f
-    with SessionLocal() as db: return f(db, db.get(M.User, "usr_riya"), feature, "glow") is True
-def rule(feature="storyMaker"):
+    with SessionLocal() as db: return f(db, db.get(M.User, "usr_riya"), feature) is True
+def rule(feature="moodTimeline"):
     with SessionLocal() as db: return AC.ruling(db, db.get(M.User, "usr_riya"), feature)
 
 
@@ -50,19 +50,19 @@ def test_two_owners_cannot_take_one_kind():
 def test_a_switch_for_a_group_and_out_at_once(client, admin, monkeypatch):
     """Half a minute of cache stays ON here: the rule may be cached, who is in the group not."""
     from app import config
-    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 30); monkeypatch.setitem(BASE["features"], "storyMaker", False)
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 30); monkeypatch.setitem(BASE["features"], "moodTimeline", False)
     assert not has(); assert grant(client, admin, "club:red").status_code == 200; assert not has()
     IN["usr_riya"] = ["red"]; assert has() and rule(); IN["usr_riya"] = []; assert not has() and rule() is None
 
 def test_a_rule_about_the_person_counts_before_the_group(client, admin, monkeypatch):
-    monkeypatch.setitem(BASE["features"], "storyMaker", True); IN["usr_riya"] = ["red", "blue"]
+    monkeypatch.setitem(BASE["features"], "moodTimeline", True); IN["usr_riya"] = ["red", "blue"]
     assert has(); grant(client, admin, "club:red"); grant(client, admin, "club:blue", model="denied"); assert not has()      # between groups a refusal counts
-    r = client.post("/admin/access/grants", headers=admin, json={"subject": "user", "subjectId": "usr_riya", "feature": "storyMaker", "model": "free", "reason": "for the test"}); assert r.status_code == 200 and has() and rule().subject == "user"
+    r = client.post("/admin/access/grants", headers=admin, json={"subject": "user", "subjectId": "usr_riya", "feature": "moodTimeline", "model": "free", "reason": "for the test"}); assert r.status_code == 200 and has() and rule().subject == "user"
 
 def test_start_and_end(client, admin, monkeypatch):
-    monkeypatch.setitem(BASE["features"], "storyMaker", False); IN["usr_riya"] = ["red"]; now = M.now_ms()
+    monkeypatch.setitem(BASE["features"], "moodTimeline", False); IN["usr_riya"] = ["red"]; now = M.now_ms()
     assert grant(client, admin, "club:red", startAt=now + 60_000).status_code == 200 and not has()
-    with SessionLocal() as db: db.add(AC.AccessGrant(subject="group", subject_id="club:red", feature="storyMaker", model="free", start_at=now - 9, end_at=now - 1, reason="over", by_admin="x")); db.commit(); FC.forget("x")
+    with SessionLocal() as db: db.add(AC.AccessGrant(subject="group", subject_id="club:red", feature="moodTimeline", model="free", start_at=now - 9, end_at=now - 1, reason="over", by_admin="x")); db.commit(); FC.forget("x")
     assert not has()
 
 def test_nobody_gives_to_a_group_they_are_in_or_that_is_not_there(client, admin):
@@ -73,7 +73,7 @@ def test_no_question_while_no_rule_names_a_group(client, admin, riya):
     n = []; hit = lambda *a: n.append(a[2])      # noqa: E731
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya"); u.id; event.listen(engine, "before_cursor_execute", hit)
-        try: AC.ruling(db, u, "storyMaker")
+        try: AC.ruling(db, u, "moodTimeline")
         finally: event.remove(engine, "before_cursor_execute", hit)
     assert not ASKED and not [q for q in n if "subscriptions" in q]; client.get("/app-config", headers=riya); assert not ASKED
 

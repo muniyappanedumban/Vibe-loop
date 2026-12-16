@@ -80,6 +80,10 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "creator campaigns (brand_campaigns.py, vibeloop9): _two asks marketplace._away before anything of the other side is shown; the rest names the caller's own brand": [
+        "GET /applications/{aid}", "POST /applications/{aid}/agree", "POST /applications/{aid}/answer", "POST /applications/{aid}/dispute", "POST /applications/{aid}/offers", "POST /applications/{aid}/rate",
+        "POST /briefs", "POST /briefs/{bid}/invite", "POST /briefs/{bid}/{action}"],
+    "my own work and the institution I ask for (employees.py, institutions.py, vibeloop9): the one name is the caller's own, or the name of the place": ["GET /me/work", "POST /me/work/{eid}/yes", "POST /institutions"],
     "listen together (more_chat.py, vibeloop5): only for people of that chat; _listen asks gone_for before it names who is listening, and who added a song is an id. The scan reaches publish_msg through get_conv's own calls": [
         "GET /conv/{cid}/listen", "POST /conv/{cid}/listen"],
     "all my chat files (more_chat.py, vibeloop5): only files of chats the caller is in now; the one name is the chat's title, as the chat list shows it (chats stay for the other side); who sent a file is an id": [
@@ -347,7 +351,7 @@ KEPT = {
         "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/go", "GET /travel/trips/places", "GET /travel/map/places", "GET /travel/map/offline",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
-        "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /myday/subscribe", "POST /store/orders",
+        "POST /meetings/{mid}/pay", "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /myday/subscribe", "POST /store/orders",
         "POST /f/{code}/fee",      # vl4 lead-form applicant fee: create_order, so may_begin
         "POST /live/{lid}/ticket/buy",      # L1659 a live ticket: create_order, so may_begin
     ],
@@ -468,6 +472,7 @@ KEPT = {
         "PUT /live-location/{sid}", "POST /me/all-bills/{source}/{bid}/share", "POST /shop/parcels"],
     "Long posts, read by vibeloop9: every post passes the feed's own _base and _visible before its writer is named": ["GET /reads"],
     "RAJI in Lift and an order read aloud, read by vibeloop10 (16 Dec). Both take their people only from lift.search and lift.work, which ask lift._hidden first (leaving, stopped or blocked is left out). /ask and /voice name a driver's first name from that search, places of our map, and the caller's own orders without the other side's name; /sorted gives order ids; /words gives places, distance and money and never a name": [
+        "POST /raji/screen/ask", "POST /rji/voice/turn",      # 17 Dec: the return rule of a thing the asking person bought themselves: the product and the store's name, never a person (raji_trust._bought)
         "POST /lift/raji/ask", "POST /lift/raji/voice", "GET /lift/raji/sorted", "GET /me/rings/{rid}/words"],
     "Event plans and many pictures at once, read by vibeloop7 (16 Dec). Only members of the plan's chat; own_plans._name asks gone_for before anybody is named. Many pictures (shop_base.store_of, the store's own people) answers with its own products and no person": [
         "GET /own-plans/{pid}", "PUT /own-plans/{pid}", "PUT /own-plans/{pid}/me", "POST /own-plans/{pid}/food", "DELETE /own-plans/{pid}/food/{fid}", "POST /shop/stores/{sid}/many-pictures"],

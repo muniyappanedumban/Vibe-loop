@@ -29,6 +29,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
+    "servicepay": (["{u}:*", "*:{u}:*"], some("title", "amount", "at")),      # the price of a booked service
     "ownpeople": (["{u}", "{u}:*", "*:{u}"], lambda v: {**some("off", "state", "at")(v), **({"notes": json.loads(decrypt(v["notes"]))} if v.get("notes") else {})}),      # what they want to see, their own notes, and the yes between two people
     "owntogether": (["*:{u}"], lambda v: {**some("app", "at", "ends")(v), **(json.loads(decrypt(v["enc"])) if v.get("enc") else {})}),      # the order they started in a chat, and their own line
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat
@@ -100,7 +101,7 @@ GIVEN = {
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),
-    "ad_picture_drafts": (["{u}"], some("items")), "ad_unmarked": (["{u}"], some("ids")), "maker_pack": (["{u}"], some("clean")), "clean_person": (["{u}"], some("rule")), "comment_rules": (["{u}"], some("mentionsFrom", "slowSec", "tagsFrom")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "learnRouteSaved": (["{u}"], _own), "learnRoutePlan": (["{u}"], _own), "entSsoLink": (["{u}"], some("at")), "access_pref": (["{u}"], _own),
+    "brief_invites": (["{u}"], some("on")), "ad_picture_drafts": (["{u}"], some("items")), "ad_unmarked": (["{u}"], some("ids")), "maker_pack": (["{u}"], some("clean")), "clean_person": (["{u}"], some("rule")), "comment_rules": (["{u}"], some("mentionsFrom", "slowSec", "tagsFrom")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "learnRouteSaved": (["{u}"], _own), "learnRoutePlan": (["{u}"], _own), "entSsoLink": (["{u}"], some("at")), "access_pref": (["{u}"], _own),
     "vdub": (["=by"], some("lang", "status", "lines", "at")),   # R49/R125 dubbing: their speech as text and its translation (the .m4a is in their media)
     "ghist": (["{u}"], some("g", "last")), "profile_layout": (["{u}"], some("layout")), "worth_ask": (["*:{u}"], some("yes", "at")), "contact_note": (["{u}:*"], some("nick", "note", "color", "at")), "loop_rules": (["=owner"], some("note", "anonymous", "textRequired", "at")), "ext_layout": (["{u}"], _own),
     "r78prof": (["{u}"], _winner), "passkeys": (["{u}"], each("keys", "name", "at")), "usage_split": (["{u}:*"], _own),
@@ -119,6 +120,7 @@ GIVEN = {
     "townspark": (["=by"], some("town", "q", "text", "meet", "at")),      # Community Spark: the answers they gave
     "townpoll": (["=by"], lambda v: {**some("town", "q", "at", "closesAt")(v), "options": [o.get("text") for o in v.get("options") or []]}),   # L1330: the polls they started (not who voted)
     "matchside": (["=by"], some("side", "at")), "matchmsg": (["=by"], some("text", "side", "at")),   # L998: their Match Vibes sides and messages
+    "inst_member": (["=by"], some("role", "department", "state", "at")),      # which institution lists them
     "campus_proof": (["=by"], some("college", "domain", "at")),   # L997: which college e-mail domain they proved
     "driverday": (["{u}:*"], some("ms", "costs", "income", "paise")), "driverhelp": (["{u}:*"], some("kind", "note", "at")), "shoplivetell": (["{u}"], some("at")), "helpset": (["{u}"], some("nearOk", "who")), "helpcall": (["{u}:*"], some("kind", "from", "until", "end")), "shopparcel": (["{u}:*"], some("state", "at", "name", "size", "grams", "fragile", "price", "steps")),     # a driver's hours, costs and calls for help
     "identity": (["{u}"], some("creator", "active")),     # their creator profile (multi_identity)

@@ -21,7 +21,7 @@ import contextvars, re
 from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.datastructures import Headers
 from . import models as M
 
 AD_ROLES = ("campaign_manager", "creative_editor", "analyst", "lead_operator", "billing_manager", "read_only", "marketing_manager", "customer_support")
@@ -84,16 +84,16 @@ def need_for(method: str, path: str) -> str:
         if method in ms and rx.match(path): return perm
     return "owner"
 
-class BusinessAccessMiddleware(BaseHTTPMiddleware):
-    async def dispatch(self, request, call_next):
-        tok = None
+class BusinessAccessMiddleware:
+    """Pure ASGI: every request passes here, and a BaseHTTPMiddleware costs each one a task group and two streams."""
+    def __init__(self, app): self.app = app
+
+    async def __call__(self, scope, receive, send):
         from .route_path import route_path
-        path = route_path(request.scope)
-        if path.startswith("/business/"):
-            tok = _need.set((need_for(request.method, path.rstrip("/")), request.headers.get("authorization", ""), request.headers.get("x-step-up", "")))
-        try: return await call_next(request)
-        finally:
-            if tok is not None: _need.reset(tok)
+        if scope["type"] != "http" or not (path := route_path(scope)).startswith("/business/"): return await self.app(scope, receive, send)
+        h = Headers(scope=scope); tok = _need.set((need_for(scope["method"], path.rstrip("/")), h.get("authorization", ""), h.get("x-step-up", "")))
+        try: await self.app(scope, receive, send)
+        finally: _need.reset(tok)
 
 
 def role_in(db: Session, u: M.User):

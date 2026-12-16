@@ -98,13 +98,13 @@ def _jobs(db, u, q, limit):
     from sqlalchemy import select, or_
     from .models_hiring import Job
     from . import models_ads as A
-    from .leaving import away_sql
+    from .leaving import away_sql, not_suspended
     from .routes_trust import is_teen
     if is_teen(u): return []
     ok_orgs = select(A.Advertiser.id).where(A.Advertiser.status.not_in(("suspended", "rejected")), away_sql(A.Advertiser.owner_id, u.id),
-                                            A.Advertiser.owner_id.not_in(select(M.User.id).where(M.User.suspended == True)))      # noqa: E712
+                                            not_suspended(A.Advertiser.owner_id))      # noqa: E712
     rows = db.scalars(select(Job).where(Job.status == "open", Job.deadline_at > M.now_ms(), Job.platform.in_(("glow", "both")),
-                                        away_sql(Job.poster_id, u.id), Job.poster_id.not_in(select(M.User.id).where(M.User.suspended == True)),      # noqa: E712
+                                        away_sql(Job.poster_id, u.id), not_suspended(Job.poster_id),      # noqa: E712
                                         or_(Job.org_id.is_(None), Job.org_id.in_(ok_orgs)),
                                         or_(Job.title.ilike(_like(q), escape="\\"), Job.category.ilike(_like(q), escape="\\"), Job.location.ilike(_like(q), escape="\\")))
                       .order_by(Job.at.desc()).limit(limit * 2)).all()
@@ -115,10 +115,10 @@ def _businesses(db, u, q, limit):
     whose owner is blocked either way, suspended, leaving or deactivated (vibeloop4)."""
     from sqlalchemy import select
     from . import models_ads as A
-    from .leaving import away_sql
+    from .leaving import away_sql, not_suspended
     rows = db.execute(select(A.Advertiser.id, A.Advertiser.business_name, M.KV.value).join(M.KV, (M.KV.ns == "biz_prof") & (M.KV.key == A.Advertiser.id))
                       .where(A.Advertiser.status.in_(("pending", "verified")), A.Advertiser.business_name.ilike(_like(q), escape="\\"),
-                             away_sql(A.Advertiser.owner_id, u.id), A.Advertiser.owner_id.not_in(select(M.User.id).where(M.User.suspended == True)))      # noqa: E712
+                             away_sql(A.Advertiser.owner_id, u.id), not_suspended(A.Advertiser.owner_id))      # noqa: E712
                       .limit(limit * 2)).all()
     return [(i, name, "@" + str(v.get("handle")) if v.get("handle") else "", [name, str(v.get("handle") or "")], {}) for i, name, v in rows if isinstance(v, dict) and v.get("live")]
 

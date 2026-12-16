@@ -14,7 +14,7 @@ NAMES = {"quick": "Quick delivery", "standard": "Normal delivery", "courier": "B
 # name -> (starting value, smallest, biggest, what it is). The admin changes them in the Orders desk.
 NUMBERS = {"holdMin": (10, 1, 60, "Minutes a product is kept while the buyer pays"), "answerQuickMin": (5, 1, 120, "Minutes a store has to answer a Quick order"),
            "ringSec": (120, 20, 900, "Seconds a new order rings in the store"), "answerStandardH": (24, 1, 168, "Hours a store has to answer any other order"), "reportDays": (7, 1, 90, "Days to report a problem after delivery"), "codeTries": (5, 3, 10, "Wrong codes before staff must help"),
-           "cartMost": (50, 5, 200, "Different products in one cart"), "checkProducts": (1, 0, 1, "Staff check every new product first (1 yes, 0 no)"),
+           "cartMost": (50, 5, 200, "Different products in one cart"), "ownDriverCash": (0, 0, 1, "A store's own delivery person gives the cash to the store (no: to LoopVib)"), "checkProducts": (1, 0, 1, "Staff check every new product first (1 yes, 0 no)"),
            "paperTries": (3, 1, 20, "How often a paper may be sent again without paying"), "paperAgainFee": (None, 0, 100_000, "Checking a paper again after that, in paise with GST")}
 
 def need(db: Session, u: M.User | None, part: str = "shop", store: S.ShopStore | None = None) -> None:

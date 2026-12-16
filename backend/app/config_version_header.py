@@ -21,9 +21,16 @@ def current_version() -> int | None:
 
 
 def install(app):
-    @app.middleware("http")
-    async def _config_version(request, call_next):
-        res = await call_next(request)
-        v = current_version()
-        if v is not None: res.headers["X-Config-Version"] = str(v)
-        return res
+    app.add_middleware(ConfigVersion)
+
+
+class ConfigVersion:
+    def __init__(self, app): self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http": return await self.app(scope, receive, send)
+        async def out(msg):
+            if msg["type"] == "http.response.start" and (v := current_version()) is not None:
+                msg = {**msg, "headers": [h for h in msg.get("headers") or [] if h[0].lower() != b"x-config-version"] + [(b"x-config-version", str(v).encode())]}
+            await send(msg)
+        await self.app(scope, receive, out)

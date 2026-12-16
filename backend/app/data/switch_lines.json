@@ -247,6 +247,10 @@
     "name": "Payment e-mails",
     "line": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS."
   },
+  "rjiYes": {
+    "name": "RAJI: a clear yes, with a receipt",
+    "line": "RAJI shows the exact words, place, cost and end time before anything goes out, and keeps a receipt for the person."
+  },
   "rjiPricesLimits": {
     "name": "RAJI prices by area, monthly limits",
     "line": "A RAJI plan price for an area or one person, and limits for the month. Nothing changes until you type a price or a limit."
@@ -615,6 +619,14 @@
   "captionTracks": {
     "name": "Translated captions",
     "line": "Creators can add translated captions, and viewers see them in their own app language."
+  },
+  "servicePay": {
+    "name": "Pay for a booking",
+    "line": "After a professional says yes to a booking, the person can pay its price on our checkout. Needs payments to be open."
+  },
+  "rootedWarning": {
+    "name": "Rooted phone warning",
+    "line": "A phone that looks rooted or jailbroken gets one warning. Nothing is blocked and nothing is sent to us."
   },
   "certPinning": {
     "name": "Server identity check",
@@ -3675,6 +3687,26 @@
     "name": "Speak over RAJI",
     "line": "In Talk to RAJI, RAJI stops by itself when it hears the person speak. It happens on the phone; no sound is sent or kept."
   },
+  "rajiPictures": {
+    "name": "RAJI pictures from words",
+    "line": "People write what they want to see and RAJI draws it. Your staff look at each picture first. Needs your own picture server."
+  },
+  "rajiPictureClips": {
+    "name": "Short video from a RAJI picture",
+    "line": "A RAJI picture becomes a short, slowly moving video. Nothing in the picture moves by itself."
+  },
+  "rajiMemoryFrom": {
+    "name": "Where a memory came from",
+    "line": "Under each memory: how the person told RAJI and when. A guess is marked and is used only after the person says it is right."
+  },
+  "rajiSources": {
+    "name": "Sources under RAJI's answers",
+    "line": "The page and its date under an answer. When two pages disagree, both are shown. Other websites only from your list."
+  },
+  "rajiScreen": {
+    "name": "Show RAJI my screen",
+    "line": "The person says yes each time. RAJI reads one picture of the screen per question and keeps nothing."
+  },
   "rajiPaper": {
     "name": "RAJI reads a paper",
     "line": "A photo of a bill or a letter: RAJI says the last day and the amount and offers a reminder. The photo is deleted after."
@@ -3780,8 +3812,40 @@
   "liftTimes": {"name": "Times of a lift", "line": "Both sides see when the driver comes, the start and the arrival, always as \"about\"."},
   "studioProjects": {"name": "Make a video", "line": "One editor for a film of many clips. It is saved as you work and opens on another phone too."},
   "studioSmart": {"name": "Make a video: edit for me", "line": "People say what they want and see a plan made from their own files. Nothing changes before they agree."},
-  "brandDesk": {"name": "A section for every brand", "line": "Our team opens one brand and finds its pages together. A brand's manager sees only that brand."},
-  "accountCard": {"name": "Your account: what you have", "line": "People see which groups they are in, what they have and until when, also while a part is switched off."},
-  "quietAccount": {"name": "Quiet for a time", "line": "Our team can let an account read but not post for some days. The person sees why, until when, and can ask again."},
-  "adminMenu14": {"name": "Admin menu in 14 parts", "line": "Only our team sees it: the same admin pages in 14 parts by business. No page is added or removed."}
+  "brandCampaigns": {
+    "name": "Creator campaigns",
+    "line": "Brands invite creators, both agree on a price and rate each other. Needs Brand and creator deals."
+  },
+  "employees": {
+    "name": "Our team",
+    "line": "People who work for our brands: days, leave, expenses. Each one says yes first. No salary is paid here."
+  },
+  "institutions": {
+    "name": "Colleges and training places",
+    "line": "A place asks for a page of its own and looks after its members. Needs College groups."
+  },
+  "institutionMinors": {
+    "name": "Students under 18",
+    "line": "Only with a parent's yes for studies. Ask a lawyer before you turn this on."
+  },
+  "brandFigures": {
+    "name": "Figures of our other apps",
+    "line": "Staff type the sales and costs of each app. Nothing is read from those apps."
+  },
+  "brandDesk": {
+    "name": "A section for every brand",
+    "line": "Our team opens one brand and finds its pages together. A brand's manager sees only that brand."
+  },
+  "accountCard": {
+    "name": "Your account: what you have",
+    "line": "People see which groups they are in, what they have and until when, also while a part is switched off."
+  },
+  "quietAccount": {
+    "name": "Quiet for a time",
+    "line": "Our team can let an account read but not post for some days. The person sees why, until when, and can ask again."
+  },
+  "adminMenu14": {
+    "name": "Admin menu in 14 parts",
+    "line": "Only our team sees it: the same admin pages in 14 parts by business. No page is added or removed."
+  }
 }
