@@ -157,3 +157,19 @@ def test_a_plain_answer_is_written_as_before():
     from datetime import date
     assert json.loads(answer({"a": [1, None, "ä"], "b": 1.5}).body) == {"a": [1, None, "ä"], "b": 1.5}
     assert json.loads(answer({"d": date(2026, 12, 17)}).body) == {"d": "2026-12-17"}
+
+
+def test_the_index_is_made_before_the_first_visitor(monkeypatch):
+    import inspect
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app import main, route_index as RI
+    small = FastAPI()
+    @small.get("/hello/you")
+    def hello(): return {"ok": True}
+    RI.install(small.router); RI.warm(small)
+    def late(_): raise AssertionError("the index was made by a visitor")
+    monkeypatch.setattr(RI, "_words", late)
+    assert TestClient(small).get("/hello/you").json() == {"ok": True}
+    src = inspect.getsource(main.lifespan); assert 0 < src.index("_warm(_app)") < src.index("yield")
+    RI.warm(FastAPI())      # without an index: nothing to do

@@ -140,6 +140,7 @@ async def lifespan(_app):
     from .routes_app_feedback import blur_at_start; blur_at_start()
     import threading as _thr
     _stop = _thr.Event(); from .after_restore import when_ready; when_ready(_stop, start_loops)  # ENT-05: one leader per loop (advisory lock) + heartbeats; WORKER_MODE=off → none here
+    from .route_index import warm as _warm; _warm(_app)      # before the first visitor, not by them
     # The app's own code and tables (over a million objects) never go away: the cleaner of memory needn't walk through them again at every turn.
     import gc; gc.collect(); gc.freeze(); gc.set_threshold(20_000, 20, 20)
     yield
