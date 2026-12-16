@@ -3679,6 +3679,14 @@
     "name": "Speak over RAJI",
     "line": "In Talk to RAJI, RAJI stops by itself when it hears the person speak. It happens on the phone; no sound is sent or kept."
   },
+  "rajiPictures": {
+    "name": "RAJI pictures from words",
+    "line": "People write what they want to see and RAJI draws it. Your staff look at each picture first. Needs your own picture server."
+  },
+  "rajiPictureClips": {
+    "name": "Short video from a RAJI picture",
+    "line": "A RAJI picture becomes a short, slowly moving video. Nothing in the picture moves by itself."
+  },
   "rajiPaper": {
     "name": "RAJI reads a paper",
     "line": "A photo of a bill or a letter: RAJI says the last day and the amount and offers a reminder. The photo is deleted after."
