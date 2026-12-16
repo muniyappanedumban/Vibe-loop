@@ -32,7 +32,7 @@ export const canBuy = (p: Pick<Product, 'way' | 'price' | 'stock' | 'storeOpen'>
 /** Why it can't be ordered now, in words; null = it can. Out of stock is said first: the store opening again doesn't help there. */
 export const notNow = (p: Pick<Product, 'way' | 'stock' | 'storeOpen' | 'opensAt'>, t: T): string | null => (p.way === 'online' ? null : p.stock === 0 ? t('app.shop.rules.out', 'Out of stock') : p.storeOpen === false ? (p.opensAt ? t('app.shop.rules.opens', 'Opens at {t}').replace('{t}', p.opensAt) : t('app.shop.rules.closed', 'Closed now')) : null);
 /** One more or one less: never below 0 and never above what is left. */
-export const nextQty = (now: number, by: 1 | -1, max: number | null): number => Math.max(0, Math.min(now + by, max === null ? 99 : Math.min(99, max)));
+export const nextQty = (now: number, by: 1 | -1, max: number | null): number => Math.max(0, Math.min(now + by, max === null ? 999 : Math.min(999, max)));
 /** The lines of the cost have to add up to the total the person pays; if they don't, the order can't be placed. */
 export const addsUp = (costs: Cost[], total: number): boolean => costs.every(c => Number.isInteger(c.amount)) && Number.isInteger(total) && total >= 0 && costs.reduce((a, c) => a + c.amount, 0) === total;
 /** What still stops this cart, in order; null = it can go on. */
@@ -42,8 +42,8 @@ export const openPay = (w: PayWay[]): PayWay[] => w.filter(x => x.open);
 export const PIN = /^[1-9]\d{5}$/;
 export const LEFT: PartState[] = ['refused', 'cancelled', 'came_back'];
 /** The steps of a part as a line: done ones with their time, then the ones to come. A part that ended early shows only what happened. */
-export const stepsOf = (p: Pick<OrderPart, 'state' | 'steps' | 'collect'>): { state: PartState; at: number | null }[] => {
-  const done = p.steps.map(s => ({ state: s.state, at: s.at as number | null }));
+export const stepsOf = (p: Pick<OrderPart, 'state' | 'steps' | 'collect'>): { state: PartState; at: number | null; why?: string }[] => {
+  const done = p.steps.map(s => ({ state: s.state, at: s.at as number | null, ...(s.why ? { why: s.why } : null) }));
   if (LEFT.includes(p.state)) return done;
   const all: PartState[] = p.collect ? ['placed', 'accepted', 'packed', 'delivered'] : ['placed', 'accepted', 'packed', 'picked_up', 'delivered'];
   const last = Math.max(-1, ...done.map(s => all.indexOf(s.state)));
@@ -59,5 +59,10 @@ export const pickCompare = (ids: string[], id: string): string[] => (ids.include
 export const columns = (w: number): number => (w >= 1000 ? 5 : w >= 760 ? 4 : w >= 560 ? 3 : 2);
 /** 420 → "7:00 am", in India's time. */
 export const minuteText = (m: number): string => `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, '0')} ${m >= 720 ? 'pm' : 'am'}`;
-/** Tomorrow in India as 1 (Monday) to 7 (Sunday). */
-export const nextDay = (now: number): number => { const d = new Date(now + 19_800_000 + 86_400_000).getUTCDay(); return d === 0 ? 7 : d; };
+/** Tomorrow in India as 0 (Monday) to 6 (Sunday), as the server counts. */
+export const nextDay = (now: number): number => (new Date(now + 19_800_000 + 86_400_000).getUTCDay() + 6) % 7;
+export const isVideo = (url: string | null): boolean => !!url && /\.(mp4|mov|webm|m4v)(\?|$)/i.test(url);
+/** The way it was paid, in plain words. */
+export const payWord = (id: string, t: T): string => ({ cash: t('app.shop.rules.cash', 'Cash when it comes'), store: t('app.shop.rules.pay_store', 'As agreed with the shop'), upi: 'UPI', cards: t('app.shop.rules.cards', 'Card'), card: t('app.shop.rules.cards', 'Card'), wallet: t('app.shop.rules.wallet', 'Wallet') } as Record<string, string>)[id] ?? t('app.shop.rules.online', 'Online');
+/** LoopVib staff can be asked when the shop said no, or said nothing for two days. */
+export const canAskStaff = (p: { state: string; at: number } | null, now: number): boolean => !!p && (p.state === 'refused' || (p.state === 'open' && now > p.at + 172_800_000));

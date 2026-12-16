@@ -10,7 +10,7 @@ import { inr } from '../../lib/locale';
 import { picture } from '../../lib/picture';
 import { t as $t, useSwitch } from '../../lib/config';
 import { mediaUri } from '../Studio';
-import { columns, kmText, notNow, percentOff, starsText } from '../../shop/rules';
+import { columns, isVideo, kmText, notNow, percentOff, starsText } from '../../shop/rules';
 import { useSkyline } from '../../theme/skylineHooks';
 import { loadMine, shop, useShop, usePart } from '../../shop/api';
 import type { Cart, Cost, Product } from '../../shop/types';
@@ -49,7 +49,7 @@ export const iconOf = (k?: string | null): IconName => ICONS[k ?? ''] ?? 'shop';
 export function Pic({ uri, kind, size, ratio = 1, name }: { uri: string | null; kind?: string | null; size?: number; ratio?: number; name?: string }) {
   const soft = useSoft();
   const box = { width: size ?? ('100%' as const), aspectRatio: ratio, borderRadius: size && size < 80 ? 12 : 18, backgroundColor: soft, alignItems: 'center' as const, justifyContent: 'center' as const, overflow: 'hidden' as const };
-  return <View style={box}>{uri ? <Image source={{ uri: picture(mediaUri(uri) ?? uri, size ?? 400) }} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessible={!!name} accessibilityLabel={name} /> : <Icon name={iconOf(kind)} size={size && size < 80 ? 22 : 36} color={C.violet} />}</View>;
+  return <View style={box}>{uri && !isVideo(uri) ? <Image source={{ uri: picture(mediaUri(uri) ?? uri, size ?? 400) }} resizeMode="cover" style={{ width: '100%', height: '100%' }} accessible={!!name} accessibilityLabel={name} /> : <Icon name={isVideo(uri) ? 'play' : iconOf(kind)} size={size && size < 80 ? 22 : 36} color={C.violet} />}</View>;
 }
 
 export function Price({ price, was, big }: { price: number | null; was: number | null; big?: boolean }) {
@@ -96,6 +96,8 @@ export function CartButton({ navigation }: { navigation: any }) {
 }
 export const keepCart = (c: Cart): Cart => { useShop.setState({ cart: c.count }); return c; };
 export const putLine = (productId: string, variantId: string | null, qty: number) => shop.line(productId, variantId, qty).then(keepCart);
+/** A product with sizes can't go in without one: its page is opened to choose. */
+export const needsSize = (e: any): boolean => e?.status === 400 && /size/i.test(String(e?.message ?? ''));
 /** A shop's own page (vibeloop10). */
 export const STORE = 'ShopStorePage';
 /** Opens the chat with the shop, about a product or an order. */

@@ -1770,4 +1770,5 @@ from . import routes_people_desk as _people_desk; app.include_router(_people_des
 from . import routes_site_visits as _site_visits; app.include_router(_site_visits.router)  # Website visits: plain page-open counters for the admin (features.siteVisits OFF)
 from . import models_shop as _models_shop, models_shop_drivers as _models_shop_drivers  # noqa: F401  The shop's tables (every shop switch OFF)
 from . import shop_money as _shop_money, routes_shop as _shop, routes_shop_store as _shop_store, shop_keys as _shop_keys; app.include_router(_shop.router); app.include_router(_shop_store.router); app.include_router(_shop_keys.router)  # noqa: F401  The shop: buyer, store, other companies' keys (features.shop and its parts OFF)
+from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_desks as _shop_desks  # noqa: F401  Desks of the shop's base in the admin: products, kinds, orders, numbers
