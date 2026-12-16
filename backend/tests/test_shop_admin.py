@@ -151,3 +151,11 @@ def test_the_reviews_desk(client, admin, riya, city, monkeypatch):
                     if x := db.get(m, k): db.delete(x)
                 db.flush()
             db.commit()
+
+
+def test_a_normal_account_is_refused_at_the_door(client, riya, stores):
+    """All four desk addresses, for a desk that is there and one that isn't."""
+    for key in ("sellers", "nothing-here"):
+        url = f"/admin/shop/desks/{key}"
+        for r in (client.get(url, headers=riya), client.get(f"{url}/s1", headers=riya), client.put(url, headers=riya, json={"values": {"days": 3}, "reason": R}), client.post(f"{url}/s1", headers=riya, json={"action": "yes", "reason": R})): assert r.status_code == 403
+    assert stores == []

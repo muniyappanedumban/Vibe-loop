@@ -1,8 +1,8 @@
 // The Shop page of the admin (owner, 16 Dec). Pure; test/shopDesk.test.ts. The server decides what is shown and checks every change (backend/app/shop_admin.py).
 export type Cell = string | number | boolean | null | { paise: number } | { at: number } | { unset: true };
-export type Field = { key: string; name: string; note?: string; kind: 'switch' | 'paise' | 'number' | 'text' | 'choice'; value: string | number | boolean | null; locked?: boolean; choices?: [string, string][] };
+export type Field = { key: string; name: string; note?: string; kind: 'switch' | 'paise' | 'number' | 'text' | 'choice' | 'date' | 'paper'; value: string | number | boolean | null; locked?: boolean; choices?: [string, string][] };
 export type Desk = { key: string; name: string; group: string };
-export type DeskPage = { key: string; name: string; canChange: boolean; opens: boolean; head?: string[]; rows?: { id: string; cells: Cell[] }[]; settings?: Field[]; next?: string | null; note?: string; tabs?: [string, string][] };
+export type DeskPage = { key: string; name: string; canChange: boolean; opens: boolean; head?: string[]; rows?: { id: string; cells: Cell[] }[]; settings?: Field[]; next?: string | null; note?: string; tabs?: ([string, string] | { key: string; name: string })[] };
 export type Home = { on: boolean; desks: Desk[]; tiles: { name: string; value: Cell; note?: string; desk?: string }[]; switches: boolean; places: boolean; roles: boolean };
 export type Part = { key: string; name: string; line: string; group: string; on: boolean };
 export const NOT_SET = 'Not set';
@@ -14,14 +14,14 @@ export function cellText(c: Cell | undefined): string {
   return c === true ? 'On' : c === false ? 'Off' : typeof c === 'number' ? c.toLocaleString('en-IN') : c;
 }
 
-/** The tabs in the owner's order: desks with one name per group, then what is built in. Nothing is listed that can't be opened. */
+export const tabPairs = (t: NonNullable<DeskPage['tabs']>): [string, string][] => t.map(x => Array.isArray(x) ? x : [x.key, x.name]);
+
+/** The tabs in the owner's order, one for each group. What is built into this page (@) comes first in its group. Nothing is listed that can't be opened. */
+const ORDER = ['Sellers', 'Products', 'Links', 'Orders', 'Plans and fees', 'Places', 'Delivery people', 'Creators', 'Offers', 'Banners', 'Money', 'Support', 'Switches', 'Staff', 'History'];
 export function tabsOf(h: Home): { key: string; name: string; desks: Desk[] }[] {
-  const out: { key: string; name: string; desks: Desk[] }[] = h.on ? [{ key: 'today', name: 'Today', desks: [] }] : [];
-  for (const d of h.desks) { const t = out.find(x => x.key === `g:${d.group}`); if (t) t.desks.push(d); else out.push({ key: `g:${d.group}`, name: d.group, desks: [d] }); }
-  const at = out.findIndex(x => x.name === 'History'); const mine = [...(h.places ? [{ key: 'places', name: 'Places', desks: [] as Desk[] }] : []), ...(h.switches ? [{ key: 'switches', name: 'Switches', desks: [] }, { key: 'must', name: 'Must-have', desks: [] }] : []), ...(h.roles ? [{ key: 'staff', name: 'Staff', desks: [] }] : [])];
-  const own = out.findIndex(x => x.key === 'g:Places');      // rules for places sit in the same tab as the places
-  if (own >= 0 && h.places) { mine[0].desks = out[own].desks; out.splice(own, 1); }
-  const i = out.findIndex(x => x.name === 'History'); out.splice(at < 0 ? out.length : i, 0, ...mine); return out;
+  const own: Desk[] = [...(h.places ? [{ key: '@places', name: 'Services', group: 'Places' }] : []), ...(h.switches ? [{ key: '@switches', name: 'Switches', group: 'Switches' }, { key: '@must', name: 'Must-have', group: 'Switches' }] : []), ...(h.roles ? [{ key: '@staff', name: 'Staff', group: 'Staff' }] : [])];
+  const all = [...own, ...h.desks]; const groups = [...ORDER, ...new Set(all.map(d => d.group).filter(g => !ORDER.includes(g)))].filter(g => all.some(d => d.group === g));
+  return [...(h.on ? [{ key: 'today', name: 'Today', desks: [] as Desk[] }] : []), ...groups.map(g => ({ key: `g:${g}`, name: g, desks: all.filter(d => d.group === g) }))];
 }
 
 /** What was typed, as the server wants it. Empty = not set (null), never 0. */

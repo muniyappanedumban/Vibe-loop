@@ -2,12 +2,12 @@
 // Places, Switches, Must-have and Staff. While the shop is off only what prepares the opening is shown.
 import { useEffect, useState } from 'react';
 import { KIT } from '../App';
-import { api, ApprovalPending, useApi } from '../api';
+import { api, API_URL, ApprovalPending, uploadFile, useApi } from '../api';
 import { ask as askWhy } from '../Ask';
 import { reasonOk } from '../simplePlaces';
 import { WhoForm } from './NewParts';
 import { whoLine, type Row } from '../newParts';
-import { cellText, changes, filledIn, nextRule, NOT_SET, ruleWord, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
+import { cellText, changes, filledIn, nextRule, NOT_SET, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
 
 type State = { code: string; name: string }; type District = { id: string; name: string };
 /** One change: ask why, send, say what happened. */
@@ -26,15 +26,21 @@ const Said = ({ msg }: { msg: string | null }) => msg ? <p role="status" classNa
 const Show = ({ c }: { c: Cell | undefined }) => typeof c === 'boolean' ? <KIT.Pill tone={c ? 'mint' : 'gray'}>{c ? 'On' : 'Off'}</KIT.Pill> : c && typeof c === 'object' && 'unset' in c ? <span className="muted">{NOT_SET}</span> : <>{cellText(c)}</>;
 const Switch = ({ on, label, busy, go }: { on: boolean; label: string; busy: boolean; go: () => void }) => <button className={on ? 'btn sm' : 'btn sm ghost'} role="switch" aria-checked={on} aria-label={label} disabled={busy} onClick={go}>{on ? 'On' : 'Off'}</button>;
 
+function Paper({ id, v, off, put }: { id: string; v: string | boolean; off: boolean; put: (x: string) => void }) {
+  const [say, setSay] = useState('');
+  const pick = async (file?: File) => { if (!file) return; setSay('Sending…'); try { put((await uploadFile(file)).url); setSay('Added. Save to keep it.'); } catch (e) { setSay((e as Error).message); } };
+  return <><input id={id} type="file" accept="image/*" disabled={off} onChange={e => void pick(e.target.files?.[0])} /><br /><span className="muted small" role="status">{say || (v ? 'There is one. Choose another to replace it.' : '')}</span></>;
+}
 function Line({ f, v, off, put }: { f: Field; v: string | boolean; off: boolean; put: (x: string | boolean) => void }) {
   const id = `sr-${f.key}`;
   return <tr><td><label htmlFor={id}><b>{f.name}</b></label>{f.note ? <><br /><span className="muted small">{f.note}</span></> : null}</td><td>
-    {f.kind === 'switch' ? <input id={id} type="checkbox" checked={v === true} disabled={off} onChange={e => put(e.target.checked)} />
+    {f.kind === 'paper' ? <Paper id={id} v={v} off={off} put={put} /> : f.kind === 'date' ? <input id={id} type="date" value={String(v)} disabled={off} onChange={e => put(e.target.value)} />
+      : f.kind === 'switch' ? <input id={id} type="checkbox" checked={v === true} disabled={off} onChange={e => put(e.target.checked)} />
       : f.kind === 'choice' ? <select id={id} value={String(v)} disabled={off} onChange={e => put(e.target.value)}><option value="">{NOT_SET}</option>{(f.choices ?? []).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         : <span style={{ whiteSpace: 'nowrap' }}>{f.kind === 'paise' ? '₹ ' : ''}<input id={id} inputMode={f.kind === 'text' ? undefined : 'decimal'} maxLength={f.kind === 'text' ? 500 : 14} style={f.kind === 'text' ? { minWidth: 220 } : { width: 110 }} placeholder={NOT_SET} value={String(v)} disabled={off} onChange={e => put(e.target.value)} /></span>}</td></tr>;
 }
 
-type One = { title: string; tags?: string[]; table?: { head: string[]; rows: Cell[][] }; facts?: [string, string, Cell][]; actions?: { key: string; name: string; danger?: boolean; fields?: (Field & { must?: boolean })[] }[] };
+type One = { title: string; tags?: string[]; pictures?: string[]; table?: { head: string[]; rows: Cell[][] }; facts?: [string, string, Cell][]; actions?: { key: string; name: string; danger?: boolean; fields?: (Field & { must?: boolean })[] }[] };
 function OneCard({ desk, id, close, changed }: { desk: string; id: string; close: () => void; changed: () => void }) {
   const { Card, Gate } = KIT; const path = `/admin/shop/desks/${desk}/${encodeURIComponent(id)}`; const r = useApi<One>(path); const s = useSave(); const [ask, setAsk] = useState<string | null>(null); const [typed, setTyped] = useState<Record<string, string | boolean>>({});
   const now = r.data?.actions?.find(a => a.key === ask); const filled = filledIn(now?.fields ?? [], typed);
@@ -42,6 +48,7 @@ function OneCard({ desk, id, close, changed }: { desk: string; id: string; close
   return <Gate rs={[r]}>{() => { const d = r.data!; return <Card title={d.title} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     <Said msg={s.msg} />
     {d.tags?.length ? <div className="chips mb">{d.tags.map(t => <KIT.Pill key={t} tone="gray">{t}</KIT.Pill>)}</div> : null}
+    {d.pictures?.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}>{d.pictures.map((p, i) => { const u = p.startsWith('/') ? API_URL + p : p; return <a key={p} href={u} target="_blank" rel="noreferrer"><img src={u} alt={`${d.title}, picture ${i + 1}`} style={{ height: 110, maxWidth: 200, objectFit: 'cover', borderRadius: 10 }} /></a>; })}</div> : null}
     {d.table ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{d.table.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{d.table.rows.map((x, i) => <tr key={i}>{x.map((c, j) => <td key={j}><Show c={c} /></td>)}</tr>)}</tbody></table></div> : null}
     {d.facts?.length ? <table className="tbl"><tbody>{d.facts.map(([n, note, v]) => <tr key={n}><td><b>{n}</b>{note ? <><br /><span className="muted small">{note}</span></> : null}</td><td><Show c={v} /></td></tr>)}</tbody></table> : null}
     {d.actions?.length ? <div className="row mt" style={{ flexWrap: 'wrap' }}>{d.actions.map(a => <button key={a.key} className={a.danger ? 'btn danger' : 'btn'} aria-expanded={a.fields?.length ? ask === a.key : undefined} disabled={s.busy} onClick={() => a.fields?.length ? (setTyped({}), setAsk(ask === a.key ? null : a.key)) : go(a, {})}>{a.name}</button>)}</div> : null}
@@ -65,9 +72,10 @@ function DeskView({ desk }: { desk: Desk }) {
   const states = useApi<State[]>('/geo/states'); const path = `/admin/shop/desks/${desk.key}`; const last = after[after.length - 1] ?? '';
   const r = useApi<DeskPage>(`${path}?q=${encodeURIComponent(sent)}&state=${state}&tab=${encodeURIComponent(tab)}&after=${encodeURIComponent(last)}`);
   return <><Gate rs={[r]}>{() => { const d = r.data!; return <>
-    {d.head ? <Card title={d.name}>
+    {d.note && !d.head?.length ? <p className="muted">{d.note}</p> : null}
+    {d.head?.length ? <Card title={d.name}>
       <div className="row mb" style={{ flexWrap: 'wrap' }}><Search v={q} set={setQ} ph="Search" />{desk.key !== 'history' ? <select aria-label="State" value={state} onChange={e => { setState(e.target.value); setAfter([]); }}><option value="">All places</option>{(states.data ?? []).map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select> : null}
-        {d.tabs?.length ? <div className="tabs">{d.tabs.map(([k, l]) => <button key={k} className={(tab || d.tabs![0][0]) === k ? 'on' : ''} onClick={() => { setTab(k); setAfter([]); }}>{l}</button>)}</div> : null}</div>
+        {d.tabs?.length ? <div className="tabs">{tabPairs(d.tabs).map(([k, l]) => <button key={k} className={(tab || tabPairs(d.tabs!)[0][0]) === k ? 'on' : ''} onClick={() => { setTab(k); setAfter([]); }}>{l}</button>)}</div> : null}</div>
       {d.note ? <p className="muted">{d.note}</p> : null}
       {d.rows?.length ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{d.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{d.rows.map(x => <tr key={x.id} className={open === x.id ? 'sel' : ''}>{x.cells.map((c, i) => <td key={i}>{i === 0 && d.opens ? <button className="btn sm ghost" onClick={() => setOpen(x.id)}><Show c={c} /></button> : <Show c={c} />}</td>)}</tr>)}</tbody></table></div>
         : <p className="muted">{sent || state ? 'Nothing found.' : 'Nothing here yet.'}</p>}
@@ -132,15 +140,15 @@ function Today({ h, go }: { h: Home; go: (desk: string) => void }) {
   return h.tiles.length ? <div className="kpis">{h.tiles.map(t => <button key={t.name} className="kpi" style={{ textAlign: 'left', cursor: t.desk ? 'pointer' : 'default' }} disabled={!t.desk} onClick={() => t.desk && go(t.desk)}><span className="kpi-l">{t.name}</span><strong>{cellText(t.value) || NOT_SET}</strong>{t.note ? <span className="kpi-s">{t.note}</span> : null}</button>)}</div> : <KIT.Card><p className="muted">Nothing is waiting.</p></KIT.Card>;
 }
 
+const BUILT: Record<string, () => React.ReactNode> = { '@places': Places, '@switches': Switches, '@must': Must, '@staff': Staff };
 export function ShopDesk() {
   const r = useApi<Home>('/admin/shop'); const [tab, setTab] = useState(''); const [sub, setSub] = useState('');
   return <KIT.Gate rs={[r]}>{() => { const h = r.data!; const tabs = tabsOf(h); const t = tabs.find(x => x.key === tab) ?? tabs[0]; if (!t) return <KIT.Card><p className="muted">Your role has no desk here.</p></KIT.Card>;
-    const desk = t.desks.find(d => d.key === sub) ?? t.desks[0];
+    const desk = t.desks.find(d => d.key === sub) ?? t.desks[0]; const Own = desk ? BUILT[desk.key] : null;
     return <div className="grid" style={{ gap: 14 }}>
       {h.on ? null : <p className="small" role="status">The shop is off. Nobody sees it. Here you prepare the opening.</p>}
       <div className="row" role="tablist" aria-label="Shop" style={{ flexWrap: 'wrap' }}>{tabs.map(x => <button key={x.key} role="tab" aria-selected={x === t} className={'btn sm' + (x === t ? '' : ' ghost')} onClick={() => { setTab(x.key); setSub(''); }}>{x.name}</button>)}</div>
       {t.desks.length > 1 ? <div className="row" style={{ flexWrap: 'wrap' }}>{t.desks.map(d => <button key={d.key} aria-pressed={d === desk} className={'btn sm' + (d === desk ? '' : ' ghost')} onClick={() => setSub(d.key)}>{d.name}</button>)}</div> : null}
-      {t.key === 'today' ? <Today h={h} go={k => { const to = tabs.find(x => x.desks.some(d => d.key === k)); if (to) { setTab(to.key); setSub(k); } }} /> : t.key === 'places' ? <Places /> : t.key === 'switches' ? <Switches /> : t.key === 'must' ? <Must /> : t.key === 'staff' ? <Staff /> : null}
-      {desk ? <DeskView key={desk.key} desk={desk} /> : null}
+      {t.key === 'today' ? <Today h={h} go={k => { const to = tabs.find(x => x.desks.some(d => d.key === k)); if (to) { setTab(to.key); setSub(k); } }} /> : Own ? <Own /> : desk ? <DeskView key={desk.key} desk={desk} /> : null}
     </div>; }}</KIT.Gate>;
 }

@@ -32,7 +32,7 @@ from .geo_india import GeoDistrict, GeoState, ensure_seed
 from .kvutil import kv_lock
 from .perms import perm, user_perms
 from .routes_roles import _stepup, owner_only
-from .security import audit, current_user
+from .security import audit
 
 router = APIRouter(tags=["shop-admin"])
 MASTER = "shop"
@@ -81,7 +81,7 @@ BASE["features"].setdefault(MASTER, False); META.setdefault(MASTER, ("core", "vi
 for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop-shop", "money" if PARTS[_k][2] == "Money" else "normal", [MASTER]))
 
 AREAS = {"shop_stores": "Stores", "shop_drivers": "Delivery people", "shop_money": "Money", "shop_help": "Help", "config": "Switches", "audit": "History"}
-GROUPS = ["Today", "Sellers", "Products", "Links", "Orders", "Plans and fees", "Places", "Delivery people", "Creators", "Offers", "Money", "Support", "Switches", "History"]
+GROUPS = ["Today", "Sellers", "Products", "Links", "Orders", "Plans and fees", "Places", "Delivery people", "Creators", "Offers", "Banners", "Money", "Support", "Switches", "History"]
 OPENING = {"Plans and fees", "Places", "Switches", "History"}      # what is set before the shop opens
 
 
@@ -189,9 +189,10 @@ def home(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
             "where": {"states": w.states, "districts": w.districts}}
 
 
+# perm() at the door of each: staff only, whatever a desk does later; the right of the desk's own area is asked inside (_staff)
 @router.get("/admin/shop/desks/{key}")
 def read(key: str, request: Request, q: str = Query("", max_length=80), state: str = Query("", max_length=4), district: str = Query("", max_length=90), tab: str = Query("", max_length=30),
-         after: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+         after: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
     if (state or district) and not (w.covers(state or district.split(":")[0], district or None) or (not district and any(x.startswith(state + ":") for x in w.districts))): raise HTTPException(403, "Your access doesn't cover this place")
@@ -204,7 +205,7 @@ def _row(db: Session, d: Desk, w: Where, a: M.User, rid: str) -> dict:
     return r
 
 @router.get("/admin/shop/desks/{key}/{rid}")
-def read_one(key: str, rid: str, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def read_one(key: str, rid: str, request: Request, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a); r = _row(db, d, w, a, rid[:80])
     return {**r, "actions": r.get("actions") or [] if _may(db, a, d.area, True) else []}
@@ -214,7 +215,7 @@ class ActIn(BaseModel): action: str = Field(min_length=1, max_length=30); reason
 class SaveIn(BaseModel): values: dict = Field(min_length=1, max_length=60); reason: str = Field(min_length=5, max_length=300)
 
 @router.post("/admin/shop/desks/{key}/{rid}")
-def do(key: str, rid: str, b: ActIn, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def do(key: str, rid: str, b: ActIn, request: Request, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, True); d, w = _find(db, key, a); r = _row(db, d, w, a, rid[:80])
     if not d.act or b.action not in {x["key"] for x in r.get("actions") or []}: raise HTTPException(409, "This can't be done now. Open it again to see what can")
@@ -222,7 +223,7 @@ def do(key: str, rid: str, b: ActIn, request: Request, u: M.User = Depends(curre
     return out if out is not None else {"said": "Saved"}
 
 @router.put("/admin/shop/desks/{key}")
-def settings(key: str, b: SaveIn, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def settings(key: str, b: SaveIn, request: Request, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, True); d, w = _find(db, key, a)
     if not d.save: raise HTTPException(404, "Not found")
