@@ -234,6 +234,7 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     from . import erase_extra
     from .safe_arrival import forget_first
     left = [] if forget_first(db, uid) else ["safe arrival watchers"]   # first, and in its own transaction
+    if not erase_extra._try(db, "bills of an employee", lambda: __import__("app.employees", fromlist=["erase"]).erase(db, uid)): left.append("bills of an employee")      # the pictures before the rows that name them
     if not erase_extra._try(db, "trust vault", lambda: __import__("app.trust", fromlist=["erase"]).erase(db, uid)): left.append("trust vault")   # R123: blobs before the rows that name them
     if not erase_extra._try(db, "telling the others", lambda: _tell_owners(db, uid)): left.append("telling the others")   # before the rows go
     kept = []      # before the rows are unlinked: both find them by the person. What fails keeps its links, so the next try still finds them
@@ -392,6 +393,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
                 "interests": raw('SELECT module, interest_id AS "interest", level, until, at FROM user_interests WHERE user_id = :u', u=u.id),
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
     other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
+    if other.get("employees"): from .employees import mine as _work; other["employees"] = _work(db, u, 5000)      # sealed in the row; opened only here
     if other.get("shop_addresses"): from .shop_erase import copy as _shop_copy; other["shop_addresses"] = _shop_copy(db, u.id)      # encrypted in the row; opened only here
     emergency = __import__("app.emergency", fromlist=["export"]).export(db, u.id) if by == u.handle else None
     if emergency and not emergency.pop("readable"): incomplete.append("emergencyInfo")
