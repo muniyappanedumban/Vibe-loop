@@ -13,7 +13,7 @@ export function FamilyRules() {
   if (r.error?.startsWith('Requires permission')) return null;
   const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/family', { method: 'PUT', body: { shares: now, reason: why.trim() } }); setPick(null); setWhy(''); setMsg('Saved'); r.reload(); } catch (e) { setMsg(say(e)); } finally { setBusy(false); } };
   return <Card title="Families">{r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !d ? <p className="muted" role="status">Loading…</p> : <>
-    <p className="note">{d.families} families with {d.members} members besides the main persons, {d.waiting} questions open, {d.onHold} on hold. At most {d.most} people in one; change that under App settings.</p>
+    <p className="note">Families: {d.families}. Members besides the main persons: {d.members}. Questions open: {d.waiting}. On hold: {d.onHold}. At most {d.most} people in one; change that under App settings.</p>
     <p className="small">What a member may choose to share. Everything starts switched off for each person, and chats are never on this list.</p>
     <div className="row" style={{ flexWrap: 'wrap' }}>{d.can.map(k => <label key={k}><input type="checkbox" checked={now.includes(k)} onChange={e => setPick(e.target.checked ? [...now, k] : now.filter(x => x !== k))} /> {NAME[k] ?? k}</label>)}</div>
     {pick ? <div className="row mt"><input className="grow" aria-label="Reason" placeholder="Reason" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm" disabled={busy || why.trim().length < 5} onClick={save}>Save</button><button className="btn sm ghost" disabled={busy} onClick={() => setPick(null)}>Cancel</button></div> : null}
