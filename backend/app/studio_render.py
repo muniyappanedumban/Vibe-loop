@@ -299,6 +299,18 @@ def bar_or_arrow(la: dict, W: int, H: int):
     return im, round(W * x - tip[0]), round(H * y - tip[1]), "nudge-x" if across else "nudge-y"
 
 
+def clear_of_words(p: Project, W: int, H: int, total: float, at: float, until: float, top: int, h: int, up: bool) -> int:
+    """Where a name bar stands when captions come while it is there: above them, never under them. up: the mark is at the bottom, so the captions stand a little higher."""
+    y0 = round(H * (CAP_AT[p.captions.place] - (0.1 if up and p.captions.place == "bottom" else 0))); lo, hi = H, 0
+    for a, z, ws, now, two in caption_steps(p, total, False):
+        if a >= until or z <= at: continue
+        im = draw_caption(ws, W, H, p.captions, None, two); b = im.getbbox() if im else None
+        if b: lo, hi = min(lo, y0 + b[1]), max(hi, y0 + b[3])
+    gap = round(H * 0.012)
+    if top >= hi or top + h <= lo: return top
+    return lo - gap - h if lo - gap - h >= 0 else min(H - h, hi + gap)
+
+
 def comes(o: dict, q: str, W: int, H: int) -> str:
     """Where a name bar or an arrow is at every moment: a bar slides in from its side and out again, an arrow nudges gently at what it shows."""
     if o.get("how") in ("left", "right") and q == "x":
@@ -456,7 +468,8 @@ def run(job: dict) -> dict:
                 if not isinstance(la, dict) or until <= i.at: continue
                 if la.get("kind") in ("name", "point"):
                     if (t := bar_or_arrow(la, W, H)) is None: missed += 1; continue
-                    f = os.path.join(tmp, f"l{k}.pam"); _pam(t[0], f); layers.append({"path": f, "x": t[1], "y": t[2], "how": t[3], "at": i.at, "until": until}); continue
+                    y = clear_of_words(p, W, H, total, i.at, until, t[2], t[0].height, "bottom" in str((job.get("watermark") or {}).get("position") or "bottom_right") and bool(job.get("watermark"))) if la["kind"] == "name" else t[2]
+                    f = os.path.join(tmp, f"l{k}.pam"); _pam(t[0], f); layers.append({"path": f, "x": t[1], "y": y, "how": t[3], "at": i.at, "until": until}); continue
                 t = tile_placed(la, W, H, lambda v: Image.open(path(v)) if isinstance(v, str) and v in files(p) else None)
                 if t is None: missed += 1; continue
                 f = os.path.join(tmp, f"l{k}.pam"); _pam(t[0].convert("RGBA"), f); layers.append({"path": f, "x": int(t[1]), "y": int(t[2]), "at": i.at, "until": until,

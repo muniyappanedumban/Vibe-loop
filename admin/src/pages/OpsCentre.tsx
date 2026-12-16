@@ -145,8 +145,8 @@ function AutoJobs() {
     <table className="tbl stack"><thead><tr><th>Job</th><th>Last sign of life</th><th>Last fault</th><th>State</th><th /></tr></thead><tbody>{r.data!.items.map(j => <tr key={j.id}>
       <td><b>{j.name}</b><div className="small muted">{j.does}</div></td><td>{at(j.lastAt)}</td><td className="small">{j.fault ? `${at(j.faultAt)} · ${j.fault}` : '—'}</td>
       <td>{!j.on ? <Pill tone="amber">off</Pill> : j.late ? <Pill tone="red">late</Pill> : j.fails ? <Pill tone="amber">{j.fails} faults in a row</Pill> : <Pill tone="mint">on</Pill>}{j.kept ? <div className="small muted">Always on. {j.kept}</div> : null}</td>
-      <td className="row" style={{ gap: 4 }}>{j.canRun && j.on ? <button className="btn sm ghost" disabled={busy || !r.data!.on} onClick={() => act(j, 'run')}>Run now</button> : null}
-        {j.kept ? null : <button className="btn sm ghost" disabled={busy || !r.data!.on} onClick={() => act(j, j.on ? 'off' : 'on')}>{j.on ? 'Switch off' : 'Switch on'}</button>}</td></tr>)}</tbody></table></>}</Gate></Card>;
+      <td><div className="row" style={{ gap: 4 }}>{j.canRun && j.on ? <button className="btn sm ghost" disabled={busy || !r.data!.on} onClick={() => act(j, 'run')}>Run now</button> : null}
+        {j.kept ? null : <button className="btn sm ghost" disabled={busy || !r.data!.on} onClick={() => act(j, j.on ? 'off' : 'on')}>{j.on ? 'Switch off' : 'Switch on'}</button>}</div></td></tr>)}</tbody></table></>}</Gate></Card>;
 }
 
 type Campaign = { id: string; title: string; body: string; deliverable: string; fee: number; slots: number; taken: number; deadline: number; status: string; business: string | null; reviewNote?: string };
@@ -170,7 +170,7 @@ function BrandCampaigns() {
     {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.length ? <p className="muted">None here.</p> :
       <table className="tbl stack"><tbody>{r.data.map(c => <tr key={c.id}><td><b>{c.title}</b><div className="small muted">{c.business ?? '—'} · {c.deliverable} · ₹{(c.fee / 100).toLocaleString('en-IN')} for each creator · {c.taken} of {c.slots} places taken · apply until {at(c.deadline)}</div><div className="small">{c.body}</div>{c.reviewNote ? <div className="small muted">{c.reviewNote}</div> : null}</td>
         <td><Pill tone={c.status === 'open' ? 'mint' : c.status === 'review' ? 'amber' : 'grey'}>{c.status === 'review' ? 'waiting' : c.status}</Pill></td>
-        <td className="row" style={{ gap: 4 }}>{c.status === 'review' ? <><button className="btn sm prism" disabled={busy} onClick={() => act(c, 'allow')}>Allow</button><button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'refuse')}>Refuse</button></> : null}
-          {c.status === 'open' || c.status === 'closed' ? <button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'remove')}>Remove</button> : null}</td></tr>)}</tbody></table>}
+        <td><div className="row" style={{ gap: 4 }}>{c.status === 'review' ? <><button className="btn sm prism" disabled={busy} onClick={() => act(c, 'allow')}>Allow</button><button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'refuse')}>Refuse</button></> : null}
+          {c.status === 'open' || c.status === 'closed' ? <button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'remove')}>Remove</button> : null}</div></td></tr>)}</tbody></table>}
   </Card>;
 }

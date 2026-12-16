@@ -30,7 +30,7 @@ function Certificates() {
     {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">None here.</p> :
       <table className="tbl stack"><tbody>{r.data.items.map(c => <tr key={c.userId + c.id}><td><b>{c.course}</b><div className="small muted">{c.name} · {c.handle}{c.certificate ? ` · ${c.certificate}` : ''}{c.note ? ` · ${c.note}` : ''}</div></td>
         <td>{c.evidence.map((f, i) => <CaseFile key={f} url={`/admin/case-files/course/${encodeURIComponent(c.userId)}/${encodeURIComponent(c.id)}/${f.slice(7)}`} label={`file ${i + 1}`} />)}</td>
-        <td className="row" style={{ gap: 4 }}>{c.status === 'waiting' ? <><button className="btn sm prism" disabled={busy} onClick={() => act(c, 'yes')}>Yes</button><button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'no')}>No</button></> : c.status === 'yes' ? <button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'back')}>Take back</button> : null}</td></tr>)}</tbody></table>}
+        <td><div className="row" style={{ gap: 4 }}>{c.status === 'waiting' ? <><button className="btn sm prism" disabled={busy} onClick={() => act(c, 'yes')}>Yes</button><button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'no')}>No</button></> : c.status === 'yes' ? <button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'back')}>Take back</button> : null}</div></td></tr>)}</tbody></table>}
   </Card>;
 }
 
