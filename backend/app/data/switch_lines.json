@@ -1,7 +1,7 @@
 {
   "adsSetAside": {
     "name": "Money set aside for running ads",
-    "line": "A new ad campaign can't use money that a business's other campaigns still need. Its billing page shows how much is set aside and how much is free."
+    "line": "A new ad campaign can't use money that other campaigns of the business still need. The billing page shows how much is free."
   },
   "adsHiddenList": {
     "name": "List of hidden ads",
