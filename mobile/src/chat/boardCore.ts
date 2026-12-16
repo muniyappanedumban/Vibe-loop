@@ -7,7 +7,7 @@ const { encodeBase64, decodeBase64, encodeUTF8, decodeUTF8 } = naclUtil;
 export type Mark = { ref: string; by: string; c: string; w: number; p: Pt[]; s?: string };      // s: words, at p[0]. w: the part of the board's width
 export type Sealed = { ref: string; by: string; box: string };
 export const RATIO = 4 / 3, MAX_PTS = 300, MAX_WORDS = 120, PAPER = '#FFFFFF';
-export const PENS = ['#0E1838', '#E4572E', '#F08A00', '#FFD24A', '#1FA2A6', '#6A5BE8', '#EE7FA8', '#FFFFFF'];      // white covers a mistake on the white board
+export const PENS = ['#0E1838', '#E4572E', '#2F6FED', '#FFD24A', '#1FA2A6', '#6A5BE8', '#EE7FA8', '#FFFFFF'];      // white covers a mistake on the white board
 export const WIDTHS: [string, number][] = [['S', 0.006], ['M', 0.012], ['L', 0.03]];
 
 const hex = (n: number) => Array.from(nacl.randomBytes(n), b => b.toString(16).padStart(2, '0')).join('');

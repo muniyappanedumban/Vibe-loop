@@ -15847,7 +15847,6 @@
   "app.chat.Board.somebody": "Somebody",
   "app.chat.Board.ask": "Ask again",
   "app.chat.Board.label": "Shared board, {n} lines and words",
-  "app.chat.Board.pen": "Pen: {c}",
   "app.chat.Board.words": "Words",
   "app.chat.Board.write": "Write here, then tap the board",
   "app.chat.Board.look": "You can look. Only people who can write in this chat can draw.",

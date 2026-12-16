@@ -16,7 +16,7 @@ const GLOW = `Highlights Sparks NewPost PostDetail Scheduled EditPost Drafts Bli
   LoopPulse OpenLoops CreatorLearn CreatorMemory Competitions CompetitionView BrandPage DualCamera
   LoopTools CreatorTeam Constellation VibeTrace VibeCapsules VibeFlow VibeStage VibeMarket ForgeTeam RetentionView AskOrShare FollowRequests ScriptTogether`.split(/\s+/);
 const HUSH = `ElderMode ChatRoom ChatMedia AllFiles NewChat ShareToChat ChatSearch Starred ChatDecisions StatusCompose StatusView MoodSettings CreateTown TownRoom Channels Channel BubbleMojiGallery
-  HushCatchUp HushFriendsPage HushVibesPage HushExtras HushTab GroupInvites GroupInfo GroupThread JoinCode QrJoin Call GroupCall CallLog CallSummary CallLinks CallLinkOpen SnapView HushBusiness BizInbox BizInboxChat BizChatTools BizBroadcasts BizShop BizCatalogue BizOrders OrderProof BizBook CallPlanNew HoodEvents RegionalHoods PublicGroups ChatTasks ChatApprovals ChatGamesList ChatGameRoom
+  HushCatchUp HushFriendsPage HushVibesPage HushExtras HushTab GroupInvites GroupInfo GroupThread SharedBoard JoinCode QrJoin Call GroupCall CallLog CallSummary CallLinks CallLinkOpen SnapView HushBusiness BizInbox BizInboxChat BizChatTools BizBroadcasts BizShop BizCatalogue BizOrders OrderProof BizBook CallPlanNew HoodEvents RegionalHoods PublicGroups ChatTasks ChatApprovals ChatGamesList ChatGameRoom
   HushProfile HushPerson HushNotifications HushChats HushOldImport HushOldChat HushArchive HushCalls HushVault PrivateUnlock PrivateChatSettings Pacts VibeCircle VibeBridge SendToDevices`.split(/\s+/);
 const SIDE: Record<string, Side> = { ...Object.fromEntries(GLOW.map(r => [r, 'social'])), ...Object.fromEntries(HUSH.map(r => [r, 'chat'])) };
 export const sideOfRoute = (route: string): Side | null => SIDE[route] ?? null;
