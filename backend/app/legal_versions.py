@@ -30,11 +30,15 @@ def published_version(db: Session, slug: str) -> int | None:
     row = db.get(M.KV, (PUB, slug))
     return int(row.value["version"]) if row else None
 
+def _written(p: M.Page) -> None:
+    if "[DRAFT:" in p.body: raise HTTPException(409, "The words are not written yet. Replace the part that begins with [DRAFT: first")
+
 class RequestIn(BaseModel): version: int = Field(ge=1)
 
 @router.post("/admin/legal/policies/{slug}/publish-request")
 def request_publish(slug: str, b: RequestIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     p = _page(db, slug)
+    _written(p)
     if b.version != p.version: raise HTTPException(409, f"The draft is at version {p.version}; request that version")
     db.merge(M.KV(ns=REQ, key=slug, value={"version": p.version, "by": a.handle, "at": M.now_ms()}))
     audit(db, a.handle, "legal.publish_request", f"{slug} v{p.version}"); db.commit()
@@ -46,6 +50,7 @@ def approve_publish(slug: str, b: RequestIn, a: M.User = Depends(STAFF), db: Ses
     p = _page(db, slug)
     req = db.get(M.KV, (REQ, slug))
     if not req or req.value["version"] != b.version: raise HTTPException(409, "No publish request for this version")
+    _written(p)
     if req.value["by"] == a.handle: raise HTTPException(403, "The second person approves; the requester cannot")
     apply_patch(db, p, {"published": True}, a.handle, f"approved v{p.version} (requested by {req.value['by']})", "legal.approve")
     db.merge(M.KV(ns=PUB, key=slug, value={"version": p.version, "by": a.handle, "at": M.now_ms()}))

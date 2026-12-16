@@ -166,10 +166,18 @@ We may update these terms. If changes are important, we'll tell you in the app o
 [Name, email, postal address.]"""
 
 REFUND_EMPTY = "[DRAFT: the refund and cancellation policy has not been written yet. Admin > Company & legal details > Refund policy.]"
+# Not written yet. The place, the version, the second person and the record of who accepted are there; the words are the lawyer's. Each line is something the lawyer has to decide, not a promise.
+def _empty(what: str, *points: str) -> str: return f"[DRAFT: the {what} has not been written yet. The lawyer writes it here.]\n\n" + "\n".join(f"[{p}]" for p in points)
+SUBSCRIPTION = _empty("subscription policy", "What a joining fee, a verification fee and a plan are, and that each is paid for separately", "Length of a plan, renewal, the days after it ends", "Changing, pausing and ending a plan", "Price changes and how people are told before", "What stays when a plan ends", "Tax and the bill")
+CREATOR = _empty("creator agreement", "Who can be a creator, and the age", "What belongs to the creator and what LoopVib may do with it", "Earnings, LoopVib's part, the smallest amount and the day of a payout", "Tax taken off and the papers needed", "Paid posts have to say so", "Money held back, a plan ended, an account closed", "Complaints")
+BRAND = _empty("brand collaborator agreement", "Who may sign for a brand", "Campaigns, what was agreed with a creator, and changes to it", "Payment, LoopVib's part and tax", "Labels on paid posts and other advertising rules", "People's data a brand gets, and what it may do with it", "Stopping a campaign, refunds and complaints")
 DRAFTS = {
     "privacy": ("Privacy policy", "What LoopVib collects, why, and your choices. " + MARK, PRIVACY),
     "terms": ("Terms of service", "The agreement for using LoopVib. " + MARK, TERMS),
     "refund-policy": ("Refund and cancellation policy", "When and how payments are refunded or cancelled. " + MARK, "{refund}"),
+    "subscription-policy": ("Plans and fees", "Joining fee, verification and plans: what each is for, renewal and ending. " + MARK, SUBSCRIPTION),
+    "creator-agreement": ("Creator agreement", "For people who earn with LoopVib. " + MARK, CREATOR),
+    "brand-agreement": ("Brand collaborator agreement", "For brands that work with creators. " + MARK, BRAND),
 }
 
 

@@ -53,3 +53,10 @@ def test_second_staff_approves_then_user_accepts_the_published_version(client, a
     assert client.get("/legal/policies/privacy/status", headers=riya).json()["accepted"] is True
     assert client.patch("/admin/pages/privacy", headers=admin, json={"summary": "edited draft"}).status_code == 200
     assert client.get("/legal/policies/privacy/status", headers=riya).json()["accepted"] is True
+
+
+def test_words_nobody_wrote_yet_are_never_published(client, admin):
+    assert client.post("/admin/legal/drafts", headers=admin).status_code in (200, 201)
+    for slug in ("subscription-policy", "creator-agreement", "brand-agreement"):
+        p = client.get(f"/admin/pages/{slug}", headers=admin).json(); r = client.post(f"/admin/legal/policies/{slug}/publish-request", headers=admin, json={"version": p["version"]})
+        assert r.status_code == 409 and "not written" in r.json()["detail"], r.text
