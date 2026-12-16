@@ -28,7 +28,7 @@ ABILITIES = ("app", "answers", "translation", "listening", "speaking", "script",
 MORE = {"mni": ("Manipuri", "ꯃꯤꯇꯩꯂꯣꯟ"), "sat": ("Santali", "ᱥᱟᱱᱛᱟᱲᱤ")}      # of the 22 languages of the Constitution these two have nothing yet: shown, so that nobody thinks they were forgotten
 WHISPER = {"en", "hi", "ta", "te", "kn", "ml", "mr", "bn", "gu", "pa", "as", "ur", "ne", "sa", "sd"}      # whisper's own language list; Odia, Maithili, Konkani, Dogri, Kashmiri, Bodo, Manipuri and Santali aren't in it
 ENGINES = {
-    "listening": ("whisper.cpp with a Whisper model", "MIT", "Free, business use allowed."),
+    "listening": ("whisper.cpp with its free speech model", "MIT", "Free, business use allowed."),
     "speaking": ("Piper", "MIT (the older releases)", "The program is free. Every voice has its own licence, some forbid business use: read it before a voice is put on the server. Else the phone's own voice speaks."),
     "translation": ("LibreTranslate with Argos models", "AGPL-3.0", "Runs apart from the app, unchanged. If we change it, the changed source must be offered."),
     "answers": ("Ollama with a free model", "MIT (Ollama)", "Each model's licence stands under Models; a research-only one is refused."),

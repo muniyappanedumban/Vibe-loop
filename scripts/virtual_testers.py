@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 import httpx, websockets
 
 ap = argparse.ArgumentParser(); ap.add_argument("--base", default="http://127.0.0.1:58911"); ap.add_argument("--people", type=int, default=100)
-ap.add_argument("--admin", default="admin@vibeloop.app"); ap.add_argument("--json"); ap.add_argument("--seed", type=int, default=23); A = ap.parse_args()
+ap.add_argument("--admin", default="admin@vibeloop.app"); ap.add_argument("--json"); ap.add_argument("--shop", action="store_true", help="only the shop (virtual_testers_shop.py)"); ap.add_argument("--seed", type=int, default=23); A = ap.parse_args()
 u_ = urlsplit(A.base)
 if u_.scheme != "http" or u_.hostname not in ("127.0.0.1", "localhost", "::1") or u_.username: sys.exit("Refused: this script writes data and only talks to this machine")
 if A.people < 8: sys.exit("At least 8 people")
@@ -26,8 +26,10 @@ RUN, R = uuid.uuid4().hex[:5], random.Random(A.seed)
 ON = ("phoneFirstSignup", "calls", "groupCalls", "watchParty", "rji", "ads", "adsManager", "adsManagerApp", "postsSave", "speakUp", "unifiedSearch", "raji01", "rjiChat", "rjiScheduling", "chatbot",
       # the parts added on 16 Dec
       "skyline", "ownNames", "elderMode", "waImport", "inviteAttribution", "inviteRewards", "reposts", "taggedTab", "profileTabs", "profileLine", "repostsTab", "aiPersonLabel", "hushPerson", "hushGlowLink", "findRequest",
-      "inAppPlayer", "playerEverywhere", "videosLayout", "videosClean", "videosTapPause", "videosSideVolume", "storyMaker", "travel", "travelMap", "travelCity3d", "travelMapVideo")      # what the run needs; put back at the end
+      "inAppPlayer", "playerEverywhere", "videosLayout", "videosClean", "videosTapPause", "videosSideVolume", "storyMaker", "longThoughts", "profilePreview", "profileLayout", "travel", "travelMap", "travelCity3d", "travelMapVideo")      # what the run needs; put back at the end
 STEP: dict[str, dict] = defaultdict(lambda: {"ok": 0, "off": 0, "fail": 0, "ms": [], "why": defaultdict(int)})
+
+NOT: list[str] = []      # parts nobody tested: printed at the end, never counted as passed
 
 
 class Off(Exception): pass
@@ -37,10 +39,10 @@ class Bad(Exception): pass
 class Person:
     def __init__(self, i: int, c: httpx.AsyncClient):
         self.i, self.c, self.token, self.id, self.name = i, c, "", "", f"Tester {i}"
-        self.handle = f"vt{RUN}{i}"; self.ip = f"10.{i // 250}.{i % 250}.7"; self.ws = None; self.heard: list[dict] = []; self.reader = None; self.post = ""; self.alive = False
+        self.handle = f"vt{RUN}{i}"; self.ip = f"10.{i // 250}.{i % 250}.7"; self.ws = None; self.heard: list[dict] = []; self.reader = None; self.post = ""; self.alive = False; self.plat = ""
 
     async def req(self, method: str, path: str, body=None, ok=(200, 201), files=None):
-        h = {"X-Forwarded-For": self.ip, "x-device-id": f"vt-{RUN}-{self.i}", **({"Authorization": f"Bearer {self.token}"} if self.token else {})}
+        h = {"X-Forwarded-For": self.ip, "x-device-id": f"vt-{RUN}-{self.i}", **({"x-platform": self.plat} if self.plat else {}), **({"Authorization": f"Bearer {self.token}"} if self.token else {})}
         r = await self.c.request(method, path, json=body, files=files, headers=h)
         try: d = r.json()
         except ValueError: d = None
@@ -172,6 +174,11 @@ async def party(p: Person, g: str, others: list[Person], video: str):
     await p.say(type="party.sync", convId=g, playing=True, pos=3.5)
     for q in others: need((await q.hear("party.sync", convId=g))["state"].get("playing") is True, "the film didn't start for the others")
     await p.say(type="party.end", convId=g); await others[0].hear("party.end", convId=g)
+
+
+async def photo(p: Person) -> str:
+    from PIL import Image
+    b = io.BytesIO(); Image.new("RGB", (320, 320), (R.randrange(255), 120, 60)).save(b, "JPEG"); return (await p.req("POST", "/media", files={"file": ("t.jpg", b.getvalue(), "image/jpeg")}))["url"]
 
 
 async def make_video(p: Person) -> str:
@@ -325,6 +332,82 @@ async def new_parts(a: "Admin", ps: list[Person], pairs, film: str | None, gate)
     await new_admin(a, *pairs[2])
 
 
+# ---------- who a switch is for: everyone, a plan, one person, only the app, only the web ----------
+DOORS = {      # switch -> its direct address (nobody needs a button to call it). None: the app draws it, so only its settings can be asked
+    "elderMode": ("GET", "/me/elder", None), "inviteAttribution": ("GET", "/me/invite", None), "repostsTab": ("GET", "/users/me/passed-on", None), "unifiedSearch": ("GET", "/search/all?q=tester", None),
+    "postsSave": ("POST", "/edges/save/{post}", {"on": True}), "raji01": ("POST", "/raji/ask", {"text": "How do I change my password?"}), "rji": ("GET", "/rji/conversations", None), "travelMap": ("GET", "/travel/map", None),
+    "profilePreview": ("GET", "/me/preview", None), "watchParty": None, "ownNames": None, "waImport": None, "profileTabs": None, "videosClean": None, "videosLayout": None, "storyMaker": None}
+WHO = ("everyone", "one plan", "one person", "app only", "web only")
+
+
+async def opens(p: Person, key: str, plat: str, post: str) -> bool:
+    """Is it open for this person on this kind of device? The settings the app gets and the direct address must say the same."""
+    p.plat = plat
+    try:
+        told = ((await config(p)).get("features") or {}).get(key) is True; door = DOORS[key]
+        if not door: return told
+        if key == "postsSave": await p.req("POST", f"/edges/save/{post}", {"on": False})      # taking a saved post back always works: start from "not saved"
+        try: await p.req(door[0], door[1].format(post=post), door[2]); got = True
+        except Off: got = False
+        except Bad as e:
+            if " 403:" not in str(e) and " 404:" not in str(e): raise
+            got = False
+        need(got == told, f"{key} on {plat}: the app is told {'on' if told else 'off'}, the direct address is {'open' if got else 'closed'}"); return got
+    finally: p.plat = ""
+
+
+def give_plan(uid: str) -> str:
+    """A paid plan without paying: one row in the local database (no address gives it without a second member of staff, rightly)."""
+    db_ = urlsplit(os.environ.get("DATABASE_URL", ""))
+    if db_.hostname not in ("127.0.0.1", "localhost"): raise Off("DATABASE_URL isn't a database on this machine: the plan check needs it")
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "backend"))
+    from app import models as M
+    from app.config_resolver import forget_plan
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        plan = db.query(M.Plan).order_by(M.Plan.id).first()
+        if not plan: raise Off("no plan in this database")
+        pid = plan.id; db.add(M.Subscription(user_id=uid, plan_id=pid, status="active", renews_at=M.now_ms() + 30 * 86400_000, order_id="virtual-tester")); db.commit()
+    forget_plan(uid); return pid
+
+
+async def scopes(a: "Admin", free: Person, paid: Person, post: str):
+    pid = await step("switches: a person gets a plan (local row)", asyncio.to_thread(give_plan, paid.id))
+    async def rule(key, new):
+        was = next(x for x in (await a.req("GET", "/admin/features/center"))["items"] if x["id"] == key)["rule"]
+        try: await a.req("PUT", f"/admin/features/center/{key}", {"rule": new, "was": was, "reason": "virtual testers"})
+        except Bad as e:
+            if " 422:" in str(e) or " 400:" in str(e): raise Off(f"{key}: the server refuses this limit on purpose: {str(e).split(': ', 1)[-1]}")
+            raise
+    async def expect(key, **want):
+        for who, plats in want.items():
+            p = free if who.startswith("free") else paid
+            for plat in ("android", "ios", "web"):
+                is_, must = await opens(p, key, plat, post), plat in plats
+                need(is_ == must, f"{key}, {'plan' if p is paid else 'no plan'}, {plat}: {'open' if is_ else 'closed'}, must be {'open' if must else 'closed'}")
+    ALL, NO = ("android", "ios", "web"), ()
+    for key in DOORS:
+        async def everyone():
+            await expect(key, free=ALL, paid=ALL); await a.turn(key, False)
+            try: await expect(key, free=NO, paid=NO)
+            finally: await a.turn(key, True)
+            await expect(key, free=ALL)
+        async def ruled(new, want):
+            await rule(key, new)
+            try: await expect(key, **want)
+            finally: await rule(key, {})
+            await expect(key, free=ALL, paid=ALL)
+        async def person():
+            await a.req("PUT", f"/admin/config/user:{free.id}", {"features": {key: False}})
+            try: await expect(key, free=NO, paid=ALL)
+            finally: await a.req("PUT", f"/admin/config/user:{free.id}", {})
+            await expect(key, free=ALL)
+        async def plan():
+            if not isinstance(pid, str): raise Off("no plan to test with")
+            await ruled({"plans": {"free": False}}, {"free": NO, "paid": ALL}); await ruled({"plans": {pid: False}}, {"free": ALL, "paid": NO})
+        for who, go in zip(WHO, (everyone, plan, person, lambda: ruled({"platforms": ["android", "ios"]}, {"free": ("android", "ios")}), lambda: ruled({"platforms": ["web"]}, {"free": ("web",)}))): await step(f"switch off/on for {who}: settings and direct address", go())
+
+
 class Admin(Person):
     async def enter(self): d = await self.req("POST", "/auth/login", {"email": A.admin, "password": PW}); self.token = need(d.get("token"), "the admin got no session (second step on?)"); self.id = d["user"]["id"]
     async def turn(self, key: str, on: bool):
@@ -384,6 +467,13 @@ async def main():
         await asyncio.gather(*[in_turn(step("sign up", sign_up(p))) for p in all_]); ps = [p for p in all_ if p.alive]
         print(f"{len(ps)} of {A.people} are in after {time.time() - t0:.0f} s", flush=True)
         if len(ps) < 8: return report(t0)
+        async def shop():
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import virtual_testers_shop as S
+            await S.run(sys.modules[__name__], a, ps); print(f"shop done after {time.time() - t0:.0f} s", flush=True)
+        if A.shop:
+            await shop()
+            for k in turned: await step("admin: put back", a.turn(k, False))
+            return report(t0)
         await asyncio.gather(*[in_turn(step("live connection", p.connect())) for p in ps]); ps = [p for p in ps if p.ws]
         pairs = [(ps[i], ps[i + 1]) for i in range(0, len(ps) - 1, 2)]
         await asyncio.gather(*[glow(p, R.choice([x for x in ps if x is not p])) for p in ps])
@@ -416,6 +506,10 @@ async def main():
         await asyncio.gather(*[in_turn(step("search", find(p, q, "/search/v2"))) for p, q in pairs], *[in_turn(step("search everything", find(p, q, "/search/all"))) for p, q in pairs[:20]],
                              *[in_turn(step("RAJI answers", ask(p))) for p in ps[:40]], *[in_turn(step("RAJI sets a reminder", remind(p))) for p in ps[:20]], *[in_turn(step("ad draft (nothing paid)", advert(p))) for p in ps[:20] if p.post])
         film = await step("post a video", make_video(ps[4])); await new_parts(a, ps, pairs, film if isinstance(film, str) else None, asyncio.Semaphore(20)); print(f"new parts done after {time.time() - t0:.0f} s", flush=True)
+        two = [Person(A.people + k, c) for k in (1, 2)]
+        for p in two: await step("sign up", sign_up(p))
+        if all(p.alive for p in two): await scopes(a, *two, ps[4].post); print(f"switch checks done after {time.time() - t0:.0f} s", flush=True)
+        await shop()
         n = max(2, len(pairs) // 5)
         await asyncio.gather(*[safety(*pairs[k], convs[k]) for k in range(len(pairs) - n, len(pairs)) if pairs[k][0].post and pairs[k][1].post])      # a post that failed is counted once, above
         await asyncio.gather(*[leave(p, q) for p, q in pairs[:n]])
@@ -431,8 +525,9 @@ def report(t0) -> int:
         ms = sorted(s["ms"]); out.append({"step": n, "ok": s["ok"], "off": s["off"], "fail": s["fail"], "p95ms": round(ms[int(len(ms) * .95) - (len(ms) == 1)]) if ms else None, "why": dict(sorted(s["why"].items(), key=lambda x: -x[1])[:5])})
         print(f"{'FAIL' if s['fail'] else 'OFF ' if s['off'] else 'OK  '} {n:46} ok {s['ok']:4}  off {s['off']:3}  fail {s['fail']:3}  95% within {out[-1]['p95ms']} ms")
         for w, k in out[-1]["why"].items(): print(f"       {k} × {w}")
+    for x in NOT: print(f"NOT COVERED  {x}")
     f = sum(x["fail"] for x in out); print(f"\n{sum(x['ok'] for x in out)} done, {f} failed, {sum(x['off'] for x in out)} switched off, in {time.time() - t0:.0f} s")
-    if A.json: json.dump({"people": A.people, "steps": out}, open(A.json, "w"), indent=1)
+    if A.json: json.dump({"people": A.people, "steps": out, "notCovered": NOT}, open(A.json, "w"), indent=1)
     return 1 if f else 0
 
 

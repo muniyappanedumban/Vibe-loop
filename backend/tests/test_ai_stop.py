@@ -158,6 +158,7 @@ KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "h
          "loop_magic.py": "inside render's job (render.py asks before every job); apply() runs only from render.process, ffprobe reads the length",
          "media_positions.py": "never stopped: a tool the owner runs by hand (nothing in the server calls it); reads a file's own data, no AI",
          "media_sizes.py": "never stopped: smaller copies of pictures, no AI",
+         "ad_pictures.py": "never stopped: moves the layers of the person's own ad picture (ffmpeg, no shell, 150 s), no AI",
          "maker_video.py": "never stopped: joins the person's own finished slides into a video, no AI",
          "city3d.py": "never stopped: joins the pictures, words and music of the person's own map video (ffmpeg, no shell, 240 s), no AI",
          "photo_paper_extras.py": "never stopped: cuts the short film of the person's own moving photo (render.run), no AI",
