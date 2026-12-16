@@ -25,7 +25,7 @@ def test_own_product_on_a_post(posts):
     x = posts; assert {c["id"] for c in ok(x.c.get("/shop/taggable", headers=x.seller))["own"]} == {x.rice, x.dal}
     pid, r = post(x, x.seller, [x.rice]); c = r["products"][0]; assert (c["shop"], c["price"]["amount"], c["stock"], c["store"]["id"]) == (True, 5000, 5, x.sid)
     assert ok(x.c.get(f"/posts/{pid}/products", headers=x.buyer))["products"][0]["id"] == x.rice
-    assert ok(x.c.post(f"/posts/{pid}/products/{x.rice}/open", headers=x.buyer)) == {"route": "ShopProduct", "id": x.rice} and x.c.post(f"/posts/{pid}/products/{x.dal}/open", headers=x.buyer).status_code == 404
+    assert ok(x.c.post(f"/posts/{pid}/products/{x.rice}/open", headers=x.buyer)) == {"id": x.rice} and x.c.post(f"/posts/{pid}/products/{x.dal}/open", headers=x.buyer).status_code == 404
     assert pid in [p["id"] for p in ok(x.c.get(f"/shop/products/{x.rice}/posts", headers=x.buyer))["items"]]
     from app.models_shop import ShopStore
     with SessionLocal() as db: db.get(ShopStore, x.sid).state = "paused"; db.commit()      # the store closed: the post stays, the product is gone from it

@@ -60,7 +60,7 @@ def opened(pid: str, prod: str, u: M.User = Depends(current_user), db: Session =
     if prod not in ((p.canvas or {}).get("products") or []) or prod not in cards(db, u, [prod]): raise HTTPException(404, "This product isn't sold any more")
     x = next((x for x in my_links(db, p.author_id) if x["product"] == prod), None)
     if x and B.on(db, u, CREATORS): note_open(db, u, x); db.commit()
-    return {"route": "ShopProduct", "id": prod}
+    return {"id": prod}
 
 
 @router.get("/shop/products/{prod}/posts")
