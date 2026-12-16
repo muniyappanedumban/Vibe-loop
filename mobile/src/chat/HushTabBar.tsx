@@ -74,8 +74,8 @@ const st = liveSheet(() => StyleSheet.create({
   bar: { flexDirection: 'row', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: S.sm, paddingBottom: S.md },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   label: { ...T.small },
-  rail: { width: 76, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.line, paddingTop: S.md, gap: 6, alignItems: 'center' },
-  railItem: { width: 64, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  rail: { width: 92, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.line, paddingTop: S.md, gap: 6, alignItems: 'center' },
+  railItem: { width: 84, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
   railLabel: { fontSize: 11, fontWeight: '700' },
   dot: { position: 'absolute', top: 8, right: 14, width: 8, height: 8, borderRadius: 4, backgroundColor: C.violet },
 }));
