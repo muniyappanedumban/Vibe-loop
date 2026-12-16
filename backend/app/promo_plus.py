@@ -28,7 +28,7 @@ IP_LIMITS.setdefault("site_visit", (120, 60))
 MKT = perm("marketing")
 NEW_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin", "profile", "business")
 OWN_ONLY = ("signin", "profile", "business")      # owner 16 Dec: on a person's or a business's own page only our own promotions, after their content
-SHOP_SURFACES = ("shophome", "shopkind", "shopsearch", "shoplist", "shopopen", "shopfoot", "shopside", "driverhome")      # = promotions.SHOP_SURFACES; each starts OFF, switched by its places (shop_banners.save_slots)
+SHOP_SURFACES = ("shophome", "shopkind", "shopsearch", "shoplist", "shopopen", "shopfoot", "shopside", "driverhome", "shophood")      # = promotions.SHOP_SURFACES; each starts OFF, switched by its places (shop_banners.save_slots)
 WEB_SURFACES = ("web", "landing", "adsmgr", "signin")      # public pages: nobody is signed in, so no audience rules apply
 NEW_FORMATS = ("story", "carousel", "shorts", "drift", "blink")
 FRAMED = ("story", "carousel")

@@ -1529,6 +1529,7 @@ from . import routes_channels; app.include_router(routes_channels.router)  # Hus
 from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # noqa: F401  # models_onetap registers its tables with the models on import. OneTap orders (all switches off; nothing is connected)
 from . import own_people; app.include_router(own_people.router)  # for my family, order together, my food choices and the way to my door (ownFamily, ownTogether, ownNotes, ownLost: OFF)
 from . import own_raji; app.include_router(own_raji.router)  # RAJI for them, lunch week, a store's one list, how videos did (all OFF); before own_apps: /own-apps/ask
+from . import own_plans; app.include_router(own_plans.router)  # a dish on a video, an event plan, a trip with friends (OFF)
 from . import own_apps; app.include_router(own_apps.router)  # the owner's own apps: open, join, their orders and jobs (ownApps, OFF)
 from . import onetap_requests; app.include_router(onetap_requests.router)  # One Tap requests to LoopVib businesses: flights, hotels, grocery, gifts, parcel, deals (all OFF)
 from . import price_compare; app.include_router(price_compare.router)  # R143 price compare + partner product reviews (both off)
@@ -1788,6 +1789,9 @@ from . import routes_people_desk as _people_desk; app.include_router(_people_des
 from . import routes_site_visits as _site_visits; app.include_router(_site_visits.router)  # Website visits: plain page-open counters for the admin (features.siteVisits OFF)
 from . import models_shop as _models_shop, models_shop_drivers as _models_shop_drivers  # noqa: F401  The shop's tables (every shop switch OFF)
 from . import shop_money as _shop_money, routes_shop as _shop, routes_shop_store as _shop_store, shop_keys as _shop_keys; app.include_router(_shop.router); app.include_router(_shop_store.router); app.include_router(_shop_keys.router); from . import shop_store_tools as _shop_tools; app.include_router(_shop_tools.router); from . import shop_help as _shop_help, shop_reading as _shop_reading; app.include_router(_shop_help.router); app.include_router(_shop_reading.router); from . import rji_make as _rji_make; app.include_router(_rji_make.router)  # noqa: F401  The shop: buyer, store, other companies' keys (features.shop and its parts OFF)
+from . import make_pictures as _make_pictures; app.include_router(_make_pictures.router)  # owner 16 Dec: pictures and films for "Make and send" (makeSend, OFF)
+from . import shop_hoods as _shop_hoods; app.include_router(_shop_hoods.router)  # owner 16 Dec: products and paid posts on a Hood's board (shopHoods, OFF)
+from . import shop_many_pictures as _shop_many_pictures; app.include_router(_shop_many_pictures.router)  # owner 16 Dec: ad pictures of many products at once (shopManyPictures, OFF)
 from . import shop_creators as _shop_creators; app.include_router(_shop_creators.router)  # owner 16 Dec: buying from a post, creators' picks (shopPosts, shopCreators, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)

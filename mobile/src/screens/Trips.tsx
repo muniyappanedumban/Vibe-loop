@@ -5,6 +5,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
+import { useSwitch } from '../lib/config';
+import { openDoor, type Way } from '../own/door';
+import { useDoor } from '../own/useDoor';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { call } from '../lib/api';
@@ -12,12 +15,12 @@ import { downloadPdf } from '../lib/downloadPdf';
 import { Side, mapLink, routeLink, tripCost, tripDay, useTravelOn } from '../lib/travel';
 import { showIsoDate, toIsoDate } from '../lib/whenField';
 
-export type Stop = { id: string; time: string; title: string; note: string; cost?: number | null; done?: boolean; place?: { id: string; name: string; kind: string; lat: number; lng: number } | null };
+export type Stop = { id: string; time: string; title: string; note: string; cost?: number | null; done?: boolean; /** a ride or food: opens our own app (ownTrip) */ way?: Way | null; place?: { id: string; name: string; kind: string; lat: number; lng: number } | null };
 export type Trip = { id: string; mine: boolean; title: string; starts?: string | null; createdBy: { id: string; name: string; handle: string } | null; days: { id: string; label: string; items: Stop[] }[]; stops: number };
 type Person = { id: string; name: string; state: string };
 type Own = Trip & { plus: boolean; people: Person[] };
 type Found = { id: string; name: string; area: string };
-type Form = { dayId: string; id?: string; time: string; title: string; note: string; cost: string; place?: Found };
+type Form = { dayId: string; id?: string; time: string; title: string; note: string; cost: string; way?: Way | null; place?: Found };
 const rupees = (n: number) => `₹${n.toLocaleString('en-IN')}`;
 
 /** The days of a trip. patch changes it and answers whether that worked. plus: dates, places and costs are on. fixed: only to look at and take away. */
@@ -26,12 +29,14 @@ export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed, side
   const q = f && plus && !f.place ? f.title.trim() : '';
   useEffect(() => { setFound([]); if (q.length < 2) return; let live = true; const h = setTimeout(() => { call<Found[]>('GET', `/travel/trips/places?q=${encodeURIComponent(q.slice(0, 60))}`).then(r => { if (live) setFound(r); }).catch(() => {}); }, 300); return () => { live = false; clearTimeout(h); }; }, [q]);
   const total = plus ? tripCost(t.days) : 0; const iso = from == null ? null : toIsoDate(from.trim());
-  const save = async () => { const x = f!; const body: any = { time: x.time.trim(), title: x.title.trim(), note: x.note.trim(), ...(plus && x.place ? { place: x.place.id } : {}), ...(plus && (x.cost || x.id) ? { cost: Number(x.cost || 0) } : {}) };
+  const oa = useSwitch('ownApps'), ot = useSwitch('ownTrip'), ways = oa && ot; const food = useDoor('food', ways), ride = useDoor('ride', ways), doors = { food, ride };
+  const save = async () => { const x = f!; const body: any = { ...(ways && x.way !== undefined ? { way: x.way ?? '' } : {}), time: x.time.trim(), title: x.title.trim(), note: x.note.trim(), ...(plus && x.place ? { place: x.place.id } : {}), ...(plus && (x.cost || x.id) ? { cost: Number(x.cost || 0) } : {}) };
     if (await patch(x.id ? { op: 'editItem', itemId: x.id, ...body } : { op: 'addItem', dayId: x.dayId, ...body }, x.id ? $t("app.screens.Trips.stop_saved", "Stop saved") : $t("app.screens.Trips.stop_added", "Stop added"))) setF(null); };
   const form = f ? <View style={{ marginTop: S.sm }}>
     <Field label={$t("app.screens.extras.B7.what", "What")} value={f.title} onChangeText={v => setF({ ...f, title: v, place: undefined })} maxLength={100} placeholder={$t("app.screens.extras.B7.breakfast_at_the_river_caf", "Breakfast at the river café")} />
     {found.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{found.map(p => <Chip key={p.id} icon="pin" label={`${p.name}, ${p.area}`} onPress={() => setF({ ...f, title: p.name, place: p })} />)}</View> : null}
     <Field label={$t("app.screens.extras.B7.time_hh_mm_optional", "Time (HH:MM, optional)")} value={f.time} onChangeText={v => setF({ ...f, time: v })} maxLength={5} placeholder="09:30" />
+    {ways && (food || ride) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{([['ride', $t('app.own.trip.ride', 'A ride')], ['food', $t('app.own.trip.food', 'Food on the way')]] as const).map(([k, n]) => doors[k] ? <Chip key={k} label={n} active={f.way === k} onPress={() => setF({ ...f, way: f.way === k ? null : k })} /> : null)}</View> : null}
     {plus ? <Field label={$t("app.screens.Trips.cost_in_rupees", "Cost in rupees, for everybody together")} value={f.cost} keyboardType="number-pad" onChangeText={v => setF({ ...f, cost: v.replace(/\D/g, '').slice(0, 7) })} /> : null}
     <Field label={$t("app.screens.extras.B7.note", "Note")} value={f.note} onChangeText={v => setF({ ...f, note: v })} maxLength={300} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Btn small title={f.id ? 'Save' : $t("app.screens.extras.B7.add_stop", "Add stop")} disabled={busy || !f.title.trim()} onPress={save} /><Btn small kind="ghost" title={$t("app.screens.Trips.cancel", "Cancel")} onPress={() => setF(null)} />
@@ -48,9 +53,10 @@ export function TripDays({ t, plus, people = 1, busy, patch, remove, fixed, side
           {t.days.length > 1 ? <Btn small kind="ghost" title={$t("app.screens.Trips.remove_day", "Remove day")} disabled={busy} onPress={() => patch({ op: 'removeDay', dayId: dy.id }, $t("app.screens.Trips.day_removed", "Day removed"))} /> : null}</View>}</View>
       {!dy.items.length ? <Text style={T.small}>{$t("app.screens.extras.B7.no_stops_yet", "No stops yet.")}</Text> : dy.items.map((it, k) => <View key={it.id}>
         <Row icon={it.done ? 'check' : 'pin'} title={`${it.time ? it.time + ' ' : ''}${it.title}`} sub={[it.note, plus && it.cost ? rupees(it.cost) : ''].filter(Boolean).join(', ') || undefined}
-          onPress={fixed ? undefined : () => setF(f?.id === it.id ? null : { dayId: dy.id, id: it.id, time: it.time, title: it.title, note: it.note, cost: it.cost ? String(it.cost) : '' })}
+          onPress={fixed ? undefined : () => setF(f?.id === it.id ? null : { dayId: dy.id, id: it.id, time: it.time, title: it.title, note: it.note, cost: it.cost ? String(it.cost) : '', way: it.way ?? null })}
           right={fixed ? undefined : <View style={{ flexDirection: 'row' }}>
             {k > 0 ? <Arrow up on={() => patch({ op: 'moveItem', itemId: it.id, dir: -1 })} /> : null}{k < dy.items.length - 1 ? <Arrow on={() => patch({ op: 'moveItem', itemId: it.id, dir: 1 })} /> : null}</View>} />
+        {it.way && doors[it.way] && !it.done ? <Btn small icon="link" style={{ alignSelf: 'flex-start', marginBottom: S.sm }} title={(it.way === 'ride' ? $t('app.own.event.book', 'Book in {app}') : $t('app.own.event.order', 'Order in {app}')).replace('{app}', doors[it.way]!.name)} onPress={() => { openDoor(doors[it.way!]!).catch(() => {}); }} /> : null}
         {f?.id === it.id ? <>{form}{plus ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Chip icon="check" label={it.done ? $t("app.screens.Trips.not_there_yet", "Not there yet") : $t("app.screens.Trips.we_were_there", "We were there")} active={!!it.done} onPress={() => patch({ op: 'editItem', itemId: it.id, done: !it.done })} />{it.place ? <Chip icon="compass" label={$t("app.screens.Travel.open_map", "Open map")} onPress={() => Linking.openURL(mapLink(it.place!.lat, it.place!.lng))} /> : null}{it.place ? <Chip icon="close" label={$t("app.screens.Trips.take_the_place_off", "Take the place off")} onPress={() => patch({ op: 'editItem', itemId: it.id, place: null })} /> : null}</View> : null}</> : null}
       </View>)}
       {way ? <Btn small kind="ghost" icon="compass" title={$t("app.screens.Trips.route_in_maps", "Route in Maps")} onPress={() => Linking.openURL(way)} /> : null}

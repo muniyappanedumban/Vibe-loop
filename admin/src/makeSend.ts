@@ -9,7 +9,7 @@ const FORMAT: Record<string, string> = { banner: 'banner', moving: 'carousel', v
 const FIRST: Record<string, string[]> = { post: ['glow'], poster: ['glow', 'hoods'], notice: ['notice'] };
 export const ROLES: [string, string][] = [['writer', 'Make'], ['checker', 'Check'], ['sender', 'Send'], ['results', 'Results']];
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-export const WHERE: [string, string][] = [['home', 'Home'], ['feed', 'Feed'], ['explore', 'Explore'], ['web', 'Website'], ['webapp', 'Web app'], ['adsmgr', 'Ads Manager website'], ['shophome', 'Shop home'], ['shopkind', 'Each kind in the shop'], ['shopfoot', 'Foot of the shop'], ['driverhome', 'Driver home']];
+export const WHERE: [string, string][] = [['home', 'Home'], ['feed', 'Feed'], ['explore', 'Explore'], ['web', 'Website'], ['webapp', 'Web app'], ['adsmgr', 'Ads Manager website'], ['shophome', 'Shop home'], ['shophood', 'Hoods'], ['shopkind', 'Each kind in the shop'], ['shopfoot', 'Foot of the shop'], ['driverhome', 'Driver home']];
 
 export type Form = { kind: string; title: string; text: string; media: Media[]; label: string; link: string; people: string; states: string[]; districts: string[]; pins: string; start: string; end: string; days: number[]; from: string; till: string; perDay: string; every: string; times: string; to: string[]; surfaces: string[] };
 export const firstTo = (kind: string, places: Place[]) => (FIRST[kind] ?? ['shown']).filter(i => places.some(p => p.id === i && p.on && p.ready));

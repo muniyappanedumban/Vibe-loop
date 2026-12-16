@@ -358,6 +358,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'ShopBrands', folder: '67b-shop-brands' },
   { name: 'ShopMyBanners', folder: '67c-shop-my-banners' },
   { name: 'ShopBannerChoice', folder: '67d-shop-banner-choice' },
+  { name: 'EventPlan', folder: '66v-eventplan' },
+  { name: 'ShopStoreManyPictures', folder: '66u-shopstoremanypictures' },
   { name: 'MyDayVibe', folder: '64uj-mydayvibe' },
   { name: 'MyDayReminders', folder: '64uk-mydayreminders' },
   { name: 'MyDayRecipes', folder: '64ul-mydayrecipes' },
