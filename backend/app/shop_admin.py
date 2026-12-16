@@ -263,6 +263,7 @@ def file(key: str, request: Request, q: str = Query("", max_length=80), state: s
 def _names(db: Session, key: str) -> dict | None:
     if key == "IN": return {"key": key, "name": "All India", "state": None, "district": None}
     if key.startswith("store:"): return {"key": key, "name": key[6:], "state": None, "district": None}
+    ensure_seed(db)      # a real place is never refused on a database that has no places yet
     if ":" in key: r = db.get(GeoDistrict, key); s = db.get(GeoState, r.state_code) if r else None; return {"key": key, "name": f"{r.name}, {s.name if s else r.state_code}", "state": r.state_code, "district": key} if r else None
     r = db.get(GeoState, key); return {"key": key, "name": r.name, "state": key, "district": None} if r else None
 
