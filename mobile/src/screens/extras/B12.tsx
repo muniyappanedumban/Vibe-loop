@@ -212,7 +212,7 @@ export function PetCornerPet({ route, navigation }: any) {
         </Chips> : null}
       </Card>
       {d.mine ? <PetCareEntry id={d.id} name={d.name} /> : null}
-      {d.mine ? <PetPlanEntry id={d.id} name={d.name} /> : null}
+      <PetPlanEntry id={d.id} name={d.name} />
       {d.mine ? <CollapsibleSection screen="PetCornerPet" id="manage" index={0} title={$t("app.screens.extras.B12.manage", "Manage")}><Card>
         {edit ? <>
           <Field label={$t("app.screens.extras.B12.name", "Name")} value={edit.name} onChangeText={v => setEdit({ ...edit, name: v })} maxLength={40} />

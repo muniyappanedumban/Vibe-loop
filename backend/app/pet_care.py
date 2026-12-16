@@ -184,20 +184,40 @@ def admin_put(b: CfgIn, a: M.User = Depends(CONFIG), db: Session = Depends(get_d
 #   petRoutine  the owner's own care list (tablet, walk, food, vaccine, deworming, grooming): every N days or once, "done", and a Notice when due.
 #               The owner writes what and when; the app gives no dose or schedule of its own.
 #   petWeight   the owner's weight log for the pet, newest first. Numbers only, no judgement on them.
+#   petFamily   the owner asks up to five friends to help with ONE pet. Each says yes or no; a helper sees the care list, gets its reminders and
+#               marks items done. Never the weight log, the feelings or the settings. The owner takes a helper out, a helper leaves, at any time.
 #   petHelp     "Help now": a lost-pet notice the owner writes and shares themselves, and the vet button that opens the map.
-# Stored: KV "petplan" / "{owner}:{pet}" = {care: [...], weights: [...]}; only the owner reads or changes it; deleted with the pet's care data.
+# Stored: KV "petplan" / "{owner}:{pet}" = {care: [...], weights: [...]}; only the owner changes it (a helper only marks done); deleted with the pet's care data.
+#         KV "petshare" / "{owner}:{pet}:{helper}" = {ok, at}; goes with the pet, and when either person leaves.
 for _k in ("petRoutine", "petWeight", "petHelp"):
     BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop-pets", "normal", [])
-PLAN = "petplan"; CARE_KINDS = ("tablet", "walk", "food", "vaccine", "deworming", "grooming", "vet", "other"); DAY_MS = 86_400_000; MAX_CARE, MAX_W = 30, 200
+BASE["features"].setdefault("petFamily", False); META["petFamily"] = ("glow", "vibeloop-pets", "normal", ["petRoutine"])      # owner 16 Dec: family shares the care of one pet
+PLAN = "petplan"; CARE_KINDS = ("tablet", "walk", "food", "vaccine", "deworming", "grooming", "vet", "other"); DAY_MS = 86_400_000; MAX_CARE, MAX_W = 30, 200; SHARE, MAX_HELP = "petshare", 5
 
 def parts2(db: Session, u: M.User) -> dict:
-    return {"routine": _feature(db, u, "petRoutine"), "weight": _feature(db, u, "petWeight"), "help": _feature(db, u, "petHelp")}
+    return {"routine": _feature(db, u, "petRoutine"), "weight": _feature(db, u, "petWeight"), "help": _feature(db, u, "petHelp"), "family": _feature(db, u, "petFamily") and _feature(db, u, "petRoutine")}
 
 def _need2(db: Session, u: M.User, part: str) -> None:
     if not parts2(db, u)[part]: raise HTTPException(404, "Not available")
 
 def _plan(db: Session, u: M.User, pid: str) -> dict:
     r = db.get(M.KV, (PLAN, f"{u.id}:{pid}")); v = (r.value if r else None) or {}; return {"care": list(v.get("care") or []), "weights": list(v.get("weights") or [])}
+
+def _shares(db: Session, owner: str, pid: str) -> list[tuple[str, dict]]:
+    start = f"{owner}:{pid}:"; rows = db.scalars(select(M.KV).where(M.KV.ns == SHARE, M.KV.key.startswith(start, autoescape=True)).order_by(M.KV.key)).all()
+    return [(r.key[len(start):], r.value or {}) for r in rows]
+
+def _helper(db: Session, p: B12Pet, uid: str) -> dict | None:
+    """This person's entry on somebody else's pet: {"ok": False} = asked, True = helps. Nothing while the part is off for either, after a block, or when one is gone."""
+    from . import shared_items as SI
+    r = db.get(M.KV, (SHARE, f"{p.owner_id}:{p.id}:{uid}")); o, u = db.get(M.User, p.owner_id), db.get(M.User, uid)
+    if not r or not SI.here(o) or not SI.here(u) or not SI.between(db, o.id, uid) or not parts2(db, o)["family"] or not parts2(db, u)["family"]: return None
+    return r.value or {}
+
+def _people(db: Session, p: B12Pet) -> list[dict]:
+    from . import shared_items as SI
+    us = [(db.get(M.User, i), v) for i, v in _shares(db, p.owner_id, p.id)]
+    return [{"id": x.id, "name": x.name, "ok": v.get("ok") is True} for x, v in us if SI.here(x)]
 
 def _today(care: list, t: int) -> list:
     return sorted((c for c in care if c["next"] <= t + DAY_MS), key=lambda c: c["next"])
@@ -206,8 +226,15 @@ def _today(care: list, t: int) -> list:
 def plan(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     w = parts2(db, u)
     if not any(w.values()): raise HTTPException(404, "Not available")
-    p = _own(db, u, pid); d = _plan(db, u, pid)
-    return {"id": p.id, "name": p.name, "species": p.species, "parts": w, "kinds": list(CARE_KINDS) if w["routine"] else [],
+    p = get_pet(db, pid, u)
+    if p.owner_id != u.id:      # a helper: the care list only, and before the yes only who asks
+        h = _helper(db, p, u.id)
+        if h is None: raise HTTPException(403, "Only the owner can open this")
+        o = db.get(M.User, p.owner_id); ok = h.get("ok") is True; care = _plan(db, o, pid)["care"] if ok else []
+        return {"id": p.id, "name": p.name, "species": p.species, "parts": {"routine": ok, "weight": False, "help": False, "family": False}, "kinds": [], "care": care, "today": _today(care, M.now_ms()), "weights": [],
+                "helper": {"ok": ok, "owner": o.name}}
+    d = _plan(db, u, pid)
+    return {"people": _people(db, p) if w["family"] else [], "id": p.id, "name": p.name, "species": p.species, "parts": w, "kinds": list(CARE_KINDS) if w["routine"] else [],
             "care": d["care"] if w["routine"] else [], "today": _today(d["care"], M.now_ms()) if w["routine"] else [], "weights": d["weights"][::-1] if w["weight"] else []}
 
 class CareIn(BaseModel):
@@ -222,9 +249,14 @@ def care_add(pid: str, b: CareIn, u: M.User = Depends(write_limit("assistant")),
 @router.post("/pets/plan/{pid}/care/{cid}/done")
 def care_done(pid: str, cid: str, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     """Done moves it on by its own number of days; a one-time item is removed."""
-    _need2(db, u, "routine"); _own(db, u, pid); row = kv_lock(db, PLAN, f"{u.id}:{pid}"); v = __import__("copy").deepcopy(row.value or {}); care = list(v.get("care") or []); t = M.now_ms()
+    _need2(db, u, "routine"); p = get_pet(db, pid, u)
+    if p.owner_id != u.id and (_helper(db, p, u.id) or {}).get("ok") is not True: raise HTTPException(403, "Only the owner can open this")
+    row = kv_lock(db, PLAN, f"{p.owner_id}:{pid}"); v = __import__("copy").deepcopy(row.value or {}); care = list(v.get("care") or []); t = M.now_ms()
     c = next((x for x in care if x["id"] == cid), None)
     if not c: raise HTTPException(404, "Not found")
+    if p.owner_id != u.id:
+        from .v2common import chat_notice
+        chat_notice(db, p.owner_id, "reminder", f"{p.name}: {c['title']}", f"{u.name} marked this done", "PetPlan", {"id": pid})
     if c["every"]:
         while c["next"] <= t: c["next"] += c["every"] * DAY_MS
         c.update(last=t, reminded=None)
@@ -236,6 +268,38 @@ def care_del(pid: str, cid: str, u: M.User = Depends(current_user), db: Session 
     """Always open, also while the part is off: a person can always delete what they kept."""
     _own(db, u, pid); row = kv_lock(db, PLAN, f"{u.id}:{pid}"); v = dict(row.value or {}); care = [x for x in v.get("care") or [] if x["id"] != cid]
     row.value = {**v, "care": care}; db.commit(); return {"care": care}
+
+# ---- family: one pet, a few helpers (petFamily) ----
+class HelperIn(BaseModel): userId: str = Field(min_length=1, max_length=40)
+@router.post("/pets/plan/{pid}/people")
+def helper_ask(pid: str, b: HelperIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    """A friend is asked; nothing is shown to them before their yes."""
+    from . import shared_items as SI
+    from .v2common import are_friends, chat_notice
+    _need2(db, u, "family"); p = _own(db, u, pid); kv_lock(db, PLAN, f"{u.id}:{pid}"); t = db.get(M.User, b.userId); had = _shares(db, u.id, pid)
+    if any(i == b.userId for i, _ in had): return {"people": _people(db, p)}
+    if not SI.may_invite(db, u, t) or not are_friends(db, u.id, t.id) or not parts2(db, t)["family"]: raise HTTPException(400, "This person can't be asked")
+    if len(had) >= MAX_HELP: raise HTTPException(422, f"Up to {MAX_HELP} people for one pet")
+    db.add(M.KV(ns=SHARE, key=f"{u.id}:{pid}:{t.id}", value={"ok": False, "at": M.now_ms()})); chat_notice(db, t.id, "reminder", f"{u.name} asks you to help care for {p.name}", "Open to say yes or no", "PetPlan", {"id": pid})
+    db.commit(); return {"people": _people(db, p)}
+
+class AnswerIn(BaseModel): yes: bool
+@router.post("/pets/plan/{pid}/people/answer")
+def helper_answer(pid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Yes, no, or leaving later. No and leaving always work, also while the part is off."""
+    from .v2common import chat_notice
+    p = db.get(B12Pet, pid); r = db.get(M.KV, (SHARE, f"{p.owner_id}:{pid}:{u.id}"), with_for_update=True) if p else None
+    if not r or (b.yes and _helper(db, p, u.id) is None): raise HTTPException(404, "This isn't there any more")
+    if not b.yes: db.delete(r)
+    elif not (r.value or {}).get("ok"): r.value = {"ok": True, "at": M.now_ms()}; chat_notice(db, p.owner_id, "reminder", f"{u.name} now helps care for {p.name}", "", "PetPlan", {"id": pid})
+    db.commit(); return {"ok": b.yes}
+
+@router.delete("/pets/plan/{pid}/people/{uid}")
+def helper_out(pid: str, uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Always open, also while the part is off."""
+    p = _own(db, u, pid)
+    if r := db.get(M.KV, (SHARE, f"{u.id}:{pid}:{uid}")): db.delete(r); db.commit()
+    return {"people": _people(db, p)}
 
 class WeightIn(BaseModel): kg: float = Field(gt=0, le=2000); at: int | None = Field(None, gt=0)
 @router.post("/pets/plan/{pid}/weights")
@@ -257,8 +321,9 @@ def lost_notice(pid: str, b: LostIn, u: M.User = Depends(current_user), db: Sess
     lines = [f"Lost {p.species}: {p.name}", f"Last seen: {b.seen.strip()}" if b.seen.strip() else "", f"When: {b.when.strip()}" if b.when.strip() else "", b.more.strip(), f"Please contact: {b.contact.strip()}" if b.contact.strip() else ""]
     return {"text": "\n".join(x for x in lines if x), "photo": p.media_url}
 
-def forget_plan(db: Session, owner: str, pid: str) -> None:
+def forget_plan(db: Session, owner: str, pid: str, people: bool = False) -> None:
     if r := db.get(M.KV, (PLAN, f"{owner}:{pid}")): db.delete(r)
+    for i, _ in _shares(db, owner, pid) if people else []: db.delete(db.get(M.KV, (SHARE, f"{owner}:{pid}:{i}")))
 
 def _due_care(v: dict, t: int) -> list: return [c for c in (v or {}).get("care") or [] if c.get("next") and c["next"] <= t and c.get("reminded") != c["next"]]
 def remind_due(db: Session) -> int:
@@ -273,7 +338,10 @@ def remind_due(db: Session) -> int:
             if not SI.here(u) or not _feature(db, u, "petRoutine"): continue
             pet = db.get(B12Pet, pid); row = kv_lock(db, PLAN, key); v = __import__("copy").deepcopy(row.value or {}); care = list(v.get("care") or [])
             if not pet or pet.owner_id != uid: db.rollback(); continue
-            for c in _due_care(v, M.now_ms()): chat_notice(db, uid, "reminder", f"{pet.name}: {c['title']}", "Care reminder", "PetPlan", {"id": pid}); c["reminded"] = c["next"]; n += 1
+            told = [uid, *(i for i, _ in _shares(db, uid, pid) if (_helper(db, pet, i) or {}).get("ok") is True)]
+            for c in _due_care(v, M.now_ms()):
+                for who in told: chat_notice(db, who, "reminder", f"{pet.name}: {c['title']}", "Care reminder", "PetPlan", {"id": pid})
+                c["reminded"] = c["next"]; n += 1
             row.value = {**v, "care": care}; db.commit()
         except Exception: db.rollback(); logging.getLogger("vibeloop.pets").exception("a pet's care reminders failed")
     return n
