@@ -64,6 +64,7 @@ KNOWN_MISSING = {
     "ShopMyBanners", "ShopPlans", "ShopDriverMoney",      # the shop (features.shop OFF): pages of vibeloop3, vibeloop10 and vibeloop6, on their way; remove each when the app registers it
     "Calls", "Town", "Internships",      # chat_notice: the app opens CallLog and Towns (pushOpen.ts ROUTE_ALIAS); internships have no screen, the notice says it all
     "ShopBrands",       # shop_brands.py (shop OFF): the screen comes with vibeloop3's next part; the next test says when to take this line out
+    "ShopPlans", "ShopStoreMoney", "ShopStoreOffers", "ShopDriverMoney",      # the shop's money pages (features.shop OFF): the server is ready, the app screens are still being built; move to APP_ROUTES when App.tsx registers them
     "Notes", "Planner",                  # opened as MyPlans
     "RjiAds",      # vibeloop10 RAJI (features.rji OFF): the app screens are built in worktree vl-rji, not yet folded; remove when App.tsx registers them
     "AdminLawful",      # lawful_requests.py: a staff-only security notice (owner, security_admin); staff work in the web admin

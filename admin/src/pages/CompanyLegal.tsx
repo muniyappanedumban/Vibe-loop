@@ -33,6 +33,7 @@ export function CompanyLegal() {
       <label className="col">Acknowledge complaints within (hours)<input type="number" min={1} max={72} disabled={!can} value={f.complaintAckHours} onChange={e => set({ complaintAckHours: Number(e.target.value) })} /></label>
       <label className="col">Resolve complaints within (days)<input type="number" min={1} max={30} disabled={!can} value={f.complaintResolveDays} onChange={e => set({ complaintResolveDays: Number(e.target.value) })} /></label></Card>
     <AccountCard can={can} />
+    <AccountGateways can={can} />
     <Card title="Grievance Officer">
       {inp('Name', g.name, v => setG({ name: v }), 120)}{inp('Email', g.email, v => setG({ email: v }))}{inp('Postal address', g.postalAddress, v => setG({ postalAddress: v }), 400)}
       {inp('Phone (optional)', g.phone, v => setG({ phone: v }), 30)}
@@ -63,4 +64,20 @@ function AccountCard({ can }: { can: boolean }) {
     {can && open ? <>{inp('Name on the account', 'holder', 120)}{inp('Bank', 'bank', 80)}{inp('Account number', 'number', 24, true)}{inp('Account number again', 'again', 24, true)}{inp('IFSC', 'ifsc', 11)}{inp('Why', 'reason', 300)}
       <div className="row mt"><button className="btn prism" disabled={busy || !ok} onClick={() => void save()}>Send for approval</button><button className="btn ghost" onClick={() => { setOpen(false); setF(NONE); }}>Cancel</button></div></> : null}
   </Card>;
+}
+
+const GATEWAY: Record<string, string> = { razorpay: 'Razorpay', cashfree: 'Cashfree', phonepe: 'PhonePe', paytm: 'Paytm', payu: 'PayU' };
+/** Which gateways pay into the company account (backend company_account.py). No real payment is taken by one that isn't confirmed. */
+function AccountGateways({ can }: { can: boolean }) {
+  const { Card, Pill } = KIT; const q = useApi<{ missing: string | null; gateways: { name: string; confirmed: boolean }[]; income: { name: string }[] }>('/admin/company/account/gateways');
+  const [last, setLast] = useState<Record<string, string>>({}); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const d = q.data; const put = async (body: Record<string, unknown>) => { setBusy(true); setMsg(''); try { await api('/admin/company/account/gateways', { method: 'PUT', body }); setMsg('Saved'); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <Card title="Gateways that pay into it">{!d ? <p className="note">{q.error || 'Loading…'}</p> : <>
+    <p className="small">What goes there: {d.income.map(x => x.name.toLowerCase()).join('; ')}. A store’s own share is sent to the store by the payment company.</p>
+    {d.missing ? <p className="note" role="status">No real payment is taken: {d.missing}.</p> : <><p className="note">Look in the gateway’s own page where it pays out, and type the last 4 digits shown there. After a change of the account, confirm each one again.</p>
+      <table className="tbl"><thead><tr><th>Gateway</th><th>Pays into it</th><th></th></tr></thead><tbody>{d.gateways.map(g => { const n = GATEWAY[g.name] ?? g.name; return <tr key={g.name}><td>{n}</td><td><Pill tone={g.confirmed ? 'mint' : 'amber'}>{g.confirmed ? 'Confirmed' : 'Not confirmed'}</Pill></td>
+        <td>{!can ? null : g.confirmed ? <button className="btn sm" disabled={busy} onClick={() => void put({ gateway: g.name, yes: false })}>Take back</button>
+          : <div className="row"><input className="narrow" inputMode="numeric" maxLength={4} aria-label={`Last 4 digits shown by ${n}`} placeholder="Last 4 digits" value={last[g.name] ?? ''} onChange={e => setLast({ ...last, [g.name]: e.target.value.replace(/\D/g, '') })} />
+            <button className="btn sm" disabled={busy || (last[g.name] ?? '').length !== 4} onClick={() => void put({ gateway: g.name, last4: last[g.name], yes: true })}>Confirm</button></div>}</td></tr>; })}</tbody></table></>}
+    {msg ? <p className="small" role="status">{msg}</p> : null}</>}</Card>;
 }

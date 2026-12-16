@@ -211,11 +211,16 @@ def put_account(b: AccountIn, a: M.User = Depends(perm("finance.write")), db: Se
     if not _re.fullmatch(r"\d{9,18}", num): raise HTTPException(422, "Account number: 9 to 18 digits")
     if num != _re.sub(r"\s", "", b.again): raise HTTPException(422, "The two account numbers are not the same")
     if not _re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", ifsc): raise HTTPException(422, "IFSC: 4 letters, a zero and 6 more")
+    from .company_account import a_persons
+    if a_persons(db, num): raise HTTPException(422, "A member gets their own earnings on this account. Use the company's own account")
     words = f"{bank}, account ending {num[-4:]}"; _tell_owner(db, "Company account: a change was asked", f"{a.handle} asks for {words}. Another person must approve it. Not expected? Reject it in Approvals.")
     return MC.gate(db, a, "tax", "legal.account", {"holder": holder, "bank": bank, "number": encrypt(num), "last4": num[-4:], "ifsc": ifsc, "by": a.handle}, 0, f"company account -> {words}: {b.reason.strip()}", always=True)
 
 def _apply_account(db: Session, ap: M.User, p: dict) -> dict:
     if not _same(p["holder"], business_name(db)): raise HTTPException(409, "The company's name changed since this was asked. Enter the account again")
+    from .company_account import a_persons
+    from .crypto_store import decrypt
+    if a_persons(db, decrypt(p["number"])): raise HTTPException(409, "A member now gets their own earnings on this account")
     db.merge(M.KV(ns=ACCOUNT[0], key=ACCOUNT[1], value={**{k: p[k] for k in ("holder", "bank", "number", "last4", "ifsc", "by")}, "approvedBy": ap.handle, "at": M.now_ms()}))
     audit(db, ap.handle, "legal.account", f"{p['bank']} ending {p['last4']}, asked by {p['by']}"); _tell_owner(db, "Company account changed", f"{p['bank']}, account ending {p['last4']}. Asked by {p['by']}, approved by {ap.handle}."); db.commit()
     return {"account": company_account(db)}
