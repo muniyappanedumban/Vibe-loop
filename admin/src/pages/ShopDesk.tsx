@@ -40,11 +40,11 @@ function Line({ f, v, off, put }: { f: Field; v: string | boolean; off: boolean;
         : <span style={{ whiteSpace: 'nowrap' }}>{f.kind === 'paise' ? '₹ ' : ''}<input id={id} inputMode={f.kind === 'text' ? undefined : 'decimal'} maxLength={f.kind === 'text' ? 500 : 14} style={f.kind === 'text' ? { width: 'min(420px, 60vw)' } : { width: 110 }} placeholder={NOT_SET} value={String(v)} disabled={off} onChange={e => put(e.target.value)} /></span>}</td></tr>;
 }
 
-type One = { title: string; tags?: string[]; pictures?: string[]; files?: { name: string; path: string }[]; table?: { head: string[]; rows: Cell[][] }; facts?: [string, string, Cell][]; actions?: { key: string; name: string; danger?: boolean; fields?: (Field & { must?: boolean })[] }[] };
+type One = { title: string; tags?: string[]; pictures?: string[]; files?: { name: string; path: string }[]; table?: { head: string[]; rows: Cell[][] }; facts?: [string, string, Cell][]; actions?: { key: string; name: string; danger?: boolean; seen?: string; fields?: (Field & { must?: boolean })[] }[] };
 function OneCard({ desk, id, close, changed }: { desk: string; id: string; close: () => void; changed: () => void }) {
   const { Card, Gate } = KIT; const path = `/admin/shop/desks/${desk}/${encodeURIComponent(id)}`; const r = useApi<One>(path); const s = useSave(); const [ask, setAsk] = useState<string | null>(null); const [typed, setTyped] = useState<Record<string, string | boolean>>({});
   const now = r.data?.actions?.find(a => a.key === ask); const filled = filledIn(now?.fields ?? [], typed);
-  const go = (a: { key: string; name: string }, values: object) => s.save(`${a.name}: ${r.data!.title}.`, reason => api(path, { method: 'POST', body: { action: a.key, reason, values } }), () => { setAsk(null); r.reload(); changed(); });
+  const go = (a: { key: string; name: string; seen?: string }, values: object) => s.save(`${a.name}: ${r.data!.title}.`, reason => api(path, { method: 'POST', body: { action: a.key, reason, values: a.seen ? { ...values, seen: a.seen } : values } }), () => { setAsk(null); r.reload(); changed(); });
   const top = useRef<HTMLDivElement>(null); useEffect(() => { if (r.data) top.current?.scrollIntoView({ block: 'nearest' }); }, [!r.data]);
   return <Gate rs={[r]}>{() => { const d = r.data!; return <div ref={top} style={{ scrollMarginTop: 90 }}><Card title={d.title} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     <Said msg={s.msg} />

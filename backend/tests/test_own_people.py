@@ -6,6 +6,7 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 from app.export_kv import GIVEN
 from tests.test_v6 import login
+APP = F.OWN_APPS[0][0]      # the id stands in app/data/own_apps.json only (R111)
 
 @pytest.fixture
 def on(client, monkeypatch):
@@ -13,8 +14,8 @@ def on(client, monkeypatch):
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
     for k in ("ownApps", *P.PARTS.values()): monkeypatch.setitem(BASE["features"], k, True)
     monkeypatch.setattr("app.shop_own_apps.may", lambda *a, **k: True)
-    row = {"name": "Dendo", "tagline": "Food", "enabled": True, "order": 1, "android": {"url": "https://play.google.com/store/apps/details?id=x", "enabled": True}, "ios": {"url": ""}, "web": {"url": ""}}
-    live = {**F.SEED, "apps": {"vibeloop": F.SEED["apps"]["vibeloop"], "dendo": row}, "shops": {}}; monkeypatch.setattr(F, "live", lambda db: live)
+    row = {"name": "Food app", "tagline": "Food", "enabled": True, "order": 1, "android": {"url": "https://play.google.com/store/apps/details?id=x", "enabled": True}, "ios": {"url": ""}, "web": {"url": ""}}
+    live = {**F.SEED, "apps": {"vibeloop": F.SEED["apps"]["vibeloop"], APP: row}, "shops": {}}; monkeypatch.setattr(F, "live", lambda db: live)
     with SessionLocal() as db:
         for a, b in (("usr_riya", "u1"), ("u1", "usr_riya")):
             if not db.get(M.Friend, (a, b)): db.add(M.Friend(user_id=a, friend_id=b))
@@ -56,9 +57,9 @@ def test_no_after_the_switch_is_off(client, riya, on, monkeypatch):
 def test_together(client, riya, on):
     u1 = login(client, "u1@demo.vibeloop.app"); u5 = login(client, "u5@demo.vibeloop.app"); url = "/own-together/cv_owntest"
     assert client.get(url, headers=u5).status_code == 404 and client.get(url, headers=riya).json() == {"order": None}
-    assert client.post(url, headers=riya, json={"app": "other"}).status_code == 404 and client.post(url, headers=riya, json={"app": "dendo", "ends": 5}).status_code == 422
-    assert client.post(url, headers=riya, json={"app": "dendo", "place": "Biryani House", "fee": 4001}).json()["order"]["open"] is True
-    assert client.post(url, headers=u1, json={"app": "dendo"}).status_code == 409
+    assert client.post(url, headers=riya, json={"app": "other"}).status_code == 404 and client.post(url, headers=riya, json={"app": APP, "ends": 5}).status_code == 422
+    assert client.post(url, headers=riya, json={"app": APP, "place": "Biryani House", "fee": 4001}).json()["order"]["open"] is True
+    assert client.post(url, headers=u1, json={"app": APP}).status_code == 409
     client.put(url + "/mine", headers=riya, json={"text": "1 veg biryani", "amount": 19000}); d = client.put(url + "/mine", headers=u1, json={"text": "2 dosa"}).json()["order"]
     assert len(d["rows"]) == 2 and d["typed"] == 19000 and d["missing"] == 1 and d["share"] == 2000 and d["mine"] is False
     assert client.patch(url, headers=u1, json={"open": False}).status_code == 403 and client.patch(url, headers=riya, json={"open": False}).json()["order"]["open"] is False
@@ -69,12 +70,12 @@ def test_together(client, riya, on):
 
 def test_goes_with_its_person_and_by_itself(client, riya, on):
     from app.erase_extra import _kv_by_part
-    u1 = login(client, "u1@demo.vibeloop.app"); url = "/own-together/cv_owntest"; client.post(url, headers=riya, json={"app": "dendo"}); client.put(url + "/mine", headers=u1, json={"text": "tea"}); client.put(url + "/mine", headers=riya, json={"text": "coffee"})
+    u1 = login(client, "u1@demo.vibeloop.app"); url = "/own-together/cv_owntest"; client.post(url, headers=riya, json={"app": APP}); client.put(url + "/mine", headers=u1, json={"text": "tea"}); client.put(url + "/mine", headers=riya, json={"text": "coffee"})
     with SessionLocal() as db:
         _kv_by_part(db, [P.ME, P.TO], {"u1"}); db.commit()
         assert {r.key for r in db.scalars(select(M.KV).where(M.KV.ns == P.TO))} == {"o:cv_owntest:usr_riya", "r:cv_owntest:usr_riya"} and P.sweep(db) == 0
         _kv_by_part(db, [P.TO], {"usr_riya"}); db.commit()
-    client.post(url, headers=riya, json={"app": "dendo"}); client.put(url + "/mine", headers=u1, json={"text": "tea"})
+    client.post(url, headers=riya, json={"app": APP}); client.put(url + "/mine", headers=u1, json={"text": "tea"})
     with SessionLocal() as db:
         o = db.get(M.KV, (P.TO, "o:cv_owntest:usr_riya")); mine = GIVEN[P.TO][1](db.get(M.KV, (P.TO, "r:cv_owntest:u1")).value); assert mine["text"] == "tea"
         o.value = {**o.value, "at": 1}; db.commit(); assert P.sweep(db) == 2

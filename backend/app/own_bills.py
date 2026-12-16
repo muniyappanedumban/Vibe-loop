@@ -1,4 +1,4 @@
-"""One list of a person's bills: Dendo, Nxa Ride and the shop together (owner 16 Dec, OWN_APPS_PLAN; switches ownBills, ownBillsFiles, ownBillsOffice, ownBillsShare, all OFF). Reads what is there, keeps no copy, moves no money.
+"""One list of a person's bills: our own apps and the shop together (owner 16 Dec, OWN_APPS_PLAN; switches ownBills, ownBillsFiles, ownBillsOffice, ownBillsShare, all OFF). Reads what is there, keeps no copy, moves no money.
   GET  /me/all-bills?month=2026-12&source=food        {month, total, sources: [{id, name, total, count}], items, can}. Only what is finished counts; an amount the other app didn't tell stays empty
   GET  /me/all-bills/file?month=&source=&office=&format=pdf|xlsx
   PUT  /me/all-bills/office {on, ids}                   which ones the office pays. The business name and GSTIN on top of that list are the person's own billing details (buyer_gst)

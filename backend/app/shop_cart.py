@@ -10,7 +10,7 @@ def address_json(a: S.ShopAddress) -> dict: return {"id": a.id, "label": a.label
 def address_of(db: Session, u: M.User, aid: str | None) -> S.ShopAddress | None:
     if aid and (a := db.get(S.ShopAddress, aid)) and a.user_id == u.id: return a
     return db.scalar(select(S.ShopAddress).where(S.ShopAddress.user_id == u.id).order_by(S.ShopAddress.at.desc()).limit(1))
-def point(a: S.ShopAddress | None) -> dict: return {"lat": a.lat, "lng": a.lng} if a else {}
+def point(a: S.ShopAddress | None) -> dict: return {"lat": a.lat, "lng": a.lng, "pin": a.pin} if a else {}
 
 def cart_of(db: Session, u: M.User, lock: bool = False) -> S.ShopCart:
     from .kvutil import insert_once

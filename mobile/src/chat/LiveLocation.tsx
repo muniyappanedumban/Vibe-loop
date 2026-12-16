@@ -11,12 +11,13 @@ import { S } from '../theme/tokens';
 import { call, useSession } from '../lib/api';
 import { pinAt, TILE, tilesFor, tileUrl } from '../lib/cityMap';
 import { t as $t, useConfig } from '../lib/config';
-import { ageOf, choices, kmBetween, LOOK_MS, minutesLeft, running, SEND_MS, type Look, type Share } from '../lib/liveLocation';
+import { LocationPicker, type PickedPlace } from '../components/LocationPicker';
+import { aboutMin, ageOf, choices, kmBetween, LOOK_MS, minutesLeft, running, SEND_MS, type Look, type Share } from '../lib/liveLocation';
 import { askPlace } from '../lib/placePerm';
 import { useTravelOn } from '../lib/travel';
 
 type Show = (m: string, err?: boolean) => void;
-type Mine = { available: boolean; longest: number; groups: boolean; sharing: Share[] };
+type Mine = { available: boolean; longest: number; groups: boolean; way?: boolean; sharing: Share[] };
 const K = 'app.chat.LiveLocation.';
 const useSwitch = () => useConfig(x => (x.cfg.features as any).liveLocation === true);
 /** What this account shares now, for the bar, the card and the sheet. null = not asked yet. */
@@ -38,18 +39,21 @@ export function useLiveHere(group: boolean): boolean {
 }
 
 export function LiveAsk({ cid, onClose, show }: { cid: string; onClose: () => void; show: Show }) {
-  const d = useMine(s => s.d), can = choices(d?.longest ?? 480); const [min, setMin] = useState(can.includes(60) ? 60 : can[0] ?? 15); const [busy, setBusy] = useState(false);
+  const d = useMine(s => s.d), can = choices(d?.longest ?? 480); const [min, setMin] = useState(can.includes(60) ? 60 : can[0] ?? 15); const [busy, setBusy] = useState(false), [goal, setGoal] = useState<PickedPlace | null>(null), [pick, setPick] = useState(false), [tell, setTell] = useState(true);
   const go = async () => {
     if (busy) return; setBusy(true);
     try {
       if (!(await askPlace(require('expo-location'))).granted) return show($t(K + 'no_perm', 'Location is off for LoopVib. Switch it on in your phone settings.'), true);
       const at = await point(); if (!at) return show($t(K + 'no_fix', "Couldn't find your place. Try again near a window or outside."), true);
-      await call('POST', `/conv/${cid}/live-location`, { ...at, minutes: min }); await load(); onClose();
+      await call('POST', `/conv/${cid}/live-location`, { ...at, minutes: min, ...(goal && goal.lat != null && goal.lng != null ? { goal: { name: goal.place.slice(0, 80), lat: goal.lat, lng: goal.lng }, tell } : {}) }); await load(); onClose();
     } catch (e: any) { show(e.message, true); } finally { setBusy(false); }
   };
   return <CCard style={{ gap: S.sm, marginBottom: S.sm }}>
     <Text style={ct.h3}>{$t(K + 'ask', 'Share my live location')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{can.map(m => <CChip key={m} label={timeName(m)} active={min === m} onPress={() => setMin(m)} />)}</View>
+    {d?.way ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CChip icon="pin" label={goal ? $t(K + 'way_to', 'On my way to {p}').replace('{p}', goal.place) : $t(K + 'way', "I'm on my way")} active={!!goal} onPress={() => (goal ? setGoal(null) : setPick(true))} />
+      {goal ? <CChip label={$t(K + 'tell', 'Tell this chat when I am there')} active={tell} onPress={() => setTell(!tell)} /> : null}</View> : null}
+    {pick ? <LocationPicker visible onClose={() => setPick(false)} onPick={p => { setPick(false); if (p && p.lat != null && p.lng != null) setGoal(p); else if (p) show($t(K + 'no_point', 'We know the name but not the point on the map. Choose another place.'), true); }} /> : null}
     <Text style={ct.small}>{$t(K + 'why', 'Only this chat can see it. It stops by itself, and you can stop it at any moment. It updates while LoopVib is open.')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CBtn small title={busy ? $t(K + 'finding', 'Finding your place…') : $t(K + 'start', 'Start sharing')} disabled={busy} onPress={go} /><CBtn small kind="ghost" title={$t(K + 'close', 'Close')} onPress={onClose} /></View>
   </CCard>;
@@ -80,7 +84,8 @@ export function LiveCard({ sid, until, me, show }: { sid: string; until: number;
   const stop = async () => { if (busy) return; setBusy(true); try { await call('POST', `/live-location/${encodeURIComponent(sid)}/stop`); await load(); look(); } catch (e: any) { show(e.message, true); } finally { setBusy(false); } };
   return <CCard style={box}>
     <Map at={at} you={me ? null : last} bg={d.map} letter={(d.name ?? '?').trim().charAt(0).toUpperCase() || '?'} tall={tall} />
-    <Text style={ct.h3}>{$t(K + 'until', 'Live until {t}').replace('{t}', clock(d.until))}</Text>
+    {d.goal ? <Text style={ct.h3}>{[$t(K + 'way_to', 'On my way to {p}').replace('{p}', d.goal.name), d.metres != null ? $t(K + 'about', 'about {n} min').replace('{n}', String(aboutMin(d.metres))) : ''].filter(Boolean).join(', ')}</Text> : null}
+    <Text style={d.goal ? ct.small : ct.h3}>{$t(K + 'until', 'Live until {t}').replace('{t}', clock(d.until))}</Text>
     <Text style={ct.small}>{a.kind === 'now' ? $t(K + 'now', 'Updated just now') : (a.kind === 'min' ? $t(K + 'ago', 'Updated {n} min ago') : $t(K + 'old', 'Last place, {n} min ago. Their app may be closed.')).replace('{n}', String(a.n))}{km == null ? '' : ` · ${$t(K + 'away', '{n} km away').replace('{n}', km < 10 ? km.toFixed(1) : String(Math.round(km)))}`}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       {d.map?.url ? <CBtn small kind="ghost" title={tall ? $t(K + 'smaller', 'Smaller map') : $t(K + 'bigger', 'Bigger map')} onPress={() => setTall(!tall)} /> : null}

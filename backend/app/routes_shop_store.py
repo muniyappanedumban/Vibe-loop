@@ -16,7 +16,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["shop-store"]); I, ST, O, P, LN = S.ShopItem, S.ShopStore, S.ShopOrder, S.ShopOrderPart, S.ShopOrderLine
 WRITE = write_limit("shop"); KEY = r"^[A-Za-z0-9_-]{8,60}$"; Price = Field(None, ge=1, le=10_000_000_00)
 Service = Literal["quick", "standard", "courier", "collect"]; OrderWay = Literal["loopvib", "outside", "store"]
-CHECKED = ("name", "kind", "address", "pin", "siteUrl", "appUrl"); OWN = ("days", "holidays", "busyMin", "cancelAfterYes", "print", "booking")      # what staff said yes to; the store's own settings
+CHECKED = ("name", "kind", "address", "pin", "siteUrl", "appUrl"); OWN = ("days", "holidays", "busyMin", "cancelAfterYes", "print", "booking", "quickPins", "quickHours")      # what staff said yes to; the store's own settings
 
 def link(url: str | None) -> str | None:
     """The store's own page or app: plain https. Our list of stores is asked when a buyer opens it (shop_links.opens), because a new store isn't open yet here."""
@@ -54,13 +54,14 @@ def _set(db: Session, u: M.User, s: S.ShopStore, b: StoreIn) -> set[str]:
     if "quickKm" in d: s.quick_km = d["quickKm"]
     if d.get("selfDelivery") is not None: s.self_delivery = d["selfDelivery"]
     if d.get("settings") is not None:
-        if set(d["settings"]) - {"days", "cancelAfterYes", "busyMin", "holidays"} or len(str(d["settings"])) > 8000: raise HTTPException(422, "Unknown setting")
+        if set(d["settings"]) - {"days", "cancelAfterYes", "busyMin", "holidays", "quickPins", "quickHours"} or len(str(d["settings"])) > 8000: raise HTTPException(422, "Unknown setting")
         n = d["settings"].get("days")
         if n is not None and (isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 30): raise HTTPException(422, "Days to deliver: 1 to 30")
         n = d["settings"].get("busyMin")
         if n is not None and (isinstance(n, bool) or not isinstance(n, int) or not 0 <= n <= 120): raise HTTPException(422, "Busy: 0 to 120 minutes")
         if d["settings"].get("holidays") is not None: B.check_holidays(d["settings"]["holidays"])
-        s.settings = {**(s.settings or {}), **d["settings"]}
+        from .shop_zones import check
+        check(d["settings"]); s.settings = {**(s.settings or {}), **d["settings"]}
     if d.get("parentId"):
         B.need(db, u, "shopBranches"); m = db.get(ST, d["parentId"])
         if not m or m.owner_id != u.id or m.id == s.id or m.parent_id: raise HTTPException(404, "The main store was not found")

@@ -78,7 +78,7 @@ def _gaps(name: str, view: dict) -> list[str]:
 # ---- the last day of a key and who looks after it: typed by staff, kept apart from the key itself (two rows: the person's goes when they do)
 DAY, WHO, SOON = "keylastday", "keyperson", 30
 
-def _staff(u: M.User | None) -> bool: return bool(u and (u.role in STAFF_ROLES or u.role == "owner") and not u.suspended and not (u.profile or {}).get("deletedAt"))
+def _staff(u: M.User | None) -> bool: return bool(u and (u.role in STAFF_ROLES or u.role == "owner") and not u.suspended and not (u.settings or {}).get("deletedAt"))
 
 def _ids() -> set[str]:
     from .routes_integrations import SPEC

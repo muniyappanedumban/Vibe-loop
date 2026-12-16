@@ -417,6 +417,7 @@ KEPT = {
         "GET /travel/local", "GET /travel/trips/{tid}/sheet.pdf",      # states and districts; the trip's own stops and costs: the sheet prints no person
         "POST /auth/company/finish",      # company sign-in: the person's own account comes back to them
         "POST /companies/{oid}/reviews",      # next17: one's own review of a business comes back to its writer
+        "GET /companies/{oid}/cases", "POST /companies/{oid}/cases", "POST /companies/{oid}/cases/{cid}/say", "POST /companies/{oid}/cases/{cid}/solved", "GET /org/cases", "POST /org/cases/{cid}/answer",      # business_cases.py: the writer gets their own back; the business reads a name only when the writer chose so, and _names leaves out who is suspended or leaving
         "GET /travel/map/picks", "POST /towns/{tid}/invite", "POST /towns/{tid}/invite-friends", "GET /travel/browse", "GET /travel/emergency", "GET /travel/map/suggest", "POST /auth/staff/google", "POST /business/ads/easy", "POST /business/campaigns/{cid}/hold", "POST /business/campaigns/{cid}/run-again",
         "POST /business/campaigns/estimate", "POST /businesses/{biz}/booking", "POST /businesses/{biz}/enquiry"],
     "Tue 20:00 cut (15 Dec), read by vibeloop8. Place search, street names and places for you answer with public places from the map file only, never a person or where one is. The ad look options and an ad's own words and pictures answer the business with its own campaign": [
@@ -452,6 +453,7 @@ KEPT = {
     "Our own apps and the lunch week, read by vibeloop1: routes_app_family._for asks only if the person's own account is a buyer, store or driver (make_send.people_ids with one id, their own); the answer names apps": [
         "GET /me/lunch-week", "PUT /me/lunch-week", "POST /me/lunch-week/today", "GET /own-apps", "PUT /own-apps/{aid}", "POST /own-apps/ask", "POST /own-apps/ask/voice"],
     "Paying for a banner of one's own store, read by vibeloop1 (shop_banners._mine): the pay page of the payer's own order": ["POST /shop/stores/{sid}/banners/{bid}/pay"],
+    "A guest's answer to a 3D invitation, read by vibeloop1 (story3d.reply): the guest gets back their own typed name's thank-you; story3d._card gives nothing when the sender is gone": ["POST /_site/invitation/{token}/reply"],
     "A paper of one's own store, read by vibeloop1 (shop_needs.read, behind shop_base.store_of): the paper's kind, its state and what RAJI could read; no person": ["PUT /shop/stores/{sid}/papers/{paper}/read"],
     "Long posts, read by vibeloop9: every post passes the feed's own _base and _visible before its writer is named": ["GET /reads"],
 }

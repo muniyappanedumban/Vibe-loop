@@ -171,6 +171,26 @@
     "name": "Home screen widget",
     "line": "People can put LoopVib on their home screen: new message and alert numbers and a post button, no chat words. Needs the next app version."
   },
+  "helpNow": {
+    "name": "Help in danger",
+    "line": "Hold a button to tell trusted people, delivery people nearby and our team. It never calls 112."
+  },
+  "driverMyDay": {
+    "name": "My driver day",
+    "line": "A delivery person's goal, petrol, what is left, papers that end soon and breaks."
+  },
+  "driverAids": {
+    "name": "Small things for drivers",
+    "line": "A new job read aloud, a card with checked papers, and petrol near them."
+  },
+  "onMyWay": {
+    "name": "I'm on my way",
+    "line": "A live card in one chat with where to and about how long. It ends on arrival."
+  },
+  "liftRing": {
+    "name": "Ring for a lift request",
+    "line": "A driver's phone rings for a new lift or parcel request, also when the shop is off."
+  },
   "shopRing": {
     "name": "Orders that ring",
     "line": "A new order or delivery job rings like a call until somebody answers. Needs the next app version."
@@ -743,6 +763,14 @@
   "rajiDirections": {
     "name": "RAJI starts directions",
     "line": "Asked for directions, RAJI finds the place in our map data and opens the route in the phone's map app."
+  },
+  "story3d": {
+    "name": "3D story",
+    "line": "A few words, a title and own photos become a moving 3D scene: 12 designs, 12 patterns, 9 shapes. Drawn on the phone, no AI model. Needs Story maker."
+  },
+  "story3dInvite": {
+    "name": "3D story: invitation links",
+    "line": "A secret link with the 3D story where guests say if they come. The link ends by itself. Needs 3D story."
   },
   "storyVideo": {
     "name": "Story slides as a video",
@@ -2954,6 +2982,14 @@
   "bizNumbers": {
     "line": "A business sees how often its page and buttons were used. Counts only, never who.",
     "name": "Business: numbers"
+  },
+  "bizCases": {
+    "line": "A customer asks a business to put something right, without an order. Private; our team can see it.",
+    "name": "Business: complaints"
+  },
+  "shopReviewAsk": {
+    "line": "Every buyer is asked once, with the same words, after an order or a visit. Nothing is promised for it.",
+    "name": "Ask for a review"
   },
   "bizReviews": {
     "line": "People review a business once with stars and words; the business can answer in public.",

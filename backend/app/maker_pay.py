@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from . import models as M, service_credits as SC
 from .security import audit
 
-NAMES = {"design": "One more design", "story": "One more story", "adpic": "One more ad picture", "advid": "One more ad video", "clean": "One save without the watermark", "clean.pack": "A pack of saves without the watermark"}
+NAMES = {"design": "One more design", "story": "One more story", "adpic": "One more ad picture", "advid": "One more ad video", "scene": "One more 3D story", "clean": "One save without the watermark", "clean.pack": "A pack of saves without the watermark"}
 
 def ready(db: Session, u: M.User) -> bool:
     from .adult import is_known_adult
