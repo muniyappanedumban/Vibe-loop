@@ -21,12 +21,12 @@ import { rupeeText } from '../lib/applyFee';
 const K = 'app.screens.DesignMaker.';
 export function DesignMaker({ route }: any) {
   const start: DesignKind = KIND_ORDER.includes(route?.params?.kind) ? route.params.kind : 'resume';
-  const [st, setSt] = useState<MakerState | null | undefined>(undefined); const [kind, setKind] = useState<DesignKind>(start); const [look, setLook] = useState('sky');
+  const [st, setSt] = useState<MakerState | null | undefined>(undefined); const [kind, setKind] = useState<DesignKind>(start); const [look, setLook] = useState<string>(route?.params?.template?.t?.look ?? 'sky');
   const [v, setV] = useState<Record<string, string>>(route?.params?.values ?? {}); const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [ask, setAsk] = useState<PriceAsk | null>(null); const { toast, show } = useToast(); const { width } = useWindowDimensions();
   const sheet = useRef<SheetRef>(null); const idem = useRef(newIdem()); const counted = useRef(false); const want = useRef<'png' | 'pdf'>('png');
   useEffect(() => { call<MakerState>('GET', '/maker').then(setSt).catch(() => setSt(null)); }, []);
-  const [tpl, setTpl] = useState<{ t: Template; set: LSet } | null>(null); const [browse, setBrowse] = useState(false);      // a ready-made design (designLibrary); null = the four plain kinds
+  const [tpl, setTpl] = useState<{ t: Template; set: LSet } | null>(route?.params?.template?.t?.ops && route.params.template.set ? route.params.template : null); const [browse, setBrowse] = useState(false);      // a ready-made design (designLibrary); null = the four plain kinds
   const k = tpl ? tpl.set : KINDS[kind]; const part = tpl ? tpl.t.set : kind; const mine = st?.design;
   const ops = useMemo(() => (tpl ? drawTemplate(tpl.t, tpl.set, v, lookOf(look), !Object.values(v).some(x => x?.trim())) : layout(kind, v, lookOf(look))), [tpl, kind, v, look]);
   const another = () => { counted.current = false; idem.current = newIdem(); setAsk(null); };

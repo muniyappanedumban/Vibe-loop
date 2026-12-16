@@ -9,7 +9,8 @@ type Methods = { upi: { enabled: boolean; intent: boolean; collect: boolean; qr:
 
 /** Times and limits of payments (backend money_limits.py): rupees are kept in paise. [setting, words, lowest, highest, rupees?] */
 const TIMES: [string, string, number, number, boolean][] = [['payLinkHours', 'A payment page stays open, in hours', 1, 168, false], ['pendingHours', 'An unfinished payment is shown as open, in hours', 1, 168, false], ['quoteMinutes', 'A price we quoted stays the same, in minutes', 5, 1440, false],
-  ['briefFeeMin', 'Creator work: smallest fee (₹)', 0, 10_000_000, true], ['briefFeeMax', 'Creator work: largest fee (₹)', 1, 10_000_000, true], ['b2clLimit', 'GST file: an invoice to another state is listed by itself above (₹)', 1, 10_000_000, true], ['lowCredits', 'Tell a person when fewer service credits are left than (0 = never)', 0, 1000, false]];
+  ['briefFeeMin', 'Creator work: smallest fee (₹)', 0, 10_000_000, true], ['briefFeeMax', 'Creator work: largest fee (₹)', 1, 10_000_000, true], ['b2clLimit', 'GST file: an invoice to another state is listed by itself above (₹)', 1, 10_000_000, true], ['lowCredits', 'Tell a person when fewer service credits are left than (0 = never)', 0, 1000, false],
+  ['packBonusPct', 'Bonus credits on a paid credit pack, in percent (0 = none)', 0, 50, false], ...([['razorpay', 'Razorpay'], ['cashfree', 'Cashfree'], ['phonepe', 'PhonePe'], ['paytm', 'Paytm'], ['payu', 'PayU']] as const).map(([k, n]): [string, string, number, number, boolean] => [`settleDays_${k}`, `${n} pays out after this many bank days (0 = not set)`, 0, 30, false])];
 function MoneyTimes() {
   const { Card, ApiErr } = KIT; const r = useApi<Record<string, number>>('/admin/money/settings'); const [e, setE] = useState<Record<string, string>>({}); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const bad = TIMES.find(([k, , lo, hi]) => k in e && !(e[k]!.trim() && Number(e[k]) >= lo && Number(e[k]) <= hi));

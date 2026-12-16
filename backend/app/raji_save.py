@@ -2,7 +2,7 @@
 
 features.rajiSaveAnswer   save a RAJI answer as a PDF or an Excel file. The words come from the person's own screen, the file goes straight back; nothing is kept here.
 features.rajiFormIdeas    questions a lead form could ask, for its kind or its purpose. Fixed lists, so nothing leaves our server and it costs nothing; the owner of the form picks."""
-import base64, io, re
+import base64, re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -28,7 +28,10 @@ def _need(db: Session, u: M.User, switch: str) -> None:
 
 # ---------- an answer as a file ----------
 _MARK = re.compile(r"\*\*|__|`")
-_RULE = re.compile(r"\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?")
+
+def _rule(s: str) -> bool:
+    """The line under a table's head, or a drawn line: only dashes, bars and colons."""
+    return "--" in s and not s.strip("|:- \t")
 
 def cells(line: str) -> list[str] | None:
     """The cells of one table line ("| a | b |"), or None when it is plain words."""
@@ -40,16 +43,16 @@ def parts(text: str) -> list[tuple[str, str]]:
     out = []
     for line in text.splitlines():
         s = line.strip()
-        if not s or _RULE.fullmatch(s): continue
+        if not s or _rule(s): continue
         if c := cells(s): out.append(("item", " · ".join(x for x in c if x)))
-        elif m := re.match(r"#{1,4}\s+(.+)", s): out.append(("head", _MARK.sub("", m[1])))
-        elif m := re.match(r"[-*•]\s+(.+)", s): out.append(("item", _MARK.sub("", m[1])))
+        elif m := re.match(r"#{1,4}\s(.+)", s): out.append(("head", _MARK.sub("", m[1]).strip()))
+        elif m := re.match(r"[-*•]\s(.+)", s): out.append(("item", _MARK.sub("", m[1]).strip()))
         else: out.append(("text", _MARK.sub("", s)))
     return out
 
 def sheet(text: str) -> tuple[list[str], list[list[str]]]:
     """A table in the answer keeps its columns; every other line is one row."""
-    rows = [cells(s) or [_MARK.sub("", re.sub(r"^\s*(#{1,4}|[-*•])\s+", "", s)).strip()] for s in text.splitlines() if s.strip() and not _RULE.fullmatch(s.strip())]
+    rows = [cells(s) or [_MARK.sub("", re.sub(r"^(?:#{1,4}|[-*•])\s", "", s.strip())).strip()] for s in text.splitlines() if s.strip() and not _rule(s.strip())]
     return (rows[0], rows[1:]) if rows else ([""], [])
 
 class SaveIn(BaseModel):

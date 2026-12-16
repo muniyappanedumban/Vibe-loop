@@ -1,4 +1,7 @@
+import { useReduceMotion } from '../lib/motion';
+import { storyRoom } from '../lib/storyRoom';
 import { AddYoursCard } from '../components/StoryMore';
+import { HandsFreeChip, QuizSays, quizWord, useHandsFree } from './MoreParts';
 import { hideBars } from '../lib/videoBars';
 import { play, usePlayerCfg, usePlaying } from '../lib/playingNow';
 import { videosFor } from '../lib/playing';
@@ -236,7 +239,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const removed = useRemoved(x => x.map[p.id]);
   const askDelete = () => {
     const go = () => { postActions.remove(p); };
-    confirm({ title: 'Delete this post?', message: 'It’s removed for good. This can’t be undone.', ok: 'Delete', destructive: true }).then(yes => { if (yes) go(); });
+    confirm({ title: 'Delete this post?', message: feature('deletedPosts') ? $t('app.screens.MoreParts.delete_waits', 'It waits in Recently deleted first. You can put it back from there.') : 'It’s removed for good. This can’t be undone.', ok: 'Delete', destructive: true }).then(yes => { if (yes) go(); });
   };
   const openBoost = () => apiCall<any>('GET', '/boosts/quote?budget=10000').then(q => q?.enabled ? navigation.navigate('BoostCreate', { targetKind: 'post', targetId: p.id, title: p.text })
     : flash("Boost isn't available yet", 'err')).catch(e => flash(e?.message || "Boost isn't available yet", 'err'));
@@ -381,8 +384,9 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {(p as any).poll.options.map((o: any, i: number) => { const tot = (p as any).poll.options.reduce((a: number, x: any) => a + (x.votes || 0), 0) || 1; return (
             <Pressable accessibilityRole="button" key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null, selected: (p as any).poll.myVote === i }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, minHeight: 44, paddingVertical: S.xs, borderRadius: R.sm, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}, ${o.votes || 0}`}>
               <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${((o.votes || 0) / tot) * 100}%`, backgroundColor: C.violetSoft }} />
-              <Fx on={moPoll} kind="pop" changesOnly trigger={(p as any).poll.myVote === i}><Text style={{ fontWeight: '700', color: C.ink }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? <><SkyGlyph name="check" off="✓" size={14} /> </> : ''}{o.text} · {o.votes || 0}</Text></Fx>
+              <Fx on={moPoll} kind="pop" changesOnly trigger={(p as any).poll.myVote === i}><Text style={{ fontWeight: '700', color: C.ink }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? <><SkyGlyph name="check" off="✓" size={14} /> </> : ''}{o.text} · {o.votes || 0}{quizWord((p as any).poll, i)}</Text></Fx>
             </Pressable>); })}
+          <QuizSays poll={(p as any).poll} mine={!!p.mine || p.by === 'me'} ink={C.ink} />
         </View>) : null}
       {pick ? (
         <View style={s.picker}>{offered(REACTIONS, hiddenMojis, [REACTIONS[0].id]).filter(r => quickPicks(useConfig.getState().cfg.defaults?.glow?.reactions).includes(r)).map(r => (
@@ -681,11 +685,17 @@ export function Motion({ navigation }: any) {
   // The list tells what is in view after a swipe only. Another Flick can take the same place without one: the server's Flicks arriving, another tab, a pull, an ad.
   const tabWas = useRef(fmode); if (tabWas.current !== fmode) { tabWas.current = fmode; at.current = 0; }   // another tab starts at its first Flick
   const flickList = withAd.filter((x: any) => !x.__ad && x.mediaKind === 'video' && x.mediaUrl && untouched(x.edit, lensOf(x))).map((x: any) => outside(mediaUri(x.mediaUrl)!, x.text, false, x.id));      // up next in the app's player
+  // hands-free (handsFreeVideos, OFF): at a video's end the next one comes by itself; a sponsored page waits 15 s, a page without a video 8 s. Over: the video in view stops.
+  const hf = useHandsFree(); const stillHere = useReduceMotion(); const flicks = useRef<FlatList>(null); const ran = useRef(false);
+  const goOn = (id: string) => { const i = withAd.findIndex(x => x.id === id); if (i >= 0 && i === at.current && focused && i + 1 < withAd.length) flicks.current?.scrollToIndex({ index: i + 1, animated: !stillHere }); };
+  const goNow = useRef(goOn); goNow.current = goOn; const noClip = (() => { const x = withAd.find(y => y.id === activeId); return !x ? 0 : x.__ad ? 15_000 : (x as any).mediaKind === 'video' && x.mediaUrl ? 0 : 8000; })();
+  useEffect(() => { if (!hf.until || !noClip || !activeId || !focused) return; const t = setTimeout(() => goNow.current(activeId), noClip); return () => clearTimeout(t); }, [hf.until, noClip, activeId, focused]);
+  useEffect(() => { if (hf.until) { ran.current = true; return; } if (ran.current) { ran.current = false; setStopped(activeId); } }, [hf.until]);
   const hereId = withAd[pageAt(at.current, withAd.length)]?.id;
   useEffect(() => { const i = pageAt(at.current, withAd.length), x = withAd[i]; at.current = i; onView({ viewableItems: x ? [{ item: x, index: i }] : [] }); }, [hereId]);
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlatList key={fmode} data={withAd} keyExtractor={pageKey} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
+      <FlatList key={fmode} data={withAd} keyExtractor={pageKey} ref={flicks} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
         getItemLayout={(_: any, index: number) => ({ length: height, offset: height * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
@@ -701,7 +711,7 @@ export function Motion({ navigation }: any) {
           const sound = !sideOn && (p as any).mediaKind === 'video' ? <WatchSound style={[s.railBtn, short && s.railBtnS]} /> : null;
           return (
           <Pressable key={p.id} {...HOLDS} onPress={() => tapVideo(p)} onLongPress={simple ? () => setHolding(true) : undefined} onPressOut={simple ? () => setHolding(false) : undefined} delayLongPress={250} style={{ width: '100%', height }}>
-            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={p.mediaUrl} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound ctlTop={ins.top + 58} ctlLeft={14} sideTop={sideTop} player={{ title: (p as any).text, post: p.id, list: flickList, style: { top: ins.top + (sideOn ? 102 : 146), left: sideOn && helpOn && !simple ? 122 : 14 } }} active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple ? holding || stopped === p.id : touchOwn && stopped === p.id, plain: simple || touchOwn, clean }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
+            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={hf.until ? `${p.mediaUrl}|on` : p.mediaUrl} onEnd={hf.until ? () => goOn(p.id) : undefined} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound ctlTop={ins.top + 58} ctlLeft={14} sideTop={sideTop} player={{ title: (p as any).text, post: p.id, list: flickList, style: { top: ins.top + (sideOn ? 102 : 146), left: sideOn && helpOn && !simple ? 122 : 14 } }} active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple ? holding || stopped === p.id : touchOwn && stopped === p.id, plain: simple || touchOwn, clean }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <View pointerEvents={clean ? 'none' : 'box-none'} accessibilityElementsHidden={clean} importantForAccessibility={clean ? 'no-hide-descendants' : 'auto'} style={[StyleSheet.absoluteFill, clean && { opacity: 0 }]}>
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {under ? <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.6)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%' }} /> : null}
@@ -742,6 +752,7 @@ export function Motion({ navigation }: any) {
       {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: readable(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: S.md, paddingVertical: 5, fontWeight: '700' }}>{$t("app.screens.Social.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
       {simple || clean ? null : <View style={{ position: 'absolute', top: ins.top + 50, right: 20 }}><SearchEntry navigation={navigation} from="flicks" dark /></View>}
+      {clean ? null : <HandsFreeChip hf={hf} top={ins.top + (simple ? 50 : 100)} />}
       {hint && withAd.length > 1 ? <SwipeHint /> : null}
     </View>
   );
@@ -768,6 +779,7 @@ function SparksScreen({ navigation, start }: any) {
   // R187 s21: a repost Blink has no media of its own; with blinkReposts on and the server's `repost` card present it draws the ORIGINAL
   // (media, lens, place, layers) through the same calls; otherwise exactly today's Blink.
   const rp: any = sp && repostOn && !sp.mediaUrl ? (sp as any).repost : null;   // only the drawing fields: the Blink stays the reposter's (author, id, text)
+  const [middle, setMiddle] = useState(0); const [rows, setRows] = useState(0); const wasTight = useRef('');   // the poll and stickers stay above the comments, Repost and reply rows
   const [opened, setOpened] = useState<{ id: string; mediaUrl: string } | null>(null); const closed = sp ? closedFor(sp, sp.by === 'me') : null; const looking = !!closed && opened?.id === sp!.id;   // a Story with a look limit (blinkLimits)
   useEffect(() => { if (!opened) return; const t = setTimeout(() => setOpened(null), (closed?.sec ?? 10) * 1000); return () => clearTimeout(t); }, [opened]); useEffect(() => setOpened(null), [i]);
   const shown: any = looking ? { ...sp, mediaUrl: opened!.mediaUrl } : rp ? { ...sp, mediaUrl: rp.mediaUrl, hue: rp.hue, lens: rp.lens, place: rp.place, layers: rp.layers } : sp;
@@ -788,7 +800,8 @@ function SparksScreen({ navigation, start }: any) {
       <Pressable onPress={() => { setAdOn(false); setI(x => x + 1); }} style={{ position: 'absolute', right: 16, bottom: 48, backgroundColor: 'rgba(255,255,255,.9)', borderRadius: 18, paddingHorizontal: S.lg, paddingVertical: 10 }} accessibilityRole="button"><Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.Social.continue", "Continue ›")}</Text></Pressable>
     </View>);
   if (!sp || !c) return null;
-  const vote = st.votes[sp.id];
+  const vote = st.votes[sp.id]; const rowsAt = ins.bottom + (simple ? 84 : 140);
+  const room = storyRoom({ screen: winH, top: ins.top + (simple ? 120 : 68), bottom: rowsAt, middle, rows }), tight = room.tight || wasTight.current === sp.id; if (room.tight) wasTight.current = sp.id;   // once folded it stays folded for this Story: no jumping
   return (
     <View {...pull} style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={StyleSheet.absoluteFill}>{isAudioUrl(shown.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${shown.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: 30 }} accessibilityLabel={$t("app.screens.Social.voice_blink", "Voice Blink")}><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(shown.mediaUrl)!} me /></View></View> : isVideoUrl(shown.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(shown.mediaUrl)!} lens={lensOf(shown)} city={shown.place} h={2000} sound active={!held} /> : <Media uri={mediaUri(shown.mediaUrl)} hue={shown.hue} lens={lensOf(shown)} city={shown.place} h={winH} />}<CanvasText stickers={shown.layers} base={30} play={!held} /></View>
@@ -807,7 +820,7 @@ function SparksScreen({ navigation, start }: any) {
           <Pressable key={label} disabled={!show} accessibilityRole="button" accessibilityLabel={label} accessibilityElementsHidden={!show} onPress={go} style={{ width: 44, height: 44, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.28)', opacity: show ? 1 : 0 }}><Icon name={icon} size={20} color="#fff" /></Pressable>)}
       </View> : null}
       {isVideoUrl(shown.mediaUrl) ? <WatchSound style={{ position: 'absolute', right: 12, top: ins.top + 120 }} onOpen={setHeld} /> : null}
-      <View style={s.sparkCenter} pointerEvents="box-none">
+      <View style={s.sparkCenter} pointerEvents="box-none"><View pointerEvents="box-none" onLayout={e => { const h = Math.round(e.nativeEvent.layout.height); setMiddle(h); }} style={{ alignItems: 'center', alignSelf: 'stretch' /* starts at STORY_START */, transform: [{ translateY: -room.up }] }}>
         <Ev motionKey="glow.open_blink" kind="pop"><Ev motionKey="glow.next_blink" kind="pop" trigger={i}><Text style={s.sparkText}><MojiInline s={sp.text ?? ''} size={26} /></Text></Ev></Ev>
         {sp.poll ? (
           <Ev key={sp.id} motionKey="glow.blink_poll" kind="rise" style={s.poll}>
@@ -822,14 +835,14 @@ function SparksScreen({ navigation, start }: any) {
         ) : null}
         <AddYoursCard spark={sp} />
         <BlinkStickers sparkId={sp.id} mine={sp.by === 'me'} />
-      </View>
+      </View></View>
       <Ev motionKey="glow.quick_reactions" kind="rise" style={[s.sparkReact, { bottom: ins.bottom + 20 }]}>
         {useSocial.getState().reactionPack.slice(0, 6).map(id => (
           <Pressable accessibilityRole="button" key={id} onPress={() => setSent(id)} style={[s.sparkMoji, sent === id && { backgroundColor: 'rgba(200,244,90,0.3)' }]} accessibilityLabel={`React ${id}`}><VibeMoji id={id} size={34} /></Pressable>
         ))}
       </Ev>
       {closed && !looking ? <ClosedBlink key={sp.id} id={sp.id} left={closed.left} sec={closed.sec} onOpen={o => { useSocial.setState(s => ({ sparks: s.sparks.map(x => (x.id === sp.id ? { ...x, limit: { ...(x as any).limit, left: o.left } } : x)) })); setOpened({ id: sp.id, mediaUrl: o.mediaUrl }); }} /> : null}
-      <SparkExtras id={sp.id} to={String(sp.by)} mine={sp.by === 'me'} bottom={ins.bottom + (simple ? 84 : 140)} glow={simple} onSent={m => setSentMsg(m)} onTyping={setHeld} />
+      <SparkExtras id={sp.id} to={String(sp.by)} mine={sp.by === 'me'} bottom={rowsAt} glow={simple} tight={tight} onHeight={h => { if (!held) setRows(h); }} onSent={m => setSentMsg(m)} onTyping={setHeld} />
       {sentMsg ? <Text style={[s.sentT, { bottom: ins.bottom + 196 }]}>{sentMsg}</Text> : null}
       {sent ? <Mo motionKey="glow.r72_blinks_stories_reaction_float_up" now trigger={sent} style={[s.sentT, { bottom: ins.bottom + 84 }]}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{$t("app.screens.Social.reaction_sent_to", "Reaction sent to")} {c.name.split(' ')[0]}</Text></Mo> : null}
       {online() && sp.by !== 'me' && !sent && !(simple && viewersOn) ? <Pressable onPress={() => chat.newConv([sp.by], undefined, 'glow').then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(() => {})} style={[s.replyChat, { bottom: ins.bottom + 84 }]} accessibilityRole="button"><Icon name="chat" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Social.reply_in_chat", "Reply in Chat")}</Text></Pressable> : null}

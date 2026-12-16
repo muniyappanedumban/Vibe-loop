@@ -153,6 +153,7 @@ def subs_loop(stop: threading.Event, every_sec: int | None = None):
         if stop.wait(max(30, wait)): return
         db = SessionLocal()
         try:
+            from .pay_saved import run as _auto; _auto(db)      # autoRenew (OFF, test mode only): before advance(), so a plan paid in time never falls due
             advance_all(db)
             from .plan_pause import end_due; end_due(db)
             from .notice_words import remind

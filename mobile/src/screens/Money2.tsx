@@ -195,7 +195,7 @@ export function BackstagePass({ navigation, route }: any) {
           {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient></Mo>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_yet", "No plans available yet.")}</Text> : null}
-      <Text style={[T.small, { marginTop: 10 }]}>{$t("app.screens.Money2.prices_in_rupees", "Prices are in rupees (₹) and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
+      <Text style={[T.small, { marginTop: 10 }]}>{require('../lib/config').feature('autoRenew') ? $t('app.screens.Money2.prices_auto', 'Prices are in rupees (₹) and shown before you pay. A plan renews by itself only if you choose that under My plan.') : $t("app.screens.Money2.prices_in_rupees", "Prices are in rupees (₹) and shown before you pay. Nothing renews by itself. See, change or cancel your plan under My plan.")}</Text>
     </Screen>{toast}</View>
   );
 }

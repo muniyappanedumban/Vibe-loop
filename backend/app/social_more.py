@@ -66,13 +66,13 @@ _cutting = threading.BoundedSemaphore(2)      # GrabCut takes about a second of 
 
 class PhotoIn(BaseModel): url: str = Field(max_length=200, pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
 
-def cut_out(img, out: str) -> bool:
+def cut_out(img, out: str, side: int = 512) -> bool:
     """Writes the see-through PNG to `out`. False: nothing stands out, or it took too long."""
     import cv2
     src = out + ".in.png"
     try:
         if not cv2.imwrite(src, img): return False
-        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "photo_cut.py"), src, out], capture_output=True, timeout=CUT_SEC, env={**{k: v for k, v in os.environ.items() if k in ("PATH", "LD_LIBRARY_PATH", "TMPDIR")}, "OMP_NUM_THREADS": "1"})
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "photo_cut.py"), src, out, str(int(side))], capture_output=True, timeout=CUT_SEC, env={**{k: v for k, v in os.environ.items() if k in ("PATH", "LD_LIBRARY_PATH", "TMPDIR")}, "OMP_NUM_THREADS": "1"})
         return r.returncode == 0 and os.path.isfile(out)
     except subprocess.TimeoutExpired: return False
     finally:

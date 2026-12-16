@@ -4,12 +4,12 @@ import sys
 SIDE, LOOK = 512, 320      # the sticker's longest side; the size the subject is looked for in
 
 
-def cut_out(img):
+def cut_out(img, side=SIDE):
     """BGR picture → BGRA of at most SIDE: the subject, the rest see-through. None when nothing stands out."""
     import cv2, numpy as np
     def fit(x, side):
         k = side / max(x.shape[:2]); return cv2.resize(x, (max(1, round(x.shape[1] * k)), max(1, round(x.shape[0] * k))), interpolation=cv2.INTER_AREA) if k < 1 else x
-    img = fit(img, SIDE); small = fit(img, LOOK); h, w = small.shape[:2]
+    img = fit(img, side); small = fit(img, LOOK); h, w = small.shape[:2]
     if min(h, w) < 32 or small.reshape(-1, 3).std(axis=0).max() < 4: return None      # one plain colour
     grain = np.random.default_rng(7).integers(-3, 4, small.shape)      # flat areas (logos, screenshots) otherwise make GrabCut run for minutes
     seen = np.clip(small.astype(np.int16) + grain, 0, 255).astype(np.uint8); mask = np.zeros((h, w), np.uint8); mx, my = max(1, w // 20), max(1, h // 20)
@@ -25,5 +25,5 @@ def cut_out(img):
 
 if __name__ == "__main__":
     import cv2
-    out = cut_out(cv2.imread(sys.argv[1], cv2.IMREAD_COLOR))
+    out = cut_out(cv2.imread(sys.argv[1], cv2.IMREAD_COLOR), min(1600, max(SIDE, int(sys.argv[3]))) if len(sys.argv) > 3 else SIDE)
     sys.exit(3 if out is None else 0 if cv2.imwrite(sys.argv[2], out) else 1)

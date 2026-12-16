@@ -73,5 +73,8 @@ let exText = '[]'; try { exText = read('scripts/web-excluded.json'); } catch { /
 const ex = new Set(JSON.parse(exText));
 const notOnWeb = [...listed].filter(t => !webOk.has(t) && !ex.has(t)).sort();
 if (process.argv.includes('--write-web-excluded')) { const all = [...listed].filter(t => !webOk.has(t)).sort(); (await import('node:fs')).writeFileSync('scripts/web-excluded.json', JSON.stringify(all, null, 0).replace(/,/g, ',\n') + '\n'); }
-console.log(JSON.stringify({ registered: reg.size, navigateTargets: targets.size, listed: listed.size, unregisteredTargets: badTargets, unregisteredListed: badListed, notOnWebAndNotExcluded: notOnWeb }, null, 1));
-process.exit(badTargets.length || badListed.length || (notOnWeb.length && !process.argv.includes('--write-web-excluded')) ? 1 : 0);
+// Owner 16 Dec: staff can switch every page (admin/src/appScreens.ts); a new page that isn't on that list fails here.
+const adminList = existsSync('../admin/src/appScreens.ts') ? read('../admin/src/appScreens.ts') : null;
+const notInAdmin = adminList ? [...reg].filter(t => !adminList.includes(`'${t}'`)).sort() : [];
+console.log(JSON.stringify({ notInAdmin, registered: reg.size, navigateTargets: targets.size, listed: listed.size, unregisteredTargets: badTargets, unregisteredListed: badListed, notOnWebAndNotExcluded: notOnWeb }, null, 1));
+process.exit(notInAdmin.length || badTargets.length || badListed.length || (notOnWeb.length && !process.argv.includes('--write-web-excluded')) ? 1 : 0);

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { MagicAdmin } from './MagicAdmin';
+import { WatermarkCard } from './WatermarkCard';
 import { TOOL_TEXT, perDayProblem, toolRows, type Tool } from '../studioTools';
 
 type Dl = { cleanFree: boolean; watermarkRequired: boolean };
@@ -48,6 +49,7 @@ export function StudioAdmin() {
         <tr><td>Others' standard saves carry the watermark</td><td><Toggle label="Standard saves carry the watermark" on={dl.watermarkRequired} disabled={busy} onClick={() => saveDl('watermarkRequired')} /></td></tr>
       </tbody></table>
     </Card> : null}
+    <WatermarkCard />
     <MagicAdmin />
     {h ? <Card title="Rendering, last 24 hours" extra={<Pill tone={h.engine === 'stub' ? 'amber' : 'mint'}>{h.engine === 'stub' ? 'no engine installed' : h.engine}</Pill>}>
       {h.engine === 'stub' ? <p className="small">Jobs wait in the queue until a rendering engine is installed.</p> : null}

@@ -85,7 +85,19 @@ def _usable(a: CreditAccount):
 def topup(db: Session, uid: str, amount: int, order_id: str, line: int) -> ServiceCreditEntry | None:
     """Pack paid (called from the verified-webhook path only). Frozen accounts still receive what they paid for."""
     _lock(db, uid)
-    return _entry(db, uid, "topup", f"topup:{order_id}:{line}", available=amount, ref=order_id, note="credit pack")
+    e = _entry(db, uid, "topup", f"topup:{order_id}:{line}", available=amount, ref=order_id, note="credit pack")
+    if e:
+        from .money_limits import get
+        extra = min(amount * get(db, "packBonusPct") // 100, MAX_BALANCE - balance(db, uid)["available"])      # the admin's bonus, inside the same cap. Same order: a refund of the pack takes it back too
+        if extra > 0: _entry(db, uid, "topup", f"bonus:{order_id}:{line}", available=extra, ref=order_id, note="bonus credits")
+    return e
+
+def bonus_back(db: Session, uid: str, oid: str, did: str) -> None:
+    """The pack's payment was lost to the bank: its bonus goes too, as far as it is still there."""
+    _lock(db, uid)
+    n = int(db.scalar(select(func.coalesce(func.sum(ServiceCreditEntry.available), 0)).where(ServiceCreditEntry.user_id == uid, ServiceCreditEntry.ref == oid, ServiceCreditEntry.idem.like("bonus:%"))) or 0)
+    n = min(n, pack_left(db, uid, oid), balance(db, uid)["available"])
+    if n > 0: _entry(db, uid, "refund", f"bonusback:{did}", available=-n, ref=oid, note="bonus of a disputed pack")
 
 # ---------- a pack's money goes back: so do its credits. Every entry about a pack carries its order id in `ref` ----------
 def _sum(db: Session, uid: str, oid: str, col) -> int:

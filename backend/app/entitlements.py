@@ -119,7 +119,11 @@ def ledger_kind(category: str) -> str:
 
 # ---------------- admin config (§4 watermark, §5 HD export, §6 free / emergency off) ----------------
 DEFAULT = {"free": [], "off": []}
-WATERMARK = {"enabled": True, "brand": True, "custom": False, "position": "bottom_right", "opacity": 0.6, "size": 0.12}
+WATERMARK = {"enabled": True, "brand": True, "custom": False, "position": "bottom_right", "opacity": 0.6, "size": 0.12,
+             # owner 16 Dec (watermark.py draws them): name = the admin's own words; person = the creator's @ID in front; design; the posting date or time;
+             # a place (the admin's words, or the one the creator put on the post, only if the creator agrees); from/to = days it runs (India);
+             # choice = each creator may switch their own mark off and pick its parts
+             "name": "LoopVib", "person": True, "design": "pill", "date": "off", "place": "off", "placeText": "", "from": "", "to": "", "choice": False}
 EXPORTS = {"hdPaid": True, "uhdPaid": True}
 # Glow media downloads (media_rights.py). cleanFree: the no-watermark download is free for everyone the author lets save (no purchase).
 # watermarkRequired: a standard download by someone else carries the watermark (False: it doesn't). The author always gets their own
@@ -138,11 +142,13 @@ def validate(override: dict) -> str | None:
     w = override.get("watermark")
     if w is not None:
         if not isinstance(w, dict) or set(w) - set(WATERMARK): return f"watermark has {', '.join(WATERMARK)}"
-        for k in ("enabled", "brand", "custom"):
+        for k in ("enabled", "brand", "custom", "person", "choice"):
             if k in w and not isinstance(w[k], bool): return f"watermark.{k} must be true/false"
         if "position" in w and w["position"] not in POSITIONS: return f"watermark.position: {', '.join(POSITIONS)}"
         for k, lo, hi in (("opacity", 0.1, 1.0), ("size", 0.04, 0.3)):
             if k in w and (not isinstance(w[k], (int, float)) or isinstance(w[k], bool) or not lo <= w[k] <= hi): return f"watermark.{k}: {lo}-{hi}"
+        from .watermark import problem
+        if err := problem(w): return err
     x = override.get("exports")
     if x is not None:
         if not isinstance(x, dict) or set(x) - set(EXPORTS) or any(not isinstance(v, bool) for v in x.values()): return "exports has hdPaid and uhdPaid (true/false)"
@@ -157,7 +163,8 @@ def watermark_for(db: Session, u: M.User, asked: str | None) -> dict:
     asked: brand | custom | none. 'none' needs the watermark_free entitlement; 'custom' needs the admin to allow custom watermarks."""
     from .config_resolver import resolve
     w = {**WATERMARK, **(resolve(db, u).get("watermark") or {})}
-    if not w["enabled"]: return {"mark": "none", "why": "watermarks are off"}
+    from .watermark import closed
+    if why := closed(w, u): return {"mark": "none", "why": why}
     if asked == "none":
         if has(db, u, "watermark_free"): return {"mark": "none", "why": "your plan includes no watermark"}
         raise PermissionError("Removing the watermark is part of a plan")

@@ -94,6 +94,7 @@ import { PayoutRail, PayoutSend } from './pages/PayoutSend';
 import { IdeaBoard } from './pages/IdeaBoard';
 import { LegalDesk } from './pages/LegalDesk';
 import { CompanyLegal } from './pages/CompanyLegal';
+import { ButtonSwitches } from './pages/ButtonSwitches';
 import { ReconDaily } from './pages/ReconDaily';
 import { AddonDesk } from './pages/AddonDesk';
 import { DisputesPage } from './pages/Disputes';
@@ -125,7 +126,7 @@ import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { FinanceStatements, MoneyPages } from './pages/FinanceHome';
 import { PayReady } from './pages/PayReady';
-import { BankCheck, MoneyFiles, PayEvents } from './pages/PayEvents';
+import { BankCheck, ExpectedPayouts, MoneyFiles, PayEvents } from './pages/PayEvents';
 import { AllKeys } from './pages/AllKeys';
 import type { ReactNode } from 'react';
 import { ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
@@ -179,6 +180,7 @@ import { MainSwitches } from './pages/MainSwitches';
 import { SettingsTools } from './pages/SettingsTools';
 import { Enterprise } from './pages/Enterprise';
 import { SimplePlaces } from './pages/SimplePlaces';
+import { AdminPages, useHiddenPages } from './pages/AdminPages';
 import { AdminTour, startTour } from './pages/AdminTour';
 import type { ApiUser, Overview, Report, ApiPayout, AuditRow, PrivacyReq, ApiAnnouncement, SearchResult, KV } from './api';
 import { HeldVideo, heldFilter, useCalm } from './calmView';   // L1530 calm viewing for staff
@@ -694,7 +696,7 @@ function Login() {
 /* ---------- pages ---------- */
 /** Easy admin: the pages this person opens most, on top of the first page. Counted on this browser; a starter list until then. */
 function MostUsed() {
-  const mine = useContext(PermCtx); const ok = PAGES.filter(([k]) => !HIDDEN_PAGES.includes(k) && k !== 'dashboard' && (!PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mine?.perms.includes(x))));
+  const mine = useContext(PermCtx); const hid = useHiddenPages(); const ok = PAGES.filter(([k]) => !HIDDEN_PAGES.includes(k) && !hid.includes(k) && k !== 'dashboard' && (!PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mine?.perms.includes(x))));
   const top = mostUsed(ok.map(p => p[0]), STARTER, localStorage); if (!top.length) return null;
   return <section className="easytop" aria-label="Pages you use most"><h3>Pages you use most</h3>
     <div className="easytop__grid">{top.map(k => <a key={k} href={'#/' + k} className="easytop__card"><Icon name={k} /><span><b>{ok.find(p => p[0] === k)![1]}</b><small>{HELP[k] ?? ''}</small></span></a>)}</div></section>;
@@ -1745,12 +1747,13 @@ function ScreensPage() {
   const [q, setQ] = useState('');
   return <Gate rs={e.rs}>{() => <>
     <LayerBar e={e} note="A screen that is off is hidden in the app. Its server routes close only through the feature switch it belongs to (Features page). Account, safety, law and money-owed screens are always on." />
+    <ButtonSwitches e={e} />
     <Card title={`Screens · ${SCREEN_KEYS.length}`} extra={<div className="row"><Pill tone="red">{SCREEN_KEYS.filter(k => e.eff.screens[k] === false).length} off</Pill><Search v={q} set={setQ} ph="Filter screens…" /></div>}>
       {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t switch screens. Pick everyone, a zone or a creator tier above.</span></div>}
-      <div className="sgrid">{SCREEN_KEYS.filter(k => (k + ' ' + (SCREEN_DESC[k] ?? '')).toLowerCase().includes(q.toLowerCase())).map(k => {
-        const on = e.eff.screens[k] !== false; const set = e.draft.screens && k in e.draft.screens;
+      <div className="sgrid">{SCREEN_KEYS.filter(k => (k + ' ' + k.replace(/([a-z0-9])([A-Z])/g, '$1 $2') + ' ' + (SCREEN_DESC[k] ?? '')).toLowerCase().includes(q.toLowerCase())).map(k => {
+        const on = e.eff.screens[k] !== false || ESSENTIAL_SCREENS.includes(k); const set = e.draft.screens && k in e.draft.screens;
         return <div key={k} className={'stile' + (on ? '' : ' off') + (set ? ' set' : '')} data-screen={k}>
-          <div className="grow"><b>{k}</b>{SCREEN_DESC[k] && <small>{SCREEN_DESC[k]}</small>}<small>{set ? <button className="linkbtn" onClick={() => e.upd(d => { delete d.screens[k]; })}>changed here · put back</button> : 'normal setting'}</small></div>
+          <div className="grow"><b>{k.replace(/([a-z0-9])([A-Z])/g, '$1 $2')}</b>{SCREEN_DESC[k] && <small>{SCREEN_DESC[k]}</small>}<small>{set ? <button className="linkbtn" onClick={() => e.upd(d => { delete d.screens[k]; })}>changed here · put back</button> : 'normal setting'}</small></div>
           {ESSENTIAL_SCREENS.includes(k) ? <Pill tone="gray">always on</Pill> : <Toggle label={k} on={on} disabled={e.isLang} onClick={() => e.upd(d => { d.screens = { ...(d.screens ?? {}), [k]: !on }; })} />}</div>;
       })}</div>
     </Card>
@@ -2786,7 +2789,7 @@ function FinancePage() {
       <PayEvents />
       <FinanceStatements />
       <MoneyFiles />
-      <BankCheck />
+      <ExpectedPayouts /><BankCheck />
       <Card title="Income by stream · last 6 months (from the books)" extra={<LivePill />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
         : !inc.data.total ? <p className="empty">No income booked yet. Each stream fills in from the journal once paid orders, ad spend or subscriptions are booked (test mode is left out).</p>
         : <table><thead><tr><th>Stream</th><th className="r">Income</th></tr></thead><tbody>{inc.data.streams.map(x => <tr key={x.key}><td>{x.label}</td><td className="r num">{paise(x.total)}</td></tr>)}
@@ -3034,13 +3037,13 @@ function useCfgSearch(t: string) {
   const fc = useApi<{ items: About[] }>(on && mine.includes('config.read') ? '/admin/features/center' : null); const about = useMemo(() => Object.fromEntries((fc.data?.items ?? []).map(i => [i.id, i])), [fc.data]);
   const sreg = useApi<{ sections: { id: string; name: string }[]; rows: { id: string; section: string; name: string; default: unknown; rule?: { enabled?: boolean } }[] }>(on && mine.includes('config.read') ? '/admin/settings-registry' : null);
   const ads = useApi<{ id: string; name: string; advertiser: string; status: string }[]>(on && mine.some(x => x.startsWith('adreview')) ? '/admin/ad-campaigns' : null);
-  const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
+  const hid = useHiddenPages(); const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
   if (!on) return [];
   const strings = new Map<string, string>();
   for (const [k, l] of Object.entries(lr.data?.layers ?? {})) for (const s of Object.keys(l.languages?.strings ?? {})) if (!strings.has(s)) strings.set(s, k.split(':')[1] ?? '');
   type Row = { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string };
   const g: [string, string, Row[]][] = [
-    ['Pages', 'search', PAGES.filter(([k, title]) => !HIDDEN_PAGES.includes(k) && (!PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => mine.includes(x))) && has(title, HELP[k] ?? '', sectionOf(k))).slice(0, 12).map(([k, title]) => ({ k, title, sub: [sectionOf(k), HELP[k]].filter(Boolean).join(' · '), href: '#/' + k }))],
+    ['Pages', 'search', PAGES.filter(([k, title]) => !HIDDEN_PAGES.includes(k) && !hid.includes(k) && (!PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => mine.includes(x))) && has(title, HELP[k] ?? '', sectionOf(k))).slice(0, 12).map(([k, title]) => ({ k, title, sub: [sectionOf(k), HELP[k]].filter(Boolean).join(' · '), href: '#/' + k }))],
     ['Config layers', 'navigation', Object.keys(lr.data?.layers ?? {}).filter(k => has(k, Object.keys(lr.data!.layers[k]).join(' '))).map(k => ({ k, title: <code>{k}</code>, sub: Object.keys(lr.data!.layers[k]).join(', ') || 'empty', href: k.startsWith('lang:') ? '#/languages?lang=' + k.slice(5) : '#/navigation' + (k === 'base' ? '' : '?layer=' + k) }))],
     ['Themes', 'themes', [...(has('theme', 'design', 'colour', 'color') ? [{ k: 'appearance', title: 'Appearance', sub: 'Light, dark and glass, colours and wallpapers for Glow and Hush', href: '#/appearance' }] : []),
       ...Object.entries(tp.data ?? {}).flatMap(([m, ps]) => ps.filter(p => has(p.key, m + ' theme', p.primary)).map(p => ({ k: m + p.key, title: <span className="row"><span className="sw">{[p.primary, p.secondary, p.accent].map(x => <i key={x} style={{ background: x }} />)}</span>{cap(p.key)}</span>, sub: `${cap(m)} preset · ${p.navStyle} · ${p.primary}`, href: '#/themes' }))),
@@ -3175,7 +3178,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   switchdesk: SwitchDesk,
   settingstools: SettingsTools,
   enterprise: Enterprise,
-  simpleplaces: SimplePlaces,
+  simpleplaces: () => <><SimplePlaces /><AdminPages pages={PAGES.filter(p => !HIDDEN_PAGES.includes(p[0])).map(p => [p[0], p[1]])} /></>,
   myday: MyDayPage,
   dailychecks: DailyChecksPage,
   gamerewards: GameRewards,
@@ -3282,7 +3285,7 @@ function Console() {
   const can = (k: string) => !PAGE_PERM[k] || PAGE_PERM[k]!.split('|').some(x => !!mp.data?.perms.includes(x));   // a|b: either
   // Admin Manager V2: the server switch adminLayoutV2 (config base features, OFF unless the owner turns it on). Strict: only true counts.
   const layers = useApi<LayersRes>('/admin/config/layers'); const v2 = layers.data?.layers.base?.features?.adminLayoutV2 === true;
-  const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k));
+  const hid = useHiddenPages(); const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k) && !hid.includes(k));   // hid: the pages staff switched off (AdminPages)
   useEffect(() => { countOpen(slug, localStorage); }, [slug]);
   const n20 = layers.data?.layers.base?.features?.adminNav20 !== false;   // ON by default (owner 12 Dec), like the server's own default: a server that never saved the switch shows the numbered sidebar; an admin can switch it off
   useEffect(() => { applyAdminMotion((layers.data?.layers.base as any)?.motion); wireClickMoments(); }, [layers.data]);

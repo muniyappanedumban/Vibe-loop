@@ -41,7 +41,7 @@ const INK = '#14193A';
 const tidy = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);
 type Txt = Extract<Op, { t: 'text' }>;
 /** Lines of words around a middle height; the size goes down for a long text, so nothing leaves its box. */
-function words(text: string, x: number, mid: number, size: number, wide: number, max: number, o: Partial<Txt> & { fill: string }): Op[] {
+export function words(text: string, x: number, mid: number, size: number, wide: number, max: number, o: Partial<Txt> & { fill: string }): Op[] {
   if (!text) return []; let z = size, L: string[] = []; const per = () => Math.max(4, Math.floor(wide / (z * 0.56)));
   for (; z > size * 0.55; z -= 1) { L = cardLines(text, per(), 99); if (L.length <= max) break; }
   L = cardLines(text, per(), max); const lh = z * 1.25; return L.map((l, i) => ({ t: 'text', x, y: mid + (i - (L.length - 1) / 2) * lh + z * 0.35, size: z, text: l, anchor: 'middle', weight: '700', ...o }));

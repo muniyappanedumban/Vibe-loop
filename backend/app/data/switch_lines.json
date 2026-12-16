@@ -23,6 +23,10 @@
     "name": "Round video messages",
     "line": "People can record a short round video and send it in a chat."
   },
+  "cameraScript": {
+    "name": "Script on screen",
+    "line": "People see their own words roll over the camera while they record a video. The words are never in the video. Needs the Create camera."
+  },
   "homeWidget": {
     "name": "Home screen widget",
     "line": "People can put LoopVib on their home screen: new message and alert numbers and a post button, no chat words. Needs the next app version."
@@ -2851,6 +2855,22 @@
     "line": "A business gets a ready plan of posts for Indian festivals. Only dates checked below are shown.",
     "name": "Business tools: Festival planner"
   },
+  "adPictures": {
+    "line": "One sentence, with or without a photo, becomes ad pictures in several sizes, with the person's own words and price.",
+    "name": "Ad pictures"
+  },
+  "adPictureVideo": {
+    "line": "The same ad picture as a short video, 5 to 30 seconds, with or without sound. Made on our server, one at a time. Needs Ad pictures.",
+    "name": "Ad pictures: short videos"
+  },
+  "adPictureMark": {
+    "line": "Ad pictures and ad videos carry the watermark at the bottom. Its words and design are the ones set on the Studio page. Needs Ad pictures.",
+    "name": "Ad pictures: watermark"
+  },
+  "cleanSaves": {
+    "line": "A person saves a photo or video without the LoopVib mark: free, as part of a plan, or at your price. Needs Downloads.",
+    "name": "Save without the watermark"
+  },
   "adsOffer": {
     "line": "A business turns a photo and a price into a poster, then a post, a story or an ad.",
     "name": "Business tools: One-tap offer maker"
@@ -3091,6 +3111,10 @@
     "name": "Add yours",
     "line": "A story can ask others to add theirs. All answers are on one page. Only adults can start one, and staff can end one. Needs story chains."
   },
+  "hideOffButtons": {
+    "name": "Hide buttons to pages that are off",
+    "line": "When a page or feature is off, the buttons that open it disappear from the app too. People see only what is on."
+  },
   "ownNames": {
     "name": "LoopVib names and places",
     "line": "Our own names and layout for Home, Watch, Find and Talks, with one floating bar. Each person can go back to the plain look."
@@ -3114,5 +3138,61 @@
   "rajiMapWords": {
     "name": "RAJI writes map video points",
     "line": "In the map video maker, RAJI writes a first draft of the words on each point from what the person typed. They check and change it."
+  },
+  "allChatFiles": {
+    "name": "All photos and files",
+    "line": "Photos, files and links from all chats in one place, with search, the biggest first and deleting many at once."
+  },
+  "privateChatMode": {
+    "name": "Keep this chat private",
+    "line": "In one chat, LoopVib takes away saving, forwarding and the PDF, and RAJI stays out. Both people see it."
+  },
+  "firstMsgKey": {
+    "name": "Key for first messages",
+    "line": "A stranger needs 4 digits before they can write for the first time. Friends never need them."
+  },
+  "listenTogether": {
+    "name": "Listen together",
+    "line": "People in a chat hear the same song from the LoopVib sounds at the same time."
+  },
+  "postAlerts": {
+    "name": "Tell me when a person posts",
+    "line": "A person picks whose posts, videos, stories or lives they want to hear about, at once, once a day or once a week."
+  },
+  "friendPhotos": {
+    "name": "Photos from friends",
+    "line": "Friends can add a photo to a post. The author decides about each one, and the friend is named."
+  },
+  "deletedPosts": {
+    "name": "Recently deleted posts",
+    "line": "A deleted post can be put back for some weeks. After that it is removed for good."
+  },
+  "handsFreeVideos": {
+    "name": "Hands-free videos",
+    "line": "The next video plays by itself, and stops after the time the person picks."
+  },
+  "storyFinder": {
+    "name": "Find who saw my story",
+    "line": "Search the people who saw a story, see who answered, and hide stories from a person."
+  },
+  "newParts": {
+    "name": "New features page",
+    "line": "One page where each person switches the new parts on and off for themselves."
+  },
+  "savedPay": {
+    "name": "Saved ways to pay",
+    "line": "People can keep a card or UPI for next time. Only a token is kept, never a number. Test mode until a gateway is approved."
+  },
+  "autoRenew": {
+    "name": "Plan renews by itself",
+    "line": "A person may let their plan renew by itself. They hear at least 24 hours before, and never pay more than they agreed to. Test mode."
+  },
+  "quizPolls": {
+    "name": "Quiz with a right answer",
+    "line": "A poll in a chat or on a post can have one right answer, shown after a person has answered."
+  },
+  "linksOpened": {
+    "name": "Links I opened",
+    "line": "The links a person opened in the last 30 days, kept only on their phone. They can clear them."
   }
 }

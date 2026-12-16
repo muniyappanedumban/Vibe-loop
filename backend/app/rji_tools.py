@@ -126,6 +126,8 @@ def _duet_conv(db: Session, u: M.User, conv_id: str) -> M.Conv:
     _gate(db, u, "rjiDuet")
     c = db.get(M.Conv, conv_id)
     if not c or u.id not in (c.members or []): raise HTTPException(404, "Chat not found")
+    from .more_chat import raji_out
+    if raji_out(c): raise HTTPException(409, "This chat is kept private, so RAJI stays out of it")
     if c.group:
         from .realtime import feature
         if feature(db, u, "rjiGroupHelp") is True: return c

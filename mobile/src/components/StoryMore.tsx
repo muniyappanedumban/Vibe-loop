@@ -19,7 +19,7 @@ import { useExtras } from './SocialExtras';
 const white = { color: '#fff' } as const, pill = { borderRadius: 999, backgroundColor: 'rgba(10,12,24,0.62)', paddingHorizontal: 12, paddingVertical: 7 } as const;
 type Cm = { id: string; text: string; at: number; user: { name: string; handle: string }; mine: boolean; canRemove: boolean; held?: boolean };
 /** storyComments: the last two under the Story; all of them, and the box, in a panel. The Story waits while it is open. */
-export function StoryComments({ id, onBusy }: { id: string; onBusy?: (b: boolean) => void }) {
+export function StoryComments({ id, tight, onBusy }: { id: string; /** only the button, not the two newest */ tight?: boolean; onBusy?: (b: boolean) => void }) {
   const on = useSwitch('storyComments'); const [d, setD] = useState<{ items: Cm[]; may: boolean } | null>(null); const [open, setOpen] = useState(false); const [txt, setTxt] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
   const load = () => call<{ items: Cm[]; may: boolean }>('GET', `/sparks/${id}/comments`).then(setD).catch(() => setD(null));
   useEffect(() => { setD(null); setOpen(false); setTxt(''); setErr(''); if (on && online()) load(); }, [on, id]);
@@ -28,7 +28,7 @@ export function StoryComments({ id, onBusy }: { id: string; onBusy?: (b: boolean
   const act = (f: () => Promise<any>) => { if (busy) return; setBusy(true); setErr(''); f().then(load).catch(e => setErr(e.message)).finally(() => setBusy(false)); };
   const line = (c: Cm) => <Text style={[white, { fontSize: 13 }]} numberOfLines={open ? undefined : 1}><Text style={[white, { fontWeight: '700' }]}>{c.mine ? $t("app.components.StoryMore.you", "You") : c.user.name}: </Text>{c.text}</Text>;
   if (!open) return <View style={{ alignItems: 'flex-start', gap: 6, marginBottom: 8 }}>
-    {d.items.slice(-2).map(c => <View key={c.id} pointerEvents="none" style={[pill, { maxWidth: '88%' }]}>{line(c)}</View>)}
+    {(tight ? [] : d.items.slice(-2)).map(c => <View key={c.id} pointerEvents="none" style={[pill, { maxWidth: '88%' }]}>{line(c)}</View>)}
     <Pressable onPress={() => show(true)} accessibilityRole="button" hitSlop={8} style={[pill, { flexDirection: 'row', alignItems: 'center', gap: 6 }]}><Icon name="comment" size={15} color="#fff" />
       <Text style={[white, { fontWeight: '700', fontSize: 13 }]}>{d.items.length ? `${$t("app.components.StoryMore.comments", "Comments")} ${d.items.length}` : $t("app.components.StoryMore.add_comment", "Add a comment")}</Text></Pressable></View>;
   return <View style={{ backgroundColor: 'rgba(10,12,24,0.86)', borderRadius: 20, padding: 14, marginBottom: 8, gap: 8 }}>

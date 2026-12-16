@@ -1,4 +1,102 @@
 {
+  "savedPay": {
+    "name": "Saved ways to pay",
+    "purpose": "People can keep a card or UPI for next time. Only a token is kept, never a number. Test mode until a gateway is approved",
+    "category": "future",
+    "place": "My plan",
+    "status": "development"
+  },
+  "autoRenew": {
+    "name": "Plan renews by itself",
+    "purpose": "A person may let their plan renew by itself. They hear at least 24 hours before, and never pay more than they agreed to. Test mode",
+    "category": "future",
+    "place": "My plan",
+    "status": "development"
+  },
+  "quizPolls": {
+    "name": "Quiz with a right answer",
+    "purpose": "A poll in a chat or on a post can have one right answer, shown after a person has answered",
+    "category": "future",
+    "place": "Chats and posts",
+    "status": "development"
+  },
+  "linksOpened": {
+    "name": "Links I opened",
+    "purpose": "The links a person opened in the last 30 days, kept only on their phone. They can clear them",
+    "category": "future",
+    "place": "Settings",
+    "status": "development"
+  },
+  "allChatFiles": {
+    "name": "All photos and files",
+    "purpose": "Photos, files and links from all chats in one place, with search, the biggest first and deleting many at once",
+    "category": "future",
+    "place": "Hush settings",
+    "status": "development"
+  },
+  "privateChatMode": {
+    "name": "Keep this chat private",
+    "purpose": "In one chat, LoopVib takes away saving, forwarding and the PDF, and RAJI stays out. Both people see it",
+    "category": "future",
+    "place": "A chat",
+    "status": "development"
+  },
+  "firstMsgKey": {
+    "name": "Key for first messages",
+    "purpose": "A stranger needs 4 digits before they can write for the first time. Friends never need them",
+    "category": "future",
+    "place": "Privacy",
+    "status": "development"
+  },
+  "listenTogether": {
+    "name": "Listen together",
+    "purpose": "People in a chat hear the same song from the LoopVib sounds at the same time",
+    "category": "future",
+    "place": "A chat",
+    "status": "development"
+  },
+  "postAlerts": {
+    "name": "Tell me when a person posts",
+    "purpose": "A person picks whose posts, videos, stories or lives they want to hear about, at once, once a day or once a week",
+    "category": "future",
+    "place": "A profile",
+    "status": "development"
+  },
+  "friendPhotos": {
+    "name": "Photos from friends",
+    "purpose": "Friends can add a photo to a post. The author decides about each one, and the friend is named",
+    "category": "future",
+    "place": "A post",
+    "status": "development"
+  },
+  "deletedPosts": {
+    "name": "Recently deleted posts",
+    "purpose": "A deleted post can be put back for some weeks. After that it is removed for good",
+    "category": "future",
+    "place": "Profile",
+    "status": "development"
+  },
+  "handsFreeVideos": {
+    "name": "Hands-free videos",
+    "purpose": "The next video plays by itself, and stops after the time the person picks",
+    "category": "future",
+    "place": "Videos",
+    "status": "development"
+  },
+  "storyFinder": {
+    "name": "Find who saw my story",
+    "purpose": "Search the people who saw a story, see who answered, and hide stories from a person",
+    "category": "future",
+    "place": "Stories",
+    "status": "development"
+  },
+  "newParts": {
+    "name": "New features page",
+    "purpose": "One page where each person switches the new parts on and off for themselves",
+    "category": "future",
+    "place": "Settings",
+    "status": "development"
+  },
   "trialVideo": {
     "name": "Trial videos",
     "purpose": "A video is shown first to people who do not follow its author. The author sees the numbers and decides whether to share it with everyone. Adults only",
@@ -25,6 +123,13 @@
     "purpose": "A short flight over a 3D place with the person's own words, in Story maker. Marked computer-made, with the map credit",
     "category": "future",
     "place": "Story maker",
+    "status": "development"
+  },
+  "cameraScript": {
+    "name": "Script on screen",
+    "purpose": "The person's own words roll over the camera while they record: speed, letter size and pause. Never in the video, never sent",
+    "category": "future",
+    "place": "Make camera, Video",
     "status": "development"
   },
   "homeWidget": {

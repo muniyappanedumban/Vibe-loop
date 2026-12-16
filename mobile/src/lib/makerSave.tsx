@@ -11,14 +11,16 @@ import { rupeeText } from './applyFee';
 import type { SheetRef } from '../components/DesignSheet';
 
 const K = 'app.lib.makerSave.'; export type SaveAs = 'png' | 'pdf' | 'post' | 'video';
-type In = { tool: MakerTool; pdfKind: string; file: () => string; px: { width: number; height: number }; sheet: React.RefObject<SheetRef | null>; navigation: any; show: (m: string, kind?: any) => void; onStatus: (s: MakerStatus) => void };
-export function useMakerSave({ tool, pdfKind, file, px, sheet, navigation, show, onStatus }: In) {
+type In = { tool: MakerTool; pdfKind: string; file: () => string; px: { width: number; height: number }; sheet: React.RefObject<SheetRef | null>; navigation: any; show: (m: string, kind?: any) => void; onStatus: (s: MakerStatus) => void;
+  /** the maker's own way to save (ad pictures: several sizes, the moving one); true when it has done it. It runs after the count, so a retry costs nothing. */ own?: (as: SaveAs) => Promise<boolean> };
+export function useMakerSave({ tool, pdfKind, file, px, sheet, navigation, show, onStatus, own }: In) {
   const [busy, setBusy] = useState<'' | SaveAs>(''); const [ask, setAsk] = useState<PriceAsk | null>(null); const [counted, setCounted] = useState(false); const idem = useRef(newIdem()); const want = useRef<SaveAs>('png');
   /** Another photo: the next save counts again. */
   const reset = () => { setCounted(false); idem.current = newIdem(); setAsk(null); };
   const save = async (as: SaveAs, payPaise?: number) => { if (busy) return; want.current = as; setBusy(as);
     try {
       if (!counted) { onStatus(await call<MakerStatus>('POST', '/maker/use', { tool, idem: idem.current, ...(payPaise ? { payPaise } : {}) })); setCounted(true); setAsk(null); }
+      if (own && await own(as)) return;
       const png = (await sheet.current!.png(px.width, px.height)).replace(/\s/g, '').replace(/^data:image\/png;base64,/, '');
       if (as === 'png') { if (await savePng(png, file())) show($t(K + 'saved', 'Picture saved')); return; }
       if (as === 'video') { const v = await call<{ mp4: string; seconds: number }>('POST', '/maker/photo/video', { png }, 100000); if (await saveFile(v.mp4, file(), 'mp4', 'video/mp4')) show($t(K + 'saved_video', 'Video saved: {n} seconds, no sound').replace('{n}', String(v.seconds))); return; }

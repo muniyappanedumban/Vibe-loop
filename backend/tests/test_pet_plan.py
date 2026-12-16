@@ -72,7 +72,7 @@ def test_family_helps_with_one_pet(client, riya, admin, pet, on, monkeypatch):
         with SessionLocal() as db: assert db.query(M.Notice).filter(M.Notice.user_id == me, M.Notice.body.like("%marked this done")).count() == 1
         monkeypatch.setitem(BASE["features"], "petFamily", False); assert client.get(P, headers=admin).status_code == 403 and client.post(f"{P}/care/{cid}/done", headers=admin).status_code == 403
         assert client.post(f"{P}/people/answer", headers=admin, json={"yes": False}).json() == {"ok": False}      # leaving works while it is off
-        monkeypatch.setitem(BASE["features"], "petFamily", True); ask(); assert client.delete(f"{P}/people/{him}", headers=riya).json()["people"] == []
+        monkeypatch.setitem(BASE["features"], "petFamily", True); ask(); left = client.delete(f"{P}/people/{him}", headers=riya).json(); assert left["people"] == []
         ask(); other = client.post("/addons/b12/pets", headers=riya, json={"name": "Momo", "species": "cat"}).json()["id"]; assert client.get(f"/pets/plan/{other}", headers=admin).status_code == 403      # one pet, not all
         client.delete(f"/addons/b12/pets/{other}", headers=riya); client.delete(f"/addons/b12/pets/{pet}", headers=riya)
         with SessionLocal() as db: assert not db.query(M.KV).filter(M.KV.ns == "petshare", M.KV.key.startswith(f"{me}:{pet}:")).count()
