@@ -7,13 +7,14 @@ from sqlalchemy.orm import Session
 from . import models as M, public_site as S
 from .db import get_db
 from .post_edit import edit_json
-from .public_discover import on
 
 E = S.E
 CSS = "<style>.player-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:10px 0}.player-bar select,.player-bar button{font:inherit;min-height:44px;padding:8px 12px;border:1px solid #69718C;border-radius:10px;background:#fff;color:#0E1838}</style>"
 
 
-def player_on(db: Session) -> bool: return on(db, "publicSite.player")
+def player_on(db: Session) -> bool:
+    from .public_discover import on      # public_discover comes in later than this file
+    return on(db, "publicSite.player")
 
 
 def captions(db: Session, p: M.Post) -> list:
