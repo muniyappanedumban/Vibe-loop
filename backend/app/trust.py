@@ -174,7 +174,9 @@ def strip_meta(data: bytes, mime: str) -> bytes:
 
 def _blob_path(name: str) -> str:
     if not re.fullmatch(r"[a-f0-9]{32}", name): raise HTTPException(404, "Not found")
-    return os.path.join(BLOB_DIR, name)
+    root = os.path.normpath(BLOB_DIR); path = os.path.normpath(os.path.join(root, name))
+    if not path.startswith(root + os.sep): raise HTTPException(404, "Not found")      # the name is checked above; the path never leaves the folder either
+    return path
 
 def _rm(name: str) -> None:
     """Deletes one stored picture. A missing FOLDER is an error (this process can't see the volume): never reported as deleted."""

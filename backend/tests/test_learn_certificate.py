@@ -33,7 +33,8 @@ def test_proof_check_number_and_taking_back(client, admin, riya):
     pdf = client.get(f"/learn-route/certificates/{lid}/pdf", headers=h); assert base64.b64decode(pdf.json()["pdf"]).startswith(b"%PDF")
     assert client.post(d, headers=admin, json={"decision": "back", **WHY}).status_code == 200 and client.get(f"/certificates/{no}").status_code == 404
     assert client.get("/learn-route/certificates", headers=h).json()["items"][0]["status"] == "back"
-    assert client.post(p, headers=h, json={"evidence": [mine]}).status_code == 200 and client.delete(p, headers=h).status_code == 200 and client.get("/learn-route/certificates", headers=h).json()["items"] == []
+    sent = client.post(p, headers=h, json={"evidence": [mine]}); gone = client.delete(p, headers=h)
+    assert sent.status_code == 200 and gone.status_code == 200 and client.get("/learn-route/certificates", headers=h).json()["items"] == []
 
 
 def test_the_proof_stays_private_and_nobody_decides_about_themselves(client, admin, riya):

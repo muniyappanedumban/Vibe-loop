@@ -34,7 +34,8 @@ def who(client, h, uid): return next((m for m in (client.get("/family", headers=
 
 
 def test_off(client, riya):
-    assert BASE["features"]["familyPeople"] is False and client.get("/family", headers=riya).status_code == 404 and client.delete("/family/u1", headers=riya).status_code == 200
+    shut = client.get("/family", headers=riya); gone = client.delete("/family/u1", headers=riya)
+    assert BASE["features"]["familyPeople"] is False and shut.status_code == 404 and gone.status_code == 200
 
 
 def test_a_yes_first_then_only_what_is_shared(client, riya, u1, on):
@@ -64,7 +65,8 @@ def test_staff_hold_and_limits_without_names(client, riya, u1, admin, on, monkey
     assert client.put("/admin/users/u1/family", headers=admin, json={"hold": True, "reason": "two people disagree"}).json()["hold"] and who(client, riya, "u1")["shows"] == {}
     assert client.put("/family/asks", headers=riya, json={"handle": on["u3"]}).status_code == 409; client.put("/admin/users/u1/family", headers=admin, json={"hold": False, "reason": "settled between them"}); assert who(client, riya, "u1")["shows"]
     assert client.put("/admin/family", headers=admin, json={"shares": [], "reason": "nothing for now"}).json()["shares"] == [] and who(client, riya, "u1")["shows"] == {}
-    assert client.delete("/admin/users/usr_riya/family?reason=not+a+member", headers=admin).status_code == 409 and client.delete("/admin/users/u1/family?reason=asked+by+phone", headers=admin).status_code == 200
+    no = client.delete("/admin/users/usr_riya/family?reason=not+a+member", headers=admin); yes = client.delete("/admin/users/u1/family?reason=asked+by+phone", headers=admin)
+    assert no.status_code == 409 and yes.status_code == 200
 
 
 def test_nobody_is_in_two_families_through_old_questions(client, riya, u1, on):
