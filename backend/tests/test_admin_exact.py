@@ -21,7 +21,7 @@ def test_by_id_for_whom_it_is(shop, monkeypatch):      # noqa: F811
         r = db.get(M.User, "usr_riya"); r.state = "KA"; sid = short_id.assign(db, r); handle = r.handle; db.commit()
     for q in (sid, sid.lower(), handle, handle.lstrip("@").upper(), "usr_riya"): assert [(i["kind"], i["id"]) for i in find(c, x.admin, q)] == [("account", "usr_riya")], q
     assert find(c, x.admin, "nobody_here_x") == []
-    h, uid = staff(c, "u5@demo.vibeloop.app", "support_agent")      # limited to another state: no account and no order from here
+    h, uid = staff(c, "u5@demo.vibeloop.app", "support")      # limited to another state: no account and no order from here
     with SessionLocal() as db: kv_put(db, "staff_scope", uid, {"zones": ["TN"]}); db.commit()
     assert find(c, h, sid) == [] and find(c, h, n) == []
     with SessionLocal() as db: assert db.query(M.Audit).filter_by(action="find.by_id").count() >= 9
