@@ -15851,5 +15851,6 @@
   "app.teacher.done": "People see “Checked by us” where you teach",
   "app.teacher.again": "Not approved. You can ask again.",
   "app.teacher.ask_sub": "For tutors. A person looks at your papers. It costs nothing.",
-  "app.teacher.ask": "Ask to be checked"
+  "app.teacher.ask": "Ask to be checked",
+  "app.lift.receipt": "Receipt"
 }
