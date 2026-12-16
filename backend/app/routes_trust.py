@@ -127,6 +127,10 @@ PURGE_DELETE = [("push_tokens", "user_id"), ("device_keys", "user_id"), ("edges"
 # "Deleted account"). Every other table with a foreign key to users is purged automatically — a new table is erased
 # by default unless it is added here with a reason. (R-ENT-10, vlq #126)
 PURGE_KEEP = {
+    "shop_stores": "shop: buyers' orders and bills point at it; shop_erase closes it and empties its address, words and contact",
+    "shop_orders": "shop: money record; shop_erase empties the address and the place", "shop_order_parts": "shop: money record of the sale; shop_erase empties the codes",
+    "shop_problems": "shop: complaint about a sale; shop_erase empties the buyer's words and photos",
+    "shop_plan_uses": "shop: money record", "shop_wallet_lines": "shop: money record", "shop_cases": "shop: record of a decision about a penalty",
     "trust_consents": "R123: pseudonymised by trust.erase (user_id/doc_id NULL; random subject_ref, check id, notice version, times) and kept until keep_until as proof of consent",
     "posts": "hidden + detached above (others' comments/reactions point at them)",
     "media_files": "files deleted from disk above; row kept as 'blocked' so links 404",
@@ -143,7 +147,9 @@ PURGE_KEEP = {
     "competition_entries": "competitions.erase takes the person out and overwrites the name; others' brackets point at it",
 }
 # Somebody else's row that only names the person: the name goes, the row stays. (table, column) -> the status it had because of them, and the one it goes back to.
-DETACH = {("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
+DETACH = {("shop_bookings", "user_id"): None, ("shop_prints", "user_id"): None, ("shop_proofs", "by_id"): None,      # the store's day and its counts stay without the person
+          ("shop_jobs", "sender_id"): None, ("shop_jobs", "buyer_id"): None, ("shop_jobs", "driver_id"): None,
+          ("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
           ("loop_session_items", "user_id"): None,      # the host's task, given to them: nobody does it now
           ("biz_api_keys", "created_by"): None,      # the key is the business's: the row stays without the maker's name, and opens nothing once the owner is gone (biz_api.api_key)
           ("install_events", "user_id"): None}      # R170: the install record stays, the person is taken off it
@@ -380,6 +386,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
                 "interests": raw('SELECT module, interest_id AS "interest", level, until, at FROM user_interests WHERE user_id = :u', u=u.id),
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
     other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
+    if other.get("shop_addresses"): from .shop_erase import copy as _shop_copy; other["shop_addresses"] = _shop_copy(db, u.id)      # encrypted in the row; opened only here
     emergency = __import__("app.emergency", fromlist=["export"]).export(db, u.id) if by == u.handle else None
     if emergency and not emergency.pop("readable"): incomplete.append("emergencyInfo")
     from . import export_kv

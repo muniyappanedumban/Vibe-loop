@@ -294,6 +294,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("typed @ID", lambda: _typed_handle(db, uid)))
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
+    steps.append(("shop", lambda: __import__("app.shop_erase", fromlist=["erase"]).erase(db, uid)))   # before the rows are unlinked: it finds them by the person
     steps.append(("chat orders", lambda: _biz_orders(db, uid)))
     steps.append(("live tickets", lambda: _live_tickets(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))

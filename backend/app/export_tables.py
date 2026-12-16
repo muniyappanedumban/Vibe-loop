@@ -4,6 +4,17 @@ is not plainly known to both."""
 
 # The row is the person's own: the columns they get. Every column is here or in DROP (a new one is left out, and the test fails until it is placed).
 OWN = {t: cols.split() for t, cols in {
+    # The shop. Saved addresses are encrypted in the row: shop_erase.copy adds them, opened, to the person's copy.
+    "shop_stores": "id name kind about logo banner state reason address pin town district state_code lat lng hours paused_until services order_ways site_url app_url quick_km self_delivery sent_at decided_at at",
+    "shop_staff": "store_id role at", "shop_holds": "stock_id qty until state", "shop_carts": "ways offer use_points call_on_arrival at",
+    "shop_cart_lines": "product_id variant_id qty price_seen at", "shop_addresses": "id label pin town district state_code lat lng at",
+    "shop_orders": "id number way total costs pay_way pay_state place call_on_arrival later_at url at", "shop_order_parts": "id order_id store_id state state_at service total bill_no at",
+    "shop_proofs": "part_id step media_url at gone_at", "shop_problems": "id part_id what text media want state answer at",
+    "shop_repeats": "id lines every days minute service next_at state at", "shop_plan_uses": "id store_id plan_id state from_at until_at at",
+    "shop_wallet_lines": "id side kind amount why ref at", "shop_cases": "id about reason penalty answer answer_by state decided_at at",
+    "shop_point_lines": "name points ends_at at", "shop_wishes": "product_id at", "shop_bookings": "id store_id product_id what from_at until_at people state state_at why note at",
+    "shop_prints": "id store_id job lines total paper binding cover note state state_at why at",
+    "shop_drivers": "state vehicle works allowed pin town state_code km store_id on_since reason sent_at decided_at at",
     "biz_api_keys": "id name scopes ips day_limit test created_at last_used_at ends_at",   # Business API keys the person made (never the key or its hash)
     "biz_api_messages": "id org_id template at",       # Business API: messages a business sent the person through its key
     "biz_api_consents": "org_id state source at",      # the person's yes or stop for each business
@@ -203,6 +214,13 @@ OWN = {t: cols.split() for t, cols in {
 
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
+    "shop_stores": "owner_id advertiser_id parent_id brand_id settings version", "shop_staff": "user_id", "shop_holds": "id key user_id", "shop_carts": "user_id address_id",
+    "shop_cart_lines": "id user_id", "shop_addresses": "user_id body", "shop_orders": "buyer_id key pay_order_id address repeat_id",
+    "shop_order_parts": "seller_id reach quote steps answer_by collect_code door_code code_tries",      # steps name the store's people
+    "shop_proofs": "id by_id", "shop_problems": "line_id buyer_id ticket_id", "shop_repeats": "user_id address_id", "shop_plan_uses": "owner_id key pay_order_id",
+    "shop_wallet_lines": "owner_id key by", "shop_cases": "about_id person_id proof decided_by steps", "shop_point_lines": "id user_id key", "shop_wishes": "user_id",
+    "shop_bookings": "user_id staff_id code data key", "shop_prints": "part_id user_id key files code ticket_hash ticket_until opened data gone_at",
+    "shop_drivers": "user_id lat lng helper_enc version",
     "biz_api_keys": "org_id prefix hash created_by",   # the business's id and the key's secret parts
     "biz_api_messages": "key_id user_id msg_id idem test",
     "biz_api_consents": "user_id", "biz_api_consent_log": "id user_id",
@@ -293,6 +311,8 @@ DROP = {t: cols.split() for t, cols in {
 
 # Two people in one row: for each side's column, what that side may have. A side that is missing gets nothing, not even that the row exists.
 TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
+    "shop_jobs": {"sender_id": "id order_ref work state from_name from_addr from_pin packets at over_at", "buyer_id": "id order_ref work state packets at over_at",
+                  "driver_id": "id work state packets cash_paise cash_taken pay_paise at over_at"},      # never the buyer's door to the driver, nor the driver to the buyer
     "loop_battles": {"a_user": "a_post a_loop status ends_at at", "b_user": "b_post b_loop status ends_at at"},
     "loop_posts": {"owner_id": "id module side type kind title about area price photo options status expires_at at",      # c2: also names who was chosen: two people now
                    "chosen_id": "id module side type kind title area status at"},      # the one chosen sees what they were chosen for, not the owner's other fields
