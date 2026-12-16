@@ -166,6 +166,10 @@ def test_the_key_of_a_closed_owner_opens_nothing_and_keeps_no_name(client, admin
     from app.biz_api import BizApiKey
     from app.routes_trust import _clear_sql
     uid = client.get("/me", headers=riya).json()["id"]
+    def leave(at):
+        with SessionLocal() as db: o = db.get(M.User, uid); o.settings = {**{a: b for a, b in (o.settings or {}).items() if a != "deleteAt"}, **({"deleteAt": at} if at else {})}; db.commit()
+    leave(M.now_ms() + 86_400_000); assert client.get("/business-api/templates", headers=api(k)).status_code == 403      # asked to delete the account: already stopped
+    leave(None); assert client.get("/business-api/templates", headers=api(k)).status_code == 200      # changed their mind
     with SessionLocal() as db:
         sql, p = _clear_sql("biz_api_keys", "created_by"); db.execute(text(sql), {"u": uid, **p})
         db.get(M.User, uid).suspended = True; db.commit()
