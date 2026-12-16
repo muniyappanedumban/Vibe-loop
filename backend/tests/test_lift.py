@@ -19,7 +19,7 @@ def lift(client, people, monkeypatch):      # noqa: F811
     """[0] drives a bike (one seat) and a car (three), [1] another bike, [2] and [3] want to go."""
     for p in (F.MASTER, *F.PARTS): monkeypatch.setitem(BASE["features"], p, True)
     m = types.SimpleNamespace(fee={"amount": 500, "gst": 76}, why=None); m.person_fee = lambda db, u, s, price, st, di: m.fee; m.driver_why = lambda db, uid, v: m.why; m.start_pay = lambda db, u, o: {"order": o.id}
-    monkeypatch.setattr(F, "money", lambda: m); monkeypatch.setattr(F, "where", lambda db, a, b: PLACE); papers = {"TN": True}; monkeypatch.setattr(F, "paper_ok", lambda db, s, st: s not in L.VEHICLES or papers.get(st) is True)
+    monkeypatch.setattr(F, "money", lambda: m); monkeypatch.setattr(F, "where", lambda db, a, b: PLACE); monkeypatch.setattr(F, "_parcels_ready", lambda db: True); papers = {"TN": True}; monkeypatch.setattr(F, "paper_ok", lambda db, s, st: s not in L.VEHICLES or papers.get(st) is True)
     with SessionLocal() as db:
         for t in (L.LiftStar, L.LiftTip, L.LiftFee, L.LiftAnswer, L.LiftOrder, L.LiftTrip, L.LiftVehicle): db.execute(delete(t))
         kv_put(db, "lift", "area", {"TN": {p: True for p in F.PARTS}}); kv_put(db, "lift", "prices", {"IN": {s: {"start": 1000, "least": 200, "most": 1000} for s in L.SERVICES}}); db.commit()
@@ -100,7 +100,7 @@ def test_only_the_same_way(lift):
     assert ok(x.c.post(f"/lift/trips/{t['id']}/cancel", headers=x.d, json={"why": "Vehicle broke down"}))["free"] == 3 and see(x, o)["state"] == "cancelled"
 
 def test_a_parcel_fits_the_vehicle(lift, monkeypatch):
-    x = lift; x.m.fee = {"amount": 0, "gst": 0}; monkeypatch.setattr(F, "PARCEL", [lambda db, u, p: p]); monkeypatch.setattr(F, "_parcels_ready", lambda db: True); box = {"size": "box", "kg": 8, "what": "Books"}; want(x, service="parcel", parcel=box, code=409)      # nobody can carry 8 kg
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; monkeypatch.setattr(F, "PARCEL", [lambda db, u, p: p]); box = {"size": "box", "kg": 8, "what": "Books"}; want(x, service="parcel", parcel=box, code=409)      # nobody can carry 8 kg
     with SessionLocal() as db: db.get(L.LiftVehicle, x.v["bike"]).parcel_kg = 10; db.commit()
     o = want(x, service="parcel", parcel=box); assert o["asked"] == 1 and ok(x.c.get("/lift/work", headers=x.d))["asked"][0]["parcel"] == box; yes(x, o); p = pick(x, o); assert p["code"] and p["endCode"]
     do(x, o, "here"); do(x, o, "riding", code=p["code"]); do(x, o, "done", 409); assert do(x, o, "done", code=p["endCode"])["state"] == "done"
