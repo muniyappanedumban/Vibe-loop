@@ -95,7 +95,7 @@ export function LiveCard({ sid, until, me, show }: { sid: string; until: number;
   </CCard>;
 }
 
-/** Over every page while this account shares: the visible sign, the sending, and Stop. */
+/** Over every page while this account shares, below the page's own top buttons (it covered the call buttons of a chat): the visible sign, the sending, and Stop. */
 export function LiveShareHost() {
   const on = useSwitch(), of = useSession(s => s.activeId), m = useMine(), top = useSafeAreaInsets().top; const [now, setNow] = useState(Date.now()), [err, setErr] = useState(false); const list = m.of === of ? running(m.d?.sharing ?? [], now) : []; const n = list.length;
   useEffect(() => { useMine.setState({ of: null, d: null, last: null }); if (on && of) load(); }, [on, of]);
@@ -110,7 +110,7 @@ export function LiveShareHost() {
   if (!n) return null;
   const stop = () => { setErr(false); call('POST', '/me/live-location/stop').then(load).catch(() => setErr(true)); };
   const left = minutesLeft(Math.max(...list.map(s => s.until)), now);
-  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: top + 4, alignItems: 'center' }}>
+  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: top + 62, alignItems: 'center' }}>
     <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, maxWidth: '94%', backgroundColor: '#5A55E0', borderRadius: 22, paddingLeft: 14, paddingRight: 6, paddingVertical: 4 }}>
       <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13, flexShrink: 1 }}>{err ? $t(K + 'not_stopped', "Couldn't stop it. Try again.") : $t(K + 'bar', 'Sharing your live location, {n} min left').replace('{n}', String(left))}</Text>
       <CBtn small title={$t(K + 'stop_short', 'Stop')} onPress={stop} /></View></View>;

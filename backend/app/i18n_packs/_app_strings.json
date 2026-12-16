@@ -16278,5 +16278,6 @@
   "app.chat.lastLine.contact": "Contact",
   "app.chat.lastLine.ping": "Nudge",
   "app.chat.lastLine.call": "Call",
-  "app.chat.lastLine.post": "Shared a post"
+  "app.chat.lastLine.post": "Shared a post",
+  "app.chat.LiveLocation.not_coded": "Your place goes through LoopVib's server: it isn't end-to-end encrypted like your words here."
 }
