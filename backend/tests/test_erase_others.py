@@ -9,7 +9,9 @@ def test_a_row_that_is_somebody_elses_is_never_deleted_with_the_person_it_names(
     """A column the database would only empty (SET NULL): in DETACH, the table is kept, or the whole row is about that person."""
     own = {("onetap_orders", "user_id")}      # their own order: it goes
     cols = {(t, c): Base.metadata.tables[t].c[c] for t, c in T._user_fk_columns() if t not in T.PURGE_KEEP}
-    assert {k for k, c in cols.items() if any(f.ondelete == "SET NULL" for f in c.foreign_keys)} - own == set(T.DETACH)
+    ours = {("shop_bookings", "user_id"), ("shop_prints", "user_id"), ("shop_proofs", "by_id")}      # the database has no rule for these: shop_erase.py empties what the person wrote, the store's count stays
+    assert ours <= set(T.DETACH) and all(cols[k].nullable for k in ours)
+    assert {k for k, c in cols.items() if any(f.ondelete == "SET NULL" for f in c.foreign_keys)} - own == set(T.DETACH) - ours
 
 
 def erase(uid):

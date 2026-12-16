@@ -89,8 +89,9 @@ def opened(pid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
 
 @router.get("/me/word-messages")
 def stopped_list(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .leaving import gone_for
     ids = [k.split(":", 1)[1] for k in db.scalars(select(M.KV.key).where(M.KV.ns == STOP, M.KV.key.like(f"{u.id}:%")).limit(500))]
-    return {"all": "*" in ids, "people": [{"id": x.id, "name": x.name, "handle": x.handle} for x in db.scalars(select(M.User).where(M.User.id.in_(ids)))]}
+    return {"all": "*" in ids, "people": [{"id": x.id, "name": x.name, "handle": x.handle} for x in db.scalars(select(M.User).where(M.User.id.in_(ids))) if not gone_for(u, x)]}
 
 class StopIn(BaseModel): from_: str | None = Field(None, alias="from", max_length=40); stop: bool
 @router.put("/me/word-messages")

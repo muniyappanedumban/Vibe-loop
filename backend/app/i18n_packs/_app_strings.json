@@ -14772,5 +14772,6 @@
   "app.shop.guide.first": "See these first",
   "app.shop.guide.all_seen": "You have seen what you need.",
   "app.shop.guide.more": "More guides",
-  "app.shop.guide.skip": "Tap to skip"
+  "app.shop.guide.skip": "Tap to skip",
+  "app.shop.case.more": "Photos only our team can see: {n}"
 }

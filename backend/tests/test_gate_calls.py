@@ -25,6 +25,28 @@ def asked(monkeypatch):
     def spy(db, who, action, target, *a, **k): out.append(target); return real(db, who, action, target, *a, **k)
     monkeypatch.setattr(MC, "gate", spy); return out
 
+def _the_shop(client, admin, monkeypatch):
+    """The shop's money desks and the company's account (16 Dec): fees, banner prices, money back to a wallet, money that went out."""
+    from app import legal_settings as LS, models as M, models_shop as S, shop_pay as SP
+    from app.cache import cache; from app.config_resolver import BASE
+    from app.models_shop_drivers import ShopJob
+    for k in ("shop", "shopWallet", "shopDrivers"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear(); monkeypatch.setattr(LS, "business_name", lambda db: "Gate Calls Pvt Ltd")
+    r = client.put("/admin/company/account", headers=admin, json={"holder": "Gate Calls Pvt Ltd", "bank": "Sample Bank", "number": "998877665544", "again": "998877665544", "ifsc": "ABCD0123456", "reason": "gate calls"}); assert r.status_code == 202, r.text      # always a second person
+    with SessionLocal() as db:
+        s = S.ShopStore(owner_id="usr_riya", name="Gate store", kind="grocery", state="open", state_code="TN"); db.add(s); db.flush(); o = S.ShopOrder(number="LV-gate", buyer_id="u4", key="gate", way="loopvib", total=100, pay_way="cash", pay_state="none"); db.add(o); db.flush()
+        p = S.ShopOrderPart(order_id=o.id, store_id=s.id, seller_id="usr_riya", state="delivered", service="quick", total=100, state_at=1); db.add(p); db.flush()
+        x = S.ShopSettlement(part_id=p.id, store_id=s.id, amount=100, state="ready", sums={}); j = ShopJob(order_ref=p.id, work="stores", store_id=s.id, driver_id="u3", state="delivered", pay_paise=500, over_at=1); db.add_all([x, j]); SP.take(db, "u3", "driver", "penalty", 500, 0, "penalty:gate", "gate calls", "usr_admin", "gate"); db.commit(); sid, gone = s.id, [(ShopJob, j.id), (S.ShopSettlement, x.id), (S.ShopOrderPart, p.id), (S.ShopOrder, o.id), (S.ShopStore, s.id)]
+        line = SP.wallet(db, "u3", "driver")[-1]["key"]
+    try:
+        for desk, rid, action, v in (("fees", "new", "add", {"kind": "checking", "amount": 5000}), ("banner-prices", "new", "add", {"unit": "day", "amount": 10000}), ("wallets", "driver:u3", "back", {"line": line, "amount": 100}), ("to-stores", sid, "sent", {"ref": "UTR-GATE"}), ("to-drivers", "u3", "sent", {"ref": "UTR-GATE"})):
+            r = client.post(f"/admin/shop/desks/{desk}/{rid}", headers=admin, json={"action": action, "reason": "gate calls", "values": v}); assert r.status_code in (200, 202), (desk, r.text)
+    finally:
+        with SessionLocal() as db:
+            for t, i in gone: db.delete(db.get(t, i)); db.flush()
+            for r in db.query(S.ShopFeeRule): r.until_at = 1
+            db.commit()
+
 def test_every_route_behind_it_works_when_no_second_person_is_needed(client, admin, riya, asked, monkeypatch):
     from app import sandbox
     from app import models_ads as A
@@ -159,6 +181,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
         mp.setitem(BASE["features"], "debitNotes", True); cache.clear(); mp.setattr(DN, "_sale", lambda db, ref: _NS(ref=ref)); mp.setattr(DN.gst, "on", lambda *a: True)
         assert client.post("/admin/finance/debit-notes", headers=admin, json={"ref": "gate-calls", "amount": 100, "reason": "gate calls", "idemKey": "gatecalls1"}).status_code == 202
     cache.clear()
+    _the_shop(client, admin, monkeypatch)
     assert TARGETS - set(asked) == set()
 
 

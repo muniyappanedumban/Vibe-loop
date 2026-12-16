@@ -180,8 +180,9 @@ def quote(sid: str, b: JobIn, u: M.User = Depends(current_user), db: Session = D
 
 
 def view(db: Session, r: S.ShopPrint, u: M.User, store: bool) -> dict:
+    from .leaving import gone_for
     s = db.get(S.ShopStore, r.store_id); c = db.get(M.User, r.user_id) if store and r.user_id else None
-    return {"id": r.id, "side": "store" if store else "mine", "store": {"id": s.id, "name": s.name, "address": s.address}, "with": (c.name or c.handle) if c else None, "job": r.job, "state": r.state, "why": r.why, "at": r.at, "stateAt": r.state_at, "lines": r.lines, "total": r.total,
+    return {"id": r.id, "side": "store" if store else "mine", "store": {"id": s.id, "name": s.name, "address": s.address}, "with": (c.name or c.handle) if c and not gone_for(u, c) else None, "job": r.job, "state": r.state, "why": r.why, "at": r.at, "stateAt": r.state_at, "lines": r.lines, "total": r.total,
             "paper": r.paper, "binding": r.binding, "cover": r.cover, "note": r.note, "files": [{k: f.get(k) for k in ("name", "pages", "copies", "colour", "sides")} for f in r.files or []], "filesGone": r.gone_at, "opened": r.opened,
             "code": decrypt(r.code) if not store and r.state == "printed" and r.code else None,
             "moves": [k for k, who in MOVES.get(r.state, {}).items() if who == ("store" if store else "customer")], "canOpen": store and r.state in ("accepted", "printed") and bool(r.files) and r.job in ("print", "photo") and not r.gone_at}
@@ -189,7 +190,6 @@ def view(db: Session, r: S.ShopPrint, u: M.User, store: bool) -> dict:
 
 @router.post("/shop/stores/{sid}/prints")
 def order(sid: str, b: OrderIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
-    from .adult import is_known_adult
     from .kvutil import kv_lock
     from .routes_meetings import check_words
     from .routes_trust import assert_not_restricted

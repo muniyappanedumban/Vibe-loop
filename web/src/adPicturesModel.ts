@@ -5,11 +5,12 @@ import type { Op } from './adpic/designKinds';
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 /** The drawing steps as one SVG text. second: the sheet's second picture (the mark). photo is a data: address, so the saved picture holds it and nothing is fetched while drawing. */
 export function svgOf(ops: Op[], w: number, h: number, photo?: string | null, px?: { width: number; height: number }, second?: string | null): string {
-  const body = ops.map(o => {
+  const body = ops.map((o, i) => {
     if (o.t === 'rect') return `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}"${o.r ? ` rx="${o.r}"` : ''} fill="${esc(o.fill)}"${o.opacity != null ? ` opacity="${o.opacity}"` : ''}/>`;
     if (o.t === 'text') return `<text x="${o.x}" y="${o.y}" font-size="${o.size}" font-weight="${o.weight ?? '400'}" fill="${esc(o.fill)}" text-anchor="${o.anchor ?? 'start'}">${esc(o.text)}</text>`;
     if (o.t === 'circle') return `<circle cx="${o.x}" cy="${o.y}" r="${o.r}" fill="${esc(o.fill)}"${(o as { opacity?: number }).opacity != null ? ` opacity="${(o as { opacity?: number }).opacity}"` : ''}/>`;
     if (o.t === 'path') return `<path d="${esc(o.d)}" fill="${esc(o.fill ?? 'none')}"${o.stroke ? ` stroke="${esc(o.stroke)}"` : ' fill-rule="evenodd"'}${o.sw ? ` stroke-width="${o.sw}"` : ''} stroke-linejoin="round" stroke-linecap="round"${o.opacity != null ? ` opacity="${o.opacity}"` : ''}/>`;
+    if (o.t === 'photoText') return photo ? `<defs><clipPath id="pt${i}"><text x="${o.x}" y="${o.y}" font-size="${o.size}" font-weight="900" text-anchor="middle">${esc(o.text)}</text></clipPath></defs><image x="${o.px}" y="${o.py}" width="${o.w}" height="${o.h}" href="${esc(photo)}" preserveAspectRatio="xMidYMid slice" clip-path="url(#pt${i})"/>` : '';
     const src = o.n ? second : photo;
     return src ? `<image x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" href="${esc(src)}" preserveAspectRatio="${(o as { meet?: boolean }).meet ? 'xMidYMid meet' : o.top ? 'xMidYMin slice' : 'xMidYMid slice'}"/>` : '';
   }).join('');

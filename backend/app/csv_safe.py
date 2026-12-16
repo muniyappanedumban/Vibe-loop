@@ -8,6 +8,10 @@ def _num(v: str) -> bool:
 
 def cell(v): return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") and not _num(v) else v
 def row(r) -> list: return [cell(v) for v in r]
+def sheet(rows) -> str:
+    """The whole file, every cell made safe."""
+    import csv, io
+    f = io.StringIO(); csv.writer(f).writerows(row(r) for r in rows); return f.getvalue()
 
 
 def as_asked(resp, fmt: str):

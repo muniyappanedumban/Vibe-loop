@@ -67,7 +67,7 @@ def part_answer(db: Session, u: M.User, q: str) -> dict | None:
 DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 PART_OF_DAY = {"morning": "08:00", "afternoon": "14:00", "evening": "19:00", "night": "21:00"}
 MONEY = re.compile(r"\b(?:pay|send|transfer|refund|withdraw|buy|order|book|recharge)\b.{0,30}(?:₹|\brs\b|\brupees\b|\bmoney\b|\bupi\b)|\b(?:pay|transfer|refund|withdraw)\b", re.I)
-EVENT = re.compile(r"^(?:when(?:ever)?|if)\s+(?:some ?(?:one|body)|any ?(?:one|body)|a (?:person|customer|follower)|people|i get|there is|a new)?\s*(?:a |an |any )?(?:new )?(comment|message|text|write|dm|lead|enquir|inquir|fill)\w*\b(.*?)(?:,|\bthen\b)\s*(.+)$", re.I)
+EVENT = re.compile(r"^(?:when(?:ever)?|if) (?:some ?(?:one|body)|any ?(?:one|body)|a (?:person|customer|follower)|people|i get|there is|a new)? ?(?:a |an |any )?(?:new )?(comment|message|text|write|dm|lead|enquir|inquir|fill)\w*\b(.*?)(?:,|\bthen\b) ?(.+)$", re.I)
 WORDS = re.compile(r"[\"“”'‘’]([^\"“”'‘’]{1,40})[\"“”'‘’]|\b(?:with|about|saying|says|containing|the word)\s+([^,]{2,40})", re.I)
 AWAY = re.compile(r"\b(?:while|when|if) i(?:'m| am) (?:away|busy|asleep|sleeping|out)\b|\bat night\b", re.I)
 SAY = re.compile(r"^(?:reply|answer|say|tell (?:them|him|her)|write back)\b(?: to (?:them|him|her|it))?(?: with| saying| that)?\s*[:,]?\s*(.*)$", re.I | re.S)
@@ -92,7 +92,7 @@ def read_task(text: str) -> dict:
     if MONEY.search(t): return {"ok": False, "say": "I never pay, send money or buy anything by myself. I can remind you, so you do it yourself."}
     if m := EVENT.match(t):
         kind = {"c": "comment", "l": "lead", "e": "lead", "i": "lead", "f": "lead"}.get(m[1][0].lower(), "dm"); about, do = m[2], m[3].strip()
-        kws = [(a or b).strip(" .?!").lower() for a, b in WORDS.findall(about)]; kws = [k for x in kws for k in re.split(r"\s+(?:or|and)\s+|/", x) if k][:20]; away = bool(AWAY.search(about))
+        kws = [(a or b).strip(" .?!").lower() for a, b in WORDS.findall(about)]; kws = [k for x in kws for k in re.split(r" (?:or|and) |/", x) if k][:20]; away = bool(AWAY.search(about))
         rule = {"kind": kind, "mode": "approve", "when": "keywords" if kws and kind != "lead" else "away" if away else "always", "keywords": kws if kind != "lead" else [], "text": "", "on": True, "then": "notify"}
         what = {"comment": "Someone comments on my post", "dm": "Someone writes to me", "lead": "A new lead comes in"}[kind] + (f" with “{'” or “'.join(kws)}”" if rule["keywords"] else " while I am away" if away and kind != "lead" else "")
         if r := REMIND.search(do):

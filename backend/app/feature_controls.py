@@ -34,6 +34,7 @@ NOBODY = {"adsSetAside",      # a money rule of the business account, asked when
           "adworks.qrConnect", "experimentLog", "sectionAge", "signupId", "teenSignup", "adworks.ctaByGoal", "adsPrepayFull", "invoicePdf", "proformaInvoice", "payNotDone", "payMail", "planPause", "debitNotes", "creditsLow", "invoiceRegister", "invoiceNotice", "taxRules",   # vibeloop8 at the fold: R193 middlewares ask before a person is known
                # tab vibeloop4: QR scans and the staff experiment log ask with no person
           
+    "commentLinkAds",      # which ad goals are offered at all: asked while the price list is read, no person in it
     "flameExpiryPush", "codeLogin", "smsCodeLogin", "emailCodeLogin", "passwordLogin", "publishRules", "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",
     "installTrack", "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
     "sealsHush", "short_id", "trust", "adCallButton", "businessBuzz", "feedStats", "jobApplicationsExpire", "mediaSizes", "meetingPages", "phoneAccounts",
