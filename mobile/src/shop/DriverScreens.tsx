@@ -20,7 +20,7 @@ import { openMapApp } from '../lib/openMapApp';
 import { APP_KIND, APP_STEP, NEXT, PAPER, STATE, WHY, WORKS, cashLeft, clock, far, helpText, homeNow, hours, missingLine, nextOffer, offerLine, rupees, running, wishLines, type AppJob, type At, type Day, type Job, type Me, type More, type Paper, goalPart, hourWord, spoken } from './driver';
 import { PaperTiles, type Paper as Tile, type PaperSend } from './PaperTiles';
 import { RingSetup } from './Ring';
-import { guidesFirst } from './storeKit';
+import { Pic, guidesFirst, photosUp } from './storeKit';
 import { sharing, useLiftWork, wakeLift } from '../lift/driveNow';
 import { here, loadJobs, useDrive, wake } from './driveNow';
 
@@ -29,6 +29,7 @@ export const useDriverOn = () => useConfig(x => (x.cfg.features as any).shop ===
 /** One driver account for all work: joining and the day are also there where only lifts are on. */
 const useLiftOn = () => useConfig(x => (x.cfg.features as any).lift === true);
 const WHEEL = (v: Me['vehicle']) => (v === 'four' ? $t(K + 'four', 'Car or van') : v === 'three' ? $t(K + 'three', 'Three-wheeler') : $t(K + 'two', 'Two-wheeler'));
+const usePhotoOn = () => useConfig(x => (x.cfg.features as any).orderProof === true);
 const useMapOn = () => useConfig(x => (x.cfg.features as any).shopLiveMap === true);
 const useAids = () => useConfig(x => (x.cfg.features as any).driverAids === true);
 const ALOUD = 'vibeloop.drive.aloud';
@@ -155,10 +156,12 @@ function AppCard({ a, busy, step }: { a: AppJob; busy: boolean; step: (a: AppJob
 export function DriverJob({ navigation, route }: any) {
   const id: string = route?.params?.id ?? ''; const d = useDrive(), account = useSession(s => s.activeId), jobs = d.of === account ? d.jobs : null; const { toast, show } = useToast(); const [busy, setBusy] = useState(false), [code, setCode] = useState(''), [cash, setCash] = useState(false), [late, setLate] = useState(false), [why, setWhy] = useState('traffic'), [done, setDone] = useState<Job | null>(null), [now, setNow] = useState(Date.now());
   useEffect(() => { loadJobs().catch(() => {}); const t = setInterval(() => setNow(Date.now()), 1000), l = setInterval(() => { if (AppState.currentState === 'active') loadJobs().catch(() => {}); }, 15_000); return () => { clearInterval(t); clearInterval(l); }; }, [id]);
+  const photoOn = usePhotoOn(), [shot, setShot] = useState<{ at: string; url: string } | null>(null);
   const j = jobs?.running.find(x => x.id === id) ?? null; const title = j ? $t(K + 'state_' + j.state, STATE[j.state]) : $t(K + 'job', 'Job');
   if (done || (jobs && !j)) return <Screen><Header title={done ? $t(K + 'state_' + done.state, STATE[done.state]) : $t(K + 'job_over', 'This job is over')} /><Card><Text style={T.body}>{done?.cashPaise && done.work === 'parcels' && done.state !== 'cancelled' ? $t(K + 'hand_over_us', 'You took {a}. It is on your list of cash to hand over.').replace('{a}', rupeeText(done.cashPaise)) : done?.cashPaise && done.state === 'delivered' ? $t(K + 'hand_over', 'You took {a}. Hand it over to the store.').replace('{a}', rupeeText(done.cashPaise)) : $t(K + 'place_gone', 'Your place is no longer shared for it.')}</Text></Card><Btn style={{ marginTop: S.md }} title={$t(K + 'next_job', 'Next job')} onPress={() => navigation.navigate('DriverWork')} /></Screen>;
   if (!j) return <Screen><Header title={title} /><LoadState loading onRetry={() => loadJobs().catch(() => {})} /></Screen>;
   const act = async (path: string, body: object) => { if (busy) return; setBusy(true); try { const v = await call<Job>('POST', `/shop-jobs/${encodeURIComponent(id)}/${path}`, body); if (v?.state && !running(v)) setDone({ ...j, ...v }); setCode(''); await loadJobs().catch(() => {}); return true; } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
+  const pic = async () => { if (busy) return; setBusy(true); try { const [url] = await photosUp('camera', 1); if (url) { await call('POST', `/shop-jobs/${encodeURIComponent(id)}/photo`, { photo: url }); setShot({ at: j.state, url }); } } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
   const step = NEXT[j.state]!, door = j.state === 'at_door', payNow = !!j.cashPaise && step.to === (j.cashAt ?? 'delivered'), atCounter = !!j.to?.counter, neighbourOk = j.home?.neighbour === 'yes' || atCounter, to = j.state === 'taken' || j.state === 'going_back' ? j.fromAt : j.toAt, h = homeNow(j.home, j.cashPaise, now, jobs?.rings ?? 2), w = wishLines(j.to?.wishes);
   const go = () => { if (door && !neighbourOk && !/^\d{4}$/.test(code)) return show($t(K + 'code_need', "Type the buyer's 4 digits."), 'err'); if (payNow && !cash) return show($t(K + 'cash_need', 'Take the cash first.'), 'err'); act('step', { to: step.to, ...(door && !neighbourOk ? { code } : {}), ...(payNow ? { cashPaise: j.cashPaise } : {}) }); };
   return <Screen><Header title={title} sub={j.dueAt ? $t(K + 'by', 'by {t}').replace('{t}', time(j.dueAt)) : undefined} />
@@ -170,6 +173,8 @@ export function DriverJob({ navigation, route }: any) {
     {door || payNow ? <Card style={gap}>{!door ? null : atCounter ? <Text style={T.body}>{$t(K + 'at_counter', 'Hand it over at the counter and give the receipt to the sender. No code needed.')}</Text> : neighbourOk ? <Text style={T.body}>{$t(K + 'neighbour_yes', 'The buyer said yes: a neighbour may take it. No code needed.')}</Text>
       : <Field label={$t(K + 'code', "The buyer's delivery code")} value={code} onChangeText={v => setCode(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" maxLength={4} />}
       {payNow ? <Row icon="cash" title={$t(K + 'took', 'I took {a}').replace('{a}', rupeeText(j.cashPaise))} right={<Toggle value={cash} onChange={setCash} label={$t(K + 'took_label', 'Cash taken')} />} /> : null}</Card> : null}
+    {photoOn && ['stores', 'food'].includes(j.work) && ['taken', 'picked', 'at_door'].includes(j.state) ? <Card style={gap}><Text style={T.body}>{door ? $t(K + 'photo_door', 'A photo at the door helps if somebody asks later.') : $t(K + 'photo_pick', 'A photo of the closed packet helps if something is missing later.')}</Text>
+      <View style={[wrap, { marginTop: S.sm, alignItems: 'center' }]}>{shot?.at === j.state ? <Pic uri={shot.url} size={72} label={$t(K + 'photo_mine', 'Your photo')} /> : null}<Btn small kind="ghost" icon="camera" title={shot?.at === j.state ? $t(K + 'photo_more', 'Take another one') : $t(K + 'photo_take', 'Take a photo')} disabled={busy} onPress={pic} /></View></Card> : null}
     <Btn title={busy ? $t(K + 'wait', 'One moment…') : $t(K + 'step_' + step.to, step.name)} disabled={busy} onPress={go} />
     {door && !atCounter ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'nobody', 'Nobody at home?')}</Text>
       <Text style={[T.small, { marginVertical: 4 }]}>{h.wait == null ? $t(K + 'nobody_note', 'Ring in the app first. The buyer gets a notice each time.') : h.wait > 0 ? $t(K + 'wait_left', 'Rang {n} times. Wait {t} more.').replace('{n}', String(h.rings)).replace('{t}', clock(h.wait)) : $t(K + 'wait_over', 'Rang {n} times. You waited long enough.').replace('{n}', String(h.rings))}</Text>

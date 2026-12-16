@@ -15821,5 +15821,10 @@
   "app.lift.d.m_helmets": "two helmets",
   "app.lift.drive": "Drive with LoopVib",
   "app.lift.drive_sub": "Take people and parcels on your way",
-  "app.lift.d.you_here": "You are there"
+  "app.lift.d.you_here": "You are there",
+  "app.shop.Driver.photo_door": "A photo at the door helps if somebody asks later.",
+  "app.shop.Driver.photo_pick": "A photo of the closed packet helps if something is missing later.",
+  "app.shop.Driver.photo_mine": "Your photo",
+  "app.shop.Driver.photo_more": "Take another one",
+  "app.shop.Driver.photo_take": "Take a photo"
 }
