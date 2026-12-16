@@ -1288,6 +1288,18 @@
     "name": "Football match game",
     "line": "People can play the football match game in chats (chat games must also be on)."
   },
+  "game_roadrace": {
+    "name": "Highway Dash game",
+    "line": "A small driving game for one person, with our own drawings. No money and no prizes."
+  },
+  "game_railyard": {
+    "name": "Signal Express game",
+    "line": "A small railway game for one person: set the points, bring each train to its platform. No money and no prizes."
+  },
+  "game_akhada": {
+    "name": "Akhada Bout game",
+    "line": "A small wrestling game for one person, without any harm shown. Admin can keep it for 18 and over."
+  },
   "game_mokshapatam": {
     "name": "Snakes and ladders",
     "line": "Old name of the Snakes and Ladders switch; if on, people can play that game in chats."

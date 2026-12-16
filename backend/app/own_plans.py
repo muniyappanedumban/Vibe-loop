@@ -21,6 +21,7 @@ from .kvutil import kv_lock
 from .leaving import gone_for
 from .ratelimit import write_limit
 from .routes_addons import conv_for, need as addon, who
+from .routes_meetings import check_words
 from .security import audit, current_user
 
 router = APIRouter(tags=["own apps"]); DISH, EVENT, TRIP = "ownFoodVideo", "ownEventPlan", "ownTrip"; PLAN, MINE = "ownplan", "ownplanme"; FOODS = 8
@@ -43,7 +44,7 @@ def _seen(db: Session, u: M.User, p: M.Post) -> dict | None:
     """The dish as it may be shown to this person now: the app is on here, and the address is still its own."""
     d = (p.canvas or {}).get("dish")
     if not isinstance(d, dict) or not on(db, u, DISH): return None
-    try: v = DishIn(**{k: d.get(k) for k in ("app", "title", "price", "url")}); a = OA.row_of(db, v.app)
+    try: v = DishIn(**{k: d.get(k) for k in ("app", "title", "price", "url")}); check_words(v.title); a = OA.row_of(db, v.app)
     except (HTTPException, ValueError, TypeError): return None      # canvas is the post's own JSON: nothing in it is believed
     if not OA.ours(a, v.url) or not OA.F._shown_here(a, u) or not OA.may(db, v.app, "opens", u): return None
     return {**v.model_dump(), "appName": a["name"]}
@@ -62,6 +63,7 @@ def _my_post(db: Session, pid: str, u: M.User) -> M.Post:
 def set_dish(pid: str, b: DishIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     need(db, u, DISH); p = _my_post(db, pid, u); a = OA.row_of(db, b.app)
     if not OA.ours(a, b.url): raise HTTPException(400, f"Paste the dish's link from {a['name']}")
+    check_words(b.title)      # a public post: no abuse, links or phone numbers in the name of a dish
     p.canvas = {**(p.canvas or {}), "dish": {**b.model_dump(), "title": b.title.strip()}}; audit(db, u.handle, "post.dish", f"{pid} {b.app}"); db.commit(); return {"dish": _seen(db, u, p)}
 
 @router.delete("/posts/{pid}/dish")

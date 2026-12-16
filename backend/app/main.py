@@ -1631,6 +1631,7 @@ from . import routes_learn_route; app.include_router(routes_learn_route.router) 
 from . import routes_ad_qr; app.include_router(routes_ad_qr.router)  # Brand QR Connect (adworks.qrConnect, OFF)
 from . import routes_experiment_log; app.include_router(routes_experiment_log.router)  # L1644 experiment log (experimentLog, OFF)
 from . import chat_games; app.include_router(chat_games.router)  # R44 item 8 / R51 games in chats (features.chatGames OFF)
+from . import arcade as _arcade; app.include_router(_arcade.router)  # Highway Dash, Signal Express, Akhada Bout (OFF): minutes a day and age.
 from . import games_tuning as _gtune; app.include_router(_gtune.router)  # R79 admin-only difficulty tuning (never sent to the app)
 from . import game_history; app.include_router(game_history.router)  # R78 match history (features.gameHistory OFF)
 from . import game_play; app.include_router(game_play.router)  # R77 real-time ticks, host snapshot, matchmaking (on game_sessions)

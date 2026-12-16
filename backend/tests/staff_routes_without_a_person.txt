@@ -129,6 +129,7 @@
 /admin/features/rollouts/{key}/withdraw
 /admin/features/switch/{key}
 /admin/features/user-toggle/{key}
+/admin/games/arcade
 /admin/games/tuning/{gid}
 /admin/games/tuning/{gid}/reset
 /admin/gifs/{gid}/review
