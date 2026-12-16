@@ -64,6 +64,7 @@ RULES = [
     ({"GET"}, R(r"^/business/creatives$"), "creatives.read"),                          # the library: every campaign's creatives in one list
     ({"GET"}, R(r"^/business/campaigns/[^/]+/(billing-events|bill-preview)$"), "billing.read"),   # audit 12 Dec: money pages, not for every campaign reader
     ({"GET"}, R(r"^/business/festivals$"), "campaigns.read"),      # festival planner (ad_tools)
+    ({"GET"}, R(r"^/business/week$"), "campaigns.read"),      # posts, ads, messages and banners of one week (biz_week)
     ({"GET"}, R(r"^/business/ads/options$"), "campaigns.read"),      # small-shop ads (shop_ads)
     ({"POST"}, R(r"^/business/ads/easy$"), "campaigns.write"),
     ({"GET"}, R(r"^/business/(campaigns(/.*)?|audiences)$"), "campaigns.read"),         # a saved audience is only targeting choices, no people

@@ -107,7 +107,7 @@ function BizAskPay({ cid, onClose }: { cid: string; onClose: () => void }) {
 }
 /** Above the typing box of a 1:1 chat. A customer: the shop, a booking, messages to its customers. A business: its labels, and saved replies after "/". */
 export function BizBar({ convId, group, draft, setDraft, navigation }: { convId: string; group?: boolean; draft: string; setDraft: (t: string) => void; navigation: any }) {
-  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay')].some(Boolean) && !group; const [ask, setAsk] = useState(false);
+  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay')].some(Boolean) && !group; const [ask, setAsk] = useState(false); const plans = useOn('bizMessagePlan');
   const [d, setD] = useState<InChat | null>(null); const [pick, setPick] = useState(false); const [err, setErr] = useState('');
   const load = useCallback(() => call<InChat>('GET', `/conv/${convId}/business`).then(setD).catch(() => setD(null)), [convId]);
   useEffect(() => { if (on) load(); else setD(null); return navigation?.addListener?.('focus', () => { if (on) load(); }); }, [on, load, navigation]);
@@ -121,6 +121,7 @@ export function BizBar({ convId, group, draft, setDraft, navigation }: { convId:
       {shop?.catalogue ? <CChip label={$t('app.chat.BizBar.shop', 'Shop')} onPress={() => navigation.navigate('BizShop', { id: shop.id })} /> : null}
       {shop?.booking ? <CChip label={$t('app.chat.BizBook.title', 'Book a time')} onPress={() => navigation.navigate('BizBook', { id: shop.id, text: shop.bookingText })} /> : null}
       {shop?.broadcasts ? <CChip active={shop.optedIn} label={shop.optedIn ? $t('app.chat.BizBar.news_on', 'Their news: on') : $t('app.chat.BizBar.news_off', 'Get their news')} onPress={() => put(`/businesses/${shop.id}/broadcasts`, { on: !shop.optedIn })} /> : null}
+      {plans && shop?.broadcasts && shop.optedIn ? <CChip label={$t('app.chat.BizBar.quiet', 'Quiet for a month')} onPress={() => navigation.navigate('BusinessMessages')} /> : null}
       {tags.map(l => <CChip key={l.id} active label={l.name} onPress={() => setPick(v => !v)} />)}
       {mine?.labels.length ? <CChip label={$t('app.chat.BizBar.label', 'Label')} onPress={() => setPick(v => !v)} /> : null}
       {mine?.pay ? <CChip label={$t('app.chat.BizBar.ask_pay', 'Ask for payment')} active={ask} onPress={() => setAsk(v => !v)} /> : null}

@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
 from .db import get_db
+from .kvutil import kv_ms
 from .ratelimit import write_limit
 from .feature_registry import META
 from .security import audit, current_user
@@ -212,7 +213,9 @@ def cast(lid: str, b: CastIn, u: M.User = Depends(current_user), db: Session = D
     if len(recent) >= most: raise HTTPException(429, f"Up to {most} broadcasts a day")
     lst = next((x for x in ((db.get(M.KV, ("bizlists", u.id)) or M.KV(value=[])).value or []) if x["id"] == lid), None)
     if not lst: raise HTTPException(404, "List not found")
-    yes = opted(db, u.id); sent = []
+    from .biz_plan import MUTE
+    quiet = {k.partition(":")[0] for k in db.scalars(select(M.KV.key).where(M.KV.ns == MUTE, M.KV.key.in_([f"{i}:{u.id}" for i in lst["members"]]), kv_ms("until") > now))}      # "mute for a month" (bizMessagePlan)
+    yes = opted(db, u.id) - quiet; sent = []
     log.value = [*recent, now]; db.commit()      # counted before sending: a second tap waits and is refused
     for uid in [i for i in lst["members"] if i in yes]:
         t = db.get(M.User, uid)

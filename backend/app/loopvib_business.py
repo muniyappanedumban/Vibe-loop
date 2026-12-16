@@ -33,6 +33,8 @@ PARTS = {
     "numbers": ("Numbers", "Profile visits and button taps, as counts", "bizNumbers", "BusinessNumbers"),
     "visits": ("Shop visits", "A code at the counter shows which ad brought people in, as counts", "bizQrVisits", "ShopVisits"),      # biz_visits.py
     "winback": ("Come back offer", "An offer for old customers who agreed to hear from you", "bizWinBack", "WinBack"),      # biz_winback.py
+    "week": ("My week", "Posts, ads, messages and banners of one week, and who must still say yes", "bizWeek", "BusinessWeek"),      # biz_week.py
+    "plans": ("Message plan", "One message for customers who agreed, at a time, after a second person's yes", "bizMessagePlan", "MessagePlans"),      # biz_plan.py
     "stamps": ("Stamp card", "A card your regular customers fill, for a reward you choose", "bizStampCard", "BusinessStampCard"),      # row 15 (biz_stamps.py)
 }
 UNDER = ("businessPage", "glowBusiness", "hushBusiness", "bizCatalog", "bizInbox", "bizBroadcast", "bizPay", "bizWebhooks", "bizBooking", "businessPlans", "businessAppeals", "rajiBusiness")

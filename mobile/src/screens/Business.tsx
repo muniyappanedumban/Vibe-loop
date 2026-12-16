@@ -1,5 +1,6 @@
 import { WordResults } from './CommentLinks';
 import { useSwitch, t as $t, useConfig } from '../lib/config';
+import type { Check } from '../lib/businessPlans';
 import { OutreachLeads } from '../ads/outreachLeads';
 import { FormGroups, LeadChatBtn } from '../ads/leadChat';
 import { useStyles } from '../theme/useStyles';
@@ -287,6 +288,16 @@ function FixPart({ p, onSent, onFail }: { p: Part; onSent: () => void; onFail: (
     {err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     <Btn small title={busy ? '…' : $t("app.screens.Business.send_again", "Send again")} disabled={busy || !title.trim()} onPress={send} style={{ marginTop: S.sm }} /></Card>;
 }
+/** The writer's own check before sending (features.adPreCheck, OFF): advice, it stops nobody. */
+function AdCheck({ id }: { id: string }) {
+  const on = useSwitch('adPreCheck'); const [d, setD] = useState<Check | null>(null), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null); if (!on) return null;
+  const go = async () => { if (busy) return; setBusy(true); setErr(null); try { setD(await call<Check>('GET', `/business/campaigns/${id}/check`)); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
+  const name = { words: $t("app.screens.Business.check_words", "Words"), picture: $t("app.screens.Business.check_picture", "Picture"), link: $t("app.screens.Business.check_link", "Link") };
+  return <Card style={{ marginTop: S.md }}><Text style={T.h3} accessibilityRole="header">{$t("app.screens.Business.check_title", "Check before you send")}</Text>
+    {d ? d.items.map(i => <Row key={i.key} icon={i.level === 'ok' ? 'check' : 'flag'} title={`${name[i.key]}: ${i.level === 'ok' ? $t("app.screens.Business.check_ok", "fine") : i.level === 'look' ? $t("app.screens.Business.check_look", "look again") : $t("app.screens.Business.check_stop", "will get a no")}`} sub={i.say.join('\n') || undefined} />) : null}
+    {d ? <Text style={T.small}>{$t("app.screens.Business.check_note", "This is advice. Our team still looks at every ad.")}</Text> : null}{err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    <Btn small kind="ghost" title={busy ? '…' : d ? $t("app.screens.Business.check_again", "Check again") : $t("app.screens.Business.check_go", "Check my ad")} disabled={busy} onPress={go} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /></Card>;
+}
 /** How the ad looks to people: Sponsored label + business/brand name + the creative (Vibe Reach §04 preview). */
 function AdPreview({ c, parts = [] }: { c: any; parts?: Part[] }) {
   // An easy ad keeps its words and picture in its own part, so that part is what people see.
@@ -326,7 +337,7 @@ export function BusinessCampaign({ route }: any) {
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
         {c.objective === 'word_link' && id ? <WordResults id={id} /> : null}
-        <AdPreview c={c} parts={parts.d?.creatives} />
+        <AdPreview c={c} parts={parts.d?.creatives} />{toSend ? <AdCheck id={id} /> : null}
         <AdQrCard campaignId={id} status={c.status} parts={parts.d?.creatives ?? []} />
         {['cancelled', 'completed'].includes(c.status) ? null : (parts.d?.creatives ?? []).filter(p => p.status === 'rejected' || (p.status === 'draft' && (!toSend || refused))).map(p => <FixPart key={p.id} p={p} onFail={parts.reload} onSent={() => { show($t("app.screens.Business.sent_again", "Sent again for review")); parts.reload(); }} />)}
         <Card style={{ marginTop: S.md }}>

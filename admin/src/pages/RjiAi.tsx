@@ -11,7 +11,7 @@ import PaidAiCard from './PaidAiCard';
 import RajiLabelCard from './RajiLabelCard';
 import LiftAsk from './LiftAsk';
 import RajiBusinessCard from './RajiBusinessCard';
-import { FamilyShieldCard, ShopVisitsCard, WinBackCard } from './ShieldWinBackCards';
+import { FamilyShieldCard, MessagePlansCard, ShopVisitsCard, WinBackCard } from './ShieldWinBackCards';
 import PetCareCard from './PetCareCard';
 import RjiEmergencyCard, { RjiModelRollbackCard } from './RjiEmergencyCard';
 import { useCallback, useEffect, useState } from 'react';
@@ -344,7 +344,7 @@ export function RjiAi() {
     </Card>}
     {tab === 'Outreach' && <><RjiOutreachCard /><RjiLeadsCard /></>}
     {tab === 'Insights' && <><RjiInsightsCard /><RjiLessonsCard /></>}
-    {tab === 'Business' && <><RajiBusinessCard /><WinBackCard /><ShopVisitsCard /></>}
+    {tab === 'Business' && <><RajiBusinessCard /><MessagePlansCard /><WinBackCard /><ShopVisitsCard /></>}
     {tab === 'Pets' && <PetCareCard />}
   </>;
 }

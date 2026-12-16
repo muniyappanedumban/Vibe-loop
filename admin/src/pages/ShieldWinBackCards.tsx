@@ -47,3 +47,21 @@ export function ShopVisitsCard() {
       <tr><td>Codes per shop</td><td><input className="narrow" type="number" min={1} max={20} aria-label="codes per shop" key={d.codes} defaultValue={d.codes} disabled={busy} onBlur={e => { const n = Number(e.target.value); if (n >= 1 && n <= 20 && n !== d.codes) send('/admin/shop-visits', 'PUT', { codes: n }); }} /></td></tr></tbody></table></> : null}
     {msg ? <p role="status">{msg}</p> : null}</Card>;
 }
+
+type MsgPlans = { rules: { perWeek: number; perWeekAll: number; quietFrom: number; quietTo: number }; items: { id: string; owner: { id: string; name: string }; name: string; text: string; at: number | null; state: string; waitsFor: 'team' | 'staff' | null; seen: string }[]; note: string };
+/** Message plans of businesses (bizMessagePlan): the rules, and the yes where a business has nobody else. The yes is for exactly the words shown here. */
+export function MessagePlansCard() {
+  const { Card, Pill } = KIT; const { d, msg, busy, send } = useDesk<MsgPlans>('/admin/message-plans'); const [typed, setTyped] = useState<Partial<MsgPlans['rules']>>({}); const [why, setWhy] = useState<Record<string, string>>({});
+  const fields: [keyof MsgPlans['rules'], string, number, number][] = [['perWeek', 'Messages a week from one business to one person', 1, 7], ['perWeekAll', 'Messages a week from all businesses to one person', 1, 21], ['quietFrom', 'Quiet from (hour, India)', 0, 23], ['quietTo', 'Quiet until (hour, India)', 0, 23]];
+  const now = d ? { ...d.rules, ...typed } : null; const good = !!now && fields.every(([k, , lo, hi]) => Number.isInteger(now[k]) && now[k] >= lo && now[k] <= hi);
+  return <Card title="Message plans" extra={<Pill tone="gray">switch: bizMessagePlan</Pill>}>{d && now ? <>
+    <p className="muted">{d.note}</p>
+    <table className="tbl"><tbody>{fields.map(([k, name, lo, hi]) => <tr key={k}><td><label htmlFor={`mp-${k}`}>{name}</label></td><td><input id={`mp-${k}`} className="narrow" type="number" min={lo} max={hi} value={Number.isNaN(now[k]) ? '' : now[k]} disabled={busy} onChange={e => setTyped({ ...typed, [k]: e.target.value === '' ? NaN : Number(e.target.value) })} /></td></tr>)}</tbody></table>
+    <button type="button" className="btn sm" disabled={busy || !good || !Object.keys(typed).length} onClick={() => send('/admin/message-plans', 'PUT', now).then(() => setTyped({}))}>Save the rules</button>
+    <h4>Waiting or going out</h4>
+    {d.items.length ? <table className="tbl"><thead><tr><th>Business</th><th>Message</th><th>When</th><th>Waits for</th><th></th></tr></thead><tbody>{d.items.map(p => { const k = `${p.owner.id}/${p.id}`; const w = (why[k] ?? '').trim(); const go = (what: string) => send(`/admin/message-plans/${k}/${what}`, 'POST', { seen: p.seen, why: w });
+      return <tr key={k}><td>{p.owner.name}</td><td style={{ whiteSpace: 'pre-wrap' }}>{p.text}</td><td>{p.at ? new Date(p.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Right after the yes'}</td><td>{p.waitsFor === 'staff' ? 'You' : p.waitsFor === 'team' ? 'Their team' : p.state === 'yes' ? 'Its time' : 'Going out'}</td>
+        <td><input aria-label="Why (needed for No and Stop)" placeholder="Why (for No and Stop)" maxLength={300} value={why[k] ?? ''} onChange={e => setWhy({ ...why, [k]: e.target.value })} /><div className="row" style={{ gap: 6, marginTop: 6 }}>{p.state === 'asked' ? <><button type="button" className="btn sm" disabled={busy} onClick={() => go('yes')}>Yes, send it</button><button type="button" className="btn sm ghost" disabled={busy || w.length < 5} onClick={() => go('no')}>No</button></> : null}
+          <button type="button" className="btn sm danger" disabled={busy || w.length < 5} onClick={() => go('stop')}>Stop</button></div></td></tr>; })}</tbody></table> : <p className="muted">Nothing is waiting.</p>}</> : null}
+    {msg ? <p role="status">{msg}</p> : null}</Card>;
+}
