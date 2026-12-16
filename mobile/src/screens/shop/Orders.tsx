@@ -14,6 +14,7 @@ import { uploadMedia } from '../../lib/uploads';
 import { t as $t, useSwitch } from '../../lib/config';
 import { canAskStaff, LEFT, payWord, stateWord, stepsOf, stepWord } from '../../shop/rules';
 import { shop } from '../../shop/api';
+import { openPaymentResult } from '../Payments';
 import type { Order, OrderPart } from '../../shop/types';
 import { askShop, bold, Costs, failed, gap, head, needsSize, Pic, putLine, ShopPage, useLoad, wrap } from './bits';
 
@@ -40,6 +41,7 @@ function Steps({ p }: { p: OrderPart }) {
     <View style={{ alignItems: 'center' }}><View style={{ width: 22, height: 22, borderRadius: 11, borderWidth: 2, borderColor: C.violet, backgroundColor: s.at ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{s.at ? <Icon name={LEFT.includes(s.state) ? 'close' : 'check'} size={12} color={C.bg} /> : null}</View>{i < all.length - 1 ? <View style={{ width: 2, flex: 1, minHeight: 16, backgroundColor: all[i + 1].at ? C.violet : C.line }} /> : null}</View>
     <View style={{ paddingBottom: S.md, flex: 1 }}><Text style={{ color: s.at ? C.ink : C.inkSoft, fontWeight: s.at ? '700' : '500' }}>{stepWord(s, $t, !!p.collect)}</Text>{s.at ? <Text style={T.small}>{dateTime(s.at)}{s.why ? `. ${s.why}` : ''}</Text> : null}</View></View>)}</View>;
 }
+const payNote = (s: string): string | null => (({ waiting: $t('app.shop.pay_waiting', 'Waiting for your payment. The shop sees the order when it is paid.'), back_all: $t('app.shop.pay_back_all', 'All of your money goes back to you.'), back_part: $t('app.shop.pay_back_part', 'Part of your money goes back to you.') } as Record<string, string>)[s] ?? null);
 export function ShopOrder({ route, navigation }: any) {
   const id = String(route?.params?.id ?? ''); const { d, load, put, state } = useLoad(() => shop.order(id), [id]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
@@ -48,6 +50,7 @@ export function ShopOrder({ route, navigation }: any) {
   const cancel = (p: OrderPart) => run(async () => { if (await confirm({ title: $t('app.shop.cancel_q', 'Cancel this part?'), message: $t('app.shop.cancel_m', 'Nothing is charged. The shop is told at once.'), ok: $t('app.shop.cancel_ok', 'Cancel it'), destructive: true })) put(await shop.cancel(id, p.id)); });
   const again = (p: OrderPart) => run(async () => { for (const l of p.lines) { try { await putLine(l.productId, l.variantId ?? null, l.qty); } catch (e) { if (needsSize(e)) { navigation.navigate('ShopProduct', { id: l.productId }); return; } throw e; } } navigation.navigate('ShopCart'); });
   return <ShopPage kept onRefresh={load} toast={toast}><Header title={d ? d.number : $t('app.shop.order', 'Order')} sub={d ? date(d.at) : undefined} />{state}
+    {d && payNote(d.payState) ? <Card style={{ marginBottom: S.md }}><Text accessibilityLiveRegion="polite" style={{ color: C.ink }}>{payNote(d.payState)}</Text>{d.payOrderId ? <View style={[wrap, gap]}><Chip icon="wallet" label={$t('app.shop.pay_open', 'Pay now')} onPress={() => openPaymentResult(d.payOrderId!)} /></View> : null}</Card> : null}
     {d?.parts.map((p, i) => <Card key={p.id} style={{ marginBottom: S.md }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={[bold(), { flex: 1 }]}>{p.store.name}</Text>{d.parts.length > 1 ? <Text style={T.small}>{$t('app.shop.part_n', 'Part {a} of {b}').replace('{a}', String(i + 1)).replace('{b}', String(d.parts.length))}</Text> : null}</View>
       {p.lines.map((l, j) => <View key={j} style={{ flexDirection: 'row', gap: S.md, alignItems: 'center', marginTop: S.sm }}><Pic uri={l.picture} size={44} /><Text style={{ flex: 1, color: C.ink }}>{l.name}{l.variant ? `, ${l.variant}` : ''} × {l.qty}</Text><Text style={{ color: C.ink }}>{inr(l.price * l.qty)}</Text></View>)}
@@ -62,7 +65,7 @@ export function ShopOrder({ route, navigation }: any) {
       <View style={[wrap, gap]}>
         {p.canCancel ? <Chip icon="close" label={$t("app.screens.shop.Orders.cancel", "Cancel")} onPress={() => cancel(p)} /> : null}
         {p.canReport ? <Chip icon="flag" label={$t("app.screens.shop.Orders.something_wrong", "Something wrong?")} onPress={() => navigation.navigate('ShopProblem', { id, part: p.id, name: p.lines.map(l => l.name).join(', '), lines: p.lines.map(l => ({ id: l.id, name: l.name })) })} /> : null}
-        {p.hasBill ? <Chip icon="copy" label={$t("app.screens.shop.Orders.bill", "Bill")} onPress={() => navigation.navigate('ShopBill', { id, part: p.id })} /> : null}
+        {p.hasBill ? <Chip icon="copy" label={$t("app.screens.shop.Orders.bill", "Bill")} onPress={() => navigation.navigate('ShopBill', { id })} /> : null}
         {rated && p.lines.find(l => l.canReview) ? <Chip icon="star" label={$t("app.screens.shop.Orders.write_a_review", "Write a review")} onPress={() => navigation.navigate('ShopReviews', { id: p.lines.find(l => l.canReview)!.productId, name: p.lines.find(l => l.canReview)!.name, write: true })} /> : null}
         {d.way === 'loopvib' && (p.state === 'delivered' || LEFT.includes(p.state)) ? <Chip icon="redo" label={$t("app.screens.shop.Orders.order_again", "Order again")} onPress={() => again(p)} /> : null}
         {canRepeat && d.way === 'loopvib' && !LEFT.includes(p.state) ? <Chip icon="clock" label={$t('app.shop.repeat', 'Every day or week')} onPress={() => navigation.navigate('ShopRepeats', { service: p.service, lines: p.lines.map(l => ({ productId: l.productId, variantId: l.variantId ?? null, name: l.name, qty: l.qty })) })} /> : null}
@@ -89,12 +92,15 @@ export function ShopProblem({ route, navigation }: any) {
     <Btn style={gap} title={$t("app.screens.shop.Orders.send", "Send")} disabled={busy || !what || (what === 'other' && !text.trim())} onPress={() => run(async () => { await shop.problem(String(id), String(part), { what: what!, text: text.trim(), media, want, ...(line ? { lineId: line } : null) }); navigation.goBack(); })} /></ShopPage>;
 }
 
+/** Every bill of the order: each store's own, LoopVib's for its fee, and a credit note when money went back. */
 export function ShopBill({ route }: any) {
-  const { id, part } = route?.params ?? {}; const { d, load, state } = useLoad(() => shop.bill(String(id), String(part)), [id, part]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const pdf = async () => { if (busy || !d?.pdf) return; setBusy(true); try { show(await downloadPdf(d.pdf, d.number)); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
-  return <ShopPage kept onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Orders.bill", "Bill")} sub={d?.number} />{state}
-    {d ? <><Card style={{ gap: 8 }}>{d.lines.map((l, i) => <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={{ color: C.ink, flex: 1 }}>{l.name} × {l.qty}</Text><Text style={{ color: C.ink }}>{inr(l.amount)}</Text></View>)}</Card>
-      <View style={gap}><Costs costs={d.costs} total={d.total} name={$t('app.shop.total', 'Total')} /></View>
-      <Card style={{ ...gap, paddingVertical: 4 }}><Row title={$t("app.screens.shop.Orders.sold_by", "Sold by")} sub={d.gstin ? `${d.soldBy}, GST ${d.gstin}` : d.soldBy} /><Row title={$t("app.screens.shop.Orders.order", "Order")} sub={d.order} /><Row title={$t("app.screens.shop.Orders.paid_with", "Paid with")} sub={payWord(d.payWay, $t)} /></Card>
-      {d.pdf ? <Btn style={gap} title={$t("app.screens.shop.Orders.save_the_pdf", "Save the PDF")} disabled={busy} onPress={pdf} /> : null}</> : null}</ShopPage>;
+  const { id } = route?.params ?? {}; const { d, load, state } = useLoad(() => shop.bill(String(id)), [id]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
+  const pdf = async () => { if (busy || !d?.pdf) return; setBusy(true); try { show(await downloadPdf(d.pdf, d.order)); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
+  return <ShopPage kept onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Orders.bill", "Bill")} sub={d?.order} />{state}
+    {d ? <>{d.papers.map((p, n) => <Card key={`${p.number}${n}`} style={{ gap: 8, marginBottom: S.md }}><Text style={bold()}>{p.title}</Text><Text style={T.small}>{p.number}, {date(p.at)}</Text>
+        {p.lines.map((l, i) => <View key={i}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={{ color: C.ink, flex: 1 }}>{l.name} × {l.qty}</Text><Text style={{ color: C.ink }}>{inr(l.amount)}</Text></View>{l.off > 0 ? <Text style={T.small}>{$t('app.shop.bill_off', '{a} less {b} offer').replace('{a}', inr(l.full)).replace('{b}', inr(l.off))}</Text> : null}</View>)}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 }}><View style={{ flex: 1 }}><Text style={bold()}>{p.credit ? $t('app.shop.bill_back', 'Goes back to you') : $t('app.shop.total', 'Total')}</Text>{p.tax > 0 ? <Text style={T.small}>{$t('app.shop.bill_gst', 'GST in it: {t}').replace('{t}', inr(p.tax))}</Text> : null}</View><Text style={bold()}>{inr(p.total)}</Text></View>
+        <Text style={T.small}>{$t("app.screens.shop.Orders.sold_by", "Sold by")} {p.gstin ? `${p.soldBy}, GST ${p.gstin}` : p.soldBy}</Text>{p.test ? <Text style={T.small}>{$t('app.shop.bill_test', 'Test payment. Not a real bill.')}</Text> : null}</Card>)}
+      <Text style={T.small}>{$t("app.screens.shop.Orders.paid_with", "Paid with")}: {payWord(d.payWay, $t)}</Text>
+      <Btn style={gap} title={$t("app.screens.shop.Orders.save_the_pdf", "Save the PDF")} disabled={busy} onPress={pdf} /></> : null}</ShopPage>;
 }

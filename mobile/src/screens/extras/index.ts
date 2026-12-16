@@ -247,6 +247,8 @@ Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbe
 import { BusinessStampCard, MyStamps } from '../BusinessStamps';
 import { ShopVisit, ShopVisits, WinBack, WinBackOffers } from '../ShopVisits';
 import { FamilyAlert } from '../../components/ScamShield';
+import { ShopCorner } from '../ShopCorner';
+Object.assign(ADDON_SCREENS, { ShopCorner });      // shop + shopCreators (OFF)
 import { ShopBook, ShopBookings, ShopBookingSetup } from '../ShopBook';
 Object.assign(ADDON_SCREENS, { ShopBook, ShopBookings, ShopBookingSetup });      // shop + shopBookings (OFF); bookings already made stay reachable
 import { ShopPrint, ShopPrints, ShopPrintPrices } from '../ShopPrint';

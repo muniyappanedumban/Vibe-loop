@@ -82,6 +82,7 @@ export const APP_SCREENS: string[] = [
   'ShopBook', 'ShopBookingSetup', 'ShopBookings', 'ShopPrint', 'ShopPrintPrices', 'ShopPrints',
   'BoardParts', 'KnownAboutMe', 'ReadStory', 'Reads',
   'ShopBill', 'ShopCart', 'ShopCheckout', 'ShopCompare', 'ShopHome', 'ShopKinds', 'ShopMine', 'ShopNear', 'ShopOffers', 'ShopOrder', 'ShopOrders', 'ShopPoints', 'ShopProblem', 'ShopProduct', 'ShopRepeats', 'ShopReviews', 'ShopSearch', 'ShopSettings', 'ShopWishes',
+  'ShopCorner',
 ];
 export const ESSENTIAL_SCREENS: string[] = [
   'ShopOrders', 'ShopOrder', 'ShopProblem', 'ShopBill', 'ShopRepeats',
