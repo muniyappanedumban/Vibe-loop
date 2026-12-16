@@ -64,9 +64,11 @@ def may_move(old: str, new: str) -> bool: return new in RANK and RANK.get(old, 9
 
 def out(o: O, text: bool = False) -> dict:
     d = {"id": o.id, "app": o.app, "state": o.state, "total": o.total_minor, "currency": o.currency, "ref": o.remote_ref, "at": o.at, "updatedAt": o.updated_at}
+    d["url"] = None
     if text:
         from .crypto_store import decrypt
         d["text"] = decrypt(o.text_enc) if o.text_enc else None
+        if o.state == "link": d["url"], d["text"] = d["text"], None
     return d
 
 def take(db: Session, oid: str, a: Answer) -> O | None:
@@ -132,6 +134,8 @@ def ask(oid: str, u: M.User = Depends(write_limit("post")), db: Session = Depend
     """What became of it. Works after a switch-off too. Never places anything."""
     o = db.get(O, oid)
     if not o or o.user_id != u.id: raise HTTPException(404, "Not found")
+    if o.state == "link": return out(o, True)      # the person's own shared link: nothing is asked
+    if o.client_key.startswith("in-"): raise HTTPException(409, "This one tells us by itself when something changes")      # placed in the other app (own_apps)
     c = K.connector(o.app); key = o.client_key; app = o.app
     if not c.connected: raise HTTPException(503, str(NotConnectedError(app)))
     db.rollback()
@@ -152,9 +156,22 @@ def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.get("/onetap/orders")
 def mine(before: int | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """One's own, also after a switch-off. Count and list are the same rows."""
-    q = select(O).where(O.user_id == u.id); n = db.scalar(select(func.count()).select_from(O).where(O.user_id == u.id, O.state.not_in(("unknown", "refused")))) or 0
+    q = select(O).where(O.user_id == u.id); n = db.scalar(select(func.count()).select_from(O).where(O.user_id == u.id, O.state.not_in(("unknown", "refused", "link")))) or 0
     rows = db.scalars((q.where(O.at < before) if before else q).order_by(O.at.desc(), O.id).limit(50)).all()
     return {"count": n, "unknown": db.scalar(select(func.count()).select_from(O).where(O.user_id == u.id, O.state == "unknown")) or 0, "items": [out(o, True) for o in rows], "next": rows[-1].at if len(rows) == 50 else None}
+
+class LinkIn(BaseModel): app: str = Field(pattern=r"^[a-z][a-z0-9]{1,30}$"); url: str = Field(min_length=10, max_length=600)
+@router.post("/onetap/links")
+def add_link(b: LinkIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
+    """The person's own "share tracking" link of one of our apps, kept in their list. Nothing is fetched from it."""
+    from . import own_apps as OA
+    from .crypto_store import encrypt
+    OA.need(db, u); a = OA.row_of(db, b.app); url = b.url.strip()
+    if not OA.ours(a, url): raise HTTPException(422, f"This isn't a link of {a['name']}")
+    if (db.scalar(select(func.count()).select_from(O).where(O.user_id == u.id, O.state == "link")) or 0) >= 50: raise HTTPException(409, "You have 50 links already. Take one away first")
+    h = hashlib.sha256(url.encode()).hexdigest(); now = M.now_ms(); app = OA.CODE.get(b.app, b.app)[:12]
+    db.execute(insert(O).values(id=M.nid("oto"), user_id=u.id, app=app, client_key=f"link-{h[:34]}", asked_hash=h, state="link", text_enc=encrypt(url), at=now, updated_at=now, purge_at=now + _keep_days(db) * DAY).on_conflict_do_nothing(constraint="uq_onetap_once")); db.commit()
+    return {**out(db.scalar(select(O).where(O.user_id == u.id, O.app == app, O.client_key == f"link-{h[:34]}")), True), "name": a["name"]}
 
 @router.delete("/onetap/orders/{oid}")
 def forget(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -185,6 +202,8 @@ def onetap_loop(stop, every_sec: int = 3600):
             with SessionLocal() as db: purge(db)
             from .onetap_requests import purge as requests_purge
             with SessionLocal() as db: requests_purge(db)
+            from .own_apps import sweep as own_sweep
+            with SessionLocal() as db: own_sweep(db)
             from .shop_print import sweep as prints_sweep      # the files of print jobs: hourly too
             with SessionLocal() as db: prints_sweep(db)
         except Exception as e: log.error("onetap purge failed (%s)", type(e).__name__)

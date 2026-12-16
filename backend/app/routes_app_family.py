@@ -114,9 +114,10 @@ def family(platform: Literal["android", "ios", "web"] = "android", u: M.User = D
     from .first_release import no_ads
     cfg = live(db)
     if no_ads() or not cfg["section"].get("enabled"): return {"enabled": False, "items": []}
-    items = []
+    from .own_apps import hidden
+    items = []; away = hidden(db, u.id)      # what this person turned off in "Our own apps"
     for aid, a in sorted(cfg["apps"].items(), key=lambda kv: kv[1].get("order", 99)):
-        if a.get("selfApp") or not a.get("enabled") or not _shown_here(a, u): continue
+        if a.get("selfApp") or not a.get("enabled") or aid in away or not _shown_here(a, u): continue
         link = _link(a, platform)
         if not link: continue   # nothing to open on this phone → don't show a dead card
         items.append({"id": aid, "name": a["name"], "tagline": a.get("tagline", ""), "iconUrl": a.get("iconUrl") or None, "link": link})
@@ -182,6 +183,7 @@ class AppIn(BaseModel):
     iconUrl: str = Field(default="", max_length=400); enabled: bool = False; order: int = Field(default=10, ge=0, le=999)
     android: LinkIn = LinkIn(); ios: LinkIn = LinkIn(); web: LinkIn = LinkIn(enabled=False)
     where: WhereIn = WhereIn(); updateMessage: str = Field(default="", max_length=160)
+    hosts: list[Annotated[str, Field(max_length=100, pattern=r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")]] | None = Field(default=None, max_length=10)      # the app's own addresses (sign-in, shared tracking links): own_apps.ours. None: as before
     product: ProductIn | None = None      # R170: None keeps an app out of advertising (as every app was before)
     reason: str = Field(min_length=3, max_length=300)
 
@@ -265,6 +267,7 @@ def propose_app(aid: str, b: AppIn, a: M.User = Depends(WRITE), db: Session = De
     _logo(db, b.iconUrl, a.id)
     payload = b.model_dump(exclude={"reason"})
     if aid == "vibeloop": payload["selfApp"] = True
+    if b.hosts is None: payload["hosts"] = (live(db)["apps"].get(aid) or {}).get("hosts") or []
     return _propose(db, a, "app", aid, payload, b.reason, always_second=_ad_rights_change(db, aid, payload))
 
 
