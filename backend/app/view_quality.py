@@ -57,7 +57,7 @@ def mark(label: str, *parts: str, n: int = 32) -> str:
     from .hmac_keys import subkey
     return hmac.new(subkey("views." + label), "|".join(parts).encode(), hashlib.sha256).hexdigest()[:n]
 
-def who(item_id: str, uid: str) -> str: return mark("who", item_id, uid)
+def viewer_key(item_id: str, uid: str) -> str: return mark("who", item_id, uid)
 
 def need_ms(r: dict, kind: str, length_ms: int | None) -> int | None:
     """How long this one has to be watched. None: the length isn't known and a share of it is asked."""
@@ -88,7 +88,7 @@ def decide(db: Session, kind: str, item_id: str, author_id: str, viewer: M.User 
     if kind == "video" and r["minLen"] and length_ms and length_ms < r["minLen"] * 1000: return "out", "too_short_video"
     if kind == "video" and promoted(db, item_id, viewer.id, day): return "out", "promoted"
     since = (dt.date.fromisoformat(day) - dt.timedelta(days=r["againDays"])).isoformat()      # 1 = once a day
-    if db.scalar(select(K.id).where(K.item_id == item_id, K.who == who(item_id, viewer.id), K.day > since, K.day != day, K.state == "ok").limit(1)): return "out", "repeat"
+    if db.scalar(select(K.id).where(K.item_id == item_id, K.viewer == viewer_key(item_id, viewer.id), K.day > since, K.day != day, K.state == "ok").limit(1)): return "out", "repeat"
     return "ok", ""
 
 
@@ -134,7 +134,7 @@ class Watch:
         if row.qual: return
         length = length_of(db, p); state, why = decide(db, "video", p.id, p.author_id, u, row.ok_ms, day, length, self.r)
         if state == "short": return
-        new = insert_once(db, K, kind="video", author_id=p.author_id, item_id=p.id, who=who(p.id, u.id), day=day, state=state, reason=why, ms=0, link=int(source == "share"), last_at=self.now, **_from(db, u, day, self.ip, self.r))
+        new = insert_once(db, K, kind="video", author_id=p.author_id, item_id=p.id, viewer=viewer_key(p.id, u.id), day=day, state=state, reason=why, ms=0, link=int(source == "share"), last_at=self.now, **_from(db, u, day, self.ip, self.r))
         db.execute(update(V).where(V.id == row.id).values(qual=state if new else "had"))      # had: counted earlier today, the history was cleared since
 
 
@@ -144,7 +144,7 @@ def keep(db: Session, uid: str) -> None:
     first = (dt.date.fromisoformat(_day()) - dt.timedelta(days=2)).isoformat()
     for pid, day, ms in db.execute(select(V.post_id, V.day, V.ok_ms).where(V.viewer_id == uid, V.day >= first, V.qual == "ok")).all():
         p = db.get(M.Post, pid); most = length_of(db, p) if p else None; ms = min(ms, most or ms)
-        db.execute(update(K).where(K.item_id == pid, K.who == who(pid, uid), K.day == day).values(ms=K.ms + ms))
+        db.execute(update(K).where(K.item_id == pid, K.viewer == viewer_key(pid, uid), K.day == day).values(ms=K.ms + ms))
 
 
 def _day(ms: int | None = None) -> str: from .activity import today; return today(ms)
@@ -155,7 +155,7 @@ def live_beat(db: Session, v: M.LiveEvent, u: M.User, guests: list, ip: str = ""
     if not on(db) or u.id == v.author_id or is_minor(u): return
     r = rules(db)
     if missing(r, "live"): return
-    day, now = _day(v.started_at or v.at), M.now_ms(); key = dict(item_id=v.id, who=who(v.id, u.id), day=day)
+    day, now = _day(v.started_at or v.at), M.now_ms(); key = dict(item_id=v.id, viewer=viewer_key(v.id, u.id), day=day)
     if insert_once(db, K, kind="live", author_id=v.author_id, state="short", reason="short", ms=0, link=0, last_at=now, **key, **_from(db, u, day, ip, r)): db.commit(); return
     k = db.scalar(select(K).filter_by(**key).with_for_update().execution_options(populate_existing=True)); gap = M.now_ms() - k.last_at
     if 0 < gap <= LIVE_GAP: k.ms += gap      # away for longer: that time isn't counted

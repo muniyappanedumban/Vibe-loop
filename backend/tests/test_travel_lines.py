@@ -13,8 +13,8 @@ SET = {"name": "Testpur", "credit": "© OpenStreetMap contributors (ODbL 1.0)", 
 
 @pytest.fixture
 def lines(client, admin, on):
-    assert client.post("/admin/travel/lines", headers=admin, json=SET).status_code == 200; L._kept.clear(); yield
-    assert client.delete("/admin/travel/lines/testpur", headers=admin).status_code == 200
+    made = client.post("/admin/travel/lines", headers=admin, json=SET); assert made.status_code == 200; L._kept.clear(); yield
+    gone = client.delete("/admin/travel/lines/testpur", headers=admin); assert gone.status_code == 200
     with SessionLocal() as db: assert not db.query(M.KV).filter(M.KV.ns == L.FEED).count()
 
 def near(c, h, layer="travelMetro", lat=9.97): return c.get(f"/travel/lines?lat={lat}&lng=76.24&layer={layer}", headers=h)

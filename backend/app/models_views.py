@@ -1,4 +1,4 @@
-"""Counted views (view_quality.py). Neither table says who watched: `who` is a keyed mark that differs for every video, so two rows can't be joined to one person."""
+"""Counted views (view_quality.py). Neither table says who watched: `viewer` is a keyed mark that differs for every video, so two rows can't be joined to one person."""
 from sqlalchemy import JSON, BigInteger, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 from .db import Base
@@ -8,11 +8,11 @@ from .models import now_ms
 class ViewMark(Base):
     """One person's view of one video (or live) on one India day, once it was watched long enough. Short-lived: gone when its day is closed and the repeat rule no longer needs it."""
     __tablename__ = "view_marks"
-    __table_args__ = (UniqueConstraint("item_id", "who", "day", name="uq_view_marks_once"), Index("ix_view_marks_day", "day", "kind", "item_id"), Index("ix_view_marks_author", "author_id", "day"))
+    __table_args__ = (UniqueConstraint("item_id", "viewer", "day", name="uq_view_marks_once"), Index("ix_view_marks_day", "day", "kind", "item_id"), Index("ix_view_marks_author", "author_id", "day"))
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     kind: Mapped[str] = mapped_column(String(5))                    # video | live
     author_id: Mapped[str] = mapped_column(String(40))              # whose video it is
-    item_id: Mapped[str] = mapped_column(String(40)); who: Mapped[str] = mapped_column(String(32)); day: Mapped[str] = mapped_column(String(10))
+    item_id: Mapped[str] = mapped_column(String(40)); viewer: Mapped[str] = mapped_column(String(32)); day: Mapped[str] = mapped_column(String(10))
     state: Mapped[str] = mapped_column(String(5))                   # ok | out | short (a live not watched long enough yet)
     reason: Mapped[str] = mapped_column(String(16), default="")
     ms: Mapped[int] = mapped_column(BigInteger, default=0)          # live: time watched. video: only what a cleared history would lose

@@ -136,7 +136,7 @@ def site_for(db: Session, host: str) -> dict | None:
 def _here(db: Session, u: M.User) -> None:
     from .realtime import feature
     from .rji_ai import on_for
-    if not on_for(db, u) or feature(db, u, NAME) is not True: raise HTTPException(404, "Not available")
+    if not on_for(db, u) or feature(db, u, "rjiSites") is not True: raise HTTPException(404, "Not available")
 
 def _may(db: Session, u: M.User, host: str, want: str) -> dict:
     """Asked fresh at every step. Raises with one plain sentence; gives the admin's row of the site."""
