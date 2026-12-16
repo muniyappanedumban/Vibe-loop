@@ -12,7 +12,10 @@ const GROUPS: { title: string; slugs: string[] }[] = [
   { title: 'Share and discover', slugs: ['glow', 'blinks', 'loops', 'vibe-studio', 'festcraft', 'echo', 'feed-dial'] },
   { title: 'Talk and gather', slugs: ['hush', 'moods', 'hoods', 'vault'] },
   { title: 'Your everyday', slugs: ['raji', 'my-day', 'travel'] },
-  { title: 'You in control', slugs: ['personas', 'wellbeing'] },
+  { title: 'Shops, help and getting around', slugs: ['shop', 'home-services', 'lift', 'vibe-map', 'bills'] },
+  { title: 'Together', slugs: ['watch-together', 'games', 'shared-board', 'colleges', 'pets'] },
+  { title: 'You in control', slugs: ['personas', 'wellbeing', 'passport', 'circuit-mode', 'scam-shield', 'elder-mode'] },
+  { title: 'For creators and businesses', slugs: ['creator-campaigns', 'business-api'] },
 ];
 
 export function FeaturesIndex() {

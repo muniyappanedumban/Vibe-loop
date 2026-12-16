@@ -2,9 +2,7 @@
 export const DEAD_FEATURES: string[] = ["draftBridge", "focusSwitch", "swipeWorlds"];
 
 /** Registered switches whose part is not built yet (audit 13 Dec): the admin says so instead of leaving a switch that looks ready. */
-export const NOT_BUILT: Record<string, string> = {
-  callSimpleBar: 'the simpler call buttons are not in the app yet; the phone part comes next',
-};
+export const NOT_BUILT: Record<string, string> = {};      // none now: the simpler call buttons came into the app (mobile Parity.tsx)
 /** L1792 (vibeloop5 bg, 5 Dec): admin switch names the server doesn't know yet. Shown NOT CONNECTED with what each is for and who owns it;
  *  none is deleted. vibeloop3, 12 Dec: 'no feature' — hidden from the admin lists (featureKeys and the Feature switches card); the other six of L1792 are read today. When a lane connects one, it adds the key to the server registry (BASE + META) and takes it out of here. */
 export const PLANNED_SWITCHES: Record<string, string> = {

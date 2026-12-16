@@ -124,7 +124,7 @@ export default function Home() {
       </On>
 
       <On part="raji">
-      <Spotlight f={raji} files={[['raji', 'light', 'RAJI in LoopVib, Light look'], ['raji-settings', 'dark', 'RAJI settings in LoopVib, Dark look']]} tint="rgb(47 107 255 / 0.25)" eyebrow="RAJI" title={say(look, "home.rajiTitle", "Your personal agent, 24/7.")}
+      <Spotlight f={raji} files={[['raji', 'light', 'RAJI in LoopVib, Light look'], ['raji', 'dark', 'RAJI in LoopVib, Dark look']]} tint="rgb(47 107 255 / 0.25)" eyebrow="RAJI" title={say(look, "home.rajiTitle", "Your personal agent, 24/7.")}
         lead={say(look, "home.rajiLead", "Ask by typing or speaking. RAJI sets reminders, helps you write, translates and finds the right page. It is being switched on step by step.")}
         points={['Asks before it sends, posts or pays, unless you made a rule', 'Indian languages, and mixed ones like Hinglish', 'See and delete everything it remembers', 'Switch it on or off for yourself at any time']} cta={{ to: '/features/raji', label: 'Meet RAJI' }} />
       </On>
@@ -199,7 +199,7 @@ export default function Home() {
             <ul className="checks">
               {['An area guide with current alerts for the place', 'Real places, with a card for each one', 'Official links for tickets and permits, never a made-up price or rating', 'Day plans ordered by distance from the middle of the area', 'Travel never reads your phone\'s location: you pick the place'].map(t => <li key={t}><Icon name="check" size={18} /><span>{t}</span></li>)}
             </ul>
-            <p className="fine"><Icon name="info" size={15} /> Travel is being switched on area by area in India. The Vibe Map is coming soon.</p>
+            <p className="fine"><Icon name="info" size={15} /> Travel is being switched on area by area in India.</p>
             <div className="btn-row" style={{ marginTop: 'var(--s-5)' }}><CtaLink to="/features/travel" id="home_travel" variant="primary">Explore the Travel guide <Icon name="arrow" size={16} /></CtaLink></div>
           </div>
         </div>

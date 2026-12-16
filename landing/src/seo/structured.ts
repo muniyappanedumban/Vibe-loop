@@ -41,7 +41,7 @@ export function structuredData(path: string, site: string): Json[] {
       '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'LoopVib',
       applicationCategory: 'SocialNetworkingApplication', operatingSystem: 'Android, iOS',
       description: 'LoopVib is a social app: Glow for posts and discovery, Hush for private chats and calls, videos for short video and testing drafts, stories, Moods and local groups.',
-      featureList: FEATURES.map(f => `${f.name}: ${f.tagline}`),
+      featureList: FEATURES.filter(f => !f.needs).map(f => `${f.name}: ${f.tagline}`),
       publisher: { '@type': 'Organization', name: COMPANY.name },
     });
     out.push(faq(HOME_FAQ_TEXT));

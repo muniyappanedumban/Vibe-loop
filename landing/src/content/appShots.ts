@@ -14,7 +14,6 @@ export const APP_SHOTS: AppShot[] = [
   { file: 'notifications', side: 'glow', title: 'Notifications', caption: 'Quiet hours and filters for what reaches you.', to: '/features/wellbeing', tag: 'Quiet hours', icon: 'bell' },
   { file: 'language-region', side: 'glow', title: 'Language and region', caption: 'Made for India: your state sets regional features.', to: '/help', tag: 'India', icon: 'globe' },
   { file: 'raji', side: 'glow', title: 'RAJI', caption: 'Ask by typing or speaking. Coming step by step.', to: '/features/raji', tag: 'Assistant', icon: 'spark' },
-  { file: 'raji-settings', side: 'glow', title: 'RAJI settings', caption: 'Choose what RAJI may do, and see what it remembers.', to: '/features/raji', tag: 'You decide', icon: 'shield' },
   { file: 'my-day', side: 'glow', title: 'My Day', caption: 'Walks, food, habits and reminders. Kept on your phone. Coming step by step.', to: '/features/my-day', tag: 'Everyday', icon: 'wellbeing' },
   { file: 'my-day-habits', side: 'glow', title: 'Habit check', caption: 'Five short questions and your own habits. Only you see them.', to: '/features/my-day', tag: 'Habits', icon: 'check' },
   { file: 'start-a-hush', side: 'hush', title: 'New chat', caption: 'Find a person by name or exact @ID, or start a new group.', to: '/features/hush', tag: 'Private', icon: 'hush' },
