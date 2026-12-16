@@ -512,3 +512,7 @@ import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money of
 Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });
 import { ShopGuides } from '../../shop/ShopGuides';
 Object.assign(ADDON_SCREENS, { ShopGuides });      // the drawn guides of the shop (shop + shopGuides, OFF)
+// The shop: products of other pages, the brand check, a store's banners and what I want to see of banners (shopLinks, shopFeatured, OFF)
+import { ShopBrands, ShopStoreLinks } from '../../shop/StoreLinks';
+import { ShopBannerChoice, ShopMyBanners } from '../../shop/StoreBanners';
+Object.assign(ADDON_SCREENS, { ShopStoreLinks, ShopBrands, ShopMyBanners, ShopBannerChoice });

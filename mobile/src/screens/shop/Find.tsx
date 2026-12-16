@@ -16,6 +16,8 @@ import { shop, useShop, usePart } from '../../shop/api';
 import type { Found, Kind, LiveNow, Store } from '../../shop/types';
 import { bold, CartButton, failed, gap, head, iconOf, Products, ShopPage, toStore, useLoad, useSoft, wrap } from './bits';
 import { ShopOpening } from '../../shop/ShopOpening';
+import { BannerPlace, OpeningBanner, ShopBanners, useShopBanners } from '../../shop/Banners';
+import { cut } from '../../shop/bannerRules';
 
 function KindTile({ k, onPress }: { k: Pick<Kind, 'id' | 'name' | 'icon'>; onPress: () => void }) {
   const soft = useSoft();
@@ -38,6 +40,7 @@ export function ShopHome({ navigation }: any) {
     <ShopOpening coming={d?.counts.coming} />
     <Header title={$t("app.screens.shop.Find.shop", "Shop")} sub={d?.address ? $t('app.shop.deliver_to', 'Deliver to {a}').replace('{a}', `${d.address.label}, ${d.address.pin}`) : undefined} right={<CartButton navigation={navigation} />} />
     <SearchBox value={q} onChange={setQ} onGo={go} />
+    {picture ? null : <OpeningBanner pin={d?.address?.pin} />}<ShopBanners page="home" pin={d?.address?.pin} />
     {state}
     {d ? <>
       <Card style={{ paddingVertical: 4 }}>
@@ -57,7 +60,7 @@ export function ShopHome({ navigation }: any) {
       {offers && d.offers.length ? <><Text style={head()}>{$t("app.screens.shop.Find.offers_near_you", "Offers near you")}</Text><Card style={{ paddingVertical: 4 }}>{d.offers.slice(0, 3).map(o => <Row key={o.id} icon="gift" title={o.name} sub={o.text} onPress={() => navigation.navigate('ShopOffers')} />)}</Card></> : null}
       {!simple && d.picks.length ? <><Text style={head()}>{$t("app.screens.shop.Find.new_in_the_shop", "New in the shop")}</Text><Products items={d.picks} navigation={navigation} row={2} /></> : null}
       <Card style={{ marginTop: S.lg, paddingVertical: 4 }}><Row icon="gear" title={$t("app.screens.shop.Find.what_i_want_to_see", "What I want to see")} sub={$t("app.screens.shop.Find.add_or_remove_parts_of_the_shop", "Add or remove parts of the shop")} onPress={() => navigation.navigate('ShopSettings')} /><Row icon="bulb" title={$t("app.screens.shop.Find.help_with_an_order", "Help with an order")} onPress={() => navigation.navigate('ShopOrders', { help: true })} /></Card>
-    </> : null}
+    <ShopBanners page="side" pin={d.address?.pin} /><ShopBanners page="foot" pin={d.address?.pin} /></> : null}
   </ShopPage>;
 }
 
@@ -89,6 +92,13 @@ function Filters({ f, set, total, onDone }: { f: Find; set: (f: Find) => void; t
   </Card>;
 }
 
+/** Products with a banner after every so many, never two next to each other. A banner never takes a product's place. */
+function FoundList({ items, kind, navigation }: { items: Found['items']; kind: string | null; navigation: any }) {
+  const { places, hide } = useShopBanners('list', { kind }); const p = places[0];
+  if (!p) return <Products items={items} navigation={navigation} />;
+  return <>{cut(items, p.every, p.items.length).map((c, i) => <React.Fragment key={i}><Products items={c.items} navigation={navigation} />{c.banner === null ? null : <View style={gap}><BannerPlace p={{ ...p, items: [p.items[c.banner]] }} hide={hide} /></View>}</React.Fragment>)}</>;
+}
+
 export function ShopSearch({ route, navigation }: any) {
   const p = route?.params ?? {}; const [f, setF] = useState<Find>({ ...NOTHING, q: String(p.q ?? ''), kind: p.kind ?? null }); const [open, setOpen] = useState(false);
   const [d, setD] = useState<Found | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const n = useRef(0); const cmp = usePart('compare'); const picked = useShop(s => s.compare);
@@ -101,7 +111,8 @@ export function ShopSearch({ route, navigation }: any) {
     <SearchBox value={f.q} onChange={q => setF(x => ({ ...x, q }))} onGo={() => load()} />
     <View style={[wrap, { marginBottom: S.md }]}><Chip icon="gear" label={on ? $t('app.shop.filters_n', 'Filters ({n})').replace('{n}', String(on)) : $t('app.shop.filters', 'Filters')} active={open} onPress={() => setOpen(v => !v)} />{sorts().map(s => <Chip key={s.key} label={s.label} active={f.sort === s.key} onPress={() => setF(x => ({ ...x, sort: s.key }))} />)}</View>
     {open ? <Filters f={f} set={setF} total={d?.total ?? null} onDone={() => setOpen(false)} /> : null}
-    {err ? <LoadState err={err} onRetry={() => load()} /> : !d ? <LoadState loading /> : !d.items.length ? <LoadState empty={on ? $t('app.shop.none_filters', 'Nothing fits. Try fewer filters.') : $t('app.shop.none', 'Nothing found. Try other words.')} /> : <Products items={d.items} navigation={navigation} />}
+    {f.q.trim() ? <ShopBanners page="search" kind={f.kind} q={f.q.trim()} /> : f.kind ? <ShopBanners page="kind" kind={f.kind} /> : null}
+    {err ? <LoadState err={err} onRetry={() => load()} /> : !d ? <LoadState loading /> : !d.items.length ? <LoadState empty={on ? $t('app.shop.none_filters', 'Nothing fits. Try fewer filters.') : $t('app.shop.none', 'Nothing found. Try other words.')} /> : <FoundList items={d.items} kind={f.kind} navigation={navigation} />}{d && !d.next ? <ShopBanners page="foot" /> : null}
     {busy && d ? <Text style={[T.small, gap]}>{$t("app.screens.shop.Find.loading", "Loading…")}</Text> : null}
     {cmp && picked.length > 1 ? <Btn style={gap} kind="ink" title={$t('app.shop.compare_n', 'Compare {n}').replace('{n}', String(picked.length))} onPress={() => navigation.navigate('ShopCompare')} /> : null}
   </ShopPage>;

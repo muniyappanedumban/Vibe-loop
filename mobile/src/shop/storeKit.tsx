@@ -40,6 +40,7 @@ export const DOORS = (): Door[] => [
   { to: 'ShopStoreOffers', icon: 'gift', name: $t(K + 'offers', 'Offers'), page: 'offers', sw: 'shopOffers' }, { to: 'ShopStoreMoney', icon: 'wallet', name: $t(K + 'money', 'Money'), page: 'money' },
   { to: 'ShopStoreAlerts', icon: 'bell', name: $t(K + 'alerts', 'Order alerts'), page: 'orders', sw: 'shopRing' }, { to: 'ShopPlans', icon: 'star', name: $t(K + 'plan', 'Plan and level'), page: 'people' },
   { to: 'ShopStorePapers', icon: 'shield', name: $t(K + 'papers', 'Papers'), page: 'people' }, { to: 'ShopStorePeople', icon: 'users', name: $t(K + 'people', 'People'), page: 'people' }, { to: 'ShopStoreLogo', icon: 'palette', name: $t(K + 'logo', 'Name and logo'), page: 'settings', sw: 'shopLogo' }, { to: 'ShopStoreSettings', icon: 'gear', name: $t(K + 'settings', 'Store details'), page: 'settings' },
+  { to: 'ShopStoreLinks', icon: 'link', name: $t('app.shop.links.title', 'Products of other pages'), page: 'products', sw: 'shopLinks' }, { to: 'ShopBrands', icon: 'check', name: $t('app.shop.links.brands', 'Brands I sell'), page: 'products' }, { to: 'ShopMyBanners', icon: 'spark', name: $t('app.shop.ban.mine', 'My promotions'), page: 'offers', sw: 'shopFeatured' },
 ];
 /** Printing and bookings are pages of their own: there `id` is one job, so the store goes as storeId. */
 export const doorTo = (to: string, id: string) => (to === 'ShopPrints' || to === 'ShopBookings' ? { storeId: id } : { id });

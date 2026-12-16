@@ -27,7 +27,7 @@ router = APIRouter(tags=["shop"]); B = S.ShopBanner
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); DAY = 86_400_000; MINE = "shopbanners"
 # page -> the promotion surface it uses. A page that isn't here can't have a banner.
 PAGES = {"home": "shophome", "kind": "shopkind", "search": "shopsearch", "list": "shoplist", "open": "shopopen", "foot": "shopfoot", "side": "shopside", "driver": "driverhome"}
-PAGE_NAMES = {"home": "Shop home", "kind": "Each kind", "search": "Search", "list": "Lists", "open": "Opening", "foot": "App and web", "side": "Web", "driver": "Driver"}
+PAGE_NAMES = {"home": "Shop home", "kind": "Each kind", "search": "Search", "list": "Lists", "open": "Shop opens", "foot": "App and web", "side": "Web", "driver": "Driver"}
 SIZES = {"wide": "Wide", "line": "Line", "card": "Card", "slim": "Slim", "tall": "Tall", "full": "Full"}
 OWN_PAGES = ("open", "driver")      # never for sale, whatever is set
 _S = lambda name, page, size, most, per_day, who, **k: {"name": name, "page": page, "size": size, "most": most, "perDay": per_day, "who": who, "pos": 0, "on": False, **k}      # noqa: E731
@@ -220,6 +220,21 @@ def _mine(db: Session, u: M.User, sid: str, bid: str, lock: bool = True) -> B:
 def mine(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     s = _store(db, u, sid, must=False); rows = list(db.scalars(select(B).where(B.store_id == s.id).order_by(B.at.desc()).limit(200))); n = results(db, [b for b in rows if b.promotion_id]); sl = slots(db)
     return {"items": [_json(db, b, sl, n.get(b.id)) for b in rows], "ordersDays": 7}
+
+@router.get("/shop/stores/{sid}/banners/report")
+def report(sid: str, format: Literal["pdf", "csv", "xlsx"] = "pdf", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The store's own numbers as a file. Counts only: nobody's name or number is in it."""
+    from fastapi.responses import Response
+    from .lead_billing import export_bytes
+    x = mine(sid, u, db); d = lambda ms: dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")      # noqa: E731
+    safe = lambda v: "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v      # noqa: E731  a title can't become a formula
+    head = ["Title", "Place", "Where", "First day", "Last day", "State", "Paid (INR)", "Seen", "Tapped", f"Orders in {x['ordersDays']} days"]
+    rows = [[safe(str((b["creative"] or {}).get("title") or "")), b["name"], b["areaName"], d(b["from"]), d(b["until"] - 1), b["state"], f"{b['price'] / 100:.2f}" if b["price"] and b["payState"] == "paid" else "0.00", *(str(b.get(k) or 0) for k in ("seen", "taps", "orders"))] for b in x["items"]]
+    if format == "csv":
+        import csv, io
+        f = io.StringIO(); csv.writer(f).writerows([head, *rows]); data, kind = ("\ufeff" + f.getvalue()).encode(), "text/csv; charset=utf-8"
+    else: data, kind = export_bytes(format, "Banners", head, rows)
+    return Response(data, media_type=kind, headers={"Content-Disposition": f'attachment; filename="banners.{format}"', "Cache-Control": "no-store"})
 
 @router.post("/shop/stores/{sid}/banners/{bid}/cancel")
 def cancel(sid: str, bid: str, u: M.User = Depends(write_limit("shop_case")), db: Session = Depends(get_db)):

@@ -136,3 +136,12 @@ def test_a_blocked_or_closed_store_is_not_shown(client, riya, arjun, admin, shop
     run(client, admin, riya, shop[0], "closed")
     with SessionLocal() as db: db.get(S.ShopStore, shop[0]).state = "paused"; db.commit()
     assert see(client, arjun) == []
+
+
+def test_a_store_downloads_its_own_numbers(client, riya, arjun, shop, money):
+    sid = shop["sid"][0] if isinstance(shop, dict) else shop[0]
+    r = client.post(f"/shop/stores/{sid}/banners", json=body(client, riya, "rep", creative={"title": "=1+1 chairs"}), headers=riya); assert r.status_code == 200, r.text
+    for f, start in (("csv", b"\xef\xbb\xbf"), ("pdf", b"%PDF"), ("xlsx", b"PK")):
+        x = client.get(f"/shop/stores/{sid}/banners/report?format={f}", headers=riya); assert x.status_code == 200 and x.content.startswith(start), x.text[:200]
+        if f == "csv": assert "'=1+1 chairs" in x.text and ",0.00," in x.text      # not paid yet: no money in the report
+    assert client.get(f"/shop/stores/{sid}/banners/report", headers=arjun).status_code in (403, 404)
