@@ -23,5 +23,9 @@ export function linkOf(f: PromoFrame | undefined, cta: Cta, product: Record<stri
   const c = cta?.deepLink || cta?.url; if (c) return { label: cta?.label || null, to: c };
   const p = product?.[platform] || product?.web; return p && /^https:\/\//.test(p) ? { label: cta?.label || null, to: p } : null;
 }
+/** Subtitles as the video player's own timed captions; a line stays until the next one, six seconds at most. Nothing when there are none. */
+export const subsEdit = (x: any): { trimStart: number; trimEnd: number; speed: number; captions: { text: string; align: 'center'; at: number; style: 'clean'; until: number }[] } | undefined => {
+  const l = (Array.isArray(x) ? x : []).filter((c: any) => c && typeof c.text === 'string' && c.text && typeof c.at === 'number' && c.at >= 0).slice(0, 60);
+  return l.length ? { trimStart: 0, trimEnd: 0, speed: 1, captions: l.map((c: any, i: number) => ({ text: c.text, align: 'center' as const, at: c.at, style: 'clean' as const, until: Math.min(l[i + 1]?.at ?? Infinity, c.at + 6) })) } : undefined; };
 /** Phone, tablet or computer, from the window only (an admin may show a promotion on one kind). */
 export const screenKind = (os: string, short: number, width: number): 'phone' | 'tablet' | 'desktop' => (os === 'web' && width >= 1024 ? 'desktop' : short >= 600 ? 'tablet' : 'phone');

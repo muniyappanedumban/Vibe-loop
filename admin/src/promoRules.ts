@@ -1,8 +1,8 @@
 // The admin-promotion part of the edit form (pages/PromoRules.tsx): what it starts from and what is sent (test/promoRules.test.ts).
 export type Frame = { url: string; kind: string; title?: string; text?: string; alt?: string; ctaLabel?: string; ctaUrl?: string | null };
 export type Seg = { langs?: string[]; platforms?: string[]; gender?: string; installed?: string; newWithinDays?: number; olderThanDays?: number; days?: number[]; hours?: number[]; totalCap?: number; lifetimeCap?: number; everyHours?: number; devices?: string[]; minVersion?: string; maxVersion?: string; plans?: string[]; accounts?: string[]; [k: string]: unknown };
-export type Words = { title: string; text?: string; ctaLabel?: string; note?: string; on?: boolean };
-export type Style = { frames?: Frame[]; product?: string; billing?: { mode: string; dailyPaise: number; totalPaise: number }; goal?: string | null; note?: string; words?: Record<string, Words>; [k: string]: unknown };
+export type Words = { title: string; text?: string; ctaLabel?: string; note?: string; subs?: string; on?: boolean };
+export type Style = { frames?: Frame[]; product?: string; billing?: { mode: string; dailyPaise: number; totalPaise: number }; goal?: string | null; note?: string; subs?: string; yearly?: boolean; pages?: string[]; words?: Record<string, Words>; [k: string]: unknown };
 export type Extra = { format: string; surfaces: string[]; style: Style; segment: Seg; perUserDaily: number };
 export const NEW_LOOKS = ['story', 'carousel', 'shorts', 'drift', 'blink'];
 export const NAMES: Record<string, string> = { image: 'Picture', video: 'Video', banner: 'Banner', card: 'Card', text: 'Words only', story: 'Story', carousel: 'Carousel', shorts: 'Short video', drift: 'Drift', blink: 'Flash card',
@@ -12,7 +12,7 @@ export const GOALS: [string, string][] = [['installs', 'App installs'], ['awaren
 /** One language's words: an empty title removes that version. A changed version is switched off until somebody checks it again. */
 export const wordsAt = (x: Extra, lang: string, b: Partial<Words>): Extra => {
   const all = { ...(x.style.words ?? {}) }; const next = { ...(all[lang] ?? { title: '' }), ...('on' in b ? {} : { on: false }), ...b };
-  if (!next.title.trim() && !next.text?.trim() && !next.ctaLabel?.trim() && !next.note?.trim()) delete all[lang]; else all[lang] = next;
+  if (!next.title.trim() && !next.text?.trim() && !next.ctaLabel?.trim() && !next.note?.trim() && !next.subs?.trim()) delete all[lang]; else all[lang] = next;
   return { ...x, style: { ...x.style, words: all } }; };
 export const toggle = <T,>(xs: T[], v: T): T[] => xs.includes(v) ? xs.filter(x => x !== v) : [...xs, v];
 export const frameAt = (x: Extra, i: number, b: Partial<Frame>): Extra => ({ ...x, style: { ...x.style, frames: (x.style.frames ?? []).map((f, j) => j === i ? { ...f, ...b } : f) } });

@@ -21,7 +21,7 @@ MAX_TEMPLATES = 50; DAY = 86_400_000
 class Words(BaseModel):
     """One language's own words. It is used only when its own switch is on: each version is checked by itself."""
     title: str = Field(min_length=1, max_length=120); text: str = Field(default="", max_length=1000); ctaLabel: str = Field(default="", max_length=30)
-    note: str = Field(default="", max_length=200); on: bool = False
+    note: str = Field(default="", max_length=200); subs: str = Field(default="", max_length=6000); on: bool = False
 
 class SegDevice(BaseModel):
     devices: list[str] = Field(default_factory=list, max_length=3); minVersion: str = Field(default="", max_length=12); maxVersion: str = Field(default="", max_length=12)
@@ -134,6 +134,7 @@ def seen_csv(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     from .routes_ad_billing import csv_safe
     d = seen(pid, 0, 1, a, db); f = io.StringIO(); w = csv.writer(f); w.writerow(["Part", "Name", "Views", "People"])
     w.writerow(["All", "", d["views"], d["people"]])
+    w.writerow(["Swiped", "", d["swipes"], d["swiped"]]); w.writerow(["Installed after a tap", "", "", d["installedAfter"]])
     for part, key in (("Place", "byPlace"), ("Device", "byPlatform"), ("Zone", "byZone"), ("State", "byState"), ("District", "byDistrict")):
         for x in d[key]: w.writerow([part, csv_safe(x["name"] or "Not known"), x["views"], x["people"]])
     for x in d["perDay"]: w.writerow(["Day", x["day"], x["views"], x["people"]])

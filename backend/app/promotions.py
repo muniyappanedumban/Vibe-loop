@@ -115,6 +115,7 @@ class Style(BaseModel):
     note: str = Field(default="", max_length=200); words: dict[str, Words] = Field(default_factory=dict, max_length=23)      # small print; one version per language
     colors: Colors | None = None; icon: str | None = Field(default=None, max_length=30, pattern=r"^[a-z0-9][a-z0-9_-]*$")
     durationSec: int = Field(default=5, ge=3, le=20); dismissible: bool = True
+    subs: str = Field(default="", max_length=6000); yearly: bool = False; pages: list[str] = Field(default_factory=list, max_length=4)      # subtitles, one line each: "0:03 words"; the same days every year
 class Seg(SegPlus, SegDevice):
     countries: list[Country] = Field(default_factory=list, max_length=50); includeTeens: bool = True; adultsOnly: bool = False
 class Zone(BaseModel):
@@ -204,7 +205,7 @@ def _apply(p: Promotion, b: PromotionIn, a: M.User):
     card = b.channel == "card"
     p.brand_id, p.channel, p.klass, p.priority, p.title, p.text, p.format = b.brandId, b.channel, b.klass, b.priority, b.title.strip(), b.text.strip(), b.format
     p.media = b.media.model_dump() if b.media else None; p.cta = b.cta.model_dump(exclude_none=True) if b.cta else None
-    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "billing", "goal", "note", "words") and v}
+    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "billing", "goal", "note", "words", "subs", "yearly", "pages") and v}
     p.style = ({"mandatoryReason": b.mandatoryReason.strip()} if not b.skippable else {}) | plus if card else b.style.model_dump(exclude_none=True)
     p.surfaces, p.screens, p.modules = (sorted(set(b.surfaces)), [], ["glow"]) if card else ([], list(dict.fromkeys(b.screens)), sorted(set(b.modules)))
     p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly, **{k: v for k, v in b.segment.model_dump().items() if (k in SegPlus.model_fields or k in SegDevice.model_fields) and v and v != "all"}}
@@ -236,8 +237,9 @@ def _recheck(db: Session, p: Promotion):
 def effective(p: Promotion, now: int | None = None) -> str:
     now = now or M.now_ms()
     if p.status == "live":
-        if p.end_at and p.end_at <= now: return "completed"
-        return "live" if not p.start_at or p.start_at <= now else "scheduled"
+        a, z = _PP.window(p, now)
+        if z and z <= now: return "completed"
+        return "live" if not a or a <= now else "scheduled"
     return p.status
 
 def pj(p: Promotion, a: M.User | None = None) -> dict:
@@ -464,10 +466,10 @@ def slot(surface: str = Query(..., pattern="^(" + "|".join(SURFACES) + ")$"), pl
     return {"item": {"id": p.id, "version": p.version, "brand": {"id": br.id, "name": br.name, "logo": br.logo_url, "verified": br.verified},
                      "label": label, "labelText": label if p.klass in OWN_CLASSES else f"{label} · {br.name}",
                      "format": p.format, "title": w["title"], "text": w["text"], "media": p.media, "cta": w["cta"], **({"note": w["note"]} if w["note"] else {}), "skippable": p.skippable,
-                     "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass, **_PP.card_extra(db, p)}, "reason": "ladder"}
+                     "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass, **_PP.card_extra(db, p), **_PP.subs_of(p, (u.profile or {}).get("lang") or "en")}, "reason": "ladder"}
 
 @router.get("/public/promos/web", dependencies=[Depends(ip_limit("web_promo"))])
-def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin)$"), db: Session = Depends(get_db)):
+def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin)$"), page: str = Query("home", pattern="^(home|hush|glow|raji)$"), db: Session = Depends(get_db)):
     """Campaign Mirror (41 decisions #32; features.campaignMirror, OFF): a live campaign whose places include "web" is also shown on the
     public site, never in Hush. The visitor is unknown and may be a child, so a campaign with any audience, age or area rule, one that
     can't be skipped, or one whose button only opens the app isn't given. Nothing about the visitor is read, stored or counted. place (owner 15 Dec): which public page asks; each has its own switch, and sign-in takes our own promotions only."""
@@ -482,6 +484,7 @@ def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin
     for p in db.scalars(select(Promotion).where(Promotion.channel == "card", Promotion.status == "live")):
         seg = p.segment or {}; z = p.zone or {}
         if p.id in matched or place not in (p.surfaces or []) or not _PP.public_ok(s, p, now) or effective(p, now) != "live" or not p.skippable or not s["formats"].get(p.format, True): continue
+        if page not in ((p.style or {}).get("pages") or ["home"]): continue      # which page of the public website; none named = its front page, as before
         if seg.get("countries") or seg.get("adultsOnly") or not seg.get("includeTeens", True) or any(v for k, v in seg.items() if k not in ("countries", "adultsOnly", "includeTeens", "days", "hours")): continue
         if any(v for k, v in z.items() if k != "strict"): continue
         if p.cta and not str(p.cta.get("url") or "").startswith("https://"): continue
@@ -509,7 +512,7 @@ def inapp(screen: str = Query(..., max_length=60), module: str = Query("glow", p
 
 class Ev(BaseModel):
     eventId: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_.:\-]+$"); promoId: str = Field(max_length=40); version: int = Field(default=1, ge=1)
-    type: str = Field(pattern="^(serve|render|view2s|w5|click|skip|hide|report|complete|close|dismiss)$"); at: int | None = None
+    type: str = Field(pattern="^(serve|render|view2s|w5|click|swipe|skip|hide|report|complete|close|dismiss)$"); at: int | None = None
     deviceId: str = Field(default="", max_length=64); kind: str = Field(default="card", pattern="^(card|inapp)$")
 class EvIn(BaseModel): events: list[Ev] = Field(min_length=1, max_length=50)
 

@@ -9,13 +9,15 @@ export const cleanPromo = (d: unknown): Promo | null => { const i = (d as { item
   const c = i.cta as Record<string, unknown> | null; const good = !!c && typeof c.label === 'string' && typeof c.url === 'string' && /^https:\/\//.test(c.url);
   return { id: String(i.id ?? ''), label: i.label, title: i.title, text: typeof i.text === 'string' ? i.text : '', note: typeof i.note === 'string' ? i.note : '', cta: good ? { label: c!.label as string, url: c!.url as string } : null }; };
 
-export function WebPromo() {
+export const PROMO_PAGES: readonly string[] = ['hush', 'glow', 'raji'];
+/** page: which page asks. A product page shows only what staff put on it: no older "web" campaign is borrowed there. */
+export function WebPromo({ page = 'home' }: { page?: string }) {
   const [p, setP] = useState<Promo | null>(null);
   useEffect(() => { if (!config.apiBaseUrl) return; const ctrl = new AbortController();
-    const ask = (place: string) => fetch(`${config.apiBaseUrl}/public/promos/web?place=${place}`, { credentials: 'omit', signal: ctrl.signal, headers: { Accept: 'application/json' } })
+    const ask = (place: string) => fetch(`${config.apiBaseUrl}/public/promos/web?place=${place}${page === 'home' ? '' : `&page=${page}`}`, { credentials: 'omit', signal: ctrl.signal, headers: { Accept: 'application/json' } })
       .then(r => r.ok ? r.json() : null).then(cleanPromo);
-    ask('landing').then(x => x ?? ask('web')).then(setP).catch(() => undefined);      // this page's own place first, then the older "web" one: one promotion, never two
-    return () => ctrl.abort(); }, []);
+    ask('landing').then(x => x ?? (page === 'home' ? ask('web') : null)).then(setP).catch(() => undefined);      // this page's own place first, then the older "web" one: one promotion, never two
+    return () => ctrl.abort(); }, [page]);
   if (!p) return null;
   return <section className="section" aria-labelledby="webpromo-title"><div className="container">
     <div className="section-head"><span className="eyebrow">{p.label}</span><h2 id="webpromo-title">{p.title}</h2>{p.text ? <p>{p.text}</p> : null}{p.note ? <p><small>{p.note}</small></p> : null}
