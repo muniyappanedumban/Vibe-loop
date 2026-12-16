@@ -23,6 +23,7 @@ def test_a_dish_only_from_the_apps_own_address(own, monkeypatch):      # noqa: F
     assert x.c.put("/posts/p_dish1/dish", headers=me, json=b).status_code == 404      # OFF
     _on(monkeypatch, OP.DISH); assert x.c.put("/posts/p_dish1/dish", headers=me, json={**b, "url": "https://evil.example/d"}).status_code == 400
     assert x.c.put("/posts/p_dish1/dish", headers=x.other, json=b).status_code == 404
+    assert x.c.put("/posts/p_dish1/dish", headers=me, json={**b, "title": "Call 9876543210 for biryani"}).status_code in (400, 422)      # public words: no phone numbers, links or abuse
     assert ok(x.c.put("/posts/p_dish1/dish", headers=me, json=b))["dish"]["appName"] == "Our Food" and ok(x.c.get("/posts/p_dish1/dish", headers=x.buyer))["dish"]["price"] == 24000
     with SessionLocal() as db: p = db.get(M.Post, "p_dish1"); p.canvas = {"dish": {**b, "app": OP.WAY["food"], "url": "https://evil.example/d"}}; db.commit()
     assert ok(x.c.get("/posts/p_dish1/dish", headers=x.buyer))["dish"] is None      # a made-up post can't send anybody elsewhere
