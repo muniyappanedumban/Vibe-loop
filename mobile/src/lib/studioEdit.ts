@@ -4,14 +4,18 @@ export const FPS = 30, JOIN_SEC = 0.5, MIN = 0.2, STEPS = 60;
 export type Look = { light: number; contrast: number; colour: number; temp: number; tint: number };
 export type Join = 'none' | 'fade' | 'black' | 'slide' | 'wipe';
 export type Clip = { id: string; url: string; name: string; kind: 'video' | 'photo' | 'still'; dur: number; start: number; end: number; speed: number; reverse: boolean; turn: 0 | 90 | 180 | 270; flip: boolean; steady: boolean;
-  zoom: number; zoomTo: number | null; x: number; y: number; sound: number; fadeIn: number; fadeOut: number; clean: boolean; look: Look; join: Join };
+  zoom: number; zoomTo: number | null; x: number; y: number; sound: number; fadeIn: number; fadeOut: number; clean: boolean; look: Look; join: Join; follow?: Follow | null };
+/** One tap on a face or thing: the moment of the file, the place on the stage (ar: its width by height; all: the whole picture was shown). */
+export type Follow = { at: number; x: number; y: number; ar: number; all: boolean };
+export type Move = 'none' | 'pop' | 'rise' | 'type' | 'word';
+export const FOLLOW_MOST = 300;
 export type Item = { id: string; at: number; until: number; [k: string]: any };
 export type TrackKind = 'captions' | 'music' | 'voice' | 'sfx' | 'broll' | 'overlay';
 export type Track = { id: string; kind: TrackKind; hidden?: boolean; locked?: boolean; items: Item[] };
-export type CapLook = { place: 'top' | 'middle' | 'bottom'; size: 'small' | 'medium' | 'big'; colour: string; mark: string | null; box: boolean };
+export type CapLook = { place: 'top' | 'middle' | 'bottom'; size: 'small' | 'medium' | 'big'; colour: string; mark: string | null; box: boolean; move?: Move };
 export type File = { url: string; name: string; kind: 'video' | 'image' | 'audio'; dur: number };
 export type Shape = '9:16' | '16:9' | '1:1' | '4:5';
-export type Project = { v: 2; title: string; shape: Shape; fit: 'fill' | 'fit' | 'soft'; files: File[]; clips: Clip[]; tracks: Track[]; captions: CapLook; even: boolean };
+export type Project = { v: 2; title: string; shape: Shape; fit: 'fill' | 'fit' | 'soft'; files: File[]; clips: Clip[]; tracks: Track[]; captions: CapLook; even: boolean; progress?: { colour: string; place: 'top' | 'bottom' } | null; cover?: { at?: number; url?: string } | null };
 
 export const LOOK: Look = { light: 0, contrast: 0, colour: 0, temp: 0, tint: 0 };
 export const CAPS: CapLook = { place: 'bottom', size: 'medium', colour: '#FFFFFF', mark: null, box: true };
@@ -30,12 +34,25 @@ export function open(b: any): Project {
     const start = num(c.start, 0, 7200, 0), dur = num(c.dur, 0, 7200, 0);
     return { id: typeof c.id === 'string' ? c.id : id(), url: c.url, name: String(c.name ?? ''), kind: ['photo', 'still'].includes(c.kind) ? c.kind : 'video', dur, start, end: Math.max(start + MIN, num(c.end, 0, 7200, dur || start + 3)),
       speed: num(c.speed ?? (b.v === 2 ? 1 : b.speed), 0.25, 4, 1), reverse: c.reverse === true, turn: [90, 180, 270].includes(c.turn) ? c.turn : 0, flip: c.flip === true, steady: c.steady === true, zoom: num(c.zoom, 1, 4, 1), zoomTo: typeof c.zoomTo === 'number' ? num(c.zoomTo, 1, 4, 1) : null,
-      x: num(c.x, 0, 1, 0.5), y: num(c.y, 0, 1, 0.5), sound: num(c.sound ?? (b.v !== 2 && b.keepOrig === false ? 0 : 1), 0, 2, 1), fadeIn: num(c.fadeIn, 0, 5, 0), fadeOut: num(c.fadeOut, 0, 5, 0), clean: c.clean === true, look: { ...LOOK, ...(c.look ?? {}) }, join: ['fade', 'black', 'slide', 'wipe'].includes(c.join) ? c.join : 'none' };
+      x: num(c.x, 0, 1, 0.5), y: num(c.y, 0, 1, 0.5), sound: num(c.sound ?? (b.v !== 2 && b.keepOrig === false ? 0 : 1), 0, 2, 1), fadeIn: num(c.fadeIn, 0, 5, 0), fadeOut: num(c.fadeOut, 0, 5, 0), clean: c.clean === true, look: { ...LOOK, ...(c.look ?? {}) }, join: ['fade', 'black', 'slide', 'wipe'].includes(c.join) ? c.join : 'none', ...(c.follow && typeof c.follow.x === 'number' && canFollow(c) ? { follow: { at: num(c.follow.at, 0, 7200, start), x: num(c.follow.x, 0, 1, 0.5), y: num(c.follow.y, 0, 1, 0.5), ar: num(c.follow.ar, 0.1, 10, 9 / 16), all: c.follow.all === true } } : {}) };
   });
   const tracks: Track[] = (b?.v === 2 && Array.isArray(b.tracks) ? b.tracks : []).filter((t: any) => t && Array.isArray(t.items)).map((t: any) => ({ ...t, items: t.items.filter((i: any) => i && i.until > i.at) }));
   const files = (Array.isArray(b?.files) ? b.files : []).filter((f: any) => FILE.test(f?.url)); const have = new Set(files.map((f: File) => f.url));
   for (const c of clips) if (!have.has(c.url)) { have.add(c.url); files.push({ url: c.url, name: c.name, kind: c.kind === 'photo' ? 'image' : 'video', dur: c.dur }); }
-  return { v: 2, title: String(b?.title ?? ''), shape: ['16:9', '1:1', '4:5'].includes(b?.shape) ? b.shape : '9:16', fit: ['fit', 'soft'].includes(b?.fit) ? b.fit : 'fill', files, clips, tracks, captions: { ...CAPS, ...(b?.captions ?? {}) }, even: b?.even !== false };
+  return { v: 2, title: String(b?.title ?? ''), shape: ['16:9', '1:1', '4:5'].includes(b?.shape) ? b.shape : '9:16', fit: ['fit', 'soft'].includes(b?.fit) ? b.fit : 'fill', files, clips, tracks, captions: { ...CAPS, ...(b?.captions ?? {}) }, even: b?.even !== false,
+    ...(b?.progress && /^#[0-9A-Fa-f]{6}$/.test(b.progress.colour) ? { progress: { colour: b.progress.colour, place: b.progress.place === 'top' ? 'top' : 'bottom' } } : {}), ...(typeof b?.cover?.at === 'number' ? { cover: { at: num(b.cover.at, 0, 7200, 0) } } : FILE.test(b?.cover?.url) ? { cover: { url: b.cover.url } } : {}) };
+}
+/** Only a video that stands as it was filmed, of up to five minutes, can follow. */
+export const canFollow = (c: Pick<Clip, 'kind' | 'turn' | 'start' | 'end'>) => (c.kind ?? 'video') === 'video' && c.turn !== 90 && c.turn !== 270 && c.end - c.start <= FOLLOW_MOST;
+/** How a caption stands a moment after it came: how many of its words are there, how big, how low and how clear. The same steps as the film's. */
+export function arriving(move: Move | undefined, i: Item, t: number): { from: number; to: number; big: number; low: number; see: number } {
+  const n = String(i.text).trim().split(/\s+/).length, still = { from: 0, to: n, big: 1, low: 0, see: 1 }, k = Math.floor((t - i.at) * FPS + 1e-6);
+  if (move === 'pop') return k < 4 ? { ...still, big: [0.7, 0.9, 1.08, 1.04][Math.max(0, k)], see: k < 1 ? 0.5 : 1 } : still;
+  if (move === 'rise') return k < 6 ? { ...still, low: (6 - k) / 6, see: (k + 1) / 7 } : still;
+  if (move !== 'type' && move !== 'word') return still;
+  const said = Array.isArray(i.words) && i.words.length === n ? i.words.map((w: any) => Number(w.at)) : null, step = move === 'type' ? Math.min(0.4, (i.until - i.at) / n) : (i.until - i.at) / n;
+  let to = 1; while (to < n && t >= (said ? said[to] : i.at + to * step) - 1e-6) to++;
+  return { ...still, from: move === 'word' ? to - 1 : 0, to };
 }
 
 /** A clip's time in the film, in whole pictures: the same sum as the server's. */
@@ -70,7 +87,9 @@ export function follow(was: Project, cs: Clip[]): Project {
   return { ...was, clips: cs.map(c => { const { of: _of, ...x } = c as any; return x as Clip; }), tracks };
 }
 
-export const setClip = (p: Project, cid: string, v: Partial<Clip>): Project => follow(p, p.clips.map(c => (c.id === cid ? { ...c, ...v } : c)));
+export const setClip = (p: Project, cid: string, v: Partial<Clip>): Project => follow(p, p.clips.map(c => (c.id === cid ? kept({ ...c, ...v }, c) : c)));
+/** A mirrored picture has the tapped thing on its other side; a clip that can't follow lets it go. */
+const kept = (c: Clip, was: Clip): Clip => (!c.follow ? c : !canFollow(c) ? { ...c, follow: null } : c.flip !== was.flip && c.follow === was.follow ? { ...c, follow: { ...c.follow, x: r3(1 - c.follow.x) } } : c);
 export const addFiles = (p: Project, fs: File[], after?: string): Project => {
   const known = new Set(p.files.map(f => f.url)), new_ = fs.filter(f => f.kind !== 'audio').map(clipOf), k = after ? p.clips.findIndex(c => c.id === after) + 1 : p.clips.length;
   return { ...follow(p, [...p.clips.slice(0, k), ...new_, ...p.clips.slice(k)]), files: [...p.files, ...fs.filter(f => !known.has(f.url))] };
