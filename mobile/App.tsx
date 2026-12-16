@@ -146,6 +146,7 @@ import { Payments, PaymentResult } from './src/screens/Payments';
 import { OutboxScreen } from './src/screens/OutboxScreen';
 import { VibeSafe } from './src/screens/VibeSafe';
 import { AppLockOverlay } from './src/lib/appLock';
+import { QuickHide, QuickHideCover } from './src/lib/quickHide';
 import { DataUse } from './src/screens/DataUse';
 import { EditProfile } from './src/screens/EditProfile';
 import { YourActivity } from './src/components/StoryMore';
@@ -381,6 +382,7 @@ export default function App() {
   if (lookSeen.current !== lookV) { lookSeen.current = lookV; try { lookState.current = navRef.isReady() ? navRef.getRootState() : undefined; } catch { lookState.current = undefined; } }
   return (
     <SafeAreaProvider style={{ backgroundColor: C.bg }}>
+      <QuickHide goHome={() => { try { if (navRef.isReady()) (navRef as any).navigate(chatRoot ? 'ChatMain' : 'Main'); } catch {} }}>
       <AppStatusBar mod={chatRoot ? "chat" : "social"} />
       <AppErrorBoundary>
       <NavigationContainer key={rootKey(uiLang, lookV)} initialState={lookState.current} ref={navRef} onReady={() => { onReady(); trackRoute(); }} onStateChange={trackRoute} theme={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: C.bg } }}>
@@ -421,7 +423,8 @@ export default function App() {
       <GateOverlay />
       {splashFor(module) ? null : <LaunchLogo />}
       <PrivacyCover />
-      <AppLockOverlay />
+      <QuickHideCover /><AppLockOverlay />
+      </QuickHide>
     </SafeAreaProvider>
   );
 }

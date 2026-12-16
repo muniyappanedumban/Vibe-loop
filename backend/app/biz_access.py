@@ -44,6 +44,8 @@ GRANTS["viewer"] = GRANTS["read_only"]; GRANTS["manager"] = GRANTS["campaign_man
 # (methods, path regex, permission). First match wins; anything else under /business needs owner/admin.
 R = re.compile
 RULES = [
+    ({"GET"}, R(r"^/business/(ad-bundles|hood-sponsor/[^/]+)$"), "campaigns.read"),
+    ({"POST", "DELETE"}, R(r"^/business/hood-sponsor/[^/]+$"), "campaigns.write"),
     ({"GET"}, R(r"^/business/account$"), "campaigns.read"),
     ({"GET"}, R(r"^/business/notifications$"), "campaigns.read"),          # R176 35: the business notices (business_notices.py)
     ({"POST"}, R(r"^/business/notifications/[^/]+/read$"), "campaigns.read"),

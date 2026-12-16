@@ -79,6 +79,8 @@ SETTINGS = [
     _s("limits.jobsInterviewDaysAhead", "global", "Jobs: how far ahead an interview may be set (days)", "int", 90, True, "R96.", min=1, max=365),
     _s("limits.jobsInterviewCallBeforeMin", "global", "Jobs: the applicant may call this many minutes before the interview", "int", 15, True, "R96.", min=0, max=240),
     _s("limits.jobsInterviewCallAfterMin", "global", "Jobs: ... and this many minutes after it", "int", 120, True, "R96.", min=15, max=1440),
+    _s("limits.loopPathsMax", "global", "Posts: choices under one post", "int", 3, True, "Choose what happens next.", min=1, max=10),
+    _s("limits.hoodSponsorDays", "global", "Hoods: longest sponsorship, in days", "int", 90, True, "A Hood with a sponsor.", min=1, max=3650),
     _s("limits.hoodEventsUpcoming", "global", "Hoods: upcoming events per Hood", "int", 50, True, "R96.", min=1, max=1000),
     _s("limits.hoodEventsKeepDays", "global", "Hoods: days an ended event is kept", "int", 30, True, "R96: reputation counts kept events.", min=1, max=365),
     _s("limits.hoodRegularMessages", "global", "Hoods: messages for the Regular badge", "int", 50, True, "R96.", min=1, max=100000),
