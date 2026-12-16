@@ -1,7 +1,7 @@
 """The rows of the shop's reports, read from the kept records: bills, settlements, money back, wallets, plans. The columns, totals and files are shop_papers.table(). Test payments are left out.
 What isn't known stays empty (None), it is never shown as 0. What stores sold is never added to what LoopVib earned."""
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_money as MO, shop_papers as PA
 
@@ -34,7 +34,11 @@ def _papers(db: Session, a: int, b: int, store: ST | None, near) -> list[dict]:
     q = select(M.KV, P).join(P, P.id == M.KV.key).join(ST, ST.id == P.store_id).where(M.KV.ns == "shop_bill", P.at < b).order_by(P.at)
     if store: q = q.where(P.store_id == store.id)
     if near is not None: q = q.where(near)
-    return [d for kv, p in _all(db, q) for d in (kv.value or {}).get("papers", []) if a <= d["at"] < b and (d["who"] == store.id if store else d["who"] == "loopvib")]
+    out = [d for kv, p in _all(db, q) for d in (kv.value or {}).get("papers", []) if a <= d["at"] < b and (d["who"] == store.id if store else d["who"] == "loopvib")]
+    if store: return out
+    more = select(M.KV, ST.id).join(ST, ST.id == func.split_part(M.KV.key, ":", 1)).where(M.KV.ns == "shop_fee_bill").order_by(M.KV.key)      # our invoices to the stores (shop_fee_papers.py)
+    if near is not None: more = more.where(near)
+    return out + [d for kv, _ in _all(db, more) for d in (kv.value or {}).get("papers", []) if a <= d["at"] < b]
 
 def _group(rows: list[dict], key: tuple, adds: tuple) -> list[dict]:
     out: dict = {}
@@ -78,7 +82,7 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
         return PA.by_service(recs)
     if name == "gst": return PA.gst_rows(_papers(db, a, b, store, near))
     if name == "money_back":
-        return [{"at": x["at"], "order": o.number, "store": s.name, "why": x["why"], "amount": x["gross"] + (x.get("buyerFee") or 0), "tax": x["tax"], "paidBy": s.name if p.state == "delivered" else "Nobody: it wasn't delivered", "state": "Asked for" if x["state"] == "asked" else "By hand"} for x, p, o, s in _backs(db, a, b, store, near) if x["state"] != "nothing was paid"]
+        return [{"at": x["at"], "order": o.number, "store": s.name, "why": x["why"], "amount": x["gross"] + (x.get("buyerFee") or 0), "tax": x["tax"], "paidBy": s.name if p.state == "delivered" else "Nobody: it wasn't delivered", "state": "Asked for" if x["state"] == "asked" else "Paid back" if x.get("paid") else "By hand"} for x, p, o, s in _backs(db, a, b, store, near) if x["state"] != "nothing was paid"]
     if name == "cash_book":
         if not store: raise HTTPException(422, "Choose a store")
         from .shop_pay import cash_rows

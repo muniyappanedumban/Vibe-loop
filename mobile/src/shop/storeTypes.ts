@@ -24,6 +24,8 @@ export type Item = { id: string; storeId: string; state: ItemState; reason: stri
   age18: boolean; mostPerOrder: number | null; offeredLater: boolean; combo: { productId: string; variantId?: string | null; qty: number }[]; bulk: { from: number; price: number }[]; stock: number | null; onHand: number | null; lowAt: number | null; sold: number; variants: Size[] };
 export type StockRow = { productId: string; variantId: string | null; name: string; onHand: number; held: number; free: number; damaged: number; lowAt: number | null };
 export type StockMove = { kind: string; qty: number; note: string; variantId: string | null; at: number };
+/** LoopVib's own invoice to the store for one month (server shop_fee_papers.py) */
+export type FeeMonth = { month: string; name: string; papers: { title: string; number: string | null; at: number; total: number; tax: number; credit: boolean }[] };
 export type Coming = { name: string; vehicle: string | null; back: boolean; metres: number | null; minutes: number | null; live: { lat: number; lng: number; at: number } | null; map: { url: string; credit?: string } | null; store: { lat: number; lng: number } | null };
 export type PartState = 'placed' | 'accepted' | 'packed' | 'picked_up' | 'delivered' | 'refused' | 'cancelled' | 'came_back';
 export type Problem = { id: string; what: string; text: string; media: string[]; want: string; state: string; answer: string | null; lineId: string | null; at: number };

@@ -75,8 +75,8 @@ def credit_note(bill: dict, back: dict, at: int, number: str | None, reason: str
 
 def words(d: dict) -> list[str]:
     """The small lines under the sums, in plain words."""
-    out = [f"Order {d['order']}" + (f", part {d['part']}" if d.get("part") else "")]
-    if d["kind"] == "credit": out += [f"For {d['against']}. Why: {d['reason']}", "Less: what went back to the buyer."]
+    out = [f"LoopVib's fees of {d['order']}" if d.get("month") else f"Order {d['order']}" + (f", part {d['part']}" if d.get("part") else "")]
+    if d["kind"] == "credit": out += [f"For {d['against']}. Why: {d['reason']}", "Less: our fee on what went back to buyers." if d.get("month") else "Less: what went back to the buyer."]
     elif not d["seller"].get("gstin"): out.append("This seller has no GST number. No GST was taken.")
     if d.get("noReturn"): out.append("No return, unless it came damaged, wrong, spoilt or not at all: " + ", ".join(d["noReturn"]))
     return [*out, "TEST: no real payment."] if d["test"] else out

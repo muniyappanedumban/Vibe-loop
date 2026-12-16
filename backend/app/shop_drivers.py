@@ -193,12 +193,13 @@ class Pt(BaseModel): lat: float = Field(ge=6, le=38, allow_inf_nan=False); lng: 
 class Near(BaseModel): at: Pt | None = None
 
 def cash_at(j: ShopJob) -> str: return "picked" if j.work == "parcels" else "delivered"      # who sends a parcel pays when it is picked up
+def cash_to(j: ShopJob) -> str: return "store" if any(s.get("cashTo") == "store" for s in j.steps or []) else "loopvib"      # shop_pay.on_job says so when the job is taken
 def _counter(j: ShopJob) -> bool: return j.work == "parcels" and bool(j.to_enc) and json.loads(C.decrypt(j.to_enc)).get("counter") is True      # nobody at a courier's counter knows a code
 def job_view(j: ShopJob, full: bool, frm: tuple | None = None, vehicle: str | None = None) -> dict:
     """What its driver sees. Before taking it (full=False): the area, never the name or the door."""
     trip = metres(j.from_lat, j.from_lng, j.to_lat, j.to_lng)
     o = {"id": j.id, "work": j.work, "state": j.state, "from": j.from_name, "area": j.to_area, "trip": trip, "minutes": about(trip, vehicle), "away": metres(*frm, j.from_lat, j.from_lng) if frm else None,
-         "packets": j.packets, "cashPaise": j.cash_paise, "payPaise": j.pay_paise, "dueAt": j.due_at, "cashAt": cash_at(j)}
+         "packets": j.packets, "cashPaise": j.cash_paise, "payPaise": j.pay_paise, "dueAt": j.due_at, "cashAt": cash_at(j), "cashTo": cash_to(j)}
     if full:
         to = json.loads(C.decrypt(j.to_enc)) if j.to_enc and j.state in LIVE else None; frm_ = to.pop("from", None) if to else None      # a parcel's sender lives there: sealed with the rest
         if j.state == "going_back": to = None      # on the way back nobody needs the other home any more
@@ -404,7 +405,7 @@ def day(day: str = Query("", pattern=r"^(\d{4}-\d{2}-\d{2})?$"), u: M.User = Dep
     from .driver_day import more
     from .lift_drive import of_day
     total = sum(p or 0 for p in pay) if pay and None not in pay else None
-    return {"day": day, "trips": {w: n for w in WORKS if (n := sum(j.work == w for j in js))}, "cashPaise": sum(j.cash_taken or 0 for j in js), "payPaise": sum(p or 0 for p in pay) if pay and None not in pay else None,
+    return {"day": day, "trips": {w: n for w in WORKS if (n := sum(j.work == w for j in js))}, "cashPaise": sum(j.cash_taken or 0 for j in js if cash_to(j) != "store"), "cashStore": sum(j.cash_taken or 0 for j in js if cash_to(j) == "store"), "payPaise": sum(p or 0 for p in pay) if pay and None not in pay else None,
             "back": sum(j.state == "came_back" for j in js), "minutes": ((v.get("ms") or 0) + run) // MIN, "weekMinutes": (sum((x.get("ms") or 0) for x in vals.values()) + run) // MIN, "costs": v.get("costs") or [],
             "jobs": [{"id": j.id, "work": j.work, "from": j.from_name, "area": j.to_area, "state": j.state, "at": j.over_at, "cashPaise": j.cash_taken or 0} for j in js], "more": more(db, u, d, v, total, day == _day()), "lift": of_day(db, u.id, a, a + DAY)}
 
