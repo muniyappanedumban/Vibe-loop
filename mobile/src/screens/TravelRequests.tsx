@@ -55,7 +55,7 @@ function One({ id, navigation }: { id: string; navigation: any }) {
   return <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={r.what} sub={`${$t(K + 'number', 'Number')} ${r.number}`} />
     <Card><Text style={T.h3} accessibilityLiveRegion="polite">{stateWord(r, $t)}</Text>{r.why ? <Text style={T.body}>{r.why}</Text> : null}
       <Text style={[T.small, { marginTop: S.sm }]}>{[kindWord(r.kind, $t), timeLine(r)].join(', ')}</Text>
-      <Text style={T.small}>{[r.kind === 'stay' ? $t(K + 'rooms', '{n} rooms').replace('{n}', String(r.many)) : r.kind === 'parking' ? $t(K + 'spaces', '{n} spaces').replace('{n}', String(r.many)) : '', r.kind !== 'parking' ? $t(K + 'people', '{n} people').replace('{n}', String(r.people)) : ''].filter(Boolean).join(', ')}</Text>
+      <Text style={T.small}>{[r.kind === 'stay' ? $t(K + 'rooms', 'Rooms: {n}').replace('{n}', String(r.many)) : r.kind === 'parking' ? $t(K + 'spaces', 'Spaces: {n}').replace('{n}', String(r.many)) : '', r.kind !== 'parking' ? $t(K + 'people', 'People: {n}').replace('{n}', String(r.people)) : ''].filter(Boolean).join(', ')}</Text>
       <Text style={[T.body, { fontWeight: '700', marginTop: S.sm }]}>{$t(K + 'pay', '{p}, paid at the business').replace('{p}', money(r.totalPaise))}</Text>
       {r.depositPaise ? <Text style={T.small}>{$t(K + 'deposit', 'Deposit {p}, given back by the business').replace('{p}', money(r.depositPaise))}</Text> : null}
       <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{shop ? r.with ?? $t(K + 'gone', 'This person left LoopVib') : r.shop.name}</Text>{r.note ? <Text style={T.small}>{r.note}</Text> : null}
