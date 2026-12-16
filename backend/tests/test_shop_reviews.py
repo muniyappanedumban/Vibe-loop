@@ -59,3 +59,6 @@ def test_compare_prices_like_and_report(x):
 def test_off_is_gone(x, monkeypatch):
     monkeypatch.setitem(BASE["features"], "shopReviews", False); monkeypatch.setitem(BASE["features"], "shopCompare", False)
     for p in (url(x.rice), f"/shop/compare?ids={x.rice},{x.dal}", url(x.rice, "others"), url(x.rice, "prices"), f"/shop/stores/{x.sid}/reviews"): assert x.c.get(p, headers=x.seller if "stores" in p else x.buyer).status_code == 404, p
+
+def test_the_waiting_payment_is_named_only_while_it_waits(x):
+    ok(put(x, x.rice, 1)); assert buy(x)["payOrderId"] is None

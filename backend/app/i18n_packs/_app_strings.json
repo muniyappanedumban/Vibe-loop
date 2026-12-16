@@ -14101,5 +14101,15 @@
   "app.shop.about_order": "Is it about an order?",
   "app.shop.about_order_sub": "Open My orders",
   "app.shop.print": "Print and Xerox",
-  "app.shop.book": "Book a visit"
+  "app.shop.book": "Book a visit",
+  "app.shop.pay_now": "Pay for your order",
+  "app.shop.pay_note": "The shops are told when your payment is confirmed. Your products are kept for you for a few minutes.",
+  "app.shop.pay_open": "Pay now",
+  "app.shop.pay_waiting": "Waiting for your payment. The shop sees the order when it is paid.",
+  "app.shop.pay_back_all": "All of your money goes back to you.",
+  "app.shop.pay_back_part": "Part of your money goes back to you.",
+  "app.shop.bill_off": "{a} less {b} offer",
+  "app.shop.bill_back": "Goes back to you",
+  "app.shop.bill_gst": "GST in it: {t}",
+  "app.shop.bill_test": "Test payment. Not a real bill."
 }
