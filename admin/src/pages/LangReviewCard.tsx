@@ -10,7 +10,7 @@ type Queue = { lang: string; reviewer: { id: string; handle: string } | null; yo
 export default function LangReviewCard({ lang }: { lang: string }) {
   const { Card, Pill } = KIT;
   const [q, setQ] = useState<Queue | null>(null); const [edit, setEdit] = useState<Record<string, string>>({}); const [who, setWho] = useState(''); const [msg, setMsg] = useState('');
-  const load = useCallback(async () => { try { setQ(await api<Queue>(`/admin/i18n/${lang}/review?limit=25`)); } catch { setQ(null); } }, [lang]);
+  const load = useCallback(async () => { if (lang === 'en') { setQ(null); return; } try { setQ(await api<Queue>(`/admin/i18n/${lang}/review?limit=25`)); } catch { setQ(null); } }, [lang]);
   useEffect(() => { setEdit({}); setMsg(''); load(); }, [load]);
   if (!q || lang === 'en') return null;
   const approve = async (it: Item) => { try { await api(`/admin/i18n/${lang}/review`, { method: 'POST', body: { key: it.key, text: (edit[it.key] ?? it.draft).trim() } }); setMsg(`Approved ${it.key}`); await load(); } catch (e) { setMsg((e as Error).message); } };
