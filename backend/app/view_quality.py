@@ -262,7 +262,7 @@ def qualified(db: Session, creators: list[str] | None, day: str) -> tuple[list[d
     rows, left = [], []; at = int(dt.datetime.fromisoformat(day + "T12:00:00+05:30").timestamp() * 1000)
     for d in db.scalars(q.order_by(D.item_id)):
         kind = "live" if d.kind == "live" else "video" if not r["longFrom"] or d.length_sec is None else "long" if d.length_sec >= r["longFrom"] else "short"
-        row = {"creator": d.author_id, "ref": d.item_id, "at": at}
+        row = {"creator": d.author_id, "ref": d.item_id, "at": at, "rev": d.rev}
         if d.ok: rows.append({**row, "event": f"viewday:{d.item_id}:{day}:{d.rev}", "kind": kind, "units": d.ok})
         if d.ok_ms >= 60_000: rows.append({**row, "event": f"watchday:{d.item_id}:{day}:{d.rev}", "kind": "watch", "units": d.ok_ms // 60_000})
         left += [(d.author_id, d.item_id, k, n) for k, n in (d.out or {}).items() if n]
