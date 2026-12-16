@@ -12,7 +12,7 @@ export function cameFrom(m: Told, day: (t: number) => string, say: Say): string 
 }
 /** Where a source opens. A page of another website opens only when its address is a plain web address. */
 export function sourceDoor(s: Source): { route: string; params: { slug: string } | { id: string } } | { url: string } | null {
-  if (s.kind === 'help' && s.slug) return { route: 'Help', params: { slug: s.slug } };
+  if (s.kind === 'help' && s.slug) return { route: 'HelpArticle', params: { slug: s.slug } };
   if (s.kind === 'shop' && s.productId) return { route: 'ShopProduct', params: { id: s.productId } };
   return s.kind === 'site' && /^https?:\/\/[^\s/]+/.test(s.url ?? '') ? { url: s.url! } : null;
 }

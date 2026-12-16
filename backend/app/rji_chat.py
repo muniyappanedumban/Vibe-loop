@@ -156,7 +156,7 @@ def _help(db: Session, u: M.User, text: str, lang: str) -> tuple[str, list]:
         found = search(q=text[:80] if len(text) >= 2 else text + " ", module="glow", platform=None, mode=None, lang=lang[:2], state=u.state or None, district=None, appVersion=None, db=db)["items"][:3]
     except Exception: found = []
     if not found: return ("I could not find an approved help answer for that. Ask me in other words, or open Help & support.", [])
-    return ("These help pages answer that:", [{"label": x["title"][:40], "route": f"Help:{x['slug']}"} for x in found])
+    return ("These help pages answer that:", [{"label": x["title"][:40], "route": f"HelpArticle:{x['slug']}"} for x in found])
 
 
 class ChatIn(BaseModel):

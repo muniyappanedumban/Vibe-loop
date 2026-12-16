@@ -9,7 +9,7 @@ test('a memory says how and when it came, and an old one only when', () => {
 });
 test('a source opens our own page or a plain web address, nothing else', () => {
   const s = { title: 't', says: '', at: null };
-  assert.deepEqual(sourceDoor({ ...s, kind: 'help', slug: 'a' }), { route: 'Help', params: { slug: 'a' } });
+  assert.deepEqual(sourceDoor({ ...s, kind: 'help', slug: 'a' }), { route: 'HelpArticle', params: { slug: 'a' } });
   assert.deepEqual(sourceDoor({ ...s, kind: 'shop', productId: 'p' }), { route: 'ShopProduct', params: { id: 'p' } });
   assert.deepEqual(sourceDoor({ ...s, kind: 'site', url: 'https://a.example/x' }), { url: 'https://a.example/x' });
   for (const url of ['javascript:alert(1)', 'intent://x', '', undefined]) assert.equal(sourceDoor({ ...s, kind: 'site', url }), null);
