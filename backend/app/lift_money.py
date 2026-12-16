@@ -34,6 +34,7 @@ def _line(db: Session, kind: str, uid: str | None, service: str, state: str | No
     """{amount, gst}, or None: not set, or switched off for these people by a rule (then it isn't taken: 0)."""
     w = {k: v for k, v in {"person": uid, "service": service, "state": state, "city": district, "plan": plan}.items() if v}; now = M.now_ms()
     rs = [r for r in SP.rules(db) if r["kind"] == KEYS[kind]]; l = MO.line(rs, KEYS[kind], w, now, base=base, metres=km * 1000)
+    if l and not l.get("notSet") and l["gross"] and not SP.sold(db, uid, KIND): return {"amount": 0, "gst": 0}      # our fee is not seen and not taken while its payment is off: the lift goes on without it
     if l: return None if l.get("notSet") else {"amount": l["gross"], "gst": l["tax"]}
     return {"amount": 0, "gst": 0} if any(MO.fits(r.get("scope"), w) and MO._live(r, now) for r in rs) else None      # a rule is there and says: not for them
 
@@ -56,7 +57,7 @@ def _opening(db: Session, v: V) -> tuple[F | None, dict | None]:
     if not f or not f["amount"]: return None, None
     return (row, {"amount": row.amount, "gst": row.gst}) if row and row.state == "due" else (None, f)
 
-def owed(db: Session, uid: str) -> F | None: return db.scalar(select(F).where(F.who_id == uid, F.kind == "driver", F.state == "due").order_by(F.at).limit(1))
+def owed(db: Session, uid: str) -> F | None: return db.scalar(select(F).where(F.who_id == uid, F.kind == "driver", F.state == "due").order_by(F.at).limit(1)) if SP.sold(db, uid, KIND) else None      # nobody is kept from working by a fee that can't be paid now
 
 def driver_why(db: Session, uid: str, vehicle: V | None) -> str | None:
     """Why this driver gets no new lift now, or None. What runs is always finished."""
@@ -248,6 +249,7 @@ class TipIn(BaseModel): amount: int = Field(gt=0, le=1_000_000); way: Literal["u
 def give(about: About, bid: str, b: TipIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """The person says what they gave. Nobody checked it, so it is never called paid. One for each; the same again is the same."""
     d, r, i = _asked(db, u, about, bid)
+    if b.way == "cash" and not SP.cash_ok(db, u, "driver", b.amount): raise HTTPException(409, "Cash isn't open now")
     if b.amount > r["most"]: raise HTTPException(422, f"At most ₹{PA.rupees(r['most'])}")
     if insert_once(db, TP, about=about, about_id=i, person_id=u.id, driver_id=d.id, amount=b.amount, way=b.way): db.add(M.Notice(user_id=d.id, kind="orders", title="Somebody said thank you", body=f"₹{PA.rupees(b.amount)}, {'by UPI' if b.way == 'upi' else 'in cash'}, as they told us. Look in your own UPI app.", route="LiftWork", params={}))
     db.commit(); return _tip_json(db, about, d, r, i)
@@ -259,3 +261,13 @@ def ready() -> None:
     """Joins lift.py. Called once from main."""
     from . import lift
     if on_step not in lift.ON_STEP: lift.ON_STEP.append(on_step)
+
+
+def _see(db: Session, o: M.Order):
+    """From the payment of a fee to what it was for (order_open.py). The driver said yes before the fee is asked, so nobody is waited for."""
+    f = db.get(F, o.ref_id)
+    return None if not f else ("LiftOrder", {"id": f.order_id}, None) if f.kind == "person" else ("LiftVehicles", {}, None) if f.kind == "open" else ("LiftWork", {}, None)
+try:
+    from .order_open import SEE as _SEE
+    _SEE[KIND] = _see
+except ImportError: pass

@@ -32,10 +32,13 @@ def store_total(o: O, p: P, first: bool) -> int:
     """What is paid at this door: the part, and once the buyer's own LoopVib fee."""
     return (p.total or 0) + (sum(c["amount"] for c in o.costs or [] if c["key"] == "fee") if first else 0)
 
-def pay_ways(db: Session, u: M.User, stores: list[S.ShopStore] = ()) -> list[dict]:
-    out = []
+def pay_ways(db: Session, u: M.User, stores: list[S.ShopStore] = (), amount: int = 0) -> list[dict]:
+    """Only what is open now. Online is the start; cash has its own switch, places and highest amount (money_pauses.cash)."""
+    from .shop_pay import cash_ok, sold
+    out = []; online = sold(db, u, "shop_order")
     for k, n, part, note in PAY_WAYS:
         if not (all(B.on(db, u, part, s) for s in stores) if stores else B.on(db, u, part)): continue
+        if not (cash_ok(db, u, "delivery", amount) if k == "cash" else online): continue
         ok = k == "cash" or k in PAY; out.append({"id": k, "name": n, "note": note, "open": ok, "why": None if ok else "Not open yet"})
     return out
 
@@ -73,7 +76,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
         if not M.now_ms() + B.HOUR <= later_at <= M.now_ms() + 30 * B.DAY: raise HTTPException(422, "Choose a time between one hour and 30 days from now")
         if not all(l["item"].offered_later for p in parts.values() for l in p["lines"]): raise HTTPException(409, "Not everything in the cart can be ordered for later")
     if order_way == "store": pay_way = "store"      # agreed with the store itself
-    elif not (w := next((w for w in pay_ways(db, u, stores) if w["id"] == pay_way), None)) or not w["open"]: raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
+    elif not (w := next((w for w in pay_ways(db, u, stores, q["total"]) if w["id"] == pay_way), None)) or not w["open"]: raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
     online = pay_way in PAY; now = M.now_ms(); number = _number()
     while db.scalar(select(O.id).where(O.number == number)): number = _number()
     o = O(number=number, buyer_id=u.id, key=key, way=order_way, total=q["total"], costs=[{k: c[k] for k in ("key", "name", "amount", "tax", "bps") if k in c} for c in js["costs"]], pay_way=pay_way, pay_state="waiting" if online else "none", address=B.seal({k: v for k, v in js["address"].items() if k in ("name", "phone", "text")}) if deliver else None,

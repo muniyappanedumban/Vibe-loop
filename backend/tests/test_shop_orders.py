@@ -125,6 +125,23 @@ def test_a_code_works_once_for_one_person(shop):
         assert sorted(got) == ["You have already used this offer", "yes"], got
     with SessionLocal() as db: assert db.get(S.ShopOffer, o["id"]).used == 1
 
+def test_only_the_ways_to_pay_that_are_open(shop, monkeypatch):
+    """Owner, 17 Dec: online first, cash only when the admin switched it on; LoopVib's own fee is not seen while its payment is off; an order made with cash is finished."""
+    from app import money_pauses as MP, shop_pay as SP
+    x = shop; open_, most = set(), [0]; monkeypatch.setattr(MP, "shown", lambda db, u, kind: kind in open_, raising=False); monkeypatch.setattr(MP, "cash", lambda db, u, what, amount=0: 0 < most[0] and amount <= most[0], raising=False)
+    for f in ("shopUpi", "shopCards"): monkeypatch.setitem(BASE["features"], f, True)
+    with SessionLocal() as db: r = S.ShopFeeRule(kind="buyer_fee", rule={"on": True, "scope": {}, "amount": 700}, from_at=1, by_id="t"); db.add(r); db.commit(); rid = r.id
+    try:
+        ways = lambda: [w["id"] for w in ok(x.c.get("/shop/pay-ways", headers=x.buyer))]; cart = lambda: ok(x.c.get("/shop/cart", headers=x.buyer))      # noqa: E731
+        ok(put(x, x.dal, 1)); assert ways() == [] and cart()["total"] == 8000; refused = buy(x, code=409)["detail"]["code"]; assert refused == "pay_closed"
+        most[0] = 7999; assert ways() == []; buy(x, code=409); most[0] = 8000; assert ways() == ["cash"]; o = buy(x)
+        most[0] = 0; do(x, o["parts"][0]["id"], "accept")      # agreed before: it goes on
+        open_ |= {"shop_order", "shop_fee"}; ok(put(x, x.dal, 1)); assert ways() == ["upi", "cards"] and cart()["total"] == 8700 and buy(x, code=409)["detail"]["code"] == "pay_closed"
+        with SessionLocal() as db:
+            uid = db.scalar(select(S.ShopOrder.buyer_id).where(S.ShopOrder.id == o["id"])); monkeypatch.setattr(SP, "settings", lambda db: {**{k: v[0] for k, v in SP.SET.items()}, "needPlanDriver": True, "stopOwing": False}); assert SP.may_work(db, uid) == "Choose a plan first"; open_.clear(); assert SP.may_work(db, uid) is None      # nobody must buy what can't be bought
+    finally:
+        with SessionLocal() as db: db.get(S.ShopFeeRule, rid).until_at = 2; db.commit()
+
 def test_the_clock(shop, monkeypatch):
     x = shop; ok(put(x, x.rice, 2)); p = buy(x)["parts"][0]["id"]; now = M.now_ms()
     with SessionLocal() as db: assert OR.sweep(db)["unanswered"] == 0; db.get(S.ShopOrderPart, p).answer_by = now - 1; db.commit(); assert OR.sweep(db)["unanswered"] == 1

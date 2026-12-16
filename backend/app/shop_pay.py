@@ -54,6 +54,18 @@ def tax_rates(db: Session) -> tuple[int | None, int | None]:
 
 def lock(db: Session, name: str) -> None: db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"shopmoney:{name}"})
 
+def sold(db: Session, who, kind: str) -> bool:
+    """May this person see and begin this payment to LoopVib now (owner, 17 Dec: nothing is shown until the admin switched it on)? who: the person or their id. The answer is money_pauses' alone."""
+    from . import money_pauses as MP
+    if not hasattr(MP, "shown"): return True
+    return MP.shown(db, db.get(M.User, who) if isinstance(who, str) else who, kind)
+
+def cash_ok(db: Session, who, what: str, amount: int = 0) -> bool:
+    """Cash at the door (delivery) or to the driver, for a NEW order only. What was ordered with cash is finished as agreed."""
+    from . import money_pauses as MP
+    if not hasattr(MP, "cash"): return True
+    return MP.cash(db, db.get(M.User, who) if isinstance(who, str) else who, what, amount)
+
 def rules(db: Session) -> list[dict]:
     from .shop_base import fee_rules
     return fee_rules(db)
@@ -145,8 +157,8 @@ def closing(db: Session, uid: str) -> None:
 def _good(db: Session, uid: str, side: str, store_id: str | None) -> str | None:
     v, Side_ = settings(db), side.capitalize()
     if (n := MO.left(wallet(db, uid, side))) < 0 and v["stopOwing"]: return f"Pay the ₹{PA.rupees(-n)} that is still owed first"
-    if v[f"needPlan{Side_}"] and not plan_now(db, uid, side, store_id): return "Choose a plan first"
-    if v[f"needWallet{Side_}"] and SA.live(db, "shopWallet"):
+    if v[f"needPlan{Side_}"] and sold(db, uid, "shop_fee") and not plan_now(db, uid, side, store_id): return "Choose a plan first"
+    if v[f"needWallet{Side_}"] and SA.live(db, "shopWallet") and sold(db, uid, "shop_wallet"):
         m = MO.may_open(wallet(db, uid, side), True, v[f"smallest{Side_}"])
         if not m["ok"]: return f"Add ₹{PA.rupees(m['add'])} to your wallet first"
     return None
@@ -219,6 +231,7 @@ def take_plan(pid: str, b: TakeIn, u: M.User = Depends(write_limit("shop")), db:
     c = cost(db, u.id, pl, s)
     if "plan" in c["notSet"]: raise HTTPException(409, "This plan has no price yet")
     if b.total is not None and b.total != c["total"]: raise HTTPException(409, "The price changed. Look at it again before you pay")
+    if c["total"] and not sold(db, u, "shop_fee"): raise HTTPException(409, "This payment isn't open now. Nothing was charged")      # from the wallet too: a renewal is a new payment
     db.add(use); db.flush(); kv_put(db, PAID, use.id, {**c, "how": b.pay})
     if c["total"] == 0: _start(db, use, pl); db.commit(); return {"use": use_json(use, pl), "payUrl": None}
     if b.pay == "wallet":
@@ -799,3 +812,17 @@ def loop(stop) -> None:
         except Exception: log.exception("shop money clock")
 
 from . import shop_pay_desks, shop_banner_money  # noqa: E402,F401  the admin's desks, and the prices of banners
+
+
+# ---------------------------------------------------------------- from a payment back to the same order (order_open.py, vibeloop6)
+def _see_order(db: Session, o: M.Order):
+    return "ShopOrder", {"id": o.ref_id}, "store" if db.scalar(select(P.id).where(P.order_id == o.ref_id, P.state == "placed").limit(1)) else None
+def _see_plan(db: Session, o: M.Order):
+    use = db.get(U, o.ref_id); pl = db.get(PL, use.plan_id) if use else None
+    return ("ShopPlans", {"side": pl.side, **({"id": use.store_id} if use.store_id else {})}, None) if pl else None
+def _see_wallet(db: Session, o: M.Order): return "ShopPlans", {"side": "driver" if (o.note or "").startswith("driver:") else "store"}, None
+def _see_banner(db: Session, o: M.Order): b = db.get(S.ShopBanner, o.ref_id); return ("ShopMyBanners", {"id": b.store_id}, None) if b else None
+try:
+    from .order_open import SEE as _SEE
+    _SEE.update({"shop_order": _see_order, "shop_fee": _see_plan, "shop_wallet": _see_wallet, "shop_banner": _see_banner})
+except ImportError: pass      # the payment page without "See your order"
