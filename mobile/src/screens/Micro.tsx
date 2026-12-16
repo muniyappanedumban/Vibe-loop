@@ -214,7 +214,7 @@ export function SaveStack({ navigation, route, topSlot }: any) {
           {!add && c.mine !== false ? <Btn small kind="ghost" title={shareFor === c.id ? 'Done' : 'Share with friends'} onPress={() => openShare(c.id)} /> : null}
           {!add && c.mine === false ? <Btn small kind="ghost" title={$t("app.screens.Micro.leave", "Leave")} onPress={() => call('DELETE', `/collections/${c.id}/members/${useSession.getState().activeId}`).then(() => { show('Left the stack'); load(); }).catch(e => show(e.message, 'err'))} /> : null}
           {!add && partsOn ? <Btn small kind="ghost" title={$t('app.screens.Reads.open_board', 'Open the board')} onPress={() => navigation.navigate('BoardParts', { id: c.id })} /> : null}
-          {!add && playOn ? <Btn small kind="ghost" title={playing === c.id ? $t('app.components.PlaylistPart.hide', 'Close the playlist') : $t('app.components.PlaylistPart.show', 'Play its videos')} onPress={() => setPlaying(playing === c.id ? null : c.id)} /> : null}
+          {!add && playOn ? <Btn small kind="ghost" style={{ marginTop: 8 }} title={playing === c.id ? $t('app.components.PlaylistPart.hide', 'Close the playlist') : $t('app.components.PlaylistPart.show', 'Play its videos')} onPress={() => setPlaying(playing === c.id ? null : c.id)} /> : null}
           {!add && playOn && playing === c.id ? <PlaylistPart id={c.id} navigation={navigation} /> : null}
           {shareFor === c.id ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             {friends.slice(0, 30).map((f: any) => { const on = (c.members ?? []).some((m: any) => m.id === f.id); return <Chip key={f.id} label={f.name} active={on} onPress={() => (on ? unshare(c.id, f.id) : share(c.id, f.id))} />; })}
