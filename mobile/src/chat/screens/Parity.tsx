@@ -575,24 +575,25 @@ export function FollowRequests() {
 }
 
 /** Story (Spark) extras: records a view; owners see who viewed; others can reply privately to Hush. */
-export function SparkExtras({ id, to, mine, bottom, glow, onSent, onTyping }: { id: string; to: string; mine: boolean; bottom: number; /** a new chat started by this reply belongs to Glow */ glow?: boolean; onSent?: (m: string) => void; onTyping?: (on: boolean) => void }) {
+export function SparkExtras({ id, to, mine, bottom, glow, tight, onHeight, onSent, onTyping }: { id: string; to: string; mine: boolean; bottom: number; /** no room for the two newest comments under the Story's own poll */ tight?: boolean; /** how high these rows are, so the Story's poll stays above them */ onHeight?: (h: number) => void; /** a new chat started by this reply belongs to Glow */ glow?: boolean; onSent?: (m: string) => void; onTyping?: (on: boolean) => void }) {
   const asking = useRef(false);   // the story waits while a question about the reply is open, and while it is sent
   const lift = useKeyboardLift();   // the keyboard covered the reply box
   const rich = useFeature('blinkRichReplies');  // vlq #372
   const finder = useSwitch('storyFinder'); const on = useFeature('storyViewers'); const [viewers, setViewers] = useState<any[] | null>(null); const [open, setOpen] = useState(false); const [txt, setTxt] = useState('');
   useEffect(() => { if (on && online() && !mine) call('POST', `/sparks/${id}/view`).catch(() => {}); if (on && mine && online()) call<any[]>('GET', `/sparks/${id}/viewers`).then(setViewers).catch(() => setViewers([])); }, [id]);
   useEffect(() => () => { setOpen(false); onTyping?.(false); }, [id]);   // the list belongs to one story: the next one starts closed and moving
-  if (!on || !online()) return <View style={{ position: 'absolute', left: 16, right: 16, bottom }}><StoryComments id={id} onBusy={onTyping} /><BlinkActions id={id} mine={mine} /></View>;   // Save / Repost don't need viewers on
+  const size = (e: { nativeEvent: { layout: { height: number } } }) => onHeight?.(Math.round(e.nativeEvent.layout.height));
+  if (!on || !online()) return <View onLayout={size} style={{ position: 'absolute', left: 16, right: 16, bottom }}><StoryComments id={id} tight={tight} onBusy={onTyping} /><BlinkActions id={id} mine={mine} /></View>;   // Save / Repost don't need viewers on
   if (mine) return (
-    <View style={{ position: 'absolute', left: 16, right: 16, bottom }}>
-      {open && finder ? null : <><StoryComments id={id} onBusy={onTyping} />
+    <View onLayout={size} style={{ position: 'absolute', left: 16, right: 16, bottom }}>
+      {open && finder ? null : <><StoryComments id={id} tight={tight} onBusy={onTyping} />
       <BlinkActions id={id} mine /></>}
       <Pressable accessibilityRole="button" onPress={() => { setOpen(!open); onTyping?.(!open); }} accessibilityLabel={$t("app.chat.screens.Parity.seen_by", "Seen by")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.Parity.seen_by", "Seen by")} {viewers?.length ?? 0}</Text></Pressable>
       {open && finder && viewers?.length ? <View style={{ backgroundColor: 'rgba(0,0,0,.8)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 340 }}><SeenList id={id} list={viewers} dark show={m => onSent?.(m)} /></View> : open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
     </View>);
   return (
-    <View style={{ position: 'absolute', left: 16, right: 16, bottom: lift ? lift + 10 : bottom }}>
-      <StoryComments id={id} onBusy={onTyping} />
+    <View onLayout={size} style={{ position: 'absolute', left: 16, right: 16, bottom: lift ? lift + 10 : bottom }}>
+      <StoryComments id={id} tight={tight} onBusy={onTyping} />
       <BlinkActions id={id} mine={false} />
       {rich ? <BlinkReplyBar id={id} to={to} glow={glow} text={txt} onBusy={b => onTyping?.(b)} onSent={m => { setTxt(''); onSent?.(m); }} /> : null}
       <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
