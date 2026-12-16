@@ -51,6 +51,7 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}    # optional: forward errors to Sentry (unset = built-in error ring only)
       SKIP_MIGRATE: ${SKIP_MIGRATE:-0}  # 1 only for going back to older code (README, Rollback)
       WEB_CONCURRENCY: "2"
+      MAX_INFLIGHT: "${MAX_INFLIGHT:-0}"      # 0 = off (backpressure, PERF-2)
       MEDIA_DIR: /var/lib/vibeloop/media
       # #389 first-release switches: the same values as deploy/production, so staging behaves like the release. 18+ (MIN_AGE) is in code, not env.
       ERASURE_HOLD: ${ERASURE_HOLD:-1}      # 1: no account is erased

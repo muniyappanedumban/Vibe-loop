@@ -445,7 +445,7 @@ def _my_edges(db: Session, u: M.User) -> dict:
     return _ek
 
 
-def _feed_and_blinks(db: Session, u: M.User, N: int, hide) -> tuple:
+def _feed_and_blinks(db: Session, u: M.User, N: int, hide, follows: list) -> tuple:
     """The newest Drops this person may see, and their Blink tray in its order, with what the tray shows beside each Blink.
     The filters run in the same order as before (complexity backlog split, no change in behaviour)."""
     from .leaving import blocked_sql
@@ -460,11 +460,11 @@ def _feed_and_blinks(db: Session, u: M.User, N: int, hide) -> tuple:
     _cp = _prefs(db, u, "glow"); _hid = _cp["hide"].get("story", set()) | _cp["ni"].get("story", set())
     posts = [p for p in posts if not __import__("app.content_prefs", fromlist=["post_blocked"]).post_blocked(_cp, p)]
     from .blink_rule import Viewer
-    _v = Viewer(db, u); _v.load(s.author_id for s in sparks)
+    _v = Viewer(db, u, circles, set(follows) if len(follows) < 1000 else None); _v.load(s.author_id for s in sparks)
     sparks = [s for s in sparks if _v.in_tray(s)]   # blocks, close friends, private accounts, removed people, muted and hidden: one rule
     from .reposts import drop_orphans; sparks = drop_orphans(db, u, sparks)   # a repost Blink never stays without its original (R187 s21)
     from .stories_recs import tray_filter
-    sparks = tray_filter(db, u, sparks, hid)  # FSI-7: order: own, unseen from people you follow, seen, others (its close/private filter is the same rule again)
+    sparks = tray_filter(db, u, sparks, hid, _v.follows)  # FSI-7: order: own, unseen from people you follow, seen, others (its close/private filter is the same rule again)
     from . import blink_order; sparks = blink_order.tray(db, u, sparks, _v)      # people you know first (OFF: as it was)
     from . import spark_boost as SB
     sparks, boosted = SB.blink_tray(db, u, sparks, hide)  # Spark Boost: labelled boosted Blinks first (capped)
@@ -476,9 +476,10 @@ def _feed_and_blinks(db: Session, u: M.User, N: int, hide) -> tuple:
 
 
 def _creators(db: Session, u: M.User, N: int) -> tuple:
+    from .follower_counts import counts
     from .leaving import away_sql, blocked_sql
     others = db.scalars(select(M.User).where(M.User.id != u.id, M.User.role == "creator", M.User.suspended == False, blocked_sql(M.User.id, u.id), away_sql(M.User.id, u.id)).order_by(M.User.created_at, M.User.id).limit(N)).all()  # noqa: E712
-    fol = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.target.in_([o.id for o in others])).group_by(M.Edge.target)).all()) if others else {}
+    fol = counts(db, [o.id for o in others]) if others else {}
     from .v2common import photo_friends
     _pf = photo_friends(db, others)  # friends-only Hush photos: one query for the whole list, none when not needed
     return others, fol, _pf, [creator_json(o, fol.get(o.id, 0), _pf) for o in others]      # built here, beside the away and blocked filters that chose them
@@ -500,7 +501,7 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     E = lambda kind: list(_ek.get(kind, []))
     from .leaving import Blocked
     blocked = set(E("block")); hide = Blocked(db, u.id)     # blocked_ids() asked about the people in hand (scale: no platform-wide set)
-    posts, sparks, boosted, vc, _looks, _limits = _feed_and_blinks(db, u, N, hide)
+    posts, sparks, boosted, vc, _looks, _limits = _feed_and_blinks(db, u, N, hide, E("follow"))
     from . import spark_boost as SB
     others, fol, _pf, creators = _creators(db, u, N)
     chats = db.scalars(select(M.Chat).where(M.has_member(M.Chat.members, u.id)).limit(N)).all()
@@ -514,7 +515,9 @@ def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _rs = {}; from .leaving import Leaving as _Lv; _left = _Lv(db)
     if loops:
         for r in db.scalars(select(M.Reaction).where(M.Reaction.loop_id.in_([l.id for l in loops])).order_by(M.Reaction.at)): _rs.setdefault(r.loop_id, []).append(r)
-    _sa = authors_for(db, {s.author_id for s in sparks}, u)
+        from .routes_loop_extras import live_members
+        _left.load([m["id"] for l in loops for m in live_members(l)] + [r.member_id for rs in _rs.values() for r in rs])      # all Loops at once: loop_json asked the database once for each
+    _sa = authors_for(db, {s.author_id for s in sparks}, u, _left)
     _files = __import__("app.media_scope", fromlist=["held"]).held(db, [s.media_url for s in sparks])      # kept in a name until the answer is made
     _cm = {}
     if chats:

@@ -727,7 +727,7 @@ def followers(db: Session, uid: str) -> int:
     return remember(("followers", uid), lambda: _followers(db, uid))
 
 def _followers(db: Session, uid: str) -> int:
-    return db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == uid)) or 0
+    from .follower_counts import count; return count(db, uid)      # a big number is kept for a minute
 
 META_KEY = "cfg:meta"
 META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "rollouts", "holds", "modes", "rules", "userToggles", "where")      # every key _meta builds: a cached meta missing one is a miss (a partial write)
