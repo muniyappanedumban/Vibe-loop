@@ -1,7 +1,7 @@
 """Home services: OFF by default; a wish hides nobody; the bill is worked out on the server and frozen; one time is sold once; the address only after yes; the steps in their order; the code; money is only what people say; staff say yes to new prices."""
 from datetime import datetime, timedelta
 import pytest
-from app import home_services as H, models as M, models_shop as S, shop_base as B, shop_book as K
+from app import home_services as H, models as M, models_shop as S, shop_base as B, shop_book as K, shop_pay as SP
 from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.conftest import login
@@ -71,7 +71,9 @@ def test_the_whole_visit(client, riya, me, home):
     begin(i); assert go(client, riya, i, "start").status_code == 200; code = client.get(f"/home/bookings/{i}", headers=me).json()["code"]; assert len(code) == 6 and client.get(f"/home/bookings/{i}", headers=riya).json()["code"] is None
     assert go(client, me, i, "more", minutes=60).status_code == 200 and go(client, me, i, "moreYes").status_code == 409; v = go(client, riya, i, "moreYes").json(); assert v["bill"]["total"] == 40_000 + 1_000 + 20_000 and go(client, riya, i, "cancel", note="no time").status_code == 409
     assert go(client, riya, i, "finish", code="000000" if code != "000000" else "111111").status_code == 400; v = go(client, riya, i, "finish", code=code).json(); assert v["state"] == "came" and v["place"] is None and "problem" in v["can"]
-    with SessionLocal() as db: assert sorted(x.amount for x in db.query(S.ShopWalletLine).filter(S.ShopWalletLine.owner_id == "usr_riya")) == [-6_000, -1_000]
+    with SessionLocal() as db:
+        assert sorted(x.amount for x in db.query(S.ShopWalletLine).filter(S.ShopWalletLine.owner_id == "usr_riya")) == [-6_000, -1_000]
+        assert client.get(f"/home/helpers/{A}", headers=me).status_code == 404; SP.put(db, "usr_riya", "store", "add", 50_000, "test-add"); db.commit()      # an empty wallet hides the helper until it is filled
     v = go(client, me, i, "paid", which="rest").json(); assert v["paid"]["rest"] and not v["got"] and go(client, riya, i, "got", which="rest").json()["got"]["rest"] and go(client, me, i, "got", which="rest").status_code == 409
     assert go(client, me, i, "tip", amount=2_000).json()["tip"] == 2_000 and go(client, me, i, "stars", stars=5, note="Very good").status_code == 200 and client.get(f"/home/helpers/{A}", headers=me).json()["stars"] == 5
     assert client.get(f"/home/bookings/{i}/receipt", headers=me).json()["total"] == 61_000 and client.get(f"/home/bookings/{i}/receipt?format=pdf", headers=riya).content[:4] == b"%PDF" and go(client, me, i, "problem", note="A cup is broken").json()["ticket"]
@@ -170,8 +172,8 @@ def test_arrival_far_from_the_door_and_by_word(client, riya, me, home):      # 4
 
 def test_shopping_has_a_limit_a_receipt_and_things_nobody_buys(client, riya, me, home, monkeypatch):      # 68, 69, 70, 71, 72, 73, 60
     e = lambda *items, most=50_000: ask(client, me, at(9), errand={"items": list(items), "most": most})      # noqa: E731
-    for bad in ("2 beer", "one packet cigarettes", "மது", "cough syrup"): assert e(bad).status_code == 422, bad
-    monkeypatch.setitem(BASE["features"], "shopHomePharmacy", False); monkeypatch.setattr(B, "files", lambda *a, **k: []); from app.cache import cache; cache.clear()
+    for bad in ("2 beer", "one packet cigarettes", "மது"): assert e(bad).status_code == 422, bad
+    monkeypatch.setitem(BASE["features"], "shopHomePharmacy", False); monkeypatch.setattr(B, "files", lambda *a, **k: []); from app.cache import cache; cache.clear(); assert e("cough syrup").status_code == 422
     r = e("5 kg rice", "Milk"); assert r.status_code == 200, r.text; i = r.json()["id"]; go(client, riya, i, "yes"); go(client, riya, i, "way"); pic = ["https://x.test/media/r1.jpg"]
     assert go(client, riya, i, "cost", what="goods", amount=10_000).status_code == 422 and go(client, riya, i, "cost", what="goods", amount=60_000, photos=pic).status_code == 409 and go(client, riya, i, "cost", what="goods", amount=100, note="rum", photos=pic).status_code == 422
     monkeypatch.setattr(B, "private_files", lambda db, u, urls, most, ref: urls); monkeypatch.setattr(B, "shown", lambda db, u, x: x)
@@ -273,3 +275,27 @@ def test_the_late_fee_once_the_steps_and_the_tax(client, admin, me, home):      
     q = p([at(19)], 180); assert [x["amount"] for x in q["lines"] if x["key"] == "home_night"] == [2_000] and q["total"] == 62_000
     with pytest.raises(Exception): MO.check_steps([{"from": 0, "upTo": 5_000, "amount": 1}, {"from": 0, "upTo": 5_000, "amount": 2}])
     assert all(x["tax"] == 0 for x in q["lines"])      # no tax number, no tax
+
+
+def test_no_way_to_pay_means_nothing_new_and_a_booked_visit_goes_on(client, riya, me, home, monkeypatch):      # REST_23 Z4
+    from app.cache import cache
+    b = ask(client, me, at(9)).json()["id"]; go(client, riya, b, "yes"); off = lambda k, v: (monkeypatch.setitem(BASE["features"], k, v), cache.clear())      # noqa: E731
+    need = {"kind": "cleaning", "by": "hour", "minutes": 120, "at": [at(15)]}; body = {**need, "key": f"home-{next(N):08d}", "total": 40_000, "place": PLACE}
+    off("shopHomeCash", False)
+    for m, p, j in (("GET", "/home/helpers?kind=cleaning&pin=636701", None), ("GET", f"/home/helpers/{A}", None), ("POST", f"/home/helpers/{A}/price", need), ("POST", f"/home/helpers/{A}/book", body), ("POST", "/home/any/price", {**need, "pin": "636701"}), ("POST", "/home/any", {**body, "pin": "636701", "most": 90_000})): assert client.request(m, p, headers=me, json=j).status_code == 404, p      # an old app sends the same
+    s = client.get("/home/start", headers=riya).json(); assert s["sides"] == [] and s["mine"]      # the helper still reaches the own page
+    begin(b); go(client, riya, b, "way"); go(client, riya, b, "here"); assert go(client, riya, b, "start").status_code == 200; code = client.get(f"/home/bookings/{b}", headers=me).json()["code"]
+    assert go(client, riya, b, "finish", code=code).json()["state"] == "came" and go(client, me, b, "paid", which="rest").status_code == 200 and client.get(f"/home/bookings/{b}/receipt", headers=me).json()["total"] == 40_000
+    off("shopHomeCash", True); assert client.get(f"/home/helpers/{A}", headers=me).status_code == 200
+
+def test_the_most_that_is_paid_straight_and_a_closed_wallet(client, riya, me, home, monkeypatch):
+    from app import money_pauses as MP
+    with SessionLocal() as db: db.merge(M.KV(ns="shop", key="times", value={"IN": {"homeCashMost": 500}})); db.commit()
+    try: assert ask(client, me, at(9)).status_code == 200 and ask(client, me, at(13), minutes=180).status_code == 409
+    finally:
+        with SessionLocal() as db: db.execute(M.KV.__table__.delete().where(M.KV.ns == "shop", M.KV.key == "times")); db.commit()
+    fee("home_fee", amount=1_000); p = lambda: client.post(f"/home/helpers/{A}/price", headers=me, json={"kind": "cleaning", "minutes": 60, "at": [at(15)]}).json()["total"]      # noqa: E731
+    monkeypatch.setattr(MP, "shown", lambda db, u, kind: True, raising=False); assert p() == 21_000
+    monkeypatch.setattr(MP, "shown", lambda db, u, kind: kind != "shop_wallet", raising=False); assert p() == 20_000      # no top-up possible: nothing is asked of the helper
+    with SessionLocal() as db: SP.put(db, "usr_riya", "store", "fee", -100, "test-owes"); db.commit()
+    assert p() == 20_000

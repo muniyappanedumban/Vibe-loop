@@ -51,13 +51,13 @@ def quarter(ms: int) -> int: q = 15 * B.MIN; return -(-ms // q) * q
 
 
 # ---------------------------------------------------------------- who could come
-def near(db: Session, cust: M.User, side: str, kind: str, ats: list[int], minutes: int, pin: str, lat, lng, skip=(), far_km: int | None = None) -> list[tuple[ST, float | None]]:
+def near(db: Session, cust: M.User, side: str, kind: str, ats: list[int], minutes: int, pin: str, lat, lng, skip=(), far_km: int | None = None, new: bool = True) -> list[tuple[ST, float | None]]:
     at = B.where_pin(db, pin) or {}; q = select(ST).where(ST.state == "open", ST.kind == side, ST.owner_id != cust.id, ST.settings["home"]["on"].as_boolean().is_(True)); k = H.kinds(db).get(kind)
     q = q.where(or_(ST.pin == pin, *([ST.district == at["district"]] if at.get("district") else []), *([ST.lat.between(lat - .5, lat + .5) & ST.lng.between(lng - .55, lng + .55)] if lat is not None and lng is not None else []))); out = []
     for s in db.scalars(q.order_by(ST.at).limit(300)):
         h = H.mine(s); km = B.km(lat, lng, s.lat, s.lng)
         if s.id in skip or kind not in h["kinds"] or not k or not H.rates(k, h, kind) or (km is not None and (far_km and km > far_km or km > H.reach(db, cust, s))): continue
-        try: H.helper(db, cust, s.id)
+        try: H.helper(db, cust, s.id, new)
         except HTTPException: continue
         if all(fits(db, s, a, minutes) for a in ats): out.append((s, km))
     st = H._stars(db, [s.id for s, _ in out]); out.sort(key=lambda x: (x[0].pin != pin, x[1] if x[1] is not None else 999, -(st.get(x[0].id, (0,))[0] or 0), x[0].id)); return out
@@ -126,7 +126,7 @@ def wave(db: Session, rows: list[BK]) -> None:
     """The next helpers are asked. Nobody left, or enough rounds: the customer chooses what to do."""
     from . import ring
     head = rows[0]; h = H.h_of(head); v = search_of(head); c = cust_of(db, head); now = M.now_ms(); lat, lng = door(head); side = H.kinds(db).get(h["kind"], {}).get("side") or db.get(ST, head.store_id).kind; _quiet(db, head, v.get("now") or [])
-    ok = near(db, c, side, h["kind"], [x.from_at for x in rows], h["minutes"], h["pin"], lat, lng, v["asked"], rule(db, "homeReplaceKm")) if c and v["wave"] < rule(db, "homeReplaceMost") and head.from_at > now else []
+    ok = near(db, c, side, h["kind"], [x.from_at for x in rows], h["minutes"], h["pin"], lat, lng, v["asked"], rule(db, "homeReplaceKm"), new=v["kind"] == "any") if c and v["wave"] < rule(db, "homeReplaceMost") and head.from_at > now else []
     if v["kind"] == "any": ok = [(s, km) for s, km in ok if (q := _price(db, c, s, rows)) and q["total"] <= v["most"]]
     ok = ok[:rule(db, "homeAskMost")]; ids = [s.id for s, _ in ok]; secs = rule(db, "homeAnswerMin") * 60
     new = {**v, "state": "asking" if ids else "none", "now": ids, "asked": [*v["asked"], *ids], "wave": v["wave"] + 1, "until": min(now + secs * 1000, head.from_at) if ids else None, "found": None}
@@ -178,7 +178,7 @@ def answer(bid: str, word: Literal["yes", "no"], b: AnswerIn, u: M.User = Depend
         _quiet(db, r, [s.id])
         if len(v["now"]) == 1: wave(db, g)
         audit(db, u.handle, "home.request.no", r.id); db.commit(); return {"ok": True}
-    H.helper(db, c, s.id); q = _price(db, c, s, g)      # still open, papers good, not blocked
+    H.helper(db, c, s.id, v["kind"] == "any"); q = _price(db, c, s, g)      # still open, papers good, not blocked
     if not q or (v["kind"] == "any" and q["total"] > v["most"]): raise HTTPException(409, "Your price is different now. This visit is for somebody else")
     if not all(fits(db, s, x.from_at, H.h_of(x)["minutes"]) for x in g): raise HTTPException(409, "You have another visit then")
     if rule(db, "homeReplaceAsk", s) or v.get("must"):
@@ -191,7 +191,7 @@ def choose(db: Session, u: M.User, r: BK, step: str) -> None:
     """The customer's side of a search. Only the customer comes here."""
     g = rows_of(db, r, True); v = search_of(r)
     if step == "swapYes":
-        s = db.get(ST, v["found"]["store"]); H.helper(db, u, s.id); q = _price(db, u, s, g)
+        s = db.get(ST, v["found"]["store"]); H.helper(db, u, s.id, v["kind"] == "any"); q = _price(db, u, s, g)
         if not q or q["total"] != v["found"]["total"]: raise HTTPException(409, "The price is different now. Look for another helper")
         if not all(fits(db, s, x.from_at, H.h_of(x)["minutes"]) for x in g): raise HTTPException(409, "This helper is taken now. Look for another one")
         give(db, g, s, q); [tell(db, i, "The customer said yes", f"{r.what}, {K.when(g[0].from_at)}", "HomeBooking", g[0].id) for i in B.people_of(db, s, "orders")]

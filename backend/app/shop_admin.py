@@ -66,6 +66,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopHomeCosts": ("Costs on the way", "Bus, taxi or parking, only after the customer says yes.", "Home services"),
     "shopHomeErrands": ("Shopping for the customer", "The helper buys what is on the list, up to the agreed amount, with a receipt.", "Home services"),
     "shopHomePharmacy": ("Medicine without a prescription", "The helper may bring simple medicine from a pharmacy. Ask a lawyer first.", "Home services"),
+    "shopHomeCash": ("Paid straight to the helper", "The customer pays the helper directly. While this is off nothing new can be booked.", "Home services"),
     "shopHomePause": ("Pause the work", "The helper can note a break during the visit.", "Home services"),
     "shopRepeat": ("Order every day or week", "The same order comes again. When off, running ones finish and no new one starts.", "Ways to buy"),
     "shopLater": ("Order for later", "Choose a day for the order.", "Ways to buy"),
