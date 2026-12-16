@@ -77,21 +77,3 @@ def test_the_admin_desk(map_, admin):
     assert ok(x.c.get(url, headers=x.seller))["people"] is None and live(x)["free"] is None
     assert go(**{**same, "livePeople": 4}).status_code == 422 and x.c.get(D, headers=x.buyer).status_code in (401, 403)
     assert go(**same, liveDrivers=True, liveStores=True, liveJobs=True).status_code == 200      # as it was
->>=======
-
-def test_the_admin_desk(map_, admin):
-    """Counts by district, never a name; who sees what; a side that is off gets no number."""
-    from app.geo_india import GeoPin
-    x = map_; R = "checked for the test"; D = "/admin/shop/desks/live-map"; own = admin; ok(x.c.get(D, headers=own))      # the list of places is filled on the first look
-    with SessionLocal() as db:
-        s = db.get(S.ShopStore, x.sid); g = db.get(GeoPin, "560001"); d = s.district = g.district_id; s.state_code = g.state_code; db.commit()
-    rows = {r["id"]: r["cells"] for r in ok(x.c.get(D, headers=own))["rows"]}; assert rows[d][1:3] == [1, "2, 0"] and "rules" in rows
-    one = ok(x.c.get(f"{D}/{d}", headers=own)); assert "Fewer than can be said" in str(one["facts"]) and not any(i in str(one) for i in x.ids.values()) and len(one["table"]["rows"]) == 3
-    with SessionLocal() as db: s = db.get(S.ShopStore, x.sid); [L.looked(db, f"p{i}", s.lat, s.lng) for i in range(6)]; db.commit()
-    url = "/shop/live/interest?storeId=" + x.sid; assert ok(x.c.get(url, headers=x.seller))["people"] == 6 and "6" in str(ok(x.c.get(f"{D}/{d}", headers=own))["facts"][2])
-    go = lambda **v: x.c.post(f"{D}/rules", headers=own, json={"action": "set", "reason": R, "values": v}); same = {"liveAgainS": 20, "liveDays": 90, "liveLeast": 5, "livePeople": 5}
-    assert go(**same, liveDrivers=False, liveStores=False, liveJobs=True).status_code == 200, go(**same).text
-    assert ok(x.c.get(url, headers=x.seller))["people"] is None and live(x)["free"] is None
-    assert go(**{**same, "livePeople": 4}).status_code == 422 and x.c.get(D, headers=x.buyer).status_code in (401, 403)
-    assert go(**same, liveDrivers=True, liveStores=True, liveJobs=True).status_code == 200      # as it was
->>>>>>> refs/keep/vl1-r23-shop2

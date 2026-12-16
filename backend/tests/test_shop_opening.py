@@ -45,7 +45,7 @@ def test_typed_amounts_are_the_fees(client, admin):
         live = {x["kind"]: x for x in B.fee_rules(db)}; assert len(B.fee_rules(db)) == 2 and live["opening"]["amount"] == 59900 and live["opening"]["gstBps"] == 1800 and live["opening"]["gstOnTop"] and live["sale_fee"]["bps"] == 250 and not live["sale_fee"].get("most")
         assert len(list(db.scalars(select(S.ShopFeeRule)))) == 6
     d = client.get(f"{URL}/tax", headers=admin).json(); assert d["tags"][0] == "Given" and d["pictures"][0].startswith("/media/shpaper1.jpg?")
-    assert fill(client, admin, "tax", {}, "clear").status_code == 200 and client.get(f"{URL}/tax", headers=admin).json()["tags"][0] == "Not yet"
+    assert fill(client, admin, "tax", {}, "clear").status_code == 200 and client.get(f"{URL}/tax", headers=admin).json()["tags"][0] == "Not given"
     with SessionLocal() as db: db.delete(db.get(M.MediaFile, "shpaper1")); db.commit()
 
 def test_a_person_says_it_with_a_day(client, admin, riya):
