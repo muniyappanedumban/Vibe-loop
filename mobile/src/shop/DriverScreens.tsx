@@ -21,10 +21,14 @@ import { APP_KIND, APP_STEP, NEXT, PAPER, STATE, WHY, WORKS, cashLeft, clock, fa
 import { PaperTiles, type Paper as Tile, type PaperSend } from './PaperTiles';
 import { RingSetup } from './Ring';
 import { guidesFirst } from './storeKit';
+import { sharing, useLiftWork, wakeLift } from '../lift/driveNow';
 import { here, loadJobs, useDrive, wake } from './driveNow';
 
 const K = 'app.shop.Driver.';
 export const useDriverOn = () => useConfig(x => (x.cfg.features as any).shop === true && (x.cfg.features as any).shopDrivers === true);
+/** One driver account for all work: joining and the day are also there where only lifts are on. */
+const useLiftOn = () => useConfig(x => (x.cfg.features as any).lift === true);
+const WHEEL = (v: Me['vehicle']) => (v === 'four' ? $t(K + 'four', 'Car or van') : v === 'three' ? $t(K + 'three', 'Three-wheeler') : $t(K + 'two', 'Two-wheeler'));
 const useMapOn = () => useConfig(x => (x.cfg.features as any).shopLiveMap === true);
 const useAids = () => useConfig(x => (x.cfg.features as any).driverAids === true);
 const ALOUD = 'vibeloop.drive.aloud';
@@ -36,7 +40,7 @@ const say = (e: any) => (typeof e?.message === 'string' ? e.message : $t(K + 'fa
 
 /** My own driver page from the server, asked again when the page is opened or comes back. */
 function useMe(navigation: any) {
-  const on = useDriverOn(), account = useSession(s => s.activeId); const [me, setMe] = useState<Me | null>(null), [err, setErr] = useState<string | null>(null); const n = useRef(0);
+  const shopOn = useDriverOn(), lift = useLiftOn(), on = shopOn || lift, account = useSession(s => s.activeId); const [me, setMe] = useState<Me | null>(null), [err, setErr] = useState<string | null>(null); const n = useRef(0);
   const load = useCallback(() => { if (!on) return; const k = ++n.current; setErr(null); call<Me>('GET', '/me/driver').then(v => { if (k === n.current) setMe(v); }).catch(e => { if (k === n.current) setErr(say(e)); }); }, [on]);
   useEffect(() => { setMe(null); load(); const off = navigation?.addListener?.('focus', load); return () => { n.current++; off?.(); }; }, [load, account]);
   return { on, me, setMe, err, load };
@@ -79,7 +83,7 @@ export function DriverJoin({ navigation }: any) {
       {me.state === 'open' || me.state === 'paused' ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'to_work', 'My work today')} onPress={() => navigation.navigate('DriverWork')} /> : null}</Card> : null}
     {closed ? null : <>
       <Card style={gap}><Text style={T.h3}>{$t(K + 'you', 'You and your vehicle')}</Text>
-        <View style={[wrap, { marginTop: S.sm }]}>{([['two', $t(K + 'two', 'Two-wheeler')], ['three', $t(K + 'three', 'Three-wheeler')]] as const).map(([k, n]) => <Chip key={k} label={n} active={me.vehicle === k} onPress={() => (free ? put({ vehicle: k }) : show($t(K + 'checked', 'Staff checked this. Ask them to change it.'), 'err'))} />)}</View>
+        <View style={[wrap, { marginTop: S.sm }]}>{(['two', 'three', 'four'] as const).map(k => <Chip key={k} label={WHEEL(k)} active={me.vehicle === k} onPress={() => (free ? put({ vehicle: k }) : show($t(K + 'checked', 'Staff checked this. Ask them to change it.'), 'err'))} />)}</View>
         <Text style={[T.small, { marginTop: S.md, marginBottom: 6 }]}>{$t(K + 'works', 'Work I want')}</Text>
         <View style={wrap}>{WORKS.map(([k, n]) => <Chip key={k} label={$t(K + 'work_' + k, n)} active={me.works.includes(k)} onPress={() => { if (busy) return; const w = me.works.includes(k) ? me.works.filter(x => x !== k) : [...me.works, k]; put({ works: w }); }} />)}</View>
         {me.state === 'open' && me.works.some(w => !me.allowed.includes(w)) ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'not_allowed', 'Staff opened for you: {w}').replace('{w}', WORKS.filter(([k]) => me.allowed.includes(k)).map(x => x[1]).join(', '))}</Text> : null}
@@ -113,6 +117,7 @@ function Offer({ job, seconds, onYes, onNo, busy, aloud }: { aloud?: boolean; jo
 }
 
 export function DriverWork({ navigation }: any) {
+  const lift = useLiftOn();
   const { on, me, err, load } = useMe(navigation); const d = useDrive(), account = useSession(s => s.activeId); const jobs = d.of === account ? d.jobs : null; const { toast, show } = useToast(); const [busy, setBusy] = useState(false), [away, setAway] = useState<string[]>([]), [only, setOnly] = useState('');
   const look = useCallback(async () => { if (AppState.currentState !== 'active') return; const at = useDrive.getState().jobs?.online ? await here() : null; await loadJobs(at ?? useDrive.getState().at).catch(() => {}); }, []);
   useEffect(() => { if (!me) return; look(); const t = setInterval(look, 15_000); const a = AppState.addEventListener('change', s => { if (s === 'active') look(); }); return () => { clearInterval(t); a.remove(); }; }, [!!me, look]);
@@ -135,7 +140,7 @@ export function DriverWork({ navigation }: any) {
     {jobs?.apps?.map(a => <AppCard key={a.id} a={a} busy={busy} step={appStep} />)}
     <RingSetup />
     {aids ? <Card style={gap}><ToggleRow label={$t(K + 'aloud', 'Read a new job aloud')} value={aloud} onChange={v => { setAloud(v); AsyncStorage.setItem(ALOUD, v ? '1' : '').catch(() => {}); if (!v) Speech.stop(); }} /><Row icon="user" title={$t(K + 'card', 'My papers card')} sub={$t(K + 'card_sub', 'To show at a gate')} onPress={() => navigation.navigate('DriverCard')} />{travel ? <Row icon="compass" title={$t(K + 'pumps', 'Petrol and other places near me')} onPress={() => navigation.navigate('TravelHome')} /> : null}</Card> : null}
-    <Card><Row icon="cash" title={$t(K + 'day', "Day's money and hours")} onPress={() => navigation.navigate('DriverDay')} /><Row icon="shield" tint={C.danger} title={$t(K + 'safety', 'Safety')} sub={$t(K + 'safety_sub', '112, your person, our staff')} onPress={() => navigation.navigate('DriverSafety')} /><Row icon="book" title={$t(K + 'my_papers', 'My papers and places')} onPress={() => navigation.navigate('DriverJoin')} /></Card>
+    <Card>{lift ? <Row icon="pin" title={$t('app.lift.d.work', 'My lift orders')} sub={$t('app.lift.d.work_sub', 'People and parcels on the way')} onPress={() => navigation.navigate('LiftWork')} /> : null}<Row icon="cash" title={$t(K + 'day', "Day's money and hours")} onPress={() => navigation.navigate('DriverDay')} /><Row icon="shield" tint={C.danger} title={$t(K + 'safety', 'Safety')} sub={$t(K + 'safety_sub', '112, your person, our staff')} onPress={() => navigation.navigate('DriverSafety')} /><Row icon="book" title={$t(K + 'my_papers', 'My papers and places')} onPress={() => navigation.navigate('DriverJoin')} /></Card>
     {offer ? <Offer aloud={aids && aloud} job={offer} seconds={jobs!.offerSeconds} busy={busy} onYes={() => take(offer)} onNo={() => setAway(a => [...a, offer.id])} /> : null}{toast}</Screen>;
 }
 
@@ -197,6 +202,8 @@ export function DriverDay({ navigation }: any) {
         <Row icon="cash" title={$t(K + 'to_hand', 'Cash to hand over')} right={<Text style={T.h3}>{rupeeText(cashLeft(d))}</Text>} />
         <Row onPress={() => navigation.navigate('ShopDriverMoney')} icon="wallet" title={$t(K + 'earned', 'You earned')} right={<Text style={T.h3}>{d.payPaise == null ? $t(K + 'not_set', 'Not set') : rupeeText(d.payPaise)}</Text>} />
         <Row icon="clock" title={$t(K + 'hours', 'Hours')} sub={$t(K + 'week', '7 days: {h}').replace('{h}', hours(d.weekMinutes))} right={<Text style={T.h3}>{hours(d.minutes)}</Text>} /></Card>
+      {d.lift ? <Card style={gap}><Text style={T.h3}>{$t('app.lift.d.title', 'Lifts')}</Text><Row icon="pin" title={$t('app.lift.d.rode', 'People taken')} sub={`${d.lift.km} km`} right={<Text style={T.h3}>{d.lift.lifts}</Text>} />{d.lift.parcels ? <Row icon="layers" title={$t('app.lift.d.parcels', 'Parcels')} right={<Text style={T.h3}>{d.lift.parcels}</Text>} /> : null}
+        <Row icon="cash" title={$t('app.lift.d.paid', 'Paid to you')} sub={d.lift.feePaise ? $t('app.lift.d.fee_day', 'LoopVib’s fee {a}').replace('{a}', rupeeText(d.lift.feePaise)) : undefined} right={<Text style={T.h3}>{rupeeText(d.lift.pricePaise)}</Text>} />{d.lift.items.map(o => <Row key={o.id} icon="check" title={`${o.from} → ${o.to}`} sub={`${time(o.at)}, ${o.number}`} right={<Text style={T.small}>{o.pricePaise == null ? '' : rupeeText(o.pricePaise)}</Text>} onPress={() => navigation.navigate('LiftJob', { id: o.id })} />)}</Card> : null}
       <Card style={gap}><Text style={T.h3}>{$t(K + 'costs', 'Fuel and repairs')}</Text><Text style={T.small}>{spent ? $t(K + 'spent', 'Spent: {a}').replace('{a}', rupeeText(spent)) : $t(K + 'costs_note', 'For your own count. Nobody else sees it.')}</Text>
         {d.costs.map((c, i) => <Row key={i} icon="bolt" title={$t(K + 'cost_' + c.what, COST.find(x => x[0] === c.what)?.[1] ?? c.what)} sub={time(c.at)} right={<Text style={T.body}>{rupeeText(c.paise)}</Text>} />)}
         {back === 0 && on ? <><View style={[wrap, { marginVertical: S.sm }]}>{COST.map(([k, name]) => <Chip key={k} label={$t(K + 'cost_' + k, name)} active={what === k} onPress={() => setWhat(k)} />)}</View><Field label={$t(K + 'amount', 'Amount in rupees')} value={sum} onChangeText={setSum} keyboardType="decimal-pad" maxLength={10} /><Btn small title={$t(K + 'add', 'Add')} disabled={busy} onPress={add} /></> : null}</Card>
@@ -220,7 +227,7 @@ function MyDay({ m, today, show, again, navigation }: { m: More; today: boolean;
 export function DriverCard({ navigation }: any) {
   const { on, me, err, load } = useMe(navigation), aids = useAids(), name = useSession(s => s.accounts.find(a => a.id === s.activeId)?.name ?? ''); const title = $t(K + 'card', 'My papers card');
   if (!on || !aids) return <Off title={title} />; if (!me) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
-  return <Screen><Header title={title} /><Card style={gap}><Text style={T.h1}>{name}</Text><Text style={T.body}>{[me.vehicle === 'three' ? $t(K + 'three', 'Three-wheeler') : $t(K + 'two', 'Two-wheeler'), me.town].filter(Boolean).join(', ')}</Text><View style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Tag label={me.state === 'open' ? $t(K + 'card_ok', 'Drives with LoopVib') : $t(K + 'card_no', 'Not driving now')} /></View></Card>
+  return <Screen><Header title={title} /><Card style={gap}><Text style={T.h1}>{name}</Text><Text style={T.body}>{[WHEEL(me.vehicle), me.town].filter(Boolean).join(', ')}</Text><View style={{ marginTop: S.sm, alignSelf: 'flex-start' }}><Tag label={me.state === 'open' ? $t(K + 'card_ok', 'Drives with LoopVib') : $t(K + 'card_no', 'Not driving now')} /></View></Card>
     <Card>{me.papers.filter(p => p.kind !== 'bank').map(p => <Row key={p.kind} icon={p.state === 'accepted' || p.state === 'renewing' ? 'check' : 'clock'} title={PAPER[p.kind]?.name ?? p.kind} sub={p.state === 'accepted' || p.state === 'renewing' ? (p.until ? $t(K + 'card_until', 'Checked. Ends on {d}').replace('{d}', day(p.until)) : $t(K + 'card_checked', 'Checked')) : $t(K + 'card_open', 'Not checked')} />)}</Card>
     <Text style={[T.small, { marginTop: S.sm }]}>{$t(K + 'card_note', 'This card does not replace your licence. Carry the real papers.')}</Text></Screen>;
 }
@@ -244,12 +251,14 @@ export function DriverSafety({ navigation, route }: any) {
 
 // ------------------------------------------------------------------ the bar while the place is shared
 export function DriverPlaceHost() {
-  const on = useMapOn(), of = useSession(s => s.activeId), d = useDrive(), top = useSafeAreaInsets().top; const ids = d.of === of ? (d.jobs?.running ?? []).map(j => j.id).join(',') : ''; const [sends, setSends] = useState(false);
-  useEffect(() => { if (on && of) wake(); }, [on, of]);
+  const lift = useLiftOn(), lw = useLiftWork(), [now, setNow] = useState(Date.now());
+  const shopMap = useMapOn(), on = shopMap || lift, of = useSession(s => s.activeId), d = useDrive(), top = useSafeAreaInsets().top; const ids = [...(shopMap && d.of === of ? (d.jobs?.running ?? []).map(j => `/shop-jobs/${encodeURIComponent(j.id)}/place`) : []), ...(lw.of === of ? sharing(lw.work, now).map(i => `/lift/orders/${encodeURIComponent(i)}/place`) : [])].join(','); const [sends, setSends] = useState(false);
+  useEffect(() => { if (shopMap && of) wake(); if (lift && of) wakeLift(); }, [shopMap, lift, of]);
+  useEffect(() => { if (!lift || !lw.work?.running.length) return; const t = setInterval(() => setNow(Date.now()), 60_000); return () => clearInterval(t); }, [lift, !!lw.work?.running.length]);
   useEffect(() => { setSends(false); if (!on || !ids) return; let busy = false, live = true;
     const send = async () => { if (busy || AppState.currentState !== 'active') return; busy = true;
-      try { const at: At | null = await here(); if (!at || !live) { if (live) setSends(false); return; } let any = false; for (const id of ids.split(',')) { const r = await call<{ live: boolean }>('PUT', `/shop-jobs/${encodeURIComponent(id)}/place`, at).catch(() => null); if (r?.live) any = true; } if (live) setSends(any); } finally { busy = false; } };
+      try { const at: At | null = await here(); if (!at || !live) { if (live) setSends(false); return; } let any = false; for (const id of ids.split(',')) { const r = await call<{ live: boolean }>('PUT', id, at).catch(() => null); if (r?.live) any = true; } if (live) setSends(any); } finally { busy = false; } };
     send(); const t = setInterval(send, 20_000); const a = AppState.addEventListener('change', s => { if (s === 'active') send(); }); return () => { live = false; clearInterval(t); a.remove(); }; }, [on, ids]);
   if (!on || !ids || !sends) return null;
-  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: top + 4, alignItems: 'center' }}><View style={{ backgroundColor: '#5A55E0', borderRadius: 22, paddingHorizontal: 14, paddingVertical: 6, maxWidth: '94%' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{$t(K + 'bar', 'The buyer sees your place until this is delivered')}</Text></View></View>;
+  return <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: top + 4, alignItems: 'center' }}><View style={{ backgroundColor: '#5A55E0', borderRadius: 22, paddingHorizontal: 14, paddingVertical: 6, maxWidth: '94%' }}><Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>{ids.includes('/lift/') ? $t('app.lift.d.bar', 'They see your place until this order ends') : $t(K + 'bar', 'The buyer sees your place until this is delivered')}</Text></View></View>;
 }

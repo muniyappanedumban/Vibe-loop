@@ -400,7 +400,8 @@ def work(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         n = o.seats if o.service == "way" else 1; t = db.get(T, o.trip_id) if o.trip_id else None; per = (t.per_km if t else v.per_km) or lim["least"]
         out.append({"id": o.id, "answer": a.state, "service": o.service, "from": o.from_name, "to": o.to_name, "fromAt": _rough(o.from_lat, o.from_lng), "toAt": _rough(o.to_lat, o.to_lng), "km": o.km, "far": o.far, "seats": o.seats, "laterAt": o.later_at, "until": o.until_at, "offer": o.offer, "price": a.price, "suggest": fare(lim, min(max(per, lim["least"]), lim["most"]), o.km, n), "least": fare(lim, lim["least"], o.km, n), "most": fare(lim, lim["most"], o.km, n),
                     "parcel": {k: v2 for k, v2 in (o.parcel or {}).items() if k in ("size", "kg", "what")} or None, "women": o.women, "person": {"name": _first(db.get(M.User, o.person_id) if o.person_id else None)}, "tripId": o.trip_id})
-    return {"asked": out, "running": [order_json(db, o, u) for o in db.scalars(select(O).where(O.driver_id == u.id, O.state.in_(L.HOLDS[1:])).order_by(O.begin_at).limit(50))]}
+    from .map_shapes import map_tiles
+    return {"map": map_tiles(db), "asked": out, "running": [order_json(db, o, u) for o in db.scalars(select(O).where(O.driver_id == u.id, O.state.in_(L.HOLDS[1:])).order_by(O.begin_at).limit(50))]}
 class AnswerIn(BaseModel): yes: bool; price: int | None = Field(None, ge=0, le=10_000_000)
 @router.post("/lift/orders/{oid}/answer")
 def answer(oid: str, b: AnswerIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):

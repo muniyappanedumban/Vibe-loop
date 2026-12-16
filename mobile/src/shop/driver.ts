@@ -1,6 +1,6 @@
 // Drivers of the shop and the buyer's map (server: shop_drivers.py; switches shop, shopDrivers, shopLiveMap, all OFF). Only rules here, no phone: test/shopDriver.test.ts.
 export type Paper = { id: string | null; kind: string; state: 'missing' | 'added' | 'accepted' | 'renewing' | 'again' | 'ended'; until: number | null; reason: string | null };
-export type Me = { state: 'draft' | 'waiting' | 'open' | 'refused' | 'paused' | 'blocked'; vehicle: 'two' | 'three'; works: string[]; allowed: string[]; pin: string; town: string; km: number; helper: { name: string; phone: string } | null; ownOf: string | null;
+export type Me = { state: 'draft' | 'waiting' | 'open' | 'refused' | 'paused' | 'blocked'; vehicle: 'two' | 'three' | 'four'; works: string[]; allowed: string[]; pin: string; town: string; km: number; helper: { name: string; phone: string } | null; ownOf: string | null;
   online: boolean; onSince: number | null; reason: string | null; sentAt: number | null; papers: Paper[]; missing: string[]; cannot: string | null; places: boolean; maxKm: number; atOnce: number };
 export type At = { lat: number; lng: number };
 export type Wishes = { leave: boolean; noBell: boolean; call: boolean; noBag: boolean; landmark: string };
@@ -15,7 +15,8 @@ export const APP_KIND: Record<string, string> = { order: 'Order', parcel: 'Parce
 export type Jobs = { online: boolean; running: Job[]; free: Job[]; apps?: AppJob[]; offerSeconds: number; atOnce: number; waitMinutes: number; rings: number };
 /** My driver day (driver_day.py). known: false = nothing earned is known yet, so no amount is shown as zero. */
 export type More = { goal: number | null; typed: number; earned: number; known: boolean; left: number; busy: [number, number] | null; remind: ({ kind: 'paper'; paper: string; until: number } | { kind: 'break'; hours: number })[] };
-export type Day = { more?: More | null; day: string; trips: Record<string, number>; cashPaise: number; payPaise: number | null; back: number; minutes: number; weekMinutes: number; costs: { what: string; paise: number; at: number }[]; jobs: { id: string; work: string; from: string; area: string; state: JobState; at: number; cashPaise: number }[] };
+export type LiftDay = { lifts: number; parcels: number; km: number; pricePaise: number; feePaise: number; items: { id: string; number: string; service: string; from: string; to: string; km: number; pricePaise: number | null; feePaise: number | null; at: number }[] };
+export type Day = { lift?: LiftDay | null; more?: More | null; day: string; trips: Record<string, number>; cashPaise: number; payPaise: number | null; back: number; minutes: number; weekMinutes: number; costs: { what: string; paise: number; at: number }[]; jobs: { id: string; work: string; from: string; area: string; state: JobState; at: number; cashPaise: number }[] };
 export type Track = { ref: string; state: JobState; from: string; steps: { to: string; at: number; why?: string | null }[]; driver: { name: string; vehicle: string | null } | null; dueAt: number | null; late: boolean; metres: number | null; minutes: number | null; live: (At & { at: number }) | null;
   map: { url: string; credit?: string } | null; home: At | null; code: string | null; cashPaise: number; wishes: Partial<Wishes> | null; neighbour: string | null };
 

@@ -12,7 +12,8 @@ import { onEvent } from '../lib/realtime';
 import { nowRinging, ringLeft, type Ring } from './ringRules';
 
 const K = 'app.shop.Ring.';
-export const useRingOn = () => useConfig(x => (x.cfg.features as any).shop === true && (x.cfg.features as any).shopRing === true);
+const lifts = (x: any) => x.cfg.features.lift === true && x.cfg.features.liftRing === true, shops = (x: any) => x.cfg.features.shop === true && x.cfg.features.shopRing === true;
+export const useRingOn = () => useConfig(x => shops(x) || lifts(x));
 /** The phone's own ringing notice of this order goes away (the name VlRing.kt gave it). */
 const hush = (id: string) => { if (Platform.OS !== 'web') try { require('expo-notifications').dismissNotificationAsync(`ring-${id}`).catch(() => {}); } catch {} };
 
@@ -28,7 +29,7 @@ export function RingHost({ navRef }: { navRef: any }) {
   const open = () => { drop(); if (navRef?.isReady?.()) navRef.navigate(r.route, r.params); };
   const later = () => { drop(); call('POST', `/me/rings/${encodeURIComponent(r.id)}/quiet`).catch(() => {}); };
   return <MoModal visible transparent={false} animationType="slide" onRequestClose={later}><SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><View style={{ flex: 1, padding: S.lg, justifyContent: 'center', width: '100%', maxWidth: 560, alignSelf: 'center' }}>
-    <View style={{ flex: 1, justifyContent: 'center' }}><Text accessibilityRole="header" accessibilityLiveRegion="assertive" style={[T.h1, { textAlign: 'center' }]}>{r.what === 'job' ? $t(K + 'job', 'New delivery') : $t(K + 'order', 'New order')}</Text>
+    <View style={{ flex: 1, justifyContent: 'center' }}><Text accessibilityRole="header" accessibilityLiveRegion="assertive" style={[T.h1, { textAlign: 'center' }]}>{r.what === 'lift' ? $t(K + 'lift', 'Somebody asks for you') : r.what === 'job' ? $t(K + 'job', 'New delivery') : $t(K + 'order', 'New order')}</Text>
       <Text style={[T.body, { textAlign: 'center', marginTop: S.sm }]}>{$t(K + 'left', 'Answer in {t}').replace('{t}', ringLeft(r, now))}</Text></View>
     <Btn title={$t(K + 'open', 'Open')} onPress={open} /><Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'later', 'Not now')} onPress={later} /></View></SafeAreaView></MoModal>;
 }
@@ -36,8 +37,8 @@ export function RingHost({ navRef }: { navRef: any }) {
 /** May Android fill the locked screen? null: not asked of this phone (iPhone, web, an older app). */
 function canFill(): boolean | null { if (Platform.OS !== 'android') return null; try { const { File, Paths } = require('expo-file-system'); const f = new File(Paths.document, 'vl-ring.json'); return f.exists ? JSON.parse(f.textSync()).full === true : null; } catch { return null; } }
 /** For the settings of a store and of a driver: says what this phone does, and asks for the full screen by the person's tap. */
-export function RingSetup() {
-  const on = useRingOn(); const [full, setFull] = useState(canFill); useEffect(() => { let t: any; const a = AppState.addEventListener('change', s => { if (s === 'active') t = setTimeout(() => setFull(canFill()), 600); }); return () => { clearTimeout(t); a.remove(); }; }, []);
+export function RingSetup({ lift }: { lift?: boolean } = {}) {
+  const on = useConfig(x => (lift ? lifts(x) : shops(x))); const [full, setFull] = useState(canFill); useEffect(() => { let t: any; const a = AppState.addEventListener('change', s => { if (s === 'active') t = setTimeout(() => setFull(canFill()), 600); }); return () => { clearTimeout(t); a.remove(); }; }, []);
   if (!on || Platform.OS === 'web') return null;
   return <Card style={{ marginBottom: S.sm }}><Row icon="bell" title={full === false ? $t(K + 'allow', 'Fill the screen when it rings') : $t(K + 'rings', 'It rings until you answer')}
     sub={full === false ? $t(K + 'allow_why', 'Android asks you for this. Without it you get a loud notification.') : full ? $t(K + 'full_yes', 'Also on a locked phone. No name or address is shown there.') : $t(K + 'loud', 'You get a loud notification. No name or address is shown.')}
