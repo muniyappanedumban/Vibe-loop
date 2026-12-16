@@ -222,6 +222,13 @@
     "place": "The shop",
     "status": "development"
   },
+  "callCaptions": {
+    "name": "Captions in a call",
+    "purpose": "In a one-to-one call each person's words are shown to the other after both say yes. The phone turns speech into words itself, no sound is sent and nothing is kept. Works on Android 13 or newer and must be tried on real phones first",
+    "category": "future",
+    "place": "Hush calls",
+    "status": "development"
+  },
   "shopHandCode": {
     "name": "Store's hand-over code",
     "purpose": "The driver types the store's 4 digits at the pick up, so the packet goes to the right driver. Which orders need a code is set in admin under All times in one place. Staff never see a code",
