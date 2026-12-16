@@ -183,6 +183,7 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
         assert client.post("/admin/finance/debit-notes", headers=admin, json={"ref": "gate-calls", "amount": 100, "reason": "gate calls", "idemKey": "gatecalls1"}).status_code == 202
     cache.clear()
     assert client.put("/admin/counted-views/rules", json={"values": {"minSec": 30}, "why": "gate calls"}, headers=admin).status_code == 202      # always a second person
+    assert client.put("/admin/travel/rental-rules", json={"papers": ["rc"], "why": "gate calls"}, headers=admin).status_code == 202      # fewer papers: always a second person
     _the_shop(client, admin, monkeypatch)
     assert TARGETS - set(asked) == set()
 
