@@ -1600,6 +1600,7 @@ from . import shop_print as _shop_print; app.include_router(_shop_print.router) 
 from . import plan_pause as _plan_pause, buyer_gst as _buyer_gst, debit_notes as _debit_notes; app.include_router(_plan_pause.router); app.include_router(_buyer_gst.router); app.include_router(_debit_notes.router)  # OFF
 from . import pay_more as _pay_more; app.include_router(_pay_more.router)  # events, files, month close (PAYMENTS_GAPS_16DEC)
 from . import company_account as _company_account; app.include_router(_company_account.router)  # owner 16 Dec: all income goes to the company's own account
+from . import own_bills as _own_bills; app.include_router(_own_bills.router)  # one list of bills: our apps and the shop (ownBills OFF)
 from . import second_copy as _second_copy; app.include_router(_second_copy.router)  # ENT-10: backups in a second place (OFF)
 from . import pay_live as _pay_live; app.include_router(_pay_live.router)  # owner 13 Dec: live customer payments refused until the owner allows them
 from . import password_forgot as _password_forgot; app.include_router(_password_forgot.router)  # vl5 audit #31: forgot password by code (features.forgotPassword, OFF)
@@ -1800,3 +1801,4 @@ from . import business_cases as _biz_cases; app.include_router(_biz_cases.router
 from . import shop_ask as _shop_ask  # noqa: F401  asking for a review after an order or a visit (shopReviewAsk, OFF); runs with the shop's clock
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
 from . import lift_parcels as _lift_parcels; app.include_router(_lift_parcels.router)  # parcels: sizes, photos at each hand-over (liftParcels, OFF); fills the hooks of lift
+from . import lift_money as _lift_money; app.include_router(_lift_money.router); _lift_money.ready()  # the fees of Lift, money back, receipts, tips as a note (lift, liftTips OFF)

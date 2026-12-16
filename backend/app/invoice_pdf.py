@@ -172,4 +172,4 @@ def render_table(t: dict) -> bytes:
     _, P, head = _sheet(t["title"]); n = len(t["header"])
     g = Table([[P(c) for c in r] for r in (t["header"], *t["rows"], t["total"])], colWidths=[780 / n] * n, repeatRows=1)
     g.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#F7F8FB")), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
-    buf = io.BytesIO(); SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=30, rightMargin=30, title=t["title"]).build([head, Spacer(1, 8), g]); return buf.getvalue()
+    buf = io.BytesIO(); SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=30, rightMargin=30, title=t["title"]).build([head, *(P(w) for w in t.get("above") or ()), Spacer(1, 8), g, Spacer(1, 8), *(P(w) for w in t.get("below") or ())]); return buf.getvalue()
