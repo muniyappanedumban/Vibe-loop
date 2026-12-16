@@ -4,6 +4,7 @@ is not plainly known to both."""
 
 # The row is the person's own: the columns they get. Every column is here or in DROP (a new one is left out, and the test fails until it is placed).
 OWN = {t: cols.split() for t, cols in {
+    "employees": "id brand job state number department branch place joined consent consent_at taken_back_at at left_at",      # with the contact and all records opened: employees.mine
     # The shop. Saved addresses are encrypted in the row: shop_erase.copy adds them, opened, to the person's copy.
     "shop_stores": "id name kind about logo banner state reason address pin town district state_code lat lng hours paused_until services order_ways site_url app_url quick_km self_delivery sent_at decided_at at",
     "shop_staff": "store_id role at", "shop_holds": "stock_id qty until state", "shop_carts": "ways offer use_points call_on_arrival at",
@@ -217,6 +218,7 @@ OWN = {t: cols.split() for t, cols in {
 
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
+    "employees": "user_id manager_id contact_enc",
     "shop_own_links": "id user_id ask_enc ask_until token_enc person_hash", "shop_own_jobs": "id link_id user_id asking version body",
     "shop_stores": "owner_id advertiser_id parent_id brand_id settings version", "shop_staff": "user_id", "shop_holds": "id key user_id", "shop_carts": "user_id address_id",
     "lift_vehicles": "user_id plate_enc plate_hash decided_by", "lift_trips": "driver_id key line free state_code district lat0 lat1 lng0 lng1", "lift_answers": "driver_id", "lift_fees": "once who_id ref",

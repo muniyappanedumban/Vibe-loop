@@ -3831,5 +3831,25 @@
   "quickHide": {"name": "Hide at once", "line": "Two fingers, three quick taps: the app closes its page and locks. Each person turns it on for themselves."},
   "liftTimes": {"name": "Times of a lift", "line": "Both sides see when the driver comes, the start and the arrival, always as \"about\"."},
   "studioProjects": {"name": "Make a video", "line": "One editor for a film of many clips. It is saved as you work and opens on another phone too."},
-  "studioSmart": {"name": "Make a video: edit for me", "line": "People say what they want and see a plan made from their own files. Nothing changes before they agree."}
+  "studioSmart": {"name": "Make a video: edit for me", "line": "People say what they want and see a plan made from their own files. Nothing changes before they agree."},
+  "brandCampaigns": {
+    "name": "Creator campaigns",
+    "line": "Brands invite creators, both agree on a price and rate each other. Needs Brand and creator deals."
+  },
+  "employees": {
+    "name": "Our team",
+    "line": "People who work for our brands: days, leave, expenses. Each one says yes first. No salary is paid here."
+  },
+  "institutions": {
+    "name": "Colleges and training places",
+    "line": "A place asks for a page of its own and looks after its members. Needs College groups."
+  },
+  "institutionMinors": {
+    "name": "Students under 18",
+    "line": "Only with a parent's yes for studies. Ask a lawyer before you turn this on."
+  },
+  "brandFigures": {
+    "name": "Figures of our other apps",
+    "line": "Staff type the sales and costs of each app. Nothing is read from those apps."
+  }
 }

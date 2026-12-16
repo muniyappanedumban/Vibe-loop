@@ -70,7 +70,7 @@ def join_check(db: Session, t: M.Town, u: M.User) -> bool:
 # ---- staff
 class CollegeIn(BaseModel):
     id: str | None = Field(default=None, max_length=24); name: str = Field(min_length=2, max_length=80)
-    city: str = Field(default="", max_length=60); state: str = Field(default="", max_length=60); domains: list[str] = Field(min_length=1, max_length=10)
+    city: str = Field(default="", max_length=60); state: str = Field(default="", max_length=60); domains: list[str] = Field(max_length=10)
 class CollegesIn(BaseModel): items: list[CollegeIn] = Field(max_length=MOST)
 
 @router.get("/admin/campus/colleges")
@@ -81,7 +81,7 @@ def admin_save(b: CollegesIn, staff: M.User = Depends(perm("content.write")), db
     old = {c.get("id"): c for c in colleges(db)}; out = []
     for c in b.items:
         doms = sorted({d.strip().lower().lstrip("@") for d in c.domains if d.strip()})
-        if not doms or any(not DOMAIN.match(d) for d in doms): raise HTTPException(400, f"{c.name}: give e-mail domains like college.ac.in")
+        if not doms and c.id not in old or any(not DOMAIN.match(d) for d in doms): raise HTTPException(400, f"{c.name}: give e-mail domains like college.ac.in")
         cid = c.id if c.id in old else "col_" + secrets.token_hex(5)
         out.append({"id": cid, "name": c.name.strip(), "city": c.city.strip(), "state": c.state.strip(), "domains": doms, **({"town": old[cid]["town"]} if old.get(cid, {}).get("town") else {})})
     db.merge(M.KV(ns=LIST, key="list", value={"items": out})); audit(db, staff.handle, "campus.colleges", f"{len(out)} colleges"); db.commit()
