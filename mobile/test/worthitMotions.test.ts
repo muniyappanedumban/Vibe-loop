@@ -3,7 +3,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 import { placeAllowed } from '../src/lib/motionAllow';
 const at = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const ROWS = Object.fromEntries(JSON.parse(at('../src/lib/motionCatalogue.json')).map((r: any) => [r.key, r]));
-const PLAYED = ['01', '03', '05', '09', '17', '25', '26', '27', '28', '29', '33', '38', '39', '41', '42', '43', '45', '54', '55', '56', '57', '60', '62', '64', '65'];
+const PLAYED = ['01', '02', '03', '05', '09', '17', '25', '26', '27', '28', '29', '33', '38', '39', '41', '42', '43', '45', '54', '55', '56', '57', '60', '62', '64', '65'];
 test('every connected WorthIt motion has exactly one renderer', () => {
   const s = at('../src/screens/WorthIt.tsx') + at('../src/components/WorthItLine.tsx');
   const found = [...s.matchAll(/<Ev [^>]*?motionKey="both\.moment_worthit_(\d\d)"/g)].map(m => m[1]).sort();

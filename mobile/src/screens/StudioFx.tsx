@@ -1,6 +1,7 @@
 // Studio effects (API backend/app/studio_fx.py; switch videoRender): waveform video from audio, image-to-motion,
 // freeze-frame with reaction zoom, lower-third title and animated counter. The server renders a real MP4 from your own
 // uploads; nothing is faked on the phone. Exports never upscale: higher sizes are offered only when your file has them.
+import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import { WAITING, waitJob } from '../lib/jobWait';
 import React, { useState, useEffect, useRef } from 'react';
@@ -99,7 +100,7 @@ function Effects({ navigation }: any) {
       <Btn title={busy || 'Render'} disabled={!src || !!busy || !!jobId || (op === 'preset' && !preset) || (op === 'lowerthird' && !title.trim()) || (op === 'frame' && style === 'split2' && !img)} onPress={make} style={{ marginTop: 10 }} />
     </Card>
     <BeatFinder show={show} />
-    {out ? <Card><Text style={T.h3}>{$t("app.screens.StudioFx.ready", "Ready")}</Text><Field value={caption} onChangeText={setCaption} placeholder={$t("app.screens.StudioFx.caption", "Caption")} maxLength={300} /><Btn title={$t("app.screens.StudioFx.post_as_a_flick", "Post as a Flick")} onPress={post} style={{ marginTop: 8 }} /></Card> : null}
+    {out ? <Card><Ev motionKey="glow.r132_studio_audio_wave" kind="slide" when={op === 'audiogram'} trigger={out}><Text style={T.h3}>{$t("app.screens.StudioFx.ready", "Ready")}</Text></Ev><Field value={caption} onChangeText={setCaption} placeholder={$t("app.screens.StudioFx.caption", "Caption")} maxLength={300} /><Btn title={$t("app.screens.StudioFx.post_as_a_flick", "Post as a Flick")} onPress={post} style={{ marginTop: 8 }} /></Card> : null}
   </Screen>{toast}</View>);
 }
 

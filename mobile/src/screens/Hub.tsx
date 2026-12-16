@@ -1,3 +1,4 @@
+import { MomentArt } from '../components/MomentArt';
 import { CodePosts } from './SocialMore';
 import { ProfileTabs } from '../components/ProfileTabs';
 import { SkylineButton } from '../components/SkylineButtons';
@@ -344,6 +345,7 @@ export function ProductView({ navigation, route }: any) {
     <View style={{ flex: 1 }}><Screen>
       <Header title={p.title} sub={`by ${creator(p.creatorId).name}`} />
       <ZoomablePicture uri={p.mediaUrl ? mediaUri(p.mediaUrl) : null}><Media uri={mediaUri(p.mediaUrl)} hue={(p.title.length * 37) % 360} h={200} radius={18} /></ZoomablePicture>
+      <MomentArt motionKey="both.moment_worthit_50" trigger={p.id} size={28} />
       <ProductHeart id={p.id} />
       <ProductSwatches id={p.id} mine={p.creatorId === useSession.getState().activeId} onPick={setColour} />
       <Swing motionKey="glow.shop_item" style={{ alignSelf: 'flex-start', marginTop: 12 }}><Text style={skyP ? [T.h1, { color: skyP.c.accent, fontFamily: skyP.font.heading }] : T.h1}>{colour?.price != null ? (colour.price === 0 ? 'Free' : `₹${(colour.price / 100).toFixed(colour.price % 100 ? 2 : 0)}`) : p.price.amount === 0 ? 'Free' : p.price.display}</Text></Swing>
