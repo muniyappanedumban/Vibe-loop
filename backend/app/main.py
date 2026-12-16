@@ -386,7 +386,7 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator", profile={}, settings={})
     apply_age(db, u, b.birthDate, age); apply_defaults(db, u)
     from .signup_id import mark_new; mark_new(db, u)   # R193
-    db.add(u); db.flush(); SP.remember(db, u, req); audit(db, u.handle, "auth.signup")      # which phone began it (Google asks)
+    db.add(u); db.flush(); __import__("app.join_fee", fromlist=["x"]).mark_new(db, u, req.headers.get("x-app-channel")); SP.remember(db, u, req); audit(db, u.handle, "auth.signup")      # which phone began it (Google asks)
     from . import ai_signup; ai_signup.assess(db, u)   # R71: staff review list only (features.ai_signup OFF); never blocks
     from .routes_security import start_session
     tok = start_session(db, u, req, "sign-up", proved=True)
@@ -1131,9 +1131,9 @@ def admin_overview(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
             "fees": float(db.scalar(select(func.coalesce(func.sum(M.Txn.fee), 0))))}
 @app.get("/admin/users")
 def admin_users(q: str = Query("", max_length=100), limit: int = Query(PAGE_MAX, ge=1), offset: int = Query(0, ge=0), a: M.User = Depends(perm("users")), db: Session = Depends(get_db),
-                state: str = Query("", max_length=10), status: str = Query("", max_length=12), kind: str = Query("", max_length=14), phone: str = Query("", max_length=8), paid: bool | None = None, newest: bool = False, more: bool = False):
+                state: str = Query("", max_length=10), status: str = Query("", max_length=12), kind: str = Query("", max_length=14), phone: str = Query("", max_length=8), paid: bool | None = None, plan: str = Query("", max_length=40), group: str = Query("", max_length=60), checked: bool | None = None, newest: bool = False, more: bool = False):
     from . import people_list as PL
-    s = PL.narrow(select(M.User), state, status, kind, phone, paid).order_by(*((M.User.created_at.desc(), M.User.id.desc()) if newest else (M.User.created_at, M.User.id))).offset(offset).limit(page(limit))
+    s = PL.narrow(select(M.User), state, status, kind, phone, paid, plan, group, checked).order_by(*((M.User.created_at.desc(), M.User.id.desc()) if newest else (M.User.created_at, M.User.id))).offset(offset).limit(page(limit))
     if q: s = s.where(__import__("app.pii", fromlist=["admin_match"]).admin_match(db, a, q, f"%{q}%"))   # R113: email exact once encrypted
     from .staff_security import staff_zones
     if (z := staff_zones(db, a)): s = s.where(M.User.state.in_(z))
@@ -1157,6 +1157,7 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
         if marked(db, u.id) and b["role"] != "creator": raise HTTPException(409, "A review account keeps its role")
         u.role = b["role"]
     if "suspended" in b:
+        from .perms import may_suspend; may_suspend(db, a)
         from .private_account import fresh_settings; fresh_settings(db, u, staff=True)
         s = dict(u.settings or {}); was = u.suspended or "suspendedAt" in s; u.suspended = bool(b["suspended"])
         if u.suspended:
@@ -1365,6 +1366,7 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
 from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
 from . import moods; app.include_router(moods.router)  # Mood settings, staff page
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
+from . import join_fee as _join_fee; app.include_router(_join_fee.router)  # the joining fee (OFF)
 from . import coupons as _cpn; app.include_router(_cpn.router)  # coupon codes for plans (OFF)
 from . import costs as _costs; app.include_router(_costs.router)  # E/099 what LoopVib itself costs
 from . import media_costs; app.include_router(media_costs.router)  # what photos, videos and calls would cost a month (mediaCostModel OFF)
@@ -1419,6 +1421,7 @@ from . import ad_parts; app.include_router(ad_parts.router)  # 15 Dec: what work
 from . import ad_groups; app.include_router(ad_groups.router)  # L1549: ad groups (features.adGroups OFF)
 from . import biz_webhooks; app.include_router(biz_webhooks.router)  # L277: outbound signed webhooks (features.bizWebhooks OFF)
 from . import short_id as _sid, emergency; app.include_router(_sid.router); app.include_router(emergency.router)  # R138 short ID + emergency info (OFF)
+from . import brand_desk; app.include_router(brand_desk.router)  # one section for each brand, REST_23 W 51
 from . import access, people_groups, wallet; app.include_router(people_groups.router); app.include_router(access.router); app.include_router(wallet.router)  # R136 access resolver + wallet credits (OFF)
 from . import marketing_plans; app.include_router(marketing_plans.router)  # R136 item 5 (OFF)
 from . import access_requests; app.include_router(access_requests.router)  # R136 item 3: asking for a feature (OFF)

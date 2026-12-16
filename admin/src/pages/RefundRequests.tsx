@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { ApprovalPending, api, useApi, useSettingsChanged } from '../api';
 import { ask } from '../Ask';
-import { pageWords, seenBy, type PayKind } from '../joinModel';
+import { pageWords, rupee, seenBy, toPaise, WAY, type Cash, type PayKind } from '../joinModel';
 import { LinePicker, type MediaLine } from './MoneyReview';
 
 type Req = { id: string; ticket: string; orderId: string; orderAmount: number | null; orderKind: string | null; reason: string; note?: string; status: string; message?: string | null; waiting?: boolean; at: number; refund: { amount: number; status: string } | null };
@@ -50,7 +50,7 @@ const NAMES: Record<string, [string, string]> = { purchases: ['New purchases', '
 type Base = { features?: Record<string, boolean> } & Record<string, unknown>;
 /** One card for all kinds of payment (owner, 17 Dec, Z2): shown or not, stopped for a problem or not, its times. The four general stops stand below. */
 export function MoneyPauses({ more = false }: { /** the times, the ways to pay and the stops for a problem; without it: one switch for each kind */ more?: boolean }) {
-  const { Card, Gate, Toggle, Pill } = KIT; const r = useApi<Pause[]>('/admin/money/pauses'); const kinds = useApi<{ main: boolean; kinds: PayKind[] }>('/admin/money/pay-kinds'); const layers = useApi<{ layers: Record<string, Base> }>('/admin/config/layers'); useSettingsChanged(layers.reload);
+  const { Card, Gate, Toggle, Pill } = KIT; const r = useApi<Pause[]>('/admin/money/pauses'); const kinds = useApi<{ main: boolean; kinds: PayKind[]; cash?: Cash[]; see?: { what: string; name: string; visible: boolean }[] }>('/admin/money/pay-kinds'); const layers = useApi<{ layers: Record<string, Base> }>('/admin/config/layers'); useSettingsChanged(layers.reload);
   const [open, setOpen] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''); const base = layers.data?.layers.base; const d = kinds.data;
   const why = async (q: string) => { const t = (await ask(q))?.trim(); if (t && t.length < 5) { setMsg('Please write a few words'); return null; } return t ? t.slice(0, 300) : null; };
   const run = async (f: () => Promise<{ approvalRequired?: boolean; requestId?: string } | unknown>, done: string) => { if (busy) return; setBusy(true); setMsg(''); try { const x = await f() as { approvalRequired?: boolean; requestId?: string } | undefined; setMsg(x?.approvalRequired || x?.requestId ? 'Sent for a second person to approve. Nothing changed yet' : done); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); r.reload(); kinds.reload(); layers.reload(); } };
@@ -64,19 +64,32 @@ export function MoneyPauses({ more = false }: { /** the times, the ways to pay a
     {msg ? <p className="small" role="status">{msg}</p> : null}
     {kinds.error ? <p className="small muted">{kinds.error}</p> : !d ? <p className="muted">Loading…</p> : <><table className="tbl stack"><thead><tr><th>Kind</th><th>Who sees it</th><th>Ways open now</th><th>Page stays open</th><th /></tr></thead><tbody>{d.kinds.map(k => <tr key={k.kind}><td><b>{k.name}</b>{k.amount === false ? <div className="small muted">No amount yet</div> : null}</td>
         <td className="small">{seenBy(d.main, k)}{k.people != null ? <div className="muted">{k.people.toLocaleString('en-IN')} people</div> : null}</td>
-        <td className="small">{k.ways ? k.ways.join(', ') || <b>None: nobody can pay</b> : '–'}</td><td className="small">{pageWords(k.page)}</td>
+        <td className="small">{k.ways ? [...k.ways.map(w => WAY[w] ?? w), ...(d.cash?.some(c => c.what === (k as { cash?: string }).cash && c.on && c.most > 0) ? ['Cash'] : [])].join(', ') || <b>None: nobody can pay</b> : '–'}</td><td className="small">{pageWords(k.page)}</td>
         <td><button className="btn sm ghost" aria-expanded={open === k.kind} onClick={() => setOpen(open === k.kind ? '' : k.kind)}>{open === k.kind ? 'Close' : 'Change'}</button></td></tr>)}</tbody></table>
-      {d.kinds.filter(k => k.kind === open).map(k => <KindTimes key={k.kind} k={k} busy={busy} stop={() => void stop(`buy.${k.kind}`, k.paused, k.name)} save={async body => { const reason = await why(`Why new times for “${k.name}”?`); if (reason) await run(() => api(`/admin/money/pay-times/${k.kind}`, { method: 'PUT', body: { ...body, reason } }), 'Saved'); }} />)}</>}
+      {d.kinds.filter(k => k.kind === open).map(k => <KindTimes key={k.kind} k={k} busy={busy} stop={() => void stop(`buy.${k.kind}`, k.paused, k.name)} save={async body => { const reason = await why(`Why new times for “${k.name}”?`); if (reason) await run(() => api(`/admin/money/pay-times/${k.kind}`, { method: 'PUT', body: { ...body, reason } }), 'Saved'); }}
+        ways={async w => { const reason = await why(w === null ? `Open every way to pay for “${k.name}” again? Why?` : w.length ? `Only ${w.map(x => WAY[x] ?? x).join(', ')} for “${k.name}”? Why?` : `No way to pay for “${k.name}”? Then people don’t see it at all. Why?`); if (reason) await run(() => api('/admin/money/methods', { method: 'PUT', body: { kinds: { [k.kind]: w } } }), 'Saved'); }} />)}</>}
+    {d?.cash ? <><h4>Cash</h4><p className="small muted">Off at the start: people pay online. An order that was already made with cash is finished as agreed.</p>{d.cash.map(c => <CashRow key={`${c.what}${c.most}`} c={c} busy={busy || !base} flip={() => void flip(c.switch, c.on, c.name)} save={async most => { const reason = await why(most > c.most ? `“${c.name}” up to ${rupee(most)}? A second person has to say yes. Why?` : `Lower the highest amount of “${c.name}”${most ? ` to ${rupee(most)}` : ' to nothing: no cash'}? Why?`); if (reason) await run(() => api(`/admin/money/cash/${c.what}`, { method: 'PUT', body: { most, reason } }), 'Saved'); }} />)}</> : null}
+    {d?.see ? <><h4>Still visible while payments are off</h4>{d.see.map(s => <div key={s.what} className="frow"><div className="grow"><b>{s.name}</b><div className="small muted">{s.visible ? 'People can open it.' : 'Hidden. Nothing was deleted: Help, the person’s own data and the staff pages still give it.'}</div></div>
+      <Toggle label={s.name} on={s.visible} disabled={busy} onClick={() => void (async () => { const reason = await why(s.visible ? `Hide “${s.name}” while payments are off? People then can’t look up what they paid or what they get back, and have to write to Help. A second person has to say yes. Why?` : `Show “${s.name}” again? Why?`); if (reason) await run(() => api(`/admin/money/see/${s.what}`, { method: 'PUT', body: { visible: !s.visible, reason } }), 'Saved'); })()} /></div>)}</> : null}
     <h4>Stops for a problem</h4><Gate rs={[r]}>{() => <>{r.data!.filter(x => !d || !x.what.startsWith('buy.')).map(x => <div key={x.what} className="row mt"><Toggle on={!x.paused} disabled={busy} label={NAMES[x.what]?.[0] ?? x.what} onClick={() => void stop(x.what, x.paused, NAMES[x.what]?.[0] ?? x.what)} />
       <span><b>{NAMES[x.what]?.[0] ?? x.what}</b> <span className="small muted">{x.paused ? `Stopped by ${x.by}, ${when(x.at!)}: ${x.reason}. ${NAMES[x.what]?.[1] ?? ''}` : 'Working'}</span></span></div>)}</>}</Gate></Card>;
 }
-function KindTimes({ k, busy, stop, save }: { k: PayKind; busy: boolean; stop: () => void; save: (b: object) => Promise<void> }) {
+function CashRow({ c, busy, flip, save }: { c: Cash; busy: boolean; flip: () => void; save: (paise: number) => Promise<void> }) {
+  const { Toggle } = KIT; const [v, setV] = useState(c.most ? String(c.most / 100) : ''); const p = v.trim() === '' || Number(v) === 0 ? 0 : toPaise(v);
+  return <div className="frow wrap"><div className="grow"><b>{c.name}</b><div className="small muted">{c.most ? `Up to ${rupee(c.most)}` : 'No highest amount yet: no cash is taken'}{c.some && !c.on ? ' · open for some people or places' : ''}</div></div>
+    <label className="small">Highest amount, ₹ <input inputMode="decimal" style={{ width: 90 }} value={v} onChange={e => setV(e.target.value)} /></label><button className="btn sm ghost" disabled={busy || p === null || p === c.most} onClick={() => void save(p!)}>Save</button>
+    <Toggle label={c.name} on={c.on} disabled={busy || !c.on && !c.most} onClick={flip} /></div>;
+}
+function KindTimes({ k, busy, stop, save, ways }: { k: PayKind; busy: boolean; stop: () => void; save: (b: object) => Promise<void>; ways: (w: string[] | null) => Promise<void> }) {
+  const [own, setOwn] = useState<string[]>(k.ways ?? []); const order = Object.keys(WAY).filter(w => w !== 'cash');
   const [page, setPage] = useState(String(k.page)), [notice, setNotice] = useState(String(k.notice)), [grace, setGrace] = useState(String(k.grace)); const n = (s: string, lo: number, hi: number) => { const x = Number(s); return s.trim() !== '' && Number.isInteger(x) && x >= lo && x <= hi ? x : null; };
   const a = n(page, 10, 10_080), b = n(notice, 0, 60), c = n(grace, 0, 60); const ok = a !== null && b !== null && c !== null;
   return <div className="mt"><b>{k.name}</b><div className="row wrap"><label className="small">Payment page open, in minutes <input type="number" min={10} max={10080} value={page} onChange={e => setPage(e.target.value)} style={{ width: 90 }} /></label>
     <label className="small">Tell people before the end, in days <input type="number" min={0} max={60} value={notice} onChange={e => setNotice(e.target.value)} style={{ width: 70 }} /></label><label className="small">Days of grace after the end <input type="number" min={0} max={60} value={grace} onChange={e => setGrace(e.target.value)} style={{ width: 70 }} /></label>
     <button className="btn sm" disabled={busy || !ok} onClick={() => void save({ page: a, notice: b, grace: c })}>Ask for the second yes</button></div>
     {ok ? null : <p className="small" role="status">The page: 10 to 10,080 minutes. The days: 0 to 60.</p>}
+    {k.ways ? <div className="row wrap">{order.map(w => <label key={w} className="small"><input type="checkbox" checked={own.includes(w)} disabled={busy} onChange={() => setOwn(own.includes(w) ? own.filter(x => x !== w) : order.filter(x => x === w || own.includes(x)))} /> {WAY[w]}</label>)}
+      <button className="btn sm" disabled={busy || order.filter(x => own.includes(x)).join() === order.filter(x => k.ways!.includes(x)).join()} onClick={() => void ways(own.length === order.length ? null : own)}>Save the ways to pay</button></div> : null}
     <div className="row wrap"><a className="btn sm ghost" href="#/accessdesk">Open it only for some people or places</a><a className="btn sm ghost" href="#/paymethods">Ways to pay</a><button className="btn sm ghost" disabled={busy} onClick={stop}>{k.paused ? 'Let it go on' : 'Stop it: there is a problem'}</button></div></div>;
 }
 

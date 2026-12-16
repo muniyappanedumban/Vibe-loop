@@ -9,6 +9,15 @@ export type Places = { all: boolean; states: string[]; zones: string[]; district
 export const LISTS: [keyof Omit<Places, 'all'>, string, string][] = [['states', 'States', 'TN, KA'], ['zones', 'Zones', 'IN-SOUTH'], ['districts', 'Districts', 'Dharmapuri'], ['cities', 'Cities', 'Dharmapuri'], ['pins', 'PIN codes', '636701']];
 /** Where the fee is asked, in words; nothing chosen = nobody pays. */
 export const placeWords = (p: Places): string => p.all ? 'Everywhere in India' : LISTS.map(([k, l]) => p[k].length ? `${l}: ${p[k].join(', ')}` : '').filter(Boolean).join(' · ') || 'Nowhere yet: nobody pays';
+/** Ways to pay online and in cash, in words (pay_methods.WAYS). */
+export const WAY: Record<string, string> = { upi: 'UPI', card: 'Cards', netbanking: 'Net banking', wallet: 'Wallets', cash: 'Cash' };
+export type Health = { providers: Record<string, { stuck: number }>; look?: { id: string; kind: string; amount: number; status: string; at: number; testMode: boolean; twice: boolean; why: string }[] };
+export type Msg = { at: number; gateway: string; result: string; order?: string | null; why?: string; n: number };
+/** What stands on top of the payments page: how many wait too long, may be paid twice, or had a message that failed. Null = not known, never 0. */
+export const troubles = (h: Health | null, m: Msg[] | null, since: number) => ({
+  stuck: h ? Object.values(h.providers).reduce((n, p) => n + p.stuck, 0) : null, twice: h?.look ? h.look.filter(x => x.twice).length : null, unclear: h?.look ? h.look.filter(x => !x.twice).length : null,
+  failed: m ? m.filter(x => x.at >= since && (x.result === 'failed' || x.result === 'refused')).reduce((n, x) => n + Math.max(1, x.n || 1), 0) : null });
+export type Cash = { what: string; name: string; switch: string; on: boolean; some: boolean; most: number; needs: string | null };
 export type PayKind = { kind: string; name: string; switch: string; on: boolean; some: boolean; paused: boolean; page: number; notice: number; grace: number; ways?: string[]; people?: number; amount?: boolean };
 /** Minutes a payment page stays open, in words. */
 export const pageWords = (m: number): string => m >= 1440 && m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? 'day' : 'days'}` : m >= 60 && m % 60 === 0 ? `${m / 60} ${m === 60 ? 'hour' : 'hours'}` : `${m} minutes`;

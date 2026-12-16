@@ -80,7 +80,7 @@ export function BusinessPlaces() {
     {!x.rows ? <LoadState loading={!x.err} err={x.err ?? undefined} onRetry={x.load} /> : <><Btn small title={$t(K + 'add_place', 'Add a place')} onPress={() => x.edit(newPlace())} style={{ ...gap, alignSelf: 'flex-start' }} />
       {x.rows.length > 5 ? <Search x={x} /> : null}
       {find(x.rows, x.q).map(p => <Card key={p.id} style={gap}><Row icon="shop" title={p.name} sub={[kindWord(p.kind), p.address, p.person].filter(Boolean).join(' · ')} onPress={() => x.edit(p)} />
-        <View style={[wrap, { alignItems: 'center' }]}>{!p.open ? <Tag label={$t(K + 'closed', 'Closed')} /> : null}{p.stock.length ? <Text style={T.small}>{$t(K + 'things', '{n} things kept').replace('{n}', String(p.stock.length))}</Text> : null}<Call phone={p.phone} /></View>
+        <View style={[wrap, { alignItems: 'center' }]}>{!p.open ? <Tag label={$t(K + 'closed', 'Closed')} /> : null}{p.stock.length ? <Text style={T.small}>{(p.stock.length === 1 ? $t(K + 'thing_one', '1 thing kept') : $t(K + 'things', '{n} things kept')).replace('{n}', String(p.stock.length))}</Text> : null}<Call phone={p.phone} /></View>
         {p.low?.length ? <Text style={[T.small, { marginTop: S.sm, fontWeight: '700' }]}>{$t(K + 'runs_low', 'Runs low: {x}').replace('{x}', p.low.join(', '))}</Text> : null}</Card>)}
       {!x.rows.length ? <LoadState empty={$t(K + 'none_places', 'No places yet.')} /> : null}</>}</Page>;
 }

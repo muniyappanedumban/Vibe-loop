@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, useSettingsChanged } from '../api';
 import { ask } from '../Ask';
-import { LISTS, nowWords, placeWords, rupee, toPaise, type Kind, type Places } from '../joinModel';
+import { LISTS, nowWords, placeWords, rupee, toPaise, troubles, type Health, type Kind, type Msg, type Places } from '../joinModel';
 import { PayReady } from './PayReady';
 import { MoneyPauses } from './RefundRequests';
 import { PendingPublish, PriceRules, shown, type Change } from './PriceParts';
@@ -23,6 +23,7 @@ export function JoiningFees() {
   const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []; const [more, setMore] = useState(/[?&]more=1/.test(location.hash));
   return <div className="grid">
     <PayReady />
+    <PayTroubles />
     <MoneyPauses />
     <div className="row"><button className="btn" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Close more settings' : 'More settings'}</button><span className="muted small">Joining fee, places, times, bills, texts, and what each account gets. Nothing here has to be set.</span></div>
     {more ? <>
@@ -99,6 +100,19 @@ function Bills({ write }: { write: boolean }) {
         <label className="small"><input type="checkbox" checked={d.logo} disabled={!write || busy} onChange={() => void put({ logo: !d.logo })} /> The logo on the bill</label></div>
       <details><summary className="small">Which bills come by themselves into Hush</summary><div className="row wrap">{d.kinds.map(k => <label key={k.kind} className="small"><input type="checkbox" checked={k.auto} disabled={!write || busy} onChange={() => void put({ kinds: { [k.kind]: !k.auto } })} /> {k.name}</label>)}</div></details>
       <div className="row wrap mt"><input aria-label="Number of the payment" placeholder="ord_… (number of the payment)" value={order} onChange={e => setOrder(e.target.value)} /><button className="btn sm ghost" disabled={!write || busy || !/^ord_\w+$/.test(order.trim())} onClick={() => void go('Send this bill once more to who paid? Why?', reason => api(`/admin/bills/${encodeURIComponent(order.trim())}/again`, { method: 'POST', body: { reason } }), 'The bill is in their Hush again')}>Send a bill again</button></div></>}</Card>;
+}
+
+/** What needs a look, from the pages that exist (TxMonitor, PayEvents, refunds); nothing is kept or counted twice here. */
+function PayTroubles() {
+  const { Card, Pill } = KIT; const h = useApi<Health>('/admin/money/health?hours=168'); const e = useApi<{ rows: Msg[] }>('/admin/money/events'); const t = troubles(h.data ?? null, e.data?.rows ?? null, Date.now() - 7 * 86_400_000);
+  const rows: [string, number | null, string, string, string][] = [['Waiting for more than an hour', t.stuck, 'Started, and no answer from the gateway yet.', 'txmon', 'Open the payments'], ['Maybe paid twice', t.twice, 'Look at both payments, then give one back.', 'refunds', 'Open refunds'],
+    ['Not clear', t.unclear, 'The gateway’s answer and the order don’t agree.', 'txmon', 'Open the payments'], ['Gateway messages refused or failed', t.failed, 'A payment still counts only after the gateway was asked.', 'finance', 'Open the messages']];
+  const bad = rows.some(r => (r[1] ?? 0) > 0); const all = rows.every(r => r[1] !== null);
+  return <Card title="Payments to look at" extra={<><Pill tone={bad ? 'amber' : all ? 'mint' : 'gray'}>{bad ? 'look at these' : all ? 'nothing open' : 'not known'}</Pill> <span className="small muted">last 7 days</span></>}>
+    {h.error || e.error ? <p className="small muted" role="status">{h.error || e.error}</p> : null}
+    {rows.map(([n, v, s, page, go]) => <div key={n} className="frow"><div className="grow"><b>{n}</b><div className="small muted">{s}</div></div><b aria-label={`${n}: ${v ?? 'not known'}`}>{v ?? '–'}</b>{v ? <a className="btn sm ghost" href={`#/${page}`}>{go}</a> : null}</div>)}
+    {h.data?.look?.length ? <details><summary className="small">The payments</summary><table className="tbl stack small"><thead><tr><th>Payment</th><th>Amount</th><th>When</th><th>What was seen</th></tr></thead><tbody>{h.data.look.map(x => <tr key={x.id}><td className="mono">{x.id}{x.testMode ? <Pill tone="gray">test</Pill> : null}</td><td>{rupee(x.amount)}</td><td>{when(x.at)}</td><td>{x.why}</td></tr>)}</tbody></table></details> : null}
+    <div className="row wrap mt">{([['txmon', 'All payments'], ['refunds', 'Refunds'], ['recon', 'Compare with the gateway'], ['approvals', 'Waiting for a second yes'], ['paymethods', 'Ways to pay'], ['finance', 'Finance home']] as const).map(([p, l]) => <a key={p} className="btn sm ghost" href={`#/${p}`}>{l}</a>)}</div></Card>;
 }
 
 function Past({ code }: { code: string }) {

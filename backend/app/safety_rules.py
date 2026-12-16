@@ -10,7 +10,6 @@ Screen 63: honest limit. With end-to-end encryption the server can't read privat
 Detection is pluggable: DETECTORS is a list of functions (text, media_ids) → category | None. No model is shipped (downloads need the owner's yes),
 so in production nothing matches until one is registered; tests register a fake one."""
 import secrets
-from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -146,8 +145,8 @@ def view(aid: str, b: ViewIn, a: M.User = Depends(MOD), db: Session = Depends(ge
 
 
 class ActionIn(BaseModel):
-    action: str = Field(pattern="^(warn|suspend|block|dismiss)$"); reason: str = Field(min_length=5, max_length=300); alertId: str | None = Field(default=None, max_length=40)
-    days: Literal[7, 30] | None = None      # suspend only: ends by itself (features.suspendDays)
+    action: str = Field(pattern="^(warn|suspend|block|dismiss|quiet|unquiet)$"); reason: str = Field(min_length=5, max_length=300); alertId: str | None = Field(default=None, max_length=40)
+    days: int | None = Field(default=None, ge=1, le=365)      # suspend: ends by itself (features.suspendDays) · quiet: how long, always needed (features.quietAccount)
     devices: bool = False                   # block only: their phones and browsers too (features.deviceBlock)
 
 @router.post("/admin/safety/accounts/{uid}/action")
@@ -162,12 +161,16 @@ def act(uid: str, b: ActionIn, a: M.User = Depends(MOD), db: Session = Depends(g
     if b.devices:
         if b.action != "block": raise HTTPException(400, "Only a block can reach the devices")
         if not DB.on(db): raise HTTPException(403, "Blocking devices is off")
-    if b.days:
+    if b.action in ("quiet", "unquiet"):
+        if not SD.quiet_on(db): raise HTTPException(403, "Quiet for a time is off")
+        if b.action == "quiet" and not b.days: raise HTTPException(400, "Say for how many days")
+    if b.days and b.action != "quiet":
         if b.action != "suspend": raise HTTPException(400, "Only a suspension can end after some days")
         if not SD.on(db): raise HTTPException(403, "Suspensions with an end are off")
         db.refresh(u, with_for_update=True)
         if "suspendedAt" in (u.settings or {}): raise HTTPException(409, "This account is suspended already, without an end. Lift that first.")
-    if b.action == "warn":
+    if b.action in ("quiet", "unquiet"): until = SD.quiet(db, u, b.days if b.action == "quiet" else None)
+    elif b.action == "warn":
         w = db.get(M.KV, (NS_WARN, u.id), with_for_update=True); n = int(((w.value if w else None) or {}).get("n") or 0) + 1
         db.merge(M.KV(ns=NS_WARN, key=u.id, value={"n": n, "at": M.now_ms()}))
     elif b.action in ("suspend", "block"):
@@ -177,7 +180,7 @@ def act(uid: str, b: ActionIn, a: M.User = Depends(MOD), db: Session = Depends(g
         if b.action == "block": db.merge(M.KV(ns="safety_blocked", key=u.id, value={"at": M.now_ms(), "by": a.id}))   # a block has no appeal window
         if b.devices: devices = DB.block(db, u.id)
     if b.action != "dismiss":
-        db.add(M.Notice(user_id=u.id, kind="system", title={"warn": "A warning on your account", "suspend": "Your account is suspended", "block": "Your account is blocked"}[b.action], body=b.reason + (f" It ends after {b.days} days." if b.days else "")))
+        db.add(M.Notice(user_id=u.id, kind="system", title={"warn": "A warning on your account", "suspend": "Your account is suspended", "block": "Your account is blocked", "quiet": "You can read but not post for a time", "unquiet": "You can post again"}[b.action], body=b.reason + (f" It ends after {b.days} day{'s' if b.days > 1 else ''}." if b.days else "") + (" You can ask us to look at it again." if b.action == "quiet" else "")))
     if b.alertId and (r := db.get(M.KV, (NS_ALERT, b.alertId[:40]), with_for_update=True)): r.value = {**r.value, "status": "dismissed" if b.action == "dismiss" else "actioned", "closedAt": M.now_ms()}
     audit(db, a.handle, f"safety.{b.action}", f"{uid} {f'{b.days} days: ' if b.days else ''}{f'{devices} devices: ' if b.devices else ''}{b.reason[:200]}"); db.commit()
     return {"ok": True, "action": b.action, "until": until, "devices": devices}
@@ -185,9 +188,9 @@ def act(uid: str, b: ActionIn, a: M.User = Depends(MOD), db: Session = Depends(g
 
 @router.get("/admin/safety/rules")
 def rules(a: M.User = Depends(MOD), db: Session = Depends(get_db)):
-    from .suspend_days import CHOICES, on as days_on
+    from .suspend_days import CHOICES, on as days_on, quiet_on
     from .device_block import on as devices_on
-    return {**_cfg(db, None), "suspendDays": CHOICES if days_on(db) else [], "deviceBlock": devices_on(db), "locked": LOCKED, "actions": ACTIONS, "apps": APPS,
+    return {**_cfg(db, None), "suspendDays": CHOICES if days_on(db) else [], "anyDays": days_on(db), "quiet": quiet_on(db), "deviceBlock": devices_on(db), "locked": LOCKED, "actions": ACTIONS, "apps": APPS,
             "honestLimit": "With end-to-end encryption LoopVib cannot read private chats and calls; safety there is on-phone checks and reports (a lawyer to confirm IT Rules 2021 rule 4(2))."}
 
 

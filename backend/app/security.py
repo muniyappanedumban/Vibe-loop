@@ -82,6 +82,9 @@ def signed_in(db: Session, authorization: str) -> M.User | None:
     if sid := data.get("sid"):
         ses = _ses(db, str(sid))
         if not ses or ses[0] != u.id or ses[1] or not _company_ok(db, u, str(sid)): return None
+    from . import join_fee
+    from .v2common import PATH
+    if join_fee.closed(db, u, PATH.get()): return None      # a waiting account reads like somebody without one
     db.info["vl_sid"] = str(data.get("sid") or "") or None   # decoy PIN: every way of signing a request in tells which session it is
     return u
 
@@ -96,6 +99,9 @@ def _auth(authorization: str, db: Session, allow_suspended: bool) -> M.User:
     if data.get("tv", 0) != (u.token_version or 0): raise HTTPException(401, "Session ended — sign in again")
     if (u.settings or {}).get("deletedAt"): raise HTTPException(401, "Account deleted")
     if u.suspended and not allow_suspended: raise HTTPException(403, "Account suspended")
+    from . import join_fee
+    from .v2common import PATH
+    if not u.suspended and join_fee.closed(db, u, PATH.get()): raise join_fee.shut()      # the joining fee: the one list of what stays open is there
     if u.role != "creator":
         from .review_account import NO, marked
         if marked(db, u.id): raise HTTPException(403, NO)      # a review account that was made staff by hand reads nothing as staff either

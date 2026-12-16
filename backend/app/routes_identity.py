@@ -122,6 +122,7 @@ def register(b: RegisterIn, req: Request, db: Session = Depends(get_db)):
     apply_defaults(db, u)
     if phone: u.phone = phone
     db.add(u); db.flush(); ticket = SP.remember(db, u, req); audit(db, u.handle, "auth.register")
+    from . import join_fee; join_fee.mark_new(db, u, join_fee.channel_of(req))      # only here: sign-ups that were begun before the switch went on finish as old accounts
     from . import ai_signup; ai_signup.assess(db, u)   # R71: staff review list only (features.ai_signup OFF); never blocks
     if not phone: return {**issue_otp(db, u, email, ip), "signupTicket": ticket}  # older apps: email-only sign-up, unchanged
     if proof:

@@ -41,7 +41,7 @@ def _order(db: Session, oid: str, t: str) -> M.Order:
 def _closed(db: Session, o: M.Order) -> HTMLResponse | None:
     from .money_limits import link_ttl_ms
     if o.status == "paid": return page("Already paid", "You can go back to the LoopVib app.", o.amount)
-    if o.status != "created" or M.now_ms() - o.at > link_ttl_ms(db): return page("This payment is closed", "Nothing more can be paid here. Start again in the LoopVib app.", code=409)
+    if o.status != "created" or M.now_ms() - o.at > link_ttl_ms(db, o.kind): return page("This payment is closed", "Nothing more can be paid here. Start again in the LoopVib app.", code=409)
     return None
 
 @router.get("/pay/go/{oid}", response_class=HTMLResponse, dependencies=[Depends(ip_limit("sandbox_pay"))])

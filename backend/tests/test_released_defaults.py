@@ -36,9 +36,11 @@ RELEASED_MOTIONS = set("""
 # R184 items 2 and 3 (vibeloop1): released surfaces, ON on purpose. The switch only lets admin turn them off.
 R184_RELEASED = {"downloadOwnOriginal", "downloadOthers", "postsDownloads", "postsSave", "playerSpeedChip", "playerAutoplay", "playerSoundOn", "chatPhotos", "chatVideos", "chatDocuments", "chatContacts"}   # downloadOwnOriginal, downloadOthers: two halves of what mediaDownloads (OFF) already allowed. reason: released surface; the switch only lets admin turn it off
 
+from app import money_pauses as MP  # noqa: E402
 def test_released_features_stay_on_and_nothing_else_starts_on():
     on = {k for k, v in CR.BASE["features"].items() if v is True}
-    want = RELEASED_ON | NO_SWITCH_THEN | R112 | R184_RELEASED
+    want = RELEASED_ON | NO_SWITCH_THEN | R112 | R184_RELEASED | {f"pay_{k}" for k in MP.KINDS}      # owner 17 Dec: each kind is ON under the main switch `payments`, and that is OFF
+    assert CR.BASE["features"][MP.MAIN] is False
     assert sorted(want - on) == [], "people have this in the released app (or it is on the R112 list), so it stays ON"
     assert sorted(on - want) == [], "new features start OFF"
 

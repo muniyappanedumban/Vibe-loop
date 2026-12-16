@@ -204,16 +204,16 @@
     "line": "A driver's phone rings for a new lift or parcel request, also when the shop is off."
   },
   "shopRing": {
-    "name": "Orders that ring",
-    "line": "A new order or delivery job rings like a call until somebody answers. Needs the next app version."
+    "name": "Ring for a new order",
+    "line": "A store's or delivery person's phone rings for a new order or job."
   },
   "shopDrivers": {
     "name": "Delivery people",
-    "line": "People join to deliver orders. Nobody gets a job before staff accepted every paper."
+    "line": "People join to deliver."
   },
   "shopLiveMap": {
-    "name": "Where my order is",
-    "line": "Buyers see the driver on a map while the order is on the way. Gone when the job ends."
+    "name": "Live map",
+    "line": "Before ordering: open stores and free delivery people near, without names. After it: where the order is, only while it is on the way."
   },
   "sharedBoard": {
     "name": "Shared board",
@@ -3567,10 +3567,6 @@
     "name": "Branches and suppliers",
     "line": "One store with several places. When off it is hidden and the list is kept."
   },
-  "shopDrivers": {
-    "name": "Delivery people",
-    "line": "People join to deliver."
-  },
   "shopOffers": {
     "name": "Offers",
     "line": "Offer codes of stores and of LoopVib."
@@ -3759,14 +3755,6 @@
     "name": "Tell me when it is back",
     "line": "A message when a product that was out of stock can be ordered again."
   },
-  "shopLiveMap": {
-    "name": "Live map",
-    "line": "Before ordering: open stores and free delivery people near, without names. After it: where the order is, only while it is on the way."
-  },
-  "shopRing": {
-    "name": "Ring for a new order",
-    "line": "A store's or delivery person's phone rings for a new order or job."
-  },
   "shopBrands": {
     "name": "Other brands",
     "line": "A page with links to partner brands. Marked Partner or Sponsored."
@@ -3799,7 +3787,10 @@
     "name": "My bills: share a cost",
     "line": "Put a bill on the Tab of a chat, split between the people there."
   },
-  "teacherCheck": {"name": "Teacher check", "line": "A tutor can ask to be checked. A person on the team says yes or no, and people see \"Checked by us\". It costs nothing."},
+  "teacherCheck": {
+    "name": "Teacher check",
+    "line": "A tutor can ask to be checked. A person on the team says yes or no, and people see \"Checked by us\". It costs nothing."
+  },
   "rajiMeaning": {
     "name": "RAJI finds notes by meaning",
     "line": "Finds a person's own notes also by other words for the same thing, in Indian languages too. Uses a fixed word list."
@@ -3856,14 +3847,38 @@
     "name": "RAJI in Lift",
     "line": "RAJI helps people and drivers with a lift by voice and text."
   },
-  "financeRepeating": {"name": "Income that comes back every month", "line": "One line for finance: what the plans that run today bring in 30 days and in a year."},
-  "adBundles": {"name": "Ad bundles", "line": "Several places for an ad, some days and one price, put together by staff. It fills in the campaign form."},
-  "loopPaths": {"name": "Choose what happens next", "line": "A creator puts a few choices under a post. Each one opens another post of theirs."},
-  "hoodSponsor": {"name": "A community with a sponsor", "line": "A checked business asks, the community's owner says yes, then the team. Nothing is paid here."},
-  "quickHide": {"name": "Hide at once", "line": "Two fingers, three quick taps: the app closes its page and locks. Each person turns it on for themselves."},
-  "liftTimes": {"name": "Times of a lift", "line": "Both sides see when the driver comes, the start and the arrival, always as \"about\"."},
-  "studioProjects": {"name": "Make a video", "line": "One editor for a film of many clips. It is saved as you work and opens on another phone too."},
-  "studioSmart": {"name": "Make a video: edit for me", "line": "People say what they want and see a plan made from their own files. Nothing changes before they agree."},
+  "financeRepeating": {
+    "name": "Income that comes back every month",
+    "line": "One line for finance: what the plans that run today bring in 30 days and in a year."
+  },
+  "adBundles": {
+    "name": "Ad bundles",
+    "line": "Several places for an ad, some days and one price, put together by staff. It fills in the campaign form."
+  },
+  "loopPaths": {
+    "name": "Choose what happens next",
+    "line": "A creator puts a few choices under a post. Each one opens another post of theirs."
+  },
+  "hoodSponsor": {
+    "name": "A community with a sponsor",
+    "line": "A checked business asks, the community's owner says yes, then the team. Nothing is paid here."
+  },
+  "quickHide": {
+    "name": "Hide at once",
+    "line": "Two fingers, three quick taps: the app closes its page and locks. Each person turns it on for themselves."
+  },
+  "liftTimes": {
+    "name": "Times of a lift",
+    "line": "Both sides see when the driver comes, the start and the arrival, always as \"about\"."
+  },
+  "studioProjects": {
+    "name": "Make a video",
+    "line": "One editor for a film of many clips. It is saved as you work and opens on another phone too."
+  },
+  "studioSmart": {
+    "name": "Make a video: edit for me",
+    "line": "People say what they want and see a plan made from their own files. Nothing changes before they agree."
+  },
   "brandCampaigns": {
     "name": "Creator campaigns",
     "line": "Brands invite creators, both agree on a price and rate each other. Needs Brand and creator deals."
@@ -3883,5 +3898,149 @@
   "brandFigures": {
     "name": "Figures of our other apps",
     "line": "Staff type the sales and costs of each app. Nothing is read from those apps."
+  },
+  "brandDesk": {
+    "name": "A section for every brand",
+    "line": "Our team opens one brand and finds its pages together. A brand's manager sees only that brand."
+  },
+  "accountCard": {
+    "name": "Your account: what you have",
+    "line": "People see which groups they are in, what they have and until when, also while a part is switched off."
+  },
+  "quietAccount": {
+    "name": "Quiet for a time",
+    "line": "Our team can let an account read but not post for some days. The person sees why, until when, and can ask again."
+  },
+  "adminMenu14": {
+    "name": "Admin menu in 14 parts",
+    "line": "Only our team sees it: the same admin pages in 14 parts by business. No page is added or removed."
+  },
+  "payments": {
+    "name": "Payments",
+    "line": "The main switch for every payment. Off: nobody sees a price or a pay button, and the server takes no new payment. Receipts, refunds and what was paid stay."
+  },
+  "pay_subscription": {
+    "name": "Pay: Plans",
+    "line": "While payments are active, people can see and pay this: plans. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_membership": {
+    "name": "Pay: Creator memberships",
+    "line": "While payments are active, people can see and pay this: creator memberships. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_product": {
+    "name": "Pay: Creator shop items",
+    "line": "While payments are active, people can see and pay this: creator shop items. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_shop": {
+    "name": "Pay: Orders in a business chat",
+    "line": "While payments are active, people can see and pay this: orders in a business chat. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_tip": {
+    "name": "Pay: Props (tips)",
+    "line": "While payments are active, people can see and pay this: Props (tips). Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_gift": {
+    "name": "Pay: Gifts",
+    "line": "While payments are active, people can see and pay this: gifts. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_ad_topup": {
+    "name": "Pay: Ads: money added",
+    "line": "While payments are active, people can see and pay this: ads: money added. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_coaching": {
+    "name": "Pay: Coaching",
+    "line": "While payments are active, people can see and pay this: coaching. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_service": {
+    "name": "Pay: LoopVib services and checks",
+    "line": "While payments are active, people can see and pay this: LoopVib services and checks. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_ticket": {
+    "name": "Pay: Live tickets",
+    "line": "While payments are active, people can see and pay this: live tickets. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_shop_order": {
+    "name": "Pay: Shop orders",
+    "line": "While payments are active, people can see and pay this: shop orders. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_shop_fee": {
+    "name": "Pay: Shop fees",
+    "line": "While payments are active, people can see and pay this: shop fees. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_shop_wallet": {
+    "name": "Pay: Shop wallet",
+    "line": "While payments are active, people can see and pay this: shop wallet. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_shop_banner": {
+    "name": "Pay: Shop banners",
+    "line": "While payments are active, people can see and pay this: shop banners. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_lift_fee": {
+    "name": "Pay: Lift fees",
+    "line": "While payments are active, people can see and pay this: lift fees. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_booking": {
+    "name": "Pay: Booked services",
+    "line": "While payments are active, people can see and pay this: booked services. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_brief": {
+    "name": "Pay: Brand work",
+    "line": "While payments are active, people can see and pay this: brand work. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_rji": {
+    "name": "Pay: RAJI plans",
+    "line": "While payments are active, people can see and pay this: RAJI plans. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_myday": {
+    "name": "Pay: My Day",
+    "line": "While payments are active, people can see and pay this: My Day. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_early": {
+    "name": "Pay: Early access",
+    "line": "While payments are active, people can see and pay this: early access. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_apply_fee": {
+    "name": "Pay: Application fees",
+    "line": "While payments are active, people can see and pay this: application fees. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_join_fee": {
+    "name": "Pay: Joining fee",
+    "line": "While payments are active, people can see and pay this: joining fee. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_join_second": {
+    "name": "Pay: Another account",
+    "line": "While payments are active, people can see and pay this: another account. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "pay_edition_fee": {
+    "name": "Pay: Creator and brand editions",
+    "line": "While payments are active, people can see and pay this: creator and brand editions. Off: it is hidden and refused; a payment under way is finished."
+  },
+  "cashDelivery": {
+    "name": "Cash on delivery",
+    "line": "A shop order can be paid in cash at the door, up to the highest amount set by the team."
+  },
+  "cashDriver": {
+    "name": "Cash to the driver",
+    "line": "A lift can be paid in cash to the driver, up to the highest amount set by the team."
+  },
+  "cashHelper": {
+    "name": "Cash to the helper",
+    "line": "A home service can be paid in cash to the helper, up to the highest amount set by the team."
+  },
+  "joinFee": {
+    "name": "Joining fee",
+    "line": "A new account pays once before its home page. Accounts that are here already never pay."
+  },
+  "joinSecond": {
+    "name": "Fee for another account",
+    "line": "A second account of the same number pays its own fee once."
+  },
+  "joinEditions": {
+    "name": "Paid creator and brand editions",
+    "line": "A creator or brand edition can be bought. Without it, only our team gives one."
+  },
+  "joinCoupons": {
+    "name": "Codes on the joining fee",
+    "line": "A person can type a code that lowers the joining fee."
   }
 }

@@ -29,6 +29,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   revenue: 'People',
   analytics: 'Insight',
   peopledesk: 'Insight',
+  branddesk: 'Growth',
   bi: 'Insight',
   trends: 'Insight',
   feedsearch: 'App',

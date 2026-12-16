@@ -66,7 +66,9 @@ class SubEvent(Base):
 
 def sub_settings(db: Session) -> dict:
     row = db.get(M.KV, ("money", "subs"))
-    return {**SUB_DEFAULTS, **((row.value if row else None) or {})}
+    from .money_limits import own_times
+    t = own_times(db, "subscription")      # the times of this kind of payment win (Z2)
+    return {**SUB_DEFAULTS, **((row.value if row else None) or {}), **({"renewalNoticeDays": t["notice"]} if "notice" in t else {}), **({"graceDays": t["grace"]} if "grace" in t else {})}
 
 def life(db: Session, s: M.Subscription) -> SubLifecycle:
     lc = db.get(SubLifecycle, s.id)
