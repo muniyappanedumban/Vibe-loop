@@ -154,7 +154,8 @@ const KEEP = ['content-length', 'content-range', 'accept-ranges', 'etag', 'last-
 async function memberPage(req, res, cfg) {
   const [path, q] = req.url.split('?'); const look = /(?:^|&)look=(light|dark|glass)(?:&|$)/.exec(q || '')?.[1]; const get = /(?:^|&)get=1(?:&|$)/.test(q || '');
   const file = fileOf(path); const api = new URL(cfg.apiOrigin).origin;
-  const to = new URL(file ? (path.startsWith('/hls/') ? `${api}/hls/${path.slice(5)}` : `${api}/media/${path.slice(7)}`) : `${api}/_site/${path.slice(1)}`);   // the host and the first folder are always ours
+  const safe = path.split('/').map(x => encodeURIComponent(x).replace(/%40/g, '@')).join('/');
+  const to = new URL(`${api}${file ? '' : '/_site'}${safe}`);   // the host is always ours, and no part of the path can leave its place
   if (to.origin !== api) return json(res, 404, { detail: 'Not found' });
   if (look) to.searchParams.set('look', look); if (get) to.searchParams.set('get', '1');
   const fwd = (to.protocol === 'https:' ? httpsRequest : httpRequest)(to, { method: req.method, timeout: 15_000, headers: { 'user-agent': req.headers['user-agent'] || '', accept: '*/*', 'x-forwarded-for': clientIp(req, cfg), ...(file ? Object.fromEntries(['range', 'if-range', 'if-none-match'].filter(k => req.headers[k]).map(k => [k, req.headers[k]])) : {}) } }, r => {
