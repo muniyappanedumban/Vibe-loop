@@ -7,7 +7,7 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.test_v6 import u, upload_png as photo
 
-PARTS = ("shop", "shopQuick", "shopNormal", "shopSelfPickup", "shopCash", "shopCombos", "shopBulk", "shopLater", "shopRepeat", "shopLinks", "shopOffers", "shopWishes", "shopBranches")
+PARTS = ("shop", "shopQuick", "shopNormal", "shopSelfPickup", "shopCash", "shopCombos", "shopBulk", "shopLater", "shopRepeat", "shopLinks", "shopOffers", "shopWishes", "shopBranches", "shopBack")
 ALWAYS = {d: [["00:00", "24:00"]] for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")}
 N = iter(range(10_000))
 def ok(r, code=200): assert r.status_code == code, (r.status_code, r.text[:400]); return r.json()
@@ -57,7 +57,8 @@ def test_looking(shop):
     x = shop; f = ok(x.c.get("/shop/search?q=rice", headers=x.buyer)); assert [i["name"] for i in f["items"]] == ["Rice"] and f["total"] == 1 and f["items"][0]["way"] == "quick" and f["items"][0]["stock"] == 5
     d = ok(x.c.get(f"/shop/products/{x.rice}", headers=x.buyer)); assert {w["id"]: w["open"] for w in d["ways"]} == {"quick": True, "standard": True, "collect": True} and d["orderWays"] == ["loopvib", "store"]
     assert len(ok(x.c.get("/shop/near?km=5", headers=x.buyer))["items"]) == 1 and ok(x.c.get("/shop/home", headers=x.buyer))["near"]
-    ok(x.c.post(f"/shop/stores/{x.sid}/pause", headers=x.seller)); assert ok(x.c.get("/shop/search", headers=x.buyer))["items"] == []
+    ok(x.c.post(f"/shop/stores/{x.sid}/pause", headers=x.seller)); i = ok(x.c.get("/shop/search?q=rice", headers=x.buyer))["items"][0]; assert i["storeOpen"] is False and i["way"] == "standard" and not any(w["open"] for w in ok(x.c.get(f"/shop/products/{x.rice}", headers=x.buyer))["ways"])
+    ok(put(x, x.rice, 1)); assert x.c.post("/shop/orders", headers=x.buyer, json={"key": k(), "payWay": "cash", "mark": ""}).json()["detail"]["code"] == "closed"      # seen, not ordered
 
 def test_the_whole_way(shop):
     x = shop; ok(put(x, x.rice, 2)); c = ok(put(x, x.dal, 1)); assert c["total"] == 18000 and c["parts"][0]["way"] == "quick" and c["mark"]
@@ -163,3 +164,21 @@ def test_a_leaving_buyer_with_an_open_order(shop):
     from app import shop_erase
     with SessionLocal() as db: shop_erase.erase(db, me); db.commit()
     r = ok(x.c.get(f"/shop/stores/{x.sid}/orders/{o['parts'][0]['id']}", headers=x.seller)); assert r["address"] is None and r["total"] == 10000
+
+def test_tell_me_when_it_is_back(shop):
+    x = shop; url = f"/shop/products/{x.rice}/tell"; st = f"/shop/stores/{x.sid}/stock"; ok(x.c.post(st, headers=x.seller, json={"productId": x.rice, "kind": "fixed", "qty": 0, "key": k()}))
+    for _ in range(2): ok(x.c.put(url, headers=x.buyer))
+    ok(x.c.put(url, headers=x.other)); ok(x.c.delete(url, headers=x.other)); assert ok(x.c.get("/shop/search?q=rice", headers=x.buyer))["items"][0]["tell"]
+    def run():
+        with SessionLocal() as db: return OR.tell_back(db)
+    assert run() == 0; ok(x.c.post(st, headers=x.seller, json={"productId": x.rice, "kind": "in", "qty": 2, "key": k()})); ok(x.c.post(f"/shop/stores/{x.sid}/pause", headers=x.seller)); assert run() == 0
+    ok(x.c.put(f"/shop/stores/{x.sid}/tell", headers=x.other)); ok(x.c.post(f"/shop/stores/{x.sid}/open", headers=x.seller)); assert run() == 2 and run() == 0
+    with SessionLocal() as db: n = db.scalar(select(M.Notice).where(M.Notice.title == "It is back")); assert (n.route, n.params) == ("ShopProduct", {"id": x.rice})
+
+def test_hours_holidays_and_midnight():
+    from datetime import datetime
+    from app import shop_base as B
+    at = lambda s: int(datetime.fromisoformat(s + "+05:30").timestamp() * 1000)  # noqa: E731
+    s = S.ShopStore(state="open", hours={"wed": [["18:00", "02:00"]], "fri": [["09:00", "21:00"]]}, settings={"holidays": [{"from": "2026-12-18", "to": "2026-12-18"}]})
+    o = B.open_now(s, at("2026-12-16T23:00")); assert o["open"] and o["until"] == "02:00"; assert B.open_now(s, at("2026-12-17T01:59"))["open"]; o = B.open_now(s, at("2026-12-17T02:00")); assert not o["open"] and o["opensAt"] == at("2026-12-23T18:00")      # Friday is a holiday
+    s.paused_until = at("2026-12-23T19:00"); assert B.open_now(s, at("2026-12-17T02:00"))["opensAt"] == s.paused_until

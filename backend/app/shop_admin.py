@@ -58,6 +58,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopBranches": ("Branches and suppliers", "One store with several places. When off it is hidden and the list is kept.", "Who sells"),
     "shopDrivers": ("Delivery people", "People join to deliver.", "Who sells"),
     "shopOffers": ("Offers", "Offer codes of stores and of LoopVib.", "Extras"),
+    "shopBack": ("Tell me when it is back", "One notification when a product is back or the store opens.", "Extras"),
     "shopRewards": ("Rewards", "Points for orders.", "Extras"),
     "shopReviews": ("Reviews", "Stars and words from buyers.", "Extras"),
     "shopRaji": ("RAJI in the shop", "RAJI helps buyers, stores and delivery people.", "Extras"),

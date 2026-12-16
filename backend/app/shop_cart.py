@@ -19,9 +19,9 @@ def cart_of(db: Session, u: M.User, lock: bool = False) -> S.ShopCart:
 def lines_of(db: Session, u: M.User) -> list[dict]:
     return [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id, "qty": l.qty, "seen": l.price_seen} for l in db.scalars(select(S.ShopCartLine).where(S.ShopCartLine.user_id == u.id).order_by(S.ShopCartLine.at, S.ShopCartLine.id))]
 
-def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAddress | None, code: str | None, order_way: str = "loopvib") -> tuple[dict, dict | None, dict]:
+def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAddress | None, code: str | None, order_way: str = "loopvib", when: int | None = None) -> tuple[dict, dict | None, dict]:
     """(what the buyer sees, the full quote or None while something is wrong, what is needed to make the order: store id -> {store, lines})."""
-    L = V.Look(db, u, point(addr)); got = V.many(db, u, list({x["productId"] for x in lines})); L.load(got); found = {r[0].product_id: r for r in got}; parts: dict[str, dict] = {}; bad = False
+    L = V.Look(db, u, point(addr), when); got = V.many(db, u, list({x["productId"] for x in lines})); L.load(got); found = {r[0].product_id: r for r in got}; parts: dict[str, dict] = {}; bad = False
     gone = {p.id: p for p in db.scalars(select(M.Product).where(M.Product.id.in_([x["productId"] for x in lines if x["productId"] not in found])))} if len(found) < len({x["productId"] for x in lines}) else {}
     for x in lines:
         r = found.get(x["productId"]); v = next((v for v in L.sizes(x["productId"]) if v.id == x["variantId"]), None) if r and x["variantId"] else None

@@ -5,7 +5,7 @@ Nothing here takes money: a way to pay online is open only when vibeloop5's clos
 import logging, secrets
 from datetime import datetime, timedelta
 from fastapi import HTTPException
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_money as MO, shop_stock as K
 from .crypto_store import decrypt, encrypt
@@ -43,10 +43,10 @@ def pay_ways(db: Session, u: M.User, stores: list[S.ShopStore] = ()) -> list[dic
 # ---------------------------------------------------------------- making an order
 def _reply(code: str, words: str, cart: dict): return HTTPException(409, {"code": code, "message": words, "cart": cart})
 
-def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None) -> O:
+def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None, when: int | None = None) -> O:
     """One order with a part for each store, or an error with the fresh cart. The same key gives the same order. The caller holds the cart's row and commits."""
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return o
-    js, q, parts = C.build(db, u, lines, ways, addr, offer, order_way); js["callOnArrival"] = call
+    js, q, parts = C.build(db, u, lines, ways, addr, offer, order_way, later_at if later_at else when); js["callOnArrival"] = call
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise _reply("sold_out" if any((l["problem"] or "").startswith(("Sold out", "Only ")) for p in js["parts"] for l in p["lines"]) else "closed", "Something in your cart changed. Please look again", js)
     if mark is not None and mark != q["seen"]: raise _reply("changed", "A price changed. Please look again", js)
@@ -216,20 +216,40 @@ def run_repeat(db: Session, r: S.ShopRepeat) -> None:
     if not B.on(db, u, "shopRepeat"): return      # switched off: it waits, nothing is lost
     lines = [{"productId": x["productId"], "variantId": x.get("variantId") or "", "qty": x["qty"], "id": ""} for x in r.lines]; a = db.get(S.ShopAddress, r.address_id) if r.address_id else None
     if not a: r.state = "paused"; B.tell(db, u.id, "Your repeat order waits for you", "Choose an address first.", "ShopRepeats", r.id); return
-    js, q, parts = C.build(db, u, lines, {}, a, None); ways = {sid: r.service for sid in parts}
-    if set(ways) != {p["store"]["id"] for p in js["parts"] if p["way"] == r.service}: js, q, parts = C.build(db, u, lines, ways, a, None)
+    s0 = db.scalar(select(S.ShopStore).join(S.ShopItem, S.ShopItem.store_id == S.ShopStore.id).where(S.ShopItem.product_id == lines[0]["productId"])); op = B.open_now(s0) if s0 else {}; when = op.get("opensAt") if not op.get("open") else None      # the store packs it when it opens
+    js, q, parts = C.build(db, u, lines, {}, a, None, when=when); ways = {sid: r.service for sid in parts}
+    if set(ways) != {p["store"]["id"] for p in js["parts"] if p["way"] == r.service}: js, q, parts = C.build(db, u, lines, ways, a, None, when=when)
     dear = [l["name"] for p in js["parts"] for l in p["lines"] if l["price"] > next((x["price"] for x in r.lines if x["productId"] == l["productId"] and (x.get("variantId") or None) == l["variantId"]), 0)]
     if q is None or dear:
         r.state = "paused"; B.tell(db, u.id, "Your repeat order waits for you", f"The price of {dear[0]} changed. Say yes to go on." if dear else "Something in it can't be bought today. Have a look.", "ShopRepeats", r.id); return
     try:
-        with db.begin_nested(): make(db, u, key=f"rep-{r.id}-{due}", lines=lines, ways=ways, addr=a, offer=None, pay_way="cash", mark=None, no_return_ok=True, repeat_id=r.id)
+        with db.begin_nested(): make(db, u, key=f"rep-{r.id}-{due}", lines=lines, ways=ways, addr=a, offer=None, pay_way="cash", mark=None, no_return_ok=True, repeat_id=r.id, when=when)
     except HTTPException: r.state = "paused"; B.tell(db, u.id, "Your repeat order waits for you", "It couldn't be placed today. Have a look.", "ShopRepeats", r.id)
+
+
+# ---------------------------------------------------------------- "tell me when it is back"
+def _wants(db: Session, u: M.User) -> bool:
+    """The person's own choice on My shop settings (vibeloop8's shop_me)."""
+    try: from .shop_me import wants
+    except ImportError: return True
+    return wants(db, u, "back")
+def tell_back(db: Session) -> int:
+    """One notification when it can be bought again and the store is open; then the row is gone. Asked by the clock, so every way stock comes back counts."""
+    T, I, K_ = S.ShopTell, S.ShopItem, S.ShopStock; now = M.now_ms(); db.execute(delete(T).where(T.until < now)); db.commit()
+    opened = {s.id: s for s in db.scalars(select(S.ShopStore).where(S.ShopStore.id.in_(select(T.store_id).distinct()), S.ShopStore.state == "open")) if B.open_now(s, now)["open"]}
+    if not opened: return 0
+    rowed = select(K_.id).where(K_.product_id == T.product_id, or_(T.variant_id == "", K_.variant_id == T.variant_id)); there = or_(T.product_id == "", and_(select(I.product_id).where(I.product_id == T.product_id, I.state == "live").exists(), or_(rowed.where(K_.on_hand > K_.held).exists(), ~rowed.exists())))
+    n = 0
+    for t in list(db.scalars(select(T).where(T.store_id.in_(opened), there).order_by(T.at).limit(500).with_for_update(skip_locked=True))):
+        u, s = db.get(M.User, t.user_id), opened[t.store_id]; p = db.get(M.Product, t.product_id) if t.product_id else None; db.delete(t)
+        if _wants(db, u) and B.on(db, u, "shopBack") and not B.seller_gone(db, u, s): B.tell(db, u.id, "It is back" if p else "The store is open", f"{p.title}, {s.name}" if p else s.name, "ShopProduct" if p else "ShopStorePage", p.id if p else s.id); n += 1
+    db.commit(); return n
 
 
 # ---------------------------------------------------------------- the clock
 def sweep(db: Session) -> dict:
     """Every half minute. Each order in its own transaction, so one that fails never stops the others."""
-    now = M.now_ms(); n = {"holds": K.sweep(db), "unpaid": 0, "unanswered": 0, "repeats": 0}; limit = B.setting(db, "holdMin") * B.MIN + 30 * B.MIN
+    now = M.now_ms(); n = {"holds": K.sweep(db), "unpaid": 0, "unanswered": 0, "repeats": 0, "told": tell_back(db)}; limit = B.setting(db, "holdMin") * B.MIN + 30 * B.MIN
     def each(ids, f, name):
         for i in ids:
             try: f(i); db.commit(); n[name] += 1

@@ -311,6 +311,25 @@ def my_shops(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); at = C.point(_look(db, u)[1]); ids = select(P.store_id).join(O, O.id == P.order_id).where(O.buyer_id == u.id, O.way != "outside")
     return [store_json(db, s, at) for s in db.scalars(select(ST).join(M.User, M.User.id == ST.owner_id).where(ST.id.in_(ids), *V.visible(u)[2:]).order_by(ST.name).limit(100))]
 
+def _tell(db: Session, u: M.User, s: S.ShopStore | None, pid: str = "", variant: str = "") -> dict:
+    from .kvutil import insert_once
+    if not s or s.state not in ("open", "paused") or B.seller_gone(db, u, s): raise HTTPException(404, "Not found")
+    if db.scalar(select(func.count()).select_from(S.ShopTell).where(S.ShopTell.user_id == u.id)) >= 100: raise HTTPException(409, "You asked for 100 things already")
+    now = M.now_ms(); insert_once(db, S.ShopTell, id=M.nid("stl"), user_id=u.id, store_id=s.id, product_id=pid, variant_id=variant, until=now + B.setting(db, "tellDays") * B.DAY, at=now); db.commit(); return {"ok": True}
+@router.put("/shop/products/{pid}/tell")
+def tell_product(pid: str, variant: str = Query("", max_length=40), u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """"Tell me when it is back": one notification, then it is over."""
+    B.need(db, u, "shopBack"); r = V.one(db, u, pid)
+    if variant and not db.scalar(select(S.ShopVariant.id).where(S.ShopVariant.id == variant, S.ShopVariant.product_id == pid)): raise HTTPException(404, "Not found")
+    return _tell(db, u, r[2] if r else None, pid, variant)
+@router.put("/shop/stores/{sid}/tell")
+def tell_store(sid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)): B.need(db, u, "shopBack"); return _tell(db, u, db.get(ST, sid))
+def _tell_no(db: Session, *w) -> dict: from sqlalchemy import delete; db.execute(delete(S.ShopTell).where(*w)); db.commit(); return {"ok": True}
+@router.delete("/shop/products/{pid}/tell")
+def tell_product_no(pid: str, variant: str = Query("", max_length=40), u: M.User = Depends(WRITE), db: Session = Depends(get_db)): return _tell_no(db, S.ShopTell.user_id == u.id, S.ShopTell.product_id == pid, *([S.ShopTell.variant_id == variant] if variant else []))
+@router.delete("/shop/stores/{sid}/tell")
+def tell_store_no(sid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)): return _tell_no(db, S.ShopTell.user_id == u.id, S.ShopTell.store_id == sid, S.ShopTell.product_id == "")
+
 class RepeatLine(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=1, le=99)
 class RepeatIn(BaseModel):
     lines: list[RepeatLine] = Field(min_length=1, max_length=20); every: Literal["day", "week"]; days: list[int] = Field(default_factory=list, max_length=7); minute: int = Field(420, ge=0, le=1439); addressId: str = ID; service: Literal["quick", "standard", "collect"] = "standard"

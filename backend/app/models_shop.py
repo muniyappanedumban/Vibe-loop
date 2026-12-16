@@ -261,3 +261,19 @@ class ShopPrint(Base):
     code: Mapped[str | None] = mapped_column(Text, nullable=True); state: Mapped[str] = mapped_column(String(10), default="asked"); state_at: Mapped[int] = _at(); why: Mapped[str | None] = mapped_column(String(300), nullable=True)
     ticket_hash: Mapped[str | None] = mapped_column(String(80), nullable=True); ticket_until: Mapped[int | None] = _when(); opened: Mapped[int] = mapped_column(Integer, default=0); data: Mapped[dict] = _dict(); gone_at: Mapped[int | None] = _when(); at: Mapped[int] = _at()
     __table_args__ = (UniqueConstraint("user_id", "key", name="uq_shop_print_once"),)
+
+class ShopTell(Base):
+    """"Tell me when it is back": one row per person and thing. It goes when the notification is sent, or after the admin's days. product_id '' = the store itself."""
+    __tablename__ = "shop_tells"
+    id: Mapped[str] = _id("stl"); user_id: Mapped[str] = mapped_column(ForeignKey("users.id")); store_id: Mapped[str] = _store(); product_id: Mapped[str] = _words(40); variant_id: Mapped[str] = _words(40); until: Mapped[int] = mapped_column(BigInteger, index=True); at: Mapped[int] = _at()
+    __table_args__ = (UniqueConstraint("user_id", "store_id", "product_id", "variant_id", name="uq_shop_tell_once"),)
+
+class ShopBanner(Base):
+    """A booked place for a banner (vibeloop3). What is shown is a normal Promotion row; seen and tapped are promotion_events. A money record: kept, and emptied when the person leaves."""
+    __tablename__ = "shop_banners"
+    id: Mapped[str] = _id("sbn"); slot_id: Mapped[str] = mapped_column(String(40)); kind_id: Mapped[str | None] = mapped_column(String(40), nullable=True); words: Mapped[list] = _list(); area: Mapped[str] = mapped_column(String(90), default="IN")
+    store_id: Mapped[str | None] = mapped_column(ForeignKey("shop_stores.id"), nullable=True); person_id: Mapped[str] = _user(); from_at: Mapped[int] = mapped_column(BigInteger); until_at: Mapped[int] = mapped_column(BigInteger); unit: Mapped[str] = mapped_column(String(6))
+    creative: Mapped[dict] = _dict(); change: Mapped[dict | None] = mapped_column(JSON, nullable=True); quote: Mapped[dict] = _dict(); price: Mapped[int | None] = _paise(); in_plan: Mapped[bool] = mapped_column(Boolean, default=False)
+    pay_state: Mapped[str] = mapped_column(String(10), default="none"); pay_order_id: Mapped[str | None] = mapped_column(String(40), nullable=True); paid_at: Mapped[int | None] = _when(); state: Mapped[str] = mapped_column(String(10), default="draft"); reason: Mapped[str] = _words(300)
+    key: Mapped[str] = mapped_column(String(80)); promotion_id: Mapped[str | None] = mapped_column(String(40), nullable=True); decided_by: Mapped[str | None] = mapped_column(String(40), nullable=True); decided_at: Mapped[int | None] = _when(); at: Mapped[int] = _at()
+    __table_args__ = (UniqueConstraint("person_id", "key", name="uq_shop_banner_once"), Index("ix_shop_banners_slot", "slot_id", "until_at", postgresql_where=text("state IN ('waiting', 'approved')")), Index("ix_shop_banners_store", "store_id", "at"))

@@ -18,6 +18,7 @@ def erase(db: Session, uid: str) -> None:
     db.execute(update(Job).where(or_(Job.buyer_id == uid, Job.order_ref.in_(parts))).values(to_enc=None, to_lat=None, to_lng=None, to_area="", code_enc=None, home=None), execution_options={"synchronize_session": False})
     db.execute(update(Job).where(Job.driver_id == uid).values(live=None))
     db.execute(update(Job).where(Job.driver_id == uid, Job.state == "taken").values(state="open", driver_id=None))      # not picked up yet: another driver can take it
+    db.execute(update(S.ShopBanner).where(S.ShopBanner.person_id == uid).values(creative={}, change=None, words=[]))
     stores = select(S.ShopStore.id).where(S.ShopStore.owner_id == uid)
     db.execute(update(S.ShopItem).where(S.ShopItem.store_id.in_(stores), S.ShopItem.state != "blocked").values(state="hidden"), execution_options={"synchronize_session": False})
     db.execute(update(S.ShopStore).where(S.ShopStore.owner_id == uid).values(state="closed", about="", logo=None, banner=None, address="", pin="", town="", district="", lat=None, lng=None, hours={}, site_url=None, app_url=None, settings={}))

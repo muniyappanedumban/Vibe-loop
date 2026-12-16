@@ -50,13 +50,22 @@ def waiting(db: Session, a: M.User, w: SA.Where) -> dict:
 # ---------------------------------------------------------------- the tree of kinds
 KIND = re.compile(r"^[a-z0-9]+(?:[.-][a-z0-9]+)*$")
 def _kinds(db: Session) -> list[S.ShopKind]: return list(db.scalars(select(S.ShopKind).order_by(S.ShopKind.id)))
+def _start() -> list[dict]:
+    try: from .shop_kinds_start import START
+    except ImportError: return []
+    return START
 @SA.desk("kinds", "Kinds of products", area="config", group="Plans and fees", by_place=False)
 def kinds(db: Session, a: M.User, q: SA.Ask) -> dict:
     n = dict(db.execute(select(I.kind_id, func.count()).group_by(I.kind_id)).all()); rows = [k for k in _kinds(db) if q.q.lower() in f"{k.name} {k.id}".lower()]; off = _off(q)
     return {"head": ["Name", "Under", "GST", "Products"], "rows": [{"id": k.id, "cells": [k.name, k.parent_id or "", "not set" if k.gst_bps is None else f"{k.gst_bps / 100:g}%", n.get(k.id, 0)], "on": k.active} for k in rows[off:off + q.limit]], "next": _page(rows[off:], q, off),
-            "settings": [{"key": "add", "name": "Add a kind", "note": "Short code, then the name. A dot puts it under another kind: grocery.milk = Milk", "kind": "text", "value": ""}]}
+            "settings": [{"key": "add", "name": "Add a kind", "note": "Short code, then the name. A dot puts it under another kind: grocery.milk = Milk", "kind": "text", "value": ""}, *([{"key": "start", "name": "Add the starting list", "note": "Common kinds with their questions. What is there stays as it is; GST stays not set", "kind": "switch", "value": False}] if _start() else [])]}
 @SA.save("kinds")
 def add_kind(db: Session, a: M.User, v: dict) -> None:
+    if v.get("start") is True:
+        have = {k.id for k in _kinds(db)}
+        for n, k in enumerate(_start()):      # a kind above comes before the ones under it
+            if k["id"] not in have: db.add(S.ShopKind(id=k["id"], parent_id=k.get("parent"), name=k["name"], icon=k.get("icon", ""), pos=n, asks=k.get("asks") or [], needs=k.get("needs") or []))
+    if not v.get("add"): return
     m = re.fullmatch(r"\s*([a-z0-9.-]{2,60})\s*=\s*(.{2,60}?)\s*", str(v.get("add") or ""))
     if not m or not KIND.match(m[1]): raise HTTPException(422, "Write it like grocery.milk = Milk")
     up = m[1].rsplit(".", 1)[0] if "." in m[1] else None
@@ -84,7 +93,7 @@ def kind_do(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict)
         k.name = str(v["name"]).strip()
     if "icon" in v: k.icon = str(v["icon"] or "")[:30]
     split = lambda t: [x.strip()[:60] for x in str(t or "").split(",") if x.strip()][:20]  # noqa: E731
-    if "asks" in v: k.asks = [{"name": x} for x in split(v["asks"])]
+    if "asks" in v: had = {x["name"]: x for x in k.asks}; k.asks = [had.get(x, {"name": x}) for x in split(v["asks"])]      # a question whose name stays keeps its choices
     if "needs" in v: k.needs = split(v["needs"])
     return {"said": "Saved"}
 
