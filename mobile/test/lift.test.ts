@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HALF, days, firstTime, isOver, newKey, onDay, sameDay, serviceName, sorted, starsLine, stateWord, stepOf, together, vehicleLine, wayLine, type Going, type State } from '../src/lib/lift';
+import { HALF, days, firstTime, freeWord, isOver, newKey, onDay, sameDay, seatsWord, serviceName, sorted, starsLine, stateWord, stepOf, together, vehicleLine, wayLine, type Going, type State } from '../src/lib/lift';
 const t = (_: string, en: string) => en;
 test('every state has words and only a booked one has a step', () => {
   const all: State[] = ['asking', 'paying', 'booked', 'here', 'riding', 'done', 'cancelled', 'ended', 'not_there'];
@@ -21,3 +21,4 @@ test('planning: at least an hour ahead, another day keeps the time', () => {
   const seven = new Date(2026, 11, 18, 7, 0).getTime(); assert.equal(new Date(onDay(seven, days(now)[3], now)).getHours(), 7); assert.ok(sameDay(onDay(seven, days(now)[3], now), days(now)[3])); assert.equal(onDay(seven, now, now), a); assert.equal(days(now).length, 7);
 });
 test('a key is new each time and short enough', () => { const k = newKey(); assert.ok(k.length >= 8 && k.length <= 40); assert.notEqual(k, newKey()); });
+test('one seat, two seats', () => { assert.equal(seatsWord(1, t), '1 seat'); assert.equal(seatsWord(2, t), '2 seats'); assert.equal(freeWord(1, t), '1 seat free'); });

@@ -49,3 +49,5 @@ export function days(now: number, n = 7): number[] { return Array.from({ length:
 export const sameDay = (a: number, b: number) => new Date(a).toDateString() === new Date(b).toDateString();
 /** One key for one wish: sent again after a lost answer, it is the same order and not a second one. */
 export const newKey = (now = Date.now(), r = Math.random) => `lk${now.toString(36)}${Math.floor(r() * 1e9).toString(36)}`;
+export const seatsWord = (n: number, t: T): string => (n === 1 ? t('app.lift.one_seat', '1 seat') : t('app.lift.n_seats', '{n} seats').replace('{n}', String(n)));
+export const freeWord = (n: number, t: T): string => (n === 1 ? t('app.lift.one_free', '1 seat free') : t('app.lift.free', '{n} seats free').replace('{n}', String(n)));

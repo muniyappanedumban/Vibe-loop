@@ -45,7 +45,7 @@ function AddLink({ a, busy, run, done }: { a: OwnApp; busy: boolean; run: (fn: (
     {open ? <><Field placeholder="https://" value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={400} /><Btn small title={$t('app.own.add', 'Add to My orders')} disabled={busy || !/^https:\/\/\S{4,}$/.test(url.trim())} onPress={() => run(async () => { await ownApi.link(a.id, url.trim()); setUrl(''); setOpen(false); done(); })} /></> : null}</Card>;
 }
 
-const CODE: Record<string, string> = { dendo: 'food', nxaride: 'ride' };      // own_apps.CODE: what the list of orders and rides calls them; a later app stands there with its own id
+export const CODE: Record<string, string> = { dendo: 'food', nxaride: 'ride' };      // own_apps.CODE: what the list of orders and rides calls them; a later app stands there with its own id
 type Parts = { k: PartKey; route: string; icon: 'users' | 'heart' | 'search' | 'text'; name: string; sub: string; only?: string }[];
 const parts = (): Parts => [{ k: 'together', route: 'OwnTogether', icon: 'users', name: $t('app.own.p.together', 'Order together'), sub: $t('app.own.p.together_sub', 'Everyone adds their own, one person orders'), only: 'food' },
   { k: 'family', route: 'OwnFamily', icon: 'heart', name: $t('app.own.p.family', 'For my family'), sub: $t('app.own.p.family_sub', 'You order, they receive') },

@@ -15041,5 +15041,7 @@
   "app.lift.stars": "{s} stars from {n}",
   "app.lift.min": "{n} min",
   "app.lift.hours": "{h} h {m} min",
-  "app.lift.about": "About {x}"
+  "app.lift.about": "About {x}",
+  "app.lift.one_seat": "1 seat",
+  "app.lift.one_free": "1 seat free"
 }
