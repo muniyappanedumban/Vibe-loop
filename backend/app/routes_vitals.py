@@ -87,7 +87,7 @@ def _drill(db: Session | None) -> dict | None:
     row = db.get(M.KV, ("ops", "drill")) if db else None; v = (row.value if row else None) or {}
     if not v.get("at"): return None
     age = round((time.time() - v["at"]) / 86400, 1)
-    return {"ok": bool(v.get("ok")), "at": v["at"], "ageDays": age, "stale": age > 35, "dump": v.get("dump"), "users": v.get("users"), "schema": v.get("schema"), "error": v.get("error")}
+    return {"ok": bool(v.get("ok")), "at": v["at"], "ageDays": age, "stale": age > 35, "dump": v.get("dump"), "users": v.get("users"), "schema": v.get("schema"), "tables": v.get("tables"), "rows": v.get("rows"), "seconds": v.get("seconds"), "error": v.get("error")}
 
 
 def _backups(db: Session | None = None) -> dict:
