@@ -93,7 +93,8 @@ def test_a_draft_is_the_owners_and_keeps_only_their_photos(client, riya, admin, 
     i = client.get("/ads/pictures/drafts", headers=riya).json()["items"]; assert len(i) == 1 and i[0]["title"] == "Hot tea" and i[0]["photos"][0]["url"] == url
     assert client.put(p, json=d, headers=admin).status_code in (403, 404) and client.get("/ads/pictures/drafts", headers=admin).json()["items"] == []
     r = client.post("/ads/pictures/cut", json={"url": url, "whole": True, "look": "mono"}, headers=riya); assert r.status_code == 200 and (r.json()["width"], r.json()["height"]) == (300, 200)
-    assert client.delete(p, headers=riya).status_code == 200 and client.get("/ads/pictures/drafts", headers=riya).json()["items"] == []
+    gone = client.delete(p, headers=riya); assert gone.status_code == 200
+    assert client.get("/ads/pictures/drafts", headers=riya).json()["items"] == []
 
 
 def test_the_poster_is_one_a4_page(client, riya, on):

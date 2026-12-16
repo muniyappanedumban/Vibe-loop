@@ -40,4 +40,4 @@ def test_dearer_or_stopped_takes_nothing(client, admin, riya, sid):
     set_features(client, admin, savedPay=True, autoRenew=True); pid, q = agree(client, riya); until = get(sid)[1]
     with SessionLocal() as db: p = db.get(M.Plan, "plan_backstage"); p.prices = {**p.prices, "IN": p.prices["IN"] + 1000}; db.commit()
     assert go(M.now_ms())["dearer"] == 1 and go(until - H)["paid"] == 0
-    assert client.delete(f"{W}/{pid}", headers=riya).status_code == 200 and client.get(A, headers=riya).json()["on"] is False
+    gone = client.delete(f"{W}/{pid}", headers=riya); assert gone.status_code == 200 and client.get(A, headers=riya).json()["on"] is False

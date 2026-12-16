@@ -112,7 +112,7 @@ def test_photos_from_friends(client, riya, sw):
     assert not seen(hb) and seen(riya)[0]["state"] == "waiting" and client.post(f"{path}/{i}/answer", headers=hb, json={"yes": True}).status_code == 404
     client.post(f"{path}/{i}/answer", headers=riya, json={"yes": True}); x = seen(hb)[0]; assert x["by"]["id"] == a and client.get(x["url"]).status_code == 200 and client.get(url).status_code != 200
     sw("groupMediaLinks", True); assert client.get(seen(hb)[0]["url"]).status_code == 200      # group links by name: a person's own shelf is no group
-    assert client.delete(f"{path}/{i}", headers=hb).status_code == 404 and client.delete(f"{path}/{i}", headers=ha).status_code == 200 and not seen(hb)
+    no, yes = client.delete(f"{path}/{i}", headers=hb), client.delete(f"{path}/{i}", headers=ha); assert no.status_code == 404 and yes.status_code == 200 and not seen(hb)
 
 def test_recently_deleted(client, riya, sw):
     ha, _a = who(client, 1); pid, two, old = (post(client, riya) for _ in range(3)); mine = lambda: {x["id"] for x in client.get("/me/deleted-posts", headers=riya).json()["items"]}

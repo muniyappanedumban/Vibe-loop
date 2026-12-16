@@ -33,20 +33,21 @@ def need(db: Session, u: M.User, tool: str = "adpic") -> None:
 # ---------------------------------------------------------------- the sentence
 MONEY = re.compile(r"(?:₹|\brs\.?|\binr)\s?(\d[\d,]{0,9}(?:\.\d{1,2})?)|\b(\d[\d,]{0,9}(?:\.\d{1,2})?)\s?(?:rupees?|/-)", re.I)
 UNIT = re.compile(r"^\s*((?:a|an|per|each|for)\b\s*[^,.;!]{0,24}|/\s*\w{1,12})", re.I)
-ASK = re.compile(r"^\s*(?:(?:please|hey raji|raji)[\s,]+)*(?:(?:can you\s+)?(?:make|create|design|draw|prepare|write)\s+(?:me\s+|us\s+)?(?:an?|some|the)?\s*(?:\w+\s+)?(?:ads?|advert\w*|posters?|pictures?|videos?|posts?)\s*(?:for|about|of)?\s*)", re.I)
-SHOP = re.compile(r"^(?:from|at|by|visit)\s+(.+)$", re.I)
+# Read after the spaces are made single, so no pattern here repeats a space (a long run of them must not slow the server).
+ASK = re.compile(r"^(?:(?:please|hey raji|raji)[ ,]{1,3}){0,4}(?:(?:can you )?(?:make|create|design|draw|prepare|write) (?:me |us )?(?:an? |some |the )?(?:\w{1,24} )?(?:ads?|advert\w{0,10}|posters?|pictures?|videos?|posts?) ?(?:for|about|of)? ?)", re.I)
+SHOP = re.compile(r"^(?:from|at|by|visit) (.+)$", re.I)
 
-def tidy(x: str) -> str: return re.sub(r"\s+", " ", x or "").strip(" ,.;:-–|\"“”")
+def tidy(x: str) -> str: return " ".join((x or "").split()).strip(" ,.;:-–|\"“”")
 def big(x: str) -> str: return x[:1].upper() + x[1:]
 
 def read(text: str) -> dict:
     """Pieces of the person's own sentence, in their own order. Nothing is added, and the price is copied, never worked out."""
-    s = re.sub(r"\s+", " ", text).strip(" \"“”"); t = ASK.sub("", s, count=1); t = re.sub(r"^(?:my|our|the)\s+", "", t, flags=re.I) or s
+    s = " ".join(text.split()).strip(" \"“”"); t = ASK.sub("", s, count=1); t = re.sub(r"^(?:my|our|the) ", "", t, flags=re.I) or s
     price = unit = ""
     if m := MONEY.search(t):
         price = "₹" + (m[1] or m[2]); rest = t[m.end():]
         if n := UNIT.match(rest): unit = tidy(n[1]); rest = rest[n.end():]
-        t = re.sub(r"\s+(?:for|at|only|just)\s*$", "", t[:m.start()], flags=re.I) + ", " + rest
+        t = re.sub(r" (?:for|at|only|just)$", "", t[:m.start()].rstrip(), flags=re.I) + ", " + rest
     parts = [p for p in (tidy(x) for x in re.split(r"[,;!\n]|\.(?:\s|$)", t)) if p]; shop = ""
     for i in range(len(parts) - 1, 0, -1):
         if m := SHOP.match(parts[i]): shop = tidy(m[1]); parts.pop(i); break
