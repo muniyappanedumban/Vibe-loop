@@ -32,6 +32,7 @@ GIVEN = {
     "servicepay": (["{u}:*", "*:{u}:*"], some("title", "amount", "at")),      # the price of a booked service
     "ownpeople": (["{u}", "{u}:*", "*:{u}"], lambda v: {**some("off", "state", "at")(v), **({"notes": json.loads(decrypt(v["notes"]))} if v.get("notes") else {})}),      # what they want to see, their own notes, and the yes between two people
     "owntogether": (["*:{u}"], lambda v: {**some("app", "at", "ends")(v), **(json.loads(decrypt(v["enc"])) if v.get("enc") else {})}),      # the order they started in a chat, and their own line
+    "family": (["{u}", "{u}:*", "*:{u}"], some("state", "rel", "share", "at")),      # my family: the yes between two people, and what I share
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat
     "studiomine": (["{u}"], some("off")),      # which parts of the studio they hid for themselves
     "studiobrand": (["{u}"], some("name", "logo", "colours")),      # Video studio: their own logo, name and colours
@@ -94,6 +95,7 @@ GIVEN = {
     "shopbanners": (["{u}"], some("news", "follow", "picked", "moving", "video", "hidden")),      # which banners of the shop they want
     "shoppartnerme": (["{u}"], some("show", "pick", "hidden", "kinds")),      # which other brands they want to see
     "msgkey": (["{u}"], some("code", "at")), "autorenew": (["=owner"], some("most", "at")), "postalert": (["*:{u}"], some("kinds", "when", "since")), "friendpic": (["=by"], some("url", "at", "state")),      # their key for first messages, whose posts they follow closely, photos they added to friends' posts
+    "licence_deal": (["=author", "=buyer"], some("post", "use", "pricePaise", "note", "days", "state", "askedAt", "yesAt", "paidAt", "until", "overAt")),      # permissions to use a post: asked and agreed
     "makeroles": (["{u}"], some("roles", "areas")),      # staff: their part in Make and send
     "trialvid": (["=owner"], some("at", "until", "end", "how")),      # their trial videos
     "board": (["=by"], some("at")), "boardmark": (["=by"], some("at")),      # boards they opened and drew on: when only, the drawing is sealed and never readable here
@@ -129,7 +131,7 @@ GIVEN = {
     "idea": (["=by"], some("title", "body", "app", "status", "note", "at")), "gifs": (["=owner"], some("url", "tags", "at")), "transfer": (["=owner"], lambda v: {**some("name", "at", "cancelled")(v), **each("files", "path", "size")(v)}),
 }
 # Not given, and why.
-BY_THEIR_POST = {"nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
+BY_THEIR_POST = {"licence_price": some("pricePaise", "note", "days", "at"), "nammaVoice": some("lang", "durationSec")}     # L992: the Namma Voice language of their own audio Drops (key <post id>)
 
 LEFT = {
     "their saved ways to pay (the app shows them), which of their posts friends may add photos to, when their next summary of posts goes out, the list behind it, who used their key, and who is hidden from their stories (ids of other people)": "savedpay friendpic_on postalert_due postalert_me msgkey_try storyhide",

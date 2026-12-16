@@ -69,10 +69,13 @@ def rank(q: str, ps: list[dict]) -> list[tuple[float, dict]]:
 
 def answer(q: str, articles: list[dict]) -> dict:
     from .ai_saathi import expand
-    r = rank(expand(q), pieces(articles))
-    if not r or r[0][0] < MIN_SCORE: return {"answer": None, "sources": [], "contact": True, "automated": True}
-    best = r[0][1]; more = []
-    for _, p in r[1:]:
+    r = rank(expand(q), pieces(articles)); asked = set(words(expand(q)))
+    def fits(p) -> bool:      # "How do I add money?" was answered from a long page about stored data that holds both words in passing: the title, the question or the text shown must fit
+        said = set(words(p["ask"] + " " + p["title"])); return bool(asked & said) or asked <= set(words(p["text"]))
+    good = [x for x in r if x[0] >= MIN_SCORE and fits(x[1])]
+    if not good: return {"answer": None, "sources": [], "contact": True, "automated": True}
+    best = good[0][1]; more = []
+    for _, p in r:
         if p["slug"] != best["slug"] and all(m["slug"] != p["slug"] for m in more): more.append({"slug": p["slug"], "title": p["title"]})
         if len(more) == 3: break
     src = {"slug": best["slug"], "title": best["title"]}
