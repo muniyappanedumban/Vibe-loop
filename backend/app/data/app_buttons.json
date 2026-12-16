@@ -688,6 +688,12 @@
   "Send enquiry",
   "Spam"
  ],
+ "*:Brands": [
+  "All",
+  "Hide this brand",
+  "My choice",
+  "Show again"
+ ],
  "*:Business": [
   "Around one place",
   "Back",
@@ -1562,6 +1568,7 @@
   "All of it",
   "Ask RAJI",
   "Book a visit",
+  "Brands",
   "Clear",
   "Comes again",
   "Filters",
@@ -2348,6 +2355,7 @@
  ],
  "*:Mine": [
   "Add to cart",
+  "Brands",
   "Go on",
   "Not now",
   "Open",
@@ -2834,8 +2842,10 @@
   "Order again",
   "Pay now",
   "Save the PDF",
+  "See it on the map",
   "Send",
   "Something wrong?",
+  "Where is it?",
   "Write a review"
  ],
  "*:OrgInvites": [
@@ -2850,6 +2860,14 @@
   "Compare prices",
   "My orders and rides",
   "Our apps"
+ ],
+ "*:OwnApp": [
+  "Add to My orders",
+  "Follow an order here",
+  "Join",
+  "My orders and rides",
+  "See",
+  "Take apart"
  ],
  "*:OwnEmail": [
   "Confirm",
