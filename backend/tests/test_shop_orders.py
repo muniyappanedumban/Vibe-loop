@@ -225,6 +225,14 @@ def test_questions_to_the_database_do_not_grow_with_products(shop):
     for i in range(12): x_add(x, f"Thing {i}", 1000 + i, stock=3)
     home(); b = least(home), least(find); ok(put(x, x.rice, 1)); c = cost(lambda: buy(x)); print("COUNT", a, b, c); assert b[0] <= a[0] + 2 and b[1] <= a[1] + 2
 
+def test_the_order_list_asks_the_same_for_two_and_for_eight(shop):
+    from tests.test_conv_list_perf import count_queries
+    x = shop; see = lambda: ok(x.c.get("/shop/orders", headers=x.buyer))["items"]; asked = lambda: min(count_queries(see) for _ in range(3))  # noqa: E731
+    def more(n):
+        for _ in range(n): ok(put(x, x.dal, 1)); buy(x)
+    more(2); had = len(see()); few = asked(); more(6); assert len(see()) == had + 6 and asked() == few, (few, asked())
+    assert see()[0] == ok(x.c.get(f"/shop/orders/{see()[0]['id']}", headers=x.buyer))
+
 def test_an_order_keeps_the_days_it_was_placed_with(shop):
     """The admin changes the days to report from 7 to 1: an order from before keeps 7, the next one has 1."""
     from app.kvutil import kv_put

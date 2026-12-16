@@ -234,7 +234,7 @@ def orders(show: Literal["all", "coming", "done", "returned"] = "all", q: str = 
     if show == "done": w.append(or_(O.way == "outside", ~has(P.state.not_in(S.OVER))))
     if show == "returned": w.append(or_(has(P.state.in_(("refused", "cancelled", "came_back"))), select(S.ShopProblem.id).join(P, P.id == S.ShopProblem.part_id).where(P.order_id == O.id).exists()))
     for x in words(q): w.append(or_(O.number.ilike(f"%{x}%", escape="\\"), select(LN.id).join(P, P.id == LN.part_id).where(P.order_id == O.id, LN.name.ilike(f"%{x}%", escape="\\")).exists()))
-    out = [OR.order_json(db, o, u) for o in db.scalars(select(O).where(*w).order_by(O.at.desc()).limit(limit + 1))]; over = {"coming": lambda s: s not in S.OVER, "done": lambda s: s in S.OVER, "returned": lambda s: s in ("refused", "cancelled")}.get(show, lambda s: True)
+    out = OR.orders_json(db, list(db.scalars(select(O).where(*w).order_by(O.at.desc()).limit(limit + 1))), u); over = {"coming": lambda s: s not in S.OVER, "done": lambda s: s in S.OVER, "returned": lambda s: s in ("refused", "cancelled")}.get(show, lambda s: True)
     out += [c for c in _chat_orders(db, u) if (not before or c["at"] < before) and over(c["parts"][0]["state"]) and all(x in (c["number"] + " ".join(l["name"] for l in c["parts"][0]["lines"])).lower() for x in q.lower().split())]; out.sort(key=lambda x: -x["at"])
     return {"items": out[:limit], "next": str(out[limit - 1]["at"]) if len(out) > limit else None}
 
