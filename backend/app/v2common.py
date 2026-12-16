@@ -236,10 +236,11 @@ class Pending:
         ids = {i for i in ids if isinstance(i, str) and i and i not in self.known}
         if ids:
             from .leaving import DEACT
-            sched = {u.id for u in self.db.scalars(select(M.User).where(M.User.id.in_(ids), M.User.id.in_(
+            from .db import among
+            sched = {u.id for u in self.db.scalars(select(M.User).where(among(M.User.id, ids), M.User.id.in_(
                         select(M.PrivacyRequest.user_id).where(M.PrivacyRequest.kind == "deletion", M.PrivacyRequest.status == "scheduled"))))
                      if (u.settings or {}).get("deleteAt") and not (u.settings or {}).get("deletedAt")}
-            deact = set(self.db.scalars(select(M.KV.key).where(M.KV.ns == DEACT, M.KV.key.in_(ids))))
+            deact = set(self.db.scalars(select(M.KV.key).where(M.KV.ns == DEACT, among(M.KV.key, ids))))
             for i in ids: self.known[i] = i in sched or i in deact
         return self
 

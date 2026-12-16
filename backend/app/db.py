@@ -40,3 +40,13 @@ def get_read_db():
 def dispose_engines():
     engine.dispose()
     if read_engine is not engine: read_engine.dispose()
+
+
+def among(col, ids):
+    """col IN (ids) with the ids as ONE value. An IN list makes one value of every id: for a page of 600 posts most of the request's time went into writing
+    those lists out (speed, 17 Dec). The database reads both the same way and uses the same index."""
+    ids = list(ids)
+    if engine.dialect.name != "postgresql": return col.in_(ids)
+    from sqlalchemy import String, any_, literal
+    from sqlalchemy.dialects.postgresql import ARRAY
+    return col == any_(literal(ids, ARRAY(String)))

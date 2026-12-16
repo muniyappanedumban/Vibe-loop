@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
+import { sure } from '../Ask';
 
 type Cfg = { server: string; servers: string[]; ready: boolean; state: string; perDay: number; perMonth: Record<string, number>; perDayAll: number; waiting: number; people: boolean; refuse: string[]; test: { ok: boolean; say: string; at: number } | null;
   parts: { key: string; name: string; on: boolean; state: string }[]; jobs: Record<string, number>; tools: { name: string; ready: boolean; say: string; where: string }[]; note: string };
@@ -17,7 +18,7 @@ export default function RajiPicturesCard() {
   const save = (body: Record<string, unknown>) => run(async () => { await api('/admin/raji/pictures', { method: 'PUT', body }); return 'Saved'; });
   const turn = (key: string, on: boolean) => run(async () => { const base = (await api<{ layers: Record<string, Record<string, unknown>> }>('/admin/config/layers')).layers.base ?? {};
     await api('/admin/config/base', { method: 'PUT', body: { ...base, features: { ...(base.features as Record<string, unknown> ?? {}), [key]: on } } }); return on ? 'Turned on' : 'Turned off'; });
-  const say = (p: Pic, what: 'show' | 'hide' | 'delete') => { if (what === 'delete' && !window.confirm('Delete this picture? It can’t be brought back.')) return; void run(async () => { await api(`/admin/raji/pictures/${p.id}`, { method: 'POST', body: { do: what, why } }); setWhy(''); }); };
+  const say = async (p: Pic, what: 'show' | 'hide' | 'delete') => { if (what === 'delete' && !await sure('Delete this picture? It can’t be brought back.')) return; void run(async () => { await api(`/admin/raji/pictures/${p.id}`, { method: 'POST', body: { do: what, why } }); setWhy(''); }); };
   const num = (label: string, v: number, put: (n: number) => void) => <tr><td>{label}</td><td><input key={`${label}${v}`} className="narrow" type="number" min={0} aria-label={label} defaultValue={v} disabled={busy} onBlur={e => { const n = Number(e.target.value); if (Number.isInteger(n) && n >= 0 && n !== v) put(n); }} /></td></tr>;
   return <Card title="Pictures from words" extra={d ? <Pill tone={d.ready ? 'mint' : 'amber'}>{d.state}</Pill> : null}>
     {d ? <><p className="muted">{d.note}</p>

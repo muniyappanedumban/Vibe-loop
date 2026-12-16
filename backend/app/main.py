@@ -140,6 +140,8 @@ async def lifespan(_app):
     from .routes_app_feedback import blur_at_start; blur_at_start()
     import threading as _thr
     _stop = _thr.Event(); from .after_restore import when_ready; when_ready(_stop, start_loops)  # ENT-05: one leader per loop (advisory lock) + heartbeats; WORKER_MODE=off → none here
+    # The app's own code and tables (over a million objects) never go away: the cleaner of memory needn't walk through them again at every turn.
+    import gc; gc.collect(); gc.freeze(); gc.set_threshold(20_000, 20, 20)
     yield
     _stop.set()
     # Graceful shutdown (SIGTERM from gunicorn/k8s): the server has stopped accepting and drained in-flight requests by now.
@@ -430,9 +432,9 @@ def _lives_for(db: Session, u: M.User, hide: set, n: int) -> list[dict]:
                                   (M.LiveEvent.audience != "followers") | (M.LiveEvent.author_id == u.id) | M.LiveEvent.author_id.in_(follows))   # in SQL, so the list is never short
     from .leaving import blocked_sql
     q = q.where(blocked_sql(M.LiveEvent.author_id, u.id)) if hasattr(hide, "load") else (q.where(M.LiveEvent.author_id.not_in(hide)) if hide else q)
-    from .leaving import away_sql
+    from .leaving import away_sql, not_suspended
     q = q.where(away_sql(M.LiveEvent.author_id, u.id))        # leaving and deactivated hosts too, inside the query
-    q = q.where(M.LiveEvent.author_id.not_in(select(M.User.id).where(M.User.suspended == True)))   # noqa: E712  a suspended person's live isn't listed (39)
+    q = q.where(not_suspended(M.LiveEvent.author_id))   # a suspended person's live isn't listed (39)
     return [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(q.order_by(M.LiveEvent.at).limit(n))]
 
 def _my_edges(db: Session, u: M.User) -> dict:
@@ -491,7 +493,8 @@ def _spark_json(db: Session, s, u: M.User, _sa: dict, vc: dict, boosted: dict, _
                         "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},
                         **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id], u, "blink", SB.by_seen(db, u)) if s.id in boosted else {"suggested": True} if getattr(s, "suggested", False) else {}), **_looks.get(s.id, {}), **_limits.get(s.id, {})}
 
-@app.get("/bootstrap")
+from . import plain_json as _plain  # noqa: E402
+@_plain.get(app, "/bootstrap")
 def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     # Every sub-list is bounded (PAGE_MAX); full histories are paged by their own endpoints (/feed, /me/likes, /conv …).
     N = PAGE_MAX
@@ -1373,9 +1376,12 @@ from .pay_orders import request_key as _pay_request_key, PayError as _PayError, 
 app.add_exception_handler(_PayError, _pay_error_response)
 from . import boot_bundle as _bb; _bb.install(app)  # bootstrapBundle (OFF): first-paint reads ride along with /bootstrap
 from . import config_version_header as _cvh; _cvh.install(app)  # platform audit: open apps reload the config after an admin change
-@app.middleware("http")
-async def _sandbox_base(request, call_next):
-    _sandbox.remember_base(request); _pay_request_key.set(request.headers.get("idempotency-key", "")); return await call_next(request)
+class _SandboxBase:
+    def __init__(self, app): self.app = app
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http": r = Request(scope); _sandbox.remember_base(r); _pay_request_key.set(r.headers.get("idempotency-key", ""))
+        await self.app(scope, receive, send)
+app.add_middleware(_SandboxBase)
 from . import payouts; app.include_router(payouts.router)  # creator KYC + provider payouts (RazorpayX / Cashfree Payouts)
 from . import makerchecker; app.include_router(makerchecker.router)  # maker-checker approvals for sensitive money actions
 from . import routes_journal; app.include_router(routes_journal.router)  # double-entry journal: entries, trial balance, integrity, reversal, backfill
@@ -1829,3 +1835,4 @@ from . import lift_raji as _lift_raji, read_aloud as _read_aloud; app.include_ro
 from . import lift_chat as _lift_chat  # noqa: F401  the one chat of a lift, its alerts and calls (lift, OFF); runs with the shop's clock
 from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)
 from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_paths as _loop_paths; app.include_router(_ad_bundles.router); app.include_router(_hood_sponsor.router); app.include_router(_loop_paths.router)  # old wishes of 25 Nov (adBundles, hoodSponsor, loopPaths, all OFF)
+from . import route_index as _route_index; _route_index.install(app.router)  # last: each request asks only the routers that can answer its address

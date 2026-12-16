@@ -30,6 +30,13 @@ def drop(key):
     if m is not None: m.pop(key, None)
 
 
+def forget_resolved():
+    """The settings as worked out for somebody (config_resolver._resolve): gone at any write, or when a kept value they rest on is thrown away."""
+    m = REQ.get()
+    if m:
+        for k in [k for k in m if k[0] == "resolved"]: m.pop(k, None)
+
+
 # ---- users row: a column snapshot, rebuilt into each session without SQL ----
 def _cols(model): return [c.key for c in model.__mapper__.column_attrs]
 
@@ -56,6 +63,7 @@ def _forget_written(session, ctx):
     m = REQ.get()
     if not m: return
     from . import models as M
+    forget_resolved()      # any saved row may be one of the reasons
     for o in list(session.new) + list(session.dirty) + list(session.deleted):
         if isinstance(o, M.User): m.pop(("user", o.id), None)
         elif isinstance(o, M.AuthSession): m.pop(("ses", o.id), None)
