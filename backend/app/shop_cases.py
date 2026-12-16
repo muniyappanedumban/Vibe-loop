@@ -125,7 +125,7 @@ def _link(db: Session, viewer: str, url: str) -> str:
     f = db.get(M.MediaFile, _mid(url) or ""); return viewer_links(db, url, viewer) if f and f.public else signed_attachment({"url": url})["url"]
 
 def _tell(db: Session, c: C, title: str, body: str) -> None:
-    db.add(M.Notice(user_id=c.person_id, kind="account", title=title[:120], body=body[:300], route="ShopCase", params={"id": c.id}))
+    db.add(M.Notice(user_id=c.person_id, kind="account", title=title[:120], body=body[:300], route="ShopCases", params={"id": c.id}))
 
 
 def open_case(db: Session, a: M.User, about: str, rid: str, kind: str, mistake: str, reason: str, *, order: str = "", amount: int | None = None) -> C:
