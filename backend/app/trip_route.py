@@ -71,7 +71,7 @@ def _way(t: dict) -> dict:
     steps = [{"text": str(m.get("instruction") or "")[:200], "turn": TURN.get(m.get("type"), "straight"), "m": round(float(m.get("length") or 0) * 1000), "s": round(float(m.get("time") or 0)), "at": int(m.get("begin_shape_index") or 0), "toll": bool(m.get("toll"))} for m in leg["maneuvers"][:MAX_STEPS]]
     return {"km": round(float(s["length"]), 2), "min": max(1, round(float(s["time"]) / 60)), "toll": bool(s.get("has_toll")), "ferry": bool(s.get("has_ferry")), "highway": bool(s.get("has_highway")), "line": str(leg["shape"]), "steps": steps}
 
-def ask(b: RouteIn) -> list[dict]:
+def ask(b: RouteIn, wait: float = 12) -> list[dict]:
     import httpx
     opts = {"use_tolls": 0.0} if b.avoidTolls and b.by != "walk" else {}
     body = {"locations": [{"lat": b.start.lat, "lon": b.start.lng}, {"lat": b.to.lat, "lon": b.to.lng}], "costing": COSTING[b.by], "units": "kilometers", "language": b.lang, "alternates": 2, **({"costing_options": {COSTING[b.by]: opts}} if opts else {})}
@@ -79,7 +79,7 @@ def ask(b: RouteIn) -> list[dict]:
     if not _server():
         from .safe_links import outbound_problem
         if not url or outbound_problem(url): log.warning("road server address refused"); raise HTTPException(503, "Directions aren't available right now. Try again in a moment.", headers={"Retry-After": "30"})
-    try: r = httpx.post(url + "/route", json=body, timeout=12, follow_redirects=False)
+    try: r = httpx.post(url + "/route", json=body, timeout=wait, follow_redirects=False)
     except httpx.TimeoutException: raise HTTPException(503, "Directions are slow right now. Try again in a moment.", headers={"Retry-After": "30"})
     except httpx.HTTPError: log.warning("road server not reachable"); raise HTTPException(503, "Directions aren't available right now. Try again in a moment.", headers={"Retry-After": "30"})
     if r.status_code == 400: raise HTTPException(404, "No road found between these two places for this vehicle.")

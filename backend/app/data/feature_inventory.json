@@ -257,6 +257,20 @@
     "place": "The shop",
     "status": "development"
   },
+  "liveEta": {
+    "name": "Arrival time by road",
+    "purpose": "Minutes until a delivery person or a Lift driver arrives, worked out on real roads by LoopVib's own road server while they are on the way. Without a road server the straight estimate stays",
+    "category": "future",
+    "place": "Maps",
+    "status": "development"
+  },
+  "mapChoice": {
+    "name": "Choose the map",
+    "purpose": "The person chooses which map opens for Show me the way: VibeMap, Google Maps or the phone's own map app. Only the place to go to is handed over, never where they are",
+    "category": "future",
+    "place": "Maps",
+    "status": "development"
+  },
   "shopLiveMap": {
     "name": "Where my order is",
     "purpose": "The buyer sees the driver on a map while the order is on the way. Only the newest place is kept, and it is gone when the job ends",

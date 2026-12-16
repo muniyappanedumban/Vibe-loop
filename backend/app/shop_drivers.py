@@ -19,7 +19,7 @@ A driver sees the street before taking it and the door only while the job runs; 
 import json, math, secrets
 from datetime import datetime, timedelta, timezone
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import Session
@@ -29,7 +29,7 @@ from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
 from .models_shop_drivers import LIVE, OVER, VEHICLES, WORKS, ShopDriver, ShopJob
-from . import ring
+from . import live_eta as LE, ring
 from .ratelimit import write_limit
 from .security import audit, current_user
 
@@ -339,11 +339,27 @@ def step(jid: str, b: StepIn, u: M.User = Depends(write_limit("shop_driver")), d
     db.commit(); return job_view(j, True)
 
 @router.put("/shop-jobs/{jid}/place")
-def place(jid: str, b: Pt, u: M.User = Depends(write_limit("shop_place")), db: Session = Depends(get_db)):
+def place(jid: str, b: Pt, after: BackgroundTasks, u: M.User = Depends(write_limit("shop_place")), db: Session = Depends(get_db)):
     """The driver's phone while a job runs. Over, or a gate closed since: the point goes and the phone stops."""
     j = _job(db, jid, u); ok = j.state in LIVE and on(db, u, "shopLiveMap") and _places(db, u)
-    j.live = {"lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": M.now_ms()} if ok else None
+    j.live = LE.keep(j.live, {"lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": M.now_ms()}) if ok else None
+    if ok and j.state in GOAL and LE.due(j.live, GOAL[j.state]) and LE.on(db, u):
+        d = db.get(ShopDriver, u.id); after.add_task(LE.work_out, ShopJob, j.id, GOAL[j.state], goal(j), d.vehicle if d else "two")
     db.commit(); return {"live": ok}
+
+GOAL = {"taken": "store", "picked": "home", "going_back": "store"}      # where they are going now
+def goal(j: ShopJob) -> tuple: return (j.to_lat, j.to_lng) if GOAL.get(j.state) == "home" else (j.from_lat, j.from_lng)
+def way(db: Session, j: ShopJob, vehicle: str | None) -> dict:
+    """How far and how long to where they are going now: by road when our road server said it, else the straight guess."""
+    to = GOAL.get(j.state); left = metres(j.live["lat"], j.live["lng"], *goal(j)) if to and j.live else None; m = LE.minutes(j.live, to, M.now_ms()) if to else None
+    return {"to": to if left is not None else None, "metres": left, "minutes": m if m is not None else about(left, vehicle), "byRoad": m is not None}
+def seen_by_store(db: Session, j: ShopJob, u: M.User) -> dict | None:
+    """Who is coming for the packet. The place only until it is handed over; after that only the buyer sees it."""
+    w = db.get(M.User, j.driver_id) if j.driver_id and j.state in ("taken", "going_back") else None; d = db.get(ShopDriver, w.id) if w else None
+    if not w or not on(db, u, "shopLiveMap"): return None
+    from .map_shapes import map_tiles
+    live = j.live if j.live and on(db, w, "shopLiveMap") and _places(db, w) else None; x = way(db, j, d.vehicle if d else None) if live else {"to": None, "metres": None, "minutes": None, "byRoad": False}
+    return {"name": w.name.split(" ")[0], "vehicle": d.vehicle if d else None, "back": j.state == "going_back", **x, "live": LE.shown(live), "map": map_tiles(db) if live else None, "store": {"lat": j.from_lat, "lng": j.from_lng} if live and j.from_lat is not None else None}
 
 class LateIn(BaseModel): minutes: int = Field(ge=5, le=180); why: Literal["rain", "traffic", "store", "vehicle", "other"]
 WHY = {"rain": "Rain on the way", "traffic": "Heavy traffic", "store": "The store is still packing", "vehicle": "Trouble with the vehicle", "other": "Something came up"}
@@ -430,10 +446,10 @@ class Wishes(BaseModel): leave: bool = False; noBell: bool = False; call: bool =
 def track(ref: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     j = _of(db, ref, u); w = db.get(M.User, j.driver_id) if j.driver_id else None; d = db.get(ShopDriver, j.driver_id) if j.driver_id else None; moving = j.state in ("taken", "picked", "at_door")
     spot = j.live if moving and j.live and w and on(db, w, "shopLiveMap") and on(db, u, "shopLiveMap") and _places(db, w) and _places(db, u) else None
-    left = metres(spot["lat"], spot["lng"], j.to_lat, j.to_lng) if spot and j.state == "picked" else None
+    go = way(db, j, d.vehicle if d else None) if spot else {"to": None, "metres": None, "minutes": None, "byRoad": False}
     from .map_shapes import map_tiles
     return {"ref": ref, "state": j.state, "from": j.from_name, "steps": [{k: s.get(k) for k in ("to", "at", "why")} for s in j.steps], "driver": {"name": w.name.split(" ")[0], "vehicle": d.vehicle if d else None} if w and moving else None,
-            "dueAt": j.due_at, "late": bool(j.due_at) and moving and M.now_ms() > j.due_at, "metres": left, "minutes": about(left, d.vehicle if d else None), "live": spot, "map": map_tiles(db) if spot else None,
+            "dueAt": j.due_at, "late": bool(j.due_at) and moving and M.now_ms() > j.due_at, **go, "live": LE.shown(spot), "store": {"lat": j.from_lat, "lng": j.from_lng} if spot and j.state == "taken" and j.from_lat is not None else None, "map": map_tiles(db) if spot else None,
             "home": {"lat": j.to_lat, "lng": j.to_lng} if spot and j.to_lat is not None else None, "code": C.decrypt(j.code_enc) if j.code_enc and j.state in ("picked", "at_door") else None,
             "cashPaise": j.cash_paise, "wishes": (json.loads(C.decrypt(j.to_enc)).get("wishes") or {}) if j.to_enc and j.state not in OVER else None, "neighbour": (j.home or {}).get("neighbour")}
 

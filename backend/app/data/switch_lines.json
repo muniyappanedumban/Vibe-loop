@@ -211,6 +211,14 @@
     "name": "Delivery people",
     "line": "People join to deliver orders. Nobody gets a job before staff accepted every paper."
   },
+  "liveEta": {
+    "name": "Arrival time by road",
+    "line": "The minutes until a delivery person or a lift arrives follow the real roads, from LoopVib's own road server. Without one, the estimate stays."
+  },
+  "mapChoice": {
+    "name": "Choose the map",
+    "line": "People choose which map shows the way: VibeMap, Google Maps or the phone's own map app. No key is needed."
+  },
   "shopLiveMap": {
     "name": "Where my order is",
     "line": "Buyers see the driver on a map while the order is on the way. Gone when the job ends."

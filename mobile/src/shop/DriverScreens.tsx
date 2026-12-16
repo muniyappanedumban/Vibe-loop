@@ -16,7 +16,7 @@ import * as Speech from 'expo-speech';
 import { openLink } from '../lib/guard';
 import { useHelpOn } from '../screens/HelpNow';
 import { mapLink } from '../lib/travel';
-import { openMapApp } from '../lib/openMapApp';
+import { WayButton } from '../components/WayButton';
 import { APP_KIND, APP_STEP, NEXT, PAPER, STATE, WHY, WORKS, cashLeft, clock, far, helpText, homeNow, hours, missingLine, nextOffer, offerLine, rupees, running, wishLines, type AppJob, type At, type Day, type Job, type Me, type More, type Paper, goalPart, hourWord, spoken } from './driver';
 import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { timeNames } from './timeNames';
@@ -171,7 +171,7 @@ export function DriverJob({ navigation, route }: any) {
     {j.number ? <OrderNumber number={j.number} /> : null}{j.times ? <OrderTimes times={j.times} names={timeNames()} style={gap} /> : null}
     <Card style={gap}><Row icon="shop" title={j.from} sub={j.fromAddress} /><Row icon="pin" title={j.to?.name || j.area} sub={j.to?.address} />
       <Row icon="layers" title={j.packets === 1 ? $t(K + 'packet', '1 packet') : $t(K + 'packets', '{n} packets').replace('{n}', String(j.packets))} sub={j.cashPaise ? $t(K + 'collect', 'Collect {a} in cash').replace('{a}', rupeeText(j.cashPaise)) : $t(K + 'no_cash', 'Nothing to collect')} />
-      {to ? <Btn small kind="ghost" icon="compass" style={{ alignSelf: 'flex-start' }} title={$t(K + 'way', 'Show me the way')} onPress={() => openMapApp({ ...to, name: j.state === 'taken' || j.state === 'going_back' ? j.from : j.area })} /> : null}</Card>
+      {to ? <WayButton to={{ ...to, name: j.state === 'taken' || j.state === 'going_back' ? j.from : j.area }} title={$t(K + 'way', 'Show me the way')} /> : null}</Card>
     {w.length ? <Card style={gap}><Text style={T.h3}>{$t(K + 'wishes', 'The buyer asks')}</Text>{w.map(x => <Text key={x} style={[T.body, { marginTop: 4 }]}>{x}</Text>)}</Card> : null}
     {j.to?.note ? <Card style={gap}><Text style={T.body}>{j.to.note}</Text></Card> : null}
     {hand ? <Card style={gap}><Field label={$t(K + 'hand', "The store's code")} value={code} onChangeText={v => setCode(v.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" maxLength={4} /><Text style={T.small}>{$t(K + 'hand_why', 'They read it on their page of this order. So you take the right packet.')}</Text></Card> : null}
