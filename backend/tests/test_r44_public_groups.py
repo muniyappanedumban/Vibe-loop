@@ -63,6 +63,8 @@ def test_approval_groups_take_a_request(client, riya, monkeypatch):
 
 
 ALLOW = {
+    "transactions.py:auto": "the person's own chat with LoopVib: only they themselves come back into it",
+    "transactions.py:_post": "the person's own chat with LoopVib: made with the buyer alone, nobody else is ever in it",
     "routes_chat.py:create_conv": "a new group: everyone in it is picked by its creator, there is no ban list yet",
     "routes_groups.py:create_room": "a room's members are chosen by a group admin among the group's members (need_parent per member is asked in may_join)",
     "routes_groups.py:rooms_from_template": "new rooms with only the group admin who makes them in it",

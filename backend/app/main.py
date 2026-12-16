@@ -1631,6 +1631,7 @@ from . import plan_pause as _plan_pause, buyer_gst as _buyer_gst, debit_notes as
 from . import pay_more as _pay_more; app.include_router(_pay_more.router)  # events, files, month close (PAYMENTS_GAPS_16DEC)
 from . import company_account as _company_account; app.include_router(_company_account.router)  # owner 16 Dec: all income goes to the company's own account
 from . import own_bills as _own_bills; app.include_router(_own_bills.router)  # one list of bills: our apps and the shop (ownBills OFF)
+from . import transactions as _transactions; app.include_router(_transactions.router)  # Z3: every payment with its bill (transactions, billPhoto, billSend, billHush OFF)
 from . import second_copy as _second_copy; app.include_router(_second_copy.router)  # ENT-10: backups in a second place (OFF)
 from . import pay_live as _pay_live; app.include_router(_pay_live.router)  # owner 13 Dec: live customer payments refused until the owner allows them
 from . import password_forgot as _password_forgot; app.include_router(_password_forgot.router)  # vl5 audit #31: forgot password by code (features.forgotPassword, OFF)

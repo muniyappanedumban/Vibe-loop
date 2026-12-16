@@ -8,6 +8,7 @@ import { BillingDetails } from '../components/BillingDetails';
 import { Screen, Header, Card, Row, Btn, Chip, useToast } from '../components/UI';
 import { useSwitch } from '../lib/config';
 import { MoneyHead, moneyPage } from '../components/MoneyTabs';
+import { TransactionsBody } from './Transactions';
 import { downloadPdf } from '../lib/downloadPdf';   // R193: the server makes the PDF from the saved record
 import { C, T, S } from '../theme/tokens';
 import { call, online } from '../lib/api';
@@ -22,7 +23,8 @@ export const isTaxInvoice = (r: Partial<Receipt> & { taxInvoice?: boolean }) => 
 export const docName = (r: Pick<Receipt, 'document'> & { taxInvoice?: boolean; tax?: any }) => (isTaxInvoice(r) ? r.document : /invoice/i.test(r.document ?? '') ? 'Receipt' : r.document || 'Receipt');
 
 export const MyReceipts = moneyPage('receipts', ReceiptsBody);
-function ReceiptsBody({ navigation }: any) {
+function ReceiptsBody(p: any) { return useSwitch('transactions') ? <TransactionsBody {...p} /> : <ReceiptList {...p} />; }      // REST_23 Z3: one page, the older list while the switch is off
+function ReceiptList({ navigation }: any) {
   const [rows, setRows] = useState<Receipt[] | null>(null); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [f, setF] = useState<'all' | 'paid' | 'refunded'>('all');
   const load = (before?: string) => { if (!online()) { setErr('Sign in and connect to see your receipts.'); return; } setBusy(true);
     call<{ items: Receipt[]; next: string | null }>('GET', `/me/invoices${before ? `?before=${encodeURIComponent(before)}` : ''}`).then(r => { setRows(x => [...(before ? x ?? [] : []), ...(r.items ?? [])]); setNext(r.next ?? null); setErr(null); }).catch(e => setErr(e.message)).finally(() => setBusy(false)); };

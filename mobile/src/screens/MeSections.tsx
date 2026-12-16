@@ -53,6 +53,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'FamilyPeople', label: 'My family', sub: 'People who said yes, and what each one shares', icon: 'heart', needs: 'familyPeople' },
     { route: 'ShopOrders', label: 'My orders', sub: 'Follow, bills, money back', icon: 'archive', needs: 'shop' },
     { route: 'MyBills', label: 'My bills', sub: 'Our apps and the shop, month by month', icon: 'cash', needs: 'ownBills' },
+    { route: 'Transactions', label: 'Transactions', sub: 'Every payment with its bill', icon: 'cash', needs: 'transactions' },
     { route: 'VibeMarket', label: 'VibeMarket', sub: 'Sessions, services and things people offer', icon: 'shop', needs: 'vibeMarket' },
     { route: 'BusinessHub', label: 'Business', sub: 'Everything for your shop or service', icon: 'shop', needs: 'loopvibBusiness' },
     { route: 'GlowBusiness', label: 'Glow Business', sub: 'Your public business settings, community and plans', icon: 'shop', needs: 'glowBusiness' },
