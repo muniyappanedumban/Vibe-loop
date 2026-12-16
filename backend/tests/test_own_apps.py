@@ -14,7 +14,7 @@ class Other:
     """The stand-in: its own accounts, one use per code, one owner per job."""
     def __init__(self): self.jobs, self.asks, self.calls, self.mode = {}, {}, [], "ok"
     def __call__(self, r: httpx.Request) -> httpx.Response:
-        body = r.content.decode(); full = r.url.raw_path.decode(); assert hmac.compare_digest(hmac.new(b"s3cret", f"{r.headers['X-Timestamp']}.{r.method}.{full}.{body}".encode(), hashlib.sha256).hexdigest(), r.headers["X-Signature"])
+        body = r.content.decode(); full = r.url.raw_path.decode(); who = f".{r.headers['X-Person']}.{r.headers.get('Idempotency-Key', '')}" if "X-Person" in r.headers else ""; assert hmac.compare_digest(hmac.new(b"s3cret", f"{r.headers['X-Timestamp']}.{r.method}.{full}.{body}{who}".encode(), hashlib.sha256).hexdigest(), r.headers["X-Signature"])
         p = full.removeprefix("/api"); j = json.loads(body) if body else {}; self.calls.append((r.method, p, r.headers.get("X-Person")))
         if self.mode == "down": return httpx.Response(503)
         if p == "/v1/join" and r.method == "POST": self.asks["code-12345"] = j["challenge"]; self.state = j["state"]; return httpx.Response(200, json={"url": "https://evil.example/in" if self.mode == "evil" else "https://partner.example.in/sign-in?s=1"})
