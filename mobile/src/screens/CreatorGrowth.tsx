@@ -10,7 +10,7 @@ import { useNavigation } from '@react-navigation/native';
 import { call, online, useSession } from '../lib/api';
 import { IN_STATES } from '../lib/india';
 import { useConfig } from '../lib/config';
-import { visibleSections, sectionOn, WINDOWS, showCount, type WinRow, type Win } from '../lib/creatorGrowth';
+import { visibleSections, sectionOn, WINDOWS, showCount, sameAge, more, type WinRow, type Win } from '../lib/creatorGrowth';
 const useMode = (route: any): 'hush' | 'glow' => (route?.params?.mode === 'hush' ? 'hush' : 'glow');
 // Two plain selectors: a selector that builds a new object each time re-renders forever (React #185 on Creator Growth and Guides).
 const useCfg = () => { const features = useConfig(x => x.cfg.features as Record<string, unknown>); const defaults = useConfig(x => (x.cfg as any).defaults); return { features, defaults }; };
@@ -43,25 +43,50 @@ export function GuideList({ navigation, route }: any) {
 }
 
 /** No post chosen yet: the person's own newest posts, one tap to the numbers of each. */
-function PickPost({ mode }: { mode: 'hush' | 'glow' }) {
+function PickPost({ mode, against }: { mode: 'hush' | 'glow'; against?: string }) {
   const navigation = useNavigation<any>(); const me = useSession(x => x.activeId); const [own, setOwn] = useState<{ id: string; text?: string; at: number; mediaKind?: string | null }[] | null>(null); const [err, setErr] = useState('');
   useEffect(() => { if (me && online()) call<any>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => setOwn(r.items ?? [])).catch(e => setErr(e?.message ?? 'Could not load')); }, [me]);
   const day = (at: number) => new Date(at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const kind = (k?: string | null) => (k === 'video' ? $t("app.components.SaveMedia.video", "Video") : k === 'image' ? $t("app.components.SaveMedia.photo", "Photo") : $t("app.screens.CreatorLearn.drop", "Drop"));
-  return <Screen><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={$t("app.screens.CreatorGrowth.pick_post", "Choose a post to see its numbers")} />
+  return <Screen><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={against ? $t("app.screens.CreatorGrowth.pick_other", "Choose the post to compare with") : $t("app.screens.CreatorGrowth.pick_post", "Choose a post to see its numbers")} />
     {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
     {own && !own.length ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.no_posts", "You haven't posted yet.")}</Text> : null}
-    {own?.length ? <Card>{own.slice(0, 20).map(p => <Row key={p.id} icon="chart" title={(p.text ?? '').split('\n')[0].slice(0, 60) || kind(p.mediaKind)} sub={day(p.at)} onPress={() => navigation.push('ReachWindows', { postId: p.id, mode })} />)}</Card> : null}
+    {own?.length ? <Card>{own.filter(p => p.id !== against).slice(0, 20).map(p => <Row key={p.id} icon="chart" title={(p.text ?? '').split('\n')[0].slice(0, 60) || kind(p.mediaKind)} sub={day(p.at)} onPress={() => against ? navigation.replace('ReachWindows', { postId: against, other: p.id, mode }) : navigation.push('ReachWindows', { postId: p.id, mode })} />)}</Card> : null}
   </Screen>;
 }
 
+/** Two of the person's own posts side by side, at the same age (features.comparePosts, OFF). The numbers are the ones Analytics shows for each. */
+function TwoPosts({ ids }: { ids: [string, string] }) {
+  const me = useSession(x => x.activeId); const [d, setD] = useState<WinRow[][] | null>(null); const [names, setNames] = useState<Record<string, string>>({}); const [w, setW] = useState<Win | null>(null); const [err, setErr] = useState('');
+  useEffect(() => { if (!online()) return; let live = true;
+    Promise.all(ids.map(i => call<{ windows: WinRow[] }>('GET', `/posts/${encodeURIComponent(i)}/insights`))).then(r => { if (live) { const x = r.map(y => y.windows); setD(x); setW(sameAge(x[0], x[1])); } }).catch(e => { if (live) setErr(e?.message ?? 'Could not load'); });
+    if (me) call<any>('GET', `/users/${encodeURIComponent(me)}/posts`).then(r => { if (live) setNames(Object.fromEntries((r.items ?? []).map((p: any) => [p.id, (p.text ?? '').split('\n')[0].slice(0, 40)]))); }).catch(() => undefined);
+    return () => { live = false; }; }, [ids[0], ids[1], me]);
+  const at = (i: 0 | 1) => d?.[i].find(x => x.label === w); const a = at(0), b = at(1); const both = WINDOWS.filter(x => d?.every(y => y.some(r => r.label === x && r.reached)));
+  const cell = (v: any, win: boolean) => <Text style={[T.body, { flex: 1, textAlign: 'right', fontWeight: win ? '800' : '400' }]}>{showCount(v)}</Text>;
+  const line = (l: string, x: any, y: any) => { const m = more(x, y); return <View style={{ flexDirection: 'row', gap: 8, paddingVertical: 6 }}><Text style={[T.body, { flex: 1.3 }]}>{l}</Text>{cell(x, m === 'a')}{cell(y, m === 'b')}</View>; };
+  const name = (i: 0 | 1) => names[ids[i]] || `${$t("app.screens.CreatorGrowth.post_n", "Post")} ${i + 1}`;
+  return <Screen><View testID="two-posts"><Header title={$t("app.screens.CreatorGrowth.compare", "Compare two posts")} sub={$t("app.screens.CreatorGrowth.compare_sub", "Both at the same age")} />
+    {err ? <Text style={[T.small, { color: C.danger }]}>{err}</Text> : null}
+    {d && !w ? <Text style={T.small}>{$t("app.screens.CreatorGrowth.too_new", "One of these posts is too new. Look again 15 minutes after it was posted.")}</Text> : null}
+    {both.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: S.md }}>{both.map(x => <Chip key={x} label={x} active={w === x} onPress={() => setW(x)} />)}</View> : null}
+    {a && b ? <Card><View style={{ flexDirection: 'row', gap: 8, paddingBottom: 6 }}><View style={{ flex: 1.3 }} />{([0, 1] as const).map(i => <Text key={i} numberOfLines={2} style={[T.small, { flex: 1, textAlign: 'right' }]}>{name(i)}</Text>)}</View>
+      {line($t("app.screens.CreatorGrowth.reach_people", "Reach"), a.total?.reach, b.total?.reach)}{line($t("app.screens.CreatorGrowth.organic", "Without a boost"), a.organic?.reach, b.organic?.reach)}{line($t("app.screens.CreatorGrowth.paid", "With a boost"), a.paid?.reach, b.paid?.reach)}
+      {line($t("app.screens.CreatorGrowth.engagement", "Comments and reactions"), a.total?.engagement, b.total?.engagement)}{line($t("app.screens.CreatorGrowth.saves", "Saves"), a.total?.saves, b.total?.saves)}{line($t("app.screens.CreatorGrowth.new_followers", "New followers"), a.followsAfterView, b.followsAfterView)}</Card> : null}
+    <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CreatorGrowth.compare_note", "Counts under 5 people show as “fewer than 5”. Two posts are too few to say why one did better.")}</Text>
+  </View></Screen>;
+}
+
 export function ReachWindows({ route }: any) {
+  const navigation = useNavigation<any>(); const canCompare = useConfig(x => (x.cfg.features as any).comparePosts === true); const other = String(route?.params?.other ?? '');
   const mode = useMode(route); const cfg = useCfg(); const on = sectionOn(cfg, mode, 'creatorAnalytics'); const pid = String(route?.params?.postId ?? '');
   const [d, setD] = useState<{ windows: WinRow[]; method?: string } | null>(null); const [w, setW] = useState<Win>('3h'); const [err, setErr] = useState(''); const [site, setSite] = useState<number | null>(null);      // opened on the website without signing in: only when the server counts it
   useEffect(() => { setSite(null); if (on && pid && online()) call<any>('GET', `/posts/${encodeURIComponent(pid)}/web-views`).then(x => setSite(x?.on === true ? Number(x.webViews) || 0 : null)).catch(() => undefined); }, [on, pid]);
   useEffect(() => { if (on && pid && online()) call<any>('GET', `/posts/${encodeURIComponent(pid)}/insights`).then(setD).catch(e => setErr(e?.message ?? 'Could not load')); }, [on, pid]);
   if (!on) return <Off title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} />;
   if (!pid) return <PickPost mode={mode} />;
+  if (canCompare && route?.params?.compare === true) return <PickPost mode={mode} against={pid} />;
+  if (canCompare && other) return <TwoPosts ids={[pid, other]} />;
   const row = d?.windows.find(x => x.label === w);
   const line = (l: string, a: any, b: any) => <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}><Text style={T.body}>{l}</Text><Text style={T.body}>{showCount(a)}{b !== undefined ? ` · ${showCount(b)}` : ''}</Text></View>;
   return <Screen><View testID="reach-windows"><Header title={$t("app.screens.CreatorGrowth.analytics", "Analytics")} sub={$t("app.screens.CreatorGrowth.reports_not_delivery_promises", "Reports, not delivery promises")} />
@@ -73,6 +98,7 @@ export function ReachWindows({ route }: any) {
       {line('Engagement · saves', row.total?.engagement, row.total?.saves)}{line('New followers after viewing', row.followsAfterView, undefined)}</Card>
       {row.sources && Object.keys(row.sources).length ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>{$t("app.screens.CreatorGrowth.where_views_came_from", "Where views came from")}</Text>{Object.entries(row.sources).map(([k, v]) => line(({ feed: 'Feed', flicks: 'Videos', profile: 'Profile', search: 'Search', share: 'Shared', other: 'Other' } as Record<string, string>)[k] ?? k, v, undefined))}</Card> : null}
       {row.states && Object.keys(row.states).length ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>{$t("app.screens.CreatorGrowth.states", "States")}</Text>{Object.entries(row.states).map(([k, v]) => line(IN_STATES.find(x => x.code === k)?.name ?? k, v, undefined))}</Card> : null}</> : null}
+    {canCompare && d ? <Btn small kind="ghost" icon="chart" style={{ alignSelf: 'flex-start', marginTop: S.sm }} title={$t("app.screens.CreatorGrowth.compare_with", "Compare with another post")} onPress={() => navigation.push('ReachWindows', { postId: pid, compare: true, mode })} /> : null}
     <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CreatorGrowth.counts_under_5_people_show_as_fewer_than", "Counts under 5 people show as “fewer than 5”. Shares aren't counted per window. States show only with 5+ people.")}{row?.sameAsEarlier ? ' Few new people since the last window, so the numbers stay as before.' : ''}</Text>
   </View></Screen>;
 }

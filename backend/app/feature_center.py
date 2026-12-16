@@ -683,6 +683,7 @@ BASE["features"].setdefault("regionalTalkModes", False); META.setdefault("region
 # R172/R183 (owner OK 12 Dec: expo-contacts): pick numbers from the phone's contacts on Find by number, only on tap. OFF.
 BASE["features"].setdefault("contactsPicker", False); META.setdefault("contactsPicker", ("core", "vibeloop2", "normal", ["contactMatch"]))
 BASE["features"].setdefault("contactsPickAll", False); META.setdefault("contactsPickAll", ("core", "vibeloop4", "normal", ["contactsPicker"]))      # owner 16 Dec: "Select all" in the contact list
+USER_OFF |= {"comparePosts"}
 USER_OFF |= {"contactsPicker"}      # each person may put it away for themselves
 # Owner OK 12 Dec (expo-media-library): copy one's own post to the phone gallery after upload, when the person turns it on. OFF.
 BASE["features"].setdefault("autoSaveOwnPosts", False); META.setdefault("autoSaveOwnPosts", ("glow", "vibeloop2", "normal", ["mediaDownloads"]))

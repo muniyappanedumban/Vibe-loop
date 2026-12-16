@@ -1,4 +1,8 @@
 {
+  "comparePosts": {
+    "name": "Compare two posts",
+    "line": "A creator puts two of their own posts side by side, each at the same age. Uses the numbers Analytics already has."
+  },
   "trialVideo": {
     "name": "Trial videos",
     "line": "People can show a new video to people who don't follow them first, and share it with everyone later."
