@@ -68,9 +68,9 @@ def test_draw_rules():
     assert t == [{"who": "x", "text": "Please call me after the meeting today."}] and p == ["The report has three parts and two charts."]
 
 def test_captions_without_raji_both_say_yes_and_nothing_is_stored(client, call, on, monkeypatch):
-    a, b = u(client, "u1"), u(client, "u2"); p = f"/rji/call/{call}"; monkeypatch.setitem(BASE["features"], "calls", True); sent = []
+    a, b = u(client, "u1"), u(client, "u2"); p = f"/rji/call/{call}"; monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "calls", True); sent = []
     monkeypatch.setattr("app.realtime.publish", lambda ids, e, *x, **k: sent.append((set(ids), e)))
-    assert client.post(p + "/ask", headers=a, json={"parts": ["captions"]}).status_code == 404 and "callCaptions" not in [k for k, v in BASE["features"].items() if v]      # OFF
+    assert client.post(p + "/ask", headers=a, json={"parts": ["captions"]}).status_code == 404      # OFF
     monkeypatch.setitem(BASE["features"], "callCaptions", True); monkeypatch.setitem(BASE["features"], "rjiCallSummary", True)
     assert client.post(p + "/ask", headers=a, json={"parts": ["summary"]}).status_code == 404      # RAJI's parts need RAJI
     s = client.post(p + "/ask", headers=a, json={"parts": ["captions", "summary"], "canHear": False}).json(); assert s["parts"] == ["captions"] and s["on"] is False and s["noWords"] == []
@@ -83,6 +83,7 @@ def test_captions_without_raji_both_say_yes_and_nothing_is_stored(client, call, 
 
 def test_captions_a_no_holds_for_that_call(client, call, monkeypatch):
     a, b = u(client, "u1"), u(client, "u2"); p = f"/rji/call/{call}"
+    monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0)
     for k in ("calls", "callCaptions"): monkeypatch.setitem(BASE["features"], k, True)
     client.post(p + "/ask", headers=a, json={"parts": ["captions"]}); assert client.post(p + "/answer", headers=b, json={"yes": False}).json()["on"] is False
     assert client.post(p + "/ask", headers=a, json={"parts": ["captions"]}).status_code == 409

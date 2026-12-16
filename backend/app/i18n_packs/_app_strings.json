@@ -16121,5 +16121,14 @@
   "app.quickHide.now": "Hide now",
   "app.adBundles.title": "Bundles",
   "app.adBundles.sub": "One price for all of it. You can still change everything.",
-  "app.adBundles.days": "{n} days"
+  "app.adBundles.days": "{n} days",
+  "app.raji.call.they": "They",
+  "app.raji.call.cap_sign": "Captions are on. Both of you said yes. Nothing is kept.",
+  "app.raji.call.cant_me": "This phone can't read speech during a call, so your words aren't shown.",
+  "app.raji.call.quiet": "No words from you yet. Some phones can't read speech during a call.",
+  "app.raji.call.cant_they": "{name}: their phone can't read speech during a call, so no captions of them.",
+  "app.raji.call.cap_stop": "Stop captions",
+  "app.raji.call.cap_ask": "Ask for captions",
+  "app.raji.call.cap_question": "{name} asks for captions. What each of you says is shown to the other as words. Nothing is kept.",
+  "app.raji.call.p_captions": "captions"
 }
