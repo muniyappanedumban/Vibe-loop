@@ -16,6 +16,8 @@ def brand(client, admin):
         r = client.post("/admin/brands", headers=admin, json={"name": name, "ownership": own}); assert r.status_code == 200, r.text; return r.json()["id"]
     return make
 
+def version(client, h, bid): return next(i["version"] for i in client.get("/admin/shop-brands", headers=h).json()["items"] if i["id"] == bid)
+
 @pytest.fixture(autouse=True)
 def quiet(monkeypatch): monkeypatch.setattr(N, "_last", 0.0); N._n.clear()
 
@@ -24,7 +26,9 @@ def test_a_brand_from_card_to_tap(client, admin, riya, brand, monkeypatch):
     on(monkeypatch, "shop", "shopBrands"); mk = second_staff(client)
     r = client.put(f"/admin/shop-brands/{bid}", headers=admin, json=CARD); assert r.status_code == 200 and r.json()["state"] == "waiting", r.text
     assert client.get("/shop/brands", headers=riya).json()["items"] == []
-    assert client.post(f"/admin/shop-brands/{bid}/approve", headers=admin, json=WHY).status_code == 403 and client.post(f"/admin/shop-brands/{bid}/approve", headers=mk, json=WHY).json()["state"] == "on"
+    old = version(client, mk, bid); assert client.put(f"/admin/shop-brands/{bid}", headers=admin, json={**CARD, "start": None}).status_code == 200      # changed while the second person has the page open
+    assert [client.post(f"/admin/shop-brands/{bid}/approve", headers=mk, json=x).status_code for x in ({**WHY, "version": old}, WHY)] == [409, 409]
+    assert client.post(f"/admin/shop-brands/{bid}/approve", headers=admin, json=WHY).status_code == 403 and client.post(f"/admin/shop-brands/{bid}/approve", headers=mk, json={**WHY, "version": version(client, mk, bid)}).json()["state"] == "on"
     d = client.get("/shop/brands", headers=riya).json(); assert d["kinds"] == [{"id": "books", "name": "Books and learning"}] and d["items"] == [{"id": bid, "name": "Paperleaf", "what": "Notebooks and pens", "picture": None, "label": "partner", "host": "paperleaf.example"}] and d["next"] is None
     assert client.get(f"/shop/brands/{bid}", headers=riya).json()["about"] == "Paper from old cotton."
     assert client.post(f"/shop/brands/{bid}/tap?platform=android", headers=riya).json() == {"url": PLAY} and client.post(f"/shop/brands/{bid}/tap?platform=ios", headers=riya).json() == {"url": "https://paperleaf.example/shop"}
@@ -40,7 +44,7 @@ def test_what_is_refused(client, admin, riya, brand, monkeypatch):
     assert client.put(f"/admin/shop-brands/{bid}", headers=riya, json=CARD).status_code == 403 and client.get("/admin/shop-brands", headers=riya).status_code == 403
 
 def test_a_page_that_is_gone_takes_the_card_away_and_silence_does_not(client, admin, riya, brand, monkeypatch):
-    on(monkeypatch, "shop", "shopBrands"); mk = second_staff(client); bid = brand(); client.put(f"/admin/shop-brands/{bid}", headers=admin, json={**CARD, "android": ""}); client.post(f"/admin/shop-brands/{bid}/approve", headers=mk, json=WHY)
+    on(monkeypatch, "shop", "shopBrands"); mk = second_staff(client); bid = brand(); client.put(f"/admin/shop-brands/{bid}", headers=admin, json={**CARD, "android": ""}); client.post(f"/admin/shop-brands/{bid}/approve", headers=mk, json={**WHY, "version": version(client, mk, bid)})
     say = {}
     def fetch(db, url, pool=None, **k):
         if say.get("e"): raise say["e"]
