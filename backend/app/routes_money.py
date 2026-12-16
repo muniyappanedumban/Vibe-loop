@@ -250,7 +250,7 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     from .routes_advertisers import on_topup_paid
     if on_topup_paid(db, o):  # prepaid ad wallet: revenue is booked when spent, not at top-up
         audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} ad wallet"); return o
-    if o.kind in ("shop_wallet", "shop_order", "shop_fee"):
+    if o.kind in ("shop_wallet", "shop_order", "shop_fee", "shop_banner"):
         from .shop_pay import on_paid as _shop_paid
         if _shop_paid(db, o): o.fee = 0; audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} {o.kind}"); return o      # held, not earned
     from . import ledger  # authoritative creator/platform ledger; commission from versioned rules (falls back to feePercent)

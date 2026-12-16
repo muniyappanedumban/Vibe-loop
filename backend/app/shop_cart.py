@@ -39,6 +39,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         pt["json"]["lines"].append({"id": x.get("id") or "", "productId": x["productId"], "variantId": x["variantId"] or None, "name": p.title, "variant": v.name if v else None, "picture": (v.picture if v and v.picture else (i.pictures or [None])[0] if i else None), "qty": x["qty"],
                                     "price": price or 0, "was": L.was(i, p, v, price) if i else None, "problem": why, "max": most, "priceWas": x.get("seen") if x.get("seen") is not None and x.get("seen") != price else None})
         if i: pt["store"] = s; pt["lines"].append({"item": i, "product": p, "variant": v, "qty": x["qty"], "price": price, "key": x.get("id") or f"{p.id}:{x['variantId']}"}); pt["json"]["noReturn"] += [p.title] if i.no_return else []
+    from .shop_pay import may_sell
     ask, rules = [], B.fee_rules(db); where = {"person": u.id, **({"pin": addr.pin, "city": addr.district, "state": addr.state_code} if addr else {})}
     for sid, pt in parts.items():
         s = pt["store"]
@@ -51,6 +52,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
             kind = "courier" if w["id"] == "courier" else "delivery"
             fee = MO.line(rules, kind, {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": w["id"]}, L.now, base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"]) if w["id"] != "collect" else None
             w["fee"] = 0 if w["id"] == "collect" else fee["gross"] if fee and not fee.get("notSet") else None
+        if order_way == "loopvib" and may_sell(db, s): ws = [{**w, "open": False, "why": "The store can't take new orders now"} for w in ws]      # its plan ended, or it owes LoopVib. The reason is told to the store only
         pt["json"] |= {"ways": ws, "way": chosen}; pt["way"] = chosen
         if not chosen or not next(w for w in ws if w["id"] == chosen)["open"]: bad = True
         ask.append({**one, "service": chosen})
@@ -61,7 +63,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         if q["off"]: costs.append({"key": "offer", "name": "Offer", "amount": -q["off"]})
         for k, n in COSTS.items():
             if sums := [l["gross"] for p in q["parts"] for l in p["extra"] if l["kind"] == k]: costs.append({"key": k, "name": n, "amount": sum(sums)})
-        if q["buyerFee"]: costs.append({"key": "fee", "name": "LoopVib fee", "amount": q["buyerFee"]["gross"]})
+        if q["buyerFee"]: costs.append({"key": "fee", "name": "LoopVib fee", "amount": q["buyerFee"]["gross"], "tax": q["buyerFee"]["tax"], "bps": q["buyerFee"]["bps"]})
     js = {"parts": [p["json"] for p in parts.values()], "costs": costs, "total": q["total"] if q else goods, "mark": q["seen"] if q else "", "gstIncluded": True, "count": sum(x["qty"] for x in lines), "address": address_json(addr) if addr else None, "callOnArrival": False, "offer": code, "points": None, "ready": q is not None}
     return js, q, parts
 

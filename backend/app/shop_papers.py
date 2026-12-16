@@ -11,7 +11,7 @@ from .shop_money import by_state
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 NAMES = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee"}
-FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first"}
+FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first", "banner": "Banner"}
 
 def day_of(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")
 
@@ -103,8 +103,9 @@ REPORTS: dict[str, tuple[str, list[tuple[str, str, str]]]] = {
     "collected": ("Payments collected", [_W, _O, _S, ("goods", "Products", "money"), ("delivery", "Delivery", "money"), ("packing", "Packing", "money"), ("buyerFee", "LoopVib fee", "money"), ("total", "Paid", "money"), ("paidBy", "Paid by", "text"), ("state", "State", "text")]),
     "store_sales": ("What stores sold", [_S, ("city", "City", "text"), ("orders", "Orders", "count"), ("sold", "Sold", "money"), ("back", "Money back", "money"), ("net", "Sold, less money back", "money")]),
     "store_fees": ("Fees on sales", [_S, ("sold", "Sold", "money"), _F, _T]),
-    "to_stores": ("Money to stores", [_S, ("sold", "Sold", "money"), ("packing", "Packing", "money"), ("delivery", "Delivery", "money"), _F, ("tcs", "TCS", "money"), ("tds", "TDS", "money"), ("tookCash", "Cash the store took", "money"), ("toStore", "To the store", "money"), ("state", "State", "text"), ("reference", "Reference", "text")]),
+    "to_stores": ("Money to stores", [_W, _O, _S, ("sold", "Sold", "money"), ("packing", "Packing", "money"), ("delivery", "Delivery", "money"), _F, ("tcs", "TCS", "money"), ("tds", "TDS", "money"), ("tookCash", "Cash the store took", "money"), ("toStore", "To the store", "money"), ("comes", "Comes on", "time"), ("state", "State", "text"), ("reference", "Reference", "text")]),
     "driver_earnings": ("What drivers earned", [_D, ("vehicle", "Vehicle", "text"), ("jobs", "Jobs", "count"), ("earned", "Earned", "money"), ("tips", "Tips", "money"), ("cash", "Cash still with the driver", "money")]),
+    "to_drivers": ("Money to drivers", [_W, _D, ("job", "Job", "text"), ("earned", "Earned", "money"), ("comes", "Comes on", "time"), ("state", "State", "text"), ("reference", "Reference", "text")]),
     "driver_deductions": ("Taken from drivers", [_W, _D, ("why", "Why", "text"), ("amount", "Amount", "money"), ("decidedBy", "Decided by", "text"), ("givenBack", "Given back", "money")]),
     "opening": ("Opening amounts", [_W, ("who", "Who", "text"), ("what", "What", "text"), ("amount", "Paid", "money"), ("tax", "GST inside", "money"), ("back", "Given back", "money")]),
     "plans": ("Plans", [_W, ("who", "Who", "text"), ("plan", "Plan", "text"), ("until", "Until", "time"), ("amount", "Paid", "money"), ("tax", "GST inside", "money")]),

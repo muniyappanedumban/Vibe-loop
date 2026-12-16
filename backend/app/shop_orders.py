@@ -64,16 +64,17 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     elif not (w := next((w for w in pay_ways(db, u, stores) if w["id"] == pay_way), None)) or not w["open"]: raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
     online = pay_way in PAY; now = M.now_ms(); number = _number()
     while db.scalar(select(O.id).where(O.number == number)): number = _number()
-    o = O(number=number, buyer_id=u.id, key=key, way=order_way, total=q["total"], costs=[{k: c[k] for k in ("key", "name", "amount")} for c in js["costs"]], pay_way=pay_way, pay_state="waiting" if online else "none", address=B.seal({k: v for k, v in js["address"].items() if k in ("name", "phone", "text")}) if deliver else None,
+    o = O(number=number, buyer_id=u.id, key=key, way=order_way, total=q["total"], costs=[{k: c[k] for k in ("key", "name", "amount", "tax", "bps") if k in c} for c in js["costs"]], pay_way=pay_way, pay_state="waiting" if online else "none", address=B.seal({k: v for k, v in js["address"].items() if k in ("name", "phone", "text")}) if deliver else None,
           place={"pin": addr.pin, "town": addr.town, "district": addr.district, "state": addr.state_code, "lat": addr.lat, "lng": addr.lng} if deliver else {}, call_on_arrival=call, later_at=later_at, repeat_id=repeat_id, at=now)
     db.add(o); db.flush(); quotes = {p["store"]: p for p in q["parts"]}; taken = []
     for sid, pt in parts.items():
         s, qp = pt["store"], quotes[sid]; way = pt["way"]
         p = P(order_id=o.id, store_id=sid, seller_id=s.owner_id, service=way, state_at=now, at=now, reach=next((w["note"] or "" for w in next(x for x in js["parts"] if x["store"]["id"] == sid)["ways"] if w["id"] == way), "")[:60] if way != "collect" else "", total=qp["total"], quote=qp,
               collect_code=encrypt(_code(6)) if way == "collect" else None, door_code=encrypt(_code(4)) if way != "collect" else None); db.add(p); db.flush()
-        for l in pt["lines"]:
+        ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
+        for l, lid in zip(pt["lines"], ids):
             i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
-            db.add(LN(part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["product"].title[:120], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
+            db.add(LN(id=lid, part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["product"].title[:120], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
             taken += [(c["productId"], c["variantId"] or "", c["qty"] * l["qty"]) for c in inside] if inside else [(i.product_id, v.id if v else "", l["qty"])]
         if qp["offer"] and not db.execute(update(S.ShopOffer).where(S.ShopOffer.id == qp["offer"]["id"], or_(S.ShopOffer.most_uses.is_(None), S.ShopOffer.used < S.ShopOffer.most_uses)).values(used=S.ShopOffer.used + 1)).rowcount: raise _reply("changed", "This offer has just ended", js)
     h = K.key_of(u.id, key)

@@ -27,19 +27,19 @@ def _scope(sc: dict) -> str: return " · ".join(f"{k}: {', '.join(v) if isinstan
 
 # ---------------------------------------------------------------- fees. Two desks, one table
 def _fees(db: Session, side: str, q: SA.Ask) -> dict:
-    now = M.now_ms(); rs = [x for x in db.scalars(select(R).order_by(R.at.desc()).limit(1000)) if ((x.rule.get("scope") or {}).get("side") == "driver") == (side == "driver")]
+    now = M.now_ms(); rs = [x for x in db.scalars(select(R).order_by(R.at.desc()).limit(1000)) if x.kind != "banner" and ((x.rule.get("scope") or {}).get("side") == "driver") == (side == "driver")]
     if q.tab != "ended": rs = [x for x in rs if not x.until_at or x.until_at > now]
     if q.q: rs = [x for x in rs if q.q.lower() in (PA.FEES.get(x.kind, "") + _scope(x.rule.get("scope"))).lower()]
     rows = [{"id": "new", "cells": ["Add a fee", "", "", "", ""], "on": True}, *({"id": x.id, "cells": [PA.FEES.get(x.kind, x.kind), _words(x.rule) or {"unset": True}, _scope(x.rule.get("scope")), {"at": x.from_at}, {"at": x.until_at} if x.until_at else ""], "on": x.rule.get("on") is True} for x in rs)]
     return {"head": ["Fee", "How much", "For whom", "From", "Until"], "rows": rows[:q.limit], "next": None}
 
 def _fee_one(db: Session, side: str, rid: str) -> dict | None:
-    kinds = [[k, PA.FEES[k]] for k in MO.KINDS]
+    kinds = [[k, PA.FEES[k]] for k in MO.KINDS if k != "banner"]
     fields = [{"key": "kind", "name": "Which fee", "kind": "choice", "choices": kinds, "value": None}, {"key": "on", "name": "This fee is taken", "note": "Off: the fee is not taken for these people, also when a wider rule takes it", "kind": "switch", "value": True},
-              *({"key": k, "name": n, "kind": t, "value": None} for k, (n, t) in EVERY.items()), *({"key": f"for_{k}", "name": n, "note": "Empty: everyone. Several with commas", "kind": "text", "value": None} for k, n in FOR), {"key": "from", "name": "From (ms, empty: now)", "kind": "number", "value": None}]
+              *({"key": k, "name": n, "kind": t, "value": None} for k, (n, t) in EVERY.items()), *({"key": f"for_{k}", "name": n, "note": "Empty: everyone. Several with commas", "kind": "text", "value": None} for k, n in FOR), {"key": "from", "name": "From which day", "note": "Like 2026-12-20. Empty: now", "kind": "text", "value": None}]
     if rid == "new": return {"title": "A new fee", "tags": [], "place": {}, "facts": [], "actions": [{"key": "add", "name": "Add this fee", "fields": fields}]}
     x = db.get(R, rid)
-    if not x or ((x.rule.get("scope") or {}).get("side") == "driver") != (side == "driver"): return None
+    if not x or x.kind == "banner" or ((x.rule.get("scope") or {}).get("side") == "driver") != (side == "driver"): return None
     facts = [["How much", "", _words(x.rule) or {"unset": True}], ["For whom", "", _scope(x.rule.get("scope"))], *([n, "", money(x.rule[k]) if t == "paise" else x.rule[k]] for k, (n, t) in EVERY.items() if x.rule.get(k) is not None and k != "bps"), ["From", "", {"at": x.from_at}], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"]]
     return {"title": PA.FEES.get(x.kind, x.kind), "tags": ["On" if x.rule.get("on") else "Off"], "place": {}, "facts": facts, "actions": [] if x.until_at else [{"key": "end", "name": "End this fee now"}]}
 FOR = (("state", "States (TN, KL)"), ("city", "Districts (TN:dharmapuri)"), ("zone", "Zones"), ("pin", "PIN codes"), ("store", "Stores"), ("person", "People"), ("brand", "Brands"), ("plan", "Plans"), ("category", "Kinds"), ("service", "Ways it comes (quick, standard, courier, collect)"), ("way", "Ways to order (loopvib, outside, store)"))
@@ -53,7 +53,8 @@ def _fee_act(db: Session, a: M.User, side: str, rid: str, action: str, reason: s
         x.until_at, x.ended_by = now, a.id; return {"said": "Ended. Orders made before keep it"}
     sc = {k: [y.strip() for y in str(v[f"for_{k}"]).split(",") if y.strip()] for k, _ in FOR if v.get(f"for_{k}")} | ({"side": "driver"} if side == "driver" else {})
     rule = {k: (v.get(k) is True if k == "gstOnTop" else _int(v.get(k), EVERY[k][0])) for k in EVERY}; rule = {k: x for k, x in rule.items() if x is not None and x is not False} | {"on": v.get("on") is not False, "scope": sc}
-    at = _int(v.get("from"), "From") or now
+    at = PA.period("day", str(v["from"]).strip())[0] if v.get("from") else now
+    if v.get("from") and at < now and at + SP.DAY > now: at = now      # today
     if at < now - 60_000: raise HTTPException(422, "A fee can't begin in the past")
     MO.check_rule({**rule, "kind": v.get("kind"), "from": at}); x = R(kind=v["kind"], rule=rule, from_at=at, by_id=a.id); db.add(x); db.flush(); return {"said": "Added", "id": x.id}
 
@@ -68,8 +69,8 @@ for _key, _name, _s, _area in (("fees", "Fees", "store", "shop_money"), ("driver
 
 
 # ---------------------------------------------------------------- plans, and the rules of plans and wallets
-KIND = {"needPlanStore": "switch", "needPlanDriver": "switch", "needWalletStore": "switch", "needWalletDriver": "switch", "smallestStore": "paise", "smallestDriver": "paise"}
-PLAN_F = [("name", "Name", "text"), ("days", "Days", "number"), ("price", "Price with GST", "paise"), ("trialDays", "Free days to try, once", "number"), ("text", "What it gives, one thing in each line", "text"), ("pos", "Place in the list", "number")]
+KIND = {"needPlanStore": "switch", "needPlanDriver": "switch", "needWalletStore": "switch", "needWalletDriver": "switch", "smallestStore": "paise", "smallestDriver": "paise", "settleFor": "text"}
+PLAN_F = [("name", "Name", "text"), ("days", "Days", "number"), ("price", "Price with GST", "paise"), ("trialDays", "Free days to try, once", "number"), ("text", "What it gives, one thing in each line", "text"), ("level", "Store level (Silver, Gold). Empty: none", "text"), ("bannerDays", "Banner days each 30 days, no extra price", "number"), ("bannerVideo", "Video banners too", "switch"), ("bannerSlots", "Only these banner places (empty: all)", "text"), ("pos", "Place in the list", "number")]
 
 @SA.desk("plans", "Plans", area="shop_money", group="Plans and fees", by_place=False)
 def _plans(db, a, q):
@@ -83,18 +84,19 @@ def _plan_rules(db, a, values):
     r = kv_lock(db, "shop", "money"); v = dict(r.value or {})
     for k, x in values.items():
         if KIND.get(k) == "switch": v[k] = x is True
+        elif KIND.get(k) == "text": v[k] = str(x or "").strip()[:2000]; SP.read_days(v[k])
         else:
-            n = _int(x, SP.SET[k][1]); v[k] = None if n is None else MO.whole(n, SP.SET[k][1], 0, 10_000 if k.endswith("Bps") else 365 if k.endswith("Days") else MO.MOST)
+            n = _int(x, SP.SET[k][1]); v[k] = None if n is None else MO.whole(n, SP.SET[k][1], 0, 10_000 if k.endswith("Bps") else 365 if k.endswith("Days") else 8760 if k.endswith("Hours") else MO.MOST)
     r.value = v
 
 @SA.one("plans")
 def _plan_one(db, a, rid):
     x = db.get(PL, rid) if rid != "new" else None
     if not x and rid != "new": return None
-    now = {"name": x.name, "days": x.days, "price": x.price, "trialDays": x.trial_days, "text": "\n".join((x.what or {}).get("lines") or []), "pos": x.pos} if x else {}
+    now = {"name": x.name, "days": x.days, "price": x.price, "trialDays": x.trial_days, "text": "\n".join((x.what or {}).get("lines") or []), "pos": x.pos, **{k: (x.what or {}).get(k) for k in ("level", "bannerDays", "bannerVideo")}, "bannerSlots": ", ".join((x.what or {}).get("bannerSlots") or [])} if x else {}
     f = [{"key": k, "name": n, "kind": t, "value": now.get(k)} for k, n, t in PLAN_F]
     if not x: return {"title": "A new plan", "tags": [], "place": {}, "facts": [], "actions": [{"key": "add", "name": "Add this plan", "fields": [{"key": "side", "name": "For", "kind": "choice", "choices": [["store", "Stores"], ["driver", "Delivery people"]], "value": None}, *f]}]}
-    return {"title": x.name, "tags": ["Open" if x.active else "Closed"], "place": {}, "facts": [[n, "", money(x.price) if k == "price" else now[k]] for k, n, _ in PLAN_F], "actions": [{"key": "change", "name": "Change it", "note": "Plans that run now keep their price and days", "fields": f}, {"key": "close", "name": "Close it"} if x.active else {"key": "open", "name": "Open it"}]}
+    return {"title": x.name, "tags": ["Open" if x.active else "Closed"], "place": {}, "facts": [[n, "", money(x.price) if k == "price" else now[k] if now[k] is not None else ""] for k, n, _ in PLAN_F], "actions": [{"key": "change", "name": "Change it", "note": "Plans that run now keep their price and days", "fields": f}, {"key": "close", "name": "Close it"} if x.active else {"key": "open", "name": "Open it"}]}
 
 @SA.act("plans")
 def _plan_act(db, a, rid, action, reason, v):
@@ -109,7 +111,13 @@ def _plan_act(db, a, rid, action, reason, v):
     if "price" in v: n = _int(v["price"], "Price"); x.price = None if n is None else MO.whole(n, "Price")
     if "trialDays" in v: x.trial_days = MO.whole(_int(v["trialDays"], "Free days") or 0, "Free days", 0, 365)
     if "pos" in v: x.pos = _int(v["pos"], "Place") or 0
-    if "text" in v: x.what = {"lines": [y.strip()[:120] for y in str(v["text"] or "").splitlines() if y.strip()][:12]}
+    w = dict(x.what or {})
+    if "text" in v: w["lines"] = [y.strip()[:120] for y in str(v["text"] or "").splitlines() if y.strip()][:12]
+    if "level" in v: w["level"] = str(v["level"] or "").strip()[:30] or None
+    if "bannerDays" in v: w["bannerDays"] = MO.whole(_int(v["bannerDays"], "Banner days") or 0, "Banner days", 0, 1000)
+    if "bannerVideo" in v: w["bannerVideo"] = v["bannerVideo"] is True
+    if "bannerSlots" in v: w["bannerSlots"] = [y.strip()[:40] for y in str(v["bannerSlots"] or "").split(",") if y.strip()][:50]
+    x.what = w
     if len(x.name) < 2 or not x.days: raise HTTPException(422, "A plan needs a name and its days")
     if x.active and x.price is None: raise HTTPException(409, "An open plan needs a price")
     db.add(x); db.flush(); return {"said": "Saved", "id": x.id}
@@ -184,7 +192,7 @@ def _to_store(db, a, rid):
     if not s: return None
     rows = list(db.execute(select(SE, S.ShopOrder.number).join(S.ShopOrderPart, S.ShopOrderPart.id == SE.part_id).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).where(SE.store_id == rid).order_by(SE.at.desc()).limit(200))); n = int(db.scalar(select(func.coalesce(func.sum(SE.amount), 0)).where(SE.store_id == rid, SE.state == "ready")) or 0)
     open_ = [[x.id, f"{o}, ₹{PA.rupees(x.amount)}"] for x, o in rows if x.state in ("waiting", "ready")]; held = [[x.id, o] for x, o in rows if x.state == "held"]
-    acts = ([{"key": "sent", "name": f"I sent ₹{PA.rupees(n)}", "note": "LoopVib sends nothing by itself. Write the bank's reference", "fields": [{"key": "ref", "name": "Reference", "kind": "text", "value": None}]}] if n > 0 else []) \
+    acts = ([{"key": "sent", "name": f"₹{PA.rupees(n)} went out", "note": "The payment company releases it, or you send it. Write down the reference", "fields": [{"key": "ref", "name": "Reference", "kind": "text", "value": None}]}] if n > 0 else []) \
         + ([{"key": "hold", "name": "Hold one order's money", "fields": [{"key": "id", "name": "Order", "kind": "choice", "choices": open_, "value": None}]}] if open_ else []) + ([{"key": "free", "name": "Stop holding", "fields": [{"key": "id", "name": "Order", "kind": "choice", "choices": held, "value": None}]}] if held else [])
     return {"title": s.name, "tags": [s.town] if s.town else [], "place": {"state": s.state_code, "district": s.district}, "facts": [["Ready to send", "", money(n)]], "actions": acts,
             "table": {"head": ["Order", "Sold", "Our fee", "To the store", "Left", "State", "Reference"], "rows": [[o, money(x.sums.get("sold")), money(x.sums.get("fee")), money(x.sums.get("toStore")), money(x.amount), {"waiting": "Coming", "ready": "Ready", "paid": "Sent", "held": "Held"}[x.state], x.ref] for x, o in rows]}}
@@ -208,6 +216,34 @@ def _sent_yes(db, p, approver):
     audit(db, approver.handle, "shop.to-stores.sent", f"{p['rid']}: {p['reason']}"); db.commit(); return {"sent": n}
 
 
+@SA.desk("to-drivers", "Money to delivery people", area="shop_money", group="Money", by_place=False, busy=lambda db: any(x["state"] != "Sent" and x["earned"] for x in SP.driver_rows(db, None, M.now_ms() - 120 * SP.DAY, M.now_ms())))
+def _to_drivers(db, a, q):
+    out: dict = {}
+    for x in SP.driver_rows(db, None, M.now_ms() - 120 * SP.DAY, M.now_ms() + 1):
+        r = out.setdefault(x["driver"], {"Ready": 0, "Coming": 0, "Waits for a complaint": 0, "Not set": 0, "Sent": 0}); r[x["state"]] += x["earned"] or 0
+    who = _names(db, list(out)); rows = [{"id": i, "cells": [who.get(i, "Left LoopVib"), money(r["Coming"]), money(r["Ready"]), money(r["Waits for a complaint"]), money(r["Sent"])]} for i, r in out.items() if (not q.q or q.q.lower() in who.get(i, "").lower()) and (q.tab != "ready" or r["Ready"])]
+    return {"head": ["Who", "Coming", "Ready", "Complaint", "Sent"], "rows": rows[:q.limit], "next": None, "tabs": [["", "All"], ["ready", "Ready to send"]], "note": "The last 120 days"}
+
+@SA.one("to-drivers")
+def _to_driver(db, a, rid):
+    rs = SP.driver_rows(db, rid, 0, M.now_ms() + 1); n = sum(x["earned"] or 0 for x in rs if x["state"] == "Ready")
+    if not rs: return None
+    return {"title": _names(db, [rid]).get(rid, "Left LoopVib"), "tags": [], "place": {}, "facts": [["Ready to send", "", money(n)]], "actions": [{"key": "sent", "name": f"₹{PA.rupees(n)} went out", "note": "Write down the reference", "fields": [{"key": "ref", "name": "Reference", "kind": "text", "value": None}]}] if n else [],
+            "table": {"head": ["When", "Job", "Earned", "Comes on", "State", "Reference"], "rows": [[{"at": x["at"]}, x["job"], money(x["earned"]), {"at": x["comes"]}, x["state"], x["reference"]] for x in reversed(rs[-200:])]}}
+
+@SA.act("to-drivers")
+def _to_driver_act(db, a, rid, action, reason, v):
+    ref = str(v.get("ref") or "").strip()[:80]; n = sum(x["earned"] or 0 for x in SP.driver_rows(db, rid, 0, M.now_ms() + 1) if x["state"] == "Ready")
+    if len(ref) < 4: raise HTTPException(422, "Write the reference")
+    if (g := MC.gate(db, a, "payout_paid", "shop.sentdriver", {"rid": rid, "ref": ref, "amount": n, "reason": reason}, n, f"₹{PA.rupees(n)} sent to a delivery person, reference {ref}. {reason}")): return g
+    return {"said": f"₹{PA.rupees(SP.send_driver(db, rid, ref, a.handle))} written down"}
+
+@MC.register("shop.sentdriver")
+def _sentd_yes(db, p, approver):
+    if SP.send_driver(db, p["rid"], p["ref"], approver.handle) != p["amount"]: raise HTTPException(409, "The amount changed since this was asked. Ask again")
+    audit(db, approver.handle, "shop.to-drivers.sent", f"{p['rid']}: {p['reason']}"); db.commit(); return {"sent": p["amount"]}
+
+
 # ---------------------------------------------------------------- what was collected, and the reports
 @SA.desk("collected", "Payments collected", area="shop_money", group="Money", busy=_se_busy)
 def _collected(db, a, q):
@@ -228,7 +264,7 @@ def report(name: str, day: str = Query(..., max_length=10), kind: str = Query("m
     from .shop_reports import rows
     if name not in PA.REPORTS or name == "cash_book": raise HTTPException(404, "No such report")
     w = SA.where_of(db, a)
-    if not w.all and name in ("plans", "opening", "services", "driver_earnings", "driver_deductions"): raise HTTPException(403, "This report is about all of India, and your access covers some places only")
+    if not w.all and name in ("plans", "opening", "services", "driver_earnings", "driver_deductions", "to_drivers"): raise HTTPException(403, "This report is about all of India, and your access covers some places only")
     x, y = PA.period(kind, day, to); rs = rows(db, name, x, y, near=w.sql(ST.state_code, ST.district))
     if format != "json": audit(db, a.handle, "shop.reports.download", f"{name} {kind} {day} {format}"); db.commit()
     return SP.file(name, rs, format, f"shop-{name}-{day}")

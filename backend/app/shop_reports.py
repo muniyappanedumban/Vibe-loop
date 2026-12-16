@@ -51,7 +51,7 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
             out = [{"id": s.id, "store": s.name, "city": s.town, "orders": 1, "sold": x.sums["sold"], "back": 0} for x, p, o, s in ps] + [{"id": s.id, "store": s.name, "city": s.town, "orders": 0, "sold": sum(l["gross"] for l in r["lines"]), "back": sum(l["gross"] for l in r["lines"])} for r, p, o, s in _backs(db, a, b, store, near) if p.state == "delivered"]
             return [{**r, "net": r["sold"] - r["back"]} for r in _group(out, ("id", "store", "city"), ("orders", "sold", "back"))]
         if name == "store_fees": return _group([{"id": s.id, "store": s.name, "sold": x.sums["sold"], "fee": x.sums["fee"] - x.sums["feeTax"], "feeTax": x.sums["feeTax"]} for x, p, o, s in ps], ("id", "store"), ("sold", "fee", "feeTax"))
-        if name == "to_stores": return [{"store": s.name, **{k: x.sums.get(k) for k in ("sold", "packing", "delivery", "fee", "tcs", "tds", "tookCash", "toStore")}, "state": {"waiting": "Coming", "ready": "Ready", "paid": "Sent", "held": "Held"}[x.state], "reference": x.ref} for x, p, o, s in ps]
+        if name == "to_stores": return [{"at": x.at, "order": o.number, "comes": x.sums.get("comes"), "store": s.name, **{k: x.sums.get(k) for k in ("sold", "packing", "delivery", "fee", "tcs", "tds", "tookCash", "toStore")}, "state": {"waiting": "Coming", "ready": "Ready", "paid": "Sent", "held": "Held"}[x.state], "reference": x.ref} for x, p, o, s in ps]
         if name == "collected":
             seen: set = set(); out = []
             for x, p, o, s in ps:
@@ -106,6 +106,9 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
         for d, n, c in js:
             r = out.setdefault(d, {"driver": who.get(d, ""), "vehicle": None, "jobs": 0, "earned": 0, "tips": None, "cash": 0}); r["jobs"] += 1; r["cash"] += c or 0; r["earned"] = None if n is None or r["earned"] is None else r["earned"] + n
         return list(out.values())
+    if name == "to_drivers":
+        from .shop_pay import driver_rows
+        js = driver_rows(db, None, a, b); who = _handle(db, {j["driver"] for j in js}); return [{**j, "driver": who.get(j["driver"], "")} for j in js]
     if name == "printing":
         q = select(S.ShopPrint, ST).join(ST, ST.id == S.ShopPrint.store_id).where(S.ShopPrint.state == "collected", S.ShopPrint.state_at >= a, S.ShopPrint.state_at < b)
         if near is not None: q = q.where(near)

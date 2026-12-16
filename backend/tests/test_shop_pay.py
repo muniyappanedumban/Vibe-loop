@@ -114,15 +114,43 @@ def test_a_driver_needs_what_the_admin_set_and_nothing_else(client, admin, shop)
     assert client.put("/admin/shop/desks/plans", headers=admin, json={"reason": R, "values": {"tcsBps": 20_000}}).status_code == 422
     assert client.put("/admin/shop/desks/plans", headers=admin, json={"reason": R, "values": {"graceDays": 3, "tcsBps": None}}).status_code == 200
 
-def test_a_penalty_needs_warnings_an_answer_and_a_person(client, admin, shop):
+def test_a_penalty_is_decided_by_a_person_and_stops_new_orders_only(shop):
     with SessionLocal() as db:
-        a = db.scalar(select(M.User).where(M.User.role == "owner")); c = S.ShopCase(about="driver", about_id="d", person_id=shop["owner"], reason="Late", proof=["x"], penalty=1000, steps=[{"what": "warning", "at": 1}]); db.add(c); db.flush()
-        with pytest.raises(Exception, match="Two warnings"): SP.penalise(db, c, 2000, a, "Late three times")
-        c.steps = [*c.steps, {"what": "warning", "at": 2}, {"what": "told", "at": M.now_ms()}]
-        with pytest.raises(Exception, match="7 days"): SP.penalise(db, c, 2000, a, "Late")
-        c.answer = "Sorry"
-        with pytest.raises(Exception, match="not set"): SP.penalise(db, c, None, a, "Late")
-        assert SP.penalise(db, c, 2000, a, "Late") and not SP.penalise(db, c, 2000, a, "Late") and MO.left(SP.wallet(db, shop["owner"], "driver")) == -1000; books(db); db.rollback()
+        s = db.get(S.ShopStore, shop["id"]); uid = shop["owner"]; c = {"id": N("scs"), "warnings": [1, 2], "proof": ["x"], "toldAt": M.now_ms(), "answer": "", "decidedBy": "staff", "decidedAt": M.now_ms(), "amount": 1000, "most": 2000, "why": "Late"}
+        with pytest.raises(Exception, match="7 days"): SP.penalise(db, uid, "store", c)
+        with pytest.raises(Exception, match="not set"): SP.penalise(db, uid, "store", {**c, "answer": "Sorry", "most": None})
+        c["answer"] = "Sorry"; had = MO.left(SP.wallet(db, uid, "store")); assert SP.penalise(db, uid, "driver", c) and not SP.penalise(db, uid, "driver", c) and MO.left(SP.wallet(db, uid, "driver")) == -1000 and "owed" in SP.may_work(db, uid) and had >= 0
+        assert SP.give_back(db, uid, "driver", f"penalty:{c['id']}", 1000, "right", "The objection was right", "staff") and SP.may_work(db, uid) is None and SP.may_sell(db, s) is None; books(db); db.rollback()
+
+def test_money_comes_after_the_days_and_a_complaint_holds_one_order(shop, on):
+    with SessionLocal() as db:
+        kv_put(db, "shop", "money", {"settleDays": 2, "settleFor": "kind:grocery=1"}); s = db.get(S.ShopStore, shop["id"]); assert SP.settle_days(db, SP.settings(db), s) == 1 and SP.read_days("store:a=0, kind:food=4") == {"store:a": 0, "kind:food": 4}
+        with pytest.raises(Exception, match="write it like"): SP.read_days("food=1")
+        a, b = order(db, shop), order(db, shop); rs = []
+        for o, p in (a, b): step(db, o, p, "packed", "delivered"); r = db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p.id)); r.at -= 2 * SP.DAY; rs.append(r)
+        pr = S.ShopProblem(part_id=b[1].id, buyer_id=b[0].buyer_id, what="spoilt", want="money"); db.add(pr); db.flush(); SP.sweep(db); assert [r.state for r in rs] == ["waiting", "waiting"]      # its day hasn't come
+        for r in rs: r.sums = {**r.sums, "comes": 1}
+        db.flush(); SP.sweep(db); assert [r.state for r in rs] == ["ready", "waiting"]; pr.state = "agreed"; SP.on_problem(db, *b, pr); SP.on_problem(db, *b, pr); db.flush(); SP.sweep(db); assert rs[1].state == "ready" and rs[1].amount == 0 and SP.send(db, shop["id"], N("UTR"), "anu") == 19000
+        for r in rs: db.delete(r)
+        db.commit()
+
+def test_banner_prices_plans_and_money_back(client, riya, admin, shop):
+    from types import SimpleNamespace as NS
+    from app import shop_banner_money as BM
+    def add(**v): r = client.post("/admin/shop/desks/banner-prices/new", headers=admin, json={"action": "add", "reason": R, "values": v}); assert r.status_code == 200, r.text; return r.json()["id"]
+    t = M.now_ms() + SP.DAY
+    with SessionLocal() as db:
+        s = db.get(S.ShopStore, shop["id"]); q = lambda d=3, unit="day", **k: BM.quote(db, s, slot=k.pop("slot", "home"), from_at=t, until_at=t + d * SP.DAY, unit=unit, area="TN:dharmapuri", **k)  # noqa: E731
+        assert q()["price"] is None and q()["why"] == "No price yet"
+        add(unit="day", amount=10000, gstBps=1800, gstOnTop=True); add(unit="day", amount=20000, media="video"); add(unit="views", amount=5000); add(unit="day", amount=7000, for_area="TN"); pk = add(unit="pack", amount=50000, name="Basic", days=10)
+        db.rollback(); assert q()["total"] == 21000 and q(video=True)["total"] in (21000, 60000) and q(unit="views", count=3000)["total"] == 15000 and q(unit="week")["total"] is None and q(unit="pack", package=pk)["total"] == 50000 and q(unit="dates", d=2)["total"] == 14000
+        with pytest.raises(Exception, match="for 10 days"): q(d=11, unit="pack", package=pk)
+        pl = S.ShopPlan(side="store", name="Gold", days=60, price=0, active=True, what={"level": "Gold", "bannerDays": 5}); db.add(pl); db.flush(); db.add(S.ShopPlanUse(owner_id=s.owner_id, store_id=s.id, plan_id=pl.id, state="live", from_at=M.now_ms(), until_at=M.now_ms() + 60 * SP.DAY, key=N("k"))); db.flush()
+        assert q()["inPlan"] and q()["total"] == 0 and not q(d=6)["inPlan"] and not q(video=True)["inPlan"]
+        b = NS(id="b1", store_id=s.id, from_at=t, until_at=t + 3 * SP.DAY, quote=q(), in_plan=False, price=None, pay_state="none", pay_order_id=None); BM.use(db, b); BM.use(db, b); assert b.in_plan and not q()["inPlan"] and q(d=2)["inPlan"]; BM.back(db, b, "Full"); BM.back(db, b, "Full"); assert q()["inPlan"]
+        x = M.Order(user_id=s.owner_id, kind="shop_banner", ref_id="b2", amount=21000, provider="sandbox", status="paid", paid_at=1); db.add(x); db.flush(); b = NS(id="b2", store_id=s.id, from_at=t, until_at=t + 3 * SP.DAY, quote={"total": 21000}, in_plan=False, price=21000, pay_state="paid", pay_order_id=x.id)
+        assert not BM.may_cancel(db, b) and BM.stopped(db, b, "Stopped") == 0; BM.back(db, b, "Refused by staff"); BM.back(db, b, "Again"); from app.routes_recon import LIVE, refunded_sum; assert refunded_sum(db, x.id, LIVE) == 21000 and b.pay_state == "back_all"; db.rollback()
+    assert client.get(f"/shop/stores/{shop['id']}/level", headers=riya).json()["packages"][0]["name"] == "Basic"
 
 def test_offers_wait_for_a_yes_and_codes_are_taken_once(client, riya, admin, shop, monkeypatch):
     c = "T" + N("x")[-8:].replace("_", "0"); url = f"/shop/stores/{shop['id']}/offers"; b = {"name": "Ten off", "code": c, "rule": {"amount": 1000, "scope": {"pin": ["636701"]}}}; x = client.post(url, headers=riya, json=b); assert x.status_code == 200 and x.json()["state"] == "waiting", x.text
@@ -144,5 +172,5 @@ def test_cash_book_bills_and_reports_as_files(client, riya, admin, shop):
     t = client.get(f"{url}/reports/store_sales", headers=riya, params={"day": day}).json(); assert t["total"][3:] == ["200.00", "100.00", "100.00"], t
     from app.shop_papers import REPORTS
     for n in REPORTS: r = client.get(f"/admin/shop/reports/{n}", headers=admin, params={"day": day}); assert r.status_code == (404 if n == "cash_book" else 200), (n, r.text[:300])
-    for d in ("fees", "driver-fees", "plans", "wallets", "to-stores", "collected", "reports", "offers"): r = client.get(f"/admin/shop/desks/{d}", headers=admin); assert r.status_code == 200, (d, r.text[:300])
+    for d in ("fees", "driver-fees", "plans", "wallets", "to-stores", "to-drivers", "banner-prices", "collected", "reports", "offers"): r = client.get(f"/admin/shop/desks/{d}", headers=admin); assert r.status_code == 200, (d, r.text[:300])
     assert num in client.get("/admin/shop/desks/collected", headers=admin).text and client.get(f"/admin/shop/desks/to-stores/{shop['id']}", headers=admin).json()["table"]["rows"]
