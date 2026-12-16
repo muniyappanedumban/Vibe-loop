@@ -451,6 +451,11 @@ Object.assign(ADDON_SCREENS, { MediaKit, LoopRules, ContactNote, SpokenSearch })
 ADDON_ENTRIES.push({ route: 'SpecialAccounts', title: 'Special accounts', sub: 'For brands, creators and ambassadors', icon: 'star', module: 'glow' });
 ADDON_ENTRIES.push({ route: 'MediaKit', title: 'Media kit', sub: 'Your own numbers to share with brands', icon: 'chart', module: 'glow' },
   { route: 'SpokenSearch', title: 'Search what was said', sub: 'Words spoken in videos', icon: 'mic', module: 'glow' });
+// RAJI platform rows M5, M10, M14 (creator_deals.py, creator_peers.py, creator_team.py), all OFF
+import { RateCard, BrandDeals, SimilarCreators, AgencyDesk } from '../BrandDeals';
+Object.assign(ADDON_SCREENS, { RateCard, BrandDeals, SimilarCreators, AgencyDesk });
+ADDON_ENTRIES.push({ route: 'RateCard', title: 'Rate card', sub: 'Your prices for brands', icon: 'wallet', module: 'glow' }, { route: 'BrandDeals', title: 'Quotations', sub: 'Offers to brands, in plain words', icon: 'send', module: 'glow' },
+  { route: 'SimilarCreators', title: 'Creators like you', sub: 'Your numbers next to a group', icon: 'chart', module: 'glow' }, { route: 'AgencyDesk', title: 'Creators I look after', sub: 'For agencies', icon: 'users', module: 'glow' });
 import { GlowBusiness } from '../GlowBusiness';
 Object.assign(ADDON_SCREENS, { GlowBusiness });
 import { BusinessTeam } from '../BusinessTeam';
