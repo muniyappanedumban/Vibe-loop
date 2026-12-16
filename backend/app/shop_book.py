@@ -119,9 +119,10 @@ def _take(db: Session, s: S.ShopStore, minutes: int, at: int, but: str | None = 
 
 # ---------- a booking ----------
 def view(db: Session, r: S.ShopBooking, u: M.User, store: bool) -> dict:
+    from .leaving import gone_for
     s = db.get(S.ShopStore, r.store_id); c = db.get(M.User, r.user_id) if store and r.user_id else None; now = M.now_ms(); d = r.data or {}; who = "store" if store else "customer"; late = now >= r.from_at
     moves = [k for k, w in MOVES.get(r.state, {}).items() if who in w and not (k == "cancelled" and late and r.state == "yes") and not (k == "missed" and not late) and not (k == "yes" and late)]
-    return {"id": r.id, "side": "store" if store else "mine", "store": {"id": s.id, "name": s.name, "address": s.address}, "with": (c.name or c.handle) if c else None, "what": r.what, "service": d.get("service"), "minutes": d.get("minutes"), "price": d.get("price"), "at": r.from_at, "until": r.until_at, "people": r.people,
+    return {"id": r.id, "side": "store" if store else "mine", "store": {"id": s.id, "name": s.name, "address": s.address}, "with": (c.name or c.handle) if c and not gone_for(u, c) else None, "what": r.what, "service": d.get("service"), "minutes": d.get("minutes"), "price": d.get("price"), "at": r.from_at, "until": r.until_at, "people": r.people,
             "state": r.state, "why": r.why, "note": r.note, "madeAt": r.at, "remind": d.get("remind") is True, "code": decrypt(r.code) if not store and r.state == "yes" and r.code else None, "moves": moves, "changeUntil": _until(s, r), "canChange": not store and r.state in LIVE and now < _until(s, r) and s.state == "open"}
 
 def _until(s: S.ShopStore, r: S.ShopBooking) -> int: return r.from_at - offer(s)["changeHours"] * B.HOUR
