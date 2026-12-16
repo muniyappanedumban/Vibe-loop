@@ -150,6 +150,12 @@ def test_switch_off_and_on_again_leaves_who_waited_open(client, admin, open_, mo
     uid, h = person(client); assert client.get("/me/join", headers=h).json()["state"] == "wait"
     monkeypatch.setitem(F, "payments", False); assert client.get("/me/join", headers=h).json()["why"] == "off"
 
+def test_nobody_waits_when_nobody_can_pay(client, open_, monkeypatch):
+    from app import sandbox
+    uid, h = person(client); assert client.get("/me/join", headers=h).json()["state"] == "wait"
+    monkeypatch.setattr(sandbox, "SANDBOX_MONEY", False); j = client.get("/me/join", headers=h).json(); assert (j["state"], j["why"]) == ("open", "off")      # no gateway answers
+    uid, h = person(client); assert client.get("/me/join", headers=h).json()["why"] == "old"      # and no new account is asked
+
 def test_each_account_follows_its_own_kind(client, open_, monkeypatch):
     uid, h = person(client); monkeypatch.setitem(F, "joinSecond", True); monkeypatch.setitem(F, "joinFee", False)
     assert client.get("/me/join", headers=h).json()["why"] == "off"
