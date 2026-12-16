@@ -29,7 +29,7 @@ for _k, _needs in (("rajiCatchUp", ["rji", "hushCatchUp"]), ("rajiMarketing", ["
 router = APIRouter(tags=["raji"])
 NS, KEY = "rji", "rajiExtra"
 STAFF = perm("config"); DAY = 86_400_000; IST = dt.timezone(dt.timedelta(minutes=330))
-DEFAULTS = {"catchPerDay": 5, "catchMin": 30, "talkMinutes": 10, "ideasPerDay": 3, "notAllowed": ["guaranteed", "100%", "number one", "no. 1", "cure", "lifetime", "risk free"]}
+DEFAULTS = {"catchPerDay": 5, "catchMin": 30, "talkMinutes": 10, "ideasPerDay": 3, "notAllowed": ["guaranteed", "100%", "number one", "no. 1", "cure", "lifetime", "risk free"]}      # words a marketing idea may NOT use: the opposite of a promise (NO_PROMISE)
 
 def config(db: Session) -> dict:
     r = db.get(M.KV, (NS, KEY)); return {**DEFAULTS, **{k: v for k, v in dict((r.value if r else None) or {}).items() if k in DEFAULTS}}
