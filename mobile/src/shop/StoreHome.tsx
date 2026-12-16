@@ -3,14 +3,14 @@ import React, { useEffect, useState } from 'react';
 import { Image, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
 import { online } from '../lib/api';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import { inr } from '../lib/locale';
 import { addressLink } from '../lib/raji';
 import { C, R, S, T } from '../theme/tokens';
 import { showUrl } from '../lib/showUrl';
 import { keep } from './storeApi';
 import { SERVICE, STATE, WAY } from './StoreOpen';
-import { Frame, Num, Pic, Wait, failed, photosUp, doorTo, useDoors, useLoad, useStore, wrap } from './storeKit';
+import { hasPage, goTo, Frame, Num, Pic, Wait, failed, photosUp, doorTo, useDoors, useLoad, useStore, wrap } from './storeKit';
 import { PART_WORD, STEP_OF, leftMin, newKey, steps, working } from './storeRules';
 import type { PartState, StoreOrder } from './storeTypes';
 
@@ -21,7 +21,7 @@ const PW = (s: PartState) => $t(K + 'ps_' + s, PART_WORD[s]);
 const what = (o: StoreOrder) => o.lines.map(l => `${l.qty} × ${l.name}${l.variant ? `, ${l.variant}` : ''}`).join(', ');
 
 export function ShopStoreHome({ navigation, route }: any) {
-  const id = String(route?.params?.id ?? ''); const { store, err, load, set } = useStore(id); const t = useLoad(id ? () => keep.today(id) : null, [id]); const { toast, show } = useToast(), [busy, setBusy] = useState(false); const doors = useDoors(store), d = t.v, n = (x?: number) => String(x ?? 0);
+  const id = String(route?.params?.id ?? ''); const { store, err, load, set } = useStore(id); const t = useLoad(id ? () => keep.today(id) : null, [id]); const { toast, show } = useToast(), [busy, setBusy] = useState(false); const guides = useSwitch('shopGuides'); const doors = useDoors(store), d = t.v, n = (x?: number) => String(x ?? 0);
   const flip = async (open: boolean) => { if (!store || busy) return; setBusy(true); try { set(open ? await keep.open(id) : await keep.pause(id)); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   const go = (to: string, p?: object) => () => navigation.navigate(to, { id, ...p }); const on = store ? store.state === 'open' && !(store.pausedUntil && store.pausedUntil > Date.now()) : false;
   return <View style={{ flex: 1 }}><Frame id={id} page="ShopStoreHome" store={store} title={store?.name ?? $t(K + 'my_store', 'My store')} sub={store ? [STATE(store.state, store.open), store.open && store.until ? $t(K + 'until', 'until {t}').replace('{t}', store.until) : ''].filter(Boolean).join(' ') : undefined}>
@@ -37,7 +37,7 @@ export function ShopStoreHome({ navigation, route }: any) {
           {d.problems ? <Row icon="flag" title={$t(K + 'n_problems', 'Problems reported: {n}').replace('{n}', n(d.problems))} onPress={go('ShopStoreOrders', { state: 'problem' })} /> : null}{d.cameBack ? <Row icon="undo" title={$t(K + 'n_back', 'Came back: {n}').replace('{n}', n(d.cameBack))} onPress={go('ShopStoreOrders', { state: 'came_back' })} /> : null}
           {d.low?.map(l => <Row key={l.productId + l.variantId} icon="layers" title={l.name} sub={l.left > 0 ? $t(K + 'left', '{n} left').replace('{n}', n(l.left)) : $t(K + 'none_left', 'None left')} onPress={go('ShopStoreStock', { low: true })} />)}</Card> : null}</> : null}
       <Section title={$t(K + 'run', 'Run my store')}><Card>{doors.map(x => <Row key={x.to} icon={x.icon} title={x.name} sub={x.to === 'ShopStoreProducts' && d?.products ? $t(K + 'n_live', '{n} live').replace('{n}', n(d.products.live)) : undefined} onPress={() => navigation.navigate(x.to, doorTo(x.to, id))} />)}
-        {store.state === 'open' ? <Row icon="eye" title={$t(K + 'as_people', 'See it as people do')} onPress={go('ShopStorePage')} /> : null}<Row icon="bulb" title={$t(K + 'help', 'Help')} onPress={() => navigation.navigate('ShopHelp', { from: 'store', id })} /></Card></Section></> : null}
+        {store.state === 'open' ? <Row icon="eye" title={$t(K + 'as_people', 'See it as people do')} onPress={go('ShopStorePage')} /> : null}{guides ? <Row icon="play" title={$t(K + 'guides', 'Guides')} onPress={() => navigation.navigate('ShopGuides', { side: 'store', store: id })} /> : null}<Row icon="bulb" title={$t(K + 'help', 'Help')} onPress={() => navigation.navigate('ShopHelp', { from: 'store', id })} /></Card></Section></> : null}
   </Frame>{toast}</View>;
 }
 
@@ -74,6 +74,7 @@ export function ShopStoreOrder({ navigation, route }: any) {
         <Row icon="wallet" title={inr(o.total)} sub={o.collectCash ? $t(K + 'take_cash', 'Take {sum} in cash').replace('{sum}', inr(o.collectCash)) : o.payState === 'paid' ? $t(K + 'paid', 'Paid') : WAY(o.way)[0]} /></Card>
       <Card style={{ marginTop: S.md }}><Row icon="user" title={a?.name || o.buyer?.name || $t(K + 'somebody', 'A buyer')} sub={SERVICE(o.service)[0]} onPress={o.buyer ? () => navigation.navigate('CreatorProfile', { id: o.buyer!.id }) : undefined} />
         {a ? <><Row icon="pin" title={a.text} sub={a.pin} onPress={() => Linking.openURL(addressLink(Platform.OS, a.lat != null ? `${a.lat},${a.lng}` : `${a.text} ${a.pin}`)).catch(() => {})} />{a.phone ? <Row icon="comment" title={a.phone} sub={o.callOnArrival ? $t(K + 'call_me', 'Wants a call when you arrive') : $t(K + 'phone', 'Phone')} onPress={() => Linking.openURL(`tel:${a.phone}`)} /> : null}<Text style={T.small}>{$t(K + 'addr_until', 'You see this only until the order is finished.')}</Text></> : null}</Card>
+      {o.service === 'courier' && ['accepted', 'packed', 'picked_up', 'delivered'].includes(o.state) && hasPage(navigation, 'ShopSend') ? <Card style={{ marginTop: S.md }}><Row icon="send" title={$t(K + 'send_slip', 'Courier or post')} sub={o.state === 'picked_up' || o.state === 'delivered' ? $t(K + 'send_see', 'The slip and where it is') : $t(K + 'send_add', 'Add the slip when you have sent it')} onPress={() => goTo(navigation, 'ShopSend', { id: o.id })} /></Card> : null}
       {o.problems?.map(p => <Card key={p.id} style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'problem_' + p.what, p.what.charAt(0).toUpperCase() + p.what.slice(1))}</Text><Text style={T.body}>{p.text}</Text>{p.media.length ? <View style={[wrap, { marginTop: S.sm }]}>{p.media.map((m, i) => <Pic key={i} uri={m} size={84} label={$t(K + 'their_photo', "The buyer's photo")} />)}</View> : null}
         <Text style={[T.small, { marginTop: S.sm }]}>{p.want === 'new' ? $t(K + 'want_new', 'Wants a new one') : $t(K + 'want_money', 'Wants the money back')}</Text>
         {p.state === 'open' || p.state === 'staff' ? <><Field label={$t(K + 'your_answer', 'Your answer')} value={words[p.id] ?? ''} onChangeText={x => setWords(w => ({ ...w, [p.id]: x }))} maxLength={1000} multiline /><View style={[wrap, { marginTop: S.sm }]}><Btn small title={p.want === 'new' ? $t(K + 'send_new', 'Send a new one') : $t(K + 'give_back', 'Give the money back')} disabled={busy} onPress={() => answer(p.id, true)} />{p.state === 'open' ? <Btn small kind="ghost" title={$t(K + 'no_because', 'No, because…')} disabled={busy || (words[p.id]?.trim().length ?? 0) < 5} onPress={() => answer(p.id, false)} /> : null}</View>

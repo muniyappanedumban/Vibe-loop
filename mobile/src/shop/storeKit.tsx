@@ -13,6 +13,7 @@ import { usePulled } from '../lib/usePulled';
 import { C, R, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
 import { sees } from './storeRules';
+import { guidesAsked } from './guideRules';
 import type { MyStore } from './storeTypes';
 
 export const K = 'app.shop.store.';
@@ -37,6 +38,7 @@ export const DOORS = (): Door[] => [
   { to: 'ShopStoreOrders', icon: 'archive', name: $t(K + 'orders', 'Orders'), page: 'orders' }, { to: 'ShopStoreProducts', icon: 'shop', name: $t(K + 'products', 'Products'), page: 'products' }, { to: 'ShopStoreStock', icon: 'layers', name: $t(K + 'stock', 'Stock'), page: 'stock' },
   { to: 'ShopStoreKitchen', icon: 'flame', name: $t(K + 'kitchen', 'Kitchen'), page: 'kitchen', sw: 'shopKitchen' }, { to: 'ShopPrints', icon: 'archive', name: $t(K + 'print_jobs', 'Printing'), page: 'visits', sw: 'shopPrint' }, { to: 'ShopBookings', icon: 'calendar', name: $t(K + 'visits', 'Bookings'), page: 'visits', sw: 'shopBookings' },
   { to: 'ShopStoreOffers', icon: 'gift', name: $t(K + 'offers', 'Offers'), page: 'offers', sw: 'shopOffers' }, { to: 'ShopStoreMoney', icon: 'wallet', name: $t(K + 'money', 'Money'), page: 'money' },
+  { to: 'ShopStoreAlerts', icon: 'bell', name: $t(K + 'alerts', 'Order alerts'), page: 'orders', sw: 'shopRing' }, { to: 'ShopPlans', icon: 'star', name: $t(K + 'plan', 'Plan and level'), page: 'people' },
   { to: 'ShopStorePapers', icon: 'shield', name: $t(K + 'papers', 'Papers'), page: 'people' }, { to: 'ShopStorePeople', icon: 'users', name: $t(K + 'people', 'People'), page: 'people' }, { to: 'ShopStoreLogo', icon: 'palette', name: $t(K + 'logo', 'Name and logo'), page: 'settings', sw: 'shopLogo' }, { to: 'ShopStoreSettings', icon: 'gear', name: $t(K + 'settings', 'Store details'), page: 'settings' },
 ];
 /** Printing and bookings are pages of their own: there `id` is one job, so the store goes as storeId. */
@@ -54,6 +56,8 @@ export function Frame({ id, page, store, title, sub, right, children, footer }: 
       <Text style={[T.h3, { padding: S.md }]} numberOfLines={2}>{store?.name ?? ''}</Text>{line('ShopStoreHome', 'home', $t(K + 'today', 'Today'))}{doors.map(d => line(d.to, d.icon, d.name))}{line('ShopHelp', 'bulb', $t(K + 'help', 'Help'))}</ScrollView>
     <View style={{ flex: 1 }}>{body}</View></View>;
 }
+/** A step that waits for guides to be seen first opens them, and says nothing else. The person comes back to the same page. */
+export function guidesFirst(e: any, nav: any, side: 'store' | 'driver', store?: string): boolean { if (!guidesAsked(e)) return false; goTo(nav, 'ShopGuides', { side, store, must: true }); return true; }
 /** Waiting, no connection, or what went wrong. null = the page can be drawn. */
 export const Wait = ({ v, err, load }: { v: unknown; err: string | null; load: () => void }) => (v && !err ? null : <LoadState loading={!v && !err} err={err} onRetry={load} offline={!online()} />);
 export function Off({ title }: { title: string }) { return <Screen><Header title={title} /><Text style={T.body}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>; }

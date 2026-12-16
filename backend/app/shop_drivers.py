@@ -149,6 +149,8 @@ def send(u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(
     _need(db, u); d = _mine(db, u, True)
     if not d or d.state not in ("draft", "refused"): raise HTTPException(409, "This was sent already")
     if (v := view(db, d, u))["missing"]: raise HTTPException(400, {"code": "missing", "missing": v["missing"], "message": "Something is still missing"})
+    from .shop_guides import must_see
+    must_see(db, u, "driver", "open")
     d.state, d.sent_at, d.reason, d.version = "waiting", M.now_ms(), "", d.version + 1; audit(db, u.handle, "shop.driver.send", u.id); db.commit(); return view(db, d, u)
 
 
@@ -171,6 +173,8 @@ def online(b: OnIn, u: M.User = Depends(write_limit("shop_driver")), db: Session
     if b.on and d.on_since is None:
         if not _places(db, u): raise HTTPException(409, "Places aren't open on LoopVib yet, so no job can come")
         if why := cannot(db, d, cfg(db)): raise HTTPException(409, why)
+        from .shop_guides import must_see
+        must_see(db, u, "driver", "first")      # before the first job
         d.on_since = M.now_ms()
     elif not b.on and d.on_since is not None: _off(db, d)
     db.commit(); return {"online": d.on_since is not None, "onSince": d.on_since}
@@ -242,13 +246,20 @@ def _free(db: Session, j: ShopJob, most: int = 200) -> list[str]:
     busy = dict(db.execute(select(ShopJob.driver_id, func.count()).where(ShopJob.driver_id.in_([d.user_id for d in ds] or [""]), ShopJob.state.in_(LIVE)).group_by(ShopJob.driver_id)).all())
     return [d.user_id for d in ds if busy.get(d.user_id, 0) < c["atOnce"]][:most]
 
+def other_apps(db: Session, u: M.User) -> list[dict]:
+    """Jobs of the owner's other apps (Dendo Food, NXA Ride) for this person, when they joined them by hand: own_apps.py, switch ownApps. Their own servers decide who has a job."""
+    try: from .own_apps import jobs_of
+    except ImportError: return []
+    return jobs_of(db, u, "driver", None)
+OURS = ("accepted", "ready", "picked_up")      # states in which this person brings it
+
 @router.post("/me/driver/jobs")
 def jobs(b: Near, u: M.User = Depends(write_limit("shop_place")), db: Session = Depends(get_db)):
     d = _mine(db, u)
     if not d: raise HTTPException(404, "Not found")
     running = list(db.scalars(select(ShopJob).where(ShopJob.driver_id == u.id, ShopJob.state.in_(LIVE)).order_by(ShopJob.at)))      # a running job is finished also when a switch closes
-    c = cfg(db); here = (b.at.lat, b.at.lng) if b.at and _places(db, u) else None; free = []
-    if on(db, u) and d.on_since is not None and len(running) < c["atOnce"] and not cannot(db, d, c):
+    c = cfg(db); here = (b.at.lat, b.at.lng) if b.at and _places(db, u) else None; free = []; apps = other_apps(db, u); bring = len(running) + sum(x["state"] in OURS for x in apps)
+    if on(db, u) and d.on_since is not None and bring < c["atOnce"] and not cannot(db, d, c):
         cen = here or ((d.lat, d.lng) if d.lat is not None else None); box = d.km / 100
         q = select(ShopJob).where(ShopJob.state == "open", ShopJob.work.in_([w for w in d.works if w in d.allowed] or [""]))
         if d.store_id: q = q.where(ShopJob.store_id == d.store_id)
@@ -258,7 +269,7 @@ def jobs(b: Near, u: M.User = Depends(write_limit("shop_place")), db: Session = 
             near = [m for r in running if (m := metres(r.to_lat, r.to_lng, j.to_lat, j.to_lng)) is not None]
             free.append({**job_view(j, False, cen, d.vehicle), "sameWay": bool(near) and min(near) <= c["sameWayM"]})
         free.sort(key=lambda x: (not x["sameWay"], x["away"] if x["away"] is not None else 10**9)); free = free[:20]
-    return {"online": d.on_since is not None, "running": [job_view(j, True, here, d.vehicle) for j in running], "free": free, "offerSeconds": c["offerSeconds"], "atOnce": c["atOnce"], "waitMinutes": c["waitMinutes"], "rings": c["rings"]}
+    return {"online": d.on_since is not None, "running": [job_view(j, True, here, d.vehicle) for j in running], "free": free, "apps": [x for x in apps if x["state"] in OURS or d.on_since is not None and bring < c["atOnce"]], "offerSeconds": c["offerSeconds"], "atOnce": c["atOnce"], "waitMinutes": c["waitMinutes"], "rings": c["rings"]}
 
 def _job(db: Session, jid: str, u: M.User) -> ShopJob:
     j = db.scalar(select(ShopJob).where(ShopJob.id == jid, ShopJob.driver_id == u.id).with_for_update().execution_options(populate_existing=True))
@@ -274,7 +285,7 @@ def take(jid: str, u: M.User = Depends(write_limit("shop_driver")), db: Session 
     if j and j.driver_id == u.id and j.state in LIVE: return job_view(j, True, None, d.vehicle)      # the same tap again
     if not j or j.state != "open" or u.id in (j.buyer_id, j.sender_id) or (d.store_id != j.store_id if d.store_id or j.own_only else False) or j.work not in d.allowed or (j.vehicle and j.vehicle != d.vehicle):
         raise HTTPException(409, "Somebody else has this one")
-    if db.scalar(select(func.count()).select_from(ShopJob).where(ShopJob.driver_id == u.id, ShopJob.state.in_(LIVE))) >= c["atOnce"]: raise HTTPException(409, f"You can bring {c['atOnce']} at once")
+    if db.scalar(select(func.count()).select_from(ShopJob).where(ShopJob.driver_id == u.id, ShopJob.state.in_(LIVE))) + sum(x["state"] in OURS for x in other_apps(db, u)) >= c["atOnce"]: raise HTTPException(409, f"You can bring {c['atOnce']} at once")
     j.driver_id = u.id; _step(db, j, "taken", "driver"); _tell(db, j.buyer_id, f"{u.name.split(' ')[0]} will bring your order", j.from_name, j.order_ref); db.commit(); return job_view(j, True, None, d.vehicle)
 
 @router.post("/shop-jobs/{jid}/release")

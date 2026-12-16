@@ -8,7 +8,11 @@ export type JobState = 'open' | 'taken' | 'picked' | 'at_door' | 'delivered' | '
 export type Home = { rings?: number; rangAt?: number; waitUntil?: number; neighbour?: 'asked' | 'yes' | 'no' };
 export type Job = { id: string; work: string; state: JobState; from: string; area: string; trip: number | null; minutes: number | null; away: number | null; packets: number; cashPaise: number; payPaise: number | null; dueAt: number | null; sameWay?: boolean;
   fromAddress?: string; fromAt?: At | null; to?: { name?: string; address?: string; wishes?: Partial<Wishes> } | null; toAt?: At | null; home?: Home | null; steps?: { to: string; at: number }[] };
-export type Jobs = { online: boolean; running: Job[]; free: Job[]; offerSeconds: number; atOnce: number; waitMinutes: number; rings: number };
+/** A job of another app of ours (own_apps.py): its own server says who has it. next: the steps that are possible now. */
+export type AppJob = { id: string; source: string; sourceName: string; kind: 'order' | 'parcel' | 'ride'; number?: string | null; state: string; total?: number | null; answerBy?: number | null; title: string; from?: string | null; to?: string | null; minutes?: number | null; url?: string | null; next: string[] };
+export const APP_STEP: Record<string, string> = { accept: 'Take it', refuse: 'Not now', ready: 'I am ready', picked_up: 'I have it', done: 'Done' };
+export const APP_KIND: Record<string, string> = { order: 'Order', parcel: 'Parcel', ride: 'Ride' };
+export type Jobs = { online: boolean; running: Job[]; free: Job[]; apps?: AppJob[]; offerSeconds: number; atOnce: number; waitMinutes: number; rings: number };
 export type Day = { day: string; trips: Record<string, number>; cashPaise: number; payPaise: number | null; back: number; minutes: number; weekMinutes: number; costs: { what: string; paise: number; at: number }[]; jobs: { id: string; work: string; from: string; area: string; state: JobState; at: number; cashPaise: number }[] };
 export type Track = { ref: string; state: JobState; from: string; steps: { to: string; at: number; why?: string | null }[]; driver: { name: string; vehicle: string | null } | null; dueAt: number | null; late: boolean; metres: number | null; minutes: number | null; live: (At & { at: number }) | null;
   map: { url: string; credit?: string } | null; home: At | null; code: string | null; cashPaise: number; wishes: Partial<Wishes> | null; neighbour: string | null };

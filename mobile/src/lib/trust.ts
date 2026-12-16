@@ -55,7 +55,7 @@ export function docBody(d: Draft) {
   if (!DOCS[d.kind].num && d.kind !== 'aadhaar') return { kind: d.kind, fields, files: d.files, ...ends };
   return d.kind === 'aadhaar' ? { kind: d.kind, last4: d.last4, fields, files: d.files, ...ends } : { kind: d.kind, number: clean(d.number), fields, files: d.files, ...ends };
 }
-const DOC_WORDS: Record<string, string> = { added: 'Saved. Not used for anything yet', in_review: 'Being checked', accepted: 'Accepted', refused: 'Not accepted', reupload: 'Please upload it again', expired: 'Out of date', withdrawn: 'Withdrawn' };
+const DOC_WORDS: Record<string, string> = { added: 'Saved. Not used for anything yet', in_review: 'Being checked', accepted: 'Accepted', old: 'Counts until the new one is checked', refused: 'Not accepted', reupload: 'Please upload it again', expired: 'Out of date', withdrawn: 'Withdrawn' };
 const CHECK_WORDS: Record<string, string> = { in_review: 'Being checked by a person on our team', approved: 'Approved', refused: 'Not approved', unable: 'We couldn’t check it', withdrawn: 'You withdrew it' };
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
 export const docLine = (d: Doc) => [DOC_WORDS[d.status] ?? d.status, d.status === 'reupload' && d.reuploadDue ? `by ${day(d.reuploadDue)}` : '', d.reason ?? ''].filter(Boolean).join(' · ');

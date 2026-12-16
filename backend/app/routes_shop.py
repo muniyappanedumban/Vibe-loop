@@ -163,7 +163,8 @@ def checkout(b: CheckIn, u: M.User = Depends(WRITE), db: Session = Depends(get_d
     import secrets
     from . import shop_stock as K
     from .routes_trust import assert_not_restricted
-    B.need(db, u); assert_not_restricted(u); C.cart_of(db, u, True); js, q, parts, _ = C.view(db, u)
+    from .shop_cases import must_buy
+    B.need(db, u); assert_not_restricted(u); must_buy(db, u); C.cart_of(db, u, True); js, q, parts, _ = C.view(db, u)
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise OR._reply("sold_out", "Something in your cart changed. Please look again", js)
     if not any(w["id"] == b.payWay and w["open"] for w in OR.pay_ways(db, u, [p["store"] for p in parts.values()])): raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
@@ -319,7 +320,7 @@ def _tell(db: Session, u: M.User, s: S.ShopStore | None, pid: str = "", variant:
     from .kvutil import insert_once
     if not s or s.state not in ("open", "paused") or B.seller_gone(db, u, s): raise HTTPException(404, "Not found")
     if db.scalar(select(func.count()).select_from(S.ShopTell).where(S.ShopTell.user_id == u.id)) >= 100: raise HTTPException(409, "You asked for 100 things already")
-    now = M.now_ms(); insert_once(db, S.ShopTell, id=M.nid("stl"), user_id=u.id, store_id=s.id, product_id=pid, variant_id=variant, until=now + B.rule(db, "tellDays", s) * B.DAY, at=now); db.commit(); return {"ok": True}
+    now = M.now_ms(); insert_once(db, S.ShopTell, id=M.nid("stl"), user_id=u.id, store_id=s.id, product_id=pid, variant_id=variant, until=now + B.rule(db, "backInStockDays", s) * B.DAY, at=now); db.commit(); return {"ok": True}
 @router.put("/shop/products/{pid}/tell")
 def tell_product(pid: str, variant: str = Query("", max_length=40), u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """"Tell me when it is back": one notification, then it is over."""

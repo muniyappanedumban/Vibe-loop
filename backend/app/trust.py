@@ -206,15 +206,17 @@ def _bidx(kind: str, number: str) -> str | None:
 
 def doc_json(d: TrustDoc) -> dict:
     return {"id": d.id, "kind": d.kind, "last4": d.last4, "status": d.status, "reason": d.reason or None, "reuploadDue": d.reupload_due,
-            "validUntil": d.valid_until, "files": len(d.files_enc or []), "at": d.at}
+            "validUntil": d.valid_until, "files": len(d.files_enc or []), "at": d.at, "tries": d.tries, "second": bool(d.second_why)}
 
 class DocIn(BaseModel):
-    kind: Literal[DOC_KINDS]  # type: ignore[valid-type]
+    kind: str = Field(pattern=r"^[a-z][a-z0-9_-]{1,23}$")      # DOC_KINDS, or a paper the admin made (shop_paper_rules.known)
+    payFee: bool = False      # "yes, take the amount for checking again from my shop wallet"
     number: str | None = Field(default=None, max_length=40)
     last4: str | None = Field(default=None, pattern=r"^\d{4}$")
     fields: dict[str, str] = Field(default_factory=dict)
     files: list[str] = Field(default_factory=list, max_length=4)      # more than two: the four sides of a vehicle only
     validUntil: int | None = Field(default=None, ge=0)
+    replaces: str | None = Field(default=None, max_length=40)      # my older paper of this kind: it goes only when the new one is taken
 
 FIELDS = {"pan": {"name"}, "gstin": {"legalName"}, "udyam": {"legalName"}, "bank": {"name", "ifsc"}, "passport": {"name", "dob"}, "driving_licence": {"name", "dob"},
           "voter_id": {"name"}, "aadhaar": {"name", "yob"}, "business_reg": {"legalName"}, "professional_licence": {"name", "council"},
@@ -241,9 +243,17 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
     if len(b.files) > 2 and b.kind != "vehicle_photos": raise HTTPException(422, "Two files at most")
     if b.kind == "vehicle_photos" and len(set(b.files)) != 4: raise HTTPException(400, "Add four photos: front, back, left and right")
     if b.kind == "vehicle_insurance" and (b.validUntil or 0) <= M.now_ms(): raise HTTPException(400, "Add the day the insurance ends; it must still run")
+    own = b.kind.startswith("own-")
+    if b.kind not in DOC_KINDS:
+        from .shop_paper_rules import known
+        if not own or not known(db, b.kind): raise HTTPException(422, "Unknown kind of paper")
     db.get(M.User, u.id, with_for_update=True, populate_existing=True)   # one live document per kind (SQLite has no partial unique)
-    if db.scalar(select(TrustDoc.id).where(TrustDoc.user_id == u.id, TrustDoc.kind == b.kind, TrustDoc.status.not_in(("withdrawn", "refused"))).limit(1)):
+    last = db.scalar(select(TrustDoc).where(TrustDoc.user_id == u.id, TrustDoc.kind == b.kind, TrustDoc.status.not_in(("withdrawn", "refused", "old"))).with_for_update())
+    renew = last is not None and last.status == "accepted" and (own or b.kind in RENEWED)
+    if last is not None and not renew and last.id != b.replaces and last.status not in ("reupload", "expired"):
         raise HTTPException(409, "You already have this document; withdraw it first to add a new one")
+    gone = db.scalar(select(TrustDoc).where(TrustDoc.user_id == u.id, TrustDoc.kind == b.kind, TrustDoc.status == "refused").order_by(TrustDoc.at.desc()).limit(1)) if last is None else None
+    tries = last.tries if last is not None and last.status == "reupload" else gone.tries if gone else 0
     if b.kind == "aadhaar":
         if b.number: raise HTTPException(422, "For Aadhaar only the last 4 digits are kept: send last4, never the number")
         if not b.last4: raise HTTPException(400, "The last 4 digits of the Aadhaar number")
@@ -253,10 +263,11 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
         number, last4 = None, None
     else:
         number = re.sub(r"\s", "", (b.number or "")).upper()
-        if not re.fullmatch(NUMBER[b.kind], number): raise HTTPException(400, "That number doesn't look right")
+        if own and not number and not b.files: raise HTTPException(400, "Add a photo or the number")
+        if number and not re.fullmatch(NUMBER.get(b.kind, r"[A-Z0-9/.-]{3,40}"), number) or not number and not own: raise HTTPException(400, "That number doesn't look right")
         if b.kind != "bank" and re.fullmatch(r"\d{12}", number): raise HTTPException(422, "A 12-digit number looks like Aadhaar: it is never kept")   # many bank account numbers do have 12 digits (vibeloop4)
-        last4 = number[-4:]
-    bad = set(b.fields) - FIELDS[b.kind]
+        last4 = number[-4:] or None
+    bad = set(b.fields) - FIELDS.get(b.kind, {"legalName"})
     if bad: raise HTTPException(400, f"Not asked for: {', '.join(sorted(bad))}")
     if any(re.search(r"\d{12}", v or "") for v in b.fields.values()): raise HTTPException(422, "No 12-digit numbers in these fields")
     files = []
@@ -268,23 +279,54 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
     now = M.now_ms()
     d = TrustDoc(user_id=u.id, kind=b.kind, number_enc=C.encrypt(number) if number else None, number_bidx=_bidx(b.kind, number) if number else None,
                  last4=last4, fields_enc=C.encrypt(json.dumps({k: v.strip()[:120] for k, v in b.fields.items()})) if b.fields else None,
-                 files_enc=files, files_purge_at=_purge_at(db, now) if files else None, valid_until=b.validUntil, at=now)
-    db.add(d); db.flush(); audit(db, u.handle, "trust.doc.add", f"{d.id} {d.kind}")
+                 files_enc=files, files_purge_at=_purge_at(db, now) if files else None, valid_until=b.validUntil, tries=tries, at=now)
+    if last is not None:
+        if renew and not (last.valid_until and last.valid_until <= now): last.status, last.version = "old", last.version + 1      # it counts until the new one is right
+        else: _withdraw(db, u, last, False)
+        db.flush()
+    db.add(d); db.flush(); _again_fee(db, u, d, b.payFee); audit(db, u.handle, "trust.doc.add", f"{d.id} {d.kind}")
     from . import trust_auto; trust_auto.decide(db, u, d, number, b.fields)   # owner 12 Dec: genuine proof opens by itself (trustAutoDecide, OFF)
     if d.status != "added": audit(db, "system", f"trust.doc.auto.{d.status}", f"{d.id} {d.reason or ''}"[:200])
     db.commit(); return doc_json(d)
+
+RENEWED = ("fssai", "regulator_licence")      # a store's papers with a last day: the new one is added before the old one ends (shop_needs.paper counts both)
+def _again_fee(db: Session, u: M.User, d: TrustDoc, yes: bool) -> None:
+    """The first tries are free. After them only an amount the admin set is asked, after a clear yes, from the shop wallet."""
+    if d.tries < 1: return
+    from .shop_base import rule
+    fee = rule(db, "paperAgainFee")
+    if not fee or d.tries < rule(db, "paperTries"): return
+    if not yes: raise HTTPException(409, {"code": "fee", "amount": fee, "message": "This paper was sent back several times. Checking it again costs an amount now"})
+    from . import shop_pay as SP
+    from .shop_money import half_up
+    g = SP.our_gst(db); SP.take(db, u.id, "store", "paper_fee", fee, half_up(fee * g, 10_000 + g), f"paper:{d.id}", "Checking a paper again", ref=d.id)
+
+class SecondIn(BaseModel): why: str = Field(min_length=5, max_length=300)
+@router.post("/me/trust/docs/{did}/second")
+def second_look(did: str, b: SecondIn, u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
+    """"I think it is right": another person of the staff looks at the same paper, once."""
+    _on(db, u, "trustVault"); d = db.scalar(select(TrustDoc).where(TrustDoc.id == did, TrustDoc.user_id == u.id).with_for_update())
+    if not d or d.status == "withdrawn": raise HTTPException(404, "Not found")
+    if d.status != "reupload" or d.second_why: raise HTTPException(409, "A second person has looked already" if d.second_why else "Only for a paper that was sent back")
+    d.status, d.second_why, d.files_purge_at, d.version = "added", b.why.strip(), None, d.version + 1
+    audit(db, u.handle, "trust.doc.second", did); db.commit(); return doc_json(d)
 
 @router.delete("/me/trust/docs/{did}")
 def withdraw_doc(did: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u, "trustVault")
     d = db.scalar(select(TrustDoc).where(TrustDoc.id == did, TrustDoc.user_id == u.id).with_for_update())
     if not d or d.status == "withdrawn": raise HTTPException(404, "Not found")
-    now = M.now_ms(); d.status, d.version, d.files_purge_at = "withdrawn", d.version + 1, now   # pictures go at the next sweep
+    _withdraw(db, u, d); db.commit(); return {"ok": True}
+
+def _withdraw(db: Session, u: M.User, d: TrustDoc, back: bool = True) -> None:
+    did = d.id; now = M.now_ms(); d.status, d.version, d.files_purge_at = "withdrawn", d.version + 1, now   # pictures go at the next sweep
     d.number_enc = d.fields_enc = None
+    db.flush()
+    if back: db.execute(TrustDoc.__table__.update().where(TrustDoc.user_id == u.id, TrustDoc.kind == d.kind, TrustDoc.status == "old").values(status="accepted"))      # the one before counts alone again
     for c in db.scalars(select(TrustConsent).where(TrustConsent.doc_id == did, TrustConsent.withdrawn_at.is_(None))): c.withdrawn_at = now
     for k in db.scalars(select(TrustCheck).where(TrustCheck.user_id == u.id, TrustCheck.status == "in_review").with_for_update()):
         if did in (k.docs or []): _close(db, k, "withdrawn", "You withdrew a document it used")
-    audit(db, u.handle, "trust.doc.withdraw", did); db.commit(); return {"ok": True}
+    audit(db, u.handle, "trust.doc.withdraw", did); db.flush()
 
 
 # ---------------------------------------------------------------- needs, checks, consent
@@ -533,6 +575,7 @@ def view_file(did: str, n: int, b: ReasonIn, a: M.User = Depends(STAFF), db: Ses
 
 class DocDecideIn(BaseModel):
     action: Literal["accept", "refuse", "reupload"]; reason: str = Field(default="", max_length=300); due: int | None = Field(default=None, ge=0); seen: int = Field(ge=1)
+    ours: bool = False      # the mistake was ours: doesn't count as a try
     code: Literal["unmasked_aadhaar"] | None = None   # vibeloop1: a full Aadhaar number on the picture → refused and the file deleted NOW
 
 UNMASKED = "Unmasked Aadhaar: the picture showed the full number. Upload the masked e-Aadhaar (only the last 4 digits visible)."
@@ -542,18 +585,32 @@ def _purge_now(d: TrustDoc) -> None:
         _rm(f["blob"])
     d.files_enc, d.files_purge_at = [], None
 
+def _fee_back(db: Session, d: TrustDoc, a: M.User) -> None:
+    """What they paid for checking it again comes back when the mistake was ours."""
+    from . import shop_pay as SP
+    key = f"paper:{d.id}"; x = next((x for x in SP.wallet(db, d.user_id, "store") if x["key"] == key), None)
+    if x: SP.give_back(db, d.user_id, "store", key, abs(x["amount"]), f"back:{key}", "The paper was right", a.id)
+
 @router.post("/admin/trust/docs/{did}/decide")
 def decide_doc(did: str, b: DocDecideIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     d = db.scalar(select(TrustDoc).where(TrustDoc.id == did).with_for_update())
     if not d or d.status == "withdrawn": raise HTTPException(404, "Not found")
     _not_own(a, d.user_id)
     if b.seen != d.version: raise HTTPException(409, "The document changed, reload")
+    if d.status == "old": raise HTTPException(409, "A newer one is being looked at. Decide about that one")
+    if d.second_why and d.status == "added" and d.decided_by == a.id: raise HTTPException(403, "This is a second look: somebody else must decide")
     if b.code == "unmasked_aadhaar":
         if d.kind != "aadhaar" or b.action != "refuse": raise HTTPException(400, "unmasked_aadhaar is a refusal of an Aadhaar document")
         b.reason = UNMASKED
     if b.action != "accept" and not b.reason.strip(): raise HTTPException(400, "Tell the person why")
     now = M.now_ms(); d.status = {"accept": "accepted", "refuse": "refused", "reupload": "reupload"}[b.action]
     d.reason, d.reupload_due, d.decided_at, d.version = b.reason.strip(), b.due if b.action == "reupload" else None, now, d.version + 1
+    was = d.decided_by; d.decided_by = a.id
+    if b.action != "accept" and not b.ours and not d.second_why: d.tries += 1
+    if b.action == "accept" and d.second_why and was: d.tries = max(0, d.tries - 1)      # the first answer was our mistake
+    if b.ours or (b.action == "accept" and d.second_why): _fee_back(db, d, a)
+    old = db.scalar(select(TrustDoc).where(TrustDoc.user_id == d.user_id, TrustDoc.kind == d.kind, TrustDoc.status == "old").with_for_update()) if b.action == "accept" else None
+    if old: old.status, old.files_purge_at, old.number_enc, old.fields_enc, old.version = "withdrawn", now, None, None, old.version + 1
     open_ = db.scalar(select(func.count()).select_from(TrustCheck).where(TrustCheck.user_id == d.user_id, TrustCheck.status == "in_review"))
     if d.files_enc and not open_: d.files_purge_at = _purge_at(db, now)
     if b.action == "refuse": d.number_enc = d.fields_enc = None

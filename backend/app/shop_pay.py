@@ -39,11 +39,16 @@ HELD, OWED_TO, CARRY = "shop_held", "shop_payable", "shop_delivery_cost"      # 
 SET = {"needPlanStore": (False, "Stores need a plan"), "needPlanDriver": (False, "Delivery people need a plan"), "needWalletStore": (False, "Stores need money in the wallet"), "needWalletDriver": (False, "Delivery people need money in the wallet"),
        "smallestStore": (None, "Smallest amount in a store's wallet"), "smallestDriver": (None, "Smallest amount in a delivery person's wallet"), "graceDays": (0, "Days a plan still works after its end"), "tellDays": (3, "Days before the end to tell the person"),
        "settleDays": (2, "Days after delivery before a store gets its money"), "driverDays": (2, "Days after a job before the delivery person gets the money"), "settleFor": ("", "Other days for some: kind:food=1, plan:ID=1, store:ID=3 (the store counts first, then its plan, then its kind)"),
-       "bannerCancelHours": (None, "Hours before its start a paid banner can still be cancelled"), "bannerStopBps": (None, "Money back for the days left when a store stops a running banner, in hundredths of a percent"), "tcsBps": (None, "TCS, in hundredths of a percent"), "tdsBps": (None, "TDS, in hundredths of a percent")}
+       "bannerCancelHours": (None, "Hours before its start a paid banner can still be cancelled"), "bannerStopBps": (None, "Money back for the days left when a store stops a running banner, in hundredths of a percent")}
 
 def settings(db: Session) -> dict:
     r = db.get(M.KV, ("shop", "money")); v = r.value if r and isinstance(r.value, dict) else {}
     return {k: v.get(k, d) for k, (d, _n) in SET.items()}
+
+def tax_rates(db: Session) -> tuple[int | None, int | None]:
+    """(TCS, TDS) from the one place finance sets them with two people: GST & invoices, Tax rules (tax_rules.py). Switch off or not set: nothing is taken off."""
+    from . import tax_rules as T
+    r = T.get(db) if T.on(db) else {}; return r.get("tcsBps"), r.get("tdsBps")
 
 def lock(db: Session, name: str) -> None: db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"shopmoney:{name}"})
 
@@ -219,7 +224,7 @@ def opening_back(db: Session, uid: str, side: str, store_id: str | None, by: str
 
 
 # ---------------------------------------------------------------- the wallet's addresses
-WORDS = {"add": "Money added", "give_back": "Given back", "plan": "Plan", "fee": "Fee", "self_delivery": "Own delivery", "penalty": "Penalty", "late_renewal": "Late renewal", "leave": "Closed: the rest goes back", "returned": "Sent back to you"}
+WORDS = {"add": "Money added", "give_back": "Given back", "plan": "Plan", "fee": "Fee", "self_delivery": "Own delivery", "penalty": "Penalty", "late_renewal": "Late renewal", "paper_fee": "Checking a paper again", "leave": "Closed: the rest goes back", "returned": "Sent back to you"}
 
 @router.get("/shop/wallet")
 def my_wallet(side: Side, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -414,8 +419,8 @@ def settle(db: Session, o: O, p: P) -> SE | None:
     """What the store gets for this part, worked out again from the order each time; the journal gets only the difference. Called when it is delivered and after money back."""
     q = p.quote or {}
     if o.way != "loopvib" or not q.get("items"): return None
-    lock(db, f"settle:{p.id}"); v = settings(db); cash = _cash(o, p); backs = (kv_lock(db, BACK, p.id).value or {}).get("refunds", [])
-    x = MO.settle(q, cash_with=cash, refunds=backs, tcs_bps=v["tcsBps"], tds_bps=v["tdsBps"]); fee = _fee_at(db, o, p) if cash == "store" else 0      # the store took our fee with the cash
+    lock(db, f"settle:{p.id}"); v = settings(db); tcs, tds = tax_rates(db); cash = _cash(o, p); backs = (kv_lock(db, BACK, p.id).value or {}).get("refunds", [])
+    x = MO.settle(q, cash_with=cash, refunds=backs, tcs_bps=tcs, tds_bps=tds); fee = _fee_at(db, o, p) if cash == "store" else 0      # the store took our fee with the cash
     row = db.scalar(select(SE).where(SE.part_id == p.id).with_for_update())
     old = (row.sums or {}) if row else {}; had = old.get("booked", {}); now_ = _booked(x, q, backs, cash); x = {**x, "tookCash": x["tookCash"] + fee, "toStore": x["toStore"] - fee}; n = old.get("times", 0) + 1; sent = old.get("sent", 0)
     diff = [(a, p.store_id if a == OWED_TO else None, now_.get(a, 0) - had.get(a, 0)) for a in {*now_, *had}]

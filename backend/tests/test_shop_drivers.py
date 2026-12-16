@@ -160,3 +160,18 @@ def test_two_people_block(people, client):
         d = db.get(ShopDriver, uid); d.state = "blocked"; S.stop_work(db, d); db.commit()
         assert d.on_since is None and db.get(ShopJob, a).state == "picked" and db.get(ShopJob, c).state == "open" and db.get(ShopJob, c).driver_id is None
     go(client, h, a, "at_door"); go(client, h, a, "delivered", code="4821")
+
+def test_a_new_paper_never_loses_the_old_one(people, client):
+    (h, uid), *_ = people; driver(uid); now = M.now_ms()
+    with SessionLocal() as db: old = db.scalar(select(TrustDoc.id).where(TrustDoc.user_id == uid, TrustDoc.kind == "vehicle_papers"))
+    post = lambda n, rep: client.post("/me/trust/docs", headers=h, json={"kind": "vehicle_papers", "number": n, "replaces": rep, "validUntil": now + 400 * S.DAY})  # noqa: E731
+    assert post("!", old).status_code == 400 and post("TN29AB1234", None).status_code == 409 and post("TN29AB1234", "no-such").status_code == 409
+    state = lambda: next(p["state"] for p in client.get("/me/driver", headers=h).json()["papers"] if p["kind"] == "vehicle_papers")  # noqa: E731
+    assert state() == "accepted"; r = post("TN29AB1234", old); assert r.status_code == 200, r.text; assert state() == "renewing"
+
+def test_jobs_of_our_other_apps_are_on_the_same_list(people, client, monkeypatch):
+    (h, uid), (b, buyer), *_ = people; driver(uid); client.post("/me/driver/online", headers=h, json={"on": True}); j = job("sop_z", buyer_id=buyer); j = j if isinstance(j, str) else j.id
+    rows = [{"id": f"x{i}", "sourceName": "NXA Ride", "kind": "parcel", "state": s} for i, s in enumerate(("new", "accepted"))]; monkeypatch.setattr(S, "other_apps", lambda db, u: rows)
+    r = client.post("/me/driver/jobs", headers=h, json={}).json(); assert [x["id"] for x in r["apps"]] == ["x0", "x1"] and r["free"]
+    rows += [{**rows[1], "id": "x2"}, {**rows[1], "id": "x3"}]; r = client.post("/me/driver/jobs", headers=h, json={}).json(); assert [x["id"] for x in r["apps"]] == ["x1", "x2", "x3"] and r["free"] == []
+    assert client.post(f"/shop-jobs/{j}/take", headers=h).status_code == 409      # three at once, whichever app they come from

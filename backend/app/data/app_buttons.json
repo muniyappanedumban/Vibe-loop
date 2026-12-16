@@ -688,6 +688,12 @@
   "Send enquiry",
   "Spam"
  ],
+ "*:Brands": [
+  "All",
+  "Hide this brand",
+  "My choice",
+  "Show again"
+ ],
  "*:Business": [
   "Around one place",
   "Back",
@@ -696,6 +702,7 @@
   "Remove",
   "Save draft",
   "Send again",
+  "Set the word and the link",
   "Set up a business account",
   "Submit"
  ],
@@ -857,6 +864,14 @@
   "Shoot",
   "Soft",
   "Try again"
+ ],
+ "*:Cases": [
+  "Add photos",
+  "Cancel",
+  "I understand",
+  "Send",
+  "This is not right",
+  "Warnings in the shop"
  ],
  "*:CatchMeUp": [
   "Allow in this chat",
@@ -1139,6 +1154,17 @@
  ],
  "*:ComfortSyncRow": [
   "Delete the copy saved on my account"
+ ],
+ "*:CommentLinks": [
+  "A post without words",
+  "Allow again",
+  "From everybody",
+  "From this person",
+  "Messages I get",
+  "Open the link",
+  "Save",
+  "Stop these messages",
+  "Take it off"
  ],
  "*:CommunityCards": [
   "Add here",
@@ -1550,6 +1576,7 @@
   "All of it",
   "Ask RAJI",
   "Book a visit",
+  "Brands",
   "Clear",
   "Comes again",
   "Filters",
@@ -1791,6 +1818,15 @@
   "Load more",
   "Send"
  ],
+ "*:GuideFilm": [
+  "Back",
+  "Finish",
+  "Next",
+  "Play",
+  "Read aloud",
+  "Read aloud: on",
+  "Stop"
+ ],
  "*:HandlePicker": [
   "Random ID"
  ],
@@ -1809,6 +1845,7 @@
  "*:Help": [
   "All my orders",
   "Ask",
+  "Guides",
   "In danger?",
   "My account and safety",
   "My delivery money",
@@ -2336,6 +2373,7 @@
  ],
  "*:Mine": [
   "Add to cart",
+  "Brands",
   "Go on",
   "Not now",
   "Open",
@@ -2474,6 +2512,14 @@
  "*:MovingPhoto": [
   "Play the moving photo",
   "Stop the moving photo"
+ ],
+ "*:MsgActs": [
+  "Call",
+  "Copy",
+  "Remind me",
+  "Show on a map",
+  "Split it",
+  "Text message"
  ],
  "*:MsgExtras": [
   "Ask RAJI for a reply idea",
@@ -2814,8 +2860,10 @@
   "Order again",
   "Pay now",
   "Save the PDF",
+  "See it on the map",
   "Send",
   "Something wrong?",
+  "Where is it?",
   "Write a review"
  ],
  "*:OrgInvites": [
@@ -2830,6 +2878,14 @@
   "Compare prices",
   "My orders and rides",
   "Our apps"
+ ],
+ "*:OwnApp": [
+  "Add to My orders",
+  "Follow an order here",
+  "Join",
+  "My orders and rides",
+  "See",
+  "Take apart"
  ],
  "*:OwnEmail": [
   "Confirm",
@@ -3246,6 +3302,7 @@
   "Show me how others see it",
   "Show this line",
   "Take it away",
+  "What is known about me",
   "What others see"
  ],
  "*:ProfileSong": [
@@ -3401,6 +3458,28 @@
   "Read aloud",
   "See translation",
   "Show original"
+ ],
+ "*:Reads": [
+  "A post",
+  "Cancel",
+  "Change the name",
+  "Comments and reactions",
+  "Everybody",
+  "Everything",
+  "Follow",
+  "Following",
+  "Get my copy",
+  "Listen",
+  "New part",
+  "No part",
+  "People I follow",
+  "Plan it together",
+  "Put in a part",
+  "Save",
+  "Show more",
+  "Stop",
+  "Take away",
+  "Text size"
  ],
  "*:Recall": [
   "Clear Recall"
@@ -3599,6 +3678,12 @@
   "Opened and bought",
   "Remove"
  ],
+ "*:ShopGuides": [
+  "All guides",
+  "Go on",
+  "Save as a video",
+  "See it again"
+ ],
  "*:ShopPrint": [
   "Accept",
   "Add a file",
@@ -3784,6 +3869,7 @@
   "Reply in Chat",
   "Save (long-press for Save Stack)",
   "Secret code",
+  "Send a link to who comments a word",
   "Send to chat (long-press: Hop Share to your latest chat)",
   "Share",
   "Show less from",
@@ -3867,11 +3953,17 @@
  "*:StickerStudio": [
   "Save and send"
  ],
+ "*:StoreAlerts": [
+  "No quiet hours",
+  "Save"
+ ],
  "*:StoreHome": [
   "1 new order",
   "A buyer",
   "Back",
+  "Courier or post",
   "Give the money back",
+  "Guides",
   "Help",
   "Put it right",
   "See it as people do",
@@ -3909,6 +4001,7 @@
   "Another name for this kitchen",
   "Change the place on the map",
   "Close the store for good",
+  "Courier and post",
   "It is ready",
   "Normal",
   "Not yet",
@@ -3944,6 +4037,15 @@
   "Show more",
   "Show the code",
   "Write to them"
+ ],
+ "*:StorePlans": [
+  "Add",
+  "Close the wallet",
+  "Other store",
+  "Pay from the wallet",
+  "Renew",
+  "Show more",
+  "Start"
  ],
  "*:StoreProducts": [
   "Add",
@@ -4315,6 +4417,7 @@
   "Try again"
  ],
  "*:Wallpaper": [
+  "Use a short video of mine",
   "Use my own photo"
  ],
  "*:WaysToGo": [
@@ -5074,6 +5177,7 @@
   "Flow",
   "Learn Route",
   "More to explore",
+  "Reads",
   "Show less",
   "Sphere",
   "Stage",
@@ -5689,6 +5793,7 @@
   "Create",
   "Done",
   "Leave",
+  "Open the board",
   "Share with friends"
  ],
  "Scheduled": [

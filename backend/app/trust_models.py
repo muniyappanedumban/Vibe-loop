@@ -25,15 +25,19 @@ class TrustDoc(Base):
     fields_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
     files_enc: Mapped[list] = mapped_column(JSON, default=list)               # encrypted-blob names
     files_purge_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True, index=True)
-    status: Mapped[str] = mapped_column(String(12), default="added")          # added|in_review|accepted|refused|reupload|expired|withdrawn
+    status: Mapped[str] = mapped_column(String(12), default="added")          # added|in_review|accepted|refused|reupload|expired|withdrawn|old
     reason: Mapped[str] = mapped_column(String(300), default="")
     reupload_due: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     valid_until: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     decided_at: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=1)
+    tries: Mapped[int] = mapped_column(Integer, default=0, server_default="0")      # how often this paper was sent back; a mistake of ours doesn't count
+    decided_by: Mapped[str | None] = mapped_column(String(40), nullable=True)      # so that a second look is somebody else's
+    second_why: Mapped[str | None] = mapped_column(String(300), nullable=True)      # "I think it is right"
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms)
+    # old: still valid while the new one is being looked at (renewing, shop papers)
     __table_args__ = (Index("uq_trust_docs_live_kind", "user_id", "kind", unique=True,
-                            postgresql_where=text("status NOT IN ('withdrawn', 'refused')"), sqlite_where=text("status NOT IN ('withdrawn', 'refused')")),)
+                            postgresql_where=text("status NOT IN ('withdrawn', 'refused', 'old')"), sqlite_where=text("status NOT IN ('withdrawn', 'refused', 'old')")),)
 
 
 class TrustConsent(Base):

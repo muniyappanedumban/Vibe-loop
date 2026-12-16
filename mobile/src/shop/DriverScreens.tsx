@@ -11,10 +11,13 @@ import { call, useSession } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
 import { rupeeText } from '../lib/applyFee';
 import { tel } from '../lib/emergency';
+import { openLink } from '../lib/guard';
 import { mapLink } from '../lib/travel';
 import { openMapApp } from '../lib/openMapApp';
-import { NEXT, PAPER, STATE, WHY, WORKS, cashLeft, clock, far, helpText, homeNow, hours, missingLine, nextOffer, offerLine, rupees, running, wishLines, type At, type Day, type Job, type Me, type Paper } from './driver';
+import { APP_KIND, APP_STEP, NEXT, PAPER, STATE, WHY, WORKS, cashLeft, clock, far, helpText, homeNow, hours, missingLine, nextOffer, offerLine, rupees, running, wishLines, type AppJob, type At, type Day, type Job, type Me, type Paper } from './driver';
+import { PaperTiles, type Paper as Tile, type PaperSend } from './PaperTiles';
 import { RingSetup } from './Ring';
+import { guidesFirst } from './storeKit';
 import { here, loadJobs, useDrive, wake } from './driveNow';
 
 const K = 'app.shop.Driver.';
@@ -36,6 +39,11 @@ function useMe(navigation: any) {
 
 // ------------------------------------------------------------------ joining
 const PSTATE: Record<Paper['state'], string> = { missing: 'Add it', added: 'Being checked', accepted: 'Accepted', renewing: 'New one is being checked', again: 'Please add it again', ended: 'Ended. Add the new one' };
+const TILED = ['driving_licence', 'vehicle_papers', 'vehicle_insurance'];
+/** A paper that ends within 30 days is asked for again while the old one still counts. */
+const tileOf = (p: Paper): Tile => { const soon = p.state === 'accepted' && p.until != null && p.until - Date.now() < 30 * 86_400_000;
+  return { what: p.kind, name: PAPER[p.kind].name, note: PAPER[p.kind].why, need: 'must', state: soon ? 'again' : ({ missing: 'add', added: 'checking', renewing: 'checking', accepted: 'right', again: 'wrong', ended: 'ended' } as const)[p.state],
+    reason: soon ? $t(K + 'ends_soon', 'It ends on {d}. Add the new one, the old one counts until then.').replace('{d}', day(p.until!)) : p.reason, ends: p.until ? day(p.until) : null, asks: ['photo', 'number', ...(p.kind === 'vehicle_papers' ? [] : ['ends' as const])] }; };
 export function DriverJoin({ navigation }: any) {
   const { on, me, setMe, err, load } = useMe(navigation); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const [f, setF] = useState<{ pin: string; name: string; phone: string; km: string } | null>(null); const was = useRef<string | null>(null);
@@ -51,11 +59,15 @@ export function DriverJoin({ navigation }: any) {
     const phone = digitsOf(f.phone); if (f.name.trim().length < 2 || !validPhone(phone)) return show($t(K + 'helper_bad', 'Add a name and a phone number of someone to call in trouble.'), 'err');
     b.helper = { name: f.name.trim(), phone }; put(b, $t(K + 'saved', 'Saved'));
   };
-  const send = async () => { if (busy) return; setBusy(true); try { setMe(await call<Me>('POST', '/me/driver/send')); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
+  const send = async () => { if (busy) return; setBusy(true); try { setMe(await call<Me>('POST', '/me/driver/send')); } catch (e) { if (!guidesFirst(e, navigation, 'driver')) show(say(e), 'err'); } finally { setBusy(false); } };
   const paper = (p: Paper) => { const x = PAPER[p.kind]; if (!x) return; const open = ['missing', 'again', 'ended'].includes(p.state) || (p.state === 'accepted' && p.until != null && p.until - Date.now() < 30 * 86_400_000);
     return <Row key={p.kind} icon={p.state === 'accepted' ? 'check' : p.state === 'added' || p.state === 'renewing' ? 'clock' : 'plus'} tint={['again', 'ended'].includes(p.state) ? C.danger : undefined} title={x.name}
       sub={[p.state === 'missing' ? x.why : PSTATE[p.state], p.reason, p.until && p.state !== 'ended' ? $t(K + 'ends', 'Ends on {d}').replace('{d}', day(p.until)) : ''].filter(Boolean).join('. ')}
       onPress={open && !closed ? () => p.kind === 'bank' ? navigation.navigate('PayoutDetails') : navigation.navigate('MyTrustDoc', { kinds: x.kinds, ends: p.kind === 'driving_licence', ...(p.id ? { replace: p.id } : {}) }) : undefined} />; };
+  // One picture and a number: the same tiles as a store's papers. Four photos, one of four papers, and the bank have their own page.
+  const tiled = (p: Paper) => TILED.includes(p.kind);
+  const sendPaper = async (b: PaperSend) => { const old = me.papers.find(p => p.kind === b.what);
+    await call('POST', '/me/trust/docs', { kind: b.what, number: b.number, files: b.files, fields: {}, ...(old?.id ? { replaces: old.id } : {}), validUntil: b.ends ? Date.parse(b.ends + 'T23:59:59+05:30') : null }); load(); };
   const head = { draft: '', waiting: $t(K + 'waiting', 'Sent. A person from LoopVib checks it. No job comes before their final yes.'), open: $t(K + 'open', 'You can drive. New papers go here before the old ones end.'), refused: $t(K + 'refused', 'Not accepted yet.'), paused: $t(K + 'paused', 'Your work is paused.'), blocked: $t(K + 'blocked', 'Your driver account is closed.') }[me.state];
   return <Screen><Header title={$t(K + 'join', 'Drive with LoopVib')} sub={$t(K + 'join_sub', 'For people aged 18 or over, with their own vehicle')} />
     {head ? <Card style={gap}><Text style={T.body}>{head}</Text>{me.reason ? <Text style={[T.small, { marginTop: 4 }]}>{me.reason}</Text> : null}
@@ -73,7 +85,8 @@ export function DriverJoin({ navigation }: any) {
         <Field label={$t(K + 'helper', 'Someone to call in trouble')} value={f.name} onChangeText={v => setF({ ...f, name: v })} maxLength={60} placeholder={$t(K + 'helper_name', 'Their name')} />
         <PhoneField label={$t(K + 'helper_phone', 'Their phone number')} value={f.phone} onChange={v => setF({ ...f, phone: v })} />
         <Btn title={busy ? $t(K + 'saving', 'Saving…') : $t(K + 'save', 'Save')} disabled={busy} onPress={save} /></Card>
-      <Card style={gap}><Text style={T.h3}>{$t(K + 'papers', 'Papers')}</Text><Text style={[T.small, { marginVertical: 4 }]}>{$t(K + 'papers_note', 'Locked, and opened only by the staff who check them. We remind you 30 days before one ends.')}</Text>{me.papers.map(paper)}</Card>
+      <Card style={gap}><Text style={T.h3}>{$t(K + 'papers', 'Papers')}</Text><Text style={[T.small, { marginVertical: 4 }]}>{$t(K + 'papers_note', 'Locked, and opened only by the staff who check them. We remind you 30 days before one ends.')}</Text>{me.papers.filter(p => !tiled(p)).map(paper)}</Card>
+      {me.papers.some(tiled) ? <View style={gap}><PaperTiles items={me.papers.filter(tiled).map(tileOf)} onSend={sendPaper} /></View> : null}
       <Card style={gap}><Text style={T.h3}>{$t(K + 'pay', 'What you pay')}</Text><Text style={T.small}>{$t(K + 'pay_note', 'LoopVib shows you every amount here before you pay. Nothing is asked now. Paying is not the final yes: staff decide.')}</Text></Card>
       {free ? <><Btn title={$t(K + 'send', 'Send to LoopVib')} disabled={busy || me.missing.length > 0} onPress={send} />
         {me.missing.length ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'missing', 'Still missing: {m}').replace('{m}', missingLine(me.missing))}</Text> : null}</> : null}</>}
@@ -101,8 +114,9 @@ export function DriverWork({ navigation }: any) {
   if (!on && !jobs?.running.length) return <Off title={title} />;
   if (!me && on) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   if (me && !['open', 'paused'].includes(me.state) && !jobs?.running.length) return <Screen><Header title={title} /><Card><Text style={T.body}>{$t(K + 'first_join', 'First join and add your papers.')}</Text><Btn style={{ marginTop: S.sm }} title={$t(K + 'go_join', 'Join')} onPress={() => navigation.navigate('DriverJoin')} /></Card></Screen>;
-  const turn = async (v: boolean) => { if (busy) return; setBusy(true); try { if (v) await here(true); await call('POST', '/me/driver/online', { on: v }); await loadJobs(); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
+  const turn = async (v: boolean) => { if (busy) return; setBusy(true); try { if (v) await here(true); await call('POST', '/me/driver/online', { on: v }); await loadJobs(); } catch (e) { if (!guidesFirst(e, navigation, 'driver')) show(say(e), 'err'); } finally { setBusy(false); } };
   const take = async (j: Job) => { if (busy) return; setBusy(true); try { await call('POST', `/shop-jobs/${encodeURIComponent(j.id)}/take`); await loadJobs(); navigation.navigate('DriverJob', { id: j.id }); } catch (e) { setAway(a => [...a, j.id]); show(say(e), 'err'); loadJobs().catch(() => {}); } finally { setBusy(false); } };
+  const appStep = async (a: AppJob, s: string) => { if (busy) return; setBusy(true); try { await call('POST', `/own-jobs/${encodeURIComponent(a.id)}/${s}`, {}); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); loadJobs().catch(() => {}); } };
   const free = (jobs?.free ?? []).filter(j => !only || j.work === only), offer = jobs?.online && !jobs.running.length && navigation.isFocused?.() !== false ? nextOffer(free, away) : null, kinds = [...new Set((jobs?.free ?? []).map(j => j.work))];
   return <Screen><Header title={title} sub={me?.town || undefined} />
     <Card style={gap}><Row icon="motion" title={jobs?.online ? $t(K + 'online', 'You are online') : $t(K + 'offline', 'You are offline')} sub={me?.cannot ?? (me && !me.places ? $t(K + 'no_places', "Places aren't open on LoopVib yet, so no job can come.") : $t(K + 'place_note', 'Your place is shared only while you bring something.'))} right={<Toggle value={!!jobs?.online} onChange={turn} label={$t(K + 'online_label', 'Online for jobs')} />} /></Card>
@@ -111,9 +125,17 @@ export function DriverWork({ navigation }: any) {
       {kinds.length > 1 ? <View style={[wrap, gap]}><Chip label={$t(K + 'all', 'All')} active={!only} onPress={() => setOnly('')} />{WORKS.filter(([k]) => kinds.includes(k)).map(([k, n]) => <Chip key={k} label={$t(K + 'work_' + k, n)} active={only === k} onPress={() => setOnly(k)} />)}</View> : null}
       {free.length ? free.map(j => <Card key={j.id} style={gap}>{j.sameWay ? <Tag label={$t(K + 'same_way', 'On the same way')} /> : null}<Text style={T.h3}>{j.from}</Text><Text style={T.small}>{j.area}</Text><Text style={T.small}>{[offerLine(j), j.payPaise == null ? '' : $t(K + 'you_get', 'You get {a}').replace('{a}', rupeeText(j.payPaise))].filter(Boolean).join('. ')}</Text>
         <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={j.sameWay ? $t(K + 'take_both', 'Take this too') : $t(K + 'take', 'Take it')} disabled={busy} onPress={() => take(j)} /></Card>) : <Text style={[T.small, gap]}>{jobs.running.length >= jobs.atOnce ? $t(K + 'full', 'You bring {n} now. New jobs come after one is done.').replace('{n}', String(jobs.atOnce)) : $t(K + 'none', 'No job near you now. Keep LoopVib open and we show the next one.')}</Text>}</> : null}
+    {jobs?.apps?.map(a => <AppCard key={a.id} a={a} busy={busy} step={appStep} />)}
     <RingSetup />
     <Card><Row icon="cash" title={$t(K + 'day', "Day's money and hours")} onPress={() => navigation.navigate('DriverDay')} /><Row icon="shield" tint={C.danger} title={$t(K + 'safety', 'Safety')} sub={$t(K + 'safety_sub', '112, your person, our staff')} onPress={() => navigation.navigate('DriverSafety')} /><Row icon="book" title={$t(K + 'my_papers', 'My papers and places')} onPress={() => navigation.navigate('DriverJoin')} /></Card>
     {offer ? <Offer job={offer} seconds={jobs!.offerSeconds} busy={busy} onYes={() => take(offer)} onNo={() => setAway(a => [...a, offer.id])} /> : null}{toast}</Screen>;
+}
+
+/** One list for all our apps: the name of the app is always on it. */
+function AppCard({ a, busy, step }: { a: AppJob; busy: boolean; step: (a: AppJob, s: string) => void }) {
+  return <Card style={gap}><Tag label={a.sourceName} /><Text style={[T.h3, { marginTop: 4 }]}>{a.title}</Text>
+    <Text style={T.small}>{[$t(K + 'kind_' + a.kind, APP_KIND[a.kind]), a.from && a.to ? `${a.from} → ${a.to}` : a.from || a.to, a.minutes ? $t(K + 'about_min', 'about {n} min').replace('{n}', String(a.minutes)) : '', a.total ? rupeeText(a.total) : ''].filter(Boolean).join(', ')}</Text>
+    {a.state === 'asking' ? <Text style={T.small}>{$t(K + 'asking', 'Waiting for the answer of {a}').replace('{a}', a.sourceName)}</Text> : <View style={[wrap, { marginTop: S.sm }]}>{a.next.filter(s => APP_STEP[s]).map(s => <Btn key={s} small kind={s === 'refuse' ? 'ghost' : undefined} title={$t(K + 'app_' + s, APP_STEP[s])} disabled={busy} onPress={() => step(a, s)} />)}{a.url ? <Btn small kind="ghost" title={$t(K + 'in_app', 'Open in {a}').replace('{a}', a.sourceName)} onPress={() => openLink(a.url)} /> : null}</View>}</Card>;
 }
 
 // ------------------------------------------------------------------ one job

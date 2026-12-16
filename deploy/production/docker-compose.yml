@@ -129,8 +129,9 @@ services:
     image: postgres:16-alpine
     entrypoint: ["/bin/sh", "/backup-s3.sh"]
     environment: { PGHOST: "${DB_HOST}", PGUSER: "${DB_USER}", PGPASSWORD: "${DB_PASSWORD}", PGDATABASE: "${DB_NAME}", PGSSLMODE: require,
-                   BACKUP_BUCKET: "${BACKUP_BUCKET:?set BACKUP_BUCKET}", EVERY_SEC: "86400" }
-    volumes: ["./backup-s3.sh:/backup-s3.sh:ro"]
+                   BACKUP_BUCKET: "${BACKUP_BUCKET:?set BACKUP_BUCKET}", EVERY_SEC: "86400",
+                   BACKUP_SECOND_URI: "${BACKUP_SECOND_URI:-}", BACKUP_SECOND_REGION: "${BACKUP_SECOND_REGION:-}", BACKUP_SECOND_KEY: "${BACKUP_SECOND_KEY:-}" }   # a second place, in another region; empty: none (scripts/ops/second-copy.sh)
+    volumes: ["./backup-s3.sh:/backup-s3.sh:ro", "../../scripts/ops/second-copy.sh:/second-copy.sh:ro"]
     restart: unless-stopped
 
   redis:

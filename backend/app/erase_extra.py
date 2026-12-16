@@ -4,7 +4,7 @@ something they made, or with the owner inside the value.
 
 KEPT on purpose is listed in KEPT with the reason, so that nothing is left by accident (test_erase_extra)."""
 import logging
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -30,7 +30,7 @@ BY_PERSON = {"ownpeople": "around our own apps: what they chose to see, their fo
              "acadone": "Admin Academy lessons a staff member passed (R90)", "r78prof": "winner details (name, location, skills, address, contact)", "r78winner": "verified winner records", "r78grant": "rewards given", "quiet_held": "titles of pushes held during their quiet hours", "themereport": "which shared themes they reported", "hoodrules": "which Hood rules they accepted", "hoodrsvp": "their answers to Hood events", "intapp": "their internship applications (R78)", "profile_layout": "how their profile is laid out (L67)", "worth_ask": "their answers to 'worth your time?' (L1542)", "contact_note": "private nicknames and notes they wrote about people, and those about them (L1699)",
              "rji": "RAJI: their settings, memory, reminders, usage counts, staff overrides and conversation list (R192; the conversations themselves go in the rji conversations step)",
              "savedpay": "their saved ways to pay (a label and a gateway token, never a number)", "msgkey": "their key for first messages", "msgkey_try": "who gave a key, and wrong tries", "postalert": "whose posts they want to hear about, and who wants to hear about theirs", "postalert_me": "the list of those people", "postalert_due": "when their next summary goes out", "storyhide": "who doesn't see their stories",
-             "ring": "an order that rings on their phones now", "driverday": "a driver's hours and costs of a day", "driverhelp": "a driver's calls for help", "driverpaper": "that a driver was told a paper ends",
+             "ring": "an order that rings on their phones now", "driverday": "a driver's hours and costs of a day", "driverhelp": "a driver's calls for help", "shoplivetell": "that they asked to be told when Quick is ready again (two days at most)", "shoplivetold": "when they last got an alert of the live map", "driverpaper": "that a driver was told a paper ends",
              "liveloc": "where they were sharing their live location (the place goes when the share ends)",
              "learnRouteSaved": "the Learn Route listings they saved (R186)", "entSsoLink": "that they connected their company's sign-in", "shareGroups": "their saved groups of people to share with", "friend_ask": "the words they put in a friend request that waits", "invite_gift": "the thank-you ring they got for inviting friends", "photostick": "their photo stickers (the files go with their media)", "duofeed": "the friends they share a video feed with", "calmtime": "their quiet time from strangers", "codetry": "their tries at a post's secret code", "learnRoutePlan": "their Learn Route stops, in their order (R186)"}
 # KV rows of these namespaces go when one part of the key is the id of a post by this person.
@@ -151,6 +151,10 @@ def _live_tickets(db: Session, uid: str):
     for r in db.scalars(select(M.KV).where(M.KV.ns == "live_ticket", cast(M.KV.value, JSONB).contains({"holders": [uid]})).with_for_update()):
         r.value = {**r.value, "holders": [h for h in r.value.get("holders") or [] if h != uid]}
 
+
+def _board_parts(db: Session, uid: str):
+    """The names of the parts of their saved boards (reads.py), which are kept under the board's id; also of boards that are gone."""
+    C = M.Collection; db.execute(delete(M.KV).where(M.KV.ns == "boardparts", M.KV.key.not_in(select(C.id).where(C.owner_id != uid))))
 
 def _biz_orders(db: Session, uid: str):
     """Buyer leaves a chat order: the shop keeps the sale record, without the buyer's id, chat, address or words."""
@@ -296,7 +300,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     steps.append(("shop", lambda: __import__("app.shop_erase", fromlist=["erase"]).erase(db, uid)))   # before the rows are unlinked: it finds them by the person
-    steps.append(("chat orders", lambda: _biz_orders(db, uid)))
+    steps.append(("chat orders", lambda: _biz_orders(db, uid))); steps.append(("parts of their boards", lambda: _board_parts(db, uid))); steps.append(("links by message", lambda: __import__("app.word_link", fromlist=["x"]).forget(db, uid)))
     steps.append(("live tickets", lambda: _live_tickets(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
     steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))

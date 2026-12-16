@@ -222,6 +222,9 @@ def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
         elif place == "own_gate":           # the photo of somebody's door: those they said yes to
             from .own_people import sees_gate
             if sees_gate(db, ref, me.id): return True
+        elif place == "shop_case":          # proof in a warning: the person it is about, and the staff who decide
+            from .shop_cases import may_see
+            if may_see(db, me, ref): return True
         elif place == "voice_intro":        # the profile rule, the same function the JSON answer asks
             from .voice_bits import intro_ok
             if intro_ok(db, me, ref): return True

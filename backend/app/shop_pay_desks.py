@@ -77,7 +77,7 @@ def _plans(db, a, q):
     v = SP.settings(db); used = dict(db.execute(select(U.plan_id, func.count()).where(U.state.in_(SP.NOW)).group_by(U.plan_id)).all())
     rows = [{"id": x.id, "cells": [x.name, "Stores" if x.side == "store" else "Delivery people", x.days, money(x.price), x.trial_days, used.get(x.id, 0)], "on": x.active} for x in db.scalars(select(PL).order_by(PL.side.desc(), PL.pos, PL.id).limit(200))]
     return {"head": ["Plan", "For", "Days", "Price", "Free days", "In use"], "rows": [{"id": "new", "cells": ["Add a plan", "", "", "", "", ""], "on": True}, *rows], "next": None,
-            "settings": [{"key": k, "name": n, "note": "From your accountant" if k in ("tcsBps", "tdsBps") else "", "kind": KIND.get(k, "number"), "value": v[k]} for k, (_d, n) in SP.SET.items()]}
+            "settings": [{"key": k, "name": n, "note": "", "kind": KIND.get(k, "number"), "value": v[k]} for k, (_d, n) in SP.SET.items()]}
 
 @SA.save("plans")
 def _plan_rules(db, a, values):
@@ -145,7 +145,7 @@ def _wallets(db, a, q):
 def _wallet_one(db, a, rid):
     side, _, uid = rid.partition(":"); ls = SP.wallet(db, uid, side) if side in SP.SIDES else []
     if not ls: return None
-    out = db.scalar(_unsent().where(W.owner_id == uid, W.side == side)); took = [[x["key"], f"{SP.WORDS.get(x['kind'], x['kind'])}, ₹{PA.rupees(-x['amount'])}"] for x in reversed(ls) if x["kind"] in ("fee", "penalty", "plan", "late_renewal", "self_delivery")][:50]
+    out = db.scalar(_unsent().where(W.owner_id == uid, W.side == side)); took = [[x["key"], f"{SP.WORDS.get(x['kind'], x['kind'])}, ₹{PA.rupees(-x['amount'])}"] for x in reversed(ls) if x["kind"] in ("fee", "penalty", "plan", "late_renewal", "paper_fee", "self_delivery")][:50]
     acts = ([{"key": "back", "name": "Give a fee back", "fields": [{"key": "line", "name": "Which line", "kind": "choice", "choices": took, "value": None}, {"key": "amount", "name": "How much", "kind": "paise", "value": None}]}] if took and ls[-1]["kind"] != "leave" else []) + ([{"key": "sent", "name": f"I sent ₹{PA.rupees(-out.amount)}", "note": "LoopVib sends nothing by itself. Write the bank's reference", "fields": [{"key": "ref", "name": "Reference", "kind": "text", "value": None}]}] if out else [])
     return {"title": _names(db, [uid]).get(uid, "Left LoopVib"), "tags": ["Store" if side == "store" else "Delivery"], "place": {}, "facts": [["Left", "", money(MO.left(ls))]], "actions": acts,
             "table": {"head": ["When", "What", "Why", "Amount"], "rows": [[{"at": x["at"]}, SP.WORDS.get(x["kind"], x["kind"]), x["why"], money(x["amount"])] for x in reversed(ls[-300:])]}}

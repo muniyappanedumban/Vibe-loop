@@ -8,7 +8,9 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
-    "RjiAds", "RjiAds",      # the shop, version 23
+    "ShopCase", "ShopCases",
+    "RjiAds", "ShopHome",
+    "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
     "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
     "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
     "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)
@@ -63,10 +65,9 @@ APP_ROUTES = {
 # Routes the server writes that the app has no screen for at R114. The d6db847e6 port does not touch them (outside its scope);
 # they are listed so this test still guards every other route. Drop a name once the app registers it or the server stops writing it.
 KNOWN_MISSING = {
-    "ShopMyBanners", "ShopPlans",      # the shop (features.shop OFF): pages of vibeloop3, vibeloop10 and vibeloop6, on their way; remove each when the app registers it
+    "ShopMyBanners",      # the shop (features.shop OFF): pages of vibeloop3, vibeloop10 and vibeloop6, on their way; remove each when the app registers it
     "Calls", "Town", "Internships",      # chat_notice: the app opens CallLog and Towns (pushOpen.ts ROUTE_ALIAS); internships have no screen, the notice says it all
     "ShopBrands",       # shop_brands.py (shop OFF): the screen comes with vibeloop3's next part; the next test says when to take this line out
-    "ShopPlans", "ShopStoreMoney", "ShopStoreOffers", "ShopDriverMoney",      # the shop's money pages (features.shop OFF): the server is ready, the app screens are still being built; move to APP_ROUTES when App.tsx registers them
     "Notes", "Planner",                  # opened as MyPlans
          # vibeloop10 RAJI (features.rji OFF): the app screens are built in worktree vl-rji, not yet folded; remove when App.tsx registers them
     "AdminLawful",      # lawful_requests.py: a staff-only security notice (owner, security_admin); staff work in the web admin
