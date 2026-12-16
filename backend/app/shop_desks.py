@@ -37,6 +37,7 @@ def product(db: Session, a: M.User, rid: str) -> dict | None:
 @SA.act("products")
 def product_do(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
     i = db.get(I, rid, with_for_update=True, populate_existing=True); p = db.get(M.Product, rid); s = db.get(ST, i.store_id); to = {"yes": "live", "no": "refused", "block": "blocked", "free": "draft"}[action]
+    if a.id in B.people_of(db, s, "products"): raise HTTPException(403, "Somebody else must decide about this store")      # nobody checks their own products
     i.state, i.reason, p.active = to, "" if action in ("yes", "free") else reason[:300], to == "live"
     say = {"yes": "Your product is in the shop", "no": "Your product was not accepted", "block": "Your product was blocked", "free": "You can change your product again"}[action]
     for uid in B.people_of(db, s, "products"): B.tell(db, uid, say, p.title + (f": {reason}" if i.reason else ""), "ShopStoreProducts", s.id)
@@ -111,8 +112,9 @@ def one_order(db: Session, a: M.User, rid: str) -> dict | None:
             "table": {"head": ["Step", "When", "Why"], "rows": [[x["to"], {"at": x["at"]}, x.get("why", "")] for x in p.steps or []]}, "actions": [{"key": k, "name": n} for k, n in acts]}
 @SA.act("orders")
 def order_do(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
-    if action == "cancel": OR.move(db, rid, "cancelled", a.id, "A", reason); return {"said": "Cancelled"}
     p = db.get(P, rid, with_for_update=True, populate_existing=True); o = db.get(O, p.order_id)
+    if a.id == o.buyer_id or a.id in B.people_of(db, db.get(ST, p.store_id), "orders", "help"): raise HTTPException(403, "Somebody else must decide about this order")      # never a judge of their own
+    if action == "cancel": OR.move(db, rid, "cancelled", a.id, "A", reason); return {"said": "Cancelled"}
     if action == "codes": p.code_tries = 0; return {"said": "The store can try again"}
     from .routes_shop_store import ON_PROBLEM
     r = db.scalar(select(S.ShopProblem).where(S.ShopProblem.part_id == rid, S.ShopProblem.state == "staff").limit(1).with_for_update()); s = db.get(ST, p.store_id)
