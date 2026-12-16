@@ -14,6 +14,7 @@ import { Icon } from '../components/Icon';
 import { LightStatusBar } from '../components/LightStatusBar';
 import { LooksCarousel } from '../components/LooksCarousel';
 import { LensOverlay } from '../components/Lens';
+import { ScriptOnScreen } from '../components/ScriptOnScreen';
 import { S, T } from '../theme/tokens';
 
 const Cam: any = Platform.OS === 'web' ? null : (() => { try { return require('expo-camera'); } catch { return null; } })();
@@ -83,6 +84,7 @@ export function MakeCamera({ navigation }: any) {
         <Text style={{ color: '#fff', fontWeight: '800' }}>{`${1 + zoom * 4}x`}</Text></Pressable>
       <Pressable onPress={() => setFacing(f => (f === 'back' ? 'front' : 'back'))} accessibilityRole="button" accessibilityLabel={$t("app.screens.MakeCamera.flip", "Switch camera")} hitSlop={10}><Icon name="redo" size={24} color="#fff" /></Pressable>
     </View>
+    {mode === 'video' ? <ScriptOnScreen recording={recording} secs={allowedSecs(secs, max)} top={92} /> : null}
     {count ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Text style={{ color: '#fff', fontSize: 96, fontWeight: '900' }}>{count}</Text></View> : null}
     <View style={{ position: 'absolute', left: 0, right: 0, bottom: 36, alignItems: 'center', gap: S.md }}>
       {err ? <Text accessibilityRole="alert" style={{ color: '#fff', backgroundColor: 'rgba(200,0,0,0.7)', paddingHorizontal: S.sm, paddingVertical: S.xs, borderRadius: 8 }}>{err}</Text> : null}

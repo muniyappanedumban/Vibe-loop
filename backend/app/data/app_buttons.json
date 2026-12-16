@@ -3270,6 +3270,12 @@
   "Stop",
   "Yes"
  ],
+ "*:ScriptOnScreen": [
+  "Cancel",
+  "Pause the words",
+  "Roll the words",
+  "Use this script"
+ ],
  "*:ScrollHost": [
   "Back to top"
  ],

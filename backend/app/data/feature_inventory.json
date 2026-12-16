@@ -125,6 +125,13 @@
     "place": "Story maker",
     "status": "development"
   },
+  "cameraScript": {
+    "name": "Script on screen",
+    "purpose": "The person's own words roll over the camera while they record: speed, letter size and pause. Never in the video, never sent",
+    "category": "future",
+    "place": "Make camera, Video",
+    "status": "development"
+  },
   "homeWidget": {
     "name": "Home screen widget",
     "purpose": "Two numbers (new messages, alerts) and a post button on the phone's home screen. No name and no word from a chat. Android; iPhone needs the Apple account",
