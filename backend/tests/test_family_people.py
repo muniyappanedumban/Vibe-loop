@@ -15,6 +15,10 @@ def _clear():
 
 
 @pytest.fixture
+def u1(client): return login(client, "u1@demo.vibeloop.app")
+
+
+@pytest.fixture
 def on(client, monkeypatch):
     monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(BASE["features"], "familyPeople", True); monkeypatch.setattr("app.adult.is_known_adult", lambda u, *a: True)
     monkeypatch.setitem(F.SHOWS, "plan", lambda db, p: {"name": f"Plan of {p.id}", "until": None})
