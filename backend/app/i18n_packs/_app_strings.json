@@ -12458,5 +12458,18 @@
   "app.components.CleanSave.save": "Save without watermark",
   "app.components.CleanSave.pay": "Pay and save",
   "app.components.CleanSave.not_now": "Not now",
-  "app.components.CleanSave.pack": "Buy {n} for {price}"
+  "app.components.CleanSave.pack": "Buy {n} for {price}",
+  "app.components.MyWatermark.person": "My @ID",
+  "app.components.MyWatermark.date": "The posting date",
+  "app.components.MyWatermark.place": "The place I put on the post",
+  "app.components.MyWatermark.pill": "Dark",
+  "app.components.MyWatermark.light": "White",
+  "app.components.MyWatermark.brand": "Blue and violet",
+  "app.components.MyWatermark.outline": "Outlined",
+  "app.components.MyWatermark.plain": "Words only",
+  "app.components.MyWatermark.stamp": "Stamp",
+  "app.components.MyWatermark.failed": "That didn't work. Try again.",
+  "app.components.MyWatermark.title": "Watermark when others save my posts",
+  "app.components.MyWatermark.on": "Show a watermark",
+  "app.components.MyWatermark.says": "It says:"
 }

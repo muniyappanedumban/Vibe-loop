@@ -94,6 +94,7 @@ import { PayoutRail, PayoutSend } from './pages/PayoutSend';
 import { IdeaBoard } from './pages/IdeaBoard';
 import { LegalDesk } from './pages/LegalDesk';
 import { CompanyLegal } from './pages/CompanyLegal';
+import { ButtonSwitches } from './pages/ButtonSwitches';
 import { ReconDaily } from './pages/ReconDaily';
 import { AddonDesk } from './pages/AddonDesk';
 import { DisputesPage } from './pages/Disputes';
@@ -1746,6 +1747,7 @@ function ScreensPage() {
   const [q, setQ] = useState('');
   return <Gate rs={e.rs}>{() => <>
     <LayerBar e={e} note="A screen that is off is hidden in the app. Its server routes close only through the feature switch it belongs to (Features page). Account, safety, law and money-owed screens are always on." />
+    <ButtonSwitches e={e} />
     <Card title={`Screens · ${SCREEN_KEYS.length}`} extra={<div className="row"><Pill tone="red">{SCREEN_KEYS.filter(k => e.eff.screens[k] === false).length} off</Pill><Search v={q} set={setQ} ph="Filter screens…" /></div>}>
       {e.isLang && <div className="notready"><Icon name="key" size={16} /><span>A language can’t switch screens. Pick everyone, a zone or a creator tier above.</span></div>}
       <div className="sgrid">{SCREEN_KEYS.filter(k => (k + ' ' + k.replace(/([a-z0-9])([A-Z])/g, '$1 $2') + ' ' + (SCREEN_DESC[k] ?? '')).toLowerCase().includes(q.toLowerCase())).map(k => {

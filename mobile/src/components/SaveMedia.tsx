@@ -9,6 +9,7 @@ import { Icon } from './Icon';
 import { Chip } from './UI';
 import { CleanSave } from './CleanSave';
 import type { MakerStatus } from '../lib/maker';
+import { MyWatermark } from './MyWatermark';
 import { C, S, T } from '../theme/tokens';
 import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
@@ -53,6 +54,7 @@ export function SaveMedia({ postId, done }: { postId: string; done: () => void }
     {it && !it.clean && !it.review && !o.mine && o.cleanOffer ? <CleanSave postId={postId} item={it.item} offer={o.cleanOffer} busy={busy} onUnlocked={() => { setO(x => x && { ...x, items: x.items.map(i => (i.item === it.item ? { ...i, clean: true } : i)) }); return save('&clean=1'); }} /> : null}
     {it?.review ? <Text style={[T.small, { paddingHorizontal: S.md, paddingBottom: S.sm }]}>{$t("app.components.SaveMedia.review", "Your payment is under review. You don’t need to pay again.")}</Text> : null}
     {o.mine && o.items.length ? row($t("app.components.SaveMedia.others", "Others may save this"), allow, o.downloads) : null}
+    {o.mine && o.items.length && o.downloads ? <MyWatermark /> : null}
     {o.mine && share ? row($t("app.components.SaveMedia.remix", "Others may remix this (duet and stitch)"), setRemix, share.allowDuets) : null}
     {o.mine && share && embedOn ? row($t("app.components.SaveMedia.embed", "Other websites may show this"), setEmbed, share.allowEmbed) : null}
     {o.mine && def !== null ? row($t("app.components.SaveMedia.others_default", "New posts: others may save my media"), setDefault, def) : null}

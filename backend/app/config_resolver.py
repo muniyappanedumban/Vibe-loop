@@ -4,6 +4,7 @@ import copy, re, json, hashlib
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from . import models as M
+from . import button_rules as _buttons  # admin control of single buttons
 from . import sections_cfg as _sections  # admin control of collapsible sections
 
 # Our own Gen-Z names (server-driven). Screen keys never change — only labels/strings.
@@ -56,6 +57,7 @@ BASE_MENUS["back"] = {"home": "confirm", "hush": "glow"}  # EM-05-016: ask befor
 BASE = {
     "motion": __import__('app.motion_cfg', fromlist=['DEFAULT']).DEFAULT,
     "menus": BASE_MENUS,
+    "buttons": {},  # admin: {screen or "*": {English words: false}}; see button_rules (must-have ones never off)
     "sections": {},  # admin: {screen: {sectionId: {shown, open}}}; see sections_cfg (safety sections never hidden)
     "modules": {"social": True, "chat": True},
     "nav": {"social": NAV([("Home", "Hub", "home"), ("Explore", "Drift", "compass"), ("Create", "Make", "plus"), ("Motion", "Flicks", "play"), ("Profile", "Me", "user")]),
@@ -573,7 +575,7 @@ def user_layer(db: Session, uid: str) -> dict | None:
     if db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return read()     # unflushed changes: read through this session
     from .reqcache import remember
     return remember(("kv", USER_NS, uid), read)
-TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "downloads": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
+TOP_KEYS = {"wallet": dict, "entitlements": dict, "watermark": dict, "exports": dict, "downloads": dict, "studioTools": dict, "contentRules": dict, "remarks": dict, "designs": dict, "menus": dict, "motion": dict, "sections": dict, "buttons": dict, "navV2": dict, "modules": dict, "nav": dict, "screens": dict, "features": dict, "limits": dict, "fees": dict, "languages": dict, "banner": (dict, type(None)), "theme": dict, "moduleNames": dict, "rtc": dict, "defaults": dict, "access": dict, "security": dict, "privacy": dict, "safety": dict, "spam": dict, "addons": dict}
 TOP_KEYS["appearance"] = dict  # APPEAR-2
 TOP_KEYS["emojiKeyboard"] = dict
 TOP_KEYS["landingHelpAskSettings"] = dict
@@ -679,6 +681,7 @@ def resolve_with(ls: dict, country: str, zone: str, slab: str, lang: str, ver: i
     if ds := _DES.resolve(cfg.pop("designs", None), expand_theme_layer(campaign["theme"]) if campaign else None, deep_merge, check_contrast): cfg["theme"]["designs"] = ds
     cfg["theme"]["hash"] = theme_hash(cfg["theme"])
     cfg["sections"] = _sections.clean(cfg.get("sections"))
+    cfg["buttons"] = _buttons.clean(cfg.get("buttons"))
     if langs: cfg["languages"] = {**cfg["languages"], "available": langs.get("available", cfg["languages"]["available"]), "default": langs.get("default", "en")}
     for key in (f"country:{country}", f"zone:{zone}"):      # C/13: a country or zone may offer fewer of them, never more, and always the default one
         few = ((ls.get(key) or {}).get("languages") or {}).get("available")
@@ -927,6 +930,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
         return "wallet has eligible (a list of price-book categories)"
     if err := validate_menus(override.get("menus")): return err
     if err := _sections.validate(override.get("sections")): return err
+    if err := _buttons.validate(override.get("buttons")): return err
     if err := _UA.validate(override): return err
     if key.startswith("lang:") and "appearance" in override: return "A language layer may not change appearance"
     if err := _AP.validate(override): return err
