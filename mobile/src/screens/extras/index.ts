@@ -244,6 +244,8 @@ Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbe
 import { BusinessStampCard, MyStamps } from '../BusinessStamps';
 import { ShopVisit, ShopVisits, WinBack, WinBackOffers } from '../ShopVisits';
 import { FamilyAlert } from '../../components/ScamShield';
+import { ShopPrint, ShopPrints, ShopPrintPrices } from '../ShopPrint';
+Object.assign(ADDON_SCREENS, { ShopPrint, ShopPrints, ShopPrintPrices });      // shop + shopPrint (OFF); open jobs stay reachable when it is switched off
 Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, FamilyAlert });      // features.bizQrVisits, bizWinBack, familyShield (OFF)
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';

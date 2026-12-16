@@ -49,6 +49,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them
   PostAlerts: ['postAlerts'], DeletedPosts: ['deletedPosts'], NewParts: ['newParts'], LinksOpened: ['linksOpened'], AllFiles: ['allChatFiles'],   // more_glow.py, more_chat.py
   OldMoods: ['moodArchive', 'vibeArchive', 'statuses'],   // mood_archive.py
+  ShopPrint: ['shop', 'shopPrint'], ShopPrintPrices: ['shop', 'shopPrint'],      // ShopPrints stays open: a job already sent is finished
   ShopVisits: ['bizQrVisits'], ShopVisit: ['bizQrVisits'], WinBack: ['bizWinBack'], WinBackOffers: ['bizWinBack'], FamilyAlert: ['familyShield'],
   PartyJoin: ['watchParty'], PlayerSettings: ['inAppPlayer', 'playerEverywhere'], PhoneVideos: ['inAppPlayer', 'playerEverywhere', 'playerOpenWith'],   // media_player.py
 };

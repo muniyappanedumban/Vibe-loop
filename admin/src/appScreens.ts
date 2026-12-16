@@ -62,7 +62,7 @@ export const APP_SCREENS: string[] = [
   'Purchases', 'QrJoin', 'QrPairApprove', 'QueueLine', 'QueueLines', 'RajiAsk', 'Recall', 'RecipeDetail', 'RefundRequests',
   'RegionalHoods', 'RemixRelayChain', 'RemovalRequests', 'ResearchNotes', 'RetentionView', 'RjiLearn', 'RjiPhone', 'RjiTeam', 'RjiTools',
   'RjiVision', 'Rooms', 'SafeCircle', 'SafeSearch', 'SafetyCentre', 'SafetyNumber', 'SaleSplit', 'Saved', 'Scheduled',
-  'ScriptTogether', 'SearchAll', 'SendToDevices', 'SeriesView', 'ServiceStatus', 'SettingsBackup', 'ShopVisit', 'ShopVisits', 'SlowMagic',
+  'ScriptTogether', 'SearchAll', 'SendToDevices', 'SeriesView', 'ServiceStatus', 'SettingsBackup', 'ShopPrint', 'ShopPrintPrices', 'ShopPrints', 'ShopVisit', 'ShopVisits', 'SlowMagic',
   'Spaces', 'SpokenSearch', 'StickerStore', 'StoryMaker', 'StudioFx', 'StudioHub', 'StudyCards', 'StudyNoteView', 'Subscription',
   'SupportTicket', 'SupporterInvite', 'Tasks', 'ThoughtChain', 'TimeBox', 'Timers', 'Today', 'TopicPage', 'TrailNew',
   'TrailView', 'Trails', 'TravelHome', 'TravelPlace', 'Trip', 'TripCost', 'TwoTruthsRound', 'VaultTab', 'VibeControl',
