@@ -76,6 +76,7 @@ export const ON_AS_SHIPPED: readonly string[] = [
   'groupCalls',
   'groupInvites',
   'hiddenVault',
+  'hideOffButtons',
   'highlights',
   'hoodWatch',
   'hopBack',
