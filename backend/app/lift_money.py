@@ -229,7 +229,7 @@ def _asked(db: Session, u: M.User, about: str, bid: str) -> tuple[M.User, dict, 
     else:
         o = db.get(LO, bid); ok = o and o.person_id == u.id and o.state == "done" and (o.service == "parcel") == (about == "parcel"); did, at, place = (o.driver_id, o.state_at, (o.state_code, o.district)) if ok else (None, None, (None, None))
     d = db.get(M.User, did) if did else None
-    if not d or d.suspended or (d.settings or {}).get("deletedAt") or (at or 0) < M.now_ms() - LATEST or not lift.on(db, u, "liftTips") or not lift.on(db, d, "liftTips") or not lift.open_at(db, "liftTips", *place): raise no
+    if lift._hidden(db, u, d) or (at or 0) < M.now_ms() - LATEST or not lift.on(db, u, "liftTips") or not lift.on(db, d, "liftTips") or not lift.open_at(db, "liftTips", *place): raise no
     if not (r := tip_rule(db, *place)): raise no
     return d, r, bid
 

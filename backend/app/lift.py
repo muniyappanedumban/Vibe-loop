@@ -195,9 +195,13 @@ def free_now(db: Session, u: M.User, a: "Pt", service: str, begin: int, end: int
 
 # ---------------------------------------------------------------- what is shown
 def _first(u: M.User | None) -> str: return (u.name or "").split(" ")[0] if u else "Somebody who left"
-def driver_card(db: Session, uid: str | None, v: V | None, full: bool, stars: dict | None = None) -> dict | None:
-    """Before both said yes: first name, kind of vehicle and stars. The number plate and the chat only for that order, after it."""
-    d = db.get(M.User, uid) if uid else None
+def _left(db: Session, me: M.User, o: O, uid: str | None) -> bool:
+    """A finished order names nobody who left, is leaving or was stopped. While it runs both must know who comes."""
+    from .leaving import gone_for
+    return bool(uid) and o.state in L.OVER and gone_for(me, db.get(M.User, uid))
+def driver_card(db: Session, uid: str | None, v: V | None, full: bool, stars: dict | None = None, gone: bool = False) -> dict | None:
+    """Before both said yes: first name, kind of vehicle and stars. The number plate and the chat only for that order, after it. gone: from _left, then no name, picture, plate or account."""
+    d, full = db.get(M.User, uid) if uid and not gone else None, full and not gone
     if not v: return None
     return {"name": _first(d), "avatar": d.avatar_social if d else None, **((stars if stars is not None else stars_of(db, {uid} if uid else set())).get(uid) or {"stars": None, "of": 0}), "vehicle": {"kind": v.kind, "name": v.name, "colour": v.colour, "seats": v.seats, **({"plate": C.decrypt(v.plate_enc) if v.plate_enc else None} if full else {})}, **({"id": uid} if full and d else {})}
 def order_json(db: Session, o: O, me: M.User) -> dict:
@@ -208,10 +212,10 @@ def order_json(db: Session, o: O, me: M.User) -> dict:
          "price": o.price, "offer": o.offer, "tripId": o.trip_id, "women": o.women, "parcel": o.parcel or None, "why": o.why or None, "steps": [{"to": s["to"], "at": s["at"], "who": s["who"]} for s in o.steps or []], "live": o.live if o.state in ("booked", "here", "riding") and o.begin_at < now + HOUR else None,
          "canCancel": o.state in ("asking", "paying", "booked", "here")}
     if person:
-        d |= {"fee": o.fee, "feeGst": o.fee_gst, "driver": driver_card(db, o.driver_id, v, both) if o.driver_id else None, "code": C.decrypt(o.code_enc) if o.code_enc and o.state in ("booked", "here") else None, "endCode": C.decrypt(o.end_code_enc) if o.end_code_enc and o.state in ("booked", "here", "riding") else None}
+        d |= {"fee": o.fee, "feeGst": o.fee_gst, "driver": driver_card(db, o.driver_id, v, both, gone=_left(db, me, o, o.driver_id)) if o.driver_id else None, "code": C.decrypt(o.code_enc) if o.code_enc and o.state in ("booked", "here") else None, "endCode": C.decrypt(o.end_code_enc) if o.end_code_enc and o.state in ("booked", "here", "riding") else None}
         if o.state == "asking":
             rows = db.execute(select(A, V).join(V, V.id == A.vehicle_id).where(A.order_id == o.id, A.state == "yes").order_by(A.price, A.answered_at)).all(); rows = [r for r in rows if not _hidden(db, me, db.get(M.User, r[0].driver_id))]; s = stars_of(db, {a.driver_id for a, _ in rows}); d["answers"] = [{"id": a.id, "price": a.price, **driver_card(db, a.driver_id, w, False, s)} for a, w in rows]; d["asked"] = db.scalar(select(func.count()).select_from(A).where(A.order_id == o.id))
-    else: d |= {"person": {"name": _first(db.get(M.User, o.person_id) if o.person_id else None), **({"id": o.person_id} if both and o.person_id else {})}, "driverFee": o.driver_fee}
+    else: there = o.person_id and not _left(db, me, o, o.person_id); d |= {"person": {"name": _first(db.get(M.User, o.person_id) if there else None), **({"id": o.person_id} if both and there else {})}, "driverFee": o.driver_fee}
     if d["live"]:
         from .map_shapes import map_tiles
         d["map"] = map_tiles(db)
@@ -396,7 +400,7 @@ def work(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     rows = db.execute(select(O, A, V).join(A, A.order_id == O.id).join(V, V.id == A.vehicle_id).where(A.driver_id == u.id, A.state.in_(("rang", "yes")), O.state == "asking", O.until_at > M.now_ms()).order_by(O.until_at).limit(50)).all(); out = []
     for o, a, v in rows if on(db, u) else []:
         lim = limits(db, o.service, o.state_code, o.district)
-        if not lim or not o.person_id or _hidden(db, db.get(M.User, o.person_id), u): continue      # blocked since it rang: it is just gone
+        if not lim or not o.person_id or _hidden(db, u, db.get(M.User, o.person_id)): continue      # blocked, leaving or stopped since it rang: it is just gone
         n = o.seats if o.service == "way" else 1; t = db.get(T, o.trip_id) if o.trip_id else None; per = (t.per_km if t else v.per_km) or lim["least"]
         out.append({"id": o.id, "answer": a.state, "service": o.service, "from": o.from_name, "to": o.to_name, "fromAt": _rough(o.from_lat, o.from_lng), "toAt": _rough(o.to_lat, o.to_lng), "km": o.km, "far": o.far, "seats": o.seats, "laterAt": o.later_at, "until": o.until_at, "offer": o.offer, "price": a.price, "suggest": fare(lim, min(max(per, lim["least"]), lim["most"]), o.km, n), "least": fare(lim, lim["least"], o.km, n), "most": fare(lim, lim["most"], o.km, n),
                     "parcel": {k: v2 for k, v2 in (o.parcel or {}).items() if k in ("size", "kg", "what")} or None, "women": o.women, "person": {"name": _first(db.get(M.User, o.person_id) if o.person_id else None)}, "tripId": o.trip_id})

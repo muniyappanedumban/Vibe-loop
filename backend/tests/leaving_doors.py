@@ -417,7 +417,7 @@ KEPT = {
         "GET /travel/local", "GET /travel/trips/{tid}/sheet.pdf",      # states and districts; the trip's own stops and costs: the sheet prints no person
         "POST /auth/company/finish",      # company sign-in: the person's own account comes back to them
         "POST /companies/{oid}/reviews",      # next17: one's own review of a business comes back to its writer
-        "GET /companies/{oid}/cases", "POST /companies/{oid}/cases", "POST /companies/{oid}/cases/{cid}/say", "POST /companies/{oid}/cases/{cid}/solved", "GET /org/cases", "POST /org/cases/{cid}/answer",      # business_cases.py: the writer gets their own back; the business reads a name only when the writer chose so, and _names leaves out who is suspended or leaving
+        "GET /org/cases", "POST /org/cases/{cid}/answer",      # business_cases.py: the writer gets their own back; the business reads a name only when the writer chose so, and _names leaves out who is suspended or leaving
         "GET /travel/map/picks", "POST /towns/{tid}/invite", "POST /towns/{tid}/invite-friends", "GET /travel/browse", "GET /travel/emergency", "GET /travel/map/suggest", "POST /auth/staff/google", "POST /business/ads/easy", "POST /business/campaigns/{cid}/hold", "POST /business/campaigns/{cid}/run-again",
         "POST /business/campaigns/estimate", "POST /businesses/{biz}/booking", "POST /businesses/{biz}/enquiry"],
     "Tue 20:00 cut (15 Dec), read by vibeloop8. Place search, street names and places for you answer with public places from the map file only, never a person or where one is. The ad look options and an ad's own words and pictures answer the business with its own campaign": [
@@ -436,7 +436,7 @@ KEPT = {
     "Photos of a chat order, read by vibeloop3: only its buyer and its shop, and a write asks gone_for and blocks first (shop_proof._open)": [
         "POST /biz-orders/{oid}/proof", "POST /biz-orders/{oid}/proof/answer"],
     "Around our own apps (own_people.py, vibeloop8): _near asks gone_for and blocks before a family member is named, and a list in a chat names a person only after the same question, else it says Somebody": [
-        "GET /own-family", "PUT /own-family/asks", "POST /own-family/{uid}/answer", "POST /own-family/{uid}/told", "GET /own-together/{cid}", "POST /own-together/{cid}", "PATCH /own-together/{cid}", "PUT /own-together/{cid}/mine", "DELETE /own-together/{cid}/mine"],
+        "GET /own-family", "PUT /own-family/asks", "GET /own-together/{cid}", "POST /own-together/{cid}", "PATCH /own-together/{cid}", "PUT /own-together/{cid}/mine", "DELETE /own-together/{cid}/mine"],
     "Banners, other brands and our own apps, read by vibeloop3 (16 Dec): the answers name stores, brands and apps, never a person; a store's banner is left out when its owner is leaving (shop_base.seller_gone), and a store's own list, places and report open only for its own people (shop_base.store_of)": [
         "GET /apps/family", "GET /inapp/messages", "GET /shop/brands", "GET /shop/brands/{bid}", "GET /shop/stores/{sid}/banners/report"],
     "Shop, read by vibeloop9 (16 Dec). A customer reaches a store only through store_for or near, which ask seller_gone and the owner's suspension first; what comes back is the store, its services and times, never a person": [
@@ -455,5 +455,14 @@ KEPT = {
     "Paying for a banner of one's own store, read by vibeloop1 (shop_banners._mine): the pay page of the payer's own order": ["POST /shop/stores/{sid}/banners/{bid}/pay"],
     "A guest's answer to a 3D invitation, read by vibeloop1 (story3d.reply): the guest gets back their own typed name's thank-you; story3d._card gives nothing when the sender is gone": ["POST /_site/invitation/{token}/reply"],
     "A paper of one's own store, read by vibeloop1 (shop_needs.read, behind shop_base.store_of): the paper's kind, its state and what RAJI could read; no person": ["PUT /shop/stores/{sid}/papers/{paper}/read"],
+    "Lift, read by vibeloop9 (16 Dec; tests/test_lift_leaving.py). Search, the answers of drivers and the requests a driver sees ask lift._hidden first (leaving, stopped or blocked is left out). An order shows its two sides to each other while it runs, because both must know who comes; when it is over lift._left takes name, picture, plate and account away from somebody who is gone. The tips page asks _hidden": [
+        "GET /lift", "PUT /lift/me", "POST /lift/search", "GET /lift/work", "POST /lift/orders", "GET /lift/orders", "GET /lift/orders/{oid}", "POST /lift/orders/{oid}/cancel", "POST /lift/orders/{oid}/not-there", "POST /lift/orders/{oid}/pick", "POST /lift/orders/{oid}/step", "POST /lift/trips/{tid}/{what}", "GET /lift-tips/{about}/{bid}", "POST /lift-tips/{about}/{bid}"],
+    "Lift, read by vibeloop9. A driver's own vehicles with the vehicle's name, and the pay page of one's own fee: no other person": [
+        "GET /lift/vehicles", "POST /lift/vehicles", "PUT /lift/vehicles/{vid}", "POST /lift/vehicles/{vid}/send", "POST /lift/fees/{fid}/pay", "POST /lift/vehicles/{vid}/fee"],
+    "Help in danger, read by vibeloop9 (tests/test_lift_leaving.py). Trusted people, who asks me, who is coming and drivers nearby go through help_now._seen (gone_for). Only the one who asks for help is always shown to the people who were told, while it runs: in danger is in danger. After it, gone_for": [
+        "GET /me/help-now", "PUT /me/help-now", "POST /me/help-now/start", "DELETE /me/help-now/trusted/{uid}", "POST /help-now/asks/{uid}", "GET /help-now/{hid}", "POST /help-now/{hid}/come"],
+    "Read by vibeloop9. The person's own messages in their own chat: \"I have arrived\" (live_location._there, through send_into) and a bill put on a Hush Tab of that chat; a parcel's names are the ones its sender typed": [
+        "DELETE /own-together/{cid}",      # its starter ends it: the answer is only "no order"
+        "PUT /live-location/{sid}", "POST /me/all-bills/{source}/{bid}/share", "POST /shop/parcels"],
     "Long posts, read by vibeloop9: every post passes the feed's own _base and _visible before its writer is named": ["GET /reads"],
 }
