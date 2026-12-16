@@ -5,7 +5,7 @@ Nothing here takes money: a way to pay online is open only when vibeloop5's clos
 import logging, secrets
 from datetime import datetime, timedelta
 from fastapi import HTTPException
-from sqlalchemy import and_, delete, or_, select, update
+from sqlalchemy import and_, delete, func, or_, select, text, update
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_stock as K
 from .crypto_store import decrypt, encrypt
@@ -43,6 +43,14 @@ def pay_ways(db: Session, u: M.User, stores: list[S.ShopStore] = ()) -> list[dic
 # ---------------------------------------------------------------- making an order
 def _reply(code: str, words: str, cart: dict): return HTTPException(409, {"code": code, "message": words, "cart": cart})
 
+def _room(db: Session, pt: dict, js: dict) -> None:
+    """Orders an hour for one store (admin, Order limits). Counted under a lock, so two buyers at once can't both take the last place."""
+    most = (pt.get("limits") or {}).get("perHour")
+    if most is None: return
+    sid = pt["store"].id; db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"shophour:{sid}"})
+    n = db.scalar(select(func.count()).select_from(P).where(P.store_id == sid, P.at > M.now_ms() - B.HOUR, P.state.notin_(("cancelled", "refused")))) or 0
+    if n >= most: raise _reply("full", f"{pt['store'].name} has all the orders it can make this hour. Please try again a little later", js)
+
 def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None, when: int | None = None) -> O:
     """One order with a part for each store, or an error with the fresh cart. The same key gives the same order. The caller holds the cart's row and commits."""
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return o
@@ -51,6 +59,8 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     must_buy(db, u); js, q, parts = C.build(db, u, lines, ways, addr, offer, order_way, later_at if later_at else when); js["callOnArrival"] = call
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise _reply("sold_out" if any((l["problem"] or "").startswith(("Sold out", "Only ")) for p in js["parts"] for l in p["lines"]) else "closed", "Something in your cart changed. Please look again", js)
+    if any(p["json"].get("limit") for p in parts.values()): raise _reply("limit", "This order is outside the limits of the shop. Please look again", js)
+    for sid in sorted(parts): _room(db, parts[sid], js)
     if mark is not None and mark != q["seen"]: raise _reply("changed", "A price changed. Please look again", js)
     if not no_return_ok and any(p["noReturn"] for p in js["parts"]): raise _reply("no_return", "Confirm that you know which products have no return", js)
     stores = [p["store"] for p in parts.values()]; deliver = [p for p in parts.values() if p["way"] != "collect"]

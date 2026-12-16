@@ -1,10 +1,10 @@
 """The cart and its whole price. build() makes both from lines, so that a cart, a pay page and an order that comes every week are counted in the same way (shop_money.quote)."""
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_money as MO, shop_view as V
 
-COSTS = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier"}
+COSTS = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "night": "Night", "festival": "Festival", "weather": "Weather", "demand": "Many orders"}
 
 def address_json(a: S.ShopAddress) -> dict: return {"id": a.id, "label": a.label, **{"name": "", "phone": "", "text": "", **B.unseal(a.body)}, "pin": a.pin, "lat": a.lat, "lng": a.lng}
 def address_of(db: Session, u: M.User, aid: str | None) -> S.ShopAddress | None:
@@ -50,10 +50,14 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
                "items": [{"id": l["key"], "name": l["product"].title, "qty": l["qty"], "price": l["price"], "gstBps": L.bps(l["item"]), "hsn": l["item"].hsn, "noReturn": l["item"].no_return} for l in pt["lines"]]}
         for w in ws:
             kind = "courier" if w["id"] == "courier" else "delivery"
-            fee = MO.line(rules, kind, {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": w["id"]}, L.now, base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"]) if w["id"] != "collect" else None
+            fee = MO.line(rules, kind, {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": w["id"], "own": s.self_delivery}, L.now, base=sum((l["price"] or 0) * l["qty"] for l in pt["lines"]), metres=one["metres"], grams=one["grams"]) if w["id"] != "collect" else None
             w["fee"] = 0 if w["id"] == "collect" else fee["gross"] if fee and not fee.get("notSet") else None
         if order_way == "loopvib" and may_sell(db, s): ws = [{**w, "open": False, "why": "The store can't take new orders now"} for w in ws]      # its plan ended, or it owes LoopVib. The reason is told to the store only
         pt["json"] |= {"ways": ws, "way": chosen}; pt["way"] = chosen
+        w = {**where, **{k: one[k] for k in ("store", "brand", "category") if one[k]}, "way": order_way, "service": chosen, "own": s.self_delivery, "busy": busy(db, s, rules)}; base = sum((l["price"] or 0) * l["qty"] for l in pt["lines"]); one["busy"] = w["busy"]
+        if order_way == "loopvib" and chosen:
+            pt["limits"] = MO.limits(rules, w, L.now); pt["json"]["limit"] = MO.outside(pt["limits"], base, one["metres"], chosen == "collect")
+            pt["json"]["next"] = MO.next_step(rules, "delivery", w, L.now, base, one["metres"], one["grams"]) if chosen in ("quick", "standard") else None
         if not chosen or not next(w for w in ws if w["id"] == chosen)["open"]: bad = True
         ask.append({**one, "service": chosen})
     offers = [o for o in B.offers(db) if L.on("shopOffers")] if not bad else []
@@ -64,8 +68,15 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
         for k, n in COSTS.items():
             if sums := [l["gross"] for p in q["parts"] for l in p["extra"] if l["kind"] == k]: costs.append({"key": k, "name": n, "amount": sum(sums)})
         if q["buyerFee"]: costs.append({"key": "fee", "name": "LoopVib fee", "amount": q["buyerFee"]["gross"], "tax": q["buyerFee"]["tax"], "bps": q["buyerFee"]["bps"]})
-    js = {"parts": [p["json"] for p in parts.values()], "costs": costs, "total": q["total"] if q else goods, "mark": q["seen"] if q else "", "gstIncluded": True, "count": sum(x["qty"] for x in lines), "address": address_json(addr) if addr else None, "callOnArrival": False, "offer": code, "points": None, "ready": q is not None}
+    js = {"parts": [p["json"] for p in parts.values()], "costs": costs, "total": q["total"] if q else goods, "mark": q["seen"] if q else "", "gstIncluded": True, "gst": {"before": q["total"] - q["tax"], "tax": q["tax"]} if q else None, "count": sum(x["qty"] for x in lines), "address": address_json(addr) if addr else None, "callOnArrival": False, "offer": code, "points": None, "ready": q is not None}
     return js, q, parts
+
+def busy(db: Session, s: S.ShopStore, rules: list[dict]) -> int:
+    """How many packed orders near this store wait for each free delivery person. Counted only when a rule of the admin asks for it."""
+    if not any(r.get("busyFrom") is not None for r in rules): return 0
+    from . import shop_drivers as D
+    wait = db.scalar(select(func.count()).select_from(D.ShopJob).where(D.ShopJob.state == "open", D.ShopJob.from_pin == s.pin)) or 0
+    return wait // max(1, len(D.free_drivers(db, s.lat, s.lng, s.pin, "food" if s.kind == "food" else "stores")))
 
 def view(db: Session, u: M.User, c: S.ShopCart | None = None, order_way: str = "loopvib") -> tuple[dict, dict | None, dict, S.ShopAddress | None]:
     c = c or cart_of(db, u); a = address_of(db, u, c.address_id); js, q, parts = build(db, u, lines_of(db, u), c.ways or {}, a, c.offer, order_way)

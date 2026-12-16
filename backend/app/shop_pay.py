@@ -437,7 +437,7 @@ def _fee_at(db: Session, o: O, p: P) -> int:
 
 def _booked(x: dict, q: dict, backs: list[dict], cash: str) -> dict:
     """The journal's lines of one delivered part. They add up to nothing, with and without money back."""
-    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; carry_tax = MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] != "packing") * carry, sum(l["gross"] for l in q["extra"] if l["kind"] != "packing") or 1) if carry else 0
+    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] != "packing") * (carry - pays), sum(l["gross"] for l in q["extra"] if l["kind"] != "packing") or 1) if carry else 0
     paid = q["total"] - gone; gift = x["gift"] + (q["freeDelivery"] if ours else 0)
     lines = {"adjustments_expense": gift, OWED_TO: -x["toStore"], "revenue_commission": -(x["fee"] - x["feeTax"] + carry - carry_tax), "tax_payable": -(x["feeTax"] + carry_tax + x["tcs"] + x["tds"])}
     if cash != "store": lines[HELD if cash == "gateway" else "receivable"] = paid
@@ -542,7 +542,7 @@ def store_money(sid: str, cursor: int | None = None, limit: int = Query(50, ge=1
     store_of(db, u, sid, "accounts"); sums = dict(db.execute(select(SE.state, func.sum(SE.amount)).where(SE.store_id == sid).group_by(SE.state)).all()); now = sum(x.amount for x in ready_rows(db, sid))
     rows = list(db.execute(select(SE, O.number).join(P, P.id == SE.part_id).join(O, O.id == P.order_id).where(SE.store_id == sid, *([SE.at < cursor] if cursor else [])).order_by(SE.at.desc()).limit(limit)))
     return {"coming": int(sums.get("waiting") or 0) + int(sums.get("held") or 0) + int(sums.get("ready") or 0) - now, "ready": now, "next": rows[-1][0].at if len(rows) == limit else None,
-            "items": [{"id": x.id, "order": n, "partId": x.part_id, "state": x.state, "at": x.at, "ref": x.ref, "left": x.amount, **{k: x.sums.get(k) for k in ("comes", "sentAt", "sold", "packing", "delivery", "fee", "feeTax", "tcs", "tds", "tookCash", "toStore", "sent")}} for x, n in rows]}
+            "items": [{"id": x.id, "order": n, "partId": x.part_id, "state": x.state, "at": x.at, "ref": x.ref, "left": x.amount, **{k: x.sums.get(k) for k in ("comes", "sentAt", "sold", "packing", "delivery", "fee", "feeTax", "tcs", "tds", "tookCash", "storePays", "toStore", "sent")}} for x, n in rows]}
 
 def send(db: Session, store_id: str, ref: str, by: str) -> int:
     """Everything that is ready for this store went out together: released by the payment company, or sent by hand for cash our delivery people took. What the store owes us is counted off first; an order with an open complaint waits."""

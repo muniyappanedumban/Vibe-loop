@@ -1,5 +1,6 @@
 """The admin's money desks of the shop (shop_admin draws them, checks the staff right, the place and the reason, and writes the history).
 Nothing here has an amount of its own: every price, percent and limit starts as not set. A rule is ended and a new one made, never changed, so an old order keeps its own."""
+import re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select, tuple_
@@ -14,13 +15,39 @@ SE, ST, U, PL, W, R = S.ShopSettlement, S.ShopStore, S.ShopPlanUse, S.ShopPlan, 
 money = lambda n: {"unset": True} if n is None else {"paise": n}  # noqa: E731
 DRIVER = ("self_delivery",)
 EVERY = {"amount": ("Amount", "paise"), "bps": ("Hundredths of a percent (250 = 2.5%)", "number"), "least": ("Never less than", "paise"), "most": ("Never more than", "paise"), "freeFrom": ("Free from this order value", "paise"), "perKm": ("For each km", "paise"), "freeMetres": ("Metres included", "number"),
-         "perKg": ("For each kg", "paise"), "freeGrams": ("Grams included", "number"), "gstBps": ("GST, hundredths of a percent", "number"), "gstOnTop": ("GST comes on top", "switch")}
+         "perKg": ("For each kg", "paise"), "freeGrams": ("Grams included", "number"), "gstBps": ("GST, hundredths of a percent", "number"), "gstOnTop": ("GST comes on top", "switch"), "ownFree": ("No charge when the store brings it itself", "switch"), "busyFrom": ("Only when so many orders wait for each free delivery person", "number"),
+         "leastOrder": ("Order limits: smallest order", "paise"), "mostOrder": ("Order limits: biggest order", "paise"), "mostMetres": ("Order limits: farthest, in metres", "number"), "perHour": ("Order limits: orders an hour for one store", "number")}
+TEXTS = (("steps", "Price steps", "Order value from, up to km, price; the next step after a semicolon. Like 0, 3, 25; 199, 3, 15; 400, any, 0. Price 0 is free"), ("hours", "Only at these hours", "Like 22:00-06:00, also over midnight"), ("days", "Only on these days", "Like sat, sun, 2027-01-14"))
+PAYER = [["store", "The store"], ["buyer", "The buyer"]]
+def _paise(x: str, name: str) -> int:
+    if not re.fullmatch(r"\d{1,9}(\.\d{1,2})?", x): raise HTTPException(422, f"{name}: an amount like 25 or 25.50")
+    a, _, b = x.partition("."); return int(a) * 100 + int((b + "00")[:2])
+def read_steps(t: str) -> list[dict]:
+    out = []
+    for s in (y.strip() for y in t.replace("\n", ";").split(";")):
+        if not s: continue
+        x = [y.strip().lower().lstrip("₹").strip() for y in s.split(",")]
+        if len(x) != 3 or not (x[1] in ("any", "") or re.fullmatch(r"\d{1,3}(\.\d{1,3})?", x[1])): raise HTTPException(422, f"Step “{s[:40]}”: order value, km or any, price")
+        out.append({"from": _paise(x[0], "Order value"), "upTo": None if x[1] in ("any", "") else round(float(x[1]) * 1000), "amount": _paise(x[2], "Price of the step")})
+    return out
+def say_steps(ss: list[dict]) -> str: return "; ".join(f"from ₹{PA.rupees(x['from'])}, {'any distance' if x.get('upTo') is None else 'up to ' + format(x['upTo'] / 1000, 'g') + ' km'}: {'free' if not x['amount'] else '₹' + PA.rupees(x['amount'])}" for x in ss)
+def say_hours(h) -> str: return "-".join(f"{m // 60:02d}:{m % 60:02d}" for m in h)
+def _read_more(v: dict) -> dict:
+    out: dict = {}
+    if t := str(v.get("steps") or "").strip(): out["steps"] = read_steps(t)
+    if t := str(v.get("hours") or "").strip():
+        if not (m := re.fullmatch(r"(\d\d?):(\d\d)\s*-\s*(\d\d?):(\d\d)", t)) or any(int(m[i]) > 59 for i in (2, 4)): raise HTTPException(422, "Hours: like 22:00-06:00")
+        out["hours"] = [int(m[1]) * 60 + int(m[2]), int(m[3]) * 60 + int(m[4])]
+    if t := str(v.get("days") or "").strip(): out["days"] = [x.strip().lower()[:3] if x.strip()[:1].isalpha() else x.strip() for x in t.split(",") if x.strip()]
+    if v.get("payer"): out["payer"] = v["payer"]
+    return out
 def _int(v, name: str):
     if v in (None, ""): return None
     try: return int(str(v).strip())
     except ValueError: raise HTTPException(422, f"{name}: a whole number") from None
 def _words(r: dict) -> str:
-    out = [f"₹{PA.rupees(r['amount'])}" if r.get("amount") is not None else "", f"{r['bps'] / 100:g}%" if r.get("bps") is not None else "", f"₹{PA.rupees(r['perKm'])} a km" if r.get("perKm") is not None else "", f"₹{PA.rupees(r['perKg'])} a kg" if r.get("perKg") is not None else ""]
+    out = [f"₹{PA.rupees(r['amount'])}" if r.get("amount") is not None else "", f"{r['bps'] / 100:g}%" if r.get("bps") is not None else "", f"₹{PA.rupees(r['perKm'])} a km" if r.get("perKm") is not None else "", f"₹{PA.rupees(r['perKg'])} a kg" if r.get("perKg") is not None else "",
+           f"{len(r['steps'])} steps" if r.get("steps") else "", "limits" if any(r.get(k) is not None for k in MO.LIMITS) else ""]
     return " + ".join(x for x in out if x)
 def _scope(sc: dict) -> str: return " · ".join(f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in (sc or {}).items()) or "Everyone, all India"
 
@@ -37,11 +64,11 @@ def _fees(db: Session, side: str, q: SA.Ask) -> dict:
 def _fee_one(db: Session, side: str, rid: str) -> dict | None:
     kinds = [[k, PA.FEES[k]] for k in MO.KINDS if k != "banner" and (k in MO.LIFT) == (side == "lift") and (k != "driver_pay" or side == "driver")]
     fields = [{"key": "kind", "name": "Which fee", "kind": "choice", "choices": kinds, "value": None}, {"key": "on", "name": "This fee is taken", "note": "Off: the fee is not taken for these people, also when a wider rule takes it", "kind": "switch", "value": True},
-              *({"key": k, "name": n, "kind": t, "value": None} for k, (n, t) in EVERY.items()), *({"key": f"for_{k}", "name": n, "note": "Empty: everyone. Several with commas", "kind": "text", "value": None} for k, n in FOR), {"key": "from", "name": "From which day", "note": "Like 2026-12-20. Empty: now", "kind": "text", "value": None}]
+              *({"key": k, "name": n, "kind": t, "value": None} for k, (n, t) in EVERY.items()), *({"key": k, "name": n, "note": t, "kind": "text", "value": None} for k, n, t in TEXTS if side == "store"), *([{"key": "payer", "name": "Who pays it", "note": "Only night, festival, weather and demand. Empty: the store in Quick, the buyer elsewhere", "kind": "choice", "choices": PAYER, "value": None}] if side == "store" else []), *({"key": f"for_{k}", "name": n, "note": "Empty: everyone. Several with commas", "kind": "text", "value": None} for k, n in FOR), {"key": "from", "name": "From which day", "note": "Like 2026-12-20. Empty: now", "kind": "text", "value": None}]
     if rid == "new": return {"title": "A new fee", "tags": [], "place": {}, "facts": [], "actions": [{"key": "add", "name": "Add this fee", "fields": fields}]}
     x = db.get(R, rid)
     if not x or x.kind == "banner" or _side_of(x) != side: return None
-    facts = [["How much", "", _words(x.rule) or {"unset": True}], ["For whom", "", _scope(x.rule.get("scope"))], *([n, "", money(x.rule[k]) if t == "paise" else x.rule[k]] for k, (n, t) in EVERY.items() if x.rule.get(k) is not None and k != "bps"), ["From", "", {"at": x.from_at}], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"]]
+    facts = [["How much", "", _words(x.rule) or {"unset": True}], ["For whom", "", _scope(x.rule.get("scope"))], *([n, "", money(x.rule[k]) if t == "paise" else x.rule[k]] for k, (n, t) in EVERY.items() if x.rule.get(k) is not None and k != "bps"), *([["Steps", "", say_steps(x.rule["steps"])]] if x.rule.get("steps") else []), *([["Hours", "", say_hours(x.rule["hours"])]] if x.rule.get("hours") else []), *([["Days", "", ", ".join(x.rule["days"])]] if x.rule.get("days") else []), *([["Who pays", "", dict(PAYER)[x.rule["payer"]]]] if x.rule.get("payer") else []), ["From", "", {"at": x.from_at}], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"]]
     return {"title": PA.FEES.get(x.kind, x.kind), "tags": ["On" if x.rule.get("on") else "Off"], "place": {}, "facts": facts, "actions": [] if x.until_at else [{"key": "end", "name": "End this fee now"}]}
 FOR = (("state", "States (TN, KL)"), ("city", "Districts (TN:dharmapuri)"), ("zone", "Zones"), ("pin", "PIN codes"), ("store", "Stores"), ("person", "People"), ("brand", "Brands"), ("plan", "Plans"), ("category", "Kinds"), ("service", "Ways it comes (quick, standard, courier, collect), or kinds of lift (bike, auto, car, way, parcel)"), ("way", "Ways to order (loopvib, outside, store)"))
 
@@ -53,7 +80,7 @@ def _fee_act(db: Session, a: M.User, side: str, rid: str, action: str, reason: s
         if not x or x.until_at: raise HTTPException(409, "It has ended already")
         x.until_at, x.ended_by = now, a.id; return {"said": "Ended. Orders made before keep it"}
     sc = {k: [y.strip() for y in str(v[f"for_{k}"]).split(",") if y.strip()] for k, _ in FOR if v.get(f"for_{k}")} | ({"side": "driver"} if side == "driver" else {})
-    rule = {k: (v.get(k) is True if k == "gstOnTop" else _int(v.get(k), EVERY[k][0])) for k in EVERY}; rule = {k: x for k, x in rule.items() if x is not None and x is not False} | {"on": v.get("on") is not False, "scope": sc}
+    rule = {k: (v.get(k) is True if EVERY[k][1] == "switch" else _int(v.get(k), EVERY[k][0])) for k in EVERY}; rule = {k: x for k, x in rule.items() if x is not None and x is not False} | (_read_more(v) if side == "store" else {}) | {"on": v.get("on") is not False, "scope": sc}
     at = PA.period("day", str(v["from"]).strip())[0] if v.get("from") else now
     if v.get("from") and at < now and at + SP.DAY > now: at = now      # today
     if at < now - 60_000: raise HTTPException(422, "A fee can't begin in the past")

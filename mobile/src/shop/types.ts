@@ -13,8 +13,9 @@ export type Reviews = { stars: number | null; count: number; by: Record<'1' | '2
 export type Store = { id: string; name: string; open: boolean; until: string | null; km: number | null; lat: number | null; lng: number | null; checked?: boolean; kind?: string };
 export type Line = { id: string; productId: string; variantId: string | null; name: string; variant: string | null; picture: string | null; qty: number; price: number; was: number | null; problem: string | null; max: number | null };
 export type Cost = { key: string; name: string; amount: number };                       // products, offers (minus), gst, packing, delivery, fee …
-export type CartPart = { store: { id: string; name: string }; lines: Line[]; ways: ReachWay[]; way: string | null; noReturn: string[] };
-export type Cart = { parts: CartPart[]; costs: Cost[]; total: number; mark: string; gstIncluded: boolean; count: number; address: Address | null; callOnArrival: boolean; offer: string | null; points: { have: number; worth: number; use: boolean } | null };
+export type CartPart = { store: { id: string; name: string }; lines: Line[]; ways: ReachWay[]; way: string | null; noReturn: string[];
+  /** Outside the shop's order limits, and what is missing */ limit?: { why: 'least' | 'most' | 'far'; amount?: number; more?: number; metres?: number } | null; /** Buy so much more and the delivery costs less, or nothing */ next?: { more: number; fee: number } | null };
+export type Cart = { parts: CartPart[]; costs: Cost[]; total: number; mark: string; gstIncluded: boolean; gst?: { before: number; tax: number } | null; count: number; address: Address | null; callOnArrival: boolean; offer: string | null; points: { have: number; worth: number; use: boolean } | null };
 export type Address = { id: string; label: string; name: string; phone: string; text: string; pin: string; lat?: number | null; lng?: number | null };
 export type PayWay = { id: string; name: string; note: string | null; open: boolean; why: string | null };
 export type OrderWay = 'loopvib' | 'outside' | 'store';      // LoopVib takes the order · the store's own page · straight to the store, in its chat

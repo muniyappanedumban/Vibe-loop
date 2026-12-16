@@ -51,7 +51,7 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
             out = [{"id": s.id, "store": s.name, "city": s.town, "orders": 1, "sold": x.sums["sold"], "back": 0} for x, p, o, s in ps] + [{"id": s.id, "store": s.name, "city": s.town, "orders": 0, "sold": sum(l["gross"] for l in r["lines"]), "back": sum(l["gross"] for l in r["lines"])} for r, p, o, s in _backs(db, a, b, store, near) if p.state == "delivered"]
             return [{**r, "net": r["sold"] - r["back"]} for r in _group(out, ("id", "store", "city"), ("orders", "sold", "back"))]
         if name == "store_fees": return _group([{"id": s.id, "store": s.name, "sold": x.sums["sold"], "fee": x.sums["fee"] - x.sums["feeTax"], "feeTax": x.sums["feeTax"]} for x, p, o, s in ps], ("id", "store"), ("sold", "fee", "feeTax"))
-        if name == "to_stores": return [{"at": x.at, "order": o.number, "comes": x.sums.get("comes"), "store": s.name, **{k: x.sums.get(k) for k in ("sold", "packing", "delivery", "fee", "tcs", "tds", "tookCash", "toStore")}, "state": {"waiting": "Coming", "ready": "Ready", "paid": "Sent", "held": "Held"}[x.state], "reference": x.ref} for x, p, o, s in ps]
+        if name == "to_stores": return [{"at": x.at, "order": o.number, "comes": x.sums.get("comes"), "store": s.name, **{k: x.sums.get(k) for k in ("sold", "packing", "delivery", "storePays", "fee", "tcs", "tds", "tookCash", "toStore")}, "state": {"waiting": "Coming", "ready": "Ready", "paid": "Sent", "held": "Held"}[x.state], "reference": x.ref} for x, p, o, s in ps]
         if name == "collected":
             seen: set = set(); out = []
             for x, p, o, s in ps:
@@ -64,12 +64,12 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
             out: dict = {}
             for x, p, o, s in ps:
                 if p.service == "collect": continue
-                r = out.setdefault((s.town, p.service), {"city": s.town, "service": {"quick": "Quick", "standard": "Normal", "courier": "Courier"}[p.service], "jobs": 0, "amount": 0, "toDriver": 0}); r["jobs"] += 1; r["amount"] += sum(l["gross"] for l in p.quote["extra"] if l["kind"] != "packing")
+                r = out.setdefault((s.town, p.service), {"city": s.town, "service": {"quick": "Quick", "standard": "Normal", "courier": "Courier"}[p.service], "jobs": 0, "amount": 0, "stores": 0, "toDriver": 0}); r["jobs"] += 1; r["amount"] += sum(l["gross"] for l in p.quote["extra"] if l["kind"] != "packing"); r["stores"] += sum(l["gross"] for l in p.quote.get("storePays") or [])
                 if not p.quote["selfDelivery"]: r["toDriver"] = None if r["toDriver"] is None or pay.get(p.id) is None else r["toDriver"] + pay[p.id]
-            return [{**r, "left": None if r["toDriver"] is None else r["amount"] - r["toDriver"]} for r in out.values()]
+            return [{**r, "left": None if r["toDriver"] is None else r["amount"] + r["stores"] - r["toDriver"]} for r in out.values()]
         recs = []; seen = set()
         for x, p, o, s in ps:
-            m = x.sums; carry = sum(l["gross"] for l in p.quote["extra"] if l["kind"] != "packing"); tax = sum(l["tax"] for l in p.quote["extra"] if l["kind"] != "packing")
+            m = x.sums; carry = sum(l["gross"] for l in [*p.quote["extra"], *(p.quote.get("storePays") or [])] if l["kind"] != "packing"); tax = sum(l["tax"] for l in [*p.quote["extra"], *(p.quote.get("storePays") or [])] if l["kind"] != "packing")
             recs.append({"service": "Stores", "sold": m["sold"], "fee": m["fee"] - m["feeTax"], "feeTax": m["feeTax"], "cost": m["gift"]})
             if m["forCarrying"]: recs.append({"service": "Delivery", "fee": carry - tax, "feeTax": tax, "cost": pay.get(p.id)})
             if o.id not in seen and (f := next((c for c in o.costs or [] if c["key"] == "fee" and c["amount"]), None)): recs.append({"service": "Buyers' fee", "fee": f["amount"] - (f.get("tax") or 0), "feeTax": f.get("tax") or 0})
