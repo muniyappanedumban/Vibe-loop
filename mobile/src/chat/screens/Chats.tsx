@@ -1,4 +1,4 @@
-import { usePayShown } from '../../lib/payShown';
+import { payTitle, usePayShown } from '../../lib/payShown';
 import { MotionArt } from '../../components/MotionArt';
 import { ElderOffer, useElderVoice } from '../ElderMode';
 import { MovingAsk, PaperScan, PlayOnceRow } from '../PaperAndMore';
@@ -932,7 +932,7 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
     : payRef ? (
       <View style={{ gap: S.xs, minWidth: 180 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>₹{(payRef.amount / 100).toLocaleString('en-IN')}</Text>
         {payRef.status === 'paid' ? <Text style={{ color: me ? '#fff' : CC.aqua, fontWeight: '700' }}>{$t('app.chat.BizShop.paid', 'Paid')}</Text>
-          : !me && payNow ? <Pressable accessibilityRole="button" onPress={() => checkout(`/pay-requests/${payRef.id}/pay`, {}, (m: string) => m && undefined)}><Text style={{ fontWeight: '700', color: CC.aqua }}>{$t('app.chat.BizShop.pay_now', 'Pay now (UPI or card)')}</Text></Pressable> : null}
+          : !me && payNow ? <Pressable accessibilityRole="button" onPress={() => checkout(`/pay-requests/${payRef.id}/pay`, {}, (m: string) => m && undefined)}><Text style={{ fontWeight: '700', color: CC.aqua }}>{payTitle(`₹${(payRef.amount / 100).toLocaleString('en-IN')}`)}</Text></Pressable> : null}
         <Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{said}</Text></View>)
     : shopRef ? (
       <Pressable onPress={() => bizNav.navigate('BizShop', { id: shopRef.shop })} accessibilityRole="button" accessibilityLabel={`${shopRef.title}, ${$t('app.chat.BizShop.open_shop', 'Open shop')}`} style={{ gap: S.xs, minWidth: 180 }}>

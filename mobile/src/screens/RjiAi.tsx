@@ -1,7 +1,8 @@
 // RAJI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
-import { usePayShown } from '../lib/payShown';
+import { openPaymentResult } from '../lib/payResult';
+import { payTitle, usePayShown } from '../lib/payShown';
 import { FamilyControls } from '../components/ScamShield';
 import { PromoSlot } from '../components/PromoSlot';
 import { doAsk } from '../lib/playingNow';
@@ -277,7 +278,7 @@ export function RjiPlans({ navigation }: any) {
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_plans", "RAJI plans")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
   const trial = (tier: string) => { setBusy(true); call('POST', '/rji/trial', { tier }).then(() => { show('Trial started'); return load(); }).catch(e => setErr(e?.message ?? 'No trial')).finally(() => setBusy(false)); };
-  const buy = (tier: string, period: 'month' | 'year') => { setBusy(true); call<any>('POST', '/rji/subscribe', { tier, period }).then(o => { if (o?.payUrl) Linking.openURL(o.payUrl).catch(() => show('Could not open the payment page')); else show('Payment page is not available yet'); }).catch(e => setErr(e?.message ?? 'Not available')).finally(() => setBusy(false)); };
+  const buy = (tier: string, period: 'month' | 'year') => { setBusy(true); call<any>('POST', '/rji/subscribe', { tier, period }).then(o => { if (o?.payUrl) { Linking.openURL(o.payUrl).catch(() => show('Could not open the payment page')); if (o.orderId) openPaymentResult(o.orderId); } else show('Payment page is not available yet'); }).catch(e => setErr(e?.message ?? 'Not available')).finally(() => setBusy(false)); };
   const cancel = () => call<any>('POST', '/rji/cancel').then(r => { show(r.message); return load(); }).catch(e => setErr(e?.message));
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_ai_plans", "RAJI plans")} sub={p ? `${p.mine.name}${p.mine.paid ? ` · until ${new Date(p.mine.paid.endsAt).toLocaleDateString('en-IN')}` : ''}` : ''} />
@@ -289,7 +290,7 @@ export function RjiPlans({ navigation }: any) {
           {!shown || (t.month && (!mine || p.needsPlan)) ? null : <Text style={[T.h3, { color: k.ink, marginLeft: 12, flexShrink: 0 }]}>{t.month ? `${rupees(t.month)} / month` : t.tier === 'free' ? '₹0' : 'Contact'}</Text>}</View>
         {planWords(t.features).map(w => <Text key={w} style={[T.small, { color: k.soft, marginTop: 4 }]}>{w}</Text>)}
         {shown && t.month && (!mine || p.needsPlan) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{t.trialDays ? <Btn title={`${t.trialDays}-day trial`} kind="ghost" small onPress={() => trial(t.tier)} disabled={busy} /> : null}
-          <Btn title={`${rupees(t.month)} / month`} small onPress={() => buy(t.tier, 'month')} disabled={busy} />{t.year ? <Btn title={`${rupees(t.year)} / year`} kind="ghost" small onPress={() => buy(t.tier, 'year')} disabled={busy} /> : null}</View> : null}
+          <Btn title={`${payTitle(rupees(t.month))} / month`} small onPress={() => buy(t.tier, 'month')} disabled={busy} />{t.year ? <Btn title={`${payTitle(rupees(t.year))} / year`} kind="ghost" small onPress={() => buy(t.tier, 'year')} disabled={busy} /> : null}</View> : null}
       </Card>; })}
       {shown ? <Text style={[T.small, { color: k.soft }]}>{p.note}</Text> : null}
       {p.mine.paid && p.mine.paid.source !== 'admin' ? <Btn title={$t('app.screens.RjiPlans.cancel', 'Cancel my plan at its end date')} kind="ghost" onPress={cancel} /> : null}

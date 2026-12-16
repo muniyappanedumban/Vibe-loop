@@ -1,4 +1,5 @@
 // Memberships: what I joined, and (for a creator) my tiers and members. Seeing and cancelling what one has is never behind the money switch; everything that costs is.
+import { payTitle } from '../lib/payShown';
 import { EmptyArt } from '../components/EmptyArt';
 import { t as $t, useConfig } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
@@ -37,7 +38,7 @@ function Joined({ show, on }: { show: any; on: boolean }) {
   return <>{xs.map(m => <Card key={m.id} style={{ marginBottom: 8 }}><Ev motionKey="glow.r132_creators_membership_join" kind="pop" when={m.status === 'active'}><Text style={T.h3}>{m.tier?.name ?? 'A tier that is gone'}</Text></Ev>{m.tier ? <Text style={T.small}>{rupees(m.tier.price)} {$t("app.screens.Memberships.for_30_days", "for 30 days")}</Text> : null}<Text style={[T.body, { marginTop: 4 }]}>{says(m, now)}</Text>
     {canCancel(m, now) ? (ask === m.id ? <><Text style={[T.body, { marginVertical: 8 }]}>{$t("app.screens.Memberships.you_keep_it_until", "You keep it until")} {day(m.renewsAt)}, then it ends. Money already paid isn’t returned by this.</Text><View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn small kind="danger" title={busy ? 'Cancelling…' : 'Yes, cancel'} disabled={busy} onPress={() => cancel(m)} /><Btn small kind="ghost" title={$t("app.screens.Memberships.keep_it", "Keep it")} disabled={busy} onPress={() => setAsk(null)} /></View></>
       : <Btn small kind="ghost" title={$t("app.screens.Memberships.cancel", "Cancel")} disabled={busy} style={{ marginTop: 8 }} onPress={() => setAsk(m.id)} />) : null}
-    {on && m.tier?.active && m.status !== 'active' && m.renewsAt <= now ? <><RefundRule creatorId={m.creatorId} /><Btn small title={`Join again for ${rupees(m.tier.price)}`} style={{ marginTop: 8 }} disabled={busy} onPress={() => checkout('/earn/memberships/join', { tierId: m.tier!.id }, show)} /></> : null}</Card>)}</>;
+    {on && m.tier?.active && m.status !== 'active' && m.renewsAt <= now ? <><RefundRule creatorId={m.creatorId} /><Btn small title={payTitle(rupees(m.tier.price))} style={{ marginTop: 8 }} disabled={busy} onPress={() => checkout('/earn/memberships/join', { tierId: m.tier!.id }, show)} /></> : null}</Card>)}</>;
 }
 function Tiers({ show, on }: { show: any; on: boolean }) {
   const { xs, err, load, alive } = useList<Tier>('/me/earn/tiers'); const [st, setSt] = useState<any>(null); const [edit, setEdit] = useState<Tier | 'new' | null>(null); const [noPrice, setNoPrice] = useState(0); const [d, setD] = useState<Draft>(EMPTY); const [off, setOff] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -63,7 +64,7 @@ export function JoinTiers({ creatorId, show }: { creatorId: string; show: any })
   const on = useMoney(undefined, 'membership'); const [xs, setXs] = useState<Tier[]>([]);
   useEffect(() => { let live = true; setXs([]); if (on) tiersOf<Tier[]>(creatorId).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
   if (!on || !xs.length) return null;
-  return <Section title={$t("app.screens.Memberships.memberships", "Memberships")}>{xs.map(t => <Ev key={t.id} motionKey="glow.r132_creators_membership_tier" kind="rise"><Card style={{ marginBottom: 8 }}><Text style={T.h3}>{t.name}</Text><Text style={T.small}>{rupees(t.price)} {$t("app.screens.Memberships.for_30_days_paid_once_it_isn_t_renewed_b", "for 30 days, paid once. It isn’t renewed by itself.")}</Text>{t.perks.map(p => <Text key={p} style={T.small}>• {p}</Text>)}{t.joined ? <Text style={[T.body, { marginTop: 8 }]}>{$t("app.screens.Memberships.you_have_this_one", "You have this one.")}</Text> : <><RefundRule creatorId={creatorId} /><Btn small title={`Join for ${rupees(t.price)}`} style={{ marginTop: 8 }} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></>}</Card></Ev>)}</Section>;
+  return <Section title={$t("app.screens.Memberships.memberships", "Memberships")}>{xs.map(t => <Ev key={t.id} motionKey="glow.r132_creators_membership_tier" kind="rise"><Card style={{ marginBottom: 8 }}><Text style={T.h3}>{t.name}</Text><Text style={T.small}>{rupees(t.price)} {$t("app.screens.Memberships.for_30_days_paid_once_it_isn_t_renewed_b", "for 30 days, paid once. It isn’t renewed by itself.")}</Text>{t.perks.map(p => <Text key={p} style={T.small}>• {p}</Text>)}{t.joined ? <Text style={[T.body, { marginTop: 8 }]}>{$t("app.screens.Memberships.you_have_this_one", "You have this one.")}</Text> : <><RefundRule creatorId={creatorId} /><Btn small title={payTitle(rupees(t.price))} style={{ marginTop: 8 }} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></>}</Card></Ev>)}</Section>;
 }
 
 /** R105 "Join to see": on a creator's profile when they have members-only posts this person can't see (the server omits them).
@@ -77,6 +78,6 @@ export function MembersJoinCard({ creatorId, show }: { creatorId: string; show: 
     <Ev motionKey="glow.r132_creators_exclusive_lock" kind="wobble"><Text style={T.h3}>{$t("app.r105.locked_title", "Members-only posts")}</Text></Ev>
     <Text style={[T.small, { marginBottom: 8 }]}>{`${j.count} ${j.count === 1 ? $t("app.r105.post", "post") : $t("app.r105.posts", "posts")} · ${j.upgrade ? $t("app.r105.upgrade_to_see", "upgrade to see them") : $t("app.r105.join_to_see", "join to see them")}`}</Text>
     {j.offer.map(t => <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Text style={[T.body, { flex: 1 }]}>{t.name} · {rupees(t.price)}</Text>
-      {money ? <><RefundRule creatorId={creatorId} /><Btn small title={j.upgrade ? $t("app.r105.upgrade", "Upgrade") : $t("app.r105.join", "Join")} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></> : null}</View>)}
+      {money ? <><RefundRule creatorId={creatorId} /><Btn small title={payTitle(rupees(t.price))} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></> : null}</View>)}
   </Card></Ev>;
 }

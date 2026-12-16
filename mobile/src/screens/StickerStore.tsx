@@ -1,6 +1,6 @@
 // L199 sticker store (features.stickerStore, OFF): packs the admin published, at the admin's price. Buying goes through the price book quote:
 // small amounts are paid with credits, larger ones through PaySheet. The pack is granted only by the verified payment (server), never here.
-import { usePayShown } from '../lib/payShown';
+import { payTitle, usePayShown } from '../lib/payShown';
 import { t as $t } from '../lib/config';
 import { usePulled } from '../lib/usePulled';
 import React, { useEffect, useState } from 'react';
@@ -39,7 +39,7 @@ export function StickerStore() {
             {p.art.slice(0, 12).map(a => <Image key={a} source={{ uri: showUrl(a) ?? a }} style={{ width: 64, height: 64, marginRight: 8 }} resizeMode="contain" accessibilityLabel={`${p.title} sticker`} />)}
           </ScrollView>
           {p.owned ? <Text style={T.body}>{$t("app.screens.StickerStore.owned", "In your stickers")}</Text>
-            : p.available && p.price ? <View><Btn title={`${$t("app.screens.StickerStore.buy", "Buy")} ${inr(p.price)}`} disabled={!!busy} onPress={() => buy(p)} /></View>
+            : p.available && p.price ? <View><Btn title={payTitle(inr(p.price))} disabled={!!busy} onPress={() => buy(p)} /></View>
             : <Text style={T.small}>{$t("app.screens.StickerStore.not_for_sale", "Not on sale right now.")}</Text>}
         </Card>))}
       <PaySheet order={pay} title={$t("app.screens.StickerStore.pay_title", "Sticker pack")} onClose={() => { setPay(null); load(); }} />

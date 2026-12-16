@@ -1,4 +1,4 @@
-import { payShown, usePayShown, type PayKind } from '../lib/payShown';
+import { payTitle, payShown, usePayShown, type PayKind } from '../lib/payShown';
 import { FeeLine } from '../components/FeeLine';
 import { appOf, appsOf, type App } from '../lib/myPlan';
 import { liveSheet } from '../theme/liveSheet';
@@ -141,7 +141,7 @@ export function Stash({ navigation }: any) {
             <View style={{ paddingHorizontal: 10, paddingBottom: 10 }}>
               <Text style={{ fontWeight: '700', fontSize: 18, marginVertical: 6, color: C.ink }}>{p.price.amount === 0 ? 'Free' : p.price.display}</Text>
               <Mo motionKey="glow.r72_kiosk_shop_paid_files_stash_item_tuck" trigger={!!p.owned}>{p.owned ? <Btn small kind="ghost" title={$t("app.screens.Money2.open", "Open")} icon="download" onPress={() => openPurchase(p.id, show)} />
-                : <Btn small title={p.price.amount === 0 ? 'Get' : 'Buy'} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}</Mo>
+                : <Btn small title={p.price.amount === 0 ? 'Get' : payTitle(p.price.display)} onPress={() => checkout('/store/orders', { productId: p.id }, show)} />}</Mo>
             </View>
           </Card>); })}
       </View>
@@ -193,7 +193,7 @@ export function BackstagePass({ navigation, route }: any) {
           <Text style={{ color: '#fff', fontWeight: '700', fontSize: 32, marginTop: 4 }}>{p.price.display}<Text style={{ fontSize: 14 }}> / {p.period}</Text></Text>
           {(p.price as any).gstIncluded > 0 ? <Text style={{ color: 'rgba(255,255,255,.9)', fontSize: 13 }}>{$t('app.screens.Money2.gst_inside', 'GST inside this price:')} ₹{((p.price as any).gstIncluded / 100).toFixed(2)} ({(p.price as any).gstPercent}%)</Text> : null}
           {p.perks.map(x => <Text key={x} style={{ color: 'rgba(255,255,255,.9)', fontWeight: '700', marginTop: 4 }}>• {x}</Text>)}
-          <PlanBuy planId={p.id} onBuy={b => checkout('/money/subscribe', b, show)} />
+          <PlanBuy planId={p.id} price={p.price.display} onBuy={b => checkout('/money/subscribe', b, show)} />
           {me && !me.subscription ? <PlanTrial planId={p.id} days={p.trialDays ?? 0} onDone={() => navigation.navigate('Subscription')} onError={m => show(m, 'err')} /> : null}
         </LinearGradient></Mo>))}
       {!plans.length && !err && !loading ? <Text style={T.small}>{$t("app.screens.Money2.no_plans_yet", "No plans available yet.")}</Text> : null}
@@ -212,7 +212,7 @@ export function Props({ route }: any) {
       <View style={{ marginTop: S.lg }}><Field label={$t("app.screens.Money2.note_optional", "Note (optional)")} value={note} onChangeText={setNote} maxLength={120} /></View>
       <PayLabel /><PayMethods />
       <RefundRule creatorId={to} /><FeeLine kind="tip" amount={amt} creatorId={to} />
-      <Btn title={`Send ₹${amt / 100} Props`} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, note }, show)} />
+      <Btn title={payTitle(`₹${amt / 100}`)} icon="star" onPress={() => checkout('/money/tips', { to, amount: amt, note }, show)} />
     </Screen>{toast}</View>
   );
 }

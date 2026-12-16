@@ -1842,6 +1842,7 @@
   "app.components.MoodSearch.none": "No posts found.",
   "app.components.MoodSearch.title": "By mood",
   "app.components.OurApps.close": "Close",
+  "app.components.PaySheet.see": "I paid on the other phone",
   "app.components.PaySheet.close": "Close",
   "app.components.PaySheet.close_payment": "Close payment",
   "app.components.PaySheet.code_that_opens_the_payment_page_on_anot": "Code that opens the payment page on another phone",
@@ -16586,5 +16587,18 @@
   "app.components.AccountAccess.open_it": "What I can do",
   "app.components.AccountAccess.second_note": "Another account can have its own one-time fee. You see the price before you pay, and the accounts you have stay as they are.",
   "app.screens.JoinFee.optional": "(you may leave it empty)",
-  "app.screens.JoinFee.district": "District"
+  "app.screens.JoinFee.district": "District",
+  "app.screens.Payments.w_store": "Waiting for the store to accept.",
+  "app.screens.Payments.w_driver": "Waiting for the driver to accept.",
+  "app.screens.Payments.w_helper": "Waiting for the helper to accept.",
+  "app.screens.Payments.w_creator": "Waiting for the creator to accept.",
+  "app.screens.Payments.successful": "Payment successful",
+  "app.screens.Payments.waiting_bank": "Waiting for the bank",
+  "app.screens.Payments.dont_pay_again": "Don’t pay again yet. We are still asking the bank.",
+  "app.screens.Payments.see_order": "See your order",
+  "app.screens.Payments.ask_raji": "Ask RAJI about this payment",
+  "app.screens.Payments.raji_ask": "What happened with my payment",
+  "app.screens.Payments.write_us": "Write to our team",
+  "app.screens.Payments.write_us_sub": "A person answers here in the app",
+  "app.lib.payShown.pay": "Pay"
 }

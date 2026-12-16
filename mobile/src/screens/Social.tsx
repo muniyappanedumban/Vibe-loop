@@ -1,4 +1,4 @@
-import { usePayShown } from '../lib/payShown';
+import { payTitle, usePayShown } from '../lib/payShown';
 import { useReduceMotion } from '../lib/motion';
 import { storyRoom } from '../lib/storyRoom';
 import { AddYoursCard } from '../components/StoryMore';
@@ -207,7 +207,7 @@ function EarlyLocked({ p }: { p: Post }) {
       <MoodAvatar userId={p.by} name={c.name} hue={c.hue} size={40} /><View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{c.name}</Text><Text style={T.small}>{ago(p.at)}</Text></View></View>
     <Text style={T.h3}>{$t('app.screens.Social.early_title', 'Early access')}</Text>
     <Text style={[T.small, { marginTop: S.xs }]}>{(buys ? $t('app.screens.Social.early_body', 'Fans who pay see this Drop now. Everyone sees it in about {h} h.') : $t('app.screens.Social.early_wait', 'Everyone sees this Drop in about {h} h.')).replace('{h}', String(hrs))}</Text>
-    {e.pricePaise && buys ? <Btn small title={$t('app.screens.Social.early_buy', 'See it now · ₹{p}').replace('{p}', String(e.pricePaise / 100))} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
+    {e.pricePaise && buys ? <Btn small title={payTitle(`₹${e.pricePaise / 100}`)} style={{ marginTop: S.sm, alignSelf: 'flex-start' }}
       onPress={() => require('./Money2').checkout(`/posts/${encodeURIComponent(p.id)}/early-access/buy`, {}, show)} /> : null}{toast}</Card>;
 }
 function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch, onHide }: { p: Post; navigation: any; inDetail?: boolean; active?: boolean; onWatch?: (p: Post, index: number) => void; onHide?: (p: Post, reason: string | null) => void }) {
