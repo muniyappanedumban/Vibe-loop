@@ -16,7 +16,7 @@ export function WorthItLine({ postId, mine, navigation }: { postId: string; mine
   }, [on, postId]);
   if (!on || !p || p.of !== postId || (!p.v && !mine)) return null;
   return (
-    <Ev motionKey="both.moment_worthit_01" kind="rise"><Pressable accessibilityRole="button" onPress={() => { setTap(n => n + 1); navigation.navigate(p.v ? 'WorthIt' : 'WorthItEdit', { id: postId }); }}
+    <Ev motionKey="both.moment_worthit_01" kind="rise"><Pressable accessibilityRole="button" onPressIn={() => setTap(n => n + 1)} /* at the touch: the page opens over it on release */ onPress={() => navigation.navigate(p.v ? 'WorthIt' : 'WorthItEdit', { id: postId })}
       style={{ marginHorizontal: 14, marginTop: 10, padding: 12, minHeight: 44, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
       <Ev motionKey="both.moment_worthit_02" kind="wobble" when={tap > 0} trigger={tap}><Text style={T.tiny}>WORTHIT</Text></Ev><Text style={T.body} numberOfLines={2}>{p.v ? p.v.name : 'Name the product in this post'}</Text>
     </Pressable></Ev>
