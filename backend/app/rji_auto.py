@@ -261,36 +261,55 @@ def _work_one(db: Session, owner: M.User, n: dict) -> None:
     """One pending note: the rule again (it may have changed), the draft, then auto-send or the inbox. Raises on a real fault; the caller logs and drops it."""
     if n["kind"] == "call":
         from .rji_phone import work_call; work_call(db, owner, n); return
-    now = M.now_ms(); fid = "autoReply" if n["kind"] == "dm" else "comments"
-    g = _ready(db, owner, fid)
-    if not g: return
-    rule = _matching(rules_of(db, owner.id), n["kind"], n.get("heard") or "", now)
-    if not rule: return
-    from .v2common import blocked_between
-    if n.get("senderId") and blocked_between(db, owner.id, n["senderId"]): return
-    if n["kind"] == "dm":
-        c = db.get(M.Conv, n["convId"]); X = M.ChatMsg
-        if not c or owner.id not in (c.members or []) or _private_chat(db, owner.id, c.id) or not _still_there(db, n.get("msgId")): return
-        if rule.get("then", "reply") != "reply": run_note(db, owner, rule, c.id, n.get("from")); return
-        last = db.scalar(select(X.at).where(X.conv_id == c.id, X.sender == owner.id, X.meta["auto"].as_string() == "rji").order_by(X.at.desc()).limit(1))
+    now = M.now_ms(); ok = _may_act(db, owner, n, now)
+    if not ok: return
+    g, rule, place, cm = ok
+    if rule.get("then", "reply") != "reply": run_note(db, owner, rule, place.id, n.get("from")); return
+    dm = n["kind"] == "dm"; X = M.ChatMsg
+    if dm:
+        last = db.scalar(select(X.at).where(X.conv_id == place.id, X.sender == owner.id, X.meta["auto"].as_string() == "rji").order_by(X.at.desc()).limit(1))
         if last and now - last < 3_600_000: return      # once an hour per chat
-        # a reply accepts a message request: only the person's own tap may do that, so a stranger's message waits in the inbox
-        alone = rule["mode"] == "auto" and may_self_send(db, owner, g.get("approval"), c.id) and not ((c.state or {}).get(owner.id) or {}).get("request")
-        text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], last is None, alone)
-        if alone:
-            from .routes_chat import add_message, publish_msg
-            with db.begin_nested(): r = add_message(db, c, owner, "text", text, meta={"auto": "rji", "lang": lang})
-            audit(db, owner.handle, "rji.act", f"autoReply dm {c.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, c.id, n.get("from"), "sent"); db.commit(); publish_msg(db, c, r); return
-        _queue(db, owner, {"kind": "dm", "convId": c.id, "msgId": n.get("msgId"), "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); _ran(db, owner, rule, c.id, n.get("from"), "draft"); return
-    p = db.get(M.Post, n["postId"]); cm = db.get(M.Comment, n["commentId"])
-    if not p or not cm or p.author_id != owner.id: return
-    if rule.get("then", "reply") != "reply": run_note(db, owner, rule, p.id, n.get("from")); return
-    mark = db.get(M.KV, (NS, f"commented:{owner.id}:{p.id}"))      # a marker, not the text: the disclosure goes out once per post
-    alone = rule["mode"] == "auto" and may_self_send(db, owner, g.get("approval"), None)
-    text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], mark is None, alone)
+        first = last is None
+    else: first = db.get(M.KV, (NS, f"commented:{owner.id}:{place.id}")) is None      # a marker, not the text: the disclosure goes out once per post
+    alone = _alone(db, owner, g, rule, place, dm); uid = owner.id
+    text, lang = draft_for(db, owner, g["tier"], rule, n["heard"], first, alone)
+    # Writing can take seconds. Everything is asked again, from fresh rows, before a word goes out or is kept (vibeloop8, 16 Dec).
+    db.commit(); db.expire_all(); owner = db.get(M.User, uid, populate_existing=True)
+    if not owner or owner.suspended: return
+    ok = _may_act(db, owner, n, M.now_ms())
+    if not ok or ok[1] != rule: return      # taken back, or the rule was changed or deleted: nothing goes out
+    g, rule, place, cm = ok; alone = alone and _alone(db, owner, g, rule, place, dm)      # back to "ask first" meanwhile: it waits in the inbox
+    if alone and dm:
+        from .routes_chat import add_message, publish_msg
+        with db.begin_nested(): r = add_message(db, place, owner, "text", text, meta={"auto": "rji", "lang": lang})
+        audit(db, owner.handle, "rji.act", f"autoReply dm {place.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, place.id, n.get("from"), "sent"); db.commit(); publish_msg(db, place, r); return
     if alone:
-        _comment_as(db, owner, p, cm, text); audit(db, owner.handle, "rji.act", f"comments {p.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, p.id, n.get("from"), "sent"); db.commit(); return
-    _queue(db, owner, {"kind": "comment", "postId": p.id, "commentId": cm.id, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); _ran(db, owner, rule, p.id, n.get("from"), "draft")
+        _comment_as(db, owner, place, cm, text); audit(db, owner.handle, "rji.act", f"comments {place.id} risk=medium tier={g['tier']}"); _ran(db, owner, rule, place.id, n.get("from"), "sent"); db.commit(); return
+    where = {"kind": "dm", "convId": place.id, "msgId": n.get("msgId")} if dm else {"kind": "comment", "postId": place.id, "commentId": cm.id}
+    _queue(db, owner, {**where, "from": n.get("from"), "heard": n["heard"], "draft": text, "lang": lang, "mode": rule["mode"]}); _ran(db, owner, rule, place.id, n.get("from"), "draft")
+
+def _alone(db: Session, owner: M.User, g: dict, rule: dict, place, dm: bool) -> bool:
+    """May it go out without a tap? A reply accepts a message request: only the person's own tap may do that, so a stranger's message waits in the inbox."""
+    if rule["mode"] != "auto" or not may_self_send(db, owner, g.get("approval"), place.id if dm else None): return False
+    return not dm or not ((place.state or {}).get(owner.id) or {}).get("request")
+
+def _may_act(db: Session, owner: M.User, n: dict, now: int) -> tuple | None:
+    """Every question before RAJI answers for somebody: the stops, the switches, the rule, the block, and that the message is still there.
+    Asked before the model writes and again before anything goes out. (gate, rule, chat or post, comment) or None."""
+    from .ai_stop import stopped
+    if stopped(db): return None
+    g = _ready(db, owner, "autoReply" if n["kind"] == "dm" else "comments")
+    if not g: return None
+    rule = _matching(rules_of(db, owner.id), n["kind"], n.get("heard") or "", now)
+    from .v2common import blocked_between
+    if not rule or (n.get("senderId") and blocked_between(db, owner.id, n["senderId"])): return None
+    if n["kind"] == "dm":
+        from .more_chat import raji_out
+        c = db.get(M.Conv, n["convId"], populate_existing=True)
+        if not c or owner.id not in (c.members or []) or raji_out(c) or _private_chat(db, owner.id, c.id) or not _still_there(db, n.get("msgId")): return None
+        return g, rule, c, None
+    p = db.get(M.Post, n["postId"], populate_existing=True); cm = db.get(M.Comment, n["commentId"], populate_existing=True)
+    return (g, rule, p, cm) if p and cm and not cm.held and p.author_id == owner.id else None
 
 def _comment_as(db: Session, owner: M.User, p: M.Post, under: M.Comment | None, text: str) -> M.Comment:
     """A comment by the person, the way the comment route stores one: the safety words look and the notices go out too (vibeloop8 LOW)."""
@@ -461,9 +480,11 @@ def run_due(db: Session, now: int | None = None) -> int:
     from .ai_stop import stopped
     if stopped(db): return 0
     from .realtime import feature
+    from .rji_ai import settings_of
     for key in list(db.scalars(select(M.KV.key).where(M.KV.ns == NS, M.KV.key.like("tasks:%")))):
         uid = key.split(":", 1)[1]; owner = db.get(M.User, uid)
         if not owner or owner.suspended or not feature(db, owner, "rji") or not feature(db, owner, "rjiScheduling"): continue
+        if not settings_of(db, owner)["switches"]["scheduling"]: continue      # planning is off for this person: their tasks wait, none is lost
         try:
             row, items = _held(db, key); changed = False
             for t in items:

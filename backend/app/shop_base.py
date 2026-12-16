@@ -146,7 +146,7 @@ def fee_rules(db: Session) -> list[dict]:
     """The admin's rules as shop_money reads them. While our GST is off (no number, or the switch), no fee has GST in it: the bill says "No GST was taken", so the price, the books and the bill must agree."""
     from . import gst
     has = gst.on(db); no = () if has else ("gstBps", "gstOnTop"); rate = {"gstBps": int(gst.settings(db)["rateBps"] or 0)} if has else {}      # a rule of ours that says no rate has our own one, as the books have
-    return [{**(rate if r.kind not in ("packing", "delivery", "courier") else {}), **{k: v for k, v in r.rule.items() if k not in no}, "id": r.id, "kind": r.kind, "from": r.from_at, "until": r.until_at} for r in live_rows(db, S.ShopFeeRule)]
+    return [{**(rate if r.kind not in ("packing", "delivery", "courier", "driver_pay") else {}), **{k: v for k, v in r.rule.items() if k not in no}, "id": r.id, "kind": r.kind, "from": r.from_at, "until": r.until_at} for r in live_rows(db, S.ShopFeeRule)]
 
 def offers(db: Session) -> list[dict]:
     out = []
