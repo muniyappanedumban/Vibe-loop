@@ -33,7 +33,7 @@ def test_payments_to_look_at_leave_when_the_money_went_back(client, admin):
         alert(db, db.get(M.Order, "ord_tx0"), "paid, but the same had been paid already; the same was also paid as ord_x: refund one of them"); alert(db, db.get(M.Order, "ord_tx1"), "gateway shows 5 paid, order is 2000"); db.commit()
     assert {x["id"]: x["twice"] for x in look()} == {"ord_tx0": True, "ord_tx1": False}
     with SessionLocal() as db:
-        db.add(Refund(order_id="ord_tx0", amount=1000, status="processed", reason="paid twice", by="admin")); db.get(M.Order, "ord_tx1").status = "cancelled"; db.commit()
+        db.add(Refund(order_id="ord_tx0", amount=1000, status="processed", reason="paid twice", requested_by="admin")); db.get(M.Order, "ord_tx1").status = "cancelled"; db.commit()
     assert look() == []
 
 def test_counted_by_way_plan_and_day(client, admin):
