@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 PARTS = ("shop", "shopNormal", "shopQuick", "shopSelfPickup", "shopCash")
 MORE = ("shopWallet", "shopUpi", "shopOffers", "shopPrint", "shopBookings")      # steps of their own: left out when the build doesn't have the switch
+OPEN = ("shopPrint",)      # closed in a place until opened there
 WHY = "virtual testers, local copy"
 WEEK = {d: [["00:00", "23:59"]] for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")}
 PIN, STREET, PHONE = "636701", "77 Secret Lane", "9000012345"
@@ -27,7 +28,7 @@ async def run(T, a, ps):
     missing = [k for k in PARTS if k not in have]
     if missing: T.NOT.append(f"the whole shop: this build has no switch {', '.join(missing)}"); return
     T.NOT.extend(f"{k}: {v}" for k, v in LATER.items())
-    buyer, rival, third, owner, other, packer, stranger, late = ps[:8]; NO = ("403", "404")
+    buyer, rival, third, owner, other, packer, stranger, late = ps[:8]; fan, pal = (ps[8:10] + [third, late])[:2]; NO = ("403", "404")
 
     async def place(values): await a.req("PUT", "/admin/shop/places/IN", {"values": values, "reason": WHY})
 
@@ -100,7 +101,7 @@ async def run(T, a, ps):
         need(all(x["state"] in ("refused", "cancelled") for x in (await p.req("GET", f"/shop/orders/{o['id']}"))["parts"] if sid in (None, x["store"]["id"])), "the part is not ended")
 
     try:
-        await step("admin: services open everywhere (local copy)", place({"shopQuick": True, "shopNormal": True}))
+        await step("admin: services open everywhere (local copy)", place({"shopQuick": True, "shopNormal": True, **{k: True for k in extra if k in OPEN}}))
         if not any(x["id"] == "grocery" for x in await a.req("GET", "/shop/kinds")): await step("admin: a kind of product", a.req("PUT", "/admin/shop/desks/kinds", {"values": {"add": "grocery = Grocery"}, "reason": WHY}))
         sid = await step("shop C1: a store waits for staff", store(owner, f"Kaveri {T.RUN}")); sid2 = await step("shop C1: a store waits for staff", store(other, f"Selvi {T.RUN}"))
         if not (sid and sid2): T.NOT.append("every shop step after opening a store: no store could be made"); return
@@ -172,24 +173,24 @@ async def run(T, a, ps):
             await refused(go(other, sid2, part, "cancel", why="not my order"), NO); await refused(other.req("PATCH", f"/shop/stores/{sid2}/products/{first}", {"price": 1}), NO)
 
         async def whole():
-            o = await buy(buyer, (fresh, 2)); part = o["parts"][0]["id"]
+            o = await buy(pal, (fresh, 2)); part = o["parts"][0]["id"]
             await step("shop M4: nobody else sees or moves the order", private(o, part))
-            d = json.dumps(await owner.req("GET", f"/shop/stores/{sid}/orders/{part}")); need(STREET in d, "the store doesn't get the address of its own order"); need(o["parts"][0].get("doorCode") is None or o["parts"][0]["doorCode"] not in d, "the store can read the buyer's door code")
+            d = json.dumps(await owner.req("GET", f"/shop/stores/{sid}/orders/{part}")); need(STREET in d, "the store doesn't get the address of its own order"); need(o["parts"][0].get("doorCode") is None or o["parts"][0]["doorCode"] not in d, "the store can read the pal's door code")
             await refused(go(owner, sid, part, "picked_up"), ("409",)); await go(owner, sid, part, "accept"); await refused(go(owner, sid, part, "packed"), ("400", "409", "422"))      # no photo yet
             pic = await T.photo(owner); await go(owner, sid, part, "packed", media=[pic]); await go(owner, sid, part, "picked_up", media=[await T.photo(owner)])
-            code = need((await seen(buyer, o["id"])).get("doorCode"), "the buyer has no door code"); bad = "0000" if code != "0000" else "1111"
+            code = need((await seen(pal, o["id"])).get("doorCode"), "the pal has no door code"); bad = "0000" if code != "0000" else "1111"
             await refused(go(owner, sid, part, "delivered", code=bad), ("400", "403", "409")); await go(owner, sid, part, "delivered", code=code)
-            need((await seen(buyer, o["id"]))["state"] == "delivered", "not delivered for the buyer"); await refused(go(owner, sid, part, "cancel", why="too late"), ("409",))
-            await bill(buyer, o["id"], part); need(STREET not in json.dumps(await owner.req("GET", f"/shop/stores/{sid}/orders/{part}")), "M4: the store still reads the address after the delivery")
-            await buyer.req("POST", f"/shop/orders/{o['id']}/parts/{part}/problem", {"what": "damaged", "text": "It leaks", "media": [await T.photo(buyer)], "want": "money"})
-            need((await seen(buyer, o["id"])).get("problem"), "B9: a damaged 'no return' product can't be reported")
+            need((await seen(pal, o["id"]))["state"] == "delivered", "not delivered for the pal"); await refused(go(owner, sid, part, "cancel", why="too late"), ("409",))
+            await bill(pal, o["id"], part); need(STREET not in json.dumps(await owner.req("GET", f"/shop/stores/{sid}/orders/{part}")), "M4: the store still reads the address after the delivery")
+            await pal.req("POST", f"/shop/orders/{o['id']}/parts/{part}/problem", {"what": "damaged", "text": "It leaks", "media": [await T.photo(pal)], "want": "money"})
+            need((await seen(pal, o["id"])).get("problem"), "B9: a damaged 'no return' product can't be reported")
         await step("shop C4, D5, B9: order, photos, door code, damaged", whole())
 
         async def collect():
-            o = await buy(buyer, (first, 1), service="collect"); part = o["parts"][0]["id"]; o2 = await buy(rival, (first, 1), service="collect"); part2 = o2["parts"][0]["id"]
+            o = await buy(fan, (first, 1), service="collect"); part = o["parts"][0]["id"]; o2 = await buy(late, (first, 1), service="collect"); part2 = o2["parts"][0]["id"]
             for x in (part, part2): await go(owner, sid, x, "accept"); await go(owner, sid, x, "packed", media=[await T.photo(owner)])
-            code, code2 = (await seen(buyer, o["id"]))["collect"]["code"], (await seen(rival, o2["id"]))["collect"]["code"]; need(code != code2, "two orders, one code")
-            await refused(go(owner, sid, part, "delivered", code=code2), ("400", "403", "409")); await go(owner, sid, part, "delivered", code=code); await go(owner, sid, part, "delivered", code=code); need((await seen(buyer, o["id"]))["state"] == "delivered" and (await seen(rival, o2["id"]))["state"] == "packed", "the second scan changed something")
+            code, code2 = (await seen(fan, o["id"]))["collect"]["code"], (await seen(late, o2["id"]))["collect"]["code"]; need(code != code2, "two orders, one code")
+            await refused(go(owner, sid, part, "delivered", code=code2), ("400", "403", "409")); await go(owner, sid, part, "delivered", code=code); await go(owner, sid, part, "delivered", code=code); need((await seen(fan, o["id"]))["state"] == "delivered" and (await seen(late, o2["id"]))["state"] == "packed", "the second scan changed something")
         await step("shop B11: collect with the code, once", collect())
 
         async def staff():
@@ -201,8 +202,8 @@ async def run(T, a, ps):
         await step("shop C6: a helper sees only their own work", staff())
 
         async def gone():
-            pid = await product(owner, sid, f"Runs out {T.RUN}", 2); c = await fill(buyer, (pid, 1)); await owner.req("POST", f"/shop/stores/{sid}/stock", {"productId": pid, "variantId": None, "kind": "out", "qty": 2, "key": key(), "note": "test"})
-            await refused(buyer.req("POST", "/shop/orders", body(c, key())), ("409",)); need(await left(owner, sid, pid) == 0, "M3: stock below 0 or not 0")
+            pid = await product(owner, sid, f"Runs out {T.RUN}", 2); c = await fill(pal, (pid, 1)); await owner.req("POST", f"/shop/stores/{sid}/stock", {"productId": pid, "variantId": None, "kind": "out", "qty": 2, "key": key(), "note": "test"})
+            await refused(pal.req("POST", "/shop/orders", body(c, key())), ("409",)); need(await left(owner, sid, pid) == 0, "M3: stock below 0 or not 0")
         await step("shop C3: sold out with one in the cart", gone())
 
         async def store_closes():
@@ -248,29 +249,29 @@ async def run(T, a, ps):
             finally: await a.req("POST", f"/admin/shop/desks/plans/{pid}", {"action": "close", "reason": WHY})
 
         async def upi():
-            was = await left(owner, sid, first); c = await fill(buyer, (first, 2)); b = {**body(c, key()), "payWay": "upi"}; r = await buyer.req("POST", "/shop/orders", b); need(r.get("pay"), "F3: no pay page"); part = r["parts"][0]["id"]
-            need(r["payState"] != "paid", "F3: paid before paying"); await refused(go(owner, sid, part, "accept"), ("404", "409")); await pay(buyer, r["pay"], times=3); o = await buyer.req("GET", f"/shop/orders/{r['id']}"); need(o["payState"] == "paid", f"F3: the order says {o['payState']}")
+            was = await left(owner, sid, first); c = await fill(fan, (first, 2)); b = {**body(c, key()), "payWay": "upi"}; r = await fan.req("POST", "/shop/orders", b); need(r.get("pay"), "F3: no pay page"); part = r["parts"][0]["id"]
+            need(r["payState"] != "paid", "F3: paid before paying"); await refused(go(owner, sid, part, "accept"), ("404", "409")); await pay(fan, r["pay"], times=3); o = await fan.req("GET", f"/shop/orders/{r['id']}"); need(o["payState"] == "paid", f"F3: the order says {o['payState']}")
             need(await left(owner, sid, first) == was - 2, "M3: the stock is wrong after a payment told three times"); await go(owner, sid, part, "refuse", why="Broken today"); need(await left(owner, sid, first) == was, "M3: the pieces are not back")
-            asked = [x for x in (await a.req("GET", "/admin/money/refunds"))["items"] if o["number"] in json.dumps(x)]; need(len(asked) == 1 and asked[0]["amount"] == o["total"], f"M2: money back asked: {[x.get('amount') for x in asked]}, paid {o['total']}")
+            asked = [x for x in await a.req("GET", "/admin/money/refunds") if o["number"] in json.dumps(x)]; need(len(asked) == 1 and asked[0]["amount"] == o["total"], f"M2: money back asked: {[x.get('amount') for x in asked]}, paid {o['total']}")
 
         async def upi_fails():
             was = await left(owner, sid, first); c = await fill(rival, (first, 1)); r = await rival.req("POST", "/shop/orders", {**body(c, key()), "payWay": "upi"}); await pay(rival, r["pay"], "failed")
             o = await rival.req("GET", f"/shop/orders/{r['id']}"); need(o["payState"] != "paid", "F4: a failed payment counts as paid"); await refused(go(owner, sid, r["parts"][0]["id"], "accept"), ("404", "409")); n = await left(owner, sid, first); need(was - 1 <= n <= was, f"M3: {was} before, {n} now")
 
         async def bills():
-            o = await buy(buyer, (first, 1), (second, 1)); x, y = (next(p for p in o["parts"] if p["store"]["id"] == s) for s in (sid, sid2)); path = f"/shop/orders/{o['id']}/bill"; await refused(buyer.req("GET", path), ("404",))
+            o = await buy(pal, (first, 1), (second, 1)); x, y = (next(p for p in o["parts"] if p["store"]["id"] == s) for s in (sid, sid2)); path = f"/shop/orders/{o['id']}/bill"; await refused(pal.req("GET", path), ("404",))
             for p, s, part in ((owner, sid, x["id"]), (other, sid2, y["id"])): await go(p, s, part, "accept"); await go(p, s, part, "packed", media=[await T.photo(p)])
-            b = await buyer.req("GET", path); now = await buyer.req("GET", f"/shop/orders/{o['id']}"); need(sum(d["total"] for d in b["papers"]) == now["total"], f"M1, B5: the bills say {[d['total'] for d in b['papers']]}, paid {now['total']}")
+            b = await pal.req("GET", path); now = await pal.req("GET", f"/shop/orders/{o['id']}"); need(sum(d["total"] for d in b["papers"]) == now["total"], f"M1, B5: the bills say {[d['total'] for d in b['papers']]}, paid {now['total']}")
             mine_ = await owner.req("GET", f"/shop/stores/{sid}/orders/{x['id']}/bill"); need("Blue sari" not in json.dumps(mine_), "M4: a store's bill shows another store's product")
-            for p, q in ((stranger, path), (rival, path), (other, f"/shop/stores/{sid}/orders/{x['id']}/bill"), (other, f"/shop/stores/{sid2}/orders/{x['id']}/bill")): await refused(p.req("GET", q), NO)
-            f = await buyer.c.request("GET", b["pdf"], headers={"Authorization": f"Bearer {buyer.token}", "X-Forwarded-For": buyer.ip}); need(f.status_code == 200 and f.content[:4] == b"%PDF", f"B5: the PDF: {f.status_code}")
+            for p, q in ((stranger, path), (third, path), (other, f"/shop/stores/{sid}/orders/{x['id']}/bill"), (other, f"/shop/stores/{sid2}/orders/{x['id']}/bill")): await refused(p.req("GET", q), NO)
+            f = await pal.c.request("GET", b["pdf"], headers={"Authorization": f"Bearer {pal.token}", "X-Forwarded-For": pal.ip}); need(f.status_code == 200 and f.content[:4] == b"%PDF", f"B5: the PDF: {f.status_code}")
 
         async def offer():
             code = f"T{uuid.uuid4().hex[:8].upper()}"; rule = {"bps": 1000, "leastOrder": 1000}; await refused(stranger.req("POST", f"/shop/stores/{sid}/offers", {"name": "Not mine", "rule": rule}), NO)
-            x = await owner.req("POST", f"/shop/stores/{sid}/offers", {"name": f"Ten {T.RUN}", "code": code, "rule": rule}); c = await fill(buyer, (first, 4)); full = c["total"]; await refused(buyer.req("PUT", "/shop/cart", {"offer": code}), ("404", "409"))      # staff haven't said yes
-            await a.req("POST", f"/admin/shop/desks/offers/{x['id']}", {"action": "yes", "reason": WHY}); c = await buyer.req("PUT", "/shop/cart", {"offer": code}); goods = sum(y["amount"] for y in c["costs"] if y["key"] == "goods"); off = -sum(y["amount"] for y in c["costs"] if y["key"] == "offer")
-            need(off == round(goods / 10) > 0 and sum(y["amount"] for y in c["costs"]) == c["total"], f"B4: {off} off {goods}; total {c['total']} from {full}"); o = await buyer.req("POST", "/shop/orders", body(c, key())); need(o["total"] == c["total"] == sum(y["total"] for y in o["parts"]), "M1: the order isn't the cart's price with the offer")
-            c = await fill(buyer, (first, 4)); await buyer.req("PUT", "/shop/cart", {"offer": code}); await owner.req("POST", f"/shop/stores/{sid}/offers/{x['id']}/stop"); c2 = await buyer.req("GET", "/shop/cart"); need(not any(y["key"] == "offer" for y in c2["costs"]), "B4: a stopped offer still counts")
+            x = await owner.req("POST", f"/shop/stores/{sid}/offers", {"name": f"Ten {T.RUN}", "code": code, "rule": rule}); c = await fill(fan, (first, 4)); full = c["total"]; await refused(fan.req("PUT", "/shop/cart", {"offer": code}), ("404", "409"))      # staff haven't said yes
+            await a.req("POST", f"/admin/shop/desks/offers/{x['id']}", {"action": "yes", "reason": WHY}); c = await fan.req("PUT", "/shop/cart", {"offer": code}); goods = sum(y["amount"] for y in c["costs"] if y["key"] == "goods"); off = -sum(y["amount"] for y in c["costs"] if y["key"] == "offer")
+            need(off == round(goods / 10) > 0 and sum(y["amount"] for y in c["costs"]) == c["total"], f"B4: {off} off {goods}; total {c['total']} from {full}"); o = await fan.req("POST", "/shop/orders", body(c, key())); need(o["total"] == c["total"] == sum(y["total"] for y in o["parts"]), "M1: the order isn't the cart's price with the offer")
+            c = await fill(fan, (first, 4)); await fan.req("PUT", "/shop/cart", {"offer": code}); await owner.req("POST", f"/shop/stores/{sid}/offers/{x['id']}/stop"); c2 = await fan.req("GET", "/shop/cart"); need(not any(y["key"] == "offer" for y in c2["costs"]), "B4: a stopped offer still counts")
 
         def pdf(n):
             """A real PDF of n empty pages."""
@@ -278,8 +279,14 @@ async def run(T, a, ps):
             for i, x in enumerate(objs, 1): at.append(len(out)); out += b"%d 0 obj%s endobj\n" % (i, x)
             k = len(out); return out + b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % x for x in at) + b"trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % (len(objs) + 1, k) + b"% " + uuid.uuid4().hex.encode()
 
+        async def send(p, data):
+            """A file in parts, as the app sends it."""
+            u = await p.req("POST", "/uploads", {"filename": "letter.pdf", "size": len(data), "mime": "application/pdf"}); i = u.get("id") or u["uploadId"]
+            r = await p.c.request("PUT", f"/uploads/{i}/chunk?offset=0", content=data, headers={"Authorization": f"Bearer {p.token}", "Content-Type": "application/octet-stream", "X-Forwarded-For": p.ip}); need(r.status_code == 200, f"upload {r.status_code}: {r.text[:90]}")
+            return (await p.req("POST", f"/uploads/{i}/complete"))["url"].split("?")[0]
+
         async def xerox():
-            await owner.req("PUT", f"/shop/stores/{sid}/print", {"on": True, "prices": {"a4Black": 200, "spiral": 3000}}); f = (await buyer.req("POST", "/media", files={"file": ("letter.pdf", pdf(3), "application/pdf")}))["url"].split("?")[0]
+            await owner.req("PUT", f"/shop/stores/{sid}/print", {"on": True, "prices": {"a4Black": 200, "spiral": 3000}}); f = await send(buyer, pdf(3))
             b = {"job": "print", "files": [{"media": f, "copies": 2}], "binding": "spiral"}; q = await buyer.req("POST", f"/shop/stores/{sid}/print/quote", b); need(q["total"] == 3 * 2 * 200 + 2 * 3000, f"H1: 3 pages, 2 copies, spiral: {q['total']}")
             await refused(buyer.req("POST", f"/shop/stores/{sid}/print/quote", {**b, "files": [{"media": f, "colour": True}]}), ("409",)); await refused(rival.req("POST", f"/shop/stores/{sid}/print/quote", b), ("400", "403", "404"))      # no colour price; somebody else's file
             b |= {"key": key(), "total": q["total"]}; got = await asyncio.gather(*[buyer.req("POST", f"/shop/stores/{sid}/prints", b) for _ in range(2)]); need(got[0]["id"] == got[1]["id"], "H1: two taps, two jobs"); pid = got[0]["id"]; P = f"/shop/prints/{pid}"
@@ -314,5 +321,5 @@ async def run(T, a, ps):
         if "warnings" in desks: await step("shop J3: a warning and my side", warned())
         else: T.NOT.append("warnings, money off, blocking (J3): the desk isn't in this build")
     finally:
-        await step("admin: places put back", place({k: before.get(k) for k in ("shopQuick", "shopNormal")}))
+        await step("admin: places put back", place({k: before.get(k) for k in ("shopQuick", "shopNormal", *(k for k in extra if k in OPEN))}))
         for k in reversed(turned): await step("admin: put back", a.turn(k, False))
