@@ -83,15 +83,15 @@ def _bill_apart(q: dict, k: int, n: int) -> tuple[dict, dict]:
 
 def apart(db: Session, rows: list[BK], g: list[BK]) -> None:
     """These days leave the first helper's booking and become a booking of their own, with their part of the same price."""
-    gid = M.nid("hv"); head = g[0]; h = H.h_of(head); ids = {x.id for x in rows}; left = [x for x in g if x.id not in ids]
+    gid = M.nid("hv"); head = g[0]; h = H.h_of(head); ids = {x.id for x in rows}; left = [x for x in g if x.id not in ids]; said = lambda k: (h.get("paid") or {}).get(k) or (h.get("got") or {}).get(k)      # noqa: E731
     if left:
         q, stay = _bill_apart(h["bill"], len(rows), len(g)); keep = {k: h.get(k) for k in ("ask", "offers", "paid", "got", "no", "tip") if h.get(k)}
         if left[0] is not head: H.put(left[0], **keep)
         H.put(left[0], bill=stay)
         for i, x in enumerate(left): H.put(x, n=i + 1, of=len(left))
-        back = None
+        back = q["total"] if said("rest") else None
     else:
-        ls = [x for x in (h.get("bill") or {}).get("lines", []) if x["key"] not in ("more", "cost", "goods")]; n = sum(x["amount"] for x in ls); q = {**h["bill"], "lines": ls, "total": n, "first": 0, "rest": n} if h.get("bill") else None; back = h["bill"]["first"] if h.get("bill") and (h.get("paid") or {}).get("first") else None      # the first helper gives back what they were given
+        ls = [x for x in (h.get("bill") or {}).get("lines", []) if x["key"] not in ("more", "cost", "goods")]; n = sum(x["amount"] for x in ls); q = {**h["bill"], "lines": ls, "total": n, "first": 0, "rest": n} if h.get("bill") else None; back = sum(h["bill"][k] for k in ("first", "rest") if said(k)) if h.get("bill") else None      # the first helper gives back what they were given
     for i, x in enumerate(rows): H.put(x, group=gid, n=i + 1, of=len(rows), bill=q if i == 0 else None, ask=h.get("ask") if i == 0 else None, offers=[], paid={}, got={}, no={}, tip=None, step=None, t={}, shift=None, costs=[], seen=None, delay=None, arrive=None, about=None, **({"back": back} if back and i == 0 else {}))
 
 def fall(db: Session, rows: list[BK], g: list[BK], s: ST, why: str) -> bool:
@@ -276,6 +276,7 @@ def can(db: Session, u: M.User, s: ST, r: BK, h: dict, head: dict, store: bool, 
     if live and store and h.get("shift"): out += ["changeYes", "changeNo"]
     if live and store and step in (None, "way"): out.append("delay")
     if live and store and step in ("way", "here") and "cancel" not in out: out.append("cancel")      # an emergency on the way: they say so, and another helper is looked for
+    if live and not store and step in ("way", "here") and "cancel" not in out: out.append("cancel")      # the customer may stop until the work begins; the late fee counts then, if there is one
     if live and not store and step == "here" and not h.get("seen"): out.append("seen")
     if live and store and step == "started" and part(db, c, s, "pause"): out.append("resume" if _open_pause(h) else "pause")
     if live and store and step in ("way", "here", "started") and (h.get("errand") or part(db, c, s, "costs")): out.append("cost")
@@ -313,7 +314,9 @@ def ticket(db: Session, r: BK, uid: str, text: str) -> str:
 
 def move_time(db: Session, r: BK, s: ST, at: int, q: dict | None, head: BK) -> None:
     r.from_at, r.until_at, r.state_at = at, at + (H.h_of(r)["minutes"] + H.mine(s)["pause"]) * B.MIN, M.now_ms(); H.put(r, moved=True, shift=None); r.data = {k: v for k, v in r.data.items() if k != "reminded"}
-    if q: H.put(head, bill=q)
+    if q:
+        if q["total"] != H.h_of(head)["bill"]["total"]: H.grew(head)
+        H.put(head, bill=q)
 
 def do(db: Session, u: M.User, r: BK, g: list[BK], s: ST, step: str, b, store: bool, other) -> None:
     head = g[0]; h = H.h_of(r); now = M.now_ms(); note = b.note.strip()
@@ -334,7 +337,7 @@ def do(db: Session, u: M.User, r: BK, g: list[BK], s: ST, step: str, b, store: b
         x = next((x for x in h["costs"] if x.get("yes") is None and (b.n is None or x["n"] == b.n)), None)
         if not x: raise HTTPException(409, "You have answered this already")
         yes = step == "costYes"; H.put(r, costs=[{**y, "yes": yes, "said": now} if y is x else y for y in h["costs"]])
-        if yes: q = H.h_of(head)["bill"]; goods = x["what"] == "goods"; H.put(head, bill={**q, "lines": [*q["lines"], {"key": "goods" if goods else "cost", "name": x["note"][:80] or COST[x["what"]], "amount": x["amount"], "to": "store" if goods else "helper", "tax": 0}], "total": q["total"] + x["amount"], "rest": q["rest"] + x["amount"]})
+        if yes: H.grew(head); q = H.h_of(head)["bill"]; goods = x["what"] == "goods"; H.put(head, bill={**q, "lines": [*q["lines"], {"key": "goods" if goods else "cost", "name": x["note"][:80] or COST[x["what"]], "amount": x["amount"], "to": "store" if goods else "helper", "tax": 0}], "total": q["total"] + x["amount"], "rest": q["rest"] + x["amount"]})
         other("Yes to the cost" if yes else "No to the cost", f"{COST[x['what']]}: ₹{PA.rupees(x['amount'])}")
     elif step == "budget":
         if not b.amount or b.amount < spent(h): raise HTTPException(422, "Write an amount that is not below what was bought already")

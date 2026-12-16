@@ -311,6 +311,10 @@ def _use_offer(db: Session, oid: str, n: int = 1) -> bool:
 
 def h_of(r: BK) -> dict: return (r.data or {}).get("home") or {}
 def put(r: BK, **v) -> None: r.data = {**(r.data or {}), "home": {**h_of(r), **v}}
+def grew(head: BK) -> None:
+    """The bill became larger after somebody had said "paid": what was said counts for the old amount, so the rest is open again. What was said is kept."""
+    h = h_of(head); had = {k: h[k]["rest"] for k in ("paid", "got", "no") if (h.get(k) or {}).get("rest")}
+    if had: put(head, saidBefore=[*(h.get("saidBefore") or []), {"amount": h["bill"]["rest"], **had}], **{k: {x: v for x, v in h[k].items() if x != "rest"} for k in had})
 def group(db: Session, r: BK, lock: bool = False) -> list[BK]:
     """All days of one booking, the first one first: it carries the bill."""
     if not h_of(r).get("group"): return [r]
@@ -383,7 +387,7 @@ def _say(db: Session, r: BK, text: str, end: bool = False) -> None:
 def after(db: Session, r: BK, to: str, store: bool) -> None:
     """shop_book.move and the steps here: a day is over or off."""
     h = h_of(r); now = M.now_ms(); s = db.get(S.ShopStore, r.store_id)
-    if to == "cancelled" and not store and h.get("was") == "yes" and now > K._until(s, r): put(r, late=True)
+    if to == "cancelled" and not store and h.get("was") == "yes" and (now > K._until(s, r) or h.get("step")) and not (h.get("step") == "way" and now > r.from_at): put(r, late=True)      # the helper was on the way already; not when the helper is the one who is late
     g = group(db, r)
     if to in ("no", "cancelled") and all(x.state in ("no", "cancelled") for x in g) and (o := (h_of(g[0]).get("bill") or {}).get("offer")): _use_offer(db, o, -1)
     if to in ("came", "missed", "cancelled", "no"):
@@ -471,7 +475,7 @@ def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = De
         m = {**h_of(r)["more"], "yes": step == "moreYes"}; put(r, more=m)
         if m["yes"]:
             put(r, extras=[*(h_of(r).get("extras") or []), {"minutes": m["minutes"], "amount": m["amount"], "at": now}], minutes=h_of(r)["minutes"] + m["minutes"]); r.until_at += m["minutes"] * B.MIN
-            q = h_of(head)["bill"]; put(head, bill={**q, "lines": [*q["lines"], {"key": "more", "name": f"More time, {m['minutes']} minutes", "amount": m["amount"], "to": "helper", "tax": 0}], "total": q["total"] + m["amount"], "rest": q["rest"] + m["amount"]})
+            grew(head); q = h_of(head)["bill"]; put(head, bill={**q, "lines": [*q["lines"], {"key": "more", "name": f"More time, {m['minutes']} minutes", "amount": m["amount"], "to": "helper", "tax": 0}], "total": q["total"] + m["amount"], "rest": q["rest"] + m["amount"]})
         other("Yes to more time" if m["yes"] else "No to more time")
     elif step == "change":
         if not b.at: raise HTTPException(400, "Choose a time")
