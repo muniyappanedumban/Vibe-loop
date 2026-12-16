@@ -17,6 +17,7 @@ import { openLink } from '../lib/guard';
 import { useHelpOn } from '../screens/HelpNow';
 import { mapLink } from '../lib/travel';
 import { WayButton } from '../components/WayButton';
+import { PaperFiles } from './PaperFiles';
 import { APP_KIND, APP_STEP, NEXT, PAPER, STATE, WHY, WORKS, cashLeft, clock, far, helpText, homeNow, hours, missingLine, nextOffer, offerLine, rupees, running, wishLines, type AppJob, type At, type Day, type Job, type Me, type More, type Paper, goalPart, hourWord, spoken } from './driver';
 import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { timeNames } from './timeNames';
@@ -217,7 +218,7 @@ export function DriverDay({ navigation }: any) {
       <Card style={gap}><Text style={T.h3}>{$t(K + 'costs', 'Fuel and repairs')}</Text><Text style={T.small}>{spent ? $t(K + 'spent', 'Spent: {a}').replace('{a}', rupeeText(spent)) : $t(K + 'costs_note', 'For your own count. Nobody else sees it.')}</Text>
         {d.costs.map((c, i) => <Row key={i} icon="bolt" title={$t(K + 'cost_' + c.what, COST.find(x => x[0] === c.what)?.[1] ?? c.what)} sub={time(c.at)} right={<Text style={T.body}>{rupeeText(c.paise)}</Text>} />)}
         {back === 0 && on ? <><View style={[wrap, { marginVertical: S.sm }]}>{COST.map(([k, name]) => <Chip key={k} label={$t(K + 'cost_' + k, name)} active={what === k} onPress={() => setWhat(k)} />)}</View><Field label={$t(K + 'amount', 'Amount in rupees')} value={sum} onChangeText={setSum} keyboardType="decimal-pad" maxLength={10} /><Btn small title={$t(K + 'add', 'Add')} disabled={busy} onPress={add} /></> : null}</Card>
-      {d.jobs.length ? <Card><Text style={T.h3}>{$t(K + 'trips', 'Trips')}</Text>{d.jobs.map(j => <Row key={j.id} icon={j.state === 'delivered' ? 'check' : 'undo'} title={`${j.from} → ${j.area}`} sub={`${time(j.at)}, ${$t(K + 'state_' + j.state, STATE[j.state])}`} right={j.cashPaise ? <Text style={T.small}>{rupeeText(j.cashPaise)}</Text> : undefined} />)}</Card> : null}</>}{toast}</Screen>;
+      {d.jobs.length ? <Card><Text style={T.h3}>{$t(K + 'trips', 'Trips')}</Text>{d.jobs.map(j => <Row key={j.id} icon={j.state === 'delivered' ? 'check' : 'undo'} title={`${j.from} → ${j.area}`} sub={`${time(j.at)}, ${$t(K + 'state_' + j.state, STATE[j.state])}`} right={j.cashPaise ? <Text style={T.small}>{rupeeText(j.cashPaise)}</Text> : undefined} />)}<View style={gap}><PaperFiles path={`/me/driver/day/file?day=${key}`} name={`deliveries-${key}`} show={show} /></View></Card> : null}</>}{toast}</Screen>;
 }
 
 /** Goal, what is left, reminders (driverMyDay). Amounts of other apps are typed in. */

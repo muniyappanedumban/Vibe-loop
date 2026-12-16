@@ -401,29 +401,29 @@ def bill_json(db: Session, o: O, ps: list[P]) -> dict:
             "taxes": d["taxes"], "total": d["total"], "tax": d["tax"], "words": PA.words(d), "credit": d["kind"] == "credit", "test": d["test"]} for d in ds], "pdf": f"/shop/orders/{o.id}/bill?format=pdf"}
 
 def _bill(db: Session, o: O, ps: list[P], fmt: str):
-    if fmt != "pdf": return bill_json(db, o, ps)
+    if fmt == "json": return bill_json(db, o, ps)
     ds = [_buyer(db, o, d) for p in ps for d in papers(db, p)]
     if not ds: raise HTTPException(404, "The bill comes when the order is packed")
-    from .invoice_pdf import render_shop
-    return Response(render_shop(ds), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{o.number}.pdf"', "Cache-Control": "no-store"})
+    from .paper_files import bill
+    return bill(ds, fmt, o.number)
 
 @router.get("/shop/orders/{oid}/bill")
-def my_bill(oid: str, format: Literal["json", "pdf"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_bill(oid: str, format: Literal["json", "pdf", "xlsx", "png"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     o = db.get(O, oid)
     if not o or o.buyer_id != u.id: raise HTTPException(404, "Not found")
     return _bill(db, o, list(db.scalars(select(P).where(P.order_id == o.id).order_by(P.at, P.id))), format)
 
 @router.get("/shop/stores/{sid}/orders/{pid}/bill")
-def store_bill(sid: str, pid: str, format: Literal["json", "pdf"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def store_bill(sid: str, pid: str, format: Literal["json", "pdf", "xlsx", "png"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The store's own bill of one order. LoopVib's bill to the buyer isn't part of it, and the buyer's address is only on it while the order runs."""
     from .shop_base import store_of
     store_of(db, u, sid, ("orders", "accounts")); p = db.get(P, pid)
     if not p or p.store_id != sid: raise HTTPException(404, "Not found")
     o = db.get(O, p.order_id); ds = [d for d in papers(db, p) if d["who"] == sid]
     if not ds: raise HTTPException(404, "The bill comes when the order is packed")
-    if format == "pdf":
-        from .invoice_pdf import render_shop
-        return Response(render_shop([_buyer(db, o, d) if p.state not in S.OVER else d for d in ds]), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{o.number}.pdf"', "Cache-Control": "no-store"})
+    if format != "json":
+        from .paper_files import bill
+        return bill([_buyer(db, o, d) if p.state not in S.OVER else d for d in ds], format, o.number)
     j = bill_json(db, o, [p]); return {**j, "papers": [x for x, d in zip(j["papers"], papers(db, p)) if d["who"] == sid], "pdf": f"/shop/stores/{sid}/orders/{pid}/bill?format=pdf"}
 
 
@@ -693,17 +693,21 @@ def stop_offer(sid: str, oid: str, u: M.User = Depends(write_limit("shop")), db:
 # ---------------------------------------------------------------- reports of one store
 MINE = ("store_sales", "store_fees", "to_stores", "gst", "money_back", "cash_book", "plans", "opening")
 
-def file(name: str, rows: list[dict], fmt: str, filename: str):
-    t = PA.table(name, rows)
+def file(name: str, rows: list[dict], fmt: str, filename: str): return file_of(PA.table(name, rows), fmt, filename)
+def file_of(t: dict, fmt: str, filename: str):
     if fmt == "json": return t
     if fmt == "pdf":
         from .invoice_pdf import render_table
         return Response(render_table(t), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{filename}.pdf"', "Cache-Control": "no-store"})
+    if fmt == "png":
+        from .paper_files import table_png
+        try: return Response(table_png(t), media_type="image/png", headers={"Content-Disposition": f'attachment; filename="{filename}.png"', "Cache-Control": "no-store"})
+        except ValueError: raise HTTPException(409, "Too long for one picture. Take the PDF or Excel, or fewer days")
     from .csv_safe import as_asked, sheet
     return as_asked(Response("﻿" + sheet([t["header"], *t["rows"], t["total"]]), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{filename}.csv"', "Cache-Control": "no-store"}), fmt)
 
 @router.get("/shop/stores/{sid}/reports/{name}")
-def store_report(sid: str, name: str, day: str = Query(..., max_length=10), kind: str = Query("month", max_length=10), to: str | None = Query(None, max_length=10), format: Literal["json", "csv", "xlsx", "pdf"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def store_report(sid: str, name: str, day: str = Query(..., max_length=10), kind: str = Query("month", max_length=10), to: str | None = Query(None, max_length=10), format: Literal["json", "csv", "xlsx", "pdf", "png"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .shop_base import store_of
     from .shop_reports import rows
     s = store_of(db, u, sid, "owner" if name in ("plans", "opening") else "accounts")

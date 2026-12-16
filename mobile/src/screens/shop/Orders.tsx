@@ -9,7 +9,7 @@ import { C, S, T } from '../../theme/tokens';
 import { Btn, Card, Chip, Choices, Field, Header, LoadState, Row, useToast } from '../../components/UI';
 import { Icon } from '../../components/Icon';
 import { confirm } from '../../lib/dialog';
-import { downloadPdf } from '../../lib/downloadPdf';
+import { PaperFiles, billOf } from '../../shop/PaperFiles';
 import { date, dateTime, inr } from '../../lib/locale';
 import { openLinkSafely } from '../../lib/linkSafety';
 import { stateWord as oneTapWord, total, type OneTapOrder } from '../../lib/onetapRules';
@@ -113,13 +113,12 @@ export function ShopProblem({ route, navigation }: any) {
 
 /** Every bill of the order: each store's own, LoopVib's for its fee, and a credit note when money went back. */
 export function ShopBill({ route }: any) {
-  const { id } = route?.params ?? {}; const { d, load, state } = useLoad(() => shop.bill(String(id)), [id]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const pdf = async () => { if (busy || !d?.pdf) return; setBusy(true); try { show(await downloadPdf(d.pdf, d.order)); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
+  const { id } = route?.params ?? {}; const { d, load, state } = useLoad(() => shop.bill(String(id)), [id]); const { toast, show } = useToast();
   return <ShopPage kept onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Orders.bill", "Bill")} sub={d?.order} />{state}
     {d ? <>{d.papers.map((p, n) => <Card key={`${p.number}${n}`} style={{ gap: 8, marginBottom: S.md }}><Text style={bold()}>{p.title}</Text><Text style={T.small}>{p.number}, {date(p.at)}</Text>
         {p.lines.map((l, i) => <View key={i}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={{ color: C.ink, flex: 1 }}>{l.name} × {l.qty}</Text><Text style={{ color: C.ink }}>{inr(l.amount)}</Text></View>{l.off > 0 ? <Text style={T.small}>{$t('app.shop.bill_off', '{a} less {b} offer').replace('{a}', inr(l.full)).replace('{b}', inr(l.off))}</Text> : null}</View>)}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 }}><View style={{ flex: 1 }}><Text style={bold()}>{p.credit ? $t('app.shop.bill_back', 'Goes back to you') : $t('app.shop.total', 'Total')}</Text>{p.tax > 0 ? <Text style={T.small}>{$t('app.shop.bill_gst', 'GST in it: {t}').replace('{t}', inr(p.tax))}</Text> : null}</View><Text style={bold()}>{inr(p.total)}</Text></View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 }}><View style={{ flex: 1 }}><Text style={bold()}>{p.credit ? $t('app.shop.bill_back', 'Goes back to you') : $t('app.shop.total', 'Total')}</Text>{p.tax > 0 ? <Text style={T.small}>{$t('app.shop.bill_before', 'Before GST: {t}').replace('{t}', inr(p.total - p.tax))}</Text> : null}{p.tax > 0 ? <Text style={T.small}>{$t('app.shop.bill_gst', 'GST in it: {t}').replace('{t}', inr(p.tax))}</Text> : null}</View><Text style={bold()}>{inr(p.total)}</Text></View>
         <Text style={T.small}>{$t("app.screens.shop.Orders.sold_by", "Sold by")} {p.gstin ? `${p.soldBy}, GST ${p.gstin}` : p.soldBy}</Text>{p.test ? <Text style={T.small}>{$t('app.shop.bill_test', 'Test payment. Not a real bill.')}</Text> : null}</Card>)}
       <Text style={T.small}>{$t("app.screens.shop.Orders.paid_with", "Paid with")}: {payWord(d.payWay, $t)}</Text>
-      <Btn style={gap} title={$t("app.screens.shop.Orders.save_the_pdf", "Save the PDF")} disabled={busy} onPress={pdf} /></> : null}</ShopPage>;
+      <View style={gap}><PaperFiles path={billOf({ order: String(id) })} name={d.order} show={show} /></View></> : null}</ShopPage>;
 }

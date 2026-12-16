@@ -257,6 +257,13 @@
     "place": "The shop",
     "status": "development"
   },
+  "shopOrderChat": {
+    "name": "Chat for each order",
+    "purpose": "When a store says yes, a Hush chat with the buyer opens for that order: every step, questions, and buttons for the bill. It closes some time after the order. The delivery person isn't in it",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
   "liveEta": {
     "name": "Arrival time by road",
     "purpose": "Minutes until a delivery person or a Lift driver arrives, worked out on real roads by LoopVib's own road server while they are on the way. Without a road server the straight estimate stays",

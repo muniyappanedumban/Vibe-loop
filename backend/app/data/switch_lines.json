@@ -211,6 +211,10 @@
     "name": "Delivery people",
     "line": "People join to deliver orders. Nobody gets a job before staff accepted every paper."
   },
+  "shopOrderChat": {
+    "name": "Chat for each order",
+    "line": "When a store says yes, a Hush chat with the buyer opens for that order: every step, questions, and buttons for the bill. It closes some time after the order."
+  },
   "liveEta": {
     "name": "Arrival time by road",
     "line": "The minutes until a delivery person or a lift arrives follow the real roads, from LoopVib's own road server. Without one, the estimate stays."

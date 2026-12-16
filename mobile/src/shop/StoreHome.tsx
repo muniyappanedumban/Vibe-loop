@@ -16,6 +16,7 @@ import type { PartState, StoreOrder } from './storeTypes';
 import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { timeNames } from './timeNames';
 import { StoreDriver } from './StoreDriver';
+import { PaperFiles, billOf } from './PaperFiles';
 
 const K = 'app.shop.store.';
 
@@ -93,6 +94,7 @@ export function ShopStoreOrder({ navigation, route }: any) {
         {now.asks === 'photo' || (now.asks === 'code' && !collect) ? <View style={[wrap, { marginTop: S.md, alignItems: 'center' }]}>{pics.map(p => <Pressable key={p} accessibilityRole="button" accessibilityLabel={$t(K + 'photo_off', 'Take this photo away')} onPress={() => setPics(x => x.filter(y => y !== p))}><Pic uri={p} size={72} /></Pressable>)}<Btn small kind="ghost" icon="camera" title={$t(K + 'photo_take', 'Take a photo')} disabled={busy || pics.length > 3} onPress={() => take()} /></View> : null}
         <View style={[wrap, { marginTop: S.md }]}><Btn title={$t(K + 'do_' + now.to, now.label)} kind={now.kind === 'no' ? 'danger' : undefined} disabled={busy || !ready} onPress={() => go(now.to)} /><Btn kind="ghost" title={$t(K + 'back', 'Back')} onPress={() => setAsk(null)} /></View></Card>
         : <View style={{ marginTop: S.md, gap: S.sm }}>{s.map(x => <Btn key={x.to} title={$t(K + 'do_' + x.to, x.label)} kind={x.kind === 'main' ? undefined : 'ghost'} disabled={busy} onPress={() => press(x)} />)}</View>}
+      {['packed', 'picked_up', 'delivered'].includes(o.state) && o.way === 'loopvib' ? <Section title={$t(K + 'bill', 'Bill')}><PaperFiles path={billOf({ order: o.orderId, part: o.id, store: id })} name={o.number} show={show} /></Section> : null}
       {o.photos?.length ? <Section title={$t(K + 'photos', 'Photos of this order')}><View style={wrap}>{o.photos.map((p, i) => <Image key={i} source={{ uri: showUrl(p.url) ?? p.url }} style={{ width: 104, height: 104, borderRadius: R.md }} accessibilityLabel={$t(K + 'photo_of', 'Photo: {w}').replace('{w}', PW(p.step as PartState) ?? p.step)} />)}</View></Section> : null}
       {o.steps?.length ? <Section title={$t(K + 'steps', 'Steps')}><Card>{o.steps.map((x, i) => <Row key={i} icon="check" title={PW(x.state)} sub={[when(x.at), x.why].filter(Boolean).join(', ')} />)}</Card></Section> : null}</> : null}
   </Frame>{toast}</View>;

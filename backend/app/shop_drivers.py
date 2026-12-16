@@ -408,6 +408,16 @@ def day(day: str = Query("", pattern=r"^(\d{4}-\d{2}-\d{2})?$"), u: M.User = Dep
             "back": sum(j.state == "came_back" for j in js), "minutes": ((v.get("ms") or 0) + run) // MIN, "weekMinutes": (sum((x.get("ms") or 0) for x in vals.values()) + run) // MIN, "costs": v.get("costs") or [],
             "jobs": [{"id": j.id, "work": j.work, "from": j.from_name, "area": j.to_area, "state": j.state, "at": j.over_at, "cashPaise": j.cash_taken or 0} for j in js], "more": more(db, u, d, v, total, day == _day()), "lift": of_day(db, u.id, a, a + DAY)}
 
+@router.get("/me/driver/day/file")
+def day_file(day: str = Query("", pattern=r"^(\d{4}-\d{2}-\d{2})?$"), format: Literal["pdf", "xlsx", "png"] = "pdf", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The same day as a paper for the person who delivered: one line for each job, the cash and the pay. No buyer's name or door is on it."""
+    from .shop_papers import rupees
+    from .shop_pay import file_of
+    d = globals()["day"](day, u, db); js = {j.id: j for j in db.scalars(select(ShopJob).where(ShopJob.id.in_([x["id"] for x in d["jobs"]])))}; t = lambda at: datetime.fromtimestamp(at / 1000, IST).strftime("%H:%M")      # noqa: E731
+    rows = [[t(x["at"]), x["from"], x["area"], {"delivered": "Delivered", "came_back": "Came back", "cancelled": "Cancelled"}.get(x["state"], x["state"]), rupees(x["cashPaise"]), rupees(js[x["id"]].pay_paise) if x["id"] in js else ""] for x in d["jobs"]]
+    return file_of({"title": f"My deliveries, {d['day']}", "header": ["When", "From", "To", "How it ended", "Cash taken", "Pay"], "rows": rows, "total": ["Total", "", "", "", rupees(d["cashPaise"]), rupees(d["payPaise"])],
+                    "below": [x for x in (f"At work: {d['minutes']} minutes", f"Own costs: {rupees(sum(c.get('paise') or 0 for c in d['costs']))}" if d["costs"] else "", "A pay that isn't settled yet stays empty.") if x]}, format, f"deliveries-{d['day']}")
+
 class CostIn(BaseModel): what: Literal["fuel", "repair", "other"]; paise: int = Field(gt=0, le=10_000_000)
 @router.post("/me/driver/cost")
 def cost(b: CostIn, u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(get_db)):
