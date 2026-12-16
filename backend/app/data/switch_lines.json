@@ -3571,10 +3571,6 @@
     "name": "Medicine without a prescription",
     "line": "The helper may bring simple medicine from a pharmacy. Ask a lawyer first."
   },
-  "shopHomeCash": {
-    "name": "Paid straight to the helper",
-    "line": "The customer pays the helper directly. While this is off nothing new can be booked."
-  },
   "shopHomePause": {
     "name": "Pause the work",
     "line": "The helper can note a break during the visit."

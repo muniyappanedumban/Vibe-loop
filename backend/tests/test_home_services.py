@@ -278,22 +278,19 @@ def test_the_late_fee_once_the_steps_and_the_tax(client, admin, me, home):      
 
 
 def test_no_way_to_pay_means_nothing_new_and_a_booked_visit_goes_on(client, riya, me, home, monkeypatch):      # REST_23 Z4
-    from app.cache import cache
-    b = ask(client, me, at(9)).json()["id"]; go(client, riya, b, "yes"); off = lambda k, v: (monkeypatch.setitem(BASE["features"], k, v), cache.clear())      # noqa: E731
+    from app import money_pauses as MP
+    b = ask(client, me, at(9)).json()["id"]; go(client, riya, b, "yes"); off = lambda v: monkeypatch.setattr(MP, "cash", lambda db, u, what, amount=0: v and what == "helper", raising=False)      # noqa: E731
     need = {"kind": "cleaning", "by": "hour", "minutes": 120, "at": [at(15)]}; body = {**need, "key": f"home-{next(N):08d}", "total": 40_000, "place": PLACE}
-    off("shopHomeCash", False)
+    off(False)
     for m, p, j in (("GET", "/home/helpers?kind=cleaning&pin=636701", None), ("GET", f"/home/helpers/{A}", None), ("POST", f"/home/helpers/{A}/price", need), ("POST", f"/home/helpers/{A}/book", body), ("POST", "/home/any/price", {**need, "pin": "636701"}), ("POST", "/home/any", {**body, "pin": "636701", "most": 90_000})): assert client.request(m, p, headers=me, json=j).status_code == 404, p      # an old app sends the same
     s = client.get("/home/start", headers=riya).json(); assert s["sides"] == [] and s["mine"]      # the helper still reaches the own page
     begin(b); go(client, riya, b, "way"); go(client, riya, b, "here"); assert go(client, riya, b, "start").status_code == 200; code = client.get(f"/home/bookings/{b}", headers=me).json()["code"]
     assert go(client, riya, b, "finish", code=code).json()["state"] == "came" and go(client, me, b, "paid", which="rest").status_code == 200 and client.get(f"/home/bookings/{b}/receipt", headers=me).json()["total"] == 40_000
-    off("shopHomeCash", True); assert client.get(f"/home/helpers/{A}", headers=me).status_code == 200
+    off(True); assert client.get(f"/home/helpers/{A}", headers=me).status_code == 200
 
 def test_the_most_that_is_paid_straight_and_a_closed_wallet(client, riya, me, home, monkeypatch):
     from app import money_pauses as MP
-    with SessionLocal() as db: db.merge(M.KV(ns="shop", key="times", value={"IN": {"homeCashMost": 500}})); db.commit()
-    try: assert ask(client, me, at(9)).status_code == 200 and ask(client, me, at(13), minutes=180).status_code == 409
-    finally:
-        with SessionLocal() as db: db.execute(M.KV.__table__.delete().where(M.KV.ns == "shop", M.KV.key == "times")); db.commit()
+    monkeypatch.setattr(MP, "cash", lambda db, u, what, amount=0: amount <= 50_000, raising=False); assert ask(client, me, at(9)).status_code == 200 and ask(client, me, at(13), minutes=180).status_code == 409
     fee("home_fee", amount=1_000); p = lambda: client.post(f"/home/helpers/{A}/price", headers=me, json={"kind": "cleaning", "minutes": 60, "at": [at(15)]}).json()["total"]      # noqa: E731
     monkeypatch.setattr(MP, "shown", lambda db, u, kind: True, raising=False); assert p() == 21_000
     monkeypatch.setattr(MP, "shown", lambda db, u, kind: kind != "shop_wallet", raising=False); assert p() == 20_000      # no top-up possible: nothing is asked of the helper
