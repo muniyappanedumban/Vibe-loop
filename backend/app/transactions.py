@@ -8,7 +8,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from . import models as M, shop_papers as PA
 from .config_resolver import BASE
@@ -185,6 +185,10 @@ def _post(db: Session, uid: str, mid: str, text: str, go: dict) -> bool:
     if db.get(M.ChatMsg, mid): return False
     db.add(M.ChatMsg(id=mid, conv_id=c.id, sender=BOT, kind="text", text=text, ref={"type": "bot", "id": "loopvib", "name": "LoopVib", **go})); c.last_at = M.now_ms()
     db.flush(); after_commit(db, push.POOL.submit, _tell, c.id, mid); return True
+
+def forget(db: Session, uid: str) -> None:
+    """Erasing an account: LoopVib's chat with them holds only their own payments and nobody else is in it, so all of it goes (receipts go by the database)."""
+    if c := _conv(db, uid): db.execute(delete(M.ChatMsg).where(M.ChatMsg.conv_id == c.id)); db.delete(c)
 
 def _words(o: M.Order, what: str) -> str:
     from .pay_notices import money

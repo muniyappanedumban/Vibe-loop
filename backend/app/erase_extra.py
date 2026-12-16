@@ -283,6 +283,7 @@ def run(db: Session, uid: str) -> list[str]:
     from .db import Base
     bad, mine = [], set(); steps = [("permissions for posts", lambda: __import__("app.content_licence", fromlist=["x"]).forget_person(db, uid)), ("shared boards", lambda: __import__("app.shared_board", fromlist=["x"]).forget_person(db, uid)), ("shared number", lambda: __import__("app.phone_accounts", fromlist=["erased"]).erased(db, uid)), ("chosen people", lambda: __import__("app.chosen_posts", fromlist=["x"]).forget_person(db, uid)), ("opened by code", lambda: __import__("app.social_more", fromlist=["x"]).forget_person(db, uid)), ("earlier texts", lambda: _earlier_texts(db, uid)), ("unopened view-once", lambda: _unopened_once(db, uid)), ("posts", lambda: mine.update(posts(db, uid))), ("kv by person", lambda: _kv_by_part(db, BY_PERSON, {uid})), ("kv by post", lambda: _kv_by_part(db, BY_POST, mine)), ("dead letters", lambda: _dead_letters(db, uid))]
     steps.insert(4, ("rji conversations", lambda: __import__("app.rji_chat", fromlist=["erase"]).erase(db, uid)))   # R192: before "kv by person" takes the list that finds them
+    steps.append(("payment news in Hush", lambda: __import__("app.transactions", fromlist=["x"]).forget(db, uid)))
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
     steps.append(("booked sessions", lambda: _sessions(db, uid)))
     steps.append(("raji folders", lambda: __import__("app.raji_folders", fromlist=["erase"]).erase(db, uid)))
