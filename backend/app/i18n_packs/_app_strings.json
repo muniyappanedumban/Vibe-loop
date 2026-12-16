@@ -14170,5 +14170,6 @@
   "app.own.waiting": "Waiting for your yes in {a}",
   "app.own.join": "Join my account",
   "app.own.join_sub": "Its orders show in My orders. You can take it apart any time.",
-  "app.own.join_go": "Join"
+  "app.own.join_go": "Join",
+  "app.own.joined_ok": "Joined"
 }

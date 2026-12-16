@@ -56,7 +56,7 @@ function PartLine({ p, name, busy, onSet }: { p: Part; name: string; busy: boole
 export function ShopSettings({ navigation }: any) {
   const mine = useShop(s => s.mine); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [none, setNone] = useState(false);
   React.useEffect(() => { let on = true; loadMine().then(() => { if (on) setNone(!useShop.getState().mine); }); return () => { on = false; }; }, []);
-  const brands = useSwitch('shopBrandLinks'); const set = async (b: Parameters<typeof shop.setMe>[0]) => { if (busy) return; setBusy(true); try { useShop.setState({ mine: await shop.setMe(b) }); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
+  const brands = useSwitch('shopBrands'); const set = async (b: Parameters<typeof shop.setMe>[0]) => { if (busy) return; setBusy(true); try { useShop.setState({ mine: await shop.setMe(b) }); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   return <ShopPage toast={toast}><Header title={$t("app.screens.shop.Mine.what_i_want_to_see", "What I want to see")} sub={$t("app.screens.shop.Mine.change_it_any_time", "Change it any time")} />
     <Card><Text style={{ color: C.ink, fontWeight: '700' }}>{$t("app.screens.shop.Mine.always_here", "Always here")}</Text><Text style={T.small}>{$t("app.screens.shop.Mine.search_prices_cart_my_orders_bills_help_", "Search, prices, cart, my orders, bills, help and money back")}</Text></Card>
     {!mine ? <LoadState loading={!none} err={none ? failed(null) : null} onRetry={() => { setNone(false); loadMine().then(() => setNone(!useShop.getState().mine)); }} /> : <>

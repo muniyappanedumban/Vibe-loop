@@ -1,4 +1,4 @@
-// The shop: other brands, a link and a promotion, nothing else (shopBrandLinks, OFF). No install, no orders, no counting of either.
+// The shop: other brands, a link and a promotion, nothing else (shopBrands, OFF). No install, no orders, no counting of either.
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../../theme/tokens';
@@ -13,7 +13,7 @@ import { bold, failed, gap, head, Pic, ShopPage, useLoad, wrap } from './bits';
 const Off = ({ title }: { title: string }) => <ShopPage><Header title={title} /><LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} /></ShopPage>;
 const label = (b: BrandCard) => (b.label === 'sponsored' ? $t('app.shop.sponsored', 'Sponsored') : $t('app.shop.partner', 'Partner'));
 export function ShopBrandList({ navigation }: any) {
-  const on = useSwitch('shopBrandLinks'); const [q, setQ] = useState(''); const [kind, setKind] = useState<string | null>(null); const [d, setD] = useState<Brands | null>(null); const [err, setErr] = useState<string | null>(null); const [n, setN] = useState(0); const [more, setMore] = useState(false);
+  const on = useSwitch('shopBrands'); const [q, setQ] = useState(''); const [kind, setKind] = useState<string | null>(null); const [d, setD] = useState<Brands | null>(null); const [err, setErr] = useState<string | null>(null); const [n, setN] = useState(0); const [more, setMore] = useState(false);
   useEffect(() => navigation.addListener?.('focus', () => setN(x => x + 1)), [navigation]);
   useEffect(() => { if (!on) return; let go = true; const t = setTimeout(() => { setErr(null); shop.brands(q, kind).then(r => { if (go) setD(r); }).catch(e => { if (go) setErr(failed(e)); }); }, q ? 350 : 0); return () => { go = false; clearTimeout(t); }; }, [on, q, kind, n]);
   const next = async () => { if (!d?.next || more) return; const was = d; setMore(true); try { const r = await shop.brands(q, kind, was.next); setD(x => (x === was ? { ...r, items: [...was.items, ...r.items.filter(i => !was.items.some(y => y.id === i.id))] } : x)); } catch { /* scrolling again asks again */ } finally { setMore(false); } };
@@ -25,7 +25,7 @@ export function ShopBrandList({ navigation }: any) {
     {d?.items.map(b => <Card key={b.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('ShopBrand', { id: b.id })}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Pic uri={b.picture} size={64} /><View style={{ flex: 1, minWidth: 0 }}><Text style={bold()}>{b.name}</Text><Text style={T.small}>{b.what}</Text><Text style={[T.small, { fontWeight: '700' }]}>{label(b)}</Text></View></View></Card>)}</ShopPage>;
 }
 export function ShopBrand({ route, navigation }: any) {
-  const id = String(route?.params?.id ?? ''); const on = useSwitch('shopBrandLinks'); const { d, load, state } = useLoad(() => (on ? shop.brand(id) : Promise.resolve(null)), [id, on]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
+  const id = String(route?.params?.id ?? ''); const on = useSwitch('shopBrands'); const { d, load, state } = useLoad(() => (on ? shop.brand(id) : Promise.resolve(null)), [id, on]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   if (!on) return <Off title={$t('app.shop.brands', 'Brands')} />;
   return <ShopPage onRefresh={load} toast={toast}><Header title={d?.name ?? $t('app.shop.brands', 'Brands')} sub={d ? label(d) : undefined} />{state}
@@ -35,7 +35,7 @@ export function ShopBrand({ route, navigation }: any) {
       <View style={[wrap, gap]}><Chip label={$t('app.shop.brand_hide', 'Hide this brand')} onPress={() => run(async () => { await shop.setBrandMe({ hide: id }); navigation.goBack(); })} /></View></> : null}</ShopPage>;
 }
 export function ShopBrandChoice() {
-  const on = useSwitch('shopBrandLinks'); const { d, load, put, state } = useLoad(() => (on ? shop.brandMe() : Promise.resolve(null)), [on]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
+  const on = useSwitch('shopBrands'); const { d, load, put, state } = useLoad(() => (on ? shop.brandMe() : Promise.resolve(null)), [on]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   const set = async (b: Parameters<typeof shop.setBrandMe>[0]) => { if (busy) return; setBusy(true); try { put(await shop.setBrandMe(b)); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   if (!on) return <Off title={$t('app.shop.brands', 'Brands')} />;
   return <ShopPage onRefresh={load} toast={toast}><Header title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.my_choice', 'My choice')} />{state}

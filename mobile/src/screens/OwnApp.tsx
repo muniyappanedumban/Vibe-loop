@@ -21,6 +21,7 @@ const api = {
   list: () => call<List>('GET', `/own-apps?platform=${PHONE}`),
   set: (id: string, b: { on?: boolean; tell?: boolean }) => call<List>('PUT', `/own-apps/${e(id)}?platform=${PHONE}`, b),
   join: (id: string) => call<{ url: string }>('POST', `/own-apps/${e(id)}/join`, {}),
+  joined: (id: string, state: string, code: string) => call('POST', `/own-apps/${e(id)}/joined`, { state, code }),
   apart: (id: string) => call('DELETE', `/own-apps/${e(id)}/join`),
   link: (app: string, url: string) => call('POST', '/onetap/links', { app, url }),
 };
@@ -48,6 +49,9 @@ export function OwnApp({ route, navigation }: any) {
   React.useEffect(() => { let go = true; setHas(null); if (a && link) ownAppHere(a).then(h => { if (go) setHas(h); }).catch(() => {}); return () => { go = false; }; }, [a?.id, link?.url]);      // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (x) { show(failed(x), 'err'); } finally { setBusy(false); } };
   const set = (x: OwnApp, b: { on?: boolean; tell?: boolean }) => run(async () => put(await api.set(x.id, b)));
+  // Back from the app's own sign-in page: the code is used once and not kept.
+  const back = route?.params?.code && route?.params?.state ? { state: String(route.params.state), code: String(route.params.code) } : null;
+  React.useEffect(() => { if (!on || !id || !back) return; navigation.setParams?.({ state: undefined, code: undefined }); run(async () => { await api.joined(id, back.state, back.code); put(await api.list()); show($t('app.own.joined_ok', 'Joined')); }); }, [on, back?.code]);      // eslint-disable-line react-hooks/exhaustive-deps
   const page = (title: string, sub: string | undefined, body: React.ReactNode) => <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={title} sub={sub} />{body}</Screen>{toast}</View>;
   const ours = $t('app.own.title', 'Our other apps');
   if (!on) return page(ours, undefined, <LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} />);
