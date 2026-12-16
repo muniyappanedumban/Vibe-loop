@@ -22,7 +22,7 @@ export function joinStep(j: Join, mine: string | null, again = false, place = fa
 }
 /** What is left of the open payment page, as 12:05. Null when the server gave no time; '0:00' when it is over. */
 export function timeLeft(until: number | null | undefined, now: number): string | null {
-  if (!until) return null; const s = Math.max(0, Math.round((until - now) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  if (!until) return null; const s = Math.max(0, Math.round((until - now) / 1000)); if (s >= 3600) return `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min`; return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
 /** The fields of the place step: what has to be filled in, and whether it is. Without a list the state is enough. */
 export const placeReady = (need: readonly string[] | undefined, v: { state: string | null; district: string; city: string; pin: string }) => (need?.length ? need : ['state']).every(f => (f === 'pin' ? /^\d{6}$/.test(v.pin) : f === 'state' ? !!v.state : ((v as any)[f] ?? '').trim().length > 1));

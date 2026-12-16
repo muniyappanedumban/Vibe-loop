@@ -29,7 +29,7 @@ test('the place step asks only for what the server needs', () => {
 test('texts, time and switches', () => {
   const t = [{ slug: 'a', title: 'A', version: 2, accepted: false }, { slug: 'b', title: 'B', version: 1, accepted: true }];
   assert.equal(textsDone(t, {}), false); assert.equal(textsDone(t, { 'a@1': true }), false); assert.equal(textsDone(t, { 'a@2': true }), true); assert.equal(textsDone(undefined, {}), true);
-  assert.equal(timeLeft(null, 5), null); assert.equal(timeLeft(125_000, 0), '2:05'); assert.equal(timeLeft(1, 9_000), '0:00');
+  assert.equal(timeLeft(null, 5), null); assert.equal(timeLeft(125_000, 0), '2:05'); assert.equal(timeLeft(1, 9_000), '0:00'); assert.equal(timeLeft(86_398_000, 0), '23 h 59 min');
   assert.equal(joinOn({}), false); assert.equal(joinOn(undefined), false); assert.equal(joinOn({ joinSecond: true }), true);
   assert.equal(accessWorth({ account: j({ state: 'open' }), verified: false, plan: null, editions: [], closed: [] }), false); assert.equal(accessWorth({ account: j({}), verified: false, plan: null, editions: [], closed: [] }), true);
 });
