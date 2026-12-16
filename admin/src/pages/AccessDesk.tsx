@@ -11,6 +11,7 @@ import { PointsCard } from './PointsCard';
 import { istToMs } from '../schedules';
 import { EMPTY, MODELS, SUBJECTS, WHY, creditProblem, grantBody, stateOf, type Credit, type Grant } from '../accessGrants';
 import { loadError } from '../api';
+import { FeatureCard } from './FeatureCard';
 
 const day = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' }) : 'no end');
 const MODES: [string, string][] = [['both', 'Glow and Hush'], ['glow', 'Glow'], ['hush', 'Hush']];
@@ -18,15 +19,15 @@ const key = () => crypto.randomUUID();
 
 export function AccessDesk() {
   const { Card, Pill } = KIT;
-  const [items, setItems] = useState<Grant[] | null>(null); const [f, setF] = useState(EMPTY); const [ends, setEnds] = useState(''); const [feats, setFeats] = useState<string[]>([]);
+  const [items, setItems] = useState<Grant[] | null>(null); const [f, setF] = useState(EMPTY); const [ends, setEnds] = useState(''); const [starts, setStarts] = useState(''); const [feats, setFeats] = useState<string[]>([]);
   const [ask, setAsk] = useState({ user: '', feature: '', mode: 'glow' }); const [said, setSaid] = useState<string | null>(null);
   const [c, setC] = useState<Credit>({ uid: '', kind: 'credit', amount: '', reason: '' }); const [idem, setIdem] = useState(key);
   const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback(async () => { try { setItems((await api<{ items: Grant[] }>('/admin/access/grants')).items); } catch (e) { setItems([]); setMsg(loadError(e as Error)); } }, []);
   useEffect(() => { load(); api<{ key: string }[]>('/admin/features/registry').then(r => setFeats(r.map(x => x.key).sort()), () => {}); }, [load]);
   const run = async (fn: () => Promise<void>) => { setBusy(true); setMsg(null); try { await fn(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const add = () => { const r = grantBody(f, istToMs(ends), Date.now()); if (r.problem) { setMsg(r.problem); return; }
-    run(async () => { await api('/admin/access/grants', { method: 'POST', body: r.body }); setF(EMPTY); setEnds(''); await load(); setMsg('Saved'); }); };
+  const add = () => { const r = grantBody(f, istToMs(ends), Date.now(), istToMs(starts)); if (r.problem) { setMsg(r.problem); return; }
+    run(async () => { await api('/admin/access/grants', { method: 'POST', body: r.body }); setF(EMPTY); setEnds(''); setStarts(''); await load(); setMsg('Saved'); }); };
   const end = async (g: Grant) => { const why = (await question('Why does this end? (5 characters or more)') ?? '').trim(); if (why.length < 5) return;
     run(async () => { await api(`/admin/access/grants/${encodeURIComponent(g.id)}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }); await load(); setMsg('Ended'); }); };
   const explain = () => run(async () => { setSaid(null); const r = await api<{ allowed: boolean; why: string }>(`/admin/access/explain?user=${encodeURIComponent(ask.user.trim())}&feature=${encodeURIComponent(ask.feature.trim())}&mode=${ask.mode}`);
@@ -40,6 +41,7 @@ export function AccessDesk() {
   return <div className="grid">
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <datalist id="access-features">{feats.map(x => <option key={x} value={x} />)}</datalist>
+    <FeatureCard />
     <Card title="Can this person use it?">
       <div className="row"><input aria-label="Person id" placeholder="Person id" value={ask.user} onChange={e => setAsk({ ...ask, user: e.target.value })} />
         <input aria-label="Feature to check" list="access-features" placeholder="Feature" value={ask.feature} onChange={e => setAsk({ ...ask, feature: e.target.value })} />
@@ -52,6 +54,7 @@ export function AccessDesk() {
         <input aria-label="Feature" list="access-features" placeholder="Feature" value={f.feature} onChange={e => setF({ ...f, feature: e.target.value })} />{sel('App', f.mode, MODES, mode => setF({ ...f, mode }))}{sel('Access', f.model, MODELS, model => setF({ ...f, model }))}</div>
       <div className="row">{f.model === 'partial' ? <input aria-label="Parts" placeholder="Parts, separated by commas" value={f.parts} onChange={e => setF({ ...f, parts: e.target.value })} /> : null}
         {f.model === 'paid' ? <input aria-label="Price code" placeholder="Price-book code" value={f.priceCode} onChange={e => setF({ ...f, priceCode: e.target.value })} /> : null}
+        <label className="small">Starts (empty = now) <input type="datetime-local" aria-label="Starts" value={starts} onChange={e => setStarts(e.target.value)} /></label>
         <label className="small">Ends (India time, optional) <input type="datetime-local" aria-label="Ends" value={ends} onChange={e => setEnds(e.target.value)} /></label>
         <input aria-label="Reason" placeholder="Why (kept in the audit log)" maxLength={300} value={f.reason} onChange={e => setF({ ...f, reason: e.target.value })} /><button className="btn sm" disabled={busy} onClick={add}>Save</button></div>
     </Card>

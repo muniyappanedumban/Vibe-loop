@@ -16292,5 +16292,8 @@
   "app.components.AltTexts.raji_note": "RAJI only names colours, counts faces and reads words. It can be wrong. Check it, and add what the picture shows.",
   "app.components.AltTexts.raji_use": "Use these words",
   "app.components.AltTexts.raji_no": "No, thanks",
-  "app.components.AltTexts.raji": "Let RAJI help"
+  "app.components.AltTexts.raji": "Let RAJI help",
+  "app.kept.until": "Switched off for now. It stays yours until {day}.",
+  "app.kept.yours": "Switched off for now. It stays yours.",
+  "app.kept.account": "Your account"
 }
