@@ -3760,5 +3760,8 @@
   "adBundles": {"name": "Ad bundles", "line": "Several places for an ad, some days and one price, put together by staff. It fills in the campaign form."},
   "loopPaths": {"name": "Choose what happens next", "line": "A creator puts a few choices under a post. Each one opens another post of theirs."},
   "hoodSponsor": {"name": "A community with a sponsor", "line": "A checked business asks, the community's owner says yes, then the team. Nothing is paid here."},
-  "quickHide": {"name": "Hide at once", "line": "Two fingers, three quick taps: the app closes its page and locks. Each person turns it on for themselves."}
+  "quickHide": {"name": "Hide at once", "line": "Two fingers, three quick taps: the app closes its page and locks. Each person turns it on for themselves."},
+  "liftTimes": {"name": "Times of a lift", "line": "Both sides see when the driver comes, the start and the arrival, always as \"about\"."},
+  "studioProjects": {"name": "Make a video", "line": "One editor for a film of many clips. It is saved as you work and opens on another phone too."},
+  "studioSmart": {"name": "Make a video: edit for me", "line": "People say what they want and see a plan made from their own files. Nothing changes before they agree."}
 }
