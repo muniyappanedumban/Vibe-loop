@@ -36,7 +36,11 @@ def mode(name: str, cfg: dict) -> str:
 def allowed(db: Session) -> bool:
     v = db.scalar(select(M.KV.value).where(M.KV.ns == "money", M.KV.key == "livePayments")); return isinstance(v, dict) and v.get("on") is True
 
-def open_for(db: Session, name: str, cfg: dict) -> bool: return mode(name, cfg) == "test" or allowed(db)
+def open_for(db: Session, name: str, cfg: dict) -> bool:
+    """Real money also needs the company's own account, confirmed for this gateway (company_account.py)."""
+    if mode(name, cfg) == "test": return True
+    from .company_account import why_not
+    return allowed(db) and why_not(db, name) is None
 
 
 # ---- "Ready for payments" (owner, 16 Dec): every step is ticked in admin, and the last switch opens only when one gateway has them all.
@@ -59,17 +63,20 @@ def note_test(db: Session, name: str, cfg: dict, ok: bool) -> None:
 
 def ready(db: Session) -> dict:
     from . import connect
+    from .company_account import why_not
     from .first_release import no_payments
     from .routes_integrations import get_config
+    bank = why_not(db)
     v = _steps(db); out = []; off = connect.global_state(db).get("emergencyOff")
     for n in ENV:
         c = get_config(db, n); t = (v.get("tests") or {}).get(n); fresh = bool(c and t and t.get("keys") == _print(c)); m = mode(n, c) if c else None
         hook = bool(c) and (n in SIGNS_WITH_KEY or bool(c.get("webhookSecret"))); on = connect.policy(db, n)["enabled"] is True and not off; yes = (v.get("approved") or {}).get(n) is True
-        miss = [w for w, ok in (("switched off in Connect", on), ("account not approved yet", yes), ("no keys", bool(c)), ("no webhook secret", hook), ("test keys, not live ones", m == "live"), ("these keys are not tested, or the test failed", fresh and t["ok"] is True)) if not ok]
+        pays = why_not(db, n)
+        miss = [w for w, ok in (("switched off in Connect", on), ("account not approved yet", yes), *([(pays, False)] if pays and not bank else []), ("no keys", bool(c)), ("no webhook secret", hook), ("test keys, not live ones", m == "live"), ("these keys are not tested, or the test failed", fresh and t["ok"] is True)) if not ok]
         out.append({"name": n, "set": bool(c), "webhookSet": hook, "mode": m, "source": ("server" if from_env(n) else "admin") if c else None, "on": on, "approved": yes,
                     "lastTest": {"ok": t["ok"], "at": t["at"], "oldKeys": not fresh} if t else None, "missing": miss})
     ac, tr = v.get("accountant") or {}, v.get("trial") or {}
-    general = [w for w, ok in (("accountant check", ac.get("ok") is True), ("one small real payment", tr.get("ok") is True)) if not ok]
+    general = [w for w, ok in ((bank, bank is None), ("accountant check", ac.get("ok") is True), ("one small real payment", tr.get("ok") is True)) if not ok]
     return {"live": allowed(db), "gateways": out, "accountant": ac or None, "trial": tr or None, "missing": general, "ready": not general and any(not g["missing"] for g in out), "serverLock": no_payments()}
 
 

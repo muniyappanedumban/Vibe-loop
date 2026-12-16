@@ -34,13 +34,14 @@ import { countWord } from '../lib/glowGaps';
 import { CompanyRow } from './CompanyPanel';
 import { reachBody } from '../lib/adTools';
 import { BizToolsCard, ReachCard, VersionsCard } from '../ads/bizTools';
+import { statusOf } from '../ads/model';
 import { AdRun, AdStateTag, AdWho, EasyAd, useAdOptions, whoLine } from '../ads/shopAd';
 import { anyWho, NO_WHO, whoBody, whoProblem, type AdOptions } from '../lib/shopAd';
 
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }) : '—');
 const CATS = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'];
-const STATUS: Record<string, [string, string]> = { draft: [C.inkSoft, C.track], pending: [C.warn, C.warnSoft], changes: [C.warn, C.warnSoft], approved: [C.money, C.moneySoft], active: [C.money, C.moneySoft],
+const STATUS: Record<string, [string, string]> = { draft: [C.inkSoft, C.track], pending: [C.warn, C.warnSoft], changes: [C.warn, C.warnSoft], approved: [C.money, C.moneySoft], scheduled: [C.violet, C.violetSoft], active: [C.money, C.moneySoft],
   paused: [C.inkSoft, C.track], rejected: [C.danger, C.dangerSoft], cancelled: [C.inkSoft, C.track], completed: [C.violet, C.violetSoft], verified: [C.money, C.moneySoft], suspended: [C.danger, C.dangerSoft] };
 const Pill = ({ s }: { s: string }) => { const [c, bg] = STATUS[s] ?? [C.inkSoft, C.track]; return <Tag label={s.toUpperCase()} color={c} bg={bg} />; };
 /** Staging runs on test-mode payments: always say so next to money. */
@@ -99,7 +100,7 @@ export function Business({ navigation }: any) {
         <CollapsibleSection screen="Business" id="campaigns" index={0} title={$t("app.screens.Business.campaigns", "Campaigns")} summary={cs.length}>
           {cs.length ? cs.map((c, i) => (
           <FadeInUp key={c.id} index={i}><Card style={{ marginBottom: 10 }} onPress={() => navigation.navigate('BusinessCampaign', { id: c.id })}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={1}>{c.name}</Text>{held && c.state ? <AdStateTag s={c.state} /> : <Pill s={c.status} />}</View>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { flex: 1 }]} numberOfLines={1}>{c.name}</Text>{held && c.state ? <AdStateTag s={c.state} /> : <Pill s={statusOf(c)} />}</View>
             <Text style={[T.small, { marginTop: 4 }]}>{c.objective} · {(c.placements ?? []).join(', ')} · {day(c.startAt)} – {day(c.endAt)}</Text>
             <View style={st.bar}><View style={[st.fill, { width: `${Math.min(100, (100 * (c.spent ?? 0)) / Math.max(1, c.budget))}%` }]} /></View>
             <Text style={T.small}>{inr(c.spent)} {$t("app.screens.Business.of", "of")} {inr(c.budget)} · {campaignCounts(c).impressions === 'Hidden' ? $t("app.screens.Business.few_yet", "views and clicks show once 50 people have seen it") : <>{campaignCounts(c).impressions} {$t("app.screens.Business.impressions", "impressions ·")} {campaignCounts(c).clicks} {$t("app.screens.Business.clicks", "clicks")}</>}{c.ctr != null ? ` · CTR ${(c.ctr * 100).toFixed(2)}%` : ''}</Text>
@@ -317,7 +318,7 @@ export function BusinessCampaign({ route }: any) {
   const c = r.d; const run = hold && !!c?.state; const toSend = ['draft', 'changes', 'rejected'].includes(c?.status); const bill = useBill(id, toSend); const max = Math.max(1, ...((c?.byDay ?? []).map((d: any) => d.impressions)));
   return (
     <View style={{ flex: 1 }}><Screen>
-      <Header title={c?.name ?? 'Campaign'} sub={c ? `${c.objective} · ${day(c.startAt)} – ${day(c.endAt)}` : ''} right={c && !(hold && c.state) ? <Pill s={c.status} /> : undefined} />
+      <Header title={c?.name ?? 'Campaign'} sub={c ? `${c.objective} · ${day(c.startAt)} – ${day(c.endAt)}` : ''} right={c && !(hold && c.state) ? <Pill s={statusOf(c)} /> : undefined} />
       {r.err ? <LoadError msg={r.err.msg} onRetry={r.reload} /> : !c ? <SkeletonCard media={false} /> : (<>
         {route?.params?.note && c.status === 'draft' ? <Card style={{ marginBottom: S.md }}><Text accessibilityRole="alert" style={[T.body, { color: C.danger }]}>{$t("app.screens.Business.saved_not_sent", "Saved as a draft, not sent.")} {String(route.params.note)}</Text></Card> : null}
         {run ? <View style={{ marginTop: -S.md, marginBottom: S.md }}><AdRun c={c} can onChanged={x => r.setD((v: any) => ({ ...v, status: x?.status ?? v.status, endAt: x?.endAt ?? v.endAt, state: x?.state ?? v.state }))} /></View> : null}
