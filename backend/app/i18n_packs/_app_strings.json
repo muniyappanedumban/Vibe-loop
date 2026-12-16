@@ -14213,7 +14213,7 @@
   "app.components.Story3D.pattern": "Pattern",
   "app.components.Story3D.pay": "Pay and make it",
   "app.components.Story3D.photo_add": "Add own photos",
-  "app.components.Story3D.photo_drop": "Remove {n} photos",
+  "app.components.Story3D.photo_drop": "Remove the photos",
   "app.components.Story3D.photo_gone": "That photo could not be opened",
   "app.components.Story3D.photo_more": "Add another photo",
   "app.components.Story3D.photo_need": "Add a photo (needed)",

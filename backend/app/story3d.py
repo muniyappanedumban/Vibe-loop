@@ -87,7 +87,7 @@ def film_open(db: Session, u: M.User, design: str, lock: bool = False) -> dict:
 
 
 # ---------------------------------------------------------------- the person
-def _hash(t: str) -> str: return hashlib.sha256(t.encode()).hexdigest()
+def _hash(t: str) -> str: return hashlib.sha256(t.encode()).hexdigest()[:40]      # kv.key holds 80 letters, and an answer has two of them in one
 
 def _rows(db: Session, uid: str) -> list[M.KV]:
     return list(db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(uid + ":", autoescape=True))))
@@ -169,11 +169,17 @@ def keep(b: ItemIn, u: M.User = Depends(write_limit("upload_init")), db: Session
         row = M.KV(ns=NS, key=f"{u.id}:{secrets.token_hex(8)}", value={}); db.add(row); old = {}
     if old.get("card"):      # its invitation is open: what guests see now is checked like a new one, and an old "this page is fine" ends
         from .job_board import _clean
-        from .media_publish import goes_live
         _clean(s.title, s.line, s.place)
-        if b.url: goes_live(db, b.url, u.id, "Your 3D story")
+        if b.url: _may_show(db, u, b.url)
         if rep := db.get(M.KV, (REPORT, _hash(old["card"]["token"]))): rep.value = {k: x for k, x in rep.value.items() if k != "fine"}
     row.value = {**old, "owner": u.id, "story": s.model_dump(), "url": b.url or old.get("url"), "kind": b.kind if b.url else old.get("kind"), "at": M.now_ms()}; db.commit(); return _out(db, row)
+
+def _may_show(db: Session, u: M.User, url: str):
+    """The same answer as for anything shown to others: one's own file, never given to anybody in private, and checked."""
+    from .media_publish import may_publish
+    f = _own_file(db, u, url)
+    if why := may_publish(db, f, u.id): raise HTTPException(400, why)
+    if f.scan_status != "clean": raise HTTPException(409, "Your file is still being checked. Please try again in a minute.")
 
 def _end_card(db: Session, v: dict):
     if c := v.get("card"):
@@ -196,14 +202,13 @@ def invite_on(db: Session, u: M.User) -> bool:
 
 @router.post("/maker/story/3d/items/{iid}/invite")
 def invite(iid: str, b: InviteIn, req: Request, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
-    """A new secret link. The one before it stops, with its answers. Its picture or video is shown to everybody who has the link, so it becomes public now."""
+    """A new secret link. The one before it stops, with its answers. Its picture or video stays a private file: the guest's page opens it with an address that ends by itself."""
     from .job_board import _clean
-    from .media_publish import goes_live
     from .routes_trust import assert_not_restricted
     if not invite_on(db, u): raise HTTPException(404, "Not available")
     assert_not_restricted(u); r = rules(db); row = _mine(db, u, iid, True); v = row.value; s = v["story"]
     if not v.get("url"): raise HTTPException(409, "Make the picture or the video first")
-    _clean(s["title"], s["line"], s["place"]); goes_live(db, v["url"], u.id, "Your 3D story"); _end_card(db, v); db.flush()
+    _clean(s["title"], s["line"], s["place"]); _may_show(db, u, v["url"]); _end_card(db, v); db.flush()
     t = secrets.token_urlsafe(18); until = M.now_ms() + min(b.days, r["inviteDays"]) * DAY; reply = b.reply and r["parts"]["reply"]
     db.add(M.KV(ns=CARD, key=_hash(t), value={"owner": u.id, "item": row.key, "until": until, "reply": reply})); row.value = {**v, "card": {"token": t, "until": until, "reply": reply}}
     audit(db, u.handle, "story3d.invite", iid); db.commit(); return {**_out(db, row), "link": S.cfg(req)["base"] + f"/invitation/{t}"}
@@ -230,7 +235,7 @@ def _card(db: Session, token: str) -> tuple[str, dict, dict, M.User] | None:
     rep = db.get(M.KV, (REPORT, h))
     if rep is not None and not rep.value.get("fine") and len(rep.value["by"]) >= rules(db)["reports"]: return None      # enough reports: hidden until a person has looked
     f = db.get(M.MediaFile, (item.value.get("url") or "/").split("/")[-1].split(".")[0])
-    return (h, c.value, item.value, u) if f is not None and f.public and f.scan_status == "clean" else None
+    return (h, c.value, item.value, u) if f is not None and f.scan_status == "clean" else None
 
 def _day(s: dict) -> str:
     if not s["day"]: return ""
@@ -239,8 +244,8 @@ def _day(s: dict) -> str:
     return f"{d:%A}, {d.day} {d:%B %Y}{t}"
 
 def _show(req: Request, token: str, got: tuple, note: str = "", status: int = 200) -> HTMLResponse:
-    _, c, v, _u = got; s = v["story"]; E = S.E; here = f"{S.cfg(req)['base']}/invitation/{E(token)}"
-    pic = f'<video src="{E(v["url"])}" controls playsinline preload="metadata" style="width:100%;max-height:82vh;border-radius:18px;background:#111"></video>' if v["kind"] == "video" else f'<img src="{E(v["url"])}" alt="{E(s["title"])}" style="width:100%;max-height:82vh;object-fit:contain;border-radius:18px">'
+    _, c, v, _u = got; s = v["story"]; E = S.E; src = E(_sign(v["url"])); here = f"{S.cfg(req)['base']}/invitation/{E(token)}"
+    pic = f'<video src="{src}" controls playsinline preload="metadata" style="width:100%;max-height:82vh;border-radius:18px;background:#111"></video>' if v["kind"] == "video" else f'<img src="{src}" alt="{E(s["title"])}" style="width:100%;max-height:82vh;object-fit:contain;border-radius:18px">'
     lines = "".join(f'<p style="font-size:18px;margin:6px 0">{E(x)}</p>' for x in (s["line"], _day(s), s["place"]) if x); field = 'style="padding:12px 14px;border-radius:12px;border:1px solid #9AA3BC;font:inherit;width:100%;margin:4px 0 12px"'; btn = 'style="min-height:46px;padding:0 20px;border-radius:999px;border:0;font:inherit;font-weight:700;cursor:pointer;margin:0 8px 8px 0;'
     ask = f'<form method="post" action="{here}/reply" class="card" style="margin-top:16px"><h2>Will you come?</h2><label>Your name<input name="name" required maxlength="40" autocomplete="name" {field}></label><label>How many people<input name="n" type="number" min="1" max="20" value="1" {field}></label><button name="yes" value="1" {btn}background:#1D4ED8;color:#fff">Yes, I’ll come</button><button name="yes" value="0" {btn}background:#E7EBF6;color:#0E1838">Sorry, I can’t</button><p class="muted">Only the person who sent this sees your answer.</p></form>' if c["reply"] and not note else ""
     said = f'<p class="card" role="status"><b>{E(note)}</b></p>' if note else ""
@@ -307,7 +312,7 @@ def _view(db: Session) -> dict:
     for x in db.scalars(select(M.KV).where(M.KV.ns == REPORT).limit(200)):
         if x.value.get("fine"): continue
         c = db.get(M.KV, (CARD, x.key)); item = db.get(M.KV, (NS, c.value["item"])) if c else None; u = db.get(M.User, x.value["owner"])
-        if item: rep.append({"id": x.key, "title": item.value["story"]["title"], "line": item.value["story"]["line"], "url": item.value.get("url"), "kind": item.value.get("kind"), "by": u.handle if u else None, "n": len(x.value["by"]), "hidden": len(x.value["by"]) >= r["reports"], "at": x.value["at"]})
+        if item: rep.append({"id": x.key, "title": item.value["story"]["title"], "line": item.value["story"]["line"], "url": _sign(item.value.get("url")), "kind": item.value.get("kind"), "by": u.handle if u else None, "n": len(x.value["by"]), "hidden": len(x.value["by"]) >= r["reports"], "at": x.value["at"]})
     return {"switches": {k: f.get(k) is True for k in ("storyMaker", "story3d", "story3dInvite")}, "rules": r, "names": {"designs": DESIGNS, "parts": PARTS, "places": PLACES}, "reports": sorted(rep, key=lambda x: -x["n"])}
 
 @router.get("/admin/story3d")

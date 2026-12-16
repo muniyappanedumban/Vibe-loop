@@ -18,7 +18,7 @@ def on(monkeypatch):
 
 def _file(fid: str, uid: str = "usr_riya", kind: str = "image", public: bool = False):
     with SessionLocal() as db:
-        db.add(M.MediaFile(id=fid, owner_id=uid, kind=kind, mime="image/png" if kind == "image" else "video/mp4", ext="png" if kind == "image" else "mp4", bytes=10, public=public, scan_status="clean")); db.commit()
+        db.add(M.MediaFile(id=fid, owner_id=uid, kind=kind, mime="image/png" if kind == "image" else "video/mp4", size=10, public=public, scan_status="clean")); db.commit()
     return f"/media/{fid}.{'png' if kind == 'image' else 'mp4'}"
 
 def _rules(client, admin, **p):
@@ -49,21 +49,23 @@ def test_the_admin_decides_every_part(client, riya, admin, on):
     me = {"show": True, "move": False, "sound": False}; assert client.put("/me/story3d", headers=riya, json=me).json() == me and client.get(A, headers=riya).json()["me"] == me
 
 
-def test_only_ones_own_files_and_stories(client, riya, arjun, on):
-    theirs = _file("s3dpic02", "usr_arjun")
+def test_only_ones_own_files_and_stories(client, riya, admin, on):
+    theirs = _file("s3dpic02", "usr_admin")
     assert _keep(client, riya, url=theirs, kind="image").status_code == 404 and _keep(client, riya, story={"photos": [{"url": theirs, "w": 10, "h": 10}]}).status_code == 404
     assert _keep(client, riya, url=_file("s3dpic03"), kind="video").status_code == 422 and _keep(client, riya, story={"day": "2027-02-30"}).status_code == 422 and _keep(client, riya, story={"title": "  "}).status_code == 422
     i = _keep(client, riya, url="/media/s3dpic03.png", kind="image").json(); assert i["show"].startswith("/media/s3dpic03")
-    for m, p in (("delete", ""), ("get", "/answers"), ("delete", "/invite")): assert getattr(client, m)(f"{A}/items/{i['id']}{p}", headers=arjun).status_code == 404
-    assert _keep(client, arjun, id=i["id"]).status_code == 404 and client.get(A, headers=arjun).json()["items"] == []
+    for m, p in (("delete", ""), ("get", "/answers"), ("delete", "/invite")): assert getattr(client, m)(f"{A}/items/{i['id']}{p}", headers=admin).status_code == 404
+    assert _keep(client, admin, id=i["id"]).status_code == 404 and client.get(A, headers=admin).json()["items"] == []
 
 
 def test_an_invitation_lives_and_ends(client, riya, admin, on):
     i = _keep(client, riya, url=_file("s3dpic04"), kind="image", story={"title": "Arjun <b> & Meera"}).json(); p = f"{A}/items/{i['id']}"
     r = client.post(p + "/invite", headers=riya, json={"days": 365, "reply": True}); assert r.status_code == 200, r.text
-    way = r.json()["invite"]["path"]; assert r.json()["invite"]["until"] <= M.now_ms() + 60 * X.DAY      # the admin's longest life
+    way = "/_site" + r.json()["invite"]["path"]; assert r.json()["invite"]["until"] <= M.now_ms() + 60 * X.DAY      # the admin's longest life
     g = client.get(way); assert g.status_code == 200 and "Arjun &lt;b&gt;" in g.text and "<b> &" not in g.text and g.headers["cache-control"] == "no-store" and "noindex" in g.headers["x-robots-tag"]
-    assert client.get("/invitation/" + "x" * 24).status_code == 404
+    assert re.search(r'src="/media/s3dpic04\.png\?exp=\d+&amp;sig=', g.text)
+    with SessionLocal() as db: assert db.get(M.MediaFile, "s3dpic04").public is False      # the file itself stays private
+    assert client.get("/_site/invitation/" + "x" * 24).status_code == 404
     for n, y in ((3, "1"), (2, "1")): assert client.post(way + "/reply", data={"name": "Asha", "n": n, "yes": y}).status_code == 200
     assert client.post(way + "/reply", data={"name": " ", "n": 1, "yes": "1"}).status_code == 422 and client.post(way + "/reply", data={"name": "Ravi", "n": 1, "yes": "0"}).status_code == 200
     a = client.get(p + "/answers", headers=riya).json(); assert (a["yes"], a["no"], a["people"]) == (1, 1, 2)      # the same name again changes the answer
@@ -73,13 +75,13 @@ def test_an_invitation_lives_and_ends(client, riya, admin, on):
     assert _keep(client, riya, id=i["id"], story={"title": "Something else"}).status_code == 200 and client.get(way).status_code == 404      # changed after it was found fine: hidden again until a person looks
     h = client.get("/admin/story3d", headers=admin).json()["reports"][0]["id"]; client.post(f"/admin/story3d/reports/{h}", headers=admin, json={"fine": False})
     assert client.get(way).status_code == 404 and client.get(A, headers=riya).json()["items"][0]["invite"]["stopped"] is True
-    way2 = client.post(p + "/invite", headers=riya, json={"days": 5, "reply": False}).json()["invite"]["path"]; assert client.get(way2).status_code == 200 and client.post(way2 + "/reply", data={"name": "A", "n": 1, "yes": "1"}).status_code == 404
+    way2 = "/_site" + client.post(p + "/invite", headers=riya, json={"days": 5, "reply": False}).json()["invite"]["path"]; assert client.get(way2).status_code == 200 and client.post(way2 + "/reply", data={"name": "A", "n": 1, "yes": "1"}).status_code == 404
     with SessionLocal() as db: assert X.sweep(db, M.now_ms() + 6 * X.DAY) == 1
     assert client.get(way2).status_code == 404 and client.get(A, headers=riya).json()["items"][0]["invite"] is None
 
 
 def test_a_person_leaves_and_nothing_stays(client, riya, on):
-    i = _keep(client, riya, url=_file("s3dpic05"), kind="image").json(); way = client.post(f"{A}/items/{i['id']}/invite", headers=riya, json={"days": 5}).json()["invite"]["path"]
+    i = _keep(client, riya, url=_file("s3dpic05"), kind="image").json(); way = "/_site" + client.post(f"{A}/items/{i['id']}/invite", headers=riya, json={"days": 5}).json()["invite"]["path"]
     client.post(way + "/reply", data={"name": "Asha", "n": 1, "yes": "1"}); client.post(way + "/report"); client.put("/me/story3d", headers=riya, json={"show": True, "move": True, "sound": True})
     with SessionLocal() as db:
         X.erase(db, "usr_riya"); db.commit()
@@ -89,8 +91,7 @@ def test_a_person_leaves_and_nothing_stays(client, riya, on):
 
 
 def test_staff_find_their_own_in_make_and_send(client, admin, on):
-    r = _keep(client, admin, url=_file("s3dpic06", "usr_admin"), kind="image"); 
-    if r.status_code == 404: pytest.skip("the admin of the tests has another id")
+    r = _keep(client, admin, url=_file("s3dpic06", "usr_admin"), kind="image"); assert r.status_code == 200, r.text
     assert client.get("/admin/make/library?kind=image", headers=admin).json()["items"][0]["title"] == S["title"] and client.get("/admin/make/library?kind=video", headers=admin).json()["items"] == []
 
 
