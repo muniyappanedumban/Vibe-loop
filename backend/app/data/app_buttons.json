@@ -774,6 +774,7 @@
   "Look around",
   "One less",
   "One more",
+  "Pay now",
   "Place the order",
   "Remove",
   "Save",
@@ -2783,6 +2784,7 @@
   "Get help from LoopVib",
   "Open their page",
   "Order again",
+  "Pay now",
   "Save the PDF",
   "Send",
   "Something wrong?",
@@ -3555,6 +3557,13 @@
  "*:ShopCode": [
   "Close the camera",
   "Scan the customer’s code"
+ ],
+ "*:ShopCorner": [
+  "Add to my picks",
+  "In my picks",
+  "Open my shop",
+  "Opened and bought",
+  "Remove"
  ],
  "*:ShopPrint": [
   "Accept",
