@@ -15,7 +15,7 @@ const NAMES: Record<string, string> = {
   longFrom: 'A video is a long one from (seconds; only for the rate)', jumpDays: 'The usual day is measured over (days)', jumpFrom: 'Parts and jumps are looked at from (views a day)' };
 const WHY: Record<string, string> = { same_address: 'many from one internet address', same_phone: 'many from one phone', new_accounts: 'many new accounts', links: 'many from shared links', jump: 'a sudden jump', copyright_open: 'an open copyright notice' };
 const OUT: Record<string, string> = { short: 'watched too short', own: 'own', staff: 'our staff', guest: 'a guest of the live', account: 'account closed', under18: 'under 18', promoted: 'came by a boost or an ad', repeat: 'counted before', too_short_video: 'video too short', removed: 'post taken away', staff_decision: 'decided by staff' };
-const day = (ms: number) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+const day = (ms: number) => new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 
 export default function CountedViewsCard() {
   const { Card, Pill } = KIT; const [d, setD] = useState<Held | null>(null); const [r, setR] = useState<Rules | null>(null); const [f, setF] = useState<Record<string, string>>({}); const [why, setWhy] = useState('');
