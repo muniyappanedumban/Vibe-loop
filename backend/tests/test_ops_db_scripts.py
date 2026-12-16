@@ -7,6 +7,7 @@ BASH = [b for b in ("/bin/bash", "/opt/homebrew/bin/bash", "/usr/bin/bash") if o
 PSQL = r'''#!/bin/bash
 echo "psql|$1|$3$2" >> "$LOG"
 case "$*" in
+ *rows_of_each*) cat >/dev/null; printf "%b\\n" "${ARRIVED:-public.posts|0\\npublic.users|3}";;
  *ON_ERROR_STOP*) cat >/dev/null; [ -n "$SQL_FAILS" ] && exit 3; exit 0;;
  *"CREATE DATABASE"*) [ -n "$CREATE_FAILS" ] && exit 1; exit 0;;
  *current_database*) n="${1##*/}"; n="${n%%\?*}"; echo "${LANDS_IN:-$n}:${TABLES:-0}";;
@@ -20,7 +21,7 @@ esac'''
 def run(url, bash=None, **env):
     with tempfile.TemporaryDirectory() as d:
         d = pathlib.Path(d); log = d / "log"; log.write_text(""); (d / "vibeloop-1.dump").write_text("x"); (d / "vibeloop-1.dump.sha256").write_text(env.pop("SHA", hashlib.sha256(b"x").hexdigest())); b = d / "bin"; b.mkdir()
-        for n, t in (("psql", PSQL), ("pg_restore", '#!/bin/bash\necho "pg_restore|$*" >> "$LOG"\n[ -z "$RESTORE_FAILS" ]\n')): (b / n).write_text(t); (b / n).chmod(0o755)
+        for n, t in (("psql", PSQL), ("pg_restore", '#!/bin/bash\necho "pg_restore|$*" >> "$LOG"\n[ -n "$NO_TABLES" ] || printf "COPY public.users (id) FROM stdin;\\na\\nCOPY public.x (id) FROM stdin;\\nc\\n\\\\.\\nCOPY public.posts (id) FROM stdin;\\n\\\\.\\n"\n[ -z "$RESTORE_FAILS" ]\n')): (b / n).write_text(t); (b / n).chmod(0o755)
         r = subprocess.run([bash or BASH[0], str(OPS / "restore-test.sh"), str(d / "vibeloop-1.dump")], capture_output=True, text=True, env={"PATH": f"{b}:/usr/bin:/bin", "LOG": str(log), "ADMIN_URL": url, **env})
         return r, [x for x in log.read_text().splitlines() if x]
 
@@ -81,3 +82,9 @@ def test_the_drill_creates_a_new_name_and_drops_only_that_even_when_it_fails(mon
     for c, e in ran:
         assert e is not None and "real" not in str({k: v for k, v in e.items() if "URL" in k}) and set(k for k in e if k.startswith(("PG", "DATABASE_"))) <= {"DATABASE_URL"}
     assert m.target(dict(os.environ))[1] != name
+
+def test_every_table_must_have_the_rows_of_the_copy():
+    url = "postgresql://u:p@h:5432/postgres"; r, _ = run(url); assert r.returncode == 0 and "same rows in all 2 tables, 3 rows" in r.stdout, r.stdout + r.stderr      # a person's text that looks like the start of a table is a row
+    for arrived in ("public.posts|0\\npublic.users|2", "public.users|3", "public.posts|1\\npublic.users|3"):
+        r, log = run(url, ARRIVED=arrived); assert r.returncode == 8 and "ROWS DIFFER" in r.stdout and dropped(log) == created(log) and len(created(log)) == 1
+    r, log = run(url, NO_TABLES="1"); assert r.returncode == 7 and dropped(log) == created(log)

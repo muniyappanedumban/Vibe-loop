@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Proves the newest backup actually restores: checksum → restore into a throwaway database → sanity counts → drop it.
+# Proves the newest backup actually restores: checksum → restore into a throwaway database → the rows of every table, compared with the copy → drop it.
 #   ADMIN_URL=postgresql://user:pass@host:5432/postgres BACKUP_DIR=/backups ./scripts/ops/restore-test.sh [dump]
 # KEEP=1: the real restore. The new database stays (vibeloop_restored_…) and its name is printed; nothing that exists is touched.
 # Exit code ≠ 0 means the backup is NOT usable — open an incident.
 # NOTE_DB=postgresql://… (the live database): the result is noted in kv ops/drill for the admin Backups card (#53). Unset: nothing is noted.
 set -euo pipefail
-DRILL_OK=0; DRILL_USERS=null; DRILL_SCHEMA=""
+DRILL_OK=0; DRILL_USERS=null; DRILL_SCHEMA=""; DRILL_TABLES=null; DRILL_ROWS=null; WORK=""; T0=$(date +%s)
 note_drill() {   # one row, values passed as psql variables (never pasted into the SQL)
   [[ -n "${NOTE_DB:-}" ]] || return 0
-  psql "$NOTE_DB" -qX -v at="$(date +%s)" -v ok="$1" -v dump="$(basename "${DUMP:-none}")" -v users="$DRILL_USERS" -v schema="$DRILL_SCHEMA" -v err="${2:-}" >/dev/null 2>&1 <<'SQL' || echo "restore drill: the note for the admin page failed" >&2
-INSERT INTO kv (ns, key, value) VALUES ('ops', 'drill', json_build_object('at', :'at'::bigint, 'ok', :'ok'::boolean, 'dump', :'dump', 'users', NULLIF(:'users', 'null')::bigint, 'schema', NULLIF(:'schema', ''), 'error', NULLIF(:'err', '')))
+  psql "$NOTE_DB" -qX -v at="$(date +%s)" -v ok="$1" -v dump="$(basename "${DUMP:-none}")" -v users="$DRILL_USERS" -v schema="$DRILL_SCHEMA" -v tables="$DRILL_TABLES" -v rows="$DRILL_ROWS" -v secs="$(( $(date +%s) - T0 ))" -v err="${2:-}" >/dev/null 2>&1 <<'SQL' || echo "restore drill: the note for the admin page failed" >&2
+INSERT INTO kv (ns, key, value) VALUES ('ops', 'drill', json_build_object('at', :'at'::bigint, 'ok', :'ok'::boolean, 'dump', :'dump', 'users', NULLIF(:'users', 'null')::bigint, 'schema', NULLIF(:'schema', ''), 'tables', NULLIF(:'tables', 'null')::bigint, 'rows', NULLIF(:'rows', 'null')::bigint, 'seconds', :'secs'::bigint, 'error', NULLIF(:'err', '')))
 ON CONFLICT (ns, key) DO UPDATE SET value = excluded.value;
 SQL
 }
@@ -31,17 +31,26 @@ DB="vibeloop_${KIND}_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 [[ "$DB" =~ ^vibeloop_(restore_test|restored)_[0-9a-f]{16}$ ]] || { echo "could not make a database name"; exit 5; }
 psql "$ADMIN_URL" -qc "CREATE DATABASE $DB" >/dev/null   # fails if it exists: then nothing below runs, and nothing is dropped
 [[ "${KEEP:-0}" == 1 ]] && echo "restoring into $DB"
-trap 'rc=$?; psql "$ADMIN_URL" -qc "DROP DATABASE IF EXISTS $DB" >/dev/null; [[ $DRILL_OK == 1 ]] || note_drill false "exit $rc"' EXIT
+trap 'rc=$?; [[ -z "$WORK" ]] || rm -rf "$WORK"; psql "$ADMIN_URL" -qc "DROP DATABASE IF EXISTS $DB" >/dev/null; [[ $DRILL_OK == 1 ]] || note_drill false "exit $rc"' EXIT
 [[ "$(psql "$BASE/$DB$OPT" -tAc "select current_database() || ':' || (select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public')")" == "$DB:0" ]] \
   || { echo "the connection did not reach the new, empty database: nothing was restored"; exit 6; }
 # pg_restore writes the SQL and psql runs it, stopping at the first error (as --exit-on-error did). A dump from a newer pg_dump (17+) sets
 # transaction_timeout, which a 16 server doesn't know: for an older server that one line is left out and nothing else (PR #548, vibeloop1).
 SV=$(psql "$BASE/$DB$OPT" -tAc "show server_version_num"); [[ "$SV" =~ ^[0-9]+$ ]] || { echo "could not read the server version"; exit 6; }
 old_server() { if (( SV < 170000 )); then sed -e '/^SET transaction_timeout = /d'; else cat; fi; }
-pg_restore --no-owner --no-privileges --file=- "$DUMP" | old_server | psql "$BASE/$DB$OPT" -v ON_ERROR_STOP=1 -X -q >/dev/null
+# On the way through, the rows of every table in the copy are counted, to compare them with what arrived. The text itself passes unchanged.
+WORK="$(mktemp -d)"
+count_rows() { LC_ALL=C awk -v out="$WORK/copy" '{ print } !t && /^COPY .* FROM stdin;$/ { t = $2; n = 0; next } t && $0 == "\\." { print t "|" n > out; t = ""; next } t { n++ }'; }
+pg_restore --no-owner --no-privileges --file=- "$DUMP" | old_server | count_rows | psql "$BASE/$DB$OPT" -v ON_ERROR_STOP=1 -X -q >/dev/null
 q() { psql "$BASE/$DB$OPT" -tAc "$1"; }
 USERS=$(q "select count(*) from users"); VER=$(q "select version_num from alembic_version" || echo "?")
 [[ "$USERS" -gt 0 ]] || { echo "RESTORE EMPTY: users=0"; exit 4; }
-DRILL_USERS=$USERS; DRILL_SCHEMA=$VER; DRILL_OK=1; note_drill true
+DRILL_USERS=$USERS; DRILL_SCHEMA=$VER
+[[ -s "$WORK/copy" ]] || { echo "NOTHING TO COMPARE: no table was found in the copy"; exit 7; }
+LC_ALL=C sort "$WORK/copy" > "$WORK/want"
+awk -F'|' -v q="'" '{ print "select " q $1 q " || chr(124) || count(*) from only " $1 ";" }' "$WORK/want" | psql "$BASE/$DB$OPT" -v rows_of_each=1 -v ON_ERROR_STOP=1 -XqtA | LC_ALL=C sort > "$WORK/got"
+diff "$WORK/want" "$WORK/got" > "$WORK/diff" || { echo "ROWS DIFFER (< the copy, > restored):"; grep '^[<>]' "$WORK/diff" | head -20; exit 8; }
+DRILL_TABLES=$(awk 'END { print NR }' "$WORK/want"); DRILL_ROWS=$(awk -F'|' '{ n += $2 } END { printf "%.0f", n }' "$WORK/want"); DRILL_OK=1; note_drill true
+echo "same rows in all $DRILL_TABLES tables, $DRILL_ROWS rows, $(( $(date +%s) - T0 )) s"
 echo "restore ok: $(basename "$DUMP") → users=$USERS posts=$(q 'select count(*) from posts') messages=$(q 'select count(*) from chat_messages' 2>/dev/null || echo '?') schema=$VER"
-if [[ "${KEEP:-0}" == 1 ]]; then trap - EXIT; echo "kept: $DB"; fi
+if [[ "${KEEP:-0}" == 1 ]]; then trap - EXIT; rm -rf "$WORK"; echo "kept: $DB"; fi

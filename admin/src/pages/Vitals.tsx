@@ -16,7 +16,7 @@ type V = {
   redis: Probe & { memoryBytes?: number; keys?: number };
   realtime: { socketsThisProcess: number; usersThisProcess: number; usersOnline: number; scope: string };
   media: Probe & { path: string; totalBytes?: number; usedBytes?: number; freeBytes?: number };
-  backups: Probe & { newest?: string; ageHours?: number; sizeBytes?: number; count?: number; drill?: { ok: boolean; ageDays: number; stale: boolean; dump?: string; users?: number; error?: string } | null };
+  backups: Probe & { newest?: string; ageHours?: number; sizeBytes?: number; count?: number; drill?: { ok: boolean; at: number; tables?: number | null; rows?: number | null; seconds?: number | null; ageDays: number; stale: boolean; dump?: string; users?: number; error?: string } | null };
   work: { key: string; label: string; byStatus: Record<string, number> | null }[];
   push: { ok: boolean | null; last24h?: Record<string, number>; total?: number; failureRate?: number };
   rtc: { turnConfigured: boolean; note: string };
@@ -26,6 +26,9 @@ type Obs = { sentry: boolean; release: string | null; lastHour: { requests: numb
   series: { minute: number; n: number; e5: number }[]; alerts: { key: string; firing: boolean; severity: string; title: string; detail: string; runbook: string }[];
   groups?: { count: number; source: string; message: string; where?: string | null; first: number; last: number }[];
   errors: { at: number; source: string; message: string; stack: string; route?: string; path?: string; platform?: string; version?: string; fatal?: string }[] };
+/** The last practice restore with its day: done or failed, how much was compared, how long it took. */
+const drillLine = (d: V['backups']['drill']) => !d ? 'Not done yet' : `${d.ok ? 'Done' : 'FAILED'} on ${new Date(d.at * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}${d.stale ? ', due again' : ''}`
+  + (d.ok ? d.tables ? `. ${d.tables} tables, ${(d.rows ?? 0).toLocaleString('en-IN')} rows the same${d.seconds != null ? `, ${d.seconds} s` : ''}` : '' : d.error ? `. ${d.error}` : '');
 const OPEN = new Set(['open', 'pending', 'investigating', 'requested', 'review', 'queued', 'held']);
 const bytes = (b?: number) => b == null ? '—' : b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
 const dur = (s: number) => s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h` : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)} min`;
@@ -72,7 +75,7 @@ export function VitalsPage() {
       {svc('Redis', v.redis, [['Round trip', v.redis.ms != null ? v.redis.ms + ' ms' : '—'], ['Memory', bytes(v.redis.memoryBytes)], ['Keys', String(v.redis.keys ?? '—')]])}
       {svc('Realtime', { ok: true }, [['Users online', String(v.realtime.usersOnline)], ['Sockets (this process)', String(v.realtime.socketsThisProcess)], ['Scope', v.realtime.scope]])}
       {svc('Media disk', v.media, [['Used', `${bytes(v.media.usedBytes)}${pct != null ? ` (${pct}%)` : ''}`], ['Free', bytes(v.media.freeBytes)]])}
-      {svc('Backups', v.backups, [['Newest', v.backups.newest ?? '—'], ['Age', v.backups.ageHours != null ? v.backups.ageHours + ' h' : '—'], ['Kept', String(v.backups.count ?? '—')], ['Size', v.backups.sizeBytes != null ? (v.backups.sizeBytes / 1048576).toFixed(1) + ' MB' : '—'], ['Last restore drill', v.backups.drill ? `${v.backups.drill.ok ? 'passed' : 'FAILED' + (v.backups.drill.error ? ' (' + v.backups.drill.error + ')' : '')} · ${v.backups.drill.ageDays} days ago${v.backups.drill.stale ? ' · due' : ''}` : 'none reported']])}
+      {svc('Backups', v.backups, [['Practice restore', drillLine(v.backups.drill)], ['Newest', v.backups.newest ?? '—'], ['Age', v.backups.ageHours != null ? v.backups.ageHours + ' h' : '—'], ['Kept', String(v.backups.count ?? '—')], ['Size', v.backups.sizeBytes != null ? (v.backups.sizeBytes / 1048576).toFixed(1) + ' MB' : '—']])}
       {svc('Push (24 h)', { ok: v.push.ok === null ? null : (v.push.failureRate ?? 0) < 0.05 }, [['Sent', String(v.push.last24h?.sent ?? 0)], ['Failed', String(v.push.last24h?.failed ?? 0)], ['Failure rate', ((v.push.failureRate ?? 0) * 100).toFixed(1) + '%']])}
       {v.sms && svc('SMS codes (today)', v.sms, [['Sent', String(v.sms.sent)], ['Failed', String(v.sms.failed)]])}
       {v.email && svc('Email (today)', v.email, [['Sent', String(v.email.sent)], ['Failed', String(v.email.failed)]])}

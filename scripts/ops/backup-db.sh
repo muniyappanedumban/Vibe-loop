@@ -9,6 +9,7 @@ URL="${DATABASE_URL/postgresql+psycopg:/postgresql:}"   # SQLAlchemy URL → lib
 mkdir -p "$BACKUP_DIR"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"; OUT="$BACKUP_DIR/vibeloop-$STAMP.dump"
 pg_dump --format=custom --compress=9 --no-owner --no-privileges --file="$OUT.part" "$URL"
+[[ -s "$OUT.part" ]] && pg_restore --file=/dev/null "$OUT.part" || { rm -f "$OUT.part"; echo "BACKUP FAILED: the copy does not open" >&2; exit 1; }   # read to its end
 mv "$OUT.part" "$OUT"
 { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$OUT"; else shasum -a 256 "$OUT"; fi; } | awk '{print $1}' > "$OUT.sha256"   # the postgres image has no shasum
 echo "backup ok: $OUT ($(du -h "$OUT" | cut -f1))"
