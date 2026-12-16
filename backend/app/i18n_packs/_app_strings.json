@@ -14780,5 +14780,9 @@
   "app.own.raji": "Help with food and rides",
   "app.own.raji_sub": "Ask RAJI by voice or text",
   "app.own.week": "My lunch week",
-  "app.own.week_sub": "Five lunches, with your limit"
+  "app.own.week_sub": "Five lunches, with your limit",
+  "app.shop.store.pf_t": "Check it again for {n}?",
+  "app.shop.store.pf_m": "The free tries are used up. It is taken from your shop wallet.",
+  "app.shop.store.pf_ok": "Yes, take it",
+  "app.shop.store.pf_no": "Not sent. Nothing was taken."
 }

@@ -107,7 +107,7 @@ export function ShopSearch({ route, navigation }: any) {
 
 /** What is going on near here before ordering (shopLiveMap, OFF): asked again only while the page is open. Without an answer the page is the list it was. */
 function useLive(navigation: any, at: { lat: number; lng: number } | null, km: number): LiveNow | null {
-  const on = useSwitch('shopLiveMap') && usePart('near'); const [d, setD] = useState<LiveNow | null>(null);
+  const part = usePart('near'), live = useSwitch('shopLiveMap'), on = live && part; const [d, setD] = useState<LiveNow | null>(null);
   useEffect(() => { setD(null); if (!on) return; let stop = false; let t: ReturnType<typeof setTimeout>;
     const ask = async () => { let wait = 60; if (navigation.isFocused?.() !== false) { try { const r = await shop.live(at, km); if (stop) return; setD(r); wait = r.again; } catch { if (stop) return; setD(null); } } t = setTimeout(ask, Math.max(15, wait || 60) * 1000); };
     ask(); return () => { stop = true; clearTimeout(t); }; }, [on, at, km]);      // eslint-disable-line react-hooks/exhaustive-deps
