@@ -120,6 +120,7 @@ GIVEN = {
     "townspark": (["=by"], some("town", "q", "text", "meet", "at")),      # Community Spark: the answers they gave
     "townpoll": (["=by"], lambda v: {**some("town", "q", "at", "closesAt")(v), "options": [o.get("text") for o in v.get("options") or []]}),   # L1330: the polls they started (not who voted)
     "matchside": (["=by"], some("side", "at")), "matchmsg": (["=by"], some("text", "side", "at")),   # L998: their Match Vibes sides and messages
+    "inst_member": (["=by"], some("role", "department", "state", "at")),      # which institution lists them
     "campus_proof": (["=by"], some("college", "domain", "at")),   # L997: which college e-mail domain they proved
     "driverday": (["{u}:*"], some("ms", "costs", "income", "paise")), "driverhelp": (["{u}:*"], some("kind", "note", "at")), "shoplivetell": (["{u}"], some("at")), "helpset": (["{u}"], some("nearOk", "who")), "helpcall": (["{u}:*"], some("kind", "from", "until", "end")), "shopparcel": (["{u}:*"], some("state", "at", "name", "size", "grams", "fragile", "price", "steps")),     # a driver's hours, costs and calls for help
     "identity": (["{u}"], some("creator", "active")),     # their creator profile (multi_identity)

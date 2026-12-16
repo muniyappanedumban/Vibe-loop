@@ -234,6 +234,7 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     from . import erase_extra
     from .safe_arrival import forget_first
     left = [] if forget_first(db, uid) else ["safe arrival watchers"]   # first, and in its own transaction
+    if not erase_extra._try(db, "institutions", lambda: __import__("app.institutions", fromlist=["erase"]).erase(db, uid)): left.append("institutions")
     if not erase_extra._try(db, "bills of an employee", lambda: __import__("app.employees", fromlist=["erase"]).erase(db, uid)): left.append("bills of an employee")      # the pictures before the rows that name them
     if not erase_extra._try(db, "trust vault", lambda: __import__("app.trust", fromlist=["erase"]).erase(db, uid)): left.append("trust vault")   # R123: blobs before the rows that name them
     if not erase_extra._try(db, "telling the others", lambda: _tell_owners(db, uid)): left.append("telling the others")   # before the rows go
@@ -380,7 +381,8 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
         except Exception as e: sp.rollback(); incomplete.append("chats"); log.warning("export: chats missing (%s)", type(e).__name__)
     settings = {k: v for k, v in st(u).items() if not k.startswith("totp") and k != "privateChats"}  # privateChats holds PIN/recovery/unlock-token hashes (CAT10K M028)
     if (gc := _gc(u, db)):  # export the consent record, not the one-time code material
-        settings["guardianConsent"] = {k: v for k, v in gc.items() if k not in ("codeHash", "codeExp", "tries", "sends")}
+        _once = ("codeHash", "codeExp", "tries", "sends")
+        settings["guardianConsent"] = {k: {x: y for x, y in v.items() if x not in _once} if k == "studies" and isinstance(v, dict) else v for k, v in gc.items() if k not in _once}
     from sqlalchemy import text as _sql
     def raw(sql: str, **kw):  # tables owned by other modules: read by name, tolerate a missing table on older schemas
         sp = db.begin_nested()
@@ -868,13 +870,17 @@ def consent_block(db: Session, u: M.User):
     if not FR.on() and not ua(db, "safety.parentalConsent", u): return
     raise HTTPException(403, "A parent or guardian needs to approve this account first (Settings → Guardian consent).")
 
+def studies_ok(db: Session, u: M.User) -> bool:
+    """A parent's yes that this person under 18 may be on the list of a college or training place (institutions.py). Never on the strength of the yes for the account alone."""
+    g = _gc(u, db); return g.get("status") != "revoked" and (g.get("studies") or {}).get("status") == "granted"
+
 def gc_json(db: Session, u: M.User, g: dict | None = None) -> dict:
     from . import first_release as FR
     from .v2common import mask_email
     g = _gc(u, db) if g is None else g
     return {"teen": is_teen(u), "required": bool(is_teen(u) and (FR.on() or ua(db, "safety.parentalConsent", u))), "status": g.get("status", "none"),
             "guardianName": g.get("name"), "guardianEmail": mask_email(g["email"]) if g.get("email") else None, "relationship": g.get("relationship"),
-            "requestedAt": g.get("requestedAt"), "grantedAt": g.get("grantedAt"), "method": g.get("method")}
+            "requestedAt": g.get("requestedAt"), "grantedAt": g.get("grantedAt"), "method": g.get("method"), "studies": {k: (g.get("studies") or {}).get(k) for k in ("status", "guardianName", "grantedAt")}}
 
 @router.get("/me/guardian-consent")
 def my_guardian_consent(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -883,6 +889,7 @@ def my_guardian_consent(u: M.User = Depends(current_user), db: Session = Depends
 class GuardianIn(BaseModel):
     name: str = Field(min_length=2, max_length=80); email: str = Field(min_length=5, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     relationship: str = Field(default="parent", pattern=r"^(parent|guardian)$")
+    purpose: str = Field(default="account", pattern=r"^(account|studies)$")      # studies: being on the list of a college or training place
 
 @router.post("/me/guardian-consent")
 def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -891,14 +898,17 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
     from .config import DEMO_OTP
     if not is_teen(u): raise HTTPException(400, "Guardian consent is only for accounts under 18")
     from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()   # row lock: parallel sends can't dodge the daily cap
-    if g.get("status") == "granted": raise HTTPException(400, "Already approved")
+    s = g if b.purpose == "account" else dict(g.get("studies") or {})      # the yes for studies stands beside the one for the account, with its own code
+    if s.get("status") == "granted": raise HTTPException(400, "Already approved")
     if b.email.lower() == (u.email or "").lower(): raise HTTPException(400, "Use your parent's or guardian's own email")
     sends = [t for t in g.get("sends", []) if t > now - DAY]
     if len(sends) >= GC_DAILY_SENDS: raise HTTPException(429, "Too many codes today — try again tomorrow")
     code = f"{secrets.randbelow(10**6):06d}"
-    g.update({"status": "requested", "name": b.name.strip(), "email": b.email.lower(), "relationship": b.relationship, "requestedAt": now,
-              "codeHash": _gc_hash(u.id, code), "codeExp": now + GC_CODE_TTL, "tries": 0, "sends": [*sends, now]})
-    _gc_save(db, u, g); audit(db, u.handle, "guardian.request", b.relationship); db.commit()
+    s.update({"status": "requested", "name": b.name.strip(), "email": b.email.lower(), "relationship": b.relationship, "requestedAt": now,
+              "codeHash": _gc_hash(u.id, code), "codeExp": now + GC_CODE_TTL, "tries": 0})
+    if s is not g: g["studies"] = s
+    g["sends"] = [*sends, now]      # one count a day for both
+    _gc_save(db, u, g); audit(db, u.handle, "guardian.request", b.relationship + (" studies" if s is not g else "")); db.commit()
     from .routes_integrations import get_config
     from .providers import msg91
     cfg = get_config(db, "msg91")
@@ -913,19 +923,33 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
         from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
     return out
 
-class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")
+class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$"); purpose: str = Field(default="account", pattern=r"^(account|studies)$")
+class TakeBackIn(BaseModel): purpose: str = Field(default="studies", pattern=r"^(account|studies)$")
+@router.post("/me/guardian-consent/take-back")
+def take_back_consent(b: TakeBackIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The parent says no again, on the child's phone. No code: less is always allowed. Getting it back needs a new code to the parent."""
+    if not is_teen(u): raise HTTPException(400, "Guardian consent is only for accounts under 18")
+    from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()
+    g["studies"] = {"status": "revoked", "revokedAt": now}
+    if b.purpose == "account": g.update({"status": "revoked", "revokedAt": now, "grantedAt": None, "codeHash": None, "codeExp": None})
+    from .institutions import out_everywhere; out_everywhere(db, u.id)
+    _gc_save(db, u, g); audit(db, u.handle, "guardian.take_back", b.purpose); db.commit(); return gc_json(db, u)
 @router.post("/me/guardian-consent/verify")
 def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     import hmac
     from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()   # row lock: parallel guesses are serialised
-    if g.get("status") != "requested" or not g.get("codeHash"): raise HTTPException(400, "Ask for a code first")
+    s = g if b.purpose == "account" else dict(g.get("studies") or {})
+    if s.get("status") != "requested" or not s.get("codeHash"): raise HTTPException(400, "Ask for a code first")
     fails = [t for t in g.get("fails", []) if t > now - DAY]
     if len(fails) >= GC_DAILY_FAILS: raise HTTPException(429, "Too many wrong codes today — try again tomorrow")
-    if now > g.get("codeExp", 0) or g.get("tries", 0) >= GC_MAX_TRIES: raise HTTPException(400, "This code expired — send a new one")
-    if not hmac.compare_digest(g["codeHash"], _gc_hash(u.id, b.code)):
-        g["tries"] = g.get("tries", 0) + 1; g["fails"] = [*fails, now]; _gc_save(db, u, g); db.commit(); raise HTTPException(400, "Wrong code")
-    g.update({"status": "granted", "grantedAt": now, "method": "email_code", "codeHash": None, "codeExp": None})
-    _gc_save(db, u, g); audit(db, u.handle, "guardian.granted", "email_code"); db.commit()
+    if now > s.get("codeExp", 0) or s.get("tries", 0) >= GC_MAX_TRIES: raise HTTPException(400, "This code expired — send a new one")
+    if not hmac.compare_digest(s["codeHash"], _gc_hash(u.id, b.code)):
+        s["tries"] = s.get("tries", 0) + 1
+        if s is not g: g["studies"] = s
+        g["fails"] = [*fails, now]; _gc_save(db, u, g); db.commit(); raise HTTPException(400, "Wrong code")
+    s.update({"status": "granted", "grantedAt": now, "method": "email_code", "codeHash": None, "codeExp": None})
+    if s is not g: s["guardianName"] = s.get("name"); g["studies"] = s
+    _gc_save(db, u, g); audit(db, u.handle, "guardian.granted", "email_code" + (" studies" if s is not g else "")); db.commit()
     return gc_json(db, u)
 
 PRIV = perm("privacy")
@@ -948,6 +972,9 @@ def admin_guardian_set(uid: str, b: GuardianAdminIn, a: M.User = Depends(PRIV), 
     if b.action == "grant": g.update({"status": "granted", "grantedAt": now, "method": "staff", "codeHash": None})
     else: g.update({"status": "revoked", "revokedAt": now, "grantedAt": None})
     g["staffNote"] = b.note.strip()
+    if b.action != "grant":
+        g["studies"] = {"status": "revoked", "revokedAt": now}
+        from .institutions import out_everywhere; out_everywhere(db, u.id)
     _gc_save(db, u, g); audit(db, a.handle, f"guardian.{b.action}", f"{u.handle} {b.note.strip()[:120]}")
     db.add(M.Notice(user_id=u.id, kind="system", title="Guardian consent " + ("approved" if b.action == "grant" else "withdrawn"),
                     body="Your account is fully unlocked." if b.action == "grant" else "Posting and messaging are paused until a parent or guardian approves again."))

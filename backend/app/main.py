@@ -278,6 +278,8 @@ from . import group_stage; app.include_router(group_stage.router)  # R164 voice 
 from . import group_boost; app.include_router(group_boost.router)  # R164 boosts + nicknames (groupBoost, groupNicknames OFF)
 from . import group_bots; app.include_router(group_bots.router)  # R164 bots through our own API (groupBots OFF)
 from . import group_roles; app.include_router(group_roles.router)  # R164 group roles + automod (groupRoles, groupAutomod OFF)
+from . import brand_figures as _brand_figures; app.include_router(_brand_figures.router)  # what staff type about our own apps (brandFigures, OFF)
+from . import institutions as _institutions; app.include_router(_institutions.router)  # colleges and training places (institutions, OFF)
 from . import employees as _employees; app.include_router(_employees.router)  # the people who work for our brands (employees, OFF)
 from . import brand_campaigns as _campaigns; app.include_router(_campaigns.router)  # creator campaigns (brandCampaigns, OFF); before marketplace's /briefs/{bid}
 from . import routes_money, routes_store, routes_ads, routes_integrations, billing_rules
