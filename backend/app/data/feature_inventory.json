@@ -4834,5 +4834,10 @@
     "purpose": "Staff who look after a key are told before its last day. Nothing is switched off by a date",
     "category": "utility",
     "place": "Admin"
-  }
+  },
+  "moneyBook": {"name": "My money", "purpose": "People write down what comes in and goes out, with limits, bills to pay and reports. Only they see it.", "category": "future", "place": "Me, Create", "status": "development"},
+  "moneyTogether": {"name": "Money for a family or a business", "purpose": "A shared money book. Everybody invited says yes first, and the owner chooses who sees what.", "category": "future", "place": "Me, Create", "status": "development"},
+  "bizBills": {"name": "Bills of a business", "purpose": "A business writes its own quotations, invoices, receipts and refund notes, with its own name and numbers.", "category": "future", "place": "Me, Create", "status": "development"},
+  "bizBillsMail": {"name": "Bills of a business by e-mail", "purpose": "A business sends a bill as a PDF to its customer, through your own mail service. At most 30 a day.", "category": "future", "place": "Me, Create", "status": "development"},
+  "brandBooks": {"name": "Books of our brands", "purpose": "Finance staff see LoopVib and our other brands in one report. The others are typed or loaded, with a second person.", "category": "future", "place": "Admin", "status": "development"}
 }

@@ -44,6 +44,7 @@ KEPT = {
     "conv_members": "R164: a copy of a chat's member list (Conv.members), which erasure keeps as the chat's own record; the rows match that list and go with the chat",
     "KV tab_remind": "when a shared expense was last reminded: a time, no person (R155)",
     "income_events": "money record: what a creator earned, with the ID only (income.py); no view, no person who watched",
+    "money_books, money_members, money_entries, money_bills": "money_book.erase does them: the own book goes, a shared one goes on with its first manager, rows in others' books lose the person",
     "emergency_requests, retired_short_ids": "R138: a staff opening of someone's emergency info is a legal record of who looked and why (the info itself is deleted); a retired ID is never given again",
     "orders, gifts, memberships, ledger_entries, journal_entries, payout_holds, membership_tiers, spark_boosts, ad_invoices, subscription_events, service_quotes": "money records (tax and accounting law; a quote is the price an order was made at)",
     "payout_transfers, refunds, tax_snapshots, approval_requests, recon_runs, webhook_events, audit, KV disputes": "money and decision records, kept on purpose; how long is a question for the owner, a CA and a lawyer",

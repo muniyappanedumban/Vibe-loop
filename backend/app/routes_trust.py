@@ -237,7 +237,7 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     if not erase_extra._try(db, "trust vault", lambda: __import__("app.trust", fromlist=["erase"]).erase(db, uid)): left.append("trust vault")   # R123: blobs before the rows that name them
     if not erase_extra._try(db, "telling the others", lambda: _tell_owners(db, uid)): left.append("telling the others")   # before the rows go
     kept = []      # before the rows are unlinked: both find them by the person. What fails keeps its links, so the next try still finds them
-    for part, file in (("lift", "lift"), ("shop", "shop_erase")):
+    for part, file in (("lift", "lift"), ("shop", "shop_erase"), ("money", "money_book")):
         if not erase_extra._try(db, part, lambda: __import__(f"app.{file}", fromlist=["erase"]).erase(db, uid)): left.append(part); kept.append(part + "_")      # noqa: B023
     done = {t for t, _ in PURGE_DELETE}
     todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
@@ -393,6 +393,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
     other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
     if other.get("shop_addresses"): from .shop_erase import copy as _shop_copy; other["shop_addresses"] = _shop_copy(db, u.id)      # encrypted in the row; opened only here
+    if not no_chats: other["money_books"] = __import__("app.money_book", fromlist=["copy"]).copy(db, u.id)      # their money books and bills
     emergency = __import__("app.emergency", fromlist=["export"]).export(db, u.id) if by == u.handle else None
     if emergency and not emergency.pop("readable"): incomplete.append("emergencyInfo")
     from . import export_kv
