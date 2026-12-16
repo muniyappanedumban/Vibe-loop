@@ -25,7 +25,7 @@ export type Item = { id: string; storeId: string; state: ItemState; reason: stri
 export type StockRow = { productId: string; variantId: string | null; name: string; onHand: number; held: number; free: number; damaged: number; lowAt: number | null };
 export type StockMove = { kind: string; qty: number; note: string; variantId: string | null; at: number };
 export type PartState = 'placed' | 'accepted' | 'packed' | 'picked_up' | 'delivered' | 'refused' | 'cancelled' | 'came_back';
-export type Problem = { id: string; what: string; text: string; media: string[]; want: string; state: string; answer: string | null; lineId: string | null; at: number };
+export type Problem = { id: string; what: string; text: string; media: string[]; want: string; state: string; answer: string | null; lineId: string | null; at: number; byStaff?: boolean; back?: { amount: number; byHand: boolean } | null };
 export type StoreOrder = { id: string; orderId: string; number: string; at: number; way: OrderWay; payWay: string; payState: string; state: PartState; stateAt: number; service: Service; answerBy: number | null; laterAt: number | null; total: number;
   buyer: { id: string; name: string } | null; town: string | null; lines: { id: string; productId: string; name: string; variant: string | null; picture: string | null; qty: number; price: number }[]; next: PartState[]; collectCash: number | null;
   address?: { name: string; text: string; pin: string; phone: string | null; lat: number | null; lng: number | null } | null; callOnArrival?: boolean; steps?: { state: PartState; at: number; why?: string | null }[]; photos?: { step: string; url: string; at: number }[]; problems?: Problem[]; times?: Times | null; needs?: Needs; handCode?: string | null; handStuck?: boolean };

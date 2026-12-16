@@ -66,3 +66,15 @@ def test_nearby_public_posts_only_with_rounded_distance(client, riya, admin):
 def test_switch_off(client, riya, admin):
     client.put("/admin/config/base", headers=admin, json={"features": {"places": False}})
     assert client.get("/places/search?q=abc", headers=riya).status_code == 403
+
+
+def test_an_area_is_found_by_its_post_office_or_pin(client, riya):
+    """Where no map is loaded or Travel is off, a lift still has its "to"."""
+    from app.db import SessionLocal
+    from app.geo_india import GeoDistrict, GeoPin
+    with SessionLocal() as db:
+        if not db.get(GeoDistrict, "TN:walk"): db.add(GeoDistrict(id="TN:walk", state_code="TN", name="Walk")); db.flush()
+        db.merge(GeoPin(pin="699991", state_code="TN", district_id="TN:walk", office="Zedpatti", lat=11.67, lng=78.13)); db.merge(GeoPin(pin="699992", state_code="TN", district_id="TN:walk", office="Zedpur")); db.commit()
+    for q in ("zedp", "699991"):
+        r = client.get("/places/search", params={"q": q}, headers=riya).json()["items"]; assert [(x["name"], x["address"], x["source"]) for x in r] == [("Zedpatti", "Walk, 699991", "post_office")] and r[0]["lat"] == 11.67      # one without a point is not offered
+    with SessionLocal() as db: [db.delete(db.get(GeoPin, p)) for p in ("699991", "699992")]; db.delete(db.get(GeoDistrict, "TN:walk")); db.commit()

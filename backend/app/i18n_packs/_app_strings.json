@@ -16253,5 +16253,18 @@
   "app.components.TransitLines.fewer": "Show fewer lines",
   "app.components.TransitLines.more": "Show more lines",
   "app.components.TransitLines.none": "No lines in our data near here.",
-  "app.screens.WaysToGo.look": "Worked out from the distance, not live. LoopVib sells no tickets: check times and seats with the station, stand or airport."
+  "app.screens.WaysToGo.look": "Worked out from the distance, not live. LoopVib sells no tickets: check times and seats with the station, stand or airport.",
+  "app.shop.pr_new": "The shop sends you a new one.",
+  "app.shop.pr_hand": "You paid in cash, so the shop gives you {p} back itself.",
+  "app.shop.pr_back": "{p} goes back the way you paid.",
+  "app.shop.pr_staff_yes": "LoopVib staff decided for you",
+  "app.shop.pr_staff_no": "LoopVib staff decided for the shop",
+  "app.shop.no_kinds_yet": "No kinds to choose from yet.",
+  "app.shop.see_all": "See all products",
+  "app.shop.choose_pay": "Choose how to pay",
+  "app.shop.store.do_new": "Send the buyer a new one.",
+  "app.shop.store.do_hand": "It was paid in cash: give {p} back to the buyer.",
+  "app.shop.store.do_back": "{p} goes back to the buyer the way it was paid.",
+  "app.chat.Board.confirm_first": "Only confirmed phones get the key. If this phone is new, confirm it first.",
+  "app.chat.Board.confirm_go": "Confirm this phone"
 }
