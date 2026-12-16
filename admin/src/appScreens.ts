@@ -45,6 +45,7 @@ export const APP_SCREENS: string[] = [
   'Competitions', 'ComplimentShelf', 'Connections', 'Consents', 'ContactNote', 'ContactSupport', 'CreatorBooks', 'CreatorLearn', 'CreatorMemory',
   'CreatorMilestone', 'CreatorPlan', 'CreatorPlanner', 'CreatorPollsOf', 'CreatorSales', 'CreatorTeam', 'CreatorTools', 'CuriousQuestion', 'DailyDigest',
   'DataUse', 'DeactivateAccount', 'DesiVibes', 'DesignMaker', 'DeviceApprovals', 'DeviceCode', 'DiscoveryReset', 'Downloads', 'DriveAlerts',
+  'DriverDay', 'DriverJob', 'DriverJoin', 'DriverSafety', 'DriverWork', 'ShopTrack',
   'DropLabels', 'DropSeries', 'DropTools', 'Duet', 'DuetSettings', 'EarnTools', 'EchoChain', 'Emergency', 'EmployerJobs',
   'FaceTints', 'Fame', 'FamilyAlert', 'FeatureTour', 'FeedPrefs', 'FestivalFlow', 'FestivalPlanner', 'FileTransfer', 'First100',
   'FitCheckPost', 'FocusModes', 'FoodieStreets', 'ForgeTeam', 'GameGilliDanda', 'GameHistory', 'GamePassport', 'GamePrizes', 'GetStarted',

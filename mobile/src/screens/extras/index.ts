@@ -474,3 +474,6 @@ import { AllFiles } from '../../chat/MoreChat';      // files from all my chats 
 Object.assign(ADDON_SCREENS, { DeletedPosts, LinksOpened, NewParts, PostAlerts, AllFiles });
 import { PhotoLight, SwipeSplit } from '../PhotoWork';      // photo light and slides, worked out on the phone (photoLight, swipeSplit, OFF)
 Object.assign(ADDON_SCREENS, { PhotoLight, SwipeSplit });
+import { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
+import { ShopTrack } from '../../shop/ShopTrack';
+Object.assign(ADDON_SCREENS, { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopTrack });

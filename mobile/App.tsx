@@ -57,6 +57,8 @@ import { LocationConsentHost } from './src/components/LocationConsentHost';   //
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
 import { LiveShareHost } from './src/chat/LiveLocation';   // live location in a chat (liveLocation OFF): the bar while one shares
+import { DriverPlaceHost } from './src/shop/DriverScreens';
+import { RingHost } from './src/shop/Ring';
 import { KeyHost } from './src/chat/MoreChat';
 import { PromoSlot } from './src/components/PromoSlot';
 import { PromoInterstitial } from './src/components/PromoInterstitial';
@@ -403,7 +405,7 @@ export default function App() {
       <KindNudge /><LowBatteryHost /><HomeWidgetHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
-      <LiveShareHost /><KeyHost />
+      <LiveShareHost /><DriverPlaceHost /><RingHost navRef={navRef} /><KeyHost />
       <InAppHost />
       <FlashHost />
       <LeaveDialog />
