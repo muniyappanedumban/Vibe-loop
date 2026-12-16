@@ -35,7 +35,7 @@ const take = (a: OwnApp, copy: (t: string) => Promise<void>, text: string) => as
 
 // ---------------------------------------------------------------- order together
 function OwnTogetherScreen({ route, navigation }: any) {
-  const p = usePage('ownTogether'); const cid = route?.params?.convId ? String(route.params.convId) : null; const url = `/own-together/${e(cid ?? '')}`; const apps = useApps(p.on);
+  const p = usePage('ownTogether'); const cid = route?.params?.convId ? String(route.params.convId) : null; const url = `/own-together/${e(cid ?? '')}`; const apps = useApps(p.on).filter(a => a.id !== RIDE);
   const { d, load, put, state } = useLoad(() => (p.on && cid ? call<{ order: Together | null }>('GET', url) : Promise.resolve({ order: null })), [p.on, cid]);
   const convs = useChat(s => s.convs), shown = useShown(); const chats = convs.filter(c => shown(c.id) && !c.request && !(c as any).self);      // a private chat is never listed here
   React.useEffect(() => { if (p.on && !cid) chat.refreshConvs().catch(() => {}); }, [p.on, cid]);

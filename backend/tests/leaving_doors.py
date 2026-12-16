@@ -434,4 +434,6 @@ KEPT = {
         "GET /business-api/shop/stores", "GET /business-api/shop/stores/{sid}/orders", "GET /business-api/shop/stores/{sid}/products", "POST /business-api/shop/stores/{sid}/orders/{pid}/{step}", "POST /business-api/shop/stores/{sid}/products"],
     "Photos of a chat order, read by vibeloop3: only its buyer and its shop, and a write asks gone_for and blocks first (shop_proof._open)": [
         "POST /biz-orders/{oid}/proof", "POST /biz-orders/{oid}/proof/answer"],
+    "Around our own apps (own_people.py, vibeloop8): _near asks gone_for and blocks before a family member is named, and a list in a chat names a person only after the same question, else it says Somebody": [
+        "GET /own-family", "PUT /own-family/asks", "POST /own-family/{uid}/answer", "POST /own-family/{uid}/told", "GET /own-together/{cid}", "POST /own-together/{cid}", "PATCH /own-together/{cid}", "PUT /own-together/{cid}/mine", "DELETE /own-together/{cid}/mine"],
 }

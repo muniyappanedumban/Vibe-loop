@@ -2,6 +2,7 @@
 // The app opens, or its page in the right store. Orders and rides stand in the list that is there already (OneTap) and in My orders.
 import React, { useState } from 'react';
 import QRCode from 'react-native-qrcode-svg';
+import * as Clipboard from 'expo-clipboard';
 import { Image, Platform, Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
@@ -52,13 +53,15 @@ const parts = (): Parts => [{ k: 'together', route: 'OwnTogether', icon: 'users'
   { k: 'notes', route: 'OwnNotes', icon: 'text', name: $t('app.own.p.notes', 'My food and my door'), sub: $t('app.own.p.notes_sub', 'Only people you say yes to see this') }];
 
 /** What is on its way in this app, as the app told it; or the link the person added. Without either nothing is drawn. */
-function Coming({ a, n }: { a: OwnApp; n: number }) {
+function Coming({ a, n, again }: { a: OwnApp; n: number; again: (text: string) => void }) {
   const on = useSwitch('oneTapOrders'); const { d } = useLoad(() => (on ? call<{ items: OneTapOrder[] }>('GET', '/onetap/orders') : Promise.resolve({ items: [] as OneTapOrder[] })), [on, n]);
   const mine = (d?.items ?? []).filter(o => o.app === (CODE[a.id] ?? a.id)); const now = mine.filter(o => !isOver(o.state) || (o.state === 'link' && Date.now() - o.at < 86_400_000)).slice(0, 5);
+  const last = CODE[a.id] === 'food' && a.here ? mine.find(o => (o.state === 'done' || o.state === 'delivered') && o.text) : undefined;
   const words = a.id === 'nxaride' ? [$t('app.own.s_asked', 'Asked'), $t('app.own.s_taken', 'Taken'), $t('app.own.s_ride', 'On the way'), $t('app.own.s_there', 'There')] : [$t('app.own.s_sent', 'Sent'), $t('app.own.s_taken', 'Taken'), $t('app.own.s_way', 'On the way'), $t('app.own.s_here', 'Here')];
   return <>{now.map(o => { const s = stepOf(o.state); return <Card key={o.id} style={gap}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={[bold(), { flex: 1 }]}>{o.state === 'link' ? $t('app.own.follow', 'Follow it there') : stateWord(o.state)}</Text><Text style={bold()}>{total(o)}</Text></View>{o.text ? <Text style={T.small}>{o.text}</Text> : null}
     {s !== null ? <View accessible accessibilityLabel={words[s - 1]} style={{ flexDirection: 'row', gap: 6, marginTop: S.md }}>{words.map((w, i) => <View key={w} style={{ flex: 1 }}><View style={{ height: 5, borderRadius: 3, backgroundColor: i < s ? C.violet : C.line }} /><Text style={[T.small, { marginTop: 5, fontWeight: i === s - 1 ? '800' : '500' }]}>{w}</Text></View>)}</View> : null}
-    {o.url ? <Btn small style={gap} title={$t('app.own.see_map', 'See where it is')} onPress={() => { openLinkSafely(o.url!); }} /> : null}</Card>; })}</>;
+    {o.url ? <Btn small style={gap} title={$t('app.own.see_map', 'See where it is')} onPress={() => { openLinkSafely(o.url!); }} /> : null}</Card>; })}
+    {last ? <Card style={gap}><Text style={bold()}>{$t('app.own.again', 'Order again')}</Text><Text style={T.small}>{last.text}</Text><Btn small kind="ghost" style={gap} title={$t('app.own.p.copy_open', 'Copy and open')} onPress={() => again(last.text!)} /></Card> : null}</>;
 }
 /** The parts around the app that admin has on and the person kept. */
 function Around({ a, navigation }: { a: OwnApp; navigation: any }) {
@@ -99,7 +102,7 @@ export function OwnApp({ route, navigation }: any) {
           : !codes ? <Text style={[{ color: C.ink }, gap]}>{PHONE === 'web' ? $t('app.own.no_web', 'No page for a computer yet. Open LoopVib on your phone.') : $t('app.own.no_link', 'No link for this phone yet.')}</Text> : null}
         {codes ? <Codes a={a} /> : null}</>}
     </Card>
-    {orders ? <><Coming a={a} n={added} /><Card style={{ ...gap, paddingVertical: 4 }}><Row icon="archive" title={$t('app.own.orders', 'My orders and rides')} onPress={() => navigation.navigate('OneTap')} /></Card>{a.here ? <AddLink a={a} busy={busy} run={run} done={() => { setAdded(x => x + 1); show($t('app.own.added', 'Added to My orders')); }} /> : null}</> : null}
+    {orders ? <><Coming a={a} n={added} again={text => run(async () => { await Clipboard.setStringAsync(text); show($t('app.own.p.copied', 'Copied. Paste it in the app.')); if ((await openOwnApp(a)) === 'none') show($t('app.own.no_open', 'It couldn’t be opened on this phone.'), 'err'); })} /><Card style={{ ...gap, paddingVertical: 4 }}><Row icon="archive" title={$t('app.own.orders', 'My orders and rides')} onPress={() => navigation.navigate('OneTap')} /></Card>{a.here ? <AddLink a={a} busy={busy} run={run} done={() => { setAdded(x => x + 1); show($t('app.own.added', 'Added to My orders')); }} /> : null}</> : null}
     <Around a={a} navigation={navigation} />
     <Card style={gap}>
       {a.joined !== 'no' ? <Row title={a.joined === 'yes' ? $t('app.own.joined', 'Joined: its orders are in My orders') : $t('app.own.waiting', 'Waiting for your yes in {a}').replace('{a}', a.name)} right={<Chip label={$t('app.own.apart', 'Take apart')} onPress={apart} />} />

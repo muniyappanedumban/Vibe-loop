@@ -208,6 +208,7 @@ def _ends(db: Session, ends: int | None) -> int | None:
 @router.post("/own-together/{cid}")
 def start(cid: str, b: StartIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     c = _chat(db, cid, u); a = OA.row_of(db, b.app)
+    if OA.CODE.get(b.app) == "ride": raise HTTPException(422, "Choose an app with food")
     if not any(x["id"] == b.app and x["here"] for x in OA.listed(db, u, "android")["items"]): raise HTTPException(409, f"{a['name']} isn't open in your area")
     _lock(db, c)
     if _order(db, c.id): raise HTTPException(409, "This chat has an order already. Add your food to it")

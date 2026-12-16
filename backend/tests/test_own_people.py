@@ -54,8 +54,8 @@ def test_no_after_the_switch_is_off(client, riya, on, monkeypatch):
     with SessionLocal() as db: assert not db.get(M.KV, (P.ME, "usr_riya:u1"))
 
 def test_together(client, riya, on):
-    u1 = login(client, "u1@demo.vibeloop.app"); arjun = login(client, "arjun@demo.vibeloop.app"); url = "/own-together/cv_owntest"
-    assert client.get(url, headers=arjun).status_code == 404 and client.get(url, headers=riya).json() == {"order": None}
+    u1 = login(client, "u1@demo.vibeloop.app"); u5 = login(client, "u5@demo.vibeloop.app"); url = "/own-together/cv_owntest"
+    assert client.get(url, headers=u5).status_code == 404 and client.get(url, headers=riya).json() == {"order": None}
     assert client.post(url, headers=riya, json={"app": "other"}).status_code == 404 and client.post(url, headers=riya, json={"app": "dendo", "ends": 5}).status_code == 422
     assert client.post(url, headers=riya, json={"app": "dendo", "place": "Biryani House", "fee": 4001}).json()["order"]["open"] is True
     assert client.post(url, headers=u1, json={"app": "dendo"}).status_code == 409

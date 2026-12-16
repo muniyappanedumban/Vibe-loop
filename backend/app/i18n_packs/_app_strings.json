@@ -14592,5 +14592,6 @@
   "app.own.p.lost_msg": "I forgot something in the ride: {w}.",
   "app.own.p.lost_when": "My ride: {t}",
   "app.own.p.lost_ref": "Number: {r}",
-  "app.own.p.lost_ask": "Please tell me if you found it."
+  "app.own.p.lost_ask": "Please tell me if you found it.",
+  "app.own.again": "Order again"
 }
