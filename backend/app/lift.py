@@ -366,7 +366,7 @@ def pick(oid: str, b: PickIn, u: M.User = Depends(WRITE), db: Session = Depends(
     o = _of(db, u, oid, "person"); a = db.get(A, b.answerId) if b.answerId else db.scalar(select(A).where(A.order_id == o.id, A.driver_id == o.driver_id)) if o.driver_id else None
     if not a or a.order_id != o.id: raise HTTPException(404, "Not found")
     if o.driver_id == a.driver_id and o.state in L.HOLDS: return {**order_json(db, o, u), "pay": money().start_pay(db, u, o) if o.state == "paying" and money() else None}      # the same tap again
-    if o.state != "asking" or a.state != "yes": raise HTTPException(409, "This one isn't free any more")
+    if o.state != "asking" or a.state != "yes" or o.until_at and o.until_at <= M.now_ms(): raise HTTPException(409, "This one isn't free any more")      # the time is over, also when the clock hasn't come round yet
     check(db, u, o.service, o.state_code, o.district); db.scalar(select(ShopDriver.user_id).where(ShopDriver.user_id == a.driver_id).with_for_update())      # one driver is chosen by one person at a time
     d, v = db.get(M.User, a.driver_id), db.get(V, a.vehicle_id, populate_existing=True)
     if _hidden(db, u, d) or cannot(db, d, v, o.service, _kg(o)) or busy(db, a.driver_id, o.begin_at, o.end_at, o.trip_id, o.id): a.state = "gone"; db.commit(); raise HTTPException(409, "This one isn't free any more. Choose another")
@@ -484,6 +484,9 @@ def trip_step(tid: str, what: Literal["go", "done", "cancel"], b: WhyIn | None =
             if o.state == "asking": move(db, o, "cancelled", "A", u.id, "The driver doesn't go")
             elif o.state in L.HOLDS: move(db, o, "cancelled", "A" if o.state == "paying" else "D", u.id, why)
     elif what == "done" and any(o.state in L.HOLDS[1:] for o in os): raise HTTPException(409, "Finish everybody on it first")
+    elif what == "done":      # somebody is still on the pay page: that payment comes too late and goes back (paid() says False)
+        for o in os:
+            if o.state in ("asking", "paying"): move(db, o, "ended", "T")
     elif what == "go":
         for o in os:
             if o.state == "asking": move(db, o, "ended", "T")
