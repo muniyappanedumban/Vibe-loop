@@ -7,7 +7,7 @@ from . import models as M, models_shop as S, shop_admin as SA, shop_live as L, s
 from .geo_india import GeoPin, ensure_seed
 from .models_shop_drivers import LIVE, ShopDriver as D, ShopJob
 
-T.more()      # shop_live's numbers join the list of times
+T._join()      # shop_live's numbers join the list of times
 SIDES = {"liveDrivers": "Buyers see free delivery people", "liveStores": "Stores see how many people look", "liveJobs": "Delivery people see how many people look",
          "liveTellBuyers": "Alerts for buyers", "liveTellStores": "Alerts for stores", "liveTellDrivers": "Alerts for delivery people"}
 REST = ["liveAgainS", "liveDays", "liveLeast", "livePeople", "liveTellMost"]
@@ -47,7 +47,7 @@ def one(db: Session, a: M.User, rid: str) -> dict | None:
     names = SA._names(db, rid) if ":" in rid and not rid.startswith("store:") else None
     if not names: return None
     v = _rows(db, SA.Where(districts=(rid,))).get(rid, {"stores": 0, "free": 0, "busy": 0})
-    return {"title": names.get("name", rid), "place": {"state": rid.split(":")[0], "district": rid}, "facts": [["Open stores", "", v["stores"]], ["Delivery people free, busy", "On duty, for any store", f"{v['free']}, {v['busy']}"], ["People looking", "This hour, at the busiest store", _looking(db, rid)]],
+    return {"title": names.get("name", rid), "place": {"state": rid.split(":")[0], "district": rid}, "facts": [["Open stores", "", v["stores"]], ["Delivery people free, busy", "On duty, for any store", f"{v['free']}, {v['busy']}"], ["People looking", "This hour, at the busiest store", _looking(db, rid)], ["Looked but could not order", "No free delivery person, or nothing open", n if (n := L.could_not(db, rid)) else "Fewer than can be said"]],
             "table": {"head": ["Way", "Usual time", "From so many orders"], "rows": [[t["name"], _usual(t), t["n"] or ""] for t in L.times(db, rid)]}}
 
 @SA.act("live-map")

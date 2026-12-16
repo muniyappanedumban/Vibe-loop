@@ -16,8 +16,8 @@ def clean(client):
 def fill(client, h, key, values, action="fill"): return client.post(f"{URL}/{key}", headers=h, json={"action": action, "values": values, "reason": R})
 
 def test_nothing_is_done_at_the_start(client, admin):
-    with SessionLocal() as db: assert all(not SO.line(db, k)[0] for k in SO.LINES if k != "officer") and {p for x in SO.LINES.values() for p in x[3]} <= {"shop", *SA.PARTS}
-    r = client.get(URL, headers=admin).json(); assert len(r["rows"]) == len(SO.LINES) and not r.get("settings")
+    with SessionLocal() as db: assert all(not SO.line(db, k)[0] for k in SO.LINES if k not in ("officer", "live_words")) and {p for x in SO.LINES.values() for p in x[3]} <= {"shop", *SA.PARTS}
+    r = client.get(URL, headers=admin).json(); assert len(r["rows"]) == len(SO.LINES) - len(SO.LIVE) and not r.get("settings")
 
 def test_no_door_opens_a_part_early(client, admin):
     """The switch, the whole layer and a plan's layer."""
@@ -44,7 +44,7 @@ def test_typed_amounts_are_the_fees(client, admin):
     with SessionLocal() as db:
         live = {x["kind"]: x for x in B.fee_rules(db)}; assert len(B.fee_rules(db)) == 2 and live["opening"]["amount"] == 59900 and live["opening"]["gstBps"] == 1800 and live["opening"]["gstOnTop"] and live["sale_fee"]["bps"] == 250 and not live["sale_fee"].get("most")
         assert len(list(db.scalars(select(S.ShopFeeRule)))) == 6
-    d = client.get(f"{URL}/tax", headers=admin).json(); assert d["tags"][0] == "Done" and d["pictures"][0].startswith("/media/shpaper1.jpg?")
+    d = client.get(f"{URL}/tax", headers=admin).json(); assert d["tags"][0] == "Given" and d["pictures"][0].startswith("/media/shpaper1.jpg?")
     assert fill(client, admin, "tax", {}, "clear").status_code == 200 and client.get(f"{URL}/tax", headers=admin).json()["tags"][0] == "Not yet"
     with SessionLocal() as db: db.delete(db.get(M.MediaFile, "shpaper1")); db.commit()
 
@@ -67,3 +67,23 @@ def test_when_money_is_sent(client, admin, monkeypatch):
     monkeypatch.setitem(BASE["features"], "shop", True); assert client.get(u_, headers=admin).json()["rows"] == []
     assert put(storeDays=3, least=10000) == 200 and put(storeDays=None) == 422 and put(storeDays=61) == 422 and put(problemWaits=False) == 400 and put(stopOwing=False) == 200
     with SessionLocal() as db: s = SO.sending(db); assert (s["storeDays"], s["driverDays"], s["least"], s["newDays"], s["stopOwing"]) == (3, 2, 10000, None, False)
+
+def test_before_we_go_live(client, admin):
+    """The second tab of the same list: not given, given, checked by a person; nothing is marked by us; the server's lines warn."""
+    from app import watch as W
+    rows = {r["id"]: r["cells"][2] for r in client.get(f"{URL}?tab=live", headers=admin).json()["rows"]}; assert set(rows) == SO.LIVE and rows["live_papers"] == rows["live_backups"] == rows["live_phones"] == "Not given" and not any(v == "Checked" for v in rows.values())
+    with SessionLocal() as db: assert "Live payment keys" in SO.waits(db, "shopUpi") and not any(SO.LINES[k][0] in SO.waits(db, "shop") for k in SO.LIVE) and SO.warn_at(db) == {"disk": 90, "memory": None} and not W._memory(db)["firing"]
+    assert fill(client, admin, "live_papers", {}, "check").status_code == 409 and fill(client, admin, "live_signing", YES).status_code == 200
+    one = client.get(f"{URL}/live_signing", headers=admin).json(); assert one["tags"][0] == "Given"; assert fill(client, admin, "live_signing", {}, "check").status_code == 200 and client.get(f"{URL}/live_signing", headers=admin).json()["tags"][0] == "Checked"
+    assert fill(client, admin, "live_signing", YES).status_code == 200 and client.get(f"{URL}/live_signing", headers=admin).json()["tags"][0] == "Given"      # new words are checked again
+    with SessionLocal() as db:
+        r = db.get(M.KV, ("shop", "opening")); staff = M.User(id="x", handle=r.value["live_signing"]["by"], role="admin")
+        with pytest.raises(Exception) as e: SO.act(db, staff, "live_signing", "check", R, {})
+        assert e.value.status_code == 409; db.rollback()
+    assert fill(client, admin, "live_phones", {"phone": "Phone A", "what": "calls", "ok": "maybe"}, "tried").status_code == 422
+    for k in SO.TRIES: assert fill(client, admin, "live_phones", {"phone": "Phone A", "what": k, "ok": "no" if k == "calls" else "yes"}, "tried").status_code == 200
+    with SessionLocal() as db: assert not SO.line(db, "live_phones")[0]
+    assert fill(client, admin, "live_phones", {"phone": "phone a", "what": "calls", "ok": "yes"}, "tried").status_code == 200
+    one = client.get(f"{URL}/live_phones", headers=admin).json(); assert one["tags"][0] == "Given" and len(one["table"]["rows"]) == len(SO.TRIES)
+    assert fill(client, admin, "live_server", {"disk": 100, "memory": 80}).status_code == 422 and fill(client, admin, "live_server", {"disk": 1, "memory": 1}).status_code == 200
+    with SessionLocal() as db: assert W._disks(db)["firing"] and "Disk now" in str(SO.one(db, M.User(handle="x", role="owner"), "live_server")["facts"])
