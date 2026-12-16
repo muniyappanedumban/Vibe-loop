@@ -13,8 +13,10 @@ from .gst import split_inclusive
 
 BUYER, OPENING = ("buyer_fee", "packing", "delivery", "courier"), ("first", "checking", "opening", "plan", "self_delivery")
 KINDS = (*BUYER, *OPENING, "sale_fee", "late_renewal", "post_fee", "first_place")
-WEIGHT = {"person": 512, "store": 256, "brand": 128, "plan": 64, "category": 32, "pin": 16, "city": 8, "zone": 4, "state": 2, "service": 1}
+WEIGHT = {"person": 512, "store": 256, "brand": 128, "plan": 64, "category": 32, "pin": 16, "city": 8, "zone": 4, "state": 2, "way": 1, "service": 1}
 SERVICES = ("standard", "quick", "courier", "collect")
+WAYS = ("loopvib", "outside", "store")      # paid in LoopVib; on the store's own website or app; straight to the store
+OURS = ("sale_fee", "buyer_fee")      # no payment through us: none of these, unless a rule names that way
 MOST = 10_000_000_00      # one crore rupees: a slip of the finger, not a price
 
 def whole(v, name: str, least: int = 0, most: int = MOST) -> int:
@@ -43,6 +45,7 @@ def check_rule(r: dict) -> dict:
         if r.get(k) is not None: whole(r[k], k, 0, most)
     if bad := set(r.get("scope") or {}) - set(WEIGHT): raise HTTPException(422, f"Unknown place or group: {sorted(bad)[0]}")
     if (s := (r.get("scope") or {}).get("service")) and s not in SERVICES: raise HTTPException(422, "Unknown way of delivery")
+    if (s := (r.get("scope") or {}).get("way")) and not set([s] if isinstance(s, str) else s) <= set(WAYS): raise HTTPException(422, "Unknown way to order")
     if r.get("least") is not None and r.get("most") is not None and r["least"] > r["most"]: raise HTTPException(422, "The smallest fee is more than the biggest")
     if r.get("until") and r["until"] <= r.get("from", 0): raise HTTPException(422, "It ends before it starts")
     return r
@@ -58,6 +61,7 @@ def _live(x: dict, at: int) -> bool: return x.get("from", 0) <= at and (not x.ge
 def pick(rules: list[dict], kind: str, where: dict, at: int) -> dict | None:
     """The closest rule that is in time; of two equally close ones the newer. An OFF rule counts: it switches the fee off there."""
     ok = [r for r in rules if r["kind"] == kind and _live(r, at) and fits(r.get("scope"), where)]
+    if kind in OURS and "loopvib" not in (w if isinstance(w := where.get("way", "loopvib"), (list, tuple, set)) else (w,)): ok = [r for r in ok if (r.get("scope") or {}).get("way")]
     r = max(ok, key=lambda r: (sum(WEIGHT[k] for k in r.get("scope") or {}), r.get("from", 0), str(r.get("id"))), default=None)
     return r if r and r.get("on") is True else None
 
@@ -71,12 +75,12 @@ def fee(r: dict | None, base: int = 0, metres: int = 0, grams: int = 0) -> int:
     if r.get("least") is not None: n = max(n, r["least"])
     return min(n, r["most"]) if r.get("most") is not None else n
 
-def line(rules: list[dict], kind: str, where: dict, at: int, **on) -> dict | None:
-    """One fee with its GST: {kind, gross, tax, bps, rule}. gross is always what is paid, GST inside."""
+def line(rules: list[dict], kind: str, where: dict, at: int, gst: bool = True, **on) -> dict | None:
+    """One fee with its GST: {kind, gross, tax, bps, rule}. gross is always what is paid, GST inside. gst=False: the seller has no GST number, so it may not take any."""
     r = pick(rules, kind, where, at)
     if not r: return None
     if not is_set(r): return {"kind": kind, "gross": 0, "tax": 0, "bps": 0, "rule": r.get("id"), "notSet": True}
-    n, bps = fee(r, **on), r.get("gstBps") or 0; tax = half_up(n * bps, 10_000) if r.get("gstOnTop") else tax_in(n, bps)
+    n, bps = fee(r, **on), (r.get("gstBps") or 0) if gst else 0; tax = half_up(n * bps, 10_000) if r.get("gstOnTop") else tax_in(n, bps)
     return {"kind": kind, "gross": n + tax if r.get("gstOnTop") else n, "tax": tax, "bps": bps, "rule": r.get("id")}
 
 # ---- offers ----
@@ -98,31 +102,33 @@ def _offer(offers: list[dict], goods: int, delivery: int, where: dict, at: int, 
 
 # ---- the whole price ----
 def quote(parts: list[dict], rules: list[dict], where: dict, at: int, offers: list[dict] = (), code: str | None = None) -> dict:
-    """parts: [{store, plan?, brand?, category?, service, metres, grams, items: [{id, name, qty, price, mrp?, gstBps, noReturn?}]}]. Prices are for one piece with GST inside.
+    """parts: [{store, plan?, brand?, category?, service, way?, gst?, selfDelivery?, metres, grams, items: [{id, name, qty, price, mrp?, gstBps, hsn?, noReturn?}]}]. Prices are for one piece with GST inside.
+    gst False: a store without a GST number, so no GST on what it sells. selfDelivery: the store brings it, so delivery is its own sale.
     The buyer's fee is asked once for the whole order. Every line the buyer pays is here; nothing may be added later."""
     if not parts: raise HTTPException(400, "The cart is empty")
     if len({p["store"] for p in parts}) != len(parts): raise HTTPException(422, "One part for each store")
     out, missing = [], set()
     for p in parts:
-        w = {**where, **{k: p[k] for k in ("store", "brand", "plan", "category", "service") if p.get(k) is not None}}
+        w = {**where, **{k: p[k] for k in ("store", "brand", "plan", "category", "service") if p.get(k) is not None}, "way": p.get("way") or "loopvib"}; gst, own = p.get("gst", True) is not False, bool(p.get("selfDelivery"))
+        if w["way"] not in WAYS: raise HTTPException(422, "Choose how to order")
         if p.get("service") not in SERVICES: raise HTTPException(422, "Choose how it comes")
         if not p["items"]: raise HTTPException(400, "The cart is empty")
         items = []
         for i in p["items"]:
             q, price = whole(i["qty"], "How many", 1, 10_000), whole(i["price"], "Price"); mrp = whole(i["mrp"], "MRP") if i.get("mrp") is not None else price
             if price > mrp: raise HTTPException(422, "The price is above the printed price (MRP)")
-            items.append({"id": i["id"], "name": i.get("name", ""), "qty": q, "price": price, "full": mrp * q, "gross": price * q, "bps": whole(i.get("gstBps") or 0, "GST", 0, 4_000), "noReturn": bool(i.get("noReturn"))})
+            items.append({"id": i["id"], "name": i.get("name", ""), "qty": q, "price": price, "full": mrp * q, "gross": price * q, "bps": whole(i.get("gstBps") or 0, "GST", 0, 4_000) if gst else 0, "hsn": i.get("hsn") or "", "noReturn": bool(i.get("noReturn"))})
         goods = sum(i["gross"] for i in items); whole(goods, "Products"); on = {"base": goods, "metres": whole(p.get("metres") or 0, "Distance"), "grams": whole(p.get("grams") or 0, "Weight")}
         carry = None if p["service"] == "collect" else "courier" if p["service"] == "courier" else "delivery"
-        extra = {k: l for k in ("packing", carry) if k and (l := line(rules, k, w, at, **on))}; missing |= {k for k, l in extra.items() if l.get("notSet")}
+        extra = {k: l for k in ("packing", carry) if k and (l := line(rules, k, w, at, gst or not (k == "packing" or own), **on))}; missing |= {k for k, l in extra.items() if l.get("notSet")}
         carried = extra[carry]["gross"] if carry in extra else 0
         o, off, free = _offer(list(offers), goods, carried, w, at, code)
         for i, cut in zip(items, share(off, [i["gross"] for i in items])): i["off"] = cut; i["pay"] = i["gross"] - cut; i["tax"] = tax_in(i["pay"], i["bps"])
         if free: extra[carry] = {**extra[carry], "full": carried, "gross": 0, "tax": 0}
         sale = line(rules, "sale_fee", w, at, base=goods - (off if not o or o.get("by") != "loopvib" else 0))
-        out.append({"store": p["store"], "service": p["service"], "items": items, "goods": goods, "off": off, "freeDelivery": free, "offer": {"id": o["id"], "by": o.get("by") or "store"} if o else None,
+        out.append({"store": p["store"], "service": p["service"], "way": w["way"], "gst": gst, "selfDelivery": own, "items": items, "goods": goods, "off": off, "freeDelivery": free, "offer": {"id": o["id"], "by": o.get("by") or "store"} if o else None,
                     "extra": list(extra.values()), "saleFee": sale, "total": goods - off + sum(l["gross"] for l in extra.values())})
-    buyer = line(rules, "buyer_fee", where, at, base=sum(p["goods"] for p in out))
+    ways = [p["way"] for p in out]; paid = [p for p in out if p["way"] == "loopvib"] or out; buyer = line(rules, "buyer_fee", {**where, "way": ways}, at, base=sum(p["goods"] for p in paid))
     if buyer and buyer.get("notSet"): missing.add("buyer_fee")
     q = {"at": at, "parts": out, "buyerFee": buyer, "full": sum(i["full"] for p in out for i in p["items"]), "goods": sum(p["goods"] for p in out), "off": sum(p["off"] for p in out),
          "extra": sum(l["gross"] for p in out for l in p["extra"]), "total": sum(p["total"] for p in out) + (buyer["gross"] if buyer else 0),
@@ -131,7 +137,7 @@ def quote(parts: list[dict], rules: list[dict], where: dict, at: int, offers: li
 
 def seen(q: dict) -> str:
     """A short mark of what the buyer saw: products, sums and no-return marks. The time and the store's own fee are not part of it."""
-    keep = {"parts": [{k: p[k] for k in ("store", "service", "items", "off", "total", "extra")} for p in q["parts"]], "buyerFee": q["buyerFee"], "total": q["total"]}
+    keep = {"parts": [{k: p[k] for k in ("store", "service", "way", "items", "off", "total", "extra")} for p in q["parts"]], "buyerFee": q["buyerFee"], "total": q["total"]}
     return hashlib.sha256(json.dumps(keep, sort_keys=True).encode()).hexdigest()[:24]
 
 def agreed(q: dict, mark: str, know_no_return: bool) -> None:
@@ -165,10 +171,11 @@ def refund(part: dict, back: dict[str, int], done: dict[str, int] | None = None,
     ex = [{"kind": l["kind"], "gross": l["gross"], "tax": l["tax"], "bps": l["bps"]} for l in part["extra"] if l["gross"]] if extras else []
     return {"lines": lines, "extra": ex, "gross": sum(x["gross"] for x in lines + ex), "tax": sum(x["tax"] for x in lines + ex)}
 
-def settle(part: dict, *, self_delivery: bool, cash_with: str = "gateway", refunds: list[dict] = (), tcs_bps: int | None = None, tds_bps: int | None = None) -> dict:
+def settle(part: dict, *, self_delivery: bool | None = None, cash_with: str = "gateway", refunds: list[dict] = (), tcs_bps: int | None = None, tds_bps: int | None = None) -> dict:
     """What one store gets for its part. cash_with: gateway, driver or store (it took the cash itself, then it may owe us: toStore is below zero).
     The sale fee is on what the store really sold, so money back lowers it. tcs and tds: rates from the accountant, None until they are given."""
     if cash_with not in ("gateway", "driver", "store"): raise HTTPException(422, "Who has the money?")
+    if self_delivery is None: self_delivery = part["selfDelivery"]
     ours = bool(part["offer"] and part["offer"]["by"] == "loopvib"); lines = [l for r in refunds for l in r["lines"]]; gone = [x for r in refunds for x in r["extra"]]
     goods = sum(i["pay"] for i in part["items"]) - sum(l["gross"] for l in lines); gift = (part["off"] - sum(l["off"] for l in lines)) if ours else 0; sold = goods + gift
     tax = sum(i["tax"] for i in part["items"]) - sum(l["tax"] for l in lines)
