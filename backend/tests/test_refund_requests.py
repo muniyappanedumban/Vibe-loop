@@ -86,3 +86,11 @@ def test_refunded_by_hand_closes_the_request(client, admin):
     client.post("/me/refund-requests", headers=fan, json={"orderId": oid, "reason": "accidental"})
     assert client.post("/admin/money/refunds", headers=admin, json={"orderId": oid, "reason": "by hand"}).status_code == 200
     assert client.get("/me/refund-requests", headers=fan).json()[0]["status"] == "approved"
+
+def test_two_requests_at_the_same_moment_make_one_ticket(client, admin):
+    from tests.test_unclear_races import together
+    fan = login(client, "u4@demo.vibeloop.app")
+    for _ in range(4):
+        oid = paid_tip(client, admin, fan); ask = lambda: client.post("/me/refund-requests", headers=fan, json={"orderId": oid, "reason": "accidental"}).status_code      # noqa: B023,E731
+        assert sorted(together(ask, ask, ask)) == [200, 409, 409]
+        with SessionLocal() as db: assert db.query(M.Ticket).filter_by(category="refund", target_id=oid).count() == 1
