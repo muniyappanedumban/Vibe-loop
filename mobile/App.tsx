@@ -93,6 +93,8 @@ import { PublishPreview } from './src/screens/PublishPreview';
 import { ProfessionDocs } from './src/screens/ProfessionDocs';
 import { DeleteAccount, MyData, AccountStanding } from './src/screens/Privacy';
 import { IdCheck } from './src/screens/IdCheck';
+import { JoinFee } from './src/screens/JoinFee';
+import { joinWaits } from './src/lib/joinMine';
 import { FocusModes, Tasks, Notes, Calendar, Timers } from './src/screens/Personal';
 import { PrivateUnlock, PrivateChatSettings } from './src/screens/PrivateChats';
 import { GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival } from './src/screens/Addons';
@@ -227,7 +229,7 @@ const STACK: Record<string, React.ComponentType<any>> = {
   ProfessionDocs: needs('professionPlans', ProfessionDocs),   // audit #37 (professionPlans + trust, OFF)
   PublishPreview: needs('publishRules', PublishPreview),   // R187 s18: per-destination preview (publishRules, OFF)
   InviteLink: needs('inviteAttribution', InviteLink), PostQr: needs('postQr', PostQr), SendToDevices: needs('deviceHandoff', SendToDevices), QrPairApprove: needs('qrPair', QrPairApprove),   // owner 12 Dec (d): a post's QR and link (postQr, OFF)
-  AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, IdCheck, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
+  AccountHub: needs('newAuthUI', AccountHub), SecurityCenter, TwoFactor, Devices, AccountActivity, DeleteAccount, MyData, AccountStanding, IdCheck, JoinFee, GlowExtras, HushExtras, DailySpark, Capsules, Kudos, Pacts, HushTab, SafeArrival, ...ADDON_SCREENS,
   Notifications, Settings, Sparks, NewPost, Search, PostDetail, Scheduled, EditPost, LifeReel, Badges, PayoutDetails, AdPreferences, Business, BusinessCampaignNew, BusinessCampaign, BusinessBilling, BusinessLeads, BoostCreate, Boosts, BoostDetail, GuardianConsent, Nominee, Emoji, Growth, Trust, SettingsHub,
   CreatorTeam: needs('creatorTeams', CreatorTeam), ScriptTogether: needs('scriptTogether', ScriptTogether), DropSeries: needs('dropSeries', DropSeries), StickerStore: needs('stickerStore', StickerStore), Downloads, MediaLibrary, LeadFormFill: needs('leadForms', LeadFormFill), GroupInvites, TravelPlace, TravelList, TravelSettings, CityMap: needs('travelMap', CityMap), Trips, Trip, TravelGuide, FaceTints: needs('faceLenses', FaceTints), Spotlight, Connections, VibeId, Constellation, VibeTrace, VibeCapsules, EchoChain, VibeArchive, VibeFlow, VibeStage, ForgeTeam, MakeCamera, GreenScreen, SlowMagic, PlaceBlinks, VibeControl: needs('vibeControl', VibeControl), VibePulse,
   FocusModes, Tasks, Notes, Calendar, Timers, PrivateUnlock, PrivateChatSettings,  // CAT10K M025/M036/M037/M028
@@ -253,7 +255,11 @@ function GateOverlay() {
   // Suspended: send them to Account standing (appeal + sign out) instead of a dead end
   useEffect(() => { if (net.kind === 'suspended' && navRef.isReady() && navRef.getCurrentRoute()?.name !== 'AccountStanding') navRef.reset({ index: 0, routes: [{ name: 'AccountStanding' }] }); }, [net.kind]);
   useEffect(() => { if (net.kind === 'id_pending' && navRef.isReady() && !['IdCheck', 'MyTrustDoc'].includes(navRef.getCurrentRoute()?.name ?? '')) navRef.reset({ index: 0, routes: [{ name: 'IdCheck' }] }); }, [net.kind]);   // R193
-  if (net.kind === 'suspended' || net.kind === 'id_pending') return null;
+  // Joining fee (OFF): the step opens over everything, but a page opened FROM the step (help, my data, delete) stays; the server says what is free
+  const toJoin = () => { if (navRef.isReady() && !navRef.getRootState()?.routes?.some((r: any) => r.name === 'JoinFee')) navRef.reset({ index: 0, routes: [{ name: 'JoinFee' }] }); };
+  useEffect(() => { if (net.kind === 'join_fee') toJoin(); }, [net.kind]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const account = useSession(s => s.activeId); useEffect(() => { if (!account) return; const t = setTimeout(() => { joinWaits().then(y => { if (y && useSession.getState().activeId === account) toJoin(); }).catch(() => {}); }, 1500); return () => clearTimeout(t); }, [account]);  // eslint-disable-line react-hooks/exhaustive-deps   // paid while the app was closed
+  if (net.kind === 'suspended' || net.kind === 'id_pending' || net.kind === 'join_fee') return null;
   const g = net.kind ? net : acc?.maintenance ? { kind: 'maintenance' as const, message: acc.maintenanceMessage || 'Down for maintenance' }
     : acc?.forceUpdate && acc.minAppVersion && versionLt(APP_VERSION, acc.minAppVersion) ? { kind: 'update' as const, message: `Update required — version ${acc.minAppVersion} or newer.` } : net;
   if (!g.kind) return null;

@@ -1,5 +1,6 @@
 // The buy button of a plan, with "Have a code?" (features.coupons, OFF). What a code changes is worked out by the server only:
 // POST /money/coupon says the price before anything is paid, and /money/subscribe gets the same code.
+import { payTitle } from '../lib/payShown';
 import React, { useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Btn, Card, Field } from './UI';
@@ -11,7 +12,7 @@ import { buyStep, type Buy } from '../lib/planCode';
 
 type Offer = { code: string; amount: number; was: number; currency: string; note: string };
 
-export function PlanBuy({ planId, onBuy }: { planId: string; onBuy: (body: Buy) => void }) {
+export function PlanBuy({ planId, price, onBuy }: { planId: string; /** as shown on the card */ price: string; onBuy: (body: Buy) => void }) {
   const on = useConfig(x => (x.cfg.features as any).coupons === true); const [open, setOpen] = useState(false);
   const [code, setCode] = useState(''); const [offer, setOffer] = useState<Offer | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const now = useRef('');
   const type = (v: string) => { now.current = v; setCode(v); setOffer(null); setErr(''); };   // another code: the old price no longer counts
@@ -23,7 +24,7 @@ export function PlanBuy({ planId, onBuy }: { planId: string; onBuy: (body: Buy) 
   const buy = () => { const b = buyStep(on, planId, code, offer?.code ?? null); if (b === 'check') check(); else onBuy(b); };
   const use = on ? offer : null;
   return <View style={{ marginTop: 12, gap: 8 }}>
-    <Btn kind="lime" title={$t("app.components.PlanBuy.get_the_pass", "Get the pass")} disabled={busy} onPress={buy} />
+    <Btn kind="lime" title={payTitle(use ? money(use.amount, use.currency) : price)} disabled={busy} onPress={buy} />
     {!on ? null : !open ? <Btn small kind="ghost" title={$t("app.components.PlanBuy.have_a_code", "Have a code?")} onPress={() => setOpen(true)} /> : <Card>
       <Field label={$t("app.components.PlanBuy.code", "Code")} value={code} onChangeText={type} autoCapitalize="characters" autoCorrect={false} maxLength={40} onSubmitEditing={check} />
       <Btn small kind="ghost" title={$t("app.components.PlanBuy.check", "Check the code")} disabled={busy || !code.trim()} onPress={check} />

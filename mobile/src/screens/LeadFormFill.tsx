@@ -1,3 +1,4 @@
+import { usePayShown } from '../lib/payShown';
 import { t as $t } from '../lib/config';
 import { FixedFooter, FooterHost } from '../components/UI';
 // Answer a lead form (HGV2-13 / vlq #347). Opened from a form link or QR: params { code }.
@@ -18,7 +19,7 @@ type Form = { name: string; purpose: string; recipient?: string; consent: string
 const LABEL: Record<string, string> = { name: 'Name', phone: 'Phone (10 digits)', email: 'Email', city: 'City', state: 'State', pin: 'PIN code' };
 
 export function LeadFormFill({ route, navigation }: any) {
-  const code: string = route?.params?.code ?? '';
+  const code: string = route?.params?.code ?? ''; const shown = usePayShown('apply_fee');
   const [f, setF] = useState<Form | null>(null); const [err, setErr] = useState<string | null>(null);
   const [v, setV] = useState<Record<string, string>>({});
   const [consent, setConsent] = useState(false); const [mkt, setMkt] = useState(false); const [join, setJoin] = useState(false);
@@ -49,7 +50,7 @@ export function LeadFormFill({ route, navigation }: any) {
   return <FooterHost><Screen>
     <Header title={f.name} sub={f.recipient ? `Answers go to ${f.recipient}` : undefined} />
     <Card><Text style={T.small}>{f.purpose}</Text><Text style={[T.small, { marginTop: 6, color: C.inkSoft }]}>{$t("app.screens.LeadFormFill.kept_for", "Kept for")} {f.retentionDays} {$t("app.screens.LeadFormFill.days_then_deleted", "days, then deleted.")}</Text></Card>
-    {f.applyFeePaise ? <Card style={{ marginTop: 12 }}><Text style={T.small}>{feeLine(f.applyFeePaise, f.myFee)}</Text></Card> : null}
+    {f.applyFeePaise && (shown || f.myFee) ? <Card style={{ marginTop: 12 }}><Text style={T.small}>{feeLine(f.applyFeePaise, f.myFee)}</Text></Card> : null}
     {f.fields.map(k => <Field key={k} label={LABEL[k] ?? k} value={v[k] ?? ''} onChangeText={x => set(k, x)} keyboardType={k === 'phone' || k === 'pin' ? 'number-pad' : k === 'email' ? 'email-address' : 'default'} />)}
     {f.questions.map(q => q.type === 'choice' || q.type === 'yesno'
       ? <View key={q.id} style={{ marginTop: 10 }}><Text style={T.small}>{q.label}{q.required ? ' *' : ''}</Text>
@@ -63,7 +64,7 @@ export function LeadFormFill({ route, navigation }: any) {
       {f.join ? <ToggleRow value={join} onChange={setJoin} label={`Also add me to their ${f.join.kind === 'group' ? 'Hush group' : 'Town'} (optional)`} /> : null}
     </Card>
     {err && <Text style={[T.small, { color: C.danger, marginTop: 8 }]}>{err}</Text>}
-  </Screen><FixedFooter>{footerMode(f.applyFeePaise, f.myFee) === 'pay'
+  </Screen><FixedFooter>{footerMode(f.applyFeePaise, f.myFee) === 'pay' && shown
     ? <Btn title={busy ? 'Opening…' : payLabel(f.applyFeePaise!)} icon="cash" disabled={busy} onPress={payFee} style={{ flex: 1 }} />
     : <Btn title={busy ? 'Sending…' : 'Send'} disabled={!consent || busy} onPress={send} style={{ flex: 1 }} />}</FixedFooter>
     <PaySheet order={pay} title={`Application fee · ${f.name}`} onClose={() => { setPay(null); load(); }} /></FooterHost>;

@@ -1,3 +1,4 @@
+import { joinWaits } from '../lib/joinMine';
 import { refusedByServer } from '../lib/retryId';
 import { SignInPromo } from '../components/SignInPromo';
 import { liveSheet } from '../theme/liveSheet';
@@ -150,6 +151,7 @@ export function SignInLegacy({ navigation, route }: any) {
     return () => clearInterval(t);
   }, [approve?.requestId, approve?.state]);
   const goHome = async (r?: any) => {
+    if (await joinWaits(true)) return navigation.reset({ index: 0, routes: [{ name: 'JoinFee' }] });   // joining fee (OFF): only where a switch is on does this ask
     // signed back in during a deletion grace period → show the keep-my-account screen first
     const del = await call<any>('GET', '/me/deletion').catch(() => null);
     const home = { name: useSession.getState().module === 'chat' ? 'ChatMain' : 'Main' };

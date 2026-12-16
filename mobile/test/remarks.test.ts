@@ -23,9 +23,9 @@ test('shown only as <Text> on the Gate screen and both not-ready notices (never 
   for (const s of [g, ui, cu]) assert.doesNotMatch(s, /Linking\.openURL\(remark/);
 });
 
-test('money surfaces show the money switch remark (vibeloop5 priority): Money2 off screens and the members join card', () => {
+test('money surfaces show the money switch remark (vibeloop5 priority): Money2 off screens; the members join card says nothing while joining is closed (owner 17 Dec: no word about paying)', () => {
   const m2 = readFileSync(new URL('../src/screens/Money2.tsx', import.meta.url), 'utf8'), ms = readFileSync(new URL('../src/screens/Memberships.tsx', import.meta.url), 'utf8');
-  assert.match(m2, /<Remark feature="money" \/><\/Card><\/Screen>/); assert.match(ms, /<Remark feature="money" style=/);
+  assert.match(m2, /<Remark feature="money" \/><\/Card><\/Screen>/); assert.match(ms, /on && money \? joinToSee/);
 });
 
 test('payouts, OneTap and the ads tile carry their switch remark (vibeloop5 list)', () => {

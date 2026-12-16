@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models as M
+from . import order_open
 from .db import get_db
 from .legal_settings import support_email
 from .money_limits import link_ttl_ms, pending_ttl_ms
@@ -52,7 +53,7 @@ def order_json(o: M.Order, db: Session, full: bool = False) -> dict:
                   # What the payer paid; the creator/platform split is internal and not a tax invoice (GST invoices: ads → /business/invoices).
                   "receipt": {"number": f"RCPT-{o.id.removeprefix('ord_').upper()}", "paidTotal": o.amount if state in ("paid", "refunded") else 0,
                               "isTaxInvoice": False} if state in ("paid", "refunded") else None,
-                  "support": support_email(db)})
+                  "support": support_email(db), "open": order_open.see(db, o)})
     return d
 
 
