@@ -5,7 +5,9 @@ const src = readFileSync(new URL('../src/chat/screens/Chats.tsx', import.meta.ur
 const block = (at: number) => { let d = 0; for (let i = src.indexOf('{', at); i < src.length; i++) { if (src[i] === '{') d++; else if (src[i] === '}' && --d === 0) return [src.indexOf('{', at), i + 1] as const; } throw new Error('no end'); };
 const js = (code: string) => stripTypeScriptTypes(`const x = ${code};`).replace(/^const x = /, '').replace(/;\s*$/, '');
 const fn = (name: string) => { const a = src.indexOf(`const ${name} = `); if (a < 0) return null; const body = src.indexOf('=> ', a); const end = src[body + 3] === '{' ? block(body)[1] : src.indexOf(';\n', body); return js(src.slice(a + `const ${name} = `.length, end)); };
-const handler = (anchor: string, prop: string) => { const a = src.indexOf(anchor); assert.ok(a > 0, anchor); const [s, e] = block(src.indexOf(prop + '={', a)); return js(src.slice(s + 1, e - 1)); };
+const handler = (anchor: string, prop: string) => { const a = src.indexOf(anchor); assert.ok(a > 0, anchor); const [s, e] = block(src.indexOf(prop + '={', a)); const code = src.slice(s + 1, e - 1);
+  if (/^\w+$/.test(code)) { const d = src.indexOf(`const ${code} = async () => {`); if (d > 0) { const [, end] = block(src.indexOf('{', d)); return js(src.slice(src.indexOf('= ', d) + 2, end)); } }   // a named handler shared by two buttons
+  return js(code); };
 const BUTTONS: [string, string, string, string][] = [
   ['quick reply', 'prefs.quick.map(q => <CChip', 'onPress', 'on my way'], ['BubbleMoji', '<SuggestBar text={txt} kind="bubble"', 'onPick', '[[b:7]]'],
   ['Place Drop', 'Chats.place_drop"', 'onPress', '[[place]]'], ['ID Card', 'Chats.id_card"', 'onPress', '[[id]]'], ['Mystery Drop', 'Chats.mystery_drop"', 'onPress', '[[mystery:secret]]'], ['Together Timer', 'Chats.together_timer_1h"', 'onPress', '[[timer]]'],
@@ -30,7 +32,7 @@ for (const [name, anchor, prop, text] of BUTTONS) {
 }
 test('no other button sends bare words', () => {
   const bare = [...src.matchAll(/chat\.send\(id, \{/g)].map(m => { const [a, e] = block(m.index!); return src.slice(a, e); }).filter(b => !/kind:|viewOnce:/.test(b));
-  assert.deepEqual(bare.map(b => b.slice(0, 18)), ['{ text, ...meta, .', '{ text }']);   // sendText and sendCard, both only when the chat isn't encrypted
+  assert.deepEqual(bare.map(b => b.slice(0, 18)), ['{ text, ...meta, .', '{ text }', '{ text: mine, priv']);   // sendText, sendCard and a private reply, all only when the chat isn't encrypted
 });
 test('Edit is not offered on an encrypted message; cards are drawn from the opened text', () => {
   assert.match(src, /sel\.kind === 'text' && !sel\.enc && !sel\.deleted \? <CChip icon="edit"/); assert.match(src, /const said = \(msg\.enc \? msg\.plain : msg\.text\) \?\? '';/); assert.match(src, /\|\| !!parseToken\(said\);/);

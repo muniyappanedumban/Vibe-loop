@@ -7,7 +7,7 @@ import { Text, View } from 'react-native';
 import { CC } from './theme';
 import { CBtn, CInput, CRow, CToggle, ct } from './ui';
 import { call } from '../lib/api';
-import { useConfig } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
 
 /** Text colours from the live Skyline tokens (light, dark, glass); the earlier fixed greys while Skyline is off. */
@@ -28,7 +28,7 @@ export function DuetToggle({ c }: { c: { id: string; group?: boolean; title?: st
   if (!on) return null;
   const flip = (v: boolean) => { if (busy) return; setBusy(true); call<DuetState>('PUT', path(c.id), { on: v }).then(r => { put(c.id, r); setErr(null); }).catch(e => setErr(e?.message ?? 'Not saved')).finally(() => setBusy(false)); };
   return <View>
-    <CRow icon="spark" title="RAJI Duet" sub={duetSub(st, c.title || 'your friend')} right={<CToggle value={!!st?.you} onChange={flip} label="RAJI Duet in this chat" />} />
+    <CRow icon="spark" title={c.group ? $t("app.chat.Duet.group", "RAJI in this group") : "RAJI Duet"} sub={duetSub(st, c.title || 'your friend')} right={c.group && !st?.canChange ? undefined : <CToggle value={!!st?.you} onChange={flip} label="RAJI Duet in this chat" />} />
     <Text style={[ct.small, { marginBottom: 6, color: k.soft }]}>{DUET_PRIVACY}</Text>
     {err ? <Text style={[ct.small, { color: k.bad }]} accessibilityRole="alert">{err}</Text> : null}</View>;
 }
@@ -44,8 +44,8 @@ export function DuetAsk({ c, post }: { c: { id: string; group?: boolean }; post:
       .then(r => (r.available && r.text ? setAns({ q: asked, text: r.text }) : setNote(r.note ?? 'RAJI could not answer right now.'))).catch(e => setNote(e?.message ?? 'RAJI could not answer right now.')).finally(() => setBusy(false)); };
   const send = () => { if (!ans) return; setBusy(true); post(duetPost(ans.q, ans.text)).then(() => { setAns(null); setQ(''); setOpen(false); }).catch(e => setNote(e?.message ?? 'Not sent')).finally(() => setBusy(false)); };
   return <View style={{ borderWidth: 1, borderColor: k.line, borderRadius: 16, padding: 10, marginBottom: 6, gap: 6 }}>
-    <Text style={[ct.tiny, { color: k.soft }]}>RAJI DUET</Text>
-    <CInput label="Ask RAJI" value={q} onChangeText={setQ} maxLength={DUET_Q_MAX} multiline placeholder="Type a question for both of you" />
+    <Text style={[ct.tiny, { color: k.soft }]}>{c.group ? "RAJI" : "RAJI DUET"}</Text>
+    <CInput label="Ask RAJI" value={q} onChangeText={setQ} maxLength={DUET_Q_MAX} multiline placeholder={c.group ? $t("app.chat.Duet.group_ph", "Type a question for the group") : "Type a question for both of you"} />
     <Text style={[ct.small, { color: k.soft }]}>{DUET_PRIVACY}</Text>
     {ans ? <View style={{ gap: 4 }}><Text style={[ct.tiny, { color: k.soft }]}>RAJI (AI-WRITTEN)</Text><Text style={{ color: k.ink }}>{ans.text}</Text></View> : null}
     {note ? <Text style={[ct.small, { color: k.soft }]} accessibilityRole="alert">{note}</Text> : null}

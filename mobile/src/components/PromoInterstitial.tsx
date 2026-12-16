@@ -5,7 +5,7 @@
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, View, Text, Pressable, Image } from 'react-native';
+import { Modal, Platform, View, Text, Pressable, Image } from 'react-native';
 import { Btn } from './UI';
 import { VideoClip } from './VideoClip';
 import { call, online, useSession } from '../lib/api';
@@ -30,7 +30,7 @@ export function PromoInterstitial() {
     (async () => {
       await new Promise(r => setTimeout(r, 2500)); if (useRoute.getState().overlay) { doneThisSession = false; return; }  // announcements first
       try {
-        const r = await call<{ item?: Item }>('GET', `/promos/slot?surface=launch&deviceId=${encodeURIComponent(await deviceId())}`);
+        const r = await call<{ item?: Item }>('GET', `/promos/slot?surface=launch&platform=${Platform.OS}&deviceId=${encodeURIComponent(await deviceId())}`);
         const x = r?.item; if (!x || quiet()) return;
         const nonSkip = x.skippable === false && promos?.nonSkippable === true;
         if (x.skippable === false && !nonSkip) return;  // server asked for non-skippable but it's switched off: don't show

@@ -22,6 +22,8 @@ export function useHeadset(): Headset {
   return useHs(s => s.h);
 }
 export const setStrong = (c: SoundCfg | null, p: SoundPrefs) => { if (can.calls) safe(() => N.setStrong(!!c?.calls && !!c.strong && p.clean === 'strong'), undefined); };
+/** Strong was chosen but this start of the app began without it (Android): it works from the next start. */
+export const strongWaits = () => can.calls && !safe(() => N.strongReady(), true);
 /** iPhone: Apple's own "Voice Isolation" choice, which only the person can make. */
 export const openMicModes = () => { safe(() => N?.openMicModes(), false); };
 

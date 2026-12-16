@@ -24,3 +24,7 @@ test('in Look & accessibility every switch shows its words, and the text sizes a
   const x = readFileSync(new URL('../src/screens/Extras.tsx', import.meta.url), 'utf8');
   assert.match(x, /<Choices options=\{\[\{ key: 's', label: 'Small' \}/); assert.match(x, /<Row title=\{\$t\("app\.screens\.Extras\.high_contrast/); assert.match(x, /<SettingsSearchCard \/>/);
 });
+
+test('profile tabs: more than four names are chips, so none is cut short ("Pass…", "Tog…" seen 16 Dec)', () => {
+  assert.match(readFileSync(new URL('../src/components/ProfileTabs.tsx', import.meta.url), 'utf8'), /options\.length > 4 \? <View [^\n]*?><Choices /);
+});

@@ -20,6 +20,6 @@ export async function fetchPublishedPolicy(slug: string, fetchImpl: typeof fetch
 /** The published policy once it has loaded; null while loading, when nothing is published, or when the server can't be reached. */
 export function usePublishedPolicy(slug: string): PublishedPolicy | null {
   const [p, setP] = useState<PublishedPolicy | null>(null);
-  useEffect(() => { let live = true; fetchPublishedPolicy(slug).then(r => { if (live) setP(r); }); return () => { live = false; }; }, [slug]);
+  useEffect(() => { if (!config.apiBaseUrl) return; let live = true; fetchPublishedPolicy(slug).then(r => { if (live) setP(r); }); return () => { live = false; }; }, [slug]);
   return p;
 }

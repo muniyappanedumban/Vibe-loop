@@ -38,7 +38,8 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
   const fail = (e: any) => show(e?.message ?? $t(K + 'failed', 'That did not work. Try again.'), true);
   const run = (go: () => Promise<any>, ok: string) => { if (busy) return; setBusy(true); go().then(() => show(ok)).catch(fail).finally(() => setBusy(false)); };
   const write = (id: string) => { if (busy) return; setBusy(true); chat.newConv([id]).then(c => navigation.navigate('ChatRoom', { id: c.id })).catch(fail).finally(() => setBusy(false)); };
-  const profile = (id: string) => navigation.navigate('CreatorProfile', { id });
+  const askOn = f?.findRequest === true; const pageOn = f?.hushPerson === true;
+  const profile = (id: string) => navigation.navigate(pageOn || askOn ? 'HushPerson' : 'CreatorProfile', { id });
   const unfriend = (id: string, name: string) => asker.ask(`${$t(K + 'remove_ask', 'Remove this friend? They are not told:')} ${name}`, $t(K + 'remove', 'Remove friend'), $t(K + 'remove_ok', 'Remove')).then(yes => { if (yes) run(() => chat.unfriend(id), $t(K + 'removed', 'Friend removed')); });
   const unfollow = async (p: Person) => { if (!(await confirm({ title: `${$t(K + 'unfollow', 'Unfollow')} ${p.name}?`, message: $t(K + 'unfollow_why', 'Their posts leave your feed. They are not told.'), ok: $t(K + 'unfollow', 'Unfollow'), destructive: true }))) return;
     // the server answers what is true now; "Unfollowed" is said only when it is
@@ -48,6 +49,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
     run(async () => { await call('DELETE', `/me/followers/${encodeURIComponent(p.id)}`); load(); }, $t(K + 'dropped', 'Follower removed')); };
   const isFriend = (id: string) => st.friends.some(x => x.id === id); const asked = (id: string) => st.outgoing.some(o => o.to.id === id);
   const add = (p: Person) => isFriend(p.id) ? undefined : asked(p.id) ? <Text style={ct.small}>{$t(K + 'asked', 'Asked')}</Text>
+    : askOn ? <CBtn small title={$t(K + 'request', 'Request')} onPress={() => profile(p.id)} />
     : <CBtn small icon="plus" title={$t(K + 'add', 'Add')} disabled={busy} onPress={() => run(() => chat.friendRequest(at(p.handle)), $t(K + 'sent', 'Friend request sent'))} />;
   const privateMe = useSocial(s => s.privacy?.privateAccount === true); const waiting = st.incoming.length; const pal = menu ? st.friends.find(x => x.id === menu) : undefined;
   const nobody = (words: string) => <Text style={[ct.small, { textAlign: 'center', marginVertical: S.lg }]}>{words}</Text>;
@@ -55,7 +57,7 @@ export default function PeopleSimple({ navigation }: { navigation: any }) {
   const body = tab === 'friends' ? <>
       {privateMe ? <CCard style={{ marginBottom: S.md }}><CRow icon="friends" title={$t(K + 'follow_requests', 'People who want to follow you')} onPress={() => navigation.navigate('FollowRequests')} /></CCard> : null}
       {waiting ? <><Text accessibilityRole="header" style={[ct.h3, { marginBottom: S.sm }]}>{$t(K + 'requests', 'Friend requests')}</Text><CCard style={{ marginBottom: S.lg }}>{st.incoming.map(r => <View key={r.id}>
-        <CRow lead={face(r.from)} title={r.from.name} sub={`${at(r.from.handle)} · ${when(r.at)}`} onPress={() => profile(r.from.id)} />
+        <CRow lead={face(r.from)} title={r.from.name} sub={r.text || `${at(r.from.handle)} · ${when(r.at)}`} onPress={() => profile(r.from.id)} />
         <View style={{ flexDirection: 'row', gap: S.sm, paddingBottom: S.md }}><CBtn small title={$t(K + 'accept', 'Accept')} disabled={busy} onPress={() => run(() => chat.answer(r.id, true), $t(K + 'now_friends', 'You are friends now'))} />
           <CBtn small kind="ghost" title={$t(K + 'decline', 'Decline')} disabled={busy} onPress={() => run(() => chat.answer(r.id, false), $t(K + 'declined', 'Declined'))} /></View></View>)}</CCard></> : null}
       {st.friends.length ? <CCard>{[...st.friends].sort((a, b) => Number(!!b.bestie) - Number(!!a.bestie)).map(p => <CRow key={p.id} lead={face(p)} title={p.name} onPress={() => write(p.id)}

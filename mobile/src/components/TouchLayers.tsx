@@ -1,6 +1,7 @@
 // Touch first (simple LoopVib): the photo with its text and stickers, worked with the fingers. Drag moves, two fingers resize and turn, a tap picks
 // (a second tap on a text edits it), dropping on the bin deletes, two fingers tapped undo. Every one of these also has a button (TouchBar, Undo).
 // One gesture is one undo step: while the finger is down only this component draws, and the list changes when it lifts.
+import { Ev } from '../lib/motionEvent';
 import { useFirstTime } from '../lib/firstTime';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
@@ -96,7 +97,7 @@ export function TouchBar({ list, onChange, at, setAt, onAddText, editing, setEdi
   return <View style={{ marginTop: S.sm, gap: S.sm }}>
     {ok && editing && l.kind === 'text' ? <View><Field label={$t(K + 'words', 'Words on the photo')} value={words} placeholder={hint} onChangeText={type} maxLength={MAX_TEXT} autoFocus onSubmitEditing={keep} /><Btn small title={$t(K + 'done', 'Done')} icon="check" onPress={keep} style={{ alignSelf: 'flex-start' }} /></View> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>
-      <Btn small kind="ghost" icon="text" title={$t(K + 'add', 'Add text')} onPress={onAddText} />
+      <Ev motionKey="glow.text_tool" kind="pop" trigger={list.filter(x => x.kind === 'text').length}><Btn small kind="ghost" icon="text" title={$t(K + 'add', 'Add text')} onPress={onAddText} /></Ev>
       {ok ? <>
         {l.kind === 'text' && !editing ? <Btn small kind="ghost" title={$t(K + 'edit', 'Change the words')} onPress={() => setEditing(true)} /> : null}
         <Btn small kind="ghost" title={$t(K + 'bigger', 'Bigger')} onPress={() => size(1.2)} /><Btn small kind="ghost" title={$t(K + 'smaller', 'Smaller')} onPress={() => size(1 / 1.2)} />

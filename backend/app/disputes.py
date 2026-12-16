@@ -31,7 +31,7 @@ def _get(db: Session, did: str):
     return db.get(M.KV, (NS, did))
 
 
-def _json(d: dict) -> dict: return {k: d.get(k) for k in ("id", "provider", "providerRef", "orderId", "amount", "status", "outcome", "reason", "at", "history", "takenBack")}
+def _json(d: dict) -> dict: return {k: d.get(k) for k in ("id", "provider", "providerRef", "orderId", "amount", "status", "outcome", "reason", "at", "history", "takenBack", "dueAt", "proof")}
 
 
 def _reason(d: dict) -> str: return f"chargeback {d['id']}"[:200]
@@ -131,6 +131,7 @@ def resolve(db: Session, d: dict, outcome: str, by: str, note: str = "", lines: 
         if o.kind == "rji" and back + d["amount"] >= o.amount:
             from .rji_plans import on_money_back; on_money_back(db, o)
         if o.kind == "subscription" and back + d["amount"] >= o.amount:   # all of it went back: the plan ends, as after a refund
+            from .plan_now import money_back; money_back(db, o, "dispute")
             for s in db.scalars(select(M.Subscription).where(M.Subscription.order_id == o.id, M.Subscription.status == "active")): s.status = "cancelled"
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Payment dispute closed", body="Your bank's chargeback was accepted." + (" Other purchases in this order are under review, not refused." if d["amount"] < o.amount and lines is None else ""), route="Payments"))
     d.pop("outcome", None); _release(db, d); d["status"] = outcome; _unlocks(db, d, lines if outcome == "lost" else None); _log(d, by, f"{outcome}{' — ' + note if note else ''}")
@@ -299,6 +300,26 @@ def link(did: str, b: LinkIn, a: M.User = Depends(FIN), db: Session = Depends(ge
         else: d = resolve(db, d, d["outcome"], a.handle, "decided before it was linked")
         r.value = dict(d)
     db.commit(); return _json(d)
+
+
+class ProofIn(BaseModel):
+    dueAt: int | None = Field(default=None, ge=0); note: str = Field(default="", max_length=1000)      # the bank's last day to answer, and what was sent or found
+
+
+@router.post("/admin/money/disputes/{did}/proof")
+def proof(did: str, b: ProofIn, a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+    """What we have for the bank and until when: kept with the dispute, never changed afterwards. Nothing is sent from here; the file itself goes up in the gateway's dashboard."""
+    if not _get(db, did): raise HTTPException(404, "Dispute not found")
+    from .pay_orders import locked
+    if oid := _get(db, did).value.get("orderId"): locked(db, oid)      # order, then the dispute's row: as resolve does
+    r = _locked(db, did); d = dict(r.value); note = b.note.strip()
+    if d["status"] in ("won", "lost"): raise HTTPException(409, "This dispute is closed")
+    if not note and b.dueAt is None: raise HTTPException(400, "Write a note or give the last day")
+    if b.dueAt is not None and b.dueAt != d.get("dueAt"): d["dueAt"] = b.dueAt; _log(d, a.handle, "last day to answer set")
+    if note:
+        if len(d.get("proof") or []) >= 30: raise HTTPException(409, "30 notes are kept for one dispute")
+        d["proof"] = [*(d.get("proof") or []), {"at": M.now_ms(), "by": a.handle, "note": note}]
+    r.value = d; audit(db, a.handle, "dispute.proof", f"{did} {note}"[:300]); db.commit(); return _json(d)
 
 
 class ResolveIn(BaseModel):

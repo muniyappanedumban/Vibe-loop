@@ -46,6 +46,8 @@ export function AcademyLessons() {
     {ls.editor ? <Card title={ed ? `Edit lesson ${ed.id}` : 'Write a lesson'}>
       <p className="muted small">Changing the body or questions makes a new version; staff who passed must pass it again.</p>
       <EditBox roles={ls.staffRoles ?? []} ed={ed} setEd={setEd} busy={busy} save={(id, body) => run(async () => { await api(`/admin/academy/lessons/${encodeURIComponent(id)}`, { method: 'PUT', body }); setMsg(`Saved ${id}`); setEd(null); })} onError={setMsg} />
+      <button className="btn sm ghost mt" disabled={busy} onClick={() => run(async () => { const r = await api<{ added: string[] }>('/admin/academy/starter', { method: 'POST' });
+        setMsg(r.added.length ? `Added ${r.added.length} RAJI lessons as drafts. Read them, choose the roles, then publish.` : 'The RAJI lessons are already here.'); })}>Add the RAJI lessons</button>{' '}
       {ls.seesProgress ? <button className="btn sm ghost mt" disabled={busy} onClick={() => run(async () => setProg(await api<Prog>('/admin/academy/progress')))}>Show staff progress</button> : null}
       {prog ? <table className="tbl mt"><thead><tr><th>Staff</th><th>Role</th><th>Required done</th><th>Left</th></tr></thead>
         <tbody>{prog.staff.filter(s => s.mandatory).map(s => <tr key={s.handle}><td>{s.handle}</td><td>{s.role}</td><td>{s.done}/{s.mandatory}</td><td>{s.left.join(', ') || '—'}</td></tr>)}</tbody></table> : null}

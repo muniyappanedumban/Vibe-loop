@@ -5,11 +5,12 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useNavigation } from '@react-navigation/native';
-import { Screen, Header, Btn, Field, Row, ToggleRow, useToast } from '../components/UI';
+import { Screen, Header, Btn, Field, LoadState, Row, ToggleRow, useToast } from '../components/UI';
 import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
+import { RajiMarketing } from '../components/RajiMarketing';
 import { whyLine, rupees, pointsOf, type Tool, type Hub } from '../lib/rajiBusiness';
 
 const K = 'app.screens.RajiBusiness.';
@@ -19,6 +20,7 @@ export function RajiBusiness() {
   const [hub, setHub] = useState<Hub | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [brief, setBrief] = useState<{ say: string; note: string } | null>(null);
   const [name, setName] = useState(''); const [points, setPoints] = useState(''); const [price, setPrice] = useState(''); const [desc, setDesc] = useState<{ text: string; note: string } | null>(null);
+  const [asked, setAsked] = useState('');      // from the marketing helper: what people asked about, ready in the shop's own answers
   const [q, setQ] = useState(''); const [draft, setDraft] = useState<{ kind: string; draft: string | null; say: string } | null>(null);
   const load = useCallback(() => { call<Hub>('GET', '/raji/business').then(h => { setHub(h); setErr(null); }).catch(e => setErr(e?.message ?? 'Not loaded')); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
@@ -29,10 +31,12 @@ export function RajiBusiness() {
   const opens = (hub?.tools ?? []).filter(x => x.open); const b = tool('brief'), d = tool('describe'), r = tool('draft');
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'RAJI for business')} sub={$t(K + 'sub', 'Tools for your shop. RAJI drafts; you decide what is sent or posted.')} />
+    {hub ? null : <LoadState loading={!err} err={err} onRetry={() => { setErr(null); load(); }} />}
     {hub ? <Text style={[T.tiny, { color: C.inkSoft, marginBottom: S.sm }]}>{hub.label}{hub.plan.offered && !hub.plan.mine ? ` · ${hub.plan.name} ${rupees(hub.plan.priceMonth)} ${$t(K + 'a_month', 'a month')}` : ''}</Text> : null}
     {b ? <Card><Row icon="spark" title={$t(K + 'brief', 'Morning brief')} sub={b.on ? (brief?.say ?? $t(K + 'brief_sub', 'Orders and stock that need you today')) : whyLine(b)} />
       {b.on ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} disabled={busy} title={$t(K + 'brief_get', 'Show today')} onPress={() => run(call<{ say: string; note: string }>('GET', '/raji/business/brief'), setBrief)} /> : null}
       {brief ? <Text style={[T.tiny, { color: C.inkSoft, marginTop: S.xs }]}>{brief.note}</Text> : null}</Card> : null}
+    <RajiMarketing onAsked={setAsked} />
     {d ? <Card><Row icon="spark" title={$t(K + 'describe', 'Product description')} sub={d.on ? $t(K + 'describe_sub', 'Type your points. RAJI writes only from them.') : whyLine(d)} />
       {d.on ? <View style={{ marginTop: S.sm, gap: S.xs }}>
         <Field placeholder={$t(K + 'p_name', 'Product name')} value={name} onChangeText={setName} maxLength={80} />
@@ -50,19 +54,21 @@ export function RajiBusiness() {
         {draft ? <View>{draft.draft ? <Text style={[T.body, { color: C.ink }]}>{draft.draft}</Text> : null}<Text style={[T.tiny, { color: C.inkSoft, marginTop: S.xs }]}>{draft.say}</Text>
           {draft.draft ? <Btn small kind="ghost" style={{ marginTop: S.xs, alignSelf: 'flex-start' }} title={$t(K + 'copy', 'Copy')} onPress={() => copy(draft.draft as string)} /> : null}</View> : null}
       </View> : null}</Card> : null}
-    {r && r.why !== 'admin' && r.why !== 'you' ? <ShopAnswers show={show} /> : null}
+    {r && r.why !== 'admin' && r.why !== 'you' ? <ShopAnswers show={show} asked={asked} /> : null}
     {opens.length ? <Card><Text style={[T.tiny, { color: C.inkSoft }]}>{$t(K + 'make', 'MAKE FOR YOUR SHOP')}</Text>
       {opens.map(x => <Row key={x.id} title={x.name} sub={x.on ? x.sub : whyLine(x)} onPress={x.on ? () => navigation.navigate(x.open as string, x.params ?? undefined) : undefined} />)}</Card> : null}
     {hub ? <Card><Text style={[T.tiny, { color: C.inkSoft }]}>{$t(K + 'mine', 'YOUR CHOICE')}</Text>
       {hub.tools.filter(x => x.why !== 'admin').map(x => <ToggleRow key={x.id} label={x.name} value={x.why !== 'you'} onChange={(v: boolean) => run(call('PUT', '/raji/business/me', { tools: { [x.id]: v } }), () => {})} />)}</Card> : null}
-    {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
+    {err && hub ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
   </Screen>{toast}</View>;
 }
 
 // The shop's own questions and answers (LoopVib Business row 14). The owner writes them; RAJI offers the fitting one as a reply draft. Nothing is sent from here.
 type Faq = { q: string; a: string };
-function ShopAnswers({ show }: { show: (m: string, kind?: any) => void }) {
+const questionAbout = (topic: string): string => ({ delivery: $t(K + 'ask_delivery', 'Do you deliver?'), price: $t(K + 'ask_price', 'What is the price?'), 'opening hours': $t(K + 'ask_hours', 'When are you open?'), address: $t(K + 'ask_address', 'Where is your shop?') } as Record<string, string>)[topic] ?? '';
+function ShopAnswers({ show, asked }: { show: (m: string, kind?: any) => void; asked?: string }) {
   const [items, setItems] = useState<Faq[] | null>(null); const [max, setMax] = useState(30); const [q, setQ] = useState(''); const [a, setA] = useState(''); const [busy, setBusy] = useState(false); const [open, setOpen] = useState(false);
+  useEffect(() => { if (asked) { setOpen(true); setQ(questionAbout(asked)); } }, [asked]);
   useEffect(() => { call<{ items: Faq[]; max: number }>('GET', '/raji/business/faq').then(r => { setItems(r.items); setMax(r.max); }).catch(() => setItems(null)); }, []);
   if (!items) return null;
   const save = (next: Faq[], done: string) => { if (busy) return; setBusy(true); call<{ items: Faq[] }>('PUT', '/raji/business/faq', { items: next }).then(r => { setItems(r.items); setQ(''); setA(''); show(done); }).catch(e => show(e?.message ?? $t(K + 'faq_failed', 'Not saved. Try again.'), 'err')).finally(() => setBusy(false)); };

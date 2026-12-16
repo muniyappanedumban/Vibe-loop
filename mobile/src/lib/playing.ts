@@ -1,14 +1,14 @@
 // The media player everywhere (owner, 15 Dec; backend media_player.py): the queue, the place kept in each video, the stop timer.
 // Pure rules: no screen, no network, tested without React. /app-config → player is null while its switches are off: then today's player is used.
-export type PlayerCfg = { everywhere: boolean; background: boolean; window: boolean; openWith: boolean; calls: boolean; next: boolean; raji: boolean; formats?: boolean; tv?: boolean; limits: { maxHeight: number; resumeDays: number } };
+export type PlayerCfg = { everywhere: boolean; background: boolean; window: boolean; openWith: boolean; calls: boolean; next: boolean; raji: boolean; formats?: boolean; tv?: boolean; /** Videos: the buttons go while it plays */ clean?: boolean; /** Videos: two taps pause */ tapPause?: boolean; limits: { maxHeight: number; resumeDays: number; hideSec?: number } };
 /** key: what the place is kept under. phone: a file on this phone, which never leaves it. */
 export type Item = { key: string; uri: string; title: string; kind: 'video' | 'audio'; phone?: boolean; /** from a chat, a Mood or a story: never remembered, never on the lock screen, stops when the app is left */ hush?: boolean; /** the Drop it belongs to: "Save" follows that Drop's own rules */ post?: string };
 /** A video that is on a page of the app. The key leaves out the signed part of the address, which changes. */
 export const outside = (uri: string, title = '', hush = false, post?: string): Item => ({ key: uri.split('?')[0], uri, title: hush ? '' : title, kind: 'video', ...(hush ? { hush } : post ? { post } : null) });
 /** A colour over the picture while watching. The video itself is not changed. */
 export const TINTS = { warm: 'rgba(255,170,80,0.14)', cool: 'rgba(70,140,255,0.13)', rest: 'rgba(255,140,40,0.24)' } as const; export type TintKey = 'none' | keyof typeof TINTS;
-export type Prefs = { background: boolean; window: boolean; calls: boolean; resume: boolean; next: boolean; autoNext: boolean; wifiHd: boolean; raji: boolean };
-export const PREFS: Prefs = { background: true, window: true, calls: false, resume: true, next: true, autoNext: false, wifiHd: true, raji: false };
+export type Prefs = { clean: boolean; tapPause: boolean; background: boolean; window: boolean; calls: boolean; resume: boolean; next: boolean; autoNext: boolean; wifiHd: boolean; raji: boolean };
+export const PREFS: Prefs = { clean: true, tapPause: true, background: true, window: true, calls: false, resume: true, next: true, autoNext: false, wifiHd: true, raji: false };
 export const cleanPrefs = (v: any): Prefs => Object.fromEntries(Object.entries(PREFS).map(([k, d]) => [k, typeof v?.[k] === 'boolean' ? v[k] : d])) as Prefs;
 
 export type Queue = { items: Item[]; at: number };
@@ -55,6 +55,8 @@ export function sizeFor(picked: string, all: string[], c: { maxHeight: number; w
 }
 
 /** How loud the video is beside a call: never over the people talking, unless the person chose it. */
+/** Videos, for one person: what the admin allows and the person kept. Without the player both are off. */
+export const videosFor = (c: PlayerCfg | null, p: Prefs) => ({ clean: c?.clean === true && p.clean, tapPause: c?.tapPause === true && p.tapPause, ms: Math.max(1, Math.min(10, c?.limits.hideSec ?? 2)) * 1000 });
 export const CALL_LEVELS = [0.2, 0.4, 0.7, 1] as const;
 export const levelOf = (volume: number, inCall: boolean, chosen: number | null) => Math.max(0, Math.min(1, inCall ? Math.min(volume, chosen ?? 0.4) : volume));
 

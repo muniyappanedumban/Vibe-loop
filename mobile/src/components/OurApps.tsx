@@ -7,7 +7,11 @@ import { useBtnSize } from '../lib/topFit';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, Image, Linking, Platform, ScrollView, Modal } from 'react-native';
+import { AppState, View, Text, Pressable, Image, Linking, Platform, ScrollView, Modal } from 'react-native';
+import { Rise } from '../lib/motionKit';
+import { Ev } from '../lib/motionEvent';
+import { MomentArt } from './MomentArt';
+import { tileMoment, type TileStep } from '../lib/appTileMoment';
 import { T, C, R } from '../theme/tokens';
 import { call, useSession } from '../lib/api';
 import { Icon, IconName } from './Icon';
@@ -34,11 +38,12 @@ function useFamily() {
   return data?.enabled && data.items.length ? data : null;
 }
 
-async function openApp(it: Item) {
+async function openApp(it: Item, step: (s: TileStep) => void) {
   call('POST', `/apps/family/${it.id}/open`, { platform: PLATFORM }).catch(() => {});
   if (it.link.appUrl && PLATFORM !== 'web') {
-    try { await Linking.openURL(it.link.appUrl); return; } catch { /* not installed → store */ }
+    try { await Linking.openURL(it.link.appUrl); step('opened'); return; } catch { step('missing'); /* not installed → store */ }
   }
+  else step('store');
   Linking.openURL(it.link.url).catch(() => {});
 }
 
@@ -51,20 +56,26 @@ function Logo({ it, size }: { it: Item; size: number }) {
 }
 
 function Apps({ d, inSheet }: { d: Family; inSheet?: boolean }) {
+  // The tile that was pressed, and what came of it: it went to the app, the app is not here, the store opens, or the person is back.
+  const [at, setAt] = useState<{ id: string; n: number; step: TileStep } | null>(null); const gone = React.useRef(false);
+  const go = (it: Item) => { setAt(a => ({ id: it.id, n: (a?.n ?? 0) + 1, step: 'pressed' })); openApp(it, step => { gone.current = step === 'opened'; setAt(a => (a?.id === it.id ? { ...a, step } : a)); }); };
+  useEffect(() => { const s = AppState.addEventListener('change', x => { if (x === 'active' && gone.current) { gone.current = false; setAt(a => (a ? { ...a, step: 'back' } : a)); } }); return () => s.remove(); }, []);
+  const Tile = (it: Item, i: number, size: number) => { const here = at?.id === it.id ? at : null; const k = tileMoment(it.id, here?.step ?? 'rest');
+    return <View style={{ alignItems: 'center' }}><Rise motionKey="both.moment_onetap_01" index={i}><Ev motionKey="both.moment_onetap_02" kind="pop" when={!!here} trigger={here?.n}><Logo it={it} size={size} /></Ev></Rise>{k ? <MomentArt motionKey={k} trigger={here?.n} size={28} /> : null}</View>; };
   const label = (it: Item) => d.openLabel || CTA[it.link.kind] || 'Open';
   if (d.style === 'icons') return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14, paddingVertical: 8 }}>
-      {d.items.map(it => <Pressable key={it.id} onPress={() => openApp(it)} accessibilityRole="link" accessibilityLabel={`${it.name}: ${label(it)}`} style={{ width: 72, alignItems: 'center' }}>
-        <Logo it={it} size={56} /><Text style={[T.small, { marginTop: 4, textAlign: 'center' }]} numberOfLines={1}>{it.name}</Text></Pressable>)}
+      {d.items.map((it, i) => <Pressable key={it.id} onPress={() => go(it)} accessibilityRole="link" accessibilityLabel={`${it.name}: ${label(it)}`} style={{ width: 72, alignItems: 'center' }}>
+        {Tile(it, i, 56)}<Text style={[T.small, { marginTop: 4, textAlign: 'center' }]} numberOfLines={1}>{it.name}</Text></Pressable>)}
     </View>);
   const Wrap: any = inSheet ? View : ScrollView;
   return (
     <Wrap {...(inSheet ? { style: { gap: 10, paddingVertical: 8 } } : { horizontal: true, showsHorizontalScrollIndicator: false, contentContainerStyle: { gap: 10, paddingVertical: 8 } })}>
-      {d.items.map(it => (
-        <Pressable key={it.id} onPress={() => openApp(it)} accessibilityRole="link" accessibilityLabel={`${it.name}: ${label(it)}`}
+      {d.items.map((it, i) => (
+        <Pressable key={it.id} onPress={() => go(it)} accessibilityRole="link" accessibilityLabel={`${it.name}: ${label(it)}`}
           style={{ width: inSheet ? undefined : 210, padding: 12, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Logo it={it} size={44} />
+            {Tile(it, i, 44)}
             <View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={1}>{it.name}</Text>{d.showTagline !== false && it.tagline ? <Text style={T.small} numberOfLines={2}>{it.tagline}</Text> : null}</View>
           </View>
           <Text style={{ marginTop: 8, color: C.violet, fontWeight: '700' }}>{label(it)}</Text>

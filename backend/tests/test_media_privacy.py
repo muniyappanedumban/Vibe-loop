@@ -70,3 +70,14 @@ def test_a_photo_that_cant_be_turned_here_keeps_its_note(monkeypatch):
     monkeypatch.setattr(P, "_MAX_TURN", 1)
     src = _turned_photo(6); out = P.upright(strip_jpeg(src), 6)
     assert P._turned(out) == 6 and P._turned(strip_jpeg(src)) == 1
+
+
+def test_a_photo_that_cannot_be_walked_is_drawn_again_without_its_place(monkeypatch):
+    from PIL import Image
+    from app import media_privacy as MP
+    im = Image.new("RGB", (8, 6), (200, 30, 30)); ex = im.getexif(); ex[0x010E] = "GPS-12.9716N"; b = io.BytesIO(); im.save(b, "JPEG", exif=ex)
+    assert b"GPS-12.97" in b.getvalue()
+    def broken(_): raise ValueError("cut short")
+    monkeypatch.setattr(MP, "strip_jpeg", broken); out = MP.strip_image(b.getvalue(), "image/jpeg")
+    assert b"GPS-12.97" not in out; got = Image.open(io.BytesIO(out)); assert got.size == (8, 6)
+    assert MP.strip_image(b"not a picture", "image/jpeg") == b"not a picture"

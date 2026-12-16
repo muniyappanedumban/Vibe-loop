@@ -1,12 +1,14 @@
 // R171 (vibeloop7, features.flicksMoreSheet, OFF): the "..." on a full-screen Flick opens one sheet with
 // Why am I seeing this, Interested, Not interested, Remix, Use as template, Playback speed and Report.
 // Every row uses a route that already exists; Use as template needs features.flicksTemplate (GET /posts/{id}/template).
+import { slotsOf } from '../lib/socialMore';
 import { t as $t, useSwitch } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useState } from 'react';
 import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { create } from 'zustand';
 import { Mo } from '../lib/motionKit';
+import { Ev } from '../lib/motionEvent';
 import { MoModal } from '../lib/motion';
 import { call, online } from '../lib/api';
 import { sendReport, type ReportState } from '../lib/report';
@@ -43,7 +45,8 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
     template: () => call<any>('GET', `/posts/${p.id}/template`).then(async r => {
       // Sound picker line: goes once bg vibeloop7's Studio reads `preset` (until then the composer only knows the picked sound).
       if (r?.sound?.id) { const d = await call<any>('GET', `/sounds/${encodeURIComponent(r.sound.id)}`).catch(() => null); const x = d?.sound; if (x?.id) useSoundPick.getState().set({ id: x.id, title: x.title, artist: x.artist, url: x.url, durationSec: x.durationSec }); }
-      close(); navigation.navigate('NewPost', { mode: 'post', camera: true, preset: r }); }).catch(fail),
+      const slots = slotsOf(r?.cuts); close(); if (slots.length > 1) return navigation.navigate('JoinClips', { slots });
+      navigation.navigate('NewPost', { mode: 'post', camera: true, preset: r }); }).catch(fail),
     algo: () => { close(); navigation.navigate('MyAlgorithm'); },
     speed: () => setView('speed'),
     save: () => setView('save'),
@@ -65,7 +68,7 @@ export function FlickMore({ post: p, navigation, onHidden }: P) {
         <View style={s.sheet}><ScrollView>
           {view === 'menu' ? sheetRows({ video, duetOk, templateOn, mine, saveOn, algoOn }).map(k => (
             <Pressable key={k} onPress={() => { setMsg(null); if (!online()) return setMsg($t("app.components.FlickMore.offline", "You are offline.")); act[k](); }} style={s.row} accessibilityRole="button">
-              <Icon name={LABEL[k][0] as any} size={18} color={C.ink} /><Text style={s.rowT}>{LABEL[k][1]}{k === 'speed' && rate != null ? ` · ${rate}×` : ''}</Text></Pressable>)) : null}
+              {k === 'remix' ? <Ev motionKey="glow.remix_button" kind="fan"><Icon name={LABEL[k][0] as any} size={18} color={C.ink} /></Ev> : <Icon name={LABEL[k][0] as any} size={18} color={C.ink} />}<Text style={s.rowT}>{LABEL[k][1]}{k === 'speed' && rate != null ? ` · ${rate}×` : ''}</Text></Pressable>)) : null}
           {view === 'why' ? <View><Text style={T.h3}>{LABEL.why[1]}</Text>{why === null ? <Text style={T.small}>{$t("app.components.FlickMore.loading", "Loading...")}</Text>
             : why.length ? why.map((w, i) => <Text key={i} style={[T.small, { marginTop: 6 }]}>{w}</Text>) : <Text style={T.small}>{$t("app.components.FlickMore.fresh", "It is a fresh Flick from your network.")}</Text>}</View> : null}
           {view === 'speed' ? <View><Text style={T.h3}>{LABEL.speed[1]}</Text><View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>

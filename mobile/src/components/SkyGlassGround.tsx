@@ -1,17 +1,19 @@
 // R190 Skyline glass: the ground behind every screen in glass mode, the preview's dark navy base lit by three soft colour
 // glows (radial gradients: CSS on the web, SVG on phones). Tokens only (skyline.ts).
-import React from 'react';
+import React, { createContext, useContext } from 'react';
 import { View, StyleSheet, Platform, useWindowDimensions } from 'react-native';
 import type { SkyGlass } from '../theme/skyline';
 import { Fx } from '../lib/motion';
 
+/** On a computer a page sits in a centred column (chat/WebDesk.tsx): the free space on each side, in px, so the glows fill the window and don't stop in a hard line. */
+export const GroundRoom = createContext(0);
 /** drift: the glows float gently (the caller passes a motion place's answer, so the admin switch and Reduce Motion stop it). Default still. */
 export function SkyGlassGround({ glass, base, drift = false }: { glass: SkyGlass; base: string; drift?: boolean }) {
-  const { width, height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions(); const room = useContext(GroundRoom);
   if (Platform.OS === 'web') {
     const a = (h: string) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${glass.alpha})`;   // the glow at its readable strength
     const bg = glass.glows.map(([c, x, y, r]) => `radial-gradient(circle at ${x}% ${y}%, ${a(c)} 0, transparent ${r}%)`).join(', ');   // gradients only: a colour is not a valid background-image layer, and with one the browser drops the whole rule (no glows)
-    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: base, backgroundImage: bg } as any]} />;
+    return <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: base, backgroundImage: bg } as any, room ? { left: -room, right: -room } : null]} />;
   }
   // Phones: each glow is a circle that fades to nothing at its rim (an SVG radial gradient), as the web's radial-gradient does. A flat
   // circle showed its rim as a hard line across short pages (vibeloop9, iOS, 13 Dec).

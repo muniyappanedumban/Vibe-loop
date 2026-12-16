@@ -29,7 +29,10 @@ PARTS = {
     "customers": ("Customers", "People who wrote to you, and who is still waiting", "bizCustomers", "BusinessCustomers"),      # step 4 (business_more.py)
     "requests": ("One Tap requests", "What customers ask your shop for, and what your shop takes", "oneTap", "OneTapShop"),      # onetap_requests.py: shown while one of its kinds is on
     "reviews": ("Reviews", "What people say about your business, and your answers", "bizReviews", "BusinessReviews"),
+    "vehicles": ("Vehicles for rent", "Add bikes, autos and cars people can rent from you", "shopVehicles", "ShopVehicles"),      # shop_vehicles.py
     "numbers": ("Numbers", "Profile visits and button taps, as counts", "bizNumbers", "BusinessNumbers"),
+    "visits": ("Shop visits", "A code at the counter shows which ad brought people in, as counts", "bizQrVisits", "ShopVisits"),      # biz_visits.py
+    "winback": ("Come back offer", "An offer for old customers who agreed to hear from you", "bizWinBack", "WinBack"),      # biz_winback.py
     "stamps": ("Stamp card", "A card your regular customers fill, for a reward you choose", "bizStampCard", "BusinessStampCard"),      # row 15 (biz_stamps.py)
 }
 UNDER = ("businessPage", "glowBusiness", "hushBusiness", "bizCatalog", "bizInbox", "bizBroadcast", "bizPay", "bizWebhooks", "bizBooking", "businessPlans", "businessAppeals", "rajiBusiness")

@@ -1,14 +1,14 @@
 /** Lock Hush (the person's own setting): which screens ask for the phone's unlock first. Pure (test/hushLock.test.ts). */
 import { CHAT_SCREENS, texts } from './vaultRules';
 /** Screens with messages, chat names, or a way to switch the lock off. test/hushLock.test.ts goes red for a new Hush screen that is in neither list. */
-const ASKS: ReadonlySet<string> = new Set(['CallPlanNew', 'FileTransfer', ...CHAT_SCREENS, 'ChatSearch', 'Starred', 'ChatDecisions', 'NewChat', 'ShareToChat', 'DataUse', 'ChatSecurity', 'ChatBackup', 'CallLog', 'CallLinks', 'GlowMessages',
-  'Friends', 'Vibes', 'TownRoom', 'HoodEvents', 'Channel', 'Channels', 'StatusView', 'MoodSettings', 'GroupInvites', 'Pacts', 'PrivacyCheckup', 'ChatGamesList', 'ChatGameRoom', 'BizChatTools', 'BizInbox', 'BizInboxChat', 'HushBusiness', 'BizBroadcasts', 'BizShop', 'BizCatalogue', 'BizOrders', 'BizBook', 'GroupThread', 'SafetyNumber',
+const ASKS: ReadonlySet<string> = new Set(['CallPlanNew', 'FileTransfer', ...CHAT_SCREENS, 'ChatSearch', 'Starred', 'ChatDecisions', 'NewChat', 'ShareToChat', 'DataUse', 'ChatSecurity', 'ChatBackup', 'MoveChats', 'CallLog', 'CallSummary', 'CallLinks', 'GlowMessages',
+  'Friends', 'Vibes', 'TownRoom', 'HoodEvents', 'Channel', 'Channels', 'StatusView', 'MoodSettings', 'OldMoods', 'GroupInvites', 'Pacts', 'PrivacyCheckup', 'ChatGamesList', 'ChatGameRoom', 'BizChatTools', 'BizApiPeople', 'BizInbox', 'BizInboxChat', 'HushBusiness', 'BizBroadcasts', 'BizShop', 'BizCatalogue', 'BizOrders', 'BizBook', 'GroupThread', 'SafetyNumber',
   // add-ons that list the person's chats or show what was written in one
   'RemindThem', 'MeetingNotes', 'MemoryJar', 'KindnessStreak', 'QuietReply', 'ConfessionBox', 'TimeZoneBoard', 'ReadLaterShelf', 'StudySprint', 'SharedBudget', 'VoteToPin', 'RecipeSwap', 'WorkoutPair',
   'PackingKits', 'MoodWeather', 'NightQuestion', 'LostFoundBoard', 'SharedNotesPad', 'GroupAnniversary', 'PollOfPlans', 'ExpenseCards', 'HouseRules', 'PlaceNoteDrop', 'CountdownTogether', 'WakeUpBuddy',
   'GratitudeRound', 'ChoreRotation', 'WatchQueue', 'SecretSanta', 'LendLog', 'HabitBuddies', 'TripPlanner', 'CheckInCircle', 'PlanBoard', 'BirthdayBuddy', 'RideRota', 'DecisionDice', 'GiftPool']);
 /** Hush screens that open without the lock: nothing from a chat is on them, or somebody may need help fast (EmergencyCard, SilentCheck). */
-export const OPEN_SCREENS: ReadonlySet<string> = new Set(['HushAbout', 'EmergencyCard', 'SilentCheck', 'FollowRequests', 'MyCode', 'StatusCompose', 'CreateTown', 'ChangeHandle', 'LanguageRegion', 'BubbleMojiGallery',
+export const OPEN_SCREENS: ReadonlySet<string> = new Set(['HushAbout', 'ElderMode', 'EmergencyCard', 'SilentCheck', 'FollowRequests', 'MyCode', 'StatusCompose', 'CreateTown', 'ChangeHandle', 'LanguageRegion', 'BubbleMojiGallery',
   'Accounts', 'LiveCamera', 'JoinCode', 'QrJoin', 'CallLinkOpen', 'RegionalHoods', 'PublicGroups']);
 /** A call must be answerable from the lock screen. */
 export const CALLS: ReadonlySet<string> = new Set(['Call', 'GroupCall']);

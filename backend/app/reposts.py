@@ -198,7 +198,16 @@ def blink_repost_info(sid: str, u: M.User = Depends(current_user), db: Session =
     """What the app may offer this viewer for a Blink: canRepost is false for their own, a private one, an expired one, or reposts off."""
     _blink_on(db, u)
     s = db.get(M.Spark, sid[:40]); o = _root(db, s) if s else None
-    return {"canRepost": bool(o) and o.author_id != u.id and blink_showable(db, o, u)}
+    return {"canRepost": bool(o) and o.author_id != u.id and blink_showable(db, o, u), "mentioned": bool(s) and _mentions(db, s, u)}
+
+
+def _mentions(db: Session, s: M.Spark, u: M.User) -> bool:
+    """This Blink mentions me (storyMentionShare): the app then offers to share it."""
+    from sqlalchemy import select
+    from .realtime import feature
+    from .routes_blink_stickers import BlinkSticker
+    if s.author_id == u.id or not feature(db, u, "storyMentionShare"): return False
+    return any((c or {}).get("userId") == u.id for c in db.scalars(select(BlinkSticker.config).where(BlinkSticker.spark_id == s.id, BlinkSticker.kind == "mention")))
 
 
 def drop_orphans(db: Session, u: M.User, sparks: list) -> list:

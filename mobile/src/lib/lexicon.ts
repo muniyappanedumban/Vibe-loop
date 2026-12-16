@@ -5,6 +5,7 @@
 // download, consent, 2FA, recovery, copyright) so nobody is confused about what they are agreeing to.
 // Words borrowed from other platforms (Snap, Stories, Highlights, Explore, DM, Shorts, Feed, Followers, Like) are replaced via TERMS.
 
+import { ownLabel, ownOrTranslated } from './ownLook';
 export const LEXICON: Record<string, string> = {
   "Account activity": "Footprint",
   "Account standing": "Standing",
@@ -250,16 +251,20 @@ const SKY_RX = new RegExp(`\\b(${SKY_IN_TEXT.join('|')})\\b`, 'g');
 // Every other coined name (the Lexicon has ~170) falls back to the plain title it replaced, so Skyline never shows a made-up word
 // that nobody listed here. Whole labels only: "Nudge" or "Orbit" inside a sentence stays as written.
 const SKY_BACK: Record<string, string> = Object.fromEntries(Object.entries(LEXICON).filter(([plain, coined]) => plain !== coined && !(coined in SKY_NAMES)).map(([plain, coined]) => [coined, plain]));
-export const skyTitle = (coined: string, plain?: string) => SKY_NAMES[coined] ?? SKY_BACK[coined] ?? plain ?? coined;
-export const skyName = (s: string) => typeof s !== 'string' ? s : SKY_NAMES[s] ?? SKY_BACK[s] ?? s.replace(SKY_RX, w => SKY_NAMES[w] ?? w);
-function useSkyNames() { const { useSwitch } = require('./config') as typeof import('./config'); return useSwitch('skyline'); }
+// LoopVib names (features.ownNames, OFF): our own word for a label that stands alone, asked before the plain one. null = the plain names.
+const ownNow = (s: string): string | null => { try { const o = require('./own') as typeof import('./own'); return o.isOwn() ? ownLabel(s, o.ownCfg()) : null; } catch { return null; } };
+export const skyTitle = (coined: string, plain?: string) => ownNow(coined) ?? ownNow(plain ?? '') ?? SKY_NAMES[coined] ?? SKY_BACK[coined] ?? plain ?? coined;
+export const skyName = (s: string) => typeof s !== 'string' ? s : ownNow(s) ?? SKY_NAMES[s] ?? SKY_BACK[s] ?? s.replace(SKY_RX, w => SKY_NAMES[w] ?? w);
+function useSkyNames() { const { useSwitch } = require('./config') as typeof import('./config'); const o = require('./own') as typeof import('./own'); o.useOwn(); /* draw again when the person changes the names */ return useSwitch('skyline'); }
 
 /** Screen title as shown: new Lexicon name, translated when the language pack has `name.<NewName>`. */
 export function useLexTitle(title: string) {
   const { useT } = require('./config') as typeof import('./config');
   const tr = useT(); const sky = useSkyNames(); const n = lexName(title); const m = sky ? skyTitle(n, title) : n;
-  return tr(`name.${m}`, m);
+  return ownTr(tr, m, n, title);
 }
+/** Our word, unless the person's language has the plain word and not ours. */
+const ownTr = (tr: (k: string, d: string) => string, word: string, coined: string, label: string) => word === (SKY_NAMES[coined] ?? SKY_BACK[coined] ?? label) ? tr(`name.${word}`, word) : ownOrTranslated(word, SKY_NAMES[coined] ?? label, tr);
 
 /** Core actions (key `ui.action.<id>`). Labels that are exactly one of these get translated by key. */
 export const ACTIONS: Record<string, string> = {
@@ -275,7 +280,7 @@ export function useLexLabel(label: string) {
   const tr = useT(); const sky = useSkyNames();
   if (typeof label !== 'string') return label;
   const a = ACTIONS[label]; if (a) return tr(`ui.action.${a}`, label);
-  const n0 = LEXICON[label]; if (n0) { const n = sky ? skyTitle(n0, label) : n0; return tr(`name.${n}`, n); }
+  const n0 = LEXICON[label]; if (n0) { const n = sky ? skyTitle(n0, label) : n0; return sky ? ownTr(tr, n, n0, label) : tr(`name.${n}`, n); }
   return sky ? skyName(lexText(label)) : lexText(label);
 }
 /** Inline component so lists (Segmented options) can translate without breaking the rules of hooks. */

@@ -11,12 +11,16 @@ import { call } from '../lib/api';
 import { dmWith, mayGoPlain } from './sealGate'; import { useChat } from './useChat';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
-import { useFeature } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
+import { CanvasArt } from '../components/CanvasArt';
 
 /** Same keys as backend routes_v6.TEMPLATES (the server owns the final text). */
+/** CALLS_15DEC #15 (features.blinkQuickReplies, OFF): one tap sends one of our drawn stickers (the same pictures as assets/stickers/art-*.png). */
+const QUICK_ARTS = ['chai', 'diya', 'kolam', 'lotus', 'marigold', 'kite', 'parrot', 'elephant', 'sun', 'star'];
 const TEMPLATES: [string, string][] = [['love_this', 'Love this! 😍'], ['where', 'Where is this? 📍'], ['same', 'Same here 🙌'], ['congrats', 'Congrats! 🎉'], ['lol', 'Haha 😂'], ['need_this', 'I need this 🔥']];
 
 export function BlinkReplyBar({ id, to, text, glow, onSent, onBusy }: { glow?: boolean; id: string; to: string; text: string; onSent: (m: string) => void; onBusy?: (b: boolean) => void }) {
+  const quickOn = useFeature('blinkQuickReplies');
   const gifsOn = useFeature('gifLibrary'); const [busy, setBusy] = useState(false); const [gif, setGif] = useState(false); const [tpl, setTpl] = useState(false);
   const send = async (make: any, label: string, told = false) => {   // a function is run after the question, so nothing is uploaded before the answer
     setBusy(true); onBusy?.(true);
@@ -32,6 +36,10 @@ export function BlinkReplyBar({ id, to, text, glow, onSent, onBusy }: { glow?: b
   const btn = (icon: any, label: string, onPress: () => void, on = false) => <Pressable onPress={onPress} disabled={busy} accessibilityRole="button" accessibilityLabel={label}
     style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? '#fff' : 'rgba(255,255,255,.18)' }}><ChatIcon name={icon} size={19} color={on ? '#0B1F24' : '#fff'} /></Pressable>;
   return <View style={{ marginBottom: 8 }}>
+    {quickOn ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>
+      {QUICK_ARTS.map(a => <Pressable key={a} disabled={busy} onPress={() => send({ sticker: a }, 'Sticker')} accessibilityRole="button" accessibilityLabel={$t('app.chat.BlinkReplyBar.send_sticker', 'Send the {a} sticker').replace('{a}', a)}
+        style={{ width: 56, height: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.18)' }}><CanvasArt art={a} size={44} /></Pressable>)}
+    </ScrollView> : null}
     {tpl ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, marginBottom: 8 }}>{TEMPLATES.map(([k, l]) =>
       <Pressable accessibilityRole="button" key={k} onPress={() => { setTpl(false); send({ kind: 'text', template: k }, 'Reply'); }} style={{ paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16, backgroundColor: 'rgba(255,255,255,.2)' }}><Text style={{ color: '#fff', fontWeight: '700' }}>{l}</Text></Pressable>)}</ScrollView> : null}
     <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>

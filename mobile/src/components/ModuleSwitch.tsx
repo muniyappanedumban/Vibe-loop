@@ -30,7 +30,7 @@ import { SWITCH_FONT_MAX } from '../lib/topFit';
 
 // Hop Back: each module remembers the screen you were on (e.g. an open chat), so one tap brings you right back.
 const lastSpot: Record<'social' | 'chat', { screen: string; params?: any } | undefined> = { social: undefined, chat: undefined };
-const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'MoodSettings', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery']);
+const CHAT_STACK = new Set(['ChatRoom', 'ChatMedia', 'NewChat', 'ChatSearch', 'Starred', 'MyCode', 'StatusCompose', 'StatusView', 'MoodSettings', 'OldMoods', 'CreateTown', 'TownRoom', 'ChangeHandle', 'ChatSecurity', 'BubbleMojiGallery']);
 export { ROUTE_ALIAS };   // old notice routes → current screen names
 const TAB_NAMES = new Set(['Chats', 'Friends', 'Vibes', 'Towns', 'ChatMe', 'Home', 'Explore', 'Create', 'Motion', 'Profile']);
 /** A tap on a notice in a list: the same landing as a tap on the phone's own notification, so a Hush tab (Towns, Friends…) opens on the Hush side whoever sent it. */

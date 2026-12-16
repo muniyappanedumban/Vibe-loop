@@ -35,9 +35,10 @@ def fof(db: Session, u: M.User, following: set[str], limit: int = 200) -> dict[s
     if len(via) < MIN_MUTUALS: return {}
     rows = db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "follow", M.Edge.user_id.in_(via))
                       .group_by(M.Edge.target).having(func.count() >= MIN_MUTUALS).order_by(func.count().desc()).limit(limit)).all()
+    from .profile_parts import parts
     out = {t: int(n) for t, n in rows if t != u.id and t not in following}
     if out:                                                       # private accounts aren't surfaced through the graph
-        priv = {x.id for x in db.scalars(select(M.User).where(M.User.id.in_(list(out)))) if prof(x)["social_private"]}
+        priv = {x.id for x in db.scalars(select(M.User).where(M.User.id.in_(list(out)))) if prof(x)["social_private"] or not parts(x)["suggest"]}      # or said no to being suggested (profile_parts)
         out = {t: n for t, n in out.items() if t not in priv}
     return out
 

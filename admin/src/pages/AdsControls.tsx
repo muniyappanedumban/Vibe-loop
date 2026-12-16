@@ -7,9 +7,9 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { ask, sure } from '../Ask';
 
-type Policy = { placements: string[]; hushAds?: boolean; hushPlacements?: Record<string, boolean>; maxPerUserDay: number; maxPerSession: number; minSpacing: number; requireVerified: boolean; defaultFreqCapPerDay?: number };
+type Policy = { placements: string[]; hushAds?: boolean; hushPlacements?: Record<string, boolean>; maxPerUserDay: number; maxPerSession: number; minSpacing: number; maxBudgetRs?: number; minDays?: number; requireVerified: boolean; defaultFreqCapPerDay?: number };
 /** The limits an admin can change here, with the server's own ranges (routes_advertisers POLICY_RANGES). */
-export const LIMITS = [['maxPerUserDay', 'Ads one person sees in a day, all advertisers together', 0, 50], ['maxPerSession', 'Ads in one visit', 0, 20], ['minSpacing', 'Posts between two ads', 3, 50],
+export const LIMITS = [['maxPerUserDay', 'Ads one person sees in a day, all advertisers together', 0, 50], ['maxPerSession', 'Ads in one visit', 0, 20], ['minSpacing', 'Posts between two ads', 3, 50], ['maxBudgetRs', 'Largest budget of one campaign in rupees (0 = no limit)', 0, 10_000_000], ['minDays', 'Fewest days a campaign runs (0 = no limit)', 0, 90],
   ['defaultFreqCapPerDay', 'Times one person sees the same campaign in a day, unless the advertiser sets fewer', 1, 50]] as const;
 type LimitKey = typeof LIMITS[number][0];
 const GLOW = [['feed', 'Home feed'], ['explore', 'Explore'], ['flicks', 'Between Flicks'], ['blinks', 'Between Blinks']] as const;

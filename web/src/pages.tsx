@@ -1,3 +1,4 @@
+import { SupportMail } from './supportMail';
 import { firstPicture } from './firstPicture';
 import { mayOpen } from './roleMenu';
 import { HolidayNote } from './holidays';
@@ -6,6 +7,7 @@ import { pageOn } from './roleMenu';
 import { brandSwitchOn, savedBrand, saveBrand, current, byBrand, ALL } from './brandModel';
 import { Logo } from './brand';
 import { GoogleSignIn } from './googleSignIn';
+import { QrSignIn } from './qrSignIn';
 import { CompanySignInButton } from './sso';
 import { Icon } from './icons';
 import { defaultName } from './optional';
@@ -40,10 +42,11 @@ import { STAGES, STAGE_LABEL, canSetStage, hasStages, stageError, stageOf, stage
 import { dailyRows } from './csv';
 import { LookPicker } from './looks';
 import { SizeGuide, CaptionChecks, readAsDataUrl, type SizeKey } from './creativeTools';
-import { CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
+import { AlertLogo, CopyButton, Empty, Field, FormError, Gate, Loading, Stat, Status, statusOf, useAction, useLoad } from './ui';
 import { BRAND_STOP, GUIDE, clampStop, findStop, guideLabel, guideOn } from './guide21';
 import { TargetingExtra, emptyExtra, extraToTargeting, type ExtraTargeting } from './extra';
-import { go } from './router';
+import { go, useRoute } from './router';
+import { ReachPanel, VersionsCard } from './adTools';
 import { ariaSort, counter, filterChips, filterRows, nextSort, sortRows, type Sort, type SortKey } from './tableSort';
 import { accepts, budgetProblem, bulkAllowed, canEditBudget, delivered, hiddenNote, inRange, linePath, mayHaveRun, pacing, sumByDay, totals, withBudget, type Bulk, type Day, type Range } from './dashboard';
 import { refundSteps } from './refundSteps';
@@ -53,8 +56,9 @@ import { BudgetChange } from './budgetChange';
 import { HoldCard, loadOptions, Open } from './shop';
 import { noTimes, peopleText, placeText, shows, timesOut, timesText } from './shopModel';
 import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
+import { BusinessApi } from './bizApi';
+import { onDevSite } from './devModel';
 
-const SUPPORT = 'support@dendo.store', SUPPORT_LABEL = 'Email support';   // owner 15 Dec: the old company name is never shown
 
 // ================= sign in (shared LoopVib identity) =================
 /** One whole literal server call per campaign action (path written out in full), so the r236 API map names every route (vibeloop4). */
@@ -71,9 +75,11 @@ type CampaignAction = keyof typeof CAMPAIGN_ACTION;
 const KIND_NOTE = 'Counted by LoopVib: impressions, clicks, views, completions, reach and spend. Linked to your ad by our rules: leads, installs and sales. Worked out in advance: quotes and audience sizes.';
 
 export function SignIn() {
+  const name = onDevSite(useRoute(), location.hostname) ? 'for Business' : 'Ads Manager';   // the developer website says its own name
   const [step, setStep] = useState<SignInStep>({ kind: 'ask', method: 'code' });
   const [ident, setIdent] = useState(''); const [password, setPassword] = useState(''); const [code, setCode] = useState('');
-  const a = useAction(); const [forgot, setForgot] = useState(false);
+  const a = useAction(); const [forgot, setForgot] = useState(false); const [qr, setQr] = useState(false);
+  const cfg = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
   const done = (r: SignInAnswer) => { const n = afterAnswer(r); if ('token' in n) setToken(n.token, n.refreshToken); else if ('step' in n) { setCode(''); setStep(n.step); } else throw new Error(n.error); };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -87,14 +93,15 @@ export function SignIn() {
   };
   const restart = () => { setStep({ kind: 'ask', method: 'code' }); setCode(''); };
   if (forgot) return <main className="auth" id="main"><ForgotPassword back={() => setForgot(false)} /></main>;
-  const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : 'Sign in to advertise on Glow';
+  if (qr) return <main className="auth" id="main"><div className="auth__glow" aria-hidden /><QrSignIn done={r => { done(r); setQr(false); }} back={() => setQr(false)} /></main>;
+  const title = step.kind === 'mfa' ? 'Enter your 2-step code' : step.kind === 'code' ? 'Enter the code we sent' : name === 'for Business' ? 'Sign in to manage keys, messages and billing' : 'Sign in to advertise on Glow';
   return (
     <main className="auth" id="main">
       <div className="auth__glow" aria-hidden />
       <form data-mscreen="SignIn" className="card auth__card rise" onSubmit={submit} aria-labelledby="auth-h">
-        <p className="brand brand--lg"><Logo size={36} /> <span>LoopVib <b>Ads Manager</b></span></p>
+        <p className="brand brand--lg"><Logo size={36} /> <span>LoopVib <b>{name}</b></span></p>
         <h1 id="auth-h">{title}</h1>
-        <p className="muted">{step.kind === 'code' ? `If ${step.identifier} belongs to a LoopVib account, a 6-digit code is on its way.` : 'Use your LoopVib account. There is no separate advertiser password.'}</p>
+        <p className="muted">{step.kind === 'code' ? `If ${step.identifier} belongs to a LoopVib account, a 6-digit code is on its way.` : 'Use your LoopVib account. There is no separate ' + (name === 'for Business' ? 'business' : 'advertiser') + ' password.'}</p>
         {step.kind === 'mfa' ? (
           <Field label="6-digit code or backup code"><input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" required autoFocus /></Field>
         ) : step.kind === 'code' ? (
@@ -110,10 +117,11 @@ export function SignIn() {
           ? <button type="button" className="btn btn--link" onClick={() => setStep({ kind: 'ask', method: step.method === 'code' ? 'password' : 'code' })}>{step.method === 'code' ? 'Use a password instead' : 'Email me a code instead'}</button>
           : <button type="button" className="btn btn--link" onClick={restart}>Start again</button>}
         {step.kind === 'ask' && step.method === 'password' && <button type="button" className="btn btn--link" onClick={() => setForgot(true)}>Forgot password?</button>}
+        {step.kind === 'ask' && name === 'for Business' && cfg.data?.features?.qrPair === true && <button type="button" className="btn btn--block" onClick={() => setQr(true)}>Sign in with a QR code</button>}
         {step.kind === 'ask' && <GoogleSignIn run={a.run} done={done} />}
         {step.kind === 'ask' && <CompanySignInButton run={a.run} done={done} />}
         <p className="muted small">New to LoopVib? <a href={`${WEB_APP_URL}?space=glow`}>Open Glow on the web</a> to create an account, then come back here.
-          Hush stays ad-free — advertising runs on Glow only.</p>
+          {name === 'for Business' ? 'Then add your business with its GSTIN or PAN.' : 'Hush stays ad-free — advertising runs on Glow only.'}</p>
       </form>
     </main>
   );
@@ -192,7 +200,7 @@ export function Profile({ adv, advId = null }: { adv: Advertiser; advId?: string
           {([['Business', adv.businessName], ['Advertiser type', adv.advertiserType ? ADV_TYPE[adv.advertiserType] : ''], ['Legal name', adv.legalName], ['Email', adv.email], ['Phone', adv.phone], ['Category', adv.category], ['Website', adv.website],
             ['Address', adv.address], ['Tax ID', adv.can && !adv.can.includes('billing.read') ? 'Shown to people who manage billing' : adv.taxId], ['Representative', adv.representative], ['Created', when(adv.at)]] as const).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}
         </dl>
-        {adv.status !== 'verified' && <p className="muted small">Verification is done by LoopVib staff. To change details or ask about the review, use <a href={`mailto:${SUPPORT}`}>{SUPPORT_LABEL}</a>.</p>}
+        {adv.status !== 'verified' && <p className="muted small">Verification is done by LoopVib staff. To change details or ask about the review, email <SupportMail />.</p>}
       </div>
       <Brands />
     </section>
@@ -204,7 +212,7 @@ export function Dashboard({ adv }: { adv: Advertiser }) {
   const q = useLoad(() => api<Campaign[]>('/business/campaigns'), []);
   return (
     <section data-mscreen="Dashboard" className="page">
-      <div className="page__head"><h1>{adv.businessName}</h1>{mayOpen(adv.can, '/campaigns/new') && <div className="row"><Open part="easy"><button className="btn" onClick={() => go('/easy')}>Easy ad</button></Open><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>}</div>
+      <div className="page__head"><h1>{adv.businessName}</h1>{mayOpen(adv.can, '/campaigns/new') && <div className="row"><Open part="offer"><button className="btn" onClick={() => go('/offer')}>Make an offer</button></Open><Open part="festival"><button className="btn" onClick={() => go('/festivals')}>Festival planner</button></Open><Open part="easy"><button className="btn" onClick={() => go('/easy')}>Easy ad</button></Open><button className="btn btn--primary" onClick={() => go('/campaigns/new')}>New campaign</button></div>}</div>
       {adv.status !== 'verified' && <div className="notice">Your business is <b>{adv.status}</b>. You can draft campaigns now; adding funds and submitting wait for staff verification.</div>}
       <Gate q={q}>{cs => {
         const live = cs.filter(c => c.status === 'active' || c.status === 'approved');
@@ -353,7 +361,7 @@ function BudgetCell({ c, minBudget, onSaved }: { c: Campaign; minBudget?: number
   return (<>
     <input className="budget-in" type="number" min={minBudget ? minBudget / 100 : 1} step="0.01" inputMode="decimal" value={v} disabled={busy} aria-label={`Budget for ${c.name} (₹)`} aria-invalid={err ? true : undefined} aria-describedby={err ? `${id}-err` : `${id}-hint`}
       onChange={e => { setV(e.target.value); setErr(null); }} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { setV(start); setErr(null); } }} />
-    {err ? <div id={`${id}-err`} className="form-err small" role="alert">{err}</div> : <div id={`${id}-hint`} className="sr">Enter saves, Escape cancels</div>}
+    {err ? <div id={`${id}-err`} className="form-err small" role="alert"><AlertLogo />{err}</div> : <div id={`${id}-hint`} className="sr">Enter saves, Escape cancels</div>}
   </>);
 }
 
@@ -414,6 +422,16 @@ function Packages() {
       <div className="row"><button className="btn btn--primary" disabled={a.busy || !postId.trim()}>Create draft</button><button type="button" className="btn btn--link" onClick={() => setPick(null)}>Cancel</button></div>
     </form>}
   </>);
+}
+
+/** Sales the business reported for this ad, beside what it cost (adsEarnings; hidden while it is OFF). */
+type Earned = { cost: number; sales: number | null; value: number | null; perRupee: number | null; state: 'none' | 'few' | 'known'; note: string };
+function EarnedStat({ id }: { id: string }) {
+  const q = useLoad(() => api<Earned>(`/business/campaigns/${id}/earnings`).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), [id]);
+  const d = q.data; if (!d?.state) return null;
+  return <><div className="stats" aria-label="Earned against cost"><Stat label="What this ad cost" value={rupees(d.cost)} />
+    <Stat label="Sales reported" value={d.state === 'known' ? rupees(d.value ?? 0) : d.state === 'few' ? 'Hidden' : 'None yet'} note={d.state === 'known' ? `${d.sales} sales${d.perRupee == null ? '' : ` · ₹${d.perRupee} for every ₹1 spent`}` : undefined} /></div>
+    <p className="muted small">{d.note}</p></>;
 }
 
 /** R90: the result for the campaign's goal, counted only from what LoopVib measures. Hidden on servers without it. */
@@ -571,6 +589,7 @@ export function CampaignWizard({ existing, adv, copyOf }: { existing?: Campaign;
           </div>
           <HolidayNote start={d.start} end={d.end} />
           <QuotePanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null, extraToTargeting(d.extra))} />
+          <ReachPanel body={quoteBody(d, budget, cap, d.start ? fromIstInput(d.start) : null, d.end ? fromIstInput(d.end) : null, extraToTargeting(d.extra))} />
         </>}
         {step === 3 && <div>
           <h2>Review</h2>
@@ -650,7 +669,8 @@ export function CampaignDetail({ id }: { id: string }) {
         {c.status === 'archived' && <div className="notice">Archived: hidden from your campaign list, kept for reports and invoices.</div>}
         <BudgetChange c={c} done={q.reload} />
         <WhatWorked id={c.id} />
-        <GoalResult id={id} />
+        {['approved', 'active', 'paused'].includes(c.status) ? <VersionsCard id={c.id} /> : null}
+        <GoalResult id={id} /><EarnedStat id={id} />
         <WindowReport id={id} />
         {c.pricing === 'cpm' && !['completed', 'cancelled', 'rejected'].includes(c.status) ? <FreqCap id={id} /> : null}
         <DeliveryCard id={c.id} />
@@ -901,7 +921,7 @@ export function Leads() {
             {hasStages(r.leads) && <td><span key={s0} className={`pill stage ${stagePill(s0)}`}>{STAGE_LABEL[s0]}</span>
               {owner && <label className="stage__set"><span className="sr">Change stage of lead received {when(l.at)}</span><select value={s0} disabled={st.busy} onChange={e => setStage(l, e.target.value as Stage)}>
                 {STAGES.map(x => <option key={x} value={x}>{STAGE_LABEL[x]}</option>)}</select></label>}
-              {stErr?.id === l.id && <p className="form-err small" role="alert">{stErr.text}</p>}</td>}
+              {stErr?.id === l.id && <p className="form-err small" role="alert"><AlertLogo />{stErr.text}</p>}</td>}
             <td>{Object.entries(l.fields).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}<LeadChatBtn lid={l.id} /></td></tr>; })}</tbody></table></div>
       </>) : <Empty title="No leads yet">Add a lead-form creative to a campaign to collect consented enquiries.</Empty>}</Gate>
       <OutreachLeads />
@@ -1030,7 +1050,7 @@ export function PaymentResult({ refresh, adv }: { refresh: () => void; adv: Adve
             <div className="row"><button className="btn btn--primary" onClick={again}>Check again</button>
               {q.data?.canRetry && <button className="btn" disabled={retry.busy} onClick={reopen}>Open payment again</button>}
               <button className="btn" onClick={() => go('/billing')}>Back to billing</button></div><FormError err={retry.err} /></>}
-        {order && <p className="muted small">Order reference: <code>{order}</code>. Questions? <a href={`mailto:${SUPPORT}?subject=${encodeURIComponent(`Ad wallet payment ${order}`)}`}>{SUPPORT_LABEL}</a></p>}
+        {order && <p className="muted small">Order reference: <code>{order}</code>. Questions? <SupportMail subject={`Ad wallet payment ${order}`} /></p>}
       </div>
     </section>
   );
@@ -1114,6 +1134,7 @@ export function Settings({ signOut, looks = false }: { signOut: () => void; look
       <Devices signOut={signOut} />
       <PublicPage />
       <BusinessEvents />
+      <BusinessApi />
       <MotionChoice />
       {looks && <LookPicker />}
     </section>
@@ -1160,7 +1181,7 @@ export function Support() {
       <h1>Helpdesk</h1>
       <div className="card">
         <ul className="list">
-          <li><b>Payments, refunds, invoices:</b> use <a href={`mailto:${SUPPORT}?subject=Ads%20Manager%20billing`}>{SUPPORT_LABEL}</a> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
+          <li><b>Payments, refunds, invoices:</b> email <SupportMail subject="Ads Manager billing" /> with your order reference or invoice number. Unspent budget of a stopped campaign stays in your wallet; refunds of wallet balance follow the published refund terms.</li>
           <li><b>Campaign review:</b> the reviewer note on the campaign tells you what to change; edit and submit again.</li>
           <li><b>What we never do:</b> show ads in Hush, chats or calls; target by messages, health or other sensitive traits; target teens; sell personal data; guarantee reach, leads or installs.</li>
         </ul>

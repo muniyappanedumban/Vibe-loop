@@ -111,6 +111,7 @@ BASE["features"].setdefault("contactLookOneWay", False)  # owner 13 Dec (vibeloo
 BASE["features"].setdefault("glowMessages", False)  # owner 13 Dec (vibeloop3): Glow's own inbox; chats started on Glow show there and not in Hush. OFF = Hush lists every chat
 BASE["features"].setdefault("mentionJump", False)  # R72 (tab vibeloop6): a button that jumps to a message naming me in a Hush chat
 BASE["features"].setdefault("photoShrink", False)  # 14 Dec, starts OFF like every new switch; ON = Android reads a picked photo at the size it is sent (modules/vl-photo); OFF = the old picker, which opens the whole photo in memory
+BASE["features"].setdefault("uploadQualityEach", False)  # 15 Dec, OFF: the phone asks 720p, HD or Original before each pick for people who turned on "Ask each time" (lib/uploadQuality)
 BASE["features"].setdefault("chatMultiSend", False)  # L1203/L1204/L1208: several files of mixed types in one Hush send (POST /conv/{cid}/messages/batch), "Original quality" photos; up to limits.chatMultiSendMax
 BASE["features"].setdefault("multiIdentity", False)  # L1179: one account, personal and creator Glow profile presentations (/me/identity); creator needs a professional account mode; limits.creatorLinksMax
 BASE["features"].setdefault("townBoard", False)  # L1025/L1329 Tribe Board: pinned announcements, edit, optional members' comments (/towns/{tid}/board/posts); limits.townBoardPosts
@@ -129,6 +130,7 @@ BASE["features"].setdefault("spotlight", False)  # R164 (tab vibeloop6): the mos
 BASE["features"].setdefault("vibeId", False)  # R167-01 VibeID (tab vibeloop7): one Glow identity card; seals from trust.py (vibe_id.py)
 BASE["features"].setdefault("vibeConstellation", False)  # R167-04 (tab vibeloop7): interests <-> people graph (vibe_constellation.py)
 BASE["features"].setdefault("vibeTrace", False)  # R167-07 (tab vibeloop7): own private timeline (vibe_trace.py)
+BASE["features"].setdefault("roundVideo", False)  # round video messages in chats (owner 16 Dec, vibeloop5)
 BASE["features"].setdefault("vibeCapsulePlace", False)  # R167-08 (tab vibeloop7): a capsule to oneself that opens at a place; adults, location_gate, no position on the server
 BASE["features"].setdefault("vibeCapsule", False)  # R167-08 (tab vibeloop7): Glow part: capsules to oneself and on a Drop; the chat part is chat_due (tab vibeloop2)
 BASE["features"].setdefault("vibeEcho", False)  # R167-09 (tab vibeloop7): Echoes that answer Echoes (vibe_echo.py)
@@ -222,7 +224,7 @@ BASE["features"]["cutroomLooks"] = False  # ONE LIST 579: transitions and video 
 BASE["features"]["cutroomMix"] = False  # #299 Cutroom music + voice-over mixing (render worker) — off until CPU on staging is measured
 BASE["features"]["leadForms"] = False  # HGV2-13 lead forms (routes_leadforms.py) — off until the app builder ships
 BASE["features"]["leadFormWords"] = False   # R114: lead forms may not ask for Aadhaar, PAN, bank, passwords, caste, religion or health (lead_words.py)
-BASE["features"].update({"publicSite.discover": False, "publicSite.embed": False, "publicSite.player": False, "publicSite.webApp": False, "publicSite.views": False})     # owner docs B 58 + 61 (public_discover.py)
+BASE["features"].update({"publicSite.sharePage": False, "publicSite.discover": False, "publicSite.embed": False, "publicSite.player": False, "publicSite.webApp": False, "publicSite.views": False})     # owner docs B 58 + 61 (public_discover.py)
 BASE["features"]["adsDelivery"] = False     # R114: advertisers see why their ad did or did not show (ads_delivery.py)
 BASE["features"]["leadFormReview"] = False  # R114 (vibeloop1): a new or edited lead form is "held" until staff approve it
 BASE["features"]["adsOutcomeBilling"] = False  # R135 §8 pay per lead / install / download (vibeloop8)
@@ -233,12 +235,13 @@ BASE["features"].setdefault("officialMeetings", True)  # ON: the released app al
 BASE["features"].setdefault("meetingPages", False)  # setting up meetings and interviews in the app, and a page per meeting
 BASE["features"].setdefault("mojiFavs", False)  # E/079 favourite BubbleMojis, kept on the phone
 BASE["features"].setdefault("uploadHealthGate", False)  # gap L1544: a video upload is refused while ffmpeg/ffprobe are missing (media_ready.py)
+BASE["features"].setdefault("voiceSearch", False)  # owner, 8 Dec: search by speaking; the words are made on the phone, no sound is sent
 BASE["features"].setdefault("searchMoreTypes", False)  # gap L362: open jobs and businesses with a live page in Glow search (search_v3.MORE)
 BASE["features"].setdefault("partnerHubRoles", False)  # R169 §9: Marketing Manager and Customer Support roles in a business team (biz_access.NEW_ROLES)
 BASE["features"].setdefault("adPools", False)  # R170 (a): house campaigns of owned products, never charged (ad_pools.py)
 BASE["features"].setdefault("adZones", False)  # R170 (c): named ad zones with their own rules (ad_zone_rules.py)
 BASE["features"]["adsManagerApp"] = False      # step 2 of the Ads Manager plan: the separate Ads Manager app (ads-manager/, mobile) is shown only while ON; needs adsManager
-for _k in ("adsEasy", "adsHold", "adsSlots", "adsSlotPrices", "adsAge", "adsGender", "adsDevice", "adsReadLang", "adsSmallZones", "adsRajiFill", "adsCircle", "adsDayReports", "adsFormatPage"): BASE["features"].setdefault(_k, False)      # small-shop ads (owner 14 Dec, shop_ads.py): each its own switch, needs adsManager
+for _k in ("adsEasy", "adsHold", "adsSlots", "adsSlotPrices", "adsAge", "adsGender", "adsDevice", "adsReadLang", "adsSmallZones", "adsRajiFill", "adsCircle", "adsDayReports", "adsFormatPage", "adsFestival", "adsOffer", "adsReach", "adsVersions"): BASE["features"].setdefault(_k, False)      # small-shop ads (owner 14 Dec, shop_ads.py): each its own switch, needs adsManager
 BASE["features"]["adsBudgetChange"] = False      # R177: owners change a running campaign budget (campaign_budget.py); raises by the owner only, large raises need a second person
 # R186 Learn Route (owner, 8 Dec): every switch OFF until the owner turns it on; the master and the platform switches gate the rest
 BASE["features"].setdefault("learnRoute", False)
@@ -308,6 +311,10 @@ BASE["features"].setdefault("campaignMirror", False)  # 41 decisions #32: a camp
 BASE["features"].setdefault("adsMoreBids", False)  # vl5 audit #44: CPA, CPE, flat per-day and whole-run bids (ads_auction, ad_outcomes)
 BASE["features"].setdefault("forgotPassword", False)  # vl5 audit #31: self-service forgot password by email/phone code (password_forgot.py)
 BASE["features"].setdefault("leadChat", False)  # owner 12 Dec leads part B: chat with a lead (Hush/Glow), a group per lead form
+BASE["features"].setdefault("rjiPricesLimits", False)  # 16 Dec, OFF: RAJI prices for an area or one person, and monthly, talking-time, length and at-once limits
+for _k in ("planPause", "buyerGstin", "debitNotes", "creditsLow"): BASE["features"].setdefault(_k, False)  # 16 Dec, OFF: plan_pause.py, buyer_gst.py, debit_notes.py
+BASE["features"].setdefault("payNotDone", False); BASE["features"].setdefault("payMail", False)  # 16 Dec, OFF: notices about a payment (pay_notices.py)
+BASE["features"].setdefault("proformaInvoice", False)  # 16 Dec, OFF: a proforma invoice PDF for a payment that is started and not paid yet
 BASE["features"].setdefault("invoicePdf", False)  # R193: download a receipt or tax invoice as PDF
 BASE["features"].setdefault("adsPrepayFull", False)  # R191: a per-impression campaign starts only when the wallet covers its whole budget
 BASE["features"].setdefault("adworks.ctaByGoal", False)  # R191 part 6: an ad's button must fit its campaign goal (routes_ad_creatives.CTA_GOALS)
@@ -739,7 +746,8 @@ def meta_cached(db: Session, ttl: float) -> dict:
 
 
 def _meta(db: Session) -> dict:
-    return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": version(db),
+    ver = version(db)      # FIRST: read last, a save between the two gave the OLD layers the NEW number, and resolve() kept that answer under it for the whole TTL (virtual testers, 16 Dec)
+    return {"layers": layers(db), "zones": zones(db), "slabs": slabs(db), "langs": languages(db), "ver": ver,
             "camps": (kv(db, "appcfg", "themeCampaigns") or {}).get("items", []),
             "schedules": (kv(db, "appcfg", "featureSchedules") or {}).get("items", []),
             "rollouts": kv(db, "appcfg", "featureRollouts") or {}, "holds": kv(db, "appcfg", "featureHolds") or {}, "modes": kv(db, "appcfg", "featureModes") or {}, "rules": kv(db, "appcfg", "featureRules") or {},

@@ -56,7 +56,8 @@ REMOVAL_CATS = {"harassment", "violation", "scam"}
 DONE = ("actioned", "closed")
 SOS = {"page": "sos-lane", "title": "SOS Lane", "message": "If you're in danger right now, call 112. You're not alone — our team reads urgent reports first.",
        "lines": [{"label": "Emergency (India)", "value": "112", "type": "phone"}, {"label": "Cyber crime helpline", "value": "1930", "type": "phone"},
-                 {"label": "Women helpline", "value": "181", "type": "phone"}]}
+                 {"label": "Women helpline", "value": "181", "type": "phone"},
+                 {"label": "Tele-MANAS, someone to talk to, free, day and night", "value": "14416", "type": "phone"}]}
 
 def gate(db: Session, u: M.User | None):
     if not R.resolve(db, u)["features"].get("speakUp") is True: raise HTTPException(403, "Not enabled")
@@ -230,11 +231,12 @@ def speak_up(b: SpeakUpIn, req: Request, u: M.User = Depends(current_user), db: 
 def grievance_officer(db: Session = Depends(get_db)):
     """Public (no sign-in): who handles grievances and the response times we commit to (IT Rules 2021, Rule 3(2)).
     Contact details come from the admin-managed page `grievance-officer` (Admin → Pages, contacts items)."""
+    from .legal_settings import with_support
     p = db.get(M.Page, "grievance-officer")
     base = {"ackHours": ACK_MS // HOUR, "resolveDays": DEFAULT_RESOLVE_MS // (24 * HOUR), "removalHours": REMOVAL_MS // HOUR,
             "intimateImageryHours": RESOLVE_MS["intimate_imagery"] // HOUR, "impersonationHours": RESOLVE_MS["impersonation"] // HOUR, "fileVia": "Speak Up → category Grievance"}
     if not p or not p.published: return {**base, "configured": False, "title": "Grievance Officer", "body": "", "contacts": []}
-    return {**base, "configured": True, "title": p.title, "body": p.body, "contacts": p.items or [], "updatedAt": p.updated_at}
+    return {**base, "configured": True, "title": p.title, "body": with_support(db, p.body), "contacts": with_support(db, p.items or []), "updatedAt": p.updated_at}
 
 @router.get("/speakup/mine")
 def mine(resp: Response, limit: int = Query(100, ge=1, le=200), before: str | None = Query(None, max_length=80),

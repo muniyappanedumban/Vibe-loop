@@ -1,0 +1,13 @@
+// RAJI beside the page on a computer (raji01 + rji + webDesk, all OFF). Plain logic; the panel is components/RajiSide.tsx. (test/rajiSide.test.ts)
+import { create } from 'zustand';
+export type Wide = 'side' | 'wide';
+export const useRajiSide = create<{ open: boolean; size: Wide; toggle: () => void; close: () => void; resize: () => void }>(set => ({
+  open: false, size: 'side', toggle: () => set(s => ({ open: !s.open })), close: () => set({ open: false }), resize: () => set(s => ({ size: s.size === 'side' ? 'wide' : 'side' })) }));
+/** The page beside it keeps at least 560. */
+export const sideWidth = (size: Wide, win: number): number => Math.min(size === 'wide' ? 640 : 380, Math.max(320, win - 560));
+/** What the RAJI screens get as their navigation: Back closes the panel; anything they open goes to the page beside it. */
+export function sideNav(ref: { isReady: () => boolean; navigate: (r: any, p?: any) => void }, close: () => void): any {
+  const go = (r: any, p?: any) => { if (ref.isReady()) ref.navigate(r, p); };
+  const nav: any = { navigate: go, push: go, replace: go, goBack: close, canGoBack: () => true, isFocused: () => true, addListener: () => () => {}, setOptions: () => {}, setParams: () => {}, getState: () => undefined, getParent: () => undefined, dispatch: () => {}, getId: () => undefined };
+  return nav;
+}

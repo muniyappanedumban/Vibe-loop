@@ -1,5 +1,6 @@
 // Fonts, styles, shades, blends, spelling, icons and emojis for text on a picture (owner, 13 Dec; features.magicFonts and magicIcons, OFF). Used inside
 // LayerEditor, so posts, Blinks, Hush photos and ads share one editor. The server's list decides what is shown.
+import { Ev } from '../lib/motionEvent';
 import React, { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { t as $t, useSwitch } from '../lib/config';
@@ -66,9 +67,11 @@ export function Shades({ l, set }: { l: Layer; set: (p: Partial<Layer>) => void 
 }
 /** Icons and emojis to put on the picture. */
 export function MoreStickers({ list, add }: { list: StyleList; add: (l: Layer) => void }) {
+  const [last, setLast] = React.useState({ v: '', n: 0 }); const put = (kind: 'icon' | 'emoji', value: string) => { setLast(o => ({ v: value, n: o.n + 1 })); add({ kind, value, x: 0.5, y: 0.5 }); };
+  const drop = (v: string, what: React.ReactNode) => <Ev motionKey="glow.sticker_drop" kind="drop" when={last.v === v} trigger={last.v === v && last.n}>{what}</Ev>;
   const box = { width: 56, height: 56, borderRadius: 14, backgroundColor: C.night, alignItems: 'center', justifyContent: 'center' } as const;
   return <>{list.icons.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>
-    {list.icons.map(i => <Pressable key={i} onPress={() => add({ kind: 'icon', value: i, x: 0.5, y: 0.5 })} accessibilityRole="button" accessibilityLabel={`Add icon ${i}`} style={box}><Icon name={i as IconName} size={32} color="#FFFFFF" duo={false} /></Pressable>)}</ScrollView> : null}
+    {list.icons.map(i => <Pressable key={i} onPress={() => put('icon', i)} accessibilityRole="button" accessibilityLabel={`Add icon ${i}`} style={box}>{drop(i, <Icon name={i as IconName} size={32} color="#FFFFFF" duo={false} />)}</Pressable>)}</ScrollView> : null}
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm, paddingVertical: S.sm }}>
-      {list.emojis.map(e => <Pressable key={e} onPress={() => add({ kind: 'emoji', value: e, x: 0.5, y: 0.5 })} accessibilityRole="button" accessibilityLabel={`Add ${e}`} style={box}><Text style={{ fontSize: 30, color: C.ink }}>{e}</Text></Pressable>)}</ScrollView></>;
+      {list.emojis.map(e => <Pressable key={e} onPress={() => put('emoji', e)} accessibilityRole="button" accessibilityLabel={`Add ${e}`} style={box}>{drop(e, <Text style={{ fontSize: 30, color: C.ink }}>{e}</Text>)}</Pressable>)}</ScrollView></>;
 }

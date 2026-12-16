@@ -1,7 +1,7 @@
 // City view (maps, owner 13 Dec 2026; off). A map of public places inside Places and travel: drag to move, + and - to zoom, tap a pin.
 // The background is the one the admin chose for every map; none chosen = a plain ground with the pins. Layers (metro, buses, airports) each
 // have their own admin switch. Only imported public places are shown: never a person, and the phone's own position is never asked for.
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Image, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
@@ -24,14 +24,19 @@ import { CREDIT_MS, FUEL_NAMES, KM_STEPS, MORE_ICON, MapFilter, PLUG_NAMES, filt
 import { At, INDIA, LAYER_NAMES, MapInfo, TILT, plane, NEAR_ICON, NEAR_ZOOM, nearLayer, SavedMap, Seen, TILE, Village, VILLAGE_ZOOM, findable, villageLine, holderOf, packMb, pan, pinsIn, savedPlacesNear, tileUrl, tilesFor, zoomBy } from '../lib/cityMap';
 import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
 import { word } from './Travel';
+import { City3dView, useFlatWhy } from '../components/City3dView';
+import { LookPrefs, cityAt, middleOf } from '../lib/city3d';
+import { loadLook } from '../lib/city3dKeep';
 
 const H = 420;
 export function CityMap({ route, navigation }: any) {
-  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelMap', side); const canSave = useTravelOn('travelList', side);
+  const side: Side = route?.params?.side === 'hush' ? 'hush' : 'glow'; const open = useTravelOn('travelMap', side); const canSave = useTravelOn('travelList', side); const shopRent = useConfig(x => (x.cfg.features as any).loopvibBusiness === true && (x.cfg.features as any).shopVehicles === true);
   const [info, setInfo] = useState<MapInfo | null>(null); const [err, setErr] = useState<string | null>(null); const [w, setW] = useState(0); const [tilt, setTilt] = useState(false);
   const start: At | null = route?.params?.lat != null && route?.params?.lng != null ? { lat: Number(route.params.lat), lng: Number(route.params.lng) } : null;
   const [mid, setMid] = useState<At>(start ?? INDIA); const [z, setZ] = useState(start ? (Number(route?.params?.zoom) || 14) : 5); const [layer, setLayer] = useState('places');
   const [items, setItems] = useState<TravelItem[]>([]); const [sel, setSel] = useState<TravelItem | null>(null); const [busy, setBusy] = useState(false); const { toast, show } = useToast();
+  // cities in 3D (16 Dec, travelCity3d): the same map drawn as a model city. Off, an old phone or a place without it = the flat map as before.
+  const [three, setThree] = useState(route?.params?.three === true); const [look3, setLook3] = useState<LookPrefs | null>(null); useEffect(() => { loadLook().then(setLook3); }, []); const flatWhy = useFlatWhy(look3);
   // VibeMap offline: cities kept on this phone. With no network the map opens from them (pictures and places), marked "Offline".
   const [kept, setKept] = useState<SavedMap[]>([]); const [city, setCity] = useState<string | null>(null); const [prog, setProg] = useState<[number, number] | null>(null); const [off, setOff] = useState(false); const stop = useRef(false);
   useEffect(() => { savedMaps().then(setKept).catch(() => {}); return () => { stop.current = true; }; }, []);
@@ -95,6 +100,8 @@ export function CityMap({ route, navigation }: any) {
   const up = tilt && !!info?.tilt; const pl = plane(w, H, up);
   const tiles = (info?.tiles || kept.length) && w ? tilesFor(mid, z, pl.w, pl.h) : []; const src = (t: { z: number; x: number; y: number; left: number; top: number }) => { const h = holderOf(kept, t); return h ? localTile(h.area, t) : info?.tiles ? tileUrl(info.tiles.url, t) : null; };
   const credit = info?.tiles?.credit || (off ? kept[0]?.credit : ''); const pins = w ? pinsIn(sel && !items.some(i => i.id === sel.id) ? [...items, sel] : items, mid, z, pl.w, pl.h) : [];
+  const in3 = info?.city3d && !flatWhy ? cityAt(info.city3d, mid) : null; const show3 = three && !!in3 && !!look3;
+  const to3 = (a: At) => { setMid(a); if (z < 14) setZ(15); setThree(true); setTilt(false); };
   const layers = ['places', ...(info?.layers ?? [])]; const fp = filterParts(layer); const groups = activeFirst([...(info?.near ?? []), ...(info?.more ?? [])], layer);      // the chosen group leads the row, so it is never off the screen
   const save = (p: TravelItem) => { if (busy) return; setBusy(true); call('POST', `/travel/list?side=${side}`, { place: p.name })
     .then(() => show($t("app.screens.CityMap.saved", "Saved to your travel list"))).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
@@ -138,6 +145,12 @@ export function CityMap({ route, navigation }: any) {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 8, paddingRight: 8 }}>
           {info.cities.map(c => <Chip key={c.area} label={c.area} icon="pin" onPress={() => { go(c); setCity(c.area); }} />)}</ScrollView>
       </View> : null}
+      {info.city3d?.cities.length ? <View style={{ marginBottom: S.sm }}>
+        {flatWhy ? <Text style={T.small}>{flatWhy === 'old' ? $t("app.screens.CityMap.flat_old", "This phone keeps the flat map. The 3D map needs a newer phone.") : $t("app.screens.CityMap.flat_low", "Your battery is low, so the flat map is used.")}</Text>
+          : <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{in3 ? <Chip label={$t("app.screens.CityMap.three", "3D city")} icon="layers" active={show3} onPress={() => (show3 ? setThree(false) : to3(mid))} /> : info.city3d.cities.map(c => <Chip key={c.name} label={`3D · ${c.name}`} icon="layers" onPress={() => to3(middleOf(c.box))} />)}</View>}
+      </View> : null}
+      {show3 ? <City3dView side={side} at={mid} look={look3!} setLook={setLook3} name={in3!.name} moving={info.city3d!.moving} height={H} places={items} onPlace={pickPin} onMove={setMid} onFlat={() => setThree(false)} mapName={mapName(info)}
+        onVideo={info.city3d!.video && !off ? a => navigation.navigate('StoryMaker', { mapVideo: { ...a, name: sel?.name ?? in3!.name } }) : undefined} /> :
       <View onLayout={e => setW(e.nativeEvent.layout.width)} {...drag.panHandlers} accessibilityLabel={$t("app.screens.CityMap.map", "Map")}
         style={{ height: H, borderRadius: R.md, overflow: 'hidden', backgroundColor: C.violet + '14', borderWidth: 1, borderColor: C.line }}>
         <View pointerEvents="box-none" style={{ position: 'absolute', left: pl.left, top: pl.top, width: pl.w, height: pl.h, transform: up ? [{ perspective: TILT.perspective }, { rotateX: `${TILT.deg}deg` }] : undefined }}>
@@ -162,17 +175,18 @@ export function CityMap({ route, navigation }: any) {
           {credit && creditOpen ? <Text numberOfLines={2} style={{ flexShrink: 1, fontSize: 10, color: C.ink, backgroundColor: C.surface + "E6", paddingHorizontal: 4, paddingVertical: 2, borderRadius: 4, overflow: 'hidden' }}>{credit}</Text> : null}
         </View>
         {off ? <View style={{ position: 'absolute', left: 10, top: 10, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.surface, borderRadius: 14, paddingHorizontal: 10, height: 28, borderWidth: 1, borderColor: C.line }}><Icon name="download" size={14} color={C.ink} /><Text style={{ color: C.ink, fontSize: 12, fontWeight: '700' }}>{$t("app.screens.CityMap.offline", "Offline")}</Text></View> : null}
-      </View>
+      </View>}
       {!off && layer.startsWith('near:') ? <View style={{ marginTop: S.sm }}>
+        {shopRent && layer === nearLayer('rental') ? <Btn small kind="ghost" icon="shop" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.shop_rent", "Vehicles from checked shops")} onPress={() => navigation.navigate('RentVehicles', { lat: mid.lat, lng: mid.lng })} /> : null}
         {info.drive && layer === nearLayer('road') ? <Btn small kind="ghost" icon="bolt" style={{ alignSelf: 'flex-start', marginBottom: 6 }} title={$t("app.screens.CityMap.drive", "Drive alerts")} onPress={() => navigation.navigate('DriveAlerts', { side })} /> : null}
         <Text style={[T.small, { color: C.inkSoft }]}>{layer === nearLayer('road') ? $t("app.screens.CityMap.road_note", "Road alerts come from open map data. They show only where the data has them, so a road with none marked may still have one.")
           : layer === nearLayer('rental') ? $t("app.screens.CityMap.rental_note", "Rental places from open map data. Rent shows only when the shop gave it. You pay at the shop: LoopVib takes no booking money.")
           : layer === nearLayer('charge') ? $t("app.screens.CityMap.charge_note", "Charging places from open map data. We can't tell if a charger is free or working right now.")
           : $t("app.screens.CityMap.near_note", "Places within 5 km of the middle of the map. Your place is used only to move the map; it is not saved or shown to anyone.")}</Text>
       </View> : null}
-      {!info.tiles && !off ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.no_ground", "The map background isn't set yet, so only the places are shown.")}</Text> : null}
+      {!info.tiles && !off && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.no_ground", "The map background isn't set yet, so only the places are shown.")}</Text> : null}
       {z < 11 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.zoom_in", "Zoom in, or pick a city, to see places.")}</Text>
-        : !pins.length ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.none_here", "No places here yet.")}</Text> : null}
+        : !pins.length && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.none_here", "No places here yet.")}</Text> : null}
       {sel ? <Card style={{ marginTop: S.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><View style={{ flex: 1 }}><Text style={T.h3} numberOfLines={2}>{sel.name}</Text>
           <Text style={T.small}>{[word(sel.kind), sel.hours, far(sel.km)].filter(Boolean).join(' · ')}</Text>
@@ -213,7 +227,7 @@ export function CityMap({ route, navigation }: any) {
             <View style={{ height: 6, borderRadius: 3, backgroundColor: C.line, marginTop: 6, overflow: 'hidden' }}><View style={{ height: 6, borderRadius: 3, backgroundColor: C.violet, width: `${prog[1] ? Math.round(prog[0] / prog[1] * 100) : 0}%` }} /></View>
             <Btn small kind="ghost" title={$t("app.screens.CityMap.stop", "Stop")} onPress={() => { stop.current = true; }} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /></View> : null}
         </Card> : null}</View>
-        : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.CityMap.no_cities", "No city has been added yet.")}</Text>}
+        : info.city3d?.cities.length ? null : <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.CityMap.no_cities", "No city has been added yet.")}</Text>}
     </> : null}
   </Screen>{toast}</View>;
   function go(c: At) { setMid({ lat: c.lat, lng: c.lng }); setZ(13); setSel(null); }

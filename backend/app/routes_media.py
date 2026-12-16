@@ -19,6 +19,11 @@ from .config import MEDIA_LINK_TTL_SEC, STORE_LINK_TTL_SEC
 MEDIA_DIR = os.environ.get("MEDIA_DIR", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "media"))
 os.makedirs(MEDIA_DIR, exist_ok=True)
 from . import storage  # noqa: E402
+def _count(n) -> None:
+    from .media_costs import count_out; count_out(int(n or 0))      # traffic for the cost model (kept only while mediaCostModel is on)
+def _size(p: str) -> int:
+    try: return os.path.getsize(p)
+    except OSError: return 0
 storage.validate()     # refuse to start with an unknown MEDIA_BACKEND, or s3 without a bucket
 MAX_BYTES = 5 * 1024 * 1024        # images
 MAX_VIDEO_BYTES = 50 * 1024 * 1024  # videos
@@ -144,6 +149,8 @@ def signed_attachment(att: dict | None, ttl: int | None = None, db: Session | No
     (system browser / share sheet) without the bearer header. Expiry is bucketed to the TTL so URLs stay cacheable.
     R23 (c): in a group, with features.groupMediaLinks ON, the link names the member and the group (5 minutes; re-checked at every opening)."""
     if not att or not str(att.get("url", "")).startswith("/media/"): return att
+    if str(att.get("poster") or "").startswith("/media/"):      # CALLS_15DEC #13: a video's cover is private too, signed the same way
+        att = {**att, "poster": signed_attachment({"url": att["poster"]}, ttl, db, viewer, conv)["url"]}
     name = att["url"].split("/")[-1].split("?")[0]
     if viewer and conv is not None and conv.group and members_only(db):
         exp = window_end(GROUP_LINK_TTL_SEC)
@@ -324,10 +331,10 @@ def _bucket_reply(name: str, small, part: str, mime: str, hdr: dict, private: bo
             p = storage.open_range(small or name, part)
             if p == "beyond": return JSONResponse({"detail": "Not available"}, status_code=416)
             if not p: return JSONResponse({"detail": "Not found"}, status_code=404)
-            return StreamingResponse(p[0], status_code=206 if p[2] else 200, media_type=mime, headers={**hdr, "Accept-Ranges": "bytes", "Content-Length": str(p[1]), **({"Content-Range": p[2]} if p[2] else {})})
+            _count(p[1]); return StreamingResponse(p[0], status_code=206 if p[2] else 200, media_type=mime, headers={**hdr, "Accept-Ranges": "bytes", "Content-Length": str(p[1]), **({"Content-Range": p[2]} if p[2] else {})})
         got = storage.open_stream(small or name)
         if not got: return JSONResponse({"detail": "Not found"}, status_code=404)
-        return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Accept-Ranges": "bytes", "Content-Length": str(got[1])})
+        _count(got[1]); return StreamingResponse(got[0], media_type=mime, headers={**hdr, "Accept-Ranges": "bytes", "Content-Length": str(got[1])})
     ttl = max(1, min(3605, int(exp - time.time()))) if view_once else max(1, min(storage.presign_ttl(False), int(exp - time.time()))) if signed and exp else None   # a Zap/Moment link never outlives its own expiry (≤ 1 h); never longer than the usual presign, never outlives the link it came from
     target = storage.url(small or name, public=not private, content_type=mime, disposition=hdr.get("Content-Disposition"), cache_control=hdr["Cache-Control"], ttl=ttl)
     age = storage.redirect_max_age(not private)
@@ -349,8 +356,8 @@ def serve(name: str, w: int | None = Query(default=None, ge=1, le=10000), exp: i
     if not storage.is_s3():   # local mode: exactly as before
         if small:
             from . import media_sizes
-            return FileResponse(media_sizes.path(small), media_type=m.mime, headers=hdr)
-        return FileResponse(path, media_type=m.mime, headers=hdr)
+            _count(_size(media_sizes.path(small))); return FileResponse(media_sizes.path(small), media_type=m.mime, headers=hdr)
+        _count(_size(path)); return FileResponse(path, media_type=m.mime, headers=hdr)
     # ---- s3 mode: every check above has passed; the file is on disk (not copied yet / kept) or already in the bucket ----
     mime, view_once, signed = m.mime, m.view_once, signed_ok(m, name, exp, sig, db)
     via_api = scanner or bool(authorization) or m.scan_status != "clean" or (private and not signed)      # with a sign-in never a redirect: a player would carry it to the other host, and S3 refuses a signed link that comes with one
@@ -459,6 +466,8 @@ def create_spark(b: SparkIn, u: M.User = Depends(current_user), db: Session = De
     check_video_length(media_for(db, b.mediaUrl), ua_get(ucfg, "limits.blinkVideoMaxSec"))
     look = look_recipe.check(db, u, b.recipe, b.lens, bool(b.mediaUrl)); layers = look_recipe.check_layers(db, u, b.layers, not b.close)
     chain_id = None
+    if b.chainOpen and not b.chainOf and inc is None:
+        from .photo_paper_extras import may_start; may_start(db, u)
     if b.chainOf:
         from .routes_signature import check_chain_join
         root = check_chain_join(db, u, b.chainOf); chain_id = root.id

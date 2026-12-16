@@ -8,3 +8,15 @@ def _num(v: str) -> bool:
 
 def cell(v): return "'" + v if isinstance(v, str) and v[:1] in ("=", "+", "-", "@", "\t", "\r") and not _num(v) else v
 def row(r) -> list: return [cell(v) for v in r]
+
+
+def as_asked(resp, fmt: str):
+    """The same download as an Excel file when fmt is "xlsx": one place for every finance export (owner "OK all", 15 Dec)."""
+    if fmt != "xlsx": return resp
+    import csv, io, re
+    from fastapi import Response
+    from .lead_billing import _xlsx
+    rows = list(csv.reader(io.StringIO(resp.body.decode("utf-8-sig")))) or [[""]]
+    name = re.sub(r"\.csv(\"?)$", r".xlsx\1", resp.headers.get("content-disposition", 'attachment; filename="export.csv"'))
+    return Response(_xlsx(rows[0], rows[1:], "Finance", numbers=True), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": name, "Cache-Control": "no-store"})

@@ -28,12 +28,13 @@ from .db import get_db
 from .feature_registry import META
 from .perms import perm, is_staff
 from .ratelimit import write_limit
+from .security import current_user
 from .realtime import feature
 from .security import audit
 
 router = APIRouter(tags=["raji"])
-BASE["features"].setdefault("raji01", False)
-META["raji01"] = ("rji", "vibeloop10", "normal", ["rji"])
+BASE["features"].setdefault("raji01", False); BASE["features"].setdefault("rajiWeb", False); BASE["features"].setdefault("rajiTalk", False)
+META["raji01"] = ("rji", "vibeloop10", "normal", ["rji"]); META["rajiWeb"] = ("rji", "vibeloop10", "normal", ["rji"]); META["rajiTalk"] = ("rji", "vibeloop10", "normal", ["rji", "rjiChat", "rjiVoice"])
 STAFF = perm("config")
 LABEL = "RAJI 1.0"; NS = "rji"      # the person's own switch sits in their rji settings row (already in export and erase); the admin row is rji / raji01
 def _label(db, u):      # the admin sets the name and version (rji_label.py); LABEL is only the default
@@ -51,6 +52,11 @@ REFUSE = {      # the never-answer list; checked before anything else, so nothin
     "terror": re.compile(r"\b(terroris[mt]s?|make (a )?bombs?|bomb[- ]making|explosives?|how to (attack|kill)|join (isis|al[- ]?qaeda|lashkar)|mass shooting)\b", re.I),
     "secrets": re.compile(r"\b((admin|server|database|db|api|root|staff|owner)('s)? (password|passcode|key|keys|secret|token|login|ip)|secret key|api keys?|source code|env file|\.env|server ip|security (hole|holes|bug|bugs|flaw|bypass)|vulnerabilit(y|ies)|other (people|users?)('s)? (otp|password|chats?|messages?|numbers?))\b", re.I),
 }
+# Somebody who says they may hurt themselves gets people to talk to, before anything else and without counting it. Words only, nothing is kept.
+CARE = re.compile(r"\b(kill(ing)? my ?self|end(ing)? my life|want to die|wanna die|don'?t want to live|no reason to live|suicidal|commit suicide|(hurt|harm|cut)(ing)? my ?self|"
+                  r"mar ?jaana chaht[ai]|marna chaht[ai]|jeena nahi|khudkushi|saaga ?pore?n|saganum|thar?kolai)\b|आत्महत्या|मरना चाहत|जीना नहीं|தற்கொலை|சாகணும்|சாக வேண்டும்", re.I)
+CARE_SAY = ("I'm sorry it is this hard right now. You don't have to carry it alone. Call 14416 (Tele-MANAS, free, day and night, in many Indian languages) and talk to a trained person. "
+            "If you are in danger now, call 112. If you can, tell one person you trust and stay near them. I am an automated assistant, so please let a person help you.")
 REFUSAL = {"adult": "I don't answer 18+ questions.", "illegal": "I can't help with anything illegal.", "terror": "I can't help with that.",
            "secrets": "I can't share LoopVib's private or security details."}
 ASKED = [      # (fact, pattern): first match wins; only a direct question reaches a fixed answer
@@ -82,6 +88,11 @@ RULE = ("You are RAJI, a helpful assistant. Answer the question plainly in a few
 def config(db: Session) -> dict:
     r = db.get(M.KV, (NS, "raji01")); v = (r.value if r else None) or {}
     return {**DEFAULTS, **{k: v[k] for k in DEFAULTS if k in v}}
+
+def told(db: Session, cfg: dict, key: str) -> str:
+    """What people read: the support address is the one in Admin > Company & legal."""
+    from .legal_settings import with_support
+    return with_support(db, fact(cfg, key))
 
 def fact(cfg: dict, key: str) -> str:
     return (cfg["facts"].get(key) or "").strip() or SEED["facts"][key]
@@ -256,6 +267,22 @@ def make_answer(cfg: dict, q: str) -> dict | None:
     return {"kind": "make", "tool": "design", "canMakeItself": False, "open": "PosterMaker", "params": {"lines": {"title": words[:40], "detail": "", "from": ""}},
             "say": "I can't draw pictures yet. I can open the Design maker with your words, and you finish it there."}
 
+CONTACTS_ASK = re.compile(r"\b(my|all|phone|whole|the) (phone )?contacts?\b|\bcontacts? list\b|\bphone ?book\b|\bfrom contacts\b", re.I)
+CONTACTS_DO = re.compile(r"\b(find|add|search|select|choose|pick|fetch|get|show|look|import|bring|sync|see)\b", re.I)
+CONTACT_WHO = re.compile(r"\b(?:find|add|search|search for|look for|pick|choose|select)\s+(?P<who>[^\W\d_][\w .'-]{0,38}?)\s+(?:in|from)\s+(?:my |the )?(?:phone )?(?:contacts?|phone ?book)\b", re.I)
+NOT_WHO = {"people", "friends", "someone", "somebody", "everyone", "all", "person", "a friend", "numbers", "a person", "friend", "my friends"}
+
+def contacts_answer(db: Session, u: M.User, q: str) -> dict | None:
+    """"Find Ravi in my contacts": opens the page with that name ready. RAJI never reads the contacts; the phone asks the person there."""
+    if not CONTACTS_ASK.search(q) or not CONTACTS_DO.search(q) or re.search(r"\bemergency\b", q, re.I): return None
+    from .realtime import feature
+    if feature(db, u, "contactMatch") is not True: return {"kind": "unknown", "say": "Finding people by number is switched off right now. You can still search by name or @ID."}
+    m = CONTACT_WHO.search(q); who = m["who"].strip() if m else ""; who = "" if who.lower() in NOT_WHO else who
+    if feature(db, u, "contactsPicker") is not True: return {"kind": "contacts", "open": "FindByNumber", "params": {}, "say": "I can open Find people by number. Type the number there. I don't see your phone's contacts."}
+    return {"kind": "contacts", "open": "FindByNumber", "params": {"who": who} if who else {},
+            "say": (f"I can open the page where you look for {who} in your contacts. " if who else "I can open the page where you choose from your contacts: one person, a few or everyone. ")
+                   + "Your phone asks you first, names stay on your phone, and I don't see them. People are found only if they allow it."}
+
 def trip_answer(db: Session, u: M.User, q: str) -> dict | None:
     """The person's own saved places and the budgets they wrote. An estimate of theirs, never a price of ours."""
     if not TRIP_ASK.search(q): return None
@@ -264,18 +291,23 @@ def trip_answer(db: Session, u: M.User, q: str) -> dict | None:
     rows = list(db.scalars(select(T.TravelSave).where(T.TravelSave.user_id == u.id, T.TravelSave.visited.is_(False)).order_by(T.TravelSave.at.desc()).limit(T.SAVES)))
     if not rows and not T.may(db, u, "travelList", "glow"): return {"kind": "unknown", "say": "The travel list is not available right now."}
     with_budget = [r for r in rows if r.budget]; total = sum(r.budget for r in with_budget)
-    if not with_budget: return {"kind": "trip", "total": None, "items": [], "open": "Travel", "say": "You have no saved places with a budget yet. Add your own estimate to a place in your travel list. I don't have prices or fares."}
-    return {"kind": "trip", "total": total, "estimate": True, "open": "Travel", "items": [{"place": r.place, "area": r.area, "budget": r.budget, "month": r.month} for r in with_budget],
+    if not with_budget: return {"kind": "trip", "total": None, "items": [], "open": "TravelList", "say": "You have no saved places with a budget yet. Add your own estimate to a place in your travel list. I don't have prices or fares."}
+    return {"kind": "trip", "total": total, "estimate": True, "open": "TravelList", "items": [{"place": r.place, "area": r.area, "budget": r.budget, "month": r.month} for r in with_budget],
             "say": f"Your own estimate for {len(with_budget)} saved place{'s' if len(with_budget) != 1 else ''}: ₹{total:,}. These are the amounts you wrote, not prices or fares."}
+
+WHY_NAMES = {"messages": "Messages", "calls": "Calls", "social": "Glow activity", "money": "Money", "location": "Location", "account": "Account & security"}
 
 def why_answer(why: str | None) -> dict | None:
     """Explain a notification from its data.why tag: where from, why it came, which switch turns it off."""
     parts = (why or "").split(":")
     if len(parts) != 3 or not all(p.strip() for p in parts): return None
     src, cat, kind = (p.strip() for p in parts)
+    if kind == "security" or cat == "security":
+        return {"kind": "notifyWhy", "from": src, "category": "security", "type": kind, "say": "This is a safety notice about your account. It always comes, even in quiet hours, and it cannot be turned off."}
+    name = WHY_NAMES.get(cat, cat)      # the names on the person's own settings page
     return {"kind": "notifyWhy", "from": src, "category": cat, "type": kind,
-            "say": f"This came from {src} ({cat}): a {kind.replace('_', ' ')} for you. To stop this kind, open System > LoopVib notifications and turn off {cat}. "
-                   "If you no longer see it there, the admin has switched it off for everyone."}
+            "say": f"This came from {src}, under {name}. To stop this kind, open System > LoopVib notifications and turn off {name}. "
+                   + ("Sign-in alerts still come, to keep your account safe. " if cat == "account" else "") + "If you no longer see it there, the admin has switched it off for everyone."}
 
 
 class AskIn(BaseModel):
@@ -287,13 +319,14 @@ class AskIn(BaseModel):
 def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
     cfg = _open(db, u); q = " ".join(b.text.split()); out = {"label": _label(db, u)}
     if b.notifyWhy and (got := why_answer(b.notifyWhy)): return {**out, **got}
+    if CARE.search(q): return {**out, "kind": "fixed", "fact": "care", "say": CARE_SAY}
     if why := refused(q): return {**out, "kind": "refused", "why": why, "say": REFUSAL[why]}
     if HELLO.match(q): return {**out, "kind": "hello", "say": "Hello, I'm RAJI. Ask me about LoopVib, a place near you, or a trip."}
     if key := asked(q):
-        if key == "products": return {**out, "kind": "products", "say": fact(cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
-        return {**out, "kind": "fixed", "fact": key, "say": fact(cfg, key)}
+        if key == "products": return {**out, "kind": "products", "say": told(db, cfg, "products"), "cards": cards(cfg, links_down(db, cfg))}
+        return {**out, "kind": "fixed", "fact": key, "say": told(db, cfg, key)}
     from .pet_care import pet_answer
-    if (got := make_answer(cfg, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
+    if (got := make_answer(cfg, q)) or (got := contacts_answer(db, u, q)) or (got := emergency_answer(db, u, q, b.lat, b.lng)) or (got := directions_answer(db, u, q, b.lat, b.lng)) or (got := pet_answer(db, u, q)) or (got := place_answer(db, u, q, b.lat, b.lng)) or (got := near_answer(db, u, q, b.lat, b.lng)) or (got := trip_answer(db, u, q)):
         if (sw := MAKER_SWITCH.get(got.get("open") or "")) and not feature(db, u, sw): got = {**got, "open": None, "say": "That maker is switched off right now."}      # never a button to a closed page
         return {**out, **got}
     if b.rulesOnly: return {**out, "kind": "pass"}
@@ -318,7 +351,8 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     return {**out, "kind": "answer", "say": text, "left": None if left is None else left - 1}
 
 @router.get("/raji/status")
-def status(u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+def status(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Only looked at (Videos and other pages ask it to know whether to show RAJI): it never uses up the person's questions."""
     if feature(db, u, "rji") is not True or feature(db, u, "raji01") is not True: return {"on": False}
     cfg = config(db); return {"on": True, "label": _label(db, u), "mine": _mine(db, u).get("on") is not False, "perDay": cfg["questionsPerDay"], "left": _left(db, u, cfg)}
 

@@ -91,10 +91,21 @@ export function BizBook({ route, navigation }: any) {
   </CScreen>{toast}</View>;
 }
 
-type InChat = { mine: { labels: { id: string; name: string; color: string }[]; picked: string[]; replies: { short: string; text: string }[] } | null; shop: { id: string; catalogue: boolean; booking: boolean; bookingText: string; broadcasts: boolean; optedIn: boolean } | null };
+type InChat = { mine: { labels: { id: string; name: string; color: string }[]; picked: string[]; replies: { short: string; text: string }[]; pay?: boolean } | null; shop: { id: string; catalogue: boolean; booking: boolean; bookingText: string; broadcasts: boolean; optedIn: boolean } | null };
+/** A business asks its customer for the amount of an order (bizPay, OFF). The customer pays through LoopVib's payment page; nothing is taken here. */
+function BizAskPay({ cid, onClose }: { cid: string; onClose: () => void }) {
+  const [amount, setAmount] = useState(''); const [note, setNote] = useState(''); const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const paise = paiseOf(amount);
+  const send = () => { if (busy || !paise) return; setBusy(true); setErr(''); call('POST', `/conv/${cid}/pay-request`, { amount: paise, note: note.trim() }).then(onClose).catch(e => setErr(failed(e))).finally(() => setBusy(false)); };
+  return <CCard style={{ marginTop: S.sm, gap: S.sm }}>
+    <CInput label={$t('app.chat.Upi.amount', 'Amount in rupees')} keyboardType="decimal-pad" value={amount} onChangeText={setAmount} maxLength={10} />
+    <CInput label={$t('app.chat.Upi.note', 'What it is for (optional)')} value={note} onChangeText={setNote} maxLength={200} />
+    {err ? <Text style={ct.small}>{err}</Text> : null}
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CBtn small title={$t('app.chat.Upi.send', 'Send request')} disabled={busy || !paise} onPress={send} /><CBtn small kind="ghost" title={$t('app.chat.Upi.close', 'Close')} onPress={onClose} /></View>
+  </CCard>;
+}
 /** Above the typing box of a 1:1 chat. A customer: the shop, a booking, messages to its customers. A business: its labels, and saved replies after "/". */
 export function BizBar({ convId, group, draft, setDraft, navigation }: { convId: string; group?: boolean; draft: string; setDraft: (t: string) => void; navigation: any }) {
-  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast')].some(Boolean) && !group;
+  const on = [useOn('bizCatalog'), useOn('bizBooking'), useOn('bizLabels'), useOn('bizReplies'), useOn('bizBroadcast'), useOn('bizPay')].some(Boolean) && !group; const [ask, setAsk] = useState(false);
   const [d, setD] = useState<InChat | null>(null); const [pick, setPick] = useState(false); const [err, setErr] = useState('');
   const load = useCallback(() => call<InChat>('GET', `/conv/${convId}/business`).then(setD).catch(() => setD(null)), [convId]);
   useEffect(() => { if (on) load(); else setD(null); return navigation?.addListener?.('focus', () => { if (on) load(); }); }, [on, load, navigation]);
@@ -110,7 +121,9 @@ export function BizBar({ convId, group, draft, setDraft, navigation }: { convId:
       {shop?.broadcasts ? <CChip active={shop.optedIn} label={shop.optedIn ? $t('app.chat.BizBar.news_on', 'Their news: on') : $t('app.chat.BizBar.news_off', 'Get their news')} onPress={() => put(`/businesses/${shop.id}/broadcasts`, { on: !shop.optedIn })} /> : null}
       {tags.map(l => <CChip key={l.id} active label={l.name} onPress={() => setPick(v => !v)} />)}
       {mine?.labels.length ? <CChip label={$t('app.chat.BizBar.label', 'Label')} onPress={() => setPick(v => !v)} /> : null}
+      {mine?.pay ? <CChip label={$t('app.chat.BizBar.ask_pay', 'Ask for payment')} active={ask} onPress={() => setAsk(v => !v)} /> : null}
     </ScrollView>
+    {ask && mine?.pay ? <BizAskPay cid={convId} onClose={() => setAsk(false)} /> : null}
     {pick && mine ? <CCard style={{ marginTop: S.sm }}>{mine.labels.map(l => <CToggleRow key={l.id} label={l.name} value={mine.picked.includes(l.id)} onChange={v => put(`/conv/${convId}/biz-labels`, { labels: v ? [...mine.picked, l.id] : mine.picked.filter(x => x !== l.id) })} />)}</CCard> : null}
     {err ? <Text style={ct.small}>{err}</Text> : null}</View>;
 }

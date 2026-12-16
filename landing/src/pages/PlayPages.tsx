@@ -1,11 +1,9 @@
+import { SupportMail } from '../components/SupportMail';
 import { useBusinessName } from '../lib/businessName';
 // Public pages that Google Play asks for: account deletion (without the app) and standards against child sexual abuse and exploitation (CSAE).
 // They say what the app and the server do today. Waiting times and what is kept: backend/app/routes_trust.py. DRAFT until the owner has approved the words.
 import { Link } from 'react-router-dom';
 import { Crumbs } from '../components/ui';
-import { COMPANY } from '../content/company';
-
-const mail = (subject: string) => `mailto:${COMPANY.email}?subject=${encodeURIComponent(subject)}`;
 
 function Shell({ title, crumb, intro, children }: { title: string; crumb: string; intro: string; children: React.ReactNode }) {
   return (
@@ -30,7 +28,7 @@ export function DeleteAccount() {
         <li>Type your @ID to confirm. You are signed out on every device.</li>
       </ol>
       <h2>Without the app</h2>
-      <p>Email <a href={mail('Delete my LoopVib account')}>{COMPANY.email}</a> with the subject "Delete my LoopVib account" and your @ID. Write from the email address of the account if you can. We check that the account is yours before we act. Never send us a password or a sign-in code.</p>
+      <p>Email <SupportMail subject="Delete my LoopVib account" /> with the subject "Delete my LoopVib account" and your @ID. Write from the email address of the account if you can. We check that the account is yours before we act. Never send us a password or a sign-in code.</p>
       <h2>When it happens</h2>
       <p>You are signed out and your account is hidden from everyone at once. There is a waiting time and a review before the account is erased, within the period the law allows; the app shows where your request stands. If you change your mind, sign in before then and cancel the deletion. Deletion can take longer while a safety check, a payment or a legal duty has to be finished first.</p>
       <h2>What is deleted</h2>
@@ -64,7 +62,7 @@ export function ChildSafety() {
       <h2>How to report it</h2>
       <ul>
         <li><strong>In the app:</strong> open the menu on a post and choose <strong>Report post</strong>, or open <strong>Helpdesk</strong>, choose <strong>Report something</strong>, then <strong>Child safety</strong>, to report a person, a message or anything else. Child safety reports are marked urgent.</li>
-        <li><strong>Without the app:</strong> email <a href={mail('Child safety')}>{COMPANY.email}</a> with the subject "Child safety".</li>
+        <li><strong>Without the app:</strong> email <SupportMail subject="Child safety" /> with the subject "Child safety".</li>
       </ul>
       <p><strong>Please don't download, copy or send us the images or videos.</strong> Tell us the @ID and where you saw it.</p>
       <h2>If a child is in danger</h2>
@@ -77,7 +75,7 @@ export function ChildSafety() {
       <h2>Who can have an account</h2>
       <p>LoopVib is for adults: you must be 18 or older to create an account. If you think a child has an account, please report it. See our <Link to="/terms">terms</Link> and <Link to="/privacy">privacy policy</Link>.</p>
       <h2>Child safety contact</h2>
-      <p>{COMPANY_LEGAL}, email <a href={mail('Child safety')}>{COMPANY.email}</a>, subject "Child safety".</p>
+      <p>{COMPANY_LEGAL}, email <SupportMail subject="Child safety" />, subject "Child safety".</p>
     </Shell>
   );
 }

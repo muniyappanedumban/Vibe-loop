@@ -135,7 +135,9 @@ def blocked_ids(db, uid) -> set[str]:
 
 def mood_drop(u: M.User) -> dict | None:
     md = (u.profile or {}).get("moodDrop")
-    return md if md and md.get("at", 0) > M.now_ms() - DAY else None
+    if not md or md.get("at", 0) <= M.now_ms() - DAY: return None
+    from .profile_parts import line_shown      # who may see it: the person's own choice
+    return md if line_shown(u) else None
 
 def photo_rule(u: M.User) -> str:
     """everyone | nobody | friends. Any other stored value counts as friends, in single lookups and lists alike."""
@@ -277,6 +279,8 @@ def can_message(db: Session, me: M.User, target: M.User):
     if blocked_between(db, me.id, target.id) or gone_for(me, target): raise HTTPException(403, "You can't message this person")      # new contact only: a chat that is there doesn't ask
     w = prof(target)["who_can_message"]
     if w == "nobody": raise HTTPException(403, "This person isn't accepting messages")
+    from .social_more import keeps_away
+    if keeps_away(db, target, me): raise HTTPException(403, "This person isn't accepting messages")      # a quiet time from strangers (features.calmTime): the same words, so nobody learns of it
 
 def shown_params(n) -> dict | None:
     """As it goes out: whose name stands in a safety notice ("by") is for the erasure only."""

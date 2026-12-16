@@ -11,9 +11,10 @@ import { MemeMaker } from '../MemeMaker';
 import { LoopBattles } from '../LoopBattles';
 import { StudioHub } from '../StudioHub';
 import { PosterMaker } from '../PosterMaker';
+import { FestivalPlanner, OfferMaker } from '../../ads/bizTools';
 import { MakerLink } from '../MakerLink';
 // GetStarted (Onboarding v2, VibeReach U1) rides on this registry so it needs no App.tsx change.
-export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, LoopBattles, MemeMaker, StudioHub, PosterMaker, MakerLink, Consents });
+export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, LoopBattles, MemeMaker, StudioHub, PosterMaker, FestivalPlanner, OfferMaker, MakerLink, Consents });
 export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
 
 // #137: add / change phone (own line so it doesn't collide with other registry edits)
@@ -145,6 +146,9 @@ ADDON_ENTRIES.push({ route: 'RegionalHoods', title: 'Local groups near you', sub
 // Hush chat backup to your own phone/drive, passphrase-locked (EM-12-060)
 import { ChatBackup } from '../../chat/screens/ChatBackup';
 Object.assign(ADDON_SCREENS, { ChatBackup });
+import { MoveChats } from '../../chat/screens/MoveChats';
+Object.assign(ADDON_SCREENS, { MoveChats });   // owner 15 Dec, features.chatMovePhone (OFF)
+ADDON_ENTRIES.push({ route: 'MoveChats', title: 'Move chats to a new phone', sub: 'Locked on the way, with a code only you see', icon: 'lock', module: 'hush', flag: 'hush.chatMovePhone' });
 import { FileTransfer } from '../../chat/screens/FileTransfer';
 Object.assign(ADDON_SCREENS, { FileTransfer });
 ADDON_ENTRIES.push({ route: 'FileTransfer', title: 'Send files', sub: 'Upload and share a link that opens for a short time', icon: 'link', module: 'hush', flag: 'hush.fileTransfers' });
@@ -189,6 +193,8 @@ Object.assign(ADDON_SCREENS, { CollabRequests });
 // Hush call links (EM-12-043, 1:1; group-call link is in Group info)
 import { CallLinks, CallLinkOpen } from '../../chat/screens/CallLinks';
 Object.assign(ADDON_SCREENS, { CallLinks, CallLinkOpen });
+import { CallSummary } from '../../chat/screens/CallSummary';   // opened from the call history or after a call
+Object.assign(ADDON_SCREENS, { CallSummary });
 import { CallPlanNew } from '../../chat/CallPlanCard';   // planned calls (callSchedule, OFF)
 Object.assign(ADDON_SCREENS, { CallPlanNew });
 ADDON_ENTRIES.push({ route: 'CallLinks', title: 'Call links', sub: 'Let someone call you for a while', icon: 'link', module: 'hush', flag: 'hush.callLinks' });
@@ -223,6 +229,8 @@ Object.assign(ADDON_SCREENS, { RajiAsk: RajiDoor, DriveAlerts, Emergency, Travel
 import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
+import { RajiTalk } from '../RajiTalk';
+Object.assign(ADDON_SCREENS, { RajiTalk });      // talk with RAJI, like a call (features.rajiTalk, OFF)
 import { RjiPanel } from '../RjiPanel';
 Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
 import { RajiBusiness } from '../RajiBusiness';
@@ -234,7 +242,12 @@ Object.assign(ADDON_SCREENS, { BusinessSetup });
 import { BusinessCustomers, BusinessReviews, BusinessNumbers } from '../BusinessMore';
 Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbers });
 import { BusinessStampCard, MyStamps } from '../BusinessStamps';
+import { ShopVisit, ShopVisits, WinBack, WinBackOffers } from '../ShopVisits';
+import { FamilyAlert } from '../../components/ScamShield';
+Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, FamilyAlert });      // features.bizQrVisits, bizWinBack, familyShield (OFF)
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
+import { RentVehicles, ShopVehicles } from '../ShopVehicles';
+Object.assign(ADDON_SCREENS, { RentVehicles, ShopVehicles });      // rental shops' own vehicles (features.shopVehicles, OFF)
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
@@ -298,6 +311,10 @@ import { MyPlans } from '../MyPlans';   // notes & plans, strict OFF
 Object.assign(ADDON_SCREENS, { MyPlans });
 import { HeldComments } from '../HeldComments';   // comments to review, strict OFF
 Object.assign(ADDON_SCREENS, { HeldComments });
+import { HushOldChat, HushOldImport } from '../../chat/screens/OldChats';   // WhatsApp chat import: strict OFF
+Object.assign(ADDON_SCREENS, { HushOldChat, HushOldImport });
+import { DuoFeed, LockPost } from '../SocialMore';   // videos for two, posts behind a code: strict OFF
+Object.assign(ADDON_SCREENS, { DuoFeed, LockPost });
 import { MyAccess, Wallet } from '../MyAccess';   // R136 app half, strict OFF
 Object.assign(ADDON_SCREENS, { MyAccess, Wallet });
 import { EmergencyInfo } from '../EmergencyInfo';   // R138, strict OFF
@@ -430,3 +447,14 @@ import { MyStyle } from '../MyStyle';      // dress colours, a week's plan and h
 Object.assign(ADDON_SCREENS, { MyStyle });
 import { PetCare } from '../PetCare';      // Pets: feelings, health signs, food (petMood, petHealth, petFood; OFF)
 Object.assign(ADDON_SCREENS, { PetCare });
+import { PetPlan } from '../PetPlan';      // Pets, part 2: care list, weight, help now (petRoutine, petWeight, petHelp; OFF)
+Object.assign(ADDON_SCREENS, { PetPlan });
+import { BizApiPeople } from '../../chat/screens/BizApiPeople';
+Object.assign(ADDON_SCREENS, { BizApiPeople });      // Business API: businesses that can message me (bizApiPeople, OFF)
+import { PartyJoin } from '../PartyJoin';      // Party: join by code, invites, who can invite me (party_plus.py, OFF)
+Object.assign(ADDON_SCREENS, { PartyJoin });
+import { OldMoods } from '../../chat/screens/OldMoods';      // my own ended Moods, for me only (moodArchive, OFF)
+Object.assign(ADDON_SCREENS, { OldMoods });
+import { WhatOthersSee, WhoFindsMe } from '../ProfileParts';      // what others see of me, who can find me (profile_parts.py, OFF)
+import { HushPerson } from '../../chat/screens/HushPerson';
+Object.assign(ADDON_SCREENS, { WhatOthersSee, WhoFindsMe, HushPerson });

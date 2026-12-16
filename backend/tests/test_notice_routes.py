@@ -9,6 +9,7 @@ import pathlib, re
 
 APP_ROUTES = {
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
+    "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
     "CreatorTeam",      # L1557 creator_team.py invite notice; App.tsx needs('creatorTeams', CreatorTeam)
     "CompanyEnquiry", "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
@@ -38,8 +39,8 @@ APP_ROUTES = {
     "MeetingNotes", "MeetupBoard", "Memberships", "MemeMaker", "Memory", "MemoryJar", "MemoryLane", "MentorMatch", "MentorNotes", "MicroChallenge",
     "MicroChallenges", "MoodDrop", "MoodWeather", "MoodboardPins", "Motion", "MutedAndBlocked", "MyCode", "MyData", "MyReceipt", "MyReceipts", "Nearby",
     "NeighbourNod", "NewChat", "NewLoop", "NewPost", "NightQuestion", "Nominee", "Notifications", "OfficeHours", "Onboarding", "Orbit", "OrgInvites", "Outbox",
-    "PackingKits", "Pacts", "PageView", "PaymentResult", "Payments", "Payout", "PayoutDetails", "Personas", "PetCorner", "PetCornerPet", "PhoneAccounts", "PhotoPrompt",
-    "PlaceNoteDrop", "PlanBoard", "PlaylistPins", "PollOfPlans", "PostArchive", "PostDetail", "PosterMaker", "PrivacyCheckup", "PrivacyDashboard",
+    "PackingKits", "Pacts", "PageView", "Wallet", "PaymentResult", "Payments", "Payout", "PayoutDetails", "Personas", "PetCorner", "PetCornerPet", "PetPlan", "PhoneAccounts", "PhotoPrompt",
+    "OldMoods", "PlaceNoteDrop", "PlanBoard", "PlaylistPins", "PollOfPlans", "PostArchive", "PostDetail", "PosterMaker", "PrivacyCheckup", "PrivacyDashboard",
     "ProductView", "Profile", "Props", "PublicGroups", "Purchases", "QrJoin", "QuietReply", "ReachWindows", "ReadLaterShelf", "Recall", "RecipeBox",
     "RecipeDetail", "RecipeSwap", "RefundRequests", "RegionalHoods", "ReleaseGate", "RemindThem", "RemixRelayChain", "RemixRelays", "RemovalRequests",
     "ResearchNotes", "RideRota", "Rooms", "Saathi", "SafeArrival", "SafeSearch", "SaveStack", "Saved", "Scheduled", "ScreenProtection", "Search",

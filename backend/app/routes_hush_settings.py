@@ -21,7 +21,7 @@ Who = Literal["everyone", "friends", "nobody"]
 FADES = (None, 3600, 86400, 604800)
 BUBBLES = ("aqua", "ink", "sunset", "night", "lime", "grape")
 HUSH_DEFAULTS = {
-    "typingVisible": True, "privateReactions": False, "allowUrgent": "nobody", "photoVisibility": "everyone", "photoHideFrom": [], "whoCanCall": "friends", "whoCanAdd": "everyone", "silenceUnknown": False, "callDataSaver": False, "callChat": True, "callEmoji": True, "callSayName": False, "callEffects": True, "hideCallAddress": False, "callParts": {},
+    "typingVisible": True, "privateReactions": False, "allowUrgent": "nobody", "photoVisibility": "everyone", "photoHideFrom": [], "whoCanCall": "friends", "whoCanAdd": "everyone", "silenceUnknown": False, "callDataSaver": False, "callChat": True, "callEmoji": True, "callSayName": False, "callEffects": True, "callSummaryShare": True, "hideCallAddress": False, "callParts": {},
     "notif": {"messages": True, "groups": True, "calls": True, "moods": True, "previews": True, "senders": True},
     "defaultFadeSec": None, "bubbleTheme": "aqua", "fontSize": "m", "enterToSend": False,
     "autoDownload": {"wifi": True, "cellular": False}, "chatLock": False, "blinkUnseen": False,
@@ -86,7 +86,7 @@ class CallPartsIn(BaseModel):      # call_parts.PARTS: a part of calls this pers
 class HushPatch(BaseModel):
     callParts: CallPartsIn | None = None
     mood: MoodIn | None = None
-    typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; photoHideFrom: list[str] | None = Field(default=None, max_length=500); whoCanCall: Who | None = None; whoCanAdd: Literal["everyone", "friends", "ask", "nobody"] | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None; callChat: bool | None = None; callEmoji: bool | None = None; callSayName: bool | None = None; callEffects: bool | None = None; hideCallAddress: bool | None = None
+    typingVisible: bool | None = None; privateReactions: bool | None = None; allowUrgent: Literal["nobody", "friends"] | None = None; photoVisibility: Who | None = None; photoHideFrom: list[str] | None = Field(default=None, max_length=500); whoCanCall: Who | None = None; whoCanAdd: Literal["everyone", "friends", "ask", "nobody"] | None = None; silenceUnknown: bool | None = None; callDataSaver: bool | None = None; callChat: bool | None = None; callEmoji: bool | None = None; callSayName: bool | None = None; callEffects: bool | None = None; callSummaryShare: bool | None = None; hideCallAddress: bool | None = None
     notif: NotifIn | None = None; defaultFadeSec: int | None = None; bubbleTheme: str | None = None
     fontSize: Literal["s", "m", "l", "xl"] | None = None; enterToSend: bool | None = None; autoDownload: AutoDlIn | None = None
     chatLock: bool | None = None; blinkUnseen: bool | None = None; quietHours: QuietIn | None = None
@@ -179,10 +179,11 @@ def export_all(u: M.User = Depends(current_user), db: Session = Depends(get_db))
 
 def collect_chats(u: M.User, db: Session, own_only: bool = False) -> list:
     """own_only (staff): other people's words, names and a chat title made of a name are left out."""
+    from .chat_story_extras import since
     from .routes_chat import my_convs, visible
     now = M.now_ms(); out = []
     for c in my_convs(db, u):
-        msgs = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id).order_by(M.ChatMsg.at).limit(5000)).all()
+        msgs = db.scalars(select(M.ChatMsg).where(M.ChatMsg.conv_id == c.id, M.ChatMsg.at >= since(db, c, u.id)).order_by(M.ChatMsg.at).limit(5000)).all()
         if own_only:
             out.append({"id": c.id, "group": c.group, **({"title": c.title} if c.group else {}),
                         "messages": [{"at": m.at, "from": "me" if m.sender == u.id else "other", "kind": m.kind,

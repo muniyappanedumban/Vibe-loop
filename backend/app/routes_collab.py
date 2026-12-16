@@ -70,6 +70,8 @@ def tagged(uid: str, cursor: int = Query(0, ge=0, le=10_000), u: M.User = Depend
     from .serial import posts_json
     t = u if uid == "me" else db.get(M.User, uid[:40])
     if not t or t.suspended or (t.id != u.id and (t.id in Blocked(db, u.id) or hidden_from(u, t))): raise HTTPException(404, "User not found")
+    from .profile_parts import parts
+    if t.id != u.id and not parts(t)["together"]: return {"items": [], "nextCursor": None}      # their own choice
     ids = [r.key for r in db.scalars(select(M.KV).where(*kv_by("collab", "partner", t.id))) if (r.value or {}).get("status") == "accepted"]
     posts = db.scalars(select(M.Post).where(M.Post.id.in_(ids or [""]), M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.collab.is_not(None))  # noqa: E712
                        .order_by(M.Post.at.desc(), M.Post.id.desc()).offset(cursor).limit(TAGGED_PAGE + 1)).all()

@@ -1,5 +1,6 @@
 // Hush photos & videos: picker (gallery + camera), inline chat bubble, and a fullscreen viewer.
 // Files go through the resumable upload + offline outbox (chat.send / chat.postStatus with a file).
+import { MovingOver } from '../components/MovingPhoto';
 import { useStyles } from '../theme/useStyles';
 import { picture } from '../lib/picture';
 import { clipSource, showUrl } from '../lib/showUrl';
@@ -41,8 +42,26 @@ function InlineVideo({ uri, h, onError }: { uri: string; h: number; onError?: ()
   return <VideoView player={player} style={{ width: '100%', height: h }} contentFit="cover" nativeControls={false} />;
 }
 
+/** A round video message: one tap plays it here with sound, the next stops it. */
+export function RoundVideo({ att, onBroken }: { att: { url: string | null; durationSec?: number }; onBroken?: () => Promise<unknown> | void }) {
+  const D = 190, uri = absUrl(att.url); const [on, setOn] = useState(false), [bad, setBad] = useState(false); const back = React.useRef(onBroken); back.current = onBroken;
+  const player = useVideoPlayer(clipSource(uri), p => { p.loop = false; p.muted = false; });
+  React.useEffect(() => { setBad(false); setOn(false); const subs: any[] = []; try { subs.push(player.addListener('playToEnd', () => { setOn(false); try { player.currentTime = 0; } catch {} }), player.addListener('statusChange', (e: any) => { if (e?.status === 'error') setBad(true); })); } catch {} return () => { subs.forEach(s => { try { s.remove(); } catch {} }); }; }, [player]);
+  const tap = async () => {
+    if (bad) { await back.current?.(); setBad(false); return; }
+    if (on) { try { player.pause(); } catch {} setOn(false); return; }
+    await ensurePlaybackMode(); safePlay(player); setOn(true);
+  };
+  return <Pressable onPress={tap} accessibilityRole="button" accessibilityLabel={bad ? $t('app.chat.media.round_again', 'Couldn’t load. Tap to try again') : on ? $t('app.chat.media.round_stop', 'Stop the video message') : $t('app.chat.media.round_play', 'Play the video message')}
+    style={{ width: D, height: D, borderRadius: D / 2, overflow: 'hidden', borderWidth: 3, borderColor: CC.teal, backgroundColor: '#14161c', alignItems: 'center', justifyContent: 'center' }}>
+    {uri && !bad ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><VideoView player={player} style={StyleSheet.absoluteFill} contentFit="cover" nativeControls={false} /></View> : null}
+    {bad ? <Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center', paddingHorizontal: 20 }}>{$t('app.chat.media.round_again', 'Couldn’t load. Tap to try again')}</Text> : on ? null : <View style={{ width: 46, height: 46, borderRadius: 23, backgroundColor: 'rgba(0,0,0,.5)', alignItems: 'center', justifyContent: 'center' }}><Icon name="play" size={22} color="#fff" /></View>}
+    {att.durationSec && !on ? <Text style={{ position: 'absolute', bottom: 14, color: '#fff', fontSize: 13, fontWeight: '700', backgroundColor: 'rgba(0,0,0,.5)', borderRadius: 8, overflow: 'hidden', paddingHorizontal: 7, paddingVertical: 2 }}>{fmtDur(att.durationSec)}</Text> : null}
+  </Pressable>;
+}
+
 /** Inline photo/video in a chat bubble. Pending (outbox) items show the local file with an upload overlay. */
-export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad, onBroken, round }: { round?: boolean; onBroken?: () => Promise<unknown> | void; att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
+export function ChatMediaBubble({ att, caption, me, pending, progress, failed, onOpen, hold, onLoad, onBroken, round }: { round?: boolean; onBroken?: () => Promise<unknown> | void; att: { url: string | null; kind?: string; mime?: string; durationSec?: number; size?: number; poster?: string | null }; caption?: string; me: boolean; pending?: boolean; progress?: number; failed?: string; onOpen: () => void; hold?: boolean; onLoad?: () => void }) {
   const st = useStyles(make_st, 'chat.media.st');
   const uri = absUrl(att.url); const kind = mediaKind(att); const h = 220; const [bad, setBad] = useState(false); const tried = React.useRef(false);
   React.useEffect(() => { setBad(false); }, [uri]);   // a fresh link: try again
@@ -60,8 +79,9 @@ export function ChatMediaBubble({ att, caption, me, pending, progress, failed, o
   return (
     <View style={{ width: round ? 112 : 230 }}>
       <Pressable onPress={pending ? undefined : bad ? again : onOpen} accessibilityRole="button" accessibilityLabel={bad ? 'Couldn’t load. Tap to try again' : round ? $t("app.chat.media.open_selfie", "Open selfie reaction") : kind === 'video' ? 'Play video' : 'Open photo'} style={round ? [st.frame, { width: 112, height: 112, borderRadius: 56 }] : st.frame}>
-        {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>{$t("app.chat.media.this", "This")} {kind === 'video' ? 'video' : 'photo'} {$t("app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_", "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.")}</Text></View> : kind === 'image' ? <Image source={{ uri: picture(uri, 220) }} resizeMethod="resize" onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : <InlineVideo uri={uri} h={h} onError={broke} />}
+        {!uri ? null : bad ? <View style={[st.center, { padding: 14 }]}><Text style={st.pendT}>{$t("app.chat.media.this", "This")} {kind === 'video' ? 'video' : 'photo'} {$t("app.chat.media.couldn_t_be_loaded_it_may_still_be_in_a_", "couldn’t be loaded. It may still be in a safety check, or removed. Tap to try again.")}</Text></View> : kind === 'image' ? <Image source={{ uri: picture(uri, 220) }} resizeMethod="resize" onError={broke} style={{ width: '100%', height: h }} resizeMode="cover" /> : (att.poster ? <Image source={{ uri: absUrl(att.poster)! }} style={{ width: '100%', height: h }} resizeMode="cover" accessibilityIgnoresInvertColors /> : <InlineVideo uri={uri} h={h} onError={broke} />)}
         {kind === 'video' && !pending && !bad ? <View style={st.center}><View style={st.play}><Icon name="play" size={22} color="#fff" /></View></View> : null}
+        {kind === 'image' && !pending && !bad ? <MovingOver uri={uri} h={h} /> : null}
         {kind === 'video' && att.durationSec ? <View style={st.badge}><Text style={st.badgeT}>{fmtDur(att.durationSec)}</Text></View> : null}
         {pending ? <View style={[st.center, { backgroundColor: 'rgba(0,0,0,.35)' }]}>{failed ? <Text style={st.pendT}>{$t("app.chat.media.not_sent", "Not sent")}</Text> : <><ActivityIndicator color="#fff" /><Text style={st.pendT}>{progress ? `Uploading ${Math.round(progress * 100)}%` : 'Waiting to send…'}</Text></>}</View> : null}
       </Pressable>

@@ -1,3 +1,4 @@
+import { AlertLogo } from './ui';
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from './api';
 
@@ -20,7 +21,7 @@ export function ForgotPassword({ back }: { back: () => void }) {
       : <><p className="muted small">If that matches an account, a 6-digit code is on its way. It works once, for 30 minutes.</p>
         <label className="field"><span className="field__label">6-digit code</span><input value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" maxLength={6} autoComplete="one-time-code" required /></label>
         <label className="field"><span className="field__label">New password</span><input type="password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" required minLength={8} /></label></>}
-    {err && <p className="form-err small" role="alert">{err}</p>}
+    {err && <p className="form-err small" role="alert"><AlertLogo />{err}</p>}
     <button className="btn btn--primary btn--block" disabled={busy}>{busy ? 'Please wait…' : step === 'ask' ? 'Send me a code' : 'Set new password'}</button>
     <button type="button" className="btn btn--link" onClick={back}>Back to sign in</button>
   </form>;

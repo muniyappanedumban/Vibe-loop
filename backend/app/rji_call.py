@@ -23,7 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
-from .config_resolver import BASE
+from .config_resolver import BASE, resolve
 from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
@@ -181,7 +181,7 @@ class CfgIn(BaseModel):
 
 @router.get("/admin/rji/call")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
-    return {**config(db), "switches": {k: BASE["features"][k] for k in ("rjiOnCall", "rjiCallTranslate", "rjiCallSummary")},
+    return {**config(db), "switches": {k: resolve(db)["features"].get(k) is True for k in ("rjiOnCall", "rjiCallTranslate", "rjiCallSummary")},
             "note": "RAJI joins only after both people say yes on that call; adults only; no sound reaches the server; the words are wiped when RAJI stops, the call ends or the summary is made."}
 
 @router.put("/admin/rji/call")

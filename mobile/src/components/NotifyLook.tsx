@@ -7,9 +7,9 @@ import { Card, Chip, ToggleRow } from './UI';
 import { useSkyline } from '../theme/skylineHooks';
 import { SKY_RADIUS, SKY_SPACE, SKY_TYPE } from '../theme/skyline';
 
-type Look = { allowed: string[]; kinds: string[]; adminPrivacy: string; tile: string; source: boolean; actions: boolean; group: boolean; badge: boolean; privacy: string; kindsOff: string[] };
+type Look = { allowed: string[]; kinds: string[]; adminPrivacy: string; tile: string; source: boolean; actions: boolean; group: boolean; badge: boolean; privacy: string };
 const PART: Record<string, string> = { source: 'Say where it is from (Hush, Glow, RAJI…)', actions: 'Reply and Mark read from the notification', group: 'Group by chat', badge: 'Count on the app icon' };
-const KIND: Record<string, string> = { messages: 'Messages', calls: 'Calls', social: 'Glow activity', money: 'Earnings & payments', location: 'Orbit Map', account: 'Account', default: 'Other' };
+// Each kind's own ON/OFF is the existing Push notifications list above (/me/push-prefs): not repeated here.
 const PRIV: Record<string, string> = { full: 'Show everything', name: 'Name only', hidden: 'Hide all' };
 const ORDER = ['full', 'name', 'hidden'];
 
@@ -30,9 +30,6 @@ export function NotifyLook() {
       {l.allowed.includes('privacy') && <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SKY_SPACE.s, marginTop: SKY_SPACE.sm }}>
         {ORDER.filter(p => ORDER.indexOf(p) >= ORDER.indexOf(l.adminPrivacy)).map(p => <Chip key={p} label={PRIV[p]} active={l.privacy === p} onPress={() => save({ privacy: p })} />)}
       </View>}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: SKY_SPACE.s, marginTop: SKY_SPACE.sm }}>
-        {l.kinds.map(k => { const off = l.kindsOff.includes(k); return <Chip key={k} label={KIND[k] ?? k} active={!off} onPress={() => save({ kindsOff: off ? l.kindsOff.filter(x => x !== k) : [...l.kindsOff, k] })} />; })}
-      </View>
     </Card>
   );
 }

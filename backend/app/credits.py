@@ -27,6 +27,11 @@ def balance(db: Session, uid: str) -> int:
     return int(db.scalar(select(func.coalesce(func.sum(M.CreditEntry.delta), 0)).where(M.CreditEntry.user_id == uid)) or 0)
 
 
+def entries(db: Session, start: int, end: int, most: int):
+    """The entries of a time, oldest first, for the finance file. Read only."""
+    C = M.CreditEntry; return db.scalars(select(C).where(C.at >= start, C.at < end).order_by(C.at, C.id).limit(most))
+
+
 def _add(db: Session, who: M.User, delta: int, reason: str, ref: str | None, by: str) -> int:
     """The one writer. Locks the person's users row, so two writes can't both pass the >= 0 check."""
     need_credits(db, who)
@@ -81,6 +86,12 @@ def grant(b: GrantIn, a: M.User = Depends(perm("ops")), db: Session = Depends(ge
     if not who: raise HTTPException(404, "User not found")
     need_credits(db, who)
     if b.amount > 0: _may_receive(who)
+    from . import makerchecker as MC
+    if (g := MC.gate(db, a, "grant", "credits.grant", b.model_dump(), abs(b.amount), f"points {who.handle} {b.amount:+d} {b.reason}")): return g
     bal = _add(db, who, b.amount, b.reason, ref, a.id)
     audit(db, a.handle, "credits.grant", f"{who.id} {b.amount:+d} {b.reason}"); db.commit()
     return {"userId": who.id, "balance": bal}
+
+
+from . import makerchecker as _MC  # noqa: E402
+_MC.register("credits.grant")(lambda db, p, ap: grant(GrantIn(**p), ap, db))

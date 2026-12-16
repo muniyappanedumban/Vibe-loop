@@ -52,3 +52,10 @@ def test_a_clip_cut_off_by_a_restart_is_tried_once_more_then_fails(client, monke
 
 def test_a_long_ticket_through_raji_is_taken(client, riya):
     r = client.post("/rji/support/ticket", headers=riya, json={"subject": "Long one", "details": "a" * 2000}); assert r.status_code == 200, r.text
+
+
+def test_ai_pictures_stay_off_until_an_engine_is_on_the_server(client, admin):
+    got = client.get("/admin/rji/studio", headers=admin).json()
+    assert got["textToImage"] is False and got["engines"]["textToImage"].startswith("none installed")
+    r = client.put("/admin/rji/studio", headers=admin, json={"textToImage": True}); assert r.status_code == 409 and r.json()["detail"].startswith("Pictures from words can’t be turned on yet")
+    assert client.get("/admin/rji/studio", headers=admin).json()["textToImage"] is False

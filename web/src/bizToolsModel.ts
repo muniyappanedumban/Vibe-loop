@@ -1,6 +1,6 @@
 // Plain parts of three business tools (bizTools.tsx): automatic top-up, events sent to the business's own system, the public page. Pure; test/bizTools.test.ts.
 export type Auto = { enabled: boolean; thresholdPaise: number; amountPaise: number; monthlyCapPaise: number; mandate: unknown; switch: boolean; usedThisMonth: number };
-export type Hook = { url: string; on: boolean; hasSecret: boolean; secretHint?: string | null; log: { id: string; event: string; at: number; try?: number; result: string }[] };
+export type Hook = { url: string; on: boolean; events?: string[]; hasSecret: boolean; secretHint?: string | null; log: { id: string; event: string; at: number; try?: number; result: string }[] };
 export type Page = { on: boolean; about: string; path: string; open: boolean };
 
 const paise = (s: string) => { const t = s.trim(); return /^\d{1,7}(\.\d{1,2})?$/.test(t) ? Math.round(Number(t) * 100) : NaN; };
@@ -12,7 +12,8 @@ export function readAuto(below: string, amount: string, cap: string, min: number
   if (!(c >= a)) return 'The most in one month must be at least one top-up.';
   return { thresholdPaise: t, amountPaise: a, monthlyCapPaise: c };
 }
-export const eventName = (e: string) => e === 'lead.created' ? 'New lead' : e === 'ping' ? 'Test' : 'Event';
+const EVENT_WORDS: Record<string, string> = { 'lead.created': 'New lead', ping: 'Test', 'message.sent': 'Message sent', 'consent.yes': 'Said yes', 'consent.stopped': 'Pressed Stop' };
+export const eventName = (e: string) => EVENT_WORDS[e] ?? 'Event';
 /** The server's result line -> words and whether it arrived. */
 export function resultText(r: string): { ok: boolean; text: string } {
   if (r.startsWith('delivered')) return { ok: true, text: 'Received' };

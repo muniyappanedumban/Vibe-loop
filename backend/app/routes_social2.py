@@ -103,7 +103,8 @@ def list_notices(before: int | None = Query(None, ge=0), kind: str | None = Quer
     if on.get("social") is not True: q = q.where(or_(M.Notice.module == "chat", M.Notice.kind.not_in(GLOW_ONLY | {"mention"})))
     rows = db.scalars(q.order_by(M.Notice.at.desc(), M.Notice.id.desc()).limit(limit + 1)).all()
     from .duress import visible_notices; rows = visible_notices(db, u.id, rows)
-    return {"items": [_notice_json(n) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None, "nextBeforeId": rows[limit - 1].id if len(rows) > limit else None}
+    from .notify_look import why_of, why_on; why = why_on(db, u)
+    return {"items": [_notice_json(n) | ({"why": why_of(n)} if why else {}) for n in rows[:limit]], "nextBefore": rows[limit - 1].at if len(rows) > limit else None, "nextBeforeId": rows[limit - 1].id if len(rows) > limit else None}
 
 @router.delete("/notices/{nid}")
 def delete_notice(nid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

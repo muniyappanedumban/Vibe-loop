@@ -30,7 +30,7 @@ export function Live({ navigation }: any) {
   return (
     <Screen>
       <Header title={$t("app.screens.LiveLane.live_lane", "Live Lane")} sub={$t("app.screens.LiveLane.broadcasts_audio_rooms_countdowns", "Broadcasts, audio rooms & countdowns")} />
-      <LinearGradient colors={['#FF4D5E', '#FF3D9A']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.liveHero}>
+      <LinearGradient colors={['#D32F45', '#D6146F']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.liveHero}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Shine motionKey="glow.live_badge_discover" loops={6}><View style={s.liveDot} /></Shine><Text style={{ color: '#fff', fontWeight: '700', letterSpacing: 1 }}>{$t("app.screens.LiveLane.go_live", "GO LIVE")}</Text></View>
         <Text style={{ color: '#fff', fontWeight: '700', fontSize: 24, marginTop: 10, letterSpacing: -0.6 }}>{$t("app.screens.LiveLane.talk_to_your_circle_in_real_time", "Talk to your Circle in real time")}</Text>
         <Text style={{ color: 'rgba(255,255,255,0.85)', fontWeight: '600', marginTop: 6 }}>{$t("app.screens.LiveLane.live_comments_hearts_q_a_and_host_modera", "Live comments, hearts, Q&A and host moderation.")}</Text>

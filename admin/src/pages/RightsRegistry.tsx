@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
+import { FilmSongs } from './FilmSongs';
 import { RightsRules, type Rules } from './RightsRules';
 
 type Asset = { id: string; type: string; refId: string | null; title: string; rightsHolder: string; source: string; license: { name: string; version: string; url: string };
@@ -24,6 +25,7 @@ export function RightsRegistry() {
   return (
     <div className="grid">
       {msg ? <p className="small">{msg}</p> : null}
+      <FilmSongs />
       <Card title="Rights records" extra={<div className="row">{['PENDING_REVIEW', 'APPROVED', 'SUSPENDED', 'REJECTED'].map(s => <button key={s} className={'btn sm ' + (status === s ? 'prism' : 'ghost')} onClick={() => setStatus(s)}>{s.replace('_', ' ').toLowerCase()} {list.data?.counts[s] ?? 0}</button>)}</div>}>
         {!list.data ? <p className="muted">{list.error ?? 'Loading…'}</p> : !list.data.assets.length ? <p className="muted">Nothing here.</p> : (
           <table><thead><tr><th>Asset</th><th>Holder</th><th>Licence</th><th>Status</th><th /></tr></thead>

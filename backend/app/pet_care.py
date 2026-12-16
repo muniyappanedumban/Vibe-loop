@@ -178,3 +178,102 @@ def admin_put(b: CfgIn, a: M.User = Depends(CONFIG), db: Session = Depends(get_d
     vet = None if not (name and src) else ov if same and new == (old.get("foods") or []) and (not b.checkedOn or ov.get("on") == on) else {"name": name, "source": src, "on": on, "at": M.now_ms()}
     if vet and new != (old.get("foods") or []) and same and not b.checkedOn: vet = None      # the list changed after the check: a new date is needed
     row.value = {"vet": vet, "foods": new}; audit(db, a.id, "pets.care", f"vet check {'on' if vet else 'off'}, {len(new)} own foods"); db.commit(); return _view(db)
+
+
+# Pets, part 2 (owner 15 Dec 2026, preview screens "RAJI's pet page" Today, "RAJI by voice" reminders, "Help now"): three more switches, all OFF.
+#   petRoutine  the owner's own care list (tablet, walk, food, vaccine, deworming, grooming): every N days or once, "done", and a Notice when due.
+#               The owner writes what and when; the app gives no dose or schedule of its own.
+#   petWeight   the owner's weight log for the pet, newest first. Numbers only, no judgement on them.
+#   petHelp     "Help now": a lost-pet notice the owner writes and shares themselves, and the vet button that opens the map.
+# Stored: KV "petplan" / "{owner}:{pet}" = {care: [...], weights: [...]}; only the owner reads or changes it; deleted with the pet's care data.
+for _k in ("petRoutine", "petWeight", "petHelp"):
+    BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop-pets", "normal", [])
+PLAN = "petplan"; CARE_KINDS = ("tablet", "walk", "food", "vaccine", "deworming", "grooming", "vet", "other"); DAY_MS = 86_400_000; MAX_CARE, MAX_W = 30, 200
+
+def parts2(db: Session, u: M.User) -> dict:
+    return {"routine": _feature(db, u, "petRoutine"), "weight": _feature(db, u, "petWeight"), "help": _feature(db, u, "petHelp")}
+
+def _need2(db: Session, u: M.User, part: str) -> None:
+    if not parts2(db, u)[part]: raise HTTPException(404, "Not available")
+
+def _plan(db: Session, u: M.User, pid: str) -> dict:
+    r = db.get(M.KV, (PLAN, f"{u.id}:{pid}")); v = (r.value if r else None) or {}; return {"care": list(v.get("care") or []), "weights": list(v.get("weights") or [])}
+
+def _today(care: list, t: int) -> list:
+    return sorted((c for c in care if c["next"] <= t + DAY_MS), key=lambda c: c["next"])
+
+@router.get("/pets/plan/{pid}")
+def plan(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    w = parts2(db, u)
+    if not any(w.values()): raise HTTPException(404, "Not available")
+    p = _own(db, u, pid); d = _plan(db, u, pid)
+    return {"id": p.id, "name": p.name, "species": p.species, "parts": w, "kinds": list(CARE_KINDS) if w["routine"] else [],
+            "care": d["care"] if w["routine"] else [], "today": _today(d["care"], M.now_ms()) if w["routine"] else [], "weights": d["weights"][::-1] if w["weight"] else []}
+
+class CareIn(BaseModel):
+    kind: Literal[CARE_KINDS]; title: str = Field(min_length=1, max_length=60); first: int = Field(gt=0, description="ms of the first time"); every: int = Field(0, ge=0, le=366, description="days; 0 = once")
+@router.post("/pets/plan/{pid}/care")
+def care_add(pid: str, b: CareIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    _need2(db, u, "routine"); _own(db, u, pid); row = kv_lock(db, PLAN, f"{u.id}:{pid}"); v = dict(row.value or {}); care = list(v.get("care") or [])
+    if len(care) >= MAX_CARE: raise HTTPException(422, "Up to 30 care items")
+    care.append({"id": __import__("uuid").uuid4().hex[:12], "kind": b.kind, "title": b.title.strip(), "next": b.first, "every": b.every, "last": None, "reminded": None})
+    row.value = {**v, "care": care}; db.commit(); return {"care": care}
+
+@router.post("/pets/plan/{pid}/care/{cid}/done")
+def care_done(pid: str, cid: str, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    """Done moves it on by its own number of days; a one-time item is removed."""
+    _need2(db, u, "routine"); _own(db, u, pid); row = kv_lock(db, PLAN, f"{u.id}:{pid}"); v = __import__("copy").deepcopy(row.value or {}); care = list(v.get("care") or []); t = M.now_ms()
+    c = next((x for x in care if x["id"] == cid), None)
+    if not c: raise HTTPException(404, "Not found")
+    if c["every"]:
+        while c["next"] <= t: c["next"] += c["every"] * DAY_MS
+        c.update(last=t, reminded=None)
+    else: care.remove(c)
+    row.value = {**v, "care": care}; db.commit(); return {"care": care}
+
+@router.delete("/pets/plan/{pid}/care/{cid}")
+def care_del(pid: str, cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Always open, also while the part is off: a person can always delete what they kept."""
+    _own(db, u, pid); row = kv_lock(db, PLAN, f"{u.id}:{pid}"); v = dict(row.value or {}); care = [x for x in v.get("care") or [] if x["id"] != cid]
+    row.value = {**v, "care": care}; db.commit(); return {"care": care}
+
+class WeightIn(BaseModel): kg: float = Field(gt=0, le=2000); at: int | None = Field(None, gt=0)
+@router.post("/pets/plan/{pid}/weights")
+def weight_add(pid: str, b: WeightIn, u: M.User = Depends(write_limit("assistant")), db: Session = Depends(get_db)):
+    _need2(db, u, "weight"); _own(db, u, pid); row = kv_lock(db, PLAN, f"{u.id}:{pid}"); v = dict(row.value or {})
+    ws = sorted([*(v.get("weights") or []), {"kg": round(b.kg, 2), "at": b.at or M.now_ms()}], key=lambda w: w["at"])[-MAX_W:]
+    row.value = {**v, "weights": ws}; db.commit(); return {"weights": ws[::-1]}
+
+@router.delete("/pets/plan/{pid}")
+def plan_clear(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """Always open: deletes the care list and the weight log of this pet."""
+    _own(db, u, pid); forget_plan(db, u.id, pid); db.commit(); return {"care": [], "weights": []}
+
+class LostIn(BaseModel): seen: str = Field(default="", max_length=120); when: str = Field(default="", max_length=60); contact: str = Field(default="", max_length=80); more: str = Field(default="", max_length=300)
+@router.post("/pets/help/{pid}/lost")
+def lost_notice(pid: str, b: LostIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The notice text only. Nothing is posted or sent: the owner shares it where they choose, and the contact is what they typed."""
+    _need2(db, u, "help"); p = _own(db, u, pid)
+    lines = [f"Lost {p.species}: {p.name}", f"Last seen: {b.seen.strip()}" if b.seen.strip() else "", f"When: {b.when.strip()}" if b.when.strip() else "", b.more.strip(), f"Please contact: {b.contact.strip()}" if b.contact.strip() else ""]
+    return {"text": "\n".join(x for x in lines if x), "photo": p.media_url}
+
+def forget_plan(db: Session, owner: str, pid: str) -> None:
+    if r := db.get(M.KV, (PLAN, f"{owner}:{pid}")): db.delete(r)
+
+def _due_care(v: dict, t: int) -> list: return [c for c in (v or {}).get("care") or [] if c.get("next") and c["next"] <= t and c.get("reminded") != c["next"]]
+def remind_due(db: Session) -> int:
+    """A Notice for each care item that is due, once per due time, only while the owner's petRoutine is on."""
+    import logging
+    from .v2common import chat_notice
+    from . import shared_items as SI
+    n = 0
+    for key in SI.with_due(db, PLAN, lambda v: _due_care(v, M.now_ms())):
+        try:
+            uid, pid = key.split(":", 1); u = db.get(M.User, uid)
+            if not SI.here(u) or not _feature(db, u, "petRoutine"): continue
+            pet = db.get(B12Pet, pid); row = kv_lock(db, PLAN, key); v = __import__("copy").deepcopy(row.value or {}); care = list(v.get("care") or [])
+            if not pet or pet.owner_id != uid: db.rollback(); continue
+            for c in _due_care(v, M.now_ms()): chat_notice(db, uid, "reminder", f"{pet.name}: {c['title']}", "Care reminder", "PetPlan", {"id": pid}); c["reminded"] = c["next"]; n += 1
+            row.value = {**v, "care": care}; db.commit()
+        except Exception: db.rollback(); logging.getLogger("vibeloop.pets").exception("a pet's care reminders failed")
+    return n

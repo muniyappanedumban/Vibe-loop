@@ -1,9 +1,10 @@
 // Simple version, touch first (owner, 13 Dec, H3). SwipeRow: pull a row sideways for its buttons. SwipeToReply: pull a message to answer it.
 // Built-in PanResponder, like SwipeReveal (one action, Ring Log); no package. Every action here is also in the hold menu and is
 // announced to screen readers as an action, so nobody has to know the gesture. Reduce Motion: no spring, the row just moves.
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
 import { reduceMotion } from '../lib/motion';
+import { Ev } from '../lib/motionEvent';
 import { buzz } from '../lib/comfort';
 import { ACTION_W, REPLY_AT, clampX, pullX, restAt, sideways } from '../lib/swipeRules';
 
@@ -15,8 +16,8 @@ let shutOpen: (() => void) | null = null;
 export type SwipeAction = { key: string; label: string; icon: React.ReactNode; color: string; ink: string; onPress: () => void };
 
 export function SwipeRow({ left = [], right = [], children }: { left?: SwipeAction[]; right?: SwipeAction[]; children: React.ReactNode }) {
-  const x = useRef(new Animated.Value(0)).current; const at = useRef(0); const n = useRef([0, 0]); n.current = [left.length, right.length];
-  const to = (v: number) => { at.current = v; if (reduceMotion()) x.setValue(v); else Animated.spring(x, { toValue: v, useNativeDriver: true, bounciness: 2, speed: 18 }).start(); };
+  const x = useRef(new Animated.Value(0)).current; const at = useRef(0); const [open, setOpen] = useState(false); const n = useRef([0, 0]); n.current = [left.length, right.length];
+  const to = (v: number) => { at.current = v; setOpen(v !== 0); if (reduceMotion()) x.setValue(v); else Animated.spring(x, { toValue: v, useNativeDriver: true, bounciness: 2, speed: 18 }).start(); };
   const shut = useRef(() => {}); shut.current = () => to(0); const mine = useRef(() => shut.current()).current;
   useEffect(() => () => { if (shutOpen === mine) shutOpen = null; }, [mine]);
   const pan = useMemo(() => PanResponder.create({
@@ -30,7 +31,7 @@ export function SwipeRow({ left = [], right = [], children }: { left?: SwipeActi
   const side = (list: SwipeAction[], s: 'left' | 'right') => list.length ? (
     <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, [s]: 0, flexDirection: 'row', opacity: x.interpolate({ inputRange: [-8, 0, 8], outputRange: s === 'left' ? [0, 0, 1] : [1, 0, 0], extrapolate: 'clamp' }) }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {list.map(a => <Pressable key={a.key} onPress={() => { to(0); a.onPress(); }} style={{ width: ACTION_W, backgroundColor: a.color, alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-        {a.icon}<Text numberOfLines={1} adjustsFontSizeToFit style={{ color: a.ink, fontSize: 12, fontWeight: '700' }}>{a.label}</Text></Pressable>)}
+        <Ev motionKey="hush.swipe_actions" kind="pop" when={open} trigger={open}>{a.icon}</Ev><Text numberOfLines={1} adjustsFontSizeToFit style={{ color: a.ink, fontSize: 12, fontWeight: '700' }}>{a.label}</Text></Pressable>)}
     </Animated.View>) : null;   // drawn only while pulled, so nothing shows through a glass row
   return (
     <View style={{ overflow: 'hidden' }}>

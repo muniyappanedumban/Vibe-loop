@@ -41,3 +41,12 @@ test('the native plugin adds ML Kit once, registers vlBlur once, and the app ask
   assert.match(readFileSync(new URL('../src/chat/callFx.ts', import.meta.url), 'utf8'), /\['vlBlur'\]/);
   assert.match(readFileSync(new URL('../app.json', import.meta.url), 'utf8'), /"\.\/plugins\/withCallBlur"/);
 });
+
+test('colour filters come only with their switch and a browser that can draw them', async () => {
+  const { fxChoices, CALL_TINTS, TINT_FRAG } = await import('../src/chat/callFxCore');
+  const env = { web: true, segmentation: false, webgl: true, capture: true };
+  assert.deepEqual(fxChoices({ blur: false, beauty: false }, env), []);
+  assert.deepEqual(fxChoices({ blur: false, beauty: false, filters: true }, env).map(c => c.key), ['none', 'bright', 'warm', 'mono']);
+  assert.deepEqual(fxChoices({ blur: false, beauty: false, filters: true }, { ...env, webgl: false }), []);
+  for (const c of CALL_TINTS) assert.match(TINT_FRAG[c.key], /gl_FragColor/);
+});

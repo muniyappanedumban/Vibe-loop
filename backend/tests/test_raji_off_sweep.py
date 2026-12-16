@@ -11,7 +11,7 @@ OPEN = {("GET", "/rji/status"), ("GET", "/raji/status"), ("DELETE", "/rji/conver
 
 # Routes whose empty body is refused (422) before the switch is asked: each gets a valid body, so the switch is what answers.
 BODY = {("POST", "/raji/day/plan"): {"text": "plan tomorrow"}, ("POST", "/raji/ask"): {"text": "hello there"}, ("PUT", "/raji/me"): {"on": True}, ("PUT", "/raji/business/me"): {"tools": {}}, ("PUT", "/raji/business/faq"): {"items": []},
-        ("POST", "/raji/business/describe"): {"name": "Cotton saree"}, ("POST", "/raji/business/draft"): {"question": "What is the price?"}}
+        ("POST", "/raji/business/describe"): {"name": "Cotton saree"}, ("POST", "/raji/business/draft"): {"question": "What is the price?"}, ("POST", "/raji/business/template"): {"about": "Your order is ready"}, ("POST", "/raji/marketing/words"): {"about": "fresh dosa"}, ("POST", "/raji/map/points"): {"stops": [{"name": "Home"}]}, ("POST", "/rji/ads/draft"): {"idea": "Run an ad for my saree shop for 500 rupees a day", "dailyPaise": 50000, "days": 3, "budget": 50000}}
 
 
 def _routes(client):
@@ -43,3 +43,41 @@ def test_status_says_only_off(client, riya):
 def test_the_five_with_a_body_say_not_available(client, riya):
     for (m, p), body in BODY.items():
         assert client.request(m, p, headers=riya, json=body).status_code == 404, (m, p)
+
+
+# With only the master switch on, these answer: the person's own settings, plan list and records (reading, export, deleting, stopping). Nothing here asks RAJI
+# to do anything. Every route of a separate part must still say "not available" until the admin turns that part on.
+BASE_ROUTES = {("GET", "/rji/settings"), ("PUT", "/rji/settings"), ("GET", "/rji/plans"), ("GET", "/rji/activity"), ("GET", "/rji/export"), ("GET", "/rji/conversations"), ("GET", "/rji/memory"), ("GET", "/rji/reminders"),
+               ("GET", "/rji/inbox"), ("GET", "/rji/autochat"), ("GET", "/rji/ask/status"), ("POST", "/rji/pause"), ("POST", "/rji/stop"), ("POST", "/rji/subscribe"), ("POST", "/rji/trial"), ("POST", "/rji/cancel"), ("DELETE", "/rji/rules/{rid}"), ("DELETE", "/rji/tasks/{tid}"), ("DELETE", "/rji/shield/{sid}")}
+# Values a made-up body cannot guess (a pattern or a choice checked in code).
+FIELDS = {"url": "/media/abc.m4a", "photoUrl": "/media/abc.jpg", "imageUrl": "/media/abc.jpg", "consentText": "This is my own voice and I allow RAJI to clone it for my clips.", "when": "tomorrow at 6 pm"}
+
+
+def _value(client, sc, name=""):
+    """The smallest value the route's own schema accepts."""
+    defs = client.app.openapi()["components"]["schemas"]
+    if "$ref" in sc: sc = defs[sc["$ref"].split("/")[-1]]
+    if "anyOf" in sc: sc = next((x for x in sc["anyOf"] if x.get("type") != "null"), sc["anyOf"][0]); return _value(client, sc, name)
+    if "enum" in sc: return sc["enum"][0]
+    if "const" in sc: return sc["const"]
+    if name in FIELDS: return FIELDS[name]
+    t = sc.get("type")
+    if t == "object": return {k: _value(client, v, k) for k, v in sc.get("properties", {}).items() if k in sc.get("required", [])}
+    if t == "array": return [_value(client, sc.get("items", {}), name)] * max(1, sc.get("minItems", 1))
+    if t in ("integer", "number"): return sc.get("minimum", 1)
+    return True if t == "boolean" else "test words here"[:sc.get("maxLength", 99)].ljust(sc.get("minLength", 0), "x")
+
+
+def test_master_on_opens_no_separate_part(client, riya, monkeypatch):
+    from app import config
+    from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    for k in [k for k in BASE["features"] if k.startswith(("rji", "raji"))]: monkeypatch.setitem(BASE["features"], k, k == "rji")
+    api = client.app.openapi()["paths"]; served = []
+    for m, p in _routes(client):
+        if (m, p) in OPEN | BASE_ROUTES: continue
+        op = api[p][m.lower()]; rb = (op.get("requestBody") or {}).get("content", {}).get("application/json", {}).get("schema")
+        q = {x["name"]: _value(client, x["schema"], x["name"]) for x in op.get("parameters", []) if x["in"] == "query" and x.get("required")}
+        r = client.request(m, re.sub(r"\{[^}]+\}", "x", p), headers=riya, params=q, json=BODY.get((m, p)) or (_value(client, rb) if rb else None))
+        if r.status_code not in (403, 404): served.append(f"{m} {p} -> {r.status_code} {r.text[:120]}")
+    assert not served, "\n".join(served)

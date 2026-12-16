@@ -121,7 +121,7 @@ def _call_voice(db: Session, u: M.User, s: dict) -> dict:
     from .realtime import feature
     admin_on = feature(db, u, "rjiCallVoice") is True; bridge = bool(os.environ.get("RJI_CALL_BRIDGE_URL", "").strip())
     return {"adminOn": admin_on, "yours": bool(s.get("callVoice")), "bridge": bridge, "ready": admin_on and bridge and bool(s.get("callVoice")),
-            "note": "RAJI speaks in a call only when you turn this on, and it first tells the other person that an AI assistant is speaking. Calls are never recorded by RAJI."
+            "note": "RAJI speaks in a call only when you turn this on, and it first tells the other person that an automated assistant is speaking. Calls are never recorded by RAJI."
                     + ("" if bridge else " Waiting: the call voice server is not set up yet.")}
 
 @router.get("/rji/phone/capabilities")

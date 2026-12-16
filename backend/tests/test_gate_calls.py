@@ -113,6 +113,10 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     for k in ("adsManager", "adCoupons"): monkeypatch.setitem(BASE["features"], k, True)
     cache.clear()      # L1485 (it depends on adsManager) ad credit codes: the whole budget always waits for a second person
     assert client.post("/admin/money/ad-coupons", headers=admin, json={"code": "GATEAD1", "amount": 10000, "max": 2, "startAt": now_ms(), "endAt": now_ms() + 86_400_000, "reason": "gate calls"}).status_code == 202
+    from tests.test_r78_rewards import turn_on, winner      # every money move (16 Dec): points and rewards ask too
+    turn_on(client, admin, ["gameRewards", "rewardBadge"]); monkeypatch.setitem(BASE["features"], "credits", True)
+    cache.clear(); client.post("/admin/credits/grant", headers=admin, json={"userId": "usr_riya", "amount": -1, "reason": "gate calls", "requestId": "gatecalls1"})
+    client.put("/admin/r78/rewards/gate-badge", json={"id": "gate-badge", "type": "badge", "name": "Gate"}, headers=admin); client.post("/admin/r78/grants", json={"winnerKey": winner(client, admin), "rewardId": "gate-badge"}, headers=admin)
     monkeypatch.setitem(BASE["features"], "storeRevoke", True); cache.clear()
     with SessionLocal() as db:
         from app import models as M
@@ -150,6 +154,11 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     assert client.post("/admin/ent/prices", headers=admin, json={"companyId": aid, "charge": "view", "model": {"type": "per_unit", "unit": 9000}, "on": True, "reason": "gate calls"}).status_code == 202
     from tests.test_maker import RULE      # the price of one more design: always a second person
     assert client.put("/admin/maker", headers=admin, json={"design": {**RULE, "paid": True, "slab": {"type": "per_unit", "unit": 500}}, "story": RULE}).status_code == 202
+    import app.debit_notes as DN      # a debit note: always a second person
+    with monkeypatch.context() as mp:
+        mp.setitem(BASE["features"], "debitNotes", True); cache.clear(); mp.setattr(DN, "_sale", lambda db, ref: _NS(ref=ref)); mp.setattr(DN.gst, "on", lambda *a: True)
+        assert client.post("/admin/finance/debit-notes", headers=admin, json={"ref": "gate-calls", "amount": 100, "reason": "gate calls", "idemKey": "gatecalls1"}).status_code == 202
+    cache.clear()
     assert TARGETS - set(asked) == set()
 
 

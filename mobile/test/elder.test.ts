@@ -1,0 +1,8 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { elderHome, partOfDay, toRead } from '../src/lib/elderRules.ts';
+test('the big home: only with the switch, my own choice, and until I open the full app', () => { assert.equal(elderHome(true, { on: true }, false), true); for (const [f, d, x] of [[false, { on: true }, false], [true, null, false], [true, { on: false }, false], [true, { on: true }, true]] as const) assert.equal(elderHome(f, d, x), false); });
+test('the greeting follows the clock', () => assert.deepEqual([5, 11, 12, 16, 17, 23, 2].map(partOfDay), ['morning', 'morning', 'afternoon', 'afternoon', 'evening', 'evening', 'evening']));
+test('only a new text from somebody else is read out, with the opened words', () => { const m = (id: string, from: string, x: object = {}) => ({ id, from, kind: 'text', text: `t${id}`, ...x });
+  assert.equal(toRead([], null), null); assert.equal(toRead([m('1', 'u1')], '1'), null); assert.equal(toRead([m('1', 'u1'), m('2', 'me')], '1'), null); assert.equal(toRead([m('2', 'u1', { deleted: true })], '1'), null); assert.equal(toRead([m('2', 'u1', { kind: 'voice' })], '1'), null);
+  assert.deepEqual(toRead([m('2', 'u1')], '1'), { id: '2', words: 't2' }); assert.equal(toRead([m('2', 'u1', { text: '', plain: 'hello' })], '1')!.words, 'hello'); });
+test('both sides show it, and the full app stays one tap away', () => { const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8'); assert.match(app, /withElder\(SocialTabsOpen\)/); assert.match(app, /withElder\(\(\) => <HushLock><ChatTabsOpen/); assert.match(readFileSync(new URL('../src/chat/ElderMode.tsx', import.meta.url), 'utf8'), /Open the full app/); });

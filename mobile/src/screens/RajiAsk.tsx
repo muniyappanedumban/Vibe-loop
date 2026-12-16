@@ -2,11 +2,12 @@
 // Everything shown comes from POST /raji/ask: the app adds no answer of its own.
 import { t as $t } from '../lib/config';
 import { askPlace } from '../lib/placePerm';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
 import { useAssistant } from '../lib/useAssistant';
 import { View, Text, Linking, Platform, Pressable } from 'react-native';
 import { useHoldToTalk } from '../lib/holdToTalk';
+import { inkOn } from '../lib/contrast';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
@@ -36,6 +37,9 @@ export function RajiAsk({ navigation, route }: any) {
     } catch (e: any) { setTurns(t => t.map((x, i) => (i === t.length - 1 ? { ...x, err: e?.message ?? 'That did not work. Try again.' } : x))); }
     finally { setBusy(false); }
   };
+  // "Why?" on the notification list: the question is asked once, as soon as RAJI is ready
+  const asked = useRef(false); const whyRow = typeof route?.params?.why === 'string' ? route.params.why.slice(0, 60) : '';
+  useEffect(() => { if (!whyRow || !st || st.mine === false || asked.current) return; asked.current = true; send($t(K + 'why_notif', 'Why did I get that notification?'), undefined, whyRow); }, [st, whyRow]);
   // "Near me" questions: RAJI asks for the place once; the person taps, the phone's own box asks, and the point goes with that one question only.
   const withPlace = async (q: string) => {
     try { const Location = require('expo-location'); const perm = await askPlace(Location);
@@ -53,7 +57,7 @@ export function RajiAsk({ navigation, route }: any) {
         {st.mine === false ? null : <>
           <View style={{ gap: S.sm, marginBottom: S.md }}>
             {turns.map((t, i) => <View key={i} style={{ gap: S.xs }}>
-              <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: C.violet, borderRadius: 18, paddingHorizontal: S.md, paddingVertical: S.sm }}><Text style={[T.body, { color: '#fff' }]}>{t.q}</Text></View>
+              <View style={{ alignSelf: 'flex-end', maxWidth: '86%', backgroundColor: C.violet, borderRadius: 18, paddingHorizontal: S.md, paddingVertical: S.sm }}><Text style={[T.body, { color: inkOn(C.violet) }]}>{t.q}</Text></View>
               {t.a ? <Card style={{ alignSelf: 'flex-start', maxWidth: '92%' }}>
                 <Text style={T.body} selectable>{t.a.say}</Text>
                 {t.a.kind === 'products' ? (t.a.cards ?? []).map(c => <View key={c.id} style={{ marginTop: S.sm, paddingTop: S.sm, borderTopWidth: 1, borderTopColor: C.line }}>
@@ -86,6 +90,7 @@ export function RajiAsk({ navigation, route }: any) {
                   {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_travel', 'Open my travel list')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}</> : null}
                 {t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}
                 {t.a.kind === 'make' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="image" title={$t(K + 'open_maker', 'Open the maker')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}
+                {t.a.kind === 'contacts' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="users" title={$t(K + 'open_contacts', 'Open Find people')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}
                 {t.a.kind === 'unknown' && t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'help', 'Open Help')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}
                 <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{noteUnder(t.a)}</Text>
               </Card> : t.err ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{t.err}</Text>

@@ -1,3 +1,4 @@
+import { AlertLogo } from './ui';
 import { useState } from 'react';
 import { api, ApiError } from './api';
 
@@ -18,6 +19,6 @@ export function LeadChatBtn({ lid }: { lid: string }) {
   return <div className="row">
     {state === 'done' ? <span className="small" role="status">Chat started. Open Hush in the LoopVib app to continue.</span>
       : <button className="btn btn--link" disabled={state === 'busy'} aria-busy={state === 'busy'} onClick={open}>Chat with this lead</button>}
-    {err && <p className="form-err small" role="alert">{err}</p>}
+    {err && <p className="form-err small" role="alert"><AlertLogo />{err}</p>}
   </div>;
 }

@@ -27,7 +27,7 @@ from .ratelimit import client_ip, enforce_daily
 from .security import current_user
 
 router = APIRouter(tags=["people"])
-NS, HNS, UNS, MOST = "contact_find", "contact_hmac", "contact_hmac_uid", 500
+NS, HNS, UNS, MOST = "contact_find", "contact_hmac", "contact_hmac_uid", 5000      # MOST: the hard end; the admin's own limit is limits.contactNumbersLook
 
 def _on(db: Session, u: M.User):
     from .realtime import feature
@@ -97,7 +97,9 @@ def found(db: Session, u: M.User, phones: list[str], req: Request, count_as: str
     _on(db, u)
     keys = _keys()
     _may_look(db, u)
-    enforce_daily(count_as, u.id); enforce_daily("contact_match_ip", client_ip(req))
+    from .user_app import limit
+    if len(phones) > (most := limit(db, "limits.contactNumbersLook", 500, 10, MOST, u)): raise HTTPException(400, f"One search takes up to {most} numbers")
+    enforce_daily(count_as, u.id, cap=limit(db, "limits.contactLooksDay", 5, 1, 50, u) if count_as == "contact_match" else None); enforce_daily("contact_match_ip", client_ip(req))
     nums = {n for p in phones if len(p) <= 30 and (n := normalize_phone(p))} - {normalize_phone(u.phone or "")}
     if not nums: return {"items": []}
     hit = set(db.scalars(select(M.KV.value).where(M.KV.ns == HNS, M.KV.key.in_(_macs(nums, keys)))).all())

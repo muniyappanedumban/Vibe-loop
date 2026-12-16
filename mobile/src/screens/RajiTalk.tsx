@@ -1,0 +1,87 @@
+// Talk with RAJI, like a call (RAJI command section 11; release 23; features.rajiTalk OFF, needs rji + rjiChat + rjiVoice and the person's own voice and
+// microphone switches). Speech becomes words on this phone only; RAJI's answer is read out by the phone's own voice. No sound leaves the phone.
+// Not saved unless the person keeps voice transcripts (RAJI settings, Voice). Leaving the app ends it: RAJI never listens here in the background.
+import React, { useEffect, useRef, useState } from 'react';
+import { AppState, Platform, View } from 'react-native';
+import * as Speech from 'expo-speech';
+import { t as $t, useConfig } from '../lib/config';
+import { call } from '../lib/api';
+import { permitted } from '../lib/pushTry';
+import { useHearMe } from '../components/RajiCallLayer';
+import { clock, micOpen, saysBye, talkState } from '../lib/rajiTalk';
+import { tempTurns, type ChatLine } from '../lib/rajiChat';
+import { Btn, Field, Header, Screen, ToggleRow } from '../components/UI';
+import { dateTime } from '../lib/locale';
+import { inkOn } from '../lib/contrast';
+import { Card, Text } from './rjiKit';
+import { useSkyline } from '../theme/skylineHooks';
+import { C, S, T } from '../theme/tokens';
+
+type Ask = { do: 'remind' | 'remember'; text: string; when?: string | null; dueAt?: number | null; trigger?: 'at' | 'daily' };
+type Mine = { switches: Record<string, boolean>; lang: string; saveVoiceTranscripts?: boolean; speechRate?: number };
+export const talkOn = (f: any) => ['rji', 'rjiChat', 'rjiVoice', 'rajiTalk'].every(k => f?.[k] === true);
+const canHear = () => { if (Platform.OS === 'web') return false; try { return require('expo-speech-recognition').ExpoSpeechRecognitionModule?.supportsOnDeviceRecognition?.() === true; } catch { return false; } };
+
+export function RajiTalk({ navigation }: any) {
+  const on = useConfig(x => talkOn(x.cfg.features)); const sky = useSkyline('glow'); const accent = sky?.c.accent ?? C.violet, ink = sky?.c.ink ?? C.ink, soft = sky?.c.inkSoft ?? C.inkSoft;
+  const [mine, setMine] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null); const [can] = useState(canHear);
+  const [live, setLive] = useState(false); const [muted, setMuted] = useState(false); const [busy, setBusy] = useState(false); const [speaking, setSpeaking] = useState(false); const [offline, setOffline] = useState(false);
+  const [check, setCheck] = useState<Ask | null>(null); const [when, setWhen] = useState(''); const [left, setLeft] = useState<number | null>(null);
+  const [sec, setSec] = useState(0); const [lines, setLines] = useState<ChatLine[]>([]); const cid = useRef<string | null>(null); const last = useRef(''); const turn = useRef(0);
+  useEffect(() => { if (on) call<Mine>('GET', '/rji/settings').then(setMine).catch(e => setErr(e?.message ?? $t('app.screens.RajiTalk.load', 'Could not load'))); }, [on]);
+  useEffect(() => { if (!live) return; const i = setInterval(() => setSec(s => s + 1), 1000); return () => clearInterval(i); }, [live]);
+  const quiet = () => { turn.current++; Speech.stop(); setSpeaking(false); setBusy(false); };
+  const end = () => { quiet(); setLive(false); setOffline(false); };
+  useEffect(() => { const a = AppState.addEventListener('change', s => { if (s === 'background') end(); }); return () => { a.remove(); turn.current++; Speech.stop(); }; }, []);      // a real call or another app takes over: the talk ends
+  const lang = mine?.lang ?? 'en-IN'; const keep = mine?.saveVoiceTranscripts === true;
+  const ask = async (text: string, before = lines) => {
+    if (saysBye(text)) { end(); return; }
+    const me = ++turn.current; last.current = text; setBusy(true); setOffline(false); setErr(null); setLines([...before, { from: 'user', text }]);
+    try {
+      const r = await call<{ conversationId: string | null; talkSecondsLeft?: number | null; reply: { text: string; confirm?: Ask } }>('POST', '/rji/chat', { text, talk: true, ...(keep ? { conversationId: cid.current } : { temporary: true, turns: tempTurns(before) }) }, 60000);
+      if (me !== turn.current) return; if (keep) cid.current = r.conversationId; setLeft(r.talkSecondsLeft ?? null); if (r.reply.confirm) { setCheck(r.reply.confirm); setWhen(r.reply.confirm.when ?? ''); }
+      setLines([...before, { from: 'user', text }, { from: 'rji', text: r.reply.text }]); setBusy(false);
+      if (mine?.switches.voiceReplies === false) return;
+      setSpeaking(true); const done = () => { if (me === turn.current) setSpeaking(false); };
+      Speech.speak(r.reply.text, { language: lang, rate: mine?.speechRate ?? 1, onDone: done, onStopped: done, onError: done });
+    } catch (e: any) { if (me !== turn.current) return; setBusy(false); setLines(before); if (e?.status) setErr(e.message); else setOffline(true); } };
+  // Nothing is saved until this tap: the same routes as everywhere else (memory, tasks, reminders).
+  const yes = () => { const k = check; if (!k) return; const w = when.trim();
+    (k.do === 'remember' ? call('POST', '/rji/memory', { text: k.text }) : k.trigger === 'daily' && w ? call('POST', '/rji/tasks', { action: 'remind', text: k.text, when: w, trigger: 'daily' }) : call('POST', '/rji/reminders', { text: k.text, when: w || null }))
+      .then(() => { setCheck(null); setErr(null); setLines(l => [...l, { from: 'rji', text: $t('app.screens.RajiTalk.saved', 'Saved.') }]); }).catch(e => setErr(e?.message ?? $t('app.screens.RajiTalk.notsaved', 'Not saved. Please try again.'))); };
+  const state = talkState({ live, muted: muted || !!check, busy, speaking, offline });
+  useHearMe(live && micOpen(state), lang, t => { ask(t); });
+  const start = async () => { setErr(null); const S2 = require('expo-speech-recognition').ExpoSpeechRecognitionModule;
+    if (!(await permitted(S2).catch(() => false))) { setErr($t('app.screens.RajiTalk.mic', 'RAJI needs the microphone for this. Allow it in your phone’s settings.')); return; }
+    cid.current = null; setLines([]); setSec(0); setMuted(false); setLive(true); };
+  const title = $t('app.screens.RajiTalk.title', 'Talk to RAJI');
+  if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
+  const blocked = mine && (mine.switches.voice === false || mine.switches.microphone !== true);
+  const says = { ended: $t('app.screens.RajiTalk.ended', 'Ready when you are'), muted: $t('app.screens.RajiTalk.muted', 'Your microphone is off'), thinking: $t('app.screens.RajiTalk.thinking', 'RAJI is thinking…'), speaking: $t('app.screens.RajiTalk.speaking', 'RAJI is speaking'),
+    listening: $t('app.screens.RajiTalk.listening', 'Listening. Speak now.'), offline: $t('app.screens.RajiTalk.offline', 'No connection. Your talk is still here.') }[state];
+  return <Screen>
+    <Header title={title} sub={$t('app.screens.RajiTalk.sub', 'RAJI is an automated assistant. No sound is sent or kept.')} />
+    <Card><View accessibilityLiveRegion="polite" style={{ alignItems: 'center', paddingVertical: S.lg }}>
+      <View style={{ width: 96, height: 96, borderRadius: 48, backgroundColor: accent, borderWidth: state === 'listening' || state === 'speaking' ? 6 : 0, borderColor: C.line, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: inkOn(accent), fontSize: 22, fontWeight: '800' }}>{live ? clock(sec) : 'RAJI'}</Text></View>
+      <Text style={[T.body, { color: ink, marginTop: S.md, textAlign: 'center' }]}>{says}</Text></View>
+      {!can ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.cannot', 'This device cannot turn speech into words by itself. You can still type to RAJI.')}</Text>
+        : blocked ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.blocked', 'Turn on Voice assistant and Microphone access in RAJI settings first.')}</Text> : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
+        {!live ? (can && mine && !blocked ? <Btn title={$t('app.screens.RajiTalk.start', 'Start talking')} onPress={start} style={{ flex: 1 }} /> : <Btn kind="ghost" title={!can ? $t('app.screens.RajiTalk.type', 'Type instead') : $t('app.screens.RjiAi.open_settings', 'RAJI settings')} onPress={() => navigation.navigate(!can ? 'RajiAsk' : 'RjiSettings')} style={{ flex: 1 }} />) : <>
+          {state === 'speaking' || state === 'thinking' ? <Btn kind="ghost" title={$t('app.screens.RajiTalk.interrupt', 'Let me speak')} onPress={quiet} /> : null}
+          {state === 'offline' ? <Btn title={$t('app.screens.RajiTalk.retry', 'Try again')} onPress={() => ask(last.current)} /> : null}
+          <Btn kind="ghost" title={muted ? $t('app.screens.RajiTalk.unmute', 'Microphone on') : $t('app.screens.RajiTalk.mute', 'Microphone off')} onPress={() => setMuted(!muted)} />
+          <Btn kind="danger" title={$t('app.screens.RajiTalk.end', 'End')} onPress={end} /></>}</View>
+      {err ? <Text style={[T.small, { color: C.pink, marginTop: 8 }]}>{err}</Text> : null}</Card>
+    {check ? <Card><Text style={[T.body, { color: ink, fontWeight: '800' }]}>{$t('app.screens.RajiTalk.check', 'Please check')}</Text>
+      <Field label={check.do === 'remind' ? $t('app.screens.RajiTalk.reminder', 'Reminder') : $t('app.screens.RajiTalk.remember', 'Remember')} value={check.text} onChangeText={t => setCheck({ ...check, text: t })} maxLength={300} />
+      {check.do === 'remind' ? <><Field label={$t('app.screens.RajiTalk.when', 'When, for example: at 9 pm')} value={when} onChangeText={setWhen} maxLength={60} />
+        <ToggleRow label={$t('app.screens.RajiTalk.daily', 'Every day')} value={check.trigger === 'daily'} onChange={v => setCheck({ ...check, trigger: v ? 'daily' : 'at' })} />
+        {check.dueAt && when === (check.when ?? '') ? <Text style={[T.small, { color: soft }]}>{dateTime(check.dueAt)}</Text> : null}</> : null}
+      <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.nothing', 'Nothing is saved until you say yes.')}</Text>
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn title={$t('app.screens.RajiTalk.yes', 'Yes, save it')} disabled={!check.text.trim()} onPress={yes} style={{ flex: 1 }} /><Btn kind="ghost" title={$t('app.screens.RajiTalk.no', 'No')} onPress={() => setCheck(null)} /></View></Card> : null}
+    {lines.length ? <Card>{lines.slice(-8).map((l, i) => <Text key={i} style={[T.body, { color: l.from === 'user' ? soft : ink, marginBottom: 6 }]}>{l.from === 'user' ? $t('app.screens.RajiTalk.you', 'You') : 'RAJI'}: {l.text}</Text>)}</Card> : null}
+    {left !== null && left < 120 && live ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.left', 'About {n} seconds of talking left today.').replace('{n}', String(left))}</Text> : null}
+    <Text style={[T.small, { color: soft }]}>{keep ? $t('app.screens.RajiTalk.kept', 'The words of this talk are kept in your RAJI history. You can turn that off in RAJI settings, Voice.') : $t('app.screens.RajiTalk.notkept', 'The words of this talk are not saved.')}</Text>
+  </Screen>;
+}

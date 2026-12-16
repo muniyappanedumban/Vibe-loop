@@ -50,7 +50,8 @@ def apply_v4_profile(db: Session, u: M.User, d: dict):
     if "links" in d:
         links = [x.strip() for x in (d.pop("links") or []) if x and x.strip()]
         if any(not URL_RE.match(x) for x in links): raise HTTPException(400, "Links must start with http:// or https://")
-        u.links = links[:3]
+        from .user_app import limit
+        u.links = links[:limit(db, "limits.profileLinks", 3, 0, 3, u)]
     if "profile_video" in d: d["profile_video"] = own_video(db, u, d["profile_video"])  # stays in u.profile JSON
     if "last_seen_visible" in d:
         v = d.pop("last_seen_visible")

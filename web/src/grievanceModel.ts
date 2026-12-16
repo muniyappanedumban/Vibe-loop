@@ -9,13 +9,16 @@ export type GrievanceView = { title: string; body: string; contacts: { kind: 'em
 export type CompanyAnswer = { supportEmail?: string; grievanceOfficer?: { name?: string; email?: string; postalAddress?: string; phone?: string } };
 const okEmail = (v: unknown): v is string => typeof v === 'string' && /^[^@\s<>]+@[^@\s<>]+\.[A-Za-z]{2,}$/.test(v.trim());
 
+/** The address an admin set, or the built-in one. */
+export const supportOf = (co?: CompanyAnswer | null): string => (okEmail(co?.supportEmail) ? co!.supportEmail!.trim() : SUPPORT_EMAIL);
+
 export function grievanceView(d: GrievanceAnswer | null | undefined, co?: CompanyAnswer | null): GrievanceView {
   const times = d && Number.isFinite(d.ackHours) && Number.isFinite(d.resolveDays) ? `We acknowledge within ${d.ackHours} hours and resolve within ${d.resolveDays} days.` : '';
   const contacts = (d?.contacts ?? []).filter(c => typeof c?.value === 'string' && c.value.trim()).map(c => {
     const v = c.value!.trim(), kind = c.type === 'email' ? 'email' : c.type === 'phone' ? 'phone' : /^https:\/\//.test(v) ? 'link' : 'text';
     return { kind, label: (c.label || '').trim() || v, value: v, href: kind === 'email' ? `mailto:${v}` : kind === 'phone' ? `tel:${v.replace(/[^\d+]/g, '')}` : kind === 'link' ? v : undefined } as GrievanceView['contacts'][number];
   });
-  const go = co?.grievanceOfficer, sup = okEmail(co?.supportEmail) ? co!.supportEmail!.trim() : SUPPORT_EMAIL;
+  const go = co?.grievanceOfficer, sup = supportOf(co);
   if ((!d || d.configured !== true || !contacts.length) && go?.name?.trim() && okEmail(go.email)) {
     const c: GrievanceView['contacts'] = [{ kind: 'email', label: go.email.trim(), value: go.email.trim(), href: `mailto:${go.email.trim()}` }];
     if (go.phone?.trim()) c.push({ kind: 'phone', label: go.phone.trim(), value: go.phone.trim(), href: `tel:${go.phone.replace(/[^\d+]/g, '')}` });

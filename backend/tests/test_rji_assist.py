@@ -48,3 +48,21 @@ def test_with_a_model_items_come_back_and_secrets_are_masked(client, riya, on, m
 def test_the_persons_own_switch_wins(client, riya, on, model):
     client.put("/rji/settings", headers=riya, json={"switches": {"chat": False}})
     assert _go(client, riya, kind="summary", text="hello there").status_code == 403
+
+
+def test_a_whole_draft_uses_only_the_persons_points(client, riya, monkeypatch):
+    from app import config, rji_models
+    from app.config_resolver import BASE
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    for k in ("rji", "rjiChat", "rjiAssist"): monkeypatch.setitem(BASE["features"], k, True)
+    ask = lambda **b: client.post("/rji/assist", headers=riya, json={"kind": "draft", "text": "I sell 20 sarees a day\nDelivery in Madurai", **b})
+    assert ask().status_code == 422
+    monkeypatch.setattr(rji_models, "generate", lambda *a, **k: None)
+    for doc in ("email", "letter", "coverLetter", "proposal", "script", "caption", "week"):
+        r = ask(doc=doc).json(); assert "20 sarees" in r["text"] and "Madurai" in r["text"] and r["model"] is None, doc
+    w = client.post("/rji/assist", headers=riya, json={"kind": "draft", "doc": "week", "text": "Post the new sarees\nFriday: pay the tailor"}).json()["text"]
+    assert w.index("Post the new sarees") < w.index("Tuesday") and w.index("Friday\n- pay") < w.index("Saturday") and w.count("[free]") == 5
+    monkeypatch.setattr(rji_models, "generate", lambda *a, **k: {"text": "Only 499 rupees! 20 sarees.", "model": "m", "source": "server"})
+    assert "499" not in ask(doc="email").json()["text"]      # a price nobody gave: the plain layout is used
+    monkeypatch.setattr(rji_models, "generate", lambda *a, **k: {"text": "We sell 20 sarees a day in Madurai. Write to [your name].", "model": "m", "source": "server"})
+    assert ask(doc="email").json()["text"].startswith("We sell 20 sarees")

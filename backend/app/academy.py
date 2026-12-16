@@ -7,9 +7,12 @@ Routes:
   GET  /admin/academy/lessons/{lid}          any staff: one lesson, questions WITHOUT answers (editors get answers)
   POST /admin/academy/lessons/{lid}/check    any staff: {answers: [int]} → {score, of, passed}; all right = passed; never which were wrong; 5 tries an hour
   PUT  /admin/academy/lessons/{lid}          content.write: create / edit (any change to body or questions = new version: earlier passes need redoing)
+  POST /admin/academy/starter                content.write: adds the RAJI lessons that are not there yet, as drafts; never overwrites a lesson
   GET  /admin/academy/progress               roles.read: per staff member, mandatory lessons done / not done (no answers, no scores of others' attempts)
 Rules-based, no AI. Plain text body (shown as text, never as HTML)."""
+import json
 import re
+from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -102,6 +105,17 @@ def check(lid: str, b: CheckIn, u: M.User = Depends(perm()), db: Session = Depen
         audit(db, u.handle, "academy.pass", f"{lid} v{v.get('version', 1)}")
     db.commit()
     return {"score": right, "of": len(qs), "passed": passed}      # never which ones were wrong
+
+
+@router.post("/admin/academy/starter")
+def starter(u: M.User = Depends(perm("content.write")), db: Session = Depends(get_db)):
+    """Command 37: the RAJI lessons, in the lessons staff already have. Drafts: an editor reads, sets the roles and publishes."""
+    made = []
+    for lid, v in json.loads((Path(__file__).parent / "data" / "academy_raji.json").read_text("utf-8")).items():
+        if db.get(M.KV, (NS, lid)): continue
+        db.add(M.KV(ns=NS, key=lid, value={**LessonIn(**v).model_dump(), "version": 1, "by": u.handle, "at": M.now_ms()})); made.append(lid)
+    if made: audit(db, u.handle, "academy.starter", ", ".join(made))
+    db.commit(); return {"added": made}
 
 
 @router.put("/admin/academy/lessons/{lid}")

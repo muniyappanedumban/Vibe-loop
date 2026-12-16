@@ -43,10 +43,14 @@ def price(db: Session, u: M.User, code: str, plan_id: str, amount: int, hold: bo
     now = M.now_ms(); v = r.value if r else None
     if not v or v["endedAt"] or not v["startAt"] <= now < v["endAt"] or (v["plans"] and plan_id not in v["plans"]): raise HTTPException(409, NO)
     if db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind.in_(("subscription", "rji")), M.Order.note == note(code), M.Order.status.not_in(OVER)).limit(1)): raise HTTPException(409, "You've already used this code")
+    if v.get("people") and u.handle.lower() not in v["people"]: raise HTTPException(409, NO)      # the same words as for a code that doesn't exist
+    if amount < v.get("minPrice", 0): raise HTTPException(409, f"This code is for plans from ₹{v['minPrice'] / 100:g}")
+    if v.get("firstOnly") and db.scalar(select(M.Order.id).where(M.Order.user_id == u.id, M.Order.kind.in_(("subscription", "rji")), M.Order.paid_at.is_not(None)).limit(1)): raise HTTPException(409, "This code is only for a first plan")
     n = spent(db, v)
     if v["max"] and n["paid"] + len(n["open"]) >= v["max"]: raise HTTPException(409, "This code has been used up")
     if hold: r.value = n
     off = amount * v["percent"] // 100 if v["percent"] else v["amount"]
+    if v.get("maxOff"): off = min(off, v["maxOff"])
     return max(100, amount - off), r
 
 
@@ -78,6 +82,11 @@ class CouponIn(BaseModel):
     code: str = Field(min_length=4, max_length=20); percent: int = Field(default=0, ge=0, le=90); amount: int = Field(default=0, ge=0, le=10_000_000)      # one of them; paise
     plans: list[str] = Field(default_factory=list, max_length=50); max: int = Field(default=0, ge=0, le=1_000_000)      # 0 = no limit
     startAt: int = Field(ge=0); endAt: int = Field(ge=0); reason: str = Field(min_length=5, max_length=300)
+    maxOff: int = Field(default=0, ge=0, le=10_000_000); minPrice: int = Field(default=0, ge=0, le=10_000_000); firstOnly: bool = False      # paise; 0 = no rule
+    people: list[str] = Field(default_factory=list, max_length=200)      # usernames; none = everybody
+    @field_validator("people")
+    @classmethod
+    def _p(cls, v): return sorted({x.strip().lstrip("@").lower() for x in v if x.strip()})
     @field_validator("code")
     @classmethod
     def _c(cls, v):
@@ -100,7 +109,7 @@ def add(b: CouponIn, a: M.User = Depends(perm("finance")), db: Session = Depends
     if db.get(M.KV, (NS, b.code)): raise HTTPException(409, "This code exists already. A code is never changed: end it and make another")
     if bad := [i for i in b.plans if not db.get(M.Plan, i)]: raise HTTPException(422, f"Unknown plan: {', '.join(bad[:5])}")
     if b.endAt <= M.now_ms(): raise HTTPException(422, "The end is in the past")
-    if (g := MC.gate(db, a, "policy", "coupons.add", b.model_dump(), 0, f"{b.code}: " + (f"{b.percent}% off" if b.percent else f"₹{b.amount / 100:g} off") + f", {b.max or 'no limit of'} uses", always=True)): return g
+    if (g := MC.gate(db, a, "policy", "coupons.add", b.model_dump(), 0, f"{b.code}: " + (f"{b.percent}% off" if b.percent else f"₹{b.amount / 100:g} off") + f", {b.max or 'no limit of'} uses" + (f", at most ₹{b.maxOff / 100:g}" if b.maxOff else "") + (f", from ₹{b.minPrice / 100:g}" if b.minPrice else "") + (", first plan only" if b.firstOnly else "") + (f", {len(b.people)} people" if b.people else ""), always=True)): return g
     db.add(M.KV(ns=NS, key=b.code, value={**b.model_dump(exclude={"code"}), "by": a.handle, "at": M.now_ms(), "endedAt": None, "paid": 0, "open": []}))
     audit(db, a.handle, "coupon.add", f"{b.code} {b.model_dump(exclude={'code'})}"[:900]); db.commit(); return {"code": b.code}
 

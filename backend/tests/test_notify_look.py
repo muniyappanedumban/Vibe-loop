@@ -41,8 +41,7 @@ def test_kinds_and_privacy(monkeypatch):
     _fake(monkeypatch, priv="name")
     u = NS(id="u", settings={"notifyLook": {"privacy": "full"}})
     assert NL.shape(None, u, "like", "social", "Asha", "liked your post", {})[:2] == ("Asha", "New notification")      # the person can't show more than the admin
-    u = NS(id="u", settings={"notifyLook": {"privacy": "hidden", "kindsOff": ["social"]}})
-    assert NL.shape(None, u, "like", "social", "Asha", "x", {}) == ("drop", "kind_off")
+    u = NS(id="u", settings={"notifyLook": {"privacy": "hidden"}})
     assert NL.shape(None, u, "message", "chat", "Riya", "x", {})[:2] == ("LoopVib", "New notification")
 
 
@@ -50,3 +49,20 @@ def test_bad_tile_falls_back(monkeypatch):
     import app.user_app as UA
     monkeypatch.setattr(UA, "setting", lambda db, k: {"notify.logoTile": "red;x"}.get(k))
     assert NL._admin(None)[3] == "#2541B2"
+
+
+def test_the_list_says_why_only_while_raji_and_the_look_are_on(client, riya, monkeypatch):
+    from app import models as M
+    from app.config_resolver import BASE
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        uid = client.get("/me", headers=riya).json()["id"]
+        for k in ("follow", "security"): db.add(M.Notice(id=f"n_why_{k}", user_id=uid, kind=k, title="t", body="b", at=M.now_ms(), read=False))
+        db.commit()
+    rows = lambda: {n["id"]: n.get("why") for n in client.get("/notices", headers=riya).json()["items"]}
+    assert rows()["n_why_follow"] is None
+    for k in ("notifyLook", "raji01", "rji"): monkeypatch.setitem(BASE["features"], k, True)
+    got = rows(); assert got["n_why_follow"] == "Glow:social:follow" and got["n_why_security"] == "Glow:security:security"
+    assert {n["id"]: n.get("why") for n in client.get("/bootstrap", headers=riya).json()["notices"]}["n_why_follow"] == "Glow:social:follow"
+    ask = lambda w: client.post("/raji/ask", headers=riya, json={"text": "Why did I get that notification?", "notifyWhy": w}).json()["say"]
+    assert "turn off Glow activity" in ask(got["n_why_follow"]) and "cannot be turned off" in ask(got["n_why_security"])
