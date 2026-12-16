@@ -478,5 +478,4 @@ KEPT = {
     "Message plans of one's own business (biz_plan.py, vibeloop3): the names are the plan's, its list's and one's own business; who gets it is only a number, worked out after gone_for": ["GET /me/message-plans", "PUT /me/message-plans/{pid}", "POST /me/message-plans/{pid}/{what}"],
     "LoopVib Passport and LoopVib's own invoice to a store, read by vibeloop4 (17 Dec): the passport here is the caller's own (somebody else's is /users/{id}/loop-passport, which asks gone_for and the blocks); the invoice names the store and LoopVib, for the store's own people": [
         "GET /me/loop-passport", "GET /me/loop-passport/file", "GET /shop/stores/{sid}/fee-papers/{month}"],
-    "The handover code (shop_drivers.seen_by_store), read by vibeloop4 (17 Dec): the delivery person's first name is given only after gone_for": ["POST /shop/stores/{sid}/hand-code/{pid}"],
 }

@@ -217,11 +217,11 @@
   },
   "loopPassport": {
     "name": "LoopVib Passport",
-    "line": "One passport with pages for the profile, a store, and rides with parcels. Three designs, light, dark and glass. The person chooses who sees it."
+    "line": "One passport with pages for the profile, a store, and rides with parcels. Three designs. The person chooses who sees it."
   },
   "liveEta": {
     "name": "Arrival time by road",
-    "line": "The minutes until a delivery person or a lift arrives follow the real roads, from LoopVib's own road server. Without one, the estimate stays."
+    "line": "The time until the delivery person or Lift arrives, worked out on the real road and kept fresh. Off: the straight distance, as before."
   },
   "mapChoice": {
     "name": "Choose the map",
