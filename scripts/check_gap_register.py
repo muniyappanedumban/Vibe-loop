@@ -20,7 +20,7 @@ STATUS = ("NOT STARTED", "PARTIALLY IMPLEMENTED", "IMPLEMENTED - NOT TESTED", "T
 START_23 = "73fcf54ed1cac273cefe38931fae92f0de103582"      # older than this is not version 23
 KINDS = ("feature", "small", "fault")
 # a run (number of the GitHub run, or a count that passed) or a look (on which device or browser, and when)
-PROOF = re.compile(r"CI run \d{8,}|\b\d+ passed\b|^Run: .*(simulator|emulator|browser|web build)|\bseen in (Chrome|a browser)|\S+\.(png|jpg)", re.I)
+PROOF = re.compile(r"CI run \d{8,}|\b\d+ passed\b|^Run: .*(simulator|emulator|browser|web build)|\bseen in (Chrome|a browser)|\S+\.(png|jpg)|^(Look|Run) \d+ Dec on [0-9a-f]{7,}.*\(WALK_(APP|MONEY|ADMIN)_23", re.I)      # a walk names its day and its commit
 # the repository is public
 PRIVATE = re.compile(r"(?<![\w@])[6-9]\d{9}(?!\d)|\+91[ -]?\d|\b\d{1,3}(?:\.\d{1,3}){3}\b|[\w.+-]+@[\w-]+\.\w+|https?://")
 

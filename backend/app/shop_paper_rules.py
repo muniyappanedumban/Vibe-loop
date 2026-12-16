@@ -137,7 +137,7 @@ def _docs(db: Session, s: S.ShopStore | None, u: M.User) -> tuple[dict[str, dict
 def _sees(db: Session, a: M.User) -> None:
     if not SA._may(db, a, "trust_docs"): raise HTTPException(403, "Papers are for staff who may open papers. The owner gives this right in Roles")
 
-@SA.desk("papers", "One person's papers", area="shop_stores", group="Sellers")
+@SA.desk("papers", "One person's papers", area="shop_stores", group="Sellers", also="trust_docs")
 def people(db: Session, a: M.User, q: SA.Ask) -> dict:
     _sees(db, a); from .shop_desks import _off, _page, _place
     tab = q.tab or "wait"; off = _off(q); kinds = {g["paper"] for g in _rules(db).values()} | ({"fssai", "regulator_licence"} & set(DOC_KINDS)) | set(NEVER_NEEDED); w = _place(q, [ST.owner_id != a.id])

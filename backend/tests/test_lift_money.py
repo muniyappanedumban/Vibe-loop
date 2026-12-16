@@ -10,6 +10,11 @@ from tests.test_lift import do, lift, ok, pick, see, want, yes      # noqa: F401
 from tests.test_shop_drivers import people      # noqa: F401
 pytestmark = pytest.mark.usefixtures("dated")
 
+@pytest.fixture()
+def our_gst(client, monkeypatch):
+    """LoopVib has its GST number: only then is there GST inside a fee."""
+    from app import gst; monkeypatch.setattr(gst, "on", lambda db: True)
+
 def rule(kind, amount=None, **r):
     with SessionLocal() as db: x = S.ShopFeeRule(kind=kind, rule={"on": True, "scope": {}, **({"amount": amount} if amount is not None else {}), **r}, from_at=1, by_id="t"); db.add(x); db.commit(); return x.id
 
@@ -39,7 +44,12 @@ def test_not_set_is_not_there_and_nought_is_free(x):
     want(x, code=409); rule("lift_person", on=True); want(x, code=409)      # a rule without an amount is not set either
     rule("lift_person", 0, scope={"state": ["TN"]}); o = want(x); yes(x, o); r = pick(x, o); assert r["state"] == "booked" and r["pay"] is None and fee(f"person:{o['id']}") is None
 
-def test_the_fee_is_taken_once_and_the_fare_is_never_ours(x):
+def test_no_gst_number_no_gst_in_a_fee(x):
+    """The price, the books and the bill say the same: the bill says no GST was taken."""
+    rule("lift_person", 500, gstBps=1800); o = want(x); yes(x, o); settle(pick(x, o)["pay"]["orderId"]); assert fee(f"person:{o['id']}") == ("paid", 500, 0)
+    with SessionLocal() as db: r = next(r for r in SP.rules(db) if r["kind"] == "lift_person"); assert r["amount"] == 500 and "gstBps" not in r
+
+def test_the_fee_is_taken_once_and_the_fare_is_never_ours(x, our_gst):
     rule("lift_person", 500, gstBps=1800); rule("lift_driver", bps=200, gstBps=1800); o = want(x); p = yes(x, o)["price"]; a = pick(x, o); b = ok(x.c.post(f"/lift/orders/{o['id']}/pick", headers=x.u, json={})); assert a["pay"] == b["pay"] and set(a["pay"]) == {"payUrl", "orderId", "testMode", "amount"} and a["pay"]["amount"] == 500
     settle(a["pay"]["orderId"]); settle(a["pay"]["orderId"]); assert fee(f"person:{o['id']}") == ("paid", 500, 76)
     d = ride(x, o); n = (p * 200 + 5000) // 10_000; assert d["driverFee"] == n and fee(f"driver:{o['id']}")[:2] == ("paid", n); do(x, o, "done")

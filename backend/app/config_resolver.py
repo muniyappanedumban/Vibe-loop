@@ -1,7 +1,7 @@
 """Server-driven app config: layered deep-merge (base → country → zone → slab → lang) + validation.
 Layers live in kv ns "config" (key = layerKey); version in kv ("config_meta","version"); zones/slabs/languages in kv ns "appcfg"."""
 import copy, re, json, hashlib
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from . import button_rules as _buttons  # admin control of single buttons

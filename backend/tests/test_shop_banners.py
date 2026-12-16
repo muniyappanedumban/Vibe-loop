@@ -148,9 +148,10 @@ def test_a_store_downloads_its_own_numbers(client, riya, arjun, shop, money):
     assert client.get(f"/shop/stores/{sid}/banners/report", headers=arjun).status_code in (403, 404)
 
 
-def test_with_the_real_prices(client, riya, admin, shop):
+def test_with_the_real_prices(client, riya, admin, shop, monkeypatch):
     """vibeloop5's shop_banner_money, not a stand-in: a price from the desk, the payment, the money back, and a package."""
-    from app import shop_banner_money as BM
+    from app import gst, shop_banner_money as BM
+    monkeypatch.setattr(gst, "on", lambda db: True)      # our GST number is in: only then is GST added
     from app.models_recon import Refund as RF
     def price(**v): r = client.post("/admin/shop/desks/banner-prices/new", headers=admin, json={"action": "add", "reason": R, "values": v}); assert r.status_code == 200, r.text; return r.json().get("id")
     sid = shop[0]; url = f"/shop/stores/{sid}/banners"; get = lambda **q: client.get(url + "/places", params={"area": "TN:dharmapuri", "start": day(1), **q}, headers=riya).json()["items"]      # noqa: E731

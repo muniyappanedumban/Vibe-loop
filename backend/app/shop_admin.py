@@ -153,16 +153,16 @@ class Ask: where: Where; q: str = ""; state: str = ""; district: str = ""; tab: 
 @dataclasses.dataclass
 class Desk:
     key: str; name: str; group: str; area: str; part: str; by_place: bool; busy: Callable | None; read: Callable
-    one: Callable | None = None; act: Callable | None = None; save: Callable | None = None
+    one: Callable | None = None; act: Callable | None = None; save: Callable | None = None; also: str | None = None
 
 DESKS: dict[str, Desk] = {}; TILES: list[Callable] = []
 
-def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None):
-    """by_place=False: the rows have no place, so only staff for all of India open it. busy(db): still shown while the shop is off."""
+def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None, also: str | None = None):
+    """also: a second right the desk needs (papers); without it the desk isn't in the list. by_place=False: the rows have no place, so only staff for all of India open it. busy(db): still shown while the shop is off."""
     if area not in AREAS or not re.fullmatch(r"[a-z][A-Za-z0-9-]{1,30}", key) or (group or name) not in GROUPS: raise ValueError(f"shop desk {key}")
     def add(fn):
         if key in DESKS: raise ValueError(f"shop desk {key} is there already")
-        DESKS[key] = Desk(key, name, group or name, area, part, by_place, busy, fn); return fn
+        DESKS[key] = Desk(key, name, group or name, area, part, by_place, busy, fn, also=also); return fn
     return add
 
 def _hook(kind: str):
@@ -192,7 +192,7 @@ def home(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
     """The desks this person may open. A desk that isn't built is not in the list."""
     opened, w = live(db), where_of(db, a)
     rows = [{"key": d.key, "name": d.name, "group": d.group} for d in sorted(DESKS.values(), key=lambda d: GROUPS.index(d.group))
-            if _may(db, a, d.area) and (d.by_place or w.all) and _shown(db, d, opened)]
+            if _may(db, a, d.area) and (not d.also or _may(db, a, d.also)) and (d.by_place or w.all) and _shown(db, d, opened)]
     tiles = [t for f in TILES if (t := f(db, a, w)) and (t.get("desk") is None or any(r["key"] == t["desk"] for r in rows))] if opened else []
     return {"on": opened, "desks": rows, "tiles": tiles, "switches": _may(db, a, "config") and w.all, "places": _may(db, a, "config"), "roles": _may(db, a, "roles"),
             "where": {"states": w.states, "districts": w.districts}}

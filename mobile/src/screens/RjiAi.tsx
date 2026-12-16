@@ -187,7 +187,7 @@ const GROUPS: [string, [string, string][]][] = [
   ['Assistant', [['chat', 'RAJI chat'], ['voice', 'Voice assistant'], ['microphone', 'Microphone access'], ['voiceReplies', 'Voice replies'], ['support', 'Help and support by RAJI'], ['accountChecks', 'Account checks (my plan, payments, tickets)']]],
   ['Automation', [['autoReply', 'Automatic replies'], ['autoComments', 'Automatic comments'], ['autoPost', 'Automatic posting'], ['scheduling', 'Post scheduling'], ['background', 'Background automation'], ['social', 'Social media automation']]],
   ['Messaging and phone', [['messaging', 'Messaging integrations'], ['email', 'Email'], ['sms', 'SMS'], ['phone', 'Phone assistance'], ['calls', 'Call assistance'], ['autoAnswer', 'Auto call accept']]],
-  ['Content and ads', [['video', 'Video assistance'], ['avatarVideo', 'Avatar video'], ['voiceClone', 'My voice clone'], ['ads', 'Advertising assistant']]],
+  ['Content and ads', [['pictures', 'Describe my pictures'], ['video', 'Video assistance'], ['avatarVideo', 'Avatar video'], ['voiceClone', 'My voice clone'], ['ads', 'Advertising assistant']]],
   ['Protection', [['shield', 'RAJI Shield: scam and safety checks on what I receive']]],
   ['Data', [['memory', 'Memory'], ['notifications', 'Notification summaries'], ['externalApps', 'Open other apps']]],
 ];

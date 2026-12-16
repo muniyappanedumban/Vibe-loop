@@ -70,7 +70,7 @@ def credit_note(bill: dict, back: dict, at: int, number: str | None, reason: str
     for r in rows:
         if r["gross"] + sum(x["gross"] for n in earlier for x in n["rows"] if x["id"] == r["id"]) > on[r["id"]]["gross"]: raise HTTPException(409, "More than is on the bill")
     real = bool(number and bill["number"] and bill["seller"].get("gstin")); c = _paper("credit", bill["seller"], bill["buyer"], number if real else None, at, rows, bill["test"], who=bill["who"], order=bill["order"], part=bill["part"],
-                                                                                      against=bill["number"] or bill["order"], reason=reason.strip()[:300], _before=[t for n in earlier for t in n["taxes"]])
+                                                                                      against=bill["number"] or bill.get("storeNo") or bill["order"], reason=reason.strip()[:300], _before=[t for n in earlier for t in n["taxes"]])
     return {**c, "title": "Credit note" if real else "Money back receipt"}
 
 def words(d: dict) -> list[str]:
