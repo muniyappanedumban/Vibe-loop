@@ -503,7 +503,7 @@ def catalogue(_ip=Depends(ip_limit("trust_catalogue")), db: Session = Depends(ge
     from .price_book import PriceItem, ensure
     ensure(db); c = cfg(db)
     prices = {p.code: p.price for p in db.scalars(select(PriceItem).where(PriceItem.code.like("trust.%"), PriceItem.active == True))}  # noqa: E712
-    return {"seals": [{"type": t, "glow": v["glow"], "hush": v["hush"]} for t, v in c["seals"].items() if v.get("enabled") and (t != "teacher" or feature(db, None, "teacherCheck"))],
+    return {"seals": [{"type": t, "glow": v["glow"], "hush": v["hush"]} for t, v in c["seals"].items() if v.get("enabled") and t != "teacher"],      # the tutor's check has its own switch, also per person: the app asks that
             "lengths": [int(k) for k, v in c["lengths"].items() if v], "prices": prices, "notice": c["notice"], "noticeText": c["notices"].get(c["notice"]),
             "aadhaarNote": "Aadhaar: upload the MASKED e-Aadhaar only (UIDAI download with only the last 4 digits showing). A picture with the full number is refused and deleted at once."}
 
