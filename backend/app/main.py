@@ -1764,3 +1764,4 @@ from . import enterprise_sso as _ent_sso; app.include_router(_ent_sso.router)  #
 from . import enterprise_help as _ent_help; app.include_router(_ent_help.router)  # Enterprise help pages (features.entHelp OFF)
 from . import routes_people_desk as _people_desk; app.include_router(_people_desk.router)  # People and money desk: counts about accounts for the admin (features.peopleDesk OFF)
 from . import routes_site_visits as _site_visits; app.include_router(_site_visits.router)  # Website visits: plain page-open counters for the admin (features.siteVisits OFF)
+from . import models_shop as _models_shop, models_shop_drivers as _models_shop_drivers  # noqa: F401  The shop's tables (every shop switch OFF)
