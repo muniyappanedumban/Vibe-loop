@@ -1594,6 +1594,7 @@ from . import shop_proof as _shop_proof; app.include_router(_shop_proof.router) 
 from . import shop_print as _shop_print; app.include_router(_shop_print.router)  # owner 16 Dec: printing and Xerox at a store (shop + shopPrint, OFF)
 from . import plan_pause as _plan_pause, buyer_gst as _buyer_gst, debit_notes as _debit_notes; app.include_router(_plan_pause.router); app.include_router(_buyer_gst.router); app.include_router(_debit_notes.router)  # OFF
 from . import pay_more as _pay_more; app.include_router(_pay_more.router)  # events, files, month close (PAYMENTS_GAPS_16DEC)
+from . import company_account as _company_account; app.include_router(_company_account.router)  # owner 16 Dec: all income goes to the company's own account
 from . import pay_live as _pay_live; app.include_router(_pay_live.router)  # owner 13 Dec: live customer payments refused until the owner allows them
 from . import password_forgot as _password_forgot; app.include_router(_password_forgot.router)  # vl5 audit #31: forgot password by code (features.forgotPassword, OFF)
 from . import lead_invites as _lead_invites; app.include_router(_lead_invites.router)  # bulk group invitations from lead forms (accept/decline, ≤1,000 per batch)
@@ -1778,6 +1779,7 @@ from . import shop_creators as _shop_creators; app.include_router(_shop_creators
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_desks as _shop_desks  # noqa: F401  Desks of the shop's base in the admin: products, kinds, orders, numbers
+from . import shop_banners as _shop_banners; app.include_router(_shop_banners.router)  # places, bookings and banners of the shop, on the Promotion Centre (shop, shopFeatured, OFF)
 from . import shop_links as _shop_links, shop_brands as _shop_brands; app.include_router(_shop_links.router); app.include_router(_shop_brands.router)  # products of other stores, brand check (shop, OFF)
 from . import ring as _ring; app.include_router(_ring.router)  # orders that ring, for stores and drivers (features.shopRing OFF)
 from . import shop_drivers as _shop_drivers; app.include_router(_shop_drivers.router)  # drivers of the shop, their jobs and the buyer's map (features.shop, shopDrivers, shopLiveMap OFF)

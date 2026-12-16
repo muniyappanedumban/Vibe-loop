@@ -11,7 +11,8 @@ R = "checked for the test"; DPI, MDU = "TN:dharmapuri", "KA:test-mysuru"
 @pytest.fixture
 def stores(monkeypatch):
     rows = {"s1": ("Kaveri Foods", "TN", DPI), "s2": ("Selvi Weaves", "TN", "TN:chennai"), "s3": ("Mysuru Silk", "KA", MDU)}; did = []; rule = {"days": None}
-    monkeypatch.setattr(SA, "DESKS", {"history": SA.DESKS["history"]}); monkeypatch.setattr(SA, "TILES", [])
+    monkeypatch.setattr(SA, "DESKS", {"history": SA.DESKS["history"]})      # the other desks have tests of their own
+    monkeypatch.setattr(SA, "TILES", [])
     @SA.desk("sellers", "Sellers", area="shop_stores")
     def read(db, a, q):
         return {"head": ["Store"], "rows": [{"id": k, "cells": [n]} for k, (n, s, d) in rows.items() if q.where.covers(s, d) and q.q.lower() in n.lower()],

@@ -68,6 +68,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopRing": ("Ring for a new order", "A store's or delivery person's phone rings for a new order or job.", "Who sells"),
     "shopBrands": ("Other brands", "A page with links to partner brands. Marked Partner or Sponsored.", "Ways to buy"),
     "shopOffers": ("Offers", "Offer codes of stores and of LoopVib.", "Extras"),
+    "shopBack": ("Tell me when it is back", "One notification when a product is back or the store opens.", "Extras"),
     "shopRewards": ("Rewards", "Points for orders.", "Extras"),
     "shopReviews": ("Reviews", "Stars and words from buyers.", "Extras"),
     "shopRaji": ("RAJI in the shop", "RAJI helps buyers, stores and delivery people.", "Extras"),
@@ -120,10 +121,10 @@ AREA_NS = "shop_area"; KEY = re.compile(r"^(IN|[A-Z]{2}|[A-Z]{2}:[a-z0-9-]{1,80}
 def _rules(db: Session, keys: list[str]) -> dict[str, dict]:
     return {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == AREA_NS, M.KV.key.in_(keys))) if isinstance(r.value, dict)}
 
-def open_at(db: Session, part: str, state: str | None = None, district: str | None = None, store: str | None = None) -> bool:
+def open_at(db: Session, part: str, state: str | None = None, district: str | None = None, store: str | None = None, have: dict | None = None) -> bool:
     """Is this part open here? Only the place: ask on() or the master switch too."""
     if part not in PARTS: return False
-    have = _rules(db, [k for k in ("IN", state, district, f"store:{store}" if store else None) if k])
+    if have is None: have = _rules(db, [k for k in ("IN", state, district, f"store:{store}" if store else None) if k])
     said = [r.get(part) for k in ("IN", state, district) if k and isinstance(r := have.get(k), dict) and part in r]
     here = (said[-1] is True) if said else part not in SERVICES
     mine = have.get(f"store:{store}", {}) if store else {}

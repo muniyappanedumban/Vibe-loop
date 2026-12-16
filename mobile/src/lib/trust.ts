@@ -17,6 +17,7 @@ export const DOCS: Record<string, Def> = {
   professional_licence: { label: 'Professional licence', num: 'Registration number', re: /^[A-Z0-9/-]{3,30}$/, eg: 'TNMC/12345', fields: [['name', 'Name on the licence'], ['council', 'Council or body']] },
   charity_reg: { label: 'Charity registration', num: 'Registration number', re: /^[A-Z0-9/-]{3,30}$/, eg: 'TN/2020/0001', fields: [['legalName', 'Registered name']] },
   business_reg: { label: 'Company papers', num: 'Registration number', re: /^[A-Z0-9-]{5,30}$/, eg: 'U12345TN2020PTC1', fields: [['legalName', 'Registered name']] },
+  fssai: { label: 'FSSAI licence or registration', num: 'FSSAI number', re: /^[12]\d{13}$/, eg: '12345678901234', fields: [['legalName', 'Name on the licence'], ['address', 'Address on the licence']] },
   shop_proof: { label: 'Small shop: photo and bill', both: ['a photo of your shop', 'a bill or bank statement'], fields: [['legalName', 'Shop name (optional)']] },
   vehicle_papers: { label: 'Vehicle papers', named: true, ends: 'must', num: 'Vehicle number', re: /^[A-Z0-9-]{6,15}$/, eg: 'TN29AB1234', fields: [['name', 'Owner on the papers']] },
   vehicle_insurance: { label: 'Vehicle insurance', named: true, ends: 'must', num: 'Policy number', re: /^[A-Z0-9/-]{5,40}$/, eg: 'OG-25-1234-5678', fields: [['name', 'Name on the insurance']] },

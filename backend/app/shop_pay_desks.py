@@ -77,7 +77,7 @@ def _plans(db, a, q):
     v = SP.settings(db); used = dict(db.execute(select(U.plan_id, func.count()).where(U.state.in_(SP.NOW)).group_by(U.plan_id)).all())
     rows = [{"id": x.id, "cells": [x.name, "Stores" if x.side == "store" else "Delivery people", x.days, money(x.price), x.trial_days, used.get(x.id, 0)], "on": x.active} for x in db.scalars(select(PL).order_by(PL.side.desc(), PL.pos, PL.id).limit(200))]
     return {"head": ["Plan", "For", "Days", "Price", "Free days", "In use"], "rows": [{"id": "new", "cells": ["Add a plan", "", "", "", "", ""], "on": True}, *rows], "next": None,
-            "settings": [{"key": k, "name": n, "note": "From your accountant" if k in ("tcsBps", "tdsBps") else "", "kind": KIND.get(k, "number"), "value": v[k]} for k, (_d, n) in SP.SET.items()]}
+            "settings": [{"key": k, "name": n, "note": "", "kind": KIND.get(k, "number"), "value": v[k]} for k, (_d, n) in SP.SET.items()]}
 
 @SA.save("plans")
 def _plan_rules(db, a, values):
