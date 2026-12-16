@@ -126,6 +126,7 @@ import { PromoLinks } from './pages/PromoLinks';
 import { AssessmentItems } from './pages/AssessmentItems';
 import { RefundTools } from './pages/StaffTools';
 import { ReachOverview } from './pages/ReachOverview';
+import { CreatorRewardsCard } from './pages/CreatorRewardsCard';   // REST_23 V: levels, milestones, seasons
 import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { IncomeDesk } from './pages/IncomeDesk';
 import { BrandBooks } from './pages/BrandBooks';
@@ -3109,7 +3110,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   shop: ShopDesk,
   earlyaccess: EarlyAccess,
   reach: ReachOverview,
-  monetization: MonetizationEligibility,
+  monetization: () => <><MonetizationEligibility /><CreatorRewardsCard /></>,
   brandbooks: () => <BrandBooks />,
   creatorincome: () => <IncomeDesk may={useMay()} />,
   allkeys: AllKeys,
