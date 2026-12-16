@@ -215,6 +215,7 @@ class DocIn(BaseModel):
     fields: dict[str, str] = Field(default_factory=dict)
     files: list[str] = Field(default_factory=list, max_length=4)      # more than two: the four sides of a vehicle only
     validUntil: int | None = Field(default=None, ge=0)
+    replaces: str | None = Field(default=None, max_length=40)      # my older paper of this kind: it goes only when the new one is taken
 
 FIELDS = {"pan": {"name"}, "gstin": {"legalName"}, "udyam": {"legalName"}, "bank": {"name", "ifsc"}, "passport": {"name", "dob"}, "driving_licence": {"name", "dob"},
           "voter_id": {"name"}, "aadhaar": {"name", "yob"}, "business_reg": {"legalName"}, "professional_licence": {"name", "council"},
@@ -242,7 +243,7 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
     if b.kind == "vehicle_photos" and len(set(b.files)) != 4: raise HTTPException(400, "Add four photos: front, back, left and right")
     if b.kind == "vehicle_insurance" and (b.validUntil or 0) <= M.now_ms(): raise HTTPException(400, "Add the day the insurance ends; it must still run")
     db.get(M.User, u.id, with_for_update=True, populate_existing=True)   # one live document per kind (SQLite has no partial unique)
-    if db.scalar(select(TrustDoc.id).where(TrustDoc.user_id == u.id, TrustDoc.kind == b.kind, TrustDoc.status.not_in(("withdrawn", "refused"))).limit(1)):
+    if db.scalar(select(TrustDoc.id).where(TrustDoc.user_id == u.id, TrustDoc.kind == b.kind, TrustDoc.status.not_in(("withdrawn", "refused")), TrustDoc.id != (b.replaces or "")).limit(1)):
         raise HTTPException(409, "You already have this document; withdraw it first to add a new one")
     if b.kind == "aadhaar":
         if b.number: raise HTTPException(422, "For Aadhaar only the last 4 digits are kept: send last4, never the number")
@@ -269,6 +270,7 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
     d = TrustDoc(user_id=u.id, kind=b.kind, number_enc=C.encrypt(number) if number else None, number_bidx=_bidx(b.kind, number) if number else None,
                  last4=last4, fields_enc=C.encrypt(json.dumps({k: v.strip()[:120] for k, v in b.fields.items()})) if b.fields else None,
                  files_enc=files, files_purge_at=_purge_at(db, now) if files else None, valid_until=b.validUntil, at=now)
+    if b.replaces and (o := db.scalar(select(TrustDoc).where(TrustDoc.id == b.replaces, TrustDoc.user_id == u.id, TrustDoc.kind == b.kind, TrustDoc.status != "withdrawn").with_for_update())): _withdraw(db, u, o)
     db.add(d); db.flush(); audit(db, u.handle, "trust.doc.add", f"{d.id} {d.kind}")
     from . import trust_auto; trust_auto.decide(db, u, d, number, b.fields)   # owner 12 Dec: genuine proof opens by itself (trustAutoDecide, OFF)
     if d.status != "added": audit(db, "system", f"trust.doc.auto.{d.status}", f"{d.id} {d.reason or ''}"[:200])
@@ -279,12 +281,15 @@ def withdraw_doc(did: str, u: M.User = Depends(current_user), db: Session = Depe
     _on(db, u, "trustVault")
     d = db.scalar(select(TrustDoc).where(TrustDoc.id == did, TrustDoc.user_id == u.id).with_for_update())
     if not d or d.status == "withdrawn": raise HTTPException(404, "Not found")
-    now = M.now_ms(); d.status, d.version, d.files_purge_at = "withdrawn", d.version + 1, now   # pictures go at the next sweep
+    _withdraw(db, u, d); db.commit(); return {"ok": True}
+
+def _withdraw(db: Session, u: M.User, d: TrustDoc) -> None:
+    did = d.id; now = M.now_ms(); d.status, d.version, d.files_purge_at = "withdrawn", d.version + 1, now   # pictures go at the next sweep
     d.number_enc = d.fields_enc = None
     for c in db.scalars(select(TrustConsent).where(TrustConsent.doc_id == did, TrustConsent.withdrawn_at.is_(None))): c.withdrawn_at = now
     for k in db.scalars(select(TrustCheck).where(TrustCheck.user_id == u.id, TrustCheck.status == "in_review").with_for_update()):
         if did in (k.docs or []): _close(db, k, "withdrawn", "You withdrew a document it used")
-    audit(db, u.handle, "trust.doc.withdraw", did); db.commit(); return {"ok": True}
+    audit(db, u.handle, "trust.doc.withdraw", did); db.flush()
 
 
 # ---------------------------------------------------------------- needs, checks, consent

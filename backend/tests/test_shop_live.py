@@ -37,3 +37,27 @@ def test_people_from_five_on(map_):
 
 def test_usual_times():
     m = 60_000; assert L.usual([20 * m] * 4, 5, m) is None and L.usual([n * m for n in (1, 18, 20, 22, 24, 25, 26, 27, 30, 400)], 5, m) == (18, 30)
+
+def notes(uid):
+    with SessionLocal() as db: return [n.title for n in db.query(M.Notice).filter_by(user_id=uid).order_by(M.Notice.at)]
+def setn(**v):
+    from app.kvutil import kv_put
+    with SessionLocal() as db: kv_put(db, "shop", "settings", v); db.commit()
+def ring_all():
+    with SessionLocal() as db: return L.alerts(db)
+
+def test_a_buyer_is_told_once(map_):
+    x = map_; me = ok(x.c.get("/me", headers=x.buyer))["id"]; assert live(x)["tell"] is False
+    assert ok(x.c.post("/shop/live/tell", headers=x.buyer, json={"on": True}))["tell"] and live(x)["tell"]; assert ring_all() == 0      # the admin hasn't turned it on
+    setn(liveTellBuyers=1); assert ring_all() == 1 and "Quick is ready again" in notes(me) and not live(x)["tell"] and ring_all() == 0
+    ok(x.c.post("/shop/live/tell", headers=x.buyer, json={"on": True})); assert ring_all() == 0      # once a day at most; still asked
+    assert live(x)["tell"] and not ok(x.c.post("/shop/live/tell", headers=x.buyer, json={"on": False}))["tell"]
+
+def test_a_store_and_a_driver_are_told(map_):
+    x = map_; me = ok(x.c.get("/me", headers=x.seller))["id"]; setn(liveTellStores=1, liveTellDrivers=1)
+    with SessionLocal() as db: s = db.get(S.ShopStore, x.sid); la, ln = s.lat, s.lng; db.get(ShopDriver, x.ids["a"]).on_since = None; db.commit()
+    for i in range(4):
+        with SessionLocal() as db: L.looked(db, f"q{i}", la, ln, True); db.commit()
+    assert ring_all() == 0
+    with SessionLocal() as db: L.looked(db, "q9", la, ln, True); db.commit(); d = L.district_at(db, la, ln); n = L.could_not(db, d) if d else 5
+    assert n == 5 and ring_all() == 2 and ring_all() == 0 and "5 people near you look at the shop" in notes(me) and "Your area is busy" in notes(x.ids["a"])
