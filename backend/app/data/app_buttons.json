@@ -2189,6 +2189,10 @@
   "Roll the die",
   "Try again"
  ],
+ "*:LunchWeek": [
+  "Not today",
+  "Save"
+ ],
  "*:MadeBy": [
   "Privacy",
   "Terms"
@@ -2882,7 +2886,9 @@
  "*:OwnApp": [
   "Add to My orders",
   "Follow an order here",
+  "Help with food and rides",
   "Join",
+  "My lunch week",
   "My orders and rides",
   "See",
   "Take apart"
@@ -4030,6 +4036,14 @@
   "Open a store",
   "Send to be checked",
   "Show it on the map"
+ ],
+ "*:StoreOwn": [
+  "A clean picture of a dish",
+  "Add 15 minutes",
+  "An offer for quiet hours",
+  "Make a video",
+  "Open the order",
+  "Reviews of my products"
  ],
  "*:StorePage": [
   "Copy the link",
