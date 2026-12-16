@@ -30,6 +30,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
     "shoppaperask": (["{u}"], lambda v: {"asked": [{k: g.get(k) for k in ("name", "why", "until", "at")} for g in v.values()]}),      # papers the shop asked them for by name
+    "shoppaper": (["{u}:*"], some("ok", "why", "at")),      # what RAJI said about a paper of their store
     "shopguide": (["{u}"], lambda v: {"seen": sorted(k for k in v if "@" not in k)}),      # which guides of the shop they saw
     "mood_keep": (["{u}"], some("on", "at")),      # whether they keep their old Moods (the Moods themselves are in statuses)
     "elder": (["{u}"], some("on", "big", "aloud", "people")),      # Elder Mode: their choices and their four people
@@ -119,6 +120,7 @@ LEFT = {
     "a marker that an old Mood is kept (the Mood itself is in the download)": "mood_kept",
     "an order that rings on their phones now (gone within 15 minutes)": "ring",
     "a marker that a driver was told a paper ends": "driverpaper",
+    "when the shop last told them that it is busy or ready again near them (times of one day)": "shoplivetold",
     "a reminder to call back and who asked to be told when they are free (gone within a day)": "callpart",
     "Magic Edit: a font file they added (its name is in their fonts; the file is the one they uploaded) and a limit staff set for them": "ownfont_file magicedit_person",
     "chat history on its way to their new phone, locked with a code we never get; deleted on arrival or after 15 minutes": "chatmove",

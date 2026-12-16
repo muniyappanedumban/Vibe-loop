@@ -448,5 +448,6 @@ KEPT = {
     "Shop banners, read by vibeloop9: a brand's name and logo; a store's banner is left out when its owner is gone (shop_banners._open_stores asks seller_gone)": ["GET /shop/banners"],
     "Savings jars of two friends, read by vibeloop9: shared_jars._view is None when the other one left, is suspended or blocked (SI.here, SI.between), so nobody is named": ["GET /me/jars", "POST /me/jars", "POST /me/jars/{jid}/answer", "POST /me/jars/{jid}/move"],
     "Read by vibeloop9. One's own name and settings (reads.known); numbers of one's own links, the product's title and no buyer (creator_affiliate._counts)": ["GET /me/known", "GET /affiliate/links"],
+    "A paper of one's own store, read by vibeloop1 (shop_needs.read, behind shop_base.store_of): the paper's kind, its state and what RAJI could read; no person": ["PUT /shop/stores/{sid}/papers/{paper}/read"],
     "Long posts, read by vibeloop9: every post passes the feed's own _base and _visible before its writer is named": ["GET /reads"],
 }
