@@ -18,6 +18,7 @@ from .feature_registry import META
 from .security import current_user
 
 BASE["features"].setdefault("adsManagerPlan", False); META["adsManagerPlan"] = ("money", "vibeloop7", "money", ["adsManager", "businessPlans"])
+BASE["features"].setdefault("adsSamePages", False); META["adsSamePages"] = ("ads", "vibeloop7", "normal", ["adsManager"])      # owner 17 Dec: what only the website or only the app had, in both
 router = APIRouter(tags=["ads-plan"])
 KEY, NS, STATE = "ads_manager", "adsplan", "state"
 PAID = {"campaigns.write", "creatives.write", "measure.write"}

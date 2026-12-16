@@ -2,6 +2,7 @@ import { WordResults } from './CommentLinks';
 import { useSwitch, t as $t, useConfig } from '../lib/config';
 import type { Check } from '../lib/businessPlans';
 import { AdsPlanLine, NeedsAdsPlan } from './AdsPlan';
+import { CampaignMore } from '../ads/campaignMore';
 import { usePayShown } from '../lib/payShown';
 import { OutreachLeads } from '../ads/outreachLeads';
 import { FormGroups, LeadChatBtn } from '../ads/leadChat';
@@ -327,7 +328,7 @@ function AdPreview({ c, parts = [] }: { c: any; parts?: Part[] }) {
   );
 }
 
-export function BusinessCampaign({ route }: any) {
+export function BusinessCampaign({ route, navigation }: any) {
   const hold = useAdOptions()?.on.hold === true; const id = route?.params?.id; const r = useLoad<any>(`/business/campaigns/${id}/report`); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
   // R153: a message button or a form is reviewed as its own part. One still a draft would never run, so it is sent with the campaign.
   const parts = useLoad<{ creatives: Part[] }>(id ? `/business/campaigns/${id}/creatives` : null); const [refused, setRefused] = useState(false);
@@ -358,6 +359,7 @@ export function BusinessCampaign({ route }: any) {
         </Card>
         {id ? <CampaignLevels id={id} budget={c.budget} ended={['cancelled', 'completed'].includes(c.status)} /> : null}
         {id && ['approved', 'active', 'paused'].includes(c.status) ? <VersionsCard id={id} /> : null}
+        {id ? <CampaignMore key={`${id}${c.status}`} c={c} navigation={navigation} onChanged={() => { r.reload(); parts.reload(); }} /> : null}
         {toSend ? <BillCard b={bill} /> : null}
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.md }}>
           {toSend ? <Btn small title={$t("app.screens.Business.submit_for_review", "Submit for review")} icon="send" disabled={busy || !bill.ready} onPress={() => act('submit')} /> : null}
