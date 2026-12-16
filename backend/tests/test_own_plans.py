@@ -32,7 +32,7 @@ def test_a_dish_only_from_the_apps_own_address(own, monkeypatch):      # noqa: F
 
 def test_the_event_plan(client, monkeypatch):
     ids = people("evp"); h = heads(client, ids)
-    with SessionLocal() as db: db.add(M.Conv(id="cv_evp", kind="group", title="Friends", members=[ids[OWNER], ids[ADMIN], ids[MEM]])); db.commit()
+    with SessionLocal() as db: db.add(M.Conv(id="cv_evp", group=True, title="Friends", members=[ids[OWNER], ids[ADMIN], ids[MEM]])); db.commit()
     _on(monkeypatch, "ownApps"); r = client.post("/addons/b6/convs/cv_evp/plans", headers=h[OWNER], json={"title": "Meena's birthday", "place": "Salem", "startsAt": M.now_ms() + 86_400_000}); assert r.status_code == 200, r.text
     pid = r.json()["id"]; url = f"/own-plans/{pid}"; assert client.get(url, headers=h[OWNER]).status_code == 404
     _on(monkeypatch, OP.EVENT); assert client.get(url, headers=h[OUT]).status_code in (403, 404)
