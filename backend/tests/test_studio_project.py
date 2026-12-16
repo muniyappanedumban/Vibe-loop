@@ -57,7 +57,7 @@ def test_the_plan_is_checked_and_never_a_command():
     ok = {"v": 2, "clips": [{"url": "/media/a1.mp4", "end": 2}]}
     assert SP.seconds(SP.read(ok)) == 2
     two = SP.read({"v": 2, "clips": [{"url": "/media/a1.mp4", "end": 4, "speed": 2, "join": "fade"}, {"url": "/media/a1.mp4", "end": 1}]})
-    assert SP.joins(two) == [pytest.approx(1 / 3, abs=0.02)] and SP.seconds(two) == pytest.approx(2 + 1 - SP.joins(two)[0], abs=0.01)
+    assert SP.meets(two) == [pytest.approx(1 / 3, abs=0.02)] and SP.seconds(two) == pytest.approx(2 + 1 - SP.meets(two)[0], abs=0.01)
     for bad in ({"clips": []}, {"clips": [{"url": "/etc/passwd", "end": 2}]}, {"clips": [{"url": "/media/../x.mp4", "end": 2}]}, {"clips": [{"url": "/media/a1.mp4;rm", "end": 2}]}, {"clips": [{"url": "/media/a1.mp4", "end": 2, "speed": 9}]},
                 {"clips": [{"url": "/media/a1.mp4", "end": 60, "reverse": True}]}, {"clips": ok["clips"], "tracks": [{"id": "m", "kind": "music", "items": [{"id": "1", "at": 0, "until": 2, "src": "http://x/y.mp3"}]}]}):
         with pytest.raises(SP.HTTPException) as e: SP.read({"v": 2, **bad})

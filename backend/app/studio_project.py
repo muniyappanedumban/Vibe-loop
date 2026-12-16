@@ -28,7 +28,7 @@ HIST, DOC, KEEP, MAX_HIST, GAP_MS = "studiohist", "studiodoc", 20, 2_000_000, 5 
 URL = r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$"
 FPS, MAX_CLIPS, MAX_EXTRA, MAX_SOUND, MAX_LAYER, MAX_CAPS = 30, 200, 40, 20, 40, 600
 # What staff can turn off one by one, for everyone, one app, one plan or one kind of account (studioTools.project.parts). Cutting and joining is the editor itself.
-PARTS = {"words": "Words from speech", "second": "Second language", "clean": "Less noise", "smart": "Make it better: pauses, repeats and a plan", "shorts": "Long to short", "away": "Background away", "steady": "Steady picture", "extra": "Extra clips and pictures", "subs": "Subtitle files",
+PARTS = {"templates": "Ready-made films", "words": "Words from speech", "second": "Second language", "clean": "Less noise", "smart": "Make it better: pauses, repeats and a plan", "shorts": "Long to short", "away": "Background away", "steady": "Steady picture", "extra": "Extra clips and pictures", "subs": "Subtitle files",
          "styles": "My styles", "brand": "My brand", "raji": "RAJI helps", "help": "Help"}
 SHAPES = {"9:16": (9, 16), "16:9": (16, 9), "1:1": (1, 1), "4:5": (4, 5)}
 JOINS = ("none", "fade", "black", "slide", "wipe")
@@ -89,18 +89,18 @@ def items(p: Project, *kinds: str) -> list:
     return [i for t in p.tracks if t.kind in kinds and not t.hidden for i in t.items if not (i.model_extra or {}).get("hidden")]
 
 
-def joins(p: Project) -> list[float]:
+def meets(p: Project) -> list[float]:
     """How long each clip overlaps the next one; a very short clip is never all transition."""
     return [0.0 if a.join == "none" else max(1, round(min(JOIN_SEC, a.length / 3, b.length / 3) * FPS)) / FPS for a, b in zip(p.clips, p.clips[1:])]
 
 
 def seconds(p: Project) -> float:
-    return round(sum(c.length for c in p.clips) - sum(joins(p)), 3)
+    return round(sum(c.length for c in p.clips) - sum(meets(p)), 3)
 
 
 def starts_of(p: Project) -> tuple[list[float], float]:
     at, out = 0.0, []
-    for c, o in zip(p.clips, [*joins(p), 0.0]): out.append(round(at, 3)); at += c.length - o
+    for c, o in zip(p.clips, [*meets(p), 0.0]): out.append(round(at, 3)); at += c.length - o
     return out, seconds(p)
 
 
@@ -147,7 +147,8 @@ class MineIn(BaseModel): off: list[Literal[tuple(PARTS)]] = Field(max_length=20)
 @router.get("/studio/mine")
 def mine_(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .studio_jobs import _tool
-    _on(db, u); p = _tool(db, u, "project", "glow").get("parts") or {}; off = own_off(db, u.id); return {"items": [{"key": k, "label": v, "on": k not in off} for k, v in PARTS.items() if p.get(k) is not False]}
+    _on(db, u); p = _tool(db, u, "project", "glow").get("parts") or {}; off = own_off(db, u.id); from .realtime import feature
+    ready = feature(db, u, "studioTemplates") is True; return {"items": [{"key": k, "label": v, "on": k not in off} for k, v in PARTS.items() if p.get(k) is not False and (k != "templates" or ready)]}
 
 
 @router.put("/studio/mine")

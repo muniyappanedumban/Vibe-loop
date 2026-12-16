@@ -98,3 +98,21 @@ def test_a_pause_that_was_taken_out_is_not_offered_again():
     def steps(*clips): return [s for s in SS.plan_of(SP.read({"v": 2, "clips": [{"url": u, **c} for c in clips]}), seen, {}, "take out the pauses", None) if s["kind"] == "pauses"]
     assert steps({"start": 0, "end": 10})[0]["saves"] == 2.6 and steps({"start": 0, "end": 10, "speed": 2})[0]["saves"] == 1.3
     assert steps({"start": 0, "end": 3.2}, {"start": 5.8, "end": 10}) == [] and steps({"start": 4, "end": 10})[0]["saves"] == 1.8
+
+
+def test_a_persons_no_to_smart_help_stops_reading_speech(client, riya, monkeypatch):
+    from app import models as M
+    from app.db import SessionLocal
+    def own(v):
+        with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.settings = {**(u.settings or {}), "aiEnabled": v}; db.commit()
+    def reads():
+        with SessionLocal() as db: return SS.reads(db, db.get(M.User, "usr_riya"))
+    try: assert reads() is True; own(False); assert reads() is False
+    finally: own(True)
+
+
+def test_ready_made_films_are_a_part_only_while_they_are_on(client, riya, admin):
+    from tests.test_v5 import set_features
+    keys = lambda: [x["key"] for x in client.get("/studio/mine", headers=riya).json()["items"]]      # noqa: E731
+    set_features(client, admin, studioTemplates=False); assert "templates" not in keys() and "words" in keys()
+    set_features(client, admin, studioTemplates=True); assert "templates" in keys(); set_features(client, admin, studioTemplates=False)

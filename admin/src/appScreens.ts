@@ -64,7 +64,7 @@ export const APP_SCREENS: string[] = [
   'ShopStorePapers', 'ShopStorePeople', 'ShopStoreProduct', 'ShopStoreProducts', 'ShopStoreSettings', 'ShopStoreStock', 'ShopStores', 'ShopTrack', 'ShopVehicles',
   'ShopVisit', 'ShopVisits', 'ShopWishes', 'ShoutoutSwap', 'SignIn', 'SilentCheck', 'SkillSwapBoard', 'SlowMagic', 'SnapView', 'SoundSettings', 'Spaces', 'Sparks',
   'SpeakUp', 'SpokenSearch', 'Spotlight', 'SpotlightWall', 'Starred', 'Stash', 'StatusCompose', 'StatusView', 'StickerStore', 'StoryMaker', 'StreakGarden', 'StudioFx',
-  'StudioEditor', 'StudioHub', 'StudioTools', 'StudyCards', 'StudyNoteView', 'StudyNotesExchange', 'StudySprint', 'Subscription', 'SunriseNotes', 'SupportTicket', 'SupporterInvite',
+  'StudioEditor', 'StudioHub', 'StudioTemplates', 'StudioTools', 'StudyCards', 'StudyNoteView', 'StudyNotesExchange', 'StudySprint', 'Subscription', 'SunriseNotes', 'SupportTicket', 'SupporterInvite',
   'SwipeSplit', 'Tasks', 'ThankYouStories', 'ThoughtChain', 'ThrowbackThursday', 'TimeBox', 'TimeLockPolls', 'TimeZoneBoard', 'Timers', 'Today', 'TongueSwap',
   'TopicPage', 'TownRoom', 'Towns', 'TrailNew', 'TrailView', 'Trails', 'TravelGuide', 'TravelHome', 'TravelList', 'TravelPlace', 'TravelSettings', 'TrialVideos', 'Trip',
   'TripCost', 'TripPlanner', 'Trips', 'Trust', 'TwoFactor', 'TwoTruthsGame', 'TwoTruthsRound', 'Vault', 'VaultTab', 'VibeArchive', 'VibeBridge', 'VibeCapsules',

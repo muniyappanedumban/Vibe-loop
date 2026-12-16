@@ -8,7 +8,7 @@ files on this disk, only real media containers. The finished file is looked over
 import os, re, secrets, shutil, subprocess, tempfile, time
 from . import models as M
 from . import studio_ffmpeg as SF
-from .studio_project import DOC, FPS, SHAPES, Clip, Project, files, items, joins, seconds
+from .studio_project import DOC, FPS, SHAPES, Clip, Project, files, items, meets, seconds
 
 ARATE = 48000
 STEP_MOST = int(os.environ.get("STUDIO_STEP_SEC", "1800"))
@@ -301,7 +301,7 @@ def run(job: dict) -> dict:
         try: check_files(db, job["owner"], p, set(r.value.get("lib") or []))      # asked again: a file may have been deleted or refused since
         except HTTPException as e: raise CantMake(f"{e.detail}.")
         kinds = {m.id: m.kind for m in db.scalars(select(M.MediaFile).where(M.MediaFile.id.in_({x[7:].split(".")[0] for x in files(p)})))}
-    prm = job["params"]; held: dict[str, str] = {}; total = seconds(p); over = joins(p)
+    prm = job["params"]; held: dict[str, str] = {}; total = seconds(p); over = meets(p)
     def path(url: str) -> str:
         if url not in held:
             x = path_of(url)

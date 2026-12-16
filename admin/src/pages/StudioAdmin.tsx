@@ -5,6 +5,7 @@ import { KIT } from '../App';
 import { api } from '../api';
 import { MagicAdmin } from './MagicAdmin';
 import { StudioDesk } from './StudioDesk';
+import { StudioTemplatesCard } from './StudioTemplatesCard';
 import { WatermarkCard } from './WatermarkCard';
 import { TOOL_TEXT, filmProblem, perDayProblem, toolRows, type Tool } from '../studioTools';
 
@@ -33,7 +34,7 @@ export function StudioAdmin() {
       await api('/admin/config/base', { method: 'PUT', body: { ...base, downloads: { ...DL, ...(base.downloads ?? {}), [k]: !dl[k] } } });
       await load(); setMsg('Saved (versioned, kept in the history)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="grid">
-    <StudioDesk />
+    <StudioDesk /><StudioTemplatesCard />
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Card title="Studio tools and limits">
       <p className="muted small">Nothing here shows to people until Studio jobs (features.studioJobs) is on. Higher export quality can also depend on a person's plan.</p>

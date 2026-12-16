@@ -134,10 +134,16 @@ def _found(db: Session, u: M.User, files: dict[str, M.MediaFile]) -> dict[str, d
     return {x: v for x, m in files.items() if (v := rows.get(m.id)) and v.get("owner") == u.id}
 
 
+def reads(db: Session, u: M.User) -> bool:
+    """Speech is read only while staff and the person both want it; a person's own "no" to smart help counts here too."""
+    from .ai_stop import own_off
+    return parts(db, u)["words"] and not own_off(u)
+
+
 @router.post("/studio/look")
 def ask_look(b: UrlsIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from . import studio_jobs as SJ
-    _on(db, u); words = parts(db, u)["words"]; f = _files(db, u, b.urls); have = _found(db, u, f); day = M.now_ms() - 86_400_000
+    _on(db, u); words = reads(db, u); f = _files(db, u, b.urls); have = _found(db, u, f); day = M.now_ms() - 86_400_000
     mine = [r.value for r in db.scalars(select(M.KV).where(*SJ._where("owner", u.id), kv_ms("at") > day).limit(1001)) if r.value.get("type") == "project_look"]
     going = {j["src"] for j in mine if j.get("status") in ("queued", "running")}; n = 0
     for x, m in f.items():
@@ -156,7 +162,7 @@ def found(urls: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     _on(db, u); f = _files(db, u, [x for x in urls.split(",") if x][:40]); have = _found(db, u, f); jobs = {}
     for r in db.scalars(select(M.KV).where(*SJ._where("owner", u.id)).order_by(kv_ms("at")).limit(1001)):
         if r.value.get("type") == "project_look": jobs[r.value.get("src")] = r.value.get("status")
-    return {"speech": capable() and parts(db, u)["words"], "items": {x: ({"state": "done", **{k: have[x].get(k) for k in ("sec", "strip", "shots", "quiet", "silent", "wave", "words", "lang", "look")}} if x in have else {"state": jobs.get(x) or "none"}) for x in f}}
+    return {"speech": capable() and reads(db, u), "items": {x: ({"state": "done", **{k: have[x].get(k) for k in ("sec", "strip", "shots", "quiet", "silent", "wave", "words", "lang", "look")}} if x in have else {"state": jobs.get(x) or "none"}) for x in f}}
 
 
 # ---- the plan (pure) ----------------------------------------------------------------------------------------------------------------------
