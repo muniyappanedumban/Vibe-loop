@@ -198,7 +198,7 @@ def draft_for(db: Session, owner: M.User, tier: str, rule: dict, heard: str, fir
     return ((disclosure(lang, name) + " ") if first else "") + text, lang
 
 def _queue(db: Session, owner: M.User, item: dict) -> dict:
-    row = kv_lock(db, NS, f"inbox:{owner.id}", {"items": []}); items = [x for x in ((row.value or {}).get("items") or []) if x.get("status") == "waiting"][-(MAX_INBOX - 1):]
+    row = kv_lock(db, NS, f"inbox:{owner.id}", {"items": []}); items = [x for x in ((row.value or {}).get("items") or []) if x.get("status") in ("waiting", "doing")][-(MAX_INBOX - 1):]
     it = {**item, "id": M.nid("rin"), "at": M.now_ms(), "status": "waiting"}; items.append(it); row.value = {"items": items}
     try: db.add(M.Notice(user_id=owner.id, kind="rji", title="RAJI drafted a reply", body=item["draft"][:200], route="RjiInbox", params={"id": it["id"]}, module="chat"))
     except Exception: pass
@@ -344,9 +344,16 @@ def drain_pending(db: Session) -> int:
 def inbox(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import on_for
     if not on_for(db, u): raise HTTPException(404, "Not available")
+    from . import raji_yes as Y
+    bound = Y.on(db, u)
+    if bound: Y.close_ended(db, u); db.commit()
     items = _items(db, f"inbox:{u.id}"); keep = [x for x in items if _may_stay(db, u, x)]
     if len(keep) != len(items):      # unsent, or the chat was hidden since: the copy of its words goes too
         row, items = _held(db, f"inbox:{u.id}"); items = [x for x in items if _may_stay(db, u, x)]; row.value = {"items": items}; db.commit()
+    if bound:
+        h = Y.hours_for(db, u.id)
+        return {"items": [Y.dress(x, h) for x in items if x.get("status") in ("waiting", "doing")], "sentToday": sum(1 for x in items if x.get("status") == "sent"), "bound": True}
+    items = [x for x in items if x.get("kind") != "ask"]
     return {"items": [x for x in items if x.get("status") == "waiting"], "sentToday": sum(1 for x in items if x.get("status") == "sent")}
 
 class EditIn(BaseModel): draft: str = Field(min_length=1, max_length=1000)
@@ -364,14 +371,26 @@ def _take(db: Session, u: M.User, iid: str):
 def edit(iid: str, b: EditIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import on_for
     if not on_for(db, u): raise HTTPException(404, "Not available")
-    row, items, it = _take(db, u, iid); it["draft"] = b.draft; row.value = {"items": items}; db.commit(); return it
+    from . import raji_yes as Y
+    row, items, it = _take(db, u, iid); bound = Y.on(db, u)
+    if it["kind"] == "ask":
+        k = Y.KINDS.get(it.get("does") or "")
+        if not bound or not k or not k.edit: raise HTTPException(409, "These words can't be changed here")
+        it["payload"] = k.edit(db, u, it["payload"], b.draft); it.update(Y._look(db, u, k, it["payload"]))
+    else: it["draft"] = b.draft
+    row.value = {"items": items}; db.commit(); return Y.dress(it, Y.hours_for(db, u.id)) if bound else it
+
+class SendIn(BaseModel): fp: str | None = Field(default=None, max_length=40)      # the mark of what the person saw (raji_yes)
 
 @router.post("/rji/inbox/{iid}/send")
-def send(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def send(iid: str, b: SendIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The person's tap: the draft goes out as their message or comment, labelled as RAJI's, through the ordinary paths and their checks."""
     from .rji_ai import gate
+    from . import raji_yes as Y
+    if next((x for x in _items(db, f"inbox:{u.id}") if x["id"] == iid), {}).get("kind") == "ask": return Y.do(db, u, iid, b.fp if b else None)
     g = gate(db, u, "autoReply" if _items(db, f"inbox:{u.id}") and next((x for x in _items(db, f"inbox:{u.id}") if x["id"] == iid), {}).get("kind") in ("dm", "lead") else "comments")
-    row, items, it = _take(db, u, iid)
+    row, items, it = _take(db, u, iid); seen = Y.check(db, u, it, b.fp if b else None) if Y.on(db, u) else None
+    if seen: Y.receipt(db, u.id, seen, "done")      # saved together with the message: both or neither
     if it["kind"] == "dm":
         from .routes_chat import add_message, get_conv, publish_msg
         c = get_conv(db, it["convId"], u)
@@ -391,6 +410,10 @@ def send(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
 def drop(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .rji_ai import on_for
     if not on_for(db, u): raise HTTPException(404, "Not available")
+    from . import raji_yes as Y
+    row, items = _held(db, f"inbox:{u.id}"); it = next((x for x in items if x["id"] == iid and x.get("status") == "doing"), None)
+    if it and Y.dress(it, 1)["status"] == "unsure":      # the server stopped in the middle: the person has looked for themselves
+        it["status"] = "dropped"; Y.receipt(db, u.id, it, "unsure"); row.value = {"items": items}; db.commit(); return {"ok": True}
     row, items, it = _take(db, u, iid); it["status"] = "dropped"; row.value = {"items": items}; db.commit(); return {"ok": True}
 
 
