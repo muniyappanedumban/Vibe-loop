@@ -12,7 +12,7 @@ import math, secrets
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M, shop_admin as SA, travel as T
 from .config_resolver import BASE
@@ -45,7 +45,6 @@ def hidden(db: Session) -> set[str]:
 def _pid(r: M.KV) -> str: return r.key.split(":")[0]
 def claimed(db: Session, ids: list[str]) -> dict[str, dict]:
     """place -> {id, name} of the checked business behind it. A business that was stopped or lost its check doesn't count."""
-    from . import models_ads as A
     if not ids: return {}
     rows = list(db.scalars(select(M.KV).where(M.KV.ns == CLAIM, M.KV.value["state"].as_string() == "yes", M.KV.value["place"].as_string().in_(ids)))); good = _checked(db, [r.value["org"] for r in rows])
     return {r.value["place"]: {"id": r.value["org"], "name": good[r.value["org"]]} for r in rows if r.value["org"] in good}

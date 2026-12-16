@@ -6,7 +6,7 @@ How, and its limit: a hand-kept list of words that mean the same (data/same_word
 There is no learned model in it: an idea that is not on a line of that list is found only by its own words. It costs nothing and needs no extra memory.
 It reads only the asker's own RAJI notes and LoopVib notes, when they ask. Nothing is stored about the search, and a private note is shown to its owner
 but never handed on to write an answer."""
-import difflib, re, unicodedata
+import difflib, unicodedata
 from functools import lru_cache
 from pathlib import Path
 from sqlalchemy.orm import Session
