@@ -101,6 +101,8 @@ KEPT = {
         "POST /posts/{pid}/early-access/buy"],
     "share groups (chosen_posts.py): the only name written here is the group's own, as its owner typed it; the people are picked() and listed by _people(), which leave out who is leaving": [
         "PUT /me/share-groups"],
+    "the person's own choices for the mark on saved media (watermark.py, vibeloop2): the one name in the answer is the caller's own handle, as the mark will show it; no other person is read. The ad-picture routes draw that same mark for the caller": [
+        "GET /me/watermark/choices", "PUT /me/watermark/choices", "GET /ads/pictures/mark", "POST /ads/pictures/unmark", "POST /ads/pictures/video"],
     "send to my own devices (owner 12 Dec (e), vibeloop9): only the caller's own items between the caller's own devices; 'from' is a device id of the caller, never another person": ["POST /me/handoff"],
     "Creator Room (L754): the creator opens a private Hush group with their own team; every POST /conv rule holds (blocks, leaving people left out), so the answer is the caller's own group": ["POST /me/team/room"],
     "one's own sign-up ID check (R193, signup_id.py): /me/signup-id reads only the caller's own documents and profile and answers with the state and the pre-check of their own latest document, never another person": [
