@@ -23,6 +23,7 @@ TIMES: dict[str, tuple] = {
     "sendRemindMin": (30, 5, 720, "min", "RAJI reminds the store before", "Courier and post"), "courierLookMin": (30, 30, 1440, "min", "Look for new courier steps at most every", "Courier and post"),
     "storeDays": (2, 0, 60, "days", "Store's money after delivery", "Money"), "driverDays": (2, 0, 60, "days", "Delivery person's money after delivery", "Money"), "creatorDays": (2, 0, 60, "days", "Creator's money after delivery", "Money"),
     "warningAnswerDays": (7, 1, 60, "days", "Answer to a warning", "Stores"), "paperRemindDays": (30, 1, 120, "days", "Paper reminder before the end", "Stores"), "freeDays": (7, 0, 365, "days", "Free time for a new store", "Stores"),
+    "bookRemindMin": (60, 5, 2880, "min", "Reminder before a booked visit", "Stores"),
     "printKeepH": (0, 0, 168, "hours", "Printed file is deleted after collecting, hours", "Stores"),
 }
 # the numbers of other files appear here by themselves; their own limits count
