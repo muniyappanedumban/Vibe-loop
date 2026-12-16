@@ -32,3 +32,9 @@ def test_the_bill_in_three_forms(both):      # noqa: F811
         assert get(path, x.d, "png").status_code == 404
     r = x.c.get("/me/driver/day/file?format=png", headers=x.d); assert r.status_code == 200 and r.content[:4] == b"\x89PNG"
     assert x.c.get(f"/shop/stores/{x.sid}/reports/to_stores?day=2026-12-16&format=png", headers=x.seller).content[:4] == b"\x89PNG"
+
+def test_raji_says_what_delivery_costs_and_where_the_bill_is(both):      # noqa: F811
+    from tests.test_shop_orders import put
+    x = both; o, num, p, j = packed(x); say = lambda t: ok(x.c.post("/shop/help/ask", headers=x.buyer, json={"text": t}))      # noqa: E731
+    r = say("where is my bill"); assert r["rows"][0]["to"] == "ShopBill" and r["rows"][0]["sub"] == num
+    assert put(x, x.rice, 1).status_code == 200; r = say("what is the delivery charge"); assert r["rows"][0]["to"] == "ShopCart" and "delivery" in r["say"]

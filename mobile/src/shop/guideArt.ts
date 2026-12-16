@@ -61,6 +61,9 @@ export const FILMS: Record<string, string[][]> = {
   'buyer-ways': [two('follows', 'shield'), two('shop', 'chat', 'pop', 'rise'), two('page', 'link'), two('asks', 'question', 'pop', 'bob')],
   'buyer-wrong': [two('torn', 'phone', 'shake', 'rise'), two('photo', 'back', 'drop', 'slide'), two('shop', 'helper'), two('label', 'shield')],
   'buyer-pay': [two('pays', 'money', 'pop', 'slide'), two('pin', 'call', 'shake', 'ring'), two('chat', 'code', 'pop', 'shake'), two('helper', 'question', 'pop', 'bob')],
+  'buyer-live': [two('shop', 'rider', 'pop', 'slide'), two('way', 'clock', 'pop', 'ring'), two('code', 'hands', 'shake'), one('door', 'bin')],
+  'buyer-bill': [two('pays', 'coins', 'pop', 'drop'), two('bill', 'question', 'pop', 'bob'), two('bill', 'phone', 'slide')],
+  'store-quickpay': [two('shop', 'rides', 'pop', 'ride'), two('bill', 'coins', 'pop', 'drop'), two('shop', 'rider', 'pop', 'slide'), two('chart', 'phone', 'pop', 'rise')],
   'buyer-print': [two('file', 'phone', 'slide'), two('bill', 'coins', 'pop', 'drop'), two('printer', 'bin', 'bob', 'pop'), one('hidden', 'shield')],
 };
 const DO = ['#D7E6FF', '#FFE7C2', '#E7E0FF', '#FBE0D2'], NOT = '#FFD9DD';

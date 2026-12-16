@@ -39,7 +39,8 @@ export function ShopHome({ navigation }: any) {
   const count = (n: number) => (n > 0 ? num(n) : undefined);
   return <ShopPage wide onRefresh={load}>
     <ShopOpening coming={d?.counts.coming} />
-    <Header title={$t("app.screens.shop.Find.shop", "Shop")} sub={d?.address ? $t('app.shop.deliver_to', 'Deliver to {a}').replace('{a}', `${d.address.label}, ${d.address.pin}`) : undefined} right={<CartButton navigation={navigation} />} />
+    <Header title={$t('app.shop.vibe', 'VIBE STORE')} sub={d?.address ? $t('app.shop.deliver_to', 'Deliver to {a}').replace('{a}', `${d.address.label}, ${d.address.pin}`) : undefined} right={<CartButton navigation={navigation} />} />
+    <Text style={[T.small, { marginBottom: S.sm }]}>{$t('app.shop.vibe_1', 'What you see is what you pay.')} {$t('app.shop.vibe_2', 'Everything you need. Every store. One VIBE.')}</Text>
     <SearchBox value={q} onChange={setQ} onGo={go} />
     {picture ? null : <OpeningBanner pin={d?.address?.pin} />}<ShopBanners page="home" pin={d?.address?.pin} />
     {state}
