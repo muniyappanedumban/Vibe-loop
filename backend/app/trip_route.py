@@ -1,7 +1,7 @@
 """Directions by vehicle inside the map, and the trip cost calculator (owner yes 14 Dec 2026, all of India). Both OFF, two switches of Places and travel.
 
-Directions come from our own road server (Valhalla, MIT, on open map data): its address is TRAVEL_ROUTER_URL on the server, never typed in the admin panel, and
-no outside company is asked. Without it the app opens the phone's own map. The two points are used for the answer only: not stored, not written to a log.
+Directions come from our own road server (Valhalla, MIT, on open map data): its address is TRAVEL_ROUTER_URL on the server or, when that is empty,
+the optional box in the admin (a public https address; owner 16 Dec). No company is asked that the staff did not choose. Without it the app opens the phone's own map. The two points are used for the answer only: not stored, not written to a log.
 Prices are what the staff typed, with the day they typed them; nothing typed = nothing shown, and the person types their own. No toll amount is ever guessed."""
 import logging, os
 from typing import Literal
@@ -31,9 +31,15 @@ VEHICLES = [{"id": i, "kind": k, "name": n, "fuel": f, "per": p, "tank": t} for 
     ("nexon-ev", "car", "Tata Nexon EV", "ev", 7, 40), ("innova", "car", "Toyota Innova Crysta", "diesel", 12, 55), ("ace", "car", "Tata Ace diesel", "diesel", 18, 30), ("traveller", "bus", "Force Traveller", "diesel", 10, 70))]
 
 
-def router_url() -> str:
-    u = os.environ.get("TRAVEL_ROUTER_URL", "").strip().rstrip("/")
-    return u if u.startswith(("http://", "https://")) else ""
+def _server() -> str:
+    u = os.environ.get("TRAVEL_ROUTER_URL", "").strip().rstrip("/"); return u if u.startswith(("http://", "https://")) else ""
+def router_url(db: Session | None = None) -> str:
+    """The server's own setting first, then the admin's box. Empty: the app opens the phone's own map."""
+    if u := _server(): return u
+    if db is None:
+        from .db import SessionLocal
+        with SessionLocal() as s: return router_url(s)
+    u = _kv(db).get("roadServer"); return u if isinstance(u, str) and u.startswith("https://") else ""
 
 def _kv(db: Session) -> dict:
     r = db.get(M.KV, ("settings", "travelCost")); return r.value if r is not None and isinstance(r.value, dict) else {}
@@ -48,7 +54,7 @@ def cost(state: str = "", side: Side = "glow", u: M.User = Depends(current_user)
     """Vehicles, and the fuel prices the staff typed for this state (else for all India, else none). The sum is done on the phone, so it also works without internet."""
     _need(db, u, "travelCost", side); p = _kv(db).get("prices") or {}; st = state.upper()
     row = p.get(st) or p.get("IN")
-    return {"vehicles": vehicles(db), "price": row, "priceFor": st if p.get(st) else "IN" if row else None, "states": [{"code": c, "name": n} for c, n in sorted(STATE_NAMES.items(), key=lambda x: x[1])], "directions": bool(router_url()) and may(db, u, "travelRoute", side)}
+    return {"vehicles": vehicles(db), "price": row, "priceFor": st if p.get(st) else "IN" if row else None, "states": [{"code": c, "name": n} for c, n in sorted(STATE_NAMES.items(), key=lambda x: x[1])], "directions": bool(router_url(db)) and may(db, u, "travelRoute", side)}
 
 
 # ---------- directions ----------
@@ -69,7 +75,11 @@ def ask(b: RouteIn) -> list[dict]:
     import httpx
     opts = {"use_tolls": 0.0} if b.avoidTolls and b.by != "walk" else {}
     body = {"locations": [{"lat": b.start.lat, "lon": b.start.lng}, {"lat": b.to.lat, "lon": b.to.lng}], "costing": COSTING[b.by], "units": "kilometers", "language": b.lang, "alternates": 2, **({"costing_options": {COSTING[b.by]: opts}} if opts else {})}
-    try: r = httpx.post(router_url() + "/route", json=body, timeout=12, follow_redirects=False)
+    url = router_url()
+    if not _server():
+        from .safe_links import outbound_problem
+        if not url or outbound_problem(url): log.warning("road server address refused"); raise HTTPException(503, "Directions aren't available right now. Try again in a moment.", headers={"Retry-After": "30"})
+    try: r = httpx.post(url + "/route", json=body, timeout=12, follow_redirects=False)
     except httpx.TimeoutException: raise HTTPException(503, "Directions are slow right now. Try again in a moment.", headers={"Retry-After": "30"})
     except httpx.HTTPError: log.warning("road server not reachable"); raise HTTPException(503, "Directions aren't available right now. Try again in a moment.", headers={"Retry-After": "30"})
     if r.status_code == 400: raise HTTPException(404, "No road found between these two places for this vehicle.")
@@ -81,7 +91,7 @@ def ask(b: RouteIn) -> list[dict]:
 @router.post("/travel/route")
 def route(b: RouteIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "travelMap", b.side); _need(db, u, "travelRoute", b.side)
-    if not router_url(): raise HTTPException(503, "Directions aren't set up on this server yet.")
+    if not router_url(db): raise HTTPException(503, "Directions aren't set up on this server yet.")
     if km(b.start.lat, b.start.lng, b.to.lat, b.to.lng) > MOST_KM[b.by]: raise HTTPException(422, "That is too far to walk. Choose a vehicle." if b.by == "walk" else "That is too far for this vehicle.")
     from .ratelimit import _deny, limiter
     if (retry := limiter.hit(f"route:{u.id}", PER_HOUR, 3600)): _deny(retry)
@@ -98,7 +108,7 @@ class Vehicle(BaseModel):
 class VehiclesIn(BaseModel): vehicles: list[Vehicle] = Field(max_length=100)
 
 def _admin(db: Session) -> dict:
-    v = _kv(db); return {"roadServer": bool(router_url()), "prices": v.get("prices") or {}, "vehicles": vehicles(db), "ownVehicles": bool(v.get("vehicles")), "states": [{"code": "IN", "name": "All India"}] + [{"code": c, "name": n} for c, n in sorted(STATE_NAMES.items(), key=lambda x: x[1])]}
+    v = _kv(db); return {"roadServer": bool(router_url(db)), "roadServerFixed": bool(_server()), "roadServerUrl": "" if _server() else router_url(db), "prices": v.get("prices") or {}, "vehicles": vehicles(db), "ownVehicles": bool(v.get("vehicles")), "states": [{"code": "IN", "name": "All India"}] + [{"code": c, "name": n} for c, n in sorted(STATE_NAMES.items(), key=lambda x: x[1])]}
 
 def _save(db: Session, a: M.User, what: str, note: str, **new):
     from .settings_guard import hold_settings
@@ -125,10 +135,23 @@ def set_vehicles(b: VehiclesIn, a: M.User = Depends(WRITE), db: Session = Depend
     if len({v.id for v in b.vehicles}) != len(b.vehicles): raise HTTPException(422, "Two vehicles have the same ID")
     return _save(db, a, "travel.vehicles", f"{len(b.vehicles)} vehicles", vehicles=[v.model_dump() for v in b.vehicles])
 
+class RoadIn(BaseModel): url: str = Field("", max_length=200, pattern=r"^(https://[A-Za-z0-9.-]+(:\d{1,5})?(/[A-Za-z0-9._~/-]*)?)?$")
+
+@router.put("/admin/travel/route/server")
+def set_road(b: RoadIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """Optional. The start and end of a trip go to this address, so it must be a road server (Valhalla) of our own. Empty: the phone's own map app, as before."""
+    if _server(): raise HTTPException(409, "The address is set on the server itself (TRAVEL_ROUTER_URL), so this box isn't used")
+    u = b.url.rstrip("/")
+    if u:
+        from .safe_links import outbound_problem
+        if no := outbound_problem(u): raise HTTPException(422, no)
+    return _save(db, a, "travel.road", u or "removed", roadServer=u)
+
 @router.post("/admin/travel/route/test")
 def test_route(a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """Bengaluru to Mysuru by car, so the staff see that the road server answers. Two fixed public places."""
-    if not router_url(): return {"ok": False, "says": "The road server's address isn't set on this server (TRAVEL_ROUTER_URL)."}
+    if not router_url(db): return {"ok": False, "says": "No road server is set (the box above, or TRAVEL_ROUTER_URL on the server). Directions open the phone's own map app."}
+    db.commit()
     try: w = ask(RouteIn(start=Pt(lat=12.9767, lng=77.5713), to=Pt(lat=12.3052, lng=76.6552)))[0]
     except HTTPException as e: return {"ok": False, "says": str(e.detail)}
     return {"ok": True, "says": f"Bengaluru to Mysuru by car: {w['km']} km, {w['min']} min"}

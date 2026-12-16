@@ -2963,6 +2963,18 @@
     "name": "Trip sheet (PDF)",
     "line": "A trip as a PDF to keep without internet: stops, costs, local rules and emergency numbers."
   },
+  "travelLines": {
+    "name": "Metro and bus lines",
+    "line": "Lines near the middle of the map with their stops in order, from open data the staff load. For looking only: no tickets."
+  },
+  "travelLive": {
+    "name": "Live times at stops",
+    "line": "The next metro or bus, only in a city where staff typed a live feed. Without one people read that there are no live times."
+  },
+  "travelBookLinks": {
+    "name": "Booking links for trains, buses and flights",
+    "line": "Official sites as buttons. Off: people see these three without any booking button or link."
+  },
   "travelGo": {
     "name": "Ways to go",
     "line": "Car, bus, train or flight between two places: about how long, the nearest station, and the official site. No key needed, nothing live."

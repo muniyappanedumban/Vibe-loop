@@ -14,6 +14,8 @@ import { PlaceReviews } from '../components/PlaceReviews';
 import { AddPlace, ReportPlace } from '../components/PlaceSuggest';
 import { RoadReports } from '../components/RoadReports';
 import { RouteLine, RoutePanel } from '../components/MapRoute';
+import { TransitLines } from '../components/TransitLines';
+import { TRANSIT_LAYERS } from '../lib/transit';
 import { Way, decodeLine, fitWay } from '../lib/tripRoute';
 import { addSeen, clearSeen, loadSeen } from '../lib/placeHistory';
 import { call } from '../lib/api';
@@ -185,6 +187,8 @@ export function CityMap({ route, navigation }: any) {
           : layer === nearLayer('charge') ? $t("app.screens.CityMap.charge_note", "Charging places from open map data. We can't tell if a charger is free or working right now.")
           : $t("app.screens.CityMap.near_note", "Places within 5 km of the middle of the map. Your place is used only to move the map; it is not saved or shown to anyone.")}</Text>
       </View> : null}
+      {!off && TRANSIT_LAYERS.includes(layer) ? <TransitLines side={side} layer={layer} at={mid} on={info.lines === true && z >= 11}
+        onLine={ps => { setWay(ps.map(p => ({ lat: p.lat, lng: p.lng }))); const f = ps.length ? fitWay(ps, w, H) : null; if (f) { setMid(f.mid); setZ(Math.max(11, f.z)); } }} onStop={p => { setMid({ lat: p.lat, lng: p.lng }); if (z < 14) setZ(14); }} /> : null}
       {!info.tiles && !off && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.no_ground", "The map background isn't set yet, so only the places are shown.")}</Text> : null}
       {z < 11 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.zoom_in", "Zoom in, or pick a city, to see places.")}</Text>
         : !pins.length && !show3 ? <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.CityMap.none_here", "No places here yet.")}</Text> : null}

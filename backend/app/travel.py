@@ -60,6 +60,12 @@ PARTS |= {"travelCity3d": "Cities in 3D on the map (owner 16 Dec; old phones kee
 for _k in ("travelCity3d", "travelMapVideo"): BASE["features"].setdefault(_k, False)
 PARTS["travelGo"] = "Ways to go: car, bus, train or flight between two places, with the nearest station and the official site (owner 16 Dec; no key, nothing live)"
 MAP_KEYS = (*MAP_KEYS, "travelCity3d", "travelMapVideo")
+# 16 Dec 2026 evening (travel_lines.py): metro, bus and flight are for looking only.
+PARTS |= {"travelLines": "Metro and bus lines on the map, with their stops in order, from open data you load (owner 16 Dec; show only, no booking)", "travelLive": "Live times at a stop: only where you typed a city's live feed; everywhere else people read 'no live times' (owner 16 Dec; the key is optional)",
+          "travelBookLinks": "Official booking sites for trains, buses and flights, as buttons and links. Keep it off: the owner wants these three for looking only (16 Dec)"}
+for _k in ("travelLines", "travelLive", "travelBookLinks"): BASE["features"].setdefault(_k, False)
+MAP_KEYS = (*MAP_KEYS, "travelLines", "travelLive")
+TRANSIT = ("station", "metro", "bus_station", "aerodrome")
 NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
 KEYS = ("travel", *PARTS)
@@ -150,8 +156,16 @@ def km(a: float, b: float, c: float, d: float) -> float:
     from .routes_places import _km
     return _km(a, b, c, d)
 
+def _site(p: TravelPlace) -> str:
+    """A station's, bus stand's or airport's own site may lead to tickets: shown only with the booking links switch."""
+    if p.site and p.kind in TRANSIT:
+        from sqlalchemy.orm import object_session
+        from .realtime import feature
+        db = object_session(p); return p.site if db is not None and feature(db, None, "travelBookLinks") else ""
+    return p.site
+
 def _json(p: TravelPlace, d: float | None = None) -> dict:
-    return {"id": p.id, "name": p.name, "kind": p.kind, "hours": p.hours, "phone": p.phone, "site": p.site, "lat": p.lat, "lng": p.lng, **({} if d is None else {"km": round(d, 2)}), **({"more": p.more} if p.more else {})}
+    return {"id": p.id, "name": p.name, "kind": p.kind, "hours": p.hours, "phone": p.phone, "site": _site(p), "lat": p.lat, "lng": p.lng, **({} if d is None else {"km": round(d, 2)}), **({"more": p.more} if p.more else {})}
 
 _DAYS = ("mo", "tu", "we", "th", "fr", "sa", "su")
 def open_now(hours: str, now: tuple[int, int] | None = None) -> bool | None:
@@ -318,7 +332,7 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
             "more": [{"key": k, "name": name} for k, (sw, name, _) in MORE.items() if may(db, u, sw, side)],
             "filter": ({"wheels": list(WHEELS), "fuel": list(FUELS), "plugs": list(PLUGS)} if may(db, u, "travelFilter", side) else None), "emergency": may(db, u, "travelEmergency", side), "home": may(db, u, "travelHome", side), "tilt": may(db, u, "travelMap3d", side), **__import__("app.city3d", fromlist=["map_part"]).map_part(db, u, side), "reviews": may(db, u, "travelReviews", side),
             "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side), "villages": may(db, u, "travelVillages", side), "streets": may(db, u, "travelStreets", side), "forYou": may(db, u, "travelForYou", side), "ask": may(db, u, "travelAsk", side), "history": may(db, u, "travelHistory", side), "picks": may(db, u, "travelPicks", side),
-            "route": may(db, u, "travelRoute", side) and bool(__import__("app.trip_route", fromlist=["router_url"]).router_url()), "cost": may(db, u, "travelCost", side), "go": may(db, u, "travelGo", side), "roadNotes": may(db, u, "travelRoadNotes", side), "local": may(db, u, "travelLocal", side),
+            "route": may(db, u, "travelRoute", side) and bool(__import__("app.trip_route", fromlist=["router_url"]).router_url(db)), "lines": may(db, u, "travelLines", side), "cost": may(db, u, "travelCost", side), "go": may(db, u, "travelGo", side), "roadNotes": may(db, u, "travelRoadNotes", side), "local": may(db, u, "travelLocal", side),
             "suggest": [{"kind": k, "name": SUGGEST_KINDS[k]} for k in SUGGEST_KINDS] if may(db, u, "travelSuggest", side) else []}
 
 # ---------- customer reviews of a place (owner 13 Dec 2026): the reviews table, type "place". One per person per place; staff hide them in Admin > Reviews. ----------

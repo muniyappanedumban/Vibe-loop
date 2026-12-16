@@ -39,7 +39,7 @@ export function WaysToGo({ route }: any) {
       {links(w.sites)}</Card>)}
       {info.stays.length ? <Card style={{ marginBottom: S.sm }}><Text style={T.h3}>{$t(K + 'stays', "Places to stay")}</Text>{links(info.stays)}</Card> : null}
       <Btn small kind="ink" icon="compass" style={{ alignSelf: 'flex-start', marginBottom: S.sm }} title={$t(K + 'own_map', "Directions in your map app")} onPress={() => b && openMapApp(b)} />
-      <Text style={[T.small, { color: C.inkSoft }]}>{`${$t(K + 'note', "Worked out from the distance, not live. Check times, seats and prices on the official site before you go.")} ${info.credit}`}</Text></> : null}
+      <Text style={[T.small, { color: C.inkSoft }]}>{`${$t(K + 'look', "Worked out from the distance, not live. LoopVib sells no tickets: check times and seats with the station, stand or airport.")} ${info.credit}`}</Text></> : null}
     {toast}
   </Screen>;
 }
