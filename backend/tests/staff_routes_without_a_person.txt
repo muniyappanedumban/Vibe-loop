@@ -154,6 +154,7 @@
 /admin/lead-forms/{fid}/review
 /admin/legal/policies/{slug}/approve
 /admin/legal/policies/{slug}/publish-request
+/admin/legal/policies/{slug}/read-by-lawyer
 /admin/live/{lid}/stop
 /admin/main-switches/{key}
 /admin/make/{pid}/copy
@@ -322,6 +323,8 @@
 /admin/keys/{kid}/care
 /admin/story3d/reports/{h}
 /admin/studio/work/{jid}/{do}
+/admin/auto-jobs/{name}
+/admin/auto-jobs/{name}/run
 /admin/raji/pictures/{pid}
 /admin/raji/pictures/{pid}/image
 /admin/people-groups/{kind}

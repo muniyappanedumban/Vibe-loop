@@ -1166,6 +1166,9 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
         u.settings = s
         if was and not u.suspended:
             from .privacy_act import after_suspension; moved = after_suspension(db, u)
+        if was != u.suspended:
+            from .account_notices import told as _told
+            _told(db, u.id, "account.stopped", until="") if u.suspended else _told(db, u.id, "account.back")
     if "mfaRequired" in b: u.mfa_required = bool(b["mfaRequired"])
     audit(db, a.handle, "admin.user_update", f"{u.handle} {b}"); db.commit()
     from .privacy_act import told_later; told_later(moved, u.id)
@@ -1543,6 +1546,7 @@ from . import routes_recovery; app.include_router(routes_recovery.router)  # ema
 from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # noqa: F401  # models_onetap registers its tables with the models on import. OneTap orders (all switches off; nothing is connected)
+from . import account_notices, family_people, group_kinds; app.include_router(account_notices.router); app.include_router(family_people.router)  # what people are told about their account (accountNotices, OFF); a family of people (familyPeople, OFF)
 from . import own_people; app.include_router(own_people.router)  # for my family, order together, my food choices and the way to my door (ownFamily, ownTogether, ownNotes, ownLost: OFF)
 from . import own_raji; app.include_router(own_raji.router)  # RAJI for them, lunch week, a store's one list, how videos did (all OFF); before own_apps: /own-apps/ask
 from . import own_plans; app.include_router(own_plans.router)  # a dish on a video, an event plan, a trip with friends (OFF)
@@ -1759,7 +1763,7 @@ from . import mood_bubble; app.include_router(mood_bubble.router)  # L1268 Mood 
 from . import hype_circle; app.include_router(hype_circle.router)  # L731 Hype Circle: a creator's new public Drops go to one group they own (features.hypeCircle OFF; vibeloop4)
 from . import content_licence; app.include_router(content_licence.router)  # L1421 content licensing terms: an author picks reuse terms, the list is an admin setting (features.contentLicensing OFF; vibeloop5)
 from . import rji_ai, rji_plans, rji_models, rji_chat, rji_voice, rji_auto, rji_content, rji_shield, rji_phone, rji_support, rji_studio, rji_editor, rji_admin, rji_match, rji_brief, rji_vision, rji_translate, rji_agent, rji_assist, rji_team, rji_learn, rji_insights, lawful_requests  # RAJI (owner GO 12 Dec): the assistant; features.rji + 15 engine switches, all OFF
-from . import rji_extra, raji_paper; app.include_router(rji_extra.router); app.include_router(raji_paper.router); from . import raji_trust, rji_pictures; app.include_router(raji_trust.router); app.include_router(rji_pictures.router)      # Catch me up, Talk to RAJI, marketing helper (16 Dec; all OFF)
+from . import rji_extra, raji_paper, raji_folders; app.include_router(raji_folders.router); app.include_router(rji_extra.router); app.include_router(raji_paper.router); from . import raji_trust, rji_pictures; app.include_router(raji_trust.router); app.include_router(rji_pictures.router)      # Catch me up, Talk to RAJI, marketing helper (16 Dec; all OFF)
 app.include_router(rji_ai.router); app.include_router(rji_plans.router); app.include_router(rji_models.router); app.include_router(rji_chat.router); app.include_router(rji_voice.router); app.include_router(rji_auto.router); app.include_router(rji_content.router); app.include_router(rji_shield.router); app.include_router(rji_phone.router); app.include_router(rji_support.router); app.include_router(rji_studio.router); app.include_router(rji_admin.router); app.include_router(rji_editor.router); app.include_router(rji_match.router); app.include_router(rji_brief.router); app.include_router(rji_vision.router); app.include_router(rji_translate.router); app.include_router(rji_agent.router); app.include_router(rji_assist.router); app.include_router(rji_team.router); app.include_router(rji_learn.router); app.include_router(rji_insights.router); app.include_router(lawful_requests.router)
 from . import rji_limits as _rji_limits; app.include_router(_rji_limits.router); from . import raji_yes as _raji_yes; app.include_router(_raji_yes.router)  # prices by area and person, monthly limits (OFF)
 from . import rji_call; app.include_router(rji_call.router)  # RAJI on a call (owner 15 Dec): both say yes, adults, no sound kept; rjiOnCall OFF
@@ -1792,6 +1796,9 @@ from . import social_extras as _social_extras; app.include_router(_social_extras
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)
 from . import creator_cards; app.include_router(creator_cards.router)  # L1538 Collab Map + Creator Trust Card, read-only (features.collabMap / creatorTrustCard OFF; vibeloop6)
+from . import job_control; app.include_router(job_control.router)      # one list of the automatic jobs for staff (jobsDesk, OFF)
+from . import special_accounts; app.include_router(special_accounts.router)      # one special account for brands, creators, ambassadors and editions (specialAccounts, OFF)
+from . import learn_certificate; app.include_router(learn_certificate.router)      # a number for a finished course (learnRouteCertificate, OFF)
 from . import routes_learn_route_more; app.include_router(routes_learn_route_more.router)  # R186 Learn Route: saved, planner, map point, landing names (each switch OFF; vibeloop5)
 from . import learn_route_ads; app.include_router(learn_route_ads.router)  # R186 Learn Route ads (learnRouteAds + learnRouteAdsWeb / learnRouteAdsMobile, OFF)
 from . import ads_guide21  # noqa: F401  R191 part 5: the 21-step campaign guide on the Ads website (features["adworks.guide21"] OFF; vibeloop5)

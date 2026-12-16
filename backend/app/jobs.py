@@ -20,6 +20,7 @@ _expected: dict[str, float] = {}      # every job this version has, also where W
 _elsewhere: set[str] = set()          # another process leads it
 _erred: set[str] = set()              # logged an error since its last wait()
 _told: dict[str, float] = {}
+_last: dict[str, tuple[str, float]] = {}      # the last error of each job (the kind only, never whom it was about), for the staff list (job_control)
 _fails: dict[str, int] = {}             # runs in a row that logged an error
 _lock = threading.Lock()
 KEY = "vl:jobs:hb:"
@@ -39,7 +40,7 @@ class _Errors(logging.Handler):
     def filter(self, r: logging.LogRecord):
         name = threading.current_thread().name
         if name not in _expected or r.levelno < logging.ERROR: return False
-        _erred.add(name)
+        _erred.add(name); _last[name] = (str(r.msg)[:160] + (f" ({r.exc_info[0].__name__})" if r.exc_info and r.exc_info[0] else ""), time.time())
         if time.time() - _told.get(name, 0) < 600: return False
         _told[name] = time.time(); return True
     def emit(self, r: logging.LogRecord):
@@ -61,6 +62,7 @@ def each(db, *steps):
 
 def beat(name: str, interval: float, fails: int = 0):
     d = {"at": time.time(), "interval": float(interval), "pid": os.getpid(), "fails": fails}
+    if name in _last: d["err"], d["errAt"] = _last[name]
     with _lock: _beats[name] = d
     r = _redis()
     if r:
@@ -88,11 +90,28 @@ class _Beat:
     def wait(self, timeout=None):
         _fails[self.name] = _fails.get(self.name, 0) + 1 if self.name in _erred else 0; _erred.discard(self.name)
         beat(self.name, timeout or 60, _fails[self.name])
-        done = self.ev.wait(timeout)
+        done = _nap(self.name, self.ev, timeout)
         if not done and self.token is not None and not _still(self.name, self.token): raise LostLock(self.name)
         return done
     def is_set(self): return self.ev.is_set()
     def set(self): self.ev.set()
+
+def _nap(name: str, ev, timeout) -> bool:
+    """The waiting between two runs. Staff may end it early or hold the job back (job_control, OFF). True: the program stops."""
+    from .job_control import woken
+    if timeout is None: return ev.wait()
+    end, since = time.monotonic() + timeout, int(time.time() * 1000)
+    while True:
+        left = end - time.monotonic()
+        if left <= 0 or woken(name, since): return ev.is_set() or _hold(name, ev)
+        if ev.wait(min(left, 10)): return True
+
+def _hold(name: str, ev) -> bool:
+    from .job_control import held
+    while held(name):
+        beat(name, 60, _fails.get(name, 0))
+        if ev.wait(10): return True
+    return False
 
 class LostLock(Exception): """The connection with the leader locks ended: another process may lead this job now."""
 
@@ -158,6 +177,8 @@ def _run(name: str, fn, stop: threading.Event, args: tuple, leader: bool = True)
             if leader and (token := _take(name)) is None: _elsewhere.add(name)
             else:      # leader=False: every process runs one (e.g. render claims jobs with SKIP LOCKED), heartbeats only
                 if leader: _elsewhere.discard(name); beat(name, 60); log.info("job %s: leader in pid %s", name, os.getpid())
+                if _hold(name, stop): return None
+                if token is not None and not _still(name, token): raise LostLock(name)
                 return fn(_Beat(name, stop, token), *args)
         except LostLock: log.warning("job %s: the lock connection ended, asking again", name)
         except Exception: log.exception("job %s crashed — retrying", name)

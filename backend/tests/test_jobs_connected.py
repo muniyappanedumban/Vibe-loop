@@ -59,7 +59,7 @@ def test_a_failing_job_reaches_the_admin(monkeypatch):
     got = []; monkeypatch.setattr(O, "capture", lambda source, message, stack="", **k: got.append((source, message, stack)))
     monkeypatch.setattr(jobs, "_redis", lambda: None); monkeypatch.setattr(jobs, "MODE", "all")
     runs = []; stop = threading.Event()
-    monkeypatch.setattr(stop, "wait", lambda s=None: False)
+    monkeypatch.setattr(jobs, "_nap", lambda name, ev, s: False)      # the waiting is cut into pieces of ten seconds (job_control)
     def fn(st):
         for _ in range(2):
             try: raise RuntimeError("no table")

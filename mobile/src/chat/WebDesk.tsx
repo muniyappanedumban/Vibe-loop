@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
 import { useConfig, t as $t } from '../lib/config';
+import { RajiRailItem } from '../components/RajiRailItem';
 import { C, T } from '../theme/tokens';
 import { ChatIcon } from './ChatIcon';
 import { GroundRoom, SkyGlassGround } from '../components/SkyGlassGround';
@@ -56,6 +57,7 @@ export function DeskPage({ navigation, wide, children }: { /** a chat: the list 
             <ChatIcon name={icon} size={22} color={C.inkSoft} />
             <Text numberOfLines={1} style={[T.small, { fontSize: 11 }]}>{label}</Text>
           </Pressable>))}
+        <RajiRailItem navigation={navigation} />
       </View>
       <View style={{ flex: 1, alignItems: 'center', overflow: 'hidden' }}><View style={{ flex: 1, width: '100%', maxWidth: wide ? undefined : COLUMN }}><GroundRoom.Provider value={room}>{children}</GroundRoom.Provider></View></View>
     </View>

@@ -17,6 +17,23 @@ export const pointErr = (lat: string, lng: string): string => { const a = lat.tr
   return Number.isFinite(x) && Number.isFinite(y) && x >= 6 && x <= 37.6 && y >= 68 && y <= 97.5 ? '' : 'The map point must be inside India (latitude 6 to 37.6, longitude 68 to 97.5).'; };
 const blank = { category: '', kind: 'physical' as 'physical' | 'online', name: '', address: '', url: '', price: 'free' as 'free' | 'paid' | 'external', summary: '', pins: '', lat: '', lng: '', business: '' };
 
+type Cert = { id: string; course: string; status: 'waiting' | 'yes' | 'no' | 'back'; note: string; userId: string; handle: string; name: string; evidence: string[]; certificate?: string };
+/** "I finished this course": look at the proof, then yes or no; one that was given can be taken back (learnRouteCertificate, OFF). */
+function Certificates() {
+  const { Card, CaseFile } = KIT; const [status, setStatus] = useState<Cert['status']>('waiting'); const r = useApi<{ items: Cert[] }>(`/admin/learn-route/certificates?status=${status}`);
+  const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const act = async (c: Cert, decision: 'yes' | 'no' | 'back') => { const reason = await ask(decision === 'yes' ? 'What did you see on the proof? (kept in the audit log)' : 'Why? The person reads this.'); if (!reason || reason.trim().length < 3) return;
+    setBusy(true); try { await api(`/admin/learn-route/certificates/${encodeURIComponent(c.userId)}/${encodeURIComponent(c.id)}`, { method: 'POST', body: { decision, reason: reason.trim().slice(0, 300) } }); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <Card title="Course certificates" extra={<select aria-label="Which certificates" value={status} onChange={e => setStatus(e.target.value as Cert['status'])}><option value="waiting">Waiting for a check</option><option value="yes">Given</option><option value="no">Not accepted</option><option value="back">Taken back</option></select>}>
+    <p className="small muted">The certificate says that LoopVib saw a proof, not that LoopVib gave the course. Say yes only when the proof shows the person's name and the course.</p>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.items.length ? <p className="muted">None here.</p> :
+      <table className="tbl stack"><tbody>{r.data.items.map(c => <tr key={c.userId + c.id}><td><b>{c.course}</b><div className="small muted">{c.name} · {c.handle}{c.certificate ? ` · ${c.certificate}` : ''}{c.note ? ` · ${c.note}` : ''}</div></td>
+        <td>{c.evidence.map((f, i) => <CaseFile key={f} url={`/admin/case-files/course/${encodeURIComponent(c.userId)}/${encodeURIComponent(c.id)}/${f.slice(7)}`} label={`file ${i + 1}`} />)}</td>
+        <td><div className="row" style={{ gap: 4 }}>{c.status === 'waiting' ? <><button className="btn sm prism" disabled={busy} onClick={() => act(c, 'yes')}>Yes</button><button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'no')}>No</button></> : c.status === 'yes' ? <button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'back')}>Take back</button> : null}</div></td></tr>)}</tbody></table>}
+  </Card>;
+}
+
 export function LearnRouteDesk() {
   const { Card, Pill } = KIT;
   const cats = useApi<{ items: Cat[] }>('/admin/learn-route/categories');
@@ -80,6 +97,7 @@ export function LearnRouteDesk() {
             {l.status !== 'archived' ? <button className="btn sm ghost" disabled={busy} onClick={() => setBusiness(l)}>Business</button> : null}
           </td></tr>)}</tbody></table>}
     </Card>
+    <Certificates />
     <Card title="New listing">
       <p className="small muted">Only real places and courses you have checked. A place needs its full address; an online course needs the exact https link to the course, not a home page.</p>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>

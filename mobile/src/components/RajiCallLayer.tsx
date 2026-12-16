@@ -9,7 +9,7 @@ import { liveSheet } from '../theme/liveSheet';
 import { canOnPhone } from '../lib/phoneTranscript';
 import { addHeard, callReads, lineOf, listens, onlyCaptions, view, type Heard, type RajiCallState, type Summary } from '../lib/rajiCall';
 
-export function RajiCallLayer({ callId, live, muted = false, name = '', top = 124 }: { callId: string | null; live: boolean; muted?: boolean; name?: string; top?: number }) {
+export function RajiCallLayer({ callId, live, muted = false, name = '', top = 124, right = 12 }: { callId: string | null; live: boolean; muted?: boolean; name?: string; top?: number; right?: number }) {
   const me = useSession(x => x.activeId) ?? '';
   const a = useSwitch('raji01'), b = useSwitch('rji'), c = useSwitch('rjiOnCall'), tr = useSwitch('rjiCallTranslate'), sm = useSwitch('rjiCallSummary');
   const cap = useSwitch('callCaptions'), raji = a && b && c, lang = `${useShownLang()}-IN`;
@@ -37,7 +37,7 @@ export function RajiCallLayer({ callId, live, muted = false, name = '', top = 12
   if (!shown || !s) return null;
   const v = view(s, me), who = name || $t('app.raji.call.they', 'They'), capsOnly = onlyCaptions(s.parts), no = s.noWords ?? [];
   const parts = [...(tr ? ['translate'] : []), ...(sm ? ['summary'] : []), ...(cap ? ['captions'] : [])];
-  return (<View pointerEvents="box-none" style={[st.wrap, { top }]}>
+  return (<View pointerEvents="box-none" style={[st.wrap, { top, right }]}>
     {v === 'on' ? <View accessibilityRole="alert" style={st.sign}><Text style={st.signText}>{capsOnly ? $t('app.raji.call.cap_sign', 'Captions are on. Both of you said yes. Nothing is kept.') : $t('app.raji.call.sign', 'RAJI is on this call. Both of you said yes. No sound is kept.')}</Text>
       {no.includes(me) ? <Text style={st.note}>{$t('app.raji.call.cant_me', "This phone can't read speech during a call, so your words aren't shown.")}</Text> : quiet ? <Text style={st.note}>{$t('app.raji.call.quiet', "No words from you yet. Some phones can't read speech during a call.")}</Text> : null}
       {no.some(x => x !== me) ? <Text style={st.note}>{$t('app.raji.call.cant_they', "{name}: their phone can't read speech during a call, so no captions of them.").replace('{name}', who)}</Text> : null}
