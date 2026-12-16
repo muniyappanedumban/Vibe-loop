@@ -135,6 +135,18 @@
     "name": "Home screen widget",
     "line": "People can put LoopVib on their home screen: new message and alert numbers and a post button, no chat words. Needs the next app version."
   },
+  "shopRing": {
+    "name": "Orders that ring",
+    "line": "A new order or delivery job rings like a call until somebody answers. Needs the next app version."
+  },
+  "shopDrivers": {
+    "name": "Delivery people",
+    "line": "People join to deliver orders. Nobody gets a job before staff accepted every paper."
+  },
+  "shopLiveMap": {
+    "name": "Where my order is",
+    "line": "Buyers see the driver on a map while the order is on the way. Gone when the job ends."
+  },
   "liveLocation": {
     "name": "Live location in a chat",
     "line": "A person can share where they are with one chat for a set time. It ends by itself."
