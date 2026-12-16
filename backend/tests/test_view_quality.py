@@ -121,3 +121,8 @@ def test_the_creators_own_numbers(client, riya, on):
     me = client.get("/me", headers=riya).json()["id"]
     with SessionLocal() as db: db.add(D(item_id="cv9", day=Y, kind="video", author_id=me, seen=5, ok=3, ok_ms=30_000, held=0, held_ms=0, out={"repeat": 2})); db.commit()
     j = client.get("/me/counted-views", headers=riya).json(); assert (j["seen"], j["counted"], j["watchSec"], j["leftOut"]) == (5, 3, 30, {"repeat": 2}) and j["items"][0]["id"] == "cv9"
+
+def test_watch_time_is_never_longer_than_the_video(client, riya, on):
+    video("cvl")
+    with SessionLocal() as db: db.merge(M.MediaFile(id="med_cvl", owner_id="u5", kind="video", mime="video/mp4", size=1, name="a", duration_sec=12, at=M.now_ms())); db.commit()
+    ping(client, riya, "cvl"); back(30); ping(client, riya, "cvl", 30_000); assert marks("cvl") == [("ok", "")]; yesterday(); close(); assert one("cvl").ok_ms == 12_000

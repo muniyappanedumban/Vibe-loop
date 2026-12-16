@@ -142,6 +142,7 @@ def keep(db: Session, uid: str) -> None:
     if not db.scalar(select(K.id).limit(1)): return
     first = (dt.date.fromisoformat(_day()) - dt.timedelta(days=2)).isoformat()
     for pid, day, ms in db.execute(select(V.post_id, V.day, V.ok_ms).where(V.viewer_id == uid, V.day >= first, V.qual == "ok")).all():
+        p = db.get(M.Post, pid); most = length_of(db, p) if p else None; ms = min(ms, most or ms)
         db.execute(update(K).where(K.item_id == pid, K.who == who(pid, uid), K.day == day).values(ms=K.ms + ms))
 
 
@@ -193,11 +194,11 @@ def close_one(db: Session, kind: str, item_id: str, day: str, r: dict) -> bool:
     by = {(s, x): (n, int(ms)) for s, x, n, ms in db.execute(select(K.state, K.reason, func.count(), func.coalesce(func.sum(K.ms), 0)).where(*w).group_by(K.state, K.reason))}
     ok, ms = by.pop(("ok", ""), (0, 0)); out = {x: n for (_, x), (n, _) in by.items()}; marks = ok + sum(out.values())
     if kind == "video":
-        n, more = db.execute(select(func.count(), func.coalesce(func.sum(V.ok_ms).filter(V.qual == "ok"), 0)).where(V.post_id == item_id, V.day == day)).one()
+        length = length_of(db, it); one = func.least(V.ok_ms, length) if length else V.ok_ms      # watched twice in one day is once its length
+        n, more = db.execute(select(func.count(), func.coalesce(func.sum(one).filter(V.qual == "ok"), 0)).where(V.post_id == item_id, V.day == day)).one()
         seen = max(n, marks); ms += int(more)
         if seen > marks: out["short"] = out.get("short", 0) + seen - marks
         if it.hidden and ok: out["removed"], ok, ms = ok, 0, 0      # taken away by staff, by a rights holder's notice or by its creator
-        length = length_of(db, it)
     else: seen, length = marks, (it.ended_at or 0) - (it.started_at or it.ended_at or 0)
     why = odd(db, kind, item_id, it.author_id, day, ok, r)
     return insert_once(db, D, item_id=item_id, day=day, kind=kind, author_id=it.author_id, seen=seen, ok=0 if why else ok, ok_ms=0 if why else ms, held=ok if why else 0, held_ms=ms if why else 0, out=out,
