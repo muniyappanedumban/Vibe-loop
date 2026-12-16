@@ -186,7 +186,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     from .rji_ai import gate, settings_of
     from .realtime import feature
     g = g or gate(db, u, "chat"); enforce_write("assistant", u.id, ip)
-    from . import clear_sound, media_player, rji_phone
+    from . import clear_sound, media_player, raji_parts, rji_phone
     s = settings_of(db, u); text, had_secret = mask(text_in.strip()); text, woke = rji_phone.strip_wake(text, rji_phone.config(db)) if voice or text[:2].lower() in ("rj", "he", "ok", "आर") else (text, False)
     from .rji_languages import answers_in
     lang = answers_in(db, pick_lang(db, u, s, text or text_in, asked_lang, heard))
@@ -228,6 +228,8 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         reply["intent"] = "player"; parts.append(ask["say"]); reply["actions"].append({"label": ask["label"], "player": ask["player"]})
     elif (nav := take_me(text, lambda k: feature(db, u, k) is True) or (take_me_own(text, plain_names.own(db)["words"]) if feature(db, u, "ownNames") is True and feature(db, u, "skyline") is True else None)):
         reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({k: nav[k] for k in ("label", "route", "params") if k in nav})
+    elif (nav := raji_parts.part_answer(db, u, _flat(text))):      # the new parts, filled in with the person's own words; they tap Save there
+        reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({"label": "Open it", "route": nav["open"], **({"params": nav["params"]} if nav.get("params") else {})})
     elif s["switches"].get("phone") and feature(db, u, "rjiPhone") is True and (it := rji_phone.parse(text, rji_phone.config(db))):
         reply["intent"] = "phone"; reply["phone"] = it; parts.append(it["say"])
         if it.get("android") or it.get("ios"): reply["actions"].append({"label": "Yes, open it", "url": it.get("android") or it.get("ios"), "ios": it.get("ios"), "android": it.get("android")})
