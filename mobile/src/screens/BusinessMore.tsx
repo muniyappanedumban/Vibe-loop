@@ -28,7 +28,7 @@ export function BusinessCustomers() {
     <Header title={title} sub={d ? `${d.count} · ${d.waiting} ${$t(K + 'waiting', 'waiting for an answer')}` : undefined} />
     <Segmented options={[{ key: '7', label: $t(K + 'd7', '7 days') }, { key: '30', label: $t(K + 'd30', '30 days') }, { key: '90', label: $t(K + 'd90', '90 days') }]} value={days} onChange={setDays} style={{ marginBottom: S.sm }} />
     {!d ? <LoadState loading={!err} err={err} onRetry={load} /> : d.items.length ? <Card>{waitingFirst(d.items).map(c => <Row key={c.convId} icon="chat" title={c.name} tint={c.answered ? C.violet : C.pink}
-      sub={`@${c.handle} · ${c.messages} · ${ago(c.lastAt, Date.now())} · ${c.answered ? $t(K + 'answered', 'answered') : $t(K + 'not_answered', 'not answered yet')}`} onPress={() => navigation.navigate('ChatRoom', { id: c.convId })} />)}</Card>
+      sub={`@${c.handle.replace(/^@/, "")} · ${c.messages} · ${ago(c.lastAt, Date.now())} · ${c.answered ? $t(K + 'answered', 'answered') : $t(K + 'not_answered', 'not answered yet')}`} onPress={() => navigation.navigate('ChatRoom', { id: c.convId })} />)}</Card>
       : <Text style={[T.small, { color: C.inkSoft }]}>{$t(K + 'no_customers', 'Nobody wrote to you in this time.')}</Text>}
     {d ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{d.note}</Text> : null}
   </Screen>;
