@@ -27,14 +27,14 @@ const webBlob = (uri: string) => { let b = webBlobs.get(uri); if (!b) { b = fetc
 
 async function readChunk(f: UploadFile, offset: number, len: number): Promise<Blob | Uint8Array> {
   if (Platform.OS === 'web') return (await webBlob(f.uri)).slice(offset, offset + len);
-  const { File, FileMode } = require('expo-file-system');
+  const { File, FileMode } = process.env.EXPO_OS === 'web' ? {} as any : require('expo-file-system');
   const h = new File(f.uri).open(FileMode.ReadOnly);
   try { h.offset = offset; return await h.readBytes(len); } finally { h.close(); }
 }
 
 export async function fileSize(uri: string): Promise<number> {
   if (Platform.OS === 'web') return (await webBlob(uri)).size;
-  const { File } = require('expo-file-system'); return new File(uri).size ?? 0;
+  const { File } = process.env.EXPO_OS === 'web' ? {} as any : require('expo-file-system'); return new File(uri).size ?? 0;
 }
 
 /** Uploads (or resumes) a file. Calls onState after each chunk so the outbox can persist progress. */

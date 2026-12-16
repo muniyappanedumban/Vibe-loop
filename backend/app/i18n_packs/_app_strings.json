@@ -16235,5 +16235,9 @@
   "app.screens.games16.Arcade.them": "Raghu",
   "app.screens.games16.Arcade.first_to": "first to",
   "app.screens.games16.Arcade.bout_won": "You win the bout. You both shake hands.",
-  "app.screens.games16.Arcade.bout_lost": "Raghu wins the bout. You both shake hands."
+  "app.screens.games16.Arcade.bout_lost": "Raghu wins the bout. You both shake hands.",
+  "app.lib.lazyPage.failed": "This page didn’t load. Check your internet connection and try again.",
+  "app.lib.lazyPage.again": "Try again",
+  "app.lib.lazyPage.back": "Back",
+  "app.lib.lazyPage.loading": "Loading"
 }

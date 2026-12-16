@@ -17,7 +17,7 @@ test('Antakshari can pass by tap and shows the next letter; Pallanguzhi has a ta
   assert.match(src('Games5c.tsx'), /title=\{`Pass to Team/); assert.match(src('Games5c.tsx'), /Next letter \$\{need\}/); assert.match(src('Games5b.tsx'), /Play for me \(first open pit\)/);
 });
 test('Word Chain: own screen, always a word to tap for every letter that starts a listed word', () => {
-  assert.match(src('GamesHub.tsx'), /wordchain: 'GameWordChain'/); assert.match(__RFS(new URL('../src/navigation/routes.ts', import.meta.url), 'utf8'), /'GameWordChain'/);
+  assert.match(src('../lib/gameRoutes.ts'), /wordchain: 'GameWordChain'/); assert.match(__RFS(new URL('../src/navigation/routes.ts', import.meta.url), 'utf8'), /'GameWordChain'/);
   for (const w of CHAIN_WORDS) { const next = wordsFor(w, [w]); for (const n of next) assert.ok(chains(w, n)); }
   assert.ok(wordsFor('', []).length === 3); assert.deepEqual(wordsFor('apple', ['eagle', 'earth']), ['engine']);
 });

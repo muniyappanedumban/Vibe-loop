@@ -64,8 +64,8 @@ export async function tellLastExit() {
   const { apiUrl } = useSession.getState(); if (Platform.OS !== 'android' || !apiUrl || telling) return;
   telling = true;
   try {
-    const { File, Paths } = require('expo-file-system'); const f = new File(Paths.document, 'vl-last-exit.json'); if (!f.exists) return;
-    let phone = ''; try { const D = require('expo-device'); phone = [D.brand, D.modelName].filter(Boolean).join(' '); } catch {}      // the make and model only, never the name a person gave the phone
+    const { File, Paths } = process.env.EXPO_OS === 'web' ? {} as any : require('expo-file-system'); const f = new File(Paths.document, 'vl-last-exit.json'); if (!f.exists) return;
+    let phone = ''; try { const D = process.env.EXPO_OS === 'web' ? {} as any : require('expo-device'); phone = [D.brand, D.modelName].filter(Boolean).join(' '); } catch {}      // the make and model only, never the name a person gave the phone
     let x = null; try { x = exitLine(JSON.parse(f.textSync()), phone); } catch {}
     if (!x) { f.delete(); return; }
     const r = await fetch(`${apiUrl}/client-errors`, { method: 'POST', headers: { 'content-type': 'application/json' },

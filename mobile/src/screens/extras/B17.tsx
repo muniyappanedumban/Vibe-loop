@@ -18,7 +18,6 @@ import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
 import { askAgainIn, callLine, helpLine, helpLost, isOld, stillOut, words } from '../../lib/helpCall';
-import type { AddonEntry } from './B2';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -241,11 +240,3 @@ function PollOfPlansScreen({ route }: any) {
   </Screen>{toast}</View>;
 }
 export const PollOfPlans = withVault('PollOfPlans', PollOfPlansScreen);
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { SilentCheck, SharedNotesPad, GroupAnniversary, PollOfPlans };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'SilentCheck', title: 'Silent Check', sub: 'Ask a friend “are you ok?” in one tap', icon: 'shield', module: 'hush', flag: 'hush.silentCheck' },
-  { route: 'SharedNotesPad', title: 'Shared Notes Pad', sub: 'One shared pad for the whole chat', icon: 'text', module: 'hush', flag: 'hush.sharedNotesPad', needsConv: true },
-  { route: 'GroupAnniversary', title: 'Group Anniversary', sub: 'Celebrate the day your group began', icon: 'gift', module: 'hush', flag: 'hush.groupAnniversary', needsConv: true },
-  { route: 'PollOfPlans', title: 'Poll of Plans', sub: 'Find the time that works for everyone', icon: 'calendar', module: 'hush', flag: 'hush.pollOfPlans', needsConv: true },
-];

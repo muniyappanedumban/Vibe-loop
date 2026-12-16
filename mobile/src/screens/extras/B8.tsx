@@ -267,13 +267,3 @@ export function QuietReply() {
     </>}
   </Screen>{toast}</View>;
 }
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { EmergencyCard, RemindThem, MeetingNotes, MemoryJar, KindnessStreak, QuietReply };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'EmergencyCard', title: 'Emergency Card', sub: 'Blood group, allergies and contacts — only for friends you pick', icon: 'shield', module: 'hush', flag: 'hush.emergencyCard' },
-  { route: 'RemindThem', title: 'Remind Them', sub: 'Schedule a nudge to a friend at the right moment', icon: 'bell', module: 'hush', flag: 'hush.remindThem' },
-  { route: 'MeetingNotes', title: 'Meeting Notes', sub: 'Chat notes with action items for each member', icon: 'book', module: 'hush', flag: 'hush.meetingNotes', needsConv: true },
-  { route: 'MemoryJar', title: 'Memory Jar', sub: 'Keep the chat’s favourite messages in one jar', icon: 'bookmark', module: 'hush', flag: 'hush.memoryJar', needsConv: true },
-  { route: 'KindnessStreak', title: 'Kindflame', sub: 'A kind note a day — keep the flame going with each friend', icon: 'flame', module: 'hush', flag: 'hush.kindnessStreak' },
-  { route: 'QuietReply', title: 'Quiet Reply', sub: 'An away note your 1:1 chats see during your quiet hours', icon: 'clock', module: 'hush', flag: 'hush.quietReply' },
-];

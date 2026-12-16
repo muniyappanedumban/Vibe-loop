@@ -248,13 +248,3 @@ export function ThankYouStories() {
     </>}
   </Screen>{toast}</View>;
 }
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { CollabCanvas, OfficeHours, FanMissions, MoodboardPins, TimeLockPolls, ThankYouStories };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'CollabCanvas', title: 'Collab Canvas', sub: 'Write a board with up to 8 co-authors, tile by tile', icon: 'layers', module: 'glow', flag: 'glow.collabCanvas' },
-  { route: 'OfficeHours', title: 'Creator Office Hours', sub: 'Book a slot with creators you follow', icon: 'calendar', module: 'glow', flag: 'glow.officeHours' },
-  { route: 'FanMissions', title: 'Fan Missions', sub: 'Complete creator quests, climb their board', icon: 'flag', module: 'glow', flag: 'glow.fanMissions' },
-  { route: 'MoodboardPins', title: 'Moodboard Pins', sub: 'Your photos + notes in named boards', icon: 'palette', module: 'glow', flag: 'glow.moodboards' },
-  { route: 'TimeLockPolls', title: 'Time-Lock Polls', sub: 'Results stay sealed until the reveal', icon: 'clock', module: 'glow', flag: 'glow.timeLockPolls' },
-  { route: 'ThankYouStories', title: 'Thankyous', sub: 'Public thanks, shown once they approve', icon: 'gift', module: 'glow', flag: 'glow.thankYouStories' },
-];

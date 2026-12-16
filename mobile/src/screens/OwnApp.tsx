@@ -11,7 +11,7 @@ import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { openLinkSafely } from '../lib/linkSafety';
 import { openOwnApp, ownAppHere } from '../lib/ownApps';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { PART, stepOf, type Me, type PartKey } from '../lib/ownPeople';
 import { isOver, stateWord, total, type OneTapOrder } from '../lib/onetapRules';
 import { bold, failed, gap, useLoad, useSoft, wrap } from './shop/bits';

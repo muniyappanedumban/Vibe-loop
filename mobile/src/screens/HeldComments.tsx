@@ -8,7 +8,7 @@ import { C, S, T } from '../theme/tokens';
 import { isVideoUrl } from '../lib/uploads';
 import { VideoClip } from '../components/VideoClip';
 import { VibeMoji } from '../components/VibeMoji';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { useSocial } from '../store/useSocial';
