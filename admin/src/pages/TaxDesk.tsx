@@ -8,7 +8,7 @@ import { api, downloadCsv, useApi } from '../api';
 
 type Gst = { enabled: boolean; on: boolean; gstin: string; stateCode: string; rateBps: number; legalName: string; gstLegalName: string; address: string };
 type Sum = { gross: number; taxable: number; cgst: number; sgst: number; igst: number; count: number };
-type Report = { totals: Sum; bySource: Record<string, Sum>; byPlaceOfSupply: Record<string, Sum> };
+type Report = { shopTax?: number; totals: Sum; bySource: Record<string, Sum>; byPlaceOfSupply: Record<string, Sum> };
 type Inv = { id: string; number: string; kind: string; month: string; gross: number; taxable: number; tax: number; taxInvoice: boolean; buyerGstin: string; at: number };
 type Full = Inv & { seller: Record<string, unknown>; buyer: { name: string; address: string; gstin: string } };
 const rs = (p: number) => (p / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
@@ -53,8 +53,8 @@ function Rows({ q }: { q: string }) {
   const { Gate } = KIT; const r = useApi<Report>(`/admin/gst/report?${q}`);
   const head = (t: string) => <tr key={t}><th colSpan={6} scope="colgroup">{t}</th></tr>;
   const line = (k: string, s: Sum) => <tr key={k}><td>{k}</td><td className="num">{s.count}</td><td className="num">{rs(s.taxable)}</td><td className="num">{rs(s.cgst)}</td><td className="num">{rs(s.sgst)}</td><td className="num">{rs(s.igst)}</td></tr>;
-  return <Gate rs={[r]}>{() => !r.data!.totals.count ? <p className="muted">No GST was recorded in these months.</p> : <div className="tablewrap"><table><thead><tr><th /><th>Entries</th><th>Before tax</th><th>CGST</th><th>SGST</th><th>IGST</th></tr></thead><tbody>
-    {head('By source')}{Object.entries(r.data!.bySource).map(([k, s]) => line(word(k), s))}{head('The same, by state')}{Object.entries(r.data!.byPlaceOfSupply).map(([k, s]) => line(`State code ${k}`, s))}{line('Total', r.data!.totals)}</tbody></table><p className="muted small">GST on ads counts in the month its invoice was made.</p></div>}</Gate>;
+  return <Gate rs={[r]}>{() => <>{r.data!.shopTax ? <p className="note">Not in this list: ₹{(r.data!.shopTax / 100).toLocaleString('en-IN', { minimumFractionDigits: 2 })} of tax booked for the shop (its fees, fees from wallets, TCS and TDS). See Shop, Reports, GST.</p> : null}{!r.data!.totals.count ? <p className="muted">No GST was recorded in these months.</p> : <div className="tablewrap"><table><thead><tr><th /><th>Entries</th><th>Before tax</th><th>CGST</th><th>SGST</th><th>IGST</th></tr></thead><tbody>
+    {head('By source')}{Object.entries(r.data!.bySource).map(([k, s]) => line(word(k), s))}{head('The same, by state')}{Object.entries(r.data!.byPlaceOfSupply).map(([k, s]) => line(`State code ${k}`, s))}{line('Total', r.data!.totals)}</tbody></table><p className="muted small">GST on ads counts in the month its invoice was made.</p></div>}</>}</Gate>;
 }
 
 function Invoices() {

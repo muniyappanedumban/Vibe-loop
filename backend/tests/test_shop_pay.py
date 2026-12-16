@@ -270,3 +270,13 @@ def test_test_money_stays_a_test_in_the_books(shop):
         js = []
         for test in (True, False): o, p = order(db, shop); db.get(M.Order, o.pay_order_id).test_mode = test; j = J(order_ref=p.id, work="stores", store_id=shop["id"], driver_id=u, state="delivered", pay_paise=500, over_at=1); db.add(j); db.flush(); js.append(j.id)
         assert SP.send_driver(db, u, N("UTR"), "anu") == 1000 and [db.scalar(select(E.test_mode).where(E.idem == "shopjob:" + i)) for i in js] == [True, False]; db.rollback()
+
+
+def test_our_gst_shows_everywhere_or_nowhere(client, admin, shop, on):
+    """A fee rule with no rate takes our own one; with our GST off no fee has any. Tax booked for the shop is said beside the GST list, which doesn't hold it."""
+    from app import gst; from app.shop_base import fee_rules
+    with SessionLocal() as db:
+        me = shop["owner"]; a, b = (S.ShopFeeRule(kind=k, rule={"on": True, "amount": 1180, "scope": {}, **r}, from_at=1, by_id="t") for k, r in (("checking", {}), ("opening", {"gstBps": 500}))); db.add_all([a, b]); db.flush(); get = lambda: {r["id"]: r.get("gstBps") for r in fee_rules(db)}      # noqa: E731
+        on.setattr(gst, "on", lambda db: False); assert get()[a.id] is None and get()[b.id] is None
+        on.setattr(gst, "on", lambda db: True); assert get()[a.id] == gst.settings(db)["rateBps"] and get()[b.id] == 500
+        was = gst.shop_booked(db, 0, M.now_ms() + 1); SP.put(db, me, "driver", "add", 5000, "order:gst-1"); SP.take(db, me, "driver", "fee", 1180, 180, "gst-fee-1", "A fee"); db.flush(); assert gst.shop_booked(db, 0, M.now_ms() + 1) - was == 180; db.rollback()
