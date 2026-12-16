@@ -118,6 +118,11 @@ def admin_person(cid: str, name: str, a: M.User = Depends(perm("moderation")), d
 def admin_course(uid: str, rid: str, name: str, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
     """The proof of a finished course (learn_certificate.py)."""
     return _staff("course", lambda db, cid, f, name: f.owner_id == cid.split(":")[0] and _proof(getattr(db.get(M.KV, ("learncert", cid)), "value", None), name))(f"{uid}:{rid}", name, a, db)
+@router.get("/admin/case-files/bizpage/{cid}/{name}")
+def admin_bizpage(cid: str, name: str, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
+    """The picture of a business's website page that waits for a check (biz_webpage.py)."""
+    from .biz_webpage import file_ok
+    return _staff("bizpage", file_ok)(cid, name, a, db)
 @router.get("/admin/case-files/special/{uid}/{rid}/{name}")
 def admin_special(uid: str, rid: str, name: str, a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
     """The papers of a special account (special_accounts.py)."""

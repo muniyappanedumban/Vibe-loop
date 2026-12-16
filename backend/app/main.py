@@ -387,7 +387,7 @@ def signup(b: SignUp, req: Request, db: Session = Depends(get_db)):
     u = M.User(email=b.email.lower(), handle=h, name=b.name, password_hash=hash_password(b.password), role="creator", profile={}, settings={})
     apply_age(db, u, b.birthDate, age); apply_defaults(db, u)
     from .signup_id import mark_new; mark_new(db, u)   # R193
-    db.add(u); db.flush(); SP.remember(db, u, req); audit(db, u.handle, "auth.signup")      # which phone began it (Google asks)
+    db.add(u); db.flush(); __import__("app.join_fee", fromlist=["x"]).mark_new(db, u, req.headers.get("x-app-channel")); SP.remember(db, u, req); audit(db, u.handle, "auth.signup")      # which phone began it (Google asks)
     from . import ai_signup; ai_signup.assess(db, u)   # R71: staff review list only (features.ai_signup OFF); never blocks
     from .routes_security import start_session
     tok = start_session(db, u, req, "sign-up", proved=True)
@@ -1367,6 +1367,7 @@ def admin_search(q: str = Query(min_length=1, max_length=100), a: M.User = Depen
 from . import routes_schedule; app.include_router(routes_schedule.router)  # multi-photo + scheduled posts
 from . import moods; app.include_router(moods.router)  # Mood settings, staff page
 from . import routes_user_app; app.include_router(routes_user_app.router)  # User App Settings schema
+from . import join_fee as _join_fee; app.include_router(_join_fee.router)  # the joining fee (OFF)
 from . import coupons as _cpn; app.include_router(_cpn.router)  # coupon codes for plans (OFF)
 from . import costs as _costs; app.include_router(_costs.router)  # E/099 what LoopVib itself costs
 from . import media_costs; app.include_router(media_costs.router)  # what photos, videos and calls would cost a month (mediaCostModel OFF)
@@ -1461,6 +1462,8 @@ from . import store_revoke; app.include_router(store_revoke.router)
 from . import search_pause; app.include_router(search_pause.router)
 from . import error_codes; error_codes.install(app)
 from . import business_site; app.include_router(business_site.router)
+from . import account_kinds; app.include_router(account_kinds.router)  # what each kind of account gets: read only
+from . import biz_webpage, biz_extra; app.include_router(biz_webpage.router); app.include_router(biz_extra.router)  # a business's website page; suppliers, places, "I am coming" (bizWebPage, bizSuppliers, bizPlaces, bizEvents, OFF)
 from . import blink_order; app.include_router(blink_order.router)
 from . import ideas; app.include_router(ideas.router)
 from . import flashcards; app.include_router(flashcards.router)

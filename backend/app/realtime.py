@@ -630,6 +630,8 @@ def _auth_claims(token: str):
         u = db.get(M.User, str(data["sub"]))
         if not u or data.get("tv", 0) != (u.token_version or 0): return None, False, 4401, {}
         if u.suspended: return None, False, 4403, {}
+        from .join_fee import closed as _unpaid
+        if _unpaid(db, u): return None, False, 4402, {}      # the joining fee is not paid yet
         from .security import signed_in
         if signed_in(db, f"Bearer {token}") is None: return None, False, 4401, {}   # this device was signed out, or the account is deleted
         if not feature(db, u, "realtime"): return None, False, 4403, {}

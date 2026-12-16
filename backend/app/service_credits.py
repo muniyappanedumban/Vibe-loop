@@ -214,6 +214,7 @@ def pay_with_credits(qid: str, u: M.User = Depends(current_user), db: Session = 
     if q.expires_at < M.now_ms(): raise HTTPException(409, "This quote has expired — get a new one")
     if q.book_version != PB.ensure(db): raise HTTPException(409, "Prices changed since this quote — get a new one")
     if any(x["code"].startswith("credit_packs.") for x in q.lines): raise HTTPException(400, "Credit packs are bought with a payment, not with credits")
+    from . import money_pauses; money_pauses.check_shown(db, u, "service")
     from .money_settled import may_begin; may_begin(db, u.id)   # a paid order is begun: same check as every other way to pay
     spend(db, u.id, q.total, f"quote:{q.id}", note=", ".join(f"{x['name']}×{x['qty']}" for x in q.lines)[:200])
     o = M.Order(user_id=u.id, kind="service", ref_id=q.id, creator_id=None, amount=q.total, currency="INR", provider="credits",

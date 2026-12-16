@@ -149,6 +149,8 @@ def publish_due(db: Session) -> int:
 def schedule_loop(stop: threading.Event, every_sec: int = 30):
     while not stop.wait(every_sec):
         db = SessionLocal()
+        try: from .routes_pages import publish_later; publish_later(db)      # website pages and blog posts with a chosen time
+        except Exception: log.exception("planned pages failed"); db.rollback()
         try: publish_due(db)
         except Exception: log.exception("scheduled-post publish failed"); db.rollback()
         try: from .routes_live import sweep; sweep(db)

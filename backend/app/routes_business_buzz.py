@@ -39,7 +39,7 @@ def _live(v: dict) -> bool:
     now = M.now_ms(); return v.get("at", 0) > now - KEEP and (not v.get("validUntil") or v["validUntil"] > now)
 
 def _json(db: Session, v: dict, adv=None) -> dict:
-    out = {k: v.get(k) for k in ("id", "kind", "text", "validUntil", "imageUrl", "link", "at")}
+    out = {k: v.get(k) for k in ("id", "kind", "text", "validUntil", "imageUrl", "link", "at")}      # start, place and who is coming: biz_extra.add_coming
     if adv: out["company"] = {"id": adv.id, "name": adv.business_name, "category": adv.category}
     return out
 
@@ -52,6 +52,7 @@ def prune(db: Session) -> int:
 class UpdateIn(BaseModel):
     kind: Literal["news", "offer", "event"] = "news"; text: str = Field(min_length=5, max_length=500)
     validUntil: int | None = None; imageUrl: str | None = Field(default=None, max_length=400); link: str | None = Field(default=None, max_length=300)
+    startAt: int | None = None; place: str | None = Field(default=None, max_length=120)      # of an event (bizEvents)
 
 @router.post("/org/updates")
 def post_update(b: UpdateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -75,20 +76,22 @@ def post_update(b: UpdateIn, u: M.User = Depends(current_user), db: Session = De
         mark_public(db, b.imageUrl, u)
     mine = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{adv.id}:", autoescape=True)))]
     if sum(1 for v in mine if v.get("at", 0) > now - DAY) >= (n := __import__("app.business_plans", fromlist=["limit"]).limit(db, adv, "business_updates", 5)): raise HTTPException(429, f"Up to {n} updates a day")
-    uid = "bu_" + secrets.token_hex(5)
+    from .biz_extra import add_coming, event_parts
+    more = event_parts(db, u, b.kind, b.startAt, b.place, b.validUntil); uid = "bu_" + secrets.token_hex(5)
     v = {"id": uid, "orgId": adv.id, "by": u.id, "kind": b.kind, "text": " ".join(b.text.split()), "validUntil": b.validUntil,
-         "imageUrl": b.imageUrl, "link": b.link, "at": now}
+         "imageUrl": b.imageUrl, "link": b.link, "at": now, **more}
     db.add(M.KV(ns=NS, key=f"{adv.id}:{uid}", value=v))
     from .business_notify import update_posted; update_posted(db, u, adv, v)      # R169 s11: followers who said yes (features.bizNotifyUpdates)
     audit(db, u.handle, "org.update_post", f"{adv.id} {uid} {b.kind}"); db.commit()
-    return _json(db, v, adv)
+    return add_coming(db, u, [_json(db, v, adv)], [v])[0]
 
 @router.get("/org/updates")
 def my_updates(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_org import my_org
     adv, _, _ = my_org(db, u)
     rows = sorted((r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{adv.id}:", autoescape=True)))), key=lambda v: -v["at"])
-    return {"items": [{**_json(db, v), "live": _live(v)} for v in rows]}
+    from .biz_extra import add_coming
+    return {"items": add_coming(db, u, [{**_json(db, v), "live": _live(v)} for v in rows], rows)}
 
 @router.delete("/org/updates/{uid}")
 def delete_update(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -105,7 +108,8 @@ def company_updates(oid: str, u: M.User = Depends(current_user), db: Session = D
     from .business_site import one
     adv = one(db, u, oid)
     rows = [r.value for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{oid}:", autoescape=True))) if _live(r.value or {})]
-    return {"items": [_json(db, v, adv) for v in sorted(rows, key=lambda v: -v["at"])]}
+    from .biz_extra import add_coming
+    rows.sort(key=lambda v: -v["at"]); return {"items": add_coming(db, u, [_json(db, v, adv) for v in rows], rows)}
 
 @router.get("/local/business-updates")
 def local_updates(state: str | None = None, following: bool = False, limit: int = Query(30, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -121,7 +125,7 @@ def local_updates(state: str | None = None, following: bool = False, limit: int 
     if mine is None and st not in GST: return {"needsRegion": False, "state": st, "items": []}
     which = A.Advertiser.id.in_(mine) if mine is not None else AREA == GST[st]
     rows = db.execute(businesses(u.id).add_columns(M.KV).join(M.KV, M.KV.value["orgId"].as_string() == A.Advertiser.id).where(live(M.now_ms()), which).order_by(kv_ms("at").desc()).limit(limit)).all()
-    return {"needsRegion": False, "state": st, "items": [_json(db, r.value, a) for a, _, r in rows]}
+    return {"needsRegion": False, "state": st, "items": __import__("app.biz_extra", fromlist=["add_coming"]).add_coming(db, u, [_json(db, r.value, a) for a, _, r in rows], [r.value for _, _, r in rows])}
 
 @router.post("/admin/business-updates/{bid}/remove")
 def staff_remove(bid: str, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):

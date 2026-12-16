@@ -34,6 +34,7 @@ def ready(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
     from .routes_money import checkout_provider, feature_on, usable
     if no_payments() or feature(db, u, "servicePay") is not True or not feature_on(db, u, "money"): return False
+    if not money_pauses.shown(db, u, KIND): return False
     off = money_pauses.paused(db)
     if "purchases" in off or f"buy.{KIND}" in off or route_for(db, KIND) == "store" or connect.global_state(db).get("emergencyOff"): return False
     return sandbox.enabled() or usable(db, checkout_provider(db))

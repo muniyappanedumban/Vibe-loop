@@ -285,6 +285,8 @@ Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, Fa
 import { BusinessMessages, BusinessWeek, MessagePlans } from '../BusinessPlans';
 Object.assign(ADDON_SCREENS, { BusinessMessages, BusinessWeek, MessagePlans });      // one message for customers who agreed, a week on one page (features.bizMessagePlan, bizWeek, OFF)
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
+import { BusinessPlaces, BusinessSuppliers } from '../BusinessLists';
+Object.assign(ADDON_SCREENS, { BusinessPlaces, BusinessSuppliers });      // who a business buys from, and its branches and warehouses (bizSuppliers, bizPlaces, OFF)
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
 Object.assign(ADDON_SCREENS, { RentVehicles, ShopVehicles });      // rental shops' own vehicles (features.shopVehicles, OFF)
 import { StayFind, TravelItem } from '../Stays';

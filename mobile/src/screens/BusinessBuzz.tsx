@@ -3,9 +3,10 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, Linking } from 'react-native';
 import { T } from '../theme/tokens';
-import { Screen, Header, Card, Btn, Chip, Field, Tag, Segmented, useToast } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Tag, Segmented, ToggleRow, useToast } from '../components/UI';
 import { usePages } from '../lib/businessPages';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
+import { When } from './Lift';
 import { call } from '../lib/api';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
@@ -13,15 +14,28 @@ import { mediaUri } from '../lib/mediaUri';
 import { linkKey } from '../lib/linkKey';
 const openLink = (l?: string | null) => { if (l && /^https:\/\//.test(l)) Linking.openURL(l).catch(() => {}); };
 
-type Upd = { id: string; kind: 'news' | 'offer' | 'event'; text: string; validUntil?: number | null; imageUrl?: string | null; link?: string | null; at: number; live?: boolean; company?: { id: string; name: string; category?: string } };
+type Upd = { id: string; kind: 'news' | 'offer' | 'event'; text: string; validUntil?: number | null; imageUrl?: string | null; link?: string | null; at: number; live?: boolean; startAt?: number; place?: string | null; coming?: number; iAmComing?: boolean; company?: { id: string; name: string; category?: string } };
 const off = (e: any) => (e?.status === 403 ? 'Local business updates are turned off.' : e?.message ?? 'Something went wrong');
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' });
+
+const B = 'app.screens.BusinessBuzz.';
+const start = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+/** When and where an event is, how many come, and my own yes (bizEvents). The business sees the number, never who. */
+function Coming({ u }: { u: Upd }) {
+  const [x, setX] = useState({ n: u.coming ?? 0, me: !!u.iAmComing }); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
+  const tap = () => { if (busy || !u.company) return; setBusy(true); setErr(null); call<any>('PUT', `/companies/${u.company.id}/updates/${u.id}/coming`, { yes: !x.me }).then(r => setX({ n: r.coming, me: r.iAmComing })).catch(e => setErr(e?.message ?? $t(B + 'failed', 'Not done. Try again.'))).finally(() => setBusy(false)); };
+  return <View style={{ marginTop: 6, gap: 6 }}><Text style={[T.body, { fontWeight: '700' }]}>{[start(u.startAt!), u.place].filter(Boolean).join(' · ')}</Text>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}><Text style={T.small} accessibilityLiveRegion="polite">{(x.n === 1 ? $t(B + 'one', '1 person is coming') : $t(B + 'many', '{n} people are coming')).replace('{n}', String(x.n))}</Text>
+      {u.company && u.live !== false ? <Btn small kind={x.me ? 'ghost' : undefined} title={x.me ? $t(B + 'not', 'I can’t come') : $t(B + 'yes', 'I am coming')} disabled={busy} onPress={tap} /> : null}</View>
+    {err ? <Text style={T.small}>{err}</Text> : u.company ? <Text style={T.small}>{$t(B + 'count_only', 'The business sees how many come, not who.')}</Text> : null}</View>;
+}
 
 export function UpdateCard({ u, onCompany }: { u: Upd; onCompany?: (id: string) => void }) {
   return (<Card style={{ marginBottom: 8 }}>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}><Tag label={u.kind.toUpperCase()} />{u.live === false ? <Tag label="ENDED" /> : null}
       {u.company ? <Text style={[T.small, { fontWeight: '700' }]} onPress={() => onCompany?.(u.company!.id)}>{u.company.name}</Text> : null}</View>
     <Text style={T.body}>{u.text}</Text>
+    {u.startAt ? <Coming u={u} /> : null}
     {u.imageUrl ? <Image source={{ uri: mediaUri(u.imageUrl) ?? u.imageUrl }} style={{ width: '100%', height: 160, borderRadius: 12, marginTop: 6 }} accessibilityLabel={`${u.company?.name ?? ''} ${u.kind}`} /> : null}
     <Text style={[T.small, { marginTop: 4 }]}>{day(u.at)}{u.validUntil ? ` · until ${day(u.validUntil)}` : ''}</Text>
     {u.link ? <Text style={[T.small, { marginTop: 4, fontWeight: '700' }]} {...linkKey(() => openLink(u.link))} onPress={() => openLink(u.link)} accessibilityRole="link">Open link</Text> : null}
@@ -46,6 +60,7 @@ export function LocalBuzz({ navigation }: any) {
 export function OrgUpdates() {
   const [rows, setRows] = useState<Upd[] | null>(null); const [err, setErr] = useState<string | null>(null); const { toast, show } = useToast();
   const [kind, setKind] = useState<Upd['kind']>('news'); const [text, setText] = useState(''); const [days, setDays] = useState('7'); const [link, setLink] = useState(''); const [img, setImg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const events = useSwitch('bizEvents'); const [at, setAt] = useState<number | null>(null); const [place, setPlace] = useState('');
   const load = () => call<any>('GET', '/org/updates').then(r => setRows(r.items)).catch(e => setErr(off(e)));
   useEffect(() => { load(); }, []);
   const pick = async () => { try { const m = await pickMedia('gallery', 'images'); if (!m) return; setBusy(true); setImg((await uploadMedia(m.uri, m.mime, m.name)).url); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -54,8 +69,8 @@ export function OrgUpdates() {
     if (kind !== 'news' && !(d >= 1 && d <= 90)) return show('Offers and events need an end date within 90 days', 'err');
     if (link && !/^https:\/\//.test(link)) return show('Links must start with https://', 'err');
     setBusy(true);
-    call('POST', '/org/updates', { kind, text: text.trim(), ...(d > 0 ? { validUntil: Date.now() + d * 86_400_000 } : {}), ...(img ? { imageUrl: img } : {}), ...(link ? { link } : {}) })
-      .then(() => { setText(''); setImg(null); setLink(''); show('Posted'); load(); }).catch(e => show(e?.status === 429 ? 'You can post 5 updates a day' : off(e), 'err')).finally(() => setBusy(false));
+    call('POST', '/org/updates', { kind, text: text.trim(), ...(d > 0 ? { validUntil: Date.now() + d * 86_400_000 } : {}), ...(img ? { imageUrl: img } : {}), ...(link ? { link } : {}), ...(events && kind === 'event' && at ? { startAt: at, ...(place.trim() ? { place: place.trim() } : {}) } : {}) })
+      .then(() => { setText(''); setImg(null); setLink(''); setAt(null); setPlace(''); show('Posted'); load(); }).catch(e => show(e?.status === 429 ? 'You can post 5 updates a day' : off(e), 'err')).finally(() => setBusy(false));
   };
   const del = (id: string) => call('DELETE', `/org/updates/${id}`).then(load).catch(e => show(off(e), 'err'));
   return (<View style={{ flex: 1 }}><Screen>
@@ -65,6 +80,8 @@ export function OrgUpdates() {
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>{(['news', 'offer', 'event'] as const).map(k => <Chip key={k} label={k} active={kind === k} onPress={() => setKind(k)} />)}</View>
         <Field value={text} onChangeText={setText} placeholder="What's new? (5–500 characters)" maxLength={500} multiline />
         <Field value={days} onChangeText={setDays} placeholder={kind === 'news' ? 'Show for days (optional)' : 'Ends in days (1–90)'} keyboardType="number-pad" maxLength={2} />
+        {events && kind === 'event' ? <><ToggleRow label={$t(B + 'has_start', 'Say when and where (people can say “I am coming”)')} value={at !== null} onChange={v => setAt(v ? (Math.floor(Date.now() / 1_800_000) + 2) * 1_800_000 : null)} />
+          {at !== null ? <><When at={at} set={setAt} /><Field value={place} onChangeText={setPlace} placeholder={$t(B + 'place', 'Where (optional)')} maxLength={120} /></> : null}</> : null}
         <Field value={link} onChangeText={setLink} placeholder="https:// link (optional)" autoCapitalize="none" />
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 6 }}><Btn small kind="ghost" title={img ? 'Change photo' : 'Add photo'} onPress={pick} /><Btn small title={busy ? '…' : 'Post update'} disabled={busy || text.trim().length < 5} onPress={post} /></View>
       </Card>

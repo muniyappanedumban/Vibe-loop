@@ -23,3 +23,21 @@ export function resultText(r: string): { ok: boolean; text: string } {
 }
 export const hookProblem = (url: string) => { try { const u = new URL(url.trim()); return u.protocol === 'https:' ? '' : 'The address must start with https://'; } catch { return 'Type the full address, starting with https://'; } };
 export const pageLink = (apiBase: string, path: string) => `${apiBase.replace(/\/+$/, '')}/_site${path}`;
+
+// The website page of a business (biz_webpage.py)
+export type WebPage = { word: string; title: string; desc: string; about: string; image: string | null; imageText: string; contact: string; search: boolean; parts: { title: string; text: string }[]; at?: number };
+export type Web = { name: string; shown: boolean; state: 'empty' | 'draft' | 'waiting' | 'refused' | 'live'; reason: string | null; publishAt: number | null; draft: WebPage; live: WebPage | null; next: { at: number } | null; path: string;
+  old: { n: number; until: number; title: string }[]; visits: { day: string; n: number }[] };
+export function webState(w: Pick<Web, 'state' | 'next'>): { word: string; tone: 'ok' | 'warn' | 'muted' } {
+  if (w.state === 'waiting') return { word: 'Being checked', tone: 'warn' };
+  if (w.state === 'refused') return { word: 'Needs a change', tone: 'warn' };
+  if (w.state === 'live') return w.next ? { word: 'Checked, waits for its time', tone: 'ok' } : { word: 'Checked', tone: 'ok' };
+  return { word: w.state === 'draft' ? 'Draft' : 'Not started', tone: 'muted' };
+}
+/** The one thing to put right before the page is saved, or ''. The server checks the same again. */
+export function webProblem(p: WebPage): string {
+  if (p.word && !/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(p.word)) return 'The address word has 3 to 40 small letters, digits or dashes, and no dash at the start or end.';
+  if (p.parts.some(x => !x.title.trim() || !x.text.trim())) return 'Every part needs a title and some words. Fill it in or remove it.';
+  if (p.image && !p.imageText.trim()) return 'Say in a few words what the picture shows.';
+  return '';
+}

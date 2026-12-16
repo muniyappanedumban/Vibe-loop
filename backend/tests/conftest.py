@@ -84,6 +84,14 @@ def _business_master_on(request, monkeypatch):
         monkeypatch.setitem(BASE["features"], "loopvibBusiness", True)
 
 @pytest.fixture(autouse=True)
+def _payments_active(request, monkeypatch):
+    """features.payments (owner 17 Dec) is the main switch of every payment and OFF by default. The tests of one kind of payment are about that kind, so it is ON for them;
+    tests/test_join_fee.py and the default scans see the real OFF."""
+    if not (getattr(request.module, "__file__", "") or "").endswith(("test_join_fee.py", "test_join_old_accounts.py", "test_pay_shown.py", "test_app_feature_keys.py", "test_released_defaults.py", "test_switches_closed.py")):
+        from app.config_resolver import BASE
+        monkeypatch.setitem(BASE["features"], "payments", True)
+
+@pytest.fixture(autouse=True)
 def _base_change_clears_config_cache(monkeypatch):
     """CI 47907896460 (block_newer test_loop[False], travel test_one_account_closed_and_open_again): a test turns a switch on in BASE after
     the client fixture cleared the config cache, but a thread left from an earlier test (or anything else) may have resolved the config for
