@@ -15,5 +15,4 @@ export const PLANNED_SWITCHES: Record<string, string> = {
   miniVote: 'Not built — quick votes in chats; polls use the chat poll today (tab vibeloop2)',
   partyChat: 'Party Chat is built as temporary groups (wrap-up and close); a switch of its own (tab vibeloop2)',
   pin3: 'pinning up to three chats (tab vibeloop2)',
-  readAloud: 'reading messages aloud: the server part is features.speechOutput (bg vibeloop2)',
 };
