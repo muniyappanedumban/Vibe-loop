@@ -112,7 +112,7 @@ jobs:
       - run: alembic upgrade head
       # The golden video tests (stitch, cutroom, render) need the real ffmpeg; without it they skip with a reason (local runs).
       - name: ffmpeg for the video tests
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y ffmpeg   # ffmpeg is in Ubuntu itself; the Microsoft list is not needed and sometimes answers 403
       - name: pytest (this shard's files)
         env: { SHARD: "${{ matrix.shard }}" }
         run: |

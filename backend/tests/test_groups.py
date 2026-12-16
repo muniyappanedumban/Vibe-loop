@@ -17,9 +17,11 @@ def test_group_roles_settings_and_membership(client, riya):
     assert client.put(f"/conv/{cid}/admins/{a}", headers=ub, json={"admin": True}).status_code == 403
     assert client.put(f"/conv/{cid}/admins/{a}", headers=riya, json={"admin": True}).json()["roles"][a] == "admin"
     # an admin can't remove the owner, and can't remove another admin
-    assert client.delete(f"/conv/{cid}/members/usr_riya", headers=ua).status_code == 403
+    gone = client.delete(f"/conv/{cid}/members/usr_riya", headers=ua)
+    assert gone.status_code == 403
     # owner removes a member → they lose access
-    assert client.delete(f"/conv/{cid}/members/{b}", headers=riya).status_code == 200
+    gone = client.delete(f"/conv/{cid}/members/{b}", headers=riya)
+    assert gone.status_code == 200
     assert client.get(f"/conv/{cid}/group", headers=ub).status_code == 404
     # owner leaves → admin becomes owner
     assert client.post(f"/conv/{cid}/leave", headers=riya).json() == {"ok": True}
