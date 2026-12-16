@@ -22,7 +22,7 @@ def two(client, admin):
     for n in ("Red House", "Blue House"):
         r = client.post("/admin/brands", headers=admin, json={"name": n, "ownership": "own"}); assert r.status_code == 200, r.text; ids.append(r.json()["id"])
     with SessionLocal() as db:
-        for b in ids: db.add(Promotion(id=f"pr_{b}"[:40], brand_id=b, title="Hello", status="live"))
+        for b in ids: db.add(Promotion(id=f"pr_{b}"[:40], brand_id=b, title="Hello", status="live", format="image", created_by="x", created_handle="x", edited_by="x", edited_handle="x"))
         db.commit()
     return ids
 
@@ -75,7 +75,7 @@ def test_suspending_is_a_right_of_its_own(client, admin):
     assert not {"users.suspend", "users.no_suspend"} & P.expand_actions({"users.write", "users.no_suspend"}) and "users.suspend" not in P.expand_actions({"users.read"})
     h, uid = staff(client, "u5@demo.vibeloop.app", "custom")
     with SessionLocal() as db: kv_put(db, P.CUSTOM_NS, "def:desk", {"perms": ["users.read", "users.write", "users.no_suspend"]}); kv_put(db, P.CUSTOM_NS, f"user:{uid}", {"name": "desk"}); db.commit()
-    for m, u, b in (("PUT", "/admin/users/u1", {"suspended": True}), ("POST", "/admin/users/suspend", {"ids": ["u1"], "suspended": True, "reason": "Spam again"})):
+    for m, u, b in (("PATCH", "/admin/users/u1", {"suspended": True}), ("POST", "/admin/users/suspend", {"ids": ["u1"], "suspended": True, "reason": "Spam again"})):
         r = client.request(m, u, headers=h, json=b); assert r.status_code == 403 or "users.suspend" in r.text, r.text
     with SessionLocal() as db: assert not db.get(M.User, "u1").suspended
 

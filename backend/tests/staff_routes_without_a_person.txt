@@ -324,3 +324,5 @@
 /admin/story3d/reports/{h}
 /admin/studio/work/{jid}/{do}
 /admin/brand-desk/{bid}
+/admin/people-groups/{kind}
+/admin/access/card/{feature}

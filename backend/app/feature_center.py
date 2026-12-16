@@ -168,7 +168,7 @@ class Viewer:
     @functools.cached_property
     def lists(self) -> dict:
         """{feature: {section: allow|deny}}: the rules about this person, with those of the groups they are in now. A closer rule counts before a group's; between groups a refusal does."""
-        now = M.now_ms(); rs = [r for r in group_rules(self.db) if r["a"] <= now and (not r["z"] or r["z"] > now)]
+        now = M.now_ms(); rs = [r for r in (group_rules(self.db) if self.db is not None else ()) if r["a"] <= now and (not r["z"] or r["z"] > now)]
         if not rs: return self.info["lists"]
         from .people_groups import any_of
         have = any_of(self.db, self.u.id, {r["k"] for r in rs}); rs = [r for r in rs if r["k"] in have]
