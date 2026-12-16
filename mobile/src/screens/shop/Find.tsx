@@ -15,6 +15,7 @@ import { filtersOn, kmText, NOTHING, spanText, spots, type Find, type Sort } fro
 import { shop, useShop, usePart } from '../../shop/api';
 import type { Found, Kind, LiveNow, Store } from '../../shop/types';
 import { bold, CartButton, failed, gap, head, iconOf, Products, ShopPage, toStore, useLoad, useSoft, wrap } from './bits';
+import { ShopOpening } from '../../shop/ShopOpening';
 
 function KindTile({ k, onPress }: { k: Pick<Kind, 'id' | 'name' | 'icon'>; onPress: () => void }) {
   const soft = useSoft();
@@ -34,6 +35,7 @@ export function ShopHome({ navigation }: any) {
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false;
   const count = (n: number) => (n > 0 ? num(n) : undefined);
   return <ShopPage wide onRefresh={load}>
+    <ShopOpening coming={d?.counts.coming} />
     <Header title={$t("app.screens.shop.Find.shop", "Shop")} sub={d?.address ? $t('app.shop.deliver_to', 'Deliver to {a}').replace('{a}', `${d.address.label}, ${d.address.pin}`) : undefined} right={<CartButton navigation={navigation} />} />
     <SearchBox value={q} onChange={setQ} onGo={go} />
     {state}
