@@ -74,7 +74,11 @@ INTENTS = {  # lower-case keywords; romanised Hinglish / Tanglish included
     "hours": ("support hours", "timing", "open now", "available now", "when can i", "सपोर्ट समय", "kab khula", "நேரம்", "eppo open", "office time"),
     "human": ("human", "agent", "person", "talk to someone", "customer care", "insaan se baat", "aal kitta pesanum", "मनुष्य", "ஆள்"),
 }
-SECRET_RE = re.compile(r"\b(\d{4,8})\b|(?i:\b(pass(word)?|pwd|otp|pin|cvv)\b\s*[:=is]*\s*\S+)|\b(?:\d[ -]?){13,19}\b")
+SECRET_RE = re.compile(r"(?i:\b(pass(word)?|pwd|otp|pin(?!\s?code)|cvv)\b\s*[:=is]*\s*\S+)|\b(?:\d[ -]?){13,19}\b")
+# Four to eight digits can be a code, but also an amount, a year or a place's PIN code. They are hidden when the message is nothing but the number,
+# or when it talks about a code or a sign-in; an amount (₹2500, 2500 rupees) never is.
+CODE_RE = re.compile(r"(?<![\d.,])(?<!₹)(?<!₹ )(?<!rs )(?<!rs\. )(?<!rs\.)\b\d{4,8}\b(?!\s?(?:rupees|rs\b|/-))", re.I)
+CODE_TALK = re.compile(r"\b(?:(?<!pin )(?<!promo )(?<!coupon )(?<!hsn )codes?|otp|one[ -]?time|m?pin(?!\s?code)|passcode|pass ?word|pwd|cvv|verif\w*|log ?in|sign(?:ed|ing)? ?in|sms|unlock)\b|कोड|ओटीपी|पासवर्ड|पिन(?! ?कोड)|ஓடிபி|குறியீடு|கடவுச்சொல்", re.I)
 
 
 def settings(db: Session) -> dict:
@@ -85,7 +89,9 @@ def _t(key: str, lang: str) -> str: return TEXT[key].get(lang) or TEXT[key]["en"
 # letters nobody can see, used to hide orders to RAJI or to split a card number past the mask. The joiners of Indian scripts (200C, 200D) stay.
 HIDDEN_RE = re.compile("[\u00ad\u200b\u2060-\u2064\u202a-\u202e\u2066-\u2069\ufeff\U000e0000-\U000e007f]")
 def mask(text: str) -> tuple[str, bool]:
-    out, n = SECRET_RE.subn("•••", HIDDEN_RE.sub("", text)); return out, n > 0
+    out, n = SECRET_RE.subn("•••", HIDDEN_RE.sub("", text)); more = 0
+    if CODE_TALK.search(text) or not re.search(r"[^\W\d_]", out): out, more = CODE_RE.subn("•••", out)
+    return out, n + more > 0
 
 def intent(text: str) -> str:
     t = text.lower()

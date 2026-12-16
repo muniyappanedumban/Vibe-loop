@@ -369,3 +369,9 @@ def test_chat_says_so_when_reminders_are_switched_off(client, riya, on, no_model
     on(); monkeypatch.setitem(BASE["features"], "rjiScheduling", False)
     r = client.post("/rji/chat", headers=riya, json={"text": "remind me to call Ravi at 3 pm"})
     assert r.status_code == 200 and "switched off" in r.json()["reply"]["text"], r.text
+
+def test_the_chat_does_sums_and_says_what_it_can_do_without_a_model(client, riya, on, no_model):
+    on(); say = lambda t: client.post("/rji/chat", json={"text": t}, headers=riya).json()["reply"]
+    r = say("What is 18% GST on 2500?"); assert r["intent"] == "sum" and r["text"] == "18% on ₹2,500 is ₹450. With it, the total is ₹2,950."
+    assert say("What can you do for me?")["intent"] == "about"
+    r = say("my otp is 482913"); assert "482913" not in r["text"] and "I hid what you typed" in r["text"]
