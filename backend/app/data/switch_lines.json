@@ -1,4 +1,8 @@
 {
+  "soundsNearMe": {
+    "name": "Sounds popular in your state",
+    "line": "The sound library also lists what people in your state use this week. A sound is listed only when at least three people there used it."
+  },
   "comparePosts": {
     "name": "Compare two posts",
     "line": "A creator puts two of their own posts side by side, each at the same age. Uses the numbers Analytics already has."

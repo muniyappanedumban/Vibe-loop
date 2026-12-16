@@ -72,6 +72,7 @@ NEW_OFF.update({k: [] for k in _LOOP_MODULES})
 META.update({k: ("core", "vibeloop4" if k != "location" else "vibeloop2", "normal", d) for k, d in NEW_OFF.items()})
 META.update({"indicTyping": ("hush", "vibeloop7", "normal", [])})
 META.update({"comparePosts": ("glow", "vibeloop4", "normal", ["creatorAnalytics"])})
+META.update({"soundsNearMe": ("glow", "vibeloop4", "normal", ["sounds"])})
 META.update({"langDrafts": ("core", "vibeloop2", "normal", [])})   # R84 machine-drafted app strings, OFF until native review
 # R185 item 2 (8 Dec): area masters, parents over the per-feature switches; ON by default (released). Turning one OFF refuses NEW actions (flags_enforce RULES).
 META.update({"messaging": ("core", "vibeloop2", "normal", []), "discovery": ("core", "vibeloop2", "normal", [])})

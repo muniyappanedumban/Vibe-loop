@@ -2481,6 +2481,7 @@
   "app.screens.AudioStudio.sound_library": "Sound library",
   "app.screens.AudioStudio.sound_name": "Sound name",
   "app.screens.AudioStudio.this_is_true_sounds_are_checked_before_o": "This is true. Sounds are checked before others can use them; non-commercial or no-derivatives licences (CC BY-NC / BY-ND) aren't accepted.",
+  "app.screens.AudioStudio.popular_in_your_state": "POPULAR IN YOUR STATE",
   "app.screens.AudioStudio.trending_this_week": "TRENDING THIS WEEK",
   "app.screens.AudioStudio.try_again": "Try again",
   "app.screens.AudioStudio.using": "Using “",
