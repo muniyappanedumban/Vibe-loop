@@ -2,7 +2,7 @@
 export type Cell = string | number | boolean | null | { paise: number } | { at: number } | { unset: true };
 export type Field = { key: string; name: string; note?: string; kind: 'switch' | 'paise' | 'number' | 'text' | 'choice' | 'date' | 'paper'; value: string | number | boolean | null; locked?: boolean; choices?: [string, string][] };
 export type Desk = { key: string; name: string; group: string };
-export type DeskPage = { key: string; name: string; canChange: boolean; opens: boolean; head?: string[]; rows?: { id: string; cells: Cell[] }[]; settings?: Field[]; next?: string | null; note?: string; tabs?: ([string, string] | { key: string; name: string })[] };
+export type DeskPage = { key: string; name: string; canChange: boolean; opens: boolean; byPlace?: boolean; head?: string[]; rows?: { id: string; cells: Cell[] }[]; settings?: Field[]; next?: string | null; note?: string; tabs?: ([string, string] | { key: string; name: string })[] };
 export type Home = { on: boolean; desks: Desk[]; tiles: { name: string; value: Cell; note?: string; desk?: string }[]; switches: boolean; places: boolean; roles: boolean };
 export type Part = { key: string; name: string; line: string; group: string; on: boolean };
 export const NOT_SET = 'Not set';

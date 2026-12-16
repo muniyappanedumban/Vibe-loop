@@ -159,3 +159,30 @@ def test_a_normal_account_is_refused_at_the_door(client, riya, stores):
         url = f"/admin/shop/desks/{key}"
         for r in (client.get(url, headers=riya), client.get(f"{url}/s1", headers=riya), client.put(url, headers=riya, json={"values": {"days": 3}, "reason": R}), client.post(f"{url}/s1", headers=riya, json={"action": "yes", "reason": R})): assert r.status_code == 403
     assert stores == []
+
+
+def test_the_courier_list(client, admin, monkeypatch):
+    """Starts off; a wrong page or days are refused; the closest rule wins; the chat orders' list follows; a name written before stays."""
+    from app import shop_couriers as C, shop_shipping as SS
+    on(monkeypatch); url = "/admin/shop/desks/couriers"; put = lambda rid, action, **v: client.post(f"{url}/{rid}", headers=admin, json={"action": action, "reason": R, "values": v})  # noqa: E731
+    def wipe():
+        with SessionLocal() as db:
+            for k in ("courierList", "shipping"):
+                if x := db.get(M.KV, ("shop", k)): db.delete(x)
+            db.commit()
+    wipe()
+    try:
+        with SessionLocal() as db: kv_put(db, "shop", "shipping", {"couriers": ["Old One"], "kycRequired": True}); db.commit(); assert [c["id"] for c in C.couriers(db)] == ["old-one"]
+        good = dict(name="Test Post", form="AA999999999AA", page="https://post.example.in/t?n={number}", stateFrom=2, stateTo=3)
+        for bad in ({"page": "http://post.example.in/{number}"}, {"page": "https://{number}.example.in/"}, {"form": "(a+)+$"}, {"stateFrom": 5}, {"stateTo": None}, {"name": "x"}, {"more": 1}): assert put("new", "add", **{**good, **bad}).status_code == 422, bad
+        assert put("new", "add", **good).status_code == 200 and put("new", "add", **good).status_code == 409
+        with SessionLocal() as db: assert [c["id"] for c in C.couriers(db, "TN", DPI)] == ["old-one"]
+        assert put("test-post", "place", where="TN", to="on").status_code == 200 and put("test-post", "place", where=DPI, to="off").status_code == 200 and put("test-post", "place", where="store:none", to="on").status_code == 422
+        with SessionLocal() as db:
+            assert len(C.couriers(db, "TN", "TN:chennai")) == 2 and len(C.couriers(db, "TN", DPI)) == 1 and SS.settings(db)["couriers"] == ["Old One"]
+            c = next(c for c in C.couriers(db, "TN") if c["id"] == "test-post"); assert c["daysState"] == [2, 3] and c["daysIndia"] is None and C.number_ok(c, "AB123456789IN") and not C.number_ok(c, "123") and C.page_of(c, "AB123456789IN") == "https://post.example.in/t?n=AB123456789IN" and C.page_of(c, "../x") is None
+        assert put("test-post", "everyone").status_code == 200
+        with SessionLocal() as db: s = SS.settings(db); assert s["couriers"] == ["Old One", "Test Post"] and s["kycRequired"] is True
+        assert put("old-one", "remove").status_code == 200
+        with SessionLocal() as db: assert SS.settings(db)["couriers"] == ["Test Post"] and [c["id"] for c in C.couriers(db)] == ["test-post"]
+    finally: wipe()

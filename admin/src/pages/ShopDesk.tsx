@@ -1,6 +1,6 @@
 // The Shop page (owner, 16 Dec; switch shop, OFF): every desk in one place. A desk is registered on the server (backend/app/shop_admin.py) and drawn here; this page adds
 // Places, Switches, Must-have and Staff. While the shop is off only what prepares the opening is shown.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { KIT } from '../App';
 import { api, API_URL, ApprovalPending, uploadFile, useApi } from '../api';
 import { ask as askWhy } from '../Ask';
@@ -37,7 +37,7 @@ function Line({ f, v, off, put }: { f: Field; v: string | boolean; off: boolean;
     {f.kind === 'paper' ? <Paper id={id} v={v} off={off} put={put} /> : f.kind === 'date' ? <input id={id} type="date" value={String(v)} disabled={off} onChange={e => put(e.target.value)} />
       : f.kind === 'switch' ? <input id={id} type="checkbox" checked={v === true} disabled={off} onChange={e => put(e.target.checked)} />
       : f.kind === 'choice' ? <select id={id} value={String(v)} disabled={off} onChange={e => put(e.target.value)}><option value="">{NOT_SET}</option>{(f.choices ?? []).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        : <span style={{ whiteSpace: 'nowrap' }}>{f.kind === 'paise' ? '₹ ' : ''}<input id={id} inputMode={f.kind === 'text' ? undefined : 'decimal'} maxLength={f.kind === 'text' ? 500 : 14} style={f.kind === 'text' ? { minWidth: 220 } : { width: 110 }} placeholder={NOT_SET} value={String(v)} disabled={off} onChange={e => put(e.target.value)} /></span>}</td></tr>;
+        : <span style={{ whiteSpace: 'nowrap' }}>{f.kind === 'paise' ? '₹ ' : ''}<input id={id} inputMode={f.kind === 'text' ? undefined : 'decimal'} maxLength={f.kind === 'text' ? 500 : 14} style={f.kind === 'text' ? { width: 'min(420px, 60vw)' } : { width: 110 }} placeholder={NOT_SET} value={String(v)} disabled={off} onChange={e => put(e.target.value)} /></span>}</td></tr>;
 }
 
 type One = { title: string; tags?: string[]; pictures?: string[]; table?: { head: string[]; rows: Cell[][] }; facts?: [string, string, Cell][]; actions?: { key: string; name: string; danger?: boolean; fields?: (Field & { must?: boolean })[] }[] };
@@ -45,7 +45,8 @@ function OneCard({ desk, id, close, changed }: { desk: string; id: string; close
   const { Card, Gate } = KIT; const path = `/admin/shop/desks/${desk}/${encodeURIComponent(id)}`; const r = useApi<One>(path); const s = useSave(); const [ask, setAsk] = useState<string | null>(null); const [typed, setTyped] = useState<Record<string, string | boolean>>({});
   const now = r.data?.actions?.find(a => a.key === ask); const filled = filledIn(now?.fields ?? [], typed);
   const go = (a: { key: string; name: string }, values: object) => s.save(`${a.name}: ${r.data!.title}.`, reason => api(path, { method: 'POST', body: { action: a.key, reason, values } }), () => { setAsk(null); r.reload(); changed(); });
-  return <Gate rs={[r]}>{() => { const d = r.data!; return <Card title={d.title} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
+  const top = useRef<HTMLDivElement>(null); useEffect(() => { if (r.data) top.current?.scrollIntoView({ block: 'nearest' }); }, [!r.data]);
+  return <Gate rs={[r]}>{() => { const d = r.data!; return <div ref={top} style={{ scrollMarginTop: 90 }}><Card title={d.title} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     <Said msg={s.msg} />
     {d.tags?.length ? <div className="chips mb">{d.tags.map(t => <KIT.Pill key={t} tone="gray">{t}</KIT.Pill>)}</div> : null}
     {d.pictures?.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}>{d.pictures.map((p, i) => { const u = p.startsWith('/') ? API_URL + p : p; return <a key={p} href={u} target="_blank" rel="noreferrer"><img src={u} alt={`${d.title}, picture ${i + 1}`} style={{ height: 110, maxWidth: 200, objectFit: 'cover', borderRadius: 10 }} /></a>; })}</div> : null}
@@ -53,15 +54,15 @@ function OneCard({ desk, id, close, changed }: { desk: string; id: string; close
     {d.facts?.length ? <table className="tbl"><tbody>{d.facts.map(([n, note, v]) => <tr key={n}><td><b>{n}</b>{note ? <><br /><span className="muted small">{note}</span></> : null}</td><td><Show c={v} /></td></tr>)}</tbody></table> : null}
     {d.actions?.length ? <div className="row mt" style={{ flexWrap: 'wrap' }}>{d.actions.map(a => <button key={a.key} className={a.danger ? 'btn danger' : 'btn'} aria-expanded={a.fields?.length ? ask === a.key : undefined} disabled={s.busy} onClick={() => a.fields?.length ? (setTyped({}), setAsk(ask === a.key ? null : a.key)) : go(a, {})}>{a.name}</button>)}</div> : null}
     {now?.fields ? <div className="mt"><table className="tbl"><tbody>{now.fields.map(f => <Line key={f.key} f={f} v={typed[f.key] ?? typedOf({ ...f, value: f.value ?? null })} off={s.busy} put={x => setTyped({ ...typed, [f.key]: x })} />)}</tbody></table>
-      {filled.problem ? <p role="alert">{filled.problem}</p> : null}<button className={now.danger ? 'btn danger' : 'btn'} disabled={s.busy || !!filled.problem} onClick={() => go(now, filled.values)}>{now.name}</button></div> : null}
-  </Card>; }}</Gate>;
+      {filled.problem && Object.keys(typed).length ? <p className="small" style={{ color: 'var(--danger)' }}>{filled.problem}</p> : null}<button className={now.danger ? 'btn danger' : 'btn'} disabled={s.busy || !!filled.problem} onClick={() => go(now, filled.values)}>{now.name}</button></div> : null}
+  </Card></div>; }}</Gate>;
 }
 
 function Rules({ page, path, reload }: { page: DeskPage; path: string; reload: () => void }) {
   const [typed, setTyped] = useState<Record<string, string | boolean>>({}); const s = useSave(); const fields = page.settings!; const c = changes(fields, typed);
   return <KIT.Card title="Rules"><Said msg={s.msg} />
     <table className="tbl"><tbody>{fields.map(f => <Line key={f.key} f={f} v={typed[f.key] ?? typedOf(f)} off={!page.canChange || !!f.locked || s.busy} put={x => setTyped({ ...typed, [f.key]: x })} />)}</tbody></table>
-    {c.problem ? <p role="alert">{c.problem}</p> : null}
+    {c.problem ? <p className="small" style={{ color: 'var(--danger)' }}>{c.problem}</p> : null}
     {page.canChange ? <div className="row mt"><button className="btn" disabled={s.busy || !c.names.length || !!c.problem} onClick={() => s.save(`Change ${c.names.join(', ')}.`, reason => api(path, { method: 'PUT', body: { values: c.values, reason } }), () => { setTyped({}); reload(); })}>Review and save</button><button className="btn ghost" disabled={s.busy || !Object.keys(typed).length} onClick={() => setTyped({})}>Undo changes</button></div> : null}
   </KIT.Card>;
 }
@@ -74,7 +75,7 @@ function DeskView({ desk }: { desk: Desk }) {
   return <><Gate rs={[r]}>{() => { const d = r.data!; return <>
     {d.note && !d.head?.length ? <p className="muted">{d.note}</p> : null}
     {d.head?.length ? <Card title={d.name}>
-      <div className="row mb" style={{ flexWrap: 'wrap' }}><Search v={q} set={setQ} ph="Search" />{desk.key !== 'history' ? <select aria-label="State" value={state} onChange={e => { setState(e.target.value); setAfter([]); }}><option value="">All places</option>{(states.data ?? []).map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select> : null}
+      <div className="row mb" style={{ flexWrap: 'wrap' }}><Search v={q} set={setQ} ph="Search" />{d.byPlace ? <select aria-label="State" value={state} onChange={e => { setState(e.target.value); setAfter([]); }}><option value="">All places</option>{(states.data ?? []).map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select> : null}
         {d.tabs?.length ? <div className="tabs">{tabPairs(d.tabs).map(([k, l]) => <button key={k} className={(tab || tabPairs(d.tabs!)[0][0]) === k ? 'on' : ''} onClick={() => { setTab(k); setAfter([]); }}>{l}</button>)}</div> : null}</div>
       {d.note ? <p className="muted">{d.note}</p> : null}
       {d.rows?.length ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{d.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{d.rows.map(x => <tr key={x.id} className={open === x.id ? 'sel' : ''}>{x.cells.map((c, i) => <td key={i}>{i === 0 && d.opens ? <button className="btn sm ghost" onClick={() => setOpen(x.id)}><Show c={c} /></button> : <Show c={c} />}</td>)}</tr>)}</tbody></table></div>

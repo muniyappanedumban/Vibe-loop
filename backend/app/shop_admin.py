@@ -196,7 +196,7 @@ def read(key: str, request: Request, q: str = Query("", max_length=80), state: s
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
     if (state or district) and not (w.covers(state or district.split(":")[0], district or None) or (not district and any(x.startswith(state + ":") for x in w.districts))): raise HTTPException(403, "Your access doesn't cover this place")
-    return {"key": key, "name": d.name, "canChange": _may(db, a, d.area, True), "opens": d.one is not None, **d.read(db, a, Ask(w, q.strip(), state, district, tab, after, limit))}
+    return {"key": key, "name": d.name, "canChange": _may(db, a, d.area, True), "opens": d.one is not None, "byPlace": d.by_place, **d.read(db, a, Ask(w, q.strip(), state, district, tab, after, limit))}
 
 
 def _row(db: Session, d: Desk, w: Where, a: M.User, rid: str) -> dict:
