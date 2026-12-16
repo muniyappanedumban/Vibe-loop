@@ -21,7 +21,7 @@ export function DishOnPost({ postId, has, dark }: { postId: string; has: boolean
   if (!on || !has || !d) return null; const go = $t(K + 'order', 'Order in {app}').replace('{app}', d.appName);
   return <Pressable accessibilityRole="link" accessibilityLabel={`${d.title}${d.price ? `, ${inr(d.price)}` : ''}. ${go}`} onPress={() => openLink(d.url)}
     style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: S.sm, marginHorizontal: dark ? 0 : 12, padding: S.sm, paddingLeft: S.md, borderRadius: R.lg, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
-    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{d.title}</Text>{d.price ? <Text style={T.small}>{inr(d.price)}</Text> : null}</View>
+    <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={2}>{d.title}</Text>{d.price ? <Text style={T.small}>{inr(d.price)}</Text> : null}</View>
     <Text style={{ color: C.violet, fontWeight: '800' }}>{go}</Text><Icon name="chevron" size={16} color={C.violet} /></Pressable>;
 }
 
