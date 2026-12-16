@@ -31,6 +31,7 @@ AREAS = {
     "refunds": "Refund requests (process needs refunds.approve)", "payouts": "Creator payouts (release needs payouts.approve)", "adreview": "Review ad campaigns and creatives (approve / reject / remove)",
     "shop_stores": "Shop: stores, products, links, orders and offers", "shop_drivers": "Shop: delivery people and their papers",
     "shop_money": "Shop: fees, plans, wallets and money to stores", "shop_help": "Shop: tickets, warnings and help",
+    "staff_people": "Our team: people who work for the brands, their days, leave and expenses (pay needs Finance, write)",
     "trust_docs": "Trust & Seals: open ID documents (with a reason) and decide checks. In no default role: the owner grants it per named person (R123)",
 }
 READ_ONLY = {"audit", "analytics", "roles"}
@@ -65,7 +66,7 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     "analyst": ["analytics.read", "users.read", "finance.read", "moderation.read", "ops.read"],
     "support": _rw("support") + ["users.read", "moderation.read", "privacy.read", "content.read"],
     "rights_reviewer": _rw("rights") + ["content.read", "moderation.read", "users.read", "audit.read"],
-    "auditor": [p for p in PERMISSIONS if p.endswith(".read") and not p.startswith("trust_docs.")],  # read-only auditor: sees everything, changes nothing
+    "auditor": [p for p in PERMISSIONS if p.endswith(".read") and not p.startswith(("trust_docs.", "staff_people."))],  # read-only auditor: sees everything, changes nothing
     # EM-19 roles (scope by module/zone is added per person in Staff security):
     "custom": [],   # EM-19-020: the person's named custom role (kv ns "custom_role") decides; nothing by default
     "hush_admin": _rw("moderation", "support", "ops") + ["users.read", "content.read", "analytics.read", "audit.read"],
