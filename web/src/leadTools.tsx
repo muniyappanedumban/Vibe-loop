@@ -65,3 +65,13 @@ export function LeadMore({ form, id, x, done }: { form: string; id: string; x?: 
     : <div className="row"><button className="btn btn--link" onClick={() => setAdd('tag')}>Add tag</button><button className="btn btn--link" onClick={() => setAdd('task')}>Add task</button>{x.undo ? <button className="btn btn--link" disabled={a.busy} onClick={() => go('undo', 'POST')}>Undo last step</button> : null}</div>}
     <FormError err={a.err} /></div>;
 }
+
+type OpenTask = { id: string; text: string; due: number | null; form: string; formName: string; answer: string; late: boolean };
+/** Everything that still has to be done, the soonest first, over all forms. Nothing while leadMore is off or the list is empty. */
+export function OpenTasks({ show }: { show: (form: string) => void }) {
+  const q = useLoad(() => api<{ items: OpenTask[] }>('/lead-tasks').catch(() => null), []); const a = useAction(); const items = q.data?.items ?? [];
+  if (!items.length) return null;
+  const tick = (t: OpenTask) => a.run(async () => { await api(`/lead-forms/${t.form}/responses/${t.answer}/tasks/${t.id}`, { method: 'PATCH', body: { done: true } }); q.reload(); });
+  return <div className="card"><h2 style={{ marginTop: 0 }}>To do</h2>{items.map(t => <div key={t.answer + t.id} className="row"><label className="check"><input type="checkbox" checked={false} disabled={a.busy} onChange={() => tick(t)} /> {t.text}</label>
+    {t.due ? <span className="muted small">{t.late ? 'Late, ' : ''}{when(t.due)}</span> : null}<span className="grow" /><button className="btn btn--link" onClick={() => show(t.form)}>{t.formName}</button></div>)}<FormError err={a.err} /></div>;
+}
