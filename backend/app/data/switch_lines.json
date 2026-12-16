@@ -3562,5 +3562,21 @@
   "shopBrands": {
     "name": "Other brands",
     "line": "A page with links to partner brands. Marked Partner or Sponsored."
+  },
+  "ownBills": {
+    "name": "My bills",
+    "line": "Finished orders and rides of our apps and the shop in one list, by month. PDF and Excel, a list for the office, and sharing a cost in a chat."
+  },
+  "ownBillsFiles": {
+    "name": "My bills: files",
+    "line": "Save a month of bills as PDF or Excel."
+  },
+  "ownBillsOffice": {
+    "name": "My bills: for the office",
+    "line": "Mark bills the office pays and make a list of them with the company name and GST number."
+  },
+  "ownBillsShare": {
+    "name": "My bills: share a cost",
+    "line": "Put a bill on the Tab of a chat, split between the people there."
   }
 }
