@@ -63,6 +63,8 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopCreators": ("Creators sell", "A creator sells own products or earns a share.", "Who sells"),
     "shopBranches": ("Branches and suppliers", "One store with several places. When off it is hidden and the list is kept.", "Who sells"),
     "shopDrivers": ("Delivery people", "People join to deliver.", "Who sells"),
+    "shopLiveMap": ("Live map of a delivery", "The buyer sees where the order is, only while it is on the way.", "Who sells"),
+    "shopRing": ("Ring for a new order", "A store's or delivery person's phone rings for a new order or job.", "Who sells"),
     "shopOffers": ("Offers", "Offer codes of stores and of LoopVib.", "Extras"),
     "shopRewards": ("Rewards", "Points for orders.", "Extras"),
     "shopReviews": ("Reviews", "Stars and words from buyers.", "Extras"),
