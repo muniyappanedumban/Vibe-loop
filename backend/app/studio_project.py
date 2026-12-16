@@ -195,6 +195,8 @@ class RenderIn(BaseModel):
     version: int = Field(ge=1); quality: Literal["480p", "720p", "1080p", "2k", "4k"] = "1080p"; format: Literal["mp4", "mov"] = "mp4"
     side: Literal["glow", "hush"] = "glow"; watermark: Literal["brand", "none"] | None = None
     test: bool = False      # a quick small look before the real one
+    shape: Literal["9:16", "16:9", "1:1", "4:5"] | None = None      # this copy in another shape; the project keeps its own
+    forAds: bool = False      # also in the person's own library in the Ads Manager (adworks.studioCreatives)
 
 
 @router.get("/studio/limits")
@@ -202,20 +204,22 @@ def limits(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_u
     """What this person can make today, so the app never offers what would be refused."""
     from . import studio_jobs as SJ
     from .entitlements import export_allowed, watermark_for
+    from .realtime import feature
     _on(db, u); c = SJ._tool(db, u, "project", side); day = M.now_ms() - 86_400_000
     used = sum(1 for r in db.scalars(select(M.KV).where(*SJ._where("owner", u.id), kv_ms("at") > day).limit(1001)) if r.value.get("type") == "project" and r.value.get("status") != "cancelled")
     try: watermark_for(db, u, "none"); free = True
     except PermissionError: free = False
-    return {"ready": SJ.ENGINE["name"] != "stub", "qualities": [{"id": q, "why": export_allowed(db, u, q)} for q in SJ.QUALITIES[:SJ.QUALITIES.index(c["maxQuality"]) + 1]], "maxMin": c["maxMin"], "left": max(0, c["perDay"] - used), "withoutWatermark": free, "parts": parts(db, u, side)}
+    return {"ready": SJ.ENGINE["name"] != "stub", "qualities": [{"id": q, "why": export_allowed(db, u, q)} for q in SJ.QUALITIES[:SJ.QUALITIES.index(c["maxQuality"]) + 1]], "maxMin": c["maxMin"], "left": max(0, c["perDay"] - used), "withoutWatermark": free, "parts": parts(db, u, side), "ads": feature(db, u, "adworks.studioCreatives") is True}
 
 
 @router.post("/studio/projects/{did}/render")
 def render(did: str, b: RenderIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from . import studio_jobs as SJ
     from .entitlements import export_allowed, watermark_for
+    from .realtime import feature
     d = _mine(db, u, did, lock=True)      # held until the job is written: two taps at once are one job
     if d.version != b.version: raise HTTPException(409, "This project was changed on another device")
-    c = SJ._tool(db, u, "project", b.side); body, lib = sounds(db, u, d.body); p = read(body); check_files(db, u.id, p, lib)
+    c = SJ._tool(db, u, "project", b.side); body, lib = sounds(db, u, d.body); p = read({**body, **({"shape": b.shape} if b.shape else {})}); check_files(db, u.id, p, lib)
     if off := [PARTS[k] for k in sorted(used_parts(p)) if not parts(db, u, b.side)[k]]: raise HTTPException(403, f"Switched off just now: {', '.join(off)}. Take it out of the film first")
     if (sec := seconds(p)) > c["maxMin"] * 60: raise HTTPException(400, f"A video can be up to {c['maxMin']} minutes")
     q = "480p" if b.test else b.quality
@@ -226,13 +230,13 @@ def render(did: str, b: RenderIn, u: M.User = Depends(write_limit("upload_init")
     if mark["mark"] == "custom": raise HTTPException(400, "Your own watermark can't be made yet")
     day = M.now_ms() - 86_400_000
     mine = [r.value for r in db.scalars(select(M.KV).where(*SJ._where("owner", u.id), kv_ms("at") > day).limit(1001))]
-    want = {"project": d.id, "version": d.version, "quality": q, "format": b.format, "test": b.test, "wm": mark["mark"]}
+    want = {"project": d.id, "version": d.version, "quality": q, "format": b.format, "test": b.test, "wm": mark["mark"], "shape": p.shape}
     for j in mine:
         if j.get("type") == "project" and j.get("status") in ("queued", "running") and all((j.get("params") or {}).get(k) == v for k, v in want.items()): return SJ._out(j)
     if sum(1 for j in mine if j.get("type") == "project" and j.get("status") != "cancelled") >= c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
     if sum(1 for j in mine if j.get("type") == "project" and j.get("status") in ("queued", "running")) >= c["atOnce"]: raise HTTPException(429, "Another video of yours is still being made")
     jid = "sj_" + secrets.token_hex(8)
-    job = {"id": jid, "owner": u.id, "type": "project", "src": None, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0, "forAds": False, "ai": False, "watermark": mark,
+    job = {"id": jid, "owner": u.id, "type": "project", "src": None, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0, "forAds": b.forAds and not b.test and feature(db, u, "adworks.studioCreatives") is True, "ai": False, "watermark": mark,
            "params": {**want, "title": d.title or None, "sec": sec}}
     db.add(M.KV(ns=SJ.NS, key=jid, value=job)); db.add(M.KV(ns=DOC, key=jid, value={"owner": u.id, "doc": p.model_dump(mode="json"), "lib": sorted(lib)}))      # apart: the list of jobs stays small
     keep(db, d, always=True); audit(db, u.handle, "studio.job", f"{jid} project"); db.commit()

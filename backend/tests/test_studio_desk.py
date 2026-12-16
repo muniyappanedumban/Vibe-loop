@@ -66,3 +66,12 @@ def test_a_person_hides_a_part_for_themselves_only(client, riya, admin):
     assert client.put("/studio/mine", headers=riya, json={"off": ["rooms"]}).status_code == 422
     assert client.put("/admin/config/base", headers=admin, json={"studioTools": {"project": {"parts": {"brand": False}}}}).status_code == 200
     assert "brand" not in [x["key"] for x in client.get("/studio/mine", headers=riya).json()["items"]] and client.put("/studio/mine", headers=riya, json={"off": []}).status_code == 200 and got()["brand"] is False and got()["clean"] is True
+
+
+def test_a_copy_for_ads_in_another_shape(client, riya, monkeypatch):
+    d = film(client, riya); j = make(client, riya, d, shape="16:9", forAds=True).json()["id"]
+    with SessionLocal() as db: v = db.get(M.KV, (SJ.NS, j)).value; assert v["forAds"] is False and v["params"]["shape"] == "16:9" and db.get(M.KV, ("studiodoc", j)).value["doc"]["shape"] == "16:9"      # ads are OFF
+    client.post(f"/studio/jobs/{j}/cancel", headers=riya); monkeypatch.setitem(BASE["features"], "adworks.studioCreatives", True)
+    from app.cache import cache
+    cache.clear(); j = make(client, riya, d, forAds=True).json()["id"]
+    with SessionLocal() as db: assert db.get(M.KV, (SJ.NS, j)).value["forAds"] is True
