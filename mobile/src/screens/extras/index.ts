@@ -275,8 +275,9 @@ import { ShopCorner } from '../ShopCorner';
 Object.assign(ADDON_SCREENS, { ShopCorner });      // shop + shopCreators (OFF)
 import { ShopBook, ShopBookings, ShopBookingSetup } from '../ShopBook';
 Object.assign(ADDON_SCREENS, { ShopBook, ShopBookings, ShopBookingSetup });      // shop + shopBookings (OFF); bookings already made stay reachable
+import { HomeFind, HomeRequests } from '../HomeMore';
 import { HomeBooking, HomeHelper, HomeServices, HomeSetup } from '../HomeServices';
-Object.assign(ADDON_SCREENS, { HomeServices, HomeHelper, HomeBooking, HomeSetup });      // shop + shopHome and one switch for each kind (OFF); visits already made stay reachable
+Object.assign(ADDON_SCREENS, { HomeServices, HomeHelper, HomeBooking, HomeSetup, HomeFind, HomeRequests });      // shop + shopHome and one switch for each kind (OFF); visits already made stay reachable
 import { ShopPrint, ShopPrints, ShopPrintPrices } from '../ShopPrint';
 Object.assign(ADDON_SCREENS, { ShopPrint, ShopPrints, ShopPrintPrices });      // shop + shopPrint (OFF); open jobs stay reachable when it is switched off
 Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, FamilyAlert });      // features.bizQrVisits, bizWinBack, familyShield (OFF)

@@ -112,7 +112,7 @@ def row(bid):
 def reqs(client, h, sid=C): return client.get(f"/home/requests?storeId={sid}", headers=h).json()["items"]
 def say(client, h, bid, word, sid=C): return client.post(f"/home/requests/{bid}/{word}", headers=h, json={"storeId": sid})
 def rule_set(**k):
-    with SessionLocal() as db: db.merge(M.KV(ns="shop", key="times", value={n: {"IN": v} for n, v in k.items()})); db.commit()
+    with SessionLocal() as db: db.merge(M.KV(ns="shop", key="times", value={"IN": k})); db.commit()
 @pytest.fixture
 def h3(client): return login(client, "u3@demo.vibeloop.app")
 
