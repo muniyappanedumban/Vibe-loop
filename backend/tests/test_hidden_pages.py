@@ -19,7 +19,7 @@ def test_hide_show_and_refusals(client, admin, riya):
     back = put([], ["festivals", "gifs"]); assert back.status_code == 200 and back.json()["hidden"] == []
 
 
-def test_the_fixed_pages_exist_and_the_button_switch_is_off():
+def test_the_fixed_pages_exist_and_the_button_switch_is_on():
     app = (pathlib.Path(__file__).parents[2] / "admin/src/App.tsx").read_text(); i = app.index("const PAGES = ["); pages = set(re.findall(r"^  \['([a-z0-9]+)',", app[i:app.index("];", i)], re.M))
     assert ALWAYS <= pages, ALWAYS - pages
-    assert BASE["features"]["hideOffButtons"] is False and "hideOffButtons" in META
+    assert BASE["features"]["hideOffButtons"] is True and "hideOffButtons" in META
