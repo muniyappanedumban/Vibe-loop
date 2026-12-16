@@ -304,3 +304,6 @@
 /admin/money/files/{what}
 /admin/rji/languages/{code}
 /admin/win-back/{shop}/{oid}
+/admin/shop/desks/{key}
+/admin/shop/desks/{key}/{rid}
+/admin/shop/places/{key}

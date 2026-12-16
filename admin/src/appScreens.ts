@@ -79,6 +79,7 @@ export const APP_SCREENS: string[] = [
   'VibeSwap', 'VibeTrace', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderList', 'WanderListEdit',
   'WanderLists', 'WatchParty', 'WatchQueue', 'WaysToGo', 'Wellbeing', 'WhatOthersSee', 'WhoFindsMe', 'WinBack', 'WinBackOffers',
   'WishShelf', 'Work', 'WorkWithMe', 'WorkoutPair', 'WorthIt', 'WorthItCompare', 'WorthItEdit', 'YourActivity',
+  'ShopBook', 'ShopBookingSetup', 'ShopBookings', 'ShopPrint', 'ShopPrintPrices', 'ShopPrints',
 ];
 export const ESSENTIAL_SCREENS: string[] = [
   'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AppPin', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChangePassword',

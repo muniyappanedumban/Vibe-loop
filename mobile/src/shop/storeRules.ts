@@ -38,8 +38,8 @@ export const bodyOf = (s: Partial<MyStore>): Partial<MyStore> => ({ name: s.name
   ...(s.lat != null ? { lat: s.lat, lng: s.lng } : {}), hours: hourLines(s.hours ?? {}).length ? s.hours : ALL_DAY, services: s.services ?? [], orderWays: s.orderWays ?? ['loopvib'], ...(s.siteUrl ? { siteUrl: s.siteUrl } : {}), ...(s.appUrl ? { appUrl: s.appUrl } : {}),
   selfDelivery: !!s.selfDelivery, ...(s.quickKm ? { quickKm: s.quickKm } : {}), ...(s.parentId ? { parentId: s.parentId } : {}) });
 export const working = (s: MyStore): boolean => s.state === 'open' || s.state === 'paused';
-export const sees = (role: string, page: 'orders' | 'products' | 'stock' | 'money' | 'people' | 'settings' | 'offers' | 'kitchen'): boolean => role === 'owner' || (role === 'manager' && page !== 'people') ||
-  ({ orders: ['orders', 'help', 'accounts'], products: ['products'], stock: ['stock', 'products', 'orders'], money: ['accounts'], people: [], settings: [], offers: ['products', 'accounts'], kitchen: ['orders', 'products'] } as Record<string, string[]>)[page].includes(role);
+export const sees = (role: string, page: 'orders' | 'products' | 'stock' | 'money' | 'people' | 'settings' | 'offers' | 'kitchen' | 'visits'): boolean => role === 'owner' || (role === 'manager' && page !== 'people') ||
+  ({ orders: ['orders', 'help', 'accounts'], products: ['products'], stock: ['stock', 'products', 'orders'], money: ['accounts'], people: [], settings: [], offers: ['products', 'accounts'], kitchen: ['orders', 'products'], visits: ['orders'] } as Record<string, string[]>)[page].includes(role);
 
 // ---- products ----
 export type Draft = { key: string; id?: string; name: string; price: string; was: string; stock: string; unit: string; kindId: string | null; pictures: string[]; about: string; brand: string; barcode: string; sku: string; hsn: string; gst: string; details: Record<string, string>;

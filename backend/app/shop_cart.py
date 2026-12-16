@@ -69,6 +69,10 @@ def view(db: Session, u: M.User, c: S.ShopCart | None = None, order_way: str = "
     c = c or cart_of(db, u); a = address_of(db, u, c.address_id); js, q, parts = build(db, u, lines_of(db, u), c.ways or {}, a, c.offer, order_way)
     return {**js, "callOnArrival": c.call_on_arrival}, q, parts, a
 
+def adults_only(db: Session, i: S.ShopItem) -> bool:
+    """Also a set with one thing for adults inside, whenever that mark was set."""
+    return i.age18 or bool(i.combo and db.scalar(select(S.ShopItem.product_id).where(S.ShopItem.product_id.in_([c["productId"] for c in i.combo]), S.ShopItem.age18.is_(True)).limit(1)))
+
 def put_line(db: Session, u: M.User, pid: str, variant: str, qty: int) -> None:
     c = cart_of(db, u, True); T = S.ShopCartLine; l = db.scalar(select(T).where(T.user_id == u.id, T.product_id == pid, T.variant_id == variant))
     if not qty:
@@ -80,7 +84,7 @@ def put_line(db: Session, u: M.User, pid: str, variant: str, qty: int) -> None:
     if s.owner_id == u.id: raise HTTPException(400, "This is your own product")
     if sizes and not v: raise HTTPException(400, "Choose a size first")
     if variant and not v: raise HTTPException(404, "That size isn't sold any more")
-    if i.age18:
+    if adults_only(db, i):
         from .adult import is_known_adult
         if not is_known_adult(u): raise HTTPException(403, "Only for people aged 18 or over")
     if not {"loopvib", "store"} & set(L.order_ways(i, s)): raise HTTPException(409, "Buy this on the store's own page")

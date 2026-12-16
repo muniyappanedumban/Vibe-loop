@@ -35,9 +35,12 @@ export function useStore(id: string) {
 type Door = { to: string; icon: IconName; name: string; page: Parameters<typeof sees>[1]; sw?: string };
 export const DOORS = (): Door[] => [
   { to: 'ShopStoreOrders', icon: 'archive', name: $t(K + 'orders', 'Orders'), page: 'orders' }, { to: 'ShopStoreProducts', icon: 'shop', name: $t(K + 'products', 'Products'), page: 'products' }, { to: 'ShopStoreStock', icon: 'layers', name: $t(K + 'stock', 'Stock'), page: 'stock' },
-  { to: 'ShopStoreKitchen', icon: 'flame', name: $t(K + 'kitchen', 'Kitchen'), page: 'kitchen', sw: 'shopKitchen' }, { to: 'ShopStoreOffers', icon: 'gift', name: $t(K + 'offers', 'Offers'), page: 'offers', sw: 'shopOffers' }, { to: 'ShopStoreMoney', icon: 'wallet', name: $t(K + 'money', 'Money'), page: 'money' },
+  { to: 'ShopStoreKitchen', icon: 'flame', name: $t(K + 'kitchen', 'Kitchen'), page: 'kitchen', sw: 'shopKitchen' }, { to: 'ShopPrints', icon: 'archive', name: $t(K + 'print_jobs', 'Printing'), page: 'visits', sw: 'shopPrint' }, { to: 'ShopBookings', icon: 'calendar', name: $t(K + 'visits', 'Bookings'), page: 'visits', sw: 'shopBookings' },
+  { to: 'ShopStoreOffers', icon: 'gift', name: $t(K + 'offers', 'Offers'), page: 'offers', sw: 'shopOffers' }, { to: 'ShopStoreMoney', icon: 'wallet', name: $t(K + 'money', 'Money'), page: 'money' },
   { to: 'ShopStorePapers', icon: 'shield', name: $t(K + 'papers', 'Papers'), page: 'people' }, { to: 'ShopStorePeople', icon: 'users', name: $t(K + 'people', 'People'), page: 'people' }, { to: 'ShopStoreLogo', icon: 'palette', name: $t(K + 'logo', 'Name and logo'), page: 'settings', sw: 'shopLogo' }, { to: 'ShopStoreSettings', icon: 'gear', name: $t(K + 'settings', 'Store details'), page: 'settings' },
 ];
+/** Printing and bookings are pages of their own: there `id` is one job, so the store goes as storeId. */
+export const doorTo = (to: string, id: string) => (to === 'ShopPrints' || to === 'ShopBookings' ? { storeId: id } : { id });
 export function useDoors(s: MyStore | null): Door[] { const f = useConfig(x => x.cfg.features as any); return s ? DOORS().filter(d => sees(s.role, d.page) && (!d.sw || f[d.sw] === true)) : []; }
 
 /** Every page of one store. `page`: its route, to mark it in the menu. */
@@ -45,7 +48,7 @@ export function Frame({ id, page, store, title, sub, right, children, footer }: 
   const nav = useNavigation<any>(); const wide = useWindowDimensions().width >= WIDE; const doors = useDoors(store);
   const body = <View style={{ flex: 1 }}><Screen><Header title={title} sub={sub} right={right} />{children}</Screen>{footer}</View>;
   if (!wide) return body;
-  const line = (to: string, icon: IconName, name: string) => { const on = to === page; return <Pressable key={to} accessibilityRole="link" accessibilityLabel={name} accessibilityState={{ selected: on }} onPress={() => nav.navigate(to, { id })} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 44, paddingHorizontal: S.md, borderRadius: R.md, backgroundColor: on ? C.violetSoft : 'transparent' }}><Icon name={icon} size={18} color={on ? C.violet : C.inkSoft} /><Text style={[T.body, { fontWeight: on ? '700' : '500' }]}>{name}</Text></Pressable>; };
+  const line = (to: string, icon: IconName, name: string) => { const on = to === page; return <Pressable key={to} accessibilityRole="link" accessibilityLabel={name} accessibilityState={{ selected: on }} onPress={() => nav.navigate(to, doorTo(to, id))} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 44, paddingHorizontal: S.md, borderRadius: R.md, backgroundColor: on ? C.violetSoft : 'transparent' }}><Icon name={icon} size={18} color={on ? C.violet : C.inkSoft} /><Text style={[T.body, { fontWeight: on ? '700' : '500' }]}>{name}</Text></Pressable>; };
   return <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
     <ScrollView style={{ width: 232, flexGrow: 0, borderRightWidth: 1, borderColor: C.line }} contentContainerStyle={{ padding: S.md, gap: 2 }} accessibilityLabel={$t(K + 'menu', "The store's menu")}>
       <Text style={[T.h3, { padding: S.md }]} numberOfLines={2}>{store?.name ?? ''}</Text>{line('ShopStoreHome', 'home', $t(K + 'today', 'Today'))}{doors.map(d => line(d.to, d.icon, d.name))}{line('ShopHelp', 'bulb', $t(K + 'help', 'Help'))}</ScrollView>
