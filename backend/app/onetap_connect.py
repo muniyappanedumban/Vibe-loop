@@ -44,7 +44,7 @@ class NotConnected:
 # Plugs entry per app: food -> "foodOrders", ride -> "cabs" (routes_integrations.PARTNERS). The key is stored encrypted there.
 # The partner's side of the contract (written for the partner, LoopVib's own protocol):
 #   every request carries X-Client: vibeloop, X-Key-Id: <apiKey>, X-Timestamp: <unix seconds>,
-#   X-Signature: hex HMAC-SHA256(<apiSecret>, "<timestamp>.<METHOD>.<path with its ?query>.<body>")   (no secret saved: not connected)
+#   X-Signature: hex HMAC-SHA256(<apiSecret>, "<timestamp>.<METHOD>.<path with its ?query>.<body>")   (no secret saved: not connected); with X-Person, then ".<X-Person>.<Idempotency-Key or empty>" at its end
 #   GET  /v1/catalog?zone=                     -> {"items": [...]}
 #   POST /v1/quote   {"from":{lat,lng},"to":{lat,lng}} -> {"options":[{product, etaMin, priceMinor, currency, asOf}]}
 #   POST /v1/orders  Idempotency-Key: <key>  {"user","items","agreedTotal","currency"} -> 200 {ref, state, totalMinor, currency, text}
@@ -111,7 +111,8 @@ class Partner:
         if not public_host(_us(self.base).hostname or ""): raise UnsafeAddress(self.app)
         raw = "" if body is None else _js.dumps(body, separators=(",", ":"), ensure_ascii=False)
         ts = str(int(_t.time())); full = _us(self.base).path.rstrip("/") + path      # the query is signed too (vibeloop2 LOW)
-        sig = _hm.new(self.secret, f"{ts}.{method}.{full}.{raw}".encode(), _hl.sha256).hexdigest()
+        who = "".join(f".{headers.get(k, '')}" for k in ("X-Person", "Idempotency-Key")) if headers and "X-Person" in headers else ""      # nobody on the way can put another person there
+        sig = _hm.new(self.secret, f"{ts}.{method}.{full}.{raw}{who}".encode(), _hl.sha256).hexdigest()
         h = {"X-Client": "vibeloop", "X-Key-Id": self.key, "X-Timestamp": ts, "X-Signature": sig, **({"Content-Type": "application/json"} if body is not None else {}), **(headers or {})}
         return self.http.request(method, self.base + path, content=raw.encode() if body is not None else None, headers=h)
     @staticmethod

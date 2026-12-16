@@ -283,7 +283,7 @@ def _job(db: Session, x: S.ShopOwnLink, u: M.User, b: JobIn) -> None:
     if d.get("url") and not ours(a, d["url"], server(db, x.app)): d["url"] = None
     j.body, j.total, j.answer_by = encrypt(json.dumps(d)), b.total, b.answerBy; db.flush(); _shelf(db, j)
     if new:
-        for uid in people_of(db, s, "orders") if s else [u.id]: tell(db, uid, f"New from {a.get('name', x.app)}", b.title, "ShopStoreOrders" if s else "OwnApp", s.id if s else x.app)
+        for uid in people_of(db, s, "orders") if s else [u.id]: tell(db, uid, f"New {b.kind} from {a.get('name', x.app)}", "Open it to say yes or no", "ShopStoreOrders" if s else "OwnApp", s.id if s else x.app)
     for f in ON_JOB: f(db, j)
 
 

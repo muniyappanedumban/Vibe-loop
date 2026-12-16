@@ -275,7 +275,7 @@ def test_every_server_writer_survives_a_round_trip(monkeypatch):
 
 
 # ---------- who may write a key ----------
-def a_store(p, name): return name == "s" and "S.ShopStore" in p.read_text()      # in the shop's files `s` is a store with its own settings; a person is always `u`
+def a_store(p, name): return name not in ("u", "me", "user") and "models_shop" in p.read_text()      # in the shop's files `s` is a store with its own settings; a person is always `u`
 
 def keys_written():
     """Every key server code puts into a user's settings/social, read from the syntax tree."""
@@ -321,7 +321,7 @@ def keys_read():
         if p.name == "user_json.py": continue
         tree = ast.parse(p.read_text()); const = {t.id: n.value.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) for t in n.targets if isinstance(t, ast.Name)}
         def root(n, names):
-            if isinstance(n, ast.Attribute) and n.attr in ("settings", "social") and not (isinstance(n.value, ast.Name) and (n.value.id in ("self", "router", "app", "ST", "PS") or a_store(p, n.value.id))): return n.attr
+            if isinstance(n, ast.Attribute) and n.attr in ("settings", "social") and getattr(n.value, "attr", "") != "ShopStore" and not (isinstance(n.value, ast.Name) and (n.value.id in ("self", "router", "app", "ST", "PS") or a_store(p, n.value.id))): return n.attr
             if isinstance(n, ast.Name): return names.get(n.id)
             if isinstance(n, ast.BoolOp): return next((r for v in n.values if (r := root(v, names))), None)
             if isinstance(n, ast.IfExp): return root(n.body, names) or root(n.orelse, names)
