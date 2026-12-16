@@ -247,6 +247,10 @@
     "name": "Payment e-mails",
     "line": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS."
   },
+  "rjiYes": {
+    "name": "RAJI: a clear yes, with a receipt",
+    "line": "RAJI shows the exact words, place, cost and end time before anything goes out, and keeps a receipt for the person."
+  },
   "rjiPricesLimits": {
     "name": "RAJI prices by area, monthly limits",
     "line": "A RAJI plan price for an area or one person, and limits for the month. Nothing changes until you type a price or a limit."
@@ -615,6 +619,14 @@
   "captionTracks": {
     "name": "Translated captions",
     "line": "Creators can add translated captions, and viewers see them in their own app language."
+  },
+  "servicePay": {
+    "name": "Pay for a booking",
+    "line": "After a professional says yes to a booking, the person can pay its price on our checkout. Needs payments to be open."
+  },
+  "rootedWarning": {
+    "name": "Rooted phone warning",
+    "line": "A phone that looks rooted or jailbroken gets one warning. Nothing is blocked and nothing is sent to us."
   },
   "certPinning": {
     "name": "Server identity check",
@@ -3694,6 +3706,26 @@
   "rajiPaperDrafts": {
     "name": "RAJI: one paper, three drafts",
     "line": "What RAJI read on a paper becomes a Hush message, a Glow post and the words of an ad. Nothing is sent, posted or paid by itself."
+  },
+  "rajiPictures": {
+    "name": "RAJI pictures from words",
+    "line": "People write what they want to see and RAJI draws it. Your staff look at each picture first. Needs your own picture server."
+  },
+  "rajiPictureClips": {
+    "name": "Short video from a RAJI picture",
+    "line": "A RAJI picture becomes a short, slowly moving video. Nothing in the picture moves by itself."
+  },
+  "rajiMemoryFrom": {
+    "name": "Where a memory came from",
+    "line": "Under each memory: how the person told RAJI and when. A guess is marked and is used only after the person says it is right."
+  },
+  "rajiSources": {
+    "name": "Sources under RAJI's answers",
+    "line": "The page and its date under an answer. When two pages disagree, both are shown. Other websites only from your list."
+  },
+  "rajiScreen": {
+    "name": "Show RAJI my screen",
+    "line": "The person says yes each time. RAJI reads one picture of the screen per question and keeps nothing."
   },
   "rajiPaper": {
     "name": "RAJI reads a paper",

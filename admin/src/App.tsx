@@ -160,6 +160,7 @@ import { SectionsPage } from './pages/Sections';
 import { BiPage } from './pages/BiPage';
 import { SoundsPage } from './pages/Sounds';
 import { PinningPage } from './pages/Pinning';
+import { PhonesTriedPage } from './pages/PhonesTried';
 import { WordCardsPage } from './pages/WordCards';
 import { CampusCollegesPage } from './pages/CampusColleges';
 import { MatchVibesPage } from './pages/MatchVibes';
@@ -200,6 +201,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['costs', 'What LoopVib costs'],
   ['flags', 'Emergency stops'],
   ['pinning', 'Certificate pinning'],
+  ['phonestried', 'Phones we tried'],
   ['audit', 'Change history'],
   ['privacy', 'Privacy Desk'],
   ['retention', 'Retention'],
@@ -408,6 +410,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   sparkboost: 'marketing.read',
   flags: 'config.read',
   pinning: 'security.read',
+  phonestried: 'security.read',
   gamesdesk: 'config.read',
   smartfilters: 'config.read',
   filtermanager: 'config.read',
@@ -3133,6 +3136,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   finance: FinancePage,
   flags: Flags,
   pinning: PinningPage,
+  phonestried: PhonesTriedPage,
   geo: GeoIndia,
   grievance: GrievanceDesk,
   helpcentre: HelpCentre,

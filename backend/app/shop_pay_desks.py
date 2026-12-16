@@ -288,6 +288,47 @@ def _cash_yes(db, p, approver):
     SP.cash_in(db, p["rid"], p["amount"], p["ref"], approver.handle); audit(db, approver.handle, "shop.to-drivers.cash", f"{p['rid']}: {p['reason']}"); db.commit(); return {"came": p["amount"]}
 
 
+# ---------------------------------------------------------------- money back of cash orders: paid by hand, written down here
+def _back_parts(w=None):
+    q = select(S.ShopOrderPart, S.ShopOrder, ST, M.KV).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).join(ST, ST.id == S.ShopOrderPart.store_id).join(M.KV, (M.KV.ns == SP.BACK) & (M.KV.key == S.ShopOrderPart.id)).where(S.ShopOrder.pay_way == "cash", S.ShopOrderPart.state == "delivered")
+    return q if w is None else q.where(w)
+def _unpaid_back(db) -> bool: return any(SP.owed_back(db, p) for p, *_ in db.execute(_back_parts().order_by(S.ShopOrderPart.state_at.desc()).limit(500)))
+
+@SA.desk("cash-back", "Cash to pay back", area="shop_money", group="Money", busy=_unpaid_back)
+def _cash_back(db, a, q):
+    s = _back_parts(q.where.sql(ST.state_code, ST.district))
+    if q.state: s = s.where(ST.state_code == q.state)
+    if q.district: s = s.where(ST.district == q.district)
+    if q.q: s = s.where(S.ShopOrder.number.icontains(q.q, autoescape=True) | ST.name.icontains(q.q, autoescape=True))
+    rows = []
+    for p, o, st, kv in db.execute(s.order_by(S.ShopOrderPart.state_at.desc()).limit(2000)):
+        due = sum(x["gross"] for x in SP.owed_back(db, p)); done = sum(x["gross"] for x in kv.value.get("refunds", []) if x.get("paid"))
+        if (done if q.tab == "paid" else due): rows.append({"id": p.id, "cells": [o.number, st.name, money(due), money(done)]})
+    return {"head": ["Order", "Store", "To pay back", "Paid back"], "rows": rows[:q.limit], "next": None, "tabs": [["", "To pay back"], ["paid", "Paid back"]], "note": "Cash orders: the money goes back by hand, and is written down here"}
+
+@SA.one("cash-back")
+def _cash_back_one(db, a, rid):
+    r = db.execute(_back_parts(S.ShopOrderPart.id == rid)).first()
+    if not r: return None
+    p, o, st, kv = r; due = SP.owed_back(db, p); refunds = kv.value.get("refunds", [])
+    f = [{"key": "which", "name": "Which one", "kind": "choice", "choices": [[x["key"], f"₹{PA.rupees(x['gross'])}, {x['why'][:60]}"] for x in due], "value": due[0]["key"] if len(due) == 1 else None, "must": True},
+         {"key": "amount", "name": "How much was paid back", "kind": "paise", "value": due[0]["gross"] if len(due) == 1 else None, "must": True}, {"key": "by", "name": "Who paid it back", "kind": "choice", "choices": [list(x) for x in SP.PAID_BY.items()], "value": None, "must": True},
+         {"key": "how", "name": "How", "kind": "choice", "choices": [list(x) for x in SP.HOW.items()], "value": None, "must": True}, {"key": "day", "name": "Which day", "note": "Like 2026-12-20", "kind": "text", "value": None, "must": True}, {"key": "ref", "name": "Reference", "note": "Not needed for cash", "kind": "text", "value": None}]
+    return {"title": o.number, "tags": [st.name], "place": {"state": st.state_code, "district": st.district}, "facts": [["To pay back", "", money(sum(x["gross"] for x in due))]], "actions": [{"key": "paid", "name": "It was paid back", "fields": f}] if due else [],
+            "table": {"head": ["When", "Why", "Amount", "Who paid", "How", "Day", "Reference", "Written down by"], "rows": [[{"at": x["at"]}, x["why"], money(x["gross"]), *((SP.PAID_BY[d["by"]], SP.HOW[d["how"]], d["day"], d["ref"], d["staff"]) if (d := x.get("paid")) else ("Not yet", "", "", "", ""))] for x in refunds]}}
+
+@SA.act("cash-back")
+def _cash_back_act(db, a, rid, action, reason, v):
+    p = {"pid": rid, "key": str(v.get("which") or ""), "n": _int(v.get("amount"), "How much was paid back") or 0, "by": str(v.get("by") or ""), "how": str(v.get("how") or ""), "day": str(v.get("day") or "").strip()[:10], "ref": str(v.get("ref") or "").strip()[:80]}
+    o, *_ = SP.may_pay_back(db, **p)
+    if (g := MC.gate(db, a, "refund", "shop.cashback", {**p, "reason": reason}, p["n"], f"₹{PA.rupees(p['n'])} of {o.number} paid back to the buyer, {SP.PAID_BY[p['by']]}, {SP.HOW[p['how']]}, {p['day']}. {reason}")): return g
+    return _wrote(SP.pay_back(db, **p, staff=a.handle), p["n"])
+
+@MC.register("shop.cashback")
+def _cash_back_yes(db, p, approver):
+    why = p["reason"]; SP.pay_back(db, **{k: v for k, v in p.items() if k != "reason"}, staff=approver.handle); audit(db, approver.handle, "shop.cash-back.paid", f"{p['pid']}: {why}"); db.commit(); return {"paidBack": p["n"]}
+
+
 # ---------------------------------------------------------------- what was collected, and the reports
 @SA.desk("collected", "Payments collected", area="shop_money", group="Money", busy=_se_busy)
 def _collected(db, a, q):
@@ -354,4 +395,5 @@ def _offer_act(db, a, rid, action, reason, v):
 SP.router.include_router(router)
 
 MC.LOOK |= {"shop.fee": "Shop, Fees: is this fee in the list, or ended, as asked?", "shop.walletback": "Shop, Wallets: is the money back in this person's wallet? It is given back once.", "shop.walletsent": "Shop, Wallets: is it still under To send back? If not, it is done. Never send it again before you looked.",
-            "shop.sent": "Shop, Money to stores: is this reference written at the store's orders? Then it is done. Never send it again before you looked.", "shop.sentdriver": "Shop, Money to delivery people: is this reference written at their jobs? Then it is done. Never send it again before you looked."}
+            "shop.sent": "Shop, Money to stores: is this reference written at the store's orders? Then it is done. Never send it again before you looked.", "shop.sentdriver": "Shop, Money to delivery people: is this reference written at their jobs? Then it is done. Never send it again before you looked.",
+            "shop.drivercash": "Shop, Money to delivery people: is their cash less by this amount? Then it is written down. Never write it twice.", "shop.cashback": "Shop, Cash to pay back: does the order say who paid it back, and when? Then it is written down. Never pay the buyer again before you looked."}

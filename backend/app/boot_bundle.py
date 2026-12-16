@@ -4,6 +4,8 @@ so auth, switches, rate limits and every route's own rules apply exactly as if t
 run, at most MAX_PATHS, and only 200 answers are returned. Anything missing makes the app fetch it the normal way."""
 import asyncio, gzip, json, time
 import httpx
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
 from .db import SessionLocal
 from . import config_resolver as R
 from .route_path import route_path
@@ -48,10 +50,7 @@ async def _one(client, path, headers):
 
 
 def install(app):
-    @app.middleware("http")
     async def _bundle(request, call_next):
-        if request.method != "GET" or route_path(request.scope) != "/bootstrap" or "with" not in request.query_params or not is_on():
-            return await call_next(request)
         paths = wanted(request.query_params.get("with"))
         res = await call_next(request)
         if res.status_code != 200 or not paths: return res
@@ -64,6 +63,15 @@ def install(app):
             got = await asyncio.gather(*[_one(c, p, hs) for p in paths])
         data["bundle"] = {p: v for p, v in got if v is not None}
         return _raw(res, json.dumps(data, separators=(",", ":")).encode())
+
+    class Bundle:
+        """Only a bundled /bootstrap takes the long way; every other request passes straight through."""
+        def __init__(self, inner): self.app, self.long = inner, BaseHTTPMiddleware(inner, dispatch=_bundle)
+
+        async def __call__(self, scope, receive, send):
+            ask = scope["type"] == "http" and scope["method"] == "GET" and route_path(scope) == "/bootstrap" and "with" in Request(scope).query_params and is_on()
+            await (self.long if ask else self.app)(scope, receive, send)
+    app.add_middleware(Bundle)
 
 
 def _raw(res, body: bytes, keep: bool = False):

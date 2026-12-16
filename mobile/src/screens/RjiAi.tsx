@@ -6,6 +6,8 @@ import { PromoSlot } from '../components/PromoSlot';
 import { doAsk } from '../lib/playingNow';
 import { hushShown } from '../lib/sides';
 import { openRoute } from '../lib/guard';
+import { RajiSources } from '../components/RajiSources';
+import type { Source } from '../lib/rajiTrust';
 import { ruleLine, askable, planWords, STARTERS } from '../lib/raji';
 import { recentWhy } from '../lib/push';
 import { useRajiHere } from '../lib/rajiHere';
@@ -19,6 +21,8 @@ import { step, canUndo, optionNames, word, type Plan } from '../lib/rjiDoIt';
 import { RajiAsk } from './RajiAsk';
 import { RjiCreateEntry } from './RjiCreate';
 import { RjiLeadsCard } from './RjiLeads';
+import { AskFacts, AskUnsure, Receipts } from '../components/RajiYes';
+import { yesBody } from '../lib/rajiYes';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
@@ -48,8 +52,9 @@ import { fromRji } from '../lib/clearSound';
 import { setSound, soundCfg, useSoundPrefs } from '../lib/soundPrefs';
 import { AudioPlayer } from '../components/AudioPlayer';
 
-type Reply = { text: string; label: string; intent: string; source: string; model: string | null; actions: { label: string; route?: string; url?: string; android?: string | null; ios?: string | null }[] };
-type Line = { from: 'user' | 'rji'; text: string; label?: string; source?: string; actions?: Reply['actions'] };
+type Trust = { sources?: Source[]; agree?: boolean; unsourced?: boolean };
+type Reply = Trust & { text: string; label: string; intent: string; source: string; model: string | null; actions: { label: string; route?: string; url?: string; android?: string | null; ios?: string | null }[] };
+type Line = { from: 'user' | 'rji'; text: string; label?: string; source?: string; actions?: Reply['actions'] } & Trust;
 type Status = { on: boolean; name: string; tier?: string; stopped?: boolean; ownAiOff?: boolean; engines?: Record<string, boolean>; features?: Record<string, { name: string; value: string | number; used: number; engineOn: boolean }>; settings?: Settings };
 type Settings = { awayText?: string; switches: Record<string, boolean>; approval: 'suggest' | 'approve' | 'chat' | 'auto'; paused: boolean; lang: string; voice: string; model: string; autoDetect?: boolean; saveVoiceTranscripts?: boolean; speechRate?: number; wakeWord?: boolean; memoryDays?: number };
 type Speak = { engine: 'server' | 'device' | 'none'; url?: string; text?: string; lang: string; rate?: number };
@@ -101,7 +106,7 @@ export function RjiAi({ navigation, route }: any) {
     rules.then(rl => { if (!live()) return; if (rl) { setLines(l => [...l, { from: 'rji', text: rl.text, label: rl.label, source: 'rules', actions: rl.actions }]); return; }
     return call<{ conversationId: string; reply: Reply }>('POST', '/rji/chat', temp ? { text: t, temporary: true, turns: tempTurns(base) } : { text: t, conversationId: cid, ...(redo ? { redo: true } : {}) }, 60000).then(async r => { if (!live()) return; setCid(r.conversationId);
       const a = (r.reply as any).intent === 'nomodel' ? await onPhone() : null;
-      if (a) showPhone(a); else if (live()) setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions }]); })
+      if (a) showPhone(a); else if (live()) setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions, sources: r.reply.sources, agree: r.reply.agree, unsourced: r.reply.unsourced }]); })
       .catch(async e => { const a = await onPhone(); if (a) showPhone(a); else if (live()) setErr(e?.message ?? 'Not sent. Please try again.'); }); }).finally(() => { if (live()) setBusy(false); }); };
   const saveOn = useConfig(x => (x.cfg.features as any).rajiSaveAnswer === true);
   const saveAs = async (i: number, as: 'pdf' | 'xlsx') => {
@@ -116,7 +121,7 @@ export function RjiAi({ navigation, route }: any) {
     try { const up = await uploadMedia(f.uri, 'audio/m4a', 'voice.m4a'); const r = await call<VoiceTurn>('POST', '/rji/voice/turn', { url: up.url, conversationId: cid });
       if (!r.reply) { setErr(r.message ?? 'Not heard'); return; }
       if (r.conversationId) setCid(r.conversationId);
-      setLines(l => [...l, { from: 'user', text: r.heard }, { from: 'rji', text: r.reply!.text, label: r.reply!.label, source: r.reply!.source, actions: r.reply!.actions }]);
+      setLines(l => [...l, { from: 'user', text: r.heard }, { from: 'rji', text: r.reply!.text, label: r.reply!.label, source: r.reply!.source, actions: r.reply!.actions, sources: r.reply!.sources, agree: r.reply!.agree, unsourced: r.reply!.unsourced }]);
       if (r.speak?.engine === 'device' && r.speak.text) Speech.speak(r.speak.text, { language: r.speak.lang, rate: r.speak.rate ?? 1 });
       else if (r.speak?.engine === 'server' && r.speak.url) setHeardUrl(r.speak.url);
     } catch (e: any) { setErr(e?.message ?? 'Not sent. Please try again.'); } finally { setBusy(false); } };
@@ -153,6 +158,7 @@ export function RjiAi({ navigation, route }: any) {
       <View style={{ backgroundColor: l.from === 'user' ? k.accent : k.surface, borderRadius: k.radius, padding: 12 }}>
         <Text style={{ color: l.from === 'user' ? inkOn(k.accent) : k.ink, fontSize: T.body.fontSize, lineHeight: 22 }}>{l.text}</Text>
         {l.from === 'rji' ? <Text style={{ color: k.soft, fontSize: 11, marginTop: 4 }}>{l.label}</Text> : null}
+        {l.from === 'rji' ? <RajiSources items={l.sources} agree={l.agree} unsourced={l.unsourced} /> : null}
         {l.actions?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{l.actions.map(a => <Chip key={a.route ?? a.url ?? a.label} label={a.label} color={k.accent} onPress={() => openAction(a)} />)}</View> : null}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4, justifyContent: l.from === 'user' ? 'flex-end' : 'flex-start' }}>
@@ -292,7 +298,7 @@ export function RjiPlans({ navigation }: any) {
 }
 
 // ---------------------------------------------------------------- phase 3: inbox, rules, tasks, integrations (R192)
-type InboxItem = { id: string; kind: 'dm' | 'comment' | 'lead'; convId?: string; from?: string; heard: string; draft: string; lang?: string; mode: string; at: number; status: string };
+type InboxItem = { title?: string; canEdit?: boolean; where?: string; costPaise?: number; endsAt?: number; fp?: string; id: string; kind: 'dm' | 'comment' | 'lead' | 'ask'; convId?: string; from?: string; heard: string; draft: string; lang?: string; mode: string; at: number; status: string };
 type Rule = { id: string; kind: 'dm' | 'comment' | 'lead'; mode: 'suggest' | 'approve' | 'auto'; when: 'always' | 'away' | 'keywords'; keywords: string[]; text: string; on: boolean ; then?: 'reply' | 'remind' | 'notify'; inMin?: number };
 type RuleRun = { rule: string; kind: Rule['kind']; from: string | null; did: 'draft' | 'sent' | 'reminder' | 'notice' | 'full'; at: number };
 const ruleKind = (x: Rule['kind']) => x === 'dm' ? $t('app.screens.RjiRules.k_dm', 'Messages') : x === 'comment' ? $t('app.screens.RjiRules.k_comment', 'Comments') : $t('app.screens.RjiRules.k_lead', 'New leads');
@@ -354,25 +360,40 @@ function PhoneModelCard() {
 
 export function RjiInbox({ navigation }: any) {
   const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
-  const [items, setItems] = useState<InboxItem[] | null>(null); const [err, setErr] = useState<string | null>(null); const [edit, setEdit] = useState<Record<string, string>>({}); const [autoIds, setAutoIds] = useState<string[]>([]);
-  const load = () => { call<{ convIds: string[] }>('GET', '/rji/autochat').then(r => setAutoIds(r.convIds)).catch(() => {}); return call<{ items: InboxItem[] }>('GET', '/rji/inbox').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const [items, setItems] = useState<InboxItem[] | null>(null); const [err, setErr] = useState<string | null>(null); const [edit, setEdit] = useState<Record<string, string>>({}); const [autoIds, setAutoIds] = useState<string[]>([]); const [bound, setBound] = useState(false); const [busy, setBusy] = useState(''); const [again, setAgain] = useState(0);
+  const load = () => { call<{ convIds: string[] }>('GET', '/rji/autochat').then(r => setAutoIds(r.convIds)).catch(() => {}); return call<{ items: InboxItem[]; bound?: boolean }>('GET', '/rji/inbox').then(r => { setItems(r.items); setBound(r.bound === true); setAgain(n => n + 1); }).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_inbox", "RAJI Inbox")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
   const act = (p: Promise<unknown>, done: string) => p.then(() => { show(done); load(); }).catch(e => setErr(e?.message ?? 'Not done'));
+  // The yes goes out with the mark of what is on this screen. When anything changed meanwhile the server does nothing, and the new version is loaded here.
+  const yes = (it: InboxItem) => { if (busy) return; setBusy(it.id); setErr(null); const mine = edit[it.id];
+    (mine && mine !== it.draft ? call<InboxItem>('PUT', `/rji/inbox/${it.id}`, { draft: mine }) : Promise.resolve(it)).then(now => call<{ status?: string; result?: string }>('POST', `/rji/inbox/${it.id}/send`, yesBody(now)))
+      .then(r => { if (r?.status === 'failed') setErr(r.result || $t('app.screens.RjiInbox.failed', 'That did not work.')); else show(it.kind === 'ask' ? $t('app.components.RajiYes.done', 'Done') : 'Sent'); })
+      .catch(e => { setErr(e?.message ?? 'Not done'); if (bound) setEdit(x => { const { [it.id]: _, ...rest } = x; return rest; }); }).finally(() => { setBusy(''); load(); }); };
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_ai_inbox", "RAJI Inbox")} sub={$t('app.screens.RjiInbox.sub', 'Replies RAJI drafted for you. Nothing goes out without your tap.')} right={<Chip label={$t("app.screens.RjiAi.rules", "Rules")} color={k.accent} onPress={() => navigation.navigate('RjiRules')} />} />
     <LoadState loading={!items && !err} err={err} onRetry={() => { setErr(null); load(); }} empty={items && items.length === 0 ? $t('app.screens.RjiInbox.empty', 'Nothing waiting. Drafts appear here when a rule matches a message or comment.') : null} />
-    {(items ?? []).map(it => <Card key={it.id}>
+    {(items ?? []).map(it => it.kind === 'ask' || it.status !== 'waiting' ? <Card key={it.id}>
+      <Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiInbox.need_yes', 'YOUR YES IS NEEDED')} · {when(it.at)}</Text>
+      <Text style={[T.h3, { color: k.ink, marginTop: 4 }]}>{it.title ?? ''}</Text>
+      {it.canEdit && it.status === 'waiting' ? <Field label={$t('app.screens.RjiInbox.words', 'The exact words (you can change them)')} value={edit[it.id] ?? it.draft} onChangeText={v => setEdit(e => ({ ...e, [it.id]: v }))} multiline /> : <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>“{it.draft}”</Text>}
+      <AskFacts it={it} ink={k.ink} soft={k.soft} />
+      {it.status !== 'waiting' ? <AskUnsure it={it} soft={k.soft} done={() => act(call('DELETE', `/rji/inbox/${it.id}`), $t('app.components.RajiYes.put_away', 'Put away'))} /> : <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+        <Btn small title={$t('app.screens.RjiInbox.approve', 'Approve')} style={{ flex: 1 }} disabled={!!busy} onPress={() => yes(it)} />
+        <Btn small kind="ghost" title={$t('app.screens.RjiInbox.no', 'No')} disabled={!!busy} onPress={() => act(call('DELETE', `/rji/inbox/${it.id}`), 'Discarded')} /></View>}
+    </Card> : <Card key={it.id}>
       <Text style={[T.tiny, { color: k.soft }]}>{it.kind === 'dm' ? 'MESSAGE' : it.kind === 'lead' ? 'NEW LEAD' : 'COMMENT'} · {it.from ?? ''} · {when(it.at)}</Text>
       <Text style={[T.body, { color: k.ink, marginTop: 4 }]}>“{it.heard}”</Text>
       <Field label={$t('app.screens.RjiInbox.draft', 'Reply (edit before sending)')} value={edit[it.id] ?? it.draft} onChangeText={v => setEdit(e => ({ ...e, [it.id]: v }))} multiline />
+      <AskFacts it={it} ink={k.ink} soft={k.soft} />
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-        <Btn small title={$t('app.screens.RjiInbox.send', 'Send')} style={{ flex: 1 }} onPress={() => act((edit[it.id] && edit[it.id] !== it.draft ? call('PUT', `/rji/inbox/${it.id}`, { draft: edit[it.id] }) : Promise.resolve()).then(() => call('POST', `/rji/inbox/${it.id}/send`)), 'Sent')} />
+        <Btn small title={$t('app.screens.RjiInbox.send', 'Send')} style={{ flex: 1 }} disabled={!!busy} onPress={() => yes(it)} />
         <Btn small kind="ghost" title={$t('app.screens.RjiInbox.drop', 'Discard')} onPress={() => act(call('DELETE', `/rji/inbox/${it.id}`), 'Discarded')} />
       </View>
       {it.kind === 'dm' && it.convId ? <ToggleRow label={$t('app.screens.RjiInbox.autochat', 'Pick this chat for “Only chats I pick” (sends by itself only in that approval mode, with an Auto rule; labelled RAJI)')} value={autoIds.includes(it.convId)} onChange={v => act(call('PUT', `/rji/autochat/${it.convId}`, { on: v }), v ? 'Chat picked' : 'Chat no longer picked')} /> : null}</Card>)}
     {autoIds.length ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiInbox.autolist', 'CHATS I PICKED FOR SENDING BY ITSELF')} · {autoIds.length}</Text>
       {autoIds.map(id => <Row key={id} title={id} right={<Chip label={$t('app.screens.RjiInbox.autooff', 'Turn off')} color={k.accent} onPress={() => act(call('PUT', `/rji/autochat/${id}`, { on: false }), 'Chat no longer picked')} />} />)}</Card> : null}
+    {bound ? <Receipts accent={k.accent} soft={k.soft} when={when} again={again} /> : null}
   </Screen>{toast}</View>;
 }
 

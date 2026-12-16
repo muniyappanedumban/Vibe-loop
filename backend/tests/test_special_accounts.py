@@ -1,5 +1,5 @@
 """One special account for brands, creators, ambassadors and editions (specialAccounts, OFF): nothing before the person's yes and the codes, everything ends with the dates."""
-from app import models as M, special_accounts as SA
+from app import models as M, people_groups as PG, special_accounts as SA
 from app.db import SessionLocal
 from app.entitlements import has
 from tests.test_app_family import second_staff
@@ -40,9 +40,13 @@ def test_invite_yes_codes_benefits_pause_renew_end(client, admin, riya):
     assert client.post(a + "/renew", headers=admin, json={"end": now + 30 * DAY, **WHY}).json()["end"] == now + 30 * DAY
     with SessionLocal() as db:
         u = db.get(M.User, me); assert SA.holds(db, u, [lid]) and SA.holds(db, u, []) and not SA.holds(db, u, ["other"])
+        assert PG.in_group(db, me, f"special:{lid}") and PG.in_group(db, me, "special:*") and not PG.in_group(db, me, "special:other")
+        assert [x["id"] for x in SA._group_names(db, "gol")] == [lid] and SA._group_names(db, "zzz") == []
         assert SA.edition_at(db, me, M.now_ms())[0]["level"] == lid and SA.edition_at(db, me, now - DAY) == []
         assert SA.state(db.get(M.KV, ("special", f"{me}:{e['id']}")).value, u, now + 31 * DAY) == "ended"
-    cfg(client, admin, {"features": {"specialAccounts": False}}); assert not _has(me, "priority_support") and client.post(p + "/leave", headers=riya).json()["state"] == "left"
+    cfg(client, admin, {"features": {"specialAccounts": False}}); assert not _has(me, "priority_support")
+    with SessionLocal() as db: assert not PG.in_group(db, me, "special:*")      # the switch is off: nobody is in the group
+    assert client.post(p + "/leave", headers=riya).json()["state"] == "left"
 
 
 def test_asking_papers_and_who_decides(client, admin, riya):

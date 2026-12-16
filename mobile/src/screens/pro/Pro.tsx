@@ -335,8 +335,9 @@ export function BookService({ route, navigation }: any) {
   return <Screen>
     <Header title={`Book ${data.provider.name}`} sub="Times in IST" />
     {!data.items.length ? <Text style={T.small}>No bookable services right now.</Text> : data.items.map((s: any) =>
-      <Card key={s.id} style={{ marginBottom: 8, borderWidth: sid === s.id ? 2 : 0 }} onPress={() => setSid(s.id)}>
+      <Card key={s.id} style={{ marginBottom: 8, borderWidth: sid === s.id ? 2 : 0 }} onPress={s.canBook === false ? undefined : () => setSid(s.id)}>
         <Text style={T.h3}>{s.title}</Text><Text style={T.small}>{s.durationMin} min · {s.mode.replace('_', ' ')} · {inr(s.pricePaise)}</Text>
+        {s.canBook === false ? <Text style={T.small}>{$t('app.screens.pro.Pro.pay_later', 'This one can’t be booked yet: paying isn’t open.')}</Text> : s.pricePaise ? <Text style={T.small}>{$t('app.screens.pro.Pro.pay_after', 'You pay only after they say yes to the time.')}</Text> : null}
         {s.description ? <Text style={[T.body, { marginTop: 4 }]}>{s.description}</Text> : null}<ReportFlag type="service" id={`${String(handle).replace(/^@/, '')}:${s.id}`} /></Card>)}
     {sid ? <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{days.map(d => <Chip key={d} label={new Date(Date.now() + d * 86_400_000).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric' })} active={day === d} onPress={() => setDay(d)} />)}</View>

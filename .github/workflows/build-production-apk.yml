@@ -27,6 +27,7 @@ jobs:
     env:
       APP_VARIANT: production
       EXPO_PUBLIC_API_URL: https://api.vibeloop.dendoadd.in
+      EXPO_PUBLIC_PIN_SIGN_KEY: ${{ vars.PIN_SIGN_KEY }}      # certificate check: the PUBLIC key from admin, Certificate pinning. Empty: this build never pins
       ANDROID_VERSION_CODE: ${{ inputs.version_code }}
     steps:
       - uses: actions/checkout@v7

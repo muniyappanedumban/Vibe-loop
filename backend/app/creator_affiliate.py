@@ -89,7 +89,7 @@ class LinkIn(BaseModel):
 
 @router.post("/affiliate/links")
 def make(b: LinkIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); enforce_write("assistant", u.id, client_ip(req)); p = _product(db, b.productId)
+    _on(db, u); enforce_write("assistant", u.id, client_ip(req), db, u); p = _product(db, b.productId)
     ok = db.get(M.KV, ("aff_prod", p.id))
     if not ok or not ok.value.get("on"): raise HTTPException(403, "The seller has not allowed links for this product")
     if p.creator_id == u.id: raise HTTPException(400, "You can't make an affiliate link for your own product")
@@ -126,7 +126,7 @@ class OpenIn(BaseModel):
 @router.post("/affiliate/open")
 def opened(b: OpenIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The buyer opened a link. Says which product to show; the last link opened for a product is the one that counts."""
-    _on(db, u); enforce_write("assistant", u.id, client_ip(req)); r = db.get(M.KV, ("aff_link", b.code))
+    _on(db, u); enforce_write("assistant", u.id, client_ip(req), db, u); r = db.get(M.KV, ("aff_link", b.code))
     if not r or r.value.get("paused"): raise HTTPException(404, "This link is not working")
     x = r.value
     note_open(db, u, x); db.commit()

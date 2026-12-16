@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import select, func, case, delete, update
 from sqlalchemy.orm import Session
 from .db import get_db
+from . import plain_json
 from . import models as M
 from .security import current_user
 from .serial import post_json, posts_json, me_id
@@ -72,7 +73,7 @@ def viewable_posts(db: Session, ids, me: M.User) -> set[str]:
     closed = (by - {a.id for a in authors}) | {a.id for a in authors if is_private(a) and a.id not in followed}; circles, blocked = my_circles(db, me), __import__("app.leaving", fromlist=["Blocked"]).Blocked(db, me.id).load(by)
     return {p.id for p in posts if not p.hidden and can_see(db, p, me, circles, closed) and (p.author_id == me.id or p.author_id not in blocked)}
 
-@router.get("/feed")
+@plain_json.get(router, "/feed")
 def feed(mode: Literal["foryou", "circle", "trending", "fresh", "mood", "interests", "topics"] = "foryou", cursor: str = Query("0", max_length=400),
          tag: str | None = Query(None, max_length=30), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """cursor: the nextCursor of the page before (a number; with features.feedPrecompute For You pages by a keyset string instead)."""

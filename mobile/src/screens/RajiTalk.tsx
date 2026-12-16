@@ -7,6 +7,7 @@ import * as Speech from 'expo-speech';
 import { t as $t, useConfig } from '../lib/config';
 import { call } from '../lib/api';
 import { permitted } from '../lib/pushTry';
+import { RajiScreen } from '../components/RajiScreen';
 import { useHearMe } from '../components/RajiCallLayer';
 import { afterHalt, clock, heardOver, micOpen, saysBye, talkState } from '../lib/rajiTalk';
 import { tempTurns, type ChatLine } from '../lib/rajiChat';
@@ -47,7 +48,7 @@ export function RajiTalk({ navigation }: any) {
     } catch (e: any) { if (me !== turn.current) return; setBusy(false); setLines(before); if (e?.status) setErr(e.message); else setOffline(true); } };
   // Nothing is saved until this tap: the same routes as everywhere else (memory, tasks, reminders).
   const yes = () => { const k = check; if (!k) return; const w = when.trim();
-    (k.do === 'remember' ? call('POST', '/rji/memory', { text: k.text }) : k.trigger === 'daily' && w ? call('POST', '/rji/tasks', { action: 'remind', text: k.text, when: w, trigger: 'daily' }) : call('POST', '/rji/reminders', { text: k.text, when: w || null }))
+    (k.do === 'remember' ? call('POST', '/rji/memory', { text: k.text, by: 'talk' }) : k.trigger === 'daily' && w ? call('POST', '/rji/tasks', { action: 'remind', text: k.text, when: w, trigger: 'daily' }) : call('POST', '/rji/reminders', { text: k.text, when: w || null }))
       .then(() => { setCheck(null); setErr(null); setLines(l => [...l, { from: 'rji', text: $t('app.screens.RajiTalk.saved', 'Saved.') }]); }).catch(e => setErr(e?.message ?? $t('app.screens.RajiTalk.notsaved', 'Not saved. Please try again.'))); };
   const state = talkState({ live, muted: muted || !!check, busy, speaking, offline });
   // Speaking over RAJI: the phone hears RAJI too, so RAJI's own words are taken out first (lib/rajiTalk.ts). RAJI stops at the first words that are the person's.
@@ -84,6 +85,7 @@ export function RajiTalk({ navigation }: any) {
       <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.nothing', 'Nothing is saved until you say yes.')}</Text>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}><Btn title={$t('app.screens.RajiTalk.yes', 'Yes, save it')} disabled={!check.text.trim()} onPress={yes} style={{ flex: 1 }} /><Btn kind="ghost" title={$t('app.screens.RajiTalk.no', 'No')} onPress={() => setCheck(null)} /></View></Card> : null}
     {lines.length ? <Card>{lines.slice(-8).map((l, i) => <Text key={i} style={[T.body, { color: l.from === 'user' ? soft : ink, marginBottom: 6 }]}>{l.from === 'user' ? $t('app.screens.RajiTalk.you', 'You') : 'RAJI'}: {l.text}</Text>)}</Card> : null}
+    <RajiScreen lang={lang} rate={mine?.speechRate ?? 1} speak={mine?.switches.voiceReplies !== false} />
     {left !== null && left < 120 && live ? <Text style={[T.small, { color: soft }]}>{$t('app.screens.RajiTalk.left', 'About {n} seconds of talking left today.').replace('{n}', String(left))}</Text> : null}
     <Text style={[T.small, { color: soft }]}>{keep ? $t('app.screens.RajiTalk.kept', 'The words of this talk are kept in your RAJI history. You can turn that off in RAJI settings, Voice.') : $t('app.screens.RajiTalk.notkept', 'The words of this talk are not saved.')}</Text>
   </Screen>;

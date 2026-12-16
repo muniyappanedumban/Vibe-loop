@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import models as M
+from . import models as M, people_groups
 from .config_resolver import BASE, resolve
 from .db import get_db
 from .feature_registry import META
@@ -69,6 +69,17 @@ def gives(db: Session, u: M.User | None, key: str) -> bool: return any(key in l[
 def holds(db: Session, u: M.User, want: list[str]) -> bool:
     """For a campaign that only some levels may see: True when the person has one of them now."""
     return not want or any(l["id"] in want for _, l in running(db, u))
+
+def _group(db: Session, uid: str) -> list[str]:
+    """The levels a person has now, as groups (people_groups, "special:<level>"). The switch is read without a person: a rule on a switch may itself ask for this group, and would go round for ever."""
+    u = db.get(M.User, uid)
+    if u is None or u.suspended or resolve(db)["features"].get(KEY) is not True: return []
+    on = {k for k, l in levels(db).items() if l["on"]}; return sorted({r.value["level"] for r in _of(db, uid) if r.value["level"] in on and state(r.value, u) == "on"})
+
+def _group_names(db: Session, q: str) -> list[dict]: return [{"id": k, "name": l["name"]} for k, l in levels(db).items() if q.replace("\\_", "_").lower() in l["name"].lower()]
+
+people_groups.register("special", "Special accounts", _group, _group_names)
+
 
 def edition_at(db: Session, uid: str, at: int) -> list[dict]:
     """For the income engine: which editions a person had at that moment (a pause counts from its own start)."""
