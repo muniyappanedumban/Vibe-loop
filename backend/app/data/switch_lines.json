@@ -2224,6 +2224,10 @@
     "name": "RAJI call summary",
     "line": "When both said yes, RAJI writes the points and to-dos of the call for both people; the words are wiped afterwards."
   },
+  "callCaptions": {
+    "name": "Captions in a call",
+    "line": "In a one-to-one call each sees the other's words, after both say yes. The phone makes the words; nothing is kept. Android 13 or newer."
+  },
   "rjiVoice247": {
     "name": "RAJI voice, all day",
     "line": "RAJI can listen for 'Hello RAJI' with the screen off, with a listening sign shown; each person turns it on."
