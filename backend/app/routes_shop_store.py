@@ -36,7 +36,7 @@ class StoreIn(BaseModel):
 
 def store_json(db: Session, s: S.ShopStore, role: str) -> dict:
     return {"id": s.id, "name": s.name, "kind": s.kind, "about": s.about, "logo": s.logo, "banner": s.banner, "state": s.state, "reason": s.reason or None, **B.open_now(s), "pausedUntil": s.paused_until, "address": s.address, "pin": s.pin, "town": s.town, "district": s.district, "stateCode": s.state_code, "district": s.district, "stateCode": s.state_code, "lat": s.lat, "lng": s.lng,
-            "hours": s.hours, "services": s.services, "orderWays": s.order_ways, "siteUrl": s.site_url, "appUrl": s.app_url, "selfDelivery": s.self_delivery, "quickKm": s.quick_km, "parentId": s.parent_id, "settings": {k: (s.settings or {}).get(k) for k in OWN if k in (s.settings or {})}, "role": role, "at": s.at}
+            "hours": s.hours, "services": s.services, "orderWays": s.order_ways, "siteUrl": s.site_url, "appUrl": s.app_url, "selfDelivery": s.self_delivery, "quickKm": s.quick_km, "parentId": s.parent_id, "settings": {k: v for k, v in B.choices(s).items() if k in OWN}, "role": role, "at": s.at}
 
 def _set(db: Session, u: M.User, s: S.ShopStore, b: StoreIn) -> set[str]:
     d = b.model_dump(exclude_unset=True); changed = set()

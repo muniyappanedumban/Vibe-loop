@@ -57,7 +57,7 @@ def home(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def kinds(u: M.User = Depends(current_user), db: Session = Depends(get_db)): B.need(db, u); return kinds_json(db)
 
 @router.get("/shop/search")
-def search(q: str = Query("", max_length=80), kind: str = Query("", max_length=60), sort: Literal["best", "trending", "cheap", "dear", "new", "stars"] = "best", min: int | None = Query(None, ge=0), max: int | None = Query(None, ge=0), reach: Literal["", "today", "tomorrow", "week"] = "",
+def search(q: str = Query("", max_length=80), kind: str = Query("", max_length=60), sort: Literal["best", "trending", "cheap", "dear", "new", "stars"] = "best", min: int | None = Query(None, ge=0, le=10**10), max: int | None = Query(None, ge=0, le=10**10), reach: Literal["", "today", "tomorrow", "week"] = "",
            shop: Literal["", "small", "brand", "creator"] = "", store: str = Query("", max_length=40), km: int | None = Query(None, ge=1, le=100), stock: bool = False, stars: int | None = Query(None, ge=1, le=5), cursor: str = Query("", max_length=6), limit: int = Query(24, ge=1, le=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); L, a = _look(db, u); w = [*V.visible(u), *(I.find.like(f"%{x}%", escape="\\") for x in words(q))]; off = int(cursor) if cursor.isdigit() else 0
     if kind: w.append(I.kind_id.in_(kind_ids(db, kind)))

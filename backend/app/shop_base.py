@@ -20,6 +20,7 @@ NUMBERS = {"holdMin": (10, 1, 60, "Minutes a product is kept while the buyer pay
 def need(db: Session, u: M.User | None, part: str = "shop", store: S.ShopStore | None = None) -> None:
     SA.need(db, u, part, **place(store))
 def on(db: Session, u: M.User | None, part: str = "shop", store: S.ShopStore | None = None) -> bool: return SA.on(db, u, part, **place(store))
+def choices(s: S.ShopStore) -> dict: return dict(s.settings or {})      # the store's own, not a person's
 def place(s: S.ShopStore | None) -> dict: return {"state": s.state_code or None, "district": s.district or None, "store": s.id} if s else {}
 
 def settings(db: Session) -> dict:
