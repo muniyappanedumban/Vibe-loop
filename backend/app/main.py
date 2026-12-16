@@ -1461,6 +1461,7 @@ from . import routes_blink_stickers; app.include_router(routes_blink_stickers.ro
 from . import routes_ledger; app.include_router(routes_ledger.router)  # commission rules + creator ledger (LoopVib Earn)
 from . import maker; app.include_router(maker.router)  # Design maker + Story maker (owner 13 Dec), OFF
 from . import design_library; app.include_router(design_library.router)  # ready-made designs for the Design maker (features.designLibrary, OFF)
+from . import trip_go; app.include_router(trip_go.router)  # ways to go between two places, without any key (features.travelGo, OFF)
 from . import city3d; app.include_router(city3d.router)  # VibeMap in 3D and map videos (features.travelCity3d, travelMapVideo, OFF)
 from . import maker_video; app.include_router(maker_video.router)  # Story slides as a 60-second video (features.storyVideo, OFF)
 from . import biz_stamps; app.include_router(biz_stamps.router)  # Stamp card for a shop's customers (features.bizStampCard, OFF)
@@ -1726,6 +1727,7 @@ from . import paid_ai; app.include_router(paid_ai.router)   # the owner's lock o
 from . import rji_zero; app.include_router(rji_zero.router)   # RAJI 1.0: basic questions, fixed answers only when asked (OFF)
 from . import pet_care; app.include_router(pet_care.router)   # Pets, part 1: feelings, health signs, food, RAJI for pets (OFF)
 from . import rji_day; app.include_router(rji_day.router)   # My Day part "raji": the next hours and tomorrow from own reminders (OFF)
+from . import raji_save; app.include_router(raji_save.router)   # save a RAJI answer as PDF or Excel; ideas for a lead form's questions (both OFF)
 from . import rji_biz; app.include_router(rji_biz.router)   # RAJI for business 1.0: tools hub, description, reply draft, brief (OFF)
 from . import loopvib_business; app.include_router(loopvib_business.router)   # the Business master switch and the one way in (OFF)
 from . import business_more as _business_more; app.include_router(_business_more.router)  # LoopVib Business step 4: numbers, reviews, customers (OFF)

@@ -5,6 +5,7 @@ Rules, all admin settings (KV "ad_view_rules"), on top of the per-day cap the au
   weekCap      most times one person sees one campaign in 7 India days (0 = no limit)
   lifetimeCap  most times ever (0 = no limit)
   closeCoolH   hours an ad stays away after the person closed it (event "close"; Hide stays for good, as before)
+  formatDay    {format: most ads of that kind one person sees in an India day, over every campaign}; a format not in it has no limit
   campaigns    per campaign: {mode: "once" | "repeat", perDay, perWeek, lifetime}; "once" = one impression ever per person
 Only staff set them; a person or an advertiser cannot. Counts come from real AdEvent rows only (never estimated).
 
@@ -31,7 +32,7 @@ BASE["features"].setdefault(NAME, False); META[NAME] = ("ads", "vibeloop4", "nor
 router = APIRouter(tags=["ads"])
 STAFF = perm("moderation")
 NS, NS_C = "ad_view_rules", "ad_view_rule"
-DEFAULTS = {"weekCap": 0, "lifetimeCap": 0, "closeCoolH": 24}
+DEFAULTS = {"weekCap": 0, "lifetimeCap": 0, "closeCoolH": 24, "formatDay": {}}
 # The nine reasons a person can pick when reporting an ad (main.py /reports keeps one as reason_code; the words stay free text).
 AD_REPORT_CODES = ("misleading", "scam", "unsuitable", "harmful", "impersonation", "fake_offer", "wrong_info", "privacy", "other")
 DAY_MS = 86_400_000
@@ -64,6 +65,14 @@ def capped(db: Session, c, u: M.User, now: int) -> bool:
     if (wk := r.get("perWeek") or s["weekCap"]) and (db.scalar(imp.where(A.AdEvent.day.in_(_days(now, 7)))) or 0) >= wk: return True
     if s["closeCoolH"] and db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == c.id, A.AdEvent.user_id == u.id, A.AdEvent.kind == "close",
                                                                 A.AdEvent.at > now - s["closeCoolH"] * 3_600_000).limit(1)): return True
+    return bool(s["formatDay"]) and format_full(db, c.id, u.id, s["formatDay"], _days(now, 1)[0])
+
+def format_full(db: Session, cid: str, uid: str, limits: dict, today: str) -> bool:
+    """Has this person seen as many ads of this ad's kind today as staff allow, counting every campaign of that kind?"""
+    from .routes_ad_creatives import AdCreative as C
+    for fmt in db.scalars(select(C.format).where(C.campaign_id == cid, C.status == "approved").distinct()):
+        if (n := limits.get(fmt)) and (db.scalar(select(func.count()).select_from(A.AdEvent).where(A.AdEvent.user_id == uid, A.AdEvent.day == today, A.AdEvent.kind == "impression",
+                A.AdEvent.campaign_id.in_(select(C.campaign_id).where(C.format == fmt, C.status == "approved")))) or 0) >= n: return True
     return False
 
 
@@ -72,16 +81,23 @@ def _need(db: Session):
 
 class RulesIn(BaseModel):
     weekCap: int | None = Field(None, ge=0, le=1000); lifetimeCap: int | None = Field(None, ge=0, le=10_000); closeCoolH: int | None = Field(None, ge=0, le=24 * 90)
+    formatDay: dict[str, int] | None = Field(None, max_length=40)      # the whole list each time; 0 = no limit
 
 @router.get("/admin/ads/view-rules")
 def get_rules(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     _need(db)
     rows = db.scalars(select(M.KV).where(M.KV.ns == NS_C).limit(500)).all()
-    return {"settings": settings(db), "campaigns": {r.key: r.value for r in rows}}
+    from .routes_ad_creatives import FORMATS
+    return {"settings": settings(db), "formats": list(FORMATS), "campaigns": {r.key: r.value for r in rows}}
 
 @router.put("/admin/ads/view-rules")
 def put_rules(b: RulesIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    _need(db); d = b.model_dump(exclude_unset=True); v = {**settings(db), **{k: x for k, x in d.items() if x is not None}}
+    _need(db); d = b.model_dump(exclude_unset=True)
+    if d.get("formatDay") is not None:
+        from .routes_ad_creatives import FORMATS
+        if any(k not in FORMATS or not 0 <= n <= 1000 for k, n in d["formatDay"].items()): raise HTTPException(400, "formatDay: a known ad format and a number from 0 to 1000")
+        d["formatDay"] = {k: n for k, n in d["formatDay"].items() if n}
+    v = {**settings(db), **{k: x for k, x in d.items() if x is not None}}
     db.merge(M.KV(ns=NS, key="all", value=v)); audit(db, a.handle, "ads.viewrules", ",".join(sorted(d))); db.commit(); return v
 
 class OneIn(BaseModel):
