@@ -41,3 +41,11 @@ test('subtitle files go out and come back the same, and only words are taken', (
   const words = (t: string) => E.fromSubs(`00:01.000 --> 00:02.000\n${t}`, 60)[0]?.text;
   assert.equal(words('a<scr<b>ipt>b'), 'ab'); assert.equal(words('5 &lt; 6 &amp;lt; 7'), '5 < 6 &lt; 7'); assert.equal(words('<'.repeat(200000) + 'x')?.length, 300);
 });
+
+test('moving captions, following and the cover are kept, and what is broken is left out', () => {
+  let p = E.addItem(two(), 'captions', { at: 1, until: 3, text: 'one two three four' }); const c = p.clips[0].id; const i = E.items(p, 'captions')[0], a = (m: E.Move, t: number) => E.arriving(m, i, t);
+  assert.deepEqual([a('type', 1).to, a('type', 1.4).to, a('type', 2.9).to], [1, 2, 4]); assert.deepEqual([a('word', 1.6).from, a('word', 1.6).to], [1, 2]); assert.equal(a('pop', 1).big, 0.7); assert.deepEqual(a('pop', 2), a('none', 2)); assert.equal(a('rise', 1.05).low > 0, true);
+  p = E.setClip(p, c, { follow: { at: 2, x: 0.2, y: 0.4, ar: 0.5625, all: false } }); p = { ...p, progress: { colour: '#FFD500', place: 'top' }, cover: { at: 3 } }; const b = E.open(JSON.parse(JSON.stringify(p))); assert.deepEqual([b.clips[0].follow!.x, b.progress!.place, b.cover!.at], [0.2, 'top', 3]);
+  assert.equal(E.setClip(p, c, { flip: true }).clips[0].follow!.x, 0.8); assert.equal(E.setClip(p, c, { turn: 90 }).clips[0].follow, null);
+  const bad = E.open({ ...JSON.parse(JSON.stringify(p)), progress: { colour: 'red' }, cover: { url: 'file:///x' } }); assert.deepEqual([bad.progress, bad.cover], [undefined, undefined]);
+});

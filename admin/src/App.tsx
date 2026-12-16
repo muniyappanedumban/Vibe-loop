@@ -62,6 +62,7 @@ import { Commission } from './pages/Commission';
 import { SystemCheck } from './pages/SystemCheck';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
+import { FamilyRules, MemberFamily } from './pages/FamilyParts';
 import { Zones } from './pages/Zones';
 import { Bills, PersonBilling } from './pages/PersonBilling';
 import { Coupons } from './pages/Coupons';
@@ -74,6 +75,9 @@ import { SafetyRules } from './pages/SafetyRules';
 import { SubscriptionsDesk } from './pages/SubscriptionsDesk';
 import { TaxDesk } from './pages/TaxDesk';
 import { AccessDesk } from './pages/AccessDesk';
+import { SpecialDesk } from './pages/SpecialDesk';
+import { TeamDesk } from './pages/TeamDesk';
+import { BrandFigures } from './pages/BrandFigures';
 import { RjiAi } from './pages/RjiAi';
 import { PublicWebsite } from './pages/PublicWebsite';
 import { ProfessionCertificates } from './pages/ProfessionCertificates';
@@ -264,6 +268,8 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
   ['accessdesk', 'Access & Credits'],
+  ['special', 'Special Accounts'],
+  ['team', 'Our team'],
   ['rjiai', 'RAJI'],
   ['subsdesk', 'Subscriptions'],
   ['safetyrules', 'Blocked content'],
@@ -467,6 +473,8 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   professioncerts: 'trust_docs.read',
   publicwebsite: 'config.read',
   accessdesk: 'config.read',
+  special: 'users.read',
+  team: 'staff_people.read|finance.write',
   rjiai: 'config.read',
   subsdesk: 'finance.read',
   safetyrules: 'moderation.read',
@@ -791,7 +799,7 @@ function Users() {
       </tr>)}
       {!r.data.length && <tr><td colSpan={12} className="empty">No accounts match.</td></tr>}
     </tbody></table></div><div className="row mt"><button className="btn sm ghost" disabled={!from} onClick={() => setFrom(Math.max(0, from - PEOPLE_PAGE))}>Back</button><button className="btn sm ghost" disabled={r.data.length < PEOPLE_PAGE} onClick={() => setFrom(from + PEOPLE_PAGE)}>Next {PEOPLE_PAGE}</button></div></>}
-  </Card></>;
+  </Card><FamilyRules /></>;
 }
 
 type Reported = { kind: string | null; state: string; text: string; media: string[]; by: { id: string; handle: string; name: string } | null; removed: boolean };
@@ -2546,6 +2554,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
         <span>Joined</span><span>{when(m.createdAt)}</span><span>User id</span><code>{m.id}</code></div>
       <MemberSecurity id={m.id} />
       <MemberAccountMode id={m.id} />
+      <MemberFamily id={m.id} />
       <MemberBilling key={m.id} id={m.id} />
     </>}
   </aside></div>;
@@ -2802,6 +2811,7 @@ function FinancePage() {
       <PayEvents />
       <FinanceRepeating />
       <FinanceStatements />
+      <BrandFigures />
       <MoneyFiles />
       <ExpectedPayouts /><BankCheck />
       <Card title="Income by stream · last 6 months (from the books)" extra={<LivePill />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
@@ -3222,6 +3232,8 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   professioncerts: ProfessionCertificates,
   publicwebsite: PublicWebsite,
   accessdesk: AccessDesk,
+  special: SpecialDesk,
+  team: TeamDesk,
   rjiai: RjiAi,
   subsdesk: SubscriptionsDesk,
   safetyrules: SafetyRules,

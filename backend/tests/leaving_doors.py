@@ -442,7 +442,7 @@ KEPT = {
     "Photos of a chat order, read by vibeloop3: only its buyer and its shop, and a write asks gone_for and blocks first (shop_proof._open)": [
         "POST /biz-orders/{oid}/proof", "POST /biz-orders/{oid}/proof/answer"],
     "Around our own apps (own_people.py, vibeloop8): _near asks gone_for and blocks before a family member is named, and a list in a chat names a person only after the same question, else it says Somebody": [
-        "GET /own-family", "PUT /own-family/asks", "GET /own-together/{cid}", "POST /own-together/{cid}", "PATCH /own-together/{cid}", "PUT /own-together/{cid}/mine", "DELETE /own-together/{cid}/mine"],
+        "GET /family", "PUT /family/asks", "POST /family/{uid}/answer", "PUT /family/share", "PUT /family/{uid}/rel", "GET /own-family", "PUT /own-family/asks", "GET /own-together/{cid}", "POST /own-together/{cid}", "PATCH /own-together/{cid}", "PUT /own-together/{cid}/mine", "DELETE /own-together/{cid}/mine"],
     "Banners, other brands and our own apps, read by vibeloop3 (16 Dec): the answers name stores, brands and apps, never a person; a store's banner is left out when its owner is leaving (shop_base.seller_gone), and a store's own list, places and report open only for its own people (shop_base.store_of)": [
         "GET /apps/family", "GET /inapp/messages", "GET /shop/brands", "GET /shop/brands/{bid}", "GET /shop/stores/{sid}/banners/report"],
     "Shop, read by vibeloop9 (16 Dec). A customer reaches a store only through store_for or near, which ask seller_gone and the owner's suspension first; what comes back is the store, its services and times, never a person": [
@@ -481,4 +481,8 @@ KEPT = {
     "More on an answer to one's own lead form, read by vibeloop4: form names, tags, tasks and steps, only for the form's owner (_own, _resp); who answered is not in it": [
         "GET /lead-forms/{fid}/more", "POST /lead-forms/{fid}/responses/{rid}/undo"],
     "Message plans of one's own business (biz_plan.py, vibeloop3): the names are the plan's, its list's and one's own business; who gets it is only a number, worked out after gone_for": ["GET /me/message-plans", "PUT /me/message-plans/{pid}", "POST /me/message-plans/{pid}/{what}"],
+    "One's own special accounts (special_accounts.py, vibeloop2, 17 Dec; nobody else read it yet): the levels are names staff wrote; the one person named is the contact at LoopVib, left out when no longer staff, stopped or leaving (gone_for). The month is numbers only": [
+        "GET /me/special"],
+    "One's own folders with RAJI (raji_folders.py, vibeloop2, 17 Dec; nobody else read it yet): titles of one's own chats with RAJI, drafts, films, notes, files and pages; nobody else's words or name": [
+        "GET /raji/folders/pick", "GET /raji/folders/{fid}", "PATCH /raji/folders/{fid}", "POST /raji/folders", "POST /raji/folders/{fid}/items", "DELETE /raji/folders/{fid}/items/{kind}/{rid}"],
 }

@@ -2,7 +2,7 @@
 through its case: the same permission as the case's own answer, the file must stand in THAT case and belong to whoever put it there. Never stored by a cache, never a redirect to S3.
   GET /me/case-files/ticket/{id}/{name}       the reporter (also what staff attached; not internal notes)
   GET /me/case-files/org/{id}/{name}          the workspace's owner and admins
-  GET /admin/case-files/ticket|org|person/{id}/{name}     staff with the desk's own permission; each opening is audited
+  GET /admin/case-files/ticket|org|person/{id}/{name}, course|special/{person}/{id}/{name}     staff with the desk's own permission; each opening is audited
 The person who uploaded a file also opens it as its owner (/media/{name} with the sign-in)."""
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -114,3 +114,11 @@ def admin_report(cid: str, name: str, a: M.User = Depends(perm("moderation")), d
 def admin_org(cid: str, name: str, a: M.User = Depends(perm("finance")), db: Session = Depends(get_db)): return _of_org(cid, name, a, db)
 @router.get("/admin/case-files/person/{cid}/{name}")
 def admin_person(cid: str, name: str, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)): return _of_person(cid, name, a, db)
+@router.get("/admin/case-files/course/{uid}/{rid}/{name}")
+def admin_course(uid: str, rid: str, name: str, a: M.User = Depends(perm("content")), db: Session = Depends(get_db)):
+    """The proof of a finished course (learn_certificate.py)."""
+    return _staff("course", lambda db, cid, f, name: f.owner_id == cid.split(":")[0] and _proof(getattr(db.get(M.KV, ("learncert", cid)), "value", None), name))(f"{uid}:{rid}", name, a, db)
+@router.get("/admin/case-files/special/{uid}/{rid}/{name}")
+def admin_special(uid: str, rid: str, name: str, a: M.User = Depends(perm("users")), db: Session = Depends(get_db)):
+    """The papers of a special account (special_accounts.py)."""
+    return _staff("special", lambda db, cid, f, name: f.owner_id == cid.split(":")[0] and _proof(getattr(db.get(M.KV, ("special", cid)), "value", None), name))(f"{uid}:{rid}", name, a, db)

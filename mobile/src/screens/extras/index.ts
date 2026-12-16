@@ -253,10 +253,13 @@ import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
 import { RajiTalk } from '../RajiTalk';
 import { RajiPaper } from '../RajiPaper';
+import { RajiFolders } from '../RajiFolders';
+import { SpecialAccounts } from '../SpecialAccounts';
+Object.assign(ADDON_SCREENS, { SpecialAccounts });      // one special account for brands, creators, ambassadors and editions (features.specialAccounts, OFF)
 import { RajiPictures } from '../RajiPictures';
 import { BoardParts, KnownAboutMe, ReadStory, Reads } from '../Reads';
 Object.assign(ADDON_SCREENS, { BoardParts, KnownAboutMe, ReadStory, Reads });      // the owner's 37 parts, 20 to 23 (all OFF)
-Object.assign(ADDON_SCREENS, { RajiTalk, RajiPaper, RajiPictures });      // talk with RAJI, like a call (features.rajiTalk, OFF)
+Object.assign(ADDON_SCREENS, { RajiTalk, RajiPaper, RajiFolders, RajiPictures });      // talk with RAJI, like a call (features.rajiTalk, OFF)
 import { RjiPanel } from '../RjiPanel';
 Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
 import { RajiBusiness } from '../RajiBusiness';
@@ -445,6 +448,7 @@ ADDON_ENTRIES.push({ route: 'ProfilePreview', title: 'Preview my profile', sub: 
 // Glow gaps batch 3 (tab vibeloop7; glow_creator.py): media kit, per-Loop rules, contact notes, spoken-word search (all OFF)
 import { MediaKit, LoopRules, ContactNote, SpokenSearch } from '../GlowCreator';
 Object.assign(ADDON_SCREENS, { MediaKit, LoopRules, ContactNote, SpokenSearch });
+ADDON_ENTRIES.push({ route: 'SpecialAccounts', title: 'Special accounts', sub: 'For brands, creators and ambassadors', icon: 'star', module: 'glow' });
 ADDON_ENTRIES.push({ route: 'MediaKit', title: 'Media kit', sub: 'Your own numbers to share with brands', icon: 'chart', module: 'glow' },
   { route: 'SpokenSearch', title: 'Search what was said', sub: 'Words spoken in videos', icon: 'mic', module: 'glow' });
 import { GlowBusiness } from '../GlowBusiness';
@@ -543,6 +547,8 @@ import { HelpNow } from '../HelpNow';      // help in danger (help_now.py, OFF)
 import { DriverCard, DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
 Object.assign(ADDON_SCREENS, { LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { MyBills } from '../MyBills';      // features.ownBills, OFF
+import { FamilyPeople } from '../FamilyPeople';      // features.familyPeople, OFF
+Object.assign(ADDON_SCREENS, { FamilyPeople });
 Object.assign(ADDON_SCREENS, { OwnApp, MyBills, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { ShopDriverMoney } from '../../shop/DriverMoney';
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)

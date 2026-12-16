@@ -1,3 +1,4 @@
+import { SpecialCard } from './special';
 import { SupportMail } from './supportMail';
 import { firstPicture } from './firstPicture';
 import { mayOpen } from './roleMenu';
@@ -202,6 +203,7 @@ export function Profile({ adv, advId = null }: { adv: Advertiser; advId?: string
         </dl>
         {adv.status !== 'verified' && <p className="muted small">Verification is done by LoopVib staff. To change details or ask about the review, email <SupportMail />.</p>}
       </div>
+      <SpecialCard />
       <Brands />
     </section>
   );

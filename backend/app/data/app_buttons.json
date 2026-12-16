@@ -2158,11 +2158,15 @@
   "Up"
  ],
  "*:LearnRoute": [
+  "Add a file",
   "Add to my route",
   "Open the route in Maps",
   "Remove from my route",
   "Remove from saved",
-  "Save"
+  "Save",
+  "Save the certificate",
+  "Send for a check",
+  "Take it back"
  ],
  "*:LeaveDialog": [
   "Leave",
@@ -4630,6 +4634,9 @@
   "Not now",
   "Post as Moods"
  ],
+ "*:StudioPlayer": [
+  "Tap what the film should follow"
+ ],
  "*:StudioProjects": [
   "Cancel",
   "Delete",
@@ -5936,6 +5943,7 @@
   "Done",
   "Find the action",
   "Find the answer",
+  "Folders",
   "Invite",
   "Learn RAJI",
   "Leave this team",

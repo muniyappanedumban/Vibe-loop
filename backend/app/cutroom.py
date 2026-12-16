@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
+from .ratelimit import write_limit
 from .security import current_user
 
 router = APIRouter()
@@ -81,7 +82,7 @@ def _job(db: Session, jid: str) -> M.KV | None: return db.get(M.KV, (NS, jid))
 
 
 @router.post("/cutroom/jobs")
-def create(b: JobIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing is switched off right now")
     from .ai_stop import refuse

@@ -165,11 +165,137 @@ We may update these terms. If changes are important, we'll tell you in the app o
 
 [Name, email, postal address.]"""
 
+# M15 (owner 16 Dec, RAJI_PLATFORM_GAPS): words for parts that are OFF. They stay hidden until staff writes down that a lawyer read exactly this version (legal_versions.read_by_lawyer),
+# and then a second person publishes them, as every policy. No amount, percent or day count is written here: those are admin settings or the lawyer's.
+CAMPAIGNS = f"""**{MARK}**
+
+This page explains paid work between brands and creators that starts on LoopVib.
+
+# 1. Who agrees with whom
+
+The brand and the creator agree with each other. LoopVib gives the place to ask, offer, agree and hand in. LoopVib is not a party to the agreement. [Lawyer: confirm.]
+
+Both must be at least 18 years old.
+
+# 2. What counts as agreed
+
+Only what both accepted in the app counts: the work, the price, the dates and how the work may be used. A change needs a yes from both again. The app keeps the agreed words for both.
+
+# 3. Money
+
+LoopVib does not collect or pay out money for these campaigns now. The brand and the creator settle the payment themselves, with the bills and taxes the law asks of each. [Lawyer and accountant: GST and TDS wording.]
+
+# 4. "Sponsored"
+
+Every post made for a brand shows the word "Sponsored". The creator may not hide it, and the brand may not ask for that.
+
+The creator says only what is true and what they really tried. Claims about health, money, or results need proof from the brand.
+
+# 5. What is not allowed
+
+Work for anything our rules or Indian law forbid, false claims, bought followers or reactions, and asking for private messages or passwords.
+
+# 6. If something goes wrong
+
+Talk to each other first. Either side can open a dispute in the app; we look at what both agreed in the app. We can hide a post or stop a campaign that breaks our rules. Your right to go to a court or a consumer commission stays. [Lawyer: confirm.]"""
+
+AD_SHARE = f"""**{MARK}**
+
+This page explains how a creator's share of advertising income is counted.
+
+# 1. Not a promise of income
+
+The share is shown only while this part is switched on. It can be small or zero. It is not a salary and not a fixed amount.
+
+# 2. How it is counted
+
+We count only ads that were really shown with your posts, and only the income that is left after taxes, refunds and views we find to be false. The percent that applies is shown in the app; a new percent counts from the day it is announced, never backwards. [Lawyer: how many days before.]
+
+# 3. Who can take part
+
+Adults whose account follows our rules, with their own content. Views you buy, trade or make yourself do not count.
+
+# 4. Payment
+
+While the app says that the share is only shown and not paid, nothing is owed yet. Before any payment starts we will tell you the lowest amount, the dates, the papers we need (such as PAN and bank details) and the tax taken off. [Lawyer and accountant: TDS and GST wording.]
+
+# 5. Mistakes and questions
+
+You can ask how a number was made. If we counted wrongly, we correct it and say so. If views were false, we take their part off and tell you why, unless the law stops us from telling.
+
+# 6. Ending it
+
+You can leave at any time. We can stop your share if you break the rules; you can object, and a person looks at it."""
+
+GIFTS = f"""**{MARK}**
+
+This page explains a creator membership that you give to someone else.
+
+# 1. What you give
+
+You pay once for the time shown before you pay. It does not renew by itself, and the person who gets it is never charged.
+
+# 2. The other person decides
+
+They can accept it or say no. They see your name unless you chose to hide it from them; we always know who paid. Both must be allowed to have this membership, also by age.
+
+# 3. If it is not used
+
+If they say no, do not answer in time, already have the membership or have left, you get your money back to the way you paid. [Lawyer: days to answer and days for the refund.]
+
+# 4. After it was accepted
+
+The refund and cancellation policy applies. If the creator stops the membership or leaves, the time that is left is refunded to you. [Lawyer: confirm.]
+
+# 5. What is not allowed
+
+Gifts to put someone under pressure, to hide where money comes from, or with a payment method that is not yours. The person can block you; the gift gives you no right to an answer.
+
+# 6. Price and tax
+
+The full price with tax is shown before you pay, and you get a bill."""
+
+REUSE = f"""**{MARK}**
+
+This page explains a permission to use someone's post that has a price.
+
+# 1. The post stays theirs
+
+A permission lets you use the post in the way you both agreed. It does not make the post yours, and you may not pass the permission on unless the words say so.
+
+# 2. How you agree
+
+The author writes the price, the words and how long it lasts. You write what you want to use it for. The permission exists only when both said yes. The app keeps the exact words for both; a later change of price or words does not touch an agreement that was made.
+
+# 3. Money
+
+LoopVib takes no money for this and does not hold it. The two of you settle the payment yourselves. The permission begins when the author writes in the app that the money has come, or at once when it is free. [Lawyer and accountant: bill, GST and TDS wording.]
+
+# 4. What the author confirms
+
+That the post is their own work or that they may give this permission, and that people who can be recognised in it have agreed. Music from others is not part of the permission.
+
+# 5. What the user confirms
+
+Only the agreed use, with the name of the author when the words ask for it. Never to mislead people, to harm someone who is shown, or to make a false likeness of them.
+
+# 6. The end
+
+It ends on the agreed day. Either side can step back before it begins. If the rules of the agreement are broken, the author can report it; the courts stay open to both. If an account is deleted, the other person keeps the record without the name. [Lawyer: confirm.]"""
+
+NEED_LAWYER = {
+    "creator-campaigns": ("Brand work with creators", "Paid work between brands and creators. " + MARK, CAMPAIGNS),
+    "creator-ad-share": ("Creators and advertising income", "How a creator's share is counted. " + MARK, AD_SHARE),
+    "gift-memberships": ("Memberships as a gift", "Giving a creator membership to someone. " + MARK, GIFTS),
+    "paid-reuse": ("Permission to use a post", "A permission with a price, agreed by two people. " + MARK, REUSE),
+}
+
 REFUND_EMPTY = "[DRAFT: the refund and cancellation policy has not been written yet. Admin > Company & legal details > Refund policy.]"
 DRAFTS = {
     "privacy": ("Privacy policy", "What LoopVib collects, why, and your choices. " + MARK, PRIVACY),
     "terms": ("Terms of service", "The agreement for using LoopVib. " + MARK, TERMS),
     "refund-policy": ("Refund and cancellation policy", "When and how payments are refunded or cancelled. " + MARK, "{refund}"),
+    **NEED_LAWYER,
 }
 
 
@@ -210,6 +336,17 @@ def post_drafts(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     made = make(db, a.handle)
     audit(db, a.handle, "legal.drafts", f"made {', '.join(made) or 'nothing (all exist)'}"); db.commit()
     return {"made": made, "published": False}
+
+
+@router.get("/admin/legal/drafts")
+def list_drafts(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    """Every policy: is the page made, does it need a lawyer, which version was read and by whom, who asked to publish, is it shown to people."""
+    from .legal_versions import REQ, read_of
+    out = []
+    for slug, (title, _, _) in DRAFTS.items():
+        p = db.get(M.Page, slug); r = read_of(db, slug); q = db.get(M.KV, (REQ, slug))
+        out.append({"slug": slug, "title": p.title if p else title, "made": p is not None, "version": p.version if p else None, "published": bool(p and p.published), "needLawyer": slug in NEED_LAWYER, "asked": dict(q.value) if q else None, "read": r, "readNow": bool(p and r and r["version"] == p.version)})
+    return {"items": out}
 
 
 @router.get("/admin/legal/drafts/{slug}")
