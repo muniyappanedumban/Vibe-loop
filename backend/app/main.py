@@ -1528,6 +1528,7 @@ from . import own_email; app.include_router(own_email.router)  # a phone-only ac
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # noqa: F401  # models_onetap registers its tables with the models on import. OneTap orders (all switches off; nothing is connected)
 from . import own_raji; app.include_router(own_raji.router)  # RAJI for them, lunch week, a store's one list, how videos did (all OFF); before own_apps: /own-apps/ask
+from . import own_plans; app.include_router(own_plans.router)  # a dish on a video, an event plan, a trip with friends (OFF)
 from . import own_apps; app.include_router(own_apps.router)  # the owner's own apps: open, join, their orders and jobs (ownApps, OFF)
 from . import onetap_requests; app.include_router(onetap_requests.router)  # One Tap requests to LoopVib businesses: flights, hotels, grocery, gifts, parcel, deals (all OFF)
 from . import price_compare; app.include_router(price_compare.router)  # R143 price compare + partner product reviews (both off)

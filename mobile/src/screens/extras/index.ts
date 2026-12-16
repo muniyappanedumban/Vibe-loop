@@ -513,8 +513,10 @@ import { ShopTrack } from '../../shop/ShopTrack';
 Object.assign(ADDON_SCREENS, { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopSend, ShopSendSetup, ShopTrack });
 import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money off or a stop in the shop, and "my side" (shop_cases.py); open also while the shop is off
 Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });
+import { EventPlan } from '../../own/EventPlan';
 import { ShopGuides } from '../../shop/ShopGuides';
 import { ShopStoreManyPictures } from '../../shop/StoreManyPictures';
+Object.assign(ADDON_SCREENS, { EventPlan });      // a chat plan's food, rides and shares (ownApps + ownEventPlan, OFF)
 Object.assign(ADDON_SCREENS, { ShopGuides, ShopStoreManyPictures });      // the drawn guides of the shop (shop + shopGuides, OFF)
 // The shop: products of other pages, the brand check, a store's banners and what I want to see of banners (shopLinks, shopFeatured, OFF)
 import { ShopBrands, ShopStoreLinks } from '../../shop/StoreLinks';

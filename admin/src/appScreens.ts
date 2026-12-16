@@ -26,7 +26,7 @@ export const APP_SCREENS: string[] = [
   'DeactivateAccount', 'DecisionDice', 'DeleteAccount', 'DeletedPosts', 'DesiVibes', 'DesignMaker', 'DeviceApprovals', 'DeviceCode', 'Devices',
   'DiscoveryReset', 'Downloads', 'Drafts', 'DriveAlerts', 'DropLabels', 'DropSeries', 'DropTools', 'DualCamera', 'Duet',
   'DuetSettings', 'DuoFeed', 'EarnTools', 'Earnings', 'EchoChain', 'EditPost', 'EditProfile', 'Editor', 'ElderMode',
-  'Emergency', 'EmergencyCard', 'EmergencyInfo', 'Emoji', 'EmployerJobs', 'EventCountdowns', 'ExpenseCards', 'Explore', 'FaceTints',
+  'Emergency', 'EmergencyCard', 'EmergencyInfo', 'Emoji', 'EmployerJobs', 'EventCountdowns', 'EventPlan', 'ExpenseCards', 'Explore', 'FaceTints',
   'Fame', 'FamilyAlert', 'FanMissions', 'FanReact', 'FeatureTour', 'Features', 'FeedPrefs', 'FestivalFlow', 'FestivalPlanner',
   'FileTransfer', 'FindByNumber', 'First100', 'FitCheck', 'FitCheckPost', 'FocusModes', 'FollowRequests', 'FoodieStreets', 'ForgeTeam',
   'Friends', 'GameAntakshari', 'GameAshta', 'GameBadminton', 'GameBoat', 'GameCarrom', 'GameCarromTarget', 'GameChess', 'GameChowka',

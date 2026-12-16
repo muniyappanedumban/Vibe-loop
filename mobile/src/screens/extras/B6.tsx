@@ -3,7 +3,7 @@ import { OnMap } from '../../components/OnMap';
 import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 6 (Hush) — Check-in Circle · Plan Board · Birthday Buddy · Ride Rota · Decision Dice · Gift Pool.
 // Every screen lives inside a chat (route.params.convId), talks to /addons/b6/* and respects addons.hush.* switches (server returns 403 when off).
-import { t as $t } from '../../lib/config';
+import { t as $t, useSwitch } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import React, { useCallback, useState } from 'react';
 import { withVault } from '../../components/VaultGate';
@@ -76,7 +76,8 @@ export const CheckInCircle = withVault('CheckInCircle', CheckInCircleScreen);
 
 // ---------------- Plan Board ----------------
 type Plan = { id: string; title: string; place: string; startsAt: number; createdBy: U; mine: boolean; me: string | null; counts: Record<'yes' | 'maybe' | 'no', number>; rsvps: { user: U; answer: string }[] };
-function PlanBoardScreen({ route }: any) {
+function PlanBoardScreen({ route, navigation }: any) {
+  const ownOn = useSwitch('ownApps'), eventOn = useSwitch('ownEventPlan');
   const cid = route?.params?.convId; const { toast, show } = useToast(); const [d, err, reload] = useLoad<Plan[]>(cid ? `/addons/b6/convs/${cid}/plans` : null);
   const [title, setTitle] = useState(''); const [place, setPlace] = useState(''); const [at, setAt] = useState(''); const act = useAct(reload, show); const moEvent = useMotion('hush.community_event');
   const add = () => { const t = parseWhen(at, 18); if (isNaN(t)) return show('Use the format 24-12-2026 19:00', 'err');
@@ -98,6 +99,7 @@ function PlanBoardScreen({ route }: any) {
           onPress={() => act('POST', `/addons/b6/plans/${p.id}/rsvp`, { answer: a })} />)}
       </View></Fx>
       {p.rsvps.length ? <Ev motionKey="hush.rsvp" kind="pop" trigger={p.counts.yes}><Text style={[T.small, { marginTop: 8 }]}>{p.rsvps.filter(r => r.answer === 'yes').map(r => r.user?.name).join(', ') || 'No one confirmed yet'}</Text></Ev> : null}
+      {ownOn && eventOn ? <Btn small icon="gift" style={{ marginTop: 10, alignSelf: 'flex-start' }} title={$t('app.own.event.open', 'Food, rides and who paid')} onPress={() => navigation.navigate('EventPlan', { id: p.id })} /> : null}
       {p.mine ? <Btn small kind="ghost" title={$t("app.screens.extras.B6.remove", "Remove")} onPress={() => act('DELETE', `/addons/b6/plans/${p.id}`, undefined, 'Removed')} style={{ marginTop: 8 }} /> : null}
     </Card></Ev>)}
     {d && !d.length ? <Empty text="No upcoming plans. Add the first one." /> : null}

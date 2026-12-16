@@ -3495,6 +3495,18 @@
     "name": "Our own apps",
     "line": "Dendo Food, NXA Ride and later apps: open, install, join, and see their orders here."
   },
+  "ownFoodVideo": {
+    "name": "Food video to order",
+    "line": "A dish on a video or a post. One press opens it in the food app."
+  },
+  "ownEventPlan": {
+    "name": "Event plan",
+    "line": "Who is coming, food choices, rides home and who paid, on a chat's plan. No money moves."
+  },
+  "ownTrip": {
+    "name": "A trip with friends",
+    "line": "A stop of a trip can be a ride or food, and opens that app."
+  },
   "shopGuides": {
     "name": "Guides",
     "line": "Short drawn films that show how the shop works."

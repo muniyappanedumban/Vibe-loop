@@ -398,7 +398,7 @@ class TripPatch(BaseModel):
     op: str = Field(pattern=r"^(addDay|removeDay|addItem|editItem|moveItem|deleteItem|rename|dates)$")
     dayId: str | None = Field(default=None, max_length=40); itemId: str | None = Field(default=None, max_length=40); dir: int = Field(default=0, ge=-1, le=1)
     time: str = Field(default="", pattern=r"^$|^([01]\d|2[0-3]):[0-5]\d$"); title: str = Field(default="", max_length=100); note: str = Field(default="", max_length=300)
-    starts: str | None = Field(None, max_length=10); place: str | None = Field(None, max_length=24); cost: int | None = Field(None, ge=0, le=10_000_000); done: bool | None = None      # R154, off: dates, a place from the list, rupees, been there
+    starts: str | None = Field(None, max_length=10); place: str | None = Field(None, max_length=24); cost: int | None = Field(None, ge=0, le=10_000_000); done: bool | None = None; way: str | None = Field(None, pattern=r"^(ride|food)?$")      # way: our own apps (ownTrip, OFF). R154, off: dates, a place from the list, rupees, been there
 
 
 def _trip_extra(db: Session, u: M.User, t, b: "TripPatch", sent: set) -> dict:
@@ -415,6 +415,10 @@ def _trip_extra(db: Session, u: M.User, t, b: "TripPatch", sent: set) -> dict:
         elif "place" in sent: extra["place"] = None      # taken off again
         if "cost" in sent: extra["cost"] = b.cost
         if b.done is not None: extra["done"] = b.done
+    if "way" in sent:
+        from .. import own_plans
+        if b.way: own_plans.need(db, u, own_plans.TRIP)      # taking it off is always possible
+        extra["way"] = b.way or None
     return extra
 
 
