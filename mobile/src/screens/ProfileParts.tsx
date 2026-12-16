@@ -65,6 +65,7 @@ export function EditMore({ show }: { show: Say }) {
 }
 
 export function WhatOthersSee({ navigation }: any) {
+  const knownOn = useSwitch('knownAboutMe');
   const { toast, show } = useToast(); const on = useSwitch('profileTabs'); const line = useSwitch('profileLine'), reposts = useSwitch('repostsTab'), tagged = useSwitch('taggedTab'), preview = useSwitch('profilePreview'); const { v, put, err, load } = useParts(on, show);
   return <View style={{ flex: 1 }}><Screen><Header title={$t(K + 'others', 'What others see')} />
     {!on ? <Text style={T.small}>{$t("app.screens.GlowLists.not_on_yet", "This isn't switched on yet.")}</Text> : !v ? <LoadState loading={err === null} err={err} onRetry={load} /> : <>
@@ -76,7 +77,7 @@ export function WhatOthersSee({ navigation }: any) {
         <Switch title={$t(K + 'links', 'Links')} value={v.links} onChange={x => put({ links: x })} />
       </Card>
       {preview ? <Card><Row icon="eye" title={$t(K + 'preview', 'Show me how others see it')} onPress={() => navigation.navigate('ProfilePreview')} /></Card> : null}
-    </>}</Screen>{toast}</View>;
+    </>}{knownOn ? <Card style={{ marginTop: S.md }}><Row icon="shield" title={$t('app.screens.Reads.known', 'What is known about me')} onPress={() => navigation.navigate('KnownAboutMe')} /></Card> : null}</Screen>{toast}</View>;
 }
 
 /** One page over settings that exist: the @ID search (profile.hidden), the number search (contact_match), suggestions, who may write and who may add me to groups. */

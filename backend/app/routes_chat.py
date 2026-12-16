@@ -131,7 +131,7 @@ def meta_json(db: Session, m: M.ChatMsg, me: M.User, flags: tuple[bool, bool] | 
     fwd_on, edit_on = flags if flags is not None else _meta_flags(db, me)
     x = m.meta or {}; n = x.get("fwd") or 0
     from .social_extras import kept_json
-    return {**kept_json(m, me.id), **({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") not in (None, "order", "delivery") else {}), **({"selfie": True} if x.get("selfie") else {}), **({"round": True} if x.get("round") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
+    return {**kept_json(m, me.id), **({"forwarded": n > 0, "forwardedMany": n >= 5} if fwd_on else {}), **({"editCount": len(x.get("hist") or [])} if edit_on else {}), **({"automatic": True} if x.get("auto") not in (None, "order", "delivery") else {}), **({"wordLink": x["word"]} if isinstance(x.get("word"), dict) else {}), **({"selfie": True} if x.get("selfie") else {}), **({"round": True} if x.get("round") else {}), **({"noForward": True} if x.get("noFwd") else {})}      # R163: a business's away or greeting reply
 
 
 def _meta_flags(db: Session, me: M.User) -> tuple[bool, bool]:
@@ -192,7 +192,7 @@ def peek_rules(m: M.ChatMsg) -> tuple[int, int | None]:
 
 def _wall_url(w: str | None) -> str | None:
     """Personal wallpaper photos stay private: the owner gets a short-lived signed link (APPEAR-2)."""
-    if not w or not w.startswith("personal:"): return None
+    if not w or not w.startswith(("personal:", "video:")): return None
     from .routes_media import signed_attachment
     return (signed_attachment({"url": w.split(":", 1)[1]}) or {}).get("url")
 
@@ -419,6 +419,11 @@ def patch_conv(cid: str, b: ConvPatch, u: M.User = Depends(current_user), db: Se
         if w and w.startswith("personal:"):
             f = db.get(M.MediaFile, w.split("/")[-1].split(".")[0])
             own = bool(f and f.owner_id == u.id and f.kind == "image" and f.scan_status == "clean")
+        elif w and w.startswith("video:"):      # movingWallpaper (OFF): my own short film, seen by me only
+            from .realtime import feature
+            f = db.get(M.MediaFile, w.split("/")[-1].split(".")[0]); own = bool(f and f.owner_id == u.id and f.kind == "video" and f.scan_status == "clean")
+            if feature(db, u, "movingWallpaper") is not True: raise HTTPException(404, "Not available")
+            if own and (f.duration_sec or 0) > 10.5: raise HTTPException(400, "Choose a video of up to 10 seconds")
         if err := AP.wallpaper_ok(R.resolve(db, u), w, own): raise HTTPException(400, err)
         if w == "none": d["wallpaper"] = None
     upd = {k: v for k, v in d.items() if k in ("folder", "theme", "wallpaper") or v is not None}

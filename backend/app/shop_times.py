@@ -26,7 +26,12 @@ TIMES: dict[str, tuple] = {
     "printKeepH": (0, 0, 168, "hours", "Printed file is deleted after collecting, hours", "Stores"),
 }
 # the numbers of other files appear here by themselves; their own limits count
-for _k, (_d, _lo, _hi, _w) in B.NUMBERS.items(): TIMES[_k] = (_d, _lo, _hi, *(TIMES[_k][3:] if _k in TIMES else ("count", _w, "Orders")))
+def _join() -> None:
+    """Looked at again at each use: a file that is loaded after this one brings its numbers later."""
+    for k, (d, lo, hi, w) in B.NUMBERS.items():
+        if k not in _JOINED: _JOINED.add(k); TIMES[k] = (d, lo, hi, *(TIMES[k][3:] if k in TIMES else ("yes" if (lo, hi) == (0, 1) else "count", w, "Orders")))
+_JOINED: set[str] = set(); _join()
+more = _join      # the name other files call
 UNIT = {"sec": "seconds", "min": "minutes", "hours": "hours", "days": "days", "clock": "", "count": "", "yes": ""}
 
 def _kv(db: Session, key: str) -> dict:
@@ -34,6 +39,7 @@ def _kv(db: Session, key: str) -> dict:
 def _home(name: str) -> str: return "settings" if name in B.NUMBERS else SO.SEND if name in SO.SENDING else KEY
 def _good(name: str, v) -> bool: return isinstance(v, int) and not isinstance(v, bool) and TIMES[name][1] <= v <= TIMES[name][2]
 def everyone(db: Session, name: str) -> int | None:
+    _join()
     v = _kv(db, _home(name)); v = (v.get(ALL) or {}) if _home(name) == KEY else v; return v[name] if _good(name, v.get(name)) else TIMES[name][0]
 
 def _keys(db: Session, store: S.ShopStore | None, place: dict | None) -> list[str]:
@@ -45,6 +51,7 @@ def _keys(db: Session, store: S.ShopStore | None, place: dict | None) -> list[st
     return [*out, *(k for k in (city, state) if k)]
 
 def rule(db: Session, name: str, store: S.ShopStore | None = None, place: dict | None = None) -> int | None:
+    _join()
     own = _kv(db, KEY); near = {k: v for k, v in own.items() if k != ALL and isinstance(v, dict) and name in v}
     if near and (store is not None or place):
         for k in _keys(db, store, place):
@@ -67,12 +74,14 @@ def _who(db: Session, k: str) -> str:
 
 @SA.desk("times", "All times in one place", area="config", group="Switches", by_place=False)
 def read(db: Session, a: M.User, q: SA.Ask) -> dict:
+    _join()
     own = _kv(db, KEY); n = {k: sum(1 for w, v in own.items() if w != ALL and isinstance(v, dict) and k in v) for k in TIMES}; groups = list(dict.fromkeys(t[5] for t in TIMES.values()))
     return {"note": "A change works from the next order, never on one already placed.", "tabs": [["", "All"], *([g, g] for g in groups)], "head": ["What", "For everyone", "Starts at", "Own values"],
             "rows": [{"id": k, "cells": [t[4], words(k, everyone(db, k)), words(k, t[0]), n[k] or ""]} for k, t in TIMES.items() if q.q.lower() in t[4].lower() and q.tab in ("", t[5])], "next": None}
 
 @SA.one("times")
 def one(db: Session, a: M.User, rid: str) -> dict | None:
+    _join()
     if rid not in TIMES: return None
     t = TIMES[rid]; own = _kv(db, KEY); near = [(k, v[rid]) for k, v in own.items() if k != ALL and isinstance(v, dict) and rid in v]; unit = t[3]; now = everyone(db, rid)
     f = {"key": "value", "name": "Time" if unit == "clock" else "Yes or no" if unit == "yes" else UNIT[unit].capitalize() or "How many", "note": f"{words(rid, t[1])} to {words(rid, t[2])}" if unit != "yes" else "", "must": True,
@@ -91,9 +100,15 @@ def _target(db: Session, v: dict) -> str:
     if who == "kind" and re.fullmatch(r"[a-z0-9.-]{2,40}", which) and (db.get(S.ShopKind, which) or db.scalar(select(S.ShopStore.id).where(S.ShopStore.kind == which).limit(1))): return f"kind:{which}"
     raise HTTPException(422, "We can't find that one")
 
+def act_set(db: Session, rid: str, x) -> None:
+    """The value for everyone, kept where it was first kept."""
+    if not _good(rid, x): raise HTTPException(422, f"{TIMES[rid][4]}: {words(rid, TIMES[rid][1])} to {words(rid, TIMES[rid][2])}")
+    r = kv_lock(db, NS, h := _home(rid)); own = r.value or {}
+    r.value = {**own, ALL: {**(own.get(ALL) or {}), rid: x}} if h == KEY else {**own, rid: x}; db.flush()      # several in one go: the next one reads the row again
+
 @SA.act("times")
 def act(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
-    k = _target(db, v); t = TIMES[rid]
+    _join(); k = _target(db, v); t = TIMES[rid]
     if action == "same":
         r = kv_lock(db, NS, KEY); own = {**(r.value or {})}
         if rid not in (own.get(k) or {}) or k == ALL: raise HTTPException(404, "It has no own value")
@@ -103,6 +118,6 @@ def act(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> 
     if t[3] == "clock" and isinstance(x, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x): x = int(x[:2]) * 60 + int(x[3:])
     if t[3] == "yes" and x in ("0", "1"): x = int(x)
     if not _good(rid, x): raise HTTPException(422, f"{t[4]}: {words(rid, t[1])} to {words(rid, t[2])}")
-    if k == ALL and (h := _home(rid)) != KEY: r = kv_lock(db, NS, h); r.value = {**(r.value or {}), rid: x}
+    if k == ALL: act_set(db, rid, x)
     else: r = kv_lock(db, NS, KEY); r.value = {**(r.value or {}), k: {**((r.value or {}).get(k) or {}), rid: x}}
     return {"said": "Saved. It works from the next order"}

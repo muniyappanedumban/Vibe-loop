@@ -216,6 +216,7 @@ class DocIn(BaseModel):
     fields: dict[str, str] = Field(default_factory=dict)
     files: list[str] = Field(default_factory=list, max_length=4)      # more than two: the four sides of a vehicle only
     validUntil: int | None = Field(default=None, ge=0)
+    replaces: str | None = Field(default=None, max_length=40)      # my older paper of this kind: it goes only when the new one is taken
 
 FIELDS = {"pan": {"name"}, "gstin": {"legalName"}, "udyam": {"legalName"}, "bank": {"name", "ifsc"}, "passport": {"name", "dob"}, "driving_licence": {"name", "dob"},
           "voter_id": {"name"}, "aadhaar": {"name", "yob"}, "business_reg": {"legalName"}, "professional_licence": {"name", "council"},
@@ -249,7 +250,7 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
     db.get(M.User, u.id, with_for_update=True, populate_existing=True)   # one live document per kind (SQLite has no partial unique)
     last = db.scalar(select(TrustDoc).where(TrustDoc.user_id == u.id, TrustDoc.kind == b.kind, TrustDoc.status.not_in(("withdrawn", "refused", "old"))).with_for_update())
     renew = last is not None and last.status == "accepted" and (own or b.kind in RENEWED)
-    if last is not None and not renew and last.status not in ("reupload", "expired"):
+    if last is not None and not renew and last.id != b.replaces and last.status not in ("reupload", "expired"):
         raise HTTPException(409, "You already have this document; withdraw it first to add a new one")
     gone = db.scalar(select(TrustDoc).where(TrustDoc.user_id == u.id, TrustDoc.kind == b.kind, TrustDoc.status == "refused").order_by(TrustDoc.at.desc()).limit(1)) if last is None else None
     tries = last.tries if last is not None and last.status == "reupload" else gone.tries if gone else 0
@@ -280,9 +281,9 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
                  last4=last4, fields_enc=C.encrypt(json.dumps({k: v.strip()[:120] for k, v in b.fields.items()})) if b.fields else None,
                  files_enc=files, files_purge_at=_purge_at(db, now) if files else None, valid_until=b.validUntil, tries=tries, at=now)
     if last is not None:
-        if renew and not (last.valid_until and last.valid_until <= now): last.status = "old"      # it counts until the new one is right
-        else: last.status, last.files_purge_at, last.number_enc, last.fields_enc = "withdrawn", now, None, None
-        last.version += 1; db.flush()
+        if renew and not (last.valid_until and last.valid_until <= now): last.status, last.version = "old", last.version + 1      # it counts until the new one is right
+        else: _withdraw(db, u, last, False)
+        db.flush()
     db.add(d); db.flush(); _again_fee(db, u, d, b.payFee); audit(db, u.handle, "trust.doc.add", f"{d.id} {d.kind}")
     from . import trust_auto; trust_auto.decide(db, u, d, number, b.fields)   # owner 12 Dec: genuine proof opens by itself (trustAutoDecide, OFF)
     if d.status != "added": audit(db, "system", f"trust.doc.auto.{d.status}", f"{d.id} {d.reason or ''}"[:200])
@@ -315,13 +316,17 @@ def withdraw_doc(did: str, u: M.User = Depends(current_user), db: Session = Depe
     _on(db, u, "trustVault")
     d = db.scalar(select(TrustDoc).where(TrustDoc.id == did, TrustDoc.user_id == u.id).with_for_update())
     if not d or d.status == "withdrawn": raise HTTPException(404, "Not found")
-    now = M.now_ms(); d.status, d.version, d.files_purge_at = "withdrawn", d.version + 1, now   # pictures go at the next sweep
+    _withdraw(db, u, d); db.commit(); return {"ok": True}
+
+def _withdraw(db: Session, u: M.User, d: TrustDoc, back: bool = True) -> None:
+    did = d.id; now = M.now_ms(); d.status, d.version, d.files_purge_at = "withdrawn", d.version + 1, now   # pictures go at the next sweep
     d.number_enc = d.fields_enc = None
-    db.flush(); db.execute(TrustDoc.__table__.update().where(TrustDoc.user_id == u.id, TrustDoc.kind == d.kind, TrustDoc.status == "old").values(status="accepted"))      # the one before counts alone again
+    db.flush()
+    if back: db.execute(TrustDoc.__table__.update().where(TrustDoc.user_id == u.id, TrustDoc.kind == d.kind, TrustDoc.status == "old").values(status="accepted"))      # the one before counts alone again
     for c in db.scalars(select(TrustConsent).where(TrustConsent.doc_id == did, TrustConsent.withdrawn_at.is_(None))): c.withdrawn_at = now
     for k in db.scalars(select(TrustCheck).where(TrustCheck.user_id == u.id, TrustCheck.status == "in_review").with_for_update()):
         if did in (k.docs or []): _close(db, k, "withdrawn", "You withdrew a document it used")
-    audit(db, u.handle, "trust.doc.withdraw", did); db.commit(); return {"ok": True}
+    audit(db, u.handle, "trust.doc.withdraw", did); db.flush()
 
 
 # ---------------------------------------------------------------- needs, checks, consent

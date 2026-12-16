@@ -163,7 +163,8 @@ def checkout(b: CheckIn, u: M.User = Depends(WRITE), db: Session = Depends(get_d
     import secrets
     from . import shop_stock as K
     from .routes_trust import assert_not_restricted
-    B.need(db, u); assert_not_restricted(u); C.cart_of(db, u, True); js, q, parts, _ = C.view(db, u)
+    from .shop_cases import must_buy
+    B.need(db, u); assert_not_restricted(u); must_buy(db, u); C.cart_of(db, u, True); js, q, parts, _ = C.view(db, u)
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise OR._reply("sold_out", "Something in your cart changed. Please look again", js)
     if not any(w["id"] == b.payWay and w["open"] for w in OR.pay_ways(db, u, [p["store"] for p in parts.values()])): raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})

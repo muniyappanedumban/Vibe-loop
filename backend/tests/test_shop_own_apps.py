@@ -3,10 +3,9 @@ import pytest
 from sqlalchemy import delete
 from app import models as M, shop_own_apps as O
 from app.brands import Brand
-from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.test_v6 import u  # noqa: F401
-R = "checked for the test"; APPS, BR = "/admin/shop/desks/own-apps", "/admin/shop/desks/other-brands"
+R = "checked for the test"; A = next(iter(O.START)); X = O.START[A]; APPS, BR = "/admin/shop/desks/own-apps", "/admin/shop/desks/other-brands"
 
 @pytest.fixture(autouse=True)
 def clean(client):
@@ -16,17 +15,17 @@ def clean(client):
 
 def post(client, h, url, action, **v): return client.post(url, headers=h, json={"action": action, "reason": R, "values": v})
 
-def test_lines_by_place(client, admin, riya, monkeypatch):
-    assert client.get("/shop/own-apps", headers=riya).json() == {"apps": []} and [r["cells"][1:7] for r in client.get(APPS, headers=admin).json()["rows"]][:2] == [[False] * 6] * 2
-    for k in ("shop", "shopOwnApps"): monkeypatch.setitem(BASE["features"], k, True)
-    assert client.get("/shop/own-apps", headers=riya).json() == {"apps": []}; url = f"{APPS}/dendo"
-    assert post(client, admin, url, "lines", shown=True, opens=True).status_code == 200; x = client.get("/shop/own-apps?platform=android", headers=riya).json()["apps"]; assert [(a["id"], a["link"]["package"], a["lines"]) for a in x] == [("dendo", "com.dendo.update.user", ["shown", "opens"])]
-    assert client.get("/shop/own-apps?platform=ios&role=driver", headers=riya).json()["apps"][0]["link"]["url"].endswith("id6754546419") and client.get("/shop/own-apps?platform=web", headers=riya).json()["apps"][0]["link"] is None
+def test_lines_by_place(client, admin):
+    assert [r["cells"][1:7] for r in client.get(APPS, headers=admin).json()["rows"]][:2] == [[False] * 6] * 2; url = f"{APPS}/{A}"
+    with SessionLocal() as db: assert not O.may(db, A, "shown", "KA")
+    assert post(client, admin, url, "lines", shown=True, opens=True).status_code == 200
+    with SessionLocal() as db:
+        assert O.may(db, A, "shown", "KA") and O.link(db, A, "buyer", "android")["package"] == X["buyer"]["package"] and O.link(db, A, "driver", "ios")["url"] == X["driver"]["ios"] and O.link(db, A, "buyer", "web") is None
     assert post(client, admin, url, "lines", inside=True).status_code == 409 and post(client, admin, url, "lines", place="ZZ", shown=False).status_code == 422 and post(client, admin, url, "lines", place="TN", shown=False).status_code == 200
     with SessionLocal() as db:
-        assert O.may(db, "dendo", "opens", "KA") and not O.may(db, "dendo", "opens", "TN") and not O.may(db, "dendo", "inside", "KA"); O.joined("dendo", lambda db: True)
+        assert O.may(db, A, "opens", "KA") and not O.may(db, A, "opens", "TN") and not O.may(db, A, "inside", "KA"); O.joined(A, lambda db: True)
     assert post(client, admin, url, "lines", inside=True).status_code == 200
-    with SessionLocal() as db: assert O.may(db, "dendo", "inside", "KA"); O.JOINED.clear(); assert not O.may(db, "dendo", "inside", "KA")      # its server went away
+    with SessionLocal() as db: assert O.may(db, A, "inside", "KA"); O.JOINED.clear(); assert not O.may(db, A, "inside", "KA")      # its server went away
     assert post(client, admin, url, "clear", place="TN").status_code == 200 and post(client, admin, url, "hours", **{"from": "06:00", "till": None}).status_code == 422 and post(client, admin, url, "hours", **{"from": "06:00", "till": "23:00"}).status_code == 200
 
 def test_other_brands(client, admin):

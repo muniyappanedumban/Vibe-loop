@@ -24,10 +24,8 @@ from .security import current_user
 
 router = APIRouter(tags=["shop-send"]); log = logging.getLogger("vibeloop.shop"); O, P = S.ShopOrder, S.ShopOrderPart
 NS = "shopsend"; WRITE = write_limit("shop")
-# name -> (starting value, smallest, biggest, what it is)
-RULES = {"sendWithinMin": (120, 15, 2880, "Courier and post: minutes to send it after the order was accepted"), "sendLastMinute": (1080, 0, 1439, "Accepted after this minute of the day, it may go the next working day (1080 is 6 pm)"),
-         "sendNextByMinute": (660, 0, 1439, "The next working day it must go by this minute of the day (660 is 11 am)"), "sendRemindMin": (30, 0, 720, "Minutes before that time RAJI reminds the store"),
-         "sendAskMin": (30, 30, 1440, "With a courier account: minutes between two questions to the company"), "sendTownFrom": (1, 0, 60, "Same town: from days"), "sendTownTo": (2, 0, 60, "Same town: to days"),
+# name -> (starting value, smallest, biggest, what it is). "Sent within", the last time of the day, the reminder and how often a company is asked: shop_times.TIMES
+RULES = {"sendTownFrom": (1, 0, 60, "Same town: from days"), "sendTownTo": (2, 0, 60, "Same town: to days"),
          "sendStateFrom": (2, 0, 60, "Same state: from days"), "sendStateTo": (4, 0, 60, "Same state: to days"), "sendIndiaFrom": (4, 0, 60, "All India: from days"), "sendIndiaTo": (7, 0, 60, "All India: to days"),
          "sendMostDays": (15, 1, 60, "The longest a store may say"), "sendTicketDays": (2, 0, 30, "Days late before a ticket opens by itself"), "sendCountersKm": (10, 1, 50, "How far post offices are shown")}
 ASK: dict[str, Callable] = {}      # company id -> f(db, number) -> {"step": "...", "place": "..."} or None. Empty until a courier account's key is there
@@ -98,7 +96,7 @@ def _keep(db: Session, pid: str, v: dict) -> None:
     db.flush()
 
 def _plan(db: Session, s: S.ShopStore, at: int) -> dict:
-    return {"by": send_by(at, *(rule(db, k, s) for k in ("sendWithinMin", "sendLastMinute", "sendNextByMinute")), _closed(db)), "remind": rule(db, "sendRemindMin", s), "ticket": rule(db, "sendTicketDays", s)}
+    return {"by": send_by(at, rule(db, "sendWithinH", s) * 60, rule(db, "sendLast", s), rule(db, "sendNext", s), _closed(db)), "remind": rule(db, "sendRemindMin", s), "ticket": rule(db, "sendTicketDays", s)}
 
 def on_move(db: Session, o: O, p: P, frm: str, to: str) -> None:
     if p.service != "courier": return
@@ -124,9 +122,9 @@ def _companies(db: Session, s: S.ShopStore, pin: str) -> list[dict]:
     far = reach(db, s, pin); return [{"id": c["id"], "name": c["name"], "form": c.get("form"), "days": days(db, s, c, far)} for c in couriers(db, s.state_code or None, s.district or None, s.id)]
 
 def ask(db: Session, pid: str) -> None:
-    """The company's own word for it, when there is an account: at most every `sendAskMin` minutes however often the page is opened. The buyer is told when it changes."""
+    """The company's own word for it, when there is an account: at most every `courierLookMin` minutes however often the page is opened. The buyer is told when it changes."""
     r = _row(db, pid); v = r.value if r else {}; f = ASK.get((v.get("company") or {}).get("id"))
-    if not f or not v.get("number") or not v.get("sentAt") or v.get("asked", 0) > M.now_ms() - rule(db, "sendAskMin") * B.MIN: return
+    if not f or not v.get("number") or not v.get("sentAt") or v.get("asked", 0) > M.now_ms() - rule(db, "courierLookMin") * B.MIN: return
     r = _row(db, pid, True); r.value = v = {**r.value, "asked": M.now_ms()}; db.commit()      # written first: two pages open at once ask once
     try: got = f(db, v["number"])
     except Exception: log.warning("shop: %s did not answer about a parcel", v["company"]["id"]); return

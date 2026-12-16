@@ -111,8 +111,8 @@ def test_plans_trial_wallet_and_opening_back(client, riya, admin, shop, on):
 def test_a_driver_needs_what_the_admin_set_and_nothing_else(client, admin, shop):
     with SessionLocal() as db:
         assert SP.may_work(db, shop["owner"]) is None; kv_put(db, "shop", "money", {"needWalletDriver": True, "smallestDriver": 5000}); assert SP.may_work(db, shop["owner"]) == "Add ₹50.00 to your wallet first"; db.rollback()
-    assert client.put("/admin/shop/desks/plans", headers=admin, json={"reason": R, "values": {"tcsBps": 20_000}}).status_code == 422
-    assert client.put("/admin/shop/desks/plans", headers=admin, json={"reason": R, "values": {"graceDays": 3, "tcsBps": None}}).status_code == 200
+    assert client.put("/admin/shop/desks/plans", headers=admin, json={"reason": R, "values": {"bannerStopBps": 20_000}}).status_code == 422
+    assert client.put("/admin/shop/desks/plans", headers=admin, json={"reason": R, "values": {"graceDays": 3, "bannerStopBps": None}}).status_code == 200
 
 def test_a_penalty_is_decided_by_a_person_and_stops_new_orders_only(shop):
     with SessionLocal() as db:
@@ -195,3 +195,11 @@ def test_a_real_order_has_its_bill_for_the_buyer_and_the_store(real, monkeypatch
         with SessionLocal() as db:
             for i in ids: db.get(S.ShopFeeRule, i).until_at = 2
             db.commit()
+
+
+def test_tax_rates_come_from_the_one_tax_page(client):
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="money", key="tax_rules", value={"tcsBps": 50, "tdsBps": 10})); db.commit()
+        assert SP.tax_rates(db) == (None, None) and not {"tcsBps", "tdsBps"} & set(SP.SET)      # switch taxRules is OFF: nothing is taken off
+        from unittest.mock import patch
+        with patch("app.tax_rules.on", lambda _db: True): assert SP.tax_rates(db) == (50, 10)

@@ -10,7 +10,7 @@ import { C, R, S, T } from '../theme/tokens';
 import { showUrl } from '../lib/showUrl';
 import { keep } from './storeApi';
 import { SERVICE, STATE, WAY } from './StoreOpen';
-import { Frame, Num, Pic, Wait, failed, photosUp, doorTo, useDoors, useLoad, useStore, wrap } from './storeKit';
+import { hasPage, goTo, Frame, Num, Pic, Wait, failed, photosUp, doorTo, useDoors, useLoad, useStore, wrap } from './storeKit';
 import { PART_WORD, STEP_OF, leftMin, newKey, steps, working } from './storeRules';
 import type { PartState, StoreOrder } from './storeTypes';
 
@@ -74,6 +74,7 @@ export function ShopStoreOrder({ navigation, route }: any) {
         <Row icon="wallet" title={inr(o.total)} sub={o.collectCash ? $t(K + 'take_cash', 'Take {sum} in cash').replace('{sum}', inr(o.collectCash)) : o.payState === 'paid' ? $t(K + 'paid', 'Paid') : WAY(o.way)[0]} /></Card>
       <Card style={{ marginTop: S.md }}><Row icon="user" title={a?.name || o.buyer?.name || $t(K + 'somebody', 'A buyer')} sub={SERVICE(o.service)[0]} onPress={o.buyer ? () => navigation.navigate('CreatorProfile', { id: o.buyer!.id }) : undefined} />
         {a ? <><Row icon="pin" title={a.text} sub={a.pin} onPress={() => Linking.openURL(addressLink(Platform.OS, a.lat != null ? `${a.lat},${a.lng}` : `${a.text} ${a.pin}`)).catch(() => {})} />{a.phone ? <Row icon="comment" title={a.phone} sub={o.callOnArrival ? $t(K + 'call_me', 'Wants a call when you arrive') : $t(K + 'phone', 'Phone')} onPress={() => Linking.openURL(`tel:${a.phone}`)} /> : null}<Text style={T.small}>{$t(K + 'addr_until', 'You see this only until the order is finished.')}</Text></> : null}</Card>
+      {o.service === 'courier' && ['accepted', 'packed', 'picked_up', 'delivered'].includes(o.state) && hasPage(navigation, 'ShopSend') ? <Card style={{ marginTop: S.md }}><Row icon="send" title={$t(K + 'send_slip', 'Courier or post')} sub={o.state === 'picked_up' || o.state === 'delivered' ? $t(K + 'send_see', 'The slip and where it is') : $t(K + 'send_add', 'Add the slip when you have sent it')} onPress={() => goTo(navigation, 'ShopSend', { id: o.id })} /></Card> : null}
       {o.problems?.map(p => <Card key={p.id} style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'problem_' + p.what, p.what.charAt(0).toUpperCase() + p.what.slice(1))}</Text><Text style={T.body}>{p.text}</Text>{p.media.length ? <View style={[wrap, { marginTop: S.sm }]}>{p.media.map((m, i) => <Pic key={i} uri={m} size={84} label={$t(K + 'their_photo', "The buyer's photo")} />)}</View> : null}
         <Text style={[T.small, { marginTop: S.sm }]}>{p.want === 'new' ? $t(K + 'want_new', 'Wants a new one') : $t(K + 'want_money', 'Wants the money back')}</Text>
         {p.state === 'open' || p.state === 'staff' ? <><Field label={$t(K + 'your_answer', 'Your answer')} value={words[p.id] ?? ''} onChangeText={x => setWords(w => ({ ...w, [p.id]: x }))} maxLength={1000} multiline /><View style={[wrap, { marginTop: S.sm }]}><Btn small title={p.want === 'new' ? $t(K + 'send_new', 'Send a new one') : $t(K + 'give_back', 'Give the money back')} disabled={busy} onPress={() => answer(p.id, true)} />{p.state === 'open' ? <Btn small kind="ghost" title={$t(K + 'no_because', 'No, because…')} disabled={busy || (words[p.id]?.trim().length ?? 0) < 5} onPress={() => answer(p.id, false)} /> : null}</View>
