@@ -1475,6 +1475,8 @@ from . import maker_video; app.include_router(maker_video.router)  # Story slide
 from . import biz_stamps; app.include_router(biz_stamps.router)  # Stamp card for a shop's customers (features.bizStampCard, OFF)
 from . import family_shield, biz_winback, biz_visits  # Family Scam Shield, Win back, QR to shop visits (features.familyShield, bizWinBack, bizQrVisits, all OFF)
 for _m in (family_shield, biz_winback, biz_visits): app.include_router(_m.router)
+from . import biz_plan as _biz_plan; app.include_router(_biz_plan.router)  # a business plans one message for customers who agreed; a second person says yes (bizMessagePlan, OFF)
+from . import biz_week as _biz_week; app.include_router(_biz_week.router)  # one week of a business on one page; the writer's own check of an ad (bizWeek, adPreCheck, OFF)
 from . import travel; app.include_router(travel.router)  # R154 places and travel, OFF
 from . import trips; app.include_router(trips.router)  # R154 trips, OFF
 from . import trip_route, trip_local, trip_extras, photo_maker, my_style; [app.include_router(x.router) for x in (trip_route, trip_local, trip_extras, photo_maker, my_style)]  # directions by vehicle and trip cost (owner 14 Dec), OFF

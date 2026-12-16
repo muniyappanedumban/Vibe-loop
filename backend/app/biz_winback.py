@@ -42,6 +42,7 @@ def _until(days: int) -> int:
 def people(db: Session, shop: M.User, away: int) -> list[M.User]:
     """Said yes, wrote to the shop once, and not in the last `away` days."""
     from .leaving import gone_for
+    from .biz_plan import muted
     from .v2common import blocked_between
     yes = opted(db, shop.id)
     if not yes: return []
@@ -50,7 +51,7 @@ def people(db: Session, shop: M.User, away: int) -> list[M.User]:
     out = []
     for uid, at in last.items():
         p = db.get(M.User, uid)
-        if at < cut and p and not p.suspended and not gone_for(shop, p) and not blocked_between(db, shop.id, uid): out.append(p)
+        if at < cut and p and not p.suspended and not muted(db, uid, shop.id) and not gone_for(shop, p) and not blocked_between(db, shop.id, uid): out.append(p)
     return out
 
 def _few(n: int) -> int | str: return n if n >= 5 or n == 0 else "<5"      # so a number never points at one person
