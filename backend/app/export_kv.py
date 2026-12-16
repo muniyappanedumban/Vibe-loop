@@ -148,6 +148,7 @@ LEFT = {
     "which quotations a brand got (the quotations are in the download)": "brandquote_in",
     "which keys of the platform a staff member looks after (work of the company, shown in admin)": "keyperson",
     "an order that rings on their phones now (gone within 15 minutes)": "ring",
+    "how often a helper called off a visit, for the people who check (the visits themselves are in the bookings)": "homeoff",
     "a marker that a driver was told a paper ends": "driverpaper",
     "when the shop last told them that it is busy or ready again near them (times of one day)": "shoplivetold",
     "a reminder to call back and who asked to be told when they are free (gone within a day)": "callpart",

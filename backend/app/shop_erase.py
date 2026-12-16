@@ -15,7 +15,7 @@ def erase(db: Session, uid: str) -> None:
     db.execute(update(S.ShopOrder).where(S.ShopOrder.buyer_id == uid).values(address=None, place={}, call_on_arrival=False, url=None))
     db.execute(update(S.ShopProblem).where(S.ShopProblem.buyer_id == uid).values(text="", media=[]))
     for who, why in ((S.ShopBooking.user_id == uid, None), (S.ShopBooking.store_id.in_(select(S.ShopStore.id).where(S.ShopStore.owner_id == uid)), "The store closed")):      # the place is free again
-        db.execute(update(S.ShopBooking).where(who, S.ShopBooking.state.in_(("asked", "yes")), S.ShopBooking.from_at > now_ms()).values(state="cancelled", state_at=now_ms(), why=why, code=None), execution_options={"synchronize_session": False})
+        db.execute(update(S.ShopBooking).where(who, S.ShopBooking.state.in_(("asked", "yes", "search")), S.ShopBooking.from_at > now_ms()).values(state="cancelled", state_at=now_ms(), why=why, code=None), execution_options={"synchronize_session": False})
     db.execute(update(S.ShopBooking).where(S.ShopBooking.user_id == uid).values(code=None, note="", data={}))
     db.execute(update(S.ShopPrint).where(S.ShopPrint.user_id == uid, S.ShopPrint.state.in_(("asked", "accepted", "printed"))).values(state="cancelled", state_at=now_ms()))
     db.execute(update(S.ShopPrint).where(S.ShopPrint.user_id == uid).values(files=[], code=None, note="", data={}, ticket_hash=None, ticket_until=None, gone_at=now_ms()))      # the files themselves go with the person's other files

@@ -81,6 +81,8 @@ def red_routes(root=None, routes=None) -> dict:
 
 KEPT = {
     "my own payments and their bills (transactions.py, vibeloop9): the one name is the caller's own, on their own bill; somebody else's id gets 404": ["GET /me/transactions/{tid}", "GET /me/transactions/{tid}/file"],
+    "home services, vibeloop8: a helper is a store named by its own name, and helper() refuses one whose owner is gone, suspended or has blocked the person (seller_gone); the customer is named only by shop_book.view, after gone_for, and never in a request": [
+        "GET /home/bookings/{bid}", "GET /home/bookings/{bid}/pass", "GET /home/bookings/{bid}/receipt", "GET /home/helpers", "GET /home/helpers/{sid}", "GET /home/now", "GET /home/start", "GET /home/stores/{sid}", "POST /home/any", "POST /home/any/price", "POST /home/bookings/{bid}/{step}", "POST /home/helpers/{sid}/book", "POST /home/requests/{bid}/{word}", "PUT /home/stores/{sid}"],
     "a quotation between a creator and a brand person (creator_deals.py, vibeloop3): every route first goes through _pair, which asks gone_for both ways and the blocks; only the two sides of that enquiry": [
         "POST /me/enquiries/{eid}/quote", "POST /me/quotes/{eid}/answer", "POST /me/quotes/{eid}/send", "POST /me/quotes/{eid}/withdraw"],
     "creator campaigns (brand_campaigns.py, vibeloop9): _two asks marketplace._away before anything of the other side is shown; the rest names the caller's own brand": [

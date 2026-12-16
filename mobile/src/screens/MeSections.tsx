@@ -40,6 +40,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'TravelGuide', label: 'Area guide', sub: 'Stays, food, sights and help', icon: 'search', needs: 'travelGuide' },
     { route: 'ShopCorner', label: 'My shop corner', sub: 'Your product and your picks from other shops', icon: 'gift', needs: 'shopCreators' },
     { route: 'ShopBook', label: 'Book a visit', sub: 'Choose a store and a free time', icon: 'calendar', needs: 'shopBookings' },
+    { route: 'HomeServices', label: 'Home services', sub: 'Home helpers, cooks and tour guides', icon: 'home', needs: 'shopHome' },
     { route: 'ShopPrint', label: 'Print and Xerox', sub: 'Send a file to a store, collect the pages', icon: 'book', needs: 'shopPrint' },
     { route: 'OneTap', label: 'One Tap', sub: 'Ask a shop: flights, hotels, grocery, gifts and more', icon: 'bolt', needs: 'oneTapFlights|oneTapHotels|oneTapGrocery|oneTapGifts|oneTapParcel|oneTapDeals' },
     { route: 'MyWork', label: 'My work', sub: 'Your days, leave and tasks with your brand', icon: 'calendar', needs: 'employees' },

@@ -19,6 +19,7 @@ APP_ROUTES = {
     "ShopBrands", "ShopMyBanners", "MyDayJars",      # the shop's brand check and store banners, savings jars (extras/index.ts)
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "MessagePlans", "BusinessMessages", "BusinessWeek", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
+    "HomeBooking", "HomeSetup", "HomeRequests", "HomeRequests",      # home_services.py: a visit, the helper's own page
     "TravelRequests", "TravelListings",      # mobility.py
     "ShopPrints", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
     "MyWork", "Institutions",      # employees.py, institutions.py (extras/index.ts)
