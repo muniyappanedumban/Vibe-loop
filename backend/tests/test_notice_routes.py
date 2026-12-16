@@ -8,6 +8,7 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
