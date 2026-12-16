@@ -12,7 +12,7 @@ APP_ROUTES = {
     "LunchWeek", "RjiAds", "ShopHome",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
     "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
-    "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
+    "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack", "ShopParcel", "HelpNow",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
     "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)
     "ShopBrands", "ShopMyBanners", "MyDayJars",      # the shop's brand check and store banners, savings jars (extras/index.ts)
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)

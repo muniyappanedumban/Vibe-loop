@@ -171,6 +171,22 @@
     "name": "Home screen widget",
     "line": "People can put LoopVib on their home screen: new message and alert numbers and a post button, no chat words. Needs the next app version."
   },
+  "helpNow": {
+    "name": "Help in danger",
+    "line": "Hold a button to tell trusted people, delivery people nearby and our team. It never calls 112."
+  },
+  "driverMyDay": {
+    "name": "My driver day",
+    "line": "A delivery person's goal, petrol, what is left, papers that end soon and breaks."
+  },
+  "driverAids": {
+    "name": "Small things for drivers",
+    "line": "A new job read aloud, a card with checked papers, and petrol near them."
+  },
+  "onMyWay": {
+    "name": "I'm on my way",
+    "line": "A live card in one chat with where to and about how long. It ends on arrival."
+  },
   "shopRing": {
     "name": "Orders that ring",
     "line": "A new order or delivery job rings like a call until somebody answers. Needs the next app version."

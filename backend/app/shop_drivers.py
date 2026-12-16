@@ -184,14 +184,16 @@ def online(b: OnIn, u: M.User = Depends(write_limit("shop_driver")), db: Session
 class Pt(BaseModel): lat: float = Field(ge=6, le=38, allow_inf_nan=False); lng: float = Field(ge=68, le=98, allow_inf_nan=False)      # India
 class Near(BaseModel): at: Pt | None = None
 
+def cash_at(j: ShopJob) -> str: return "picked" if j.work == "parcels" else "delivered"      # who sends a parcel pays when it is picked up
+def _counter(j: ShopJob) -> bool: return j.work == "parcels" and bool(j.to_enc) and json.loads(C.decrypt(j.to_enc)).get("counter") is True      # nobody at a courier's counter knows a code
 def job_view(j: ShopJob, full: bool, frm: tuple | None = None, vehicle: str | None = None) -> dict:
     """What its driver sees. Before taking it (full=False): the area, never the name or the door."""
     trip = metres(j.from_lat, j.from_lng, j.to_lat, j.to_lng)
     o = {"id": j.id, "work": j.work, "state": j.state, "from": j.from_name, "area": j.to_area, "trip": trip, "minutes": about(trip, vehicle), "away": metres(*frm, j.from_lat, j.from_lng) if frm else None,
-         "packets": j.packets, "cashPaise": j.cash_paise, "payPaise": j.pay_paise, "dueAt": j.due_at}
+         "packets": j.packets, "cashPaise": j.cash_paise, "payPaise": j.pay_paise, "dueAt": j.due_at, "cashAt": cash_at(j)}
     if full:
-        to = json.loads(C.decrypt(j.to_enc)) if j.to_enc and j.state in LIVE else None
-        o |= {"fromAddress": j.from_addr, "fromAt": {"lat": j.from_lat, "lng": j.from_lng} if j.from_lat is not None else None, "to": to,
+        to = json.loads(C.decrypt(j.to_enc)) if j.to_enc and j.state in LIVE else None; frm_ = to.pop("from", None) if to else None      # a parcel's sender lives there: sealed with the rest
+        o |= {"fromAddress": frm_ or j.from_addr, "fromAt": {"lat": j.from_lat, "lng": j.from_lng} if j.from_lat is not None else None, "to": to,
               "toAt": {"lat": j.to_lat, "lng": j.to_lng} if to and j.to_lat is not None else None, "home": j.home, "steps": j.steps}
     return o
 
@@ -303,17 +305,18 @@ def step(jid: str, b: StepIn, u: M.User = Depends(write_limit("shop_driver")), d
     j = _job(db, jid, u)
     if j.state == b.to: return job_view(j, True)      # the same tap again
     if b.to not in NEXT.get(j.state, ()): raise HTTPException(409, "This step isn't next")
+    if b.to == cash_at(j):
+        if j.cash_paise and b.cashPaise != j.cash_paise: raise HTTPException(400, "Take the whole amount first")
     if b.to == "delivered":
-        yes = (j.home or {}).get("neighbour") == "yes"      # the buyer said yes to a neighbour: no code
+        yes = (j.home or {}).get("neighbour") == "yes" or _counter(j)      # the buyer said yes to a neighbour, or a courier's counter: no code
         if j.tries >= 5 and not yes: raise HTTPException(409, "Too many wrong codes. Ask LoopVib staff.")
         if not yes and (not b.code or not secrets.compare_digest(b.code, C.decrypt(j.code_enc) or "")):
             j.tries += 1; db.commit(); raise HTTPException(400, "That is not the code")
-        if j.cash_paise and b.cashPaise != j.cash_paise: raise HTTPException(400, "Take the whole amount first")
-        j.cash_taken = j.cash_paise or None
+    if b.to == cash_at(j): j.cash_taken = j.cash_paise or None
     _step(db, j, b.to, "driver")
-    say = {"picked": ("On the way", f"{u.name.split(' ')[0]} has your order"), "at_door": ("At your door", "Have your delivery code ready"), "delivered": ("Delivered", j.from_name), "came_back": ("Back at the store", j.from_name)}[b.to]
+    say = {"picked": ("On the way", f"{u.name.split(' ')[0]} has your order"), "at_door": ("At the door", "They say the delivery code to the driver") if j.work == "parcels" else ("At your door", "Have your delivery code ready"), "delivered": ("Delivered", j.from_name), "came_back": ("Back with you" if j.work == "parcels" else "Back at the store", j.from_name)}[b.to]
     _tell(db, j.buyer_id, *say, j.order_ref)
-    if b.to == "came_back": _tell(db, j.sender_id, "An order came back", j.to_area, j.order_ref)
+    if b.to == "came_back" and j.sender_id != j.buyer_id: _tell(db, j.sender_id, "An order came back", j.to_area, j.order_ref)
     db.commit(); return job_view(j, True)
 
 @router.put("/shop-jobs/{jid}/place")
@@ -363,9 +366,11 @@ def day(day: str = Query("", pattern=r"^(\d{4}-\d{2}-\d{2})?$"), u: M.User = Dep
     vals = {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == "driverday", M.KV.key.in_([f"{u.id}:{_day(a + MIN - i * DAY)}" for i in range(7)])))}
     v = vals.get(f"{u.id}:{day}") or {}; run = M.now_ms() - d.on_since if d.on_since and day == _day() else 0
     pay = [j.pay_paise for j in js]
+    from .driver_day import more
+    total = sum(p or 0 for p in pay) if pay and None not in pay else None
     return {"day": day, "trips": {w: n for w in WORKS if (n := sum(j.work == w for j in js))}, "cashPaise": sum(j.cash_taken or 0 for j in js), "payPaise": sum(p or 0 for p in pay) if pay and None not in pay else None,
             "back": sum(j.state == "came_back" for j in js), "minutes": ((v.get("ms") or 0) + run) // MIN, "weekMinutes": (sum((x.get("ms") or 0) for x in vals.values()) + run) // MIN, "costs": v.get("costs") or [],
-            "jobs": [{"id": j.id, "work": j.work, "from": j.from_name, "area": j.to_area, "state": j.state, "at": j.over_at, "cashPaise": j.cash_taken or 0} for j in js]}
+            "jobs": [{"id": j.id, "work": j.work, "from": j.from_name, "area": j.to_area, "state": j.state, "at": j.over_at, "cashPaise": j.cash_taken or 0} for j in js], "more": more(db, u, d, v, total, day == _day())}
 
 class CostIn(BaseModel): what: Literal["fuel", "repair", "other"]; paise: int = Field(gt=0, le=10_000_000)
 @router.post("/me/driver/cost")

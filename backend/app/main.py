@@ -1794,6 +1794,8 @@ from . import ring as _ring, shop_alerts as _shop_alerts; app.include_router(_ri
 from . import shop_drivers as _shop_drivers; app.include_router(_shop_drivers.router)  # drivers of the shop, their jobs and the buyer's map (features.shop, shopDrivers, shopLiveMap OFF)
 from . import shop_send as _shop_send; app.include_router(_shop_send.router)  # by courier or post: the slip, send by, the days, late (features.shop, shopNormal OFF)
 from . import shop_live as _shop_live, shop_live_desk as _shop_live_desk; app.include_router(_shop_live.router)  # noqa: F401  some only register themselves; the live map before ordering (features.shopLiveMap OFF)
+from . import shop_parcels as _shop_parcels; app.include_router(_shop_parcels.router)  # parcels of people and stores (features.shop, shopParcels OFF)
+from . import driver_day as _driver_day, help_now as _help_now; app.include_router(_driver_day.router); app.include_router(_help_now.router)  # My driver day; help in danger (driverMyDay, helpNow OFF)
 from . import shop_drivers_desk as _shop_drivers_desk  # noqa: F401  Desks: drivers, drivers who need help
 from . import models_lift as _models_lift, lift as _lift; app.include_router(_lift.router)  # noqa: F401  Lift: go or send with people on the way (features.lift and its parts, all OFF)
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
