@@ -1809,5 +1809,6 @@ from . import business_cases as _biz_cases; app.include_router(_biz_cases.router
 from . import shop_ask as _shop_ask  # noqa: F401  asking for a review after an order or a visit (shopReviewAsk, OFF); runs with the shop's clock
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
 from . import lift_parcels as _lift_parcels; app.include_router(_lift_parcels.router)  # parcels: sizes, photos at each hand-over (liftParcels, OFF); fills the hooks of lift
+from . import lift_times as _lift_times  # when the driver comes, the start and the arrival, and which codes are asked (liftTimes OFF)
 from . import lift_money as _lift_money; app.include_router(_lift_money.router); _lift_money.ready()  # the fees of Lift, money back, receipts, tips as a note (lift, liftTips OFF)
 from . import lift_raji as _lift_raji, read_aloud as _read_aloud; app.include_router(_lift_raji.router); app.include_router(_read_aloud.router)  # RAJI in Lift (liftRaji), a ringing order read aloud (readAloud), all OFF

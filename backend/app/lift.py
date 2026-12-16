@@ -31,7 +31,8 @@ O, T, V, A = L.LiftOrder, L.LiftTrip, L.LiftVehicle, L.LiftAnswer; MIN, HOUR, DA
 MASTER = "lift"
 PARTS = {"liftBike": ("Bike lift", "A seat behind a bike or scooter."), "liftAuto": ("Auto lift", "An auto rickshaw."), "liftCar": ("Car lift", "A car."), "liftWay": ("Own-way drop", "A driver who goes there anyway takes people along; the cost is shared."),
          "liftParcels": ("Send a parcel", "Somebody on the way brings it."), "liftFar": ("Far trips", "Out of town and far away."), "liftPlanned": ("Plan ahead", "A lift for another day or hour."), "liftOffer": ("Offer a price", "The person offers a price, the driver says yes or no."),
-         "liftWomen": ("Women only", "A woman can ask for a woman who drives."), "liftTips": ("Tips", "Say thank you after it, straight to the driver."), "liftRaji": ("RAJI in Lift", "RAJI helps people and drivers.")}
+         "liftWomen": ("Women only", "A woman can ask for a woman who drives."), "liftTips": ("Tips", "Say thank you after it, straight to the driver."), "liftRaji": ("RAJI in Lift", "RAJI helps people and drivers."),
+         "liftTimes": ("Times of a lift", "When the driver comes, when you start and when you arrive, always as \"about\".")}
 SWITCH = {"bike": "liftBike", "auto": "liftAuto", "car": "liftCar", "way": "liftWay", "parcel": "liftParcels"}
 BASE["features"].setdefault(MASTER, False); META.setdefault(MASTER, ("core", "vibeloop4", "normal", []))
 for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop4", "normal", [MASTER]))
@@ -326,11 +327,15 @@ def _number(db: Session) -> str:
     while True:
         n = "LF-" + "-".join("".join(secrets.choice("23456789ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(4)) for _ in range(2))
         if not db.scalar(select(O.id).where(O.number == n)): return n
+def _after(t: T, a: Pt, p: dict, db: Session) -> int:
+    """Minutes from the driver's start to this pick up."""
+    i = along(t.line, a.lat, a.lng, rule(db, "liftNearM", place=p)); return round(t.km * (i or 0) / max(1, len(t.line) - 1) * 60 / SPEED["way"])
 @router.post("/lift/orders")
 def ask(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """A request. It rings drivers on duty, or the one driver of that own-way drop. It ends by itself. The same key gives the same order."""
     need(db, u)
     if o := db.scalar(select(O).where(O.person_id == u.id, O.key == b.key)): return order_json(db, o, u)
+    from . import lift_times as LT
     from .shop_cases import must_buy
     must_buy(db, u); place = where(db, b.from_.lat, b.from_.lng); p = {"state": place[0], "district": place[1]}; check(db, u, b.service, *place); now = M.now_ms()
     if b.service == "way" and not b.tripId: raise HTTPException(422, "Choose somebody who goes that way")
@@ -345,13 +350,13 @@ def ask(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     if b.tripId:
         t = db.get(T, b.tripId); at = t.leave_at if t else now; hit = next((x for x in on_the_way(db, u, b.from_, b.to, b.service, b.seats, at, b.women, place, kg) if x[0].id == b.tripId), None) if t else None
         if not hit: raise HTTPException(409, "This one isn't free any more. Search again")
-        km, mins, far = hit[2], max(1, round(hit[2] * 60 / SPEED["way"])), hit[2] >= rule(db, "liftFarKm", place=p); who = [(db.get(M.User, t.driver_id), hit[1])]; begin, later = t.leave_at, t.leave_at
-    else: begin = _times(db, u, b.laterAt, place); later = b.laterAt; km, mins, _, _, far = _way(db, u, b.from_, b.to, b.service, place); who = free_now(db, u, b.from_, b.service, begin, begin + mins * MIN, b.women, place, rule(db, "liftRingMost", place=p), kg)
+        km, mins, far = hit[2], max(1, round(hit[2] * 60 / SPEED["way"])), hit[2] >= rule(db, "liftFarKm", place=p); who = [(db.get(M.User, t.driver_id), hit[1])]; begin, later = t.leave_at, t.leave_at; after = _after(t, b.from_, p, db)
+    else: after = 0; begin = _times(db, u, b.laterAt, place); later = b.laterAt; km, mins, _, _, far = _way(db, u, b.from_, b.to, b.service, place); who = free_now(db, u, b.from_, b.service, begin, begin + mins * MIN, b.women, place, rule(db, "liftRingMost", place=p), kg)
     lim = limits(db, b.service, *place); n = b.seats if b.service == "way" else 1
     if b.offer is not None and not fare(lim, lim["least"], km, n) <= b.offer <= fare(lim, lim["most"], km, n): raise HTTPException(422, {"code": "offer", "message": "Offer a price between the smallest and the biggest", "least": fare(lim, lim["least"], km, n), "most": fare(lim, lim["most"], km, n)})
     if not who: raise HTTPException(409, {"code": "nobody", "message": "Nobody is free right now. Try a little later, or plan it ahead"})
-    o = O(number=_number(db), person_id=u.id, key=b.key, service=b.service, trip_id=b.tripId, seats=b.seats, from_name=b.from_.name, from_lat=b.from_.lat, from_lng=b.from_.lng, to_name=b.to.name, to_lat=b.to.lat, to_lng=b.to.lng, exact_enc=C.encrypt(json.dumps({"from": b.from_.text, "to": b.to.text})), km=km, far=far, later_at=later, begin_at=begin, end_at=begin + mins * MIN,
-          offer=b.offer, women=b.women, parcel=b.parcel or {}, until_at=min(begin, now + rule(db, "liftPlanAskH", place=p) * HOUR) if later else now + rule(db, "liftAskMin", place=p) * MIN, state_code=place[0], district=place[1], steps=[{"to": "asking", "at": now, "who": "P", "by": u.id}]); db.add(o)
+    o = O(number=_number(db), person_id=u.id, key=b.key, service=b.service, trip_id=b.tripId, seats=b.seats, from_name=b.from_.name, from_lat=b.from_.lat, from_lng=b.from_.lng, to_name=b.to.name, to_lat=b.to.lat, to_lng=b.to.lng, exact_enc=C.encrypt(json.dumps({"from": b.from_.text, "to": b.to.text})), km=km, far=far, later_at=later, begin_at=begin, end_at=begin + (after + mins) * MIN,
+          offer=b.offer, women=b.women, parcel=b.parcel or {}, until_at=min(begin, now + rule(db, "liftPlanAskH", place=p) * HOUR) if later else now + rule(db, "liftAskMin", place=p) * MIN, state_code=place[0], district=place[1], steps=[{"to": "asking", "at": now, "who": "P", "by": u.id, "keep": LT.keep(db, u, b.service, place, mins, after)}]); db.add(o)
     try: db.flush()
     except IntegrityError: db.rollback(); return order_json(db, db.scalar(select(O).where(O.person_id == u.id, O.key == b.key)), u)      # the same tap twice
     for x, v in who: db.add(A(order_id=o.id, driver_id=x.id, vehicle_id=v.id)); tell(db, x.id, "New parcel on your way" if b.service == "parcel" else "New lift request", f"{o.from_name} to {o.to_name}, {km} km", o.id, "LiftWork")
@@ -375,6 +380,7 @@ class PickIn(BaseModel): answerId: str | None = Field(None, min_length=3, max_le
 @router.post("/lift/orders/{oid}/pick")
 def pick(oid: str, b: PickIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """The person says yes to one driver and his price. From here the seat and the driver's time are theirs; with a fee it is sure when the fee is paid."""
+    from . import lift_times as LT
     o = _of(db, u, oid, "person"); a = db.get(A, b.answerId) if b.answerId else db.scalar(select(A).where(A.order_id == o.id, A.driver_id == o.driver_id)) if o.driver_id else None
     if not a or a.order_id != o.id: raise HTTPException(404, "Not found")
     if o.driver_id == a.driver_id and o.state in L.HOLDS: return {**order_json(db, o, u), "pay": money().start_pay(db, u, o) if o.state == "paying" and money() else None}      # the same tap again
@@ -387,7 +393,7 @@ def pick(oid: str, b: PickIn, u: M.User = Depends(WRITE), db: Session = Depends(
         if not db.execute(update(T).where(T.id == o.trip_id, T.state == "open", T.free >= n).values(free=T.free - n)).rowcount: a.state = "gone"; db.commit(); raise HTTPException(409, "The seats were taken a moment ago. Search again")
     m = money(); f = m.person_fee(db, u, o.service, a.price, o.state_code, o.district) if m else None
     if f is None: raise HTTPException(409, "This isn't set up here yet")
-    o.driver_id, o.vehicle_id, o.price, o.fee, o.fee_gst = a.driver_id, a.vehicle_id, a.price, f["amount"], f["gst"]; o.code_enc = C.encrypt(f"{secrets.randbelow(10_000):04d}"); o.end_code_enc = C.encrypt(f"{secrets.randbelow(10_000):04d}") if o.service == "parcel" else None
+    o.driver_id, o.vehicle_id, o.price, o.fee, o.fee_gst = a.driver_id, a.vehicle_id, a.price, f["amount"], f["gst"]; code = lambda yes: C.encrypt(f"{secrets.randbelow(10_000):04d}") if yes else None; from_, end = LT.codes(o); o.code_enc, o.end_code_enc = code(from_), code(end); LT.driver_side(db, o, d)  # noqa: E731
     o.until_at = M.now_ms() + rule(db, "liftPayMin", place={"state": o.state_code, "district": o.district}) * MIN if f["amount"] else None; move(db, o, "paying" if f["amount"] else "booked", "P", u.id); pay = m.start_pay(db, u, o) if f["amount"] else None; out = order_json(db, o, u); db.commit(); return {**out, "pay": pay}
 class WhyIn(BaseModel): why: str = Field("", max_length=300)
 @router.post("/lift/orders/{oid}/cancel")
@@ -399,7 +405,8 @@ def cancel(oid: str, b: WhyIn | None = None, u: M.User = Depends(WRITE), db: Ses
 @router.post("/lift/orders/{oid}/not-there")
 def not_there(oid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """The driver didn't come (the person says it, after the time), or nobody was at the pick up (the driver says it, after waiting)."""
-    o = _of(db, u, oid); now = M.now_ms(); wait = rule(db, "liftWaitMin", place={"state": o.state_code, "district": o.district}) * MIN; since = o.begin_at if o.person_id == u.id else max(o.begin_at, o.state_at)      # "I am here" three days early starts no clock
+    from .lift_times import start_of
+    o = _of(db, u, oid); now = M.now_ms(); wait = rule(db, "liftWaitMin", place={"state": o.state_code, "district": o.district}) * MIN; due = start_of(o); since = due if o.person_id == u.id else max(due, o.state_at)      # "I am here" three days early starts no clock
     if o.state in ("booked", "here") and now < since + wait: raise HTTPException(409, f"Please wait {math.ceil((since + wait - now) / MIN)} minutes more")
     move(db, o, "not_there", "P" if o.person_id == u.id else "D", u.id, "The driver didn't come" if o.person_id == u.id else "Nobody was at the pick up"); out = order_json(db, o, u); db.commit(); return out
 
@@ -456,8 +463,10 @@ def step(oid: str, b: StepIn, u: M.User = Depends(WRITE), db: Session = Depends(
 class TripIn(BaseModel):
     key: str = Field(min_length=8, max_length=80); vehicleId: str = ID; from_: Pt = Field(alias="from"); to: Pt; leaveAt: int = Field(ge=0); seats: int = Field(ge=0, le=6); perKm: int = Field(ge=0, le=1_000_000); parcels: bool = False; women: bool = False
 def trip_json(db: Session, t: T) -> dict:
+    from .lift_times import of
+    d = db.get(M.User, t.driver_id)
     return {"id": t.id, "state": t.state, "from": {"name": t.from_name, "lat": t.from_lat or None, "lng": t.from_lng or None}, "to": {"name": t.to_name, "lat": t.to_lat or None, "lng": t.to_lng or None}, "line": t.line, "km": t.km, "leaveAt": t.leave_at, "seats": t.seats, "free": t.free, "perKm": t.per_km, "parcels": t.parcels, "women": t.women, "vehicleId": t.vehicle_id,
-            "people": [{"id": i, "number": n, "state": s, "seats": c, "service": x} for i, n, s, c, x in db.execute(select(O.id, O.number, O.state, O.seats, O.service).where(O.trip_id == t.id, O.state.in_((*L.HOLDS, "done"))).order_by(O.at))]}
+            "people": [{"id": o.id, "number": o.number, "state": o.state, "seats": o.seats, "service": o.service, "times": of(db, o, d) if d else None} for o in db.scalars(select(O).where(O.trip_id == t.id, O.state.in_((*L.HOLDS, "done"))).order_by(O.at))]}
 @router.post("/lift/trips")
 def new_trip(b: TripIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     need(db, u)

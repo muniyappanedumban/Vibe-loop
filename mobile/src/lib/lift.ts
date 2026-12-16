@@ -1,5 +1,6 @@
 // Going, or sending, with people on the way (server lift.py; lift and one switch for each kind, all OFF). Pure words and sums here, so they can be tested.
 // The word "Lift" alone is an old name for "Boost this" in the app's word list: titles here say "Lifts", "Car lift" and so on.
+import type { Times } from './orderTimes';
 export type T = (k: string, en: string) => string;
 export type Place = { lat: number; lng: number; name: string; text?: string };
 export type Service = 'bike' | 'auto' | 'car' | 'way' | 'parcel';
@@ -10,6 +11,7 @@ export type Answer = Driver & { id: string; price: number };
 export type Fee = { amount: number; gst: number } | null;
 export type Pay = { payUrl?: string; orderId?: string; testMode?: boolean; amount?: number } | null;
 export type Order = { id: string; number: string; side: 'person' | 'driver'; service: Service; state: State; at: number; seats: number; from: Place; to: Place; km: number; far: boolean; laterAt: number | null; until: number | null; price: number | null; offer: number | null; tripId: string | null; women: boolean;
+  times?: Times; /** for the driver: is a code asked */ needs?: { start: boolean; end: boolean };
   why: string | null; steps: { to: string; at: number; who: string }[]; live: { lat: number; lng: number; at: number } | null; canCancel: boolean; fee?: number | null; feeGst?: number | null; driver?: Driver | null; code?: string | null; endCode?: string | null; answers?: Answer[]; asked?: number;
   /** these three come with the parts of others; without them nothing is drawn */ map?: { url: string; credit?: string } | null; chat?: string | null; /** the fee comes back if I cancel now */ feeBack?: boolean | null };
 export type Home = { services: { key: Service; name: string; line: string }[]; parts: string[]; choices: { key: string; name: string; line: string; on: boolean }[]; state: string | null; district: string | null; running: Order[] };
@@ -24,6 +26,8 @@ export const stateWord = (o: Pick<Order, 'state' | 'service'>, t: T): string => 
   asking: t('app.lift.s_asking', 'Asking drivers'), paying: t('app.lift.s_paying', 'Pay the fee to book'), booked: t('app.lift.s_booked', 'Booked'), here: t('app.lift.s_here', 'The driver is here'),
   riding: o.service === 'parcel' ? t('app.lift.s_bringing', 'On the way to the door') : t('app.lift.s_riding', 'On the way'), done: o.service === 'parcel' ? t('app.lift.s_given', 'Given') : t('app.lift.s_done', 'Arrived'),
   cancelled: t('app.lift.s_cancelled', 'Cancelled'), ended: t('app.lift.s_ended', 'Nobody took it in time'), not_there: t('app.lift.s_not_there', 'One of you didn’t come') } as Record<string, string>)[o.state] ?? t('app.lift.s_unknown', 'Not known yet');
+/** The names of the times, for the person and for the driver. */
+export const timeNames = (o: Pick<Order, 'service' | 'side'>, t: T): Record<string, string> => ({ here: o.side === 'driver' ? t('app.lift.t_me', 'You at the pick up') : t('app.lift.t_here', 'Driver at the pick up'), start: t('app.lift.t_start', 'Start'), arrive: o.service === 'parcel' ? t('app.lift.t_given', 'At the door') : t('app.lift.t_arrive', 'Arrival') });
 /** From 1 to 4 of the bar; null when it ended another way or is not booked yet. */
 export const stepOf = (s: State): number | null => ({ booked: 1, here: 2, riding: 3, done: 4 } as Record<string, number>)[s] ?? null;
 export const vehicleLine = (v: Vehicle | null | undefined): string => (v ? [v.colour, v.name].filter(Boolean).join(' ') : '');

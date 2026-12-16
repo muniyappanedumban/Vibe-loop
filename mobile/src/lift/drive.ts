@@ -30,7 +30,8 @@ export const left = (until: number, now: number) => { const s = Math.max(0, Math
 export const stepPrice = (p: number, by: number, least: number, most: number) => Math.min(most, Math.max(least, p + by));
 export const priceStep = (p: number) => (p >= 100_000 ? 5000 : p >= 20_000 ? 1000 : 500);
 export const NEXT: Partial<Record<string, 'here' | 'riding' | 'done'>> = { booked: 'here', here: 'riding', riding: 'done' };
-export const codeFor = (o: Pick<Order, 'state' | 'service'>) => (o.state === 'here' ? 'start' : o.state === 'riding' && o.service === 'parcel' ? 'end' : null);
+/** The admin's rule travels with the order; without it: a code at the start, and at the door of a parcel. */
+export const codeFor = (o: Pick<Order, 'state' | 'service' | 'needs'>) => (o.state === 'here' && (o.needs?.start ?? true) ? 'start' : o.state === 'riding' && (o.needs?.end ?? o.service === 'parcel') ? 'end' : null);
 export const photoFor = (o: Pick<Order, 'state' | 'service'>) => o.service === 'parcel' && (o.state === 'here' || o.state === 'riding');
 /** The fare, our fee once, what stays. Null while the fee isn't known yet: never shown as zero. */
 export const stays = (price: number | null, fee: number | null | undefined) => (price == null || fee == null ? null : price - fee);

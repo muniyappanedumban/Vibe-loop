@@ -11,7 +11,7 @@ test('a filter is shown only when it changes the list', () => {
 });
 test('the price stays between the smallest and the biggest', () => { assert.equal(stepPrice(8800, 500, 3000, 9000), 9000); assert.equal(stepPrice(3100, -500, 3000, 9000), 3000); assert.equal(priceStep(5000), 500); assert.equal(priceStep(30000), 1000); });
 test('codes, photos and what stays', () => {
-  assert.equal(codeFor({ state: 'here', service: 'bike' }), 'start'); assert.equal(codeFor({ state: 'riding', service: 'bike' }), null); assert.equal(codeFor({ state: 'riding', service: 'parcel' }), 'end'); assert.equal(photoFor({ state: 'booked', service: 'parcel' }), false); assert.ok(photoFor({ state: 'here', service: 'parcel' }));
+  assert.equal(codeFor({ state: 'here', service: 'bike' }), 'start'); assert.equal(codeFor({ state: 'riding', service: 'bike' }), null); assert.equal(codeFor({ state: 'riding', service: 'parcel' }), 'end'); assert.equal(codeFor({ state: 'here', service: 'bike', needs: { start: false, end: true } }), null); assert.equal(codeFor({ state: 'riding', service: 'bike', needs: { start: false, end: true } }), 'end'); assert.equal(photoFor({ state: 'booked', service: 'parcel' }), false); assert.ok(photoFor({ state: 'here', service: 'parcel' }));
   assert.equal(stays(14000, 400), 13600); assert.equal(stays(14000, null), null); assert.equal(left(65_000, 0), '1:05'); assert.equal(left(0, 5), '0:00'); assert.equal(pickAt(0, 60), 12); assert.equal(pickAt(90, 10), 60);
 });
 test('number plates and prices as typed', () => { assert.ok(plateOk('tn 30 ab-1234') && plateOk('22 BH 1234 AA')); assert.ok(!plateOk('hello')); assert.equal(rupeesToPaise('4.5'), 450); assert.equal(rupeesToPaise('x'), null); });
