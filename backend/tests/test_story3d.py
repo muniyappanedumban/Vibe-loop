@@ -80,6 +80,14 @@ def test_an_invitation_lives_and_ends(client, riya, admin, on):
     assert client.get(way2).status_code == 404 and client.get(A, headers=riya).json()["items"][0]["invite"] is None
 
 
+def test_nothing_is_shown_while_its_owner_is_leaving(client, riya, on):
+    i = _keep(client, riya, url=_file("s3dpic06"), kind="image").json(); way = "/_site" + client.post(f"{A}/items/{i['id']}/invite", headers=riya, json={"days": 5}).json()["invite"]["path"]; assert client.get(way).status_code == 200
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); old = dict(u.settings or {}); u.settings = {**old, "deletedAt": M.now_ms()}; db.commit()
+    assert client.get(way).status_code == 404
+    with SessionLocal() as db: db.get(M.User, "usr_riya").settings = old; db.commit()
+    assert client.get(way).status_code == 200
+
+
 def test_a_person_leaves_and_nothing_stays(client, riya, on):
     i = _keep(client, riya, url=_file("s3dpic05"), kind="image").json(); way = "/_site" + client.post(f"{A}/items/{i['id']}/invite", headers=riya, json={"days": 5}).json()["invite"]["path"]
     client.post(way + "/reply", data={"name": "Asha", "n": 1, "yes": "1"}); client.post(way + "/report"); client.put("/me/story3d", headers=riya, json={"show": True, "move": True, "sound": True})

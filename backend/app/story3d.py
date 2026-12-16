@@ -231,7 +231,7 @@ def _card(db: Session, token: str) -> tuple[str, dict, dict, M.User] | None:
     h = _hash(token); c = db.get(M.KV, (CARD, h))
     if c is None or c.value["until"] <= M.now_ms(): return None
     u = db.get(M.User, c.value["owner"]); item = db.get(M.KV, (NS, c.value["item"]))
-    if u is None or u.suspended or getattr(u, "deleted_at", None) or item is None or not invite_on(db, u): return None
+    if u is None or u.suspended or (u.settings or {}).get("deletedAt") or item is None or not invite_on(db, u): return None
     rep = db.get(M.KV, (REPORT, h))
     if rep is not None and not rep.value.get("fine") and len(rep.value["by"]) >= rules(db)["reports"]: return None      # enough reports: hidden until a person has looked
     f = db.get(M.MediaFile, (item.value.get("url") or "/").split("/")[-1].split(".")[0])
