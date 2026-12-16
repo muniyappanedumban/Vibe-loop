@@ -41,6 +41,7 @@ GIVEN = {
     "ad_about": (["{u}"], some("gender", "readLangs", "at")),      # what they told us for ads
     "vibestage": (["{u}"], lambda v: {"shows": v.get("shows") or []}),   # R167-16 their running orders
     "petcare": (["{u}:*"], some("moods")),
+    "petshare": (["{u}:*", "*:{u}"], some("ok", "at")),      # who helps with their pet, and whose pet they help with: only the answer and the time
     "petplan": (["{u}:*"], some("care", "weights")),      # Pet Corner: the care list and weight log they wrote for their pets      # Pet Corner: the feelings they kept for their pets (never health ticks)
     "vibestage_on": (["{u}:*"], some("title", "scenes", "since", "ended")),
     "live_ticket": (["~holders"], lambda v: {"price": v.get("price"), "holder": True}),      # L1659 the lives a person holds a ticket for (key = live id)

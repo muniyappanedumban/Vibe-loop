@@ -2863,6 +2863,10 @@
     "name": "Pet weight log",
     "line": "The pet's owner writes down the pet's weight over time and sees the list. Only the owner sees it."
   },
+  "petFamily": {
+    "name": "Share a pet's care",
+    "line": "A pet's owner asks up to five friends or family to help. Each says yes or no, sees the care list, gets its reminders and marks items done."
+  },
   "petHelp": {
     "name": "Pet help now",
     "line": "The owner makes a lost-pet notice to share themselves, and opens the map to find a vet."
