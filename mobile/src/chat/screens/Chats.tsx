@@ -493,9 +493,9 @@ function ChatRoomScreen({ navigation, route }: any) {
   const sendText = async (text: string, meta: { replyTo?: string; sendAt?: number; viewOnce?: boolean } = {}) => {
     if (!sealed) { const u = urgentNext; const q = silentOn && silentNext && !u; setUrgentNext(false); setSilentNext(false); return chat.send(id, { text, ...meta, ...(expSec ? { expireAfterSec: expSec } : {}), ...(u ? { urgent: true } : {}), ...(q ? { silent: true } : {}) }); }
     if (v3) { if (!v3Ready) throw new Error('Secure chat is still starting on this device — try again in a moment');
-      try { await chat.sendSealed(id, text, meta); setNewDevs([]); } catch (e) { if (e instanceof NewDeviceError) { setNewDevs(e.devices); throw new Error(e.message); } throw e; }
+      try { await chat.sendOrKeep(id, text, meta, () => chat.sendSealed(id, text, meta)); setNewDevs([]); } catch (e) { if (e instanceof NewDeviceError) { setNewDevs(e.devices); throw new Error(e.message); } throw e; }
       return; }
-    const r = await chat.sendEncrypted(id, c.members[0].id, text, meta);
+    const r = await chat.sendOrKeep(id, text, meta, () => chat.sendEncrypted(id, c.members[0].id, text, meta));
     if (r.keyChanged) show(keyChangedWarning(c.members[0].name), true);
     if (r.keyChanged) setKeyTurn(x => x + 1);   // motion: the key icon turns
   };
