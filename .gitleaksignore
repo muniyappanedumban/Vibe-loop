@@ -29,3 +29,5 @@ afc639c1b5697c1599f2d126fa888cd62b283a63:mobile/test/scanKind.test.ts:generic-ap
 afc639c1b5697c1599f2d126fa888cd62b283a63:mobile/test/scanKind.test.ts:generic-api-key:8
 afc639c1b5697c1599f2d126fa888cd62b283a63:mobile/test/scanKind.test.ts:generic-api-key:9
 e5cf9d14617ffa1d05d9dea704760b3c24a75961:backend/tests/test_pay_three_gateways.py:generic-api-key:12
+# Reviewed 16 Dec 2026 (vibeloop1): the made-up "same request again" key of the parcel test (a fake word of letters and 1 to 6), no credential. This one finding only.
+cb19f8d4e14563a7304be20fb936e491c917ac1e:backend/tests/test_shop_parcels.py:generic-api-key:12
