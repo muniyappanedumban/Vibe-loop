@@ -12,6 +12,6 @@ test('captions keep the last lines and prefer the translation', () => {
 });
 test('the call screen carries the RAJI layer, and the layer is behind the three switches', async () => {
   const fs = await import('node:fs'); assert.match(fs.readFileSync('src/chat/screens/Parity.tsx', 'utf8'), /<RajiCallLayer callId=/);
-  assert.match(fs.readFileSync('src/chat/screens/Parity.tsx', 'utf8'), /<RajiCallLayer [^\n]*top=\{seen \? 124 : 350\}/, 'on a voice call it sits under the name, not on the caller\'s picture');
+  assert.match(fs.readFileSync('src/chat/screens/Parity.tsx', 'utf8'), /<RajiCallLayer [^\n]*top=\{\(nameEnd \|\| /, 'it sits under the name and the notes, not on the picture or on "You are sharing your screen"');
   assert.match(fs.readFileSync('src/components/RajiCallLayer.tsx', 'utf8'), /const shown = a && b && c && live && !!callId;/);
 });
