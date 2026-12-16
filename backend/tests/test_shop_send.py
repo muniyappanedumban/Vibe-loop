@@ -75,3 +75,8 @@ def test_the_company_is_asked_rarely(sent, monkeypatch):
     x = sent; do(x, x.p, "packed", media=[photo(x.c, x.seller)]); post(x, "sent", company="post", number=SLIP); n = []
     monkeypatch.setitem(SE.ASK, "post", lambda db, k: n.append(k) or {"step": "At the sorting office", "place": "Salem"})
     assert get(x)["step"]["place"] == "Salem" and get(x)["step"] and n == [SLIP]; edit(x, asked=0); get(x); assert len(n) == 2
+
+def test_a_second_slip_never_moves_the_promised_day(sent):
+    x = sent; do(x, x.p, "packed", media=[photo(x.c, x.seller)]); post(x, "sent", company="post", number=SLIP); a = get(x)
+    r = x.c.put(f"/shop/stores/{x.sid}/send-days", headers=x.seller, json={"company": "post", "town": [10, 15]}); assert r.status_code == 200, r.text
+    post(x, "sent", company="post", number=SLIP); b = get(x); assert (b["until"], b["sentAt"]) == (a["until"], a["sentAt"])

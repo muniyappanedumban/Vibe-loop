@@ -46,3 +46,11 @@ def test_review_fee_words_are_the_admins(client, admin):
     from app.user_app import setting
     from app.db import SessionLocal
     with SessionLocal() as db: assert "refunded" in setting(db, "fees.companyReviewRefundText", None)
+
+
+def test_the_shop_sees_the_address_only_while_it_needs_it():
+    from app.shop_shipping import view
+    v = {"shop": "s", "buyer": "b", "status": "accepted", "delivery": {"state": "address", "phone": "9876543210", "address": "7 Lake Road", "name": "Anu"}}
+    assert view(v, "s")["phone"] and view(v, "x") == {}
+    for over in ({"status": "done"}, {"status": "cancelled"}, {"delivery": {**v["delivery"], "state": "received", "tracking": "EA1234"}}):
+        o = {**v, **over}; got = view(o, "s"); assert got["state"] and not {"phone", "address", "name"} & set(got) and view(o, "b")["phone"]

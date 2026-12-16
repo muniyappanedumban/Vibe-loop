@@ -153,8 +153,8 @@ def sent(pid: str, b: SentIn, u: M.User = Depends(WRITE), db: Session = Depends(
     if n and not number_ok(c, n): raise HTTPException(422, f"That doesn't look like a number of {c['name']}. Look at the slip again")
     if n and POST.fullmatch(n) and not post_ok(n) and not b.sure: raise HTTPException(409, {"code": "check", "message": "One letter or digit may be wrong. Look at the slip again, then say it is right"})
     if b.photo: OR.proof(db, p.id, "slip", [b.photo], u); v["slip"] = b.photo
-    at = v.get("sentAt") or M.now_ms(); d = days(db, s, c, reach(db, s, (o.place or {}).get("pin", "")))
-    v |= {"company": {"id": c["id"], "name": c["name"]}, "number": n or (v.get("number") if again else None), "sentAt": at, "days": d, "from": _day_end(at, d[0]), "until": _day_end(at, d[1])}; v["page"] = page_of(c, v["number"]) if v["number"] else None
+    at = v.get("sentAt") or M.now_ms(); kept = again and v.get("days") and v.get("until"); d = v["days"] if kept else days(db, s, c, reach(db, s, (o.place or {}).get("pin", "")))      # a second slip corrects the number: the promised day never moves
+    v |= {"company": {"id": c["id"], "name": c["name"]}, "number": n or (v.get("number") if again else None), "sentAt": at, "days": d, **({} if kept else {"from": _day_end(at, d[0]), "until": _day_end(at, d[1])})}; v["page"] = page_of(c, v["number"]) if v["number"] else None
     if not again: v.pop("choice", None)
     _keep(db, pid, v)
     if not again: OR.move(db, pid, "picked_up", u.id, "S"); B.tell(db, o.buyer_id, "Sent", f"{o.number}: {s.name} sent it with {c['name']}. It arrives in about {_about(d)}", "ShopOrder", o.id)
