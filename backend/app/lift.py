@@ -339,7 +339,7 @@ def ask(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     try: db.flush()
     except IntegrityError: db.rollback(); return order_json(db, db.scalar(select(O).where(O.person_id == u.id, O.key == b.key)), u)      # the same tap twice
     for x, v in who: db.add(A(order_id=o.id, driver_id=x.id, vehicle_id=v.id)); tell(db, x.id, "New parcel on your way" if b.service == "parcel" else "New lift request", f"{o.from_name} to {o.to_name}, {km} km", o.id, "LiftWork")
-    db.flush(); ring.start(db, o.id, [x.id for x, _ in who], "job", "LiftWork", {"id": o.id}, rule(db, "liftAnswerSec", place=p))
+    db.flush(); ring.start(db, o.id, [x.id for x, _ in who], "lift", "LiftWork", {"id": o.id}, rule(db, "liftAnswerSec", place=p))
     for f in ON_STEP: f(db, o, "")
     out = order_json(db, o, u); db.commit(); return out
 @router.get("/lift/orders")
@@ -389,6 +389,7 @@ def not_there(oid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db
 
 
 # ---------------------------------------------------------------- for the driver
+def _rough(a: float | None, b: float | None) -> dict | None: return None if a is None or b is None else {"lat": round(a, 2), "lng": round(b, 2)}      # about a kilometre, never the door
 @router.get("/lift/work")
 def work(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Requests that wait for this driver's answer, the soonest end first, and what is running. The door and the person's account are not in it."""
@@ -397,7 +398,7 @@ def work(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
         lim = limits(db, o.service, o.state_code, o.district)
         if not lim: continue
         n = o.seats if o.service == "way" else 1; t = db.get(T, o.trip_id) if o.trip_id else None; per = (t.per_km if t else v.per_km) or lim["least"]
-        out.append({"id": o.id, "answer": a.state, "service": o.service, "from": o.from_name, "to": o.to_name, "km": o.km, "far": o.far, "seats": o.seats, "laterAt": o.later_at, "until": o.until_at, "offer": o.offer, "price": a.price, "suggest": fare(lim, min(max(per, lim["least"]), lim["most"]), o.km, n), "least": fare(lim, lim["least"], o.km, n), "most": fare(lim, lim["most"], o.km, n),
+        out.append({"id": o.id, "answer": a.state, "service": o.service, "from": o.from_name, "to": o.to_name, "fromAt": _rough(o.from_lat, o.from_lng), "toAt": _rough(o.to_lat, o.to_lng), "km": o.km, "far": o.far, "seats": o.seats, "laterAt": o.later_at, "until": o.until_at, "offer": o.offer, "price": a.price, "suggest": fare(lim, min(max(per, lim["least"]), lim["most"]), o.km, n), "least": fare(lim, lim["least"], o.km, n), "most": fare(lim, lim["most"], o.km, n),
                     "parcel": {k: v2 for k, v2 in (o.parcel or {}).items() if k in ("size", "kg", "what")} or None, "women": o.women, "person": {"name": _first(db.get(M.User, o.person_id) if o.person_id else None)}, "tripId": o.trip_id})
     return {"asked": out, "running": [order_json(db, o, u) for o in db.scalars(select(O).where(O.driver_id == u.id, O.state.in_(L.HOLDS[1:])).order_by(O.begin_at).limit(50))]}
 class AnswerIn(BaseModel): yes: bool; price: int | None = Field(None, ge=0, le=10_000_000)

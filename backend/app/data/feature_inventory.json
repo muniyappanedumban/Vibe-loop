@@ -214,6 +214,13 @@
     "place": "Hush chat",
     "status": "development"
   },
+  "liftRing": {
+    "name": "Lift requests that ring",
+    "purpose": "A new lift or parcel request rings on the phones of drivers on duty until somebody answers or the time ends. It works without the shop. No name or place on a locked phone",
+    "category": "future",
+    "place": "Lifts",
+    "status": "development"
+  },
   "shopRing": {
     "name": "Orders that ring",
     "purpose": "A new order rings on the store's phones, a new job on the driver's, until somebody answers or the time ends. Full screen on Android when the person allows it. No name or address on a locked phone",

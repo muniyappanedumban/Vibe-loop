@@ -187,6 +187,10 @@
     "name": "I'm on my way",
     "line": "A live card in one chat with where to and about how long. It ends on arrival."
   },
+  "liftRing": {
+    "name": "Ring for a lift request",
+    "line": "A driver's phone rings for a new lift or parcel request, also when the shop is off."
+  },
   "shopRing": {
     "name": "Orders that ring",
     "line": "A new order or delivery job rings like a call until somebody answers. Needs the next app version."
