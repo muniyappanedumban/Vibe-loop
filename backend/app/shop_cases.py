@@ -25,7 +25,7 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["shop"])
-DAY = 86_400_000; YEAR = 365 * DAY; APPEAL = 30 * DAY; C = S.ShopCase
+DAY = 86_400_000; APPEAL = 30 * DAY; C = S.ShopCase
 KINDS = {"warning": "A warning", "hide": "Taken out of the shop", "money": "Money taken off", "block": "Account stopped"}
 ASKS = {"money": "Money may be taken off", "block": "Account may be stopped"}      # until a person has decided
 # what can go wrong, and for whom. The amounts are the admin's; none is filled in here.
@@ -38,8 +38,8 @@ MACHINE = "raji"
 
 
 def rules(db: Session) -> dict:
-    r = db.get(M.KV, ("shop", "mistakes")); v = r.value if r and isinstance(r.value, dict) else {}; d = v.get("answerDays")
-    return {"answerDays": d if type(d) is int and 7 <= d <= 30 else 7, "most": {k: n for k in MISTAKES if type(n := (v.get("most") or {}).get(k)) is int and n > 0}}
+    r = db.get(M.KV, ("shop", "mistakes")); v = r.value if r and isinstance(r.value, dict) else {}; d, n = v.get("answerDays"), v.get("countDays")
+    return {"answerDays": d if type(d) is int and 7 <= d <= 30 else 7, "countDays": n if type(n) is int and 30 <= n <= 3650 else 365, "most": {k: n for k in MISTAKES if type(n := (v.get("most") or {}).get(k)) is int and n > 0}}
 
 def kind_of(c: C) -> str: return (c.steps or [{}])[0].get("kind", "warning")
 def mistake_of(c: C) -> str: return (c.steps or [{}])[0].get("mistake", "other")
@@ -75,10 +75,20 @@ def _counts(db: Session, c: C, now: int) -> bool:
     if c.about == "buyer" and _was_right(db, (c.steps or [{}])[0].get("order")): return False
     return c.state == "decided" or (c.state == "open" and (any(x["what"] == "ok" for x in c.steps or []) or (c.answer_by or 0) < now))
 
-def warnings(db: Session, person: str, about: str) -> list[C]:
-    """This person's warnings of the last year that count, on this side of the shop."""
-    now = M.now_ms(); side = (about,) if side_of(about) != "store" else ("store", "product", "link")
-    return [c for c in db.scalars(select(C).where(C.person_id == person, C.about.in_(side), C.at > now - YEAR, C.state.in_(("open", "decided"))).order_by(C.at)) if kind_of(c) == "warning" and not is_note(c) and _counts(db, c, now)]
+def _store(db: Session, about: str, rid: str) -> str:
+    """Whose warnings count together: one store with its products and links (not the owner's other stores), one delivery person, one buyer."""
+    return ((i := db.get(S.ShopItem, rid)) and i.store_id) or rid if about in ("product", "link") else rid
+
+def warnings(db: Session, person: str, about: str, rid: str) -> list[C]:
+    """The warnings that count (admin: countDays) about this store, this delivery person or this buyer."""
+    now = M.now_ms(); side = (about,) if side_of(about) != "store" else ("store", "product", "link"); root = _store(db, about, rid)
+    return [c for c in db.scalars(select(C).where(C.person_id == person, C.about.in_(side), C.at > now - rules(db)["countDays"] * DAY, C.state.in_(("open", "decided"))).order_by(C.at))
+            if kind_of(c) == "warning" and not is_note(c) and _store(db, c.about, c.about_id) == root and _counts(db, c, now)]
+
+def behind(db: Session, c: C) -> list[C]:
+    """The warnings behind this request that still hold, and newer ones. One that was taken back is out; one that only got old while this waited stays."""
+    now = M.now_ms(); old = [w for x in (c.steps or [{}])[0].get("of") or [] if (w := db.get(C, x)) and w.state in ("open", "decided") and _counts(db, w, now)]
+    return list({w.id: w for w in [*old, *warnings(db, c.person_id, c.about, c.about_id)]}.values())
 
 HOLDS = C.state.in_(("decided", "answered"))
 def holds(c: C) -> bool:
@@ -109,15 +119,34 @@ def proof_of(db: Session, ref: str, person: str) -> list[str]:
     if not p or not (p.seller_id == person or (b.buyer_id == person if b else db.scalar(select(S.ShopOrder.buyer_id).where(S.ShopOrder.id == p.order_id)) == person) or db.scalar(select(ShopJob.id).where(ShopJob.order_ref == part, ShopJob.driver_id == person))): raise HTTPException(400, "That order isn't this person's")
     return [*(b.media or [] if b else []), *db.scalars(select(S.ShopProof.media_url).where(S.ShopProof.part_id == part, S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at))][:6]
 
+def own_view(db: Session, ref: str, person: str, about: str, urls: list[str]) -> list[str]:
+    """Which of these photos the person it is about gets: what their own side took, or what the order showed them anyway. A photo at the buyer's door that the driver took isn't for the store,
+    and a buyer's complaint photo isn't for the driver. Staff see all; the person is told how many more there are."""
+    from .models_shop_drivers import ShopJob
+    if about == "buyer": return urls
+    b = db.get(S.ShopProblem, ref); part = b.part_id if b else ref; theirs = set(b.media or []) if b else set()
+    drove = set(db.scalars(select(ShopJob.driver_id).where(ShopJob.order_ref == part))); shots = {x.media_url: x for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id == part))}
+    def ok(u: str) -> bool:
+        if u in theirs: return about != "driver"
+        x = shots.get(u); return x is not None and (x.by_id == person or x.step != "delivered" or (about != "driver" and x.by_id is not None and x.by_id not in drove))
+    return [u for u in urls if ok(u)]
+
+def shown(c: C) -> list[str]: return [x for x in c.proof or [] if x in ((c.steps or [{}])[0].get("shown") or [])]
+
 def _keep(db: Session, c: C) -> None:
-    """The person and the staff can open the proof as long as the case is there, also when the order's own people can't any more."""
+    """The person (their part of it) and the staff can open the proof as long as the case is there, also when the order's own people can't any more."""
     from . import media_scope as MS
     for x in c.proof or []:
-        if (f := db.get(M.MediaFile, MS._mid(x) or "")): db.merge(M.MediaUse(media_id=f.id, place="shop_case", ref_id=c.id, audience=MS.AUDIENCE, owner_id=f.owner_id))
+        if (f := db.get(M.MediaFile, MS._mid(x) or "")): db.merge(M.MediaUse(media_id=f.id, place="shop_case", ref_id=c.id if x in shown(c) else f"staff:{c.id}", audience=MS.AUDIENCE, owner_id=f.owner_id))
 
-def may_see(db: Session, me: M.User, cid: str) -> bool:
+def may_see(db: Session, me: M.User, ref: str) -> bool:
+    """ref: the case, or "staff:" and the case for a photo the person doesn't get. Staff only for their own places, as at the desk."""
     from .perms import user_perms
-    c = db.get(C, cid); return c is not None and not (me.id == c.person_id and is_note(c)) and (me.id == c.person_id or "shop_help.read" in user_perms(db, me))
+    cid = ref.removeprefix("staff:"); c = db.get(C, cid)
+    if c is None: return False
+    if me.id == c.person_id: return ref == cid and not is_note(c)
+    if "shop_help.read" not in user_perms(db, me): return False
+    w = who_of(db, c.about, c.about_id); p = w[2] if w else {"state": None, "district": None}; return SA.where_of(db, me).covers(p["state"], p["district"])
 
 def _link(db: Session, viewer: str, url: str) -> str:
     from .media_scope import _mid, viewer_links
@@ -141,7 +170,7 @@ def open_case(db: Session, a: M.User, about: str, rid: str, kind: str, mistake: 
     if (kind == "hide") != (about in ("product", "link")) and kind != "warning": raise HTTPException(400, "This can't be done here")
     db.get(M.User, person, with_for_update={"key_share": True}, populate_existing=True)      # one case at a time for one person
     if same := next((c for c in db.scalars(select(C).where(C.about == about, C.about_id == rid, C.state.in_(("open", "answered")))) if not is_note(c) and kind_of(c) == kind and (kind != "warning" or mistake_of(c) == mistake and c.at > M.now_ms() - DAY)), None): raise HTTPException(409, f"There is already an open one: {same.id}")
-    proof = proof_of(db, order, person) if order else []; r = rules(db); had = warnings(db, person, about); n = len(had); most = None
+    proof = proof_of(db, order, person) if order else []; r = rules(db); had = warnings(db, person, about, rid); n = len(had); most = None
     if kind == "money":
         most = r["most"].get(mistake)
         if n < SM.WARNINGS: raise HTTPException(409, "Two warnings come first")
@@ -151,7 +180,7 @@ def open_case(db: Session, a: M.User, about: str, rid: str, kind: str, mistake: 
     if kind == "block" and n < SM.WARNINGS: raise HTTPException(409, "Two warnings come first")
     if kind == "block" and not proof and not any(x.proof for x in had): raise HTTPException(409, "Proof is needed")
     now = M.now_ms(); c = C(about=about, about_id=rid, person_id=person, reason=reason.strip()[:600], proof=proof, penalty=amount if kind == "money" else None, answer="", answer_by=now + r["answerDays"] * DAY, state="open", at=now,
-                            steps=[{"what": "opened", "kind": kind, "mistake": mistake, "by": a.id, "at": now, "order": order or None, "most": most, "warnings": n, "of": [x.id for x in had]}])
+                            steps=[{"what": "opened", "kind": kind, "mistake": mistake, "by": a.id, "at": now, "order": order or None, "most": most, "warnings": n, "of": [x.id for x in had], "shown": own_view(db, order, person, about, proof) if proof else []}])
     db.add(c); db.flush(); _keep(db, c)
     if kind == "hide" and (i := db.get(S.ShopItem, rid, with_for_update=True, populate_existing=True)) and i.state in ("live", "hidden"):      # blocked, not waiting: a store that edits a waiting one could bring it back itself
         _step(c, "was", a.id, state=i.state); i.state, i.reason = "blocked", "LoopVib is looking at this product"; _show(db, i)
@@ -162,7 +191,8 @@ def open_case(db: Session, a: M.User, about: str, rid: str, kind: str, mistake: 
 def decide(db: Session, a: M.User, c: C, yes: bool, why: str) -> None:
     now = M.now_ms(); k = kind_of(c); seen = {opener(c), *(x["by"] for x in c.steps or [] if x["what"] in ("decided", "dropped"))}
     if c.state not in ("open", "answered"): raise HTTPException(409, "This is settled already")
-    if yes and c.about == "buyer" and (_was_right(db, c.steps[0].get("order")) or k == "block" and len(warnings(db, c.person_id, c.about)) < SM.WARNINGS): raise HTTPException(409, "A complaint of this buyer was right. Take this back")
+    if yes and c.about == "buyer" and _was_right(db, c.steps[0].get("order")): raise HTTPException(409, "A complaint of this buyer was right. Take this back")
+    if yes and k in ("money", "block") and len(behind(db, c)) < SM.WARNINGS: raise HTTPException(409, "A warning behind this was taken back, or its objection isn't read yet")
     if a.id in seen or a.id == c.person_id: raise HTTPException(403, "Another person has to decide this one")
     early = any(x["what"] == "ok" for x in c.steps or [])
     if yes and c.state == "open" and (c.answer_by or 0) > now and not early: raise HTTPException(409, "The person still has time to answer")
@@ -176,7 +206,7 @@ def _do(db: Session, a: M.User, c: C, why: str) -> None:
     from .models_shop_drivers import ShopDriver
     k = kind_of(c)
     if k == "money":
-        n = [x.at for x in warnings(db, c.person_id, c.about)]
+        n = [x.at for x in behind(db, c)]
         case = {"id": c.id, "warnings": n, "proof": c.proof, "toldAt": c.at, "answer": c.answer or any(x["what"] == "ok" for x in c.steps), "decidedBy": a.id, "decidedAt": c.decided_at, "amount": c.penalty, "most": rules(db)["most"].get(mistake_of(c)), "why": MISTAKES[mistake_of(c)][0]}
         SP.penalise(db, c.person_id, side_of(c.about), case)
     elif k == "hide" and (i := db.get(S.ShopItem, c.about_id, with_for_update=True, populate_existing=True)): i.state, i.reason = "blocked", why[:300]; _show(db, i)
@@ -218,9 +248,9 @@ def _out(db: Session, c: C, full: bool = False) -> dict:
     can = (c.state == "open" and not said) or (c.state == "decided" and not _appealed(c) and (c.decided_at or 0) > now - APPEAL)
     o = {"id": c.id, "kind": k, "title": KINDS[k], "about": c.about, "name": w[1] if w else "", "mistake": MISTAKES[mistake_of(c)][0], "order": (c.steps or [{}])[0].get("order"), "reason": c.reason, "state": c.state, "penalty": c.penalty, "at": c.at, "answerBy": c.answer_by,
          "canAnswer": can, "canAccept": c.state == "open" and not said and not any(x["what"] == "ok" for x in c.steps or []), "final": _appealed(c) and c.state in ("decided", "dropped")}
-    if k == "warning": o["number"], o["of"] = min(SM.WARNINGS, sum(x.at <= c.at and x.id != c.id for x in warnings(db, c.person_id, c.about)) + 1), SM.WARNINGS
+    if k == "warning": o["number"], o["of"] = min(SM.WARNINGS, sum(x.at <= c.at and x.id != c.id for x in warnings(db, c.person_id, c.about, c.about_id)) + 1), SM.WARNINGS
     if full:
-        o |= {"proof": [pic(x) for x in c.proof or []], "answers": [{"text": x.get("text", ""), "photos": [pic(y) for y in x.get("photos") or []], "at": x["at"]} for x in said],
+        o |= {"proof": [pic(x) for x in shown(c)], "more": len(c.proof or []) - len(shown(c)), "answers": [{"text": x.get("text", ""), "photos": [pic(y) for y in x.get("photos") or []], "at": x["at"]} for x in said],
               "steps": [{"what": x["what"], "at": x["at"], "why": x.get("why", "")} for x in c.steps or [] if x["what"] != "was"]}
     return o
 
@@ -273,7 +303,7 @@ def _desk(db: Session, a: M.User, q: SA.Ask) -> dict:
         if not q.where.covers(p["state"], p["district"]) or (q.state and p["state"] != q.state) or (q.district and p["district"] != q.district) or (q.q and q.q.lower() not in f"{c.id} {w[1] if w else ''}".lower()): continue
         rows.append({"id": c.id, "cells": [w[1] if w else "Not here any more", KINDS[kind_of(c)], MISTAKES[mistake_of(c)][0], {"open": "Waiting for an answer" if (c.answer_by or 0) > now else "No answer came", "answered": "Answered", "decided": "Decided", "dropped": "Taken back", "noted": "Pointed out, nobody was told"}[c.state], {"at": c.at}]})
     return {"head": ["Who", "What", "Why", "Now", "Since"], "rows": rows, "tabs": [[k, v] for k, v in TABS.items()], "next": str(got[-1].at) if len(got) >= q.limit else None, "note": "Search a store by its name or number, or paste the number of a buyer, a delivery person or a product, to open a new one.",
-            "settings": [{"key": "answerDays", "name": "Days to answer", "note": "7 to 30", "kind": "number", "value": r["answerDays"]}, *({"key": k, "name": v[0], "note": "The most that can be taken off. Ask your lawyer first", "kind": "paise", "value": r["most"].get(k)} for k, v in MISTAKES.items() if v[1] != "buyer")]}
+            "settings": [{"key": "answerDays", "name": "Days to answer", "note": "7 to 30", "kind": "number", "value": r["answerDays"]}, {"key": "countDays", "name": "Days a warning counts", "note": "30 to 3650", "kind": "number", "value": r["countDays"]}, *({"key": k, "name": v[0], "note": "The most that can be taken off. Ask your lawyer first", "kind": "paise", "value": r["most"].get(k)} for k, v in MISTAKES.items() if v[1] != "buyer")]}
 
 @SA.one("warnings")
 def _one(db: Session, a: M.User, rid: str) -> dict | None:
@@ -281,7 +311,7 @@ def _one(db: Session, a: M.User, rid: str) -> dict | None:
     if ref:
         w = who_of(db, about, ref) if about in ("buyer", "store", "driver", "product", "link") else None
         if not w: return None
-        n = warnings(db, w[0], about); what = {"key": "mistake", "name": "What went wrong", "kind": "choice", "choices": _choices(about), "must": True}; order = {"key": "order", "name": "Number of the order or complaint (its photos are the proof)", "kind": "text"}
+        n = warnings(db, w[0], about, ref); what = {"key": "mistake", "name": "What went wrong", "kind": "choice", "choices": _choices(about), "must": True}; order = {"key": "order", "name": "Number of the order or complaint (its photos are the proof)", "kind": "text"}
         acts = [{"key": "warn", "name": "Give a warning", "fields": [what, order]}]
         if about in ("product", "link"): acts.append({"key": "hide", "name": "Take it out of the shop", "danger": True, "fields": [what, order]})
         elif about != "buyer": acts.append({"key": "money", "name": "Ask to take money off", "danger": True, "fields": [what, {**order, "must": True}, {"key": "amount", "name": "Amount", "kind": "paise", "must": True}]})
@@ -316,6 +346,9 @@ def _save(db: Session, a: M.User, values: dict) -> None:
     for k, n in values.items():
         if k == "answerDays":
             if type(n) is not int or not 7 <= n <= 30: raise HTTPException(400, "Use 7 to 30 days")
+            v[k] = n
+        elif k == "countDays":
+            if type(n) is not int or not 30 <= n <= 3650: raise HTTPException(400, "Use 30 to 3650 days")
             v[k] = n
         elif n is None: most.pop(k, None)
         elif type(n) is not int or not 0 < n <= 10_000_000: raise HTTPException(400, "Enter an amount")
