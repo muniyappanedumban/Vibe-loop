@@ -62,3 +62,10 @@ def test_off_is_gone(x, monkeypatch):
 
 def test_the_waiting_payment_is_named_only_while_it_waits(x):
     ok(put(x, x.rice, 1)); assert buy(x)["payOrderId"] is None
+
+
+def test_staff_taking_a_review_down_counts_the_stars_again(x):
+    got(x, x.rice); r = ok(x.c.post(url(x.rice), headers=x.buyer, json={"stars": 1, "text": "bad words"})); before = stars(x.rice)
+    do = lambda a: ok(x.c.post(f"/admin/shop/desks/reviews/{r['id']}", headers=x.admin, json={"action": a, "reason": "bad words", "values": {}}))      # noqa: E731
+    do("hide"); assert stars(x.rice)[1] == before[1] - 1
+    do("show"); assert stars(x.rice) == before
