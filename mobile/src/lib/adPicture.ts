@@ -13,7 +13,7 @@ export const SIZES: Record<AdSize, { w: number; h: number; px: number; name: str
 export const AD_SIZES = Object.keys(SIZES) as AdSize[];
 export const AD_DESIGNS: { key: AdDesign; name: string }[] = [{ key: 'shelf', name: 'Clean' }, { key: 'bold', name: 'Bold' }, { key: 'inside', name: 'What is inside' }, { key: 'full', name: 'Photo behind' }];
 export const PHOTO_LOOKS = [['plain', 'As taken'], ['warm', 'Warm'], ['bright', 'Bright'], ['evening', 'Evening light'], ['mono', 'Black and white'], ['dots', 'Comic dots']] as const;
-export const EFFECTS = [['drop', 'Drop in'], ['turn', 'Turn'], ['zoom', 'Slow zoom'], ['open', 'Open up'], ['rise', 'Rise'], ['roll', 'Roll in'], ['pop', 'Pop'], ['page', 'Page turn']] as const;
+export const EFFECTS = [['drop', 'Fall in'], ['turn', 'Turn'], ['zoom', 'Slow zoom'], ['open', 'Open up'], ['rise', 'Rise'], ['roll', 'Roll in'], ['pop', 'Pop'], ['page', 'Page turn']] as const;
 export const SECONDS = [5, 6, 10, 15, 20, 30]; export const PHOTOS_MOST = 6; export { LOOKS };
 export const pixels = (s: AdSize) => ({ width: SIZES[s].px, height: Math.round(SIZES[s].px * SIZES[s].h / SIZES[s].w) });
 
