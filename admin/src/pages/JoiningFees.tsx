@@ -113,7 +113,7 @@ function PayTroubles() {
     {h.error || e.error ? <p className="small muted" role="status">{h.error || e.error}</p> : null}
     {rows.map(([n, v, s, page, go]) => <div key={n} className="frow"><div className="grow"><b>{n}</b><div className="small muted">{s}</div></div><b aria-label={`${n}: ${v ?? 'not known'}`}>{v ?? '–'}</b>{v ? <a className="btn sm ghost" href={`#/${page}`}>{go}</a> : null}</div>)}
     {h.data?.look?.length ? <details><summary className="small">The payments</summary><table className="tbl stack small"><thead><tr><th>Payment</th><th>Amount</th><th>When</th><th>What was seen</th></tr></thead><tbody>{h.data.look.map(x => <tr key={x.id}><td className="mono">{x.id}{x.testMode ? <Pill tone="gray">test</Pill> : null}</td><td>{rupee(x.amount)}</td><td>{when(x.at)}</td><td>{x.why}</td></tr>)}</tbody></table></details> : null}
-    <div className="row wrap mt">{([['txmon', 'All payments'], ['refunds', 'Refunds'], ['recon', 'Compare with the gateway'], ['approvals', 'Waiting for a second yes'], ['paymethods', 'Ways to pay'], ['finance', 'Finance home']] as const).map(([p, l]) => <a key={p} className="btn sm ghost" href={`#/${p}`}>{l}</a>)}</div></Card>;
+    <div className="row wrap mt">{([['txmon', 'All payments'], ['refunds', 'Refunds'], ['recon', 'Compare with the gateway'], ['approvals', 'Waiting for a second yes'], ['paymethods', 'Ways to pay'], ['supportdesk', 'Who helps with a payment problem'], ['finance', 'Finance home']] as const).map(([p, l]) => <a key={p} className="btn sm ghost" href={`#/${p}`}>{l}</a>)}</div></Card>;
 }
 
 function Past({ code }: { code: string }) {

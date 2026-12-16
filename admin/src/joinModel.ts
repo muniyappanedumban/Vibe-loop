@@ -18,7 +18,7 @@ export const troubles = (h: Health | null, m: Msg[] | null, since: number) => ({
   stuck: h ? Object.values(h.providers).reduce((n, p) => n + p.stuck, 0) : null, twice: h?.look ? h.look.filter(x => x.twice).length : null, unclear: h?.look ? h.look.filter(x => !x.twice).length : null,
   failed: m ? m.filter(x => x.at >= since && (x.result === 'failed' || x.result === 'refused')).reduce((n, x) => n + Math.max(1, x.n || 1), 0) : null });
 export type Cash = { what: string; name: string; switch: string; on: boolean; some: boolean; most: number; needs: string | null };
-export type PayKind = { kind: string; name: string; switch: string; on: boolean; some: boolean; paused: boolean; page: number; notice: number; grace: number; ways?: string[]; people?: number; amount?: boolean };
+export type PayKind = { kind: string; name: string; switch: string; on: boolean; some: boolean; paused: boolean; page: number; notice: number; grace: number; tries?: number; ways?: string[]; people?: number; amount?: boolean };
 /** Minutes a payment page stays open, in words. */
 export const pageWords = (m: number): string => m >= 1440 && m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? 'day' : 'days'}` : m >= 60 && m % 60 === 0 ? `${m / 60} ${m === 60 ? 'hour' : 'hours'}` : `${m} minutes`;
 /** Where a kind is seen now: the main switch wins, then its own switch, then who it is opened for. */

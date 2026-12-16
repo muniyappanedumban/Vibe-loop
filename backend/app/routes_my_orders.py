@@ -89,7 +89,7 @@ def check_again(oid: str, u: M.User = Depends(current_user), db: Session = Depen
     if o.status in PO.OPEN and PO.may_ask(db, o):
         k = kv_lock(db, "paycheck", o.id); now = M.now_ms()
         if now - (k.value or {}).get("at", 0) >= CHECK_GAP_MS:
-            k.value = {"at": now}; db.commit(); o, _ = PO.check(db, oid, u.handle)
+            k.value = {**(k.value or {}), "at": now}; db.commit(); o, _ = PO.check(db, oid, u.handle)
     k = db.get(M.KV, ("paycheck", oid), populate_existing=True); at = k.value.get("at") if k else None
     db.commit(); return {**order_json(own(db, u, oid), db, full=True), "checkedAt": at}
 
@@ -100,8 +100,13 @@ def retry(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     from .first_release import payments_closed; payments_closed()
     o = own(db, u, oid); d = order_json(o, db)
     if d["status"] == "paid": raise HTTPException(409, "Already paid — nothing to retry")
-    from . import money_pauses; money_pauses.check_order(db, o.kind, o.note)
+    from . import money_limits, money_pauses; money_pauses.check_order(db, o.kind, o.note)
     if not d["canRetry"]: raise HTTPException(409, "This payment can't be reopened. Start again from where you were buying.")
+    from .kvutil import kv_lock
+    if most := money_limits.times(db, o.kind)["tries"]:      # staff's limit for this kind; the same order each time, so it can never charge twice
+        k = kv_lock(db, "paycheck", o.id); n = (k.value or {}).get("tries", 0)
+        if n >= most: raise HTTPException(409, "You opened this payment too often. Start again from where you were buying. If money left your account, write to us in Help")
+        k.value = {**(k.value or {}), "tries": n + 1}; db.commit()
     return {"orderId": o.id, "payUrl": o.pay_url, "testMode": bool(o.test_mode)}
 
 
