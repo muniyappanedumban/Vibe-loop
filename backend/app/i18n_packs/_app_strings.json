@@ -15845,5 +15845,11 @@
   "app.lib.readAloud.way": "From {a} to {b}",
   "app.lib.readAloud.km": "{n} kilometres",
   "app.lib.readAloud.offer": "They offer {a}",
-  "app.lib.readAloud.at": "At {t}"
+  "app.lib.readAloud.at": "At {t}",
+  "app.teacher.checked": "Checked by us",
+  "app.teacher.waiting": "A person on our team is looking at it",
+  "app.teacher.done": "People see “Checked by us” where you teach",
+  "app.teacher.again": "Not approved. You can ask again.",
+  "app.teacher.ask_sub": "For tutors. A person looks at your papers. It costs nothing.",
+  "app.teacher.ask": "Ask to be checked"
 }
