@@ -55,13 +55,14 @@ export function LiveAsk({ cid, onClose, show }: { cid: string; onClose: () => vo
   </CCard>;
 }
 
-function Map({ at, you, bg, letter, tall }: { at: { lat: number; lng: number }; you: { lat: number; lng: number } | null; bg?: Look['map']; letter: string; tall: boolean }) {
+/** Also the buyer's map of the shop (shop/ShopTrack.tsx). youName: the second pin's word. */
+export function Map({ at, you, bg, letter, tall, youName }: { youName?: string; at: { lat: number; lng: number }; you: { lat: number; lng: number } | null; bg?: Look['map']; letter: string; tall: boolean }) {
   const [w, setW] = useState(0); const h = tall ? 300 : 150, z = 15; if (!bg?.url) return null;
   const pin = (p: { lat: number; lng: number }, t: string, c: string) => { const a = pinAt(p, at, z, w, h); return a.left < 0 || a.top < 0 || a.left > w || a.top > h ? null
     : <View key={t} style={{ position: 'absolute', left: a.left - 16, top: a.top - 16, minWidth: 32, height: 32, borderRadius: 16, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', backgroundColor: c, borderWidth: 2, borderColor: '#fff' }}><Text style={{ color: '#fff', fontWeight: '800', fontSize: 13 }}>{t}</Text></View>; };
   return <View onLayout={e => setW(Math.round(e.nativeEvent.layout.width))} style={{ height: h, borderRadius: 16, overflow: 'hidden', backgroundColor: CC.line }}>
     {w ? tilesFor(at, z, w, h, 24).map(t => <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: tileUrl(bg.url, t) }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} />) : null}
-    {w && you ? pin(you, $t(K + 'you', 'You'), '#1F5FD6') : null}{w ? pin(at, letter, '#5A55E0') : null}
+    {w && you ? pin(you, youName ?? $t(K + 'you', 'You'), '#1F5FD6') : null}{w ? pin(at, letter, '#5A55E0') : null}
     {bg.credit ? <Text style={{ position: 'absolute', left: 6, bottom: 4, fontSize: 10, color: '#14161c', backgroundColor: '#ffffffcc', paddingHorizontal: 4, borderRadius: 4 }}>{bg.credit}</Text> : null}
   </View>;
 }

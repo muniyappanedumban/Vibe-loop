@@ -9,7 +9,7 @@ The work is done by an ENGINE. FFmpeg, Whisper and TTS binaries are downloads th
 Only the owner's own media can be a source (MediaFile.owner_id); an import is a new upload that the person says they own or have rights to.
 Admin (screen 72): BASE["studioTools"][tool] = {"on", "glow", "hush", "maxQuality", "perDay"}. Screen 73: GET /admin/studio/health.
 Ads (screen 74): a finished export marked forAds shows in the advertiser's creative library (GET /business/studio-creatives, adworks.studioCreatives OFF)."""
-import secrets
+import re, secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -28,7 +28,9 @@ NS = "studiojob"
 MAX_SEC, MAX_TRIES = 2 * 3600, 3
 QUALITIES = ("480p", "720p", "1080p", "2k", "4k")
 VIDEO_FORMATS, AUDIO_FORMATS, PHOTO_FORMATS, BITRATES = ("mp4", "webm", "mov"), ("mp3", "aac", "wav", "ogg"), ("jpg", "png"), (128, 192, 320)   # what a job may ask; studio_ffmpeg.can_make narrows it to what the engine makes
-TOOLS = ("export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos")
+TOOLS = ("export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos", "colour", "shrink", "gif", "photo_change", "photos_pdf")      # the last five have their own switches (studio_more.SWITCH)
+FROM_VIDEO = ("export", "cut_video", "import", "photos", "colour", "shrink", "gif"); FROM_PHOTO = ("photo_change", "photos_pdf"); MARKED = ("export", "cut_video", "colour", "shrink", "gif")
+EVERY, SPLIT_MOST, GIF_MOST, PHOTOS_MOST = (15, 30, 60, 90), 20, 15, 20
 DEFAULT = {t: {"on": True, "glow": True, "hush": False, "maxQuality": "4k", "perDay": 20} for t in TOOLS}
 
 
@@ -76,42 +78,71 @@ def _tool(db: Session, u: M.User, tool: str, side: str) -> dict:
     from .config_resolver import resolve
     from .realtime import feature
     if not feature(db, u, "studioJobs"): raise HTTPException(404, "Not available")
+    from .studio_more import SWITCH
+    if (sw := SWITCH.get(tool)) and feature(db, u, sw) is not True: raise HTTPException(404, "Not available")
     c = {**DEFAULT[tool], **(((resolve(db, u).get("studioTools") or {}).get(tool)) or {})}
     if not c["on"] or not c.get(side): raise HTTPException(403, "This tool is switched off")
     return c
 
 
 class JobIn(BaseModel):
-    type: Literal["export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos"]
+    type: Literal["export", "convert_audio", "tts", "cut_video", "cut_audio", "import", "photos", "colour", "shrink", "gif", "photo_change", "photos_pdf"]
     src: str | None = Field(default=None, pattern=r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$")
     side: Literal["glow", "hush"] = "glow"
     quality: str | None = None; format: str | None = None; bitrate: int | None = None; fps: int | None = Field(default=None, ge=12, le=60)
     start: float | None = Field(default=None, ge=0, le=MAX_SEC); end: float | None = Field(default=None, ge=0, le=MAX_SEC)
     cut: Literal["keep", "remove", "silence", "split"] = "keep"      # keep or remove start to end; cut out the silent parts; or split all of it into `parts`
     parts: int | None = Field(default=None, ge=1, le=10)            # split: how many files; photos: how many pictures from start to end
+    every: Literal[15, 30, 60, 90] | None = None      # split: parts of so many seconds, for Moods (moodSplit)
+    temp: int = Field(default=0, ge=-100, le=100); tint: int = Field(default=0, ge=-100, le=100); strength: int = Field(default=100, ge=0, le=100); look: str | None = Field(default=None, max_length=60)      # colour
+    size: Literal["big", "medium", "small"] | None = None      # photo_change
+    srcs: list[str] | None = Field(default=None, max_length=20)      # photos_pdf: the photos, in order
     text: str | None = Field(default=None, max_length=5000); lang: str | None = Field(default=None, max_length=8)
     ownsRights: bool = False; forAds: bool = False; aiMade: bool = False
     watermark: Literal["brand", "custom", "none"] | None = None; title: str | None = Field(default=None, max_length=120)
 
 
+def _photos(db: Session, u: M.User, b: JobIn) -> None:
+    """Photo jobs: every photo is the person's own, clean and no view-once."""
+    urls = (b.srcs or []) if b.type == "photos_pdf" else [b.src or ""]
+    if not urls or not all(re.fullmatch(r"/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}", x) for x in urls): raise HTTPException(400, "Choose a photo of yours")
+    for x in urls:
+        mf = db.get(M.MediaFile, x[7:].split(".")[0])
+        if not mf or mf.owner_id != u.id or mf.kind != "image" or mf.view_once: raise HTTPException(404, "Only your own photos can be used")
+        if mf.scan_status != "clean": raise HTTPException(409, "This file is still being checked")
+    if b.type == "photo_change" and (b.format not in ("jpg", "png", "webp") or not b.size): raise HTTPException(400, "Choose a type and a size")
+
+
 def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
     mf = None
+    if b.type in FROM_PHOTO: return _photos(db, u, b)
     if b.type != "tts":
         if not b.src: raise HTTPException(400, "Choose a video or audio of yours")
         mf = db.get(M.MediaFile, b.src[7:].split(".")[0])
         if not mf or mf.owner_id != u.id: raise HTTPException(404, "Only your own videos and audio can be used")      # never somebody else's
         if mf.scan_status != "clean": raise HTTPException(409, "This file is still being checked")
-        if mf.kind not in (("video",) if b.type in ("export", "cut_video", "import", "photos") else ("video", "audio")): raise HTTPException(400, "Choose a video" if b.type in ("export", "cut_video", "import", "photos") else "Choose a video or a sound")
+        if mf.kind not in (("video",) if b.type in FROM_VIDEO else ("video", "audio")): raise HTTPException(400, "Choose a video" if b.type in FROM_VIDEO else "Choose a video or a sound")
         if (mf.duration_sec or 0) > MAX_SEC: raise HTTPException(400, "Videos and audio up to 2 hours")
     if b.type == "import" and not b.ownsRights: raise HTTPException(400, "You must own the video or have the right to use it")
-    if b.type == "export" or (b.type in ("cut_video", "import") and b.quality):      # a cut is a new video too: its quality follows the same rules
+    if b.type in ("export", "colour", "shrink") or (b.type in ("cut_video", "import") and b.quality):      # a cut is a new video too: its quality follows the same rules
         if b.quality not in QUALITIES or QUALITIES.index(b.quality) > QUALITIES.index(c["maxQuality"]): raise HTTPException(400, f"Quality up to {c['maxQuality']}")
-        if b.format not in VIDEO_FORMATS and (b.format or b.type == "export"): raise HTTPException(400, f"Format: {', '.join(VIDEO_FORMATS)}")
+        if b.format not in VIDEO_FORMATS and (b.format or b.type in ("export", "colour", "shrink")): raise HTTPException(400, f"Format: {', '.join(VIDEO_FORMATS)}")
         from .entitlements import export_allowed
         if (why := export_allowed(db, u, b.quality)): raise HTTPException(402, why)      # R135 §5: paid HD, told before anything is made
     from .studio_ffmpeg import can_make      # R142: a format the installed FFmpeg can't make is refused now, never failed later
-    if b.type in ("export", "cut_video") and not can_make(b.format or "mp4", "video"): raise HTTPException(400, "This format can't be made yet")
+    if b.type in ("export", "cut_video", "colour", "shrink") and not can_make(b.format or "mp4", "video"): raise HTTPException(400, "This format can't be made yet")
     if b.type in ("convert_audio", "cut_audio") and b.format and not can_make(b.format, "audio"): raise HTTPException(400, "This audio format can't be made yet")
+    if b.type == "gif" and (b.start is None or b.end is None or not 0.5 <= b.end - b.start <= GIF_MOST or (mf.duration_sec and b.end > mf.duration_sec + 0.5)): raise HTTPException(400, f"Choose up to {GIF_MOST} seconds")
+    if b.type == "colour":
+        from .studio_more import NS as LOOKS
+        if b.look and not db.get(M.KV, (LOOKS, f"{u.id}:{b.look}")): raise HTTPException(404, "That look is gone")
+        if not (b.temp or b.tint or (b.look and b.strength)): raise HTTPException(400, "Change the colour first")
+    if b.every:
+        from .realtime import feature
+        if feature(db, u, "moodSplit") is not True: raise HTTPException(404, "Not available")
+        if b.type != "cut_video" or b.cut != "split": raise HTTPException(400, "Only a video can be split like this")
+        if not mf.duration_sec: raise HTTPException(400, "The length of this file isn't known, so it can't be split")
+        if not b.every + 1 <= mf.duration_sec <= b.every * SPLIT_MOST: raise HTTPException(400, f"Choose a video longer than {b.every} seconds and at most {b.every * SPLIT_MOST // 60} minutes")
     if b.type == "photos":
         if b.format not in PHOTO_FORMATS or not can_make(b.format, "photo"): raise HTTPException(400, "Picture format: " + ", ".join(PHOTO_FORMATS))
         if b.start is None or (mf.duration_sec and b.start >= mf.duration_sec): raise HTTPException(400, "Choose a moment inside the video")
@@ -119,10 +150,10 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
     if b.type in ("convert_audio", "cut_audio", "tts"):
         if b.format and b.format not in AUDIO_FORMATS: raise HTTPException(400, f"Audio format: {', '.join(AUDIO_FORMATS)}")
         if b.bitrate and b.bitrate not in BITRATES: raise HTTPException(400, "Audio quality: 128, 192 or 320 kbps")
-    if b.type in ("cut_video", "cut_audio") and b.cut == "split":
+    if b.type in ("cut_video", "cut_audio") and b.cut == "split" and not b.every:
         if not mf.duration_sec: raise HTTPException(400, "The length of this file isn't known, so it can't be split")
         if (b.parts or 0) < 2 or (mf.duration_sec or 0) < b.parts: raise HTTPException(400, "Choose 2 to 10 parts of at least a second each")
-    elif b.type in ("cut_video", "cut_audio") and b.cut != "silence":
+    elif b.type in ("cut_video", "cut_audio") and b.cut not in ("silence", "split"):
         if b.start is None or b.end is None or b.end <= b.start: raise HTTPException(400, "Choose a start before the end")
         if mf and mf.duration_sec and b.end > mf.duration_sec + 0.5: raise HTTPException(400, "The end is after the video ends")
         if b.cut == "remove" and mf and mf.duration_sec and mf.duration_sec - (min(b.end, mf.duration_sec) - b.start) < 1: raise HTTPException(400, "Leave at least a second")
@@ -133,6 +164,9 @@ def _check(db: Session, u: M.User, b: JobIn, c: dict) -> M.MediaFile | None:
 def _runs(b: JobIn, mf: M.MediaFile | None) -> list[dict]:
     """One request, one new file for each: the parts of a split, or the moments that become pictures (the middle of each stretch, never the very end)."""
     n = b.parts or 1
+    if b.every:      # full parts in order; a last bit shorter than a second goes with the part before it
+        end = mf.duration_sec; at = [x for x in range(0, int(end) + 1, b.every) if end - x >= 1]
+        return [{"cut": "keep", "start": x, "end": round(min(x + b.every, end) if i + 1 < len(at) else end, 3), "part": i + 1, "parts": len(at)} for i, x in enumerate(at)]
     if b.type in ("cut_video", "cut_audio") and b.cut == "split":
         step = mf.duration_sec / n
         return [{"cut": "keep", "start": round(i * step, 3), "end": round((i + 1) * step, 3), "part": i + 1, "parts": n} for i in range(n)]
@@ -144,7 +178,7 @@ def _runs(b: JobIn, mf: M.MediaFile | None) -> list[dict]:
 def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     c = _tool(db, u, b.type, b.side); runs = _runs(b, _check(db, u, b, c))
     mark = None
-    if b.type in ("export", "cut_video"):
+    if b.type in MARKED:
         from .entitlements import watermark_for
         try: mark = watermark_for(db, u, b.watermark)                       # R135 §4: what the file will carry, decided and shown now
         except PermissionError as e: raise HTTPException(402, str(e))
@@ -152,14 +186,14 @@ def create(b: JobIn, u: M.User = Depends(write_limit("upload_init")), db: Sessio
     day = M.now_ms() - 86_400_000
     mine = [r.value for r in db.scalars(select(M.KV).where(*_where("owner", u.id), kv_ms("at") > day).limit(1001))]
     if sum(1 for j in mine if j.get("type") == b.type) + len(runs) > c["perDay"]: raise HTTPException(429, f"Up to {c['perDay']} a day for this tool")
-    jobs = [_add(db, u, b, r, mark) for r in runs]; db.commit()
+    sid = "ss_" + secrets.token_hex(6) if len(runs) > 1 else None; jobs = [_add(db, u, b, {**r, **({"set": sid} if sid else {})}, mark) for r in runs]; db.commit()
     return _out(jobs[0])
 
 
 def _add(db: Session, u: M.User, b: JobIn, run: dict, mark: dict | None) -> dict:
     jid = "sj_" + secrets.token_hex(8)
     job = {"id": jid, "owner": u.id, "type": b.type, "src": b.src, "side": b.side, "status": "queued", "at": M.now_ms(), "tries": 0,
-           "params": {**b.model_dump(exclude={"type", "src", "side", "ownsRights", "forAds", "aiMade", "parts"}, exclude_none=True), **run},
+           "params": {**b.model_dump(exclude={"type", "src", "side", "ownsRights", "forAds", "aiMade", "parts", "every"}, exclude_none=True), **run},
            "forAds": b.forAds, "ai": b.aiMade or b.type == "tts", "watermark": mark}      # text → audio is AI-made: its label is locked on
     db.add(M.KV(ns=NS, key=jid, value=job)); audit(db, u.handle, "studio.job", f"{jid} {b.type}")
     return job
@@ -173,12 +207,14 @@ def tools(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_us
     from .studio_ffmpeg import can_make
     if not feature(db, u, "studioJobs"): raise HTTPException(404, "Not available")
     out = {}
-    for t in ("export", "convert_audio", "cut_video", "cut_audio", "photos"):      # text to sound waits for a voice model
+    for t in ("export", "convert_audio", "cut_video", "cut_audio", "photos", "colour", "shrink", "gif", *FROM_PHOTO):      # text to sound waits for a voice model
         try: c = _tool(db, u, t, side)
         except HTTPException: continue
-        kind = "photo" if t == "photos" else "video" if t in ("export", "cut_video") else "audio"
+        if t in FROM_PHOTO: out[t] = {"formats": ["jpg", "png", "webp"] if t == "photo_change" else ["pdf"]}; continue
+        if t == "gif": out[t] = {"formats": ["gif"], "maxSec": GIF_MOST}; continue
+        kind = "photo" if t == "photos" else "video" if t in ("export", "cut_video", "colour", "shrink") else "audio"
         f = [x for x in {"photo": PHOTO_FORMATS, "video": VIDEO_FORMATS, "audio": AUDIO_FORMATS}[kind] if can_make(x, kind)]
-        if f: out[t] = {"formats": f, **({"qualities": [{"id": q, "why": export_allowed(db, u, q)} for q in QUALITIES[:QUALITIES.index(c["maxQuality"]) + 1]]} if t == "export" else {})}
+        if f: out[t] = {"formats": f, **({"qualities": [{"id": q, "why": export_allowed(db, u, q)} for q in QUALITIES[:QUALITIES.index(c["maxQuality"]) + 1]]} if t in ("export", "colour", "shrink") else {}), **({"every": EVERY} if t == "cut_video" and feature(db, u, "moodSplit") is True else {})}
     try: watermark_for(db, u, "none"); free = True
     except PermissionError: free = False
     return {"ready": ENGINE["name"] != "stub", "tools": out, "bitrates": BITRATES, "maxSec": MAX_SEC, "watermark": watermark_for(db, u, None)["mark"], "withoutWatermark": free}
@@ -186,7 +222,7 @@ def tools(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_us
 
 def _out(j: dict) -> dict:
     p = j.get("params") or {}
-    return {**{k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}, "part": p.get("part"), "parts": p.get("parts")}
+    return {**{k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}, "part": p.get("part"), "parts": p.get("parts"), "set": p.get("set")}
 
 
 @router.get("/studio/jobs")

@@ -230,7 +230,10 @@ import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
 import { RajiTalk } from '../RajiTalk';
-Object.assign(ADDON_SCREENS, { RajiTalk });      // talk with RAJI, like a call (features.rajiTalk, OFF)
+import { RajiPaper } from '../RajiPaper';
+import { BoardParts, KnownAboutMe, ReadStory, Reads } from '../Reads';
+Object.assign(ADDON_SCREENS, { BoardParts, KnownAboutMe, ReadStory, Reads });      // the owner's 37 parts, 20 to 23 (all OFF)
+Object.assign(ADDON_SCREENS, { RajiTalk, RajiPaper });      // talk with RAJI, like a call (features.rajiTalk, OFF)
 import { RjiPanel } from '../RjiPanel';
 Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
 import { RajiBusiness } from '../RajiBusiness';
@@ -244,6 +247,12 @@ Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbe
 import { BusinessStampCard, MyStamps } from '../BusinessStamps';
 import { ShopVisit, ShopVisits, WinBack, WinBackOffers } from '../ShopVisits';
 import { FamilyAlert } from '../../components/ScamShield';
+import { ShopCorner } from '../ShopCorner';
+Object.assign(ADDON_SCREENS, { ShopCorner });      // shop + shopCreators (OFF)
+import { ShopBook, ShopBookings, ShopBookingSetup } from '../ShopBook';
+Object.assign(ADDON_SCREENS, { ShopBook, ShopBookings, ShopBookingSetup });      // shop + shopBookings (OFF); bookings already made stay reachable
+import { ShopPrint, ShopPrints, ShopPrintPrices } from '../ShopPrint';
+Object.assign(ADDON_SCREENS, { ShopPrint, ShopPrints, ShopPrintPrices });      // shop + shopPrint (OFF); open jobs stay reachable when it is switched off
 Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, FamilyAlert });      // features.bizQrVisits, bizWinBack, familyShield (OFF)
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
@@ -379,7 +388,8 @@ Object.assign(ADDON_SCREENS, { HoodEvents });
 import { BizChatTools, BizBroadcasts, BizShop } from '../../chat/screens/BizChatTools';
 Object.assign(ADDON_SCREENS, { BizChatTools, BizBroadcasts, BizShop });
 import { BizCatalogue, BizOrders, BizBook } from '../../chat/screens/BizShopKeep';
-Object.assign(ADDON_SCREENS, { BizCatalogue, BizOrders, BizBook });   // LoopVib Business steps 2 and 3: bizCatalog / bizBooking, OFF
+import { OrderProof } from '../../chat/screens/OrderProof';
+Object.assign(ADDON_SCREENS, { BizCatalogue, BizOrders, BizBook, OrderProof });   // LoopVib Business steps 2 and 3: bizCatalog / bizBooking, OFF
 import { OneTapShop } from '../OneTapAsk';
 Object.assign(ADDON_SCREENS, { OneTapShop });   // One Tap requests, the business's side (oneTap + one of its kinds, OFF)
 import { BizInbox, BizInboxChat } from '../../chat/screens/BizInbox';
@@ -428,6 +438,8 @@ Object.assign(ADDON_SCREENS, { PhoneVideos, PlayerSettings });
 import { MyDayHabits, MyDayVibe, MyDayReminders } from '../MyDayCare';      // My Day (myDay + one switch per part, OFF); rows are on the My Day page
 import { MyDayFood, MyDayPlanner } from '../MyDayFood';
 Object.assign(ADDON_SCREENS, { MyDayHabits, MyDayVibe, MyDayReminders, MyDayFood, MyDayPlanner });
+import { MyDayBrief, MyDayEnergy, MyDayFriend, MyDayHead, MyDayJars, MyDayRoutines, MyDayTimer } from '../MyDayMore';      // the newer parts (16 Dec), one switch each, OFF
+Object.assign(ADDON_SCREENS, { MyDayBrief, MyDayEnergy, MyDayFriend, MyDayHead, MyDayJars, MyDayRoutines, MyDayTimer });
 import { MyDay, MyDayActivity } from '../MyDay';      // the page itself, and day/week/month
 import { MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga } from '../MyDayMove';
 import { MyDaySleep, MyDayCalendar, MyDayQuick } from '../MyDayRest';
@@ -465,3 +477,45 @@ Object.assign(ADDON_SCREENS, { AdPictures });
 import { DeletedPosts, LinksOpened, NewParts, PostAlerts } from '../MoreParts';      // who I hear about, recently deleted, the new features page (more_glow.py, OFF)
 import { AllFiles } from '../../chat/MoreChat';      // files from all my chats (more_chat.py, OFF)
 Object.assign(ADDON_SCREENS, { DeletedPosts, LinksOpened, NewParts, PostAlerts, AllFiles });
+import { PhotoLight, SwipeSplit } from '../PhotoWork';      // photo light and slides, worked out on the phone (photoLight, swipeSplit, OFF)
+Object.assign(ADDON_SCREENS, { PhotoLight, SwipeSplit });
+// The shop: the store's own side, the store as people see it, and the one help page (features.shop and its parts, OFF)
+import { ShopStoreOpen, ShopStores } from '../../shop/StoreOpen';
+import { ShopStoreHome, ShopStoreOrder, ShopStoreOrders } from '../../shop/StoreHome';
+import { ShopStoreAdd, ShopStoreProduct, ShopStoreProducts } from '../../shop/StoreProducts';
+import { ShopStoreKitchen, ShopStoreLogo, ShopStorePeople, ShopStoreSettings, ShopStoreStock } from '../../shop/StoreMore';
+import { ShopStoreMoney, ShopStoreOffers } from '../../shop/StoreMoney';
+import { ShopStorePage } from '../../shop/StorePage';
+import { ShopHelp } from '../../shop/Help';
+import { ShopStorePapers } from '../../shop/StorePapers';
+import { CommentLinks, WordMessages } from '../CommentLinks';      // word_link.py, OFF
+Object.assign(ADDON_SCREENS, { CommentLinks, WordMessages });
+import { ShopPlans } from '../../shop/StorePlans';
+import { ShopStoreGrow, ShopStoreOneList } from '../../shop/StoreOwn';
+import { LunchWeek } from '../LunchWeek';      // own_raji.py, OFF
+Object.assign(ADDON_SCREENS, { LunchWeek, ShopStoreGrow, ShopStoreOneList });
+import { ShopStoreAlerts } from '../../shop/StoreAlerts';
+Object.assign(ADDON_SCREENS, { ShopPlans, ShopStoreAlerts });
+Object.assign(ADDON_SCREENS, { ShopStores, ShopStoreOpen, ShopStoreHome, ShopStoreOrders, ShopStoreOrder, ShopStoreProducts, ShopStoreProduct, ShopStoreAdd, ShopStoreStock, ShopStorePeople, ShopStoreSettings, ShopStoreKitchen, ShopStoreLogo, ShopStoreMoney, ShopStoreOffers, ShopStorePage, ShopStorePapers, ShopHelp });
+// The shop, the buyer's side (features.shop, OFF): finding, one product, buying, my orders, and what a person wants to see
+import { ShopHome, ShopKinds, ShopSearch, ShopNear } from '../shop/Find';
+import { ShopProduct, ShopReviews, ShopCompare } from '../shop/Product';
+import { ShopCart, ShopCheckout } from '../shop/Buy';
+import { ShopOrders, ShopOrder, ShopProblem, ShopBill } from '../shop/Orders';
+import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings } from '../shop/Mine';
+import { ShopBrandList, ShopBrand, ShopBrandChoice } from '../shop/Brands';
+import { OwnApp } from '../OwnApp';
+Object.assign(ADDON_SCREENS, { OwnApp, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
+import { ShopDriverMoney } from '../../shop/DriverMoney';
+import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)
+import { ShopTrack } from '../../shop/ShopTrack';
+Object.assign(ADDON_SCREENS, { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopSend, ShopSendSetup, ShopTrack });
+import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money off or a stop in the shop, and "my side" (shop_cases.py); open also while the shop is off
+Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });
+import { ShopGuides } from '../../shop/ShopGuides';
+Object.assign(ADDON_SCREENS, { ShopGuides });      // the drawn guides of the shop (shop + shopGuides, OFF)
+// The shop: products of other pages, the brand check, a store's banners and what I want to see of banners (shopLinks, shopFeatured, OFF)
+import { ShopBrands, ShopStoreLinks } from '../../shop/StoreLinks';
+import { ShopBannerChoice, ShopMyBanners } from '../../shop/StoreBanners';
+Object.assign(ADDON_SCREENS, { ShopStoreLinks, ShopBrands, ShopMyBanners, ShopBannerChoice });

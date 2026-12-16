@@ -8,9 +8,16 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "ShopCase", "ShopCases",
+    "LunchWeek", "RjiAds", "ShopHome",
+    "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
+    "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
+    "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
     "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)
+    "ShopBrands", "ShopMyBanners", "MyDayJars",      # the shop's brand check and store banners, savings jars (extras/index.ts)
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
+    "ShopPrints", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
     "CreatorTeam",      # L1557 creator_team.py invite notice; App.tsx needs('creatorTeams', CreatorTeam)
     "CompanyEnquiry", "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
@@ -52,6 +59,7 @@ APP_ROUTES = {
     "Trust", "TwoFactor", "TwoTruthsGame", "TwoTruthsRound", "Vault", "VaultTab", "VibeMeter", "VibeSafe", "VibeSwap", "Vibes", "VideoTimeline",
     "VoteToPin", "WakeUpBuddy", "WanderList", "WanderListEdit", "WanderLists", "WatchParty", "WatchQueue", "Wellbeing", "WishShelf", "Work", "WorkWithMe",
     "WorkoutPair", "BusinessHome", "CreatorPlan", "Trip", "Trips", "Applicants", "MyApplications", "MyMeetings", "OrgEnquiries", "ProProfile", "ProVerify",      # hiring, meetings and companies (screens/Jobs.tsx, screens/pro)
+    "RjiAds",      # pushOpen.ts ROUTE_ALIAS: opens BusinessCampaign
     "RjiAi", "RjiInbox", "RjiTasks", "RjiShield", "RjiStudio", "RjiSupport", "RjiRules", "RjiIntegrations", "RjiPlans", "RjiSettings", "RjiWrite", "RjiPhone", "RjiVision", "RjiTeam", "RjiLearn", "RjiTools",      # R192 RAJI screens (mobile/src/navigation/routes.ts; registered behind features.rji)
 }
 
@@ -60,11 +68,11 @@ APP_ROUTES = {
 KNOWN_MISSING = {
     "Calls", "Town", "Internships",      # chat_notice: the app opens CallLog and Towns (pushOpen.ts ROUTE_ALIAS); internships have no screen, the notice says it all
     "Notes", "Planner",                  # opened as MyPlans
-    "RjiAds",      # vibeloop10 RAJI (features.rji OFF): the app screens are built in worktree vl-rji, not yet folded; remove when App.tsx registers them
+         # vibeloop10 RAJI (features.rji OFF): the app screens are built in worktree vl-rji, not yet folded; remove when App.tsx registers them
     "AdminLawful",      # lawful_requests.py: a staff-only security notice (owner, security_admin); staff work in the web admin
     "Admin",            # staff notices (payouts, pay_orders, makerchecker, routes_recon, disputes): staff work in the web admin
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
-    "AdminLawful", "RjiAds",   # R192: pushOpen.ts ROUTE_ALIAS opens AdminLawful as Notifications (staff/web) and RjiAds as BusinessCampaign (the advertiser's own campaign)
+    "AdminLawful",   # R192: pushOpen.ts ROUTE_ALIAS opens AdminLawful as Notifications (staff/web) and RjiAds as BusinessCampaign (the advertiser's own campaign)
 }
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"
@@ -72,10 +80,14 @@ PAT2 = re.compile(r'\bchat_notice\(.*?, "([A-Z][A-Za-z]+)"(?:, \{|\))')      # c
 PAT = re.compile(r'\broute\s*=\s*"([A-Za-z0-9_]+)"|"route"\s*:\s*"([A-Za-z0-9_]+)"')
 
 
+PAT3 = re.compile(r'\btell\(db, .*?"(Shop[A-Za-z]+)"')      # shop_base.tell(db, who, title, body, "Route", id)
+
+
 def used_routes() -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for f in sorted(APP.rglob("*.py")):
         for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            for m in PAT3.finditer(line): out.setdefault(m.group(1), []).append(f"{f.relative_to(APP)}:{i}")
             for m in PAT2.finditer(line): out.setdefault(m.group(1), []).append(f"{f.relative_to(APP)}:{i}")
             for m in PAT.finditer(line): out.setdefault(m.group(1) or m.group(2), []).append(f"{f.relative_to(APP)}:{i}")
     return out

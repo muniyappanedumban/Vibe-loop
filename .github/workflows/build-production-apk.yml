@@ -2,6 +2,8 @@
 # The APK comes out signed with the throwaway debug key; the owner re-signs it on their own laptop with the
 # Play upload keystore (apksigner), so the real key never leaves the owner's machine.
 #   Actions → Build production APK → Run workflow (branch: main, release/* or develop) → version code
+# Output 2: VibeLoop-Play-<versionCode>-resign-me (app-release.aab), the file Google Play takes. 32 and 64 bit phones. Signed again on the owner's
+# laptop: zip -d app-release.aab 'META-INF/*' && jarsigner -keystore <upload keystore> app-release.aab <alias>  (the password is typed, never saved).
 # Output artifact: VibeLoop-Production-<versionCode>-resign-me (app-release.apk). Not for installing as-is.
 name: Build production APK
 
@@ -20,7 +22,7 @@ jobs:
     name: Production APK (to re-sign locally)
     if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop' || startsWith(github.ref, 'refs/heads/release/') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 110
     defaults: { run: { working-directory: mobile } }
     env:
       APP_VARIANT: production
@@ -55,4 +57,12 @@ jobs:
         with:
           name: VibeLoop-Production-${{ inputs.version_code }}-resign-me
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 14
+      - name: Build the Google Play file (AAB, debug-signed)
+        working-directory: mobile/android
+        run: ./gradlew bundleRelease --no-daemon --build-cache -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VibeLoop-Play-${{ inputs.version_code }}-resign-me
+          path: mobile/android/app/build/outputs/bundle/release/app-release.aab
           retention-days: 14

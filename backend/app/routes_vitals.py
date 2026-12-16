@@ -94,6 +94,10 @@ def _backups(db: Session | None = None) -> dict:
     out = _backups_only(db); d = _drill(db)
     out["drill"] = d
     if d is not None and (not d["ok"] or d["stale"]) and out.get("ok"): out["ok"] = False; out["status"] = "the last restore drill failed" if not d["ok"] else "no restore drill for over 35 days"
+    if db:
+        from .second_copy import state
+        out["second"] = s = state(db)      # OFF: says nothing
+        if s["problem"] and out.get("ok"): out["ok"] = False; out["status"] = s["problem"]
     return out
 
 

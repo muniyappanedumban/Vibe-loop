@@ -85,6 +85,7 @@ SETTINGS = [
     _s("limits.compareStaleHours", "global", "Price compare: hours a partner's price is shown", "int", 24, True, "R143: an older price isn't shown any more.", min=1, max=168),
     _s("limits.businessPlanSeats", "global", "Business plans: people in the business's workspace with the plan", "int", 0, True, "R153 (features.businessPlans, OFF): 0 = the plan adds nothing above the free limit.", min=0, max=1000),
     _s("limits.businessPlanUpdates", "global", "Business plans: updates the business may post a day with the plan", "int", 0, True, "R153 (features.businessPlans, OFF): 0 = the plan adds nothing above the free limit.", min=0, max=1000),
+    _s("limits.printKeepDays", "global", "Printing: days a customer's file is kept", "int", 7, True, "Files go when a job is collected, refused or called off. This is the most for a job nobody finishes.", min=1, max=30),
     _s("limits.onetapKeepDays", "global", "OneTap: days a finished order's text is kept", "int", 90, True, "R114 (vibeloop8): then the text and the person go from the row; the owner to confirm the number.", min=1, max=3650),
     _s("limits.assessmentMinutes", "global", "Assessment: minutes per test", "int", 30, True, "R96.", min=5, max=180),
     _s("limits.reactRatePerUser10m", "global", "Reactions + comment likes per person per 10 min", "int", 300, True, "Scale suite (vibeloop8): over this a person gets 429.", min=10, max=100_000),
@@ -260,6 +261,7 @@ SETTINGS = [
     _s("access.forceUpdate", "global", "Force update", "bool", False, True),
     _s("access.latestAppVersion", "global", "Latest app version (optional update)", "version", "0.0.0", False, "Apps older than this see a dismissible 'update available' note (EM-17-146). Use Minimum + Force update for required updates."),
     _s("access.updateMessage", "global", "Optional update message", "str", "A new version of LoopVib is available.", maxLen=160),
+    _s("limits.wordLinksPerDay", "global", "Links by message one creator can send in a day (comment a word)", "int", 200, True, min=0, max=10000),
     _s("limits.commentVideoMaxSec", "global", "Longest video reply in comments (seconds)", "int", 30, False, min=5, max=120),
     _s("limits.autoHideReports", "global", "Auto-hide a post after N reports (0 = off)", "int", 5, True, min=0, max=1000),
 ]

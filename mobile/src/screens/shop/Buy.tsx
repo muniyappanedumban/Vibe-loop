@@ -1,0 +1,105 @@
+// The shop: cart, where and when, how to pay, and the order placed (features.shop, OFF). One payment for many shops; every charge is shown before it.
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import { C, S, T } from '../../theme/tokens';
+import { Btn, Card, Chip, Field, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
+import { Icon } from '../../components/Icon';
+import { inDigits, inr, validINPhone } from '../../lib/locale';
+import { t as $t, useSwitch } from '../../lib/config';
+import { PhoneField } from '../../components/PhoneField';
+import { PaySheet } from '../../components/PaySheet';
+import { When } from '../MyPlans';
+import { cartStop, nextQty, openPay, PIN, wayStop } from '../../shop/rules';
+import { shop, usePart, useShop } from '../../shop/api';
+import type { Cart, Line, Order, Pay } from '../../shop/types';
+import { bold, Costs, failed, gap, head, keepCart, Pic, putLine, rupees, ShopPage, useLoad, useSoft, wrap } from './bits';
+
+const stopText = (c: Cart): string | null => ({ empty: $t('app.shop.stop_empty', 'Your cart is empty.'), line: $t('app.shop.stop_line', 'One product can’t be ordered as it is. Change it or take it out.'), sum: $t('app.shop.stop_sum', 'The total isn’t right. Pull down to load it again.') } as const)[cartStop(c) ?? 'empty'];
+function LineRow({ l, busy, onQty, onOpen }: { l: Line; busy: boolean; onQty: (n: number) => void; onOpen: () => void }) {
+  const soft = useSoft(); const less = nextQty(l.qty, -1, l.max), more = nextQty(l.qty, 1, l.max); const b = { width: 44, height: 44, borderRadius: 22, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: soft };
+  return <View style={{ flexDirection: 'row', gap: S.md, paddingVertical: S.sm }}>
+    <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={l.name}><Pic uri={l.picture} size={64} /></Pressable>
+    <View style={{ flex: 1, minWidth: 0 }}><Text style={bold()}>{l.name}{l.variant ? `, ${l.variant}` : ''}</Text><Text style={T.small}>{l.qty > 1 ? $t('app.shop.each', '{p} each').replace('{p}', rupees(l.price)) : rupees(l.price)}</Text>
+      {l.problem ? <Text accessibilityLiveRegion="polite" style={{ color: C.danger, fontSize: 13, marginTop: 2 }}>{l.problem}</Text> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: 6 }}>
+        <Pressable disabled={busy} onPress={() => onQty(less)} accessibilityRole="button" accessibilityLabel={less === 0 ? $t('app.shop.take_out', 'Take out') : $t('app.shop.one_less', 'One less')} style={b}>{less === 0 ? <Icon name="trash" size={17} color={C.violet} /> : <Text style={{ color: C.violet, fontSize: 20, fontWeight: '700' }}>−</Text>}</Pressable>
+        <Text accessibilityLabel={$t('app.shop.qty_n', '{n} in the cart').replace('{n}', String(l.qty))} style={[bold(), { minWidth: 24, textAlign: 'center' }]}>{l.qty}</Text>
+        <Pressable disabled={busy || more <= l.qty} onPress={() => onQty(more)} accessibilityRole="button" accessibilityLabel={$t('app.shop.one_more', 'One more')} style={[b, more <= l.qty && { opacity: 0.4 }]}><Icon name="plus" size={17} color={C.violet} /></Pressable>
+        <Text style={[bold(), { marginLeft: 'auto' }]}>{inr(l.price * l.qty)}</Text></View></View></View>;
+}
+
+export function ShopCart({ navigation }: any) {
+  const { d, load, put, state } = useLoad(() => shop.cart().then(keepCart), []); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [code, setCode] = useState(''); const offers = usePart('offers'), points = usePart('rewards');
+  const run = async (fn: () => Promise<Cart>) => { if (busy) return; setBusy(true); try { put(keepCart(await fn())); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
+  const stop = d ? cartStop(d) : null;
+  return <ShopPage onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Buy.my_cart", "My cart")} sub={d && d.parts.length > 1 ? $t('app.shop.n_shops', '{n} shops, one payment').replace('{n}', String(d.parts.length)) : undefined} />{state}
+    {d && stop === 'empty' ? <><LoadState empty={stopText(d)} /><Btn title={$t("app.screens.shop.Buy.look_around", "Look around")} onPress={() => navigation.navigate('ShopHome')} /></> : null}
+    {d && stop !== 'empty' ? <>
+      {d.parts.map(p => <View key={p.store.id}><Text style={head()}>{p.store.name}</Text><Card style={{ paddingVertical: 4 }}>{p.lines.map(l => <LineRow key={l.id} l={l} busy={busy} onOpen={() => navigation.push('ShopProduct', { id: l.productId })} onQty={n => run(() => putLine(l.productId, l.variantId, n))} />)}</Card></View>)}
+      {offers ? <Card style={gap}>{d.offer ? <Row icon="gift" title={$t('app.shop.offer_used', 'Offer {c}').replace('{c}', d.offer)} right={<Chip label={$t("app.screens.shop.Buy.take_off", "Take off")} onPress={() => run(() => shop.setCart({ offer: null }))} />} /> : <View style={{ flexDirection: 'row', gap: S.sm, alignItems: 'flex-end' }}><View style={{ flex: 1 }}><Field label={$t("app.screens.shop.Buy.offer_code_optional", "Offer code (optional)")} value={code} autoCapitalize="characters" maxLength={24} onChangeText={setCode} /></View><View style={{ marginBottom: S.md }}><Btn small title={$t("app.screens.shop.Buy.use", "Use")} disabled={busy || !code.trim()} onPress={() => run(async () => { const c = await shop.setCart({ offer: code.trim() }); setCode(''); return c; })} /></View></View>}</Card> : null}
+      {points && d.points && d.points.have > 0 ? <Card style={gap}><ToggleRow label={$t('app.shop.use_points', 'Use my {n} points').replace('{n}', String(d.points.have))} value={d.points.use} onChange={usePoints => run(() => shop.setCart({ usePoints }))} />{d.points.worth > 0 ? <Text style={T.small}>{$t('app.shop.points_worth', 'Worth {p} on this order').replace('{p}', inr(d.points.worth))}</Text> : null}</Card> : null}
+      <View style={gap}><Costs costs={d.costs} total={d.total} gst={d.gstIncluded} /></View>
+      {stop ? <Text accessibilityLiveRegion="polite" style={{ color: C.danger, ...gap }}>{stopText(d)}</Text> : null}
+      <Btn style={gap} title={$t("app.screens.shop.Buy.continue", "Continue")} disabled={busy || !!stop} onPress={() => navigation.navigate('ShopCheckout')} /></> : null}
+  </ShopPage>;
+}
+
+const NEW = { label: '', name: '', phone: '', text: '', pin: '' };
+function Addresses({ now, onPick, onErr }: { now: string | null; onPick: (id: string) => void; onErr: (m: string) => void }) {
+  const { d, load, state } = useLoad(() => shop.addresses(), []); const [f, setF] = useState<typeof NEW | null>(null); const [busy, setBusy] = useState(false);
+  const ok = !!f && f.name.trim().length > 1 && validINPhone(f.phone) && f.text.trim().length > 5 && PIN.test(f.pin);
+  const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { onErr(failed(e)); } finally { setBusy(false); } };
+  const save = () => run(async () => { if (!f) return; const a = await shop.addAddress({ ...f, label: f.label.trim() || $t('app.shop.home_label', 'Home'), name: f.name.trim(), text: f.text.trim(), phone: `+91${inDigits(f.phone)}` }); setF(null); await load(); onPick(a.id); });
+  return <Card style={gap}>{state}{d?.map(a => <Row key={a.id} icon={a.id === now ? 'check' : 'pin'} title={a.label} sub={`${a.name}, ${a.text}, ${a.pin}`} onPress={() => onPick(a.id)} right={a.id === now ? <Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.shop.Buy.chosen", "Chosen")}</Text> : <Chip label={$t("app.screens.shop.Buy.remove", "Remove")} onPress={() => run(async () => { await shop.dropAddress(a.id); await load(); })} />} />)}
+    {f ? <View style={gap}><Field label={$t("app.screens.shop.Buy.name_for_this_address", "Name for this address")} placeholder={$t("app.screens.shop.Buy.home_work", "Home, Work")} value={f.label} maxLength={30} onChangeText={label => setF({ ...f, label })} /><Field label={$t("app.screens.shop.Buy.who_receives_it", "Who receives it")} value={f.name} maxLength={80} autoComplete="name" onChangeText={name => setF({ ...f, name })} />
+      <PhoneField value={f.phone} onChange={phone => setF({ ...f, phone })} /><Field label={$t("app.screens.shop.Buy.house_street_town", "House, street, town")} value={f.text} maxLength={300} multiline onChangeText={text => setF({ ...f, text })} /><Field label={$t("app.screens.shop.Buy.pin_code", "PIN code")} value={f.pin} maxLength={6} keyboardType="number-pad" onChangeText={x => setF({ ...f, pin: x.replace(/\D/g, '') })} />
+      <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.screens.shop.Buy.only_the_shops_and_drivers_of_your_order", "Only the shops and drivers of your order see this, and only while they need it.")}</Text>
+      <View style={wrap}><Btn small title={$t("app.screens.shop.Buy.save", "Save")} disabled={!ok || busy} onPress={save} /><Btn small kind="ghost" title={$t("app.screens.shop.Buy.cancel", "Cancel")} onPress={() => setF(null)} /></View></View>
+      : d ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t("app.screens.shop.Buy.add_an_address", "Add an address")} onPress={() => setF(NEW)} /> : null}</Card>;
+}
+
+const changed = () => $t('app.shop.changed', 'Something changed. Look at the new total, then try again.');
+const newKey = () => `o${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
+export function ShopCheckout({ navigation }: any) {
+  const { d, load, put, state } = useLoad(() => shop.cart().then(keepCart), []); const pays = useLoad(() => shop.payWays(), []); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [list, setList] = useState(false); const [step, setStep] = useState<1 | 2>(1);
+  const [pay, setPay] = useState<string | null>(null); const [ok, setOk] = useState(false); const key = useRef(newKey()); const held = useRef<string | null>(null); const canLater = useSwitch('shopLater'); const [later, setLater] = useState<number | null | undefined>(null); const [first] = useState(() => Math.ceil((Date.now() + 7_200_000) / 1_800_000) * 1_800_000); const [done, setDone] = useState<Order & { pay?: Pay | null } | null>(null);
+  const run = async (fn: () => Promise<Cart>) => { if (busy) return; setBusy(true); try { put(keepCart(await fn())); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
+  const open = openPay(pays.d ?? []); const chosen = open.find(w => w.id === pay) ?? null; const noReturn = d?.parts.flatMap(p => p.noReturn) ?? []; const stop = d ? wayStop(d) : 'way'; const bad = d ? cartStop(d) : 'empty'; const marked = !!d?.mark;
+  useEffect(() => { if (!pay && open.length === 1) setPay(open[0].id); }, [pays.d]);      // eslint-disable-line react-hooks/exhaustive-deps
+  // The key stays the same when the answer got lost, so trying again never makes a second order.
+  // Paying online holds the products first (a few minutes) and uses the key the server gave; cash uses our own.
+  const place = async () => { if (busy || !d || !chosen || stop || bad || !marked) return; setBusy(true);
+    let mark = d.mark;
+    try { if (chosen.id !== 'cash' && held.current !== chosen.id) { const h = await shop.checkout(chosen.id); if (h.cart.mark !== d.mark) { put(keepCart(h.cart)); show(changed(), 'err'); return; } key.current = h.key; held.current = chosen.id; mark = h.cart.mark; }
+      const o = await shop.place({ payWay: chosen.id, key: key.current, mark, noReturnOk: ok, ...(canLater && later ? { laterAt: later } : null) }); key.current = newKey(); useShop.setState({ cart: 0 }); setDone(o); }
+    catch (e: any) { show(failed(e), 'err'); if (e?.status === 409) { key.current = newKey(); held.current = null; const c = e?.body?.detail?.cart as Cart | undefined; if (c) put(keepCart(c)); else await load(); } } finally { setBusy(false); } };
+  if (done) return <Placed o={done} navigation={navigation} />;
+  return <ShopPage onRefresh={load} toast={toast}><Header title={step === 1 ? $t('app.shop.where', 'Where and when') : $t('app.shop.how_pay', 'How to pay')} sub={d ? inr(d.total) : undefined} onBack={step === 2 ? () => setStep(1) : undefined} />{state}
+    {d && bad === 'empty' ? <LoadState empty={stopText(d)} /> : null}
+    {d && bad !== 'empty' && step === 1 ? <>
+      <Card style={{ paddingVertical: 4 }}><Row icon="pin" title={d.address ? d.address.label : $t('app.shop.no_address', 'No address yet')} sub={d.address ? `${d.address.name}, ${d.address.text}, ${d.address.pin}` : undefined} right={<Chip label={d.address ? $t('app.shop.change', 'Change') : $t('app.shop.add', 'Add')} active={list} onPress={() => setList(x => !x)} />} />
+        <ToggleRow label={$t("app.screens.shop.Buy.call_me_on_arrival", "Call me on arrival")} value={d.callOnArrival} onChange={callOnArrival => run(() => shop.setCart({ callOnArrival }))} /></Card>
+      {list || !d.address ? <Addresses now={d.address?.id ?? null} onErr={m => show(m, 'err')} onPick={addressId => { setList(false); run(() => shop.setCart({ addressId })); }} /> : null}
+      {d.parts.map(p => <View key={p.store.id}><Text style={head()}>{p.store.name}</Text><Card style={{ paddingVertical: 4 }}>{p.ways.map(w => <Row key={w.id} icon={w.id === p.way ? 'check' : w.id === 'collect' ? 'shop' : w.id === 'quick' ? 'bolt' : 'send'} title={w.name} tint={w.open ? C.violet : C.inkSoft} sub={w.open ? w.note ?? undefined : w.why ?? $t('app.shop.way_shut', 'Not possible now')} onPress={w.open && !busy ? () => run(() => shop.setCart({ ways: { [p.store.id]: w.id } })) : undefined} right={<Text style={{ color: C.violet, fontWeight: '700' }}>{!w.open || w.fee === null ? '' : w.fee === 0 ? $t('app.shop.free', 'Free') : inr(w.fee)}</Text>} />)}
+        {!p.ways.length ? <Text style={[T.small, { paddingVertical: S.sm }]}>{$t("app.screens.shop.Buy.this_shop_can_t_reach_this_address", "This shop can’t reach this address.")}</Text> : null}</Card></View>)}
+      {canLater ? <Card style={gap}><ToggleRow label={$t('app.shop.later', 'Order for later')} value={later !== null} onChange={v => setLater(v ? first : null)} />{later !== null ? <When from={first} future onChange={setLater} /> : null}</Card> : null}
+      <Text style={[T.small, gap]}>{$t("app.screens.shop.Buy.delivery_times_are_what_the_shop_expects", "Delivery times are what the shop expects, not a promise.")}</Text>
+      <Btn style={gap} title={stop === 'address' ? $t('app.shop.need_address', 'Add an address first') : stop === 'way' ? $t('app.shop.need_way', 'Choose how it comes') : $t('app.shop.continue', 'Continue')} disabled={busy || !!stop || !!bad || !marked || later === undefined} onPress={() => setStep(2)} /></> : null}
+    {d && bad !== 'empty' && step === 2 ? <>
+      {pays.state}{pays.d ? <Card style={{ paddingVertical: 4 }}>{pays.d.map(w => <Row key={w.id} icon={w.id === pay && w.open ? 'check' : 'wallet'} tint={w.open ? C.violet : C.inkSoft} title={w.name} sub={w.open ? w.note ?? undefined : w.why ?? $t('app.shop.pay_shut', 'Not open yet')} onPress={w.open ? () => setPay(w.id) : undefined} right={w.open ? <Text style={{ color: C.violet, fontWeight: '700' }}>{w.id === pay ? $t('app.shop.chosen', 'Chosen') : $t('app.shop.choose', 'Choose')}</Text> : <View />} />)}</Card> : null}
+      {pays.d && !open.length ? <Text style={[{ color: C.ink }, gap]}>{$t("app.screens.shop.Buy.no_way_to_pay_is_open_for_this_order_yet", "No way to pay is open for this order yet. Your cart stays as it is.")}</Text> : null}
+      <View style={gap}><Costs costs={d.costs} total={d.total} gst={d.gstIncluded} /></View>
+      {noReturn.length ? <Card style={gap}><Text style={bold()}>{$t("app.screens.shop.Buy.can_t_be_sent_back", "Can’t be sent back")}</Text><Text style={[T.small, { marginVertical: 4 }]}>{noReturn.join(', ')}</Text><Text style={T.small}>{$t("app.screens.shop.Buy.damaged_wrong_missing_or_not_fresh_you_s", "Damaged, wrong, missing or not fresh: you still get your money back or a new one.")}</Text><ToggleRow label={$t("app.screens.shop.Buy.i_understand", "I understand")} value={ok} onChange={setOk} /></Card> : null}
+      <Text style={[T.small, gap]}>{$t("app.screens.shop.Buy.you_can_cancel_free_until_the_shop_accep", "You can cancel free until the shop accepts. LoopVib never keeps your card number.")}</Text>
+      <Btn style={gap} title={busy ? $t('app.shop.placing', 'Placing the order…') : $t('app.shop.place', 'Place the order')} disabled={busy || !chosen || !!stop || !!bad || !marked || (noReturn.length > 0 && !ok)} onPress={place} /></> : null}
+  </ShopPage>;
+}
+
+function Placed({ o, navigation }: { o: Order & { pay?: Pay | null }; navigation: any }) {
+  const toPay = !!o.pay?.payUrl; const [open, setOpen] = useState(toPay);      // the shop is told only when the payment is confirmed
+  return <ShopPage><Header title={toPay ? $t('app.shop.pay_now', 'Pay for your order') : $t("app.screens.shop.Buy.order_placed", "Order placed")} sub={$t('app.shop.number', 'Number {n}').replace('{n}', o.number)} onBack={() => navigation.navigate('ShopHome')} />
+    <Card style={{ paddingVertical: 4 }}>{o.parts.map(p => <Row key={p.id} icon="clock" title={p.store.name} sub={p.reach ?? undefined} right={<Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.shop.Buy.waiting", "Waiting")}</Text>} />)}</Card>
+    <View style={gap}><Costs costs={o.costs} total={o.total} /></View>
+    {toPay ? <><Text style={[T.small, gap]}>{$t('app.shop.pay_note', 'The shops are told when your payment is confirmed. Your products are kept for you for a few minutes.')}</Text><Btn style={gap} title={$t('app.shop.pay_open', 'Pay now')} onPress={() => setOpen(true)} /><PaySheet order={open ? { ...o.pay!, amount: o.total } : null} title={o.number} onClose={() => setOpen(false)} /></> : <Text style={[T.small, gap]}>{$t("app.screens.shop.Buy.the_shops_have_been_told_you_can_cancel_", "The shops have been told. You can cancel free until a shop accepts.")}</Text>}
+    <Btn style={gap} title={$t("app.screens.shop.Buy.see_my_order", "See my order")} onPress={() => navigation.replace('ShopOrder', { id: o.id })} /><Btn style={gap} kind="ghost" title={$t("app.screens.shop.Buy.keep_shopping", "Keep shopping")} onPress={() => navigation.navigate('ShopHome')} /></ShopPage>;
+}

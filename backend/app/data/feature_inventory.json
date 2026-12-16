@@ -1,4 +1,37 @@
 {
+"ownRaji": {"name": "RAJI for our other apps", "purpose": "Asks by voice or text: food, a ride, where is it, what did I spend. The person presses and pays in the app.", "category": "future", "place": "LoopVib", "status": "development"},
+"ownWeek": {"name": "My lunch week", "purpose": "Five lunches with a money limit. It asks in the morning; nothing is ordered by itself.", "category": "future", "place": "LoopVib", "status": "development"},
+"ownStore": {"name": "A store's one list", "purpose": "Orders of LoopVib and of the joined apps in one list for the store.", "category": "future", "place": "LoopVib", "status": "development"},
+"ownGrow": {"name": "Grow my store", "purpose": "How the store's videos did, the hour people look, and tools for photos, offers and answers.", "category": "future", "place": "LoopVib", "status": "development"},
+ "commentLinkAds": {"name": "Ad goal: link by message", "purpose": "The same as a goal in Ads Manager, with counts of words, messages and openings.", "category": "future", "place": "LoopVib", "status": "development"},
+ "commentLink": {"name": "Comment a word, get the link", "purpose": "Who comments the chosen word gets the creator's link in a private message, once. Blocked people get nothing.", "category": "future", "place": "LoopVib", "status": "development"},
+ "movingWallpaper": {"name": "Moving chat wallpaper", "purpose": "A short own video behind one chat. Only the person sees it; it stands still when the battery is low.", "category": "future", "place": "LoopVib", "status": "development"},
+ "listPerson": {"name": "Lists with a person and a day", "purpose": "A line of a shared list can say who it is for and by which day.", "category": "future", "place": "LoopVib", "status": "development"},
+ "chatActs": {"name": "Act on a message", "purpose": "A date, a phone number, an address, a flight number or an amount in a message becomes a small card with buttons. Read on the phone only.", "category": "future", "place": "LoopVib", "status": "development"},
+ "knownAboutMe": {"name": "What is known about me", "purpose": "One page that shows a person what LoopVib keeps about them, and who can see it. Only their own data.", "category": "future", "place": "LoopVib", "status": "development"},
+ "boardParts": {"name": "Boards with parts", "purpose": "Parts inside a saved board, and planning one board together with friends.", "category": "future", "place": "LoopVib", "status": "development"},
+ "readsPage": {"name": "Reading page", "purpose": "A quiet page for one long story: text size, listen, save and follow.", "category": "future", "place": "LoopVib", "status": "development"},
+ "reads": {"name": "Reads", "purpose": "A place for long stories from posts: topics, reading time, newest first or from people a person follows.", "category": "future", "place": "LoopVib", "status": "development"},
+ "myDayRings": {"name": "My Day: Habit rings", "purpose": "People see their own habits as rings in My Day, with days in a row and a rest day.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayGarden": {"name": "My Day: Year garden", "purpose": "The Vibe meter also shows the whole year: one flower for each day, in the colour of how they felt.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayRoutines": {"name": "My Day: Routines", "purpose": "People make a morning or evening list of small steps and go through it one by one.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayFriend": {"name": "My Day: Little friend", "purpose": "A small plant that grows on the days a person cared for themselves. It never gets ill.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayJars": {"name": "My Day: Savings jars", "purpose": "People note what they put aside for something, as a jar that fills. LoopVib holds no money.", "category": "future", "place": "My Day", "status": "development"},
+ "jarTogether": {"name": "Savings jars: together", "purpose": "Two friends can fill one savings jar together. Each writes their own amounts; no money moves.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayTimer": {"name": "My Day: Focus timer", "purpose": "A focus timer of 10 to 50 minutes that holds back notifications until it ends.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayHead": {"name": "RAJI: Empty my head", "purpose": "People say or type everything on their mind, and RAJI sorts it into tasks, dates, shopping, ideas and messages.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayEnergy": {"name": "RAJI: Plan by energy", "purpose": "RAJI puts hard work in the hours a person has most energy, and easy work in the others.", "category": "future", "place": "My Day", "status": "development"},
+ "myDayBrief": {"name": "RAJI: Morning brief", "purpose": "RAJI reads out the day: plans, dates and replies that wait, at a time the person picks.", "category": "future", "place": "My Day", "status": "development"},
+ "rajiParts": {"name": "RAJI: Help with the new parts", "purpose": "A sentence to RAJI opens the right part with the words filled in. RAJI saves nothing itself: the person taps Save.", "category": "future", "place": "RAJI", "status": "development"},
+ "rajiOwnTasks": {"name": "RAJI: Tasks in own words", "purpose": "A person writes a task in their own words and sees When, Then and And before it starts. No money, and nothing is sent without their yes.", "category": "future", "place": "RAJI", "status": "development"},
+ "photoLight": {"name": "Light and colour for photos", "purpose": "Sliders for exposure, contrast, highlights, shadows and warmth. The photo is worked on only on the person's own phone.", "category": "future", "place": "LoopVib", "status": "development"},
+ "videoColour": {"name": "Video colour", "purpose": "Temperature, tint and an own look file (.cube) for a person's own video. Our server makes a new file; the original stays.", "category": "future", "place": "LoopVib", "status": "development"},
+ "proCamera": {"name": "Pro camera view", "purpose": "A grid, a level, a light graph and the sound level in the Make camera. Focus can be held on iPhone.", "category": "future", "place": "LoopVib", "status": "development"},
+ "swipeSplit": {"name": "One picture across slides", "purpose": "Cuts a wide photo into 2 to 10 slides for one post, so it goes on from slide to slide. Made on the phone.", "category": "future", "place": "LoopVib", "status": "development"},
+ "moodSplit": {"name": "Split for Moods", "purpose": "Cuts a long video into parts of 15, 30, 60 or 90 seconds, in order, ready to post as Moods.", "category": "future", "place": "LoopVib", "status": "development"},
+ "fileChange": {"name": "Change or shrink a file", "purpose": "Smaller videos and photos, a video as a moving picture, another photo type, and up to 20 photos as one PDF.", "category": "future", "place": "LoopVib", "status": "development"},
+ "birthdayNumber": {"name": "Birthday number poster", "purpose": "The age as a big number filled with the person's own photo, in Photo Maker.", "category": "future", "place": "LoopVib", "status": "development"},
+ "sideBySide": {"name": "Two things side by side", "purpose": "A card that compares two things: names, up to five lines for each, in Design maker.", "category": "future", "place": "LoopVib", "status": "development"},
   "savedPay": {
     "name": "Saved ways to pay",
     "purpose": "People can keep a card or UPI for next time. Only a token is kept, never a number. Test mode until a gateway is approved",
@@ -125,6 +158,20 @@
     "place": "Story maker",
     "status": "development"
   },
+  "orderProof": {
+    "name": "Packing photos",
+    "purpose": "Photos of an order before packing, after packing, at pick up and at the door. The buyer answers: right, or not right and why. Only the two of them open the photos",
+    "category": "future",
+    "place": "Orders, and the chat with the shop",
+    "status": "development"
+  },
+  "orderProofMust": {
+    "name": "Packing photos are needed",
+    "purpose": "An order can be marked ready only after the packing photos are added",
+    "category": "future",
+    "place": "Orders",
+    "status": "development"
+  },
   "cameraScript": {
     "name": "Script on screen",
     "purpose": "The person's own words roll over the camera while they record: speed, letter size and pause. Never in the video, never sent",
@@ -137,6 +184,27 @@
     "purpose": "Two numbers (new messages, alerts) and a post button on the phone's home screen. No name and no word from a chat. Android; iPhone needs the Apple account",
     "category": "future",
     "place": "The phone's home screen",
+    "status": "development"
+  },
+  "shopRing": {
+    "name": "Orders that ring",
+    "purpose": "A new order rings on the store's phones, a new job on the driver's, until somebody answers or the time ends. Full screen on Android when the person allows it. No name or address on a locked phone",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopDrivers": {
+    "name": "Delivery people",
+    "purpose": "People aged 18 or over join to deliver with their own two or three-wheeler: papers, a staff check, jobs near their place, the door code, nobody at home, the day's money and help. Staff say the final yes",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopLiveMap": {
+    "name": "Where my order is",
+    "purpose": "The buyer sees the driver on a map while the order is on the way. Only the newest place is kept, and it is gone when the job ends",
+    "category": "future",
+    "place": "The shop",
     "status": "development"
   },
   "liveLocation": {
@@ -4602,5 +4670,11 @@
     "purpose": "Finance staff see profit and loss and the balance sheet from the double-entry books",
     "category": "utility",
     "place": "Finance"
+  },
+  "keyNotices": {
+    "name": "Notice before a key ends",
+    "purpose": "Staff who look after a key are told before its last day. Nothing is switched off by a date",
+    "category": "utility",
+    "place": "Admin"
   }
 }

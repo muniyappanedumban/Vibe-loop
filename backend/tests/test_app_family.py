@@ -25,7 +25,7 @@ def test_hidden_until_approved_and_platform_links(client, admin, riya):
     pend = client.get("/admin/app-family", headers=mk).json()["pending"]; assert len(pend) == 2
     approve_all(client, mk)
     a = client.get("/apps/family?platform=android", headers=riya).json()
-    assert a["enabled"] and a["items"][0]["link"] == {"platform": "android", "url": PLAY, "kind": "play_store", "appUrl": None}
+    assert a["enabled"] and a["items"][0]["link"] == {"platform": "android", "url": PLAY, "kind": "play_store", "appUrl": None, "package": "store.shopkart.app"}
     assert client.get("/apps/family?platform=ios", headers=riya).json()["items"][0]["link"]["kind"] == "app_store"
     assert client.get("/apps/family?platform=web", headers=riya).json()["enabled"] is False   # no web link → no dead card
     assert [i["id"] for i in a["items"]] == ["shopkart"]                                       # NXA Ride still off, LoopVib never a card
@@ -224,3 +224,25 @@ def test_proposer_withdraws_own_change_in_both_positions(client, admin, riya):
         assert client.get("/admin/app-family", headers=admin).json()["live"] == before                             # nothing went live
     done = client.put("/admin/app-family/apps/shopkart", headers=admin, json=SHOPKT).json()
     assert act(mk, done, "approve") == 200 and act(admin, done, "withdraw") == 404             # a decided change can't be withdrawn
+
+def test_our_own_apps_start_off_and_go_to_the_right_people(client, admin, riya, monkeypatch):
+    """16 Dec: five own apps with their store pages, all OFF; partner apps go to stores or drivers; Android gets the app's name; a removed one stays away."""
+    import pathlib, re
+    from app import make_send, routes_app_family as F
+    food, shop = F.OWN_APPS[0][0], F.OWN_APPS[1][0]
+    ts = (pathlib.Path(__file__).parents[2] / "mobile/src/lib/sisterApps.ts").read_text()
+    assert re.findall(r"'([\w.]+)'", re.search(r"PACKAGES = \[(.*?)\]", ts).group(1)) == [a[3] for a in F.OWN_APPS]
+    mk = second_staff(client); apps = client.get("/admin/app-family", headers=mk).json()["live"]["apps"]
+    assert all(apps[a[0]]["enabled"] is False for a in F.OWN_APPS) and apps[food]["ios"]["kind"] == "app_store"
+    client.put("/admin/app-family/section", headers=admin, json={"enabled": True, "title": "Our apps", "reason": "turn on"})
+    for aid in (food, shop):
+        x = {k: v for k, v in apps[aid].items() if k in F.AppIn.model_fields}
+        for p in ("android", "ios", "web"): x[p].pop("kind", None)
+        r = client.put(f"/admin/app-family/apps/{aid}", headers=admin, json={**x, "enabled": True, "reason": "turn on"}); assert r.status_code == 200, r.text
+    approve_all(client, mk); see = lambda p="android": client.get(f"/apps/family?platform={p}", headers=riya).json()["items"]      # noqa: E731
+    monkeypatch.setattr(make_send, "people_ids", lambda db, who, ids: set())
+    assert [i["id"] for i in see()] == [food] and see()[0]["link"]["package"] == F.OWN_APPS[0][3] and "package" not in see("ios")[0]["link"] and F.OWN_APPS[0][5] in see("ios")[0]["link"]["url"]
+    monkeypatch.setattr(make_send, "people_ids", lambda db, who, ids: set(ids) if who == "stores" else set())
+    assert [i["id"] for i in see()] == [food, shop]
+    client.delete("/admin/app-family/apps/nxadriver?reason=not%20now", headers=admin); approve_all(client, mk)
+    left = client.get("/admin/app-family", headers=mk).json()["live"]["apps"]; assert "nxadriver" not in left and F.OWN_APPS[2][0] in left

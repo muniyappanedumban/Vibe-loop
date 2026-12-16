@@ -302,6 +302,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {(p as any).audience !== 'quiet' && (p as any).audience !== 'circle' && (p as any).audience !== 'chosen' ? <Pressable onPress={() => { setMenu(false); openAdvertise(); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.advertise_this_drop_adforge_campaign", "Advertise this Drop · Adforge campaign")}</Text></Pressable> : null}
           {dlOn ? <SaveMedia postId={p.id} done={() => setMenu(false)} /> : null}
           {codeOn && !p.collab ? <Pressable onPress={() => { setMenu(false); navigation.navigate('LockPost', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="lock" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.SocialMore.lock', "Secret code")}</Text></Pressable> : null}
+          {require('../lib/config').useConfig.getState().cfg?.features?.commentLink === true ? <Pressable onPress={() => { setMenu(false); navigation.navigate('CommentLinks', { postId: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="comment" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.CommentLinks.menu', 'Send a link to who comments a word')}</Text></Pressable> : null}
           {plinkOn && (p as any).audience !== 'chosen' ? <Pressable onPress={() => { setMenu(false); navigation.navigate('PrivateLink', { id: p.id }); }} style={s.niRow} accessibilityRole="button"><Icon name="link" size={16} color={C.ink} /><Text style={s.niT}>{$t('app.screens.Social.private_link', 'Private link · ends by itself')}</Text></Pressable> : null}
           {statsOn ? <Pressable onPress={() => { setMenu(false); navigation.navigate('ReachWindows', { postId: p.id, mode: 'glow' }); }} style={s.niRow} accessibilityRole="button"><Icon name="chart" size={16} color={C.ink} /><Text style={s.niT}>{$t("app.screens.Social.analytics_reach_over_time", "Analytics · reach over time")}</Text></Pressable> : null}
           {(p as any).earlyAccess?.mine && (p as any).earlyAccess.priced ? <Pressable onPress={() => { setMenu(false); const ea = (p as any).earlyAccess; apiCall<any>('PUT', `/posts/${p.id}/early-access`, { hours: ea.until ? 0 : Math.min(24, ea.maxHours) }).then(() => { flash(ea.until ? $t('app.screens.Social.early_off', 'Everyone can see it now') : $t('app.screens.Social.early_on', 'Paying fans see it first')); }).catch((e: any) => flash(e.message, 'err')); }} style={s.niRow} accessibilityRole="button"><Icon name="star" size={16} color={C.ink} /><Text style={s.niT}>{(p as any).earlyAccess.until ? $t('app.screens.Social.early_end', 'End early access now') : $t('app.screens.Social.early_start', 'Early access for paying fans')}</Text></Pressable> : null}
@@ -363,7 +364,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
       {p.canvas?.audio ? <CanvasAudio url={p.canvas.audio.url} title={p.canvas.audio.title} /> : null}
       {inDetail ? mv.viewer : null}{inDetail ? nv.viewer : null}
       {hides('sound') ? null : <SoundChip sound={(p as any).sound} navigation={navigation} />}
-      {hides('products') ? null : <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} />}
+      {hides('products') ? null : <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} by={{ id: p.by, name: c.name, mine: p.by === 'me' || !!p.mine }} />}
       {inDetail && !(p as any).canvas?.repostOf ? <WorthItLine postId={p.id} mine={p.by === 'me'} navigation={navigation} /> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 9 : 14, paddingHorizontal: tight ? 12 : 14, paddingTop: S.md }}>
         {canLike(p) ? <Pressable accessibilityRole="button" onPress={() => setPick(!pick)} onLongPress={() => setPick(true)} hitSlop={{ top: 10, bottom: 10, left: 5, right: 5 }} accessibilityLabel={$t("app.screens.Social.react", "React")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -667,9 +668,10 @@ export function Motion({ navigation }: any) {
   const current = useRef<string | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);   // only the visible Flick plays (audio fix)
   const at = useRef(0);   // the page in view
-  const still = !!stopped && stopped === activeId; const clean = hides && !bars && !still;
+  const [shopOpen, setShopOpen] = useState<string | null>(null); const still = !!stopped && stopped === activeId; const held = still || (!!shopOpen && shopOpen === activeId);      // the product list of this video is open: the buttons stay
+  const clean = hides && !bars && !held;
   useEffect(() => { setBars(true); }, [activeId, hides]);
-  useEffect(() => { if (!hides || !bars || still || !focused || !activeId) return; const h = setTimeout(() => setBars(false), own.ms); return () => clearTimeout(h); }, [hides, bars, still, focused, activeId, own.ms]);
+  useEffect(() => { if (!hides || !bars || held || !focused || !activeId) return; const h = setTimeout(() => setBars(false), own.ms); return () => clearTimeout(h); }, [hides, bars, held, focused, activeId, own.ms]);
   useEffect(() => { hideBars(clean && focused); return () => hideBars(false); }, [clean, focused]);
   const onView = useRef(({ viewableItems }: any) => {
     if (viewableItems?.[0]?.index != null) { at.current = viewableItems[0].index; if (at.current > 0) setSwiped(true); setStopped(null); }
@@ -745,6 +747,7 @@ export function Motion({ navigation }: any) {
               {(p as any).edit?.next ? <WhatNext key={p.id} id={p.id} navigation={navigation} flick /> : null}
               <Ev motionKey="glow.sound_tag" kind="pop" when={activeId === p.id} trigger={activeId}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: S.sm }}><FlickSound postId={p.id} has={!!p.sound} navigation={navigation}><Icon name="music" size={14} color="#fff" /><Text style={{ color: 'rgba(255,255,255,0.8)', fontWeight: '600', fontSize: 12 }}>{$t("app.screens.Social.original_audio", "Original audio ·")} {c.name}</Text></FlickSound></View></Ev>
               <PlaceStrip p={p} navigation={navigation} light />
+              <ProductTags postId={p.id} count={((p as any).canvas?.products ?? []).length} navigation={navigation} dark onOpen={o => setShopOpen(o ? p.id : null)} by={{ id: p.by, name: c.name, mine: p.by === 'me' || !!p.mine }} />
               {under ? <WatchButtons p={p} list={btns} saved={st.saved.includes(p.id)} active={activeId === p.id} navigation={navigation}>{sound}{more}</WatchButtons> : null}
             </View>
             </View>

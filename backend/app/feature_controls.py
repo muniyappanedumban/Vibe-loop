@@ -28,12 +28,14 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"adsSetAside",      # a money rule of the business account, asked when a campaign is sent (campaign_budget.aside_on)
+NOBODY = {"makeSend",      # staff's own form and the clock that sends (make_send.py)
+          "adsSetAside",      # a money rule of the business account, asked when a campaign is sent (campaign_budget.aside_on)
           "adsVersions", "commentVideoAnswer", "financeStatements", "mediaCostModel",      # release 23: asked while an ad or a post is put together, or by staff pages
           "entSso", "staffGoogleSignIn", "siteVisits", "callStats", "entSlabs", "membersTable", "campaignMirror", "entRequestForm", "forgotPassword", "supportAgeRules", "adsMoreBids", "learnRoute", "learnRouteLanding", "bootstrapBundle", "phoneFirstSignup", "landingSkyline", "legalRules", "placeLanguages", "placePayouts", "skyline",   # vibeloop8 fold: asked by the server with no person (landing, legal pages, place rules, Skyline boot)
           "adworks.qrConnect", "experimentLog", "sectionAge", "signupId", "teenSignup", "adworks.ctaByGoal", "adsPrepayFull", "invoicePdf", "proformaInvoice", "payNotDone", "payMail", "planPause", "debitNotes", "creditsLow", "invoiceRegister", "invoiceNotice", "taxRules",   # vibeloop8 at the fold: R193 middlewares ask before a person is known
                # tab vibeloop4: QR scans and the staff experiment log ask with no person
           
+    "commentLinkAds",      # which ad goals are offered at all: asked while the price list is read, no person in it
     "flameExpiryPush", "codeLogin", "smsCodeLogin", "emailCodeLogin", "passwordLogin", "publishRules", "addons.hush.birthdayBuddy", "addons.hush.countdownTogether", "addons.hush.groupAnniversary", "adsDelivery", "adsManager", "adsOutcomeBilling",
     "installTrack", "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
     "sealsHush", "short_id", "trust", "adCallButton", "businessBuzz", "feedStats", "jobApplicationsExpire", "mediaSizes", "meetingPages", "phoneAccounts",
@@ -41,7 +43,7 @@ NOBODY = {"adsSetAside",      # a money rule of the business account, asked when
     "joinAlerts", "nearCopies", "translation", "certPinning", "e2eeDeviceCheck", "dropAlerts", "pageFollow", "landingHelpAsk",
     # bg vibeloop9, 6 Dec (checked one by one): platform-wide, asked before or without a person: the public ad library page and API, the link
     # recheck and business webhook jobs, the ad group / pool / zone / coupon routes' own on-check, new partner roles, the upload health gate (server state)
-    "adCoupons", "adGroups", "adPools", "adZones", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck", "bizWebhooks",
+    "adCoupons", "keyNotices", "adGroups", "adPools", "adZones", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck", "bizWebhooks",
     "partnerHubRoles", "uploadHealthGate",
     # vl3 (bg vibeloop3), 7 Dec: Ads Manager page gates the server reads with no person (feature(db, None, ...)): the business audiences, creative library,
     # leads inbox and place radius pages, switched for every business at once, the same class as adsManager above

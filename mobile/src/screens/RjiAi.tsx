@@ -14,6 +14,7 @@ import { sectionOn } from '../lib/sectionSwitches';
 import { RjiOutreachEntry } from './RjiOutreach';
 import { RjiMoreEntries } from './RjiMore';
 import { useWakeWord } from '../lib/rjiWake';
+import { RajiOwnWords } from '../components/RajiOwnWords';
 import { step, canUndo, optionNames, word, type Plan } from '../lib/rjiDoIt';
 import { RajiAsk } from './RajiAsk';
 import { RjiCreateEntry } from './RjiCreate';
@@ -42,6 +43,7 @@ import { lastAsk, savedPair, tempTurns } from '../lib/rajiChat';
 import { confirm } from '../lib/dialog';
 import { saveFile } from '../lib/savePng';
 import { talkOn } from './RajiTalk';
+import { RajiHelpMore } from './RajiHelpMore';
 import { fromRji } from '../lib/clearSound';
 import { setSound, soundCfg, useSoundPrefs } from '../lib/soundPrefs';
 import { AudioPlayer } from '../components/AudioPlayer';
@@ -409,6 +411,7 @@ export function RjiTasks() {
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_tasks", "RAJI Tasks")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_ai_tasks", "RAJI Tasks")} sub={$t('app.screens.RjiTasks.sub', 'Reminders and summaries at a time you choose (IST). They survive restarts and pause with Pause all.')} />
+    <RajiOwnWords onStarted={rule => { show(rule ? $t('app.screens.RajiOwn.rule', 'Started. You find it under RAJI Rules.') : $t('app.screens.RajiOwn.started', 'Started')); load(); }} />
     <Card><Field label={$t('app.screens.RjiTasks.text', 'Remind me to…')} value={text} onChangeText={setText} />
       <Field label={$t('app.screens.RjiTasks.when', 'When: "at 6 pm", "tomorrow", "in 2 hours"')} value={at} onChangeText={setAt} />
       <ToggleRow label={$t('app.screens.RjiTasks.daily', 'Every day at this time')} value={daily} onChange={setDaily} />
@@ -488,6 +491,7 @@ function DoIt({ text, busy }: { text: string; busy: boolean }) {
 }
 
 export function RjiSupport({ route }: any) {
+  const nav = useNavigation<any>();
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiSupport === true); const k = useSky(); const { toast, show } = useToast();
   const [q, setQ] = useState(''); const [a, setA] = useState<SupportAnswer | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [details, setDetails] = useState(''); const [url, setUrl] = useState<string | null>(null);
   const superOn = useConfig(x => (x.cfg.features as any).rjiSuperAgent === true);
@@ -520,6 +524,7 @@ export function RjiSupport({ route }: any) {
       {a.contacts ? <Text style={[T.small, { color: k.soft, marginTop: 6 }]}>{JSON.stringify(a.contacts)}</Text> : null}</Card> : null}
     {url ? <AudioPlayer url={url} title={$t("app.screens.RjiAi.rji_ai", "RAJI")} start /> : null}
     {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
+    <RajiHelpMore navigation={nav} />
     <AccountCard />
   </Screen>{toast}</View>;
 }

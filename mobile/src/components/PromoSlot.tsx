@@ -4,7 +4,7 @@ import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { sharedGet } from '../lib/sharedGet';
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Dimensions, Linking, View, Text, Pressable, Image, Platform, StyleSheet } from 'react-native';
+import { AppState, Dimensions, View, Text, Pressable, Image, Platform, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
@@ -13,7 +13,7 @@ import { deviceId } from '../lib/device';
 import { useRoute, inHush, openLink } from '../lib/guard';
 import { track } from '../lib/promoEvents';
 import { framesOf, linkOf, lookOf, placeOn, screenKind, STRIPS, subsEdit, type Cta } from '../lib/promoLook';
-import { onPhone } from '../lib/sisterApps';
+import { ownAppsAsked } from '../lib/ownApps';
 import { watchVisit } from '../lib/tapVisit';
 import { PromoLook } from './PromoLooks';
 
@@ -24,7 +24,7 @@ export const badgeText = (label?: string | null, brand?: string | null) => {
 };
 type Promo = { id: string; version?: number; title: string; body: string; kind: string; mediaUrl?: string | null; url?: string | null; deepLink?: string | null; cta?: string | null; label?: string; brand?: string | null; format?: string; media?: any; frames?: any[]; product?: any; ctaAll?: Cta; note?: string | null; subs?: unknown };
 const phone = { on: (f: (s: string) => void) => { const s = AppState.addEventListener('change', f); return () => s.remove(); }, now: Date.now, wait: (f: () => void, ms: number) => { const t = setTimeout(f, ms); return () => clearTimeout(t); } };
-const ownApps = () => { const u = `/apps/family?platform=${Platform.OS}`; return sharedGet(`family:promo:${useSession.getState().activeId}`, () => call<any>('GET', u), 600_000).then(d => onPhone(d?.items ?? [], x => Linking.canOpenURL(x))).catch(() => ''); };
+const ownApps = () => { const u = `/apps/family?platform=${Platform.OS}`; return sharedGet(`family:promo:${useSession.getState().activeId}`, () => call<any>('GET', u), 600_000).then(d => ownAppsAsked(d?.items ?? [])).catch(() => ''); };
 const SURFACE: Record<string, string> = { home_banner: 'home', feed: 'feed', explore: 'explore', splash: 'launch' };
 export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'feed' | 'chat_list' | 'explore' | 'splash' | 'search' | 'notifications' | 'header' | 'bottombar' | 'raji' | 'webapp' | 'profile' | 'business'; dark?: boolean }) {
   const on = useConfig(s => s.cfg.features.promos !== false); const [p, setP] = useState<Promo | null>(null); const [hidden, setHidden] = useState(false); const end = useLeave('both.moment_onetap_70');

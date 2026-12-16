@@ -244,6 +244,7 @@ META["earlyAccess"] = ("money", "vibeloop4", "money", [])      # L1415, OFF
 META["adsPerson"] = ("ads", "vibeloop4", "money", [])      # owner 12 Dec: per-person ads ON/OFF, ON by default
 META["taxRules"] = ("money", "vibeloop4", "money", [])      # owner decision 2, OFF
 META["campaignMirror"] = ("reach", "vibeloop4", "normal", [])      # 41 decisions #32: web campaigns on the public site, OFF
+META["makeSend"] = ("reach", "vibeloop3", "normal", [])      # make and send: one form for staff, OFF
 META["adsMoreBids"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # vl5 audit #44: CPA/CPE/day/whole-run bids, OFF
 META["forgotPassword"] = ("core", "vibeloop4", "normal", [])      # vl5 audit #31: forgot password by code, OFF
 META["leadChat"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # owner 12 Dec leads part B: chat with a lead, a group per form, OFF
@@ -396,6 +397,7 @@ META.update({"liveTickets": ("money", "vibeloop3", "money", ["money", "scheduled
 META.update({"supportReportFile": ("core", "vibeloop4", "normal", [])})   # R67 support report as a file (staff)
 META.update({k: ("money", "vibeloop6", "money", ["money"]) for k in ("creatorBooks", "creatorSales")})   # creator's costs and profit / shop links, sessions, shared sales
 META.update({"partnerships": ("reach", "vibeloop3", "money", ["adsManager"])})   # paid work between businesses and creators
+META.update({"keyNotices": ("core", "vibeloop4", "normal", [])})   # REST_23 K: a notice before the last day of a key (staff)
 META.update({"settingsHealth": ("core", "vibeloop6", "normal", [])})   # R67 settings health page (staff)
 META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders
 META.update({"smartReplyChoice": ("hush", "vibeloop6", "normal", [])})   # curated 089

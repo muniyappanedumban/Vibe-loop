@@ -156,6 +156,10 @@
 /admin/legal/policies/{slug}/publish-request
 /admin/live/{lid}/stop
 /admin/main-switches/{key}
+/admin/make/{pid}/copy
+/admin/make/{pid}/delete
+/admin/make/{pid}/restore
+/admin/make/{pid}/sent
 /admin/marketing/plans/{pid}
 /admin/marketing/plans/{pid}/spend
 /admin/marketing/plans/{pid}/{action}
@@ -213,6 +217,10 @@
 /admin/roles/{role}
 /admin/roles/{role}/reset
 /admin/safety/alerts/{aid}/view
+/admin/shop-brands/{bid}
+/admin/shop-brands/{bid}/{action}
+/admin/shop/files/{key}.csv
+/admin/shop/reports/{name}
 /admin/site-look/{site}
 /admin/smart-filters/templates/{tid}
 /admin/smart-filters/templates/{tid}/{action}
@@ -304,3 +312,10 @@
 /admin/money/files/{what}
 /admin/rji/languages/{code}
 /admin/win-back/{shop}/{oid}
+/admin/shop/desks/{key}
+/admin/shop/desks/{key}/{rid}
+/admin/shop/places/{key}
+/admin/shop/files/{key}.csv
+/admin/shop/reports/{name}
+/admin/keys/{kid}/care
+/admin/story3d/reports/{h}

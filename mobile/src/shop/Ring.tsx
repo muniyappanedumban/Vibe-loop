@@ -1,0 +1,45 @@
+// Orders that ring (server ring.py; shop + shopRing, OFF): one part for drivers and stores. While LoopVib is open the same ring fills the app; with the phone locked Android does it (plugins/withOrderRing).
+// A store or driver page that answers calls nothing here: the server stops every phone when somebody answers.
+import React, { useCallback, useEffect, useState } from 'react';
+import { AppState, Linking, Platform, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { C, S, T } from '../theme/tokens';
+import { Btn, Card, Row } from '../components/UI';
+import { MoModal } from '../lib/motion';
+import { call, useSession } from '../lib/api';
+import { t as $t, useConfig } from '../lib/config';
+import { onEvent } from '../lib/realtime';
+import { nowRinging, ringLeft, type Ring } from './ringRules';
+
+const K = 'app.shop.Ring.';
+export const useRingOn = () => useConfig(x => (x.cfg.features as any).shop === true && (x.cfg.features as any).shopRing === true);
+/** The phone's own ringing notice of this order goes away (the name VlRing.kt gave it). */
+const hush = (id: string) => { if (Platform.OS !== 'web') try { require('expo-notifications').dismissNotificationAsync(`ring-${id}`).catch(() => {}); } catch {} };
+
+export function RingHost({ navRef }: { navRef: any }) {
+  const on = useRingOn(), me = useSession(s => s.activeId); const [list, setList] = useState<Ring[]>([]), [now, setNow] = useState(Date.now());
+  const load = useCallback(() => { if (AppState.currentState === 'active') call<{ items: Ring[] }>('GET', '/me/rings').then(r => { setNow(Date.now()); setList(r.items); }).catch(() => {}); }, []);
+  useEffect(() => { setList([]); if (!on || !me) return; load(); const a = AppState.addEventListener('change', s => { if (s === 'active') load(); });
+    const b = onEvent('ring.start', (e: any) => { if (e?.ring?.id) { setNow(Date.now()); setList(l => [...l.filter(x => x.id !== e.ring.id), e.ring]); } }), c = onEvent('ring.stop', (e: any) => { hush(String(e?.id)); setList(l => l.filter(x => x.id !== e?.id)); });
+    return () => { a.remove(); b(); c(); }; }, [on, me, load]);
+  useEffect(() => { if (!list.length) return; const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, [list.length > 0]);
+  const r = on ? nowRinging(list, now) : null; if (!r) return null;
+  const drop = () => { hush(r.id); setList(l => l.filter(x => x.id !== r.id)); };
+  const open = () => { drop(); if (navRef?.isReady?.()) navRef.navigate(r.route, r.params); };
+  const later = () => { drop(); call('POST', `/me/rings/${encodeURIComponent(r.id)}/quiet`).catch(() => {}); };
+  return <MoModal visible transparent={false} animationType="slide" onRequestClose={later}><SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}><View style={{ flex: 1, padding: S.lg, justifyContent: 'center', width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+    <View style={{ flex: 1, justifyContent: 'center' }}><Text accessibilityRole="header" accessibilityLiveRegion="assertive" style={[T.h1, { textAlign: 'center' }]}>{r.what === 'job' ? $t(K + 'job', 'New delivery') : $t(K + 'order', 'New order')}</Text>
+      <Text style={[T.body, { textAlign: 'center', marginTop: S.sm }]}>{$t(K + 'left', 'Answer in {t}').replace('{t}', ringLeft(r, now))}</Text></View>
+    <Btn title={$t(K + 'open', 'Open')} onPress={open} /><Btn kind="ghost" style={{ marginTop: S.sm }} title={$t(K + 'later', 'Not now')} onPress={later} /></View></SafeAreaView></MoModal>;
+}
+
+/** May Android fill the locked screen? null: not asked of this phone (iPhone, web, an older app). */
+function canFill(): boolean | null { if (Platform.OS !== 'android') return null; try { const { File, Paths } = require('expo-file-system'); const f = new File(Paths.document, 'vl-ring.json'); return f.exists ? JSON.parse(f.textSync()).full === true : null; } catch { return null; } }
+/** For the settings of a store and of a driver: says what this phone does, and asks for the full screen by the person's tap. */
+export function RingSetup() {
+  const on = useRingOn(); const [full, setFull] = useState(canFill); useEffect(() => { let t: any; const a = AppState.addEventListener('change', s => { if (s === 'active') t = setTimeout(() => setFull(canFill()), 600); }); return () => { clearTimeout(t); a.remove(); }; }, []);
+  if (!on || Platform.OS === 'web') return null;
+  return <Card style={{ marginBottom: S.sm }}><Row icon="bell" title={full === false ? $t(K + 'allow', 'Fill the screen when it rings') : $t(K + 'rings', 'It rings until you answer')}
+    sub={full === false ? $t(K + 'allow_why', 'Android asks you for this. Without it you get a loud notification.') : full ? $t(K + 'full_yes', 'Also on a locked phone. No name or address is shown there.') : $t(K + 'loud', 'You get a loud notification. No name or address is shown.')}
+    onPress={full === false ? () => { Linking.openURL('loopvibring://setup').catch(() => {}); } : undefined} /></Card>;
+}

@@ -5,7 +5,7 @@ import { WIDGET_TO } from './homeWidgetRules';
 import { momentOf } from './moment';
 export type Target = { route: string; params: Record<string, string> };
 export type Parsed = { kind: 'open'; target: Target } | { kind: 'resolve'; url: string; moment?: { t: string; end?: string } } | null;
-export const OUTSIDE: Record<string, Record<string, RegExp>> = { PaymentResult: { orderId: /^[A-Za-z0-9_-]{1,64}$/ }, QrJoin: { token: /^[A-Za-z0-9_-]{10,64}$/ }, PrivateLink: { token: /^[A-Za-z0-9_-]{10,64}$/ }, PartyJoin: { code: /^[A-HJ-NP-Z2-9]{7}$/ }, ShopVisit: { code: /^[a-f0-9]{12}$/ }, FromWidget: { to: /^(?:talks|alerts|post)$/ } };   // PartyJoin only fills in the code: the person still taps Ask to join
+export const OUTSIDE: Record<string, Record<string, RegExp>> = { PaymentResult: { orderId: /^[A-Za-z0-9_-]{1,64}$/ }, QrJoin: { token: /^[A-Za-z0-9_-]{10,64}$/ }, PrivateLink: { token: /^[A-Za-z0-9_-]{10,64}$/ }, /* back from the sign-in page of one of our own apps: the server checks that this person asked for it */ OwnApp: { id: /^[a-z0-9_-]{2,40}$/, state: /^[A-Za-z0-9_-]{20,60}$/, code: /^[A-Za-z0-9._~-]{8,300}$/ }, PartyJoin: { code: /^[A-HJ-NP-Z2-9]{7}$/ }, ShopStorePage: { id: /^sst_[A-Za-z0-9]{4,40}$/ }, ShopVisit: { code: /^[a-f0-9]{12}$/ }, FromWidget: { to: /^(?:talks|alerts|post)$/ } };   // PartyJoin only fills in the code: the person still taps Ask to join
 
 export function parseIncoming(raw: string | null | undefined): Parsed {
   if (!raw || raw.length > 500) return null;

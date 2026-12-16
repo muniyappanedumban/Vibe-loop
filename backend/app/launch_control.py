@@ -43,7 +43,9 @@ def alone(key: str, seen: tuple = ()) -> str | None:
 
 def rows(db: Session) -> list[dict]:
     from .config_resolver import resolve
-    cfg = resolve(db, None, narrow=False); proof = _kv(db, PROOF); holds, modes = FR.holds(db), FR.modes(db); ids = FC.ids(); out = {}
+    from .shop_admin import MASTER, PARTS
+    from .shop_opening import waits as shop_waits
+    SHOP = {MASTER, *PARTS}; cfg = resolve(db, None, narrow=False); proof = _kv(db, PROOF); holds, modes = FR.holds(db), FR.modes(db); ids = FC.ids(); out = {}
     def is_on(k):
         b = k.split("."); return (((cfg.get("addons") or {}).get(b[1]) or {}).get(b[2]) if k.startswith("addons.") else cfg["features"].get(k)) is True
     def one(k, seen=()):
@@ -55,6 +57,7 @@ def rows(db: Session) -> list[dict]:
         elif k in holds: s, w = "no", "Held by staff"
         elif (modes.get(k) or {}).get("mode") in ("off", "maintenance"): s, w = "no", "Closed in All switches"
         elif p.get("state") in ("needs", "no"): s, w = p["state"], p["words"]
+        elif k in SHOP and (open_ := shop_waits(db, k)): s, w = "needs", f"Before the shop opens: {', '.join(open_)}"
         elif why: s, w = "needs", why
         elif p.get("state") != "ready": s, w = "needs", "No test recorded yet"
         else:

@@ -30,7 +30,9 @@ def test_no_secret_column_is_given():
 
 
 # JSON can hold anything: each one that is given was read where it is written (29 Nov 2026) and holds only what the person entered or chose.
-JSON_READ = {"assets.versions", "b10_poll_questions.options", "b11_truth_games.statements", "b12_fits.items", "b13_lang_profiles.speaks",
+JSON_READ = {"shop_own_links.roles", "shop_stores.hours", "shop_stores.services", "shop_stores.order_ways", "shop_carts.ways", "shop_orders.costs", "shop_orders.place", "shop_problems.media",
+             "shop_repeats.lines", "shop_repeats.days", "shop_prints.lines", "shop_drivers.works", "shop_drivers.allowed", "shop_banners.words",      # 16 Dec: the person's own choices; costs are names and sums
+             "assets.versions", "b10_poll_questions.options", "b11_truth_games.statements", "b12_fits.items", "b13_lang_profiles.speaks",
              "b13_lang_profiles.learning", "b13_questions.tags", "b14_polls.options", "b16_pack_templates.items", "b17_help_contacts.contacts", "b17_plan_polls.slots",
              "b3_goals.steps", "b4_recipes.ingredients", "b4_recipes.steps", "b5_polls.options", "b6_dice.options", "b8_emergency_cards.contacts", "b9_budgets.categories", "collections.items",
              "creator_monetization.features", "drafts.body", "highlights.spark_ids", "lead_forms.spec", "statuses.media",

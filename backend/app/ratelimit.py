@@ -118,11 +118,17 @@ def enforce(bucket: str, *keys: str, ip: str = ""):
 # ---------- write buckets: (per-user limit, per-IP limit, window seconds) ----------
 # Per-IP limits are higher because many users can share one IP (carrier NAT, offices).
 WRITE_LIMITS = {
+    "shop_link":      (30, 300, 3600),   # products of other stores: each one asks another site for a page
+    "shop_case":      (20, 200, 3600),   # "my side" in the shop, and brand papers
     "message":        (60, 600, 60),     # chat messages / town messages
+    "shop":           (120, 1200, 60),   # the shop: cart, orders, a store's own changes
+    "shop_many":      (10, 60, 600),     # a store adds up to 200 products in one call
     "gameRounds":     (60, 600, 3600),   # a question round inside a game (game_rounds.draw)
     "conv_create":    (20, 200, 600),
     "live_location":  (10, 100, 3600),   # starting a share of one's place in a chat
     "live_location_move": (12, 600, 60), # the sharer's phone while it runs
+    "shop_driver":    (120, 1200, 3600), # a driver's steps, papers and costs; the buyer's wishes
+    "shop_place":     (20, 2000, 60),    # a driver's phone while a job runs, and the list of jobs
     "upi_request":    (10, 100, 3600),   # payment requests in a chat (chat_upi.ask)
     "post":           (30, 300, 600),
     "trust_write":    (10, 100, 3600),   # R123 vault documents, files and checks (vibeloop2)
@@ -241,12 +247,14 @@ IP_LIMITS = {                     # (requests per IP, window seconds)
     "promo_link":    (300, 60),     # GET /l/{code}: many people behind one address open the same poster
     "passkey":       (120, 60),     # POST /auth/passkey/*: nothing to guess, and many people share one IP
     "trust_catalogue": (120, 60),   # GET /trust/seals/catalogue (R123, public)     # GET /themes/{code}: a shared theme's preview; codes can't be guessed in bulk (vibeloop5)
+    "own_events": (1200, 60),       # POST /own-apps/events/{id}: signed messages of our own apps' servers
     "partner_feed": (120, 60),      # POST /partner-api/compare/feed (signed by the partner; 500 products a call)
     "help_vote":    (60, 3600),     # POST /public/help/ask/vote: Ask LoopVib "was this helpful", per IP
     "help_search":  (300, 60),      # GET /support/help/search (300: a college or office NAT searching at once, vibeloop2)
     "geo":          (300, 60),      # GET /geo/pin/{pin}, /geo/zones-of (forms look up as people type)
     "measure":      (3000, 60),     # POST /measure/conversions, GET /measure/px.gif (an advertiser's server or many visitors behind one IP)
     "sandbox_pay":  (30, 60),
+    "story3d_guest": (60, 3600),    # POST /invitation/{token}/reply and /report: guests of one house or hall behind one address
     "web_promo":    (120, 60),      # GET /public/promos/web: the public site asks once a page load
     "public_legal": (60, 60),       # GET /public/legal: the registered business name, cached; a page load asks once (R111a)
     "cert_verify":  (60, 60),       # GET /certificates/{no}: no guessing numbers in bulk       # GET/POST /sandbox/pay/{oid} (staging test checkout)

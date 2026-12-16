@@ -1,0 +1,69 @@
+# One idea on each line, in the words people really use. Kept by hand; nothing is learned from anybody's notes.
+electricity|current bill|eb|eb bill|power bill|light bill|bijli|बिजली|மின்சாரம்|மின்கட்டணம்|కరెంటు|ವಿದ್ಯುತ್|വൈദ്യുതി|বিদ্যুৎ
+water|water bill|metro water|paani|pani|पानी|தண்ணீர்|குடிநீர்|నీళ్లు|ನೀರು|വെള്ളം|জল
+gas|cylinder|lpg|indane|सिलेंडर|கேஸ்|சிலிண்டர்
+rent|house rent|lease|kiraya|किराया|வாடகை|అద్దె|ಬಾಡಿಗೆ|വാടക|ভাড়া
+bill|invoice|receipt|rasid|raseed|रसीद|बिल|ரசீது|பில்|బిల్లు|ಬಿಲ್|ബിൽ|বিল
+payment|paid|pay|fee|fees|charge|bhugtan|भुगतान|फीस|கட்டணம்|பணம் கட்ட|చెల్లింపు|ಪಾವತಿ|പേയ്മെന്റ്
+money|cash|paisa|rupees|पैसा|पैसे|பணம்|డబ్బు|ಹಣ|പണം|টাকা
+loan|emi|karz|udhaar|कर्ज|ऋण|கடன்|అప్పు|ಸಾಲ|വായ്പ|ঋণ
+bank|account|passbook|khata|खाता|बैंक|வங்கி|బ్యాంకు|ಬ್ಯಾಂಕ್|ബാങ്ക്|ব্যাংক
+salary|wages|pay slip|payslip|tankhwah|वेतन|तनख्वाह|சம்பளம்|జీతం|ಸಂಬಳ|ശമ്പളം|বেতন
+insurance|policy|premium|lic|bima|बीमा|காப்பீடு|భీమా|ವಿಮೆ|ഇൻഷുറൻസ്|বিমা
+tax|income tax|itr|gst|property tax|कर|வரி|పన్ను|ತೆರಿಗೆ|നികുതി
+doctor|physician|clinic|hospital|daktar|डॉक्टर|अस्पताल|மருத்துவர்|மருத்துவமனை|డాక్టర్|ఆసుపత్రి|ವೈದ್ಯ|ಆಸ್ಪತ್ರೆ|ഡോക്ടർ|ആശുപത്രി|ডাক্তার
+medicine|tablet|tablets|prescription|dawai|dawa|दवा|दवाई|மருந்து|மாத்திரை|మందు|ಔಷಧಿ|മരുന്ന്|ওষুধ
+test report|lab report|blood test|scan report|जांच|பரிசோதனை
+school|college|class|tuition|vidyalaya|स्कूल|विद्यालय|பள்ளி|கல்லூரி|பாடசாலை|పాఠశాల|ಶಾಲೆ|സ്കൂൾ|স্কুল
+exam|examination|hall ticket|pariksha|परीक्षा|தேர்வு|పరీక్ష|ಪರೀಕ್ಷೆ|പരീക്ഷ|পরীক্ষা
+marks|mark sheet|marksheet|result|certificate|प्रमाणपत्र|अंक|மதிப்பெண்|சான்றிதழ்
+vehicle|car|bike|scooter|two wheeler|gaadi|gadi|गाड़ी|வண்டி|வாகனம்|బండి|ಗಾಡಿ|വണ്ടി|গাড়ি
+vehicle paper|rc book|registration|fitness certificate|puc|pollution certificate
+petrol|diesel|fuel|पेट्रोल|பெட்ரோல்
+licence|license|driving licence|dl|लाइसेंस|உரிமம்|லைசென்ஸ்
+train|railway|irctc|pnr|रेल|ट्रेन|ரயில்|రైలు|ರೈಲು|ട്രെയിൻ|ট্রেন
+bus|coach|बस|பேருந்து|బస్సు|ಬಸ್|ബസ്|বাস
+flight|plane|airport|boarding pass|हवाई|विमान|விமானம்|విమానం|ವಿಮಾನ|വിമാനം
+ticket|booking|reservation|टिकट|டிக்கெட்|முன்பதிவு|టికెట్|ಟಿಕೆಟ್|ടിക്കറ്റ്
+trip|travel|journey|tour|yatra|safar|यात्रा|सफर|பயணம்|ప్రయాణం|ಪ್ರಯಾಣ|യാത്ര|ভ্রমণ
+hotel|lodge|room booking|stay|होटल|ஹோட்டல்|விடுதி
+passport|visa|पासपोर्ट|பாஸ்போர்ட்|கடவுச்சீட்டு
+identity|id card|aadhaar|aadhar|pan card|voter id|आधार|पहचान|ஆதார்|அடையாள அட்டை
+ration|ration card|राशन|ரேஷன்
+house|home|flat|apartment|ghar|घर|मकान|வீடு|ఇల్లు|ಮನೆ|വീട്|বাড়ি
+land|plot|property|patta|sale deed|zameen|जमीन|நிலம்|பட்டா|భూమి|ಭೂಮಿ|ഭൂമി|জমি
+address|location|pata|पता|முகவரி|చిరునామా|ವಿಳಾಸ|വിലാസം|ঠিকানা
+phone|mobile|number|recharge|फोन|मोबाइल|நம்பர்|தொலைபேசி|ఫోన్|ಫೋನ್|ഫോൺ|ফোন
+internet|wifi|broadband|इंटरनेट|இணையம்
+food|meal|lunch|dinner|breakfast|khana|खाना|भोजन|சாப்பாடு|உணவு|భోజనం|ಊಟ|ഭക്ഷണം|খাবার
+recipe|cooking|how to cook|रेसिपी|சமையல்|వంట|ಅಡುಗೆ|പാചകം|রান্না
+groceries|grocery|shopping list|kirana|किराना|மளிகை|కిరాణా|ದಿನಸಿ|പലചരക്ക്
+milk|doodh|दूध|பால்|పాలు|ಹಾಲು|പാൽ|দুধ
+shop|store|dukan|दुकान|கடை|దుకాణం|ಅಂಗಡಿ|കട|দোকান
+delivery|parcel|courier|post|डाक|पार्सल|அஞ்சல்|பார்சல்
+warranty|guarantee|service centre|repair|वारंटी|मरम्मत|உத்தரவாதம்|பழுது
+birthday|bday|janamdin|जन्मदिन|பிறந்தநாள்|పుట్టినరోజు|ಹುಟ್ಟುಹಬ್ಬ|ജന്മദിനം|জন্মদিন
+wedding|marriage|shaadi|shadi|शादी|विवाह|திருமணம்|கல்யாணம்|kalyanam|పెళ్లి|ಮದುವೆ|കല്യാണം|বিয়ে
+anniversary|wedding day|सालगिरह|திருமண நாள்
+mother|mom|mum|amma|maa|मां|माँ|அம்மா|అమ్మ|ಅಮ್ಮ|അമ്മ|মা
+father|dad|appa|papa|पिता|पापा|அப்பா|నాన్న|ಅಪ್ಪ|അച്ഛൻ|বাবা
+wife|spouse|husband|पत्नी|पति|மனைவி|கணவர்|భార్య|ಹೆಂಡತಿ|ഭാര്യ
+child|kid|son|daughter|baby|बच्चा|बेटा|बेटी|குழந்தை|மகன்|மகள்|పిల్లలు|ಮಗು|കുട്ടി|বাচ্চা
+brother|bhai|anna|thambi|भाई|அண்ணன்|தம்பி
+sister|behen|akka|thangai|बहन|அக்கா|தங்கை
+friend|dost|nanban|दोस्त|मित्र|நண்பன்|நண்பர்|స్నేహితుడు|ಸ್ನೇಹಿತ|സുഹൃത്ത്|বন্ধু
+work|job|office|duty|kaam|काम|नौकरी|வேலை|அலுவலகம்|పని|ಕೆಲಸ|ജോലി|কাজ
+meeting|appointment|interview|बैठक|சந்திப்பு|கூட்டம்|సమావేశం|ಸಭೆ|മീറ്റിംഗ്
+password hint|login|sign in|पासवर्ड|கடவுச்சொல்
+gift|present|tohfa|तोहफा|उपहार|பரிசு|బహుమతి|ಉಡುಗೊರೆ|സമ്മാനം|উপহার
+clothes|dress|shirt|size|kapde|कपड़े|உடை|துணி|బట్టలు|ಬಟ್ಟೆ|വസ്ത്രം
+shoes|footwear|chappal|जूते|चप्पल|காலணி|செருப்பு
+gold|jewellery|jewelry|jewel|ornaments|sona|सोना|गहने|தங்கம்|நகை|బంగారం|ಚಿನ್ನ|സ്വർണം|সোনা
+dog|puppy|kutta|कुत्ता|நாய்|కుక్క|ನಾಯಿ|നായ
+cat|kitten|billi|बिल्ली|பூனை|పిల్లి|ಬೆಕ್ಕು|പൂച്ച
+vaccine|vaccination|injection|टीका|தடுப்பூசி|టీకా|ಲಸಿಕೆ|വാക്സിൻ|টিকা
+gym|exercise|workout|fitness|व्यायाम|உடற்பயிற்சி|వ్యాయామం|ವ್ಯಾಯಾಮ|വ്യായാമം
+film|movie|cinema|picture|फिल्म|படம்|திரைப்படம்|సినిమా|ಚಿತ್ರ|സിനിമ
+song|music|gaana|गाना|பாட்டு|பாடல்|పాట|ಹಾಡು|പാട്ട്|গান
+festival|diwali|deepavali|pongal|त्योहार|दिवाली|பண்டிகை|தீபாவளி|பொங்கல்|పండుగ|ಹಬ್ಬ|ഉത്സവം|উৎসব
+temple|kovil|mandir|मंदिर|கோவில்|கோயில்|గుడి|ದೇವಸ್ಥಾನ|ക്ഷേത്രം|মন্দির

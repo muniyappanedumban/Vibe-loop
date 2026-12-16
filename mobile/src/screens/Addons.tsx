@@ -185,7 +185,7 @@ type TabT = { id: string; title: string; amount: number; currency: string; at: n
 function HushTabScreen({ route }: any) {
   const cid = route?.params?.convId; const { toast, show } = useToast(); const me = useSession(x => x.activeId);
   const [d, err, reload] = useLoad<{ tabs: TabT[]; balances: { user: U; net: number }[]; myNet: number }>(cid ? `/addons/convs/${cid}/tabs` : null);
-  const [title, setTitle] = useState(''); const [amt, setAmt] = useState('');
+  const [title, setTitle] = useState(''); const [amt, setAmt] = useState(route?.params?.amount ? String(route.params.amount) : '');
   const add = () => { const minor = Math.round(parseFloat(amt) * 100); if (!(minor > 0)) return show('Enter an amount', 'err');
     call('POST', `/addons/convs/${cid}/tabs`, { title: title.trim(), amount: minor }).then(() => { setTitle(''); setAmt(''); reload(); show('Added and split equally'); }).catch(e => show(e.message, 'err')); };
   const settle = (t: TabT, uid?: string) => call('POST', `/addons/tabs/${t.id}/settle${uid ? `?uid=${uid}` : ''}`).then(() => { reload(); show('Marked settled'); }).catch(e => show(e.message, 'err'));

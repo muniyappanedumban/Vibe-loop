@@ -16,10 +16,10 @@ def test_off(client, riya):
     assert BASE["features"]["photoMaker"] is False and client.get("/maker/photo", headers=riya).status_code == 403 and client.post("/maker/use", headers=riya, json={"tool": "photo"}).status_code == 403
 
 def test_themes_names_quotes(client, riya, admin, on):
-    d = client.get("/maker/photo", headers=riya).json(); assert [t["key"] for t in d["themes"]] == list(P.THEMES) and d["quotes"] == [] and d["status"]["on"]
+    d = client.get("/maker/photo", headers=riya).json(); assert [t["key"] for t in d["themes"]] == [k for k in P.THEMES if k != "number"] and d["quotes"] == [] and d["status"]["on"]
     put = lambda t, q=(): client.put("/admin/maker/photo", headers=admin, json={"themes": t, "quotes": list(q)})
     assert put([{"key": "film", "name": "Cinema"}, {"key": "comic", "name": "Comic", "on": False}], ["  Go  slow ", "Go slow"]).status_code == 200
-    d = client.get("/maker/photo", headers=riya).json(); assert d["themes"][0] == {"key": "film", "name": "Cinema"} and "comic" not in [t["key"] for t in d["themes"]] and len(d["themes"]) == len(P.THEMES) - 1 and d["quotes"] == ["Go slow"]
+    d = client.get("/maker/photo", headers=riya).json(); assert d["themes"][0] == {"key": "film", "name": "Cinema"} and "comic" not in [t["key"] for t in d["themes"]] and len(d["themes"]) == len(P.THEMES) - 2 and d["quotes"] == ["Go slow"]
     assert put([{"key": "x", "name": "No"}]).status_code == 422 and put([{"key": "film", "name": "A1"}, {"key": "film", "name": "B1"}]).status_code == 422 and put([], ["x" * 91]).status_code == 422
     assert client.put("/admin/maker/photo", headers=riya, json={"themes": []}).status_code in (401, 403)
 
@@ -54,3 +54,7 @@ def test_short_video(client, riya, on, monkeypatch):
         subprocess.run([FFMPEG, "-v", "error", "-i", p, "-vf", "select=eq(n\\,0)+eq(n\\,149)", "-fps_mode", "passthrough", os.path.join(d, "f%d.png")], check=True, timeout=30)
         one, two = (Image.open(os.path.join(d, f)).tobytes() for f in ("f1.png", "f2.png")); assert one != two      # it really moves
     monkeypatch.setitem(BASE["features"], "photoMaker", False); cache.clear(); assert go(body).status_code == 404
+
+def test_birthday_number_has_its_own_switch(client, riya, on, monkeypatch):
+    assert BASE["features"]["birthdayNumber"] is False; monkeypatch.setitem(BASE["features"], "birthdayNumber", True)
+    assert "number" in [t["key"] for t in client.get("/maker/photo", headers=riya).json()["themes"]]

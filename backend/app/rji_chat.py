@@ -120,13 +120,15 @@ def add_memory(db: Session, u: M.User, text: str, kind: str = "fact") -> dict:
     if isinstance(g["value"], int) and len(items) >= g["value"]: raise HTTPException(429, f"Your plan keeps {g['value']} memory items. Delete one or move up a plan.")
     it = {"id": M.nid("mem"), "text": text, "kind": kind if kind in KINDS else "fact", "at": M.now_ms()}; items.append(it); row.value = {"items": items}; return it
 
-def add_reminder(db: Session, u: M.User, text: str, when: str | None) -> dict:
+def add_reminder(db: Session, u: M.User, text: str, when: str | None, due: int | None = None) -> dict:
     from .rji_ai import gate
     g = gate(db, u, "scheduling", count=False)
     row = kv_lock(db, NS, f"reminders:{u.id}", {"items": []}); items = [x for x in ((row.value or {}).get("items") or []) if not x.get("done")]
     if isinstance(g["value"], int) and len(items) >= g["value"]: raise HTTPException(429, f"Your plan keeps {g['value']} open reminders.")
     it = {"id": M.nid("rem"), "text": text[:300], "when": (when or "")[:60], "at": M.now_ms(), "done": False}
-    from .rji_auto import plan_reminder; plan_reminder(db, u, it)      # with a time: a task notifies then (rji_auto.run_due)
+    from .rji_auto import plan, plan_reminder
+    if due: plan(db, u, "remind", due, {"text": it["text"], "reminderId": it["id"]}); it["dueAt"] = due      # an exact time, from a page where it was chosen
+    else: plan_reminder(db, u, it)      # with a time: a task notifies then (rji_auto.run_due)
     items.append(it); row.value = {"items": items}
     audit(db, u.handle, "rji.reminder", it["id"]); return it
 
@@ -186,7 +188,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     from .rji_ai import gate, settings_of
     from .realtime import feature
     g = g or gate(db, u, "chat"); enforce_write("assistant", u.id, ip)
-    from . import clear_sound, media_player, rji_phone
+    from . import clear_sound, media_player, raji_parts, rji_phone
     s = settings_of(db, u); text, had_secret = mask(text_in.strip()); text, woke = rji_phone.strip_wake(text, rji_phone.config(db)) if voice or text[:2].lower() in ("rj", "he", "ok", "आर") else (text, False)
     from .rji_languages import answers_in
     lang = answers_in(db, pick_lang(db, u, s, text or text_in, asked_lang, heard))
@@ -228,6 +230,8 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
         reply["intent"] = "player"; parts.append(ask["say"]); reply["actions"].append({"label": ask["label"], "player": ask["player"]})
     elif (nav := take_me(text, lambda k: feature(db, u, k) is True) or (take_me_own(text, plain_names.own(db)["words"]) if feature(db, u, "ownNames") is True and feature(db, u, "skyline") is True else None)):
         reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({k: nav[k] for k in ("label", "route", "params") if k in nav})
+    elif (nav := raji_parts.part_answer(db, u, _flat(text))):      # the new parts, filled in with the person's own words; they tap Save there
+        reply["intent"] = "navigate"; parts.append(nav["say"]); reply["actions"].append({"label": "Open it", "route": nav["open"], **({"params": nav["params"]} if nav.get("params") else {})})
     elif s["switches"].get("phone") and feature(db, u, "rjiPhone") is True and (it := rji_phone.parse(text, rji_phone.config(db))):
         reply["intent"] = "phone"; reply["phone"] = it; parts.append(it["say"])
         if it.get("android") or it.get("ios"): reply["actions"].append({"label": "Yes, open it", "url": it.get("android") or it.get("ios"), "ios": it.get("ios"), "android": it.get("android")})

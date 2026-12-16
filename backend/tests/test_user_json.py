@@ -186,7 +186,7 @@ def test_read_change_write_keeps_it_exactly(k, v):
     assert save_and_reload(u, lambda s: s.update(language="ta")) == {k: v, "keep": 1, "language": "ta"}
     import copy
     u.settings = copy.deepcopy(u.settings); assert save_and_reload(u, lambda s: None)[k] == v                                # and after a deep copy
-    assert save_and_reload(u, lambda s: s.pop(k)) == {"keep": 1} and save_and_reload(u, lambda s: s.update({k: 5}))[k] == 5     # lifting or setting it on purpose works
+    without = save_and_reload(u, lambda s: s.pop(k)); back = save_and_reload(u, lambda s: s.update({k: 5})); assert without == {"keep": 1} and back[k] == 5     # lifting or setting it on purpose works
 
 
 def test_the_orm_really_writes_it_back():
@@ -275,6 +275,8 @@ def test_every_server_writer_survives_a_round_trip(monkeypatch):
 
 
 # ---------- who may write a key ----------
+def a_store(p, name): return name not in ("u", "me", "user") and (p.name.startswith(("shop_", "routes_shop")) or "models_shop" in p.read_text())      # in the shop's files `s` is a store with its own settings; a person is always `u`
+
 def keys_written():
     """Every key server code puts into a user's settings/social, read from the syntax tree."""
     import ast, pathlib
@@ -291,7 +293,7 @@ def keys_written():
             for n in ast.walk(fn):
                 if isinstance(n, ast.Assign):
                     for t in n.targets:
-                        if isinstance(t, ast.Attribute) and t.attr in ("settings", "social") and not (isinstance(t.value, ast.Name) and t.value.id == "self"):
+                        if isinstance(t, ast.Attribute) and t.attr in ("settings", "social") and not (isinstance(t.value, ast.Name) and (t.value.id == "self" or a_store(p, t.value.id))):
                             src = n.value.args if isinstance(n.value, ast.Call) else [v for k, v in zip(n.value.keys, n.value.values) if k is None] if isinstance(n.value, ast.Dict) else [n.value]
                             names.update({x.id: t.attr for x in src if isinstance(x, ast.Name)})
                             v = n.value.args[0] if isinstance(n.value, ast.Call) and n.value.args else n.value
@@ -319,7 +321,7 @@ def keys_read():
         if p.name == "user_json.py": continue
         tree = ast.parse(p.read_text()); const = {t.id: n.value.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Constant) for t in n.targets if isinstance(t, ast.Name)}
         def root(n, names):
-            if isinstance(n, ast.Attribute) and n.attr in ("settings", "social") and not (isinstance(n.value, ast.Name) and n.value.id in ("self", "router", "app", "ST", "PS")): return n.attr
+            if isinstance(n, ast.Attribute) and n.attr in ("settings", "social") and getattr(n.value, "attr", "") != "ShopStore" and not (isinstance(n.value, ast.Name) and (n.value.id in ("self", "router", "app", "ST", "PS") or a_store(p, n.value.id))): return n.attr
             if isinstance(n, ast.Name): return names.get(n.id)
             if isinstance(n, ast.BoolOp): return next((r for v in n.values if (r := root(v, names))), None)
             if isinstance(n, ast.IfExp): return root(n.body, names) or root(n.orelse, names)

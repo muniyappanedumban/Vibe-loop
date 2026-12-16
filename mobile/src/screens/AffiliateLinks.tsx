@@ -8,13 +8,13 @@ import { T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { useConfig } from '../lib/config';
 
-type Link = { code: string; product: string; paused: boolean; opens: number; paidOrders: number; paidAmount: number; commission: number };
+type Link = { code: string; product: string; title?: string | null; paused: boolean; opens: number; paidOrders: number; paidAmount: number; commission: number };
 type Mine = { items: Link[]; percent: number; windowDays: number };
 type Prod = { id: string; title: string; on: boolean };
 const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 export function AffiliateLinks({ route }: any) {
-  const on = useConfig(x => (x.cfg.features as any).creatorAffiliate === true); const { toast, show } = useToast();
+  const on = useConfig(x => { const f = x.cfg.features as any; return f.creatorAffiliate === true || (f.shop === true && f.shopCreators === true); }); const { toast, show } = useToast();
   const [mine, setMine] = useState<Mine | null>(null); const [prods, setProds] = useState<Prod[]>([]); const [pid, setPid] = useState<string>(route?.params?.productId ?? ''); const [code, setCode] = useState('');
   const load = useCallback(() => { call<Mine>('GET', '/affiliate/links').then(setMine).catch(() => setMine(null)); call<{ items: Prod[] }>('GET', '/affiliate/products').then(r => setProds(r.items)).catch(() => setProds([])); }, []);
   useEffect(() => { if (on) load(); }, [on, load]);
@@ -26,7 +26,7 @@ export function AffiliateLinks({ route }: any) {
   return <Screen>
     <Header title={$t('app.screens.AffiliateLinks.title', 'Affiliate links')} sub={mine ? `${$t('app.screens.AffiliateLinks.rate', 'Commission')} ${mine.percent}% · ${mine.windowDays} ${$t('app.screens.AffiliateLinks.days', 'days')}. ${$t('app.screens.AffiliateLinks.no_payout', 'A statement only: payouts are not switched on.')}` : undefined} />
     <Section title={$t('app.screens.AffiliateLinks.mine', 'My links')}>
-      {mine?.items.length ? <Card>{mine.items.map(l => <Row key={l.code} icon="link" title={`${l.code}${l.paused ? ` · ${$t('app.screens.AffiliateLinks.paused', 'paused')}` : ''}`}
+      {mine?.items.length ? <Card>{mine.items.map(l => <Row key={l.code} icon="link" title={`${l.title ?? l.code}${l.paused ? ` · ${$t('app.screens.AffiliateLinks.paused', 'paused')}` : ''}`}
         sub={`${l.opens} ${$t('app.screens.AffiliateLinks.opens', 'opens')} · ${l.paidOrders} ${$t('app.screens.AffiliateLinks.orders', 'paid orders')} · ${inr(l.paidAmount)} · ${$t('app.screens.AffiliateLinks.rate', 'Commission')} ${inr(l.commission)}`}
         onPress={async () => { await Clipboard.setStringAsync(l.code); show($t('app.screens.AffiliateLinks.copied', 'Link code copied')); }} />)}</Card>
         : <Text style={T.small}>{$t('app.screens.AffiliateLinks.none', 'You have no links yet.')}</Text>}
@@ -45,6 +45,6 @@ export function AffiliateLinks({ route }: any) {
 
 /** The way in, shown on the seller's sales screen only while the switch is on. */
 export function AffiliateEntry({ navigation }: { navigation: any }) {
-  const on = useConfig(x => (x.cfg.features as any).creatorAffiliate === true);
+  const on = useConfig(x => { const f = x.cfg.features as any; return f.creatorAffiliate === true || (f.shop === true && f.shopCreators === true); });
   return on ? <Card><Row icon="link" title={$t('app.screens.AffiliateLinks.title', 'Affiliate links')} sub={$t('app.screens.AffiliateLinks.entry', 'Recommend a product, or let others recommend yours')} onPress={() => navigation.navigate('AffiliateLinks')} /></Card> : null;
 }

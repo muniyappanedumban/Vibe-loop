@@ -28,7 +28,8 @@ def test_live_keys_take_nothing_until_the_owner_allows(client, admin, monkeypatc
     assert client.put("/admin/money/live", json={"on": True}, headers=fin).status_code == 403 and not can()
     # every step first (owner, 16 Dec): one missing step keeps it shut
     put = lambda b, h=admin: client.put("/admin/money/live/steps", json=b, headers=h); shut = lambda: client.put("/admin/money/live", json={"on": True}, headers=admin)      # noqa: E731
-    r = shut(); assert r.status_code == 409 and "accountant" in r.json()["detail"] and not can()
+    r = shut(); assert r.status_code == 409 and "accountant" in r.json()["detail"] and "bank account" in r.json()["detail"] and not can()
+    from tests.test_company_account import set_account; set_account(client, admin); client.put("/admin/company/account/gateways", json={"gateway": "razorpay", "last4": "4321", "yes": True}, headers=admin)
     assert put({"approved": {"gateway": "razorpay", "yes": True}}, fin).status_code == 200; put({"accountant": {"name": "A. Rao", "date": "2026-12-16", "ok": True}}); assert shut().status_code == 409
     put({"trial": {"gateway": "razorpay", "reference": "pay_123", "amount": 100, "ok": True}}); assert "not tested" in shut().json()["detail"]
     monkeypatch.setattr("app.providers.razorpay.test", lambda cfg: {"ok": True, "message": "ok"}); client.post("/admin/integrations/razorpay/test", headers=admin)

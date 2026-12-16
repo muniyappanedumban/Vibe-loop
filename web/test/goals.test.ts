@@ -45,7 +45,7 @@ test('a goal the admin switched off is not offered; one already chosen stays, ma
 test('the R169 and R191 goals are off until the admin offers them (server ads_goals.goals_off)', () => {
   const py = readFileSync(new URL('../../backend/app/ads_goals.py', import.meta.url), 'utf8');
   assert.match(py, /NEW_GOALS = OBJECTIVES\[9:\]/);
-  assert.deepEqual(GOALS.slice(9).map(g => g[0]), ['discovery', 'enquiries', 'creator_promo', 'subscriptions', 'sales', 'conversions', 'products', 'app_engagement', 'store_visits', 'local']);
+  assert.deepEqual(GOALS.slice(9).map(g => g[0]), ['discovery', 'enquiries', 'creator_promo', 'subscriptions', 'sales', 'conversions', 'products', 'app_engagement', 'store_visits', 'local', 'word_link']);
   assert.ok(!goalsOffered(['local'], 'reach').some(g => g[0] === 'local'));
   assert.ok(!goalsOffered(['subscriptions'], 'reach').some(g => g[0] === 'subscriptions'));
 });

@@ -24,7 +24,8 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["business-webhooks"])
 NS, QNS, LOGNS = "biz_webhook", "biz_webhook_q", "biz_webhook_log"
-EVENTS = ("lead.created", "message.sent", "consent.yes", "consent.stopped")      # the last three: biz_api (bizApiEvents)
+EVENTS = ("lead.created", "message.sent", "consent.yes", "consent.stopped",      # these three: biz_api (bizApiEvents)
+          "shop.order.placed", "shop.order.moved", "shop.stock.low")      # the shop (features.shop): ids, numbers and states, never the buyer
 BACKOFF = (60, 300, 1800, 7200, 21600)      # seconds before try 2…6
 LEASE = 60
 BUDGET_S, PER_ADV = 15.0, 5      # per round of the shared schedule loop: one slow host never holds the other jobs (vibeloop4)
