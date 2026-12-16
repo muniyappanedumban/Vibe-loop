@@ -54,23 +54,27 @@ export function MyTrustDoc({ navigation, route }: any) {
   const vault = useConfig(on('trustVault')); const account = useSession(s => s.activeId); const { toast, show } = useToast(); const [busy, setBusy] = useState('');
   const empty: Draft = { kind: '', number: '', last4: '', fields: {}, files: [] }; const [d, setD] = useState<Draft>(empty); const [note, setNote] = useState('');
   useEffect(() => { setD(empty); if (vault) call<Catalogue>('GET', '/trust/seals/catalogue').then(c => setNote(c.aadhaarNote ?? '')).catch(() => {}); }, [account, vault]);   // what one account typed or uploaded is never saved by another
-  if (!vault) return <Off title="Add a document" />;
+  const ends = route?.params?.ends === true, replace: string | undefined = route?.params?.replace;      // a driver's papers: the last day is asked, and a new paper takes the old one's place
   const only: string[] | undefined = route?.params?.kinds;      // sign-up: only the papers that can open the account
-  const k = DOCS[d.kind];
-  const add = async (from: 'camera' | 'gallery' | 'pdf') => { if (busy || d.files.length >= 2) return; setBusy('Uploading…'); const who = account;
+  const pick = (key: string) => setD({ ...empty, kind: key, ...(DOCS[key].ends && (ends || DOCS[key].ends === 'must') ? { ends: '' } : {}) });
+  useEffect(() => { if (vault && only?.length === 1 && DOCS[only[0]]) pick(only[0]); }, [vault, only?.[0], account]);
+  if (!vault) return <Off title="Add a document" />;
+  const k = DOCS[d.kind], most = k?.pics?.length ?? 2;
+  const add = async (from: 'camera' | 'gallery' | 'pdf') => { if (busy || d.files.length >= most) return; setBusy('Uploading…'); const who = account;
     try { let f: any; if (from === 'pdf') { const r = await DocumentPicker.getDocumentAsync({ type: TRUST_MIME, copyToCacheDirectory: true }); const a = r.assets?.[0]; f = a && { uri: a.uri, name: a.name, mime: a.mimeType ?? '', size: a.size }; } else f = await pickMedia(from, 'images');
-      if (!f) return; const id = await uploadTrustFile(f); if (useSession.getState().activeId === who) setD(x => ({ ...x, files: [...x.files, id].slice(0, 2) })); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); } };
+      if (!f) return; const id = await uploadTrustFile(f); if (useSession.getState().activeId === who) setD(x => ({ ...x, files: [...x.files, id].slice(0, most) })); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); } };
   const save = async () => { const p = docProblem(d); if (p) return show(p, 'err'); if (busy) return; setBusy('Saving…'); const who = account;
-    try { await call('POST', '/me/trust/docs', docBody(d)); if (useSession.getState().activeId !== who) return; setD(empty); navigation.goBack(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); } };
+    try { if (replace) await call('DELETE', `/me/trust/docs/${encodeURIComponent(replace)}`).catch((e: any) => { if (e?.status !== 404) throw e; }); await call('POST', '/me/trust/docs', docBody(d)); if (useSession.getState().activeId !== who) return; setD(empty); navigation.goBack(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(''); } };
   return <Screen><Ev motionKey="both.r132_screen_doc_upload_enter" kind="rise"><Header title="Add a document" sub="Encrypted. Never shown on your profile." /></Ev>
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }}>{Object.entries(DOCS).filter(([key]) => !only?.length || only.includes(key)).map(([key, x]) => <Chip key={key} label={x.label} active={d.kind === key} onPress={() => setD({ ...empty, kind: key })} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginBottom: S.sm }}>{Object.entries(DOCS).filter(([key, x]) => (only?.length ? only.includes(key) : !x.named)).map(([key, x]) => <Chip key={key} label={x.label} active={d.kind === key} onPress={() => pick(key)} />)}</View>
     {k ? <Card>
       {d.kind === 'aadhaar' ? <><Text style={T.small}>{note || 'Use only the masked Aadhaar, with just the last 4 digits showing. Never type the full number.'}</Text>
         <Field label="Last 4 digits" value={d.last4} onChangeText={v => setD(x => ({ ...x, last4: v.replace(/\D/g, '').slice(0, 4) }))} keyboardType="number-pad" maxLength={4} /></>
         : !k.num ? null : <Field label={k.num} placeholder={k.eg} value={d.number} onChangeText={v => setD(x => ({ ...x, number: v }))} autoCapitalize="characters" autoCorrect={false} maxLength={30} />}
       {k.fields.map(([f, label]) => <Field key={f} label={label} value={d.fields[f] ?? ''} onChangeText={v => setD(x => ({ ...x, fields: { ...x.fields, [f]: v } }))} maxLength={120} autoCorrect={false} />)}
-      <Ev motionKey="glow.r132_trust_vault_doc_add" kind="rise" when={d.files.length > 0} trigger={d.files.length}><Text style={T.small}>{k.both ? (d.files.length === 2 ? 'Both added' : `Now add ${k.both[d.files.length]}`) : d.files.length ? `${d.files.length} of 2 files added` : 'Add a photo or PDF (up to 2 files, 10 MB each)'}</Text></Ev>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginVertical: S.sm }}><Chip icon="camera" label="Take a photo" onPress={() => add('camera')} /><Chip icon="image" label="Photos" onPress={() => add('gallery')} /><Chip icon="book" label="PDF" onPress={() => add('pdf')} /></View>
+      {d.ends !== undefined ? <Field label="Last day of the paper" placeholder="31/12/2027" value={d.ends} onChangeText={v => setD(x => ({ ...x, ends: v }))} keyboardType="numbers-and-punctuation" maxLength={10} /> : null}
+      <Ev motionKey="glow.r132_trust_vault_doc_add" kind="rise" when={d.files.length > 0} trigger={d.files.length}><Text style={T.small}>{k.pics ? (d.files.length >= most ? `All ${most} photos added` : `Now add ${k.pics[d.files.length]}`) : k.both ? (d.files.length === 2 ? 'Both added' : `Now add ${k.both[d.files.length]}`) : d.files.length ? `${d.files.length} of 2 files added` : 'Add a photo or PDF (up to 2 files, 10 MB each)'}</Text></Ev>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs, marginVertical: S.sm }}><Chip icon="camera" label="Take a photo" onPress={() => add('camera')} /><Chip icon="image" label="Photos" onPress={() => add('gallery')} />{k.pics ? null : <Chip icon="book" label="PDF" onPress={() => add('pdf')} />}</View>
       <Btn title={busy || 'Save document'} disabled={!!busy} onPress={save} /></Card> : null}{toast}</Screen>;
 }
 

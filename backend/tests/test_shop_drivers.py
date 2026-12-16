@@ -1,0 +1,162 @@
+"""Drivers of the shop (features.shop, shopDrivers, shopLiveMap; all OFF): no job before staff said yes, one winner, the code at the door, the place only during a job, the door's address only for its driver."""
+import pytest
+from sqlalchemy import delete, select
+from app import crypto_store as C, location_gate as G, models as M, shop_drivers as S
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app.models_shop_drivers import ShopDriver, ShopJob
+from app.payouts import CreatorKyc
+from app.trust_models import TrustDoc
+from tests.conftest import login
+pytestmark = pytest.mark.usefixtures("dated")
+HOME, STORE, DOOR = (12.0, 78.0), (12.005, 78.0), (12.02, 78.0)
+KEYS = ("shop", "shopDrivers", "shopLiveMap", "trust", "trustVault")
+
+@pytest.fixture()
+def people(client, monkeypatch):
+    from app.cache import cache
+    for k in KEYS: monkeypatch.setitem(BASE["features"], k, True)
+    monkeypatch.setattr(G, "allowed", lambda db, u: True); cache.clear()
+    with SessionLocal() as db:
+        for t in (ShopJob, ShopDriver, TrustDoc, CreatorKyc): db.execute(delete(t))
+        db.execute(delete(M.KV).where(M.KV.ns.in_(("driverday", "driverpaper", "driverhelp")))); db.commit()
+    out = []
+    for e in ("riya@vibeloop.app", "u2@demo.vibeloop.app", "fan1@demo.vibeloop.app", "fan2@demo.vibeloop.app"):
+        h = login(client, e); out.append((h, client.get("/me", headers=h).json()["id"]))
+    with SessionLocal() as db:
+        for _, i in out: u = db.get(M.User, i); u.profile = {**(u.profile or {}), "birthDate": "1995-01-01", "teen": False}
+        db.commit()
+    return out
+
+def driver(uid, state="open", **k):
+    with SessionLocal() as db:
+        db.merge(ShopDriver(**{**dict(user_id=uid, state=state, vehicle="two", works=["stores"], allowed=["stores"], pin="636701", town="Town", lat=HOME[0], lng=HOME[1], km=5, helper_enc=C.encrypt('{"name": "Amma", "phone": "9000000001"}'), version=1), **k}))
+        db.merge(CreatorKyc(creator_id=uid, legal_name="R", pan_enc="x", status="verified"))
+        for p in S.PAPERS[:-1]: db.add(TrustDoc(user_id=uid, kind="pan" if p == "identity" else p, status="accepted", decided_at=1, files_enc=[], valid_until=M.now_ms() + 90 * S.DAY))
+        db.commit()
+
+def job(ref="sop_1", **k):
+    with SessionLocal() as db:
+        j = S.make_job(db, **{**dict(order_ref=ref, work="stores", from_name="Selvi Foods", from_addr="1 Bazaar", to_area="Lake Road", to={"name": "Anu", "address": "7 Lake Road, blue gate"}, from_at=STORE, to_at=DOOR, from_pin="636701", code="4821"), **k}); db.commit(); return j.id
+def go(client, h, j, to, want=200, **k):
+    r = client.post(f"/shop-jobs/{j}/step", headers=h, json={"to": to, **k}); assert r.status_code == want, r.text; return r.json()
+
+def test_everything_is_off(client, riya):
+    for m, p, b in (("get", "/me/driver", None), ("put", "/me/driver", {"km": 3}), ("post", "/me/driver/send", None), ("post", "/me/driver/online", {"on": True}), ("post", "/shop-jobs/x/take", None)):
+        assert client.request(m, p, headers=riya, json=b).status_code == 404, p
+    assert not any(BASE["features"][k] for k in KEYS[:3])
+
+def test_joining_needs_every_paper_and_a_person(client, people, admin):
+    (h, uid), *_ = people
+    r = client.put("/me/driver", headers=h, json={"works": ["stores", "food"], "km": 50, "helper": {"name": "Amma", "phone": "9000000001"}}).json()
+    assert r["state"] == "draft" and r["km"] == 15 and "pin" in r["missing"] and "driving_licence" in r["missing"]
+    assert client.post("/me/driver/send", headers=h).status_code == 400
+    with SessionLocal() as db: assert "9000000001" not in db.get(ShopDriver, uid).helper_enc
+    driver(uid, "draft")
+    with SessionLocal() as db: db.get(CreatorKyc, uid).status = "pending"; db.commit()
+    v = client.post("/me/driver/send", headers=h); assert v.json()["state"] == "waiting"
+    assert client.post("/me/driver/online", headers=h, json={"on": True}).status_code == 409
+    assert client.put("/me/driver", headers=h, json={"vehicle": "three"}).status_code == 409
+    desk = f"/admin/shop/desks/drivers/{uid}"; do = lambda action, reason="Looked at every paper": client.post(desk, headers=admin, json={"action": action, "reason": reason})
+    assert client.get(desk, headers=h).status_code == 403 and uid in [x["id"] for x in client.get("/admin/shop/desks/drivers", headers=admin).json()["rows"]] and "9000000001" not in client.get(desk, headers=admin).text
+    r = do("open"); assert r.status_code == 409 and "Bank account" in r.json()["detail"] and do("refuse", "no").status_code == 422
+    with SessionLocal() as db: db.get(CreatorKyc, uid).status = "verified"; db.commit()
+    assert do("open").status_code == 200 and do("refuse").status_code == 409 and do("stop_stores").status_code == 200 and client.get("/me/driver", headers=h).json()["allowed"] == []; do("allow_stores")
+    assert client.post("/me/driver/online", headers=h, json={"on": True}).json()["online"]
+    assert do("pause").status_code == 200 and not client.get("/me/driver", headers=h).json()["online"]
+
+def test_a_job_from_the_store_to_the_door(client, people):
+    (h, uid), (h2, u2), (hb, buyer), _ = people; driver(uid); driver(u2); seen = []
+    S.ON_STEP.append(f := lambda db, j, old: seen.append((old, j.state)))
+    try:
+        for x in (h, h2): client.post("/me/driver/online", headers=x, json={"on": True})
+        with SessionLocal() as db: assert set(S.free_drivers(db, *STORE, "636701", "stores")) == {uid, u2} and not S.free_drivers(db, *STORE, "636701", "food") and not S.free_drivers(db, 20.0, 78.0, "", "stores")
+        j = job(buyer_id=buyer, cash_paise=9000); assert job(buyer_id=buyer) == j      # the same part again
+        free = client.post("/me/driver/jobs", headers=h, json={}).json()["free"]; assert [x["id"] for x in free] == [j] and "blue gate" not in str(free) and "Anu" not in str(free) and "4821" not in str(free)
+        assert client.post(f"/shop-jobs/{j}/take", headers=hb).status_code == 409
+        got = client.post(f"/shop-jobs/{j}/take", headers=h); assert "blue gate" in got.json()["to"]["address"] and "4821" not in got.text
+        assert client.post(f"/shop-jobs/{j}/take", headers=h).status_code == 200 and client.post(f"/shop-jobs/{j}/take", headers=h2).status_code == 409
+        assert client.post(f"/shop-jobs/{j}/step", headers=h2, json={"to": "picked"}).status_code == 404
+        t = client.get("/shop-jobs/of/sop_1", headers=hb).json(); assert t["driver"] and t["code"] is None and t["live"] is None
+        assert client.get("/shop-jobs/of/sop_1", headers=h2).status_code == 404
+        assert client.put("/shop-jobs/of/sop_1/wishes", headers=hb, json={"noBell": True, "landmark": "Temple"}).status_code == 200
+        go(client, h, j, "at_door", 409); go(client, h, j, "picked"); assert client.put(f"/shop-jobs/{j}/place", headers=h, json={"lat": 12.01, "lng": 78.0}).json()["live"]
+        t = client.get("/shop-jobs/of/sop_1", headers=hb).json(); assert t["live"]["lat"] == 12.01 and 1 <= t["minutes"] <= 10 and t["code"] == "4821" and t["wishes"]["noBell"]
+        go(client, h, j, "at_door"); go(client, h, j, "delivered", 400, code="0000", cashPaise=9000); go(client, h, j, "delivered", 400, code="4821"); go(client, h, j, "delivered", code="4821", cashPaise=9000)
+        t = client.get("/shop-jobs/of/sop_1", headers=hb).json(); assert t["state"] == "delivered" and t["live"] is None and t["driver"] is None and t["code"] is None
+        assert client.put(f"/shop-jobs/{j}/place", headers=h, json={"lat": 12.01, "lng": 78.0}).json() == {"live": False}
+        with SessionLocal() as db: assert db.get(ShopJob, j).live is None
+        d = client.get("/me/driver/day", headers=h).json(); assert d["trips"] == {"stores": 1} and d["cashPaise"] == 9000 and d["payPaise"] is None
+        assert seen == [("open", "taken"), ("taken", "picked"), ("picked", "at_door"), ("at_door", "delivered")]
+    finally: S.ON_STEP.remove(f)
+
+def test_nobody_at_home(client, people, monkeypatch):
+    (h, uid), _, (hb, buyer), _ = people; driver(uid); client.post("/me/driver/online", headers=h, json={"on": True}); j = job(buyer_id=buyer)
+    client.post(f"/shop-jobs/{j}/take", headers=h); go(client, h, j, "picked"); go(client, h, j, "at_door"); do = lambda x: client.post(f"/shop-jobs/{j}/nobody", headers=h, json={"do": x}).status_code
+    assert do("back") == 409 and do("ring") == 200 and do("ring") == 409 and do("neighbour") == 200
+    now = M.now_ms(); monkeypatch.setattr(M, "now_ms", lambda: now + 60_000); assert do("ring") == 200 and do("back") == 409
+    assert client.post("/shop-jobs/of/sop_1/neighbour", headers=hb, json={"yes": False}).json() == {"neighbour": "no"}; go(client, h, j, "delivered", 400)
+    monkeypatch.setattr(M, "now_ms", lambda: now + 6 * 60_000); assert do("back") == 200; go(client, h, j, "came_back"); assert client.get("/me/driver/day", headers=h).json()["back"] == 1
+
+def test_five_wrong_codes_and_a_yes_for_the_neighbour(client, people):
+    (h, uid), _, (hb, buyer), _ = people; driver(uid); client.post("/me/driver/online", headers=h, json={"on": True}); j = job(buyer_id=buyer)
+    client.post(f"/shop-jobs/{j}/take", headers=h); go(client, h, j, "picked"); go(client, h, j, "at_door")
+    for _ in range(5): go(client, h, j, "delivered", 400, code="0000")
+    go(client, h, j, "delivered", 409, code="4821"); client.post(f"/shop-jobs/{j}/nobody", headers=h, json={"do": "neighbour"}); client.post("/shop-jobs/of/sop_1/neighbour", headers=hb, json={"yes": True}); go(client, h, j, "delivered")
+
+def test_a_running_job_outlives_the_switch_and_a_paused_account(client, people, monkeypatch):
+    (h, uid), (h2, u2), (hb, buyer), _ = people; driver(uid); client.post("/me/driver/online", headers=h, json={"on": True}); j = job(buyer_id=buyer); client.post(f"/shop-jobs/{j}/take", headers=h); go(client, h, j, "picked")
+    client.put(f"/shop-jobs/{j}/place", headers=h, json={"lat": 12.01, "lng": 78.0})
+    from app.cache import cache
+    monkeypatch.setitem(BASE["features"], "shopDrivers", False); cache.clear()
+    assert client.get("/shop-jobs/of/sop_1", headers=hb).json()["live"] is None and client.put(f"/shop-jobs/{j}/place", headers=h, json={"lat": 12.01, "lng": 78.0}).json() == {"live": False}
+    r = client.post("/me/driver/jobs", headers=h, json={}).json(); assert len(r["running"]) == 1 and r["free"] == []
+    assert client.post("/me/driver/help", headers=h, json={"kind": "accident", "jobId": j}).status_code == 200      # help always works
+    go(client, h, j, "at_door"); go(client, h, j, "delivered", code="4821"); assert client.post("/me/driver/online", headers=h, json={"on": False}).status_code == 200
+
+def test_a_shops_own_person_and_an_ended_paper(client, people):
+    (h, uid), (h2, u2), _, _ = people; driver(uid, store_id="sst_1"); driver(u2)
+    for x in (h, h2): client.post("/me/driver/online", headers=x, json={"on": True})
+    a, b = job("a", store_id="sst_1", own_only=True), job("b", store_id="sst_2"); see = lambda x: [i["id"] for i in client.post("/me/driver/jobs", headers=x, json={}).json()["free"]]
+    assert see(h) == [a] and see(h2) == [b] and client.post(f"/shop-jobs/{a}/take", headers=h2).status_code == 409 and client.post(f"/shop-jobs/{b}/take", headers=h).status_code == 409
+    with SessionLocal() as db: d = db.scalar(select(TrustDoc).where(TrustDoc.user_id == u2, TrustDoc.kind == "vehicle_insurance")); d.valid_until = M.now_ms() - 1; db.commit()
+    assert see(h2) == [] and "ended" in client.post(f"/shop-jobs/{b}/take", headers=h2).json()["detail"]
+    with SessionLocal() as db:      # a new paper beside the old one that still runs: work goes on
+        d = db.scalar(select(TrustDoc).where(TrustDoc.user_id == u2, TrustDoc.kind == "vehicle_insurance")); d.valid_until = M.now_ms() + S.DAY; d.status = "withdrawn"; db.flush(); db.add(TrustDoc(user_id=u2, kind="vehicle_insurance", status="added", files_enc=[])); db.commit()
+    assert see(h2) == [b]
+
+def test_the_clock_and_a_cancelled_order(client, people):
+    (h, uid), _, (hb, buyer), _ = people; driver(uid); client.post("/me/driver/online", headers=h, json={"on": True}); a, b = job("a", buyer_id=buyer), job("b", buyer_id=buyer)
+    for x in (a, b): client.post(f"/shop-jobs/{x}/take", headers=h)
+    go(client, h, b, "picked")
+    with SessionLocal() as db: assert S.cancel_job(db, "a") == "cancelled" and S.cancel_job(db, "b") == "going_back" and S.cancel_job(db, "none") is None; db.commit()
+    with SessionLocal() as db:
+        db.get(ShopJob, a).over_at -= 8 * S.DAY; db.get(ShopDriver, uid).on_since -= 11 * 3_600_000
+        for t in db.scalars(select(TrustDoc).where(TrustDoc.user_id == uid, TrustDoc.kind == "driving_licence")): t.valid_until = M.now_ms() + 10 * S.DAY
+        db.commit(); n = S.sweep(db); assert n["off"] >= 1 and n["addresses"] >= 1 and n["papers"] == 1 and S.sweep(db)["papers"] == 0
+        assert db.get(ShopJob, a).to_enc is None and db.get(ShopJob, b).to_enc; assert client.get("/me/driver/day", headers=h).json()["weekMinutes"] >= 600
+
+def test_leaving_empties_the_names(client, people):
+    (h, uid), _, (hb, buyer), _ = people; driver(uid); client.post("/me/driver/online", headers=h, json={"on": True}); a = job("a", buyer_id=buyer); client.post(f"/shop-jobs/{a}/take", headers=h)
+    with SessionLocal() as db:
+        from app.shop_erase import erase
+        erase(db, uid); db.commit(); j = db.get(ShopJob, a); assert j.state == "open" and j.driver_id is None and j.buyer_id == buyer
+        S.cancel_job(db, "a"); erase(db, buyer); db.commit(); db.refresh(j); assert j.to_enc is None and j.code_enc is None
+
+def test_settings_and_the_help_desk(client, people, admin):
+    (h, uid), *_ = people; driver(uid); d = "/admin/shop/desks/drivers"; put = lambda **v: client.put(d, headers=admin, json={"values": v, "reason": "Owner asked for it"}).status_code
+    assert put(maxKm=20) == 200 and put(maxKm=900) == 400 and put(maxKm=True) == 400 and put(x=1) == 400 and put(paper_driving_licence=False) == 400 and put(paper_bank=False) == 200
+    assert "bank" not in [p["kind"] for p in client.get("/me/driver", headers=h).json()["papers"]]; assert put(maxKm=15, paper_bank=True) == 200
+    i = client.post("/me/driver/help", headers=h, json={"kind": "accident", "note": "Near the bridge"}).json()["id"]; p = "/admin/shop/desks/driver-help"
+    assert [x["id"] for x in client.get(p, headers=admin).json()["rows"]] == [i] and "Near the bridge" in client.get(f"{p}/{i}", headers=admin).text
+    assert client.post(f"{p}/{i}", headers=admin, json={"action": "done", "reason": "Called, all is well"}).status_code == 200 and client.get(p, headers=admin).json()["rows"] == []
+
+def test_two_people_block(people, client):
+    (h, uid), (b, buyer), *_ = people; driver(uid); online(client, h) if "online" in globals() else client.post("/me/driver/online", headers=h, json={"on": True})
+    a, c = job("sop_a", buyer_id=buyer), job("sop_b", buyer_id=buyer); a, c = (x if isinstance(x, str) else x.id for x in (a, c))
+    for x in (a, c): assert client.post(f"/shop-jobs/{x}/take", headers=h).status_code == 200
+    go(client, h, a, "picked"); assert "block" not in S.CAN
+    with SessionLocal() as db:
+        d = db.get(ShopDriver, uid); d.state = "blocked"; S.stop_work(db, d); db.commit()
+        assert d.on_since is None and db.get(ShopJob, a).state == "picked" and db.get(ShopJob, c).state == "open" and db.get(ShopJob, c).driver_id is None
+    go(client, h, a, "at_door"); go(client, h, a, "delivered", code="4821")
