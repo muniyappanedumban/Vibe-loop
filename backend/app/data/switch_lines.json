@@ -15,6 +15,10 @@
     "name": "Round video messages",
     "line": "People can record a short round video and send it in a chat."
   },
+  "cameraScript": {
+    "name": "Script on screen",
+    "line": "People see their own words roll over the camera while they record a video. The words are never in the video. Needs the Create camera."
+  },
   "homeWidget": {
     "name": "Home screen widget",
     "line": "People can put LoopVib on their home screen: new message and alert numbers and a post button, no chat words. Needs the next app version."
