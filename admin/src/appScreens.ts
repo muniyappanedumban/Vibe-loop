@@ -55,7 +55,7 @@ export const APP_SCREENS: string[] = [
   'RjiCreate', 'RjiInbox', 'RjiIntegrations', 'RjiLearn', 'RjiOutreach', 'RjiPanel', 'RjiPhone', 'RjiPlans', 'RjiRules', 'RjiSettings', 'RjiShield', 'RjiStudio',
   'RjiSupport', 'RjiTasks', 'RjiTeam', 'RjiTools', 'RjiVision', 'RjiWrite', 'Rooms', 'Saathi', 'SafeArrival', 'SafeCircle', 'SafeSearch', 'SafetyCentre', 'SafetyNumber',
   'SaleSplit', 'SaveStack', 'Saved', 'Scheduled', 'ScreenProtection', 'ScriptTogether', 'Search', 'SearchAll', 'SecretSanta', 'SecurityCenter', 'SendToDevices',
-  'SeriesView', 'ServiceStatus', 'Settings', 'SettingsBackup', 'SettingsHub', 'ShareToChat', 'SharedBudget', 'SharedNotesPad', 'ShopBannerChoice', 'ShopBill',
+  'SeriesView', 'ServiceStatus', 'Settings', 'SettingsBackup', 'SettingsHub', 'ShareToChat', 'SharedBoard', 'SharedBudget', 'SharedNotesPad', 'ShopBannerChoice', 'ShopBill',
   'ShopBook', 'ShopBookingSetup', 'ShopBookings', 'ShopBrand', 'ShopBrandChoice', 'ShopBrandList', 'ShopBrands', 'ShopCart', 'ShopCases', 'ShopCheckout', 'ShopCompare',
   'ShopCorner', 'ShopDriverMoney', 'ShopGuides', 'ShopHelp', 'ShopHome', 'ShopKinds', 'ShopMine', 'ShopMyBanners', 'ShopNear', 'ShopOffers', 'ShopOrder', 'ShopOrders',
   'ShopParcel', 'ShopParcelNew', 'ShopParcels', 'ShopPlans', 'ShopPoints', 'ShopPrint', 'ShopPrintPrices', 'ShopPrints', 'ShopProblem', 'ShopProduct', 'ShopRepeats',

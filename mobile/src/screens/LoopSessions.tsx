@@ -1,6 +1,7 @@
 // R155: sessions people plan together (SkillSwap first). Server: loop_sessions.py. Each module has its own switch with a Hush and a Glow side, all OFF.
 import { OnMap } from '../components/OnMap';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
+import { useBoardOn } from '../chat/Board';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -166,6 +167,7 @@ function QuizCard({ s }: { s: Session }) {
 }
 
 export function LoopSession({ navigation, route }: any) {
+  const boardOn = useBoardOn();
   const id: string = String(route?.params?.id ?? ''); const [s, setS] = useState<Session | null>(null); const [err, setErr] = useState(''); const [note, setNote] = useState(''); const [stars, setStars] = useState(0); const [text, setText] = useState(''); const [task, setTask] = useState(''); const [who, setWho] = useState<string | null>(null); const [news, setNews] = useState(''); const [orders, setOrders] = useState<string | null>(null);
   const load = useCallback(() => { setErr(''); call<Session>('GET', `/loop-sessions/${encodeURIComponent(id)}`).then(setS).catch(e => { setS(null); setErr(e.message); }); }, [id]);
   useFocusEffect(load);
@@ -187,6 +189,7 @@ export function LoopSession({ navigation, route }: any) {
         {s.convId && s.status === 'live' ? <Btn small title={$t(K + 'join', 'Open session chat')} icon="comment" onPress={() => navigation.navigate('ChatRoom', { id: s.convId })} /> : null}
         {s.convId && s.status === 'live' && s.module === 'focusRooms' ? <Btn small kind="ghost" title={$t(K + 'timer', 'Shared timer')} icon="clock" onPress={() => navigation.navigate('StudySprint', { convId: s.convId })} /> : null}
         {s.convId && s.status === 'live' && (s.module === 'learnLive' || s.module === 'eventPulse') ? <Btn small kind="ghost" title={$t(K + 'polls', 'Polls')} onPress={() => navigation.navigate('HushDeadlinePolls', { convId: s.convId })} /> : null}
+        {s.convId && s.status === 'live' && boardOn ? <Btn small kind="ghost" title={$t('app.chat.Board.title', 'Shared board')} onPress={() => navigation.navigate('SharedBoard', { convId: s.convId })} /> : null}
         {s.convId && s.status === 'live' && s.module === 'tripCircles' ? <Btn small kind="ghost" title={$t(K + 'plan', 'Trip plan')} onPress={() => navigation.navigate('TripPlanner', { convId: s.convId })} /> : null}
         {s.isHost && s.status === 'open' ? <Btn small title={$t(K + 'start', 'Start')} disabled={busy || !ready || !joined.length} onPress={() => run(() => post('start'), $t(K + 'started', 'Session started'))} /> : null}
         {s.isHost && s.status === 'live' ? <Btn small kind="ghost" title={$t(K + 'finish', 'Finish')} disabled={busy} onPress={() => sure($t(K + 'finish_q', 'Finish this session?'), $t(K + 'finish', 'Finish'), 'finish', $t(K + 'finished', 'Session finished'))} /> : null}

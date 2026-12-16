@@ -161,7 +161,7 @@
   },
   "orderProof": {
     "name": "Packing photos",
-    "line": "A shop photographs an order before and after packing. The buyer sees the photos in the chat and says if it is right."
+    "line": "Photos of an order from packing to the door, by the shop and the delivery person. The buyer sees them and says if it is right."
   },
   "orderProofMust": {
     "name": "Packing photos are needed",
@@ -206,6 +206,10 @@
   "shopLiveMap": {
     "name": "Where my order is",
     "line": "Buyers see the driver on a map while the order is on the way. Gone when the job ends."
+  },
+  "sharedBoard": {
+    "name": "Shared board",
+    "line": "People of a chat, a call or a class draw together on one board. It is sealed: LoopVib never sees the drawing."
   },
   "liveLocation": {
     "name": "Live location in a chat",

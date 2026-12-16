@@ -126,6 +126,7 @@ WRITE_LIMITS = {
     "gameRounds":     (60, 600, 3600),   # a question round inside a game (game_rounds.draw)
     "conv_create":    (20, 200, 600),
     "live_location":  (10, 100, 3600),   # starting a share of one's place in a chat
+    "shared_board": (40, 900, 60),      # lines on a shared board
     "live_location_move": (12, 600, 60), # the sharer's phone while it runs
     "lift":           (60, 600, 3600),   # lifts: ask, answer, steps, own-way drops
     "lift_search":    (30, 300, 3600),

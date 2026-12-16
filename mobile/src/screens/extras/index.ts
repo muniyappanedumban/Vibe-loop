@@ -538,3 +538,6 @@ Object.assign(ADDON_SCREENS, { LiftParcel });
 // All kinds of business in one list (businessList, OFF)
 import { AllBusiness } from '../AllBusiness';
 Object.assign(ADDON_SCREENS, { AllBusiness });
+// People of a chat, a call or a class draw together (sharedBoard, OFF)
+import { SharedBoard } from '../../chat/Board';
+Object.assign(ADDON_SCREENS, { SharedBoard });
