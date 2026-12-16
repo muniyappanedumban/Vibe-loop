@@ -16,10 +16,12 @@ import { uploadMedia } from '../lib/uploads';
 import { showUrl } from '../lib/showUrl';
 import { thin } from '../lib/magicEdit';
 import { savePng, saveFile } from '../lib/savePng';
-import { canMake, leftLine, type MakerState } from '../lib/maker';
+import { askFrom, askLine, canMake, canPay, leftLine, newIdem, type MakerState, type MakerStatus, type PriceAsk } from '../lib/maker';
+import { cleanLine } from '../lib/cleanSave';
+import { rupeeText } from '../lib/applyFee';
 import { useMakerSave } from '../lib/makerSave';
 import { useVoiceRecorder, VoicePlayer } from '../chat/VoiceNote';
-import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, PHOTOS_MOST, PHOTO_LOOKS, SECONDS, SIZES, adParts, allOps, asLine, asText, factsOf, marksOf, newDraftId, pixels, problem, type AdDesign, type AdRead, type AdSize, type AdWords, type Stroke } from '../lib/adPicture';
+import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, PHOTOS_MOST, PHOTO_LOOKS, SECONDS, SIZES, adParts, allOps, asLine, asText, factsOf, liftOf, markOp, type AdMark, marksOf, newDraftId, pixels, problem, type AdDesign, type AdRead, type AdSize, type AdWords, type Stroke } from '../lib/adPicture';
 
 const K = 'app.screens.AdPictures.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 /** One photo: the file that was added, and the picture made from it (cut out, or whole with a look). */
@@ -40,7 +42,10 @@ export function AdPictures({ navigation, route }: any) {
   useEffect(() => { if (vid) call<{ items: { id: string; title: string; source: string }[] }>('GET', '/sounds').then(r => setSounds(r.items.filter(x => x.source === 'library').slice(0, 12)), () => {}); }, [vid]);
 
   const words: AdWords = useMemo(() => ({ ...f, facts: factsOf(f.facts) }), [f]); const pic = pics[Math.min(at, pics.length - 1)]; const uriOf = (p?: Pic) => (p ? showUrl(p.show) ?? p.uri : undefined);
-  const parts = useMemo(() => adParts(size, design, colour, words, !!pic), [size, design, colour, words, !!pic]); const ops = useMemo(() => allOps(parts), [parts]);
+  // The LoopVib mark, or the shop's own words if the admin allows them. Taken off for one ad, it stays off for every size and the video of that ad.
+  const [wm, setWm] = useState<{ mark: AdMark | null; ownAllowed?: boolean; clean: MakerStatus | null } | null>(null), [own, setOwn] = useState(false), [bare, setBare] = useState(false), [wmAsk, setWmAsk] = useState<PriceAsk | null>(null); const adId = useRef(newIdem()); const mark = bare ? null : wm?.mark ?? null; const ownWords = own ? f.shop.trim() : ''; const markUri = mark ? `data:image/png;base64,${mark.png}` : null;
+  useEffect(() => { let on = true; const h = setTimeout(() => call<{ mark: AdMark | null; ownAllowed?: boolean; clean: MakerStatus | null }>('GET', `/ads/pictures/mark?own=${encodeURIComponent(ownWords)}`).then(x => { if (on) setWm(x); }, () => {}), ownWords ? 600 : 0); return () => { on = false; clearTimeout(h); }; }, [ownWords]);
+  const parts = useMemo(() => adParts(size, design, colour, words, !!pic, liftOf(size, mark)), [size, design, colour, words, !!pic, mark]); const ops = useMemo(() => [...allOps(parts), ...markOp(size, mark)], [parts, mark]);
   const main = useRef<SheetRef>(null); const more = useRef<Record<string, SheetRef | null>>({});
   const draw = async (r: SheetRef | null | undefined, s: AdSize, scale = 1) => { if (!r) throw new Error($t(K + 'not_ready', 'The picture is still loading. Please try again.')); const p = pixels(s); return clean(await r.png(Math.round(p.width * scale), Math.round(p.height * scale))); };
   const common = { pdfKind: 'adpic', file: () => 'ad-picture', px: pixels(size), sheet: main, navigation, show };
@@ -49,14 +54,14 @@ export function AdPictures({ navigation, route }: any) {
     for (const s of AD_SIZES) if (await savePng(await draw(s === size ? main.current : more.current[s], s), `ad-${s}`)) n++;
     show($t(K + 'saved_n', '{n} pictures saved').replace('{n}', String(n))); return true; } });
   const moving = useMakerSave({ ...common, tool: 'advid', onStatus: s => setM(x => x && { ...x, advid: s }), own: async as => {
-    const { w } = SIZES[size], k = w / SIZES[size].px; const body: any = { size, effect, sec, ...(sound ? { sound } : {}), ...(voice ? { voice: voice.url } : {}) };
+    const { w } = SIZES[size], k = w / SIZES[size].px; const body: any = { size, effect, sec, ad: adId.current, own: ownWords, ...(sound ? { sound } : {}), ...(voice ? { voice: voice.url } : {}) };
     if (pics.length > 1) { body.pages = []; for (let i = 0; i < pics.length; i++) body.pages.push(await draw(more.current[`p${i}`], size, k)); }
     else { body.layers = {}; for (const x of ['base', 'photo', 'words', 'price'] as const) if (parts[x].length) body.layers[x] = await draw(more.current[x], size, k); }
     const v = await call<{ mp4: string; seconds: number; sound: boolean; soundCredit?: string | null }>('POST', '/ads/pictures/video', body, 200000);
     if (as === 'post') { let uri = `data:video/mp4;base64,${v.mp4}`; if (Platform.OS !== 'web') { const { File, Paths } = require('expo-file-system'); const x = new File(Paths.cache, `ad-${Date.now()}.mp4`); await x.write(v.mp4, { encoding: 'base64' }); uri = x.uri; }
       navigation.navigate('Main', { screen: 'Create', params: { captured: [{ uri, mime: 'video/mp4', kind: 'video', name: 'ad.mp4', width: SIZES[size].w, height: SIZES[size].h, durationSec: v.seconds }] } }, { pop: true }); return true; }
     if (await saveFile(v.mp4, `ad-${size}`, 'mp4', 'video/mp4')) show((v.sound ? $t(K + 'saved_sound', 'Video saved: {n} seconds, with sound') : $t(K + 'saved_video', 'Video saved: {n} seconds, no sound')).replace('{n}', String(v.seconds))); return true; } });
-  const fresh = () => { still.reset(); moving.reset(); };
+  const fresh = () => { still.reset(); moving.reset(); adId.current = newIdem(); setBare(false); setWmAsk(null); };
 
   const go = async (name: string, fn: () => Promise<void>) => { if (busy) return; setBusy(name); try { await fn(); } catch (e: any) { if (live.current) show(e?.message ?? $t(K + 'failed', 'That did not work. Please try again.'), 'err'); } finally { if (live.current) setBusy(''); } };
   const readIt = () => go('read', async () => { const r = await call<AdRead>('POST', '/ads/pictures/read', { text: text.trim() }); setF({ title: r.title, facts: r.facts.join(', '), price: r.price, unit: r.unit, shop: r.shop || f.shop }); setRead(true); fresh(); });
@@ -66,6 +71,7 @@ export function AdPictures({ navigation, route }: any) {
   const add = (from: 'gallery' | 'camera') => go('photo', async () => { const x = await pickMedia(from, 'images'); if (!x) return; const url = (await uploadMedia(x.uri, x.mime, x.name)).url.split('?')[0]; let p: Pic = { url, uri: x.uri, look: 'plain', whole: false, keep: [], drop: [] };
     try { p = await make(p); } catch (e: any) { if (e?.status !== 422) throw e; p = { ...p, whole: true }; show($t(K + 'whole_used', 'Nothing stood out in this photo, so the whole photo is used.')); }      // nothing stands out: the whole photo, and it says so
     if (live.current) { setPics(l => [...l, p].slice(0, PHOTOS_MOST)); setAt(pics.length); fresh(); } });
+  const unmark = (payPaise?: number) => go('mark', async () => { try { const x = await call<{ clean: MakerStatus | null }>('POST', '/ads/pictures/unmark', { idem: adId.current, ...(payPaise ? { payPaise } : {}) }); setBare(true); setWmAsk(null); if (x.clean) setWm(w => w && { ...w, clean: x.clean }); } catch (e: any) { const p = askFrom(e?.status, e?.body); if (!p) throw e; setWmAsk(p); } });
   const keepDraft = () => go('draft', async () => { const d = { text, ...f, facts: words.facts, design, colour, look: pic?.look ?? '', whole: pic?.whole ?? false, sizes: [size], effect, sec, sound, photos: pics.map(p => p.url) }; await call('PUT', `/ads/pictures/drafts/${draft.current}`, d); show($t(K + 'draft_ok', 'Kept. You can go on later, here or on the website.')); });
   const open = (d: Draft) => go('photo', async () => { draft.current = d.id; setText(d.text); setF({ title: d.title, facts: d.facts.join(', '), price: d.price, unit: d.unit, shop: d.shop }); setRead(true); if (AD_DESIGNS.some(x => x.key === d.design)) setDesign(d.design as AdDesign); setColour(d.colour || 'sky'); if (d.sizes[0]) setSize(d.sizes[0]); if (EFFECTS.some(x => x[0] === d.effect)) setEffect(d.effect); setSec(d.sec); setSound(d.sound); fresh(); setDrafts([]);
     const l: Pic[] = []; for (const p of d.photos) { const x: Pic = { url: p.url, uri: showUrl(p.show) ?? '', look: d.look || 'plain', whole: d.whole, keep: [], drop: [] }; l.push(await make(x).catch(() => ({ ...x, whole: true, look: 'plain' }))); } if (live.current) { setPics(l); setAt(0); } });
@@ -87,7 +93,7 @@ export function AdPictures({ navigation, route }: any) {
       <Btn title={busy === 'read' ? '…' : $t(K + 'read', 'Make my ad')} icon="spark" disabled={working || text.trim().length < 4 || !online()} onPress={readIt} />
       {read ? null : <Btn kind="ghost" small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'by_hand', 'Write it by hand')} onPress={() => setRead(true)} />}</Card>
     {read ? <>
-      <View accessibilityLabel={`${$t(K + 'preview', 'Your ad')}: ${asText(words)}`} style={{ alignSelf: 'center', marginTop: S.md, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: C.line, opacity: busy === 'photo' ? 0.5 : 1 }}><DesignSheet ref={main} ops={ops} w={SIZES[size].w} h={SIZES[size].h} shown={shown} photoUri={uriOf(pic)} /></View>
+      <View accessibilityLabel={`${$t(K + 'preview', 'Your ad')}: ${asText(words)}`} style={{ alignSelf: 'center', marginTop: S.md, borderRadius: 14, overflow: 'hidden', borderWidth: 1, borderColor: C.line, opacity: busy === 'photo' ? 0.5 : 1 }}><DesignSheet ref={main} photo2Uri={markUri} ops={ops} w={SIZES[size].w} h={SIZES[size].h} shown={shown} photoUri={uriOf(pic)} /></View>
       <View style={wrap}>{AD_SIZES.map(s => <Chip key={s} label={`${$t(`${K}size_${s}`, SIZES[s].name)} ${SIZES[s].use}`} active={size === s} onPress={() => setSize(s)} />)}</View>
       <View style={wrap}>{AD_DESIGNS.map(d => <Chip key={d.key} label={$t(`${K}design_${d.key}`, d.name)} active={design === d.key} onPress={() => setDesign(d.key)} />)}</View>
       <View style={wrap}>{LOOKS.map(l => <Chip key={l.key} label={$t(`${K}colour_${l.key}`, l.name)} active={colour === l.key} onPress={() => setColour(l.key)} />)}</View>
@@ -112,6 +118,12 @@ export function AdPictures({ navigation, route }: any) {
           {still.counted && adOpen ? <Btn kind="ghost" icon="chart" title={busy === 'ad' ? '…' : $t(K + 'as_ad', 'Use in a paid ad')} disabled={working || !!no || !online()} onPress={asAd} /> : null}<Btn kind="ghost" title={$t(K + 'copy', 'Copy the words')} disabled={!!no} onPress={async () => { await Clipboard.setStringAsync(asText(words)); show($t(K + 'copied', 'Copied')); }} /></View>
         <Text style={[T.small, { marginTop: S.sm }]}>{still.counted ? $t(K + 'counted', 'This ad is counted. Change it and save again as often as you like.') : leftLine(m.adpic)}</Text>{still.price}</Card>
 
+      {wm?.mark ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'mark', 'Mark on the picture')}</Text>
+        {bare ? <Text style={T.small}>{$t(K + 'mark_off', 'No mark on this ad, in any size or in its video.')}</Text> : <>
+          {wm.ownAllowed && f.shop.trim() ? <ToggleRow label={$t(K + 'mark_own', 'Show my shop’s name instead of LoopVib')} value={own} onChange={setOwn} /> : null}
+          {wm.clean ? <><Btn small kind="ghost" style={{ alignSelf: 'flex-start' }} title={busy === 'mark' ? '…' : $t(K + 'mark_take', 'Take the mark off this ad')} disabled={working || !online()} onPress={() => unmark()} /><Text style={T.small}>{cleanLine(wm.clean)}</Text></> : <Text style={T.small}>{$t(K + 'mark_note', 'A small mark stays at the bottom.')}</Text>}
+          {wmAsk ? <View accessibilityLiveRegion="polite"><Text style={T.body}>{askLine(wmAsk)}</Text><View style={wrap}>{canPay(wmAsk) ? <Btn small icon="cash" title={`${$t(K + 'mark_pay', 'Pay and take it off')} · ${rupeeText(wmAsk.paise)}`} disabled={working} onPress={() => unmark(wmAsk.paise)} /> : null}<Btn small kind="ghost" title={$t(K + 'not_now', 'Not now')} onPress={() => setWmAsk(null)} /></View></View> : null}</>}</Card> : null}
+
       {vid ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'moving', 'Moving ad')}</Text>
         {pics.length > 1 ? <Text style={T.small}>{$t(K + 'pages_note', 'Your {n} photos follow one another.').replace('{n}', String(pics.length))}</Text> : null}
         <View style={wrap}>{EFFECTS.filter(e => pics.length < 2 || e[0] === 'page' || e[0] === 'zoom').map(([k, n]) => <Chip key={k} label={pics.length > 1 && k === 'zoom' ? $t(K + 'fade', 'Soft change') : $t(`${K}fx_${k}`, n)} active={effect === k || (pics.length > 1 && k === 'zoom' && effect !== 'page')} onPress={() => setEffect(k)} />)}</View>
@@ -126,9 +138,9 @@ export function AdPictures({ navigation, route }: any) {
       <View style={wrap}><Btn kind="ghost" title={busy === 'draft' ? '…' : $t(K + 'later', 'Keep for later')} disabled={working || !online()} onPress={keepDraft} /><Btn kind="ghost" title={$t(K + 'new', 'Start a new ad')} disabled={working} onPress={() => { draft.current = newDraftId(); setText(''); setF(EMPTY); setPics([]); setVoice(null); setRead(false); setTouch(false); fresh(); load(); }} /></View>
       {/* The same drawing again, out of sight: the other sizes, and the parts that move. They stay ready so a photo has time to open. */}
       <View pointerEvents="none" aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: -4000, top: 0, opacity: 0 }}>
-        {all ? AD_SIZES.filter(s => s !== size).map(s => <DesignSheet key={s} ref={r => { more.current[s] = r; }} ops={allOps(adParts(s, design, colour, words, !!pic))} w={SIZES[s].w} h={SIZES[s].h} shown={120} photoUri={uriOf(pic)} />) : null}
+        {all ? AD_SIZES.filter(s => s !== size).map(s => <DesignSheet key={s} ref={r => { more.current[s] = r; }} ops={[...allOps(adParts(s, design, colour, words, !!pic, liftOf(s, mark))), ...markOp(s, mark)]} photo2Uri={markUri} w={SIZES[s].w} h={SIZES[s].h} shown={120} photoUri={uriOf(pic)} />) : null}
         {vid && pics.length < 2 ? (['base', 'photo', 'words', 'price'] as const).map(x => <DesignSheet key={x} ref={r => { more.current[x] = r; }} ops={parts[x]} w={SIZES[size].w} h={SIZES[size].h} shown={120} photoUri={uriOf(pic)} />) : null}
-        {vid && pics.length > 1 ? pics.map((p, i) => <DesignSheet key={p.url} ref={r => { more.current[`p${i}`] = r; }} ops={ops} w={SIZES[size].w} h={SIZES[size].h} shown={120} photoUri={uriOf(p)} />) : null}
+        {vid && pics.length > 1 ? pics.map((p, i) => <DesignSheet key={p.url} ref={r => { more.current[`p${i}`] = r; }} ops={allOps(parts)} w={SIZES[size].w} h={SIZES[size].h} shown={120} photoUri={uriOf(p)} />) : null}
       </View>
     </> : null}
     <Card style={{ marginTop: S.md }}><Field label={$t(K + 'find', 'Find a design or an ad you made')} value={q} onChangeText={setQ} maxLength={60} /><Btn small kind="ghost" style={{ alignSelf: 'flex-start' }} title={busy === 'find' ? '…' : $t(K + 'find_go', 'Find')} disabled={working || !online()} onPress={search} />

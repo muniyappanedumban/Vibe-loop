@@ -112,10 +112,10 @@ def _one(db: Session, k: M.KV, now: int) -> str | None:
     mark_paid(db, row.id, row.provider, row.amount); return "paid"
 
 def run(db: Session, now: int | None = None) -> dict:
-    from .realtime import feature
-    if feature(db, None, "autoRenew") is not True or not test_mode(db): return {"ran": False}
+    keys = db.scalars(select(M.KV.key).where(M.KV.ns == AR)).all()
+    if not keys or not test_mode(db): return {"ran": False}
     now = now or M.now_ms(); out: dict = {"ran": True, "told": 0, "paid": 0, "dearer": 0, "failed": 0}
-    for key in db.scalars(select(M.KV.key).where(M.KV.ns == AR)).all():
+    for key in keys:      # _one asks each person's switch, so a rule about people works
         k = db.get(M.KV, (AR, key), with_for_update={"skip_locked": True}, populate_existing=True)
         if not k: continue
         try:

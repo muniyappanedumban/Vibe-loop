@@ -31,6 +31,62 @@
     "line": "A card that compares two things: names, up to five lines for each, in Design maker.",
     "name": "Two things side by side"
   },
+  "swipeSplit": {
+    "line": "Cuts a wide photo into 2 to 10 slides for one post, so it goes on from slide to slide. Made on the phone.",
+    "name": "One picture across slides"
+  },
+  "videoColour": {
+    "line": "Temperature, tint and an own look file (.cube) for a person's own video. Our server makes a new file; the original stays.",
+    "name": "Video colour"
+  },
+  "jarTogether": {
+    "line": "Two friends can fill one savings jar together. Each writes their own amounts; no money moves.",
+    "name": "Savings jars: together"
+  },
+  "myDayBrief": {
+    "line": "RAJI reads out the day: plans, dates and replies that wait, at a time the person picks.",
+    "name": "RAJI: Morning brief"
+  },
+  "myDayEnergy": {
+    "line": "RAJI puts hard work in the hours a person has most energy, and easy work in the others.",
+    "name": "RAJI: Plan by energy"
+  },
+  "myDayFriend": {
+    "line": "A small plant that grows on the days a person cared for themselves. It never gets ill.",
+    "name": "My Day: Little friend"
+  },
+  "myDayGarden": {
+    "line": "The Vibe meter also shows the whole year: one flower for each day, in the colour of how they felt.",
+    "name": "My Day: Year garden"
+  },
+  "myDayHead": {
+    "line": "People say or type everything on their mind, and RAJI sorts it into tasks, dates, shopping, ideas and messages.",
+    "name": "RAJI: Empty my head"
+  },
+  "myDayJars": {
+    "line": "People note what they put aside for something, as a jar that fills. LoopVib holds no money.",
+    "name": "My Day: Savings jars"
+  },
+  "myDayRings": {
+    "line": "People see their own habits as rings in My Day, with days in a row and a rest day.",
+    "name": "My Day: Habit rings"
+  },
+  "myDayRoutines": {
+    "line": "People make a morning or evening list of small steps and go through it one by one.",
+    "name": "My Day: Routines"
+  },
+  "myDayTimer": {
+    "line": "A focus timer of 10 to 50 minutes that holds back notifications until it ends.",
+    "name": "My Day: Focus timer"
+  },
+  "adsSetAside": {
+    "name": "Money set aside for running ads",
+    "line": "A new ad campaign can't use money that a business's other campaigns still need. Its billing page shows how much is set aside and how much is free."
+  },
+  "adsHiddenList": {
+    "name": "List of hidden ads",
+    "line": "People see the ads they hid in Ad preferences and can show one again."
+  },
   "soundsNearMe": {
     "name": "Sounds popular in your state",
     "line": "The sound library also lists what people in your state use this week. A sound is listed only when at least three people there used it."
@@ -38,10 +94,6 @@
   "comparePosts": {
     "name": "Compare two posts",
     "line": "A creator puts two of their own posts side by side, each at the same age. Uses the numbers Analytics already has."
-  },
-  "swipeSplit": {
-    "line": "Cuts a wide photo into 2 to 10 slides for one post, so it goes on from slide to slide. Made on the phone.",
-    "name": "One picture across slides"
   },
   "trialVideo": {
     "name": "Trial videos",
@@ -126,10 +178,6 @@
   "qrPairCode": {
     "name": "6-digit code after the QR scan",
     "line": "After the phone approves a computer, the phone shows 6 numbers that must be typed on the computer to sign in."
-  },
-  "videoColour": {
-    "line": "Temperature, tint and an own look file (.cube) for a person's own video. Our server makes a new file; the original stays.",
-    "name": "Video colour"
   },
   "webDesk": {
     "name": "LoopVib on a computer",
@@ -2643,46 +2691,6 @@
     "line": "People can write their meals and water in My Day and see the plate guide.",
     "name": "My Day: Food"
   },
-  "jarTogether": {
-    "line": "Two friends can fill one savings jar together. Each writes their own amounts; no money moves.",
-    "name": "Savings jars: together"
-  },
-  "myDayBrief": {
-    "line": "RAJI reads out the day: plans, dates and replies that wait, at a time the person picks.",
-    "name": "RAJI: Morning brief"
-  },
-  "myDayEnergy": {
-    "line": "RAJI puts hard work in the hours a person has most energy, and easy work in the others.",
-    "name": "RAJI: Plan by energy"
-  },
-  "myDayFriend": {
-    "line": "A small plant that grows on the days a person cared for themselves. It never gets ill.",
-    "name": "My Day: Little friend"
-  },
-  "myDayGarden": {
-    "line": "The Vibe meter also shows the whole year: one flower for each day, in the colour of how they felt.",
-    "name": "My Day: Year garden"
-  },
-  "myDayHead": {
-    "line": "People say or type everything on their mind, and RAJI sorts it into tasks, dates, shopping, ideas and messages.",
-    "name": "RAJI: Empty my head"
-  },
-  "myDayJars": {
-    "line": "People note what they put aside for something, as a jar that fills. LoopVib holds no money.",
-    "name": "My Day: Savings jars"
-  },
-  "myDayRings": {
-    "line": "People see their own habits as rings in My Day, with days in a row and a rest day.",
-    "name": "My Day: Habit rings"
-  },
-  "myDayRoutines": {
-    "line": "People make a morning or evening list of small steps and go through it one by one.",
-    "name": "My Day: Routines"
-  },
-  "myDayTimer": {
-    "line": "A focus timer of 10 to 50 minutes that holds back notifications until it ends.",
-    "name": "My Day: Focus timer"
-  },
   "myDayHabits": {
     "line": "People can do a short check of their sleep, water, walking and food habits and get tips.",
     "name": "My Day: Habit check"
@@ -2934,6 +2942,14 @@
   "adPictureVideo": {
     "line": "The same ad picture as a short video, 5 to 30 seconds, with or without sound. Made on our server, one at a time. Needs Ad pictures.",
     "name": "Ad pictures: short videos"
+  },
+  "adPictureMark": {
+    "line": "Ad pictures and ad videos carry the watermark at the bottom. Its words and design are the ones set on the Studio page. Needs Ad pictures.",
+    "name": "Ad pictures: watermark"
+  },
+  "cleanSaves": {
+    "line": "A person saves a photo or video without the LoopVib mark: free, as part of a plan, or at your price. Needs Downloads.",
+    "name": "Save without the watermark"
   },
   "adsOffer": {
     "line": "A business turns a photo and a price into a poster, then a post, a story or an ad.",

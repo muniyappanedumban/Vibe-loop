@@ -103,3 +103,29 @@ def test_two_raises_on_one_wallet_do_not_both_pass(client, admin, riya, monkeypa
     assert first.status_code == 200, first.text
     second_raise = client.put(f"/business/campaigns/{second}/budget", headers=riya, json={"budget": W - 100000, "reason": "second raise here"})
     assert second_raise.status_code == 402, second_raise.text      # the wallet is already committed by the first raise
+
+
+def test_money_set_aside_stops_a_second_campaign_on_the_same_money(client, admin, riya, monkeypatch):
+    from app import models_ads as MA
+    from app.routes_advertisers import wallet
+    cp = _active(client, admin, riya); bill = lambda: client.get("/business/billing", headers=riya).json()  # noqa: E731
+    with SessionLocal() as db:
+        src = db.get(MA.Campaign, cp["id"]); W = wallet(db, src.advertiser_id); src.budget, src.pricing, src.spent = W, "fixed", 0
+        data = {k.name: getattr(src, k.name) for k in MA.Campaign.__table__.columns if k.name != "id"}
+        db.add(MA.Campaign(id="cmp_second", **{**data, "name": "Second", "budget": 10000, "status": "draft"})); db.commit()
+    send = lambda: client.post("/business/campaigns/cmp_second/submit", headers=riya)  # noqa: E731
+    assert "setAside" not in bill()
+    monkeypatch.setitem(BASE["features"], "adsSetAside", True); cache.clear()
+    b = bill(); assert b["setAside"] == W and b["freeForNew"] == 0 and b["wallet"] == W      # counted, not taken out
+    r = send(); assert r.status_code == 402 and "set aside" in r.json()["detail"]
+    with SessionLocal() as db: db.get(MA.Campaign, cp["id"]).spent = 10000; db.commit()      # what is spent is no longer set aside
+    assert bill()["setAside"] == W - 10000
+    assert send().status_code == 200, send().text
+
+
+def test_hidden_ads_are_listed_and_come_back(client, admin, riya, monkeypatch):
+    cp = _active(client, admin, riya); url = "/me/ad-preferences/hidden"
+    assert client.post(f"/ads/{cp['id']}/hide", headers=riya).status_code == 200 and client.get(url, headers=riya).status_code == 404      # OFF
+    monkeypatch.setitem(BASE["features"], "adsHiddenList", True); cache.clear()
+    x = client.get(url, headers=riya).json()["items"]; assert [i["id"] for i in x] == [cp["id"]] and x[0]["business"] and set(x[0]) == {"id", "title", "business"}
+    client.delete(f"/ads/{cp['id']}/hide", headers=riya); assert client.get(url, headers=riya).json()["items"] == []

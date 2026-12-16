@@ -52,6 +52,7 @@
 /admin/announcements/{aid}/acks
 /admin/announcements/{aid}/rules
 /admin/app-family/apps/{aid}
+/admin/app-family/apps/{aid}/links
 /admin/app-family/changes/{cid}/withdraw
 /admin/app-family/changes/{cid}/{decision}
 /admin/app-family/shops/{sid}

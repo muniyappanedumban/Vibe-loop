@@ -13,7 +13,7 @@ import secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, and_, cast, func, or_, select
+from sqlalchemy import BigInteger, cast, func, or_, select
 from sqlalchemy.orm import Session
 from . import feature_center as _FC, models as M
 from .config_resolver import BASE
@@ -207,11 +207,13 @@ def _songs(db: Session, u: M.User, ids: list[str]) -> dict:
 
 def _listen(db: Session, u: M.User, c: M.Conv, v: dict) -> dict:
     """What this person sees. The place in the song is worked out from the server's clock, so every phone lands on the same second."""
+    from .leaving import gone_for
     if not v.get("list"): return {"on": False, "now": M.now_ms()}
     songs = _songs(db, u, [x["id"] for x in v["list"]]); people = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_(list(v.get("in") or {}) or [""])))}
     items = [{"id": s.id, "title": s.title, "artist": s.artist, "url": s.url, "durationSec": s.duration_sec, "coverUrl": s.cover_url, "by": x.get("by")} if (s := songs.get(x["id"])) else {"id": x["id"], "gone": True, "by": x.get("by")} for x in v["list"]]
     return {"on": True, "now": M.now_ms(), "i": v.get("i", 0), "playing": bool(v.get("playing")), "pos": v.get("pos", 0), "at": v.get("at"), "items": items,
-            "people": [{"id": i, "name": people[i].name} for i in v.get("in") or {} if i in people and i in c.members], "joined": u.id in (v.get("in") or {})}
+            "people": [{"id": i, "name": people[i].name} for i in v.get("in") or {} if i in people and i in c.members and not gone_for(u, people[i])],      # somebody leaving or suspended isn't shown as listening now
+            "joined": u.id in (v.get("in") or {})}
 
 def _place(v: dict, now: int) -> int: return int(v.get("pos", 0) + (now - v.get("at", now) if v.get("playing") else 0))
 

@@ -218,7 +218,8 @@ def options(pid: str, u: M.User = Depends(current_user), db: Session = Depends(g
               "review": not mine and any(under_review(db, u, p, i, k) for k in ("clean", "uhd")), "original": orig, "edited": ed and LE.has_edit(p, i, m)}
              for i, m in enumerate(_items(p)) if str(m.get("url") or "").startswith("/media/")] if mine or allowed else []
     items = [x for x in items if x["original"] or x["edited"]]
-    return {"mine": mine, "downloads": allowed, "items": items, "cleanFree": bool(free)}
+    from .clean_saves import offer
+    return {"mine": mine, "downloads": allowed, "items": items, "cleanFree": bool(free), **({"cleanOffer": c} if not mine and not free and (c := offer(db, u, pid, items)) else {})}
 
 class DlSettings(BaseModel): downloads: bool
 

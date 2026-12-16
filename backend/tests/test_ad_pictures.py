@@ -55,6 +55,18 @@ def test_cut_is_for_the_owners_photo_and_is_private(client, riya, admin, on):
     assert client.post("/ads/pictures/cut", json={"url": url}, headers=admin).status_code in (403, 404)
 
 
+@pytest.mark.parametrize("end", ["slow", "broken", "nothing"])
+def test_a_cutter_that_fails_does_not_blame_the_photo(client, riya, on, monkeypatch, end):
+    import types
+    from app import social_more as SM
+    f = io.BytesIO(); Image.new("RGB", (300, 300), (200, 40, 40)).save(f, "JPEG"); url = client.post("/media", files={"file": ("a.jpg", f.getvalue(), "image/jpeg")}, headers=riya).json()["url"].split("?")[0]
+    def run(*a, **k):
+        if end == "slow": raise subprocess.TimeoutExpired("x", 1)
+        return subprocess.CompletedProcess(a, 3 if end == "nothing" else 1, b"", b"No module named cv2")
+    monkeypatch.setattr(SM, "subprocess", types.SimpleNamespace(run=run, TimeoutExpired=subprocess.TimeoutExpired))
+    r = client.post("/ads/pictures/cut", json={"url": url}, headers=riya); assert r.status_code == (422 if end == "nothing" else 503), r.text
+
+
 def test_limits_for_the_day_and_the_month(client, riya, admin, on):
     rule = {"freePerDay": 5, "paid": False, "slab": None, "ads": False, "plans": []}; put = lambda **k: client.put("/admin/maker", headers=admin, json={"design": rule, "story": rule, "adpic": {**rule, **k}})      # noqa: E731
     r = put(perMonth=2); assert r.status_code == 200 and r.json()["rules"]["adpic"]["perMonth"] == 2 and r.json()["rules"]["advid"]["perMonth"] == 0 and "perMonth" not in r.json()["rules"]["design"]
@@ -99,3 +111,19 @@ def test_a_draft_is_the_owners_and_keeps_only_their_photos(client, riya, admin, 
 
 def test_the_poster_is_one_a4_page(client, riya, on):
     r = client.post("/maker/design/pdf", json={"kind": "adpic", "png": png()}, headers=riya); assert r.status_code == 200 and base64.b64decode(r.json()["pdf"])[:4] == b"%PDF"
+
+
+@pytest.mark.skipif(not render.FFMPEG, reason="no ffmpeg here")
+def test_the_mark_is_on_until_it_is_taken_off(client, riya, admin, on, monkeypatch, tmp_path):
+    u = "/ads/pictures/mark"; assert client.get(u, headers=riya).json()["mark"] is None      # its own switch is OFF
+    for k in ("adPictureMark", "cleanSaves", "mediaDownloads"): monkeypatch.setitem(BASE["features"], k, True)
+    m = client.get(u, headers=riya).json(); assert m["mark"]["side"] == "right" and 0.2 < m["mark"]["share"] <= 0.6 and m["ownAllowed"] is False and m["clean"]["freeLeft"] == 0
+    def corner(ad):      # the same plain ad, the bottom right of one frame
+        r = client.post("/ads/pictures/video", json={"layers": {"base": png()}, "size": "square", "sec": 5, "ad": ad}, headers=riya); assert r.status_code == 200, r.text
+        p = tmp_path / "m.mp4"; p.write_bytes(base64.b64decode(r.json()["mp4"])); f = subprocess.run([render.FFMPEG, "-ss", "2", "-i", str(p), "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True, check=True).stdout
+        return len(set(Image.open(io.BytesIO(f)).convert("L").crop((500, 680, 704, 704)).point(lambda v: v // 40).getdata()))
+    assert corner("ad-id-0001") > 1
+    assert client.post("/ads/pictures/unmark", json={"idem": "ad-id-0001"}, headers=riya).status_code == 429 and corner("ad-id-0001") > 1      # not in the plan: still marked
+    assert client.put("/admin/clean-saves/person/usr_riya", json={"rule": "free"}, headers=admin).status_code == 200
+    assert client.post("/ads/pictures/unmark", json={"idem": "ad-id-0001"}, headers=riya).status_code == 200 and corner("ad-id-0001") == 1 and corner("ad-id-0002") > 1
+    a = client.get(u + "?own=Selvi Foods", headers=riya).json()["mark"]["png"]; assert a == client.get(u, headers=riya).json()["mark"]["png"]      # own words only when the admin allows them

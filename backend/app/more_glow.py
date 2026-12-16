@@ -92,9 +92,8 @@ SAYS = {"post": ("posted something new", "PostDetail"), "video": ("posted a new 
 
 def run_alerts(db: Session) -> int:
     """Every half minute (routes_schedule.schedule_loop). Starts at the moment it first runs: nothing old is told."""
-    from .realtime import feature
     from .social_notify import _ok
-    if feature(db, None, "postAlerts") is not True: return 0
+    if db.scalar(select(M.KV.key).where(M.KV.ns == AL).limit(1)) is None: return 0      # nobody chose anybody; each person's switch is asked below, so a rule about people works
     now = M.now_ms(); r = kv_lock(db, AL_AT, "all"); lo = r.value.get("at") or 0; hi = now - 2000; n = 0
     if now - lo > 3_600_000: r.value = {"at": hi}; db.commit(); return 0      # the first time, or after the switch was off for a while
     for _at, kind, author, row in _fresh(db, lo, hi):
@@ -213,12 +212,12 @@ def days(db: Session) -> int:
     return limit(db, "limits.deletedPostDays", 30, 7, 90)
 
 def _deleted(db: Session, u: M.User, ids: list[str] | None = None, lock: bool = False) -> list[tuple[M.Post, M.KV]]:
-    """Mine, deleted by me since this exists, not emptied, and not one that staff had hidden."""
+    """Mine, deleted by me while I had this page, not emptied, and not one that staff had hidden."""
     s = select(M.Post, M.KV).join(M.KV, (M.KV.ns == DEL) & (M.KV.key == M.Post.id)).where(M.Post.author_id == u.id, M.Post.hidden.is_(True)).order_by(M.Post.at.desc()).limit(500)
     if ids is not None: s = s.where(M.Post.id.in_(ids or [""]))
     if lock: s = s.with_for_update()
     cut = M.now_ms() - days(db) * DAY
-    return [(p, r) for p, r in db.execute(s) if (r.value or {}).get("at", 0) > cut and not r.value.get("was") and not r.value.get("gone")]
+    return [(p, r) for p, r in db.execute(s) if (r.value or {}).get("at", 0) > cut and r.value.get("told") and not r.value.get("was") and not r.value.get("gone")]
 
 @router.get("/me/deleted-posts")
 def deleted(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -256,13 +255,11 @@ def empty(b: EmptyIn, u: M.User = Depends(current_user), db: Session = Depends(g
     db.commit(); return {"emptied": len(got)}
 
 def run_empty(db: Session, most: int = 200) -> int:
-    """Hourly. Only while the switch is on, only posts deleted since this exists (they carry the time), never one with an open report."""
+    """Hourly, also with the switch OFF: whoever deleted a post while they had the page was told it goes for good (`told`), and that is kept. A post deleted without the page is never touched, nor one with an open report."""
     from .more_chat import end_old
-    from .realtime import feature
     end_old(db)
-    if feature(db, None, "deletedPosts") is not True: return 0
     cut = M.now_ms() - days(db) * DAY
-    rows = db.execute(select(M.Post, M.KV).join(M.KV, (M.KV.ns == DEL) & (M.KV.key == M.Post.id)).where(M.Post.hidden.is_(True), M.KV.value["at"].as_string() < str(cut), M.KV.value["gone"].as_string().is_(None), ~select(M.Report.id).where(M.Report.target == M.Post.id, M.Report.status == "open").exists()).limit(most)).all()
+    rows = db.execute(select(M.Post, M.KV).join(M.KV, (M.KV.ns == DEL) & (M.KV.key == M.Post.id)).where(M.Post.hidden.is_(True), M.KV.value["at"].as_string() < str(cut), M.KV.value["gone"].as_string().is_(None), M.KV.value["told"].as_string() == "true", ~select(M.Report.id).where(M.Report.target == M.Post.id, M.Report.status == "open").exists()).limit(most)).all()
     for p, r in rows: _empty(db, p, r)
     db.commit(); return len(rows)
 

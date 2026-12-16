@@ -76,6 +76,10 @@ def test_listen_together(client, riya, sw):
     assert client.get(f"/conv/{cid}/listen", headers=hb).status_code == 404 and do(hb, "join").status_code == 404 and do(riya, "add", sound="snd_none").status_code == 404
     v = do(riya, "add", sound="snd_one").json(); assert v["on"] and v["playing"] and v["joined"]; do(ha, "add", sound="snd_two")
     s = client.get(f"/conv/{cid}/listen", headers=ha).json(); assert len(s["items"]) == 2 and len(s["people"]) == 2 and s["now"] >= s["at"]
+    for k, on_, off in (("settings", {"deleteAt": 2**45}, {}), ("suspended", True, False)):      # leaving or suspended: not shown as listening
+        with SessionLocal() as db: x = db.get(M.User, a); setattr(x, k, on_); db.commit()
+        assert [p["id"] for p in client.get(f"/conv/{cid}/listen", headers=riya).json()["people"]] == ["usr_riya"], k
+        with SessionLocal() as db: setattr(db.get(M.User, a), k, off); db.commit()
     assert do(riya, "next", song=0).json()["i"] == 1 and do(ha, "next", song=0).json()["i"] == 1      # both pressed Next: one song
     assert do(ha, "pause").json()["playing"] is False and do(ha, "remove", song=0).status_code == 403
     do(riya, "leave"); assert do(ha, "leave").json()["on"] is False
@@ -125,6 +129,19 @@ def test_recently_deleted(client, riya, sw):
     with SessionLocal() as db:
         assert db.get(M.Post, two).text == "" and db.get(M.Post, old).text; r = db.get(M.KV, (G.DEL, old)); r.value = {**r.value, "at": M.now_ms() - 31 * G.DAY}; db.commit()
         assert G.run_empty(db) == 1; db.expire_all(); assert db.get(M.Post, old).text == "" and db.get(M.Post, old).hidden and G.run_empty(db) == 0
+
+def test_gone_after_30_days_is_kept_also_with_the_switch_off(client, riya, sw):
+    told, held, never = (post(client, riya) for _ in range(3))
+    for p in (told, held): client.delete(f"/posts/{p}", headers=riya)
+    sw("deletedPosts", False); client.delete(f"/posts/{never}", headers=riya)
+    with SessionLocal() as db:
+        for p in (told, held, never): r = db.get(M.KV, (G.DEL, p)); r.value = {**r.value, "at": M.now_ms() - 31 * G.DAY}
+        db.add(M.Report(target=held, reason="x", reporter_id="usr_riya", status="open")); db.commit()
+        assert G.run_empty(db) == 1; db.expire_all(); assert db.get(M.Post, told).text == "" and db.get(M.Post, held).text and db.get(M.Post, never).text
+        for r in db.query(M.Report).filter(M.Report.target == held): r.status = "closed"
+        db.commit(); assert G.run_empty(db) == 1 and G.run_empty(db) == 0
+    sw("deletedPosts", True); assert never not in {x["id"] for x in client.get("/me/deleted-posts", headers=riya).json()["items"]}
+    with SessionLocal() as db: assert db.get(M.Post, never).text
 
 def test_who_saw_my_story(client, riya, sw):
     ha, a = who(client, 1); hb, b = who(client, 2); apart("usr_riya", a); apart("usr_riya", b); story = lambda: client.post("/sparks", headers=riya, json={"text": "Rain", "hours": 24, "hue": 10}).json()["id"]

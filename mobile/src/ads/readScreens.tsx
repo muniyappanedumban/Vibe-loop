@@ -257,6 +257,7 @@ function BillingView({ onBack }: { onBack: () => void }) {
     {b ? <Card>
       <Row label="Wallet" value={rupees(b.wallet)} />
       <Row label="Can spend now" value={rupees(b.spendable)} />
+      {b.setAside != null ? <><Row label="Set aside for your campaigns" value={rupees(b.setAside)} /><Row label="Free for a new campaign" value={rupees(b.freeForNew ?? 0)} /></> : null}
       {b.spentThisMonth != null ? <Row label="Spent this month" value={rupees(b.spentThisMonth)} /> : null}
       {b.spendLimitMonth ? <Row label="Month limit" value={rupees(b.spendLimitMonth)} /> : null}
       {b.limitLeft != null && b.spendLimitMonth ? <Row label="Left this month" value={rupees(b.limitLeft)} /> : null}
