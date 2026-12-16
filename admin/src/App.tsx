@@ -75,6 +75,9 @@ import { SafetyRules } from './pages/SafetyRules';
 import { SubscriptionsDesk } from './pages/SubscriptionsDesk';
 import { TaxDesk } from './pages/TaxDesk';
 import { AccessDesk } from './pages/AccessDesk';
+import { SpecialDesk } from './pages/SpecialDesk';
+import { TeamDesk } from './pages/TeamDesk';
+import { BrandFigures } from './pages/BrandFigures';
 import { RjiAi } from './pages/RjiAi';
 import { PublicWebsite } from './pages/PublicWebsite';
 import { ProfessionCertificates } from './pages/ProfessionCertificates';
@@ -264,6 +267,8 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
   ['accessdesk', 'Access & Credits'],
+  ['special', 'Special Accounts'],
+  ['team', 'Our team'],
   ['rjiai', 'RAJI'],
   ['subsdesk', 'Subscriptions'],
   ['safetyrules', 'Blocked content'],
@@ -466,6 +471,8 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   professioncerts: 'trust_docs.read',
   publicwebsite: 'config.read',
   accessdesk: 'config.read',
+  special: 'users.read',
+  team: 'staff_people.read|finance.write',
   rjiai: 'config.read',
   subsdesk: 'finance.read',
   safetyrules: 'moderation.read',
@@ -2802,6 +2809,7 @@ function FinancePage() {
       <PayEvents />
       <FinanceRepeating />
       <FinanceStatements />
+      <BrandFigures />
       <MoneyFiles />
       <ExpectedPayouts /><BankCheck />
       <Card title="Income by stream · last 6 months (from the books)" extra={<LivePill />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
@@ -3220,6 +3228,8 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   professioncerts: ProfessionCertificates,
   publicwebsite: PublicWebsite,
   accessdesk: AccessDesk,
+  special: SpecialDesk,
+  team: TeamDesk,
   rjiai: RjiAi,
   subsdesk: SubscriptionsDesk,
   safetyrules: SafetyRules,

@@ -103,7 +103,7 @@ GIVEN = {
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
     "pro_profile": (["{u}"], some("headline", "about", "skills", "experience", "education", "portfolio", "location", "workModes", "openToWork", "jobApplicationsOptIn", "visibility")),
-    "ad_picture_drafts": (["{u}"], some("items")), "ad_unmarked": (["{u}"], some("ids")), "maker_pack": (["{u}"], some("clean")), "clean_person": (["{u}"], some("rule")), "comment_rules": (["{u}"], some("mentionsFrom", "slowSec", "tagsFrom")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "learnRouteSaved": (["{u}"], _own), "learnRoutePlan": (["{u}"], _own), "entSsoLink": (["{u}"], some("at")), "access_pref": (["{u}"], _own),
+    "brief_invites": (["{u}"], some("on")), "ad_picture_drafts": (["{u}"], some("items")), "ad_unmarked": (["{u}"], some("ids")), "maker_pack": (["{u}"], some("clean")), "clean_person": (["{u}"], some("rule")), "comment_rules": (["{u}"], some("mentionsFrom", "slowSec", "tagsFrom")), "enq_open": (["{u}"], some("on", "note")), "trust_profession": (["{u}"], some("id")), "learnRouteSaved": (["{u}"], _own), "learnRoutePlan": (["{u}"], _own), "entSsoLink": (["{u}"], some("at")), "access_pref": (["{u}"], _own),
     "vdub": (["=by"], some("lang", "status", "lines", "at")),   # R49/R125 dubbing: their speech as text and its translation (the .m4a is in their media)
     "ghist": (["{u}"], some("g", "last")), "profile_layout": (["{u}"], some("layout")), "worth_ask": (["*:{u}"], some("yes", "at")), "contact_note": (["{u}:*"], some("nick", "note", "color", "at")), "loop_rules": (["=owner"], some("note", "anonymous", "textRequired", "at")), "ext_layout": (["{u}"], _own),
     "r78prof": (["{u}"], _winner), "passkeys": (["{u}"], each("keys", "name", "at")), "usage_split": (["{u}:*"], _own),
@@ -116,12 +116,13 @@ GIVEN = {
     "groupNick": (["=uid"], some("n", "at")), "groupBoostOf": (["=uid"], some("cid")), "groupBot": (["=owner"], some("name", "at")),      # R164: own nickname per group, the group one boosts, own bots (never the token's HMAC)
     "acct_mode": (["{u}"], some("mode", "platform", "context", "notifications", "changedAt")), "ent": (["{u}"], lambda v: {k: some("until")(x) for k, x in v.items() if isinstance(x, dict)}),
     "hoodrules": (["*:{u}"], some("at")), "hoodmay": (["*:{u}"], some("post", "invite")), "r78winner": (["{u}:*"], some("competition", "game", "rank", "at")), "r78grant": (["{u}:*"], some("type", "name", "amount", "status", "at")),
-    "intcert": (["=uid"], some("pid", "at")), "feedlog": (["{u}:*"], lambda v: {"shownAt": v.get("at"), "signals": v.get("f")}),      # a small sample of shown posts, kept 7 days
+    "intcert": (["=uid"], some("pid", "at")), "special": (["{u}:*"], some("no", "levelName", "kind", "state", "start", "end", "brands", "goal", "terms", "yesAt", "words", "note")), "specialme": (["{u}"], some("hide")), "learncert": (["{u}:*"], some("course", "status", "at", "no", "givenAt", "note")), "feedlog": (["{u}:*"], lambda v: {"shownAt": v.get("at"), "signals": v.get("f")}),      # a small sample of shown posts, kept 7 days
     "ownplanme": (["=by"], some("food", "paid")),      # the food they voted for and "I paid" on a chat's event plan
     "townboardc": (["=by"], some("town", "text", "at")),   # L1025: their comments on Hood boards
     "townspark": (["=by"], some("town", "q", "text", "meet", "at")),      # Community Spark: the answers they gave
     "townpoll": (["=by"], lambda v: {**some("town", "q", "at", "closesAt")(v), "options": [o.get("text") for o in v.get("options") or []]}),   # L1330: the polls they started (not who voted)
     "matchside": (["=by"], some("side", "at")), "matchmsg": (["=by"], some("text", "side", "at")),   # L998: their Match Vibes sides and messages
+    "inst_member": (["=by"], some("role", "department", "state", "at")),      # which institution lists them
     "campus_proof": (["=by"], some("college", "domain", "at")),   # L997: which college e-mail domain they proved
     "driverday": (["{u}:*"], some("ms", "costs", "income", "paise")), "driverhelp": (["{u}:*"], some("kind", "note", "at")), "shoplivetell": (["{u}"], some("at")), "helpset": (["{u}"], some("nearOk", "who")), "helpcall": (["{u}:*"], some("kind", "from", "until", "end")), "shopparcel": (["{u}:*"], some("state", "at", "name", "size", "grams", "fragile", "price", "steps")),     # a driver's hours, costs and calls for help
     "identity": (["{u}"], some("creator", "active")),     # their creator profile (multi_identity)

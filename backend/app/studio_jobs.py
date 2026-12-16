@@ -240,7 +240,7 @@ def tools(side: Literal["glow", "hush"] = "glow", u: M.User = Depends(current_us
 
 def _out(j: dict) -> dict:
     p = j.get("params") or {}
-    return {**{k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}, **{k: j[k] for k in ("progress", "checks", "madeAt", "note") if j.get(k) is not None}, **({"project": p.get("project"), "version": p.get("version"), "test": bool(p.get("test"))} if j.get("type") == "project" else {}), "part": p.get("part"), "parts": p.get("parts"), "set": p.get("set")}
+    return {**{k: j.get(k) for k in ("id", "type", "status", "at", "doneAt", "out", "size", "error", "reason", "watermark")}, **{k: j[k] for k in ("progress", "checks", "madeAt", "note", "cover") if j.get(k) is not None}, **({"project": p.get("project"), "version": p.get("version"), "test": bool(p.get("test"))} if j.get("type") == "project" else {}), "part": p.get("part"), "parts": p.get("parts"), "set": p.get("set")}
 
 
 @router.get("/studio/jobs")
@@ -287,7 +287,7 @@ def run_once(db: Session, limit: int = 4) -> int:
     for r in rows: r.value = {**r.value, "status": "running", "startedAt": M.now_ms()}; todo.append(dict(r.value))
     db.commit(); n = 0
     for j in todo:
-        try: res = _work(j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size"), **{k: res[k] for k in ("checks", "madeAt", "note") if k in res}, "progress": None}
+        try: res = _work(j); upd = {"status": "done", "doneAt": M.now_ms(), "out": res.get("out"), "size": res.get("size"), **{k: res[k] for k in ("checks", "madeAt", "note", "cover") if k in res}, "progress": None}
         except EngineWaiting: upd = {"status": "queued", "reason": "engine_waiting"}      # nothing to run it with yet: it waits, never fails
         except Cancelled: upd = {"status": "cancelled", "doneAt": M.now_ms()}
         except CantMake as e:
