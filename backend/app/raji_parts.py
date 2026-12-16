@@ -23,7 +23,8 @@ _AMT = r"(?:₹|rs\.?|inr)?\s?(\d[\d,]{0,11})(?:\s?(?:rupees|/-))?"
 JAR_IN = re.compile(r"\b(?:put|add|save|saved|keep|kept|note|move)\s+(?:aside\s+)?" + _AMT + r"\s+(?:aside\s+)?(?:in|into|to|for|towards)\s+(?:the |my |our )?(.{2,40}?)(?:\s+(?:savings? )?jar)\W*$", re.I)
 JAR_OUT = re.compile(r"\b(?:take|took|remove)\s+(?:out\s+)?" + _AMT + r"\s+(?:out\s+)?(?:of|from)\s+(?:the |my |our )?(.{2,40}?)(?:\s+(?:savings? )?jar)\W*$", re.I)
 FOCUS = re.compile(r"\b(?:focus|concentrate|work without (?:noise|calls|notifications))\b(?:.{0,12}?\b(\d{1,3})\s?(?:min|mins|minutes))?(?:.{0,12}?\bon (?:the |my )?(.{2,60}))?|\b(?:start|set)\b.{0,12}\b(?:(\d{1,3})\s?(?:min|mins|minutes)\s)?focus timer\b", re.I)
-HEAD = re.compile(r"^(?:raji[, ]+)?(?:please )?(?:empty my head|sort (?:this|these|it all) out|sort my thoughts)\W*(.*)$", re.I | re.S)
+HESCENE = re.compile(r"\b(?:make|create|design|prepare)\b.{0,20}\b(?:3d|three d|3-d)\b|\b3d (?:story|video|invitation|invite|banner)\b", re.I)
+AD = re.compile(r"^(?:raji[, ]+)?(?:please )?(?:empty my head|sort (?:this|these|it all) out|sort my thoughts)\W*(.*)$", re.I | re.S)
 AD = re.compile(r"\b(?:make|create|design|prepare)\b.{0,16}\b(?:ad|ads|advert|advertisement)\b\s*(?:picture |image |poster )?(?:for|about|of)\b.{2,}", re.I)
 # (what the person may say, the switches that must be on for them, the screen, RAJI's line). The first that fits and is on wins.
 OPENS = [
@@ -57,6 +58,7 @@ def part_answer(db: Session, u: M.User, q: str) -> dict | None:
     if m := FOCUS.search(q):
         n = int(m[1] or m[3] or 30); what = (m[2] or "").strip(" .?!")
         return _part(db, u, ("myDay", "myDayTimer"), "MyDayTimer", f"The timer is ready for {max(5, min(n, 180))} minutes. Tap Start when you are.", {"min": max(5, min(n, 180)), **({"text": what[:60]} if what else {})})
+    if SCENE.search(q) and (got := _part(db, u, ("story3d", "storyMaker"), "StoryMaker", "I've filled in what you said. Check every word, then make it. Nothing is posted before you do it.", {"scene3d": {"ask": q[:300]}})): return got
     if AD.search(q) and (got := _part(db, u, ("adPictures",), "AdPictures", "I've put your words in. Choose the picture you like. Nothing is shown to anybody or paid before you approve it.", {"text": q[:300]})): return got
     for rx, sw, scr, say in _OPENS:
         if rx.search(q) and (got := _part(db, u, sw, scr, say)): return got

@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_drivers as D, shop_money as SM
+from . import models as M, shop_admin as SA, shop_base as B, shop_drivers as D, shop_money as SM
 from .db import get_db
 from .geo_india import GeoPin
 from .kvutil import kv_lock
@@ -92,7 +92,6 @@ def _to(v: dict, to: str) -> dict: return {**v, "state": to, "steps": [*v["steps
 
 @router.post("/shop/parcels")
 def book(b: Book, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    from .shop_couriers import couriers
     pid = f"pc{b.key}"; r = kv_lock(db, NS, f"{u.id}:{pid}")
     if r.value.get("state"): return view(db, r)      # the same tap again
     if not b.allowed: raise HTTPException(422, "Say first that nothing forbidden is inside")

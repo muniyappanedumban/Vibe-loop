@@ -58,6 +58,9 @@ PUBLIC = {
     "GET /_site/blog",
     "GET /_site/blog/{slug}",
     "GET /_site/c/{name}",
+    "GET /_site/invitation/{token}",      # a 3D invitation by its secret link: only after its maker opened it, ends by itself, never indexed (story3d.py, story3dInvite OFF)
+    "POST /_site/invitation/{token}/reply",      # a guest's yes or no to it: per-IP limit story3d_guest
+    "POST /_site/invitation/{token}/report",      # a guest reports it: per-IP limit story3d_guest
     "GET /_site/call/{token}",      # a call summary by its secret link: only after somebody on the call made it, ends by itself, never indexed (call_summary.py, callSummaryShare OFF)
     "GET /_site/categories",
     "GET /_site/communities",

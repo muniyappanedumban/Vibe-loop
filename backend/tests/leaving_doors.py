@@ -453,6 +453,7 @@ KEPT = {
     "Our own apps and the lunch week, read by vibeloop1: routes_app_family._for asks only if the person's own account is a buyer, store or driver (make_send.people_ids with one id, their own); the answer names apps": [
         "GET /me/lunch-week", "PUT /me/lunch-week", "POST /me/lunch-week/today", "GET /own-apps", "PUT /own-apps/{aid}", "POST /own-apps/ask", "POST /own-apps/ask/voice"],
     "Paying for a banner of one's own store, read by vibeloop1 (shop_banners._mine): the pay page of the payer's own order": ["POST /shop/stores/{sid}/banners/{bid}/pay"],
+    "A guest's answer to a 3D invitation, read by vibeloop1 (story3d.reply): the guest gets back their own typed name's thank-you; story3d._card gives nothing when the sender is gone": ["POST /_site/invitation/{token}/reply"],
     "A paper of one's own store, read by vibeloop1 (shop_needs.read, behind shop_base.store_of): the paper's kind, its state and what RAJI could read; no person": ["PUT /shop/stores/{sid}/papers/{paper}/read"],
     "Long posts, read by vibeloop9: every post passes the feed's own _base and _visible before its writer is named": ["GET /reads"],
 }

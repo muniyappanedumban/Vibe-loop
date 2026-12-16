@@ -23,37 +23,41 @@ float l=max(dot(n,D),0.)*s;vec3 h=mix(B,L,n.z*.5+.5);c=c*(h*.95+l*A)+glow;
 float f=length(X-E);c=mix(c,F,1.-exp(-pow(f/2900.,2.2)));c*=.72;c=c/(c+.9)*1.62;c=pow(c,vec3(1./2.2));float g=dot(c,vec3(.3,.59,.11));o=vec4(mix(vec3(g),c,1.18),1.);}`;
 
 export type Pick3d = 'metro' | 'road' | null;
-export class Stage { gl: any; city: City; moving: Mover[]; parts: Corners = new Corners(1 << 14); one: any; two: any; va: any; vb: any; bb: any; tex: any; fb: any; size: number; made: Light | null = null; S: Float32Array = new Float32Array(16);
-  constructor(gl: any, city: City, moving: boolean, size: number) { this.gl = gl; this.city = city; this.size = size; this.moving = moving ? movers(city.runs) : [];
+/** Another look on the same engine (lib/scene3dGl: the places of the 3D story): its own light, its own moving parts and small lights. */
+export type Art = { frag: string; sun: readonly [number, number, number]; set: (gl: any, at: (n: string) => any, cam: Cam, sec: number) => void; moving: (sec: number, V: Corners) => number; sparks: (sec: number, V: Corners, cam: Cam) => number };
+export class Stage { art: Art | null; gl: any; city: City; moving: Mover[]; parts: Corners = new Corners(1 << 14); one: any; two: any; va: any; vb: any; bb: any; tex: any; fb: any; size: number; made: Light | null = null; S: Float32Array = new Float32Array(16);
+  constructor(gl: any, city: City, moving: boolean, size: number, art: Art | null = null) { this.gl = gl; this.art = art; this.city = city; this.size = size; this.moving = moving ? movers(city.runs) : [];
     if (!gl?.createVertexArray || !gl.texStorage2D) throw new Error(CANT);
     const prog = (v: string, f: string) => { const p = gl.createProgram(); for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]]) { const q = gl.createShader(t); gl.shaderSource(q, HEAD + s); gl.compileShader(q); if (!gl.getShaderParameter(q, gl.COMPILE_STATUS)) throw new Error(CANT); gl.attachShader(p, q); } gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(CANT); return p; };
-    this.one = prog(SHADE_V, SHADE_F); this.two = prog(DRAW_V, DRAW_F);
+    this.one = prog(SHADE_V, SHADE_F); this.two = prog(DRAW_V, art?.frag ?? DRAW_F);
     const list = () => { const v = gl.createVertexArray(), b = gl.createBuffer(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); for (const [i, n, t, norm, o] of [[0, 3, gl.FLOAT, false, 0], [1, 3, gl.BYTE, true, 12], [4, 1, gl.UNSIGNED_BYTE, false, 15], [2, 4, gl.UNSIGNED_BYTE, true, 16], [3, 2, gl.FLOAT, false, 20]] as any[]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, t, norm, STRIDE, o); } return [v, b]; };
     [this.va] = list(); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(city.buf), gl.STATIC_DRAW); [this.vb, this.bb] = list();
     this.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
     for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     this.fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.tex, 0); gl.drawBuffers?.([gl.NONE]); gl.readBuffer?.(gl.NONE);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error(CANT); gl.bindFramebuffer(gl.FRAMEBUFFER, null); }
-  private shade(light: Light) { if (this.made === light) return; const gl = this.gl, sun = SKY[light].sun; this.S = mul(flatLens(1000, 10, 4000), lookAt([sun[0] * 2000, sun[1] * 2000, sun[2] * 2000], [0, 0, 0]));
+  private shade(light: Light) { if (this.made === light) return; const gl = this.gl, sun = this.art?.sun ?? SKY[light].sun; this.S = mul(flatLens(1000, 10, 4000), lookAt([sun[0] * 2000, sun[1] * 2000, sun[2] * 2000], [0, 0, 0]));
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fb); gl.viewport(0, 0, this.size, this.size); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(this.one); gl.uniformMatrix4fv(gl.getUniformLocation(this.one, 'S'), false, this.S); gl.bindVertexArray(this.va); gl.drawArrays(gl.TRIANGLES, 0, this.city.count); this.made = light; }
   /** into: null = the screen. Gives back the view, so places can be put over the picture. */
   draw(cam: Cam, light: Light, sec: number, w: number, h: number, pick: Pick3d = null, into: any = null): Float32Array { const gl = this.gl, k = SKY[light]; gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); this.shade(light);
     const M = viewOf(cam, w / h), P = this.two, u = (n: string) => gl.getUniformLocation(P, n); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, w, h); const f = k.fog.map(x => Math.pow(x * 0.72 / (x * 0.72 + 0.9) * 1.62, 1 / 2.2)); gl.clearColor(f[0], f[1], f[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(P); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(u('T'), 0); gl.uniformMatrix4fv(u('M'), false, M); gl.uniformMatrix4fv(u('S'), false, this.S);
     const v3 = (n: string, v: readonly number[]) => gl.uniform3f(u(n), v[0], v[1], v[2]); v3('E', eyeOf(cam)); v3('D', k.sun); v3('A', k.warm); v3('B', k.low); v3('L', k.high); v3('F', k.fog); gl.uniform1f(u('G'), k.lit); gl.uniform1f(u('P'), pick === 'metro' ? 1 : pick === 'road' ? 2 : 0); gl.uniform1f(u('Y'), 1.3 / this.size);
-    gl.bindVertexArray(this.va); gl.drawArrays(gl.TRIANGLES, 0, this.city.count);
-    if (this.moving.length) { const n = drawMovers(this.moving, sec, this.parts); gl.bindVertexArray(this.vb); gl.bindBuffer(gl.ARRAY_BUFFER, this.bb); gl.bufferData(gl.ARRAY_BUFFER, this.parts.u8.subarray(0, n * STRIDE), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, n); }
+    this.art?.set(gl, u, cam, sec); gl.bindVertexArray(this.va); gl.drawArrays(gl.TRIANGLES, 0, this.city.count);
+    const more = (n: number) => { gl.bindVertexArray(this.vb); gl.bindBuffer(gl.ARRAY_BUFFER, this.bb); gl.bufferData(gl.ARRAY_BUFFER, this.parts.u8.subarray(0, n * STRIDE), gl.DYNAMIC_DRAW); gl.drawArrays(gl.TRIANGLES, 0, n); };
+    if (this.art) { const n = this.art.moving(sec, this.parts); if (n) more(n); const m = this.art.sparks(sec, this.parts, cam); if (m) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false); more(m); gl.depthMask(true); gl.disable(gl.BLEND); } }
+    if (this.moving.length) { more(drawMovers(this.moving, sec, this.parts)); }
     gl.bindVertexArray(null); gl.flush(); gl.endFrameEXP?.(); return M; }
 }
 export const shadowSize = () => (Platform.OS === 'web' ? 4096 : 2048);
 
 /** A second, unseen picture for the map video: one JPEG (base64) for each moment of the flight. */
 export type Film = { shot: (cam: Cam, light: Light, sec: number) => Promise<string>; close: () => void };
-export async function openFilm(city: City, moving: boolean, w: number, h: number): Promise<Film> {
-  if (Platform.OS === 'web') { const cv: any = (globalThis as any).document.createElement('canvas'); cv.width = w; cv.height = h; const gl = cv.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true }); if (!gl) throw new Error(CANT); const st = new Stage(gl, city, moving, 4096);
+export async function openFilm(city: City, moving: boolean, w: number, h: number, art?: (gl: any) => Promise<Art>): Promise<Film> {
+  if (Platform.OS === 'web') { const cv: any = (globalThis as any).document.createElement('canvas'); cv.width = w; cv.height = h; const gl = cv.getContext('webgl2', { antialias: true, preserveDrawingBuffer: true }); if (!gl) throw new Error(CANT); const st = new Stage(gl, city, moving, 4096, art ? await art(gl) : null);
     return { shot: async (c, l, s) => { st.draw(c, l, s, w, h); await new Promise(ok => setTimeout(ok, 0)); return cv.toDataURL('image/jpeg', 0.75).split(',')[1]; }, close: () => gl.getExtension('WEBGL_lose_context')?.loseContext() }; }
   const { GLView } = require('expo-gl'); const FS = require('expo-file-system/legacy'); const gl: any = await GLView.createContextAsync();
-  try { const st = new Stage(gl, city, moving, 2048); const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); const out = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, out); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0);
+  try { const st = new Stage(gl, city, moving, 2048, art ? await art(gl) : null); const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); const out = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, out); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, out, 0);
     const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) throw new Error(CANT);
     return { shot: async (c, l, s) => { st.draw(c, l, s, w, h, null, fb); const p = await GLView.takeSnapshotAsync(gl, { framebuffer: fb, rect: { x: 0, y: 0, width: w, height: h }, format: 'jpeg', compress: 0.75 }); const b = await FS.readAsStringAsync(p.uri, { encoding: 'base64' }); FS.deleteAsync(p.uri, { idempotent: true }).catch(() => {}); return b; },
       close: () => { GLView.destroyContextAsync(gl).catch(() => {}); } };
