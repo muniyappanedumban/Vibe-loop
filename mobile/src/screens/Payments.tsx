@@ -13,6 +13,7 @@ import { C, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Row, useToast } from '../components/UI';
 import { MoneyHead, moneyPage, useMoneyTab } from '../components/MoneyTabs';
 import { call, online } from '../lib/api';
+import { AccountAccess } from '../components/AccountAccess';
 
 type Order = { id: string; kind: string; label: string; amount: number; currency: string; status: 'pending' | 'paid' | 'failed' | 'refunded' | 'cancelled' | 'expired';
   testMode: boolean; at: number; paidAt: number | null; canRetry: boolean; restartRoute: string | null; restartParams?: { id: string } | null; providerRef?: string | null; note?: string;
@@ -39,6 +40,7 @@ function PaymentsBody({ navigation }: any) {
   return (
     <Screen>
       <MoneyHead sub={$t("app.screens.Payments.everything_you_paid_for_on_vibeloop", "Everything you paid for on LoopVib")} right={rows?.length ? <Pop motionKey="glow.cart_badge" trigger={rows.length}><Text style={{ fontWeight: '800', color: C.violet }} accessibilityLabel={`${rows.length} payments`}>{rows.length}</Text></Pop> : undefined} />
+      <AccountAccess />
       {err ? <Card><Text style={[T.body, { color: C.danger }]} accessibilityRole="alert">{err}</Text><Btn small kind="ghost" title={$t("app.screens.Payments.try_again", "Try again")} onPress={load} style={{ marginTop: 8 }} /></Card>
         : !rows ? <ListSkeleton rows={3} label={$t("app.screens.Payments.loading_payments", "Loading payments")} />
         : !rows.length ? <Card style={{ alignItems: 'center', paddingVertical: 28 }}><Text style={T.h3}>{$t("app.screens.Payments.no_payments_yet", "No payments yet")}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t("app.screens.Payments.when_you_buy_tip_or_subscribe_it_shows_u", "When you buy, tip or subscribe, it shows up here with a receipt.")}</Text>

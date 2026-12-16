@@ -39,7 +39,7 @@ export const APP_SCREENS: string[] = [
   'HushCalls', 'HushCatchUp', 'HushChatStreak', 'HushChats', 'HushDeadlinePolls', 'HushExtras', 'HushFriendsPage', 'HushGroupRoles', 'HushMe',
   'HushNightOwl', 'HushNotifications', 'HushOldChat', 'HushOldImport', 'HushPerson', 'HushPrivacy', 'HushProfile', 'HushSecurity', 'HushSettings',
   'HushShopList', 'HushStorage', 'HushTab', 'HushVault', 'HushVibesPage', 'HushVoiceNoteNotes', 'IconKit', 'IdCheck', 'Inbox',
-  'Internships', 'InviteLink', 'JobDetail', 'Jobs', 'JoinClips', 'JoinCode', 'JoinLoop', 'KindnessStreak', 'KnownAboutMe',
+  'Internships', 'InviteLink', 'JobDetail', 'Jobs', 'JoinClips', 'JoinCode', 'JoinFee', 'JoinLoop', 'KindnessStreak', 'KnownAboutMe',
   'Kudos', 'LanguageRegion', 'LeadFormFill', 'Learn', 'LearnRouteDetail', 'LearnRouteHome', 'LearnRouteList', 'LendAHand', 'LendAHandNeed',
   'LendLog', 'Library', 'LifeReel', 'LiftChoice', 'LiftFind', 'LiftGo', 'LiftJob', 'LiftMine', 'LiftOrder',
   'LiftParcel', 'LiftTip', 'LiftTrips', 'LiftVehicles', 'LiftWork', 'LinksOpened', 'Live', 'LiveCamera', 'LiveRoom',
@@ -99,7 +99,7 @@ export const ESSENTIAL_SCREENS: string[] = [
   'Payments', 'PayoutDetails', 'Payouts', 'Privacy', 'PrivacyDashboard', 'Props', 'Security', 'Settings', 'SettingsHub', 'SignIn',
   'SpeakUp', 'SupportTickets', 'TwoFactor', 'Wallet', 'Wellbeing',
   'AccountHub', 'AccountRecovery', 'AddPhone', 'AskRemoval', 'Balance', 'ChangeEmail', 'ChatMain', 'Consents', 'ContactSupport',
-  'DataUse', 'DeactivateAccount', 'DeviceApprovals', 'DeviceCode', 'Emergency', 'FamilyAlert', 'IdCheck', 'Main', 'MeSection',
+  'DataUse', 'DeactivateAccount', 'DeviceApprovals', 'DeviceCode', 'Emergency', 'FamilyAlert', 'IdCheck', 'JoinFee', 'Main', 'MeSection',
   'Memberships', 'MyReceipt', 'PhoneAccounts', 'PrivacyCheckup', 'PrivateUnlock', 'Purchases', 'QrPairApprove', 'RefundRequests', 'RemovalRequests',
   'SafeCircle', 'SafetyCentre', 'SafetyNumber', 'ServiceStatus', 'Subscription', 'SupportTicket',
   'ShopCase', 'ShopCases',   // warnings in the shop and "my side": always open
