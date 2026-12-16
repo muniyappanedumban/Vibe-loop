@@ -40,6 +40,7 @@ import * as Clipboard from 'expo-clipboard';
 import * as RjiLocal from '../lib/rjiLocal';
 import { lastAsk, savedPair, tempTurns } from '../lib/rajiChat';
 import { confirm } from '../lib/dialog';
+import { saveFile } from '../lib/savePng';
 import { talkOn } from './RajiTalk';
 import { fromRji } from '../lib/clearSound';
 import { setSound, soundCfg, useSoundPrefs } from '../lib/soundPrefs';
@@ -99,6 +100,13 @@ export function RjiAi({ navigation, route }: any) {
       const a = (r.reply as any).intent === 'nomodel' ? await onPhone() : null;
       if (a) showPhone(a); else if (live()) setLines(l => [...l, { from: 'rji', text: r.reply.text, label: r.reply.label, source: r.reply.source, actions: r.reply.actions }]); })
       .catch(async e => { const a = await onPhone(); if (a) showPhone(a); else if (live()) setErr(e?.message ?? 'Not sent. Please try again.'); }); }).finally(() => { if (live()) setBusy(false); }); };
+  const saveOn = useConfig(x => (x.cfg.features as any).rajiSaveAnswer === true);
+  const saveAs = async (i: number, as: 'pdf' | 'xlsx') => {
+    try {
+      const r = await call<{ file: string; ext: string; mime: string }>('POST', '/rji/answer/file', { text: lines[i].text.slice(0, 20000), title: lines.slice(0, i).reverse().find(x => x.from === 'user')?.text.slice(0, 120) ?? '', as }, 30000);
+      if (await saveFile(r.file, `raji-${Date.now()}`, r.ext, r.mime)) show($t('app.screens.RjiAi.saved', 'Saved'));
+    } catch (e: any) { show(e.message, 'err'); }
+  };
   const copy = (t: string) => Clipboard.setStringAsync(t).then(() => show($t('app.screens.RjiAi.copied', 'Copied'))).catch(() => {});
   const voiceOn = useConfig(x => (x.cfg.features as any).rjiVoice === true); const [heardUrl, setHeardUrl] = useState<string | null>(null);
   const voiceTurn = async (f: { uri: string; durationSec: number }) => { setBusy(true); setErr(null);
@@ -145,7 +153,7 @@ export function RjiAi({ navigation, route }: any) {
         {l.actions?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{l.actions.map(a => <Chip key={a.route ?? a.url ?? a.label} label={a.label} color={k.accent} onPress={() => openAction(a)} />)}</View> : null}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 4, justifyContent: l.from === 'user' ? 'flex-end' : 'flex-start' }}>
-        {l.from === 'rji' ? <><Chip label={$t('app.screens.RjiAi.copy', 'Copy')} onPress={() => copy(l.text)} /><Chip label={$t('app.screens.RjiAi.share', 'Share')} onPress={() => { Share.share({ message: `${l.text}\n\n${l.label ?? 'RAJI'}` }).catch(() => {}); }} /></> : null}
+        {l.from === 'rji' ? <><Chip label={$t('app.screens.RjiAi.copy', 'Copy')} onPress={() => copy(l.text)} /><Chip label={$t('app.screens.RjiAi.share', 'Share')} onPress={() => { Share.share({ message: `${l.text}\n\n${l.label ?? 'RAJI'}` }).catch(() => {}); }} />{saveOn ? (['pdf', 'xlsx'] as const).map(x => <Chip key={x} label={x === 'pdf' ? $t('app.screens.RjiAi.save_pdf', 'Save as PDF') : $t('app.screens.RjiAi.save_xlsx', 'Save as Excel')} onPress={() => saveAs(i, x)} />) : null}</> : null}
         {!busy && l.from === 'rji' && i === lines.length - 1 && lastAsk(lines) >= 0 ? <Chip label={$t('app.screens.RjiAi.again', 'Try again')} onPress={() => send(lines[lastAsk(lines)].text, undefined, true)} /> : null}
         {!busy && l.from === 'user' && i === lastAsk(lines) ? <Chip label={$t('app.screens.RjiAi.edit', 'Edit')} active={editing} color={k.accent} onPress={() => { setEditing(!editing); setTxt(editing ? '' : l.text); }} /> : null}</View></View>)}
     {busy && lines.length ? <Text accessibilityLiveRegion="polite" style={[T.small, { color: k.soft, marginBottom: 8 }]}>{$t('app.screens.RjiAi.thinking', 'RAJI is writing…')}</Text> : null}

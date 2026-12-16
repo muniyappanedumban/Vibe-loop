@@ -6,7 +6,7 @@ import { KIT } from '../App';
 import { api, useApi, ApprovalPending } from '../api';
 import { whole } from '../adView';
 
-type Rules = { settings: { weekCap: number; lifetimeCap: number; closeCoolH: number }; campaigns: Record<string, { mode: string; perDay?: number; perWeek?: number; lifetime?: number }> };
+type Rules = { settings: { weekCap: number; lifetimeCap: number; closeCoolH: number; formatDay?: Record<string, number> }; formats?: string[]; campaigns: Record<string, { mode: string; perDay?: number; perWeek?: number; lifetime?: number }> };
 type Day = { day: string; shows: number; people: number; repeatPeople: number; clicks: number; closes: number; notInterested: number };
 type Views = { name: string; people: number; reports: number; reportReasons: Record<string, number>; outcomes: { installs: number; leads: number }; days: Day[] };
 type Seen = { events: { campaign: string; name: string | null; kind: string; at: number }[] };
@@ -20,10 +20,11 @@ export function AdViewDesk() {
   const run = async (fn: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await fn(); setMsg('Done.'); v.reload(); } catch (e) { setMsg(e instanceof ApprovalPending ? e.message : `Not done: ${(e as Error).message}`); } finally { setBusy(false); } };
   if (v.error) return <Card title="Ad view limits"><p className="muted">Switched off (adViewRules in the Feature Centre) or not readable: {v.error}</p></Card>;
   if (!v.data) return <Card title="Ad view limits"><p className="muted">Loading…</p></Card>;
-  const s = v.data.settings, val = (k: keyof typeof s) => f[k] ?? String(s[k]);
-  const field = (k: keyof typeof s, label: string, hint: string, max: number) => <div className="frow"><div className="grow"><b>{label}</b><small>{hint}</small></div>
+  const s = v.data.settings, val = (k: 'weekCap' | 'lifetimeCap' | 'closeCoolH') => f[k] ?? String(s[k]);
+  const field = (k: 'weekCap' | 'lifetimeCap' | 'closeCoolH', label: string, hint: string, max: number) => <div className="frow"><div className="grow"><b>{label}</b><small>{hint}</small></div>
     <input aria-label={label} inputMode="numeric" maxLength={5} style={{ width: 90 }} value={val(k)} onChange={e => setF(x => ({ ...x, [k]: e.target.value }))} data-max={max} /></div>;
   const bad = (['weekCap', 'lifetimeCap', 'closeCoolH'] as const).find(k => !whole(val(k), 0, k === 'closeCoolH' ? 2160 : k === 'weekCap' ? 1000 : 10000));
+  const kindVal = (k: string) => f[`kind.${k}`] ?? String(s.formatDay?.[k] ?? 0), badKind = (v.data.formats ?? []).some(k => !whole(kindVal(k), 0, 1000));
   return <Card title="Ad view limits" extra={<Pill tone="gray">staff only · audited</Pill>}>
     {msg ? <p className="note" role="status"><b>{msg}</b></p> : null}
     <h4>For every ad</h4>
@@ -33,6 +34,12 @@ export function AdViewDesk() {
     {field('closeCoolH', 'Hours away after "Close for now"', 'Hide stays for good, as before.', 2160)}
     <button disabled={busy || !!bad} onClick={() => void run(() => api('/admin/ads/view-rules', { method: 'PUT', body: { weekCap: Number(val('weekCap')), lifetimeCap: Number(val('lifetimeCap')), closeCoolH: Number(val('closeCoolH')) } }))}>Save</button>
     {bad ? <p className="muted small" role="alert">Whole numbers only.</p> : null}
+    {v.data.formats?.length ? <details><summary>Ads of one kind a person sees in a day</summary>
+      <p className="muted small">Counts every campaign of that kind. 0 = no limit.</p>
+      {v.data.formats.map(k => <div key={k} className="frow"><div className="grow"><b>{k.replace(/_/g, ' ')}</b></div>
+        <input aria-label={`${k.replace(/_/g, ' ')} ads a day`} inputMode="numeric" maxLength={4} style={{ width: 90 }} value={kindVal(k)} onChange={e => setF(x => ({ ...x, [`kind.${k}`]: e.target.value }))} /></div>)}
+      <button disabled={busy || badKind} onClick={() => void run(() => api('/admin/ads/view-rules', { method: 'PUT', body: { formatDay: Object.fromEntries((v.data!.formats ?? []).map(k => [k, Number(kindVal(k))])) } }))}>Save kinds</button>
+      {badKind ? <p className="muted small" role="alert">Whole numbers only.</p> : null}</details> : null}
     <h4>One ad</h4>
     <div className="frow"><input aria-label="Campaign id" placeholder="Campaign id" value={cid} onChange={e => setCid(e.target.value.trim())} />
       <select aria-label="How often" value={mode} onChange={e => setMode(e.target.value)}><option value="repeat">Can repeat</option><option value="once">Once per person</option></select>

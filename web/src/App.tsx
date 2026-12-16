@@ -99,7 +99,7 @@ function Workspace() {
     else if (seg[0] === 'compose' && pageOn(f, 'adworks.compose')) body = <Compose />;
     else if (seg[0] === 'create' && pageOn(f, 'adworks.newCampaigns')) body = <CreateHub adv={adv} forms={forms} />;
     else if (seg[0] === 'audiences' && pageOn(f, 'adworks.audiences')) body = <Audiences />;
-    else if (seg[0] === 'forms' && forms) body = <LeadForms />;
+    else if (seg[0] === 'forms' && forms) body = <LeadForms ideas={f?.rajiFormIdeas === true} />;
     else if (seg[0] === 'analytics') body = <Analytics />;
     else if (seg[0] === 'installs' && pageOn(f, 'adworks.installs')) body = <Installs />;
     else if (seg[0] === 'team' && pageOn(f, 'adworks.team')) body = <OrgPage />;

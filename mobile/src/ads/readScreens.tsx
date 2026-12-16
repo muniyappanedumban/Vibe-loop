@@ -7,7 +7,7 @@ import { Btn, Card, Header, Screen } from '../components/UI';
 import { ApiError } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { Advertiser, Campaign, Invoice, loadAccount, loadCampaigns, loadInvoices } from './api';
-import { rupees, statusLabel } from './model';
+import { rupees, statusLabel, statusOf } from './model';
 import { shownPages } from './gates';
 import { OutreachLeads } from './outreachLeads';
 import { LeadChatBtn, FormGroups } from './leadChat';
@@ -119,7 +119,7 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
   const tot = rep.data ? dayTotals(rep.data.byDay ?? []) : null;
   const c = { data: ({ ...(rep.data ?? campaign), status: now.status }) as CampaignFull, err: null as string | null };
   return <Screen>
-    <Fx on={moLive && now.status === 'active'} kind="stamp" trigger={now.status}><Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(c.data.status) : undefined} onBack={onBack} /></Fx>
+    <Fx on={moLive && now.status === 'active'} kind="stamp" trigger={now.status}><Header title={c.data?.name ?? 'Campaign'} sub={c.data ? statusLabel(statusOf(c.data)) : undefined} onBack={onBack} /></Fx>
     {c.err ? <Note text={c.err} /> : null}
     {hold ? <AdRun c={now} can={!acct.data?.can || acct.data.can.includes('campaigns.write')} onChanged={x => setNow(v => ({ ...v, ...x }))} /> : null}
     <CampaignActions campaign={now} can={acct.data?.can} hold={hold} onChanged={setNow} />

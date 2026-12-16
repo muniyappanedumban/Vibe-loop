@@ -14,7 +14,7 @@ export function rupees(paise: number | null | undefined): string {
 export type Tone = 'ok' | 'warn' | 'bad' | 'muted';
 
 const TONE: Record<string, Tone> = {
-  active: 'ok', approved: 'ok', paid: 'ok', verified: 'ok', credited: 'ok',
+  active: 'ok', approved: 'ok', paid: 'ok', verified: 'ok', credited: 'ok', scheduled: 'ok',
   pending: 'warn', changes: 'warn', draft: 'muted', paused: 'muted', completed: 'muted',
   rejected: 'bad', cancelled: 'bad', failed: 'bad',
 };
@@ -26,6 +26,9 @@ export function toneOf(status: string): Tone {
 export function statusLabel(status: string): string {
   return status.replace(/_/g, ' ');
 }
+
+/** An approved ad whose start is still ahead is "scheduled"; the same rule as the website's statusOf (web/src/ui.tsx). */
+export const statusOf = (c: { status: string; startAt?: number | null }, now = Date.now()) => c.status === 'approved' && c.startAt != null && c.startAt > now ? 'scheduled' : c.status;
 
 type Row = { status: string; spent: number; remaining: number };
 
