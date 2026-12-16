@@ -3194,5 +3194,125 @@
   "linksOpened": {
     "name": "Links I opened",
     "line": "The links a person opened in the last 30 days, kept only on their phone. They can clear them."
+  },
+  "shop": {
+    "name": "Shop",
+    "line": "A shop inside LoopVib for every seller. The main switch: every shop part needs it."
+  },
+  "shopQuick": {
+    "name": "Quick delivery",
+    "line": "Buyers see Quick when the store is open, has it, and somebody can bring it."
+  },
+  "shopNormal": {
+    "name": "Normal delivery",
+    "line": "Buyers choose a day and a time."
+  },
+  "shopSelfPickup": {
+    "name": "Collect from the store",
+    "line": "Buyers collect the order themselves."
+  },
+  "shopFood": {
+    "name": "Home food",
+    "line": "Home cooks and cloud kitchens sell food."
+  },
+  "shopParcels": {
+    "name": "Parcels",
+    "line": "People send a parcel with a delivery person."
+  },
+  "shopPrint": {
+    "name": "Printing and Xerox",
+    "line": "People send a file and collect the pages. The file is deleted after that."
+  },
+  "shopRide": {
+    "name": "NXA Ride",
+    "line": "A button that opens the NXA Ride app."
+  },
+  "shopBookings": {
+    "name": "Bookings",
+    "line": "Book a table, a room or a visit, with a QR ticket."
+  },
+  "shopRepeat": {
+    "name": "Order every day or week",
+    "line": "The same order comes again. When off, running ones finish and no new one starts."
+  },
+  "shopLater": {
+    "name": "Order for later",
+    "line": "Choose a day for the order."
+  },
+  "shopCombos": {
+    "name": "Combos",
+    "line": "Several products at one price."
+  },
+  "shopBulk": {
+    "name": "Large orders",
+    "line": "A lower price for many pieces."
+  },
+  "shopVoice": {
+    "name": "Order by voice",
+    "line": "Say what you need."
+  },
+  "shopCompare": {
+    "name": "Compare",
+    "line": "Two or three products side by side."
+  },
+  "shopWishes": {
+    "name": "Wish list",
+    "line": "Keep a product for later."
+  },
+  "shopPosts": {
+    "name": "Buy from a video or a post",
+    "line": "A product button on a video or a post."
+  },
+  "shopLinks": {
+    "name": "Products of other stores",
+    "line": "Products that open the other store's page or app."
+  },
+  "shopCreators": {
+    "name": "Creators sell",
+    "line": "A creator sells own products or earns a share."
+  },
+  "shopBranches": {
+    "name": "Branches and suppliers",
+    "line": "One store with several places. When off it is hidden and the list is kept."
+  },
+  "shopDrivers": {
+    "name": "Delivery people",
+    "line": "People join to deliver."
+  },
+  "shopOffers": {
+    "name": "Offers",
+    "line": "Offer codes of stores and of LoopVib."
+  },
+  "shopRewards": {
+    "name": "Rewards",
+    "line": "Points for orders."
+  },
+  "shopReviews": {
+    "name": "Reviews",
+    "line": "Stars and words from buyers."
+  },
+  "shopRaji": {
+    "name": "RAJI in the shop",
+    "line": "RAJI helps buyers, stores and delivery people."
+  },
+  "shopFeatured": {
+    "name": "Shop ads",
+    "line": "A store pays to be shown first. Marked Sponsored."
+  },
+  "shopWallet": {
+    "name": "Wallets",
+    "line": "Stores and delivery people keep money for LoopVib's plans and fees only."
+  },
+  "shopCash": {
+    "name": "Cash on delivery",
+    "line": "The buyer pays at the door."
+  },
+  "shopUpi": {
+    "name": "UPI",
+    "line": "Needs a payment company."
+  },
+  "shopCards": {
+    "name": "Cards and bank",
+    "line": "Needs a payment company."
   }
 }

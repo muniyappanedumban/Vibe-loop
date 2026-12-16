@@ -1,0 +1,284 @@
+"""The Shop desks of the admin (owner 16 Dec, plan .coord/SHOP_PLAN.md): one page, one way in, one set of checks. Everything starts OFF.
+
+Other shop modules add a desk by registering a reader; nothing else has to be written in the admin:
+
+    from . import shop_admin as SA
+    @SA.desk("sellers", "Sellers", area="shop_stores")
+    def sellers(db, a, q: SA.Ask): return {"head": [...], "rows": [{"id": "st_1", "cells": [...], "on": True}], "next": None}
+    @SA.one("sellers")      -> {"title", "tags": [], "place": {"state": "TN", "district": "TN:dharmapuri"}, "table": {"head", "rows"}, "facts": [[name, note, value]], "actions": [{"key": "yes", "name": "Yes, open the shop"}]}
+    @SA.act("sellers")      def f(db, a, rid, action, reason, values) -> {"said": "Opened"}      (don't commit, don't audit: done here)
+    @SA.save("sellers")     def f(db, a, values) -> None      for "settings": [{"key", "name", "note", "kind": "switch|paise|number|text|choice", "value", "locked": bool, "choices": []}] in the reader's answer
+    @SA.tile                def f(db, a, where) -> {"name", "value", "note", "desk"} or None      a number on the first page
+
+Checked here, for every desk: the staff right of its area, the person's states and cities (a desk must use q.where, see Where), a written reason,
+and a line in the history. A desk nobody registered is not shown. While `shop` is OFF only the desks that prepare the opening are shown, and those that
+still hold somebody's order or money (busy=...).
+
+Where a part is open:   open_at(db, "shopQuick", state, district, store)   one rule per India, state, district or store; the closest one wins.
+The quick, normal, food, parcel, print and ride services are closed in a place until somebody opens them; the other parts follow their switch there.
+May this person use a part:  on(db, u, "shopRewards")      master switch + part + Features rules (plan, place, person, app or web).
+"""
+import dataclasses, re
+from typing import Callable
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session
+from . import models as M
+from .config_resolver import BASE
+from .db import get_db
+from .feature_registry import META
+from .geo_india import GeoDistrict, GeoState, ensure_seed
+from .kvutil import kv_lock
+from .perms import perm, user_perms
+from .security import audit, current_user
+
+router = APIRouter(tags=["shop-admin"])
+MASTER = "shop"
+# key -> (name, what people notice, group). One list: the app, the web, the server and the admin use these names.
+PARTS: dict[str, tuple[str, str, str]] = {
+    "shopQuick": ("Quick delivery", "Buyers see Quick when the store is open, has it, and somebody can bring it.", "Ways to deliver"),
+    "shopNormal": ("Normal delivery", "Buyers choose a day and a time.", "Ways to deliver"),
+    "shopSelfPickup": ("Collect from the store", "Buyers collect the order themselves.", "Ways to deliver"),
+    "shopFood": ("Home food", "Home cooks and cloud kitchens sell food.", "Ways to deliver"),
+    "shopParcels": ("Parcels", "People send a parcel with a delivery person.", "Ways to deliver"),
+    "shopPrint": ("Printing and Xerox", "People send a file and collect the pages. The file is deleted after that.", "Ways to deliver"),
+    "shopRide": ("NXA Ride", "A button that opens the NXA Ride app.", "Ways to deliver"),
+    "shopBookings": ("Bookings", "Book a table, a room or a visit, with a QR ticket.", "Ways to buy"),
+    "shopRepeat": ("Order every day or week", "The same order comes again. When off, running ones finish and no new one starts.", "Ways to buy"),
+    "shopLater": ("Order for later", "Choose a day for the order.", "Ways to buy"),
+    "shopCombos": ("Combos", "Several products at one price.", "Ways to buy"),
+    "shopBulk": ("Large orders", "A lower price for many pieces.", "Ways to buy"),
+    "shopVoice": ("Order by voice", "Say what you need.", "Ways to buy"),
+    "shopCompare": ("Compare", "Two or three products side by side.", "Ways to buy"),
+    "shopWishes": ("Wish list", "Keep a product for later.", "Ways to buy"),
+    "shopPosts": ("Buy from a video or a post", "A product button on a video or a post.", "Ways to buy"),
+    "shopLinks": ("Products of other stores", "Products that open the other store's page or app.", "Who sells"),
+    "shopCreators": ("Creators sell", "A creator sells own products or earns a share.", "Who sells"),
+    "shopBranches": ("Branches and suppliers", "One store with several places. When off it is hidden and the list is kept.", "Who sells"),
+    "shopDrivers": ("Delivery people", "People join to deliver.", "Who sells"),
+    "shopOffers": ("Offers", "Offer codes of stores and of LoopVib.", "Extras"),
+    "shopRewards": ("Rewards", "Points for orders.", "Extras"),
+    "shopReviews": ("Reviews", "Stars and words from buyers.", "Extras"),
+    "shopRaji": ("RAJI in the shop", "RAJI helps buyers, stores and delivery people.", "Extras"),
+    "shopFeatured": ("Shop ads", "A store pays to be shown first. Marked Sponsored.", "Extras"),
+    "shopWallet": ("Wallets", "Stores and delivery people keep money for LoopVib's plans and fees only.", "Money"),
+    "shopCash": ("Cash on delivery", "The buyer pays at the door.", "Money"),
+    "shopUpi": ("UPI", "Needs a payment company.", "Money"),
+    "shopCards": ("Cards and bank", "Needs a payment company.", "Money"),
+}
+SERVICES = ("shopQuick", "shopNormal", "shopFood", "shopParcels", "shopPrint", "shopRide")      # closed in a place until opened there
+MUST = [("Prices, the bill and My orders", "Buyer"), ("Help, money back and deleting the account", "Buyer"), ("Reporting damaged, wrong, missing or spoilt goods", "Buyer"),
+        ("The store's own orders and money", "Store"), ("Every fee, before the store agrees", "Store"), ("112 and stopping a job", "Delivery"), ("What was earned", "Delivery"),
+        ("A person decides before money is taken off", "Admin"), ("Money left goes back when leaving", "Admin"), ("History", "Admin")]
+BASE["features"].setdefault(MASTER, False); META.setdefault(MASTER, ("core", "vibeloop-shop", "normal", []))
+for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop-shop", "money" if PARTS[_k][2] == "Money" else "normal", [MASTER]))
+
+AREAS = {"shop_stores": "Stores", "shop_drivers": "Delivery people", "shop_money": "Money", "shop_help": "Help", "config": "Switches", "audit": "History"}
+GROUPS = ["Today", "Sellers", "Products", "Links", "Orders", "Plans and fees", "Places", "Delivery people", "Creators", "Offers", "Money", "Support", "Switches", "History"]
+OPENING = {"Plans and fees", "Places", "Switches", "History"}      # what is set before the shop opens
+
+
+# ---------------------------------------------------------------- places
+@dataclasses.dataclass(frozen=True)
+class Where:
+    """The states and districts a staff member looks after; both empty = all of India."""
+    states: tuple[str, ...] = (); districts: tuple[str, ...] = ()
+    @property
+    def all(self) -> bool: return not self.states and not self.districts
+    def covers(self, state: str | None, district: str | None = None) -> bool:
+        if self.all: return True
+        if self.districts and state in {d.split(":")[0] for d in self.districts}: return district in self.districts
+        return bool(state) and state in self.states
+    def sql(self, state_col, district_col):
+        """A filter for a query, or None for all of India."""
+        if self.all: return None
+        narrow = {d.split(":")[0] for d in self.districts}; whole = [s for s in self.states if s not in narrow]
+        return or_(state_col.in_(whole), district_col.in_(self.districts))
+
+
+def where_of(db: Session, a: M.User) -> Where:
+    if a.role == "owner": return Where()
+    from .staff_security import scope
+    s = scope(db, a.id); return Where(tuple(s["zones"]), tuple(s.get("districts") or ()))
+
+
+AREA_NS = "shop_area"; KEY = re.compile(r"^(IN|[A-Z]{2}|[A-Z]{2}:[a-z0-9-]{1,80}|store:[A-Za-z0-9_-]{1,40})$")
+
+def _rules(db: Session, keys: list[str]) -> dict[str, dict]:
+    return {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == AREA_NS, M.KV.key.in_(keys))) if isinstance(r.value, dict)}
+
+def open_at(db: Session, part: str, state: str | None = None, district: str | None = None, store: str | None = None) -> bool:
+    """Is this part open here? Only the place: ask on() or the master switch too."""
+    if part not in PARTS: return False
+    have = _rules(db, [k for k in ("IN", state, district, f"store:{store}" if store else None) if k])
+    said = [r.get(part) for k in ("IN", state, district) if k and isinstance(r := have.get(k), dict) and part in r]
+    here = (said[-1] is True) if said else part not in SERVICES
+    mine = have.get(f"store:{store}", {}) if store else {}
+    return here and mine.get(part, True) is True      # a store can be narrowed, never opened where the place is closed
+
+def live(db: Session, part: str = MASTER) -> bool:
+    """The switch itself, for everyone (a job, a bill, the admin)."""
+    from .config_resolver import resolve
+    f = resolve(db, None, narrow=False)["features"]; return f.get(MASTER) is True and (part == MASTER or f.get(part) is True)
+
+def on(db: Session, u: M.User | None, part: str = MASTER, state: str | None = None, district: str | None = None, store: str | None = None) -> bool:
+    """May this person use this part of the shop, here? The app and the web, plans, places and single people are rules of the switch (Features page)."""
+    from .feature_center import may
+    return may(db, u, MASTER) and (part == MASTER or may(db, u, part) and open_at(db, part, state, district, store))
+
+def need(db: Session, u: M.User | None, part: str = MASTER, **place) -> None:
+    if not on(db, u, part, **place): raise HTTPException(404, "Not found")
+
+
+# ---------------------------------------------------------------- desks
+@dataclasses.dataclass
+class Ask: where: Where; q: str = ""; state: str = ""; district: str = ""; tab: str = ""; after: str = ""; limit: int = 50
+
+@dataclasses.dataclass
+class Desk:
+    key: str; name: str; group: str; area: str; part: str; by_place: bool; busy: Callable | None; read: Callable
+    one: Callable | None = None; act: Callable | None = None; save: Callable | None = None
+
+DESKS: dict[str, Desk] = {}; TILES: list[Callable] = []
+
+def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None):
+    """by_place=False: the rows have no place, so only staff for all of India open it. busy(db): still shown while the shop is off."""
+    if area not in AREAS or not re.fullmatch(r"[a-z][a-z0-9-]{1,30}", key) or (group or name) not in GROUPS: raise ValueError(f"shop desk {key}")
+    def add(fn):
+        if key in DESKS: raise ValueError(f"shop desk {key} is there already")
+        DESKS[key] = Desk(key, name, group or name, area, part, by_place, busy, fn); return fn
+    return add
+
+def _hook(kind: str):
+    def for_desk(key: str):
+        def add(fn): setattr(DESKS[key], kind, fn); return fn
+        return add
+    return for_desk
+one, act, save = _hook("one"), _hook("act"), _hook("save")
+def tile(fn): TILES.append(fn); return fn
+
+
+def _staff(db: Session, request: Request, u: M.User, area: str, write: bool) -> M.User: return perm(f"{area}.{'write' if write else 'read'}")(request, u, db)
+def _may(db: Session, a: M.User, area: str, write: bool = False) -> bool: return f"{area}.{'write' if write else 'read'}" in user_perms(db, a)
+
+def _shown(db: Session, d: Desk, opened: bool) -> bool: return (opened and (d.part == MASTER or live(db, d.part))) or d.group in OPENING or bool(d.busy and d.busy(db))
+
+def _find(db: Session, key: str, a: M.User) -> tuple[Desk, Where]:
+    d = DESKS.get(key)
+    if not d or not _shown(db, d, live(db)): raise HTTPException(404, "Not found")
+    w = where_of(db, a)
+    if not d.by_place and not w.all: raise HTTPException(403, "This desk is about all of India, and your access covers some places only")
+    return d, w
+
+
+@router.get("/admin/shop")
+def home(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    """The desks this person may open. A desk that isn't built is not in the list."""
+    opened, w = live(db), where_of(db, a)
+    rows = [{"key": d.key, "name": d.name, "group": d.group} for d in sorted(DESKS.values(), key=lambda d: GROUPS.index(d.group))
+            if _may(db, a, d.area) and (d.by_place or w.all) and _shown(db, d, opened)]
+    tiles = [t for f in TILES if (t := f(db, a, w)) and (t.get("desk") is None or any(r["key"] == t["desk"] for r in rows))] if opened else []
+    return {"on": opened, "desks": rows, "tiles": tiles, "switches": _may(db, a, "config") and w.all, "places": _may(db, a, "config"), "roles": _may(db, a, "roles"),
+            "where": {"states": w.states, "districts": w.districts}}
+
+
+@router.get("/admin/shop/desks/{key}")
+def read(key: str, request: Request, q: str = Query("", max_length=80), state: str = Query("", max_length=4), district: str = Query("", max_length=90), tab: str = Query("", max_length=30),
+         after: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if key not in DESKS: raise HTTPException(404, "Not found")
+    a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
+    if (state or district) and not (w.covers(state or district.split(":")[0], district or None) or (not district and any(x.startswith(state + ":") for x in w.districts))): raise HTTPException(403, "Your access doesn't cover this place")
+    return {"key": key, "name": d.name, "canChange": _may(db, a, d.area, True), "opens": d.one is not None, **d.read(db, a, Ask(w, q.strip(), state, district, tab, after, limit))}
+
+
+def _row(db: Session, d: Desk, w: Where, a: M.User, rid: str) -> dict:
+    r = d.one(db, a, rid) if d.one else None; p = (r or {}).get("place") or {}
+    if not r or not w.covers(p.get("state"), p.get("district")): raise HTTPException(404, "Not found")      # the same answer for "not there" and "not yours"
+    return r
+
+@router.get("/admin/shop/desks/{key}/{rid}")
+def read_one(key: str, rid: str, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if key not in DESKS: raise HTTPException(404, "Not found")
+    a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a); r = _row(db, d, w, a, rid[:80])
+    return {**r, "actions": r.get("actions") or [] if _may(db, a, d.area, True) else []}
+
+
+class ActIn(BaseModel): action: str = Field(min_length=1, max_length=30); reason: str = Field(min_length=5, max_length=300); values: dict = Field(default_factory=dict, max_length=40)
+class SaveIn(BaseModel): values: dict = Field(min_length=1, max_length=60); reason: str = Field(min_length=5, max_length=300)
+
+@router.post("/admin/shop/desks/{key}/{rid}")
+def do(key: str, rid: str, b: ActIn, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if key not in DESKS: raise HTTPException(404, "Not found")
+    a = _staff(db, request, u, DESKS[key].area, True); d, w = _find(db, key, a); r = _row(db, d, w, a, rid[:80])
+    if not d.act or b.action not in {x["key"] for x in r.get("actions") or []}: raise HTTPException(409, "This can't be done now. Open it again to see what can")
+    out = d.act(db, a, rid[:80], b.action, b.reason.strip(), b.values); audit(db, a.handle, f"shop.{key}.{b.action}"[:80], f"{rid[:80]}: {b.reason.strip()}"); db.commit()
+    return out if out is not None else {"said": "Saved"}
+
+@router.put("/admin/shop/desks/{key}")
+def settings(key: str, b: SaveIn, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    if key not in DESKS: raise HTTPException(404, "Not found")
+    a = _staff(db, request, u, DESKS[key].area, True); d, w = _find(db, key, a)
+    if not d.save: raise HTTPException(404, "Not found")
+    if not w.all: raise HTTPException(403, "Rules for everyone are changed by staff for all of India")
+    fields = {f["key"]: f for f in d.read(db, a, Ask(w)).get("settings") or []}
+    if bad := [k for k in b.values if k not in fields]: raise HTTPException(400, f"Unknown: {bad[0][:40]}")
+    if bad := [k for k in b.values if fields[k].get("locked")]: raise HTTPException(400, f"{fields[bad[0]]['name']} can't be changed")
+    d.save(db, a, b.values); audit(db, a.handle, f"shop.{key}.rules"[:80], f"{', '.join(sorted(b.values))[:200]}: {b.reason.strip()}"); db.commit(); return {"said": "Saved"}
+
+
+# ---------------------------------------------------------------- services in each place
+def _names(db: Session, key: str) -> dict | None:
+    if key == "IN": return {"key": key, "name": "All India", "state": None, "district": None}
+    if key.startswith("store:"): return {"key": key, "name": key[6:], "state": None, "district": None}
+    if ":" in key: r = db.get(GeoDistrict, key); s = db.get(GeoState, r.state_code) if r else None; return {"key": key, "name": f"{r.name}, {s.name if s else r.state_code}", "state": r.state_code, "district": key} if r else None
+    r = db.get(GeoState, key); return {"key": key, "name": r.name, "state": key, "district": None} if r else None
+
+@router.get("/admin/shop/places")
+def places(q: str = Query("", max_length=60), a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
+    """Places that have a rule of their own, or the states and districts with these letters."""
+    ensure_seed(db); w = where_of(db, a); t = q.strip()
+    if t:
+        like = "%" + re.sub(r"([\\%_])", r"\\\1", t) + "%"
+        keys = [*db.scalars(select(GeoState.code).where(GeoState.name.ilike(like, escape="\\")).order_by(GeoState.name).limit(10)), *db.scalars(select(GeoDistrict.id).where(GeoDistrict.name.ilike(like, escape="\\")).order_by(GeoDistrict.name).limit(40))]
+    else: keys = ["IN", *db.scalars(select(M.KV.key).where(M.KV.ns == AREA_NS, M.KV.key != "IN", ~M.KV.key.like("store:%")).order_by(M.KV.key).limit(300))]
+    have = _rules(db, keys); out = []
+    for k in keys:
+        n = _names(db, k)
+        if n and (w.all or k != "IN" and w.covers(n["state"], n["district"])): out.append({**n, "own": have.get(k, {}), "now": {p: open_at(db, p, n["state"], n["district"]) for p in SERVICES}})
+    return {"services": [{"key": k, "name": PARTS[k][0], "on": live(db, k)} for k in SERVICES], "places": out, "canChange": _may(db, a, "config", True)}
+
+class PlaceIn(BaseModel): values: dict[str, bool | None] = Field(min_length=1, max_length=40); reason: str = Field(min_length=5, max_length=300)
+
+@router.put("/admin/shop/places/{key}")
+def put_place(key: str, b: PlaceIn, a: M.User = Depends(perm("config.write")), db: Session = Depends(get_db)):
+    """null takes the rule away: the place follows its state, then all of India."""
+    ensure_seed(db); n = _names(db, key) if KEY.match(key) else None
+    if not n: raise HTTPException(404, "No such place")
+    w = where_of(db, a)
+    if not w.all and (n["state"] is None or not w.covers(n["state"], n["district"])): raise HTTPException(403, "Your access doesn't cover this place")
+    if bad := [k for k in b.values if k not in PARTS]: raise HTTPException(400, f"Unknown part: {bad[0][:40]}")
+    r = kv_lock(db, AREA_NS, key); v = {k: x for k, x in {**(r.value or {}), **b.values}.items() if x is not None}
+    if v: r.value = v
+    else: db.delete(r)
+    audit(db, a.handle, "shop.places", f"{n['name']}: " + ", ".join(f"{PARTS[k][0]} {'open' if x else 'as around it' if x is None else 'closed'}" for k, x in b.values.items())[:300] + f" · {b.reason.strip()}"); db.commit()
+    return {**n, "own": v, "now": {p: open_at(db, p, n["state"], n["district"]) for p in SERVICES}}
+
+
+# ---------------------------------------------------------------- switches: the same ones as on the Features page, in plain groups
+@router.get("/admin/shop/parts")
+def parts(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
+    from .config_resolver import resolve
+    f = resolve(db, None, narrow=False)["features"]; w = [(MASTER, ("Shop", "The main switch. Everything below needs it.", "Shop")), *PARTS.items()]
+    return {"must": [{"name": n, "who": who} for n, who in MUST], "parts": [{"key": k, "name": n, "line": line, "group": g, "on": f.get(k) is True} for k, (n, line, g) in w]}
+
+
+# ---------------------------------------------------------------- history
+@desk("history", "History", area="audit", by_place=False)
+def _history(db: Session, a: M.User, q: Ask) -> dict:
+    s = select(M.Audit).where(or_(M.Audit.action.like("shop.%"), M.Audit.action == "feature.switch", M.Audit.action.like("roles.custom%")))
+    s = s.where(or_(M.Audit.action.like("shop.%"), M.Audit.detail.like("asked: shop%"), M.Audit.action.like("roles.custom%")))
+    if q.q: s = s.where(or_(M.Audit.actor.icontains(q.q, autoescape=True), M.Audit.detail.icontains(q.q, autoescape=True)))
+    if q.after.isdigit(): s = s.where(M.Audit.id < int(q.after))
+    rows = list(db.scalars(s.order_by(M.Audit.id.desc()).limit(q.limit + 1)))
+    return {"head": ["When", "Who", "What"], "rows": [{"id": str(r.id), "cells": [{"at": r.at}, r.actor, r.detail[:200]]} for r in rows[:q.limit]], "next": str(rows[q.limit - 1].id) if len(rows) > q.limit else None}
