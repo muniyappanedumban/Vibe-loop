@@ -503,7 +503,8 @@ import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings
 import { ShopBrandList, ShopBrand, ShopBrandChoice } from '../shop/Brands';
 import { OwnApp } from '../OwnApp';
 import { OwnFamily, OwnLost, OwnNotes, OwnTogether } from '../OwnPeople';
-Object.assign(ADDON_SCREENS, { OwnApp, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { LiftChoice, LiftFind, LiftGo, LiftMine, LiftOrder, LiftTip } from '../Lift';      // going with people on the way (lift OFF)
+Object.assign(ADDON_SCREENS, { LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
 import { ShopDriverMoney } from '../../shop/DriverMoney';
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)

@@ -146,6 +146,8 @@
  "LendLog",
  "Library",
  "LifeReel",
+ "LiftOrder",
+ "LiftTip",
  "LinksOpened",
  "Live",
  "LiveCamera",
@@ -275,7 +277,10 @@
  "SharedBudget",
  "SharedNotesPad",
  "ShopBill",
+ "ShopBrandChoice",
  "ShopCart",
+ "ShopCase",
+ "ShopCases",
  "ShopCheckout",
  "ShopCompare",
  "ShopDriverMoney",
@@ -363,8 +368,5 @@
  "WishShelf",
  "WordMessages",
  "WorkoutPair",
- "YourActivity",
- "ShopBrandChoice",
- "ShopCase",
- "ShopCases"
+ "YourActivity"
 ]
