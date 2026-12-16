@@ -492,3 +492,5 @@ import { ShopCart, ShopCheckout } from '../shop/Buy';
 import { ShopOrders, ShopOrder, ShopProblem, ShopBill } from '../shop/Orders';
 import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings } from '../shop/Mine';
 Object.assign(ADDON_SCREENS, { ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money off or a stop in the shop, and "my side" (shop_cases.py); open also while the shop is off
+Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });

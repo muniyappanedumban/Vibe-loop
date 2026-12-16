@@ -194,7 +194,8 @@ def order(sid: str, b: OrderIn, u: M.User = Depends(write_limit("message")), db:
     from .routes_trust import assert_not_restricted
     kv_lock(db, "shopprint_once", u.id, {})      # two taps at once: the second waits and finds the first one's job
     if old := db.scalar(select(S.ShopPrint).where(S.ShopPrint.user_id == u.id, S.ShopPrint.key == b.key)): db.commit(); return view(db, old, u, False)
-    assert_not_restricted(u); s, got, w = _worked(db, u, sid, b); note = b.note.strip()
+    from .shop_cases import must_buy
+    assert_not_restricted(u); must_buy(db, u); s, got, w = _worked(db, u, sid, b); note = b.note.strip()
     if s.owner_id == u.id: raise HTTPException(400, "That's your own store")
     if note: check_words(loose=(note,))
     if b.total is not None and b.total != w["total"]: raise HTTPException(409, "The price changed. Please look again")

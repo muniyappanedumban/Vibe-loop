@@ -1,15 +1,19 @@
 """The shop's steps for virtual_testers.py (plan .coord/SHOP_PLAN.md, addresses .coord/SHOP_API.md, 16 Dec). Run by it: `--shop` runs only these.
-Eight made-up people: two buyers who fight over the last piece, one more buyer, two stores, a packer, a stranger. Money is cash only: no payment is made.
+Eight made-up people: two buyers who fight over the last piece, one more buyer, two stores, a packer, a stranger. No real payment is made.
+Wallet, plans and UPI go through LoopVib's own test pay page (sandbox, never in production).
 The step numbers (B5, F1 …) are those of the list in .coord/TODO_vibeloop9.md. What is not here is printed as NOT COVERED, never as passed."""
 import asyncio, json, uuid
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit
 
 PARTS = ("shop", "shopNormal", "shopQuick", "shopSelfPickup", "shopCash")
+MORE = ("shopWallet", "shopUpi", "shopOffers", "shopPrint", "shopBookings")      # steps of their own: left out when the build doesn't have the switch
 WHY = "virtual testers, local copy"
 WEEK = {d: [["00:00", "23:59"]] for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")}
 PIN, STREET, PHONE = "636701", "77 Secret Lane", "9000012345"
-LATER = {"drivers (D, E2, E4, E5)": "the drivers' part is not joined yet", "print and Xerox (H)": "no addresses yet", "parcels (G)": "no addresses yet", "wallet, plans, fees (I, C7, D8)": "no addresses yet",
-         "bookings": "shape is a draft", "payments: UPI, cards, messages of the payment company (F3, F4, F5)": "closed; needs a local test payment", "no answer in 5 minutes or 24 hours (B10, F6 second half)": "needs the clock moved",
-         "other companies' keys (J6)": "not written yet", "every day or week, for later, combos, bulk (B13)": "not written yet", "offers, rewards, reviews (B4, B12)": "not written yet",
+LATER = {"drivers (D, E2, E4, E5)": "the drivers' part is not joined yet", "parcels (G)": "no addresses yet", "fees, GST of LoopVib, a plan that ends, money to stores after its days (I, C7, D8)": "needs the clock moved",
+         "cards and the five real payment companies, their own messages": "only LoopVib's test pay page is used", "no answer in 5 minutes or 24 hours (B10, F6 second half)": "needs the clock moved",
+         "other companies' keys (J6)": "not written yet", "every day or week, for later, combos, bulk (B13)": "not written yet", "rewards, reviews (B12)": "not written yet",
          "a real courier, real printing, live map on the road, full-screen job alert": "can't be done by a script"}
 
 
@@ -33,6 +37,7 @@ async def run(T, a, ps):
         need((await buyer.req("GET", "/app-config"))["features"].get("shop") is not True, "the app still gets the shop as ON")
     turned = [k for k in PARTS if not have[k]]
     if not have["shop"]: await step("shop A1: OFF, every address refuses", closed())
+    extra = [k for k in MORE if k in have]; turned += [k for k in extra if not have[k]]; T.NOT.extend(f"{k}: this build has no such switch" for k in MORE if k not in have)
     before = ((await a.req("GET", "/admin/shop/places"))["places"] or [{}])[0].get("own") or {}
     for k in turned: await step(f"admin: {k} on", a.turn(k, True))
 
@@ -51,7 +56,7 @@ async def run(T, a, ps):
         with SessionLocal() as db: db.get(S.ShopStore, sid).state = "open"; db.commit()
 
     async def bill(p, oid, part):
-        try: return await p.req("GET", f"/shop/orders/{oid}/parts/{part}/bill")
+        try: return await p.req("GET", f"/shop/orders/{oid}/bill")
         except Bad as e:
             if not str(e).endswith("404: Not Found"): raise      # FastAPI's own words for an address that doesn't exist
             x = "bill (B5, F8): its address isn't in this build"; T.NOT.append(x) if x not in T.NOT else None
@@ -162,7 +167,7 @@ async def run(T, a, ps):
 
         async def private(o, part):
             for p, what in ((stranger, "a stranger"), (rival, "another buyer")):
-                for path in (f"/shop/orders/{o['id']}", f"/shop/orders/{o['id']}/parts/{part}/bill", f"/shop/stores/{sid}/orders/{part}", f"/shop/stores/{sid}/orders", f"/shop/stores/{sid}/stock", f"/shop/stores/{sid}/staff"): await refused(p.req("GET", path), NO)
+                for path in (f"/shop/orders/{o['id']}", f"/shop/orders/{o['id']}/bill", f"/shop/stores/{sid}/orders/{part}", f"/shop/stores/{sid}/orders", f"/shop/stores/{sid}/stock", f"/shop/stores/{sid}/staff"): await refused(p.req("GET", path), NO)
             await refused(other.req("GET", f"/shop/stores/{sid}/orders/{part}"), NO); await refused(other.req("GET", f"/shop/stores/{sid2}/orders/{part}"), NO)
             await refused(go(other, sid2, part, "cancel", why="not my order"), NO); await refused(other.req("PATCH", f"/shop/stores/{sid2}/products/{first}", {"price": 1}), NO)
 
@@ -218,6 +223,96 @@ async def run(T, a, ps):
             need((await seen(late, o["id"]))["state"] == "delivered", "the order is lost after ON again")
         for k in ("shopNormal", "shopCash", "shop"): await step(f"shop F8: {k} OFF during an order", part_off(k))
         await step("shop J2: a person can't open the shop's admin", refused(late.req("GET", "/admin/shop"), NO))
+
+        # ---- money through the test pay page, offers, printing, bookings, warnings
+        async def pay(p, r, result="paid", times=1):
+            """What the test pay page sends. Twice = the payment company's message comes twice."""
+            need(r["testMode"], "the pay page is not the test one: stopped"); u = urlsplit(r["payUrl"]); need(u.path.startswith("/sandbox/pay/"), f"an unknown pay page {u.path}")
+            for x in await asyncio.gather(*[p.c.request("POST", f"{u.path}?{u.query}", data={"result": result}, headers={"X-Forwarded-For": p.ip}) for _ in range(times)]): need(x.status_code == 200, f"pay page {x.status_code}")
+        async def has(p): return (await p.req("GET", "/shop/wallet?side=store"))["left"]
+
+        async def wallet():
+            was = await has(owner); r = await owner.req("POST", "/shop/wallet/add", {"side": "store", "amount": 50000, "key": key()}); need(await has(owner) == was, "I1: money before it was paid")
+            await pay(owner, r, times=3); need(await has(owner) == was + 50000, f"I1, F5: one payment, told three times: {await has(owner) - was} paise")
+            r = await owner.req("POST", "/shop/wallet/add", {"side": "store", "amount": 7000, "key": key()}); await pay(owner, r, "failed"); await pay(owner, r); need(await has(owner) == was + 50000, "I1: a failed payment gave money")
+            need(await has(other) == 0, "I1: money in somebody else's wallet")
+
+        async def plan():
+            d = await a.req("POST", "/admin/shop/desks/plans/new", {"action": "add", "reason": WHY, "values": {"side": "store", "name": f"Test {T.RUN}", "days": 30, "price": 9900, "trialDays": 0}}); pid = d["id"]
+            try:
+                await refused(owner.req("POST", f"/shop/plans/{pid}/take", {"key": key(), "storeId": sid, "pay": "wallet"}), ("404",))      # not open yet
+                await a.req("POST", f"/admin/shop/desks/plans/{pid}", {"action": "open", "reason": WHY}); c = next(x for x in (await owner.req("GET", f"/shop/plans?side=store&storeId={sid}"))["items"] if x["id"] == pid)["cost"]; was = await has(owner); b = {"key": key(), "storeId": sid, "pay": "wallet", "total": c["total"]}
+                need(sum(x["gross"] for x in c["lines"]) == c["total"] >= 9900, f"I2: the lines don't add up: {c}"); await refused(owner.req("POST", f"/shop/plans/{pid}/take", {**b, "total": 1}), ("409",))
+                got = await asyncio.gather(*[owner.req("POST", f"/shop/plans/{pid}/take", b) for _ in range(3)]); need(len({x["use"]["id"] for x in got}) == 1, "I2: three taps, several plans"); need(await has(owner) == was - c["total"], f"I2: {was - await has(owner)} taken, {c['total']} shown")
+                await refused(other.req("POST", f"/shop/plans/{pid}/take", {**b, "key": key(), "storeId": sid2}), ("409",))      # nothing in that wallet
+            finally: await a.req("POST", f"/admin/shop/desks/plans/{pid}", {"action": "close", "reason": WHY})
+
+        async def upi():
+            was = await left(owner, sid, first); c = await fill(buyer, (first, 2)); b = {**body(c, key()), "payWay": "upi"}; r = await buyer.req("POST", "/shop/orders", b); need(r.get("pay"), "F3: no pay page"); part = r["parts"][0]["id"]
+            need(r["payState"] != "paid", "F3: paid before paying"); await refused(go(owner, sid, part, "accept"), ("404", "409")); await pay(buyer, r["pay"], times=3); o = await buyer.req("GET", f"/shop/orders/{r['id']}"); need(o["payState"] == "paid", f"F3: the order says {o['payState']}")
+            need(await left(owner, sid, first) == was - 2, "M3: the stock is wrong after a payment told three times"); await go(owner, sid, part, "refuse", why="Broken today"); need(await left(owner, sid, first) == was, "M3: the pieces are not back")
+            asked = [x for x in (await a.req("GET", "/admin/money/refunds"))["items"] if o["number"] in json.dumps(x)]; need(len(asked) == 1 and asked[0]["amount"] == o["total"], f"M2: money back asked: {[x.get('amount') for x in asked]}, paid {o['total']}")
+
+        async def upi_fails():
+            was = await left(owner, sid, first); c = await fill(rival, (first, 1)); r = await rival.req("POST", "/shop/orders", {**body(c, key()), "payWay": "upi"}); await pay(rival, r["pay"], "failed")
+            o = await rival.req("GET", f"/shop/orders/{r['id']}"); need(o["payState"] != "paid", "F4: a failed payment counts as paid"); await refused(go(owner, sid, r["parts"][0]["id"], "accept"), ("404", "409")); n = await left(owner, sid, first); need(was - 1 <= n <= was, f"M3: {was} before, {n} now")
+
+        async def bills():
+            o = await buy(buyer, (first, 1), (second, 1)); x, y = (next(p for p in o["parts"] if p["store"]["id"] == s) for s in (sid, sid2)); path = f"/shop/orders/{o['id']}/bill"; await refused(buyer.req("GET", path), ("404",))
+            for p, s, part in ((owner, sid, x["id"]), (other, sid2, y["id"])): await go(p, s, part, "accept"); await go(p, s, part, "packed", media=[await T.photo(p)])
+            b = await buyer.req("GET", path); now = await buyer.req("GET", f"/shop/orders/{o['id']}"); need(sum(d["total"] for d in b["papers"]) == now["total"], f"M1, B5: the bills say {[d['total'] for d in b['papers']]}, paid {now['total']}")
+            mine_ = await owner.req("GET", f"/shop/stores/{sid}/orders/{x['id']}/bill"); need("Blue sari" not in json.dumps(mine_), "M4: a store's bill shows another store's product")
+            for p, q in ((stranger, path), (rival, path), (other, f"/shop/stores/{sid}/orders/{x['id']}/bill"), (other, f"/shop/stores/{sid2}/orders/{x['id']}/bill")): await refused(p.req("GET", q), NO)
+            f = await buyer.c.request("GET", b["pdf"], headers={"Authorization": f"Bearer {buyer.token}", "X-Forwarded-For": buyer.ip}); need(f.status_code == 200 and f.content[:4] == b"%PDF", f"B5: the PDF: {f.status_code}")
+
+        async def offer():
+            code = f"T{uuid.uuid4().hex[:8].upper()}"; rule = {"bps": 1000, "leastOrder": 1000}; await refused(stranger.req("POST", f"/shop/stores/{sid}/offers", {"name": "Not mine", "rule": rule}), NO)
+            x = await owner.req("POST", f"/shop/stores/{sid}/offers", {"name": f"Ten {T.RUN}", "code": code, "rule": rule}); c = await fill(buyer, (first, 4)); full = c["total"]; await refused(buyer.req("PUT", "/shop/cart", {"offer": code}), ("404", "409"))      # staff haven't said yes
+            await a.req("POST", f"/admin/shop/desks/offers/{x['id']}", {"action": "yes", "reason": WHY}); c = await buyer.req("PUT", "/shop/cart", {"offer": code}); goods = sum(y["amount"] for y in c["costs"] if y["key"] == "goods"); off = -sum(y["amount"] for y in c["costs"] if y["key"] == "offer")
+            need(off == round(goods / 10) > 0 and sum(y["amount"] for y in c["costs"]) == c["total"], f"B4: {off} off {goods}; total {c['total']} from {full}"); o = await buyer.req("POST", "/shop/orders", body(c, key())); need(o["total"] == c["total"] == sum(y["total"] for y in o["parts"]), "M1: the order isn't the cart's price with the offer")
+            c = await fill(buyer, (first, 4)); await buyer.req("PUT", "/shop/cart", {"offer": code}); await owner.req("POST", f"/shop/stores/{sid}/offers/{x['id']}/stop"); c2 = await buyer.req("GET", "/shop/cart"); need(not any(y["key"] == "offer" for y in c2["costs"]), "B4: a stopped offer still counts")
+
+        def pdf(n):
+            """A real PDF of n empty pages."""
+            objs = [b"<</Type/Catalog/Pages 2 0 R>>", b"<</Type/Pages/Count %d/Kids[%s]>>" % (n, b" ".join(b"%d 0 R" % (i + 3) for i in range(n))), *[b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<<>>>>"] * n]; out = b"%PDF-1.4\n"; at = []
+            for i, x in enumerate(objs, 1): at.append(len(out)); out += b"%d 0 obj%s endobj\n" % (i, x)
+            k = len(out); return out + b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % x for x in at) + b"trailer<</Size %d/Root 1 0 R>>\nstartxref\n%d\n%%%%EOF" % (len(objs) + 1, k) + b"% " + uuid.uuid4().hex.encode()
+
+        async def xerox():
+            await owner.req("PUT", f"/shop/stores/{sid}/print", {"on": True, "prices": {"a4Black": 200, "spiral": 3000}}); f = (await buyer.req("POST", "/media", files={"file": ("letter.pdf", pdf(3), "application/pdf")}))["url"].split("?")[0]
+            b = {"job": "print", "files": [{"media": f, "copies": 2}], "binding": "spiral"}; q = await buyer.req("POST", f"/shop/stores/{sid}/print/quote", b); need(q["total"] == 3 * 2 * 200 + 2 * 3000, f"H1: 3 pages, 2 copies, spiral: {q['total']}")
+            await refused(buyer.req("POST", f"/shop/stores/{sid}/print/quote", {**b, "files": [{"media": f, "colour": True}]}), ("409",)); await refused(rival.req("POST", f"/shop/stores/{sid}/print/quote", b), ("400", "403", "404"))      # no colour price; somebody else's file
+            b |= {"key": key(), "total": q["total"]}; got = await asyncio.gather(*[buyer.req("POST", f"/shop/stores/{sid}/prints", b) for _ in range(2)]); need(got[0]["id"] == got[1]["id"], "H1: two taps, two jobs"); pid = got[0]["id"]; P = f"/shop/prints/{pid}"
+            for p in (stranger, other): await refused(p.req("GET", P), NO); await refused(p.req("POST", P + "/open", {}), NO)
+            await refused(owner.req("POST", P + "/open", {}), ("409",)); await owner.req("POST", P + "/accept", {})
+            for _ in range(20):
+                try: t = (await owner.req("POST", P + "/open", {}))["url"]; break
+                except Bad as e:
+                    if "being checked" not in str(e): raise
+                    await asyncio.sleep(1)
+            else: raise Bad("H2: the file was not checked in 20 s")
+            one = await owner.c.request("GET", t); two = await owner.c.request("GET", t); need(one.status_code == 200 and one.content[:4] == b"%PDF", f"H2: the store can't open the file: {one.status_code}"); need(two.status_code == 404, "H3: the store's link works twice")
+            await owner.req("POST", P + "/printed", {}); code = need((await buyer.req("GET", P))["code"], "H4: no code"); need((await owner.req("GET", P)).get("code") is None, "H4: the store sees the code"); await refused(owner.req("POST", P + "/collect", {"code": "000000" if code != "000000" else "111111"}), ("400",))
+            await owner.req("POST", P + "/collect", {"code": code}); need((await buyer.req("GET", P))["filesGone"], "H5: the files are still there"); await refused(owner.req("POST", P + "/open", {}), ("409", "410")); await refused(buyer.req("GET", f), ("401", "403", "404", "410"))
+
+        async def booking():
+            S_ = f"/shop/stores/{sid}/booking"; d = await owner.req("PUT", S_, {"on": True, "services": [{"name": "Haircut", "minutes": 60, "price": 20000}], "together": 1, "auto": False}); sv = d["services"][0]["id"]; day = (datetime.now(timezone(timedelta(hours=5, minutes=30))) + timedelta(days=2)).date().isoformat()
+            at = (await buyer.req("GET", f"{S_}/times?service={sv}&day={day}"))["items"][0]["at"]; who = (buyer, rival, third, late); got = await asyncio.gather(*[p.req("POST", f"/shop/stores/{sid}/bookings", {"key": key(), "service": sv, "at": at}) for p in who], return_exceptions=True)
+            won = [(p, x) for p, x in zip(who, got) if isinstance(x, dict)]; need(len(won) == 1 and all(" 409:" in str(x) for x in got if not isinstance(x, dict)), f"one free place, {len(won)} bookings: {[str(x)[:80] for x in got if not isinstance(x, dict)]}"); p, x = won[0]; X = f"/shop/bookings/{x['id']}"
+            need(at not in [y["at"] for y in (await stranger.req("GET", f"{S_}/times?service={sv}&day={day}"))["items"]], "a taken time is still offered"); await refused(stranger.req("GET", X), NO); await refused(other.req("POST", X + "/yes", {}), NO)
+            await owner.req("POST", X + "/yes", {}); code = need((await p.req("GET", X))["code"], "no code for the visit"); await refused(owner.req("POST", X + "/came", {"code": "000000" if code != "000000" else "111111"}), ("400",)); await owner.req("POST", X + "/came", {"code": code}); need((await p.req("GET", X))["state"] == "came", "the visit isn't noted")
+            at2 = (await buyer.req("GET", f"{S_}/times?service={sv}&day={day}"))["items"][1]["at"]; y = await buyer.req("POST", f"/shop/stores/{sid}/bookings", {"key": key(), "service": sv, "at": at2}); await buyer.req("POST", f"/shop/bookings/{y['id']}/cancel", {}); need(at2 in [z["at"] for z in (await rival.req("GET", f"{S_}/times?service={sv}&day={day}"))["items"]], "a cancelled time isn't free again")
+
+        async def warned():
+            D = "/admin/shop/desks/warnings"; r = await a.req("POST", f"{D}/store:{sid2}", {"action": "warn", "reason": "Sent late, says the test", "values": {"mistake": "not_sent"}}); cid = r["id"]; await refused(a.req("POST", f"{D}/store:{sid2}", {"action": "block", "reason": WHY, "values": {"mistake": "fraud"}}), ("409",))      # two warnings come first
+            x = await other.req("GET", f"/shop/cases/{cid}"); need(a.id not in json.dumps(x), "J3: the person sees who of the staff it was"); await refused(stranger.req("GET", f"/shop/cases/{cid}"), NO); await refused(stranger.req("POST", f"/shop/cases/{cid}/answer", {"text": "not mine"}), NO)
+            x = await other.req("POST", f"/shop/cases/{cid}/answer", {"text": "The courier came late, see the photo", "photos": [(await T.photo(other)).split("?")[0]]}); need(x["state"] == "answered", "J3: my side isn't noted"); await refused(a.req("POST", f"{D}/{cid}", {"action": "yes", "reason": WHY}), ("403", "404", "409")); need((await mine(other, sid2))["state"] == "open", "J3: one warning closed the store")
+
+        for name, k, f in (("shop I1, F5: wallet, the payment told three times", "shopWallet", wallet), ("shop I2: a plan from the wallet", "shopWallet", plan), ("shop F3, M2: UPI on the test page, then the store says no", "shopUpi", upi), ("shop F4: the payment fails", "shopUpi", upi_fails),
+                           ("shop B5: bills, two stores, PDF", "shop", bills), ("shop B4: an offer with a code", "shopOffers", offer), ("shop H: print, code, files deleted", "shopPrint", xerox), ("shop: bookings, the last free time", "shopBookings", booking)):
+            if k == "shop" or k in extra: await step(name, f())
+        if "warnings" in desks: await step("shop J3: a warning and my side", warned())
+        else: T.NOT.append("warnings, money off, blocking (J3): the desk isn't in this build")
     finally:
         await step("admin: places put back", place({k: before.get(k) for k in ("shopQuick", "shopNormal")}))
         for k in reversed(turned): await step("admin: put back", a.turn(k, False))
