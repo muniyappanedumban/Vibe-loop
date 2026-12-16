@@ -143,7 +143,7 @@ def report(db: Session, start: int, end: int, include_test: bool = False) -> dic
             "b2b": [{"ref": x.ref, "gstin": x.buyer_gstin, "taxable": x.taxable, "cgst": x.cgst, "sgst": x.sgst, "igst": x.igst, "at": x.at} for x in rows if x.buyer_gstin],
             "rows": rows}
 
-SHOP_KINDS = ("shop_fee", "shop_fee_back", "shop_buyer_fee", "shop_settle")      # shop_pay.py books their tax straight from the fee rules: no snapshot here
+SHOP_KINDS = ("shop_fee", "shop_fee_back", "shop_buyer_fee", "shop_settle", "shop_parcel")      # shop_pay.py books their tax straight from the fee rules: no snapshot here
 
 def shop_booked(db: Session, start: int, end: int, include_test: bool = False) -> int:
     """Tax in the books for shop fees, fees taken from a wallet, and TCS and TDS: owed as well, and not a row of report(). Shown beside it, so nobody files a month that is short."""

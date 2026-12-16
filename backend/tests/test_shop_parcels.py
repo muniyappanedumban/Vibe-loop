@@ -1,6 +1,7 @@
 """Parcels (features.shop, shopParcels; OFF): ways and prices that are true, the driver's job, a counter, who may see the addresses, and coming back."""
 import pytest
 from sqlalchemy import delete, select
+from app.journal import JournalEntry as JE, JournalLine as JL
 from app import models as M, models_shop as S, shop_admin as SA, shop_drivers as D, shop_parcels as PC
 from app.config_resolver import BASE
 from app.db import SessionLocal
@@ -46,7 +47,7 @@ def test_a_driver_brings_it(x):
     code = x.c.get(f"/shop-jobs/of/{p['id']}", headers=x.me).json()["code"]; go(x.c, x.d, j, "at_door"); go(x.c, x.d, j, "delivered", code=code)
     g = x.c.get(f"/shop/parcels/{p['id']}", headers=x.me).json(); assert g["state"] == "got" and g["canAgain"]
     with SessionLocal() as db:
-        k = (PC.NS, f"{x.uid}:{p['id']}"); assert db.scalar(select(ShopJob.cash_taken)) == 4000 and "Meena" not in str(db.get(M.KV, k).value); r = db.get(M.KV, k); r.value = {**r.value, "overAt": 1}; db.commit(); assert PC.sweep(db) == 1 and db.get(M.KV, k, populate_existing=True).value["body"] is None
+        k = (PC.NS, f"{x.uid}:{p['id']}"); assert db.scalar(select(ShopJob.cash_taken)) == 4000 and db.scalar(select(JL.amount).join(JE, JE.id == JL.entry_id).where(JE.ref == p["id"], JL.account == "receivable")) == 4000 and "Meena" not in str(db.get(M.KV, k).value); r = db.get(M.KV, k); r.value = {**r.value, "overAt": 1}; db.commit(); assert PC.sweep(db) == 1 and db.get(M.KV, k, populate_existing=True).value["body"] is None
     assert x.c.get("/shop/parcels", headers=x.me).json()["items"][0]["to"] is None
 
 def test_to_a_counter_then_the_slip(x):
