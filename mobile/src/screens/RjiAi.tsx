@@ -14,6 +14,7 @@ import { sectionOn } from '../lib/sectionSwitches';
 import { RjiOutreachEntry } from './RjiOutreach';
 import { RjiMoreEntries } from './RjiMore';
 import { useWakeWord } from '../lib/rjiWake';
+import { RajiOwnWords } from '../components/RajiOwnWords';
 import { step, canUndo, optionNames, word, type Plan } from '../lib/rjiDoIt';
 import { RajiAsk } from './RajiAsk';
 import { RjiCreateEntry } from './RjiCreate';
@@ -409,6 +410,7 @@ export function RjiTasks() {
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_tasks", "RAJI Tasks")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.rji_ai_tasks", "RAJI Tasks")} sub={$t('app.screens.RjiTasks.sub', 'Reminders and summaries at a time you choose (IST). They survive restarts and pause with Pause all.')} />
+    <RajiOwnWords onStarted={rule => { show(rule ? $t('app.screens.RajiOwn.rule', 'Started. You find it under RAJI Rules.') : $t('app.screens.RajiOwn.started', 'Started')); load(); }} />
     <Card><Field label={$t('app.screens.RjiTasks.text', 'Remind me to…')} value={text} onChangeText={setText} />
       <Field label={$t('app.screens.RjiTasks.when', 'When: "at 6 pm", "tomorrow", "in 2 hours"')} value={at} onChangeText={setAt} />
       <ToggleRow label={$t('app.screens.RjiTasks.daily', 'Every day at this time')} value={daily} onChange={setDaily} />

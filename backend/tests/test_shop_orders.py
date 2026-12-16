@@ -137,10 +137,15 @@ def test_every_week_asks_before_a_higher_price(shop):
     ok(x.c.delete(f"/shop/addresses/{a}", headers=x.buyer)); assert ok(x.c.get("/shop/repeats", headers=x.buyer))[0]["state"] == "paused"
 
 def test_other_pages_and_straight_to_the_store(shop):
-    x = shop; ok(x.c.patch(f"/shop/stores/{x.sid}/products/{x.dal}", headers=x.seller, json={"url": "http://bad.example"}), 422); p = x_add(x, "Shoes", 99900, url="https://shoes.example/one", orderWays=["outside"])
+    from app.kvutil import kv_put
+    x = shop; bad = x.c.patch(f"/shop/stores/{x.sid}/products/{x.dal}", headers=x.seller, json={"url": "https://shoes.example/one"}); assert bad.status_code == 409 and bad.json()["detail"]["code"] == "ask"      # not on the list of the staff
+    with SessionLocal() as db: kv_put(db, "shoplinkhost", "shoes.example", {"state": "on", "name": "Shoes"}); db.commit()
+    p = x_add(x, "Shoes", 99900, url="https://shoes.example/one", orderWays=["outside"])
     assert ok(x.c.get("/shop/search?q=shoes", headers=x.buyer))["items"][0]["way"] == "online" and put(x, p, 1).status_code == 409; assert ok(x.c.post(f"/shop/products/{p}/open", headers=x.buyer))["host"] == "shoes.example"
     o = ok(x.c.post("/shop/orders/outside", headers=x.buyer, json={"productId": p})); assert o["way"] == "outside" and ok(x.c.get(f"/shop/stores/{x.sid}/orders", headers=x.seller))["items"] == []
     ok(put(x, x.rice, 1)); c = ok(x.c.get("/shop/cart?way=store", headers=x.buyer)); o = ok(x.c.post("/shop/orders", headers=x.buyer, json={"key": k(), "payWay": "cash", "mark": c["mark"], "way": "store"})); assert o["payWay"] == "store" and ok(x.c.get(f"/shop/stores/{x.sid}/orders", headers=x.seller))["items"][0]["way"] == "store"
+    with SessionLocal() as db: kv_put(db, "shoplinkhost", "shoes.example", {"state": "never", "name": "Shoes"}); db.commit()
+    assert x.c.post(f"/shop/products/{p}/open", headers=x.buyer).status_code == 404      # taken off the list: not opened any more
 
 def test_collect_needs_the_code_and_roles_are_narrow(shop):
     x = shop; ok(put(x, x.rice, 1)); ok(x.c.put("/shop/cart", headers=x.buyer, json={"ways": {x.sid: "collect"}})); o = buy(x); p = o["parts"][0]["id"]; assert o["address"] is None; do(x, p, "accept"); do(x, p, "packed", media=[photo(x.c, x.seller)])

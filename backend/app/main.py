@@ -109,6 +109,7 @@ def start_loops(stop):
     jobs.start("adlocation", _adloc_loop, stop)   # R144: old points go even for people who never come back   # R132: jobs are claimed with SKIP LOCKED   # planned chat messages: the rules are asked again at their time
     from .auto_topup import loop as autotopup_loop; jobs.start("autotopup", autotopup_loop, stop)  # R175 automatic top-up every 15 min: nothing runs while adAutoTopup is OFF or outside the sandbox
     from .shop_ads import loop as holds_loop; jobs.start("adholds", holds_loop, stop)      # a business's timed hold ends by itself (adsHold)
+    from .shop_links import loop as shoplinks_loop; jobs.start("shoplinks", shoplinks_loop, stop)      # pages of other stores looked at again each day (shopLinks, OFF)
     from .addons.routes_addons_b8 import b8_loop; jobs.start("addons-b8", b8_loop, stop)       # "remind them": once, not once in every process
     from .addons.routes_addons_b15 import b15_loop; jobs.start("addons-b15", b15_loop, stop)   # wake-up calls, countdowns, old place notes
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
@@ -1589,6 +1590,7 @@ from . import tax_rules as _tax_rules; app.include_router(_tax_rules.router)
 from . import early_access as _early; app.include_router(_early.router)  # L1415 creator early access (earlyAccess, OFF)  # owner decision 2: TDS/TCS, SAC, promo credit (taxRules, OFF)
 from . import shop_shipping as _shop_ship; app.include_router(_shop_ship.router)  # owner decision 5: delivery of chat orders + seller KYC (shopShipping, OFF)
 from . import shop_proof as _shop_proof; app.include_router(_shop_proof.router)  # owner 16 Dec: packing photos and the buyer's answer (orderProof, OFF)
+from . import shop_print as _shop_print; app.include_router(_shop_print.router)  # owner 16 Dec: printing and Xerox at a store (shop + shopPrint, OFF)
 from . import plan_pause as _plan_pause, buyer_gst as _buyer_gst, debit_notes as _debit_notes; app.include_router(_plan_pause.router); app.include_router(_buyer_gst.router); app.include_router(_debit_notes.router)  # OFF
 from . import pay_more as _pay_more; app.include_router(_pay_more.router)  # events, files, month close (PAYMENTS_GAPS_16DEC)
 from . import pay_live as _pay_live; app.include_router(_pay_live.router)  # owner 13 Dec: live customer payments refused until the owner allows them
@@ -1760,7 +1762,7 @@ from . import main_switches; app.include_router(main_switches.router); app.add_m
 from . import config_person_layer; app.include_router(config_person_layer.router)  # R67: read one person's settings layer for the admin editor (vibeloop5)
 from . import support_age; app.include_router(support_age.router)  # R67 row 62: support ticket rules by age (features.supportAgeRules OFF; vibeloop5)
 from . import enterprise, enterprise_admin, enterprise_budgets, enterprise_campaigns, enterprise_money; app.include_router(enterprise.router); app.include_router(enterprise_budgets.router); app.include_router(enterprise_campaigns.router); app.include_router(enterprise_money.router); app.include_router(enterprise_admin.router)  # LoopVib for Enterprise: companies, branches, requests (features.enterprise OFF; vibeloop4)
-from . import my_day as _my_day; app.include_router(_my_day.router)  # My Day: switches, access and prices, recipes (features.myDay OFF; health data stays on the phone)
+from . import my_day as _my_day, shared_jars as _shared_jars, raji_parts as _raji_parts, studio_more as _studio_more; app.include_router(_studio_more.router); app.include_router(_raji_parts.router); app.include_router(_my_day.router); app.include_router(_shared_jars.router)  # My Day: switches, access and prices, recipes (features.myDay OFF; health data stays on the phone)
 from . import myday_moves as _mdm; app.include_router(_mdm.router)  # My Day: workouts and yoga texts, hidden until checked (myDayWorkouts, myDayYoga OFF)
 from . import staff_google as _staff_google; app.include_router(_staff_google.router)  # staff sign-in with Google (features.staffGoogleSignIn OFF; allowed list; second step stays)
 from . import enterprise_sso as _ent_sso; app.include_router(_ent_sso.router)  # Company sign-in with OpenID Connect (features.entSso OFF)
@@ -1769,4 +1771,6 @@ from . import routes_people_desk as _people_desk; app.include_router(_people_des
 from . import routes_site_visits as _site_visits; app.include_router(_site_visits.router)  # Website visits: plain page-open counters for the admin (features.siteVisits OFF)
 from . import models_shop as _models_shop, models_shop_drivers as _models_shop_drivers  # noqa: F401  The shop's tables (every shop switch OFF)
 from . import shop_money as _shop_money, routes_shop as _shop, routes_shop_store as _shop_store, shop_keys as _shop_keys; app.include_router(_shop.router); app.include_router(_shop_store.router); app.include_router(_shop_keys.router)  # noqa: F401  The shop: buyer, store, other companies' keys (features.shop and its parts OFF)
+from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
 from . import shop_desks as _shop_desks  # noqa: F401  Desks of the shop's base in the admin: products, kinds, orders, numbers
+from . import shop_links as _shop_links, shop_brands as _shop_brands; app.include_router(_shop_links.router); app.include_router(_shop_brands.router)  # products of other stores, brand check (shop, OFF)

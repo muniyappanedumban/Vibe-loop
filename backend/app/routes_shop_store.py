@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_needs as N, shop_orders as OR, shop_stock as K
+from . import models as M, models_shop as S, shop_base as B, shop_brands as BR, shop_links as L, shop_needs as N, shop_orders as OR, shop_stock as K
 from .crypto_store import decrypt
 from .db import get_db
 from .kvutil import insert_once
@@ -20,7 +20,7 @@ Service = Literal["quick", "standard", "courier", "collect"]; OrderWay = Literal
 CHECKED = ("name", "kind", "address", "pin", "siteUrl", "appUrl"); OWN = ("days", "holidays", "busyMin", "cancelAfterYes", "print", "booking")      # what staff said yes to; the store's own settings
 
 def link(url: str | None) -> str | None:
-    """A plain https page of somebody else. Whether it is safe and whose it is: vibeloop3's check."""
+    """The store's own page or app: plain https. Our list of stores is asked when a buyer opens it (shop_links.opens), because a new store isn't open yet here."""
     if not url: return None
     try: u = urlsplit(url.strip()); ok = u.scheme == "https" and u.hostname and "." in u.hostname and not u.username and not u.password and u.port in (None, 443) and not re.fullmatch(r"[\d.]+", u.hostname)
     except ValueError: ok = False
@@ -35,7 +35,7 @@ class StoreIn(BaseModel):
     quickKm: int | None = Field(None, ge=1, le=30); selfDelivery: bool | None = None; parentId: str | None = Field(None, max_length=40); settings: dict | None = None
 
 def store_json(db: Session, s: S.ShopStore, role: str) -> dict:
-    return {"id": s.id, "name": s.name, "kind": s.kind, "about": s.about, "logo": s.logo, "banner": s.banner, "state": s.state, "reason": s.reason or None, **B.open_now(s), "pausedUntil": s.paused_until, "address": s.address, "pin": s.pin, "town": s.town, "district": s.district, "stateCode": s.state_code, "lat": s.lat, "lng": s.lng,
+    return {"id": s.id, "name": s.name, "kind": s.kind, "about": s.about, "logo": s.logo, "banner": s.banner, "state": s.state, "reason": s.reason or None, **B.open_now(s), "pausedUntil": s.paused_until, "address": s.address, "pin": s.pin, "town": s.town, "district": s.district, "stateCode": s.state_code, "district": s.district, "stateCode": s.state_code, "lat": s.lat, "lng": s.lng,
             "hours": s.hours, "services": s.services, "orderWays": s.order_ways, "siteUrl": s.site_url, "appUrl": s.app_url, "selfDelivery": s.self_delivery, "quickKm": s.quick_km, "parentId": s.parent_id, "settings": {k: (s.settings or {}).get(k) for k in OWN if k in (s.settings or {})}, "role": role, "at": s.at}
 
 def _set(db: Session, u: M.User, s: S.ShopStore, b: StoreIn) -> set[str]:
@@ -55,7 +55,7 @@ def _set(db: Session, u: M.User, s: S.ShopStore, b: StoreIn) -> set[str]:
     if "quickKm" in d: s.quick_km = d["quickKm"]
     if d.get("selfDelivery") is not None: s.self_delivery = d["selfDelivery"]
     if d.get("settings") is not None:
-        if set(d["settings"]) - set(OWN) or len(str(d["settings"])) > 8000: raise HTTPException(422, "Unknown setting")
+        if set(d["settings"]) - {"days", "cancelAfterYes", "busyMin", "holidays"} or len(str(d["settings"])) > 8000: raise HTTPException(422, "Unknown setting")
         n = d["settings"].get("days")
         if n is not None and (isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 30): raise HTTPException(422, "Days to deliver: 1 to 30")
         n = d["settings"].get("busyMin")
@@ -203,7 +203,8 @@ def _fill(db: Session, u: M.User, s: S.ShopStore, i: S.ShopItem, p: M.Product, b
     p.preview_url = (i.pictures or [None])[0]
     if "url" in d and d["url"] != i.url:
         if d["url"]: B.need(db, u, "shopLinks", s)
-        i.url = link(d["url"]); i.source_host = (urlsplit(i.url).hostname or "")[:120] if i.url else ""; i.url_seen_at = None; look = True
+        i.url, i.source_host = L.accept(db, u, s, d["url"]) if d["url"] else (None, ""); i.url_seen_at = None; look = True
+    if ("age18" in d and i.age18 and not d["age18"]) or (d.get("brand") or "").strip().lower() not in ("", i.brand.lower()): look = True      # the 18+ mark taken off, or another brand: staff look again
     for k, c in PLAIN.items():
         if k in d: setattr(i, c, NEVER_NULL[k] if d[k] is None and k in NEVER_NULL else d[k])
     if d.get("details") is not None: i.details = d["details"]
@@ -216,6 +217,7 @@ def _fill(db: Session, u: M.User, s: S.ShopStore, i: S.ShopItem, p: M.Product, b
             sizes = set(db.scalars(select(S.ShopVariant.id).where(S.ShopVariant.product_id == c["productId"], S.ShopVariant.active.is_(True))))
             if (sizes or c.get("variantId")) and c.get("variantId") not in sizes: raise HTTPException(422, "Choose a size for every product in the combo")
         i.combo = d["combo"]
+    if any(x.age18 for x in db.scalars(select(I).where(I.product_id.in_([c["productId"] for c in i.combo or []])))): i.age18 = True      # one thing for adults inside makes the whole set for adults
     if i.was is not None and p.price and i.was < p.price: raise HTTPException(422, "The price is above the printed price (MRP)")
     if (new or p.price != old) and p.price: db.add(S.ShopPrice(product_id=p.id, variant_id="", price=p.price))
     k = db.get(S.ShopKind, i.kind_id) if i.kind_id else None; i.find = " ".join(x for x in (p.title, i.brand, k.name if k else "", i.sku, i.barcode, s.name) if x).lower()[:600]; i.updated_at = M.now_ms(); return look
@@ -224,11 +226,11 @@ GONE = "The store's page is gone"      # vibeloop3's daily look writes it and ta
 def _state(db: Session, s: S.ShopStore, i: S.ShopItem, p: M.Product, want: str | None, look: bool) -> None:
     if i.state == "blocked": raise HTTPException(409, "Staff have blocked this product")
     if want == "live" and i.reason == GONE and not look: raise HTTPException(409, "The page this product opens is gone. Change its link, or wait until it is back")
-    if want in ("draft", "hidden"): i.state = want if i.state not in ("waiting", "refused") or want == "draft" else i.state
+    if want == "draft" or (want == "hidden" and i.state == "live"): i.state = want      # hidden is only for what staff have seen: a draft that could hide would come back live without their yes
     ok = not B.rule(db, "checkProducts", s); seen = i.reason == "" and i.state in ("live", "hidden")
     if look and i.state in ("live", "hidden", "waiting", "refused"): i.state = ("live" if ok else "waiting") if i.state != "hidden" or want == "live" else ("hidden" if ok else "draft"); i.reason = ""
     elif want == "live": i.state = "live" if ok or seen else "waiting"; i.reason = ""
-    if i.state == "live" and (why := N.stop(db, s, i.kind_id)): i.state, i.reason = "waiting", why
+    if i.state == "live" and (why := N.stop(db, s, i.kind_id) or (None if BR.state(db, s.id, i.brand, p.title) in ("none", "yes") else "Brand check")): i.state, i.reason = "waiting", why
     p.active = i.state == "live"
 
 def _new(db: Session, u: M.User, s: S.ShopStore, b: ProductNew) -> tuple[S.ShopItem, M.Product]:
@@ -286,17 +288,18 @@ def put_variants(sid: str, pid: str, b: VarsIn, u: M.User = Depends(WRITE), db: 
     s = _may_sell(db, u, sid); i, p = _own(db, s, pid); have = {v.id: v for v in db.scalars(select(S.ShopVariant).where(S.ShopVariant.product_id == pid))}
     if len({x.name.strip().lower() for x in b.variants}) != len(b.variants): raise HTTPException(422, "Two sizes have the same name")
     if i.combo: raise HTTPException(409, "A combo has no sizes")
-    keep = set()
+    keep = set(); look = False
     for n, x in enumerate(b.variants):
         if x.id and x.id not in have: raise HTTPException(404, "That size is not in this product")
         if x.was is not None and x.price and x.was < x.price: raise HTTPException(422, "The price is above the printed price (MRP)")
         v = have.get(x.id) or next((v for v in have.values() if v.name.lower() == x.name.strip().lower() and v.id not in keep), None) or S.ShopVariant(id=M.nid("svr"), product_id=pid, name=""); old = v.price
-        if x.picture and x.picture != v.picture: B.files(db, u, [x.picture], 1)
+        if x.picture and x.picture != v.picture: B.files(db, u, [x.picture], 1); look = True
         v.name, v.options, v.price, v.was, v.sku, v.barcode, v.picture, v.pos, v.active = x.name.strip(), x.options, x.price, x.was, x.sku, x.barcode, x.picture, n, True; db.add(v); db.flush(); keep.add(v.id)
         if x.price and x.price != old: db.add(S.ShopPrice(product_id=pid, variant_id=v.id, price=x.price))
         if x.stock is not None: K.add(db, s, pid, v.id, x.stock, "fixed", f"v:{secrets.token_hex(8)}", u.id)
     for k, v in have.items():
         if k not in keep: v.active = False
+    if look: _state(db, i, p, None, True)      # a new picture is looked at, also on a size
     i.updated_at = M.now_ms(); db.flush(); out = _jsons(db, [(i, p)])[0]; db.commit(); return out
 
 

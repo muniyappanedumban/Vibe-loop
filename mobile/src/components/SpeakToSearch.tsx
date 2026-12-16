@@ -8,12 +8,13 @@ import { C } from '../theme/tokens';
 
 const can = () => { if (Platform.OS === 'web') return false; try { return require('expo-speech-recognition').ExpoSpeechRecognitionModule?.supportsOnDeviceRecognition?.() === true; } catch { return false; } };
 const ask = async () => { try { return (await require('expo-speech-recognition').ExpoSpeechRecognitionModule.requestPermissionsAsync())?.granted === true; } catch { return false; } };
-export function SpeakToSearch({ onWords }: { onWords: (t: string) => void }) {
-  const on = useSwitch('voiceSearch'); const able = useMemo(() => on && can(), [on]); const [hold, setHold] = useState(false); const lang = useShownLang();
+/** `say`: the same hold-and-speak for another place (RAJI's "empty my head"), which has its own switch and takes more words. */
+export function SpeakToSearch({ onWords, say }: { onWords: (t: string) => void; say?: { label: string; max: number } }) {
+  const sw = useSwitch('voiceSearch'), on = !!say || sw; const able = useMemo(() => on && can(), [on]); const [hold, setHold] = useState(false); const lang = useShownLang();
   const down = React.useRef(false);
-  useHearMe(hold && able, `${lang}-IN`, t => onWords(t.replace(/[.?!\u0964]+$/, '').slice(0, 80)));
+  useHearMe(hold && able, `${lang}-IN`, t => onWords(t.replace(/[.?!\u0964]+$/, '').slice(0, say?.max ?? 80)));
   if (!able) return null;
-  return <Pressable accessibilityRole="button" accessibilityLabel={$t('app.components.SpeakToSearch.hold', 'Hold and say what you look for')} accessibilityState={{ busy: hold }} hitSlop={12}
+  return <Pressable accessibilityRole="button" accessibilityLabel={say?.label ?? $t('app.components.SpeakToSearch.hold', 'Hold and say what you look for')} accessibilityState={{ busy: hold }} hitSlop={12}
     onPressIn={() => { down.current = true; ask().then(ok => { if (ok && down.current) setHold(true); }); }} onPressOut={() => { down.current = false; setTimeout(() => { if (!down.current) setHold(false); }, 700); }}
-    style={{ padding: 4, borderRadius: 14, backgroundColor: hold ? C.violetSoft : 'transparent' }}><Icon name="mic" size={18} color={hold ? C.violet : C.inkSoft} /></Pressable>;
+    style={{ padding: 4, borderRadius: 14, backgroundColor: hold ? C.violetSoft : 'transparent' }}><Icon name="mic" size={say ? 24 : 18} color={hold ? C.violet : C.inkSoft} /></Pressable>;
 }

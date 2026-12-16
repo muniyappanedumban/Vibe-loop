@@ -15,6 +15,8 @@ def _store(db: Session, k: BA.BizApiKey, right: str, sid: str) -> tuple[S.ShopSt
     s = db.get(S.ShopStore, sid)
     if not s or s.advertiser_id != k.org_id or s.state in ("blocked", "closed"): raise HTTPException(404, "Store not found")
     if k.test and right.endswith(".write"): raise HTTPException(403, "A test key can't change a real store")
+    from .leaving import no_sale
+    if no_sale(db, s.owner_id): raise HTTPException(404, "Store not found")
     BA._count(db, k); return s, db.get(M.User, s.owner_id)
 
 @router.get("/stores")

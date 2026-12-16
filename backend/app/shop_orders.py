@@ -53,7 +53,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     if not no_return_ok and any(p["noReturn"] for p in js["parts"]): raise _reply("no_return", "Confirm that you know which products have no return", js)
     stores = [p["store"] for p in parts.values()]; deliver = [p for p in parts.values() if p["way"] != "collect"]
     if deliver and not addr: raise _reply("no_address", "Add your address first", js)
-    if any(l["item"].age18 for p in parts.values() for l in p["lines"]):
+    if any(C.adults_only(db, l["item"]) for p in parts.values() for l in p["lines"]):
         from .adult import is_known_adult
         if not is_known_adult(u): raise HTTPException(403, "Only for people aged 18 or over")
     if later_at is not None:
@@ -108,7 +108,9 @@ def paid(db: Session, order_id: str, pay_order_id: str) -> bool:
         with db.begin_nested(): K.hold(db, u, h, ls, 1)      # the hold may have ended while the bank was thinking
     except HTTPException:
         o.pay_state = "back_all"
-        for p in ps: p.state, p.state_at, p.door_code, p.collect_code = "cancelled", M.now_ms(), None, None
+        for p in ps:
+            p.state, p.state_at, p.door_code, p.collect_code = "cancelled", M.now_ms(), None, None
+            if (f := (p.quote or {}).get("offer")): db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
         B.tell(db, o.buyer_id, "Sold out while you paid", "All of your money goes back.", "ShopOrder", o.id); db.flush(); return False
     o.pay_state = "paid"; _begin(db, o, h); return True
 
@@ -224,6 +226,8 @@ def run_repeat(db: Session, r: S.ShopRepeat) -> None:
     if q is None or dear:
         r.state = "paused"; B.tell(db, u.id, "Your repeat order waits for you", f"The price of {dear[0]} changed. Say yes to go on." if dear else "Something in it can't be bought today. Have a look.", "ShopRepeats", r.id); return
     try:
+        from .routes_trust import assert_not_restricted
+        assert_not_restricted(u)
         with db.begin_nested(): make(db, u, key=f"rep-{r.id}-{due}", lines=lines, ways=ways, addr=a, offer=None, pay_way="cash", mark=None, no_return_ok=True, repeat_id=r.id, when=when)
     except HTTPException: r.state = "paused"; B.tell(db, u.id, "Your repeat order waits for you", "It couldn't be placed today. Have a look.", "ShopRepeats", r.id)
 
@@ -274,4 +278,6 @@ def loop(stop) -> None:
             with SessionLocal() as db:
                 sweep(db); n += 1
                 if n % 30 == 1: papers(db)      # every 15 minutes
+            from .shop_book import sweep as book_sweep
+            with SessionLocal() as db: book_sweep(db)
         except Exception: log.exception("shop clock")

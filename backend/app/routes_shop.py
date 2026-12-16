@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_orders as OR, shop_view as V
+from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_links as L, shop_orders as OR, shop_view as V
 from .db import get_db
 from .ratelimit import write_limit
 from .security import current_user
@@ -111,13 +111,17 @@ def product(pid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     if not r: raise HTTPException(404, "This isn't sold any more")
     return _look(db, u)[0].load([r]).full(*r)
 
+def _page(db: Session, i: S.ShopItem, s: S.ShopStore) -> dict:
+    """{"url", "host", "name"}: the product's page, else the store's own. 404 when staff took that store off the list."""
+    from types import SimpleNamespace
+    return L.opens(db, i if i.url else SimpleNamespace(url=s.site_url or s.app_url))
+
 @router.post("/shop/products/{pid}/open")
 def open_outside(pid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """The other store's own page or app. We only open it; who bought there is not known to us."""
     B.need(db, u); r = V.one(db, u, pid)
     if not r or "outside" not in V.Look(db, u).order_ways(r[0], r[2]): raise HTTPException(404, "Not found")
-    url = r[0].url or r[2].site_url or r[2].app_url; from urllib.parse import urlsplit
-    return {"url": url, "host": urlsplit(url).hostname or ""}
+    return _page(db, r[0], r[2])
 
 
 # ---------------------------------------------------------------- cart
@@ -242,7 +246,7 @@ def outside(b: OutsideIn, u: M.User = Depends(WRITE), db: Session = Depends(get_
     i, p, s = r; key = f"out-{p.id}-{M.now_ms() // B.DAY}"
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return OR.order_json(db, o, u)
     if "outside" not in V.Look(db, u).order_ways(i, s): raise HTTPException(404, "Not found")
-    o = O(number=OR._number(), buyer_id=u.id, key=key, way="outside", url=i.url or s.site_url or s.app_url, costs=[], place={}); db.add(o); db.flush(); x = P(order_id=o.id, store_id=s.id, seller_id=s.owner_id, service="standard", quote={}, steps=[{"to": "placed", "at": M.now_ms(), "who": "B", "by": u.id}]); db.add(x); db.flush()
+    o = O(number=OR._number(), buyer_id=u.id, key=key, way="outside", url=_page(db, i, s)["url"], costs=[], place={}); db.add(o); db.flush(); x = P(order_id=o.id, store_id=s.id, seller_id=s.owner_id, service="standard", quote={}, steps=[{"to": "placed", "at": M.now_ms(), "who": "B", "by": u.id}]); db.add(x); db.flush()
     db.add(LN(part_id=x.id, product_id=p.id, name=p.title[:120], picture=(i.pictures or [None])[0], qty=1, price=p.price, combo=[])); db.flush(); out = OR.order_json(db, o, u); db.commit(); return out
 
 @router.get("/shop/orders/{oid}")

@@ -251,7 +251,7 @@ class ShopBooking(Base):
     product_id: Mapped[str | None] = mapped_column(String(40), nullable=True); staff_id: Mapped[str | None] = mapped_column(String(40), nullable=True); what: Mapped[str] = _words(120)
     from_at: Mapped[int] = mapped_column(BigInteger); until_at: Mapped[int | None] = _when(); people: Mapped[int] = mapped_column(Integer, default=1); code: Mapped[str | None] = mapped_column(Text, nullable=True)
     state: Mapped[str] = mapped_column(String(10), default="asked"); state_at: Mapped[int] = _at(); why: Mapped[str | None] = mapped_column(String(300), nullable=True); note: Mapped[str] = _words(300); data: Mapped[dict] = _dict(); key: Mapped[str] = mapped_column(String(80)); at: Mapped[int] = _at()
-    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_shop_booking_once"), Index("ix_shop_bookings_when", "store_id", "from_at"))
+    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_shop_booking_once"), Index("ix_shop_bookings_when", "store_id", "from_at"), Index("ix_shop_bookings_clock", "state", "from_at"))
 
 class ShopPrint(Base):
     """Something to print, copy or scan (vibeloop7). The files are deleted after collecting or a refusal; gone_at says when."""

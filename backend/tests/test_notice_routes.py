@@ -11,6 +11,7 @@ APP_ROUTES = {
     "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
+    "ShopPrints", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
     "CreatorTeam",      # L1557 creator_team.py invite notice; App.tsx needs('creatorTeams', CreatorTeam)
     "CompanyEnquiry", "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
@@ -60,6 +61,7 @@ APP_ROUTES = {
 KNOWN_MISSING = {
     "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock",      # the shop (features.shop OFF): pages of vibeloop8 and vibeloop10, on their way; remove each when the app registers it
     "Calls", "Town", "Internships",      # chat_notice: the app opens CallLog and Towns (pushOpen.ts ROUTE_ALIAS); internships have no screen, the notice says it all
+    "ShopBrands",       # shop_brands.py (shop OFF): the screen comes with vibeloop3's next part; the next test says when to take this line out
     "Notes", "Planner",                  # opened as MyPlans
     "RjiAds",      # vibeloop10 RAJI (features.rji OFF): the app screens are built in worktree vl-rji, not yet folded; remove when App.tsx registers them
     "AdminLawful",      # lawful_requests.py: a staff-only security notice (owner, security_admin); staff work in the web admin

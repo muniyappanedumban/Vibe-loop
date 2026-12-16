@@ -359,6 +359,7 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('user_id', 'key', name='uq_shop_booking_once')
     )
+    op.create_index('ix_shop_bookings_clock', 'shop_bookings', ['state', 'from_at'], unique=False)
     op.create_index('ix_shop_bookings_when', 'shop_bookings', ['store_id', 'from_at'], unique=False)
     op.create_table('shop_cart_lines',
     sa.Column('id', sa.String(length=40), nullable=False),

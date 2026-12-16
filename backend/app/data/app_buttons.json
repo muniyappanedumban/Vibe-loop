@@ -1918,6 +1918,10 @@
   "Stay",
   "Stay in LoopVib"
  ],
+ "*:LightSliders": [
+  "Hold to see the photo before",
+  "Start again"
+ ],
  "*:LimitedBlink": [
   "No limit",
   "Once",
@@ -2427,6 +2431,7 @@
   "Done",
   "Edit",
   "Keep",
+  "Once a day",
   "Open settings",
   "Remove",
   "Save reminder"
@@ -2443,6 +2448,41 @@
   "Save",
   "Take one back",
   "Tap to plan"
+ ],
+ "*:MyDayMore": [
+  "Add",
+  "Add step",
+  "Cancel",
+  "Daily limit and breaks",
+  "Delete",
+  "Done",
+  "Easy",
+  "Edit",
+  "Finish now",
+  "Go on",
+  "Hard",
+  "I did",
+  "I put money aside",
+  "I took some out",
+  "Keep it on this phone",
+  "Move earlier",
+  "My own",
+  "New jar",
+  "No",
+  "Open my chats",
+  "Plant it",
+  "Read it to me",
+  "Remove",
+  "Save",
+  "Save these",
+  "Sort it",
+  "Start",
+  "Stop",
+  "Switch off",
+  "Take it back",
+  "Use this plan",
+  "Who still reaches me",
+  "Yes"
  ],
  "*:MyDayMove": [
   "Add",
@@ -2873,6 +2913,9 @@
   "Use email, @ID or a passkey instead"
  ],
  "*:PhotoEdit": [
+  "Cancel",
+  "Done",
+  "Light and colour",
   "Magic"
  ],
  "*:PhotoMaker": [
@@ -2882,6 +2925,14 @@
   "Save picture",
   "Save short video",
   "Take a photo",
+  "Use in a post"
+ ],
+ "*:PhotoWork": [
+  "Change photo",
+  "Choose a photo",
+  "Choose a wide photo",
+  "Save all slides",
+  "Save picture",
   "Use in a post"
  ],
  "*:PlaceFind": [
@@ -3118,6 +3169,7 @@
   "Hold to talk",
   "Open Find people",
   "Open Help",
+  "Open it",
   "Open my travel list",
   "Open on the map",
   "Open Pet Corner",
@@ -3156,6 +3208,11 @@
   "Use it",
   "Use these words",
   "Write three lines"
+ ],
+ "*:RajiOwnWords": [
+  "Change the words",
+  "Check it",
+  "Start"
  ],
  "*:RajiTalk": [
   "End",
@@ -3335,6 +3392,60 @@
   "Copy link",
   "Forward in Hush",
   "Share"
+ ],
+ "*:ShopBook": [
+  "Add one",
+  "Add this day",
+  "Back",
+  "Call it off",
+  "Can’t do it",
+  "Change the time",
+  "Check the code",
+  "Choose",
+  "Choose a time",
+  "Chosen",
+  "Didn’t come",
+  "Find a store",
+  "More",
+  "My bookings",
+  "One less",
+  "One more",
+  "Remove",
+  "Save",
+  "Say yes",
+  "Send",
+  "Today",
+  "What people can book"
+ ],
+ "*:ShopCode": [
+  "Close the camera",
+  "Scan the customer’s code"
+ ],
+ "*:ShopPrint": [
+  "Accept",
+  "Add a file",
+  "Back",
+  "Black",
+  "Both",
+  "Call it off",
+  "Can’t do it",
+  "Change",
+  "Colour",
+  "Find a store",
+  "My price list",
+  "My print jobs",
+  "None",
+  "Older",
+  "One",
+  "One less",
+  "One more",
+  "Order",
+  "Ready to collect",
+  "Save",
+  "Send",
+  "Someone who left",
+  "Spiral",
+  "Stapled"
  ],
  "*:ShopVehicles": [
   "Add a picture",
@@ -3582,6 +3693,18 @@
   "Render",
   "Side by side",
   "Start over"
+ ],
+ "*:StudioMore": [
+  "Add a look file (.cube)",
+  "Add more photos",
+  "Choose photos",
+  "Delete this look",
+  "Everyone",
+  "Move up",
+  "My circle",
+  "None",
+  "Not now",
+  "Post as Moods"
  ],
  "*:StudioProjects": [
   "Cancel",
