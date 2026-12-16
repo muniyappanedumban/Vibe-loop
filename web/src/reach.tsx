@@ -1,7 +1,7 @@
 // Vibe Reach owner spec (28 Nov) §05/§12 screens that reuse existing APIs — no new backend:
 //   Create hub (ad campaign / promote a post / app-install / lead form), Audiences (#313 saved audiences),
 //   OneForm lead forms + inbox (#269 /lead-forms: builder, web link placement, responses triage, CSV export).
-import { FormCounts, LeadMore, LeadStep, LeadTools, type LeadExtras } from './leadTools';
+import { FormCounts, LeadMore, LeadStep, LeadTools, OpenTasks, type LeadExtras } from './leadTools';
 import { formName } from './optional';
 import { useState } from 'react';
 import { api, ApiError, download, fromIstInput, rupees, toIstInput, when, type Advertiser } from './api';
@@ -61,6 +61,7 @@ export function LeadForms({ ideas = false }: { ideas?: boolean }) {
       <div className="page__head"><h1>Lead forms</h1><button className="btn btn--primary" onClick={() => setCreating(!creating)}>{creating ? 'Close' : 'New form'}</button></div>
       <p className="muted">One form, placed anywhere — each person answers once, sees who gets their details and why, and gets a receipt. You only receive what they chose to share. No data is ever sold.</p>
       {creating && <FormBuilder canIdeas={ideas} done={() => { setCreating(false); q.reload(); }} />}
+      <OpenTasks show={setOpen} />
       <Gate q={q}>{forms => forms.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Form</th><th scope="col">Status</th><th scope="col">Responses</th><th scope="col" /></tr></thead>
           <tbody>{forms.map(f => <tr key={f.id}><td><b>{f.name}</b><div className="muted small">{f.purpose} · v{f.version}</div></td><td>{(() => { const st = formState(f, Date.now()); return <><span className={`pill pill--${st.tone}`}>{st.label}</span>{st.why ? <div className="muted small">{st.why}</div> : null}</>; })()}</td><td>{f.responses ?? 0}</td>
             <td><button className="btn btn--link" onClick={() => setOpen(open === f.id ? null : f.id)}>{open === f.id ? 'Hide' : 'Open'}</button></td></tr>)}</tbody></table></div>

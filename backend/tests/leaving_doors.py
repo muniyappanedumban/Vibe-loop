@@ -471,4 +471,8 @@ KEPT = {
         "POST /lift/raji/ask", "POST /lift/raji/voice", "GET /lift/raji/sorted", "GET /me/rings/{rid}/words"],
     "Event plans and many pictures at once, read by vibeloop7 (16 Dec). Only members of the plan's chat; own_plans._name asks gone_for before anybody is named. Many pictures (shop_base.store_of, the store's own people) answers with its own products and no person": [
         "GET /own-plans/{pid}", "PUT /own-plans/{pid}", "PUT /own-plans/{pid}/me", "POST /own-plans/{pid}/food", "DELETE /own-plans/{pid}/food/{fid}", "POST /shop/stores/{sid}/many-pictures"],
+    "The list of businesses, read by vibeloop4: names of shops and places, not people; a store (_stores) and the checked business behind a place (claimed) are left out when the owner is leaving, stopped or blocked either way; the others are one's own questions and lists": [
+        "GET /business-list", "POST /business-list/{pid}/mine", "POST /business-list/{pid}/remove", "PUT /business-lists/{lid}"],
+    "More on an answer to one's own lead form, read by vibeloop4: form names, tags, tasks and steps, only for the form's owner (_own, _resp); who answered is not in it": [
+        "GET /lead-forms/{fid}/more", "POST /lead-forms/{fid}/responses/{rid}/undo"],
 }

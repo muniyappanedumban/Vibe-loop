@@ -8,6 +8,7 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "AllBusiness",      # Growth 05 (businessList OFF)
     "ShopCase", "ShopCases",
     "LunchWeek", "RjiAds", "ShopHome",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
