@@ -77,6 +77,13 @@
   "Settled",
   "Try again"
  ],
+ "*:AdsPlan": [
+  "Ads Manager plan",
+  "Go on with the payment",
+  "Look again",
+  "Make a campaign",
+  "Your campaigns, results and bills"
+ ],
  "*:AffiliateLinks": [
   "Affiliate links",
   "Make my link",
@@ -716,6 +723,7 @@
   "Back to the call",
   "Clean the board",
   "Close the board",
+  "Confirm this phone",
   "Draw together",
   "Open a board",
   "Save as a picture",
@@ -875,6 +883,7 @@
   "Cancel",
   "Change",
   "Choose how it comes",
+  "Choose how to pay",
   "Continue",
   "Keep shopping",
   "Look around",
@@ -945,6 +954,26 @@
   "Find people",
   "Plan a call",
   "Try again"
+ ],
+ "*:CampaignParts": [
+  "Agree",
+  "Apply",
+  "Back",
+  "Details",
+  "Give stars",
+  "I want to do this",
+  "Invite a creator",
+  "Less",
+  "Make an offer",
+  "Make another offer",
+  "No, thank you",
+  "Send",
+  "Send the invitation",
+  "Send the offer",
+  "Show more",
+  "Try again",
+  "We do not agree",
+  "Yes, tell me more"
  ],
  "*:CampusBuzz": [
   "Find",
@@ -1337,6 +1366,12 @@
   "Tick the people to find",
   "Try again"
  ],
+ "*:ContinueRow": [
+  "Clear this list",
+  "Switch off for me",
+  "Take away from this list",
+  "Try again"
+ ],
  "*:CreatorBooks": [
   "Add cost",
   "Earlier",
@@ -1716,6 +1751,7 @@
   "My wishes",
   "Parcels",
   "Print and Xerox",
+  "See all products",
   "Shops near me",
   "Show products",
   "Use where I am",
@@ -2122,6 +2158,25 @@
  "*:Insights": [
   "Close",
   "Next Blink"
+ ],
+ "*:Institutions": [
+  "A parent or guardian says yes first",
+  "All my places",
+  "Ask them",
+  "End",
+  "Join",
+  "Leave",
+  "Manage",
+  "No",
+  "Save",
+  "Search",
+  "Send",
+  "Show more",
+  "Take back",
+  "Yes",
+  "Yes, they belong here",
+  "Your parent or guardian said yes",
+  "Your place isn’t here? Ask for an account"
  ],
  "*:Jobs": [
   "✓ I agree to share my professional profile with this employer",
@@ -3025,6 +3080,22 @@
   "Tap to agree",
   "Withdraw"
  ],
+ "*:MyWork": [
+  "Add a photo of the bill",
+  "Ask for leave",
+  "Done",
+  "I am here",
+  "I leave now",
+  "I spent money",
+  "No, thank you",
+  "Save",
+  "Send",
+  "Take back",
+  "Take back my yes",
+  "The bill is added",
+  "Today",
+  "Yes, I join"
+ ],
  "*:NammaVoice": [
   "More",
   "Stop and post"
@@ -3480,6 +3551,9 @@
   "Clear this list",
   "Sound and picture",
   "Videos and songs on this phone"
+ ],
+ "*:PlaylistPart": [
+  "Play all"
  ],
  "*:PostArchive": [
   "Show on profile again"
@@ -4223,6 +4297,7 @@
  "*:ShopVehicles": [
   "Add a picture",
   "Add a vehicle",
+  "Ask for this vehicle",
   "Cancel",
   "Change",
   "Change picture",
@@ -4426,6 +4501,19 @@
  ],
  "*:StateDropdown": [
   "Close"
+ ],
+ "*:Stays": [
+  "All",
+  "Another place",
+  "Find",
+  "Less",
+  "More",
+  "My travel requests",
+  "Near me",
+  "Open the business",
+  "Send the request",
+  "Today",
+  "With an offer"
  ],
  "*:StepUpHost": [
   "Cancel",
@@ -4884,6 +4972,40 @@
   "Close",
   "Find"
  ],
+ "*:TravelListings": [
+  "Add a picture",
+  "Cancel",
+  "Change",
+  "Hide for now",
+  "Place is set. Set again",
+  "Remove",
+  "Remove the last picture",
+  "Requests of customers",
+  "Save",
+  "Show again",
+  "Tap again to remove",
+  "Use this place"
+ ],
+ "*:TravelRequests": [
+  "Add damage",
+  "Back",
+  "Call it off",
+  "Change",
+  "Did not come",
+  "Finished",
+  "Open the business",
+  "Remove",
+  "Remove the last photo",
+  "Save",
+  "Say no",
+  "Say yes",
+  "Send",
+  "Show more",
+  "Take a photo",
+  "This is right",
+  "This isn't right",
+  "Write it down"
+ ],
  "*:TrayGrid": [
   "Done",
   "Edit my tray"
@@ -5294,6 +5416,7 @@
   "Get ideas from RAJI",
   "Get web link",
   "Give it back",
+  "Go on with the payment",
   "Go to my company’s sign-in",
   "Hide",
   "Hide the page",
@@ -5308,6 +5431,8 @@
   "Keep for later",
   "Keep the old key",
   "Load more",
+  "Look again",
+  "Make a campaign",
   "Make a Hush group for this form",
   "Make a key",
   "Make a new key",
@@ -5596,6 +5721,7 @@
   "Map data credit",
   "Open in Google Maps",
   "Open now",
+  "Parking you can ask for",
   "Remove from phone",
   "Rent given",
   "Save",
@@ -5866,7 +5992,8 @@
  "GuardianConsent": [
   "Approve",
   "Send a new code",
-  "Send code to them"
+  "Send code to them",
+  "Take it back"
  ],
  "Highlights": [
   "Delete",
@@ -5879,21 +6006,31 @@
   "Approve",
   "Ask",
   "Ask about your company",
+  "Check what RAJI will fill",
+  "Clear this list",
+  "Close",
   "Company",
   "Don't show this line",
+  "Fill a form",
   "Find people",
+  "Find the boxes",
   "Glowplus · time capsules, thanks →",
+  "Go on in my browser",
   "Load older posts",
   "Look further back",
   "Messages",
   "Open creator insights",
   "Open Daily Spark",
+  "Open the page",
+  "Read the page",
   "Refuse",
   "Send for review",
   "Show more",
   "Start paused parts",
   "Stop all parts",
+  "Stop now",
   "Take back",
+  "Yes, fill these boxes",
   "Your company",
   "Your profile"
  ],
@@ -6397,10 +6534,12 @@
   "Try again"
  ],
  "SaveStack": [
+  "Close the playlist",
   "Create",
   "Done",
   "Leave",
   "Open the board",
+  "Play its videos",
   "Share with friends"
  ],
  "Scheduled": [
