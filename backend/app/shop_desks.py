@@ -32,7 +32,7 @@ def seller(db: Session, a: M.User, rid: str) -> dict | None:
     """The papers are opened in the Trust desk, by the people who may look at papers. Here only how they stand."""
     s = db.get(ST, rid)
     if not s: return None
-    r = N.look(db, s); n = db.scalar(select(func.count()).select_from(I).where(I.store_id == rid, I.state == "live")); block = ("block", "Block the store")
+    r = N.look(db, s); n = db.scalar(select(func.count()).select_from(I).where(I.store_id == rid, I.state == "live")); block = ("block", "Close it for now")      # one person's quick stop; a stop for good is the Warnings desk: two warnings, proof, two people
     acts = {"waiting": [("yes", "Yes, open the store"), ("no", "No, send it back")], "open": [*([("seen", "Looked at it, all right")] if s.decided_at is None else []), block], "paused": [block], "blocked": [("free", "Open it again")], "refused": [("yes", "Yes, open the store")]}.get(s.state, [])
     return {"title": s.name, "tags": [s.state, *(["a paper has ended"] if (s.settings or {}).get("paperEnded") else [])], "place": {"state": s.state_code, "district": s.district}, "facts": [["Kind", "", s.kind or "not set"], ["Address", "", f"{s.address}, {s.town} {s.pin}"], ["Products in the shop", "", n], ["Own page", "", s.site_url or "none"], ["Own app", "", s.app_url or "none"], ["Who checks this kind", "", {"raji": "RAJI", "person": "a person", "both": "RAJI, then a person"}[r["by"]]], ["Reason last time", "", s.reason]],
             "table": {"head": ["Paper", "", "How it stands", "Until"], "rows": [[p["name"], p["how"], SAYS[p["state"]], {"at": p["until"]} if p["until"] else ""] for p in r["papers"]]}, "actions": [{"key": k, "name": x} for k, x in acts]}
@@ -42,13 +42,15 @@ def seller_do(db: Session, a: M.User, rid: str, action: str, reason: str, values
     if a.id in B.people_of(db, s): raise HTTPException(403, "Somebody else must decide about this store")
     if action == "seen": s.decided_at = now; return {"said": "Kept"}
     if action in ("yes", "free"):
+        from .shop_cases import stopped
+        if stopped(db, "store", rid): raise HTTPException(409, "Two people stopped this store. See Warnings and blocking")
         r = N.look(db, s, [s.kind])
         if not r["ok"]: raise HTTPException(409, "This kind isn't open yet" if r["closed"] else "Not yet: " + ", ".join(f"{p['name']} is {SAYS[p['state']]}" for p in r["papers"] if p["how"] == "needed" and p["state"] != "right"))
         from .routes_shop_store import BEFORE_OPEN
         if action == "yes" and (why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None)): raise HTTPException(409, why)
     s.state = {"yes": "open", "no": "refused", "block": "blocked", "free": "open"}[action]; s.reason = "" if action in ("yes", "free") else reason[:300]; s.decided_at = now
     for f in ON_STORE: f(db, s, action)
-    B.tell(db, s.owner_id, {"yes": "Your store is open", "no": "Your store was not accepted", "block": "Your store was blocked", "free": "Your store is open again"}[action], s.name + (f": {reason}" if s.reason else ""), "ShopStoreHome", s.id); return {"said": {"yes": "The store is open", "no": "Sent back", "block": "Blocked: no new orders, the open ones finish", "free": "Open again"}[action]}
+    B.tell(db, s.owner_id, {"yes": "Your store is open", "no": "Your store was not accepted", "block": "Your store is closed for now", "free": "Your store is open again"}[action], s.name + (f": {reason}" if s.reason else ""), "ShopStoreHome", s.id); return {"said": {"yes": "The store is open", "no": "Sent back", "block": "Closed for now: no new orders, the open ones finish", "free": "Open again"}[action]}
 ON_STORE: list = []      # f(db, store, action): yes, no, block, free (vibeloop5: money back after a no)
 
 @SA.tile

@@ -95,4 +95,5 @@ export const ESSENTIAL_SCREENS: string[] = [
   'DataUse', 'DeactivateAccount', 'DeviceApprovals', 'DeviceCode', 'Emergency', 'FamilyAlert', 'IdCheck', 'Main', 'MeSection',
   'Memberships', 'MyReceipt', 'PhoneAccounts', 'PrivacyCheckup', 'PrivateUnlock', 'Purchases', 'QrPairApprove', 'RefundRequests', 'RemovalRequests',
   'SafeCircle', 'SafetyCentre', 'SafetyNumber', 'ServiceStatus', 'Subscription', 'SupportTicket',
+  'ShopCase', 'ShopCases',   // warnings in the shop and "my side": always open
 ];

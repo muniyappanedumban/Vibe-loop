@@ -139,7 +139,8 @@ def book(sid: str, b: NewIn, u: M.User = Depends(write_limit("message")), db: Se
     from .routes_trust import assert_not_restricted
     kv_lock(db, "shopbook_once", u.id, {})
     if old := db.scalar(select(S.ShopBooking).where(S.ShopBooking.user_id == u.id, S.ShopBooking.key == b.key)): db.commit(); return view(db, old, u, False)
-    assert_not_restricted(u); s = store_for(db, u, sid, PART)
+    from .shop_cases import must_buy
+    assert_not_restricted(u); must_buy(db, u); s = store_for(db, u, sid, PART)
     if s.owner_id == u.id: raise HTTPException(400, "That's your own store")
     db.get(S.ShopStore, s.id, with_for_update=True, populate_existing=True); x = _service(s, b.service); _take(db, s, x["minutes"], b.at); note = b.note.strip()
     if note: check_words(loose=(note,))
