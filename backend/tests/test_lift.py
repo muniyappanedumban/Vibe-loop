@@ -187,7 +187,7 @@ def test_a_lift_for_now_is_unknown_until_the_driver_moves(lift, monkeypatch):
     monkeypatch.setattr(M, "now_ms", lambda: now + 40 * F.MIN); assert see(x, o)["times"]["here"]["late"] > 20
 
 def test_own_way_shows_only_their_part_and_the_switch(lift):
-    x = lift; t = trip(x); o = want(x, service="way", tripId=t["id"], **{"from": MID}); yes(x, o); pick(x, o); pay(o); m = see(x, o)["times"]; assert m["here"]["about"] > t["leaveAt"] and ok(x.c.get("/lift/trips", headers=x.d))["items"][0]["people"][0]["times"] == m
+    x = lift; t = trip(x); o = want(x, service="way", tripId=t["id"], **{"from": MID}); yes(x, o); pick(x, o); pay(o); m = see(x, o)["times"]; assert m["here"]["about"] > t["leaveAt"] and (w := ok(x.c.get("/lift/trips", headers=x.d))["items"][0]["people"][0])["times"] == m and w["name"] == see(x, o, x.d)["person"]["name"] != ""
     with SessionLocal() as db: kv_put(db, "lift", "area", {"TN": {p: p != "liftTimes" for p in F.PARTS}}); db.commit()
     assert see(x, o)["times"] == m      # a running order keeps what it was made with
     n = want(x, x.u2); yes(x, n, x.d2); pick(x, n, x.u2); pay(n); assert see(x, n, x.u2)["times"] is None

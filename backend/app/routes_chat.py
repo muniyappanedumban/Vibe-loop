@@ -196,6 +196,14 @@ def _wall_url(w: str | None) -> str | None:
     from .routes_media import signed_attachment
     return (signed_attachment({"url": w.split(":", 1)[1]}) or {}).get("url")
 
+def last_kind(m: M.ChatMsg) -> str:
+    """What a message without words is, for the chat list."""
+    if m.deleted: return "deleted"
+    if m.kind in ("viewonce", "snap"): return "once"
+    if m.enc: return "sealed"
+    if m.kind == "file": k = (m.attachment or {}).get("kind"); return k if k in ("image", "video", "audio") else "file"
+    return m.kind if m.kind in ("voice", "contact", "ping", "call") else "post" if m.ref else "other"
+
 def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> dict:
     """`pre` (from prefetch_convs) carries members, last messages, unread counts and key holders for a whole list,
     so the chat list costs a fixed number of queries instead of several per conversation (PERF-2)."""
@@ -210,6 +218,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
         from .chat_story_extras import since
         if last.at < since(db, c, me.id): last = None      # groupHistory: from before this member joined
     if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me), **({"kind": "system"} if last.kind == "system" else {})}   # "Priya joined" is not something she wrote
+    if last and not lt["text"]: lt["what"] = last_kind(last)      # no words to show: the list names what it is, never what is in it
     if lt and st.get("locked"):
         from .private_chats import shut
         if shut(db, me, c): lt["text"] = ""      # locked with the PIN: its words need the unlock here too
@@ -224,7 +233,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
             **({"self": True} if not c.group and c.pair_key == pair_key(me.id, me.id) else {}),      # "Message yourself": nobody to call or to encrypt to
             "unread": unread, **({"openedUnread": op["n"]} if c.group and isinstance(op := st.get("opened"), dict) and M.now_ms() - op["at"] < 60_000 else {}), "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), **__import__("app.more_chat", fromlist=["private_json"]).private_json(c, me.id), "parent": room_parent(db, c, me, pre),
             **({"memberCount": len(c.members or [])} if c.group and db.info.get("vl_member_cap") else {}),
-            **_group_limits(db, c, me), **(__import__("app.shop_chat", fromlist=["facts"]).facts(c, me.id) if c.group and str(c.id).startswith("cvs_") else {}),      # the chat of a shop order
+            **_group_limits(db, c, me), **({"kind": k} if c.group and (k := ((c.state or {}).get("_g") or {}).get("kind")) and __import__("app.group_kinds", fromlist=["on"]).on(db, me) else {}), **(__import__("app.shop_chat", fromlist=["facts"]).facts(c, me.id) if c.group and str(c.id).startswith("cvs_") else {}),      # the chat of a shop order
             **({"link": {"until": lk.get("until", 0), "files": bool(lk.get("files")), "mine": lk.get("by") == me.id}} if not c.group and isinstance(lk := (c.state or {}).get("_link"), dict) else {})}      # R167.13 VibeLink
 
 def _group_limits(db: Session, c: M.Conv, me: M.User) -> dict:
@@ -339,6 +348,7 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
     if any(x is None or x.suspended for x in users): raise HTTPException(404, "Unknown member")
     if len(users) == 1: c = open_dm(db, u, users[0], b.module)
     else:
+        from .group_kinds import may_make; may_make(db, u)      # the admin's rule; everyone is the start
         st = {u.id: {}}
         for t in users:
             can_message(db, u, t)

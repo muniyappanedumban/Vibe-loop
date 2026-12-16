@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "a quotation between a creator and a brand person (creator_deals.py, vibeloop3): every route first goes through _pair, which asks gone_for both ways and the blocks; only the two sides of that enquiry": [
+        "POST /me/enquiries/{eid}/quote", "POST /me/quotes/{eid}/answer", "POST /me/quotes/{eid}/send", "POST /me/quotes/{eid}/withdraw"],
     "creator campaigns (brand_campaigns.py, vibeloop9): _two asks marketplace._away before anything of the other side is shown; the rest names the caller's own brand": [
         "GET /applications/{aid}", "POST /applications/{aid}/agree", "POST /applications/{aid}/answer", "POST /applications/{aid}/dispute", "POST /applications/{aid}/offers", "POST /applications/{aid}/rate",
         "POST /briefs", "POST /briefs/{bid}/invite", "POST /briefs/{bid}/{action}"],
@@ -442,7 +444,7 @@ KEPT = {
     "Photos of a chat order, read by vibeloop3: only its buyer and its shop, and a write asks gone_for and blocks first (shop_proof._open)": [
         "POST /biz-orders/{oid}/proof", "POST /biz-orders/{oid}/proof/answer"],
     "Around our own apps (own_people.py, vibeloop8): _near asks gone_for and blocks before a family member is named, and a list in a chat names a person only after the same question, else it says Somebody": [
-        "GET /own-family", "PUT /own-family/asks", "GET /own-together/{cid}", "POST /own-together/{cid}", "PATCH /own-together/{cid}", "PUT /own-together/{cid}/mine", "DELETE /own-together/{cid}/mine"],
+        "GET /family", "PUT /family/asks", "POST /family/{uid}/answer", "PUT /family/share", "PUT /family/{uid}/rel", "GET /own-family", "PUT /own-family/asks", "GET /own-together/{cid}", "POST /own-together/{cid}", "PATCH /own-together/{cid}", "PUT /own-together/{cid}/mine", "DELETE /own-together/{cid}/mine"],
     "Banners, other brands and our own apps, read by vibeloop3 (16 Dec): the answers name stores, brands and apps, never a person; a store's banner is left out when its owner is leaving (shop_base.seller_gone), and a store's own list, places and report open only for its own people (shop_base.store_of)": [
         "GET /apps/family", "GET /inapp/messages", "GET /shop/brands", "GET /shop/brands/{bid}", "GET /shop/stores/{sid}/banners/report"],
     "Shop, read by vibeloop9 (16 Dec). A customer reaches a store only through store_for or near, which ask seller_gone and the owner's suspension first; what comes back is the store, its services and times, never a person": [

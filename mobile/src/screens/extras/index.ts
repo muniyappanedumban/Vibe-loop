@@ -451,6 +451,11 @@ Object.assign(ADDON_SCREENS, { MediaKit, LoopRules, ContactNote, SpokenSearch })
 ADDON_ENTRIES.push({ route: 'SpecialAccounts', title: 'Special accounts', sub: 'For brands, creators and ambassadors', icon: 'star', module: 'glow' });
 ADDON_ENTRIES.push({ route: 'MediaKit', title: 'Media kit', sub: 'Your own numbers to share with brands', icon: 'chart', module: 'glow' },
   { route: 'SpokenSearch', title: 'Search what was said', sub: 'Words spoken in videos', icon: 'mic', module: 'glow' });
+// RAJI platform rows M5, M10, M14 (creator_deals.py, creator_peers.py, creator_team.py), all OFF
+import { RateCard, BrandDeals, SimilarCreators, AgencyDesk } from '../BrandDeals';
+Object.assign(ADDON_SCREENS, { RateCard, BrandDeals, SimilarCreators, AgencyDesk });
+ADDON_ENTRIES.push({ route: 'RateCard', title: 'Rate card', sub: 'Your prices for brands', icon: 'wallet', module: 'glow' }, { route: 'BrandDeals', title: 'Quotations', sub: 'Offers to brands, in plain words', icon: 'send', module: 'glow' },
+  { route: 'SimilarCreators', title: 'Creators like you', sub: 'Your numbers next to a group', icon: 'chart', module: 'glow' }, { route: 'AgencyDesk', title: 'Creators I look after', sub: 'For agencies', icon: 'users', module: 'glow' });
 import { GlowBusiness } from '../GlowBusiness';
 Object.assign(ADDON_SCREENS, { GlowBusiness });
 import { BusinessTeam } from '../BusinessTeam';
@@ -547,6 +552,8 @@ import { HelpNow } from '../HelpNow';      // help in danger (help_now.py, OFF)
 import { DriverCard, DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
 Object.assign(ADDON_SCREENS, { LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { MyBills } from '../MyBills';      // features.ownBills, OFF
+import { FamilyPeople } from '../FamilyPeople';      // features.familyPeople, OFF
+Object.assign(ADDON_SCREENS, { FamilyPeople });
 Object.assign(ADDON_SCREENS, { OwnApp, MyBills, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { ShopDriverMoney } from '../../shop/DriverMoney';
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)

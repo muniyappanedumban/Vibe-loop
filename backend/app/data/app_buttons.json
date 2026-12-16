@@ -727,15 +727,37 @@
   "Open",
   "Save note"
  ],
+ "*:BrandDeals": [
+  "Add a line",
+  "Brand enquiries",
+  "Cancel",
+  "Change",
+  "Close",
+  "I agree",
+  "More (optional)",
+  "My rate card",
+  "No, thanks",
+  "Prepare a quotation",
+  "Profile",
+  "Read the agreement",
+  "Remove this line",
+  "Save",
+  "Save or share",
+  "Send quotation",
+  "Take it back"
+ ],
  "*:BrandDrops": [
   "Post alerts on",
   "Tell me about new drops"
  ],
  "*:BrandEnquiry": [
   "Decline",
+  "My rate card",
+  "Quotations",
   "Reply by email",
   "Send enquiry",
-  "Spam"
+  "Spam",
+  "Write a quotation"
  ],
  "*:Brands": [
   "All",
@@ -1636,6 +1658,15 @@
   "Wellbeing",
   "What uses your data"
  ],
+ "*:FamilyPeople": [
+  "Ask",
+  "Ask for help",
+  "Leave",
+  "No",
+  "Share places in my plan",
+  "Take off",
+  "Yes"
+ ],
  "*:FavMojis": [
   "Add to favourites",
   "All BubbleMojis",
@@ -2158,11 +2189,15 @@
   "Up"
  ],
  "*:LearnRoute": [
+  "Add a file",
   "Add to my route",
   "Open the route in Maps",
   "Remove from my route",
   "Remove from saved",
-  "Save"
+  "Save",
+  "Save the certificate",
+  "Send for a check",
+  "Take it back"
  ],
  "*:LeaveDialog": [
   "Leave",
@@ -3491,6 +3526,17 @@
  "*:PostSelfie": [
   "React with a selfie"
  ],
+ "*:PostTerms": [
+  "Ask to use it",
+  "I agree, ask the author",
+  "I have the money",
+  "Offer it",
+  "Save",
+  "Say no",
+  "Say yes",
+  "Stop offering",
+  "Take it back"
+ ],
  "*:PosterMaker": [
   "Change photo",
   "Post poster"
@@ -3756,6 +3802,22 @@
   "Try again",
   "Type instead",
   "Yes, save it"
+ ],
+ "*:RajiTaskList": [
+  "Cancel",
+  "Change",
+  "Go on",
+  "Look",
+  "More (optional)",
+  "No deadline",
+  "Off",
+  "On",
+  "Pause",
+  "Remove",
+  "Save",
+  "Save the times",
+  "Start again",
+  "Try again"
  ],
  "*:RajiYes": [
   "Delete all receipts",
@@ -4630,6 +4692,9 @@
   "Not now",
   "Post as Moods"
  ],
+ "*:StudioPlayer": [
+  "Tap what the film should follow"
+ ],
  "*:StudioProjects": [
   "Cancel",
   "Delete",
@@ -5352,6 +5417,7 @@
   "Sign out all other devices",
   "Sign out everywhere",
   "Smaller circle",
+  "Speak",
   "Start again",
   "Start fresh",
   "Start over",
@@ -5361,6 +5427,7 @@
   "Start Trustcheck",
   "Stop",
   "Stop all parts",
+  "Stop and ask",
   "Stop the test",
   "Submit for review",
   "Switch business",
@@ -5600,6 +5667,7 @@
   "Switch"
  ],
  "CreatorTeam": [
+  "Creators I look after",
   "Invite",
   "Leave",
   "No thanks",
@@ -5936,6 +6004,7 @@
   "Done",
   "Find the action",
   "Find the answer",
+  "Folders",
   "Invite",
   "Learn RAJI",
   "Leave this team",

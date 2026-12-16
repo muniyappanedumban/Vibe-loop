@@ -73,7 +73,7 @@ def test_only_pages_on_the_list(client, riya, admin, on, monkeypatch):
             if robots["text"] == "fail": raise HTTPException(422, "no")
             return {"body": robots["text"], "type": "text/plain", "url": url, "full": True}
         return {"body": page, "type": "text/html; charset=utf-8", "url": url, "full": True}
-    monkeypatch.setattr(LP, "fetch", fetch); monkeypatch.setattr(LP, "checked", lambda db, url: url if url.startswith("https://kite.example") else (_ for _ in ()).throw(HTTPException(400, "That link can't be previewed")))
+    monkeypatch.setattr(LP, "fetch", fetch); monkeypatch.setattr(LP, "checked", lambda db, url: url if url.startswith("https://kite.example/") else (_ for _ in ()).throw(HTTPException(400, "That link can't be previewed")))
     put = lambda *u, h=admin: client.put("/admin/raji/sources", headers=h, json={"pages": list(u)}); read = lambda u: client.post("/admin/raji/sources/read", headers=admin, json={"url": u}); ok, no = "https://kite.example/festival", "https://kite.example/private"
     assert put(ok, h=riya).status_code == 403 and put("http://10.0.0.1/").status_code == 400 and read(ok).status_code == 404; assert put(ok, ok, no).status_code == 200; d = read(no).json(); read(ok)
     with SessionLocal() as db: assert T.read_pages(db) == 0      # off: nothing is read by itself

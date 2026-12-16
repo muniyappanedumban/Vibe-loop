@@ -141,6 +141,7 @@ def get_group(cid: str, memberLimit: int | None = Query(None, ge=1, le=200), u: 
 
 
 class GroupPatch(BaseModel):
+    kind: Literal["", "family", "team", "brand", "support", "college"] | None = None      # what the group is (group_kinds.py, OFF); "" takes it off
     title: str | None = Field(default=None, min_length=1, max_length=80); photo: str | None = Field(default=None, max_length=300)
     purpose: str | None = Field(default=None, max_length=300); onlyAdminsPost: bool | None = None; approval: bool | None = None
     slowModeSec: int | None = None
@@ -156,6 +157,9 @@ def patch_group(cid: str, b: GroupPatch, u: M.User = Depends(current_user), db: 
     if {"onlyAdminsMedia", "allowDownload"} & set(d):
         from .realtime import feature
         if not feature(db, u, "teamSpaces"): raise HTTPException(403, "Team spaces are switched off")
+    if d.get("kind"):
+        from .group_kinds import on as kinds_on
+        if not kinds_on(db, u): raise HTTPException(403, "Not enabled")
     if d.get("posters") or d.get("adders") or d.get("viewOnce") is False:      # taking them back always works
         if not perms_on(db, u.id): raise HTTPException(403, "Not enabled")
     for k in ("posters", "adders"):

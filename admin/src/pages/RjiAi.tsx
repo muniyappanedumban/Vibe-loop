@@ -42,6 +42,8 @@ const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'RAJI c
 /** The ten new parts of the RAJI page (owner's yes, 16 Dec). Each session adds one line for its own part; the switch must be registered in the rji group on the server. */
 export const NEW_PARTS: [string, string][] = [
   ['rjiYes', 'A clear yes, with a receipt'],
+  ['rjiTaskList', 'One task list'],
+  ['rjiWhen', 'Tasks that wait for something'],
 ];
 const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business', 'Pets'] as const;
 /** The tabs in five groups, so a person sees at most five at a time (owner, 15 Dec). Every tab is in exactly one. */

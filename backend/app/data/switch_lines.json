@@ -263,6 +263,34 @@
     "name": "Payment e-mails",
     "line": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS."
   },
+  "rateCard": {
+    "name": "Rate card for creators",
+    "line": "An adult creator lists their own prices, and brands see them on the Work with me form."
+  },
+  "brandQuotes": {
+    "name": "Quotations and agreements",
+    "line": "A creator answers a brand enquiry with a quotation, and both agree to the same plain words. No money moves here."
+  },
+  "creatorPeers": {
+    "name": "Creators like you",
+    "line": "A creator sees their own numbers next to the middle of a group. Nobody is named and small groups are never shown."
+  },
+  "creatorAgency": {
+    "name": "Agency for creators",
+    "line": "A creator lets an agency do only what they tick, and can end it at any time. Money stays with the creator."
+  },
+  "brandCross": {
+    "name": "Our brands show each other",
+    "line": "One brand of ours may show another one only after that brand said yes, until a date. Taking the yes back stops it at once."
+  },
+  "rjiWhen": {
+    "name": "RAJI: tasks that wait for something",
+    "line": "RAJI tells the person when their own stock, post or followers reach a number they chose."
+  },
+  "rjiTaskList": {
+    "name": "RAJI: one task list",
+    "line": "A task can have a priority, a deadline and a last day, be paused and changed, and stay quiet at night."
+  },
   "rjiYes": {
     "name": "RAJI: a clear yes, with a receipt",
     "line": "RAJI shows the exact words, place, cost and end time before anything goes out, and keeps a receipt for the person."
@@ -907,6 +935,10 @@
   "contactNotes": {
     "name": "Private contact notes",
     "line": "People can keep a private nickname, note and colour for another person."
+  },
+  "contentLicencePaid": {
+    "name": "Price for using a post",
+    "line": "Authors set a price and words for using a post; both say yes and keep the record. LoopVib takes no money. Limits: Legal desk."
   },
   "contentLicensing": {
     "name": "Reuse terms on posts",
@@ -3766,6 +3798,18 @@
   "shopBrands": {
     "name": "Other brands",
     "line": "A page with links to partner brands. Marked Partner or Sponsored."
+  },
+  "familyPeople": {
+    "name": "My family",
+    "line": "People make a family: each says yes first and shares only what they choose. Staff can put it on hold; nobody sees chats."
+  },
+  "groupKinds": {
+    "name": "What a group is",
+    "line": "A group's admins say if it is a family, team, brand, customer help or college group. It gets a folder in the chat list."
+  },
+  "accountNotices": {
+    "name": "Account notices",
+    "line": "People are told when their account or a benefit is stopped, opened or ends soon. Words and ways: Notice wording. No SMS."
   },
   "ownBills": {
     "name": "My bills",

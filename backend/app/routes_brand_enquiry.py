@@ -74,7 +74,8 @@ def form(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     t = db.get(M.User, uid)
     if gone_for(u, t) or blocked_between(db, u.id, t.id): raise HTTPException(404, "Not found")
     o = _open(db, uid)
-    return {"open": bool(o.get("on")) and not _teen(t), "note": o.get("note") or "", "budgets": _words(db)[1], "budgetLabels": _words(db)[0], "name": t.name}
+    from .creator_deals import shown_card; is_open = bool(o.get("on")) and not _teen(t)
+    return {"open": is_open, "rates": shown_card(db, u, t) if is_open else None, "note": o.get("note") or "", "budgets": _words(db)[1], "budgetLabels": _words(db)[0], "name": t.name}
 
 
 class OpenIn(BaseModel):

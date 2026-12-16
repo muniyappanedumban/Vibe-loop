@@ -468,7 +468,7 @@ def trip_json(db: Session, t: T) -> dict:
     from .lift_times import of
     d = db.get(M.User, t.driver_id)
     return {"id": t.id, "state": t.state, "from": {"name": t.from_name, "lat": t.from_lat or None, "lng": t.from_lng or None}, "to": {"name": t.to_name, "lat": t.to_lat or None, "lng": t.to_lng or None}, "line": t.line, "km": t.km, "leaveAt": t.leave_at, "seats": t.seats, "free": t.free, "perKm": t.per_km, "parcels": t.parcels, "women": t.women, "vehicleId": t.vehicle_id,
-            "people": [{"id": o.id, "number": o.number, "state": o.state, "seats": o.seats, "service": o.service, "times": of(db, o, d) if d else None} for o in db.scalars(select(O).where(O.trip_id == t.id, O.state.in_((*L.HOLDS, "done"))).order_by(O.at))]}
+            "people": [{"id": o.id, "number": o.number, "name": _first(db.get(M.User, o.person_id) if d and o.person_id and not _left(db, d, o, o.person_id) else None), "state": o.state, "seats": o.seats, "service": o.service, "times": of(db, o, d) if d else None} for o in db.scalars(select(O).where(O.trip_id == t.id, O.state.in_((*L.HOLDS, "done"))).order_by(O.at))]}
 @router.post("/lift/trips")
 def new_trip(b: TripIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     need(db, u)
