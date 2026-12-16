@@ -124,11 +124,11 @@ def buyer(db: Session, u: M.User, t: str, part: str | None, product: str | None)
         for o, p in _orders(db, u, t, part):
             if o.way != "outside" and next(x for x in OR.order_json(db, o, u)["parts"] if x["id"] == p.id)["canCancel"]: return {"say": "It can still be cancelled. You do it in the order, and everything goes back.", "rows": [row("Open the order", o.number, "ShopOrder", id=o.id)]}
         return {"say": "None of your orders can be cancelled now. Cancelling is free until the store accepts. Damaged, wrong, missing or not fresh can always be reported.", "rows": [row("My orders", "", "ShopOrders")]}
+    if has(t, "bill", "invoice", "gst") and (rs := _orders(db, u, t, part)): o = rs[0][0]; return {"say": "The bill is in the order: price before GST, the GST and the total. Save it as PDF, Excel or a picture.", "rows": [row("The bill", o.number, "ShopBill", id=o.id)]} if o.way == "loopvib" else None
+    if has(t, "free delivery", "delivery charge", "delivery cost", "delivery fee", "extra charge", "डिलीवरी", "டெலிவரி"): return charges(db, u)
     if part or has(t, *LIST) or re.search(r"lv-?[2-9a-z]{4}", t):
         if not has(t, "find", "buy") and (rs := _orders(db, u, t, part)): x = [track(db, u, o, p) for o, p in rs[:3]]; return {"say": "\n".join(y["say"] for y in x), "rows": [r for y in x for r in y["rows"]][:4]}
         if has(t, *LIST): return {"say": "I see no order of yours in the shop.", "rows": []}
-    if has(t, "bill", "invoice", "gst") and (rs := _orders(db, u, t, part)): o = rs[0][0]; return {"say": "The bill is in the order: price before GST, the GST and the total. Save it as PDF, Excel or a picture.", "rows": [row("The bill", o.number, "ShopBill", id=o.id)]} if o.way == "loopvib" else None
-    if has(t, "free delivery", "delivery charge", "delivery cost", "delivery fee", "extra charge", "डिलीवरी", "டெலிவரி"): return charges(db, u)
     if product and has(t, "stock", "available", "back", "there", "milega", "irukk", "मिलेगा", "இருக்"): return out_of_stock(db, u, product)
     return None
 

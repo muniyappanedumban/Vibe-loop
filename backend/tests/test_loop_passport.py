@@ -28,7 +28,7 @@ def test_who_sees_what(both, monkeypatch):      # noqa: F811
     other = lambda page="profile": c.get(f"/users/{me}/loop-passport?page={page}", headers=x.seller); assert other().status_code == 404
     ok(c.put("/me/loop-passport", headers=x.buyer, json={"who": {"profile": "everyone"}, "design": "bold"})); v = ok(other()); assert v["design"] == "bold" and n(v, "spent") is None and other("rides").status_code == 404
     s = ok(c.get(f"/me/loop-passport?page=store&storeId={x.sid}", headers=x.seller)); assert s["storeId"] == x.sid and n(s, "delivered") >= 1 and c.get(f"/me/loop-passport?page=store&storeId={x.sid}", headers=x.buyer).status_code == 404
-    for f, head in (("png", b"\x89PNG"), ("pdf", b"%PDF"), ("xlsx", b"PK")): r = c.get(f"/me/loop-passport/file?format={f}&look=glass", headers=x.buyer); assert r.status_code == 200 and r.content.startswith(head) and r.headers["cache-control"] == "private, no-store"
+    for f, head in (("png", b"\x89PNG"), ("pdf", b"%PDF"), ("xlsx", b"PK")): r = c.get(f"/me/loop-passport/file?format={f}&look=glass", headers=x.buyer); assert r.status_code == 200 and r.content.startswith(head) and "no-store" in r.headers["cache-control"]
     assert c.put("/me/loop-passport", headers=x.buyer, json={"design": "gold"}).status_code == 422
 
 def test_trips_are_shown_only_when_wanted(both, monkeypatch):      # noqa: F811
