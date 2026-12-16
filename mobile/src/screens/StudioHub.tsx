@@ -43,7 +43,7 @@ export function StudioHub({ navigation }: any) {
       { title: 'Design maker', sub: 'Resume, invitation, visiting card or photo card from your words. Picture or PDF', icon: 'text', route: designOn ? 'DesignMaker' : undefined },
       { title: 'Photo Maker', sub: 'Your photo as a comic, sketch, film still, quote or card', icon: 'image', route: photoOn ? 'PhotoMaker' : undefined },
       { title: 'My Style', sub: "Colours that suit you, a week's dress plan and hair ideas from your own photo", icon: 'user', route: styleOn ? 'MyStyle' : undefined },
-      { title: $t('app.ads.AdPictures.title', 'Ad pictures'), sub: $t('app.ads.AdPictures.door', 'One sentence and a photo become ready ads, also moving ones'), icon: 'spark', route: adpicOn ? 'AdPictures' : undefined },
+      { title: $t('app.screens.AdPictures.title', 'Ad pictures'), sub: $t('app.screens.AdPictures.door', 'One sentence and a photo become ready ads, also moving ones'), icon: 'spark', route: adpicOn ? 'AdPictures' : undefined },
       { title: 'Story maker', sub: 'Your own words as slides, pictures or a video', icon: 'layers', route: storyOn ? 'StoryMaker' : undefined },
       { title: 'Poster Maker', sub: 'Diwali, Holi, Pongal, Onam, Ugadi, Eid, wedding and birthday — on your photo', icon: 'gift', route: 'PosterMaker' }]],
   ];

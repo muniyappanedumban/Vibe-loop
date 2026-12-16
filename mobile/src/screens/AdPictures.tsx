@@ -8,7 +8,9 @@ import { S, T, C } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
 import { DesignSheet, type SheetRef } from '../components/DesignSheet';
 import { call, online } from '../lib/api';
-import { t as $t } from '../lib/config';
+import { t as $t, useConfig } from '../lib/config';
+import { sectionOn } from '../lib/sectionSwitches';
+import { useAdOptions } from '../ads/shopAd';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { showUrl } from '../lib/showUrl';
@@ -19,7 +21,7 @@ import { useMakerSave } from '../lib/makerSave';
 import { useVoiceRecorder, VoicePlayer } from '../chat/VoiceNote';
 import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, PHOTOS_MOST, PHOTO_LOOKS, SECONDS, SIZES, adParts, allOps, asLine, asText, factsOf, marksOf, newDraftId, pixels, problem, type AdDesign, type AdRead, type AdSize, type AdWords, type Stroke } from '../lib/adPicture';
 
-const K = 'app.ads.AdPictures.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
+const K = 'app.screens.AdPictures.'; const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm } as const;
 /** One photo: the file that was added, and the picture made from it (cut out, or whole with a look). */
 type Pic = { url: string; uri: string; show?: string; look: string; whole: boolean; keep: Stroke[]; drop: Stroke[] };
 type Draft = AdWords & { id: string; text: string; design: string; colour: string; look: string; whole: boolean; sizes: AdSize[]; effect: string; sec: number; sound: string | null; photos: { url: string; show: string }[] };
@@ -28,6 +30,7 @@ const EMPTY = { title: '', facts: '', price: '', unit: '', shop: '' }; const cle
 
 export function AdPictures({ navigation, route }: any) {
   const [m, setM] = useState<MakerState | null>(null), [err, setErr] = useState<string | null>(null); const { toast, show } = useToast(); const { width } = useWindowDimensions();
+  const easy = useAdOptions()?.on.easy === true, adOpen = useConfig(c => sectionOn('BusinessCampaignNew', c.cfg.features as any)) && easy;      // only the easy ad takes a ready picture
   const [text, setText] = useState(String(route?.params?.text ?? '').slice(0, 300)), [f, setF] = useState(EMPTY), [read, setRead] = useState(false), [busy, setBusy] = useState('');
   const [pics, setPics] = useState<Pic[]>([]), [at, setAt] = useState(0), [touch, setTouch] = useState(false); const [design, setDesign] = useState<AdDesign>('shelf'), [colour, setColour] = useState('sky'), [size, setSize] = useState<AdSize>('post'), [all, setAll] = useState(false);
   const [effect, setEffect] = useState('drop'), [sec, setSec] = useState(6), [sounds, setSounds] = useState<{ id: string; title: string; source: string }[]>([]), [sound, setSound] = useState<string | null>(null), [voice, setVoice] = useState<{ uri: string; url: string; sec: number } | null>(null);
@@ -106,7 +109,7 @@ export function AdPictures({ navigation, route }: any) {
       <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'picture', 'Picture')}</Text><ToggleRow label={$t(K + 'all_sizes', 'Save all four sizes together')} value={all} onChange={setAll} />
         {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{no}</Text> : null}
         <View style={wrap}><Btn icon="download" title={still.busy === 'png' ? '…' : $t(K + 'save', 'Save picture')} disabled={!may} onPress={() => still.save('png')} /><Btn kind="ink" icon="plus" title={still.busy === 'post' ? '…' : $t(K + 'post', 'Use in a post')} disabled={!may} onPress={() => still.save('post')} /><Btn kind="ghost" title={still.busy === 'pdf' ? '…' : $t(K + 'poster', 'Poster to print')} disabled={!may || !online()} onPress={() => still.save('pdf')} />
-          {still.counted ? <Btn kind="ghost" icon="chart" title={busy === 'ad' ? '…' : $t(K + 'as_ad', 'Use in a paid ad')} disabled={working || !!no || !online()} onPress={asAd} /> : null}<Btn kind="ghost" title={$t(K + 'copy', 'Copy the words')} disabled={!!no} onPress={async () => { await Clipboard.setStringAsync(asText(words)); show($t(K + 'copied', 'Copied')); }} /></View>
+          {still.counted && adOpen ? <Btn kind="ghost" icon="chart" title={busy === 'ad' ? '…' : $t(K + 'as_ad', 'Use in a paid ad')} disabled={working || !!no || !online()} onPress={asAd} /> : null}<Btn kind="ghost" title={$t(K + 'copy', 'Copy the words')} disabled={!!no} onPress={async () => { await Clipboard.setStringAsync(asText(words)); show($t(K + 'copied', 'Copied')); }} /></View>
         <Text style={[T.small, { marginTop: S.sm }]}>{still.counted ? $t(K + 'counted', 'This ad is counted. Change it and save again as often as you like.') : leftLine(m.adpic)}</Text>{still.price}</Card>
 
       {vid ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'moving', 'Moving ad')}</Text>

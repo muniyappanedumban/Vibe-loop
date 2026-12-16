@@ -26,7 +26,7 @@ const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><L
 export function BizToolsCard({ navigation }: { navigation: any }) {
   const on = useAdOptions()?.on, pics = useFeature('adPictures'); if (!on?.festival && !on?.offer && !pics) return null;
   return <Card style={{ marginBottom: S.md }}>
-    {pics ? <Row icon="spark" title={$t('app.ads.AdPictures.title', 'Ad pictures')} sub={$t('app.ads.AdPictures.door', 'One sentence and a photo become ready ads, also moving ones')} onPress={() => navigation.navigate('AdPictures')} /> : null}
+    {pics ? <Row icon="spark" title={$t('app.screens.AdPictures.title', 'Ad pictures')} sub={$t('app.screens.AdPictures.door', 'One sentence and a photo become ready ads, also moving ones')} onPress={() => navigation.navigate('AdPictures')} /> : null}
     {on?.offer ? <Row icon="image" title={$t(K + 'offer', 'Make an offer')} sub={$t(K + 'offer_sub', 'A photo and a price become a poster, a post and an ad')} onPress={() => navigation.navigate('OfferMaker')} /> : null}
     {on?.festival ? <Row icon="gift" title={$t(K + 'fest', 'Festival planner')} sub={$t(K + 'fest_sub', 'Ready plans for Indian festivals, by state')} onPress={() => navigation.navigate('FestivalPlanner')} /> : null}
   </Card>;
