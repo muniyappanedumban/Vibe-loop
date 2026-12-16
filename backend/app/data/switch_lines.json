@@ -3831,5 +3831,10 @@
   "quickHide": {"name": "Hide at once", "line": "Two fingers, three quick taps: the app closes its page and locks. Each person turns it on for themselves."},
   "liftTimes": {"name": "Times of a lift", "line": "Both sides see when the driver comes, the start and the arrival, always as \"about\"."},
   "studioProjects": {"name": "Make a video", "line": "One editor for a film of many clips. It is saved as you work and opens on another phone too."},
-  "studioSmart": {"name": "Make a video: edit for me", "line": "People say what they want and see a plan made from their own files. Nothing changes before they agree."}
+  "studioSmart": {"name": "Make a video: edit for me", "line": "People say what they want and see a plan made from their own files. Nothing changes before they agree."},
+  "viewIncome": {"name": "Income by views", "line": "Creators earn for views that count. Nothing is earned until you type an amount, limits and a budget."},
+  "adShare": {"name": "Share of ads for creators", "line": "A creator gets a part of an ad shown right after their video. You type the percent."},
+  "memberTerms": {"name": "Memberships for longer", "line": "A creator can also offer 3 months and a year, at a price they type."},
+  "memberGifts": {"name": "Give a membership", "line": "People can give a creator's membership to somebody who follows them and takes presents."},
+  "incomePage": {"name": "One income page", "line": "Creators see every way they earn on one page: estimated, waiting, approved, available and paid."}
 }

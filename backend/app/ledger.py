@@ -18,7 +18,7 @@ from sqlalchemy.exc import IntegrityError
 from .db import Base
 from . import models as M
 
-PRODUCTS = ("tip", "membership", "gift", "digital", "subscription", "campaign", "any")
+PRODUCTS = ("tip", "membership", "gift", "digital", "subscription", "campaign", "views", "ads", "level", "milestone", "referral", "any")
 SCOPES = ("global", "product", "creator", "campaign")
 ORDER_PRODUCT = {"tip": "tip", "product": "digital", "coaching": "digital", "booking": "digital", "subscription": "subscription", "membership": "membership", "gift": "gift", "brief": "partnership", "shop": "digital", "ticket": "digital"}      # shop: a business's chat order paid through the gateway (R163)
 BRIEF_DEFAULTS = {"tip": 9000, "membership": 8500, "gift": 8000, "digital": 9000}  # creator share in basis points

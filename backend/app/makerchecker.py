@@ -232,6 +232,8 @@ def approver_perm(r: "ApprovalRequest") -> str:
     if r.target == "kill.switch" and (r.payload or {}).get("key") in ("publishing", "ai_generation"): return "ops.write"
     if r.target == "feature.hold_release": return "ops.write"
     if r.action == "publish": return "marketing.write" if r.target in ("house.ads", "promos.add", "promos.edit", "drops.add", "drops.edit") else "content.write"
+    if r.target.startswith("income."):      # creators' income: the second person needs the same right
+        from .routes_income import RIGHT; return RIGHT[r.target]
     if r.target == "config.layer" and not (r.payload or {}).get("money"): return "config.write"
     return "finance.write"
 
@@ -241,7 +243,7 @@ def _may_decide(db: Session, rid: str, a: M.User, request: Request):
     if not r: raise HTTPException(404, "Request not found")
     need = approver_perm(r)
     if a.role != "owner" and need not in user_perms(db, a): raise HTTPException(403, f"Requires permission: {need}")
-    if need.startswith("finance."): money_step_up(db, a, request)   # as FIN did: every staff money decision re-confirms identity
+    if need.startswith(("finance.", "income_")): money_step_up(db, a, request)   # as FIN did: every staff money decision re-confirms identity
 
 @router.post("/admin/approvals/requests/{rid}/approve")
 def approve(rid: str, request: Request, b: DecideIn | None = None, a: M.User = Depends(STAFF_ANY), db: Session = Depends(get_db)):

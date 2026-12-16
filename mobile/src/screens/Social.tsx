@@ -110,7 +110,7 @@ import { isVideoUrl } from '../lib/uploads';
 import { oneCount, reactionsShown, reactionText } from '../lib/reactionCount';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { adPages } from '../lib/adPages';
-import { adStay, SponsoredCard, SponsoredPage, useAd } from '../components/Sponsored';
+import { adStay, cameAfter, SponsoredCard, SponsoredPage, useAd } from '../components/Sponsored';
 import { PromoSlot } from '../components/PromoSlot';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
 import { shareOutside } from '../lib/shareOutside';
@@ -688,6 +688,7 @@ export function Motion({ navigation }: any) {
   useEffect(() => () => { if (current.current) viewEnd(current.current); flushViews(); }, []);
   // #74: one sponsored page after the 3rd Flick (Glow only — useAd returns nothing in Hush or when ads are off)
   const flickAd = useAd('flicks'); const [adGone, setAdGone] = useState(false);
+  if (flickAd && reels.length >= 3) cameAfter(flickAd, reels[2].id);
   const withAd: any[] = flickAd && !adGone && reels.length >= 3 ? [...reels.slice(0, 3), { id: `ad-${flickAd.campaignId ?? flickAd.id}`, __ad: flickAd }, ...reels.slice(3)] : reels;
   // The list tells what is in view after a swipe only. Another Flick can take the same place without one: the server's Flicks arriving, another tab, a pull, an ad.
   const tabWas = useRef(fmode); if (tabWas.current !== fmode) { tabWas.current = fmode; at.current = 0; }   // another tab starts at its first Flick

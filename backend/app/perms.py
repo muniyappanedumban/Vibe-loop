@@ -31,6 +31,9 @@ AREAS = {
     "refunds": "Refund requests (process needs refunds.approve)", "payouts": "Creator payouts (release needs payouts.approve)", "adreview": "Review ad campaigns and creatives (approve / reject / remove)",
     "shop_stores": "Shop: stores, products, links, orders and offers", "shop_drivers": "Shop: delivery people and their papers",
     "shop_money": "Shop: fees, plans, wallets and money to stores", "shop_help": "Shop: tickets, warnings and help",
+    "income_rules": "Creators' income: limits, budgets and what counts", "income_rates": "Creators' income: amounts for views, ads and people",
+    "income_review": "Creators' income: look at one person's earnings", "income_adjust": "Creators' income: a change by hand, with a reason", "income_approve": "Creators' income: close and approve a month",
+    "income_fraud": "Creators' income: views that need a look, hold and free", "income_reports": "Creators' income: reports and what we owe",
     "trust_docs": "Trust & Seals: open ID documents (with a reason) and decide checks. In no default role: the owner grants it per named person (R123)",
 }
 READ_ONLY = {"audit", "analytics", "roles"}
@@ -54,13 +57,14 @@ def expand_actions(grants: set[str]) -> set[str]:
     return {g for g in out if not g.endswith(".limited")}
 OWNER_ONLY = "roles.manage"
 
+INCOME = tuple(a for a in AREAS if a.startswith("income_"))
 def _rw(*areas): return [f"{a}.{x}" for a in areas for x in (("read",) if a in READ_ONLY else ("read", "write"))]
 DEFAULT_MATRIX: dict[str, list[str]] = {
     "super_admin": [p for p in PERMISSIONS if not p.startswith("trust_docs.")],   # R123: ID documents only for people the owner names
     "ops_admin": _rw("config", "ops", "content", "languages") + ["users.read", "moderation.read", "support.read", "analytics.read", "audit.read"],
     "moderator": _rw("moderation", "adreview") + ["users.read", "content.read", "support.read"],
     "security_admin": _rw("security", "privacy", "users") + ["moderation.read", "ops.read", "audit.read"],
-    "finance_admin": _rw("finance", "pricing", "refunds", "payouts") + ["users.read", "analytics.read", "audit.read", "marketing.read"],
+    "finance_admin": _rw("finance", "pricing", "refunds", "payouts", *INCOME) + ["users.read", "analytics.read", "audit.read", "marketing.read"],
     "marketing_admin": _rw("marketing", "content") + ["analytics.read", "users.read"],
     "analyst": ["analytics.read", "users.read", "finance.read", "moderation.read", "ops.read"],
     "support": _rw("support") + ["users.read", "moderation.read", "privacy.read", "content.read"],
@@ -86,11 +90,11 @@ DEFAULT_MATRIX: dict[str, list[str]] = {
     # "X.limited" withholds delete/approve/export so editors and operators can prepare but never sign off.
     "finance_viewer": ["finance.read", "pricing.read", "refunds.read", "payouts.read", "analytics.read"],
     "pricing_editor": _rw("pricing") + ["pricing.limited", "finance.read"],
-    "finance_approver": _rw("pricing", "refunds", "payouts") + ["pricing.approve", "refunds.approve", "payouts.approve", "finance.read", "analytics.read", "audit.read"],
+    "finance_approver": _rw("pricing", "refunds", "payouts", "income_approve") + ["pricing.approve", "refunds.approve", "payouts.approve", "finance.read", "analytics.read", "audit.read"],
     "refund_operator": _rw("refunds") + ["refunds.limited", "finance.read", "support.read", "users.read"],
     "payout_approver": _rw("payouts") + ["payouts.approve", "payouts.delete", "payouts.limited", "finance.read", "users.read"],
     "ads_operator": _rw("marketing") + ["marketing.limited", "adreview.read", "analytics.read"],   # runs campaigns; can't approve its own or touch money
-    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance", "payouts", "refunds", "trust_docs", "shop_money", "shop_drivers")],
+    "read_only": [p for p in PERMISSIONS if p.endswith(".read") and p.split(".")[0] not in ("audit", "security", "finance", "payouts", "refunds", "trust_docs", "shop_money", "shop_drivers", *INCOME)],
 }
 
 def granular_on(db: Session, u) -> bool:

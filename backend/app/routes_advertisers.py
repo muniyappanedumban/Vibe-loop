@@ -801,6 +801,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
 class EventIn(BaseModel):
     type: Literal["impression", "click", "view", "complete", "skip", "close"]  # complete = video watched to the end (#179); skip = the viewer skipped it (EM-16-014); neither is charged
     session: str = Field(default="", max_length=40)
+    after: str = Field(default="", max_length=40)      # the video right before a full-screen ad: income.count_ad checks it
     token: str = Field(default="", max_length=400)  # sealed delivery token from /ads/slot (carries the cleared auction price)
 
 @router.post("/ads/campaigns/{cid}/event")
@@ -866,6 +867,11 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         book_revenue(db, c, cost, f"ev:{ev.id}")
         BILL.after_spend(db, c.advertiser_id)
         if spent_out(db, c, now): c.status = "completed"
+        if tok.get("pl") == "flicks" and b.after:
+            from .income import count_ad
+            try:
+                with db.begin_nested(): count_ad(db, u, b.after, cost, ev.id)      # last: the rows of the engine are locked for the shortest time
+            except HTTPException: pass      # the same event at the same moment: it was counted there
     db.commit()
     return {"counted": True, "cost": cost, "billing": billing}
 

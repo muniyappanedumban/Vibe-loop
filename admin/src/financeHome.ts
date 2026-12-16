@@ -4,7 +4,7 @@ export const MONEY_PAGES: [string, string, string][] = [
   ['txmon', 'Payment monitor', 'Payments'], ['paymethods', 'Payment methods', 'Payments'], ['money', 'Money switches', 'Payments'], ['recon', 'Match payments', 'Payments'], ['cashflow', 'Cashflow', 'Payments'],
   ['refunds', 'Refunds', 'Refunds and disputes'], ['disputes', 'Disputes', 'Refunds and disputes'],
   ['taxdesk', 'GST & invoices', 'Tax and books'], ['earn', 'Earn & Books', 'Tax and books'], ['costs', 'What LoopVib costs', 'Tax and books'],
-  ['payouts', 'Payouts', 'Creators'], ['kyc', 'Payout identity checks (KYC)', 'Creators'], ['monetization', 'Earning eligibility', 'Creators'],
+  ['payouts', 'Payouts', 'Creators'], ['kyc', 'Payout identity checks (KYC)', 'Creators'], ['monetization', 'Earning eligibility', 'Creators'], ['creatorincome', 'Creators’ income', 'Creators'],
   ['subsdesk', 'Subscriptions', 'Plans and prices'], ['workpricing', 'All prices (price book)', 'Plans and prices'], ['coupons', 'Coupon codes', 'Plans and prices'], ['compare', 'Price Comparison', 'Plans and prices'], ['accessdesk', 'Access & Credits', 'Plans and prices'],
   ['adsdesk', 'Ads Desk', 'Ads'], ['adspricing', 'Ad prices and rates', 'Ads'], ['promocentre', 'Promotion Centre', 'Ads'],
   ['approvals', 'Approvals', 'Approvals'], ['settingsapprovals', 'Settings Approvals', 'Approvals'],

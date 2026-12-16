@@ -1394,6 +1394,8 @@ from . import routes_advertisers; app.include_router(routes_advertisers.router) 
 from . import business_brands; app.include_router(business_brands.router)  # A01 several brands under one advertiser
 from . import routes_subs; app.include_router(routes_subs.router)  # subscription lifecycle: cancel/resume/renew/grace/expiry/plan change
 from . import creator_fees; app.include_router(creator_fees.router)  # R137 creator fees (OFF)
+from . import creator_income; app.include_router(creator_income.router)  # longer and given memberships (memberTerms, memberGifts, OFF)
+from . import routes_income; app.include_router(routes_income.router)  # creators' income: one engine (income.py), the page and the desk (incomePage, viewIncome, adShare, OFF)
 from . import routes_books; app.include_router(routes_books.router)  # payout settlement, liability, statements, settlement reports
 from . import routes_recon; app.include_router(routes_recon.router)  # payments reconciliation + refunds
 from . import reach_stop; app.include_router(reach_stop.router)  # Vibe Reach one-press emergency stop (ads + promotions + campaign sends)
