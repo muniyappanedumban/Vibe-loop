@@ -541,6 +541,7 @@ def loop(stop: threading.Event, every_sec: int = 15):
                     from .rji_leads import run_leads; run_leads(db)      # each minute: drafts only, for people who switched lead replies on
                 from .rji_studio import run_studio; run_studio(db)
                 if n % 240 == 0:
+                    from .raji_trust import read_pages; read_pages(db)      # hourly: the admin's pages of other websites, each once a day
                     from .rji_chat import forget_old; forget_old(db)      # hourly: memories past the person's own limit are deleted
                     from .rji_outreach import run_auto; run_auto(db)      # hourly: drafts only, for people who asked
         except Exception: log.exception("rji loop")

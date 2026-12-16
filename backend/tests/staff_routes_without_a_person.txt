@@ -324,3 +324,5 @@
 /admin/keys/{kid}/care
 /admin/story3d/reports/{h}
 /admin/studio/work/{jid}/{do}
+/admin/raji/pictures/{pid}
+/admin/raji/pictures/{pid}/image

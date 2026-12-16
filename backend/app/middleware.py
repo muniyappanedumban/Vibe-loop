@@ -116,9 +116,9 @@ def _gates(headers: dict, path: str, raw_path: str, method: str = "GET"):
     area, more = config_area(raw_path), module_more(raw_path, method)
     if area or more:
         from .routes_config import optional_user
-        from .config_resolver import resolve
+        from .config_resolver import _resolve      # read only here: no copy
         db = SessionLocal()
-        try: cfg = resolve(db, optional_user(db, headers.get(b"authorization", b"").decode("latin-1")))
+        try: cfg = _resolve(db, optional_user(db, headers.get(b"authorization", b"").decode("latin-1")))
         finally: db.close()
         if more and cfg["modules"].get(more) is not True: return 503, f"{more.capitalize()} is turned off in your region", []
         kind, key = area or (None, None)
@@ -244,7 +244,7 @@ class JsonGZipMiddleware:
     """GZip API responses (≥1 KB); media files stream untouched (already-compressed formats, range/file responses)."""
     def __init__(self, app):
         from starlette.middleware.gzip import GZipMiddleware
-        self.app, self.gz = app, GZipMiddleware(app, minimum_size=1024)
+        self.app, self.gz = app, GZipMiddleware(app, minimum_size=1024, compresslevel=5)      # 9 took three times as long for 3% less
     async def __call__(self, scope, receive, send):
         if scope["type"] == "http" and not route_path(scope).startswith(("/media/", "/uploads/")): return await self.gz(scope, receive, send)
         return await self.app(scope, receive, send)

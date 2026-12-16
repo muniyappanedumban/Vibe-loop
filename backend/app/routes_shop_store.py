@@ -346,7 +346,7 @@ def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = 
     b = db.get(M.User, o.buyer_id); ls = list(db.scalars(select(LN).where(LN.part_id == p.id).order_by(LN.id))); off = p.state in S.OVER; a = B.unseal(o.address) if not off and full else {}
     who = None if gone_for(me, b) else {"id": b.id, "name": b.name} if not off else {"id": b.id, "name": b.name.split(" ")[0]}; calls = s.self_delivery or o.call_on_arrival or p.service == "courier"; pl = o.place or {}
     out = {"id": p.id, "orderId": o.id, "number": o.number, "at": p.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "state": p.state, "stateAt": p.state_at, "service": p.service, "answerBy": p.answer_by, "laterAt": o.later_at, "total": p.total or 0, "buyer": who, "town": pl.get("town") or None if p.service != "collect" else None,
-           "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None}
+           "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None, "cashBy": "store" if p.service in ("collect", "courier") or s.self_delivery or o.way == "store" else "driver"}      # who brings it takes the cash
     if full:
         from .shop_order_times import for_store
         out |= for_store(db, me, o, p, s)
@@ -364,6 +364,7 @@ def orders(sid: str, state: str = Query("", max_length=12), q: str = Query("", m
     if cursor.isdigit(): w.append(P.at < int(cursor))
     for x in q.split()[:5]: w.append(or_(O.number.icontains(x, autoescape=True), select(LN.id).where(LN.part_id == P.id, LN.name.icontains(x, autoescape=True)).exists()))
     rows = db.execute(select(P, O).join(O, O.id == P.order_id).where(*w).order_by(P.at.desc(), P.id).limit(limit + 1)).all(); counts = dict(db.execute(select(P.state, func.count()).join(O, O.id == P.order_id).where(P.store_id == s.id, *SEEN).group_by(P.state)).all())
+    counts["problem"] = db.scalar(select(func.count(func.distinct(S.ShopProblem.part_id))).join(P, P.id == S.ShopProblem.part_id).join(O, O.id == P.order_id).where(P.store_id == s.id, *SEEN, S.ShopProblem.state.in_(("open", "staff"))))
     return {"items": [part_json(db, o, p, s, u) for p, o in rows[:limit]], "counts": counts, "next": str(rows[limit - 1][0].at) if len(rows) > limit else None}
 
 def _part(db: Session, s: S.ShopStore, pid: str, lock: bool = False) -> tuple[P, O]:
