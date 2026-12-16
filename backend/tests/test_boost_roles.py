@@ -165,6 +165,36 @@ def _doors(root):
     return sorted(seen)
 
 
+# The shop and our own apps (16 Dec), read by vibeloop9: a store isn't a business account. Every route with a store asks shop_base.store_of (its owner or the role the owner gave, the same 404
+# for everybody else), or shop_print.store_for / shop_base.store_open for a customer; a buyer's or a driver's own order, booking, parcel or job is found by their own id. Media files are opened by media_scope's rules.
+SHOP_DOORS = [
+    "own_apps.py:jobs /own-jobs", "own_apps.py:join /own-apps/{aid}/join", "own_apps.py:step /own-jobs/{jid}/{step}", "photo_paper_extras.py:film /media/moving/{name}", "routes_media.py:serve /media/{name}",
+    "routes_shop.py:add_repeat /shop/repeats", "routes_shop.py:patch_repeat /shop/repeats/{rid}", "routes_shop_store.py:add_many /shop/stores/{sid}/products/many", "routes_shop_store.py:add_product /shop/stores/{sid}/products",
+    "routes_shop_store.py:answer /shop/stores/{sid}/orders/{pid}/problem/{rid}/answer", "routes_shop_store.py:close_store /shop/stores/{sid}/close", "routes_shop_store.py:drop_staff /shop/stores/{sid}/staff/{uid}",
+    "routes_shop_store.py:one_order /shop/stores/{sid}/orders/{pid}", "routes_shop_store.py:open_store /shop/stores/{sid}/open", "routes_shop_store.py:orders /shop/stores/{sid}/orders",
+    "routes_shop_store.py:papers /shop/stores/{sid}/papers", "routes_shop_store.py:patch_product /shop/stores/{sid}/products/{pid}", "routes_shop_store.py:patch_store /shop/stores/{sid}",
+    "routes_shop_store.py:pause_store /shop/stores/{sid}/pause", "routes_shop_store.py:post_stock /shop/stores/{sid}/stock", "routes_shop_store.py:products /shop/stores/{sid}/products",
+    "routes_shop_store.py:put_staff /shop/stores/{sid}/staff/{uid}", "routes_shop_store.py:put_variants /shop/stores/{sid}/products/{pid}/variants", "routes_shop_store.py:read_paper /shop/stores/{sid}/papers/{paper}/read",
+    "routes_shop_store.py:send_store /shop/stores/{sid}/send", "routes_shop_store.py:staff /shop/stores/{sid}/staff", "routes_shop_store.py:step /shop/stores/{sid}/orders/{pid}/{step}",
+    "routes_shop_store.py:stock /shop/stores/{sid}/stock", "routes_shop_store.py:stock_lines /shop/stores/{sid}/stock/{pid}", "shop_alerts.py:alerts /shop/stores/{sid}/alerts",
+    "shop_alerts.py:set_alerts /shop/stores/{sid}/alerts", "shop_banner_money.py:level /shop/stores/{sid}/level", "shop_banners.py:book /shop/stores/{sid}/banners", "shop_banners.py:cancel /shop/stores/{sid}/banners/{bid}/cancel",
+    "shop_banners.py:change /shop/stores/{sid}/banners/{bid}/creative", "shop_banners.py:mine /shop/stores/{sid}/banners", "shop_banners.py:places /shop/stores/{sid}/banners/places",
+    "shop_banners.py:stop /shop/stores/{sid}/banners/{bid}/stop", "shop_book.py:bookings /shop/bookings", "shop_book.py:move /shop/bookings/{bid}/{step}", "shop_book.py:offered /shop/stores/{sid}/booking",
+    "shop_book.py:one /shop/bookings/{bid}", "shop_book.py:put_offer /shop/stores/{sid}/booking", "shop_brands.py:mine /shop/stores/{sid}/brands", "shop_brands.py:send /shop/stores/{sid}/brands",
+    "shop_guides.py:my_guides /shop/guides", "shop_help.py:ask /shop/help/ask", "shop_help.py:voice /shop/help/voice", "shop_keys.py:add_products /stores/{sid}/products", "shop_links.py:ask /shop/stores/{sid}/links/ask",
+    "shop_links.py:check_now /shop/stores/{sid}/links/{pid}/check", "shop_links.py:look /shop/stores/{sid}/links/look", "shop_links.py:mine /shop/stores/{sid}/links", "shop_links.py:pictures /shop/stores/{sid}/links/pictures",
+    "shop_live.py:interest /shop/live/interest", "shop_pay.py:add_cash /shop/stores/{sid}/cash", "shop_pay.py:add_offer /shop/stores/{sid}/offers", "shop_pay.py:cash /shop/stores/{sid}/cash",
+    "shop_pay.py:offers /shop/stores/{sid}/offers", "shop_pay.py:plans /shop/plans", "shop_pay.py:stop_offer /shop/stores/{sid}/offers/{oid}/stop", "shop_pay.py:store_bill /shop/stores/{sid}/orders/{pid}/bill",
+    "shop_pay.py:store_money /shop/stores/{sid}/money", "shop_pay.py:store_report /shop/stores/{sid}/reports/{name}", "shop_pay.py:take_plan /shop/plans/{pid}/take", "shop_reading.py:read_paper /shop/stores/{sid}/papers/read",
+    "shop_reading.py:read_slip /shop/stores/{sid}/slip/read", "shop_reviews.py:answer /shop/stores/{sid}/reviews/{rid}/answer", "shop_reviews.py:of_store /shop/stores/{sid}/reviews",
+    "shop_reviews.py:reviews /shop/products/{pid}/reviews", "shop_reviews.py:write /shop/products/{pid}/reviews", "shop_send.py:choice /shop/sends/{pid}/choice", "shop_send.py:counters /shop/stores/{sid}/counters",
+    "shop_send.py:get_days /shop/stores/{sid}/send-days", "shop_send.py:get_send /shop/sends/{pid}", "shop_send.py:got /shop/sends/{pid}/got", "shop_send.py:put_days /shop/stores/{sid}/send-days",
+    "shop_send.py:sent /shop/sends/{pid}/sent", "shop_store_tools.py:busy /shop/stores/{sid}/kitchen/busy", "shop_store_tools.py:cook /shop/stores/{sid}/kitchen", "shop_store_tools.py:finished /shop/stores/{sid}/kitchen/finished",
+    "shop_store_tools.py:kitchen /shop/stores/{sid}/kitchen", "shop_store_tools.py:look /shop/stores/{sid}/photos/look", "shop_store_tools.py:names /shop/stores/{sid}/names",
+    "shop_store_tools.py:read_it /shop/stores/{sid}/products/read", "shop_store_tools.py:read_list /shop/stores/{sid}/list/read", "shop_store_tools.py:sort_photos /shop/stores/{sid}/photos/sort",
+    "shop_store_tools.py:today /shop/stores/{sid}/today",
+]
+
 def test_every_other_door_to_a_business_is_under_business():
     """The middleware asks the role only under /business/. Whoever reaches a business elsewhere is listed here with who asks.
     Keyed by module, function and route, so two handlers with one name can't swap places.
@@ -174,7 +204,7 @@ def test_every_other_door_to_a_business_is_under_business():
     ACCEPTED GAP: unresolved attribute calls on unknown objects aren't followed. The real guard for business data is the runtime role
     check (biz_access); this static test is a second net."""
     seen = _doors(pathlib.Path(B.__file__).parent)
-    assert seen == sorted([
+    assert seen == sorted([*SHOP_DOORS,
         "marketplace.py:create /briefs",
         "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
         "routes_leadforms.py:export_file /lead-forms/{fid}/export.{fmt}",

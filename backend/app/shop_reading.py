@@ -83,7 +83,7 @@ def _locked(db: Session, u: M.User, name: str) -> str:
     if not r or r.value.get("uid") != u.id: raise HTTPException(404, "File not found")
     if not str(r.value.get("mime", "")).startswith("image/"): raise HTTPException(503, "I can only read photos. Please type it yourself")
     try:
-        with open(TR._blob_path(name), "rb") as f: data = TR.C.fernet().decrypt(f.read())
+        with open(TR._blob_path(r.key), "rb") as f: data = TR.C.fernet().decrypt(f.read())
     except FileNotFoundError: raise HTTPException(404, "File not found") from None
     t = read_text.words(data)
     if t is None: raise HTTPException(503, "I can't read photos just now. Please type it yourself")

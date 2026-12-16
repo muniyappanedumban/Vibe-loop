@@ -7,7 +7,7 @@ from sqlalchemy import select, func
 from tests.conftest import login
 from tests.test_ad_creatives import setup, go_live, upload, fake_provider  # noqa: F401
 pytestmark = pytest.mark.usefixtures("dated")
-NEW = ["discovery", "enquiries", "creator_promo", "subscriptions", "sales", "conversions", "products", "app_engagement", "store_visits", "local"]      # R191 added six
+NEW = ["discovery", "enquiries", "creator_promo", "subscriptions", "sales", "conversions", "products", "app_engagement", "store_visits", "local", "word_link"]      # R191 added six; word_link has its own switch, commentLinkAds
 
 
 def test_new_goals_off_until_offered(client, admin, riya):
