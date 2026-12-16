@@ -1,4 +1,4 @@
-"""Around our own apps (owner 16 Dec, OWN_APPS_PLAN.md): what people do with each other before they order there. Nothing here calls Dendo or Nxa Ride, orders or pays.
+"""Around our own apps (owner 16 Dec, OWN_APPS_PLAN.md): what people do with each other before they order there. Nothing here calls those apps, orders or pays.
 
   GET/PUT /own-people/me                    which of these parts the person wants to see; their own notes: food choices, what a ride must be like, the way to the door
   GET     /own-family                       people who said yes, whom I asked, who asked me. The notes of somebody who said yes
