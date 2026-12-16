@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, mediaSrc, uploadMedia } from './api';
 import { FormError, useLoad } from './ui';
-import { askRajiMay, askRajiVoice, clipName, fromLine, problem, recorderType, STARTERS, type Answer } from './askRajiModel';
+import { askRajiMay, askRajiVoice, clipName, fromLine, problem, recorderType, starters, type Answer } from './askRajiModel';
+import { learnOn, type Home } from './learnModel';
 
 /** May this person ask here? The two switches, then the server (the person's own RAJI switch, plan and pause count too). */
 export function useAskRaji(f: Record<string, unknown> | null | undefined): boolean {
@@ -11,6 +12,7 @@ export function useAskRaji(f: Record<string, unknown> | null | undefined): boole
 export function AskRajiPage({ f }: { f: Record<string, unknown> | null | undefined }) {
   const [q, setQ] = useState(''), [log, setLog] = useState<{ q: string; a: Answer }[]>([]), [busy, setBusy] = useState(false), [rec, setRec] = useState(false), [err, setErr] = useState<string | null>(null);
   const voice = useLoad(() => (askRajiVoice(f) ? api<{ listen: boolean; maxClipSec: number }>('/rji/voice/capabilities').catch(() => null) : Promise.resolve(null)), [askRajiVoice(f)]).data;
+  const ideas = starters(useLoad(() => (learnOn(f) ? api<Home>('/support/help/home?module=glow&platform=web').catch(() => null) : Promise.resolve(null)), [learnOn(f)]).data);
   const R = (globalThis as { MediaRecorder?: typeof MediaRecorder }).MediaRecorder, type = recorderType(R), canSpeak = voice?.listen === true && type !== null && !!navigator.mediaDevices;
   const on = useRef<MediaRecorder | null>(null), gone = useRef(false), sound = useRef<HTMLAudioElement | null>(null);
   const quiet = () => { sound.current?.pause(); sound.current = null; globalThis.speechSynthesis?.cancel(); };
@@ -33,12 +35,12 @@ export function AskRajiPage({ f }: { f: Record<string, unknown> | null | undefin
     <h1 id="askraji-h">Ask RAJI</h1>
     <p className="muted">Help with the Ads Manager, in your language. RAJI answers from the help pages; it changes nothing and spends nothing.</p>
     <form className="card" onSubmit={e => { e.preventDefault(); send(q); }}>
-      <label htmlFor="askraji-q">Your question</label><input id="askraji-q" value={q} maxLength={500} onChange={e => setQ(e.target.value)} />
+      <div className="field"><label className="field__label" htmlFor="askraji-q">Your question</label><input id="askraji-q" value={q} maxLength={500} onChange={e => setQ(e.target.value)} /></div>
       <FormError err={err} />
       <div className="row"><button className="btn btn--primary" disabled={busy || rec}>{busy ? 'Asking…' : 'Ask'}</button>
         {canSpeak ? <button type="button" className="btn" aria-pressed={rec} disabled={busy} onClick={() => void listen()}>{rec ? 'Stop and ask' : 'Speak'}</button> : null}</div>
       {rec ? <p className="muted small" role="status">Listening. The recording is deleted once it is read.</p> : null}
-      {!log.length ? <p className="row">{STARTERS.map(s => <button key={s} type="button" className="btn btn--link" disabled={busy || rec} onClick={() => send(s)}>{s}</button>)}</p> : null}
+      {!log.length && ideas.length ? <p className="row">{ideas.map(s => <button key={s} type="button" className="btn btn--link" disabled={busy || rec} onClick={() => send(s)}>{s}</button>)}</p> : null}
     </form>
     <div aria-live="polite">{log.map((x, i) => <article className="card" key={log.length - i}><b>{x.q}</b><p>{x.a.say ?? x.a.answer}</p>
       <p className="muted small">Automated answer{fromLine(x.a) ? `. ${fromLine(x.a)}` : ''}</p>
