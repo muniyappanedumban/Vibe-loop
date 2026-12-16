@@ -101,10 +101,11 @@ def month_of(db: Session, uid: str, v: dict, month: str | None = None) -> dict:
 
 
 def _json(db: Session, r: M.KV, u: M.User, staff: bool = False) -> dict:
+    from .leaving import gone_for
     v = r.value; l = levels(db).get(v["level"]) or {}; s = state(v, u); c = db.get(M.User, v["contact"]) if v.get("contact") else None
     d = {"id": r.key.split(":", 1)[1], "number": v["no"], "level": v["level"], "levelName": v["levelName"], "kind": v["kind"], "state": s, "start": v["start"], "end": v["end"], "brands": v["brands"], "products": v["products"],
          "missing": missing(v, u) if v["state"] == "yes" else [k for k in ("phone", "email", "papers") if v["needs"].get(k)], "papersSent": len(v.get("evidence") or []), "terms": v["terms"], "yesAt": v.get("yesAt"), "note": v.get("note") or "",
-         "pausedUntil": v.get("pausedUntil") if s == "paused" else None, "tools": l.get("tools") or [], "badge": bool(l.get("badge")), "contact": c.name if c and l.get("contact") else None, "goal": v.get("goal"), "words": v.get("words") or ""}
+         "pausedUntil": v.get("pausedUntil") if s == "paused" else None, "tools": l.get("tools") or [], "badge": bool(l.get("badge")), "contact": c.name if c and l.get("contact") and c.role in STAFF_ROLES and not gone_for(u, c) else None, "goal": v.get("goal"), "words": v.get("words") or ""}
     if staff: d |= {"userId": u.id, "handle": u.handle, "name": u.name, "evidence": v.get("evidence") or [], "papersOk": bool(v.get("papersOk")), "history": (v.get("history") or [])[-30:], "contactId": v.get("contact"), "phone": bool(u.phone_verified), "email": bool(u.email_verified)}
     return d
 

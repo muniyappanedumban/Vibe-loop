@@ -323,3 +323,5 @@
 /admin/keys/{kid}/care
 /admin/story3d/reports/{h}
 /admin/studio/work/{jid}/{do}
+/admin/auto-jobs/{name}
+/admin/auto-jobs/{name}/run

@@ -43,4 +43,5 @@ def test_the_proof_stays_private_and_nobody_decides_about_themselves(client, adm
     assert client.post(f"/learn-route/listings/{lid}/certificate", headers={**staff, **APP}, json={"evidence": [f]}).status_code == 200
     with SessionLocal() as db: assert is_proof(db, db.get(M.MediaFile, "d" * 32))
     assert client.post(f"/admin/learn-route/certificates/{sid}/{lid}", headers=admin, json={"decision": "no", **WHY}).status_code == 200
-    assert client.get(f"/admin/case-files/course/{sid}:nothing/{'d' * 32}.png", headers=admin).status_code == 404
+    assert client.get(f"/admin/case-files/course/{sid}/{lid}/{'d' * 32}.png", headers=staff).status_code == 403      # one's own proof: somebody else looks
+    assert client.get(f"/admin/case-files/course/{sid}/nothing/{'d' * 32}.png", headers=admin).status_code == 404
