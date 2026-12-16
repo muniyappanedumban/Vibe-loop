@@ -620,6 +620,14 @@
     "name": "Translated captions",
     "line": "Creators can add translated captions, and viewers see them in their own app language."
   },
+  "servicePay": {
+    "name": "Pay for a booking",
+    "line": "After a professional says yes to a booking, the person can pay its price on our checkout. Needs payments to be open."
+  },
+  "rootedWarning": {
+    "name": "Rooted phone warning",
+    "line": "A phone that looks rooted or jailbroken gets one warning. Nothing is blocked and nothing is sent to us."
+  },
   "certPinning": {
     "name": "Server identity check",
     "line": "The app checks it is talking to the real LoopVib server, so nobody in between can listen in."
@@ -3682,6 +3690,26 @@
   "rajiTalkOver": {
     "name": "Speak over RAJI",
     "line": "In Talk to RAJI, RAJI stops by itself when it hears the person speak. It happens on the phone; no sound is sent or kept."
+  },
+  "rajiPictures": {
+    "name": "RAJI pictures from words",
+    "line": "People write what they want to see and RAJI draws it. Your staff look at each picture first. Needs your own picture server."
+  },
+  "rajiPictureClips": {
+    "name": "Short video from a RAJI picture",
+    "line": "A RAJI picture becomes a short, slowly moving video. Nothing in the picture moves by itself."
+  },
+  "rajiMemoryFrom": {
+    "name": "Where a memory came from",
+    "line": "Under each memory: how the person told RAJI and when. A guess is marked and is used only after the person says it is right."
+  },
+  "rajiSources": {
+    "name": "Sources under RAJI's answers",
+    "line": "The page and its date under an answer. When two pages disagree, both are shown. Other websites only from your list."
+  },
+  "rajiScreen": {
+    "name": "Show RAJI my screen",
+    "line": "The person says yes each time. RAJI reads one picture of the screen per question and keeps nothing."
   },
   "rajiPaper": {
     "name": "RAJI reads a paper",

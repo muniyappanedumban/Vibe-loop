@@ -3,6 +3,7 @@ everything back. Chats stay for the other side. The person's own export, sign-in
 from sqlalchemy import delete, event, inspect, select, update
 from sqlalchemy.orm import Session
 from . import models as M
+from .db import among
 
 NS, LIST, TELL_AGAIN = "purge_wait", "leaving", 30 * 86_400_000
 DEACT_KEY = "_deactivatedAt"   # routes_deactivate.KEY (a server-owned settings key), named here so the registry scan can read it
@@ -42,7 +43,7 @@ class Leaving:
     def load(self, ids) -> "Leaving":
         ids = {i for i in ids if isinstance(i, str) and i and i not in self.known}
         if ids:
-            got = set(self.db.scalars(select(M.KV.key).where(M.KV.ns == LIST, M.KV.key.in_(ids))))
+            got = set(self.db.scalars(select(M.KV.key).where(M.KV.ns == LIST, among(M.KV.key, ids))))
             for i in ids: self.known[i] = i in got and i != self.but
         return self
 
@@ -55,6 +56,13 @@ class Leaving:
 
     def _no(self, *a): raise TypeError("Leaving answers `id in lv` only (it is not the whole list)")
     __bool__ = __len__ = __iter__ = __or__ = __ror__ = __and__ = __rand__ = __sub__ = __rsub__ = _no
+
+
+def not_suspended(col):
+    """The account in this column isn't suspended. Asked by its id: `NOT IN (every suspended account)` read all 100,000 users each time (speed, 17 Dec)."""
+    from sqlalchemy.orm import aliased
+    U = aliased(M.User)
+    return ~select(U.id).where(U.id == col, U.suspended == True).exists()  # noqa: E712
 
 
 def away_sql(col, uid: str):
@@ -89,7 +97,7 @@ class Away:
         ids = {i for i in ids if isinstance(i, str) and i and i not in self.known}
         if ids:
             from sqlalchemy import case
-            got = dict(self.db.execute(select(M.User.id, case((self.COND(M.User.id, self.uid), False), else_=True)).where(M.User.id.in_(ids))).all())
+            got = dict(self.db.execute(select(M.User.id, case((self.COND(M.User.id, self.uid), False), else_=True)).where(among(M.User.id, ids))).all())
             for i in ids: self.known[i] = i != self.uid and bool(got.get(i, False))   # an id with no account: not away, as away_ids() never listed it
         return self
 

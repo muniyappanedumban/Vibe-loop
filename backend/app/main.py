@@ -140,6 +140,8 @@ async def lifespan(_app):
     from .routes_app_feedback import blur_at_start; blur_at_start()
     import threading as _thr
     _stop = _thr.Event(); from .after_restore import when_ready; when_ready(_stop, start_loops)  # ENT-05: one leader per loop (advisory lock) + heartbeats; WORKER_MODE=off → none here
+    # The app's own code and tables (over a million objects) never go away: the cleaner of memory needn't walk through them again at every turn.
+    import gc; gc.collect(); gc.freeze(); gc.set_threshold(20_000, 20, 20)
     yield
     _stop.set()
     # Graceful shutdown (SIGTERM from gunicorn/k8s): the server has stopped accepting and drained in-flight requests by now.
@@ -430,9 +432,9 @@ def _lives_for(db: Session, u: M.User, hide: set, n: int) -> list[dict]:
                                   (M.LiveEvent.audience != "followers") | (M.LiveEvent.author_id == u.id) | M.LiveEvent.author_id.in_(follows))   # in SQL, so the list is never short
     from .leaving import blocked_sql
     q = q.where(blocked_sql(M.LiveEvent.author_id, u.id)) if hasattr(hide, "load") else (q.where(M.LiveEvent.author_id.not_in(hide)) if hide else q)
-    from .leaving import away_sql
+    from .leaving import away_sql, not_suspended
     q = q.where(away_sql(M.LiveEvent.author_id, u.id))        # leaving and deactivated hosts too, inside the query
-    q = q.where(M.LiveEvent.author_id.not_in(select(M.User.id).where(M.User.suspended == True)))   # noqa: E712  a suspended person's live isn't listed (39)
+    q = q.where(not_suspended(M.LiveEvent.author_id))   # a suspended person's live isn't listed (39)
     return [{"id": v.id, "by": v.author_id, "title": v.title, "at": v.at, "hue": v.hue} for v in db.scalars(q.order_by(M.LiveEvent.at).limit(n))]
 
 def _my_edges(db: Session, u: M.User) -> dict:
@@ -491,7 +493,8 @@ def _spark_json(db: Session, s, u: M.User, _sa: dict, vc: dict, boosted: dict, _
                         "authors": {s.author_id: _sa[s.author_id]} if s.author_id != u.id and s.author_id in _sa else {},
                         **({"viewCount": vc.get(s.id, 0)} if s.author_id == u.id else {}), "view": {k: x for k in [s.media_url] if k and _blink_url(s) == k and (x := __import__("app.media_scope", fromlist=["viewer_links"]).viewer_links(db, k, u.id)) != k}, **(SB.label(boosted[s.id], u, "blink", SB.by_seen(db, u)) if s.id in boosted else {"suggested": True} if getattr(s, "suggested", False) else {}), **_looks.get(s.id, {}), **_limits.get(s.id, {})}
 
-@app.get("/bootstrap")
+from . import plain_json as _plain  # noqa: E402
+@_plain.get(app, "/bootstrap")
 def bootstrap(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     # Every sub-list is bounded (PAGE_MAX); full histories are paged by their own endpoints (/feed, /me/likes, /conv …).
     N = PAGE_MAX
@@ -1376,9 +1379,12 @@ from .pay_orders import request_key as _pay_request_key, PayError as _PayError, 
 app.add_exception_handler(_PayError, _pay_error_response)
 from . import boot_bundle as _bb; _bb.install(app)  # bootstrapBundle (OFF): first-paint reads ride along with /bootstrap
 from . import config_version_header as _cvh; _cvh.install(app)  # platform audit: open apps reload the config after an admin change
-@app.middleware("http")
-async def _sandbox_base(request, call_next):
-    _sandbox.remember_base(request); _pay_request_key.set(request.headers.get("idempotency-key", "")); return await call_next(request)
+class _SandboxBase:
+    def __init__(self, app): self.app = app
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http": r = Request(scope); _sandbox.remember_base(r); _pay_request_key.set(r.headers.get("idempotency-key", ""))
+        await self.app(scope, receive, send)
+app.add_middleware(_SandboxBase)
 from . import payouts; app.include_router(payouts.router)  # creator KYC + provider payouts (RazorpayX / Cashfree Payouts)
 from . import makerchecker; app.include_router(makerchecker.router)  # maker-checker approvals for sensitive money actions
 from . import routes_journal; app.include_router(routes_journal.router)  # double-entry journal: entries, trial balance, integrity, reversal, backfill
@@ -1705,6 +1711,8 @@ from . import child_safety; app.include_router(child_safety.router)  # vlq #355 
 from . import safety_now; app.include_router(safety_now.router)  # R132 screen 59: fixed safety rules beside what runs now (features.safetyRules OFF; vibeloop7)
 from . import holidays; app.include_router(holidays.router)  # C/8 the staff's holiday list for anyone choosing a date (features.holidayDates OFF; vibeloop3)
 from . import app_packages; app.include_router(app_packages.router)  # owner decision 5: switches and pins for certificate pinning, receiving shares, 360° sphere (all OFF; native parts wait for the install; tab vibeloop4)
+from . import service_pay; app.include_router(service_pay.router)  # paying for a booked service (servicePay, OFF)
+from . import phone_trials; app.include_router(phone_trials.router)  # phones we tried, typed in by staff
 from . import follow_alerts; app.include_router(follow_alerts.router)  # R72 slice 4: opt in to brand drop alerts, follow an info page (features.dropAlerts, pageFollow OFF; tab vibeloop4)
 from . import trust_score; app.include_router(trust_score.router)  # R72 slice 4: own trust score and today's vibe, seen only by the person (features.trustScore, vibeMeter OFF; tab vibeloop4)
 from . import word_cards; app.include_router(word_cards.router)  # R72 slice 4: team-written word cards in Indian languages (features.wordCards OFF; tab vibeloop4)
@@ -1751,7 +1759,7 @@ from . import mood_bubble; app.include_router(mood_bubble.router)  # L1268 Mood 
 from . import hype_circle; app.include_router(hype_circle.router)  # L731 Hype Circle: a creator's new public Drops go to one group they own (features.hypeCircle OFF; vibeloop4)
 from . import content_licence; app.include_router(content_licence.router)  # L1421 content licensing terms: an author picks reuse terms, the list is an admin setting (features.contentLicensing OFF; vibeloop5)
 from . import rji_ai, rji_plans, rji_models, rji_chat, rji_voice, rji_auto, rji_content, rji_shield, rji_phone, rji_support, rji_studio, rji_editor, rji_admin, rji_match, rji_brief, rji_vision, rji_translate, rji_agent, rji_assist, rji_team, rji_learn, rji_insights, lawful_requests  # RAJI (owner GO 12 Dec): the assistant; features.rji + 15 engine switches, all OFF
-from . import rji_extra, raji_paper; app.include_router(rji_extra.router); app.include_router(raji_paper.router)      # Catch me up, Talk to RAJI, marketing helper (16 Dec; all OFF)
+from . import rji_extra, raji_paper; app.include_router(rji_extra.router); app.include_router(raji_paper.router); from . import raji_trust, rji_pictures; app.include_router(raji_trust.router); app.include_router(rji_pictures.router)      # Catch me up, Talk to RAJI, marketing helper (16 Dec; all OFF)
 app.include_router(rji_ai.router); app.include_router(rji_plans.router); app.include_router(rji_models.router); app.include_router(rji_chat.router); app.include_router(rji_voice.router); app.include_router(rji_auto.router); app.include_router(rji_content.router); app.include_router(rji_shield.router); app.include_router(rji_phone.router); app.include_router(rji_support.router); app.include_router(rji_studio.router); app.include_router(rji_admin.router); app.include_router(rji_editor.router); app.include_router(rji_match.router); app.include_router(rji_brief.router); app.include_router(rji_vision.router); app.include_router(rji_translate.router); app.include_router(rji_agent.router); app.include_router(rji_assist.router); app.include_router(rji_team.router); app.include_router(rji_learn.router); app.include_router(rji_insights.router); app.include_router(lawful_requests.router)
 from . import rji_limits as _rji_limits; app.include_router(_rji_limits.router); from . import raji_yes as _raji_yes; app.include_router(_raji_yes.router)  # prices by area and person, monthly limits (OFF)
 from . import rji_call; app.include_router(rji_call.router)  # RAJI on a call (owner 15 Dec): both say yes, adults, no sound kept; rjiOnCall OFF
@@ -1833,3 +1841,4 @@ from . import lift_raji as _lift_raji, read_aloud as _read_aloud; app.include_ro
 from . import lift_chat as _lift_chat  # noqa: F401  the one chat of a lift, its alerts and calls (lift, OFF); runs with the shop's clock
 from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)
 from . import ad_bundles as _ad_bundles, hood_sponsor as _hood_sponsor, loop_paths as _loop_paths; app.include_router(_ad_bundles.router); app.include_router(_hood_sponsor.router); app.include_router(_loop_paths.router)  # old wishes of 25 Nov (adBundles, hoodSponsor, loopPaths, all OFF)
+from . import route_index as _route_index; _route_index.install(app.router)  # last: each request asks only the routers that can answer its address

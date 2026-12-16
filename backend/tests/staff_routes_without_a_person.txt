@@ -176,6 +176,7 @@
 /admin/pages/{slug}
 /admin/pages/{slug}/publish
 /admin/pages/{slug}/restore
+/admin/phones-tried/{rid}
 /admin/prices/ranges/{category}
 /admin/prices/rule-requests/{rid}/approve
 /admin/prices/rule-requests/{rid}/cancel
@@ -324,3 +325,5 @@
 /admin/keys/{kid}/care
 /admin/story3d/reports/{h}
 /admin/studio/work/{jid}/{do}
+/admin/raji/pictures/{pid}
+/admin/raji/pictures/{pid}/image

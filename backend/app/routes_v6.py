@@ -239,9 +239,10 @@ class HiddenAuthors:
         if not ids: return self
         from .private_account import private_rows
         from .leaving import LIST
+        from .db import among
         db, me = self.db, self.me
-        going = set(db.scalars(select(M.KV.key).where(M.KV.ns == LIST, M.KV.key.in_(ids)))) - {me.id}      # somebody leaving is hidden from followers too
-        priv = set(db.scalars(select(M.User.id).where(M.User.id.in_(ids), private_rows()))) - {me.id}
+        going = set(db.scalars(select(M.KV.key).where(M.KV.ns == LIST, among(M.KV.key, ids)))) - {me.id}      # somebody leaving is hidden from followers too
+        priv = set(db.scalars(select(M.User.id).where(among(M.User.id, ids), private_rows()))) - {me.id}
         if priv: priv -= set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == me.id, M.Edge.kind == "follow", M.Edge.target.in_(priv))))
         for i in ids: self.known[i] = i in going or i in priv
         from .v2common import pending

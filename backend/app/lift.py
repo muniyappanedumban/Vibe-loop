@@ -575,4 +575,5 @@ def erase(db: Session, uid: str) -> None:
     for i in list(db.scalars(select(O.id).where(or_(O.person_id == uid, O.driver_id == uid), O.state.not_in(L.OVER)).order_by(O.id))): move(db, locked(db, i), "cancelled", "A", "", "The account was closed")
     db.execute(update(O).where(O.person_id == uid).values(exact_enc=None, from_name="", to_name="", from_lat=None, from_lng=None, to_lat=None, to_lng=None, parcel={}, why=""), execution_options={"synchronize_session": False})
     db.execute(update(T).where(T.driver_id == uid, T.state.in_(("open", "going"))).values(state="cancelled")); db.execute(update(T).where(T.driver_id == uid).values(from_name="", to_name="", from_lat=0, from_lng=0, to_lat=0, to_lng=0, line=[], lat0=0, lat1=0, lng0=0, lng1=0))
+    db.execute(update(L.LiftStar).where(L.LiftStar.by_id == uid).values(words=""), execution_options={"synchronize_session": False})      # the star stays for the other side, their words do not
     db.execute(update(V).where(V.user_id == uid).values(state="ended", plate_enc=None, plate_hash=None, photos=[], name="", reason=""))

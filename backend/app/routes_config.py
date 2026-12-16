@@ -148,6 +148,8 @@ def _shop_ready(db: Session, layer_key: str, before: dict | None, after: dict | 
     """A part of the shop is turned on only when what it waits for is filled in (shop_opening.py)."""
     from .shop_opening import refuse
     refuse(db, layer_key, before, after)
+    from .rji_pictures import may_turn_on
+    may_turn_on(db, before, after)
 
 def save_layer(db: Session, a: M.User, layer_key: str, override: dict, was: str | None = None, commit: bool = True, why: str = "", asked_by: str | None = None):
     """asked_by: an approved change of that person, who was checked when asking (config_approval). Returns the 202 answer instead while changes wait for a second person."""
