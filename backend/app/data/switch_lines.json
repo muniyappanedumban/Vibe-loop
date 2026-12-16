@@ -11,6 +11,10 @@
     "name": "A store's one list",
     "line": "Orders of LoopVib and of the joined apps in one list for the store."
   },
+  "readAloud": {
+    "name": "Read new orders aloud",
+    "line": "The phone reads a new order to a driver or a store. Each person turns it on themselves."
+  },
   "ownGrow": {
     "name": "Grow my store",
     "line": "How the store's videos did, the hour people look, and tools for photos, offers and answers."
