@@ -28,7 +28,7 @@ export const APP_SCREENS: string[] = [
   'FeatureTour', 'Features', 'FeedPrefs', 'FestivalFlow', 'FestivalPlanner', 'FileTransfer', 'FindByNumber', 'First100', 'FitCheck',
   'FitCheckPost', 'FocusModes', 'FollowRequests', 'FoodieStreets', 'ForgeTeam', 'Friends', 'GameAntakshari', 'GameAshta', 'GameBadminton',
   'GameBoat', 'GameCarrom', 'GameCarromTarget', 'GameChess', 'GameChowka', 'GameColours', 'GameConsole', 'GameCricket', 'GameDots',
-  'GameDraw', 'GameDuel', 'GameEmoji', 'GameFiveStones', 'GameFootball', 'GameFootballMatch', 'GameGilli', 'GameGilliDanda', 'GameGrid',
+  'GameDraw', 'GameDuel', 'GameEmoji', 'GameFiveStones', 'GameFootball', 'GameFootballMatch', 'GameRoad', 'GameRail', 'GameAkhada', 'GameGilli', 'GameGilliDanda', 'GameGrid',
   'GameGuess', 'GameHistory', 'GameKabaddi', 'GameKancha', 'GameKhoKho', 'GameLagori', 'GameLattu', 'GameLudo', 'GameMaze',
   'GameMemory', 'GameNondi', 'GamePallanguzhi', 'GamePassport', 'GamePlane', 'GamePocketCarrom', 'GamePrizes', 'GameQuiz', 'GameReaction',
   'GameRiddles', 'GameSnakes', 'GameThisOrThat', 'GameVolleyball', 'GameWordChain', 'GamesHub', 'GetStarted', 'GiftPool', 'GlowBusiness',

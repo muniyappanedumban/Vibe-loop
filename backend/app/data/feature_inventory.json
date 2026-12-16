@@ -2265,6 +2265,24 @@
     "category": "social",
     "place": "Messages"
   },
+  "game_roadrace": {
+    "name": "Highway Dash",
+    "purpose": "A small driving game for one person, with our own drawings",
+    "category": "social",
+    "place": "Games"
+  },
+  "game_railyard": {
+    "name": "Signal Express",
+    "purpose": "A small railway game for one person: set the points, bring each train to its platform",
+    "category": "social",
+    "place": "Games"
+  },
+  "game_akhada": {
+    "name": "Akhada Bout",
+    "purpose": "A small wrestling game for one person, without any harm shown",
+    "category": "social",
+    "place": "Games"
+  },
   "game_kabaddi": {
     "name": "Mini Kabaddi",
     "purpose": "A game to play in a chat",

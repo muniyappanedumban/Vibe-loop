@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, useSettingsChanged } from '../api';
 import { KIT } from '../App';
+import { ArcadeRules } from './ArcadeRules';
 
 type Layer = Record<string, unknown>;
 type Game = { id: string; name: string; group: string; modes: string[]; min: number; max: number; minutes: number; rules: string[]; voice: boolean; judged: boolean; retired?: boolean; aliasOf?: string | null };
@@ -55,6 +56,7 @@ export function GamesDesk() {
         <label className="small">Reason for a mode change (5–300 characters, kept in the history) <input aria-label="Reason" value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
         {msg ? <p className="muted">{msg}</p> : null}
       </Card>
+      <ArcadeRules />
       <Card title={`Games · ${shown.length}`}>
         <input aria-label="Search games" placeholder="Search by name or group" value={q} onChange={e => setQ(e.target.value)} />
         <table className="tbl"><thead><tr><th>Game</th><th>Group</th><th>Players</th><th>Minutes</th><th>Play</th><th>On</th><th>Mode</th></tr></thead>
