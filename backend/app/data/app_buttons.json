@@ -114,6 +114,13 @@
   "Remove PIN",
   "Save PIN"
  ],
+ "*:Arcade": [
+  "One lane to the left",
+  "One lane to the right",
+  "Play again",
+  "Start",
+  "Try again"
+ ],
  "*:AreaPick": [
   "Add this area",
   "Closer",
