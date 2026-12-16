@@ -13,12 +13,14 @@ test('a name that cannot be read keeps its button', () => { assert.equal(doorSho
 test('what the build step touches', () => {
   assert.match(out(`const a = <Btn onPress={() => navigation.navigate('Blog')} />;`), /__door\(\(\) => 'Blog'\) \? null/);
   assert.match(out(`const a = <V><Row onPress={() => { setOpen(false); navigation.navigate('Blog', { id }); }} /></V>;`), /__door/);
-  for (const same of [`<Card onPress={() => navigation.navigate('PostDetail', { id })} />`, `<Btn onPress={() => navigation.navigate(a ? 'B' : 'C')} />`, `<Btn onPress={() => { save(); navigation.navigate('B'); }} />`, `<Btn onPress={save} />`])
+  for (const row of [`<Pressable onPress={() => navigation.navigate(x.route, x.params)} />`, `<Row onPress={x.route ? () => navigation.navigate(x.route!) : undefined} />`, `<Row onPress={() => { try { navigation.navigate(i.action!.route); } catch {} }} />`])
+    assert.match(out(`const a = ${row};`), /__door\(\(\) => \w+(\.action)?!?\.route\)/, row);
+  for (const same of [`<Pressable onPress={x => navigation.navigate(x.route)} />`, `<Pressable onPress={() => navigation.navigate(make().route)} />`, `<Card onPress={() => navigation.navigate('PostDetail', { id })} />`, `<Btn onPress={() => navigation.navigate(a ? 'B' : 'C')} />`, `<Btn onPress={() => { save(); navigation.navigate('B'); }} />`, `<Btn onPress={save} />`])
     assert.doesNotMatch(out(`const a = ${same};`), /__door/, same);
   assert.doesNotMatch(out(`const a = <Btn onPress={() => navigation.navigate('B')} />;`, '/x/node_modules/y/src/a.tsx'), /__door/);
 });
 test('the whole app still builds through it, and many buttons are covered', () => {
   const walk = (d: string): string[] => readdirSync(d).flatMap(f => { const p = `${d}/${f}`; return statSync(p).isDirectory() ? walk(p) : p.endsWith('.tsx') ? [p] : []; }); let n = 0;
   for (const f of walk('src')) { const s = readFileSync(f, 'utf8'); if (s.includes('navigate(')) n += (out(s, `/x/${f}`).match(/globalThis\.__door &&/g) ?? []).length; }
-  assert.ok(n > 300, String(n)); console.log('buttons covered', n);
+  assert.ok(n > 640, String(n)); console.log('buttons covered', n);
 });
