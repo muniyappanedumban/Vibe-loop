@@ -105,5 +105,7 @@ export function AboutAnOrder({ navigation }: { navigation: any }) {
 export const needsSize = (e: any): boolean => e?.status === 400 && /size/i.test(String(e?.message ?? ''));
 /** A shop's own page (vibeloop10). */
 export const STORE = 'ShopStorePage';
+/** Opens a shop's own page; undefined while that page isn't in the app, so the row isn't a button that does nothing. */
+export const toStore = (navigation: any, id: string): (() => void) | undefined => (id && navigation.getState?.()?.routeNames?.includes(STORE) ? () => navigation.navigate(STORE, { id }) : undefined);
 /** Opens the chat with the shop, about a product or an order. */
 export const askShop = (navigation: any, store: string, about?: string) => shop.chat(store, about).then(r => navigation.navigate('ChatRoom', { id: r.convId }));

@@ -14099,5 +14099,7 @@
   "app.shop.return_ask": "Ask the shop about sending it back",
   "app.shop.open_midnight": "Open until midnight",
   "app.shop.about_order": "Is it about an order?",
-  "app.shop.about_order_sub": "Open My orders"
+  "app.shop.about_order_sub": "Open My orders",
+  "app.shop.print": "Print and Xerox",
+  "app.shop.book": "Book a visit"
 }

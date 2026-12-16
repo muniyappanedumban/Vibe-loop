@@ -9,7 +9,7 @@ import { t as $t, useSwitch } from '../../lib/config';
 import { canBuy, kmText, minuteText, nextDay, notNow } from '../../shop/rules';
 import { loadMine, shop, SWITCH, usePart, useShop } from '../../shop/api';
 import type { Part, Repeat } from '../../shop/types';
-import { CartButton, bold, failed, gap, head, keepCart, needsSize, Pic, putLine, rupees, ShopPage, STORE, useLoad, wrap } from './bits';
+import { CartButton, bold, failed, gap, head, keepCart, needsSize, Pic, putLine, rupees, ShopPage, toStore, useLoad, wrap } from './bits';
 
 const Off = ({ title }: { title: string }) => <ShopPage><Header title={title} /><LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} /></ShopPage>;
 
@@ -17,7 +17,7 @@ export function ShopMine({ navigation }: any) {
   const { d, load, state } = useLoad(() => shop.myShops(), []);
   return <ShopPage onRefresh={load}><Header title={$t("app.screens.shop.Mine.my_shops", "My shops")} sub={$t("app.screens.shop.Mine.where_you_ordered_before_or_that_you_fol", "Where you ordered before, or that you follow")} />{state}
     {d && !d.length ? <LoadState empty={$t('app.shop.no_shops', 'No shops here yet.')} /> : null}
-    {d?.length ? <Card style={{ paddingVertical: 4 }}>{d.map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.open ? $t('app.shop.open', 'Open') : $t('app.shop.closed', 'Closed now'), s.km === null ? '' : kmText(s.km)].filter(Boolean).join(', ')} onPress={() => navigation.navigate(STORE, { id: s.id })} />)}</Card> : null}</ShopPage>;
+    {d?.length ? <Card style={{ paddingVertical: 4 }}>{d.map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.open ? $t('app.shop.open', 'Open') : $t('app.shop.closed', 'Closed now'), s.km === null ? '' : kmText(s.km)].filter(Boolean).join(', ')} onPress={toStore(navigation, s.id)} />)}</Card> : null}</ShopPage>;
 }
 
 export function ShopWishes({ navigation }: any) {
@@ -35,7 +35,7 @@ export function ShopOffers({ navigation }: any) {
   const take = async (code: string) => { if (busy) return; setBusy(true); try { keepCart(await shop.setCart({ offer: code })); navigation.navigate('ShopCart'); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
   if (!on) return <Off title={$t('app.shop.offers', 'Offers near you')} />;
   return <ShopPage onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Mine.offers_near_you", "Offers near you")} right={<CartButton navigation={navigation} />} />{state}{d && !d.length ? <LoadState empty={$t('app.shop.no_offers', 'No offers for your place now.')} /> : null}
-    {d?.length ? <Card style={{ paddingVertical: 4 }}>{d.map(o => <Row key={o.id} icon="gift" title={o.code ?? o.name} sub={[o.code ? o.name : '', o.text, o.until ? $t('app.shop.until', 'Until {d}').replace('{d}', date(o.until)) : ''].filter(Boolean).join('. ')} right={o.code ? <Chip label={$t("app.screens.shop.Mine.use", "Use")} onPress={() => take(o.code!)} /> : o.store ? <Chip label={$t("app.screens.shop.Mine.open", "Open")} onPress={() => navigation.navigate(STORE, { id: o.store!.id })} /> : undefined} />)}</Card> : null}
+    {d?.length ? <Card style={{ paddingVertical: 4 }}>{d.map(o => <Row key={o.id} icon="gift" title={o.code ?? o.name} sub={[o.code ? o.name : '', o.text, o.until ? $t('app.shop.until', 'Until {d}').replace('{d}', date(o.until)) : ''].filter(Boolean).join('. ')} right={o.code ? <Chip label={$t("app.screens.shop.Mine.use", "Use")} onPress={() => take(o.code!)} /> : o.store && toStore(navigation, o.store.id) ? <Chip label={$t("app.screens.shop.Mine.open", "Open")} onPress={toStore(navigation, o.store!.id)} /> : undefined} />)}</Card> : null}
     <Text style={[T.small, gap]}>{$t("app.screens.shop.Mine.an_offer_shows_only_where_it_can_be_used", "An offer shows only where it can be used.")}</Text></ShopPage>;
 }
 
