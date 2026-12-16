@@ -2756,6 +2756,14 @@
   "Next page",
   "Take a photo"
  ],
+ "*:PaperTiles": [
+  "Ask a second person",
+  "From my photos",
+  "I think it is right",
+  "PDF",
+  "Send",
+  "Take a photo"
+ ],
  "*:Parity": [
   "1 replay",
   "Allow camera",
@@ -3221,6 +3229,14 @@
   "Draft again",
   "Draft it"
  ],
+ "*:RajiHelpMore": [
+  "Let RAJI draft a reply",
+  "More lessons",
+  "My tickets",
+  "Set your first reminder",
+  "Talk to a person",
+  "What RAJI may never do"
+ ],
  "*:RajiMarketing": [
   "Use it",
   "Use these words",
@@ -3230,6 +3246,17 @@
   "Change the words",
   "Check it",
   "Start"
+ ],
+ "*:RajiPaper": [
+  "Another paper",
+  "Change it",
+  "Choose a photo",
+  "Hide the words",
+  "RAJI reminds you",
+  "Remind me",
+  "Save the reminder",
+  "Show the words on the paper",
+  "Take a photo"
  ],
  "*:RajiTalk": [
   "End",
@@ -5114,6 +5141,7 @@
   "Photo and video tools",
   "RAJI settings",
   "RAJI tools",
+  "Read a paper",
   "Remove",
   "Search videos",
   "See plans",
