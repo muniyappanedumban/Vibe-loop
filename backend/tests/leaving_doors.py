@@ -424,6 +424,8 @@ KEPT = {
         "GET /business/ads/options", "POST /business/campaigns/{cid}/creatives", "POST /business/creatives/{crid}/copy", "PUT /business/creatives/{crid}"],
     "Wed 12:00 cut (15 Dec), read by vibeloop8. Pet care answers the pet's owner with their own pet and the feelings they kept (_own: owner only)": [
         "GET /pets/care/{pid}"],
+    "the shop's reviews (shop_reviews.py, vibeloop8): every list is filtered by _open(), which asks away_sql, suspended and deletedAt of the writer before a name is read; a store's own list too": [
+        "GET /shop/products/{pid}/reviews", "GET /shop/stores/{sid}/reviews"],
     "Shop (16 Dec), read by vibeloop3. What a buyer sees of stores and products: every list and page asks shop_view.visible or shop_base.seller_gone first, which leave out a store whose owner is blocked either way, suspended or leaving; a line in the cart keeps only the product's name and says it isn't sold any more": [
         "GET /shop/cart", "GET /shop/home", "GET /shop/kinds", "GET /shop/my-shops", "GET /shop/near", "GET /shop/offers", "GET /shop/points", "GET /shop/stores/{sid}", "POST /shop/checkout", "POST /shop/orders", "PUT /shop/cart", "PUT /shop/cart/lines", "POST /shop/addresses"],
     "Shop, read by vibeloop3. A store and its own people (shop_base.store_of, the same 404 for everybody else): their own store, products and sizes; a buyer's name in an order goes through gone_for (routes_shop_store.part_json). A buyer may still cancel an order that was begun": [
