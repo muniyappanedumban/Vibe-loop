@@ -124,7 +124,7 @@ def test_a_penalty_is_decided_by_a_person_and_stops_new_orders_only(shop):
 
 def test_money_comes_after_the_days_and_a_complaint_holds_one_order(shop, on):
     with SessionLocal() as db:
-        kv_put(db, "shop", "money", {"settleDays": 2, "settleFor": "kind:grocery=1"}); s = db.get(S.ShopStore, shop["id"]); assert SP.settle_days(db, SP.settings(db), s) == 1 and SP.read_days("store:a=0, kind:food=4") == {"store:a": 0, "kind:food": 4}
+        kv_put(db, "shop", "money", {"settleFor": "kind:grocery=1"}); s = db.get(S.ShopStore, shop["id"]); assert SP.settle_days(db, SP.settings(db), s) == 1 and SP.read_days("store:a=0, kind:food=4") == {"store:a": 0, "kind:food": 4}
         with pytest.raises(Exception, match="write it like"): SP.read_days("food=1")
         a, b = order(db, shop), order(db, shop); rs = []
         for o, p in (a, b): step(db, o, p, "packed", "delivered"); r = db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p.id)); r.at -= 2 * SP.DAY; rs.append(r)
@@ -203,3 +203,70 @@ def test_tax_rates_come_from_the_one_tax_page(client):
         assert SP.tax_rates(db) == (None, None) and not {"tcsBps", "tdsBps"} & set(SP.SET)      # switch taxRules is OFF: nothing is taken off
         from unittest.mock import patch
         with patch("app.tax_rules.on", lambda _db: True): assert SP.tax_rates(db) == (50, 10)
+
+# ---- safety review of 16 Dec (SAFETY_23): 1, 3, 5, 8 and the two small ones
+def _topup(db, uid, side, n, test=False):
+    o = M.Order(user_id=uid, kind="shop_wallet", ref_id=uid, amount=n, note=f"{side}:{N('key')}", provider="sandbox", provider_ref=N("sbx"), status="paid", paid_at=M.now_ms(), test_mode=test); db.add(o); db.flush(); SP.on_paid(db, o); return o
+def _fresh(db):
+    u = M.User(id=N("usr_sw")[:40], handle="@" + N("sw")[:20], name="Wallet", email=N("sw") + "@example.com", password_hash="!"); db.add(u); db.flush(); return u.id
+def _act(client, admin, desk, rid, action, **v): return client.post(f"/admin/shop/desks/{desk}/{rid}", headers=admin, json={"action": action, "reason": R, "values": v})
+
+def test_the_desk_says_what_is_written_down(client, admin, shop):
+    with SessionLocal() as db:
+        ps = []
+        for _ in range(2): o, p = order(db, shop); step(db, o, p, "packed", "delivered"); db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p.id)).state = "ready"; ps.append(p.id)
+        pr = S.ShopProblem(part_id=ps[0], buyer_id=o.buyer_id, what="damaged", text="broken", want="money", state="open"); db.add(pr); db.commit()
+    v = client.get(f"/admin/shop/desks/to-stores/{shop['id']}", headers=admin).json(); assert [f[2]["paise"] for f in v["facts"]] == [19000, 19000] and "Waits for a complaint" in {r[5] for r in v["table"]["rows"]}
+    row = next(r for r in client.get("/admin/shop/desks/to-stores", headers=admin).json()["rows"] if r["id"] == shop["id"]); assert [c["paise"] for c in row["cells"][3:5]] == [19000, 19000]
+    old = _act(client, admin, "to-stores", shop["id"], "sent", ref=N("UTR"), amount=38000); assert old.status_code == 409 and "190.00 now" in old.text
+    with SessionLocal() as db:
+        kv_put(db, "shop", "sending", {"least": 20000}); db.commit()
+    assert _act(client, admin, "to-stores", shop["id"], "sent", ref=N("UTR"), amount=19000).status_code == 409 and not any(a["key"] == "sent" for a in client.get(f"/admin/shop/desks/to-stores/{shop['id']}", headers=admin).json()["actions"])
+    with SessionLocal() as db: db.delete(db.get(M.KV, ("shop", "sending"))); db.commit()
+    assert _act(client, admin, "to-stores", shop["id"], "sent", ref=N("UTR"), amount=19000).status_code == 200
+    with SessionLocal() as db: assert sum(x.sums["sent"] for x in db.scalars(select(S.ShopSettlement).where(S.ShopSettlement.part_id.in_(ps)))) == 19000
+
+def test_a_closed_wallet_goes_back_once(client, admin, on):
+    def ask(oid, n): return client.post("/admin/money/refunds", headers=admin, json={"orderId": oid, "amount": n, "reason": "asked for it back"})
+    with SessionLocal() as db: a, b, c = (_fresh(db) for _ in range(3)); oa, ob, oc = (_topup(db, u, "store", 20000).id for u in (a, b, c)); db.commit()
+    with SessionLocal() as db: [SP.leave(db, u, "store", u) for u in (a, b)]; db.commit()
+    assert _act(client, admin, "wallets", f"store:{a}", "sent", ref="UTR-A1").status_code == 200 and ask(oa, 20000).status_code == 409 and _act(client, admin, "wallets", f"store:{a}", "sent", ref="UTR-A2").status_code == 409
+    r = ask(ob, 5000); assert r.status_code == 200, r.text      # the other way round: only the rest is sent by hand
+    v = client.get(f"/admin/shop/desks/wallets/store:{b}", headers=admin).json(); assert ["To send back", "", {"paise": 15000}] in v["facts"] and _act(client, admin, "wallets", f"store:{b}", "sent", ref="UTR-B1", amount=20000).status_code == 409
+    assert client.put(f"/admin/money/refunds/{r.json()['id']}", headers=admin, json={"status": "processed", "providerRef": "rf_b"}).status_code == 200
+    assert _act(client, admin, "wallets", f"store:{b}", "sent", ref="UTR-B1", amount=15000).status_code == 200
+    r = ask(oc, 5000); assert r.status_code == 200
+    with SessionLocal() as db:      # counted before closing, and then it fails: the person still gets it
+        from app import models_recon as RR
+        assert SP.leave(db, c, "store", c) == 15000 and SP.to_send_back(db, c, "store") == 15000; db.get(RR.Refund, r.json()["id"]).status = "failed"; db.flush(); assert SP.to_send_back(db, c, "store") == 20000; db.rollback()
+        for u in (a, b): assert not db.scalar(select(func.sum(L.amount)).where(L.account == "shop_wallet", L.party_id == u))      # nothing owed, nothing twice
+
+def test_the_same_press_gives_a_fee_back_once(client, admin, on):
+    with SessionLocal() as db: u = _fresh(db); _topup(db, u, "store", 20000); SP.take(db, u, "store", "fee", 5000, 0, "wrongfee", "A fee"); db.commit()
+    line = client.get(f"/admin/shop/desks/wallets/store:{u}", headers=admin).json()["actions"][0]["fields"][0]["choices"][0][0]
+    for _ in range(2): assert _act(client, admin, "wallets", f"store:{u}", "back", line=line, amount=1000).status_code == 200
+    with SessionLocal() as db: assert MO.left(SP.wallet(db, u, "store")) == 16000
+
+def test_the_days_are_kept_in_one_place(client, admin, shop):
+    assert not {"settleDays", "driverDays"} & {x["key"] for x in client.get("/admin/shop/desks/plans", headers=admin).json()["settings"]}
+    put_ = lambda **v: client.put("/admin/shop/desks/sending", headers=admin, json={"values": v, "reason": R}).status_code  # noqa: E731
+    try:
+        assert put_(storeDays=9, driverDays=4, newDays=12, goldDays=1, stopOwing=False) == 200
+        with SessionLocal() as db:
+            v = SP.settings(db); s = db.get(S.ShopStore, shop["id"]); assert (v["settleDays"], v["driverDays"]) == (9, 4) and SP.settle_days(db, v, s) == 12
+            s.decided_at = M.now_ms() - 40 * SP.DAY; db.flush(); assert SP.settle_days(db, v, s) == 9
+            pl = S.ShopPlan(side="store", name="Gold", days=30, price=0, active=False, what={"level": "Gold"}); db.add(pl); db.flush(); db.add(S.ShopPlanUse(plan_id=pl.id, owner_id=shop["owner"], store_id=s.id, key=N("k"), state="live", from_at=1, until_at=M.now_ms() + SP.DAY)); db.flush(); assert SP.settle_days(db, v, s) == 1
+            kv_put(db, "shop", "times", {f"store:{s.id}": {"storeDays": 5}}); assert SP.settle_days(db, v, s) == 5
+            u = _fresh(db); SP.put(db, u, "driver", "fee", 700, "owes"); assert SP.may_work(db, u) is None; kv_put(db, "shop", "sending", {"stopOwing": True}); assert "owed" in SP.may_work(db, u); db.rollback()
+    finally:
+        with SessionLocal() as db: db.delete(db.get(M.KV, ("shop", "sending"))); db.commit()
+
+def test_test_money_stays_a_test_in_the_books(shop):
+    with SessionLocal() as db:
+        u, w = _fresh(db), _fresh(db); _topup(db, u, "driver", 50000, True); _topup(db, w, "driver", 50000)
+        for x in (u, w): k = f"t{x}"[:60]; SP.take(db, x, "driver", "fee", 1000, 0, k, "a fee"); SP.give_back(db, x, "driver", k, 500, "b" + k, "wrong", "staff"); db.flush()
+        assert {x: set(db.scalars(select(E.test_mode).where(E.idem.startswith(f"shopwal:driver:{x}:")))) for x in (u, w)} == {u: {True}, w: {False}}
+        from app.models_shop_drivers import ShopJob as J
+        js = []
+        for test in (True, False): o, p = order(db, shop); db.get(M.Order, o.pay_order_id).test_mode = test; j = J(order_ref=p.id, work="stores", store_id=shop["id"], driver_id=u, state="delivered", pay_paise=500, over_at=1); db.add(j); db.flush(); js.append(j.id)
+        assert SP.send_driver(db, u, N("UTR"), "anu") == 1000 and [db.scalar(select(E.test_mode).where(E.idem == "shopjob:" + i)) for i in js] == [True, False]; db.rollback()

@@ -51,13 +51,16 @@ def _keys(db: Session, store: S.ShopStore | None, place: dict | None) -> list[st
         out += ([f"plan:{plan}"] if plan else []) + ([f"kind:{store.kind}"] if store.kind else [])
     return [*out, *(k for k in (city, state) if k)]
 
-def rule(db: Session, name: str, store: S.ShopStore | None = None, place: dict | None = None) -> int | None:
-    _join()
-    own = _kv(db, KEY); near = {k: v for k, v in own.items() if k != ALL and isinstance(v, dict) and name in v}
-    if near and (store is not None or place):
+def near(db: Session, name: str, store: S.ShopStore | None = None, place: dict | None = None) -> int | None:
+    """Only a value set for this store, its plan, its kind or its place; None when there is none."""
+    own = _kv(db, KEY); mine = {k: v for k, v in own.items() if k != ALL and isinstance(v, dict) and name in v}
+    if mine and (store is not None or place):
         for k in _keys(db, store, place):
-            if k in near and _good(name, near[k][name]): return near[k][name]
-    return everyone(db, name)
+            if k in mine and _good(name, mine[k][name]): return mine[k][name]
+    return None
+
+def rule(db: Session, name: str, store: S.ShopStore | None = None, place: dict | None = None) -> int | None:
+    _join(); n = near(db, name, store, place); return everyone(db, name) if n is None else n
 
 def words(name: str, v: int | None) -> str:
     if v is None: return "Not set"

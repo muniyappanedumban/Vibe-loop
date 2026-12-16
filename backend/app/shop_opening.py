@@ -253,8 +253,8 @@ def public_rules(u: M.User = Depends(current_user), db: Session = Depends(get_db
     SA.need(db, u); w = words(db); return {"rules": [{"key": k, "words": w[k]} for k in RULES if k not in STAFF_ONLY]}
 
 # ---------------------------------------------------------------- when money is sent
-SENDING = {"storeDays": ("Stores: days after delivery", "", "number", 2), "newDays": ("Stores: days, in the first month", "Empty: the same", "number", None), "goldDays": ("Stores: days, Gold and higher", "Empty: the same", "number", None),
-           "driverDays": ("Delivery people: days after delivery", "", "number", 2), "creatorDays": ("Creators: days after delivery", "", "number", 2), "least": ("Smallest amount to send", "Less waits for the next day", "paise", None), "stopOwing": ("Open penalty: no new orders until it is paid", "", "switch", True)}
+SENDING = {"storeDays": ("Stores: days after delivery", "", "number", 2), "newDays": ("Stores: days, in the first month", "Counts before Gold. Empty: the same", "number", None), "goldDays": ("Stores: days, Gold and higher", "Plans with the level Gold, Platinum or Diamond. Empty: the same", "number", None),
+           "driverDays": ("Delivery people: days after delivery", "", "number", 2), "creatorDays": ("Creators: days after delivery", "Nothing uses this yet: the shop pays no creators", "number", 2), "least": ("Smallest amount to send", "Less waits for the next day", "paise", None), "stopOwing": ("Open penalty: no new orders until it is paid", "", "switch", True)}
 FIXED = [("feeFirst", "Our fee is taken off first", "Always"), ("problemWaits", "A buyer reported a problem: that order waits", "Always"), ("earned", "Earned money is still sent when a penalty is open", "Always")]
 def sending(db: Session) -> dict: v = _kv(db, SEND); return {k: v.get(k, x[3]) for k, x in SENDING.items()}
 
@@ -262,7 +262,7 @@ def sending(db: Session) -> dict: v = _kv(db, SEND); return {k: v.get(k, x[3]) f
 def send_desk(db: Session, a: M.User, q: SA.Ask) -> dict:
     v = sending(db); T = S.ShopSettlement; day = func.to_char(func.timezone("Asia/Kolkata", func.to_timestamp(T.at / 1000)), "YYYY-MM-DD")
     rows = db.execute(select(day, func.count(), func.sum(T.amount), func.count().filter(T.state.in_(("waiting", "held")))).group_by(day).order_by(day.desc()).limit(31)).all()
-    return {"note": "The payment company holds the money and sends it. LoopVib gets only its fee.", "head": ["Day", "Orders", "To stores", "Waiting"], "rows": [{"id": d, "cells": [d, n, {"paise": int(s or 0)}, w]} for d, n, s, w in rows], "next": None,
+    return {"note": "The payment company holds the money and sends it. LoopVib gets only its fee. Other days for one store, plan or kind: Plans, or Times and limits.", "head": ["Day", "Orders", "To stores", "Waiting"], "rows": [{"id": d, "cells": [d, n, {"paise": int(s or 0)}, w]} for d, n, s, w in rows], "next": None,
             "settings": [*({"key": k, "name": n, "note": t, "kind": kind, "value": v[k]} for k, (n, t, kind, _) in SENDING.items()), *({"key": k, "name": n, "note": t, "kind": "switch", "value": True, "locked": True} for k, n, t in FIXED)]}
 
 @SA.save("sending")
