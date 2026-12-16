@@ -47,5 +47,7 @@ def test_one_more_paper_and_a_no_with_a_reason(client, admin, monkeypatch):
 
 def test_only_staff_who_may_open_papers(client, admin, riya, monkeypatch):
     monkeypatch.setitem(BASE["features"], "shop", True); assert client.get(f"{ONE}/t_pap", headers=riya).status_code == 403
+    assert "papers" in {d["key"] for d in client.get("/admin/shop", headers=admin).json()["desks"]}
     monkeypatch.setattr(R.SA, "_may", lambda db, a, area, write=False: area != "trust_docs")
+    assert "papers" not in {d["key"] for d in client.get("/admin/shop", headers=admin).json()["desks"]}      # no desk in the list that would only say no
     assert client.get(ONE, headers=admin).status_code == 403 and client.get(f"{ONE}/t_pap", headers=admin).status_code == 403 and post(client, admin, ONE, "t_pap", "more").status_code == 403
