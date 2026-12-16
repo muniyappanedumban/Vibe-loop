@@ -15,7 +15,7 @@ def put(c, admin, key, on, **more): return c.put(f"/admin/main-switches/{key}", 
 
 def test_the_six_and_their_defaults(client, admin, riya):
     r = rows(client, admin)
-    assert list(r) == ["adsApp", "adsWeb", "landing", "hush", "glow", "rji"]
+    assert list(r) == ["adsApp", "adsWeb", "landing", "webApp", "hush", "glow", "rji"]
     assert r["hush"]["on"] and r["glow"]["on"]                                   # the app itself is on
     assert not r["rji"]["on"] and not r["adsWeb"]["on"] and not r["landing"]["on"]   # new parts start off
     assert r["adsWeb"]["needsAddress"] and r["landing"]["needsAddress"]

@@ -27,22 +27,6 @@
     "line": "A sentence to RAJI opens the right part with the words filled in. RAJI saves nothing itself: the person taps Save.",
     "name": "RAJI: Help with the new parts"
   },
-  "shopKitchen": {
-    "line": "Kitchens see what to cook next and say when it is ready.",
-    "name": "Kitchen screen"
-  },
-  "shopList": {
-    "line": "A store brings in its products from Excel or CSV.",
-    "name": "Products from a list"
-  },
-  "shopLogo": {
-    "line": "A store finds a name and makes its own logo.",
-    "name": "Name and logo"
-  },
-  "shopPhotos": {
-    "line": "A store adds many photos at once, and the photos are sorted into products.",
-    "name": "Products from many photos"
-  },
   "sideBySide": {
     "line": "A card that compares two things: names, up to five lines for each, in Design maker.",
     "name": "Two things side by side"
@@ -134,6 +118,18 @@
   "homeWidget": {
     "name": "Home screen widget",
     "line": "People can put LoopVib on their home screen: new message and alert numbers and a post button, no chat words. Needs the next app version."
+  },
+  "shopRing": {
+    "name": "Orders that ring",
+    "line": "A new order or delivery job rings like a call until somebody answers. Needs the next app version."
+  },
+  "shopDrivers": {
+    "name": "Delivery people",
+    "line": "People join to deliver orders. Nobody gets a job before staff accepted every paper."
+  },
+  "shopLiveMap": {
+    "name": "Where my order is",
+    "line": "Buyers see the driver on a map while the order is on the way. Gone when the job ends."
   },
   "liveLocation": {
     "name": "Live location in a chat",
@@ -3159,18 +3155,6 @@
     "name": "Talk to RAJI",
     "line": "A call-like screen where a person speaks with RAJI and hears the answer. The phone turns speech into words; no sound is sent or kept."
   },
-  "rajiTalkOver": {
-    "name": "Speak over RAJI",
-    "line": "In Talk to RAJI, RAJI stops by itself when it hears the person speak. It happens on the phone; no sound is sent or kept."
-  },
-  "rajiPaper": {
-    "name": "RAJI reads a paper",
-    "line": "A photo of a bill or a letter: RAJI says the last day and the amount and offers a reminder. The photo is deleted after."
-  },
-  "rajiHelp": {
-    "name": "Try RAJI and talk to a person",
-    "line": "Help by RAJI also shows three things to try, the person's own tickets and a way to reach your team."
-  },
   "rjiGroupHelp": {
     "name": "RAJI in a group chat",
     "line": "Members can ask RAJI a question in a group. The group's owner or an admin turns it on. RAJI never reads the group."
@@ -3431,6 +3415,14 @@
     "name": "Cards and bank",
     "line": "Needs a payment company."
   },
+  "shopOnLoopvib": {
+    "name": "Order on LoopVib",
+    "line": "Buyers pay and follow the order here."
+  },
+  "shopToStore": {
+    "name": "Order straight from the store",
+    "line": "The order goes to the store in a chat. The store takes the money."
+  },
   "shopNear": {
     "name": "Shops near me",
     "line": "Shops near the person, on a list and on the map."
@@ -3447,8 +3439,60 @@
     "name": "Our own apps",
     "line": "Dendo Food, NXA Ride and later apps: open, install, join, and see their orders here."
   },
+  "shopGuides": {
+    "name": "Guides",
+    "line": "Short drawn films that show how the shop works."
+  },
+  "shopPicture": {
+    "name": "Opening picture",
+    "line": "A picture when the shop opens, once a day. One tap skips it."
+  },
+  "shopKitchen": {
+    "line": "Kitchens see what to cook next and say when it is ready.",
+    "name": "Kitchen screen"
+  },
+  "shopList": {
+    "line": "A store brings in its products from Excel or CSV.",
+    "name": "Products from a list"
+  },
+  "shopLogo": {
+    "line": "A store finds a name and makes its own logo.",
+    "name": "Name and logo"
+  },
+  "shopPhotos": {
+    "line": "A store adds many photos at once, and the photos are sorted into products.",
+    "name": "Products from many photos"
+  },
+  "rajiTalkOver": {
+    "name": "Speak over RAJI",
+    "line": "In Talk to RAJI, RAJI stops by itself when it hears the person speak. It happens on the phone; no sound is sent or kept."
+  },
+  "rajiPaper": {
+    "name": "RAJI reads a paper",
+    "line": "A photo of a bill or a letter: RAJI says the last day and the amount and offers a reminder. The photo is deleted after."
+  },
+  "rajiHelp": {
+    "name": "Try RAJI and talk to a person",
+    "line": "Help by RAJI also shows three things to try, the person's own tickets and a way to reach your team."
+  },
   "shopBack": {
     "name": "Tell me when it is back",
     "line": "A message when a product that was out of stock can be ordered again."
+  },
+  "shopLiveMap": {
+    "name": "Live map of a delivery",
+    "line": "The buyer sees where the order is, only while it is on the way."
+  },
+  "shopRing": {
+    "name": "Ring for a new order",
+    "line": "A store's or delivery person's phone rings for a new order or job."
+  },
+  "shopOwnApps": {
+    "name": "Our own apps",
+    "line": "Our other apps, each opened in LoopVib or in its own app."
+  },
+  "shopBrands": {
+    "name": "Other brands",
+    "line": "A page with links to partner brands. Marked Partner or Sponsored."
   }
 }

@@ -173,6 +173,27 @@
     "place": "The phone's home screen",
     "status": "development"
   },
+  "shopRing": {
+    "name": "Orders that ring",
+    "purpose": "A new order rings on the store's phones, a new job on the driver's, until somebody answers or the time ends. Full screen on Android when the person allows it. No name or address on a locked phone",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopDrivers": {
+    "name": "Delivery people",
+    "purpose": "People aged 18 or over join to deliver with their own two or three-wheeler: papers, a staff check, jobs near their place, the door code, nobody at home, the day's money and help. Staff say the final yes",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopLiveMap": {
+    "name": "Where my order is",
+    "purpose": "The buyer sees the driver on a map while the order is on the way. Only the newest place is kept, and it is gone when the job ends",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
   "liveLocation": {
     "name": "Live location in a chat",
     "purpose": "A person shares where they are with one chat, for a time they pick. It ends by itself, and they can stop it at any moment. Adults only",

@@ -11,6 +11,8 @@ import { KIT } from '../App';
 import { api, useApi, uploadFile } from '../api';
 import { BrandTools } from './BrandTools';
 import { PromoEdit } from './PromoEdit';
+import { MAKE_TABS, MakeSend, type MakeTab } from './MakeSend';
+import { may, type Make } from '../makeSend';
 import { PromoSeen, PromoSummary } from './PromoRules';
 import { NAMES } from '../promoRules';
 import { reachLine } from '../reachLine';
@@ -50,22 +52,24 @@ const REVIEW = ['approve', 'request_changes', 'reject'];
 const TONE: Record<string, string> = { live: 'mint', approved: 'mint', scheduled: 'blue', in_review: 'amber', changes_requested: 'amber', paused: 'gray', on_hold: 'amber',
   draft: 'gray', completed: 'gray', rejected: 'red', stopped: 'red', archived: 'gray' };
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-type Tab = 'settings' | 'brands' | 'promotions' | 'rules';
+type Tab = MakeTab | 'settings' | 'brands' | 'promotions' | 'rules';
 
 export function PromotionCentre() {
   const { Card } = KIT;
-  const [tab, setTab] = useState<Tab>('promotions'); const [msg, setMsg] = useState<string | null>(null);
+  const make = useApi<Make>('/admin/make'); const m = make.data?.on ? make.data : null; const [picked, setTab] = useState<Tab | null>(null);      // makeSend off, or not on this server: the centre as it was
+  const steps = m ? MAKE_TABS.filter(([, , role]) => !role || may(m, role)) : []; const tab: Tab = picked ?? steps[0]?.[0] ?? 'promotions'; const mine = steps.find(([k]) => k === tab); const [msg, setMsg] = useState<string | null>(null);
   const go = async (fn: () => Promise<unknown>, ok: string, after?: () => void) => { try { const r = await fn() as { approvalRequired?: boolean } | null;
     setMsg(r?.approvalRequired ? 'Sent for approval — a second person must approve it' : ok); after?.(); } catch (e) { setMsg((e as Error).message); } };
   return (
     <div className="grid">
-      <Card title="Promotion Centre" extra={<div className="row">
-        {([['promotions', 'Promotions'], ['brands', 'Brands'], ['rules', 'Announcement rules'], ['settings', 'Settings']] as [Tab, string][]).map(([k, l]) =>
+      <Card title="Promotion Centre" extra={<div className="row wrap">
+        {([...steps.map(([k, l]) => [k, l]), ['promotions', 'Promotions'], ['brands', 'Brands'], ['rules', 'Announcement rules'], ['settings', 'Settings']] as [Tab, string][]).map(([k, l]) =>
           <button key={k} className={'btn sm ' + (tab === k ? 'prism' : 'ghost')} onClick={() => { setTab(k); setMsg(null); }}>{l}</button>)}
       </div>}>
-        <p className="note">Our own promotions and in-app messages. Never shown in Hush (in-app messages there are non-commercial only). Paid business ads stay in Ads Desk.</p>
+        <p className="note">{m ? 'Everything LoopVib itself shows or sends. Never in private chats or private groups. Paid business ads stay in Ads Desk.' : 'Our own promotions and in-app messages. Never shown in Hush (in-app messages there are non-commercial only). Paid business ads stay in Ads Desk.'}</p>
         {msg && <div className="note" role="status">{msg}</div>}
       </Card>
+      {m && mine && <MakeSend tab={mine[0]} m={m} reload={make.reload} go={go} />}
       {tab === 'settings' && <SettingsTab go={go} />}
       {tab === 'brands' && <BrandsTab go={go} />}
       {tab === 'promotions' && <><PromoSummary /><PromotionsTab go={go} /></>}

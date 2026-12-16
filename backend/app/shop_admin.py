@@ -20,7 +20,7 @@ May this person use a part:  on(db, u, "shopRewards")      master switch + part 
 """
 import dataclasses, re
 from typing import Callable
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -31,7 +31,8 @@ from .feature_registry import META
 from .geo_india import GeoDistrict, GeoState, ensure_seed
 from .kvutil import kv_lock
 from .perms import perm, user_perms
-from .security import audit, current_user
+from .routes_roles import _stepup, owner_only
+from .security import audit
 
 router = APIRouter(tags=["shop-admin"])
 MASTER = "shop"
@@ -44,6 +45,9 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopParcels": ("Parcels", "People send a parcel with a delivery person.", "Ways to deliver"),
     "shopPrint": ("Printing and Xerox", "People send a file and collect the pages. The file is deleted after that.", "Ways to deliver"),
     "shopRide": ("NXA Ride", "A button that opens the NXA Ride app.", "Ways to deliver"),
+    "shopOnLoopvib": ("Order on LoopVib", "Buyers pay and follow the order here.", "Who takes the order"),
+    "shopLinks": ("Order on the store's own website or app", "We open the store's page. The store takes the money and delivers.", "Who takes the order"),
+    "shopToStore": ("Order straight from the store", "The order goes to the store in a chat. The store takes the money.", "Who takes the order"),
     "shopBookings": ("Bookings", "Book a table, a room or a visit, with a QR ticket.", "Ways to buy"),
     "shopRepeat": ("Order every day or week", "The same order comes again. When off, running ones finish and no new one starts.", "Ways to buy"),
     "shopLater": ("Order for later", "Choose a day for the order.", "Ways to buy"),
@@ -51,17 +55,26 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopBulk": ("Large orders", "A lower price for many pieces.", "Ways to buy"),
     "shopVoice": ("Order by voice", "Say what you need.", "Ways to buy"),
     "shopCompare": ("Compare", "Two or three products side by side.", "Ways to buy"),
+    "shopNear": ("Shops near me", "Shops near the person, on a list and on the map.", "Ways to buy"),
+    "shopVideos": ("Products in videos and posts", "People choose whether they see products in videos and posts.", "Ways to buy"),
+    "shopPriceDrop": ("Price drop messages", "A message when something on a person's wish list gets cheaper.", "Ways to buy"),
+    "shopBack": ("Tell me when it is back", "A message when a product that was out of stock can be ordered again.", "Ways to buy"),
     "shopWishes": ("Wish list", "Keep a product for later.", "Ways to buy"),
     "shopPosts": ("Buy from a video or a post", "A product button on a video or a post.", "Ways to buy"),
-    "shopLinks": ("Products of other stores", "Products that open the other store's page or app.", "Who sells"),
     "shopCreators": ("Creators sell", "A creator sells own products or earns a share.", "Who sells"),
     "shopBranches": ("Branches and suppliers", "One store with several places. When off it is hidden and the list is kept.", "Who sells"),
     "shopDrivers": ("Delivery people", "People join to deliver.", "Who sells"),
+    "shopLiveMap": ("Live map of a delivery", "The buyer sees where the order is, only while it is on the way.", "Who sells"),
+    "shopRing": ("Ring for a new order", "A store's or delivery person's phone rings for a new order or job.", "Who sells"),
+    "shopOwnApps": ("Our own apps", "Our other apps, each opened in LoopVib or in its own app.", "Ways to buy"),
+    "shopBrands": ("Other brands", "A page with links to partner brands. Marked Partner or Sponsored.", "Ways to buy"),
     "shopOffers": ("Offers", "Offer codes of stores and of LoopVib.", "Extras"),
     "shopBack": ("Tell me when it is back", "One notification when a product is back or the store opens.", "Extras"),
     "shopRewards": ("Rewards", "Points for orders.", "Extras"),
     "shopReviews": ("Reviews", "Stars and words from buyers.", "Extras"),
     "shopRaji": ("RAJI in the shop", "RAJI helps buyers, stores and delivery people.", "Extras"),
+    "shopGuides": ("Guides", "Short drawn films that show how the shop works.", "Extras"),
+    "shopPicture": ("Opening picture", "A picture when the shop opens, once a day. One tap skips it.", "Extras"),
     "shopFeatured": ("Shop ads", "A store pays to be shown first. Marked Sponsored.", "Extras"),
     "shopWallet": ("Wallets", "Stores and delivery people keep money for LoopVib's plans and fees only.", "Money"),
     "shopCash": ("Cash on delivery", "The buyer pays at the door.", "Money"),
@@ -145,7 +158,7 @@ DESKS: dict[str, Desk] = {}; TILES: list[Callable] = []
 
 def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None):
     """by_place=False: the rows have no place, so only staff for all of India open it. busy(db): still shown while the shop is off."""
-    if area not in AREAS or not re.fullmatch(r"[a-z][a-z0-9-]{1,30}", key) or (group or name) not in GROUPS: raise ValueError(f"shop desk {key}")
+    if area not in AREAS or not re.fullmatch(r"[a-z][A-Za-z0-9-]{1,30}", key) or (group or name) not in GROUPS: raise ValueError(f"shop desk {key}")
     def add(fn):
         if key in DESKS: raise ValueError(f"shop desk {key} is there already")
         DESKS[key] = Desk(key, name, group or name, area, part, by_place, busy, fn); return fn
@@ -184,13 +197,14 @@ def home(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
             "where": {"states": w.states, "districts": w.districts}}
 
 
+# perm() at the door of each: staff only, whatever a desk does later; the right of the desk's own area is asked inside (_staff)
 @router.get("/admin/shop/desks/{key}")
 def read(key: str, request: Request, q: str = Query("", max_length=80), state: str = Query("", max_length=4), district: str = Query("", max_length=90), tab: str = Query("", max_length=30),
          after: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
     if (state or district) and not (w.covers(state or district.split(":")[0], district or None) or (not district and any(x.startswith(state + ":") for x in w.districts))): raise HTTPException(403, "Your access doesn't cover this place")
-    return {"key": key, "name": d.name, "canChange": _may(db, a, d.area, True), "opens": d.one is not None, **d.read(db, a, Ask(w, q.strip(), state, district, tab, after, limit))}
+    return {"key": key, "name": d.name, "canChange": _may(db, a, d.area, True), "opens": d.one is not None, "byPlace": d.by_place, **d.read(db, a, Ask(w, q.strip(), state, district, tab, after, limit))}
 
 
 def _row(db: Session, d: Desk, w: Where, a: M.User, rid: str) -> dict:
@@ -228,10 +242,34 @@ def settings(key: str, b: SaveIn, request: Request, u: M.User = Depends(perm()),
     d.save(db, a, b.values); audit(db, a.handle, f"shop.{key}.rules"[:80], f"{', '.join(sorted(b.values))[:200]}: {b.reason.strip()}"); db.commit(); return {"said": "Saved"}
 
 
+@router.get("/admin/shop/files/{key}.csv")
+def file(key: str, request: Request, q: str = Query("", max_length=80), state: str = Query("", max_length=4), tab: str = Query("", max_length=30), u: M.User = Depends(perm()), db: Session = Depends(get_db)):
+    """What the desk shows, up to 5,000 lines: the same rights, the same places, the same words."""
+    import csv, io
+    from datetime import datetime, timedelta, timezone
+    from .routes_ad_billing import csv_safe
+    if key not in DESKS: raise HTTPException(404, "Not found")
+    a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
+    if state and not (w.covers(state) or any(x.startswith(state + ":") for x in w.districts)): raise HTTPException(403, "Your access doesn't cover this place")
+    def word(c) -> str:
+        if isinstance(c, dict): c = f"{c['paise'] / 100:.2f}" if "paise" in c else f"{datetime.fromtimestamp(c['at'] / 1000, timezone(timedelta(hours=5, minutes=30))):%Y-%m-%d %H:%M}" if c.get("at") is not None else "Not set"
+        return csv_safe({True: "On", False: "Off", None: ""}[c] if c is None or isinstance(c, bool) else str(c))
+    out = io.StringIO(); put = csv.writer(out); after, n = "", 0
+    while n < 5000:
+        r = d.read(db, a, Ask(w, q.strip(), state, "", tab, after, 100)); rows = [x for x in r.get("rows") or [] if x["id"] != "new"]
+        if not n and not after: put.writerow([csv_safe(str(h)) for h in r.get("head") or []])
+        for x in rows: put.writerow([word(c) for c in x["cells"]])
+        n += len(rows); last, after = after, r.get("next") or ""
+        if not after or after == last: break
+    audit(db, a.handle, f"shop.{key}.file"[:80], f"{n} lines"); db.commit()
+    return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="shop-{key}.csv"', "Cache-Control": "no-store"})
+
+
 # ---------------------------------------------------------------- services in each place
 def _names(db: Session, key: str) -> dict | None:
     if key == "IN": return {"key": key, "name": "All India", "state": None, "district": None}
     if key.startswith("store:"): return {"key": key, "name": key[6:], "state": None, "district": None}
+    ensure_seed(db)      # a real place is never refused on a database that has no places yet
     if ":" in key: r = db.get(GeoDistrict, key); s = db.get(GeoState, r.state_code) if r else None; return {"key": key, "name": f"{r.name}, {s.name if s else r.state_code}", "state": r.state_code, "district": key} if r else None
     r = db.get(GeoState, key); return {"key": key, "name": r.name, "state": key, "district": None} if r else None
 
@@ -272,6 +310,43 @@ def parts(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db
     from .config_resolver import resolve
     f = resolve(db, None, narrow=False)["features"]; w = [(MASTER, ("Shop", "The main switch. Everything below needs it.", "Shop")), *PARTS.items()]
     return {"must": [{"name": n, "who": who} for n, who in MUST], "parts": [{"key": k, "name": n, "line": line, "group": g, "on": f.get(k) is True} for k, (n, line, g) in w]}
+
+
+# ---------------------------------------------------------------- staff: a ready role and its places, saved together
+READY = {"shop_manager": "Shop manager", "shop_finance": "Shop finance", "shop_support": "Shop support", "shop_papers": "Shop paper checker"}      # = the permission groups of the same name
+
+def _rights(perms) -> dict: return {k: f"{k}.write" in perms for k in ("shop_stores", "shop_drivers", "shop_money", "shop_help", "config")}
+
+@router.get("/admin/shop/staff")
+def staff(a: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db)):
+    """Who holds a role with a right in the shop, and where."""
+    from .perms import STAFF_ROLES
+    out = []
+    for u in db.scalars(select(M.User).where(M.User.role.in_([r for r in STAFF_ROLES])).order_by(M.User.handle).limit(500)):
+        p = user_perms(db, u)
+        if not any(x.startswith("shop_") for x in p): continue
+        w = where_of(db, u); names = [n["name"] for k in (*[s for s in w.states if not any(d.startswith(s + ":") for d in w.districts)], *w.districts) if (n := _names(db, k))]
+        r = db.get(M.KV, ("custom_role", f"user:{u.id}")) if u.role == "custom" else None
+        out.append({"id": u.id, "handle": u.handle, "name": u.name, "role": READY.get((r.value or {}).get("name", "")) if r else None, "kind": u.role, "places": names, **_rights(p)})
+    return {"roles": [{"key": k, "name": n} for k, n in READY.items()], "people": out, "canGive": a.role == "owner"}
+
+class StaffIn(BaseModel): role: str; states: list[str] = Field(default_factory=list, max_length=40); districts: list[str] = Field(default_factory=list, max_length=100); reason: str = Field(min_length=5, max_length=300)
+
+@router.put("/admin/shop/staff/{uid}")
+def put_staff(uid: str, b: StaffIn, a: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+    """One save for both, so that nobody has the role for all of India first. No state and no city = all of India. Their other limits stay."""
+    from .kvutil import kv_put
+    from .perms import PERMISSION_GROUPS
+    from .review_account import marked
+    from .staff_security import SCOPE_NS, scope
+    ensure_seed(db); t = db.get(M.User, uid)
+    if not t or t.id == a.id or t.role in ("owner", "super_admin", "security_admin") or marked(db, t.id): raise HTTPException(404, "User not found")
+    if b.role not in READY: raise HTTPException(400, "Unknown role")
+    if bad := [x for x in b.states if not db.get(GeoState, x)] + [x for x in b.districts if not db.get(GeoDistrict, x)]: raise HTTPException(400, f"No such place: {bad[0][:40]}")
+    if not db.get(M.KV, ("custom_role", f"def:{b.role}")): kv_put(db, "custom_role", f"def:{b.role}", {"label": READY[b.role], "groups": [b.role], "perms": sorted(PERMISSION_GROUPS[b.role]), "by": a.handle, "at": M.now_ms()})
+    old = scope(db, uid); old.pop("set", None); cities = sorted(set(b.districts)); states = sorted({*b.states, *(d.split(":")[0] for d in cities)})
+    kv_put(db, SCOPE_NS, uid, {**old, "zones": states, "districts": cities}); kv_put(db, "custom_role", f"user:{uid}", {"name": b.role}); t.role = "custom"
+    audit(db, a.handle, "shop.staff", f"{t.handle}: {READY[b.role]}, {', '.join([*states, *cities])[:160] or 'all of India'} · {b.reason.strip()}"); db.commit(); return {"said": "Saved"}
 
 
 # ---------------------------------------------------------------- history
