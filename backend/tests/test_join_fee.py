@@ -118,10 +118,10 @@ def test_off_nothing_is_asked_or_written(client, riya):
 def test_a_new_account_waits_pays_once_and_is_open(client, riya, open_):
     uid, h = person(client); j = client.get("/me/join", headers=h).json()
     assert (j["state"], j["kind"], j["need"], j["fee"]["amount"]) == ("wait", "join", None, 50_000) and j["refund"] is None
-    r = client.get("/glow/feed", headers=h) if client.get("/glow/feed", headers=riya).status_code == 200 else client.get("/me/places", headers=h)
+    r = client.get("/notices", headers=h)
     assert r.status_code == 403 and r.json()["code"] == "join_fee" and r.headers["x-error-code"] == "join_fee"
     for p in ("/me", "/me/orders", "/app-config", "/me/join/access"): assert client.get(p, headers=h).status_code == 200, p
-    assert client.get("/me/places", headers=riya).status_code != 403
+    assert client.get("/notices", headers=riya).status_code != 403
     assert client.post("/me/join/pay", headers=h, json={"amount": 50_000}).json()["code"] == "accept_texts"
     accept(uid); assert client.post("/me/join/pay", headers=h, json={"amount": 100}).json()["code"] == "price_changed"
     a = pay(client, uid, h, done=False); assert pay(client, uid, h, done=False)["orderId"] == a["orderId"]      # never a second page
@@ -130,7 +130,7 @@ def test_a_new_account_waits_pays_once_and_is_open(client, riya, open_):
     for _ in range(2):
         with SessionLocal() as db: o = db.get(M.Order, a["orderId"]); mark_paid(db, o.id, o.provider); db.commit()
     j = client.get("/me/join", headers=h).json(); assert (j["state"], j["why"], j["paid"]["orderId"]) == ("open", "paid", a["orderId"])
-    assert client.get("/me/places", headers=h).status_code != 403 and client.post("/me/join/pay", headers=h, json={"amount": 50_000}).json()["code"] == "already_open"
+    assert client.get("/notices", headers=h).status_code != 403 and client.post("/me/join/pay", headers=h, json={"amount": 50_000}).json()["code"] == "already_open"
     assert [i["orderId"] if "orderId" in i else i["id"] for i in client.get("/me/invoices", headers=h).json()["items"]] == [a["orderId"]]
 
 def test_the_websocket_and_optional_sign_in(client, open_):
@@ -155,7 +155,10 @@ def test_each_account_follows_its_own_kind(client, open_, monkeypatch):
     assert client.get("/me/join", headers=h).json()["why"] == "off"
 
 def test_minor_and_store_are_free_until_the_admin_says_otherwise(client, admin, open_):
-    for k in ({"birth": "2010-01-01"}, {"X-App-Channel": "play"}): uid, h = person(client, **k); assert client.get("/me/join", headers=h).json()["why"] == ("minor" if "birth" in k else "store")
+    uid, h = person(client, **{"X-App-Channel": "play"}); assert client.get("/me/join", headers=h).json()["why"] == "store"
+    uid, h = person(client)      # somebody under 18 who was let in by a rule of the admin
+    with SessionLocal() as db: u = db.get(M.User, uid); u.profile = {**(u.profile or {}), "birthDate": "2012-01-01", "teen": True}; db.commit()
+    assert client.get("/me/join", headers=h).json()["why"] == "minor"
     yes(client, client.put("/admin/join/settings", headers=admin, json={"store": True, "refund": {"days": 7, "percent": 100}, **WHY}))
     uid, h = person(client, **{"X-App-Channel": "play"}); j = client.get("/me/join", headers=h).json(); assert j["state"] == "wait" and j["refund"]["days"] == 7
 
