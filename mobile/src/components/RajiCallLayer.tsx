@@ -49,20 +49,20 @@ export function RajiCallLayer({ callId, live, lang = 'en-IN', top = 124 }: { cal
 }
 
 /** My own speech to words, on this phone only (requiresOnDeviceRecognition). Off on the web and when the phone can't. */
-export function useHearMe(go: boolean, lang: string, send: (t: string) => void) {
-  const cb = useRef(send); cb.current = send;
+export function useHearMe(go: boolean, lang: string, send: (t: string) => void, part?: (t: string) => void) {      // part: the words so far, while the person is still speaking
+  const cb = useRef(send); cb.current = send; const pb = useRef(part); pb.current = part; const live = !!part;
   useEffect(() => {
     if (!go || Platform.OS === 'web') return;
     let S: any; let stopped = false; let again: any = null; const subs: any[] = [];
     try { S = require('expo-speech-recognition').ExpoSpeechRecognitionModule; } catch { return; }
     if (!S?.supportsOnDeviceRecognition?.()) return;
-    const start = () => { if (!stopped) try { S.start({ lang, interimResults: false, continuous: true, requiresOnDeviceRecognition: true, addsPunctuation: true }); } catch {} };
-    subs.push(S.addListener('result', (e: any) => { const t = String(e?.results?.[0]?.transcript ?? '').trim(); if (e?.isFinal && t) cb.current(t); }));
+    const start = () => { if (!stopped) try { S.start({ lang, interimResults: live, continuous: true, requiresOnDeviceRecognition: true, addsPunctuation: true, ...(live ? { iosVoiceProcessingEnabled: true } : {}) }); } catch {} };
+    subs.push(S.addListener('result', (e: any) => { const t = String(e?.results?.[0]?.transcript ?? '').trim(); if (e?.isFinal && t) cb.current(t); else if (t) pb.current?.(t); }));
     subs.push(S.addListener('end', () => { if (!stopped) again = setTimeout(start, 600); }));
     subs.push(S.addListener('error', (e: any) => { if (e?.error === 'not-allowed' || e?.error === 'language-not-supported') stopped = true; }));
     start();
     return () => { stopped = true; if (again) clearTimeout(again); subs.forEach(x => { try { x.remove(); } catch {} }); try { S.abort(); } catch {} };
-  }, [go, lang]);
+  }, [go, lang, live]);
 }
 
 const st = liveSheet(() => StyleSheet.create({
