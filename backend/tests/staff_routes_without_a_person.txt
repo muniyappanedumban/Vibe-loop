@@ -319,11 +319,10 @@
 /admin/shop/desks/{key}
 /admin/shop/desks/{key}/{rid}
 /admin/shop/places/{key}
-/admin/shop/files/{key}.csv
-/admin/shop/reports/{name}
 /admin/keys/{kid}/care
 /admin/story3d/reports/{h}
 /admin/studio/work/{jid}/{do}
 /admin/raji/pictures/{pid}
 /admin/raji/pictures/{pid}/image
 /admin/people-groups/{kind}
+/admin/institutions/{iid}/decide

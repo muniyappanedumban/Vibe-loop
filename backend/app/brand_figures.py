@@ -15,11 +15,12 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
 from .db import get_db
-from .employees import OURS, brands, by_handle
+from .employees import OURS, brands
 from .feature_registry import META
 from .kvutil import kv_lock, kv_put
 from .perms import perm
 from .security import audit
+from .v2common import find_by_handle
 
 KEY, NS, PEOPLE = "brandFigures", "brand_figures", "brand_figures_people"
 BASE["features"].setdefault(KEY, False); META.setdefault(KEY, ("money", "vibeloop9", "normal", []))
@@ -33,7 +34,7 @@ def _may(db: Session, a: M.User, brand: str) -> bool:
     r = db.get(M.KV, (PEOPLE, brand)); return a.role == "owner" or a.id in ((r.value if r else {}).get("ids") or [])
 def need(db: Session, a: M.User, brand: str) -> None:
     from .realtime import feature
-    if feature(db, a, KEY) is not True: raise HTTPException(404, "Not available")
+    if feature(db, a, "brandFigures") is not True: raise HTTPException(404, "Not available")
     if brand not in ours() or not _may(db, a, brand): raise HTTPException(404, "Not found")
 def _write(db: Session, a: M.User, brand: str, month: str, values: dict[str, int | None]) -> list[str]:
     """Only what changes gets a new name and time."""
@@ -66,7 +67,7 @@ def look(brand: str | None = None, months: int = Query(12, ge=1, le=60), a: M.Us
     mine = {k: v for k, v in ours().items() if _may(db, a, k)}
     if brand is None:
         from .realtime import feature
-        if feature(db, a, KEY) is not True: raise HTTPException(404, "Not available")
+        if feature(db, a, "brandFigures") is not True: raise HTTPException(404, "Not available")
         return {"brands": mine, "money": MONEY, "counts": COUNTS}
     need(db, a, brand); rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(brand + ":", autoescape=True)).order_by(M.KV.key.desc()).limit(months))
     return {"brand": brand, "name": mine[brand], "money": MONEY, "counts": COUNTS, "words": "Typed by staff. LoopVib doesn't read these numbers from the app.", "items": [{"month": r.key.rsplit(":", 1)[1], "values": r.value} for r in rows if r.value]}
@@ -104,7 +105,7 @@ def put_people(b: PeopleIn, a: M.User = Depends(F), db: Session = Depends(get_db
     if a.role != "owner": raise HTTPException(403, "Only the owner names people here")
     ids = []
     for h in b.handles:
-        u = by_handle(db, h)
+        u = find_by_handle(db, h)
         if not u or not is_staff(u): raise HTTPException(400, f"{h[:60]} isn't on the staff")
         ids.append(u.id)
     kv_put(db, PEOPLE, b.brand, {"ids": sorted(set(ids))}); audit(db, a.handle, "brand.figures_people", f"{b.brand} {len(ids)}: {b.reason.strip()}"); db.commit(); return {"ok": True}

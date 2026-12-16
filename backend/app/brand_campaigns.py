@@ -51,7 +51,7 @@ class Rating(Base):
 
 def on(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
-    return u is not None and feature(db, u, "partnerships") is True and feature(db, u, KEY) is True
+    return u is not None and feature(db, u, "partnerships") is True and feature(db, u, "brandCampaigns") is True
 def need(db: Session, u: M.User) -> None:
     from .adult import need_adult
     if not on(db, u): raise HTTPException(404, "Not available")

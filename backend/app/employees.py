@@ -25,6 +25,7 @@ from .own_apps import ROWS
 from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user
+from .v2common import find_by_handle
 
 KEY, VERSION = "employees", "work-1"
 BASE["features"].setdefault(KEY, False); META.setdefault(KEY, ("core", "vibeloop9", "normal", []))
@@ -60,12 +61,9 @@ class WorkRecord(Base):
 
 def on(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
-    return u is not None and feature(db, u, KEY) is True
+    return u is not None and feature(db, u, "employees") is True
 def need(db: Session, u: M.User) -> None:
     if not on(db, u): raise HTTPException(404, "Not available")
-def by_handle(db: Session, h: str) -> M.User | None:
-    """Handles are kept with the @; people type them with it or without."""
-    return db.scalar(select(M.User).where(func.lower(M.User.handle) == "@" + h.strip().lstrip("@").lower()))
 def brands() -> dict[str, str]:
     out = {OURS: "LoopVib"}
     for r in ROWS: out.setdefault(r["app"], r["name"])      # the first row of an app is the app itself
@@ -223,7 +221,7 @@ class InviteIn(BaseModel): handle: str = Field(min_length=2, max_length=60); bra
 @router.post("/admin/team/invite")
 def invite(b: InviteIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     from .adult import is_minor
-    need(db, a); u = by_handle(db, b.handle)
+    need(db, a); u = find_by_handle(db, b.handle)
     if not u or is_minor(u): raise HTTPException(404, "No adult with this name on LoopVib")
     if b.brand not in brands(): raise HTTPException(400, "Choose one of the brands")
     from .kvutil import kv_lock; kv_lock(db, "employees", u.id)      # two invitations at once

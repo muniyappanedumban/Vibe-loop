@@ -20,12 +20,12 @@ from sqlalchemy.orm import Session
 from . import campus_buzz as C, models as M
 from .config_resolver import BASE
 from .db import get_db
-from .employees import by_handle
 from .feature_registry import META
 from .kvutil import kv_lock, kv_put
 from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user
+from .v2common import find_by_handle
 
 KEY, MINORS, NS, MEMBER = "institutions", "institutionMinors", "institution", "inst_member"
 for k, risk, needs in ((KEY, "normal", ["campusBuzz"]), (MINORS, "high", [KEY])): BASE["features"].setdefault(k, False); META.setdefault(k, ("core", "vibeloop9", risk, needs))
@@ -35,19 +35,19 @@ router = APIRouter(tags=["institutions"]); W = write_limit("post")
 
 def on(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
-    return u is not None and feature(db, u, "campusBuzz") is True and feature(db, u, KEY) is True
+    return u is not None and feature(db, u, "campusBuzz") is True and feature(db, u, "institutions") is True
 def need(db: Session, u: M.User) -> None:
     if not on(db, u): raise HTTPException(404, "Not available")
 def minor_ok(db: Session, u: M.User) -> bool:
     """Somebody known to be under 18 who may be a student: the switch, and a parent's yes for studies that still holds."""
     from .realtime import feature
     from .routes_trust import is_teen, studies_ok
-    return is_teen(u) and feature(db, u, MINORS) is True and studies_ok(db, u)
+    return is_teen(u) and feature(db, u, "institutionMinors") is True and studies_ok(db, u)
 def need_age(db: Session, u: M.User, role: str) -> None:
     from .adult import need_adult
     from .realtime import feature
     from .routes_trust import is_teen
-    if is_teen(u) and role == "student" and feature(db, u, MINORS) is True:
+    if is_teen(u) and role == "student" and feature(db, u, "institutionMinors") is True:
         if not minor_ok(db, u): raise HTTPException(403, {"code": "parent", "message": "A parent or guardian has to say yes first"})
         return
     need_adult(u, "This is for people 18 and over")
@@ -130,7 +130,8 @@ def members(iid: str, state: Literal["asked", "in", "out"] = "asked", after: str
     """Name, role and department. Somebody under 18 is never shown as that."""
     _run(db, u, iid)
     rows = list(db.scalars(select(M.KV).where(M.KV.ns == MEMBER, _like(iid), M.KV.value["state"].as_string() == state, M.KV.key > after).order_by(M.KV.key).limit(PAGE + 1)))
-    who = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([r.value["by"] for r in rows])))}
+    from .leaving import gone_for
+    who = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_([r.value["by"] for r in rows]))) if not gone_for(u, x)}
     return {"items": [{"userId": r.value["by"], "name": who[r.value["by"]].name, "handle": who[r.value["by"]].handle, **{k: r.value.get(k) for k in ("role", "department", "state", "at")}} for r in rows[:PAGE] if r.value["by"] in who], "next": rows[PAGE - 1].key if len(rows) > PAGE else None}
 class SetIn(BaseModel): state: Literal["in", "out"]; department: str | None = Field(None, max_length=60)
 @router.post("/institutions/{iid}/members/{uid}")
@@ -150,7 +151,7 @@ class AdminIn(BaseModel): handle: str = Field(min_length=2, max_length=60)
 @router.post("/institutions/{iid}/admins")
 def add_admin(iid: str, b: AdminIn, u: M.User = Depends(W), db: Session = Depends(get_db)):
     from .adult import is_known_adult
-    v = _run(db, u, iid, True); w = by_handle(db, b.handle)
+    v = _run(db, u, iid, True); w = find_by_handle(db, b.handle)
     if not w or not is_known_adult(w): raise HTTPException(404, "No adult with this name on LoopVib")
     if w.id in v["admins"] or w.id in v["asked"]: raise HTTPException(409, "This person is asked already")
     if len(v["admins"]) + len(v["asked"]) >= 20: raise HTTPException(409, "Twenty at most")
