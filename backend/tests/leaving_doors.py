@@ -80,6 +80,10 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "creator campaigns (brand_campaigns.py, vibeloop9): _two asks marketplace._away before anything of the other side is shown; the rest names the caller's own brand": [
+        "GET /applications/{aid}", "POST /applications/{aid}/agree", "POST /applications/{aid}/answer", "POST /applications/{aid}/dispute", "POST /applications/{aid}/offers", "POST /applications/{aid}/rate",
+        "POST /briefs", "POST /briefs/{bid}/invite", "POST /briefs/{bid}/{action}"],
+    "my own work and the institution I ask for (employees.py, institutions.py, vibeloop9): the one name is the caller's own, or the name of the place": ["GET /me/work", "POST /me/work/{eid}/yes", "POST /institutions"],
     "listen together (more_chat.py, vibeloop5): only for people of that chat; _listen asks gone_for before it names who is listening, and who added a song is an id. The scan reaches publish_msg through get_conv's own calls": [
         "GET /conv/{cid}/listen", "POST /conv/{cid}/listen"],
     "all my chat files (more_chat.py, vibeloop5): only files of chats the caller is in now; the one name is the chat's title, as the chat list shows it (chats stay for the other side); who sent a file is an id": [
@@ -468,6 +472,7 @@ KEPT = {
         "PUT /live-location/{sid}", "POST /me/all-bills/{source}/{bid}/share", "POST /shop/parcels"],
     "Long posts, read by vibeloop9: every post passes the feed's own _base and _visible before its writer is named": ["GET /reads"],
     "RAJI in Lift and an order read aloud, read by vibeloop10 (16 Dec). Both take their people only from lift.search and lift.work, which ask lift._hidden first (leaving, stopped or blocked is left out). /ask and /voice name a driver's first name from that search, places of our map, and the caller's own orders without the other side's name; /sorted gives order ids; /words gives places, distance and money and never a name": [
+        "POST /raji/screen/ask", "POST /rji/voice/turn",      # 17 Dec: the return rule of a thing the asking person bought themselves: the product and the store's name, never a person (raji_trust._bought)
         "POST /lift/raji/ask", "POST /lift/raji/voice", "GET /lift/raji/sorted", "GET /me/rings/{rid}/words"],
     "Event plans and many pictures at once, read by vibeloop7 (16 Dec). Only members of the plan's chat; own_plans._name asks gone_for before anybody is named. Many pictures (shop_base.store_of, the store's own people) answers with its own products and no person": [
         "GET /own-plans/{pid}", "PUT /own-plans/{pid}", "PUT /own-plans/{pid}/me", "POST /own-plans/{pid}/food", "DELETE /own-plans/{pid}/food/{fid}", "POST /shop/stores/{sid}/many-pictures"],
@@ -478,4 +483,8 @@ KEPT = {
     "Message plans of one's own business (biz_plan.py, vibeloop3): the names are the plan's, its list's and one's own business; who gets it is only a number, worked out after gone_for": ["GET /me/message-plans", "PUT /me/message-plans/{pid}", "POST /me/message-plans/{pid}/{what}"],
     "LoopVib Passport and LoopVib's own invoice to a store, read by vibeloop4 (17 Dec): the passport here is the caller's own (somebody else's is /users/{id}/loop-passport, which asks gone_for and the blocks); the invoice names the store and LoopVib, for the store's own people": [
         "GET /me/loop-passport", "GET /me/loop-passport/file", "GET /shop/stores/{sid}/fee-papers/{month}"],
+    "One's own special accounts (special_accounts.py, vibeloop2, 17 Dec; nobody else read it yet): the levels are names staff wrote; the one person named is the contact at LoopVib, left out when no longer staff, stopped or leaving (gone_for). The month is numbers only": [
+        "GET /me/special"],
+    "One's own folders with RAJI (raji_folders.py, vibeloop2, 17 Dec; nobody else read it yet): titles of one's own chats with RAJI, drafts, films, notes, files and pages; nobody else's words or name": [
+        "GET /raji/folders/pick", "GET /raji/folders/{fid}", "PATCH /raji/folders/{fid}", "POST /raji/folders", "POST /raji/folders/{fid}/items", "DELETE /raji/folders/{fid}/items/{kind}/{rid}"],
 }

@@ -14,7 +14,7 @@ KV: "aff_cfg"/"v" settings · "aff_prod"/product id · "aff_link"/code · "aff_b
 import secrets
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import BigInteger, cast, func, select
+from sqlalchemy import BigInteger, cast, func, select, true
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -49,12 +49,12 @@ def _product(db: Session, pid: str) -> M.Product:
     return p
 
 
-def _counts(db: Session, link: dict, c: dict) -> dict:
+def _counts(db: Session, link: dict, c: dict, span: tuple[int, int] | None = None) -> dict:
     """Real numbers for one link: buyers whose last opened link for this product is this one, and their paid, real orders inside the window.
-    Starts from the orders of this product, never from everybody who opened it."""
+    span: only orders made between these two moments. Starts from the orders of this product, never from everybody who opened it."""
     from .models_shop import ShopOrder as SO, ShopOrderLine as SL, ShopOrderPart as SP, ShopProblem as PB
     K = M.KV; T0 = cast(K.value["at"].as_string(), BigInteger); own = (link["by"], link["seller"]); pid = link["product"]; win = c["windowDays"] * DAY; orders, amount = 0, 0
-    here = lambda who, at: (K.ns == "aff_open") & (K.key == who + f":{pid}") & (K.value["code"].as_string() == link["code"]) & (T0 <= at) & (at <= T0 + win)      # noqa: E731
+    here = lambda who, at: (K.ns == "aff_open") & (K.key == who + f":{pid}") & (K.value["code"].as_string() == link["code"]) & (T0 <= at) & (at <= T0 + win) & ((at >= span[0]) & (at < span[1]) if span else true())      # noqa: E731
     q = select(func.count(), func.coalesce(func.sum(M.Order.amount), 0)).join(K, here(M.Order.user_id, M.Order.at)).where(M.Order.kind == "product", M.Order.ref_id == pid, M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.user_id.not_in(own))
     n, a = db.execute(q).one(); orders += n; amount += int(a)
     back = select(PB.id).where(PB.part_id == SP.id, PB.state.in_(("open", "staff", "agreed"))).exists()      # reported and not decided for the store: not counted
@@ -89,7 +89,7 @@ class LinkIn(BaseModel):
 
 @router.post("/affiliate/links")
 def make(b: LinkIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); enforce_write("assistant", u.id, client_ip(req)); p = _product(db, b.productId)
+    _on(db, u); enforce_write("assistant", u.id, client_ip(req), db, u); p = _product(db, b.productId)
     ok = db.get(M.KV, ("aff_prod", p.id))
     if not ok or not ok.value.get("on"): raise HTTPException(403, "The seller has not allowed links for this product")
     if p.creator_id == u.id: raise HTTPException(400, "You can't make an affiliate link for your own product")
@@ -126,7 +126,7 @@ class OpenIn(BaseModel):
 @router.post("/affiliate/open")
 def opened(b: OpenIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The buyer opened a link. Says which product to show; the last link opened for a product is the one that counts."""
-    _on(db, u); enforce_write("assistant", u.id, client_ip(req)); r = db.get(M.KV, ("aff_link", b.code))
+    _on(db, u); enforce_write("assistant", u.id, client_ip(req), db, u); r = db.get(M.KV, ("aff_link", b.code))
     if not r or r.value.get("paused"): raise HTTPException(404, "This link is not working")
     x = r.value
     note_open(db, u, x); db.commit()

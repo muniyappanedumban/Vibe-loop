@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 import httpx, websockets
 
 ap = argparse.ArgumentParser(); ap.add_argument("--base", default="http://127.0.0.1:58911"); ap.add_argument("--people", type=int, default=100)
-ap.add_argument("--admin", default="admin@vibeloop.app"); ap.add_argument("--json"); ap.add_argument("--shop", action="store_true", help="only the shop (virtual_testers_shop.py)"); ap.add_argument("--seed", type=int, default=23); A = ap.parse_args()
+ap.add_argument("--admin", default="admin@vibeloop.app"); ap.add_argument("--json"); ap.add_argument("--shop", action="store_true", help="only the shop and Lift (virtual_testers_shop.py, virtual_testers_lift.py)"); ap.add_argument("--seed", type=int, default=23); A = ap.parse_args()
 u_ = urlsplit(A.base)
 if u_.scheme != "http" or u_.hostname not in ("127.0.0.1", "localhost", "::1") or u_.username: sys.exit("Refused: this script writes data and only talks to this machine")
 if A.people < 8: sys.exit("At least 8 people")
@@ -470,6 +470,7 @@ async def main():
         async def shop():
             sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import virtual_testers_shop as S
             await S.run(sys.modules[__name__], a, ps); print(f"shop done after {time.time() - t0:.0f} s", flush=True)
+            import virtual_testers_lift as W; await W.run(sys.modules[__name__], a, ps); print(f"Lift and the parts of 17 Dec done after {time.time() - t0:.0f} s", flush=True)
         if A.shop:
             await shop()
             for k in turned: await step("admin: put back", a.turn(k, False))

@@ -58,7 +58,8 @@ def has(db: Session, u: M.User | None, key: str, rules: bool = True) -> bool:
         from .routes_subs import entitled, plan_features
         if (ss := seat_sub(db, u.id)) and entitled(ss) and key in plan_features(db, ss.plan_id): return True
     g = ((db.get(M.KV, (NS, u.id)) or M.KV(value={})).value or {}).get(key) or {}
-    return bool(g) and (g.get("until") is None or g["until"] > M.now_ms())
+    if bool(g) and (g.get("until") is None or g["until"] > M.now_ms()): return True
+    from .special_accounts import gives; return key not in FEATURE_KEYS and gives(db, u, key)      # the plan keys were asked in has_feature
 
 
 def grant(db: Session, uid: str, key: str, order_id: str, until: int | None, source: str) -> bool:

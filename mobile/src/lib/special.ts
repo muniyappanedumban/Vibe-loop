@@ -1,0 +1,19 @@
+// Special accounts: words and small pure helpers (tested). The server decides everything (backend/app/special_accounts.py; features.specialAccounts, OFF).
+export type State = 'invited' | 'asked' | 'refused' | 'no' | 'left' | 'ended' | 'proof' | 'soon' | 'paused' | 'on';
+export type Need = 'phone' | 'email' | 'papers';
+export type Month = { month: string; orders: number; amount: number; campaigns: number; goal: { what: 'orders' | 'campaigns'; n: number } | null; reached: boolean };
+export type Edition = { id: string; number: string; level: string; levelName: string; kind: string; state: State; start: number; end: number; brands: string[]; products: string[]; missing: Need[]; papersSent: number; terms: string;
+  yesAt: number | null; note: string; pausedUntil: number | null; tools: string[]; badge: boolean; contact: string | null; goal: Month['goal']; words: string; month?: Month };
+export type OpenLevel = { id: string; name: string; about: string; kinds: string[]; tools: string[]; needs: Record<Need, boolean>; terms: string };
+export type Mine = { items: Edition[]; hidden: boolean; open: OpenLevel[] };
+export const KIND: Record<string, string> = { brand: 'Brand', creator: 'Creator', ambassador: 'Ambassador', partner: 'Business partner', customer: 'Customer', employee: 'Employee', family: 'Family', college: 'College' };
+export const STATE: Record<State, string> = { invited: 'Your answer is needed', asked: 'We are looking at it', refused: 'Not accepted', no: 'You said no', left: 'You left', ended: 'Ended', proof: 'Something is missing', soon: 'Starts soon', paused: 'Paused', on: 'On' };
+export const TOOL: Record<string, string> = { auto_edits: 'Ready edits for videos', hd_download: 'HD downloads', uhd_download: '4K downloads', watermark_free: 'No watermark', extra_storage: 'More storage', advanced_filters: 'More filters', magic_filters: 'Magic filters',
+  story_analytics: 'Numbers for your stories', longer_moments: 'Longer stories', custom_moment_labels: 'Your own story labels', priority_support: 'Help comes first', creator_tools_pro: 'More creator tools', ad_free_glow: 'Glow without ads', business_team: 'A team for your business',
+  business_updates: 'Business updates', watch_party: 'Watch together', studio_video: 'Video studio', studio_audio: 'Sound studio', hd_export: 'HD films', uhd_export: '4K films', exclusive_access: 'Early look at new things', community_boost: 'Boost a group' };
+export const toolName = (k: string) => TOOL[k] ?? k.replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+/** Days left, counted up; null when that says nothing (not running, or more than 14 days). */
+export const daysLeft = (e: Pick<Edition, 'state' | 'end'>, now: number): number | null => { if (e.state !== 'on' && e.state !== 'paused') return null; const d = Math.ceil((e.end - now) / 86_400_000); return d > 14 ? null : Math.max(0, d); };
+/** How far the goal of this month is, 0 to 1. */
+export const share = (m: Month | undefined): number => (m?.goal ? Math.min(1, m[m.goal.what] / m.goal.n) : 0);
+export const closed = (s: State) => s === 'refused' || s === 'no' || s === 'left' || s === 'ended';

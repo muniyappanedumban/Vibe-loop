@@ -6,7 +6,7 @@
 Values must be JSON-serialisable. Every hit returns a fresh copy, so callers may mutate what they get."""
 import json, logging, threading, time
 from .config import REDIS_URL
-from .reqcache import drop, memo
+from .reqcache import drop, forget_resolved, memo
 
 log = logging.getLogger("vibeloop")
 PREFIX = "vl:c:"
@@ -15,6 +15,7 @@ class Cache:
     def __init__(self, url: str | None = REDIS_URL):
         self.url, self.r = url, None
         self.local: dict[str, tuple[float, str]] = {}; self.lock = threading.Lock()
+        self.parsed: dict[str, tuple[str, object]] = {}      # shared(): the stored text and what it says
         self.hits = self.misses = self.errors = 0
 
     @property
@@ -58,6 +59,24 @@ class Cache:
         except Exception as e: self.errors += 1; log.warning("cache set failed (%s)", type(e).__name__)
         return json.loads(json.dumps(val))  # same copy semantics as a hit
 
+    def shared(self, key: str):
+        """Like peek, but the SAME parsed object for every caller while the stored text is the same: read it, never change it. The text
+        itself is asked for each time, so this keeps nothing longer than the cache does; it only saves parsing it again."""
+        try: raw = self._get(key)
+        except Exception as e: self.errors += 1; log.warning("cache get failed (%s)", type(e).__name__); return None
+        if raw is None: self.parsed.pop(key, None); return None
+        hit = self.parsed.get(key)
+        if hit is not None and hit[0] == raw: self.hits += 1; return hit[1]
+        val = json.loads(raw)
+        if len(self.parsed) > 200: self.parsed.clear()      # bounded; a config is a few hundred KB
+        self.parsed[key] = (raw, val); return val
+
+    def shared_or_set(self, key: str, ttl: float, compute):
+        if ttl <= 0: return compute()
+        val = self.shared(key)
+        if val is not None: return val
+        self.misses += 1; val = json.loads(json.dumps(compute())); self.put(key, val, ttl); return val
+
     def peek(self, key: str):
         """The cached value or None (a cache error counts as a miss)."""
         try: raw = self._get(key)
@@ -70,7 +89,7 @@ class Cache:
 
     def incr(self, key: str) -> int | None:
         """A shared counter with no expiry (Redis INCR; in memory without Redis). None on a cache error."""
-        drop(("cache", key))
+        forget_resolved(); drop(("cache", key))
         try:
             if self.url: return int(self._redis().incr(PREFIX + key))
             with self.lock:
@@ -78,6 +97,7 @@ class Cache:
         except Exception as e: self.errors += 1; log.warning("cache incr failed (%s)", type(e).__name__); return None
 
     def delete(self, *keys: str):
+        forget_resolved()
         for k in keys: drop(("cache", k))
         with self.lock:
             for k in keys: self.local.pop(k, None)

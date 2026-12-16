@@ -80,7 +80,9 @@ def outside_zones(db: Session, zones: list[str], uid: str) -> bool:
     t = db.get(M.User, uid); return bool(t and (t.state or "").upper() not in zones)
 
 # A record in the path -> whose it is. Order matters: the first that fits.
-RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admin/posts/", "pid", lambda: (M.Post, "author_id")), ("/admin/kyc/", "cid", lambda: (M.User, "id")),
+RECORDS = (("/admin/team/records/", "rid", lambda: (__import__("app.employees", fromlist=["WorkRecord"]).WorkRecord, "by_id")),      # leave and expenses: who asked
+           ("/admin/team/", "eid", lambda: (__import__("app.employees", fromlist=["Employee"]).Employee, "user_id")),
+           ("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admin/posts/", "pid", lambda: (M.Post, "author_id")), ("/admin/kyc/", "cid", lambda: (M.User, "id")),
            ("/admin/case-files/person/", "cid", lambda: (M.User, "id")), ("/admin/case-files/ticket/", "cid", lambda: (M.Ticket, "reporter_id")),
            ("/admin/case-files/org/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),
            ("/admin/advertisers/", "aid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")), ("/admin/orgs/", "oid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),

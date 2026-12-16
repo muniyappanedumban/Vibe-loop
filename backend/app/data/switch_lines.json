@@ -1592,6 +1592,14 @@
     "name": "Learn Route ads (website)",
     "line": "Businesses can make Learn Route ads on the Ads website."
   },
+  "specialAccounts": {
+    "name": "Special accounts",
+    "line": "Staff give brands, creators, ambassadors and others a level with benefits, from a day to a day. People answer, and see what they have."
+  },
+  "learnRouteCertificate": {
+    "name": "Course certificates",
+    "line": "People send proof of a finished Learn Route course. Staff look at it and give a certificate with a number that anybody can check."
+  },
   "learnRouteFeatured": {
     "name": "Featured learning listings",
     "line": "Learn Route listings that staff marked as featured are shown as featured."
@@ -3703,6 +3711,38 @@
     "name": "Speak over RAJI",
     "line": "In Talk to RAJI, RAJI stops by itself when it hears the person speak. It happens on the phone; no sound is sent or kept."
   },
+  "jobsDesk": {
+    "name": "List of automatic jobs",
+    "line": "Staff see every automatic job with its last run and last fault, and can hold back or start the ones that are safe to."
+  },
+  "rajiFolders": {
+    "name": "RAJI folders",
+    "line": "A folder for one piece of work: chats with RAJI, drafts, films, notes, files, and pages with their older versions. Nothing is copied."
+  },
+  "rajiPaperDrafts": {
+    "name": "RAJI: one paper, three drafts",
+    "line": "What RAJI read on a paper becomes a Hush message, a Glow post and the words of an ad. Nothing is sent, posted or paid by itself."
+  },
+  "rajiPictures": {
+    "name": "RAJI pictures from words",
+    "line": "People write what they want to see and RAJI draws it. Your staff look at each picture first. Needs your own picture server."
+  },
+  "rajiPictureClips": {
+    "name": "Short video from a RAJI picture",
+    "line": "A RAJI picture becomes a short, slowly moving video. Nothing in the picture moves by itself."
+  },
+  "rajiMemoryFrom": {
+    "name": "Where a memory came from",
+    "line": "Under each memory: how the person told RAJI and when. A guess is marked and is used only after the person says it is right."
+  },
+  "rajiSources": {
+    "name": "Sources under RAJI's answers",
+    "line": "The page and its date under an answer. When two pages disagree, both are shown. Other websites only from your list."
+  },
+  "rajiScreen": {
+    "name": "Show RAJI my screen",
+    "line": "The person says yes each time. RAJI reads one picture of the screen per question and keeps nothing."
+  },
   "rajiPaper": {
     "name": "RAJI reads a paper",
     "line": "A photo of a bill or a letter: RAJI says the last day and the amount and offers a reminder. The photo is deleted after."
@@ -3807,5 +3847,25 @@
   "quickHide": {"name": "Hide at once", "line": "Two fingers, three quick taps: the app closes its page and locks. Each person turns it on for themselves."},
   "liftTimes": {"name": "Times of a lift", "line": "Both sides see when the driver comes, the start and the arrival, always as \"about\"."},
   "studioProjects": {"name": "Make a video", "line": "One editor for a film of many clips. It is saved as you work and opens on another phone too."},
-  "studioSmart": {"name": "Make a video: edit for me", "line": "People say what they want and see a plan made from their own files. Nothing changes before they agree."}
+  "studioSmart": {"name": "Make a video: edit for me", "line": "People say what they want and see a plan made from their own files. Nothing changes before they agree."},
+  "brandCampaigns": {
+    "name": "Creator campaigns",
+    "line": "Brands invite creators, both agree on a price and rate each other. Needs Brand and creator deals."
+  },
+  "employees": {
+    "name": "Our team",
+    "line": "People who work for our brands: days, leave, expenses. Each one says yes first. No salary is paid here."
+  },
+  "institutions": {
+    "name": "Colleges and training places",
+    "line": "A place asks for a page of its own and looks after its members. Needs College groups."
+  },
+  "institutionMinors": {
+    "name": "Students under 18",
+    "line": "Only with a parent's yes for studies. Ask a lawyer before you turn this on."
+  },
+  "brandFigures": {
+    "name": "Figures of our other apps",
+    "line": "Staff type the sales and costs of each app. Nothing is read from those apps."
+  }
 }

@@ -5,6 +5,7 @@ import { View, Linking, Platform } from 'react-native';
 import { Screen, Header, Btn, Chip, Field, Row, Tag, useToast, LoadState } from '../components/UI';
 import { Card, Text } from './rjiKit';
 import { C, T } from '../theme/tokens';
+import { RajiPicturesEntry } from './RajiPictures';
 import { call } from '../lib/api';
 import { useConfig, t as $t } from '../lib/config';
 import { useSkyline } from '../theme/skylineHooks';
@@ -166,6 +167,8 @@ export function RjiMoreEntries({ navigation }: { navigation: any }) {
   return <>
     {f.rjiLearning === true ? <Row title={$t('app.screens.RjiLearn.title', 'Learn RAJI')} sub={$t('app.screens.RjiLearn.entry', 'Short lessons, each with “Take me there”')} onPress={() => navigation.navigate('RjiLearn')} /> : null}
     {f.rajiPaper === true && f.rjiScheduling === true ? <Row title={$t('app.screens.RajiPaper.title', 'Read a paper')} sub={$t('app.screens.RajiPaper.entry', 'A photo of a bill or a letter, and a reminder')} onPress={() => navigation.navigate('RajiPaper')} /> : null}
+    {f.rajiFolders === true ? <Row title={$t('app.screens.RajiFolders.title', 'Folders')} sub={$t('app.screens.RajiFolders.sub', 'One piece of work in one place: chats, drafts, films, notes and files')} onPress={() => navigation.navigate('RajiFolders')} /> : null}
+    <RajiPicturesEntry navigation={navigation} />
     {f.rjiPhone === true ? <Row title={$t('app.screens.RjiPhone.title', 'Phone actions')} sub={$t('app.screens.RjiPhone.entry', 'Alarms, calls and apps in plain words')} onPress={() => navigation.navigate('RjiPhone')} /> : null}
     {f.rjiVision === true ? <Row title={$t('app.screens.RjiVision.title', 'Photo and video tools')} sub={$t('app.screens.RjiVision.entryline', 'What is ready today')} onPress={() => navigation.navigate('RjiVision')} /> : null}
     {f.rjiTools === true ? <Row title={$t('app.screens.RjiTools.title', 'RAJI tools')} sub={$t('app.screens.RjiTools.entry', 'Meeting notes, documents, answers from your notes, video search')} onPress={() => navigation.navigate('RjiTools')} /> : null}

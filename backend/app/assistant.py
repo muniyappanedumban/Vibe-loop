@@ -121,7 +121,7 @@ def start(b: NewIn, req: Request, u: M.User = Depends(current_user), db: Session
     _on(db, u)
     if not settings(db)["enabled"]: raise HTTPException(403, "Saathi is switched off right now — use Help or Speak Up")
     from .ai_stop import refuse, refuse_own
-    refuse_own(u); refuse(db); enforce_write("assistant", u.id, client_ip(req)); from .ai_stop import spend; spend(db, u, "saathi")
+    refuse_own(u); refuse(db); enforce_write("assistant", u.id, client_ip(req), db, u); from .ai_stop import spend; spend(db, u, "saathi")
     cid = "asc_" + uuid.uuid4().hex[:16]; lang = b.lang.lower() if b.lang.lower() in LABEL else "en"
     from .config_resolver import language_on
     if not language_on(db, lang): lang = "en"      # R100: English while languagePacks or this language's own switch is OFF
@@ -133,7 +133,7 @@ class MsgIn(BaseModel): text: str = Field(min_length=1, max_length=1000)
 
 @router.post("/assistant/conversations/{cid}/messages")
 def message(cid: str, b: MsgIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); enforce_write("assistant", u.id, client_ip(req))
+    _on(db, u); enforce_write("assistant", u.id, client_ip(req), db, u)
     from .ai_stop import refuse, refuse_own   # R114 port: the AI emergency stop and the person's own AI switch
     refuse_own(u); refuse(db)
     r, v = _conv(db, u, cid); lang = v["lang"]; v.pop("last", None)   # a "this helped" only ever credits the latest suggestion
@@ -203,7 +203,7 @@ class FeedbackIn(BaseModel): helpful: bool; note: str = Field(default="", max_le
 
 @router.post("/assistant/conversations/{cid}/feedback")
 def feedback(cid: str, b: FeedbackIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _on(db, u); enforce_write("assistant", u.id, client_ip(req))
+    _on(db, u); enforce_write("assistant", u.id, client_ip(req), db, u)
     r, v = _conv(db, u, cid); v["feedback"] = {"helpful": b.helpful, "note": mask(b.note)[0], "at": M.now_ms()}
     if (last := v.pop("last", None)) and v.get("module") == "glow":    # learning only from Glow-side Saathi (owner rule: nothing from Hush)
         from . import ai_saathi; ai_saathi.record(db, u, cid, last["w"], last["s"], b.helpful)   # help-vocabulary words only

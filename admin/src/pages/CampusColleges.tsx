@@ -3,6 +3,7 @@
    Staff open each college's Town (POST /admin/campus/colleges/{id}/town): until then nobody can verify.
    GET/PUT /admin/campus/colleges. Needs content.read (view) / content.write (change); every save is kept in the history. */
 import { useEffect, useState } from 'react';
+import { InstitutionsCard } from './InstitutionsCard';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 
@@ -26,7 +27,7 @@ export function CampusCollegesPage() {
     setBusy(true); setMsg(null);
     try { await api(`/admin/campus/colleges/${id}/town`, { method: 'POST' }); setMsg('The campus Town is open'); r.reload(); } catch (e: any) { setMsg(e?.message ?? 'Not opened'); } finally { setBusy(false); }
   };
-  return <Card title="Campus colleges" extra={<span className="muted small">People see them on Hoods while the switch campusBuzz is on</span>}>
+  return <><Card title="Campus colleges" extra={<span className="muted small">People see them on Hoods while the switch campusBuzz is on</span>}>
     <Gate rs={[r]}>{() => <>
       <table><thead><tr><th>College</th><th>City</th><th>State</th><th>E-mail domains</th><th>Town</th><th /></tr></thead><tbody>
         {items.map((c, i) => <tr key={c.id ?? `new${i}`}>
@@ -44,5 +45,5 @@ export function CampusCollegesPage() {
       </div>
       {msg && <p className="note">{msg}</p>}
     </>}</Gate>
-  </Card>;
+  </Card><InstitutionsCard changed={r.reload} /></>;
 }
