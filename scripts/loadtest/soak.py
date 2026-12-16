@@ -9,7 +9,8 @@ Sign-in uses the demo password (dev/staging seed), never OTP spam. Prints one li
   FAIL if any minute has > 1 % errors, if p95 in the last third is > 1.5x the first third, or if server RSS grows
   > 30 % between the first and last third. One generator on one machine: a stability signal, not a capacity number."""
 import argparse, asyncio, json, os, statistics, subprocess, time
-import httpx, websockets
+import httpx, websockets      # httpx: the sign-in only
+from one_connection import person
 
 def pct(xs, p): return round(sorted(xs)[min(len(xs) - 1, int(len(xs) * p))] * 1000, 1) if xs else None
 
@@ -29,11 +30,12 @@ async def main(a):
         rows = []
 
         async def reader():
+            me = person(a.base, H)
             while time.perf_counter() < end:
                 for path in ("/bootstrap", "/feed?limit=20", "/app-config", "/conv"):
                     t = time.perf_counter()
-                    try: s = (await c.get(path, headers=H)).status_code
-                    except httpx.HTTPError: s = 599
+                    try: s = await asyncio.wait_for(me.ask(path), 30)
+                    except Exception: s = 599; me.close()
                     cur["lat"].append(time.perf_counter() - t); cur["n"] += 1
                     if s >= 500 or s == 599: cur["err"] += 1
                 await asyncio.sleep(a.pause)
