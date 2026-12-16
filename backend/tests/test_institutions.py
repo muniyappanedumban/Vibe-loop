@@ -19,7 +19,7 @@ def t(client, admin, monkeypatch):
     for i in D.ids: age(i, "1990-01-01", False)
     yield D
     for i in D.ids: age(i, "1990-01-01", False)
-def post(x, p, h, code=200, **j): return ok(x.c.post(p, headers=h, json=j), code)
+def post(x, p, h, want=200, **j): return ok(x.c.post(p, headers=h, json=j), want)
 def opened(x):
     i = post(x, "/institutions", x.u, **NEW)["id"]; post(x, f"/admin/institutions/{i}/decide", x.a, yes=True, reason="called the office"); ok(x.c.put(f"/institutions/{i}", headers=x.u, json={"departments": ["Music", "Music", "Dance"]})); return i
 

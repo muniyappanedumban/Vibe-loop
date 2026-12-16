@@ -162,7 +162,8 @@ def tens(n: int) -> int | None: return None if n < SMALL else n // 10 * 10
 def report(iid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Counts of people and of what was posted in its community in 30 days. null = fewer than 20. Nothing about one person."""
     v = _run(db, u, iid); base = (M.KV.ns == MEMBER, _like(iid), M.KV.value["state"].as_string() == "in")
-    def by(f): return {k or "": tens(n) for k, n in db.execute(select(M.KV.value[f].as_string(), func.count()).where(*base).group_by(M.KV.value[f].as_string()))}
+    def by(f):
+        c = M.KV.value[f].as_string().label("part"); return {k or "": tens(n) for k, n in db.execute(select(c, func.count()).where(*base).group_by(c))}
     total = db.scalar(select(func.count()).select_from(M.KV).where(*base)); roles, depts = by("role"), by("department"); since = M.now_ms() - 30 * 86_400_000
     new = db.scalar(select(func.count()).select_from(M.KV).where(*base, M.KV.value["at"].as_float() >= since))
     return {"people": tens(total), "roles": roles, "departments": depts, "new30": tens(new), "smallest": SMALL, "words": "Rounded down to tens. A group of fewer than 20 people shows no number."}

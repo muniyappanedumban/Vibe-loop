@@ -55,8 +55,8 @@ def test_one_place_is_given_once_and_an_offer_changed_at_the_same_moment_is_not_
     aid = applied(x, opened(x)); offer(x, aid, x.b)
     r = at_once(lambda: x.c.post(f"/applications/{aid}/agree", headers=x.u, json={"offer": 1}), lambda: x.c.post(f"/applications/{aid}/offers", headers=x.b, json={"amount": 10000, "what": "Now three reels", "until": M.now_ms() + DAY}))
     s = see(x, aid, x.u); assert sorted(i.status_code for i in r) == [200, 409] and (s["agreement"]["amount"] == 60000 if s["agreement"] else s["offer"]["n"] == 2)
-    r = at_once(*[lambda i=i: x.c.post(f"/applications/{applied_twice}/offers", headers=x.u, json={"amount": 20000 + i * 100, "what": "One reel", "until": M.now_ms() + DAY}) for applied_twice in [applied(x, opened(x))] for i in range(6)])
-    assert {i.status_code for i in r} == {200} and sorted(i.json()["offer"]["n"] for i in r) == [1, 2, 3, 4, 5, 6]
+    aid = applied(x, opened(x)); r = at_once(*[lambda i=i: x.c.post(f"/applications/{aid}/offers", headers=x.u, json={"amount": 20000 + i * 100, "what": "One reel", "until": M.now_ms() + DAY}) for i in range(6)]); assert {i.status_code for i in r} == {200}
+    with SessionLocal() as db: assert sorted(db.execute(select(X.Offer.n, X.Offer.amount).where(X.Offer.application_id == aid)).all())[-1][0] == 6 == len({o.amount for o in db.scalars(select(X.Offer).where(X.Offer.application_id == aid))})      # the answer shows the newest offer, so the rows are counted
 
 def test_many_people_apply_at_the_same_moment_and_one_person_once(deal):
     x = deal; bid = opened(x); r = at_once(*[lambda: x.c.post(f"/briefs/{bid}/apply", headers=x.u, json=PITCH)] * 5); assert sorted(i.status_code for i in r) == [200, 409, 409, 409, 409], [i.text for i in r]
