@@ -77,12 +77,23 @@ def _price(db: Session, u: M.User, g: AccessGrant) -> dict:
     return {"code": g.price_code, "amount": amount, "currency": "INR", "period": "once" if g.renew == "none" else None}      # the price book has no period for renewing lines yet: never guessed
 
 
+def _theirs(db: Session, u: M.User):
+    """The rules that can be about this person: by their kinds, and every rule for a group another part keeps (people_groups, "kind:id"), which still has to be asked."""
+    return or_(*[(AccessGrant.subject == s) & (AccessGrant.subject_id == i) for s, i in _subjects(db, u)], (AccessGrant.subject == "group") & AccessGrant.subject_id.contains(":"))
+
+def _in(db: Session, uid: str, rows: list) -> list:
+    """Without the rules for a group this person isn't in now. No such rule: nothing is read."""
+    from .people_groups import any_of
+    keys = {r.subject_id for r in rows if r.subject == "group" and ":" in r.subject_id}
+    if not keys: return rows
+    have = any_of(db, uid, keys); return [r for r in rows if r.subject_id not in keys or r.subject_id in have]
+
+
 def ruling(db: Session, u: M.User, feature: str, mode: str = "glow") -> AccessGrant | None:
     """Layer 3: the admin's rule that counts for this person. The most specific wins; at the same level a refusal does, then the newest."""
     now = M.now_ms()
     rows = db.scalars(select(AccessGrant).where(AccessGrant.feature == feature, AccessGrant.revoked_at.is_(None), AccessGrant.start_at <= now,
-                                                or_(AccessGrant.end_at.is_(None), AccessGrant.end_at > now), AccessGrant.mode.in_((mode, "both")),
-                                                or_(*[(AccessGrant.subject == s) & (AccessGrant.subject_id == i) for s, i in _subjects(db, u)]))).all()
+                                                or_(AccessGrant.end_at.is_(None), AccessGrant.end_at > now), AccessGrant.mode.in_((mode, "both")), _theirs(db, u))).all(); rows = _in(db, u.id, list(rows))
     if not rows: return None
     best = min(LEVEL[r.subject] for r in rows); top = [r for r in rows if LEVEL[r.subject] == best]
     return next((r for r in top if r.model == "denied"), None) or max(top, key=lambda r: r.at)
@@ -95,8 +106,8 @@ def own_pref(db: Session, u: M.User, feature: str, mode: str = "glow") -> bool |
 def touched(db: Session, u: M.User) -> set[str]:
     """The features a rule or the person's own choice says something about: the only ones worth asking one by one."""
     from .entitlements import keys
-    mine = or_(*[(AccessGrant.subject == s) & (AccessGrant.subject_id == i) for s, i in _subjects(db, u)])
-    return set(db.scalars(select(AccessGrant.feature).where(AccessGrant.revoked_at.is_(None), mine))) | (set((db.get(M.KV, (NS_PREF, u.id)) or M.KV(value={})).value or {}) & set(keys()))
+    rows = db.execute(select(AccessGrant.feature, AccessGrant.subject, AccessGrant.subject_id).where(AccessGrant.revoked_at.is_(None), _theirs(db, u)).distinct()).all()
+    return {r.feature for r in _in(db, u.id, list(rows))} | (set((db.get(M.KV, (NS_PREF, u.id)) or M.KV(value={})).value or {}) & set(keys()))
 
 
 def access(db: Session, u: M.User | None, feature: str, mode: str = "glow") -> dict:
@@ -162,7 +173,8 @@ GROUP = r"^[a-z0-9][a-z0-9_-]{1,39}$"
 
 def not_own(db: Session, a: M.User, subject: str, sid: str):
     if sid == a.id: raise HTTPException(403, "Somebody else has to grant you access")
-    if subject == "group" and ("group", sid) in _subjects(db, a): raise HTTPException(403, "You are in this group: somebody else has to decide for it")
+    from .people_groups import in_group
+    if subject == "group" and (in_group(db, a.id, sid) if ":" in sid else ("group", sid) in _subjects(db, a)): raise HTTPException(403, "You are in this group: somebody else has to decide for it")
 
 class GrantIn(BaseModel):
     subject: Literal["user", "account", "creator", "employee", "advertiser", "zone", "group"]; subjectId: str = Field(min_length=1, max_length=60)
@@ -180,7 +192,8 @@ def add_grant(b: GrantIn, req: Request, a: M.User = Depends(ADM), db: Session = 
     if b.model == "partial" and not b.parts: raise HTTPException(400, "A partial grant names its parts")
     if b.model == "paid" and not b.priceCode: raise HTTPException(400, "A paid grant names its price (price book code)")
     if b.subject == "group":
-        if not re.fullmatch(GROUP, b.subjectId): raise HTTPException(400, "A group's name has small letters, numbers, - and _ (2 to 40), for example doctors")      # people can't be in any other
+        from .people_groups import valid
+        if not (valid(b.subjectId) if ":" in b.subjectId else re.fullmatch(GROUP, b.subjectId)): raise HTTPException(400, "A group's name has small letters, numbers, - and _ (2 to 40), for example doctors")      # people can't be in any other
     not_own(db, a, b.subject, b.subjectId)
     may_give(db, a, b.feature, "free" if b.model == "denied" else b.model, req)      # a refusal can take away what somebody pays for
     g = AccessGrant(subject=b.subject, subject_id=b.subjectId, feature=b.feature, mode=b.mode, model=b.model, parts=b.parts, start_at=start,
