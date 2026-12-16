@@ -11,6 +11,9 @@ from .shop_money import by_state
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 NAMES = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee"}
+FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first"}
+
+def day_of(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")
 
 def rupees(n: int | None) -> str: return "" if n is None else f"{'-' if n < 0 else ''}{abs(n) // 100}.{abs(n) % 100:02d}"
 
@@ -61,8 +64,8 @@ def credit_note(bill: dict, back: dict, at: int, number: str | None, reason: str
     if bill["kind"] != "bill": raise HTTPException(409, "A credit note is made against a bill")
     if len(reason.strip()) < 3: raise HTTPException(422, "Say why")
     on = {r["id"]: r for r in bill["rows"]}; extra = lambda k: k if k in on else f"{k}:{back.get('store')}"
-    rows = [{**on[l["id"]], "qty": l["qty"], "full": l["gross"] + l["off"], "off": l["off"], "gross": l["gross"], "tax": l["tax"]} for l in back["lines"] if l["id"] in on]
-    rows += [{**on[i], "full": l["gross"], "off": 0, "gross": l["gross"], "tax": l["tax"]} for l in back["extra"] if (i := extra(l["kind"])) in on]
+    rows = [{**on[l["id"]], "qty": l["qty"], "full": l["gross"] + l["off"], "off": l["off"], "gross": l["gross"], "tax": l["tax"] if on[l["id"]]["bps"] else 0} for l in back["lines"] if l["id"] in on]
+    rows += [{**on[i], "full": l["gross"], "off": 0, "gross": l["gross"], "tax": l["tax"] if on[i]["bps"] else 0} for l in back["extra"] if (i := extra(l["kind"])) in on]
     if not rows: return None
     for r in rows:
         if r["gross"] + sum(x["gross"] for n in earlier for x in n["rows"] if x["id"] == r["id"]) > on[r["id"]]["gross"]: raise HTTPException(409, "More than is on the bill")

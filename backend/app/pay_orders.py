@@ -47,7 +47,7 @@ def _same(what) -> list[str]:
     """What "the same payment" means: everything but the amount, unless the payer chose it. A price change between a tap and its retry
     must return the order already made (at its own price), not an error."""
     kind, ref, creator, amount, currency, note = what
-    return [str(x) for x in (kind, ref, creator, amount if kind in ("tip", "ad_topup") else "", currency, note)]
+    return [str(x) for x in (kind, ref, creator, amount if kind in ("tip", "ad_topup", "shop_wallet") else "", currency, note)]
 
 def _key(u, rk): return hashlib.sha256(f"{u.id}|{rk}".encode()).hexdigest()
 

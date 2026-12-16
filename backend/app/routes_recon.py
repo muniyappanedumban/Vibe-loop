@@ -83,6 +83,7 @@ def create_refund(b: RefundIn, a: M.User = Depends(perm("refunds")), db: Session
     if packs and (not b.line or b.line in packs): SC.take_back(db, o.user_id, o.id, r.id, PB.credits_in(db, o, amount, b.line, remaining))      # a refused one leaves no refund either
     if b.line in ids: db.add(M.KV(ns="refundline", key=r.id, value={"line": b.line}))
     from .routes_advertisers import topup_refund; topup_refund(db, o, r, True, ask=True)
+    from .shop_pay import wallet_refund; wallet_refund(db, o, r, True, ask=True)
     credited = SC.paid_back(db, o, r)
     case = case or (_RR.open_case(db, o) if amount == remaining else None)   # all of it paid back without opening the request: nothing is left to decide
     if case: _RR.close(db, case, r, a.handle)
@@ -109,6 +110,7 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
         from . import service_credits as SC; SC.refund_settled(db, o, r.id, status)
     if status == "failed":
         from .routes_advertisers import topup_refund; topup_refund(db, o, r, False)
+        from .shop_pay import wallet_refund; wallet_refund(db, o, r, False)
     if status == "processed" and o:
         from . import ledger; ledger.record_refund(db, o, r.id, r.amount)  # reverse creator + platform shares proportionally
         db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund processed", body=f"₹{r.amount / 100:g} is on its way back to you.", route="Payments"))
@@ -126,6 +128,8 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
                     s.status = "cancelled"; event(db, s, "cancelled", "payment refunded", by)
         if o.kind == "myday" and o.status == "refunded":
             from .my_day import on_money_back as _myday_back; _myday_back(db, o)      # what the order bought in My Day ends with a full refund
+        if o.kind == "shop_fee" and o.status == "refunded":
+            from .shop_pay import fee_returned; fee_returned(db, o)
         if o.kind == "rji" and o.status == "refunded":
             from .rji_plans import on_money_back; on_money_back(db, o)      # the RAJI plan this order bought ends with a full refund
         if o.kind == "service":

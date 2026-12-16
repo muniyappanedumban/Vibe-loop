@@ -1,0 +1,148 @@
+"""The shop's money, kept: wallets, plans, bills, money back, money to stores. The journal must add up after every step, and nothing is taken that the admin didn't set."""
+import pytest
+from sqlalchemy import func, select
+from app import models as M, models_shop as S, shop_admin as SA, shop_money as MO, shop_pay as SP, shop_base as B, shop_orders as SO, sandbox
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app.journal import JournalEntry as E, JournalLine as L
+from app.kvutil import kv_put
+R = "checked for the test"; N = M.nid
+
+@pytest.fixture
+def on(monkeypatch, dated):
+    from app import config
+    from app.cache import cache
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setattr("app.feature_center.may", lambda db, u, part=None, *a, **k: BASE["features"].get(part) is True)
+    for k in ("shop", "shopWallet", "shopOffers", "shopDrivers", "shopCash"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear(); yield monkeypatch
+    cache.clear()
+
+@pytest.fixture
+def shop(client, riya, on):
+    """Riya's store, with one LoopVib delivery fee, one fee on sales and one buyer's fee."""
+    with SessionLocal() as db:
+        me = client.get("/me", headers=riya).json()["id"]; s = S.ShopStore(owner_id=me, name="Selvi Foods", kind="grocery", state="open", address="1 Car Street", pin="636701", town="Dharmapuri", district="TN:dharmapuri", state_code="TN", services=["standard", "collect"], order_ways=["loopvib"]); db.add(s); db.flush()
+        out = {"id": s.id, "owner": me}; db.commit()
+    yield out
+    with SessionLocal() as db:
+        for r in db.scalars(select(S.ShopFeeRule)): r.until_at = 1
+        for x in db.scalars(select(S.ShopPlan)): x.active = False
+        if x := db.get(M.KV, ("shop", "money")): db.delete(x)
+        db.commit()
+
+RULES = [{"kind": "sale_fee", "bps": 1000, "gstBps": 1800, "on": True}, {"kind": "delivery", "amount": 4000, "gstBps": 1800, "on": True}, {"kind": "buyer_fee", "amount": 500, "gstBps": 1800, "on": True}, {"kind": "packing", "amount": 1000, "on": True}]
+def order(db, shop, pay="upi", service="standard", own=False, offers=(), qty=2) -> tuple:
+    """An order as shop_orders.make() keeps it."""
+    q = MO.quote([{"store": shop["id"], "service": service, "selfDelivery": own, "items": [{"id": "p1", "name": "Idli batter", "qty": qty, "price": 10000, "gstBps": 500}]}], [{**r, "id": r["kind"], "from": 0} for r in RULES], {}, 1, offers)
+    f = q["buyerFee"]; u2 = db.scalar(select(M.User.id).where(M.User.id == "u4")) or shop["owner"]
+    o = S.ShopOrder(number=N("LV")[:20], buyer_id=u2, key=N("k"), way="loopvib", total=q["total"], costs=[{"key": "goods", "name": "Products", "amount": q["goods"]}, {"key": "fee", "name": "LoopVib fee", "amount": f["gross"], "tax": f["tax"], "bps": f["bps"]}], pay_way=pay, pay_state="paid" if pay != "cash" else "none", address=B.seal({"name": "Meena", "phone": "1", "text": "2 Temple Road"}), place={"state": "TN", "pin": "636701", "town": "Dharmapuri"}); db.add(o); db.flush()
+    p = S.ShopOrderPart(order_id=o.id, store_id=shop["id"], seller_id=shop["owner"], service=service, total=q["parts"][0]["total"], quote=q["parts"][0]); db.add(p); db.flush()
+    if pay != "cash":
+        x = M.Order(user_id=u2, kind="shop_order", ref_id=o.id, amount=o.total, provider="sandbox", provider_ref="sbx_" + o.id, test_mode=False, status="paid", paid_at=M.now_ms()); db.add(x); db.flush(); o.pay_order_id = x.id
+        SP.post(db, "shop_order", [("gateway_clearing", None, o.total), (SP.HELD, None, -o.total)], f"shoporder:{x.id}", x.id)
+    return o, p
+def step(db, o, p, *to):
+    for t in to: frm = p.state; p.state = t; SP.on_move(db, o, p, frm, t)
+def books(db, *refs):
+    """account -> sum over these entries' refs; every entry adds up."""
+    assert not db.execute(select(L.entry_id).group_by(L.entry_id).having(func.sum(L.amount) != 0)).all()
+    return {a: int(n) for a, n in db.execute(select(L.account, func.sum(L.amount)).join(E, E.id == L.entry_id).where(E.ref.in_(refs)).group_by(L.account)).all() if n}
+
+def test_a_paid_order_is_held_then_shared_when_it_is_delivered(shop):
+    with SessionLocal() as db:
+        o, p = order(db, shop); assert o.total == 20000 + 1000 + 4000 + 500
+        step(db, o, p, "packed"); ds = SP.papers(db, p); assert [d["who"] for d in ds] == [shop["id"], "loopvib"] and sum(d["total"] for d in ds) == o.total and p.bill_no and all(d["title"] == "Bill" and d["tax"] == 0 for d in ds)      # nobody has a GST number here
+        assert "Meena" not in str(db.get(M.KV, (SP.BILL, p.id)).value) and SP._buyer(db, o, ds[0])["buyer"]["name"] == "Meena"
+        step(db, o, p, "delivered"); r = db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p.id)); assert r.amount == 20000 + 1000 - 2000 and r.state == "waiting"
+        b = books(db, o.pay_order_id, p.id, o.id); assert SP.HELD not in b and b["shop_payable"] == -19000 and b["gateway_clearing"] == o.total and -b["revenue_commission"] - b["tax_payable"] == 2000 + 4000 + 500
+        step(db, o, p, "delivered"); assert books(db, o.pay_order_id, p.id, o.id) == b; db.rollback()
+
+@pytest.mark.parametrize("pay,service,own", [("upi", "standard", False), ("cash", "standard", False), ("cash", "collect", False), ("cash", "standard", True), ("upi", "collect", False)])
+@pytest.mark.parametrize("offer", [None, {"by": "loopvib", "amount": 3000, "freeDelivery": True}, {"by": "store", "bps": 1500, "freeDelivery": True}])
+def test_the_books_add_up_for_every_way_with_money_back(shop, pay, service, own, offer):
+    with SessionLocal() as db:
+        o, p = order(db, shop, pay, service, own, [{"id": "o", "on": True, **offer}] if offer else (), qty=3); step(db, o, p, "packed", "delivered"); q = p.quote
+        r = db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p.id)); before = r.amount; at_store = pay == "cash" and (service == "collect" or own); assert (offer and offer["by"] == "loopvib") or (before < 0) == at_store
+        a = SP.money_back(db, p.id, {"p1": 1}, "One was spoilt", "problem-1", "u1"); assert SP.money_back(db, p.id, {"p1": 1}, "One was spoilt", "problem-1", "u1") == a and r.sums["times"] == 2
+        SP.money_back(db, p.id, None, "The rest too", "problem-2", "u1", extras=True); back = (db.get(M.KV, (SP.BACK, p.id)).value)["refunds"]; assert sum(x["gross"] for x in back) == q["total"] and r.sums["fee"] == 0
+        b = books(db, p.id); assert b.get("shop_payable", 0) == -r.sums["toStore"] - (500 if at_store else 0) if at_store else b.get("shop_payable", 0) == -r.amount
+        with pytest.raises(Exception, match="went back already"): SP.money_back(db, p.id, None, "Again", "problem-3", "u1")
+        ds = SP.papers(db, p); assert sum(d["total"] * (-1 if d["kind"] == "credit" else 1) for d in ds) == 500
+        if pay != "cash":
+            from app.models_recon import Refund
+            rf = list(db.scalars(select(Refund).where(Refund.order_id == o.pay_order_id))); assert sum(x.amount for x in rf) == q["total"] and {x.status for x in rf} == {"requested"}
+            from app.routes_recon import finalize
+            for x in rf: finalize(db, x, "processed", "bank-1", "test")
+            assert o.pay_state == "back_part" and books(db, o.pay_order_id, o.id, p.id, *[x.id for x in rf]).get(SP.HELD, 0) == 0
+        db.rollback()
+
+def test_a_refused_order_gives_everything_back_with_our_fee(shop):
+    with SessionLocal() as db:
+        o, p = order(db, shop); step(db, o, p, "refused"); x = db.get(M.KV, (SP.BACK, p.id)).value["refunds"][0]; assert x["gross"] + x["buyerFee"] == o.total and x["refundId"]
+        o, p = order(db, shop, "cash"); step(db, o, p, "refused"); assert not db.get(M.KV, (SP.BACK, p.id)); o, p = order(db, shop, "cash"); step(db, o, p, "packed", "cancelled"); ds = SP.papers(db, p); assert sum(d["total"] * (-1 if d["kind"] == "credit" else 1) for d in ds) == 0; db.rollback()
+
+def test_a_store_is_paid_once_and_owes_after_later_money_back(shop):
+    with SessionLocal() as db:
+        o, p = order(db, shop); step(db, o, p, "packed", "delivered"); r = db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p.id))
+        with pytest.raises(Exception, match="Nothing is ready"): SP.send(db, shop["id"], "UTR-1", "anu")
+        r.state = "ready"; db.flush(); assert SP.send(db, shop["id"], "UTR-1", "anu") == 19000 and r.state == "paid" and r.amount == 0 and "shop_payable" not in books(db, p.id, shop["id"])
+        SP.money_back(db, p.id, {"p1": 1}, "Spoilt", "problem-9", "u1"); assert r.state == "ready" and r.amount == -9000
+        with pytest.raises(Exception, match="Nothing is ready"): SP.send(db, shop["id"], "UTR-2", "anu")
+        db.rollback()
+
+def test_plans_trial_wallet_and_opening_back(client, riya, admin, shop, on):
+    on.setattr(sandbox, "enabled", lambda: True)
+    def act(desk, rid, action, **v): return client.post(f"/admin/shop/desks/{desk}/{rid}", headers=admin, json={"action": action, "reason": R, "values": v})
+    pid = act("plans", "new", "add", side="store", name="Store basic", days=30).json()["id"]; assert act("plans", pid, "open").status_code == 409      # no price yet, and none is made up
+    assert act("plans", pid, "change", price=11800).status_code == 200 and act("plans", pid, "open").status_code == 200 and act("fees", "new", "add", kind="checking", amount=5000, gstBps=1800).status_code == 200
+    ls = client.get("/shop/plans", headers=riya, params={"side": "store", "storeId": shop["id"]}).json(); it = next(x for x in ls["items"] if x["id"] == pid); assert it["cost"]["total"] == 16800 and it["cost"]["backIfNo"] == 16800
+    key = N("take"); w = {"key": key, "storeId": shop["id"], "pay": "wallet"}; assert client.post(f"/shop/plans/{pid}/take", headers=riya, json=w).status_code == 409
+    a = client.post("/shop/wallet/add", headers=riya, json={"side": "store", "amount": 20000, "key": N("add")}); assert a.status_code == 200 and a.json()["testMode"], a.text
+    t = a.json()["payUrl"].split("t=")[1]; assert client.post(f"/sandbox/pay/{a.json()['orderId']}", params={"t": t}, data={"action": "pay", "outcome": "pay", "t": t}).status_code < 400
+    assert client.get("/shop/wallet", headers=riya, params={"side": "store"}).json()["left"] == 20000
+    b = client.post(f"/shop/plans/{pid}/take", headers=riya, json={**w, "total": 16800}); assert b.status_code == 200 and b.json()["use"]["state"] == "live", b.text
+    assert client.post(f"/shop/plans/{pid}/take", headers=riya, json=w).json()["use"]["id"] == b.json()["use"]["id"] and client.get("/shop/wallet", headers=riya, params={"side": "store"}).json()["left"] == 3200
+    with SessionLocal() as db:
+        assert SP.opening_back(db, shop["owner"], "store", shop["id"], "staff", "Papers are missing") == 16800 and SP.opening_back(db, shop["owner"], "store", shop["id"], "staff", "Again") == 0; db.commit(); books(db)
+        assert -sum(n for a, n in db.execute(select(L.account, L.amount).join(E, E.id == L.entry_id).where(L.account == "shop_wallet", L.party_id == shop["owner"])).all()) == 20000
+    r = client.post("/shop/wallet/leave", headers=riya, json={"side": "store"}); assert r.json()["goesBack"] == 20000 and client.post("/shop/wallet/add", headers=riya, json={"side": "store", "amount": 500, "key": N("add")}).status_code == 409
+    assert act("wallets", f"store:{shop['owner']}", "sent", ref="UTR-77").status_code == 200 and act("wallets", f"store:{shop['owner']}", "sent", ref="UTR-78").status_code == 409
+
+def test_a_driver_needs_what_the_admin_set_and_nothing_else(client, admin, shop):
+    with SessionLocal() as db:
+        assert SP.may_work(db, shop["owner"]) is None; kv_put(db, "shop", "money", {"needWalletDriver": True, "smallestDriver": 5000}); assert SP.may_work(db, shop["owner"]) == "Add ₹50.00 to your wallet first"; db.rollback()
+    assert client.put("/admin/shop/desks/plans", headers=admin, json={"reason": R, "values": {"tcsBps": 20_000}}).status_code == 422
+    assert client.put("/admin/shop/desks/plans", headers=admin, json={"reason": R, "values": {"graceDays": 3, "tcsBps": None}}).status_code == 200
+
+def test_a_penalty_needs_warnings_an_answer_and_a_person(client, admin, shop):
+    with SessionLocal() as db:
+        a = db.scalar(select(M.User).where(M.User.role == "owner")); c = S.ShopCase(about="driver", about_id="d", person_id=shop["owner"], reason="Late", proof=["x"], penalty=1000, steps=[{"what": "warning", "at": 1}]); db.add(c); db.flush()
+        with pytest.raises(Exception, match="Two warnings"): SP.penalise(db, c, 2000, a, "Late three times")
+        c.steps = [*c.steps, {"what": "warning", "at": 2}, {"what": "told", "at": M.now_ms()}]
+        with pytest.raises(Exception, match="7 days"): SP.penalise(db, c, 2000, a, "Late")
+        c.answer = "Sorry"
+        with pytest.raises(Exception, match="not set"): SP.penalise(db, c, None, a, "Late")
+        assert SP.penalise(db, c, 2000, a, "Late") and not SP.penalise(db, c, 2000, a, "Late") and MO.left(SP.wallet(db, shop["owner"], "driver")) == -1000; books(db); db.rollback()
+
+def test_offers_wait_for_a_yes_and_codes_are_taken_once(client, riya, admin, shop, monkeypatch):
+    c = "T" + N("x")[-8:].replace("_", "0"); url = f"/shop/stores/{shop['id']}/offers"; b = {"name": "Ten off", "code": c, "rule": {"amount": 1000, "scope": {"pin": ["636701"]}}}; x = client.post(url, headers=riya, json=b); assert x.status_code == 200 and x.json()["state"] == "waiting", x.text
+    assert client.post(url, headers=riya, json=b).status_code == 409 and client.post(url, headers=riya, json={**b, "code": None, "rule": {"amount": 5, "scope": {"person": "u"}}}).status_code == 422 and client.post(url, headers=riya, json={**b, "code": None, "rule": {}}).status_code == 422
+    assert client.post(f"/admin/shop/desks/offers/{x.json()['id']}", headers=admin, json={"action": "yes", "reason": R}).status_code == 200 and client.get(url, headers=riya).json()["items"][0]["state"] == "live"
+    monkeypatch.setitem(BASE["features"], "shopOffers", False); assert client.post(url, headers=riya, json={**b, "code": None}).status_code == 404 and client.post(f"{url}/{x.json()['id']}/stop", headers=riya).json()["state"] == "ended"
+
+def test_cash_book_bills_and_reports_as_files(client, riya, admin, shop):
+    from tests.test_v6 import u; kiran = u(client, "u4")
+    url = f"/shop/stores/{shop['id']}"; import datetime as dt; from app.shop_papers import IST
+    day = dt.datetime.now(IST).date().isoformat(); k = N("cash")
+    for _ in range(2): assert client.post(f"{url}/cash", headers=riya, json={"kind": "cash_in", "amount": 5000, "key": k}).status_code == 200
+    assert client.post(f"{url}/cash", headers=riya, json={"kind": "we_owe", "amount": 900, "key": N("cash")}).status_code == 422 and client.post(f"{url}/cash", headers=riya, json={"kind": "we_owe", "amount": 900, "who": "Milk man", "key": N("cash")}).status_code == 200
+    j = client.get(f"{url}/cash", headers=riya, params={"day": day}).json(); assert j["box"] == 5000 and j["weOwe"] == {"Milk man": 900} and client.get(f"{url}/cash", headers=kiran, params={"day": day}).status_code == 404
+    with SessionLocal() as db: o, p = order(db, shop, "cash"); step(db, o, p, "packed", "delivered"); SP.money_back(db, p.id, {"p1": 1}, "Spoilt", "pr", "u"); db.commit(); oid, pid, num = o.id, p.id, o.number
+    s = client.get(f"{url}/orders/{pid}/bill", headers=riya).json(); assert len(s["papers"]) == 2 and s["papers"][1]["credit"] and client.get(f"{url}/orders/{pid}/bill", headers=riya, params={"format": "pdf"}).content[:4] == b"%PDF" and client.get(f"/shop/orders/{oid}/bill", headers=admin).status_code == 404
+    for n in SP.MINE:
+        for f in ("json", "csv", "xlsx", "pdf"): r = client.get(f"{url}/reports/{n}", headers=riya, params={"day": day, "format": f}); assert r.status_code == 200, (n, f, r.text[:300])
+    t = client.get(f"{url}/reports/store_sales", headers=riya, params={"day": day}).json(); assert t["total"][3:] == ["200.00", "100.00", "100.00"], t
+    from app.shop_papers import REPORTS
+    for n in REPORTS: r = client.get(f"/admin/shop/reports/{n}", headers=admin, params={"day": day}); assert r.status_code == (404 if n == "cash_book" else 200), (n, r.text[:300])
+    for d in ("fees", "driver-fees", "plans", "wallets", "to-stores", "collected", "reports", "offers"): r = client.get(f"/admin/shop/desks/{d}", headers=admin); assert r.status_code == 200, (d, r.text[:300])
+    assert num in client.get("/admin/shop/desks/collected", headers=admin).text and client.get(f"/admin/shop/desks/to-stores/{shop['id']}", headers=admin).json()["table"]["rows"]

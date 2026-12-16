@@ -13,7 +13,7 @@ from .gst import split_inclusive
 
 BUYER, OPENING = ("buyer_fee", "packing", "delivery", "courier"), ("first", "checking", "opening", "plan", "self_delivery")
 KINDS = (*BUYER, *OPENING, "sale_fee", "late_renewal", "post_fee", "first_place")
-WEIGHT = {"person": 512, "store": 256, "brand": 128, "plan": 64, "category": 32, "pin": 16, "city": 8, "zone": 4, "state": 2, "way": 1, "service": 1}
+WEIGHT = {"person": 512, "store": 256, "brand": 128, "plan": 64, "category": 32, "pin": 16, "city": 8, "zone": 4, "state": 2, "way": 1, "service": 1, "side": 0.5}
 SERVICES = ("standard", "quick", "courier", "collect")
 WAYS = ("loopvib", "outside", "store")      # paid in LoopVib; on the store's own website or app; straight to the store
 OURS = ("sale_fee", "buyer_fee")      # no payment through us: none of these, unless a rule names that way
@@ -89,6 +89,17 @@ def offer_off(o: dict, goods: int, where: dict, at: int) -> int:
     if o.get("on") is not True or not _live(o, at) or not fits(o.get("scope"), where) or goods < (o.get("leastOrder") or 0) or (o.get("left") is not None and o["left"] <= 0): return 0
     n = (o.get("amount") or 0) + half_up(goods * (o.get("bps") or 0), 10_000)
     return min(n, goods, o["most"] if o.get("most") is not None else n)
+
+def check_offer(r: dict, own: bool) -> dict:
+    """What an offer gives, or 422. own: a store's own offer, so it is about its own products only."""
+    if bad := set(r) - {"amount", "bps", "most", "leastOrder", "freeDelivery", "scope"}: raise HTTPException(422, f"Unknown: {sorted(bad)[0][:40]}")
+    for k, most in (("amount", MOST), ("bps", 10_000), ("most", MOST), ("leastOrder", MOST)):
+        if r.get(k) is not None: whole(r[k], k, 1, most)
+    if not (r.get("amount") or r.get("bps") or r.get("freeDelivery") is True): raise HTTPException(422, "Say what the offer gives")
+    sc = r.get("scope") or {}; may = {"pin", "city", "state", "category", "service"} | (set() if own else {"store", "person", "brand", "plan"})
+    if not isinstance(sc, dict) or set(sc) - may: raise HTTPException(422, "Unknown place or group")
+    if any(not (isinstance(v, str) or (isinstance(v, list) and 0 < len(v) <= 500 and all(isinstance(x, str) for x in v))) for v in sc.values()): raise HTTPException(422, "Choose the places from the list")
+    return {k: v for k, v in {**r, "freeDelivery": r.get("freeDelivery") is True, "scope": sc}.items() if v is not None}
 
 def _offer(offers: list[dict], goods: int, delivery: int, where: dict, at: int, code: str | None) -> tuple[dict | None, int, int]:
     """One offer for each store's part: the one that saves most. An offer with a code counts only when the buyer typed it."""
@@ -188,8 +199,8 @@ def settle(part: dict, *, self_delivery: bool | None = None, cash_with: str = "g
             "toStore": sold + packing + carried - fee_ - tcs - tds - took, "forCarrying": 0 if self_delivery else carry + free}
 
 # ---- wallets of stores and drivers ----
-IN, OUT = ("add", "give_back"), ("plan", "fee", "self_delivery", "penalty", "late_renewal", "leave")
-OWED = ("fee", "penalty")      # may take it below zero: it is owed, and the person can't go online until it is paid
+IN, OUT = ("add", "give_back"), ("plan", "fee", "self_delivery", "penalty", "late_renewal", "leave", "returned")      # returned: a top-up that went back through the payment company
+OWED = ("fee", "penalty", "returned")      # may take it below zero: it is owed, and the person can't go online until it is paid
 WARNINGS, ANSWER_MS = 2, 7 * 86_400_000
 
 def left(lines: list[dict]) -> int: return sum(x["amount"] for x in lines)

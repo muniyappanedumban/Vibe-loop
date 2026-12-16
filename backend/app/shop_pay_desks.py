@@ -1,0 +1,274 @@
+"""The admin's money desks of the shop (shop_admin draws them, checks the staff right, the place and the reason, and writes the history).
+Nothing here has an amount of its own: every price, percent and limit starts as not set. A rule is ended and a new one made, never changed, so an old order keeps its own."""
+from typing import Literal
+from fastapi import APIRouter, Depends, HTTPException, Query
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from . import makerchecker as MC, models as M, models_shop as S, shop_admin as SA, shop_money as MO, shop_papers as PA, shop_pay as SP
+from .db import get_db
+from .kvutil import kv_lock
+from .perms import perm
+from .security import audit
+
+SE, ST, U, PL, W, R = S.ShopSettlement, S.ShopStore, S.ShopPlanUse, S.ShopPlan, S.ShopWalletLine, S.ShopFeeRule
+money = lambda n: {"unset": True} if n is None else {"paise": n}  # noqa: E731
+DRIVER = ("self_delivery",)
+EVERY = {"amount": ("Amount", "paise"), "bps": ("Hundredths of a percent (250 = 2.5%)", "number"), "least": ("Never less than", "paise"), "most": ("Never more than", "paise"), "freeFrom": ("Free from this order value", "paise"), "perKm": ("For each km", "paise"), "freeMetres": ("Metres included", "number"),
+         "perKg": ("For each kg", "paise"), "freeGrams": ("Grams included", "number"), "gstBps": ("GST, hundredths of a percent", "number"), "gstOnTop": ("GST comes on top", "switch")}
+def _int(v, name: str):
+    if v in (None, ""): return None
+    try: return int(str(v).strip())
+    except ValueError: raise HTTPException(422, f"{name}: a whole number") from None
+def _words(r: dict) -> str:
+    out = [f"₹{PA.rupees(r['amount'])}" if r.get("amount") is not None else "", f"{r['bps'] / 100:g}%" if r.get("bps") is not None else "", f"₹{PA.rupees(r['perKm'])} a km" if r.get("perKm") is not None else "", f"₹{PA.rupees(r['perKg'])} a kg" if r.get("perKg") is not None else ""]
+    return " + ".join(x for x in out if x)
+def _scope(sc: dict) -> str: return " · ".join(f"{k}: {', '.join(v) if isinstance(v, list) else v}" for k, v in (sc or {}).items()) or "Everyone, all India"
+
+
+# ---------------------------------------------------------------- fees. Two desks, one table
+def _fees(db: Session, side: str, q: SA.Ask) -> dict:
+    now = M.now_ms(); rs = [x for x in db.scalars(select(R).order_by(R.at.desc()).limit(1000)) if ((x.rule.get("scope") or {}).get("side") == "driver") == (side == "driver")]
+    if q.tab != "ended": rs = [x for x in rs if not x.until_at or x.until_at > now]
+    if q.q: rs = [x for x in rs if q.q.lower() in (PA.FEES.get(x.kind, "") + _scope(x.rule.get("scope"))).lower()]
+    rows = [{"id": "new", "cells": ["Add a fee", "", "", "", ""], "on": True}, *({"id": x.id, "cells": [PA.FEES.get(x.kind, x.kind), _words(x.rule) or {"unset": True}, _scope(x.rule.get("scope")), {"at": x.from_at}, {"at": x.until_at} if x.until_at else ""], "on": x.rule.get("on") is True} for x in rs)]
+    return {"head": ["Fee", "How much", "For whom", "From", "Until"], "rows": rows[:q.limit], "next": None}
+
+def _fee_one(db: Session, side: str, rid: str) -> dict | None:
+    kinds = [[k, PA.FEES[k]] for k in MO.KINDS]
+    fields = [{"key": "kind", "name": "Which fee", "kind": "choice", "choices": kinds, "value": None}, {"key": "on", "name": "This fee is taken", "note": "Off: the fee is not taken for these people, also when a wider rule takes it", "kind": "switch", "value": True},
+              *({"key": k, "name": n, "kind": t, "value": None} for k, (n, t) in EVERY.items()), *({"key": f"for_{k}", "name": n, "note": "Empty: everyone. Several with commas", "kind": "text", "value": None} for k, n in FOR), {"key": "from", "name": "From (ms, empty: now)", "kind": "number", "value": None}]
+    if rid == "new": return {"title": "A new fee", "tags": [], "place": {}, "facts": [], "actions": [{"key": "add", "name": "Add this fee", "fields": fields}]}
+    x = db.get(R, rid)
+    if not x or ((x.rule.get("scope") or {}).get("side") == "driver") != (side == "driver"): return None
+    facts = [["How much", "", _words(x.rule) or {"unset": True}], ["For whom", "", _scope(x.rule.get("scope"))], *([n, "", money(x.rule[k]) if t == "paise" else x.rule[k]] for k, (n, t) in EVERY.items() if x.rule.get(k) is not None and k != "bps"), ["From", "", {"at": x.from_at}], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"]]
+    return {"title": PA.FEES.get(x.kind, x.kind), "tags": ["On" if x.rule.get("on") else "Off"], "place": {}, "facts": facts, "actions": [] if x.until_at else [{"key": "end", "name": "End this fee now"}]}
+FOR = (("state", "States (TN, KL)"), ("city", "Districts (TN:dharmapuri)"), ("zone", "Zones"), ("pin", "PIN codes"), ("store", "Stores"), ("person", "People"), ("brand", "Brands"), ("plan", "Plans"), ("category", "Kinds"), ("service", "Ways it comes (quick, standard, courier, collect)"), ("way", "Ways to order (loopvib, outside, store)"))
+
+def _fee_act(db: Session, a: M.User, side: str, rid: str, action: str, reason: str, v: dict):
+    if (g := MC.gate(db, a, "commission", "shop.fee", {"side": side, "rid": rid, "action": action, "reason": reason, "values": v}, 0, f"shop fee: {action} {PA.FEES.get(v.get('kind'), rid)}. {reason}")): return g
+    now = M.now_ms()
+    if action == "end":
+        x = db.get(R, rid, with_for_update=True)
+        if not x or x.until_at: raise HTTPException(409, "It has ended already")
+        x.until_at, x.ended_by = now, a.id; return {"said": "Ended. Orders made before keep it"}
+    sc = {k: [y.strip() for y in str(v[f"for_{k}"]).split(",") if y.strip()] for k, _ in FOR if v.get(f"for_{k}")} | ({"side": "driver"} if side == "driver" else {})
+    rule = {k: (v.get(k) is True if k == "gstOnTop" else _int(v.get(k), EVERY[k][0])) for k in EVERY}; rule = {k: x for k, x in rule.items() if x is not None and x is not False} | {"on": v.get("on") is not False, "scope": sc}
+    at = _int(v.get("from"), "From") or now
+    if at < now - 60_000: raise HTTPException(422, "A fee can't begin in the past")
+    MO.check_rule({**rule, "kind": v.get("kind"), "from": at}); x = R(kind=v["kind"], rule=rule, from_at=at, by_id=a.id); db.add(x); db.flush(); return {"said": "Added", "id": x.id}
+
+@MC.register("shop.fee")
+def _fee_yes(db: Session, p: dict, approver: M.User):
+    out = _fee_act(db, approver, p["side"], p["rid"], p["action"], p["reason"], p["values"]); audit(db, approver.handle, f"shop.fees.{p['action']}", f"{p['rid']}: {p['reason']}"); db.commit(); return out
+
+for _key, _name, _s, _area in (("fees", "Fees", "store", "shop_money"), ("driver-fees", "Delivery people's fees", "driver", "shop_money")):
+    SA.desk(_key, _name, area=_area, group="Plans and fees", by_place=False)(lambda db, a, q, s=_s: _fees(db, s, q))
+    SA.one(_key)(lambda db, a, rid, s=_s: _fee_one(db, s, rid))
+    SA.act(_key)(lambda db, a, rid, action, reason, v, s=_s: _fee_act(db, a, s, rid, action, reason, v))
+
+
+# ---------------------------------------------------------------- plans, and the rules of plans and wallets
+KIND = {"needPlanStore": "switch", "needPlanDriver": "switch", "needWalletStore": "switch", "needWalletDriver": "switch", "smallestStore": "paise", "smallestDriver": "paise"}
+PLAN_F = [("name", "Name", "text"), ("days", "Days", "number"), ("price", "Price with GST", "paise"), ("trialDays", "Free days to try, once", "number"), ("text", "What it gives, one thing in each line", "text"), ("pos", "Place in the list", "number")]
+
+@SA.desk("plans", "Plans", area="shop_money", group="Plans and fees", by_place=False)
+def _plans(db, a, q):
+    v = SP.settings(db); used = dict(db.execute(select(U.plan_id, func.count()).where(U.state.in_(SP.NOW)).group_by(U.plan_id)).all())
+    rows = [{"id": x.id, "cells": [x.name, "Stores" if x.side == "store" else "Delivery people", x.days, money(x.price), x.trial_days, used.get(x.id, 0)], "on": x.active} for x in db.scalars(select(PL).order_by(PL.side.desc(), PL.pos, PL.id).limit(200))]
+    return {"head": ["Plan", "For", "Days", "Price", "Free days", "In use"], "rows": [{"id": "new", "cells": ["Add a plan", "", "", "", "", ""], "on": True}, *rows], "next": None,
+            "settings": [{"key": k, "name": n, "note": "From your accountant" if k in ("tcsBps", "tdsBps") else "", "kind": KIND.get(k, "number"), "value": v[k]} for k, (_d, n) in SP.SET.items()]}
+
+@SA.save("plans")
+def _plan_rules(db, a, values):
+    r = kv_lock(db, "shop", "money"); v = dict(r.value or {})
+    for k, x in values.items():
+        if KIND.get(k) == "switch": v[k] = x is True
+        else:
+            n = _int(x, SP.SET[k][1]); v[k] = None if n is None else MO.whole(n, SP.SET[k][1], 0, 10_000 if k.endswith("Bps") else 365 if k.endswith("Days") else MO.MOST)
+    r.value = v
+
+@SA.one("plans")
+def _plan_one(db, a, rid):
+    x = db.get(PL, rid) if rid != "new" else None
+    if not x and rid != "new": return None
+    now = {"name": x.name, "days": x.days, "price": x.price, "trialDays": x.trial_days, "text": "\n".join((x.what or {}).get("lines") or []), "pos": x.pos} if x else {}
+    f = [{"key": k, "name": n, "kind": t, "value": now.get(k)} for k, n, t in PLAN_F]
+    if not x: return {"title": "A new plan", "tags": [], "place": {}, "facts": [], "actions": [{"key": "add", "name": "Add this plan", "fields": [{"key": "side", "name": "For", "kind": "choice", "choices": [["store", "Stores"], ["driver", "Delivery people"]], "value": None}, *f]}]}
+    return {"title": x.name, "tags": ["Open" if x.active else "Closed"], "place": {}, "facts": [[n, "", money(x.price) if k == "price" else now[k]] for k, n, _ in PLAN_F], "actions": [{"key": "change", "name": "Change it", "note": "Plans that run now keep their price and days", "fields": f}, {"key": "close", "name": "Close it"} if x.active else {"key": "open", "name": "Open it"}]}
+
+@SA.act("plans")
+def _plan_act(db, a, rid, action, reason, v):
+    if action in ("open", "close"):
+        x = db.get(PL, rid, with_for_update=True)
+        if action == "open" and x.price is None: raise HTTPException(409, "Set a price first (0 for a free plan)")
+        x.active = action == "open"; return {"said": "Open" if x.active else "Closed. Plans that run go on to their end"}
+    x = PL(side=v.get("side"), name="", days=0, active=False) if action == "add" else db.get(PL, rid, with_for_update=True)
+    if x.side not in SP.SIDES: raise HTTPException(422, "For stores or for delivery people?")
+    if "name" in v: x.name = str(v["name"] or "").strip()[:60]
+    if "days" in v: x.days = MO.whole(_int(v["days"], "Days"), "Days", 1, 1100)
+    if "price" in v: n = _int(v["price"], "Price"); x.price = None if n is None else MO.whole(n, "Price")
+    if "trialDays" in v: x.trial_days = MO.whole(_int(v["trialDays"], "Free days") or 0, "Free days", 0, 365)
+    if "pos" in v: x.pos = _int(v["pos"], "Place") or 0
+    if "text" in v: x.what = {"lines": [y.strip()[:120] for y in str(v["text"] or "").splitlines() if y.strip()][:12]}
+    if len(x.name) < 2 or not x.days: raise HTTPException(422, "A plan needs a name and its days")
+    if x.active and x.price is None: raise HTTPException(409, "An open plan needs a price")
+    db.add(x); db.flush(); return {"said": "Saved", "id": x.id}
+
+
+# ---------------------------------------------------------------- wallets
+def _wallet_busy(db) -> bool: return db.scalar(select(W.id).limit(1)) is not None
+def _names(db, ids) -> dict: return {u.id: f"{u.name} ({u.handle})" for u in db.scalars(select(M.User).where(M.User.id.in_(set(ids))))} if ids else {}
+def _unsent():
+    from .journal import JournalEntry as E
+    return select(W).where(W.kind == "leave", ~select(E.id).where(E.idem == "shopleave:" + W.id).exists())
+
+@SA.desk("wallets", "Wallets", area="shop_money", group="Money", part="shopWallet", by_place=False, busy=_wallet_busy)
+def _wallets(db, a, q):
+    s = select(W.owner_id, W.side, func.sum(W.amount), func.max(W.at)).group_by(W.owner_id, W.side).order_by(W.owner_id, W.side)
+    if q.q: s = s.where(W.owner_id.in_(select(M.User.id).where(M.User.handle.icontains(q.q, autoescape=True) | M.User.name.icontains(q.q, autoescape=True))))
+    if q.tab == "owed": s = s.having(func.sum(W.amount) < 0)
+    if q.tab == "back": s = s.where(W.owner_id.in_(_unsent().with_only_columns(W.owner_id)))
+    if ":" in q.after: s = s.where(W.owner_id > q.after.split(":")[1])
+    rows = list(db.execute(s.limit(q.limit))); back = {(x.owner_id, x.side): -x.amount for x in db.scalars(_unsent().where(W.owner_id.in_([r[0] for r in rows])))}; who = _names(db, [r[0] for r in rows])
+    return {"head": ["Who", "Wallet", "Left", "To send back", "Last change"], "rows": [{"id": f"{sd}:{o}", "cells": [who.get(o, "Left LoopVib"), "Store" if sd == "store" else "Delivery", money(int(n)), money(back[(o, sd)]) if (o, sd) in back else "", {"at": t}]} for o, sd, n, t in rows],
+            "next": f"{rows[-1][1]}:{rows[-1][0]}" if len(rows) == q.limit else None, "tabs": [["", "All"], ["owed", "Owes LoopVib"], ["back", "To send back"]]}
+
+@SA.one("wallets")
+def _wallet_one(db, a, rid):
+    side, _, uid = rid.partition(":"); ls = SP.wallet(db, uid, side) if side in SP.SIDES else []
+    if not ls: return None
+    out = db.scalar(_unsent().where(W.owner_id == uid, W.side == side)); took = [[x["key"], f"{SP.WORDS.get(x['kind'], x['kind'])}, ₹{PA.rupees(-x['amount'])}"] for x in reversed(ls) if x["kind"] in ("fee", "penalty", "plan", "late_renewal", "self_delivery")][:50]
+    acts = ([{"key": "back", "name": "Give a fee back", "fields": [{"key": "line", "name": "Which line", "kind": "choice", "choices": took, "value": None}, {"key": "amount", "name": "How much", "kind": "paise", "value": None}]}] if took and ls[-1]["kind"] != "leave" else []) + ([{"key": "sent", "name": f"I sent ₹{PA.rupees(-out.amount)}", "note": "LoopVib sends nothing by itself. Write the bank's reference", "fields": [{"key": "ref", "name": "Reference", "kind": "text", "value": None}]}] if out else [])
+    return {"title": _names(db, [uid]).get(uid, "Left LoopVib"), "tags": ["Store" if side == "store" else "Delivery"], "place": {}, "facts": [["Left", "", money(MO.left(ls))]], "actions": acts,
+            "table": {"head": ["When", "What", "Why", "Amount"], "rows": [[{"at": x["at"]}, SP.WORDS.get(x["kind"], x["kind"]), x["why"], money(x["amount"])] for x in reversed(ls[-300:])]}}
+
+@SA.act("wallets")
+def _wallet_act(db, a, rid, action, reason, v):
+    side, _, uid = rid.partition(":")
+    if action == "back":
+        n = MO.whole(_int(v.get("amount"), "How much"), "How much", 1); key = str(v.get("line") or "")
+        if (g := MC.gate(db, a, "adjustment", "shop.walletback", {"rid": rid, "line": key, "amount": n, "reason": reason}, n, f"give ₹{PA.rupees(n)} back to a shop wallet. {reason}")): return g
+        return _give(db, a, uid, side, key, n, reason)
+    x = db.scalar(_unsent().where(W.owner_id == uid, W.side == side)); ref = str(v.get("ref") or "").strip()
+    if not x: raise HTTPException(409, "It was sent already")
+    if len(ref) < 4: raise HTTPException(422, "Write the bank's reference")
+    SP.lock(db, f"{side}:{uid}"); SP.post(db, "shop_wallet_out", [("shop_wallet", uid, -x.amount), ("bank", None, x.amount)], f"shopleave:{x.id}", uid, ref, by=a.handle); return {"said": "Written down"}
+
+def _give(db, a, uid, side, key, n, reason):
+    k = f"again:{key}:{sum(x['ref'] == key for x in SP.wallet(db, uid, side))}"[:80]; SP.give_back(db, uid, side, key, n, k, reason, a.id); return {"said": "Given back"}
+@MC.register("shop.walletback")
+def _give_yes(db, p, approver):
+    side, _, uid = p["rid"].partition(":"); out = _give(db, approver, uid, side, p["line"], p["amount"], p["reason"]); audit(db, approver.handle, "shop.wallets.back", f"{p['rid']}: {p['reason']}"); db.commit(); return out
+
+
+# ---------------------------------------------------------------- money to stores
+def _se_busy(db) -> bool: return db.scalar(select(SE.id).where(SE.state != "paid").limit(1)) is not None
+
+@SA.desk("to-stores", "Money to stores", area="shop_money", group="Money", busy=_se_busy)
+def _to_stores(db, a, q):
+    sm = lambda st: func.coalesce(func.sum(SE.amount).filter(SE.state.in_(st)), 0)  # noqa: E731
+    s = select(ST.id, ST.name, ST.town, sm(("waiting",)), sm(("ready",)), sm(("held",))).join(SE, SE.store_id == ST.id).group_by(ST.id).order_by(ST.id)
+    if (w := q.where.sql(ST.state_code, ST.district)) is not None: s = s.where(w)
+    if q.state: s = s.where(ST.state_code == q.state)
+    if q.district: s = s.where(ST.district == q.district)
+    if q.q: s = s.where(ST.name.icontains(q.q, autoescape=True))
+    if q.tab == "ready": s = s.having(sm(("ready",)) > 0)
+    if q.tab == "owes": s = s.having(sm(("ready",)) < 0)
+    if q.after: s = s.where(ST.id > q.after)
+    rows = list(db.execute(s.limit(q.limit)))
+    return {"head": ["Store", "City", "Coming", "Ready", "Held"], "rows": [{"id": i, "cells": [n, t, money(int(x)), money(int(y)), money(int(z))]} for i, n, t, x, y, z in rows], "next": rows[-1][0] if len(rows) == q.limit else None, "tabs": [["", "All"], ["ready", "Ready to send"], ["owes", "Owes LoopVib"]]}
+
+@SA.one("to-stores")
+def _to_store(db, a, rid):
+    s = db.get(ST, rid)
+    if not s: return None
+    rows = list(db.execute(select(SE, S.ShopOrder.number).join(S.ShopOrderPart, S.ShopOrderPart.id == SE.part_id).join(S.ShopOrder, S.ShopOrder.id == S.ShopOrderPart.order_id).where(SE.store_id == rid).order_by(SE.at.desc()).limit(200))); n = int(db.scalar(select(func.coalesce(func.sum(SE.amount), 0)).where(SE.store_id == rid, SE.state == "ready")) or 0)
+    open_ = [[x.id, f"{o}, ₹{PA.rupees(x.amount)}"] for x, o in rows if x.state in ("waiting", "ready")]; held = [[x.id, o] for x, o in rows if x.state == "held"]
+    acts = ([{"key": "sent", "name": f"I sent ₹{PA.rupees(n)}", "note": "LoopVib sends nothing by itself. Write the bank's reference", "fields": [{"key": "ref", "name": "Reference", "kind": "text", "value": None}]}] if n > 0 else []) \
+        + ([{"key": "hold", "name": "Hold one order's money", "fields": [{"key": "id", "name": "Order", "kind": "choice", "choices": open_, "value": None}]}] if open_ else []) + ([{"key": "free", "name": "Stop holding", "fields": [{"key": "id", "name": "Order", "kind": "choice", "choices": held, "value": None}]}] if held else [])
+    return {"title": s.name, "tags": [s.town] if s.town else [], "place": {"state": s.state_code, "district": s.district}, "facts": [["Ready to send", "", money(n)]], "actions": acts,
+            "table": {"head": ["Order", "Sold", "Our fee", "To the store", "Left", "State", "Reference"], "rows": [[o, money(x.sums.get("sold")), money(x.sums.get("fee")), money(x.sums.get("toStore")), money(x.amount), {"waiting": "Coming", "ready": "Ready", "paid": "Sent", "held": "Held"}[x.state], x.ref] for x, o in rows]}}
+
+@SA.act("to-stores")
+def _to_store_act(db, a, rid, action, reason, v):
+    if action in ("hold", "free"):
+        x = db.get(SE, str(v.get("id") or ""), with_for_update=True)
+        if not x or x.store_id != rid or (x.state == "held") != (action == "free") or x.state == "paid": raise HTTPException(409, "This can't be done now")
+        x.state = "held" if action == "hold" else "waiting"; return {"said": "Held" if action == "hold" else "Not held any more"}
+    ref = str(v.get("ref") or "").strip()[:80]
+    if len(ref) < 4: raise HTTPException(422, "Write the bank's reference")
+    n = int(db.scalar(select(func.coalesce(func.sum(SE.amount), 0)).where(SE.store_id == rid, SE.state == "ready")) or 0)
+    if (g := MC.gate(db, a, "payout_paid", "shop.sent", {"rid": rid, "ref": ref, "amount": n, "reason": reason}, n, f"₹{PA.rupees(n)} sent to a store, reference {ref}. {reason}")): return g
+    return {"said": f"₹{PA.rupees(SP.send(db, rid, ref, a.handle))} written down"}
+
+@MC.register("shop.sent")
+def _sent_yes(db, p, approver):
+    n = SP.send(db, p["rid"], p["ref"], approver.handle)
+    if n != p["amount"]: raise HTTPException(409, "The amount changed since this was asked. Ask again")
+    audit(db, approver.handle, "shop.to-stores.sent", f"{p['rid']}: {p['reason']}"); db.commit(); return {"sent": n}
+
+
+# ---------------------------------------------------------------- what was collected, and the reports
+@SA.desk("collected", "Payments collected", area="shop_money", group="Money", busy=_se_busy)
+def _collected(db, a, q):
+    from .shop_reports import rows
+    now = M.now_ms(); near = [x for x in (q.where.sql(ST.state_code, ST.district), ST.state_code == q.state if q.state else None, ST.district == q.district if q.district else None) if x is not None]
+    from sqlalchemy import and_
+    rs = [r for r in reversed(rows(db, "collected", now - 31 * SP.DAY, now + 1, near=and_(*near) if near else None)) if not q.q or q.q.lower() in (r["order"] + r["store"]).lower()]
+    return {"head": ["When", "Order", "Store", "Products", "Delivery", "LoopVib fee", "Paid", "Paid by", "State"], "rows": [{"id": r["order"], "cells": [{"at": r["at"]}, r["order"], r["store"], money(r["goods"]), money(r["delivery"]), money(r["buyerFee"]), money(r["total"]), r["paidBy"], r["state"]]} for r in rs[:q.limit]], "next": None, "note": "The last 31 days. Use Reports for another time"}
+
+@SA.desk("reports", "Reports", area="shop_money", group="Money", busy=_se_busy)
+def _reports(db, a, q): return {"head": ["Report", ""], "rows": [{"id": k, "cells": [t, ", ".join(c[1] for c in cols)]} for k, (t, cols) in PA.REPORTS.items() if k != "cash_book"], "next": None, "files": "/admin/shop/reports/{id}?kind={day|week|month|year|gstyear|dates}&day=2026-12-16&to=&format={json|pdf|xlsx|csv}"}
+
+router = APIRouter(tags=["shop-money"])
+
+@router.get("/admin/shop/reports/{name}")
+def report(name: str, day: str = Query(..., max_length=10), kind: str = Query("month", max_length=10), to: str | None = Query(None, max_length=10), format: Literal["json", "csv", "xlsx", "pdf"] = "json", a: M.User = Depends(perm("shop_money.read")), db: Session = Depends(get_db)):
+    """The same numbers for the screen, PDF, Excel and CSV. Staff of some places see the stores there; reports without a place are for staff of all India."""
+    from .shop_reports import rows
+    if name not in PA.REPORTS or name == "cash_book": raise HTTPException(404, "No such report")
+    w = SA.where_of(db, a)
+    if not w.all and name in ("plans", "opening", "services", "driver_earnings", "driver_deductions"): raise HTTPException(403, "This report is about all of India, and your access covers some places only")
+    x, y = PA.period(kind, day, to); rs = rows(db, name, x, y, near=w.sql(ST.state_code, ST.district))
+    if format != "json": audit(db, a.handle, "shop.reports.download", f"{name} {kind} {day} {format}"); db.commit()
+    return SP.file(name, rs, format, f"shop-{name}-{day}")
+
+
+# ---------------------------------------------------------------- offers
+STATE = {"waiting": "Asks for a yes", "live": "Runs", "ended": "Ended", "refused": "No"}
+OFFER_F = [("name", "Name", "text"), ("text", "Words for the buyer", "text"), ("code", "Code (empty: no code needed)", "text"), ("amount", "Amount off", "paise"), ("bps", "Hundredths of a percent off", "number"), ("most", "Never more than", "paise"), ("leastOrder", "From this order value", "paise"), ("freeDelivery", "Free delivery", "switch"),
+           ("state", "States (TN, KL)", "text"), ("city", "Districts (TN:dharmapuri)", "text"), ("pin", "PIN codes", "text"), ("category", "Kinds", "text"), ("days", "Days it runs", "number"), ("mostUses", "How many times in all", "number")]
+
+@SA.desk("offers", "Offers", area="shop_money", part="shopOffers")
+def _offers(db, a, q):
+    s = select(S.ShopOffer, ST.name).outerjoin(ST, ST.id == S.ShopOffer.store_id).order_by(S.ShopOffer.at.desc())
+    if (w := q.where.sql(ST.state_code, ST.district)) is not None: s = s.where(w)
+    if q.state: s = s.where(ST.state_code == q.state)
+    if q.district: s = s.where(ST.district == q.district)
+    if q.tab: s = s.where(S.ShopOffer.state == q.tab)
+    if q.q: s = s.where(S.ShopOffer.name.icontains(q.q, autoescape=True) | S.ShopOffer.code.icontains(q.q, autoescape=True))
+    if q.after.isdigit(): s = s.where(S.ShopOffer.at < int(q.after))
+    rows = list(db.execute(s.limit(q.limit)))
+    return {"head": ["Offer", "Code", "From", "Gives", "Where", "Used", "State"], "rows": [*([{"id": "new", "cells": ["Add an offer of LoopVib", "", "", "", "", "", ""]}] if q.where.all and not q.after else []), *({"id": x.id, "cells": [x.name, x.code or "", n or "LoopVib", (_words(x.rule) or "") + (" free delivery" if x.rule.get("freeDelivery") else ""), _scope(x.rule.get("scope")), x.used, STATE.get(x.state, x.state)], "on": x.state == "live"} for x, n in rows)],
+            "next": str(rows[-1][0].at) if len(rows) == q.limit else None, "tabs": [["", "All"], ["waiting", "Asks for a yes"], ["live", "Runs"], ["ended", "Ended"]]}
+
+@SA.one("offers")
+def _offer_one(db, a, rid):
+    if rid == "new": return {"title": "An offer of LoopVib", "tags": [], "place": {}, "facts": [["Who pays", "", "LoopVib: the store gets its whole price"]], "actions": [{"key": "add", "name": "Start this offer", "fields": [{"key": k, "name": n, "kind": t, "value": None} for k, n, t in OFFER_F]}]}
+    x = db.get(S.ShopOffer, rid); s = db.get(ST, x.store_id) if x and x.store_id else None
+    if not x: return None
+    return {"title": x.name, "tags": [STATE.get(x.state, x.state)], "place": {"state": s.state_code, "district": s.district} if s else {}, "facts": [["Store", "", s.name if s else "LoopVib"], ["Code", "", x.code or "No code needed"], ["Gives", "", (_words(x.rule) or "") + (" free delivery" if x.rule.get("freeDelivery") else "")], ["Where", "", _scope(x.rule.get("scope"))], ["From an order of", "", money(x.rule.get("leastOrder"))], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"], ["Used", "", x.used]],
+            "actions": [{"key": "yes", "name": "Yes, start it"}, {"key": "no", "name": "No"}] if x.state == "waiting" else [{"key": "stop", "name": "Stop it"}] if x.state == "live" else []}
+
+@SA.act("offers")
+def _offer_act(db, a, rid, action, reason, v):
+    if action == "add":
+        sc = {k: [y.strip() for y in str(v[k]).split(",") if y.strip()] for k in ("state", "city", "pin", "category") if v.get(k)}; rule = {k: n for k in ("amount", "bps", "most", "leastOrder") if (n := _int(v.get(k), k)) is not None} | {"freeDelivery": v.get("freeDelivery") is True, "scope": sc}; days = _int(v.get("days"), "Days")
+        try: b = SP.OfferIn(name=str(v.get("name") or ""), text=str(v.get("text") or ""), code=v.get("code") or None, rule=rule, untilAt=M.now_ms() + MO.whole(days, "Days", 1, 1100) * SP.DAY if days else None, mostUses=_int(v.get("mostUses"), "How many times"))
+        except ValueError: raise HTTPException(422, "An offer needs a name, and a code has 3 to 24 letters and digits") from None
+        return {"said": "It runs", "id": SP.new_offer(db, b, None, "live").id}
+    x = db.get(S.ShopOffer, rid, with_for_update=True); x.state = {"yes": "live", "no": "refused", "stop": "ended"}[action]; s = db.get(ST, x.store_id) if x.store_id else None
+    if s: db.add(M.Notice(user_id=s.owner_id, kind="business", title={"yes": "Your offer runs", "no": "Your offer was not accepted", "stop": "Your offer was stopped"}[action], body=f"{x.name}" + ("" if action == "yes" else f". {reason}"), route="ShopStoreOffers", params={"id": s.id}))
+    return {"said": "Saved"}
+
+SP.router.include_router(router)
