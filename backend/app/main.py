@@ -115,6 +115,7 @@ def start_loops(stop):
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
     from .campaigns import loop as campaign_loop; jobs.start("campaigns", campaign_loop, stop, leader=False)  # ADMIN-7: every campaign's row is locked while a batch goes out
     from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
+    from .shop_pay import loop as shoppay_loop; jobs.start("shopmoney", shoppay_loop, stop)      # shop plans that end, store money that is ready (hourly)
     from .suspend_days import loop as suspend_loop; jobs.start("suspenddays", suspend_loop, stop)   # R132 screen 62
     from .shop_orders import loop as shop_loop; jobs.start("shop", shop_loop, stop)   # the shop's clock: holds, unanswered orders, orders that come every week
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
@@ -1750,6 +1751,7 @@ from . import elder_mode as _elder; app.include_router(_elder.router)  # Elder M
 from . import launch_control as _launch; app.include_router(_launch.router)  # Launch control: what is ready, all ready on, undo (extends the feature centre)
 from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
 from . import button_rules as _buttons_r; app.include_router(_buttons_r.router)  # every button of the app and the ads website, for the on/off page
+from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_admin as _shop_admin; app.include_router(_shop_admin.router)  # the Shop desks of the admin, their places and switches (features.shop, OFF)
 from . import social_extras as _social_extras; app.include_router(_social_extras.router)  # nine additions to Glow and Hush, each with its own switch (OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)

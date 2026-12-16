@@ -7,6 +7,7 @@ from .models_shop_drivers import ShopJob as Job
 from .models import now_ms
 
 def erase(db: Session, uid: str) -> None:
+    from .shop_pay import closing; closing(db, uid)      # money left in a wallet is noted for staff to send back
     for h in db.scalars(select(S.ShopHold).where(S.ShopHold.user_id == uid, S.ShopHold.state == "held").order_by(S.ShopHold.stock_id).with_for_update()):      # what they held can be sold again
         db.execute(update(S.ShopStock).where(S.ShopStock.id == h.stock_id).values(held=S.ShopStock.held - h.qty)); h.state = "freed"
     mine = select(S.ShopOrder.id).where(S.ShopOrder.buyer_id == uid); parts = select(S.ShopOrderPart.id).where(S.ShopOrderPart.order_id.in_(mine))

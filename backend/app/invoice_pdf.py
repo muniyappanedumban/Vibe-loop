@@ -26,7 +26,7 @@ def render(d: dict, seller: dict, buyer: str) -> bytes:
     if ready(): body.fontName = BASE; head.fontName = BASE
     P = lambda s: Paragraph(markup(str(s)), body)
     tax = d.get("tax") or {}; sup = tax.get("supplier") or seller
-    dep = d.get("kind") == "ad_topup" and not tax       # money put into the ad wallet: held for the advertiser, not a sale (journal.on_ad_topup)
+    dep = d.get("kind") in ("ad_topup", "shop_wallet") and not tax       # money put into the ad wallet: held for the advertiser, not a sale (journal.on_ad_topup)
     title = ("Wallet deposit receipt" if dep else d["document"]) + (" (TEST: not a real payment)" if d.get("testMode") else "")
     no = tax.get("number") or d["id"]
     top = Table([[P(f"<b>{sup.get('legalName') or ''}</b><br/>{sup.get('address') or ''}" + (f"<br/>GSTIN {sup['gstin']}" if sup.get("gstin") else "")),
@@ -43,7 +43,7 @@ def render(d: dict, seller: dict, buyer: str) -> bytes:
     buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{d['document']} {no}")
     doc.build([Paragraph(markup(title), head), top, Spacer(1, 10), P(f"Billed to: {buyer}" if not tax.get("buyer") else f"Billed to: {tax['buyer']['name']}<br/>{tax['buyer']['address']}<br/>GSTIN {tax['buyer']['gstin']}"), Spacer(1, 8), t, Spacer(1, 10),
                P(f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"), P("Payment confirmed by the payment provider to LoopVib's server.")]
-              + ([P("This is not an invoice: ad invoices are issued each month for what the ads actually spent.")] if dep else []))
+              + ([P("This is not an invoice: ad invoices are issued each month for what the ads actually spent.")] if dep and d["kind"] == "ad_topup" else []))
     return buf.getvalue()
 
 
@@ -135,3 +135,41 @@ def render_debit(d: dict, seller: dict, buyer: dict) -> bytes:
     t = Table(rows, colWidths=[370, 130]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
     buf = io.BytesIO(); SimpleDocTemplate(buf, pagesize=A4, title=f"Debit note {d.get('number') or d['id']}").build([Paragraph("Debit note", head), top, Spacer(1, 10), P("Billed to: " + who(buyer, "name")), Spacer(1, 8), t] + ([Spacer(1, 8), P("Paid. Thank you.")] if d.get("receivedAt") else []))
     return buf.getvalue()
+
+
+def _sheet(title: str):
+    """(styles, cell) shared by the shop's papers and reports."""
+    from reportlab.platypus import Paragraph
+    from reportlab.lib.styles import getSampleStyleSheet
+    from .pdf_fonts import ready, markup, BASE
+    from xml.sax.saxutils import escape
+    st = getSampleStyleSheet(); body, head = st["BodyText"], st["Heading2"]; body.fontSize = 8.5
+    if ready(): body.fontName = BASE; head.fontName = BASE
+    return head, lambda s: Paragraph(markup(escape(str(s)).replace("\n", "<br/>")), body), Paragraph(markup(escape(title)), head)
+
+def render_shop(ds: list[dict]) -> bytes:
+    """The bills and credit notes of one shop order, a page for each seller (shop_papers.bills and credit_note)."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.platypus import PageBreak, SimpleDocTemplate, Spacer, Table, TableStyle
+    from .shop_papers import words
+    look = TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("ALIGN", (1, 0), (-1, -1), "RIGHT"), ("VALIGN", (0, 0), (-1, -1), "TOP")]); out = []
+    for d in ds:
+        _, P, head = _sheet(d["title"] + (" (TEST: not a real payment)" if d["test"] else "")); se, bu = d["seller"], d["buyer"]
+        top = Table([[P("\n".join(x for x in (se["name"], se.get("address"), f"GSTIN {se['gstin']}" if se.get("gstin") else "") if x)), P("\n".join(x for x in (f"No. {d['number'] or d.get('storeNo') or d['order']}", f"Date {_date(d['at'])}", f"Place of supply {d['placeOfSupply']}" if d.get("placeOfSupply") else "") if x))]], colWidths=[300, 200])
+        rows = [["Item", "HSN", "How many", "Less", "Amount"]] + [[P(r["name"]), r["hsn"], r["qty"], _rs(r["off"]) if r["off"] else "", _rs(r["gross"])] for r in d["rows"]]
+        for t in d["taxes"]: rows += [[P(f"Before GST at {t['bps'] / 100:g}%"), "", "", "", _rs(t["taxable"])]] + [[P(f"{k.upper()} {t['bps'] / (100 if k == 'igst' else 200):g}% (inside the amount)"), "", "", "", _rs(t[k])] for k in ("cgst", "sgst", "igst") if t[k]]
+        t = Table([*rows, ["Total", "", "", "", _rs(d["total"])]], colWidths=[240, 55, 55, 70, 80], repeatRows=1); t.setStyle(look)
+        who = "\n".join(x for x in (bu.get("name"), bu.get("address"), f"GSTIN {bu['gstin']}" if bu.get("gstin") else "") if x)
+        out += [head, top, Spacer(1, 10), *([P("Billed to: " + who), Spacer(1, 8)] if who else []), t, Spacer(1, 10), *(P(w) for w in words(d)), PageBreak()]
+    buf = io.BytesIO(); SimpleDocTemplate(buf, pagesize=A4, title=f"Order {ds[0]['order']}").build(out[:-1]); return buf.getvalue()
+
+def render_table(t: dict) -> bytes:
+    """A report of the shop (shop_papers.table)."""
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib import colors
+    from reportlab.platypus import SimpleDocTemplate, Spacer, Table, TableStyle
+    _, P, head = _sheet(t["title"]); n = len(t["header"])
+    g = Table([[P(c) for c in r] for r in (t["header"], *t["rows"], t["total"])], colWidths=[780 / n] * n, repeatRows=1)
+    g.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("BACKGROUND", (0, -1), (-1, -1), colors.HexColor("#F7F8FB")), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+    buf = io.BytesIO(); SimpleDocTemplate(buf, pagesize=landscape(A4), leftMargin=30, rightMargin=30, title=t["title"]).build([head, Spacer(1, 8), g]); return buf.getvalue()
