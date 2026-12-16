@@ -4760,6 +4760,34 @@
     "category": "utility",
     "place": "Finance"
   },
+  "familyPeople": {
+    "name": "My family",
+    "purpose": "A family of people: each says yes first, shares only what they choose and can leave any time",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "groupKinds": {
+    "name": "What a group is",
+    "purpose": "A label on a group (family, team, brand, customer help, college) set by its admins, and a folder for it",
+    "category": "future",
+    "place": "Hush, Group info",
+    "status": "development"
+  },
+  "accountNotices": {
+    "name": "Account notices",
+    "purpose": "Notices about the account and its benefits in staff's words, in the app, on the phone and by e-mail",
+    "category": "future",
+    "place": "Notifications",
+    "status": "development"
+  },
+  "contentLicencePaid": {
+    "name": "Price for using a post",
+    "purpose": "An author's price and words for using a post, yes from both sides and a written record; no money through LoopVib",
+    "category": "future",
+    "place": "Edit post, Post",
+    "status": "development"
+  },
   "ownBills": {
     "name": "My bills",
     "purpose": "Finished orders and rides of our apps and the shop in one list, by month. PDF, Excel, a list for the office, and sharing a cost in a chat",

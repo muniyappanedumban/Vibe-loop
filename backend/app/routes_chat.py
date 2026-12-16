@@ -233,7 +233,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
             **({"self": True} if not c.group and c.pair_key == pair_key(me.id, me.id) else {}),      # "Message yourself": nobody to call or to encrypt to
             "unread": unread, **({"openedUnread": op["n"]} if c.group and isinstance(op := st.get("opened"), dict) and M.now_ms() - op["at"] < 60_000 else {}), "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), **__import__("app.more_chat", fromlist=["private_json"]).private_json(c, me.id), "parent": room_parent(db, c, me, pre),
             **({"memberCount": len(c.members or [])} if c.group and db.info.get("vl_member_cap") else {}),
-            **_group_limits(db, c, me),
+            **_group_limits(db, c, me), **({"kind": k} if c.group and (k := ((c.state or {}).get("_g") or {}).get("kind")) and __import__("app.group_kinds", fromlist=["on"]).on(db, me) else {}),
             **({"link": {"until": lk.get("until", 0), "files": bool(lk.get("files")), "mine": lk.get("by") == me.id}} if not c.group and isinstance(lk := (c.state or {}).get("_link"), dict) else {})}      # R167.13 VibeLink
 
 def _group_limits(db: Session, c: M.Conv, me: M.User) -> dict:
@@ -348,6 +348,7 @@ def create_conv(b: ConvIn, u: M.User = Depends(write_limit("conv_create")), db: 
     if any(x is None or x.suspended for x in users): raise HTTPException(404, "Unknown member")
     if len(users) == 1: c = open_dm(db, u, users[0], b.module)
     else:
+        from .group_kinds import may_make; may_make(db, u)      # the admin's rule; everyone is the start
         st = {u.id: {}}
         for t in users:
             can_message(db, u, t)

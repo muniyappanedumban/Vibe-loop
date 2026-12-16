@@ -111,6 +111,7 @@ import { RichText, TokenCard, parseToken, tok, SLASH, runSlash, smartReplies, su
 import { CatchUpRow } from './HushCatchUp';
 import { CatchMeUpBar } from './CatchMeUp';
 import { SMART, isSmart, inSmart, smartOn } from '../smartFolders';
+import { extraFolders, folderOf, kindName } from '../groupKinds';
 import { autoFolders } from '../autoFolders';
 import * as Speech from 'expo-speech';
 import * as Clipboard from 'expo-clipboard';
@@ -222,7 +223,7 @@ export function ChatListClassic({ navigation }: any) {
   const archived = st.convs.filter(c => c.archived && shown(c.id));
   const smart = smartOn(feats, prefs.smartFolders);   // audit-A H11 (OFF by default)
   const auto = smart ? autoFolders(st.convs.filter(c => shown(c.id)), prefs.noSort) : {};
-  const list = st.convs.filter(c => shown(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || (isSmart(f) ? inSmart(c, f, prefs.unread.includes(c.id)) : c.folder === f || auto[c.id] === f) || (f === 'groups' && c.group) || (f === 'unread' && (c.unread > 0 || prefs.unread.includes(c.id))) || (f === 'pinnedf' && c.pinned) || (f === 'mutedf' && c.muted)))
+  const list = st.convs.filter(c => shown(c.id)).filter(c => (showArch ? !!c.archived : !c.archived) && (f === 'requests' ? c.request : !c.request) && (showArch || f === 'all' || f === 'requests' || (isSmart(f) ? inSmart(c, f, prefs.unread.includes(c.id)) : c.folder === f || folderOf(c) === f || (!folderOf(c) && auto[c.id] === f)) || (f === 'groups' && c.group) || (f === 'unread' && (c.unread > 0 || prefs.unread.includes(c.id))) || (f === 'pinnedf' && c.pinned) || (f === 'mutedf' && c.muted)))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || (sortBy === 'name' ? a.title.localeCompare(b.title) : sortBy === 'unread' ? b.unread - a.unread : 0) || (b.last?.at ?? 0) - (a.last?.at ?? 0));
   const top = own && !noFaces && f === 'all' && !showArch && !picked ? facesOf(list) : null; const below = top ? top.rest : list;   // LoopVib names and places (OFF)
   const pk = stillThere(picked, list.map(c => c.id));   // a picked chat that left the list drops out
@@ -256,6 +257,7 @@ export function ChatListClassic({ navigation }: any) {
         })()}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }} style={{ marginBottom: S.md }}>
           {FOLDERS.filter(([k]) => !smart || (k !== 'unread' && k !== 'mutedf')).map(([k, l]) => <Ev key={k} motionKey="hush.folders_tabs" kind="pop" when={f === k} trigger={f}><Ev motionKey="hush.requests" kind="pop" when={k === 'requests' && reqs > 0} trigger={reqs}><CChip label={tr(`chat.folder.${k}`, l)} icon={k === 'requests' ? 'shield' : 'folder'} active={f === k} count={k === 'requests' ? reqs : undefined} onPress={() => setF(k)} /></Ev></Ev>)}
+          {extraFolders(st.convs.filter(c => shown(c.id) && !c.archived)).map(k => <CChip key={k} label={kindName(k, $t)} active={f === `k_${k}`} onPress={() => setF(f === `k_${k}` ? 'all' : `k_${k}`)} />)}
           {smart ? SMART.map(([k, l]) => <CChip key={k} label={k === 's_unread' ? $t("app.chat.screens.Chats.smart_unread", "Unread") : $t("app.chat.screens.Chats.smart_muted", "Muted")} icon={k === 's_unread' ? 'chats' : 'mute'} active={f === k} onPress={() => setF(k)} />) : null}
           {myLists.map(l => <CChip key={l.id} label={l.name} icon="folder" active={f === l.id} onPress={() => setF(l.id)} />)}
           <CChip icon="switch" label={`Sort: ${sortBy === 'recent' ? 'recent' : sortBy === 'unread' ? 'unread first' : 'A–Z'}`} onPress={() => setSortBy(sortBy === 'recent' ? 'unread' : sortBy === 'unread' ? 'name' : 'recent')} />

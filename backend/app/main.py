@@ -1159,6 +1159,9 @@ def admin_user(uid: str, b: dict, a: M.User = Depends(perm("users")), db: Sessio
         u.settings = s
         if was and not u.suspended:
             from .privacy_act import after_suspension; moved = after_suspension(db, u)
+        if was != u.suspended:
+            from .account_notices import told as _told
+            _told(db, u.id, "account.stopped", until="") if u.suspended else _told(db, u.id, "account.back")
     if "mfaRequired" in b: u.mfa_required = bool(b["mfaRequired"])
     audit(db, a.handle, "admin.user_update", f"{u.handle} {b}"); db.commit()
     from .privacy_act import told_later; told_later(moved, u.id)
@@ -1533,6 +1536,7 @@ from . import routes_recovery; app.include_router(routes_recovery.router)  # ema
 from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # noqa: F401  # models_onetap registers its tables with the models on import. OneTap orders (all switches off; nothing is connected)
+from . import account_notices, family_people; app.include_router(account_notices.router); app.include_router(family_people.router)  # what people are told about their account (accountNotices, OFF); a family of people (familyPeople, OFF)
 from . import own_people; app.include_router(own_people.router)  # for my family, order together, my food choices and the way to my door (ownFamily, ownTogether, ownNotes, ownLost: OFF)
 from . import own_raji; app.include_router(own_raji.router)  # RAJI for them, lunch week, a store's one list, how videos did (all OFF); before own_apps: /own-apps/ask
 from . import own_plans; app.include_router(own_plans.router)  # a dish on a video, an event plan, a trip with friends (OFF)

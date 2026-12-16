@@ -101,6 +101,8 @@ SETTINGS = [
     _s("limits.bizListItems", "global", "Business list: businesses in one saved list", "int", 100, True, "all_business.py (businessList, OFF).", min=1, max=500),
     _s("limits.leadTags", "global", "Leads: tags on one answer", "int", 10, True, "Lead forms (lead_more.py, OFF).", min=1, max=100),
     _s("limits.leadTasks", "global", "Leads: tasks on one answer", "int", 20, True, "Lead forms (lead_more.py, OFF).", min=1, max=100),
+    _s("limits.familyPeople", "global", "Family: people in one family, the main person included", "int", 6, True, "features.familyPeople (OFF).", min=2, max=20),
+    _s("limits.groupMakers", "hush", "Who may make a new group", "enum", "everyone", False, "adults: known to be 18 or over. checked: with an accepted check of who they are. Groups that are there stay as they are.", options=["everyone", "adults", "checked"]),
     _s("limits.ownFamilyPeople", "global", "For my family: people one person may have", "int", 6, True, "Our own apps (own_people.py, OFF).", min=1, max=500),
     _s("limits.ownFamilyTellsADay", "global", "For my family: messages to one person a day", "int", 5, True, "Our own apps (own_people.py, OFF).", min=1, max=500),
     _s("limits.ownTogetherHours", "global", "Order together: hours until a list goes by itself", "int", 24, True, "Our own apps (own_people.py, OFF).", min=1, max=500),

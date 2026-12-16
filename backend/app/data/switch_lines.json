@@ -3707,6 +3707,18 @@
     "name": "Other brands",
     "line": "A page with links to partner brands. Marked Partner or Sponsored."
   },
+  "familyPeople": {
+    "name": "My family",
+    "line": "People make a family: each says yes first and shares only what they choose. Staff can put it on hold; nobody sees chats."
+  },
+  "groupKinds": {
+    "name": "What a group is",
+    "line": "A group's admins say if it is a family, team, brand, customer help or college group. It gets a folder in the chat list."
+  },
+  "accountNotices": {
+    "name": "Account notices",
+    "line": "People are told when their account or a benefit is stopped, opened or ends soon. Words and ways: Notice wording. No SMS."
+  },
   "ownBills": {
     "name": "My bills",
     "line": "Finished orders and rides of our apps and the shop in one list, by month. PDF, Excel, a list for the office, and sharing a cost in a chat."
