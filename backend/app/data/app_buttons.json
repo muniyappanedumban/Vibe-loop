@@ -646,6 +646,7 @@
   "Label",
   "Older",
   "Open chat",
+  "Photos",
   "Save",
   "Send request",
   "Shop",
@@ -2651,6 +2652,19 @@
   "Ask to join",
   "Cancel",
   "Send request"
+ ],
+ "*:OrderProof": [
+  "All photos",
+  "Cancel",
+  "Choose photos",
+  "Not right",
+  "Packing photos",
+  "Right",
+  "Save",
+  "Send",
+  "Send to the buyer’s chat",
+  "Take a photo",
+  "Try again"
  ],
  "*:OrgInvites": [
   "Accept",

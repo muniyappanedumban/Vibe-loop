@@ -23,6 +23,14 @@
     "name": "Round video messages",
     "line": "People can record a short round video and send it in a chat."
   },
+  "orderProof": {
+    "name": "Packing photos",
+    "line": "A shop photographs an order before and after packing. The buyer sees the photos in the chat and says if it is right."
+  },
+  "orderProofMust": {
+    "name": "Packing photos are needed",
+    "line": "A shop can mark an order ready only after it has added the packing photos. Needs Packing photos."
+  },
   "cameraScript": {
     "name": "Script on screen",
     "line": "People see their own words roll over the camera while they record a video. The words are never in the video. Needs the Create camera."

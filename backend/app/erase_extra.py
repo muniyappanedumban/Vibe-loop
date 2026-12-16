@@ -152,11 +152,11 @@ def _live_tickets(db: Session, uid: str):
 
 
 def _biz_orders(db: Session, uid: str):
-    """Buyer leaves a chat order: the shop keeps the sale record, without the buyer's id or chat."""
+    """Buyer leaves a chat order: the shop keeps the sale record, without the buyer's id, chat, address or words."""
     from sqlalchemy import cast
     from sqlalchemy.dialects.postgresql import JSONB
     for r in db.scalars(select(M.KV).where(M.KV.ns == "bizorder", cast(M.KV.value, JSONB).contains({"buyer": uid})).with_for_update()):
-        r.value = {**{k: v for k, v in r.value.items() if k != "note"}, "buyer": None, "owner": None, "conv": None, "buyerLeft": True}
+        r.value = {**{k: v for k, v in r.value.items() if k not in ("note", "delivery", "proofAnswer")}, "buyer": None, "owner": None, "conv": None, "buyerLeft": True}
 
 def _conversions(db: Session, uid: str):
     from .routes_ad_measure import forget

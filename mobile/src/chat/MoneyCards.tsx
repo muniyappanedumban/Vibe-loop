@@ -5,6 +5,7 @@ import { Linking, Text, View } from 'react-native';
 import { CBtn, CCard, CChip, CInput, ct } from './ui';
 import { CC } from './theme';
 import type { Msg } from './useChat';
+import { ProofStrip } from './screens/OrderProof';
 import { PhoneField, digitsOf, validPhone } from '../components/PhoneField';
 import { call } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
@@ -64,8 +65,9 @@ export function OrderCard({ oid, me, show }: { oid: string; me: boolean; show: S
   const WORDS: Record<string, string> = { accepted: $t('app.chat.Order.accept', 'Accept order'), ready: $t('app.chat.Order.ready', 'Mark ready'), done: $t('app.chat.Order.done', 'Complete order'), cancelled: $t('app.chat.Order.cancel', 'Cancel order') };
   if (o.kind === 'booking') Object.assign(WORDS, { accepted: $t('app.chat.Order.accept_booking', 'Accept booking'), done: $t('app.chat.Order.done_booking', 'Complete booking'), cancelled: $t('app.chat.Order.cancel_booking', 'Cancel booking') });
   const buyer = o.role === 'buyer'; const early = ['new', 'accepted'].includes(o.status); const canAddress = ship && o.kind !== 'booking' && d && buyer && early && (!d.state || d.state === 'address'); const canShip = ship && o.kind !== 'booking' && d && !buyer && d.state === 'address' && ['accepted', 'ready'].includes(o.status);
-  if (!o.moves.length && !d?.state) return null;
-  return <CCard style={{ gap: S.sm, marginTop: S.xs, alignSelf: me ? 'flex-end' : 'flex-start', width: 280 }}>
+  const proof = o.kind === 'booking' ? null : <ProofStrip key={o.status} oid={oid} me={me} show={show} />;      // a new status: what can be added is asked again
+  if (!o.moves.length && !d?.state) return proof;
+  return <>{proof}<CCard style={{ gap: S.sm, marginTop: S.xs, alignSelf: me ? 'flex-end' : 'flex-start', width: 280 }}>
     {d?.state ? <Text style={{ color: CC.ink }}>{d.state === 'address' ? $t('app.chat.Order.to', 'Deliver to: {a}').replace('{a}', `${d.name}, ${d.phone}, ${d.address}`) : `${d.state === 'received' ? $t('app.chat.Order.got', 'Received') : $t('app.chat.Order.sent', 'Shipped')} · ${d.courier} · ${d.tracking}`}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
       {o.moves.map(m => <CChip key={m} label={WORDS[m] ?? m} onPress={() => run(call('POST', `/biz-orders/${oid}/status`, { status: m }))} />)}
@@ -82,5 +84,5 @@ export function OrderCard({ oid, me, show }: { oid: string; me: boolean; show: S
       {d!.couriers.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{d!.couriers.map(c => <CChip key={c} label={c} active={courier === c} onPress={() => setCourier(c)} />)}</View> : <CInput label={$t('app.chat.Order.courier', 'Courier')} value={courier} onChangeText={setCourier} maxLength={60} />}
       <CInput label={$t('app.chat.Order.tracking', 'Tracking number')} autoCapitalize="characters" value={track} onChangeText={setTrack} maxLength={40} />
       <CBtn small title={$t('app.chat.Order.ship', 'Mark shipped')} disabled={busy || !courier.trim() || track.trim().length < 4} onPress={() => run(call('POST', `/biz-orders/${oid}/shipped`, { courier: courier.trim(), tracking: track.trim() }))} /></> : null}
-  </CCard>;
+  </CCard></>;
 }

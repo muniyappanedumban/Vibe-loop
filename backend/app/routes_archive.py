@@ -19,7 +19,9 @@ ARCHIVED = 253_402_300_799_000  # 9999-12-31T23:59:59Z — never reached
 def taken_away(db: Session, p: M.Post) -> None:
     """The author deleted it. It is hidden like a post staff removed, so this is remembered: an appeal or a copyright answer must not bring it back."""
     from .kvutil import kv_put
-    kv_put(db, "post_deleted", p.id, {"at": M.now_ms(), "was": bool(p.hidden)}); p.hidden = True      # was: staff had hidden it already, so it can't be put back (more_glow.py)
+    from .more_chat import on
+    a = db.get(M.User, p.author_id)      # told: the author had Recently deleted, which says "gone after 30 days": that is kept, also when the switch goes OFF later (more_glow.run_empty)
+    kv_put(db, "post_deleted", p.id, {"at": M.now_ms(), "was": bool(p.hidden), **({"told": True} if a and on(db, a, "deletedPosts") else {})}); p.hidden = True      # was: staff had hidden it already, so it can't be put back (more_glow.py)
 
 def bring_back(db: Session, p: M.Post) -> None:
     if db.get(M.KV, ("post_deleted", p.id)) is None: p.hidden = False
