@@ -502,6 +502,11 @@ def ready_rows(db: Session, store_id: str, hold: bool = False) -> list[SE]:
 def too_small(db: Session, n: int) -> str | None:
     least = settings(db)["least"]; return f"₹{PA.rupees(n)} is less than the smallest amount to send (₹{PA.rupees(least)}). It waits for the next orders" if least and 0 < n < least else None
 
+def told(db: Session, r: S.ShopProblem) -> dict:
+    """What both sides read after a yes or no: who decided, and how the money goes back. by hand: it was paid in cash, so the store gives it back itself."""
+    x = next((x for x in ((db.get(M.KV, (BACK, r.part_id)) or M.KV(value={})).value or {}).get("refunds", []) if x["key"] == f"problem:{r.id}"), None) if r.state == "agreed" and r.want == "money" else None
+    return {"want": r.want, "byStaff": r.state in ("agreed", "refused") and any(l.startswith("LoopVib: ") for l in (r.answer or "").splitlines()), "back": {"amount": x["gross"] + x.get("buyerFee", 0), "byHand": x["state"] != "asked"} if x else None}
+
 def on_problem(db: Session, o: O, p: P, r: S.ShopProblem) -> None:
     """routes_shop_store.ON_PROBLEM: the store (or our staff) said yes, and the buyer wanted the money."""
     if r.state != "agreed" or r.want != "money" or o.way != "loopvib": return

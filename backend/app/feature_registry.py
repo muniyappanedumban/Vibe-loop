@@ -176,6 +176,8 @@ META["moodGlow"] = META["moodCity"] = ("hush", "vibeloop2", "normal", ["statuses
 META["resumeScreen"] = ("core", "vibeloop4", "normal", [])
 META["callScreenShare"] = ("hush", "vibeloop4", "normal", ["callsV2"])
 META["nearCopies"] = ("core", "vibeloop7", "normal", [])     # R71 near_copies.py
+META["sameVideo"] = ("core", "vibeloop7", "normal", [])     # M8, also near_copies.py
+META["qualifiedViews"] = ("glow", "vibeloop7", "money", ["watchEvents"])     # view_quality.py
 META["digestHour"] = ("glow", "vibeloop7", "normal", [])     # R71 notif_rules.py: the daily bundle at their usual reading time
 META["joinAlerts"] = ("hush", "vibeloop7", "normal", [])     # R71 join_alerts.py
 META["businessPlans"] = ("core", "vibeloop7", "normal", [])     # R153

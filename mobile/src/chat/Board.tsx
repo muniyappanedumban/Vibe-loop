@@ -75,7 +75,8 @@ const Drawn = React.memo(function Drawn({ m, w, h }: { m: Mark; w: number; h: nu
 });
 
 /** The board with its tools. The same in a page and over a call. */
-export function BoardBody({ cid, rest = 380 }: { cid: string; rest?: number }) {
+export function BoardBody({ cid, rest = 380, onConfirm }: { cid: string; rest?: number; /** opens the page where a new phone is confirmed */ onConfirm?: () => void }) {
+  const check = useConfig(x => (x.cfg.features as any).e2eeDeviceCheck === true);
   const { toast, show } = useCToast(); const b = useBoard(cid, show); const win = useWindowDimensions(), { w, h } = boardSize(win.width, win.height, rest); const svg = useRef<any>(null);
   const [pen, setPen] = useState(PENS[0]), [size, setSize] = useState(WIDTHS[0][1]), [words, setWords] = useState<string | null>(null), [saving, setSaving] = useState(false); const line = useRef<Pt[] | null>(null); const [, tick] = useState(0);
   const draws = !!b.key && !!b.d?.canDraw, st = useRef({ pen, size, words, w, h, draws, add: b.add, me: b.me }); st.current = { pen, size, words, w, h, draws, add: b.add, me: b.me };
@@ -96,7 +97,7 @@ export function BoardBody({ cid, rest = 380 }: { cid: string; rest?: number }) {
   if (!d) return b.err ? <CCard><Text style={ink()}>{b.err}</Text><CBtn small kind="ghost" title={$t(K + 'again', 'Try again')} onPress={b.load} style={{ alignSelf: 'flex-start', marginTop: S.sm }} /></CCard> : <Text style={ct.small}>{$t(K + 'loading', 'One moment…')}</Text>;
   if (!d.open) return <><CCard><Text style={ink()}>{$t(K + 'intro', 'Draw together. Everybody in this chat can add lines and words at the same time.')}</Text><Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'sealed', 'The drawing is encrypted. LoopVib never sees it. It goes when you close the board, or after {n} hours without a new line.').replace('{n}', String(d.hours))}</Text>
     {d.canDraw ? <CBtn title={$t(K + 'open', 'Open a board')} disabled={busy} onPress={b.open} style={{ marginTop: S.md, alignSelf: 'flex-start' }} /> : <Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'no_write', 'You can look here, but only people who can write in this chat open a board.')}</Text>}</CCard>{toast}</>;
-  if (!key) return <><CCard><Text style={ink()}>{$t(K + 'waiting', 'Waiting for the key to this board.')}</Text><Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'waiting_w', '{a} opened it. Your phone gets the key from them, or from somebody who has the board open now.').replace('{a}', d.by?.name || $t(K + 'somebody', 'Somebody'))}</Text><View style={row}><CBtn small kind="ghost" title={$t(K + 'ask', 'Ask again')} disabled={busy} onPress={b.again} />{d.canClose ? <CBtn small kind="ghost" title={$t(K + 'close', 'Close the board')} disabled={busy} onPress={b.close} /> : null}</View></CCard>{toast}</>;
+  if (!key) return <><CCard><Text style={ink()}>{$t(K + 'waiting', 'Waiting for the key to this board.')}</Text><Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'waiting_w', '{a} opened it. Your phone gets the key from them, or from somebody who has the board open now.').replace('{a}', d.by?.name || $t(K + 'somebody', 'Somebody'))}</Text>{check ? <Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'confirm_first', 'Only confirmed phones get the key. If this phone is new, confirm it first.')}</Text> : null}<View style={row}>{check && onConfirm ? <CBtn small title={$t(K + 'confirm_go', 'Confirm this phone')} onPress={onConfirm} /> : null}<CBtn small kind="ghost" title={$t(K + 'ask', 'Ask again')} disabled={busy} onPress={b.again} />{d.canClose ? <CBtn small kind="ghost" title={$t(K + 'close', 'Close the board')} disabled={busy} onPress={b.close} /> : null}</View></CCard>{toast}</>;
   return <View style={{ alignItems: 'center' }}>
     <View {...pan.panHandlers} accessible accessibilityRole="image" accessibilityLabel={$t(K + 'label', 'Shared board, {n} lines and words').replace('{n}', String(marks.length))} style={{ width: w, height: h, borderRadius: 16, overflow: 'hidden', backgroundColor: PAPER, borderWidth: 1, borderColor: CC.line, ...(Platform.OS === 'web' ? { touchAction: 'none', userSelect: 'none' } as any : {}) }}>
       <View pointerEvents="none"><Svg ref={svg} width={w} height={h}><Rect x={0} y={0} width={w} height={h} fill={PAPER} />{marks.map(m => <Drawn key={m.ref} m={m} w={w} h={h} />)}
@@ -110,9 +111,9 @@ export function BoardBody({ cid, rest = 380 }: { cid: string; rest?: number }) {
       <Text style={[ct.small, { marginTop: S.sm }]}>{$t(K + 'by', 'Opened by {a}. Encrypted: LoopVib never sees the drawing.').replace('{a}', d.mine ? $t(K + 'you', 'you') : d.by?.name || $t(K + 'somebody', 'Somebody'))}</Text></View>{toast}</View>;
 }
 
-function SharedBoardScreen({ route }: any) {
+function SharedBoardScreen({ route, navigation }: any) {
   const on = useBoardOn(), cid = String(route?.params?.convId ?? '');
-  return <CScreen><CHeader title={$t(K + 'title', 'Shared board')} />{on && cid ? <BoardBody cid={cid} /> : <Text style={ct.small}>{$t(K + 'off', 'The board isn’t open here now.')}</Text>}</CScreen>;
+  return <CScreen><CHeader title={$t(K + 'title', 'Shared board')} />{on && cid ? <BoardBody cid={cid} onConfirm={() => navigation.navigate('Devices')} /> : <Text style={ct.small}>{$t(K + 'off', 'The board isn’t open here now.')}</Text>}</CScreen>;
 }
 export const SharedBoard = withVault('SharedBoard', SharedBoardScreen);
 

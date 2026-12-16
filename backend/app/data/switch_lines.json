@@ -1880,6 +1880,22 @@
     "name": "Voice posts by language",
     "line": "People post public audio tagged with an Indian language, and browse a shelf of audio by language."
   },
+  "continueWatching": {
+    "name": "Continue watching",
+    "line": "A row of long videos a person stopped in the middle. Each person can clear it or switch it off. Needs the media library."
+  },
+  "videoPlaylists": {
+    "name": "Video playlists",
+    "line": "The videos of a saved collection play one after the other, in an order the person sets."
+  },
+  "sameVideo": {
+    "name": "Same video posted twice",
+    "line": "A list for staff of public videos like an earlier one, from switch-on, 40 an hour. Cut or turned copies are missed. Nothing is removed."
+  },
+  "qualifiedViews": {
+    "name": "Views that count for income",
+    "line": "Counts which views are real, by the rules typed in admin. Odd numbers wait for staff. It pays nothing by itself."
+  },
   "nearCopies": {
     "name": "Catch re-uploaded media",
     "line": "A removed photo or video that returns slightly changed is held for staff to check before it shows."
@@ -2159,6 +2175,10 @@
   "rjiInsights": {
     "name": "RAJI insights for staff",
     "line": "Staff see counts of what people use in RAJI, where they stop, and content by language and state."
+  },
+  "rjiSites": {
+    "name": "RAJI website helper",
+    "line": "RAJI reads pages and fills boxes on the websites you list. It never signs in, sends, books or pays."
   },
   "rjiIntegrations": {
     "name": "RAJI connected accounts",
