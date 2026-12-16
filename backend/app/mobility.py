@@ -18,7 +18,7 @@ import math, re, secrets
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.orm import Session, column_property
 from . import models as M, models_ads as A, shop_vehicles as SV
 from .config_resolver import BASE
@@ -410,8 +410,8 @@ def _say(db: Session, r: Q, u: M.User, part: str, ok: bool, words: str):
 
 # ---------------------------------------------------------------- the clock, erasure
 def sweep(db: Session) -> int:
-    """With the switches off too: a request nobody answered before its time ends by itself."""
-    rows = list(db.scalars(select(Q).where(Q.state == "asked", Q.from_at < M.now_ms()).order_by(Q.from_at).limit(500).with_for_update(skip_locked=True)))
+    """With the switches off too: a request nobody answered before its time ends by itself. A stay or tour starts at noon on paper and can be asked for all that day."""
+    rows = list(db.scalars(select(Q).where(Q.state == "asked", Q.from_at < case((Q.kind.in_(("stay", "tour")), M.now_ms() - DAY // 2), else_=M.now_ms())).order_by(Q.from_at).limit(500).with_for_update(skip_locked=True)))
     for r in rows: _to(r, "cancelled", "clock", "Nobody answered in time"); tell(db, r.user_id, "No answer in time", r.what, ROUTE, r.id)
     db.commit(); return len(rows)
 

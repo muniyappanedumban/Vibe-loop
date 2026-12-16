@@ -8,7 +8,7 @@ import { Card, Text } from './rjiKit';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
-import { openMap } from '../lib/openMap';
+import { openMapApp } from '../lib/openMapApp';
 import { rupeesOf } from '../lib/bizShopRules';
 import { paiseOf } from '../lib/chatToolRules';
 import { dayOf, dayShort, whenOf } from '../lib/shopBookRules';
@@ -59,7 +59,7 @@ function One({ id, navigation }: { id: string; navigation: any }) {
       <Text style={[T.body, { fontWeight: '700', marginTop: S.sm }]}>{$t(K + 'pay', '{p}, paid at the business').replace('{p}', money(r.totalPaise))}</Text>
       {r.depositPaise ? <Text style={T.small}>{$t(K + 'deposit', 'Deposit {p}, given back by the business').replace('{p}', money(r.depositPaise))}</Text> : null}
       <Text style={[T.small, { color: C.inkSoft, marginTop: S.sm }]}>{shop ? r.with ?? $t(K + 'gone', 'This person left LoopVib') : r.shop.name}</Text>{r.note ? <Text style={T.small}>{r.note}</Text> : null}
-      {r.place ? <Btn small kind="ghost" icon="pin" title={r.place.area} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => openMap(r.place!.lat, r.place!.lng, r.what)} /> : null}
+      {r.place ? <Btn small kind="ghost" icon="pin" title={r.place.area} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => openMapApp({ lat: r.place!.lat, lng: r.place!.lng, name: r.what })} /> : null}
       {!shop ? <Btn small kind="ghost" title={$t(K + 'open_shop', 'Open the business')} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => navigation.navigate('CompanyPage', { id: r.shop.id })} /> : null}</Card>
     {r.code ? <Card><ShowCode code={r.code} /><Text style={[T.small, { textAlign: 'center' }]}>{$t(K + 'code', 'Show this code only when you are there.')}</Text></Card> : null}
     {can('yes') ? <Btn title={$t(K + 'say_yes', 'Say yes')} disabled={busy} onPress={() => go('yes')} style={{ marginBottom: S.sm }} /> : null}

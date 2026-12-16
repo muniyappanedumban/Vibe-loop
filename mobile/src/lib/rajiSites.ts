@@ -9,7 +9,7 @@ export function mayOpen(url: string, host: string, top = true): boolean {
   return !!host && homeOf(url) === host;
 }
 
-const safe = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c').replace(/ /g, '\\u2028').replace(/ /g, '\\u2029');
+const safe = (x: unknown) => JSON.stringify(x).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 /** The one script that runs on the page: types the agreed words into the named boxes and says how many. It presses nothing, sends nothing and reads nothing back. */
 export function fillScript(host: string, boxes: Box[]): string {
   return `(function(){try{
