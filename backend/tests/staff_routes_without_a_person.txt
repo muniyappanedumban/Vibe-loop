@@ -327,3 +327,4 @@
 /admin/studio/work/{jid}/{do}
 /admin/raji/pictures/{pid}
 /admin/raji/pictures/{pid}/image
+/admin/people-groups/{kind}
