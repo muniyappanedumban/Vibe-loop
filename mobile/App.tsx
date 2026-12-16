@@ -36,6 +36,7 @@ import { useSession, loadToken, online, useGate, APP_VERSION } from './src/lib/a
 import { ShareInbox } from './src/components/ShareInbox';
 import { useConfig as useCfgGate, versionLt } from './src/lib/config';
 import { refresh } from './src/lib/sync';
+import { registerEngine } from './src/lib/rjiEngine';
 import { startUsageReporter } from './src/lib/usage';
 import { startWellbeingNudges } from './src/lib/wellbeingNudge';
 import { startComfortSync } from './src/lib/comfortSync';
@@ -338,6 +339,7 @@ export default function App() {
       setReady(true); refresh(); loadConfig(); if (Platform.OS !== 'web') import('./src/lib/pinning').then(m => m.startPinning(useSession.getState().apiUrl)).catch(() => {});      // certificate pinning: only with a signed answer (app_packages.py)
     });
     startWellbeingNudges();   // R4 reminders the person set themselves
+    registerEngine();      // RAJI on the phone: only says the engine is there, nothing is opened or downloaded
     startUsageReporter();  // wellbeing minutes (admin switch: features.wellbeing)
     const sub = AppState.addEventListener('change', s => { if (s === 'active') { loadConfig(); refresh(); } });
     // After sign-in, token restore or an account switch, fetch the signed-in config at once (the profile's language,
