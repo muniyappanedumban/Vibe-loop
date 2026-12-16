@@ -323,6 +323,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'ShopStorePage', folder: '66p-shopstorepage' },
   { name: 'ShopHelp', folder: '66q-shophelp' },
   { name: 'ShopStorePapers', folder: '66r-shopstorepapers' },
+  { name: 'ShopPlans', folder: '66s-shopplans' },
   { name: 'MyDayVibe', folder: '64uj-mydayvibe' },
   { name: 'MyDayReminders', folder: '64uk-mydayreminders' },
   { name: 'MyDayRecipes', folder: '64ul-mydayrecipes' },

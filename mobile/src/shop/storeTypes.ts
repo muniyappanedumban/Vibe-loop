@@ -35,3 +35,7 @@ export type ListRow = Partial<Pick<Item, 'name' | 'price' | 'was' | 'unit' | 'br
 export type MoneyRow = { id: string; order: string; partId: string; state: 'waiting' | 'ready' | 'paid' | 'held'; at: number; ref: string | null; left: number; sold: number | null; packing: number | null; delivery: number | null; fee: number | null; feeTax: number | null; tcs: number | null; tds: number | null; tookCash: number | null; toStore: number | null; sent: number | null };
 export type CashLine = { id: string; kind: string; amount: number; who: string; note: string; at: number };
 export type StoreOffer = { id: string; code: string | null; name: string; text: string; rule: Record<string, unknown>; from: number; until: number | null; mostUses: number | null; used: number; state: string };
+/** A plan of LoopVib for a store or a driver. `notSet` names what the admin has not priced. */
+export type PlanCost = { lines: { kind: string; gross: number; tax: number; notSet?: boolean }[]; total: number; tax: number; notSet: string[]; backIfNo: number };
+export type PlanOffer = { id: string; name: string; days: number; price: number | null; what: { lines?: string[]; level?: string; bannerDays?: number }; trialDays: number; cost: PlanCost };
+export type PlanUse = { id: string; planId: string; name: string; state: string; from: number; until: number; storeId: string | null };

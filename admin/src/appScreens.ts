@@ -66,7 +66,7 @@ export const APP_SCREENS: string[] = [
   'SafetyNumber', 'SaleSplit', 'SaveStack', 'Saved', 'Scheduled', 'ScreenProtection', 'ScriptTogether', 'Search', 'SearchAll',
   'SecretSanta', 'SecurityCenter', 'SendToDevices', 'SeriesView', 'ServiceStatus', 'Settings', 'SettingsBackup', 'SettingsHub', 'ShareToChat',
   'SharedBudget', 'SharedNotesPad', 'ShopHelp', 'ShopStoreAdd', 'ShopStoreHome', 'ShopStoreKitchen', 'ShopStoreLogo', 'ShopStoreMoney', 'ShopStoreOffers',
-  'ShopStoreOpen', 'ShopStoreOrder', 'ShopStoreOrders', 'ShopStorePage', 'ShopStorePapers', 'ShopStorePeople', 'ShopStoreProduct', 'ShopStoreProducts', 'ShopStoreSettings', 'ShopStoreStock',
+  'ShopStoreOpen', 'ShopStoreOrder', 'ShopStoreOrders', 'ShopStorePage', 'ShopStorePapers', 'ShopPlans', 'ShopStorePeople', 'ShopStoreProduct', 'ShopStoreProducts', 'ShopStoreSettings', 'ShopStoreStock',
   'ShopStores', 'ShopVehicles', 'ShopVisit', 'ShopVisits', 'ShoutoutSwap', 'SignIn', 'SilentCheck', 'SkillSwapBoard', 'SlowMagic',
   'SnapView', 'SoundSettings', 'Spaces', 'Sparks', 'SpeakUp', 'SpokenSearch', 'Spotlight', 'SpotlightWall', 'Starred',
   'Stash', 'StatusCompose', 'StatusView', 'StickerStore', 'StoryMaker', 'StreakGarden', 'StudioFx', 'StudioHub', 'StudioTools',
@@ -84,6 +84,7 @@ export const APP_SCREENS: string[] = [
   'ShopBill', 'ShopCart', 'ShopCheckout', 'ShopCompare', 'ShopHome', 'ShopKinds', 'ShopMine', 'ShopNear', 'ShopOffers', 'ShopOrder', 'ShopOrders', 'ShopPoints', 'ShopProblem', 'ShopProduct', 'ShopRepeats', 'ShopReviews', 'ShopSearch', 'ShopSettings', 'ShopWishes',
 ];
 export const ESSENTIAL_SCREENS: string[] = [
+  'ShopOrders', 'ShopOrder', 'ShopProblem', 'ShopBill', 'ShopRepeats',
   'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AppPin', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChangePassword',
   'ChatSecurity', 'Copyright', 'CopyrightReport', 'DeleteAccount', 'Devices', 'Earnings', 'EmergencyInfo', 'FollowList', 'GuardianConsent', 'HeldComments',
   'HushBlocked', 'HushPrivacy', 'MeSections', 'MutedAndBlocked', 'MyData', 'MyReceipts', 'Nominee', 'Onboarding', 'Passkeys', 'PaymentResult',

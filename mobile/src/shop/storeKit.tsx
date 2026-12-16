@@ -37,6 +37,7 @@ export const DOORS = (): Door[] => [
   { to: 'ShopStoreOrders', icon: 'archive', name: $t(K + 'orders', 'Orders'), page: 'orders' }, { to: 'ShopStoreProducts', icon: 'shop', name: $t(K + 'products', 'Products'), page: 'products' }, { to: 'ShopStoreStock', icon: 'layers', name: $t(K + 'stock', 'Stock'), page: 'stock' },
   { to: 'ShopStoreKitchen', icon: 'flame', name: $t(K + 'kitchen', 'Kitchen'), page: 'kitchen', sw: 'shopKitchen' }, { to: 'ShopPrints', icon: 'archive', name: $t(K + 'print_jobs', 'Printing'), page: 'visits', sw: 'shopPrint' }, { to: 'ShopBookings', icon: 'calendar', name: $t(K + 'visits', 'Bookings'), page: 'visits', sw: 'shopBookings' },
   { to: 'ShopStoreOffers', icon: 'gift', name: $t(K + 'offers', 'Offers'), page: 'offers', sw: 'shopOffers' }, { to: 'ShopStoreMoney', icon: 'wallet', name: $t(K + 'money', 'Money'), page: 'money' },
+  { to: 'ShopPlans', icon: 'star', name: $t(K + 'plan', 'Plan and level'), page: 'people' },
   { to: 'ShopStorePapers', icon: 'shield', name: $t(K + 'papers', 'Papers'), page: 'people' }, { to: 'ShopStorePeople', icon: 'users', name: $t(K + 'people', 'People'), page: 'people' }, { to: 'ShopStoreLogo', icon: 'palette', name: $t(K + 'logo', 'Name and logo'), page: 'settings', sw: 'shopLogo' }, { to: 'ShopStoreSettings', icon: 'gear', name: $t(K + 'settings', 'Store details'), page: 'settings' },
 ];
 /** Printing and bookings are pages of their own: there `id` is one job, so the store goes as storeId. */

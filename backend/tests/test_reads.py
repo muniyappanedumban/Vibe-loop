@@ -60,10 +60,10 @@ def test_parts_go_with_the_board(client, riya, on):
         _board_parts(db, db.get(M.Collection, cid).owner_id); assert db.scalar(M.KV.__table__.select().where(M.KV.ns == "boardparts", M.KV.key == cid)) is None; db.rollback()
 
 def test_moving_wallpaper(client, riya, monkeypatch):
-    cid = client.get("/bootstrap", headers=riya).json()["convs"][0]["id"]; me = client.get("/me", headers=riya).json()["id"]
+    cid = client.post("/conv", headers=riya, json={"members": ["u4"]}).json()["id"]; me = client.get("/me", headers=riya).json()["id"]
     with SessionLocal() as db:
         for i, o, s in (("mwok", me, 8), ("mwlong", me, 30), ("mwother", "u1", 5)): db.merge(M.MediaFile(id=i + "00000000", owner_id=o, mime="video/mp4", size=1, kind="video", duration_sec=s, scan_status="clean"))
         db.commit()
     put = lambda n: client.patch(f"/conv/{cid}", headers=riya, json={"wallpaper": f"video:/media/{n}00000000.mp4"})  # noqa: E731
     assert put("mwok").status_code == 404; monkeypatch.setitem(BASE["features"], "movingWallpaper", True); r = put("mwok"); assert r.status_code == 200, r.text
-    assert put("mwlong").status_code == 400 and put("mwother").status_code == 400; c = next(x for x in client.get("/bootstrap", headers=riya).json()["convs"] if x["id"] == cid); assert c["wallpaper"].startswith("video:") and "mwok" in (c["wallpaperUrl"] or "")
+    assert put("mwlong").status_code == 400 and put("mwother").status_code == 400; c = r.json(); assert c["wallpaper"].startswith("video:") and "mwok" in (c["wallpaperUrl"] or "")
