@@ -8,6 +8,7 @@ import { Icon } from '../components/Icon';
 import { isSound, titleOf, type Item, type Prefs } from '../lib/playing';
 import { forget, play, setPrefs, usePlayerCfg, usePlaying } from '../lib/playingNow';
 import { clock } from '../lib/playerState';
+import { canTv } from '../lib/tv';
 import { flash } from '../lib/flash';
 import { C, S, T } from '../theme/tokens';
 
@@ -25,6 +26,7 @@ export function PlayerSettings({ navigation }: any) {
     ['resume', true, $t(K + 'resume', 'Carry on from where I stopped')],
     ['next', c.next, $t(K + 'next', 'Show what to play next')], ['autoNext', true, $t(K + 'auto_next', 'Play the next one by itself')],
     ['wifiHd', true, $t(K + 'wifi_hd', 'HD on Wi-Fi only'), $t(K + 'wifi_hd_note', 'Saves mobile data. A size you pick yourself is always used.')],
+    ['tv', !!c.tv && (Platform.OS === 'ios' || canTv()), $t(K + 'tv', 'Play on a TV'), $t(K + 'tv_note', 'A button in the player. It looks for a TV only when you press it.')],
     ['raji', c.raji, $t(K + 'raji', 'RAJI may change the player'), $t(K + 'raji_note', 'RAJI always asks first. You tap yes or no.')]];
   return <Screen><Header title={title} sub={$t(K + 'sub', 'Kept on this phone')} />
     <Card>{rows.filter(r => r[1]).map(([k, , l, n]) => <View key={k} style={{ marginBottom: S.sm }}><ToggleRow label={l} value={p[k]} onChange={v => setPrefs({ [k]: v })} />{n ? <Text style={T.small}>{n}</Text> : null}</View>)}</Card>
