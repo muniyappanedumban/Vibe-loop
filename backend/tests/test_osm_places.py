@@ -25,17 +25,17 @@ def test_only_known_kinds_and_only_what_the_data_says(tmp_path):
     src = tmp_path / "x.osm"; src.write_text(XML); m = O.make(str(src), str(tmp_path / "out"), "2026-12-14")
     assert m["credit"].startswith("© OpenStreetMap contributors") and m["dataDate"] == "2026-12-14" and m["noTownNear"] == 1      # the Delhi hospital has no town in this extract
     f = json.loads((tmp_path / "out" / "kerala" / "district-not-in-the-data" / "kochi.json").read_text()); by = {p["id"]: p for p in f["places"]}
-    assert f["area"] == "Kochi" and set(by) == {"n2", "n3", "n5", "w20", "n10", "n11"}      # no name: the restaurant is left out; a hairdresser is not a kind we show
+    assert f["area"] == "Kochi" and set(by) == {"n2", "n3", "n5", "n6", "w20", "n10", "n11"} and by["n6"]["kind"] == "salon"      # no name: the restaurant is left out
     assert by["n2"]["name"] == "Charging station" and by["n2"]["more"] == {"wheels": [4], "plugs": ["ccs2"]} and by["n2"]["hours"] == "24/7"
     assert by["n3"]["kind"] == "scooter_rental" and by["n3"]["more"] == {"wheels": [2], "rent": "500 INR/day"}
     assert by["n5"]["name"] == "Indian Oil" and by["n5"]["more"] == {"fuel": ["petrol", "diesel"]}
     assert by["w20"]["kind"] == "hospital" and abs(by["w20"]["lat"] - 9.9762) < 1e-4 and by["w20"]["phone"] and "site" not in by["w20"] and "more" not in by["w20"]
     assert f["places"][0]["id"] == "w20"      # what matters most comes first, so it stays when a town is over the limit
-    assert m["states"]["Kerala"]["places"] == 6 and m["states"]["Kerala"]["kinds"]["bar"] == 1
+    assert m["states"]["Kerala"]["places"] == 7 and m["states"]["Kerala"]["kinds"]["bar"] == 1
 
 
 def test_every_kind_the_script_writes_is_one_the_loader_takes(tmp_path, client, admin):
-    kinds = O.AMENITY | O.TOURISM | O.SHOP | {"park", "garden", "dog_park", "beach", "peak", "station", "metro", "aerodrome", "speed_camera", "speed_breaker", "toll", "scooter_rental"}
+    kinds = O.AMENITY | O.TOURISM | O.SHOP | {"park", "garden", "dog_park", "beach", "peak", "station", "metro", "aerodrome", "speed_camera", "speed_breaker", "toll", "scooter_rental"} | {k for m in O.BUSINESS.values() for k in m.values()}
     assert not kinds - T.ALL_KINDS, sorted(kinds - T.ALL_KINDS)
     src = tmp_path / "x.osm"; src.write_text(XML); O.make(str(src), str(tmp_path / "out"), "2026-12-14")
     body = json.loads((tmp_path / "out" / "kerala" / "district-not-in-the-data" / "kochi.json").read_text())
@@ -83,3 +83,9 @@ def test_a_big_city_is_split_into_files_and_nothing_is_cut(tmp_path):
         for n in files:
             if n != "manifest.json": f = json.load(open(os.path.join(root, n))); got[f["area"]] = len(f["places"])
     assert got == {"Kochi": 3, "Kochi (2)": 3, "Kochi (3)": 1} and m["extraFiles"] == 2 and sum(r["places"] for r in m["states"].values()) == 7
+
+def test_every_lawful_business_and_nothing_else():
+    k = O.kind_of
+    assert k({"shop": "tailor"}) == "tailor" and k({"office": "it"}) == "it_office" and k({"amenity": "school"}) == "school" and k({"shop": "car_repair"}) == "repair" and k({"amenity": "doctors"}) == "clinic"
+    assert not any(k(t) for t in ({"shop": "alcohol"}, {"shop": "tobacco"}, {"shop": "weapons"}, {"amenity": "gambling"}, {"shop": "erotic"}, {"office": "government"}, {"office": "political_party"}, {"office": "religion"}, {"shop": "tailor", "access": "private"}))
+    assert {x for _, v in T.BUSINESS.values() for x in v} <= {x for m in O.BUSINESS.values() for x in m.values()}      # every group has something behind it
