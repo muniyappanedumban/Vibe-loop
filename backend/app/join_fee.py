@@ -11,7 +11,7 @@ import time
 from typing import Callable, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -389,7 +389,7 @@ def desk(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db
     from .config_resolver import resolve
     PB.ensure(db); f = resolve(db, None)["features"]; ks = []
     for k, c in CODE.items(): i = PB.ij(db.get(PB.PriceItem, c), True); ks.append({"kind": k, "name": NAME[k], "switch": SWITCH[k], "on": f.get(SWITCH[k]) is True, "code": c, "price": i["price"], "active": i["active"], "draft": i["draft"], "rules": len(PB.rules(db, c))})
-    n = {str(x): int(y) for x, y in db.execute(select(func.coalesce(_mode("why"), "wait"), func.count()).where(M.KV.ns == NS, M.KV.key.not_in(OURS)).group_by(func.coalesce(_mode("why"), "wait")))}
+    n = {str(x): int(y) for x, y in db.execute(select(func.coalesce(_mode("why"), "wait"), func.count()).where(M.KV.ns == NS, M.KV.key.not_in(OURS)).group_by(text("1")))}
     back = int(db.scalar(select(func.count()).where(M.KV.ns == NS, _mode("back").is_not(None))) or 0); s = db.get(M.KV, (NS, "since")); gaps = missing(db); db.commit()
     return {"kinds": ks, "missing": gaps, "counts": {"placeCheck": sum(1 for _ in _to_check(db, 500)), "wait": n.get("wait", 0), **{w: n.get(w, 0) for w in WAYS}, "refunded": back}, "sinceOn": s.value["at"] if s else None, "coupons": f.get("joinCoupons") is True, "payments": f.get("payments") is True, "settings": settings(db)}
 
