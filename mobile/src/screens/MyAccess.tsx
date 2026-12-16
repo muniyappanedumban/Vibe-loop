@@ -25,7 +25,7 @@ function AccessBody() {
     call<any>('GET', `/me/access?mode=${mode}`).then(r => { if (n !== asked.current) return; const l = Array.isArray(r?.items) ? r.items : null; if (!l || !l.every(isAccessItem)) throw new Error('Your access couldn’t be read. Try again.'); setItems(l); setGroups(Array.isArray(r.groups) ? r.groups.filter((g: any) => typeof g?.name === 'string') : []); })
       .catch(e => { if (n === asked.current) setErr(e.message); }); };
   usePulled(load);
-  useEffect(() => { setItems(null); setGroups([]); load(); }, [mode, on, account]);
+  useEffect(() => { setGroups([]); setItems(null); load(); }, [mode, on, account]);
   // The person's own switch moves only after the server's answer, and can never widen access (the server re-checks every layer).
   const keep = useRef(inTurn(saver<AccessItem[]>({ set: setItems, load: () => call<any>('GET', `/me/access?mode=${modeNow.current}`).then(r => r.items), fail: e => show(e.message, 'err') }))).current;
   const setPref = (i: AccessItem, v: boolean) => keep(() => call('PUT', `/me/access/${encodeURIComponent(i.feature)}`, { mode, on: v }).then(() => call<any>('GET', `/me/access?mode=${mode}`)).then(r => r.items));
