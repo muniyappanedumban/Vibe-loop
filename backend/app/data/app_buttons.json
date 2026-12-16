@@ -696,6 +696,7 @@
   "Remove",
   "Save draft",
   "Send again",
+  "Set the word and the link",
   "Set up a business account",
   "Submit"
  ],
@@ -1139,6 +1140,17 @@
  ],
  "*:ComfortSyncRow": [
   "Delete the copy saved on my account"
+ ],
+ "*:CommentLinks": [
+  "A post without words",
+  "Allow again",
+  "From everybody",
+  "From this person",
+  "Messages I get",
+  "Open the link",
+  "Save",
+  "Stop these messages",
+  "Take it off"
  ],
  "*:CommunityCards": [
   "Add here",
@@ -2475,6 +2487,14 @@
   "Play the moving photo",
   "Stop the moving photo"
  ],
+ "*:MsgActs": [
+  "Call",
+  "Copy",
+  "Remind me",
+  "Show on a map",
+  "Split it",
+  "Text message"
+ ],
  "*:MsgExtras": [
   "Ask RAJI for a reply idea",
   "Copy",
@@ -3246,6 +3266,7 @@
   "Show me how others see it",
   "Show this line",
   "Take it away",
+  "What is known about me",
   "What others see"
  ],
  "*:ProfileSong": [
@@ -3401,6 +3422,28 @@
   "Read aloud",
   "See translation",
   "Show original"
+ ],
+ "*:Reads": [
+  "A post",
+  "Cancel",
+  "Change the name",
+  "Comments and reactions",
+  "Everybody",
+  "Everything",
+  "Follow",
+  "Following",
+  "Get my copy",
+  "Listen",
+  "New part",
+  "No part",
+  "People I follow",
+  "Plan it together",
+  "Put in a part",
+  "Save",
+  "Show more",
+  "Stop",
+  "Take away",
+  "Text size"
  ],
  "*:Recall": [
   "Clear Recall"
@@ -3784,6 +3827,7 @@
   "Reply in Chat",
   "Save (long-press for Save Stack)",
   "Secret code",
+  "Send a link to who comments a word",
   "Send to chat (long-press: Hop Share to your latest chat)",
   "Share",
   "Show less from",
@@ -3867,10 +3911,15 @@
  "*:StickerStudio": [
   "Save and send"
  ],
+ "*:StoreAlerts": [
+  "No quiet hours",
+  "Save"
+ ],
  "*:StoreHome": [
   "1 new order",
   "A buyer",
   "Back",
+  "Courier or post",
   "Give the money back",
   "Help",
   "Put it right",
@@ -3909,6 +3958,7 @@
   "Another name for this kitchen",
   "Change the place on the map",
   "Close the store for good",
+  "Courier and post",
   "It is ready",
   "Normal",
   "Not yet",
@@ -3944,6 +3994,15 @@
   "Show more",
   "Show the code",
   "Write to them"
+ ],
+ "*:StorePlans": [
+  "Add",
+  "Close the wallet",
+  "Other store",
+  "Pay from the wallet",
+  "Renew",
+  "Show more",
+  "Start"
  ],
  "*:StoreProducts": [
   "Add",
@@ -4315,6 +4374,7 @@
   "Try again"
  ],
  "*:Wallpaper": [
+  "Use a short video of mine",
   "Use my own photo"
  ],
  "*:WaysToGo": [
@@ -5074,6 +5134,7 @@
   "Flow",
   "Learn Route",
   "More to explore",
+  "Reads",
   "Show less",
   "Sphere",
   "Stage",
@@ -5689,6 +5750,7 @@
   "Create",
   "Done",
   "Leave",
+  "Open the board",
   "Share with friends"
  ],
  "Scheduled": [
