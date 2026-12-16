@@ -77,7 +77,9 @@ GIVEN = {
     "voice_intro": (["{u}"], some("url", "sec", "at")), "voice_caption": (["=by"], some("url", "sec", "at")),   # vl4tab-ai: one's own voice clips (the post id is the key)
     "moodsong": (["=owner"], some("sound", "at")),   # R171 the song on their Mood
     "shopbanners": (["{u}"], some("news", "follow", "picked", "moving", "video", "hidden")),      # which banners of the shop they want
+    "shoppartnerme": (["{u}"], some("show", "pick", "hidden", "kinds")),      # which other brands they want to see
     "msgkey": (["{u}"], some("code", "at")), "autorenew": (["=owner"], some("most", "at")), "postalert": (["*:{u}"], some("kinds", "when", "since")), "friendpic": (["=by"], some("url", "at", "state")),      # their key for first messages, whose posts they follow closely, photos they added to friends' posts
+    "makeroles": (["{u}"], some("roles", "areas")),      # staff: their part in Make and send
     "trialvid": (["=owner"], some("at", "until", "end", "how")),      # their trial videos
     "liveloc": (["{u}:*"], some("until", "end", "lat", "lng", "at")),      # live location shares of the last day
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),

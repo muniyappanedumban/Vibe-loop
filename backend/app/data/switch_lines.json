@@ -3403,6 +3403,10 @@
     "name": "Products of other stores",
     "line": "Products that open the other store's page or app."
   },
+  "shopBrands": {
+    "name": "Other brands",
+    "line": "A page with links to partner brands. Marked Partner or Sponsored."
+  },
   "shopCreators": {
     "name": "Creators sell",
     "line": "A creator sells own products or earns a share."
@@ -3430,6 +3434,10 @@
   "shopRaji": {
     "name": "RAJI in the shop",
     "line": "RAJI helps buyers, stores and delivery people."
+  },
+  "makeSend": {
+    "name": "Make and send",
+    "line": "Staff make one thing and send it to banners, Glow, Hoods, the LoopVib chat or as a notification."
   },
   "shopFeatured": {
     "name": "Shop ads",

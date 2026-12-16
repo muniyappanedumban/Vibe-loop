@@ -33,6 +33,7 @@ function SearchBox({ value, onChange, onGo }: { value: string; onChange: (t: str
 export function ShopHome({ navigation }: any) {
   const { d, err, load, state } = useLoad(() => shop.home(), []); const [q, setQ] = useState('');
   const mine = useShop(s => s.mine); const near = usePart('near'), offers = usePart('offers'), wishes = usePart('wishes'), points = usePart('rewards'), rajiPart = usePart('raji'), rajiOn = useSwitch('rji'), repeat = useSwitch('shopRepeat'), print = useSwitch('shopPrint'), book = useSwitch('shopBookings'), brands = useSwitch('shopBrands'); const raji = rajiPart && rajiOn;
+  const picture = useSwitch('shopPicture');      // one full screen a day: the admin's own picture, or a store's banner, never both
   useEffect(() => { if (d) useShop.setState({ cart: d.counts.cart }); }, [d]);
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false;
   const count = (n: number) => (n > 0 ? num(n) : undefined);

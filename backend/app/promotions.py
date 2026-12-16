@@ -109,6 +109,7 @@ class Colors(BaseModel): fg: Hex; bg: Hex
 from . import promo_plus as _PP  # noqa: E402
 from .promo_report import SegDevice, Words  # noqa: E402
 from .promo_plus import Frame, Billing, SegPlus  # noqa: E402  owner 15 Dec: admin promotions for own products
+from .make_send import Repeat  # noqa: E402  make and send: where it goes besides the banner places, and how often
 class Style(BaseModel):
     frames: list[Frame] = Field(default_factory=list, max_length=10); product: str | None = Field(default=None, max_length=40, pattern=r"^[a-z0-9_-]+$")
     billing: Billing | None = None
@@ -119,7 +120,7 @@ class Style(BaseModel):
     subs: str = Field(default="", max_length=6000); yearly: bool = False; pages: list[str] = Field(default_factory=list, max_length=4)
     # the shop (shop_banners.py): which place, the kinds of goods and search words it belongs to, whose store and booking it is, its colour, and whether it moves
     slot: str | None = Field(default=None, max_length=40, pattern=r"^[a-z0-9_]+$"); kinds: list[str] = Field(default_factory=list, max_length=40); search: list[str] = Field(default_factory=list, max_length=10)
-    store: str | None = Field(default=None, max_length=40); booking: str | None = Field(default=None, max_length=40); tone: str | None = Field(default=None, pattern="^[a-e]$"); moving: bool = False      # subtitles, one line each: "0:03 words"; the same days every year
+    store: str | None = Field(default=None, max_length=40); booking: str | None = Field(default=None, max_length=40); tone: str | None = Field(default=None, pattern="^[a-e]$"); moving: bool = False; to: list[str] = Field(default_factory=list, max_length=6); repeat: Repeat | None = None      # subtitles, one line each: "0:03 words"; the same days every year
 class Seg(SegPlus, SegDevice):
     countries: list[Country] = Field(default_factory=list, max_length=50); includeTeens: bool = True; adultsOnly: bool = False
 class Zone(BaseModel):
@@ -173,11 +174,12 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
     if b.zone.shapes and not _MS.is_on(__import__("app.config_resolver", fromlist=["layers"]).layers(db)): _bad("Drawn map areas are switched off (Drawn map areas switch)")
     if b.zone.strict and not (b.zone.states or b.zone.pins or b.zone.districts or b.segment.countries): _bad("Strict location needs countries, states, districts or PINs to match")
     from . import promo_plus as _PP
-    if b.channel == "card": _PP.validate(db, b)
+    if b.channel == "card": _PP.validate(db, b); from .make_send import validate as _ms; _ms(db, b)
+    elif b.style.to or b.style.repeat: _bad("Messages inside the app are shown, not sent")
     if b.channel == "card":
         if b.format not in CARD_FORMATS: _bad(f"format: {', '.join(CARD_FORMATS)}")
         if any(m != "glow" for m in b.modules): _bad("Promotion cards run in Glow only — Hush stays ad-free")
-        if not b.surfaces or any(s not in SURFACES for s in b.surfaces): _bad(f"surfaces: {', '.join(SURFACES)}")
+        if not b.surfaces and not set(b.style.to) - {"shown"} or any(s not in SURFACES for s in b.surfaces): _bad(f"surfaces: {', '.join(SURFACES)}")
         if (b.format == "fullscreen") != (len(full := set(b.surfaces) & {"launch", "shopopen"}) == 1) or (full and len(set(b.surfaces)) > 1):
             _bad("Full-screen promotions run on the launch surface only, and launch takes only full-screen promotions")      # the shop's opening is the second such place
         if b.format in ("image", "video") and (not b.media or b.media.kind != b.format): _bad(f"A {b.format} promotion needs {b.format} media")
@@ -209,10 +211,10 @@ def _apply(p: Promotion, b: PromotionIn, a: M.User):
     card = b.channel == "card"
     p.brand_id, p.channel, p.klass, p.priority, p.title, p.text, p.format = b.brandId, b.channel, b.klass, b.priority, b.title.strip(), b.text.strip(), b.format
     p.media = b.media.model_dump() if b.media else None; p.cta = b.cta.model_dump(exclude_none=True) if b.cta else None
-    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "billing", "goal", "note", "words", "subs", "yearly", "pages", "slot", "kinds", "search", "store", "booking", "tone", "moving") and v}
+    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "billing", "goal", "note", "words", "subs", "yearly", "pages", "slot", "kinds", "search", "store", "booking", "tone", "moving", "to", "repeat") and v}
     p.style = ({"mandatoryReason": b.mandatoryReason.strip()} if not b.skippable else {}) | plus if card else b.style.model_dump(exclude_none=True)
     p.surfaces, p.screens, p.modules = (sorted(set(b.surfaces)), [], ["glow"]) if card else ([], list(dict.fromkeys(b.screens)), sorted(set(b.modules)))
-    p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly, **{k: v for k, v in b.segment.model_dump().items() if (k in SegPlus.model_fields or k in SegDevice.model_fields) and v and v != "all"}}
+    p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly, **{k: v for k, v in b.segment.model_dump().items() if (k in SegPlus.model_fields or k in SegDevice.model_fields) and v and v not in ("all", "everyone")}}
     up = lambda xs: sorted({x.upper() for x in xs})  # noqa: E731
     p.zone = {"strict": b.zone.strict, "states": up(b.zone.states), "pins": sorted(set(b.zone.pins)), "excludeStates": up(b.zone.excludeStates), "excludePins": sorted(set(b.zone.excludePins)),
               "districts": sorted(set(b.zone.districts)), "excludeDistricts": sorted(set(b.zone.excludeDistricts)), **({"shapes": b.zone.shapes} if b.zone.shapes else {})}
@@ -270,13 +272,15 @@ def _get(db: Session, pid: str) -> Promotion:
 def list_p(status: str | None = None, brandId: str | None = None, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     q = select(Promotion).order_by(Promotion.updated_at.desc()).limit(500)
     if brandId: q = q.where(Promotion.brand_id == brandId)
-    rows = [pj(p, a) for p in db.scalars(q)]
+    from .make_send import binned; away = binned(db)
+    rows = [pj(p, a) for p in db.scalars(q) if p.id not in away]
     return [r for r in rows if not status or r["status"] == status]
 
 @router.post("/admin/promotions")
 def create(b: PromotionIn, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     br = _validate(db, b)
     if not can_manage(a, br): raise HTTPException(403, "Only this brand's assigned admins can create or change its promotions")
+    from .make_send import may; may(db, a, "create", b.zone.model_dump())
     p = Promotion(created_by=a.id, created_handle=a.handle); _apply(p, b, a); db.add(p); db.flush(); _log(db, p, "create", a); db.commit(); return pj(p, a)
 
 class PromotionEdit(PromotionIn): version: int | None = Field(default=None, ge=1)      # the version the editor opened
@@ -289,6 +293,7 @@ def edit(pid: str, b: PromotionEdit, a: M.User = Depends(MKT), db: Session = Dep
     if b.version is not None and b.version != p.version: raise HTTPException(409, f"{p.edited_handle or p.created_handle} changed this promotion meanwhile. Open it again, so their change isn't lost")
     br = _validate(db, b)
     if not can_manage(a, br): raise HTTPException(403, "Only this brand's assigned admins can create or change its promotions")
+    from .make_send import may; may(db, a, "edit", p.zone); may(db, a, "edit", b.zone.model_dump())
     _apply(p, b, a); p.version += 1
     if p.status not in ("draft", "changes_requested"): p.status = "in_review"  # anything approved goes back to review and isn't served meanwhile
     p.reviewer, p.reason = None, ""; _log(db, p, "edit", a); db.commit(); return pj(p, a)
@@ -313,7 +318,7 @@ BRAND_ACTIONS = ("submit", "publish", "pause", "resume", "archive")
 def rollback(pid: str, b: ActIn, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     p = _get(db, pid)
     if p.status in ("archived", "on_hold"): raise HTTPException(409, "Release the hold before rolling back" if p.status == "on_hold" else "Archived promotions can't be changed")
-    _manage(db, a, p.brand_id)
+    _manage(db, a, p.brand_id); from .make_send import may; may(db, a, "rollback", p.zone)
     v = db.scalar(select(PromotionVersion).where(PromotionVersion.promotion_id == pid, PromotionVersion.version == (b.version or 0)).order_by(PromotionVersion.id.desc()).limit(1))
     if not v or b.version == p.version: raise HTTPException(404, "Pick an earlier version")
     for f in FIELDS:
@@ -330,8 +335,10 @@ def act(pid: str, action: str, b: ActIn, a: M.User = Depends(MKT), db: Session =
     p = _get(db, pid); frm, to = TRANSITIONS[action]; cur = effective(p)
     if cur not in frm: raise HTTPException(409, f"Can't {action.replace('_', ' ')} a promotion that is {cur.replace('_', ' ')}")
     if action in BRAND_ACTIONS: _manage(db, a, p.brand_id)
+    from . import make_send as _MS; _MS.may(db, a, action, p.zone)
     if action in REVIEW:
         if p.edited_by == a.id: raise HTTPException(403, "Someone other than the person who last changed it must review it")
+        if action == "approve": _MS.second_person(p, a)
         p.reviewer = a.handle
     if action in NEEDS_REASON and len(b.reason.strip()) < 3: raise HTTPException(400, "Give a reason")
     if action == "approve" and not b.publish: to = "approved"
@@ -344,6 +351,7 @@ def act(pid: str, action: str, b: ActIn, a: M.User = Depends(MKT), db: Session =
             url = p.media.get("url"); mf = db.get(M.MediaFile, url[7:].split(".")[0]) if isinstance(url, str) and url.startswith("/media/") else None
             goes_live(db, url, mf.owner_id if mf and mf.owner_id in (p.created_by, p.edited_by) else (p.edited_by or ""), "The promotion's media")      # the file of whoever made the content
     p.status, p.reason, p.updated_at = to, b.reason.strip()[:300], M.now_ms()
+    if action in ("stop", "archive"): _MS.take_back(db, p)
     _log(db, p, action, a, b.reason.strip()); db.commit(); return pj(p, a)
 
 @router.get("/admin/promotions/{pid}/versions")
@@ -425,11 +433,13 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
         PromotionEvent.user_id == u.id, PromotionEvent.day == day, PromotionEvent.promotion_id.in_([p.id for p in rows]),
         PromotionEvent.type == ("serve" if channel == "card" else "render")).group_by(PromotionEvent.promotion_id)).all())
     nonskip_today = None; out = []; _pt: dict = {}; _tot: dict = {}
+    from .make_send import over_limit, people_ids; enough = over_limit(db, u, rows) if channel == "card" else set()
     from . import promo_plus as _PP, promo_report as _PR      # the viewer's point, looked up at most once and only if a promotion has drawn areas
     for p in rows:
         if p.brand_id not in brands_ok or not s["formats"].get("toast" if p.format.startswith("toast") else p.format, True): continue
         if not _PP.place_on(s, surface) or not _PP.audience_ok(db, s, p, u, platform, now, _tot, installed): continue
         seg = p.segment or {}
+        if p.id in enough or seg.get("people", "everyone") != "everyone" and not people_ids(db, seg["people"], [u.id]): continue
         if _PR.rules(seg) and not _PR.audience_ok(db, seg, u, device, version): continue
         if seg.get("adultsOnly") and not adult: continue  # needs a known adult, like business ads
         if teen and not seg.get("includeTeens", True): continue

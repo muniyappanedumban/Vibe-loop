@@ -8,7 +8,7 @@ import { KIT } from '../App';
 import { api, useApi, uploadFile, API_URL } from '../api';
 
 type Link = { url: string; enabled: boolean; appUrl?: string; latestVersion?: string; minVersion?: string; kind?: string };
-type App = { name: string; tagline?: string; iconUrl?: string; enabled: boolean; order: number; selfApp?: boolean; android: Link; ios: Link; web: Link;
+type App = { name: string; tagline?: string; iconUrl?: string; enabled: boolean; order: number; selfApp?: boolean; people?: 'everyone' | 'stores' | 'drivers'; android: Link; ios: Link; web: Link;
   where?: { scope: 'global' | 'regions'; states: string[]; cities: string[] }; updateMessage?: string; product?: { langs?: string[]; screenshots?: string[]; [k: string]: unknown } | null };
 type Section = { enabled: boolean; title: string; subtitle: string; placement?: 'home' | 'top' | 'both'; style?: 'cards' | 'icons'; topIcon?: string; topImageUrl?: string; topLabel?: string; showTagline?: boolean; openLabel?: string };
 type View = { live: { section: Section; apps: Record<string, App> }; pending: any[]; history: any[]; taps: Record<string, number>; secondPerson: boolean; canSwitchSecondPerson: boolean; confirmOff: string; me: string };
@@ -73,6 +73,8 @@ function Editor({ id, app, onDone }: { id: string; app: App; onDone: () => void 
           <td><input style={{ width: 90 }} value={a[p].minVersion ?? ''} onChange={e => link(p, 'minVersion', e.target.value)} placeholder="2.0.0" /></td></> : null}
         <td className="small">{KIND[/^https:\/\/play\.google\.com\//.test(a[p].url) ? 'play_store' : /^https:\/\/(apps|itunes)\.apple\.com\//.test(a[p].url) ? 'app_store' : a[p].url ? 'link' : 'none']}</td>
       </tr>)}</tbody></table>
+    {!a.selfApp ? <label className="mt">Who gets it <select value={a.people ?? 'everyone'} onChange={e => setA({ ...a, people: e.target.value as App['people'] })}>
+      <option value="everyone">Everyone</option><option value="stores">Stores only (partner app)</option><option value="drivers">Drivers only (partner app)</option></select></label> : null}
     {!a.selfApp ? <div className="mt">
       <div className="row">{(['global', 'regions'] as const).map(s => <button key={s} className={'btn sm ' + (a.where?.scope === s ? 'prism' : 'ghost')} onClick={() => setA({ ...a, where: { ...a.where!, scope: s } })}>{s === 'global' ? 'Everywhere' : 'Only in chosen states / cities'}</button>)}</div>
       {a.where?.scope === 'regions' ? <div className="grid mt oaf" style={{ gridTemplateColumns: '1fr 1fr', gap: 10 }}>

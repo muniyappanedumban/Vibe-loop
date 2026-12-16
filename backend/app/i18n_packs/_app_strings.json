@@ -14915,5 +14915,6 @@
   "app.shop.links.sub": "People buy on that page. LoopVib only opens it.",
   "app.shop.links.theirs": "Use the {n} pictures of the page",
   "app.shop.links.title": "Products of other pages",
-  "app.shop.links.type": "Type it yourself"
+  "app.shop.links.type": "Type it yourself",
+  "app.chat.TownBoard.official": "News from LoopVib"
 }
