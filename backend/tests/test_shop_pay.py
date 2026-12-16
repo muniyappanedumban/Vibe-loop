@@ -174,3 +174,24 @@ def test_cash_book_bills_and_reports_as_files(client, riya, admin, shop):
     for n in REPORTS: r = client.get(f"/admin/shop/reports/{n}", headers=admin, params={"day": day}); assert r.status_code == (404 if n == "cash_book" else 200), (n, r.text[:300])
     for d in ("fees", "driver-fees", "plans", "wallets", "to-stores", "to-drivers", "banner-prices", "collected", "reports", "offers"): r = client.get(f"/admin/shop/desks/{d}", headers=admin); assert r.status_code == 200, (d, r.text[:300])
     assert num in client.get("/admin/shop/desks/collected", headers=admin).text and client.get(f"/admin/shop/desks/to-stores/{shop['id']}", headers=admin).json()["table"]["rows"]
+
+from tests.test_shop_orders import shop as real  # noqa: E402,F401
+def test_a_real_order_has_its_bill_for_the_buyer_and_the_store(real, monkeypatch):
+    """From the cart to the bill and the money back, through the addresses people use. No store number: no GST on the paper. LoopVib's fee is on LoopVib's own bill."""
+    from app import shop_base
+    from tests.test_shop_orders import buy, do, ok, photo, put
+    x = real
+    with SessionLocal() as db: r = S.ShopFeeRule(kind="buyer_fee", rule={"amount": 500, "on": True, "scope": {"store": [x.sid], "way": ["loopvib"]}}, from_at=1, by_id="t"); g = S.ShopFeeRule(kind="buyer_fee", rule={"amount": 500, "on": True, "scope": {}}, from_at=1, by_id="t"); db.add_all([r, g]); db.commit(); ids = [r.id, g.id]
+    try:
+        for gst in (None, "29ABCDE1234F1Z5"):
+            monkeypatch.setattr(shop_base, "gst_no", lambda db, s, n=gst: n); ok(put(x, x.rice, 2)); o = buy(x); p = o["parts"][0]["id"]; url = f"/shop/orders/{o['id']}/bill"; assert o["total"] == 10500 and x.c.get(url, headers=x.buyer).status_code == 404 and not o["parts"][0]["hasBill"]
+            do(x, p, "accept"); do(x, p, "packed", media=[photo(x.c, x.seller)]); b = ok(x.c.get(url, headers=x.buyer)); assert [(d["soldBy"], d["total"]) for d in b["papers"]] == [("Selvi Foods", 10000), (b["papers"][1]["soldBy"], 500)] and b["papers"][0]["gstin"] == gst and b["papers"][0]["title"] == ("Bill of supply" if gst else "Bill")
+            mine = ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]; assert mine["hasBill"] and x.c.get(url, headers=x.other).status_code == 404 and x.c.get(url, headers=x.buyer, params={"format": "pdf"}).content[:4] == b"%PDF"
+            s = ok(x.c.get(f"/shop/stores/{x.sid}/orders/{p}/bill", headers=x.seller)); assert len(s["papers"]) == 1 and x.c.get(f"/shop/stores/{x.sid}/orders/{p}/bill", headers=x.other).status_code == 404
+            do(x, p, "picked_up"); do(x, p, "delivered", code=mine["doorCode"]); ok(x.c.post(f"/shop/orders/{o['id']}/parts/{p}/problem", headers=x.buyer, json={"what": "damaged", "want": "money", "lineId": mine["lines"][0]["id"]})); pr = do(x, p, "delivered")["problems"][0]
+            ok(x.c.post(f"/shop/stores/{x.sid}/orders/{p}/problem/{pr['id']}/answer", headers=x.seller, json={"text": "Sorry", "agree": True})); b = ok(x.c.get(url, headers=x.buyer)); assert [d["total"] for d in b["papers"] if d["credit"]] == [10000]
+            with SessionLocal() as db: r = db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p)); assert r.amount == -500; books(db)      # the store took the cash with our fee in it
+    finally:
+        with SessionLocal() as db:
+            for i in ids: db.get(S.ShopFeeRule, i).until_at = 2
+            db.commit()
