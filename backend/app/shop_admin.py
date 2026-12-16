@@ -66,6 +66,8 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopDrivers": ("Delivery people", "People join to deliver.", "Who sells"),
     "shopLiveMap": ("Live map of a delivery", "The buyer sees where the order is, only while it is on the way.", "Who sells"),
     "shopRing": ("Ring for a new order", "A store's or delivery person's phone rings for a new order or job.", "Who sells"),
+    "shopOwnApps": ("Our own apps", "Our other apps, each opened in LoopVib or in its own app.", "Ways to buy"),
+    "shopBrands": ("Other brands", "A page with links to partner brands. Marked Partner or Sponsored.", "Ways to buy"),
     "shopOffers": ("Offers", "Offer codes of stores and of LoopVib.", "Extras"),
     "shopBack": ("Tell me when it is back", "One notification when a product is back or the store opens.", "Extras"),
     "shopRewards": ("Rewards", "Points for orders.", "Extras"),

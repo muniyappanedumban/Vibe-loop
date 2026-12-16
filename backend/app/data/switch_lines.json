@@ -3486,5 +3486,13 @@
   "shopRing": {
     "name": "Ring for a new order",
     "line": "A store's or delivery person's phone rings for a new order or job."
+  },
+  "shopOwnApps": {
+    "name": "Our own apps",
+    "line": "Our other apps, each opened in LoopVib or in its own app."
+  },
+  "shopBrands": {
+    "name": "Other brands",
+    "line": "A page with links to partner brands. Marked Partner or Sponsored."
   }
 }
