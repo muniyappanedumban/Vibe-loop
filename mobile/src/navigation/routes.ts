@@ -91,6 +91,8 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'BusinessSetup', folder: '61r-business-setup' },
   { name: 'BusinessCustomers', folder: '61s-business-customers' },
   { name: 'BusinessReviews', folder: '61t-business-reviews' },
+  { name: 'BusinessComplain', folder: '61t-business-complain' },
+  { name: 'BusinessCases', folder: '61t-business-cases' },
   { name: 'BusinessNumbers', folder: '61u-business-numbers' },
   { name: 'ShopVehicles', folder: '61v-shop-vehicles' },
   { name: 'RentVehicles', folder: '61w-rent-vehicles' },

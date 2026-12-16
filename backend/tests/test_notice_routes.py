@@ -19,7 +19,7 @@ APP_ROUTES = {
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
     "ShopPrints", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
-    "OwnApp", "OwnFamily",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
+    "BusinessComplain", "BusinessCases", "OwnApp", "OwnFamily",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
     "LiftOrder",      # lift.py: the person's order (extras/index.ts)
     "CreatorTeam",      # L1557 creator_team.py invite notice; App.tsx needs('creatorTeams', CreatorTeam)
     "CompanyEnquiry", "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
@@ -68,7 +68,6 @@ APP_ROUTES = {
 # Routes the server writes that the app has no screen for at R114. The d6db847e6 port does not touch them (outside its scope);
 # they are listed so this test still guards every other route. Drop a name once the app registers it or the server stops writing it.
 KNOWN_MISSING = {
-    "LiftWork",      # Lift (features.lift OFF): the driver's pages of vibeloop6, on their way; remove it when the app registers it
     "Calls", "Town", "Internships",      # chat_notice: the app opens CallLog and Towns (pushOpen.ts ROUTE_ALIAS); internships have no screen, the notice says it all
     "Notes", "Planner",                  # opened as MyPlans
          # vibeloop10 RAJI (features.rji OFF): the app screens are built in worktree vl-rji, not yet folded; remove when App.tsx registers them
