@@ -1,9 +1,9 @@
-"""RAJI in Lift (owner yes 16 Dec 2026; .coord/LIFT_PLAN.md, LIFT_API.md). features.liftRaji and features.readAloud, OFF.
+"""RAJI in Lift (owner yes 16 Dec 2026; .coord/LIFT_PLAN.md, LIFT_API.md). features.liftRaji, OFF. Orders read aloud: read_aloud.py.
 
   POST /lift/raji/ask {text, side, at?}       at = where the phone is, used for this answer only and not kept
   POST /lift/raji/voice {url, side, at?}      the same, spoken; the clip is deleted once it is read
   GET  /lift/raji/sorted                      the driver's open requests, the best first, and a lift and a parcel that fit on one own way
-  POST /admin/lift/raji {text}                staff: what runs, what is late, what waits. Counts only, no person is named
+  GET  /admin/lift/raji {on}, POST {text or url}             staff: what runs, what is late, what waits. Counts only, no person is named
 
 RAJI looks and explains. It never books, pays, says yes to a price, cancels, refunds, stops somebody or calls 112, and it never speaks of a tip by itself.
 Nothing is guessed: a place it can't find is asked for, and "about" is said when the way was only estimated."""
@@ -15,16 +15,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import lift as F, models as M, models_lift as L, shop_base as B
-from .config_resolver import BASE
 from .db import get_db
-from .feature_registry import META
 from .own_raji import UNSAFE, time_in
 from .perms import perm
 from .ratelimit import write_limit
 from .security import current_user
 from .shop_help import clock, has, rupees
 
-BASE["features"].setdefault("readAloud", False); META.setdefault("readAloud", ("core", "vibeloop10", "normal", []))
 router = APIRouter(tags=["lift"]); O, V = L.LiftOrder, L.LiftVehicle
 WHERE = ("where is", "where's", "how long", "when will", "my lift", "my parcel", "kahan", "enga", "कहाँ", "कहां", "எங்கே")
 ABSENT = ("did not come", "didn't come", "not come", "no show", "never came", "nahi aaya", "varala", "नहीं आया", "வரல")
@@ -175,9 +172,19 @@ def staff_say(db: Session, text: str, now: datetime) -> dict:
     pick = [k for k, ws in (("late", ("late", "delay", "problem")), ("vehicles", ("vehicle", "papers", "check", "waiting", "driver")), ("missed", ("not come", "didn't come", "no show", "cancel", "missed"))) if has(t, *ws)]
     if pick: return {"say": " ".join(one[k] for k in pick), "facts": f}
     return {"say": f"Now {f['running']} running and {f['asking']} looking for a driver. Today {f['done']} finished, {f['ended']} ended with nobody. " + " ".join(one.values()), "facts": f}
-class StaffIn(BaseModel): text: str = Field(min_length=2, max_length=300)
+class StaffIn(BaseModel): text: str = Field("", max_length=300); url: str = Field("", max_length=300)
+def _staff_on(db: Session) -> bool:
+    from .realtime import feature
+    return feature(db, None, "rji") is True and feature(db, None, "lift") is True and feature(db, None, "liftRaji") is True
+@router.get("/admin/lift/raji")
+def staff_on(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)): return {"on": _staff_on(db)}
 @router.post("/admin/lift/raji")
 def staff(b: StaffIn, a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
-    from .realtime import feature
-    if not (feature(db, None, "rji") is True and feature(db, None, "liftRaji") is True): raise HTTPException(404, "Not available")
-    return staff_say(db, b.text, datetime.now(B.IST))
+    if not _staff_on(db): raise HTTPException(404, "Not available")
+    heard = ""
+    if b.url:
+        from .rji_voice import config
+        from .speech import clip_to_text
+        heard = (clip_to_text(db, a, b.url, "auto", config(db)["maxClipSec"])[0] or "").strip()[:300]
+    if len(text := heard or b.text.strip()) < 2: raise HTTPException(422, "Say or type a question")
+    return {"heard": heard or None, **staff_say(db, text, datetime.now(B.IST))}

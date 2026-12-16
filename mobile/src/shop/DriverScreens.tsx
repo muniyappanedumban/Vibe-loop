@@ -16,7 +16,7 @@ import { mapLink } from '../lib/travel';
 import { openMapApp } from '../lib/openMapApp';
 import { APP_KIND, APP_STEP, NEXT, PAPER, STATE, WHY, WORKS, cashLeft, clock, far, helpText, homeNow, hours, missingLine, nextOffer, offerLine, rupees, running, wishLines, type AppJob, type At, type Day, type Job, type Me, type Paper } from './driver';
 import { PaperTiles, type Paper as Tile, type PaperSend } from './PaperTiles';
-import { RingSetup } from './Ring';
+import { RingSetup, ReadAloudRow } from './Ring';
 import { guidesFirst } from './storeKit';
 import { here, loadJobs, useDrive, wake } from './driveNow';
 
@@ -126,7 +126,7 @@ export function DriverWork({ navigation }: any) {
       {free.length ? free.map(j => <Card key={j.id} style={gap}>{j.sameWay ? <Tag label={$t(K + 'same_way', 'On the same way')} /> : null}<Text style={T.h3}>{j.from}</Text><Text style={T.small}>{j.area}</Text><Text style={T.small}>{[offerLine(j), j.payPaise == null ? '' : $t(K + 'you_get', 'You get {a}').replace('{a}', rupeeText(j.payPaise))].filter(Boolean).join('. ')}</Text>
         <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={j.sameWay ? $t(K + 'take_both', 'Take this too') : $t(K + 'take', 'Take it')} disabled={busy} onPress={() => take(j)} /></Card>) : <Text style={[T.small, gap]}>{jobs.running.length >= jobs.atOnce ? $t(K + 'full', 'You bring {n} now. New jobs come after one is done.').replace('{n}', String(jobs.atOnce)) : $t(K + 'none', 'No job near you now. Keep LoopVib open and we show the next one.')}</Text>}</> : null}
     {jobs?.apps?.map(a => <AppCard key={a.id} a={a} busy={busy} step={appStep} />)}
-    <RingSetup />
+    <><RingSetup /><ReadAloudRow /></>
     <Card><Row icon="cash" title={$t(K + 'day', "Day's money and hours")} onPress={() => navigation.navigate('DriverDay')} /><Row icon="shield" tint={C.danger} title={$t(K + 'safety', 'Safety')} sub={$t(K + 'safety_sub', '112, your person, our staff')} onPress={() => navigation.navigate('DriverSafety')} /><Row icon="book" title={$t(K + 'my_papers', 'My papers and places')} onPress={() => navigation.navigate('DriverJoin')} /></Card>
     {offer ? <Offer job={offer} seconds={jobs!.offerSeconds} busy={busy} onYes={() => take(offer)} onNo={() => setAway(a => [...a, offer.id])} /> : null}{toast}</Screen>;
 }

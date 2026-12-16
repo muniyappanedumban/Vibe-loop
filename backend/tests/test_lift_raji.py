@@ -49,5 +49,10 @@ def test_a_pair_only_on_the_same_way():
     assert R.best([a("1", "way", "t", 1), a("2", "parcel", "u", 1)])[1] is None
 
 def test_staff_get_counts_only(lift, admin, monkeypatch):
-    x = lift; monkeypatch.setitem(BASE["features"], "rji", True); want(x); r = ok(x.c.post("/admin/lift/raji", headers=admin, json={"text": "how is it going"})); assert r["facts"]["asking"] == 1 and "Salem" not in str(r)
+    x = lift; assert ok(x.c.get("/admin/lift/raji", headers=admin))["on"] is False; monkeypatch.setitem(BASE["features"], "rji", True); want(x); r = ok(x.c.post("/admin/lift/raji", headers=admin, json={"text": "how is it going"})); assert r["facts"]["asking"] == 1 and "Salem" not in str(r)
     assert "late" in ok(x.c.post("/admin/lift/raji", headers=admin, json={"text": "what is late"}))["say"] and x.c.post("/admin/lift/raji", headers=x.u, json={"text": "what is late"}).status_code == 403
+
+def test_a_ringing_lift_in_parts_for_who_it_rings(lift, monkeypatch):
+    x = lift; [monkeypatch.setitem(BASE["features"], k, True) for k in ("shop", "shopRing")]; o = want(x); p = f"/me/rings/{o['id']}/words"; assert x.c.get(p, headers=x.d).status_code == 404
+    monkeypatch.setitem(BASE["features"], "readAloud", True); v = ok(x.c.get(p, headers=x.d)); assert (v["what"], v["service"], v["from"], v["to"], v["offer"]) == ("lift", "bike", "Salem", "Erode", False) and v["amount"] and "Lake Road" not in str(v)
+    assert x.c.get(p, headers=x.u).status_code == 404
