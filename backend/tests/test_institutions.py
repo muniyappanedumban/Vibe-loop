@@ -9,7 +9,7 @@ from tests.test_brand_campaigns import ok
 NEW = {"name": "Goa College of Arts", "kind": "college", "city": "Panaji", "state": "Goa", "domain": "gca-test.ac.in", "proof": "Website gca-test.ac.in, office 0832 000000"}
 
 def age(uid, birth, teen):
-    with SessionLocal() as db: u = db.get(M.User, uid); u.profile = {**(u.profile or {}), "birth": birth, "teen": teen}; db.commit()
+    with SessionLocal() as db: u = db.get(M.User, uid); u.profile = {**(u.profile or {}), "birthDate": birth, "teen": teen}; db.commit()
 @pytest.fixture()
 def t(client, admin, monkeypatch):
     for k in ("campusBuzz", "institutions"): monkeypatch.setitem(BASE["features"], k, True)

@@ -15,7 +15,7 @@ def t(client, admin, riya, monkeypatch, tmp_path):
     with SessionLocal() as db:
         db.execute(delete(X.Employee))
         for e in ("u4@demo.vibeloop.app", "u5@demo.vibeloop.app"):
-            u = db.scalar(select(M.User).where(M.User.email == e)); u.profile = {**(u.profile or {}), "birth": "1990-01-01", "teen": False}
+            u = db.scalar(select(M.User).where(M.User.email == e)); u.profile = {**(u.profile or {}), "birthDate": "1990-01-01", "teen": False}
         db.commit()
     class D: c, a, u, u2 = client, admin, login(client, "u4@demo.vibeloop.app"), login(client, "u5@demo.vibeloop.app")
     return D
@@ -68,13 +68,14 @@ def test_pay_is_sealed_and_only_finance_types_it(t):
     assert ok(x.c.post(f"/admin/team/{eid}/pay", headers=x.a, json=pay))["total"] == 2040000; ok(x.c.post(f"/admin/team/{eid}/pay", headers=x.a, json={**pay, "extra": 0})); ok(x.c.post(f"/admin/team/{eid}/pay", headers=x.a, json={**pay, "less": 99999999}), 400)
     assert [r["total"] for r in mine(x)["records"]] == [1990000]
     with SessionLocal() as db:
-        raw = db.execute(text("select data, data_enc from employee_records where kind='pay'")).one(); assert "1990000" not in str(raw) and "2000000" not in str(raw); assert "2000000" not in str([a.detail for a in db.scalars(select(M.AuditLog))] if hasattr(M, "AuditLog") else "")
+        raw = db.execute(text("select data, data_enc from employee_records where kind='pay'")).one(); assert "1990000" not in str(raw) and "2000000" not in str(raw); assert "2000000" not in str(db.execute(text("select * from audit_log where action like 'team.%'")).all())
     assert "pay" not in {r["kind"] for r in ok(x.c.get(f"/admin/team/{eid}", headers=x.a))["records"]}      # not on the page of the team
     from app.perms import DEFAULT_MATRIX as D; assert not any(g.startswith("staff_people") for g in D["auditor"]) and "finance.write" not in D["analyst"] + D["auditor"]
 
 def test_the_emergency_contact(t):
     x = t; eid = works(x); ok(x.c.put(f"/me/work/{eid}/contact", headers=x.u, json={"name": "Asha", "phone": "+91 9800000000"})); assert "9800000000" not in str(ok(x.c.get(f"/admin/team/{eid}", headers=x.a)))
-    assert ok(x.c.post(f"/admin/team/{eid}/contact", headers=x.a, json={"reason": "fell ill at work"}))["name"] == "Asha"; assert any("emergency contact was opened" in n["title"] for n in ok(x.c.get("/notices", headers=x.u)) if isinstance(n, dict))
+    assert ok(x.c.post(f"/admin/team/{eid}/contact", headers=x.a, json={"reason": "fell ill at work"}))["name"] == "Asha"
+    with SessionLocal() as db: assert db.scalar(select(M.Notice.id).where(M.Notice.user_id == me(x, x.u)["id"], M.Notice.title == "Your emergency contact was opened").limit(1))
 
 def test_take_back_deletes_all_but_the_books(t, monkeypatch):
     x = t; eid = works(x); edit(x, eid, place="Panaji", number="E-7"); ok(x.c.post(f"/me/work/{eid}/tap", headers=x.u)); ok(x.c.put(f"/me/work/{eid}/contact", headers=x.u, json={"name": "Asha", "phone": "9800000000"})); ask(x, eid)

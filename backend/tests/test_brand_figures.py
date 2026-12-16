@@ -29,13 +29,13 @@ def test_a_file_is_all_or_nothing(t):
     with SessionLocal() as db: assert X.sums(db, "2026-01", "2026-12") == {}
     assert load("month,sales,orders\n2026-10,5,\n2026-11,6,2")["months"] == {"2026-10": ["sales"], "2026-11": ["sales", "orders"]}
 def test_each_app_has_its_own_people(t):
-    x = t; h = login(x.c, "u4@demo.vibeloop.app"); me = ok(x.c.get("/me", headers=h)); ok(x.c.get(P, headers=h), 403)
-    with SessionLocal() as db: u = db.get(M.User, me["id"]); was, u.role = u.role, "super_admin"; db.commit()
+    from tests.test_staff_security import staff
+    x = t; ok(x.c.get(P, headers=login(x.c, "u4@demo.vibeloop.app")), 403); h, uid = staff(x.c, "u4@demo.vibeloop.app", "super_admin"); me = ok(x.c.get("/me", headers=h))
     try:
         put(x, 404, h=h, sales=1); ok(x.c.put(f"{P}/people", headers=x.a, json={"brand": x.one, "handles": [me["handle"]], "reason": "manager"})); put(x, h=h, sales=1); put(x, 404, h=h, brand=x.two, sales=1); assert list(ok(x.c.get(P, headers=h))["brands"]) == [x.one]
         ok(x.c.put(f"{P}/people", headers=h, json={"brand": x.one, "handles": [], "reason": "mine"}), 403)
     finally:
-        with SessionLocal() as db: db.get(M.User, me["id"]).role = was; db.commit()
+        with SessionLocal() as db: db.get(M.User, uid).role = "creator"; db.commit()
 def test_two_at_once_lose_nothing(t):
     x = t; r = at_once(*[lambda k=k: x.c.put(P, headers=x.a, json={"brand": x.one, "month": "2026-11", "values": {k: 1}, "reason": "at once"}) for k in ("sales", "refunds", "costs", "orders")]); assert [i.status_code for i in r] == [200] * 4
     with SessionLocal() as db: assert len(X.sums(db, "2026-11", "2026-11")[x.one]) == 4
