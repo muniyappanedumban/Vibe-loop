@@ -11,7 +11,7 @@ import { t as $t, useSwitch } from '../lib/config';
 import { EditedMedia } from '../components/EditedMedia';
 import { CanvasText } from '../components/CanvasText';
 import { CanvasDrawing } from '../components/CanvasDrawing';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 
 type Dest = 'feed' | 'profile' | 'story' | 'flicks' | 'drift';
 const DESTS: { key: Dest; label: string; kind: Destination }[] = [

@@ -8,14 +8,14 @@ const FUEL = { petrol: 'Petrol, ₹ a litre', diesel: 'Diesel, ₹ a litre', cng
 type Fuel = keyof typeof FUEL; const FUELS = Object.keys(FUEL) as Fuel[];
 const KIND = { two: 'Two-wheeler', auto: 'Auto', car: 'Car', bus: 'Bus' } as const;
 type Vehicle = { id: string; kind: keyof typeof KIND; name: string; fuel: Fuel; per: number; tank: number };
-type View = { roadServer: boolean; prices: Record<string, Partial<Record<Fuel, number>> & { at: number }>; vehicles: Vehicle[]; ownVehicles: boolean; states: { code: string; name: string }[] };
+type View = { roadServer: boolean; roadServerFixed: boolean; roadServerUrl: string; prices: Record<string, Partial<Record<Fuel, number>> & { at: number }>; vehicles: Vehicle[]; ownVehicles: boolean; states: { code: string; name: string }[] };
 const OLD = 30 * 86_400_000;
 const day = (n: number) => new Date(n).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', year: 'numeric' });
 
 export function TravelRoute() {
   const { Card, Pill } = KIT;
   const r = useApi<View>('/admin/travel/cost'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
-  const [st, setSt] = useState('IN'); const [p, setP] = useState<Partial<Record<Fuel, string>>>({}); const [list, setList] = useState<Vehicle[] | null>(null);
+  const [st, setSt] = useState('IN'); const [p, setP] = useState<Partial<Record<Fuel, string>>>({}); const [list, setList] = useState<Vehicle[] | null>(null); const [road, setRoad] = useState<string | null>(null);
   const run = async (go: () => Promise<unknown>, ok: string) => { if (busy) return false; setBusy(true); setMsg(''); try { const said = await go(); setMsg(typeof said === 'string' ? said : ok); r.reload(); return true; } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); return false; } finally { setBusy(false); } };
   if (!r.data) return null;
   const d = r.data, name = (c: string) => d.states.find(s => s.code === c)?.name ?? c, now = d.prices[st];
@@ -27,7 +27,10 @@ export function TravelRoute() {
   return <>
     {msg && <p className="note" role="status">{msg}</p>}
     <Card title="Directions inside the map" extra={<Pill tone={d.roadServer ? 'mint' : 'gray'}>{d.roadServer ? 'road server set' : 'no road server yet'}</Pill>}>
-      <p className="note">Directions for all of India come from your own road server, on open map data. Until it is set up, the Directions button stays hidden. It doesn't know live traffic.</p>
+      <p className="note">Directions for all of India come from your own road server, on open map data. This is optional: while it is empty, Directions open the phone's own map app. It doesn't know live traffic.</p>
+      {d.roadServerFixed ? <p className="note">The address is set on the server itself, so there is no box here.</p> : <div className="row"><label>Address of your road server (optional) <input placeholder="https://" maxLength={200} value={road ?? d.roadServerUrl} disabled={busy} onChange={e => setRoad(e.target.value.trim())} /></label>
+        <button className="btn sm prism" disabled={busy || road === null || road === d.roadServerUrl} onClick={() => run(() => api('/admin/travel/route/server', { method: 'PUT', body: { url: road } }), road ? 'Address saved' : 'Address removed').then(ok => { if (ok) setRoad(null); })}>Save</button></div>}
+      <p className="note">Use only a server of your own (Valhalla): the start and end of each trip go there.</p>
       <button className="btn sm" disabled={busy} onClick={() => run(async () => { const a = await api<{ ok: boolean; says: string }>('/admin/travel/route/test', { method: 'POST' }); if (!a.ok) throw new Error(a.says); return a.says; }, 'The road server answers')}>Test the road server</button>
     </Card>
     <Card title="Fuel and charging prices">

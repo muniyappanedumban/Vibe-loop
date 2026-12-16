@@ -102,9 +102,9 @@ def rows(db: Session, name: str, a: int, b: int, store: ST | None = None, near=N
         return [{"at": x.at, "driver": who.get(x.owner_id, ""), "why": x.why, "amount": -x.amount, "decidedBy": "The plan's rules" if x.by == "system" else who.get(x.by, ""), "givenBack": back.get((x.owner_id, x.key.split(":", 1)[1]), 0)} for x in ls]
     if name == "driver_earnings":
         from .models_shop_drivers import ShopJob as J
-        js = _all(db, select(J.driver_id, J.pay_paise, J.cash_taken).where(J.state == "delivered", J.over_at >= a, J.over_at < b, J.driver_id.is_not(None))); who = _handle(db, {d for d, *_ in js}); from .lift_money import tips_of; tips = tips_of(db, a, b); out = {}
-        for d, n, c in js:
-            r = out.setdefault(d, {"driver": who.get(d, ""), "vehicle": None, "jobs": 0, "earned": 0, "tips": tips.get(d), "cash": 0}); r["jobs"] += 1; r["cash"] += c or 0; r["earned"] = None if n is None or r["earned"] is None else r["earned"] + n
+        js = _all(db, select(J.driver_id, J.pay_paise).where(J.state == "delivered", J.over_at >= a, J.over_at < b, J.driver_id.is_not(None))); who = _handle(db, {d for d, *_ in js}); from .lift_money import tips_of; tips = tips_of(db, a, b); out = {}; from .shop_pay import cash_with; held = cash_with(db)
+        for d, n in js:
+            r = out.setdefault(d, {"driver": who.get(d, ""), "vehicle": None, "jobs": 0, "earned": 0, "tips": tips.get(d), "cash": held.get(d, 0)}); r["jobs"] += 1; r["earned"] = None if n is None or r["earned"] is None else r["earned"] + n
         return list(out.values())
     if name == "to_drivers":
         from .shop_pay import driver_rows

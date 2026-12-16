@@ -7,7 +7,7 @@ import { CBtn, CCard, CChip, CHeader, CInput, CScreen, CToggleRow, ct, useCToast
 import { CC } from '../theme';
 import { useMediaViewer } from '../media';
 import { pickMany } from '../../lib/media';
-import { mediaUri } from '../../screens/Studio';
+import { mediaUri } from '../../lib/mediaUri';
 import { S } from '../../theme/tokens';
 import { call } from '../../lib/api';
 import { t as $t, useConfig } from '../../lib/config';

@@ -85,7 +85,9 @@
 		header @hashed Cache-Control "public, max-age=31536000, immutable"   # file names change on every build
 		root * /srv/app
 		try_files {path} /index.html
-		file_server
+		file_server {
+			precompressed br      # made by mobile/scripts/web-squeeze.mjs; without those files nothing changes
+		}
 	}
 	handle {
 		import csp_admin

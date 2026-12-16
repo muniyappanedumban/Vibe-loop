@@ -32,6 +32,7 @@ x-api-env: &api-env
   CORS_ORIGINS: ${CORS_ORIGINS:?set CORS_ORIGINS}
   DEMO_OTP: "0"
   WEB_CONCURRENCY: ${WEB_CONCURRENCY:-4}
+  MAX_INFLIGHT: ${MAX_INFLIGHT:-0}
   REQUEST_TIMEOUT_SEC: "30"
   MEDIA_DIR: /var/lib/vibeloop/media
 

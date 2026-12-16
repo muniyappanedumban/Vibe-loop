@@ -296,6 +296,9 @@
 /admin/myday/recipes/{slug}/publish
 /admin/text-styles/fonts/{fid}
 /admin/ent/sso/{cid}/{what}
+/admin/travel/lines/{sid}
+/admin/travel/lines/{sid}/feed
+/admin/travel/lines/{sid}/feed/test
 /admin/travel/road/{rid}
 /admin/ads/view-rules/{cid}
 /admin/ads/views/{cid}
@@ -319,3 +322,4 @@
 /admin/shop/reports/{name}
 /admin/keys/{kid}/care
 /admin/story3d/reports/{h}
+/admin/studio/work/{jid}/{do}

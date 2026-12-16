@@ -12,7 +12,7 @@ import { TravelKept } from './Travel';
 import { TrialsRow } from './TrialVideos';
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Image } from 'react-native';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../theme/tokens';
 import { Mo } from '../lib/motionKit';

@@ -107,9 +107,12 @@ import { StepUpHost } from './src/components/StepUpHost';
 import { AskQuality } from './src/components/AskQuality';
 import { Downloads } from './src/screens/Downloads';
 import { MediaLibrary } from './src/screens/MediaLibrary';   // R179 (OFF)
+import { PartyWindow } from './src/components/PartyWindow';   // the party over other pages (partyWindow, OFF)
 import { PlayerHost } from './src/components/PlayerHost';   // the media player everywhere (playerEverywhere, OFF)
 import { MakeTab } from './src/screens/MakeStart';
-import { FlashHost, Home, Motion, Sparks, NewPost } from './src/screens/Social';
+import { Home, Motion, Sparks } from './src/screens/Social';
+import { NewPost } from './src/screens/Studio';
+import { FlashHost } from './src/components/FlashHost';
 import { Search } from './src/screens/Connect';
 import { PostDetail, Scheduled, EditPost } from './src/screens/PostMedia';
 import { LifeReel } from './src/screens/LifeReel';
@@ -136,8 +139,10 @@ import { ChatMedia } from './src/chat/screens/ChatMedia';
 import { useHushPrefs } from './src/chat/hushPrefs';
 import { CallHost } from './src/chat/CallHost';
 import { bySide } from './src/theme/openSide';
-import { CallScreen, CallLog, LiveCamera, SnapView, FollowRequests, needs, startParity } from './src/chat/screens/Parity';
-import { GroupCall, startGroupCalls } from './src/chat/screens/GroupCall';
+import { CallScreen, CallLog, LiveCamera, SnapView, FollowRequests } from './src/chat/screens/Parity';
+import { needs } from './src/chat/needs';
+import { startGroupCalls, startParity } from './src/chat/callStart';
+import { GroupCall } from './src/chat/screens/GroupCall';
 import { Friends, MyCode, Vibes, StatusCompose, Towns, CreateTown, TownRoom } from './src/chat/screens/People';
 import { StatusView, MoodSettings } from './src/chat/screens/Mood';
 import { Channels, Channel } from './src/chat/screens/Channels';
@@ -419,6 +424,7 @@ export default function App() {
       <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
       <SlowNetworkPill />
       <UpdateNote />
+      <PartyWindow />
       <CallHost nav={navRef} />
       <GateOverlay />
       {splashFor(module) ? null : <LaunchLogo />}

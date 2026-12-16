@@ -11,7 +11,7 @@ from .shop_money import by_state
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 NAMES = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee"}
-FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first", "banner": "Banner", "lift_person": "Lift: what a person pays LoopVib", "lift_driver": "Lift: what a driver pays after each order", "lift_open": "Lift: opening a vehicle, once"}
+FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first", "banner": "Banner", "lift_person": "Lift: what a person pays LoopVib", "lift_driver": "Lift: what a driver pays after each order", "lift_open": "Lift: opening a vehicle, once", "driver_pay": "What a delivery person gets for one delivery"}
 
 def day_of(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")
 
@@ -70,7 +70,7 @@ def credit_note(bill: dict, back: dict, at: int, number: str | None, reason: str
     for r in rows:
         if r["gross"] + sum(x["gross"] for n in earlier for x in n["rows"] if x["id"] == r["id"]) > on[r["id"]]["gross"]: raise HTTPException(409, "More than is on the bill")
     real = bool(number and bill["number"] and bill["seller"].get("gstin")); c = _paper("credit", bill["seller"], bill["buyer"], number if real else None, at, rows, bill["test"], who=bill["who"], order=bill["order"], part=bill["part"],
-                                                                                      against=bill["number"] or bill["order"], reason=reason.strip()[:300], _before=[t for n in earlier for t in n["taxes"]])
+                                                                                      against=bill["number"] or bill.get("storeNo") or bill["order"], reason=reason.strip()[:300], _before=[t for n in earlier for t in n["taxes"]])
     return {**c, "title": "Credit note" if real else "Money back receipt"}
 
 def words(d: dict) -> list[str]:
@@ -113,7 +113,7 @@ REPORTS: dict[str, tuple[str, list[tuple[str, str, str]]]] = {
     "courier": ("Parcels", [_W, _O, ("courier", "Courier", "text"), ("amount", "Paid by buyers", "money"), ("cost", "To the courier", "money"), ("left", "Left for us", "money")]),
     "printing": ("Xerox and printing", [_S, ("pages", "Pages", "count"), ("sold", "Sold", "money"), _F, _T]),
     "lift_driver": ("My lifts", [_W, ("number", "Lift", "text"), ("km", "Km", "count"), ("fare", "Fare, to you", "money"), ("driverFee", "LoopVib fee", "money"), ("driverGst", "GST inside the fee", "money"), ("tip", "Thank-you, to you", "money")]),
-    "lifts": ("Lifts", [_W, ("number", "Lift", "text"), ("service", "Kind", "text"), ("city", "Place", "text"), ("fare", "Fare, to the driver (not ours)", "money"), ("personFee", "Person's fee", "money"), ("personGst", "GST inside", "money"), ("driverFee", "Driver's fee", "money"), ("driverGst", "GST inside", "money"), ("tip", "Thank-you, to the driver (not ours)", "money")]),
+    "lifts": ("Lifts", [_W, ("number", "Lift", "text"), ("service", "Kind", "text"), ("city", "Place", "text"), ("fare", "Fare, to the driver (not ours)", "money"), ("personFee", "Person's fee", "money"), ("personGst", "GST inside the person's fee", "money"), ("driverFee", "Driver's fee", "money"), ("driverGst", "GST inside the driver's fee", "money"), ("tip", "Thank-you, to the driver (not ours)", "money")]),
     "rides": ("Rides", [("city", "City", "text"), ("opened", "NXA Ride opened", "count")]),
     "gst": ("GST", [("paper", "Bill or credit note", "text"), _W, ("gstin", "Buyer's GST number", "text"), ("place", "Place of supply", "text"), ("rate", "Rate", "rate"), ("taxable", "Before GST", "money"), ("cgst", "CGST", "money"), ("sgst", "SGST", "money"), ("igst", "IGST", "money")]),
     "money_back": ("Money back", [_W, _O, _S, ("why", "Why", "text"), ("amount", "Amount", "money"), ("tax", "GST inside", "money"), ("paidBy", "Who bears it", "text"), ("state", "State", "text")]),

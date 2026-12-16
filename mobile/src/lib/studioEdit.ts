@@ -123,14 +123,17 @@ export const setTrack = (p: Project, k: TrackKind, v: Partial<Track>): Project =
 
 // ---- subtitle files (SRT and WebVTT) ----
 const stamp = (s: number, dot: string) => { const ms = Math.round(Math.max(0, s) * 1000); const z = (n: number, k = 2) => String(n).padStart(k, '0'); return `${z(Math.floor(ms / 3600000))}:${z(Math.floor(ms / 60000) % 60)}:${z(Math.floor(ms / 1000) % 60)}${dot}${z(ms % 1000, 3)}`; };
-export const toSubs = (p: Project, kind: 'srt' | 'vtt'): string => (kind === 'vtt' ? 'WEBVTT\n\n' : '') + items(p, 'captions').map((x, i) => `${i + 1}\n${stamp(x.at, kind === 'vtt' ? '.' : ',')} --> ${stamp(x.until, kind === 'vtt' ? '.' : ',')}\n${String(x.text).replace(/-->/g, '→')}${x.alt ? `\n${String(x.alt).replace(/-->/g, '→')}` : ''}\n`).join('\n');
+export const toSubs = (p: Project, kind: 'srt' | 'vtt'): string => (kind === 'vtt' ? 'WEBVTT\n\n' : '') + items(p, 'captions').map((x, i) => `${i + 1}\n${stamp(x.at, kind === 'vtt' ? '.' : ',')} --> ${stamp(x.until, kind === 'vtt' ? '.' : ',')}\n${String(x.text).split('-->').join('→')}${x.alt ? `\n${String(x.alt).split('-->').join('→')}` : ''}\n`).join('\n');
+/** Words without style marks: taken away until none is left (one inside another too), then the three written signs once each, so "&amp;lt;" stays "&lt;". */
+const SIGN: Record<string, string> = { amp: '&', lt: '<', gt: '>' };
+const plain = (raw: string): string => { let s = raw.slice(0, 4000), was = ''; while (s !== was) { was = s; s = s.replace(/<[^<>]*>|\{\\[^{}]*\}/g, ''); } return s.replace(/&(amp|lt|gt);/g, (_, k: string) => SIGN[k]); };
 /** A subtitle file as captions: only words and times are taken, never styles, pictures or anything else in it. Two lines stay one caption. */
 export function fromSubs(text: string, end: number): { at: number; until: number; text: string }[] {
   const T = String.raw`(?:(\d{1,2}):)?(\d{1,2}):(\d{2})[.,](\d{1,3})`, line = new RegExp(`^\\s*${T}\\s*-->\\s*${T}`), sec = (m: RegExpMatchArray, k: number) => Number(m[k] ?? 0) * 3600 + Number(m[k + 1]) * 60 + Number(m[k + 2]) + Number(m[k + 3].padEnd(3, '0')) / 1000;
   const out: { at: number; until: number; text: string }[] = [];
   for (const part of text.slice(0, 2_000_000).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split(/\n\s*\n/)) {
     const ls = part.split('\n'), k = ls.findIndex(l => line.test(l)); if (k < 0) continue; const m = ls[k].match(line)!;
-    const at = sec(m, 1), until = Math.min(end, sec(m, 5)), words = ls.slice(k + 1).join(' ').replace(/<[^>]*>|\{\\[^}]*\}/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim().slice(0, 300);
+    const at = sec(m, 1), until = Math.min(end, sec(m, 5)), words = plain(ls.slice(k + 1).join(' ')).replace(/\s+/g, ' ').trim().slice(0, 300);
     if (words && until - at >= 0.1) out.push({ at: r3(at), until: r3(until), text: words });
   }
   return out.sort((a, b) => a.at - b.at).slice(0, 600);

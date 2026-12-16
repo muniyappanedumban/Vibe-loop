@@ -23,12 +23,13 @@ export function CallHost({ nav }: { nav: any }) {
   useEffect(() => { if (!cover) return; const b = BackHandler.addEventListener('hardwareBackPress', () => { if (partOn('callMini')) small(); return true; }); return () => b.remove(); }, [cover]);
   const page = (key: string) => ({ canGoBack: () => true, goBack: () => setLines(s => closed(s, key)), replace: (r: string, p: any) => setLines(s => swapped(s, key, r === 'GroupCall' ? { ...p, group: true } : p)),
     navigate: (r: string, p?: any) => { if (partOn('callMini')) small(); if (nav.isReady()) nav.navigate(r, p); } });
+  const room = (l: (typeof lines)[number], up: boolean): any => ({ navigation: page(l.key), route: { params: l.params }, line: l.key, mini: up && mini, front: up, onMini: miniOn ? small : undefined, onFull: full });
   if (!lines.length && !second) return null;
   return <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
     {cover ? <StatusBar style="light" /> : null}
     {lines.map(l => { const up = l.key === front; return (
       <View key={l.key} pointerEvents={up ? (mini ? 'box-none' : 'auto') : 'none'} accessibilityViewIsModal={up && !mini} style={[StyleSheet.absoluteFill, !up && { display: 'none' }]}>
-        {React.createElement(l.params.group ? GroupRoom : HostedCall, { navigation: page(l.key), route: { params: l.params }, line: l.key, mini: up && mini, front: up, onMini: miniOn ? small : undefined, onFull: full } as any)}</View>); })}
+        {l.params.group ? <GroupRoom {...room(l, up)} /> : <HostedCall {...room(l, up)} />}</View>); })}
     {second ? <Second key={second.callId} ev={second} running={front} more={lines.length > 1} group={!!lines[lines.length - 1]?.params.group} /> : null}
   </View>;
 }

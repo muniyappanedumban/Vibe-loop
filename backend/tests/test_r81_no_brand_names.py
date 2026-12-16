@@ -18,6 +18,7 @@ ALLOWED = {                                     # file → why a provider must b
     "backend/app/routes_keys.py": "provider key slots",
     "backend/app/routes_integrations.py": "provider tests",
     "backend/app/link_preview.py": "reads other sites' meta tags",
+    "backend/app/site_check.py": "Check my website: the marks of measuring tags on the person's own site, named so they can find them, and link kinds that are skipped",
     "backend/app/public_site.py": "twitter:* meta tags (web standard)",
     "backend/app/alert_sink.py": "webhook formats",
     "mobile/src/lib/linkSafety.ts": "lookalike-domain check: the real hosts it protects people from imitations of",
@@ -29,6 +30,7 @@ IMPORT = ("WhatsApp", "the approved chat import (features.waImport, owner 16 Dec
 ONLY = {                                        # file -> (the one word it may use, why); any other word there still fails
     "mobile/src/chat/screens/OldChats.tsx": IMPORT, "backend/app/raji_basics.py": IMPORT, "backend/app/user_app.py": IMPORT,
     "backend/app/i18n_packs/_app_strings.json": IMPORT, "backend/app/data/switch_lines.json": IMPORT, "backend/app/data/app_buttons.json": IMPORT,
+    "backend/app/studio_smart.py": ("youtube", "a word people type to ask for a wide film (matched, never shown)"),
     "backend/app/share_page.py": ("twitter", "twitter:* meta tags (web standard)"),
 }
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic

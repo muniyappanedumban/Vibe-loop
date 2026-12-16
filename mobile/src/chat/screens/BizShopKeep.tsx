@@ -6,7 +6,7 @@ import { CBtn, CCard, CChip, CHeader, CInput, CRow, CScreen, CSegmented, CToggle
 import { CC } from '../theme';
 import { pickMedia } from '../media';
 import { When } from '../../screens/MyPlans';
-import { mediaUri } from '../../screens/Studio';
+import { mediaUri } from '../../lib/mediaUri';
 import { S } from '../../theme/tokens';
 import { call } from '../../lib/api';
 import { t as $t, useConfig } from '../../lib/config';

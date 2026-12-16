@@ -8,7 +8,7 @@ import { toBox, fromBox } from '../lib/mojiText';
 import { liveSheet } from '../theme/liveSheet';
 import { autoSaveOwn } from '../lib/gallery';
 import { publishProblem } from '../lib/publishRules';
-import { showUrl } from '../lib/showUrl';
+import { mediaUri } from '../lib/mediaUri';
 import { VoicePick, stopText } from '../components/VoiceFx';
 import { voiceOf, voiceStop, waitsForVoice } from '../lib/voiceFx';
 import { colourName } from '../lib/colourName';
@@ -97,8 +97,7 @@ import { NO_DISH, dishReady } from '../own/dishRules';
 import { ProductTagPicker } from '../components/ProductTags';
 
 const BGS = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#0E1838', '#FFC23D'];
-/** For SHOWING a file (lib/showUrl): never for what is saved or sent. */
-export const mediaUri = (u?: string | null) => showUrl(u);
+export { mediaUri };      // lives in lib/mediaUri: a feed that shows a picture doesn't need the Studio
 
 // Photos AND videos go through the resumable /uploads flow (chunked, up to 1 GB, resumes after drops).
 async function upload(localUri: string, mime = 'image/jpeg', onProgress?: (p: number) => void) {

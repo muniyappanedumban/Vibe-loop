@@ -16,7 +16,7 @@ type V = {
   redis: Probe & { memoryBytes?: number; keys?: number };
   realtime: { socketsThisProcess: number; usersThisProcess: number; usersOnline: number; scope: string };
   media: Probe & { path: string; totalBytes?: number; usedBytes?: number; freeBytes?: number };
-  backups: Probe & { newest?: string; ageHours?: number; sizeBytes?: number; count?: number; drill?: { ok: boolean; ageDays: number; stale: boolean; dump?: string; users?: number; error?: string } | null };
+  backups: Probe & { newest?: string; ageHours?: number; sizeBytes?: number; count?: number; drill?: { ok: boolean; at: number; tables?: number | null; rows?: number | null; seconds?: number | null; ageDays: number; stale: boolean; dump?: string; users?: number; error?: string } | null };
   work: { key: string; label: string; byStatus: Record<string, number> | null }[];
   push: { ok: boolean | null; last24h?: Record<string, number>; total?: number; failureRate?: number };
   rtc: { turnConfigured: boolean; note: string };
@@ -26,6 +26,9 @@ type Obs = { sentry: boolean; release: string | null; lastHour: { requests: numb
   series: { minute: number; n: number; e5: number }[]; alerts: { key: string; firing: boolean; severity: string; title: string; detail: string; runbook: string }[];
   groups?: { count: number; source: string; message: string; where?: string | null; first: number; last: number }[];
   errors: { at: number; source: string; message: string; stack: string; route?: string; path?: string; platform?: string; version?: string; fatal?: string }[] };
+/** The last practice restore with its day: done or failed, how much was compared, how long it took. */
+const drillLine = (d: V['backups']['drill']) => !d ? 'Not done yet' : `${d.ok ? 'Done' : 'FAILED'} on ${new Date(d.at * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}${d.stale ? ', due again' : ''}`
+  + (d.ok ? d.tables ? `. ${d.tables} tables, ${(d.rows ?? 0).toLocaleString('en-IN')} rows the same${d.seconds != null ? `, ${d.seconds} s` : ''}` : '' : d.error ? `. ${d.error}` : '');
 const OPEN = new Set(['open', 'pending', 'investigating', 'requested', 'review', 'queued', 'held']);
 const bytes = (b?: number) => b == null ? '—' : b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';
 const dur = (s: number) => s >= 86400 ? `${Math.floor(s / 86400)} d ${Math.floor(s % 86400 / 3600)} h` : s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.floor(s % 3600 / 60)} min` : `${Math.floor(s / 60)} min`;
@@ -72,7 +75,7 @@ export function VitalsPage() {
       {svc('Redis', v.redis, [['Round trip', v.redis.ms != null ? v.redis.ms + ' ms' : '—'], ['Memory', bytes(v.redis.memoryBytes)], ['Keys', String(v.redis.keys ?? '—')]])}
       {svc('Realtime', { ok: true }, [['Users online', String(v.realtime.usersOnline)], ['Sockets (this process)', String(v.realtime.socketsThisProcess)], ['Scope', v.realtime.scope]])}
       {svc('Media disk', v.media, [['Used', `${bytes(v.media.usedBytes)}${pct != null ? ` (${pct}%)` : ''}`], ['Free', bytes(v.media.freeBytes)]])}
-      {svc('Backups', v.backups, [['Newest', v.backups.newest ?? '—'], ['Age', v.backups.ageHours != null ? v.backups.ageHours + ' h' : '—'], ['Kept', String(v.backups.count ?? '—')], ['Size', v.backups.sizeBytes != null ? (v.backups.sizeBytes / 1048576).toFixed(1) + ' MB' : '—'], ['Last restore drill', v.backups.drill ? `${v.backups.drill.ok ? 'passed' : 'FAILED' + (v.backups.drill.error ? ' (' + v.backups.drill.error + ')' : '')} · ${v.backups.drill.ageDays} days ago${v.backups.drill.stale ? ' · due' : ''}` : 'none reported']])}
+      {svc('Backups', v.backups, [['Practice restore', drillLine(v.backups.drill)], ['Newest', v.backups.newest ?? '—'], ['Age', v.backups.ageHours != null ? v.backups.ageHours + ' h' : '—'], ['Kept', String(v.backups.count ?? '—')], ['Size', v.backups.sizeBytes != null ? (v.backups.sizeBytes / 1048576).toFixed(1) + ' MB' : '—']])}
       {svc('Push (24 h)', { ok: v.push.ok === null ? null : (v.push.failureRate ?? 0) < 0.05 }, [['Sent', String(v.push.last24h?.sent ?? 0)], ['Failed', String(v.push.last24h?.failed ?? 0)], ['Failure rate', ((v.push.failureRate ?? 0) * 100).toFixed(1) + '%']])}
       {v.sms && svc('SMS codes (today)', v.sms, [['Sent', String(v.sms.sent)], ['Failed', String(v.sms.failed)]])}
       {v.email && svc('Email (today)', v.email, [['Sent', String(v.email.sent)], ['Failed', String(v.email.failed)]])}
@@ -111,22 +114,27 @@ export function VitalsPage() {
 }
 
 type Seen = { ok: boolean; at: number; age: number; name: string | null; bytes: number | null; users: number | null; error: string | null; place: string; kind: string } | null;
-/** ENT-10: backups in a second place (backend second_copy.py). The place and its key are set on the server; only the owner switches it. */
+/** ENT-10: backups in a second place (backend second_copy.py). The owner sets the place, the limit and the price here; the key that locks a copy is on the server only. */
 function SecondCopy() {
-  const { Card, Pill } = KIT; const r = useApi<{ on: boolean; days: number; last: Seen; drill: Seen; problem: string | null }>('/admin/vitals/second-copy'); const me = useApi<{ role: string }>('/admin/me/permissions');
-  const [days, setDays] = useState(''); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const d = r.data;
+  const { Card, Pill } = KIT; const r = useApi<{ on: boolean; days: number; last: Seen; drill: Seen; problem: string | null; placeFixed: boolean; place: string; region: string; mostGb: number | null; price: number | null; needGb: number | null; monthly: number | null; monthlyMost: number | null }>('/admin/vitals/second-copy'); const me = useApi<{ role: string }>('/admin/me/permissions');
+  const [x, setX] = useState<Partial<Record<'place' | 'region' | 'mostGb' | 'price', string>>>({}); const [days, setDays] = useState(''); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const d = r.data;
   if (!d) return r.error ? <Card title="Backups in a second place"><p className="note">{r.error}</p></Card> : null;
   const n = Number(days || d.days); const ok = !busy && why.trim().length >= 5 && n >= 7 && n <= 45; const when = (t: number) => new Date(t * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  const save = async (on: boolean) => { setBusy(true); setMsg(''); try { await api('/admin/vitals/second-copy', { method: 'PUT', body: { on, days: n, reason: why.trim() } }); setWhy(''); setDays(''); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const save = async (on: boolean) => { setBusy(true); setMsg(''); try { await api('/admin/vitals/second-copy', { method: 'PUT', body: { on, days: n, reason: why.trim(), ...(x.place != null ? { place: x.place } : {}), ...(x.region != null ? { region: x.region } : {}), ...(x.mostGb != null ? { mostGb: Number(x.mostGb) || 0 } : {}), ...(x.price ? { price: Number(x.price) } : {}) } }); setX({}); setWhy(''); setDays(''); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="Backups in a second place" extra={<Pill tone={!d.on ? 'gray' : d.problem ? 'red' : 'mint'}>{!d.on ? 'Off' : d.problem ? 'Look at this' : 'On'}</Pill>}>
     <p className="small">A locked copy of every backup of the database, kept away from the first one. Photos and videos are not in it.</p>
     {d.problem ? <p className="note" role="alert">{d.problem}</p> : null}
     <p className="small">Last copy: {d.last ? `${d.last.ok ? 'arrived' : `failed, ${d.last.error ?? ''}`}, ${when(d.last.at)}${d.last.ok ? `, ${((d.last.bytes ?? 0) / 1048576).toFixed(1)} MB` : ''}${d.last.place ? `, ${d.last.place}` : ''}` : 'none yet'}<br />
       Last test of bringing it back: {d.drill ? `${d.drill.ok ? `worked, ${d.drill.users ?? 0} people found` : `failed, ${d.drill.error ?? ''}`}, ${when(d.drill.at)}` : 'none yet'}</p>
     {d.last?.kind === 'folder' ? <p className="small muted">The second place is a folder. It only helps when that folder is on another machine.</p> : null}
-    {me.data?.role === 'owner' ? <><div className="row"><label>Keep copies for <input className="narrow" type="number" min={7} max={45} aria-label="days to keep copies" value={days || d.days} onChange={e => setDays(e.target.value)} /> days</label>
+    <p className="small">{d.monthly != null ? `About ₹${d.monthly.toLocaleString('en-IN')} a month (${d.needGb} GB at ₹${d.price} a GB)` : d.price == null ? 'Type the price of a GB to see the cost of a month.' : 'The cost shows after the first copy.'}{d.monthlyMost != null ? `. Never above ₹${d.monthlyMost.toLocaleString('en-IN')}: no copy is sent past ${d.mostGb} GB.` : ''}</p>
+    {me.data?.role === 'owner' ? <><div className="grid g2">{d.placeFixed ? <p className="small muted">The place is set on the server itself.</p> : <><label>Place<input placeholder="s3://another-bucket/backups" maxLength={200} value={x.place ?? d.place} onChange={e => setX({ ...x, place: e.target.value.trim() })} /></label>
+        <label>Region<input placeholder="ap-south-2" maxLength={20} value={x.region ?? d.region} onChange={e => setX({ ...x, region: e.target.value.trim() })} /></label></>}
+        <label>Most storage, GB (0: no limit)<input type="number" min={0} max={10000} value={x.mostGb ?? String(d.mostGb ?? '')} onChange={e => setX({ ...x, mostGb: e.target.value })} /></label>
+        <label>Price of a GB for a month, ₹<input type="number" min={0} max={1000} step="0.01" value={x.price ?? String(d.price ?? '')} onChange={e => setX({ ...x, price: e.target.value })} /></label></div>
+      <div className="row"><label>Keep copies for <input className="narrow" type="number" min={7} max={45} aria-label="days to keep copies" value={days || d.days} onChange={e => setDays(e.target.value)} /> days</label>
       <input aria-label="why" placeholder="Why" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /></div>
-      <div className="row mt">{d.on ? <button className="btn" disabled={!ok} onClick={() => void save(true)}>Save the days</button> : null}
+      <div className="row mt"><button className="btn" disabled={!ok} onClick={() => void save(d.on)}>Save</button>
         <button className={`btn${d.on ? ' danger' : ' prism'}`} disabled={!ok} onClick={() => void save(!d.on)}>{d.on ? 'Switch off' : 'Switch on'}</button></div></> : <p className="small muted">Only the owner can change this.</p>}
-    <p className="small muted">The place and its key are set on the server. The place may cost money.</p>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+    <p className="small muted">The key that locks the copies is set on the server only, never here. The place may cost money: you pay its owner, not LoopVib.</p>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }

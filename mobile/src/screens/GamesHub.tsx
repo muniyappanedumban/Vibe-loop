@@ -19,11 +19,11 @@ import { regModes, regRules } from '../lib/gameRegShape';
 import { gameSoundsOn, useMySounds } from '../components/GameSound';
 import { OrderOnTop, useIsWaiting } from '../shop/WaitingOrder';
 import { inChat } from '../lib/phoneGames';
+import { LOCAL_ROUTE } from '../lib/gameRoutes';
 import { GAMES30, GROUP_NAMES, MODE_NAMES, type GameDef, type Group } from '../lib/gameCatalog';
 
 type Reg = GameDef & { open?: boolean; mine?: boolean; judged?: boolean; admin?: boolean };
-/** Which screen plays a game on this phone today (only the built ones). */
-export const LOCAL_ROUTE: Record<string, string> = { badminton: 'GameBadminton', volleyball: 'GameVolleyball', tictactoe: 'GameGrid', memory: 'GameMemory', schoolquiz: 'GameQuiz', dotsboxes: 'GameDots', snakeladder: 'GameSnakes', reaction: 'GameReaction', colorsequence: 'GameColours', maze: 'GameMaze', pallanguzhi: 'GamePallanguzhi', thisorthat: 'GameThisOrThat', emojimystery: 'GameEmoji', riddles: 'GameRiddles', quizduel: 'GameDuel', gillidanda: 'GameGilli', lattu: 'GameLattu', paperplane: 'GamePlane', fivestones: 'GameFiveStones', nondi: 'GameNondi', kancha: 'GameKancha', carromtarget: 'GameCarromTarget', pocketcarrom: 'GamePocketCarrom', paperboat: 'GameBoat', ashtachamma: 'GameAshta', chowkabara: 'GameChowka', kabaddi: 'GameKabaddi', khokho: 'GameKhoKho', lagori: 'GameLagori', antakshari: 'GameAntakshari', drawguess: 'GameDraw', wordchain: 'GameWordChain', ludo: 'GameLudo', mokshapatam: 'GameSnakes', carrom: 'GameCarrom', chess: 'GameChess', cricket: 'GameCricket', football: 'GameFootball', footballmatch: 'GameFootballMatch' };   // R79: Gilli-Danda (gillidanda2) and Kabaddi hidden: screens kept, no entry
+export { LOCAL_ROUTE };
 export function GamesHub({ navigation }: any) {
   const waiting = useIsWaiting();      // an order is on its way: it stays on top, and nothing can be won
   const moEnter = useMotion('both.r132_screen_gaming_section_enter');   // R132 (OFF until the admin)

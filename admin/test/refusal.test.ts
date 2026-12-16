@@ -15,3 +15,8 @@ test('no words from the server: plain ones, with no code people must look up', (
   assert.equal(refusal(undefined, 403), 'Your account may not do this');
   assert.match(refusal(null, 503), /Try again/);
 });
+
+test('a file with bad rows says which rows', () => {
+  assert.equal(refusal({ message: 'Nothing imported', errors: [{ row: 2, error: 'bad key' }] }, 400), 'Nothing imported: row 2, bad key');
+  assert.equal(refusal({ message: 'Full', errors: [] }, 409), 'Full');
+});

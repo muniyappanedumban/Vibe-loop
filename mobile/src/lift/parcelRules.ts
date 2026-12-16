@@ -11,4 +11,4 @@ export function missing(f: Form, r: ParcelRules): Missing | null {
   return !s ? 'size' : kg === null ? 'kg' : kg > s.kg ? 'heavy' : f.what.trim().length < 2 ? 'what' : f.to.trim().length < 2 ? 'to' : !f.photo ? 'photo' : !f.allowed ? 'allowed' : null;
 }
 export const parcelOf = (f: Form) => ({ size: f.size, kg: kgOf(f.kg), what: f.what.trim(), to: f.to.trim(), photo: f.photo, allowed: f.allowed });
-export type Proof = { size: string; kg: number | null; what: string; to: string; photo: string | null; steps: { to: 'riding' | 'done'; at: number; photo: string | null }[]; needs: 'riding' | 'done' | null };
+export type Proof = { size: string; kg: number | null; what: string; to: string; photo: string | null; steps: { to: 'riding' | 'done'; at: number; photo: string | null }[]; needs: null | 'riding' | 'done' };

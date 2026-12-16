@@ -9,7 +9,7 @@ import { online } from '../../lib/api';
 import { inr } from '../../lib/locale';
 import { picture } from '../../lib/picture';
 import { t as $t, useSwitch } from '../../lib/config';
-import { mediaUri } from '../Studio';
+import { mediaUri } from '../../lib/mediaUri';
 import { columns, isVideo, kmText, notNow, percentOff, starsText } from '../../shop/rules';
 import { useSkyline } from '../../theme/skylineHooks';
 import { loadMine, shop, useShop, usePart } from '../../shop/api';

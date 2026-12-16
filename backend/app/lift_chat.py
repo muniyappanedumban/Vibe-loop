@@ -63,8 +63,18 @@ SAY = {"soon": ("Your lift begins soon", "Open it to see where and when."), "lat
 
 def alerts(db: Session, most: int = 200) -> int:
     """Every half minute with the shop's clock: one order at a time, each alert counted on the chat, so two servers never tell twice."""
-    now, n = M.now_ms(), 0
-    for i in list(db.scalars(select(O.id).where(or_((O.state == "booked") & (O.begin_at <= now + 4 * HOUR), (O.state == "riding") & (O.state_at <= now - 20 * MIN))).order_by(O.begin_at.desc()).limit(most))):
+    now, n, last, ids, rules = M.now_ms(), 0, "", [], {}
+    def due_in(o: O) -> tuple[str, int, int] | None:
+        at = (o.state_code, o.district)
+        if at not in rules: rules[at] = {k: rule(db, k, place=_place(o)) for k in ("liftSoonMin", "liftLateMin", "liftLateMost", "liftLongPct")}
+        return _due(o, now, rules[at])
+    while rows := db.scalars(select(O).where(O.id > last, or_((O.state == "booked") & (O.begin_at <= now + 4 * HOUR), (O.state == "riding") & (O.state_at <= now - 20 * MIN))).order_by(O.id).limit(most)).all():      # all of them are looked at, so a busy evening never hides a ride that takes too long
+        last = rows[-1].id; due = {chat_id(o.id): (o.id, d) for o in rows if (d := due_in(o))}
+        for c in db.scalars(select(M.Conv).where(M.Conv.id.in_(due))):
+            i, (what, top, gap) = due[c.id]; had = (((c.state or {}).get(G) or {}).get("lift") or {}).get("told", {}).get(what) or [0, 0]
+            if had[0] < top and now >= had[1] + gap * MIN: ids.append(i)
+        db.expunge_all()
+    for i in ids:
         o = F.locked(db, i); t = {k: rule(db, k, place=_place(o)) for k in ("liftSoonMin", "liftLateMin", "liftLateMost", "liftLongPct")} if o else {}
         due = _due(o, now, t) if o else None; c = chat(db, i, True) if due else None
         if c:

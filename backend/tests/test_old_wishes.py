@@ -7,7 +7,7 @@ from tests.conftest import login
 
 pytestmark = pytest.mark.usefixtures("dated")
 KEYS = ("adBundles", "hoodSponsor", "loopPaths", "financeRepeating", "quickHide")
-def on(client, admin, *keys): assert client.put("/admin/config/base", headers=admin, json={"features": {k: k in keys for k in KEYS}}).status_code == 200
+def on(client, admin, *keys): assert client.put("/admin/config/base", headers=admin, json={"features": {k: k in keys for k in KEYS} | {"ads": True}}).status_code == 200
 @pytest.fixture
 def u5(client): return login(client, "u5@demo.vibeloop.app")
 @pytest.fixture
@@ -33,15 +33,24 @@ def test_a_bundle_needs_a_price_and_open_places(client, admin, u5, biz):
 def test_a_hood_gets_a_sponsor_only_after_two_yes(client, admin, riya, u5, biz):
     on(client, admin, "hoodSponsor")
     with SessionLocal() as db: t = M.Town(name="Spons Hood", owner_id="usr_riya"); db.add(t); db.flush(); tid = t.id; db.add(M.TownMember(town_id=tid, user_id="usr_riya", role="owner")); db.commit()
-    page = lambda h: client.get(f"/towns/{tid}/sponsor", headers=h).json(); staff = lambda yes: client.post(f"/admin/hood-sponsors/{tid}/{biz}", headers=admin, json={"yes": yes, "reason": "looked at it"})      # noqa: E731
+    at = lambda: next((x["at"] for x in client.get("/admin/hood-sponsors", headers=admin).json()["items"] if x["town"] == tid), 0); page = lambda h: client.get(f"/towns/{tid}/sponsor", headers=h).json(); staff = lambda yes: client.post(f"/admin/hood-sponsors/{tid}/{biz}", headers=admin, json={"yes": yes, "reason": "looked at it", "at": at()})      # noqa: E731
     ask = {"words": "Hot idli from six", "url": "https://example.com", "days": 10}
     assert client.post(f"/business/hood-sponsor/{tid}", headers=u5, json={**ask, "url": "http://x.in"}).status_code == 422 and client.post(f"/business/hood-sponsor/{tid}", headers=u5, json={**ask, "days": 3650}).status_code == 400
     r = client.post(f"/business/hood-sponsor/{tid}", headers=u5, json=ask); assert r.status_code == 200, r.text
     assert client.post(f"/business/hood-sponsor/{tid}", headers=u5, json=ask).status_code == 409 and staff(True).status_code == 409
     assert page(u5)["asks"] == [] and page(u5)["sponsor"] is None and page(riya)["asks"][0]["id"] == biz
-    assert client.post(f"/towns/{tid}/sponsor/{biz}", headers=u5, json={"accept": True}).status_code == 403
-    assert client.post(f"/towns/{tid}/sponsor/{biz}", headers=riya, json={"accept": True}).status_code == 200 and page(u5)["sponsor"] is None
+    assert client.post(f"/towns/{tid}/sponsor/{biz}", headers=u5, json={"accept": True, "at": at()}).status_code == 403
+    old = at(); off = client.delete(f"/business/hood-sponsor/{tid}", headers=u5).json(); again = client.post(f"/business/hood-sponsor/{tid}", headers=u5, json=ask)
+    assert off["mine"] is None and again.status_code == 409      # a waiting time
+    with SessionLocal() as db: r = db.get(M.KV, ("hoodsponsor", f"{tid}:{biz}")); r.value = {**r.value, "closed": M.now_ms() - 31 * 86_400_000}; db.commit()
+    ask = {**ask, "words": "Other words now"}; assert client.post(f"/business/hood-sponsor/{tid}", headers=u5, json=ask).status_code == 200 and at() != old
+    assert client.post(f"/towns/{tid}/sponsor/{biz}", headers=riya, json={"accept": True, "at": old}).status_code == 409      # nobody says yes to words they did not see
+    assert client.post(f"/towns/{tid}/sponsor/{biz}", headers=riya, json={"accept": True, "at": at()}).status_code == 200 and page(u5)["sponsor"] is None
+    assert client.post(f"/admin/hood-sponsors/{tid}/{biz}", headers=admin, json={"yes": True, "reason": "looked at it", "at": old}).status_code == 409
     assert staff(True).status_code == 200 and page(u5)["sponsor"]["words"] == ask["words"]
+    with SessionLocal() as db: r = db.get(M.User, "usr_riya"); was = r.profile; r.profile = {k: v for k, v in was.items() if k != "birthDate"}; db.commit()
+    p = page(riya); assert p["sponsor"] is None and p["running"] is True      # no known age, no advertising; the owner can still end it
+    with SessionLocal() as db: db.get(M.User, "usr_riya").profile = was; db.commit()
     with SessionLocal() as db: db.get(A.Advertiser, biz).status = "suspended"; db.commit()
     assert page(riya)["sponsor"] is None
     with SessionLocal() as db: db.get(A.Advertiser, biz).status = "verified"; db.commit()

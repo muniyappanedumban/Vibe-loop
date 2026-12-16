@@ -33,7 +33,7 @@ def put_mine(b: BillIn, u: M.User = Depends(current_user), db: Session = Depends
     from .routes_org import gstin_ok
     if not _on(db, u): raise HTTPException(404, "Not available")
     g = b.gstin.strip().upper()
-    if not gstin_ok(g): raise HTTPException(400, "That GSTIN doesn't look right. It has 15 letters and digits")
+    if not gstin_ok(g): raise HTTPException(400, "That GSTIN isn't right. Check each letter and number with your GST paper")
     db.merge(M.KV(ns=NS, key=u.id, value={"name": b.name.strip(), "gstin": g, "address": b.address.strip()})); audit(db, u.handle, "billing.details", "saved"); db.commit(); return get_mine(u, db)
 
 @router.delete("/me/billing-details")
