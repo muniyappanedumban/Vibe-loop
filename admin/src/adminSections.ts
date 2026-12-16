@@ -13,7 +13,7 @@ export type Section = typeof SECTIONS[number];
 export const TREE: Record<number, [string, string][]> = {
   1: [['Overview', 'dashboard search statusnotices'], ['Waiting for approval', 'approvals settingsapprovals']],
   2: [['Emergency', 'flags emergency'], ['Switches', 'launch switches switchdesk settingstools schedules'],
-      ['Features and settings', 'catalog10k features settingsregistry settingshealth systemcheck']],
+      ['Features and settings', 'catalog10k features settingsregistry settingshealth systemcheck phonestried']],
   3: [['App settings', 'userapp simpleplaces myday limits navigation blueprint screens sections preview'], ['Look and motion', 'appearance motion festivals obart'],
       ['Glow', 'discovery feedsearch moments matchvibes connect connections campus wordcards glowtools'], ['Hush', 'chat channels moods']],
   4: [['Website', 'websites publicwebsite pages blog']],

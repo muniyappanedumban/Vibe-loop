@@ -12,6 +12,7 @@ import { confirm } from '../lib/dialog';
 import { parseWhen } from '../lib/whenField';
 import { t as $t, useConfig } from '../lib/config';
 import { ist } from '../lib/locale';
+import { BookingPay, useBookingPay } from '../components/BookingPay';
 
 const MODES: Record<string, string> = { onsite: 'On-site', remote: 'Remote', hybrid: 'Hybrid' };
 const TYPES: Record<string, string> = { full_time: 'Full-time', part_time: 'Part-time', contract: 'Contract', internship: 'Internship', freelance: 'Freelance' };
@@ -132,6 +133,7 @@ export function MyMeetings({ navigation }: any) {
   const move = (m: any) => { const at = parseWhen(time, 18); if (isNaN(at)) return show('Write the date like 24-12-2026 18:30', 'err');
     act(m.id, ...(m.myRole === 'host' ? ['reschedule', { startsAt: at }, 'New time sent'] : ['respond', { response: 'propose', proposeAt: at }, 'Time suggested']) as [string, object, string]); };
   const cancel = async (m: any) => { if (await confirm({ title: 'Cancel this meeting?', ok: 'Cancel meeting', cancel: 'Keep it', destructive: true })) act(m.id, 'cancel', {}, 'Cancelled'); };
+  const pay = useBookingPay(rows);   // what a booked service costs (servicePay, OFF)
   const join = (id: string) => call<any>('POST', `/meetings/${id}/join`).then(m => { upd(m); show('Joined — marked as attended'); }).catch(e => show(e.message, 'err'));
   return (
     <View style={{ flex: 1 }}><Screen>
@@ -144,6 +146,7 @@ export function MyMeetings({ navigation }: any) {
           <Text style={T.small}>{ist(m.startsAt, WHEN)} · {m.durationMin} min · {m.mode === 'video' ? 'Video' : m.mode === 'phone' ? 'Phone' : m.place || 'In person'} · {m.status !== 'scheduled' ? m.status : m.startsAt + m.durationMin * 60_000 > Date.now() ? 'waiting for an answer' : 'not confirmed'}</Text>
           {m.agenda ? <Text style={[T.small, { marginTop: 4 }]} numberOfLines={3}>{m.agenda}</Text> : null}
           {!pages && tab === 'upcoming' && m.status !== 'cancelled' && m.mode !== 'video' && m.mode !== 'phone' ? <OnMap place={m.place} side="hush" /> : null}
+          <BookingPay id={m.id} title={m.title} pay={pay} />
           {tab === 'upcoming' && m.status !== 'cancelled' && m.startsAt + m.durationMin * 60_000 > Date.now() ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
             {(m.myRole !== 'host' ? m.myResponse !== 'accepted' : m.myResponse === 'pending') ? <Btn small title="Accept" onPress={() => respond(m.id, 'accept')} /> : null}
             {(m.myRole !== 'host' ? m.myResponse !== 'declined' : m.myResponse === 'pending') ? <Btn small kind="ghost" title="Decline" onPress={() => respond(m.id, 'decline')} /> : null}

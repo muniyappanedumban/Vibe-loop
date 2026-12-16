@@ -1313,7 +1313,7 @@
   },
   "rootedWarning": {
     "name": "Rooted phone warning",
-    "purpose": "A warning in Login & security when the phone looks rooted or jailbroken",
+    "purpose": "One warning after start, and a line in Login & security, when the phone looks rooted or jailbroken. Nothing is blocked",
     "category": "future",
     "place": "Settings",
     "status": "development"

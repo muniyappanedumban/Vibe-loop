@@ -616,6 +616,14 @@
     "name": "Translated captions",
     "line": "Creators can add translated captions, and viewers see them in their own app language."
   },
+  "servicePay": {
+    "name": "Pay for a booking",
+    "line": "After a professional says yes to a booking, the person can pay its price on our checkout. Needs payments to be open."
+  },
+  "rootedWarning": {
+    "name": "Rooted phone warning",
+    "line": "A phone that looks rooted or jailbroken gets one warning. Nothing is blocked and nothing is sent to us."
+  },
   "certPinning": {
     "name": "Server identity check",
     "line": "The app checks it is talking to the real LoopVib server, so nobody in between can listen in."

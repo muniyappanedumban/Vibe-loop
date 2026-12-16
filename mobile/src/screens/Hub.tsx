@@ -245,7 +245,7 @@ function CreatorProfileShown({ navigation, route }: any) {
   const [more, setMore] = useState(false); const [dmGate, setDmGate] = useState<null | 'ask' | 'sent'>(null); const [blockSure, setBlockSure] = useState(false); const [restricted, setRestricted] = useState(false);
   useEffect(() => { setRestricted(!!srv?.user?.restricted); }, [srv?.user?.restricted]);
   useEffect(() => { setBooks(false); if (!more || !jobsOn || !bookAs || !online()) return; let live = true;
-    call<any>('GET', `/users/${bookAs}/services`).then(r => { if (live) setBooks(!!r?.items?.length); }).catch(() => {}); return () => { live = false; }; }, [more, jobsOn, bookAs]);
+    call<any>('GET', `/users/${bookAs}/services`).then(r => { if (live) setBooks(!!r?.items?.some((i: any) => i.canBook !== false)); }).catch(() => {}); return () => { live = false; }; }, [more, jobsOn, bookAs]);
   const message = () => dmGate === 'ask' ? chat.friendRequest(c.handle).then(() => { setDmGate('sent'); show('Friend request sent — you can chat once they accept'); }).catch(e => show(e.message, 'err'))
             : chat.newConv([id], undefined, 'glow').then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(e => { if (e.status === 403 && /friends/i.test(e.message ?? '')) { setDmGate('ask'); show(e.message); } else show(e.message, 'err'); });      // Message, or ask to be friends first; the same for both looks
   // Below the fold (Tagged, Kiosk, Passport, memberships, tip jar, shelf, cards: ~12 calls) mounts once the page is scrolled, or after a short pause.
