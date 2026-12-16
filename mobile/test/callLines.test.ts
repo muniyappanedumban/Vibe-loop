@@ -23,7 +23,7 @@ test('a dragged window always rests fully on the screen, on a small phone too', 
   }
 });
 test('the phone never says who it speaks to, and a switched-off part leaves calls as they were', () => {
-  const s = readFileSync('src/chat/screens/Parity.tsx', 'utf8');
+  const s = readFileSync('src/chat/callStart.ts', 'utf8');
   assert.match(s, /rtSend\(\{ type: 'call\.waiting', callId: ev\.callId \}\)/); assert.match(s, /if \(!partOn\('callWaiting'\)/); assert.match(s, /else nav\.navigate\('Call', \{ incoming: ev \}\)/);
   for (const f of ['src/chat/screens/Parity.tsx', 'src/chat/screens/GroupCall.tsx', 'src/components/SwipeToAnswer.tsx']) assert.ok(!readFileSync(f, 'utf8').includes('#1DB954'), f);
 });

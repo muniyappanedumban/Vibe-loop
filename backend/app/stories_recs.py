@@ -22,12 +22,12 @@ def _close_of(db: Session, u: M.User, authors: set) -> set:
     if not authors: return set()
     return set(db.scalars(select(M.Friend.user_id).where(M.Friend.user_id.in_(authors), M.Friend.friend_id == u.id, M.Friend.close == True)))  # noqa: E712
 
-def tray_filter(db: Session, u: M.User, sparks: list, hidden_private: set) -> list:
+def tray_filter(db: Session, u: M.User, sparks: list, hidden_private: set, following: set | None = None) -> list:
     others = {s.author_id for s in sparks if s.author_id != u.id}
     # Who may see a Blink is decided once, by blink_rule.Viewer.in_tray, before this is called (bootstrap). A second close/private filter
     # here disagreed with it: a close frame added to my chain is mine to see (Viewer.sees), but its author's close circle may not hold me.
     ok = list(sparks)
-    follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow", M.Edge.target.in_(others or {""}))))
+    follows = others & following if following is not None else set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow", M.Edge.target.in_(others or {""}))))
     follows |= set(db.scalars(select(M.Friend.friend_id).where(M.Friend.user_id == u.id, M.Friend.friend_id.in_(others or {""}))))
     seen = set(db.scalars(select(M.SparkView.spark_id).where(M.SparkView.viewer_id == u.id, M.SparkView.spark_id.in_([s.id for s in ok] or [""]))))
     rank = lambda s: (0 if s.author_id == u.id else 1 if s.author_id in follows and s.id not in seen else 2 if s.author_id in follows else 3, -s.at)  # noqa: E731

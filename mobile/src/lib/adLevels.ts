@@ -31,11 +31,12 @@ export type Look = typeof LOOKS[number][0];
 export const LOOK_NAMES: Record<string, string> = { ...Object.fromEntries(LOOKS.map(([k, n]) => [k, n])), lead_form: 'Form', collection_ad: 'Collection', product_ad: 'One product', service_ad: 'Service', event: 'Event', job_ad: 'Job', group_invite: 'Group invite', audio: 'Sound' };
 const ONE: Partial<Record<Look, 'image' | 'video'>> = { image: 'image', banner_ad: 'image', video: 'video', flick: 'video' };
 /** What is missing for this look; null = it can be saved. `kinds`: the photos and videos chosen. */
-export function lookProblem(k: Look, kinds: string[], places: string[], title: string, body: string): string | null {
+export function lookProblem(k: Look, kinds: string[], places: string[], title: string, body: string, storyPages = 1): string | null {
   const need = k === 'blink' ? ['blinks'] : k === 'flick' ? ['flicks'] : k === 'video' ? ['feed', 'explore', 'flicks'] : ['feed', 'explore'];
   if (!places.some(p => need.includes(p))) return k === 'blink' ? 'A story shows between stories. Go back to Placements and choose that place.' : k === 'flick' ? 'A short video shows between videos. Go back to Placements and choose that place.' : 'This look shows in the Glow stream or Roam. Go back to Placements and choose one.';
   if (k === 'text') return kinds.length ? 'Words only: take the photo away.' : body.trim().length < 10 ? 'Write at least one sentence.' : null;
   if (k === 'carousel') return kinds.length < 2 ? 'Add 2 to 10 photos or videos.' : null;
+  if (k === 'blink' && storyPages > 1) return kinds.length < 1 || kinds.length > storyPages ? `Add 1 to ${storyPages} photos or videos.` : null;
   if (kinds.length !== 1) return ONE[k] === 'video' ? 'Add one video.' : ONE[k] === 'image' ? 'Add one photo.' : 'Add one photo or video.';
   if (ONE[k] && kinds[0] !== ONE[k]) return ONE[k] === 'video' ? 'This look needs a video.' : 'This look needs a photo.';
   return k === 'banner_ad' && (title.trim().length > 40 || body.trim().length > 90) ? 'A banner is short: a headline up to 40 letters and text up to 90.' : null;

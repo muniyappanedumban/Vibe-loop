@@ -17,7 +17,6 @@ import { call, useSession } from '../../lib/api';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
-import type { AddonEntry } from './B2';
 import { Mo } from '../../lib/motionKit';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -401,13 +400,3 @@ export function LendAHandNeed({ route, navigation }: any) {
     </>}
   </Screen>{toast}</View>;
 }
-
-export const SCREENS: Record<string, React.ComponentType<any>> = {
-  CuriousCorner, CuriousQuestion, WanderLists, WanderList, WanderListEdit, TongueSwap, LendAHand, LendAHandNeed,
-};
-export const ENTRIES: AddonEntry[] = [
-  { route: 'CuriousCorner', title: 'Curious Corner', sub: 'Ask the community · best answers earn points', icon: 'bulb', module: 'glow', flag: 'glow.curiousCorner' },
-  { route: 'WanderLists', title: 'Wander Lists', sub: 'Curated routes through a city — follow one', icon: 'compass', module: 'glow', flag: 'glow.wanderLists' },
-  { route: 'TongueSwap', title: 'Tongue Swap', sub: 'Find a language exchange buddy', icon: 'globe', module: 'glow', flag: 'glow.tongueSwap' },
-  { route: 'LendAHand', title: 'Lend-a-Hand', sub: 'Volunteer near you or ask for help', icon: 'heart', module: 'glow', flag: 'glow.lendAHand' },
-];

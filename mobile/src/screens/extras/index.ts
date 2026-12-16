@@ -3,8 +3,7 @@ import * as B2 from './B2'; import * as B3 from './B3'; import * as B4 from './B
 import * as B6 from './B6'; import * as B7 from './B7'; import * as B8 from './B8'; import * as B9 from './B9';
 import * as B10 from './B10'; import * as B11 from './B11'; import * as B12 from './B12'; import * as B13 from './B13';
 import * as B14 from './B14'; import * as B15 from './B15'; import * as B16 from './B16'; import * as B17 from './B17';
-import type { AddonEntry } from './B2';
-const ALL = [B2, B3, B4, B5, B6, B7, B8, B9, B10, B11, B12, B13, B14, B15, B16, B17];
+import { ENTRIES, type AddonEntry } from './entries';
 import { GetStarted } from '../GetStarted';
 import { Consents } from '../Consents';
 import { MemeMaker } from '../MemeMaker';
@@ -14,8 +13,28 @@ import { PosterMaker } from '../PosterMaker';
 import { FestivalPlanner, OfferMaker } from '../../ads/bizTools';
 import { MakerLink } from '../MakerLink';
 // GetStarted (Onboarding v2, VibeReach U1) rides on this registry so it needs no App.tsx change.
-export const ADDON_SCREENS = Object.assign({}, ...ALL.map(b => b.SCREENS), { GetStarted, LoopBattles, MemeMaker, StudioHub, PosterMaker, FestivalPlanner, OfferMaker, MakerLink, Consents });
-export const ADDON_ENTRIES: AddonEntry[] = ALL.flatMap(b => b.ENTRIES);
+export const ADDON_SCREENS: Record<string, React.ComponentType<any>> = {};
+Object.assign(ADDON_SCREENS, { GetStarted, LoopBattles, MemeMaker, StudioHub, PosterMaker, FestivalPlanner, OfferMaker, MakerLink, Consents });
+// The pages of batches 2-17, by name: the website fetches a batch when one of its pages is opened (scripts/babel-lazy-pages.js).
+Object.assign(ADDON_SCREENS, {
+  VibeMeter: B2.VibeMeter, StreakGarden: B2.StreakGarden, MicroChallenges: B2.MicroChallenges, MicroChallenge: B2.MicroChallenge, SpotlightWall: B2.SpotlightWall, HotTakeDuels: B2.HotTakeDuels, HotTakeDuel: B2.HotTakeDuel, GratitudeJar: B2.GratitudeJar,
+  LocalPulse: B3.LocalPulse, SkillSwapBoard: B3.SkillSwapBoard, AskBox: B3.AskBox, MemoryLane: B3.MemoryLane, GoalLadder: B3.GoalLadder, WishShelf: B3.WishShelf,
+  PhotoPrompt: B4.PhotoPrompt, MentorMatch: B4.MentorMatch, MentorNotes: B4.MentorNotes, HiddenGems: B4.HiddenGems, RecipeBox: B4.RecipeBox, RecipeDetail: B4.RecipeDetail, BookNook: B4.BookNook, MeetupBoard: B4.MeetupBoard,
+  CollabCanvas: B5.CollabCanvas, OfficeHours: B5.OfficeHours, FanMissions: B5.FanMissions, MoodboardPins: B5.MoodboardPins, TimeLockPolls: B5.TimeLockPolls, ThankYouStories: B5.ThankYouStories,
+  CheckInCircle: B6.CheckInCircle, PlanBoard: B6.PlanBoard, BirthdayBuddy: B6.BirthdayBuddy, RideRota: B6.RideRota, DecisionDice: B6.DecisionDice, GiftPool: B6.GiftPool,
+  ChoreRotation: B7.ChoreRotation, WatchQueue: B7.WatchQueue, SecretSanta: B7.SecretSanta, LendLog: B7.LendLog, HabitBuddies: B7.HabitBuddies, TripPlanner: B7.TripPlanner,
+  EmergencyCard: B8.EmergencyCard, RemindThem: B8.RemindThem, MeetingNotes: B8.MeetingNotes, MemoryJar: B8.MemoryJar, KindnessStreak: B8.KindnessStreak, QuietReply: B8.QuietReply,
+  ConfessionBox: B9.ConfessionBox, TimeZoneBoard: B9.TimeZoneBoard, ReadLaterShelf: B9.ReadLaterShelf, StudySprint: B9.StudySprint, SharedBudget: B9.SharedBudget, VoteToPin: B9.VoteToPin,
+  SunriseNotes: B10.SunriseNotes, RemixRelays: B10.RemixRelays, RemixRelayChain: B10.RemixRelayChain, NeighbourNod: B10.NeighbourNod, CreatorPollsBoard: B10.CreatorPollsBoard, CreatorPollsOf: B10.CreatorPollsOf, ComplimentCards: B10.ComplimentCards, ComplimentShelf: B10.ComplimentShelf, EventCountdowns: B10.EventCountdowns,
+  PlaylistPins: B11.PlaylistPins, TwoTruthsGame: B11.TwoTruthsGame, TwoTruthsRound: B11.TwoTruthsRound, BucketBoard: B11.BucketBoard, BucketBoardPerson: B11.BucketBoardPerson, ThrowbackThursday: B11.ThrowbackThursday, VibeSwap: B11.VibeSwap, ShoutoutSwap: B11.ShoutoutSwap,
+  FitCheck: B12.FitCheck, FitCheckPost: B12.FitCheckPost, StudyNotesExchange: B12.StudyNotesExchange, StudyNoteView: B12.StudyNoteView, PetCorner: B12.PetCorner, PetCornerPet: B12.PetCornerPet, LocalDealsBoard: B12.LocalDealsBoard, DailyDoodlePrompt: B12.DailyDoodlePrompt, CreatorMilestones: B12.CreatorMilestones, CreatorMilestone: B12.CreatorMilestone,
+  CuriousCorner: B13.CuriousCorner, CuriousQuestion: B13.CuriousQuestion, WanderLists: B13.WanderLists, WanderList: B13.WanderList, WanderListEdit: B13.WanderListEdit, TongueSwap: B13.TongueSwap, LendAHand: B13.LendAHand, LendAHandNeed: B13.LendAHandNeed,
+  HushNightOwl: B14.HushNightOwl, HushGroupRoles: B14.HushGroupRoles, HushShopList: B14.HushShopList, HushDeadlinePolls: B14.HushDeadlinePolls, HushVoiceNoteNotes: B14.HushVoiceNoteNotes, HushChatStreak: B14.HushChatStreak,
+  ExpenseCards: B15.ExpenseCards, HouseRules: B15.HouseRules, PlaceNoteDrop: B15.PlaceNoteDrop, CountdownTogether: B15.CountdownTogether, WakeUpBuddy: B15.WakeUpBuddy, GratitudeRound: B15.GratitudeRound,
+  RecipeSwap: B16.RecipeSwap, WorkoutPair: B16.WorkoutPair, PackingKits: B16.PackingKits, MoodWeather: B16.MoodWeather, NightQuestion: B16.NightQuestion, LostFoundBoard: B16.LostFoundBoard,
+  SilentCheck: B17.SilentCheck, SharedNotesPad: B17.SharedNotesPad, GroupAnniversary: B17.GroupAnniversary, PollOfPlans: B17.PollOfPlans,
+});
+export const ADDON_ENTRIES: AddonEntry[] = [...ENTRIES];
 
 // #137: add / change phone (own line so it doesn't collide with other registry edits)
 import { AddPhone } from '../AddPhone';
@@ -313,9 +332,10 @@ import { GameGilliDanda } from '../games16/GilliDanda';
 import { GameCricket } from '../games16/Cricket';
 import { GameFootball } from '../games16/Football';
 import { GameFootballMatch } from '../games16/FootballMatch';
+import { GameAkhada, GameRail, GameRoad } from '../games16/Arcade';
 import { GameBadminton } from '../games16/Badminton';
 import { GameVolleyball } from '../games16/Volleyball';
-Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, GameCricket, GameFootball, GameFootballMatch, GameBadminton, GameVolleyball });
+Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, GameCricket, GameFootball, GameFootballMatch, GameRoad, GameRail, GameAkhada, GameBadminton, GameVolleyball });
 // R67: the person's own receipts (/me/invoices)
 import { MyReceipts, MyReceipt } from '../MyReceipts';
 Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });
@@ -354,7 +374,7 @@ import { Passkeys } from '../Passkeys';
 Object.assign(ADDON_SCREENS, { Passkeys });
 import { AppPin } from '../AppPin';
 Object.assign(ADDON_SCREENS, { AppPin });
-import { LOCAL_ROUTE } from '../GamesHub';
+import { LOCAL_ROUTE } from '../../lib/gameRoutes';
 import { withMyGame } from '../../components/MyGameGate';   // R135 §2: last, so every game registered above is covered
 for (const r of new Set(Object.values(LOCAL_ROUTE))) if ((ADDON_SCREENS as any)[r]) (ADDON_SCREENS as any)[r] = withMyGame(r, LOCAL_ROUTE, (ADDON_SCREENS as any)[r]);
 

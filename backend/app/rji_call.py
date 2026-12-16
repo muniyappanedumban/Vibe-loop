@@ -7,7 +7,10 @@ Firm rules (CALLS_15DEC.md):
   * the words live only while the call is on; they are wiped when RAJI stops, when the call ends, or when the summary is made;
   * free tools only: translation is our own LibreTranslate (local_ai), the summary is drawn from the words by rules, no paid service.
 
-Switches, all OFF: rjiOnCall (the master), rjiCallTranslate, rjiCallSummary. Each person decides on every call: no answer or "no" keeps RAJI out.
+Captions (callCaptions, OFF, owner 16 Dec ~21:10) are a third part under the same yes of both. They work without RAJI: what one says is shown to the other as words, nothing is stored.
+A phone that can't read speech during a call says so (canHear), and both see whose words are missing. After a no, the same person can't ask for captions again on that call.
+
+Switches, all OFF: rjiOnCall (the master of RAJI's parts), rjiCallTranslate, rjiCallSummary, callCaptions. Each person decides on every call: no answer or "no" keeps RAJI out.
 
   GET  /rji/call/{cid}              the state both phones draw (the sign, who said yes, which parts)
   POST /rji/call/{cid}/ask          {parts}  I say yes and ask the other person
@@ -32,9 +35,9 @@ from .security import audit, current_user
 
 router = APIRouter(tags=["rji"])
 NS = "rji_call"
-PARTS = ("translate", "summary")
-SW = {"translate": "rjiCallTranslate", "summary": "rjiCallSummary"}
-for k, needs in (("rjiOnCall", ["rji", "calls"]), ("rjiCallTranslate", ["rji", "rjiOnCall"]), ("rjiCallSummary", ["rji", "rjiOnCall"])):
+PARTS = ("translate", "summary", "captions")
+SW = {"translate": "rjiCallTranslate", "summary": "rjiCallSummary", "captions": "callCaptions"}
+for k, needs in (("rjiOnCall", ["rji", "calls"]), ("rjiCallTranslate", ["rji", "rjiOnCall"]), ("rjiCallSummary", ["rji", "rjiOnCall"]), ("callCaptions", ["calls"])):
     BASE["features"].setdefault(k, False); META[k] = ("hush", "vibeloop-rji", "high", needs)
 DEFAULTS = {"maxWords": 400, "maxChars": 500}
 
@@ -47,9 +50,12 @@ def _feature(db: Session, u: M.User, k: str) -> bool:
     from .realtime import feature
     return feature(db, u, k) is True
 
-def _call(db: Session, u: M.User, cid: str) -> M.Call:
+def _raji(db: Session, u: M.User) -> bool:
     from .rji_ai import on_for
-    if not on_for(db, u) or not _feature(db, u, "rjiOnCall"): raise HTTPException(404, "Not available")
+    return bool(on_for(db, u)) and _feature(db, u, "rjiOnCall")
+
+def _call(db: Session, u: M.User, cid: str) -> M.Call:
+    if not _raji(db, u) and not _feature(db, u, "callCaptions"): raise HTTPException(404, "Not available")
     c = db.get(M.Call, cid)
     if not c or u.id not in (c.caller_id, c.callee_id): raise HTTPException(404, "Call not found")
     return c
@@ -63,7 +69,8 @@ def _state(db: Session, c: M.Call, v: dict | None) -> dict:
     v = v or {}; yes = list(v.get("yes") or [])
     on = bool(v.get("on")) and c.status == "answered"
     return {"callId": c.id, "on": on, "askedBy": v.get("askedBy"), "yes": yes, "parts": list(v.get("parts") or []),
-            "sign": "RAJI is on this call. Both of you said yes. No sound is kept." if on else None,
+            "sign": None if not on else "Captions are on in this call. Both of you said yes. Nothing is kept." if v.get("parts") == ["captions"] else "RAJI is on this call. Both of you said yes. No sound is kept.",
+            "noWords": list(v.get("noWords") or []) if on else [],
             "words": len(v.get("words") or [])}
 
 def _send(c: M.Call, evt: dict) -> None:
@@ -78,7 +85,7 @@ def state(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get
     c = _call(db, u, cid); r = _row(db, cid)
     return _state(db, c, r.value if r else None)
 
-class AskIn(BaseModel): parts: list[Literal["translate", "summary"]] = Field(default_factory=list, max_length=2)
+class AskIn(BaseModel): parts: list[Literal["translate", "summary", "captions"]] = Field(default_factory=list, max_length=3); canHear: bool = True
 
 def _both_ok(db: Session, c: M.Call, u: M.User) -> None:
     from .adult import is_known_adult
@@ -90,12 +97,19 @@ def _both_ok(db: Session, c: M.Call, u: M.User) -> None:
 @router.post("/rji/call/{cid}/ask")
 def ask(cid: str, b: AskIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     c = _call(db, u, cid); _both_ok(db, c, u)
-    parts = [p for p in dict.fromkeys(b.parts) if _feature(db, u, SW[p])]
-    r = _row(db, cid, lock=True); r.value = {"askedBy": u.id, "yes": [u.id], "parts": parts, "on": False, "words": []}
+    raji = _raji(db, u); other = db.get(M.User, _other(c, u))
+    parts = [p for p in dict.fromkeys(b.parts) if _feature(db, u, SW[p]) and (p == "captions" or raji)]
+    if "captions" in parts and not _feature(db, other, "callCaptions"):
+        if parts == ["captions"]: raise HTTPException(409, "They have captions switched off")
+        parts.remove("captions")
+    if not raji and not parts: raise HTTPException(404, "Not available")
+    r = _row(db, cid, lock=True); no = list((r.value or {}).get("no") or [])
+    if "captions" in parts and other.id in no: db.rollback(); raise HTTPException(409, "They said no on this call")
+    r.value = {"askedBy": u.id, "yes": [u.id], "parts": parts, "on": False, "words": [], "no": no, "noWords": [] if b.canHear else [u.id]}
     audit(db, u.id, "rji.call.ask", f"{cid} parts={','.join(parts) or 'none'}"); db.commit()
     s = _state(db, c, r.value); _send(c, {"kind": "asked", **s}); return s
 
-class AnswerIn(BaseModel): yes: bool
+class AnswerIn(BaseModel): yes: bool; canHear: bool = True
 
 @router.post("/rji/call/{cid}/answer")
 def answer(cid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -103,8 +117,9 @@ def answer(cid: str, b: AnswerIn, u: M.User = Depends(current_user), db: Session
     if not v.get("askedBy") or v["askedBy"] == u.id: db.rollback(); raise HTTPException(409, "There is no question waiting for you")
     if b.yes:
         _both_ok(db, c, u); v["yes"] = list(dict.fromkeys([*v.get("yes", []), u.id]))
+        if not b.canHear: v["noWords"] = list(dict.fromkeys([*(v.get("noWords") or []), u.id]))
         v["on"] = set(v["yes"]) >= {c.caller_id, c.callee_id}
-    else: v = {**_wipe(v), "askedBy": None, "yes": []}
+    else: v = {**_wipe(v), "askedBy": None, "yes": [], "no": list(dict.fromkeys([*(v.get("no") or []), u.id]))}
     r.value = v; audit(db, u.id, "rji.call.answer", f"{cid} {'yes' if b.yes else 'no'}"); db.commit()
     s = _state(db, c, v); _send(c, {"kind": "on" if s["on"] else "declined", **s}); return s
 
@@ -181,7 +196,7 @@ class CfgIn(BaseModel):
 
 @router.get("/admin/rji/call")
 def admin_get(db: Session = Depends(get_db), _=Depends(perm("config"))):
-    return {**config(db), "switches": {k: resolve(db)["features"].get(k) is True for k in ("rjiOnCall", "rjiCallTranslate", "rjiCallSummary")},
+    return {**config(db), "switches": {k: resolve(db)["features"].get(k) is True for k in ("rjiOnCall", "rjiCallTranslate", "rjiCallSummary", "callCaptions")},
             "note": "RAJI joins only after both people say yes on that call; adults only; no sound reaches the server; the words are wiped when RAJI stops, the call ends or the summary is made."}
 
 @router.put("/admin/rji/call")

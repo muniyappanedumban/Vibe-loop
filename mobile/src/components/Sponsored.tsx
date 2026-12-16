@@ -14,7 +14,7 @@ import { adButton } from '../lib/adButton';
 // Glow places still render nothing while Hush is open, and Hush places render nothing in Glow.
 import { sendReport, reportWords, ReportState } from '../lib/report';
 import { useFocus } from '../lib/focusView';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, Pressable, Image, Linking, StyleSheet, Platform, AppState, Dimensions, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { AdEvent, AdSeen, onScreen, seenOf } from '../lib/adSeen';
@@ -27,8 +27,9 @@ import { Icon } from './Icon';
 import { AdLeadForm } from './AdLeadForm';
 import { AdCards, AdEventJoin, AdEventLine } from './AdCards';
 import { adCards } from '../lib/adCards';
+import { adPages, pageAfter, type AdPage } from '../lib/adPages';
 import { call, online, useSession } from '../lib/api';
-import { useConfig } from '../lib/config';
+import { useConfig, useSwitch } from '../lib/config';
 import { same, scope } from '../lib/accountScope';
 import { joinResult } from '../lib/publicGroups';
 import { useMoney } from '../screens/Money2';
@@ -204,15 +205,15 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' 
 }
 
 /** Full-screen sponsored page between Flicks or Blinks. `ad` comes from useAd(place) in the parent so it can decide where to insert it. */
-export function SponsoredPage({ ad, place, height, onHide, active = true }: { ad: Ad; place: 'flicks' | 'blinks'; height: number; onHide: () => void; /** the page in view: lists build the next one early */ active?: boolean }) {
-  const ev = useAdEvents(ad, active); const go = useAdButton(ad, ev.click); const clip = abs(adMedia(ad, 'video')?.url); const img = abs(adMedia(ad, 'image')?.url ?? ad.mediaUrl);
+export function SponsoredPage({ ad, place, height, onHide, onDone, active = true }: { ad: Ad; place: 'flicks' | 'blinks'; height: number; onHide: () => void; /** after the last page of a story with several */ onDone?: () => void; /** the page in view: lists build the next one early */ active?: boolean }) {
+  const ev = useAdEvents(ad, active); const go = useAdButton(ad, ev.click); const many = useSwitch('adStoryPages'), pages = useMemo(() => (place === 'blinks' ? adPages(ad as any, many) : null), [ad, many, place]); const clip = pages ? null : abs(adMedia(ad, 'video')?.url); const img = pages ? null : abs(adMedia(ad, 'image')?.url ?? ad.mediaUrl);
   const leave = useRef(() => {}); leave.current = () => { if (clip) ev.leave(); };
   useEffect(() => { if (active) return; const t = setTimeout(() => leave.current(), 1000); return () => clearTimeout(t); }, [active]);   // a half swipe that comes back isn't a skip
   useEffect(() => () => leave.current(), []);
   return (
     <View style={{ height, backgroundColor: '#0B1022', justifyContent: 'flex-end' }}>
-      {clip ? <View style={StyleSheet.absoluteFill}><VideoClip uri={clip} h={height} sound active={ev.on} onEnd={ev.end} ctlTop={110} /></View> : img ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
-      <View pointerEvents="none" style={st.scrim} />
+      {pages ? <StoryPages pages={pages} height={height} on={ev.on} hold={!!go?.busy || !!go?.form} onDone={() => { ev.end(); onDone?.(); }} /> : clip ? <View style={StyleSheet.absoluteFill}><VideoClip uri={clip} h={height} sound active={ev.on} onEnd={ev.end} ctlTop={110} /></View> : img ? <Image source={{ uri: img }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      {pages ? null : <View pointerEvents="none" style={st.scrim} />}
       <View style={{ position: 'absolute', top: 56, left: 16, right: 16, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <View style={[st.logo, { backgroundColor: 'rgba(255,255,255,.15)' }]}><Icon name="shop" size={16} color="#fff" /></View>
         <View style={{ flex: 1 }}><Text style={{ color: '#fff', fontWeight: '700' }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Text style={{ color: 'rgba(255,255,255,.8)', fontWeight: '700', fontSize: 11, letterSpacing: 1 }}>{(ad.label || 'Sponsored').toUpperCase()}</Text></View>
@@ -226,6 +227,25 @@ export function SponsoredPage({ ad, place, height, onHide, active = true }: { ad
       </View>
     </View>
   );
+}
+
+/** The pages of a story ad, one after the other, with a bar for each. Hold to wait, tap right to go on, tap left to go back. */
+function StoryPages({ pages, height, on, hold, onDone }: { pages: AdPage[]; height: number; on: boolean; hold: boolean; onDone: () => void }) {
+  const [i, setI] = useState(0), [held, setHeld] = useState(false), [shown, setShown] = useState(-1); const p = pages[i]; const done = useRef(onDone); done.current = onDone; const over = useRef(false);
+  const go = (back: boolean) => { const n = pageAfter(i, pages.length, back); if (n !== null) setI(n); else if (!over.current) { over.current = true; done.current(); } };
+  const next = useRef(go); next.current = go;
+  const there = p.video || shown === i;      // a picture's time starts when it is on the screen, or after 4 seconds without it
+  useEffect(() => { if (!on || held || hold) return; const t = setTimeout(() => next.current(false), there ? p.ms : p.ms + 4000); return () => clearTimeout(t); }, [i, on, held, hold, p.ms, there]);
+  useEffect(() => { const n = pages[i + 1]; if (n && !n.video) void Image.prefetch(abs(n.url)!).catch(() => undefined); }, [i, pages]);
+  const word = `${$t("app.components.Sponsored.page", "Page")} ${i + 1} / ${pages.length}`;
+  return <View style={StyleSheet.absoluteFill}>
+    {p.video ? <VideoClip key={i} uri={abs(p.url)!} h={height} sound active={on && !held && !hold} onEnd={() => next.current(false)} ctlTop={110} /> : <Image key={i} source={{ uri: abs(p.url)! }} style={StyleSheet.absoluteFill} resizeMode="cover" accessibilityIgnoresInvertColors onLoad={() => setShown(i)} />}
+    <View pointerEvents="none" style={st.scrim} />
+    <Pressable style={StyleSheet.absoluteFill} onPressIn={() => setHeld(true)} onPressOut={() => setHeld(false)} onLongPress={() => {}} delayLongPress={250} onPress={e => { const x = (e.nativeEvent as any).locationX ?? 300; go(x < 120); }}
+      accessibilityRole="button" accessibilityLabel={`${word}. ${$t("app.components.Sponsored.next_page", "Next page")}`} accessibilityActions={[{ name: 'previous', label: $t("app.components.Sponsored.previous_page", "Previous page") }]} onAccessibilityAction={() => go(true)} />
+    <View pointerEvents="none" style={{ position: 'absolute', top: 44, left: 16, right: 16, flexDirection: 'row', gap: 4, zIndex: 2 }}>{pages.map((_, k) => <View key={k} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: k <= i ? '#fff' : 'rgba(255,255,255,.4)' }} />)}</View>
+    {p.title ? <Text pointerEvents="none" style={{ position: 'absolute', top: 132, left: 20, right: 20, color: '#fff', fontWeight: '700', fontSize: 18, textShadowColor: 'rgba(0,0,0,.8)', textShadowRadius: 6 }}>{p.title}</Text> : null}
+  </View>;
 }
 
 /** Text-ad templates (server TEXT_STYLES; same names as the Ads Manager website). */

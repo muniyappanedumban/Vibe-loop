@@ -5,7 +5,7 @@ the ones that need an image/audio model stay honestly 'waiting for the model' un
 admin registers its path — never faked (same honest rule as RAJI Studio's lip-sync). The Hugging Face account that
 downloads a model is the owner's; its token lives on the server, never in the app or repo."""
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from . import models as M
@@ -14,6 +14,7 @@ from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
 from .perms import perm
+from .ratelimit import write_limit
 from .security import audit, current_user
 
 BASE["features"].setdefault("rjiVision", False); META["rjiVision"] = ("core", "vibeloop-rji", "low", ["rji"])
@@ -23,7 +24,7 @@ STAFF = perm("config")
 
 # needs: ffmpeg | whisper | text | audio-model | vision-model | client. The ready ones reuse code already in the app.
 FEATURES = {
-    "altText":        {"name": "Photo alt-text",            "needs": "vision-model"},
+    "altText":        {"name": "Describe a picture",        "needs": "reader"},
     "objectTags":     {"name": "Object & scene tags",       "needs": "vision-model"},
     "bgRemoval":      {"name": "Background removal",         "needs": "vision-model"},
     "upscale":        {"name": "Image upscaling",            "needs": "vision-model"},
@@ -40,7 +41,7 @@ FEATURES = {
     "panoramaView":   {"name": "360 panorama viewer",         "needs": "client"},
 }
 MODEL_NEEDS = ("vision-model", "audio-model")
-DEFAULTS = {"features": {k: False for k in FEATURES}, "device": "cpu", "hfAccount": "", "engines": {}, "perDayAll": 200}
+DEFAULTS = {"features": {k: False for k in FEATURES}, "device": "cpu", "hfAccount": "", "engines": {}, "perDayAll": 200, "describePerDay": 30}
 DEVICES = ("cpu", "gpu", "phone")
 
 
@@ -54,7 +55,7 @@ def config(db: Session) -> dict:
 
 def _ready(db: Session, cfg: dict, needs: str) -> bool:
     """Is the tool a feature needs actually here right now? Never guesses yes."""
-    if needs in ("ffmpeg", "client"): return True                 # ffmpeg ships on the media server; the panorama viewer is client-side
+    if needs in ("ffmpeg", "client", "reader"): return True       # ffmpeg ships on the media server; the panorama viewer is client-side; reader: colours always, words when Tesseract is installed
     if needs == "whisper":
         from .captions import capable; return capable()
     if needs == "text":
@@ -91,18 +92,73 @@ def capabilities(u: M.User = Depends(current_user), db: Session = Depends(get_db
     return {"items": items, "note": "A tool marked Not yet is not available today. Nothing is faked."}
 
 
+# --- Describe a picture (owner, 16 Dec): only what can be measured. The app adds the number of faces, counted on the phone. ---
+MOST_BYTES = 12 * 1024 * 1024
+
+def colour_of(r: int, g: int, b: int) -> str:
+    import colorsys
+    h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255); h *= 360
+    if v < 0.18: return "black"
+    if s < 0.14: return "white" if v > 0.85 else "grey"
+    if h < 45 and v < 0.62 and s > 0.3 and h >= 12: return "brown"
+    return next(n for end, n in ((12, "red"), (42, "orange"), (68, "yellow"), (165, "green"), (200, "turquoise"), (258, "blue"), (295, "purple"), (340, "pink"), (361, "red")) if h < end)
+
+def look(data: bytes) -> dict:
+    """The measured facts of one picture: its shape, whether it is dark or bright, and the colours that fill a good part of it (biggest first, three at most)."""
+    import io
+    from PIL import Image, ImageOps
+    from . import image_limits  # noqa: F401  a picture that is too big is refused
+    with Image.open(io.BytesIO(data)) as i:
+        i.draft("RGB", (256, 256)); w, h = i.size
+        if i.getexif().get(274) in (5, 6, 7, 8): w, h = h, w
+        p = ImageOps.exif_transpose(i).convert("RGBA"); p.thumbnail((96, 96)); flat = Image.new("RGBA", p.size, (255, 255, 255, 255)); flat.alpha_composite(p); px = list(flat.convert("RGB").getdata())
+    part: dict[str, int] = {}
+    for c in px: n = colour_of(*c); part[n] = part.get(n, 0) + 1
+    light = sum(0.299 * r + 0.587 * g + 0.114 * b for r, g, b in px) / len(px)
+    return {"shape": "wide" if w > h * 1.15 else "tall" if h > w * 1.15 else "square", "light": "dark" if light < 60 else "bright" if light > 195 else "",
+            "colours": [n for n, k in sorted(part.items(), key=lambda x: -x[1]) if k >= len(px) * 0.15][:3]}
+
+def _open(u: M.User = Depends(current_user), db: Session = Depends(get_db)) -> None:
+    """Closed is said before the form is looked at."""
+    from .realtime import feature
+    from .rji_ai import on_for
+    if not on_for(db, u) or feature(db, u, "rjiVision") is not True: raise HTTPException(404, "Not available")
+
+@router.post("/rji/vision/describe", dependencies=[Depends(_open)])
+def describe(file: UploadFile, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
+    """The person's own picture, before it is posted. It is looked at in memory and not kept; nothing here says who or what is in it."""
+    from . import read_text
+    from .ai_stop import refuse, refuse_own
+    from .assistant import mask
+    from .perms import is_staff
+    from .rji_ai import count_use, settings_of, usage
+    refuse_own(u); refuse(db); cfg = ensure(db, "altText")["cfg"]; most = int(cfg["describePerDay"])
+    if not settings_of(db, u)["switches"]["pictures"]: raise HTTPException(403, "Describing pictures is off in your RAJI settings")
+    if not is_staff(u) and int(usage(db, u.id).get("describe") or 0) >= most: raise HTTPException(429, f"RAJI describes {most} pictures a day for you. Come back tomorrow, or type the words yourself.")
+    data = file.file.read(MOST_BYTES + 1)
+    if len(data) > MOST_BYTES: raise HTTPException(413, "This picture is too big. Please type the words yourself")
+    db.commit()      # no database connection is held while the picture is read
+    try: seen = look(data)
+    except Exception: raise HTTPException(422, "This picture can't be opened here. Please type the words yourself") from None
+    t = read_text.words(data); words = "" if t is None else " ".join(x for x in mask(t)[0].split() if any(c.isalnum() for c in x))
+    count_use(db, u.id, "describe"); db.commit()
+    return {**seen, "text": words[:300] if len(words) >= 3 else "", "wordsRead": t is not None}
+
+
 class VisionIn(BaseModel):
     features: dict[str, bool] | None = None
     device: Literal["cpu", "gpu", "phone"] | None = None
     hfAccount: str | None = Field(default=None, max_length=120)
     engines: dict[str, dict] | None = None
     perDayAll: int | None = Field(default=None, ge=0, le=1_000_000)
+    describePerDay: int | None = Field(default=None, ge=0, le=1_000)
 
 
 @router.get("/admin/rji/vision")
 def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     cfg = config(db)
-    return {**cfg, "devices": list(DEVICES),
+    from .read_text import languages
+    return {**cfg, "readsWords": languages(), "devices": list(DEVICES),
             "catalogue": {k: {"name": v["name"], "needs": v["needs"], "status": status_of(db, cfg, k)} for k, v in FEATURES.items()},
             "note": "Free: features on ffmpeg/Whisper/the local text model. 'waiting_model': register an owner-installed image/audio engine (bin+model path) to turn them on. No outside AI spend."}
 

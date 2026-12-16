@@ -40,7 +40,8 @@ def test_a_hood_gets_a_sponsor_only_after_two_yes(client, admin, riya, u5, biz):
     assert client.post(f"/business/hood-sponsor/{tid}", headers=u5, json=ask).status_code == 409 and staff(True).status_code == 409
     assert page(u5)["asks"] == [] and page(u5)["sponsor"] is None and page(riya)["asks"][0]["id"] == biz
     assert client.post(f"/towns/{tid}/sponsor/{biz}", headers=u5, json={"accept": True, "at": at()}).status_code == 403
-    old = at(); assert client.delete(f"/business/hood-sponsor/{tid}", headers=u5).json()["mine"] is None and client.post(f"/business/hood-sponsor/{tid}", headers=u5, json=ask).status_code == 409      # a waiting time
+    old = at(); off = client.delete(f"/business/hood-sponsor/{tid}", headers=u5).json(); again = client.post(f"/business/hood-sponsor/{tid}", headers=u5, json=ask)
+    assert off["mine"] is None and again.status_code == 409      # a waiting time
     with SessionLocal() as db: r = db.get(M.KV, ("hoodsponsor", f"{tid}:{biz}")); r.value = {**r.value, "closed": M.now_ms() - 31 * 86_400_000}; db.commit()
     ask = {**ask, "words": "Other words now"}; assert client.post(f"/business/hood-sponsor/{tid}", headers=u5, json=ask).status_code == 200 and at() != old
     assert client.post(f"/towns/{tid}/sponsor/{biz}", headers=riya, json={"accept": True, "at": old}).status_code == 409      # nobody says yes to words they did not see

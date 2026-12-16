@@ -401,6 +401,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'GameCricket', folder: '208f-cricket' },
   { name: 'GameFootball', folder: '208g-football' },
   { name: 'GameFootballMatch', folder: '208l-football-match' },
+  { name: 'GameRoad', folder: '208m-highway-dash' }, { name: 'GameRail', folder: '208n-signal-express' }, { name: 'GameAkhada', folder: '208o-akhada-bout' },
   { name: 'GameBadminton', folder: '208j-badminton' },
   { name: 'GameVolleyball', folder: '208k-volleyball' },
   { name: 'MyReceipts', folder: '30r-my-receipts' },

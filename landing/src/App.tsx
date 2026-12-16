@@ -1,4 +1,5 @@
 import type React from 'react';
+import { WebPromo } from './components/WebPromo';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { pathHidden, useSiteLook } from './lib/siteLook';
 import { Layout } from './components/Layout';
@@ -24,18 +25,18 @@ export function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
-        <Route path="features" element={<Hideable page="features"><FeaturesIndex /></Hideable>} />
+        <Route path="features" element={<Hideable page="features"><><FeaturesIndex /><WebPromo page="features" /></></Hideable>} />
         <Route path="features/:slug" element={<Hideable page="features"><FeatureDetail /></Hideable>} />
-        <Route path="products" element={<Hideable page="products"><ProductsIndex /></Hideable>} />
+        <Route path="products" element={<Hideable page="products"><><ProductsIndex /><WebPromo page="products" /></></Hideable>} />
         <Route path="products/:slug" element={<Hideable page="products"><ProductDetail /></Hideable>} />
-        <Route path="creators" element={<Hideable page="creators"><Creators /></Hideable>} />
-        <Route path="business" element={<Hideable page="business"><Business /></Hideable>} />
+        <Route path="creators" element={<Hideable page="creators"><><Creators /><WebPromo page="creators" /></></Hideable>} />
+        <Route path="business" element={<Hideable page="business"><><Business /><WebPromo page="business" /></></Hideable>} />
         <Route path="enterprise" element={<EnterpriseGate />} />
-        <Route path="advertisers" element={<Hideable page="advertisers"><Advertisers /></Hideable>} />
+        <Route path="advertisers" element={<Hideable page="advertisers"><><Advertisers /><WebPromo page="advertisers" /></></Hideable>} />
         <Route path="safety" element={<Safety />} />
         <Route path="delete-account" element={<DeleteAccount />} />
         <Route path="child-safety" element={<ChildSafety />} />
-        <Route path="about" element={<Hideable page="about"><About /></Hideable>} />
+        <Route path="about" element={<Hideable page="about"><><About /><WebPromo page="about" /></></Hideable>} />
         <Route path="help" element={<Help />} />
         <Route path="contact" element={<Hideable page="contact"><Contact /></Hideable>} />
         <Route path="privacy" element={<Privacy />} />

@@ -13,7 +13,7 @@ import { ago } from '../lib/util';
 import { lensOf, t as $t } from '../lib/config';
 import { FadeInUp, Fx, useMotion } from '../lib/motion';
 import { compact, creator, useSocial, type Post } from '../store/useSocial';
-import { mediaUri } from '../screens/Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { Avatar } from './UI';
 import { EditedMedia } from './EditedMedia';
 import { Icon } from './Icon';

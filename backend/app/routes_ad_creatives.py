@@ -111,7 +111,7 @@ def safety_settings(db: Session) -> dict:
 
 def check(db: Session, cr: AdCreative, c: A.Campaign) -> list[dict]:
     s = safety_settings(db); flags: list[dict] = []
-    text = " ".join([cr.title, cr.body]).strip(); low = text.lower()
+    text = " ".join([cr.title, cr.body, *[(m or {}).get("headline") or "" for m in cr.media or []]]).strip(); low = text.lower()
     for t in s["blockedTerms"]:
         if t.lower() in low: flags.append({"level": "block", "code": "blocked_term", "detail": t})
     for t in s["reviewTerms"]:
@@ -140,7 +140,7 @@ def media_url(mf: M.MediaFile) -> str:
     from .routes_uploads import ALL_EXT      # sounds too: an audio ad's file was asked for as .bin, which doesn't exist
     return f"/media/{mf.id}.{EXT.get(mf.mime) or ALL_EXT.get(mf.mime, 'bin')}"
 
-MEDIA_COUNT = {"image": (1, 1), "video": (1, 1), "carousel": (2, 10), "blink": (1, 1), "flick": (1, 1), "click_to_chat": (1, 1), "lead_form": (1, 1), "audio": (1, 2), "text": (0, 0),
+MEDIA_COUNT = {"image": (1, 1), "video": (1, 1), "carousel": (2, 10), "blink": (1, 5), "flick": (1, 1), "click_to_chat": (1, 1), "lead_form": (1, 1), "audio": (1, 2), "text": (0, 0),
                "event": (1, 1), "group_invite": (1, 1), "banner_ad": (1, 1), "job_ad": (1, 1), "product_ad": (1, 1), "service_ad": (1, 1), "collection_ad": (1, 1)}
 SECONDS = {"video": 60, "flick": 60, "blink": 15, "audio": 60}      # the most the code allows; staff may only set less (R169 §2.16)
 TEXT_MAX = {"title": 80, "body": 500}
@@ -149,11 +149,13 @@ LIMIT_KEYS = ("mediaMax", "maxSec", "titleMax", "bodyMax")
 
 def format_limits(db: Session) -> dict:
     """R169 §2.16: staff's own limits per format (Admin > Ads > formats), tighter than the code's or the code's. KV ads/formatLimits."""
+    from .realtime import feature
+    many = feature(db, None, "adStoryPages") is True      # a story ad of several pages; OFF: one, as before
     r = db.get(M.KV, ("ads", "formatLimits")); v = r.value if r and isinstance(r.value, dict) else {}
     out = {}
     for f in FORMATS:
         x = v.get(f) if isinstance(v.get(f), dict) else {}
-        lo, hi = MEDIA_COUNT[f]
+        lo, hi = MEDIA_COUNT[f] if many or f != "blink" else (1, 1)
         def cap(k, top, low=1):
             n = x.get(k); return max(low, min(top, n)) if isinstance(n, int) and not isinstance(n, bool) else top
         out[f] = {"mediaMax": cap("mediaMax", hi, max(lo, 1)) if hi else 0, "maxSec": cap("maxSec", SECONDS[f], 5) if f in SECONDS else None,
@@ -558,6 +560,7 @@ def review_queue(status: str = Query("pending", pattern="^(draft|pending|approve
 
 class ReviewIn(BaseModel):
     action: Literal["approve", "reject"]; note: str = Field(default="", max_length=300)
+    seen: list[str] = Field(default_factory=list, max_length=10)      # a story of several pages: the files staff looked at and said yes to, in order
 
 @router.post("/admin/ads/creatives/{crid}/review")
 def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
@@ -566,6 +569,7 @@ def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Ses
     if cr.status != "pending": raise HTTPException(409, f"Creative is {cr.status}")
     c = db.get(A.Campaign, cr.campaign_id)
     if b.action == "approve":
+        if cr.format == "blink" and len(cr.media or []) > 1 and b.seen != [m.get("mediaId") for m in cr.media]: raise HTTPException(409, "Look at every page of this story first")
         flags = check(db, cr, c) if c else []
         if any(f["level"] == "block" for f in flags): raise HTTPException(400, "Brand-safety block flags must be fixed by the advertiser first")
         from .media_publish import publish_for_review
@@ -585,7 +589,8 @@ class FormatLimitsIn(BaseModel):
 
 @router.get("/admin/ads/format-limits")
 def get_format_limits(a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
-    return {"limits": format_limits(db), "ceilings": {f: {"mediaMax": MEDIA_COUNT[f][1], "maxSec": SECONDS.get(f), **{k + "Max": v for k, v in TEXT_MAX.items()}} for f in FORMATS}}
+    from .realtime import feature
+    return {"limits": format_limits(db), "storyPages": feature(db, None, "adStoryPages") is True, "ceilings": {f: {"mediaMax": MEDIA_COUNT[f][1], "maxSec": SECONDS.get(f), **{k + "Max": v for k, v in TEXT_MAX.items()}} for f in FORMATS}}
 
 
 @router.put("/admin/ads/format-limits")

@@ -29,6 +29,8 @@ x-api-env: &api-env
   HMAC_LEGACY_UNTIL: ${HMAC_LEGACY_UNTIL:-}   # unix seconds; on the first deploy with HMAC_ROOT_KEY set to deploy time + 7 days (max 31 days ahead). A past value is harmless (warning only)
   CONTACT_HMAC_KEYS: ${CONTACT_HMAC_KEYS:-}   # "Find people by number" (app/contact_match.py); newest key first; empty: the part answers "not available"
   STUDIO_FFMPEG: ${STUDIO_FFMPEG:-}   # the Studio queue's video engine; /usr/bin/ffmpeg is in the image; empty: its jobs wait (app/studio_ffmpeg.py)
+  BACKUP_SECOND_SET: ${BACKUP_SECOND_URI:+1}   # 1: the second place of the backups is set here, so the admin's box for it is closed (app/second_copy.py)
+  BACKUP_BUCKET: ${BACKUP_BUCKET:-}   # the name only: the second place may not be the first one
   CORS_ORIGINS: https://${ADMIN_HOST}${ADMIN_HOST_NEW:+,https://${ADMIN_HOST_NEW}}
   HOST_ALIASES: "${API_HOST}=${API_HOST_NEW:-},${ADMIN_HOST}=${ADMIN_HOST_NEW:-},${WEB_HOST}=${WEB_HOST_NEW:-}"   # old=new: one site, two addresses (app/host_aliases.py)
   PUBLIC_API_URL: https://${API_HOST}
@@ -86,6 +88,7 @@ services:
       WORKER_MODE: "off"                # background jobs run only in the worker service
       SKIP_MIGRATE: ${SKIP_MIGRATE:-0}  # 1 only for going back to older code (README, "Going back")
       WEB_CONCURRENCY: "2"              # t3.small (2 GB) also runs the worker
+      MAX_INFLIGHT: "${MAX_INFLIGHT:-0}"      # 0 = off. Requests one worker takes at once; above it: "busy, try again". Choose it from a load test on this machine
     command: ["sh", "-c", "if [ \"$$SKIP_MIGRATE\" != 1 ] && [ ! -e /tmp/no-upgrade ]; then alembic upgrade head || exit 1; fi; exec gunicorn app.main:app -c gunicorn.conf.py"]
     healthcheck: { test: ["CMD", "python", "-c", "import urllib.request,sys;sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health/live',timeout=2).status==200 else 1)"], interval: 15s, timeout: 3s, retries: 3, start_period: 1200s }   # a long database upgrade is no failure (the image's own check gives up after about a minute)
     volumes: ["trust-data:/var/lib/vibeloop/trust", "media:/var/lib/vibeloop/media"]

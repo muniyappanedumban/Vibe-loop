@@ -359,7 +359,7 @@ def gst_report(frm: str = Query(..., alias="from", pattern=r"^\d{4}-\d{2}$"), to
                a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     s, e = _period(frm, to)
     r = gst.report(db, s, e, includeTest); r.pop("rows")
-    return {"from": frm, "to": to, "settings": gst.settings(db), **r}
+    return {"from": frm, "to": to, "settings": gst.settings(db), "shopTax": gst.shop_booked(db, s, e, includeTest), **r}
 
 SAC = {"ad_spend": "998365"}      # internet advertising space; other sources stay blank until the CA confirms their code
 
@@ -410,7 +410,7 @@ def gstr1(month: str = Query(..., pattern=r"^\d{4}-\d{2}$"), a: M.User = Depends
         for f in ("taxable", "igst", "cgst", "sgst"): v[f] += getattr(x, f)
     audit(db, a.handle, "gst.gstr1", month); db.commit()
     return {"month": month, "gstin": gst.settings(db).get("gstin"), "b2b": b2b, "cdnr": cdnr, "b2cl": b2cl, "b2cs": sorted(sums.values(), key=lambda v: (v["placeOfSupply"], v["ratePct"])),
-            "note": "A draft in GSTR-1's sections for your CA to check and file. Amounts in paise. Test-mode sales are left out; the HSN/SAC summary is not made here."}
+            "note": "A draft in GSTR-1's sections for your CA to check and file. Amounts in paise. Test-mode sales are left out; the HSN/SAC summary is not made here." + (f" NOT in this draft: ₹{t / 100:,.2f} of tax booked for the shop (its fees, fees from wallets, TCS and TDS). See Shop, Reports, GST." if (t := gst.shop_booked(db, s, e)) else "")}
 
 
 def _register():

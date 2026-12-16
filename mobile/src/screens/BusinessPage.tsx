@@ -16,7 +16,7 @@ import { usePages } from '../lib/businessPages';
 import { readDay, showDay, type Day } from '../lib/openingHours';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkylineProfileCard } from '../components/SkylineProfileCard';
 export { usePages };

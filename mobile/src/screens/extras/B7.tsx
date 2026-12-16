@@ -204,13 +204,3 @@ function TripPlannerScreen({ route }: any) {
   </Screen>{toast}</View>;
 }
 export const TripPlanner = withVault('TripPlanner', TripPlannerScreen);
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { ChoreRotation, WatchQueue, SecretSanta, LendLog, HabitBuddies, TripPlanner };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'ChoreRotation', title: 'Chore Rotation', sub: 'Take turns on chores — done passes it on', icon: 'loops', module: 'hush', flag: 'hush.choreRotation', needsConv: true },
-  { route: 'WatchQueue', title: 'Watch Queue', sub: 'Shared watch list with votes and ratings', icon: 'film', module: 'hush', flag: 'hush.watchQueue', needsConv: true },
-  { route: 'SecretSanta', title: 'Secret Santa', sub: 'Gift draw for group chats', icon: 'gift', module: 'hush', flag: 'hush.secretSanta', needsConv: true },
-  { route: 'LendLog', title: 'Lend Log', sub: 'Track what you lent and borrowed', icon: 'book', module: 'hush', flag: 'hush.lendLog', needsConv: true },
-  { route: 'HabitBuddies', title: 'Habit Buddies', sub: 'Share a daily habit and a joint streak', icon: 'flame', module: 'hush', flag: 'hush.habitBuddies' },
-  { route: 'TripPlanner', title: 'Trip Planner', sub: 'Day-by-day itinerary for the chat', icon: 'compass', module: 'hush', flag: 'hush.tripPlanner', needsConv: true },
-];

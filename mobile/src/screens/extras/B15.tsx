@@ -14,7 +14,6 @@ import { call } from '../../lib/api';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
-import type { AddonEntry } from './B2';
 
 type U = { id: string; name: string; handle: string } | null;
 
@@ -282,13 +281,3 @@ function GratitudeRoundScreen({ route }: any) {
   </Screen>{toast}</View>;
 }
 export const GratitudeRound = withVault('GratitudeRound', GratitudeRoundScreen);
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { ExpenseCards, HouseRules, PlaceNoteDrop, CountdownTogether, WakeUpBuddy, GratitudeRound };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'ExpenseCards', title: 'Expense Cards', sub: 'Payee cards your chat can copy', icon: 'wallet', module: 'hush', flag: 'hush.expenseCards', needsConv: true },
-  { route: 'HouseRules', title: 'House Rules', sub: 'Group rules everyone acknowledges', icon: 'book', module: 'hush', flag: 'hush.houseRules', needsConv: true },
-  { route: 'PlaceNoteDrop', title: 'Place note', sub: '“At the cafe until 6” — then it fades', icon: 'pin', module: 'hush', flag: 'hush.placeNoteDrop', needsConv: true },
-  { route: 'CountdownTogether', title: 'Countdown Together', sub: 'Count down to a moment as a chat', icon: 'clock', module: 'hush', flag: 'hush.countdownTogether', needsConv: true },
-  { route: 'WakeUpBuddy', title: 'Wake-up Buddy', sub: 'Wake a friend, grow on-time streaks', icon: 'bell', module: 'hush', flag: 'hush.wakeUpBuddy' },
-  { route: 'GratitudeRound', title: 'Gratitude Round', sub: 'A weekly appreciation round for groups', icon: 'heart', module: 'hush', flag: 'hush.gratitudeRound', needsConv: true },
-];

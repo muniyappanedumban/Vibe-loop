@@ -111,6 +111,8 @@ def game_open(db: Session, u: M.User, game: str) -> bool:
     if game in SEATS: return True
     game = ALIAS.get(SAME_SWITCH.get(game, game), SAME_SWITCH.get(game, game))
     if game in RETIRED: return False
+    from .arcade import age_ok
+    if not age_ok(db, u, game): return False      # "18 and over", set by the admin for the three small games
     from . import config_resolver as R
     from .feature_registry import asked
     ck = ("vl_features", u.id if u else None)                                  # the same per-request cache as realtime.feature

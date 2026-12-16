@@ -1,7 +1,7 @@
 """Server-driven app config: layered deep-merge (base → country → zone → slab → lang) + validation.
 Layers live in kv ns "config" (key = layerKey); version in kv ("config_meta","version"); zones/slabs/languages in kv ns "appcfg"."""
 import copy, re, json, hashlib
-from sqlalchemy import select, func
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
 from . import button_rules as _buttons  # admin control of single buttons
@@ -173,6 +173,7 @@ BASE["features"]["callFilters"] = False  # owner (row 670): the call list by mis
 BASE["features"]["homeDistrict"] = False  # choosing one's own district in the profile; OFF until the admin turns it on
 BASE["features"]["watchHistory"] = False  # the Drops one watched, beside the saved ones; OFF until the admin turns it on
 BASE["features"]["notifTypes"] = False  # choosing single notifications in the app; OFF until the admin turns it on
+BASE["features"]["adStoryPages"] = False  # a story ad may have up to five pages (adPages.ts); one page while OFF
 BASE["features"]["adCards"] = False  # a carousel ad shows all its cards, an event ad its time and place; OFF until the admin turns it on
 for _k in ("adEnquiries", "adArea"): BASE["features"].setdefault(_k, False)   # R153: in the app, a campaign that asks for messages or a form, and the choice of where it runs
 BASE["features"]["adLeadForm"] = False  # a lead-form ad opens its short form inside the app, OFF until the admin turns it on
@@ -726,7 +727,7 @@ def followers(db: Session, uid: str) -> int:
     return remember(("followers", uid), lambda: _followers(db, uid))
 
 def _followers(db: Session, uid: str) -> int:
-    return db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", M.Edge.target == uid)) or 0
+    from .follower_counts import count; return count(db, uid)      # a big number is kept for a minute
 
 META_KEY = "cfg:meta"
 META_KEYS = ("layers", "zones", "slabs", "langs", "ver", "camps", "schedules", "rollouts", "holds", "modes", "rules", "userToggles", "where")      # every key _meta builds: a cached meta missing one is a miss (a partial write)

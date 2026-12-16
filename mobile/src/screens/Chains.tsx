@@ -20,7 +20,7 @@ import { CanvasText } from '../components/CanvasText';
 import { VibeMoji } from '../components/VibeMoji';
 import { MoodAvatar } from '../components/Signature';
 import { isVideoUrl } from '../lib/uploads';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { call, online } from '../lib/api';
 import { useFeature } from '../lib/config';
 import { useChat } from '../chat/useChat';

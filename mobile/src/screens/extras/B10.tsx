@@ -13,7 +13,6 @@ import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToas
 import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { parseWhen } from '../../lib/whenField';
-import type { AddonEntry } from './B2';
 import { Ev } from '../../lib/motionEvent';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -310,15 +309,3 @@ export function EventCountdowns() {
     </>}
   </Screen>{toast}</View>;
 }
-
-export const SCREENS: Record<string, React.ComponentType<any>> = {
-  SunriseNotes, RemixRelays, RemixRelayChain, NeighbourNod, CreatorPollsBoard, CreatorPollsOf, ComplimentCards, ComplimentShelf, EventCountdowns,
-};
-export const ENTRIES: AddonEntry[] = [
-  { route: 'SunriseNotes', title: 'Sunrise Notes', sub: 'A note that appears on your profile at sunrise', icon: 'spark', module: 'glow', flag: 'glow.sunriseNotes' },
-  { route: 'RemixRelays', title: 'Remix Relay', sub: 'Chain stories, one line each', icon: 'link', module: 'glow', flag: 'glow.remixRelay' },
-  { route: 'NeighbourNod', title: 'Neighbour Nod', sub: 'Nod at neighbours; you both see it if it is mutual', icon: 'pin', module: 'glow', flag: 'glow.neighbourNod' },
-  { route: 'CreatorPollsBoard', title: 'Creator Polls Board', sub: 'Pin questions, fans vote, post the outcome', icon: 'chart', module: 'glow', flag: 'glow.creatorPollsBoard' },
-  { route: 'ComplimentCards', title: 'Compliment Cards', sub: 'Cards for friends, shown on their shelf', icon: 'gift', module: 'glow', flag: 'glow.complimentCards' },
-  { route: 'EventCountdowns', title: 'Event Countdowns', sub: 'Count down to events, remind followers', icon: 'calendar', module: 'glow', flag: 'glow.eventCountdowns' },
-];
