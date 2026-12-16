@@ -224,8 +224,9 @@ def plan_of(p: Project, seen: dict[str, dict], names: dict[str, str], text: str,
     """Suggestions, each with what it changes in plain numbers. Times are those of the file, so they stay right whatever is done first."""
     a = asked(text); none = not a; steps: list[dict] = []; used = {}
     for c in p.clips:
-        if c.kind == "video": used.setdefault(c.url, []).append((c.start, c.end))
-    kept = lambda u, s, e: any(min(e, z) - max(s, b) > 0.05 for b, z in used[u])      # noqa: E731
+        if c.kind == "video": used.setdefault(c.url, []).append((c.start, c.end, c.speed))
+    kept = lambda u, s, e: any(min(e, z) - max(s, b) > 0.05 for b, z, _ in used[u])      # noqa: E731
+    left = lambda xs: sum(max(0.0, min(x["to"], z) - max(x["from"], b)) / v for x in xs for b, z, v in used[x["url"]])      # noqa: E731  what it really takes out of the film as it is now
     def add(kind: str, says: str, why: str, edits: list, on: bool = True, saves: float = 0):
         if edits: steps.append({"id": f"{kind}{len(steps)}", "kind": kind, "says": says, "why": why, "on": on, "saves": round(saves, 1), "edits": edits})
     cut = lambda u, s, e: {"op": "cut", "url": u, "from": round(s, 2), "to": round(e, 2)}      # noqa: E731
@@ -238,15 +239,15 @@ def plan_of(p: Project, seen: dict[str, dict], names: dict[str, str], text: str,
                 if not drop or not kept(u, lines[g["keep"]]["at"], lines[g["keep"]]["until"]): continue
                 e = [cut(u, lines[i]["at"], lines[i + 1]["at"] if i + 1 < len(lines) and lines[i + 1]["at"] - lines[i]["until"] < 3 else lines[i]["until"]) for i in drop]; gone[u] += [(x["from"], x["to"]) for x in e]
                 says = " ".join(w["w"] for w in lines[g["keep"]]["words"])[:60]
-                add("takes", f"Keep take {g['lines'].index(g['keep']) + 1} of “{says}”", f"You said it {len(g['lines'])} times", [*e, {"op": "note", "url": u, "takes": [{"n": k + 1, "from": lines[i]["at"], "to": lines[i]["until"], "keep": i == g["keep"]} for k, i in enumerate(g["lines"])]}], saves=sum(x["to"] - x["from"] for x in e))
+                add("takes", f"Keep take {g['lines'].index(g['keep']) + 1} of “{says}”", f"You said it {len(g['lines'])} times", [*e, {"op": "note", "url": u, "takes": [{"n": k + 1, "from": lines[i]["at"], "to": lines[i]["until"], "keep": i == g["keep"]} for k, i in enumerate(g["lines"])]}], saves=left(e))
         if none or a.get("fillers"):
             e = [cut(u, w["at"], w["until"]) for w in v.get("words") or [] if re.sub(r"\W", "", w["w"].lower()) in FILLERS and kept(u, w["at"], w["until"]) and not any(s <= w["at"] < z for s, z in gone[u])]
-            add("fillers", f"Take out “um” and “uh”, {len(e)} times", "Short sounds between words", e[:200], saves=sum(x["to"] - x["from"] for x in e))
+            add("fillers", f"Take out “um” and “uh”, {len(e)} times", "Short sounds between words", e[:200], saves=left(e))
         if none or a.get("pauses"):
             talk = v.get("words") or []
             # a word the reader heard is never cut, however quiet it was
-            e = [cut(u, s + 0.2, z - 0.2) for s, z in v.get("quiet") or [] if z - s >= 0.9 and kept(u, s, z) and not any(w["at"] < z - 0.2 and w["until"] > s + 0.2 for w in talk) and not any(b <= s + 0.2 < x for b, x in gone[u])]
-            add("pauses", f"Take out {len(e)} long pause{'s' if len(e) != 1 else ''}", "Nobody speaks there", e[:200], saves=sum(x["to"] - x["from"] for x in e))
+            e = [cut(u, s + 0.2, z - 0.2) for s, z in v.get("quiet") or [] if z - s >= 0.9 and left([cut(u, s + 0.2, z - 0.2)]) >= 0.3 and not any(w["at"] < z - 0.2 and w["until"] > s + 0.2 for w in talk) and not any(b <= s + 0.2 < x for b, x in gone[u])]
+            add("pauses", f"Take out {len(e)} long pause{'s' if len(e) != 1 else ''}", "Nobody speaks there", e[:200], saves=left(e))
     if (none or a.get("words")) and not items(p, "captions"):
         per = int((style or {}).get("capWords") or 5); e = [{"op": "captions", "url": u, "items": captions_of(lines_of(v["words"]), per)[:600]} for u in used if (v := seen.get(u)) and v.get("words")]
         add("words", "Words on the film", "From what was said. You can change each line", [x for x in e if x["items"]])

@@ -32,6 +32,7 @@ GIVEN = {
     "ownpeople": (["{u}", "{u}:*", "*:{u}"], lambda v: {**some("off", "state", "at")(v), **({"notes": json.loads(decrypt(v["notes"]))} if v.get("notes") else {})}),      # what they want to see, their own notes, and the yes between two people
     "owntogether": (["*:{u}"], lambda v: {**some("app", "at", "ends")(v), **(json.loads(decrypt(v["enc"])) if v.get("enc") else {})}),      # the order they started in a chat, and their own line
     "ownbills": (["{u}"], some("office", "shared")),      # My bills: which ones the office pays, and which are on a Tab in a chat
+    "studiomine": (["{u}"], some("off")),      # which parts of the studio they hid for themselves
     "studiobrand": (["{u}"], some("name", "logo", "colours")),      # Video studio: their own logo, name and colours
     "studiostyle": (["{u}"], lambda v: {"items": [{k: x for k, x in s.items() if k != "was"} for s in v.get("items") or []]}),      # their saved styles
     "studiohist": (["=owner"], lambda v: {"rows": [{k: x.get(k) for k in ("version", "at", "body")} for x in v.get("rows") or []]}),      # earlier versions of their films

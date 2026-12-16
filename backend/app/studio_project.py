@@ -23,6 +23,7 @@ from .video_edit import Track
 
 router = APIRouter(tags=["studio"])
 BASE["features"].setdefault("studioProjects", False)
+MINE = "studiomine"
 HIST, DOC, KEEP, MAX_HIST, GAP_MS = "studiohist", "studiodoc", 20, 2_000_000, 5 * 60_000
 URL = r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$"
 FPS, MAX_CLIPS, MAX_EXTRA, MAX_SOUND, MAX_LAYER, MAX_CAPS = 30, 200, 40, 20, 40, 600
@@ -132,7 +133,26 @@ def _on(db: Session, u: M.User):
 
 def parts(db: Session, u: M.User, side: str = "glow") -> dict[str, bool]:
     from .studio_jobs import _tool
-    p = _tool(db, u, "project", side).get("parts") or {}; return {k: p.get(k) is not False for k in PARTS}
+    p = _tool(db, u, "project", side).get("parts") or {}; mine = own_off(db, u.id); return {k: p.get(k) is not False and k not in mine for k in PARTS}
+
+
+def own_off(db: Session, uid: str) -> set[str]:
+    """What the person hid for themselves. It only ever takes away; what staff switched off stays off."""
+    r = db.get(M.KV, (MINE, uid)); return set((r.value.get("off") if r else None) or []) & set(PARTS)
+
+
+class MineIn(BaseModel): off: list[Literal[tuple(PARTS)]] = Field(max_length=20)      # type: ignore[valid-type]
+
+
+@router.get("/studio/mine")
+def mine_(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    from .studio_jobs import _tool
+    _on(db, u); p = _tool(db, u, "project", "glow").get("parts") or {}; off = own_off(db, u.id); return {"items": [{"key": k, "label": v, "on": k not in off} for k, v in PARTS.items() if p.get(k) is not False]}
+
+
+@router.put("/studio/mine")
+def put_mine(b: MineIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    _on(db, u); db.merge(M.KV(ns=MINE, key=u.id, value={"off": sorted(set(b.off))})); db.commit(); return mine_(u, db)
 
 
 def need(db: Session, u: M.User, part: str, side: str = "glow") -> None:
@@ -269,4 +289,5 @@ def restore(did: str, b: RestoreIn, u: M.User = Depends(current_user), db: Sessi
 
 
 def erase(db: Session, uid: str) -> None:
+    if r := db.get(M.KV, (MINE, uid)): db.delete(r)
     for r in db.scalars(select(M.KV).where(M.KV.ns.in_((HIST, DOC)), literal_column("(kv.value ->> 'owner')", String) == uid)): db.delete(r)

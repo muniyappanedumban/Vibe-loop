@@ -91,3 +91,10 @@ def test_my_brand_takes_only_an_own_picture(client, riya):
     logo, hers = put("image", "png", "image/png", None), put("image", "png", "image/png", None, owner="usr_admin"); go = lambda **b: client.put("/studio/brand", headers=riya, json=b).status_code      # noqa: E731
     assert go(name="Clay", logo=logo, colours=["#112233"]) == 200 and client.get("/studio/brand", headers=riya).json()["logo"] == logo
     assert go(logo=hers) == 404 and go(colours=["red"]) == 400 and go(logo=put("video", "mp4", "video/mp4", None, 4)) == 400
+
+
+def test_a_pause_that_was_taken_out_is_not_offered_again():
+    u = "/media/a.mp4"; seen = {u: {"quiet": [[3, 6]], "words": [], "silent": False}}
+    def steps(*clips): return [s for s in SS.plan_of(SP.read({"v": 2, "clips": [{"url": u, **c} for c in clips]}), seen, {}, "take out the pauses", None) if s["kind"] == "pauses"]
+    assert steps({"start": 0, "end": 10})[0]["saves"] == 2.6 and steps({"start": 0, "end": 10, "speed": 2})[0]["saves"] == 1.3
+    assert steps({"start": 0, "end": 3.2}, {"start": 5.8, "end": 10}) == [] and steps({"start": 4, "end": 10})[0]["saves"] == 1.8

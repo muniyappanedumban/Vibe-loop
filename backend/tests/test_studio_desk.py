@@ -58,3 +58,11 @@ def test_smart_parts_close_their_doors(client, riya, admin, monkeypatch):
     assert client.put("/admin/config/mode:glow", headers=admin, json={"studioTools": {"project": {"parts": {"brand": False, "styles": False}}}}).status_code == 200
     assert client.get("/studio/brand", headers=riya).status_code == 403 and client.get("/studio/styles", headers=riya).status_code == 403
     assert json.loads(client.get("/studio/limits", headers=riya).text)["parts"]["shorts"] is True
+
+
+def test_a_person_hides_a_part_for_themselves_only(client, riya, admin):
+    got = lambda: client.get("/studio/limits", headers=riya).json()["parts"]      # noqa: E731
+    assert client.put("/studio/mine", headers=riya, json={"off": ["clean"]}).status_code == 200 and got()["clean"] is False and got()["brand"] is True
+    assert client.put("/studio/mine", headers=riya, json={"off": ["rooms"]}).status_code == 422
+    assert client.put("/admin/config/base", headers=admin, json={"studioTools": {"project": {"parts": {"brand": False}}}}).status_code == 200
+    assert "brand" not in [x["key"] for x in client.get("/studio/mine", headers=riya).json()["items"]] and client.put("/studio/mine", headers=riya, json={"off": []}).status_code == 200 and got()["brand"] is False and got()["clean"] is True

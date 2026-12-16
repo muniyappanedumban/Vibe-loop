@@ -48,7 +48,20 @@ export function StudioEditor({ route, navigation }: any) {
       {ask === d.id ? <><Text style={[T.body, { marginTop: 8 }]}>{w('delete_sure', 'Delete this film? It can’t be brought back. Your own videos stay.')}</Text><View style={[wrap, { marginTop: 8 }]}>
         <Btn small kind="danger" title={w('delete', 'Delete')} onPress={() => deleteDraft(d.id).then(() => { setAsk(null); load(); }, e => show(tell(e), 'err'))} /><Btn small kind="ghost" title={w('no', 'No')} onPress={() => setAsk(null)} /></View></>
         : <View style={[wrap, { marginTop: 8 }]}><Btn small title={w('open', 'Open')} onPress={() => navigation.push('StudioEditor', { id: d.id })} /><Btn small kind="ghost" title={w('delete', 'Delete')} onPress={() => setAsk(d.id)} /></View>}</Card>; })}
+    <MyParts show={show} />
   </Screen>{toast}</View>;
+}
+
+const HOW: [string, string][] = [['h1', 'Put in your videos and photos. They are never changed; only your film is.'], ['h2', 'Cut, add words and music. Everything is saved as you work, and Undo takes any step back.'], ['h3', '“See it whole” makes a small quick look. “Make the film” makes the sharp one.'],
+  ['h4', 'Every finished film is looked over: length, sound, black parts and captions.'], ['h5', 'Nothing is posted or sent before you press the button for it.']];
+/** Help, and the parts a person wants to see. What staff switched off isn't in the list. */
+function MyParts({ show }: { show: (m: string, k?: any) => void }) {
+  const [open, setOpen] = useState<'help' | 'parts' | null>(null); const [xs, setXs] = useState<{ key: string; label: string; on: boolean }[] | null>(null);
+  useEffect(() => { call<{ items: typeof xs }>('GET', '/studio/mine').then(r => setXs(r.items), () => {}); }, []); if (!xs) return null;
+  const flip = (k: string, v: boolean) => { const was = xs, now = xs.map(x => (x.key === k ? { ...x, on: v } : x)); setXs(now); call<{ items: typeof xs }>('PUT', '/studio/mine', { off: now.filter(x => !x.on).map(x => x.key) }).then(r => setXs(r.items), e => { setXs(was); show(tell(e), 'err'); }); };
+  return <View style={gap}><View style={wrap}>{xs.some(x => x.key === 'help' && x.on) ? <Btn small kind="ghost" title={w('how', 'How it works')} onPress={() => setOpen(open === 'help' ? null : 'help')} /> : null}<Btn small kind="ghost" title={w('my_parts', 'Parts I use')} onPress={() => setOpen(open === 'parts' ? null : 'parts')} /></View>
+    {open === 'help' ? <Card style={{ marginTop: 10 }}>{HOW.map(([k, t], i) => <Text key={k} style={[T.body, { marginTop: i ? 8 : 0 }]}>{i + 1}. {w(k, t)}</Text>)}</Card> : null}
+    {open === 'parts' ? <Card style={{ marginTop: 10 }}>{xs.map(x => <ToggleRow key={x.key} label={w('p_' + x.key, x.label)} value={x.on} onChange={v => flip(x.key, v)} />)}</Card> : null}</View>;
 }
 
 /** The clips, the words, the extra pictures and the music on one line of time. Tap to choose, tap the ruler to go there. */
