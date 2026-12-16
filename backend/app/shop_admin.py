@@ -75,7 +75,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopPicture": ("Opening picture", "A picture when the shop opens, once a day. One tap skips it.", "Extras"),
     "shopGames": ("Games while you wait", "An order on its way has a button to the games. The order stays on top, nothing can be won.", "Extras"),
     "shopManyPictures": ("Pictures for many products", "A store makes one ad picture for each chosen product, in one go.", "Extras"),
-    "shopHoods": ("Products in Hoods", "Stores show products on a Hood's board. The Hood's admins decide.", "Extras"),
+    "shopHoods": ("Products on community boards", "Stores show products on a community's board. That community's admins decide.", "Extras"),
     "shopFeatured": ("Shop ads", "A store pays to be shown first. Marked Sponsored.", "Extras"),
     "shopWallet": ("Wallets", "Stores and delivery people keep money for LoopVib's plans and fees only.", "Money"),
     "shopCash": ("Cash on delivery", "The buyer pays at the door.", "Money"),

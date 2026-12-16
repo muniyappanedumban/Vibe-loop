@@ -87,6 +87,7 @@ RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admi
            ("/admin/ent/companies/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),      # a company's id is its advertiser's id
            ("/admin/travel/suggestions/", "sid", lambda: (__import__("app.travel", fromlist=["TravelSuggestion"]).TravelSuggestion, "user_id")),      # a place somebody sent: not decided by the sender
            ("/admin/shop-vehicles/", "vid", lambda: (__import__("app.shop_vehicles", fromlist=["ShopVehicle"]).ShopVehicle, "owner_id")),      # the shop's owner
+           ("/admin/message-plans/", "owner", lambda: (M.User, "id")),      # the business's owner
            ("/admin/chains/", "sid", lambda: (M.Spark, "author_id")),      # the writer of the story
            ("/admin/magic-edit/people/", "handle", lambda: (M.User, "id")),      # named by @ID
            ("/admin/ent/requests/", "rid", lambda: (__import__("app.enterprise_models", fromlist=["EntRequest"]).EntRequest, "user_id")),

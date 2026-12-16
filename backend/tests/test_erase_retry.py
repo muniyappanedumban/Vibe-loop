@@ -148,6 +148,7 @@ def fill(db, uid, other):
         for k in c.table.constraints:      # "col IN ('a', …)": the first of them
             m = isinstance(k, sa.CheckConstraint) and re.search(rf"\b{c.name}\s+IN\s*\(\s*'([^']*)'", str(k.sqltext), re.I)
             if m: return m[1]
+            if b := isinstance(k, sa.CheckConstraint) and re.search(rf"\b{c.name}\s+BETWEEN\s+(\d+)\s+AND", str(k.sqltext), re.I): return int(b[1])
         n[0] += 1; ty = c.type
         if c.name in ("held", "damaged") and c.table.name == "shop_stock": return 0      # ck_shop_stock_enough: never more held than there is
         if isinstance(ty, sa.Boolean): return False
@@ -227,7 +228,7 @@ def test_pause(tries, h): assert E.pause(tries) == h * HOUR
 def test_nothing_blocks_a_step():
     """Nothing points at a row a step deletes without going with it, so no step fails for good. A new table that breaks this is seen here."""
     from app.db import Base
-    md = Base.metadata.tables; seen = {t for t, _ in steps()}; todo = list(seen); blocked = []
+    md = Base.metadata.tables; seen = {t for t, c in steps() if (t, c) not in RT.DETACH}; todo = list(seen); blocked = []
     while todo:
         t = todo.pop()
         for ch in md.values():

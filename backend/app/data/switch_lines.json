@@ -3612,8 +3612,8 @@
     "line": "An order on its way has a button to the games. The order stays on top, nothing can be won."
   },
   "shopHoods": {
-    "name": "Products in Hoods",
-    "line": "Stores show products on a Hood's board. The Hood's admins decide."
+    "name": "Products on community boards",
+    "line": "Stores show products on a community's board. That community's admins decide."
   },
   "shopManyPictures": {
     "name": "Pictures for many products",
