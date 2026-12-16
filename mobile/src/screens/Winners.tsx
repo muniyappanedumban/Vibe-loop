@@ -19,7 +19,7 @@ export function GamePrizes() {
   const on = useOn('gameRewards'); const { d, err, load } = useGet<{ items: { key: string; type: string; name: string; amount?: number | null; status: string; at: number }[]; note: string }>(on ? '/me/r78/rewards' : null); const title = $t("app.screens.Winners.prizes", "My prizes");
   if (!on) return <Off title={title} />;
   return <Screen onRefresh={load}><Header title={title} />
-    {d?.items.length ? <Card>{d.items.map(r => <Row key={r.key} icon="gift" title={r.name} sub={`${rewardLine(r)} · ${day(r.at)}`} />)}</Card> : <LoadState loading={!d && !err} err={err} onRetry={load} empty={d ? $t("app.screens.Winners.no_prizes", "No prizes yet.") : null} />}
+    {d?.items.length ? <Card>{d.items.map(r => <Ev key={r.key} motionKey="glow.game_shared_reward" kind="pop"><Row icon="gift" title={r.name} sub={`${rewardLine(r)} · ${day(r.at)}`} /></Ev>)}</Card> : <LoadState loading={!d && !err} err={err} onRetry={load} empty={d ? $t("app.screens.Winners.no_prizes", "No prizes yet.") : null} />}
     {d ? <Text style={[T.small, { marginTop: S.md }]}>{d.note}</Text> : null}<DetailsForm /></Screen>;
 }
 

@@ -1,4 +1,6 @@
+import { StoryCommentsChoice } from '../components/StoryMore';
 import { OffNote } from '../components/OffNote';
+import { ArrangePosts, FriendsLikesChoice } from '../components/SocialExtras';
 // Glow gaps batch 2 (tab vibeloop7; server backend/app/glow_profile.py): Profile Preview + Preview Grid, Thought Chain, profile layout and
 // hidden numbers. Each reads its own switch with === true.
 import { t as $t } from '../lib/config';
@@ -6,7 +8,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, Pressable } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { T, S } from '../theme/tokens';
-import { Screen, Header, Card, Chip, Row, Toggle } from '../components/UI';
+import { Screen, Header, Card, Chip, Row, Toggle, useToast } from '../components/UI';
 import { call } from '../lib/api';
 import { useSwitch } from '../lib/config';
 import { useSocial } from '../store/useSocial';
@@ -50,15 +52,33 @@ export function ThoughtChain({ route }: any) {
   </Screen>;
 }
 
+/** L1138 on the page of a thought: open its chain; the author also puts it after an earlier thought of their own, or takes it out. */
+export function ThoughtLinks({ p, show }: { p: any; show: (m: string, k?: 'err') => void }) {
+  const on = useSwitch('thoughtChains') && p.kind === 'thought' && !p.scheduled; const nav = useNavigation<any>();
+  const [n, setN] = useState(0); const [list, setList] = useState<any[] | null>(null); const [tied, setTied] = useState(!!p.canvas?.chainOf); const [busy, setBusy] = useState(false);
+  const count = () => call<any>('GET', `/posts/${encodeURIComponent(p.id)}/chain`).then(r => setN(r.items.length)).catch(() => {});
+  useEffect(() => { setTied(!!p.canvas?.chainOf); setList(null); setN(0); if (on) count(); }, [p.id, on]);
+  if (!on || (!p.mine && n < 2)) return null;
+  const put = (after: string | null) => { if (busy) return; setBusy(true); call('PUT', `/posts/${encodeURIComponent(p.id)}/chain`, { after }).then(() => { setTied(!!after); setList(null); return count(); }).catch(e => show(e?.message ?? $t("app.screens.GlowProfile.chain_failed", "That did not work. Try again."), 'err')).finally(() => setBusy(false)); };
+  const pick = () => { if (list) { setList(null); return; } call<any>('GET', '/users/me/posts').then(r => setList((r.items ?? []).filter((x: any) => x.kind === 'thought' && x.id !== p.id && !x.scheduled).slice(0, 20))).catch(e => show(e?.message ?? $t("app.screens.GlowProfile.chain_failed", "That did not work. Try again."), 'err')); };
+  return <Card style={{ marginTop: S.sm }}>
+    {n > 1 ? <Row icon="link" title={$t("app.screens.GlowProfile.chain_title", "Thought chain")} sub={$t("app.screens.GlowProfile.chain_count", "{n} thoughts").replace('{n}', String(n))} onPress={() => nav.navigate('ThoughtChain', { id: p.id })} /> : null}
+    {p.mine ? tied ? <Row icon="close" title={$t("app.screens.GlowProfile.chain_out", "Take this thought out of the chain")} onPress={() => put(null)} />
+      : <Row icon="plus" title={$t("app.screens.GlowProfile.chain_add", "Put it after an earlier thought")} onPress={pick} /> : null}
+    {list ? list.length ? list.map(x => <Row key={x.id} title={String(x.text || $t("app.screens.GlowProfile.chain_untitled", "A thought")).slice(0, 80)} onPress={() => put(x.id)} />) : <Text style={T.small}>{$t("app.screens.GlowProfile.chain_none", "You have no other thoughts yet.")}</Text> : null}
+  </Card>;
+}
+
 type Layout = 'grid' | 'list' | 'featured';
 /** L67 layout + L1676 hidden numbers. */
 export function ProfileOptions() {
   const layoutOn = useSwitch('profileLayout'); const metricsOn = useSwitch('hideMetrics'); const p = useSocial(s => s.privacy); const setPrivacy = useSocial(s => s.setPrivacy);
-  const [layout, setLayout] = useState<Layout>('grid');
+  const [layout, setLayout] = useState<Layout>('grid'); const orderOn = useSwitch('profileOrder'), friendsOn = useSwitch('videosFriends'); const { show, toast } = useToast();
   useEffect(() => { if (layoutOn) call<any>('GET', '/users/me/layout').then(r => setLayout(r.layout)).catch(() => {}); }, [layoutOn]);
   const pick = (l: Layout) => { setLayout(l); call('PUT', '/me/profile-layout', { layout: l }).catch(() => {}); };
-  return <Screen><Header title={$t("app.screens.GlowProfile.options_title", "Profile look and numbers")} sub={$t("app.screens.GlowProfile.options_sub", "How your profile is laid out and which numbers others see")} />
-    {!layoutOn && !metricsOn ? <Off /> : null}
+  return <><Screen><Header title={$t("app.screens.GlowProfile.options_title", "Profile look and numbers")} sub={$t("app.screens.GlowProfile.options_sub", "How your profile is laid out and which numbers others see")} />
+    {!layoutOn && !metricsOn && !orderOn && !friendsOn ? <Off /> : null}
+    <ArrangePosts show={show} /><FriendsLikesChoice /><StoryCommentsChoice />
     {layoutOn ? <Card style={{ marginBottom: S.md }}>
       <Text style={T.h3}>{$t("app.screens.GlowProfile.layout", "Layout")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: S.sm }}>
@@ -72,5 +92,5 @@ export function ProfileOptions() {
       <Row icon="chat" title={$t("app.screens.GlowProfile.hide_comment_count", "Hide comment counts")} right={<Toggle value={!!p.hideCommentCount} onChange={v => setPrivacy('hideCommentCount', v)} label={$t("app.screens.GlowProfile.hide_comment_count", "Hide comment counts")} />} />
       <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.GlowProfile.you_still_see", "You still see your own numbers.")}</Text>
     </Card> : null}
-  </Screen>;
+  </Screen>{toast}</>;
 }

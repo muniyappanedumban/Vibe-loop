@@ -21,6 +21,7 @@ function Line({ f, at, first, onMap }: { f: Fact; at: number; first: boolean; on
     {f.text ? <Text style={[T.body, { marginTop: 2 }]}>{f.text}</Text> : null}
     {f.opens && f.closes ? <Text style={[T.body, { marginTop: 2 }]}>{`${clock(f.opens)} ${$t(K + 'to', "to")} ${clock(f.closes)}`}</Text> : null}
     {g ? <Text style={[T.body, { marginTop: 4, fontWeight: '700', color: g.open ? C.ink : C.danger }]}>{g.open ? `${$t(K + 'gate_open', "Open now. Closes in")} ${minutes(g.left)}.` : `${$t(K + 'gate_shut', "Closed now. Opens in")} ${minutes(g.left)}.`}</Text> : null}
+    {f.note ? <Text style={[T.small, { marginTop: 4, fontWeight: '700', color: C.ink }]}>{$t(K + 'confirm', "Please confirm with the station before you go.")}</Text> : null}
     {f.old ? <Text style={[T.small, { marginTop: 4 }]}>{$t(K + 'old', "Price and timing are being checked again. See the source.")}</Text> : null}
     <Text style={[T.small, { marginTop: 4, color: C.inkSoft }]}>{[f.town, months, f.checked ? `${$t(K + 'checked', "Checked")} ${day(f.checked)}` : ''].filter(Boolean).join(' · ')}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 }}><Btn small kind="ghost" icon="globe" title={f.source} onPress={() => openLinkSafely(f.url)} />{onMap ? <Btn small kind="ghost" icon="pin" title={$t(K + 'map', "On the map")} onPress={onMap} /> : null}</View>

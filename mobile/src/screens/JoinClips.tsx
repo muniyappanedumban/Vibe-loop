@@ -2,7 +2,7 @@
 // real MP4 (POST /cutroom/jobs, poll GET /cutroom/jobs/{id}); then post it as a Drop. Nothing is faked on the phone.
 import { t as $t } from '../lib/config';
 import { WAITING, waitJob } from '../lib/jobWait';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { View, Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Chip, Field, useToast } from '../components/UI';
@@ -22,9 +22,11 @@ import { cutToBeats } from '../lib/beatCuts';
 import { uploadMedia } from '../lib/uploads';
 import { Ev } from '../lib/motionEvent';
 import { StudioProjects } from '../components/StudioProjects';
+import { fitSlots, slotsOf } from '../lib/socialMore';
 import type { Clip, Edit } from '../lib/studioProject';
 
-export function JoinClips({ navigation }: any) {
+export function JoinClips({ navigation, route }: any) {
+  const slots = useMemo(() => slotsOf(route?.params?.slots), [route?.params?.slots]);      // "Use as template" with the cuts of a video (flicksCuts, OFF)
   const { toast, show } = useToast(); const [clips, setClips] = useState<Clip[]>([]); const [speed, setSpeed] = useState(1); const [phase, setPhase] = useState<'pick' | 'working' | 'done'>('pick');
   const [vo, setVo] = useState<{ uri: string; url?: string } | null>(null); const [keepOrig, setKeepOrig] = useState(true);
   // #299 music mix (admin switch cutroomMix): pick a cleared library sound; music ducks under your voice, mix is loudness-normalised.
@@ -48,7 +50,7 @@ export function JoinClips({ navigation }: any) {
   const [out, setOut] = useState<{ mediaUrl: string; view?: string; durationSec?: number } | null>(null); const [caption, setCaption] = useState(''); const [note, setNote] = useState('');
   const add = async () => {
     const xs = await pickMany('gallery', { allow: 'videos', max: 10 - clips.length });
-    setClips(c => [...c, ...xs.map(x => ({ uri: x.uri, mime: x.mime, name: x.name, dur: Math.round(x.durationSec ?? 0), start: '0', end: String(Math.round(x.durationSec ?? 0) || '') }))].slice(0, 10));
+    setClips(c => fitSlots([...c, ...xs.map(x => ({ uri: x.uri, mime: x.mime, name: x.name, dur: Math.round(x.durationSec ?? 0), start: '0', end: String(Math.round(x.durationSec ?? 0) || '') }))].slice(0, 10), slots.map((n, i) => (i < c.length ? 0 : n))));
   };
   const touch = useSimple();   // simple LoopVib (OFF): drag the ends to trim, hold the grip and drag to reorder; the fields and Up / Down stay
   const move = (i: number, d: number) => setClips(c => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return n; [n[i], n[j]] = [n[j], n[i]]; return n; });
@@ -101,6 +103,9 @@ export function JoinClips({ navigation }: any) {
         <Btn title={$t("app.screens.JoinClips.post_as_a_drop", "Post as a Drop")} icon="check" onPress={post} />
         <Btn kind="ghost" title={$t("app.screens.JoinClips.change_it", "Change it")} onPress={() => { setOut(null); setPhase('pick'); }} />
       </Card> : <>
+        {slots.length ? <Card style={{ marginBottom: 8 }}><Text style={T.h3}>{$t("app.screens.SocialMore.shots", "{n} shots to fill").replace('{n}', String(slots.length))}</Text>
+          <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.SocialMore.shots_sub", "Pick your own clips in order. Each is cut to the length of its shot; you can change it.")}</Text>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{slots.map((n, i) => <Chip key={i} label={`${i + 1}: ${n} s`} active={i < clips.length} onPress={add} />)}</View></Card> : null}
         {projects ? <StudioProjects edit={edit} upload={uploadAll} onOpen={openProject} busy={saving || phase === 'working'} setBusy={setSaving} /> : null}
         <DragList on={touch && phase !== 'working'} keys={clips.map((c, i) => `${c.uri || c.url}:${i}`)} onMove={(a, b) => setClips(x => reordered(x, a, b))}>{clips.map((c, i) => <Card key={i} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{$t("app.screens.JoinClips.clip", "Clip")} {i + 1}{c.dur ? ` · ${c.dur} s` : ''}</Text>

@@ -30,9 +30,21 @@ def test_off_by_default_and_hub_lists_real_screens(client, riya, on):
     on(off=("rji",)); assert client.get("/raji/business", headers=riya).status_code == 404
     on(); h = client.get("/raji/business", headers=riya).json()
     tools = {t["id"]: t for t in h["tools"]}
-    assert h["label"] == "RAJI 1.0" and set(tools) == {"describe", "draft", "brief", "video", "photo", "story", "poster", "captions"}
+    assert h["label"] == "RAJI 1.0" and set(tools) == {"describe", "draft", "template", "brief", "video", "photo", "story", "poster", "captions"}
     assert tools["video"]["open"] == "Editor" and tools["poster"]["open"] == "PosterMaker" and tools["story"]["params"] == {"mode": "story"} and tools["describe"]["open"] is None
     assert all(t["on"] for t in tools.values()) and tools["describe"]["left"] == 20 and tools["video"]["left"] is None
+
+
+def test_marketing_tools_are_listed_only_while_their_own_switch_is_on(client, riya, admin, on, monkeypatch):
+    on(); four = {"offer": "OfferMaker", "festival": "FestivalPlanner", "reach": "Business", "versions": "Business"}
+    get = lambda: {t["id"]: t for t in client.get("/raji/business", headers=riya).json()["tools"]}      # noqa: E731
+    assert not set(four) & set(get())
+    monkeypatch.setitem(BASE["features"], "adsManager", True)
+    for k in ("adsOffer", "adsFestival", "adsReach", "adsVersions"): monkeypatch.setitem(BASE["features"], k, True)
+    h = get(); assert {t: h[t]["open"] for t in four} == four and all(h[t]["on"] for t in four)
+    assert client.put("/raji/business/me", headers=riya, json={"tools": {"offer": False}}).status_code == 200      # each person's own choice
+    h = get(); assert (h["offer"]["on"], h["offer"]["why"]) == (False, "you") and h["festival"]["on"]
+    monkeypatch.setitem(BASE["features"], "adsManager", False); assert not set(four) & set(get())
 
 
 def test_description_uses_only_the_owners_words(client, riya, on, monkeypatch):
@@ -100,3 +112,14 @@ def test_the_shops_own_answers_become_drafts_and_a_weak_match_is_no_match(client
     assert client.put("/raji/business/faq", headers=riya, json={"items": [{"q": "x", "a": "y"}]}).status_code == 422
     assert client.put("/raji/business/faq", headers=riya, json={"items": [items[0]] * 31}).status_code == 422
     on(off=("rajiBusiness",)); assert client.get("/raji/business/faq", headers=riya).status_code == 404 and client.put("/raji/business/faq", headers=riya, json={"items": []}).status_code == 404
+
+
+def test_a_template_draft_keeps_its_fields_and_adds_no_facts(client, riya, on, monkeypatch):
+    on(); ask = lambda: client.post("/raji/business/template", headers=riya, json={"about": "Your order {{order}} is ready"}).json()
+    plain = "Hi {{name}}, your order {{order}} is ready."
+    monkeypatch.setattr("app.rji_models.generate", lambda *a, **k: None); assert ask()["text"] == plain
+    for bad in ("Hi {{name}}, your order is ready.", "Hi {{name}}, order {{order}} is ready, 20% off!", "Hi {{name}}, {{order}} is ready: http://x.in"):
+        monkeypatch.setattr("app.rji_models.generate", lambda *a, t=bad, **k: {"text": t}); assert ask()["text"] == plain
+    monkeypatch.setattr("app.rji_models.generate", lambda *a, **k: {"text": "Hello {{name}}, good news: order {{order}} is ready."}); assert ask()["text"].startswith("Hello {{name}}")
+    client.put("/raji/business/me", headers=riya, json={"tools": {"template": False}})
+    assert client.post("/raji/business/template", headers=riya, json={"about": "Your order is ready"}).status_code == 403

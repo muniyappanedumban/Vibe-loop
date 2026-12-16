@@ -1,3 +1,4 @@
+import { Ev } from '../lib/motionEvent';
 // vlq #378 trim slider: drag the two handles to pick the part of the video to keep. The window can't exceed `maxLen`
 // (the admin limit for Short or Full video) or go under `minLen`. No extra native module: PanResponder + layout width.
 import { t as $t } from '../lib/config';
@@ -23,7 +24,7 @@ export function TrimBar({ duration, start, end, maxLen, minLen = 1, onChange }: 
   };
   const ps = useRef(pan('start')).current, pe = useRef(pan('end')).current;
   const x = (t: number) => (t / Math.max(0.1, duration)) * w; const len = end - start; const over = len > maxLen + 0.05;
-  return <View style={{ marginTop: 10 }}>
+  return <Ev motionKey="glow.trim_handles" kind="rise"><View style={{ marginTop: 10 }}>
     <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ height: 44, justifyContent: 'center' }} accessibilityLabel={`Trim from ${start.toFixed(1)} to ${end.toFixed(1)} seconds`}>
       <View style={{ height: 8, borderRadius: 4, backgroundColor: C.line }} />
       <View style={{ position: 'absolute', left: x(start), width: Math.max(4, x(end) - x(start)), height: 8, borderRadius: 4, backgroundColor: over ? C.danger : C.violet }} />
@@ -32,5 +33,5 @@ export function TrimBar({ duration, start, end, maxLen, minLen = 1, onChange }: 
         style={{ position: 'absolute', left: x(t) - 12, width: 24, height: 36, borderRadius: 8, backgroundColor: '#fff', borderWidth: 3, borderColor: over ? C.danger : C.violet }} />)}
     </View>
     <Text style={{ fontSize: 12, color: over ? C.danger : C.inkSoft, fontWeight: '600' }}>{start.toFixed(1)}s → {end.toFixed(1)}s · {len.toFixed(1)}{$t("app.components.TrimBar.s_of", "s of")} {maxLen}{$t("app.components.TrimBar.s_max", "s max")}</Text>
-  </View>;
+  </View></Ev>;
 }

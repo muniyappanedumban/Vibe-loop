@@ -170,7 +170,7 @@ def remove(db: Session, a: M.User, kind: str, x, target: str, quiet: bool = Fals
             elif kind == "job": x.status = "removed"
             elif kind == "idea": x.value = {**x.value, "status": "hidden"}
             else:      # a Mood, a sticker, a business update
-                if kind == "status": B.close_file(db, x)
+                if kind == "status": B.close_file(db, x); __import__("app.mood_archive", fromlist=["forget"]).forget(db, x.id)      # kept by its owner: an appeal that succeeds puts that back too
                 db.delete(x)
         again = B.save(db, uid, label, kind, a.id, seen, quiet)
     if not quiet: taken_down(db, uid, again)

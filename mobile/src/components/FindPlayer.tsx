@@ -1,4 +1,5 @@
 // "Find a player": a game with somebody you don't know (features.gameMatch, OFF). The server pairs people (game_play.py); no words are exchanged and no name is shown.
+import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useRef, useState } from 'react';
 import { Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
@@ -35,5 +36,5 @@ export function FindPlayer({ game, navigation, onWait }: { game: string; navigat
   return <View style={{ marginBottom: S.sm }}>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{wait ? <Btn small kind="ghost" title={$t("app.components.FindPlayer.stop", "Stop looking")} onPress={stop} />
       : <>{old ? <Btn small title={$t("app.components.FindPlayer.go_on", "Go on with your game")} onPress={() => open(old)} /> : null}<Btn small kind="ghost" icon="users" title={phonesFor(game) === 4 ? $t("app.components.FindPlayer.find_3", "Find 3 players") : $t("app.components.FindPlayer.find", "Find a player")} disabled={busy} onPress={find} /></>}</View>
-    {wait ? <Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 4 }]}>{$t("app.components.FindPlayer.looking", "Looking for a player. Stay on this screen.")}</Text> : msg ? <Text accessibilityRole="alert" style={[T.small, { marginTop: 4 }]}>{msg}</Text> : null}</View>;
+    {wait ? <Ev motionKey="glow.game_shared_lobby_join" kind="rise"><Text accessibilityLiveRegion="polite" style={[T.small, { marginTop: 4 }]}>{$t("app.components.FindPlayer.looking", "Looking for a player. Stay on this screen.")}</Text></Ev> : msg ? <Text accessibilityRole="alert" style={[T.small, { marginTop: 4 }]}>{msg}</Text> : null}</View>;
 }

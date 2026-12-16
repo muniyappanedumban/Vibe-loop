@@ -42,3 +42,10 @@ test('a private video is marked and has no title; the key leaves out the signed 
   const h = P.outside('https://x/a.mp4?sig=2', 'Goa', true); assert.equal(h.hush, true); assert.equal(h.title, '');
   assert.equal(P.levelOf(1, false, null), 1); assert.equal(P.levelOf(1, true, null), 0.4); assert.equal(P.levelOf(1, true, 0.7), 0.7); assert.equal(P.levelOf(0.1, true, 1), 0.1);
 });
+
+test('Videos: hiding and double tap need the admin and the person, and the admin sets the seconds', () => {
+  assert.deepEqual(P.videosFor(null, P.PREFS), { clean: false, tapPause: false, ms: 2000 }); assert.deepEqual(P.videosFor(cfg, P.PREFS), { clean: false, tapPause: false, ms: 2000 });
+  const on = { ...cfg, clean: true, tapPause: true, limits: { ...cfg.limits, hideSec: 4 } }; assert.deepEqual(P.videosFor(on, P.PREFS), { clean: true, tapPause: true, ms: 4000 });
+  assert.deepEqual(P.videosFor({ ...on, limits: { ...cfg.limits, hideSec: 99 } }, { ...P.PREFS, clean: false, tapPause: false }), { clean: false, tapPause: false, ms: 10000 });
+  assert.equal(P.cleanPrefs({ background: false }).clean, true);      // a phone that saved its choices before these two existed
+});

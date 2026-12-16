@@ -114,6 +114,8 @@ def guarded(db: Session, author: M.User, by: M.User) -> bool:
     """Audit C4 (features.commentFilters OFF): the author asked to review comments of people who don't follow them, or of accounts younger than a week.
     Friends are never held. The same hold as for guard words: the author lets a comment through or not. Emojis are guard words."""
     from .realtime import feature
+    from .social_more import keeps_away
+    if keeps_away(db, author, by): return True      # a quiet time from strangers (features.calmTime)
     pv = (author.social or {}).get("privacy") or {}
     if not (pv.get("guardStrangers") is True or pv.get("guardNew") is True) or not feature(db, author, "commentFilters"): return False
     from .v2common import are_friends

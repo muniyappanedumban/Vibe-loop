@@ -69,7 +69,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   useEffect(() => {
     let settle: any; const subs = [
       player.addListener('statusChange', (e: any) => { if (e.status === 'readyToPlay') { const d = player.duration || 0; at.current.len = d; setLen(d); setBad(false); } if (e.status === 'error') setBad(true); }),
-      player.addListener('timeUpdate', (e: any) => { at.current.t = e.currentTime; setT(e.currentTime); if (P.due(usePlaying.getState().stop, Date.now())) set({ playing: false, stop: null }); }),
+      player.addListener('timeUpdate', (e: any) => { at.current.t = e.currentTime; setT(e.currentTime); const d = player.duration || 0; if (d && d !== at.current.len) { at.current.len = d; setLen(d); } if (P.due(usePlaying.getState().stop, Date.now())) set({ playing: false, stop: null }); }),
       player.addListener('playingChange', (e: any) => { clearTimeout(settle); settle = setTimeout(() => { try { if (player.status === 'readyToPlay' && player.playing !== usePlaying.getState().playing) set({ playing: player.playing }); } catch {} }, 500); }),      // the lock screen and headset buttons. Not at once: between the small and the large picture it stops for a moment
       player.addListener('playToEnd', () => { const s = usePlaying.getState(); if (!it.hush) keep(it.key, at.current.len, at.current.len); if (s.stop !== 'end' && s.prefs.autoNext && P.hasNext(s.q)) set({ q: P.next(s.q), playing: true }); else set({ playing: false, stop: null }); }),
     ];
@@ -110,7 +110,7 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   const chat = route === 'ChatRoom' || route === 'TownRoom';      // in a chat it sits on top, so the writing line stays free
   if (!open) return inFull(route) ? null : <View style={[st.mini, chat ? { top: safe.top + 64 } : { bottom: safe.bottom + 84 }, { backgroundColor: C.surface, borderColor: C.line }]}>
     <Pressable onPress={() => set({ open: true })} accessibilityRole="button" accessibilityLabel={L.open} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: S.sm }}>
-      <View style={[st.pic, chat && { width: 128, height: 76 }]}>{it.kind === 'video' ? <VideoView player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit="cover" /> : <Icon name="wave" size={22} color="#fff" />}</View>
+      <View style={[st.pic, chat && { width: 128, height: 76 }]}>{it.kind === 'video' ? <VideoView player={player} style={st.whole} nativeControls={false} contentFit="cover" /> : <Icon name="wave" size={22} color="#fff" />}</View>
       <View style={{ flex: 1 }}><Text numberOfLines={1} style={[T.body, { fontWeight: '700' }]}>{it.title || $t(K + 'untitled', 'Video')}</Text><Text style={T.small}>{clock(t)}{len ? ' / ' + clock(len) : ''}</Text></View></Pressable>
     <Round name={playing ? 'pause' : 'play'} label={playing ? L.pause : L.play} color={C.ink} onPress={() => set({ playing: !playing })} /><Round name="close" label={L.close} color={C.ink} onPress={end} />
   </View>;
@@ -118,12 +118,12 @@ function Playing({ c, it }: { c: P.PlayerCfg; it: P.Item }) {
   const up = q.items.slice(q.at + 1, q.at + 6); const shown = bars || it.kind === 'audio' || bad;
   return <MoModal visible animationType="fade" supportedOrientations={['portrait', 'landscape']} onRequestClose={() => sheet ? setSheet(null) : locked ? undefined : set({ open: false })}>
     <View style={{ flex: 1, backgroundColor: '#000' }} testID="player-page">
-      {it.kind === 'video' ? <VideoView ref={view} player={player} style={StyleSheet.absoluteFill} nativeControls={false} contentFit={fill ? 'cover' : 'contain'} allowsPictureInPicture={pip} startsPictureInPictureAutomatically={pip} />
+      {it.kind === 'video' ? <VideoView ref={view} player={player} style={st.whole} nativeControls={false} contentFit={fill ? 'cover' : 'contain'} allowsPictureInPicture={pip} startsPictureInPictureAutomatically={pip} />
         : <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}><Icon name="wave" size={120} color="#6FA8FF" /></View>}
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000', opacity: shade }]} />
       {bad ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} /> : null}
       {tint !== 'none' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: P.TINTS[tint] }]} /> : null}
-      <Touch locked={locked} onTap={() => setBars(b => !b)} onSkip={by => seek(at.current.t + by)} onShade={setShade} shade={shade} onVol={setVol} vol={vol} />
+      <Touch locked={locked} onMid={c.tapPause && prefs.tapPause ? () => { set({ playing: !usePlaying.getState().playing }); setBars(true); } : undefined} onTap={() => setBars(b => !b)} onSkip={by => seek(at.current.t + by)} onShade={setShade} shade={shade} onVol={setVol} vol={vol} />
       <Level shade={shade} vol={vol} />
       {locked ? (shown ? <View style={[st.top, { paddingTop: safe.top + S.sm }]}><View style={{ flex: 1 }} /><Round name="lock" label={$t(K + 'unlock', 'Unlock the controls')} onPress={() => setLocked(false)} /></View> : null) : shown ? <>
         <View style={[st.top, { paddingTop: safe.top + S.sm }]}><Round name="back" label={L.small} onPress={() => set({ open: false })} /><Text numberOfLines={1} style={[st.txt, { flex: 1, fontSize: 16 }]}>{it.title || $t(K + 'untitled', 'Video')}</Text>
@@ -182,6 +182,7 @@ function Sheet({ title, onClose, children }: { title: string; onClose: () => voi
       <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: S.sm }}>{children}</ScrollView><Btn title={$t(K + 'done', 'Done')} onPress={onClose} /></View></View>;
 }
 const st = liveSheet(() => StyleSheet.create({
+  whole: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' },      // a browser's <video> keeps its own size unless it is given one
   mini: { position: 'absolute', left: 12, right: 12, flexDirection: 'row', alignItems: 'center', borderRadius: 18, borderWidth: 1, padding: 8, elevation: 8, shadowColor: '#14286E', shadowOpacity: 0.2, shadowRadius: 14, shadowOffset: { width: 0, height: 6 } },
   pic: { width: 72, height: 46, borderRadius: 10, overflow: 'hidden', backgroundColor: '#0C1638', alignItems: 'center', justifyContent: 'center' },
   top: { position: 'absolute', top: 0, left: 0, right: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingBottom: 10, backgroundColor: 'rgba(0,0,0,0.45)' },

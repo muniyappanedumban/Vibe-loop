@@ -7,7 +7,7 @@ import type { ChatIconName } from './ChatIcon';
 export type TrayTool = { id: string; label: string; icon: ChatIconName };
 export const TRAY_TOOLS: readonly TrayTool[] = [
   { id: 'media', label: 'Photos & files', icon: 'camera' }, { id: 'send-as', label: 'Send as', icon: 'send' },
-  { id: 'stickers', label: 'Stickers', icon: 'heart' }, { id: 'moji-favs', label: 'Mojis', icon: 'star' },
+  { id: 'stickers', label: 'Stickers', icon: 'heart' }, { id: 'avatar-stickers', label: 'My avatar', icon: 'user' }, { id: 'moji-favs', label: 'Mojis', icon: 'star' },
   { id: 'date', label: 'Date', icon: 'clock' }, { id: 'share', label: 'Share', icon: 'share' },
   { id: 'fun', label: 'Fun', icon: 'spark' }, { id: 'later', label: 'Future Drop', icon: 'fade' },
 ];

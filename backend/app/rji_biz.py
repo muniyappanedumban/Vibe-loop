@@ -26,14 +26,20 @@ STAFF = perm("config")
 TOOLS = {
     "describe": ("Product description", "Your points, written as a short description", None, None),
     "draft": ("Reply draft", "A draft answer from your catalogue and hours; you send it", None, None),
+    "template": ("Message template", "A first draft of a message template; our team checks it before it can be sent", None, None),
     "brief": ("Morning brief", "Orders and stock that need you today", None, None),
     "video": ("Video editor", "Cut and finish a product video", "Editor", None),
     "photo": ("Photo post", "Edit a product photo and post it", "NewPost", None),
     "story": ("Story", "A quick story for today's offer", "NewPost", {"mode": "story"}),
     "poster": ("Poster", "A poster or price card in the Design maker", "PosterMaker", None),
     "captions": ("Captions and hashtags", "Words for a post, in your language", "RjiCreate", None),
+    "offer": ("Make an offer", "A photo and a price become a poster, a post and an ad", "OfferMaker", None),
+    "festival": ("Festival planner", "Ready plans for Indian festivals, by state", "FestivalPlanner", None),
+    "reach": ("Reach before you pay", "About how many people an ad may reach", "Business", None),
+    "versions": ("Try two versions", "Two ads of one campaign, side by side", "Business", None),
 }
-COUNTED = ("describe", "draft")                 # the two that can use the model; the rest open a screen or only read
+ADS = ("offer", "festival", "reach", "versions")      # Ads Manager's own screens (ad_tools.py): listed only while that part is open for this person
+COUNTED = ("describe", "draft", "template")     # the three that can use the model; the rest open a screen or only read
 DEFAULT = {"tools": {t: {"on": True, "access": "free", "perDay": 20 if t in COUNTED else 0} for t in TOOLS},
            "plan": {"name": "Business Plus", "priceMonth": 0, "on": False}}      # price in paise, set by the admin; 0 with on=False = no paid plan offered
 
@@ -58,6 +64,12 @@ def has_plan(db: Session, u: M.User) -> bool:
     from . import business_plans
     from .entitlements import has
     return business_plans.on(db, u) and (has(db, u, "business_team") or has(db, u, "business_updates"))      # what a business plan gives its owner
+
+def _there(db: Session, u: M.User) -> list[str]:
+    from .realtime import feature
+    from .shop_ads import on
+    ads = feature(db, u, "adsManager") is True
+    return [t for t in TOOLS if t not in ADS or (ads and on(db, u, t))]
 
 def state(db: Session, u: M.User, tool: str, cfg: dict | None = None) -> dict:
     cfg = cfg or config(db); c = cfg["tools"][tool]; out = {"on": False, "why": None, "left": None}
@@ -87,7 +99,7 @@ def _count(db: Session, u: M.User, tool: str) -> None:
 def hub(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _door(db, u); cfg = config(db)
     return {"label": LABEL, "plan": {"name": cfg["plan"]["name"], "priceMonth": cfg["plan"]["priceMonth"], "offered": cfg["plan"]["on"], "mine": has_plan(db, u)},
-            "tools": [{"id": t, "name": n, "sub": s, "open": route, "params": params, "access": cfg["tools"][t]["access"], **state(db, u, t, cfg)} for t, (n, s, route, params) in TOOLS.items()]}
+            "tools": [{"id": t, "name": n, "sub": s, "open": route, "params": params, "access": cfg["tools"][t]["access"], **state(db, u, t, cfg)} for t in _there(db, u) for n, s, route, params in (TOOLS[t],)]}
 
 class MeIn(BaseModel):
     tools: dict[str, bool] = Field(max_length=len(TOOLS))
@@ -126,6 +138,30 @@ def describe(b: DescribeIn, u: M.User = Depends(current_user), db: Session = Dep
     _count(db, u, "describe")
     return {"label": LABEL, "text": text.strip() if ok else base, "source": "model" if ok else "words", "left": None if st["left"] is None else st["left"] - 1,
             "note": "Written by RAJI from your points. Check it before you use it." if ok else "These are your own words, put in order. RAJI could not add to them right now."}
+
+
+# ---------------- message template: a draft for the Business Messaging API; the business sends it for review itself ----------------
+FIELD = re.compile(r"\{\{\s*\w+\s*\}\}")
+
+class TemplateIn(BaseModel):
+    about: str = Field(min_length=5, max_length=300)
+
+def template_words(about: str) -> str:
+    t = about.strip().rstrip("."); return (t if "{{name}}" in t else "Hi {{name}}, " + t[:1].lower() + t[1:]) + "."
+
+@router.post("/raji/business/template")
+def template(b: TemplateIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    st = _use(db, u, "template"); base = template_words(b.about)
+    from . import rji_models
+    from .rji_plans import tier_of
+    rule = ("Rewrite this as one short, polite message from a shop to its customer. Keep every field in double braces, like {{name}}, exactly as it is. "
+            "Use only these facts. Do not add any number, price, offer, link, field or promise that is not written here.")
+    try: got = rji_models.generate(db, u, tier_of(db, u), [{"from": "system", "text": rule}, {"from": "user", "text": base}], prefer="server")     # our own free model only
+    except Exception: got = None
+    text = ((got or {}).get("text") or "").strip()
+    ok = bool(text) and len(text) <= 600 and "http" not in text.lower() and keeps_to_facts(text, base) and sorted(FIELD.findall(text)) == sorted(FIELD.findall(base))
+    _count(db, u, "template")
+    return {"label": LABEL, "text": text if ok else base, "left": None if st["left"] is None else st["left"] - 1, "note": "A draft by RAJI. Check it, then send it for review."}
 
 
 # ---------------- reply draft: from the catalogue and the hours, never sent ----------------

@@ -44,14 +44,16 @@ def active(db: Session, u: M.User, v: dict | None = None) -> str:
 
 def _personal(u: M.User) -> dict:
     from .v2common import avatar_for
-    return {"name": u.name, "bio": u.bio or "", "avatar": avatar_for(u, "social"), "links": u.links or [], "category": None}
+    from .profile_parts import shown_links
+    return {"name": u.name, "bio": u.bio or "", "avatar": avatar_for(u, "social"), "links": shown_links(u, u.links or []), "category": None}
 
 def _creator(db: Session, u: M.User, c: dict, own: bool = True) -> dict:
     av = c.get("avatar") or None
     if av and not own:
         from .media_links import link
         av = link(db, av, u.id)
-    return {"name": c.get("name") or u.name, "bio": c.get("bio", ""), "avatar": av, "links": c.get("links") or [], "category": c.get("category")}
+    from .profile_parts import shown_links
+    return {"name": c.get("name") or u.name, "bio": c.get("bio", ""), "avatar": av, "links": shown_links(u, c.get("links") or []), "category": c.get("category")}
 
 def view(db: Session, u: M.User) -> dict:
     v = _get(db, u.id); c = v.get("creator")

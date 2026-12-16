@@ -10,11 +10,20 @@ import { pressTab } from './tabPress';
 import { SIMPLE_GLOW, simpleTabFor } from '../lib/simpleMode';
 import { switchModule } from '../components/ModuleSwitch';
 import { useConfig } from '../lib/config';
-import { SkylineTabBar } from './SkylineTabBar';
+import { useOwnLook, useOwnWord } from '../lib/own';
+import { OWN_GLOW } from '../lib/ownLook';
+import { OwnBar, SkylineTabBar } from './SkylineTabBar';
 import { useSkyline } from '../theme/skylineHooks';
 import { Icon, type IconName } from '../components/Icon';
 
 const SKY_ICON: Record<string, IconName> = { home: 'home', videos: 'play', create: 'plus', messages: 'chat', library: 'user' };
+
+/** LoopVib places (ownNames): Home, Watch, Me and the Make button. Find opens from the search on top. */
+export function OwnGlowBar({ state, navigation }: { state: any; navigation: any }) {
+  const sky = useSkyline('glow'), word = useOwnWord(), left = useOwnLook().makeLeft === true; const here = state?.routes?.[state?.index]?.name; if (!sky) return null;
+  const go = (route: string) => pressTab(state, navigation, route, () => navigation.navigate(route));
+  return <OwnBar sky={sky} left={left} make={{ label: word('make', 'Create'), onPress: () => go('Create') }} items={OWN_GLOW.map(p => ({ key: p.id, label: word(p.id, p.plain), focused: p.route === here, onPress: () => go(p.route) }))} />;
+}
 
 /** Simple LoopVib: Home, Search, +, Videos, Profile. Drawn by the Skyline bar; with Skyline off, the same five as plain labels. */
 export function SimpleGlowBar({ state, navigation, rail }: { state: any; navigation: any; rail?: boolean }) {
@@ -63,8 +72,8 @@ export function GlowBar({ state, navigation }: { state: any; navigation: any }) 
 }
 
 const st = liveSheet(() => StyleSheet.create({
-  rail: { width: 76, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.line, paddingTop: 16, gap: 6, alignItems: 'center' },
-  railItem: { width: 64, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  rail: { width: 92, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.line, paddingTop: 16, gap: 6, alignItems: 'center' },
+  railItem: { width: 84, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
   railLabel: { fontSize: 11, fontWeight: '700' },
   bar: { flexDirection: 'row', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: S.sm, paddingBottom: S.md },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },

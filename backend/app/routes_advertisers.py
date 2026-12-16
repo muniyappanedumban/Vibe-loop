@@ -37,6 +37,8 @@ router = APIRouter()
 router.include_router(ZN.router)
 from . import shop_ads as SHOP  # noqa: E402  small-shop ads (owner 14 Dec): easy ad, hold, run again
 router.include_router(SHOP.router)      # before /business/campaigns/{cid}/{action}
+from . import ad_tools as TOOLS  # noqa: E402  festival plans, reach estimate, two versions (owner 16 Dec)
+router.include_router(TOOLS.router)
 from . import ad_people as PPL  # noqa: E402  small-shop ads: age, gender, device, language, small areas
 router.include_router(PPL.router)
 # mounted here so main.py stays untouched; first, so /business/campaigns/{cid}/creatives wins over /business/campaigns/{cid}/{action}
@@ -74,10 +76,10 @@ NO_GAMBLING = "Ads for online money games, betting or gambling aren't allowed in
 def never_gambling(c) -> None:
     """R127 (owner): never allowed and no staff override. Asked at every step, so a campaign saved before the rule stops there too."""
     if prohibited((c.targeting or {}).get("category")): raise HTTPException(400, NO_GAMBLING)
-POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000,
+POLICY_DEFAULTS = {"usePriceBook": False, "maxPerUserDay": 6, "maxPerSession": 3, "minSpacing": 6, "cpmRate": 15000, "minBudget": 50000, "minTopup": 50000, "maxBudgetRs": 0, "minDays": 0,      # 0 = no limit
                    "placements": ["feed", "explore"], "requireVerified": True, "personalization": False,   # R32: admin-only, OFF
                    "hushAds": False, "hushPlacements": {"hush_inbox": False, "hush_moods": False, "hush_channels": False, "hush_directory": False},
-                   "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000, "looksFor": {}},      # shop_ads.DEFAULTS
+                   "shop": {"app": True, "web": True, "minSlotMinutes": 30, "holdsPerDay": 5, "minPeople": 1000, "looksFor": {}, "versionViews": 1000, "versionDays": 14},      # shop_ads.DEFAULTS
                    "slots": [{"id": i, "name": n, "from": f, "to": t, "on": True, "bps": 10000} for i, n, f, t in      # shop_ads: four times at the normal price (owner 14 Dec); nothing shows while adsSlots is OFF
                              (("morning", "Morning", "06:00", "11:00"), ("noon", "Noon", "11:00", "16:00"), ("evening", "Evening", "16:00", "22:00"), ("night", "Night", "22:00", "06:00"))],
                    "kycFreeMonthly": {"IN": 1_000_000}}      # owner 12 Dec: up to ₹10,000 a month without KYC, per region (ad_limits)
@@ -284,7 +286,7 @@ def topup(b: TopupIn, u: M.User = Depends(current_user), db: Session = Depends(g
     """Creates a provider payment link (test mode on staging). The wallet is credited only by the verified webhook."""
     from .routes_money import create_order, feature_on
     if not feature_on(db, u, "ads"): raise HTTPException(403, NOT_OPEN)      # off means off: no order and no payment page, also for a business that already has an account
-    a = my_adv(db, u); pol = policy(db)
+    a = my_adv(db, u); pol = policy(db); __import__("app.ads_money", fromlist=["x"]).must(db, a.id, "topups")
     if a.status != "verified" and pol["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification before adding funds")
     if b.amount < pol["minTopup"]: raise HTTPException(400, f"Minimum top-up is ₹{pol['minTopup'] / 100:g}")
     from .enterprise import on as _ent_on; from .enterprise_models import EntCompany
@@ -407,7 +409,9 @@ def validate_campaign(db: Session, a: A.Advertiser, b: CampaignIn):
         import datetime as _dt; b.name = f"Campaign {_dt.datetime.fromtimestamp(b.startAt / 1000, _dt.timezone(_dt.timedelta(hours=5, minutes=30))):%d %b %Y}"
     pol = policy(db)
     if b.budget < pol["minBudget"]: raise HTTPException(400, f"Minimum budget is ₹{pol['minBudget'] / 100:g}")
+    if (top := int(pol.get("maxBudgetRs") or 0)) and b.budget > top * 100: raise HTTPException(400, f"The largest budget for one campaign is ₹{top:,}")
     if b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
+    if (short := int(pol.get("minDays") or 0)) and b.endAt - b.startAt < short * DAY: raise HTTPException(400, f"A campaign runs at least {short} day{'' if short == 1 else 's'}")
     if b.endAt - b.startAt > 90 * DAY: raise HTTPException(400, "Campaigns run at most 90 days")
     if b.dailyCap is not None and b.dailyCap > b.budget: raise HTTPException(400, "Daily cap can't exceed the budget")
     goal_on(db, b.objective)
@@ -462,6 +466,7 @@ def create_campaign(b: CampaignIn, u: M.User = Depends(current_user), db: Sessio
 
 def make_campaign(db: Session, u: M.User, a: A.Advertiser, b: CampaignIn) -> A.Campaign:
     """One draft, checked; the caller commits (the company panel makes several at once)."""
+    from .ads_money import must; must(db, a.id, "campaigns")
     from .enterprise_budgets import branded; branded(db, a.id, b.creative)
     validate_campaign(db, a, b)
     t = ZR.clean_targeting(db, ZN.clean(dict(b.targeting or {})))
@@ -514,6 +519,7 @@ def business_action(cid: str, action: Literal["submit", "pause", "resume", "canc
 def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action: str) -> None:
     """submit, pause, resume or cancel, on a campaign whose row is locked; the caller commits."""
     if action in ("submit", "resume"):
+        from .ads_money import must; must(db, a.id, "campaigns"); must(db, a.id, "wallet")
         from .ad_limits import kyc_open, person_open; person_open(db, u); kyc_open(db, a, c, policy(db))      # owner 12 Dec: per person, and PAN above the monthly limit
         spending_open(db, u)      # A13 (money and ads), released: pausing and cancelling always go
         from .money_settled import may_begin; may_begin(db, a.owner_id if a.owner_id == u.id else None, a.owner_id)   # pausing and cancelling always go
@@ -789,7 +795,7 @@ def campaign_for_slot(db: Session, u: M.User, place: str, at: tuple[float, float
             "slab": None, "frequency": pol["minSpacing"], "maxPerSession": pol["maxPerSession"], "placement": place}
 
 class EventIn(BaseModel):
-    type: Literal["impression", "click", "view", "complete", "skip"]  # complete = video watched to the end (#179); skip = the viewer skipped it (EM-16-014); neither is charged
+    type: Literal["impression", "click", "view", "complete", "skip", "close"]  # complete = video watched to the end (#179); skip = the viewer skipped it (EM-16-014); neither is charged
     session: str = Field(default="", max_length=40)
     token: str = Field(default="", max_length=400)  # sealed delivery token from /ads/slot (carries the cleared auction price)
 
@@ -817,7 +823,7 @@ def ad_event(cid: str, b: EventIn, u: M.User = Depends(current_user), db: Sessio
         if not has_imp(): CR.record_invalid(db, cid, u.id, "no_impression", now); return {"counted": False, "reason": "no impression"}
         if b.type == "complete" and not db.scalar(select(A.AdEvent.id).where(A.AdEvent.campaign_id == cid, A.AdEvent.user_id == u.id, A.AdEvent.kind == "view")):
             CR.record_invalid(db, cid, u.id, "no_view", now); return {"counted": False, "reason": "no view"}
-        key = f"{ {'complete': 'o', 'skip': 'k'}.get(b.type, b.type[0])}:{cid}:{u.id}:{day(now)}"  # skip ≠ 's' (store visits use s:)
+        key = f"{ {'complete': 'o', 'skip': 'k', 'close': 'z'}.get(b.type, b.type[0])}:{cid}:{u.id}:{day(now)}"  # skip ≠ 's' (store visits use s:)
     if db.scalar(select(A.AdEvent.id).where(A.AdEvent.dedupe == key)): db.rollback(); CR.record_invalid(db, cid, u.id, "duplicate", now); return {"counted": False, "reason": "duplicate"}
     bid = AU.bid_of(db, c)
     billing = tok["t"]
@@ -935,7 +941,7 @@ def get_bid(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
 
 # ================= staff =================
 @router.get("/admin/ads/policy")
-def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**policy(db), "goalsOff": _goals_off(db)}
+def get_policy(a: M.User = Depends(FIN), db: Session = Depends(get_db)): return {**(p := policy(db)), "shop": SHOP.settings(p), "goalsOff": _goals_off(db)}      # settings saved before a limit existed still carry it
 
 
 @router.get("/admin/ads/fee-places-check")
@@ -944,7 +950,7 @@ def fee_places_check(a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     from . import ad_pricing as _ADP
     return {"rows": _ADP.unknown_places(db, _stored_policy(db).get("fees") or [])}
 
-POLICY_RANGES = {"maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
+POLICY_RANGES = {"maxBudgetRs": (0, 10_000_000), "minDays": (0, 90), "maxPerUserDay": (0, 50), "maxPerSession": (0, 20), "minSpacing": (3, 50), "cpmRate": (100, 10_000_000), "minBudget": (100, 100_000_000), "minTopup": (100, 100_000_000),
                  "floorCpm": (100, 10_000_000), "budgetSecondPersonAbove": (100, 100_000_000), "priorWeight": (1, 100_000), "defaultFreqCapPerDay": (1, 50), "tokenTtlSec": (60, 86_400), "reportMinPeople": (2, 100_000)}
 
 

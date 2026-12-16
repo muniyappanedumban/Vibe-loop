@@ -10,7 +10,7 @@ const fn = (name: string) => { const a = panel.indexOf(`function ${name}(`); ass
 test('each tab calls its route', () => {
   assert.match(fn('ActivityTab'), /'GET', '\/rji\/activity'/); assert.match(fn('ActivityTab'), /'GET', '\/rji\/export'/);
   assert.match(fn('MemoryTab'), /'GET', '\/rji\/memory'/); assert.match(fn('MemoryTab'), /'DELETE', `\/rji\/memory\/\$\{m\.id\}`/);
-  assert.match(fn('HistoryTab'), /'GET', '\/rji\/conversations'/);
+  assert.match(fn('HistoryTab'), /'GET', [`']\/rji\/conversations[?`']/);
   assert.match(fn('RemindersTab'), /'GET', '\/rji\/reminders'/); assert.match(fn('RemindersTab'), /'POST', '\/rji\/reminders'/); assert.match(fn('RemindersTab'), /'DELETE', `\/rji\/reminders\//);
   assert.match(fn('VoiceTab'), /'POST', '\/rji\/voice\/say'/); assert.match(fn('VoiceTab'), /<AudioPlayer/);
   assert.match(fn('PlanTab'), /'POST', '\/rji\/studio\/plan-edit'/);

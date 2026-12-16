@@ -197,13 +197,13 @@ def test_a_signed_event_without_a_gateway_reference_is_not_proof(rzp, monkeypatc
 
 
 def test_an_unknown_gateway_is_refused_everywhere(client, admin, monkeypatch):
-    with pytest.raises(ProviderRefused): adapter("payu")
+    with pytest.raises(ProviderRefused): adapter("stripe")
     for name in ("link_paid", "find_links", "create_link", "refund"): monkeypatch.setattr(cashfree, name, raiser(AssertionError("sent to another gateway")))
     with SessionLocal() as db:
-        with pytest.raises(Exception) as e: create_order(db, db.get(M.User, "usr_riya"), kind="product", ref_id="p", creator_id=None, amount=4900, currency="INR", provider="payu", description="d")
+        with pytest.raises(Exception) as e: create_order(db, db.get(M.User, "usr_riya"), kind="product", ref_id="p", creator_id=None, amount=4900, currency="INR", provider="stripe", description="d")
         assert e.value.status_code == 400
     oid = order("created", ref="x1")
-    with SessionLocal() as db: db.get(M.Order, oid).provider = "payu"; db.commit()
+    with SessionLocal() as db: db.get(M.Order, oid).provider = "stripe"; db.commit()
     with SessionLocal() as db: assert PO.ask(db, db.get(M.Order, oid))["state"] == "down"
 
 
@@ -305,7 +305,7 @@ def test_the_error_body_names_the_order_for_new_apps_and_stays_plain_for_old_one
     b = client.post("/money/tips", json=body, headers=riya); assert b.status_code == 409 and b.json()["orderId"] == j["orderId"]
     d = client.get(f"/me/orders/{j['orderId']}", headers=riya).json(); assert "still confirming" in d["statusNote"]
     with SessionLocal() as db: db.get(M.Order, j["orderId"]).at = M.now_ms() - 3 * LINK_MS; db.commit()
-    note = client.get(f"/me/orders/{j['orderId']}", headers=riya).json()["statusNote"]; assert "couldn't confirm" in note and j["orderId"] in note and "Help in the app" in note
+    note = client.get(f"/me/orders/{j['orderId']}", headers=riya).json()["statusNote"]; assert "couldn't confirm" in note and j["orderId"] in note and "Contact " in note
     h = client.options("/money/tips", headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "idempotency-key"}).headers
     assert "idempotency-key" in h.get("access-control-allow-headers", "").lower(); clear()
 

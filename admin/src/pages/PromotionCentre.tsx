@@ -11,10 +11,13 @@ import { KIT } from '../App';
 import { api, useApi, uploadFile } from '../api';
 import { BrandTools } from './BrandTools';
 import { PromoEdit } from './PromoEdit';
+import { PromoSeen, PromoSummary } from './PromoRules';
+import { NAMES } from '../promoRules';
 import type { PromoFull } from '../promoEdit';
 
 type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number; eventCap?: number;
-  formats: Record<string, boolean>; promoFormats: string[]; adFormats: string[] };
+  formats: Record<string, boolean>; promoFormats: string[]; adFormats: string[];
+  ownDirect?: boolean; notInterested?: boolean; looks?: Record<string, boolean>; places?: Record<string, boolean>; products?: Record<string, boolean>; newLooks?: string[]; newPlaces?: string[]; allPlaces?: string[]; productList?: { id: string; name: string }[] };
 type Brand = { id: string; name: string; slug: string; ownership: string; advertiserId: string | null; website: string; verified: boolean; status: string; admins: string[] };
 type Promo = PromoFull & { id: string; brandId: string; channel: string; klass: string; title: string; text: string; format: string; status: string; version: number;
   label: string; editedBy: string; reviewer: string | null; reason: string; mine?: boolean; modules: string[]; surfaces: string[]; updatedAt: number };
@@ -64,7 +67,7 @@ export function PromotionCentre() {
       </Card>
       {tab === 'settings' && <SettingsTab go={go} />}
       {tab === 'brands' && <BrandsTab go={go} />}
-      {tab === 'promotions' && <PromotionsTab go={go} />}
+      {tab === 'promotions' && <><PromoSummary /><PromotionsTab go={go} /></>}
       {tab === 'rules' && <RulesTab />}
     </div>
   );
@@ -80,7 +83,7 @@ function SettingsTab({ go }: { go: Go }) {
       <p className="note">Stops every promotion, in-app message, business ad, “From LoopVib” promo and Spark Boost at once. Security announcements are never affected.</p>
       {d.killedAt
         ? <button className="btn" onClick={() => go(() => api('/admin/promotions/unkill', { method: 'POST' }), 'Resumed', s.reload)}>Resume promotions</button>
-        : <button className="btn danger" onClick={async () => await sure('Stop all promotions and ads now?') && go(() => api('/admin/promotions/kill', { method: 'POST' }), 'Stopped', s.reload)}>Stop promotions and ads now</button>}
+        : <button className="btn danger" onClick={async () => { const reason = await ask('Stop all promotions and ads now? You can write why, or leave it empty.'); if (reason !== null && reason !== undefined) await go(() => api('/admin/promotions/kill', { method: 'POST', body: { reason } }), 'Stopped', s.reload); }}>Stop promotions and ads now</button>}
     </Card>
     <Card title="Switches">
       <div className="row"><Toggle on={d.enabled} label="Promotions on" onClick={() => put({ enabled: !d.enabled })} /><span>Promotions on (master switch)</span></div>
@@ -93,7 +96,14 @@ function SettingsTab({ go }: { go: Go }) {
     <Card title="Formats">
       {[['Promotion Centre', d.promoFormats], ['Business ads', d.adFormats]].map(([l, fs]) => <div key={l as string}><b className="small">{l as string}</b>
         <div className="row wrap">{(fs as string[]).map(f => <span key={f} className="row"><Toggle on={d.formats[f] !== false} label={f} onClick={() => put({ formats: { [f]: d.formats[f] === false } })} />{f.replace(/_/g, ' ')}</span>)}</div></div>)}
-    </Card></>; }}</Gate>;
+    </Card>
+    {d.newLooks ? <Card title="Our own products">
+      <p className="note">New looks, new places and products start off. A promotion shows only while its look, its place and its product are all on. Never in chats, calls or payments. Sign-in takes our own promotions only, below the form.</p>
+      <div className="row"><Toggle on={!!d.ownDirect} label="Publish our own at once" onClick={() => put({ ownDirect: !d.ownDirect })} /><span>Publish our own promotions at once, without a second reviewer</span></div>
+      <div className="row"><Toggle on={!!d.notInterested} label="Not interested ends it" onClick={() => put({ notInterested: !d.notInterested })} /><span>“Not interested” ends a promotion for that person for good</span></div>
+      {([['Looks', 'looks', d.newLooks.map(k => ({ id: k, name: NAMES[k] ?? k }))], ['Places', 'places', (d.allPlaces ?? []).map(k => ({ id: k, name: NAMES[k] ?? k }))], ['Products', 'products', d.productList ?? []]] as const).map(([l, k, xs]) => <div key={k}><b className="small">{l}</b>
+        <div className="row wrap">{xs.map(x => { const on = d[k]?.[x.id] ?? (k === 'places' && !d.newPlaces?.includes(x.id)); return <span key={x.id} className="row"><Toggle on={on} label={x.name} onClick={() => put({ [k]: { [x.id]: !on } })} />{x.name}</span>; })}</div></div>)}
+    </Card> : null}</>; }}</Gate>;
 }
 
 const EMPTY_BRAND = { name: '', ownership: 'own', advertiserId: '', website: '', verified: false };
@@ -161,9 +171,9 @@ function PromotionsTab({ go }: { go: Go }) {
             <td><a href="#" onClick={e => { e.preventDefault(); setOpen(open === x.id ? null : x.id); }}>{x.title}</a><div className="muted small">{x.channel} · {x.format} · v{x.version}</div></td>
             <td>{x.label}</td><td><Pill tone={TONE[x.status] ?? 'gray'}>{x.status.replace('_', ' ')}</Pill>{x.reason && <div className="muted small">{x.reason}</div>}</td>
             <td>{x.editedBy}<div className="muted small">{when(x.updatedAt)}</div></td>
-            <td className="row wrap">{(ACTIONS[x.status] ?? []).map(a => <button key={a} className={'btn sm ' + (a === 'stop' ? 'danger' : 'ghost')}
+            <td className="row wrap">{x.label === 'From LoopVib' && ['draft', 'changes_requested', 'approved', 'paused'].includes(x.status) ? <button className="btn sm ghost" title="Needs “Publish our own at once” in Settings" onClick={async () => await sure(`Publish “${x.title}” now?`) && go(() => api(`/admin/promotions/${x.id}/publish-own`, { method: 'POST' }), 'Published', p.reload)}>publish now</button> : null}{(ACTIONS[x.status] ?? []).map(a => <button key={a} className={'btn sm ' + (a === 'stop' ? 'danger' : 'ghost')}
               disabled={REVIEW.includes(a) && x.mine} title={REVIEW.includes(a) && x.mine ? 'You last changed it — someone else must review' : ''} onClick={() => act(x, a)}>{a.replace('_', ' ')}</button>)}</td>
-          </tr>{open === x.id && <tr key={x.id + ':d'}><td colSpan={5}>{['archived', 'on_hold'].includes(x.status) ? null : <PromoEdit key={x.version} p={x} go={go} reload={p.reload} />}<Detail id={x.id} version={x.version} go={go} reload={p.reload} /></td></tr>}</Fragment>)}
+          </tr>{open === x.id && <tr key={x.id + ':d'}><td colSpan={5}>{['archived', 'on_hold'].includes(x.status) ? null : <PromoEdit key={x.version} p={x} go={go} reload={p.reload} />}<Detail id={x.id} version={x.version} go={go} reload={p.reload} /><PromoSeen id={x.id} /></td></tr>}</Fragment>)}
         </tbody></table>}</Gate>
     </Card></>;
 }

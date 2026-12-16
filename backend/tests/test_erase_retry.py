@@ -137,7 +137,7 @@ def fill(db, uid, other):
     import re
     import sqlalchemy as sa
     from app.db import Base
-    md = Base.metadata.tables; n = [0]
+    md = Base.metadata.tables; n = [0]; own: dict = {}
     def value(c, why):
         if c.name in why: return why[c.name]
         for fk in c.foreign_keys:
@@ -159,7 +159,10 @@ def fill(db, uid, other):
     def row(t, why):
         v = {c.name: value(c, why) for c in t.columns if c.name in why or c.primary_key or not c.nullable}
         if t.name == "loop_battles" and v["a_user"] == v["b_user"]: v["b_user"] = "u_third"      # ck_loop_battle_two_people
-        db.execute(t.insert().values(**v)); return v
+        once = [(t.name, c.name, v[c.name]) for c in t.columns if c.unique and c.foreign_keys and v.get(c.name)]      # one per person (advertisers.owner_id): two tables that need it share the row
+        for k in once:
+            if k in own: return own[k]
+        db.execute(t.insert().values(**v)); own.update({k: v for k in once}); return v
     made = set()
     for t, c in dict.fromkeys(steps()):   # a table listed twice (assessment_attempts: a user FK and erase_extra.TABLES) gets one row
         if t == "users": continue

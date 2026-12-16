@@ -63,7 +63,7 @@ META = {
 # New sections (owner, 30 Nov): everything OFF. They act in both sections, so each has a switch per section as well (PAIRED).
 NEW_OFF = {"worthit": [], "worthitBest": ["worthit"], "worthitReviews": ["worthit", "reviews"], "worthitShops": ["worthit"],
            "priceCompare": ["oneTap"], "partnerReviews": ["oneTap", "reviews"],      # R143 (price_compare.py)
-           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], "travelDriveAlerts": ["travel", "travelMap", "travelRoadAlerts"], "travelVillages": ["travel", "travelMap"], "travelSuggest": ["travel", "travelMap"], "travelHistory": ["travel", "travelMap"], "travelRoute": ["travel", "travelMap"], "travelCost": ["travel"], "travelLocal": ["travel"], "travelRoadNotes": ["travel", "travelMap"], "travelSheet": ["travel", "travelTrips"], "travelPicks": ["travel", "travelMap"], "travelEmergency": [], "travelRental": ["travel", "travelMap"], "travelChargers": ["travel", "travelMap"], "travelNight": ["travel", "travelMap"], "travelPublic": ["travel", "travelMap"], "travelFit": ["travel", "travelMap"], "travelMap3d": ["travel", "travelMap"], "travelFilter": ["travel", "travelMap"], "travelStreets": ["travel", "travelMap"], "travelForYou": ["travel", "travelMap"], "travelAsk": ["travel", "travelMap"], "travelEverywhere": ["travel", "travelMap", "travelStreets"], "travelHome": ["travel"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
+           "travel": [], **{"travel" + x: ["travel"] for x in ("About", "Sights", "Stays", "Food", "Ways", "Help", "List", "Trips", "Guide", "Alerts", "Plan", "Street", "Map", "SendPlace", "GoogleLink", "GoogleMap")}, "travelOfflineMap": ["travel", "travelMap"], "travelNearMe": ["travel", "travelMap"], "travelReviews": ["travel", "travelMap"], "travelRoadAlerts": ["travel", "travelMap"], "travelDriveAlerts": ["travel", "travelMap", "travelRoadAlerts"], "travelVillages": ["travel", "travelMap"], "travelSuggest": ["travel", "travelMap"], "travelHistory": ["travel", "travelMap"], "travelRoute": ["travel", "travelMap"], "travelCost": ["travel"], "travelLocal": ["travel"], "travelRetiring": ["travel", "travelLocal"], "travelRoadNotes": ["travel", "travelMap"], "travelSheet": ["travel", "travelTrips"], "travelPicks": ["travel", "travelMap"], "travelEmergency": [], "travelRental": ["travel", "travelMap"], "travelChargers": ["travel", "travelMap"], "travelNight": ["travel", "travelMap"], "travelPublic": ["travel", "travelMap"], "travelFit": ["travel", "travelMap"], "travelPets": ["travel", "travelMap"], "travelMap3d": ["travel", "travelMap"], "travelFilter": ["travel", "travelMap"], "travelStreets": ["travel", "travelMap"], "travelForYou": ["travel", "travelMap"], "travelAsk": ["travel", "travelMap"], "travelEverywhere": ["travel", "travelMap", "travelStreets"], "travelHome": ["travel"], "travelCity3d": ["travel", "travelMap"], "travelMapVideo": ["travel", "travelMap", "travelCity3d", "storyMaker"], **{"travel" + x: ["travel", "travelMap"] for x in ("Metro", "Bus", "Flights")}, "view360": [],   # R154 places and travel (travel.py)
            "oneTap": [], "location": [], "silentMessages": [], "membersPosts": [],   # audit-A H8 silent send; R105 members-only posts (vibeloop2 server)
            "hinglishTyping": [], "tanglishTyping": [], "indicTyping": [], "ticketAutoCategory": [], "learnReadNext": [], "mediaHelpers": [], "mediaSizes": [],   # R71 (vibeloop4 app items)
            **{"oneTap" + x: ["oneTap"] for x in ("Food", "Ride", "Parcel", "Grocery", "Flights", "Hotels", "Gifts", "Orders")}, "oneTapDeals": ["oneTap", "businessBuzz"]}      # deals are the offers shops publish with businessBuzz
@@ -137,6 +137,7 @@ META["contactLookOneWay"] = ("core", "vibeloop3", "normal", ["contactMatch"])
 META["glowMessages"] = ("glow", "vibeloop3", "normal", [])
 META["mentionJump"] = ("hush", "vibeloop6", "normal", [])
 META["photoShrink"] = ("core", "vibeloop6", "normal", [])   # starts OFF; a crash fix for very big photos
+META["uploadQualityEach"] = ("core", "vibeloop5", "normal", [])   # 15 Dec owner "OK all": choose 720p, HD or Original for each upload
 META["chatMultiSend"] = ("hush", "vibeloop6", "normal", [])   # L1203/L1204/L1208, OFF
 META["multiIdentity"] = ("glow", "vibeloop6", "normal", [])   # L1179, OFF
 META["townBoard"] = ("hush", "vibeloop6", "normal", [])   # L1025/L1329, OFF
@@ -156,6 +157,7 @@ META["vibeId"] = ("glow", "vibeloop7", "normal", [])   # R167-01
 META["vibeConstellation"] = ("glow", "vibeloop7", "normal", [])   # R167-04
 META["vibeTrace"] = ("glow", "vibeloop7", "normal", [])   # R167-07
 META["vibeCapsule"] = ("glow", "vibeloop7", "normal", [])   # R167-08 (Glow part; needs addons.glow.capsules, asked by routes_addons)
+META["roundVideo"] = ("hush", "vibeloop5", "normal", ["chatMedia", "chatVideos"])   # round video messages
 META["vibeCapsulePlace"] = ("glow", "vibeloop7", "normal", ["vibeCapsule"])   # R167-08 place capsules (location: asked by location_gate.allowed)
 META["vibeEcho"] = ("glow", "vibeloop7", "normal", ["echoes"])   # R167-09
 META["vibeArchive"] = ("glow", "vibeloop7", "normal", [])   # R167-10
@@ -206,8 +208,9 @@ META.update({k: ("glow", "vibeloop3", "normal", ["adsManager"]) for k in ("adwor
 META.update({"adworks.adLibraryPublic": ("glow", "vibeloop3", "normal", ["adworks.adLibrary"])})   # gap L1552: the Ad Library signed out too, OFF
 META.update({"adworks.linkRecheck": ("glow", "vibeloop3", "normal", ["adsManager"])})   # gap L1525: approved ad links checked again hourly, OFF
 META.update({"uploadHealthGate": ("core", "vibeloop3", "normal", [])})   # gap L1544, OFF
+META["voiceSearch"] = ("core", "vibeloop8", "normal", [])      # search by speaking (words on the phone), OFF
 META.update({"searchMoreTypes": ("glow", "vibeloop3", "normal", [])})   # gap L362, OFF
-META.update({k: ("glow", "vibeloop4", "normal", ["adsManager"]) for k in ("adsEasy", "adsHold", "adsSlots", "adsAge", "adsGender", "adsDevice", "adsReadLang", "adsSmallZones", "adsCircle", "adsDayReports", "adsFormatPage")}); META["adsRajiFill"] = ("glow", "vibeloop4", "normal", ["adsEasy"]); META["adsSlotPrices"] = ("glow", "vibeloop4", "normal", ["adsSlots"])      # small-shop ads, OFF
+META.update({k: ("glow", "vibeloop4", "normal", ["adsManager"]) for k in ("adsEasy", "adsHold", "adsSlots", "adsAge", "adsGender", "adsDevice", "adsReadLang", "adsSmallZones", "adsCircle", "adsDayReports", "adsFormatPage", "adsFestival", "adsOffer", "adsReach", "adsVersions")}); META["adsRajiFill"] = ("glow", "vibeloop4", "normal", ["adsEasy"]); META["adsSlotPrices"] = ("glow", "vibeloop4", "normal", ["adsSlots"])      # small-shop ads, OFF
 META["adsBudgetChange"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # R177, OFF
 META["adsManagerApp"] = ("glow", "vibeloop3", "normal", ["adsManager"])      # the separate Ads Manager app (plan step 2), OFF
 META["learnRoute"] = ("glow", "vibeloop4", "normal", [])      # R186 Learn Route, OFF
@@ -242,6 +245,10 @@ META["campaignMirror"] = ("reach", "vibeloop4", "normal", [])      # 41 decision
 META["adsMoreBids"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # vl5 audit #44: CPA/CPE/day/whole-run bids, OFF
 META["forgotPassword"] = ("core", "vibeloop4", "normal", [])      # vl5 audit #31: forgot password by code, OFF
 META["leadChat"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # owner 12 Dec leads part B: chat with a lead, a group per form, OFF
+META["rjiPricesLimits"] = ("core", "vibeloop5", "money", ["rji"])
+META["creditsLow"] = ("money", "vibeloop5", "normal", ["money"]); META["planPause"] = ("money", "vibeloop5", "normal", ["money"]); META["buyerGstin"] = ("money", "vibeloop5", "normal", ["money"]); META["debitNotes"] = ("money", "vibeloop5", "money", ["money"])
+META["payNotDone"] = ("money", "vibeloop5", "normal", ["money"]); META["payMail"] = ("money", "vibeloop5", "normal", ["money"])      # notices about a payment, OFF
+META["proformaInvoice"] = ("money", "vibeloop5", "money", [])      # proforma invoice before paying, OFF
 META["invoicePdf"] = ("money", "vibeloop4", "money", [])      # R193 invoice PDFs, OFF
 META["adsPrepayFull"] = ("money", "vibeloop4", "money", ["adsManager"])      # R191 pay before start, OFF
 META["adworks.ctaByGoal"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # R191 buttons by goal, OFF
@@ -279,7 +286,7 @@ META["adworks.testEvents"] = ("glow", "vibeloop3", "normal", ["adsManager", "adw
 META.update({"jobs": ("core", "vibeloop8", "normal", []), "credits": ("core", "vibeloop8", "normal", [])})
 META.update({"hoodPlus": ("core", "vibeloop8", "normal", [])})
 META["leadFormWords"] = ("core", "vibeloop3", "normal", ["leadForms"])   # R114 port
-META.update({k: ("glow", "vibeloop3", "normal", []) for k in ("publicSite.discover", "publicSite.embed", "publicSite.player", "publicSite.webApp", "publicSite.views")})     # owner docs B 58 + 61
+META.update({k: ("glow", "vibeloop3", "normal", []) for k in ("publicSite.sharePage", "publicSite.discover", "publicSite.embed", "publicSite.player", "publicSite.webApp", "publicSite.views")})     # owner docs B 58 + 61
 META["adsDelivery"] = ("glow", "vibeloop3", "normal", ["adsManager"])     # R114 port
 META["feedPrecompute"] = ("glow", "vibeloop9", "normal", [])     # scale: For You from a precomputed pool, keyset pages (feed_scale.py)
 META["vibemojiPictures"] = ("core", "vibeloop5", "normal", [])   # V4
@@ -416,7 +423,8 @@ def asked(features: dict, key: str, side: str | None = None) -> bool:
         if side not in SIDES: _tell("unknown section", side); return False
         if key not in PAIRED: _tell("has no switch per section", key); return False
         return asked(features, key) and features.get(f"{side}.{key}") is True
-    if key not in _known() and key not in ALIASES: _tell("asked but not registered", key); return False
+    from .config_resolver import BASE
+    if key not in BASE["features"] and key not in V2_SET and key not in PAIR_SET and key not in ALIASES: _tell("asked but not registered", key); return False
     return features.get(key) is True
 
 # Their OFF is the open side: a value, hold, mode or rollout nobody can read must not lift them. Safe search is also out of reach of every hold,
@@ -443,7 +451,7 @@ ALIASES = {"game_mokshapatam": "game_snakeladder", "glow.video.live": "live", "g
            "glow.moments": "momentCards", "glow.digest": "dailyDigest", "glow.skills": "skillJourney", "glow.requests": "creatorRequests",
            "glow.focus": "focusViewing", "glow.premiere": "communityPremiere", "glow.reset": "discoveryReset",
            "glow.library": "library"}  # F021 (vibeloop5 #371)
-V2_KEYS = [k for k in V2.values() if k not in ALIASES]
+V2_KEYS = [k for k in V2.values() if k not in ALIASES]; V2_SET, PAIR_SET = frozenset(V2_KEYS), frozenset(PAIR_KEYS)      # for asked(): called many times a request
 
 def parents(key: str) -> list[str]:
     """glow.discovery.mood → [glow.discovery] (registry keys only); the module switch is checked separately."""

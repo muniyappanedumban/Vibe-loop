@@ -56,7 +56,8 @@ def create(b: ReqIn, req: Request, u: M.User = Depends(current_user), db: Sessio
     from .routes_recon import refunded_sum
     from .routes_speakup import new_code
     enforce_write("report", u.id, client_ip(req))
-    o = db.get(M.Order, b.orderId)
+    from .pay_orders import locked
+    o = locked(db, b.orderId)      # two requests at once: the second waits, then finds the first one's ticket
     if not o or o.user_id != u.id: raise HTTPException(404, "Order not found")
     if o.status != "paid": raise HTTPException(409, "Only paid orders can be refunded")
     _MP.check(db, "refundRequests")

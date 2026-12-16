@@ -6,7 +6,7 @@ import { config } from '../config';
 export const pathOnly = (p: string) => (p || '/').split('?')[0].split('#')[0] || '/';
 export function useVisit(pathname: string): void {
   useEffect(() => {
-    if (typeof fetch === 'undefined') return;
+    if (!config.apiBaseUrl || typeof fetch === 'undefined') return;
     fetch(`${config.apiBaseUrl}/public/site/visit`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ site: 'landing', page: pathOnly(pathname) }), credentials: 'omit', keepalive: true }).catch(() => {});
   }, [pathname]);
 }

@@ -83,6 +83,8 @@ def problems(db: Session, a: MediaAsset) -> list[str]:
     if a.type == "sound":
         for side, x in (("composition", a.composition), ("recording", a.recording)):
             if not x or not (x.get("holder") or "").strip() or not (x.get("license") or "").strip(): out.append(f"{side} rights (holder + licence) are required for sounds")
+    from .film_songs import missing
+    out += missing(db, a)
     if a.expires_at and a.expires_at <= M.now_ms(): out.append("the licence has expired")
     if a.starts_at and a.expires_at and a.expires_at <= a.starts_at: out.append("expiry must be after the start")
     return list(dict.fromkeys(out))

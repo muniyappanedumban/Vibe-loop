@@ -1,3 +1,4 @@
+import { Ev } from '../lib/motionEvent';
 import { DesignTabBar, barFor } from './DesignTabBar';
 import { liveSheet } from '../theme/liveSheet';
 import { SkylineTabBar } from './SkylineTabBar';
@@ -26,7 +27,7 @@ const ICONS: Record<string, { icon: IconName; label: string }> = {
 };
 
 export function TabBar({ state, navigation }: BottomTabBarProps) {
-  const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const compact = width < 380; const strings = useStrings(); const cfgNav = useConfig(s => s.cfg.nav.social);
+  const [make, setMake] = React.useState(0); const ins = useSafeAreaInsets(); const { width } = useWindowDimensions(); const compact = width < 380; const strings = useStrings(); const cfgNav = useConfig(s => s.cfg.nav.social);
   const editOn = useConfig(s => tabEditorOn(s.cfg.features as any)); const prefs = useTabPrefs(); const shown = arrange(state.routes.map(r => r.name), prefs, editOn);   // audit 5C tab editor (OFF)
   const routes = shown.map(n => state.routes.find(r => r.name === n)!).filter(Boolean);
   const sky = useSkyline('glow');   // R190 Skyline (OFF = null): the owner's pick of bar, same routes and tabPress
@@ -52,10 +53,10 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
       <View style={s.bar} accessibilityRole="tablist" role="tablist">
         {routes.map(r => {
           const focused = state.routes[state.index]?.key === r.key; const base = ICONS[r.name] ?? { icon: 'home' as IconName, label: r.name }; const m = { icon: base.icon, label: strings[`nav.${r.name}`] ?? cfgNav.find(x => x.key === r.name)?.label ?? base.label };
-          const go = () => { const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
+          const go = () => { if (r.name === 'Create') setMake(n => n + 1); const e = navigation.emit({ type: 'tabPress', target: r.key, canPreventDefault: true }); if (!focused && !e.defaultPrevented) navigation.navigate(r.name); };
           if (r.name === 'Create') return (
             <Pressable key={r.key} onPress={go} accessibilityRole="button" accessibilityLabel={$t("app.navigation.TabBar.create", "Create")} style={[s.orbWrap, compact && s.orbWrapC]}>
-              <LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.orb, compact && s.orbC]}><Icon name="plus" size={26} color="#fff" stroke={2.6} /></LinearGradient>
+              <Ev motionKey="glow.make_button" kind="pop" when={make > 0} trigger={make}><LinearGradient colors={PRISM as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[s.orb, compact && s.orbC]}><Icon name="plus" size={26} color="#fff" stroke={2.6} /></LinearGradient></Ev>
             </Pressable>
           );
           return (

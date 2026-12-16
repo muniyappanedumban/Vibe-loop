@@ -345,6 +345,8 @@ def for_slot(db: Session, c: A.Campaign, place: str, u: M.User) -> AdCreative | 
     ok = [x for x in db.scalars(select(AdCreative).where(AdCreative.campaign_id == c.id, AdCreative.status == "approved").order_by(AdCreative.at)).all()
           if place in FORMAT_PLACEMENTS[x.format] and not (teen and (x.format in ("lead_form", "group_invite", "job_ad", "click_to_chat", "service_ad") or x.cta == "Call now")) and format_on(db, x.format) and _still_valid(db, x)
           and AG.creative_ok(db, c, x.id, place, u, M.now_ms())]      # L1549: its ad group (adGroups OFF = as before)
+    from .ad_tools import version_for
+    ok = version_for(db, c.id, u.id, ok)      # owner 16 Dec: a test of two versions, or the one its owner chose
     return ok[sum(map(ord, u.id)) % len(ok)] if ok else None
 
 def servable(db: Session, c: A.Campaign, place: str, u: M.User) -> bool:

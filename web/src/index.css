@@ -234,7 +234,7 @@ th[aria-sort="ascending"] .th-sort__arrow,th[aria-sort="descending"] .th-sort__a
    light #EAF2FF ground, sky blue #2F6BFF to violet #7C5CFF; dark navy #0C1638; glass = white frosted panels over navy with three soft glows.
    Glass: glows kept soft and links a pale blue, so text on the frosted panels stays >= 4.5:1 even over the brightest glow (test/skyline.test.ts).
    data-skyline is set by src/skyline.ts from /app-config: light | dark | glass | auto (the browser decides light or dark). No green. */
-:root[data-skyline]{--ok:#1F56D6;--bg:#EAF2FF;--surface:#FFFFFF;--text:#0E1C44;--muted:#46557F;--line:#CBDAF6;--brand:#2F6BFF;--brand-ink:#FFFFFF;--accent2:#7C5CFF;--focus:#2F6BFF;--radius:16px;--sky-grad:linear-gradient(135deg,#2F6BFF,#7C5CFF);color-scheme:light}
+:root[data-skyline]{--ok:#1F56D6;--warn:#9a5b00;--bad:#b3261e;color-scheme:light;--bg:#EAF2FF;--surface:#FFFFFF;--text:#0E1C44;--muted:#46557F;--line:#CBDAF6;--brand:#2F6BFF;--brand-ink:#FFFFFF;--accent2:#7C5CFF;--focus:#2F6BFF;--radius:16px;--sky-grad:linear-gradient(135deg,#2F6BFF,#7C5CFF);color-scheme:light}
 :root[data-skyline="dark"]{--ok:#8DB8FF;--warn:#f0b35a;--bad:#ff8a80;--bg:#0C1638;--surface:#16245A;--text:#EEF3FF;--muted:#AEBDE8;--line:#2B3F84;--brand:#6FA8FF;--brand-ink:#0C1638;--accent2:#A58BFF;--focus:#6FA8FF;--sky-grad:linear-gradient(135deg,#6FA8FF,#A58BFF);color-scheme:dark}
 @media (prefers-color-scheme:dark){:root[data-skyline="auto"]{--ok:#8DB8FF;--warn:#f0b35a;--bad:#ff8a80;--bg:#0C1638;--surface:#16245A;--text:#EEF3FF;--muted:#AEBDE8;--line:#2B3F84;--brand:#6FA8FF;--brand-ink:#0C1638;--accent2:#A58BFF;--focus:#6FA8FF;--sky-grad:linear-gradient(135deg,#6FA8FF,#A58BFF);color-scheme:dark}}
 :root[data-skyline="glass"]{--ok:#8DB8FF;--warn:#f0b35a;--bad:#ff8a80;--bg:#0A0C1E;--surface:rgba(255,255,255,.13);--text:#FFFFFF;--muted:rgba(255,255,255,.80);--line:rgba(255,255,255,.24);--brand:#D6E4FF;--brand-ink:#0C1638;--accent2:#A58BFF;--focus:#6FA8FF;--sky-grad:linear-gradient(135deg,#6FA8FF,#A58BFF);color-scheme:dark}
@@ -312,6 +312,8 @@ button.card{font:inherit;color:inherit;cursor:pointer;display:flex;flex-directio
 .lookform { display: grid; gap: 6px; } .lookform span { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; color: var(--muted); } .lookaudio { display: flex; gap: 5px; align-items: center; height: 56px; } .lookaudio i { width: 6px; border-radius: 6px; background: var(--brand); height: 40%; } .lookaudio i:nth-child(even) { height: 85%; }
 @media (max-width: 820px) { .levels { grid-template-columns: minmax(0, 1fr); } .levels__tree { position: static; } }
 
+.webpromo{margin-bottom:16px}.webpromo img{width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin:8px 0}
+
 /* Release 22: the menu in groups, the look picker, one file button instead of the browser's plain one */
 .side__group{display:flex;flex-direction:column;gap:2px}.side__name{padding:12px 12px 2px;color:var(--muted);font-size:.85em;font-weight:600}
 .modepick{min-height:40px;width:auto;max-width:150px}
@@ -320,3 +322,4 @@ input[type=file]::file-selector-button{font:inherit;font-weight:600;cursor:point
 input[type=file]:disabled::file-selector-button{opacity:.55;cursor:not-allowed}
 @media (max-width:760px){.side{max-height:calc(100dvh - 56px);overflow-y:auto}:root[data-skyline="glass"] .side{background:#1B1E36}}   /* phones: the open menu scrolls and is solid, so the page doesn't show through */
 @media (max-width:560px){.top>.modepick{display:none}}
+meter::-webkit-meter-optimum-value{background:var(--brand)}meter::-moz-meter-bar{background:var(--brand)}

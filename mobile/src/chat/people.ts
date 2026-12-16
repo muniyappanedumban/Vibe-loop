@@ -1,6 +1,6 @@
 // Simple version, New chat (owner, 13 Dec): one list of people to write to. Pure (test/people.test.ts).
 import { typedNumbers } from '../lib/typedNumbers';
-export type Person = { id: string; name: string; handle: string; hue?: number; avatar?: string | null; verified?: boolean };
+export type Person = { id: string; name: string; handle: string; hue?: number; avatar?: string | null; verified?: boolean; /** friends we share (findRequest) */ together?: number };
 /** The one phone number typed, or null. Letters or an @ mean it is a name or an @ID. */
 export const numberIn = (q: string): string | null => (/^[+\d\s()-]+$/.test(q.trim()) ? typedNumbers(q)[0] ?? null : null);
 export const wordOf = (q: string) => q.trim().replace(/^@+/, '').toLowerCase();

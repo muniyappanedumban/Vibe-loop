@@ -8,7 +8,7 @@ import { onEvent } from '../lib/realtime';
 import { liveSheet } from '../theme/liveSheet';
 import { addHeard, lineOf, view, type Heard, type RajiCallState, type Summary } from '../lib/rajiCall';
 
-export function RajiCallLayer({ callId, live, lang = 'en-IN', top = 60 }: { callId: string | null; live: boolean; lang?: string; top?: number }) {
+export function RajiCallLayer({ callId, live, lang = 'en-IN', top = 124 }: { callId: string | null; live: boolean; lang?: string; top?: number }) {
   const me = useSession(x => x.activeId) ?? '';
   const a = useSwitch('raji01'), b = useSwitch('rji'), c = useSwitch('rjiOnCall'), tr = useSwitch('rjiCallTranslate'), sm = useSwitch('rjiCallSummary');
   const shown = a && b && c && live && !!callId;
@@ -49,7 +49,7 @@ export function RajiCallLayer({ callId, live, lang = 'en-IN', top = 60 }: { call
 }
 
 /** My own speech to words, on this phone only (requiresOnDeviceRecognition). Off on the web and when the phone can't. */
-function useHearMe(go: boolean, lang: string, send: (t: string) => void) {
+export function useHearMe(go: boolean, lang: string, send: (t: string) => void) {
   const cb = useRef(send); cb.current = send;
   useEffect(() => {
     if (!go || Platform.OS === 'web') return;

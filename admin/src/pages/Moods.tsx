@@ -14,8 +14,25 @@ const GROUPS: [string, [string, string, string?][]][] = [
   ['Where Moods work', [[F + 'statuses', 'Moods in Hush'], [F + 'moodGlow', 'Moods in Glow', 'Only Moods their owner made for everyone and chose to show there'], [H + 'post', 'People can post new Moods', 'Off: existing Moods stay until they end']]],
   ['Photos, videos and voice', [[F + 'moodMedia', 'Photos, videos and voice', 'Off: only text and VibeMoji'], [H + 'photo', 'Photos'], [H + 'video', 'Videos'], [H + 'voice', 'Voice'], ['limits.moodVideoSec', 'Longest video', 'seconds'], ['limits.moodFileMB', 'Largest file', 'MB']]],
   ['Time and privacy', [['limits.statusHours', 'Moods end after', 'hours; people can choose a shorter time'], [F + 'moodCity', 'City on Moods', 'Each person must also switch it on'], [H + 'viewers', 'Owners see who viewed'], [F + 'moodCircle', 'Choose who can see a Mood', 'Selected people, hide from, and mute']]],
+  ['Private archive of old Moods', [[F + 'moodArchive', 'Offer it to people', 'Off: nobody sees it, nothing new is kept, and old ones stay closed but are not deleted. On: each person still chooses for themselves. It also needs the Archive feature.'], ['limits.moodKeepMax', 'Most Moods one person can keep', 'When full, the app asks them to delete some. Nothing is deleted by itself.']]],
   ['Reactions and replies', [[H + 'reactions', 'Reactions'], [H + 'replies', 'Private replies']]],
 ];
+
+type Old = { people: number; moods: number; bytes: number; off: Who[] };
+const space = (b: number) => b >= 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${(b / 1e6).toFixed(1)} MB`;
+/** Old Moods: numbers, and off for one person (mood_archive.py). Nothing here opens anybody's kept Moods. */
+function OldMoods() {
+  const { Card } = KIT; const q = useApi<Old>('/admin/moods/archive'); const [name, setName] = useState(''); const [why, setWhy] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const put = async (user: string, on: boolean) => { setBusy(true); try { await api('/admin/moods/archive/person', { method: 'PUT', body: { user, on, reason: why.trim() } }); setName(''); setWhy(''); setMsg(on ? 'Allowed again. They choose for themselves.' : 'Off for this person. Their old Moods are closed, not deleted.'); q.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const d = q.data; const line = (l: string, v: string) => <div className="frow"><div className="grow"><b>{l}</b></div><b>{v}</b></div>;
+  return <Card title="Old Moods: numbers, and one person">{!d ? <p className="muted">{q.error ?? 'Loading…'}</p> : <>
+    {line('People who turned it on', d.people.toLocaleString('en-IN'))}{line('Moods kept', d.moods.toLocaleString('en-IN'))}{line('Space used', space(d.bytes))}
+    <p className="muted small">Nobody here can open a person’s kept Moods. A reported Mood shows under Reported Moods, as before.</p>
+    <div className="row"><input aria-label="Person to switch Old Moods off for" placeholder="@ID" value={name} onChange={e => setName(e.target.value)} /><input style={{ flex: 1, minWidth: 220 }} maxLength={300} aria-label="Reason for Old Moods change" placeholder="Reason (saved in the audit log)" value={why} onChange={e => setWhy(e.target.value)} />
+      <button className="btn sm danger" disabled={busy || name.trim().length < 2 || why.trim().length < 5} onClick={() => put(name.trim(), false)}>Turn off for them</button></div>
+    {d.off.map(u => <div key={u.id} className="frow"><div className="grow"><b>{u.name}</b><small className="muted">{u.handle}</small></div><button className="btn sm ghost" title="Write a reason first" disabled={busy || why.trim().length < 5} onClick={() => put(u.id, true)}>Allow again</button></div>)}</>}
+    {msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
+}
 
 export function Moods() {
   const { Card, Toggle, useSettings } = KIT; const st = useSettings();
@@ -43,7 +60,7 @@ export function Moods() {
         {c.ranges[k] ? <input type="number" aria-label={l} min={c.ranges[k]!.min} max={c.ranges[k]!.max} value={Number.isNaN(val(k)) ? '' : Number(val(k))} onChange={e => setD({ ...d, [k]: e.target.valueAsNumber })} style={{ width: 100 }} />
           : <Toggle label={l} on={val(k) === true} disabled={busy} onClick={() => setD({ ...d, [k]: val(k) !== true })} />}</div>)}</Card>)}
       <Card title="Save changes"><div className="row"><input className="wide" style={{ flex: 1, minWidth: 220 }} maxLength={300} aria-label="Reason for the change" placeholder="Reason for the change (saved in the audit log)" value={why} onChange={e => setWhy(e.target.value)} />
-        <button className="btn sm" disabled={busy || wrong || !changed.length || why.trim().length < 5} onClick={save}>Save changes</button></div>{wrong ? <p className="small" role="status">A number is outside its range.</p> : msg ? <p className="small" role="status">{msg}</p> : null}</Card></>}
+        <button className="btn sm" disabled={busy || wrong || !changed.length || why.trim().length < 5} onClick={save}>Save changes</button></div>{wrong ? <p className="small" role="status">A number is outside its range.</p> : msg ? <p className="small" role="status">{msg}</p> : null}</Card><OldMoods /></>}
     {mod ? <><Card title={`Reported Moods${reps ? ` · ${reps.length}` : ''}`}>
       {reps && !reps.length ? <p className="muted small">No reports waiting.</p> : null}
       {reps?.map(r => <div key={r.id} className="frow"><div className="grow"><b>{r.reason}</b><small className="muted">{r.owner ? `${r.owner.name} ${r.owner.handle}` : 'Account not found'} · {r.kind ?? 'Mood'} · {r.state === 'here' ? 'still showing' : r.state === 'held' ? 'ended or deleted; kept for this decision' : 'gone'}</small></div>

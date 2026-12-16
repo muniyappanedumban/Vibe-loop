@@ -31,7 +31,7 @@ export function useBusinessName(): string {
 // vl5tab: Admin > Company & legal details (GET /legal/company, public fields only). Until the owner fills a field, or when the
 // API doesn't answer, the built-in text (COMPANY / GRIEVANCE) stays, so nothing goes blank.
 export type PublicCompany = { supportEmail: string; officerName: string; officerEmail: string; postalAddress: string; ackHours: number; resolveDays: number; courtCity: string; refundText: string; refundUpdatedAt: number | null };
-const FALLBACK: PublicCompany = { supportEmail: COMPANY.email, officerName: '', officerEmail: '', postalAddress: '', ackHours: 24, resolveDays: 15, courtCity: 'Dharmapuri, Tamil Nadu', refundText: '', refundUpdatedAt: null };
+const FALLBACK: PublicCompany = { supportEmail: config.supportEmail || COMPANY.email, officerName: '', officerEmail: '', postalAddress: '', ackHours: 24, resolveDays: 15, courtCity: 'Dharmapuri, Tamil Nadu', refundText: '', refundUpdatedAt: null };
 const okEmail = (v: unknown) => typeof v === 'string' && /^[^@\s<>]+@[^@\s<>]+\.[A-Za-z]{2,}$/.test(v.trim()) ? v.trim() : '';
 const text = (v: unknown, n: number) => typeof v === 'string' && v.trim().length <= n && !/[<>{}]/.test(v) ? v.trim() : '';
 const num = (v: unknown, d: number) => typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : d;

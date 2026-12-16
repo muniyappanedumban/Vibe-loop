@@ -18,7 +18,7 @@ type Plan = { type: 'callPlan'; media: 'audio' | 'video'; startsAt: number; titl
 const MIN = 60_000; export const JOIN_BEFORE = 5 * MIN; export const JOIN_FOR = 60 * MIN;
 /** When Join works: from five minutes before to an hour after, and only for a plan that was not cancelled. */
 export function joinOpen(p: { status: string; startsAt: number }, now: number): boolean { return p.status === 'planned' && p.startsAt - JOIN_BEFORE <= now && now < p.startsAt + JOIN_FOR; }
-export function whenWords(at: number): string { return new Date(at).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
+export function whenWords(at: number): string { return new Date(at).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); }
 const useOn = () => useConfig(s => (s.cfg.features as any)?.callSchedule === true && (s.cfg.features as any)?.calls !== false);
 
 export function CallPlanCard({ msg, me }: { msg: Msg; me: boolean }) {

@@ -37,7 +37,7 @@ export function ShopAds() {
       {([['app', 'In the app'], ['web', 'On the Ads Manager website']] as const).map(([k, label]) => <div key={k} className="frow"><div className="grow"><b>{label}</b></div>
         <Toggle disabled={busy} label={label} on={shop[k]} onClick={async () => { const reason = await reasonFor(`Turn small-shop ads ${shop[k] ? 'off' : 'on'}: ${label.toLowerCase()}?`); if (reason) void run(() => api('/admin/ads/policy', { method: 'PUT', body: { shop: { [k]: !shop[k] }, reason } }), 'Saved.', pol.reload); }} /></div>)}
       <h4>Limits</h4>
-      {LIMITS.map(([k, label, lo, hi]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>From {lo.toLocaleString('en-IN')} to {hi.toLocaleString('en-IN')}. Now {shop[k].toLocaleString('en-IN')}.</small></div>
+      {LIMITS.map(([k, label, lo, hi]) => <div key={k} className="frow"><div className="grow"><b>{label}</b><small>From {lo.toLocaleString('en-IN')} to {hi.toLocaleString('en-IN')}. Now {shop[k]?.toLocaleString('en-IN') ?? 'not set'}.</small></div>
         <input aria-label={label} inputMode="numeric" maxLength={6} style={{ width: 110 }} value={lim[k] ?? String(shop[k])} onChange={e => setLim({ ...lim, [k]: e.target.value })} /></div>)}
       {limBad ? <p className="errbox" role="alert">{limBad}</p> : null}
       <div className="row mt"><button className="btn sm" disabled={busy || !!limBad || !Object.keys(patch).length} onClick={async () => { const reason = await reasonFor('Save the limits?'); if (reason) void run(() => api('/admin/ads/policy', { method: 'PUT', body: { shop: patch, reason } }), 'Saved.', () => { setLim({}); pol.reload(); }); }}>Review and save</button></div>

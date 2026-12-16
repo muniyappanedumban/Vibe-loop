@@ -100,8 +100,9 @@ def in_chat(cid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     other = next((x for x in c.members if x != u.id), None); o = db.get(M.User, other) if other else None
     if not o: return out
     lab, rep = BT._on(db, u, "bizLabels"), BT._on(db, u, "bizReplies")
-    if (lab or rep) and BT.is_business(db, u.id):
-        t = BT.tools(db, u.id); out["mine"] = {"labels": t["labels"] if lab else [], "picked": ((c.state or {}).get(u.id) or {}).get("bizLabels") or [], "replies": t["replies"] if rep else []}
+    pay = BT._on(db, u, "bizPay")
+    if (lab or rep or pay) and BT.is_business(db, u.id):
+        t = BT.tools(db, u.id); out["mine"] = {"labels": t["labels"] if lab else [], "picked": ((c.state or {}).get(u.id) or {}).get("bizLabels") or [], "replies": t["replies"] if rep else [], "pay": pay}
     if o.suspended or gone_for(u, o) or blocked_between(db, u.id, o.id) or not BT.is_business(db, o.id): return out
     # only what this business has opened itself: a person who merely has an ads account is not shown as a shop
     items = BT._on(db, u, "bizCatalog") and bool(db.scalar(select(func.count()).select_from(M.Product).where(M.Product.creator_id == o.id, M.Product.kind == "physical", M.Product.active.is_(True))))

@@ -90,7 +90,9 @@ def usable(db: Session, p: str | None) -> bool:
     """A gateway the server may use: keys stored AND switched on in Connect (and not under the emergency off)."""
     from . import connect
     from .pay_live import open_for
-    cfg = get_config(db, p) if p in ("razorpay", "cashfree") else None
+    from .providers.adapters import ADAPTERS, CHOSEN
+    cfg = get_config(db, p) if p in ADAPTERS else None
+    if cfg and p in CHOSEN and p not in (connect.routes(db).get("payments") or {}).values(): return False
     if not cfg or not open_for(db, p, cfg): return False      # live keys take nothing until the owner allows live payments
     return connect.policy(db, p)["enabled"] and not connect.global_state(db).get("emergencyOff")
 
@@ -99,8 +101,9 @@ def checkout_provider(db: Session) -> str:
     """ONE LIST 684, one checkout: the server picks the gateway, never the person. The admin's Connect routes for payments
     (primary, then fallback) are tried in order; a gateway counts only when its keys are stored AND its switch is on."""
     from . import connect
+    from .providers.adapters import ADAPTERS
     r = connect.routes(db).get("payments") or {}
-    order = [p for p in (r.get("primary"), r.get("fallback"), "razorpay", "cashfree") if p in ("razorpay", "cashfree")]
+    order = [p for p in (r.get("primary"), r.get("fallback"), "razorpay", "cashfree") if p in ADAPTERS]
     for p in dict.fromkeys(order):
         if usable(db, p): return p
     return "razorpay"   # none usable: the sandbox (staging) or the 409 below answers
@@ -134,7 +137,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
     from . import sandbox, pay_methods, pay_orders as PO
     from .providers.common import ProviderRefused
-    from .providers.adapters import ADAPTERS
+    from .providers.adapters import ADAPTERS, own_page
     if provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")
     cfg = get_config(db, provider) if usable(db, provider) else None   # a gateway switched off or under emergency off is never called
     # The admin's money switch, for every kind of order (vibeloop1, 3 Dec): a route that forgets its own check still can't reach a gateway.
@@ -143,7 +146,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     if cfg: gate(db, u, "money")
     methods = pay_methods.check_order(db, amount)  # ADMIN-4
     if not cfg and not sandbox.enabled():
-        if any(get_config(db, p) for p in ("razorpay", "cashfree")): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
+        if any(get_config(db, p) for p in ADAPTERS): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
         raise HTTPException(409, NOT_CONFIGURED)
     # One attempt at a time for the same thing: while an earlier one is unresolved a second link could be paid too.
     what = (kind, ref_id, creator_id, amount, currency, note[:200])
@@ -167,7 +170,11 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     if provider == "cashfree": args["phone"] = (u.profile or {}).get("phone")
     db.commit()  # from here the order exists whatever happens to the call; no lock or transaction is held during it
     try:
-        link = ADAPTERS[provider].create_link(cfg, **args)
+        if own_page(provider):      # the gateway itself is asked when the person opens our page
+            from .pay_pages import link as own
+            if provider == "payu" and not args["email"]: raise ProviderRefused("PayU needs an email address and this account has none")
+            link = own(oid)
+        else: link = ADAPTERS[provider].create_link(cfg, **args)
         if not link.get("ref") or not link.get("url") or len(link["ref"]) > 80 or len(link["url"]) > 300: raise ProviderError("unusable link")
     except Exception as e:  # noqa: BLE001  anything but a definite refusal may have created a link
         refused = isinstance(e, ProviderRefused)
@@ -193,7 +200,7 @@ def late(db: Session, o: M.Order):
 REPEATED = ("tip", "gift", "ad_topup")   # kinds people rightly buy again, also with two pages open
 def same_thing(o: M.Order):
     """A plan bought with a coupon is the same plan (another amount and note); a renewal is only the same renewal."""
-    return M.Order.note.not_like("renewal:%") if o.kind == "subscription" and not (o.note or "").startswith("renewal:") else M.Order.note == o.note
+    return M.Order.note.not_like("renewal:%") if o.kind == "subscription" and not (o.note or "").startswith(("renewal:", "change:")) else M.Order.note == o.note
 
 def began_again(db: Session, o: M.Order) -> str | None:
     """An earlier order for the same thing that was still open when this one was started, and was paid since: the person may have started
@@ -204,7 +211,7 @@ def began_again(db: Session, o: M.Order) -> str | None:
     if o.kind in REPEATED: q = q.where(M.Order.amount == o.amount, M.Order.at <= o.at - link_ttl_ms(db))
     return db.scalar(q.order_by(M.Order.at).limit(1))
 
-def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | None:
+def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None = None) -> M.Order | None:
     """The only way an order becomes paid. The row lock makes every caller (webhooks, recheck, sandbox, job) take turns; the
     second one sees the committed status and does nothing. Refunded, charged-back and voided orders never become paid again."""
     from .pay_orders import FINAL, locked
@@ -213,6 +220,9 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     if o.status in FINAL:
         if o.status != "paid": late(db, o)
         return o
+    from .pay_orders import alert
+    if paid is not None and paid < o.amount:      # the gateway's paid amount, when known, must cover the order: less is never paid
+        o.status = "unknown"; alert(db, o, f"gateway shows {paid} paid, order is {o.amount}"); db.flush(); return o
     s = settings(db)
     # The person was told it was over, or could start again because its page had expired, or owns the item already: maybe paid twice.
     from .pay_orders import alert
@@ -227,10 +237,12 @@ def mark_paid(db: Session, order_id: str | None, provider: str) -> M.Order | Non
     from .realtime import feature
     if not o.test_mode and feature(db, None, "invoiceNotice") is True:   # R193: once per order (only the first caller gets here)
         db.add(M.Notice(user_id=o.user_id, kind="account", title="Your receipt is ready", body="View or download it in My receipts.", route="MyReceipts"))
+    from .pay_notices import tell; tell(db, o, "paid")
     o.fee = round(o.amount * float(s["feePercent"]) / 100) if s.get("platformFees") and o.kind != "subscription" else 0
     if o.kind == "subscription":
         from .routes_subs import on_renewal_paid, period_ms
-        if not on_renewal_paid(db, o):  # first purchase: new subscription for the plan's period
+        from .plan_now import on_paid as _changed
+        if not _changed(db, o) and not on_renewal_paid(db, o):  # first purchase: new subscription for the plan's period
             db.add(M.Subscription(user_id=o.user_id, plan_id=o.ref_id, status="active", renews_at=o.paid_at + period_ms(db, o.ref_id), order_id=o.id))
     if o.kind == "product" and not __import__("app.product_variants", fromlist=["take_stock"]).take_stock(db, o.user_id, o.id, lambda: alert(db, o, "paid, but this colour was sold out by then: decide about a refund. Nothing is refunded by itself")) and (p := db.get(M.Product, o.ref_id, with_for_update=True, populate_existing=True)) and p.stock is not None:   # R72: a colour with its own stock
         if p.stock <= 0: alert(db, o, "paid, but the item was sold out by then: decide about a refund. Nothing is refunded by itself")
@@ -268,6 +280,10 @@ def plans(module: Literal["glow", "hush"] | None = None, type: Literal["business
     ps = list(db.scalars(select(M.Plan).where(M.Plan.active == True).order_by(M.Plan.sort, M.Plan.at)))  # noqa: E712
     ms = {p.id: _meta(db, p.id) for p in ps}                                                  # one read of each plan's extras
     out = [plan_json(db, p, c, u, ms[p.id]) for p in ps if offered(db, u, p.id, ms[p.id])]   # where-am-I is asked once per request
+    from . import gst
+    if gst.on(db) and (bps := gst.settings(db)["rateBps"]):      # the GST that is inside the price, said before paying
+        for x in out:
+            if x.get("price"): x["price"] = {**x["price"], "gstIncluded": gst.split_inclusive(x["price"]["amount"], bps)[1], "gstPercent": bps / 100}
     from .business_plans import listed
     from .routes_subs import current_sub
     mine = s.plan_id if (s := current_sub(db, u.id)) else None
@@ -288,6 +304,8 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
     gate(db, u, "subscriptions")
     p = db.get(M.Plan, b.planId)
     if not p or not p.active: raise HTTPException(404, "Plan not found")
+    from .plan_pause import paused
+    if paused(db, u.id): raise HTTPException(409, "Your plan is paused. Start it again in My plan first")
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
     from .plan_extras import area_price; pr = area_price(db, u, p.id, pr)       # R54: offered here? the same offer price as the list
@@ -352,6 +370,7 @@ def ask_first(db: Session, ref: str | None, provider: str, event_id: str) -> dic
     if not o or o.provider != provider or o.status in PO.FINAL: return None
     return PO.ask(db, o, claimed_paid=True, free=True)
 
+RAZORPAY_MAX_AGE_SEC = 48 * 3600   # Razorpay retries for 24 h; anything older (or from the future) is a replay
 RESEND_SEC = 6 * 3600      # Razorpay sends a refused event again for 24 hours and then switches the webhook off: older ones are accepted, and the re-check or staff find the payment
 def refuse_for_now(db: Session, ref: str | None, ans: dict | None, made_at) -> None:
     """The gateway couldn't be asked: the order waits as "unknown" (nobody pays twice meanwhile), the event isn't counted as received, and Razorpay sends it again.
@@ -394,7 +413,11 @@ async def _in_thread(fn, *a):
     from starlette.concurrency import run_in_threadpool
     def work():
         from .db import SessionLocal
-        with SessionLocal() as db: return fn(db, *a)
+        from .pay_more import told
+        try:
+            with SessionLocal() as db: out = fn(db, *a)
+        except Exception as e: told(fn.__name__, a, err=e); raise
+        told(fn.__name__, a, out); return out
     return await run_in_threadpool(work)
 
 @router.post("/webhooks/razorpay")
@@ -406,6 +429,9 @@ def _wh_razorpay(db: Session, body: bytes, x_razorpay_signature: str | None):
         log.warning("razorpay webhook rejected: bad signature"); raise HTTPException(401, "Invalid signature")
     try: ev = json.loads(body)
     except ValueError: raise HTTPException(400, "Bad JSON")
+    made = ev.get("created_at") if isinstance(ev, dict) else None
+    if isinstance(made, (int, float)) and abs(time.time() - made) > RAZORPAY_MAX_AGE_SEC:   # created_at is inside the signed body (Razorpay always sends it)
+        log.warning("razorpay webhook ignored: created_at outside the window"); return {"ok": True, "ignored": "stale"}
     eid = "sha256:" + hashlib.sha256(body).hexdigest()  # the event-id header isn't signed; the body (with its event id + created_at) is
     ref = razorpay.paid_reference(ev); ans = ask_first(db, ref, "razorpay", eid); refuse_for_now(db, ref, ans, ev.get("created_at"))
     if not first_time(db, "razorpay", eid): return {"ok": True, "duplicate": True}
@@ -445,7 +471,7 @@ def ad_revenue(db: Session) -> int:
 
 # ---------- admin ----------
 @router.get("/admin/money/settings")
-def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return settings(db)
+def get_settings(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return {**money_limits.DEFAULTS, **settings(db)}      # the times and limits too, so staff see what applies
 
 @router.put("/admin/money/settings")
 def put_settings(b: dict = Body(...), a: M.User = Depends(STAFF), db: Session = Depends(get_db)):

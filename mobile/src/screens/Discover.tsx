@@ -1,4 +1,6 @@
 import { t as $t } from '../lib/config';
+import { FindDoors } from '../components/OwnLook';
+import { useOwn, useOwnWord } from '../lib/own';
 import { useSimple } from '../lib/simple';
 import { SoundModeBar } from '../components/SoundControls';
 import { liveSheet } from '../theme/liveSheet';
@@ -40,6 +42,7 @@ import { searchLook } from '../lib/searchSkyline';
 
 export function Explore({ navigation }: any) {
   const sk = searchLook(useSkyline('glow'));   // R190 Skyline (OFF = today's look)
+  const own = useOwn(), word = useOwnWord();   // LoopVib names and places (OFF)
   useLiveSync(); const spot = useConfig(s => spotlightOn(s.cfg.features));   // R164 (OFF)
   const vid = useConfig(s => vibeIdOn(s.cfg.features)); const stars = useConfig(s => constellationOn(s.cfg.features));   // R167-01, R167-04 (OFF)
   const trace = useConfig(s => vibeTraceOn(s.cfg.features)); const caps = useConfig(s => vibeCapsuleOn(s.cfg.features)); const arch = useConfig(s => vibeArchiveOn(s.cfg.features)); const flowOn = useConfig(s => vibeFlowOn(s.cfg.features));   // R167-07/08/10/15 (OFF)
@@ -76,9 +79,11 @@ export function Explore({ navigation }: any) {
   const grid = (paged ? pg.items as typeof so.posts : so.posts).filter(p => !so.blocked.includes(p.by) && p.kind !== 'thought' && (paged || !tag || (p.tags ?? []).includes(tag) || '#' + (p.interest ?? '').toLowerCase() === tag));
   return (
     <Screen onScrollY={tiltOn ? (y => { const b = Math.floor(y / 400); if (b !== tiltAt.current) { tiltAt.current = b; setTilt(n => n + 1); } }) : undefined} onEndReached={() => { if (exploreHasMore && !pg.err) loadPage(); }} onRefresh={() => Promise.all([import('../lib/sync').then(m => m.pullSync()), online() ? loadTrends() : null, loadPage(true)])}>
-      <Text style={[T.h1, { marginBottom: S.md }, sk ? { fontFamily: sk.title.fontFamily, color: sk.title.color } : null]}><Lx s={tr('nav.Explore', 'Drift')} /></Text>
+      <Text style={[T.h1, { marginBottom: own ? 0 : S.md }, sk ? { fontFamily: sk.title.fontFamily, color: sk.title.color } : null]}>{own ? word('find', 'Find') : <Lx s={tr('nav.Explore', 'Drift')} />}</Text>
+      {own ? <Text style={[T.small, { marginBottom: S.md }]}>{$t("app.components.OwnLook.find_sub", "People, places and posts")}</Text> : null}
       {sk ? null : <View style={{ alignItems: 'flex-end', marginTop: -S.md }}><SearchEntry navigation={navigation} from="explore" /></View>}{/* Skyline: the search bar below is the one search control */}
-      <Pressable onPress={() => navigation.navigate('Search')} style={sk ? sk.bar : s.search} accessibilityRole="search"><Icon name="search" size={18} color={sk ? sk.icon : C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}><Lx s={$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")} /></Text></Pressable>
+      <Pressable onPress={() => navigation.navigate('Search')} style={sk ? sk.bar : s.search} accessibilityRole="search"><Icon name="search" size={18} color={sk ? sk.icon : C.inkSoft} /><Text style={{ color: C.inkSoft, fontWeight: '600' }}>{own ? $t("app.components.OwnLook.find_box", "What are you looking for?") : <Lx s={$t("app.screens.Discover.seek_people_drops_tags_hoods", "Seek people, Drops, #tags, Hoods…")} />}</Text></Pressable>
+      {own ? <FindDoors navigation={navigation} /> : null}
       <SoundModeBar navigation={navigation} />
       {/* Simple: posts first; the other pages wait behind one row */}
       {simple && extras ? <Row icon="compass" title={more ? $t("app.screens.Discover.less", "Show less") : $t("app.screens.Discover.more_to_explore", "More to explore")} onPress={() => setMore(v => !v)} /> : null}

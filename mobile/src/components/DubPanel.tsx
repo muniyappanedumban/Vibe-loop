@@ -1,6 +1,7 @@
 // R49/R125 dubbing of a posted video (server: backend/app/dubbing.py). Shown on the video's own timeline only while features.autoDub === true.
 // Our own speech-to-text, translation and voices; the result is a separate sound track the author listens to and checks, every sentence shown
 // in both languages and marked as made by a machine. Nothing on the post changes here.
+import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Text } from 'react-native';
 import { Btn, Chip } from './UI';
@@ -34,7 +35,7 @@ export function DubPanel({ path }: { path: string }) {
   const name = (c?: string) => (c && LANG_NAMES[c]) || c || '';
   return <View style={{ gap: S.sm }}>
     {!langs && !busy(job?.status) ? <Btn small kind="ghost" title={$t("app.components.DubPanel.dub", "Dub into another language")} onPress={open} /> : null}
-    {langs ? (langs.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{langs.map(c => <Chip key={c} label={name(c)} active={job?.lang === c} onPress={() => { if (!busy(job?.status)) start(c); }} />)}</View>
+    {langs ? (langs.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{langs.map(c => <Ev key={c} motionKey="glow.r132_studio_language_pick" kind="pop" when={job?.lang === c} trigger={job?.lang === c}><Chip label={name(c)} active={job?.lang === c} onPress={() => { if (!busy(job?.status)) start(c); }} /></Ev>)}</View>
       : <Text style={T.small}>{why || $t("app.components.DubPanel.none_here", "Dubbing isn't available on this server yet.")}</Text>) : null}
     {busy(job?.status) ? <Text style={T.small} accessibilityLiveRegion="polite">{$t("app.components.DubPanel.making", "Making the dubbed sound. You can leave this screen.")} ({name(job?.lang)})</Text> : null}
     {job?.status === 'done' && job.url ? <View style={{ gap: S.xs }}>

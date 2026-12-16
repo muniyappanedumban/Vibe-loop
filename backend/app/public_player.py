@@ -7,13 +7,14 @@ from sqlalchemy.orm import Session
 from . import models as M, public_site as S
 from .db import get_db
 from .post_edit import edit_json
-from .public_discover import on
 
 E = S.E
 CSS = "<style>.player-bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:10px 0}.player-bar select,.player-bar button{font:inherit;min-height:44px;padding:8px 12px;border:1px solid #69718C;border-radius:10px;background:#fff;color:#0E1838}</style>"
 
 
-def player_on(db: Session) -> bool: return on(db, "publicSite.player")
+def player_on(db: Session) -> bool:
+    from .public_discover import on      # public_discover comes in later than this file
+    return on(db, "publicSite.player")
 
 
 def captions(db: Session, p: M.Post) -> list:
@@ -30,7 +31,7 @@ def levels(db: Session, p: M.Post) -> list[str]:
 
 def video(db: Session, c: dict, p: M.Post, poster: str | None) -> str:
     track = f'<track kind="captions" src="{E(c["base"])}/p/{E(p.id)}/captions.vtt" label="Captions" default>' if captions(db, p) else ""
-    return (f'<video data-player data-levels="{E(" ".join(levels(db, p)))}" src="{E(p.media_url)}"' + (f' poster="{E(poster)}"' if poster else "")
+    return (f'<video data-player data-levels="{E(" ".join(levels(db, p)))}" src="{E(p.media_url)}{"" if poster else "#t=0.1"}"' + (f' poster="{E(poster)}"' if poster else "")
             + f' controls playsinline preload="metadata" style="width:100%;border-radius:14px">{track}</video>{CSS}<script src="{E(c["base"])}/player.js" defer></script>')
 
 

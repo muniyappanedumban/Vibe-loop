@@ -1,3 +1,4 @@
+import { PhotoPick } from '../components/StoryMore';
 import { shown } from '../lib/gone';
 import { toBox, fromBox } from '../lib/mojiText';
 import { useSkyline } from '../theme/skylineHooks';
@@ -13,6 +14,7 @@ import { canComment, COMMENTS_OFF } from '../lib/postInteractions';
 // Small Gen-Z features: Comments (paged, like, delete), Love Trail, Save Stack collections, Mood Drop, Share sheet.
 import { lensOf } from '../lib/config';
 import { postLink } from '../lib/links';
+import { confirm } from '../lib/dialog';
 import React, { useEffect, useState } from 'react';
 import { MojiInline } from '../components/MojiText';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../components/MojiKeyboard';
@@ -23,6 +25,8 @@ import { VideoClip } from '../components/VideoClip';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { useFeature, useConfig, useSwitch } from '../lib/config';
 import { SwipeToReply } from '../components/SwipeRow';
+import { AnswerVideo } from '../components/SocialExtras';
+import { GifPicker } from '../chat/GifPicker';
 import { useHushPrefs } from '../chat/hushPrefs';
 import * as Clipboard from 'expo-clipboard';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
@@ -40,7 +44,8 @@ import { scope } from '../lib/accountScope';
 import { pictureLabel } from '../lib/pictureLabel';
 import { creator, useSocial } from '../store/useSocial';
 import { ago } from '../lib/util';
-import { VIBEMOJI } from '../lib/vibemoji';
+import { VIBEMOJI, quickPicks } from '../lib/vibemoji';
+import { isDoubleTap } from '../lib/doubleTap';
 import { EchoPanel } from '../components/Signature';
 import { PostVoiceNote } from '../components/VoiceBits';
 
@@ -63,22 +68,24 @@ export function Comments({ route, navigation }: any) {
   const isAuthor = useSocial(s => s.posts.find(p => p.id === pid)?.by === 'me');
   const heartOn = useConfig(c => (c.cfg.features as any).creatorHeart === true); const postBy = useSocial(s => s.posts.find(p => p.id === pid)?.by);   // R72 creator heart (vibeloop8 1df194dd3, OFF)
   const commentsOff = useSocial(s => { const q = s.posts.find(p => p.id === pid); return q ? !canComment(q) : false; });
-  const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${about ? `&first=${encodeURIComponent(about)}` : ''}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); if (about) setOpenT(o => { const n = { ...o }; for (let c = r.items.find((x: Cm) => x.id === about); c?.replyTo && !n[c.replyTo]; c = r.items.find((x: Cm) => x.id === c.replyTo)) n[c.replyTo] = true; return n; }); setCursor(r.nextCursor ?? null); setWaiting(r.waiting ?? 0); };
+  const picOn = useSwitch('photoComment'); const set = useSocial(s => s.posts.find(p => p.id === pid) as any)?.media; const pics: any[] = picOn && Array.isArray(set) && set.length > 1 ? set : []; const [pic, setPic] = useState(Number(route?.params?.photo) || 0); const at = pics.length && pic ? { slide: pic } : {};   // owner 16 Dec (OFF): a comment about one photo; 0 = the whole post
+  const load = async (more = false, so: Sort = sort) => { const r = await call<any>('GET', `/posts/${pid}/comments?sort=${so}${pics.length && pic ? `&slide=${pic}` : ''}${about ? `&first=${encodeURIComponent(about)}` : ''}${more && cursor ? `&cursor=${cursor}` : ''}`); setItems(x => (more ? [...x, ...r.items] : r.items)); if (about) setOpenT(o => { const n = { ...o }; for (let c = r.items.find((x: Cm) => x.id === about); c?.replyTo && !n[c.replyTo]; c = r.items.find((x: Cm) => x.id === c.replyTo)) n[c.replyTo] = true; return n; }); setCursor(r.nextCursor ?? null); setWaiting(r.waiting ?? 0); };
   // First-page state: spinner while loading, error card + retry on failure, offline note — the empty text only after a successful load.
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [loadErr, setLoadErr] = useState('');
   const reload = (so: Sort = sort) => { if (!online()) { setPhase('offline'); return; } setPhase('loading'); load(false, so).then(() => setPhase('ok')).catch(e => { setLoadErr(e?.message || 'Could not load comments'); setPhase('err'); }); };
   const [sureDel, setSureDel] = useState<string | null>(null);
   usePulled(() => reload());
-  useEffect(() => { reload(); }, [pid, about]);
+  useEffect(() => { reload(); }, [pid, about, pics.length ? pic : 0]);
   const reset = () => { if (replyTo) setOpenT(o => ({ ...o, [replyTo.id]: true })); setTxt(''); setReplyTo(null); setEditing(null); };
   // Rich Replies (features.richReplies): a photo or a VibeMoji as the reply, with or without text.
   // R95 @mention suggestions (features.mentionSuggest, OFF): people from /search/v2 while typing "@name".
   const mentionOn = useConfig(c => (c.cfg.features as any).mentionSuggest === true); const mq = mentionOn ? mentionQuery(txt) : null; const [ment, setMent] = useState<any[]>([]);
   useEffect(() => { if (!mentionOn || !mq || !online()) { setMent([]); return; } const t = setTimeout(() => call<any>('GET', `/search/v2?q=${encodeURIComponent(mq)}&type=people&limit=5`).then(r => setMent((r?.people ?? []).filter((p: any) => p?.handle).slice(0, 5))).catch(() => setMent([])), 250); return () => clearTimeout(t); }, [mq, mentionOn]);
   const foldOn = useConfig(c => (c.cfg.features as any).commentThreads === true); const [openT, setOpenT] = useState<Record<string, boolean>>({});
+  const cGifs = useSwitch('commentGifs'), gifLib = useSwitch('gifLibrary'), gifOn = cGifs && gifLib; const [gifOpen, setGifOpen] = useState(false); const vidOn = useSwitch('commentVideoAnswer'); const [ansFor, setAnsFor] = useState<Cm | null>(null);   // owner 15 Dec (OFF)
   const richOn = useFeature('richReplies'); const [mojiOpen, setMojiOpen] = useState(false); const [busyPhoto, setBusyPhoto] = useState(false);
   const sendRich = async (extra: { mediaUrl?: string; moji?: number }) => {
-    try { await kindly(call)('POST', `/posts/${pid}/comments`, { id: 'cm_' + Date.now().toString(36), text: txt.trim() || undefined, replyTo: replyTo?.id, ...extra }); reset(); load(); }
+    try { await kindly(call)('POST', `/posts/${pid}/comments`, { id: 'cm_' + Date.now().toString(36), text: txt.trim() || undefined, replyTo: replyTo?.id, ...extra, ...at }); reset(); load(); }
     catch (e: any) { show(e.message, 'err'); }
   };
   const pickPhoto = async () => {
@@ -93,7 +100,7 @@ export function Comments({ route, navigation }: any) {
     const what = `${scope().account}:${pid}:${replyTo?.id ?? ''}:${text}`; sending.current = true;
     try {
       if (editing) await call('PATCH', `/comments/${editing.id}`, { text });
-      else { await kindly(call)('POST', `/posts/${pid}/comments`, { id: retryId(what), text, replyTo: replyTo?.id }); arrived(what); }
+      else { await kindly(call)('POST', `/posts/${pid}/comments`, { id: retryId(what), text, replyTo: replyTo?.id, ...at }); arrived(what); }
       reset(); load().catch(() => {});
     } catch (e: any) { show(e.message, 'err'); } finally { sending.current = false; }
   };
@@ -109,14 +116,19 @@ export function Comments({ route, navigation }: any) {
       {folded ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: true }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{(n => n === 1 ? $t("app.screens.Micro.view_1_reply", "View 1 reply") : $t("app.screens.Micro.view_n_replies", "View {n} replies").replace('{n}', String(n)))(countReplies(items, c.id))}</Text></Pressable>
         : <Mo motionKey="glow.r72_glow_feed_thread_expand_line" trigger={!!openT[c.id]}>{rs.map(r => tree(r, Math.min(depth + 1, 2)))}{foldOn && rs.length ? <Pressable onPress={() => setOpenT(o => ({ ...o, [c.id]: false }))} accessibilityRole="button" style={{ minHeight: 44, justifyContent: 'center', marginLeft: 22 }}><Text style={{ color: C.inkSoft, fontWeight: '700' }}>{$t("app.screens.Micro.hide_replies", "Hide replies")}</Text></Pressable> : null}</Mo>}</View>; };
   const pullMine = useHushPrefs(h => h.prefs.pullReply !== false); const pullOn = useConfig(c => (c.cfg.features as any).chatPullReply === true) && pullMine;   // pull a comment to reply (owner, 15 Dec, OFF)
-  useEffect(() => { if (pullOn) useHushPrefs.getState().load(); }, [pullOn]);
+  
+  // CALLS_15DEC #26: two taps on a comment love it (the chats' double-tap switch and Hush setting); it never takes a like away.
+  const tapMine = useHushPrefs(h => h.prefs.doubleTap !== false); const tapOn = useConfig(c => (c.cfg.features as any).chatDoubleTap === true) && tapMine; const lastTap = React.useRef({ id: '', at: 0 });
+  const tapped = (c: Cm) => { const t = Date.now(); if (lastTap.current.id === c.id && isDoubleTap(t, lastTap.current.at)) { lastTap.current = { id: '', at: 0 }; if (!c.liked) act(() => call('POST', `/comments/${c.id}/like`)); } else lastTap.current = { id: c.id, at: t }; };
+  useEffect(() => { if (pullOn || tapOn) useHushPrefs.getState().load(); }, [pullOn, tapOn]);
   const one = (c: Cm, child = false) => { const u = c.user ?? (typeof c.by === 'string' ? creator(c.by) : c.by); const stk = parseSticker(c.text); return (
     <SwipeToReply on={pullOn} key={c.id} onReply={() => { setEditing(null); setReplyTo(c); }} icon={<Icon name="comment" size={20} color={C.violet} />}><View style={{ flexDirection: 'row', gap: 10, marginBottom: 14, ...(c.id === about ? { backgroundColor: C.violetSoft, borderRadius: 14, padding: 8 } : {}) }}>
       <Avatar name={u?.name ?? '?'} hue={u?.hue ?? 200} size={child ? 28 : 34} uri={u?.avatar} />
-      <View style={{ flex: 1 }}>
+      <Pressable style={{ flex: 1 }} accessible={false} onPress={tapOn ? () => tapped(c) : undefined} disabled={!tapOn}>
         <Mo motionKey="glow.r72_glow_feed_comment_pin_slide_top" trigger={!!c.pinned}>{c.pinned ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 2 }}><Icon name="pin" size={12} color={C.violet} /><Text style={[T.tiny, { color: C.violet }]}>{$t("app.screens.Micro.pinned_by_author", "PINNED BY AUTHOR")}</Text></View> : null}</Mo>
         <Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{u?.handle ?? 'someone'} <Text style={T.small}>{ago(c.at)}{c.editedAt ? ' · edited' : ''}</Text></Text>
         <Mo motionKey="glow.r72_glow_feed_creator_heart_badge" trigger={!!(heartOn && c.creatorHeart)}>{heartOn && c.creatorHeart ? (() => { const a = typeof postBy === 'string' ? creator(postBy) : null; return <View accessibilityLabel={$t("app.screens.Micro.loved_by_the_creator", "Loved by the creator")} style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}><Avatar name={a?.name ?? '?'} hue={a?.hue ?? 200} size={16} uri={(a as any)?.avatar} /><Icon name="heart" size={12} color={C.danger} /><Text style={[T.tiny, { color: C.danger }]}>{$t("app.screens.Micro.creator", "Creator")}</Text></View>; })() : null}</Mo>
+        {pics.length && !pic && (c as any).slide ? <Pressable onPress={() => setPic((c as any).slide)} accessibilityRole="button" hitSlop={8}><Text style={[T.tiny, { color: C.violet }]}>{$t("app.screens.Micro.on_photo", "About photo")} {(c as any).slide}</Text></Pressable> : null}
         {child && byId(c.replyTo) ? <Text style={[T.small, { color: C.violet }]} numberOfLines={1}>↳ {(byId(c.replyTo)!.user ?? creator(byId(c.replyTo)!.by))?.handle ?? ''}</Text> : null}
         {stk ? <VibeMoji id={stk.id} size={44} /> : c.text ? <Folded folded={(c as any).folded} style={{ marginTop: 2, lineHeight: 20, ...(sky ? { color: sky.c.ink } : null) }}><MojiInline s={c.text} /></Folded> : null}
         {c.moji ? <View style={{ marginTop: 4 }}><VibeMoji id={c.moji} size={56} /></View> : null}
@@ -126,12 +138,13 @@ export function Comments({ route, navigation }: any) {
           <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/like`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityState={{ selected: !!c.liked }} accessibilityLabel={$t("app.screens.Micro.glow_comment", "Glow comment")}><Mo motionKey="glow.r72_glow_feed_comment_like_pip" trigger={c.liked}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Icon name="heart" size={14} color={c.liked ? C.violet : C.inkSoft} /><Text style={[T.small, c.liked && { color: C.violet }]}>{c.likes || ''}</Text></View></Mo></Pressable>
           <Pressable onPress={() => { setEditing(null); setReplyTo(c); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={$t("app.screens.Micro.reply", "Reply")}><Text style={T.small}>{$t("app.screens.Micro.reply", "Reply")}</Text></Pressable>
           {copyOn && c.text && !stk ? <Pressable onPress={() => Clipboard.setStringAsync(c.text).then(() => show($t("app.screens.Micro.copied", "Copied")))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={$t("app.screens.Micro.copy_comment", "Copy comment")}><Text style={T.small}>{$t("app.screens.Micro.copy", "Copy")}</Text></Pressable> : null}
+          {vidOn && isAuthor && !c.mine ? <Pressable onPress={() => setAnsFor(c)} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }}><Text style={T.small}>{$t("app.screens.Micro.answer_video", "Answer with a video")}</Text></Pressable> : null}
           {!c.mine ? <ReportComment id={c.id} refused={w => show(w, 'err')} /> : null}
           {c.mine && !stk ? <Pressable onPress={() => { setReplyTo(null); setEditing(c); setTxt(c.text); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={$t("app.screens.Micro.edit_comment", "Edit comment")}><Text style={T.small}>{$t("app.screens.Micro.edit", "Edit")}</Text></Pressable> : null}
           {isAuthor && !child ? <Pressable onPress={() => act(() => call('POST', `/comments/${c.id}/pin`))} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={c.pinned ? 'Unpin comment' : 'Pin comment'}><Text style={T.small}>{c.pinned ? 'Unpin' : 'Pin'}</Text></Pressable> : null}
           {c.mine || isAuthor ? <Pressable onPress={() => { if (sureDel !== c.id) { setSureDel(c.id); return; } setSureDel(null); act(() => call('DELETE', `/comments/${c.id}`)); }} accessibilityRole="button" hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }} style={{ paddingVertical: 4 }} accessibilityLabel={sureDel === c.id ? 'Confirm delete comment' : 'Delete comment'}><Text style={[T.small, sureDel === c.id && { color: C.danger, fontWeight: '700' }]}>{sureDel === c.id ? 'Tap again to delete' : 'Delete'}</Text></Pressable> : null}
         </View>
-      </View>
+      </Pressable>
     </View></SwipeToReply>); };
   return (
     <View style={{ flex: 1 }}><Screen>
@@ -139,6 +152,7 @@ export function Comments({ route, navigation }: any) {
       <PostVoiceNote pid={pid} mine={isAuthor} />
       <EchoPanel postId={pid} isAuthor={isAuthor} show={show} />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: S.md }}>{([['top', 'Top'], ['new', 'Newest'], ['old', 'Oldest']] as const).map(([k, l]) => <Chip key={k} label={l} active={sort === k} onPress={() => { setSort(k); reload(k); }} />)}</View>
+      {pics.length ? <><PhotoPick media={pics} value={pic} onPick={setPic} />{pic ? <Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.Micro.about_photo", "Comments about photo {n}. What you write is about this photo.").replace('{n}', String(pic))}</Text> : null}</> : null}
       <Mo motionKey="glow.r72_glow_feed_comment_posted_slot" trigger={newestId}>{roots.map(c => tree(c, 0))}</Mo>
       {cursor ? <Btn small kind="ghost" title={$t("app.screens.Micro.load_more", "Load more")} onPress={() => load(true)} /> : null}
       {waiting ? <Row icon="chat" title={$t("app.screens.Micro.to_review", "Comments to review")} sub={String(waiting)} onPress={() => navigation.navigate('HeldComments')} /> : null}
@@ -148,10 +162,14 @@ export function Comments({ route, navigation }: any) {
         <Text style={[T.small, { flex: 1, color: C.ink }]} numberOfLines={1}>{editing ? 'Editing your comment' : `Replying to ${(replyTo!.user ?? creator(replyTo!.by))?.handle ?? 'comment'}`}</Text>
         <Pressable accessibilityRole="button" onPress={reset} accessibilityLabel={$t("app.screens.Micro.cancel", "Cancel")}><Icon name="close" size={16} color={C.inkSoft} /></Pressable></View> : null}
       <SuggestBar text={txt} kind="vibe" f={mf} onPick={m => send(stickerToken('vibe', m))} />
+      {tapOn && !commentsOff && !editing && !txt ? <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>{quickPicks().slice(0, 5).map(x => <Pressable key={x.key} onPress={() => send(stickerToken('vibe', x.id))} accessibilityRole="button" accessibilityLabel={$t('app.screens.Micro.answer_with', 'Answer with {name}').replace('{name}', x.label)} style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}><VibeMoji id={x.id} size={32} /></Pressable>)}</View> : null}
       {richOn && !editing ? <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
         <Chip icon="image" label={busyPhoto ? 'Uploading…' : 'Photo / video'} onPress={busyPhoto ? undefined : pickPhoto} />
         <Chip icon="smile" label={$t("app.screens.Micro.vibemoji", "VibeMoji")} onPress={() => setMojiOpen(true)} />
+        {gifOn ? <Chip icon="image" label={$t("app.screens.Micro.gif", "GIF")} active={gifOpen} onPress={() => setGifOpen(!gifOpen)} /> : null}
       </View> : null}
+      {gifOn && gifOpen && richOn && !editing ? <GifPicker onClose={() => setGifOpen(false)} onPick={url => { setGifOpen(false); sendRich({ mediaUrl: url }); }} /> : null}
+      {ansFor ? <AnswerVideo comment={{ id: ansFor.id, text: ansFor.text, handle: ansFor.user?.handle }} onDone={() => setAnsFor(null)} show={show} /> : null}
       <ReactionSheet kind="vibe" open={mojiOpen} onClose={() => setMojiOpen(false)} onPick={m => { setMojiOpen(false); sendRich({ moji: m }); }} />
       {commentsOff ? <Text style={T.small}>{COMMENTS_OFF}</Text> : <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}>{mentionOn && mq && ment.length ? <Mo motionKey="glow.r72_glow_feed_mention_autocomplete_rise" trigger={ment.length}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.xs }}>{ment.map((p: any) => <Chip key={p.id ?? p.handle} icon="user" label={`@${String(p.handle).replace(/^@/, '')}`} onPress={() => { setTxt(applyMention(txt, p.handle)); setMent([]); }} />)}</View></Mo> : null}<Field placeholder={replyTo ? 'Write a reply…' : 'Add a comment…'} value={toBox(txt)} onChangeText={v => setTxt(fromBox(v))} onSelectionChange={mf.onSelectionChange} onFocus={() => mf.setOpen(false)} maxLength={1000} /></View><MojiKeyButton f={mf} /><Btn small title={editing ? 'Save' : 'Post'} onPress={() => send(txt)} style={{ marginTop: 6 }} /></View>}
       {commentsOff ? null : <MojiKeyboard f={mf} />}
@@ -221,6 +239,11 @@ export function MoodDrop({ navigation }: any) {
 /** Share sheet: send in Hush (Post2Chat) or share a link outside the app. */
 export async function shareOutside(post: { id: string; text: string }) {
   const url = postLink(post.id);
+  // a followers-only post: the link opens for nobody else, so the person is told before sending it (GET /posts/{id}/link-check)
+  if (online()) {
+    const seen = await call<{ open: boolean }>('GET', `/posts/${post.id}/link-check`).catch(() => null);
+    if (seen && !seen.open && !await confirm({ title: $t('app.screens.Micro.link_closed', 'Not everyone can open this link'), message: $t('app.screens.Micro.link_closed_why', 'This post is not open to everyone. People who can’t see it in LoopVib will get a page that says so.'), ok: $t('app.screens.Micro.link_anyway', 'Share anyway'), cancel: $t('app.screens.Micro.link_cancel', 'Cancel') })) return;
+  }
   await Share.share({ message: `${post.text.slice(0, 80)} — ${url}` }).catch(() => {});
   if (online()) call('POST', `/posts/${post.id}/share`, { to: 'external' }).catch(() => {});
 }

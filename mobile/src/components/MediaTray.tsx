@@ -1,12 +1,13 @@
 // V7-MEDIA tray: the picked photos/videos before publish. Thumbnails with order numbers, video length, per-item upload
 // progress, retry on failure, replace and remove, plus an add tile (Gallery · Photo · Record). Used by Make (Drops,
 // Blinks, Flicks), Moods, chat, comments and Edit profile so every surface picks media the same way.
-import { t as $t } from '../lib/config';
+import { t as $t, useFeature } from '../lib/config';
+import { slotAfterDrag } from '../lib/touchLayers';
 import { liveSheet } from '../theme/liveSheet';
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { HOLDS } from '../lib/holds';
 import { Mo } from '../lib/motionKit';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, PanResponder } from 'react-native';
 import { C } from '../theme/tokens';
 import { CC } from '../chat/theme';
 import { Icon, IconName } from './Icon';
@@ -27,6 +28,16 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
   const k = tone === 'hush' ? { brand: CC.teal, soft: CC.tealSoft, ink: CC.ink, muted: CC.inkSoft, line: CC.line, surface: CC.surface, bad: '#D93B4C' }
     : { brand: C.violet, soft: C.violetSoft, ink: C.ink, muted: C.inkSoft, line: C.line, surface: C.surface, bad: C.danger };
   const [menu, setMenu] = useState(false);
+  // CALLS_15DEC #24 (features.trayDrag, OFF): hold a photo, then drag it to a new place; the first one is the cover. The arrows stay.
+  const dragOn = useFeature('trayDrag') && !tray.locked; const [drag, setDrag] = useState<{ id: string; dx: number } | null>(null); const held = useRef<string | null>(null);
+  const pans = (id: string, i: number) => PanResponder.create({
+    onStartShouldSetPanResponder: () => false,
+    onMoveShouldSetPanResponder: () => held.current === id,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderMove: (_e, g) => setDrag({ id, dx: g.dx }),
+    onPanResponderRelease: (_e, g) => { const to = slotAfterDrag(i, g.dx, size + 10, tray.items.length); for (let n = i; n !== to; n += to > i ? 1 : -1) tray.move(id, to > i ? 1 : -1); held.current = null; setDrag(null); },
+    onPanResponderTerminate: () => { held.current = null; setDrag(null); },
+  });
   const run = async (src: 'gallery' | 'camera', only?: 'images' | 'videos', replaceId?: string) => {
     setMenu(false);
     if (tray.isLocked()) return;
@@ -43,10 +54,11 @@ export function MediaTray({ tray, allow = 'all', maxVideoSec, tone = 'glow', onE
     </Pressable>);
   return (
     <View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
+      <ScrollView horizontal scrollEnabled={!drag} showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingVertical: 4 }}>
         {tray.items.map((it, i) => (
-          <View key={it.id} style={{ width: size }}>
-            <Pressable {...(it.status === 'failed' ? HOLDS : null)} disabled={tray.locked} onPress={() => (editable ? setEditId(it.id) : run('gallery', undefined, it.id))} accessibilityRole="button" accessibilityLabel={editable ? `Edit item ${i + 1}: size, crop, filter` : `Replace item ${i + 1}`} style={[st.thumb, { width: size, height: size, borderColor: it.status === 'failed' ? k.bad : k.line }]}>
+          <View key={it.id} style={[{ width: size }, dragOn && drag?.id === it.id ? { transform: [{ translateX: drag.dx }], zIndex: 2, opacity: 0.9 } : null]} {...(dragOn ? pans(it.id, i).panHandlers : null)}>
+            {dragOn && i === 0 && tray.items.length > 1 ? <Text style={[st.mini, { color: k.brand, fontWeight: '800', marginBottom: 2 }]}>{$t('app.components.MediaTray.cover', 'Cover')}</Text> : null}
+            <Pressable {...(it.status === 'failed' ? HOLDS : null)} {...(dragOn ? { onLongPress: () => { held.current = it.id; setDrag({ id: it.id, dx: 0 }); }, delayLongPress: 250, onPressOut: () => { if (held.current === it.id && !drag?.dx) { held.current = null; setDrag(null); } } } : null)} disabled={tray.locked} onPress={() => (editable ? setEditId(it.id) : run('gallery', undefined, it.id))} accessibilityRole="button" accessibilityLabel={editable ? `Edit item ${i + 1}: size, crop, filter` : `Replace item ${i + 1}`} style={[st.thumb, { width: size, height: size, borderColor: it.status === 'failed' ? k.bad : k.line }]}>
               {it.file.kind === 'image' ? <EditedMedia uri={it.file.uri} edit={toApiEdit(it.edit, it.file.width, it.file.height) ?? { rotate: 0, flip: false, srcAr: rotatedAr(it.file.width, it.file.height) }} width={size - 3} height={size - 3} />
                 : <View style={[StyleSheet.absoluteFill, { backgroundColor: '#101828', alignItems: 'center', justifyContent: 'center' }]}><Icon name="play" size={22} color="#fff" /></View>}
               {!isNoEdit(it.edit) ? <View style={[st.edited, { backgroundColor: k.brand }]}><Icon name="wand" size={11} color="#fff" /></View> : null}

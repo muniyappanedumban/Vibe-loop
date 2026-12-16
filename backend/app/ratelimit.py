@@ -103,10 +103,10 @@ def net(ip: str) -> str:
     if a.version == 4: return ip
     return str(a.ipv4_mapped) if a.ipv4_mapped else str(ipaddress.ip_network((a, 64), strict=False))
 
-def enforce_daily(bucket: str, *keys: str, ip: str = ""):
-    """keys: people, numbers, addresses of mail. ip: the network address, with its own higher limit."""
+def enforce_daily(bucket: str, *keys: str, ip: str = "", cap: int | None = None):
+    """keys: people, numbers, addresses of mail. cap: the admin's own number instead of the one above. ip: the network address, with its own higher limit."""
     for k in keys:
-        if k and (retry := limiter.hit(f"{bucket}:day:{k}", DAILY[bucket], 86_400)): _deny(retry)
+        if k and (retry := limiter.hit(f"{bucket}:day:{k}", cap or DAILY[bucket], 86_400)): _deny(retry)
     if ip and (retry := limiter.hit(f"net:{bucket}:day:{net(ip)}", NET_DAILY[bucket], 86_400)): _deny(retry)
 
 def enforce(bucket: str, *keys: str, ip: str = ""):
@@ -121,6 +121,8 @@ WRITE_LIMITS = {
     "message":        (60, 600, 60),     # chat messages / town messages
     "gameRounds":     (60, 600, 3600),   # a question round inside a game (game_rounds.draw)
     "conv_create":    (20, 200, 600),
+    "live_location":  (10, 100, 3600),   # starting a share of one's place in a chat
+    "live_location_move": (12, 600, 60), # the sharer's phone while it runs
     "upi_request":    (10, 100, 3600),   # payment requests in a chat (chat_upi.ask)
     "post":           (30, 300, 600),
     "trust_write":    (10, 100, 3600),   # R123 vault documents, files and checks (vibeloop2)
@@ -136,6 +138,8 @@ WRITE_LIMITS = {
     "ad_estimate":    (10, 100, 600),     # R113: a reach estimate can count many accounts (vibeloop2 MED); cached 10 min per targeting
     "assistant":      (60, 600, 3600),
     "rji_voice":      (40, 400, 3600),      # R192: each call runs whisper or Piper on our CPU (per hour, per person and per address)
+    "party_join":     (20, 200, 3600),     # party codes: too few tries to guess one
+    "party_invite":   (30, 300, 3600),     # invites by number always answer "sent"
     "sound_try":      (40, 400, 3600),     # clear sound: each one runs FFmpeg for seconds
     "studio_write":   (20, 200, 3600),   # R132 writing help: each one keeps the text model busy for seconds
     "insights":       (120, 600, 3600),   # creator insights / growth / audience reads (R53)   # Saathi questions (R44 item 10): its own bucket, no longer the reports one   # /reports + /speakup (speakup also has a daily cap)
@@ -146,9 +150,14 @@ WRITE_LIMITS = {
     "orbit_share":    (20, 200, 3600),   # Orbit Map share starts (each notifies friends)
     "search":         (120, 3000, 60),     # search v3 queries per minute (typing-as-you-search included)
     "search_page":    (60, 1500, 60),      # R187: "show more" pages of one search kind per minute (a late page reads more rows)
+    "photo_sticker":  (10, 60, 600),      # cutting a sticker out of an own photo (social_more)
+    "duo":            (20, 200, 3600),    # asking a friend for a video feed for two
+    "code_post":      (30, 200, 3600),    # locking a post with a secret code
+    "unlock":         (30, 120, 3600),    # trying a post's secret code
     "chosen":         (30, 300, 60),       # changing who a Drop is for, and saved groups, per minute
     "private_link":   (30, 300, 60),       # L744: making or opening a private share link, per minute
     "lead_reveal":    (30, 300, 60),       # L1452: revealing a lead's masked phone/email, per minute
+    "chatmove":       (130, 1300, 600),    # pieces of a chat history moving to a new phone (two full moves)
     "handoff":        (30, 300, 60),       # owner 12 Dec (e): sending text/files to your own devices, per minute
     "reelsuggest":    (30, 300, 60),       # owner 12 Dec (c): reel hashtag/caption suggestions, per minute
     "pref":           (120, 1200, 3600),   # content preferences (Not interested, mute, hide)
@@ -160,6 +169,7 @@ WRITE_LIMITS = {
     "sealed_query":   (120, 1200, 600),    # R23 (b): POST /keys/query (device lists of people one shares a chat with)
     "sealed_claim":   (120, 1200, 3600),   # R23 (b): POST /keys/claim (plus the per-device 5 an hour inside)
     "sealed_send":    (120, 1200, 60),     # R23 (b): PUT /sendToDevice (key shares to group members' devices)
+    "call_summary":   (20, 200, 3600),   # a call summary as PDF or Word, or its link
     "chat_export":    (3, 30, 3600),     # R21 chat PDF export: 3 per person per hour  # POST /promos/events batches + announcement acks (automatic while browsing; many people share one IP)
     "invite_item":    (30, 200, 3600),   # shared items: inviting people to a shared list or item (was added at request time, so the admin settings missed it)
 }

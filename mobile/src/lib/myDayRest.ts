@@ -44,3 +44,15 @@ export const QUICK: Quick[] = [
   { id: 'sound', android: { action: 'android.settings.SOUND_SETTINGS' } },
   { id: 'quiet', android: { action: 'android.settings.ZEN_MODE_SETTINGS' } },
 ];
+
+export const TAMIL = ['Chithirai', 'Vaikasi', 'Aani', 'Aadi', 'Aavani', 'Purattasi', 'Aippasi', 'Karthigai', 'Margazhi', 'Thai', 'Maasi', 'Panguni'];
+/** Lahiri ayanamsa in degrees at a moment (linear, good to well under a day for these years). */
+const ayanamsa = (ms: number) => 23.85306 + ((ms - 946_728_000_000) / 31_557_600_000) * 50.2788 / 3600;
+/** Tamil solar date, Thirukanitha (worked out from the sun, as the owner chose first). `sunLon` gives the sun's tropical longitude in
+ * degrees at a moment (astronomy-engine on the phone). The month is the sun's sidereal sign at sunset, taken as 6 PM in India: a month
+ * that starts before sunset starts that day, after sunset the next day. Places in India can differ by a day; Vakya can differ too. */
+export function tamilOf(y: number, m: number, d: number, sunLon: (ms: number) => number): { day: number; month: number } {
+  const sign = (k: number) => { const ms = Date.UTC(y, m, d - k, 12, 30); return Math.floor((((sunLon(ms) - ayanamsa(ms)) % 360) + 360) % 360 / 30); };
+  const month = sign(0); let k = 1; while (k < 33 && sign(k) === month) k++;
+  return { day: k, month };
+}

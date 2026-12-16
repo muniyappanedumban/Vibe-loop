@@ -26,6 +26,7 @@ def test_old_and_new_server_both_work_on_the_upgraded_database():
                 c.execute("update payouts set status = 'held' where id = 'a'")
             go("upgrade", "b4d6f8a0c2e4"); assert row("a") == (10.255, 1026); both(1)      # halfway through the upgrade, the old server still running
             go("upgrade", "head"); assert row("a") == (10.255, 1026); both(2)
+            go("downgrade", "d4f6a8c0e2b9")      # staging never had the tables of release 23
             # staging: the column was dropped by the first version of b4d6f8a0c2e4, and nothing kept the two equal
             c.execute("drop trigger payouts_amount_both on payouts"); c.execute("drop function payouts_amount_both()"); c.execute("alter table payouts drop column amount")
             c.execute("update alembic_version set version_num = 'c2e4a6b8d0f1'")

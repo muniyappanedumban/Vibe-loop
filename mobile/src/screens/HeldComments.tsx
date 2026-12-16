@@ -1,3 +1,4 @@
+import { CalmCard } from './SocialMore';
 import { OffNote } from '../components/OffNote';
 // Comments that wait for the author of a Drop, and who else's comments should wait (features.commentFilters, strict OFF). Server: comment_review.py.
 import { t as $t, useConfig } from '../lib/config';
@@ -20,14 +21,14 @@ const useReviewOn = () => useConfig(c => (c.cfg.features as any).commentFilters 
 /** In Comment Guard: whose comments wait, and the way to the waiting ones. */
 export function CommentReviewRows({ navigation, show }: { navigation: any; show: (m: string, k?: 'err') => void }) {
   const on = useReviewOn(); const p = useSocial(s => s.privacy); const [busy, setBusy] = useState(false);
-  if (!on || !online()) return null;
+  if (!online()) return null; if (!on) return <CalmCard show={show} />;      // quiet time has its own switch
   const set = async (k: 'guardStrangers' | 'guardNew', v: boolean) => {   // only this choice is sent, and shown once it is saved
     if (busy) return; setBusy(true); const who = scope();
     try { await call('PUT', '/social-prefs', { privacy: { [k]: v } }); if (same(who)) useSocial.setState(s => ({ privacy: { ...s.privacy, [k]: v } })); }
     catch (e: any) { if (same(who)) show(e.message, 'err'); } finally { setBusy(false); }
   };
   const row = (k: 'guardStrangers' | 'guardNew', title: string) => <Row icon="user" title={title} sub={$t("app.screens.HeldComments.wait_sub", "They wait until you allow them")} right={<Toggle value={p[k] === true} onChange={v => { set(k, v); }} label={title} />} />;
-  return <>
+  return <><CalmCard show={show} />
     {row('guardStrangers', $t("app.screens.HeldComments.strangers", "Review people who don’t follow you"))}
     {row('guardNew', $t("app.screens.HeldComments.new_accounts", "Review accounts newer than a week"))}
     <Row icon="chat" title={$t("app.screens.HeldComments.title", "Comments to review")} sub={$t("app.screens.HeldComments.row_sub", "Only you can see these")} onPress={() => navigation.navigate('HeldComments')} />

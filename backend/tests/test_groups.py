@@ -17,9 +17,11 @@ def test_group_roles_settings_and_membership(client, riya):
     assert client.put(f"/conv/{cid}/admins/{a}", headers=ub, json={"admin": True}).status_code == 403
     assert client.put(f"/conv/{cid}/admins/{a}", headers=riya, json={"admin": True}).json()["roles"][a] == "admin"
     # an admin can't remove the owner, and can't remove another admin
-    assert client.delete(f"/conv/{cid}/members/usr_riya", headers=ua).status_code == 403
+    gone = client.delete(f"/conv/{cid}/members/usr_riya", headers=ua)
+    assert gone.status_code == 403
     # owner removes a member → they lose access
-    assert client.delete(f"/conv/{cid}/members/{b}", headers=riya).status_code == 200
+    gone = client.delete(f"/conv/{cid}/members/{b}", headers=riya)
+    assert gone.status_code == 200
     assert client.get(f"/conv/{cid}/group", headers=ub).status_code == 404
     # owner leaves → admin becomes owner
     assert client.post(f"/conv/{cid}/leave", headers=riya).json() == {"ok": True}
@@ -111,3 +113,17 @@ def test_rooms_from_a_template(client, riya, monkeypatch):
     assert make(riya).json()["rooms"] == [] and client.get(f"/conv/{cid}/group", headers=riya).json()["rooms"] == 3
     assert client.get(f"/conv/{rooms[0]['id']}/group", headers=riya).json()["onlyAdminsPost"] is True
     assert client.post(f"/conv/{rooms[0]['id']}/rooms/template", headers=riya, json={"template": "club"}).status_code == 400
+
+
+def test_group_photo_is_an_upload_never_an_outside_address(client, riya):
+    """An outside picture would tell its server who opens the group, and when."""
+    from app import models as M
+    from app.db import SessionLocal
+    from app.routes_groups import G
+    cid, _ = group_conv(client, riya); put = lambda p: client.patch(f"/conv/{cid}/group", headers=riya, json={"photo": p})      # noqa: E731
+    for bad in ("https://outside.example/a.jpg", "http://outside.example/a.jpg", "//outside.example/a.jpg", "javascript:alert(1)", "data:image/png;base64,AA"):
+        assert put(bad).status_code in (400, 422), bad
+    old = "https://outside.example/old.jpg"
+    with SessionLocal() as db:
+        c = db.get(M.Conv, cid); c.state = {**(c.state or {}), G: {**((c.state or {}).get(G) or {}), "photo": old}}; db.commit()
+    assert put(old).status_code == 200 and put("https://outside.example/new.jpg").status_code == 400      # one saved before the rule may stay, a new one may not

@@ -62,6 +62,10 @@ def _lock(db: Session, uid: str) -> CreditAccount:
         a = db.get(CreditAccount, uid, with_for_update=True, populate_existing=True)
     return a
 
+def entries(db: Session, start: int, end: int, most: int):
+    """The entries of a time, oldest first, for the finance file. Read only."""
+    C = ServiceCreditEntry; return db.scalars(select(C).where(C.at >= start, C.at < end).order_by(C.at, C.id).limit(most))
+
 def balance(db: Session, uid: str) -> dict:
     av, rs = db.execute(select(func.coalesce(func.sum(ServiceCreditEntry.available), 0), func.coalesce(func.sum(ServiceCreditEntry.reserved), 0))
                         .where(ServiceCreditEntry.user_id == uid)).one()
@@ -142,7 +146,15 @@ def spend(db: Session, uid: str, amount: int, ref: str, note: str = "") -> Servi
     if balance(db, uid)["available"] < amount: raise HTTPException(402, "Not enough service credits — buy a credit pack")
     e = _entry(db, uid, "spend", f"spend:{ref}", available=-amount, ref=ref, note=note)
     if not e: raise HTTPException(409, "Already paid")
-    return e
+    _low(db, uid, amount); return e
+
+def _low(db: Session, uid: str, spent: int) -> None:
+    """Said once, when this payment is the one that takes the credits below the mark (creditsLow, OFF)."""
+    from .money_limits import get
+    from .realtime import feature
+    if feature(db, None, "creditsLow") is not True: return
+    left, mark = balance(db, uid)["available"], get(db, "lowCredits")
+    if left < mark <= left + spent: db.add(M.Notice(user_id=uid, kind="payment", title="Your service credits are low", body=f"{left} left. You can add a pack in Wallet.", route="Wallet"))
 
 def reserve(db: Session, uid: str, amount: int, ref: str, note: str = "") -> ServiceCreditEntry:
     a = _lock(db, uid); _usable(a)
@@ -222,7 +234,10 @@ def admin_adjust(uid: str, b: AdjustIn, a: M.User = Depends(perm("finance.write"
     _user(db, uid)
     if b.amount == 0: raise HTTPException(400, "Amount can't be zero")
     from . import makerchecker as MC
-    if (g := MC.gate(db, a, "adjustment", "credits.adjust", {"uid": uid, **b.model_dump()}, abs(b.amount), f"credits {uid} {b.amount:+} {b.reason}"[:300])): return g
+    _lock(db, uid)      # LEDGER-10: a day's small corrections for one person count together
+    day = db.scalar(select(func.coalesce(func.sum(func.abs(ServiceCreditEntry.available)), 0)).where(ServiceCreditEntry.user_id == uid, ServiceCreditEntry.kind == "adjust",
+                    ServiceCreditEntry.at >= M.now_ms() - 86_400_000, ServiceCreditEntry.idem != f"adjust:{uid}:{b.key}"))
+    if (g := MC.gate(db, a, "adjustment", "credits.adjust", {"uid": uid, **b.model_dump()}, abs(b.amount), f"credits {uid} {b.amount:+} {b.reason}"[:300], earlier=int(day))): return g
     return _adjust(db, a, uid, b)
 
 @router.post("/admin/service-credits/{uid}/{action}")

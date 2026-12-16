@@ -131,6 +131,25 @@ class SparkReplyIn(BaseModel):
     kind: Literal["snap", "text", "file", "voice"] | None = None; durationSec: int | None = Field(default=None, ge=1, le=300)
     template: str | None = Field(default=None, max_length=40)
     module: Literal["hush", "glow"] = "hush"   # simple mode: where a NEW chat belongs; a chat these two already have stays where it is
+    # CALLS_15DEC #15 (features.blinkQuickReplies, OFF): one tap sends one of our drawn stickers as a picture
+    sticker: str | None = Field(default=None, pattern=r"^[a-z]{2,20}$")
+from .config_resolver import BASE as _BASE  # noqa: E402
+from .feature_registry import META as _META  # noqa: E402
+_BASE["features"].setdefault("blinkQuickReplies", False)
+_META.setdefault("blinkQuickReplies", ("glow", "vibeloop3", "normal", ["storyViewers"]))
+def _sticker_reply(db: Session, u: M.User, b: "SparkReplyIn") -> "SparkReplyIn":
+    """One of our own drawn stickers (assets/stickers/art-*.png) as a new private picture of the sender's, sent like a photo reply."""
+    import os, shutil, tempfile
+    from .layer_export import STICKER_DIR
+    from .render import _new_media
+    have = next((n for n in os.listdir(STICKER_DIR) if n == f"art-{b.sticker}.png"), None)      # a name from our own folder, never the sent text
+    if not have: raise HTTPException(400, "Unknown sticker")
+    src = os.path.join(STICKER_DIR, have)
+    fd, tmp = tempfile.mkstemp(suffix=".png"); os.close(fd); shutil.copyfile(src, tmp)
+    mf, url = _new_media(db, u.id, tmp, "image", "image/png", "png", None); mf.public = False; mf.scan_status = "clean"; db.flush()
+    return b.model_copy(update={"kind": "file", "attachment": AttIn(url=url), "sticker": None})
+
+
 @router.post("/sparks/{sid}/reply")
 def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .ratelimit import enforce_write; enforce_write("message", u.id, "", db, u)   # sweep: replies are messages, limited like them (guardian consent unchanged)
@@ -138,6 +157,7 @@ def reply_spark(sid: str, b: SparkReplyIn, u: M.User = Depends(current_user), db
     need(db, u, "storyViewers"); s = live_spark(db, sid, u)
     if s.author_id == u.id: raise HTTPException(400, "That's your own Blink")
     text = b.text.strip()
+    if b.sticker: need(db, u, "blinkQuickReplies"); b = _sticker_reply(db, u, b)
     if not text and not b.attachment and not b.template: raise HTTPException(400, "Write something or add a photo or video")
     c = open_dm(db, u, db.get(M.User, s.author_id), b.module); check_can_send(db, c, u)
     ref = {"type": "spark", "id": s.id, "title": s.text[:80], "hue": s.hue}

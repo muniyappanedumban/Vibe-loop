@@ -31,6 +31,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'Scheduled', label: 'Scheduled', sub: 'Posts set to go live later', icon: 'clock' },
     { route: 'Saved', label: 'Saved', sub: 'Stacks and quick-saved posts', icon: 'bookmark' },
     { route: 'LoveTrail', label: 'Love Trail', sub: 'Everything you reacted to', icon: 'heart' },
+    { route: 'YourActivity', label: 'Your activity', sub: 'Your likes and comments, and take back many at once', icon: 'clock', needs: 'yourActivity' },
     { route: 'PrivateLink', label: 'Open a private link', sub: 'A Drop someone shared with you', icon: 'link', needs: 'privateShareLinks' },
     { route: 'TravelHome', label: 'Travel', sub: 'Map, petrol, hospitals, rental and more', icon: 'compass', needs: 'travelHome' },
     { route: 'TravelList', label: 'Travel list', sub: 'Places you want to see', icon: 'pin', needs: 'travelList' },
@@ -60,6 +61,7 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
   { key: 'settings', label: 'Settings', icon: 'gear', module: 'social', rows: [{ route: 'SettingsHub', label: 'Control Room', icon: 'gear' }] },
   // Hush Me
   { key: 'hush-chats', label: 'Chats & storage', icon: 'chat', module: 'chat', rows: [
+    { route: 'BizApiPeople', label: 'Businesses that can message me', sub: 'Allow or stop each one', icon: 'users', needs: 'bizApiPeople' },
     { route: 'HushBusiness', label: 'Hush Business', sub: 'Your private business card, offers and groups', icon: 'users', needs: 'hushBusiness' },
     { route: 'BizInbox', label: 'Team inbox', sub: 'Answer customers together', icon: 'chat', needs: 'bizInbox' },
     { route: 'BizChatTools', label: 'Business chat tools', sub: 'Greeting, away, replies, labels, broadcasts', icon: 'chat', needs: 'bizGreeting|bizAway|bizReplies|bizLabels|bizStats|bizBroadcast|bizCatalog|bizBooking' },

@@ -47,7 +47,7 @@ export function BusinessEvents() {
   const c = q.data; if (!c) return null;
   const address = url ?? c.url;
   const save = (on: boolean) => a.run(async () => { setNote(''); const p = address.trim() || on ? hookProblem(address) : ''; if (p) throw new Error(p);
-    await api('/business/webhook', { method: 'PUT', body: { url: address.trim(), on, events: ['lead.created'] } }); setUrl(null); setNote(on ? 'Events are on.' : 'Saved. Events are off.'); q.reload(); });
+    await api('/business/webhook', { method: 'PUT', body: { url: address.trim(), on, events: c.events?.length ? c.events : ['lead.created'] } }); setUrl(null); setNote(on ? 'Events are on.' : 'Saved. Events are off.'); q.reload(); });
   const newKey = () => a.run(async () => { setNote(''); if (c.hasSecret && !await ask('Make a new key? The old key stops working at once.', 'Make a new key')) return;
     setKey((await api<{ secret: string }>('/business/webhook/secret', { method: 'POST' })).secret); q.reload(); });
   return (

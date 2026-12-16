@@ -1,4 +1,5 @@
 // Interactive Blink stickers: shown on a Blink in the viewer (answer once), and an editor for your own live Blinks.
+import { Ev } from '../lib/motionEvent';
 import { t as $t, useConfig } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useState } from 'react';
@@ -104,7 +105,7 @@ function StickerCard({ s, mine, onAnswer }: { s: Sticker; mine: boolean; onAnswe
     return (
       <View style={st.card}>
         <Text style={st.q}>{s.config.prompt}</Text>
-        <Text style={[T.h2, { textAlign: 'center' }]}>{left(s.config.endsAt)}</Text>
+        <Ev motionKey="glow.blink_countdown" kind="pop" trigger={left(s.config.endsAt)}><Text style={[T.h2, { textAlign: 'center' }]}>{left(s.config.endsAt)}</Text></Ev>
         {can ? <Btn small kind="ghost" title={$t("app.components.BlinkStickers.remind_me", "Remind me")} onPress={() => onAnswer({})} /> : <Text style={st.meta}>{s.reminders ?? 0} {$t("app.components.BlinkStickers.reminder", "reminder")}{s.reminders === 1 ? '' : 's'}{s.answered ? ' · you\'re in' : ''}</Text>}
       </View>
     );

@@ -149,3 +149,17 @@ def test_a_dispute_the_bank_decided_meanwhile_is_not_closed_by_an_old_request(cl
     with SessionLocal() as db: k = D._get(db, i); k.value = {**k.value, "outcome": "won"}; flag_modified(k, "value"); db.commit()
     q = client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", json={}, headers=finance_staff(client)).json(); assert q["status"] == "failed"
     with SessionLocal() as db: assert D._get(db, i).value["status"] == "open"
+
+
+def test_split_adjustments_count_together(client, admin):
+    """LEDGER-10: small corrections to one creator within a day reach the limit together; the same request sent again counts once."""
+    on(client, admin, adjustmentAbove=1000)
+    def send(cid, amount, key):
+        return client.post("/admin/ledger/adjustments", json={"creatorId": cid, "amount": amount, "reason": "goodwill", "idempotencyKey": key}, headers=admin)
+    assert send("u4", 600, "mc-split-01").status_code == 200
+    assert send("u4", 600, "mc-split-01").json()["duplicate"] is True      # the same one again: not counted twice
+    r = send("u4", -500, "mc-split-02"); assert r.status_code == 202 and abs(r.json()["request"]["amount"]) == 500     # 600 + 500 is over 1000
+    assert send("u4", 400, "mc-split-03").status_code == 200               # exactly 1000: still allowed
+    assert send("u5", 600, "mc-split-04").status_code == 200               # somebody else has their own day
+    def credit(amount, key): return client.post("/admin/service-credits/u4/adjust", json={"amount": amount, "reason": "goodwill", "key": key}, headers=admin)
+    assert credit(700, "mc-cred-0001").status_code == 200 and credit(400, "mc-cred-0002").status_code == 202

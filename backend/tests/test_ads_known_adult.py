@@ -9,7 +9,7 @@ YES, NO = {"adPrefs": {"personalized": True}}, {"adPrefs": {"personalized": Fals
 ADULT = {"birthDate": "1995-01-01", "teen": False}
 def born(years, days=0): t = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date(); return (t.replace(year=t.year - years, day=min(t.day, 28)) + dt.timedelta(days=days)).isoformat()
 MINORS = [{}, {"teen": False}, {"birthDate": None}, {"birthDate": ""}, {"birthDate": "x"}, {"birthDate": 1995}, {"birthDate": "1995-13-40"}, {"birthDate": "2999-01-01"}, {"birthDate": "1800-01-01"}, {"teen": True}, {"birthDate": "1995-01-01", "teen": True}, {"birthDate": "2012-01-01"}, {"birthDate": "2012-01-01", "teen": False}, {"birthDate": born(18, 40)}]
-def who(profile, social=None): return N(id="x", profile=profile, social=social)
+def who(profile, social=None): return N(id="x", profile=profile, social=social, created_at=None)
 def who_gets_them(S):
     assert A.personalized(who(ADULT, YES)) and A.personalized(who({"birthDate": born(18, -40)}, YES))
     for p in MINORS: assert not A.known_adult(who(p)) and not A.personalized(who(p, YES)), p
@@ -56,7 +56,7 @@ def adults_only(S):
 def house_promotions_for_adults(S):
     from types import SimpleNamespace as N
     from app import promo_settings as PS
-    row = N(id="p", brand_id="b", format="banner", segment={"adultsOnly": True}, zone={}, per_user_daily=9, skippable=True, surfaces=["feed"], klass=next(iter(P.LADDER)), priority=1, at=1)
+    row = N(id="p", brand_id="b", format="banner", segment={"adultsOnly": True}, style={}, zone={}, per_user_daily=9, skippable=True, surfaces=["feed"], klass=next(iter(P.LADDER)), priority=1, at=1)
     class Db:
         def scalar(self, q): return 0
         def scalars(self, q): return [row] if "FROM promotions" in str(q).replace("\n", " ") else ["b"]

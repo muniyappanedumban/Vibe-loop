@@ -25,3 +25,9 @@ test('vibeloop5 review: renew sends no amount (server prices it); refund rule st
   assert.equal(canRenew(s({ status: 'past_due' }), false), false);
 });
 test('each plan action calls its own literal route (readable by the api map)', () => { const s = readFileSync(new URL('../src/screens/MyPlan.tsx', import.meta.url), 'utf8'); for (const a of ['cancel', 'resume', 'change']) assert.ok(s.includes(`call<any>('POST', '/me/subscription/${a}'`), a); assert.ok(!s.includes('`/me/subscription/${path}`')); });
+
+import { appOf, appsOf, thisMonth } from '../src/lib/myPlan.ts';
+test('plans by app, and the month by the clock in India', () => {
+  assert.deepEqual(appsOf([{ module: 'hush' }, { module: 'glow' }, {}]), ['glow', 'hush', 'both']); assert.deepEqual(appsOf([{ module: 'glow' }]), ['glow']); assert.equal(appOf({ module: 'x' }), 'both');
+  const now = Date.UTC(2026, 11, 1, 0, 0); assert.equal(thisMonth([Date.UTC(2026, 10, 30, 18, 29), Date.UTC(2026, 10, 30, 18, 31), now], now), 2);
+});

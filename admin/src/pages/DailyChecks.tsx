@@ -36,6 +36,23 @@ function DayClose({ say }: { say: (m: string) => void }) {
   </Card>;
 }
 
+type Month = { month: string; ended: boolean; closed: boolean; closedBy?: string | null; note?: string | null; figures: Record<string, number>; openDays: string[]; changedSinceClose: Record<string, number> | null };
+/** The month before this one, India time. */
+export const lastMonth = (now = Date.now()) => { const d = new Date(now + 19_800_000); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() - 1, 1)).toISOString().slice(0, 7); };
+function MonthClose({ say }: { say: (m: string) => void }) {
+  const { Card, Pill } = KIT; const [m, setM] = useState(() => lastMonth()); const q = useApi<Month>(`/admin/money/close-month/${m}`); const [busy, setBusy] = useState(false); const d = q.data;
+  const go = async (again: boolean) => { const n = await ask(again ? `Open ${m} again? Write why (10 letters or more).` : d!.openDays.length ? `${d!.openDays.length} day(s) of ${m} are not closed. Write why the month closes anyway (10 letters or more).` : `Close the books for ${m}? You may add a note.`); if (n === null) return;
+    setBusy(true); try { await api(`/admin/money/close-month/${m}${again ? '/reopen' : ''}`, { method: 'POST', body: again ? { reason: n } : { note: n } }); say(again ? 'The month is open again.' : 'The month is closed.'); q.reload(); } catch (e) { say(`Not done: ${(e as Error).message}`); } finally { setBusy(false); } };
+  return <Card title="Close the month" extra={d ? <Pill tone={d.closed ? 'gray' : 'amber'}>{d.closed ? `Closed by ${d.closedBy ?? 'staff'}` : 'Open'}</Pill> : null}>
+    <p className="muted small">The books never take an entry with an old date. A correction is a new entry on the day it is made, so a closed month stays as it was.</p>
+    <label className="small">Month <input type="month" value={m} max={lastMonth()} onChange={e => e.target.value && setM(e.target.value)} /></label>
+    {q.error ? <p className="note">{offWords(q.error, 'Closing the month')}</p> : !d ? <p className="muted">Loading…</p> : <>
+      <div className="row" style={{ gap: 16, flexWrap: 'wrap', margin: '6px 0' }}>{Object.keys(FIGURE_WORDS).map(k => <span key={k}>{FIGURE_WORDS[k]}: <b>{rupeesOf(d.figures[k] ?? 0)}</b></span>)}</div>
+      <p className="small">{d.openDays.length ? `${d.openDays.length} day(s) not closed yet.` : 'Every day is closed.'}{d.note ? ` Note: ${d.note}` : ''}</p>
+      {d.changedSinceClose ? <p role="alert"><b>Changed since it was closed:</b> {Object.entries(d.changedSinceClose).map(([k, v]) => `${FIGURE_WORDS[k] ?? k} ${v > 0 ? '+' : '−'}${rupeesOf(Math.abs(v))}`).join(', ')}</p> : null}
+      <button className={`btn sm${d.closed ? ' ghost' : ''}`} disabled={busy || !d.ended} onClick={() => void go(d.closed)}>{d.closed ? 'Open the month again' : 'Close this month'}</button></>}</Card>;
+}
+
 function LogCheck({ say }: { say: (m: string) => void }) {
   const { Card, Pill } = KIT; const c = useApi<Chain>('/admin/audit/chain?full=true'); const [busy, setBusy] = useState(false);
   const seal = async () => { setBusy(true); try { await api('/admin/audit/chain/anchor', { method: 'POST' }); say('Sealed up to now.'); c.reload(); } catch (e) { say(`Not done: ${(e as Error).message}`); } finally { setBusy(false); } };
@@ -67,5 +84,5 @@ function AccountLocks({ say }: { say: (m: string) => void }) {
 
 export function DailyChecksPage() {
   const [msg, setMsg] = useState<string | null>(null);
-  return <>{msg ? <p role="status" className="note"><b>{msg}</b></p> : null}<DayClose say={setMsg} /><LogCheck say={setMsg} /><AccountLocks say={setMsg} /><StaffGoogleCard say={setMsg} /></>;
+  return <>{msg ? <p role="status" className="note"><b>{msg}</b></p> : null}<DayClose say={setMsg} /><MonthClose say={setMsg} /><LogCheck say={setMsg} /><AccountLocks say={setMsg} /><StaffGoogleCard say={setMsg} /></>;
 }

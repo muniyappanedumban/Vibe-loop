@@ -1,5 +1,6 @@
 import { niceDay } from '../../lib/niceDay';
 import { PetCareEntry } from '../PetCare';
+import { PetPlanEntry } from '../PetPlan';
 import { t as $t } from '../../lib/config';
 import { usePulled } from '../../lib/usePulled';
 import { ReportFlag } from '../../components/ReportFlag';
@@ -211,6 +212,7 @@ export function PetCornerPet({ route, navigation }: any) {
         </Chips> : null}
       </Card>
       {d.mine ? <PetCareEntry id={d.id} name={d.name} /> : null}
+      {d.mine ? <PetPlanEntry id={d.id} name={d.name} /> : null}
       {d.mine ? <CollapsibleSection screen="PetCornerPet" id="manage" index={0} title={$t("app.screens.extras.B12.manage", "Manage")}><Card>
         {edit ? <>
           <Field label={$t("app.screens.extras.B12.name", "Name")} value={edit.name} onChangeText={v => setEdit({ ...edit, name: v })} maxLength={40} />

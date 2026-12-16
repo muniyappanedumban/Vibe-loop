@@ -12,6 +12,11 @@ BASE = "NotoSans"
 SCRIPTS = {"NotoSansTamil": (0x0B80, 0x0BFF), "NotoSansDevanagari": (0x0900, 0x097F), "NotoSansTelugu": (0x0C00, 0x0C7F)}
 _ready: bool | None = None
 
+try:      # reportlab joins letters only for a style that asks; without it a Tamil or Hindi vowel sign stands on the wrong side of its letter
+    from reportlab.lib.styles import ParagraphStyle
+    ParagraphStyle.defaults["shaping"] = 1
+except Exception: pass
+
 
 def ready() -> bool:
     """Register the fonts once. False (and the caller keeps reportlab's default font) if a file is missing."""

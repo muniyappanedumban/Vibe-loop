@@ -1,3 +1,4 @@
+import { Ev } from '../lib/motionEvent';
 // Share a link: what the page says about itself, shown before posting (features.linkPreviews, OFF). Our server reads the page; words only,
 // because loading the page's picture here would tell that site about this phone.
 import React, { useEffect, useState } from 'react';
@@ -17,9 +18,9 @@ export function LinkCard({ url }: { url: string }) {
   }, [on, u]);
   if (!p) return null;
   if (typeof p === 'string') return <Text style={[T.small, { marginTop: S.sm }]} accessibilityLiveRegion="polite">{p === 'busy' ? $t('app.components.LinkCard.busy', 'Looking at the page…') : $t('app.components.LinkCard.none', 'No preview for this link. You can still post it.')}</Text>;
-  return <Card style={{ marginTop: S.sm, marginBottom: S.sm }}>
+  return <Ev motionKey="hush.link_preview" kind="rise"><Card style={{ marginTop: S.sm, marginBottom: S.sm }}>
     <Text style={T.tiny}>{p.siteName || p.domain}</Text>
     <Text style={T.h3} numberOfLines={2}>{p.title || p.domain}</Text>
     {p.description ? <Text style={[T.small, { marginTop: S.xs }]} numberOfLines={3}>{p.description}</Text> : null}
-  </Card>;
+  </Card></Ev>;
 }

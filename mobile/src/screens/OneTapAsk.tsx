@@ -108,9 +108,10 @@ export function OneTapAsk({ shown }: { shown?: (on: boolean) => void }) {
       {bad?.field === f.name ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger, marginBottom: S.sm }]}>{`${fieldName(kind!, f.name).replace(' (DD-MM-YYYY)', '')}: ${whyText(bad.why)}`}</Text> : null}</View>; };
   return <View style={{ marginBottom: S.lg }}>
     {k?.shop ? <Card><Row icon="shop" title={$t("app.screens.OneTapAsk.shop_row", "Requests to your shop")} sub={k.shop} onPress={() => navigation.navigate('OneTapShop')} /></Card> : null}
-    <Text accessibilityRole="header" style={[T.h3, { marginBottom: S.sm }]}>{$t("app.screens.OneTapAsk.title", "Ask a shop")}</Text>
+    <Ev motionKey="both.moment_onetap_08" kind="rise"><Text accessibilityRole="header" style={[T.h3, { marginBottom: S.sm }]}>{$t("app.screens.OneTapAsk.title", "Ask a shop")}</Text></Ev>
     <Text style={[T.small, { marginBottom: S.sm }]}>{$t("app.screens.OneTapAsk.only_ask", "You send a request. Nothing is booked or paid here; the shop answers you.")}</Text>
     <Choices value={(kind ?? '') as string} onChange={x => pick(x as Kind)} options={kinds.map(x => ({ key: x as string, label: kindName(x) }))} />
+    {kind === 'parcel' ? <MomentArt motionKey="both.moment_onetap_13" size={28} /> : null}
     {kind && !to ? <View style={{ marginTop: S.md }}>
       <Field label={$t("app.screens.OneTapAsk.shop_town", "Shops in which town")} value={at} maxLength={60} onChangeText={x => { setTown(x); setFound(null); }} />
       <Btn small title={$t("app.screens.OneTapAsk.find", "Find shops")} icon="search" disabled={list.busy || at.trim().length < 2} onPress={() => find()} />

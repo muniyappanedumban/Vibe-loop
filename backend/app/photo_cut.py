@@ -1,0 +1,29 @@
+"""Cuts the subject out of a photo: `python photo_cut.py in.png out.png` (social_more runs it as its own process, so a picture that is too hard can be stopped).
+OpenCV GrabCut, no model, nothing leaves the server. Exit code 3: nothing stands out. Assumes the subject is around the middle."""
+import sys
+SIDE, LOOK = 512, 320      # the sticker's longest side; the size the subject is looked for in
+
+
+def cut_out(img):
+    """BGR picture → BGRA of at most SIDE: the subject, the rest see-through. None when nothing stands out."""
+    import cv2, numpy as np
+    def fit(x, side):
+        k = side / max(x.shape[:2]); return cv2.resize(x, (max(1, round(x.shape[1] * k)), max(1, round(x.shape[0] * k))), interpolation=cv2.INTER_AREA) if k < 1 else x
+    img = fit(img, SIDE); small = fit(img, LOOK); h, w = small.shape[:2]
+    if min(h, w) < 32 or small.reshape(-1, 3).std(axis=0).max() < 4: return None      # one plain colour
+    grain = np.random.default_rng(7).integers(-3, 4, small.shape)      # flat areas (logos, screenshots) otherwise make GrabCut run for minutes
+    seen = np.clip(small.astype(np.int16) + grain, 0, 255).astype(np.uint8); mask = np.zeros((h, w), np.uint8); mx, my = max(1, w // 20), max(1, h // 20)
+    try: cv2.grabCut(seen, mask, (mx, my, w - 2 * mx, h - 2 * my), np.zeros((1, 65)), np.zeros((1, 65)), 4, cv2.GC_INIT_WITH_RECT)
+    except cv2.error: return None
+    fg = np.isin(mask, (cv2.GC_FGD, cv2.GC_PR_FGD)).astype(np.uint8); n, lab, st, _ = cv2.connectedComponentsWithStats(fg)
+    if n < 2: return None
+    big = st[1:, cv2.CC_STAT_AREA].max(); fg = np.isin(lab, [i for i in range(1, n) if st[i, cv2.CC_STAT_AREA] >= big / 8]).astype(np.uint8)
+    if not 0.02 <= fg.mean() <= 0.97: return None
+    fg = cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8)); a = cv2.GaussianBlur(cv2.resize(fg * 255, (img.shape[1], img.shape[0]), interpolation=cv2.INTER_LINEAR), (5, 5), 0)
+    ys, xs = np.where(a > 8); return np.dstack([img, a])[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
+
+
+if __name__ == "__main__":
+    import cv2
+    out = cut_out(cv2.imread(sys.argv[1], cv2.IMREAD_COLOR))
+    sys.exit(3 if out is None else 0 if cv2.imwrite(sys.argv[2], out) else 1)

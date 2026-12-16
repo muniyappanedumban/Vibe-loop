@@ -112,7 +112,7 @@ jobs:
       - run: alembic upgrade head
       # The golden video tests (stitch, cutroom, render) need the real ffmpeg; without it they skip with a reason (local runs).
       - name: ffmpeg for the video tests
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.* && sudo apt-get update && sudo apt-get install -y ffmpeg   # ffmpeg is in Ubuntu itself; the Microsoft list is not needed and sometimes answers 403
       - name: pytest (this shard's files)
         env: { SHARD: "${{ matrix.shard }}" }
         run: |
@@ -207,6 +207,11 @@ jobs:
       - run: npm test
       - run: npm run build          # also prerenders every route in routes.json
       - run: npm run test:server
+      # ENT-16: Playwright journeys + axe against the built site
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run preview &
+          npx --yes wait-on -t 60000 http://localhost:5289 && npm run e2e -- http://localhost:5289
 
   secrets:
     name: Secret scan
@@ -232,6 +237,9 @@ jobs:
         with: { python-version: "3.12" }
       - name: pip-audit (locked backend requirements)
         run: pipx run pip-audit -r backend/requirements.lock --require-hashes --disable-pip
+      # ENT-15: Python SAST; HIGH severity with medium+ confidence fails the job
+      - name: bandit (backend/app)
+        run: pipx run bandit -q -r backend/app --severity-level high --confidence-level medium
       - uses: actions/setup-node@v7
         with: { node-version: 24 }
       - name: npm audit (high and critical fail the job)

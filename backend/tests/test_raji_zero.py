@@ -253,3 +253,11 @@ def test_sums_are_exact_or_left_alone():
 def test_a_word_before_the_thing_to_make():
     m = Z.MAKE_ASK.match("make a birthday poster for Asha"); assert m["what"] == "poster" and m["pre"] == "birthday "
     assert Z.MAKE_ASK.match("make a poster")["pre"] == "" and Z.MAKE_ASK.match("make money with my video") is None
+
+
+def test_looking_whether_raji_is_on_uses_up_no_questions(client, riya, raji, monkeypatch):
+    """Pages with a RAJI button ask /raji/status each time they open; counted as questions, they closed RAJI for the person (16 Dec)."""
+    from app import ratelimit as RL
+    monkeypatch.setitem(RL.WRITE_LIMITS, "assistant", (2, 600, 3600))
+    assert {client.get("/raji/status", headers=riya).status_code for _ in range(6)} == {200}
+    assert ask(client, riya, "Who made LoopVib?").status_code == 200

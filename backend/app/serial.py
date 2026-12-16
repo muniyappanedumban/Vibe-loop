@@ -85,7 +85,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
             "bg": p.bg, "slides": p.slides, "at": p.at, "shares": p.shares, "views": p.views, "mine": p.author_id == me.id,
             "reactions": {**{k: counts.get(k, 0) for k in ["heart", "fire", "laugh", "touch", "clap", "boom"]}, **{k: n for k, n in counts.items() if k.startswith("m") and n >= 1}},
             "comments": [{"by": me_id(c.by, me), "text": c.text, **({"mediaUrl": c.media_url} if c.media_url else {}), **({"moji": c.moji} if c.moji is not None else {})} for c in cms],  # Rich Replies show in previews
-            "mediaUrl": p.media_url, "lens": p.lens, **position(p, me), "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": p.audience,
+            "mediaUrl": p.media_url, "lens": p.lens, **position(p, me), "tags": p.tags or [], "collab": p.collab, "sound": p.sound, "audience": "public" if p.audience == "trial" and p.author_id != me.id else p.audience,      # nobody is told they are the trial
             "mediaKind": p.media_kind, "edit": edit_json(p.edit, (pre.get("duet") or {}).get((p.edit or {}).get("duetOf")), p.id not in (pre.get("autocap") or ()), p.lens, isinstance(p.edit, dict) and "recipe" in p.edit and _looks_on(db, me)), "canvas": p.canvas, "media": _media(db, p, me) or ([{"url": p.media_url, "kind": p.media_kind or "image"}] if p.media_url else []),
             "publishAt": p.publish_at, "scheduled": p.publish_at is not None, "pinned": bool(p.pinned_at), "commentCount": pre["ccount"].get(p.id, 0),
             "poll": ({"q": p.poll["q"], "options": [{"text": o["text"], "votes": o["votes"]} for o in p.poll["options"]], "myVote": (p.poll.get("voters") or {}).get(me.id)} if p.poll else None)}
@@ -95,6 +95,7 @@ _post_json_base = post_json
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
     if pre is None: pre = preload_posts(db, [p], me)
     d = _post_json_base(db, p, me, pre)
+    if a := (pre.get("answers") or {}).get(p.id): d["answering"] = a      # the comment this video answers (commentVideoAnswer, OFF)
     from .media_scope import viewer_links      # piece two: files of a post not for everybody open only by this viewer's link (and the rule again at serve)
     urls = {p.media_url, *((x or {}).get("url") for x in (p.media or []) if isinstance(x, dict))}
     d["view"] = {u: s for u in urls if isinstance(u, str) and (s := viewer_links(db, u, me.id)) != u}
@@ -234,6 +235,7 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     ids = [p.id for p in posts]
     out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": __import__("app.leaving", fromlist=["Away"]).Away(db, me) if me is not None else Leaving(db)}   # owner's rule: inline comments of anyone away (blocked, leaving, deactivated, pending deletion) are not shown
     if not ids: return out
+    from .social_extras import answers; out["answers"] = answers(db, ids, out["away"])
     out["reacts"] = _reacts(db, ids)
     out["hide"], out["hidem"] = _author_flags(db, posts)
     out["comments"], out["ccount"] = _inline_comments(db, ids, me)
@@ -253,9 +255,10 @@ def posts_json(db: Session, posts: list, me: M.User) -> list[dict]:
 
 def creator_json(u: M.User, followers: int, friends: set | None = None) -> dict:
     from .v2common import glow_photo, last_seen_for, mood_drop
-    return {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "city": u.city, "badge": u.badge, "bio": u.bio, "followers": followers,
+    from .profile_parts import public
+    return public(u, {"id": u.id, "name": u.name, "handle": u.handle, "hue": u.hue, "city": u.city, "badge": u.badge, "bio": u.bio, "followers": followers,
             "avatar": glow_photo(u, friends), "lastSeen": last_seen_for(u), "moodDrop": mood_drop(u), "pronouns": u.pronouns or "", "cover": u.cover,
-            "tagline": (u.profile or {}).get("tagline") or "", "links": u.links or []}
+            "tagline": (u.profile or {}).get("tagline") or "", "links": u.links or []})
 
 def chat_json(db: Session, c: M.Chat, me: M.User, msgs: list | None = None) -> dict:
     st = (c.state or {}).get(me.id, {})

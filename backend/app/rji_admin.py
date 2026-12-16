@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M
-from .config_resolver import BASE
+from .config_resolver import BASE, resolve
 from .db import get_db
 from .feature_registry import META
 from .perms import perm
@@ -109,7 +109,8 @@ def desk(db: Session = Depends(get_db), a: M.User = Depends(perm("config"))):
     _on(db)
     from .rji_ai import ENGINES
     n = numbers(db); q = queues(db); s = suggestions(n, q)
-    sections = [{"key": k, "name": v, "on": bool(BASE["features"].get(k)), "page": PAGES.get(k, "switches")} for k, v in [("rji", "RAJI (master)"), *ENGINES.items(), ("rjiAdmin", "RAJI for admin (this desk)"), ("lawfulRequestDesk", "Lawful-request desk")]]
+    live = resolve(db)["features"]      # what the switches say now, not the built-in defaults
+    sections = [{"key": k, "name": v, "on": live.get(k) is True, "page": PAGES.get(k, "switches")} for k, v in [("rji", "RAJI (master)"), *ENGINES.items(), ("rjiAdmin", "RAJI for admin (this desk)"), ("lawfulRequestDesk", "Lawful-request desk")]]
     return {"sections": sections, "queues": q, "numbers": n, "suggestions": s, "summary": _summary(db, n, q, s), "takeMeThere": [{"label": l, "page": p} for l, p in TAKE],
             "rules": ["Read-only: every change is a click on the page it links to.", "Admin promotions are free and counted by the server; no advertiser money is involved.",
                       "No targeting by mobile number; State and district come from the profile or PIN."]}

@@ -33,4 +33,5 @@ def template(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
     if (sp := e.get("speed")) in SPEEDS and not isinstance(sp, bool): out["speed"] = sp
     from .v2common import LENS_KEYS
     if p.lens and p.lens in LENS_KEYS: out["look"] = {"lensId": p.lens}   # no GET /filters on this base: filterId is left out; no numeric params are kept
+    if feature(db, u, "flicksCuts") is True and (cuts := __import__("app.social_more", fromlist=["x"]).cuts_of(db, p)): out["cuts"] = cuts      # how long each shot is (social_more)
     return out

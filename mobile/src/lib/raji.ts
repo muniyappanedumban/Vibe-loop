@@ -1,7 +1,7 @@
 // RAJI 1.0 (owner approved the preview, 13 Dec 2026): what POST /raji/ask answers and the small rules for showing it.
 // The server decides everything (refusals, fixed answers, help-page answers, the free model, the daily limit); the app only shows it.
 export type RajiCard = { id: string; name: string; line: string; googlePlay?: string; appStore?: string; comingSoon?: boolean };
-export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit' | 'needPoint' | 'places' | 'trip' | 'make' | 'pet' | 'emergency' | 'directions'; say: string; params?: any; group?: string;
+export type RajiAnswer = { label: string; kind: 'refused' | 'fixed' | 'products' | 'app' | 'answer' | 'unknown' | 'limit' | 'needPoint' | 'places' | 'trip' | 'make' | 'pet' | 'emergency' | 'directions' | 'contacts'; say: string; params?: any; group?: string;
   to?: RajiPlace | null; others?: RajiPlace[]; /** the route can be shown inside VibeMap */ inMap?: boolean; places?: RajiPlace[]; /** the middle of the area asked about, and the admin's map background */ at?: { lat: number; lng: number }; bg?: { url: string; credit?: string } | null; numbers?: { n: string; name: string }[]; hospitals?: RajiPlace[]; police?: RajiPlace[]; needPoint?: boolean; source?: string; total?: number | null; estimate?: boolean; items?: { place: string; area?: string; budget?: number | null; month?: string | null }[]; why?: string; fact?: string; /** pets: an urgent sign, or what the checked food list says */ level?: string; verdict?: string;
   cards?: RajiCard[]; sources?: { slug: string; title: string }[]; open?: string; left?: number | null };
 export type RajiPlace = { id: string; name: string; kind: string; hours?: string | null; phone?: string | null; lat: number; lng: number; km?: number; /** from the place search: what it is, its area in words, open now (null = not known) */ what?: string; where?: string; open?: boolean | null };
@@ -36,7 +36,7 @@ export const kmText = (km?: number) => km == null ? '' : km < 1 ? `${Math.round(
 export type RuleLine = { text: string; label: string; actions: { label: string; route: string; params?: any }[] };
 export function ruleLine(a: any, q: string): RuleLine | null {
   if (!a || a.kind === 'pass' || typeof a.say !== 'string' || !a.say) return null;
-  const actions = a.kind === 'make' && a.open ? [{ label: 'Open', route: a.open, params: a.params }]
+  const actions = (a.kind === 'make' || a.kind === 'contacts') && a.open ? [{ label: 'Open', route: a.open, params: a.params }]
     : ['products', 'places', 'needPoint', 'trip', 'emergency', 'directions', 'pet'].includes(a.kind) ? [{ label: 'Show', route: 'RajiAsk', params: { text: q.slice(0, RAJI_MAX), full: true } }]
     : a.open ? [{ label: 'Open', route: a.open }] : [];
   return { text: a.say, label: a.label ?? 'RAJI', actions };

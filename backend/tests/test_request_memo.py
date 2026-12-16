@@ -49,3 +49,24 @@ def test_refused_on_the_very_next_request(client, riya, what, code):
     try: assert client.get("/feed", headers=riya).status_code == code
     finally:
         with SessionLocal() as db: db.execute(update(M.User).where(M.User.id == rid).values(suspended=False)); db.commit()
+
+
+def test_config_is_read_from_redis_once_per_request():
+    """16 Dec load check: the same config keys went to Redis up to 19 times in one request. One read each now; a write, a raised counter or a delete is seen at once, a miss is never kept."""
+    from app.cache import Cache
+    class R:
+        def __init__(s): s.d, s.n = {}, 0
+        def get(s, k): s.n += 1; return s.d.get(k)
+        def set(s, k, v, px=None): s.d[k] = v.encode()
+        def incr(s, k): s.d[k] = str(int(s.d.get(k, b"0")) + 1).encode(); return int(s.d[k])
+        def delete(s, *ks): [s.d.pop(k, None) for k in ks]
+    c = Cache("redis://x"); c.r = r = R(); t = RC.begin()
+    try:
+        assert c.peek("cfg:a") is None and c.peek("cfg:a") is None and r.n == 2
+        c.put("cfg:a", {"v": 1}, 5); x = c.peek("cfg:a"); x["v"] = 9; assert c.peek("cfg:a") == {"v": 1} and r.n == 3
+        c.put("cfg:a", {"v": 2}, 5); assert c.peek("cfg:a") == {"v": 2}
+        c.incr("cfg:gen"); assert c.peek("cfg:gen") == 1; c.incr("cfg:gen"); assert c.peek("cfg:gen") == 2
+        c.delete("cfg:a"); assert c.peek("cfg:a") is None
+        c.put("other", 1, 5); n = r.n; c.peek("other"); c.peek("other"); assert r.n == n + 2      # only config keys are kept
+    finally: RC.end(t)
+    c.put("cfg:b", 1, 5); n = r.n; c.peek("cfg:b"); c.peek("cfg:b"); assert r.n == n + 2             # outside a request nothing is kept

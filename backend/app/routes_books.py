@@ -21,12 +21,12 @@ FIN = perm("finance")
 
 from .routes_advertisers import month_range  # noqa: E402  (single source)
 
-def as_csv(rows: list[dict], name: str) -> Response:
-    from .csv_safe import cell
+def as_csv(rows: list[dict], name: str, fmt: str = "csv") -> Response:
+    from .csv_safe import as_asked, cell
     buf = io.StringIO()
     if rows:
         w = csv.DictWriter(buf, fieldnames=list(rows[0].keys())); w.writeheader(); w.writerows({k: cell(v) for k, v in r.items()} for r in rows)
-    return Response(buf.getvalue(), media_type="text/csv", headers={"content-disposition": f'attachment; filename="{name}.csv"'})
+    return as_asked(Response(buf.getvalue(), media_type="text/csv", headers={"content-disposition": f'attachment; filename="{name}.csv"'}), fmt)
 
 def iso(ms: int | None) -> str: return dt.datetime.fromtimestamp(ms / 1000, dt.timezone.utc).isoformat(timespec="seconds") if ms else ""
 
@@ -75,7 +75,7 @@ def mark_failed(pid: str, b: FailedIn, a: M.User = Depends(perm("payouts")), db:
 
 # ---------- liability ----------
 @router.get("/admin/books/liability")
-def liability(limit: int = Query(100, ge=1, le=1000), format: Literal["json", "csv"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def liability(limit: int = Query(100, ge=1, le=1000), format: Literal["json", "csv", "xlsx"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """What we owe each creator right now, largest first."""
     L.release_due(db); db.commit()
     ids = db.scalars(select(L.LedgerEntry.creator_id).where(L.LedgerEntry.account == "creator", L.LedgerEntry.creator_id.is_not(None)).distinct()).all()
@@ -88,7 +88,7 @@ def liability(limit: int = Query(100, ge=1, le=1000), format: Literal["json", "c
             rows.append({"creatorId": cid, "handle": users[cid].handle if cid in users else "", "available": b["available"], "pending": b["pending"],
                          "held": b["held"], "payoutRequested": b["payoutRequested"], "owed": owed, "paidToDate": b["paid"], "onHold": b["onHold"]})
     rows.sort(key=lambda r: -r["owed"]); rows = rows[:limit]
-    if format == "csv": return as_csv(rows, "creator-liability")
+    if format != "json": return as_csv(rows, "creator-liability", format)
     return {"currency": "INR", "total": sum(r["owed"] for r in rows), "creators": rows}
 
 
@@ -119,16 +119,16 @@ def my_statement(month: str | None = Query(None, max_length=7), format: Literal[
     return as_csv(s["lines"], f"vibeloop-statement-{s['month']}") if format == "csv" else s
 
 @router.get("/admin/books/statements/{cid}")
-def creator_statement(cid: str, month: str | None = Query(None, max_length=7), format: Literal["json", "csv"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def creator_statement(cid: str, month: str | None = Query(None, max_length=7), format: Literal["json", "csv", "xlsx"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     if not db.get(M.User, cid): raise HTTPException(404, "Creator not found")
     s = statement(db, cid, month)
-    return as_csv(s["lines"], f"statement-{cid}-{s['month']}") if format == "csv" else s
+    return as_csv(s["lines"], f"statement-{cid}-{s['month']}", format) if format != "json" else s
 
 
 # ---------- settlement report ----------
 @router.get("/admin/books/settlement")
-def settlement(fromMs: int = Query(ge=0), toMs: int = Query(ge=0), provider: Literal["razorpay", "cashfree"] | None = None,
-               format: Literal["json", "csv"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
+def settlement(fromMs: int = Query(ge=0), toMs: int = Query(ge=0), provider: Literal["razorpay", "cashfree", "phonepe", "paytm", "payu"] | None = None,
+               format: Literal["json", "csv", "xlsx"] = "json", a: M.User = Depends(FIN), db: Session = Depends(get_db)):
     """Per paid order in the window: provider, gross, commission, creator share, refunded, net to platform. Live orders only."""
     if toMs <= fromMs: raise HTTPException(400, "toMs must be after fromMs")
     if toMs - fromMs > 370 * 86_400_000: raise HTTPException(400, "At most about a year per report")
@@ -144,7 +144,7 @@ def settlement(fromMs: int = Query(ge=0), toMs: int = Query(ge=0), provider: Lit
     rows = [{"orderId": o.id, "paidAt": iso(o.paid_at), "provider": o.provider, "providerRef": o.provider_ref or "", "kind": o.kind, "creatorId": o.creator_id or "",
              "gross": o.amount, "refunded": led.get(o.id, {}).get("refunded", 0), "creatorShare": led.get(o.id, {}).get("creator", 0),
              "platformNet": led.get(o.id, {}).get("platform", 0), "status": o.status} for o in orders]
-    if format == "csv": return as_csv(rows, f"settlement-{provider or 'all'}-{fromMs}-{toMs}")
+    if format != "json": return as_csv(rows, f"settlement-{provider or 'all'}-{fromMs}-{toMs}", format)
     tot = {k: sum(r[k] for r in rows) for k in ("gross", "refunded", "creatorShare", "platformNet")}
     return {"currency": "INR", "orders": len(rows), "totals": tot, "rows": rows,
             "note": "Gateway fees aren't known until the provider settlement file is reconciled (/admin/money/reconcile/settlement)."}

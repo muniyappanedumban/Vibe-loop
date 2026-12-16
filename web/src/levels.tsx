@@ -7,7 +7,7 @@ import { dayName, groupLine, groupsProblem, loose, MAX_GROUPS, newGroup, openLoo
 import { formatLabel } from './adFormats';
 import { clampKm, radiusOn } from './placeTargets';
 import { Open } from './shop';
-import { Empty, Field, FormError, Gate, Status, statusOf, useAction, useLoad } from './ui';
+import { AlertLogo, Empty, Field, FormError, Gate, Status, statusOf, useAction, useLoad } from './ui';
 
 const list = (t: string) => [...new Set(t.split(/[,\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean))];
 const DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -30,7 +30,7 @@ function Board({ d, adv }: { d: All; adv: Advertiser }) {
     <p><a href={`#/campaigns/${c.id}`} className="back-link">Back to the campaign</a></p>
     <div className="page__head"><div><h1>{c.name} <Status s={statusOf(c)} /></h1><p className="muted small" role="status">{dirty ? 'Not saved yet' : 'Saved'}</p></div>
       <button type="button" className="btn btn--primary" disabled={a.busy || !dirty || !!no || ended} onClick={save}>{a.busy ? 'Saving…' : 'Save'}</button></div>
-    {no ? <p className="notice" role="alert">{no}</p> : null}<FormError err={a.err} />
+    {no ? <p className="notice" role="alert"><AlertLogo />{no}</p> : null}<FormError err={a.err} />
     <div className="levels">
       <nav className="card levels__tree" aria-label="Campaign, ad groups and ads">
         <h2>Campaign</h2><button type="button" className={`levels__item${at == null ? ' on' : ''}`} aria-current={at == null} onClick={() => setAt(null)}><b>{c.name}</b><span>{rupees(c.budget)} in all{c.dailyCap ? ` · ${rupees(c.dailyCap)} a day` : ''}</span></button>

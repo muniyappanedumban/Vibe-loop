@@ -1,7 +1,7 @@
 // Local guide (owner yes 14 Dec 2026; off): what staff wrote for a state or district, with its source and the day they checked it.
 import { rupees } from './tripRoute';
 
-export type Fact = { id: string; group: string; title: string; text: string; town: string; low: number | null; high: number | null; unit: string; opens: string | null; closes: string | null; gate: boolean; months: number[];
+export type Fact = { note?: string; id: string; group: string; title: string; text: string; town: string; low: number | null; high: number | null; unit: string; opens: string | null; closes: string | null; gate: boolean; months: number[];
   url: string; source: string; lat: number | null; lng: number | null; checked: number | null; old?: boolean; wide?: boolean };
 export type LocalPage = { state: { code: string; name: string }; district: { id: string; name: string } | null; districts: { id: string; name: string }[]; groups: { key: string; name: string }[]; items: Fact[] };
 export type LocalStates = { states: { code: string; name: string; lines: number }[] };

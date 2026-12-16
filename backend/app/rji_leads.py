@@ -81,6 +81,8 @@ def run_leads(db: Session) -> int:
                 if not who or who.id == uid: m["done"].append(r.id); continue
                 text, src = draft_for(db, owner, forms[r.form_id], who, m["text"])
                 _queue(db, owner, {"kind": "lead", "to": who.id, "respId": r.id, "formId": r.form_id, "from": who.handle, "heard": f"New lead on “{forms[r.form_id].name}”", "draft": text, "source": src, "mode": "approve"})
+                from .rji_auto import _matching, rules_of, run_note
+                if (rule := _matching(rules_of(db, uid), "lead", "", M.now_ms())) and rule.get("then") in ("remind", "notify"): run_note(db, owner, rule, r.form_id, who.handle)
                 m["done"].append(r.id); n += 1; made += 1
             kv_put(db, NS, key, {"on": True, "text": m["text"], "since": m["since"], "done": m["done"][-500:], "day": today, "n": n}); db.commit()
         except Exception: db.rollback(); log.exception("rji leads %s", key)

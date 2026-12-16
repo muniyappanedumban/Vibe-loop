@@ -133,4 +133,8 @@ def due_loop(stop, every_sec: int = 10):
             from .call_parts import run as call_parts_run
             sweep(db); call_parts_run(db)
         except Exception: log.exception("missed calls failed"); db.rollback()
+        try:
+            from .live_location import sweep as places_over
+            places_over(db)
+        except Exception: log.exception("ended live locations failed"); db.rollback()
         finally: db.close()
