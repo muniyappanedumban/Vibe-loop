@@ -4734,5 +4734,11 @@
     "category": "future",
     "place": "Me, Create",
     "status": "development"
+  },
+  "keyNotices": {
+    "name": "Notice before a key ends",
+    "purpose": "Staff who look after a key are told before its last day. Nothing is switched off by a date",
+    "category": "utility",
+    "place": "Admin"
   }
 }
