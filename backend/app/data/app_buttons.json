@@ -103,7 +103,10 @@
  ],
  "*:AltTexts": [
   "Describe your pictures",
-  "Edit picture descriptions"
+  "Edit picture descriptions",
+  "Let RAJI help",
+  "No, thanks",
+  "Use these words"
  ],
  "*:AnnouncementHost": [
   "Close",
