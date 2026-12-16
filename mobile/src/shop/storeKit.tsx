@@ -1,0 +1,68 @@
+// The store's own side: what its pages share. A phone shows one page at a time; from 960 wide the store's menu stays on the left (the same pages, no second app).
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import { Header, LoadState, Screen } from '../components/UI';
+import { Icon, type IconName } from '../components/Icon';
+import { scope, same } from '../lib/accountScope';
+import { online } from '../lib/api';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
+import { pickMany, uploadPicked } from '../lib/media';
+import { showUrl } from '../lib/showUrl';
+import { usePulled } from '../lib/usePulled';
+import { C, R, S, T } from '../theme/tokens';
+import { keep } from './storeApi';
+import { sees } from './storeRules';
+import type { MyStore } from './storeTypes';
+
+export const K = 'app.shop.store.';
+export const WIDE = 960;
+export const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm } as const;
+export const failed = (e: any): string => e?.message ?? $t(K + 'failed', "That didn't work. Try again.");
+
+/** Loads once, again when pulled down, and drops an answer that belongs to another account. */
+export function useLoad<X>(f: (() => Promise<X>) | null, deps: unknown[]): { v: X | null; err: string | null; load: () => void; set: (x: X) => void } {
+  const [v, set] = useState<X | null>(null), [err, setErr] = useState<string | null>(null); const n = useRef(0);
+  const load = useCallback(() => { if (!f || !online()) return; const me = scope(), my = ++n.current; setErr(null); f().then(x => { if (same(me) && my === n.current) set(x); }).catch(e => { if (same(me) && my === n.current) setErr(failed(e)); }); }, deps);
+  useEffect(() => { load(); return () => { n.current++; }; }, [load]); usePulled(load); return { v, err, load, set };
+}
+
+/** One of my stores by its id. */
+export function useStore(id: string) {
+  const on = useSwitch('shop'); const l = useLoad(on || id ? () => keep.mine().then(r => r.items.find(s => s.id === id) ?? Promise.reject(new Error($t(K + 'not_yours', 'This store is not yours, or it was closed.')))) : null, [id, on]); return { ...l, store: l.v };
+}
+
+type Door = { to: string; icon: IconName; name: string; page: Parameters<typeof sees>[1]; sw?: string };
+export const DOORS = (): Door[] => [
+  { to: 'ShopStoreOrders', icon: 'archive', name: $t(K + 'orders', 'Orders'), page: 'orders' }, { to: 'ShopStoreProducts', icon: 'shop', name: $t(K + 'products', 'Products'), page: 'products' }, { to: 'ShopStoreStock', icon: 'layers', name: $t(K + 'stock', 'Stock'), page: 'stock' },
+  { to: 'ShopStoreKitchen', icon: 'flame', name: $t(K + 'kitchen', 'Kitchen'), page: 'kitchen', sw: 'shopKitchen' }, { to: 'ShopStoreOffers', icon: 'gift', name: $t(K + 'offers', 'Offers'), page: 'offers', sw: 'shopOffers' }, { to: 'ShopStoreMoney', icon: 'wallet', name: $t(K + 'money', 'Money'), page: 'money' },
+  { to: 'ShopStorePeople', icon: 'users', name: $t(K + 'people', 'People'), page: 'people' }, { to: 'ShopStoreLogo', icon: 'palette', name: $t(K + 'logo', 'Name and logo'), page: 'settings', sw: 'shopLogo' }, { to: 'ShopStoreSettings', icon: 'gear', name: $t(K + 'settings', 'Store details'), page: 'settings' },
+];
+export function useDoors(s: MyStore | null): Door[] { const f = useConfig(x => x.cfg.features as any); return s ? DOORS().filter(d => sees(s.role, d.page) && (!d.sw || f[d.sw] === true)) : []; }
+
+/** Every page of one store. `page`: its route, to mark it in the menu. */
+export function Frame({ id, page, store, title, sub, right, children, footer }: { id: string; page: string; store: MyStore | null; title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {
+  const nav = useNavigation<any>(); const wide = useWindowDimensions().width >= WIDE; const doors = useDoors(store);
+  const body = <View style={{ flex: 1 }}><Screen><Header title={title} sub={sub} right={right} />{children}</Screen>{footer}</View>;
+  if (!wide) return body;
+  const line = (to: string, icon: IconName, name: string) => { const on = to === page; return <Pressable key={to} accessibilityRole="link" accessibilityLabel={name} accessibilityState={{ selected: on }} onPress={() => nav.navigate(to, { id })} style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, minHeight: 44, paddingHorizontal: S.md, borderRadius: R.md, backgroundColor: on ? C.violetSoft : 'transparent' }}><Icon name={icon} size={18} color={on ? C.violet : C.inkSoft} /><Text style={[T.body, { fontWeight: on ? '700' : '500' }]}>{name}</Text></Pressable>; };
+  return <View style={{ flex: 1, flexDirection: 'row', backgroundColor: C.bg }}>
+    <ScrollView style={{ width: 232, flexGrow: 0, borderRightWidth: 1, borderColor: C.line }} contentContainerStyle={{ padding: S.md, gap: 2 }} accessibilityLabel={$t(K + 'menu', "The store's menu")}>
+      <Text style={[T.h3, { padding: S.md }]} numberOfLines={2}>{store?.name ?? ''}</Text>{line('ShopStoreHome', 'home', $t(K + 'today', 'Today'))}{doors.map(d => line(d.to, d.icon, d.name))}{line('ShopHelp', 'bulb', $t(K + 'help', 'Help'))}</ScrollView>
+    <View style={{ flex: 1 }}>{body}</View></View>;
+}
+/** Waiting, no connection, or what went wrong. null = the page can be drawn. */
+export const Wait = ({ v, err, load }: { v: unknown; err: string | null; load: () => void }) => (v && !err ? null : <LoadState loading={!v && !err} err={err} onRetry={load} offline={!online()} />);
+export function Off({ title }: { title: string }) { return <Screen><Header title={title} /><Text style={T.body}>{$t(K + 'off', "This isn't available right now.")}</Text></Screen>; }
+
+export const Pic = ({ uri, size = 56, label }: { uri?: string | null; size?: number; label?: string }) => uri ? <Image source={{ uri: showUrl(uri) ?? uri }} style={{ width: size, height: size, borderRadius: R.sm, backgroundColor: C.violetSoft }} accessible={!!label} accessibilityLabel={label} />
+  : <View style={{ width: size, height: size, borderRadius: R.sm, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Icon name="image" size={size / 2.6} color={C.inkSoft} /></View>;
+
+/** Photos from the phone, sent up one after the other. `told`: how many are there already. */
+export async function photosUp(from: 'gallery' | 'camera', max: number, told?: (done: number, of: number) => void): Promise<string[]> {
+  const files = await pickMany(from, { allow: 'images', max }); const out: string[] = []; told?.(0, files.length);
+  for (const f of files) { out.push((await uploadPicked(f)).url); told?.(out.length, files.length); }
+  return out;
+}
+export const Num = ({ big, small, onPress }: { big: string; small: string; onPress?: () => void }) => <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${big} ${small}`} style={{ flexGrow: 1, flexBasis: 130, minHeight: 76, padding: S.md, borderRadius: R.md, backgroundColor: C.violetSoft }}>
+  <Text style={[T.h2, { fontVariant: ['tabular-nums'] }]} numberOfLines={1} adjustsFontSizeToFit>{big}</Text><Text style={T.small}>{small}</Text></Pressable>;
