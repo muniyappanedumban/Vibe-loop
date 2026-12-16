@@ -86,6 +86,7 @@ def test_what_is_erased_is_written_down_twice():
                                 "hypecircle",   # L731 Hype Circle: the group a creator chose (vibeloop4)
                                 "intapp",   # R78 internship applications (vibeloop2)
                                 "rji",   # R192 RAJI (vibeloop10)
+                                "rate_card", "brandquote", "brandquote_in", "peer_me",   # brand deals, creators like me (vibeloop3)
                                 "invite_of", "invited_by",   # L281 invite attribution (vibeloop2)
                                 "trust_subject", "trust_views", "trust_profession",
                                 "phone_also", "phone_also_of", "phone_key", "phone_ticket",   # R153 accounts that share a phone number (vibeloop7tab)

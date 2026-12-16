@@ -1,6 +1,7 @@
 """Speed, 17 Dec: the quicker ways give the same answers as the slow ones."""
 import asyncio, json, random, re
 from types import SimpleNamespace as NS
+import pytest
 from sqlalchemy import select
 from starlette.routing import Match, Route
 from app import config_resolver as R, models as M, ranking as RK, reqcache as RC
@@ -44,7 +45,9 @@ def test_wrong_method_and_unknown_address_answer_as_before(client):
     assert client.get("/health/live").status_code == 200
 
 
-def test_handler_rights_and_errors_are_the_same_with_and_without_the_index(client, riya, monkeypatch):
+@pytest.mark.timeout(300)   # about 10,000 requests in all, twice over: slow by nature, not stuck
+@pytest.mark.parametrize("part", range(4))
+def test_handler_rights_and_errors_are_the_same_with_and_without_the_index(client, riya, monkeypatch, part):
     """Every address: asked signed out, the admin's ones also by an ordinary person, and with a method it doesn't have."""
     from app.main import app
     from app import ratelimit as RL
@@ -55,13 +58,14 @@ def test_handler_rights_and_errors_are_the_same_with_and_without_the_index(clien
     asks = [("GET", p, None) for p, ms in ways.items() if "GET" in ms and not p.startswith(("/ws", "/openapi", "/docs", "/redoc"))]
     asks += [("GET", p, riya) for p, ms in ways.items() if "GET" in ms and p.startswith("/admin")]
     asks += [(next(m for m in ("PATCH", "DELETE", "PUT") if m not in ms), p, None) for p, ms in ways.items() if p.startswith("/") and not {"PATCH", "DELETE", "PUT"} <= ms]
+    whole = len(asks); assert whole > 2000; asks = asks[part::4]
     asks += [("GET", "/nothing/here", None), ("GET", "/feed/", None), ("GET", "/admin/nothing", riya)]
     def all_of(cls):
         out = []; monkeypatch.setattr(app.router, "middleware_stack", cls.app.__get__(app.router))
         for m, p, h in asks:
             r = client.request(m, p, headers=h or {}, follow_redirects=False); out.append((m, p, bool(h), r.status_code, r.headers.get("allow")))
         return out
-    a, b = all_of(slow), all_of(quick); assert len(a) > 2000
+    a, b = all_of(slow), all_of(quick); assert len(a) >= whole // 4
     assert a == b, [x for x in zip(a, b) if x[0] != x[1]][:10]
     codes = {x[3] for x in a}; assert {401, 403, 404, 405} <= codes, codes
     assert not [x for x in b if x[1].startswith("/admin/") and x[0] == "GET" and x[3] == 200], "an admin page open to others"

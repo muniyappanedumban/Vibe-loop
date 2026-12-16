@@ -204,6 +204,13 @@ def test_the_parts_are_every_address_once():
     assert all(parts) and sorted(p for ps in parts for p in ps) == sorted(every) and len(set(every)) == len(every)
 
 
+def plant_raji_picture():
+    """A picture a person asked RAJI for, not drawn yet: the staff page looks at one by its id."""
+    from app import models as M
+    from app.db import SessionLocal
+    with SessionLocal() as db: db.merge(M.KV(ns="rji", key="studio:usr_riya:pic_canary", value={"id": "pic_canary", "kind": "picture", "owner": "usr_riya", "status": "checking", "at": M.now_ms(), "out": None})); db.commit()
+    return "pic_canary"
+
 def plant_emergency(monkeypatch):
     """Off as shipped, like one person's billing page: an account's short ID, and an approved emergency opening asked for by the admin who looks."""
     from app import models as M, short_id
@@ -228,7 +235,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     import time; now = int(time.time() * 1000); span = f"?from={now - 300 * 86_400_000}&to={now + 86_400_000}"      # a money file is asked for with its days
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_company(), plant_dispute(), plant_debit_note(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood(), plant_rollout()] + plant_emergency(monkeypatch) + ["workouts", "settings", "riya.chats", "terms", "shield.private", "00001", "00023", "M001", "M001.A01", "A01", "live", __import__("datetime").date.today().isoformat(), __import__("datetime").date.today().isoformat()[:7], *FILES]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_company(), plant_dispute(), plant_debit_note(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood(), plant_rollout(), plant_raji_picture()] + plant_emergency(monkeypatch) + ["workouts", "settings", "riya.chats", "terms", "shield.private", "00001", "00023", "M001", "M001.A01", "A01", "live", __import__("datetime").date.today().isoformat(), __import__("datetime").date.today().isoformat()[:7], *FILES]; every = admin_param_gets(); assert len(every) >= 34, len(every)
     ids = list(dict.fromkeys(ids))      # the rows of fill_empty_tables are among real_ids already
     paths = part_of(every, part); takes = takes_reason()
     client = type(client)(app, raise_server_exceptions=False); leaks, opened, sent = [], set(), 0

@@ -73,7 +73,8 @@ GIVEN = {
     "ordervar": (["{u}:*"], some("product", "name", "hex", "at")),   # R72 the colour they chose
     "phototag": (["*:{u}"], some("status", "x", "y", "at")),   # R72 photo tags of them, without who tagged
     "hypecircle": (["{u}"], some("convId")),   # L731 Hype Circle: the group they chose (not the share times)
-    "creator_team": (["{u}:*", "*:{u}"], some("role", "status", "at")),   # L1557 creator team roles
+    "creator_team": (["{u}:*", "*:{u}"], some("role", "status", "at", "can")),   # L1557 creator team roles
+    "rate_card": (["{u}"], some("on", "items", "terms")), "peer_me": (["{u}"], some("on")), "brandquote": (["{u}:*", "*:{u}"], some("brand", "lines", "due", "usage", "terms", "state", "at", "until", "agreedAt", "agreedText")),
     "script": (["{u}:*"], some("title", "text", "version", "at")),   # L1257 their own scripts
     "postpath": (["=by"], some("items")), "hoodsponsor": (["=owner"], some("words", "url", "days", "state", "why", "at", "until", "closed")),      # choices under their posts; Hoods their business asked to sponsor
     "dropseries": (["{u}:*"], some("title", "postIds", "at")),   # L850 series
@@ -142,6 +143,7 @@ LEFT = {
     "ids of their photo stickers (the files are in their media) and how often they tried a secret code in the last hour": "photostick codetry",
     "the open link of a 3D invitation (its story is in the download), what guests answered and what guests reported (other people's words)": "story3d_card story3d_reply story3d_report",
     "a marker that an old Mood is kept (the Mood itself is in the download)": "mood_kept",
+    "which quotations a brand got (the quotations are in the download)": "brandquote_in",
     "which keys of the platform a staff member looks after (work of the company, shown in admin)": "keyperson",
     "an order that rings on their phones now (gone within 15 minutes)": "ring",
     "a marker that a driver was told a paper ends": "driverpaper",

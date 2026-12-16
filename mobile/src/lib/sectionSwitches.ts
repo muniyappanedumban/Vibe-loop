@@ -17,6 +17,7 @@ export const SECTION_SWITCH: Record<string, string> = {
   BlinkChain: 'blinkChains', BlinkStickersEdit: 'blinkStickers', LoopDetail: 'loops', Copilot: 'createHub', Blog: 'blog', Scheduled: 'scheduledPosts',
   Badges: 'profileBadges', Emoji: 'vibeMoji', Memory: 'brainMap', LoveTrail: 'loveTrail', SaveStack: 'saveStack', MoodDrop: 'moodDrop',
   MediaKit: 'mediaKit', LoopRules: 'loopRules', ContactNote: 'contactNotes', SpokenSearch: 'spokenSearch',
+  RateCard: 'rateCard', BrandDeals: 'brandQuotes', SimilarCreators: 'creatorPeers', AgencyDesk: 'creatorAgency',
 };
 /** Sections on the list that are not stack routes of their own (tabs, inner pages): their entry points still need hiding. */
 // Tabs are not stack routes: Explore (discover) and the V2 tabs (navV2, already server-driven by features.navV2) are hidden by
@@ -24,7 +25,7 @@ export const SECTION_SWITCH: Record<string, string> = {
 export const SWITCH_NOT_WIRED: string[] = [];  // Explore tab: navItems in lib/config.ts reads features.discover
 export const NEVER_SWITCHED = ['SignIn', 'Onboarding', 'Account', 'Security', 'Privacy', 'MutedAndBlocked', 'Payments', 'Payouts', 'PayoutDetails', 'SupportTickets', 'MeSections', 'FollowList', 'PrivacyDashboard', 'Copyright', 'CopyrightReport', 'Wellbeing', 'Payments', 'PaymentResult'];
 /** Off unless the admin turns them on (owner: location is admin-only), also with an old or missing config. */
-export const DEFAULT_OFF = ['nearby', 'hoodPlus', 'assessments', 'socOriginals', 'festivalFlow', 'foodieStreets', 'mostLists', 'lookSearch', 'desiVibes', 'profilePreview', 'thoughtChains', 'mediaKit', 'loopRules', 'contactNotes', 'spokenSearch'];
+export const DEFAULT_OFF = ['rateCard', 'brandQuotes', 'creatorPeers', 'creatorAgency', 'nearby', 'hoodPlus', 'assessments', 'socOriginals', 'festivalFlow', 'foodieStreets', 'mostLists', 'lookSearch', 'desiVibes', 'profilePreview', 'thoughtChains', 'mediaKit', 'loopRules', 'contactNotes', 'spokenSearch'];
 /** First release (owner 30 Nov): 18+, NO ads, NO payments. Ads and money screens are opt-in: unreachable unless the
  *  server explicitly sends every listed feature as true (same rule as useMoney). Own payment history (Payments) and
  *  money owed (Payouts, PayoutDetails) stay reachable by law, read-only on the server side. So do statements and bought
@@ -50,6 +51,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them
   PostAlerts: ['postAlerts'], DeletedPosts: ['deletedPosts'], NewParts: ['newParts'], LinksOpened: ['linksOpened'], AllFiles: ['allChatFiles'],   // more_glow.py, more_chat.py
   OldMoods: ['moodArchive', 'vibeArchive', 'statuses'],   // mood_archive.py
+  Institutions: ['campusBuzz', 'institutions'], Institution: ['campusBuzz', 'institutions'],      // MyWork stays open: a yes can be taken back at any time
   ShopCorner: ['shop', 'shopCreators'], ShopGuides: ['shop', 'shopGuides'], LiftParcel: ['lift', 'liftParcels'], SharedBoard: ['sharedBoard'], EventPlan: ['ownApps', 'ownEventPlan'], ShopStoreManyPictures: ['shop', 'shopManyPictures', 'adPictures'], ShopBook: ['shop', 'shopBookings'], ShopBookingSetup: ['shop', 'shopBookings'], ShopPrint: ['shop', 'shopPrint'], ShopPrintPrices: ['shop', 'shopPrint'],      // ShopPrints stays open: a job already sent is finished
   PostChoices: ['loopPaths'], ShopVisits: ['bizQrVisits'], ShopVisit: ['bizQrVisits'], WinBack: ['bizWinBack'], WinBackOffers: ['bizWinBack'], MessagePlans: ['bizMessagePlan', 'bizBroadcast'], BusinessWeek: ['bizWeek'], BusinessSuppliers: ['bizSuppliers', 'loopvibBusiness'], BusinessPlaces: ['bizPlaces', 'loopvibBusiness'], FamilyAlert: ['familyShield'],
   FamilyPeople: ['familyPeople'], MyBills: ['ownBills'], AllBusiness: ['businessList'], ShopHome: ['shop'], ShopKinds: ['shop'], ShopSearch: ['shop'], ShopNear: ['shop', 'shopNear'], ShopProduct: ['shop'], ShopReviews: ['shop', 'shopReviews'], ShopCompare: ['shop', 'shopCompare'], ShopCart: ['shop'], ShopCheckout: ['shop'], ShopMine: ['shop'], ShopWishes: ['shop', 'shopWishes'], ShopOffers: ['shop', 'shopOffers'], ShopPoints: ['shop', 'shopRewards'], ShopSettings: ['shop'], LiftGo: ['lift'], LiftFind: ['lift'], LiftChoice: ['lift'], LiftTip: ['lift', 'liftTips'], OwnApp: ['ownApps'], OwnTogether: ['ownApps', 'ownTogether'], OwnFamily: ['ownApps', 'ownFamily'], OwnNotes: ['ownApps', 'ownNotes'], OwnLost: ['ownApps', 'ownLost'], ShopBrandList: ['shop', 'shopBrands'], ShopBrand: ['shop', 'shopBrands'], ShopBrandChoice: ['shop', 'shopBrands'],   // the shop, buyer's side; my orders, an order, a problem and the bill stay open for orders already placed

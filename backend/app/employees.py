@@ -81,7 +81,7 @@ def _row(db: Session, eid: str) -> Employee:
     e = db.get(Employee, eid, with_for_update=True, populate_existing=True)
     if not e: raise HTTPException(404, "Not found")
     return e
-def _tell(db: Session, uid: str, title: str, body: str) -> None: db.add(M.Notice(user_id=uid, kind="system", title=title, body=body))
+def _tell(db: Session, uid: str, title: str, body: str) -> None: db.add(M.Notice(user_id=uid, kind="system", title=title, body=body, route="MyWork", params={}))
 
 def record_json(r: WorkRecord) -> dict:
     d = json.loads(decrypt(r.sealed) or "{}") if r.sealed else (r.data or {})

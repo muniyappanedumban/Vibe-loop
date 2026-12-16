@@ -136,6 +136,7 @@ export function CampaignDetail({ campaign, onBack }: { campaign: Campaign; onBac
       <Text style={T.tiny}>{r.data.label.toUpperCase()}</Text>
       <Text style={T.h2}>{r.data.measured ? countOrDash(r.data.count) : '—'}</Text>
       {r.data.costPer != null ? <Text style={T.small}>{rupees(r.data.costPer)} each</Text> : null}
+      {r.data.valuePaise && r.data.returnOnSpend != null ? <Text style={T.small}>Return on ad spend {r.data.returnOnSpend}× · {rupees(r.data.valuePaise)} in results you reported</Text> : null}
       {r.data.note ? <Text style={T.small}>{r.data.note}</Text> : null}
     </Card> : null}
     {rep.data && tot ? <Card>

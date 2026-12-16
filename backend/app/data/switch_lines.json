@@ -247,6 +247,34 @@
     "name": "Payment e-mails",
     "line": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS."
   },
+  "rateCard": {
+    "name": "Rate card for creators",
+    "line": "An adult creator lists their own prices, and brands see them on the Work with me form."
+  },
+  "brandQuotes": {
+    "name": "Quotations and agreements",
+    "line": "A creator answers a brand enquiry with a quotation, and both agree to the same plain words. No money moves here."
+  },
+  "creatorPeers": {
+    "name": "Creators like you",
+    "line": "A creator sees their own numbers next to the middle of a group. Nobody is named and small groups are never shown."
+  },
+  "creatorAgency": {
+    "name": "Agency for creators",
+    "line": "A creator lets an agency do only what they tick, and can end it at any time. Money stays with the creator."
+  },
+  "brandCross": {
+    "name": "Our brands show each other",
+    "line": "One brand of ours may show another one only after that brand said yes, until a date. Taking the yes back stops it at once."
+  },
+  "rjiWhen": {
+    "name": "RAJI: tasks that wait for something",
+    "line": "RAJI tells the person when their own stock, post or followers reach a number they chose."
+  },
+  "rjiTaskList": {
+    "name": "RAJI: one task list",
+    "line": "A task can have a priority, a deadline and a last day, be paused and changed, and stay quiet at night."
+  },
   "rjiYes": {
     "name": "RAJI: a clear yes, with a receipt",
     "line": "RAJI shows the exact words, place, cost and end time before anything goes out, and keeps a receipt for the person."

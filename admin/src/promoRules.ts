@@ -2,7 +2,7 @@
 export type Frame = { url: string; kind: string; title?: string; text?: string; alt?: string; ctaLabel?: string; ctaUrl?: string | null };
 export type Seg = { langs?: string[]; platforms?: string[]; gender?: string; installed?: string; newWithinDays?: number; olderThanDays?: number; days?: number[]; hours?: number[]; totalCap?: number; lifetimeCap?: number; everyHours?: number; devices?: string[]; minVersion?: string; maxVersion?: string; plans?: string[]; accounts?: string[]; [k: string]: unknown };
 export type Words = { title: string; text?: string; ctaLabel?: string; note?: string; subs?: string; on?: boolean };
-export type Style = { frames?: Frame[]; product?: string; billing?: { mode: string; dailyPaise: number; totalPaise: number }; goal?: string | null; note?: string; subs?: string; yearly?: boolean; pages?: string[]; slot?: string; moving?: boolean; words?: Record<string, Words>; [k: string]: unknown };
+export type Style = { frames?: Frame[]; product?: string; forBrand?: string; billing?: { mode: string; dailyPaise: number; totalPaise: number; per1000Paise?: number }; goal?: string | null; note?: string; subs?: string; yearly?: boolean; pages?: string[]; slot?: string; moving?: boolean; words?: Record<string, Words>; [k: string]: unknown };
 export type Extra = { format: string; surfaces: string[]; style: Style; segment: Seg; perUserDaily: number };
 export const NEW_LOOKS = ['story', 'carousel', 'shorts', 'drift', 'blink'];
 export const NAMES: Record<string, string> = { image: 'Picture', video: 'Video', banner: 'Banner', card: 'Card', text: 'Words only', story: 'Story', carousel: 'Carousel', shorts: 'Short video', drift: 'Drift', blink: 'Flash card',

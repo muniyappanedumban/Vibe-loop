@@ -54,7 +54,7 @@ def gate(client, admin, monkeypatch):
 
 
 def person(client, phone="+919876543210"):
-    h = login(client, "riya@demo.vibeloop.app"); uid = client.get("/me", headers=h).json()["id"]
+    h = login(client, "riya@vibeloop.app"); uid = client.get("/me", headers=h).json()["id"]
     with SessionLocal() as db:
         u = db.get(M.User, uid); u.phone, u.phone_verified = phone, bool(phone); p = M.Plan(name="Sample", prices={"IN": 4900}, period="month", active=True); db.add(p); db.commit(); return h, uid, p.id
 
@@ -83,7 +83,8 @@ def test_keys_activate_pay(client, admin, gate, g):
     else: three.paid[oid] = 4900
     assert "Payment received" in client.get(back).text                                               # without any webhook
     with SessionLocal() as db: assert db.get(M.Order, oid).status == "paid" and db.query(M.Subscription).filter_by(order_id=oid).count() == 1
-    assert any(i["orderId"] == oid for i in client.get("/me/invoices", headers=h).json()["items" if isinstance(client.get("/me/invoices", headers=h).json(), dict) else 0:])
+    d = client.get(f"/me/invoices/{oid}", headers=h).json(); assert (d["orderId"], d["amount"], d["status"], d["testMode"]) == (oid, 4900, "paid", False) and oid in client.get("/me/invoices", headers=h).text      # the receipt
+    phone = client.get(back, headers={"User-Agent": "Mozilla/5.0 (Linux; Android 14)"}).text; assert f"loopvib://open/PaymentResult?orderId={oid}" in phone and "loopvib://" not in client.get(back).text      # back to the same payment in the app
     assert client.put("/admin/money/live", headers=as_role(client, "finance_admin"), json={"on": False}).status_code == 200
     h2, _, plan2 = person(client); assert buy(client, h2, plan2).status_code in (403, 409, 503)      # stopped at once
 
