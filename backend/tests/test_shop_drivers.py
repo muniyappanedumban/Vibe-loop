@@ -175,3 +175,31 @@ def test_jobs_of_our_other_apps_are_on_the_same_list(people, client, monkeypatch
     r = client.post("/me/driver/jobs", headers=h, json={}).json(); assert [x["id"] for x in r["apps"]] == ["x0", "x1"] and r["free"]
     rows += [{**rows[1], "id": "x2"}, {**rows[1], "id": "x3"}]; r = client.post("/me/driver/jobs", headers=h, json={}).json(); assert [x["id"] for x in r["apps"]] == ["x1", "x2", "x3"] and r["free"] == []
     assert client.post(f"/shop-jobs/{j}/take", headers=h).status_code == 409      # three at once, whichever app they come from
+
+@pytest.mark.parametrize("who", ["buyer_id", "sender_id"])
+@pytest.mark.parametrize("by_driver", [False, True])
+def test_a_blocked_pair_never_meets(people, client, who, by_driver):
+    """SAFETY_23 number 2: not in the list, no ring, and the same words as for a job somebody else has."""
+    (h, uid), _, (_, other), _ = people; driver(uid); assert client.post("/me/driver/online", headers=h, json={"on": True}).status_code == 200
+    a, b = (uid, other) if by_driver else (other, uid); j = job("bl", **{who: other}); near = {"at": {"lat": HOME[0], "lng": HOME[1]}}
+    def free():
+        with SessionLocal() as db: rings = uid in S._free(db, db.get(ShopJob, j))
+        return rings, j in [x["id"] for x in client.post("/me/driver/jobs", headers=h, json=near).json()["free"]]
+    assert free() == (True, True)
+    with SessionLocal() as db: db.add(M.Edge(user_id=a, target=b, kind="block")); db.commit()
+    try: seen = free(); r = client.post(f"/shop-jobs/{j}/take", headers=h)
+    finally:
+        with SessionLocal() as db: db.execute(delete(M.Edge).where(M.Edge.user_id == a, M.Edge.target == b, M.Edge.kind == "block")); db.commit()
+    assert seen == (False, False) and r.status_code == 409 and "Somebody else has this one" in r.text and "blue gate" not in r.text
+    assert client.post(f"/shop-jobs/{j}/take", headers=h).status_code == 200
+
+def test_the_way_back_shows_no_home_and_two_taps_call_once(people, client):
+    (h, uid), _, (_, buyer), _ = people; driver(uid); client.post("/me/driver/online", headers=h, json={"on": True}); j = job("bk", buyer_id=buyer)
+    assert "blue gate" in client.post(f"/shop-jobs/{j}/take", headers=h).text; go(client, h, j, "picked")
+    with SessionLocal() as db: assert S.cancel_job(db, "bk") == "going_back"; db.commit()
+    r = client.post("/me/driver/jobs", headers=h, json={}); assert r.json()["running"][0]["state"] == "going_back" and "blue gate" not in r.text and r.json()["running"][0]["to"] is None and r.json()["running"][0]["toAt"] is None
+    def notices():
+        with SessionLocal() as db: return db.query(M.Notice).filter(M.Notice.title == "A driver needs help").count()
+    ask = lambda **k: client.post("/me/driver/help", headers=h, json={"kind": "wrong", "jobId": j, **k}).json()["id"]
+    one = ask(); n = notices(); assert n and ask(note="At the bridge") == one and notices() == n and ask(kind="accident") != one
+    with SessionLocal() as db: assert db.get(M.KV, ("driverhelp", one)).value["note"] == "At the bridge"
