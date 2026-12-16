@@ -865,6 +865,14 @@
   "Soft",
   "Try again"
  ],
+ "*:Cases": [
+  "Add photos",
+  "Cancel",
+  "I understand",
+  "Send",
+  "This is not right",
+  "Warnings in the shop"
+ ],
  "*:CatchMeUp": [
   "Allow in this chat",
   "Catch me up",
