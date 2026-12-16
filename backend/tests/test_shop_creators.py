@@ -34,7 +34,7 @@ def test_own_product_on_a_post(posts):
 
 def test_a_pick_counts_when_delivered(posts):
     x = posts; h = x.meena; post(x, h, [x.rice], 403); assert x.c.put("/shop/corner/picks", headers=h, json={"productId": x.rice, "on": True}).status_code == 403      # the store hasn't allowed it
-    ok(x.c.post(f"/affiliate/products/{x.rice}", headers=x.seller, json={"on": True})); ok(x.c.put("/shop/corner/picks", headers=h, json={"productId": x.rice, "on": True}))
+    ok(x.c.post(f"/affiliate/products/{x.rice}", headers=x.seller, json={"on": True})); ok(x.c.put("/shop/corner/picks", headers=h, json={"productId": x.rice, "on": True})); assert (ok(x.c.get(f"/shop/products/{x.rice}/posts", headers=h))["pick"], ok(x.c.get(f"/shop/products/{x.dal}/posts", headers=h))["pick"], ok(x.c.get(f"/shop/products/{x.rice}/posts", headers=x.seller))["pick"]) == (True, None, None)
     me = ok(x.c.get("/shop/corner/u3", headers=x.buyer)); assert [c["id"] for c in me["picks"]] == [x.rice] and not me["mine"] and "earn" in me["disclosure"]
     pid, r = post(x, h, [x.rice]); assert len(r["products"]) == 1; ok(x.c.post(f"/posts/{pid}/products/{x.rice}/open", headers=x.buyer)); ok(x.c.post(f"/posts/{pid}/products/{x.rice}/open", headers=x.buyer)); ok(x.c.post(f"/posts/{pid}/products/{x.rice}/open", headers=h))
     n = lambda: {k: v for k, v in ok(x.c.get("/affiliate/links", headers=h))["items"][0].items() if k in ("opens", "paidOrders", "paidAmount")}      # noqa: E731

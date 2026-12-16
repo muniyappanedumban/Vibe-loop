@@ -67,18 +67,21 @@ def opened(pid: str, prod: str, u: M.User = Depends(current_user), db: Session =
 def seen_in(prod: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The store's own posts and those of people with a link to it; only posts this person may open."""
     from .routes_feed import viewable_post
-    B.need(db, u, POSTS); r = V.one(db, u, prod)
+    mk = B.on(db, u, CREATORS); r = V.one(db, u, prod) if B.on(db, u, POSTS) or mk else None
     if not r: raise HTTPException(404, "This isn't sold any more")
     makers = {r[2].owner_id}
-    if B.on(db, u, CREATORS) and (k := db.get(M.KV, ("aff_of", prod))): makers |= set(k.value.get("by") or [])
+    if mk and (k := db.get(M.KV, ("aff_of", prod))): makers |= set(k.value.get("by") or [])
     out = []
+    ok = db.get(M.KV, ("aff_prod", prod)) if mk and r[2].owner_id != u.id else None      # may I add it to my picks: None = the store doesn't allow it, so no button
+    pick = any(x["product"] == prod and not x.get("hidden") for x in my_links(db, u.id)) if ok and ok.value.get("on") else None
+    if not B.on(db, u, POSTS): return {"items": [], "pick": pick}
     for p in db.scalars(select(M.Post).where(M.Post.author_id.in_(makers), M.Post.canvas.is_not(None)).order_by(M.Post.at.desc()).limit(300)):
         if prod not in ((p.canvas or {}).get("products") or []): continue
         try: viewable_post(db, p.id, u)
         except HTTPException: continue
         a = db.get(M.User, p.author_id); out.append({"id": p.id, "kind": p.kind, "text": (p.text or "")[:120], "by": a.name or a.handle})
         if len(out) == 12: break
-    return {"items": out}
+    return {"items": out, "pick": pick}
 
 
 @router.get("/shop/corner/{uid}")

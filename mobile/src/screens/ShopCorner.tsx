@@ -1,5 +1,5 @@
 // A creator's corner in the shop (server: backend/app/shop_creators.py; switches shop + shopCreators, shopPosts; all OFF): own products and picks from other stores.
-// SeenInPosts and PickButton are drawn on the product page: who shows this product, and "add to my picks" where the store allows it.
+// ShownBy is drawn on the product page: who shows this product, and "add to my picks" where the store allows it.
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { S, T, R } from '../theme/tokens';
@@ -36,18 +36,13 @@ export function ShopCorner({ navigation, route }: any) {
   </Screen>{toast}</View>;
 }
 
-/** On the product page: the videos and posts that show it. Draws nothing when there are none. */
-export function SeenInPosts({ productId, navigation }: { productId: string; navigation: any }) {
-  const shop = useSwitch('shop'); const part = useSwitch('shopPosts'); const on = shop && part; const [l, setL] = useState<{ id: string; kind: string; text: string; by: string }[]>([]);
-  useEffect(() => { if (!on) return; let live = true; call<{ items: typeof l }>('GET', `/shop/products/${encodeURIComponent(productId)}/posts`).then(r => { if (live) setL(r.items); }).catch(() => {}); return () => { live = false; }; }, [on, productId]);
-  if (!on || !l.length) return null;
-  return <View style={{ marginVertical: S.sm }}><Text style={[T.h3, { marginBottom: S.sm }]} accessibilityRole="header">{$t(K + 'seen', 'Seen in')}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>{l.map(p => <Chip key={p.id} icon={p.kind === 'motion' ? 'play' : 'image'} label={p.kind === 'motion' ? $t(K + 'video', 'Video by {name}').replace('{name}', p.by) : $t(K + 'post', 'Post by {name}').replace('{name}', p.by)} onPress={() => navigation.navigate('PostDetail', { id: p.id })} />)}</ScrollView></View>;
-}
-
-/** On the product page of somebody else's store. The server says no where the store doesn't allow it. */
-export function PickButton({ productId, sellerId }: { productId: string; sellerId?: string }) {
-  const shop = useSwitch('shop'); const part = useSwitch('shopCreators'); const me = useSession(s => s.activeId); const { toast, show } = useToast(); const [done, setDone] = useState(false); const [busy, setBusy] = useState(false);
-  if (!shop || !part || !me || me === sellerId) return null;
-  const add = async () => { setBusy(true); try { await call('PUT', '/shop/corner/picks', { productId, on: !done }); setDone(!done); } catch (e) { show(failed(e), 'err'); } setBusy(false); };
-  return <><Btn small kind="ghost" icon={done ? 'check' : 'plus'} title={done ? $t(K + 'picked', 'In my picks') : $t(K + 'add', 'Add to my picks')} disabled={busy} style={{ alignSelf: 'flex-start' }} onPress={add} />{toast}</>;
+/** On the product page: the videos and posts that show it, and "Add to my picks" where the store allows it. Draws nothing when there is neither. */
+export function ShownBy({ productId, navigation }: { productId: string; navigation: any }) {
+  const shop = useSwitch('shop'); const posts = useSwitch('shopPosts'); const creators = useSwitch('shopCreators'); const on = shop && (posts || creators); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
+  const [d, setD] = useState<{ items: { id: string; kind: string; by: string }[]; pick: boolean | null } | null>(null);
+  useEffect(() => { setD(null); if (!on) return; let live = true; call<NonNullable<typeof d>>('GET', `/shop/products/${encodeURIComponent(productId)}/posts`).then(r => { if (live) setD(r); }).catch(() => {}); return () => { live = false; }; }, [on, productId]);
+  if (!on || !d || (!d.items.length && d.pick === null)) return null;
+  const put = async () => { if (busy) return; setBusy(true); try { await call('PUT', '/shop/corner/picks', { productId, on: !d.pick }); setD({ ...d, pick: !d.pick }); } catch (e) { show(failed(e), 'err'); } setBusy(false); };
+  return <View style={{ marginVertical: S.md, gap: S.sm }}>{d.items.length ? <><Text style={T.h3} accessibilityRole="header">{$t(K + 'seen', 'Seen in')}</Text><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>{d.items.map(p => <Chip key={p.id} icon={p.kind === 'motion' ? 'play' : 'image'} label={p.kind === 'motion' ? $t(K + 'video', 'Video by {name}').replace('{name}', p.by) : $t(K + 'post', 'Post by {name}').replace('{name}', p.by)} onPress={() => navigation.navigate('PostDetail', { id: p.id })} />)}</ScrollView></> : null}
+    {d.pick === null ? null : <Btn small kind="ghost" icon={d.pick ? 'check' : 'plus'} title={d.pick ? $t(K + 'picked', 'In my picks') : $t(K + 'add', 'Add to my picks')} disabled={busy} style={{ alignSelf: 'flex-start' }} onPress={put} />}{toast}</View>;
 }
