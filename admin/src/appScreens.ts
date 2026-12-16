@@ -84,6 +84,7 @@ export const APP_SCREENS: string[] = [
   'WishShelf', 'Work', 'WorkWithMe', 'WorkoutPair', 'WorthIt', 'WorthItCompare', 'WorthItEdit', 'YourActivity',
 ];
 export const ESSENTIAL_SCREENS: string[] = [
+  'ShopOrders', 'ShopOrder', 'ShopProblem', 'ShopBill', 'ShopRepeats',
   'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AppPin', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChangePassword',
   'ChatSecurity', 'Copyright', 'CopyrightReport', 'DeleteAccount', 'Devices', 'Earnings', 'EmergencyInfo', 'FollowList', 'GuardianConsent', 'HeldComments',
   'HushBlocked', 'HushPrivacy', 'MeSections', 'MutedAndBlocked', 'MyData', 'MyReceipts', 'Nominee', 'Onboarding', 'Passkeys', 'PaymentResult',
