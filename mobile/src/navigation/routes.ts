@@ -116,6 +116,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'ShopSettings', folder: '64r-shop-settings' },
   { name: 'ShopRepeats', folder: '64s-shop-repeats' },
   { name: 'OwnApp', folder: '64t-own-app' },
+  { name: 'MyBills', folder: '64y-my-bills' },
   { name: 'ShopBrandList', folder: '64v-shop-brand-list' },
   { name: 'ShopBrand', folder: '64w-shop-brand' },
   { name: 'ShopBrandChoice', folder: '64x-shop-brand-choice' },

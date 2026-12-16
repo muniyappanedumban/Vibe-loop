@@ -4666,5 +4666,12 @@
     "purpose": "Finance staff see profit and loss and the balance sheet from the double-entry books",
     "category": "utility",
     "place": "Finance"
+  },
+  "ownBills": {
+    "name": "My bills",
+    "purpose": "Finished orders and rides of our apps and the shop in one list, by month. PDF and Excel, a list for the office, and sharing a cost in a chat",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
   }
 }

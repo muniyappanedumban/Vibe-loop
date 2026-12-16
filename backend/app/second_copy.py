@@ -6,7 +6,7 @@ import time
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
-from . import models as M
+from . import models as M, shop_opening
 from .db import get_db
 from .perms import perm
 from .security import audit
@@ -32,6 +32,13 @@ def state(db: Session) -> dict:
         elif d and d["age"] > 35: p = "bringing back the second copy wasn't tried for over 35 days"
     return {"on": on, "days": s.get("days") or DAYS, "last": c, "drill": d, "problem": p, "by": s.get("by"), "at": s.get("at")}
 
+
+def ready(db: Session) -> tuple[bool, str]:
+    """The line "backups" of Before we go live."""
+    s = state(db); c = s["last"]
+    if not s["on"] or not c or s["problem"]: return False, s["problem"] or ("Waiting for the first copy" if s["on"] else "The second copy is off")
+    return True, f"Last good copy {round(c["age"])} hours ago"
+if "backups" in shop_opening.LINES: shop_opening.done("backups", ready)
 
 @router.get("/admin/vitals/second-copy")
 def read(a: M.User = Depends(perm("ops.read")), db: Session = Depends(get_db)): return state(db)

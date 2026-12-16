@@ -3526,5 +3526,9 @@
   "shopBrands": {
     "name": "Other brands",
     "line": "A page with links to partner brands. Marked Partner or Sponsored."
+  },
+  "ownBills": {
+    "name": "My bills",
+    "line": "Finished orders and rides of our apps and the shop in one list, by month. PDF and Excel, a list for the office, and sharing a cost in a chat."
   }
 }
