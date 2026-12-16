@@ -158,7 +158,7 @@ KNOWN = {"read_text.py": "never stopped: reads the words in a photo with a plain
          "loop_magic.py": "inside render's job (render.py asks before every job); apply() runs only from render.process, ffprobe reads the length",
          "media_positions.py": "never stopped: a tool the owner runs by hand (nothing in the server calls it); reads a file's own data, no AI",
          "media_sizes.py": "never stopped: smaller copies of pictures, no AI",
-         "studio_more.py": "never stopped: takes one still picture out of the person's own video (ffmpeg, no shell), no AI",
+         "studio_more.py": "asks",
          "ad_pictures.py": "never stopped: moves the layers of the person's own ad picture (ffmpeg, no shell, 150 s), no AI",
          "maker_video.py": "never stopped: joins the person's own finished slides into a video, no AI",
          "city3d.py": "never stopped: joins the pictures, words and music of the person's own map video (ffmpeg, no shell, 240 s), no AI",
