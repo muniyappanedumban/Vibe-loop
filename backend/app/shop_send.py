@@ -19,11 +19,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_orders as OR
 from .db import get_db
-from .ratelimit import limit as _limit
+from .ratelimit import write_limit
 from .security import current_user
 
 router = APIRouter(tags=["shop-send"]); log = logging.getLogger("vibeloop.shop"); O, P = S.ShopOrder, S.ShopOrderPart
-NS = "shopsend"; WRITE = _limit("shop_write", 60, 60)
+NS = "shopsend"; WRITE = write_limit("shop")
 # name -> (starting value, smallest, biggest, what it is)
 RULES = {"sendWithinMin": (120, 15, 2880, "Courier and post: minutes to send it after the order was accepted"), "sendLastMinute": (1080, 0, 1439, "Accepted after this minute of the day, it may go the next working day (1080 is 6 pm)"),
          "sendNextByMinute": (660, 0, 1439, "The next working day it must go by this minute of the day (660 is 11 am)"), "sendRemindMin": (30, 0, 720, "Minutes before that time RAJI reminds the store"),
@@ -37,7 +37,7 @@ ASK: dict[str, Callable] = {}      # company id -> f(db, number) -> {"step": "..
 B.NUMBERS.update(RULES)      # the admin changes them in the Orders and stock desk
 def rule(db: Session, name: str, s: S.ShopStore | None = None) -> int:
     """vibeloop4's helper when it is there (for everyone, a kind, a place, a plan or one store); else the number of that desk."""
-    f = getattr(B, "rule", None); return f(db, name, store=s) if f else B.setting(db, name)
+    f = getattr(B, "rule", None); v = f(db, name, store=s) if f else None; return B.setting(db, name) if v is None else v
 
 def _closed(db: Session) -> set[str]:
     """Public holidays on the staff's one list (Support hours)."""

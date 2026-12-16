@@ -1782,4 +1782,5 @@ from . import shop_links as _shop_links, shop_brands as _shop_brands; app.includ
 from . import ring as _ring; app.include_router(_ring.router)  # orders that ring, for stores and drivers (features.shopRing OFF)
 from . import shop_drivers as _shop_drivers; app.include_router(_shop_drivers.router)  # drivers of the shop, their jobs and the buyer's map (features.shop, shopDrivers, shopLiveMap OFF)
 from . import shop_send as _shop_send; app.include_router(_shop_send.router)  # by courier or post: the slip, send by, the days, late (features.shop, shopNormal OFF)
+from . import shop_live as _shop_live; app.include_router(_shop_live.router)  # the live map before ordering (features.shopLiveMap OFF)
 from . import shop_drivers_desk as _shop_drivers_desk  # noqa: F401  Desks: drivers, drivers who need help

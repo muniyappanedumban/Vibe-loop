@@ -421,7 +421,13 @@ def check_settings(b: dict) -> dict:
         elif isinstance(v, bool) or not isinstance(v, int) or not RANGE[k][0] <= v <= RANGE[k][1]: raise HTTPException(400, f"{k}: {RANGE[k][0]} to {RANGE[k][1]}")
     return b
 
-CAN = {"open": ("waiting", "paused", "blocked"), "refuse": ("waiting",), "pause": ("open",), "block": ("waiting", "open", "refused", "paused")}
+CAN = {"open": ("waiting", "paused", "blocked"), "refuse": ("waiting",), "pause": ("open",)}
+def stop_work(db: Session, d: ShopDriver) -> None:
+    """For shop_cases when two people block somebody: off duty, jobs not picked up yet are free for others, a packet already with them runs to its end. No commit, no notice."""
+    if d.on_since is not None: _off(db, d)
+    for j in db.scalars(select(ShopJob).where(ShopJob.driver_id == d.user_id, ShopJob.state == "taken").with_for_update().execution_options(populate_existing=True)): _step(db, j, "open", "staff")
+    db.flush()
+
 def decide(db: Session, a: M.User, uid: str, action: str, reason: str) -> ShopDriver:
     """A person's decision, always, with a reason. The final yes needs every paper accepted in the papers desk first. The caller commits."""
     d = db.get(ShopDriver, uid, with_for_update=True, populate_existing=True)
@@ -429,11 +435,14 @@ def decide(db: Session, a: M.User, uid: str, action: str, reason: str) -> ShopDr
     if a.id == uid: raise HTTPException(403, "Somebody else must decide this one")
     if d.state not in CAN[action]: raise HTTPException(409, "Not possible now")
     if action == "open":
+        try: from .shop_cases import stopped      # vibeloop9: what two people decided, one can't undo
+        except ImportError: stopped = None
+        if stopped and stopped(db, "driver", uid): raise HTTPException(409, "Two people of our staff stopped this account. Only they can open it again, under Warnings")
         if bad := [p["kind"] for p in papers(db, uid, cfg(db)["papers"]) if p["state"] not in OK]: raise HTTPException(409, "Accept every paper first: " + ", ".join(NAMES[k] for k in bad))
         d.allowed = [w for w in WORKS if w in (d.allowed or d.works)] or list(d.works)
-    d.state = {"open": "open", "refuse": "refused", "pause": "paused", "block": "blocked"}[action]; d.reason = "" if action == "open" else reason[:300]; d.decided_at = M.now_ms(); d.version += 1
+    d.state = {"open": "open", "refuse": "refused", "pause": "paused"}[action]; d.reason = "" if action == "open" else reason[:300]; d.decided_at = M.now_ms(); d.version += 1
     if d.state != "open" and d.on_since is not None: _off(db, d)
-    title = {"open": "You can drive with LoopVib", "refuse": "Not accepted yet", "pause": "Your work is paused", "block": "Your driver account is closed"}[action]
+    title = {"open": "You can drive with LoopVib", "refuse": "Not accepted yet", "pause": "Your work is paused"}[action]
     db.add(M.Notice(user_id=uid, kind="account", title=title, body=d.reason or "Go online when you want to work.", route="DriverWork")); return d
 
 

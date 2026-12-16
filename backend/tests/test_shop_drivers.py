@@ -150,3 +150,13 @@ def test_settings_and_the_help_desk(client, people, admin):
     i = client.post("/me/driver/help", headers=h, json={"kind": "accident", "note": "Near the bridge"}).json()["id"]; p = "/admin/shop/desks/driver-help"
     assert [x["id"] for x in client.get(p, headers=admin).json()["rows"]] == [i] and "Near the bridge" in client.get(f"{p}/{i}", headers=admin).text
     assert client.post(f"{p}/{i}", headers=admin, json={"action": "done", "reason": "Called, all is well"}).status_code == 200 and client.get(p, headers=admin).json()["rows"] == []
+
+def test_two_people_block(people, client):
+    (h, uid), (b, buyer), *_ = people; driver(uid); online(client, h) if "online" in globals() else client.post("/me/driver/online", headers=h, json={"on": True})
+    a, c = job("sop_a", buyer_id=buyer), job("sop_b", buyer_id=buyer); a, c = (x if isinstance(x, str) else x.id for x in (a, c))
+    for x in (a, c): assert client.post(f"/shop-jobs/{x}/take", headers=h).status_code == 200
+    go(client, h, a, "picked"); assert "block" not in S.CAN
+    with SessionLocal() as db:
+        d = db.get(ShopDriver, uid); d.state = "blocked"; S.stop_work(db, d); db.commit()
+        assert d.on_since is None and db.get(ShopJob, a).state == "picked" and db.get(ShopJob, c).state == "open" and db.get(ShopJob, c).driver_id is None
+    go(client, h, a, "at_door"); go(client, h, a, "delivered", code="4821")

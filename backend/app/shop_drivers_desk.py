@@ -42,7 +42,7 @@ def driver(db: Session, a: M.User, uid: str) -> dict | None:
     if not d or not u: return None
     g = db.get(GeoPin, d.pin) if d.pin else None; n = dict(db.execute(select(SJ.state, func.count()).where(SJ.driver_id == uid).group_by(SJ.state)).all()); run = sum(n.get(x, 0) for x in LIVE)
     say = {"missing": "missing", "added": "to check", "accepted": "accepted", "renewing": "a new one to check", "again": "asked for again", "ended": "ended"}
-    acts = [(k, t) for k, t in (("open", "Yes, may drive"), ("refuse", "No, not yet"), ("pause", "Pause"), ("block", "Close this account")) if d.state in D.CAN[k]]
+    acts = [(k, t) for k, t in (("open", "Yes, may drive"), ("refuse", "No, not yet"), ("pause", "Pause")) if d.state in D.CAN[k]]
     if d.state in ("waiting", "open", "paused"): acts += [(f"stop_{w}" if w in (d.allowed or []) else f"allow_{w}", f"{'Stop' if w in (d.allowed or []) else 'Allow'}: {WORK[w]}") for w in WORKS if w in (d.works or []) or w in (d.allowed or [])]
     return {"title": f"{u.name} {u.handle}", "tags": [dict(TABS)[d.state], *(["Online"] if d.on_since else []), *(["A store's own person"] if d.store_id else [])], "place": {"state": d.state_code, "district": g.district_id if g else None},
             "facts": [["Vehicle", "", "Two-wheeler" if d.vehicle == "two" else "Three-wheeler"], ["Works near", f"up to {d.km} km", f"{d.town} {d.pin}".strip()], ["Wants", "", ", ".join(WORK[x] for x in d.works or [])], ["May do", "", ", ".join(WORK[x] for x in d.allowed or []) or "nothing yet"],
@@ -51,7 +51,7 @@ def driver(db: Session, a: M.User, uid: str) -> dict | None:
 
 @SA.act("drivers")
 def do(db: Session, a: M.User, uid: str, action: str, reason: str, values: dict) -> dict:
-    if "_" not in action: D.decide(db, a, uid, action, reason); return {"said": {"open": "They may drive now", "refuse": "Sent back", "pause": "Paused. A running job is finished", "block": "Closed"}[action]}
+    if "_" not in action: D.decide(db, a, uid, action, reason); return {"said": {"open": "They may drive now", "refuse": "Sent back", "pause": "Paused. A running job is finished"}[action]}
     d = db.get(SD, uid, with_for_update=True, populate_existing=True); how, work = action.split("_", 1); have = set(d.allowed or [])
     if a.id == uid: raise HTTPException(403, "Somebody else must decide this one")
     d.allowed = [w for w in WORKS if w in (have | {work} if how == "allow" else have - {work})]; d.version += 1; return {"said": "Saved"}

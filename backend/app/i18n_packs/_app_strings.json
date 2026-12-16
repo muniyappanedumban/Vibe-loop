@@ -14396,5 +14396,19 @@
    "app.shop.Send.offices": "Post offices near you",
    "app.shop.Send.offices_note": "Opening hours are not known. Call or look before you go.",
    "app.shop.Send.way": "Way there",
-   "app.shop.Send.no_office": "None found on our list."
+   "app.shop.Send.no_office": "None found on our list.",
+  "app.shop.Money.sent_ref": "Sent, reference {r}",
+  "app.shop.Money.comes": "Comes after {d}",
+  "app.shop.Money.ready_one": "Ready, it is sent next",
+  "app.shop.Money.not_set": "The amount is not set yet",
+  "app.shop.Money.complaint": "Waits until a complaint is decided",
+  "app.shop.Money.title": "My money",
+  "app.shop.Money.sub": "From finished jobs",
+  "app.shop.Money.week": "This week",
+  "app.shop.Money.month": "This month",
+  "app.shop.Money.year": "This year",
+  "app.shop.Money.coming": "Coming",
+  "app.shop.Money.ready": "Ready to be sent",
+  "app.shop.Money.sent": "Sent to your bank",
+  "app.shop.Money.none": "No finished jobs in this time."
 }
