@@ -3159,6 +3159,18 @@
     "name": "Talk to RAJI",
     "line": "A call-like screen where a person speaks with RAJI and hears the answer. The phone turns speech into words; no sound is sent or kept."
   },
+  "rajiTalkOver": {
+    "name": "Speak over RAJI",
+    "line": "In Talk to RAJI, RAJI stops by itself when it hears the person speak. It happens on the phone; no sound is sent or kept."
+  },
+  "rajiPaper": {
+    "name": "RAJI reads a paper",
+    "line": "A photo of a bill or a letter: RAJI says the last day and the amount and offers a reminder. The photo is deleted after."
+  },
+  "rajiHelp": {
+    "name": "Try RAJI and talk to a person",
+    "line": "Help by RAJI also shows three things to try, the person's own tickets and a way to reach your team."
+  },
   "rjiGroupHelp": {
     "name": "RAJI in a group chat",
     "line": "Members can ask RAJI a question in a group. The group's owner or an admin turns it on. RAJI never reads the group."
