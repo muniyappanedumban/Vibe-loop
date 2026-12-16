@@ -3491,6 +3491,18 @@
     "name": "Price drop messages",
     "line": "A message when something on a person's wish list gets cheaper."
   },
+  "leadMore": {
+    "name": "Leads: tags, tasks and undo",
+    "line": "A business adds tags and tasks to an answer, puts two answers of one person together, and takes the last step back."
+  },
+  "businessList": {
+    "name": "All businesses in one list",
+    "line": "Stores, checked businesses and places of the open map by district, PIN code or distance. A business can say: this is mine."
+  },
+  "siteCheck": {
+    "name": "Check my website",
+    "line": "A business shows that a website is its own and reads what can be better on it. A few times a day."
+  },
   "ownTogether": {
     "name": "Order together",
     "line": "People of a chat write down what they want, and one person orders it in our own app."
