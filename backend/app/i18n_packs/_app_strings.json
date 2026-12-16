@@ -12453,5 +12453,10 @@
   "app.screens.AdPictures.colour_indigo": "Indigo",
   "app.screens.AdPictures.colour_rose": "Rose",
   "app.screens.AdPictures.colour_saffron": "Saffron",
-  "app.screens.AdPictures.colour_night": "Night"
+  "app.screens.AdPictures.colour_night": "Night",
+  "app.components.CleanSave.failed": "That didn't work. Try again.",
+  "app.components.CleanSave.save": "Save without watermark",
+  "app.components.CleanSave.pay": "Pay and save",
+  "app.components.CleanSave.not_now": "Not now",
+  "app.components.CleanSave.pack": "Buy {n} for {price}"
 }

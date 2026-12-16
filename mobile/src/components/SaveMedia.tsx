@@ -7,12 +7,14 @@ import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, Text, View } from 'react-native';
 import { Icon } from './Icon';
 import { Chip } from './UI';
+import { CleanSave } from './CleanSave';
+import type { MakerStatus } from '../lib/maker';
 import { C, S, T } from '../theme/tokens';
 import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 
 type Item = { item: number; kind: string; clean: boolean; uhd: boolean; review?: boolean; original?: boolean; edited?: boolean };
-type Options = { mine: boolean; downloads: boolean; items: Item[]; cleanFree?: boolean };
+type Options = { mine: boolean; downloads: boolean; items: Item[]; cleanFree?: boolean; /** a save without the watermark, by plan or price (cleanSaves, OFF) */ cleanOffer?: MakerStatus };
 export function SaveMedia({ postId, done }: { postId: string; done: () => void }) {
   const me = useSession(s => s.activeId); const [def, setDef] = useState<boolean | null>(null); const [o, setO] = useState<Options | null>(null); const [at, setAt] = useState(0); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null); const [saved, setSaved] = useState(false); const keepOn = useSwitch('downloadManager') && Platform.OS !== 'web'; const [kept, setKept] = useState(false);
   const path = `/posts/${encodeURIComponent(postId)}`;
@@ -48,6 +50,7 @@ export function SaveMedia({ postId, done }: { postId: string; done: () => void }
     {it && keepOn ? row($t("app.components.SaveMedia.keep", "Keep in the app, to watch offline"), keep) : null}
     {it?.uhd && it.original !== false ? row($t("app.components.SaveMedia.save_full", "Save in full quality"), () => save('&quality=uhd')) : null}
     {it?.clean && !o.mine ? row($t("app.components.SaveMedia.save_clean", "Save without watermark"), () => save('&clean=1')) : null}
+    {it && !it.clean && !it.review && !o.mine && o.cleanOffer ? <CleanSave postId={postId} item={it.item} offer={o.cleanOffer} busy={busy} onUnlocked={() => { setO(x => x && { ...x, items: x.items.map(i => (i.item === it.item ? { ...i, clean: true } : i)) }); return save('&clean=1'); }} /> : null}
     {it?.review ? <Text style={[T.small, { paddingHorizontal: S.md, paddingBottom: S.sm }]}>{$t("app.components.SaveMedia.review", "Your payment is under review. You don’t need to pay again.")}</Text> : null}
     {o.mine && o.items.length ? row($t("app.components.SaveMedia.others", "Others may save this"), allow, o.downloads) : null}
     {o.mine && share ? row($t("app.components.SaveMedia.remix", "Others may remix this (duet and stitch)"), setRemix, share.allowDuets) : null}

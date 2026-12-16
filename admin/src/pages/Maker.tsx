@@ -10,15 +10,15 @@ import { DesignLibraryCard } from './DesignLibraryCard';
 
 type Tier = { from: number; to?: number | null; unit: number };
 type Slab = { type: 'per_unit'; unit: number } | { type: 'graduated'; tiers: Tier[] } | null;
-type Rule = { freePerDay: number; paid: boolean; slab: Slab; ads: boolean; plans: string[]; /** ad pictures and ad videos only; 0 = no limit for the month */ perMonth?: number };
+type Rule = { freePerDay: number; paid: boolean; slab: Slab; ads: boolean; plans: string[]; /** ad pictures and ad videos only; 0 = no limit for the month */ perMonth?: number; /** saves without the watermark only: several for one price */ pack?: { n: number; paise: number } | null };
 type View = { switches: Record<string, boolean>; rules: Record<Tool, Rule>; plans: string[] };
-type Tool = 'design' | 'story' | 'photo' | 'style' | 'adpic' | 'advid';
+type Tool = 'design' | 'story' | 'photo' | 'style' | 'adpic' | 'advid' | 'clean';
 type Step = { count: string; rupees: string };
 const NAMES: Record<string, string> = { designMaker: 'Design maker', storyMaker: 'Story maker', photoMaker: 'Photo Maker', myStyle: 'My Style', makerFromLink: 'Make from a link',
-  storyMap: 'Story: map', storyTimeline: 'Story: timeline', storyQuiz: 'Story: quiz', storyComic: 'Story: comic', storyVideo: 'Story: video', photoVideo: 'Photo Maker: short video', designLibrary: 'Design library', adPictures: 'Ad pictures', adPictureVideo: 'Ad pictures: moving ads' };
-const TOOLS: Tool[] = ['design', 'story', 'photo', 'style', 'adpic', 'advid'];
-const TOOL_NAME: Record<Tool, string> = { design: NAMES.designMaker, story: NAMES.storyMaker, photo: NAMES.photoMaker, style: NAMES.myStyle, adpic: NAMES.adPictures, advid: NAMES.adPictureVideo };
-const NOTES: Record<string, string> = { adPictures: 'One sentence and the person’s own photo become ads in four sizes. Only their own words; no picture-making model and no paid service.', adPictureVideo: 'The finished ad as a short video of 5 to 30 seconds, with or without sound. Our server makes one at a time and keeps no copy. Needs Ad pictures.', designMaker: 'Cards, invitations, posters and other designs from a few words.', storyMaker: 'Stories from text, notes or sources.', photoMaker: 'A person’s own photo as a comic, sketch, film still, quote or card. Made on the phone.', myStyle: 'Adults only. Colours, a week’s dress plan, hair ideas and sizes. The photo, height and weight stay on the phone.',
+  storyMap: 'Story: map', storyTimeline: 'Story: timeline', storyQuiz: 'Story: quiz', storyComic: 'Story: comic', storyVideo: 'Story: video', photoVideo: 'Photo Maker: short video', designLibrary: 'Design library', adPictures: 'Ad pictures', adPictureVideo: 'Ad pictures: moving ads', cleanSaves: 'Save without the watermark' };
+const TOOLS: Tool[] = ['design', 'story', 'photo', 'style', 'adpic', 'advid', 'clean'];
+const TOOL_NAME: Record<Tool, string> = { design: NAMES.designMaker, story: NAMES.storyMaker, photo: NAMES.photoMaker, style: NAMES.myStyle, adpic: NAMES.adPictures, advid: NAMES.adPictureVideo, clean: NAMES.cleanSaves };
+const NOTES: Record<string, string> = { cleanSaves: 'A person saves somebody’s photo or video without the mark: free ones, a plan that includes it, a price for each, or a pack. The creator must allow saving. Needs Downloads (Studio page, where the mark itself is set).', adPictures: 'One sentence and the person’s own photo become ads in four sizes. Only their own words; no picture-making model and no paid service.', adPictureVideo: 'The finished ad as a short video of 5 to 30 seconds, with or without sound. Our server makes one at a time and keeps no copy. Needs Ad pictures.', designMaker: 'Cards, invitations, posters and other designs from a few words.', storyMaker: 'Stories from text, notes or sources.', photoMaker: 'A person’s own photo as a comic, sketch, film still, quote or card. Made on the phone.', myStyle: 'Adults only. Colours, a week’s dress plan, hair ideas and sizes. The photo, height and weight stay on the phone.',
   makerFromLink: 'Paste a link: the page’s public words become the starting point. Pictures, video and music from the link are never taken.',
   storyMap: 'One main idea with its parts around it. Needs Story maker.', storyTimeline: 'Dates in order, with what happened. Needs Story maker.', storyQuiz: 'The person writes questions and answers; friends can play on the same phone. Needs Story maker.',
   storyComic: 'Our own drawn people speak the person’s words. Needs Story maker.', storyVideo: 'Any story saved as a silent video, made on our server. Needs Story maker.',
@@ -54,7 +54,7 @@ export function MakerPage() {
   return <Gate rs={[r]}>{() => {
     const cur = (t: Tool) => edit[t] ?? { ...r.data!.rules[t], steps: toSteps(r.data!.rules[t].slab) };
     const set = (t: Tool, p: Partial<Rule & { steps: Step[] }>) => setEdit({ ...edit, [t]: { ...cur(t), ...p } });
-    const body = (t: Tool) => { const c = cur(t); return { freePerDay: c.freePerDay, paid: c.paid, slab: toSlab(c.steps), ads: c.ads, plans: c.plans, ...(c.perMonth === undefined ? {} : { perMonth: c.perMonth }) }; };
+    const body = (t: Tool) => { const c = cur(t); return { freePerDay: c.freePerDay, paid: c.paid, slab: toSlab(c.steps), ads: c.ads, plans: c.plans, ...(c.perMonth === undefined ? {} : { perMonth: c.perMonth }), ...(c.pack === undefined ? {} : { pack: c.pack }) }; };
     return <>
       {msg ? <p className="note" role="status">{msg}</p> : null}
       <Card title="Switches">
@@ -79,14 +79,31 @@ export function MakerPage() {
           <button className="btn sm ghost" disabled={busy || c.steps.length >= 5} onClick={() => set(t, { steps: [...c.steps.slice(0, -1), { count: '10', rupees: c.steps[c.steps.length - 1].rupees }, c.steps[c.steps.length - 1]] })}>Add a price step</button>
           {c.steps.length > 1 ? <button className="btn sm ghost" disabled={busy} onClick={() => set(t, { steps: [c.steps[c.steps.length - 1]] })}>One price only</button> : null}
         </div>
+        {c.pack === undefined ? null : <div className="row mt"><Toggle on={!!c.pack} disabled={busy} label="Sell a pack" onClick={() => set(t, { pack: c.pack ? null : { n: 10, paise: 0 } })} /><span>Sell a pack</span>{c.pack ? <>
+          <input type="number" min={2} max={1000} style={{ width: 80 }} aria-label="How many in the pack" value={c.pack.n} disabled={busy} onChange={e => set(t, { pack: { n: Math.floor(Number(e.target.value) || 0), paise: c.pack!.paise } })} /><span>for ₹</span>
+          <input type="number" min={1} style={{ width: 90 }} aria-label="Price of the pack in rupees" value={c.pack.paise ? c.pack.paise / 100 : ''} disabled={busy} onChange={e => set(t, { pack: { n: c.pack!.n, paise: Math.round(Number(e.target.value) * 100) || 0 } })} /></> : null}</div>}
         <div className="row mt"><Toggle on={c.ads} disabled={busy} label="Show ads to people using it free" onClick={() => set(t, { ads: !c.ads })} /><span>Show ads to people using it free</span></div>
         <p className="note mt">Plans with no daily limit:</p>
         <div className="row">{r.data!.plans.map(p => <label key={p} className="row" style={{ gap: 4 }}><input type="checkbox" checked={c.plans.includes(p)} disabled={busy} onChange={e => set(t, { plans: e.target.checked ? [...c.plans, p] : c.plans.filter(x => x !== p) })} />{PLAN_NAMES[p] ?? p}</label>)}</div>
       </Card>; })}</div>
       <button className="btn" disabled={busy || !Object.keys(edit).length} onClick={() => run(async () => { await api('/admin/maker', { method: 'PUT', body: Object.fromEntries(TOOLS.filter(t => r.data!.rules[t]).map(t => [t, body(t)])) }); setEdit({}); }, 'Saved')}>Save free and paid rules</button>
+      {r.data!.rules.clean ? <CleanPerson /> : null}
       <DesignLibraryCard />
       <PhotoThemes />
       <StyleTexts />
     </>;
   }}</Gate>;
+}
+
+/** One person's own rule for saving without the watermark, whatever the plan says. */
+function CleanPerson() {
+  const { Card } = KIT; const [q, setQ] = useState(''); const [p, setP] = useState<{ userId: string; handle: string; rule: string } | null>(null); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  const go = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); setMsg(''); try { await f(); } catch (e) { setMsg(e instanceof Error ? e.message : 'That did not work'); } setBusy(false); };
+  const find = () => go(async () => { setP(null); const l = await api<{ id: string; handle: string }[]>(`/admin/users?limit=10&q=${encodeURIComponent(q.trim())}`); const u = l.find(x => x.handle.replace(/^@/, '') === q.trim().replace(/^@/, '')) ?? (l.length === 1 ? l[0] : null); if (!u) { setMsg(l.length ? 'Several people match. Type the whole @ID.' : 'Nobody found'); return; } setP(await api(`/admin/clean-saves/person/${encodeURIComponent(u.id)}`)); });
+  const put = (rule: string) => go(async () => { setP(await api(`/admin/clean-saves/person/${encodeURIComponent(p!.userId)}`, { method: 'PUT', body: { rule } })); setMsg('Saved'); });
+  return <Card title="Save without the watermark: one person">
+    <form className="row" onSubmit={e => { e.preventDefault(); if (q.trim()) find(); }}><input aria-label="Person’s @ID" placeholder="@ID" value={q} onChange={e => setQ(e.target.value)} /><button className="btn sm" disabled={busy || !q.trim()}>Find</button></form>
+    {p ? <div className="row mt"><b>{p.handle}</b><select aria-label="Rule for this person" value={p.rule} disabled={busy} onChange={e => put(e.target.value)}><option value="">As everyone else</option><option value="free">Always free for this person</option><option value="closed">Never for this person</option></select></div> : null}
+    {msg ? <p className="note" role="status">{msg}</p> : null}
+  </Card>;
 }
