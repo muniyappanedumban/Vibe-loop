@@ -8,7 +8,7 @@ from tests.test_onetap_partner import partner, plug      # noqa: F401
 from tests.test_shop_orders import k, ok, shop, x_add      # noqa: F401
 from tests.test_v6 import u
 
-APP = OA.ROWS[0]["app"]      # the id stands in app/data/own_apps.json only (R111)
+APP = next(iter(OA.CODE))      # the id stands in app/data/own_apps.json only (R111)
 
 class Other:
     """The stand-in: its own accounts, one use per code, one owner per job."""

@@ -17,7 +17,7 @@ from .security import current_user
 router = APIRouter(tags=["shop-alerts"]); OFF, TIME = "shopquiet", r"^([01]\d|2[0-3]):[0-5]\d$"
 
 def rules(s: S.ShopStore) -> dict:
-    v = (s.settings or {}).get("alerts") or {}; return {"on": v.get("on") is not False, "from": v.get("from"), "to": v.get("to")}
+    v = B.choices(s).get("alerts") or {}; return {"on": v.get("on") is not False, "from": v.get("from"), "to": v.get("to")}
 def quiet(v: dict, at: int) -> bool:
     """Inside the quiet hours, in India's time; "22:00 to 07:00" goes over midnight."""
     if not v["from"] or not v["to"] or v["from"] == v["to"]: return False
