@@ -346,6 +346,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'ShopStorePage', folder: '66p-shopstorepage' },
   { name: 'ShopHelp', folder: '66q-shophelp' },
   { name: 'ShopStorePapers', folder: '66r-shopstorepapers' },
+  { name: 'PostChoices', folder: '31z1-post-choices', query: 'id=p1' },
   { name: 'CommentLinks', folder: '31j-comment-a-word' },
   { name: 'WordMessages', folder: '31k-word-messages' },
   { name: 'ShopPlans', folder: '66s-shopplans' },

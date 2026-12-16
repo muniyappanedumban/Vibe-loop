@@ -494,6 +494,8 @@ import { ShopHelp } from '../../shop/Help';
 import { ShopStorePapers } from '../../shop/StorePapers';
 import { CommentLinks, WordMessages } from '../CommentLinks';      // word_link.py, OFF
 Object.assign(ADDON_SCREENS, { CommentLinks, WordMessages });
+import { PostChoices } from '../../components/PostPaths';      // loop_paths.py, OFF
+Object.assign(ADDON_SCREENS, { PostChoices });
 import { ShopPlans } from '../../shop/StorePlans';
 import { ShopStoreGrow, ShopStoreOneList } from '../../shop/StoreOwn';
 import { LunchWeek } from '../LunchWeek';      // own_raji.py, OFF

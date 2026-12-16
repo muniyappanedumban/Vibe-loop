@@ -67,6 +67,7 @@ GIVEN = {
     "hypecircle": (["{u}"], some("convId")),   # L731 Hype Circle: the group they chose (not the share times)
     "creator_team": (["{u}:*", "*:{u}"], some("role", "status", "at")),   # L1557 creator team roles
     "script": (["{u}:*"], some("title", "text", "version", "at")),   # L1257 their own scripts
+    "postpath": (["=by"], some("items")), "hoodsponsor": (["=owner"], some("words", "url", "days", "state", "why", "at", "until")),      # choices under their posts; Hoods their business asked to sponsor
     "dropseries": (["{u}:*"], some("title", "postIds", "at")),   # L850 series
     "bridge_in": (["{u}"], lambda v: {"askedOnto": sorted(v)}),   # item 30 Creator Bridge: the Drops they are asked onto
     "stickerown": (["{u}:*"], some("orderId", "at")),   # L199 sticker packs owned
