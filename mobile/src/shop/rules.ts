@@ -66,3 +66,12 @@ export const isVideo = (url: string | null): boolean => !!url && /\.(mp4|mov|web
 export const payWord = (id: string, t: T): string => ({ cash: t('app.shop.rules.cash', 'Cash when it comes'), store: t('app.shop.rules.pay_store', 'As agreed with the shop'), upi: 'UPI', cards: t('app.shop.rules.cards', 'Card'), card: t('app.shop.rules.cards', 'Card'), wallet: t('app.shop.rules.wallet', 'Wallet') } as Record<string, string>)[id] ?? t('app.shop.rules.online', 'Online');
 /** LoopVib staff can be asked when the shop said no, or said nothing for two days. */
 export const canAskStaff = (p: { state: string; at: number } | null, now: number): boolean => !!p && (p.state === 'refused' || (p.state === 'open' && now > p.at + 172_800_000));
+
+/** "10 to 14 minutes", "2 to 4 days"; one number when both ends are the same. */
+export function spanText(s: { from: number; to: number; unit?: 'minute' | 'day' }, t: (k: string, en: string) => string): string {
+  const a = Math.max(0, Math.min(s.from, s.to)), b = Math.max(s.from, s.to), n = a === b ? String(a) : t('app.shop.a_to_b', '{a} to {b}').replace('{a}', String(a)).replace('{b}', String(b));
+  if (s.unit === 'day') return b === 1 && a === 1 ? t('app.shop.day_one', '1 day') : t('app.shop.days_n', '{n} days').replace('{n}', n);
+  return a === b && a === 1 ? t('app.shop.minute_one', '1 minute') : t('app.shop.minutes_n', '{n} minutes').replace('{n}', n);
+}
+/** An order or ride of our own app (the OneTap list) that fits what the person typed in My orders. */
+export const ownFits = (o: { name: string; ref: string | null; text?: string | null }, q: string): boolean => { const w = q.trim().toLowerCase(); return !w || [o.name, o.ref ?? '', o.text ?? ''].some(x => x.toLowerCase().includes(w)); };

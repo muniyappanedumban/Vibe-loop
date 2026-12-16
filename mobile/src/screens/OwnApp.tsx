@@ -1,0 +1,73 @@
+// Our own apps (features.ownApps, OFF; each app has its own on/off in admin's App Family): every app is its own page, opened with its id. Without an id: all of them, to choose.
+// The app opens, or its page in the right store. Orders and rides stand in the list that is there already (OneTap) and in My orders.
+import React, { useState } from 'react';
+import QRCode from 'react-native-qrcode-svg';
+import { Image, Platform, Text, View } from 'react-native';
+import { C, S, T } from '../theme/tokens';
+import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, ToggleRow, useToast } from '../components/UI';
+import { call } from '../lib/api';
+import { t as $t, useSwitch } from '../lib/config';
+import { confirm } from '../lib/dialog';
+import { openLinkSafely } from '../lib/linkSafety';
+import { openOwnApp, ownAppHere } from '../lib/ownApps';
+import { mediaUri } from './Studio';
+import { bold, failed, gap, useLoad, useSoft, wrap } from './shop/bits';
+
+export type OwnApp = { id: string; name: string; line: string; iconUrl: string | null; /** it works in this person's place */ here: boolean; link: { platform: string; url: string; kind: string; appUrl: string | null; package?: string } | null; /** the phone pages, for the codes a computer shows */ stores?: { android?: string | null; ios?: string | null };
+  on: boolean; tell?: boolean; canJoin: boolean; joined: 'no' | 'waiting' | 'yes' };
+const PHONE = Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+const e = encodeURIComponent; type List = { items: OwnApp[] };
+const api = {
+  list: () => call<List>('GET', `/own-apps?platform=${PHONE}`),
+  set: (id: string, b: { on?: boolean; tell?: boolean }) => call<List>('PUT', `/own-apps/${e(id)}?platform=${PHONE}`, b),
+  join: (id: string) => call<{ url: string }>('POST', `/own-apps/${e(id)}/join`, {}),
+  apart: (id: string) => call('DELETE', `/own-apps/${e(id)}/join`),
+  link: (app: string, url: string) => call('POST', '/onetap/links', { app, url }),
+};
+
+function Logo({ a, size = 52 }: { a: OwnApp; size?: number }) {
+  const soft = useSoft(); const u = a.iconUrl ? mediaUri(a.iconUrl) ?? a.iconUrl : null;
+  return <View style={{ width: size, height: size, borderRadius: size * 0.27, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: u ? C.night : soft }}>{u ? <Image source={{ uri: u }} style={{ width: size, height: size }} accessibilityIgnoresInvertColors /> : <Text style={{ color: C.violet, fontWeight: '800', fontSize: size * 0.42 }}>{a.name[0]}</Text>}</View>;
+}
+/** A computer can't install a phone app: one code for each phone. */
+function Codes({ a }: { a: OwnApp }) {
+  const all = ([['android', 'Android'], ['ios', 'iPhone']] as const).filter(([k]) => a.stores?.[k]);
+  return all.length ? <><Text style={[T.small, gap]}>{$t('app.own.codes', 'Scan with your phone to get the app')}</Text><View style={[wrap, { gap: S.lg, marginTop: S.sm }]}>{all.map(([k, l]) => <View key={k} style={{ alignItems: 'center', gap: 6 }}><View accessible accessibilityLabel={$t('app.own.code_for', 'Code for {p}').replace('{p}', l)} style={{ backgroundColor: '#fff', padding: 8, borderRadius: 12 }}><QRCode value={a.stores![k]!} size={112} /></View><Text style={T.small}>{l}</Text></View>)}</View></> : null;
+}
+/** The person's own "follow my order" link from the app: shown in My orders. LoopVib only opens it. */
+function AddLink({ a, busy, run, done }: { a: OwnApp; busy: boolean; run: (fn: () => Promise<unknown>) => void; done: () => void }) {
+  const [open, setOpen] = useState(false); const [url, setUrl] = useState('');
+  return <Card style={{ ...gap, paddingVertical: open ? S.md : 4 }}><Row icon="link" title={$t('app.own.add_link', 'Follow an order here')} sub={$t('app.own.add_link_sub', 'Add the share link from {a}').replace('{a}', a.name)} onPress={() => setOpen(v => !v)} />
+    {open ? <><Field placeholder="https://" value={url} onChangeText={setUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={400} /><Btn small title={$t('app.own.add', 'Add to My orders')} disabled={busy || !/^https:\/\/\S{4,}$/.test(url.trim())} onPress={() => run(async () => { await api.link(a.id, url.trim()); setUrl(''); setOpen(false); done(); })} /></> : null}</Card>;
+}
+
+export function OwnApp({ route, navigation }: any) {
+  const id = route?.params?.id ? String(route.params.id) : null; const on = useSwitch('ownApps'), orders = useSwitch('oneTapOrders');
+  const { d, load, put, state } = useLoad(() => (on ? api.list() : Promise.resolve({ items: [] } as List)), [on]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [has, setHas] = useState<boolean | null>(null);
+  const a = id ? d?.items.find(x => x.id === id) : undefined; const link = a?.link;
+  React.useEffect(() => { let go = true; setHas(null); if (a && link) ownAppHere(a).then(h => { if (go) setHas(h); }).catch(() => {}); return () => { go = false; }; }, [a?.id, link?.url]);      // eslint-disable-line react-hooks/exhaustive-deps
+  const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (x) { show(failed(x), 'err'); } finally { setBusy(false); } };
+  const set = (x: OwnApp, b: { on?: boolean; tell?: boolean }) => run(async () => put(await api.set(x.id, b)));
+  const page = (title: string, sub: string | undefined, body: React.ReactNode) => <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={title} sub={sub} />{body}</Screen>{toast}</View>;
+  const ours = $t('app.own.title', 'Our other apps');
+  if (!on) return page(ours, undefined, <LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} />);
+  if (!id) return page(ours, $t('app.own.choose', 'Show only what you use'), <>{state}{d && !d.items.length ? <LoadState empty={$t('app.own.none', 'Nothing here yet.')} /> : null}
+    {d?.items.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Logo a={x} size={44} /><View style={{ flex: 1, minWidth: 0 }}><Text style={bold()}>{x.name}</Text>{x.line ? <Text style={T.small}>{x.line}</Text> : null}</View>{x.on ? <Chip label={$t('app.own.see', 'See')} onPress={() => navigation.navigate('OwnApp', { id: x.id })} /> : null}</View><ToggleRow label={$t('app.own.show', 'Show {a}').replace('{a}', x.name)} value={x.on} onChange={v => { if (!busy) set(x, { on: v }); }} /></Card>)}</>);
+  if (!a) return page(ours, undefined, state ?? <LoadState empty={$t('app.own.gone', 'This app isn’t shown here now.')} />);
+  const open = link?.kind === 'app_store' ? $t('app.own.open_ios', 'Open in the App Store') : has === false ? $t('app.own.install', 'Install {a}') : $t('app.own.open', 'Open {a}');
+  const codes = PHONE === 'web' && !!(a.stores?.android || a.stores?.ios);
+  const apart = () => run(async () => { if (await confirm({ title: $t('app.own.apart_q', 'Take {a} apart from LoopVib?').replace('{a}', a.name), message: $t('app.own.apart_m', 'Its orders no longer show here. Nothing is deleted in {a}.').replace('{a}', a.name), ok: $t('app.own.apart', 'Take apart') })) { await api.apart(a.id); put(await api.list()); } });
+  return page(a.name, a.line || undefined, <>
+    <Card><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Logo a={a} /><Text style={[{ color: C.ink, flex: 1 }]}>{a.here ? $t('app.own.takes', '{a} takes the order and the payment.').replace('{a}', a.name) : $t('app.own.not_here', 'Not open in your area yet.')}</Text></View>
+      {!a.here ? (a.tell !== undefined ? <ToggleRow label={$t('app.own.tell', 'Tell me when it comes')} value={a.tell} onChange={tell => { if (!busy) set(a, { tell }); }} /> : null) : <>
+        {link ? <Btn style={gap} title={open.replace('{a}', a.name)} disabled={busy} onPress={() => run(async () => { if ((await openOwnApp(a)) === 'none') show($t('app.own.no_open', 'It couldn’t be opened on this phone.'), 'err'); })} />
+          : !codes ? <Text style={[{ color: C.ink }, gap]}>{PHONE === 'web' ? $t('app.own.no_web', 'No page for a computer yet. Open LoopVib on your phone.') : $t('app.own.no_link', 'No link for this phone yet.')}</Text> : null}
+        {codes ? <Codes a={a} /> : null}</>}
+    </Card>
+    {orders ? <><Card style={{ ...gap, paddingVertical: 4 }}><Row icon="archive" title={$t('app.own.orders', 'My orders and rides')} onPress={() => navigation.navigate('OneTap')} /></Card>{a.here ? <AddLink a={a} busy={busy} run={run} done={() => show($t('app.own.added', 'Added to My orders'))} /> : null}</> : null}
+    <Card style={gap}>
+      {a.joined !== 'no' ? <Row title={a.joined === 'yes' ? $t('app.own.joined', 'Joined: its orders are in My orders') : $t('app.own.waiting', 'Waiting for your yes in {a}').replace('{a}', a.name)} right={<Chip label={$t('app.own.apart', 'Take apart')} onPress={apart} />} />
+        : a.canJoin && a.here ? <Row title={$t('app.own.join', 'Join my account')} sub={$t('app.own.join_sub', 'Its orders show in My orders. You can take it apart any time.')} right={<Chip label={$t('app.own.join_go', 'Join')} onPress={() => run(async () => { const r = await api.join(a.id); await openLinkSafely(r.url); })} />} /> : null}
+      <ToggleRow label={$t('app.own.show', 'Show {a}').replace('{a}', a.name)} value={a.on} onChange={v => { if (!busy) set(a, { on: v }); }} />
+    </Card></>);
+}

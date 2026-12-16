@@ -7,13 +7,14 @@ import { At, TILE, fitCircle, pinAt, tilesFor, tileUrl } from '../lib/cityMap';
 import type { RajiPlace } from '../lib/raji';
 
 const H = 170, PIN = 28;
-export function PlacesMap({ at, km, places, bg, onOpen }: { at: At; km: number; places: RajiPlace[]; bg?: { url: string; credit?: string } | null; onOpen: (p: RajiPlace) => void }) {
+export function PlacesMap({ at, km, places, dots, bg, onOpen }: { at: At; km: number; places: RajiPlace[]; /** small quiet marks without a name, such as free drivers: a rough spot, never a tap */ dots?: { lat: number; lng: number }[]; bg?: { url: string; credit?: string } | null; onOpen: (p: RajiPlace) => void }) {
   const [w, setW] = useState(0);
   if (!bg?.url) return null;
   const z = Math.min(17, fitCircle(at, km, Math.min(w || 260, H)).z); const tiles = w ? tilesFor(at, z, w, H, 24) : [];
   return (
     <View onLayout={e => setW(Math.round(e.nativeEvent.layout.width))} style={{ alignSelf: 'stretch', minWidth: 240, height: H, borderRadius: 16, overflow: 'hidden', backgroundColor: C.line, marginTop: 8 }}>
       {tiles.map(t => <Image key={`${t.z}/${t.x}/${t.y}`} source={{ uri: tileUrl(bg.url, t) }} accessible={false} style={{ position: 'absolute', left: t.left, top: t.top, width: TILE + 0.5, height: TILE + 0.5 }} />)}
+      {w ? dots?.map((p, i) => { const a = pinAt(p, at, z, w, H); return <View key={`d${i}`} accessible={false} style={{ position: 'absolute', left: a.left - 7, top: a.top - 7, width: 14, height: 14, borderRadius: 7, backgroundColor: C.ink, borderWidth: 2, borderColor: '#fff' }} />; }) : null}
       {w ? places.map((p, i) => { const a = pinAt(p, at, z, w, H);
         return <Pressable key={p.id} onPress={() => onOpen(p)} hitSlop={8} accessibilityRole="button" accessibilityLabel={`${i + 1}. ${p.name}`}
           style={{ position: 'absolute', left: a.left - PIN / 2, top: a.top - PIN / 2, width: PIN, height: PIN, borderRadius: PIN / 2, alignItems: 'center', justifyContent: 'center', backgroundColor: C.violet, borderWidth: 2, borderColor: '#fff' }}>

@@ -9,10 +9,11 @@ import { confirm } from '../../lib/dialog';
 import { downloadPdf } from '../../lib/downloadPdf';
 import { date, dateTime, inr } from '../../lib/locale';
 import { openLinkSafely } from '../../lib/linkSafety';
+import { stateWord as oneTapWord, total, type OneTapOrder } from '../../lib/onetapRules';
 import { pickMedia } from '../../lib/media';
 import { uploadMedia } from '../../lib/uploads';
 import { t as $t, useSwitch } from '../../lib/config';
-import { canAskStaff, LEFT, payWord, stateWord, stepsOf, stepWord } from '../../shop/rules';
+import { canAskStaff, LEFT, payWord, stateWord, ownFits, stepsOf, stepWord } from '../../shop/rules';
 import { shop } from '../../shop/api';
 import { openPaymentResult } from '../Payments';
 import type { Order, OrderPart } from '../../shop/types';
@@ -21,14 +22,22 @@ import { askShop, bold, Costs, failed, gap, head, needsSize, Pic, putLine, ShopP
 type Show = 'all' | 'coming' | 'done' | 'returned';
 export function ShopOrders({ route, navigation }: any) {
   const help = route?.params?.help === true; const [show, setShow] = useState<Show>('all'); const [q, setQ] = useState(''); const [d, setD] = useState<{ items: Order[]; next: string | null } | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const n = useRef(0);
+  // Orders and rides of our own apps (the OneTap list): in the same list, with a filter. Without an answer only these rows are missing.
+  const joined = useSwitch('oneTapOrders'); const [own, setOwn] = useState<(OneTapOrder & { name: string })[]>([]); const [src, setSrc] = useState('all');
+  const loadOwn = () => { if (joined) shop.ownOrders().then(setOwn).catch(() => {}); else setOwn([]); };
+  useEffect(() => { loadOwn(); return navigation.addListener?.('focus', loadOwn); }, [joined]);      // eslint-disable-line react-hooks/exhaustive-deps
+  const from = [...new Map(own.map(o => [o.app, o.name]))]; const theirs = help || show !== 'all' ? [] : own.filter(o => (src === 'all' || src === o.app) && ownFits(o, q));
   const load = async (more = false) => { const me = ++n.current; setErr(null); setBusy(true); try { const r = await shop.orders(show, q, more ? d?.next : null); if (me === n.current) setD(more && d ? { ...r, items: [...d.items, ...r.items] } : r); } catch (e) { if (me === n.current) setErr(failed(e)); } finally { if (me === n.current) setBusy(false); } };
   useEffect(() => { const t = setTimeout(() => load(), q ? 350 : 0); return () => { clearTimeout(t); n.current++; }; }, [show, q]);      // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => navigation.addListener?.('focus', () => load()), [show, q]);      // eslint-disable-line react-hooks/exhaustive-deps
   return <ShopPage kept onRefresh={() => load()} onEndReached={() => { if (d?.next && !busy) load(true); }}><Header title={$t("app.screens.shop.Orders.my_orders", "My orders")} sub={help ? $t('app.shop.help_which', 'Which order is it about?') : undefined} />
     <Field placeholder={$t("app.screens.shop.Orders.search_my_orders", "Search my orders")} value={q} onChangeText={setQ} maxLength={60} />
     <View style={{ marginBottom: S.md }}><Choices<Show> value={show} onChange={k => { setD(null); setShow(k); }} options={[{ key: 'all', label: $t('app.shop.o_all', 'All') }, { key: 'coming', label: $t('app.shop.o_coming', 'Coming') }, { key: 'done', label: $t('app.shop.o_done', 'Done') }, { key: 'returned', label: $t('app.shop.o_returned', 'Returned') }]} /></View>
-    {err ? <LoadState err={err} onRetry={() => load()} /> : !d ? <LoadState loading /> : !d.items.length ? <LoadState empty={$t('app.shop.no_orders', 'No orders here.')} /> : null}
-    {d?.items.map(o => <Card key={o.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('ShopOrder', { id: o.id })}>
+    {from.length && show === 'all' && !help ? <View style={[wrap, { marginBottom: S.md }]}>{[['all', $t('app.shop.o_all', 'All')], ['loopvib', 'LoopVib'], ...from].map(([k, l]) => <Chip key={k} label={l} active={src === k} onPress={() => setSrc(k)} />)}</View> : null}
+    {theirs.map(o => <Card key={o.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('OneTap')}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={T.small}>{[o.ref, date(o.at)].filter(Boolean).join(', ')}</Text><Text style={bold()}>{total(o)}</Text></View>
+      <View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center', marginTop: S.sm }}><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={bold()}>{o.name}</Text>{o.text ? <Text numberOfLines={2} style={T.small}>{o.text}</Text> : null}</View><Text style={{ color: C.violet, fontWeight: '700', fontSize: 13, maxWidth: 140, textAlign: 'right' }}>{oneTapWord(o.state)}</Text></View></Card>)}
+    {src !== 'all' && src !== 'loopvib' ? null : err ? <LoadState err={err} onRetry={() => load()} /> : !d ? <LoadState loading /> : !d.items.length && !theirs.length ? <LoadState empty={$t('app.shop.no_orders', 'No orders here.')} /> : null}
+    {(src === 'all' || src === 'loopvib' ? d?.items : [])?.map(o => <Card key={o.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('ShopOrder', { id: o.id })}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={T.small}>{o.number}, {date(o.at)}</Text><Text style={bold()}>{inr(o.total)}</Text></View>
       {o.parts.map(p => <View key={p.id} style={{ flexDirection: 'row', gap: S.md, alignItems: 'center', marginTop: S.sm }}><Pic uri={p.lines[0]?.picture ?? null} size={48} /><View style={{ flex: 1, minWidth: 0 }}><Text numberOfLines={1} style={bold()}>{p.lines.map(l => l.name).join(', ')}</Text><Text style={T.small}>{p.store.name}</Text></View><Text style={{ color: LEFT.includes(p.state) ? C.inkSoft : C.violet, fontWeight: '700', fontSize: 13, maxWidth: 110, textAlign: 'right' }}>{o.way === 'outside' ? $t('app.shop.their_page', 'Their page') : stateWord(p.state, $t, !!p.collect)}</Text></View>)}
     </Card>)}
