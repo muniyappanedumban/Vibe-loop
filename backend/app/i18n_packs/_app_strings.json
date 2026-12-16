@@ -15854,5 +15854,6 @@
   "app.teacher.ask": "Ask to be checked",
   "app.lift.receipt": "Receipt",
   "app.lift.raji": "Ask RAJI",
-  "app.lift.raji_sub": "Say where and when. You choose and book yourself."
+  "app.lift.raji_sub": "Say where and when. You choose and book yourself.",
+  "app.lift.chat_closed": "This chat is closed"
 }
