@@ -9,7 +9,7 @@ import { t as $t, useSwitch } from '../lib/config';
 import { C, R, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
 import { HoursEdit } from './HoursEdit';
-import { Off, Pic, failed, photosUp, useLoad, wrap } from './storeKit';
+import { Off, Pic, failed, guidesFirst, photosUp, useLoad, wrap } from './storeKit';
 import { ALL_DAY, STEPS, bodyOf, hourLines, missing } from './storeRules';
 import type { MyStore, OrderWay, Service, StoreKind, StoreState } from './storeTypes';
 
@@ -56,7 +56,7 @@ export function ShopStoreOpen({ navigation, route }: any) {
   const next = () => { if (no.length) return setTried(true); setTried(false); setAt(at + 1); };
   const save = async () => { const b = bodyOf(s); const x = s.id ? await keep.change(s.id, b) : await keep.make(b); setS(v => ({ ...v, id: x.id })); return x; };
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
-  const send = () => run(async () => { const x = await save(); setSent(await keep.send(x.id)); });
+  const send = () => run(async () => { const x = await save(); try { setSent(await keep.send(x.id)); } catch (e) { if (!guidesFirst(e, navigation, 'store', x.id)) throw e; } });
   const later = () => run(async () => { await save(); show($t(K + 'kept', 'Kept. You find it in My stores.')); setTimeout(() => navigation.goBack(), 700); });
   if (sent) return <View style={{ flex: 1 }}><Screen><Header title={sent.state === 'open' ? $t(K + 'is_open', 'Your store is open') : $t(K + 'checking', 'We are checking your store')} />
     <Card><Row icon="check" title={$t(K + 'c_sent', 'Details sent')} /><Row icon="clock" title={sent.state === 'open' ? $t(K + 'c_done', 'Checked') : $t(K + 'c_people', 'LoopVib looks at them')} sub={sent.state === 'open' ? undefined : $t(K + 'c_tell', 'You get a message with the answer')} /><Row icon="shop" title={$t(K + 'c_add', 'You can add products now')} sub={$t(K + 'c_see', 'People see them when your store is open')} /></Card>
