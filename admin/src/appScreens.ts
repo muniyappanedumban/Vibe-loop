@@ -80,6 +80,7 @@ export const APP_SCREENS: string[] = [
   'WanderLists', 'WatchParty', 'WatchQueue', 'WaysToGo', 'Wellbeing', 'WhatOthersSee', 'WhoFindsMe', 'WinBack', 'WinBackOffers',
   'WishShelf', 'Work', 'WorkWithMe', 'WorkoutPair', 'WorthIt', 'WorthItCompare', 'WorthItEdit', 'YourActivity',
   'ShopBook', 'ShopBookingSetup', 'ShopBookings', 'ShopPrint', 'ShopPrintPrices', 'ShopPrints',
+  'BoardParts', 'KnownAboutMe', 'ReadStory', 'Reads',
 ];
 export const ESSENTIAL_SCREENS: string[] = [
   'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AppPin', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChangePassword',

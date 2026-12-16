@@ -303,7 +303,7 @@ def show_person(uid: str, u: M.User = Depends(current_user), db: Session = Depen
 # ---- one page for the new parts ----
 NEW = (*CHAT, *(k for k in SWITCHES if k != "newParts"), "liveLocation", "roundVideo", "trialVideo", "storyComments", "voiceOnce", "replyPrivately", "duoFeed", "calmTime", "codePosts", "chatPollPics", "photoSticker", "savedPay", "autoRenew",
        "myDayRings", "myDayGarden", "myDayRoutines", "myDayFriend", "myDayJars", "jarTogether", "myDayTimer", "myDayHead", "myDayEnergy", "myDayBrief", "rajiParts", "rajiOwnTasks",
-       "photoLight", "videoColour", "proCamera", "swipeSplit", "moodSplit", "fileChange", "birthdayNumber", "sideBySide")      # the owner's 37 parts (16 Dec): these are My Day and RAJI
+       "photoLight", "videoColour", "proCamera", "swipeSplit", "moodSplit", "fileChange", "birthdayNumber", "sideBySide", "reads", "readsPage", "boardParts", "knownAboutMe", "chatActs", "listPerson", "movingWallpaper", "commentLink", "commentLinkAds")      # the owner's 37 parts (16 Dec): these are My Day and RAJI
 _FC.USER_OFF |= set(NEW[NEW.index("myDayRings"):])
 
 @router.get("/me/new-parts")

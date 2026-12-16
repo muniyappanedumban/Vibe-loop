@@ -1,4 +1,40 @@
 {
+  "commentLinkAds": {
+    "name": "Ad goal: link by message",
+    "line": "The same as a goal in Ads Manager, with counts of words, messages and openings."
+  },
+  "commentLink": {
+    "name": "Comment a word, get the link",
+    "line": "Who comments the chosen word gets the creator's link in a private message, once. Blocked people get nothing."
+  },
+  "movingWallpaper": {
+    "name": "Moving chat wallpaper",
+    "line": "A short own video behind one chat. Only the person sees it; it stands still when the battery is low."
+  },
+  "listPerson": {
+    "name": "Lists with a person and a day",
+    "line": "A line of a shared list can say who it is for and by which day."
+  },
+  "chatActs": {
+    "name": "Act on a message",
+    "line": "A date, a phone number, an address, a flight number or an amount in a message becomes a small card with buttons. Read on the phone only."
+  },
+  "knownAboutMe": {
+    "name": "What is known about me",
+    "line": "One page that shows a person what LoopVib keeps about them, and who can see it. Only their own data."
+  },
+  "boardParts": {
+    "name": "Boards with parts",
+    "line": "Parts inside a saved board, and planning one board together with friends."
+  },
+  "readsPage": {
+    "name": "Reading page",
+    "line": "A quiet page for one long story: text size, listen, save and follow."
+  },
+  "reads": {
+    "name": "Reads",
+    "line": "A place for long stories from posts: topics, reading time, newest first or from people a person follows."
+  },
   "birthdayNumber": {
     "line": "The age as a big number filled with the person's own photo, in Photo Maker.",
     "name": "Birthday number poster"

@@ -1,4 +1,13 @@
 {
+ "commentLinkAds": {"name": "Ad goal: link by message", "purpose": "The same as a goal in Ads Manager, with counts of words, messages and openings.", "category": "future", "place": "LoopVib", "status": "development"},
+ "commentLink": {"name": "Comment a word, get the link", "purpose": "Who comments the chosen word gets the creator's link in a private message, once. Blocked people get nothing.", "category": "future", "place": "LoopVib", "status": "development"},
+ "movingWallpaper": {"name": "Moving chat wallpaper", "purpose": "A short own video behind one chat. Only the person sees it; it stands still when the battery is low.", "category": "future", "place": "LoopVib", "status": "development"},
+ "listPerson": {"name": "Lists with a person and a day", "purpose": "A line of a shared list can say who it is for and by which day.", "category": "future", "place": "LoopVib", "status": "development"},
+ "chatActs": {"name": "Act on a message", "purpose": "A date, a phone number, an address, a flight number or an amount in a message becomes a small card with buttons. Read on the phone only.", "category": "future", "place": "LoopVib", "status": "development"},
+ "knownAboutMe": {"name": "What is known about me", "purpose": "One page that shows a person what LoopVib keeps about them, and who can see it. Only their own data.", "category": "future", "place": "LoopVib", "status": "development"},
+ "boardParts": {"name": "Boards with parts", "purpose": "Parts inside a saved board, and planning one board together with friends.", "category": "future", "place": "LoopVib", "status": "development"},
+ "readsPage": {"name": "Reading page", "purpose": "A quiet page for one long story: text size, listen, save and follow.", "category": "future", "place": "LoopVib", "status": "development"},
+ "reads": {"name": "Reads", "purpose": "A place for long stories from posts: topics, reading time, newest first or from people a person follows.", "category": "future", "place": "LoopVib", "status": "development"},
  "myDayRings": {"name": "My Day: Habit rings", "purpose": "People see their own habits as rings in My Day, with days in a row and a rest day.", "category": "future", "place": "My Day", "status": "development"},
  "myDayGarden": {"name": "My Day: Year garden", "purpose": "The Vibe meter also shows the whole year: one flower for each day, in the colour of how they felt.", "category": "future", "place": "My Day", "status": "development"},
  "myDayRoutines": {"name": "My Day: Routines", "purpose": "People make a morning or evening list of small steps and go through it one by one.", "category": "future", "place": "My Day", "status": "development"},
