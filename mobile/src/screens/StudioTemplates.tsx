@@ -19,10 +19,10 @@ const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: 8 } as const, gap = 
 const tell = (e: any) => e?.message ?? $t(K + 'failed', 'That didn’t work. Try again.');
 
 /** The film's shape with its words where they will stand: an arrangement, not somebody's video. */
-function Look({ x, words, h = 150 }: { x: Tpl; words?: Record<string, string>; h?: number }) {
-  const [a, b] = x.shape.split(':').map(Number), w = Math.min(h * 1.6, (h * a) / b);
+function Look({ x, words, h = 150, widest = 320 }: { x: Tpl; words?: Record<string, string>; h?: number; widest?: number }) {
+  const [a, b] = x.shape.split(':').map(Number), w = Math.min(widest, (h * a) / b); h = Math.min(h, (w * b) / a);
   return <View accessible accessibilityLabel={`${x.name}, ${x.shape}`} style={{ width: w, height: h, borderRadius: 12, overflow: 'hidden', backgroundColor: '#22345F', alignItems: 'center' }}>
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.45, backgroundColor: '#3B2F6B' }} /><View style={{ position: 'absolute', top: h / 2 - 13 }}><Icon name="film" size={26} color="rgba(255,255,255,0.35)" /></View>
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: h * 0.45, backgroundColor: '#3B2F6B' }} /><View style={{ position: 'absolute', top: h * 0.68 - 13 }}><Icon name="film" size={26} color="rgba(255,255,255,0.35)" /></View>
     {places(x).map(p => <Text key={p.key + p.when} numberOfLines={1} maxFontSizeMultiplier={1} style={{ position: 'absolute', top: p.y * h - 8, maxWidth: w - 8, fontSize: 9 + p.scale * 4, fontWeight: '800', color: p.color }}>{words?.[p.key]?.trim() || p.label}</Text>)}</View>;
 }
 
@@ -45,7 +45,7 @@ export function StudioTemplates({ navigation }: any) {
     if (here.current) navigation.replace('StudioEditor', { id }); } catch (e) { if (here.current) { show(tell(e), 'err'); setBusy(null); } } };
   if (!x) return <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={title} sub={$t(K + 'sub', 'Choose one, add your clips and words. You can change everything afterwards.')} />
     <LoadState loading={!list && !bad} err={bad} onRetry={load} empty={list && !list.length ? $t(K + 'none', 'No ready-made films yet.') : null} />
-    <View style={wrap}>{list?.map(t => <Card key={t.id} onPress={() => { setX(t); setFiles([]); setWords({}); }} style={{ ...gap, alignItems: 'center', minWidth: 150 }}><Look x={t} /><Text style={[T.h3, { marginTop: 8 }]}>{$t(K + 't_' + t.id, t.name)}</Text><Text style={T.small}>{takes(t)}</Text></Card>)}</View></Screen>{toast}</View>;
+    <View style={wrap}>{list?.map(t => <Card key={t.id} onPress={() => { setX(t); setFiles([]); setWords({}); }} style={{ ...gap, alignItems: 'center', justifyContent: 'flex-end', flexBasis: 150, flexGrow: 1, maxWidth: 230 }}><Look x={t} widest={118} /><Text style={[T.h3, { marginTop: 8, textAlign: 'center' }]}>{$t(K + 't_' + t.id, t.name)}</Text><Text style={[T.small, { textAlign: 'center' }]}>{takes(t)}</Text></Card>)}</View></Screen>{toast}</View>;
   const lack = enough(x, files.length);
   return <View style={{ flex: 1 }}><Screen><Header title={$t(K + 't_' + x.id, x.name)} sub={takes(x)} />
     <View style={{ alignItems: 'center', ...gap }}><Look x={x} words={words} h={220} /></View>
