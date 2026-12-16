@@ -5,8 +5,8 @@ until finance enters them (maker-checker, like the GST settings). Invoice number
   GET /admin/finance/tax-rules   (finance)
   PUT /admin/finance/tax-rules   (finance, maker-checker "tax") {sac: {category: code}, tdsBps, tcsBps, promoCredit, caReference, reason}
 
-Read by: receipts and invoice PDFs (SAC of the category when set). TDS/TCS are stored for the payout and seller-settlement work; no
-amount is deducted anywhere until that work reads them with the switch on."""
+Read by: receipts and invoice PDFs (SAC of the category when set). TDS/TCS: what is taken off a shop's money
+(shop_pay.tax_rates), only with the switch on."""
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
