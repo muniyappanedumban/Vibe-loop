@@ -47,18 +47,22 @@ def sold(db: Session, u: M.User) -> bool:
     from . import money_pauses
     f = getattr(money_pauses, "shown", None); return f(db, u, "subscription") if f else True
 
-def offers(db: Session, u: M.User) -> list[dict]:
+def _plans(db: Session, u: M.User) -> list[tuple[int, M.Plan, dict]]:
     """The plans this person can buy that have Ads Manager, the cheapest first. Without a price it is not an offer."""
-    from .plan_extras import meta, offered
-    from .routes_money import country_of, plan_json
+    from .plan_extras import area_price, meta, offered
+    from .routes_money import country_of, price_for
     from .routes_subs import plan_features
     out = []
     if not sold(db, u): return out
     for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True)).order_by(M.Plan.sort, M.Plan.at)):
         if KEY not in plan_features(db, p.id): continue
         m = meta(db, p.id)
-        if offered(db, u, p.id, m) and (j := plan_json(db, p, country_of(u), u, m)) and (j.get("price") or {}).get("amount"): out.append(j)
-    return sorted(out, key=lambda j: j["price"]["amount"])
+        if offered(db, u, p.id, m) and (n := (area_price(db, u, p.id, price_for(db, p.prices or {}, country_of(u)), m) or {}).get("amount")): out.append((n, p, m))
+    return sorted(out, key=lambda x: x[0])
+
+def offers(db: Session, u: M.User) -> list[dict]:
+    from .routes_money import country_of, plan_json
+    return [plan_json(db, p, country_of(u), u, m) for _, p, m in _plans(db, u)]
 
 def _until(db: Session, u: M.User) -> int | None:
     from .routes_subs import current_sub, entitled, plan_features
@@ -76,7 +80,7 @@ def state(db: Session, a: A.Advertiser) -> dict:
     if a.at < since(db): return {"open": True, "why": "before", "until": None}
     if own and has(db, own, KEY):
         t = _until(db, own); return {"open": True, "why": "plan" if t else "free", "until": t}
-    if no_payments() or not own or not offers(db, own): return {"open": True, "why": "free", "until": None}
+    if no_payments() or not own or not _plans(db, own): return {"open": True, "why": "free", "until": None}
     return {"open": False, "why": "plan", "until": None}
 
 def _other(db: Session, u: M.User) -> str | None:
