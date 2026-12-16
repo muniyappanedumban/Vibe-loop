@@ -397,6 +397,7 @@ META.update({"liveTickets": ("money", "vibeloop3", "money", ["money", "scheduled
 META.update({"supportReportFile": ("core", "vibeloop4", "normal", [])})   # R67 support report as a file (staff)
 META.update({k: ("money", "vibeloop6", "money", ["money"]) for k in ("creatorBooks", "creatorSales")})   # creator's costs and profit / shop links, sessions, shared sales
 META.update({"partnerships": ("reach", "vibeloop3", "money", ["adsManager"])})   # paid work between businesses and creators
+META.update({"adminFindById": ("core", "vibeloop1", "normal", [])})   # REST_23 P: the admin search bar opens an account or order by its ID (staff)
 META.update({"keyNotices": ("core", "vibeloop4", "normal", [])})   # REST_23 K: a notice before the last day of a key (staff)
 META.update({"settingsHealth": ("core", "vibeloop6", "normal", [])})   # R67 settings health page (staff)
 META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders

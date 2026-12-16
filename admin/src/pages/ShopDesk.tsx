@@ -6,6 +6,8 @@ import { api, API_URL, ApprovalPending, downloadCsv, postDownload, uploadFile, u
 import { ask as askWhy } from '../Ask';
 import { reasonOk } from '../simplePlaces';
 import { WhoForm } from './NewParts';
+import { deskOf } from '../exact';
+import LiftAsk from './LiftAsk';
 import { whoLine, type Row } from '../newParts';
 import { barAt, cellText, changes, filledIn, indiaDay, isVideo, marks, nextRule, NOT_SET, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
 
@@ -81,7 +83,7 @@ function Calendar({ d, tab, setTab, open }: { d: DeskPage; tab: string; setTab: 
 }
 
 function DeskView({ desk }: { desk: Desk }) {
-  const { Card, Gate, Search } = KIT; const [q, setQ] = useState(''); const [sent, setSent] = useState(''); const [state, setState] = useState(''); const [tab, setTab] = useState(''); const [days, setDays] = useState(['', '']); const [bad, setBad] = useState(''); const [after, setAfter] = useState<string[]>([]); const [open, setOpen] = useState<string | null>(null);
+  const { Card, Gate, Search } = KIT; const [q, setQ] = useState(''); const [sent, setSent] = useState(''); const [state, setState] = useState(''); const [tab, setTab] = useState(''); const [days, setDays] = useState(['', '']); const [bad, setBad] = useState(''); const [after, setAfter] = useState<string[]>([]); const [open, setOpen] = useState<string | null>(() => deskOf(location.hash)?.[0] === desk.key ? deskOf(location.hash)![1] : null);
   useEffect(() => { const t = setTimeout(() => { setSent(q.trim()); setAfter([]); }, 350); return () => clearTimeout(t); }, [q]);
   const states = useApi<State[]>('/geo/states'); const path = `/admin/shop/desks/${desk.key}`; const last = after[after.length - 1] ?? '';
   const r = useApi<DeskPage>(`${path}?q=${encodeURIComponent(sent)}&state=${state}&tab=${encodeURIComponent(tab)}&after=${encodeURIComponent(last)}`);
@@ -161,13 +163,16 @@ function Today({ h, go }: { h: Home; go: (desk: string) => void }) {
 
 const BUILT: Record<string, () => React.ReactNode> = { '@places': Places, '@switches': Switches, '@must': Must, '@staff': Staff };
 export function ShopDesk() {
-  const r = useApi<Home>('/admin/shop'); const [tab, setTab] = useState(''); const [sub, setSub] = useState('');
+  const r = useApi<Home>('/admin/shop'); const [tab, setTab] = useState(''); const [sub, setSub] = useState(''); const [hash, setHash] = useState(location.hash);
+  useEffect(() => { const f = () => setHash(location.hash); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => { const k = deskOf(hash)?.[0]; const to = k && r.data ? tabsOf(r.data).find(x => x.desks.some(d => d.key === k)) : null; if (k && to) { setTab(to.key); setSub(k); } }, [hash, r.data]);      // opened from the search bar
   return <KIT.Gate rs={[r]}>{() => { const h = r.data!; const tabs = tabsOf(h); const t = tabs.find(x => x.key === tab) ?? tabs[0]; if (!t) return <KIT.Card><p className="muted">Your role has no desk here.</p></KIT.Card>;
     const desk = t.desks.find(d => d.key === sub) ?? t.desks[0]; const Own = desk ? BUILT[desk.key] : null;
     return <div className="grid" style={{ gap: 14 }}>
       {h.on ? null : <p className="small" role="status">The shop is off. Nobody sees it. Here you prepare the opening.</p>}
       <div className="row" role="tablist" aria-label="Shop" style={{ flexWrap: 'wrap' }}>{tabs.map(x => <button key={x.key} role="tab" aria-selected={x === t} className={'btn sm' + (x === t ? '' : ' ghost')} onClick={() => { setTab(x.key); setSub(''); }}>{x.name}</button>)}</div>
       {t.desks.length > 1 ? <div className="row" style={{ flexWrap: 'wrap' }}>{t.desks.map(d => <button key={d.key} aria-pressed={d === desk} className={'btn sm' + (d === desk ? '' : ' ghost')} onClick={() => setSub(d.key)}>{d.name}</button>)}</div> : null}
-      {t.key === 'today' ? <Today h={h} go={k => { const to = tabs.find(x => x.desks.some(d => d.key === k)); if (to) { setTab(to.key); setSub(k); } }} /> : Own ? <Own /> : desk ? <DeskView key={desk.key} desk={desk} /> : null}
+      {desk?.key.startsWith('lift') ? <LiftAsk /> : null}
+      {t.key === 'today' ? <Today h={h} go={k => { const to = tabs.find(x => x.desks.some(d => d.key === k)); if (to) { setTab(to.key); setSub(k); } }} /> : Own ? <Own /> : desk ? <DeskView key={desk.key + (deskOf(hash)?.[1] ?? '')} desk={desk} /> : null}
     </div>; }}</KIT.Gate>;
 }

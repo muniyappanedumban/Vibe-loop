@@ -89,6 +89,7 @@ def _set(f: F, state: str, why: str = "") -> None: f.state, f.state_at, f.why = 
 def on_paid(db: Session, o: M.Order) -> bool:
     """From the verified payment only (routes_money). True: it isn't kept, it goes back."""
     from . import lift
+    if (f := db.get(F, o.ref_id)) and f.kind == "person": lift.locked(db, f.order_id)      # the order first and then the fee, as a cancel and the clock do
     f = db.get(F, o.ref_id, with_for_update=True, populate_existing=True)
     if not f or f.state != "due": SP.start_refund(db, o.id, o.amount, "This fee was paid already"); return False
     f.ref = o.id
@@ -229,7 +230,7 @@ def _asked(db: Session, u: M.User, about: str, bid: str) -> tuple[M.User, dict, 
     else:
         o = db.get(LO, bid); ok = o and o.person_id == u.id and o.state == "done" and (o.service == "parcel") == (about == "parcel"); did, at, place = (o.driver_id, o.state_at, (o.state_code, o.district)) if ok else (None, None, (None, None))
     d = db.get(M.User, did) if did else None
-    if not d or d.suspended or (d.settings or {}).get("deletedAt") or (at or 0) < M.now_ms() - LATEST or not lift.on(db, u, "liftTips") or not lift.on(db, d, "liftTips") or not lift.open_at(db, "liftTips", *place): raise no
+    if lift._hidden(db, u, d) or (at or 0) < M.now_ms() - LATEST or not lift.on(db, u, "liftTips") or not lift.on(db, d, "liftTips") or not lift.open_at(db, "liftTips", *place): raise no
     if not (r := tip_rule(db, *place)): raise no
     return d, r, bid
 

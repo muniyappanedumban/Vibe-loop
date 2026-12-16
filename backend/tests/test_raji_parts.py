@@ -40,6 +40,7 @@ def test_raji_opens_the_part(client, riya, monkeypatch):
     assert ask("focus for 25 minutes on the report")["params"] == {"min": 25, "text": "report"} and ask("read me my day")["open"] == "MyDayBrief"
     assert ask("empty my head: call the dentist, buy milk")["params"] == {"text": "call the dentist, buy milk"}
     assert ask("make an ad for my tea shop").get("open") != "AdPictures" and ask("open my habits")["kind"] != "part"      # both off: never a button to a closed page
+    inv = "make a 3d invitation for my wedding"; assert ask(inv).get("open") != "StoryMaker"; _on(monkeypatch, "story3d"); assert ask(inv).get("open") != "StoryMaker"; _on(monkeypatch, "storyMaker"); r = ask(inv); assert (r["kind"], r["open"]) == ("part", "StoryMaker") and "Nothing is posted" in r["say"]
     _on(monkeypatch, "adPictures"); assert ask("make an ad for my tea shop")["params"] == {"text": "make an ad for my tea shop"}
 
 def test_reading_stores_nothing(client, riya, monkeypatch):

@@ -12,10 +12,11 @@ import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { onEvent } from '../lib/realtime';
 import { uploadMedia } from '../lib/uploads';
+import { CheckedByUs, TeacherDoor } from '../components/TeacherCheck';
 import { AlertCard, SESSION_MODULES } from './LoopSessions';
 import { mediaUri } from './Studio';
 
-type Side = 'hush' | 'glow'; type U = { id: string; name: string; handle: string };
+type Side = 'hush' | 'glow'; type U = { id: string; name: string; handle: string; teacherChecked?: boolean };
 type Line = { id: string; module: string; side: Side; type: string; typeName: string; kind: string | null; title: string; area: string; price: number | null; photo: string | null; status: 'review' | 'open' | 'agreed' | 'done' | 'closed'; isOwner?: boolean };
 type Post = Line & { about: string; quotes: boolean; talks: boolean; options?: string[]; discussion?: boolean; votes?: number[] | null; owner: U; my: { status: string; text: string; amount: number | null; confirmed: boolean } | null; matches?: Line[]; replies?: { user: U; text: string; amount: number | null; status: string; confirmed: boolean }[] };
 type Options = { name: string; sides: Side[]; types: Record<string, string>; kinds: Record<string, string>; adult: boolean; photos: boolean; reviewed: boolean; mayPublish: boolean; alerts?: boolean; alert?: string | null };
@@ -78,6 +79,7 @@ export function LoopPosts({ navigation, route }: any) {
       {!d ? <ActivityIndicator color={C.violet} /> : !d.items.length ? <Text style={T.small}>{$t(K + 'none', 'Nothing here right now.')}</Text>
         : <Card>{d.items.map(p => <Row key={p.id} icon="bulb" title={p.title} sub={line(p)} onPress={() => navigation.navigate('LoopPost', { id: p.id })} />)}</Card>}
       {d?.next ? <Btn small kind="ghost" title={$t(K + 'more', 'Show more')} onPress={more} style={{ marginTop: S.md }} /> : null}
+      {module === 'loopServices' && o.adult ? <TeacherDoor navigation={navigation} /> : null}
       {at === 'glow' && o.adult ? <AlertCard module={module} o={o} reload={load} /> : null}
     </>}
   </Screen>{toast}</View>;
@@ -162,7 +164,7 @@ export function LoopPost({ navigation, route }: any) {
         <Btn small kind="ghost" title={$t(K + 'take_back', 'Take back')} disabled={busy} onPress={() => sure($t(K + 'take_back_q', 'Take back your reply?'), async () => { await call('DELETE', `/loop-posts/${encodeURIComponent(id)}/reply`); navigation.goBack(); }, $t(K + 'taken_back', 'Taken back'))} /></View></Card> : null}
     {p.status === 'done' && vouch ? <Card style={{ marginTop: S.md }}><Row icon="users" title={$t(K + 'vouch', 'Say how it went')} sub={`${vouch.name} (${vouch.handle})`} onPress={() => navigation.navigate('CreatorProfile', { id: vouch.id })} /></Card> : null}
     {p.replies?.length ? <Card style={{ marginTop: S.md }}><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'replies', 'Replies')}</Text>{p.replies.map(r => <View key={r.user.id} style={{ marginBottom: 12 }}>
-      <Text style={T.body}>{r.user.name} ({r.user.handle}){r.amount ? ` · ${inr(r.amount)}` : ''}</Text><Text style={T.small}>{r.text}</Text>
+      <Text style={T.body}>{r.user.name} ({r.user.handle}){r.amount ? ` · ${inr(r.amount)}` : ''}</Text><CheckedByUs of={r.user} /><Text style={T.small}>{r.text}</Text>
       {r.status === 'chosen' && r.confirmed ? <Text style={T.small}>{$t(K + 'says_done', 'Says it’s done')}</Text> : null}
       {p.talks ? <Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(r.user.id)} style={{ marginTop: 6 }} /> : p.status === 'open' && r.status === 'sent' ? <Btn small title={$t(K + 'choose', 'Choose')} disabled={busy} onPress={() => run(() => post('choose', { userId: r.user.id }))} style={{ marginTop: 6 }} />
         : r.status === 'chosen' && p.status === 'agreed' ? <Btn small title={$t(K + 'chat', 'Open chat')} icon="comment" disabled={busy} onPress={() => chat(r.user.id)} style={{ marginTop: 6 }} /> : null}

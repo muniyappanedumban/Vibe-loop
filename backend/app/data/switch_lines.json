@@ -11,6 +11,10 @@
     "name": "A store's one list",
     "line": "Orders of LoopVib and of the joined apps in one list for the store."
   },
+  "readAloud": {
+    "name": "Read new orders aloud",
+    "line": "The phone reads a new order to a driver or a store. Each person turns it on themselves."
+  },
   "ownGrow": {
     "name": "Grow my store",
     "line": "How the store's videos did, the hour people look, and tools for photos, offers and answers."
@@ -770,7 +774,7 @@
   },
   "story3d": {
     "name": "3D story",
-    "line": "A few words, a title and own photos become a moving 3D scene: 12 designs, 12 patterns, 9 shapes. Drawn on the phone, no AI model. Needs Story maker."
+    "line": "A few words, a title and own photos become a moving 3D scene: 12 designs, 12 patterns, 9 shapes. Drawn on the phone. Needs Story maker."
   },
   "story3dInvite": {
     "name": "3D story: invitation links",
@@ -3531,6 +3535,18 @@
     "name": "Price drop messages",
     "line": "A message when something on a person's wish list gets cheaper."
   },
+  "leadMore": {
+    "name": "Leads: tags, tasks and undo",
+    "line": "A business adds tags and tasks to an answer, puts two answers of one person together, and takes the last step back."
+  },
+  "businessList": {
+    "name": "All businesses in one list",
+    "line": "Stores, checked businesses and places of the open map by district, PIN code or distance. A business can say: this is mine."
+  },
+  "siteCheck": {
+    "name": "Check my website",
+    "line": "A business shows that a website is its own and reads what can be better on it. A few times a day."
+  },
   "ownTogether": {
     "name": "Order together",
     "line": "People of a chat write down what they want, and one person orders it in our own app."
@@ -3605,7 +3621,7 @@
   },
   "ownBills": {
     "name": "My bills",
-    "line": "Finished orders and rides of our apps and the shop in one list, by month. PDF and Excel, a list for the office, and sharing a cost in a chat."
+    "line": "Finished orders and rides of our apps and the shop in one list, by month. PDF, Excel, a list for the office, and sharing a cost in a chat."
   },
   "ownBillsFiles": {
     "name": "My bills: files",
@@ -3618,5 +3634,10 @@
   "ownBillsShare": {
     "name": "My bills: share a cost",
     "line": "Put a bill on the Tab of a chat, split between the people there."
+  },
+  "teacherCheck": {"name": "Teacher check", "line": "A tutor can ask to be checked. A person on the team says yes or no, and people see \"Checked by us\". It costs nothing."},
+  "rajiMeaning": {
+    "name": "RAJI finds notes by meaning",
+    "line": "Finds a person's own notes also by other words for the same thing, in Indian languages too. Uses a fixed word list."
   }
 }

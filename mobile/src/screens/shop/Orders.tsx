@@ -1,4 +1,5 @@
 // The shop, after buying: my orders, one order with its steps, collecting with a code, something wrong, and the bill (features.shop, OFF).
+import { TipDoor } from '../Lift';
 import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'react-native-qrcode-svg';
 import { Text, View } from 'react-native';
@@ -53,7 +54,7 @@ function Steps({ p }: { p: OrderPart }) {
 const payNote = (s: string): string | null => (({ waiting: $t('app.shop.pay_waiting', 'Waiting for your payment. The shop sees the order when it is paid.'), back_all: $t('app.shop.pay_back_all', 'All of your money goes back to you.'), back_part: $t('app.shop.pay_back_part', 'Part of your money goes back to you.') } as Record<string, string>)[s] ?? null);
 export function ShopOrder({ route, navigation }: any) {
   const id = String(route?.params?.id ?? ''); const { d, load, put, state } = useLoad(() => shop.order(id), [id]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
+  const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'), tips = useSwitch('liftTips'); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
   useEffect(() => { if (!live) return; const t = setInterval(load, 30_000); return () => clearInterval(t); }, [live, load]);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); load(); } finally { setBusy(false); } };
   const has = (route: string) => navigation.getState?.()?.routeNames?.includes(route) === true;      // no button to a page this app doesn't have
@@ -82,7 +83,7 @@ export function ShopOrder({ route, navigation }: any) {
         {d.way === 'loopvib' && (p.state === 'delivered' || LEFT.includes(p.state)) ? <Chip icon="redo" label={$t("app.screens.shop.Orders.order_again", "Order again")} onPress={() => again(p)} /> : null}
         {canRepeat && d.way === 'loopvib' && !LEFT.includes(p.state) ? <Chip icon="clock" label={$t('app.shop.repeat', 'Every day or week')} onPress={() => navigation.navigate('ShopRepeats', { service: p.service, lines: p.lines.map(l => ({ productId: l.productId, variantId: l.variantId ?? null, name: l.name, qty: l.qty })) })} /> : null}
         <Chip icon="chat" label={$t("app.screens.shop.Orders.ask_the_shop", "Ask the shop")} onPress={() => run(async () => { if (d.convId) navigation.navigate('ChatRoom', { id: d.convId }); else await askShop(navigation, p.store.id, p.id); })} />
-      </View></Card>)}
+      </View>{tips && p.state === 'delivered' && p.service !== 'collect' && p.service !== 'courier' ? <TipDoor about="shop" id={p.id} navigation={navigation} /> : null}</Card>)}
     {d ? <>{d.url ? <Btn title={$t("app.screens.shop.Orders.open_their_page", "Open their page")} onPress={() => { if (d.url) openLinkSafely(d.url); }} /> : null}<Text style={head()}>{$t("app.screens.shop.Orders.what_it_cost", "What it cost")}</Text><Costs costs={d.costs} total={d.total} name={$t('app.shop.total', 'Total')} /><Text style={[T.small, gap]}>{payWord(d.payWay, $t)}{d.address ? `\n${d.address.name}, ${d.address.text}, ${d.address.pin}` : ''}</Text>
       <Card style={{ ...gap, paddingVertical: 4 }}><Row icon="bulb" title={$t("app.screens.shop.Orders.get_help_from_loopvib", "Get help from LoopVib")} onPress={() => navigation.navigate('ContactSupport', { about: d.number })} /></Card></> : null}
   </ShopPage>;

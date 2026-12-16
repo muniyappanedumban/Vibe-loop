@@ -73,7 +73,11 @@ def test_an_invitation_lives_and_ends(client, riya, admin, on):
     assert _rules(client, admin, reports=1).status_code == 200; v = client.get("/admin/story3d", headers=admin).json()["reports"]; assert len(v) == 1 and v[0]["hidden"] and client.get(way).status_code == 404
     assert client.post(f"/admin/story3d/reports/{v[0]['id']}", headers=admin, json={"fine": True}).json()["reports"] == [] and client.get(way).status_code == 200
     assert _keep(client, riya, id=i["id"], story={"title": "Something else"}).status_code == 200 and client.get(way).status_code == 404      # changed after it was found fine: hidden again until a person looks
-    h = client.get("/admin/story3d", headers=admin).json()["reports"][0]["id"]; client.post(f"/admin/story3d/reports/{h}", headers=admin, json={"fine": False})
+    h = client.get("/admin/story3d", headers=admin).json()["reports"][0]["id"]
+    with SessionLocal() as db: u = db.get(M.User, "usr_riya"); was = u.role; u.role = "super_admin"; db.commit()
+    assert client.post(f"/admin/story3d/reports/{h}", headers=riya, json={"fine": True}).status_code == 403      # nobody decides about their own invitation
+    with SessionLocal() as db: db.get(M.User, "usr_riya").role = was; db.commit()
+    client.post(f"/admin/story3d/reports/{h}", headers=admin, json={"fine": False})
     assert client.get(way).status_code == 404 and client.get(A, headers=riya).json()["items"][0]["invite"]["stopped"] is True
     way2 = "/_site" + client.post(p + "/invite", headers=riya, json={"days": 5, "reply": False}).json()["invite"]["path"]; assert client.get(way2).status_code == 200 and client.post(way2 + "/reply", data={"name": "A", "n": 1, "yes": "1"}).status_code == 404
     with SessionLocal() as db: assert X.sweep(db, M.now_ms() + 6 * X.DAY) == 1

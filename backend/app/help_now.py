@@ -1,4 +1,4 @@
-"""Help in danger, and a bike that broke down (owner 16 Dec, the Dendo and Nxa Ride page; features.helpNow OFF). For everybody in LoopVib, riders and delivery people.
+"""Help in danger, and a bike that broke down (owner 16 Dec, the page about our other apps; features.helpNow OFF). For everybody in LoopVib, riders and delivery people.
 
   GET|PUT /me/help-now                 who is told (trusted, near, team), whether delivery people nearby may ask me, my trusted people, who asked me
   POST /me/help-now/trusted {handle}   ask somebody to be a trusted person (at most 3). They say yes first and can stop
@@ -21,6 +21,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
+from .leaving import gone_for
 from .models_shop_drivers import ShopDriver
 from .ratelimit import write_limit
 from .security import current_user
@@ -39,7 +40,10 @@ def _need(db: Session, u: M.User) -> None:
 def _set(db: Session, uid: str) -> dict: r = db.get(M.KV, (SET, uid)); return {"trusted": [], "nearOk": False, "who": WHO, "asks": [], **((r.value or {}) if r else {})}
 def _live(v: dict) -> bool: return not v.get("end") and v.get("until", 0) > M.now_ms()
 def _running(db: Session, uid: str) -> M.KV | None: return next((r for r in db.scalars(select(M.KV).where(M.KV.ns == CALL, M.KV.key.startswith(uid + ":", autoescape=True))) if _live(r.value)), None)
-def _names(db: Session, ids) -> dict[str, M.User]: return {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_(list(ids) or [""]), M.User.suspended.is_(False)))}
+def _names(db: Session, ids) -> dict[str, M.User]:
+    """For staff: also somebody who is leaving. In danger is in danger."""
+    return {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_(list(ids) or [""]), M.User.suspended.is_(False)))}
+def _seen(db: Session, u: M.User, ids) -> dict[str, M.User]: return {i: x for i, x in _names(db, ids).items() if not gone_for(u, x)}
 def _apart(db: Session, a: str, b: str) -> bool:
     from .v2common import blocked_between
     return bool(blocked_between(db, a, b))
@@ -50,9 +54,9 @@ def _place(db: Session, u: M.User, lat, lng) -> dict:
 def _tell(db: Session, uid: str, title: str, body: str, ref: str | None = None) -> None: db.add(M.Notice(user_id=uid, kind="safety", title=title, body=body, route="HelpNow", params={"id": ref} if ref else {}))
 
 def view(db: Session, u: M.User) -> dict:
-    s = _set(db, u.id); who = _names(db, [t["id"] for t in s["trusted"]] + s["asks"]); r = _running(db, u.id); d = db.get(ShopDriver, u.id)
-    return {"trusted": [{"id": t["id"], "name": who[t["id"]].name, "ok": t["ok"]} for t in s["trusted"] if t["id"] in who], "asks": [{"id": i, "name": who[i].name} for i in s["asks"] if i in who], "nearOk": s["nearOk"], "who": {**WHO, **s["who"]}, "driver": bool(d and d.state == "open"),
-            "running": {"id": r.key, "kind": r.value["kind"], "until": r.value["until"], "told": len(r.value["told"]), "coming": [x.name.split(" ")[0] for x in _names(db, r.value["coming"]).values()], "team": r.value["team"], "place": "lat" in r.value} if r else None}
+    s = _set(db, u.id); who = _seen(db, u, [t["id"] for t in s["trusted"]] + s["asks"]); r = _running(db, u.id); d = db.get(ShopDriver, u.id)
+    return {"trusted": [{"id": t["id"], "name": who[t["id"]].name, "ok": t["ok"]} for t in s["trusted"] if t["id"] in who], "asks": [{"id": i, "name": who[i].name} for i in s["asks"] if i in who and not _apart(db, u.id, i)], "nearOk": s["nearOk"], "who": {**WHO, **s["who"]}, "driver": bool(d and d.state == "open"),
+            "running": {"id": r.key, "kind": r.value["kind"], "until": r.value["until"], "told": len(r.value["told"]), "coming": [x.name.split(" ")[0] for x in _seen(db, u, r.value["coming"]).values()], "team": r.value["team"], "place": "lat" in r.value} if r else None}
 
 @router.get("/me/help-now")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)): _need(db, u); return view(db, u)
@@ -69,7 +73,7 @@ class AskIn(BaseModel): handle: str = Field(min_length=2, max_length=40)
 @router.post("/me/help-now/trusted")
 def ask(b: AskIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     _need(db, u); h = b.handle.strip().lstrip("@").lower(); o = db.scalar(select(M.User).where(M.User.handle.in_((h, "@" + h)), M.User.suspended.is_(False)))
-    if not o or o.id == u.id or _apart(db, u.id, o.id) or not on(db, o): raise HTTPException(404, "We can't find that person")
+    if o is None or gone_for(u, o) or o.id == u.id or _apart(db, u.id, o.id) or not on(db, o): raise HTTPException(404, "We can't find that person")
     a, c = _two(db, u.id, o.id); s, t = _set(db, u.id), _set(db, o.id)
     if all(x["id"] != o.id for x in s["trusted"]):
         if len(s["trusted"]) >= TRUSTED: raise HTTPException(409, f"At most {TRUSTED} people")
@@ -99,7 +103,7 @@ def _near(db: Session, u: M.User, at: dict) -> list[str]:
     from .shop_drivers import metres
     if "lat" not in at: return []
     km = B.rule(db, "helpKm"); box = km / 100; rows = db.scalars(select(ShopDriver).where(ShopDriver.on_since.is_not(None), ShopDriver.state == "open", ShopDriver.user_id != u.id, ShopDriver.lat.between(at["lat"] - box, at["lat"] + box), ShopDriver.lng.between(at["lng"] - box, at["lng"] + box)).limit(300))
-    near = sorted((metres(d.lat, d.lng, at["lat"], at["lng"]), d.user_id) for d in rows); ok = _names(db, [i for m, i in near if m <= km * 1000])
+    near = sorted((metres(d.lat, d.lng, at["lat"], at["lng"]), d.user_id) for d in rows); ok = _seen(db, u, [i for m, i in near if m <= km * 1000])
     return [i for m, i in near if m <= km * 1000 and i in ok and on(db, ok[i]) and _set(db, i)["nearOk"] and not _apart(db, u.id, i)][:10]
 
 class StartIn(BaseModel): kind: Literal["danger", "breakdown"] = "danger"; lat: float | None = Field(None, ge=-90, le=90); lng: float | None = Field(None, ge=-180, le=180)
@@ -111,7 +115,7 @@ def start(b: StartIn, u: M.User = Depends(current_user), db: Session = Depends(g
     if old: _end(old)      # a breakdown turned into danger: the bigger one goes out
     at = _place(db, u, b.lat, b.lng); first = u.name.split(" ")[0]; danger = b.kind == "danger"
     if not danger and "lat" not in at: raise HTTPException(409, "We need your place to find somebody near you")
-    trusted = [i for i in _names(db, [t["id"] for t in s["trusted"] if t["ok"]]) if not _apart(db, u.id, i)] if danger and who["trusted"] else []
+    trusted = [i for i in _seen(db, u, [t["id"] for t in s["trusted"] if t["ok"]]) if not _apart(db, u.id, i)] if danger and who["trusted"] else []
     near = [i for i in (_near(db, u, at) if who["near"] or not danger else []) if i not in trusted]; team = danger and who["team"]
     key = f"{u.id}:{secrets.token_hex(8)}"; db.add(M.KV(ns=CALL, key=key, value={"kind": b.kind, "from": M.now_ms(), "until": M.now_ms() + B.rule(db, "helpMin") * B.MIN, "told": {**{i: "trusted" for i in trusted}, **{i: "near" for i in near}}, "coming": [], "team": team, **at}))
     for i in trusted: _tell(db, i, f"{u.name} needs help", "Open it to see where they are. In danger, call 112.", key)
@@ -140,6 +144,7 @@ def stop(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 def _told(db: Session, hid: str, u: M.User) -> tuple[M.KV, M.User]:
     r = db.get(M.KV, (CALL, hid)); who = db.get(M.User, hid.split(":")[0]) if r else None
     if not r or not who or u.id not in r.value["told"] or _apart(db, u.id, who.id): raise HTTPException(404, "Not found")
+    if not _live(r.value) and gone_for(u, who): raise HTTPException(404, "Not found")      # while it runs, the one who asked is always shown
     return r, who
 def card(db: Session, r: M.KV, who: M.User, u: M.User) -> dict:
     v = r.value

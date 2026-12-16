@@ -69,6 +69,7 @@ export const keep = {
   ownStep: (jid: string, step: string) => call('POST', `/own-jobs/${e(jid)}/${step}`, {}, 30000),
   grow: (id: string) => call<{ videos: number; seen: number; best: number | null; postAt: string | null; least: number }>('GET', at(id, '/grow')),
   ownAsk: (b: { text?: string; url?: string }) => call<HelpAnswer>('POST', b.url ? '/own-apps/ask/voice' : '/own-apps/ask', b, 60000),
+  liftAsk: (b: { text?: string; url?: string; side: 'person' | 'driver'; at: { lat: number; lng: number; name: string } | null }) => call<HelpAnswer>('POST', b.url ? '/lift/raji/voice' : '/lift/raji/ask', b, 60000),
   help: () => call<{ order: { id: string; number: string; say: string } | null; tickets: number; stores: { id: string; name: string }[]; driver: boolean; raji: boolean; voice: boolean }>('GET', '/shop/help'),
   ask: (b: { text?: string; url?: string; side: string; storeId?: string; partId?: string; productId?: string }) => call<HelpAnswer>('POST', b.url ? '/shop/help/voice' : '/shop/help/ask', b, 60000),
   seen: (id: string) => call<any>('GET', at(id)),

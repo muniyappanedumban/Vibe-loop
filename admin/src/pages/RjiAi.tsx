@@ -9,6 +9,7 @@ import RjiLanguagesCard from './RjiLanguagesCard';
 import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
 import PaidAiCard from './PaidAiCard';
 import RajiLabelCard from './RajiLabelCard';
+import LiftAsk from './LiftAsk';
 import RajiBusinessCard from './RajiBusinessCard';
 import { FamilyShieldCard, ShopVisitsCard, WinBackCard } from './ShieldWinBackCards';
 import PetCareCard from './PetCareCard';
@@ -219,6 +220,7 @@ export function RjiAi() {
       <h4>Take me there</h4>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{shield.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div>
     </Card>}
+    {tab === 'Admin desk' && <LiftAsk />}
     {tab === 'Admin desk' && (desk ? <>
       <Card title="RAJI for admin: what waits for your click" extra={<Pill tone="gray">read-only</Pill>}>
         <table className="tbl"><tbody>{desk.queues.map(q => <tr key={q.what}><td>{q.what}</td><td><b>{q.n}</b></td><td><a className="chip" href={'#' + q.page}>Take me there</a></td></tr>)}</tbody></table>

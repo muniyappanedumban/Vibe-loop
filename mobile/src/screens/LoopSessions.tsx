@@ -1,6 +1,6 @@
 // R155: sessions people plan together (SkillSwap first). Server: loop_sessions.py. Each module has its own switch with a Hush and a Glow side, all OFF.
 import { OnMap } from '../components/OnMap';
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { useBoardOn } from '../chat/Board';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
@@ -11,9 +11,11 @@ import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { onEvent } from '../lib/realtime';
 import { parseWhen } from '../lib/whenField';
+import { CheckedByUs, TeacherDoor } from '../components/TeacherCheck';
 
 type Side = 'hush' | 'glow'; type How = 'video' | 'audio' | 'in_person';
-type U = { id: string; name: string; handle: string };
+type U = { id: string; name: string; handle: string; teacherChecked?: boolean };
+const TEACH = ['learnLive', 'skillSwap'];      // teacher_check.py
 type Status = 'review' | 'open' | 'live' | 'done' | 'cancelled';
 type Session = { id: string; module: string; side: Side; title: string; about: string; kind: string | null; how: How; area: string; place?: string; startsAt: number; minutes: number; seats: number; taken: number; status: Status;
   blockedComing?: boolean; products?: { id: string; title: string; price: number; stock: number | null }[]; isHost: boolean; mySwap?: boolean; swapOpen?: boolean; swaps?: boolean; quizzes?: boolean; my: string | null; myRating: number | null; host: U; convId?: string | null; people?: { user: U; status: string; note?: string; attended?: boolean | null }[]; items?: { id: string; text: string; done: boolean; who: string | null; mine: boolean }[]; feedback?: { average: number; count: number; texts: string[] } };
@@ -62,7 +64,7 @@ export function LoopSessions({ navigation, route }: any) {
   }, [module, side, at, shown]);
   useFocusEffect(load);
   useEffect(() => { const off = onEvent('loop.session', load); return () => { off(); }; }, [load]);
-  const { toast, busy, run, show } = useRun(load);
+  const { toast, busy, run, show } = useRun(load); const teacher = useSwitch('teacherCheck');
   const more = async () => { const n = turn.current; if (!next || busy) return; try { const r = await call<{ items: Session[]; next: string | null }>('GET', `/loop-sessions?module=${module}&side=${at}&view=open&after=${encodeURIComponent(next)}`); if (n === turn.current) { const have = new Set((items ?? []).map(x => x.id)); setItems([...(items ?? []), ...r.items.filter(x => !have.has(x.id))]); setNext(r.next); } } catch (e: any) { show(e.message, 'err'); } };
   return <View style={{ flex: 1 }}><Screen onRefresh={load}>
     <Header title={o?.name ?? $t(K + 'sessions', 'Sessions')} sub={$t(K + 'sub', 'Plan a session or join one')} />
@@ -75,8 +77,9 @@ export function LoopSessions({ navigation, route }: any) {
         : <Btn title={$t(K + 'plan', 'Plan a session')} icon="calendar" onPress={() => setForm(true)} />}
       {at === 'glow' ? <View style={{ flexDirection: 'row', gap: 8, marginVertical: S.md }}><Chip label={$t(K + 'find', 'Find')} active={view === 'open'} onPress={() => { setItems(null); setView('open'); }} /><Chip label={$t(K + 'mine', 'Mine')} active={view === 'mine'} onPress={() => { setItems(null); setView('mine'); }} /></View> : <View style={{ height: S.md }} />}
       {!items ? <ActivityIndicator color={C.violet} /> : !items.length ? <Text style={T.small}>{shown === 'mine' ? $t(K + 'none_mine', 'You have no sessions yet.') : $t(K + 'none', 'No sessions right now.')}</Text>
-        : <Card>{items.map(s => <Row key={s.id} icon="calendar" title={s.title} sub={`${line(s)} · ${s.status === 'open' ? `${s.host.handle}` : statusName(s.status)}`} onPress={() => navigation.navigate('LoopSession', { id: s.id })} />)}</Card>}
+        : <Card>{items.map(s => <Row key={s.id} icon="calendar" title={s.title} sub={`${line(s)} · ${s.status === 'open' ? `${s.host.handle}${teacher && s.host.teacherChecked ? ` · ${$t('app.teacher.checked', 'Checked by us')}` : ''}` : statusName(s.status)}`} onPress={() => navigation.navigate('LoopSession', { id: s.id })} />)}</Card>}
       {shown === 'open' && next ? <Btn small kind="ghost" title={$t(K + 'more', 'Show more')} disabled={busy} onPress={more} style={{ marginTop: S.md }} /> : null}
+      {TEACH.includes(module) && o.adult ? <TeacherDoor navigation={navigation} /> : null}
       {at === 'glow' && o.adult ? <AlertCard module={module} o={o} reload={load} /> : null}
     </>}
   </Screen>{toast}</View>;
@@ -178,7 +181,7 @@ export function LoopSession({ navigation, route }: any) {
     <Header title={s.title} sub={statusName(s.status)} />
     <Card>
       <Text style={T.body}>{line(s)}</Text>
-      <Text style={[T.small, { marginTop: 4 }]}>{s.isHost ? $t(K + 'you_host', 'You are the host') : `${$t(K + 'host', 'Host')}: ${s.host.name} (${s.host.handle})`}</Text>
+      <Text style={[T.small, { marginTop: 4 }]}>{s.isHost ? $t(K + 'you_host', 'You are the host') : `${$t(K + 'host', 'Host')}: ${s.host.name} (${s.host.handle})`}</Text>{s.isHost ? null : <CheckedByUs of={s.host} />}
       {s.about ? <Text style={[T.body, { marginTop: 10 }]}>{s.about}</Text> : null}
       {s.place ? <><Text style={[T.body, { marginTop: 10 }]}>{s.place}</Text><OnMap place={s.place} /></> : null}
       {s.blockedComing ? <Text style={[T.body, { marginTop: 10, color: C.danger }]}>{$t(K + 'blocked_coming', 'Somebody you blocked is also coming.')}</Text> : null}

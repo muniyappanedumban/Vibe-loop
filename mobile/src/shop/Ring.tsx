@@ -4,10 +4,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Row } from '../components/UI';
+import { Btn, Card, Row, ToggleRow } from '../components/UI';
 import { MoModal } from '../lib/motion';
 import { call, useSession } from '../lib/api';
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, useShownLang, useSwitch } from '../lib/config';
+import { loadReadAloud, readRing, setReadAloud, useReadAloud } from '../lib/readAloud';
 import { onEvent } from '../lib/realtime';
 import { nowRinging, ringLeft, type Ring } from './ringRules';
 
@@ -24,7 +25,7 @@ export function RingHost({ navRef }: { navRef: any }) {
     const b = onEvent('ring.start', (e: any) => { if (e?.ring?.id) { setNow(Date.now()); setList(l => [...l.filter(x => x.id !== e.ring.id), e.ring]); } }), c = onEvent('ring.stop', (e: any) => { hush(String(e?.id)); setList(l => l.filter(x => x.id !== e?.id)); });
     return () => { a.remove(); b(); c(); }; }, [on, me, load]);
   useEffect(() => { if (!list.length) return; const t = setInterval(() => setNow(Date.now()), 500); return () => clearInterval(t); }, [list.length > 0]);
-  const r = on ? nowRinging(list, now) : null; if (!r) return null;
+  const r = on ? nowRinging(list, now) : null, lang = useShownLang(), rid = r?.id; useEffect(() => (rid ? readRing(rid, lang) : undefined), [rid, lang]); if (!r) return null;
   const drop = () => { hush(r.id); setList(l => l.filter(x => x.id !== r.id)); };
   const open = () => { drop(); if (navRef?.isReady?.()) navRef.navigate(r.route, r.params); };
   const later = () => { drop(); call('POST', `/me/rings/${encodeURIComponent(r.id)}/quiet`).catch(() => {}); };
@@ -43,4 +44,10 @@ export function RingSetup({ lift }: { lift?: boolean } = {}) {
   return <Card style={{ marginBottom: S.sm }}><Row icon="bell" title={full === false ? $t(K + 'allow', 'Fill the screen when it rings') : $t(K + 'rings', 'It rings until you answer')}
     sub={full === false ? $t(K + 'allow_why', 'Android asks you for this. Without it you get a loud notification.') : full ? $t(K + 'full_yes', 'Also on a locked phone. No name or address is shown there.') : $t(K + 'loud', 'You get a loud notification. No name or address is shown.')}
     onPress={full === false ? () => { Linking.openURL('loopvibring://setup').catch(() => {}); } : undefined} /></Card>;
+}
+/** "Read it aloud", for the same settings: this phone, this person. */
+export function ReadAloudRow() {
+  const on = useRingOn(), sw = useSwitch('readAloud'), me = useSession(s => s.activeId), v = useReadAloud(); useEffect(() => { if (on && sw) loadReadAloud(); }, [on, sw, me]);
+  if (!on || !sw || Platform.OS === 'web' || v.who !== me || v.on === null) return null;
+  return <Card style={{ marginBottom: S.sm }}><ToggleRow label={$t(K + 'aloud', 'Read new orders aloud')} value={v.on} onChange={setReadAloud} /><Text style={T.small}>{$t(K + 'aloud_sub', 'While LoopVib is open. Never a name or a door.')}</Text></Card>;
 }

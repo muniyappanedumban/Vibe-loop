@@ -124,6 +124,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'LiftMine', folder: '64z-lift-mine' },
   { name: 'LiftChoice', folder: '64z-lift-choice' },
   { name: 'LiftTip', folder: '64z-lift-tip' },
+  { name: 'AllBusiness', folder: '64y-all-business' },
   { name: 'LiftWork', folder: '64z-lift-work' },
   { name: 'LiftJob', folder: '64z-lift-job' },
   { name: 'LiftTrips', folder: '64z-lift-trips' },
