@@ -211,6 +211,22 @@
     "name": "Delivery people",
     "line": "People join to deliver."
   },
+  "shopOrderChat": {
+    "name": "Chat for each order",
+    "line": "When a store says yes, a Hush chat with the buyer opens for that order, with the steps and the bill. It closes some time later."
+  },
+  "loopPassport": {
+    "name": "LoopVib Passport",
+    "line": "One passport with pages for the profile, a store, and rides with parcels. Three designs. The person chooses who sees it."
+  },
+  "liveEta": {
+    "name": "Arrival time by road",
+    "line": "The time until the delivery person or Lift arrives, worked out on the real road and kept fresh. Off: the straight distance, as before."
+  },
+  "mapChoice": {
+    "name": "Choose the map",
+    "line": "People choose which map shows the way: VibeMap, Google Maps or the phone's own map app. No key is needed."
+  },
   "shopLiveMap": {
     "name": "Live map",
     "line": "Before ordering: open stores and free delivery people near, without names. After it: where the order is, only while it is on the way."
@@ -246,6 +262,34 @@
   "payMail": {
     "name": "Payment e-mails",
     "line": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS."
+  },
+  "rateCard": {
+    "name": "Rate card for creators",
+    "line": "An adult creator lists their own prices, and brands see them on the Work with me form."
+  },
+  "brandQuotes": {
+    "name": "Quotations and agreements",
+    "line": "A creator answers a brand enquiry with a quotation, and both agree to the same plain words. No money moves here."
+  },
+  "creatorPeers": {
+    "name": "Creators like you",
+    "line": "A creator sees their own numbers next to the middle of a group. Nobody is named and small groups are never shown."
+  },
+  "creatorAgency": {
+    "name": "Agency for creators",
+    "line": "A creator lets an agency do only what they tick, and can end it at any time. Money stays with the creator."
+  },
+  "brandCross": {
+    "name": "Our brands show each other",
+    "line": "One brand of ours may show another one only after that brand said yes, until a date. Taking the yes back stops it at once."
+  },
+  "rjiWhen": {
+    "name": "RAJI: tasks that wait for something",
+    "line": "RAJI tells the person when their own stock, post or followers reach a number they chose."
+  },
+  "rjiTaskList": {
+    "name": "RAJI: one task list",
+    "line": "A task can have a priority, a deadline and a last day, be paused and changed, and stay quiet at night."
   },
   "rjiYes": {
     "name": "RAJI: a clear yes, with a receipt",
@@ -1852,6 +1896,26 @@
     "name": "Voice posts by language",
     "line": "People post public audio tagged with an Indian language, and browse a shelf of audio by language."
   },
+  "continueWatching": {
+    "name": "Continue watching",
+    "line": "A row of long videos a person stopped in the middle. Each person can clear it or switch it off. Needs the media library."
+  },
+  "videoPlaylists": {
+    "name": "Video playlists",
+    "line": "The videos of a saved collection play one after the other, in an order the person sets."
+  },
+  "sameVideo": {
+    "name": "Same video posted twice",
+    "line": "A list for staff of public videos like an earlier one, from switch-on, 40 an hour. Cut or turned copies are missed. Nothing is removed."
+  },
+  "adsManagerPlan": {
+    "name": "Ads Manager by plan",
+    "line": "New businesses need a plan to make ads, in the app and on the website. Those here before stay open. Ad wallet money is separate."
+  },
+  "qualifiedViews": {
+    "name": "Views that count for income",
+    "line": "Counts which views are real, by the rules typed in admin. Odd numbers wait for staff. It pays nothing by itself."
+  },
   "nearCopies": {
     "name": "Catch re-uploaded media",
     "line": "A removed photo or video that returns slightly changed is held for staff to check before it shows."
@@ -2131,6 +2195,10 @@
   "rjiInsights": {
     "name": "RAJI insights for staff",
     "line": "Staff see counts of what people use in RAJI, where they stop, and content by language and state."
+  },
+  "rjiSites": {
+    "name": "RAJI website helper",
+    "line": "RAJI reads pages and fills boxes on the websites you list. It never signs in, sends, books or pays."
   },
   "rjiIntegrations": {
     "name": "RAJI connected accounts",
@@ -3042,6 +3110,22 @@
   "loopvibBusiness": {
     "line": "The main switch for Business. Off: no business tool shows in the app. On: each tool still follows its own switch.",
     "name": "LoopVib Business"
+  },
+  "travelParking": {
+    "name": "Parking on the map",
+    "line": "Parking places from open map data, with fee and spaces where known. It never says that one is free right now."
+  },
+  "travelListings": {
+    "name": "Stays, tours and parking",
+    "line": "Checked businesses list rooms, tours and parking with their own price. People see one only after your staff accepted it."
+  },
+  "travelRequests": {
+    "name": "Travel requests",
+    "line": "One request for a stay, a tour, parking or a vehicle for rent. The business says yes or no. Paid there, no booking money."
+  },
+  "rentalRecord": {
+    "name": "Rental record",
+    "line": "Vehicle papers with end days, conditions, handing over and return with photos, damage, and the deposit as a note."
   },
   "shopVehicles": {
     "line": "Rental shops add their own bikes, autos and cars. People see one only after your staff checked the shop's licence. No booking money.",

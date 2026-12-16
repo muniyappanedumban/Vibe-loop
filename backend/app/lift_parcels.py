@@ -6,7 +6,7 @@ The one at the door is asked for by first name. No phone number is taken: the dr
 Sizes have no weight until the admin sets one, and without one nothing can be sent. The desk (vibeloop2) draws fields(db) and calls save(db, values)."""
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, ValidationError
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from . import lift as X, models as M, models_lift as L, shop_base as B
 from .db import get_db
@@ -70,7 +70,8 @@ def _own(db: Session, u: M.User, url: str) -> M.MediaFile:
 def _keep(db: Session, o: L.LiftOrder, u_id: str, url: str) -> None:
     """From now on only the people of this order open it, asked again at every opening (media_scope)."""
     from . import media_scope as MS
-    db.flush(); db.merge(M.MediaUse(media_id=MS._mid(url), place="lift_parcel", ref_id=o.id, audience=MS.AUDIENCE, owner_id=u_id)); db.flush(); MS.recompute(db, [MS._mid(url)])
+    db.flush(); db.merge(M.MediaUse(media_id=MS._mid(url), place="lift_parcel", ref_id=o.id, audience=MS.AUDIENCE, owner_id=u_id)); db.flush()
+    db.get(M.MediaFile, MS._mid(url)).public = True; db.flush(); MS.recompute(db, [MS._mid(url)])      # sent, like an order's photos: a file that stays a draft opens for its owner only, so the other side saw an empty square
 def may_see(db: Session, me: M.User, oid: str) -> bool:
     o = db.get(L.LiftOrder, oid); return bool(o) and (me.id == o.person_id or me.id == o.driver_id and o.state in (*L.HOLDS[1:], "done", "not_there"))
 
@@ -107,5 +108,8 @@ def sweep(db: Session) -> int:
     edge = M.now_ms() - rule(db, "liftPhotosDays") * 86_400_000; n = 0
     for oid in db.scalars(select(L.LiftOrder.id).where(L.LiftOrder.service == "parcel", L.LiftOrder.state.in_(L.OVER), L.LiftOrder.state_at < edge, L.LiftOrder.parcel["photo"].as_string().isnot(None)).limit(500)).all():
         o = X.locked(db, oid); p = dict(o.parcel or {}); gone = [x for x in [p.pop("photo", None), *(s["photo"] for s in p.pop("proof", None) or [])] if x]; o.parcel = p; files = [(f.id, f.owner_id) for x in gone if (f := db.get(M.MediaFile, x[7:].split(".")[0]))]
+        for i, _ in files:      # shared with this order only: it goes with it. One that its owner has used somewhere else since then stays
+            db.execute(delete(M.MediaUse).where(M.MediaUse.media_id == i, M.MediaUse.place == "lift_parcel"))
+            if not db.scalar(select(M.MediaUse.media_id).where(M.MediaUse.media_id == i).limit(1)): db.get(M.MediaFile, i).public = False
         db.commit(); _delete(db, files); n += 1
     return n

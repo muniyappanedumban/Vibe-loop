@@ -30,6 +30,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
     "join": (["{u}"], some("state", "why", "kind", "place", "amount", "at", "openAt")),      # the joining fee: what was asked and how the account was opened
+    "resume": (["{u}"], lambda v: {"stoppedAt": {k: x[0] for k, x in v.items()}}),      # where they stopped in long videos (seconds, by Drop)
     "servicepay": (["{u}:*", "*:{u}:*"], some("title", "amount", "at")),      # the price of a booked service
     "ownpeople": (["{u}", "{u}:*", "*:{u}"], lambda v: {**some("off", "state", "at")(v), **({"notes": json.loads(decrypt(v["notes"]))} if v.get("notes") else {})}),      # what they want to see, their own notes, and the yes between two people
     "owntogether": (["*:{u}"], lambda v: {**some("app", "at", "ends")(v), **(json.loads(decrypt(v["enc"])) if v.get("enc") else {})}),      # the order they started in a chat, and their own line
@@ -72,7 +73,8 @@ GIVEN = {
     "ordervar": (["{u}:*"], some("product", "name", "hex", "at")),   # R72 the colour they chose
     "phototag": (["*:{u}"], some("status", "x", "y", "at")),   # R72 photo tags of them, without who tagged
     "hypecircle": (["{u}"], some("convId")),   # L731 Hype Circle: the group they chose (not the share times)
-    "creator_team": (["{u}:*", "*:{u}"], some("role", "status", "at")),   # L1557 creator team roles
+    "creator_team": (["{u}:*", "*:{u}"], some("role", "status", "at", "can")),   # L1557 creator team roles
+    "rate_card": (["{u}"], some("on", "items", "terms")), "peer_me": (["{u}"], some("on")), "brandquote": (["{u}:*", "*:{u}"], some("brand", "lines", "due", "usage", "terms", "state", "at", "until", "agreedAt", "agreedText")),
     "script": (["{u}:*"], some("title", "text", "version", "at")),   # L1257 their own scripts
     "postpath": (["=by"], some("items")), "hoodsponsor": (["=owner"], some("words", "url", "days", "state", "why", "at", "until", "closed")),      # choices under their posts; Hoods their business asked to sponsor
     "dropseries": (["{u}:*"], some("title", "postIds", "at")),   # L850 series
@@ -82,7 +84,7 @@ GIVEN = {
     "calmtime": (["{u}"], some("until")), "duofeed": (["{u}:*", "*:{u}"], some("on", "at")),      # quiet time from strangers; that they share a video feed (not with whom)
     "shareGroups": (["{u}"], each("items", "name")),   # the names of their saved groups, not who is in them
     "read_hours": (["{u}"], some("h")), "filterhide": (["{u}"], some("ids")), "vibeid": (["{u}"], some("show")), "vibeflow": (["{u}"], some("done", "at")), "echochain": (["*:{u}"], _own), "echoparent": (["=by"], some("parent")), "capsule_drop": (["*:{u}"], _own), "capsule_drop_of": (["{u}:*"], some("post")), "capsule_place": (["{u}:*"], some("placeId", "name", "opened")),
-    "rji": (["settings:{u}", "memory:{u}", "reminders:{u}"], _own),   # R192 RAJI: their own switches, memory and reminders (conversations: GET /rji/export)
+    "rji": (["settings:{u}", "memory:{u}", "reminders:{u}", "sites:{u}"], _own),   # R192 RAJI: their own switches, memory and reminders (conversations: GET /rji/export)
     "questci": (["{u}:*"], some("name", "at")),   # R167.11 the places one checked in at
     "questrun": (["{u}:*"], some("qid", "started", "done")),   # R167.11 the missions one started
     "hushbiz": (["{u}"], some("name", "category", "about", "hours", "settings")),
@@ -139,6 +141,7 @@ LEFT = {
     "ids of their photo stickers (the files are in their media) and how often they tried a secret code in the last hour": "photostick codetry",
     "the open link of a 3D invitation (its story is in the download), what guests answered and what guests reported (other people's words)": "story3d_card story3d_reply story3d_report",
     "a marker that an old Mood is kept (the Mood itself is in the download)": "mood_kept",
+    "which quotations a brand got (the quotations are in the download)": "brandquote_in",
     "which keys of the platform a staff member looks after (work of the company, shown in admin)": "keyperson",
     "an order that rings on their phones now (gone within 15 minutes)": "ring",
     "a marker that a driver was told a paper ends": "driverpaper",
@@ -155,7 +158,7 @@ LEFT = {
     "a game question waiting for its answer (seconds; gone once answered)": "gameRounds",
     "Learn Route categories and listings: staff content; who added one is a one-way tag, never a person": "learnRoute",
     "a business's campaign QR codes and their scans per day (no person)": "adqr adqr_n",
-    "the shop's money papers, kept under an order or a plan, never under a person: the bill without the buyer's name and address, what went back, what a plan cost, bill numbers, banner days used (orders, plans and wallet lines are in the download)": "shop_bill shop_back shop_paid shop_bill_no shop_told shop_benefit",
+    "the shop's money papers, kept under an order or a plan, never under a person: the bill without the buyer's name and address, what went back, what a plan cost, bill numbers, banner days used, our monthly invoice to a store (orders, plans and wallet lines are in the download)": "shop_bill shop_back shop_paid shop_bill_no shop_told shop_benefit shop_fee_bill shop_fee_run",
     "a keyed hash that holds one shop visit a day, deleted the day after (can't be read back to a person)": "shopvisit_d",
     "staff's experiment log: findings, never a person": "expLog",
     "a business's own reminder date on an answer it received (the answer is the business's, not the person's download)": "leadFollow",

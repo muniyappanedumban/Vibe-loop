@@ -68,6 +68,7 @@
 /admin/blueprint/{lid}/publish
 /admin/blueprint/{lid}/restore
 /admin/boosts/{bid}/stop
+/admin/brand-cross/{what}
 /admin/brands/{bid}
 /admin/brands/{bid}/admins
 /admin/brands/{bid}/drops
@@ -325,6 +326,8 @@
 /admin/studio/work/{jid}/{do}
 /admin/auto-jobs/{name}
 /admin/auto-jobs/{name}/run
+/admin/same-videos/{pid}/seen
+/admin/counted-views/{item_id}/{day}
 /admin/raji/pictures/{pid}
 /admin/raji/pictures/{pid}/image
 /admin/people-groups/{kind}

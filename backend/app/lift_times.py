@@ -7,7 +7,7 @@ An own-way drop: the times of that person's own part (from their pick up to thei
 The minutes of the way, the rules for the codes and the smallest delay that is said are written into the first step when the order is made, so a later change touches new orders only."""
 import math
 from sqlalchemy.orm import Session
-from . import lift as F, models as M, models_lift as L
+from . import lift as F, live_eta as LE, models as M, models_lift as L
 from .shop_times import TIMES, rule
 
 PART = "liftTimes"; MIN = F.MIN; FRESH = 5 * MIN; O = L.LiftOrder
@@ -31,10 +31,11 @@ def start_of(o: O) -> int: return o.begin_at + int(kept(o).get("after") or 0) * 
 
 
 # ---------------------------------------------------------------- the times
-def _from(o: O, lat: float | None, lng: float | None, now: int) -> int | None:
+def _from(o: O, lat: float | None, lng: float | None, now: int, to: str = "start") -> int | None:
     """When the driver gets there, from the newest place of the phone: the straight way and three tenths, as everywhere in Lift."""
     v = o.live
     if not v or lat is None or lng is None or now - v["at"] > FRESH: return None
+    if m := LE.minutes(v, to, now): return now + m * MIN      # by road, when our road server said it
     return v["at"] + math.ceil(F.metres(v["lat"], v["lng"], lat, lng) * 1.3 / 1000 * 60 / F.SPEED[o.service]) * MIN
 def first_point(o: O, now: int) -> None:
     """A lift for now has no planned time: what was first said to the person is what "late" is counted from."""
@@ -45,7 +46,7 @@ def times(o: O, now: int) -> dict:
     if runs:
         most = lambda *x: max((y for y in x if y is not None), default=None)  # noqa: E731
         h = real["here"] or most(_from(o, o.from_lat, o.from_lng, now), plan); gone = not real["here"] and h is not None and h < now - MIN      # they should be here and aren't: nobody knows the rest
-        s = real["start"] or most(h and max(h, now), plan) if h else None; a = (_from(o, o.to_lat, o.to_lng, now) if real["start"] else None) or (s + mins * MIN if s and mins else None); about = {"here": h, "start": s, "arrive": a}
+        s = real["start"] or most(h and max(h, now), plan) if h else None; a = (_from(o, o.to_lat, o.to_lng, now, "end") if real["start"] else None) or (s + mins * MIN if s and mins else None); about = {"here": h, "start": s, "arrive": a}
         if a is not None: end["arrive"] = max(a, now)
         if s is not None: end["start"] = max(s, now)
         if h is not None: end["here"] = max(h, now)

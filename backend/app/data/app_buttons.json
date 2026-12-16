@@ -727,15 +727,37 @@
   "Open",
   "Save note"
  ],
+ "*:BrandDeals": [
+  "Add a line",
+  "Brand enquiries",
+  "Cancel",
+  "Change",
+  "Close",
+  "I agree",
+  "More (optional)",
+  "My rate card",
+  "No, thanks",
+  "Prepare a quotation",
+  "Profile",
+  "Read the agreement",
+  "Remove this line",
+  "Save",
+  "Save or share",
+  "Send quotation",
+  "Take it back"
+ ],
  "*:BrandDrops": [
   "Post alerts on",
   "Tell me about new drops"
  ],
  "*:BrandEnquiry": [
   "Decline",
+  "My rate card",
+  "Quotations",
   "Reply by email",
   "Send enquiry",
-  "Spam"
+  "Spam",
+  "Write a quotation"
  ],
  "*:Brands": [
   "All",
@@ -3781,6 +3803,22 @@
   "Type instead",
   "Yes, save it"
  ],
+ "*:RajiTaskList": [
+  "Cancel",
+  "Change",
+  "Go on",
+  "Look",
+  "More (optional)",
+  "No deadline",
+  "Off",
+  "On",
+  "Pause",
+  "Remove",
+  "Save",
+  "Save the times",
+  "Start again",
+  "Try again"
+ ],
  "*:RajiYes": [
   "Delete all receipts",
   "Hide",
@@ -5629,6 +5667,7 @@
   "Switch"
  ],
  "CreatorTeam": [
+  "Creators I look after",
   "Invite",
   "Leave",
   "No thanks",

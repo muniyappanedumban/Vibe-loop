@@ -23,6 +23,7 @@ import { RjiCreateEntry } from './RjiCreate';
 import { RjiLeadsCard } from './RjiLeads';
 import { AskFacts, AskUnsure, Receipts } from '../components/RajiYes';
 import { yesBody } from '../lib/rajiYes';
+import { MoreFields, NO_MORE, TaskList, WaitFor, type TaskExtra } from '../components/RajiTaskList';
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { isDefault } from '../lib/assistantLabel';
@@ -421,14 +422,15 @@ export function RjiRules({ navigation }: any) {
     {(items ?? []).map(r => <Card key={r.id}><Row title={`${ruleKind(r.kind)} · ${(r.then ?? 'reply') === 'reply' ? r.mode : ruleThen(r.then!)} · ${r.when}${r.keywords?.length ? ': ' + r.keywords.join(', ') : ''}`} sub={r.text || ((r.then ?? 'reply') === 'reply' ? 'RAJI writes the reply' : undefined)}
       right={<Chip label={r.on ? 'On' : 'Off'} active={r.on} color={k.accent} onPress={() => save({ ...r, on: !r.on })} />} />
       <Btn small kind="ghost" title={$t('app.screens.RjiRules.delete', 'Delete')} onPress={() => call('DELETE', `/rji/rules/${r.id}`).then(load).catch(e => setErr(e?.message))} /></Card>)}
+    <WaitFor k={k} when={when} show={show} />
     {runs.length ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiRules.runs', 'WHAT MY RULES DID')}</Text>{runs.slice(0, 20).map((r, i) => <Row key={i} title={`${ruleKind(r.kind)}${r.from ? ' · @' + r.from : ''}`} sub={`${ruleDid(r.did)} · ${when(r.at)}`} />)}</Card> : null}
   </Screen>{toast}</View>;
 }
 
 export function RjiTasks() {
   const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
-  const [items, setItems] = useState<Task[] | null>(null); const [err, setErr] = useState<string | null>(null); const [text, setText] = useState(''); const [at, setAt] = useState(''); const [daily, setDaily] = useState(false);
-  const load = () => call<{ items: Task[] }>('GET', '/rji/tasks').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load'));
+  const [items, setItems] = useState<Task[] | null>(null); const [err, setErr] = useState<string | null>(null); const [text, setText] = useState(''); const [at, setAt] = useState(''); const [daily, setDaily] = useState(false); const [extra, setExtra] = useState<TaskExtra>({}); const [more, setMore] = useState(NO_MORE);
+  const load = () => call<{ items: Task[] } & TaskExtra>('GET', '/rji/tasks').then(r => { setItems(r.items); setExtra(r); }).catch(e => setErr(e?.message ?? 'Could not load'));
   useEffect(() => { if (on) load(); }, [on]);
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai_tasks", "RAJI Tasks")} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
   return <View style={{ flex: 1 }}><Screen>
@@ -437,14 +439,16 @@ export function RjiTasks() {
     <Card><Field label={$t('app.screens.RjiTasks.text', 'Remind me to…')} value={text} onChangeText={setText} />
       <Field label={$t('app.screens.RjiTasks.when', 'When: "at 6 pm", "tomorrow", "in 2 hours"')} value={at} onChangeText={setAt} />
       <ToggleRow label={$t('app.screens.RjiTasks.daily', 'Every day at this time')} value={daily} onChange={setDaily} />
-      <Btn small title={$t('app.screens.RjiTasks.add', 'Add')} disabled={!at.trim()} onPress={() => call('POST', '/rji/tasks', { action: text.trim() ? 'remind' : 'summary', when: at.trim(), text: text.trim(), trigger: daily ? 'daily' : 'at' }).then(() => { show('Planned'); setText(''); setAt(''); load(); }).catch(e => setErr(e?.message ?? 'Not planned'))} /></Card>
+      {extra.full ? <MoreFields v={more} set={setMore} accent={k.accent} repeats={daily} /> : null}
+      <Btn small title={$t('app.screens.RjiTasks.add', 'Add')} disabled={!at.trim()} onPress={() => call('POST', '/rji/tasks', { action: text.trim() ? 'remind' : 'summary', when: at.trim(), text: text.trim(), trigger: daily ? 'daily' : 'at', ...(extra.full ? { priority: more.priority, ...(more.deadline.trim() ? { deadline: more.deadline.trim() } : {}), ...(daily && more.untilDays ? { untilDays: more.untilDays } : {}) } : {}) }).then(() => { show('Planned'); setText(''); setAt(''); setMore(NO_MORE); load(); }).catch(e => setErr(e?.message ?? 'Not planned'))} /></Card>
     <LoadState loading={!items && !err} err={err} onRetry={() => { setErr(null); load(); }} empty={items && items.length === 0 ? $t('app.screens.RjiTasks.empty', 'No tasks yet.') : null} />
-    {(items ?? []).map(t => <Card key={t.id}><Row title={t.action === 'remind' ? (t.payload?.text || 'Reminder') : 'Notification summary'} sub={`${when(t.dueAt)} · ${t.trigger} · ${t.status}${t.result ? ' · ' + t.result : ''}${t.error ? ' · ' + t.error : ''}`}
+    {extra.full && items ? <TaskList items={items as any} extra={extra} k={k} when={when} reload={load} show={show} /> : (items ?? []).map(t => <Card key={t.id}><Row title={t.action === 'remind' ? (t.payload?.text || 'Reminder') : 'Notification summary'} sub={`${when(t.dueAt)} · ${t.trigger} · ${t.status}${t.result ? ' · ' + t.result : ''}${t.error ? ' · ' + t.error : ''}`}
       right={t.status === 'waiting' || t.status === 'paused' ? <Chip label={$t("app.screens.RjiAi.remove", "Remove")} color={k.accent} onPress={() => call('DELETE', `/rji/tasks/${t.id}`).then(load).catch(e => setErr(e?.message))} /> : undefined} /></Card>)}
   </Screen>{toast}</View>;
 }
 
-export function RjiIntegrations() {
+export function RjiIntegrations({ navigation }: any) {
+  const sites = useConfig(x => (x.cfg.features as any).rjiSites === true);      // the website helper, OFF
   const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
   const [items, setItems] = useState<Integration[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = () => call<{ items: Integration[] }>('GET', '/rji/integrations').then(r => setItems(r.items)).catch(e => setErr(e?.message ?? 'Could not load'));
@@ -453,6 +457,7 @@ export function RjiIntegrations() {
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t("app.screens.RjiAi.connected_apps", "Connected apps")} sub={$t('app.screens.RjiIntegrations.sub', 'What RAJI may read and reply to. An app shows as unavailable until LoopVib has a working provider for it. No claim beyond that.')} />
     <LoadState loading={!items && !err} err={err} onRetry={() => { setErr(null); load(); }} />
+    {sites ? <Card onPress={() => navigation.navigate('RjiSites')}><Row icon="globe" title={$t('app.screens.RjiSites.title', 'Help with websites')} sub={$t('app.screens.RjiSites.entry', 'RAJI reads a page or fills a form; you send and pay yourself')} /></Card> : null}
     {(items ?? []).map(i => <Card key={i.id}><Row title={i.name} sub={i.status === 'unavailable' ? (i.error ?? 'Not available') : `${i.status === 'connected' ? 'Connected' : 'Off'} · ${i.permissions.join(', ') || 'no permissions'}`}
       right={i.status === 'unavailable' ? <Tag label={$t("app.screens.RjiAi.unavailable", "Unavailable")} color={k.soft} bg={k.surface} /> : <Chip label={i.status === 'connected' ? 'Disconnect' : 'Connect'} active={i.status === 'connected'} color={k.accent} onPress={() => call('PUT', `/rji/integrations/${i.id}`, { on: i.status !== 'connected' }).then(() => { show('Saved'); load(); }).catch(e => setErr(e?.message ?? 'Not saved'))} />} /></Card>)}
   </Screen>{toast}</View>;

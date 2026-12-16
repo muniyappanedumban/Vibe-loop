@@ -6,6 +6,7 @@ import { View, Text, Linking, Pressable } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Toggle, Btn, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
+import { WorkConsentRow } from './MyWork';
 import { useConsents, DOCS, DocKey, openDoc, NOT_PUBLISHED } from '../lib/consents';
 
 const when = (t: number | null) => (t ? new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
@@ -32,6 +33,7 @@ export function Consents({ navigation }: any) {
             <Pressable onPress={() => openDoc(d).then(ok => !ok && setMissing(m => ({ ...m, [d]: true })))} accessibilityRole="link" style={{ marginTop: 6 }}><Text style={{ color: C.violet, fontWeight: '700' }}>{$t("app.screens.Consents.read_it", "Read it →")}</Text></Pressable>
             {missing[d] ? <Text style={[T.small, { marginTop: 4 }]}>{NOT_PUBLISHED}</Text> : null}
           </Card>); })}
+        <WorkConsentRow navigation={navigation} />
         <Card style={{ marginTop: S.sm }}>
           <Text style={T.h3}>{$t("app.screens.Consents.withdraw_terms_or_privacy_consent", "Withdraw Terms or Privacy consent")}</Text>
           <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Consents.these_are_needed_to_run_your_account_so_", "These are needed to run your account, so withdrawing them means leaving LoopVib. You can delete your account (with a grace period) and download your data first.")}</Text>

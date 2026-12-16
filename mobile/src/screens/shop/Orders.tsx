@@ -9,7 +9,7 @@ import { C, S, T } from '../../theme/tokens';
 import { Btn, Card, Chip, Choices, Field, Header, LoadState, Row, useToast } from '../../components/UI';
 import { Icon } from '../../components/Icon';
 import { confirm } from '../../lib/dialog';
-import { downloadPdf } from '../../lib/downloadPdf';
+import { PaperFiles, billOf } from '../../shop/PaperFiles';
 import { date, dateTime, inr } from '../../lib/locale';
 import { openLinkSafely } from '../../lib/linkSafety';
 import { stateWord as oneTapWord, total, type OneTapOrder } from '../../lib/onetapRules';
@@ -77,7 +77,8 @@ export function ShopOrder({ route, navigation }: any) {
       {p.photos?.length ? <View style={[wrap, gap]}>{p.photos.map(x => <View key={x.url} accessible accessibilityLabel={$t('app.shop.pack_photo', 'Photo from the shop, {t}').replace('{t}', dateTime(x.at))}><Pic uri={x.url} size={72} /></View>)}</View> : null}
       {p.driver && p.state === 'picked_up' ? <Text style={{ color: C.ink }}>{p.driver.minutes === null ? $t('app.shop.driver', '{n} is bringing it').replace('{n}', p.driver.name) : $t('app.shop.driver_m', '{n} is bringing it, about {m} minutes').replace('{n}', p.driver.name).replace('{m}', String(p.driver.minutes))}</Text> : null}
       {p.doorCode && p.state === 'picked_up' ? <View style={{ ...gap, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: S.md }}><Text style={T.small}>{$t("app.screens.shop.Orders.delivery_code_tell_it_only_at_your_door", "Delivery code. Tell it only at your door.")}</Text><Text selectable style={{ color: C.ink, fontSize: 26, fontWeight: '800', letterSpacing: 4 }}>{p.doorCode}</Text></View> : null}
-      {p.problem ? <View style={{ ...gap, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: S.md }}><Text style={bold()}>{WHAT().find(([k]) => k === p.problem!.what)?.[1] ?? p.problem.what}</Text><Text style={T.small}>{problemWord(p.problem.state)}</Text>{p.problem.answer ? <Text style={{ color: C.ink, marginTop: 4 }}>{p.problem.answer}</Text> : null}
+      {p.problem ? <View style={{ ...gap, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: S.md }}><Text style={bold()}>{WHAT().find(([k]) => k === p.problem!.what)?.[1] ?? p.problem.what}</Text><Text style={T.small}>{problemWord(p.problem.state, p.problem.byStaff)}</Text>{p.problem.answer ? <Text style={{ color: C.ink, marginTop: 4 }}>{p.problem.answer}</Text> : null}
+        {p.problem.state === 'agreed' && (p.problem.back || p.problem.want === 'new') ? <Text style={[bold(), { marginTop: 4 }]}>{!p.problem.back ? $t('app.shop.pr_new', 'The shop sends you a new one.') : (p.problem.back.byHand ? $t('app.shop.pr_hand', 'You paid in cash, so the shop gives you {p} back itself.') : $t('app.shop.pr_back', '{p} goes back the way you paid.')).replace('{p}', inr(p.problem.back.amount))}</Text> : null}
         {canAskStaff(p.problem, Date.now()) ? <View style={[wrap, gap]}><Chip icon="bulb" label={$t('app.shop.ask_staff', 'Ask LoopVib staff')} onPress={() => run(async () => put(await shop.toStaff(id, p.id)))} /></View> : null}</View> : null}
       <View style={[wrap, gap]}>
         {p.service === 'courier' && !LEFT.includes(p.state) && has('ShopSend') ? <Chip icon="send" label={$t('app.shop.where_parcel', 'Where is it?')} onPress={() => navigation.navigate('ShopSend', { id: p.id })} /> : null}
@@ -96,7 +97,7 @@ export function ShopOrder({ route, navigation }: any) {
 }
 
 const WHAT = (): [string, string][] => [['damaged', $t('app.shop.p_damaged', 'It is damaged')], ['wrong', $t('app.shop.p_wrong', 'Wrong product')], ['missing', $t('app.shop.p_missing', 'Something is missing')], ['spoilt', $t('app.shop.p_spoilt', 'Not fresh')], ['other', $t('app.shop.p_other', 'Something else')]];
-const problemWord = (s: string): string => (({ open: $t('app.shop.pr_open', 'The shop has been told. It answers first.'), agreed: $t('app.shop.pr_agreed', 'The shop agreed'), refused: $t('app.shop.pr_refused', 'The shop said no'), staff: $t('app.shop.pr_staff', 'LoopVib staff are looking at it') } as Record<string, string>)[s] ?? $t('app.shop.pr_done', 'Decided'));
+const problemWord = (s: string, staff = false): string => staff ? (s === 'agreed' ? $t('app.shop.pr_staff_yes', 'LoopVib staff decided for you') : $t('app.shop.pr_staff_no', 'LoopVib staff decided for the shop')) : (({ open: $t('app.shop.pr_open', 'The shop has been told. It answers first.'), agreed: $t('app.shop.pr_agreed', 'The shop agreed'), refused: $t('app.shop.pr_refused', 'The shop said no'), staff: $t('app.shop.pr_staff', 'LoopVib staff are looking at it') } as Record<string, string>)[s] ?? $t('app.shop.pr_done', 'Decided'));
 export function ShopProblem({ route, navigation }: any) {
   const { id, part, name, lines = [] } = route?.params ?? {}; const [line, setLine] = useState<string | null>(null); const { toast, show } = useToast(); const [what, setWhat] = useState<string | null>(null); const [text, setText] = useState(''); const [media, setMedia] = useState<string[]>([]); const [want, setWant] = useState<'money' | 'new'>('money'); const [busy, setBusy] = useState(false);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
@@ -113,13 +114,12 @@ export function ShopProblem({ route, navigation }: any) {
 
 /** Every bill of the order: each store's own, LoopVib's for its fee, and a credit note when money went back. */
 export function ShopBill({ route }: any) {
-  const { id } = route?.params ?? {}; const { d, load, state } = useLoad(() => shop.bill(String(id)), [id]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const pdf = async () => { if (busy || !d?.pdf) return; setBusy(true); try { show(await downloadPdf(d.pdf, d.order)); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
+  const { id } = route?.params ?? {}; const { d, load, state } = useLoad(() => shop.bill(String(id)), [id]); const { toast, show } = useToast();
   return <ShopPage kept onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Orders.bill", "Bill")} sub={d?.order} />{state}
     {d ? <>{d.papers.map((p, n) => <Card key={`${p.number}${n}`} style={{ gap: 8, marginBottom: S.md }}><Text style={bold()}>{p.title}</Text><Text style={T.small}>{p.number}, {date(p.at)}</Text>
         {p.lines.map((l, i) => <View key={i}><View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md }}><Text style={{ color: C.ink, flex: 1 }}>{l.name} × {l.qty}</Text><Text style={{ color: C.ink }}>{inr(l.amount)}</Text></View>{l.off > 0 ? <Text style={T.small}>{$t('app.shop.bill_off', '{a} less {b} offer').replace('{a}', inr(l.full)).replace('{b}', inr(l.off))}</Text> : null}</View>)}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 }}><View style={{ flex: 1 }}><Text style={bold()}>{p.credit ? $t('app.shop.bill_back', 'Goes back to you') : $t('app.shop.total', 'Total')}</Text>{p.tax > 0 ? <Text style={T.small}>{$t('app.shop.bill_gst', 'GST in it: {t}').replace('{t}', inr(p.tax))}</Text> : null}</View><Text style={bold()}>{inr(p.total)}</Text></View>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 }}><View style={{ flex: 1 }}><Text style={bold()}>{p.credit ? $t('app.shop.bill_back', 'Goes back to you') : $t('app.shop.total', 'Total')}</Text>{p.tax > 0 ? <Text style={T.small}>{$t('app.shop.bill_before', 'Before GST: {t}').replace('{t}', inr(p.total - p.tax))}</Text> : null}{p.tax > 0 ? <Text style={T.small}>{$t('app.shop.bill_gst', 'GST in it: {t}').replace('{t}', inr(p.tax))}</Text> : null}</View><Text style={bold()}>{inr(p.total)}</Text></View>
         <Text style={T.small}>{$t("app.screens.shop.Orders.sold_by", "Sold by")} {p.gstin ? `${p.soldBy}, GST ${p.gstin}` : p.soldBy}</Text>{p.test ? <Text style={T.small}>{$t('app.shop.bill_test', 'Test payment. Not a real bill.')}</Text> : null}</Card>)}
       <Text style={T.small}>{$t("app.screens.shop.Orders.paid_with", "Paid with")}: {payWord(d.payWay, $t)}</Text>
-      <Btn style={gap} title={$t("app.screens.shop.Orders.save_the_pdf", "Save the PDF")} disabled={busy} onPress={pdf} /></> : null}</ShopPage>;
+      <View style={gap}><PaperFiles path={billOf({ order: String(id) })} name={d.order} show={show} /></View></> : null}</ShopPage>;
 }

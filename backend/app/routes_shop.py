@@ -37,7 +37,7 @@ def kinds_json(db: Session) -> list[dict]:
 
 def offers_json(db: Session, u: M.User, L: V.Look) -> list[dict]:
     if not L.on("shopOffers"): return []
-    live = {o["id"] for o in B.offers(db) if o["left"] is None or o["left"] > 0}; out = []
+    rows = [o for o in B.offers(db) if o["left"] is None or o["left"] > 0]; live = {o["id"] for o in rows} - B.used_up(db, u.id, rows); out = []
     for o in db.scalars(select(S.ShopOffer).where(S.ShopOffer.id.in_(live)).order_by(S.ShopOffer.at.desc()).limit(50)):
         s = db.get(ST, o.store_id) if o.store_id else None
         if s and (s.state != "open" or B.seller_gone(db, u, s)): continue
@@ -148,7 +148,7 @@ def put_cart(b: CartIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db
     if b.usePoints is not None: c.use_points = b.usePoints
     if "offer" in d:
         code = (b.offer or "").strip().upper() or None
-        if code and not any(o["code"] == code for o in offers_json(db, u, V.Look(db, u))): raise HTTPException(404, "This code doesn't work")
+        if code and not any(o["code"] == code for o in offers_json(db, u, V.Look(db, u))): raise HTTPException(409, "You have already used this code") if B.used_up(db, u.id, [o for o in B.offers(db) if o["code"] == code]) else HTTPException(404, "This code doesn't work")
         c.offer = code
     db.flush(); out = C.view(db, u, c)[0]; db.commit(); return out
 
@@ -167,6 +167,7 @@ def checkout(b: CheckIn, u: M.User = Depends(WRITE), db: Session = Depends(get_d
     B.need(db, u); assert_not_restricted(u); must_buy(db, u); C.cart_of(db, u, True); js, q, parts, _ = C.view(db, u)
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise OR._reply("sold_out", "Something in your cart changed. Please look again", js)
+    if any(p["json"].get("limit") for p in parts.values()): raise OR._reply("limit", "This order is outside the limits of the shop. Please look again", js)
     if not any(w["id"] == b.payWay and w["open"] for w in OR.pay_ways(db, u, [p["store"] for p in parts.values()])): raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
     for k in list(db.scalars(select(S.ShopHold.key).where(S.ShopHold.user_id == u.id, S.ShopHold.state == "held", ~select(O.id).where(O.buyer_id == u.id, O.pay_state == "waiting").exists()).distinct())): K.free(db, k)      # an older pay page of the same cart
     key = "pay-" + secrets.token_hex(12); want = [x for p in parts.values() for l in p["lines"] for x in V.Look(db, u).parts_of(l["item"], l["qty"], l["variant"].id if l["variant"] else "")]

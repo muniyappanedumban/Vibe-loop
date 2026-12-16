@@ -287,6 +287,14 @@ Object.assign(ADDON_SCREENS, { BusinessMessages, BusinessWeek, MessagePlans }); 
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
 Object.assign(ADDON_SCREENS, { RentVehicles, ShopVehicles });      // rental shops' own vehicles (features.shopVehicles, OFF)
+import { StayFind, TravelItem } from '../Stays';
+import { TravelListings } from '../TravelListings';
+import { TravelRequests } from '../TravelRequests';
+Object.assign(ADDON_SCREENS, { StayFind, TravelItem, TravelListings, TravelRequests });      // stays, tours, parking and requests (module 41: travelListings, travelRequests, rentalRecord, OFF)
+import { RjiSites } from '../RjiSites';
+Object.assign(ADDON_SCREENS, { RjiSites })      // RAJI website helper (OFF)
+import { AdsPlan } from '../AdsPlan';
+Object.assign(ADDON_SCREENS, { AdsPlan })      // Ads Manager by plan (OFF)
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
@@ -451,6 +459,11 @@ Object.assign(ADDON_SCREENS, { MediaKit, LoopRules, ContactNote, SpokenSearch })
 ADDON_ENTRIES.push({ route: 'SpecialAccounts', title: 'Special accounts', sub: 'For brands, creators and ambassadors', icon: 'star', module: 'glow' });
 ADDON_ENTRIES.push({ route: 'MediaKit', title: 'Media kit', sub: 'Your own numbers to share with brands', icon: 'chart', module: 'glow' },
   { route: 'SpokenSearch', title: 'Search what was said', sub: 'Words spoken in videos', icon: 'mic', module: 'glow' });
+// RAJI platform rows M5, M10, M14 (creator_deals.py, creator_peers.py, creator_team.py), all OFF
+import { RateCard, BrandDeals, SimilarCreators, AgencyDesk } from '../BrandDeals';
+Object.assign(ADDON_SCREENS, { RateCard, BrandDeals, SimilarCreators, AgencyDesk });
+ADDON_ENTRIES.push({ route: 'RateCard', title: 'Rate card', sub: 'Your prices for brands', icon: 'wallet', module: 'glow' }, { route: 'BrandDeals', title: 'Quotations', sub: 'Offers to brands, in plain words', icon: 'send', module: 'glow' },
+  { route: 'SimilarCreators', title: 'Creators like you', sub: 'Your numbers next to a group', icon: 'chart', module: 'glow' }, { route: 'AgencyDesk', title: 'Creators I look after', sub: 'For agencies', icon: 'users', module: 'glow' });
 import { GlowBusiness } from '../GlowBusiness';
 Object.assign(ADDON_SCREENS, { GlowBusiness });
 import { BusinessTeam } from '../BusinessTeam';
@@ -575,3 +588,10 @@ Object.assign(ADDON_SCREENS, { AllBusiness });
 // People of a chat, a call or a class draw together (sharedBoard, OFF)
 import { SharedBoard } from '../../chat/Board';
 Object.assign(ADDON_SCREENS, { SharedBoard });
+// LoopVib Passport: profile, store, rides and parcels (loopPassport, OFF)
+import { LoopPassport } from '../LoopPassport';
+Object.assign(ADDON_SCREENS, { LoopPassport });
+// My work (employees, OFF; stays open to read and take back) and colleges (campusBuzz + institutions, OFF)
+import { MyWork } from '../MyWork';
+import { Institution, Institutions } from '../Institutions';
+Object.assign(ADDON_SCREENS, { MyWork, Institutions, Institution });

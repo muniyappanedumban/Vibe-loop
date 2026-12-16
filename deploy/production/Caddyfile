@@ -40,6 +40,11 @@
 	redir /ads /ads/
 	handle_path /ads/* {
 		import csp_ads
+		# The admin's website switch, as on staging: served only while this site is ON with this address, else 404
+		forward_auth api:8000 {
+			uri /web-properties/gate?prop=adsPortal
+			header_up -Authorization
+		}
 		header X-Robots-Tag "noindex, nofollow"
 		@shell path / /index.html
 		header @shell Cache-Control "no-store"
@@ -50,6 +55,11 @@
 	redir /app /app/
 	handle_path /app/* {
 		import csp_app
+		# The admin's website switch, as on staging: served only while this site is ON with this address, else 404
+		forward_auth api:8000 {
+			uri /web-properties/gate?prop=webapp
+			header_up -Authorization
+		}
 		# signed-in area: never indexed; the HTML shell is never cached (hashed JS/CSS bundles still are)
 		header X-Robots-Tag "noindex, nofollow"
 		@shell path / /index.html
@@ -83,5 +93,11 @@
 	}
 	redir @oldpage https://{$WEB_HOST_NEW}{uri} 302
 	encode zstd gzip
+	# The admin's website switch, as on staging. /.well-known/ stays open: phones read it to let the app open our links.
+	@site not path /.well-known/*
+	forward_auth @site api:8000 {
+		uri /web-properties/gate?prop=landing
+		header_up -Authorization
+	}
 	reverse_proxy web:8080
 }

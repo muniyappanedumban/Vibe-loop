@@ -10,6 +10,7 @@ import { Fragment, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api, useApi, uploadFile } from '../api';
 import { BrandTools } from './BrandTools';
+import { BrandCross } from './BrandCross';
 import { PromoEdit } from './PromoEdit';
 import { MAKE_TABS, MakeSend, type MakeTab } from './MakeSend';
 import { may, type Make } from '../makeSend';
@@ -139,7 +140,8 @@ function BrandsTab({ go }: { go: Go }) {
               {x.status === 'active' ? 'Archive' : 'Restore'}</button> <button className="btn sm ghost" onClick={() => setOpen(open === x.id ? '' : x.id)}>Staff and drops</button></td></tr>)}
         </tbody></table>}</Gate>
     </Card>
-    {b.data?.filter(x => x.id === open).map(x => <BrandTools key={x.id + x.admins.join()} id={x.id} name={x.name} admins={x.admins} active={x.status === 'active'} reload={b.reload} />)}</>;
+    {b.data?.filter(x => x.id === open).map(x => <BrandTools key={x.id + x.admins.join()} id={x.id} name={x.name} admins={x.admins} active={x.status === 'active'} reload={b.reload} />)}
+    <BrandCross /></>;
 }
 
 const EMPTY_PROMO = { brandId: '', channel: 'card', klass: 'official', title: '', text: '', format: 'card', modules: ['glow'], surfaces: ['home'], media: null as PromoFull['media'] };

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """The "Hello RAJI" word files for Admin > RAJI > Voice (rji_voice wakeModel): reads an unzipped Vosk small model and prints its file list with SHA-256.
   python3 scripts/wake_files.py <unzipped folder> <https address the folder is served from> <version>
-It also looks for the words "hello", "hey" and "raji" in the model's word list. A word the model doesn't know is never heard: then "Hello RAJI" can't work with it.
+It also looks for the words "hello", "hey" and "raj" (what the app listens for, rjiAlways.ts WAKE) in the model's word list. A word the model doesn't know is never heard: then "Hello RAJI" can't work with it.
 Nothing is downloaded or uploaded here."""
 import hashlib, json, pathlib, re, sys
 
-WORDS = ("hello", "hey", "raji")
+WORDS = ("hello", "hey", "raj")
 
 def known(root: pathlib.Path) -> dict[str, bool]:
     """words.txt when the model has one, else the symbol table inside Gr.fst (each word: 4 bytes of length, then the word)."""
@@ -27,4 +27,4 @@ def manifest(root: pathlib.Path, base: str, version: str) -> dict:
 if __name__ == "__main__":
     if len(sys.argv) != 4: raise SystemExit(__doc__)
     root = pathlib.Path(sys.argv[1]); w = known(root); print(json.dumps(manifest(root, sys.argv[2], sys.argv[3]), indent=1))
-    miss = [k for k, v in w.items() if not v]; print("Words not in this model: " + ", ".join(miss) if miss else "All wake words are in this model.", file=sys.stderr); sys.exit(3 if "raji" in miss else 0)
+    miss = [k for k, v in w.items() if not v]; print("Words not in this model: " + ", ".join(miss) if miss else "All wake words are in this model.", file=sys.stderr); sys.exit(3 if "raj" in miss else 0)

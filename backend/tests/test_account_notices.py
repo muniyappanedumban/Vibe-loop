@@ -40,7 +40,8 @@ def test_words_ways_and_mail(client, admin, riya, on, monkeypatch):
         monkeypatch.setattr("app.signup_proof.says_proved", lambda db, u: True); A.told(db, "u1", "benefit.on", name="Gold", until="", once="g1"); assert A.told(db, "u1", "benefit.on", name="Gold", until="", once="g1") is False; db.commit()
         assert _last(db).params.get("noPush") is True and [m["title"] for m in _mails(db)] == ["Gold is on for your account"]
         sent = []; monkeypatch.setattr("app.providers.smtp.config", lambda db: {"host": "x"}); monkeypatch.setattr("app.v2common.real_email", lambda e: "a@b.test")
-        assert P.send_due(db, post=lambda cfg, **k: sent.append(k) or {"ok": True}) == 1 and "Gold" in sent[0]["subject"] and not _mails(db)
+        n = P.send_due(db, post=lambda cfg, **k: sent.append(k) or {"ok": True})
+        assert n == 1 and "Gold" in sent[0]["subject"] and not _mails(db)
 
 
 def test_a_groups_kind(client, riya, monkeypatch):

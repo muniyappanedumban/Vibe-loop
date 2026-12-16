@@ -1,13 +1,14 @@
 // "Hello RAJI" with the screen off (owner OK 15 Dec; features.rjiVoice247 OFF + the person's own voice247 switch).
 // Android: a microphone foreground service (Notifee) keeps an ongoing "RAJI is listening" notice the whole time, with a Stop button.
-// The listener is Vosk on the phone (react-native-vosk, MIT; models Apache-2.0): only the words "hello raji" are matched, no audio
+// The listener is Vosk on the phone (react-native-vosk, MIT; models Apache-2.0): only "hello raj(i)" and "hey raj(i)" are matched, no audio
 // is kept or sent anywhere. It never runs when the app is force-closed (Android stops it) and stops on low battery.
 // iOS has no such service: there it stays the foreground listener in rjiWake.ts. People never see how this works, only the notice.
 import { onLeave } from './accountScope';
 const os = () => { try { return require('react-native').Platform.OS as string; } catch { return 'unknown'; } };
 
 export type AlwaysState = 'off' | 'listening' | 'unavailable';
-export const WAKE = ['hello raji', 'hey raji', '[unk]'];
+// The word file doesn't know "raji"; its nearest known word is "raj". Vosk leaves out an unknown word, so "hello raji" here would become "hello" alone.
+export const WAKE = ['hello raj', 'hey raj', '[unk]'];
 const CHANNEL = 'raji-listening';
 let running = false; let vosk: any = null; let subs: any[] = [];
 
@@ -17,7 +18,7 @@ export function canRun(o: { admin: boolean; mine: boolean; os?: string; modelDir
 }
 
 /** Is a heard phrase the wake word? Vosk returns lower-case text. */
-export const isWake = (said: string) => /\b(hello|hey)\s+raji\b/i.test(said || '');
+export const isWake = (said: string) => /\b(hello|hey)\s+raji?\b/i.test(said || '');
 
 export type WakeModel = { version: string; files: { path: string; url: string; sha256: string }[] };
 /** Admin's fetch rules (owner 15 Dec): quiet = fetch by itself; cellular = mobile data allowed too; userButton = a setup row in settings. */

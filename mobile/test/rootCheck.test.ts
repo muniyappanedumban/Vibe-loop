@@ -11,6 +11,6 @@ test('asked only while the switch is on; a warning row, nothing blocked or sent'
 test('one warning per install after start, with one button; the app goes on', () => {
   const app = readFileSync(new URL('../App.tsx', import.meta.url), 'utf8');
   assert.match(app, /if \(feature\('rootedWarning'\) === true\) return require\('\.\/src\/lib\/rootCheck'\)\.warnOnce\(\)/);
-  assert.match(chk, /AsyncStorage\.getItem\(TOLD\)/); assert.match(chk, /await notify\(/);      // the app's own window: one button that closes it
+  assert.match(chk, /AsyncStorage\.getItem\(TOLD\)/); assert.equal((chk.match(/await notify\(/g) ?? []).length, 1);
   assert.doesNotMatch(chk, /signOut|exitApp|throw /);
 });

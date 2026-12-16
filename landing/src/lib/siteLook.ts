@@ -30,7 +30,7 @@ const SECTION_PAGES = ['contact', 'login', 'signup'];
 export const sectionOff = (look: SiteLook | null, part: string) => !!look?.off.includes(part);
 export type LookLink = { text: string; link: string };
 export type FeatureText = { tagline: string; summary: string };
-export type SiteLook = { texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[]; enterprise?: true; stores?: { play: string; appStore: string }; /** R190: the admin switched the Skyline design on for this website */ skyline?: boolean };
+export type SiteLook = { pay?: string[]; texts?: Record<string, string>; features?: Record<string, FeatureText>; hideFeatures?: string[]; banner: LookLink | null; header: LookLink[]; footer: LookLink[]; note: string; title: string; description: string; hideFromSearch: boolean; hidePages: string[]; off: string[]; enterprise?: true; stores?: { play: string; appStore: string }; /** R190: the admin switched the Skyline design on for this website */ skyline?: boolean };
 
 const words = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 /** A page of this website or an https address; anything else is no link at all. The server checks this too. */
@@ -52,7 +52,8 @@ export function readLook(answer: unknown, site: string, now: number): SiteLook |
   const gone = (Array.isArray(p?.modulesOff) ? p.modulesOff : []).filter((x: unknown): x is string => typeof x === 'string' && Object.hasOwn(PRODUCTS, x));
   const slugs = gone.flatMap((k: string) => PRODUCTS[k]).filter((x: string) => x.startsWith('/features/')).map((x: string) => x.slice(10));
   const sky = p?.skyline === true; const ent = p?.enterprise === true;
-  const l = p?.look && typeof p.look === 'object' ? p.look : off.length || gone.length || sky || ent ? {} : null;
+  const pay = (Array.isArray(p?.pay) ? p.pay : []).filter((x: unknown): x is string => typeof x === 'string').slice(0, 60);
+  const l = p?.look && typeof p.look === 'object' ? p.look : off.length || gone.length || sky || ent || pay.length ? {} : null;
   if (!l) return null;
   const text = words(l.banner?.text, 160); const until = l.banner?.until;
   return { banner: text && !(typeof until === 'number' && until > 0 && until <= now) ? { text, link: safeLink(l.banner?.link) } : null, header: links(l.header, 4), footer: links(l.footer, 8),
@@ -60,14 +61,23 @@ export function readLook(answer: unknown, site: string, now: number): SiteLook |
     hidePages: (Array.isArray(l.hidePages) ? l.hidePages : []).filter((x: unknown): x is string => typeof x === 'string' && HIDEABLE.includes(x)),
     ...(l.texts && typeof l.texts === 'object' ? { texts: Object.fromEntries(Object.entries(l.texts).map(([k, v]) => [k, words(v, 600)]).filter(([, v]) => v)) } : {}),      // B30: only when staff set some
     ...(l.features && typeof l.features === 'object' ? { features: Object.fromEntries(Object.entries(l.features).map(([k, v]) => [k, { tagline: words((v as FeatureText)?.tagline, 140), summary: words((v as FeatureText)?.summary, 600) }])) } : {}),
-    ...(Array.isArray(l.hideFeatures) || slugs.length ? { hideFeatures: [...(Array.isArray(l.hideFeatures) ? l.hideFeatures : []).filter((x: unknown): x is string => typeof x === 'string'), ...slugs] } : {}), off: [...off, ...gone], ...(sky ? { skyline: true } : {}), ...(ent ? { enterprise: true } : {}),
+    ...(Array.isArray(l.hideFeatures) || slugs.length ? { hideFeatures: [...(Array.isArray(l.hideFeatures) ? l.hideFeatures : []).filter((x: unknown): x is string => typeof x === 'string'), ...slugs] } : {}), off: [...off, ...gone], ...(pay.length ? { pay } : {}), ...(sky ? { skyline: true } : {}), ...(ent ? { enterprise: true } : {}),
     ...(storeLink(l.stores?.play, 'play.google.com') || storeLink(l.stores?.appStore, 'apps.apple.com') ? { stores: { play: storeLink(l.stores?.play, 'play.google.com'), appStore: storeLink(l.stores?.appStore, 'apps.apple.com') } } : {}) };
 }
 
 let pending: Promise<SiteLook | null> | null = null;
 function load(): Promise<SiteLook | null> {
   if (!config.apiBaseUrl) return Promise.resolve(null);
-  return pending ??= fetch(`${config.apiBaseUrl}/web-properties`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(j => readLook(j, 'landing', Date.now())).catch(() => null);
+  return pending ??= answer().then(j => readLook(j, 'landing', Date.now())).catch(() => null);
+}
+let asked: Promise<unknown> | null = null;
+const answer = (): Promise<unknown> => asked ??= fetch(`${config.apiBaseUrl}/web-properties`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null));
+/** Is another of our websites switched on? The server lists only those that are. No answer = no: a link must not lead to a closed site. */
+export const siteOpen = (list: unknown, key: string): boolean => Array.isArray(list) && list.some(x => x?.key === key);
+export function useSiteOpen(key: string): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => { let live = true; if (config.apiBaseUrl) answer().then(j => { if (live) setOpen(siteOpen(j, key)); }).catch(() => undefined); return () => { live = false; }; }, [key]);
+  return open;
 }
 /** R190: <html data-skyline> while the admin has the website's Skyline design on; removed otherwise (tokens.css reads it). */
 export function applySkyline(look: SiteLook | null, root: { dataset: Record<string, string | undefined> } | undefined = typeof document === 'undefined' ? undefined : document.documentElement): void {
@@ -91,3 +101,6 @@ export const shownFeatures = <T extends { slug: string; tagline: string; summary
 
 /** A part of a page the admin can switch off (SECTIONS): shown while the answer is on its way, and whenever it isn't switched off. */
 export function On({ part, children }: { part: string; children: React.ReactElement }) { return sectionOff(useSiteLook(), part) ? null : children; }
+
+/** Words about paying (owner 17 Dec): seen only once the admin switched that kind on for everybody. No answer yet, or an older server: not seen. Invoices and refunds are never behind this. */
+export const payShown = (look: SiteLook | null, kind: string): boolean => !!look?.pay?.includes(kind);

@@ -10,7 +10,7 @@ import pathlib, re
 APP_ROUTES = {
     "AllBusiness",      # Growth 05 (businessList OFF)
     "ShopCase", "ShopCases",
-    "LunchWeek", "RjiAds", "ShopHome",
+    "LunchWeek", "RjiAds", "ShopHome", "RjiSites",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
     "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
     "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack", "ShopParcel", "HelpNow", "LiftWork", "LiftVehicles",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
@@ -18,7 +18,9 @@ APP_ROUTES = {
     "ShopBrands", "ShopMyBanners", "MyDayJars",      # the shop's brand check and store banners, savings jars (extras/index.ts)
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "MessagePlans", "BusinessMessages", "BusinessWeek", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
+    "TravelRequests", "TravelListings",      # mobility.py
     "ShopPrints", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
+    "MyWork", "Institutions",      # employees.py, institutions.py (extras/index.ts)
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
     "BusinessComplain", "BusinessCases", "OwnApp", "OwnFamily", "FamilyPeople",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
     "LiftOrder",      # lift.py: the person's order (extras/index.ts)

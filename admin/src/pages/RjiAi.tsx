@@ -5,6 +5,7 @@ import { RjiLimits, RjiPrices } from './RjiLimits';
 import { RajiYesCard } from './RajiYesCard';
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
+import RajiSitesCard from './RajiSitesCard';
 import RjiGatewayCard from './RjiGatewayCard';
 import RjiLanguagesCard from './RjiLanguagesCard';
 import RjiInsightsCard, { RjiLessonsCard } from './RjiInsightsCard';
@@ -42,6 +43,9 @@ const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'RAJI c
 /** The ten new parts of the RAJI page (owner's yes, 16 Dec). Each session adds one line for its own part; the switch must be registered in the rji group on the server. */
 export const NEW_PARTS: [string, string][] = [
   ['rjiYes', 'A clear yes, with a receipt'],
+  ['rjiTaskList', 'One task list'],
+  ['rjiWhen', 'Tasks that wait for something'],
+  ['rjiSites', 'Help with websites'],
 ];
 const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business', 'Pets'] as const;
 /** The tabs in five groups, so a person sees at most five at a time (owner, 15 Dec). Every tab is in exactly one. */
@@ -206,6 +210,7 @@ export function RjiAi() {
       </tbody></table>
     </Card>}
     {tab === 'Voice' && <RjiLanguagesCard />}
+    {tab === 'Integrations' && <RajiSitesCard />}
     {tab === 'Integrations' && integ && <Card title="Integrations: what RAJI may read and reply to">
       <p className="muted">{integ.note} A person can connect only an integration that is available and configured; the others show as unavailable in the app, with this note.</p>
       <table className="tbl"><thead><tr><th>Integration</th><th>Available</th><th>Configured</th><th>Note shown to people</th></tr></thead><tbody>

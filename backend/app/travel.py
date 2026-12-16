@@ -20,7 +20,7 @@ READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
            "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks",
-           "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelPets", "travelFilter", "travelHome", "travelMap3d", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelRetiring", "travelSheet", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere", "travelGo"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelPets", "travelParking", "travelFilter", "travelHome", "travelMap3d", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelRetiring", "travelSheet", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere", "travelGo"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
@@ -40,6 +40,7 @@ PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStay
          "travelMap3d": "3D look of the map: a button that tilts the map, so near places are big and far ones small. The same map pictures, no new data (owner 14 Dec)",
          "travelFit": "Gyms, pools and play areas on the map, from open map data (My Day, owner 14 Dec)",
          "travelPets": "Animal doctors, pet shops, grooming and dog parks on the map, from open map data (RAJI pets)",
+         "travelParking": "Parking places on the map, from open map data. It never says that a place is free right now (owner 17 Dec, module 41)",
          "travelPublic": "Public spots on the map: parks, gardens, beaches, toilets, drinking water and libraries from open map data (owner 14 Dec)",
          "travelFilter": "One filter on the map: distance, open now (only where hours are known), 24 hours, vehicle, fuel, plug and rent given (owner 14 Dec)",
          "travelHome": "Travel home: big buttons and All India > state > district > town, without asking for the person's location (owner 14 Dec)",
@@ -59,7 +60,7 @@ MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSen
 PARTS |= {"travelCity3d": "Cities in 3D on the map (owner 16 Dec; old phones keep the flat map)", "travelMapVideo": "Map videos in Story maker: a short flight over a 3D place with your own words (owner 16 Dec)"}
 for _k in ("travelCity3d", "travelMapVideo"): BASE["features"].setdefault(_k, False)
 PARTS["travelGo"] = "Ways to go: car, bus, train or flight between two places, with the nearest station and the official site (owner 16 Dec; no key, nothing live)"
-MAP_KEYS = (*MAP_KEYS, "travelCity3d", "travelMapVideo")
+MAP_KEYS = (*MAP_KEYS, "travelCity3d", "travelMapVideo", "travelParking")
 # 16 Dec 2026 evening (travel_lines.py): metro, bus and flight are for looking only.
 PARTS |= {"travelLines": "Metro and bus lines on the map, with their stops in order, from open data you load (owner 16 Dec; show only, no booking)", "travelLive": "Live times at a stop: only where you typed a city's live feed; everywhere else people read 'no live times' (owner 16 Dec; the key is optional)",
           "travelBookLinks": "Official booking sites for trains, buses and flights, as buttons and links. Keep it off: the owner wants these three for looking only (16 Dec)"}
@@ -81,7 +82,8 @@ NEAR_KM = 5.0
 MORE = {"rental": ("travelRental", "Vehicle rental", ("car_rental", "motorcycle_rental", "scooter_rental", "bicycle_rental", "auto_rental")), "charge": ("travelChargers", "EV charging", ("charging_station",)),
         "night": ("travelNight", "Night places", ("bar", "pub", "nightclub")), "public": ("travelPublic", "Public spots", ("park", "garden", "beach", "toilets", "drinking_water", "library", "community_centre")),
         "fit": ("travelFit", "Gyms, pools and play areas", ("fitness_centre", "sports_centre", "swimming_pool", "playground")),
-        "pets": ("travelPets", "Pets", ("veterinary", "pet", "pet_grooming", "dog_park"))}   # bus and train: the layers above
+        "pets": ("travelPets", "Pets", ("veterinary", "pet", "pet_grooming", "dog_park")),
+        "parking": ("travelParking", "Parking", ("parking",))}   # bus and train: the layers above
 # The business list only (all_business, Growth 05): not a layer of the map. Made by scripts/osm_places.py from the same open file
 BUSINESS = {"learn": ("Schools and classes", ("school", "college", "classes")), "repair": ("Repairs and vehicles", ("repair", "vehicle_shop")), "home": ("Home and building", ("home_shop", "home_work", "electronics")), "wear": ("Clothes and jewellery", ("clothes", "tailor", "jewellery")),
             "care": ("Salons and laundry", ("salon", "laundry")), "office": ("Offices and services", ("office", "it_office", "travel_office")), "more": ("Books, sweets and more", ("books", "bakery"))}
@@ -646,6 +648,7 @@ class MoreIn(BaseModel):
     """Only what the shop or the open data gave. Nothing here is ever filled in by us."""
     wheels: list[Literal[2, 3, 4]] = Field(default_factory=list, max_length=3); fuel: list[Literal["petrol", "diesel", "electric", "cng"]] = Field(default_factory=list, max_length=4)
     plugs: list[Literal["ccs2", "type2", "socket", "swap", "chademo"]] = Field(default_factory=list, max_length=5); rent: str = Field("", max_length=60)
+    fee: Literal["", "yes", "no"] = ""; spaces: int = Field(0, ge=0, le=100_000)      # parking: only where the data says it
     part: str = Field("", max_length=60)      # the part of the town a street or place is in, only as the open data has it (15 Dec)
     road: str = Field("", max_length=80); floor: str = Field("", max_length=20)
 class PlaceIn(BaseModel):
@@ -723,15 +726,20 @@ def set_emergency(b: StateNumbersIn, a: M.User = Depends(WRITE), db: Session = D
 
 # Travel home (owner 14 Dec 2026, TRAVEL_14DEC 1): big buttons for what is open, and All India > state > district > town. Never asks for the person's place.
 HOME = (("map", "travelMap", "Map"), ("fuel", "travelNearMe", "Petrol"), ("health", "travelNearMe", "Hospital and pharmacy"), ("food", "travelNearMe", "Food"), ("views", "travelNearMe", "Tourist spots"),
-        ("rental", "travelRental", "Vehicle rental"), ("charge", "travelChargers", "EV charging"), ("public", "travelPublic", "Public spots"), ("fit", "travelFit", "Gyms, pools and play areas"), ("pets", "travelPets", "Pets"), ("night", "travelNight", "Night places"),
+        ("rental", "travelRental", "Vehicle rental"), ("charge", "travelChargers", "EV charging"), ("public", "travelPublic", "Public spots"), ("fit", "travelFit", "Gyms, pools and play areas"), ("pets", "travelPets", "Pets"), ("parking", "travelParking", "Parking"), ("night", "travelNight", "Night places"),
         ("travelBus", "travelBus", "Buses"), ("travelMetro", "travelMetro", "Metro and rail"), ("emergency", "travelEmergency", "Emergency help"), ("local", "travelLocal", "Local guide"), ("cost", "travelCost", "Trip cost"), ("go", "travelGo", "Ways to go"), ("list", "travelList", "Travel list"), ("trips", "travelTrips", "Trips"), ("drive", "travelDriveAlerts", "Road and speed alerts"))
+
+def _listed(db: Session, u: M.User) -> list[dict]:
+    """Stays, tours and parking of businesses, and one's own requests (mobility.py; each its own switch, OFF)."""
+    from .mobility import ASK, LIST, on
+    return [{"key": k, "name": n} for k, sw, n in (("listings", LIST, "Stays, tours and parking"), ("requests", ASK, "My travel requests")) if on(db, u, sw)]
 
 @router.get("/travel/home")
 def home(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u, "travelHome", side)
     from .map_shapes import map_name
     mapped = may(db, u, "travelMap", side)
-    return {"mapName": map_name(db), "buttons": [{"key": k, "name": n} for k, sw, n in HOME if may(db, u, sw, side) and (mapped or k in ("emergency", "local", "cost", "list", "trips")) and (k != "drive" or may(db, u, "travelRoadAlerts", side))],
+    return {"mapName": map_name(db), "buttons": [{"key": k, "name": n} for k, sw, n in HOME if may(db, u, sw, side) and (mapped or k in ("emergency", "local", "cost", "list", "trips")) and (k != "drive" or may(db, u, "travelRoadAlerts", side))] + _listed(db, u),
             "search": mapped and may(db, u, "travelVillages", side), "streets": mapped and may(db, u, "travelStreets", side), "forYou": mapped and may(db, u, "travelForYou", side), "ask": mapped and may(db, u, "travelAsk", side), "cities": areas(db) if mapped else []}
 
 @router.get("/travel/browse")
