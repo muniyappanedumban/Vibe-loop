@@ -5,6 +5,7 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "GET /shop/print-file/{pid}",      # shop_print (shopPrint OFF): the store's browser opens one file to print; a ticket given to the signed-in store, hash compared, two minutes, works once
     "GET /sealed-sender/key",      # L1514 sealed sender (sealedSender OFF): the server's public verify key, the same for everyone; nothing private in it
     "POST /sealed-sender/deliver/{uid}",      # L1514: no sign-in BY DESIGN (the server must not learn the sender); needs the recipient's access key (hash compared), IP rate limit, the same 401 for every failure, inbox capped
     "GET /auth/staff/google/config",      # staff sign-in with Google (staffGoogleSignIn OFF): on or off and the public client id for the button; never the allowed list

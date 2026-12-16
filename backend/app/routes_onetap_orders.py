@@ -185,6 +185,8 @@ def onetap_loop(stop, every_sec: int = 3600):
             with SessionLocal() as db: purge(db)
             from .onetap_requests import purge as requests_purge
             with SessionLocal() as db: requests_purge(db)
+            from .shop_print import sweep as prints_sweep      # the files of print jobs: hourly too
+            with SessionLocal() as db: prints_sweep(db)
         except Exception as e: log.error("onetap purge failed (%s)", type(e).__name__)
 
 

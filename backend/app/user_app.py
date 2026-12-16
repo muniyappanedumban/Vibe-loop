@@ -85,6 +85,7 @@ SETTINGS = [
     _s("limits.compareStaleHours", "global", "Price compare: hours a partner's price is shown", "int", 24, True, "R143: an older price isn't shown any more.", min=1, max=168),
     _s("limits.businessPlanSeats", "global", "Business plans: people in the business's workspace with the plan", "int", 0, True, "R153 (features.businessPlans, OFF): 0 = the plan adds nothing above the free limit.", min=0, max=1000),
     _s("limits.businessPlanUpdates", "global", "Business plans: updates the business may post a day with the plan", "int", 0, True, "R153 (features.businessPlans, OFF): 0 = the plan adds nothing above the free limit.", min=0, max=1000),
+    _s("limits.printKeepDays", "global", "Printing: days a customer's file is kept", "int", 7, True, "Files go when a job is collected, refused or called off. This is the most for a job nobody finishes.", min=1, max=30),
     _s("limits.onetapKeepDays", "global", "OneTap: days a finished order's text is kept", "int", 90, True, "R114 (vibeloop8): then the text and the person go from the row; the owner to confirm the number.", min=1, max=3650),
     _s("limits.assessmentMinutes", "global", "Assessment: minutes per test", "int", 30, True, "R96.", min=5, max=180),
     _s("limits.reactRatePerUser10m", "global", "Reactions + comment likes per person per 10 min", "int", 300, True, "Scale suite (vibeloop8): over this a person gets 429.", min=10, max=100_000),
