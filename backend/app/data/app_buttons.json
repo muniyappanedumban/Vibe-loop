@@ -82,6 +82,22 @@
   "Make my link",
   "Use this link"
  ],
+ "*:AllBusiness": [
+  "Add to a list",
+  "All",
+  "Another state",
+  "Ask to take it away",
+  "Choose a district",
+  "Close",
+  "Delete list",
+  "Make it and add",
+  "Near me",
+  "Open its page",
+  "Send",
+  "Show more",
+  "Show on VibeMap",
+  "This is my business"
+ ],
  "*:AltTexts": [
   "Describe your pictures",
   "Edit picture descriptions"
@@ -2112,6 +2128,7 @@
  ],
  "*:LiftDrive": [
   "Add a photo",
+  "Ask RAJI",
   "Before",
   "Call 112",
   "Cancel this order",
@@ -2134,6 +2151,8 @@
   "One by one",
   "Safety",
   "Save",
+  "See the lift",
+  "See the parcel",
   "Send to LoopVib",
   "Show it to people on my way",
   "Show me the way",
@@ -2875,6 +2894,7 @@
  ],
  "*:MyTrust": [
   "Add a document",
+  "Add a teaching paper",
   "Ask for a seal",
   "I agree",
   "PDF",
@@ -3406,6 +3426,7 @@
  "*:Pro": [
   "Add a file",
   "Add a service",
+  "All businesses",
   "Business account",
   "Close",
   "Companies",
@@ -3598,6 +3619,8 @@
   "Change it",
   "Choose a photo",
   "Hide the words",
+  "Keep the words in my notes",
+  "Kept in your notes",
   "RAJI reminds you",
   "Remind me",
   "Save the reminder",
@@ -4448,6 +4471,10 @@
  "*:TalkWays": [
   "Lately:"
  ],
+ "*:TeacherCheck": [
+  "Ask to be checked",
+  "Checked by us"
+ ],
  "*:TemplatePicker": [
   "All",
   "Back",
@@ -4888,6 +4915,8 @@
   "Add my own time",
   "Add note",
   "Add PIN",
+  "Add tag",
+  "Add task",
   "Add this area",
   "Add words",
   "Advanced",
@@ -4912,6 +4941,7 @@
   "Change the time",
   "Chat with this lead",
   "Check again",
+  "Check now",
   "Check the parts",
   "Choose hours",
   "Clear",
@@ -4964,6 +4994,7 @@
   "Hide the page",
   "Hold",
   "Hold until then",
+  "I have done it",
   "I have saved it",
   "I will answer",
   "in all",
@@ -5005,6 +5036,7 @@
   "Posted",
   "Previous month",
   "Print / save as PDF",
+  "Put together",
   "Quick setup",
   "Refresh",
   "Refresh balance",
@@ -5092,6 +5124,8 @@
   "Stop the test",
   "Submit for review",
   "Switch business",
+  "Take apart",
+  "Take away",
   "Take back",
   "Take back open invitations",
   "Take the mark off this ad",
@@ -5100,6 +5134,7 @@
   "Turn off",
   "Turn on",
   "Undo",
+  "Undo last step",
   "Undo touch-up",
   "Update",
   "Use",
