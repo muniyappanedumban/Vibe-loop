@@ -23,8 +23,8 @@ _AMT = r"(?:₹|rs\.?|inr)?\s?(\d[\d,]{0,11})(?:\s?(?:rupees|/-))?"
 JAR_IN = re.compile(r"\b(?:put|add|save|saved|keep|kept|note|move)\s+(?:aside\s+)?" + _AMT + r"\s+(?:aside\s+)?(?:in|into|to|for|towards)\s+(?:the |my |our )?(.{2,40}?)(?:\s+(?:savings? )?jar)\W*$", re.I)
 JAR_OUT = re.compile(r"\b(?:take|took|remove)\s+(?:out\s+)?" + _AMT + r"\s+(?:out\s+)?(?:of|from)\s+(?:the |my |our )?(.{2,40}?)(?:\s+(?:savings? )?jar)\W*$", re.I)
 FOCUS = re.compile(r"\b(?:focus|concentrate|work without (?:noise|calls|notifications))\b(?:.{0,12}?\b(\d{1,3})\s?(?:min|mins|minutes))?(?:.{0,12}?\bon (?:the |my )?(.{2,60}))?|\b(?:start|set)\b.{0,12}\b(?:(\d{1,3})\s?(?:min|mins|minutes)\s)?focus timer\b", re.I)
-HESCENE = re.compile(r"\b(?:make|create|design|prepare)\b.{0,20}\b(?:3d|three d|3-d)\b|\b3d (?:story|video|invitation|invite|banner)\b", re.I)
-AD = re.compile(r"^(?:raji[, ]+)?(?:please )?(?:empty my head|sort (?:this|these|it all) out|sort my thoughts)\W*(.*)$", re.I | re.S)
+SCENE = re.compile(r"\b(?:make|create|design|prepare)\b.{0,20}\b(?:3d|three d|3-d)\b|\b3d (?:story|video|invitation|invite|banner)\b", re.I)
+HEAD = re.compile(r"^(?:raji[, ]+)?(?:please )?(?:empty my head|sort (?:this|these|it all) out|sort my thoughts)\W*(.*)$", re.I | re.S)
 AD = re.compile(r"\b(?:make|create|design|prepare)\b.{0,16}\b(?:ad|ads|advert|advertisement)\b\s*(?:picture |image |poster )?(?:for|about|of)\b.{2,}", re.I)
 # (what the person may say, the switches that must be on for them, the screen, RAJI's line). The first that fits and is on wins.
 OPENS = [
