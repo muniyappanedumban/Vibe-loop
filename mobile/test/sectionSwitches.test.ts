@@ -17,7 +17,7 @@ test('account, safety and money-owed screens are never behind a switch', () => {
 test('every switched route is a real stack route, and Gate reads the switch', () => {
   const app = __RFS('App.tsx', 'utf8') + __RFS('src/screens/extras/index.ts', 'utf8');
   for (const r of Object.keys(SECTION_SWITCH)) assert.match(app, new RegExp(`[{ ,]${r}[,:\\s}]`), r);
-  assert.match(__RFS('src/components/Gate.tsx', 'utf8'), /sectionOn\(key/);
+  assert.match(__RFS('src/components/Gate.tsx', 'utf8'), /pageOpen\(s\.cfg as any, key\)/); assert.match(__RFS('src/lib/openDoor.ts', 'utf8'), /sectionOn\(key/);
 });
 test('discover off hides the Explore tab only', () => {
   const nav = ['Home', 'Explore', 'Create', 'Motion', 'Profile'].map(key => ({ key, enabled: true }));
@@ -41,7 +41,7 @@ test('first release: no ads and no payments means Ads Manager, boosts and money 
   for (const r of MONEY_STAYS_REACHABLE) { assert.equal(sectionOn(r, {}), true, r + ' stays reachable'); assert.equal(OPT_IN_ROUTES[r], undefined, r); }
   const x = __RFS('src/screens/Extras.tsx', 'utf8');
   assert.match(x, /keep\('Business'\) && sectionOn\('Business', feats\)/); assert.match(x, /keep\('Boosts'\) && sectionOn\('Boosts', feats\)/);
-  assert.match(__RFS('src/components/Gate.tsx', 'utf8'), /sectionOn\(key/);
+  assert.match(__RFS('src/components/Gate.tsx', 'utf8'), /pageOpen\(s\.cfg as any, key\)/); assert.match(__RFS('src/lib/openDoor.ts', 'utf8'), /sectionOn\(key/);
 });
 test('brand enquiries follow the server switch name brandEnquiries (not brandEnquiry)', () => {
   assert.equal(SECTION_SWITCH.BrandEnquiries, 'brandEnquiries'); assert.equal(SECTION_SWITCH.WorkWithMe, 'brandEnquiries');
