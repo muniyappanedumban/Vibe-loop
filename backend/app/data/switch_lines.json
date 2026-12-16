@@ -3499,6 +3499,10 @@
     "name": "Guides",
     "line": "Short drawn films that show how the shop works."
   },
+  "shopGames": {
+    "name": "Games while you wait",
+    "line": "An order on its way has a button to the games. The order stays on top, nothing can be won."
+  },
   "shopPicture": {
     "name": "Opening picture",
     "line": "A picture when the shop opens, once a day. One tap skips it."

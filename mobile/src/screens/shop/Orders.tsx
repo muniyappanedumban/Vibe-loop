@@ -12,9 +12,12 @@ import { openLinkSafely } from '../../lib/linkSafety';
 import { stateWord as oneTapWord, total, type OneTapOrder } from '../../lib/onetapRules';
 import { pickMedia } from '../../lib/media';
 import { uploadMedia } from '../../lib/uploads';
-import { t as $t, useSwitch } from '../../lib/config';
+import { t as $t, useConfig, useSwitch } from '../../lib/config';
+import { gamesOn } from '../../lib/games';
 import { canAskStaff, LEFT, payWord, stateWord, ownFits, stepsOf, stepWord } from '../../shop/rules';
-import { shop } from '../../shop/api';
+import { shop, usePart } from '../../shop/api';
+import { waitFor } from '../../shop/WaitingOrder';
+import { waitingPart } from '../../shop/waitRules';
 import { openPaymentResult } from '../Payments';
 import type { Order, OrderPart } from '../../shop/types';
 import { askShop, bold, Costs, failed, gap, head, needsSize, Pic, putLine, ShopPage, useLoad, wrap } from './bits';
@@ -53,7 +56,7 @@ function Steps({ p }: { p: OrderPart }) {
 const payNote = (s: string): string | null => (({ waiting: $t('app.shop.pay_waiting', 'Waiting for your payment. The shop sees the order when it is paid.'), back_all: $t('app.shop.pay_back_all', 'All of your money goes back to you.'), back_part: $t('app.shop.pay_back_part', 'Part of your money goes back to you.') } as Record<string, string>)[s] ?? null);
 export function ShopOrder({ route, navigation }: any) {
   const id = String(route?.params?.id ?? ''); const { d, load, put, state } = useLoad(() => shop.order(id), [id]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
+  const games = usePart('games'), gamesAre = useConfig(x => gamesOn(x.cfg.features)); const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
   useEffect(() => { if (!live) return; const t = setInterval(load, 30_000); return () => clearInterval(t); }, [live, load]);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); load(); } finally { setBusy(false); } };
   const has = (route: string) => navigation.getState?.()?.routeNames?.includes(route) === true;      // no button to a page this app doesn't have
@@ -84,7 +87,7 @@ export function ShopOrder({ route, navigation }: any) {
         <Chip icon="chat" label={$t("app.screens.shop.Orders.ask_the_shop", "Ask the shop")} onPress={() => run(async () => { if (d.convId) navigation.navigate('ChatRoom', { id: d.convId }); else await askShop(navigation, p.store.id, p.id); })} />
       </View></Card>)}
     {d ? <>{d.url ? <Btn title={$t("app.screens.shop.Orders.open_their_page", "Open their page")} onPress={() => { if (d.url) openLinkSafely(d.url); }} /> : null}<Text style={head()}>{$t("app.screens.shop.Orders.what_it_cost", "What it cost")}</Text><Costs costs={d.costs} total={d.total} name={$t('app.shop.total', 'Total')} /><Text style={[T.small, gap]}>{payWord(d.payWay, $t)}{d.address ? `\n${d.address.name}, ${d.address.text}, ${d.address.pin}` : ''}</Text>
-      <Card style={{ ...gap, paddingVertical: 4 }}><Row icon="bulb" title={$t("app.screens.shop.Orders.get_help_from_loopvib", "Get help from LoopVib")} onPress={() => navigation.navigate('ContactSupport', { about: d.number })} /></Card></> : null}
+      <Card style={{ ...gap, paddingVertical: 4 }}>{games && gamesAre && waitingPart(d) ? <Row icon="play" title={$t('app.shop.play', 'Play while you wait')} sub={$t('app.shop.play_sub', 'Your order stays on top')} onPress={() => { waitFor(d); navigation.navigate('GamesHub'); }} /> : null}<Row icon="bulb" title={$t("app.screens.shop.Orders.get_help_from_loopvib", "Get help from LoopVib")} onPress={() => navigation.navigate('ContactSupport', { about: d.number })} /></Card></> : null}
   </ShopPage>;
 }
 

@@ -62,7 +62,7 @@ export const shop = {
 /** What this person chose, the number on the cart and the products picked to compare: shared by the shop's pages, gone when the app closes. */
 export const useShop = create<{ mine: Mine | null; cart: number; compare: string[] }>()(() => ({ mine: null, cart: 0, compare: [] }));
 export const loadMine = () => shop.me().then(mine => useShop.setState({ mine })).catch(() => {});
-export const SWITCH: Record<Part, string> = { near: 'shopNear', offers: 'shopOffers', rewards: 'shopRewards', wishes: 'shopWishes', compare: 'shopCompare', videos: 'shopVideos', raji: 'shopRaji', priceDrop: 'shopPriceDrop', back: 'shopBack' };
+export const SWITCH: Record<Part, string> = { near: 'shopNear', offers: 'shopOffers', rewards: 'shopRewards', wishes: 'shopWishes', compare: 'shopCompare', videos: 'shopVideos', raji: 'shopRaji', priceDrop: 'shopPriceDrop', back: 'shopBack', games: 'shopGames' };
 /** A part is drawn only when admin has it on and the person didn't turn it off. */
 export const usePart = (p: Part): boolean => { const on = useSwitch(SWITCH[p]); const mine = useShop(s => s.mine?.parts[p]?.on !== false); return on && mine; };
 export const shopOn = () => (useConfig.getState().cfg.features as any)?.shop === true;

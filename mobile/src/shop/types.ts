@@ -32,7 +32,7 @@ export type Points = { points: number; worth: number | null; endsAt: number | nu
 export type Home = { address: Address | null; kinds: Kind[]; near: Product[]; picks: Product[]; offers: Offer[]; counts: { cart: number; coming: number; shops: number } };
 export type Found = { items: Product[]; total: number; shops: number; next: string | null };
 export type Repeat = { id: string; lines: { productId: string; variantId: string | null; name: string; qty: number }[]; every: 'day' | 'week'; days: number[]; minute: number; addressId: string | null; service: string; nextAt: number | null; state: 'on' | 'paused' | 'ended' };
-export const PARTS = ['near', 'offers', 'rewards', 'wishes', 'compare', 'videos', 'raji', 'priceDrop', 'back'] as const;
+export const PARTS = ['near', 'offers', 'rewards', 'wishes', 'compare', 'videos', 'raji', 'priceDrop', 'back', 'games'] as const;
 export type Part = (typeof PARTS)[number];
 export type Mine = { simple: boolean; parts: Record<Part, { allowed: boolean; on: boolean }> };
 // Other brands: a link and a promotion, nothing else.
