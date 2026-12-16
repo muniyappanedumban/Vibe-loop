@@ -89,6 +89,7 @@ def _set(f: F, state: str, why: str = "") -> None: f.state, f.state_at, f.why = 
 def on_paid(db: Session, o: M.Order) -> bool:
     """From the verified payment only (routes_money). True: it isn't kept, it goes back."""
     from . import lift
+    if (f := db.get(F, o.ref_id)) and f.kind == "person": lift.locked(db, f.order_id)      # the order first and then the fee, as a cancel and the clock do
     f = db.get(F, o.ref_id, with_for_update=True, populate_existing=True)
     if not f or f.state != "due": SP.start_refund(db, o.id, o.amount, "This fee was paid already"); return False
     f.ref = o.id
