@@ -114,6 +114,6 @@ export function ShopNear({ navigation }: any) {
     <View style={wrap}>{[1, 3, 10].map(k => <Chip key={k} label={`${k} km`} active={km === k} onPress={() => setKm(k)} />)}<Chip icon="pin" label={$t("app.screens.shop.Find.use_where_i_am", "Use where I am")} active={!!at} onPress={here} /></View>
     {mid && pins.length ? <PlacesMap at={mid} km={km} places={pins.map(s => ({ id: s.id, name: s.name, kind: s.kind ?? 'shop', lat: s.lat, lng: s.lng }))} bg={d?.map} onOpen={open} /> : null}
     <View style={gap}>{state}{d && !d.items.length ? <LoadState empty={$t('app.shop.near_none', 'No shop this near. Look further away.')} /> : null}</View>
-    {d?.items.length ? <Card style={{ paddingVertical: 4 }}>{d.items.map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.open ? (s.until ? $t('app.shop.open_until', 'Open until {t}').replace('{t}', s.until) : $t('app.shop.open', 'Open')) : $t('app.shop.closed', 'Closed now'), s.km === null ? '' : kmText(s.km)].filter(Boolean).join(', ')} onPress={() => open(s)} />)}</Card> : null}
+    {d?.items.length ? <Card style={{ paddingVertical: 4 }}>{d.items.map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.open ? (s.until === '24:00' ? $t('app.shop.open_midnight', 'Open until midnight') : s.until ? $t('app.shop.open_until', 'Open until {t}').replace('{t}', s.until) : $t('app.shop.open', 'Open')) : $t('app.shop.closed', 'Closed now'), s.km === null ? '' : kmText(s.km)].filter(Boolean).join(', ')} onPress={() => open(s)} />)}</Card> : null}
   </ShopPage>;
 }

@@ -13062,5 +13062,6 @@
   "app.shop.rules.online": "Online",
   "app.screens.shop.Find.near_you": "Near you",
   "app.shop.found_one": "1 product",
-  "app.shop.return_ask": "Ask the shop about sending it back"
+  "app.shop.return_ask": "Ask the shop about sending it back",
+  "app.shop.open_midnight": "Open until midnight"
 }
