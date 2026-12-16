@@ -350,7 +350,7 @@ import { GameVolleyball } from '../games16/Volleyball';
 Object.assign(ADDON_SCREENS, { GameLudo, GameCarrom, GameChess, GameGilliDanda, GameCricket, GameFootball, GameFootballMatch, GameRoad, GameRail, GameAkhada, GameBadminton, GameVolleyball });
 // R67: the person's own receipts (/me/invoices)
 import { MyReceipts, Transactions, MyReceipt } from '../MyReceipts';
-Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt });
+Object.assign(ADDON_SCREENS, { MyReceipts, MyReceipt, Transactions });
 import { MyTrust, MyTrustAsk, MyTrustDoc } from '../MyTrust';   // R123, strict OFF
 Object.assign(ADDON_SCREENS, { MyTrust, MyTrustAsk, MyTrustDoc });
 import { DualCamera } from '../DualCamera';   // M15, strict OFF
@@ -563,7 +563,7 @@ import { BillSend, Transaction } from '../Transactions';
 import { MyBills } from '../MyBills';      // features.ownBills, OFF
 import { FamilyPeople } from '../FamilyPeople';      // features.familyPeople, OFF
 Object.assign(ADDON_SCREENS, { FamilyPeople });
-Object.assign(ADDON_SCREENS, { OwnApp, MyBills, Transactions, Transaction, BillSend, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+Object.assign(ADDON_SCREENS, { OwnApp, MyBills, Transaction, BillSend, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { ShopDriverMoney } from '../../shop/DriverMoney';
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)
 import { ShopParcel, ShopParcelNew, ShopParcels } from '../../shop/ShopParcels';      // parcels (shop_parcels.py, OFF)

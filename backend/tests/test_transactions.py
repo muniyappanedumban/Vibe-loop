@@ -118,8 +118,9 @@ def test_confirmed_only_when_the_store_said_yes(client, riya, on):
 
 def test_the_chat_goes_with_the_account(client, on):
     from app.routes_trust import purge_user
-    from tests.conftest import login
-    h = login(client, f"bye{secrets.token_hex(4)}@example.com"); uid = me(client, h); oid = order(uid)
+    uid = f"bye{secrets.token_hex(6)}"
+    with SessionLocal() as db: db.add(M.User(id=uid, email=f"{uid}@example.com", handle=f"@{uid}", name="Bye", password_hash="!x", role="creator", hue=1, created_at=M.now_ms(), profile={}, settings={})); db.commit()
+    oid = order(uid)
     with SessionLocal() as db: RM.mark_paid(db, oid, "razorpay", 19900); db.commit()
     assert hush(uid)[1]
     with SessionLocal() as db: purge_user(db, db.get(M.User, uid), "test"); db.commit()
