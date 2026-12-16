@@ -7,7 +7,7 @@ import { call, online } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { isGone } from '../lib/gone';
 import { creator, useSocial, type Post } from '../store/useSocial';
-import { mediaUri } from '../screens/Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { Btn, Screen, Header } from './UI';
 import { MarkOr } from './Mark';
 import { Icon } from './Icon';

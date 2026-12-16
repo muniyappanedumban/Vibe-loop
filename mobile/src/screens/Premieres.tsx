@@ -12,7 +12,7 @@ import { call, useSession } from '../lib/api';
 import { jumpTo } from '../lib/glowFinds';
 import { useGet } from '../lib/useGet';
 import type { Post } from '../store/useSocial';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 
 type Msg = { id: string; by: string; name: string; text: string };
 type Prem = { id: string; postId: string; title: string; startAt: number; status: 'upcoming' | 'live' | 'ended'; positionSec: number; viewers: number; chat: boolean; mine: boolean; host: { name: string } | null; messages?: Msg[] };

@@ -6,7 +6,7 @@ import { WatchFeed } from '../components/WatchFeed';
 import { forgetBoosts, rememberBoosts } from '../lib/boostSeen';
 import { call, online } from '../lib/api';
 import { uid } from '../lib/util';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { feedList } from '../lib/postActions';
 import { useRemoved } from '../lib/flash';
 import { hide, watchList, type Hidden } from '../lib/watchFeed';

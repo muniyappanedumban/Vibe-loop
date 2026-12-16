@@ -12,7 +12,7 @@ import { pickMedia } from '../lib/media';
 import { askPlace } from '../lib/placePerm';
 import { placeNow } from '../lib/placeNow';
 import { uploadMedia } from '../lib/uploads';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { bodyOf, FUELS, fuelWord, kindLine, missing, nextForm, rentalsUrl, rentLine, formOf, WHEELS, wheelWord, type Form, type ForRent, type Mine } from '../lib/shopVehicles';
 
 const K = 'app.screens.ShopVehicles.';

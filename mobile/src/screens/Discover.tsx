@@ -23,7 +23,7 @@ import { C, S, T } from '../theme/tokens';
 import { Screen, Chip, Row } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { Media } from '../components/Lens';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { useSocial } from '../store/useSocial';
 import { useT, useConfig } from '../lib/config';
 import { loadExplorePage, exploreEmpty, type ExploreState } from '../lib/explorePages';

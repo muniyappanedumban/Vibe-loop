@@ -42,7 +42,7 @@ import { useConfig, useFeature, useStrings } from '../lib/config';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
 import { gridSet, postOf } from '../lib/viewerSet';
 import { Media } from '../components/Lens';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { useChat } from '../chat/useChat';
 import { Image, Linking } from 'react-native';
 import { useSession as useSess } from '../lib/api';

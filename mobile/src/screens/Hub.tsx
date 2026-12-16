@@ -49,7 +49,7 @@ import { creator, useSocial, followLabel } from '../store/useSocial';
 import { isVideoUrl, posterOf } from '../lib/uploads';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { ago } from '../lib/util';
 import { switchModule } from '../components/ModuleSwitch';
 import { chat, useChat } from '../chat/useChat';

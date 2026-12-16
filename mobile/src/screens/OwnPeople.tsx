@@ -16,7 +16,7 @@ import { chat, useChat } from '../chat/useChat';
 import { useShown } from '../chat/vault';
 import { withVault } from '../components/VaultGate';
 import { eats, foodLine, lostText, nextTimes, NONE, paise, spice, togetherText, without, type Family, type Me, type Notes, type Together, type Who } from '../lib/ownPeople';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { bold, failed, gap, head, useLoad, wrap } from './shop/bits';
 import { ownApi, type OwnApp } from './OwnApp';
 

@@ -16262,5 +16262,9 @@
   "app.raji.call.cap_stop": "Stop captions",
   "app.raji.call.cap_ask": "Ask for captions",
   "app.raji.call.cap_question": "{name} asks for captions. What each of you says is shown to the other as words. Nothing is kept.",
-  "app.raji.call.p_captions": "captions"
+  "app.raji.call.p_captions": "captions",
+  "app.lib.lazyPage.failed": "This page didn’t load. Check your internet connection and try again.",
+  "app.lib.lazyPage.again": "Try again",
+  "app.lib.lazyPage.back": "Back",
+  "app.lib.lazyPage.loading": "Loading"
 }

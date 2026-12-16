@@ -14,7 +14,6 @@ import { Screen, Header, Card, Row, Section, Btn, Field, Chip, Tag, Bar, useToas
 import { call, useSession } from '../../lib/api';
 import { uploadMedia } from '../../lib/uploads';
 import { ago } from '../../lib/util';
-import type { AddonEntry } from './B2';
 import { Mo } from '../../lib/motionKit';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -318,15 +317,3 @@ export function ShoutoutSwap() {
     {d?.history.length ? <CollapsibleSection screen="ShoutoutSwap" id="history" index={4} title={$t("app.screens.extras.B11.history", "History")}><Card>{d.history.map(s => <Row key={s.id} icon="archive" title={nameOf(s.other)} sub={`${s.status} · ${ago(s.updatedAt)}`} />)}</Card></CollapsibleSection> : null}
   </Screen>{toast}</View>;
 }
-
-export const SCREENS: Record<string, React.ComponentType<any>> = {
-  PlaylistPins, TwoTruthsGame, TwoTruthsRound, BucketBoard, BucketBoardPerson, ThrowbackThursday, VibeSwap, ShoutoutSwap,
-};
-export const ENTRIES: AddonEntry[] = [
-  { route: 'PlaylistPins', title: 'Playlist Pins', sub: 'Pin songs with a mood · top pins this week', icon: 'music', module: 'glow', flag: 'glow.playlistPins' },
-  { route: 'TwoTruthsGame', title: 'Two-Truths Game', sub: 'Two truths, one lie — Fans guess', icon: 'bulb', module: 'glow', flag: 'glow.twoTruths' },
-  { route: 'BucketBoard', title: 'Bucket Board', sub: 'Public bucket list · done with a photo', icon: 'check', module: 'glow', flag: 'glow.bucketBoard' },
-  { route: 'ThrowbackThursday', title: 'Throwback Thursday', sub: 'Weekly prompt · bring back an old post', icon: 'undo', module: 'glow', flag: 'glow.throwbackThursday' },
-  { route: 'VibeSwap', title: 'Vibe Swap', sub: 'Monthly random partner · swap a recommendation', icon: 'gift', module: 'glow', flag: 'glow.vibeSwap' },
-  { route: 'ShoutoutSwap', title: 'Shoutout Swap', sub: 'Trade shoutouts with creators your size', icon: 'star', module: 'glow', flag: 'glow.shoutoutSwap' },
-];

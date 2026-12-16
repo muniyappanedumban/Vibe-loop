@@ -240,13 +240,3 @@ function GiftPoolScreen({ route, navigation }: any) {
   </Screen>{toast}</View>;
 }
 export const GiftPool = withVault('GiftPool', GiftPoolScreen);
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { CheckInCircle, PlanBoard, BirthdayBuddy, RideRota, DecisionDice, GiftPool };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'CheckInCircle', title: 'Check-in Circle', sub: 'A daily mood check-in for group chats', icon: 'smile', module: 'hush', flag: 'hush.checkInCircle', needsConv: true },
-  { route: 'PlanBoard', title: 'Plan Board', sub: 'Shared plans with RSVPs', icon: 'calendar', module: 'hush', flag: 'hush.planBoard', needsConv: true },
-  { route: 'BirthdayBuddy', title: 'Birthday Buddy', sub: 'Never miss a birthday in the chat', icon: 'gift', module: 'hush', flag: 'hush.birthdayBuddy', needsConv: true },
-  { route: 'RideRota', title: 'Ride Rota', sub: 'Who’s driving and who’s riding', icon: 'compass', module: 'hush', flag: 'hush.rideRota', needsConv: true },
-  { route: 'DecisionDice', title: 'Decision Dice', sub: 'Vote or roll to decide', icon: 'bolt', module: 'hush', flag: 'hush.decisionDice', needsConv: true },
-  { route: 'GiftPool', title: 'Gift Pool', sub: 'Pledge toward a group gift', icon: 'heart', module: 'hush', flag: 'hush.giftPool', needsConv: true },
-];

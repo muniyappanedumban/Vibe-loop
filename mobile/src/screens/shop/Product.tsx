@@ -5,7 +5,7 @@ import { C, S, T } from '../../theme/tokens';
 import { Btn, Card, Chip, Choices, Field, Header, LoadState, Row, Tag, ToggleRow, useToast } from '../../components/UI';
 import { MediaViewer, type ViewerSource } from '../../components/MediaViewer';
 import { SkyStars } from '../../components/SkyGlyph';
-import { mediaUri } from '../Studio';
+import { mediaUri } from '../../lib/mediaUri';
 import { date, num } from '../../lib/locale';
 import { openLinkSafely } from '../../lib/linkSafety';
 import { pickMedia } from '../../lib/media';

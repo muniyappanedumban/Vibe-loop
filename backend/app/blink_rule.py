@@ -21,11 +21,12 @@ def for_some(s: M.Spark) -> bool: return bool(s.close) or s.include_ids is not N
 
 
 class Viewer:
-    def __init__(self, db: Session, u: M.User):
+    def __init__(self, db: Session, u: M.User, close: set | None = None, follows: set | None = None):
+        """close, follows: from a caller who has just read them (my_circles; everybody u follows, not a part of them)."""
         from .routes_feed import my_circles
         from .leaving import Blocked
-        self.db, self.u, self.blocked, self.close = db, u, Blocked(db, u.id), my_circles(db, u)
-        self.follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow")))
+        self.db, self.u, self.blocked, self.close = db, u, Blocked(db, u.id), my_circles(db, u) if close is None else close
+        self.follows = set(db.scalars(select(M.Edge.target).where(M.Edge.user_id == u.id, M.Edge.kind == "follow"))) if follows is None else follows
         self.authors: dict[str, M.User | None] = {}
 
     def load(self, ids) -> None:
