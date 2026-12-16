@@ -13,7 +13,7 @@ LV = lambda i, views, **k: {"id": i, "name": f"Level {i}", "views": views, "watc
 def eng(monkeypatch, client):
     w = {"views": 0, "watch": 0, "asked": [], "counted": [], "out": ""}
     def activity(db, uid, a, b): w["asked"].append((a, b)); return {"views": w["views"], "watch": w["watch"]}
-    def count(db, source, rows): w["counted"] += [(source, r["event"], r["paise"], r["campaign"]) for r in rows]; return [{"key": r["event"], "state": "out" if w["out"] else "estimated", "milli": 0, "why": w["out"]} for r in rows]
+    def count(db, source, rows): w["counted"] += [(source, r["event"], r["paise"], r["campaign"]) for r in rows]; return [{"key": r["event"], "state": "no" if w["out"] else "estimated", "milli": 0, "why": w["out"]} for r in rows]
     monkeypatch.setattr(R.income, "activity", activity); monkeypatch.setattr(R.income, "count", count); return w
 
 @pytest.fixture()
@@ -48,7 +48,8 @@ def test_one_level_for_one_month_once(me, eng):
 
 def test_milestone_once_and_a_refusal_shows_its_reason(client, riya, me, eng):
     _plan(milestones=[{"id": "m", "name": "First 100", "what": "views", "goal": 100, "paise": 500, "budget": "b"}]); _yes(me); eng["views"] = 99; _count(me); assert eng["counted"] == []
-    eng["views"], eng["out"] = 100, "budget"; _count(me); _count(me); assert len(eng["counted"]) == 1; g = client.get("/me/creator-rewards", headers=riya).json()["got"]; assert len(g) == 1 and g[0]["paise"] == 0 and g[0]["why"] == "budget" and "budget" not in str({k: x for k, x in g[0].items() if k != "why"})
+    eng["views"], eng["out"] = 100, "budget"; _count(me); _count(me); assert {c[1] for c in eng["counted"]} == {f"milestone:{me}:m"}; g = client.get("/me/creator-rewards", headers=riya).json()["got"]; assert len(g) == 1 and g[0]["paise"] == 0 and g[0]["why"] == "budget" and "budget" not in str({k: x for k, x in g[0].items() if k != "why"})
+    eng["out"] = ""; assert _count(me)["got"][0]["paise"] == 500; n = len(eng["counted"]); _count(me); assert len(eng["counted"]) == n      # the budget was raised: asked again, then never more
 
 def test_season_needs_joining_and_its_days(client, riya, me, eng):
     s = {"id": "holi", "name": "Holi", "what": "views", "goal": 5, "from": "2027-03-01", "to": "2027-03-10", "states": [], "levels": [], "rules": "", "paise": 0, "budget": ""}; _plan(seasons=[s]); _yes(me); eng["views"] = 9; _count(me); assert not _count(me)["got"]

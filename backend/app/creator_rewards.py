@@ -32,7 +32,7 @@ router = APIRouter(tags=["creator-rewards"])
 for _k in ("creatorLevels", "creatorMilestones", "creatorSeasons"):
     BASE["features"].setdefault(_k, False); META[_k] = ("money", "vibeloop3", "high", ["earn"])
 income.SOURCES["level"] = ("Level rewards", "creatorLevels"); income.SOURCES["milestone"] = ("Milestone rewards", "creatorMilestones"); income.SOURCES["campaign"] = ("Season campaigns", "creatorSeasons")
-NS, ME, SETTLE, KEEP, IST = "creator_rewards", "creator_rewards_me", 3, 200, timezone(timedelta(hours=5, minutes=30))
+NS, ME, SETTLE, KEEP, RETRY, IST = "creator_rewards", "creator_rewards_me", 3, 200, 30, timezone(timedelta(hours=5, minutes=30))
 EMPTY = {"levels": [], "milestones": [], "seasons": []}
 START = "2026-12-01"      # nothing was counted before the engine existed
 
@@ -68,13 +68,21 @@ def _may(db: Session, u: M.User, s: dict, level: str) -> bool:
 
 
 # ---------------------------------------------------------------- counting (the daily job)
+def _amount(db: Session, u: M.User, kind: str, x: dict, event: str, at: int) -> dict:
+    """A refusal keeps no row in the engine ("no"), so the same event may be asked again; it can still count only once."""
+    r = income.count(db, kind, [{"event": event, "creator": u.id, "kind": "reward", "ref": x["id"], "at": at, "paise": x["paise"], "campaign": x["budget"]}])[0]
+    return {"paise": 0, "why": r.get("why") or "Not counted"} if r["state"] in ("no", "out") else {"paise": x["paise"], "why": ""}
+
+def _again(db: Session, u: M.User, v: dict, p: dict, on: dict) -> None:
+    """An amount refused in the last RETRY days (budget used up, not approved yet) is asked again, only while staff still offer it."""
+    now = {(k, x["id"]): x for k, part in (("level", "levels"), ("milestone", "milestones"), ("campaign", "seasons")) if on[part] for x in p[part] if x["paise"] and not x.get("stopped")}
+    v["got"] = [{**g, **_amount(db, u, g["kind"], x, g["event"], g["for"])} if g["why"] and g["at"] > M.now_ms() - RETRY * 86_400_000 and (x := now.get((g["kind"], g["id"]))) else g for g in v["got"]]
+
 def _give(db: Session, u: M.User, v: dict, kind: str, x: dict, event: str, at: int) -> None:
     """Once for each event. An amount is only counted as an estimate by the engine, which may refuse it; the reason is kept for the person."""
     if any(g["event"] == event for g in v["got"]): return
-    got = {"event": event, "kind": kind, "id": x["id"], "name": x["name"], "at": M.now_ms(), "paise": x["paise"], "why": ""}
-    if x["paise"]:
-        r = income.count(db, kind, [{"event": event, "creator": u.id, "kind": "reward", "ref": x["id"], "at": at, "paise": x["paise"], "campaign": x["budget"]}])[0]
-        if r["state"] == "out": got |= {"paise": 0, "why": r["why"]}
+    got = {"event": event, "kind": kind, "id": x["id"], "name": x["name"], "at": M.now_ms(), "paise": 0, "why": "", "for": at}
+    if x["paise"]: got |= _amount(db, u, kind, x, event, at)
     from .competitions import _grant
     _grant(db, u.id, f"creator_{kind}", event.split(":", 2)[2][:60] if kind != "campaign" else x["id"], "reward", "server")
     v["got"] = [got, *v["got"]][:KEEP]
@@ -84,7 +92,7 @@ def count_for(db: Session, u: M.User, today: date | None = None) -> dict:
     """Everything this person reached and does not have yet. Locked, so two jobs at once give nothing twice; commits nothing."""
     today = today or _today(); row = kv_lock(db, ME, u.id, {"on": False}); v = {"months": {}, "seasons": [], "got": [], **(row.value or {})}; on = _flags(db, u)
     if v.get("on") is not True or not any(on.values()): return v
-    p = plan(db); month, a, b = _month_before(today)
+    p = plan(db); month, a, b = _month_before(today); _again(db, u, v, p, on)
     if on["levels"] and p["levels"] and month not in v["months"] and month >= v["since"][:7]:
         x = _reached(p["levels"], income.activity(db, u.id, max(a, v["since"]), b)); v["months"] = dict(sorted({**v["months"], month: x["id"] if x else ""}.items())[-24:]); v["level"] = x["id"] if x else ""
         if x: _give(db, u, v, "level", x, f"level:{u.id}:{x['id']}:{month}", _ms(b))
