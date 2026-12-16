@@ -121,6 +121,8 @@ Object.assign(ADDON_SCREENS, { ContactSupport, SupportTicket });
 // Cutroom · Join clips (#49)
 import { JoinClips } from '../JoinClips';
 Object.assign(ADDON_SCREENS, { JoinClips });
+import { StudioEditor } from '../StudioEditor';   // Creator Studio 1.0 (features.studioProjects, OFF)
+Object.assign(ADDON_SCREENS, { StudioEditor });
 // Studio effects (server FFmpeg; Creator PRD video tools)
 import { StudioFx } from '../StudioFx';
 Object.assign(ADDON_SCREENS, { StudioFx });
