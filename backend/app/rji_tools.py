@@ -80,20 +80,26 @@ def research(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Sessio
     """Answers only from the person's own RAJI memory and LoopVib's help pages, and names them. No web browsing."""
     _gate(db, u)
     from .rji_chat import memory_items
-    words = {w for w in re.findall(r"\w{3,}", b.q.lower())}
-    mine = sorted(((len(words & set(re.findall(r"\w{3,}", (m.get("text") or "").lower()))), m) for m in memory_items(db, u)), key=lambda x: -x[0])
-    notes = [{"id": m.get("id"), "text": (m.get("text") or "")[:400]} for n, m in mine if n > 0][:5]
+    from . import raji_meaning as RM
+    from .realtime import feature
+    wide = feature(db, u, "rajiMeaning") is True        # my LoopVib notes too, and other words for the same thing
+    if wide: notes = RM.find(db, u, b.q)
+    else:
+        words = {w for w in RM.words(b.q) if len(w) > 2}
+        mine = sorted(((len(words & set(RM.words(m.get("text") or ""))), m) for m in memory_items(db, u)), key=lambda x: -x[0])
+        notes = [{"id": m.get("id"), "text": (m.get("text") or "")[:400]} for n, m in mine if n > 0][:5]
+    told = [n for n in notes if not n.get("private")]      # a private note is shown to its owner and goes no further
     help_ = None
     try:
         from .rji_support import answer_for
         a = answer_for(db, u, b.q, "en", None)
         if a.get("answer") or a.get("title"): help_ = {"title": a.get("title"), "answer": (a.get("answer") or "")[:600], "sources": a.get("sources") or []}
     except Exception: help_ = None
-    src = "\n".join(["Your notes:"] + [f"- {n['text']}" for n in notes] + (["Help page: " + (help_["answer"] or help_["title"] or "")] if help_ else []))
-    out = _write(db, u, "Answer the question using ONLY the notes and help text given. If they do not contain the answer, reply exactly: NOT FOUND. " + KEEP, f"{src}\n\nQuestion: {b.q}") if (notes or help_) else None
+    src = "\n".join(["Your notes:"] + [f"- {n['text']}" for n in told] + (["Help page: " + (help_["answer"] or help_["title"] or "")] if help_ else []))
+    out = _write(db, u, "Answer the question using ONLY the notes and help text given. If they do not contain the answer, reply exactly: NOT FOUND. " + KEEP, f"{src}\n\nQuestion: {b.q}") if (told or help_) else None
     text = None if not out or out["text"].strip().upper().startswith("NOT FOUND") else out["text"].strip()[:2000]
     return {"answer": text, "model": out.get("model") if out else None, "yourNotes": notes, "help": help_, "found": bool(notes or help_),
-            "note": "RAJI looked only in your saved RAJI notes and LoopVib's help pages. It does not browse the web." + ("" if text else " No written answer: read the sources below.")}
+            "note": ("RAJI looked in your own notes, also for other words with the same meaning, and in LoopVib's help pages." if wide else "RAJI looked only in your saved RAJI notes and LoopVib's help pages.") + " It does not browse the web." + ("" if text else " No written answer: read the sources below.")}
 
 @router.get("/rji/tools/video-search")
 def video_search(q: str = Query(..., min_length=2, max_length=60), limit: int = Query(10, ge=1, le=20), u: M.User = Depends(current_user), db: Session = Depends(get_db)):

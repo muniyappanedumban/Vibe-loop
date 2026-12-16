@@ -15856,5 +15856,10 @@
   "app.teacher.done": "People see “Checked by us” where you teach",
   "app.teacher.again": "Not approved. You can ask again.",
   "app.teacher.ask_sub": "For tutors. A person looks at your papers. It costs nothing.",
-  "app.teacher.ask": "Ask to be checked"
+  "app.teacher.ask": "Ask to be checked",
+  "app.screens.RajiPaper.paper": "Paper",
+  "app.screens.RajiPaper.kept": "Kept in your notes",
+  "app.screens.RajiPaper.keep": "Keep the words in my notes",
+  "app.screens.RajiPaper.keptfind": "Ask RAJI tools to find it later, in your own words.",
+  "app.screens.RjiTools.frommine": "From your notes"
 }
