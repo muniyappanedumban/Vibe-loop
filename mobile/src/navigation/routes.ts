@@ -459,6 +459,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'HushNightOwl', folder: '222-hush-night-owl' },
   { name: 'HushGroupRoles', folder: '223-hush-group-roles', query: 'convId=cv_weekend' },
   { name: 'HushShopList', folder: '224-hush-shop-list', query: 'convId=cv_weekend' },
+  { name: 'SharedBoard', folder: '225b-shared-board', query: 'convId=cv_weekend' },
   { name: 'HushDeadlinePolls', folder: '225-hush-deadline-polls', query: 'convId=cv_weekend' },
   { name: 'HushVoiceNoteNotes', folder: '226-hush-voice-note-notes', query: 'convId=cv_weekend' },
   { name: 'HushChatStreak', folder: '227-hush-chat-streak', query: 'convId=cv_weekend' },

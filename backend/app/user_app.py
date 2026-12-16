@@ -36,6 +36,8 @@ SETTINGS = [
     _s("limits.roundVideoMaxSec", "hush", "Round video message: longest (seconds)", "int", 60, True, "features.roundVideo. The chat video limit applies too.", min=5, max=120),
     _s("limits.liveLocationMaxMin", "hush", "Live location: longest time (minutes)", "enum", 480, True, "features.liveLocation. It always ends by itself. Adults only; this can't be lowered.", options=[15, 60, 480]),
     _s("limits.liveLocationGroups", "hush", "Live location: also in groups", "bool", False, True, "features.liveLocation. Off: only in a chat with one person."),
+    _s("limits.sharedBoardHours", "hush", "Shared board: goes after this many hours without a new line", "int", 24, True, "features.sharedBoard", min=1, max=168),
+    _s("limits.sharedBoardMarks", "hush", "Shared board: most lines and texts on one board", "int", 600, True, "features.sharedBoard", min=50, max=2000),
     _s("limits.chatUpiMaxRupees", "hush", "UPI in chat: most one request may ask (₹)", "int", 2000, True, "features.chatUpi. The payer's own UPI app also applies its bank limits.", min=1, max=100000),
     _s("limits.orgDefaultSeats", "global", "Seats a new organisation workspace starts with", "int", 5, True, "Also counts for an organisation that has never saved anything in its workspace.", min=1, max=10000),
     _s("limits.postVideoMaxSec", "glow", "Full video max length (s)", "int", 60, True, "vlq #378: longest 'Full video' Drop after trimming (also the cap for videos in carousels).", min=5, max=3600),

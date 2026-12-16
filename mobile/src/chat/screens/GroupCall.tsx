@@ -17,6 +17,7 @@ import { rtcConfig } from '../../lib/callIce';
 import { micNow, tuneCamera, tuneHeard, tuneMine } from '../../lib/callSound';
 import { useSound } from '../../lib/soundPrefs';
 import { useHeadset } from '../../lib/soundNative';
+import { BoardOver, useBoardOn } from '../Board';
 import { hasControls } from '../../components/SoundControls';
 import { canShareScreen } from '../../lib/canShareScreen';
 import { t as $t } from '../../lib/config';
@@ -240,6 +241,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   const addOne = async (id: string) => { const r = await call<any>('POST', `/conv/${prm.convId}/members`, { ids: [id] }); await gp('/ring', 'POST', { id }).catch(() => {}); chat.loadAll().catch(() => {}); setSheet('people'); return r; };
   const name = (prm.title ?? '').replace(/^Call: /, '') || $t('app.chat.CallPeople.group_call', 'Group call'); const shown = big ? [...others].sort((a, b) => Number(b.id === big) - Number(a.id === big)) : others;
   const grow = (id: string) => (addOn ? { onPress: () => setBig(b => (b === id ? null : id)), accessibilityRole: 'button' as const, accessibilityHint: big === id ? $t('app.chat.CallPeople.smaller', 'Shows everyone the same size') : $t('app.chat.CallPeople.larger', 'Makes this person large') } : { disabled: true });
+  const boardOn = useBoardOn(), [board, setBoard] = useState(false), shutBoard = React.useCallback(() => setBoard(false), []);
   const [sndCfg, snd] = useSound(); const [sndOpen, setSndOpen] = useState(false); const loudOut = useHeadset() === 'none' && media === 'video';   // clear sound (clearSound, OFF); a big call (onSfu) keeps its own picture rules
   useEffect(() => { tuneMine(local.current, sndCfg, snd); peers.current.forEach(p => { tuneHeard(p.stream, sndCfg, snd, loudOut); if (!sharing && p.conn === 'connected') tuneCamera(p.pc, sndCfg, snd); }); }, [tick, sndCfg, snd, sharing, loudOut]);
   // R72 (vibeloop4, both OFF): tiles move smoothly when someone joins or leaves; a thin outline follows who is speaking (direct calls: each peer's own audio level from WebRTC stats, nothing sent anywhere)
@@ -325,10 +327,12 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
           {rooms && shareWorks && (onSfu || (media === 'video' && RTC?.mediaDevices?.getDisplayMedia)) && (may.screen || sharing) ? <Ev motionKey="hush.screen_share" kind="pop" trigger={sharing}><Btn word={$t('app.chat.GroupCall.w_share', 'Share')} on={sharing} icon="share" label={sharing ? 'Stop sharing screen' : 'Share screen'} onPress={toggleShare} /></Ev> : null}
           {bgOn && bgWorks && onSfu && media === 'video' && !camOff ? <Btn word={$t('app.chat.GroupCall.w_blur', 'Blur')} on={blur} icon="eye" label={blur ? 'Show my background' : 'Blur my background'} onPress={toggleBlur} /> : null}
           {bgOn && bgWorks && onSfu && media === 'video' && !camOff ? <Btn word={$t('app.chat.GroupCall.w_behind', 'Behind me')} on={backdrop !== 'none'} icon="image" label={backdrop === 'none' ? 'Picture behind me' : 'Behind me: ' + (require('../callBackdrops').backdropName(backdrop) ?? '')} onPress={nextPicture} /> : null}
+          {boardOn && prm.convId ? <Btn word={$t('app.chat.Board.word', 'Board')} on={board} icon="edit" label={$t('app.chat.Board.title', 'Shared board')} onPress={() => setBoard(true)} /> : null}
           {room?.host ? <Btn word={$t('app.chat.GroupCall.w_host', 'Host')} on={hostOpen} icon="gear" label={`Host controls${room.waiting?.length ? `, ${room.waiting.length} waiting` : ''}`} onPress={() => setHostOpen(!hostOpen)} /> : null}
           <Btn word={$t('app.chat.GroupCall.w_leave', 'Leave')} icon="close" label={$t("app.chat.screens.GroupCall.leave_call", "Leave call")} onPress={() => leave()} bg="#E5484D" />
         </>}
       </View>
+      {board && boardOn && phase === 'in' && prm.convId ? <BoardOver cid={prm.convId} onClose={shutBoard} /> : null}
       {sheet === 'add' && phase === 'in' ? <AddToCall not={[...people.map(p => p.id), ...(members ?? []).map((m: any) => m.id)]} onClose={() => setSheet('people')} onAdd={addOne} /> : null}
       {sheet === 'people' && phase === 'in' ? <CallPeople seats={seats} host={!!room?.host} rooms={rooms} locked={!!room?.locked} away={away} waiting={(room?.host ? room.waiting ?? [] : []).map(id => ({ id, name: waitingNames[id] ?? (members as any[])?.find(m => m.id === id)?.name ?? $t('app.chat.CallHost.someone', 'Someone') }))}
         onAdd={() => setSheet('add')} onClose={() => setSheet(null)} onLetIn={id => hostDo('POST', `/admit/${id}`)} onRing={id => gp('/ring', 'POST', { id })} onMuteAll={() => gp('/mute-all').then(() => setNote($t('app.chat.CallPeople.all_muted', 'Everyone else is muted'))).catch(e => setErr(e.message))} onLock={() => hostDo('PUT', '/lock', { on: !room?.locked })} /> : null}

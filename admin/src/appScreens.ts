@@ -41,7 +41,7 @@ export const APP_SCREENS: string[] = [
   'Inbox', 'Internships', 'InviteLink', 'JobDetail', 'Jobs', 'JoinClips', 'JoinCode', 'JoinLoop', 'KindnessStreak',
   'KnownAboutMe', 'Kudos', 'LanguageRegion', 'LeadFormFill', 'Learn', 'LearnRouteDetail', 'LearnRouteHome', 'LearnRouteList', 'LendAHand',
   'LendAHandNeed', 'LendLog', 'Library', 'LifeReel', 'LiftChoice', 'LiftFind', 'LiftGo', 'LiftJob', 'LiftMine',
-  'LiftOrder', 'LiftParcel', 'LiftTip', 'LiftTrips', 'LiftVehicles', 'LiftWork', 'LinksOpened', 'Live', 'LiveCamera',
+  'LiftOrder', 'LiftParcel', 'SharedBoard', 'LiftTip', 'LiftTrips', 'LiftVehicles', 'LiftWork', 'LinksOpened', 'Live', 'LiveCamera',
   'LiveRoom', 'LocalBuzz', 'LocalDealsBoard', 'LocalGuide', 'LocalJobs', 'LocalPulse', 'LockPost', 'LookSearch', 'LoopBattles',
   'LoopDetail', 'LoopPost', 'LoopPosts', 'LoopPulse', 'LoopRules', 'LoopSession', 'LoopSessions', 'LoopTools', 'Loops',
   'LostFoundBoard', 'LoveTrail', 'LunchWeek', 'Main', 'MakeCamera', 'MakerLink', 'Marketplace', 'Me', 'MeSection',

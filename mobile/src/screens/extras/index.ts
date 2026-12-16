@@ -532,3 +532,6 @@ Object.assign(ADDON_SCREENS, { ShopStoreLinks, ShopBrands, ShopMyBanners, ShopBa
 // Lift: send a parcel (lift + liftParcels, OFF)
 import { LiftParcel } from '../../lift/LiftParcel';
 Object.assign(ADDON_SCREENS, { LiftParcel });
+// People of a chat, a call or a class draw together (sharedBoard, OFF)
+import { SharedBoard } from '../../chat/Board';
+Object.assign(ADDON_SCREENS, { SharedBoard });

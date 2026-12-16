@@ -17,7 +17,7 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["business-chat"])
-BASE["features"].setdefault("orderProof", False); META["orderProof"] = ("chat", "vibeloop7", "normal", ["bizCatalog"])
+BASE["features"].setdefault("orderProof", False); META["orderProof"] = ("chat", "vibeloop7", "normal", [])      # chat orders and orders of the shop, each behind its own switch
 BASE["features"].setdefault("orderProofMust", False); META["orderProofMust"] = ("chat", "vibeloop7", "normal", ["orderProof"])
 STAGES = ("before", "packed", "pickup", "delivered")
 CHECKS = {"before": ("product", "number", "undamaged"), "packed": ("inside", "sealed", "label")}      # each is ticked by the person, none is assumed
