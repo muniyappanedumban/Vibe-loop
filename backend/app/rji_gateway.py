@@ -79,7 +79,7 @@ def run(cfg: dict, model: str, system: str, messages: list[dict], call) -> str |
     local = any(h in url for h in ("127.0.0.1", "localhost"))
     if local and cfg.get("minFreeRamMb") and (ram := free_ram_mb()) is not None and ram < int(cfg["minFreeRamMb"]): _count(cfg, model, feat, tier, refused=1); return None
     key = hashlib.sha256(json.dumps([asker, model, system, messages], ensure_ascii=False, sort_keys=True).encode()).hexdigest() if asker else None
-    mine = None
+    mine = other = None
     if key:
         with _lock:
             hit = _cache.get(key)

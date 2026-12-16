@@ -48,7 +48,7 @@ def test_poll_pictures(client, riya, sw):
     assert send(ha, [one, two]).status_code == 400 and send(riya, [one]).status_code == 400      # not theirs; one per choice
     assert send(riya, [None, None]).status_code == 200
     with SessionLocal() as db: assert db.get(M.MediaGrant, (one.split("/")[-1].split(".")[0], cid)) is not None
-    assert client.delete(f"/messages/{r.json()['id']}", headers=riya).status_code == 200
+    got = client.delete(f"/messages/{r.json()['id']}", headers=riya); assert got.status_code == 200
     with SessionLocal() as db: assert db.get(M.MediaGrant, (one.split("/")[-1].split(".")[0], cid)) is None      # unsent: closed to the chat
     sw("chatPollPics", False); assert send(riya, [one, two]).status_code == 403 and send(riya, None).status_code == 200
 
@@ -65,7 +65,7 @@ def test_photo_sticker(client, riya, sw):
     ha, a = who(client, 1); assert client.post("/media/photo-sticker", headers=ha, json={"url": url}).status_code == 404      # somebody else's photo
     flat = cv2.imencode(".png", np.full((300, 300, 3), 127, np.uint8))[1].tobytes(); assert client.post("/media/photo-sticker", headers=riya, json={"url": upload(client, riya, flat)}).status_code == 422
     assert [x["id"] for x in client.get("/me/photo-stickers", headers=riya).json()["items"]][0] == r.json()["id"]
-    sw("photoSticker", False); assert client.delete(f"/me/photo-stickers/{r.json()['id']}", headers=riya).status_code == 200
+    sw("photoSticker", False); got = client.delete(f"/me/photo-stickers/{r.json()['id']}", headers=riya); assert got.status_code == 200
     with SessionLocal() as db: assert r.json()["id"] not in db.get(M.KV, ("photostick", "usr_riya")).value["ids"]
 
 def video(by, aud="public"):
@@ -118,5 +118,5 @@ def test_secret_code(client, riya, sw):
     assert code(hb, "mango tree").status_code == 429      # five tries, then an hour
     with SessionLocal() as db: db.delete(db.get(M.KV, ("codetry", f"{pid}:{b}"))); db.add(M.Edge(user_id="usr_riya", kind="block", target=b)); db.commit()
     assert code(hb, "mango tree").status_code == 404 and client.get("/users/usr_riya/code-posts", headers=hb).json()["items"] == []; apart("usr_riya", b)
-    sw("codePosts", False); assert code(hb, "mango tree").status_code == 404 and client.delete(f"/posts/{pid}/code", headers=riya).status_code == 200
+    sw("codePosts", False); assert code(hb, "mango tree").status_code == 404; got = client.delete(f"/posts/{pid}/code", headers=riya); assert got.status_code == 200
     with SessionLocal() as db: assert db.get(M.KV, ("codepost", pid)) is None

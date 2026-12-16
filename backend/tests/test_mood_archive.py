@@ -37,7 +37,7 @@ def test_only_mine_only_after_turning_it_on(client, riya, open_):
     client.post(f"/status/{after}/view", headers=one, json={"moji": 5}); age(100, before, after, pic, his); clean()
     assert not there(before) and not there(his) and set(ids(client, riya)) == {after, pic}
     for h in (one, riya): assert client.get(f"/status/{after}/mood", headers=h).status_code == 404 and after not in [x["id"] for x in client.get("/status", headers=h).json()]      # ended for everyone, as before
-    assert turn(client, one).json()["kept"] == 0 and client.get(f"{A}/{after}", headers=one).status_code == 404 and client.delete(f"{A}/{after}", headers=one).status_code == 404
+    assert turn(client, one).json()["kept"] == 0; assert client.get(f"{A}/{after}", headers=one).status_code == 404; got = client.delete(f"{A}/{after}", headers=one); assert got.status_code == 404
     x = client.get(f"{A}/{after}", headers=riya).json(); assert (x["views"], x["reactions"]) == (1, 1) and "u1" not in str(x)
     assert client.get(client.get(f"{A}/{pic}", headers=riya).json()["media"]["url"]).status_code == 200
 
@@ -48,8 +48,8 @@ def test_pages_go_back_in_time(client, riya, open_):
     assert sorted(seen) == sorted(all_) and len(set(seen)) == 5 and client.get(f"{A}?before=x", headers=riya).status_code == 400
 
 def test_delete_one_takes_its_file(client, riya, open_):
-    turn(client, riya); s, f = photo(client, riya); assert client.delete(f"{A}/{s}", headers=riya).status_code == 404      # still showing: deleted from the Mood itself
-    age(100, s); clean(); assert client.delete(f"{A}/{s}", headers=riya).status_code == 200 and not there(s) and not kv("mood_kept")
+    turn(client, riya); s, f = photo(client, riya); got = client.delete(f"{A}/{s}", headers=riya); assert got.status_code == 404      # still showing: deleted from the Mood itself
+    age(100, s); clean(); got = client.delete(f"{A}/{s}", headers=riya); assert got.status_code == 200; assert not there(s); assert not kv("mood_kept")
     with SessionLocal() as db: assert db.get(M.MediaFile, f).scan_status == "blocked"
 
 def test_stopping_keeps_or_deletes(client, riya, open_):
@@ -67,7 +67,7 @@ def test_staff_off_closes_and_never_deletes(client, admin, riya, open_):
     assert client.get(A, headers=riya).status_code == 404 and client.get(f"{A}/{old}", headers=riya).status_code == 404
     new = post(client, riya); age(100, new); clean(); assert there(old) and not there(new)
     assert client.get("/me/moods/rules", headers=riya).json()["archive"]["kept"] == 1
-    assert client.delete(A, headers=riya).json()["deleted"] == 1 and not there(old)
+    got = client.delete(A, headers=riya); assert got.json()["deleted"] == 1; assert not there(old)
 
 def test_staff_one_person_numbers_and_most(client, admin, riya, open_):
     P = "/admin/moods/archive/person"; turn(client, riya); s, _ = photo(client, riya); n = client.get("/admin/moods/archive", headers=admin).json()
@@ -91,7 +91,7 @@ def test_own_off_of_the_archive(client, riya, open_): turn(client, riya); own_of
 def test_a_reported_one_is_decided_as_before(client, admin, riya, open_):
     turn(client, riya); s, f = photo(client, riya); assert client.post("/reports", headers=u(client, "u1"), json={"target": f"status:{s}", "reason": "Bullying"}).status_code == 200
     age(100, s); clean(); rep = client.get("/admin/moods/reports", headers=admin).json()[0]; assert rep["state"] == "here"
-    assert client.delete(f"{A}/{s}", headers=riya).status_code == 200 and client.get("/admin/moods/reports", headers=admin).json()[0]["state"] == "held"      # the person deletes it; staff still decide
+    got = client.delete(f"{A}/{s}", headers=riya); assert got.status_code == 200; assert client.get("/admin/moods/reports", headers=admin).json()[0]["state"] == "held"      # the person deletes it; staff still decide
     s2 = post(client, riya); client.post("/reports", headers=u(client, "u1"), json={"target": f"status:{s2}", "reason": "Bullying"}); age(100, s2); clean()
     r2 = next(x for x in client.get("/admin/moods/reports", headers=admin).json() if x["state"] == "here")
     assert client.patch(f"/admin/reports/{r2['id']}", headers=admin, json={"status": "removed", "reasonCode": "spam"}).status_code == 200 and not there(s2) and not kv("mood_kept")

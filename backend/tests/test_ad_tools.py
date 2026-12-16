@@ -36,7 +36,7 @@ def test_festivals_need_a_checker_and_fit_the_state(client, admin, riya, monkeyp
     s = tn[1]["steps"]; assert [(x["step"], x["sells"], x["past"]) for x in s] == [("show", True, False), ("early", True, False), ("greeting", False, False)] and s[2]["date"] == far
     assert [x["past"] for x in tn[0]["steps"]] == [True, True, False]      # too late for the first two
     assert "by" not in str(tn[0].keys()) and [x["name"] for x in client.get("/business/festivals?state=KL", headers=riya).json()["items"]] == ["Shop day"]
-    assert client.delete(f"/admin/ads/festivals?date={far}&name=Pongal", headers=admin).status_code == 200
+    got = client.delete(f"/admin/ads/festivals?date={far}&name=Pongal", headers=admin); assert got.status_code == 200
     assert [x["name"] for x in client.get("/business/festivals?state=TN", headers=riya).json()["items"]] == ["Shop day"]
 
 

@@ -69,7 +69,8 @@ const badListed = [...listed].filter(t => !reg.has(t)).sort();
 const wt = read('src/lib/webTarget.ts');
 const webOk = new Set([...wt.matchAll(/'([A-Z][A-Za-z0-9]+)'/g)].map(m => m[1]));
 for (const m of wt.matchAll(/\b([A-Z][A-Za-z0-9]+):\s*\{/g)) webOk.add(m[1]);
-const ex = existsSync('scripts/web-excluded.json') ? new Set(JSON.parse(read('scripts/web-excluded.json'))) : new Set();
+let exText = '[]'; try { exText = read('scripts/web-excluded.json'); } catch { /* no list yet */ }
+const ex = new Set(JSON.parse(exText));
 const notOnWeb = [...listed].filter(t => !webOk.has(t) && !ex.has(t)).sort();
 if (process.argv.includes('--write-web-excluded')) { const all = [...listed].filter(t => !webOk.has(t)).sort(); (await import('node:fs')).writeFileSync('scripts/web-excluded.json', JSON.stringify(all, null, 0).replace(/,/g, ',\n') + '\n'); }
 console.log(JSON.stringify({ registered: reg.size, navigateTargets: targets.size, listed: listed.size, unregisteredTargets: badTargets, unregisteredListed: badListed, notOnWebAndNotExcluded: notOnWeb }, null, 1));

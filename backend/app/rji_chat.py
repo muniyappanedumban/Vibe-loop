@@ -262,6 +262,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
 
 @router.post("/rji/chat")
 def chat(b: ChatIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    left = None
     if b.talk:
         from .realtime import feature
         from .rji_ai import gate
