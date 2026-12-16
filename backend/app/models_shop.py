@@ -53,11 +53,11 @@ class ShopStaff(Base):
 
 class ShopKind(Base):
     """The tree of kinds. gst_bps: None until the admin fills it in. asks: what is asked about a product of this kind. needs: papers, "fssai" (needed) or {"paper", "how": needed | optional}.
-    checked_by: raji, person or both; None = as the kind above. closed: the law asks for a licence, so nobody sells this before staff open the kind."""
+    checked_by: raji, person or both; None = as the kind above. closed: the law asks for a licence, so nobody sells this before staff open the kind. brand_first: a person sees a paper of the brand before such a product is shown; None = as the kind above."""
     __tablename__ = "shop_kinds"
     id: Mapped[str] = mapped_column(String(60), primary_key=True); parent_id: Mapped[str | None] = mapped_column(String(60), nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(60)); icon: Mapped[str] = _words(30); pos: Mapped[int] = mapped_column(Integer, default=0)
-    gst_bps: Mapped[int | None] = mapped_column(Integer, nullable=True); asks: Mapped[list] = _list(); needs: Mapped[list] = _list(); checked_by: Mapped[str | None] = mapped_column(String(8), nullable=True); closed: Mapped[bool] = mapped_column(Boolean, default=False); active: Mapped[bool] = mapped_column(Boolean, default=True)
+    gst_bps: Mapped[int | None] = mapped_column(Integer, nullable=True); asks: Mapped[list] = _list(); needs: Mapped[list] = _list(); checked_by: Mapped[str | None] = mapped_column(String(8), nullable=True); closed: Mapped[bool] = mapped_column(Boolean, default=False); brand_first: Mapped[bool | None] = mapped_column(Boolean, nullable=True); active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 # ---------------------------------------------------------------- products and stock
@@ -278,3 +278,19 @@ class ShopBanner(Base):
     pay_state: Mapped[str] = mapped_column(String(10), default="none"); pay_order_id: Mapped[str | None] = mapped_column(String(40), nullable=True); paid_at: Mapped[int | None] = _when(); state: Mapped[str] = mapped_column(String(10), default="draft"); reason: Mapped[str] = _words(300)
     key: Mapped[str] = mapped_column(String(80)); promotion_id: Mapped[str | None] = mapped_column(String(40), nullable=True); decided_by: Mapped[str | None] = mapped_column(String(40), nullable=True); decided_at: Mapped[int | None] = _when(); at: Mapped[int] = _at()
     __table_args__ = (UniqueConstraint("person_id", "key", name="uq_shop_banner_once"), Index("ix_shop_banners_slot", "slot_id", "until_at", postgresql_where=text("state IN ('waiting', 'approved')")), Index("ix_shop_banners_store", "store_id", "at"))
+
+class ShopOwnLink(Base):
+    """One person and one of the owner's own apps (own_apps.py): wanted or hidden, "tell me when it comes here", joined or not. The token is sealed, has few rights and is the other app's to end."""
+    __tablename__ = "shop_own_links"
+    id: Mapped[str] = _id("sow"); user_id: Mapped[str] = mapped_column(ForeignKey("users.id")); app: Mapped[str] = mapped_column(String(40)); wanted: Mapped[bool] = mapped_column(Boolean, default=True); tell: Mapped[bool] = mapped_column(Boolean, default=False)
+    state: Mapped[str] = mapped_column(String(8), default="no"); ask_enc: Mapped[str | None] = mapped_column(Text, nullable=True); ask_until: Mapped[int | None] = _when(); token_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    person_hash: Mapped[str | None] = mapped_column(String(64), nullable=True); roles: Mapped[list] = _list(); store_id: Mapped[str | None] = mapped_column(ForeignKey("shop_stores.id"), nullable=True); joined_at: Mapped[int | None] = _when(); at: Mapped[int] = _at()
+    __table_args__ = (UniqueConstraint("user_id", "app", name="uq_shop_own_link_once"), UniqueConstraint("app", "person_hash", name="uq_shop_own_link_person"), Index("ix_shop_own_links_tell", "app", "id", postgresql_where=text("tell")))
+
+class ShopOwnJob(Base):
+    """An order for a store, or a ride or parcel for a driver, that another of our apps holds. That app decides who has it; `version` is its own count, an older message changes nothing. The words are sealed and emptied after the days of the admin."""
+    __tablename__ = "shop_own_jobs"
+    id: Mapped[str] = _id("soj"); link_id: Mapped[str] = mapped_column(ForeignKey("shop_own_links.id", ondelete="CASCADE")); user_id: Mapped[str] = mapped_column(ForeignKey("users.id")); store_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    app: Mapped[str] = mapped_column(String(40)); ref: Mapped[str] = mapped_column(String(80)); side: Mapped[str] = mapped_column(String(8)); kind: Mapped[str] = mapped_column(String(8)); state: Mapped[str] = mapped_column(String(10), default="new"); asking: Mapped[str] = _words(10)
+    version: Mapped[int] = mapped_column(Integer, default=0); total: Mapped[int | None] = _paise(); body: Mapped[str | None] = mapped_column(Text, nullable=True); answer_by: Mapped[int | None] = _when(); at: Mapped[int] = _at(); updated_at: Mapped[int] = _at()
+    __table_args__ = (UniqueConstraint("link_id", "side", "ref", name="uq_shop_own_job_once"), Index("ix_shop_own_jobs_store", "store_id", "state", "at"), Index("ix_shop_own_jobs_person", "user_id", "side", "state", "at"))

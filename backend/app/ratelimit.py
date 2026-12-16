@@ -247,6 +247,7 @@ IP_LIMITS = {                     # (requests per IP, window seconds)
     "promo_link":    (300, 60),     # GET /l/{code}: many people behind one address open the same poster
     "passkey":       (120, 60),     # POST /auth/passkey/*: nothing to guess, and many people share one IP
     "trust_catalogue": (120, 60),   # GET /trust/seals/catalogue (R123, public)     # GET /themes/{code}: a shared theme's preview; codes can't be guessed in bulk (vibeloop5)
+    "own_events": (1200, 60),       # POST /own-apps/events/{id}: signed messages of our own apps' servers
     "partner_feed": (120, 60),      # POST /partner-api/compare/feed (signed by the partner; 500 products a call)
     "help_vote":    (60, 3600),     # POST /public/help/ask/vote: Ask LoopVib "was this helpful", per IP
     "help_search":  (300, 60),      # GET /support/help/search (300: a college or office NAT searching at once, vibeloop2)

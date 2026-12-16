@@ -1,4 +1,4 @@
-"""The shop's tables (35 new ones; nothing existing changes). Made from app/models_shop.py and app/models_shop_drivers.py.
+"""The shop's tables (37 new ones; nothing existing changes). Made from app/models_shop.py and app/models_shop_drivers.py.
 
 Revision ID: c9e1a3b5d7f2
 Revises: b7d2f4a6c8e1
@@ -38,6 +38,7 @@ def upgrade() -> None:
     sa.Column('needs', sa.JSON(), nullable=False),
     sa.Column('checked_by', sa.String(length=8), nullable=True),
     sa.Column('closed', sa.Boolean(), nullable=False),
+    sa.Column('brand_first', sa.Boolean(), nullable=True),
     sa.Column('active', sa.Boolean(), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
@@ -481,6 +482,28 @@ def upgrade() -> None:
     op.create_index(op.f('ix_shop_order_parts_seller_id'), 'shop_order_parts', ['seller_id'], unique=False)
     op.create_index('ix_shop_parts_answer', 'shop_order_parts', ['answer_by'], unique=False, postgresql_where=sa.text("state = 'placed'"))
     op.create_index('ix_shop_parts_store', 'shop_order_parts', ['store_id', 'state', 'at'], unique=False)
+    op.create_table('shop_own_links',
+    sa.Column('id', sa.String(length=40), nullable=False),
+    sa.Column('user_id', sa.String(length=40), nullable=False),
+    sa.Column('app', sa.String(length=40), nullable=False),
+    sa.Column('wanted', sa.Boolean(), nullable=False),
+    sa.Column('tell', sa.Boolean(), nullable=False),
+    sa.Column('state', sa.String(length=8), nullable=False),
+    sa.Column('ask_enc', sa.Text(), nullable=True),
+    sa.Column('ask_until', sa.BigInteger(), nullable=True),
+    sa.Column('token_enc', sa.Text(), nullable=True),
+    sa.Column('person_hash', sa.String(length=64), nullable=True),
+    sa.Column('roles', sa.JSON(), nullable=False),
+    sa.Column('store_id', sa.String(length=40), nullable=True),
+    sa.Column('joined_at', sa.BigInteger(), nullable=True),
+    sa.Column('at', sa.BigInteger(), nullable=False),
+    sa.ForeignKeyConstraint(['store_id'], ['shop_stores.id'], ),
+    sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('app', 'person_hash', name='uq_shop_own_link_person'),
+    sa.UniqueConstraint('user_id', 'app', name='uq_shop_own_link_once')
+    )
+    op.create_index('ix_shop_own_links_tell', 'shop_own_links', ['app', 'id'], unique=False, postgresql_where=sa.text('tell'))
     op.create_table('shop_prices',
     sa.Column('id', sa.String(length=40), nullable=False),
     sa.Column('product_id', sa.String(length=40), nullable=False),
@@ -633,6 +656,30 @@ def upgrade() -> None:
     )
     op.create_index(op.f('ix_shop_order_lines_part_id'), 'shop_order_lines', ['part_id'], unique=False)
     op.create_index(op.f('ix_shop_order_lines_product_id'), 'shop_order_lines', ['product_id'], unique=False)
+    op.create_table('shop_own_jobs',
+    sa.Column('id', sa.String(length=40), nullable=False),
+    sa.Column('link_id', sa.String(length=40), nullable=False),
+    sa.Column('user_id', sa.String(length=40), nullable=False),
+    sa.Column('store_id', sa.String(length=40), nullable=True),
+    sa.Column('app', sa.String(length=40), nullable=False),
+    sa.Column('ref', sa.String(length=80), nullable=False),
+    sa.Column('side', sa.String(length=8), nullable=False),
+    sa.Column('kind', sa.String(length=8), nullable=False),
+    sa.Column('state', sa.String(length=10), nullable=False),
+    sa.Column('asking', sa.String(length=10), nullable=False),
+    sa.Column('version', sa.Integer(), nullable=False),
+    sa.Column('total', sa.BigInteger(), nullable=True),
+    sa.Column('body', sa.Text(), nullable=True),
+    sa.Column('answer_by', sa.BigInteger(), nullable=True),
+    sa.Column('at', sa.BigInteger(), nullable=False),
+    sa.Column('updated_at', sa.BigInteger(), nullable=False),
+    sa.ForeignKeyConstraint(['link_id'], ['shop_own_links.id'], ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('link_id', 'side', 'ref', name='uq_shop_own_job_once')
+    )
+    op.create_index('ix_shop_own_jobs_person', 'shop_own_jobs', ['user_id', 'side', 'state', 'at'], unique=False)
+    op.create_index('ix_shop_own_jobs_store', 'shop_own_jobs', ['store_id', 'state', 'at'], unique=False)
     op.create_table('shop_problems',
     sa.Column('id', sa.String(length=40), nullable=False),
     sa.Column('part_id', sa.String(length=40), nullable=False),
@@ -705,6 +752,7 @@ def downgrade() -> None:
     op.drop_table("shop_settlements")
     op.drop_table("shop_proofs")
     op.drop_table("shop_problems")
+    op.drop_table("shop_own_jobs")
     op.drop_table("shop_order_lines")
     op.drop_table("shop_holds")
     op.drop_table("shop_wishes")
@@ -715,6 +763,7 @@ def downgrade() -> None:
     op.drop_table("shop_review_more")
     op.drop_table("shop_prints")
     op.drop_table("shop_prices")
+    op.drop_table("shop_own_links")
     op.drop_table("shop_order_parts")
     op.drop_table("shop_offers")
     op.drop_table("shop_items")
