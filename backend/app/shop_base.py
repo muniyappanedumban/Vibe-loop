@@ -13,7 +13,7 @@ PART_OF = {"quick": "shopQuick", "standard": "shopNormal", "courier": "shopNorma
 NAMES = {"quick": "Quick delivery", "standard": "Normal delivery", "courier": "By courier", "collect": "Collect from the store"}
 # name -> (starting value, smallest, biggest, what it is). The admin changes them in the Orders desk.
 NUMBERS = {"holdMin": (10, 1, 60, "Minutes a product is kept while the buyer pays"), "answerQuickMin": (5, 1, 120, "Minutes a store has to answer a Quick order"),
-           "answerStandardH": (24, 1, 168, "Hours a store has to answer any other order"), "reportDays": (7, 1, 90, "Days to report a problem after delivery"), "codeTries": (5, 3, 10, "Wrong codes before staff must help"),
+           "ringSec": (120, 20, 900, "Seconds a new order rings in the store"), "answerStandardH": (24, 1, 168, "Hours a store has to answer any other order"), "reportDays": (7, 1, 90, "Days to report a problem after delivery"), "codeTries": (5, 3, 10, "Wrong codes before staff must help"),
            "cartMost": (50, 5, 200, "Different products in one cart"), "checkProducts": (1, 0, 1, "Staff check every new product first (1 yes, 0 no)"),
            "tellDays": (60, 1, 365, "Days we wait to say that something is back")}
 

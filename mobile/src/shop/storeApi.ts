@@ -1,6 +1,6 @@
 // The store's own side: every address of the server in one place.
 import { call } from '../lib/api';
-import type { CashLine, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today } from './storeTypes';
+import type { CashLine, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, PlanOffer, PlanUse, StoreAlerts, Role, Size, StockMove, StockRow, StoreKind, StoreOffer, StoreOrder, Today } from './storeTypes';
 
 const e = encodeURIComponent; const at = (id: string, p = '') => `/shop/stores/${e(id)}${p}`;
 const ask = (o: Record<string, string | null | undefined>) => { const q = Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${e(v!)}`).join('&'); return q ? `?${q}` : ''; };
@@ -55,6 +55,14 @@ export const keep = {
   readPaper: (id: string, what: string, file: string) => call<PaperRead>('POST', at(id, '/papers/read'), { what, file }, 60000),
   papers: (id: string) => call<StorePapersJson>('GET', at(id, '/papers')),
   readSlip: (id: string, b: { url?: string; text?: string }) => call<{ numbers: { number: string; kind: string; follows: boolean | null }[]; say: string }>('POST', at(id, '/slip/read'), b, 60000),
+  alerts: (id: string) => call<StoreAlerts>('GET', at(id, '/alerts')),
+  setAlerts: (id: string, b: Record<string, unknown>) => call<StoreAlerts>('PUT', at(id, '/alerts'), b),
+  plans: (side: string, storeId: string) => call<{ items: PlanOffer[]; now: PlanUse | null; wallet: number; mayOpen: string | null }>('GET', `/shop/plans${ask({ side, storeId })}`),
+  takePlan: (pid: string, b: { key: string; storeId: string | null; pay: 'online' | 'wallet'; total: number | null }) => call<{ use: PlanUse; payUrl: string | null; orderId?: string; testMode?: boolean }>('POST', `/shop/plans/${e(pid)}/take`, b),
+  level: (id: string) => call<{ level: string | null; until: number | null; gives: string[]; bannerDays: number; bannerDaysLeft: number; newDaysAt: number | null }>('GET', at(id, '/level')),
+  wallet: (side: string) => call<{ left: number; closed: boolean; canAdd: boolean; smallest: number | null; needed: boolean; lines: { id: string; what: string; why: string; amount: number; at: number }[] }>('GET', `/shop/wallet?side=${e(side)}`),
+  addToWallet: (b: { side: string; amount: number; key: string }) => call<{ payUrl: string; orderId: string; testMode: boolean }>('POST', '/shop/wallet/add', b),
+  leaveWallet: (side: string) => call<{ goesBack: number }>('POST', '/shop/wallet/leave', { side }),
   help: () => call<{ order: { id: string; number: string; say: string } | null; tickets: number; stores: { id: string; name: string }[]; driver: boolean; raji: boolean; voice: boolean }>('GET', '/shop/help'),
   ask: (b: { text?: string; url?: string; side: string; storeId?: string; partId?: string; productId?: string }) => call<HelpAnswer>('POST', b.url ? '/shop/help/voice' : '/shop/help/ask', b, 60000),
   seen: (id: string) => call<any>('GET', at(id)),
