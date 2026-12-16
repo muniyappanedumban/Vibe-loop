@@ -5,12 +5,14 @@ the platform depends on, grouped into sections, with where each one is controlle
   build   — build/store systems (EAS, Play Console, App Store Connect); tracked here so nothing is forgotten
 Values are never returned: plugs show the same masked hint as Plugs (••••last4), server secrets only a set/missing flag.
 """
-import os
-from fastapi import APIRouter, Depends
+import datetime as dt, os
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
-from .perms import perm
+from .perms import STAFF_ROLES, perm
+from .security import audit
 
 # Owner 16 Dec 2026: no outside key is mandatory. What people get while a key is empty, in plain words for the All Keys page.
 WITHOUT = {
@@ -73,6 +75,41 @@ def _gaps(name: str, view: dict) -> list[str]:
     return g
 
 
+# ---- the last day of a key and who looks after it: typed by staff, kept apart from the key itself (two rows: the person's goes when they do)
+DAY, WHO, SOON = "keylastday", "keyperson", 30
+
+def _staff(u: M.User | None) -> bool: return bool(u and (u.role in STAFF_ROLES or u.role == "owner") and not u.suspended and not (u.profile or {}).get("deletedAt"))
+
+def _ids() -> set[str]:
+    from .routes_integrations import SPEC
+    return {*SPEC, *(x[0] for x in SERVER), *(x[0] for x in BUILD)}
+
+def _care(db: Session, items: list[dict]) -> None:
+    from sqlalchemy import select
+    rows = {(r.ns, r.key): r.value for r in db.scalars(select(M.KV).where(M.KV.ns.in_((DAY, WHO))))}; today = dt.datetime.now(dt.timezone(dt.timedelta(hours=5, minutes=30))).date()
+    people = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_({v["by"] for (n, _), v in rows.items() if n == WHO})))}
+    for x in items:
+        day = (rows.get((DAY, x["id"])) or {}).get("day"); w = rows.get((WHO, x["id"])); u = people.get(w["by"]) if w else None
+        x["lastDay"] = day; x["person"] = {"handle": u.handle, "name": u.name} if _staff(u) else None
+        if w and not x["person"]: x["gaps"].append("The person who looked after it no longer works here")
+        if day and (n := (dt.date.fromisoformat(day) - today).days) <= SOON: x["gaps"].append("Its last day has passed" if n < 0 else "Ends today" if n == 0 else f"Ends in {n} day{'' if n == 1 else 's'}")
+
+class CareIn(BaseModel): lastDay: dt.date | None = None; person: str | None = Field(None, max_length=60); reason: str = Field(min_length=3, max_length=200)
+
+@router.put("/admin/keys/{kid}/care")
+def care(kid: str, b: CareIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
+    """Empty takes it away. Only a note: a key doesn't stop on that day."""
+    from sqlalchemy import select
+    if kid not in _ids(): raise HTTPException(404, "No such key")
+    u = db.scalar(select(M.User).where(M.User.handle == b.person.strip().lstrip("@"))) if b.person and b.person.strip() else None
+    if b.person and b.person.strip() and not _staff(u): raise HTTPException(400, "That isn't the handle of one of your staff")
+    for ns, v in ((DAY, {"day": b.lastDay.isoformat()} if b.lastDay else None), (WHO, {"by": u.id} if u else None)):
+        r = db.get(M.KV, (ns, kid))
+        if v: db.merge(M.KV(ns=ns, key=kid, value=v))
+        elif r: db.delete(r)
+    audit(db, a.id, "keys.care", f"{kid}: last day {b.lastDay or 'none'}, looked after by {'@' + u.handle if u else 'nobody'} ({b.reason})"[:300]); db.commit(); return {"ok": True}
+
+
 @router.get("/admin/keys")
 def all_keys(a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     from .routes_integrations import SPEC, public_view
@@ -90,7 +127,7 @@ def all_keys(a: M.User = Depends(perm("config")), db: Session = Depends(get_db))
                       "required": req and ENV == "prod", "gaps": [] if have or not (req and ENV == "prod") else ["Missing — the API refuses to start in prod"]})
     for kid, sec, title, note in BUILD:
         items.append({"id": kid, "section": sec, "title": title, "controlledIn": "build", "editable": False, "configured": None, "usedFor": note, "gaps": []})
-    order = {s: i for i, s in enumerate(SECTIONS)}
+    _care(db, items); order = {s: i for i, s in enumerate(SECTIONS)}
     items.sort(key=lambda x: (order.get(x["section"], 99), x["title"]))
     summary = {"total": len(items), "configured": sum(1 for x in items if x["configured"]), "missing": sum(1 for x in items if x["configured"] is False),
                "gaps": sum(len(x["gaps"]) for x in items)}
