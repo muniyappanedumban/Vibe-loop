@@ -140,7 +140,6 @@ def _cmd(b: str, src: str, out: str, job: dict, mark: str | None = None, drops: 
 def run(job: dict) -> dict:
     """studio_jobs engine contract: (job) -> {"out": "/media/..", "size": n}, or raises."""
     from .render import path_of, release, media_dir
-    from .db import SessionLocal
     b = binary()
     if not b: from .studio_jobs import EngineWaiting; raise EngineWaiting()
     if job["type"] == "tts": from .studio_jobs import EngineWaiting; raise EngineWaiting()      # text to audio needs a TTS model (Indic Parler: gated)

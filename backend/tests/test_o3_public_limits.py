@@ -17,6 +17,7 @@ CALLS = [("partner_feed", "post", "/partner-api/compare/feed", {"items": []}),  
          ("sandbox_pay", "post", "/sandbox/pay/ord_x?t=bad", None),
          ("cert_verify", "get", "/certificates/VL-INT-0000000000000000", None),      # R78 internship certificate check (vibeloop2)
          ("public_legal", "get", "/public/legal", None),
+         ("own_events", "post", "/own-apps/events/other", {}),      # signed messages of our own apps (own_apps.py)
          ("web_promo", "get", "/public/promos/web", None),      # Campaign Mirror on the public site (vibeloop4)
          ("site_visit", "post", "/public/site/visit", {"site": "landing", "page": "/"}),      # website page-open counter (vibeloop5)
          ("help_vote", "post", "/public/help/ask/vote", {"slug": "pay", "helpful": True})]      # Ask LoopVib was-this-helpful (vibeloop8 fold)      # R111a registered business name (vibeloop3; CE 2 Dec: new public bucket)

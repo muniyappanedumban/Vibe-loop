@@ -20,6 +20,7 @@ export const GOALS = [
   ['app_engagement', 'App engagement', 'Needs your measurement key, so app opens can be counted.'],
   ['store_visits', 'Store visits', "LoopVib can't count store visits yet. The campaign still runs; results show as not measured."],
   ['local', 'Local reach', 'Reach people near your business. Counts people reached in the places you choose.'],
+  ['word_link', 'Comment a word', 'People comment your word and get your link by message. Counts messages sent and links opened after the ad.'],      // the server offers it only with commentLinkAds
 ] as const;
 export type Goal = typeof GOALS[number][0];
 export const goalLabel = (g: string) => GOALS.find(x => x[0] === g)?.[1] ?? String(g ?? '').replace(/_/g, ' ');

@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_guides as G, shop_links as L, shop_needs as N, shop_orders as OR, shop_stock as K
 from .crypto_store import decrypt
 from .db import get_db
-from .kvutil import insert_once
 from .ratelimit import write_limit
 from .security import audit, current_user
 
@@ -35,7 +34,7 @@ class StoreIn(BaseModel):
     quickKm: int | None = Field(None, ge=1, le=30); selfDelivery: bool | None = None; parentId: str | None = Field(None, max_length=40); settings: dict | None = None
 
 def store_json(db: Session, s: S.ShopStore, role: str) -> dict:
-    return {"id": s.id, "name": s.name, "kind": s.kind, "about": s.about, "logo": s.logo, "banner": s.banner, "state": s.state, "reason": s.reason or None, **B.open_now(s), "pausedUntil": s.paused_until, "address": s.address, "pin": s.pin, "town": s.town, "district": s.district, "stateCode": s.state_code, "district": s.district, "stateCode": s.state_code, "lat": s.lat, "lng": s.lng,
+    return {"id": s.id, "name": s.name, "kind": s.kind, "about": s.about, "logo": s.logo, "banner": s.banner, "state": s.state, "reason": s.reason or None, **B.open_now(s), "pausedUntil": s.paused_until, "address": s.address, "pin": s.pin, "town": s.town, "district": s.district, "stateCode": s.state_code, "lat": s.lat, "lng": s.lng,
             "hours": s.hours, "services": s.services, "orderWays": s.order_ways, "siteUrl": s.site_url, "appUrl": s.app_url, "selfDelivery": s.self_delivery, "quickKm": s.quick_km, "parentId": s.parent_id, "settings": {k: (s.settings or {}).get(k) for k in OWN if k in (s.settings or {})}, "role": role, "at": s.at}
 
 def _set(db: Session, u: M.User, s: S.ShopStore, b: StoreIn) -> set[str]:

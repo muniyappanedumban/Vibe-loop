@@ -124,7 +124,7 @@ def joined(aid: str, b: JoinedIn, u: M.User = Depends(WRITE), db: Session = Depe
     x.ask_enc = None; db.commit(); c = server(db, aid)      # one code, one try
     if not c.connected: raise HTTPException(503, f"{a['name']} can't be joined now")
     try: r = c._call("POST", "/v1/join/token", {"code": b.code, "secret": ask["secret"]}); r.raise_for_status(); j = r.json(); token, person = str(j["token"]), str(j["person"])
-    except Exception as e: _not_joined(db, u.id, aid); log.error("own app %s: no token (%s)", CODE[aid], type(e).__name__); raise HTTPException(502, f"{a['name']} didn't say yes. Please try again") from None      # noqa: BLE001
+    except Exception as e: _not_joined(db, u.id, aid); log.error("own app %s: joining didn't work (%s)", CODE[aid], type(e).__name__); raise HTTPException(502, f"{a['name']} didn't say yes. Please try again") from None      # noqa: BLE001
     if not 16 <= len(token) <= 2000 or not 1 <= len(person) <= 200: _not_joined(db, u.id, aid); raise HTTPException(502, "The answer couldn't be read")
     h = person_hash(aid, person)
     if db.scalar(select(L.id).where(L.app == aid, L.person_hash == h, L.user_id != u.id)): _not_joined(db, u.id, aid); raise HTTPException(409, "That account is joined to another LoopVib account. Take it apart there first")
@@ -237,12 +237,13 @@ class EventIn(BaseModel): id: str = Field(min_length=8, max_length=80); type: Li
 @router.post("/own-apps/events/{aid}")
 async def event(aid: str, request: Request, _ip=Depends(ip_limit("own_events")), db: Session = Depends(get_db)):
     """Signed as our own calls are: hex HMAC-SHA256(secret, "<seconds>.POST.<path>.<body>"), at most 5 minutes old, each id once. The same 401 for every wrong one."""
+    from .route_path import route_path
     from starlette.concurrency import run_in_threadpool
     raw = b""
     async for part in request.stream():
         raw += part
         if len(raw) > 64_000: raise HTTPException(413, "Too long")
-    return await run_in_threadpool(_event, db, aid, request.url.path, dict(request.headers), raw)
+    return await run_in_threadpool(_event, db, aid, route_path(request.scope), dict(request.headers), raw)
 
 def _event(db: Session, aid: str, path: str, h: dict, raw: bytes) -> dict:
     c = server(db, aid); ts = h.get("x-timestamp", ""); sig = h.get("x-signature", "")

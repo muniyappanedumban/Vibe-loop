@@ -40,7 +40,7 @@ def test_warnings_money_and_two_people(client, riya, shop, monkeypatch):
             with pytest.raises(Exception) as x: f()
             db.rollback(); return x.value.status_code
         w = [K.open_case(db, get(a), "store", sid, "warning", m, "It was not sent") for m in ("not_sent", "wrong_goods")]; db.commit(); wid = [x.id for x in w]
-        assert K.warnings(db, me, "store") == [] and refused(lambda: K.open_case(db, get(a), "store", sid, "block", "not_sent", "again and again")) == 409      # not answered yet: they don't count
+        assert K.warnings(db, me, "store", sid) == [] and refused(lambda: K.open_case(db, get(a), "store", sid, "block", "not_sent", "again and again")) == 409      # not answered yet: they don't count
     assert client.post(f"/shop/cases/{wid[0]}/ok", headers=riya).json()["canAccept"] is False
     with monkeypatch.context() as mp:      # "my side" stays open while the shop is off
         mp.setitem(BASE["features"], "shop", False); r = client.post(f"/shop/cases/{wid[1]}/answer", json={"text": "The label was wrong"}, headers=riya); assert r.status_code == 200 and r.json()["state"] == "answered" and a not in r.text
@@ -49,8 +49,8 @@ def test_warnings_money_and_two_people(client, riya, shop, monkeypatch):
         def refused(f):
             with pytest.raises(Exception) as x: f()
             db.rollback(); return x.value.status_code
-        assert len(K.warnings(db, me, "store")) == 1 and refused(lambda: K.decide(db, get(a), db.get(S.ShopCase, wid[1]), True, R)) == 403
-        K.decide(db, get(b), db.get(S.ShopCase, wid[1]), True, R); db.commit(); assert len(K.warnings(db, me, "store")) == 2
+        assert len(K.warnings(db, me, "store", sid)) == 1 and refused(lambda: K.decide(db, get(a), db.get(S.ShopCase, wid[1]), True, R)) == 403
+        K.decide(db, get(b), db.get(S.ShopCase, wid[1]), True, R); db.commit(); assert len(K.warnings(db, me, "store", sid)) == 2
         ask = lambda n: K.open_case(db, get(a), "store", sid, "money", "not_sent", "Third time", order="sop_x", amount=n)      # noqa: E731
         monkeypatch.setattr(K, "proof_of", lambda *a: ["/media/proof.jpg"]); assert refused(lambda: ask(5000)) == 409      # no amount set by the admin
         kv_put(db, "shop", "mistakes", {"most": {"not_sent": 5000}}); db.commit(); assert refused(lambda: ask(5001)) == 409
@@ -138,18 +138,18 @@ def test_a_buyer_and_a_complaint_that_was_right(client, dev, shop, order):
         who = lambda i: db.get(M.User, i)      # noqa: E731
         ask = lambda kind, m="false_claim", ref=claim: K.open_case(db, who(a), "buyer", u, kind, m, "The photo is of another order", order=ref)      # noqa: E731
         refuses(db, 409, lambda: ask("warning")); refuses(db, 400, lambda: ask("warning", ref="")); refuses(db, 400, lambda: ask("money", "other", "")); refuses(db, 400, lambda: ask("warning", "damage", ""))      # not settled; no complaint named; no money off a buyer; a driver's mistake
-        db.get(S.ShopProblem, claim).state = "refused"; db.commit(); two_warnings(db, K, a, "buyer", u, "false_claim", "same_photo", order=claim); assert len(K.warnings(db, u, "buyer")) == 2 and K.may_buy(db, u)
+        db.get(S.ShopProblem, claim).state = "refused"; db.commit(); two_warnings(db, K, a, "buyer", u, "false_claim", "same_photo", order=claim); assert len(K.warnings(db, u, "buyer", u)) == 2 and K.may_buy(db, u)
         x = ask("block"); K._step(x, "ok", u); db.commit(); K.decide(db, who(b), x, True, R); db.commit(); assert not K.may_buy(db, u) and db.get(M.User, u).suspended is not True      # the shop only, never the account
         assert client.post("/shop/checkout", json={"payWay": "cash"}, headers=dev).status_code == 403
         assert client.post(f"/shop/cases/{x.id}/answer", json={"text": "That was my own photo"}, headers=dev).status_code == 200; db.expire_all(); assert not K.may_buy(db, u)      # an objection doesn't open it, the answer does
-        db.get(S.ShopProblem, claim).state = "money_back"; db.commit(); assert K.may_buy(db, u) and K.warnings(db, u, "buyer") == []      # it was right after all: the buyer can buy again by itself
+        db.get(S.ShopProblem, claim).state = "money_back"; db.commit(); assert K.may_buy(db, u) and K.warnings(db, u, "buyer", u) == []      # it was right after all: the buyer can buy again by itself
     assert client.get("/shop/cases", headers=dev).json()["items"][0]["name"].startswith("@")
 
 def test_a_machine_only_points_out(client, dev, admin, shop, order):
     d = "/admin/shop/desks/warnings"; u = order["buyer"]
     with SessionLocal() as db:
         db.get(S.ShopProblem, order["claim"]).state = "refused"; n = [K.point_out(db, "buyer", u, "same_photo", "Two photos look alike", order=order["claim"]) for _ in range(2)]; assert n[0].id == n[1].id and K.point_out(db, "buyer", u, "damage", "x") is None; db.commit(); nid = n[0].id
-        assert K.warnings(db, u, "buyer") == [] and K.may_buy(db, u) and not db.scalar(select(M.Notice.id).where(M.Notice.user_id == u, M.Notice.route == "ShopCase"))
+        assert K.warnings(db, u, "buyer", u) == [] and K.may_buy(db, u) and not db.scalar(select(M.Notice.id).where(M.Notice.user_id == u, M.Notice.route == "ShopCase"))
     assert client.get("/shop/cases", headers=dev).json()["items"] == [] and client.get(f"/shop/cases/{nid}", headers=dev).status_code == 404
     assert [r["id"] for r in client.get(d, params={"tab": "noted"}, headers=admin).json()["rows"]] == [nid] and client.get(d, headers=admin).json()["rows"] == []
     r = client.post(f"{d}/{nid}", json={"action": "warn", "reason": "I looked at both photos"}, headers=admin); assert r.status_code == 200, r.text
@@ -188,3 +188,42 @@ def test_the_desk(client, riya, admin, shop):
     one = client.get(f"{d}/{r.json()['id']}", headers=admin).json(); assert one["actions"] == [] and client.post(f"{d}/{r.json()['id']}", json={"action": "yes", "reason": R}, headers=admin).status_code == 409      # who opened it doesn't decide it
     assert [x["id"] for x in client.get(d, params={"tab": "open"}, headers=admin).json()["rows"]] == [r.json()["id"]] and client.get("/shop/cases", headers=riya).json()["items"][0]["number"] == 1
     assert all(s["value"] is None for s in client.get(d, headers=admin).json()["settings"] if s["kind"] == "paise")
+
+def test_whose_photos_the_person_gets(shop, order):
+    """A driver doesn't get the buyer's complaint photo, a store doesn't get the photo at the buyer's door; staff get all, only for their own places."""
+    from app import media_scope as MS, shop_admin as SA
+    sid, _, me = shop; a, b, _ = staff(3); door = "/media/door_test.jpg"
+    with SessionLocal() as db:
+        d = order["driver"]; who = lambda i: db.get(M.User, i)      # noqa: E731
+        c = K.open_case(db, who(a), "driver", d, "warning", "damage", "Bag was wet", order=order["claim"]); db.commit(); o = K._out(db, c, True)
+        assert c.proof == [order["pb"], order["pa"]] and len(o["proof"]) == 1 and o["more"] == 1 and K.shown(c) == [order["pa"]]
+        f = db.get(M.MediaFile, MS._mid(order["pb"])); assert not MS.may_view(db, f, d) and MS.may_view(db, f, b) and MS.may_view(db, db.get(M.MediaFile, MS._mid(order["pa"])), d)
+        db.add(S.ShopProof(part_id=order["part"], by_id=d, step="delivered", media_url=door)); db.flush()
+        see = lambda p, about: K.own_view(db, order["claim"], p, about, [order["pb"], order["pa"], door])      # noqa: E731
+        assert see(me, "store") == [order["pb"], order["pa"]] and see(d, "driver") == [order["pa"], door] and len(see(order["buyer"], "buyer")) == 3; db.rollback()
+
+def test_staff_of_another_state_open_no_photos(shop, order, monkeypatch):
+    from app import shop_admin as SA
+    with SessionLocal() as db:
+        a, b, _ = staff(3); c = K.open_case(db, db.get(M.User, a), "store", shop[0], "warning", "not_sent", "It was not sent", order=order["part"]); db.commit(); ref = f"staff:{c.id}"; assert len(ref) <= 40
+        for w, yes in ((SA.Where(), True), (SA.Where(states=("TN",)), True), (SA.Where(states=("KA",)), False)):
+            monkeypatch.setattr(SA, "where_of", lambda *_, w=w: w); assert K.may_see(db, db.get(M.User, b), c.id) is yes and K.may_see(db, db.get(M.User, b), ref) is yes
+        assert K.may_see(db, db.get(M.User, shop[2]), c.id) and not K.may_see(db, db.get(M.User, shop[2]), ref)
+
+def test_warnings_count_per_store_and_for_the_days_the_admin_sets(client, admin, shop, order):
+    sid, pid, me = shop; a, b, _ = staff(3)
+    with SessionLocal() as db:
+        two_warnings(db, K, a, "store", sid, "fraud"); two_warnings(db, K, a, "product", pid, "banned")
+        assert len(K.warnings(db, me, "store", sid)) == len(K.warnings(db, me, "product", pid)) == 2 and K.warnings(db, me, "store", "another_store") == []      # the owner's other store starts at none
+        x = K.open_case(db, db.get(M.User, a), "store", sid, "block", "fraud", "False papers", order=order["part"]); x.answer_by = 5; old = K.warnings(db, me, "store", sid); db.commit()
+        for w in old: w.at = M.now_ms() - 31 * K.DAY
+        db.commit(); before = (r := db.get(M.KV, ("shop", "mistakes"))) and r.value; cid, first = x.id, old[0].id
+    try:
+        go = lambda n: client.put("/admin/shop/desks/warnings", json={"values": {"countDays": n}, "reason": R}, headers=admin).status_code      # noqa: E731
+        assert go(5) == 400 and go(30) == 200
+        with SessionLocal() as db:
+            assert K.warnings(db, me, "store", sid) == [] and len(K.behind(db, db.get(S.ShopCase, cid))) == 2      # what only got old while the request waited still holds
+            db.get(S.ShopCase, first).state = "dropped"; db.commit(); refuses(db, 409, lambda: K.decide(db, db.get(M.User, b), db.get(S.ShopCase, cid), True, R))      # one was taken back: no stop any more
+            assert db.get(S.ShopStore, sid).state == "open"
+    finally:
+        with SessionLocal() as db: kv_put(db, "shop", "mistakes", before or {}); db.commit()
