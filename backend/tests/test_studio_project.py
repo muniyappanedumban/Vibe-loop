@@ -206,7 +206,7 @@ def test_a_film_with_bars_moves_a_followed_thing_and_its_own_cover(client, riya)
 
 
 def test_a_name_bar_never_stands_under_the_captions():
-    p = SP.Project.model_validate({"clips": [{"url": "/media/a.mp4", "end": 9}], "tracks": [{"id": "c", "kind": "captions", "items": [{"id": "1", "at": 0, "until": 4, "text": "good morning", "alt": "a second line"}]}]})
+    p = SP.Project.model_validate({"v": 2, "clips": [{"url": "/media/a.mp4", "end": 9}], "tracks": [{"id": "c", "kind": "captions", "items": [{"id": "1", "at": 0, "until": 4, "text": "good morning", "alt": "a second line"}]}]})
     W, H = 720, 1280; b = SR.draw_caption("good morning a second line".split(), W, H, p.captions, None, 2).getbbox()
     for up in (False, True):
         y0 = round(H * (SR.CAP_AT["bottom"] - (0.1 if up else 0))); lo, hi = y0 + b[1], y0 + b[3]; y = SR.clear_of_words(p, W, H, 9, 1, 3, lo + 5, 90, up); assert 0 <= y and (y + 90 <= lo or y >= hi), (y, lo, hi)
