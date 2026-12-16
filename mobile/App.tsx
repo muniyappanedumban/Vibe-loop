@@ -107,6 +107,7 @@ import { StepUpHost } from './src/components/StepUpHost';
 import { AskQuality } from './src/components/AskQuality';
 import { Downloads } from './src/screens/Downloads';
 import { MediaLibrary } from './src/screens/MediaLibrary';   // R179 (OFF)
+import { PartyWindow } from './src/components/PartyWindow';   // the party over other pages (partyWindow, OFF)
 import { PlayerHost } from './src/components/PlayerHost';   // the media player everywhere (playerEverywhere, OFF)
 import { MakeTab } from './src/screens/MakeStart';
 import { FlashHost, Home, Motion, Sparks, NewPost } from './src/screens/Social';
@@ -419,6 +420,7 @@ export default function App() {
       <MenuHost navigate={r0 => { try { const r = tabAlias(r0); (navRef as any).navigate(...(isTab(SOCIAL_TABS, r) ? ['Main', { screen: r }] : isTab(CHAT_TABS, r) ? ['ChatMain', { screen: r }] : [r])); } catch {} }} />
       <SlowNetworkPill />
       <UpdateNote />
+      <PartyWindow />
       <CallHost nav={navRef} />
       <GateOverlay />
       {splashFor(module) ? null : <LaunchLogo />}

@@ -16121,5 +16121,15 @@
   "app.quickHide.now": "Hide now",
   "app.adBundles.title": "Bundles",
   "app.adBundles.sub": "One price for all of it. You can still change everything.",
-  "app.adBundles.days": "{n} days"
+  "app.adBundles.days": "{n} days",
+  "app.components.PartyWindow.ended": "The party has ended",
+  "app.components.PartyWindow.removed": "You are no longer in the party",
+  "app.components.PartyWindow.name": "Party in a small window",
+  "app.components.PartyWindow.open": "Open the party",
+  "app.components.PartyWindow.party": "Party",
+  "app.components.PartyWindow.sound_on": "Sound on",
+  "app.components.PartyWindow.sound_off": "Sound off",
+  "app.components.PartyWindow.stop": "Close the small window",
+  "app.screens.Chains.small_window": "Small window",
+  "app.components.PartyWindow.mute": "Mute"
 }

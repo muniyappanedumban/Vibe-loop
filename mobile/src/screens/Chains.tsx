@@ -28,6 +28,7 @@ import { openRoute } from '../lib/guard';
 import { useSession } from '../lib/api';
 import { useLines } from '../lib/callLines';
 import { clock, partyPos } from '../lib/partyClock';
+import { closePartyWindow, mayShrink, openPartyWindow } from '../lib/partyWindow';
 import { PartyFaces, PartyHow, PartyPanel, PartyRaji, PartyTalk, usePartyWords, type PartyPerson } from './PartyParts';
 import { useHiddenMoji, offered } from '../lib/mojiOffer';
 import { rtSend, onEvent } from '../lib/realtime';
@@ -92,6 +93,9 @@ function WatchPartyScreen({ navigation, route }: any) {
   const host = !!me && state?.host === me; const guest = !!me && (state?.guests ?? []).includes(me); const steer = !hostTools || host || !!state?.open; const faces = joinOn || inviteOn || talkOn;
   const talk = (media: 'audio' | 'video') => { setHow(false); if (!conv) return; conv.group ? navigation.navigate('GroupCall', { convId, media, title: conv.title }) : navigation.navigate('Call', { peer: conv.members[0], media }); };
   const canTalk = voiceOn && !!conv && (conv.group ? groupOn : !!conv.members?.[0]);
+  const windowOn = useFeature('partyWindow'); const [away, setAway] = useState(false); const shrinks = mayShrink({ on: windowOn, locked: conv ? !!conv.locked : !guest, video: state?.mediaUrl });
+  useEffect(() => { const back = () => { closePartyWindow(); setAway(false); }; back(); return navigation.addListener('focus', back); }, [navigation]);      // here again: the video is on this page, not in the small window
+  const shrink = () => { if (!shrinks) return; setAway(true); openPartyWindow(convId, me ?? '', state, stamp.current); };
   const react = (m: number) => { burst(m); rtSend({ type: 'party.react', convId, moji: m }); };
   const burst = (moji: number) => { const k = Date.now() + Math.random(); setBursts(b => [...b.slice(-6), { k, moji }]); setTimeout(() => setBursts(b => b.filter(x => x.k !== k)), 1600); };
   const stamp = useRef(Date.now()); useEffect(() => { stamp.current = Date.now(); }, [state]);
@@ -105,7 +109,8 @@ function WatchPartyScreen({ navigation, route }: any) {
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>
         {state && (joinOn || inviteOn) ? <Btn small kind={panel ? 'prism' : 'ghost'} icon="users" title={$t('app.screens.Chains.people', 'People')} onPress={() => setPanel(!panel)} /> : null}
         {canTalk ? <Btn small kind={how ? 'prism' : 'ghost'} icon="mic" title={$t('app.screens.Chains.talk', 'Talk')} onPress={() => setHow(!how)} /> : null}
-        {conv ? <Btn small kind="ghost" icon="comment" title={$t('app.screens.Chains.chat', 'Chat')} onPress={() => navigation.navigate('ChatRoom', { id: convId })} /> : null}
+        {conv ? <Btn small kind="ghost" icon="comment" title={$t('app.screens.Chains.chat', 'Chat')} onPress={() => { shrink(); navigation.navigate('ChatRoom', { id: convId }); }} /> : null}
+        {shrinks ? <Btn small kind="ghost" icon="layers" title={$t('app.screens.Chains.small_window', 'Small window')} onPress={() => { shrink(); if (navigation.canGoBack()) navigation.goBack(); else openRoute('Main'); }} /> : null}
         {rajiOn ? <Btn small kind="ghost" icon="spark" title={$t('app.screens.Chains.raji', 'RAJI')} onPress={() => setRaji(!raji)} /> : null}
         {hostTools && host && state?.next?.length ? <Btn small kind="ghost" icon="play" title={$t('app.screens.Chains.up_next', 'Play next')} onPress={() => rtSend({ type: 'party.start', convId, postId: state.next[0] })} /> : null}
         {hostTools && host && rajiA && rajiB ? <Btn small kind="ghost" icon="spark" title={$t('app.screens.Chains.raji_next', 'RAJI: what next?')} onPress={() => call<any>('GET', `/raji/party/${convId}/suggest`).then(r => { setSugg(r.items); if (!r.items.length) show(r.say); }).catch((e: any) => show(e?.message ?? 'Not now', 'err'))} /> : null}
@@ -114,7 +119,7 @@ function WatchPartyScreen({ navigation, route }: any) {
       {how ? <PartyHow pick={talk} close={() => setHow(false)} /> : null}
       {sugg?.length ? <Card style={{ marginBottom: S.md }}>{sugg.map(x => <Row key={x.postId} icon="play" title={x.title} sub={x.why} right={<Btn small kind="ghost" title={$t('app.screens.Chains.add_next', 'Add')} onPress={() => { rtSend({ type: 'party.next', convId, postId: x.postId }); setSugg(v => (v ?? []).filter(y => y.postId !== x.postId)); show($t('app.screens.Chains.raji_added', 'Added to Up next')); }} />} />)}</Card> : null}
       {panel && state ? <PartyPanel convId={convId} state={state} me={me} hostTools={hostTools} people={people} join={joinOn} invite={inviteOn} show={show} /> : null}
-      {state?.mediaUrl ? <View><SyncedVideo key={state.mediaUrl} ref={playerRef} uri={mediaUri(state.mediaUrl)!} initial={state} onUser={sync} steer={steer} compact={talkOn} onHeart={() => party[0] && react(party[0])} />
+      {state?.mediaUrl ? <View>{away ? null : <SyncedVideo key={state.mediaUrl} ref={playerRef} uri={mediaUri(state.mediaUrl)!} initial={{ ...state, pos: partyPos({ pos: state.pos ?? 0, playing: !!state.playing, at: stamp.current }, Date.now()) }} onUser={sync} steer={steer} compact={talkOn} onHeart={() => party[0] && react(party[0])} />}
         <View pointerEvents="none" style={StyleSheet.absoluteFill}>{bursts.map((b, n) => <View key={b.k} style={{ position: 'absolute', right: 24 + (n % 3) * 26, bottom: 90 + n * 40 }}><VibeMoji id={b.moji} size={44} /></View>)}</View></View>
         : <Card><Text style={T.h3}>{$t('app.screens.Chains.no_video', 'No video yet')}</Text><Text style={[T.small, { marginVertical: S.sm }]}>{$t('app.screens.Chains.no_video_note', 'Open Videos, find one you like and tap Party on it.')}</Text>
           <Btn icon="play" title={$t('app.screens.Chains.choose_video', 'Choose a video')} onPress={() => openRoute('Motion')} /></Card>}
@@ -128,12 +133,13 @@ function WatchPartyScreen({ navigation, route }: any) {
 }
 
 /** Video whose play/pause/seek are mirrored to the party. The server sends the position as it is now; between messages this phone checks itself every 2 seconds. */
-const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial, onUser, steer, compact, onHeart }: { uri: string; initial: any; onUser: (playing: boolean, pos: number) => void; steer: boolean; compact: boolean; onHeart: () => void }, ref) {
+export const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial, onUser, steer, compact, onHeart, small, muted }: { small?: boolean; muted?: boolean; uri: string; initial: any; onUser: (playing: boolean, pos: number) => void; steer: boolean; compact: boolean; onHeart: () => void }, ref) {
   const { useVideoPlayer, VideoView } = require('expo-video');
   const base = useRef({ pos: initial?.pos ?? 0, playing: !!initial?.playing, at: Date.now() }); const [look, setLook] = useState({ playing: !!initial?.playing, pos: initial?.pos ?? 0, ok: true });
   const player = useVideoPlayer(clipSource(uri), (p: any) => { p.loop = false; p.currentTime = initial?.pos ?? 0; if (initial?.playing) p.play(); });
   const talking = useLines(s => s.lines.length > 0); const tap = useRef(0);
   useEffect(() => { try { player.volume = talking ? 0.35 : 1; } catch {} }, [talking, player]);      // the video goes quieter while people talk
+  useEffect(() => { try { player.muted = !!muted; } catch {} }, [muted, player]);
   const follow = () => {
     const want = partyPos(base.current, Date.now(), player.duration); const drift = Math.abs((player.currentTime ?? 0) - want);
     if (drift > 1.2) player.currentTime = want;  // only jump when we're noticeably out of sync
@@ -147,6 +153,7 @@ const SyncedVideo = React.forwardRef(function SyncedVideo({ uri, initial, onUser
   const toggle = () => mine(!base.current.playing, player.currentTime ?? 0);
   const jump = (d: number) => mine(base.current.playing, Math.max(0, (player.currentTime ?? 0) + d));
   const heart = () => { const n = Date.now(); if (n - tap.current < 320) { tap.current = 0; onHeart(); } else tap.current = n; };
+  if (small) return <VideoView player={player} pointerEvents="none" style={{ flex: 1 }} contentFit="cover" nativeControls={false} />;
   return (
     <View>
       <Pressable onPress={heart} accessibilityLabel={$t('app.screens.Chains.double_tap', 'Double tap the video to react')} style={{ backgroundColor: '#000', borderRadius: R.lg, overflow: 'hidden' }}><VideoView player={player} pointerEvents="none" style={{ width: '100%', height: compact ? 300 : 400 }} contentFit="contain" nativeControls={false} />
