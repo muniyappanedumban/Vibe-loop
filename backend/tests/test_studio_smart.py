@@ -61,7 +61,8 @@ def test_heard_words_from_the_readers_own_answer():
 def test_styles_are_the_persons_own_and_count_up(client, riya):
     s = client.put("/studio/styles", headers=riya, json={"name": "Fast", "capWords": 3}).json(); s2 = client.put("/studio/styles", headers=riya, json={"id": s["id"], "name": "Fast", "capWords": 2}).json()
     assert (s["version"], s2["version"], s2["was"][0]["capWords"]) == (1, 2, 3) and client.put("/studio/styles", headers=riya, json={"id": "st_00000000", "name": "x"}).status_code == 404
-    assert client.delete(f"/studio/styles/{s['id']}", headers=riya).status_code == 200 and client.get("/studio/styles", headers=riya).json()["items"] == []
+    gone = client.delete(f"/studio/styles/{s['id']}", headers=riya)
+    assert gone.status_code == 200 and client.get("/studio/styles", headers=riya).json()["items"] == []
 
 
 def test_learning_says_how_sure_it_is():
