@@ -249,4 +249,6 @@ def loop(stop) -> None:
     while not stop.wait(30):
         try:
             with SessionLocal() as db: sweep(db)
+            from .shop_book import sweep as book_sweep
+            with SessionLocal() as db: book_sweep(db)
         except Exception: log.exception("shop clock")

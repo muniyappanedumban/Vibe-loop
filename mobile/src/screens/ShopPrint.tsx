@@ -71,7 +71,7 @@ export function ShopPrint({ navigation, route }: any) {
   </Screen>{toast}</View>;
 }
 
-type Job = { id: string; store: { id: string; name: string; address: string }; with: string | null; job: JobKind; state: string; why: string | null; at: number; lines: Line[]; total: number; note: string; files: { name?: string; pages: number; copies: number }[]; filesGone: number | null; code: string | null; moves: string[]; canOpen: boolean };
+type Job = { id: string; side: 'mine' | 'store'; store: { id: string; name: string; address: string }; with: string | null; job: JobKind; state: string; why: string | null; at: number; lines: Line[]; total: number; note: string; files: { name?: string; pages: number; copies: number }[]; filesGone: number | null; code: string | null; moves: string[]; canOpen: boolean };
 /** The customer's print jobs; with storeId, the jobs of that store. */
 export function ShopPrints({ navigation, route }: any) {
   const storeId: string | undefined = route?.params?.storeId; const first: string | undefined = route?.params?.id; const { toast, show } = useToast(); const [d, setD] = useState<{ items: Job[]; more: boolean } | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -90,10 +90,10 @@ export function ShopPrints({ navigation, route }: any) {
     {storeId ? <Btn small kind="ghost" title={$t(K + 'my_prices', 'My price list')} style={{ alignSelf: 'flex-start', marginBottom: S.md }} onPress={() => navigation.navigate('ShopPrintPrices', { storeId })} /> : null}
     {!d ? <LoadState loading={!err} err={err ?? undefined} onRetry={load} /> : !d.items.length ? <Text style={T.small}>{$t(K + 'none', 'No print jobs yet.')}</Text> : null}
     {d?.items.map(j => <Card key={j.id} style={{ marginBottom: S.md }}>
-      <Row title={storeId ? j.with ?? $t(K + 'left', 'Someone who left') : j.store.name} sub={`${jobWord(j.job)}, ${pagesWord(j.files.reduce((a, f) => a + f.pages, 0))}, ${when(j.at)}`} right={<Text style={[T.small, { fontWeight: '700' }]}>{stateWord(j.state)}</Text>} onPress={() => setOpen(open === j.id ? null : j.id)} />
+      <Row title={j.side === 'store' ? j.with ?? $t(K + 'left', 'Someone who left') : j.store.name} sub={`${jobWord(j.job)}, ${pagesWord(j.files.reduce((a, f) => a + f.pages, 0))}, ${when(j.at)}`} right={<Text style={[T.small, { fontWeight: '700' }]}>{stateWord(j.state)}</Text>} onPress={() => setOpen(open === j.id ? null : j.id)} />
       {j.why ? <Text style={T.body}>{j.why}</Text> : null}
       {j.code ? <><ShowCode code={j.code} /><Text style={[T.small, { textAlign: 'center' }]}>{$t(K + 'show_it', 'Show this code at the store. Your file is deleted after you collect.')}</Text></> : null}
-      {open === j.id ? <><Bill lines={j.lines} total={j.total} />{j.note ? <Text style={T.body}>{j.note}</Text> : null}{!storeId && j.store.address ? <Text style={T.small}>{j.store.address}</Text> : null}
+      {open === j.id ? <><Bill lines={j.lines} total={j.total} />{j.note ? <Text style={T.body}>{j.note}</Text> : null}{j.side === 'mine' && j.store.address ? <Text style={T.small}>{j.store.address}</Text> : null}
         {j.filesGone && (j.job === 'print' || j.job === 'photo') ? <Text style={T.small}>{$t(K + 'deleted', 'The file is deleted.')}</Text> : null}</> : null}
       {j.canOpen ? <Wrap>{j.files.map((f, n) => <Btn key={n} small title={$t(K + 'open_file', 'Open {f}').replace('{f}', f.name ?? $t(K + 'file', 'File'))} disabled={busy} onPress={() => openFile(j.id, n)} />)}</Wrap> : null}
       {j.moves.includes('collected') ? <AskCode title={$t(K + 'collected', 'Collected')} busy={busy} onCode={code => go(j.id, 'collect', { code })} /> : null}
@@ -101,7 +101,7 @@ export function ShopPrints({ navigation, route }: any) {
         : <Wrap>{j.moves.includes('accepted') ? <Btn small title={$t(K + 'accept', 'Accept')} disabled={busy} onPress={() => go(j.id, 'accept')} /> : null}
           {j.moves.includes('printed') ? <Btn small title={$t(K + 'done', 'Ready to collect')} disabled={busy} onPress={() => go(j.id, 'printed')} /> : null}
           {j.moves.includes('refused') ? <Btn small kind="ghost" title={$t(K + 'refuse', 'Can’t do it')} disabled={busy} onPress={() => setSaying({ id: j.id, step: 'refuse' })} /> : null}
-          {j.moves.includes('cancelled') ? <Btn small kind="ghost" title={$t(K + 'cancel', 'Call it off')} disabled={busy} onPress={() => storeId ? setSaying({ id: j.id, step: 'cancel' }) : go(j.id, 'cancel')} /> : null}</Wrap>}
+          {j.moves.includes('cancelled') ? <Btn small kind="ghost" title={$t(K + 'cancel', 'Call it off')} disabled={busy} onPress={() => j.side === 'store' ? setSaying({ id: j.id, step: 'cancel' }) : go(j.id, 'cancel')} /> : null}</Wrap>}
     </Card>)}
     {d?.more ? <Btn small kind="ghost" title={$t(K + 'older', 'Older')} disabled={busy} onPress={older} /> : null}
   </Screen>{toast}</View>;

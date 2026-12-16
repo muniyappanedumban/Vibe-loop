@@ -14,17 +14,13 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S
-from .config_resolver import BASE
+from . import models as M, models_shop as S, shop_base as B
 from .crypto_store import decrypt, encrypt
 from .db import get_db
-from .feature_registry import META
 from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["shop"])
-BASE["features"].setdefault("shop", False); META.setdefault("shop", ("core", "vibeloop-shop", "normal", []))
-BASE["features"].setdefault("shopPrint", False); META.setdefault("shopPrint", ("core", "vibeloop-shop", "normal", ["shop"]))
 DAY, OPEN_MS, MOST, TRIES = 86_400_000, 120_000, 1000, 5
 PER_PAGE = ("a4Black", "a4Colour", "a3Black", "a3Colour", "photo", "scan"); EXTRA = ("spiral", "staple", "cover")      # per page, and per copy; paise
 MOVES = {"asked": {"accepted": "store", "refused": "store", "cancelled": "customer"}, "accepted": {"printed": "store", "cancelled": "store"}, "printed": {"collected": "store"}}
@@ -32,27 +28,14 @@ OVER = ("refused", "cancelled", "collected")
 
 
 # ---------- who, and is it on ----------
-def part_on(db: Session, u: M.User | None, part: str, s: S.ShopStore | None = None) -> bool:
-    """The master switch, the part, and the place (shop_admin.open_at, when that file is there)."""
-    from .feature_center import may
-    if not (may(db, u, "shop") and may(db, u, part)): return False
-    try: from .shop_admin import open_at
-    except ImportError: return True
-    return s is None or open_at(db, part, s.state_code or None, s.district or None, s.id)
-
-
-def store_role(db: Session, u: M.User, sid: str, roles: tuple[str, ...]) -> S.ShopStore:
-    s = db.get(S.ShopStore, sid[:40])
-    if s and s.state != "closed" and (s.owner_id == u.id or db.scalar(select(S.ShopStaff.role).where(S.ShopStaff.store_id == s.id, S.ShopStaff.user_id == u.id, S.ShopStaff.role.in_(roles)))): return s
-    raise HTTPException(404, "Store not found")
+part_on = B.on      # the master switch, the part and the place
+store_role = B.store_of
 
 
 def store_for(db: Session, u: M.User, sid: str, part: str) -> S.ShopStore:
     """An open store, for a customer."""
-    from .leaving import gone_for
-    from .v2common import blocked_between
     s = db.get(S.ShopStore, sid[:40]); o = db.get(M.User, s.owner_id) if s else None
-    if not s or s.state != "open" or not o or o.suspended or not part_on(db, u, part, s) or (o.id != u.id and (blocked_between(db, u.id, o.id) or gone_for(u, o))): raise HTTPException(404, "Not available at this store")
+    if not s or s.state != "open" or not o or o.suspended or not part_on(db, u, part, s) or B.seller_gone(db, u, s): raise HTTPException(404, "Not available at this store")
     return s
 
 
@@ -191,7 +174,7 @@ def quote(sid: str, b: JobIn, u: M.User = Depends(current_user), db: Session = D
 
 def view(db: Session, r: S.ShopPrint, u: M.User, store: bool) -> dict:
     s = db.get(S.ShopStore, r.store_id); c = db.get(M.User, r.user_id) if store and r.user_id else None
-    return {"id": r.id, "store": {"id": s.id, "name": s.name, "address": s.address}, "with": (c.name or c.handle) if c else None, "job": r.job, "state": r.state, "why": r.why, "at": r.at, "stateAt": r.state_at, "lines": r.lines, "total": r.total,
+    return {"id": r.id, "side": "store" if store else "mine", "store": {"id": s.id, "name": s.name, "address": s.address}, "with": (c.name or c.handle) if c else None, "job": r.job, "state": r.state, "why": r.why, "at": r.at, "stateAt": r.state_at, "lines": r.lines, "total": r.total,
             "paper": r.paper, "binding": r.binding, "cover": r.cover, "note": r.note, "files": [{k: f.get(k) for k in ("name", "pages", "copies", "colour", "sides")} for f in r.files or []], "filesGone": r.gone_at, "opened": r.opened,
             "code": decrypt(r.code) if not store and r.state == "printed" and r.code else None,
             "moves": [k for k, who in MOVES.get(r.state, {}).items() if who == ("store" if store else "customer")], "canOpen": store and r.state in ("accepted", "printed") and bool(r.files) and r.job in ("print", "photo") and not r.gone_at}
@@ -213,7 +196,7 @@ def order(sid: str, b: OrderIn, u: M.User = Depends(write_limit("message")), db:
     if any(f and f.id in used for f, _ in got): raise HTTPException(409, "You already sent this file. See your print jobs")
     files = [{"mediaId": f.id if f else None, "url": x.media if f else None, "name": ((f.name if f else None) or "File")[:80], "pages": n, "copies": x.copies, "colour": x.colour, "sides": x.sides} for x, (f, n) in zip(b.files, got)]
     r = S.ShopPrint(store_id=s.id, user_id=u.id, key=b.key, job=b.job, files=files, lines=w["lines"], total=w["total"], paper=b.paper, binding=b.binding, cover=b.cover, note=note, code=encrypt(f"{secrets.randbelow(10**6):06d}"), state="asked")
-    db.add(r); db.flush(); tell(db, s.owner_id, "New print job", f"{sum(n for _, n in got)} pages for {s.name}", "ShopPrints", r.id)
+    db.add(r); db.flush(); [tell(db, i, "New print job", f"{sum(n for _, n in got)} pages for {s.name}", "ShopPrints", r.id) for i in B.people_of(db, s, "orders")]
     audit(db, u.handle, "shop.print.order", r.id); db.commit(); return view(db, r, u, False)
 
 

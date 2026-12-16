@@ -55,7 +55,7 @@ def _set(db: Session, u: M.User, s: S.ShopStore, b: StoreIn) -> set[str]:
     if "quickKm" in d: s.quick_km = d["quickKm"]
     if d.get("selfDelivery") is not None: s.self_delivery = d["selfDelivery"]
     if d.get("settings") is not None:
-        if set(d["settings"]) - set(OWN) or len(str(d["settings"])) > 8000: raise HTTPException(422, "Unknown setting")
+        if set(d["settings"]) - {"days", "cancelAfterYes"} or len(str(d["settings"])) > 8000: raise HTTPException(422, "Unknown setting")
         n = d["settings"].get("days")
         if n is not None and (isinstance(n, bool) or not isinstance(n, int) or not 1 <= n <= 30): raise HTTPException(422, "Days to deliver: 1 to 30")
         s.settings = {**(s.settings or {}), **d["settings"]}
