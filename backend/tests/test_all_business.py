@@ -48,4 +48,4 @@ def test_mine_and_away(world, admin):
 def test_my_lists_and_off(world, monkeypatch):
     c, h = world; it = [{"type": "place", "id": "bt1", "name": "Anbu Mess"}]; l = ok(c.put("/business-lists/new", json={"name": "To call", "items": it * 2}, headers=h))["items"][0]; assert len(l["items"]) == 1
     ok(c.put(f"/business-lists/{l['id']}", json={"name": "Done", "items": []}, headers=h)); ok(c.put("/business-lists/nope", json={"name": "x", "items": []}, headers=h), 404); monkeypatch.setitem(BASE["features"], "businessList", False)
-    ok(c.get("/business-list?pin=699901", headers=h), 404); assert ok(c.get("/business-lists", headers=h))["items"][0]["name"] == "Done"; assert ok(c.delete(f"/business-lists/{l['id']}", headers=h))["items"] == []
+    ok(c.get("/business-list?pin=699901", headers=h), 404); assert ok(c.get("/business-lists", headers=h))["items"][0]["name"] == "Done"; left = ok(c.delete(f"/business-lists/{l['id']}", headers=h)); assert left["items"] == []

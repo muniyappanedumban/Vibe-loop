@@ -45,7 +45,7 @@ def test_a_hood_gets_a_sponsor_only_after_two_yes(client, admin, riya, u5, biz):
     with SessionLocal() as db: db.get(A.Advertiser, biz).status = "suspended"; db.commit()
     assert page(riya)["sponsor"] is None
     with SessionLocal() as db: db.get(A.Advertiser, biz).status = "verified"; db.commit()
-    assert client.delete(f"/towns/{tid}/sponsor/now", headers=riya).status_code == 200 and page(u5)["sponsor"] is None
+    gone = client.delete(f"/towns/{tid}/sponsor/now", headers=riya); assert gone.status_code == 200 and page(u5)["sponsor"] is None
 
 def test_choices_open_only_what_the_viewer_may_see(client, admin, riya, u5):
     on(client, admin, "loopPaths")

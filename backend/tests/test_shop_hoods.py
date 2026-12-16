@@ -37,7 +37,7 @@ def test_the_hoods_admins_decide(client, kit):
     assert put(client, h[MEM], tid, "hd3").status_code == 409      # three for each store
     with SessionLocal() as db: db.get(S.ShopItem, "hd0").state = "hidden"; db.commit()
     assert a.json()["id"] not in [x["id"] for x in client.get(f"/towns/{tid}/board/posts", headers=h[MEM2]).json()["items"]]      # gone from the shop, gone from the board
-    assert client.delete(f"/towns/{tid}/board/products/{a.json()['id']}", headers=h[MEM2]).status_code == 404 and client.delete(f"/towns/{tid}/board/products/{a.json()['id']}", headers=h[MEM]).status_code == 200
+    no, yes = (client.delete(f"/towns/{tid}/board/products/{a.json()['id']}", headers=h[m]) for m in (MEM2, MEM)); assert no.status_code == 404 and yes.status_code == 200
     with SessionLocal() as db: assert not db.get(M.KV, ("townboard", a.json()["id"]))
 
 

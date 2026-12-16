@@ -47,11 +47,11 @@ def test_family_says_yes_first(client, riya, on):
     assert client.get("/own-family", headers=u1).json()["people"] == []      # the yes goes one way
     for _ in range(P.LIMITS["ownFamilyTellsADay"]): assert client.post("/own-family/u1/told", headers=riya, json={"kind": "ride"}).status_code == 200
     assert client.post("/own-family/u1/told", headers=riya, json={"kind": "ride"}).status_code == 429
-    assert client.delete("/own-family/usr_riya", headers=u1).status_code == 200 and client.get("/own-family", headers=riya).json()["people"] == []
+    gone = client.delete("/own-family/usr_riya", headers=u1); assert gone.status_code == 200 and client.get("/own-family", headers=riya).json()["people"] == []
 
 def test_no_after_the_switch_is_off(client, riya, on, monkeypatch):
     u1 = login(client, "u1@demo.vibeloop.app"); client.put("/own-family/asks", headers=riya, json={"handle": on}); monkeypatch.setitem(BASE["features"], "ownFamily", False)
-    assert client.post("/own-family/usr_riya/answer", headers=u1, json={"yes": True}).status_code == 404 and client.delete("/own-family/usr_riya", headers=u1).status_code == 200
+    assert client.post("/own-family/usr_riya/answer", headers=u1, json={"yes": True}).status_code == 404; gone = client.delete("/own-family/usr_riya", headers=u1); assert gone.status_code == 200
     with SessionLocal() as db: assert not db.get(M.KV, (P.ME, "usr_riya:u1"))
 
 def test_together(client, riya, on):
@@ -63,9 +63,9 @@ def test_together(client, riya, on):
     client.put(url + "/mine", headers=riya, json={"text": "1 veg biryani", "amount": 19000}); d = client.put(url + "/mine", headers=u1, json={"text": "2 dosa"}).json()["order"]
     assert len(d["rows"]) == 2 and d["typed"] == 19000 and d["missing"] == 1 and d["share"] == 2000 and d["mine"] is False
     assert client.patch(url, headers=u1, json={"open": False}).status_code == 403 and client.patch(url, headers=riya, json={"open": False}).json()["order"]["open"] is False
-    assert client.put(url + "/mine", headers=u1, json={"text": "3 dosa"}).status_code == 409 and client.delete(url + "/mine", headers=u1).status_code == 409
-    assert client.patch(url, headers=riya, json={"open": True}).json()["order"]["open"] is True and len(client.delete(url + "/mine", headers=u1).json()["order"]["rows"]) == 1
-    assert client.delete(url, headers=u1).status_code == 403 and client.delete(url, headers=riya).json() == {"order": None}
+    assert client.put(url + "/mine", headers=u1, json={"text": "3 dosa"}).status_code == 409; gone = client.delete(url + "/mine", headers=u1); assert gone.status_code == 409
+    assert client.patch(url, headers=riya, json={"open": True}).json()["order"]["open"] is True; left = client.delete(url + "/mine", headers=u1).json(); assert len(left["order"]["rows"]) == 1
+    no, yes = client.delete(url, headers=u1), client.delete(url, headers=riya); assert no.status_code == 403 and yes.json() == {"order": None}
     with SessionLocal() as db: assert not db.scalars(select(M.KV).where(M.KV.ns == P.TO)).all()
 
 def test_goes_with_its_person_and_by_itself(client, riya, on):
