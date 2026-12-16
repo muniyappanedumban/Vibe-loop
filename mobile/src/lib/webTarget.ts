@@ -15,14 +15,14 @@ const own = <T,>(o: Record<string, T>, k: string): T | null => (Object.prototype
 
 /** The name to open, or null to carry on as if there was no ?s=. Call it on the raw value (before any tab alias). */
 export function allowedWebTarget(raw: string | null | undefined): string | null {
-  if (!raw) return null; if (raw) return raw;
+  if (!raw) return null;
   return WEB_TABS.includes(raw) || FIRST.includes(raw) || PLAIN.includes(raw) || own(NEEDS, raw) || own(MAY, raw) ? raw : null;
 }
 /** A tab alias comes from config: it may only lead to another tab. */
 export const allowedWebTab = (name: string | null | undefined): string | null => (name && WEB_TABS.includes(name) ? name : null);
 /** Checked params for an allowed stack screen, or null when a required one is missing or wrong. Unknown params are dropped. */
 export function webParams(target: string, get: (k: string) => string | null): Record<string, string> | null {
-  const need = own(NEEDS, target), may = own(MAY, target); const out: Record<string, string> = {}; for (const k of ['id', 'storeId', 'part']) { const v = get(k); if (v) out[k] = v; }
+  const need = own(NEEDS, target), may = own(MAY, target); const out: Record<string, string> = {};
   if (need) for (const k of Object.keys(need)) { const v = get(k); if (!v || !need[k].test(v)) return null; out[k] = v; }
   if (may) for (const k of Object.keys(may)) { const v = get(k); if (v && may[k].test(v)) out[k] = v; }
   return out;
