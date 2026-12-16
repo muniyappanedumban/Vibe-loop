@@ -1,6 +1,6 @@
 // Admin > Screen switches > Buttons, for this website: a button whose words the admin switched off isn't shown. app-config `buttons`.AdsWebsite =
 // { [English words]: false }; the server never sends a must-have button. Only the way in is hidden; the feature's own switch closes the server.
-import { plainText, type PlainList } from './plainNames';
+import { plainText, type PlainList } from './plainNames.ts';
 const tidy = (s: string) => s.replace(/\s+/g, ' ').trim();
 export function offWords(cfg: { buttons?: Record<string, Record<string, boolean>> } | null | undefined, names?: PlainList | null): Set<string> {
   const b = cfg?.buttons?.AdsWebsite ?? {}; const w = Object.keys(b).filter(k => b[k] === false).map(tidy);

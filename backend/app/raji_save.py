@@ -2,7 +2,7 @@
 
 features.rajiSaveAnswer   save a RAJI answer as a PDF or an Excel file. The words come from the person's own screen, the file goes straight back; nothing is kept here.
 features.rajiFormIdeas    questions a lead form could ask, for its kind or its purpose. Fixed lists, so nothing leaves our server and it costs nothing; the owner of the form picks."""
-import base64, io, re
+import base64, re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
