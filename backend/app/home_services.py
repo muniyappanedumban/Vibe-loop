@@ -29,7 +29,8 @@ from .shop_times import TIMES, rule
 
 router = APIRouter(tags=["home-services"]); WRITE = write_limit("shop"); BK = S.ShopBooking; NS = "homeservices"; HOME = "shopHome"
 PART = {"home_help": "shopHomeHelp", "home_cook": "shopHomeCook", "home_guide": "shopHomeGuide"}      # the kind of store -> its part
-EXTRA = {"offers": "shopHomeOffers", "dates": "shopHomeDates", "gate": "shopHomeGate", "tips": "shopHomeTips", "more": "shopHomeMore", "wish": "shopHomeWish"}
+EXTRA = {"offers": "shopHomeOffers", "dates": "shopHomeDates", "gate": "shopHomeGate", "tips": "shopHomeTips", "more": "shopHomeMore", "wish": "shopHomeWish",
+         "now": "shopHomeNow", "any": "shopHomeAny", "swap": "shopHomeSwap", "far": "shopHomeFar", "costs": "shopHomeCosts", "errands": "shopHomeErrands", "pharmacy": "shopHomePharmacy", "pause": "shopHomePause"}      # the second line: home_more.py
 for _p in (*PART.values(), *EXTRA.values()): META[_p] = (*META[_p][:3], ["shop", HOME])
 TIMES.update({"homeLeastMin": (60, 15, 720, "min", "Shortest visit", "Home services"), "homeMostMin": (600, 60, 720, "min", "Longest visit on one day", "Home services"), "homeDayMin": (480, 120, 720, "min", "A whole day is", "Home services"),
               "homeSoonMin": (120, 15, 1440, "min", "It is urgent when it begins within", "Home services"), "homeAbsentMin": (30, 5, 240, "min", "The customer may say “nobody came” after", "Home services"),
@@ -37,7 +38,7 @@ TIMES.update({"homeLeastMin": (60, 15, 720, "min", "Shortest visit", "Home servi
               "homeOffersMost": (6, 1, 20, "count", "Price offers in one booking", "Home services"), "homePriceCheck": (1, 0, 1, "yes", "Staff say yes to a helper's new prices first", "Home services"),
               "homeChatH": (24, 0, 168, "hours", "The chat stays open after the visit", "Home services"), "homeCodeMin": (60, 0, 720, "min", "The helper may start this long before the time", "Home services")})
 # fees of the shop's one table. to: who gets it. Nothing filled in = not charged
-FEES = {"home_fee": ("LoopVib fee", "loopvib"), "home_travel": ("Travel", "helper"), "home_night": ("Night", "helper"), "home_festival": ("Festival day", "helper"), "home_weekend": ("Weekend", "helper"), "home_soon": ("Urgent", "helper"),
+FEES = {"home_fee": ("LoopVib fee", "loopvib"), "home_travel": ("Travel", "helper"), "home_far": ("Outside the usual distance", "helper"), "home_back": ("The way back", "helper"), "home_night": ("Night", "helper"), "home_festival": ("Festival day", "helper"), "home_weekend": ("Weekend", "helper"), "home_soon": ("Urgent", "helper"),
         "home_people": ("Many people", "helper"), "home_shopping": ("Bringing the food", "helper"), "home_cancel": ("Called off late", "helper"), "home_missed": ("Nobody at home", "helper"), "home_advance": ("Paid before it begins", "helper"), "home_share": ("LoopVib's part of the work", "loopvib")}
 MO.KINDS = (*MO.KINDS, *(k for k in FEES if k not in MO.KINDS)); PA.FEES.update({k: f"Home services: {n[0].lower() + n[1:] if not n.startswith('LoopVib') else n}" for k, (n, _) in FEES.items()})
 BYS = ("hour", "day", "week", "month", "person", "work"); RATES = (*BYS, "extra")      # extra: for one more hour on the day
@@ -68,7 +69,7 @@ def need(db: Session, u: M.User) -> None:
 
 def mine(s: S.ShopStore) -> dict:
     v = (s.settings or {}).get("home") or {}
-    return {"on": v.get("on") is True, "kinds": v.get("kinds") or [], "sex": v.get("sex"), "languages": v.get("languages") or [], "since": v.get("since"), "km": v.get("km"), "rates": v.get("rates") or {}, "wait": v.get("wait"), "offers": v.get("offers") is True,
+    return {"on": v.get("on") is True, "kinds": v.get("kinds") or [], "sex": v.get("sex"), "languages": v.get("languages") or [], "since": v.get("since"), "km": v.get("km"), "far": v.get("far"), "rates": v.get("rates") or {}, "wait": v.get("wait"), "offers": v.get("offers") is True,
             "pause": v.get("pause") or 0, "mostDay": v.get("mostDay"), "wish": v.get("wish"), "food": v.get("food") or [], "ahead": v.get("ahead") or 30, "changeHours": v.get("changeHours", 2), "closed": v.get("closed") or []}
 
 def rates(k: dict, h: dict, kid: str) -> dict:
@@ -78,8 +79,12 @@ def rates(k: dict, h: dict, kid: str) -> dict:
 
 def helper(db: Session, u: M.User, sid: str) -> S.ShopStore:
     s = db.get(S.ShopStore, sid[:40]); o = db.get(M.User, s.owner_id) if s else None
-    if not s or s.state != "open" or not o or o.suspended or not opened(db, u, s) or not mine(s)["on"] or B.seller_gone(db, u, s) or s.owner_id == u.id: raise HTTPException(404, "This helper isn't available now")
+    if not s or s.state != "open" or not o or o.suspended or not opened(db, u, s) or not mine(s)["on"] or B.seller_gone(db, u, s) or s.owner_id == u.id or (s.settings or {}).get("paperEnded") or SP.may_sell(db, s): raise HTTPException(404, "This helper isn't available now")
     return s
+
+def reach(db: Session, u: M.User, s: S.ShopStore) -> float:
+    """How far this helper comes: their usual distance, and further when they said so and the part is open."""
+    h = mine(s); return max(h["km"], h["far"] or 0) if h["km"] and h["far"] and opened(db, u, s, "far") else h["km"] or 10**6
 
 def _stars(db: Session, ids: list[str]) -> dict[str, tuple]:
     from .leaving import away_sql
@@ -112,7 +117,7 @@ def helpers(kind: str = Query(max_length=40), pin: str = Query("", max_length=6)
     found = []
     for s in db.scalars(q.order_by(ST.at.desc()).limit(300)):
         h = mine(s); km = B.km(lat, lng, s.lat, s.lng)
-        if kind not in h["kinds"] or not rates(k, h, kind) or (km is not None and h["km"] and km > h["km"]): continue
+        if kind not in h["kinds"] or not rates(k, h, kind) or (km is not None and km > reach(db, u, s)): continue
         try: helper(db, u, s.id)
         except HTTPException: continue
         found.append((s, km))
@@ -132,12 +137,12 @@ def one_helper(sid: str, u: M.User = Depends(current_user), db: Session = Depend
 
 # ---------------------------------------------------------------- the helper's own page
 class HomeIn(BaseModel):
-    on: bool; kinds: list[str] = Field(max_length=40); sex: Literal["woman", "man"] | None = None; languages: list[Literal[LANGS]] = Field(default_factory=list, max_length=13); since: int | None = Field(None, ge=1950, le=2100); km: int | None = Field(None, ge=1, le=100)
+    on: bool; kinds: list[str] = Field(max_length=40); sex: Literal["woman", "man"] | None = None; languages: list[Literal[LANGS]] = Field(default_factory=list, max_length=13); since: int | None = Field(None, ge=1950, le=2100); km: int | None = Field(None, ge=1, le=100); far: int | None = Field(None, ge=1, le=500)
     rates: dict[str, dict[Literal[RATES], int | None]] = Field(default_factory=dict, max_length=40); offers: bool = False; pause: int = Field(0, ge=0, le=240); mostDay: int | None = Field(None, ge=1, le=12); wish: Literal["woman", "man"] | None = None
     food: list[Literal["veg", "egg", "nonveg", "jain", "south", "north"]] = Field(default_factory=list, max_length=6); ahead: int = Field(30, ge=1, le=180); changeHours: int = Field(2, ge=0, le=72); closed: list[date] = Field(default_factory=list, max_length=60)
 
 def _page(db: Session, u: M.User, s: S.ShopStore) -> dict:
-    ks = kinds(db); return {"store": {"id": s.id, "name": s.name, "state": s.state, "side": s.kind}, **mine(s), "open": opened(db, u, s), "hours": bool(s.hours and any(s.hours.values())), "languagesAll": LANGS, "check": bool(rule(db, "homePriceCheck", s)), "talk": opened(db, u, s, "offers"), "wishes": opened(db, u, s, "wish"),
+    ks = kinds(db); return {"store": {"id": s.id, "name": s.name, "state": s.state, "side": s.kind}, **mine(s), "open": opened(db, u, s), "hours": bool(s.hours and any(s.hours.values())), "languagesAll": LANGS, "check": bool(rule(db, "homePriceCheck", s)), "talk": opened(db, u, s, "offers"), "wishes": opened(db, u, s, "wish"), "farOpen": opened(db, u, s, "far"),
                             "all": [{"id": i, "name": k["name"], "note": k["note"], "by": k["by"], "mode": k["mode"], "price": k["price"] if k["mode"] == "admin" else {}, "least": k["least"], "most": k["most"]} for i, k in ks.items() if k["on"] and k["side"] == s.kind]}
 
 @router.get("/home/stores/{sid}")
@@ -152,6 +157,7 @@ def put_page(sid: str, b: HomeIn, u: M.User = Depends(WRITE), db: Session = Depe
     if not is_home(s): raise HTTPException(404, "Not found")
     if b.on and not opened(db, u, s): raise HTTPException(404, "Not available")
     ids = list(dict.fromkeys(b.kinds))
+    if b.far and (not b.km or b.far <= b.km): raise HTTPException(422, "The farthest distance is more than the usual one")
     if any(i not in ks or ks[i]["side"] != s.kind for i in ids): raise HTTPException(422, "Choose from the list")
     new = {}
     for i in ids:
@@ -207,17 +213,21 @@ def bill(db: Session, u: M.User, s: S.ShopStore, b: Need, minutes: int, agreed: 
     if b.by == "month" and n > 31: raise HTTPException(422, "A month is at most 31 days")
     work = MO.half_up(r["hour"] * minutes, 60) * n if b.by == "hour" else r[b.by] * b.people * n if b.by == "person" else r[b.by] if b.by in ("week", "month") else r[b.by] * n
     if agreed is not None: work = agreed
-    now = asked_at or M.now_ms(); rules_ = SP.rules(db); w = {**SP.where_of(s, u.id), "category": [s.kind, b.kind]}; km = B.km(b.lat, b.lng, s.lat, s.lng)
-    if km is not None and h["km"] and km > h["km"]: raise HTTPException(409, f"This helper comes up to {h['km']} km")
+    now = asked_at or M.now_ms(); rules_ = [{**x, "until": None} for x in SP.rules(db) if MO._live(x, now)]; w = {**SP.where_of(s, u.id), "category": [s.kind, b.kind]}; km = B.km(b.lat, b.lng, s.lat, s.lng)
+    if km is not None and km > reach(db, u, s): raise HTTPException(409, f"This helper comes up to {reach(db, u, s):g} km")
     own = B.gst_no(db, s); lines = [{"key": "work", "name": k["name"], "amount": work, "to": "helper", "tax": MO.tax_in(work, k["gstBps"]) if own and k["gstBps"] else 0}]
-    def add(key: str, times_: int = 1, gst: bool = True) -> None:
-        l = MO.line(rules_, key, w, now, gst, base=work, metres=round((km or 0) * 1000)) if times_ else None
-        if l and l["gross"]: lines.append({"key": key, "name": FEES[key][0], "amount": l["gross"] * times_, "to": FEES[key][1], "tax": l["tax"] * times_})
-    days = [datetime.fromtimestamp(x / 1000, B.IST) for x in b.at]; a, z = rule(db, "homeNightFrom", s), rule(db, "homeNightTo", s); fest = set(festival(db))
+    def add(key: str, ats: list[int], gst: bool = True) -> None:
+        """One line for all the days it counts on. Each day is asked with its own hour, so a rule for the night or a Sunday counts only then."""
+        ls = [l for x in ats if (l := MO.line(rules_, key, w, x, now_gst(gst), base=work, metres=round((km or 0) * 1000))) and l["gross"]]
+        if ls: lines.append({"key": key, "name": FEES[key][0], "amount": sum(l["gross"] for l in ls), "to": FEES[key][1], "tax": sum(l["tax"] for l in ls)})
+    now_gst = lambda g: g and bool(own)      # noqa: E731  a helper without a GST number may take none
+    day = lambda x: datetime.fromtimestamp(x / 1000, B.IST); a, z = rule(db, "homeNightFrom", s), rule(db, "homeNightTo", s); fest = set(festival(db))      # noqa: E731
     night = lambda t: any((m >= a or m < z) if a > z else a <= m < z for m in ((t.hour * 60 + t.minute + x) % 1440 for x in range(0, minutes, 15)))      # noqa: E731
-    add("home_travel", n, bool(own)); add("home_night", sum(night(t) for t in days), bool(own)); add("home_festival", sum(t.date().isoformat() in fest for t in days), bool(own)); add("home_weekend", sum(t.weekday() > 4 for t in days), bool(own))
-    add("home_soon", int(min(b.at) - now < rule(db, "homeSoonMin", s) * B.MIN), bool(own)); add("home_shopping", n if b.shopping else 0, bool(own)); add("home_fee")
-    if b.people > 1: add("home_people", n, bool(own))
+    add("home_travel", b.at); add("home_night", [x for x in b.at if night(day(x))]); add("home_festival", [x for x in b.at if day(x).date().isoformat() in fest]); add("home_weekend", [x for x in b.at if day(x).weekday() > 4])
+    if km is not None and h["km"] and km > h["km"]: add("home_far", b.at); add("home_back", b.at)
+    add("home_soon", b.at[:1] if min(b.at) - now < rule(db, "homeSoonMin", s) * B.MIN else []); add("home_shopping", b.at if b.shopping else []); add("home_people", b.at if b.people > 1 else [])
+    if l := MO.line(rules_, "home_fee", w, b.at[0], base=work):
+        if l["gross"]: lines.append({"key": "home_fee", "name": FEES["home_fee"][0], "amount": l["gross"], "to": "loopvib", "tax": l["tax"]})
     off, used = 0, None
     if B.on(db, u, "shopOffers", s):
         os_ = [o for o in B.offers(db) if o["by"] == "store" and (o["scope"] or {}).get("store") == s.id]; used, off, _ = MO._offer(os_, work, 0, w, now, (b.code or "").strip().upper() or None)
@@ -238,43 +248,58 @@ class Gate(BaseModel): society: str = Field(min_length=2, max_length=80); tower:
 class Wants(BaseModel):
     meals: list[Literal["breakfast", "lunch", "snacks", "dinner"]] = Field(default_factory=list, max_length=4); food: list[Literal["veg", "egg", "nonveg", "jain", "south", "north"]] = Field(default_factory=list, max_length=6); dishes: str = Field("", max_length=300); brings: Literal["me", "helper"] = "me"
     language: str = Field("", max_length=20); meet: str = Field("", max_length=160); wish: Literal["woman", "man"] | None = None
-class BookIn(Need): key: str = Field(pattern=r"^[\w-]{8,60}$"); total: int = Field(ge=0); place: Place; gate: Gate | None = None; wants: Wants = Field(default_factory=Wants); note: str = Field("", max_length=300); remind: bool = True
+class Errand(BaseModel): items: list[str] = Field(min_length=1, max_length=40); shop: str = Field("", max_length=160); most: int = Field(ge=1, le=MO.MOST); swap: bool = False
+class BookIn(Need): key: str = Field(pattern=r"^[\w-]{8,60}$"); total: int = Field(ge=0); place: Place; gate: Gate | None = None; wants: Wants = Field(default_factory=Wants); note: str = Field("", max_length=300); remind: bool = True; swap: bool = True; errand: Errand | None = None
 
-@router.post("/home/helpers/{sid}/book")
-def book(sid: str, b: BookIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+from . import home_more as HX  # noqa: E402  needs the names above
+
+
+def ready(db: Session, u: M.User, b: BookIn) -> dict | None:
+    """Asked before every new booking. The same key again: the booking that was made."""
     from .adult import need_adult
     from .kvutil import kv_lock
     from .routes_meetings import check_words
     from .routes_trust import assert_not_restricted
     from .shop_cases import must_buy
     kv_lock(db, "shopbook_once", u.id, {})
-    if old := db.scalar(select(BK).where(BK.user_id == u.id, BK.key == b.key)): db.commit(); return view(db, old, u, False)
-    assert_not_restricted(u); need_adult(u, "Home services are for people aged 18 or over"); must_buy(db, u); s = helper(db, u, sid); s = db.get(S.ShopStore, s.id, with_for_update=True, populate_existing=True); h = mine(s)
+    if old := db.scalar(select(BK).where(BK.user_id == u.id, BK.key == b.key)): out = view(db, old, u, False); db.commit(); return out
+    assert_not_restricted(u); need_adult(u, "Home services are for people aged 18 or over"); must_buy(db, u)
+    check_words(loose=tuple(x for x in (b.note, b.wants.dishes, b.wants.meet, b.place.line, b.gate.guard if b.gate else "", *(b.errand.items if b.errand else [])) if x)); return None
+
+def make(db: Session, u: M.User, b: BookIn, s: S.ShopStore, n: int, pause: int, q: dict | None, state: str, more: dict) -> list[BK]:
+    """One row for each day; the first one carries the bill."""
+    gid = M.nid("hv"); now = M.now_ms(); sealed = encrypt(B.json.dumps({**b.place.model_dump(), "lat": b.lat, "lng": b.lng})); rows = []; buy = HX.errand(db, u, None if state == "search" else s, b.errand)
+    for i, at in enumerate(b.at):
+        d = {"home": {"kind": b.kind, "by": b.by, "minutes": n, "pause": pause, "group": gid, "n": i + 1, "of": len(b.at), "place": sealed, "pin": b.place.pin, "gate": b.gate.model_dump() if b.gate else None, "wants": b.wants.model_dump(exclude_defaults=True), "shopping": b.shopping, "swap": b.swap, "errand": buy if i == 0 else None,
+                      "bill": q if i == 0 else None, "ask": b.model_dump(include={"kind", "by", "minutes", "people", "shopping", "lat", "lng", "pin", "code"}) if i == 0 else None, "offers": [{"by": "customer", "amount": b.offer, "at": now}] if b.offer and i == 0 else [], **more},
+             "minutes": n, "price": None, "remind": b.remind}
+        r = BK(store_id=s.id, user_id=u.id, key=b.key if i == 0 else f"{b.key}:{i}", what=kinds(db)[b.kind]["name"], from_at=at, until_at=at + (n + pause) * B.MIN, people=b.people, note=b.note.strip(), state=state, code=encrypt(f"{secrets.randbelow(10**6):06d}") if state != "search" else None, data=d); db.add(r); rows.append(r)
+    db.flush(); return rows
+
+@router.post("/home/helpers/{sid}/book")
+def book(sid: str, b: BookIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    from . import ring
+    if old := ready(db, u, b): return old
+    s = helper(db, u, sid); s = db.get(S.ShopStore, s.id, with_for_update=True, populate_existing=True); h = mine(s)
     b.at = sorted(set(b.at)); n = _length(db, s, b.by, b.minutes); most = rule(db, "homeDatesMost", s); now = M.now_ms()
     if len(b.at) > 1 and not opened(db, u, s, "dates"): raise HTTPException(404, "One day at a time here")
     if len(b.at) > most: raise HTTPException(422, f"At most {most} days in one booking")
     if b.gate and not opened(db, u, s, "gate"): raise HTTPException(404, "The gate pass isn't open here")
     if b.offer and not (h["offers"] and kinds(db).get(b.kind, {}).get("mode") == "talk" and opened(db, u, s, "offers")): raise HTTPException(404, "This helper has a fixed price")
     if db.scalar(select(func.count()).select_from(BK).where(BK.user_id == u.id, BK.store_id == s.id, BK.state == "asked")) >= 5: raise HTTPException(409, "You have asked this helper already. Wait for the answer")
-    check_words(loose=tuple(x for x in (b.note, b.wants.dishes, b.wants.meet, b.place.line, b.gate.guard if b.gate else "") if x))
-    q = bill(db, u, s, b, n); pause = h["pause"]; taken: set = set()
+    q = bill(db, u, s, b, n); taken: set = set(); now_ = opened(db, u, s, "now") and b.at[0] - now <= rule(db, "homeNowMin", s) * B.MIN
     if q["total"] != b.total: raise HTTPException(409, {"code": "price_changed", "message": "The price is different now. Look at it again", "price": q})
     for at in b.at:
-        if at <= now or at not in free(db, s, n, _day(at)) and at not in free(db, s, n, _day(at) - timedelta(days=1)) or any(abs(at - t) < (n + pause) * B.MIN for t in taken): raise HTTPException(409, f"{K.when(at)} is taken now. Choose another time")
+        if at <= now or not (at in free(db, s, n, _day(at)) or at in free(db, s, n, _day(at) - timedelta(days=1)) or (now_ and HX.fits(db, s, at, n))) or any(abs(at - t) < (n + h["pause"]) * B.MIN for t in taken): raise HTTPException(409, f"{K.when(at)} is taken now. Choose another time")
         taken.add(at)
     if h["mostDay"]:
         for d in {_day(x) for x in b.at}:
             a0 = [x for x in b.at if _day(x) == d]
             if len(a0) > 1 and len(a0) + _count(db, s, d) > h["mostDay"]: raise HTTPException(409, "That is more than this helper takes on one day")
     if q["offer"] and not _use_offer(db, q["offer"]): raise HTTPException(409, "This offer is used up")
-    gid = M.nid("hv"); sealed = encrypt(B.json.dumps({**b.place.model_dump(), "lat": b.lat, "lng": b.lng})); rows = []
-    for i, at in enumerate(b.at):
-        d = {"home": {"kind": b.kind, "by": b.by, "minutes": n, "pause": pause, "group": gid, "n": i + 1, "of": len(b.at), "place": sealed, "pin": b.place.pin, "gate": b.gate.model_dump() if b.gate else None, "wants": b.wants.model_dump(exclude_defaults=True), "shopping": b.shopping,
-                      "bill": q if i == 0 else None, "ask": {k: v for k, v in b.model_dump(include={"kind", "by", "minutes", "people", "shopping", "lat", "lng", "pin", "code"}).items()} if i == 0 else None, "offers": [{"by": "customer", "amount": b.offer, "at": now}] if b.offer and i == 0 else []},
-             "minutes": n, "price": None, "remind": b.remind}
-        r = BK(store_id=s.id, user_id=u.id, key=b.key if i == 0 else f"{b.key}:{i}", what=kinds(db)[b.kind]["name"], from_at=at, until_at=at + (n + pause) * B.MIN, people=b.people, note=b.note.strip(), state="asked", code=encrypt(f"{secrets.randbelow(10**6):06d}"), data=d); db.add(r); rows.append(r)
-    db.flush(); days = f" and {len(rows) - 1} more" if len(rows) > 1 else ""
-    for i in B.people_of(db, s, "orders"): tell(db, i, "New request", f"{rows[0].what}, {K.when(b.at[0])}{days}", "HomeBooking", rows[0].id)
+    rows = make(db, u, b, s, n, h["pause"], q, "asked", {}); days = f" and {len(rows) - 1} more" if len(rows) > 1 else ""; team = B.people_of(db, s, "orders")
+    rung = ring.start(db, f"home-{rows[0].id}", team, "order", "HomeBooking", {"id": rows[0].id}, rule(db, "homeAnswerMin", s) * 60)      # shopRing: the whole screen when the phone allows it; off: the usual notice
+    if rung < len(team): [tell(db, i, "New request", f"{rows[0].what}, {K.when(b.at[0])}{days}", "HomeBooking", rows[0].id) for i in team]
     audit(db, u.handle, "home.book", f"{rows[0].id} {len(rows)}"); db.commit(); return view(db, rows[0], u, False)
 
 def _count(db: Session, s: S.ShopStore, d: date) -> int:
@@ -289,7 +314,7 @@ def put(r: BK, **v) -> None: r.data = {**(r.data or {}), "home": {**h_of(r), **v
 def group(db: Session, r: BK, lock: bool = False) -> list[BK]:
     """All days of one booking, the first one first: it carries the bill."""
     if not h_of(r).get("group"): return [r]
-    q = select(BK).where(BK.store_id == r.store_id, BK.user_id == r.user_id, BK.data["home"]["group"].as_string() == h_of(r)["group"]).order_by(BK.from_at, BK.id)
+    q = select(BK).where(BK.user_id == r.user_id, BK.data["home"]["group"].as_string() == h_of(r)["group"]).order_by(BK.from_at, BK.id)
     return sorted(db.scalars(q.with_for_update().execution_options(populate_existing=True) if lock else q), key=lambda x: h_of(x).get("n") or 0)
 def chat_id(g: str) -> str: return f"cvh_{g}"[:40]
 
@@ -311,15 +336,17 @@ def view(db: Session, r: BK, u: M.User, store: bool) -> dict:
     if live and step == "started" and opened(db, u, s, "more"): can += ["more"] if not m or m.get("yes") is not None else (["moreYes", "moreNo"] if m["by"] != me else [])
     if not store and r.state in K.LIVE and not step and now < v["changeUntil"]: can.append("change")
     if r.state in K.LIVE and not step and (not store or live) and not (r.state == "yes" and now >= r.from_at): can.append("cancel")
+    if h.get("shift"): can = [x for x in can if x != "way"] if h["shift"]["at"] > now else can
     pays = [k for k in ("first", "rest") if q.get(k)]; paid = head.get("paid") or {}; got = head.get("got") or {}
     if r.state in ("yes", "came"): can += [f"paid:{k}" for k in pays if not store and not paid.get(k)] + [f"got:{k}" for k in pays if store and not got.get(k)]
     if r.state == "came" and not store: can += ["stars", *(["tip"] if opened(db, u, s, "tips") and not head.get("tip") else [])]
     if r.state not in ("asked",): can.append("problem")
+    can = HX.can(db, u, s, r, h, head, store, can)
     cid = chat_id(h["group"]) if h.get("group") else ""; c = db.get(M.Conv, cid) if cid else None
     owes = (q.get("cancelFee") if r.state == "cancelled" and h.get("late") else q.get("missedFee") if r.state == "missed" else 0) or 0
     return {**v, "until": until, "home": True, "kind": h.get("kind"), "by": h.get("by"), "step": step, "times": h.get("t") or {}, "bill": q or None, "price": q.get("total"), "place": place, "pin": h.get("pin"), "town": s.town, "gate": h.get("gate") if not store or live else None, "wants": h.get("wants") or {}, "shopping": h.get("shopping", False),
             "days": [{"id": x.id, "at": x.from_at, "state": x.state, "step": h_of(x).get("step")} for x in g], "offers": of, "can": can, "extra": m, "extras": h.get("extras") or [], "paid": paid, "got": got, "tip": head.get("tip"), "ticket": h.get("ticket"), "owes": owes, "chat": cid if c and u.id in (c.members or []) else None, "picture": s.logo, "side2": s.kind,
-            "code": v["code"] if step == "started" else None, "moves": []}
+            "code": v["code"] if step == "started" else None, "moves": [], **HX.extra(db, u, r, h, head, store)}
 
 def _talk(db: Session, u: M.User, s: S.ShopStore, h: dict) -> bool: return mine(s)["offers"] and kinds(db).get(h.get("kind"), {}).get("mode") == "talk" and opened(db, u, s, "offers")
 
@@ -359,7 +386,9 @@ def after(db: Session, r: BK, to: str, store: bool) -> None:
     if to == "cancelled" and not store and h.get("was") == "yes" and now > K._until(s, r): put(r, late=True)
     g = group(db, r)
     if to in ("no", "cancelled") and all(x.state in ("no", "cancelled") for x in g) and (o := (h_of(g[0]).get("bill") or {}).get("offer")): _use_offer(db, o, -1)
-    if to in ("came", "missed", "cancelled", "no"): _say(db, r, {"came": "The visit is finished. Thank you.", "missed": "Nobody was at home.", "cancelled": "This visit is called off.", "no": "The helper can't come."}[to], end=True)
+    if to in ("came", "missed", "cancelled", "no"):
+        if h.get("group"): HX.hide(db, chat_id(h["group"]))
+        _say(db, r, {"came": "The visit is finished. Thank you.", "missed": "Nobody was at home.", "cancelled": "This visit is called off.", "no": "The helper can't come."}[to], end=True)
 
 def _fees(db: Session, r: BK, s: S.ShopStore) -> None:
     """LoopVib's own parts, from the helper's wallet, once for each booking and when its last day is done. A closed wallet is left alone."""
@@ -374,12 +403,13 @@ def _fees(db: Session, r: BK, s: S.ShopStore) -> None:
 
 class StepIn(BaseModel):
     code: str = Field("", max_length=12); amount: int | None = Field(None, ge=1, le=MO.MOST); note: str = Field("", max_length=500); minutes: int | None = Field(None, ge=15, le=480); which: Literal["first", "rest"] | None = None; at: int | None = None; stars: int | None = Field(None, ge=1, le=5); all: bool = False
-STEPS = ("yes", "no", "offer", "agree", "way", "here", "start", "finish", "done", "absent", "missed", "more", "moreYes", "moreNo", "change", "cancel", "paid", "got", "tip", "stars", "problem")
+    lat: float | None = Field(None, ge=-90, le=90); lng: float | None = Field(None, ge=-180, le=180); what: Literal["travel", "parking", "goods", "other"] | None = None; photos: list[str] = Field(default_factory=list, max_length=3); n: int | None = None; emergency: bool = False; how: Literal["cash", "upi", "other"] | None = None
+STEPS = ("yes", "no", "offer", "agree", "way", "here", "start", "finish", "done", "absent", "missed", "more", "moreYes", "moreNo", "change", "cancel", "paid", "got", "tip", "stars", "problem", *HX.STEPS)
 SAYS = {"way": ("{s} is on the way", "The helper is on the way."), "here": ("{s} is at your door", "The helper is here."), "start": ("{s} has started", "The work has started.")}
 
 def _ours(db: Session, u: M.User, bid: str, lock: bool = False) -> tuple[BK, bool]:
     r, store = K._mine(db, u, bid, lock=lock)
-    if not h_of(r): raise HTTPException(404, "Booking not found")
+    if not h_of(r) or (store and r.state == "search" and not any(w["store"] == r.store_id for w in HX._was(r))): raise HTTPException(404, "Booking not found")
     return r, store
 
 @router.get("/home/bookings/{bid}")
@@ -388,14 +418,17 @@ def one(bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_d
 @router.post("/home/bookings/{bid}/{step}")
 def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Running bookings go on when the switch is off. What may be done now is in `can`, and asked again here."""
+    from . import ring
     from .routes_meetings import check_words
-    b = b or StepIn(); r, store = _ours(db, u, bid, lock=True); s = db.get(S.ShopStore, r.store_id); now = M.now_ms(); name = f"{step}:{b.which or 'rest'}" if step in ("paid", "got") else step; note = b.note.strip()
+    b = b or StepIn(); r, store = _ours(db, u, bid, lock=True); s = db.get(S.ShopStore, r.store_id); now = M.now_ms(); name = f"{step}:{b.which or 'rest'}" if step in ("paid", "got", "paidNo", "gotNo") else step; note = b.note.strip()
     if step == "way" and h_of(r).get("step") == "way" or step in ("finish", "done") and r.state == "came" or step == "yes" and r.state == "yes": return view(db, r, u, store)      # pressed twice
     if name not in view(db, r, u, store)["can"]: raise HTTPException(409, "This isn't possible for this booking now")
     if note: check_words(loose=(note,))
     other = lambda title, body="": [tell(db, i, title, body or f"{r.what}, {K.when(r.from_at)}", "HomeBooking", r.id) for i in ([r.user_id] if store else B.people_of(db, s, "orders"))]      # noqa: E731
     g = group(db, r, lock=True); head = g[0]
-    if step == "yes":
+    if step in ("yes", "no"): ring.stop(db, f"home-{head.id}")
+    if step in HX.STEPS: HX.do(db, u, r, g, s, step, b, store, other)
+    elif step == "yes":
         if of := h_of(head).get("offers"): put(head, bill=_rebill(db, head, s, of[-1]["amount"]))
         _yes(db, s, g); other(f"{s.name} said yes", f"{r.what}, {K.when(g[0].from_at)}. ₹{PA.rupees(h_of(head)['bill']['total'])}")
     elif step == "agree":
@@ -405,14 +438,20 @@ def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = De
         put(head, offers=[*(h_of(head).get("offers") or []), {"by": "helper" if store else "customer", "amount": b.amount, "at": now, **({"note": note} if note else {})}]); other("A new price was offered", f"₹{PA.rupees(b.amount)} for {r.what}")
     elif step in ("no", "cancel", "missed"):
         if store and step != "missed" and len(note) < 3: raise HTTPException(400, "Write why. The customer sees it")
-        to = {"cancel": "cancelled"}.get(step, step)
+        to = {"cancel": "cancelled"}.get(step, step); gone = [x for x in (g if step == "no" or b.all else [r]) if x.state in K.LIVE and h_of(x).get("step") != "started"]
+        if store and step == "cancel": HX.noted(db, s, r, note, b.emergency)
+        if store and step != "missed" and HX.fall(db, gone, g, s, note):
+            other(f"{s.name} can't come", f"We look for another helper. {note}"); audit(db, u.handle, f"home.{step}", r.id); db.commit(); return view(db, r, u, store)
+        ring.stop(db, f"home-{head.id}")
         for x in (g if step == "no" or b.all else [r]):
             if x.state not in K.LIVE or h_of(x).get("step") == "started" or (x is not r and x.from_at <= now): continue
             put(x, was=x.state); x.state, x.state_at, x.why, x.code = to, now, note or None, None; after(db, x, to, store)
         other({"no": f"{s.name} can't come", "cancelled": f"{s.name} called off the visit" if store else "A visit was called off", "missed": f"{s.name} noted that nobody was at home"}[to], note)
         if to == "missed" or to == "cancelled": _fees(db, r, s)
     elif step in ("way", "here", "start"):
-        put(r, step={"start": "started"}.get(step, step), t={**(h_of(r).get("t") or {}), {"start": "started"}.get(step, step): now}); other(SAYS[step][0].format(s=s.name)); _say(db, r, SAYS[step][1])
+        if step == "here": put(r, arrive=(far := HX.arrived(db, s, r, b))); HX.hide(db, chat_id(h_of(r)["group"]))
+        if step == "way": put(r, about=HX.about(db, s, r, b))
+        put(r, step={"start": "started"}.get(step, step), t={**(h_of(r).get("t") or {}), {"start": "started"}.get(step, step): now}); other(SAYS[step][0].format(s=s.name), f"Their phone shows about {far['metres']} m from your door. Look before you open." if step == "here" and far["far"] else ""); _say(db, r, SAYS[step][1])
     elif step in ("finish", "done"):
         if step == "finish":
             tries = int((r.data or {}).get("tries") or 0)
@@ -437,10 +476,13 @@ def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = De
     elif step == "change":
         if not b.at: raise HTTPException(400, "Choose a time")
         helper(db, u, s.id); n = h_of(r)["minutes"]
-        if b.at <= now or not any(b.at in free(db, s, n, _day(b.at) - timedelta(days=k), r.id) for k in (0, 1)): raise HTTPException(409, "This time is taken now. Choose another one")
-        r.from_at, r.until_at = b.at, b.at + (n + mine(s)["pause"]) * B.MIN; r.state, r.state_at = "asked" if r.state == "asked" or len(g) == 1 else r.state, now; put(r, moved=True); r.data = {k: v for k, v in r.data.items() if k != "reminded"}; other("A visit has a new time")
+        if b.at <= now or not HX.fits(db, s, b.at, n, r.id): raise HTTPException(409, "This time is taken now. Choose another one")
+        had = h_of(head)["bill"]; talked = h_of(head).get("offers") and r.state == "yes"; nd = Need(**{**h_of(head)["ask"], "at": sorted(b.at if x is r else x.from_at for x in g)}); q = bill(db, u, s, nd, n, agreed=had["work"] if talked else None, asked_at=r.at) if all(not h_of(x).get("extras") and not h_of(x).get("costs") for x in g) else had
+        if q["total"] != had["total"] and b.amount != q["total"]: raise HTTPException(409, {"code": "price_changed", "message": f"At this time it is ₹{PA.rupees(q['total'])} instead of ₹{PA.rupees(had['total'])}", "price": q})
+        if r.state == "yes": put(r, shift={"at": b.at, "from": r.from_at, "bill": q, "asked": now}); other("The customer asks for a new time", f"{r.what}: {K.when(b.at)} instead of {K.when(r.from_at)}")      # the old time counts until the helper says yes
+        else: HX.move_time(db, r, s, b.at, q, head); other("A visit has a new time")
     elif step in ("paid", "got"):
-        w = b.which or "rest"; put(head, **{step: {**(h_of(head).get(step) or {}), w: now}}); n = h_of(head)["bill"][w]; other(f"You were told: ₹{PA.rupees(n)} was paid" if step == "paid" else f"{s.name} got ₹{PA.rupees(n)}")
+        w = b.which or "rest"; put(head, **{step: {**(h_of(head).get(step) or {}), w: now}}, how={**(h_of(head).get("how") or {}), **({w: b.how} if b.how else {})}); n = h_of(head)["bill"][w]; other(f"You were told: ₹{PA.rupees(n)} was paid" if step == "paid" else f"{s.name} got ₹{PA.rupees(n)}")
     elif step == "tip":
         if not b.amount: raise HTTPException(422, "Write an amount")
         put(head, tip=b.amount); other("A thank-you", f"They said they gave ₹{PA.rupees(b.amount)}")
@@ -449,9 +491,8 @@ def move(bid: str, step: Literal[STEPS], b: StepIn | None = None, u: M.User = De
         if not b.stars: raise HTTPException(422, "Choose 1 to 5 stars")
         upsert(db, u, "home", s.id, b.stars, note, verified_purchase=True)
     elif step == "problem":
-        from .routes_speakup import new_code
         if len(note) < 5: raise HTTPException(422, "Write what happened")
-        t = M.Ticket(code=new_code(db), reporter_id=u.id, category="other", target_type="none", target_id=None, details=f"[Home services {r.id}]\n{note}", evidence=[], priority="high", history=[{"at": now, "status": "open", "public": "We got it. A person will reply here."}]); db.add(t); db.flush(); put(r, ticket=t.code)
+        HX.ticket(db, r, u.id, note)
     audit(db, u.handle, f"home.{step}", r.id); db.commit(); return view(db, r, u, store)
 
 
@@ -473,7 +514,7 @@ def receipt(bid: str, format: Literal["json", "pdf"] = "json", u: M.User = Depen
     if format == "json": return out
     from .invoice_pdf import render_table
     said = lambda k: "Yes" if out["paid"]["helper"].get(k) else "The customer says so" if out["paid"]["customer"].get(k) else "Not yet"      # noqa: E731
-    rows = [[x["name"], "To LoopVib" if x["to"] == "loopvib" else "To the helper", PA.rupees(x["amount"])] for x in out["lines"]] + ([["Thank-you", "To the helper", PA.rupees(out["tip"])]] if out["tip"] else [])
+    rows = [[x["name"], {"loopvib": "To LoopVib", "store": "For the shop"}.get(x["to"], "To the helper"), PA.rupees(x["amount"])] for x in out["lines"]] + ([["Thank-you", "To the helper", PA.rupees(out["tip"])]] if out["tip"] else [])
     return Response(render_table({"title": f"{r.what}: {s.name}", "header": ["What", "", "Amount (₹)"], "rows": rows, "total": ["Total, without a thank-you", "", PA.rupees(out["total"])], "above": [f"Booking {out['number']}", *(K.when(x) for x in out["days"])], "below": [*(f"{n}: {said(k)}" for k, n in (("first", "Paid before"), ("rest", "Paid after")) if q.get(k)), out["note"]]}),
                     media_type="application/pdf", headers={"Content-Disposition": 'attachment; filename="home-services.pdf"', "Cache-Control": "private, no-store"})
 

@@ -34,7 +34,7 @@ def kinds(db: Session, a: M.User, q: SA.Ask) -> dict:
     ks = H.kinds(db); side = q.tab or "home_help"; r = db.get(M.KV, (H.NS, "rules")); days = ", ".join((r.value or {}).get("festival") or []) if r else ""
     return {"tabs": [list(x) for x in SIDE.items()], "head": ["Kind", "Who sets the price", "Price", "Counted by", "On"], "next": None,
             "rows": ([] if q.q else [{"id": "new", "cells": ["Add a kind", "", "", "", ""]}]) + [{"id": i, "cells": [k["name"], MODE[k["mode"]], _money(next((k["price"][b] for b in k["by"] if b in k["price"]), None)) if k["mode"] == "admin" else "Their own", ", ".join(BY[b] for b in k["by"]), k["on"]], "on": k["on"]} for i, k in ks.items() if k["side"] == side and q.q.lower() in k["name"].lower()],
-            "settings": [_f("festival", "Festival days", "text", days, note="Like 2027-01-14, 2027-10-29. The festival fee counts on these days")]}
+            "settings": [_f("ban", "More things that may not be bought", "text", ", ".join((r.value or {}).get("ban") or []) if r else "", note="With commas. Alcohol, tobacco, drugs and weapons are always refused"), _f("festival", "Festival days", "text", days, note="Like 2027-01-14, 2027-10-29. The festival fee counts on these days")]}
 
 @SA.save("home-kinds")
 def kinds_save(db: Session, a: M.User, v: dict) -> None:
@@ -44,7 +44,9 @@ def kinds_save(db: Session, a: M.User, v: dict) -> None:
         try: out.append(date.fromisoformat(x).isoformat())
         except ValueError: raise HTTPException(422, f"{x[:20]}: write a day like 2027-01-14")
     if len(out) > 100: raise HTTPException(422, "At most 100 days")
-    r = kv_lock(db, H.NS, "rules"); r.value = {**(r.value or {}), "festival": sorted(set(out))}
+    r = kv_lock(db, H.NS, "rules"); ban = [x.strip().lower()[:40] for x in str(v.get("ban") or "").split(",") if x.strip()]
+    if len(ban) > 200: raise HTTPException(422, "At most 200 words")
+    r.value = {**(r.value or {}), "festival": sorted(set(out)), "ban": sorted(set(ban))}
 
 def _fields(k: dict | None) -> list[dict]:
     k = k or {"name": "", "side": None, "note": "", "by": ["hour"], "mode": "talk", "price": {}, "least": None, "most": None, "gstBps": None}; new = k["side"] is None
@@ -145,3 +147,45 @@ def visit_act(db: Session, a: M.User, rid: str, action: str, reason: str, v: dic
     r.state, r.state_at, r.why, r.code = "cancelled", M.now_ms(), f"LoopVib: {reason}"[:300], None; H.after(db, r, "cancelled", True)
     for i in (r.user_id, s.owner_id): B.tell(db, i, "LoopVib called off a visit", reason, "HomeBooking", r.id)
     return {"said": "Called off, and both were told"}
+
+
+# ---------------------------------------------------------------- visits that look for another helper, and helpers who call off
+@SA.desk("home-swap", "Looking for a helper", area="shop_help", group=GROUP, busy=lambda db: db.scalar(select(BK.id).where(BK.state == "search").limit(1)) is not None)
+def swaps(db: Session, a: M.User, q: SA.Ask) -> dict:
+    off = int(q.after) if q.after.isdigit() else 0; rs = db.execute(select(BK, ST).join(ST, ST.id == BK.store_id).where(*_home(q), BK.state == "search", BK.data["home"]["n"].as_integer() == 1, *([BK.id == q.q] if q.q else [])).order_by(BK.from_at).offset(off).limit(q.limit + 1)).all(); say = {"asking": "Asking helpers", "found": "Waits for the customer", "none": "Nobody found"}
+    return {"note": "The first helper who says yes gets the visit. You can ask one helper yourself: nobody is sent without their yes.", "head": ["What", "When", "Town", "State", "Helpers asked"], "rows": [{"id": r.id, "cells": [r.what, {"at": r.from_at}, s.town, say.get(H.HX.search_of(r).get("state"), ""), len(H.HX.search_of(r).get("asked") or [])]} for r, s in rs[:q.limit]], "next": str(off + q.limit) if len(rs) > q.limit else None}
+
+@SA.one("home-swap")
+def swap_one(db: Session, a: M.User, rid: str) -> dict | None:
+    r = db.get(BK, rid); s = db.get(ST, r.store_id) if r else None
+    if not r or r.state != "search" or not H.h_of(r): return None
+    v = H.HX.search_of(r); c = H.HX.who(db, r); g = H.group(db, r); lat, lng = H.HX.door(r); h = H.h_of(r); side = H.kinds(db).get(h["kind"], {}).get("side") or s.kind
+    ok = H.HX.near(db, c, side, h["kind"], [x.from_at for x in g], h["minutes"], h["pin"], lat, lng, [w["store"] for w in H.HX._was(r)])[:30] if c else []
+    return {"title": r.what, "tags": ["Another helper" if v["kind"] == "swap" else "First helper"], "place": _place(s), "facts": [["When", "", {"at": r.from_at}], ["Days", "", len(g)], ["Asked until now", "", len(v.get("asked") or [])], ["Who could come", "Free then, open and near", len(ok)]],
+            "actions": [{"key": "ask", "name": "Ask one helper", "fields": [_f("store", "Helper", "choice", must=True, choices=[[x.id, f"{x.name}, {x.town}"] for x, _ in ok])]}] if ok else []}
+
+@SA.act("home-swap")
+def swap_act(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
+    r = db.get(BK, rid, with_for_update=True, populate_existing=True); sid = str(v.get("store") or "")
+    if not r or r.state != "search": raise HTTPException(409, "This visit has a helper now")
+    g = H.group(db, r, True); c = H.HX.who(db, r); s = db.get(ST, sid); x = H.HX.search_of(r); now = M.now_ms(); lat, lng = H.HX.door(r); h = H.h_of(r)
+    if action != "ask" or not s or s.id not in {y.id for y, _ in H.HX.near(db, c, s.kind, h["kind"], [d.from_at for d in g], h["minutes"], h["pin"], lat, lng)}: raise HTTPException(409, "This helper can't come then")
+    for d in g: H.put(d, search={**x, "state": "asking", "found": None, "now": [*dict.fromkeys([*(x.get("now") or []), sid])], "asked": [*dict.fromkeys([*x["asked"], sid])], "until": min(now + 3 * H.rule(db, "homeAnswerMin", s) * B.MIN, r.from_at)})
+    for i in B.people_of(db, s, "orders"): B.tell(db, i, "A visit is waiting", f"{r.what}, {K.when(r.from_at)}. Can you come?", "HomeRequests", s.id)
+    return {"said": "Asked. The visit is theirs when they say yes"}
+
+@SA.desk("home-offs", "Helpers who call off", area="shop_help", group=GROUP)
+def offs(db: Session, a: M.User, q: SA.Ask) -> dict:
+    """Counted, never punished by a machine. A warning or a stop is written in "Cases", with an answer and an appeal."""
+    since = M.now_ms() - H.rule(db, "homeWarnDays") * B.DAY; ids = list(db.execute(select(ST.id, ST.name, ST.town, ST.owner_id).where(*_home(q)))); own = {i: (n, t, o) for i, n, t, o in ids}; out = []
+    for k in db.scalars(select(M.KV).where(M.KV.ns == H.HX.OFFS)):
+        for sid in {x["store"] for x in k.value.get("l", []) if x["at"] > since} & set(own):
+            l = [x for x in k.value["l"] if x["store"] == sid and x["at"] > since]; out.append({"id": sid, "cells": [own[sid][0], own[sid][1], len(l), sum(x["emergency"] for x in l), min(x["before"] for x in l), {"at": l[-1]["at"]}]})
+    out.sort(key=lambda x: -x["cells"][2]); off = int(q.after) if q.after.isdigit() else 0; return {"head": ["Helper", "Town", "Called off", "Emergencies", "Shortest notice, minutes", "Last"], "rows": out[off:off + q.limit], "next": str(off + q.limit) if len(out) > off + q.limit else None}
+
+@SA.one("home-offs")
+def off_one(db: Session, a: M.User, rid: str) -> dict | None:
+    s = db.get(ST, rid)
+    if not H.is_home(s): return None
+    k = db.get(M.KV, (H.HX.OFFS, s.owner_id)); l = [x for x in (k.value if k else {}).get("l", []) if x["store"] == s.id][-50:]
+    return {"title": s.name, "tags": [SIDE[s.kind]], "place": _place(s), "facts": [["Called off", "In one year", len(l)], ["What to do", "", "Read the reasons. A warning or a stop is written in Cases, and the helper can answer"]], "table": {"head": ["When", "Minutes before", "Why", "Emergency"], "rows": [[{"at": x["at"]}, x["before"], x["why"], "Yes" if x["emergency"] else ""] for x in reversed(l)]}, "actions": []}

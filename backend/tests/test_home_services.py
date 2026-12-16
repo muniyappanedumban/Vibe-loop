@@ -103,3 +103,104 @@ def test_desks_show_no_address_and_the_clock_ends_what_nobody_answered(client, r
 
 def test_raji_shows_and_never_books(client, me, home):
     with SessionLocal() as db: r = H.raji(db, db.get(M.User, "u1"), "i need a maid for cleaning"); assert r["rows"][0]["to"] == "HomeServices" and "yourself" in r["say"] and H.raji(db, db.get(M.User, "u1"), "buy rice") is None
+
+
+# ---------------------------------------------------------------- the owner's additions (17 Dec): the number is the scenario of the written list
+from app import home_more as X      # noqa: E402
+def row(bid):
+    with SessionLocal() as db: r = db.get(S.ShopBooking, bid); return r.store_id, r.state, H.h_of(r)
+def reqs(client, h, sid=C): return client.get(f"/home/requests?storeId={sid}", headers=h).json()["items"]
+def say(client, h, bid, word, sid=C): return client.post(f"/home/requests/{bid}/{word}", headers=h, json={"storeId": sid})
+def rule_set(**k):
+    with SessionLocal() as db: db.merge(M.KV(ns="shop", key="times", value={n: {"IN": v} for n, v in k.items()})); db.commit()
+@pytest.fixture
+def h3(client): return login(client, "u3@demo.vibeloop.app")
+
+def test_another_helper_at_the_same_price_and_the_first_loses_the_address(client, riya, me, h3, home):      # 51, 52, 41, 33, 81
+    fee("home_fee", amount=1_000); i = ask(client, me, at(9)).json()["id"]; go(client, riya, i, "yes"); v = go(client, riya, i, "cancel", note="I am ill today", emergency=True).json()
+    assert v["state"] == "cancelled" and v["place"] is None and v["can"] == [] and v["bill"] is None and go(client, riya, i, "cancel", note="I am ill today").status_code == 409
+    r = reqs(client, h3); assert [x["id"] for x in r] == [i] and "Gandhi" not in str(r) and r[0]["gets"] == 40_000 and client.get(f"/home/bookings/{i}", headers=h3).status_code == 404
+    m = client.get(f"/home/bookings/{i}", headers=me).json(); assert m["state"] == "search" and m["search"]["state"] == "asking" and m["can"] == ["swapStop"]
+    assert say(client, h3, i, "yes").json()["waits"] and say(client, h3, i, "yes").json()["waits"]; m = client.get(f"/home/bookings/{i}", headers=me).json(); assert m["search"]["found"]["name"] == "Ravi" and m["search"]["found"]["total"] == 41_000
+    assert go(client, h3, i, "swapYes").status_code == 404; m = go(client, me, i, "swapYes").json(); assert m["state"] == "yes" and m["bill"]["total"] == 41_000 and m["store"]["name"] == "Ravi" and go(client, me, i, "swapYes").status_code == 409
+    assert client.get(f"/home/bookings/{i}", headers=h3).json()["place"]["line"] == PLACE["line"] and client.get(f"/home/bookings/{i}", headers=riya).status_code == 404 and client.get(f"/home/bookings/{i}/pass", headers=riya).status_code == 404
+    with SessionLocal() as db: assert db.get(M.KV, (X.OFFS, "usr_riya")).value["l"][-1]["emergency"] is True and db.get(M.Conv, m["chat"]).members == ["u1", "u3"]
+
+def test_nobody_found_then_again_then_stopped_without_a_fee(client, riya, me, h3, home):
+    fee("home_cancel", amount=9_900); i = ask(client, me, at(9)).json()["id"]; go(client, riya, i, "no", note="I am away"); assert say(client, h3, i, "no").json()["ok"]
+    m = client.get(f"/home/bookings/{i}", headers=me).json(); assert m["search"]["state"] == "none" and set(m["can"]) == {"swapAgain", "swapStop"}; assert go(client, me, i, "swapAgain").json()["search"]["asked"] == 1
+    m = go(client, me, i, "swapStop").json(); assert m["state"] == "cancelled" and m["owes"] == 0 and say(client, h3, i, "yes").status_code == 409
+
+def test_one_of_three_days_moves_with_its_part_of_the_price(client, riya, me, h3, home):
+    fee("home_fee", amount=1_000); v = ask(client, me, [at(9), at(9, 1), at(9, 2)]).json(); go(client, riya, v["id"], "yes"); go(client, riya, v["id"], "cancel", note="Only the first day")
+    a, b = client.get(f"/home/bookings/{v['id']}", headers=me).json(), client.get(f"/home/bookings/{v['days'][1]['id']}", headers=me).json()
+    assert a["bill"]["total"] == 40_000 and b["bill"]["total"] == 81_000 and [d["state"] for d in b["days"]] == ["yes", "yes"] and a["state"] == "search"
+
+def test_the_clock_asks_the_next_ones_and_ends_it(client, riya, me, h3, home):      # 43
+    i = ask(client, me, at(9)).json()["id"]
+    with SessionLocal() as db: db.get(S.ShopBooking, i).at = M.now_ms() - 13 * B.HOUR; db.get(S.ShopBooking, i).state_at = 1; db.commit(); X.sweep(db)
+    assert row(i)[1] == "search" and [x["id"] for x in reqs(client, h3)] == [i]
+    with SessionLocal() as db: r = db.get(S.ShopBooking, i); H.put(r, search={**X.search_of(r), "until": 1}); db.commit(); X.sweep(db)
+    assert row(i)[2]["search"]["state"] == "none"; assert reqs(client, h3) == [] and say(client, h3, i, "yes").status_code == 409
+    begin(i)
+    with SessionLocal() as db: X.sweep(db)
+    assert row(i)[1] == "cancelled" and "place" in row(i)[2]
+
+def test_find_somebody_for_me_keeps_to_the_most(client, riya, me, h3, home):      # 42
+    need = {"kind": "cleaning", "minutes": 120, "at": [at(9)], "pin": "636701"}; p = client.post("/home/any/price", headers=me, json=need).json(); assert (p["helpers"], p["from"], p["to"]) == (2, 30_000, 40_000)
+    book = lambda most: client.post("/home/any", headers=me, json={**need, "key": f"any-{next(N):08d}", "most": most, "place": PLACE})      # noqa: E731
+    assert book(10_000).status_code == 409; i = book(35_000).json()["id"]; assert reqs(client, riya, A) == [] and len(reqs(client, h3)) == 1 and say(client, riya, i, "yes", A).status_code == 409
+    say(client, h3, i, "yes"); assert go(client, me, i, "swapYes").json()["bill"]["total"] == 30_000; assert book(35_000).status_code == 409
+
+def test_a_new_time_needs_both(client, riya, me, home):      # 75, 76, 62, 63
+    fee("home_night", amount=5_000)
+    i = ask(client, me, at(13)).json()["id"]; go(client, riya, i, "yes"); rule_set(homeNightFrom=18 * 60)
+    r = go(client, me, i, "change", at=at(17)); assert r.status_code == 409 and r.json()["detail"]["price"]["total"] == 45_000
+    v = go(client, me, i, "change", at=at(17), amount=45_000).json(); assert v["at"] == at(13) and v["shift"]["at"] == at(17) and v["bill"]["total"] == 40_000 and "change" not in v["can"]
+    assert go(client, riya, i, "changeNo").json()["at"] == at(13); go(client, me, i, "change", at=at(17), amount=45_000); v = go(client, riya, i, "changeYes").json(); assert v["at"] == at(17) and v["bill"]["total"] == 45_000 and go(client, riya, i, "changeYes").status_code == 409
+    with SessionLocal() as db: db.execute(M.KV.__table__.delete().where(M.KV.ns == "shop", M.KV.key == "times")); db.commit()
+
+def test_arrival_far_from_the_door_and_by_word(client, riya, me, home):      # 45, 46, 47, 48
+    i = ask(client, me, at(9), lat=12.12, lng=78.16).json()["id"]; go(client, riya, i, "yes"); assert go(client, riya, i, "way", lat=12.17, lng=78.16).json()["about"] > 5
+    with SessionLocal() as db: c = H.chat_id(row(i)[2]["group"]); db.merge(M.KV(ns="liveloc", key="usr_riya:t1", value={"conv": c, "from": "usr_riya", "to": ["u1"], "until": M.now_ms() + 9 ** 9, "lat": 12.1, "lng": 78.1, "at": 1})); db.commit()
+    v = go(client, riya, i, "here", lat=12.17, lng=78.16).json(); assert v["arrive"]["far"] and v["arrive"]["metres"] > 5_000 and "12.17" not in str(row(i)[2]["arrive"])
+    with SessionLocal() as db: assert "lat" not in db.get(M.KV, ("liveloc", "usr_riya:t1")).value
+    assert go(client, me, i, "seen").json()["seen"] and go(client, me, i, "seen").status_code == 409
+    j = ask(client, me, at(15)).json()["id"]; go(client, riya, j, "yes"); go(client, riya, j, "way"); assert go(client, riya, j, "here").json()["arrive"] == {"metres": None, "far": False}
+
+def test_shopping_has_a_limit_a_receipt_and_things_nobody_buys(client, riya, me, home, monkeypatch):      # 68, 69, 70, 71, 72, 73, 60
+    e = lambda *items, most=50_000: ask(client, me, at(9), errand={"items": list(items), "most": most})      # noqa: E731
+    for bad in ("2 beer", "one packet cigarettes", "மது", "cough syrup"): assert e(bad).status_code == 422, bad
+    monkeypatch.setitem(BASE["features"], "shopHomePharmacy", False); monkeypatch.setattr(B, "files", lambda *a, **k: []); from app.cache import cache; cache.clear()
+    r = e("5 kg rice", "Milk"); assert r.status_code == 200, r.text; i = r.json()["id"]; go(client, riya, i, "yes"); go(client, riya, i, "way"); pic = ["https://x.test/media/r1.jpg"]
+    assert go(client, riya, i, "cost", what="goods", amount=10_000).status_code == 422 and go(client, riya, i, "cost", what="goods", amount=60_000, photos=pic).status_code == 409 and go(client, riya, i, "cost", what="goods", amount=100, note="rum", photos=pic).status_code == 422
+    monkeypatch.setattr(B, "private_files", lambda db, u, urls, most, ref: urls); monkeypatch.setattr(B, "shown", lambda db, u, x: x)
+    v = go(client, riya, i, "cost", what="goods", amount=30_000, note="Rice and milk", photos=pic).json(); assert v["bill"]["total"] == 40_000 and go(client, riya, i, "costYes").status_code == 409
+    v = go(client, me, i, "costYes", n=1).json(); assert v["bill"]["total"] == 70_000 and v["budgetLeft"] == 20_000 and v["bill"]["lines"][-1]["to"] == "store" and go(client, me, i, "costYes", n=1).status_code == 409
+    assert go(client, riya, i, "cost", what="goods", amount=25_000, photos=pic).status_code == 409 and go(client, me, i, "budget", amount=60_000).json()["budgetLeft"] == 30_000 and go(client, riya, i, "cost", what="goods", amount=25_000, photos=pic).status_code == 200
+    assert go(client, me, i, "costNo").json()["bill"]["total"] == 70_000; v = go(client, riya, i, "cost", what="travel", amount=2_000).json(); assert v["bill"]["total"] == 70_000
+
+def test_money_is_what_each_of_them_says(client, riya, me, home):      # 83, 85, 34
+    i = ask(client, me, at(9)).json()["id"]; v = go(client, riya, i, "yes").json(); assert v["pays"][0]["state"] == "open"
+    v = go(client, riya, i, "got", which="rest", how="cash").json(); assert v["pays"] == [{"which": "rest", "amount": 40_000, "state": "helper", "how": "cash"}] and go(client, riya, i, "got", which="rest").status_code == 409
+    v = go(client, me, i, "paidNo", which="rest").json(); assert v["pays"][0]["state"] == "disputed" and v["ticket"]; assert go(client, me, i, "paid", which="rest").json()["pays"][0]["state"] == "both"
+
+def test_far_away_shows_the_way_there_and_back(client, riya, admin, me, home):      # 57, 58, 61
+    fee("home_far", steps=[{"from": 0, "upTo": 30_000, "amount": 10_000}, {"from": 0, "upTo": None, "amount": 25_000}]); fee("home_back", amount=5_000)
+    p = lambda lat: client.post(f"/home/helpers/{A}/price", headers=me, json={"kind": "cleaning", "minutes": 60, "at": [at(9)], "lat": lat, "lng": 78.16})      # noqa: E731
+    assert p(12.35).status_code == 409 and p(12.13).json()["total"] == 20_000; assert page(client, riya, sex="woman", far=60, rates={"cleaning": {"hour": 20_000, "day": 90_000, "month": 800_000}}).status_code == 200
+    assert p(12.35).json()["total"] == 35_000 and p(12.50).json()["total"] == 50_000 and p(13.2).status_code == 409 and p(12.13).json()["total"] == 20_000
+
+def test_a_stopped_or_unchecked_helper_gets_nothing(client, riya, me, h3, home):      # 38, 39
+    i = ask(client, me, at(9)).json()["id"]; go(client, riya, i, "no", note="I am away")
+    with SessionLocal() as db: s = db.get(S.ShopStore, C); s.settings = {**s.settings, "paperEnded": "Police check"}; db.commit()
+    assert say(client, h3, i, "yes").status_code == 404 and client.get(f"/home/helpers/{C}", headers=me).status_code == 404
+    with SessionLocal() as db: s = db.get(S.ShopStore, C); s.settings = {**s.settings, "paperEnded": None}; db.commit()
+
+def test_staff_see_the_search_and_who_calls_off(client, riya, admin, me, h3, home):      # 80
+    with SessionLocal() as db: db.execute(M.KV.__table__.delete().where(M.KV.ns == X.OFFS)); db.commit()
+    for k in range(3): i = ask(client, me, at(9 + 3 * k)).json()["id"]; go(client, riya, i, "yes"); assert go(client, riya, i, "cancel", note="No time").status_code == 200
+    r = client.get("/admin/shop/desks/home-offs", headers=admin).json(); assert next(x for x in r["rows"] if x["id"] == A)["cells"][2:4] == [3, 0]
+    t = client.get(f"/admin/shop/desks/home-swap/{i}", headers=admin); assert t.status_code == 200 and "Gandhi" not in t.text and client.get("/admin/shop/desks/home-swap", headers=me).status_code == 403
+    with SessionLocal() as db:
+        assert db.query(S.ShopCase).filter(S.ShopCase.about_id == A, S.ShopCase.state == "noted").count() >= 1

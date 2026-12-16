@@ -167,8 +167,8 @@ def book(sid: str, b: NewIn, u: M.User = Depends(write_limit("message")), db: Se
 @router.get("/shop/bookings")
 def bookings(side: Literal["mine", "store"] = "mine", storeId: str = Query("", max_length=40), past: bool = False, skip: int = Query(0, ge=0, le=5000), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Coming ones first to happen first; past and ended ones newest first."""
-    q = select(S.ShopBooking).where(S.ShopBooking.store_id == B.store_of(db, u, storeId, "orders").id if side == "store" else S.ShopBooking.user_id == u.id); edge = M.now_ms() - 12 * B.HOUR
-    live = (S.ShopBooking.state.in_(LIVE)) & (S.ShopBooking.from_at > edge); q = q.where(~live).order_by(S.ShopBooking.from_at.desc(), S.ShopBooking.id) if past else q.where(live).order_by(S.ShopBooking.from_at, S.ShopBooking.id)
+    q = select(S.ShopBooking).where((S.ShopBooking.store_id == B.store_of(db, u, storeId, "orders").id) & (S.ShopBooking.state != "search") if side == "store" else S.ShopBooking.user_id == u.id); edge = M.now_ms() - 12 * B.HOUR
+    live = (S.ShopBooking.state.in_((*LIVE, "search"))) & (S.ShopBooking.from_at > edge); q = q.where(~live).order_by(S.ShopBooking.from_at.desc(), S.ShopBooking.id) if past else q.where(live).order_by(S.ShopBooking.from_at, S.ShopBooking.id)
     rows = db.scalars(q.offset(skip).limit(31)).all(); return {"items": [view(db, r, u, side == "store") for r in rows[:30]], "more": len(rows) > 30}
 
 
@@ -257,4 +257,6 @@ def sweep(db: Session) -> int:
     for r in db.scalars(select(R).where(R.state == "asked", R.from_at <= now).with_for_update(skip_locked=True).limit(500)).all():
         r.state, r.state_at, r.why, r.code = "cancelled", now, "The store didn't answer in time", None; home = bool((r.data or {}).get("home")); tell(db, r.user_id, "Your booking ended", r.why, "HomeBooking" if home else "ShopBookings", r.id); n += 1
         if home: from .home_services import after; after(db, r, "cancelled", True)
-    db.commit(); return n
+    db.commit()
+    from .home_more import sweep as homes
+    return n + homes(db)

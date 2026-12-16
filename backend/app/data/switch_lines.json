@@ -3543,6 +3543,38 @@
     "name": "Woman or man, a wish",
     "line": "A wish changes the order of the list. Nobody is hidden."
   },
+  "shopHomeNow": {
+    "name": "Somebody now",
+    "line": "People see helpers who can begin within the hour."
+  },
+  "shopHomeAny": {
+    "name": "Find somebody for me",
+    "line": "LoopVib asks the nearest helpers. The person says the most they pay."
+  },
+  "shopHomeSwap": {
+    "name": "Another helper when one can't come",
+    "line": "The same visit looks for another helper at once, at the same price."
+  },
+  "shopHomeFar": {
+    "name": "Outside the usual distance",
+    "line": "Helpers may come from farther away. The way there and back is shown before booking."
+  },
+  "shopHomeCosts": {
+    "name": "Costs on the way",
+    "line": "Bus, taxi or parking, only after the customer says yes."
+  },
+  "shopHomeErrands": {
+    "name": "Shopping for the customer",
+    "line": "The helper buys what is on the list, up to the agreed amount, with a receipt."
+  },
+  "shopHomePharmacy": {
+    "name": "Medicine without a prescription",
+    "line": "The helper may bring simple medicine from a pharmacy. Ask a lawyer first."
+  },
+  "shopHomePause": {
+    "name": "Pause the work",
+    "line": "The helper can note a break during the visit."
+  },
   "shopBookings": {
     "name": "Bookings",
     "line": "Book a table, a room or a visit, with a QR ticket."
