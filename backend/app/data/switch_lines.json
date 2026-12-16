@@ -3279,6 +3279,10 @@
     "name": "Week of a business",
     "line": "Posts, ads, messages and banners of one week on one page, and who must still say yes. Nothing is sent from there."
   },
+  "adStoryPages": {
+    "name": "Story ads with several pages",
+    "line": "A story ad may have up to five full-screen pages, always marked Sponsored. Off: one page."
+  },
   "adPreCheck": {
     "name": "Check an ad before sending",
     "line": "Tells the writer about words that need a proof, a picture that doesn't fit and a link that doesn't answer. Advice only."
