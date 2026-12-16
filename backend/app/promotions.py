@@ -117,7 +117,7 @@ class Style(BaseModel):
     note: str = Field(default="", max_length=200); words: dict[str, Words] = Field(default_factory=dict, max_length=23)      # small print; one version per language
     colors: Colors | None = None; icon: str | None = Field(default=None, max_length=30, pattern=r"^[a-z0-9][a-z0-9_-]*$")
     durationSec: int = Field(default=5, ge=3, le=20); dismissible: bool = True
-    subs: str = Field(default="", max_length=6000); yearly: bool = False; pages: list[str] = Field(default_factory=list, max_length=4)
+    subs: str = Field(default="", max_length=6000); yearly: bool = False; pages: list[str] = Field(default_factory=list, max_length=10)
     # the shop (shop_banners.py): which place, the kinds of goods and search words it belongs to, whose store and booking it is, its colour, and whether it moves
     slot: str | None = Field(default=None, max_length=40, pattern=r"^[a-z0-9_]+$"); kinds: list[str] = Field(default_factory=list, max_length=40); search: list[str] = Field(default_factory=list, max_length=10)
     store: str | None = Field(default=None, max_length=40); booking: str | None = Field(default=None, max_length=40); tone: str | None = Field(default=None, pattern="^[a-e]$"); moving: bool = False; to: list[str] = Field(default_factory=list, max_length=6); repeat: Repeat | None = None      # subtitles, one line each: "0:03 words"; the same days every year
@@ -489,7 +489,7 @@ def item_json(db: Session, p: Promotion, br: Brand, u: M.User) -> dict:
                      "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass, **_PP.card_extra(db, p), **_PP.subs_of(p, (u.profile or {}).get("lang") or "en")}
 
 @router.get("/public/promos/web", dependencies=[Depends(ip_limit("web_promo"))])
-def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin)$"), page: str = Query("home", pattern="^(home|hush|glow|raji)$"), db: Session = Depends(get_db)):
+def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin)$"), page: str = Query("home", pattern="^(" + "|".join(_PP.SITE_PAGES) + ")$"), db: Session = Depends(get_db)):
     """Campaign Mirror (41 decisions #32; features.campaignMirror, OFF): a live campaign whose places include "web" is also shown on the
     public site, never in Hush. The visitor is unknown and may be a child, so a campaign with any audience, age or area rule, one that
     can't be skipped, or one whose button only opens the app isn't given. Nothing about the visitor is read, stored or counted. place (owner 15 Dec): which public page asks; each has its own switch, and sign-in takes our own promotions only."""

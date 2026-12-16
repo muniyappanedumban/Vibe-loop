@@ -1,7 +1,7 @@
 // Small-shop ads (contract v1, .coord/ADS_TARGETING_14DEC.md): the pure half. Every choice shows only while GET /business/ads/options says it is on.
 // Times are India time whatever the phone is set to: the server decides by the same clock.
 export type Slot = { id: string; name: string; from: string; to: string; cpm: number | null };
-export type AdOptions = { on: Partial<Record<'easy' | 'hold' | 'slots' | 'slotPrices' | 'age' | 'gender' | 'device' | 'readLang' | 'smallZones' | 'raji' | 'circle' | 'parts' | 'formatPage' | 'groups' | 'festival' | 'offer' | 'reach' | 'versions', boolean>>; /** the looks open to this business */ looks?: string[]; slots: Slot[]; minBudget: number; cpm: number;
+export type AdOptions = { on: Partial<Record<'easy' | 'hold' | 'slots' | 'slotPrices' | 'age' | 'gender' | 'device' | 'readLang' | 'smallZones' | 'raji' | 'circle' | 'parts' | 'formatPage' | 'groups' | 'festival' | 'offer' | 'reach' | 'versions', boolean>>; /** the looks open to this business */ looks?: string[]; /** how many pages a story ad may have */ storyPages?: number; slots: Slot[]; minBudget: number; cpm: number;
   radius: { enabled: boolean; minKm: number; maxKm: number }; minSlotMinutes: number; maxZones: number; maxPins: number; holdsPerDay: number; minPeople: number; noAgeGender: string[] };
 export type AdState = { key: 'running' | 'waiting' | 'held' | 'held_until' | 'stopped' | 'review' | 'changes' | 'draft' | 'ended'; label: string; by?: string; until?: number; nextAt?: number; reason?: string; heldMs?: number };
 

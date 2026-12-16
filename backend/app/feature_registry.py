@@ -381,6 +381,7 @@ META.update({"callFilters": ("hush", "vibeloop5", "normal", ["calls"])})   # own
 META.update({"homeDistrict": ("core", "vibeloop5", "normal", [])})   # one's own district
 META.update({"watchHistory": ("core", "vibeloop5", "normal", ["library"])})   # the Drops one watched
 META.update({"notifTypes": ("core", "vibeloop5", "normal", [])})   # single notifications, one by one
+META.update({"adStoryPages": ("glow", "vibeloop3", "normal", ["ads"])})   # story ads of several pages
 META.update({"adCards": ("glow", "vibeloop5", "normal", ["ads"])})   # carousel and event ads in the app
 META.update({k: ("glow", "vibeloop7", "normal", ["adsManager"]) for k in ("adEnquiries", "adArea")})     # R153
 META.update({"adLeadForm": ("glow", "vibeloop5", "normal", ["ads"])})   # lead-form ads: the form in the app

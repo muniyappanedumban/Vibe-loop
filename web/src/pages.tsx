@@ -800,7 +800,8 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
     : isService && !(f.serviceId ?? '').trim() ? 'Give the ID of one of your services.' : null;
   const opts = useLoad(loadOptions, []), looks = shows(opts.data, 'formatPage');
   const a = useAction();
-  const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
+  const storyPages = opts.data?.storyPages ?? 1, most = f.format === 'audio' ? 2 : f.format === 'blink' ? storyPages : 10;
+  const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio' || (f.format === 'blink' && storyPages > 1); const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
   const headMax = isBanner ? 40 : 80, hc = counter(f.title.length, headMax);   // R113: headline counter
   // R113: the picker's types, shared by the drop zone (dropped files go through the same upload as picked ones)
@@ -809,7 +810,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
   const [size, setSize] = useState<SizeKey>('1:1');   // R114: framing guide only (CreativeIn has no size field; nothing is sent)
   const add = (files: File[]) => up.run(async () => {
     const done: typeof f.media = []; for (const fl of files) { const r = await uploadMedia(fl); done.push({ id: r.id, url: r.url, name: fl.name, ...(fl.type.startsWith('image/') ? { local: await readAsDataUrl(fl) } : {}) }); }
-    setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, isAudio ? 2 : 10) : done.slice(0, 1) }));
+    setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, most) : done.slice(0, 1) }));
   });
   return (
     <form data-mscreen="CreativeForm" className="card" onSubmit={e => { e.preventDefault(); if (problem) return; a.run(async () => {
@@ -842,7 +843,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
       {/* R113: one live preview for every format (text ads keep their style); plain text only — React escapes it */}
       {!looks && (f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}
         {(!isText || f.url) && <span key={f.cta} className="btn btn--primary">{f.cta}</span>}</div>}
-      {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'Photo *' : 'Image or video *'} hint={`${isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'JPEG, PNG, WebP or GIF up to 5 MB.' : 'JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB.'} Files are safety-scanned and location data is removed.`}>
+      {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : f.format === 'blink' && many ? `Pages of the story (1–${most}), in this order *` : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'Photo *' : 'Image or video *'} hint={`${isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'JPEG, PNG, WebP or GIF up to 5 MB.' : 'JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB.'} Files are safety-scanned and location data is removed.`}>
         <div className={`drop${over ? ' drop--over' : ''}`} onDragOver={e => { if (up.busy) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={e => { e.preventDefault(); setOver(false); if (up.busy) return; const fs = [...e.dataTransfer.files]; const ok = fs.filter(x => accepts(accept, x));
             if (!ok.length) { setDropErr(fs.length ? 'That file type isn’t accepted here. Use one of the types listed for this field.' : null); return; }
@@ -852,7 +853,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
             onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; setDropErr(null); add(files); }} />
         </div>
       </Field>}
-      {!isText && <StudioPick format={f.format} taken={f.media.map(m => m.id)} add={m => setF(cur => ({ ...cur, media: many ? [...cur.media, m].slice(0, isAudio ? 2 : 10) : [m] }))} />}
+      {!isText && <StudioPick format={f.format} taken={f.media.map(m => m.id)} add={m => setF(cur => ({ ...cur, media: many ? [...cur.media, m].slice(0, most) : [m] }))} />}
       {!isText && !isAudio && <SizeGuide value={size} set={setSize} src={f.media.find(m => m.local)?.local} />}
       {up.busy && <p className="muted small" role="status">Uploading…</p>}<FormError err={up.err} /><FormError err={dropErr} />
       {f.media.length > 0 && <ul className="thumbs">{f.media.map(m => <li key={m.id}><span>{m.name}</span><button type="button" className="btn btn--link" onClick={() => { setF(cur => ({ ...cur, media: cur.media.filter(x => x.id !== m.id) })); }}>Remove<span className="sr"> {m.name}</span></button></li>)}</ul>}
