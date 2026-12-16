@@ -129,6 +129,7 @@ def read_feed(b: bytes) -> dict:
     return {"at": at, "times": out}
 
 _kept: dict = {}
+WHY = {w: w for w in ("no answer", "not a feed", "cut short", "too big", "address", "The feed is old")}      # only our own words reach the page: the text of any other error could hold the key
 def ask(sid: str, f: dict) -> dict:
     """The feed, at most once in 20 seconds for everybody. Only the key goes there: no person, no place. ValueError: no live times."""
     import httpx
@@ -216,5 +217,7 @@ def test_feed(sid: str, a: M.User = Depends(WRITE), db: Session = Depends(get_db
     if not r: raise HTTPException(404, "No live feed is set for this file")
     f = dict(r.value); known = {p["gid"] for x in _lines(db, sid, s["at"]) for p in x["stops"] if p["gid"]}; db.commit(); _kept.pop(sid, None)
     try: got = ask(sid, f)
-    except ValueError as e: return {"ok": False, "says": f"No live times: {e}"}
+    except ValueError as e:
+        t = str(e); code = next((c for c in range(100, 600) if t == f"answered {c}"), None)
+        return {"ok": False, "says": f"No live times: answered {code}" if code else f"No live times: {WHY.get(t, 'the feed could not be read')}"}
     hit = len({st for _, st, _ in got["times"]} & known); return {"ok": hit > 0, "says": f"The feed answers. {hit} of our stops are named in it now"}
