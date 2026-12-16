@@ -1,5 +1,5 @@
-"""One list of a person's bills: Dendo, Nxa Ride and the shop together (owner 16 Dec, OWN_APPS_PLAN; switch ownBills, OFF). Reads what is there, keeps no copy, moves no money.
-  GET  /me/all-bills?month=2026-12&source=food        {month, total, sources: [{id, name, total, count}], items}. Only what is finished counts; an amount the other app didn't tell stays empty
+"""One list of a person's bills: Dendo, Nxa Ride and the shop together (owner 16 Dec, OWN_APPS_PLAN; switches ownBills, ownBillsFiles, ownBillsOffice, ownBillsShare, all OFF). Reads what is there, keeps no copy, moves no money.
+  GET  /me/all-bills?month=2026-12&source=food        {month, total, sources: [{id, name, total, count}], items, can}. Only what is finished counts; an amount the other app didn't tell stays empty
   GET  /me/all-bills/file?month=&source=&office=&format=pdf|xlsx
   PUT  /me/all-bills/office {on, ids}                   which ones the office pays. The business name and GSTIN on top of that list are the person's own billing details (buyer_gst)
   POST /me/all-bills/{source}/{id}/share {convId, members?, again?}      one Hush Tab with this amount: shares and who still owes are the Tab's
@@ -22,9 +22,15 @@ router = APIRouter(tags=["money"]); NS = "ownbills"; MOST = 500; IST = PA.IST
 NOTE = "A list made in LoopVib. It is not a tax invoice: each bill comes from the app or the shop."
 
 
-def need(db: Session, u: M.User) -> None:
+PARTS = {"files": "ownBillsFiles", "office": "ownBillsOffice", "share": "ownBillsShare"}
+
+def can(db: Session, u: M.User, part: str) -> bool:
     from .realtime import feature
-    if feature(db, u, "ownBills") is not True: raise HTTPException(404, "Not available")
+    return feature(db, u, PARTS[part]) is True
+
+def need(db: Session, u: M.User, *parts: str) -> None:
+    from .realtime import feature
+    if feature(db, u, "ownBills") is not True or not all(can(db, u, p) for p in parts): raise HTTPException(404, "Not available")
 
 def _mine(db: Session, uid: str) -> dict:
     r = db.get(M.KV, (NS, uid)); return dict(r.value) if r and isinstance(r.value, dict) else {}
@@ -69,11 +75,11 @@ def mine(month: str = Month, source: str | None = Source, u: M.User = Depends(cu
     need(db, u); every = items(db, u, month); seen: dict[str, dict] = {}
     for x in every:
         s = seen.setdefault(x["source"], {"id": x["source"], "name": x["name"], "total": 0, "count": 0}); s["count"] += 1; s["total"] += 0 if x["test"] else x["amount"] or 0
-    return {"month": month, "total": _sum(every), "sources": sorted(seen.values(), key=lambda s: -s["total"]), "items": [x for x in every if not source or x["source"] == source]}
+    return {"month": month, "total": _sum(every), "sources": sorted(seen.values(), key=lambda s: -s["total"]), "items": [x for x in every if not source or x["source"] == source], "can": {p: can(db, u, p) for p in PARTS}}
 
 @router.get("/me/all-bills/file")
 def file(month: str = Month, source: str | None = Source, office: bool = False, format: Literal["pdf", "xlsx"] = "pdf", u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
-    need(db, u); rows = [x for x in items(db, u, month, source) if not x["test"] and (x["office"] or not office)]
+    need(db, u, "files", *(("office",) if office else ())); rows = [x for x in items(db, u, month, source) if not x["test"] and (x["office"] or not office)]
     if not rows: raise HTTPException(404, "Nothing is chosen for the office in this month" if office else "No bills in this month")
     to = (buyer_gst.of(db, u.id) if office else None) or {}; label = dt.date.fromisoformat(f"{month}-01").strftime("%B %Y"); rs = lambda n: "" if n is None else f"{n / 100:.2f}"      # noqa: E731
     t = {"title": f"{'Costs for the office' if office else 'My bills'}, {label}", "header": ["Day", "From", "What", "Number", "Amount (₹)"],
@@ -94,7 +100,7 @@ class OfficeIn(BaseModel): on: bool; ids: list[str] = Field(min_length=1, max_le
 
 @router.put("/me/all-bills/office")
 def office(b: OfficeIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
-    need(db, u)
+    need(db, u, "office")
     for x in b.ids: _one(db, u, *(x.split(":", 1) if ":" in x else (x, "")))
     r = kv_lock(db, NS, u.id, {}); v = dict(r.value or {}); now = [x for x in v.get("office") or [] if x not in b.ids]
     if b.on: now += list(dict.fromkeys(b.ids))
@@ -105,7 +111,7 @@ class ShareIn(BaseModel): convId: str = Field(max_length=40); members: list[str]
 @router.post("/me/all-bills/{source}/{bid}/share")
 def share(source: str, bid: str, b: ShareIn, u: M.User = Depends(write_limit("post")), db: Session = Depends(get_db)):
     from .routes_addons import TabIn, tab_create
-    need(db, u); r = kv_lock(db, NS, u.id, {}); x = _one(db, u, source, bid); k = f"{source}:{bid}"; v = dict(r.value or {}); had = dict(v.get("shared") or {})
+    need(db, u, "share"); r = kv_lock(db, NS, u.id, {}); x = _one(db, u, source, bid); k = f"{source}:{bid}"; v = dict(r.value or {}); had = dict(v.get("shared") or {})
     if x["test"] or not x["amount"] or x["amount"] < 0: raise HTTPException(409, "This bill has no amount to share")
     if b.members is not None and u.id not in b.members: raise HTTPException(400, "You are part of the split")
     if k in had and not b.again: raise HTTPException(409, "This bill is on a Tab already")

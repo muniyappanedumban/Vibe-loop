@@ -15,7 +15,7 @@ import { bold, failed, gap, useLoad, wrap } from './shop/bits';
 import { monthNow, monthStep, share } from '../lib/myBills';
 
 type Item = { id: string; source: string; name: string; title: string; number: string; at: number; amount: number | null; test: boolean; office: boolean; shared: string | null; open: { screen: string; id: string } | null };
-type Bills = { month: string; total: number; sources: { id: string; name: string; total: number; count: number }[]; items: Item[] };
+type Bills = { month: string; total: number; sources: { id: string; name: string; total: number; count: number }[]; items: Item[]; can: { files: boolean; office: boolean; share: boolean } };
 const e = encodeURIComponent;
 
 /** Which chat a cost goes to. Hidden chats aren't listed. */
@@ -29,7 +29,7 @@ export function MyBills({ navigation }: any) {
   const on = useSwitch('ownBills'); const tab = useConfig(s => (s.cfg as any).addons?.hush?.tab !== false); const { toast, show } = useToast();
   const [month, setMonth] = useState(monthNow()); const [src, setSrc] = useState('all'); const [at, setAt] = useState<string | null>(null); const [pick, setPick] = useState(false); const [busy, setBusy] = useState(false);
   const { d: got, load, state } = useLoad<Bills | null>(() => (on && online() ? call<Bills>('GET', `/me/all-bills?month=${month}`) : Promise.resolve(null)), [on, month]);
-  const d = got?.month === month ? got : null; const label = date(Date.parse(`${month}-15T06:00:00Z`), { month: 'long', year: 'numeric' });
+  const d = got?.month === month ? got : null; const can = d?.can ?? { files: false, office: false, share: false }; const label = date(Date.parse(`${month}-15T06:00:00Z`), { month: 'long', year: 'numeric' });
   const source = d?.sources.some(s => s.id === src) ? src : 'all'; const list = d?.items.filter(x => source === 'all' || x.source === source) ?? []; const office = d?.items.filter(x => x.office && !x.test) ?? [];
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (x) { show(failed(x), 'err'); } finally { setBusy(false); } };
   const step = (n: number) => { setMonth(monthStep(month, n)); setAt(null); setPick(false); };
@@ -49,11 +49,11 @@ export function MyBills({ navigation }: any) {
         <Row icon={x.office ? 'check' : 'archive'} title={x.title} sub={[x.name, date(x.at), x.test ? $t('app.bills.test', 'Test, not counted') : x.office ? $t('app.bills.office_mark', 'For the office') : ''].filter(Boolean).join(', ')} right={<Text style={bold()}>{x.amount === null ? $t('app.bills.unknown', 'Not told') : inr(x.amount)}</Text>} onPress={() => { setAt(at === k ? null : k); setPick(false); }} />
         {at === k ? <View style={{ paddingBottom: S.md, gap: S.sm }}><View style={wrap}>
           {x.open ? <Chip icon="copy" label={$t('app.bills.see', 'See the bill')} onPress={() => navigation.navigate(x.open!.screen, { id: x.open!.id })} /> : null}
-          {!x.test ? <Chip icon="archive" active={x.office} label={x.office ? $t('app.bills.office_off', 'Not for the office') : $t('app.bills.office_on', 'The office pays this')} onPress={() => mark(x)} /> : null}
-          {x.shared && tab ? <Chip icon="users" label={$t('app.bills.open_tab', 'See who owes')} onPress={() => navigation.navigate('HushTab', { convId: x.shared })} /> : tab && !x.test && (x.amount ?? 0) > 0 ? <Chip icon="users" active={pick} label={$t('app.bills.split', 'Share the cost')} onPress={() => setPick(!pick)} /> : null}</View>
+          {!x.test && can.office ? <Chip icon="archive" active={x.office} label={x.office ? $t('app.bills.office_off', 'Not for the office') : $t('app.bills.office_on', 'The office pays this')} onPress={() => mark(x)} /> : null}
+          {x.shared && tab ? <Chip icon="users" label={$t('app.bills.open_tab', 'See who owes')} onPress={() => navigation.navigate('HushTab', { convId: x.shared })} /> : tab && can.share && !x.test && (x.amount ?? 0) > 0 ? <Chip icon="users" active={pick} label={$t('app.bills.split', 'Share the cost')} onPress={() => setPick(!pick)} /> : null}</View>
           {pick && !x.shared ? <><Text style={T.small}>{$t('app.bills.which_chat', 'Choose the chat. The cost is split equally and everyone there is told.')}</Text><PickChat busy={busy} onPick={id => put(x, id)} /></> : null}</View> : null}</View>; })}</Card>}
-      {list.some(x => !x.test) ? <View style={[wrap, gap]}><Btn small icon="download" title="PDF" disabled={busy} onPress={() => file('pdf', false)} /><Btn small kind="ghost" icon="download" title="Excel" disabled={busy} onPress={() => file('xlsx', false)} /></View> : null}
-      {office.length ? <><Card style={gap}><Text style={bold()}>{$t('app.bills.office', 'For the office')}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t('app.bills.office_n', '{n} chosen, {m}').replace('{n}', String(office.length)).replace('{m}', inr(office.reduce((a, x) => a + (x.amount ?? 0), 0)))}</Text>
+      {can.files && list.some(x => !x.test) ? <View style={[wrap, gap]}><Btn small icon="download" title="PDF" disabled={busy} onPress={() => file('pdf', false)} /><Btn small kind="ghost" icon="download" title="Excel" disabled={busy} onPress={() => file('xlsx', false)} /></View> : null}
+      {can.files && can.office && office.length ? <><Card style={gap}><Text style={bold()}>{$t('app.bills.office', 'For the office')}</Text><Text style={[T.small, { marginTop: 4 }]}>{$t('app.bills.office_n', '{n} chosen, {m}').replace('{n}', String(office.length)).replace('{m}', inr(office.reduce((a, x) => a + (x.amount ?? 0), 0)))}</Text>
         <View style={[wrap, gap]}><Btn small icon="download" title="PDF" disabled={busy} onPress={() => file('pdf', true)} /><Btn small kind="ghost" icon="download" title="Excel" disabled={busy} onPress={() => file('xlsx', true)} /></View></Card><BillingDetails /></> : null}
       <Text style={[T.small, gap, { color: C.inkSoft }]}>{$t('app.bills.note', 'This list is not a tax invoice. Each bill comes from the app or the shop. Orders of our other apps stay here for a limited time, so save the month you need.')}</Text>
     </> : null}</Screen>{toast}</View>;
