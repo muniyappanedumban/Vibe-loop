@@ -1,5 +1,5 @@
 """Stays, tours and parking places a business lists, and the one request for them or for a vehicle (owner 17 Dec, module 41; mobility.py). Every switch OFF. Paise, whole numbers; LoopVib holds no money."""
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, select
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, select
 from sqlalchemy.orm import Mapped, column_property, mapped_column
 from . import models_ads as A
 from .db import Base
