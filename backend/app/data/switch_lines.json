@@ -291,6 +291,18 @@
     "name": "RAJI: one task list",
     "line": "A task can have a priority, a deadline and a last day, be paused and changed, and stay quiet at night."
   },
+  "rajiWhy": {
+    "name": "RAJI: why closed, help with payments",
+    "line": "RAJI says why something is closed and where a payment stands, from our records only. It never pays, refunds or asks for a code."
+  },
+  "rajiMorning": {
+    "name": "RAJI: morning note for staff",
+    "line": "What came in, failed, waits, looks unusual or ends soon, with the numbers. Totals only, for staff who may read the money."
+  },
+  "rajiBills": {
+    "name": "RAJI: find my bills",
+    "line": "RAJI finds a person's own bills and says what they paid in a month. Only the person sends a bill."
+  },
   "rjiYes": {
     "name": "RAJI: a clear yes, with a receipt",
     "line": "RAJI shows the exact words, place, cost and end time before anything goes out, and keeps a receipt for the person."

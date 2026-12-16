@@ -3,6 +3,7 @@
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
 import { RjiLimits, RjiPrices } from './RjiLimits';
 import { RajiYesCard } from './RajiYesCard';
+import { MorningNote } from './MorningNote';
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
 import RajiSitesCard from './RajiSitesCard';
@@ -46,6 +47,9 @@ export const NEW_PARTS: [string, string][] = [
   ['rjiTaskList', 'One task list'],
   ['rjiWhen', 'Tasks that wait for something'],
   ['rjiSites', 'Help with websites'],
+  ['rajiWhy', 'Why is this closed, and help with a payment'],
+  ['rajiBills', 'Find my bills'],
+  ['rajiMorning', 'Morning note for staff'],
 ];
 const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business', 'Pets'] as const;
 /** The tabs in five groups, so a person sees at most five at a time (owner, 15 Dec). Every tab is in exactly one. */
@@ -238,6 +242,7 @@ export function RjiAi() {
       <h4>Take me there</h4>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>{shield.takeMeThere.map(l => <a key={l.page} className="chip" href={'#' + l.page}>{l.label}</a>)}</div>
     </Card>}
+    {tab === 'Admin desk' && <MorningNote />}
     {tab === 'Admin desk' && <LiftAsk />}
     {tab === 'Admin desk' && (desk ? <>
       <Card title="RAJI for admin: what waits for your click" extra={<Pill tone="gray">read-only</Pill>}>
