@@ -1571,6 +1571,7 @@ from . import low_battery  # noqa: F401  low-battery mode switch (features.lowBa
 from . import map_shapes  # noqa: F401  drawn map areas for zones (features.mapZones, OFF)
 from . import admin_layout_v2  # noqa: F401  Admin Manager V2 layout switch (OFF; the owner turns it on)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import raji_meaning as _raji_meaning  # noqa: F401  RAJI finds my notes by other words (rajiMeaning, OFF): the switch is there from the start
 from . import key_notice as _key_notice  # noqa: F401  a notice before the last day of a key (keyNotices, OFF)
 from . import admin_exact as _admin_exact; app.include_router(_admin_exact.router)  # one account or order by its ID (adminFindById, OFF)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
