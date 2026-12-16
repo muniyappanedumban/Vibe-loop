@@ -51,7 +51,7 @@ import { EditedMedia } from '../components/EditedMedia';
 import { VideoClip } from '../components/VideoClip';
 import { call } from '../lib/api';
 import { useSocial, Post } from '../store/useSocial';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import type { DualLayout } from '../lib/dual';
 import { PostCard } from './Social';
 import { MomentCard, useMoments } from '../components/MomentCard';

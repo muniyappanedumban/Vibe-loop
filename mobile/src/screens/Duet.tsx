@@ -12,7 +12,7 @@ import { useStore } from '../store/useStore';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
 import { Ev } from '../lib/motionEvent';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { VideoClip } from '../components/VideoClip';
 
 const why = (e: any) => e?.status === 503 ? 'Side by Side are switched off right now.' : e?.status === 403 ? 'The creator doesn\'t allow pairclips on this video.' : e?.status === 404 ? 'This video isn\'t available.' : e?.message ?? 'Something went wrong';

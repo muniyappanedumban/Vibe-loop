@@ -1,6 +1,7 @@
 import { skylineOn } from '../theme/skylineTheme';
 import { t as $t } from '../lib/config';
-import { useBlueprint, BlueprintScreen } from './Blueprint';
+import { useBlueprint } from '../lib/blueprint';
+import { BlueprintScreen } from './Blueprint';
 // Wraps every stack screen: if the server config turns a screen off for this user's region/slab, show an honest notice.
 import React from 'react';
 import { View, Text } from 'react-native';

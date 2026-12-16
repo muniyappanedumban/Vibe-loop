@@ -20,7 +20,7 @@ test('every registered Hush screen is decided: it asks, it is a call, or it is n
   const registered = new Set([...(stack + (reg.match(/Object\.assign\(ADDON_SCREENS, \{[^}]*\}/g) ?? []).join(' ')).matchAll(/\b[A-Z]\w+/g)].map(m => m[0]));
   for (const m of (app + '\n' + reg).matchAll(/import \{([^}]*)\} from '[^']*\/chat\/[^']*'/g)) for (const n of m[1].split(',')) { const x = n.trim().split(/\s+as\s+/).pop()!; if (registered.has(x)) names.add(x); }
   for (const x of registered) if (/^Hush./.test(x)) names.add(x);
-  const extras = [reg, ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map(n => src(`src/screens/extras/B${n}.tsx`))].join('\n');
+  const extras = [reg, src('src/screens/extras/entries.ts'), ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map(n => src(`src/screens/extras/B${n}.tsx`))].join('\n');
   for (const m of extras.matchAll(/route: '(\w+)'[^\n]*module: 'hush'/g)) names.add(m[1]);
   assert.ok(names.size > 80, String(names.size)); for (const x of ['ChatRoom', 'TownRoom', 'ChatBackup', 'TripPlanner', 'HushNotifications', 'CallLog']) assert.ok(names.has(x), x);
   const notScreens = new Set(['CallScreen']);   // registered as "Call"

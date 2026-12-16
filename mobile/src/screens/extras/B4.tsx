@@ -16,7 +16,7 @@ import { SessionsLink } from '../LoopSessions';
 import { ago } from '../../lib/util';
 import { uploadMedia } from '../../lib/uploads';
 import { pickMedia } from '../../chat/media';
-import { mediaUri } from '../Studio';
+import { mediaUri } from '../../lib/mediaUri';
 
 export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
@@ -300,13 +300,3 @@ export function MeetupBoard({ navigation }: any) {
     </>}
   </Screen>{toast}</View>;
 }
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { PhotoPrompt, MentorMatch, MentorNotes, HiddenGems, RecipeBox, RecipeDetail, BookNook, MeetupBoard };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'PhotoPrompt', title: 'Photo Prompt', sub: 'A new photo theme every week · enter and vote', icon: 'camera', module: 'glow', flag: 'glow.photoPrompt' },
-  { route: 'MentorMatch', title: 'Mentor Match', sub: 'Find a mentor or become one, by topic', icon: 'users', module: 'glow', flag: 'glow.mentorMatch' },
-  { route: 'HiddenGems', title: 'Hidden Gems', sub: 'Local places worth knowing · upvote favourites', icon: 'pin', module: 'glow', flag: 'glow.hiddenGems' },
-  { route: 'RecipeBox', title: 'Recipe Box', sub: 'Share recipes, save others’, log what you cook', icon: 'flame', module: 'glow', flag: 'glow.recipeBox' },
-  { route: 'BookNook', title: 'Book Nook', sub: 'Your reading log · see what your friends read', icon: 'book', module: 'glow', flag: 'glow.bookNook' },
-  { route: 'MeetupBoard', title: 'Meetup Board', sub: 'Small local meetups with RSVP and waitlist', icon: 'calendar', module: 'glow', flag: 'glow.meetupBoard' },
-];

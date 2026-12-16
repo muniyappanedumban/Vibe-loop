@@ -9,7 +9,7 @@ import { t as $t } from '../lib/config';
 import { call } from '../lib/api';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { linkKey } from '../lib/linkKey';
 const openLink = (l?: string | null) => { if (l && /^https:\/\//.test(l)) Linking.openURL(l).catch(() => {}); };
 

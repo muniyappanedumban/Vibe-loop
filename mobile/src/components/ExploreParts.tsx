@@ -19,7 +19,7 @@ import { Avatar, Btn } from './UI';
 import { Media } from './Lens';
 import { VibeMoji } from './VibeMoji';
 import { Translate } from './ReadTranslate';
-import { mediaUri } from '../screens/Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { useSocial, creator, followLabel, type Post } from '../store/useSocial';
 import { canLike } from '../lib/postInteractions';
 import { lensOf } from '../lib/config';

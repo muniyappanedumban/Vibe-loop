@@ -29,7 +29,7 @@ function Boot() {
       inkChat();
     };
     dress(); rebuildSheets(); setDresser(() => { dress(); applyA11y(); });
-    applyA11y(a); setApp(() => (ADS ? require('./src/ads/AdsRoot') : require('./App')).default);
+    applyA11y(a); if (ADS) import('./src/ads/AdsRoot').then(m => setApp(() => m.default)); else setApp(() => require('./App').default);      // import(): the website's main file leaves the Ads app out
     // R90: Black needs features.amoledTheme; when the loaded server config has it off, fall back to Dark (reloads once).
     const { useConfig } = require('./src/lib/config'); const { blackFallback, appearanceMode, setAppearance, allowFont } = require('./src/theme/appearance');
     const check = (st: any) => { const f = st.loadedAt ? st.cfg?.features : null; if (f) allowFont(f.fontChoice === true); const so = blackFallback(appearanceMode('social'), f), ch = blackFallback(appearanceMode('chat'), f); if (so || ch) setAppearance({ ...(so ? { social: so } : {}), ...(ch ? { chat: ch } : {}) }); };   // per module (APPEAR-2)

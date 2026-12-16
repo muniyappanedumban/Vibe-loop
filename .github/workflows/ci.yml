@@ -284,7 +284,7 @@ jobs:
         working-directory: admin          # Playwright lives in the admin package
       - name: Build the web app against the local API
         working-directory: mobile
-        run: EXPO_PUBLIC_API_URL=$API_URL npx expo export --platform web --output-dir dist
+        run: EXPO_PUBLIC_API_URL=$API_URL npx expo export --platform web --output-dir dist && node scripts/web-squeeze.mjs dist
       - name: Slow-network + offline journeys
         run: node scripts/e2e-network.mjs
       - name: API log on failure

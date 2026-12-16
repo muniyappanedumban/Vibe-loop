@@ -16,7 +16,7 @@ import { useFeature, useT } from '../lib/config';
 import { Media } from '../components/Lens';
 import { VideoClip } from '../components/VideoClip';
 import { ReactionSheet } from '../components/ReactionSheet';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { Linking } from 'react-native';
 import { chat } from '../chat/useChat';
 import { call, online } from '../lib/api';

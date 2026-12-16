@@ -14,7 +14,7 @@ import { onEvent } from '../lib/realtime';
 import { uploadMedia } from '../lib/uploads';
 import { CheckedByUs, TeacherDoor } from '../components/TeacherCheck';
 import { AlertCard, SESSION_MODULES } from './LoopSessions';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 
 type Side = 'hush' | 'glow'; type U = { id: string; name: string; handle: string; teacherChecked?: boolean };
 type Line = { id: string; module: string; side: Side; type: string; typeName: string; kind: string | null; title: string; area: string; price: number | null; photo: string | null; status: 'review' | 'open' | 'agreed' | 'done' | 'closed'; isOwner?: boolean };

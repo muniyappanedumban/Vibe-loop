@@ -12,7 +12,6 @@ import { call } from '../../lib/api';
 import { Ev } from '../../lib/motionEvent';
 import { C, S, T } from '../../theme/tokens';
 import { ago } from '../../lib/util';
-import type { AddonEntry } from './B2';
 import { useShown } from '../../chat/vault';
 
 type U = { id: string; name: string; handle: string } | null;
@@ -284,13 +283,3 @@ function HushChatStreakScreen({ route, navigation }: any) {
   </Screen></View>;
 }
 export const HushChatStreak = withVault('HushChatStreak', HushChatStreakScreen);
-
-export const SCREENS: Record<string, React.ComponentType<any>> = { HushNightOwl, HushGroupRoles, HushShopList, HushDeadlinePolls, HushVoiceNoteNotes, HushChatStreak };
-export const ENTRIES: AddonEntry[] = [
-  { route: 'HushNightOwl', title: 'Night Owl Mode', sub: 'Hold chat alerts at night, get one digest after', icon: 'clock', module: 'hush', flag: 'hush.nightOwl' },
-  { route: 'HushGroupRoles', title: 'Group Roles', sub: 'Treasurer, Planner, DJ — roles in group chats', icon: 'users', module: 'hush', flag: 'hush.groupRoles', needsConv: true },
-  { route: 'HushShopList', title: 'Shared Shopping List', sub: 'One list, quantities and who bought it', icon: 'shop', module: 'hush', flag: 'hush.shopList', needsConv: true },
-  { route: 'HushDeadlinePolls', title: 'Polls with Deadlines', sub: 'Polls that close themselves and post the result', icon: 'chart', module: 'hush', flag: 'hush.deadlinePolls', needsConv: true },
-  { route: 'HushVoiceNoteNotes', title: 'Voice Note Notes', sub: 'Add a written summary to your voice notes', icon: 'mic', module: 'hush', flag: 'hush.voiceNoteNotes', needsConv: true },
-  { route: 'HushChatStreak', title: 'Chatflame', sub: 'Days in a row you both kept talking', icon: 'flame', module: 'hush', flag: 'hush.chatStreak', needsConv: true },
-];

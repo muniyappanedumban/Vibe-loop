@@ -19,7 +19,7 @@ import { Icon } from '../components/Icon';
 import * as DocumentPicker from 'expo-document-picker';
 import { uploadMedia } from '../lib/uploads';
 import { Media } from '../components/Lens';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { call, online, useSession } from '../lib/api';
 import { useConfig, useSwitch, useT } from '../lib/config';
 import { creator } from '../store/useSocial';

@@ -7,7 +7,7 @@ import { call, online } from '../lib/api';
 import { C, S, T } from '../theme/tokens';
 import { Chip, Btn } from './UI';
 import { Media } from './Lens';
-import { mediaUri } from '../screens/Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { lensOf } from '../lib/config';
 type St = { code: string; name: string };
 export function WorldWindow({ navigation, home }: { navigation: any; home?: string | null }) {

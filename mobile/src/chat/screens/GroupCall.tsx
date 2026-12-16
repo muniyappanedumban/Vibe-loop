@@ -9,7 +9,7 @@ import { CallSound, CallVideo, callVideoWorks } from '../CallMedia';
 import { CallExtrasLayer, CallPress, CallRings, useCallExtras, useSayCaller } from '../../components/CallExtras';
 import { useVaultForCounts } from '../vault';
 import { hosted, usePart } from '../../lib/callParts';
-import { enders, opened, setLines as setCalls } from '../../lib/callLines';
+import { enders } from '../../lib/callLines';
 import { CallLook, CallNew, DragBox, MiniCall, ToHost } from '../CallParts';
 import { AddToCall, CallPeople } from '../CallPeople';
 import { chat, useChat } from '../useChat';
@@ -24,7 +24,7 @@ import { t as $t } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { Ev } from '../../lib/motionEvent';
 import { holdCall } from '../../lib/guard';
-import { inOneCall, notHeard, onOffer, otherConnection, takeCall } from '../../lib/callRules';
+import { notHeard, onOffer, otherConnection, takeCall } from '../../lib/callRules';
 import React, { useEffect, useRef, useState } from 'react';
 import { useWindowDimensions, KeyboardAvoidingView, View, Text, Pressable, Platform, StyleSheet, ScrollView, TextInput, LayoutAnimation } from 'react-native';
 import { useMotion } from '../../lib/motion';
@@ -36,7 +36,7 @@ import { call, useSession } from '../../lib/api';
 import { onEvent, rtSend, useRealtime, connectRealtime } from '../../lib/realtime';
 import { feature, useConfig } from '../../lib/config';
 import { useSocial } from '../../store/useSocial';
-import { callIsReal, callRang, callShown } from '../../lib/vaultState';
+import { callIsReal, callShown } from '../../lib/vaultState';
 import { joinSfu, SfuHandle, SfuPeer } from '../sfuCall';
 
 const RTC: any = Platform.OS === 'web'
@@ -45,11 +45,6 @@ const RTC: any = Platform.OS === 'web'
 type P = { id: string; name: string; hue?: number; avatar?: string | null };
 const shareWorks = canShareScreen(Platform.OS, Platform.Version);
 type Peer = { pc: any; stream: any | null; ice: any[]; muted?: boolean; camOff?: boolean; hand?: boolean; conn: string };
-
-/** App-wide: a ring in one of my groups opens the join sheet. */
-export function startGroupCalls(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
-  onEvent('call.group.ring', ev => { if (feature('calls') && feature('groupCalls') && nav.isReady() && !inOneCall()) { callRang(ev.convId); if (hosted()) setCalls(s => opened(s, { ...ev, ring: true, group: true }, false)); else nav.navigate('GroupCall', { ...ev, ring: true }); } });
-}
 
 /** Outside the call page on purpose: made inside it, every redraw built a new button and the tap on it was lost. */
 const Btn = ({ on, icon, label, onPress, bg, word }: { on?: boolean; icon: any; label: string; onPress: () => void; bg?: string; word?: string }) => { const words = React.useContext(CallNew);

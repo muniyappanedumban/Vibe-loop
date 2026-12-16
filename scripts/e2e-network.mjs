@@ -15,6 +15,7 @@ const chromium = PW[ENGINE];
 const FILES = new Map(fs.readdirSync(dist, { recursive: true }).map((f) => path.join(dist, f)).filter((f) => fs.statSync(f).isFile()).map((f) => ['/' + path.relative(dist, f).split(path.sep).join('/'), f]));
 const srv = http.createServer((q, r) => { const p = FILES.get(q.url.split('?')[0]) ?? path.join(dist, 'index.html');   // only files that exist in the built site, never a path taken from the request
   // Compressed like staging and production (Caddy encode zstd gzip, nginx gzip): the slow-network check measures what a phone really downloads.
+  const br = FILES.get((q.url.split('?')[0]) + '.br'); if (br && /\bbr\b/.test(q.headers['accept-encoding'] || '')) { r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : 'application/octet-stream', 'content-encoding': 'br', vary: 'accept-encoding' }); return void fs.createReadStream(br).pipe(r); }      // scripts/web-squeeze.mjs ran
   const gz = /\.(js|html|json|css)$/.test(p) && /\bgzip\b/.test(q.headers['accept-encoding'] || '');
   r.writeHead(200, { 'content-type': p.endsWith('.js') ? 'text/javascript' : p.endsWith('.html') ? 'text/html' : p.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream', ...(gz ? { 'content-encoding': 'gzip', vary: 'accept-encoding' } : {}) }); if (q.method === 'HEAD') return r.end(); const f = fs.createReadStream(p); (gz ? f.pipe(zlib.createGzip({ level: 5 })) : f).pipe(r); }).listen(4178);
 const api = async (m, p, b, t) => (await fetch(API + p, { method: m, headers: { 'content-type': 'application/json', ...(t ? { authorization: 'Bearer ' + t } : {}) }, body: b ? JSON.stringify(b) : undefined })).json();
@@ -61,7 +62,7 @@ try {
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 400, downloadThroughput: 50 * 1024, uploadThroughput: 20 * 1024 });
   const t0 = Date.now(); await pg.goto(`${base}/?s=Home`, { timeout: 180000 }); await pg.getByText(/^(Hub|Home)$/).first().waitFor({ timeout: 180000 });
-  const firstLoad = Math.round((Date.now() - t0) / 1000);
+  const firstLoad = Math.round((Date.now() - t0) / 100) / 10;
   ok(true, `Home loads on a slow (2G-like) network — full reload incl. the app bundle took ${firstLoad} s`);
   await pg.goto(`${base}/?space=hush&s=Chats`, { timeout: 180000 }); await pg.waitForFunction(() => /Friends|Requests|Groups/.test(document.body.innerText), null, { timeout: 180000 });
   ok(true, 'Hush chat list loads on a slow network');

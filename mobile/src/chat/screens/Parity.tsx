@@ -18,9 +18,9 @@ import { usePulled } from '../../lib/usePulled';
 import { t as $t, useSwitch } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { holdCall } from '../../lib/guard';
-import { inOneCall, mustHangUp, onAnswer, refused, takeCall } from '../../lib/callRules';
-import { hosted, partOn, usePart } from '../../lib/callParts';
-import { enders, opened, rang, secondOver, setLines } from '../../lib/callLines';
+import { mustHangUp, onAnswer, refused, takeCall } from '../../lib/callRules';
+import { hosted, usePart } from '../../lib/callParts';
+import { enders } from '../../lib/callLines';
 import { CallLook, CallNew, DragBox, MiniCall, ToHost, NoAnswer, WaitLine, QuickReply } from '../CallParts';
 import { AddToCall } from '../CallPeople';
 import { DUR } from '../../theme/motionTokens';
@@ -608,26 +608,6 @@ export function SparkExtras({ id, to, mine, bottom, glow, tight, onHeight, onSen
 }
 
 /** App-wide: incoming calls open the call screen; keys + push register after sign-in. */
-export function startParity(nav: { navigate: (r: string, p?: any) => void; isReady: () => boolean }) {
-  onEvent('call.invite', ev => { if (!feature('calls') || !nav.isReady()) return;
-    if (!inOneCall()) { if (hosted()) setLines(s => opened(s, { incoming: ev }, false)); else nav.navigate('Call', { incoming: ev }); return; }
-    if (!partOn('callWaiting') || ev.silent === true) return;      // rings out and shows as missed, as before
-    setLines(s => rang(s, ev)); rtSend({ type: 'call.waiting', callId: ev.callId }); });      // their phone says "speaking to someone else", never who
-  for (const t of ['call.end', 'call.reject', 'call.answer'] as const) onEvent(t, ev => setLines(s => secondOver(s, ev.callId)));
-  const boot = async () => {
-    if (!useSession.getState().token || !online()) return;
-    connectRealtime();
-    if (feature('e2ee')) { const { ensureKeys } = await import('../e2ee'); ensureKeys().catch(() => {}); }
-    if (feature('push') && Platform.OS !== 'web') { const { registerPushQuietly } = await import('../../lib/push'); registerPushQuietly(); }
-  };
-  boot(); useSession.subscribe((s, p) => { if (s.token && s.token !== p.token) setTimeout(boot, 500); });
-}
-
-/** Admin on/off: shows an honest "switched off" screen when the feature flag is off. */
-export const needs = (flag: string, Comp: React.ComponentType<any>) => function Flagged(p: any) {
-  return useFeature(flag) ? <Comp {...p} /> : <CScreen><CHeader title={$t("app.chat.screens.Parity.switched_off", "Switched off")} /><CNotReady what="This feature is switched off" why="LoopVib turned this off for now." /></CScreen>;
-};
-
 /** Admin-set names and limits for Moments (GET /moments/config); safe defaults offline or on older servers. */
 const MC_DEFAULT = { labelHush: 'Quick Looks', labelGlow: 'Sparks', maxShowSec: 60, defaultShowSec: 10, replays: ['once', 'one', 'many'], manyMax: 5 };
 let mcCache: typeof MC_DEFAULT | null = null;

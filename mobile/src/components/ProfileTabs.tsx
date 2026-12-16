@@ -10,7 +10,7 @@ import { inkOn } from '../lib/contrast';
 import { Mo } from '../lib/motionKit';
 import { pictureLabel } from '../lib/pictureLabel';
 import { isVideoUrl, posterOf } from '../lib/uploads';
-import { mediaUri } from '../screens/Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
 import { Card, LoadState, Row, Choices, Segmented } from './UI';
