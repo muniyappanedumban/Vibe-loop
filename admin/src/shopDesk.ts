@@ -40,6 +40,13 @@ export function changes(fields: Field[], typed: Record<string, string | boolean>
   return { values, names, problem };
 }
 
+/** The extra answers of one action (a warning's text, an amount), as the server gets them; a must-have one that is empty stops it. */
+export function filledIn(fields: (Field & { must?: boolean })[], typed: Record<string, string | boolean>): { values: Record<string, string | number | boolean | null>; problem: string | null } {
+  const values: Record<string, string | number | boolean | null> = {}; let problem: string | null = null;
+  for (const f of fields) { const r = fieldValue(f, typed[f.key] ?? typedOf({ ...f, value: f.value ?? null })); if (r.problem) problem ??= r.problem; else if (f.must && r.value === null) problem ??= `${f.name}: please fill this in`; else values[f.key] = r.value!; }
+  return { values, problem };
+}
+
 /** Pressing a service of a place: its own rule goes open, closed, then as around it. */
 export const nextRule = (own: boolean | undefined): boolean | null => own === undefined ? true : own ? false : null;
 export const ruleWord = (own: boolean | undefined, now: boolean): string => own === undefined ? (now ? 'Open, as around it' : 'Closed, as around it') : own ? 'Open' : 'Closed';

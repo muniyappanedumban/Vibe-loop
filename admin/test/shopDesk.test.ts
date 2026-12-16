@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellText, changes, fieldValue, nextRule, ruleWord, tabsOf, type Field, type Home } from '../src/shopDesk.ts';
+import { cellText, changes, filledIn, fieldValue, nextRule, ruleWord, tabsOf, type Field, type Home } from '../src/shopDesk.ts';
 
 const home = (o: Partial<Home>): Home => ({ on: false, desks: [], tiles: [], switches: true, places: true, roles: true, ...o });
 const d = (key: string, group: string) => ({ key, name: key, group });
@@ -27,4 +27,8 @@ test('a typed amount becomes whole paise; empty means not set; a locked rule is 
 });
 test('a place: open, closed, as around it', () => {
   assert.deepEqual([undefined, true, false].map(nextRule), [true, false, null]); assert.equal(ruleWord(undefined, false), 'Closed, as around it'); assert.equal(ruleWord(true, true), 'Open');
+});
+test('extra answers of an action: a must-have one is asked for, the rest may stay empty', () => {
+  const x = [{ key: 'name', name: 'Name', kind: 'text' as const, value: null, must: true }, { key: 'off', name: 'Money off', kind: 'paise' as const, value: null }];
+  assert.ok(filledIn(x, {}).problem); assert.deepEqual(filledIn(x, { name: ' Kaveri ', off: '60' }), { values: { name: 'Kaveri', off: 6000 }, problem: null }); assert.deepEqual(filledIn(x, { name: 'K' }).values, { name: 'K', off: null });
 });

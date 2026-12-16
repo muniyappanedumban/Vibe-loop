@@ -723,3 +723,4 @@ button.chip { border: 1px solid transparent; padding: 6px 12px; font: inherit; f
 /* the copy of an answer that stands outside the screen (pressFeedback.ts) */
 .toast.press { z-index: 1001; max-width: min(640px, calc(100vw - 24px)); border-radius: 14px; white-space: normal; text-align: left; pointer-events: none; }
 @media (max-width: 640px) { table:not(.cards):not(.strings):not(.stack) td > :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { width: 100%; max-width: 46vw; min-width: 0; } }
+.search > input, .search > input:focus { background: transparent !important; backdrop-filter: none !important; }   /* glass: one box, not a box in a box */

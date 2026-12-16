@@ -11,7 +11,7 @@ R = "checked for the test"; DPI, MDU = "TN:dharmapuri", "KA:test-mysuru"
 @pytest.fixture
 def stores(monkeypatch):
     rows = {"s1": ("Kaveri Foods", "TN", DPI), "s2": ("Selvi Weaves", "TN", "TN:chennai"), "s3": ("Mysuru Silk", "KA", MDU)}; did = []; rule = {"days": None}
-    monkeypatch.setattr(SA, "DESKS", dict(SA.DESKS)); monkeypatch.setattr(SA, "TILES", [])
+    monkeypatch.setattr(SA, "DESKS", {"history": SA.DESKS["history"]}); monkeypatch.setattr(SA, "TILES", [])
     @SA.desk("sellers", "Sellers", area="shop_stores")
     def read(db, a, q):
         return {"head": ["Store"], "rows": [{"id": k, "cells": [n]} for k, (n, s, d) in rows.items() if q.where.covers(s, d) and q.q.lower() in n.lower()],
@@ -122,4 +122,32 @@ def test_a_role_and_its_places_are_one_save(client, admin, riya):
             db.get(M.User, uid).role = before
             for k in (("custom_role", f"user:{uid}"), ("staff_scope", uid), ("custom_role", "def:shop_manager")):
                 if x := db.get(M.KV, k): db.delete(x)
+            db.commit()
+
+
+def test_the_reviews_desk(client, admin, riya, city, monkeypatch):
+    """A city's staff see only its stores' reviews; taking one down tells the person, closes the reports and keeps the stars."""
+    from app.models_shop import ShopItem, ShopStore
+    on(monkeypatch, "shopReviews"); url = "/admin/shop/desks/reviews"
+    with SessionLocal() as db:
+        p = db.get(M.KV, ("custom_role", "def:city_manager")); p.value = {**p.value, "perms": ["shop_help.read", "shop_help.write"]}
+        me = client.get("/me", headers=admin).json()["id"]
+        for i, d in (("1", DPI), ("2", "TN:chennai")):
+            db.add_all([ShopStore(id=f"t_st{i}", owner_id=me, name=f"Store {i}", state="open", state_code="TN", district=d), M.Product(id=f"t_pr{i}", creator_id=me, title=f"Batter {i}", price=4500)]); db.flush()
+            db.add_all([ShopItem(product_id=f"t_pr{i}", store_id=f"t_st{i}", state="live"), M.Review(id=f"t_rv{i}", type="product", author_id=city, target_id=f"t_pr{i}", rating=2, text="Not fresh")])
+        db.add(M.Report(id="t_rp1", reporter_id=me, target="review:t_rv1", reason="Not true")); db.commit()
+    try:
+        ids = lambda h, tab: [x["id"] for x in client.get(f"{url}?tab={tab}", headers=h).json()["rows"] if x["id"].startswith("t_rv")]  # noqa: E731
+        assert set(ids(admin, "all")) == {"t_rv1", "t_rv2"} and ids(riya, "all") == ["t_rv1"] and ids(admin, "reported") == ["t_rv1"] and ids(admin, "waiting") == []
+        assert client.get(f"{url}/t_rv2", headers=riya).status_code == 404
+        one = client.get(f"{url}/t_rv1", headers=riya).json(); assert [x["key"] for x in one["actions"]] == ["hide", "keep"]
+        assert client.post(f"{url}/t_rv1", headers=riya, json={"action": "hide", "reason": "Not about the product"}).status_code == 200
+        assert ids(admin, "hidden") == ["t_rv1"] and ids(admin, "reported") == []
+        with SessionLocal() as db: r = db.get(M.Review, "t_rv1"); assert (r.status, r.rating) == ("hidden", 2) and db.scalar(__import__("sqlalchemy").select(M.Notice.id).where(M.Notice.user_id == city, M.Notice.title == "Your review was taken down"))
+    finally:
+        with SessionLocal() as db:
+            for m, ks in ((M.Report, ["t_rp1"]), (M.Review, ["t_rv1", "t_rv2"]), (ShopItem, ["t_pr1", "t_pr2"]), (M.Product, ["t_pr1", "t_pr2"]), (ShopStore, ["t_st1", "t_st2"])):
+                for k in ks:
+                    if x := db.get(m, k): db.delete(x)
+                db.flush()
             db.commit()
