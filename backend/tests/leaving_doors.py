@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "home services, vibeloop8: a helper is a store named by its own name, and helper() refuses one whose owner is gone, suspended or has blocked the person (seller_gone); the customer is named only by shop_book.view, after gone_for, and never in a request": [
+        "GET /home/bookings/{bid}", "GET /home/bookings/{bid}/pass", "GET /home/bookings/{bid}/receipt", "GET /home/helpers", "GET /home/helpers/{sid}", "GET /home/now", "GET /home/requests", "GET /home/start", "GET /home/stores/{sid}", "POST /home/any", "POST /home/any/price", "POST /home/bookings/{bid}/{step}", "POST /home/helpers/{sid}/book", "POST /home/requests/{bid}/{word}", "PUT /home/stores/{sid}"],
     "listen together (more_chat.py, vibeloop5): only for people of that chat; _listen asks gone_for before it names who is listening, and who added a song is an id. The scan reaches publish_msg through get_conv's own calls": [
         "GET /conv/{cid}/listen", "POST /conv/{cid}/listen"],
     "all my chat files (more_chat.py, vibeloop5): only files of chats the caller is in now; the one name is the chat's title, as the chat list shows it (chats stay for the other side); who sent a file is an id": [

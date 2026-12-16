@@ -159,7 +159,7 @@ def swaps(db: Session, a: M.User, q: SA.Ask) -> dict:
 def swap_one(db: Session, a: M.User, rid: str) -> dict | None:
     r = db.get(BK, rid); s = db.get(ST, r.store_id) if r else None
     if not r or r.state != "search" or not H.h_of(r): return None
-    v = H.HX.search_of(r); c = H.HX.who(db, r); g = H.group(db, r); lat, lng = H.HX.door(r); h = H.h_of(r); side = H.kinds(db).get(h["kind"], {}).get("side") or s.kind
+    v = H.HX.search_of(r); c = H.HX.cust_of(db, r); g = H.group(db, r); lat, lng = H.HX.door(r); h = H.h_of(r); side = H.kinds(db).get(h["kind"], {}).get("side") or s.kind
     ok = H.HX.near(db, c, side, h["kind"], [x.from_at for x in g], h["minutes"], h["pin"], lat, lng, [w["store"] for w in H.HX._was(r)])[:30] if c else []
     return {"title": r.what, "tags": ["Another helper" if v["kind"] == "swap" else "First helper"], "place": _place(s), "facts": [["When", "", {"at": r.from_at}], ["Days", "", len(g)], ["Asked until now", "", len(v.get("asked") or [])], ["Who could come", "Free then, open and near", len(ok)]],
             "actions": [{"key": "ask", "name": "Ask one helper", "fields": [_f("store", "Helper", "choice", must=True, choices=[[x.id, f"{x.name}, {x.town}"] for x, _ in ok])]}] if ok else []}
@@ -168,7 +168,7 @@ def swap_one(db: Session, a: M.User, rid: str) -> dict | None:
 def swap_act(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
     r = db.get(BK, rid, with_for_update=True, populate_existing=True); sid = str(v.get("store") or "")
     if not r or r.state != "search": raise HTTPException(409, "This visit has a helper now")
-    g = H.group(db, r, True); c = H.HX.who(db, r); s = db.get(ST, sid); x = H.HX.search_of(r); now = M.now_ms(); lat, lng = H.HX.door(r); h = H.h_of(r)
+    g = H.group(db, r, True); c = H.HX.cust_of(db, r); s = db.get(ST, sid); x = H.HX.search_of(r); now = M.now_ms(); lat, lng = H.HX.door(r); h = H.h_of(r)
     if action != "ask" or not s or s.id not in {y.id for y, _ in H.HX.near(db, c, s.kind, h["kind"], [d.from_at for d in g], h["minutes"], h["pin"], lat, lng)}: raise HTTPException(409, "This helper can't come then")
     for d in g: H.put(d, search={**x, "state": "asking", "found": None, "now": [*dict.fromkeys([*(x.get("now") or []), sid])], "asked": [*dict.fromkeys([*x["asked"], sid])], "until": min(now + 3 * H.rule(db, "homeAnswerMin", s) * B.MIN, r.from_at)})
     for i in B.people_of(db, s, "orders"): B.tell(db, i, "A visit is waiting", f"{r.what}, {K.when(r.from_at)}. Can you come?", "HomeRequests", s.id)

@@ -37,7 +37,7 @@ COST = {"travel": "Bus, taxi or fuel", "parking": "Parking or toll", "goods": "T
 
 # ---------------------------------------------------------------- small helpers
 def part(db: Session, u: M.User | None, s: ST, name: str) -> bool: return H.opened(db, u, s, name)
-def who(db: Session, r: BK) -> M.User | None: return db.get(M.User, r.user_id) if r.user_id else None
+def cust_of(db: Session, r: BK) -> M.User | None: return db.get(M.User, r.user_id) if r.user_id else None
 def search_of(r: BK) -> dict: return H.h_of(r).get("search") or {}
 def rows_of(db: Session, r: BK, lock: bool = False) -> list[BK]: return H.group(db, r, lock)
 def door(r: BK) -> tuple: p = B.json.loads(decrypt(H.h_of(r)["place"])) if H.h_of(r).get("place") else {}; return p.get("lat"), p.get("lng")
@@ -96,7 +96,7 @@ def apart(db: Session, rows: list[BK], g: list[BK]) -> None:
 
 def fall(db: Session, rows: list[BK], g: list[BK], s: ST, why: str) -> bool:
     """The helper can't come, or didn't answer: the same visit looks for another helper, at once. False: the part is off, or the customer didn't want it."""
-    c = who(db, rows[0]); head = H.h_of(g[0]); now = M.now_ms()
+    c = cust_of(db, rows[0]); head = H.h_of(g[0]); now = M.now_ms()
     if not c or not head.get("swap") or not part(db, c, s, "swap"): return False
     old, yes = head["group"], rows[0].state == "yes"; n = H.h_of(rows[0])["minutes"]
     if yes: H._say(db, rows[0], "The helper can't come. LoopVib looks for another one.")
@@ -125,7 +125,7 @@ def _quiet(db: Session, r: BK, sids: list[str]) -> None:
 def wave(db: Session, rows: list[BK]) -> None:
     """The next helpers are asked. Nobody left, or enough rounds: the customer chooses what to do."""
     from . import ring
-    head = rows[0]; h = H.h_of(head); v = search_of(head); c = who(db, head); now = M.now_ms(); lat, lng = door(head); side = H.kinds(db).get(h["kind"], {}).get("side") or db.get(ST, head.store_id).kind; _quiet(db, head, v.get("now") or [])
+    head = rows[0]; h = H.h_of(head); v = search_of(head); c = cust_of(db, head); now = M.now_ms(); lat, lng = door(head); side = H.kinds(db).get(h["kind"], {}).get("side") or db.get(ST, head.store_id).kind; _quiet(db, head, v.get("now") or [])
     ok = near(db, c, side, h["kind"], [x.from_at for x in rows], h["minutes"], h["pin"], lat, lng, v["asked"], rule(db, "homeReplaceKm")) if c and v["wave"] < rule(db, "homeReplaceMost") and head.from_at > now else []
     if v["kind"] == "any": ok = [(s, km) for s, km in ok if (q := _price(db, c, s, rows)) and q["total"] <= v["most"]]
     ok = ok[:rule(db, "homeAskMost")]; ids = [s.id for s, _ in ok]; secs = rule(db, "homeAnswerMin") * 60
@@ -158,7 +158,7 @@ def requests(storeId: str = Query(max_length=40), u: M.User = Depends(current_us
     s = B.store_of(db, u, storeId, "orders"); out = []
     if not H.is_home(s): raise HTTPException(404, "Not found")
     for r in db.scalars(select(BK).where(BK.state == "search", BK.from_at > M.now_ms(), BK.data["home"]["search"]["now"].as_string().contains(f'"{s.id}"'), BK.data["home"]["n"].as_integer() == 1).order_by(BK.from_at).limit(50)):
-        c = who(db, r)
+        c = cust_of(db, r)
         if not c or not _asked(r, s.id): continue
         g = rows_of(db, r); q = _price(db, c, s, g); h = H.h_of(r); lat, lng = door(r)
         if q: out.append({"id": r.id, "what": r.what, "at": [x.from_at for x in g], "minutes": h["minutes"], "people": r.people, "pin": h["pin"], "km": B.km(lat, lng, s.lat, s.lng), "gets": sum(x["amount"] for x in q["lines"] if x["to"] == "helper"), "total": q["total"], "wants": {k: v for k, v in (h.get("wants") or {}).items() if k != "meet"}, "errand": h.get("errand"), "until": search_of(r)["until"], "swap": search_of(r)["kind"] == "swap"})
@@ -172,7 +172,7 @@ def answer(bid: str, word: Literal["yes", "no"], b: AnswerIn, u: M.User = Depend
     if not H.is_home(s) or not r or not H.h_of(r): raise HTTPException(404, "Not found")
     if (f := search_of(r).get("found")) and f["store"] == s.id and word == "yes": return {"ok": True, "waits": True}
     if not _asked(r, s.id): raise HTTPException(409, "Somebody else has this visit now, or the time to answer is over")
-    g = rows_of(db, r, True); c = who(db, r); v = search_of(r); now = M.now_ms()
+    g = rows_of(db, r, True); c = cust_of(db, r); v = search_of(r); now = M.now_ms()
     if word == "no":
         for x in g: H.put(x, search={**v, "now": [i for i in v["now"] if i != s.id]})
         _quiet(db, r, [s.id])
@@ -253,7 +253,7 @@ def cost(db: Session, u: M.User, s: ST, r: BK, b) -> dict:
         if not b.photos: raise HTTPException(422, "Add a photo of the receipt")
         allowed(db, b.note, bool(e.get("medicine")))
         if spent(h) + b.amount > e["most"]: raise HTTPException(409, {"code": "over_budget", "message": f"The customer agreed to at most ₹{PA.rupees(e['most'])}. Ask them in the chat to raise it first"})
-    elif not part(db, who(db, r), s, "costs"): raise HTTPException(404, "Not available")
+    elif not part(db, cust_of(db, r), s, "costs"): raise HTTPException(404, "Not available")
     B.private_files(db, u, b.photos, 3, r.id); x = {"n": len(list_) + 1, "what": b.what, "amount": b.amount, "note": b.note.strip(), "photos": b.photos, "at": M.now_ms()}; H.put(r, costs=[*list_, x]); return x
 
 
@@ -272,7 +272,7 @@ def noted(db: Session, s: ST, r: BK, why: str, emergency: bool) -> None:
 STEPS = ("swapYes", "swapNo", "swapAgain", "swapStop", "changeYes", "changeNo", "delay", "seen", "pause", "resume", "cost", "costYes", "costNo", "budget", "paidNo", "gotNo")
 def can(db: Session, u: M.User, s: ST, r: BK, h: dict, head: dict, store: bool, had: list[str]) -> list[str]:
     if r.state == "search": return [] if store else {"found": ["swapYes", "swapNo"], "none": ["swapAgain"]}.get(search_of(r).get("state"), []) + ["swapStop"]
-    out = [x for x in had if not (x == "change" and h.get("shift"))]; c = who(db, r); step = h.get("step"); live = r.state == "yes"; q = head.get("bill") or {}; paid, got, no = (head.get(k) or {} for k in ("paid", "got", "no"))
+    out = [x for x in had if not (x == "change" and h.get("shift"))]; c = cust_of(db, r); step = h.get("step"); live = r.state == "yes"; q = head.get("bill") or {}; paid, got, no = (head.get(k) or {} for k in ("paid", "got", "no"))
     if live and store and h.get("shift"): out += ["changeYes", "changeNo"]
     if live and store and step in (None, "way"): out.append("delay")
     if live and store and step in ("way", "here") and "cancel" not in out: out.append("cancel")      # an emergency on the way: they say so, and another helper is looked for

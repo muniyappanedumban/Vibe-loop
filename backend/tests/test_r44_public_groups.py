@@ -81,6 +81,7 @@ ALLOW = {
     "routes_loop_extras.py:add_member": "Loop members (a Loop is content, not a group chat)",
     "routes_loop_extras.py:forget_member": "Loop members, taken OUT",
     "routes_loop_extras.py:leave": "Loop members, taken OUT",
+    "home_services.py:_yes": "a NEW chat of the customer and the helper who just agreed on a visit, nobody else can come in; a blocked helper is never offered (seller_gone)",
     "lift_chat.py:on_step": "a NEW chat of the two who just agreed on a lift, nobody else can come in; a blocked driver is never offered",
     "shop_chat.py:on_move": "a NEW chat of the buyer and the store that just said yes, nobody else can come in; a blocked pair can't order from each other",
     "loop_sessions.py:start": "a NEW group made at the start: nobody can be banned from it yet; who the host turned away or who is blocked, suspended or leaving is left out (hidden_from)",
