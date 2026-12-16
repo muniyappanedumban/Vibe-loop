@@ -24,12 +24,12 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["maker"])
-TOOLS = ("design", "story", "photo", "style", "adpic", "advid", "clean")
-SWITCH = {"design": "designMaker", "story": "storyMaker", "photo": "photoMaker", "style": "myStyle", "adpic": "adPictures", "advid": "adPictureVideo", "clean": "cleanSaves"}      # clean: one saved photo or video without the watermark, clean_saves.py; ad pictures and ad videos: ad_pictures.py
+TOOLS = ("design", "story", "photo", "style", "adpic", "advid", "clean", "scene")
+SWITCH = {"design": "designMaker", "story": "storyMaker", "photo": "photoMaker", "style": "myStyle", "adpic": "adPictures", "advid": "adPictureVideo", "clean": "cleanSaves", "scene": "story3d"}      # clean: one saved photo or video without the watermark, clean_saves.py; ad pictures and ad videos: ad_pictures.py
 MONTHLY = ("adpic", "advid", "clean")      # these can also have a limit for the month
 LINK = "makerFromLink"; LIBRARY = "designLibrary"      # the ready-made designs: design_library.py
 OUTPUTS = {"map": "storyMap", "timeline": "storyTimeline", "quiz": "storyQuiz", "comic": "storyComic"}      # what a story can become besides slides; each needs storyMaker too
-KEYS = (*SWITCH.values(), LINK, *OUTPUTS.values(), "storyVideo", LIBRARY, "photoVideo", "adPictureMark")      # the video itself: maker_video.py
+KEYS = (*SWITCH.values(), LINK, *OUTPUTS.values(), "storyVideo", LIBRARY, "photoVideo", "adPictureMark", "story3dInvite")      # the video itself: maker_video.py
 for _k in KEYS: BASE["features"].setdefault(_k, False)
 PLANS = ("plus", "pro", "business", "enterprise")
 DEFAULT = {"freePerDay": 5, "paid": False, "slab": None, "ads": False, "plans": []}
@@ -55,7 +55,7 @@ def _take_pack(db: Session, uid: str, tool: str) -> bool:
 
 def tool_on(db: Session, u: M.User, tool: str) -> bool:
     from .realtime import feature
-    return feature(db, u, "designMaker") if tool == "design" else feature(db, u, "photoMaker") if tool == "photo" else feature(db, u, "myStyle") if tool == "style" else feature(db, u, "adPictures") if tool == "adpic" else (feature(db, u, "adPictureVideo") and feature(db, u, "adPictures")) if tool == "advid" else (feature(db, u, "cleanSaves") and person_rule(db, u) != "closed") if tool == "clean" else feature(db, u, "storyMaker")      # the names are written out so the switch check can read them
+    return feature(db, u, "designMaker") if tool == "design" else feature(db, u, "photoMaker") if tool == "photo" else feature(db, u, "myStyle") if tool == "style" else feature(db, u, "adPictures") if tool == "adpic" else (feature(db, u, "adPictureVideo") and feature(db, u, "adPictures")) if tool == "advid" else (feature(db, u, "cleanSaves") and person_rule(db, u) != "closed") if tool == "clean" else (feature(db, u, "story3d") and feature(db, u, "storyMaker")) if tool == "scene" else feature(db, u, "storyMaker")      # the names are written out so the switch check can read them
 
 def _tool(v, monthly: bool = False, free: int = DEFAULT["freePerDay"], pack: bool = False) -> dict:
     v = v if isinstance(v, dict) else {}
@@ -91,7 +91,7 @@ def used(db: Session, uid: str, tool: str, now_ms: int) -> int:
     r = db.get(M.KV, ("maker_use", _key(uid, tool, now_ms))); return int((r.value or {}).get("n", 0)) if r is not None else 0
 
 BUY_READY = True      # the payment side exists (maker_pay.py: service credits). Whether anything is sold NOW is can_buy(); until then the app says "coming later": no price, no 402.
-EXTRA_CODE = {"design": "maker.design_extra", "story": "maker.story_extra", "photo": "maker.photo_extra", "style": "maker.style_extra", "adpic": "maker.adpic_extra", "advid": "maker.advid_extra", "clean": "maker.clean_extra"}     # one unit = one more finished design / story; spent when /maker/use counts it
+EXTRA_CODE = {"design": "maker.design_extra", "story": "maker.story_extra", "photo": "maker.photo_extra", "style": "maker.style_extra", "adpic": "maker.adpic_extra", "advid": "maker.advid_extra", "clean": "maker.clean_extra", "scene": "maker.scene_extra"}     # one unit = one more finished design / story; spent when /maker/use counts it
 
 def can_buy(db: Session, u: M.User, rule: dict) -> bool:
     if not (BUY_READY and rule["paid"]): return False
@@ -141,7 +141,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 class UseIn(BaseModel):
     """payPaise: the price the person was shown and said yes to; nothing is ever spent without it. idem: one per finished item, so a repeat of the same request pays once."""
-    tool: Literal["design", "story", "photo", "style", "adpic", "advid", "clean"]; payPaise: int | None = Field(None, ge=1, le=200_000); idem: str = Field("", max_length=60)
+    tool: Literal["design", "story", "photo", "style", "adpic", "advid", "clean", "scene"]; payPaise: int | None = Field(None, ge=1, le=200_000); idem: str = Field("", max_length=60)
 
 class PackIn(BaseModel): tool: Literal["clean"]; payPaise: int = Field(ge=1, le=200_000); idem: str = Field(min_length=8, max_length=60)
 
@@ -254,7 +254,7 @@ class ToolIn(BaseModel):
 class MonthIn(ToolIn): perMonth: int = Field(0, ge=0, le=30_000)
 class Pack(BaseModel): n: int = Field(ge=2, le=1000); paise: int = Field(ge=1, le=200_000)
 class CleanIn(MonthIn): pack: Pack | None = None
-class RulesIn(BaseModel): design: ToolIn; story: ToolIn; photo: ToolIn | None = None; style: ToolIn | None = None; adpic: MonthIn | None = None; advid: MonthIn | None = None; clean: CleanIn | None = None      # None: as it is
+class RulesIn(BaseModel): design: ToolIn; story: ToolIn; photo: ToolIn | None = None; style: ToolIn | None = None; adpic: MonthIn | None = None; advid: MonthIn | None = None; clean: CleanIn | None = None; scene: ToolIn | None = None      # None: as it is
 
 def overview(db: Session) -> dict:
     from .config_resolver import resolve
@@ -268,7 +268,7 @@ def _price_text(slab: dict) -> str:
 
 def _pack_text(r: dict) -> str: return f", a pack of {r['pack']['n']} for ₹{r['pack']['paise'] / 100:g}" if r.get("pack") else ""
 
-class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink", "storyMap", "storyTimeline", "storyQuiz", "storyComic", "storyVideo", "designLibrary", "photoVideo", "adPictures", "adPictureVideo", "cleanSaves", "adPictureMark"]; on: bool
+class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink", "storyMap", "storyTimeline", "storyQuiz", "storyComic", "storyVideo", "designLibrary", "photoVideo", "adPictures", "adPictureVideo", "cleanSaves", "adPictureMark", "story3d", "story3dInvite"]; on: bool
 
 @router.put("/admin/maker/switch")
 def admin_switch(b: SwitchIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -284,7 +284,7 @@ def admin_put(b: RulesIn, a: M.User = Depends(WRITE), db: Session = Depends(get_
     """A price people pay (turning "paid" on, or another price while it is on) waits for a second finance person, also while maker-checker is off."""
     from . import makerchecker as MC
     v = b.model_dump(); v["photo"] = v["photo"] or rules(db)["photo"]; v["style"] = v["style"] or rules(db)["style"]
-    for t in MONTHLY: v[t] = v[t] or rules(db)[t]
+    for t in (*MONTHLY, "scene"): v[t] = v[t] or rules(db)[t]
     for t in TOOLS:
         if v[t]["slab"] is not None:
             try: slabs.validate(v[t]["slab"])

@@ -13,7 +13,7 @@ import { lowBatteryNow } from '../lib/lowBattery';
 import type { At } from '../lib/cityMap';
 import type { TravelItem } from '../lib/travel';
 import { BROWSER, CAM0, Cam, City, City3dData, Light, LIGHTS, LookPrefs, PHONE, build, built, degrees, dragCam, metres, nearer, nearestRun, onScreen } from '../lib/city3d';
-import { Pick3d, Stage, shadowSize } from '../lib/city3dGl';
+import { Art, Pick3d, Stage, shadowSize } from '../lib/city3dGl';
 import { Kept3d, canKeep, covers, drop3d, keep3d, kept3d, read3d, saveLook } from '../lib/city3dKeep';
 
 export const lightName = (l: Light) => (l === 'morning' ? $t('app.components.City3dView.morning', 'Morning') : l === 'evening' ? $t('app.components.City3dView.evening', 'Evening') : $t('app.components.City3dView.night', 'Night'));
@@ -35,15 +35,16 @@ export function useCity3d(side: string, at: At, look: LookPrefs | null, on = tru
 
 type Eye = { cam: Cam; light: Light; pick?: Pick3d };
 /** Only the picture. `eye(sec)` gives the camera for each moment while `play` is on; else `still` is drawn when it changes. */
-export function CityPicture({ city, still, eye, play, moving, height, onView, onFail, handlers, children }: { city: City; still: Eye; eye?: (sec: number) => Eye; play: boolean; moving: boolean; height: number; onView?: (m: Float32Array, w: number, h: number) => void; onFail: () => void; handlers?: any; children?: React.ReactNode }) {
+/** `art` and `stamp`: the places of the 3D story (components/Story3D) on the same picture surface; another stamp = another place. */
+export function CityPicture({ art, stamp, city, still, eye, play, moving, height, onView, onFail, handlers, children }: { art?: (gl: any) => Promise<Art>; stamp?: string; city: City; still: Eye; eye?: (sec: number) => Eye; play: boolean; moving: boolean; height: number; onView?: (m: Float32Array, w: number, h: number) => void; onFail: () => void; handlers?: any; children?: React.ReactNode }) {
   const st = useRef<Stage | null>(null), gl = useRef<any>(null), box = useRef({ w: 0, h: height }); const now = useRef(still); now.current = still; const ey = useRef(eye); ey.current = eye; const bad = useRef(false); const t0 = useRef(Date.now());
   const paint = () => { const s = st.current, g = gl.current; if (!s || bad.current) return; try { const sec = (Date.now() - t0.current) / 1000, e = ey.current?.(sec) ?? now.current; const m = s.draw(e.cam, e.light, sec, g.drawingBufferWidth, g.drawingBufferHeight, e.pick ?? null); onView?.(m, box.current.w, box.current.h); } catch { bad.current = true; onFail(); } };
-  const run = play || moving; const ok = (g: any) => { gl.current = g; try { st.current = new Stage(g, city, moving, shadowSize()); } catch { bad.current = true; onFail(); return; } paint(); };
+  const run = play || moving; const ok = async (g: any) => { try { const a = art ? await art(g) : null; gl.current = g; bad.current = false; st.current = new Stage(g, city, moving, shadowSize(), a); } catch { bad.current = true; onFail(); return; } paint(); };
   useEffect(() => { if (!run) return; t0.current = Date.now(); let live = true, last = 0; const step = (t: number) => { if (!live) return; if (t - last > 30) { last = t; paint(); } requestAnimationFrame(step); }; requestAnimationFrame(step); return () => { live = false; }; }, [run]);
   useEffect(() => { if (!run) paint(); }, [still, run]);
   return <View {...handlers} onLayout={e => { box.current = { w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height }; setTimeout(paint, 60); }} accessibilityLabel={$t('app.components.City3dView.picture', '3D map picture')}
     style={{ height, borderRadius: R.md, overflow: 'hidden', backgroundColor: C.violet + '14', borderWidth: 1, borderColor: C.line }}>
-    <GLView key={`${city.count}-${city.trees}-${moving}`} pointerEvents="none" style={{ flex: 1 }} onContextCreate={ok} />{children}</View>; }
+    <GLView key={stamp ?? `${city.count}-${city.trees}-${moving}`} pointerEvents="none" style={{ flex: 1 }} onContextCreate={ok} />{children}</View>; }
 
 export function Waiting({ part, height, err, onFlat }: { part: number; height: number; err: string | null; onFlat?: () => void }) { return <View style={{ height, borderRadius: R.md, backgroundColor: C.violet + '14', borderWidth: 1, borderColor: C.line, alignItems: 'center', justifyContent: 'center', padding: S.lg }}>
   {err ? <><Text style={[T.body, { textAlign: 'center' }]}>{err}</Text>{onFlat ? <Btn small kind="ghost" style={{ marginTop: S.md }} title={$t('app.components.City3dView.use_flat', 'Use the flat map')} onPress={onFlat} /> : null}</>

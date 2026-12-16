@@ -14,6 +14,7 @@ ffmpeg and keeps nothing after it answers. "Computer-made" and the map credit ar
   GET/PUT /admin/travel/city3d              cities, cars and trains, videos a day, longest video"""
 import base64, binascii, gzip, io, json, math, os, re, shutil, subprocess, time
 from functools import lru_cache
+from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -131,7 +132,19 @@ def sweep(now: float | None = None) -> int:
             if old: shutil.rmtree(d, ignore_errors=True); n += 1
     return n
 
-class PartIn(BaseModel): id: str = Field(pattern=ID); at: int = Field(ge=0, le=60 * FPS); frames: list[str] = Field(min_length=1, max_length=PART_MAX)
+Design3 = Literal["temple", "palace", "beach", "diwali", "shop", "product", "feast", "home", "birthday", "fair", "rocket", "village"]
+Shape3 = Literal["story", "post", "square", "wide", "home", "store", "adwide", "card", "poster"]
+class SceneIn(BaseModel):
+    """Given for a 3D story (story3d.py): the same film path, with its own switch, its own rules and the size of its shape."""
+    design: Design3; shape: Shape3
+
+def _film(db: Session, u: M.User, scene: SceneIn | None, lock: bool = False) -> tuple[dict, tuple[int, int], str]:
+    """The rules that count here, the size of the video and what one is called."""
+    if scene is None: return _open(db, u, lock), (W, H), "map videos"
+    from . import story3d
+    return story3d.film_open(db, u, scene.design, lock), story3d.SHAPES[scene.shape], "3D videos"
+
+class PartIn(BaseModel): scene: SceneIn | None = None; id: str = Field(pattern=ID); at: int = Field(ge=0, le=60 * FPS); frames: list[str] = Field(min_length=1, max_length=PART_MAX)
 
 def _raw(b64: str, most: int) -> bytes:
     if len(b64) > most * 4 // 3 + 8: raise HTTPException(413, "Too large")
@@ -141,8 +154,8 @@ def _raw(b64: str, most: int) -> bytes:
 @router.post("/maker/story/flight/part")
 def flight_part(b: PartIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from PIL import Image
-    r = _open(db, u)
-    if r["left"] < 1: raise HTTPException(429, "You've made today's map videos. Please come back tomorrow.")
+    r, size, what = _film(db, u, b.scene)
+    if r["left"] < 1: raise HTTPException(429, f"You've made today's {what}. Please come back tomorrow.")
     if b.at + len(b.frames) > r["maxSec"] * FPS: raise HTTPException(422, "That video is too long")
     d = _dir(u, b.id); home = os.path.dirname(d)
     if b.at == 0:
@@ -154,14 +167,14 @@ def flight_part(b: PartIn, u: M.User = Depends(write_limit("upload_init")), db: 
         try:
             im = Image.open(io.BytesIO(_raw(f, FRAME_MAX)))
             if im.format != "JPEG" or not 200 <= im.width <= 1080 or not 200 <= im.height <= 1920: raise ValueError
-            im.convert("RGB").resize((W, H)).save(os.path.join(d, f"f{b.at + i:04d}.jpg"), "JPEG", quality=90)      # only pixels go on
+            im.convert("RGB").resize(size).save(os.path.join(d, f"f{b.at + i:04d}.jpg"), "JPEG", quality=90)      # only pixels go on
         except HTTPException: raise
         except Exception: raise HTTPException(422, "That picture can't be used")
     return {"have": b.at + len(b.frames)}
 
 class WordIn(BaseModel): png: str; start: float = Field(ge=0, le=60); end: float = Field(gt=0, le=60)
 class FinishIn(BaseModel):
-    id: str = Field(pattern=ID); count: int = Field(ge=FPS * 5, le=60 * FPS); words: list[WordIn] = Field(default_factory=list, max_length=WORDS_MAX)
+    scene: SceneIn | None = None; id: str = Field(pattern=ID); count: int = Field(ge=FPS * 5, le=60 * FPS); words: list[WordIn] = Field(default_factory=list, max_length=WORDS_MAX)
     sound: str | None = Field(default=None, max_length=40); voice: str | None = Field(default=None, max_length=300)
 
 def own_voice(db: Session, u: M.User, url: str) -> str:
@@ -176,19 +189,20 @@ def _font(size: int):
     from PIL import ImageFont
     return ImageFont.load_default(size)
 
-def marks(d: str) -> tuple[str, str]:
+def marks(d: str, size: tuple[int, int] = (W, H)) -> tuple[str, str]:
     """Our two marks: the label for the whole video and the map credit for the last seconds."""
     from PIL import Image, ImageDraw
+    W, H = size
     def card(text: str, size: int, y: int, name: str) -> str:
         im = Image.new("RGBA", (W, H)); g = ImageDraw.Draw(im); f = _font(size); w = g.textlength(text, font=f)
         x = (W - w) / 2 if name == "credit" else 28; g.rounded_rectangle((x - 12, y - 7, x + w + 12, y + size + 9), 12, fill=(10, 14, 30, 150)); g.text((x, y), text, font=f, fill="white")
         p = os.path.join(d, name + ".png"); im.save(p); return p
     return card(MADE, 22, 34, "made"), card(f"Map data {CREDIT}. Cars and trains are not live.", 20, H - 70, "credit")
 
-def join(d: str, count: int, words: list[tuple[str, float, float]], music: str | None, voice: str | None) -> bytes:
+def join(d: str, count: int, words: list[tuple[str, float, float]], music: str | None, voice: str | None, size: tuple[int, int] | None = None) -> bytes:
     from .render import FFMPEG
     if not FFMPEG: raise HTTPException(503, "Video isn't ready on this server yet.")
-    sec = count / FPS; made, credit = marks(d); over = [(made, 0.0, sec), *words, (credit, max(0.0, sec - 4), sec)]; out = os.path.join(d, "out.mp4")
+    sec = count / FPS; made, credit = marks(d, size or (W, H)); over = [(made, 0.0, sec), *words, *([(credit, max(0.0, sec - 4), sec)] if size is None else [])]; out = os.path.join(d, "out.mp4")
     cmd = [FFMPEG, "-y", "-nostdin", "-framerate", str(FPS), "-i", os.path.join(d, "f%04d.jpg")]
     for p, _, _ in over: cmd += ["-i", p]
     chain, last = ["[0:v]framerate=fps=24[v0]"], "v0"      # twice the pictures, mixed, so the flight runs smoothly
@@ -198,7 +212,7 @@ def join(d: str, count: int, words: list[tuple[str, float, float]], music: str |
     if voice: cmd += ["-protocol_whitelist", "file", "-i", voice]; chain.append(f"[{n}:a]atrim=0:{sec:.2f},apad=whole_dur={sec:.2f}[av]"); tracks.append("[av]")
     if tracks: chain.append("".join(tracks) + f"amix=inputs={len(tracks)}:duration=longest:normalize=0[a]")
     cmd += ["-filter_complex", ";".join(chain), "-map", "[v]", *(["-map", "[a]", "-c:a", "aac", "-b:a", "128k"] if tracks else ["-an"]), "-t", f"{sec:.2f}", "-c:v", "libx264", "-preset", "veryfast", "-crf", "25",
-            "-movflags", "+faststart", "-metadata", f"title=Made with LoopVib. {MADE}. Map data {CREDIT}", out]
+            "-movflags", "+faststart", "-metadata", f"title=Made with LoopVib. {MADE}" + (f". Map data {CREDIT}" if size is None else ""), out]
     try: subprocess.run(cmd, check=True, timeout=240, capture_output=True)
     except (subprocess.SubprocessError, OSError): raise HTTPException(503, "The video couldn't be made just now. Please try again.")
     with open(out, "rb") as f: return f.read()
@@ -207,8 +221,8 @@ def join(d: str, count: int, words: list[tuple[str, float, float]], music: str |
 def flight_finish(b: FinishIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from PIL import Image
     from .maker_video import library_sound
-    r = _open(db, u, lock=True); d = _dir(u, b.id)
-    if r["left"] < 1: raise HTTPException(429, "You've made today's map videos. Please come back tomorrow.")
+    r, size, what = _film(db, u, b.scene, True); d = _dir(u, b.id)
+    if r["left"] < 1: raise HTTPException(429, f"You've made today's {what}. Please come back tomorrow.")
     if b.count > r["maxSec"] * FPS: raise HTTPException(422, "That video is too long")
     if any(not os.path.isfile(os.path.join(d, f"f{i:04d}.jpg")) for i in range(b.count)): raise HTTPException(409, "Some pictures are missing. Please start the video again")
     music, credit = library_sound(db, u, b.sound) if b.sound else (None, None); voice = own_voice(db, u, b.voice) if b.voice else None
@@ -219,10 +233,10 @@ def flight_finish(b: FinishIn, u: M.User = Depends(write_limit("upload_init")), 
             try:
                 im = Image.open(io.BytesIO(_raw(w.png, 1_500_000)))
                 if im.format != "PNG" or max(im.size) > 2000 or min(im.size) < 50: raise ValueError
-                p = os.path.join(d, f"w{i:02d}.png"); im.convert("RGBA").resize((W, H)).save(p); words.append((p, w.start, w.end))
+                p = os.path.join(d, f"w{i:02d}.png"); im.convert("RGBA").resize(size).save(p); words.append((p, w.start, w.end))
             except HTTPException: raise
             except Exception: raise HTTPException(422, "Those words can't be used")
-        mp4 = join(d, b.count, words, music, voice)
+        mp4 = join(d, b.count, words, music, voice, size if b.scene else None)
     finally: shutil.rmtree(d, ignore_errors=True)
     db.merge(M.KV(ns="maker_use", key=r["key"], value={"n": r["used"] + 1})); db.commit()
     return {"mp4": base64.b64encode(mp4).decode(), "seconds": round(b.count / FPS, 1), "left": max(0, r["left"] - 1), "soundCredit": credit}
