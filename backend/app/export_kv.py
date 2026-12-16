@@ -29,6 +29,7 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
+    "shopguide": (["{u}"], lambda v: {"seen": sorted(v)}),      # which guides of the shop they saw
     "mood_keep": (["{u}"], some("on", "at")),      # whether they keep their old Moods (the Moods themselves are in statuses)
     "elder": (["{u}"], some("on", "big", "aloud", "people")),      # Elder Mode: their choices and their four people
     "callsum": (["~people"], some("title", "at", "secs", "points")),      # the summaries of calls they said yes to

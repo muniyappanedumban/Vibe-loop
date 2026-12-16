@@ -3422,5 +3422,13 @@
   "shopPriceDrop": {
     "name": "Tell me when the price drops",
     "line": "A message when a saved product costs less."
+  },
+  "shopGuides": {
+    "name": "Guides",
+    "line": "Short drawn films that show how the shop works."
+  },
+  "shopPicture": {
+    "name": "Opening picture",
+    "line": "A picture when the shop opens, once a day. One tap skips it."
   }
 }

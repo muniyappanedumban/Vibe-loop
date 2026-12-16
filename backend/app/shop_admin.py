@@ -67,6 +67,8 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopRewards": ("Rewards", "Points for orders.", "Extras"),
     "shopReviews": ("Reviews", "Stars and words from buyers.", "Extras"),
     "shopRaji": ("RAJI in the shop", "RAJI helps buyers, stores and delivery people.", "Extras"),
+    "shopGuides": ("Guides", "Short drawn films that show how the shop works.", "Extras"),
+    "shopPicture": ("Opening picture", "A picture when the shop opens, once a day. One tap skips it.", "Extras"),
     "shopFeatured": ("Shop ads", "A store pays to be shown first. Marked Sponsored.", "Extras"),
     "shopWallet": ("Wallets", "Stores and delivery people keep money for LoopVib's plans and fees only.", "Money"),
     "shopCash": ("Cash on delivery", "The buyer pays at the door.", "Money"),
