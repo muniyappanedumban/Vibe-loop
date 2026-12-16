@@ -3039,6 +3039,22 @@
     "line": "The main switch for Business. Off: no business tool shows in the app. On: each tool still follows its own switch.",
     "name": "LoopVib Business"
   },
+  "travelParking": {
+    "name": "Parking on the map",
+    "line": "Parking places from open map data, with fee and spaces where known. It never says that one is free right now."
+  },
+  "travelListings": {
+    "name": "Stays, tours and parking",
+    "line": "Checked businesses list rooms, tours and parking with their own price. People see one only after your staff accepted it."
+  },
+  "travelRequests": {
+    "name": "Travel requests",
+    "line": "One request for a stay, a tour, parking or a vehicle for rent. The business says yes or no. Paid there, no booking money."
+  },
+  "rentalRecord": {
+    "name": "Rental record",
+    "line": "Vehicle papers with end days, conditions, handing over and return with photos, damage, and the deposit as a note."
+  },
   "shopVehicles": {
     "line": "Rental shops add their own bikes, autos and cars. People see one only after your staff checked the shop's licence. No booking money.",
     "name": "Business: vehicles for rent"

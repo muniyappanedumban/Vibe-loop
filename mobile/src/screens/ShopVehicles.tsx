@@ -23,7 +23,7 @@ const wrap = { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm } as const;
 const Pic = ({ uri }: { uri: string }) => <Image source={{ uri: mediaUri(uri) ?? uri }} style={{ width: '100%', height: 170, borderRadius: R.md, marginBottom: S.sm }} accessible={false} />;
 
 /** Where the phone is, or null with the reason shown. Asked only after a tap. */
-async function here(show: (m: string, k?: 'err') => void) {
+export async function here(show: (m: string, k?: 'err') => void) {
   const L = require('expo-location');
   if (!(await askPlace(L)).granted) { show($t(K + 'no_perm', 'Location is off for LoopVib. Switch it on in your phone settings.'), 'err'); return null; }
   const p = await placeNow(L); if (!p) show($t(K + 'no_fix', "Couldn't find your place. Try again near a window or outside."), 'err');

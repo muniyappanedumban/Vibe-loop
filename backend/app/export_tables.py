@@ -9,6 +9,7 @@ OWN = {t: cols.split() for t, cols in {
     "shop_staff": "store_id role at", "shop_holds": "stock_id qty until state", "shop_carts": "ways offer use_points call_on_arrival at",
     "shop_cart_lines": "product_id variant_id qty price_seen at", "shop_addresses": "id label pin town district state_code lat lng at",
     "shop_orders": "id number way total costs pay_way pay_state place call_on_arrival later_at url at", "shop_order_parts": "id order_id store_id state state_at service total bill_no report_days at",
+    "travel_requests": "id number kind what from_at until_at many people total_paise deposit_paise terms state state_at why note record steps at",
     "shop_proofs": "part_id step media_url at gone_at", "shop_problems": "id part_id what text media want state answer at",
     "shop_repeats": "id lines every days minute service next_at state at", "shop_plan_uses": "id store_id plan_id state from_at until_at at",
     "lift_vehicles": "id kind name colour seats photos helmets works per_km parcel_kg state reason opened_at sent_at decided_at at", "lift_trips": "id vehicle_id state from_name from_lat from_lng to_name to_lat to_lng km leave_at seats per_km parcels women at",
@@ -224,7 +225,7 @@ DROP = {t: cols.split() for t, cols in {
     "shop_order_parts": "seller_id reach quote steps answer_by collect_code door_code code_tries",      # steps name the store's people
     "shop_proofs": "id by_id", "shop_problems": "line_id buyer_id ticket_id", "shop_repeats": "user_id address_id", "shop_plan_uses": "owner_id key pay_order_id",
     "shop_wallet_lines": "owner_id key by", "shop_cases": "about_id person_id proof decided_by steps", "shop_point_lines": "id user_id key", "shop_wishes": "user_id", "shop_tells": "id user_id", "shop_banners": "person_id creative change quote pay_order_id key promotion_id decided_by",
-    "shop_bookings": "user_id staff_id code data key", "shop_prints": "part_id user_id key files code ticket_hash ticket_until opened data gone_at",
+    "travel_requests": "user_id key org_id item_id cancel_hours code tries", "shop_bookings": "user_id staff_id code data key", "shop_prints": "part_id user_id key files code ticket_hash ticket_until opened data gone_at",
     "shop_drivers": "user_id lat lng helper_enc version",
     "biz_api_keys": "org_id prefix hash created_by",   # the business's id and the key's secret parts
     "biz_api_messages": "key_id user_id msg_id idem test",

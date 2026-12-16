@@ -325,3 +325,4 @@
 /admin/studio/work/{jid}/{do}
 /admin/same-videos/{pid}/seen
 /admin/counted-views/{item_id}/{day}
+/admin/travel/listings/{lid}
