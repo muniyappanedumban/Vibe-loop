@@ -383,15 +383,18 @@ def parse_when(text: str, now: int) -> int | None:
         n, unit = int(m.group(1)), m.group(2)
         return now + n * (60_000 if unit.startswith("min") else 3_600_000 if unit.startswith("h") else 86_400_000)
     day = t + dt.timedelta(days=1) if "tomorrow" in low or "kal " in low + " " else t
+    wd = next((i for i, d in enumerate(("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")) if re.search(rf"\bon {d}\b", low)), None)
+    if wd is not None: day = t + dt.timedelta(days=(wd - t.weekday()) % 7)      # "on friday at 18:00": this week's, or the next one when the time has passed
     if (m := TIME_AT.search(low)):
         h, mi, ap = int(m.group(1)), int(m.group(2) or 0), m.group(3)
         if ap == "pm" and h < 12: h += 12
         if ap == "am" and h == 12: h = 0
         if not 0 <= h <= 23 or not 0 <= mi <= 59: return None
         due = day.replace(hour=h, minute=mi, second=0, microsecond=0)
-        if due <= t: due += dt.timedelta(days=1)
+        if due <= t: due += dt.timedelta(days=7 if wd is not None else 1)
         return int(due.timestamp() * 1000)
-    if "tomorrow" in low: return int(day.replace(hour=9, minute=0, second=0, microsecond=0).timestamp() * 1000)
+    if "tomorrow" in low or wd is not None:
+        due = day.replace(hour=9, minute=0, second=0, microsecond=0); return int((due if due > t else due + dt.timedelta(days=7 if wd is not None else 1)).timestamp() * 1000)
     return None
 
 def plan(db: Session, owner: M.User, action: str, due_at: int, payload: dict, trigger: str = "at", approval: str = "auto") -> dict:

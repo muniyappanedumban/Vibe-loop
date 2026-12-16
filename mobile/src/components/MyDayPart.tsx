@@ -36,14 +36,14 @@ export function MyDayPart({ part, title, children }: { part: string; title: stri
   </Screen>{toast}</View>;
 }
 
-/** The last seven days, oldest first; follows every save. `failed`: this phone couldn't read them, so nothing may be written over them. */
-export function useMyWeek(last: string): { days: string[]; week: MyDayEntry[][]; ready: boolean; failed: boolean } {
-  const uid = useSession(s => s.activeId); const [s, set] = useState<{ week: MyDayEntry[][]; ready: boolean; failed: boolean }>({ week: [], ready: false, failed: false }); const days = daysUpTo(last, 7);
+/** The last seven days (or `n`), oldest first; follows every save. `failed`: this phone couldn't read them, so nothing may be written over them. */
+export function useMyWeek(last: string, n = 7): { days: string[]; week: MyDayEntry[][]; ready: boolean; failed: boolean } {
+  const uid = useSession(s => s.activeId); const [s, set] = useState<{ week: MyDayEntry[][]; ready: boolean; failed: boolean }>({ week: [], ready: false, failed: false }); const days = daysUpTo(last, n);
   useEffect(() => {
     let on = true; set({ week: [], ready: false, failed: false });
-    const go = () => { if (uid) Promise.all(daysUpTo(last, 7).map(d => readMyDay(d))).then(week => on && set({ week, ready: true, failed: false }), () => on && set(x => ({ ...x, ready: true, failed: true }))); };
+    const go = () => { if (uid) Promise.all(daysUpTo(last, n).map(d => readMyDay(d))).then(week => on && set({ week, ready: true, failed: false }), () => on && set(x => ({ ...x, ready: true, failed: true }))); };
     go(); const off = onMyDay((u, n) => { if (u === uid && (n === null || n.startsWith('d:'))) go(); }); return () => { on = false; off(); };
-  }, [uid, last]);
+  }, [uid, last, n]);
   return { days, ...s };
 }
 export const NotRead = () => <LoadState err={$t(K + 'not_read', 'This phone couldn’t read your notes. Unlock the phone, then open this again.')} />;

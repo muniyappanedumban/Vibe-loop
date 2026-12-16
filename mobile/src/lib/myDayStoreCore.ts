@@ -1,9 +1,9 @@
 // My Day: the person's own health notes, kept on this phone only. Plain rules here (node tests); the phone side is myDayStore.ts.
 /** What one entry can be. `value` is each part's own shape; the part's lane owns it. */
-export type MyDayKind = 'steps' | 'route' | 'workout' | 'yoga' | 'activity' | 'meal' | 'water' | 'weight' | 'sleep' | 'habit' | 'vibe' | 'medicine' | 'focus' | 'plan' | 'chat';
+export type MyDayKind = 'steps' | 'route' | 'workout' | 'yoga' | 'activity' | 'meal' | 'water' | 'weight' | 'sleep' | 'habit' | 'vibe' | 'medicine' | 'focus' | 'plan' | 'chat' | 'care' | 'note';
 export type MyDayEntry<T = any> = { id: string; kind: MyDayKind; at: number; value: T };
 /** Lists that belong to no single day. */
-export type MyDayList = 'reminders' | 'medicines' | 'favourites' | 'shopping' | 'habits' | 'goals' | 'activities' | 'choices' | 'dates';
+export type MyDayList = 'reminders' | 'medicines' | 'favourites' | 'shopping' | 'habits' | 'goals' | 'activities' | 'choices' | 'dates' | 'routines' | 'friend' | 'jars' | 'brief';
 
 /** The person's own calendar day, yyyy-mm-dd, by the phone's clock (not UTC: a walk at 1 in the morning belongs to that night's date). */
 export function dayOf(t: number | Date = Date.now()): string {

@@ -429,6 +429,8 @@ Object.assign(ADDON_SCREENS, { PhoneVideos, PlayerSettings });
 import { MyDayHabits, MyDayVibe, MyDayReminders } from '../MyDayCare';      // My Day (myDay + one switch per part, OFF); rows are on the My Day page
 import { MyDayFood, MyDayPlanner } from '../MyDayFood';
 Object.assign(ADDON_SCREENS, { MyDayHabits, MyDayVibe, MyDayReminders, MyDayFood, MyDayPlanner });
+import { MyDayBrief, MyDayEnergy, MyDayFriend, MyDayHead, MyDayJars, MyDayRoutines, MyDayTimer } from '../MyDayMore';      // the newer parts (16 Dec), one switch each, OFF
+Object.assign(ADDON_SCREENS, { MyDayBrief, MyDayEnergy, MyDayFriend, MyDayHead, MyDayJars, MyDayRoutines, MyDayTimer });
 import { MyDay, MyDayActivity } from '../MyDay';      // the page itself, and day/week/month
 import { MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga } from '../MyDayMove';
 import { MyDaySleep, MyDayCalendar, MyDayQuick } from '../MyDayRest';
@@ -466,3 +468,5 @@ Object.assign(ADDON_SCREENS, { AdPictures });
 import { DeletedPosts, LinksOpened, NewParts, PostAlerts } from '../MoreParts';      // who I hear about, recently deleted, the new features page (more_glow.py, OFF)
 import { AllFiles } from '../../chat/MoreChat';      // files from all my chats (more_chat.py, OFF)
 Object.assign(ADDON_SCREENS, { DeletedPosts, LinksOpened, NewParts, PostAlerts, AllFiles });
+import { PhotoLight, SwipeSplit } from '../PhotoWork';      // photo light and slides, worked out on the phone (photoLight, swipeSplit, OFF)
+Object.assign(ADDON_SCREENS, { PhotoLight, SwipeSplit });

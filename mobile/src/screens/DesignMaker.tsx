@@ -2,7 +2,7 @@
 // or a photo card, saved as a picture (PNG) or a PDF. The picture is drawn on this phone; the PDF is that same picture put on a page by
 // the server, which keeps nothing. One finished design counts once (free ones a day, then the admin's price: asked before paying).
 import { Ev } from '../lib/motionEvent';
-import { t as $t } from '../lib/config';
+import { t as $t, useSwitch } from '../lib/config';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, useWindowDimensions } from 'react-native';
 import { C, S, T } from '../theme/tokens';
@@ -20,7 +20,7 @@ import { rupeeText } from '../lib/applyFee';
 
 const K = 'app.screens.DesignMaker.';
 export function DesignMaker({ route }: any) {
-  const start: DesignKind = KIND_ORDER.includes(route?.params?.kind) ? route.params.kind : 'resume';
+  const two = useSwitch('sideBySide'), order = KIND_ORDER.filter(x => x !== 'compare' || two); const start: DesignKind = order.includes(route?.params?.kind) ? route.params.kind : 'resume';
   const [st, setSt] = useState<MakerState | null | undefined>(undefined); const [kind, setKind] = useState<DesignKind>(start); const [look, setLook] = useState<string>(route?.params?.template?.t?.look ?? 'sky');
   const [v, setV] = useState<Record<string, string>>(route?.params?.values ?? {}); const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false); const [ask, setAsk] = useState<PriceAsk | null>(null); const { toast, show } = useToast(); const { width } = useWindowDimensions();
@@ -59,7 +59,7 @@ export function DesignMaker({ route }: any) {
     {st?.library ? <View style={{ marginBottom: S.md }}>
       <Btn kind={tpl ? 'ghost' : 'prism'} icon="layers" title={tpl ? $t(K + 'lib_change', 'Choose another design') : $t(K + 'lib_open', 'Start from a ready-made design')} onPress={() => setBrowse(true)} />
       {tpl ? <Text style={[T.small, { marginTop: 6 }]}>{`${tpl.set.name}: ${tpl.t.name}`}</Text> : null}</View> : null}
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{KIND_ORDER.map(n => <Chip key={n} label={$t(`${K}kind_${n}`, KINDS[n].name)} active={!tpl && kind === n} onPress={() => pickKind(n)} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }}>{order.map(n => <Chip key={n} label={$t(`${K}kind_${n}`, KINDS[n].name)} active={!tpl && kind === n} onPress={() => pickKind(n)} />)}</View>
     {k.fields.map(f => <Field key={`${part}.${f.key}`} label={$t(`${K}f_${part}_${f.key}`, f.label)} placeholder={f.hint ? $t(`${K}h_${part}_${f.key}`, f.hint) : undefined} value={v[f.key] ?? ''} maxLength={f.max}
       multiline={!!f.lines} numberOfLines={f.lines} onChangeText={(t: string) => setV(o => ({ ...o, [f.key]: t }))} />)}
     {!tpl && kind === 'resume' && st?.raji?.design ? <RajiDraft tool="design" hint={$t(K + 'raji_hint', 'Your work and what you are good at, in a line or two')} useTitle={$t(K + 'raji_use', 'Use as “About you”')} use={t => setV(o => ({ ...o, about: t.slice(0, 300) }))} /> : null}

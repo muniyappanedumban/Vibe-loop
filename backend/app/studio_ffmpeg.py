@@ -48,7 +48,7 @@ def _size(b: str, src: str) -> tuple[int, int]:
 def _mark(b: str, src: str, job: dict, tmp: str) -> str | None:
     """The watermark the person was told about, as a picture the engine reads (it has no PNG); None: this file carries none."""
     w = job.get("watermark") or {}
-    if job["type"] not in ("export", "cut_video") or w.get("mark", "none") == "none": return None
+    if job["type"] not in ("export", "cut_video", "colour", "shrink", "gif") or w.get("mark", "none") == "none": return None
     from PIL import Image
     from . import image_limits  # noqa: F401
     from .db import SessionLocal
@@ -97,25 +97,38 @@ def _sum(x: list[str]) -> str:
     return x[0] if len(x) == 1 else f"({_sum(x[:len(x) // 2])}+{_sum(x[len(x) // 2:])})"
 
 
-def _cmd(b: str, src: str, out: str, job: dict, mark: str | None = None, drops: list[tuple[float, float]] | None = None) -> list[str]:
+def _small(src: str, h: int) -> list[str]:
+    """For "make it smaller": a picture rate that fits the height, and never more than a quarter of what the file uses now."""
+    from .routes_uploads import probe_duration
+    most = 450 if h <= 480 else 900; sec = probe_duration(src); now = os.path.getsize(src) * 8 / 1000 / sec if sec and os.path.isfile(src) else 0
+    k = max(80, min(most, int(now / 4))) if now else most; return ["-b:v", f"{k}k", "-maxrate", f"{k * 2}k", "-bufsize", f"{k * 3}k"]
+
+def _cmd(b: str, src: str, out: str, job: dict, mark: str | None = None, drops: list[tuple[float, float]] | None = None, cube: str | None = None) -> list[str]:
     p, t = job.get("params") or {}, job["type"]
     cmd = [b, "-hide_banner", "-nostdin", "-y"]
-    cut = t in ("cut_video", "cut_audio")
+    cut = t in ("cut_video", "cut_audio", "gif")
     if cut and p.get("cut") == "remove": drops = [(float(p["start"]), float(p["end"]))]
     gone, up = (_sum([f"between(t,{s:.3f},{e:.3f})" for s, e in drops]), _sum([f"gte(T,{e:.3f})*{e - s:.3f}" for s, e in drops])) if drops else ("", "")
     if cut and not drops: cmd += ["-ss", str(float(p["start"])), "-to", str(float(p["end"]))]
     # an upload is never trusted to name its own type: only real media containers, only this one file (a playlist could point at other files or the network)
     cmd += [*ONLY, "-i", src, *(["-i", mark] if mark else []), "-map_metadata", "-1"]      # nothing of the source's metadata (place, device) is carried over
-    if t in ("export", "cut_video", "import"):
+    if t == "gif":      # its own small set of colours, so it stays clean; ten pictures a second, 480 wide at most
+        from .wm_copy import AT
+        vf = "[0:v:0]fps=10,scale='min(480,iw)':-2:flags=lanczos" + (f"[v];[v][1:v]overlay={AT[job['watermark'].get('position') or 'bottom_right']}" if mark else "") + ",split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4[o]"
+        return cmd + ["-filter_complex", vf, "-map", "[o]", "-an", "-loop", "0", out]
+    if t in ("export", "cut_video", "import", "colour", "shrink"):
         v, a, _ = VIDEO.get(p.get("format") or "mp4", VIDEO["mp4"])
         h = HEIGHT.get(p.get("quality") or "720p", 720)
         # the short side decides, so an upright 1080p video is 1080 wide; without the part that is cut out, what follows moves up by its own length
         vf = (f"select='not({gone})',setpts='PTS-({up})/TB'," if drops else "") + f"scale='if(gte(iw,ih),-2,trunc(min({h},iw)/2)*2)':'if(gte(iw,ih),trunc(min({h},ih)/2)*2,-2)'"
+        if t == "colour":
+            from .studio_more import colour_vf
+            if col := colour_vf(p, cube): vf += "," + col
         if mark:
             from .wm_copy import AT
             cmd += ["-filter_complex", f"[0:v:0]{vf}[v];[v][1:v]overlay={AT[job['watermark'].get('position') or 'bottom_right']}[o]", "-map", "[o]", "-map", "0:a:0?"]
         else: cmd += ["-vf", vf]
-        cmd += ["-c:v", v, "-q:v", "3", "-c:a", a]
+        cmd += ["-c:v", v, *(_small(src, h) if t == "shrink" else ["-q:v", "3"]), "-c:a", a] + (["-b:a", "64k"] if t == "shrink" else [])
         if p.get("fps"): cmd += ["-r", str(int(p["fps"]))]
     else:
         enc = AUDIO.get(p.get("format") or "aac", AUDIO["aac"])[0]
@@ -131,25 +144,51 @@ def run(job: dict) -> dict:
     b = binary()
     if not b: from .studio_jobs import EngineWaiting; raise EngineWaiting()
     if job["type"] == "tts": from .studio_jobs import EngineWaiting; raise EngineWaiting()      # text to audio needs a TTS model (Indic Parler: gated)
+    p = job.get("params") or {}
+    if job["type"] in ("photo_change", "photos_pdf"): return _photo_job(job, p)
     src = path_of(job["src"])
     if not src: raise FileNotFoundError("source")
-    p = job.get("params") or {}
-    video = job["type"] in ("export", "cut_video", "import")
-    photo = job["type"] == "photos"; fmt = p.get("format") or ("mp4" if video else "aac")
-    ext, mime = (fmt, "image/png" if fmt == "png" else "image/jpeg") if photo else (fmt, VIDEO[fmt][2]) if video else (AUDIO[fmt][2], AUDIO[fmt][1])
+    video = job["type"] in ("export", "cut_video", "import", "colour", "shrink"); moving = job["type"] == "gif"
+    photo = job["type"] == "photos"; fmt = "gif" if moving else p.get("format") or ("mp4" if video else "aac")
+    ext, mime = ("gif", "image/gif") if moving else (fmt, "image/png" if fmt == "png" else "image/jpeg") if photo else (fmt, VIDEO[fmt][2]) if video else (AUDIO[fmt][2], AUDIO[fmt][1])
     mid = secrets.token_hex(12)
+    from .studio_more import look_file
     with tempfile.TemporaryDirectory() as tmp:
         out = os.path.join(tmp, f"{mid}.{ext}")
         try:
             if photo: _photo(b, src, out, job, tmp)
-            else: subprocess.run(_cmd(b, src, out, job, _mark(b, src, job, tmp), _silence(b, src) if p.get("cut") == "silence" else None), capture_output=True, timeout=TIMEOUT, check=True)
+            else: subprocess.run(_cmd(b, src, out, job, _mark(b, src, job, tmp), _silence(b, src) if p.get("cut") == "silence" else None, look_file(job["owner"], p.get("look"), tmp) if job["type"] == "colour" else None), capture_output=True, timeout=TIMEOUT, check=True)
         finally: release(src)
         final = os.path.join(media_dir(), f"{mid}.{ext}"); shutil.move(out, final)
+    return _keep(job, final, mid, ext, mime, "image" if photo or moving else "video" if video else "audio")
+
+
+def _photo_job(job: dict, p: dict) -> dict:
+    """Photos as another type, smaller, or as one PDF: no video engine is needed for these."""
+    from .render import path_of, release, media_dir
+    from .studio_more import change_photo, photos_pdf
+    pdf = job["type"] == "photos_pdf"; ext = "pdf" if pdf else p["format"]; got = []; mid = secrets.token_hex(12)
+    try:
+        for x in (p.get("srcs") or []) if pdf else [job["src"]]:
+            src = path_of(x)
+            if not src: from .studio_jobs import CantMake; raise CantMake("One of the photos is gone.")
+            got.append(src)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, f"{mid}.{ext}"); photos_pdf(got, out) if pdf else change_photo(got[0], out, ext, p.get("size") or "big")
+            final = os.path.join(media_dir(), f"{mid}.{ext}"); shutil.move(out, final)
+    finally:
+        for x in got: release(x)
+    return _keep(job, final, mid, ext, "application/pdf" if pdf else {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}[ext], "file" if pdf else "image")
+
+
+def _keep(job: dict, final: str, mid: str, ext: str, mime: str, kind: str) -> dict:
+    """The new file becomes the person's own media, checked like every upload."""
+    from .db import SessionLocal
     size = os.path.getsize(final)
     from .routes_uploads import probe_duration
     with SessionLocal() as db:
         u = db.get(M.User, job["owner"])
-        mf = M.MediaFile(id=mid, owner_id=job["owner"], mime=mime, size=size, kind="image" if photo else "video" if video else "audio", name=None, duration_sec=None if photo else probe_duration(final)); db.add(mf)
+        mf = M.MediaFile(id=mid, owner_id=job["owner"], mime=mime, size=size, kind=kind, name=None, duration_sec=None if kind in ("image", "file") else probe_duration(final)); db.add(mf)
         from .routes_trust import on_new_media
         on_new_media(db, mf, final, u); db.commit()
     from . import storage

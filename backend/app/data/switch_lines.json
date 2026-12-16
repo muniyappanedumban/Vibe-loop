@@ -1,4 +1,84 @@
 {
+  "birthdayNumber": {
+    "line": "The age as a big number filled with the person's own photo, in Photo Maker.",
+    "name": "Birthday number poster"
+  },
+  "fileChange": {
+    "line": "Smaller videos and photos, a video as a moving picture, another photo type, and up to 20 photos as one PDF.",
+    "name": "Change or shrink a file"
+  },
+  "moodSplit": {
+    "line": "Cuts a long video into parts of 15, 30, 60 or 90 seconds, in order, ready to post as Moods.",
+    "name": "Split for Moods"
+  },
+  "photoLight": {
+    "line": "Sliders for exposure, contrast, highlights, shadows and warmth. The photo is worked on only on the person's own phone.",
+    "name": "Light and colour for photos"
+  },
+  "proCamera": {
+    "line": "A grid, a level, a light graph and the sound level in the Make camera. Focus can be held on iPhone.",
+    "name": "Pro camera view"
+  },
+  "rajiOwnTasks": {
+    "line": "A person writes a task in their own words and sees When, Then and And before it starts. No money, and nothing is sent without their yes.",
+    "name": "RAJI: Tasks in own words"
+  },
+  "rajiParts": {
+    "line": "A sentence to RAJI opens the right part with the words filled in. RAJI saves nothing itself: the person taps Save.",
+    "name": "RAJI: Help with the new parts"
+  },
+  "sideBySide": {
+    "line": "A card that compares two things: names, up to five lines for each, in Design maker.",
+    "name": "Two things side by side"
+  },
+  "swipeSplit": {
+    "line": "Cuts a wide photo into 2 to 10 slides for one post, so it goes on from slide to slide. Made on the phone.",
+    "name": "One picture across slides"
+  },
+  "videoColour": {
+    "line": "Temperature, tint and an own look file (.cube) for a person's own video. Our server makes a new file; the original stays.",
+    "name": "Video colour"
+  },
+  "jarTogether": {
+    "line": "Two friends can fill one savings jar together. Each writes their own amounts; no money moves.",
+    "name": "Savings jars: together"
+  },
+  "myDayBrief": {
+    "line": "RAJI reads out the day: plans, dates and replies that wait, at a time the person picks.",
+    "name": "RAJI: Morning brief"
+  },
+  "myDayEnergy": {
+    "line": "RAJI puts hard work in the hours a person has most energy, and easy work in the others.",
+    "name": "RAJI: Plan by energy"
+  },
+  "myDayFriend": {
+    "line": "A small plant that grows on the days a person cared for themselves. It never gets ill.",
+    "name": "My Day: Little friend"
+  },
+  "myDayGarden": {
+    "line": "The Vibe meter also shows the whole year: one flower for each day, in the colour of how they felt.",
+    "name": "My Day: Year garden"
+  },
+  "myDayHead": {
+    "line": "People say or type everything on their mind, and RAJI sorts it into tasks, dates, shopping, ideas and messages.",
+    "name": "RAJI: Empty my head"
+  },
+  "myDayJars": {
+    "line": "People note what they put aside for something, as a jar that fills. LoopVib holds no money.",
+    "name": "My Day: Savings jars"
+  },
+  "myDayRings": {
+    "line": "People see their own habits as rings in My Day, with days in a row and a rest day.",
+    "name": "My Day: Habit rings"
+  },
+  "myDayRoutines": {
+    "line": "People make a morning or evening list of small steps and go through it one by one.",
+    "name": "My Day: Routines"
+  },
+  "myDayTimer": {
+    "line": "A focus timer of 10 to 50 minutes that holds back notifications until it ends.",
+    "name": "My Day: Focus timer"
+  },
   "adsSetAside": {
     "name": "Money set aside for running ads",
     "line": "A new ad campaign can't use money that other campaigns of the business still need. The billing page shows how much is free."
