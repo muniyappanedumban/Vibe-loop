@@ -55,6 +55,18 @@ def test_cut_is_for_the_owners_photo_and_is_private(client, riya, admin, on):
     assert client.post("/ads/pictures/cut", json={"url": url}, headers=admin).status_code in (403, 404)
 
 
+@pytest.mark.parametrize("end", ["slow", "broken", "nothing"])
+def test_a_cutter_that_fails_does_not_blame_the_photo(client, riya, on, monkeypatch, end):
+    import types
+    from app import social_more as SM
+    f = io.BytesIO(); Image.new("RGB", (300, 300), (200, 40, 40)).save(f, "JPEG"); url = client.post("/media", files={"file": ("a.jpg", f.getvalue(), "image/jpeg")}, headers=riya).json()["url"].split("?")[0]
+    def run(*a, **k):
+        if end == "slow": raise subprocess.TimeoutExpired("x", 1)
+        return subprocess.CompletedProcess(a, 3 if end == "nothing" else 1, b"", b"No module named cv2")
+    monkeypatch.setattr(SM, "subprocess", types.SimpleNamespace(run=run, TimeoutExpired=subprocess.TimeoutExpired))
+    r = client.post("/ads/pictures/cut", json={"url": url}, headers=riya); assert r.status_code == (422 if end == "nothing" else 503), r.text
+
+
 def test_limits_for_the_day_and_the_month(client, riya, admin, on):
     rule = {"freePerDay": 5, "paid": False, "slab": None, "ads": False, "plans": []}; put = lambda **k: client.put("/admin/maker", headers=admin, json={"design": rule, "story": rule, "adpic": {**rule, **k}})      # noqa: E731
     r = put(perMonth=2); assert r.status_code == 200 and r.json()["rules"]["adpic"]["perMonth"] == 2 and r.json()["rules"]["advid"]["perMonth"] == 0 and "perMonth" not in r.json()["rules"]["design"]
