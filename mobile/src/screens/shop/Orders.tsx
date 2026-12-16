@@ -56,6 +56,7 @@ export function ShopOrder({ route, navigation }: any) {
   const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
   useEffect(() => { if (!live) return; const t = setInterval(load, 30_000); return () => clearInterval(t); }, [live, load]);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); load(); } finally { setBusy(false); } };
+  const has = (route: string) => navigation.getState?.()?.routeNames?.includes(route) === true;      // no button to a page this app doesn't have
   const cancel = (p: OrderPart) => run(async () => { if (await confirm({ title: $t('app.shop.cancel_q', 'Cancel this part?'), message: $t('app.shop.cancel_m', 'Nothing is charged. The shop is told at once.'), ok: $t('app.shop.cancel_ok', 'Cancel it'), destructive: true })) put(await shop.cancel(id, p.id)); });
   const again = (p: OrderPart) => run(async () => { for (const l of p.lines) { try { await putLine(l.productId, l.variantId ?? null, l.qty); } catch (e) { if (needsSize(e)) { navigation.navigate('ShopProduct', { id: l.productId }); return; } throw e; } } navigation.navigate('ShopCart'); });
   return <ShopPage kept onRefresh={load} toast={toast}><Header title={d ? d.number : $t('app.shop.order', 'Order')} sub={d ? date(d.at) : undefined} />{state}
@@ -72,6 +73,8 @@ export function ShopOrder({ route, navigation }: any) {
       {p.problem ? <View style={{ ...gap, borderWidth: 1, borderColor: C.line, borderRadius: 16, padding: S.md }}><Text style={bold()}>{WHAT().find(([k]) => k === p.problem!.what)?.[1] ?? p.problem.what}</Text><Text style={T.small}>{problemWord(p.problem.state)}</Text>{p.problem.answer ? <Text style={{ color: C.ink, marginTop: 4 }}>{p.problem.answer}</Text> : null}
         {canAskStaff(p.problem, Date.now()) ? <View style={[wrap, gap]}><Chip icon="bulb" label={$t('app.shop.ask_staff', 'Ask LoopVib staff')} onPress={() => run(async () => put(await shop.toStaff(id, p.id)))} /></View> : null}</View> : null}
       <View style={[wrap, gap]}>
+        {p.service === 'courier' && !LEFT.includes(p.state) && has('ShopSend') ? <Chip icon="send" label={$t('app.shop.where_parcel', 'Where is it?')} onPress={() => navigation.navigate('ShopSend', { id: p.id })} /> : null}
+        {p.driver && p.state !== 'delivered' && !LEFT.includes(p.state) && has('ShopTrack') ? <Chip icon="pin" label={$t('app.shop.on_map', 'See it on the map')} onPress={() => navigation.navigate('ShopTrack', { id: p.id })} /> : null}
         {p.canCancel ? <Chip icon="close" label={$t("app.screens.shop.Orders.cancel", "Cancel")} onPress={() => cancel(p)} /> : null}
         {p.canReport ? <Chip icon="flag" label={$t("app.screens.shop.Orders.something_wrong", "Something wrong?")} onPress={() => navigation.navigate('ShopProblem', { id, part: p.id, name: p.lines.map(l => l.name).join(', '), lines: p.lines.map(l => ({ id: l.id, name: l.name })) })} /> : null}
         {p.hasBill ? <Chip icon="copy" label={$t("app.screens.shop.Orders.bill", "Bill")} onPress={() => navigation.navigate('ShopBill', { id })} /> : null}

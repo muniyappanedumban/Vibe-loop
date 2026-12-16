@@ -14171,5 +14171,7 @@
   "app.own.join": "Join my account",
   "app.own.join_sub": "Its orders show in My orders. You can take it apart any time.",
   "app.own.join_go": "Join",
-  "app.own.joined_ok": "Joined"
+  "app.own.joined_ok": "Joined",
+  "app.shop.where_parcel": "Where is it?",
+  "app.shop.on_map": "See it on the map"
 }

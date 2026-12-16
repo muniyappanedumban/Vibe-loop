@@ -75,3 +75,8 @@ export function spanText(s: { from: number; to: number; unit?: 'minute' | 'day' 
 }
 /** An order or ride of our own app (the OneTap list) that fits what the person typed in My orders. */
 export const ownFits = (o: { name: string; ref: string | null; text?: string | null }, q: string): boolean => { const w = q.trim().toLowerCase(); return !w || [o.name, o.ref ?? '', o.text ?? ''].some(x => x.toLowerCase().includes(w)); };
+
+/** Free drivers stand in the middle of their PIN code, so several share one spot: one mark with a number, never a pile. */
+export function spots(d: { lat: number; lng: number }[]): { lat: number; lng: number; n: number }[] {
+  const by = new Map<string, { lat: number; lng: number; n: number }>(); for (const x of d) { const k = `${x.lat},${x.lng}`, y = by.get(k); if (y) y.n++; else by.set(k, { lat: x.lat, lng: x.lng, n: 1 }); } return [...by.values()];
+}

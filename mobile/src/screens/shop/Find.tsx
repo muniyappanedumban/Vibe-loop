@@ -11,7 +11,7 @@ import { askPlace } from '../../lib/placePerm';
 import { num } from '../../lib/locale';
 import { placeNow } from '../../lib/placeNow';
 import { t as $t, useSwitch } from '../../lib/config';
-import { filtersOn, kmText, NOTHING, spanText, type Find, type Sort } from '../../shop/rules';
+import { filtersOn, kmText, NOTHING, spanText, spots, type Find, type Sort } from '../../shop/rules';
 import { shop, useShop, usePart } from '../../shop/api';
 import type { Found, Kind, LiveNow, Store } from '../../shop/types';
 import { bold, CartButton, failed, gap, head, iconOf, Products, ShopPage, toStore, useLoad, useSoft, wrap } from './bits';
@@ -133,7 +133,7 @@ export function ShopNear({ navigation }: any) {
   if (!on) return <ShopPage><Header title={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} /><LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} /></ShopPage>;
   return <ShopPage onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} right={<CartButton navigation={navigation} />} />
     <View style={wrap}>{[1, 3, 10].map(k => <Chip key={k} label={`${k} km`} active={km === k} onPress={() => setKm(k)} />)}<Chip icon="pin" label={$t("app.screens.shop.Find.use_where_i_am", "Use where I am")} active={!!at} onPress={here} /></View>
-    {mid && pins.length ? <PlacesMap at={mid} km={km} places={pins.map(s => ({ id: s.id, name: s.name, kind: s.kind ?? 'shop', lat: s.lat, lng: s.lng }))} dots={live?.drivers} bg={d?.map ?? live?.map} onOpen={p => open(p)?.()} /> : null}
+    {mid && pins.length ? <PlacesMap at={mid} km={km} places={pins.map(s => ({ id: s.id, name: s.name, kind: s.kind ?? 'shop', lat: s.lat, lng: s.lng }))} dots={live ? spots(live.drivers) : undefined} bg={d?.map ?? live?.map} onOpen={p => open(p)?.()} /> : null}
     {live ? <LiveCard live={live} /> : null}
     <View style={gap}>{state}{d && !d.items.length ? <LoadState empty={$t('app.shop.near_none', 'No shop this near. Look further away.')} /> : null}</View>
     {d?.items.length ? <Card style={{ paddingVertical: 4 }}>{d.items.map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.open ? (s.until === '24:00' ? $t('app.shop.open_midnight', 'Open until midnight') : s.until ? $t('app.shop.open_until', 'Open until {t}').replace('{t}', s.until) : $t('app.shop.open', 'Open')) : $t('app.shop.closed', 'Closed now'), s.km === null ? '' : kmText(s.km), mins(s.id) ? spanText(mins(s.id)!, $t) : ''].filter(Boolean).join(', ')} onPress={open(s)} />)}</Card> : null}
