@@ -38,7 +38,7 @@ export const APP_SCREENS: string[] = [
   'LoopPost', 'LoopPosts', 'LoopPulse', 'LoopRules', 'LoopSession', 'LoopSessions', 'LoopTools', 'Loops', 'LostFoundBoard', 'LoveTrail', 'LunchWeek', 'Main',
   'MakeCamera', 'MakerLink', 'Marketplace', 'Me', 'MeSection', 'MediaKit', 'MediaLibrary', 'Meeting', 'MeetingNew', 'MeetingNotes', 'MeetingView', 'Meetings',
   'MeetupBoard', 'Memberships', 'MemeMaker', 'Memory', 'MemoryJar', 'MemoryLane', 'MentorMatch', 'MentorNotes', 'MicroChallenge', 'MicroChallenges', 'MoodDrop',
-  'MoodSettings', 'MoodWeather', 'MoodboardPins', 'MostLists', 'Motion', 'MoveChats', 'MyAccess', 'MyAlgorithm', 'MyApplications', 'MyCode', 'MyData', 'MyDay',
+  'MoodSettings', 'MoodWeather', 'MoodboardPins', 'MostLists', 'Motion', 'MoveChats', 'MyAccess', 'MyAlgorithm', 'MyApplications', 'MyBills', 'MyCode', 'MyData', 'MyDay',
   'MyDayActivities', 'MyDayActivity', 'MyDayBrief', 'MyDayCalendar', 'MyDayEnergy', 'MyDayFood', 'MyDayFriend', 'MyDayHabits', 'MyDayHead', 'MyDayJars', 'MyDayMove',
   'MyDayPlanner', 'MyDayQuick', 'MyDayRaji', 'MyDayRecipes', 'MyDayReminders', 'MyDayRoutines', 'MyDaySleep', 'MyDayTimer', 'MyDayVibe', 'MyDayWorkouts', 'MyDayYoga',
   'MyMeetings', 'MyPlans', 'MyReceipt', 'MyReceipts', 'MyStamps', 'MyStyle', 'MyTrust', 'MyTrustAsk', 'MyTrustDoc', 'Nearby', 'NeighbourNod', 'NewChat', 'NewLoop',
