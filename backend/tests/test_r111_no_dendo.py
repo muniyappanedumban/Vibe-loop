@@ -6,11 +6,13 @@ import pathlib, re
 ALLOWED = re.compile(r"support@dendo\.store|dendoadd\.in", re.I)      # R111a: only the support address and the domains stay (owner)
 GST = re.compile(r"gstLegalName|gst_legal_name", re.I)                    # R111b (owner): the GST invoice seller's legal name stays "DENDO" (legal.gstLegalName)
 
+OWN = ("own_apps.py", "shop_own_apps.py", "test_own_apps.py", "test_shop_own_apps.py")      # owner, 16 Dec: our own apps Dendo and Nxa Ride are opened inside LoopVib; their rows and ids live in these files and in data/own_apps.json only
+
 
 def test_no_dendo_in_server_text():
     bad = []
     for p in sorted([*pathlib.Path("app").rglob("*.py"), *pathlib.Path("tests").rglob("*.py"), *pathlib.Path("migrations").rglob("*.py")]):
-        if p.name.startswith("test_r111_no_dendo") or p.name == "a9b1c3d5e7f8_r111_retire_listing_key.py": continue
+        if p.name in OWN or p.name.startswith("test_r111_no_dendo") or p.name == "a9b1c3d5e7f8_r111_retire_listing_key.py": continue
         # (owner, 13 Dec: the one exception is RAJI's fixed answer when a person asks who made the app; its words live in app/data/raji_facts.json, not in any .py)      # the guards (this one and vibeloop8's scripts guard) and the migration name it to remove it
         for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
             if GST.search(line): continue                                   # a GST legal-name line: allowed by R111b
