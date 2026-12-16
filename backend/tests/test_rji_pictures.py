@@ -96,7 +96,7 @@ def test_from_words_to_a_picture_only_after_a_persons_yes(client, riya, kabir, a
 
 def test_limits_own_switch_and_delete(client, riya, admin, up):
     client.put("/admin/raji/pictures", headers=admin, json={"perDay": 2, "perDayAll": 50}); a = _make(client, riya).json()["id"]; assert _make(client, riya).status_code == 200 and _make(client, riya).status_code == 429
-    assert client.delete(f"/raji/pictures/{a}", headers=riya).json()["ok"]
+    gone = client.delete(f"/raji/pictures/{a}", headers=riya).json(); assert gone["ok"]
     client.put("/admin/raji/pictures", headers=admin, json={"perDay": 50, "perDayAll": 2}); assert "today" in _make(client, riya).json()["detail"]      # the stop for everybody together
     client.put("/admin/raji/pictures", headers=admin, json={"perDayAll": 50, "waiting": 1}); assert "waiting" in _make(client, riya).json()["detail"]
     client.put("/rji/settings", headers=riya, json={"switches": {"pictures": False}}); assert client.get("/raji/pictures", headers=riya).status_code == 404
