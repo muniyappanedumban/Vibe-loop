@@ -108,6 +108,8 @@ KEPT = {
     "Elder Mode's photos (elder_mode.py): pictures from the person's own chats with the name of who sent them, as the chat itself shows": ["GET /me/elder/photos"],
     "rental shops' vehicles (shop_vehicles.py, vibeloop1): the name is the vehicle's model, the shop is a checked business; no person is named": [
         "GET /org/vehicles", "POST /org/vehicles", "PATCH /org/vehicles/{vid}", "GET /travel/rentals"],
+    "stays, tours and parking (mobility.py, vibeloop7): the name is the room, tour or parking place, the shop is a checked business; no person is named": [
+        "GET /org/listings", "POST /org/listings", "PATCH /org/listings/{lid}", "GET /travel/listings"],
     "a pet's care plan (pet_care.py, vibeloop10): the pet's name, for the pet's own owner only": ["GET /pets/plan/{pid}"],
     "a One Tap answer (onetap_requests.py, vibeloop3): only the two sides of that request; the buyer's name comes from _names, the notice goes to the buyer alone, only if they said yes, and says nothing of the request": [
         "POST /onetap/requests/{rid}/answer"],

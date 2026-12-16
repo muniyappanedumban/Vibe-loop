@@ -1786,6 +1786,7 @@ from . import raji_save; app.include_router(raji_save.router)   # save a RAJI an
 from . import rji_biz; app.include_router(rji_biz.router)   # RAJI for business 1.0: tools hub, description, reply draft, brief (OFF)
 from . import loopvib_business; app.include_router(loopvib_business.router)   # the Business master switch and the one way in (OFF)
 from . import business_more as _business_more; app.include_router(_business_more.router)  # LoopVib Business step 4: numbers, reviews, customers (OFF)
+from . import mobility as _mobility; app.include_router(_mobility.router)  # stays, tours, parking, and one request for them and for vehicles (travelListings, travelRequests, rentalRecord: OFF)
 from . import shop_vehicles as _shop_vehicles; app.include_router(_shop_vehicles.router)  # rental shops add their own vehicles (OFF)
 from . import biz_api as _biz_api; app.include_router(_biz_api.router)  # Business Messaging API: keys we give to businesses (bizApi, OFF)
 from . import ads_money as _ads_money; app.include_router(_ads_money.router)  # ads: earned against cost, spend jumps, event sign-up, account limits, staff totals

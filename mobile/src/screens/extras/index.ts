@@ -287,6 +287,10 @@ Object.assign(ADDON_SCREENS, { BusinessMessages, BusinessWeek, MessagePlans }); 
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
 Object.assign(ADDON_SCREENS, { RentVehicles, ShopVehicles });      // rental shops' own vehicles (features.shopVehicles, OFF)
+import { StayFind, TravelItem } from '../Stays';
+import { TravelListings } from '../TravelListings';
+import { TravelRequests } from '../TravelRequests';
+Object.assign(ADDON_SCREENS, { StayFind, TravelItem, TravelListings, TravelRequests });      // stays, tours, parking and requests (module 41: travelListings, travelRequests, rentalRecord, OFF)
 import { RjiSites } from '../RjiSites';
 Object.assign(ADDON_SCREENS, { RjiSites })      // RAJI website helper (OFF)
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';

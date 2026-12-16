@@ -148,7 +148,8 @@ PURGE_KEEP = {
     "competition_entries": "competitions.erase takes the person out and overwrites the name; others' brackets point at it",
 }
 # Somebody else's row that only names the person: the name goes, the row stays. (table, column) -> the status it had because of them, and the one it goes back to.
-DETACH = {("shop_bookings", "user_id"): None, ("shop_prints", "user_id"): None, ("shop_proofs", "by_id"): None,      # the store's day and its counts stay without the person
+DETACH = {("travel_requests", "user_id"): None,      # mobility.erase empties the words; the business keeps its day
+          ("shop_bookings", "user_id"): None, ("shop_prints", "user_id"): None, ("shop_proofs", "by_id"): None,      # the store's day and its counts stay without the person
           ("lift_orders", "person_id"): None, ("lift_orders", "driver_id"): None, ("lift_fees", "who_id"): None, ("lift_tips", "person_id"): None, ("lift_tips", "driver_id"): None, ("lift_stars", "by_id"): None,      # money records and the other side's history stay without the person
           ("shop_jobs", "sender_id"): None, ("shop_jobs", "buyer_id"): None, ("shop_jobs", "driver_id"): None,
           ("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
@@ -239,7 +240,7 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     if not erase_extra._try(db, "trust vault", lambda: __import__("app.trust", fromlist=["erase"]).erase(db, uid)): left.append("trust vault")   # R123: blobs before the rows that name them
     if not erase_extra._try(db, "telling the others", lambda: _tell_owners(db, uid)): left.append("telling the others")   # before the rows go
     kept = []      # before the rows are unlinked: both find them by the person. What fails keeps its links, so the next try still finds them
-    for part, file in (("lift", "lift"), ("shop", "shop_erase")):
+    for part, file in (("lift", "lift"), ("shop", "shop_erase"), ("travel_requests", "mobility")):
         if not erase_extra._try(db, part, lambda: __import__(f"app.{file}", fromlist=["erase"]).erase(db, uid)): left.append(part); kept.append(part + "_")      # noqa: B023
     done = {t for t, _ in PURGE_DELETE}
     todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
