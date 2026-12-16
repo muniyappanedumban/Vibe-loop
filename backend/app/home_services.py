@@ -55,7 +55,7 @@ NOTE = {"elder": "Company and housework only. No medical care, no medicine."}
 def kinds(db: Session) -> dict[str, dict]:
     """id -> {name, side, on, note, by, mode, price, least, most, gstBps}. mode: helper (own price), admin (one price for all), talk (own price, and it may be talked about)."""
     r = db.get(M.KV, (NS, "kinds")); own = r.value if r and isinstance(r.value, dict) else {}
-    base = {k: {"name": n, "side": s, "on": True, "note": NOTE.get(k, ""), "by": ["hour", "day"] if s == "home_help" else ["person", "day"] if s == "home_guide" else ["person", "work"], "mode": "talk", "price": {}, "least": None, "most": None, "gstBps": None} for k, (n, s) in START.items()}
+    base = {k: {"name": n, "side": s, "on": True, "note": NOTE.get(k, ""), "by": ["hour", "day", "week", "month"] if s == "home_help" else ["person", "day"] if s == "home_guide" else ["person", "work", "month"], "mode": "talk", "price": {}, "least": None, "most": None, "gstBps": None} for k, (n, s) in START.items()}
     for k, v in own.items(): base[k] = {**base.get(k, {"name": k, "side": "home_help", "on": True, "note": "", "by": ["hour"], "mode": "talk", "price": {}, "least": None, "most": None, "gstBps": None}), **v}
     return base
 
