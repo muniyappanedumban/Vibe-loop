@@ -11,9 +11,9 @@ import { askPlace } from '../../lib/placePerm';
 import { num } from '../../lib/locale';
 import { placeNow } from '../../lib/placeNow';
 import { t as $t, useSwitch } from '../../lib/config';
-import { filtersOn, kmText, NOTHING, type Find, type Sort } from '../../shop/rules';
+import { filtersOn, kmText, NOTHING, spanText, spots, type Find, type Sort } from '../../shop/rules';
 import { shop, useShop, usePart } from '../../shop/api';
-import type { Found, Kind, Store } from '../../shop/types';
+import type { Found, Kind, LiveNow, Store } from '../../shop/types';
 import { bold, CartButton, failed, gap, head, iconOf, Products, ShopPage, toStore, useLoad, useSoft, wrap } from './bits';
 
 function KindTile({ k, onPress }: { k: Pick<Kind, 'id' | 'name' | 'icon'>; onPress: () => void }) {
@@ -29,7 +29,7 @@ function SearchBox({ value, onChange, onGo }: { value: string; onChange: (t: str
 
 export function ShopHome({ navigation }: any) {
   const { d, err, load, state } = useLoad(() => shop.home(), []); const [q, setQ] = useState('');
-  const mine = useShop(s => s.mine); const near = usePart('near'), offers = usePart('offers'), wishes = usePart('wishes'), points = usePart('rewards'), rajiPart = usePart('raji'), rajiOn = useSwitch('rji'), repeat = useSwitch('shopRepeat'), print = useSwitch('shopPrint'), book = useSwitch('shopBookings'); const raji = rajiPart && rajiOn;
+  const mine = useShop(s => s.mine); const near = usePart('near'), offers = usePart('offers'), wishes = usePart('wishes'), points = usePart('rewards'), rajiPart = usePart('raji'), rajiOn = useSwitch('rji'), repeat = useSwitch('shopRepeat'), print = useSwitch('shopPrint'), book = useSwitch('shopBookings'), brands = useSwitch('shopBrands'); const raji = rajiPart && rajiOn;
   useEffect(() => { if (d) useShop.setState({ cart: d.counts.cart }); }, [d]);
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false;
   const count = (n: number) => (n > 0 ? num(n) : undefined);
@@ -46,6 +46,7 @@ export function ShopHome({ navigation }: any) {
         {points ? <Row icon="gift" title={$t("app.screens.shop.Find.my_points", "My points")} onPress={() => navigation.navigate('ShopPoints')} /> : null}
         {print ? <Row icon="book" title={$t('app.shop.print', 'Print and Xerox')} onPress={() => navigation.navigate('ShopPrint')} /> : null}
         {book ? <Row icon="calendar" title={$t('app.shop.book', 'Book a visit')} onPress={() => navigation.navigate('ShopBook')} /> : null}
+        {brands ? <Row icon="star" title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.brands_sub', 'Opens their own page')} onPress={() => navigation.navigate('ShopBrandList')} /> : null}
         {raji ? <Row icon="spark" title={$t("app.screens.shop.Find.ask_raji", "Ask RAJI")} sub={$t("app.screens.shop.Find.find_compare_and_order_with_help", "Find, compare and order with help")} onPress={() => navigation.navigate('RjiAi')} /> : null}
       </Card>
       {!simple && d.kinds.length ? <View style={[wrap, gap]}>{d.kinds.slice(0, 7).map(k => <KindTile key={k.id} k={k} onPress={() => navigation.navigate('ShopSearch', { kind: k.id, name: k.name })} />)}<KindTile k={{ id: 'all', name: $t('app.shop.all', 'All'), icon: 'all' }} onPress={() => navigation.navigate('ShopKinds')} /></View>
@@ -104,18 +105,37 @@ export function ShopSearch({ route, navigation }: any) {
   </ShopPage>;
 }
 
+/** What is going on near here before ordering (shopLiveMap, OFF): asked again only while the page is open. Without an answer the page is the list it was. */
+function useLive(navigation: any, at: { lat: number; lng: number } | null, km: number): LiveNow | null {
+  const sw = useSwitch('shopLiveMap'), part = usePart('near'), on = sw && part; const [d, setD] = useState<LiveNow | null>(null);
+  useEffect(() => { setD(null); if (!on) return; let stop = false; let t: ReturnType<typeof setTimeout>;
+    const ask = async () => { let wait = 60; if (navigation.isFocused?.() !== false) { try { const r = await shop.live(at, km); if (stop) return; setD(r); wait = r.again; } catch { if (stop) return; setD(null); } } t = setTimeout(ask, Math.max(15, wait || 60) * 1000); };
+    ask(); return () => { stop = true; clearTimeout(t); }; }, [on, at, km]);      // eslint-disable-line react-hooks/exhaustive-deps
+  return on ? d : null;
+}
+function LiveCard({ live }: { live: LiveNow }) {
+  const times = live.times.filter(x => x.from !== null && x.to !== null);
+  return <Card style={gap}>
+    {live.free !== null ? <><Text style={bold()}>{live.free === 0 ? $t('app.shop.no_drivers', 'No free driver near you now') : live.free === 1 ? $t('app.shop.one_driver', '1 free driver near you') : $t('app.shop.n_drivers', '{n} free drivers near you').replace('{n}', num(live.free))}</Text>{live.drivers.length ? <Text style={T.small}>{$t('app.shop.drivers_rough', 'Small dots: free drivers, shown roughly')}</Text> : null}</> : null}
+    <Text style={[bold(), live.free !== null ? gap : null]}>{$t('app.shop.usual', 'How long it usually takes here')}</Text>
+    {times.length ? times.map(x => <View key={x.id} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.md, marginTop: 6 }}><Text style={{ color: C.ink, flex: 1 }}>{x.name}</Text><Text style={{ color: C.ink, fontWeight: '600' }}>{spanText({ from: x.from!, to: x.to!, unit: x.unit }, $t)}</Text></View>) : <Text style={T.small}>{$t('app.shop.usual_none', 'Not known yet. It comes from real orders near you.')}</Text>}
+    {times.length ? <Text style={[T.small, gap]}>{$t('app.shop.usual_note', 'From real orders near you. Yours can take longer.')}</Text> : null}
+  </Card>;
+}
+
 /** Shops near the person. The place is asked from the phone only after a tap; without it, the address is used. */
 export function ShopNear({ navigation }: any) {
   const on = usePart('near'); const [at, setAt] = useState<{ lat: number; lng: number } | null>(null); const [km, setKm] = useState(3); const { toast, show } = useToast();
-  const { d, load, state } = useLoad(() => shop.near(at, km), [at, km]);
+  const { d, load, state } = useLoad(() => shop.near(at, km), [at, km]); const live = useLive(navigation, at, km); const mins = (id: string) => live?.stores.find(s => s.id === id)?.minutes;
   const here = async () => { try { if (!(await askPlace(Location)).granted) { show($t('app.shop.no_place', 'LoopVib may not use your place. Your address is used.'), 'err'); return; } const p = await placeNow(Location as any); if (p) setAt({ lat: p.lat, lng: p.lng }); else show($t('app.shop.place_slow', 'Your place wasn’t found. Try again outside.'), 'err'); } catch (e) { show(failed(e), 'err'); } };
   const pins = (d?.items ?? []).filter((s): s is Store & { lat: number; lng: number } => s.lat !== null && s.lng !== null).slice(0, 20); const mid = at ?? pins[0];
   const open = (s: { id: string }) => toStore(navigation, s.id);
   if (!on) return <ShopPage><Header title={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} /><LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} /></ShopPage>;
   return <ShopPage onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Find.shops_near_me", "Shops near me")} right={<CartButton navigation={navigation} />} />
     <View style={wrap}>{[1, 3, 10].map(k => <Chip key={k} label={`${k} km`} active={km === k} onPress={() => setKm(k)} />)}<Chip icon="pin" label={$t("app.screens.shop.Find.use_where_i_am", "Use where I am")} active={!!at} onPress={here} /></View>
-    {mid && pins.length ? <PlacesMap at={mid} km={km} places={pins.map(s => ({ id: s.id, name: s.name, kind: s.kind ?? 'shop', lat: s.lat, lng: s.lng }))} bg={d?.map} onOpen={open} /> : null}
+    {mid && pins.length ? <PlacesMap at={mid} km={km} places={pins.map(s => ({ id: s.id, name: s.name, kind: s.kind ?? 'shop', lat: s.lat, lng: s.lng }))} dots={live ? spots(live.drivers) : undefined} bg={d?.map ?? live?.map} onOpen={p => open(p)?.()} /> : null}
+    {live ? <LiveCard live={live} /> : null}
     <View style={gap}>{state}{d && !d.items.length ? <LoadState empty={$t('app.shop.near_none', 'No shop this near. Look further away.')} /> : null}</View>
-    {d?.items.length ? <Card style={{ paddingVertical: 4 }}>{d.items.map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.open ? (s.until === '24:00' ? $t('app.shop.open_midnight', 'Open until midnight') : s.until ? $t('app.shop.open_until', 'Open until {t}').replace('{t}', s.until) : $t('app.shop.open', 'Open')) : $t('app.shop.closed', 'Closed now'), s.km === null ? '' : kmText(s.km)].filter(Boolean).join(', ')} onPress={open(s)} />)}</Card> : null}
+    {d?.items.length ? <Card style={{ paddingVertical: 4 }}>{d.items.map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.open ? (s.until === '24:00' ? $t('app.shop.open_midnight', 'Open until midnight') : s.until ? $t('app.shop.open_until', 'Open until {t}').replace('{t}', s.until) : $t('app.shop.open', 'Open')) : $t('app.shop.closed', 'Closed now'), s.km === null ? '' : kmText(s.km), mins(s.id) ? spanText(mins(s.id)!, $t) : ''].filter(Boolean).join(', ')} onPress={open(s)} />)}</Card> : null}
   </ShopPage>;
 }

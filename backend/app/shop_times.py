@@ -29,8 +29,15 @@ TIMES: dict[str, tuple] = {
 def _join() -> None:
     """Looked at again at each use: a file that is loaded after this one brings its numbers later."""
     for k, (d, lo, hi, w) in B.NUMBERS.items():
-        if k not in _JOINED: _JOINED.add(k); TIMES[k] = (d, lo, hi, *(TIMES[k][3:] if k in TIMES else ("yes" if (lo, hi) == (0, 1) else "count", w.removesuffix(" (1 yes, 0 no)"), "Orders")))
+        if k not in _JOINED: _JOINED.add(k); TIMES[k] = (d, lo, hi, *(TIMES[k][3:] if k in TIMES else ("yes" if (lo, hi) == (0, 1) else "count", w, "Orders")))
 _JOINED: set[str] = set(); _join()
+def more() -> None:
+    """Asked again by a file that is loaded later and brings own numbers."""
+    for k, (d, lo, hi, w) in B.NUMBERS.items(): TIMES[k] = (d, lo, hi, *(TIMES[k][3:] if k in TIMES else ("yes" if (lo, hi) == (0, 1) else "count", w, "Orders")))
+more()
+>>=======
+more = _join      # the name other files call
+>>>>>>> refs/keep/vl1-r23-shop2
 UNIT = {"sec": "seconds", "min": "minutes", "hours": "hours", "days": "days", "clock": "", "count": "", "yes": ""}
 
 def _kv(db: Session, key: str) -> dict:

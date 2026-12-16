@@ -975,7 +975,9 @@ def comment(pid: str, b: dict, u: M.User = Depends(write_limit("comment")), db: 
     db.flush(); from . import safety_words; safety_words.comment(db, u, p, cm)
     from .social_notify import comment as _notify_comment; _notify_comment(db, u, p, cm)   # author, reply target, @mentions
     db.commit()
-    from . import rji_auto, rji_shield; rji_auto.after_comment(db, p, cm, u); rji_shield.after_comment(db, p, cm, u)   # R192: the author's RAJI comment rule; RAJI Shield scam check (switches OFF)
+    from . import rji_auto, rji_shield, word_link
+    if not word_link.after_comment(db, p, cm, u): rji_auto.after_comment(db, p, cm, u)      # commentLink (OFF): the link went by message, so RAJI does not answer the same comment
+    rji_shield.after_comment(db, p, cm, u)   # R192: the author's RAJI comment rule; RAJI Shield scam check (switches OFF)
     return {"post": post_json(db, p, u), "held": __import__("app.private_account", fromlist=["writer_told"]).writer_told(db, p.author_id, u.id, held, text), "comment": {"id": cm.id}}
 @app.post("/posts/{pid}/share")
 def share(pid: str, b: dict | None = Body(default=None), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -1525,6 +1527,7 @@ from . import routes_recovery; app.include_router(routes_recovery.router)  # ema
 from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # noqa: F401  # models_onetap registers its tables with the models on import. OneTap orders (all switches off; nothing is connected)
+from . import own_apps; app.include_router(own_apps.router)  # the owner's own apps: open, join, their orders and jobs (ownApps, OFF)
 from . import onetap_requests; app.include_router(onetap_requests.router)  # One Tap requests to LoopVib businesses: flights, hotels, grocery, gifts, parcel, deals (all OFF)
 from . import price_compare; app.include_router(price_compare.router)  # R143 price compare + partner product reviews (both off)
 from . import routes_worthit; app.include_router(routes_worthit.router)  # WorthIt (features.worthit, worthitReviews: both off)
@@ -1766,7 +1769,7 @@ from . import main_switches; app.include_router(main_switches.router); app.add_m
 from . import config_person_layer; app.include_router(config_person_layer.router)  # R67: read one person's settings layer for the admin editor (vibeloop5)
 from . import support_age; app.include_router(support_age.router)  # R67 row 62: support ticket rules by age (features.supportAgeRules OFF; vibeloop5)
 from . import enterprise, enterprise_admin, enterprise_budgets, enterprise_campaigns, enterprise_money; app.include_router(enterprise.router); app.include_router(enterprise_budgets.router); app.include_router(enterprise_campaigns.router); app.include_router(enterprise_money.router); app.include_router(enterprise_admin.router)  # LoopVib for Enterprise: companies, branches, requests (features.enterprise OFF; vibeloop4)
-from . import my_day as _my_day, shared_jars as _shared_jars, raji_parts as _raji_parts, studio_more as _studio_more; app.include_router(_studio_more.router); app.include_router(_raji_parts.router); app.include_router(_my_day.router); app.include_router(_shared_jars.router)  # My Day: switches, access and prices, recipes (features.myDay OFF; health data stays on the phone)
+from . import my_day as _my_day, shared_jars as _shared_jars, raji_parts as _raji_parts, reads as _reads, word_link as _word_link, studio_more as _studio_more; app.include_router(_studio_more.router); app.include_router(_raji_parts.router); app.include_router(_reads.router); app.include_router(_word_link.router); app.include_router(_my_day.router); app.include_router(_shared_jars.router)  # My Day: switches, access and prices, recipes (features.myDay OFF; health data stays on the phone)
 from . import myday_moves as _mdm; app.include_router(_mdm.router)  # My Day: workouts and yoga texts, hidden until checked (myDayWorkouts, myDayYoga OFF)
 from . import staff_google as _staff_google; app.include_router(_staff_google.router)  # staff sign-in with Google (features.staffGoogleSignIn OFF; allowed list; second step stays)
 from . import enterprise_sso as _ent_sso; app.include_router(_ent_sso.router)  # Company sign-in with OpenID Connect (features.entSso OFF)
@@ -1778,10 +1781,11 @@ from . import shop_money as _shop_money, routes_shop as _shop, routes_shop_store
 from . import shop_creators as _shop_creators; app.include_router(_shop_creators.router)  # owner 16 Dec: buying from a post, creators' picks (shopPosts, shopCreators, OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
+from . import shop_cases as _shop_cases; app.include_router(_shop_cases.router)  # warnings, money off, blocking and "my side" (owner 16 Dec): never behind a switch for the person
 from . import shop_desks as _shop_desks  # noqa: F401  Desks of the shop's base in the admin: products, kinds, orders, numbers
 from . import shop_banners as _shop_banners; app.include_router(_shop_banners.router)  # places, bookings and banners of the shop, on the Promotion Centre (shop, shopFeatured, OFF)
 from . import shop_links as _shop_links, shop_brands as _shop_brands; app.include_router(_shop_links.router); app.include_router(_shop_brands.router)  # products of other stores, brand check (shop, OFF)
-from . import ring as _ring; app.include_router(_ring.router)  # orders that ring, for stores and drivers (features.shopRing OFF)
+from . import ring as _ring, shop_alerts as _shop_alerts; app.include_router(_ring.router); app.include_router(_shop_alerts.router)  # orders that ring, for stores and drivers (features.shopRing OFF)
 from . import shop_drivers as _shop_drivers; app.include_router(_shop_drivers.router)  # drivers of the shop, their jobs and the buyer's map (features.shop, shopDrivers, shopLiveMap OFF)
 from . import shop_send as _shop_send; app.include_router(_shop_send.router)  # by courier or post: the slip, send by, the days, late (features.shop, shopNormal OFF)
 from . import shop_live as _shop_live, shop_live_desk as _shop_live_desk; app.include_router(_shop_live.router)  # the live map before ordering (features.shopLiveMap OFF)

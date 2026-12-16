@@ -13,6 +13,7 @@ OWN = {t: cols.split() for t, cols in {
     "shop_repeats": "id lines every days minute service next_at state at", "shop_plan_uses": "id store_id plan_id state from_at until_at at",
     "shop_wallet_lines": "id side kind amount why ref at", "shop_cases": "id about reason penalty answer answer_by state decided_at at",
     "shop_point_lines": "name points ends_at at", "shop_wishes": "product_id at", "shop_tells": "store_id product_id variant_id until at", "shop_banners": "id slot_id kind_id words area store_id from_at until_at unit price in_plan pay_state paid_at state reason decided_at at", "shop_bookings": "id store_id product_id what from_at until_at people state state_at why note at",
+    "shop_own_links": "app wanted tell state roles store_id joined_at at", "shop_own_jobs": "app ref side kind state total store_id answer_by at updated_at",
     "shop_prints": "id store_id job lines total paper binding cover note state state_at why at",
     "shop_drivers": "state vehicle works allowed pin town state_code km store_id on_since reason sent_at decided_at at",
     "biz_api_keys": "id name scopes ips day_limit test created_at last_used_at ends_at",   # Business API keys the person made (never the key or its hash)
@@ -214,6 +215,7 @@ OWN = {t: cols.split() for t, cols in {
 
 # Columns of those rows that hold other people's words, ids or choices, a staff member's, or secrets.
 DROP = {t: cols.split() for t, cols in {
+    "shop_own_links": "id user_id ask_enc ask_until token_enc person_hash", "shop_own_jobs": "id link_id user_id asking version body",
     "shop_stores": "owner_id advertiser_id parent_id brand_id settings version", "shop_staff": "user_id", "shop_holds": "id key user_id", "shop_carts": "user_id address_id",
     "shop_cart_lines": "id user_id", "shop_addresses": "user_id body", "shop_orders": "buyer_id key pay_order_id address repeat_id",
     "shop_order_parts": "seller_id reach quote steps answer_by collect_code door_code code_tries",      # steps name the store's people

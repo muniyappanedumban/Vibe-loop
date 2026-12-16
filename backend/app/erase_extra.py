@@ -4,7 +4,7 @@ something they made, or with the owner inside the value.
 
 KEPT on purpose is listed in KEPT with the reason, so that nothing is left by accident (test_erase_extra)."""
 import logging
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 from . import models as M
 
@@ -152,6 +152,10 @@ def _live_tickets(db: Session, uid: str):
         r.value = {**r.value, "holders": [h for h in r.value.get("holders") or [] if h != uid]}
 
 
+def _board_parts(db: Session, uid: str):
+    """The names of the parts of their saved boards (reads.py), which are kept under the board's id; also of boards that are gone."""
+    C = M.Collection; db.execute(delete(M.KV).where(M.KV.ns == "boardparts", M.KV.key.not_in(select(C.id).where(C.owner_id != uid))))
+
 def _biz_orders(db: Session, uid: str):
     """Buyer leaves a chat order: the shop keeps the sale record, without the buyer's id, chat, address or words."""
     from sqlalchemy import cast
@@ -296,7 +300,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
     steps.append(("shop", lambda: __import__("app.shop_erase", fromlist=["erase"]).erase(db, uid)))   # before the rows are unlinked: it finds them by the person
-    steps.append(("chat orders", lambda: _biz_orders(db, uid)))
+    steps.append(("chat orders", lambda: _biz_orders(db, uid))); steps.append(("parts of their boards", lambda: _board_parts(db, uid))); steps.append(("links by message", lambda: __import__("app.word_link", fromlist=["x"]).forget(db, uid)))
     steps.append(("live tickets", lambda: _live_tickets(db, uid)))
     steps.append(("glow ask votes", lambda: _ask_votes(db, uid)))
     steps.append(("hood events", lambda: __import__("app.hood_plus", fromlist=["erase"]).erase(db, uid)))

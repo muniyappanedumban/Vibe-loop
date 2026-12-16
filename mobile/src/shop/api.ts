@@ -2,8 +2,9 @@
 import { create } from 'zustand';
 import { call } from '../lib/api';
 import { useConfig, useSwitch } from '../lib/config';
+import { nameOf, namesFrom, type OneTapOrder } from '../lib/onetapRules';
 import { findQuery, type Find } from './rules';
-import type { Address, Bill, Cart, Found, Home, Kind, Mine, Offer, Order, Part, Pay, PayWay, Points, Product, ProductFull, Repeat, Review, Reviews, Store } from './types';
+import type { Address, Bill, BrandCard, BrandChoice, Brands, Cart, Found, Home, Kind, LiveNow, Mine, Offer, Order, Part, Pay, PayWay, Points, Product, ProductFull, Repeat, Review, Reviews, Store } from './types';
 
 const e = encodeURIComponent;
 export const shop = {
@@ -47,6 +48,13 @@ export const shop = {
   addRepeat: (b: { lines: { productId: string; variantId: string | null; qty: number }[]; every: 'day' | 'week'; days: number[]; minute: number; addressId: string; service: string }) => call<Repeat>('POST', '/shop/repeats', b),
   setRepeat: (id: string, state: 'on' | 'paused', pricesOk = false) => call<Repeat>('PATCH', `/shop/repeats/${e(id)}`, { state, pricesOk }),
   dropRepeat: (id: string) => call('DELETE', `/shop/repeats/${e(id)}`),
+  live: (at: { lat: number; lng: number } | null, km: number) => call<LiveNow>('GET', `/shop/live?km=${km}${at ? `&lat=${at.lat}&lng=${at.lng}` : ''}`),
+  ownOrders: () => Promise.all([call<{ items: OneTapOrder[] }>('GET', '/onetap/orders'), call<{ apps: { app: string; name: string }[] }>('GET', '/onetap/status')]).then(([o, s]) => { const names = namesFrom(s.apps); return o.items.map(x => ({ ...x, name: nameOf(x.app, names[x.app]) })); }),
+  brands: (q: string, kind: string | null, cursor?: string | null) => call<Brands>('GET', `/shop/brands?q=${e(q.trim())}${kind ? `&kind=${e(kind)}` : ''}${cursor ? `&cursor=${e(cursor)}` : ''}`),
+  brand: (id: string) => call<BrandCard>('GET', `/shop/brands/${e(id)}`),
+  brandTap: (id: string) => call<{ url: string }>('POST', `/shop/brands/${e(id)}/tap`, {}),
+  brandMe: () => call<BrandChoice>('GET', '/shop/brands/me'),
+  setBrandMe: (b: { show?: boolean; pick?: boolean; hide?: string; unhide?: string }) => call<BrandChoice>('PUT', '/shop/brands/me', b),
   me: () => call<Mine>('GET', '/shop/me'),
   setMe: (b: { simple?: boolean; parts?: Partial<Record<Part, boolean>> }) => call<Mine>('PUT', '/shop/me', b),
 };

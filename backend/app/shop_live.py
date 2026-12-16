@@ -21,11 +21,11 @@ from .ratelimit import write_limit
 from .security import current_user
 
 router = APIRouter(tags=["shop-live"]); P, ST = S.ShopOrderPart, S.ShopStore; NS = "shoplook"; ROUGH = 0.002      # about 200 m
-B.NUMBERS.update({"liveDrivers": (1, 0, 1, "Live map: buyers see free delivery people, without a name (1 yes, 0 no)"), "liveAgainS": (20, 10, 300, "Live map: seconds until it looks again"), "liveDays": (90, 7, 365, "Usual times: from the orders of so many days"),
+B.NUMBERS.update({"liveDrivers": (1, 0, 1, "Live map: buyers see free delivery people, without a name"), "liveAgainS": (20, 10, 300, "Live map: seconds until it looks again"), "liveDays": (90, 7, 365, "Usual times: from the orders of so many days"),
                   "liveLeast": (5, 3, 100, "Usual times: at least so many delivered orders"), "livePeople": (5, 5, 100, "How many people look: said from so many on, never less than 5"),
-                  "liveStores": (1, 0, 1, "Live map: stores see how many people look (1 yes, 0 no)"), "liveJobs": (1, 0, 1, "Live map: delivery people see how many people look (1 yes, 0 no)"),
-                  "liveTellBuyers": (0, 0, 1, "Live map: tell a buyer who asked when Quick is ready again (1 yes, 0 no)"), "liveTellStores": (0, 0, 1, "Live map: tell an open store when many people look (1 yes, 0 no)"),
-                  "liveTellDrivers": (0, 0, 1, "Live map: tell a delivery person who is off duty when their area is busy (1 yes, 0 no)"), "liveTellMost": (1, 1, 5, "Live map: most alerts in a day for one person")})
+                  "liveStores": (1, 0, 1, "Live map: stores see how many people look"), "liveJobs": (1, 0, 1, "Live map: delivery people see how many people look"),
+                  "liveTellBuyers": (0, 0, 1, "Live map: tell a buyer who asked when Quick is ready again"), "liveTellStores": (0, 0, 1, "Live map: tell an open store when many people look"),
+                  "liveTellDrivers": (0, 0, 1, "Live map: tell a delivery person who is off duty when their area is busy"), "liveTellMost": (1, 1, 5, "Live map: most alerts in a day for one person")})
 def _n(db: Session, name: str, s: ST | None = None, district: str | None = None) -> int:
     """The closest rule of the admin: one store, its city, its state, everyone."""
     f = getattr(B, "rule", None); v = f(db, name, store=s, place={"state": district.split(":")[0], "district": district} if district else None) if f else None

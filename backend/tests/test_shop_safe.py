@@ -16,7 +16,12 @@ def test_what_staff_look_at_again(shop):
     from app import shop_brands as BR; from app.kvutil import kv_put      # noqa: E702
     x = shop
     with SessionLocal() as db: kv_put(db, BR.NS, BR._key(x.sid, "Homely"), {"brand": "Homely", "storeId": x.sid, "userId": "", "as": "seller", "state": "yes", "attachments": [], "why": "", "at": 1}); db.commit()
-    bad = x_add(x, "Copied wine", 60000, live=False, brand="Other name"); assert x.c.post(f"/admin/shop/desks/products/{bad}", headers=x.admin, json={"action": "yes", "reason": "looks right"}).status_code == 409      # the brand's paper first
+    for kid in ("fashion", "fashion.shirts"): ok(x.c.put("/admin/shop/desks/kinds", headers=x.admin, json={"values": {"add": f"{kid} = Clothes"}, "reason": "for the test"}))
+    x_add(x, "Packed salt", 2000, brand="Other name")      # groceries don't wait for a brand's paper
+    bad = x_add(x, "Copied shirt", 60000, live=False, brand="Other name", kindId="fashion.shirts"); assert x.c.post(f"/admin/shop/desks/products/{bad}", headers=x.admin, json={"action": "yes", "reason": "looks right"}).status_code == 409      # the brand's paper first
+    ok(x.c.post("/admin/shop/desks/kinds/fashion", headers=x.admin, json={"action": "change", "values": {"brand": 0}, "reason": "for the test"})); ok(x.c.post(f"/admin/shop/desks/products/{bad}", headers=x.admin, json={"action": "yes", "reason": "looks right"}))
+    with SessionLocal() as db: kv_put(db, BR.NS, BR._key(x.sid, "Third name"), {"brand": "Third name", "storeId": x.sid, "userId": "", "as": "seller", "state": "no", "attachments": [], "why": "copy", "at": 1}); db.commit()
+    no = x_add(x, "Salt two", 2000, live=False, brand="Third name"); assert x.c.post(f"/admin/shop/desks/products/{no}", headers=x.admin, json={"action": "yes", "reason": "looks right"}).status_code == 409      # staff said no to it
     a = x_add(x, "Cooking wine", 60000, age18=True, brand="Homely"); assert patch(x, a, brand="homely", about="New words") == "live" and patch(x, a, age18=False) == "waiting"
     b = x_add(x, "Plain bag", 60000); assert patch(x, b, brand="Famous name") == "waiting"
     v = {"name": "Big", "price": 5000}; url = f"/shop/stores/{x.sid}/products/{x.dal}/variants"; assert ok(x.c.put(url, headers=x.seller, json={"variants": [v]}))["state"] == "live"
