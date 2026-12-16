@@ -50,3 +50,12 @@ export function adParts(size: AdSize, design: AdDesign, colour: string, raw: AdW
   return { base, photo, words: out, price };
 }
 export const allOps = (p: AdParts): Op[] => [...p.base, ...p.photo, ...p.words, ...p.price];
+
+/** Painted lines (parts of the width and height) to the round marks the server takes, at most 300 in all; size is a part of the longer side. */
+export type Mark = { x: number; y: number; r: number }; export type Stroke = { points: number[]; size: number };
+export function marksOf(l: Stroke[], most = 300): Mark[] {
+  const all = l.flatMap(s => { const o: Mark[] = []; for (let i = 0; i + 1 < s.points.length; i += 2) o.push({ x: s.points[i], y: s.points[i + 1], r: s.size }); return o; });
+  if (all.length <= most) return all; const k = all.length / most; return Array.from({ length: most }, (_, i) => all[Math.floor(i * k)]);
+}
+export const newDraftId = (now = Date.now(), rnd = Math.random()) => `ad-${now.toString(36)}-${Math.floor(rnd * 0xffffffff).toString(36).padStart(7, '0')}`;
+export const factsOf = (s: string) => s.split(/[,\n]/).map(x => x.trim()).filter(Boolean).slice(0, 4);

@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, PHOTO_LOOKS, SIZES, adParts, allOps, asText, pixels, problem } from '../src/lib/adPicture.ts';
+import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, marksOf, factsOf, newDraftId, PHOTO_LOOKS, SIZES, adParts, allOps, asText, pixels, problem } from '../src/lib/adPicture.ts';
+import { untr } from './untr';
+import * as __fs from 'node:fs';
+const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
 
 const W = { title: 'Millet cookies made at home in small batches', facts: ['150 g', 'Ragi, jaggery and peanut', 'No maida'], price: '₹1,260', unit: 'for a big box', shop: 'Selvi Foods' };
 test('every size, design and colour keeps all parts inside the picture and the words off each other', () => {
@@ -18,7 +21,11 @@ test('nothing is added: no price, no price badge; no photo, no photo part', () =
   assert.equal(asText({ title: ' Tea ', facts: [], price: '₹10', unit: '', shop: '' }), 'Tea\n₹10'); assert.ok(problem({ ...W, title: ' ' })); assert.deepEqual(pixels('story'), { width: 1080, height: 1920 });
 });
 test('sizes, effects and looks are the same as the server', () => {
-  const py = readFileSync(new URL('../../backend/app/ad_pictures.py', import.meta.url), 'utf8');
+  const py = __RFS(new URL('../../backend/app/ad_pictures.py', import.meta.url), 'utf8');
   for (const s of AD_SIZES) assert.ok(py.includes(`"${s}": (${SIZES[s].w}, ${SIZES[s].h})`), s);
   assert.ok(py.includes(`EFFECTS = (${EFFECTS.map(e => `"${e[0]}"`).join(', ')})`)); assert.ok(py.includes(`Literal[${PHOTO_LOOKS.map(e => `"${e[0]}"`).join(', ')}]`));
+});
+test('touch-up marks stay within what the server takes; draft names too', () => {
+  const m = marksOf([{ points: Array.from({ length: 2000 }, (_, i) => (i % 100) / 100), size: .06 }]); assert.equal(m.length, 300); assert.deepEqual(marksOf([{ points: [.1, .2], size: .03 }]), [{ x: .1, y: .2, r: .03 }]);
+  assert.deepEqual(factsOf('150 g, Ragi,, No maida'), ['150 g', 'Ragi', 'No maida']); assert.match(newDraftId(), /^[A-Za-z0-9-]{8,40}$/);
 });

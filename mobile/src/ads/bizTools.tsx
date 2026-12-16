@@ -7,7 +7,7 @@ import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, ToggleRow, useT
 import { CanvasText } from '../components/CanvasText';
 import { Media } from '../components/Lens';
 import { moduleCall, online, useSession } from '../lib/api';
-import { t as $t, useDefaults, useLimit } from '../lib/config';
+import { t as $t, useDefaults, useFeature, useLimit } from '../lib/config';
 import { IN_STATES, stateName } from '../lib/india';
 import { pickMedia } from '../lib/media';
 import { postOnce } from '../lib/postOnce';
@@ -24,10 +24,11 @@ const Off = ({ title }: { title: string }) => <Screen><Header title={title} /><L
 
 /** The way in, on the Ads Manager page. Nothing while both are off. */
 export function BizToolsCard({ navigation }: { navigation: any }) {
-  const on = useAdOptions()?.on; if (!on?.festival && !on?.offer) return null;
+  const on = useAdOptions()?.on, pics = useFeature('adPictures'); if (!on?.festival && !on?.offer && !pics) return null;
   return <Card style={{ marginBottom: S.md }}>
-    {on.offer ? <Row icon="image" title={$t(K + 'offer', 'Make an offer')} sub={$t(K + 'offer_sub', 'A photo and a price become a poster, a post and an ad')} onPress={() => navigation.navigate('OfferMaker')} /> : null}
-    {on.festival ? <Row icon="gift" title={$t(K + 'fest', 'Festival planner')} sub={$t(K + 'fest_sub', 'Ready plans for Indian festivals, by state')} onPress={() => navigation.navigate('FestivalPlanner')} /> : null}
+    {pics ? <Row icon="spark" title={$t('app.ads.AdPictures.title', 'Ad pictures')} sub={$t('app.ads.AdPictures.door', 'One sentence and a photo become ready ads, also moving ones')} onPress={() => navigation.navigate('AdPictures')} /> : null}
+    {on?.offer ? <Row icon="image" title={$t(K + 'offer', 'Make an offer')} sub={$t(K + 'offer_sub', 'A photo and a price become a poster, a post and an ad')} onPress={() => navigation.navigate('OfferMaker')} /> : null}
+    {on?.festival ? <Row icon="gift" title={$t(K + 'fest', 'Festival planner')} sub={$t(K + 'fest_sub', 'Ready plans for Indian festivals, by state')} onPress={() => navigation.navigate('FestivalPlanner')} /> : null}
   </Card>;
 }
 
