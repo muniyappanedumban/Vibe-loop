@@ -12471,5 +12471,12 @@
   "app.components.MyWatermark.failed": "That didn't work. Try again.",
   "app.components.MyWatermark.title": "Watermark when others save my posts",
   "app.components.MyWatermark.on": "Show a watermark",
-  "app.components.MyWatermark.says": "It says:"
+  "app.components.MyWatermark.says": "It says:",
+  "app.screens.AdPictures.mark": "Mark on the picture",
+  "app.screens.AdPictures.mark_off": "No mark on this ad, in any size or in its video.",
+  "app.screens.AdPictures.mark_own": "Show my shop’s name instead of LoopVib",
+  "app.screens.AdPictures.mark_take": "Take the mark off this ad",
+  "app.screens.AdPictures.mark_note": "A small mark stays at the bottom.",
+  "app.screens.AdPictures.mark_pay": "Pay and take it off",
+  "app.screens.AdPictures.not_now": "Not now"
 }

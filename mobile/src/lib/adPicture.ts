@@ -25,14 +25,14 @@ export const problem = (w: AdWords): string | null => (w.title.trim() ? null : '
 
 export type AdParts = { base: Op[]; photo: Op[]; words: Op[]; price: Op[] };
 /** Every part in its own list, drawn one on another in this order. Without a photo the words take its place; without a price there is none. */
-export function adParts(size: AdSize, design: AdDesign, colour: string, raw: AdWords, hasPhoto: boolean): AdParts {
+export function adParts(size: AdSize, design: AdDesign, colour: string, raw: AdWords, hasPhoto: boolean, lift = 0): AdParts {
   const { w: W, h: H } = SIZES[size], L: Look = lookOf(colour), w = tidyWords(raw), wide = size === 'wide', full = design === 'full' && hasPhoto, bold = design === 'bold', inside = design === 'inside' && w.facts.length > 0;
   const M = wide ? 56 : 44, half = wide && !full && hasPhoto, tx = M, tw = half ? W * 0.5 - M * 1.4 : W - 2 * M, cx = tx + tw / 2;
   const ground = bold ? L.accent : L.bg, ink = full ? '#FFFFFF' : bold ? L.onAccent : L.ink, soft = full ? '#FFFFFF' : bold ? L.onAccent : L.soft;
   const base: Op[] = [{ t: 'rect', x: 0, y: 0, w: W, h: H, fill: ground }];
   // from the bottom up: the shop's name, the price, the facts; the photo gets what is left under the title
   const big = Math.round((wide ? 62 : size === 'story' ? 66 : size === 'square' ? 48 : 56) * (hasPhoto ? 1 : 1.2)), small = size === 'square' ? 28 : wide ? 30 : 32, gap = inside ? small * 1.5 : small * 1.25;
-  const floor = w.shop ? H - 84 : H - 34, priceY = floor - 84 - (size === 'story' ? 44 : 14), facts = w.facts.length ? (inside ? w.facts.length : 2) : 0, factsTop = (w.price ? priceY : floor) - 16 - facts * gap, under = factsTop + gap / 2;
+  const floor = (w.shop ? H - 84 : H - 34) - lift, priceY = floor - 84 - (size === 'story' ? 44 : 14), facts = w.facts.length ? (inside ? w.facts.length : 2) : 0, factsTop = (w.price ? priceY : floor) - 16 - facts * gap, under = factsTop + gap / 2;
   const top = big * 2.5 + (wide ? 40 : 34);
   const box = full ? { x: 0, y: 0, w: W, h: H } : half ? { x: W * 0.52, y: M, w: W * 0.48 - M, h: H - 2 * M } : { x: M * 1.6, y: top + 14, w: W - M * 3.2, h: factsTop - 26 - top };
   if (!full && hasPhoto) base.push(bold ? { t: 'rect', x: box.x - 14, y: box.y - 14, w: box.w + 28, h: box.h + 28, r: 36, fill: L.onAccent, opacity: 0.16 } : { t: 'circle', x: box.x + box.w / 2, y: box.y + box.h / 2, r: Math.min(box.w, box.h) * 0.52, fill: L.accent + '22' });
@@ -43,7 +43,7 @@ export function adParts(size: AdSize, design: AdDesign, colour: string, raw: AdW
   out.push(...words(w.title, cx, titleMid, big, tw, 2, { fill: ink, weight: '800' }));
   if (inside) w.facts.forEach((f, i) => { const y = under + i * gap; out.push({ t: 'circle', x: tx + 16, y: y - small * 0.05, r: 9, fill: full ? '#FFFFFF' : bold ? L.onAccent : L.accent }, ...words(f, tx + 42, y, small, tw - 42, 1, { fill: ink, anchor: 'start' })); });
   else if (w.facts.length) out.push(...words(w.facts.join(' · '), cx, under + gap / 2, small, tw, 2, { fill: soft }));
-  if (w.shop) out.push(...words(w.shop, cx, H - 48, 28, tw, 1, { fill: ink, weight: '800' }));
+  if (w.shop) out.push(...words(w.shop, cx, H - 48 - lift, 28, tw, 1, { fill: ink, weight: '800' }));
   const price: Op[] = [];
   if (w.price) { const t = [w.price, w.unit].filter(Boolean).join(' '), pw = Math.min(tw, Math.max(170, Array.from(t).length * 27 + 64)), ph = 84, y = priceY;
     price.push({ t: 'rect', x: cx - pw / 2, y, w: pw, h: ph, r: 42, fill: bold ? L.onAccent : L.accent }, ...words(t, cx, y + ph / 2, 44, pw - 36, 1, { fill: bold ? L.accent : L.onAccent, weight: '800' })); }
@@ -59,3 +59,10 @@ export function marksOf(l: Stroke[], most = 300): Mark[] {
 }
 export const newDraftId = (now = Date.now(), rnd = Math.random()) => `ad-${now.toString(36)}-${Math.floor(rnd * 0xffffffff).toString(36).padStart(7, '0')}`;
 export const factsOf = (s: string) => s.split(/[,\n]/).map(x => x.trim()).filter(Boolean).slice(0, 4);
+
+/** The mark along the bottom, as the server puts it on the video: its picture is the sheet's second one. lift: the room the layout keeps for it. */
+export type AdMark = { png: string; ratio: number; share: number; side: 'left' | 'center' | 'right' };
+export const MARK_PAD = 16;
+export function markBox(size: AdSize, m: AdMark) { const { w: W, h: H } = SIZES[size], w = Math.round(W * m.share), h = Math.round(w * m.ratio); return { x: m.side === 'left' ? MARK_PAD : m.side === 'center' ? (W - w) / 2 : W - w - MARK_PAD, y: H - h - MARK_PAD, w, h }; }
+export const liftOf = (size: AdSize, m: AdMark | null) => (m ? markBox(size, m).h + 4 : 0);
+export const markOp = (size: AdSize, m: AdMark | null): Op[] => (m ? [{ t: 'photo', n: 1, ...markBox(size, m), meet: true }] : []);

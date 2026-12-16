@@ -2851,6 +2851,10 @@
     "line": "The same ad picture as a short video, 5 to 30 seconds, with or without sound. Made on our server, one at a time. Needs Ad pictures.",
     "name": "Ad pictures: short videos"
   },
+  "adPictureMark": {
+    "line": "Ad pictures and ad videos carry the watermark at the bottom. Its words and design are the ones set on the Studio page. Needs Ad pictures.",
+    "name": "Ad pictures: watermark"
+  },
   "cleanSaves": {
     "line": "A person saves a photo or video without the LoopVib mark: free, as part of a plan, or at your price. Needs Downloads.",
     "name": "Save without the watermark"

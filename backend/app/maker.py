@@ -29,7 +29,7 @@ SWITCH = {"design": "designMaker", "story": "storyMaker", "photo": "photoMaker",
 MONTHLY = ("adpic", "advid", "clean")      # these can also have a limit for the month
 LINK = "makerFromLink"; LIBRARY = "designLibrary"      # the ready-made designs: design_library.py
 OUTPUTS = {"map": "storyMap", "timeline": "storyTimeline", "quiz": "storyQuiz", "comic": "storyComic"}      # what a story can become besides slides; each needs storyMaker too
-KEYS = (*SWITCH.values(), LINK, *OUTPUTS.values(), "storyVideo", LIBRARY, "photoVideo")      # the video itself: maker_video.py
+KEYS = (*SWITCH.values(), LINK, *OUTPUTS.values(), "storyVideo", LIBRARY, "photoVideo", "adPictureMark")      # the video itself: maker_video.py
 for _k in KEYS: BASE["features"].setdefault(_k, False)
 PLANS = ("plus", "pro", "business", "enterprise")
 DEFAULT = {"freePerDay": 5, "paid": False, "slab": None, "ads": False, "plans": []}
@@ -268,7 +268,7 @@ def _price_text(slab: dict) -> str:
 
 def _pack_text(r: dict) -> str: return f", a pack of {r['pack']['n']} for ₹{r['pack']['paise'] / 100:g}" if r.get("pack") else ""
 
-class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink", "storyMap", "storyTimeline", "storyQuiz", "storyComic", "storyVideo", "designLibrary", "photoVideo", "adPictures", "adPictureVideo", "cleanSaves"]; on: bool
+class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink", "storyMap", "storyTimeline", "storyQuiz", "storyComic", "storyVideo", "designLibrary", "photoVideo", "adPictures", "adPictureVideo", "cleanSaves", "adPictureMark"]; on: bool
 
 @router.put("/admin/maker/switch")
 def admin_switch(b: SwitchIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
