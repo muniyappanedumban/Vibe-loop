@@ -2,7 +2,7 @@
 from datetime import datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_stock as K
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_stock as K
 from .leaving import away_sql
 from .shop_money import half_up
 
@@ -24,15 +24,26 @@ class Look:
     def __init__(self, db: Session, u: M.User, at: dict | None = None, when: int | None = None):
         """when: the time the order is for (later), so the hours of that time count."""
         self.when = when; self.db, self.u, self.at, self.now = db, u, at or {}, M.now_ms(); self._on: dict = {}; self._ways: dict = {}; self.stock: dict = {}; self.kinds: dict = {}; self._var: dict = {}
-        self.wished: set = set(); self.told: set = set(); self._own: dict | None = None
+        self._may: dict = {}; self._rules: dict = {}; self._asked: set = set(); self.wished: set = set(); self.told: set = set(); self._own: dict | None = None
     def on(self, part: str, s: S.ShopStore | None = None) -> bool:
         k = (part, s.id if s else None)
-        if k not in self._on: self._on[k] = B.on(self.db, self.u, part, s)
+        if k not in self._on:
+            from .feature_center import may
+            if part not in self._may: self._may[part] = may(self.db, self.u, part)      # the person's part is the same for every store: asked once
+            if s and not {"IN", s.state_code, s.district, f"store:{s.id}"} <= self._asked: self.places([s])
+            self._on[k] = self._may[part] and self.master() and SA.open_at(self.db, part, s.state_code or None if s else None, s.district or None if s else None, s.id if s else None, self._rules if s else None)
         return self._on[k]
+    def master(self) -> bool:
+        from .feature_center import may
+        if "shop" not in self._may: self._may["shop"] = may(self.db, self.u, "shop")
+        return self._may["shop"]
+    def places(self, stores) -> None:
+        want = {"IN", *(x for s in stores for x in (s.state_code, s.district, f"store:{s.id}"))} - self._asked
+        if want: self._rules |= SA._rules(self.db, [w for w in want if w]); self._asked |= want
     def load(self, rows) -> "Look":
         ids = [p.id for _, p, _ in rows]
         if not ids: return self
-        self.stock |= K.rows(self.db, [(i, "") for i in ids])
+        self.places([s for _, _, s in rows]); self.stock |= K.rows(self.db, [(i, "") for i in ids])
         for v in self.db.scalars(select(S.ShopVariant).where(S.ShopVariant.product_id.in_(ids), S.ShopVariant.active.is_(True)).order_by(S.ShopVariant.pos)): self._var.setdefault(v.product_id, []).append(v)
         if miss := {i.kind_id for i, _, _ in rows if i.kind_id} - set(self.kinds): self.kinds |= {k.id: k for k in self.db.scalars(select(S.ShopKind).where(S.ShopKind.id.in_(miss)))}
         if self.on("shopWishes"): self.wished |= set(self.db.scalars(select(S.ShopWish.product_id).where(S.ShopWish.user_id == self.u.id, S.ShopWish.product_id.in_(ids))))

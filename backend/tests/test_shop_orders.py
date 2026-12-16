@@ -23,8 +23,7 @@ def shop(client, admin, riya, monkeypatch):
         for x in db.scalars(select(M.User)): x.profile = {**(x.profile or {}), "birthDate": "1990-01-01"}
         db.commit()
     s = ok(client.post("/shop/stores", headers=riya, json={"name": "Selvi Foods", "kind": "grocery", "address": "1 Gandhi Road", "pin": "560001", "lat": 12.97, "lng": 77.59, "hours": ALWAYS, "services": ["quick", "standard", "collect"], "orderWays": ["loopvib", "store"], "selfDelivery": True, "quickKm": 5}))
-    assert s["state"] == "draft"; assert ok(client.post(f"/shop/stores/{s['id']}/send", headers=riya))["state"] == "waiting"
-    with SessionLocal() as db: db.get(S.ShopStore, s["id"]).state = "open"; db.commit()      # staff's yes: vibeloop2's desk
+    assert s["state"] == "draft"; assert ok(client.post(f"/shop/stores/{s['id']}/send", headers=riya))["state"] == "open"      # a grocery needs no paper: RAJI alone, a person looks at it afterwards
     class X: pass
     x = X(); x.c, x.admin, x.seller, x.sid, x.pic = client, admin, riya, s["id"], photo(client, riya); x.buyer, x.other = u(client, "u1"), u(client, "u5")
     x.rice, x.dal = x_add(x, "Rice", 5000, stock=5), x_add(x, "Dal", 8000)
@@ -182,3 +181,41 @@ def test_hours_holidays_and_midnight():
     s = S.ShopStore(state="open", hours={"wed": [["18:00", "02:00"]], "fri": [["09:00", "21:00"]]}, settings={"holidays": [{"from": "2026-12-18", "to": "2026-12-18"}]})
     o = B.open_now(s, at("2026-12-16T23:00")); assert o["open"] and o["until"] == "02:00"; assert B.open_now(s, at("2026-12-17T01:59"))["open"]; o = B.open_now(s, at("2026-12-17T02:00")); assert not o["open"] and o["opensAt"] == at("2026-12-23T18:00")      # Friday is a holiday
     s.paused_until = at("2026-12-23T19:00"); assert B.open_now(s, at("2026-12-17T02:00"))["opensAt"] == s.paused_until
+
+def test_food_needs_fssai_and_a_person(shop):
+    from app.trust_models import TrustDoc
+    from app import shop_needs as N
+    x = shop; s = ok(x.c.post("/shop/stores", headers=x.seller, json={"name": "Amma Kitchen", "kind": "food", "address": "2 Road", "pin": "560001", "hours": ALWAYS, "services": ["collect"]}))["id"]; url = f"/shop/stores/{s}"
+    r = x.c.post(url + "/send", headers=x.seller); assert r.status_code == 409 and r.json()["detail"]["paper"] == "fssai"; p = ok(x.c.get(url + "/papers", headers=x.seller)); assert [(i["paper"], i["how"]) for i in p["papers"]] == [("fssai", "needed"), ("gstin", "optional")]
+    me = ok(x.c.get("/me", headers=x.seller))["id"]
+    with SessionLocal() as db: d = TrustDoc(user_id=me, kind="fssai", files_enc=[], valid_until=M.now_ms() + 5 * 86_400_000); db.add(d); db.flush(); did = d.id; N.said(db, me, "fssai", did, True); db.commit()
+    assert ok(x.c.post(url + "/send", headers=x.seller))["state"] == "waiting"; desk = f"/admin/shop/desks/sellers/{s}"; yes = {"action": "yes", "reason": "papers are right"}; assert x.c.post(desk, headers=x.admin, json=yes).status_code == 409      # RAJI's word is not enough for food
+    with SessionLocal() as db: db.get(TrustDoc, did).status = "accepted"; db.commit()
+    ok(x.c.post(desk, headers=x.admin, json=yes)); assert "Amma Kitchen" in str(ok(x.c.get("/admin/shop/desks/sellers?tab=open", headers=x.admin))) and [i for i in ok(x.c.get("/shop/mine", headers=x.seller))["items"] if i["id"] == s][0]["open"]
+    with SessionLocal() as db: assert N.sweep(db)["told"] == 1 and N.sweep(db)["told"] == 0; db.get(TrustDoc, did).valid_until = 1; db.commit(); assert N.sweep(db)["stopped"] == 1
+    assert not [i for i in ok(x.c.get("/shop/mine", headers=x.seller))["items"] if i["id"] == s][0]["open"]
+    assert ok(x.c.post("/shop/stores", headers=x.seller, json={"name": "Pills", "kind": "medicine", "address": "2 Road", "pin": "560001", "hours": ALWAYS, "services": ["collect"]}))["state"] == "draft"
+
+def test_food_in_a_grocery_and_a_kind_that_is_closed(shop):
+    x = shop; R = "rule of the owner"; url = "/admin/shop/desks/kinds"
+    for a in ("grocery = Groceries", "grocery.snacks = Snacks", "medicine = Medicine"): ok(x.c.put(url, headers=x.admin, json={"values": {"add": a}, "reason": R}))
+    ok(x.c.post(url + "/grocery.snacks", headers=x.admin, json={"action": "change", "reason": R, "values": {"needs": "fssai, gstin?"}})); ok(x.c.post(url + "/grocery.snacks", headers=x.admin, json={"action": "change", "reason": R, "values": {"needs": "moon"}}), 422)
+    for kind, why in (("grocery.snacks", "FSSAI"), ("medicine", "isn't open yet")):
+        p = x_add(x, f"One {kind}", 500, live=False, kindId=kind); r = x.c.post(f"/admin/shop/desks/products/{p}", headers=x.admin, json={"action": "yes", "reason": "looks right"}); assert r.status_code == 409 and why in r.text
+    ok(x.c.post(url + "/medicine", headers=x.admin, json={"action": "change", "reason": R, "values": {"closed": 0, "needs": "regulator_licence"}}))
+    from app import shop_needs as N
+    with SessionLocal() as db: r = N.rule(db, "medicine"); assert r["closed"] is False and r["papers"]["regulator_licence"] == "needed" and r["by"] == "person"
+
+def test_questions_to_the_database_do_not_grow_with_products(shop):
+    from sqlalchemy import event
+    from app.db import engine
+    x = shop; n = []
+    def count(*a): n.append(a[2])
+    def cost(f):
+        n.clear(); event.listen(engine, "before_cursor_execute", count)
+        try: f()
+        finally: event.remove(engine, "before_cursor_execute", count)
+        return len(n)
+    home = lambda: ok(x.c.get("/shop/home", headers=x.buyer)); find = lambda: ok(x.c.get("/shop/search", headers=x.buyer)); home(); a = cost(home), cost(find)  # noqa: E731
+    for i in range(12): x_add(x, f"Thing {i}", 1000 + i, stock=3)
+    home(); b = cost(home), cost(find); ok(put(x, x.rice, 1)); c = cost(lambda: buy(x)); print("COUNT", a, b, c); assert b[0] <= a[0] + 2 and b[1] <= a[1] + 2

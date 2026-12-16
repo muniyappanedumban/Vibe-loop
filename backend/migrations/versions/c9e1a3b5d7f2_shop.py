@@ -36,6 +36,8 @@ def upgrade() -> None:
     sa.Column('gst_bps', sa.Integer(), nullable=True),
     sa.Column('asks', sa.JSON(), nullable=False),
     sa.Column('needs', sa.JSON(), nullable=False),
+    sa.Column('checked_by', sa.String(length=8), nullable=True),
+    sa.Column('closed', sa.Boolean(), nullable=False),
     sa.Column('active', sa.Boolean(), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )

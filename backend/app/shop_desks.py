@@ -3,7 +3,7 @@ import re
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_orders as OR
+from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_needs as N, shop_orders as OR
 from .kvutil import kv_lock
 
 I, ST, O, P = S.ShopItem, S.ShopStore, S.ShopOrder, S.ShopOrderPart
@@ -16,6 +16,43 @@ def _place(q: SA.Ask, w: list) -> list:
 def _page(rows: list, q: SA.Ask, off: int) -> str | None: return str(off + q.limit) if len(rows) > q.limit else None
 def _off(q: SA.Ask) -> int: return int(q.after) if q.after.isdigit() else 0
 def _rs(n: int | None) -> str: return "not set" if n is None else f"₹{n / 100:,.2f}"
+
+
+# ---------------------------------------------------------------- stores
+@SA.desk("sellers", "Sellers", area="shop_stores")
+def sellers(db: Session, a: M.User, q: SA.Ask) -> dict:
+    tab = q.tab or "waiting"; off = _off(q); w = _place(q, {"look": [ST.state.in_(("open", "paused")), ST.decided_at.is_(None)], "open": [ST.state.in_(("open", "paused"))]}.get(tab, [ST.state == tab]))
+    if q.q: w.append(ST.name.icontains(q.q, autoescape=True) | ST.town.icontains(q.q, autoescape=True) | (ST.pin == q.q))
+    rows = list(db.scalars(select(ST).where(*w).order_by(ST.sent_at if tab in ("waiting", "look") else ST.sent_at.desc(), ST.id).offset(off).limit(q.limit + 1)))
+    return {"tabs": [{"key": k, "name": n} for k, n in (("waiting", "To check"), ("look", "Opened by RAJI, look at it"), ("open", "Open"), ("blocked", "Blocked"), ("refused", "Refused"))], "head": ["Store", "Kind", "Place", "Sent"], "rows": [{"id": s.id, "cells": [s.name, s.kind, f"{s.town} {s.pin}".strip(), {"at": s.sent_at} if s.sent_at else ""], "on": s.state == "open"} for s in rows[:q.limit]], "next": _page(rows, q, off)}
+
+SAYS = {"missing": "not added", "looking": "being checked", "again": "not right", "ended": "ended", "right": "right"}
+@SA.one("sellers")
+def seller(db: Session, a: M.User, rid: str) -> dict | None:
+    """The papers are opened in the Trust desk, by the people who may look at papers. Here only how they stand."""
+    s = db.get(ST, rid)
+    if not s: return None
+    r = N.look(db, s); n = db.scalar(select(func.count()).select_from(I).where(I.store_id == rid, I.state == "live")); block = ("block", "Block the store")
+    acts = {"waiting": [("yes", "Yes, open the store"), ("no", "No, send it back")], "open": [*([("seen", "Looked at it, all right")] if s.decided_at is None else []), block], "paused": [block], "blocked": [("free", "Open it again")], "refused": [("yes", "Yes, open the store")]}.get(s.state, [])
+    return {"title": s.name, "tags": [s.state, *(["a paper has ended"] if (s.settings or {}).get("paperEnded") else [])], "place": {"state": s.state_code, "district": s.district}, "facts": [["Kind", "", s.kind or "not set"], ["Address", "", f"{s.address}, {s.town} {s.pin}"], ["Products in the shop", "", n], ["Own page", "", s.site_url or "none"], ["Own app", "", s.app_url or "none"], ["Who checks this kind", "", {"raji": "RAJI", "person": "a person", "both": "RAJI, then a person"}[r["by"]]], ["Reason last time", "", s.reason]],
+            "table": {"head": ["Paper", "", "How it stands", "Until"], "rows": [[p["name"], p["how"], SAYS[p["state"]], {"at": p["until"]} if p["until"] else ""] for p in r["papers"]]}, "actions": [{"key": k, "name": x} for k, x in acts]}
+@SA.act("sellers")
+def seller_do(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
+    s = db.get(ST, rid, with_for_update=True, populate_existing=True); now = M.now_ms()
+    if action == "seen": s.decided_at = now; return {"said": "Kept"}
+    if action in ("yes", "free"):
+        r = N.look(db, s, [s.kind])
+        if not r["ok"]: raise HTTPException(409, "This kind isn't open yet" if r["closed"] else "Not yet: " + ", ".join(f"{p['name']} is {SAYS[p['state']]}" for p in r["papers"] if p["how"] == "needed" and p["state"] != "right"))
+        from .routes_shop_store import BEFORE_OPEN
+        if action == "yes" and (why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None)): raise HTTPException(409, why)
+    s.state = {"yes": "open", "no": "refused", "block": "blocked", "free": "open"}[action]; s.reason = "" if action in ("yes", "free") else reason[:300]; s.decided_at = now
+    for f in ON_STORE: f(db, s, action)
+    B.tell(db, s.owner_id, {"yes": "Your store is open", "no": "Your store was not accepted", "block": "Your store was blocked", "free": "Your store is open again"}[action], s.name + (f": {reason}" if s.reason else ""), "ShopStoreHome", s.id); return {"said": {"yes": "The store is open", "no": "Sent back", "block": "Blocked: no new orders, the open ones finish", "free": "Open again"}[action]}
+ON_STORE: list = []      # f(db, store, action): yes, no, block, free (vibeloop5: money back after a no)
+
+@SA.tile
+def stores_waiting(db: Session, a: M.User, w: SA.Where) -> dict:
+    f = w.sql(ST.state_code, ST.district); n = db.scalar(select(func.count()).select_from(ST).where(ST.state == "waiting", *([f] if f is not None else []))); return {"name": "Stores to check", "value": n, "note": "", "desk": "sellers"}
 
 
 # ---------------------------------------------------------------- products
@@ -36,7 +73,9 @@ def product(db: Session, a: M.User, rid: str) -> dict | None:
 
 @SA.act("products")
 def product_do(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
-    i = db.get(I, rid, with_for_update=True, populate_existing=True); p = db.get(M.Product, rid); s = db.get(ST, i.store_id); to = {"yes": "live", "no": "refused", "block": "blocked", "free": "draft"}[action]
+    i = db.get(I, rid, with_for_update=True, populate_existing=True); p = db.get(M.Product, rid); s = db.get(ST, i.store_id)
+    if action == "yes" and (why := N.stop(db, s, i.kind_id)): raise HTTPException(409, f"Not yet. The store has to do this first: {why}")
+    to = {"yes": "live", "no": "refused", "block": "blocked", "free": "draft"}[action]
     i.state, i.reason, p.active = to, "" if action in ("yes", "free") else reason[:300], to == "live"
     say = {"yes": "Your product is in the shop", "no": "Your product was not accepted", "block": "Your product was blocked", "free": "You can change your product again"}[action]
     for uid in B.people_of(db, s, "products"): B.tell(db, uid, say, p.title + (f": {reason}" if i.reason else ""), "ShopStoreProducts", s.id)
@@ -64,7 +103,7 @@ def add_kind(db: Session, a: M.User, v: dict) -> None:
     if v.get("start") is True:
         have = {k.id for k in _kinds(db)}
         for n, k in enumerate(_start()):      # a kind above comes before the ones under it
-            if k["id"] not in have: db.add(S.ShopKind(id=k["id"], parent_id=k.get("parent"), name=k["name"], icon=k.get("icon", ""), pos=n, asks=k.get("asks") or [], needs=k.get("needs") or []))
+            if k["id"] not in have: db.add(S.ShopKind(id=k["id"], parent_id=k.get("parent"), name=k["name"], icon=k.get("icon", ""), pos=n, asks=k.get("asks") or [], needs=k.get("needs") or [], checked_by=k.get("by"), closed=bool(k.get("closed"))))
     if not v.get("add"): return
     m = re.fullmatch(r"\s*([a-z0-9.-]{2,60})\s*=\s*(.{2,60}?)\s*", str(v.get("add") or ""))
     if not m or not KIND.match(m[1]): raise HTTPException(422, "Write it like grocery.milk = Milk")
@@ -74,15 +113,16 @@ def add_kind(db: Session, a: M.User, v: dict) -> None:
     db.add(S.ShopKind(id=m[1], parent_id=up, name=m[2], asks=[], needs=[]))
 @SA.one("kinds")
 def kind(db: Session, a: M.User, rid: str) -> dict | None:
-    k = db.get(S.ShopKind, rid)
-    return k and {"title": k.name, "tags": [] if k.active else ["hidden"], "place": {}, "facts": [["Code", "", k.id], ["GST", "From your accountant", "not set" if k.gst_bps is None else f"{k.gst_bps / 100:g}%"], ["Asked about a product", "", ", ".join(x.get("name", "") for x in k.asks) or "nothing extra"], ["Papers of the store", "", ", ".join(k.needs) or "none"]],
+    k = db.get(S.ShopKind, rid); r = N.rule(db, rid) if k else None
+    return k and {"title": k.name, "tags": [] if k.active else ["hidden"], "place": {}, "facts": [["Code", "", k.id], ["GST", "From your accountant", "not set" if k.gst_bps is None else f"{k.gst_bps / 100:g}%"], ["Asked about a product", "", ", ".join(x.get("name", "") for x in k.asks) or "nothing extra"], ["Papers of the store", "With what the kinds above ask", ", ".join(f"{N.NAMES.get(p, p)}: {h}" for p, h in r["papers"].items()) or "none"], ["Who checks", "", r["by"]], ["Closed until we open it", "", "yes" if r["closed"] else "no"]],
         "actions": [{"key": "change", "name": "Change", "fields": [{"key": "name", "name": "Name", "kind": "text", "value": k.name}, {"key": "gstBps", "name": "GST in hundredths of a percent (500 = 5%)", "kind": "number", "value": k.gst_bps}, {"key": "icon", "name": "Icon", "kind": "text", "value": k.icon}, {"key": "pos", "name": "Place in the list", "kind": "number", "value": k.pos},
-                                                                      {"key": "asks", "name": "Questions about a product, with a comma between", "kind": "text", "value": ", ".join(x.get("name", "") for x in k.asks)}, {"key": "needs", "name": "Papers a store must show, with a comma between", "kind": "text", "value": ", ".join(k.needs)}]}, {"key": "hide" if k.active else "show", "name": "Hide it" if k.active else "Show it"}]}
+                                                                      {"key": "asks", "name": "Questions about a product, with a comma between", "kind": "text", "value": ", ".join(x.get("name", "") for x in k.asks)}, {"key": "needs", "name": f"Papers a store needs, with a comma between ({', '.join(N.NAMES)}). A ? behind it: optional. A - behind it: not asked", "kind": "text", "value": ", ".join(n if isinstance(n, str) else n["paper"] + {"optional": "?", "needed": ""}.get(n.get("how"), "-") for n in k.needs)},
+        {"key": "by", "name": "Who checks: raji, person, both, or empty for as above", "kind": "text", "value": k.checked_by or ""}, {"key": "closed", "name": "Closed until we open it (1 yes, 0 no)", "kind": "number", "value": int(k.closed)}]}, {"key": "hide" if k.active else "show", "name": "Hide it" if k.active else "Show it"}]}
 @SA.act("kinds")
 def kind_do(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
     k = db.get(S.ShopKind, rid, with_for_update=True)
     if action != "change": k.active = action == "show"; return {"said": "Shown" if k.active else "Hidden. Its products stay"}
-    if set(v) - {"name", "gstBps", "icon", "pos", "asks", "needs"}: raise HTTPException(422, "Unknown field")
+    if set(v) - {"name", "gstBps", "icon", "pos", "asks", "needs", "by", "closed"}: raise HTTPException(422, "Unknown field")
     for key, col, hi in (("gstBps", "gst_bps", 4000), ("pos", "pos", 9999)):
         if key in v:
             x = v[key]
@@ -94,7 +134,17 @@ def kind_do(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict)
     if "icon" in v: k.icon = str(v["icon"] or "")[:30]
     split = lambda t: [x.strip()[:60] for x in str(t or "").split(",") if x.strip()][:20]  # noqa: E731
     if "asks" in v: had = {x["name"]: x for x in k.asks}; k.asks = [had.get(x, {"name": x}) for x in split(v["asks"])]      # a question whose name stays keeps its choices
-    if "needs" in v: k.needs = split(v["needs"])
+    if "needs" in v:
+        out = [{"paper": x.rstrip("?-").strip(), "how": "optional" if x.endswith("?") else "none" if x.endswith("-") else "needed"} for x in split(v["needs"])]
+        if bad := next((x["paper"] for x in out if x["paper"] not in N.NAMES), None): raise HTTPException(422, f"Unknown paper: {bad[:40]}")
+        k.needs = out
+    if "by" in v:
+        if v["by"] not in ("", None, *N.CHECKS): raise HTTPException(422, "Who checks: raji, person or both")
+        k.checked_by = v["by"] or None
+    if "closed" in v:
+        if v["closed"] not in (0, 1, True, False): raise HTTPException(422, "1 or 0")
+        k.closed = bool(v["closed"])
+        if not k.closed and not k.checked_by: k.checked_by = "person"      # a kind that staff open is looked at by a person, unless they say otherwise
     return {"said": "Saved"}
 
 

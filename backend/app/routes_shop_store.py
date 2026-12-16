@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_orders as OR, shop_stock as K
+from . import models as M, models_shop as S, shop_base as B, shop_needs as N, shop_orders as OR, shop_stock as K
 from .crypto_store import decrypt
 from .db import get_db
 from .kvutil import insert_once
@@ -101,6 +101,12 @@ def patch_store(sid: str, b: StorePatch, u: M.User = Depends(WRITE), db: Session
 
 READY = (("address", "Add the address"), ("pin", "Add the PIN code"), ("hours", "Add the opening hours"), ("services", "Choose how orders are brought"), ("order_ways", "Choose how people order"))
 class PauseIn(BaseModel): until: int | None = None
+BEFORE_OPEN: list = []      # vibeloop5: f(db, store) -> why it can't open yet (a fee or a plan), or None
+@router.get("/shop/stores/{sid}/papers")
+def papers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """What this store needs, what is optional, and how each paper stands. Added in the Trust vault (POST /me/trust/docs)."""
+    return N.look(db, B.store_of(db, u, sid, "owner"))
+
 def _do(do: str, sid: str, b: PauseIn | None, u: M.User, db: Session) -> dict:
     s = B.store_of(db, u, sid, "owner" if do in ("send", "close") else "manager", lock=True); now = M.now_ms()
     if do == "send":
@@ -108,7 +114,11 @@ def _do(do: str, sid: str, b: PauseIn | None, u: M.User, db: Session) -> dict:
         if s.state not in ("draft", "refused"): raise HTTPException(409, "This store was checked already")
         B.need(db, u); _adult(db, u)
         if miss := next((say for f, say in READY if not getattr(s, f)), None): raise HTTPException(422, miss)
-        s.state, s.sent_at, s.reason = "waiting", now, ""
+        r = N.look(db, s, [s.kind])
+        if r["closed"]: raise HTTPException(409, "This kind of store isn't open on LoopVib yet")
+        if lack := next((p for p in r["papers"] if p["how"] == "needed" and p["state"] in ("missing", "again", "ended")), None): raise HTTPException(409, {"code": "paper", "message": f"Add your {lack['name']} first", "paper": lack["paper"]})
+        if why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None): raise HTTPException(409, why)
+        s.state, s.sent_at, s.reason = "open" if r["ok"] and r["by"] == "raji" else "waiting", now, ""      # RAJI alone: open at once, a person looks at it afterwards
     elif do == "pause":
         if s.state not in ("open", "paused"): raise HTTPException(409, "This store isn't open")
         if b and b.until:
@@ -210,12 +220,15 @@ def _fill(db: Session, u: M.User, s: S.ShopStore, i: S.ShopItem, p: M.Product, b
     if (new or p.price != old) and p.price: db.add(S.ShopPrice(product_id=p.id, variant_id="", price=p.price))
     k = db.get(S.ShopKind, i.kind_id) if i.kind_id else None; i.find = " ".join(x for x in (p.title, i.brand, k.name if k else "", i.sku, i.barcode, s.name) if x).lower()[:600]; i.updated_at = M.now_ms(); return look
 
-def _state(db: Session, i: S.ShopItem, p: M.Product, want: str | None, look: bool) -> None:
+GONE = "The store's page is gone"      # vibeloop3's daily look writes it and takes it away
+def _state(db: Session, s: S.ShopStore, i: S.ShopItem, p: M.Product, want: str | None, look: bool) -> None:
     if i.state == "blocked": raise HTTPException(409, "Staff have blocked this product")
+    if want == "live" and i.reason == GONE and not look: raise HTTPException(409, "The page this product opens is gone. Change its link, or wait until it is back")
     if want in ("draft", "hidden"): i.state = want if i.state not in ("waiting", "refused") or want == "draft" else i.state
     ok = not B.setting(db, "checkProducts"); seen = i.reason == "" and i.state in ("live", "hidden")
     if look and i.state in ("live", "hidden", "waiting", "refused"): i.state = ("live" if ok else "waiting") if i.state != "hidden" or want == "live" else ("hidden" if ok else "draft"); i.reason = ""
     elif want == "live": i.state = "live" if ok or seen else "waiting"; i.reason = ""
+    if i.state == "live" and (why := N.stop(db, s, i.kind_id)): i.state, i.reason = "waiting", why
     p.active = i.state == "live"
 
 def _new(db: Session, u: M.User, s: S.ShopStore, b: ProductNew) -> tuple[S.ShopItem, M.Product]:
@@ -223,7 +236,7 @@ def _new(db: Session, u: M.User, s: S.ShopStore, b: ProductNew) -> tuple[S.ShopI
     if i := db.get(I, pid): return i, db.get(M.Product, pid)      # the same tap again
     if b.barcode and db.scalar(select(I.product_id).where(I.store_id == s.id, I.barcode == b.barcode).limit(1)): raise HTTPException(409, "You have a product with this barcode already")
     p = M.Product(id=pid, creator_id=s.owner_id, title=b.name.strip(), desc="", price=0, kind="physical", active=False); db.add(p); db.flush()
-    i = I(product_id=pid, store_id=s.id, state="waiting", pictures=[], videos=[], details=[], combo=[], bulk=[]); db.add(i); db.flush(); _fill(db, u, s, i, p, b, True); _state(db, i, p, b.state, b.state not in ("draft", "hidden"))
+    i = I(product_id=pid, store_id=s.id, state="waiting", pictures=[], videos=[], details=[], combo=[], bulk=[]); db.add(i); db.flush(); _fill(db, u, s, i, p, b, True); _state(db, s, i, p, b.state, b.state not in ("draft", "hidden"))
     if b.state in ("draft", "hidden"): i.state, p.active = "draft", False
     if b.stock is not None: K.add(db, s, pid, "", b.stock, "fixed", f"new:{pid}", u.id).low_at = b.lowAt
     db.flush(); return i, p
@@ -263,7 +276,7 @@ def add_many(sid: str, b: ManyIn, u: M.User = Depends(write_limit("shop_many")),
 
 @router.patch("/shop/stores/{sid}/products/{pid}")
 def patch_product(sid: str, pid: str, b: ProductIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    s = _may_sell(db, u, sid); i, p = _own(db, s, pid); look = _fill(db, u, s, i, p, b, False); _state(db, i, p, b.state, look); db.flush(); out = _jsons(db, [(i, p)])[0]; db.commit(); return out
+    s = _may_sell(db, u, sid); i, p = _own(db, s, pid); look = _fill(db, u, s, i, p, b, False); _state(db, s, i, p, b.state, look); db.flush(); out = _jsons(db, [(i, p)])[0]; db.commit(); return out
 
 class VarIn(BaseModel): id: str | None = Field(None, max_length=40); name: str = Field(min_length=1, max_length=60); options: dict[str, str] = Field(default_factory=dict, max_length=5); price: int | None = Price; was: int | None = Price; sku: str = Field("", max_length=60); barcode: str = Field("", pattern=r"^\d{0,14}$"); picture: str | None = Field(None, max_length=200); stock: int | None = Field(None, ge=0, le=1_000_000)
 class VarsIn(BaseModel): variants: list[VarIn] = Field(max_length=60)

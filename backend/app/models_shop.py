@@ -52,11 +52,12 @@ class ShopStaff(Base):
     role: Mapped[str] = mapped_column(String(12)); at: Mapped[int] = _at()
 
 class ShopKind(Base):
-    """The tree of kinds. gst_bps: None until the admin fills it in. asks: what is asked about a product of this kind. needs: papers a store must show."""
+    """The tree of kinds. gst_bps: None until the admin fills it in. asks: what is asked about a product of this kind. needs: papers, "fssai" (needed) or {"paper", "how": needed | optional}.
+    checked_by: raji, person or both; None = as the kind above. closed: the law asks for a licence, so nobody sells this before staff open the kind."""
     __tablename__ = "shop_kinds"
     id: Mapped[str] = mapped_column(String(60), primary_key=True); parent_id: Mapped[str | None] = mapped_column(String(60), nullable=True, index=True)
     name: Mapped[str] = mapped_column(String(60)); icon: Mapped[str] = _words(30); pos: Mapped[int] = mapped_column(Integer, default=0)
-    gst_bps: Mapped[int | None] = mapped_column(Integer, nullable=True); asks: Mapped[list] = _list(); needs: Mapped[list] = _list(); active: Mapped[bool] = mapped_column(Boolean, default=True)
+    gst_bps: Mapped[int | None] = mapped_column(Integer, nullable=True); asks: Mapped[list] = _list(); needs: Mapped[list] = _list(); checked_by: Mapped[str | None] = mapped_column(String(8), nullable=True); closed: Mapped[bool] = mapped_column(Boolean, default=False); active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 # ---------------------------------------------------------------- products and stock

@@ -69,7 +69,7 @@ def open_now(s: S.ShopStore, at: int | None = None) -> dict:
     """{"open", "until", "opensAt"}: the store's own hours and holidays in India's time. No hours filled in: closed, because nobody said when."""
     at = at or M.now_ms(); t = datetime.fromtimestamp(at / 1000, IST); now = t.hour * 60 + t.minute; h = s.hours or {}; off = (s.settings or {}).get("holidays") or []; day0 = t.replace(hour=0, minute=0, second=0, microsecond=0)
     free = lambda d: not any(x["from"] <= d.date().isoformat() <= x["to"] for x in off)  # noqa: E731
-    if s.state != "open": return {"open": False, "until": None, "opensAt": None}
+    if s.state != "open" or (s.settings or {}).get("paperEnded"): return {"open": False, "until": None, "opensAt": None}      # paperEnded: shop_needs.sweep
     wait = max(at, s.paused_until or 0)
     if wait == at:
         for back in (0, 1):      # today's times, then yesterday's that go past midnight

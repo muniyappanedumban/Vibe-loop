@@ -109,10 +109,10 @@ AREA_NS = "shop_area"; KEY = re.compile(r"^(IN|[A-Z]{2}|[A-Z]{2}:[a-z0-9-]{1,80}
 def _rules(db: Session, keys: list[str]) -> dict[str, dict]:
     return {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == AREA_NS, M.KV.key.in_(keys))) if isinstance(r.value, dict)}
 
-def open_at(db: Session, part: str, state: str | None = None, district: str | None = None, store: str | None = None) -> bool:
+def open_at(db: Session, part: str, state: str | None = None, district: str | None = None, store: str | None = None, have: dict | None = None) -> bool:
     """Is this part open here? Only the place: ask on() or the master switch too."""
     if part not in PARTS: return False
-    have = _rules(db, [k for k in ("IN", state, district, f"store:{store}" if store else None) if k])
+    if have is None: have = _rules(db, [k for k in ("IN", state, district, f"store:{store}" if store else None) if k])
     said = [r.get(part) for k in ("IN", state, district) if k and isinstance(r := have.get(k), dict) and part in r]
     here = (said[-1] is True) if said else part not in SERVICES
     mine = have.get(f"store:{store}", {}) if store else {}
