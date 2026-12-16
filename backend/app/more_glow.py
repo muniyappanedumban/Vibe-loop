@@ -304,7 +304,7 @@ def show_person(uid: str, u: M.User = Depends(current_user), db: Session = Depen
 
 
 # ---- one page for the new parts ----
-NEW = (*CHAT, *(k for k in SWITCHES if k != "newParts"), "liveLocation", "roundVideo", "trialVideo", "storyComments", "voiceOnce", "replyPrivately", "duoFeed", "calmTime", "codePosts", "chatPollPics", "photoSticker")
+NEW = (*CHAT, *(k for k in SWITCHES if k != "newParts"), "liveLocation", "roundVideo", "trialVideo", "storyComments", "voiceOnce", "replyPrivately", "duoFeed", "calmTime", "codePosts", "chatPollPics", "photoSticker", "savedPay", "autoRenew")
 
 @router.get("/me/new-parts")
 def new_parts(u: M.User = Depends(current_user), db: Session = Depends(get_db)):

@@ -136,7 +136,7 @@ class Viewer:
     """One viewer; what costs a query is looked up only when a rule asks."""
     def __init__(self, db: Session, u: M.User | None, features: dict, zone: str | None, client: dict | None):
         self.db, self.u, self.zone = db, u, zone; self.client = {**(CLIENT.get() or {}), **(client or {})}      # most routes don't pass on which phone is asking
-        self.listed = u is not None and features.get("access_v2") is True; self.own = u is not None and features.get("extensions") is True
+        self.listed = u is not None and features.get("access_v2") is True; self.own = u is not None and (features.get("extensions") is True or features.get("newParts") is True)      # either page takes a person's own choices
     @functools.cached_property
     def info(self) -> dict: return person(self.db, self.u)
     @functools.cached_property

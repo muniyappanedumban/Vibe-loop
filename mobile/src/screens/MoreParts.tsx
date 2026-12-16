@@ -8,11 +8,13 @@ import { call, online, useSession } from '../lib/api';
 import { same, scope } from '../lib/accountScope';
 import { pickMedia } from '../lib/media';
 import { uploadMedia } from '../lib/uploads';
-import { findSeen, handsFreeChoices, type Seen, type SeenTab } from '../lib/moreParts';
+import { findSeen, handsFreeChoices, quizMark, type OpenedLink, type QuizPoll, type Seen, type SeenTab } from '../lib/moreParts';
+import { forgetLink, forgetLinks, openedLinks } from '../lib/linksOpened';
+import { openLinkSafely } from '../lib/linkSafety';
 import { when } from '../chat/ui';
 import { BubbleMoji } from '../chat/BubbleMojiView';
 import { C, R, S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Header, LoadState, Row, Screen, Section, Toggle, useToast } from '../components/UI';
+import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Section, Toggle, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
 import { OffNote } from '../components/OffNote';
 
@@ -125,10 +127,38 @@ export function SeenList({ id, list, dark, show }: { id: string; list: Seen[]; d
       {!got.length ? <Text style={{ color: ink, paddingVertical: S.sm }}>{$t('app.screens.MoreParts.nobody', 'Nobody here.')}</Text> : null}</ScrollView></View>;
 }
 
+// ---- links I opened, on this phone only ----
+export function LinksRow({ navigation }: any) { const on = useSwitch('linksOpened'); return on ? <Row icon="link" tint={C.violet} title={$t('app.screens.MoreParts.links', 'Links I opened')} sub={$t('app.screens.MoreParts.links_row', 'The last 30 days, only on this phone')} onPress={() => navigation.navigate('LinksOpened')} /> : null; }
+export function LinksOpened() {
+  const on = useSwitch('linksOpened'); const [l, setL] = useState<OpenedLink[] | null>(null); const title = $t('app.screens.MoreParts.links', 'Links I opened'); const load = () => { openedLinks().then(setL); }; useEffect(load, []);
+  if (!on) return <Off title={title} />;
+  const clear = async () => { if (await confirm({ title: $t('app.screens.MoreParts.links_clear_ask', 'Clear this list?'), message: $t('app.screens.MoreParts.links_clear_why', 'Your browser keeps its own list. This clears only LoopVib’s.'), ok: $t('app.screens.MoreParts.clear', 'Clear') })) forgetLinks().then(load); };
+  return <Screen><Header title={title} sub={$t('app.screens.MoreParts.links_sub', 'Kept only on this phone for 30 days. LoopVib’s servers never get this list.')} />
+    <LoadState loading={!l} empty={l && !l.length ? $t('app.screens.MoreParts.links_empty', 'No links yet. A link you open from a chat or a post shows here.') : null} />
+    {l?.length ? <><Card>{l.map(x => <Row key={x.url} icon="link" title={x.url.replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0]} sub={`${when(x.at)} · ${x.url.replace(/^https?:\/\//, '').slice(0, 80)}`} onPress={() => openLinkSafely(x.url)} right={<Pressable hitSlop={10} accessibilityRole="button" accessibilityLabel={$t('app.screens.MoreParts.remove', 'Remove')} onPress={() => forgetLink(x.url).then(load)} style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" size={16} color={C.inkSoft} /></Pressable>} />)}</Card>
+      <Btn kind="ghost" title={$t('app.screens.MoreParts.clear_all', 'Clear the list')} onPress={clear} style={{ marginTop: S.md }} /></> : null}</Screen>;
+}
+
+// ---- a poll with a right answer ----
+/** Under the choices of a new poll, in a chat or on a post: tap the right one and it becomes a quiz. */
+export function QuizPick({ options, right, why, onRight, onWhy }: { options: string[]; right: string | null; why: string; onRight: (o: string | null) => void; onWhy: (s: string) => void }) {
+  const on = useSwitch('quizPolls'); if (!on || options.length < 2) return null; const has = right !== null && options.includes(right);
+  return <View style={{ marginVertical: S.sm }}><Text style={[T.small, { marginBottom: S.xs }]}>{$t('app.screens.MoreParts.quiz_pick', 'Make it a quiz: tap the right answer')}</Text>
+    <View style={wrapRow}>{options.map((o, i) => <Chip key={`${o}${i}`} icon={right === o ? 'check' : undefined} label={o} active={right === o} onPress={() => onRight(right === o ? null : o)} />)}</View>
+    {has ? <Field label={$t('app.screens.MoreParts.quiz_why', 'Why is it right? (optional)')} value={why} onChangeText={onWhy} maxLength={200} /> : null}</View>;
+}
+/** Under the choices of a quiz someone sees: what it is, or how they did. Words, not colour alone. */
+export function QuizSays({ poll, mine, ink }: { poll: QuizPoll; mine?: boolean; ink: string }) {
+  if (!poll.quiz) return null; const got = poll.myVote !== null && poll.right !== undefined;
+  return <View style={{ marginTop: S.sm }} accessibilityLiveRegion="polite"><Text style={{ color: ink, fontWeight: '700', fontSize: 13 }}>{got ? (poll.myVote === poll.right ? $t('app.screens.MoreParts.quiz_yes', 'Right!') : $t('app.screens.MoreParts.quiz_no', 'Not this time')) : mine ? $t('app.screens.MoreParts.quiz_mine', 'Your quiz. Others see the answer after they choose.') : $t('app.screens.MoreParts.quiz_ask', 'Quiz: one answer is right. You can choose once.')}</Text>
+    {poll.why && (got || mine) ? <Text style={{ color: ink, fontSize: 13, marginTop: 2 }}>{poll.why}</Text> : null}</View>;
+}
+export const quizWord = (p: QuizPoll, i: number): string => { const m = quizMark(p, i); return m === 'right' ? ` · ${$t('app.screens.MoreParts.the_right_one', 'right answer')}` : m === 'wrong' ? ` · ${$t('app.screens.MoreParts.your_answer', 'your answer')}` : ''; };
+
 // ---- one page for the new parts ----
 type Part = { id: string; name: string; line: string; on: boolean; canSwitchOff: boolean; side: string };
 /** Where a part is used, so a person can go straight there. */
-const GO: Record<string, string> = { allChatFiles: 'AllFiles', postAlerts: 'PostAlerts', deletedPosts: 'DeletedPosts', firstMsgKey: 'HushPrivacy', duoFeed: 'DuoFeed' };
+const GO: Record<string, string> = { allChatFiles: 'AllFiles', postAlerts: 'PostAlerts', deletedPosts: 'DeletedPosts', firstMsgKey: 'HushPrivacy', duoFeed: 'DuoFeed', linksOpened: 'LinksOpened' };
 export function NewPartsRow({ navigation }: any) { const on = useSwitch('newParts'); return on ? <Row icon="spark" tint={C.violet} title={$t('app.screens.MoreParts.new_parts', 'New features')} sub={$t('app.screens.MoreParts.new_parts_row', 'Switch each one on or off for yourself')} onPress={() => navigation.navigate('NewParts')} /> : null; }
 export function NewParts({ navigation }: any) {
   const on = useSwitch('newParts'); const { toast, show } = useToast(); const [items, setItems] = useState<Part[] | null>(null); const [err, setErr] = useState<string | null>(null); const title = $t('app.screens.MoreParts.new_parts', 'New features');

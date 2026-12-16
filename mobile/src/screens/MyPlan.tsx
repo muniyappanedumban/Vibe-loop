@@ -9,6 +9,7 @@ import { call, online } from '../lib/api';
 import { checkout, useMoney } from './Money2';
 import { MoneyHead, moneyPage } from '../components/MoneyTabs';
 import { ChangeNow } from '../components/ChangeNow';
+import { PaySaved } from '../components/PaySaved';
 import { PlanSeats } from '../components/PlanSeats';
 import { PlanPause } from '../components/PlanPause';
 import { canCancel, appOf, canResume, cancelWords, changeWords, day, every, historyWords, isSub, isTrial, offer, others, says, thisMonth, type Plan, type Sub } from '../lib/myPlan';
@@ -60,6 +61,7 @@ function PlanBody({ navigation }: any) {
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn kind="danger" title={busy ? 'Cancelling…' : 'Yes, cancel'} disabled={busy} onPress={() => act('cancel', undefined, x => (x.cancelAtPeriodEnd ? `Cancelled. It goes on until ${day(x.renewsAt)}.` : 'Your plan has ended.'))} /><Btn kind="ghost" title={$t("app.screens.MyPlan.keep_it", "Keep it")} disabled={busy} onPress={() => setAsk(null)} /></View></Card> : null}
           <Btn kind="ghost" title={$t("app.screens.MyPlan.my_purchases_and_refunds", "My purchases and refunds")} onPress={() => navigation.navigate('RefundRequests')} />
         </View>
+        <PaySaved show={show} />
         <PlanSeats />
         <PlanPause changed={load} />
         {rest.length ? <Section title={$t("app.screens.MyPlan.change_my_plan", "Change my plan")}>{rest.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.name}</Text><Text style={T.small}>{p.price!.display} {every(p.period)}</Text>

@@ -142,3 +142,14 @@ def test_one_page_with_own_switches(client, riya, sw):
     assert next(x for x in client.get("/me/new-parts", headers=riya).json()["items"] if x["id"] == "postAlerts")["on"] is False
     client.put("/me/new-parts/postAlerts", headers=riya, json={"on": True}); assert client.get("/me/post-alerts", headers=riya).status_code == 200
     assert client.put("/me/new-parts/payments", headers=riya, json={"on": False}).status_code == 404
+
+def test_quiz(client, riya, sw):
+    ha, a = who(client, 1); apart("usr_riya", a, friends=True); cid = dm(client, riya, a).json()["id"]; q = {"q": "Which is steamed?", "options": ["Dosa", "Idli"], "right": 1, "why": "Idli is steamed"}
+    assert say(client, riya, cid, "", kind="poll", poll={**q, "right": 2}).status_code == 400
+    m = say(client, riya, cid, "", kind="poll", poll=q).json(); assert m["poll"]["right"] == 1
+    seen = next(x for x in client.get(f"/conv/{cid}/messages", headers=ha).json()["messages"] if x["id"] == m["id"])["poll"]; assert seen["quiz"] and "right" not in seen and "why" not in seen
+    assert client.post(f"/messages/{m['id']}/vote", headers=riya, json={"option": 1}).status_code == 409
+    got = client.post(f"/messages/{m['id']}/vote", headers=ha, json={"option": 0}).json()["poll"]; assert got["right"] == 1 and got["why"] and got["myVote"] == 0
+    pid = post(client, riya, poll=q); p = client.get(f"/posts/{pid}", headers=ha).json()["poll"]; assert p["quiz"] and "right" not in p
+    assert client.post(f"/posts/{pid}/vote", headers=ha, json={"option": 1}).json()["poll"]["right"] == 1
+    sw("quizPolls", False); assert say(client, riya, cid, "", kind="poll", poll=q).status_code == 403 and say(client, riya, cid, "", kind="poll", poll={"q": "Tea?", "options": ["Yes", "No"]}).json()["poll"].get("quiz") is None

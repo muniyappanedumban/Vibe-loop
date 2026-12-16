@@ -1,8 +1,9 @@
 // Owner 16 Dec ("OK all", the 16 parts page): four more chat parts, each behind its own switch (OFF) and each person's own off. Server: more_chat.py; plain rules: lib/moreParts.ts.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Image, Modal, Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { create } from 'zustand';
+import { MoModal } from '../lib/motion';
 import { confirm } from '../lib/dialog';
 import { t as $t, useSwitch } from '../lib/config';
 import { call, online } from '../lib/api';
@@ -99,12 +100,12 @@ export function KeyHost() {
   if (!uid) return null;
   const end = (ok: boolean) => { useKeyAsk.setState({ uid: null, done: null }); done?.(ok); };
   const go = () => { if (busy || v.length !== 4) return; setBusy(true); setErr(''); call('POST', `/people/${encodeURIComponent(uid)}/message-key`, { code: v }).then(() => end(true)).catch((e: any) => { setErr(e.message); setV(''); }).finally(() => setBusy(false)); };
-  return <Modal transparent animationType="fade" visible onRequestClose={() => end(false)}><View style={{ flex: 1, backgroundColor: 'rgba(8,10,20,.6)', justifyContent: 'center', padding: 22 }}>
+  return <MoModal transparent animationType="fade" visible onRequestClose={() => end(false)}><View style={{ flex: 1, backgroundColor: 'rgba(8,10,20,.6)', justifyContent: 'center', padding: 22 }}>
     <CCard style={{ width: '100%', maxWidth: 420, alignSelf: 'center' }}><Text style={ct.h3} accessibilityRole="header">{$t('app.chat.MoreChat.ask_key', 'This person asks for a key')}</Text>
       <Text style={[ct.small, { marginVertical: 8 }]}>{$t('app.chat.MoreChat.ask_key_sub', 'Type the 4 digits they gave you. You need them only once.')}</Text>
       <CInput value={v} onChangeText={t => setV(t.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" autoFocus maxLength={4} onSubmitEditing={go} accessibilityLabel={$t('app.chat.MoreChat.four_digits', '4 digits')} placeholder="0000" style={{ textAlign: 'center', fontSize: 26, letterSpacing: 10 }} />
       {err ? <Text style={[ct.small, { color: CC.coral, marginBottom: 8 }]} accessibilityLiveRegion="polite">{err}</Text> : null}
-      <CBtn title={$t('app.chat.MoreChat.go_on', 'Go on')} disabled={busy || v.length !== 4} onPress={go} /><CBtn kind="ghost" title={$t('app.chat.MoreChat.close', 'Close')} onPress={() => end(false)} style={{ marginTop: 8 }} /></CCard></View></Modal>;
+      <CBtn title={$t('app.chat.MoreChat.go_on', 'Go on')} disabled={busy || v.length !== 4} onPress={go} /><CBtn kind="ghost" title={$t('app.chat.MoreChat.close', 'Close')} onPress={() => end(false)} style={{ marginTop: 8 }} /></CCard></View></MoModal>;
 }
 
 // ---- hear a song together ----

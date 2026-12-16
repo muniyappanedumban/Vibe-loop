@@ -6,7 +6,9 @@
   firstMsgKey      4 digits a stranger needs before a first message           GET/PUT/DELETE /me/message-key, POST /people/{uid}/message-key
                    KV ("msgkey", uid) {code, at}, ("msgkey_try", "<owner>:<other>") {n, until, ok}. Friends and people I follow never need it
   listenTogether   one song from the LoopVib sound library, heard at the same time in a chat    GET/POST /conv/{cid}/listen
-                   KV ("listen", conv id) {list, i, playing, pos, at, in}. The server keeps the place in the song; each phone plays it. Gone when the last person leaves"""
+                   KV ("listen", conv id) {list, i, playing, pos, at, in}. The server keeps the place in the song; each phone plays it. Gone when the last person leaves
+  quizPolls        a poll with one right answer, in a chat or on a post       PollIn.right + why (routes_chat, main.PostPoll). The answer and the numbers show after one's own answer
+  linksOpened      links I opened, kept on the phone only for 30 days         the app only (lib/linksOpened.ts); nothing here but the switch: the server never gets the list"""
 import secrets
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -21,7 +23,8 @@ from .kvutil import kv_lock, kv_put
 from .ratelimit import write_limit
 from .security import current_user
 
-SWITCHES = {"allChatFiles": ("hush", "normal", []), "privateChatMode": ("hush", "privacy", []), "firstMsgKey": ("hush", "privacy", []), "listenTogether": ("hush", "normal", ["sounds"])}
+SWITCHES = {"allChatFiles": ("hush", "normal", []), "privateChatMode": ("hush", "privacy", []), "firstMsgKey": ("hush", "privacy", []), "listenTogether": ("hush", "normal", ["sounds"]),
+            "quizPolls": ("both", "normal", ["polls"]), "linksOpened": ("both", "privacy", [])}
 for _k, (_m, _risk, _need) in SWITCHES.items(): BASE["features"].setdefault(_k, False); META[_k] = (_m, "vibeloop5", _risk, _need)
 _FC.USER_OFF |= set(SWITCHES)
 router = APIRouter(tags=["more chat"])
@@ -37,6 +40,21 @@ def need(db: Session, u: M.User, key: str):
 
 def _kv(db: Session, ns: str, key: str) -> dict:
     r = db.get(M.KV, (ns, key)); return r.value if r and isinstance(r.value, dict) else {}
+
+
+# ---- a poll with a right answer ----
+def quiz_in(db: Session, u: M.User, right: int | None, why: str | None, n: int) -> dict:
+    """What a new poll keeps. Without a right answer it is the poll of always."""
+    if right is None: return {}
+    if not on(db, u, "quizPolls"): raise HTTPException(403, "Quizzes aren't available")
+    if right >= n: raise HTTPException(400, "Choose which answer is right")
+    return {"right": right, **({"why": w} if (w := (why or "").strip()) else {})}
+
+def quiz_out(poll: dict, d: dict, author: bool) -> dict:
+    """`d`: the poll as this person gets it. Before they answer: no numbers and no answer, or the phone could tell it. Works with the switch off too, for quizzes already sent."""
+    if poll.get("right") is None: return d
+    if d["myVote"] is None and not author: return {**d, "quiz": True, "options": [{**o, "votes": 0} for o in d["options"]]}
+    return {**d, "quiz": True, "right": poll["right"], **({"why": poll["why"]} if poll.get("why") else {})}
 
 
 # ---- everything sent in all my chats ----

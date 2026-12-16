@@ -323,6 +323,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'LockPost', folder: '31h-secret-code' },
   { name: 'PostAlerts', folder: '31i-people-i-hear-about' },
   { name: 'DeletedPosts', folder: '31j-recently-deleted' },
+  { name: 'LinksOpened', folder: '31l-links-i-opened' },
   { name: 'NewParts', folder: '31k-new-features' },
   { name: 'AllFiles', folder: '64z-all-chat-files' },
   { name: 'MyTrust', folder: '31a-my-trust' },

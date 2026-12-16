@@ -151,8 +151,9 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
         rep = {"id": r.id, "text": "" if gone else r.text[:200], "from": me_id(r.sender, me)}
     poll = None
     if m.poll and not m.deleted:
+        from .more_chat import quiz_out
         voters = m.poll.get("voters", {})
-        poll = {"q": m.poll["q"], "options": [{"text": o["text"], "votes": o["votes"], **({"pic": _poll_pic(db, m, me, o["pic"])} if o.get("pic") else {})} for o in m.poll["options"]], "myVote": voters.get(me.id)}
+        poll = {"q": m.poll["q"], "options": [{"text": o["text"], "votes": o["votes"], **({"pic": _poll_pic(db, m, me, o["pic"])} if o.get("pic") else {})} for o in m.poll["options"]], "myVote": voters.get(me.id)}; poll = quiz_out(m.poll, poll, m.sender == me.id)
     mine = m.sender == me.id
     limit, until = peek_rules(m)
     if m.kind == "snap":
@@ -605,6 +606,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
 
 class PollIn(BaseModel):
     q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
+    right: int | None = Field(default=None, ge=0, le=9); why: str | None = Field(default=None, max_length=200)      # quizPolls (OFF): which answer is right, and why
     pics: list[Annotated[str, Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$", max_length=200)] | None] | None = Field(default=None, max_length=6)      # chatPollPics (OFF): one picture per choice
 class AttachIn(BaseModel):
     url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
@@ -729,9 +731,10 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     text = b.text.strip(); poll = None; att = None
     if kind == "poll":
         if not b.poll or any(not o.strip() or len(o) > 80 for o in b.poll.options): raise HTTPException(400, "A poll needs a question and 2–6 options")
+        from .more_chat import quiz_in
         from .social_more import poll_pics
         pics = poll_pics(db, u, b.poll.pics, len(b.poll.options))
-        poll = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0, **({"pic": x} if x else {})} for o, x in zip(b.poll.options, pics)], "voters": {}}
+        poll = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0, **({"pic": x} if x else {})} for o, x in zip(b.poll.options, pics)], "voters": {}, **quiz_in(db, u, b.poll.right, b.poll.why, len(b.poll.options))}
         if not dry:
             for x in filter(None, pics): grant_media(db, x.split("/")[-1].split(".")[0], c.id)
     elif kind in ("file", "voice", "snap"):
@@ -1086,6 +1089,7 @@ def vote(mid: str, b: VoteIn, u: M.User = Depends(current_user), db: Session = D
     db.refresh(m, with_for_update=True)          # one vote at a time per poll: no lost votes, no double vote from parallel taps
     if m.kind != "poll" or not m.poll: raise HTTPException(400, "Not a poll")
     if b.option >= len(m.poll["options"]): raise HTTPException(400, "Unknown option")
+    if m.poll.get("right") is not None and m.sender == u.id: raise HTTPException(409, "You wrote this quiz")
     if u.id in m.poll.get("voters", {}): raise HTTPException(409, "You already voted")
     p = {**m.poll, "options": [dict(o) for o in m.poll["options"]], "voters": {**m.poll.get("voters", {}), u.id: b.option}}
     p["options"][b.option]["votes"] += 1; m.poll = p; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)

@@ -775,6 +775,7 @@ class VideoEdit(BaseModel):
         return self
 class PostPoll(BaseModel):
     q: str = Field(min_length=1, max_length=140); options: list[str] = Field(min_length=2, max_length=4)
+    right: int | None = Field(default=None, ge=0, le=3); why: str | None = Field(default=None, max_length=200)      # quizPolls (OFF)
 class PostMediaIn(BaseModel): url: str = Field(max_length=120, pattern=r'^/media/[\w.-]+$'); alt: str | None = Field(default=None, max_length=420)
 class PostHook(BaseModel): id: str = Field(min_length=1, max_length=20); topic: str = Field(default='', max_length=200)  # L1101 3-second hook (features.hookTemplates)
 from .chosen_posts import ChosenIn as _ChosenIn
@@ -856,7 +857,7 @@ def create_post(b: PostIn, u: M.User = Depends(write_limit("post")), db: Session
     if b.videoType and not (mf and mf.kind == "video") and not any(x["kind"] == "video" for x in (media or [])): raise HTTPException(400, "A video type needs a video")
     if b.poll:
         if any(not o.strip() or len(o) > 60 for o in b.poll.options): raise HTTPException(400, 'Poll options are 1–60 characters')
-        data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}}
+        data['poll'] = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0} for o in b.poll.options], "voters": {}, **__import__("app.more_chat", fromlist=["quiz_in"]).quiz_in(db, u, b.poll.right, b.poll.why, len(b.poll.options))}
     from .serial import no_coords; no_coords(data.get('place'))   # a place is a name, never a position (vibeloop4 #64)
     if db.get(M.Post, data['id']): raise HTTPException(409, 'Post id exists')
     from .interactions import defaults_for_new
@@ -1705,6 +1706,7 @@ from . import ad_why; app.include_router(ad_why.router)  # R170 why an ad did no
 from . import post_desk; app.include_router(post_desk.router)  # R94 AD3 admin post desk: browse and take down (adminPostDesk OFF; vibeloop5 bg)
 from . import loop_learning; app.include_router(loop_learning.router)  # Glow gaps L1617 Loop vs previous (features.loopCompare OFF) and L1613 Learning Archive (features.learningArchive OFF)
 from . import mood_song; app.include_router(mood_song.router)  # R171 Status with a song (features.moodSong OFF; vibeloop2)
+from . import pay_saved as _pay_saved; app.include_router(_pay_saved.router)      # saved ways to pay, a plan that renews by itself (OFF, test mode)
 from . import routes_auto_topup; app.include_router(routes_auto_topup.router)  # R175 advertiser automatic top-up (test mode; money switch adAutoTopup OFF)
 from . import location_rules; app.include_router(location_rules.router)  # R185 location rules on features (narrow only); the emergency switch needs a second person
 from . import place_rules; app.include_router(place_rules.router)  # owner #35: languages and creator shares per state (placeLanguages, placePayouts: OFF)

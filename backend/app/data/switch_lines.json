@@ -3158,5 +3158,21 @@
   "newParts": {
     "name": "New features page",
     "line": "One page where each person switches the new parts on and off for themselves."
+  },
+  "savedPay": {
+    "name": "Saved ways to pay",
+    "line": "People can keep a card or UPI for next time. Only a token is kept, never a number. Test mode until a gateway is approved."
+  },
+  "autoRenew": {
+    "name": "Plan renews by itself",
+    "line": "A person may let their plan renew by itself. They hear at least 24 hours before, and never pay more than they agreed to. Test mode."
+  },
+  "quizPolls": {
+    "name": "Quiz with a right answer",
+    "line": "A poll in a chat or on a post can have one right answer, shown after a person has answered."
+  },
+  "linksOpened": {
+    "name": "Links I opened",
+    "line": "The links a person opened in the last 30 days, kept only on their phone. They can clear them."
   }
 }
