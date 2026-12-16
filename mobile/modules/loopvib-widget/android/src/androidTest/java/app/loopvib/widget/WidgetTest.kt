@@ -24,11 +24,11 @@ class WidgetTest {
   private val c: Context = InstrumentationRegistry.getInstrumentation().targetContext
   private val full = """{"talks":"3","talksLabel":"Messages","alerts":"12","alertsLabel":"Alerts","when":"16 Dec, 8:24 am","postLabel":"New post"}"""
 
-  private fun draw(json: String?, name: String, night: Boolean = false): View {
+  private fun draw(json: String?, name: String, night: Boolean = false, high: Int = 150, wide: Int = 260): View {
     LoopvibWidget.show(c, json); var out: View? = null
     val look = c.createConfigurationContext(Configuration(c.resources.configuration).apply { uiMode = (uiMode and Configuration.UI_MODE_NIGHT_MASK.inv()) or if (night) Configuration.UI_MODE_NIGHT_YES else Configuration.UI_MODE_NIGHT_NO })
     InstrumentationRegistry.getInstrumentation().runOnMainSync {
-      val px = look.resources.displayMetrics.density; val w = (260 * px).toInt(); val h = (150 * px).toInt()
+      val px = look.resources.displayMetrics.density; val w = (wide * px).toInt(); val h = (high * px).toInt()
       val v = LoopvibWidget.views(c).apply(look, FrameLayout(look))
       v.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(h, View.MeasureSpec.EXACTLY)); v.layout(0, 0, w, h)
       val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); v.draw(Canvas(b))
@@ -40,6 +40,9 @@ class WidgetTest {
 
   @Test fun numbersAndOneButton() {
     val v = draw(full, "light"); draw(full, "dark", true)
+    val small = draw(full.replace("\"3\"", "\"99+\"").replace("\"12\"", "\"99+\""), "small", false, 110, 230)      // the smallest it can be: no word is cut off
+    for (id in listOf(R.id.lv_talks_n, R.id.lv_talks_t, R.id.lv_alerts_n, R.id.lv_alerts_t, R.id.lv_go)) { val t = small.findViewById<TextView>(id)
+      assertTrue("cut: ${t.text}", t.height >= t.layout.height && t.layout.getEllipsisCount(0) == 0 && t.bottom <= (t.parent as View).height && t.right <= (t.parent as View).width) }
     assertEquals("3", text(v, R.id.lv_talks_n)); assertEquals("12", text(v, R.id.lv_alerts_n)); assertEquals("New post", text(v, R.id.lv_go))
   }
   @Test fun appLockShowsNoNumbers() { val v = draw("""{"postLabel":"New post"}""", "locked"); assertEquals(View.INVISIBLE, v.findViewById<View>(R.id.lv_tiles).visibility); assertEquals("", text(v, R.id.lv_when)) }

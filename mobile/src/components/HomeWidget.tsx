@@ -1,6 +1,6 @@
 // The home-screen widget (owner's yes, 16 Dec; features.homeWidget, OFF; each person may switch it off for themselves). Android: modules/loopvib-widget.
 // iPhone, the browser and an app made before it have no module, so nothing is offered there. What it may show: lib/homeWidgetRules.ts.
-import { t as $t, useConfig, useSwitch } from '../lib/config';
+import { shownLang, t as $t, useConfig, useSwitch } from '../lib/config';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppState, Platform, Text } from 'react-native';
 import { requireOptionalNativeModule } from 'expo';
@@ -21,7 +21,7 @@ const clockNow = () => new Date().toLocaleString('en-IN', { day: 'numeric', mont
 /** Mounted once in App. Draws nothing. */
 export function HomeWidgetHost() { return N ? <Host /> : null; }
 function Host() {
-  const on = useSwitch('homeWidget'); const loadedAt = useConfig(s => s.loadedAt); const chats = useConfig(s => s.cfg.modules.chat !== false); const lang = useConfig(s => s.cfg.resolvedFor?.lang);
+  const on = useSwitch('homeWidget'); const loadedAt = useConfig(s => s.loadedAt); const chats = useConfig(s => s.cfg.modules.chat !== false); const lang = useConfig(s => shownLang(s.cfg));
   const online = useSession(s => s.mode === 'online' && !!s.token); const who = useSession(s => s.activeId);
   const since = useRef({ who: '', at: 0 }); const key = online ? String(who) : ''; if (since.current.who !== key) since.current = { who: key, at: Date.now() };
   const lock = useAppLock(s => !s.loaded || s.on);      // not read yet counts as on: no numbers
