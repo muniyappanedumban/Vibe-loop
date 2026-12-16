@@ -87,6 +87,8 @@ class RjiOff:
                 from starlette.responses import JSONResponse
                 h = dict(scope.get("headers") or [])
                 on, _ = await run_in_threadpool(_state, "rji", h.get(b"authorization", b"").decode("latin-1"), None)
+                if not on and p.startswith("/rji/call/"):      # captions in a call work without RAJI (callCaptions, OFF); rji_call.py still refuses RAJI's own parts
+                    on, _ = await run_in_threadpool(_state, "callCaptions", h.get(b"authorization", b"").decode("latin-1"), None)
                 if not on:
                     await JSONResponse({"detail": "Not found"}, status_code=404)(scope, receive, send); return
             elif p.startswith("/business/") and scope["method"] != "OPTIONS":
