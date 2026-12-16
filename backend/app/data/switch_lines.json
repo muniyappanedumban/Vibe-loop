@@ -884,6 +884,10 @@
     "name": "Private contact notes",
     "line": "People can keep a private nickname, note and colour for another person."
   },
+  "contentLicencePaid": {
+    "name": "Price for using a post",
+    "line": "Authors set a price and words for using a post; both say yes and keep the record. LoopVib takes no money. Limits: Legal desk."
+  },
   "contentLicensing": {
     "name": "Reuse terms on posts",
     "line": "Authors can pick the terms under which others may reuse a post; staff manage the list of terms."
