@@ -96,6 +96,35 @@ def test_two_people_and_the_last_piece(shop):
     for t in ts: t.join()
     assert sorted(got) == [200, 409] and left(x, p)["onHand"] == 0
 
+def test_a_code_works_once_for_one_person(shop):
+    """Typed again: refused. Cancelled: it can be used again. Two orders at the same moment: one of them gets it."""
+    x = shop; c = "ONCE" + k()[-6:]; url = f"/shop/stores/{x.sid}/offers"; o = ok(x.c.post(url, headers=x.seller, json={"name": "Ten off", "code": c, "rule": {"amount": 1000}}))
+    assert x.c.post(url, headers=x.seller, json={"name": "None", "code": c + "0", "rule": {"amount": 1000, "perPerson": 0}}).status_code == 422
+    ok(x.c.post(f"/admin/shop/desks/offers/{o['id']}", headers=x.admin, json={"action": "yes", "reason": "looks right"}))
+    def use(h, want=200): return ok(x.c.put("/shop/cart", headers=h, json={"offer": c}), want)
+    ok(put(x, x.dal, 1)); assert use(x.buyer)["total"] == 7000; one = buy(x)
+    ok(put(x, x.dal, 1)); assert "already used" in use(x.buyer, 409)["detail"] and all(i["id"] != o["id"] for i in ok(x.c.get("/shop/offers", headers=x.buyer)))
+    ok(put(x, x.dal, 1, x.other)); assert use(x.other)["total"] == 7000      # somebody else still can
+    ok(x.c.post(f"/shop/orders/{one['id']}/parts/{one['parts'][0]['id']}/cancel", headers=x.buyer, json={"reason": "changed my mind"})); assert use(x.buyer)["total"] == 7000
+    with SessionLocal() as a, SessionLocal() as b:
+        from app import shop_cart as C
+        who = a.scalar(select(S.ShopOrder.buyer_id).where(S.ShopOrder.id == one["id"])); got = []
+        def go(db, key):
+            m = db.get(M.User, who); ln = [{"id": "l" + key, "productId": x.dal, "variantId": "", "qty": 1, "seen": None}]; ad = db.scalar(select(S.ShopAddress).where(S.ShopAddress.user_id == who))
+            try: OR.make(db, m, key=key, lines=ln, ways={}, addr=ad, offer=c, pay_way="cash", mark=None, no_return_ok=True); db.commit(); got.append("yes")
+            except Exception as e: db.rollback(); got.append(getattr(e, "detail", {"message": repr(e)})["message"])
+        real = C.build; gate = threading.Barrier(2, timeout=20)
+        def both(*p, **q):      # both have read the cart before either of them orders
+            r = real(*p, **q); gate.wait(); return r
+        C.build = both
+        try:
+            ts = [threading.Thread(target=go, args=(d, k())) for d in (a, b)]
+            for t in ts: t.start()
+            for t in ts: t.join()
+        finally: C.build = real
+        assert sorted(got) == ["You have already used this offer", "yes"], got
+    with SessionLocal() as db: assert db.get(S.ShopOffer, o["id"]).used == 1
+
 def test_the_clock(shop, monkeypatch):
     x = shop; ok(put(x, x.rice, 2)); p = buy(x)["parts"][0]["id"]; now = M.now_ms()
     with SessionLocal() as db: assert OR.sweep(db)["unanswered"] == 0; db.get(S.ShopOrderPart, p).answer_by = now - 1; db.commit(); assert OR.sweep(db)["unanswered"] == 1

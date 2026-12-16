@@ -16,6 +16,7 @@ import { glowShown, hushShown, pageSideOpen } from '../lib/sides';
 import { speakUp } from '../lib/speakUp';
 import { t as $t } from '../lib/config';
 import { PassportRow } from './Competitions';
+import { LoopPassportRow } from './LoopPassport';
 import { usePulled } from '../lib/usePulled';
 import { linkKey } from '../lib/linkKey';
 import { block, restrict } from '../lib/blocked';   // R114 port (hood-revoke): the wanted state is sent; shown only after the server's yes
@@ -308,7 +309,7 @@ function CreatorProfileShown({ navigation, route }: any) {
       {near ? <>
       {tabsOn && srv?.user?.parts?.together ? null : <TaggedShelf id={id} navigation={navigation} />}{/* with the new layout it is the Together tab */}
       <ShopShelf creatorId={id} navigation={navigation} />
-      {!srv?.locked ? <PassportRow id={id} navigation={navigation} /> : null}
+      {!srv?.locked ? <><LoopPassportRow id={id} navigation={navigation} /><PassportRow id={id} navigation={navigation} /></> : null}
       {online() && !srv?.locked ? <MembersJoinCard creatorId={id} show={show} /> : null}
       {online() && !srv?.locked ? <JoinTiers creatorId={id} show={show} /> : null}
       {online() && !srv?.locked ? <Support creatorId={id} name={shown.name} show={show} /> : null}

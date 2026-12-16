@@ -5,7 +5,7 @@
     POST /shop/guides/{id}/seen  {"answer": 0}  seen to the end, with the answer to its small question (0 = the first one)
     must_see(db, u, "store", "open", kind)      409 with the list while a guide that must be seen before this step is not seen. Call it before: open (a store or a driver's account opens), first (first product or first job)
     GET  /shop/picture                          the opening picture: {"id", "image", "words", "perDay"} or null. The app skips it on slow phones, when saving data and with reduced motion
-The 26 guides written for the start (data/shop_guides.json) stand in the list from the first day, all OFF; only what the admin changes in one of them is kept, so their words can grow with an update.
+The 29 guides written for the start (data/shop_guides.json) stand in the list from the first day, all OFF; only what the admin changes in one of them is kept, so their words can grow with an update.
 Each guide says its words scene by scene: `says`, with | between; "Do:" or "Not:" in front makes it a "Do this" or a "Not this".
 A guide about returns, money off or penalties ("law") can't be turned on before the lawyer's paper is filled in (shop_opening)."""
 import json, pathlib, re

@@ -588,6 +588,9 @@ Object.assign(ADDON_SCREENS, { AllBusiness });
 // People of a chat, a call or a class draw together (sharedBoard, OFF)
 import { SharedBoard } from '../../chat/Board';
 Object.assign(ADDON_SCREENS, { SharedBoard });
+// LoopVib Passport: profile, store, rides and parcels (loopPassport, OFF)
+import { LoopPassport } from '../LoopPassport';
+Object.assign(ADDON_SCREENS, { LoopPassport });
 // My work (employees, OFF; stays open to read and take back) and colleges (campusBuzz + institutions, OFF)
 import { MyWork } from '../MyWork';
 import { Institution, Institutions } from '../Institutions';

@@ -19,7 +19,7 @@ const g = (id: string, x: Partial<Guide> = {}): Guide => ({ id, lang: 'en', titl
 test('a scene stays long enough to be read', () => { assert.equal(sceneMs(g('a'), 0), 5000); assert.equal(sceneMs(g('a'), 1), 9200); });
 test('answers are mixed, always the same way for one guide, and not the right one first everywhere', () => {
   for (const x of written) assert.deepEqual([...mixed(x.id, 3)].sort(), [0, 1, 2]); assert.deepEqual(mixed('a', 4), mixed('a', 4));
-  const first = written.filter(x => mixed(x.id, 2)[0] === 0).length; assert.ok(first > 5 && first < 21, String(first));
+  const first = written.filter(x => mixed(x.id, 2)[0] === 0).length; assert.ok(first > 5 && first < 24, String(first));
 });
 test('what must be seen comes first', () => { const l = [g('a', { seen: true }), g('b'), g('c', { must: true })]; assert.deepEqual(mustLeft(l).map(x => x.id), ['c']); assert.equal(after(l, 'a')?.id, 'c'); assert.equal(after([g('a'), g('b')], 'a')?.id, 'b'); assert.equal(after([g('a')], 'a'), null); });
 test('the opening picture counts by day', () => { assert.ok(mayOpen(null, 'd1', 1)); const k = opened(null, 'd1'); assert.equal(k, 'd1|1'); assert.ok(!mayOpen(k, 'd1', 1)); assert.ok(mayOpen(k, 'd1', 2)); assert.ok(mayOpen(k, 'd2', 1)); assert.equal(opened(k, 'd1'), 'd1|2'); assert.equal(opened(k, 'd2'), 'd2|1'); });

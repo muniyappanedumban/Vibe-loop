@@ -100,6 +100,15 @@ def out_of_stock(db: Session, u: M.User, pid: str) -> dict:
     like = [tuple(x) for x in db.execute(V.base().where(*V.visible(u), I.kind_id == r[0].kind_id, I.product_id != pid).order_by(I.sold.desc(), I.at.desc()).limit(12))] if r[0].kind_id else []; L.load(like); ready = [x for x in (L.card(*y) for y in like) if x["stock"] != 0][:3]
     return {"say": "It is out of stock. Shall I tell you when it is back?" + (" These are like it and ready:" if ready else ""), "rows": [row("Tell me when it is back", c["name"], "ShopProduct", id=pid), *({**row(x["name"], x["store"]["name"], "ShopProduct", id=x["id"]), "price": x["price"], "picture": x["picture"]} for x in ready)]}
 
+def charges(db: Session, u: M.User) -> dict:
+    """What delivery costs for the cart as it is now, from the same sums as the cart's own page. Nothing is worked out here."""
+    from . import shop_cart as K
+    js = K.view(db, u)[0]; say = []
+    for p in js["parts"]:
+        w = next((x for x in p["ways"] if x["id"] == p["way"]), None); n = p.get("next"); fee = w.get("fee") if w else None
+        if w: say.append(f"{p['store']['name']}: " + ("delivery isn't set yet." if fee is None else "you pay no delivery." if not fee else f"delivery is {rupees(fee)}.") + (f" For {rupees(n['more'])} more it is {rupees(n['fee']) if n['fee'] else 'free'}." if n else ""))
+    return {"say": " ".join(say) or "Delivery depends on the store, the distance and what you order. Your cart shows every part of the price before you pay.", "rows": [row("My cart", "", "ShopCart")]}
+
 def buyer(db: Session, u: M.User, t: str, part: str | None, product: str | None) -> dict | None:
     bad = next((k for k, ws in BAD.items() if has(t, *ws)), None); back = has(t, "money back", "refund", "return", "paisa wapas", "panam thirumba", "पैसे वापस", "பணம் திரும்ப")
     if bad or back:
@@ -115,6 +124,8 @@ def buyer(db: Session, u: M.User, t: str, part: str | None, product: str | None)
         for o, p in _orders(db, u, t, part):
             if o.way != "outside" and next(x for x in OR.order_json(db, o, u)["parts"] if x["id"] == p.id)["canCancel"]: return {"say": "It can still be cancelled. You do it in the order, and everything goes back.", "rows": [row("Open the order", o.number, "ShopOrder", id=o.id)]}
         return {"say": "None of your orders can be cancelled now. Cancelling is free until the store accepts. Damaged, wrong, missing or not fresh can always be reported.", "rows": [row("My orders", "", "ShopOrders")]}
+    if has(t, "bill", "invoice", "gst") and (rs := _orders(db, u, t, part)): o = rs[0][0]; return {"say": "The bill is in the order: price before GST, the GST and the total. Save it as PDF, Excel or a picture.", "rows": [row("The bill", o.number, "ShopBill", id=o.id)]} if o.way == "loopvib" else None
+    if has(t, "free delivery", "delivery charge", "delivery cost", "delivery fee", "extra charge", "डिलीवरी", "டெலிவரி"): return charges(db, u)
     if part or has(t, *LIST) or re.search(r"lv-?[2-9a-z]{4}", t):
         if not has(t, "find", "buy") and (rs := _orders(db, u, t, part)): x = [track(db, u, o, p) for o, p in rs[:3]]; return {"say": "\n".join(y["say"] for y in x), "rows": [r for y in x for r in y["rows"]][:4]}
         if has(t, *LIST): return {"say": "I see no order of yours in the shop.", "rows": []}

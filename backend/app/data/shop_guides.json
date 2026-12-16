@@ -928,6 +928,107 @@
     ],
     "right": 0
    }
+  },
+  {
+   "id": "buyer.live",
+   "group": "buyer",
+   "kinds": [],
+   "title": "Follow your order on the map",
+   "seconds": 24,
+   "must": false,
+   "sample": false,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "The store says yes. Then a delivery person says yes."
+    },
+    {
+     "kind": "say",
+     "words": "The map shows them on the way to the store, then to you, with the minutes."
+    },
+    {
+     "kind": "do",
+     "words": "Say your code only when you hold the order."
+    },
+    {
+     "kind": "say",
+     "words": "The map is gone when the order has come."
+    }
+   ],
+   "ask": {
+    "text": "When do you say your code?",
+    "answers": [
+     "When I hold the order",
+     "When somebody calls"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "buyer.bill",
+   "group": "buyer",
+   "kinds": [],
+   "title": "Your bill and what you pay",
+   "seconds": 23,
+   "must": false,
+   "sample": true,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "What you see is what you pay. Every part of the price is shown before you pay."
+    },
+    {
+     "kind": "say",
+     "words": "The bill shows the price before GST, the GST and the total."
+    },
+    {
+     "kind": "do",
+     "words": "Save it as PDF, Excel or a picture, also under the order's chat."
+    }
+   ],
+   "ask": {
+    "text": "Where do you see every part of the price?",
+    "answers": [
+     "Before I pay",
+     "Only after it came"
+    ],
+    "right": 0
+   }
+  },
+  {
+   "id": "store.quickpay",
+   "group": "store",
+   "kinds": [],
+   "title": "Who pays Quick delivery",
+   "seconds": 27,
+   "must": false,
+   "sample": true,
+   "scenes": [
+    {
+     "kind": "say",
+     "words": "For a Quick order the store can pay the delivery. The buyer then pays none."
+    },
+    {
+     "kind": "say",
+     "words": "The order's page shows the delivery, our fee and what is left for you."
+    },
+    {
+     "kind": "do",
+     "words": "Bring it yourself if you can. Then no delivery is taken off."
+    },
+    {
+     "kind": "say",
+     "words": "LoopVib sets the steps by place, order value and distance. You see them in Money."
+    }
+   ],
+   "ask": {
+    "text": "Who sees what is left for the store?",
+    "answers": [
+     "The store, on the order",
+     "Nobody"
+    ],
+    "right": 0
+   }
   }
  ]
 }
