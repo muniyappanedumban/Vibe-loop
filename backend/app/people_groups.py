@@ -14,16 +14,16 @@ from .db import get_db
 from .perms import perm
 
 router = APIRouter(tags=["access"])
-KEY = re.compile(r"^([a-z]{2,16}):(\*|[A-Za-z0-9_.-]{1,40})$")
+KEY = re.compile(r"([a-z]{2,16}):(\*|[A-Za-z0-9_.-]{1,40})")
 KINDS: dict[str, tuple[str, Callable, Callable | None]] = {}      # kind -> (name, of(db, uid) -> ids, choices(db, q) -> [{id, name}])
 
 
 def register(kind: str, name: str, of: Callable[[Session, str], Iterable[str]], choices: Callable | None = None) -> None:
-    if not KEY.match(f"{kind}:*"): raise ValueError(f"{kind}: small letters only, 2 to 16")
+    if not KEY.fullmatch(f"{kind}:*"): raise ValueError(f"{kind}: small letters only, 2 to 16")
     if kind in KINDS and KINDS[kind][1] is not of: raise ValueError(f"{kind} is registered already")
     KINDS[kind] = (name, of, choices)
 
-def valid(key: str) -> bool: return bool((m := KEY.match(key or "")) and m[1] in KINDS)
+def valid(key: str) -> bool: return bool((m := KEY.fullmatch(key or "")) and m[1] in KINDS)
 
 def any_of(db: Session, uid: str | None, keys: Iterable[str]) -> set[str]:
     """Those of the keys this person is in now. Each kind is read once."""
