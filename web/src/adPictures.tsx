@@ -4,12 +4,13 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { api, ApiError, mediaSrc, rupees, uploadMedia } from './api';
 import { Field, FormError, useAction, useLoad } from './ui';
-import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, PHOTOS_MOST, PHOTO_LOOKS, SECONDS, SIZES, adParts, allOps, asText, factsOf, marksOf, newDraftId, pixels, problem, type AdDesign, type AdSize, type AdWords, type Stroke } from './adpic/adPicture';
+import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, PHOTOS_MOST, PHOTO_LOOKS, SECONDS, SIZES, adParts, allOps, asText, factsOf, liftOf, markOp, marksOf, newDraftId, pixels, problem, type AdDesign, type AdMark, type AdSize, type AdWords, type Stroke } from './adpic/adPicture';
 import { askOf, canMake, leftLine, newIdem, svgOf, type Status } from './adPicturesModel';
 import type { Op } from './adpic/designKinds';
 
 type Pic = { url: string; show: string; data: string; look: string; whole: boolean; keep: Stroke[]; drop: Stroke[] };
 type Draft = { id: string; text: string; title: string; facts: string[]; price: string; unit: string; shop: string; design: string; colour: string; look: string; whole: boolean; sizes: AdSize[]; effect: string; sec: number; sound: string | null; photos: { url: string; show: string }[] };
+type Mark = { mark: AdMark | null; ownAllowed?: boolean; clean: Status | null };
 type Found = { designs: { id: string; name: string }[]; ads: { id: string; campaignId: string; title: string }[] };
 const EMPTY = { title: '', facts: '', price: '', unit: '', shop: '' };
 
@@ -48,12 +49,17 @@ function Maker({ pic: picStatus, vid, reload }: { pic: Status; vid: Status | nul
   useEffect(() => { void loadDrafts(); }, []);
 
   const words: AdWords = useMemo(() => ({ ...f, facts: factsOf(f.facts) }), [f]); const pic = pics[Math.min(at, pics.length - 1)] as Pic | undefined; const { w, h } = SIZES[size];
-  const draw = (s: AdSize, ops: Op[], photo?: string, px = pixels(s)) => pngOf(svgOf(ops, SIZES[s].w, SIZES[s].h, photo, px), px);
-  const whole = (s: AdSize, p?: Pic, px?: { width: number; height: number }) => draw(s, allOps(adParts(s, design, colour, words, !!p)), p?.data, px);
-  const preview = useMemo(() => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgOf(allOps(adParts(size, design, colour, words, !!pic)), w, h, pic?.data)), [size, design, colour, words, pic?.data]);
+  // The mark at the bottom: LoopVib's, or the shop's own words when the admin allows them. Taken off for one ad, it stays off for every size and the video of that ad.
+  const [wm, setWm] = useState<Mark | null>(null), [own, setOwn] = useState(false), [bare, setBare] = useState(false); const adId = useRef(newIdem()); const ownWords = own ? f.shop.trim() : '';
+  useEffect(() => { let live = true; const t = setTimeout(() => api<Mark>(`/ads/pictures/mark?own=${encodeURIComponent(ownWords)}`).then(x => { if (live) setWm(x); }, () => {}), ownWords ? 600 : 0); return () => { live = false; clearTimeout(t); }; }, [ownWords]);
+  const mark = bare ? null : wm?.mark ?? null, markSrc = mark ? `data:image/png;base64,${mark.png}` : null;
+  const partsOf = (s: AdSize, photo: boolean) => adParts(s, design, colour, words, photo, liftOf(s, mark));
+  const draw = (s: AdSize, ops: Op[], photo?: string, px = pixels(s)) => pngOf(svgOf(ops, SIZES[s].w, SIZES[s].h, photo, px, markSrc), px);
+  const whole = (s: AdSize, p?: Pic, px?: { width: number; height: number }) => draw(s, [...allOps(partsOf(s, !!p)), ...markOp(s, mark)], p?.data, px);
+  const preview = useMemo(() => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgOf([...allOps(partsOf(size, !!pic)), ...markOp(size, mark)], w, h, pic?.data, undefined, markSrc)), [size, design, colour, words, pic?.data, mark]);
   const no = problem(words);
   /** Another ad: the next save counts again. */
-  const fresh = () => { idem.current = { adpic: newIdem(), advid: newIdem() }; counted.current = { adpic: false, advid: false }; setAsk(null); };
+  const fresh = () => { idem.current = { adpic: newIdem(), advid: newIdem() }; counted.current = { adpic: false, advid: false }; setAsk(null); adId.current = newIdem(); setBare(false); };
 
   const readIt = () => a.run(async () => { setMsg(''); const r = await api<AdWords>('/ads/pictures/read', { method: 'POST', body: { text: text.trim() } }); setF({ title: r.title, facts: r.facts.join(', '), price: r.price, unit: r.unit, shop: r.shop || f.shop }); setOpen(true); fresh(); });
   const make = async (p: Omit<Pic, 'show' | 'data'>): Promise<Pic> => { const show = p.whole && p.look === 'plain' ? p.url
@@ -71,11 +77,15 @@ function Maker({ pic: picStatus, vid, reload }: { pic: Status; vid: Status | nul
       catch (e) { const p = e instanceof ApiError ? askOf(e.status, e.detail) : null; if (p) { setAsk({ ...p, go: () => void counting(tool, work, p.paise) }); return; } if (e instanceof ApiError && e.status === 409) idem.current[tool] = newIdem(); throw e; }
       counted.current[tool] = true; setAsk(null); reload(); }
     await work(); });
+  /** One ad without the mark: counted or paid once for every size and its video; the price is asked first. */
+  const unmark = (pay?: number): Promise<unknown> => a.run(async () => { setMsg('');
+    try { const r = await api<{ clean: Status | null }>('/ads/pictures/unmark', { method: 'POST', body: { idem: adId.current, ...(pay ? { payPaise: pay } : {}) } }); setBare(true); setAsk(null); if (r.clean) setWm(x => x && { ...x, clean: r.clean }); }
+    catch (e) { const p = e instanceof ApiError ? askOf(e.status, e.detail) : null; if (!p) throw e; setAsk({ ...p, go: () => void unmark(p.paise) }); } });
   const savePng = (sizes: readonly AdSize[]) => counting('adpic', async () => { for (const s of sizes) download(await whole(s, pic), `ad-${s}.png`, 'image/png'); setMsg(sizes.length > 1 ? `${sizes.length} pictures saved` : 'Picture saved'); });
   const savePdf = () => counting('adpic', async () => { const r = await api<{ pdf: string }>('/maker/design/pdf', { method: 'POST', body: { kind: 'adpic', png: await whole(size, pic) } }); download(r.pdf, 'ad-picture.pdf', 'application/pdf'); setMsg('Poster saved as a PDF'); });
-  const saveVideo = () => counting('advid', async () => { const px = { width: w, height: h }; const body: Record<string, unknown> = { size, effect, sec, ...(sound ? { sound } : {}), ...(voice ? { voice: voice.url } : {}) };
-    if (pics.length > 1) { const pages: string[] = []; for (const p of pics) pages.push(await whole(size, p, px)); body.pages = pages; }
-    else { const parts = adParts(size, design, colour, words, !!pic), layers: Record<string, string> = {}; for (const k of ['base', 'photo', 'words', 'price'] as const) if (parts[k].length) layers[k] = await draw(size, parts[k], pic?.data, px); body.layers = layers; }
+  const saveVideo = () => counting('advid', async () => { const px = { width: w, height: h }; const body: Record<string, unknown> = { size, effect, sec, ad: adId.current, own: ownWords, ...(sound ? { sound } : {}), ...(voice ? { voice: voice.url } : {}) };
+    if (pics.length > 1) { const pages: string[] = []; for (const p of pics) pages.push(await draw(size, allOps(partsOf(size, true)), p.data, px)); body.pages = pages; }
+    else { const parts = partsOf(size, !!pic), layers: Record<string, string> = {}; for (const k of ['base', 'photo', 'words', 'price'] as const) if (parts[k].length) layers[k] = await draw(size, parts[k], pic?.data, px); body.layers = layers; }
     const v = await api<{ mp4: string; seconds: number; sound: boolean; soundCredit?: string | null }>('/ads/pictures/video', { method: 'POST', body }); download(v.mp4, `ad-${size}.mp4`, 'video/mp4');
     setMsg(`Video saved: ${v.seconds} seconds, ${v.sound ? 'with sound' : 'no sound'}${v.soundCredit ? `. Sound: ${v.soundCredit}` : ''}`); });
 
@@ -108,12 +118,15 @@ function Maker({ pic: picStatus, vid, reload }: { pic: Status; vid: Status | nul
             <label className="check"><input type="checkbox" checked={pic.whole} disabled={a.busy} onChange={e => change({ whole: e.target.checked })} /> Use the whole photo</label>
             {!pic.whole && <TouchUp key={pic.url} pic={pic} busy={a.busy} onDone={change} />}
             <button className="btn btn--sm" disabled={a.busy} onClick={() => { setPics(l => l.filter(x => x !== pic)); setAt(0); fresh(); }}>Remove this photo</button></>}</div>
+        {wm?.mark && <div className="card"><h2>Mark on the picture</h2>{bare ? <p className="muted">No mark on this ad, in any size or in its video.</p> : <>
+          {wm.ownAllowed && f.shop.trim() && <label className="check"><input type="checkbox" checked={own} onChange={e => setOwn(e.target.checked)} /> Show my shop’s name instead of LoopVib</label>}
+          {wm.clean ? <><button className="btn btn--sm" disabled={a.busy || !!ask || !canMake(wm.clean)} onClick={() => unmark()}>Take the mark off this ad</button><p className="muted small">{leftLine(wm.clean, rupees)}</p></> : <p className="muted small">A small mark stays at the bottom.</p>}</>}</div>}
         <div className="card"><h2>Save</h2><p className="muted small">{leftLine(picStatus, rupees)}</p>{no && <p className="muted">{no}</p>}
           <div className="row"><button className="btn btn--primary" disabled={a.busy || !!no || !!ask || !(counted.current.adpic || canMake(picStatus))} onClick={() => savePng([size])}>Save picture</button>
             <button className="btn" disabled={a.busy || !!no || !!ask || !(counted.current.adpic || canMake(picStatus))} onClick={() => savePng(AD_SIZES)}>Save all four sizes</button>
             <button className="btn" disabled={a.busy || !!no || !!ask || !(counted.current.adpic || canMake(picStatus))} onClick={savePdf}>Save as a poster (PDF)</button>
             <button className="btn" disabled={a.busy} onClick={keepDraft}>Keep for later</button></div>
-          {ask && <div role="status"><p>This one costs {rupees(ask.paise)}. Your credits: {rupees(ask.balancePaise)}{ask.balancePaise < ask.paise ? ', which is not enough' : ''}.</p><div className="row">{ask.balancePaise >= ask.paise && <button className="btn btn--primary" disabled={a.busy} onClick={ask.go}>Pay {rupees(ask.paise)} and save</button>}<button className="btn" onClick={() => setAsk(null)}>Not now</button></div></div>}</div>
+          {ask && <div role="status"><p>This one costs {rupees(ask.paise)}. Your credits: {rupees(ask.balancePaise)}{ask.balancePaise < ask.paise ? ', which is not enough' : ''}.</p><div className="row">{ask.balancePaise >= ask.paise && <button className="btn btn--primary" disabled={a.busy} onClick={ask.go}>Pay {rupees(ask.paise)}</button>}<button className="btn" onClick={() => setAsk(null)}>Not now</button></div></div>}</div>
         {vid && <div className="card"><h2>Short video</h2><p className="muted small">{leftLine(vid, rupees)}{pics.length > 1 ? ` Your ${pics.length} photos are shown one after another.` : ''}</p>
           <Pick name="Movement" of={EFFECTS} value={effect} onPick={setEffect} /><Pick name="Seconds" of={SECONDS.map(s => [s, String(s)] as const)} value={sec} onPick={setSec} />
           <Field label="Sound"><select value={sound} onChange={e => setSound(e.target.value)}><option value="">No sound</option>{(sounds.data ?? []).map(s => <option key={s.id} value={s.id}>{s.title}</option>)}</select></Field>

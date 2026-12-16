@@ -3,14 +3,15 @@
 import type { Op } from './adpic/designKinds';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** The drawing steps as one SVG text. photo is a data: address, so the saved picture holds it and nothing is fetched while drawing. */
-export function svgOf(ops: Op[], w: number, h: number, photo?: string | null, px?: { width: number; height: number }): string {
+/** The drawing steps as one SVG text. second: the sheet's second picture (the mark). photo is a data: address, so the saved picture holds it and nothing is fetched while drawing. */
+export function svgOf(ops: Op[], w: number, h: number, photo?: string | null, px?: { width: number; height: number }, second?: string | null): string {
   const body = ops.map(o => {
     if (o.t === 'rect') return `<rect x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}"${o.r ? ` rx="${o.r}"` : ''} fill="${esc(o.fill)}"${o.opacity != null ? ` opacity="${o.opacity}"` : ''}/>`;
     if (o.t === 'text') return `<text x="${o.x}" y="${o.y}" font-size="${o.size}" font-weight="${o.weight ?? '400'}" fill="${esc(o.fill)}" text-anchor="${o.anchor ?? 'start'}">${esc(o.text)}</text>`;
     if (o.t === 'circle') return `<circle cx="${o.x}" cy="${o.y}" r="${o.r}" fill="${esc(o.fill)}"${(o as { opacity?: number }).opacity != null ? ` opacity="${(o as { opacity?: number }).opacity}"` : ''}/>`;
     if (o.t === 'path') return `<path d="${esc(o.d)}" fill="${esc(o.fill ?? 'none')}"${o.stroke ? ` stroke="${esc(o.stroke)}"` : ' fill-rule="evenodd"'}${o.sw ? ` stroke-width="${o.sw}"` : ''} stroke-linejoin="round" stroke-linecap="round"${o.opacity != null ? ` opacity="${o.opacity}"` : ''}/>`;
-    return photo ? `<image x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" href="${esc(photo)}" preserveAspectRatio="${(o as { meet?: boolean }).meet ? 'xMidYMid meet' : o.top ? 'xMidYMin slice' : 'xMidYMid slice'}"/>` : '';
+    const src = o.n ? second : photo;
+    return src ? `<image x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" href="${esc(src)}" preserveAspectRatio="${(o as { meet?: boolean }).meet ? 'xMidYMid meet' : o.top ? 'xMidYMin slice' : 'xMidYMid slice'}"/>` : '';
   }).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${px?.width ?? w}" height="${px?.height ?? h}" viewBox="0 0 ${w} ${h}"><g font-family="system-ui, sans-serif">${body}</g></svg>`;
 }

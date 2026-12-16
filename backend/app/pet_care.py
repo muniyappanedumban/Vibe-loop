@@ -215,9 +215,9 @@ def _helper(db: Session, p: B12Pet, uid: str) -> dict | None:
     return r.value or {}
 
 def _people(db: Session, p: B12Pet) -> list[dict]:
-    from . import shared_items as SI
-    us = [(db.get(M.User, i), v) for i, v in _shares(db, p.owner_id, p.id)]
-    return [{"id": x.id, "name": x.name, "ok": v.get("ok") is True} for x, v in us if SI.here(x)]
+    from .leaving import gone_for      # closed, suspended or leaving: not named to the pet's owner
+    me = db.get(M.User, p.owner_id); us = [(db.get(M.User, i), v) for i, v in _shares(db, p.owner_id, p.id)]
+    return [{"id": x.id, "name": x.name, "ok": v.get("ok") is True} for x, v in us if not gone_for(me, x)]
 
 def _today(care: list, t: int) -> list:
     return sorted((c for c in care if c["next"] <= t + DAY_MS), key=lambda c: c["next"])
