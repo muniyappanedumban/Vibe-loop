@@ -3403,10 +3403,6 @@
     "name": "Products of other stores",
     "line": "Products that open the other store's page or app."
   },
-  "shopBrands": {
-    "name": "Other brands",
-    "line": "A page with links to partner brands. Marked Partner or Sponsored."
-  },
   "shopCreators": {
     "name": "Creators sell",
     "line": "A creator sells own products or earns a share."
