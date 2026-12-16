@@ -15852,5 +15852,7 @@
   "app.teacher.again": "Not approved. You can ask again.",
   "app.teacher.ask_sub": "For tutors. A person looks at your papers. It costs nothing.",
   "app.teacher.ask": "Ask to be checked",
-  "app.lift.receipt": "Receipt"
+  "app.lift.receipt": "Receipt",
+  "app.lift.raji": "Ask RAJI",
+  "app.lift.raji_sub": "Say where and when. You choose and book yourself."
 }
