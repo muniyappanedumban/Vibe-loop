@@ -190,7 +190,7 @@ def job_view(j: ShopJob, full: bool, frm: tuple | None = None, vehicle: str | No
     o = {"id": j.id, "work": j.work, "state": j.state, "from": j.from_name, "area": j.to_area, "trip": trip, "minutes": about(trip, vehicle), "away": metres(*frm, j.from_lat, j.from_lng) if frm else None,
          "packets": j.packets, "cashPaise": j.cash_paise, "payPaise": j.pay_paise, "dueAt": j.due_at}
     if full:
-        to = json.loads(C.decrypt(j.to_enc)) if j.to_enc and j.state in LIVE else None
+        to = json.loads(C.decrypt(j.to_enc)) if j.to_enc and j.state in LIVE and j.state != "going_back" else None      # on the way back to the store nobody needs the home any more
         o |= {"fromAddress": j.from_addr, "fromAt": {"lat": j.from_lat, "lng": j.from_lng} if j.from_lat is not None else None, "to": to,
               "toAt": {"lat": j.to_lat, "lng": j.to_lng} if to and j.to_lat is not None else None, "home": j.home, "steps": j.steps}
     return o
@@ -236,13 +236,19 @@ def free_drivers(db: Session, lat: float | None, lng: float | None, pin: str, wo
     """The Quick rule: is somebody free for this store now?"""
     return _free(db, ShopJob(work=work, from_lat=lat, from_lng=lng, from_pin=pin, store_id=store_id, own_only=own_only, vehicle=vehicle))
 
+def apart(db: Session, uids: list[str], others: list[str | None]) -> set[tuple[str, str]]:
+    """(driver, other) where one of the two blocked the other. Such a job is never shown, never rings and can't be taken; nobody is told why."""
+    a, b = [x for x in uids if x], [x for x in others if x]
+    if not a or not b: return set()
+    E = M.Edge; rows = db.execute(select(E.user_id, E.target).where(E.kind == "block", or_(E.user_id.in_(a) & E.target.in_(b), E.user_id.in_(b) & E.target.in_(a)))).all(); return {p for x, y in rows for p in ((x, y), (y, x))}
+
 def _free(db: Session, j: ShopJob, most: int = 200) -> list[str]:
     """Who could take it now, the nearest work place first."""
     c = cfg(db); box = c["maxKm"] / 100
     q = select(ShopDriver).where(ShopDriver.on_since.isnot(None), ShopDriver.state == "open")
     if j.own_only: q = q.where(ShopDriver.store_id == j.store_id)
     else: q = q.where(or_(ShopDriver.store_id.is_(None), ShopDriver.store_id == j.store_id), or_(ShopDriver.pin == j.from_pin, ShopDriver.lat.between(j.from_lat - box, j.from_lat + box) & ShopDriver.lng.between(j.from_lng - box, j.from_lng + box)) if j.from_lat is not None else ShopDriver.pin == j.from_pin)
-    ds = [d for d in db.scalars(q.limit(500)) if _fits(d, j, None)]; ds.sort(key=lambda d: metres(d.lat, d.lng, j.from_lat, j.from_lng) or 0)
+    ds = [d for d in db.scalars(q.limit(500)) if _fits(d, j, None)]; shut = {x for x, _ in apart(db, [d.user_id for d in ds], [j.buyer_id, j.sender_id])}; ds = [d for d in ds if d.user_id not in shut]; ds.sort(key=lambda d: metres(d.lat, d.lng, j.from_lat, j.from_lng) or 0)
     busy = dict(db.execute(select(ShopJob.driver_id, func.count()).where(ShopJob.driver_id.in_([d.user_id for d in ds] or [""]), ShopJob.state.in_(LIVE)).group_by(ShopJob.driver_id)).all())
     return [d.user_id for d in ds if busy.get(d.user_id, 0) < c["atOnce"]][:most]
 
@@ -264,8 +270,9 @@ def jobs(b: Near, u: M.User = Depends(write_limit("shop_place")), db: Session = 
         q = select(ShopJob).where(ShopJob.state == "open", ShopJob.work.in_([w for w in d.works if w in d.allowed] or [""]))
         if d.store_id: q = q.where(ShopJob.store_id == d.store_id)
         else: q = q.where(ShopJob.own_only.is_(False), or_(ShopJob.from_pin == d.pin, ShopJob.from_lat.between(cen[0] - box, cen[0] + box) & ShopJob.from_lng.between(cen[1] - box, cen[1] + box)) if cen else ShopJob.from_pin == d.pin)
-        for j in db.scalars(q.order_by(ShopJob.at).limit(100)):
-            if u.id in (j.buyer_id, j.sender_id) or not _fits(d, j, here): continue
+        js = list(db.scalars(q.order_by(ShopJob.at).limit(100))); shut = {y for _, y in apart(db, [u.id], [x for j in js for x in (j.buyer_id, j.sender_id)])}
+        for j in js:
+            if u.id in (j.buyer_id, j.sender_id) or shut & {j.buyer_id, j.sender_id} or not _fits(d, j, here): continue
             near = [m for r in running if (m := metres(r.to_lat, r.to_lng, j.to_lat, j.to_lng)) is not None]
             free.append({**job_view(j, False, cen, d.vehicle), "sameWay": bool(near) and min(near) <= c["sameWayM"]})
         free.sort(key=lambda x: (not x["sameWay"], x["away"] if x["away"] is not None else 10**9)); free = free[:20]
@@ -283,7 +290,7 @@ def take(jid: str, u: M.User = Depends(write_limit("shop_driver")), db: Session 
     if why := cannot(db, d, c): raise HTTPException(409, why)
     j = db.scalar(select(ShopJob).where(ShopJob.id == jid).with_for_update().execution_options(populate_existing=True))
     if j and j.driver_id == u.id and j.state in LIVE: return job_view(j, True, None, d.vehicle)      # the same tap again
-    if not j or j.state != "open" or u.id in (j.buyer_id, j.sender_id) or (d.store_id != j.store_id if d.store_id or j.own_only else False) or j.work not in d.allowed or (j.vehicle and j.vehicle != d.vehicle):
+    if not j or j.state != "open" or u.id in (j.buyer_id, j.sender_id) or (d.store_id != j.store_id if d.store_id or j.own_only else False) or j.work not in d.allowed or (j.vehicle and j.vehicle != d.vehicle) or apart(db, [u.id], [j.buyer_id, j.sender_id]):
         raise HTTPException(409, "Somebody else has this one")
     if db.scalar(select(func.count()).select_from(ShopJob).where(ShopJob.driver_id == u.id, ShopJob.state.in_(LIVE))) + sum(x["state"] in OURS for x in other_apps(db, u)) >= c["atOnce"]: raise HTTPException(409, f"You can bring {c['atOnce']} at once")
     j.driver_id = u.id; _step(db, j, "taken", "driver"); _tell(db, j.buyer_id, f"{u.name.split(' ')[0]} will bring your order", j.from_name, j.order_ref); db.commit(); return job_view(j, True, None, d.vehicle)
@@ -380,8 +387,12 @@ class HelpIn(BaseModel): kind: Literal["accident", "wrong"]; note: str = Field(d
 @router.post("/me/driver/help")
 def need_help(b: HelpIn, u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(get_db)):
     """Also with a paused account or an ended plan, and with the switch closed since: whoever is a driver can always ask."""
-    if not _mine(db, u): raise HTTPException(404, "Not found")
+    if not _mine(db, u, True): raise HTTPException(404, "Not found")      # locked: two taps come one after the other
     j = db.get(ShopJob, b.jobId) if b.jobId else None; j = j if j and j.driver_id == u.id else None
+    for x in db.scalars(select(M.KV).where(M.KV.ns == "driverhelp", M.KV.key.startswith(f"{u.id}:", autoescape=True))):      # the same call for help again: one row, one notice to each
+        if not x.value.get("done") and x.value["kind"] == b.kind and x.value.get("job") == (j.id if j else None) and M.now_ms() - x.value["at"] < 120_000:
+            if (n := b.note.strip()) and n != x.value.get("note"): x.value = {**x.value, "note": n}
+            db.commit(); return {"id": x.key}
     key = f"{u.id}:{secrets.token_hex(6)}"; db.add(M.KV(ns="driverhelp", key=key, value={"kind": b.kind, "note": b.note.strip(), "job": j.id if j else None, "at": M.now_ms(), "done": None}))
     for s in db.scalars(select(M.User).where(M.User.role.in_(("owner", "super_admin", "admin", "ops_admin", "support", "support_manager")), M.User.suspended.is_(False)).limit(50)):
         db.add(M.Notice(user_id=s.id, kind="safety", title="A driver needs help", body="Accident" if b.kind == "accident" else "Something feels wrong", route="Notifications"))
