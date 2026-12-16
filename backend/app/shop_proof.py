@@ -2,6 +2,7 @@
   GET  /biz-orders/{oid}/proof           the buyer and the shop of that order: every step with its time and photos
   POST /biz-orders/{oid}/proof           the shop: before | packed (and pickup | delivered when it brings the order itself). "packed" also tells the buyer in their chat
   POST /biz-orders/{oid}/proof/answer    the buyer: is this right? Until the order is done
+  POST /shop-jobs/{jid}/photo            a delivery person, for an order of the shop: the packet when taking it, or at the door. Wanted, never forced
 A photo is the sender's own, taken for this order (uploaded after it was placed) and never one that is public. Only the two of them open it.
 orderProofMust (OFF): an order can't be marked ready before it has its "packed" photos. A driver's part adds its steps through add_step()."""
 from typing import Literal
@@ -16,7 +17,7 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["business-chat"])
-BASE["features"].setdefault("orderProof", False); META["orderProof"] = ("chat", "vibeloop7", "normal", ["bizCatalog"])
+BASE["features"].setdefault("orderProof", False); META["orderProof"] = ("chat", "vibeloop7", "normal", [])      # chat orders and orders of the shop, each behind its own switch
 BASE["features"].setdefault("orderProofMust", False); META["orderProofMust"] = ("chat", "vibeloop7", "normal", ["orderProof"])
 STAGES = ("before", "packed", "pickup", "delivered")
 CHECKS = {"before": ("product", "number", "undamaged"), "packed": ("inside", "sealed", "label")}      # each is ticked by the person, none is assumed
@@ -119,3 +120,23 @@ def answer(oid: str, b: AnswerIn, u: M.User = Depends(write_limit("message")), d
     if (v.get("proofAnswer") or {}).get("right") == b.right and (v["proofAnswer"].get("text") or "") == text: return view(db, v, u.id)      # tapped twice: said once
     v["proofAnswer"] = {"right": b.right, "text": text, "at": M.now_ms()}; r.value = v; audit(db, u.handle, "shop.proof.answer", f"{oid} {'right' if b.right else 'not right'}")
     _say(db, v, u, "The photos are right. Thank you!" if b.right else f"This is not right: {text}"); return view(db, v, u.id)
+
+
+# ---------- an order of the shop: the store's own photos come with its steps (routes_shop_store); these are the delivery person's ----------
+class JobPhotoIn(BaseModel): photo: str = Field(min_length=8, max_length=200)
+
+@router.post("/shop-jobs/{jid}/photo")
+def job_photo(jid: str, b: JobPhotoIn, u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(get_db)):
+    from . import models_shop as S
+    from .models_shop_drivers import ShopJob
+    from .realtime import feature
+    from .shop_orders import proof
+    j = db.get(ShopJob, jid[:40], with_for_update=True)
+    if not j or j.driver_id != u.id or not feature(db, u, "orderProof") or not db.get(S.ShopOrderPart, j.order_ref): raise HTTPException(404, "Not found")
+    step = {"taken": "picked_up", "picked": "picked_up", "at_door": "delivered"}.get(j.state)
+    if not step: raise HTTPException(409, "Not now")
+    had = db.query(S.ShopProof).filter(S.ShopProof.part_id == j.order_ref, S.ShopProof.by_id == u.id).all()
+    if b.photo not in {x.media_url for x in had}:      # the same tap again
+        if len(had) >= MOST_STEPS: raise HTTPException(409, "This order has all the photos it can hold")
+        proof(db, j.order_ref, step, _photos(db, u, {"at": j.at}, [b.photo]), u); audit(db, u.handle, f"shop.proof.{step}", j.order_ref)
+    db.commit(); return {"ok": True, "step": step}

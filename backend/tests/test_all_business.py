@@ -13,7 +13,7 @@ def ok(r, code=200): assert r.status_code == code, r.text[:300]; return r.json()
 def world(client, riya, monkeypatch):
     for k in ("businessList", "travel", "travelMap", "travelNearMe"): monkeypatch.setitem(BASE["features"], k, True)
     monkeypatch.setattr(T, "hidden_kinds", lambda *a: {"bar"})
-    monkeypatch.setattr(AB, "_checked", lambda db, orgs=None, owner=None: {"org1": "Meena Foods"} if owner == "usr_riya" or "org1" in (orgs or []) else {})
+    monkeypatch.setattr(AB, "_checked", lambda db, orgs=None, owner=None, me="": {} if me == "usr_blocked" else {"org1": "Meena Foods"} if owner == "usr_riya" or "org1" in (orgs or []) else {})
     with SessionLocal() as db:
         db.execute(delete(M.KV).where(M.KV.ns.in_((AB.CLAIM, AB.AWAY, AB.HID, AB.MINE)))); db.execute(delete(T.TravelPlace).where(T.TravelPlace.area == "Testpur"))
         db.merge(GeoDistrict(id="TN:testpur", state_code="TN", name="Testpur")); db.merge(GeoPin(pin="699901", state_code="TN", district_id="TN:testpur", office="Testpur", lat=9.01, lng=78.01))
@@ -35,7 +35,9 @@ def test_mine_and_away(world, admin):
     with SessionLocal() as db:
         a = db.scalar(select(M.User).where(M.User.role == "owner")); rows = AB.read(db, a, SA.Ask(SA.Where()))["rows"]; rid = next(r["id"] for r in rows if r["cells"][0] == "Anbu Mess"); assert {x["key"] for x in AB.one(db, a, rid)["actions"]} == {"yes", "no"}
         AB.act(db, a, rid, "yes", "The licence shows it", {}); db.commit(); assert [x["key"] for x in AB.one(db, a, rid)["actions"]] == ["no"]
-    assert next(x for x in ok(c.get("/business-list?pin=699901", headers=h))["items"] if x["id"] == "bt1")["claimed"] == {"id": "org1", "name": "Meena Foods"}; ok(c.post("/business-list/bt1/mine", json={"note": "also mine"}, headers=h), 409)
+    assert next(x for x in ok(c.get("/business-list?pin=699901", headers=h))["items"] if x["id"] == "bt1")["claimed"] == {"id": "org1", "name": "Meena Foods"}
+    with SessionLocal() as db: assert AB.claimed(db, ["bt1"], "usr_blocked") == {} and AB.claimed(db, ["bt1"], "usr_riya")      # a block hides the name: business_site.businesses(uid)
+    ok(c.post("/business-list/bt1/mine", json={"note": "also mine"}, headers=h), 409)
     ok(c.post("/business-list/bt2/remove", json={"why": "home"}, headers=h))
     with SessionLocal() as db:
         a = db.scalar(select(M.User).where(M.User.role == "owner")); AB.act(db, a, "bizremove|bt2:usr_riya", "yes", "It is a home", {}); db.commit()

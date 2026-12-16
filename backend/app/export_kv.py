@@ -89,6 +89,7 @@ GIVEN = {
     "msgkey": (["{u}"], some("code", "at")), "autorenew": (["=owner"], some("most", "at")), "postalert": (["*:{u}"], some("kinds", "when", "since")), "friendpic": (["=by"], some("url", "at", "state")),      # their key for first messages, whose posts they follow closely, photos they added to friends' posts
     "makeroles": (["{u}"], some("roles", "areas")),      # staff: their part in Make and send
     "trialvid": (["=owner"], some("at", "until", "end", "how")),      # their trial videos
+    "board": (["=by"], some("at")), "boardmark": (["=by"], some("at")),      # boards they opened and drew on: when only, the drawing is sealed and never readable here
     "liveloc": (["{u}:*"], some("until", "end", "lat", "lng", "at")),      # live location shares of the last day
     "notes": (["{u}"], _notes), "planner": (["{u}"], some("events", "tasks", "timers", "templates", "goal")),
     "flashcards": (["{u}"], each("cards", "front", "back", "subject", "box", "due", "at")), "study_reminder": (["{u}"], some("hour")), "hood_saved": (["{u}"], some("ids")),
@@ -107,6 +108,7 @@ GIVEN = {
     "acct_mode": (["{u}"], some("mode", "platform", "context", "notifications", "changedAt")), "ent": (["{u}"], lambda v: {k: some("until")(x) for k, x in v.items() if isinstance(x, dict)}),
     "hoodrules": (["*:{u}"], some("at")), "hoodmay": (["*:{u}"], some("post", "invite")), "r78winner": (["{u}:*"], some("competition", "game", "rank", "at")), "r78grant": (["{u}:*"], some("type", "name", "amount", "status", "at")),
     "intcert": (["=uid"], some("pid", "at")), "feedlog": (["{u}:*"], lambda v: {"shownAt": v.get("at"), "signals": v.get("f")}),      # a small sample of shown posts, kept 7 days
+    "ownplanme": (["=by"], some("food", "paid")),      # the food they voted for and "I paid" on a chat's event plan
     "townboardc": (["=by"], some("town", "text", "at")),   # L1025: their comments on Hood boards
     "townspark": (["=by"], some("town", "q", "text", "meet", "at")),      # Community Spark: the answers they gave
     "townpoll": (["=by"], lambda v: {**some("town", "q", "at", "closesAt")(v), "options": [o.get("text") for o in v.get("options") or []]}),   # L1330: the polls they started (not who voted)

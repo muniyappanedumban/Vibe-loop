@@ -495,6 +495,7 @@
   "Check in",
   "Claim a seat",
   "Close trip",
+  "Food, rides and who paid",
   "Give up my seat",
   "I’m driving",
   "Mark as bought",
@@ -1511,6 +1512,15 @@
   "Tap again to delete it for good",
   "Tap to agree"
  ],
+ "*:EventPlan": [
+  "Add a choice",
+  "Add it",
+  "Cancel",
+  "Change it",
+  "Save",
+  "Set the share",
+  "Take away"
+ ],
  "*:EventShare": [
   "Add to my plans",
   "Send the date"
@@ -1932,6 +1942,12 @@
   "Logo and colour",
   "No colour",
   "Remove logo"
+ ],
+ "*:HoodShop": [
+  "Cancel",
+  "Show a product",
+  "Show it here",
+  "Take my product away"
  ],
  "*:HookRow": [
   "No hook"
@@ -3016,6 +3032,7 @@
   "Open their page",
   "Order again",
   "Pay now",
+  "Play while you wait",
   "Save the PDF",
   "See it on the map",
   "Send",
@@ -4214,6 +4231,13 @@
   "Send another paper",
   "Send it to be checked"
  ],
+ "*:StoreManyPictures": [
+  "Other products",
+  "Save",
+  "Save all",
+  "Show more",
+  "Use in a post"
+ ],
  "*:StoreMoney": [
   "1 day",
   "Add",
@@ -4319,6 +4343,7 @@
   "No name yet",
   "One by one",
   "Paste a link",
+  "Pictures for many products",
   "Remove",
   "Save",
   "Say it in one sentence",

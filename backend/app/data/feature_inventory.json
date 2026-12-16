@@ -257,6 +257,13 @@
     "place": "The shop",
     "status": "development"
   },
+  "sharedBoard": {
+    "name": "Shared board",
+    "purpose": "People of a chat, a call or a class draw together on one board: pen, colours, text, undo, and saving it as a picture. Only their phones can open the drawing",
+    "category": "future",
+    "place": "A chat, a call or a class",
+    "status": "development"
+  },
   "liveLocation": {
     "name": "Live location in a chat",
     "purpose": "A person shares where they are with one chat, for a time they pick. It ends by itself, and they can stop it at any moment. Adults only",

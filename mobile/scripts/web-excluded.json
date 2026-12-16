@@ -352,6 +352,7 @@
  "StreakGarden",
  "StudioTools",
  "StudyNotesExchange",
+ "SharedBoard",
  "StudySprint",
  "SunriseNotes",
  "SwipeSplit",
@@ -387,5 +388,7 @@
  "WordMessages",
  "WorkoutPair",
  "YourActivity",
- "LiftParcel"
+ "LiftParcel",
+ "ShopStoreManyPictures",
+ "EventPlan"
 ]

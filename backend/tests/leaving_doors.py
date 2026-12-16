@@ -84,6 +84,8 @@ KEPT = {
         "GET /conv/{cid}/listen", "POST /conv/{cid}/listen"],
     "all my chat files (more_chat.py, vibeloop5): only files of chats the caller is in now; the one name is the chat's title, as the chat list shows it (chats stay for the other side); who sent a file is an id": [
         "GET /me/files/all"],
+    "the shared board (shared_board.py, vibeloop7): its one name is asked with gone_for; the live events carry a name only when that person just opened it, to people who haven't blocked them": ["GET /conv/{cid}/board", "POST /conv/{cid}/board", "POST /conv/{cid}/board/want", "POST /conv/{cid}/board/keys",
+        "POST /conv/{cid}/board/marks", "DELETE /conv/{cid}/board/marks/{ref}", "POST /conv/{cid}/board/clean", "DELETE /conv/{cid}/board"],
     "keep this chat private (more_chat.py, vibeloop5): the note in the chat names only the caller, who just pressed it, through publish_msg, whose rules hold": ["PUT /conv/{cid}/private"],
     "a plan that renews by itself (pay_saved.py, vibeloop5): the caller's own plan and saved way to pay; the name renewal() gives is the plan's": [
         "GET /me/subscription/auto-renew", "PUT /me/subscription/auto-renew"],
@@ -467,4 +469,10 @@ KEPT = {
     "Long posts, read by vibeloop9: every post passes the feed's own _base and _visible before its writer is named": ["GET /reads"],
     "RAJI in Lift and an order read aloud, read by vibeloop10 (16 Dec). Both take their people only from lift.search and lift.work, which ask lift._hidden first (leaving, stopped or blocked is left out). /ask and /voice name a driver's first name from that search, places of our map, and the caller's own orders without the other side's name; /sorted gives order ids; /words gives places, distance and money and never a name": [
         "POST /lift/raji/ask", "POST /lift/raji/voice", "GET /lift/raji/sorted", "GET /me/rings/{rid}/words"],
+    "Event plans and many pictures at once, read by vibeloop7 (16 Dec). Only members of the plan's chat; own_plans._name asks gone_for before anybody is named. Many pictures (shop_base.store_of, the store's own people) answers with its own products and no person": [
+        "GET /own-plans/{pid}", "PUT /own-plans/{pid}", "PUT /own-plans/{pid}/me", "POST /own-plans/{pid}/food", "DELETE /own-plans/{pid}/food/{fid}", "POST /shop/stores/{sid}/many-pictures"],
+    "The list of businesses, read by vibeloop4: names of shops and places, not people; a store (_stores) and the checked business behind a place (claimed) are left out when the owner is leaving, stopped or blocked either way; the others are one's own questions and lists": [
+        "GET /business-list", "POST /business-list/{pid}/mine", "POST /business-list/{pid}/remove", "PUT /business-lists/{lid}"],
+    "More on an answer to one's own lead form, read by vibeloop4: form names, tags, tasks and steps, only for the form's owner (_own, _resp); who answered is not in it": [
+        "GET /lead-forms/{fid}/more", "POST /lead-forms/{fid}/responses/{rid}/undo"],
 }

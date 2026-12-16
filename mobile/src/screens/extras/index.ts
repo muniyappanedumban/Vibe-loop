@@ -523,8 +523,11 @@ import { ShopTrack } from '../../shop/ShopTrack';
 Object.assign(ADDON_SCREENS, { DriverCard, DriverDay, HelpNow, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopParcel, ShopParcelNew, ShopParcels, ShopSend, ShopSendSetup, ShopTrack });
 import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money off or a stop in the shop, and "my side" (shop_cases.py); open also while the shop is off
 Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });
+import { EventPlan } from '../../own/EventPlan';
 import { ShopGuides } from '../../shop/ShopGuides';
-Object.assign(ADDON_SCREENS, { ShopGuides });      // the drawn guides of the shop (shop + shopGuides, OFF)
+import { ShopStoreManyPictures } from '../../shop/StoreManyPictures';
+Object.assign(ADDON_SCREENS, { EventPlan });      // a chat plan's food, rides and shares (ownApps + ownEventPlan, OFF)
+Object.assign(ADDON_SCREENS, { ShopGuides, ShopStoreManyPictures });      // the drawn guides of the shop (shop + shopGuides, OFF)
 // The shop: products of other pages, the brand check, a store's banners and what I want to see of banners (shopLinks, shopFeatured, OFF)
 import { ShopBrands, ShopStoreLinks } from '../../shop/StoreLinks';
 import { ShopBannerChoice, ShopMyBanners } from '../../shop/StoreBanners';
@@ -535,3 +538,6 @@ Object.assign(ADDON_SCREENS, { LiftParcel });
 // All kinds of business in one list (businessList, OFF)
 import { AllBusiness } from '../AllBusiness';
 Object.assign(ADDON_SCREENS, { AllBusiness });
+// People of a chat, a call or a class draw together (sharedBoard, OFF)
+import { SharedBoard } from '../../chat/Board';
+Object.assign(ADDON_SCREENS, { SharedBoard });

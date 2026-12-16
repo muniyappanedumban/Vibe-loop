@@ -48,7 +48,8 @@ def reckon(*, steps: dict, rule: dict, way: str, trip: int | None, later: int | 
     packed, taken, there = steps.get("packed"), steps.get("picked_up"), steps.get("delivered"); ends = way != "collect"
     said = add(yes, pack * MIN if pack is not None else None) if not later else None      # what was expected when the store said yes
     made = add((cook or {}).get("from"), cook["minutes"] * MIN) if cook and cook.get("minutes") and cook.get("from") is not None else None
-    g_ready = made or said; g_pick = add(packed or g_ready, pick * MIN if pick is not None else None) if ends else None
+    ahead = lambda t: t if t and t > now else None      # a guess that has passed says nothing about the steps after it (the same rule as lift_times.times)
+    g_ready = ahead(made or said); g_pick = ahead(add(packed or g_ready, pick * MIN if pick is not None else None)) if ends else None
     live = (job or {}).get("live"); due = (job or {}).get("due")
     g_there = None if not ends else due if due else live["at"] + live["left"] * MIN if live and taken else add(taken or g_pick, road) or later
     first = {"ready": said or made, "picked": add(said or made, pick * MIN if pick is not None else None) if ends else None}; first["arrive"] = later or (add(first["picked"], road) if ends else None)

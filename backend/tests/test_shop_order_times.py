@@ -23,6 +23,7 @@ def test_counting():
     assert short(count(1, steps=yes, rule={**R, "pick": None}))["arrive"] == (None, None, 0) and short(count(1, steps=yes, trip=None))["arrive"] == (None, None, 0)
     assert short(count(1, steps=yes, cook={"from": 0, "minutes": 20}))["ready"] == (20, None, 10)      # the kitchen says longer than the rule: late by ten
     assert short(count(12, steps=yes))["ready"] == (None, None, 0) and short(count(16, steps=yes))["ready"] == (None, None, 6)      # a guess that has passed goes, late grows
+    assert [short(count(12, steps=yes))[k][0] for k in ("picked", "arrive")] == [None, None]      # and nothing is guessed on top of it
     out = {**yes, "packed": 12 * MIN, "picked_up": 20 * MIN}; assert short(count(21, steps=out)) == {"ready": (None, 12, 0), "picked": (None, 20, 5), "arrive": (28, None, 5)}
     assert short(count(22, steps=out, job={"live": {"at": 21 * MIN, "left": 3}, "due": None}))["arrive"] == (24, None, 0) and short(count(22, steps=out, job={"live": None, "due": 50 * MIN}))["arrive"] == (50, None, 27)
     assert short(count(99, steps={**out, "delivered": 30 * MIN}, over=True))["arrive"] == (None, 30, 7) and short(count(99, steps=yes, over=True)) == none      # cancelled: no late that goes on
