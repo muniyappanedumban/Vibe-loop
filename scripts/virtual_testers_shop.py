@@ -64,7 +64,7 @@ async def run(T, a, ps):
 
     async def store(p, name) -> str:
         s = await p.req("POST", "/shop/stores", {"name": name, "kind": "grocery", "address": "1 Market Road", "pin": PIN, "lat": 12.12, "lng": 78.16, "hours": WEEK, "services": ["quick", "standard", "collect"], "orderWays": ["loopvib"], "selfDelivery": True, "quickKm": 5})
-        await p.req("POST", f"/shop/stores/{s['id']}/send"); need((await mine(p, s["id"]))["state"] == "waiting", "a new store doesn't wait for staff")
+        await p.req("POST", f"/shop/stores/{s['id']}/send"); need((await mine(p, s["id"]))["state"] in ("waiting", "open"), "a sent store neither waits nor is open")      # a kind that RAJI may open alone opens at once
         return s["id"]
 
     async def mine(p, sid): return need(next((x for x in (await p.req("GET", "/shop/mine"))["items"] if x["id"] == sid), None), "the owner doesn't see their store")
@@ -103,14 +103,16 @@ async def run(T, a, ps):
     try:
         await step("admin: services open everywhere (local copy)", place({"shopQuick": True, "shopNormal": True, **{k: True for k in extra if k in OPEN}}))
         if not any(x["id"] == "grocery" for x in await a.req("GET", "/shop/kinds")): await step("admin: a kind of product", a.req("PUT", "/admin/shop/desks/kinds", {"values": {"add": "grocery = Grocery"}, "reason": WHY}))
-        sid = await step("shop C1: a store waits for staff", store(owner, f"Kaveri {T.RUN}")); sid2 = await step("shop C1: a store waits for staff", store(other, f"Selvi {T.RUN}"))
+        sid = await step("shop C1: a store is sent", store(owner, f"Kaveri {T.RUN}")); sid2 = await step("shop C1: a store is sent", store(other, f"Selvi {T.RUN}"))
         if not (sid and sid2): T.NOT.append("every shop step after opening a store: no store could be made"); return
 
         async def early(): d = await owner.req("POST", f"/shop/stores/{sid}/products", {"name": "Too early", "price": 100, "kindId": "grocery", "stock": 1, "key": key()}); need(d["state"] != "live", "a store without staff's yes has a product on sale")
-        await step("shop C1: nothing on sale before staff say yes", early())
+        waits = [x for p, x in ((owner, sid), (other, sid2)) if (await mine(p, x))["state"] == "waiting"]
+        if sid in waits: await step("shop C1: nothing on sale before staff say yes", early())
+        else: T.NOT.append("nothing on sale before staff say yes (C1): this kind of store opens at once in this build")
         desks = {x["key"] for x in (await a.req("GET", "/admin/shop"))["desks"]}
-        if "sellers" not in desks: T.NOT.append("staff say yes to a store (C1, J1): the sellers desk isn't in this build; the local database was used")
-        for s in (sid, sid2): await step("shop C1: staff say yes", say_yes("sellers", s) if "sellers" in desks else asyncio.to_thread(open_by_hand, s))
+        if waits and "sellers" not in desks: T.NOT.append("staff say yes to a store (C1, J1): the sellers desk isn't in this build; the local database was used")
+        for s in waits: await step("shop C1: staff say yes", say_yes("sellers", s) if "sellers" in desks else asyncio.to_thread(open_by_hand, s))
         first = await step("shop C2: add a product", product(owner, sid, f"Ragi mix {T.RUN}", 50)); second = await step("shop C2: add a product", product(other, sid2, f"Blue sari {T.RUN}", 50, 89000)); fresh = await step("shop C2: add a product", product(owner, sid, f"Idli batter {T.RUN}", 50, 4500, True))
         if not (first and second and fresh): T.NOT.append("every step that buys: a product could not be put on sale"); return
 
