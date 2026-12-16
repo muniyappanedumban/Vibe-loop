@@ -9,7 +9,7 @@ from app.providers.common import ProviderError, ProviderRefused
 from app.routes_money import checkout_provider, create_order, usable
 
 KEYS = {"phonepe": {"mode": "test", "clientId": "cid", "clientSecret": "csec", "webhookSecret": "user1:pass1"},
-        "paytm": {"mode": "test", "mid": "MID1", "merchantKey": "0123456789abcdef"}, "payu": {"mode": "test", "merchantKey": "mk", "salt": "sa"}}
+        "paytm": {"mode": "test", "mid": "MID1", "merchantKey": "k" * 16}, "payu": {"mode": "test", "merchantKey": "mk", "salt": "sa"}}
 MODS = {"phonepe": phonepe, "paytm": paytm, "payu": payu}
 
 class R:

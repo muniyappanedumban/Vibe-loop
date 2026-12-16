@@ -113,7 +113,11 @@ def _raji(db: Session, u: M.User) -> bool:
     return bool(feature(db, u, "rji") and feature(db, u, "rajiMapWords"))
 
 ID = r"^[a-f0-9]{16,40}$"
-def _dir(u: M.User, fid: str) -> str: return os.path.join(_media(), ".flight", re.sub(r"\W", "", u.id), fid)
+def _dir(u: M.User, fid: str) -> str:
+    from .storage import inside
+    home = inside(os.path.join(_media(), ".flight"), re.sub(r"\W", "", u.id)); d = inside(home, fid) if home else None
+    if d is None: raise HTTPException(422, "Please start the video again")
+    return d
 
 def sweep(now: float | None = None) -> int:
     """Pictures of a flight nobody finished go after an hour."""

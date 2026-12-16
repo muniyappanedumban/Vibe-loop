@@ -272,9 +272,9 @@ export function RjiAi() {
         <tr><td>Text to video ON</td><td><Toggle on={studio.textToVideo === true} label="textToVideo" disabled={busy} onClick={() => saveStudio({ textToVideo: !studio.textToVideo })} /></td></tr>
       </tbody></table>
       <h4>Pictures and videos made by AI</h4>
-      <p className="muted">{['textToImage', 'textToVideo'].every(k => /^none|missing/.test(studio.engines[k] ?? 'none')) ? 'Not available yet. Both stay OFF until a server that can run them is added and tested. People see nothing of them.' : 'An engine is on the server. People see only what is ON.'}</p>
+      <p className="muted">{['textToImage', 'textToVideo'].every(k => /^(?:none|.*missing)/.test(studio.engines[k] ?? 'none')) ? 'Not available yet. Both stay OFF until a server that can run them is added and tested. People see nothing of them.' : 'An engine is on the server. People see only what is ON.'}</p>
       <table className="tbl"><tbody>
-        <tr><td>Text to picture ON</td><td><Toggle on={studio.textToImage === true} label="textToImage" disabled={busy || /^none|missing/.test(studio.engines.textToImage ?? 'none')} onClick={() => saveStudio({ textToImage: !studio.textToImage })} /></td></tr>
+        <tr><td>Text to picture ON</td><td><Toggle on={studio.textToImage === true} label="textToImage" disabled={busy || /^(?:none|.*missing)/.test(studio.engines.textToImage ?? 'none')} onClick={() => saveStudio({ textToImage: !studio.textToImage })} /></td></tr>
       </tbody></table>
       <p className="muted">Jobs: {Object.entries(studio.jobs).map(([k, v]) => `${k} ${v}`).join(' · ')}</p>
     </Card>}

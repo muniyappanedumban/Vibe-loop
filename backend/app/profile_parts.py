@@ -14,7 +14,7 @@ The person's own choices: GET/PUT /me/profile-parts, kept in users.profile["part
 import re
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, object_session
 from . import models as M

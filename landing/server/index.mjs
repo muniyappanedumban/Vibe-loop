@@ -153,7 +153,10 @@ export const memberPath = path => MEMBER.some(r => r.test(path)) || fileOf(path)
 const KEEP = ['content-length', 'content-range', 'accept-ranges', 'etag', 'last-modified', 'location', 'content-type', 'cache-control', 'x-robots-tag', 'referrer-policy', 'vary', 'content-language'];
 async function memberPage(req, res, cfg) {
   const [path, q] = req.url.split('?'); const look = /(?:^|&)look=(light|dark|glass)(?:&|$)/.exec(q || '')?.[1]; const get = /(?:^|&)get=1(?:&|$)/.test(q || '');
-  const file = fileOf(path); const to = new URL((file ? '' : '/_site') + path, new URL(cfg.apiOrigin).origin); if (look) to.searchParams.set('look', look); if (get) to.searchParams.set('get', '1');
+  const file = fileOf(path); const api = new URL(cfg.apiOrigin).origin;
+  const to = new URL(file ? (path.startsWith('/hls/') ? `${api}/hls/${path.slice(5)}` : `${api}/media/${path.slice(7)}`) : `${api}/_site/${path.slice(1)}`);   // the host and the first folder are always ours
+  if (to.origin !== api) return json(res, 404, { detail: 'Not found' });
+  if (look) to.searchParams.set('look', look); if (get) to.searchParams.set('get', '1');
   const fwd = (to.protocol === 'https:' ? httpsRequest : httpRequest)(to, { method: req.method, timeout: 15_000, headers: { 'user-agent': req.headers['user-agent'] || '', accept: '*/*', 'x-forwarded-for': clientIp(req, cfg), ...(file ? Object.fromEntries(['range', 'if-range', 'if-none-match'].filter(k => req.headers[k]).map(k => [k, req.headers[k]])) : {}) } }, r => {
     const h = Object.fromEntries(KEEP.filter(k => r.headers[k]).map(k => [k, r.headers[k]]));
     if (/html/.test(h['content-type'] || '')) h['Content-Security-Policy'] = `default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' https: ${to.origin}; media-src 'self' https: ${to.origin}; base-uri 'none'; form-action 'self'; frame-ancestors ${path.startsWith('/embed/') ? '*' : "'none'"}`;

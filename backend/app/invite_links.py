@@ -78,7 +78,7 @@ def _rewards_on(db: Session, u: M.User) -> bool:
 def real_friends(db: Session, uid: str) -> int:
     """How many of those who named this person are really somebody else and really use LoopVib."""
     from sqlalchemy import func, select
-    from .activity import ActiveDay, IST, today
+    from .activity import ActiveDay, IST
     from .leaving import gone_for
     import datetime as dt
     days, month = _limit(db, "inviteActiveDays", 7), _limit(db, "inviteMonth", 10); old = M.now_ms() - days * 86_400_000
