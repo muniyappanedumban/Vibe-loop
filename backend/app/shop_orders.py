@@ -89,6 +89,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
             db.add(LN(id=lid, part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["product"].title[:120], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
             taken += [(c["productId"], c["variantId"] or "", c["qty"] * l["qty"]) for c in inside] if inside else [(i.product_id, v.id if v else "", l["qty"])]
         if qp["offer"] and not db.execute(update(S.ShopOffer).where(S.ShopOffer.id == qp["offer"]["id"], or_(S.ShopOffer.most_uses.is_(None), S.ShopOffer.used < S.ShopOffer.most_uses)).values(used=S.ShopOffer.used + 1)).rowcount: raise _reply("changed", "This offer has just ended", js)
+        if qp["offer"] and B.used_up(db, u.id, [x for x in B.offers(db) if x["id"] == qp["offer"]["id"]], but=o.id): raise _reply("changed", "You have already used this offer", js)      # counted again behind the lock of the line above: a second order at the same moment waits there
     h = K.key_of(u.id, key)
     try: K.hold(db, u, h, taken, B.setting(db, "holdMin"))
     except HTTPException as e: raise _reply("sold_out", e.detail["message"], js) from None

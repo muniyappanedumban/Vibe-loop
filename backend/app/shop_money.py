@@ -165,9 +165,10 @@ def offer_off(o: dict, goods: int, where: dict, at: int) -> int:
 
 def check_offer(r: dict, own: bool) -> dict:
     """What an offer gives, or 422. own: a store's own offer, so it is about its own products only."""
-    if bad := set(r) - {"amount", "bps", "most", "leastOrder", "freeDelivery", "scope"}: raise HTTPException(422, f"Unknown: {sorted(bad)[0][:40]}")
+    if bad := set(r) - {"amount", "bps", "most", "leastOrder", "freeDelivery", "scope", "perPerson"}: raise HTTPException(422, f"Unknown: {sorted(bad)[0][:40]}")
     for k, most in (("amount", MOST), ("bps", 10_000), ("most", MOST), ("leastOrder", MOST)):
         if r.get(k) is not None: whole(r[k], k, 1, most)
+    if r.get("perPerson") is not None: whole(r["perPerson"], "Uses for one person", 1, 1000)
     if not (r.get("amount") or r.get("bps") or r.get("freeDelivery") is True): raise HTTPException(422, "Say what the offer gives")
     sc = r.get("scope") or {}; may = {"pin", "city", "state", "category", "service"} | (set() if own else {"store", "person", "brand", "plan"})
     if not isinstance(sc, dict) or set(sc) - may: raise HTTPException(422, "Unknown place or group")

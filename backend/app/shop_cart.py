@@ -60,7 +60,7 @@ def build(db: Session, u: M.User, lines: list[dict], ways: dict, addr: S.ShopAdd
             pt["json"]["next"] = MO.next_step(rules, "delivery", w, L.now, base, one["metres"], one["grams"]) if chosen in ("quick", "standard") else None
         if not chosen or not next(w for w in ws if w["id"] == chosen)["open"]: bad = True
         ask.append({**one, "service": chosen})
-    offers = [o for o in B.offers(db) if L.on("shopOffers")] if not bad else []
+    offers = [o for o in B.offers(db) if L.on("shopOffers")] if not bad else []; gone_for_me = B.used_up(db, u.id, offers); offers = [o for o in offers if o["id"] not in gone_for_me]
     q = MO.quote(ask, rules, where, L.now, offers, code) if ask and not bad else None; goods = sum(l["price"] * l["qty"] for p in parts.values() for l in p["json"]["lines"] if not l["problem"])
     costs = [{"key": "goods", "name": "Products", "amount": q["goods"] if q else goods}]
     if q:
