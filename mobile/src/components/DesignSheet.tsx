@@ -22,6 +22,6 @@ export const DesignSheet = forwardRef<SheetRef, { ops: Op[]; w: number; h: numbe
       : o.t === 'text' ? <SvgText key={i} x={o.x} y={o.y} fontSize={o.size} fontWeight={o.weight ?? '400'} fill={o.fill} textAnchor={o.anchor ?? 'start'}>{o.text}</SvgText>
       : o.t === 'circle' ? <Circle key={i} cx={o.x} cy={o.y} r={o.r} fill={o.fill} />
       : o.t === 'path' ? <Path key={i} d={o.d} fill={o.fill ?? 'none'} stroke={o.stroke} strokeWidth={o.sw} fillRule={o.stroke ? undefined : 'evenodd'} strokeLinejoin="round" strokeLinecap="round" opacity={o.opacity} />
-      : (o.n ? photo2Uri : photoUri) ? <SvgImage key={i} x={o.x} y={o.y} width={o.w} height={o.h} href={{ uri: (o.n ? photo2Uri : photoUri)! }} preserveAspectRatio={o.top ? 'xMidYMin slice' : 'xMidYMid slice'} /> : null)}
+      : (o.n ? photo2Uri : photoUri) ? <SvgImage key={i} x={o.x} y={o.y} width={o.w} height={o.h} href={{ uri: (o.n ? photo2Uri : photoUri)! }} preserveAspectRatio={o.meet ? 'xMidYMid meet' : o.top ? 'xMidYMin slice' : 'xMidYMid slice'} /> : null)}
   </G></Svg>;
 });

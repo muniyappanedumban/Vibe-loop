@@ -4,13 +4,14 @@ One sentence and, if the person likes, a photo become ad pictures. No picture-ma
 person's own words; this file only reads the sentence, cuts the subject out of the photo, finds older ads and designs, and puts the finished layers into
 a short video with plain ffmpeg. A price, offer, place or name that the person did not write never appears.
   POST /ads/pictures/read  {text}                          -> {title, facts, price, unit, shop}   everything in it is a piece of the sentence
-  POST /ads/pictures/cut   {url, keep, drop}               -> {url, show}    own photo; keep and drop are the person's touch-up marks
+  POST /ads/pictures/cut   {url, keep, drop, look, whole}  -> {url, show, width, height}    own photo; keep and drop are the person's touch-up marks; whole: no cutting, only the look
+  GET  /ads/pictures/drafts, PUT /ads/pictures/drafts/{id}, DELETE ...   the person's own unfinished ad pictures, so one begun on the phone opens on the website
   GET  /ads/pictures/find?q=                               -> {designs, ads}   ready-made designs and the person's own ads
   POST /ads/pictures/video {layers|pages, size, effect, sec, sound?, voice?} -> {mp4, seconds, sound, soundCredit}
 Counting, limits for the day and month, plans and prices are the Design maker's (maker.py: tools adpic and advid, POST /maker/use)."""
 import base64, binascii, io, os, re, secrets, subprocess, tempfile, threading
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -68,8 +69,23 @@ def read_it(b: ReadIn, u: M.User = Depends(current_user), db: Session = Depends(
 class Mark(BaseModel): x: float = Field(ge=0, le=1); y: float = Field(ge=0, le=1); r: float = Field(gt=0, le=0.3)      # parts of the width and height; r of the longer side
 class CutIn(BaseModel):
     url: str = Field(max_length=200, pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$"); keep: list[Mark] = Field(default_factory=list, max_length=300); drop: list[Mark] = Field(default_factory=list, max_length=300)
+    look: Literal["plain", "warm", "bright", "evening", "mono", "dots"] = "plain"; whole: bool = False
 
 BIG = 1400
+
+def looked(img, look: str):
+    """One of six looks on the colours only; the see-through part stays as it is. Sums on the photo's own pixels, no model."""
+    import cv2, numpy as np
+    if look == "plain": return img
+    c = img[:, :, :3].astype(np.float32) / 255; g = (c @ np.array([0.114, 0.587, 0.299], np.float32))[:, :, None]
+    if look == "warm": c = c * np.array([0.86, 1.0, 1.1], np.float32) + 0.015
+    elif look == "bright": c = g + (np.power(c, 0.8) - g) * 1.15
+    elif look == "evening": c = (c - 0.5) * 1.08 + 0.46; c = c * np.array([0.78, 0.94, 1.14], np.float32)
+    elif look == "mono": c = np.repeat((g - 0.5) * 1.15 + 0.5, 3, axis=2)
+    else:      # dots: fewer colours, and a pattern of small dots in the darker parts
+        c = cv2.bilateralFilter(c, 7, 0.15, 5); c = np.floor(np.clip(g + (c - g) * 1.5, 0, 1) * 4 + 0.5) / 4; n = max(5, max(c.shape[:2]) // 130)
+        yy, xx = np.mgrid[:c.shape[0], :c.shape[1]]; r = ((yy % n) - n / 2) ** 2 + ((xx % n) - n / 2) ** 2; c = np.where((r[:, :, None] < (1 - g) * (n * n) * 0.16) & (g < 0.6), c * 0.62, c)
+    out = img.copy(); out[:, :, :3] = np.clip(c * 255, 0, 255).astype(np.uint8); return out
 
 def touched(img, cut, keep: list, drop: list):
     """The whole photo with the cut as its see-through part, then the person's marks: keep brings the photo back there, drop takes it away. Cropped to what is left."""
@@ -96,7 +112,8 @@ def cut(b: CutIn, u: M.User = Depends(write_limit("photo_sticker")), db: Session
         path = render.path_of(b.url)
         if not path: raise HTTPException(404, "This photo isn't here any more")
         img = ME.load(path)[:, :, :3]; k = BIG / max(img.shape[:2]); img = cv2.resize(img, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else img; alpha = np.zeros(img.shape[:2], np.uint8)
-        if SM.cut_out(img, whole, BIG):      # the cut comes back cropped: find where it was
+        if b.whole: alpha[:] = 255
+        elif SM.cut_out(img, whole, BIG):      # the cut comes back cropped: find where it was
             c = cv2.imread(whole, cv2.IMREAD_UNCHANGED); ch, cw = c.shape[:2]
             if (ch, cw) == img.shape[:2]: y = x = 0
             else:
@@ -106,6 +123,7 @@ def cut(b: CutIn, u: M.User = Depends(write_limit("photo_sticker")), db: Session
         elif not b.keep: raise HTTPException(422, "Nothing stands out in this photo. Paint over what to keep, or use the whole photo")
         out = touched(img, alpha, b.keep, b.drop)
         if out is None: raise HTTPException(422, "Nothing is left of the picture. Undo the last touch-up")
+        out = looked(out, b.look)
         if not cv2.imwrite(tmp, out): raise HTTPException(503, "The picture couldn't be saved just now")
     finally:
         SM._cutting.release(); render.release(path)
@@ -113,6 +131,41 @@ def cut(b: CutIn, u: M.User = Depends(write_limit("photo_sticker")), db: Session
     new, url = render._new_media(db, u.id, tmp, "image", "image/png", "png", mf); new.public = False; new.name = "cutout.png"; db.commit()
     name = url.split("/")[-1]; storage.commit(os.path.join(render.media_dir(), name), name, "image/png")
     return {"url": url, "show": signed_attachment({"url": url})["url"], "width": int(out.shape[1]), "height": int(out.shape[0])}
+
+
+# ---------------------------------------------------------------- unfinished ones
+DRAFTS = 20
+class DraftIn(BaseModel):
+    """Only the person's own words and choices; the photos are named by their own media addresses."""
+    text: str = Field("", max_length=300); title: str = Field("", max_length=60); facts: list[str] = Field(default_factory=list, max_length=4); price: str = Field("", max_length=24); unit: str = Field("", max_length=24); shop: str = Field("", max_length=40)
+    design: str = Field("", max_length=24); colour: str = Field("", max_length=24); look: str = Field("", max_length=12); whole: bool = False; sizes: list[Literal["story", "post", "square", "wide"]] = Field(default_factory=list, max_length=4)
+    effect: str = Field("", max_length=12); sec: int = Field(6, ge=5, le=30); sound: str | None = Field(None, max_length=40); photos: list[str] = Field(default_factory=list, max_length=6)
+
+@router.get("/ads/pictures/drafts")
+def drafts(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The photos come with a fresh short-lived address to show them; a photo that is gone is left out."""
+    need(db, u)
+    from .routes_media import signed_attachment
+    r = db.scalars(select(M.KV).where(M.KV.ns == "ad_picture_drafts", M.KV.key == u.id)).first(); items = list((r.value or {}).get("items", [])) if r else []
+    ids = {p: p.split("/")[-1].split(".")[0] for d in items for p in d.get("photos", [])}; mine = set(db.scalars(select(M.MediaFile.id).where(M.MediaFile.id.in_(ids.values()), M.MediaFile.owner_id == u.id))) if ids else set()
+    return {"items": [{**d, "photos": [{"url": p, "show": signed_attachment({"url": p})["url"]} for p in d.get("photos", []) if ids[p] in mine]} for d in items], "most": DRAFTS}
+
+@router.put("/ads/pictures/drafts/{did}")
+def keep_draft(b: DraftIn, did: str = Path(pattern=r"^[A-Za-z0-9-]{8,40}$"), u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
+    need(db, u)
+    from . import magic_edit as ME
+    from .kvutil import kv_lock
+    for p in b.photos:
+        if not re.fullmatch(r"/media/[A-Za-z0-9]+\.[a-z0-9]+", p): raise HTTPException(422, "Choose a photo")
+        ME._own(db, u, p)
+    r = kv_lock(db, "ad_picture_drafts", u.id, {"items": []}); rest = [d for d in (r.value or {}).get("items", []) if d["id"] != did]
+    r.value = {"items": [{"id": did, "at": M.now_ms(), **b.model_dump()}, *rest][:DRAFTS]}; db.commit(); return {"id": did}
+
+@router.delete("/ads/pictures/drafts/{did}")
+def drop_draft(did: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u)
+    from .kvutil import kv_lock
+    r = kv_lock(db, "ad_picture_drafts", u.id, {"items": []}); r.value = {"items": [d for d in (r.value or {}).get("items", []) if d["id"] != did]}; db.commit(); return {"ok": True}
 
 
 # ---------------------------------------------------------------- search

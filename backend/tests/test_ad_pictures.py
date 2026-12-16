@@ -77,3 +77,24 @@ def test_pages_and_what_is_refused(client, riya, on):
     go = lambda **b: client.post("/ads/pictures/video", json={"size": "square", "sec": 5, **b}, headers=riya).status_code      # noqa: E731
     assert go(pages=[png(), png(colour=(20, 20, 90, 255))], effect="page") == 200 and go() == 422 and go(layers=LAYERS, pages=[png()]) == 422 and go(pages=["x" * 200]) == 422
     assert go(layers=LAYERS, sec=31) == 422 and go(layers=LAYERS, effect="walk") == 422 and go(layers=LAYERS, voice="/media/none.m4a") in (403, 404)
+
+
+def test_six_looks_keep_the_see_through_part():
+    import numpy as np
+    img = np.random.default_rng(1).integers(0, 255, (120, 90, 4), np.uint8); made = {k: A.looked(img, k) for k in ("plain", "warm", "bright", "evening", "mono", "dots")}
+    assert all(v.shape == img.shape and (v[:, :, 3] == img[:, :, 3]).all() for v in made.values()) and (made["mono"][:, :, 0] == made["mono"][:, :, 2]).all()
+    assert (made["plain"] == img).all() and not any((made[k] == img).all() for k in ("warm", "bright", "evening", "dots"))
+
+
+def test_a_draft_is_the_owners_and_keeps_only_their_photos(client, riya, admin, on):
+    f = io.BytesIO(); Image.new("RGB", (300, 200), (200, 30, 40)).save(f, "JPEG"); url = client.post("/media", files={"file": ("a.jpg", f.getvalue(), "image/jpeg")}, headers=riya).json()["url"].split("?")[0]
+    d = {"text": "Tea ₹10", "title": "Tea", "price": "₹10", "sizes": ["story"], "photos": [url]}; p = "/ads/pictures/drafts/draft-0001"
+    assert client.put(p, json=d, headers=riya).status_code == 200 and client.put(p, json={**d, "title": "Hot tea"}, headers=riya).status_code == 200
+    i = client.get("/ads/pictures/drafts", headers=riya).json()["items"]; assert len(i) == 1 and i[0]["title"] == "Hot tea" and i[0]["photos"][0]["url"] == url
+    assert client.put(p, json=d, headers=admin).status_code in (403, 404) and client.get("/ads/pictures/drafts", headers=admin).json()["items"] == []
+    r = client.post("/ads/pictures/cut", json={"url": url, "whole": True, "look": "mono"}, headers=riya); assert r.status_code == 200 and (r.json()["width"], r.json()["height"]) == (300, 200)
+    assert client.delete(p, headers=riya).status_code == 200 and client.get("/ads/pictures/drafts", headers=riya).json()["items"] == []
+
+
+def test_the_poster_is_one_a4_page(client, riya, on):
+    r = client.post("/maker/design/pdf", json={"kind": "adpic", "png": png()}, headers=riya); assert r.status_code == 200 and base64.b64decode(r.json()["pdf"])[:4] == b"%PDF"

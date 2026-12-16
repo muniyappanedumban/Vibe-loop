@@ -141,7 +141,7 @@ def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
     db.commit(); return status(db, u, b.tool, now)
 
 # ---------------------------------------------------------------- a design as a PDF
-PAGES_MM = {"resume": (210, 297), "invitation": (148, 185), "card": (89, 51), "photo": (127, 127), "slide": (120, 150), "look": (120, 150), "style": (210, 297)}      # A4; a card that fits an envelope; a visiting card; a 5 inch square
+PAGES_MM = {"adpic": (210, 297), "resume": (210, 297), "invitation": (148, 185), "card": (89, 51), "photo": (127, 127), "slide": (120, 150), "look": (120, 150), "style": (210, 297)}      # A4; a card that fits an envelope; a visiting card; a 5 inch square
 PNG_MAX_B64 = 8_000_000; SIDE_MAX = 2600
 
 MORE_PAGES = 9
@@ -173,7 +173,7 @@ def design_pdf(kind: str, pngs: list[bytes]) -> bytes:
 def make_pdf(b: PdfIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     """One design as a PDF. Counting and paying are /maker/use; this only wraps the picture and keeps nothing."""
     import base64, binascii
-    _need(db, u, "story" if b.kind == "slide" else "photo" if b.kind == "look" else "style" if b.kind == "style" else "design")
+    _need(db, u, "story" if b.kind == "slide" else "photo" if b.kind == "look" else "style" if b.kind == "style" else "adpic" if b.kind == "adpic" else "design")
     if b.kind not in PAGES_MM: raise HTTPException(422, "That page size is not known")
     if b.more and b.kind != "slide": raise HTTPException(422, "Only a story has more than one page")
     if sum(len(x) for x in (b.png, *b.more)) > PNG_MAX_B64: raise HTTPException(413, "Too large. Use fewer slides.")
