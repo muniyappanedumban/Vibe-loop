@@ -89,7 +89,7 @@ def test_odd_days_wait_for_staff(client, riya, other, admin, on):
     u = f"/admin/counted-views/cv6/{Y}"; go = lambda w, count, note="looked at it": client.post(u, headers=w, json={"count": count, "note": note}).status_code      # noqa: E731
     assert go(riya, True) == 403 and go(admin, True, "x") == 422 and [x["id"] for x in client.get("/admin/counted-views", headers=admin).json()["items"]] == ["cv6"]
     assert go(admin, False) == 200 and (one("cv6").ok, one("cv6").out, one("cv6").held_ms) == (0, {"staff_decision": 2}, 20_000) and go(admin, False) == 409
-    assert go(admin, True) == 200 and (one("cv6").ok, one("cv6").out, one("cv6").ok_ms, one("cv6").rev) == (2, {}, 20_000, 3) and go(admin, True) == 409
+    assert go(admin, True) == 200 and (one("cv6").ok, one("cv6").out, one("cv6").ok_ms, one("cv6").rev) == (2, {}, 20_000, 2) and go(admin, True) == 409
     with SessionLocal() as db: assert [d.item_id for d in C.days(db, "u5")] == ["cv6"] and db.scalar(select(M.Audit.id).where(M.Audit.action == "views.decide"))
 
 def test_what_the_income_engine_gets(client, on):
@@ -97,7 +97,7 @@ def test_what_the_income_engine_gets(client, on):
         for i, st, ok, out in (("cva", "closed", 4, {"repeat": 1}), ("cvb", "held", 0, {}), ("cvc", "closed", 2, {})): db.add(D(item_id=i, day=Y, kind="video", author_id="u5", seen=5, ok=ok, ok_ms=ok * 40_000, held=0 if ok else 5, held_ms=0, out=out, state=st, length_sec=30 if i == "cva" else 300))
         db.commit(); setup(longFrom=60); db.expire_all(); rows, left = C.qualified(db, ["u5"], Y)
         assert [(r["ref"], r["kind"], r["units"]) for r in rows] == [("cva", "short", 4), ("cva", "watch", 2), ("cvc", "long", 2), ("cvc", "watch", 1)] and left == [("u5", "cva", "repeat", 1)]
-        assert C.qualified(db, ["u2"], Y) == ([], []) and C.changed(db, 0) == []
+        assert C.qualified(db, ["u2"], Y) == ([], []) and C.changed(db, 0) == [] and {r["rev"] for r in rows} == {0} and rows[0]["event"] == f"viewday:cva:{Y}"
 
 def test_jump_and_removed(client, riya, on):
     setup(jumpFrom=1, jumpTimes=2, jumpDays=1); video("cv7"); video("cv8"); ping(client, riya, "cv7"); back(20); ping(client, riya, "cv8")

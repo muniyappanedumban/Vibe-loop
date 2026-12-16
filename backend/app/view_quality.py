@@ -213,7 +213,7 @@ def close_one(db: Session, kind: str, item_id: str, day: str, r: dict, seen_: di
     else: seen, length = marks, (it.ended_at or 0) - (it.started_at or it.ended_at or 0)
     why = odd(db, kind, item_id, it.author_id, day, ok, r, seen_)
     return insert_once(db, D, item_id=item_id, day=day, kind=kind, author_id=it.author_id, seen=seen, ok=0 if why else ok, ok_ms=0 if why else ms, held=ok if why else 0, held_ms=ms if why else 0, out=out,
-                       length_sec=length // 1000 if length else None, state="held" if why else "closed", why=why, rules=r["v"], rev=1, by="", note="", at=M.now_ms(), changed_at=M.now_ms())
+                       length_sec=length // 1000 if length else None, state="held" if why else "closed", why=why, rules=r["v"], rev=0, by="", note="", at=M.now_ms(), changed_at=M.now_ms())
 
 
 def close_day(db: Session) -> int:
@@ -256,21 +256,27 @@ def days(db: Session, author_id: str | None = None, since: str | None = None, un
 
 def qualified(db: Session, creators: list[str] | None, day: str) -> tuple[list[dict], list[tuple]]:
     """(rows for income.count, left out as (creator, post, why, how many)) of one closed day. A day that waits for staff isn't in it; it comes when staff have said yes (changed()).
-    One row is all counted views of one post that day: the engine never hears who watched. The event names the post, the day and the day's `rev`, so asking twice counts once, and a day that was put right can count again (the old row has to be out first)."""
+    One row is all counted views of one post that day: the engine never hears who watched. The event names the post and the day, so asking twice counts once. `rev` goes up when staff decide: the engine then takes the older row out itself."""
     r = rules(db); q = select(D).where(D.state == "closed", D.day == day)
     if creators is not None: q = q.where(D.author_id.in_(creators or [""]))
     rows, left = [], []; at = int(dt.datetime.fromisoformat(day + "T12:00:00+05:30").timestamp() * 1000)
     for d in db.scalars(q.order_by(D.item_id)):
         kind = "live" if d.kind == "live" else "video" if not r["longFrom"] or d.length_sec is None else "long" if d.length_sec >= r["longFrom"] else "short"
         row = {"creator": d.author_id, "ref": d.item_id, "at": at, "rev": d.rev}
-        if d.ok: rows.append({**row, "event": f"viewday:{d.item_id}:{day}:{d.rev}", "kind": kind, "units": d.ok})
-        if d.ok_ms >= 60_000: rows.append({**row, "event": f"watchday:{d.item_id}:{day}:{d.rev}", "kind": "watch", "units": d.ok_ms // 60_000})
+        if d.ok: rows.append({**row, "event": f"viewday:{d.item_id}:{day}", "kind": kind, "units": d.ok})
+        if d.ok_ms >= 60_000: rows.append({**row, "event": f"watchday:{d.item_id}:{day}", "kind": "watch", "units": d.ok_ms // 60_000})
         left += [(d.author_id, d.item_id, k, n) for k, n in (d.out or {}).items() if n]
     return rows, left
 
+def closed_to(db: Session) -> str:
+    """The first India day that isn't closed yet, "" before the first. Only days before it may be asked from qualified(): an earlier look would find a part of the day."""
+    r = db.get(M.KV, (NS, "mark")); return ((r.value if r else None) or {}).get("day", "")
+
 def changed(db: Session, after: int, limit: int = 1000) -> list[dict]:
-    """What staff decided since then, oldest first: {day, creator, ref, counted, at}. counted True: ask qualified() for that day again. False: what was counted for that post and day goes out."""
-    return [{"day": d.day, "creator": d.author_id, "ref": d.item_id, "counted": d.ok > 0, "at": d.changed_at} for d in db.scalars(select(D).where(D.changed_at > after, D.by != "").order_by(D.changed_at, D.item_id).limit(limit))]
+    """What came after its day was closed, oldest first: a decision of staff, and a live that ended later. {day, creator, ref, counted, at}. counted True: ask qualified() for that day and post again. False: what was counted for them goes out.
+    The last five seconds are left for the next time: a decision may still be on its way into the database."""
+    return [{"day": d.day, "creator": d.author_id, "ref": d.item_id, "counted": d.ok > 0, "at": d.changed_at}
+            for d in db.scalars(select(D).where(D.changed_at > after, D.changed_at < M.now_ms() - 5000, D.state == "closed", (D.by != "") | (D.kind == "live")).order_by(D.changed_at, D.item_id).limit(limit))]
 
 def totals(db: Session, author_id: str, since: str, until: str) -> dict:
     """A creator's own numbers. A left-out view is a number with its reason, never who or which check found it."""

@@ -36,6 +36,6 @@ class ViewDay(Base):
     state: Mapped[str] = mapped_column(String(6), default="closed") # held (waits for staff) | closed
     why: Mapped[list] = mapped_column(JSON, default=list)           # why it is held: keys, staff only
     rules: Mapped[int] = mapped_column(Integer, default=0)          # the number of the rules used
-    rev: Mapped[int] = mapped_column(Integer, default=1)            # goes up with every decision: a reader sees that a day changed
+    rev: Mapped[int] = mapped_column(Integer, default=0)            # goes up with every decision: a reader sees that a day changed
     by: Mapped[str] = mapped_column(String(60), default=""); note: Mapped[str] = mapped_column(String(300), default="")
     at: Mapped[int] = mapped_column(BigInteger, default=now_ms); changed_at: Mapped[int] = mapped_column(BigInteger, default=now_ms, index=True)
