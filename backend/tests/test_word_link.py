@@ -67,6 +67,7 @@ def test_blocked_gets_nothing(client, riya, kabir, on):
 def test_the_goal_has_its_own_switch(client, on, monkeypatch):
     from app.routes_advertisers import _goals_off
     with SessionLocal() as db:
-        assert "word_link" in _goals_off(db); [monkeypatch.setitem(BASE["features"], k, True) for k in ("commentLinkAds", "adsManager")]; db.info.clear(); assert "word_link" not in _goals_off(db)
+        assert "word_link" in _goals_off(db); [monkeypatch.setitem(BASE["features"], k, True) for k in ("commentLinkAds", "adsManager")]; db.info.clear(); assert "word_link" in _goals_off(db)      # the switch alone offers nothing
+        from app import routes_advertisers as RA; was = RA.policy(db); monkeypatch.setattr(RA, "policy", lambda d: {**was, "goalsOn": ["word_link"]}); assert "word_link" not in _goals_off(db)
         with pytest.raises(Exception, match="First set the word"): W.need_set(db, "none", "u1")
         assert W.ad_counts(db, "none", "none") == {"words": 0, "sent": 0, "opened": 0}

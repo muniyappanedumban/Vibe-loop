@@ -162,15 +162,20 @@ def create_post(cid: str, b: PostIn, u: M.User = Depends(write_limit("message"))
     if b.mediaUrl:
         mf = db.get(M.MediaFile, b.mediaUrl.split("/")[-1].split(".")[0])
         if not mf or mf.owner_id != u.id or mf.scan_status == "blocked": raise HTTPException(400, "Upload the file first")
-    now = now_ms(); p = ChannelPost(channel_id=cid, text=b.text.strip(), media_url=b.mediaUrl, at=now)
+    p, n = put(db, c, u, b.text.strip(), b.mediaUrl)
+    audit(db, u.handle, "channel.post", f"{cid} {p.id} notified={n}"); db.commit()
+    return post_json(db, c, p, None)
+
+def put(db: Session, c: HushChannel, u: M.User, text: str, media: str | None) -> tuple[ChannelPost, int]:
+    """One post in a channel and a notice to everybody who didn't mute it. Also LoopVib's own channel (make_send.py)."""
+    cid = c.id; now = now_ms(); p = ChannelPost(channel_id=cid, text=text, media_url=media, at=now)
     db.add(p); c.posts = (c.posts or 0) + 1; c.last_post_at = now; db.flush()
     cap = _limit(db, u, "channelNotifyMax", 5000)
     subs = db.scalars(select(ChannelSub.user_id).where(ChannelSub.channel_id == cid, ChannelSub.muted == False, ChannelSub.user_id != u.id)  # noqa: E712
                       .order_by(ChannelSub.at.desc()).limit(cap)).all()
     for sid in subs:
         db.add(M.Notice(user_id=sid, module="chat", kind="channel", title=c.name, body=p.text[:140], route="Channel", params={"id": cid}))
-    audit(db, u.handle, "channel.post", f"{cid} {p.id} notified={len(subs)}"); db.commit()
-    return post_json(db, c, p, None)
+    return p, len(subs)
 
 @router.delete("/channels/{cid}/posts/{pid}")
 def delete_post(cid: str, pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

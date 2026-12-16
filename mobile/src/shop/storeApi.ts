@@ -5,9 +5,10 @@ import type { CashLine, Cooking, Ask, Item, ListRow, MoneyRow, MyStore, Person, 
 const e = encodeURIComponent; const at = (id: string, p = '') => `/shop/stores/${e(id)}${p}`;
 const ask = (o: Record<string, string | null | undefined>) => { const q = Object.entries(o).filter(([, v]) => v).map(([k, v]) => `${k}=${e(v!)}`).join('&'); return q ? `?${q}` : ''; };
 export type PaperRead = { readable: boolean; number: string | null; numbers: string[]; ends: string | null; fits: Record<'name' | 'pin' | 'form' | 'time', boolean | null>; says: string[] };
-export type HelpRow = { title: string; sub: string; to: string; params: Record<string, unknown>; price?: number | null; picture?: string | null; url?: string };
+export type OneOrder = { key: string; source: string; sourceName: string; id: string; number: string; state: string; title: string; total: number | null; answerBy: number | null; at: number | null; next: string[]; url: string | null };
+export type HelpRow = { app?: string; title: string; sub: string; to: string; params: Record<string, unknown>; price?: number | null; picture?: string | null; url?: string };
 export type HelpAnswer = { say: string; rows: HelpRow[]; chips: { label: string; to: string; params: Record<string, unknown> }[]; from: string | null; person: boolean; heard?: string; speak?: { engine?: string; text?: string; lang?: string; rate?: number; url?: string } | null };
-export type StorePapersJson = { papers: { paper: string; name: string; how: 'needed' | 'optional'; state: 'missing' | 'looking' | 'again' | 'ended' | 'right'; until: number | null; why: string | null; doc: string | null }[]; by: string; closed: boolean; ok: boolean };
+export type StorePapersJson = { papers: { paper: string; name: string; how: 'needed' | 'optional'; state: 'missing' | 'looking' | 'again' | 'ended' | 'right'; until: number | null; why: string | null; doc: string | null; ask?: string | null; due?: number | null; photo?: boolean; number?: boolean; ends?: boolean; tries?: number; second?: boolean }[]; by: string; closed: boolean; ok: boolean };
 export type ItemBody = Partial<Omit<Item, 'id' | 'storeId' | 'state' | 'variants' | 'stock'>> & { stock?: number | null; state?: 'draft' | 'live' | 'hidden' };
 export const keep = {
   mine: () => call<{ items: MyStore[] }>('GET', '/shop/mine'),
@@ -53,6 +54,7 @@ export const keep = {
   addOffer: (id: string, b: Record<string, unknown>) => call<StoreOffer>('POST', at(id, '/offers'), b),
   stopOffer: (id: string, oid: string) => call<StoreOffer>('POST', at(id, `/offers/${e(oid)}/stop`), {}),
   readPaper: (id: string, what: string, file: string) => call<PaperRead>('POST', at(id, '/papers/read'), { what, file }, 60000),
+  lookPaper: (id: string, paper: string) => call<{ paper: string; says: string[] }>('PUT', at(id, `/papers/${e(paper)}/read`), {}, 60000),
   papers: (id: string) => call<StorePapersJson>('GET', at(id, '/papers')),
   readSlip: (id: string, b: { url?: string; text?: string }) => call<{ numbers: { number: string; kind: string; follows: boolean | null }[]; say: string }>('POST', at(id, '/slip/read'), b, 60000),
   alerts: (id: string) => call<StoreAlerts>('GET', at(id, '/alerts')),
@@ -63,6 +65,10 @@ export const keep = {
   wallet: (side: string) => call<{ left: number; closed: boolean; canAdd: boolean; smallest: number | null; needed: boolean; lines: { id: string; what: string; why: string; amount: number; at: number }[] }>('GET', `/shop/wallet?side=${e(side)}`),
   addToWallet: (b: { side: string; amount: number; key: string }) => call<{ payUrl: string; orderId: string; testMode: boolean }>('POST', '/shop/wallet/add', b),
   leaveWallet: (side: string) => call<{ goesBack: number }>('POST', '/shop/wallet/leave', { side }),
+  oneList: (id: string) => call<{ items: OneOrder[]; today: { source: string; name: string; orders: number; total: number }[] }>('GET', at(id, '/one-list')),
+  ownStep: (jid: string, step: string) => call('POST', `/own-jobs/${e(jid)}/${step}`, {}, 30000),
+  grow: (id: string) => call<{ videos: number; seen: number; best: number | null; postAt: string | null; least: number }>('GET', at(id, '/grow')),
+  ownAsk: (b: { text?: string; url?: string }) => call<HelpAnswer>('POST', b.url ? '/own-apps/ask/voice' : '/own-apps/ask', b, 60000),
   help: () => call<{ order: { id: string; number: string; say: string } | null; tickets: number; stores: { id: string; name: string }[]; driver: boolean; raji: boolean; voice: boolean }>('GET', '/shop/help'),
   ask: (b: { text?: string; url?: string; side: string; storeId?: string; partId?: string; productId?: string }) => call<HelpAnswer>('POST', b.url ? '/shop/help/voice' : '/shop/help/ask', b, 60000),
   seen: (id: string) => call<any>('GET', at(id)),

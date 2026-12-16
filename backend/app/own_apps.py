@@ -44,9 +44,9 @@ def need(db: Session, u: M.User) -> None:
 
 def may(db: Session, app: str, part: str, u: M.User, store: S.ShopStore | None = None) -> bool:
     """The admin's lines per app and place. Without that desk nothing is open."""
-    try: from .shop_own_apps import may as line
+    try: from .shop_own_apps import may_for
     except ModuleNotFoundError: return part in ("shown", "opens")      # the App Family row alone decides then
-    return bool(line(db, app, part, store.state_code if store else (u.state or None), store.district if store else None, store.id if store else None))
+    return may_for(db, app, part, u, store)
 
 def row_of(db: Session, aid: str) -> dict:
     a = F.live(db)["apps"].get(aid)
@@ -65,7 +65,7 @@ def listed(db: Session, u: M.User, platform: str) -> dict:
     have = {x.app: x for x in db.scalars(select(L).where(L.user_id == u.id))}; out = []
     for aid, a in sorted(F.live(db)["apps"].items(), key=lambda kv: kv[1].get("order", 99)):
         if a.get("selfApp") or not a.get("enabled"): continue
-        if not may(db, aid, "shown", u): continue
+        if not may(db, aid, "shown", u) or not F._for(db, a, u): continue      # partner apps: stores or drivers only
         x = have.get(aid); here = F._shown_here(a, u); url = lambda p: (a.get(p) or {}).get("url") if (a.get(p) or {}).get("enabled", True) else None  # noqa: E731, B023
         out.append({"id": aid, "name": a["name"], "line": a.get("tagline", ""), "iconUrl": a.get("iconUrl") or None, "here": here, "link": F._link(a, platform) if here and may(db, aid, "opens", u) else None, "stores": {"android": url("android") or None, "ios": url("ios") or None},
                     "on": x.wanted if x else True, "tell": bool(x and x.tell), "canJoin": here and may(db, aid, "inside", u) and server(db, aid).connected, "joined": {"asked": "waiting", "yes": "yes"}.get(x.state, "no") if x else "no"})

@@ -31,12 +31,12 @@ def on_move(db: Session, o, p, was: str, to: str) -> None:
     s = db.get(S.ShopStore, p.store_id); now = M.now_ms(); v = rules(s)
     if not v["on"] or not B.open_now(s, now)["open"] or quiet(v, now): return
     who = [i for i in B.people_of(db, s, "orders") if not muted(db, s.id, i)]; left = int(((p.answer_by or now) - now) / 1000)
-    if who and left > 0: ring.start(db, rid(p.id), who, "order", "ShopStoreOrder", {"id": s.id, "part": p.id}, min(left, B.setting(db, "ringSec")))
+    if who and left > 0: ring.start(db, rid(p.id), who, "order", "ShopStoreOrder", {"id": s.id, "part": p.id}, min(left, B.rule(db, "ringSec", s)))
 O.ON_MOVE.append(on_move)
 
 def _view(db: Session, u: M.User, s: S.ShopStore) -> dict:
     ids = B.people_of(db, s, "orders"); boss = _boss(db, u, s); seen = ids if boss else [i for i in ids if i == u.id]; names = {x.id: x.name for x in (db.get(M.User, i) for i in seen) if x}
-    return {**rules(s), "mayChange": boss, "seconds": B.setting(db, "ringSec"), "people": [{"id": i, "name": names.get(i, ""), "me": i == u.id, "on": not muted(db, s.id, i)} for i in seen if i in names]}
+    return {**rules(s), "mayChange": boss, "seconds": B.rule(db, "ringSec", s), "people": [{"id": i, "name": names.get(i, ""), "me": i == u.id, "on": not muted(db, s.id, i)} for i in seen if i in names]}
 def _boss(db: Session, u: M.User, s: S.ShopStore) -> bool:
     if s.owner_id == u.id: return True
     r = db.get(S.ShopStaff, (s.id, u.id)); return bool(r and r.role == "manager")

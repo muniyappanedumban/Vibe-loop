@@ -40,7 +40,7 @@ def test_the_store_answers_and_cannot_review_itself(x):
     assert ok(x.c.put(a, headers=x.seller, json={"text": "Sorry, we hurry now"}))["answer"]["text"] and ok(x.c.get(url(x.rice), headers=x.buyer))["items"][0]["answer"]["text"] == "Sorry, we hurry now"
     with SessionLocal() as db: assert db.scalar(select(M.Notice).where(M.Notice.route == "ShopReviews")).params == {"id": x.rice}
     assert ok(x.c.get(f"/shop/stores/{x.sid}/reviews", headers=x.seller))["items"][0]["product"]["name"] == "Rice"
-    assert x.c.delete(f"/me/reviews/{r['id']}", headers=x.seller).status_code == 404
+    no = x.c.delete(f"/me/reviews/{r['id']}", headers=x.seller); assert no.status_code == 404
 
 def test_erasing_the_writer_takes_the_stars_back(x):
     from app.shop_erase import erase

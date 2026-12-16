@@ -27,14 +27,14 @@ router = APIRouter(tags=["shop"]); B = S.ShopBanner
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); DAY = 86_400_000; MINE = "shopbanners"
 # page -> the promotion surface it uses. A page that isn't here can't have a banner.
 PAGES = {"home": "shophome", "kind": "shopkind", "search": "shopsearch", "list": "shoplist", "open": "shopopen", "foot": "shopfoot", "side": "shopside", "driver": "driverhome"}
-PAGE_NAMES = {"home": "Shop home", "kind": "Each kind", "search": "Search", "list": "Lists", "open": "Opening", "foot": "App and web", "side": "Web", "driver": "Driver"}
+PAGE_NAMES = {"home": "Shop home", "kind": "Each kind", "search": "Search", "list": "Lists", "open": "Shop opens", "foot": "App and web", "side": "Web", "driver": "Driver"}
 SIZES = {"wide": "Wide", "line": "Line", "card": "Card", "slim": "Slim", "tall": "Tall", "full": "Full"}
 OWN_PAGES = ("open", "driver")      # never for sale, whatever is set
 _S = lambda name, page, size, most, per_day, who, **k: {"name": name, "page": page, "size": size, "most": most, "perDay": per_day, "who": who, "pos": 0, "on": False, **k}      # noqa: E731
 START = {"home_top": _S("Top, swipes", "home", "wide", 4, 3, ["store", "brand"]), "kind_top": _S("Top of a kind", "kind", "wide", 1, 3, ["store", "brand"]), "search_words": _S("Search words", "search", "line", 1, 20, ["store"]),
          "between": _S("Between products", "list", "card", 1, 5, ["store"], every=8), "open_full": _S("Full screen", "open", "full", 1, 1, []), "foot": _S("Footer", "foot", "slim", 1, 20, []),
          "side": _S("Side of the page", "side", "tall", 2, 3, ["brand"]), "driver_home": _S("Driver home", "driver", "wide", 3, 2, [])}
-TAKES = ("waiting", "approved"); UNITS = {"day": 60, "week": 12, "month": 12, "own": 366}; AHEAD = 366      # how many of each; how many days ahead
+TAKES = ("waiting", "approved"); UNITS = {"day": 60, "week": 12, "month": 12, "own": 366, "pack": 366}; AHEAD = 366      # how many of each; how many days ahead
 
 
 # ---------------------------------------------------------------- places
@@ -104,8 +104,8 @@ def _money():
     except ImportError: return None
     return BM
 
-def price_of(db: Session, st: S.ShopStore | None, slot: str, s: dict, video: bool, kind: str | None, area: str, frm: int, to: int, unit: str) -> dict:
-    BM = _money(); q = BM.quote(db, st, slot=slot, size=s["size"], video=video, kind=kind, area=area, from_at=frm, until_at=to, unit=unit) if BM else None
+def price_of(db: Session, st: S.ShopStore | None, slot: str, s: dict, video: bool, kind: str | None, area: str, frm: int, to: int, unit: str, package: str | None = None) -> dict:
+    BM = _money(); q = BM.quote(db, st, slot=slot, size=s["size"], video=video, kind=kind, area=area, from_at=frm, until_at=to, unit={"own": "dates"}.get(unit, unit), package=package) if BM else None
     return q or {"price": None, "gst": None, "total": None, "inPlan": False, "why": "No price yet", "lines": []}
 
 def _back(db: Session, b: B, why: str) -> None:
@@ -119,8 +119,14 @@ def paid(db: Session, booking_id: str, pay_order_id: str | None) -> B:
     b = db.get(B, booking_id)
     if not b: raise HTTPException(404, "Not found")
     kv_lock(db, "shopbannerlock", b.slot_id); b = db.get(B, booking_id, with_for_update=True, populate_existing=True)
-    if b.state not in ("draft", "paying"):      # the same payment told twice
-        return b
+    if b.state not in ("draft", "paying"):
+        if not pay_order_id or pay_order_id == b.pay_order_id and b.paid_at: return b      # the same payment told twice
+        if not b.paid_at:      # paid after it was cancelled or its days were over: all of it goes back
+            b.pay_order_id, b.paid_at, b.pay_state = pay_order_id, M.now_ms(), "paid"; _back(db, b, "It was cancelled before the money came"); _tell(db, b, "Your money comes back", "This banner was cancelled before the payment came.")
+        else:      # a second payment for the same booking
+            from .shop_pay import start_refund
+            o = db.get(M.Order, pay_order_id); start_refund(db, o.id, o.amount, "Banner. Paid twice") if o else None
+        db.flush(); return b
     s = slots(db).get(b.slot_id); now = M.now_ms(); b.pay_order_id, b.paid_at, b.pay_state = pay_order_id, now, "plan" if b.in_plan else "paid"
     if not s or b.until_at <= now or free(db, s, b.slot_id, b.kind_id, b.words or [], b.area, max(b.from_at, 0), b.until_at, b.id) < 1:
         b.state, b.reason = "full", "Somebody else was first. Your money comes back"; _back(db, b, "The place was taken"); _tell(db, b, "The place was taken", b.reason)
@@ -137,7 +143,7 @@ class Creative(BaseModel):
 
 class BookIn(BaseModel):
     slot: str = Field(max_length=40); area: str = Field(max_length=90); kind: str | None = Field(None, max_length=40); words: list[str] = Field(default_factory=list, max_length=5)
-    start: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); unit: Literal["day", "week", "month", "own"] = "week"; count: int = Field(1, ge=1, le=366); creative: Creative; key: str = Field(min_length=8, max_length=80)
+    start: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$"); unit: Literal["day", "week", "month", "own", "pack"] = "week"; count: int = Field(1, ge=1, le=366); package: str | None = Field(None, max_length=40); creative: Creative; key: str = Field(min_length=8, max_length=80)
 
 def _store(db: Session, u: M.User, sid: str, must: bool = True) -> S.ShopStore:
     from .shop_base import need, store_of
@@ -187,23 +193,32 @@ def state_of(b: B, now: int) -> str:
 def _json(db: Session, b: B, all_slots: dict, nums: dict | None = None) -> dict:
     s = all_slots.get(b.slot_id) or {"name": "Place", "size": "wide"}
     return {"id": b.id, "slot": b.slot_id, "name": s["name"], "size": s["size"], "kind": b.kind_id, "words": b.words or [], "area": b.area, "areaName": area_name(db, b.area), "from": b.from_at, "until": b.until_at, "unit": b.unit, "state": state_of(b, M.now_ms()), "reason": b.reason or None, "price": b.price,
-            "quote": b.quote or {}, "inPlan": b.in_plan, "payState": b.pay_state, "creative": b.creative, "changeWaits": b.change is not None, **(nums or {})}
+            "quote": b.quote or {}, "inPlan": b.in_plan, "payState": b.pay_state, "creative": b.creative, "mayCancel": _may_cancel(db, b), "changeWaits": b.change is not None, **(nums or {})}
+
+def _pack(db: Session, s: S.ShopStore, pid: str | None) -> dict:
+    """A package is booked with the days it has, not more and not fewer."""
+    BM = _money(); p = next((x for x in (BM.packages(db, s) if BM and hasattr(BM, "packages") else []) if x["id"] == pid), None)
+    if not p or not p.get("days"): raise HTTPException(404, "This package is not there any more")
+    return p
 
 @router.get("/shop/stores/{sid}/banners/places")
-def places(sid: str, area: str = Query(max_length=90), start: str = Query(pattern=r"^\d{4}-\d{2}-\d{2}$"), unit: Literal["day", "week", "month", "own"] = "week", count: int = Query(1, ge=1, le=366), kind: str | None = Query(None, max_length=40), words: str = Query("", max_length=120),
+def places(sid: str, area: str = Query(max_length=90), start: str = Query(pattern=r"^\d{4}-\d{2}-\d{2}$"), unit: Literal["day", "week", "month", "own", "pack"] = "week", count: int = Query(1, ge=1, le=366), package: str | None = Query(None, max_length=40), kind: str | None = Query(None, max_length=40), words: str = Query("", max_length=120),
            video: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    s = _store(db, u, sid); out = []; ws = [w for x in words.split(",") if len(w := _norm(x)) >= 2][:5]; frm = midnight(start); to = until(frm, unit, count); name = area_name(db, area)
+    s = _store(db, u, sid); out = []; ws = [w for x in words.split(",") if len(w := _norm(x)) >= 2][:5]; pk = _pack(db, s, package) if unit == "pack" else None; frm = midnight(start); to = until(frm, unit, pk["days"] if pk else count); name = area_name(db, area)
     for k, p in slots(db).items():
         if p["on"] is not True or p["page"] in OWN_PAGES or not set(p["who"]) & _who(s): continue
         kd, w = kind if p["page"] == "kind" else None, ws if p["page"] == "search" else []; needs = "kind" if p["page"] == "kind" and not kd else "words" if p["page"] == "search" and not w else None
-        out.append({"id": k, "name": p["name"], "page": PAGE_NAMES[p["page"]], "size": p["size"], "most": p["most"], "needs": needs, "free": None if needs else free(db, p, k, kd, w, area, frm, to), "quote": price_of(db, s, k, p, video, kd, area, frm, to, unit)})
+        if pk and pk.get("slots") and k not in pk["slots"]: continue
+        if pk and video and not pk.get("video"): continue
+        out.append({"id": k, "name": p["name"], "page": PAGE_NAMES[p["page"]], "size": p["size"], "most": p["most"], "needs": needs, "free": None if needs else free(db, p, k, kd, w, area, frm, to), "quote": price_of(db, s, k, p, video, kd, area, frm, to, unit, package if pk else None)})
     return {"area": name, "from": frm, "until": to, "items": out}
 
 @router.post("/shop/stores/{sid}/banners")
 def book(sid: str, b: BookIn, u: M.User = Depends(write_limit("shop_case")), db: Session = Depends(get_db)):
     s = _store(db, u, sid); all_slots = slots(db)
     if had := db.scalar(select(B).where(B.person_id == u.id, B.key == b.key)): return _json(db, had, all_slots)
-    pl, kind, words, frm, to = _wanted(db, s, b.slot, b.kind, b.words, b.area, b.start, b.unit, b.count); c = _creative(db, u, s, b.creative); q = price_of(db, s, b.slot, pl, c["video"], kind, b.area, frm, to, b.unit)
+    pk = _pack(db, s, b.package) if b.unit == "pack" else None
+    pl, kind, words, frm, to = _wanted(db, s, b.slot, b.kind, b.words, b.area, b.start, b.unit, pk["days"] if pk else b.count); c = _creative(db, u, s, b.creative); q = price_of(db, s, b.slot, pl, c["video"], kind, b.area, frm, to, b.unit, b.package if pk else None)
     if q["total"] is None: raise HTTPException(409, "This place has no price yet. Please come back later")
     if free(db, pl, b.slot, kind, words, b.area, frm, to) < 1: raise HTTPException(409, {"code": "full", "message": "This place is taken on these days"})
     x = B(slot_id=b.slot, kind_id=kind, words=words, area=b.area, store_id=s.id, person_id=u.id, from_at=frm, until_at=to, unit=b.unit, creative=c, quote=q, price=q["total"], in_plan=q["inPlan"] is True, state="paying", key=b.key); db.add(x); db.flush()
@@ -221,12 +236,44 @@ def mine(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     s = _store(db, u, sid, must=False); rows = list(db.scalars(select(B).where(B.store_id == s.id).order_by(B.at.desc()).limit(200))); n = results(db, [b for b in rows if b.promotion_id]); sl = slots(db)
     return {"items": [_json(db, b, sl, n.get(b.id)) for b in rows], "ordersDays": 7}
 
+@router.get("/shop/stores/{sid}/banners/report")
+def report(sid: str, format: Literal["pdf", "csv", "xlsx"] = "pdf", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The store's own numbers as a file. Counts only: nobody's name or number is in it."""
+    from fastapi.responses import Response
+    from .lead_billing import export_bytes
+    x = mine(sid, u, db); d = lambda ms: dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")      # noqa: E731
+    safe = lambda v: "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v      # noqa: E731  a title can't become a formula
+    head = ["Title", "Place", "Where", "First day", "Last day", "State", "Paid (INR)", "Seen", "Tapped", f"Orders in {x['ordersDays']} days"]
+    rows = [[safe(str((b["creative"] or {}).get("title") or "")), b["name"], b["areaName"], d(b["from"]), d(b["until"] - 1), b["state"], f"{b['price'] / 100:.2f}" if b["price"] and b["payState"] == "paid" else "0.00", *(str(b.get(k) or 0) for k in ("seen", "taps", "orders"))] for b in x["items"]]
+    if format == "csv":
+        import csv, io
+        f = io.StringIO(); csv.writer(f).writerows([head, *rows]); data, kind = ("\ufeff" + f.getvalue()).encode(), "text/csv; charset=utf-8"
+    else: data, kind = export_bytes(format, "Banners", head, rows)
+    return Response(data, media_type=kind, headers={"Content-Disposition": f'attachment; filename="banners.{format}"', "Cache-Control": "no-store"})
+
+@router.post("/shop/stores/{sid}/banners/{bid}/pay")
+def pay(sid: str, bid: str, u: M.User = Depends(write_limit("shop_case")), db: Session = Depends(get_db)):
+    """The payment page. Nothing is kept meanwhile: paid() counts the place again and gives the money back when somebody was first."""
+    from .shop_base import need
+    b = _mine(db, u, sid, bid); s = db.get(S.ShopStore, sid); need(db, u, "shopFeatured", s); BM = _money(); pl = slots(db).get(b.slot_id)
+    if b.state != "paying" or b.until_at <= M.now_ms(): raise HTTPException(409, "There is nothing to pay here")
+    if not BM or not hasattr(BM, "pay"): raise HTTPException(409, "Paying isn't open yet")
+    if not pl or pl["on"] is not True or free(db, pl, b.slot_id, b.kind_id, b.words or [], b.area, b.from_at, b.until_at, b.id) < 1: raise HTTPException(409, {"code": "full", "message": "This place is taken on these days"})
+    out = BM.pay(db, u, b); db.commit(); return out
+
+def _may_cancel(db: Session, b: B) -> bool:
+    """Before staff has decided: always. After its yes and before it starts: while the admin's hours are left."""
+    if b.state in ("draft", "paying", "waiting"): return True
+    BM = _money(); return state_of(b, M.now_ms()) == "approved" and bool(BM) and hasattr(BM, "may_cancel") and BM.may_cancel(db, b)
+
 @router.post("/shop/stores/{sid}/banners/{bid}/cancel")
 def cancel(sid: str, bid: str, u: M.User = Depends(write_limit("shop_case")), db: Session = Depends(get_db)):
-    """Before staff has decided: free, and the money comes back."""
+    """In time: free, and all the money comes back."""
     b = _mine(db, u, sid, bid)
-    if b.state not in ("draft", "paying", "waiting"): raise HTTPException(409, "This can't be cancelled now")
-    _back(db, b, "Cancelled by the store"); b.state = "cancelled"; audit(db, u.handle, "shop.banner.cancel", b.id); db.commit(); return _json(db, b, slots(db))
+    if not _may_cancel(db, b): raise HTTPException(409, "This can't be cancelled now")
+    _back(db, b, "Cancelled by the store")
+    if b.state == "approved": _stop(db, b, "Cancelled by the store")
+    b.state = "cancelled"; audit(db, u.handle, "shop.banner.cancel", b.id); db.commit(); return _json(db, b, slots(db))
 
 def _stop(db: Session, b: B, why: str) -> None:
     p = db.get(P.Promotion, b.promotion_id, with_for_update=True) if b.promotion_id else None
@@ -235,9 +282,11 @@ def _stop(db: Session, b: B, why: str) -> None:
 
 @router.post("/shop/stores/{sid}/banners/{bid}/stop")
 def stop(sid: str, bid: str, u: M.User = Depends(write_limit("shop_case")), db: Session = Depends(get_db)):
+    """The store stops it. Money for the days that are left: only the share the admin set; not set, nothing."""
     b = _mine(db, u, sid, bid)
     if state_of(b, M.now_ms()) not in ("approved", "running"): raise HTTPException(409, "This isn't running")
-    _stop(db, b, "Stopped by the store"); audit(db, u.handle, "shop.banner.stop", b.id); db.commit(); return _json(db, b, slots(db))
+    BM = _money(); n = BM.stopped(db, b, "Stopped by the store") if BM and hasattr(BM, "stopped") else 0
+    _stop(db, b, "Stopped by the store"); audit(db, u.handle, "shop.banner.stop", b.id); db.commit(); return {**_json(db, b, slots(db)), "back": n}
 
 @router.put("/shop/stores/{sid}/banners/{bid}/creative")
 def change(sid: str, bid: str, c: Creative, u: M.User = Depends(write_limit("shop_case")), db: Session = Depends(get_db)):

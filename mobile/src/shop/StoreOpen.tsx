@@ -6,7 +6,7 @@ import { Icon, type IconName } from '../components/Icon';
 import { LocationPicker, MapPreview } from '../components/LocationPicker';
 import { useSession, online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
-import { C, R, S, T } from '../theme/tokens';
+import { C, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
 import { HoursEdit } from './HoursEdit';
 import { Off, Pic, failed, guidesFirst, photosUp, useLoad, wrap } from './storeKit';

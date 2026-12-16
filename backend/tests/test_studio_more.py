@@ -27,7 +27,7 @@ def test_looks_are_the_persons_own(client, riya, admin, monkeypatch):
     assert client.get(L, headers=admin).json()["items"] == [] and client.post(L, headers=riya, json={"name": "x", "text": "not a look file at all"}).status_code == 422
     v = media(); assert client.post("/studio/jobs", headers=riya, json={"type": "colour", "src": v, "quality": "720p", "format": "mp4"}).status_code == 400      # nothing changed
     assert client.post("/studio/jobs", headers=admin, json={"type": "colour", "src": media("usr_admin"), "quality": "720p", "format": "mp4", "look": r["id"]}).status_code == 404
-    assert client.delete(f"{L}/{r['id']}", headers=riya).status_code == 200 and client.get(L, headers=riya).json()["items"] == []
+    gone = client.delete(f"{L}/{r['id']}", headers=riya); assert gone.status_code == 200 and client.get(L, headers=riya).json()["items"] == []
 
 def test_split_for_moods(client, riya, monkeypatch):
     on(monkeypatch, "moodSplit"); go = lambda v, e: client.post("/studio/jobs", headers=riya, json={"type": "cut_video", "src": v, "cut": "split", "every": e}); v = media(sec=75.4)

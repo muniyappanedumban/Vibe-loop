@@ -22,14 +22,20 @@ def _a(key: str, firing: bool, severity: str, title: str, detail: str, runbook: 
 
 
 def _disks(db: Session) -> dict:
-    seen, full, say = set(), [], []
+    from .shop_opening import warn_at
+    seen, full, say = set(), [], []; least = 100 - warn_at(db)["disk"]      # the admin's line (Before we go live), 90 % full at the start
     for what, d in (("photos and videos", os.environ.get("MEDIA_DIR") or "."), ("ID documents", os.environ.get("TRUST_BLOB_DIR")), ("backups", os.environ.get("BACKUP_DIR", "/backups")), ("temporary files", "/tmp")):
         try: u = shutil.disk_usage(d) if d else None
         except OSError: continue
         if not u or (u.total, u.free) in seen: continue      # the same disk under another name
         seen.add((u.total, u.free)); free = round(u.free * 100 / u.total) if u.total else 100; say.append(f"{what} {free} % free")
-        if free < 10: full.append(say[-1])
+        if free < least: full.append(say[-1])
     return _a("disk_full", full, "high", "A disk is almost full", ", ".join(full or say))
+
+
+def _memory(db: Session) -> dict:
+    from .shop_opening import now_used, warn_at
+    n, w = now_used()["memory"], warn_at(db)["memory"]; return _a("memory_full", bool(n is not None and w and n >= w), "high", "The memory is almost full", f"{n} % full, your line is {w} %" if n is not None and w else "No line set, or not known here")
 
 
 def _redis(db: Session) -> dict:
@@ -111,7 +117,7 @@ def rules(db: Session) -> list[dict]:
     out = []
     from .after_restore import alert as restored
     out += guard(db, "restored", lambda: [restored(db)])
-    for f in (_disks, _redis, _waiting, _senders, _certs): out += guard(db, f.__name__.strip("_"), lambda f=f: [f(db)])
+    for f in (_disks, _memory, _redis, _waiting, _senders, _certs): out += guard(db, f.__name__.strip("_"), lambda f=f: [f(db)])
     return out
 
 

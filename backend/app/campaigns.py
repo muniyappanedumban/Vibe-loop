@@ -54,7 +54,7 @@ class Segment(BaseModel):
         if any(not re.fullmatch(r"[1-9]\d{5}", str(x).strip()) for x in v): raise ValueError("PIN codes are 6 digits")
         return [str(x).strip() for x in v]
     includeTeens: bool = False
-    audience: str = Field(default="all", pattern=r"^(all|creators)$")
+    audience: str = Field(default="all", pattern=r"^(all|creators|buyers|stores|drivers)$")
 
 class CampaignIn(BaseModel):
     title: str = Field(min_length=3, max_length=120); body: str = Field(min_length=3, max_length=500)
@@ -81,6 +81,8 @@ def some(db: Session, seg: dict, now: int, after: str = "") -> tuple[list[str], 
         out.append(uid)
     if out and seg.get("audience") == "creators":
         made = set(db.scalars(select(M.Post.author_id).where(M.Post.author_id.in_(out)).distinct())); out = [x for x in out if x in made]
+    if out and seg.get("audience") in ("buyers", "stores", "drivers"):
+        from .make_send import people_ids; who = people_ids(db, seg["audience"], out); out = [x for x in out if x in who]
     if out:
         from .consents import marketing_ok
         had = set(db.scalars(select(M.Notice.user_id).where(M.Notice.user_id.in_(out), M.Notice.kind == "campaign", M.Notice.at >= now - DAY)))
@@ -106,7 +108,7 @@ def send(db: Session, c: Campaign) -> int:
     db.execute(text("SELECT pg_advisory_xact_lock(hashtext('campaigns'))"))      # one batch at a time, whichever campaign: the next one sees who has just got one today
     now = M.now_ms(); place = kv_lock(db, PLACE, c.id, {"after": ""}); cap = most(db)
     ids, after = some(db, c.segment or {}, now, place.value["after"]); ids = ids[:max(0, cap - (c.targeted or 0))]
-    for uid in ids: db.add(M.Notice(user_id=uid, kind="campaign", title=c.title, body=c.body, route=c.route, params={"campaign": c.id, "push": bool(c.push)}))      # the notice itself becomes the ONE push, after commit and only with params.push (push.queue_notice)
+    for uid in ids: db.add(M.Notice(user_id=uid, kind="campaign", title=c.title, body=c.body, route=c.route, params={**((c.segment or {}).get("open") or {}), "campaign": c.id, "push": bool(c.push)}))      # the notice itself becomes the ONE push, after commit and only with params.push (push.queue_notice)
     c.targeted = (c.targeted or 0) + len(ids)
     if after is not None and c.targeted < cap: c.status = "sending"; place.value = {"after": after}
     else:
@@ -142,7 +144,9 @@ def loop(stop, every_sec: int = 20):
     while not stop.wait(1 if more else every_sec):
         if push.POOL._work_queue.qsize() > 200: continue      # messages and calls use the same queue: they don't wait behind a campaign
         try:
-            with SessionLocal() as db: more = send_due(db)
+            with SessionLocal() as db:
+                from . import make_send
+                make_send.send_due(db); make_send.empty_bin(db); more = send_due(db)
         except Exception: more = 0; log.exception("campaign send failed")
 
 def _of(cid: str):
