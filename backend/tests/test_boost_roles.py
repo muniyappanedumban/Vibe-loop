@@ -219,6 +219,8 @@ def test_every_other_door_to_a_business_is_under_business():
         "public_site.py:post /p/{pid}",
         "rji_extra.py:marketing /raji/marketing",
         "rji_extra.py:words /raji/marketing/words",
+        # a ringing order read aloud (readAloud OFF), read by vibeloop10: only a ring of the caller's own; a store's order passes shop_base.store_of with the "orders" role and must be that store's
+        "read_aloud.py:words /me/rings/{rid}/words",
         # the shared business inbox (bizInbox OFF), reviewed (vibeloop8): _seat asks the role (leads.write) at every request, _chat the customer's yes
         "biz_inbox.py:assign /biz-inbox/{cid}/assign",
         "biz_inbox.py:inbox /biz-inbox",

@@ -15861,5 +15861,9 @@
   "app.screens.RajiPaper.kept": "Kept in your notes",
   "app.screens.RajiPaper.keep": "Keep the words in my notes",
   "app.screens.RajiPaper.keptfind": "Ask RAJI tools to find it later, in your own words.",
-  "app.screens.RjiTools.frommine": "From your notes"
+  "app.screens.RjiTools.frommine": "From your notes",
+  "app.lift.receipt": "Receipt",
+  "app.lift.raji": "Ask RAJI",
+  "app.lift.raji_sub": "Say where and when. You choose and book yourself.",
+  "app.lift.chat_closed": "This chat is closed"
 }

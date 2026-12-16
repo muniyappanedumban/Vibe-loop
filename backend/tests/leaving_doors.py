@@ -465,4 +465,10 @@ KEPT = {
         "DELETE /own-together/{cid}",      # its starter ends it: the answer is only "no order"
         "PUT /live-location/{sid}", "POST /me/all-bills/{source}/{bid}/share", "POST /shop/parcels"],
     "Long posts, read by vibeloop9: every post passes the feed's own _base and _visible before its writer is named": ["GET /reads"],
+    "RAJI in Lift and an order read aloud, read by vibeloop10 (16 Dec). Both take their people only from lift.search and lift.work, which ask lift._hidden first (leaving, stopped or blocked is left out). /ask and /voice name a driver's first name from that search, places of our map, and the caller's own orders without the other side's name; /sorted gives order ids; /words gives places, distance and money and never a name": [
+        "POST /lift/raji/ask", "POST /lift/raji/voice", "GET /lift/raji/sorted", "GET /me/rings/{rid}/words"],
+    "The list of businesses, read by vibeloop4: names of shops and places, not people; a store (_stores) and the checked business behind a place (claimed) are left out when the owner is leaving, stopped or blocked either way; the others are one's own questions and lists": [
+        "GET /business-list", "POST /business-list/{pid}/mine", "POST /business-list/{pid}/remove", "PUT /business-lists/{lid}"],
+    "More on an answer to one's own lead form, read by vibeloop4: form names, tags, tasks and steps, only for the form's owner (_own, _resp); who answered is not in it": [
+        "GET /lead-forms/{fid}/more", "POST /lead-forms/{fid}/responses/{rid}/undo"],
 }

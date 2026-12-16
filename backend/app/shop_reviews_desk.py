@@ -50,6 +50,9 @@ def act(db, a, rid, action, reason, values) -> dict:
         if r.status == "visible": _told(db, r)
         r.status = "hidden"
     elif action == "show": r.status = "visible"
+    if action in ("hide", "show"):      # the stars count only what is shown
+        from .shop_reviews import changed
+        db.flush(); changed(db, r)
     for p in db.scalars(select(M.Report).where(M.Report.target == f"review:{rid}", M.Report.status == "open")): p.status = "closed"
     return {"said": {"hide": "Taken down. The person was told.", "show": "Shown again.", "keep": "It stays. The reports are closed."}[action]}
 

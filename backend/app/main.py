@@ -1571,6 +1571,7 @@ from . import low_battery  # noqa: F401  low-battery mode switch (features.lowBa
 from . import map_shapes  # noqa: F401  drawn map areas for zones (features.mapZones, OFF)
 from . import admin_layout_v2  # noqa: F401  Admin Manager V2 layout switch (OFF; the owner turns it on)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import raji_meaning as _raji_meaning  # noqa: F401  RAJI finds my notes by other words (rajiMeaning, OFF): the switch is there from the start
 from . import key_notice as _key_notice  # noqa: F401  a notice before the last day of a key (keyNotices, OFF)
 from . import admin_exact as _admin_exact; app.include_router(_admin_exact.router)  # one account or order by its ID (adminFindById, OFF)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
@@ -1765,7 +1766,7 @@ from . import launch_control as _launch; app.include_router(_launch.router)  # L
 from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
 from . import button_rules as _buttons_r; app.include_router(_buttons_r.router)  # every button of the app and the ads website, for the on/off page
 from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
-from . import shop_admin as _shop_admin, shop_reviews_desk as _shop_reviews_desk, shop_opening as _shop_opening, shop_couriers as _shop_couriers, shop_times as _shop_times, shop_paper_rules as _shop_paper_rules, shop_languages as _shop_languages, shop_guides as _shop_guides, shop_guide_film as _shop_guide_film, shop_own_apps as _shop_own_apps; app.include_router(_shop_guides.router); app.include_router(_shop_guide_film.router); app.include_router(_shop_opening.router); app.include_router(_shop_admin.router)  # noqa: F401  some only register themselves; the Shop desks of the admin, their places and switches (features.shop, OFF)
+from . import shop_admin as _shop_admin, shop_reviews_desk as _shop_reviews_desk, shop_opening as _shop_opening, shop_couriers as _shop_couriers, shop_times as _shop_times, shop_paper_rules as _shop_paper_rules, shop_languages as _shop_languages, shop_guides as _shop_guides, shop_guide_film as _shop_guide_film, shop_own_apps as _shop_own_apps, lift_desks as _lift_desks; app.include_router(_shop_guides.router); app.include_router(_shop_guide_film.router); app.include_router(_shop_opening.router); app.include_router(_shop_admin.router)  # noqa: F401  some only register themselves; the Shop desks of the admin, their places and switches (features.shop, OFF)
 from . import social_extras as _social_extras; app.include_router(_social_extras.router)  # nine additions to Glow and Hush, each with its own switch (OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)

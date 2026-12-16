@@ -19,6 +19,8 @@ CALLS = [("partner_feed", "post", "/partner-api/compare/feed", {"items": []}),  
          ("public_legal", "get", "/public/legal", None),
          ("own_events", "post", "/own-apps/events/other", {}),      # signed messages of our own apps (own_apps.py)
          ("web_promo", "get", "/public/promos/web", None),      # Campaign Mirror on the public site (vibeloop4)
+         ("story3d_guest", "post", "/_site/invitation/none/reply", None),      # an answer to a 3D invitation (vibeloop3)
+         ("story3d_guest", "post", "/_site/invitation/none/report", None),
          ("site_visit", "post", "/public/site/visit", {"site": "landing", "page": "/"}),      # website page-open counter (vibeloop5)
          ("help_vote", "post", "/public/help/ask/vote", {"slug": "pay", "helpful": True})]      # Ask LoopVib was-this-helpful (vibeloop8 fold)      # R111a registered business name (vibeloop3; CE 2 Dec: new public bucket)
 

@@ -12,7 +12,7 @@ import math, secrets
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M, shop_admin as SA, travel as T
 from .config_resolver import BASE
@@ -43,16 +43,15 @@ def hidden(db: Session) -> set[str]:
     """Places staff took away. travel's import leaves them out too."""
     return set(db.scalars(select(M.KV.key).where(M.KV.ns == HID)))
 def _pid(r: M.KV) -> str: return r.key.split(":")[0]
-def claimed(db: Session, ids: list[str]) -> dict[str, dict]:
-    """place -> {id, name} of the checked business behind it. A business that was stopped or lost its check doesn't count."""
-    from . import models_ads as A
+def claimed(db: Session, ids: list[str], uid: str = "") -> dict[str, dict]:
+    """place -> {id, name} of the checked business behind it. A business that was stopped, lost its check or is blocked either way with uid doesn't count."""
     if not ids: return {}
-    rows = list(db.scalars(select(M.KV).where(M.KV.ns == CLAIM, M.KV.value["state"].as_string() == "yes", M.KV.value["place"].as_string().in_(ids)))); good = _checked(db, [r.value["org"] for r in rows])
+    rows = list(db.scalars(select(M.KV).where(M.KV.ns == CLAIM, M.KV.value["state"].as_string() == "yes", M.KV.value["place"].as_string().in_(ids)))); good = _checked(db, [r.value["org"] for r in rows], me=uid)
     return {r.value["place"]: {"id": r.value["org"], "name": good[r.value["org"]]} for r in rows if r.value["org"] in good}
-def _checked(db: Session, orgs: list[str] | None = None, owner: str | None = None) -> dict[str, str]:
+def _checked(db: Session, orgs: list[str] | None = None, owner: str | None = None, me: str = "") -> dict[str, str]:
     from . import models_ads as A
     from .business_site import businesses
-    s = businesses(owner or "").where(A.Advertiser.owner_id == owner) if owner else businesses("").where(A.Advertiser.id.in_(orgs or [""]))
+    s = businesses(owner or "").where(A.Advertiser.owner_id == owner) if owner else businesses(me).where(A.Advertiser.id.in_(orgs or [""]))
     return {a.id: a.business_name for a, _ in db.execute(s)}
 
 
@@ -113,7 +112,7 @@ def listing(district: str = Query("", max_length=90), pin: str = Query("", patte
     if q: s = s.where(func.lower(P.name).contains(q, autoescape=True))
     if at: dy, dx = P.lat - at[0], (P.lng - at[1]) * math.cos(math.radians(at[0])); s = s.order_by(dy * dy + dx * dx, P.id)
     else: s = s.order_by(func.lower(P.name), P.id)
-    rows = [(p, T.km(*at, p.lat, p.lng) if at else None) for p in db.scalars(s.offset(page * PAGE).limit(PAGE + 1))]; more = len(rows) > PAGE; rows = rows[:PAGE]; near = [(p, d) for p, d in rows if d is None or d <= reach]; who = claimed(db, [p.id for p, _ in near])
+    rows = [(p, T.km(*at, p.lat, p.lng) if at else None) for p in db.scalars(s.offset(page * PAGE).limit(PAGE + 1))]; more = len(rows) > PAGE; rows = rows[:PAGE]; near = [(p, d) for p, d in rows if d is None or d <= reach]; who = claimed(db, [p.id for p, _ in near], u.id)
     own = [] if page else [*_stores(db, u, q, kind, district, at, reach), *(_companies(db, u, q, state) if not kind else [])]
     return {"items": [*own, *(_line(p, d, who.get(p.id)) for p, d in near)], "next": page + 1 if more and len(near) == len(rows) else None, "kinds": [{"key": k, "name": n} for k, (n, _) in kinds.items()], "km": reach if at else None, "maxKm": 25, "where": name, "mayClaim": bool(_checked(db, owner=u.id)), "why": [{"key": k, "name": n} for k, n in WHY.items()],
             "note": "Places from the open map can be old or missing. “Not claimed” means no business told us that it is theirs."}
