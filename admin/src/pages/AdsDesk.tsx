@@ -19,7 +19,7 @@ import { Calm } from '../calmView';
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
 type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string;
   seen?: string | null; post?: { text: string; media: string[] } | null; assignee?: string | null; firstApproval?: string | null };
-type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown> };
+type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; /** a link that opens a file nobody approved yet */ view?: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown> };
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short' }) : '—');
 const sandbox = /staging|localhost|127\.0\.0\.1/.test(API_URL);
@@ -33,8 +33,8 @@ const allSeen = (x: Cr, ok: string[]) => !manyPages(x) || x.media.every(m => ok.
 function AdFiles({ x, ok, set }: { x: Cr; ok: string[]; set: (l: string[]) => void }) {
   const many = manyPages(x), full = (u: string) => (u.startsWith('/') ? API_URL + u : u);
   return <div className="row wrap" style={{ gap: 8, alignItems: 'flex-start' }}>{x.media.map((m, i) => <div key={m.mediaId + i}>
-    {m.kind === 'image' ? <Calm label="ad picture"><a href={full(m.url)} target="_blank" rel="noreferrer"><img src={full(m.url)} alt={`File ${i + 1}`} style={{ width: many ? 108 : 64, height: many ? 180 : 64, objectFit: 'cover', borderRadius: 8 }} /></a></Calm>
-      : m.kind === 'video' ? <video src={full(m.url)} controls preload="none" style={{ width: many ? 108 : 160, height: many ? 180 : 90, borderRadius: 8, background: '#000' }} /> : <audio src={full(m.url)} controls preload="none" style={{ width: 200 }} />}
+    {m.kind === 'image' ? <Calm label="ad picture"><a href={full(m.view ?? m.url)} target="_blank" rel="noreferrer"><img src={full(m.view ?? m.url)} alt={`File ${i + 1}`} style={{ width: many ? 108 : 64, height: many ? 180 : 64, objectFit: 'cover', borderRadius: 8 }} /></a></Calm>
+      : m.kind === 'video' ? <video src={full(m.view ?? m.url)} controls preload="none" style={{ width: many ? 108 : 160, height: many ? 180 : 90, borderRadius: 8, background: '#000' }} /> : <audio src={full(m.view ?? m.url)} controls preload="none" style={{ width: 200 }} />}
     {m.headline ? <div className="small">{m.headline}</div> : null}
     {many ? <label className="small"><input type="checkbox" checked={ok.includes(m.mediaId)} onChange={e => set(e.target.checked ? [...ok, m.mediaId] : ok.filter(k => k !== m.mediaId))} /> Page {i + 1} is fine</label> : null}</div>)}</div>;
 }
