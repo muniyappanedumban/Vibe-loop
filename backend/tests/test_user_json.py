@@ -275,7 +275,7 @@ def test_every_server_writer_survives_a_round_trip(monkeypatch):
 
 
 # ---------- who may write a key ----------
-def a_store(p, name): return name not in ("u", "me", "user") and "S.ShopStore" in p.read_text()      # in the shop's files `s` is a store with its own settings; a person is always `u`
+def a_store(p, name): return name not in ("u", "me", "user") and "models_shop" in p.read_text()      # in the shop's files `s` is a store with its own settings; a person is always `u`
 
 def keys_written():
     """Every key server code puts into a user's settings/social, read from the syntax tree."""
