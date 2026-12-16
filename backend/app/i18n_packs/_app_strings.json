@@ -15878,5 +15878,6 @@
   "app.lift.t_here": "Driver at the pick up",
   "app.lift.t_start": "Start",
   "app.lift.t_given": "At the door",
-  "app.lift.t_arrive": "Arrival"
+  "app.lift.t_arrive": "Arrival",
+  "app.shop.store.piece": "1 piece"
 }

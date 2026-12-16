@@ -53,6 +53,6 @@ def test_staff_get_counts_only(lift, admin, monkeypatch):
     assert "late" in ok(x.c.post("/admin/lift/raji", headers=admin, json={"text": "what is late"}))["say"] and x.c.post("/admin/lift/raji", headers=x.u, json={"text": "what is late"}).status_code == 403
 
 def test_a_ringing_lift_in_parts_for_who_it_rings(lift, monkeypatch):
-    x = lift; [monkeypatch.setitem(BASE["features"], k, True) for k in ("shop", "shopRing")]; o = want(x); p = f"/me/rings/{o['id']}/words"; assert x.c.get(p, headers=x.d).status_code == 404
+    x = lift; [monkeypatch.setitem(BASE["features"], k, True) for k in ("shop", "shopRing", "liftRing")]; o = want(x); p = f"/me/rings/{o['id']}/words"; assert x.c.get(p, headers=x.d).status_code == 404
     monkeypatch.setitem(BASE["features"], "readAloud", True); v = ok(x.c.get(p, headers=x.d)); assert (v["what"], v["service"], v["from"], v["to"], v["offer"]) == ("lift", "bike", "Salem", "Erode", False) and v["amount"] and "Lake Road" not in str(v)
     assert x.c.get(p, headers=x.u).status_code == 404
