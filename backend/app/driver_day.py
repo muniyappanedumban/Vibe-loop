@@ -1,4 +1,4 @@
-"""My driver day (owner 16 Dec, the Dendo and Nxa Ride page; features.driverMyDay, OFF): a goal, what stays after petrol, papers that end soon, a break, and the usual busy hours. All of it only for the delivery person.
+"""My driver day (owner 16 Dec, the page about our other apps; features.driverMyDay, OFF): a goal, what stays after petrol, papers that end soon, a break, and the usual busy hours. All of it only for the delivery person.
 Added to GET /me/driver/day as `more`; nothing there when the switch is off. Amounts of other apps are typed in until those apps are joined.
   PUT  /me/driver/goal {paise | null}      POST /me/driver/income {paise, note}
 KV: driverday {uid}:{day} gets "income"; {uid}:goal holds {"paise"}."""

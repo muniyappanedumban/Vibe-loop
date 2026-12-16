@@ -1572,6 +1572,7 @@ from . import map_shapes  # noqa: F401  drawn map areas for zones (features.mapZ
 from . import admin_layout_v2  # noqa: F401  Admin Manager V2 layout switch (OFF; the owner turns it on)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
 from . import key_notice as _key_notice  # noqa: F401  a notice before the last day of a key (keyNotices, OFF)
+from . import admin_exact as _admin_exact; app.include_router(_admin_exact.router)  # one account or order by its ID (adminFindById, OFF)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
 from . import routes_admin_extras; app.include_router(routes_admin_extras.router)  # CAT10K admin: audit/roles CSV, warn user, cache stats
@@ -1809,3 +1810,4 @@ from . import shop_ask as _shop_ask  # noqa: F401  asking for a review after an 
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
 from . import lift_parcels as _lift_parcels; app.include_router(_lift_parcels.router)  # parcels: sizes, photos at each hand-over (liftParcels, OFF); fills the hooks of lift
 from . import lift_money as _lift_money; app.include_router(_lift_money.router); _lift_money.ready()  # the fees of Lift, money back, receipts, tips as a note (lift, liftTips OFF)
+from . import lift_raji as _lift_raji, read_aloud as _read_aloud; app.include_router(_lift_raji.router); app.include_router(_read_aloud.router)  # RAJI in Lift (liftRaji), a ringing order read aloud (readAloud), all OFF

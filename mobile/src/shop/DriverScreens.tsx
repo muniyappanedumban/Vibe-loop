@@ -8,7 +8,7 @@ import { Bar, Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Tag, Toggl
 import { PhoneField, digitsOf, validPhone } from '../components/PhoneField';
 import { MoModal } from '../lib/motion';
 import { call, useSession } from '../lib/api';
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { rupeeText } from '../lib/applyFee';
 import { tel } from '../lib/emergency';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -19,7 +19,7 @@ import { mapLink } from '../lib/travel';
 import { openMapApp } from '../lib/openMapApp';
 import { APP_KIND, APP_STEP, NEXT, PAPER, STATE, WHY, WORKS, cashLeft, clock, far, helpText, homeNow, hours, missingLine, nextOffer, offerLine, rupees, running, wishLines, type AppJob, type At, type Day, type Job, type Me, type More, type Paper, goalPart, hourWord, spoken } from './driver';
 import { PaperTiles, type Paper as Tile, type PaperSend } from './PaperTiles';
-import { RingSetup } from './Ring';
+import { RingSetup, ReadAloudRow, useRingOn } from './Ring';
 import { guidesFirst } from './storeKit';
 import { sharing, useLiftWork, wakeLift } from '../lift/driveNow';
 import { here, loadJobs, useDrive, wake } from './driveNow';
@@ -121,6 +121,7 @@ export function DriverWork({ navigation }: any) {
   const { on, me, err, load } = useMe(navigation); const d = useDrive(), account = useSession(s => s.activeId); const jobs = d.of === account ? d.jobs : null; const { toast, show } = useToast(); const [busy, setBusy] = useState(false), [away, setAway] = useState<string[]>([]), [only, setOnly] = useState('');
   const look = useCallback(async () => { if (AppState.currentState !== 'active') return; const at = useDrive.getState().jobs?.online ? await here() : null; await loadJobs(at ?? useDrive.getState().at).catch(() => {}); }, []);
   useEffect(() => { if (!me) return; look(); const t = setInterval(look, 15_000); const a = AppState.addEventListener('change', s => { if (s === 'active') look(); }); return () => { clearInterval(t); a.remove(); }; }, [!!me, look]);
+  const ringOn = useRingOn(), readsRing = useSwitch('readAloud'), ringReads = ringOn && readsRing;      // one voice for a new job, never two
   const aids = useAids(), travel = useConfig(x => (x.cfg.features as any).travelHome === true), [aloud, setAloud] = useState(false); useEffect(() => { AsyncStorage.getItem(ALOUD).then(v => setAloud(v === '1')).catch(() => {}); }, []);
   const title = $t(K + 'work', 'My work today');
   if (!on && !jobs?.running.length) return <Off title={title} />;
@@ -138,10 +139,10 @@ export function DriverWork({ navigation }: any) {
       {free.length ? free.map(j => <Card key={j.id} style={gap}>{j.sameWay ? <Tag label={$t(K + 'same_way', 'On the same way')} /> : null}<Text style={T.h3}>{j.from}</Text><Text style={T.small}>{j.area}</Text><Text style={T.small}>{[offerLine(j), j.payPaise == null ? '' : $t(K + 'you_get', 'You get {a}').replace('{a}', rupeeText(j.payPaise))].filter(Boolean).join('. ')}</Text>
         <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={j.sameWay ? $t(K + 'take_both', 'Take this too') : $t(K + 'take', 'Take it')} disabled={busy} onPress={() => take(j)} /></Card>) : <Text style={[T.small, gap]}>{jobs.running.length >= jobs.atOnce ? $t(K + 'full', 'You bring {n} now. New jobs come after one is done.').replace('{n}', String(jobs.atOnce)) : $t(K + 'none', 'No job near you now. Keep LoopVib open and we show the next one.')}</Text>}</> : null}
     {jobs?.apps?.map(a => <AppCard key={a.id} a={a} busy={busy} step={appStep} />)}
-    <RingSetup />
-    {aids ? <Card style={gap}><ToggleRow label={$t(K + 'aloud', 'Read a new job aloud')} value={aloud} onChange={v => { setAloud(v); AsyncStorage.setItem(ALOUD, v ? '1' : '').catch(() => {}); if (!v) Speech.stop(); }} /><Row icon="user" title={$t(K + 'card', 'My papers card')} sub={$t(K + 'card_sub', 'To show at a gate')} onPress={() => navigation.navigate('DriverCard')} />{travel ? <Row icon="compass" title={$t(K + 'pumps', 'Petrol and other places near me')} onPress={() => navigation.navigate('TravelHome')} /> : null}</Card> : null}
+    <><RingSetup /><ReadAloudRow /></>
+    {aids ? <Card style={gap}>{ringReads ? null : <ToggleRow label={$t(K + 'aloud', 'Read a new job aloud')} value={aloud} onChange={v => { setAloud(v); AsyncStorage.setItem(ALOUD, v ? '1' : '').catch(() => {}); if (!v) Speech.stop(); }} />}<Row icon="user" title={$t(K + 'card', 'My papers card')} sub={$t(K + 'card_sub', 'To show at a gate')} onPress={() => navigation.navigate('DriverCard')} />{travel ? <Row icon="compass" title={$t(K + 'pumps', 'Petrol and other places near me')} onPress={() => navigation.navigate('TravelHome')} /> : null}</Card> : null}
     <Card>{lift ? <Row icon="pin" title={$t('app.lift.d.work', 'My lift orders')} sub={$t('app.lift.d.work_sub', 'People and parcels on the way')} onPress={() => navigation.navigate('LiftWork')} /> : null}<Row icon="cash" title={$t(K + 'day', "Day's money and hours")} onPress={() => navigation.navigate('DriverDay')} /><Row icon="shield" tint={C.danger} title={$t(K + 'safety', 'Safety')} sub={$t(K + 'safety_sub', '112, your person, our staff')} onPress={() => navigation.navigate('DriverSafety')} /><Row icon="book" title={$t(K + 'my_papers', 'My papers and places')} onPress={() => navigation.navigate('DriverJoin')} /></Card>
-    {offer ? <Offer aloud={aids && aloud} job={offer} seconds={jobs!.offerSeconds} busy={busy} onYes={() => take(offer)} onNo={() => setAway(a => [...a, offer.id])} /> : null}{toast}</Screen>;
+    {offer ? <Offer aloud={aids && aloud && !ringReads} job={offer} seconds={jobs!.offerSeconds} busy={busy} onYes={() => take(offer)} onNo={() => setAway(a => [...a, offer.id])} /> : null}{toast}</Screen>;
 }
 
 /** One list for all our apps: the name of the app is always on it. */

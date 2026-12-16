@@ -28,7 +28,10 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"makeSend",      # staff's own form and the clock that sends (make_send.py)
+NOBODY = {"adminFindById",      # staff: the admin search bar opens an account or order by its ID (admin_exact.py)
+          "keyNotices",      # staff: a notice before the last day of a key (key_notice.py, a clock)
+          "shopReviewAsk",      # the shop's clock asks once for a review; the person's own "don't ask me" is shop_me.wants
+          "makeSend",      # staff's own form and the clock that sends (make_send.py)
           "adsSetAside",      # a money rule of the business account, asked when a campaign is sent (campaign_budget.aside_on)
           "adsVersions", "commentVideoAnswer", "financeStatements", "mediaCostModel",      # release 23: asked while an ad or a post is put together, or by staff pages
           "entSso", "staffGoogleSignIn", "siteVisits", "callStats", "entSlabs", "membersTable", "campaignMirror", "entRequestForm", "forgotPassword", "supportAgeRules", "adsMoreBids", "learnRoute", "learnRouteLanding", "bootstrapBundle", "phoneFirstSignup", "landingSkyline", "legalRules", "placeLanguages", "placePayouts", "skyline",   # vibeloop8 fold: asked by the server with no person (landing, legal pages, place rules, Skyline boot)
@@ -43,7 +46,7 @@ NOBODY = {"makeSend",      # staff's own form and the clock that sends (make_sen
     "joinAlerts", "nearCopies", "translation", "certPinning", "e2eeDeviceCheck", "dropAlerts", "pageFollow", "landingHelpAsk",
     # bg vibeloop9, 6 Dec (checked one by one): platform-wide, asked before or without a person: the public ad library page and API, the link
     # recheck and business webhook jobs, the ad group / pool / zone / coupon routes' own on-check, new partner roles, the upload health gate (server state)
-    "adCoupons", "keyNotices", "adGroups", "adPools", "adZones", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck", "bizWebhooks",
+    "adCoupons", "adminFindById", "keyNotices", "adGroups", "adPools", "adZones", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck", "bizWebhooks",
     "partnerHubRoles", "uploadHealthGate",
     # vl3 (bg vibeloop3), 7 Dec: Ads Manager page gates the server reads with no person (feature(db, None, ...)): the business audiences, creative library,
     # leads inbox and place radius pages, switched for every business at once, the same class as adsManager above

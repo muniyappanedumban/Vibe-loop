@@ -317,3 +317,4 @@
 /admin/shop/places/{key}
 /admin/shop/files/{key}.csv
 /admin/shop/reports/{name}
+/admin/keys/{kid}/care

@@ -27,9 +27,10 @@ def _visit(db: Session, r: S.ShopBooking, s: S.ShopStore) -> bool:
     if BP.visible(db, db.get(A.Advertiser, s.advertiser_id), u) is None: return False
     return _ask(db, u.id, s, "CompanyPage", s.advertiser_id)
 def _ask(db: Session, uid: str, s: S.ShopStore, route: str, ref: str) -> bool:
+    from .leaving import gone_for
     from .shop_me import wants
     u = db.get(M.User, uid)
-    if not u or u.suspended or (u.settings or {}).get("deletedAt") or not wants(db, u, "ask") or not B.on(db, u, "shopReviews", s): return False
+    if gone_for(None, u) or not wants(db, u, "ask") or not B.on(db, u, "shopReviews", s): return False
     B.tell(db, u.id, TITLE.format(s=s.name), BODY, route, ref); return True
 
 def sweep(db: Session) -> int:
