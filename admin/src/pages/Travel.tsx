@@ -7,6 +7,7 @@ import { sure as areYouSure } from '../Ask';
 import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { TravelRoute } from './TravelRoute';
+import { TravelGo } from './TravelGo';
 import { TravelLocal } from './TravelLocal';
 import { numbersProblem, MOST, type Num } from '../stateNumbers';
 
@@ -55,6 +56,7 @@ export function TravelPage() {
       </Card> : null}
       <City3dCard />
       <TravelRoute />
+      <TravelGo />
       <TravelLocal />
       <StateNumbers run={run} busy={busy} />
       <Desk run={run} busy={busy} />
