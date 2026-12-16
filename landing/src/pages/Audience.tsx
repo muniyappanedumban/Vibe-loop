@@ -1,5 +1,5 @@
 import { Icon } from '../components/Icon';
-import { On, pathHidden, sectionOff, useSiteLook } from '../lib/siteLook';
+import { On, pathHidden, sectionOff, useSiteLook, useSiteOpen } from '../lib/siteLook';
 import { skyShot } from '../lib/skyShots';
 import { config } from '../config';
 import { CtaBand, CtaLink, Crumbs, Faq, ShotGallery, Visual, SiteLink } from '../components/ui';
@@ -135,6 +135,7 @@ export function Business() {
 
 export function Advertisers() {
   const look = useSiteLook(); const sky = look?.skyline === true;   // R190: the Skyline desktop pictures while the website's Skyline is on
+  const adsOpen = useSiteOpen('adsPortal'); const adsUrl = adsOpen && !sectionOff(look, 'adsWeb') ? config.adsManagerUrl : '';   // the button goes when the admin closes that website
   return (
     <>
       <Crumbs trail={[{ label: 'Advertisers' }]} />
@@ -143,8 +144,8 @@ export function Advertisers() {
         <h1>Advertising that respects the people you reach.</h1>
         <p className="lead">Run ads yourself with the LoopVib <strong>Ads Manager</strong> inside the app: set up a business account, get verified and plan campaigns — with clear rules about where ads appear and who they reach.</p>
         <div className="btn-row">
-          {config.adsManagerUrl && !sectionOff(look, 'adsWeb') ? <a className="btn btn--prism" href={config.adsManagerUrl} data-track="ads_open_web">Open Ads Manager on the web</a> : null}
-          <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={config.adsManagerUrl && !sectionOff(look, 'adsWeb') ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
+          {adsUrl ? <a className="btn btn--prism" href={adsUrl} data-track="ads_open_web">Open Ads Manager on the web</a> : null}
+          <CtaLink to="/contact?topic=advertising" id="ads_contact" variant={adsUrl ? 'secondary' : 'prism'}>Talk to our ads team</CtaLink>
         </div>
       </section>
       <On part="adsWeb">
