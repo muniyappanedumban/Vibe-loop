@@ -123,7 +123,7 @@ export function PaymentResult({ route, navigation }: any) {
         <Text style={T.small}>{$t("app.screens.Payments.reference", "Reference")}</Text><Text style={T.body} selectable>{o.id}</Text>
         <Text style={[T.small, { marginTop: 6 }]}>{$t("app.screens.Payments.started", "Started")} {when(o.at)}</Text>
         {raji ? <Row icon="spark" title={$t('app.screens.Payments.ask_raji', 'Ask RAJI about this payment')} onPress={() => navigation.navigate('RajiAsk', { text: `${$t('app.screens.Payments.raji_ask', 'What happened with my payment')} ${o.id}?` })} /> : null}
-        <Row icon="chat" title={$t('app.screens.Payments.write_us', 'Write to our team')} sub={$t('app.screens.Payments.write_us_sub', 'A person answers here in the app')} onPress={() => navigation.navigate('SupportTickets', { subject: `${$t('app.screens.Payments.payment', 'Payment')} ${o.id}` })} />
+        <Row icon="chat" title={$t('app.screens.Payments.write_us', 'Write to our team')} sub={$t('app.screens.Payments.write_us_sub', 'A person answers here in the app')} onPress={() => navigation.navigate('ContactSupport', { subject: `${$t('app.screens.Payments.payment', 'Payment')} ${o.id}` })} />
         <Row icon="send" title={$t("app.screens.Payments.help_with_this_payment", "Help with this payment")} sub={o.support ?? $t('app.screens.Payments.email_support', 'Email support')} onPress={() => Linking.openURL(`mailto:${o.support ?? 'support@dendo.store'}?subject=${encodeURIComponent(`Payment ${o.id}`)}`)} />
       </Card>
     </Screen>

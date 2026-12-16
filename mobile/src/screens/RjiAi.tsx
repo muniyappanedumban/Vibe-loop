@@ -83,6 +83,7 @@ export function RajiDoor(p: any) {
 }
 
 export function RjiAi({ navigation, route }: any) {
+  const plans = usePayShown('rji');
   const as = useAssistant();      // the name, version and line the admin set (lib/assistantLabel)
   const rjiOn = useConfig(x => (x.cfg.features as any).rji === true); const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiChat === true);
   const k = useSky(); const { toast, show } = useToast();
@@ -149,7 +150,7 @@ export function RjiAi({ navigation, route }: any) {
   if (rjiOn && !on && raji01) return <RajiAsk navigation={navigation} route={route} />;
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai", "RAJI")} /><Text style={T.small}>{rjiOn ? $t('app.screens.RjiAi.chat_off', 'RAJI chat is off right now. Your settings still work.') : $t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text>
     {rjiOn ? <Btn title={$t('app.screens.RjiAi.open_settings', 'RAJI settings')} onPress={() => navigation.navigate('RjiSettings')} /> : null}</Screen>;
-  const plans = usePayShown('rji'); const tier = st?.tier ?? 'free'; const chat = st?.features?.chat;
+  const tier = st?.tier ?? 'free'; const chat = st?.features?.chat;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={isDefault(as, 'name') ? $t("app.screens.RjiAi.rji_ai", "RAJI") : as.name} sub={isDefault(as, 'line') ? $t('app.screens.RjiAi.sub', 'Your personal agent, 24/7 · automated · never shares passwords, OTPs or card numbers') : `${as.line} · ${$t('app.screens.RjiAi.sub_safe', 'automated · never shares passwords, OTPs or card numbers')}`}
       right={<Chip label={tier[0].toUpperCase() + tier.slice(1)} active color={k.accent} onPress={plans ? () => navigation.navigate('RjiPlans') : undefined} />} />

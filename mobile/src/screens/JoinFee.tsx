@@ -12,6 +12,7 @@ import { BirthDateCard } from '../components/BirthDateCard';
 import { StateDropdown } from '../components/StateDropdown';
 import { RupeeSpinner, Shake, Stamp } from '../lib/motionKit';
 import { useMotion } from '../lib/motion';
+import { DUR } from '../theme/motionTokens';
 import { call, useGate, useSession } from '../lib/api';
 import { signOut } from '../lib/sync';
 import { t as $t, useConfig } from '../lib/config';
@@ -26,7 +27,7 @@ const BITS = [[-96, -84], [-52, -120], [8, -132], [66, -110], [104, -62], [112, 
 /** The small pieces that fly out once around the tick; nothing at all with Reduce Motion or with the place switched off. */
 function Burst() {
   const on = useMotion('both.payment_confirmed'); const v = useRef(new Animated.Value(0)).current;
-  useEffect(() => { if (on) Animated.timing(v, { toValue: 1, duration: 1000, useNativeDriver: true }).start(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (on) Animated.timing(v, { toValue: 1, duration: DUR.longer, useNativeDriver: true }).start(); }, [on]);  // eslint-disable-line react-hooks/exhaustive-deps
   if (!on) return null; const paint = [C.violet, C.warn, C.danger, C.ink];
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ position: 'absolute', left: '50%', top: 52 }}>
     {BITS.map(([x, y], i) => <Animated.View key={i} style={{ position: 'absolute', width: 9, height: 9, borderRadius: 2, backgroundColor: paint[i % paint.length], opacity: v.interpolate({ inputRange: [0, 0.6, 1], outputRange: [1, 1, 0] }),
@@ -90,7 +91,7 @@ export function JoinFee({ navigation }: any) {
     await load();
   });
   const out = async () => { await signOut(); navigation.reset({ index: 0, routes: [{ name: useSession.getState().activeId ? 'Main' : 'SignIn' }] }); };
-  const help = (subject: string) => navigation.navigate('SupportTickets', { subject });
+  const help = (subject: string) => navigation.navigate('ContactSupport', { subject });
 
   if (!j || !step || step === 'home' || step === 'stopped') return <Screen><Header title={$t(K + 'title', 'Join LoopVib')} back={false} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   const second = j.kind === 'second', name = second ? $t(K + 'fee_second', 'Another account') : $t(K + 'fee_join', 'Joining fee');

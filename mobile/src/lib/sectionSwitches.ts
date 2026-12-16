@@ -31,7 +31,7 @@ export const DEFAULT_OFF = ['nearby', 'hoodPlus', 'assessments', 'socOriginals',
  *  money owed (Payouts, PayoutDetails) stay reachable by law, read-only on the server side. So do statements and bought
  *  access (vibeloop3 M1): BusinessBilling (prepaid wallet, invoices), Earnings, CashFlow, BackstagePass, Props are never
  *  opt-in here; their entry points are hidden while money is off and the server answers them read-only. */
-export const MONEY_STAYS_REACHABLE = ['Payments', 'Payouts', 'PayoutDetails', 'BusinessBilling', 'Earnings', 'CashFlow', 'BackstagePass', 'Props'];
+export const MONEY_STAYS_REACHABLE = ['Payments', 'Payouts', 'PayoutDetails', 'BusinessBilling', 'Earnings', 'CashFlow'];      // the plan somebody has stays under Subscription; BackstagePass and Props only sell (PAID_ROUTES, owner 17 Dec)
 export const OPT_IN_ROUTES: Record<string, string[]> = {
   // Ads Manager in the app follows its one main switch (Admin > Main switches): off = none of its pages opens, also once money and ads are on.
   // While payments are closed it is drafts only: the server refuses spending. BusinessBilling (money owed, invoices) is never listed here.

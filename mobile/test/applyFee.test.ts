@@ -6,7 +6,7 @@ test('pay first while a fee is set and not paid', () => {
   assert.equal(footerMode(null, undefined), 'send');
   assert.equal(footerMode(4900, { paid: false, refund: null }), 'pay');
   assert.equal(footerMode(4900, { paid: true, refund: null }), 'send');
-  assert.equal(payLabel(4900), 'Pay fee ₹49');
+  assert.equal(payLabel(4900), 'Pay ₹49');
 });
 test('refund state is told plainly', () => {
   assert.match(feeLine(4900, { paid: true, refund: { status: 'requested', amount: 4900 } }), /being returned/);

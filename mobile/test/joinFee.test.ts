@@ -36,6 +36,6 @@ test('texts, time and switches', () => {
 test('a 403 join_fee opens the step, and a page opened from it stays', () => {
   const api = readFileSync('src/lib/api.ts', 'utf8'), app = readFileSync('App.tsx', 'utf8'), s = readFileSync('src/screens/JoinFee.tsx', 'utf8');
   assert.match(api, /data\?\.code === 'join_fee'\) useGate\.setState\(\{ kind: 'join_fee'/); assert.match(app, /routes\?\.some\(\(r: any\) => r\.name === 'JoinFee'\)/);
-  for (const r of ['SupportTickets', 'RefundRequests', 'AddPhone', 'HelpNow', 'SafeArrival', 'MyData', 'DeleteAccount', 'MyReceipts']) assert.ok(s.includes(`navigate('${r}'`), r);
+  for (const r of ['ContactSupport', 'RefundRequests', 'AddPhone', 'HelpNow', 'SafeArrival', 'MyData', 'DeleteAccount', 'MyReceipts']) assert.ok(s.includes(`navigate('${r}'`), r);
   assert.doesNotMatch(s + readFileSync('src/lib/joinFee.ts', 'utf8'), /subscription-policy|₹\d|'#[0-9A-Fa-f]{3,8}'/);      // no text names, no amounts, no own colours
 });
