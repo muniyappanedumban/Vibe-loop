@@ -29,7 +29,7 @@ links until staff fill them in.
   PUT  /admin/app-family/second-person {on, reason, confirm?}   owner role only; turning off needs the confirm text
 State: kv ns "app_family": "live" (approved config), "change:<cid>" (pending/decided changes), "taps:<aid>:<platform>".
 """
-import re, secrets
+import json, pathlib, re, secrets
 from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -46,6 +46,9 @@ READ = perm("marketing.read")
 WRITE = perm("marketing.write")
 HTTPS = r"^https://[^\s<>\"']{4,400}$"
 TOP_ICONS = ("library", "spark", "home", "plus", "loops", "film", "bell", "user")
+# Our own apps as they stand in both stores (owner 16 Dec 2026): app/data/own_apps.json. All OFF; a new one is a new row in admin, not new code. The same packages are in
+# mobile/src/lib/sisterApps.ts and mobile/plugins/withSisterApps.js, so an Android phone can say "it is here" and open it.
+OWN_APPS = tuple((x["id"], x["name"], x["people"], x["android"], x["slug"], x["ios"]) for x in json.loads((pathlib.Path(__file__).parent / "data" / "own_apps.json").read_text(encoding="utf-8")))
 SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More from the LoopVib family", "placement": "home", "style": "cards",
                     "topIcon": "library", "topImageUrl": "", "topLabel": "Our apps", "showTagline": True, "openLabel": ""},
         "apps": {
@@ -55,8 +58,11 @@ SEED = {"section": {"enabled": False, "title": "Our apps", "subtitle": "More fro
                          "updateMessage": "A new version of LoopVib is available."},
             "retired1": {"name": "Retired listing", "tagline": "", "iconUrl": "", "enabled": False, "order": 1, "android": {"url": "", "enabled": True},
                       "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}},
-            "nxaride": {"name": "NXA Ride", "tagline": "", "iconUrl": "", "enabled": False, "order": 2, "product": {"ownership": "platform", "status": "inactive"}, "android": {"url": "", "enabled": True},
-                        "ios": {"url": "", "enabled": True}, "web": {"url": "", "enabled": False}, "where": {"scope": "global", "states": [], "cities": []}}}}
+            **{aid: {"name": name, "tagline": "", "iconUrl": "", "enabled": False, "order": n, "people": people, "where": {"scope": "global", "states": [], "cities": []},
+                     "product": {"ownership": "platform", "status": "inactive", "androidPackage": pkg, "iosAppId": ios},
+                     "android": {"url": f"https://play.google.com/store/apps/details?id={pkg}", "enabled": True}, "ios": {"url": f"https://apps.apple.com/in/app/{slug}/id{ios}", "enabled": True},
+                     "web": {"url": "", "enabled": False}}
+               for n, (aid, name, people, pkg, slug, ios) in enumerate(OWN_APPS, 2)}}}
 
 
 # ---------- helpers ----------
@@ -70,7 +76,24 @@ def second_person(db: Session) -> bool:
 def live(db: Session) -> dict:
     r = db.get(M.KV, (NS, "live"))
     v = dict(r.value) if r else {}
-    return {"section": {**SEED["section"], **(v.get("section") or {})}, "apps": v.get("apps") if v.get("apps") is not None else dict(SEED["apps"]), "shops": dict(v.get("shops") or {})}
+    return {"section": {**SEED["section"], **(v.get("section") or {})}, "apps": _apps(v), "shops": dict(v.get("shops") or {}), "gone": list(v.get("gone") or [])}
+
+def _apps(v: dict) -> dict:
+    """What staff saved wins. One of our own apps that came later stands in the list too (OFF) until staff change or remove it."""
+    if v.get("apps") is None: return dict(SEED["apps"])
+    gone = set(v.get("gone") or []); return {**v["apps"], **{a[0]: SEED["apps"][a[0]] for a in OWN_APPS if a[0] not in v["apps"] and a[0] not in gone}}
+
+def _for(db: Session, app: dict, u: M.User) -> bool:
+    """Stores and drivers get the partner app, everybody gets the app for buyers and riders."""
+    who = app.get("people") or "everyone"
+    if who == "everyone": return True
+    from .make_send import people_ids
+    return u.id in people_ids(db, who, [u.id])
+
+def package_of(app: dict) -> str | None:
+    """The Android name of the app: as typed in, else from its Play Store page."""
+    m = re.match(r"^https://play\.google\.com/store/apps/details\?(?:[^#]*&)?id=([A-Za-z][\w.]{2,149})(?:[&#]|$)", (app.get("android") or {}).get("url") or "")
+    return (app.get("product") or {}).get("androidPackage") or (m.group(1) if m else None)
 
 
 def product(db: Session, pid: str) -> dict | None:
@@ -120,7 +143,9 @@ def family(platform: Literal["android", "ios", "web"] = "android", u: M.User = D
         if a.get("selfApp") or not a.get("enabled") or aid in away or not _shown_here(a, u): continue
         link = _link(a, platform)
         if not link: continue   # nothing to open on this phone → don't show a dead card
-        items.append({"id": aid, "name": a["name"], "tagline": a.get("tagline", ""), "iconUrl": a.get("iconUrl") or None, "link": link})
+        if not _for(db, a, u): continue
+        if link["platform"] == "android" and (pkg := package_of(a)): link["package"] = pkg      # opened by its name when it is on the phone
+        items.append({"id": aid, "name": a["name"], "tagline": a.get("tagline", ""), "iconUrl": a.get("iconUrl") or None, "people": a.get("people") or "everyone", "link": link})
     if not items: return {"enabled": False, "items": []}
     sec = cfg["section"]
     return {"enabled": True, "title": sec["title"], "subtitle": sec.get("subtitle", ""), "placement": sec.get("placement", "home"), "style": sec.get("style", "cards"),
@@ -182,6 +207,7 @@ class AppIn(BaseModel):
     name: str = Field(min_length=2, max_length=60); tagline: str = Field(default="", max_length=120)
     iconUrl: str = Field(default="", max_length=400); enabled: bool = False; order: int = Field(default=10, ge=0, le=999)
     android: LinkIn = LinkIn(); ios: LinkIn = LinkIn(); web: LinkIn = LinkIn(enabled=False)
+    people: Literal["everyone", "stores", "drivers"] = "everyone"      # who gets it: partner apps go to stores or to drivers
     where: WhereIn = WhereIn(); updateMessage: str = Field(default="", max_length=160)
     hosts: list[Annotated[str, Field(max_length=100, pattern=r"^[a-z0-9-]+(\.[a-z0-9-]+)+$")]] | None = Field(default=None, max_length=10)      # the app's own addresses (sign-in, shared tracking links): own_apps.ours. None: as before
     product: ProductIn | None = None      # R170: None keeps an app out of advertising (as every app was before)
@@ -378,10 +404,10 @@ def decide(cid: str, decision: Literal["approve", "reject"], b: DecideIn, a: M.U
         for f in ("iconUrl", "topImageUrl"): _publish(db, (ch["payload"] or {}).get(f) or "", ch["byId"])
         from .kvutil import kv_lock
         row = kv_lock(db, NS, "live", {})
-        cur = live(db) if not row.value else {"section": {**SEED["section"], **(row.value.get("section") or {})}, "apps": dict(row.value.get("apps") if row.value.get("apps") is not None else SEED["apps"]), "shops": dict(row.value.get("shops") or {})}
+        cur = live(db) if not row.value else {"section": {**SEED["section"], **(row.value.get("section") or {})}, "apps": _apps(row.value), "shops": dict(row.value.get("shops") or {}), "gone": list(row.value.get("gone") or [])}
         if ch["kind"] == "section": cur["section"] = ch["payload"]
         elif ch["kind"] == "app": cur["apps"] = {**cur["apps"], ch["target"]: ch["payload"]}
-        elif ch["kind"] == "remove": cur["apps"] = {k: v for k, v in cur["apps"].items() if k != ch["target"]}
+        elif ch["kind"] == "remove": cur["apps"] = {k: v for k, v in cur["apps"].items() if k != ch["target"]}; cur["gone"] = sorted({*cur["gone"], ch["target"]})
         elif ch["kind"] == "shop":
             from .worthit_shops import search_address
             search_address(ch["payload"]["search"]); cur["shops"] = {**cur["shops"], ch["target"]: ch["payload"]}

@@ -3447,6 +3447,10 @@
     "name": "RAJI in the shop",
     "line": "RAJI helps buyers, stores and delivery people."
   },
+  "makeSend": {
+    "name": "Make and send",
+    "line": "Staff make one thing and send it to banners, Glow, Hoods, the LoopVib chat or as a notification."
+  },
   "shopFeatured": {
     "name": "Shop ads",
     "line": "A store pays to be shown first. Marked Sponsored."

@@ -588,6 +588,12 @@
   "Soft",
   "Try again"
  ],
+ "*:Banners": [
+  "Close",
+  "Hide",
+  "Play the video",
+  "Stop"
+ ],
  "*:BillingDetails": [
   "Add",
   "Change",
@@ -2377,6 +2383,7 @@
  ],
  "*:Mine": [
   "Add to cart",
+  "Banners in the shop",
   "Brands",
   "Go on",
   "Not now",
@@ -3966,6 +3973,23 @@
   "No quiet hours",
   "Save"
  ],
+ "*:StoreBanners": [
+  "Back",
+  "Book a place",
+  "Cancel",
+  "Change it",
+  "Excel",
+  "My store",
+  "One product",
+  "Pay and send",
+  "Picture",
+  "Send it",
+  "Send the change",
+  "Show again",
+  "Stop it",
+  "Take this place",
+  "Video"
+ ],
  "*:StoreHome": [
   "1 new order",
   "A buyer",
@@ -3980,6 +4004,21 @@
   "Show more",
   "Take a photo",
   "Take this photo away"
+ ],
+ "*:StoreLinks": [
+  "Add",
+  "Add a photo",
+  "Add my own pictures",
+  "Ask LoopVib to allow this store",
+  "Cancel",
+  "Change it",
+  "I may sell it",
+  "It is my brand",
+  "Look again",
+  "Open the page",
+  "Read the page",
+  "Send another paper",
+  "Send it to be checked"
  ],
  "*:StoreMoney": [
   "1 day",

@@ -2,6 +2,10 @@
 // test/appScreens.test.ts keeps this list equal to the app's. ESSENTIAL: account, safety, law and money-owed screens; the server
 // refuses to switch them off (backend/app/screen_rules.py) and the app keeps them reachable.
 export const APP_SCREENS: string[] = [
+  'ShopBannerChoice',
+  'ShopMyBanners',
+  'ShopBrands',
+  'ShopStoreLinks',
   'AccountActivity', 'AccountHub', 'AccountMode', 'AccountRecovery', 'AccountStanding', 'Accounts', 'AdPictures', 'AdPreferences', 'AddPhone',
   'AdsAi', 'AdsCreatives', 'AdsLearn', 'AdsLibrary', 'AdsMore', 'AdsNotifications', 'AdsReports', 'AffiliateLinks', 'AllFiles',
   'AppPin', 'Applicants', 'Archive', 'AskBox', 'AskOrShare', 'AskRemoval', 'Asks', 'Assessments', 'AudienceGrowth',

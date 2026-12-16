@@ -45,6 +45,7 @@ class Billing(BaseModel):
 
 class SegPlus(BaseModel):
     langs: list[str] = Field(default_factory=list, max_length=22); platforms: list[str] = Field(default_factory=list, max_length=3)
+    people: str = Field(default="everyone", pattern="^(everyone|buyers|stores|drivers|creators)$")      # make_send.py: who they are here
     gender: str = Field(default="all", pattern="^(all|female|male)$"); newWithinDays: int = Field(default=0, ge=0, le=3650); olderThanDays: int = Field(default=0, ge=0, le=3650)
     days: list[int] = Field(default_factory=list, max_length=7); hours: list[int] = Field(default_factory=list, max_length=2); totalCap: int = Field(default=0, ge=0, le=10**9)
     lifetimeCap: int = Field(default=0, ge=0, le=1000); everyHours: int = Field(default=0, ge=0, le=720)      # per person: in all (1 = once only), and the rest between two views
@@ -215,6 +216,7 @@ def publish_own(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db
     p = P._get(db, pid)
     if p.klass not in P.OWN_CLASSES: raise HTTPException(400, "Only our own promotions (From LoopVib) can go live directly")
     if p.status not in ("draft", "changes_requested", "approved", "paused"): raise HTTPException(409, f"Can't publish from {p.status}")
+    from .make_send import may, second_person; may(db, a, "publish_own", p.zone); second_person(p, a)
     P._validate(db, P._as_input(p)); P._recheck(db, p)
     p.status, p.reviewer, p.updated_at = "live", a.handle, M.now_ms()
     P._log(db, p, "publish_own", a, "own promotion, published directly"); db.commit()
