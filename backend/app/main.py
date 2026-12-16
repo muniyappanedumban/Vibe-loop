@@ -109,6 +109,7 @@ def start_loops(stop):
     jobs.start("adlocation", _adloc_loop, stop)   # R144: old points go even for people who never come back   # R132: jobs are claimed with SKIP LOCKED   # planned chat messages: the rules are asked again at their time
     from .auto_topup import loop as autotopup_loop; jobs.start("autotopup", autotopup_loop, stop)  # R175 automatic top-up every 15 min: nothing runs while adAutoTopup is OFF or outside the sandbox
     from .shop_ads import loop as holds_loop; jobs.start("adholds", holds_loop, stop)      # a business's timed hold ends by itself (adsHold)
+    from .shop_links import loop as shoplinks_loop; jobs.start("shoplinks", shoplinks_loop, stop)      # pages of other stores looked at again each day (shopLinks, OFF)
     from .addons.routes_addons_b8 import b8_loop; jobs.start("addons-b8", b8_loop, stop)       # "remind them": once, not once in every process
     from .addons.routes_addons_b15 import b15_loop; jobs.start("addons-b15", b15_loop, stop)   # wake-up calls, countdowns, old place notes
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
@@ -1770,3 +1771,4 @@ from . import routes_site_visits as _site_visits; app.include_router(_site_visit
 from . import models_shop as _models_shop, models_shop_drivers as _models_shop_drivers  # noqa: F401  The shop's tables (every shop switch OFF)
 from . import shop_money as _shop_money, routes_shop as _shop, routes_shop_store as _shop_store, shop_keys as _shop_keys; app.include_router(_shop.router); app.include_router(_shop_store.router); app.include_router(_shop_keys.router)  # noqa: F401  The shop: buyer, store, other companies' keys (features.shop and its parts OFF)
 from . import shop_desks as _shop_desks  # noqa: F401  Desks of the shop's base in the admin: products, kinds, orders, numbers
+from . import shop_links as _shop_links, shop_brands as _shop_brands; app.include_router(_shop_links.router); app.include_router(_shop_brands.router)  # products of other stores, brand check (shop, OFF)
