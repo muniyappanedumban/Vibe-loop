@@ -761,6 +761,8 @@
   "Add photo",
   "Change photo",
   "Delete",
+  "I am coming",
+  "I can’t come",
   "Post update",
   "Set my state"
  ],
@@ -2158,11 +2160,15 @@
   "Up"
  ],
  "*:LearnRoute": [
+  "Add a file",
   "Add to my route",
   "Open the route in Maps",
   "Remove from my route",
   "Remove from saved",
-  "Save"
+  "Save",
+  "Save the certificate",
+  "Send for a check",
+  "Take it back"
  ],
  "*:LeaveDialog": [
   "Leave",
@@ -4630,6 +4636,9 @@
   "Not now",
   "Post as Moods"
  ],
+ "*:StudioPlayer": [
+  "Tap what the film should follow"
+ ],
  "*:StudioProjects": [
   "Cancel",
   "Delete",
@@ -5148,6 +5157,7 @@
   "Ad groups",
   "Ad picture",
   "Add",
+  "Add a part",
   "Add an ad group",
   "Add branch",
   "Add brand",
@@ -5204,6 +5214,7 @@
   "Disconnect",
   "Dismiss",
   "Dispute",
+  "Don’t publish it",
   "Download list",
   "Draft with RAJI",
   "Duplicate",
@@ -5283,12 +5294,14 @@
   "Refresh wallet",
   "Refuse",
   "Remove",
+  "Remove it",
   "Remove photo",
   "Remove the area",
   "Remove the times",
   "Remove this",
   "Remove this font",
   "Remove this group",
+  "Remove this part",
   "Remove this photo",
   "Remove words",
   "Rename",
@@ -5314,6 +5327,7 @@
   "Save payment",
   "Save picture",
   "Save settings",
+  "Save the draft",
   "Save to my library",
   "Save video",
   "Save words",
@@ -5333,6 +5347,7 @@
   "Send reply",
   "Send request",
   "Send test",
+  "Send to be checked",
   "Send to support",
   "Set a budget",
   "Set new password",
@@ -5368,6 +5383,7 @@
   "Take away",
   "Take back",
   "Take back open invitations",
+  "Take it back to change it",
   "Take the mark off this ad",
   "This month",
   "Try again",
@@ -5380,6 +5396,7 @@
   "Use",
   "Use a code or password instead",
   "Use a password instead",
+  "Use again",
   "Use code",
   "Use my location",
   "Use the standard look",
@@ -5936,6 +5953,7 @@
   "Done",
   "Find the action",
   "Find the answer",
+  "Folders",
   "Invite",
   "Learn RAJI",
   "Leave this team",
@@ -6352,8 +6370,17 @@
  "Search": [
   "★ Saved — tap to remove",
   "☆ Save this search",
+  "Add a line",
+  "Add a place",
+  "Add a supplier",
+  "Back to the list",
+  "Call",
   "Clear search",
-  "Try again"
+  "Remove",
+  "Remove this line",
+  "Save",
+  "Try again",
+  "Yes, remove it"
  ],
  "SecurityCenter": [
   "Account activity",

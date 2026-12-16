@@ -3155,6 +3155,22 @@
     "line": "A shop tells RAJI what it wants and RAJI fills the form. The shop still confirms.",
     "name": "Shop ads: RAJI fills the ad form"
   },
+  "bizWebPage": {
+    "name": "Website page of a business",
+    "line": "A verified business writes its own page for the website. Staff check every version before people see it. Needs “Business page on website”."
+  },
+  "bizSuppliers": {
+    "name": "Suppliers list",
+    "line": "A business keeps a list of who it buys from. Only its owner and admins see it."
+  },
+  "bizPlaces": {
+    "name": "Places list",
+    "line": "A business keeps its branches, warehouses, franchises and offices in one list, with what is kept there and what runs low. Only its owner and admins see it."
+  },
+  "bizEvents": {
+    "name": "Events with “I am coming”",
+    "line": "An event of a business gets a start and a place, and people can say they are coming. The business sees how many, never who."
+  },
   "bizStampCard": {
     "name": "Stamp card",
     "line": "A shop stamps the card of customers who joined it and gives its own reward when the card is full. LoopVib takes no money for it."

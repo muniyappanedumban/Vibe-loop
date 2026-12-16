@@ -17,6 +17,7 @@ def _own(v):
     return [_own(x) for x in v] if isinstance(v, list) else v
 
 def some(*fields): return lambda v: _own({k: v[k] for k in fields if k in v})
+def _book(*fields): return lambda v: {**some(*fields)(v), **{k: decrypt(v[k]) for k in ("phone", "email") if v.get(k)}}      # a business's suppliers and places: phone and e-mail are kept encrypted
 def each(field, *fields): return lambda v: {field: [some(*fields)(x) for x in v.get(field) or []]}
 
 def _notes(v):
@@ -109,7 +110,9 @@ GIVEN = {
     "localtalent": (["*:{u}"], some("at")), "hoodrsvp": (["*:{u}"], some("a")), "helpVotes": (["*:{u}"], some("helpful")), "loopx": (["note:*:{u}"], some("text", "at")),
     "ctool": (["research:{u}", "outlines:{u}", "series:{u}", "cal:{u}", "note:{u}:*", "memory:{u}"], _own),
     "assistantConv": (["=user"], some("module", "lang", "at", "messages")), "enq": (["=from"], some("brand", "email", "budget", "message", "status", "at")),
-    "org_enquiry": (["=from"], some("subject", "message", "topic", "shareContact", "status", "at")), "biz_page": (["=owner"], some("on", "about")), "bizrev_reply": (["=owner"], some("text", "at")), "biznum": (["=owner"], some("day", "visit", "call", "directions", "message")), "glowbiz": (["=owner"], lambda v: {k: x for k, x in v.items() if k != "owner"}), "glowbiz_comm": (["=owner"], some("town")), "biz_prof": (["=owner"], some("handle", "about", "live", "hours", "logo", "cover", "showPhone", "showAddress", "at")), "biz_update": (["=by"], some("kind", "text", "validUntil", "link", "at")),
+    "org_enquiry": (["=from"], some("subject", "message", "topic", "shareContact", "status", "at")), "biz_page": (["=owner"], some("on", "about")), "biz_web": (["=owner"], some("draft", "live", "state", "reason")), "biz_word": (["=owner"], some("org")), "biz_visits": (["=owner"], some("n")),
+    "bizsupply": (["=owner"], _book("name", "person", "gstin", "brings", "note")), "bizplace": (["=owner"], _book("kind", "name", "address", "pin", "person", "open", "note", "stock")), "bizcoming": (["*:{u}"], some("at")),
+    "bizrev_reply": (["=owner"], some("text", "at")), "biznum": (["=owner"], some("day", "visit", "call", "directions", "message")), "glowbiz": (["=owner"], lambda v: {k: x for k, x in v.items() if k != "owner"}), "glowbiz_comm": (["=owner"], some("town")), "biz_prof": (["=owner"], some("handle", "about", "live", "hours", "logo", "cover", "showPhone", "showAddress", "at")), "biz_update": (["=by"], some("kind", "text", "validUntil", "link", "at")),
     "b15_settled": (["=by"], some("at", "conv")),   # R72: "Settled" marks this person put on shared payee cards
     "groupNick": (["=uid"], some("n", "at")), "groupBoostOf": (["=uid"], some("cid")), "groupBot": (["=owner"], some("name", "at")),      # R164: own nickname per group, the group one boosts, own bots (never the token's HMAC)
     "acct_mode": (["{u}"], some("mode", "platform", "context", "notifications", "changedAt")), "ent": (["{u}"], lambda v: {k: some("until")(x) for k, x in v.items() if isinstance(x, dict)}),

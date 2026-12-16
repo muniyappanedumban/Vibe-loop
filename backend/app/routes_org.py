@@ -224,8 +224,9 @@ def expiry_loop(stop, every_sec: float = 3600):
         with SessionLocal() as db:
             try: expire_unreviewed(db)
             except Exception: db.rollback(); logging.getLogger("vibeloop").exception("org review expiry failed")
-            try: from .business_site import sweep; sweep(db)
-            except Exception: db.rollback(); logging.getLogger("vibeloop").exception("business pages clean-up failed")
+            for mod, name in (("business_site", "sweep"), ("biz_webpage", "sweep"), ("biz_extra", "forget_gone")):
+                try: getattr(__import__(f"app.{mod}", fromlist=[name]), name)(db)
+                except Exception: db.rollback(); logging.getLogger("vibeloop").exception("business pages clean-up failed")
 
 @router.post("/org/verify")
 def request_verify(b: VerifyIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

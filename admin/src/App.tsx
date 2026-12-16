@@ -3348,7 +3348,7 @@ function Console() {
 /* ===================== Content & trust (v5): CMS pages, blog/news, reviews, Speak Up ===================== */
 type PageItem = Record<string, string>;
 type PageRow = { slug: string; module: 'glow' | 'hush' | 'both'; kind: string; title: string; summary: string; body: string; coverUrl: string | null;
-  itemsKind: 'faq' | 'links' | 'contacts' | null; items: PageItem[]; published: boolean; order: number; updatedAt?: number; version?: number; updatedBy?: string };
+  itemsKind: 'faq' | 'links' | 'contacts' | null; items: PageItem[]; published: boolean; order: number; updatedAt?: number; version?: number; updatedBy?: string; publishAt?: number | null };
 type PageVersionRow = { version: number; at: number; by: string; note: string; snapshot: Omit<PageRow, 'slug'> };
 const NEW_PAGE = (kind: string): PageRow => ({ slug: '', module: 'both', kind, title: '', summary: '', body: '# Title\nWrite something people actually want to read.', coverUrl: null,
   itemsKind: kind === 'faq' ? 'faq' : kind === 'links' ? 'links' : null, items: [], published: false, order: 0 });
@@ -3444,7 +3444,9 @@ function PageEditor({ kinds, reload, close, rows }: { kinds: string[]; reload: (
   const set = (p: Partial<PageRow>) => setD(x => x && { ...x, ...p });
   const orig = rows.find(p => p.slug === d.slug);
   const dirty = !orig || JSON.stringify({ ...orig, updatedAt: 0, version: 0, updatedBy: '' }) !== JSON.stringify({ ...d, updatedAt: 0, version: 0, updatedBy: '' });
+  const [later, setLater] = useState('');
   const after = () => { reload(); vs.reload(); };
+  const plan = (at: number | null) => run(() => api(`/admin/pages/${d.slug}/later`, { method: 'POST', body: { at } }), at ? 'It will be published at that time' : 'No time is set any more', () => { setLater(''); after(); });
   const save = () => run(() => isNew ? api<PageRow>('/admin/pages', { method: 'POST', body: d })
     : api<PageRow>(`/admin/pages/${d.slug}`, { method: 'PATCH', body: { module: d.module, kind: d.kind, title: d.title, summary: d.summary, body: d.body, coverUrl: d.coverUrl, itemsKind: d.itemsKind, items: d.items, order: d.order, note } }),
     isNew ? 'Page created' : 'Saved as a new version', r => { after(); setNote(''); if (isNew) setHp('edit', r.slug); });
@@ -3468,6 +3470,8 @@ function PageEditor({ kinds, reload, close, rows }: { kinds: string[]; reload: (
           <div className="row"><select aria-label="items kind" value={d.itemsKind ?? ''} onChange={e => set({ itemsKind: (e.target.value || null) as PageRow['itemsKind'], items: e.target.value === d.itemsKind ? d.items : [] })}>
             <option value="">No items</option><option value="faq">FAQ (question & answer)</option><option value="links">Links (app stores, web)</option><option value="contacts">Contacts (email, phone, ticket)</option></select></div>
           {d.itemsKind && <ItemsEditor kind={d.itemsKind} items={d.items} set={items => set({ items })} />}</>}
+        {!isNew && !orig?.published && <><span className="lbl">Publish at a chosen time (India time, optional)</span><div className="row">{orig?.publishAt ? <><span className="small">Public from {when(orig.publishAt)}, with the words saved by then.</span><button className="btn sm ghost" disabled={busy} onClick={() => plan(null)}>Don’t publish then</button></>
+          : <><input type="datetime-local" aria-label="publish at" value={later} onChange={e => setLater(e.target.value)} /><button className="btn sm" disabled={busy || !later} onClick={() => plan(Date.parse(later + ':00+05:30'))}>Set the time</button></>}</div></>}
         {!isNew && <><span className="lbl">Change note (shows in version history)</span><input className="wide" aria-label="change note" maxLength={200} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. Updated helpline numbers" /></>}
         <div className="row end mt">{!isNew && <button className="btn sm danger" disabled={busy} onClick={async () => await sure(`Delete “${d.title}” and its history?`) && run(() => api(`/admin/pages/${d.slug}`, { method: 'DELETE' }), 'Page deleted', () => { reload(); close(); })}>Delete</button>}
           <button className="btn sm ghost" onClick={close}>Close</button>
@@ -3505,7 +3509,7 @@ function PageList({ kinds, title, intro, extra }: { kinds: string[]; title: stri
             <td><button className="linkrow" onClick={() => open(p.slug)}><b>{p.title}</b><small className="mono">/{p.slug}</small></button></td>
             <td><Pill tone={p.module === 'both' ? 'gray' : 'violet'}>{MODULE_LABEL[p.module]}</Pill></td><td><span className="tag">{p.kind}{p.itemsKind && p.itemsKind !== p.kind ? ' + ' + p.itemsKind : ''}</span></td>
             <td className="c num">{p.order}</td><td className="num">v{p.version}</td><td className="muted small">{when(p.updatedAt!)}<br />{p.updatedBy}</td>
-            <td>{p.published ? <Pill tone="mint">published</Pill> : <Pill tone="amber">draft</Pill>}</td>
+            <td>{p.published ? <Pill tone="mint">published</Pill> : <Pill tone="amber">{p.publishAt ? `from ${when(p.publishAt)}` : 'draft'}</Pill>}</td>
             <td className="r"><button className="btn sm ghost" onClick={() => open(p.slug)}>Edit</button></td></tr>)}
           {!rows.length && <tr><td colSpan={8} className="empty">Nothing here yet.</td></tr>}
         </tbody></table>

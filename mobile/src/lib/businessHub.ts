@@ -5,7 +5,7 @@ export type Home = { on: boolean; parts: Part[]; note: string | null };
 export const shown = (h: Home): Part[] => h.on ? h.parts.filter(p => p.on && !!p.open) : [];
 
 /** Release 22 point 54: each part has its own icon. A part this app does not know yet keeps the shop icon. */
-const ICONS = { page: 'shop', glow: 'spark', hush: 'lock', chatTools: 'chat', inbox: 'send', raji: 'wand', customers: 'users', requests: 'bolt', reviews: 'star', numbers: 'chart', stamps: 'gift' } as const;
+const ICONS = { page: 'shop', glow: 'spark', hush: 'lock', chatTools: 'chat', inbox: 'send', raji: 'wand', customers: 'users', requests: 'bolt', reviews: 'star', numbers: 'chart', stamps: 'gift', suppliers: 'book', places: 'home' } as const;
 export const partIcon = (id: string): (typeof ICONS)[keyof typeof ICONS] => ICONS[id as keyof typeof ICONS] ?? 'shop';
 /** Point 55: three short lists instead of one long one, in the server's order; an empty group is not drawn and unknown parts go under Shop. */
 export type Group = 'shop' | 'customers' | 'numbers';
