@@ -127,6 +127,7 @@ PURGE_DELETE = [("push_tokens", "user_id"), ("device_keys", "user_id"), ("edges"
 # "Deleted account"). Every other table with a foreign key to users is purged automatically — a new table is erased
 # by default unless it is added here with a reason. (R-ENT-10, vlq #126)
 PURGE_KEEP = {
+    "lift_vehicles": "lift: orders point at it; lift.erase ends it and empties name, plate and photos", "lift_trips": "lift: orders point at it; lift.erase empties the places",
     "shop_stores": "shop: buyers' orders and bills point at it; shop_erase closes it and empties its address, words and contact",
     "shop_orders": "shop: money record; shop_erase empties the address and the place", "shop_order_parts": "shop: money record of the sale; shop_erase empties the codes",
     "shop_problems": "shop: complaint about a sale; shop_erase empties the buyer's words and photos",
@@ -148,6 +149,7 @@ PURGE_KEEP = {
 }
 # Somebody else's row that only names the person: the name goes, the row stays. (table, column) -> the status it had because of them, and the one it goes back to.
 DETACH = {("shop_bookings", "user_id"): None, ("shop_prints", "user_id"): None, ("shop_proofs", "by_id"): None,      # the store's day and its counts stay without the person
+          ("lift_orders", "person_id"): None, ("lift_orders", "driver_id"): None, ("lift_fees", "who_id"): None, ("lift_tips", "person_id"): None, ("lift_tips", "driver_id"): None, ("lift_stars", "by_id"): None,      # money records and the other side's history stay without the person
           ("shop_jobs", "sender_id"): None, ("shop_jobs", "buyer_id"): None, ("shop_jobs", "driver_id"): None,
           ("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
           ("loop_session_items", "user_id"): None,      # the host's task, given to them: nobody does it now
