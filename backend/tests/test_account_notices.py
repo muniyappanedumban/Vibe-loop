@@ -1,5 +1,6 @@
 """Account notices: off says nothing, staff's words and ways count, e-mail only to a proved address, and a group's kind is its admins' word."""
 import pytest
+import os
 from sqlalchemy import select
 from app import account_notices as A, models as M, pay_notices as P
 from app.config_resolver import BASE
@@ -62,3 +63,9 @@ def test_who_may_make_groups(client, monkeypatch):
         u = db.get(M.User, "u1"); G.may_make(db, u)      # everyone is the start
         monkeypatch.setattr("app.user_app.setting", lambda db, k, u=None: "adults"); monkeypatch.setattr("app.adult.is_known_adult", lambda u: False)
         with pytest.raises(HTTPException): G.may_make(db, u)
+
+
+def test_group_kinds_switch_is_there_from_the_start():
+    """It was registered only when somebody opened a group, so staff could not find it after a start of the server."""
+    src = open(os.path.join(os.path.dirname(__file__), "..", "app", "main.py")).read()
+    assert "import account_notices, family_people, group_kinds;" in src
