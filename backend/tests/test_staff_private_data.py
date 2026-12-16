@@ -183,6 +183,7 @@ def plant_dispute():
 NOT_OPENED = {          # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
+    "/admin/shop/desks/{key}", "/admin/shop/desks/{key}/{rid}",      # the sweep's ids aren't desk keys; the desks hold rows of the shop, no chat text. Opened with real keys in test_shop_admin, test_shop_orders (no address, no phone) and test_shop_safe
     "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}",
     "/admin/case-files/report/{cid}/{name}", "/admin/blink-limits/{sid}/file", "/admin/access/people/{uid}/groups",
     "/admin/features/where/{key}/people/{uid}/effective",
