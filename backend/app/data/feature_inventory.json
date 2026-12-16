@@ -27,6 +27,13 @@
     "place": "Story maker",
     "status": "development"
   },
+  "homeWidget": {
+    "name": "Home screen widget",
+    "purpose": "Two numbers (new messages, alerts) and a post button on the phone's home screen. No name and no word from a chat. Android; iPhone needs the Apple account",
+    "category": "future",
+    "place": "The phone's home screen",
+    "status": "development"
+  },
   "liveLocation": {
     "name": "Live location in a chat",
     "purpose": "A person shares where they are with one chat, for a time they pick. It ends by itself, and they can stop it at any moment. Adults only",

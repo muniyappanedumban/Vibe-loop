@@ -12,6 +12,7 @@ import { PrivacyCover } from './src/chat/PrivacyCover';
 import { useRealtime } from './src/lib/realtime';
 import { Platform, View, AppState, Text, Pressable, Image, Linking } from 'react-native';
 import { openIncoming } from './src/lib/links';
+import { HomeWidgetHost } from './src/components/HomeWidget';
 import { RajiSide } from './src/components/RajiSide';
 import { allowedWebTarget, allowedWebTab, webParams, startScreen } from './src/lib/webTarget';
 import { StatusBar } from 'expo-status-bar';
@@ -398,7 +399,7 @@ export default function App() {
       <AdsAboutHost />
       <WellbeingNudge />
       <PlayerHost />
-      <KindNudge /><LowBatteryHost />
+      <KindNudge /><LowBatteryHost /><HomeWidgetHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
       <LiveShareHost />

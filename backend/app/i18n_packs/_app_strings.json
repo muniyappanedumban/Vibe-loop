@@ -12311,5 +12311,14 @@
   "app.screens.GlowProfile.chain_out": "Take this thought out of the chain",
   "app.screens.GlowProfile.chain_add": "Put it after an earlier thought",
   "app.screens.GlowProfile.chain_untitled": "A thought",
-  "app.screens.GlowProfile.chain_none": "You have no other thoughts yet."
+  "app.screens.GlowProfile.chain_none": "You have no other thoughts yet.",
+  "app.components.HomeWidget.talks": "Messages",
+  "app.components.HomeWidget.alerts": "Alerts",
+  "app.components.HomeWidget.post": "New post",
+  "app.components.HomeWidget.title": "Home screen widget",
+  "app.components.HomeWidget.locked": "App lock is on, so the widget shows no numbers. It only opens LoopVib and a new post.",
+  "app.components.HomeWidget.why": "Shows how many new messages and alerts you had when you last used LoopVib, and opens a new post. Never a name or a word from a chat.",
+  "app.components.HomeWidget.placed": "It is on your home screen. To take it off, hold it there and remove it.",
+  "app.components.HomeWidget.add": "Add to home screen",
+  "app.components.HomeWidget.by_hand": "Hold an empty place on your home screen, choose Widgets, then LoopVib."
 }
