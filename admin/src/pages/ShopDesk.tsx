@@ -2,7 +2,7 @@
 // Places, Switches, Must-have and Staff. While the shop is off only what prepares the opening is shown.
 import { useEffect, useRef, useState } from 'react';
 import { KIT } from '../App';
-import { api, API_URL, ApprovalPending, downloadCsv, uploadFile, useApi } from '../api';
+import { api, API_URL, ApprovalPending, downloadCsv, postDownload, uploadFile, useApi } from '../api';
 import { ask as askWhy } from '../Ask';
 import { reasonOk } from '../simplePlaces';
 import { WhoForm } from './NewParts';
@@ -40,7 +40,7 @@ function Line({ f, v, off, put }: { f: Field; v: string | boolean; off: boolean;
         : <span style={{ whiteSpace: 'nowrap' }}>{f.kind === 'paise' ? '₹ ' : ''}<input id={id} inputMode={f.kind === 'text' ? undefined : 'decimal'} maxLength={f.kind === 'text' ? 500 : 14} style={f.kind === 'text' ? { width: 'min(420px, 60vw)' } : { width: 110 }} placeholder={NOT_SET} value={String(v)} disabled={off} onChange={e => put(e.target.value)} /></span>}</td></tr>;
 }
 
-type One = { title: string; tags?: string[]; pictures?: string[]; table?: { head: string[]; rows: Cell[][] }; facts?: [string, string, Cell][]; actions?: { key: string; name: string; danger?: boolean; fields?: (Field & { must?: boolean })[] }[] };
+type One = { title: string; tags?: string[]; pictures?: string[]; files?: { name: string; path: string }[]; table?: { head: string[]; rows: Cell[][] }; facts?: [string, string, Cell][]; actions?: { key: string; name: string; danger?: boolean; fields?: (Field & { must?: boolean })[] }[] };
 function OneCard({ desk, id, close, changed }: { desk: string; id: string; close: () => void; changed: () => void }) {
   const { Card, Gate } = KIT; const path = `/admin/shop/desks/${desk}/${encodeURIComponent(id)}`; const r = useApi<One>(path); const s = useSave(); const [ask, setAsk] = useState<string | null>(null); const [typed, setTyped] = useState<Record<string, string | boolean>>({});
   const now = r.data?.actions?.find(a => a.key === ask); const filled = filledIn(now?.fields ?? [], typed);
@@ -50,6 +50,7 @@ function OneCard({ desk, id, close, changed }: { desk: string; id: string; close
     <Said msg={s.msg} />
     {d.tags?.length ? <div className="chips mb">{d.tags.map(t => <KIT.Pill key={t} tone="gray">{t}</KIT.Pill>)}</div> : null}
     {d.pictures?.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}>{d.pictures.map((p, i) => { const u = p.startsWith('/') ? API_URL + p : p; return isVideo(p) ? <video src={u} controls preload="metadata" style={{ height: 160, borderRadius: 10 }} key={p} /> : <a key={p} href={u} target="_blank" rel="noreferrer"><img src={u} alt={`${d.title}, picture ${i + 1}`} style={{ height: 110, maxWidth: 200, objectFit: 'cover', borderRadius: 10 }} /></a>; })}</div> : null}
+    {d.files?.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}>{d.files.map(f => <button key={f.path} className="btn sm ghost" disabled={s.busy} onClick={() => s.save(`Open ${f.name}.`, reason => postDownload(f.path, { reason }, f.name), () => undefined)}>Open {f.name}</button>)}</div> : null}
     {d.table ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{d.table.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{d.table.rows.map((x, i) => <tr key={i}>{x.map((c, j) => <td key={j}><Show c={c} /></td>)}</tr>)}</tbody></table></div> : null}
     {d.facts?.length ? <table className="tbl"><tbody>{d.facts.map(([n, note, v]) => <tr key={n}><td><b>{n}</b>{note ? <><br /><span className="muted small">{note}</span></> : null}</td><td><Show c={v} /></td></tr>)}</tbody></table> : null}
     {d.actions?.length ? <div className="row mt" style={{ flexWrap: 'wrap' }}>{d.actions.map(a => <button key={a.key} className={a.danger ? 'btn danger' : 'btn'} aria-expanded={a.fields?.length ? ask === a.key : undefined} disabled={s.busy} onClick={() => a.fields?.length ? (setTyped({}), setAsk(ask === a.key ? null : a.key)) : go(a, {})}>{a.name}</button>)}</div> : null}

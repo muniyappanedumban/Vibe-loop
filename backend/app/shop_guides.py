@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
-from . import models as M, shop_admin as SA, shop_opening as SO
+from . import models as M, shop_admin as SA, shop_languages as L, shop_opening as SO
 from .db import get_db
 from .kvutil import kv_lock
 from .security import current_user
@@ -31,10 +31,15 @@ def _mine(db: Session, u: M.User) -> dict:
     r = db.get(M.KV, (SEEN, u.id)); return r.value if r and isinstance(r.value, dict) else {}
 def _saw(box: dict, mine: dict, i: str, g: dict) -> bool: return i in mine and (not box["again"] or mine[i] == g.get("version", 1))
 
+def _said(db: Session, u: M.User, g: dict) -> dict:
+    """The words of a guide in this person's language; a must-see film and one about money or rules only in a language a person has checked."""
+    w = g.get("words") or {}; c = L.pick(db, u, {k: bool(x.get("checked")) for k, x in w.items()}, strict=bool(g.get("must") or g.get("law"))); x = w.get(c) or {}
+    return {"lang": c or "en", "title": x.get("title") or g["title"], "ask": x.get("ask") or g.get("ask"), "answers": _answers(x) or _answers(g)}
+
 def guides(db: Session, u: M.User, side: str, kind: str = "") -> list[dict]:
     if not SA.on(db, u, "shopGuides"): return []
     b, mine = _box(db), _mine(db, u); rows = sorted(((i, g) for i, g in b["items"].items() if g.get("on") and g["side"] == side and g.get("group") in (None, "", kind)), key=lambda x: (x[1].get("order") or 0, x[0]))
-    return [{"id": i, "title": g["title"], "scene": g["scene"], "seconds": g["seconds"], "must": g.get("must") is True and side != "buyer", "before": g.get("before") or "", "ask": g.get("ask"), "answers": _answers(g), "seen": _saw(b, mine, i, g)} for i, g in rows[:b["most"]]]
+    return [{"id": i, **_said(db, u, g), "scene": g["scene"], "seconds": g["seconds"], "must": g.get("must") is True and side != "buyer", "before": g.get("before") or "", "seen": _saw(b, mine, i, g)} for i, g in rows[:b["most"]]]
 
 def must_see(db: Session, u: M.User, side: str, before: str, kind: str = "") -> None:
     left = [g for g in guides(db, u, side, kind) if g["must"] and g["before"] == before and not g["seen"]]
@@ -50,7 +55,7 @@ def saw(gid: str, b: SeenIn, u: M.User = Depends(current_user), db: Session = De
     SA.need(db, u, "shopGuides"); g = _box(db)["items"].get(gid)
     if not g or not g.get("on"): raise HTTPException(404, "Not found")
     if g.get("ask") and len(_answers(g)) > 1 and g["side"] != "buyer" and g.get("must") and b.answer != 0: raise HTTPException(409, "Not quite. Watch it once more")
-    r = kv_lock(db, SEEN, u.id); r.value = {**(r.value or {}), gid: g.get("version", 1)}; db.commit(); return {"seen": True}
+    r = kv_lock(db, SEEN, u.id); r.value = {**(r.value or {}), gid: g.get("version", 1), f"{gid}@{_said(db, u, g)['lang']}": 1}; db.commit(); return {"seen": True}
 
 @router.get("/shop/picture")
 def picture(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -71,6 +76,10 @@ def _clean(v: dict) -> dict:
     if any(g.get(k) and (not isinstance(g[k], str) or len(g[k]) > 300) for k in ("ask", "answers")): raise HTTPException(422, "Question and answers: up to 300 letters")
     if bool(g.get("ask")) != (len(_answers(g)) > 1): raise HTTPException(422, "A question needs two answers or more, the right one first")
     return g
+
+def _wf(g: dict) -> list[dict]:
+    q = bool(g.get("ask")); return [_f("lang", "Language", "choice", True, choices=[x for x in L._choices() if x[0] != "en"]), _f("title", "Title", must=True, note=g["title"]), *([_f("ask", "Question", must=True, note=g["ask"]), _f("answers", "Answers", must=True, note=f"The right one first: {g['answers']}")] if q else [])]
+def _seen(db: Session, key: str) -> int: return db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == SEEN, M.KV.value[key].as_string().is_not(None))) or 0
 
 @SA.desk("guides", "Guides and the opening picture", area="config", group="Switches", by_place=False)
 def read(db: Session, a: M.User, q: SA.Ask) -> dict:
@@ -108,7 +117,9 @@ def one(db: Session, a: M.User, rid: str) -> dict | None:
     if not g: return None
     return {"title": g["title"], "tags": [dict(SIDES)[g["side"]], "On" if g.get("on") else "Off", *(["Sample words, waits for the lawyer"] if g.get("law") and not SO.line(db, "law")[0] else [])], "place": {},
             "facts": [["Scene", "", g["scene"]], ["Must see", "", "Yes" if g.get("must") else "No"], ["Before", "", STEPS[g.get("before") or ""]], ["Question", "", g.get("ask") or "None"], ["Right answer", "", (_answers(g) or ["None"])[0]], ["Changed", "", f"{g.get('version', 1) - 1} times"]],
-            "actions": [{"key": "off" if g.get("on") else "on", "name": "Turn off" if g.get("on") else "Turn on"}, {"key": "change", "name": "Change", "fields": [{**f, "value": (g.get("before") or "any") if f["key"] == "before" else g.get(f["key"], f["value"])} for f in FIELDS]}, {"key": "remove", "name": "Remove", "danger": True}]}
+            "actions": [{"key": "off" if g.get("on") else "on", "name": "Turn off" if g.get("on") else "Turn on"}, {"key": "change", "name": "Change", "fields": [{**f, "value": (g.get("before") or "any") if f["key"] == "before" else g.get(f["key"], f["value"])} for f in FIELDS]}, {"key": "say", "name": "Words in a language", "fields": _wf(g)},
+                        *([{"key": "checked", "name": "I read these words: they are right", "fields": [_f("lang", "Language", "choice", True, choices=left)]}] if (left := [[c, L.name(c)] for c, x in (g.get("words") or {}).items() if not x.get("checked")]) else []), {"key": "remove", "name": "Remove", "danger": True}],
+            "table": {"head": ["Language", "Title", "Question", "Answers", "Checked by", "Seen by"], "rows": [[L.name(c), x["title"], x.get("ask") or "", x.get("answers") or "", x.get("checked") or "Not checked", _seen(db, f"{rid}@{c}")] for c, x in (g.get("words") or {}).items()]}}
 
 @SA.act("guides")
 def act(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
@@ -116,7 +127,18 @@ def act(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> 
     if action in ("add", "change"):
         g = _clean(v)
         if action == "add": rid = M.nid("sgu"); had = {"version": 0, "on": False}
-        items[rid] = {**g, "on": had["on"], "version": had["version"] + 1}
+        same = all((g.get(k) or "") == (had.get(k) or "") for k in ("title", "ask", "answers")); words = {c: x if same else {**x, "checked": None} for c, x in (had.get("words") or {}).items()}      # new English words: every language is read again
+        items[rid] = {**g, "on": had["on"], "version": had["version"] + 1, "words": words}
+    elif action == "say":
+        c, t, ask, ans = (str(v.get(k) or "").strip() for k in ("lang", "title", "ask", "answers"))
+        if c not in L.ALL_LANGS or c == "en": raise HTTPException(422, "Choose a language")
+        if not 3 <= len(t) <= 80 or max(len(ask), len(ans)) > 300: raise HTTPException(422, "Title: 3 to 80 letters. Question and answers: up to 300")
+        if bool(had.get("ask")) != bool(ask) or len(_answers({"answers": ans})) != len(_answers(had)): raise HTTPException(422, f"The question and {len(_answers(had))} answers, in the same order" if had.get("ask") else "This guide has no question")
+        items[rid] = {**had, "words": {**(had.get("words") or {}), c: {"title": t, "ask": ask, "answers": ans, "checked": None}}}
+    elif action == "checked":
+        c = v.get("lang"); x = (had.get("words") or {}).get(c)
+        if not x: raise HTTPException(422, "Choose a language")
+        items[rid] = {**had, "words": {**had["words"], c: {**x, "checked": f"@{a.handle}"}}}
     elif action == "remove": items.pop(rid)
     else: items[rid] = {**had, "on": action == "on"}
     g = items.get(rid) or {}
