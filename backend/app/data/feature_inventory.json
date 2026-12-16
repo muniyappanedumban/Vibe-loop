@@ -264,6 +264,13 @@
     "place": "The shop",
     "status": "development"
   },
+  "loopPassport": {
+    "name": "LoopVib Passport",
+    "purpose": "One passport with pages for the profile, a store, and rides with parcels. Three designs, light, dark and glass. The person chooses who sees it. Counted from finished orders and trips; picture, PDF and Excel. Not an identity document",
+    "category": "future",
+    "place": "Profile",
+    "status": "development"
+  },
   "liveEta": {
     "name": "Arrival time by road",
     "purpose": "Minutes until a delivery person or a Lift driver arrives, worked out on real roads by LoopVib's own road server while they are on the way. Without a road server the straight estimate stays",

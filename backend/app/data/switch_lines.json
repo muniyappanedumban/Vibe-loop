@@ -215,6 +215,10 @@
     "name": "Chat for each order",
     "line": "When a store says yes, a Hush chat with the buyer opens for that order: every step, questions, and buttons for the bill. It closes some time after the order."
   },
+  "loopPassport": {
+    "name": "LoopVib Passport",
+    "line": "One passport with pages for the profile, a store, and rides with parcels. Three designs, light, dark and glass. The person chooses who sees it."
+  },
   "liveEta": {
     "name": "Arrival time by road",
     "line": "The minutes until a delivery person or a lift arrives follow the real roads, from LoopVib's own road server. Without one, the estimate stays."
