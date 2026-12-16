@@ -58,6 +58,7 @@ import { MomentCard, useMoments } from '../components/MomentCard';
 import { momentTrim } from '../lib/moment';
 import { useFocus } from '../lib/focusView';
 import { WorthAsk } from './GlowCreator';
+import { ThoughtLinks } from './GlowProfile';
 import { mediaChanged } from '../lib/postVersions';     // R187 §19 (bg vibeloop4)
 
 export type MediaItem = { url: string; kind: 'image' | 'video'; alt?: string };
@@ -140,6 +141,7 @@ function PostDetailScreen({ navigation, route }: any) {
           {cut ? <Btn small kind="ghost" title={$t("app.screens.PostMedia.whole_drop", "Moment playing. Play the whole Drop")} style={{ marginBottom: S.sm }} onPress={() => setWhole(true)} /> : null}
           <PostCard p={shownPost ?? p} navigation={navigation} inDetail active={focused && !w.open} onWatch={w.onWatch} onHide={w.onHide} />
           <MomentCard p={p} />
+          <ThoughtLinks p={p} show={show} />
           <PhotoTags p={p} navigation={navigation} show={show} />
           {p.scheduled ? null : <CreatorBridge postId={p.id} mine={!!(p as any).mine} navigation={navigation} show={show} />}
           <Reposts p={p} navigation={navigation} show={show} />
