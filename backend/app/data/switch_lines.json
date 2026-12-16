@@ -3197,7 +3197,7 @@
   },
   "bizPlaces": {
     "name": "Places list",
-    "line": "A business keeps its branches, warehouses, franchises and offices in one list, with what is kept there and what runs low. Only its owner and admins see it."
+    "line": "A business keeps its branches, stores and offices in one list, with what is there and what runs low. Only its owner and admins see it."
   },
   "bizEvents": {
     "name": "Events with “I am coming”",

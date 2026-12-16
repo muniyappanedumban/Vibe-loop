@@ -332,3 +332,7 @@
 /admin/institutions/{iid}/decide
 /admin/brand-desk/{bid}
 /admin/access/card/{feature}
+/admin/business-pages/{oid}
+/admin/business-pages/{oid}/stop
+/admin/case-files/bizpage/{cid}/{name}
+/admin/pages/{slug}/later

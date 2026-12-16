@@ -31,7 +31,7 @@ BASE["features"].setdefault("bizWebPage", False); META["bizWebPage"] = ("busines
 router = APIRouter(tags=["business"])
 NS, WORD, VISITS, OLD, DAY = "biz_web", "biz_word", "biz_visits", 5, 86_400_000
 IST = timezone(timedelta(hours=5, minutes=30)); KEEP_DAYS = 90
-BOTS = re.compile(r"(?i)bot|crawl|spider|slurp|preview|facebookexternalhit|whatsapp|curl|python|monitor")
+from .web_views import BOT as BOTS  # noqa: E402
 TAKEN = {"admin", "api", "app", "help", "loopvib", "vibeloop", "support", "login", "pay", "payment", "raji", "hush", "glow", "legal", "privacy", "terms", "official", "police", "government", "bank"}
 
 
