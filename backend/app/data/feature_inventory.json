@@ -320,6 +320,13 @@
     "place": "Payments",
     "status": "development"
   },
+  "rjiYes": {
+    "name": "RAJI: a clear yes, with a receipt",
+    "purpose": "A yes counts only for the words, place and cost the person saw, until its end time, and leaves a receipt",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
   "rjiPricesLimits": {
     "name": "RAJI prices by area and person, and monthly limits",
     "purpose": "Staff set a RAJI plan price for an area or one person, and limits for the month, talking time, text length and answers at the same time",

@@ -3736,6 +3736,12 @@
   "Type instead",
   "Yes, save it"
  ],
+ "*:RajiYes": [
+  "Delete all receipts",
+  "Hide",
+  "I have looked",
+  "Show"
+ ],
  "*:ReactionSheet": [
   "All",
   "Choose packs",
@@ -6272,6 +6278,7 @@
   "Ads Manager",
   "Advertising assistant",
   "Always",
+  "Approve",
   "Approve each",
   "Ask",
   "Ask me first",
@@ -6314,6 +6321,7 @@
   "Muted & blocked",
   "My account at a glance",
   "New chat",
+  "No",
   "Nominee",
   "Not now",
   "Off",

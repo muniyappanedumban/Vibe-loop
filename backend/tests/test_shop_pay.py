@@ -297,3 +297,48 @@ def test_a_delivery_person_is_paid_by_the_rule_and_hands_over_the_cash(client, a
     ref = N("slip"); assert cash(total + 1, ref) == 409 and cash(0, ref) == 409 and cash(1000, ref) == 200 and cash(1000, ref) == 409
     d = client.get(f"/admin/shop/desks/to-drivers/{u}", headers=admin).json(); assert d["facts"][1][2] == {"paise": total - 1000} and cash(total - 1000, N("slip")) == 200
     with SessionLocal() as db: assert u not in SP.cash_with(db) and books(db, u)["receivable"] == -total; db.execute(__import__("sqlalchemy").delete(J).where(J.driver_id == u)); db.commit()
+
+def _by_driver(db, shop, u, own):
+    """A cash order brought to the door by u, through the real steps of the job."""
+    from app import shop_drivers as D, shop_orders as SO; from app.models_shop_drivers import ShopDriver, ShopJob as J
+    s = db.get(S.ShopStore, shop["id"]); o, p = order(db, shop, "cash"); p.state = "packed"; step(db, o, p, "packed"); db.merge(ShopDriver(user_id=u, state="open", vehicle="two", works=["stores"], allowed=["stores"], pin="636701", km=5, store_id=shop["id"] if own else None, version=1)); db.flush()
+    SO._driver(db, o, p, s, "accepted", "packed"); j = db.scalar(select(J).where(J.order_ref == p.id)); j.driver_id = u; D._step(db, j, "taken", "driver"); D._step(db, j, "picked", "driver"); D._step(db, j, "at_door", "driver"); j.cash_taken = j.cash_paise; D._step(db, j, "delivered", "driver"); db.flush(); return o, p, j
+
+def test_the_stores_own_person_gives_the_cash_to_the_store_when_the_admin_says_so(shop, on):
+    """Not set: as before, the cash is LoopVib's. Yes: the store has it, is not paid for it again, and owes only our fees."""
+    from app import shop_drivers as D; from app.models_recon import Refund  # noqa: F401
+    with SessionLocal() as db:
+        u = _fresh(db); row = lambda p: db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p.id))  # noqa: E731
+        o, p, j = _by_driver(db, shop, u, True); assert D.cash_to(j) == "loopvib" and SP.cash_with(db, u) == {u: o.total} and row(p).amount > 0
+        kv_put(db, "shop", "settings", {"ownDriverCash": 1}); o2, p2, j2 = _by_driver(db, shop, u, True); b = books(db, p2.id, o2.id)
+        assert D.cash_to(j2) == "store" and D.job_view(j2, False)["cashTo"] == "store" and SP.cash_with(db, u) == {u: o.total}      # only the first one is ours
+        assert row(p2).amount < 0 and b["shop_payable"] == -row(p2).amount and "receivable" not in b and row(p2).sums["tookCash"] == o2.total
+        kv_put(db, "shop", "settings", {}); SP.settle(db, o2, p2); assert books(db, p2.id, o2.id) == b      # a later change of the rule changes nothing
+        w = _fresh(db); kv_put(db, "shop", "settings", {"ownDriverCash": 1}); o3, p3, j3 = _by_driver(db, shop, w, False); assert D.cash_to(j3) == "loopvib" and SP.cash_with(db, w) == {w: o3.total}; db.rollback()      # LoopVib's person: always ours
+
+@pytest.mark.parametrize("by", ["loopvib", "driver", "store"])
+def test_money_back_of_a_cash_order_is_written_down_once(shop, on, by):
+    import datetime as dt; from fastapi import HTTPException; from app.shop_papers import IST
+    day = dt.datetime.now(IST).date().isoformat(); old = (dt.datetime.now(IST) - dt.timedelta(days=3)).date().isoformat()
+    with SessionLocal() as db:
+        u = _fresh(db); o, p, j = _by_driver(db, shop, u, False); SP.money_back(db, p.id, {"p1": 1}, "Spoilt", "pr1", "store"); k = {"pid": p.id, "key": "pr1", "n": 10000, "by": by, "how": "cash", "day": day, "ref": ""}; se = lambda: db.scalar(select(S.ShopSettlement).where(S.ShopSettlement.part_id == p.id)).amount; had = se()  # noqa: E731
+        for bad in ({"n": 9999}, {"by": "me"}, {"how": "upi"}, {"day": old}, {"key": "x"}):
+            with pytest.raises(HTTPException): SP.may_pay_back(db, **{**k, **bad})
+        assert SP.pay_back(db, **k, staff="anu") == 10000 and SP.owed_back(db, p) == []
+        with pytest.raises(HTTPException): SP.pay_back(db, **k, staff="anu")
+        left = SP.cash_with(db, u)[u]; assert left == o.total - (10000 if by == "driver" else 0) and se() == had + (10000 if by == "store" else 0)
+        b = books(db, p.id, o.id, u); assert b["receivable"] == left and b.get("bank", 0) == {"loopvib": -10000, "driver": 0, "store": 0}[by] and b["shop_payable"] == -se(); db.rollback()      # what is still owed by the driver is exactly the cash they have
+
+def test_a_store_that_has_the_cash(client, admin, shop, on):
+    """Paid back by the store itself: nothing changes. Paid by LoopVib: the store owes it. And the admin's page does it."""
+    import datetime as dt; from app.shop_papers import IST
+    day = dt.datetime.now(IST).date().isoformat()
+    with SessionLocal() as db:
+        out = []
+        for _ in range(2): o, p = order(db, shop, "cash", own=True); step(db, o, p, "packed", "delivered"); SP.money_back(db, p.id, {"p1": 1}, "Spoilt", "pr1", "store"); out.append((p.id, db.scalar(select(S.ShopSettlement.amount).where(S.ShopSettlement.part_id == p.id)), o.id))
+        db.commit()
+    for (pid, had, oid), by, more in zip(out, ("store", "loopvib"), (0, -10000)):
+        url = f"/admin/shop/desks/cash-back/{pid}"; v = {"which": "pr1", "amount": 10000, "by": by, "how": "upi", "day": day, "ref": N("UTR")}; go = lambda v: client.post(url, headers=admin, json={"action": "paid", "reason": R, "values": v}).status_code  # noqa: E731,B023
+        assert pid in str(client.get("/admin/shop/desks/cash-back", headers=admin).json()["rows"]) and go({**v, "by": "driver"}) == 409 and go(v) == 200 and go(v) == 409
+        d = client.get(url, headers=admin).json(); assert not d["actions"] and d["table"]["rows"][0][3] == SP.PAID_BY[by]
+        with SessionLocal() as db: assert db.scalar(select(S.ShopSettlement.amount).where(S.ShopSettlement.part_id == pid)) == had + more and books(db, pid, oid)["shop_payable"] == -(had + more)

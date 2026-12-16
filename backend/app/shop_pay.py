@@ -24,6 +24,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import BigInteger, cast, func, select, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA, shop_money as MO, shop_papers as PA
 from .db import get_db
@@ -428,7 +429,7 @@ def store_bill(sid: str, pid: str, format: Literal["json", "pdf"] = "json", u: M
 
 
 # ---------------------------------------------------------------- money to stores, and money back
-def _cash(o: O, p: P) -> str: return "gateway" if o.pay_way != "cash" else "store" if p.service == "collect" or (p.quote or {}).get("selfDelivery") else "driver"
+def _cash(o: O, p: P) -> str: return "gateway" if o.pay_way != "cash" else "store" if p.service == "collect" or (p.quote or {}).get("selfDelivery") or (p.quote or {}).get("cashTo") == "store" else "driver"
 
 def _fee(o: O) -> dict | None: return next((c for c in o.costs or [] if c["key"] == "fee" and c["amount"]), None)
 def _fee_at(db: Session, o: O, p: P) -> int:
@@ -443,6 +444,17 @@ def _booked(x: dict, q: dict, backs: list[dict], cash: str) -> dict:
     if cash != "store": lines[HELD if cash == "gateway" else "receivable"] = paid
     return lines
 
+def _by_hand(backs: list[dict], cash: str) -> tuple[int, dict]:
+    """Money back of a cash order that staff wrote down as paid: (what it changes for the store, the lines of the journal). The store had the cash and paid it back itself: nothing changes."""
+    store, lines = 0, {}
+    for b in backs:
+        n, who = b["gross"], (b.get("paid") or {}).get("by")
+        if not who or cash == "gateway": continue
+        if cash == "driver" and who == "store": store += n; lines["receivable"] = lines.get("receivable", 0) + n      # from its own pocket: we owe it to the store
+        elif cash == "driver": lines["receivable"] = lines.get("receivable", 0) + n; lines["bank"] = lines.get("bank", 0) - n
+        elif who == "loopvib": store -= n; lines["bank"] = lines.get("bank", 0) - n      # the store has the buyer's cash and we paid it back
+    return store, lines
+
 def settle(db: Session, o: O, p: P) -> SE | None:
     """What the store gets for this part, worked out again from the order each time; the journal gets only the difference. Called when it is delivered and after money back."""
     q = p.quote or {}
@@ -450,7 +462,9 @@ def settle(db: Session, o: O, p: P) -> SE | None:
     lock(db, f"settle:{p.id}"); v = settings(db); tcs, tds = tax_rates(db); cash = _cash(o, p); backs = (kv_lock(db, BACK, p.id).value or {}).get("refunds", [])
     x = MO.settle(q, cash_with=cash, refunds=backs, tcs_bps=tcs, tds_bps=tds); fee = _fee_at(db, o, p) if cash == "store" else 0      # the store took our fee with the cash
     row = db.scalar(select(SE).where(SE.part_id == p.id).with_for_update())
-    old = (row.sums or {}) if row else {}; had = old.get("booked", {}); now_ = _booked(x, q, backs, cash); x = {**x, "tookCash": x["tookCash"] + fee, "toStore": x["toStore"] - fee}; n = old.get("times", 0) + 1; sent = old.get("sent", 0)
+    old = (row.sums or {}) if row else {}; had = old.get("booked", {}); now_ = _booked(x, q, backs, cash); hand, more = _by_hand(backs, cash); now_[OWED_TO] -= hand; x = {**x, "tookCash": x["tookCash"] + fee, "toStore": x["toStore"] - fee + hand, "paidBack": hand}
+    for k, n_ in more.items(): now_[k] = now_.get(k, 0) + n_
+    n = old.get("times", 0) + 1; sent = old.get("sent", 0)
     diff = [(a, p.store_id if a == OWED_TO else None, now_.get(a, 0) - had.get(a, 0)) for a in {*now_, *had}]
     if sum(d for *_, d in diff): log.error("shop money of %s doesn't add up: %s", p.id, diff); raise HTTPException(500, "The sums of this order don't add up. Nothing was booked")
     if any(d for *_, d in diff): post(db, "shop_settle", diff, f"shopset:{p.id}:{n}", p.id, o.number, test_mode(db, o))
@@ -530,6 +544,8 @@ def on_move(db: Session, o: O, p: P, frm: str, to: str) -> None:
     if o.way != "loopvib": return
     if to == "packed": make_bills(db, o, p)
     elif to == "delivered":
+        from . import shop_drivers as D; from .models_shop_drivers import ShopJob as J
+        if o.pay_way == "cash" and (j := db.scalar(select(J).where(J.order_ref == p.id))) and D.cash_to(j) == "store": p.quote = {**(p.quote or {}), "cashTo": "store"}      # kept on the order: a later change of the rule changes nothing
         settle(db, o, p); fee = _fee(o); cash = _cash(o, p)
         if fee and (cash == "gateway" or _fee_at(db, o, p)):
             t = fee.get("tax") or 0; post(db, "shop_buyer_fee", [(HELD, None, fee["amount"]) if cash == "gateway" else (OWED_TO, p.store_id, fee["amount"]) if cash == "store" else ("receivable", None, fee["amount"]), ("revenue_commission", None, t - fee["amount"]), ("tax_payable", None, -t)], f"shopfee:{o.id}", o.id, o.number, test_mode(db, o))
@@ -588,9 +604,47 @@ def cash_with(db: Session, uid: str | None = None) -> dict[str, int]:
     """LoopVib's cash that delivery people still have: what they took at doors, less what staff wrote down as come in."""
     from .journal import JournalEntry as E, JournalLine as L
     from .models_shop_drivers import ShopJob as J
-    took = dict(db.execute(select(J.driver_id, func.sum(J.cash_taken)).where(J.cash_taken > 0, *([J.driver_id == uid] if uid else [J.driver_id.is_not(None)])).group_by(J.driver_id)).all())
+    took = dict(db.execute(select(J.driver_id, func.sum(J.cash_taken)).where(J.cash_taken > 0, ~cast(J.steps, JSONB).contains([{"cashTo": "store"}]), *([J.driver_id == uid] if uid else [J.driver_id.is_not(None)])).group_by(J.driver_id)).all())
     came = dict(db.execute(select(E.ref, func.sum(L.amount)).join(L, L.entry_id == E.id).where(E.kind == "shop_driver_cash", L.account == "bank", *([E.ref == uid] if uid else [])).group_by(E.ref)).all())
     return {d: left for d, n in took.items() if (left := int(n) - int(came.get(d) or 0))}
+
+def on_job(db: Session, j, old: str) -> None:
+    """shop_drivers.ON_STEP. Who gets the cash is settled when the job is taken: a person who works for this store only gives it to the store when the admin says so (Times and limits, ownDriverCash)."""
+    from .models_shop_drivers import ShopDriver
+    if j.work == "parcels" or not j.cash_paise or j.state not in ("taken", "open"): return
+    keep = [{k: v for k, v in s.items() if k != "cashTo"} for s in j.steps or []]; d = db.get(ShopDriver, j.driver_id) if j.state == "taken" and j.driver_id else None
+    if d and d.store_id and d.store_id == j.store_id:
+        from .shop_base import rule
+        if rule(db, "ownDriverCash", db.get(S.ShopStore, j.store_id)) == 1: keep[-1] = {**keep[-1], "cashTo": "store"}
+    if keep != j.steps: j.steps = keep
+
+PAID_BY = {"loopvib": "LoopVib", "store": "The store", "driver": "The delivery person"}; HOW = {"cash": "Cash", "upi": "UPI", "bank": "Bank transfer"}
+def owed_back(db: Session, p: P) -> list[dict]:
+    """Money back of a delivered cash order that nobody has written down as paid."""
+    r = db.get(M.KV, (BACK, p.id)); return [x for x in ((r.value if r else None) or {}).get("refunds", []) if x["state"] == "by hand" and x["gross"] > 0]
+
+def may_pay_back(db: Session, pid: str, key: str, n: int, by: str, how: str, day: str, ref: str) -> tuple[O, P, dict, str | None]:
+    p = db.get(P, pid); o = db.get(O, p.order_id) if p else None; x = next((y for y in owed_back(db, p) if y["key"] == key), None) if p else None
+    if not x: raise HTTPException(409, "This is written down already, or it isn't there")
+    if by not in PAID_BY or how not in HOW: raise HTTPException(422, "Say who paid it back, and how")
+    if n != x["gross"]: raise HTTPException(409, f"The buyer gets ₹{PA.rupees(x['gross'])}, not ₹{PA.rupees(n)}")
+    if how != "cash" and len(ref) < 4: raise HTTPException(422, "Write the reference")
+    at, end = PA.period("day", day)
+    if at > M.now_ms() or end <= x["at"]: raise HTTPException(422, "Write the day it was paid, like 2026-12-20")
+    who = None
+    if by == "driver":
+        from .models_shop_drivers import ShopJob as J
+        who = db.scalar(select(J.driver_id).where(J.order_ref == p.id)) if _cash(o, p) == "driver" else None
+        if not who: raise HTTPException(409, "LoopVib's delivery person didn't take this cash. Choose the store or LoopVib")
+        if cash_with(db, who).get(who, 0) < n: raise HTTPException(409, "They have handed over that cash already. Choose LoopVib or the store")
+    return o, p, x, who
+
+def pay_back(db: Session, pid: str, key: str, n: int, by: str, how: str, day: str, ref: str, staff: str) -> int:
+    """Written down once: on the refund, in the books (settle), and for the buyer. From the cash a driver still has: that cash counts as come in and gone out again."""
+    db.scalar(select(P.id).where(P.id == pid).with_for_update()); kv = kv_lock(db, BACK, pid); o, p, x, who = may_pay_back(db, pid, key, n, by, how, day, ref)
+    if who: lock(db, f"senddriver:{who}"); may_pay_back(db, pid, key, n, by, how, day, ref); post(db, "shop_driver_cash", [("bank", None, n), ("receivable", None, -n)], f"shopcash:{who}:back:{pid}:{key}", who, f"{o.number}, paid back to the buyer", False, staff)
+    kv.value = {**kv.value, "refunds": [{**y, "state": "paid back", "paid": {"by": by, "how": how, "day": day, "ref": ref, "at": M.now_ms(), "staff": staff}} if y["key"] == key else y for y in kv.value["refunds"]]}; db.flush(); settle(db, o, p)
+    db.add(M.Notice(user_id=o.buyer_id, kind="payment", title="Your money is back", body=f"₹{PA.rupees(n)} for {o.number}, {HOW[how].lower() if how != 'upi' else 'UPI'}" + (f", reference {ref}" if ref else ""), route="ShopOrder", params={"id": o.id})); db.flush(); return n
 
 def may_come_in(db: Session, uid: str, n: int, ref: str) -> None:
     from .journal import JournalEntry as E
@@ -723,6 +777,7 @@ def ready() -> None:
     try:
         from . import shop_drivers as D
         if may_work not in D.MAY_WORK: D.MAY_WORK.append(may_work)
+        if on_job not in D.ON_STEP: D.ON_STEP.append(on_job)
     except ImportError: pass
 
 def loop(stop) -> None:
