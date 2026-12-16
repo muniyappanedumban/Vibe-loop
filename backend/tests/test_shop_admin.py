@@ -106,3 +106,94 @@ def test_districts_of_a_staff_member(client, admin, city):
     assert client.put(s, headers=admin, json={**b, "zones": [], "districts": [DPI]}).json()["zones"] == ["TN"]
     assert client.put(s, headers=admin, json={**b, "zones": ["TN"]}).json()["districts"] == [DPI] and client.put(s, headers=admin, json={**b, "zones": ["KA"]}).json()["districts"] == []
     assert client.put(s, headers=admin, json={**b, "zones": [], "districts": ["TN:nowhere"]}).status_code == 400
+
+
+def test_a_role_and_its_places_are_one_save(client, admin, riya):
+    """Role and places together; nobody stands with all of India in between; only the owner gives one."""
+    uid = client.get("/me", headers=riya).json()["id"]; url = f"/admin/shop/staff/{uid}"; body = {"role": "shop_manager", "states": ["TN"], "districts": [], "reason": "State manager"}
+    assert client.put(url, headers=riya, json=body).status_code in (401, 403, 404)
+    for bad in ({"role": "owner"}, {"states": ["ZZ"]}, {"districts": ["TN:nowhere"]}): assert client.put(url, headers=admin, json={**body, **bad}).status_code == 400
+    with SessionLocal() as db: before = db.get(M.User, uid).role
+    try:
+        assert client.put(url, headers=admin, json=body).status_code == 200
+        r = client.get("/admin/shop/staff", headers=admin).json(); me = next(p for p in r["people"] if p["id"] == uid)
+        assert me["role"] == "Shop manager" and me["places"] == ["Tamil Nadu"] and me["shop_stores"] and me["shop_help"] and not me["shop_money"] and not me["config"] and r["canGive"]
+    finally:
+        with SessionLocal() as db:
+            db.get(M.User, uid).role = before
+            for k in (("custom_role", f"user:{uid}"), ("staff_scope", uid), ("custom_role", "def:shop_manager")):
+                if x := db.get(M.KV, k): db.delete(x)
+            db.commit()
+
+
+def test_the_reviews_desk(client, admin, riya, city, monkeypatch):
+    """A city's staff see only its stores' reviews; taking one down tells the person, closes the reports and keeps the stars."""
+    from app.models_shop import ShopItem, ShopStore
+    on(monkeypatch, "shopReviews"); url = "/admin/shop/desks/reviews"
+    with SessionLocal() as db:
+        p = db.get(M.KV, ("custom_role", "def:city_manager")); p.value = {**p.value, "perms": ["shop_help.read", "shop_help.write"]}
+        me = client.get("/me", headers=admin).json()["id"]
+        for i, d in (("1", DPI), ("2", "TN:chennai")):
+            db.add_all([ShopStore(id=f"t_st{i}", owner_id=me, name=f"Store {i}", state="open", state_code="TN", district=d), M.Product(id=f"t_pr{i}", creator_id=me, title=f"Batter {i}", price=4500)]); db.flush()
+            db.add_all([ShopItem(product_id=f"t_pr{i}", store_id=f"t_st{i}", state="live"), M.Review(id=f"t_rv{i}", type="product", author_id=city, target_id=f"t_pr{i}", rating=2, text="Not fresh")])
+        db.add(M.Report(id="t_rp1", reporter_id=me, target="review:t_rv1", reason="Not true")); db.commit()
+    try:
+        ids = lambda h, tab: [x["id"] for x in client.get(f"{url}?tab={tab}", headers=h).json()["rows"] if x["id"].startswith("t_rv")]  # noqa: E731
+        assert set(ids(admin, "all")) == {"t_rv1", "t_rv2"} and ids(riya, "all") == ["t_rv1"] and ids(admin, "reported") == ["t_rv1"] and ids(admin, "waiting") == []
+        assert client.get(f"{url}/t_rv2", headers=riya).status_code == 404
+        one = client.get(f"{url}/t_rv1", headers=riya).json(); assert [x["key"] for x in one["actions"]] == ["hide", "keep"]
+        assert client.post(f"{url}/t_rv1", headers=riya, json={"action": "hide", "reason": "Not about the product"}).status_code == 200
+        assert ids(admin, "hidden") == ["t_rv1"] and ids(admin, "reported") == []
+        with SessionLocal() as db: r = db.get(M.Review, "t_rv1"); assert (r.status, r.rating) == ("hidden", 2) and db.scalar(__import__("sqlalchemy").select(M.Notice.id).where(M.Notice.user_id == city, M.Notice.title == "Your review was taken down"))
+    finally:
+        with SessionLocal() as db:
+            for m, ks in ((M.Report, ["t_rp1"]), (M.Review, ["t_rv1", "t_rv2"]), (ShopItem, ["t_pr1", "t_pr2"]), (M.Product, ["t_pr1", "t_pr2"]), (ShopStore, ["t_st1", "t_st2"])):
+                for k in ks:
+                    if x := db.get(m, k): db.delete(x)
+                db.flush()
+            db.commit()
+
+
+def test_a_normal_account_is_refused_at_the_door(client, riya, stores):
+    """All four desk addresses, for a desk that is there and one that isn't."""
+    for key in ("sellers", "nothing-here"):
+        url = f"/admin/shop/desks/{key}"
+        for r in (client.get(url, headers=riya), client.get(f"{url}/s1", headers=riya), client.put(url, headers=riya, json={"values": {"days": 3}, "reason": R}), client.post(f"{url}/s1", headers=riya, json={"action": "yes", "reason": R})): assert r.status_code == 403
+    assert stores == []
+
+
+def test_the_courier_list(client, admin, monkeypatch):
+    """Starts off; a wrong page or days are refused; the closest rule wins; the chat orders' list follows; a name written before stays."""
+    from app import shop_couriers as C, shop_shipping as SS
+    on(monkeypatch); url = "/admin/shop/desks/couriers"; put = lambda rid, action, **v: client.post(f"{url}/{rid}", headers=admin, json={"action": action, "reason": R, "values": v})  # noqa: E731
+    def wipe():
+        with SessionLocal() as db:
+            for k in ("courierList", "shipping"):
+                if x := db.get(M.KV, ("shop", k)): db.delete(x)
+            db.commit()
+    wipe()
+    try:
+        with SessionLocal() as db: kv_put(db, "shop", "shipping", {"couriers": ["Old One"], "kycRequired": True}); db.commit(); assert [c["id"] for c in C.couriers(db)] == ["old-one"]
+        good = dict(name="Test Post", form="AA999999999AA", page="https://post.example.in/t?n={number}", stateFrom=2, stateTo=3)
+        for bad in ({"page": "http://post.example.in/{number}"}, {"page": "https://{number}.example.in/"}, {"form": "(a+)+$"}, {"stateFrom": 5}, {"stateTo": None}, {"name": "x"}, {"more": 1}): assert put("new", "add", **{**good, **bad}).status_code == 422, bad
+        assert put("new", "add", **good).status_code == 200 and put("new", "add", **good).status_code == 409
+        with SessionLocal() as db: assert [c["id"] for c in C.couriers(db, "TN", DPI)] == ["old-one"]
+        assert put("test-post", "place", where="TN", to="on").status_code == 200 and put("test-post", "place", where=DPI, to="off").status_code == 200 and put("test-post", "place", where="store:none", to="on").status_code == 422
+        with SessionLocal() as db:
+            assert len(C.couriers(db, "TN", "TN:chennai")) == 2 and len(C.couriers(db, "TN", DPI)) == 1 and SS.settings(db)["couriers"] == ["Old One"]
+            c = next(c for c in C.couriers(db, "TN") if c["id"] == "test-post"); assert c["daysState"] == [2, 3] and c["daysIndia"] is None and C.number_ok(c, "AB123456789IN") and not C.number_ok(c, "123") and C.page_of(c, "AB123456789IN") == "https://post.example.in/t?n=AB123456789IN" and C.page_of(c, "../x") is None
+        assert put("test-post", "everyone").status_code == 200
+        with SessionLocal() as db: s = SS.settings(db); assert s["couriers"] == ["Old One", "Test Post"] and s["kycRequired"] is True
+        assert put("old-one", "remove").status_code == 200
+        with SessionLocal() as db: assert SS.settings(db)["couriers"] == ["Test Post"] and [c["id"] for c in C.couriers(db)] == ["test-post"]
+    finally: wipe()
+
+
+def test_a_file_of_a_desk(client, admin, riya, stores, city, monkeypatch):
+    """The same rights and places as the desk; a cell can't become a formula."""
+    on(monkeypatch); d = SA.DESKS["sellers"]; old = d.read
+    d.read = lambda db, a, q: {"head": ["Store", "Sold", "On"], "rows": [{"id": i, "cells": [n, {"paise": 4950}, True]} for i, n, s, x in (("a", "=HYPERLINK(1)", "TN", DPI), ("b", "Salem", "TN", "TN:chennai")) if q.where.covers(s, x)], "next": None}
+    try:
+        r = client.get("/admin/shop/files/sellers.csv", headers=admin); t = r.text.lstrip("﻿").splitlines(); assert t[0] == "Store,Sold,On" and len(t) == 3 and not t[1].startswith("=") and t[2] == "Salem,49.50,On" and "no-store" in r.headers["cache-control"]
+        assert len(client.get("/admin/shop/files/sellers.csv", headers=riya).text.splitlines()) == 2 and client.get("/admin/shop/files/history.csv", headers=riya).status_code == 403
+    finally: d.read = old
