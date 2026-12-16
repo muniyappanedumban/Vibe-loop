@@ -184,17 +184,19 @@ def on_the_way(db: Session, u: M.User, a: "Pt", b: "Pt", service: str, seats: in
     q = select(T, V).join(V, V.id == T.vehicle_id).where(T.state == "open", T.leave_at > M.now_ms(), T.leave_at.between(at - far, at + far), T.driver_id != u.id, *(x for q in (a, b) for x in (T.lat0 <= q.lat + e, T.lat1 >= q.lat - e, T.lng0 <= q.lng + e, T.lng1 >= q.lng - e)))
     q = q.where(T.parcels.is_(True)) if service == "parcel" else q.where(T.free >= seats)
     out = []; w = is_woman(db, u)
-    for t, v in db.execute(q.order_by(T.leave_at).limit(200)):
-        i, j = along(t.line, a.lat, a.lng, near), along(t.line, b.lat, b.lng, near); d = db.get(M.User, t.driver_id)
-        if i is None or j is None or j <= i or _hidden(db, u, d) or t.women and not w or women and not woman_drives(db, d) or cannot(db, d, v, service, kg): continue
+    for t, v in db.execute(q.order_by(func.abs(T.leave_at - at), T.id).limit(3000)):      # the box around a way is far bigger than the way: many that only come near must not hide one that fits
+        i, j = along(t.line, a.lat, a.lng, near), along(t.line, b.lat, b.lng, near)
+        if i is None or j is None or j <= i: continue
+        d = db.get(M.User, t.driver_id)
+        if _hidden(db, u, d) or t.women and not w or women and not woman_drives(db, d) or cannot(db, d, v, service, kg): continue
         out.append((t, v, max(1, math.ceil(t.km * (j - i) / max(1, len(t.line) - 1)))))
         if len(out) == 30: break
-    return out
+    return sorted(out, key=lambda x: x[0].leave_at)
 def free_now(db: Session, u: M.User, a: "Pt", service: str, begin: int, end: int, women: bool, place: tuple, most: int, kg: int = 0) -> list[tuple[M.User, V]]:
     """Drivers on duty near the pick up whose time is free, the nearest first. "Near" is their own work place, never where they are now."""
     from .shop_drivers import cfg, metres as m2
     c = cfg(db); box = c["maxKm"] / 90; kinds = L.VEHICLES if service == "parcel" else (service,)
-    rows = db.execute(select(ShopDriver, V).join(V, V.user_id == ShopDriver.user_id).where(ShopDriver.state == "open", ShopDriver.on_since.isnot(None), ShopDriver.store_id.is_(None), V.state == "open", V.kind.in_(kinds), ShopDriver.lat.between(a.lat - box, a.lat + box), ShopDriver.lng.between(a.lng - box, a.lng + box)).limit(500)).all()
+    rows = db.execute(select(ShopDriver, V).join(V, V.user_id == ShopDriver.user_id).where(ShopDriver.state == "open", ShopDriver.on_since.isnot(None), ShopDriver.store_id.is_(None), V.state == "open", V.kind.in_(kinds), ShopDriver.lat.between(a.lat - box, a.lat + box), ShopDriver.lng.between(a.lng - box, a.lng + box)).order_by(func.power(ShopDriver.lat - a.lat, 2) + func.power((ShopDriver.lng - a.lng) * math.cos(math.radians(a.lat)), 2), V.id).limit(500)).all()
     rows = sorted(((m2(d.lat, d.lng, a.lat, a.lng), d, v) for d, v in rows), key=lambda x: x[0]); out, had = [], set()
     for far, d, v in rows:
         if len(out) >= most: break
