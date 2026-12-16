@@ -78,7 +78,7 @@ def test_cleared_history_changes_no_count(client, riya, other, on, monkeypatch):
     monkeypatch.setitem(BASE["features"], "library", True); video("cv4")
     ping(client, riya, "cv4"); assert client.delete("/me/library/history", headers=riya).status_code == 200
     ping(client, riya, "cv4"); ping(client, other, "cv4", 3_000); assert marks("cv4") == [("ok", "")]
-    with SessionLocal() as db: k = db.scalar(select(K).where(K.item_id == "cv4")); me = client.get("/me", headers=riya).json()["id"]; assert me not in (k.who, k.net, k.dev) and C.who("cv4", me) != C.who("cv5", me)
+    with SessionLocal() as db: k = db.scalar(select(K).where(K.item_id == "cv4")); me = client.get("/me", headers=riya).json()["id"]; assert me not in (k.viewer, k.net, k.dev) and C.viewer_key("cv4", me) != C.viewer_key("cv5", me)
     yesterday(); close(); d = one("cv4"); assert (d.seen, d.ok, d.ok_ms, d.out, d.state) == (2, 1, 10_000, {"short": 1}, "closed")
     assert close() == 0
 

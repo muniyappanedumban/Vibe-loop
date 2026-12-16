@@ -1,7 +1,8 @@
 // RAJI website helper (owner 16 Dec, sample 8; features.rjiSites, OFF): reads a page or fills boxes on a website from the admin's list. Every step is
 // shown and "Stop now" is always there. The window is the person's own: RAJI types after their yes, and the website's button, sign-in and payment are theirs.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Linking, Modal, Platform, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
+import { MoModal } from '../lib/motion';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Screen, Header, Btn, Chip, Field, Row, Tag, ToggleRow, LoadState } from '../components/UI';
 import { Card, Text } from './rjiKit';
@@ -46,7 +47,7 @@ function SiteWindow({ go, onClose, onFilled }: { go: Going; onClose: () => void;
   const sky = useSkyline('glow'); const web = useRef<any>(null); const typed = useRef(false); const [n, setN] = useState<number | null>(null); const [away, setAway] = useState<string | null>(null); const [bad, setBad] = useState(false);
   const { WebView } = require('react-native-webview');
   const ink = sky?.c.ink ?? C.ink;
-  return <Modal visible animationType="slide" onRequestClose={onClose}><SafeAreaView style={{ flex: 1, backgroundColor: sky?.c.bg ?? C.bg }}>
+  return <MoModal visible animationType="slide" onRequestClose={onClose}><SafeAreaView style={{ flex: 1, backgroundColor: sky?.c.bg ?? C.bg }}>
     <View style={{ padding: 12, gap: 8 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><Text style={[T.h3, { color: ink, flex: 1 }]} numberOfLines={1}>{go.host}</Text>
         <Btn small kind={n === null ? 'danger' : 'ghost'} title={n === null ? $t(K + 'stop', 'Stop now') : $t(K + 'close', 'Close')} onPress={onClose} /></View>
@@ -60,7 +61,7 @@ function SiteWindow({ go, onClose, onFilled }: { go: Going; onClose: () => void;
       onError={() => { if (!typed.current) setBad(true); }}
       onLoadEnd={(e: { nativeEvent: { url: string } }) => { if (typed.current || bad || !mayOpen(e.nativeEvent.url, go.host) || e.nativeEvent.url === 'about:blank') return; typed.current = true; web.current?.injectJavaScript(fillScript(go.host, go.fill)); }}
       onMessage={(e: { nativeEvent: { data: string } }) => { if (!typed.current || n !== null) return; const x = filledOf(e.nativeEvent.data, go.fill.length); if (x !== null) { setN(x); onFilled(x); } }} />
-  </SafeAreaView></Modal>;
+  </SafeAreaView></MoModal>;
 }
 
 export function RjiSites({ route }: any) {

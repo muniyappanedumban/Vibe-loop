@@ -92,7 +92,7 @@ def _keeps(db: Session, u: M.User) -> bool:
     """False when the admin offers Continue watching and it is off for this person: then nothing is kept. While the admin has it off, the player works as before."""
     from .config_resolver import resolve
     from .realtime import feature
-    return resolve(db, None)["features"].get(CONTINUE) is not True or feature(db, u, CONTINUE) is True
+    return resolve(db, None)["features"].get(CONTINUE) is not True or feature(db, u, "continueWatching") is True
 
 class ResumeIn(BaseModel): at: float = Field(ge=0, le=36000); dur: float = Field(ge=0, le=36000)
 
@@ -133,7 +133,7 @@ def continue_watching(u: M.User = Depends(current_user), db: Session = Depends(g
     from .realtime import feature
     from .serial import posts_json
     _on(db, u)
-    if feature(db, u, CONTINUE) is not True: raise HTTPException(404, "Not available")
+    if feature(db, u, "continueWatching") is not True: raise HTTPException(404, "Not available")
     r = db.get(M.KV, (RESUME_NS, u.id)); d = (r.value if r else None) or {}
     ids = [k for k, _ in sorted(d.items(), key=lambda x: -x[1][1])][:40]; ok = _visible(db, u, ids); by = _posts(db, [i for i in ids if i in ok])
     ps = [by[i] for i in ids if i in by and by[i].media_kind == "video"][:20]
@@ -148,7 +148,7 @@ PL_NS = "playlist"
 def _col(db: Session, u: M.User, cid: str) -> M.Collection:
     from .realtime import feature
     from .routes_micro import can_edit
-    if feature(db, u, PLAYLISTS) is not True: raise HTTPException(404, "Not available")
+    if feature(db, u, "videoPlaylists") is not True: raise HTTPException(404, "Not available")
     c = db.get(M.Collection, cid)
     if not c or not can_edit(db, c, u): raise HTTPException(404, "Collection not found")
     return c

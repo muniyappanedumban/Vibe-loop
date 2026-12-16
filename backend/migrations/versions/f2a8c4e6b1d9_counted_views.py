@@ -21,7 +21,7 @@ def upgrade() -> None:
     sa.Column("kind", sa.String(length=5), nullable=False),
     sa.Column("author_id", sa.String(length=40), nullable=False),
     sa.Column("item_id", sa.String(length=40), nullable=False),
-    sa.Column("who", sa.String(length=32), nullable=False),
+    sa.Column("viewer", sa.String(length=32), nullable=False),
     sa.Column("day", sa.String(length=10), nullable=False),
     sa.Column("state", sa.String(length=5), nullable=False),
     sa.Column("reason", sa.String(length=16), nullable=False),
@@ -32,7 +32,7 @@ def upgrade() -> None:
     sa.Column("link", sa.Integer(), nullable=False),
     sa.Column("last_at", sa.BigInteger(), nullable=False),
     sa.PrimaryKeyConstraint("id"),
-    sa.UniqueConstraint("item_id", "who", "day", name="uq_view_marks_once")
+    sa.UniqueConstraint("item_id", "viewer", "day", name="uq_view_marks_once")
     )
     op.create_index("ix_view_marks_day", "view_marks", ["day", "kind", "item_id"], unique=False)
     op.create_index("ix_view_marks_author", "view_marks", ["author_id", "day"], unique=False)
