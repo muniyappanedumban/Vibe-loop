@@ -42,6 +42,8 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'ShopBook', label: 'Book a visit', sub: 'Choose a store and a free time', icon: 'calendar', needs: 'shopBookings' },
     { route: 'ShopPrint', label: 'Print and Xerox', sub: 'Send a file to a store, collect the pages', icon: 'book', needs: 'shopPrint' },
     { route: 'OneTap', label: 'One Tap', sub: 'Ask a shop: flights, hotels, grocery, gifts and more', icon: 'bolt', needs: 'oneTapFlights|oneTapHotels|oneTapGrocery|oneTapGifts|oneTapParcel|oneTapDeals' },
+    { route: 'MyWork', label: 'My work', sub: 'Your days, leave and tasks with your brand', icon: 'calendar', needs: 'employees' },
+    { route: 'Institutions', label: 'Colleges and training', sub: 'Join your college or training place', icon: 'book', needs: 'institutions' },
     { route: 'MyDay', label: 'My Day', sub: 'Your health notes stay on this phone', icon: 'calendar', needs: 'myDay' },
     { route: 'MoodDrop', label: 'Mood post', sub: "Today's vibe · 24h", icon: 'smile' }] },
   { key: 'create', label: 'Create', icon: 'wand', module: 'social', rows: [

@@ -19,6 +19,7 @@ APP_ROUTES = {
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "MessagePlans", "BusinessMessages", "BusinessWeek", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
     "ShopPrints", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
+    "MyWork", "Institutions",      # employees.py, institutions.py (extras/index.ts)
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
     "BusinessComplain", "BusinessCases", "OwnApp", "OwnFamily",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
     "LiftOrder",      # lift.py: the person's order (extras/index.ts)

@@ -147,7 +147,7 @@ def set_member(iid: str, uid: str, b: SetIn, u: M.User = Depends(W), db: Session
     if b.department and b.department not in v["departments"]: raise HTTPException(400, "Choose one of the departments")
     if b.state == "in": need_age(db, db.get(M.User, uid), m["role"])      # the parent's yes may have gone since they asked
     m = {**m, "state": b.state, **({"department": b.department} if b.department is not None else {})}; kv_put(db, MEMBER, f"{iid}:{uid}", m)
-    db.add(M.Notice(user_id=uid, kind="system", title=v["name"], body="You are in." if b.state == "in" else "The institution has ended your place on its list.")); audit(db, u.handle, f"institution.member_{b.state}", f"{iid} {uid}"); db.commit(); return m
+    db.add(M.Notice(user_id=uid, kind="system", route="Institutions", params={}, title=v["name"], body="You are in." if b.state == "in" else "The institution has ended your place on its list.")); audit(db, u.handle, f"institution.member_{b.state}", f"{iid} {uid}"); db.commit(); return m
 class DeptIn(BaseModel): departments: list[str] = Field(max_length=100)
 @router.put("/institutions/{iid}")
 def put_departments(iid: str, b: DeptIn, u: M.User = Depends(W), db: Session = Depends(get_db)):
@@ -160,7 +160,7 @@ def add_admin(iid: str, b: AdminIn, u: M.User = Depends(W), db: Session = Depend
     if not w or not is_known_adult(w): raise HTTPException(404, "No adult with this name on LoopVib")
     if w.id in v["admins"] or w.id in v["asked"]: raise HTTPException(409, "This person is asked already")
     if len(v["admins"]) + len(v["asked"]) >= 20: raise HTTPException(409, "Twenty at most")
-    v["asked"] = [*v["asked"], w.id]; kv_put(db, NS, iid, v); db.add(M.Notice(user_id=w.id, kind="system", title=f"{v['name']} asks you to run its page", body="Open Institutions to say yes or no.")); audit(db, u.handle, "institution.admin_ask", f"{iid} {w.id}"); db.commit(); return pub(v, u)
+    v["asked"] = [*v["asked"], w.id]; kv_put(db, NS, iid, v); db.add(M.Notice(user_id=w.id, kind="system", route="Institutions", params={}, title=f"{v['name']} asks you to run its page", body="Open Institutions to say yes or no.")); audit(db, u.handle, "institution.admin_ask", f"{iid} {w.id}"); db.commit(); return pub(v, u)
 
 def tens(n: int) -> int | None: return None if n < SMALL else n // 10 * 10
 @router.get("/institutions/{iid}/report")
@@ -191,7 +191,7 @@ def decide(iid: str, b: DecideIn, a: M.User = Depends(perm("content.write")), db
         if c is None: c = {"id": "col_" + secrets.token_hex(5), "name": v["name"], "city": v["city"], "state": v["state_name"], "domains": [v["domain"]] if v["domain"] else []}; r.value = {"items": [*items, c]}
         v["college"] = c["id"]; v["admins"] = v["admins"] or ([v["asker"]] if v.get("asker") else [])
     v["state"] = "yes" if b.yes else "no" if v["state"] == "asked" else "stopped"; v["why"] = b.reason.strip() if not b.yes else None; v["decided"] = M.now_ms(); kv_put(db, NS, iid, v)
-    for uid in {v.get("asker"), *v["admins"]} - {None}: db.add(M.Notice(user_id=uid, kind="system", title=f"{v['name']}: {'yes' if b.yes else 'no'}", body="Your institution is open." if b.yes else b.reason.strip()))
+    for uid in {v.get("asker"), *v["admins"]} - {None}: db.add(M.Notice(user_id=uid, kind="system", route="Institutions", params={}, title=f"{v['name']}: {'yes' if b.yes else 'no'}", body="Your institution is open." if b.yes else b.reason.strip()))
     audit(db, a.handle, f"institution.{v['state']}", f"{iid} {b.reason.strip()}"); db.commit(); return pub(v)
 
 # ---------------------------------------------------------------- called from elsewhere
