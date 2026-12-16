@@ -15489,7 +15489,7 @@
    "app.lift.d.far": "Out of town",
    "app.lift.d.pick": "Pick up",
    "app.lift.d.pick_km": "Pick up, about {n} km",
-   "app.lift.d.drop_km": "Drop, {n} km",
+   "app.lift.d.drop_km": "Going to, {n} km",
    "app.lift.d.women": "Women only",
    "app.lift.d.pin": "A",
    "app.lift.d.their_offer": "their offer",
@@ -15622,5 +15622,6 @@
    "app.lift.d.m_works": "what you want to do",
    "app.lift.d.m_helmets": "two helmets",
    "app.lift.drive": "Drive with LoopVib",
-   "app.lift.drive_sub": "Take people and parcels on your way"
+   "app.lift.drive_sub": "Take people and parcels on your way",
+  "app.lift.d.you_here": "You are there"
 }

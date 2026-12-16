@@ -1,9 +1,9 @@
 """Lift, the driver's side (lift_drive.py, OFF): vehicles with a sealed plate, the live place, the way that changed, ringing without the shop, and the day."""
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from app import crypto_store as C, lift as F, lift_drive as X, models as M, models_lift as L, ring, shop_drivers as D
 from app.config_resolver import BASE
 from app.db import SessionLocal
-from tests.test_lift import A, B, do, k, lift, ok, pick, trip, want, yes      # noqa: F401
+from tests.test_lift import A, B, do, k, lift, ok, pick, see, trip, want, yes      # noqa: F401
 from tests.test_shop_drivers import people      # noqa: F401
 
 def new(x, h=None, code=200, **f): return ok(x.c.post("/lift/vehicles", headers=h or x.d2, json={"key": k(), "kind": "car", **f}), code)
@@ -64,3 +64,17 @@ def test_joining_and_the_day_without_the_shop(lift, monkeypatch):
 
 def test_a_request_shows_no_door(lift):
     x = lift; want(x); a = ok(x.c.get("/lift/work", headers=x.d))["asked"][0]; assert a["fromAt"] == {"lat": 12.0, "lng": 78.0} and "Lake Road" not in str(a)
+
+def test_a_blocked_pair_never_meets(lift):
+    """Blocked after it rang: gone from the list, a yes gets the words of an ended request, and the person no longer sees the answer."""
+    x = lift; o = want(x); asked = lambda: [a["id"] for a in ok(x.c.get("/lift/work", headers=x.d))["asked"]]; assert o["id"] in asked()
+    edge = lambda: M.Edge(user_id=x.uid, target=x.did, kind="block")
+    def off():
+        with SessionLocal() as db: db.execute(delete(M.Edge).where(M.Edge.kind == "block", M.Edge.user_id == x.uid)); db.commit()
+    try:
+        with SessionLocal() as db: db.add(edge()); db.commit()
+        assert o["id"] not in asked() and yes(x, o, code=409)["detail"] == "This request has ended" and x.did not in str(want(x))
+        off(); yes(x, o); assert len(see(x, o)["answers"]) == 1
+        with SessionLocal() as db: db.add(edge()); db.commit()
+        assert see(x, o)["answers"] == []
+    finally: off()
