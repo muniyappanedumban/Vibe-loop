@@ -1,7 +1,7 @@
 /* R136 item 6 + EM-19: one staff member's admin access limits. Modules and zones always apply; the other limits apply only while
    features.staff_scopes is ON. Each limit is "as today" (unset), on, or off: an unset limit never takes a right away. The owner is never
    limited; nobody sets their own. Saving asks you to confirm it's you and is kept in the history with your reason. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { EMPTY, scopeBody, type Scope, type Tri } from '../staffScope';
@@ -19,6 +19,7 @@ export function StaffAccess() {
   const [q, setQ] = useState(''); const [hits, setHits] = useState<Hit[] | null>(null); const [who, setWho] = useState<Hit | null>(null);
   const [s, setS] = useState<Scope>(EMPTY); const [zones, setZones] = useState(''); const [camps, setCamps] = useState(''); const [ends, setEnds] = useState('');
   const [why, setWhy] = useState(''); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [brands, setBrands] = useState<{ id: string; name: string }[]>([]); useEffect(() => { api<{ id: string; name: string }[]>('/admin/brands').then(setBrands, () => {}); }, []);
   const find = async () => { setMsg(null); try { const r = await api<{ items?: Hit[] } | Hit[]>(`/admin/users?q=${encodeURIComponent(q.trim())}&limit=20`); const list = Array.isArray(r) ? r : r.items ?? [];
     setHits(list.filter(x => x.role && !['user', 'creator', 'owner'].includes(x.role))); } catch (e) { setMsg((e as Error).message); } };
   const open = async (h: Hit) => { setWho(null); setMsg(null);   // nobody is shown until THEIR limits have loaded: a failed load must never leave another person's limits under this name
@@ -39,6 +40,8 @@ export function StaffAccess() {
     {who ? <Card title={`Access limits · ${who.handle}`} extra={<Pill tone={s.enforced ? 'mint' : 'gray'}>{s.enforced ? 'limits ON' : 'limits OFF (only modules and zones apply)'}</Pill>}>
       <div className="row small">{(['hush', 'glow'] as const).map(m => <label key={m}><input type="checkbox" checked={s.modules.includes(m)} onChange={e => setS({ ...s, modules: e.target.checked ? [...s.modules, m] : s.modules.filter(x => x !== m) })} /> {m}</label>)}
         <span className="muted">(none ticked = both)</span></div>
+      {brands.length ? <div className="row small" style={{ flexWrap: 'wrap' }}><b>Only these brands</b>{brands.map(b => <label key={b.id}><input type="checkbox" checked={!!s.brands?.includes(b.id)} onChange={e => setS({ ...s, brands: e.target.checked ? [...(s.brands ?? []), b.id] : (s.brands ?? []).filter(x => x !== b.id) })} /> {b.name}</label>)}
+        <span className="muted">(none ticked = no brand limit; with one ticked they see only that brand’s section and promotions)</span></div> : null}
       <p className="muted small">Zones limit opening a person, the member list and reports. They don't limit payouts, tickets or privacy requests yet.</p>
       <div className="row"><input aria-label="Zones" placeholder="Zones, e.g. TN, KA (empty = all)" value={zones} onChange={e => setZones(e.target.value)} />
         <input aria-label="Campaigns" placeholder="Campaign ids (empty = all)" value={camps} onChange={e => setCamps(e.target.value)} />

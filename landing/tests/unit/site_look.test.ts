@@ -1,4 +1,4 @@
-import { pageHidden, readLook, safeLink, say, sectionOff, shownFeatures, withText } from '../../src/lib/siteLook';
+import { pageHidden, readLook, safeLink, say, sectionOff, shownFeatures, siteOpen, withText } from '../../src/lib/siteLook';
 const EQ = (a: unknown, b: unknown) => expect(a).toEqual(b);
 
 const D = [{ key: 'landing', look: { banner: { text: ' New  offer ', link: '/help', until: 100 }, header: [{ text: 'Docs', link: 'https://example.in/a' }, { text: 'Bad', link: 'javascript:alert(1)' }], footer: [], note: 'n', title: 't', description: '', hideFromSearch: true } }];
@@ -43,4 +43,9 @@ test('R190: the website wears Skyline only when the server says so', async () =>
   expect(on.skyline).toBe(true); expect(off.skyline).toBeUndefined(); expect(readLook([{ key: 'web', skyline: true }], 'landing', 1)).toBeNull();
   const root = { dataset: {} as Record<string, string | undefined> };
   applySkyline(on, root); expect(root.dataset.skyline).toBe('on'); applySkyline(off, root); expect('skyline' in root.dataset).toBe(false); applySkyline(null, root);
+});
+
+test('a link to another website shows only while the server lists that website as open', () => {
+  EQ(siteOpen([{ key: 'landing' }, { key: 'adsPortal', url: 'https://x.in/ads/' }], 'adsPortal'), true);
+  for (const none of [[{ key: 'landing' }], [], null, {}, 'x']) EQ(siteOpen(none, 'adsPortal'), false);
 });

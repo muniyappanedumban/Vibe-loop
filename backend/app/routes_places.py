@@ -73,10 +73,19 @@ def _known_places(db: Session, u: M.User, q: str, limit: int) -> list[dict]:
     return [{"name": p, "address": "", "lat": coarse(la), "lng": coarse(ln), "placeId": None, "source": "vibeloop"} for _, p, (la, ln) in sorted(out, key=lambda o: (-o[0], o[1]))[:limit]]
 
 
+def _offices(db: Session, q: str, n: int = 5) -> list[dict]:
+    """Areas by their post office or PIN code, from the imported list. A public point, not a person's."""
+    from .geo_india import GeoDistrict, GeoPin
+    q = " ".join(q.split()); by = GeoPin.pin == q if q.isascii() and q.isdigit() else func.lower(GeoPin.office).startswith(q.lower(), autoescape=True)
+    rows = db.execute(select(GeoPin, GeoDistrict.name).join(GeoDistrict, GeoDistrict.id == GeoPin.district_id, isouter=True).where(by, GeoPin.lat.isnot(None), GeoPin.lng.isnot(None), GeoPin.demo.is_(False)).order_by(GeoPin.office, GeoPin.pin).limit(n)) if len(q) > 2 else ()
+    return [{"name": p.office, "address": ", ".join(x for x in (d, p.pin) if x), "lat": p.lat, "lng": p.lng, "placeId": None, "source": "post_office"} for p, d in rows if p.office]
+
+
 def _found(db: Session, u: M.User, q: str) -> list[dict]:
     """Without a maps company: the imported places (R154, when on for this person), then labels people use."""
     from .travel import search as imported
     out = imported(db, u, q); names = {x["name"].lower() for x in out}
+    if len(out) < 5: out += [x for x in _offices(db, q) if x["name"].lower() not in names]; names |= {x["name"].lower() for x in out}      # so a lift or a parcel has its "to" also where no map is loaded or Travel is off
     return (out + [x for x in _known_places(db, u, q, 10) if x["name"].lower() not in names])[:10]
 
 

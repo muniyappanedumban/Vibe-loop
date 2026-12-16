@@ -1,3 +1,5 @@
+import CountedViewsCard from './pages/CountedViewsCard';
+import SameVideosCard from './pages/SameVideosCard';
 import { ReviewSave } from './pages/ReviewSave';
 import { PEOPLE_FILTERS, PEOPLE_PAGE, peopleQuery } from './peopleList';
 import { ConnectionsDesk } from './pages/ConnectionsDesk';
@@ -152,7 +154,7 @@ import { diff as settingsDiff, plainPath } from './settingsDiff';
 import { wireTableCards } from './tableCards';
 import { wirePressFeedback } from './pressFeedback';
 import { closedNote } from './closedNote';
-import { SECTIONS as NAV20, byTreeOrder, sectionOf, subOf, subsOf } from './adminSections';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
+import { byTreeOrder, sectionOf } from './adminSections'; import { MENU14, MENU20 } from './adminMenu14'; import { BrandDesk } from './pages/BrandDesk';   // owner decision 34: numbered sidebar (adminNav20, ON by default since 12 Dec)   // Admin Manager V2 (adminLayoutV2, OFF by default)
 import { NEXT, showsIntro } from './pageIntro';
 import { istToMs, msToIst } from './schedules';
 import { stopNote, waitingStops } from './stopNote';
@@ -220,6 +222,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['revenue', 'Revenue'],
   ['analytics', 'Analytics'],
   ['peopledesk', 'People and money'],
+  ['branddesk', 'Brands'],
   ['bi', 'Business reports'],
   ['trends', 'Trends by region'],
   ['feedsearch', 'Feed & Search'],
@@ -425,6 +428,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   simpleplaces: 'config.read',
   myday: 'config.read',
   peopledesk: 'analytics.read',
+  branddesk: 'marketing.read',
   dailychecks: 'audit.read',
   settingsapprovals: 'config.read',
   gamerewards: 'finance.read',
@@ -1084,6 +1088,8 @@ function ScanQueue() {
         <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div>{canRemove && <button className="btn sm ghost" disabled={busy} onClick={async () => { const why = (await ask('Removing a known-abuse file lets it be uploaded again. Security staff only. Why? (at least 5 characters, recorded in Change history)') ?? '').trim(); if (why.length >= 5) run(() => api(`/admin/hash-blocklist/${h.sha256}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }), 'Removed', hl.reload); }}>Remove</button>}</div>)}</div>
       </Card>
     </div>
+    <SameVideosCard />
+    <CountedViewsCard />
   </>;
 }
 
@@ -3009,11 +3015,12 @@ GUIDES.push(
     <>In Push notifications enter a member’s user id and press <b>Send test</b>; the result and any Expo error appear in Recent sends.</>] },
 );
 /** §05 sidebar: group headers in spec order, a filter box and starred favourites (kept on this browser). */
-function SideNav({ pages, slug, badge, v2 = false, n20 = false }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>>; v2?: boolean; n20?: boolean }) {
+function SideNav({ pages, slug, badge, v2 = false, n20 = false, n14 = false }: { pages: (readonly [string, string])[]; slug: string; badge: Partial<Record<string, number>>; v2?: boolean; n20?: boolean; n14?: boolean }) {
   const [f, setF] = useState(''); const [favs, setFavs] = useState<string[]>(loadFavs);
   const toggle = (k: string) => { const n = favs.includes(k) ? favs.filter(x => x !== k) : [...favs, k]; setFavs(n); saveFavs(n); };
+  const M = n14 ? MENU14 : MENU20; n20 = n20 || n14;      // the owner's 14 parts, or the numbered sections: the same pages
   const ql = f.trim().toLowerCase();
-  const [open, setOpen] = useState<string>(() => sectionOf(slug)); useEffect(() => { setOpen(sectionOf(slug)); }, [slug]);
+  const [open, setOpen] = useState<string>(() => M.of(slug)); useEffect(() => { setOpen(M.of(slug)); }, [slug, n14]);
   const shown = pages.filter(([k, l]) => !ql || l.toLowerCase().includes(ql) || k.includes(ql) || (HELP[k] ?? '').toLowerCase().includes(ql));
   const link = ([k, l]: readonly [string, string]) => <span key={k} className="sidenavrow"><a href={'#/' + k} aria-current={k === slug ? 'page' : undefined} className={k === slug ? 'on' : ''}><Icon name={k} /><span>{l}</span>{!!badge[k] && <em>{badge[k]}</em>}</a>
     <button className="star" onClick={() => toggle(k)} aria-label={(favs.includes(k) ? 'Unstar ' : 'Star ') + l} aria-pressed={favs.includes(k)}><Icon name="star" size={14} filled={favs.includes(k)} /></button></span>;
@@ -3021,10 +3028,10 @@ function SideNav({ pages, slug, badge, v2 = false, n20 = false }: { pages: (read
   return <nav>
     {n20 ? null : <input className="navfilter" aria-label="Filter admin pages" placeholder="Find a page…" value={f} onChange={e => setF(e.target.value)} />}   {/* numbered sidebar: the header search finds pages, so there is one search box */}
     {fav.length ? <><h6 className="navh">Favourites</h6>{fav.map(link)}</> : null}
-    {(n20 ? [...NAV20, 'Other' as const] : v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (n20 ? sectionOf(k) : v2 ? v2GroupOf(k) : groupOf(k)) === g); if (!items.length) return null;
+    {(n20 ? [...M.parts, 'Other'] : v2 ? [...V2_GROUPS, 'Other' as const] : [...NAV_GROUPS, 'Other' as const]).map(g => { const items = shown.filter(([k]) => (n20 ? M.of(k) : v2 ? v2GroupOf(k) : groupOf(k)) === g); if (!items.length) return null;
       if (!n20) return <Fragment key={g}><h6 className="navh">{g}</h6>{items.map(link)}</Fragment>;
       const isOpen = !!ql || open === g;   // numbered sidebar: one section open at a time; a search opens every section with a match
-      return <Fragment key={g}><h6 className="navh navsec"><button aria-expanded={isOpen} onClick={() => setOpen(isOpen ? '' : g)}><span>{g}</span><em>{items.length}</em></button></h6>{isOpen ? subsOf(g).map(sb => { const its = items.filter(([k]) => subOf(k) === sb).sort((a, b) => byTreeOrder(a[0], b[0])); return its.length ? <Fragment key={sb}><div className="navsub">{sb}</div>{its.map(link)}</Fragment> : null; }) : null}</Fragment>; })}
+      return <Fragment key={g}><h6 className="navh navsec"><button aria-expanded={isOpen} onClick={() => setOpen(isOpen ? '' : g)}><span>{g}</span><em>{items.length}</em></button></h6>{isOpen ? M.subs(g).map(sb => { const its = items.filter(([k]) => M.sub(k) === sb).sort((a, b) => byTreeOrder(a[0], b[0])); return its.length ? <Fragment key={sb}><div className="navsub">{sb}</div>{its.map(link)}</Fragment> : null; }) : null}</Fragment>; })}
   </nav>;
 }
 
@@ -3113,6 +3120,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   allkeys: AllKeys,
   analytics: AnalyticsPage,
   peopledesk: PeopleDesk,
+  branddesk: BrandDesk,
   announcements: Announcements,
   appeals: Appeals,
   approvals: Approvals,
@@ -3314,6 +3322,7 @@ function Console() {
   const hid = useHiddenPages(); const pages = PAGES.filter(([k]) => can(k) && !HIDDEN_PAGES.includes(k) && !hid.includes(k));   // hid: the pages staff switched off (AdminPages)
   useEffect(() => { countOpen(slug, localStorage); }, [slug]);
   const n20 = layers.data?.layers.base?.features?.adminNav20 !== false;   // ON by default (owner 12 Dec), like the server's own default: a server that never saved the switch shows the numbered sidebar; an admin can switch it off
+  const n14 = layers.data?.layers.base?.features?.adminMenu14 === true;
   useEffect(() => { applyAdminMotion((layers.data?.layers.base as any)?.motion); wireClickMoments(); }, [layers.data]);
   useEffect(() => { wireTableCards(); wirePressFeedback(); }, []);   // phone: tables become cards   // admin-panel-web motions (all OFF by default)
   useEffect(() => { document.querySelector('.side nav a.on')?.scrollIntoView({ block: 'nearest' }); }, [slug]);
@@ -3326,7 +3335,7 @@ function Console() {
       <div className="scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />
       <aside className="side" aria-label="Admin navigation">
         <div className="brand"><Logo /><div><b>LoopVib</b><small>Admin</small></div></div>
-        <SideNav pages={pages} slug={slug} badge={badge} v2={v2} n20={n20} />
+        <SideNav pages={pages} slug={slug} badge={badge} v2={v2} n20={n20} n14={n14} />
         <div className="me"><span className="av sm">{(me?.name ?? 'A')[0]}</span><div><b>{me?.email ?? 'staff'}</b><small>{me?.handle ?? ''} · {cap((me?.role ?? 'owner').replace('_', ' '))}</small></div></div>
         <p className="madeby side-madeby">{MADE_BY.crafted}</p>
       </aside>

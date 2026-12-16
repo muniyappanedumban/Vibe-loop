@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 import { call, useSession, ApiError, refreshAccess } from './api';
 import { within, putOnce } from './retryPolicy';
 import { realFile } from './fileKind';
+import { keepSent } from './showUrl';
 import { uploadLoop, UploadError, uploadMax, DEFAULT_MAX_UPLOAD } from './uploadLoop';
 import { useConfig } from './config';
 import { sha256Hex } from './sha256Bytes';
@@ -82,7 +83,7 @@ export async function uploadMedia(uri: string, mime: string, name: string, onPro
   const size = await fileSize(uri);
   const { okToUploadNow } = require('./netWarn');
   if (!(await okToUploadNow(size, 'glow'))) throw new ApiError(0, 'Upload cancelled — send it on Wi-Fi');
-  return uploadResumable({ uri, name, mime, size }, {}, () => {}, onProgress);
+  const r = await uploadResumable({ uri, name, mime, size }, {}, () => {}, onProgress); if (r?.url && mime.startsWith('image/')) keepSent(r.url, uri); return r;
 }
 export const isVideoUrl = (u?: string | null) => !!u && /\.(mp4|mov|webm|m4v)(\?|$)/i.test(u);
 /** EM-13-062 audio Blinks: voice clips are stored as m4a / aac / mp3 / ogg / wav uploads. */

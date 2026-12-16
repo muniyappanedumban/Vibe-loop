@@ -6,10 +6,11 @@ import { at, type WPost, neighbour, wantsPage, watchItems, withResume } from '..
 import { indexOf, keyOf, postOf } from '../lib/viewerSet';
 import { flushViews, viewEnd, viewStart } from '../lib/views';
 
-export function WatchFeed<T extends WPost>({ posts, start, more, loading, failed, loadMore, abs, who, onOpen, onClose, list }: {
+export function WatchFeed<T extends WPost>({ posts, start, more, loading, failed, loadMore, abs, who, onOpen, onClose, list, onward, resumeNow }: {
   /** the list these posts come from (boostRules.ts) */ list: string;
   posts: T[]; start: { id: string; index: number }; more: boolean; loading: boolean; failed: boolean; loadMore: () => void; abs: (u: string) => string;
   who: (p: T) => { name: string; tag?: string }; onOpen: (id: string) => void; onClose: () => void;
+  /** a playlist: the next video starts by itself, the last one closes */ onward?: boolean; /** opened from Continue watching: the first video goes to the place by itself */ resumeNow?: boolean;
 }) {
   const [id, setId] = useState(start.id); const before = useRef(posts); const i = at(posts, id); const p = posts[i]; if (p) before.current = posts;
   const up = neighbour(before.current, posts, id, 1), down = neighbour(before.current, posts, id, -1);
@@ -20,7 +21,7 @@ export function WatchFeed<T extends WPost>({ posts, start, more, loading, failed
   useEffect(() => { if (!p) return; viewStart(id, 'feed', list); return () => viewEnd(id); }, [id, !p]);
   useEffect(() => () => { flushViews(); }, []);
   const move = (to: string | null) => { if (!to) return AccessibilityInfo.announceForAccessibility?.('That’s all for now'); empty.current = 0; setId(to); };
-  const items = withResume(watchItems(p, id, abs), id); const first = id === start.id ? keyOf(id, start.index) : keyOf(id, 0);
-  return <MediaViewer onClose={onClose} source={{ items, set: id, currentKey: indexOf(items, first) >= 0 ? first : keyOf(id, 0), who: p ? who(p) : undefined,
+  const items = withResume(watchItems(p, id, abs), id, !!resumeNow && id === start.id); const first = id === start.id ? keyOf(id, start.index) : keyOf(id, 0);
+  return <MediaViewer onClose={onClose} source={{ items, set: id, onEnd: onward ? () => (up ? move(up) : onClose()) : undefined, currentKey: indexOf(items, first) >= 0 ? first : keyOf(id, 0), who: p ? who(p) : undefined,
     vertical: { up: () => move(up), down: () => move(down), hasUp: !!up, hasDown: !!down }, actions: p ? it => onOpen(postOf(it.key)) : undefined }} />;
 }

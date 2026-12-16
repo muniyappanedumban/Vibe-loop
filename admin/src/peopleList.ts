@@ -5,6 +5,8 @@ export const PEOPLE_FILTERS: [string, string, [string, string][]][] = [
   ['kind', 'Kind', [['personal', 'Personal'], ['professional', 'Professional'], ['organisation', 'Organisation']]],
   ['phone', 'Phone', [['android', 'Android'], ['ios', 'iPhone'], ['none', 'Not known']]],
   ['paid', 'Plan', [['true', 'Paid'], ['false', 'Free']]],
+  ['checked', 'Mobile number', [['true', 'Confirmed'], ['false', 'Not confirmed']]],
+  ['group', 'Group', [['creator:*', 'Creators'], ['business:*', 'Businesses']]],
   ['newest', 'Order', [['true', 'Newest first']]],
 ];
 export function peopleQuery(q: string, f: Record<string, string>, from: number): string {

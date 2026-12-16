@@ -67,7 +67,16 @@ export function readLook(answer: unknown, site: string, now: number): SiteLook |
 let pending: Promise<SiteLook | null> | null = null;
 function load(): Promise<SiteLook | null> {
   if (!config.apiBaseUrl) return Promise.resolve(null);
-  return pending ??= fetch(`${config.apiBaseUrl}/web-properties`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null)).then(j => readLook(j, 'landing', Date.now())).catch(() => null);
+  return pending ??= answer().then(j => readLook(j, 'landing', Date.now())).catch(() => null);
+}
+let asked: Promise<unknown> | null = null;
+const answer = (): Promise<unknown> => asked ??= fetch(`${config.apiBaseUrl}/web-properties`, { credentials: 'omit' }).then(r => (r.ok ? r.json() : null));
+/** Is another of our websites switched on? The server lists only those that are. No answer = no: a link must not lead to a closed site. */
+export const siteOpen = (list: unknown, key: string): boolean => Array.isArray(list) && list.some(x => x?.key === key);
+export function useSiteOpen(key: string): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => { let live = true; if (config.apiBaseUrl) answer().then(j => { if (live) setOpen(siteOpen(j, key)); }).catch(() => undefined); return () => { live = false; }; }, [key]);
+  return open;
 }
 /** R190: <html data-skyline> while the admin has the website's Skyline design on; removed otherwise (tokens.css reads it). */
 export function applySkyline(look: SiteLook | null, root: { dataset: Record<string, string | undefined> } | undefined = typeof document === 'undefined' ? undefined : document.documentElement): void {

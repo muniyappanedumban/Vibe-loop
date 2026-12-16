@@ -42,6 +42,8 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'ShopBook', label: 'Book a visit', sub: 'Choose a store and a free time', icon: 'calendar', needs: 'shopBookings' },
     { route: 'ShopPrint', label: 'Print and Xerox', sub: 'Send a file to a store, collect the pages', icon: 'book', needs: 'shopPrint' },
     { route: 'OneTap', label: 'One Tap', sub: 'Ask a shop: flights, hotels, grocery, gifts and more', icon: 'bolt', needs: 'oneTapFlights|oneTapHotels|oneTapGrocery|oneTapGifts|oneTapParcel|oneTapDeals' },
+    { route: 'MyWork', label: 'My work', sub: 'Your days, leave and tasks with your brand', icon: 'calendar', needs: 'employees' },
+    { route: 'Institutions', label: 'Colleges and training', sub: 'Join your college or training place', icon: 'book', needs: 'institutions' },
     { route: 'MyDay', label: 'My Day', sub: 'Your health notes stay on this phone', icon: 'calendar', needs: 'myDay' },
     { route: 'MoodDrop', label: 'Mood post', sub: "Today's vibe · 24h", icon: 'smile' }] },
   { key: 'create', label: 'Create', icon: 'wand', module: 'social', rows: [
@@ -130,10 +132,11 @@ export function MeSection({ navigation, route }: any) {
 export function Saved({ navigation, route }: any) {
   const hub = useConfig(s => (s.cfg.features as any).savedHub === true) && online() && !route?.params?.add;   // picking a stack for a Drop: no messages
   const seen = useConfig(s => (s.cfg.features as any).watchHistory === true && (s.cfg.features as any).library !== false) && online() && !route?.params?.add;
+  const carry = useConfig(s => (s.cfg.features as any).continueWatching === true && (s.cfg.features as any).library !== false) && online() && !route?.params?.add;
   const [tab, setTab] = useState<'stacks' | 'quick' | 'messages' | 'watched'>('stacks');
-  const tabs = <Segmented style={{ marginBottom: S.md }} options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }, ...(hub ? [{ key: 'messages', label: $t("app.screens.MeSections.messages", "Messages") }] : []), ...(seen ? [{ key: 'watched', label: $t("app.components.DropGrid.watched", "Watched") }] : [])]} value={tab} onChange={setTab as any} />;
+  const tabs = <Segmented style={{ marginBottom: S.md }} options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }, ...(hub ? [{ key: 'messages', label: $t("app.screens.MeSections.messages", "Messages") }] : []), ...(seen || carry ? [{ key: 'watched', label: $t("app.components.DropGrid.watched", "Watched") }] : [])]} value={tab} onChange={setTab as any} />;
   if (tab === 'messages' && hub) return <HushLock><Starred navigation={navigation} topSlot={tabs} /></HushLock>;
-  if (tab === 'watched' && seen) return <Watched navigation={navigation} topSlot={tabs} />;
+  if (tab === 'watched' && (seen || carry)) return <Watched navigation={navigation} topSlot={tabs} seen={seen} carry={carry} />;
   return tab !== 'quick' ? <SaveStack navigation={navigation} route={route} topSlot={tabs} /> : <Vault navigation={navigation} topSlot={tabs} />;
 }
 export { switchModule };

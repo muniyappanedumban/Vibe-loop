@@ -42,7 +42,7 @@ SCOPE_EXTRA = {"campaignIds": [], "readOnly": None, "draftOnly": None, "canAppro
 def scope(db: Session, uid: str) -> dict:
     """modules/zones (EM-19, always enforced) + R136 item 6 fields, enforced only while features.staff_scopes is ON (missing = today)."""
     r = db.get(M.KV, (SCOPE_NS, uid)); v = dict(r.value) if r else {}
-    return {"modules": v.get("modules") or [], "zones": v.get("zones") or [], "districts": v.get("districts") or [], **{k: v.get(k, d) for k, d in SCOPE_EXTRA.items()}, "set": r is not None}
+    return {"modules": v.get("modules") or [], "zones": v.get("zones") or [], "brands": v.get("brands") or [], "districts": v.get("districts") or [], **{k: v.get(k, d) for k, d in SCOPE_EXTRA.items()}, "set": r is not None}
 
 def scopes_on(db: Session) -> bool:
     from .realtime import feature
@@ -293,7 +293,7 @@ def narrow(db: Session, zones: list[str]) -> None:
 
 @event.listens_for(Session, "do_orm_execute")
 def _only_near(st):
-    if (near := st.session.info.get("staff_near")) and not st.execution_options.get("everywhere") and st.is_select and not st.is_column_load and not st.is_relationship_load: st.statement = st.statement.options(*near)
+    if (near := [*(st.session.info.get("staff_near") or ()), *(st.session.info.get("brand_near") or ())]) and not st.execution_options.get("everywhere") and st.is_select and not st.is_column_load and not st.is_relationship_load: st.statement = st.statement.options(*near)
 
 def report_in_zones(zones: list[str]):
     """Reports about a person, or a post by a person, in these zones. Any other target has no known place and is left to staff without a limit."""
@@ -365,6 +365,8 @@ def enforce_staff(db: Session, u: M.User, request: Request):
     asked = request.query_params.get("module")
     for mod in (_module_of(route_path(request.scope), asked), _module_of("", asked)):      # both the address and the query must be allowed
         if sc["modules"] and mod and mod not in sc["modules"]: raise HTTPException(403, f"Your admin access doesn't cover {mod.capitalize()}")
+    if sc["brands"]:
+        from .brand_desk import only_brands; only_brands(db, sc["brands"], request, route_path(request.scope))
     z = request.query_params.get("zone") or request.query_params.get("state")
     if sc["zones"] and z and z not in sc["zones"]: raise HTTPException(403, f"Your admin access doesn't cover {z}")
     if sc["zones"] and route_path(request.scope).startswith("/admin/kv/") and request.path_params.get("ns") not in SETTINGS_KV:
@@ -393,6 +395,7 @@ def _owner_or_security(u: M.User):
 class ScopeIn(BaseModel):
     modules: list[str] = Field(default_factory=list, max_length=2); zones: list[str] = Field(default_factory=list, max_length=60)
     districts: list[str] | None = Field(default=None, max_length=100)      # the Shop desks only (shop_admin.Where); None = leave as it is
+    brands: list[str] | None = Field(default=None, max_length=50)      # only these brands (brand_desk.py); None = leave as it is
     reason: str = Field(min_length=3, max_length=300)
     # R136 item 6 (enforced while features.staff_scopes is ON)
     campaignIds: list[str] = Field(default_factory=list, max_length=200); readOnly: bool | None = None; draftOnly: bool | None = None; canApprove: bool | None = None
@@ -420,7 +423,11 @@ def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: S
         from .geo_india import GeoDistrict
         if bad := [d for d in cities if not db.get(GeoDistrict, d)]: raise HTTPException(400, f"No such district: {bad[0][:40]}")
         zones = sorted({*zones, *(d.split(":")[0] for d in cities)})
-    val = {"districts": cities, "modules": sorted(set(b.modules)), "zones": zones, "campaignIds": sorted({c.strip() for c in b.campaignIds if c.strip()})[:200], "readOnly": b.readOnly,
+    brands = sorted(set(b.brands)) if b.brands is not None else before["brands"]
+    if b.brands:
+        from .brands import Brand
+        if bad := [x for x in brands if not db.get(Brand, x)]: raise HTTPException(400, f"No such brand: {bad[0][:40]}")
+    val = {"districts": cities, **({"brands": brands} if brands else {}), "modules": sorted(set(b.modules)), "zones": zones, "campaignIds": sorted({c.strip() for c in b.campaignIds if c.strip()})[:200], "readOnly": b.readOnly,
            "draftOnly": b.draftOnly, "canApprove": False if (b.draftOnly or b.readOnly) else b.canApprove, "moneyVisible": b.moneyVisible, "export": b.export, "endsAt": b.endsAt}
     from .kvutil import kv_put
     kv_put(db, SCOPE_NS, uid, val)
