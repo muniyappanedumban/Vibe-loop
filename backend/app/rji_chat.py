@@ -147,7 +147,7 @@ def erase(db: Session, uid: str) -> None:
 
 def export_of(db: Session, u: M.User) -> dict:
     ids = _doc(db, f"convs:{u.id}").get("items") or []
-    return {"conversations": [{"id": c, **_doc(db, f"conv:{c}")} for c in ids], "memory": memory_items(db, u), "reminders": reminder_items(db, u)}
+    return {"conversations": [{"id": c, **_doc(db, f"conv:{c}")} for c in ids], "memory": memory_items(db, u), "reminders": reminder_items(db, u), "receipts": _doc(db, f"receipts:{u.id}").get("items") or []}
 
 def _help(db: Session, u: M.User, text: str, lang: str) -> tuple[str, list]:
     try:

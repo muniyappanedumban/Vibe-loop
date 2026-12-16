@@ -2,6 +2,7 @@
    feature × tier entitlements, plans and prices of the separate RAJI subscription, one person's overrides, and the models. Every change is a
    server call that is kept in the history; nothing here is decorative. Everything of RAJI is OFF until the owner turns features.rji on. */
 import { RjiLimits, RjiPrices } from './RjiLimits';
+import { RajiYesCard } from './RajiYesCard';
 import RjiOutreachCard from './RjiOutreachCard';
 import RjiLeadsCard from './RjiLeadsCard';
 import RjiGatewayCard from './RjiGatewayCard';
@@ -19,7 +20,7 @@ import { api, ApprovalPending, useApi } from '../api';
 import { ask } from '../Ask';
 import { KIT } from '../App';
 
-type Overview = { on: boolean; stopped: boolean; emergency?: { on: boolean; reason: string; by: string; at: number | null }; engines: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
+type Overview = { on: boolean; stopped: boolean; emergency?: { on: boolean; reason: string; by: string; at: number | null }; engines: Record<string, boolean>; parts?: Record<string, boolean>; people: { withSettings: number; activeToday: number; paidByTier: Record<string, number> }; requestsToday: number; actionsToday: number; plans: Plans };
 type Ent = { tiers: string[]; catalogue: Record<string, { name: string; engine: string; risk: string; lockedFree: boolean }>; values: Record<string, Record<string, string | number>> };
 type Plans = Record<string, { name: string; month: number; year: number; trialDays: number; on: boolean; custom: boolean; blurb: string }>;
 type Person = { user: { id: string; handle: string }; tier: string; admin: { tier?: string; until?: number; limits?: Record<string, number>; off?: string[]; suspended?: boolean; note?: string }; usageToday: Record<string, number> };
@@ -36,6 +37,10 @@ type Studio = { maxSec: number; lipSync: boolean; voiceClone: boolean; textToVid
 type ShieldOv = { days: number; flags: number; byLevel: Record<string, number>; byCategory: Record<string, number>; byState: Record<string, number>; openAdminAlerts: number; note: string };
 type Health = { reachable: boolean; models: string[]; hasModel: boolean; error?: string; external?: { on: boolean; configured: boolean } };
 const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'RAJI chat'], ['rjiVoice', 'Voice assistant'], ['rjiAutomation', 'Automation engine'], ['rjiSocial', 'Social media automation'], ['rjiMessaging', 'Messaging automation'], ['rjiPhone', 'Phone assistant'], ['rjiAds', 'Advertising assistant'], ['rjiVideo', 'Video assistance'], ['rjiScheduling', 'Scheduling'], ['rjiIntegrations', 'External integrations'], ['rjiMemory', 'AI memory'], ['rjiLearning', 'AI learning'], ['rjiExternalModels', 'External AI models'], ['rjiStudio', 'Avatar video and voice studio'], ['rjiSupport', 'AI support desk']];
+/** The ten new parts of the RAJI page (owner's yes, 16 Dec). Each session adds one line for its own part; the switch must be registered in the rji group on the server. */
+export const NEW_PARTS: [string, string][] = [
+  ['rjiYes', 'A clear yes, with a receipt'],
+];
 const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business', 'Pets'] as const;
 /** The tabs in five groups, so a person sees at most five at a time (owner, 15 Dec). Every tab is in exactly one. */
 export const TAB_GROUPS: [string, (typeof TABS)[number][]][] = [['Today', ['Overview', 'Admin desk', 'Insights']], ['Plans and people', ['Plans', 'Entitlements', 'Person', 'Audience']], ['Talking and help', ['Voice', 'Phone', 'Super agent', 'Integrations', 'Shield']], ['Make', ['Studio', 'Editor', 'Vision', 'Models']], ['Business and pets', ['Business', 'Outreach', 'Pets']]];
@@ -57,7 +62,7 @@ export function RjiAi() {
   const load = useCallback(async () => { try { setOv(await api<Overview>('/admin/rji/overview')); } catch (e) { setMsg((e as Error).message); } }, []);
   useEffect(() => { load(); }, [load]);
   const run = async (f: () => Promise<unknown>) => { setBusy(true); setMsg(null); try { await f(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const isOn = (k: string) => !!ov && (k === 'rji' ? ov.on : ov.engines[k] === true);
+  const isOn = (k: string) => !!ov && (k === 'rji' ? ov.on : (ov.engines[k] ?? ov.parts?.[k]) === true);
   /** The same server call as the Switch desk: a reason, the history, and a second person where the rule asks for one. */
   const turn = async (k: string, name: string) => {
     const on = !isOn(k); const why = await ask(`Turn ${on ? 'ON' : 'OFF'}: ${name}, for everyone.\nWhy? (5 characters or more, kept in the history)`);
@@ -115,6 +120,11 @@ export function RjiAi() {
         <table className="tbl"><tbody>{ENGINES.map(([k, n]) => <tr key={k}><td>{n}</td><td style={{ textAlign: 'right' }}><Toggle label={`${n}: turn ${isOn(k) ? 'off' : 'on'}`} on={isOn(k)} disabled={busy} onClick={() => void turn(k, n)} /></td></tr>)}</tbody></table>
         <p className="note">For everyone. Each change asks for a reason and is kept in the history; some wait for a second person. An engine works only while RAJI master is on.</p>
       </Card>
+      <Card title="New parts">
+        <table className="tbl"><tbody>{NEW_PARTS.map(([k, n]) => <tr key={k}><td>{n}</td><td style={{ textAlign: 'right' }}><Toggle label={`${n}: turn ${isOn(k) ? 'off' : 'on'}`} on={isOn(k)} disabled={busy} onClick={() => void turn(k, n)} /></td></tr>)}</tbody></table>
+        <p className="note">Who gets a part first (staff, named people, an area or a share) is set in the Switch desk, as for every switch.</p>
+      </Card>
+      <RajiYesCard />
       <Card title="Paid RAJI plans, active now"><table className="tbl"><tbody>{Object.entries(ov.people.paidByTier).map(([t, n]) => <tr key={t}><td>{ov.plans[t]?.name ?? t}</td><td>{n}</td></tr>)}</tbody></table></Card>
     </> : <Card title="Overview"><p className="muted">{msg ?? 'Loading…'}</p></Card>)}
     {tab === 'Entitlements' && ent && <Card title="Feature × tier">
