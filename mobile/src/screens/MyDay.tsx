@@ -33,6 +33,13 @@ const PARTS: [string, string, IconName, () => string, () => string][] = [
   ['quick', 'MyDayQuick', 'layers', () => $t(K + 'p_quick', 'Quick actions'), () => $t(K + 'd_quick', 'Open your apps in one tap')],
   ['activityView', 'MyDayActivity', 'chart', () => $t(K + 'p_view', 'My activity'), () => $t(K + 'd_view', 'Day, week and month')],
   ['nearMe', 'MyDayNearMe', 'pin', () => $t(K + 'p_near', 'Near me'), () => $t(K + 'd_near', 'Parks, food and health places')],
+  ['routines', 'MyDayRoutines', 'layers', () => $t(K + 'p_routines', 'Routines'), () => $t(K + 'd_routines', 'One small step after another')],
+  ['timer', 'MyDayTimer', 'clock', () => $t(K + 'p_timer', 'Focus timer'), () => $t(K + 'd_timer', 'Quiet for 10 to 50 minutes')],
+  ['friend', 'MyDayFriend', 'heart', () => $t(K + 'p_friend', 'Little friend'), () => $t(K + 'd_friend', 'Grows when you care for yourself')],
+  ['jars', 'MyDayJars', 'wallet', () => $t(K + 'p_jars', 'Savings jars'), () => $t(K + 'd_jars', 'Note what you put aside')],
+  ['brief', 'MyDayBrief', 'bell', () => $t(K + 'p_brief', 'Morning brief'), () => $t(K + 'd_brief', 'RAJI reads out your day')],
+  ['head', 'MyDayHead', 'bulb', () => $t(K + 'p_head', 'Empty my head'), () => $t(K + 'd_head', 'Say everything, RAJI sorts it')],
+  ['energy', 'MyDayEnergy', 'bolt', () => $t(K + 'p_energy', 'Plan by energy'), () => $t(K + 'd_energy', 'Hard work when you are strong')],
   ['raji', 'MyDayRaji', 'spark', () => $t(K + 'p_raji', 'Ask RAJI'), () => $t(K + 'd_raji', 'Plan the day together')],
 ];
 const Num = ({ v, l }: { v: string; l: string }) => <View accessible style={{ flexGrow: 1, minWidth: 92 }}><Text style={T.h2}>{v}</Text><Text style={T.small}>{l}</Text></View>;

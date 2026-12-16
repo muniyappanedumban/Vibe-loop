@@ -33,7 +33,7 @@ export const APP_SCREENS: string[] = [
   'TimeZoneBoard', 'TongueSwap', 'TownRoom', 'Towns', 'TravelGuide', 'TravelList', 'WaysToGo', 'AdPictures', 'TravelSettings', 'TripPlanner', 'Trips', 'Trust', 'TwoFactor', 'YourActivity', 'ElderMode',
   'TwoTruthsGame', 'Vault', 'VibeMeter', 'VibePulse', 'VibeSwap', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderLists',
   'WatchQueue', 'Wellbeing', 'WishShelf', 'WorkoutPair',
-  'HushPerson', 'WhatOthersSee', 'WhoFindsMe', 'InviteLink', 'MyDay', 'MyDayActivities', 'MyDayActivity', 'MyDayCalendar', 'MyDayFood', 'MyDayHabits', 'MyDayMove', 'MyDayPlanner', 'MyDayQuick', 'MyDayRecipes', 'MyDayReminders', 'MyDaySleep', 'MyDayVibe', 'MyDayWorkouts', 'MyDayYoga', 'SoundSettings', 'PlayerSettings', 'PhoneVideos',
+  'HushPerson', 'WhatOthersSee', 'WhoFindsMe', 'InviteLink', 'MyDay', 'MyDayActivities', 'MyDayActivity', 'MyDayCalendar', 'MyDayFood', 'MyDayHabits', 'MyDayMove', 'MyDayPlanner', 'MyDayQuick', 'MyDayRecipes', 'MyDayReminders', 'MyDaySleep', 'MyDayVibe', 'MyDayWorkouts', 'MyDayYoga', 'PhotoLight', 'SwipeSplit', 'MyDayBrief', 'MyDayEnergy', 'MyDayFriend', 'MyDayHead', 'MyDayJars', 'MyDayRoutines', 'MyDayTimer', 'SoundSettings', 'PlayerSettings', 'PhoneVideos',
   // owner 16 Dec: every page of the app, also the ones opened from another page
   'AccountHub', 'AccountMode', 'AccountRecovery', 'AddPhone', 'AdsAi', 'AdsCreatives', 'AdsLearn', 'AdsLibrary', 'AdsMore',
   'AdsNotifications', 'AdsReports', 'Applicants', 'AskOrShare', 'AskRemoval', 'Asks', 'Badges', 'Balance', 'BizBook',

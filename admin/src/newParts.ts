@@ -4,9 +4,13 @@ export const NEW_PARTS: [string, string[]][] = [
   ['Hush', ['allChatFiles', 'privateChatMode', 'firstMsgKey', 'listenTogether']],
   ['Glow', ['postAlerts', 'friendPhotos', 'deletedPosts', 'handsFreeVideos', 'storyFinder']],
   ['Both', ['quizPolls', 'linksOpened']],
+  ['My Day and RAJI', ['myDayRings', 'myDayGarden', 'myDayRoutines', 'myDayFriend', 'myDayJars', 'jarTogether', 'myDayTimer', 'myDayHead', 'myDayEnergy', 'myDayBrief', 'rajiParts', 'rajiOwnTasks']],
+  ['Create', ['photoLight', 'videoColour', 'proCamera', 'swipeSplit', 'moodSplit', 'fileChange', 'birthdayNumber', 'sideBySide']],
   ['Payments (test mode only)', ['savedPay', 'autoRenew']]];
 /** What else must be on before a switch does anything. */
-export const NEEDS: Record<string, string> = { autoRenew: 'savedPay', storyFinder: 'storyViewers', listenTogether: 'sounds', quizPolls: 'polls' };
+export const NEEDS: Record<string, string> = { autoRenew: 'savedPay', storyFinder: 'storyViewers', listenTogether: 'sounds', quizPolls: 'polls',
+  myDayRings: 'myDayHabits', myDayGarden: 'myDayVibe', myDayRoutines: 'myDay', myDayFriend: 'myDay', myDayJars: 'myDay', jarTogether: 'myDayJars', myDayTimer: 'myDay', myDayHead: 'rji', myDayEnergy: 'rji', myDayBrief: 'rji', rajiParts: 'raji01', rajiOwnTasks: 'rjiScheduling',
+  videoColour: 'studioJobs', proCamera: 'makeCamera', moodSplit: 'studioJobs', fileChange: 'studioJobs', birthdayNumber: 'photoMaker', sideBySide: 'designMaker' };
 export const allKeys = NEW_PARTS.flatMap(g => g[1]);
 export type Row = { id: string; switchOn: boolean; name?: string; purpose?: string; rule?: Rule; controls?: string[] };
 /** Waiting for a switch that is off, by name; null: nothing in the way. */

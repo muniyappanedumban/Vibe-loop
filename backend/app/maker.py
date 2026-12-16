@@ -141,7 +141,7 @@ def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
     db.commit(); return status(db, u, b.tool, now)
 
 # ---------------------------------------------------------------- a design as a PDF
-PAGES_MM = {"adpic": (210, 297), "resume": (210, 297), "invitation": (148, 185), "card": (89, 51), "photo": (127, 127), "slide": (120, 150), "look": (120, 150), "style": (210, 297)}      # A4; a card that fits an envelope; a visiting card; a 5 inch square
+PAGES_MM = {"adpic": (210, 297), "resume": (210, 297), "invitation": (148, 185), "card": (89, 51), "photo": (127, 127), "compare": (120, 150), "slide": (120, 150), "look": (120, 150), "style": (210, 297)}      # A4; a card that fits an envelope; a visiting card; a 5 inch square
 PNG_MAX_B64 = 8_000_000; SIDE_MAX = 2600
 
 MORE_PAGES = 9

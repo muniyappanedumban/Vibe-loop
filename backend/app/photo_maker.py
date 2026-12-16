@@ -13,7 +13,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["maker"])
 WRITE = perm("config")      # named here so the static guard check sees it (test_staff_access)
 THEMES = {"comic": "Comic", "sketchbook": "Sketchbook", "sketch": "Pencil sketch", "coloursketch": "Colour sketch", "paint": "Painting", "film": "Film still", "quote": "Quote", "poster": "Poster",
-          "festival": "Festival card", "birthday": "Birthday card", "photo": "Photo with words"}      # the app draws these (mobile lib/photoLooks.ts); a test checks both lists match
+          "festival": "Festival card", "birthday": "Birthday card", "number": "Birthday number", "photo": "Photo with words"}      # the app draws these (mobile lib/photoLooks.ts); a test checks both lists match
 
 def themes(db: Session) -> list[dict]:
     """Every theme in the staff's order. A new one the staff haven't seen yet goes last and shows."""
@@ -27,7 +27,7 @@ def quotes(db: Session) -> list[str]:
 @router.get("/maker/photo")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .realtime import feature
-    _need(db, u, "photo"); return {"video": feature(db, u, "photoVideo"), "status": status(db, u, "photo", M.now_ms()), "themes": [{"key": t["key"], "name": t["name"]} for t in themes(db) if t["on"]], "quotes": quotes(db)}
+    _need(db, u, "photo"); return {"video": feature(db, u, "photoVideo"), "status": status(db, u, "photo", M.now_ms()), "themes": [{"key": t["key"], "name": t["name"]} for t in themes(db) if t["on"] and (t["key"] != "number" or feature(db, u, "birthdayNumber") is True)], "quotes": quotes(db)}
 
 class ThemeIn(BaseModel): key: str = Field(max_length=20); name: str = Field(min_length=2, max_length=30); on: bool = True
 class PhotoIn(BaseModel): themes: list[ThemeIn] = Field(max_length=40); quotes: list[str] = Field(default_factory=list, max_length=100)
