@@ -3491,6 +3491,22 @@
     "name": "Price drop messages",
     "line": "A message when something on a person's wish list gets cheaper."
   },
+  "ownTogether": {
+    "name": "Order together",
+    "line": "People of a chat write down what they want, and one person orders it in our own app."
+  },
+  "ownFamily": {
+    "name": "For my family",
+    "line": "Order food or a ride for somebody who said yes first and shared their choices."
+  },
+  "ownLost": {
+    "name": "I forgot something",
+    "line": "Writes the message about a thing left in a ride, ready to send in the ride app."
+  },
+  "ownNotes": {
+    "name": "Food choices and way to my door",
+    "line": "A person's own notes for food, rides and their door, used when somebody orders."
+  },
   "ownApps": {
     "name": "Our own apps",
     "line": "Dendo Food, NXA Ride and later apps: open, install, join, and see their orders here."

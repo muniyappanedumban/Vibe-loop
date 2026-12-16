@@ -127,6 +127,8 @@ WRITE_LIMITS = {
     "conv_create":    (20, 200, 600),
     "live_location":  (10, 100, 3600),   # starting a share of one's place in a chat
     "live_location_move": (12, 600, 60), # the sharer's phone while it runs
+    "lift":           (60, 600, 3600),   # lifts: ask, answer, steps, own-way drops
+    "lift_search":    (30, 300, 3600),
     "shop_driver":    (120, 1200, 3600), # a driver's steps, papers and costs; the buyer's wishes
     "shop_place":     (20, 2000, 60),    # a driver's phone while a job runs, and the list of jobs
     "upi_request":    (10, 100, 3600),   # payment requests in a chat (chat_upi.ask)

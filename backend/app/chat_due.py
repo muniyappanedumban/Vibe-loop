@@ -154,6 +154,10 @@ def due_loop(stop, every_sec: int = 10):
             parcels_late(db)
         except Exception: log.exception("courier and post: the clock failed"); db.rollback()
         try:
+            from .own_people import sweep as lists_over
+            lists_over(db)
+        except Exception: log.exception("order together: old lists stayed"); db.rollback()
+        try:
             from .shop_live import sweep as looks_over
             looks_over(db); db.commit()
         except Exception: log.exception("live map: old counts stayed"); db.rollback()

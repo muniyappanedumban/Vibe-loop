@@ -3,14 +3,16 @@
 // and the Expo account owner in app.json (the EAS build account; kept per R111a, vibeloop1 2 Dec: changing it breaks EAS builds).
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync, statSync } from 'node:fs'; import { join } from 'node:path';
 const root = new URL('../', import.meta.url).pathname;
-const ALLOW = [/support@dendo\.store/gi, /'dendo\.store'/g, /[a-z.-]*\.dendoadd\.in/gi, /"owner": "dendo2462"/g, /com\.dendo\.update\.(user|store|delivery)/g];   // Expo account, kept per R111a; the three Android names of our own app Dendo (owner 16 Dec: opened by its name)
-// Owner, 16 Dec 2026: Dendo and Nxa Ride are their own sections in LoopVib (own apps). Only the files that hold their store links and package names; every other file stays free of the name.
-const OWN_APPS = new Set(['plugins/withSisterApps.js', 'src/own/door.ts', 'src/lib/sisterApps.ts', 'test/shopOutside.test.ts']);
+const ALLOW = [/support@dendo\.store/gi, /'dendo\.store'/g, /[a-z.-]*\.dendoadd\.in/gi, /"owner": "dendo2462"/g];   // Expo account, kept per R111a
+// 16 Dec: the owner approved a page for our own app of that name (features.ownApps, OFF). Only its package names and its App Family id, and only in the files of that page;
+// its visible name still comes from the server.
+const OWN = new Set(['plugins/withSisterApps.js', 'src/lib/sisterApps.ts', 'src/lib/ownApps.ts', 'src/own/door.ts', 'src/screens/OwnApp.tsx', 'src/screens/OwnPeople.tsx']);
+const OWN_IDS = [/'com\.dendo\.update\.[a-z]+'/g, /'dendo'/g, /\bdendo: 'food'/g];
 const walk = (d: string): string[] => readdirSync(d).flatMap(f => { if (f === 'node_modules' || f.startsWith('.') || f === 'dist' || f === 'android' || f === 'ios') return []; const p = join(d, f);
   return statSync(p).isDirectory() ? walk(p) : /\.(tsx?|mjs|js|json)$/.test(f) ? [p] : []; });
 test('no "dendo" in the app outside the owner allow-list', () => {
   const me = new URL(import.meta.url).pathname;
-  const bad = walk(root).filter(p => p !== me && !OWN_APPS.has(p.slice(root.length))).flatMap(p => { let s = readFileSync(p, 'utf8'); for (const a of ALLOW) s = s.replace(a, ''); return /dendo/i.test(s) ? [p.slice(root.length)] : []; });
+  const bad = walk(root).filter(p => p !== me).flatMap(p => { let s = readFileSync(p, 'utf8'); for (const a of OWN.has(p.slice(root.length)) ? [...ALLOW, ...OWN_IDS] : ALLOW) s = s.replace(a, ''); return /dendo/i.test(s) ? [p.slice(root.length)] : []; });
   assert.deepEqual(bad, []);
 });
 test('what people see says Made in India, not a company name', () => {
