@@ -8,7 +8,7 @@ import { api } from '../api';
 type Ask = { id: string; feature: string; mode: string; note: string; status: string; reason: string | null; sentAt: number; user: { id: string; handle: string }; missing: string[]; own: boolean };
 type Policy = { feature: string; verification: boolean; mobile: boolean; documents: string[]; admin_approval: boolean; valid_days: number | null; renew: 'none' | 'ask'; adults_only: boolean };
 const DOCS: [string, string][] = [['pan', 'PAN'], ['aadhaar', 'Aadhaar'], ['passport', 'Passport'], ['driving_licence', 'Driving licence'], ['voter_id', 'Voter ID'], ['bank', 'Bank details'], ['business_reg', 'Business registration'],
-  ['professional_licence', 'Professional licence'], ['charity_reg', 'Charity registration'], ['selfie', 'Selfie'], ['public_proof', 'Public proof'], ['mcmc_certificate', 'Election ad certificate'], ['regulator_licence', 'Regulator licence']];
+  ['professional_licence', 'Professional licence'], ['charity_reg', 'Charity registration'], ['selfie', 'Selfie'], ['fssai', 'FSSAI licence or registration'], ['public_proof', 'Public proof'], ['mcmc_certificate', 'Election ad certificate'], ['regulator_licence', 'Regulator licence']];
 const NEED: Record<string, string> = { adult: 'is 18 or older', mobile: 'a confirmed mobile number', verification: 'a RealMark seal' };
 const need = (m: string) => NEED[m] ?? (m.startsWith('document:') ? `accepted document: ${DOCS.find(([k]) => k === m.slice(9))?.[1] ?? m.slice(9)}` : m);
 const STATES = ['pending', 'approved', 'rejected', 'withdrawn'];

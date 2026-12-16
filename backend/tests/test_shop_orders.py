@@ -7,7 +7,7 @@ from app.config_resolver import BASE
 from app.db import SessionLocal
 from tests.test_v6 import u, upload_png as photo
 
-PARTS = ("shop", "shopQuick", "shopNormal", "shopSelfPickup", "shopCash", "shopCombos", "shopBulk", "shopLater", "shopRepeat", "shopLinks", "shopOffers", "shopWishes", "shopBranches")
+PARTS = ("shop", "shopQuick", "shopNormal", "shopSelfPickup", "shopCash", "shopCombos", "shopBulk", "shopLater", "shopRepeat", "shopLinks", "shopOffers", "shopWishes", "shopBranches", "shopBack")
 ALWAYS = {d: [["00:00", "24:00"]] for d in ("mon", "tue", "wed", "thu", "fri", "sat", "sun")}
 N = iter(range(10_000))
 def ok(r, code=200): assert r.status_code == code, (r.status_code, r.text[:400]); return r.json()
@@ -23,8 +23,7 @@ def shop(client, admin, riya, monkeypatch):
         for x in db.scalars(select(M.User)): x.profile = {**(x.profile or {}), "birthDate": "1990-01-01"}
         db.commit()
     s = ok(client.post("/shop/stores", headers=riya, json={"name": "Selvi Foods", "kind": "grocery", "address": "1 Gandhi Road", "pin": "560001", "lat": 12.97, "lng": 77.59, "hours": ALWAYS, "services": ["quick", "standard", "collect"], "orderWays": ["loopvib", "store"], "selfDelivery": True, "quickKm": 5}))
-    assert s["state"] == "draft"; assert ok(client.post(f"/shop/stores/{s['id']}/send", headers=riya))["state"] == "waiting"
-    with SessionLocal() as db: db.get(S.ShopStore, s["id"]).state = "open"; db.commit()      # staff's yes: vibeloop2's desk
+    assert s["state"] == "draft"; assert ok(client.post(f"/shop/stores/{s['id']}/send", headers=riya))["state"] == "open"      # a grocery needs no paper: RAJI alone, a person looks at it afterwards
     class X: pass
     x = X(); x.c, x.admin, x.seller, x.sid, x.pic = client, admin, riya, s["id"], photo(client, riya); x.buyer, x.other = u(client, "u1"), u(client, "u5")
     x.rice, x.dal = x_add(x, "Rice", 5000, stock=5), x_add(x, "Dal", 8000)
@@ -57,7 +56,8 @@ def test_looking(shop):
     x = shop; f = ok(x.c.get("/shop/search?q=rice", headers=x.buyer)); assert [i["name"] for i in f["items"]] == ["Rice"] and f["total"] == 1 and f["items"][0]["way"] == "quick" and f["items"][0]["stock"] == 5
     d = ok(x.c.get(f"/shop/products/{x.rice}", headers=x.buyer)); assert {w["id"]: w["open"] for w in d["ways"]} == {"quick": True, "standard": True, "collect": True} and d["orderWays"] == ["loopvib", "store"]
     assert len(ok(x.c.get("/shop/near?km=5", headers=x.buyer))["items"]) == 1 and ok(x.c.get("/shop/home", headers=x.buyer))["near"]
-    ok(x.c.post(f"/shop/stores/{x.sid}/pause", headers=x.seller)); assert ok(x.c.get("/shop/search", headers=x.buyer))["items"] == []
+    ok(x.c.post(f"/shop/stores/{x.sid}/pause", headers=x.seller)); i = ok(x.c.get("/shop/search?q=rice", headers=x.buyer))["items"][0]; assert i["storeOpen"] is False and i["way"] == "standard" and not any(w["open"] for w in ok(x.c.get(f"/shop/products/{x.rice}", headers=x.buyer))["ways"])
+    ok(put(x, x.rice, 1)); assert x.c.post("/shop/orders", headers=x.buyer, json={"key": k(), "payWay": "cash", "mark": ""}).json()["detail"]["code"] == "closed"      # seen, not ordered
 
 def test_the_whole_way(shop):
     x = shop; ok(put(x, x.rice, 2)); c = ok(put(x, x.dal, 1)); assert c["total"] == 18000 and c["parts"][0]["way"] == "quick" and c["mark"]
@@ -137,10 +137,15 @@ def test_every_week_asks_before_a_higher_price(shop):
     ok(x.c.delete(f"/shop/addresses/{a}", headers=x.buyer)); assert ok(x.c.get("/shop/repeats", headers=x.buyer))[0]["state"] == "paused"
 
 def test_other_pages_and_straight_to_the_store(shop):
-    x = shop; ok(x.c.patch(f"/shop/stores/{x.sid}/products/{x.dal}", headers=x.seller, json={"url": "http://bad.example"}), 422); p = x_add(x, "Shoes", 99900, url="https://shoes.example/one", orderWays=["outside"])
+    from app.kvutil import kv_put
+    x = shop; bad = x.c.patch(f"/shop/stores/{x.sid}/products/{x.dal}", headers=x.seller, json={"url": "https://shoes.example/one"}); assert bad.status_code == 409 and bad.json()["detail"]["code"] == "ask"      # not on the list of the staff
+    with SessionLocal() as db: kv_put(db, "shoplinkhost", "shoes.example", {"state": "on", "name": "Shoes"}); db.commit()
+    p = x_add(x, "Shoes", 99900, url="https://shoes.example/one", orderWays=["outside"])
     assert ok(x.c.get("/shop/search?q=shoes", headers=x.buyer))["items"][0]["way"] == "online" and put(x, p, 1).status_code == 409; assert ok(x.c.post(f"/shop/products/{p}/open", headers=x.buyer))["host"] == "shoes.example"
     o = ok(x.c.post("/shop/orders/outside", headers=x.buyer, json={"productId": p})); assert o["way"] == "outside" and ok(x.c.get(f"/shop/stores/{x.sid}/orders", headers=x.seller))["items"] == []
     ok(put(x, x.rice, 1)); c = ok(x.c.get("/shop/cart?way=store", headers=x.buyer)); o = ok(x.c.post("/shop/orders", headers=x.buyer, json={"key": k(), "payWay": "cash", "mark": c["mark"], "way": "store"})); assert o["payWay"] == "store" and ok(x.c.get(f"/shop/stores/{x.sid}/orders", headers=x.seller))["items"][0]["way"] == "store"
+    with SessionLocal() as db: kv_put(db, "shoplinkhost", "shoes.example", {"state": "never", "name": "Shoes"}); db.commit()
+    assert x.c.post(f"/shop/products/{p}/open", headers=x.buyer).status_code == 404      # taken off the list: not opened any more
 
 def test_collect_needs_the_code_and_roles_are_narrow(shop):
     x = shop; ok(put(x, x.rice, 1)); ok(x.c.put("/shop/cart", headers=x.buyer, json={"ways": {x.sid: "collect"}})); o = buy(x); p = o["parts"][0]["id"]; assert o["address"] is None; do(x, p, "accept"); do(x, p, "packed", media=[photo(x.c, x.seller)])
@@ -163,3 +168,75 @@ def test_a_leaving_buyer_with_an_open_order(shop):
     from app import shop_erase
     with SessionLocal() as db: shop_erase.erase(db, me); db.commit()
     r = ok(x.c.get(f"/shop/stores/{x.sid}/orders/{o['parts'][0]['id']}", headers=x.seller)); assert r["address"] is None and r["total"] == 10000
+
+def test_tell_me_when_it_is_back(shop):
+    x = shop; url = f"/shop/products/{x.rice}/tell"; st = f"/shop/stores/{x.sid}/stock"; ok(x.c.post(st, headers=x.seller, json={"productId": x.rice, "kind": "fixed", "qty": 0, "key": k()}))
+    for _ in range(2): ok(x.c.put(url, headers=x.buyer))
+    ok(x.c.put(url, headers=x.other)); ok(x.c.delete(url, headers=x.other)); assert ok(x.c.get("/shop/search?q=rice", headers=x.buyer))["items"][0]["tell"]
+    def run():
+        with SessionLocal() as db: return OR.tell_back(db)
+    assert run() == 0; ok(x.c.post(st, headers=x.seller, json={"productId": x.rice, "kind": "in", "qty": 2, "key": k()})); ok(x.c.post(f"/shop/stores/{x.sid}/pause", headers=x.seller)); assert run() == 0
+    ok(x.c.put(f"/shop/stores/{x.sid}/tell", headers=x.other)); ok(x.c.post(f"/shop/stores/{x.sid}/open", headers=x.seller)); assert run() == 2 and run() == 0
+    with SessionLocal() as db: n = db.scalar(select(M.Notice).where(M.Notice.title == "It is back")); assert (n.route, n.params) == ("ShopProduct", {"id": x.rice})
+
+def test_hours_holidays_and_midnight():
+    from datetime import datetime
+    from app import shop_base as B
+    at = lambda s: int(datetime.fromisoformat(s + "+05:30").timestamp() * 1000)  # noqa: E731
+    s = S.ShopStore(state="open", hours={"wed": [["18:00", "02:00"]], "fri": [["09:00", "21:00"]]}, settings={"holidays": [{"from": "2026-12-18", "to": "2026-12-18"}]})
+    o = B.open_now(s, at("2026-12-16T23:00")); assert o["open"] and o["until"] == "02:00"; assert B.open_now(s, at("2026-12-17T01:59"))["open"]; o = B.open_now(s, at("2026-12-17T02:00")); assert not o["open"] and o["opensAt"] == at("2026-12-23T18:00")      # Friday is a holiday
+    s.paused_until = at("2026-12-23T19:00"); assert B.open_now(s, at("2026-12-17T02:00"))["opensAt"] == s.paused_until
+
+def test_food_needs_fssai_and_a_person(shop):
+    from app.trust_models import TrustDoc
+    from app import shop_needs as N
+    x = shop; s = ok(x.c.post("/shop/stores", headers=x.seller, json={"name": "Amma Kitchen", "kind": "food", "address": "2 Road", "pin": "560001", "hours": ALWAYS, "services": ["collect"]}))["id"]; url = f"/shop/stores/{s}"
+    r = x.c.post(url + "/send", headers=x.seller); assert r.status_code == 409 and r.json()["detail"]["paper"] == "fssai"; p = ok(x.c.get(url + "/papers", headers=x.seller)); assert [(i["paper"], i["how"]) for i in p["papers"]] == [("fssai", "needed"), ("gstin", "optional")]
+    me = ok(x.c.get("/me", headers=x.seller))["id"]
+    with SessionLocal() as db: d = TrustDoc(user_id=me, kind="fssai", files_enc=[], valid_until=M.now_ms() + 5 * 86_400_000); db.add(d); db.flush(); did = d.id; N.said(db, me, "fssai", did, True); db.commit()
+    assert ok(x.c.post(url + "/send", headers=x.seller))["state"] == "waiting"; desk = f"/admin/shop/desks/sellers/{s}"; yes = {"action": "yes", "reason": "papers are right"}; assert x.c.post(desk, headers=x.admin, json=yes).status_code == 409      # RAJI's word is not enough for food
+    with SessionLocal() as db: db.get(TrustDoc, did).status = "accepted"; db.commit()
+    ok(x.c.post(desk, headers=x.admin, json=yes)); assert "Amma Kitchen" in str(ok(x.c.get("/admin/shop/desks/sellers?tab=open", headers=x.admin))) and [i for i in ok(x.c.get("/shop/mine", headers=x.seller))["items"] if i["id"] == s][0]["open"]
+    with SessionLocal() as db: assert N.sweep(db)["told"] == 1 and N.sweep(db)["told"] == 0; db.get(TrustDoc, did).valid_until = 1; db.commit(); assert N.sweep(db)["stopped"] == 1
+    assert not [i for i in ok(x.c.get("/shop/mine", headers=x.seller))["items"] if i["id"] == s][0]["open"]
+    assert ok(x.c.post("/shop/stores", headers=x.seller, json={"name": "Pills", "kind": "medicine", "address": "2 Road", "pin": "560001", "hours": ALWAYS, "services": ["collect"]}))["state"] == "draft"
+
+def test_food_in_a_grocery_and_a_kind_that_is_closed(shop):
+    x = shop; R = "rule of the owner"; url = "/admin/shop/desks/kinds"
+    for a in ("grocery = Groceries", "grocery.snacks = Snacks", "medicine = Medicine"): ok(x.c.put(url, headers=x.admin, json={"values": {"add": a}, "reason": R}))
+    ok(x.c.post(url + "/grocery.snacks", headers=x.admin, json={"action": "change", "reason": R, "values": {"needs": "fssai, gstin?"}})); ok(x.c.post(url + "/grocery.snacks", headers=x.admin, json={"action": "change", "reason": R, "values": {"needs": "moon"}}), 422)
+    for kind, why in (("grocery.snacks", "FSSAI"), ("medicine", "isn't open yet")):
+        p = x_add(x, f"One {kind}", 500, live=False, kindId=kind); r = x.c.post(f"/admin/shop/desks/products/{p}", headers=x.admin, json={"action": "yes", "reason": "looks right"}); assert r.status_code == 409 and why in r.text
+    ok(x.c.post(url + "/medicine", headers=x.admin, json={"action": "change", "reason": R, "values": {"closed": 0, "needs": "regulator_licence"}}))
+    from app import shop_needs as N
+    with SessionLocal() as db: r = N.rule(db, "medicine"); assert r["closed"] is False and r["papers"]["regulator_licence"] == "needed" and r["by"] == "person"
+
+def test_questions_to_the_database_do_not_grow_with_products(shop):
+    from sqlalchemy import event
+    from app.db import engine
+    x = shop; n = []
+    def count(*a): n.append(a[2])
+    def cost(f):
+        n.clear(); event.listen(engine, "before_cursor_execute", count)
+        try: f()
+        finally: event.remove(engine, "before_cursor_execute", count)
+        return len(n)
+    home = lambda: ok(x.c.get("/shop/home", headers=x.buyer)); find = lambda: ok(x.c.get("/shop/search", headers=x.buyer)); home(); a = cost(home), cost(find)  # noqa: E731
+    for i in range(12): x_add(x, f"Thing {i}", 1000 + i, stock=3)
+    home(); b = cost(home), cost(find); ok(put(x, x.rice, 1)); c = cost(lambda: buy(x)); print("COUNT", a, b, c); assert b[0] <= a[0] + 2 and b[1] <= a[1] + 2
+
+def test_an_order_keeps_the_days_it_was_placed_with(shop):
+    """The admin changes the days to report from 7 to 1: an order from before keeps 7, the next one has 1."""
+    from app.kvutil import kv_put
+    x = shop; ok(put(x, x.dal, 1)); old = buy(x)
+    with SessionLocal() as db: was = (r := db.get(M.KV, ("shop", "settings"))) and r.value; kv_put(db, "shop", "settings", {**(was or {}), "reportDays": 1}); db.commit()
+    try:
+        ok(put(x, x.dal, 1)); new = buy(x)
+        with SessionLocal() as db:
+            for o in (old, new): p = db.get(S.ShopOrderPart, o["parts"][0]["id"]); p.state = "delivered"; p.state_at = M.now_ms() - 3 * 86_400_000
+            db.commit()
+        assert [ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]["canReport"] for o in (old, new)] == [True, False]
+        say = lambda o: x.c.post(f"/shop/orders/{o['id']}/parts/{o['parts'][0]['id']}/problem", headers=x.buyer, json={"what": "wrong", "want": "money"}).status_code  # noqa: E731
+        assert (say(old), say(new)) == (200, 409)
+    finally:
+        with SessionLocal() as db: kv_put(db, "shop", "settings", was or {}); db.commit()

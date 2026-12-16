@@ -29,6 +29,8 @@ def _winner(v): return {**some("name", "location", "skills", "profession", "cons
 
 # namespace -> (where the person's id is, what is given). "{u}" is the whole key, "x:{u}" a fixed start, "{u}:*" and "*:{u}" a part; "=field" is value[field].
 GIVEN = {
+    "shoppaperask": (["{u}"], lambda v: {"asked": [{k: g.get(k) for k in ("name", "why", "until", "at")} for g in v.values()]}),      # papers the shop asked them for by name
+    "shopguide": (["{u}"], lambda v: {"seen": sorted(k for k in v if "@" not in k)}),      # which guides of the shop they saw
     "mood_keep": (["{u}"], some("on", "at")),      # whether they keep their old Moods (the Moods themselves are in statuses)
     "elder": (["{u}"], some("on", "big", "aloud", "people")),      # Elder Mode: their choices and their four people
     "callsum": (["~people"], some("title", "at", "secs", "points")),      # the summaries of calls they said yes to
@@ -74,6 +76,7 @@ GIVEN = {
     "invited_by": (["{u}"], some("at")),      # that they said an invite brought them (not whose)   # their offers still going out (the customers left out)
     "voice_intro": (["{u}"], some("url", "sec", "at")), "voice_caption": (["=by"], some("url", "sec", "at")),   # vl4tab-ai: one's own voice clips (the post id is the key)
     "moodsong": (["=owner"], some("sound", "at")),   # R171 the song on their Mood
+    "shopbanners": (["{u}"], some("news", "follow", "picked", "moving", "video", "hidden")),      # which banners of the shop they want
     "msgkey": (["{u}"], some("code", "at")), "autorenew": (["=owner"], some("most", "at")), "postalert": (["*:{u}"], some("kinds", "when", "since")), "friendpic": (["=by"], some("url", "at", "state")),      # their key for first messages, whose posts they follow closely, photos they added to friends' posts
     "trialvid": (["=owner"], some("at", "until", "end", "how")),      # their trial videos
     "liveloc": (["{u}:*"], some("until", "end", "lat", "lng", "at")),      # live location shares of the last day
@@ -99,6 +102,7 @@ GIVEN = {
     "townpoll": (["=by"], lambda v: {**some("town", "q", "at", "closesAt")(v), "options": [o.get("text") for o in v.get("options") or []]}),   # L1330: the polls they started (not who voted)
     "matchside": (["=by"], some("side", "at")), "matchmsg": (["=by"], some("text", "side", "at")),   # L998: their Match Vibes sides and messages
     "campus_proof": (["=by"], some("college", "domain", "at")),   # L997: which college e-mail domain they proved
+    "driverday": (["{u}:*"], some("ms", "costs")), "driverhelp": (["{u}:*"], some("kind", "note", "at")),     # a driver's hours, costs and calls for help
     "identity": (["{u}"], some("creator", "active")),     # their creator profile (multi_identity)
     "towncover": (["=by"], some("url", "at")), "townmedia": (["=by"], some("town", "url", "kind", "caption", "at")),   # L120: a Hood cover they set, what they shared into Hood media tabs
     "townfile": (["=by"], some("town", "url", "name", "size", "mime", "at")),   # L1246: files they shared into Hood libraries
@@ -111,6 +115,8 @@ LEFT = {
     "their saved ways to pay (the app shows them), which of their posts friends may add photos to, when their next summary of posts goes out, the list behind it, who used their key, and who is hidden from their stories (ids of other people)": "savedpay friendpic_on postalert_due postalert_me msgkey_try storyhide",
     "ids of their photo stickers (the files are in their media) and how often they tried a secret code in the last hour": "photostick codetry",
     "a marker that an old Mood is kept (the Mood itself is in the download)": "mood_kept",
+    "an order that rings on their phones now (gone within 15 minutes)": "ring",
+    "a marker that a driver was told a paper ends": "driverpaper",
     "a reminder to call back and who asked to be told when they are free (gone within a day)": "callpart",
     "Magic Edit: a font file they added (its name is in their fonts; the file is the one they uploaded) and a limit staff set for them": "ownfont_file magicedit_person",
     "chat history on its way to their new phone, locked with a code we never get; deleted on arrival or after 15 minutes": "chatmove",

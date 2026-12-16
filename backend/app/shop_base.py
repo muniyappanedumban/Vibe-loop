@@ -1,6 +1,6 @@
 """What every part of the shop asks (names and shapes: .coord/SHOP_API.md). Switches and places: shop_admin.on/open_at; prices: shop_money; here: stores, hours, numbers the admin sets, pictures."""
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -14,7 +14,8 @@ NAMES = {"quick": "Quick delivery", "standard": "Normal delivery", "courier": "B
 # name -> (starting value, smallest, biggest, what it is). The admin changes them in the Orders desk.
 NUMBERS = {"holdMin": (10, 1, 60, "Minutes a product is kept while the buyer pays"), "answerQuickMin": (5, 1, 120, "Minutes a store has to answer a Quick order"),
            "answerStandardH": (24, 1, 168, "Hours a store has to answer any other order"), "reportDays": (7, 1, 90, "Days to report a problem after delivery"), "codeTries": (5, 3, 10, "Wrong codes before staff must help"),
-           "cartMost": (50, 5, 200, "Different products in one cart"), "checkProducts": (1, 0, 1, "Staff check every new product first (1 yes, 0 no)")}
+           "cartMost": (50, 5, 200, "Different products in one cart"), "checkProducts": (1, 0, 1, "Staff check every new product first (1 yes, 0 no)"),
+           "tellDays": (60, 1, 365, "Days we wait to say that something is back")}
 
 def need(db: Session, u: M.User | None, part: str = "shop", store: S.ShopStore | None = None) -> None:
     SA.need(db, u, part, **place(store))
@@ -25,6 +26,12 @@ def settings(db: Session) -> dict:
     r = db.get(M.KV, ("shop", "settings")); v = r.value if r and isinstance(r.value, dict) else {}
     return {k: v[k] if isinstance(v.get(k), int) and not isinstance(v[k], bool) and lo <= v[k] <= hi else d for k, (d, lo, hi, _) in NUMBERS.items()}
 def setting(db: Session, name: str) -> int: return settings(db)[name]
+def rule(db: Session, name: str, store: S.ShopStore | None = None, place: dict | None = None) -> int | None:
+    """Every time and limit of the shop. The closest wins: one store, plan, kind, town, state, everyone (shop_times, the admin's desk "All times in one place"). None: not set yet.
+    An order keeps the times it was placed with: read here when it is made, and kept on the order."""
+    try: from .shop_times import rule as closest
+    except ModuleNotFoundError: return settings(db).get(name)
+    return closest(db, name, store, place)
 
 
 # ---------------------------------------------------------------- stores
@@ -58,15 +65,26 @@ def check_hours(h: dict) -> dict:
         if not isinstance(slots, list) or len(slots) > 4 or any(not isinstance(x, list) or len(x) != 2 or None in (a := [_minute(t) for t in x]) or a[0] == a[1] for x in slots): raise HTTPException(422, "Opening hours: a start and an end, like 09:00 and 21:00")
     return h
 
+def check_holidays(v) -> list[dict]:
+    try: ok = isinstance(v, list) and len(v) <= 30 and all(set(x) <= {"from", "to", "name"} and date.fromisoformat(x["from"]) <= date.fromisoformat(x["to"]) and len(str(x.get("name", ""))) <= 60 for x in v)
+    except (KeyError, TypeError, ValueError): ok = False
+    if not ok: raise HTTPException(422, "Holidays: a first and a last day, at most 30")
+    return v
+
 def open_now(s: S.ShopStore, at: int | None = None) -> dict:
-    """{"open", "until"}: the store's own hours in India's time. No hours filled in: closed, because nobody said when."""
-    at = at or M.now_ms(); t = datetime.fromtimestamp(at / 1000, IST); now = t.hour * 60 + t.minute; h = s.hours or {}
-    if s.state != "open" or (s.paused_until or 0) > at: return {"open": False, "until": None}
-    for back, shift in ((0, 0), (1, 1440)):      # today's times, then yesterday's that go past midnight
-        for a, b in h.get(DAYS[(t.weekday() - back) % 7], []):
-            x, y = _minute(a), _minute(b); y = y + 1440 if y <= x else y
-            if x <= now + shift < y: return {"open": True, "until": b}
-    return {"open": False, "until": None}
+    """{"open", "until", "opensAt"}: the store's own hours and holidays in India's time. No hours filled in: closed, because nobody said when."""
+    at = at or M.now_ms(); t = datetime.fromtimestamp(at / 1000, IST); now = t.hour * 60 + t.minute; h = s.hours or {}; off = (s.settings or {}).get("holidays") or []; day0 = t.replace(hour=0, minute=0, second=0, microsecond=0)
+    free = lambda d: not any(x["from"] <= d.date().isoformat() <= x["to"] for x in off)  # noqa: E731
+    if s.state != "open" or (s.settings or {}).get("paperEnded"): return {"open": False, "until": None, "opensAt": None}      # paperEnded: shop_needs.sweep
+    wait = max(at, s.paused_until or 0)
+    if wait == at:
+        for back in (0, 1):      # today's times, then yesterday's that go past midnight
+            d = day0 - timedelta(days=back)
+            for a, b in h.get(DAYS[d.weekday()], []) if free(d) else ():
+                x, y = _minute(a), _minute(b); y = y + 1440 if y <= x else y
+                if x <= now + back * 1440 < y: return {"open": True, "until": b, "opensAt": None}
+    starts = [int(d.timestamp() * 1000) + _minute(a) * MIN for k in range(32) if free(d := day0 + timedelta(days=k)) for a, b in h.get(DAYS[d.weekday()], []) if int(d.timestamp() * 1000) + (_minute(b) + (1440 if _minute(b) <= _minute(a) else 0)) * MIN > wait]
+    return {"open": False, "until": None, "opensAt": max(min(starts), wait) if starts else None}
 
 def seller_gone(db: Session, u: M.User | None, s: S.ShopStore) -> bool:
     from .v2common import blocked_between

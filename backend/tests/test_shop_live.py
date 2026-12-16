@@ -1,0 +1,39 @@
+"""The live map before ordering: no name, no phone's place, no number of people below five, no time without real orders."""
+import pytest
+from app import location_gate as G, models as M, models_shop as S, shop_live as L
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app.models_shop_drivers import ShopDriver
+from tests.test_shop_orders import ok, shop  # noqa: F401
+from tests.test_v6 import u
+
+@pytest.fixture
+def map_(shop, monkeypatch):  # noqa: F811
+    from app.cache import cache
+    for k in ("shopDrivers", "shopLiveMap", "trust", "trustVault"): monkeypatch.setitem(BASE["features"], k, True)
+    monkeypatch.setattr(G, "allowed", lambda db, u: True); cache.clear(); x = shop
+    with SessionLocal() as db:
+        ids = {k: ok(x.c.get("/me", headers=h))["id"] for k, h in (("a", u(x.c, "u2")), ("b", u(x.c, "u3")))}
+        for i in ids.values(): db.merge(ShopDriver(user_id=i, state="open", vehicle="two", works=["stores"], allowed=["stores"], pin="560001", town="B", lat=12.97123, lng=77.59456, km=5, on_since=M.now_ms(), version=1))
+        db.commit()
+    x.ids = ids; return x
+def live(x, **q): return ok(x.c.get("/shop/live", headers=x.buyer, params={"lat": 12.97, "lng": 77.59, **q}))
+
+def test_off(shop): assert shop.c.get("/shop/live", headers=shop.buyer).status_code == 404  # noqa: F811
+
+def test_free_people_without_a_name(map_):
+    x = map_; r = live(x); assert r["free"] == 2 and set(r["drivers"][0]) == {"lat", "lng", "vehicle"} and r["drivers"][0]["lat"] == 12.972 and r["drivers"][0]["lng"] == 77.594
+    assert [s["id"] for s in r["stores"]] == [x.sid] and r["stores"][0]["minutes"] is None and all(t["from"] is None for t in r["times"]) and not any(i in str(r) for i in x.ids.values())
+    with SessionLocal() as db: db.get(ShopDriver, x.ids["a"]).on_since = None; db.get(ShopDriver, x.ids["b"]).store_id = x.sid; db.commit()
+    assert live(x)["free"] == 0; assert live(x, lat=20, lng=80)["stores"] == []
+    with SessionLocal() as db: from app.kvutil import kv_put; kv_put(db, "shop", "settings", {"liveDrivers": 0}); db.commit()
+    r = live(x); assert r["free"] is None and r["drivers"] == []
+
+def test_people_from_five_on(map_):
+    x = map_; live(x); live(x); url = "/shop/live/interest?storeId=" + x.sid; assert ok(x.c.get(url, headers=x.seller))["people"] is None; assert x.c.get(url, headers=x.buyer).status_code == 404
+    with SessionLocal() as db:
+        s = db.get(S.ShopStore, x.sid); [L.looked(db, f"p{i}", s.lat, s.lng) for i in range(5)]; db.commit(); rows = db.query(M.KV).filter_by(ns="shoplook").all(); assert "p1" not in str([r.value for r in rows])
+    assert ok(x.c.get(url, headers=x.seller))["people"] >= 5
+
+def test_usual_times():
+    m = 60_000; assert L.usual([20 * m] * 4, 5, m) is None and L.usual([n * m for n in (1, 18, 20, 22, 24, 25, 26, 27, 30, 400)], 5, m) == (18, 30)

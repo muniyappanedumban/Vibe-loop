@@ -4,11 +4,16 @@
 import { useState } from 'react';
 import { KIT } from '../App';
 import { api, downloadCsv, useApi } from '../api';
+import { todayIST } from '../financeHome';
+import { usePeriod } from '../period';
 import { Sales } from './Figures';
 import { RiskFlags } from './RiskFlags';
 
 type Order = { id: string; userId: string; kind: string; amount: number; provider: string; providerRef: string | null; status: string; testMode: boolean; sandbox: boolean; at: number; way?: string | null; failReason?: string | null };
 type Health = { hours: number; providers: Record<string, { byStatus: Record<string, number>; total: number; paidRate: number | null; paidValue: number; stuck: number; webhooks: number }> };
+type Line = { key: string | null; name?: string; orders: number; paid: number; paidRate: number; value: number };
+type By = Record<'gateway' | 'way' | 'kind' | 'plan' | 'day', Line[]>;
+const PARTS: [keyof By, string][] = [['gateway', 'Gateway'], ['way', 'Way to pay'], ['kind', 'Bought'], ['plan', 'Plan'], ['day', 'Day']];
 const inr = (n: number) => `₹${(n / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -33,9 +38,12 @@ function OrderActions({ o, done }: { o: Order; done: () => void }) {
 export function TxMonitor() {
   const { Card, Pill } = KIT;
   const [status, setStatus] = useState(''); const [provider, setProvider] = useState(''); const [q, setQ] = useState(''); const [hours, setHours] = useState(24); const [err, setErr] = useState('');
-  const qs = new URLSearchParams({ ...(status && { status }), ...(provider && { provider }), ...(q.trim() && { q: q.trim() }) }).toString();
+  const [kind, setKind] = useState(''); const [way, setWay] = useState(''); const [plan, setPlan] = useState(''); const [real, setReal] = useState(''); const [p, setP] = usePeriod({ from: `${todayIST().slice(0, 7)}-01`, to: todayIST() });
+  const qs = new URLSearchParams({ ...(status && { status }), ...(provider && { provider }), ...(kind && { kind }), ...(way && { way }), ...(plan && { plan }), ...(real && { testMode: real }), ...(q.trim() ? { q: q.trim() } : { from: String(Date.parse(`${p.from}T00:00:00+05:30`)), to: String(Date.parse(`${p.to}T00:00:00+05:30`) + 86_400_000) }) }).toString();
   const list = useApi<{ total: number; orders: Order[] }>(`/admin/money/orders?${qs}`);
+  const by = useApi<By>(`/admin/money/orders-by?${qs}`);
   const health = useApi<Health>(`/admin/money/health?hours=${hours}`);
+  const keys = (k: keyof By, now: string): Line[] => { const r = (by.data?.[k] ?? []).filter(x => x.key); return now && !r.some(x => x.key === now) ? [{ key: now, orders: 0, paid: 0, paidRate: 0, value: 0 }, ...r] : r; };      // what is picked stays in its list
   return (
     <div className="grid">
       <Card title="Payment health" extra={<div className="row">{[1, 24, 168].map(h => <button key={h} className={'btn sm ' + (hours === h ? 'prism' : 'ghost')} onClick={() => setHours(h)}>{h === 168 ? '7d' : `${h}h`}</button>)}</div>}>
@@ -54,7 +62,15 @@ export function TxMonitor() {
           <input placeholder="Order id, provider ref or user id" value={q} onChange={e => setQ(e.target.value)} />
           <select value={status} onChange={e => setStatus(e.target.value)}>{['', 'creating', 'created', 'unknown', 'paid', 'refunded', 'failed', 'expired', 'cancelled', 'voided', 'chargeback'].map(s => <option key={s} value={s}>{s || 'any status'}</option>)}</select>
           <select value={provider} onChange={e => setProvider(e.target.value)}>{['', 'razorpay', 'cashfree', 'phonepe', 'paytm', 'payu'].map(s => <option key={s} value={s}>{s || 'any provider'}</option>)}</select>
+          <select aria-label="what was bought" value={kind} onChange={e => { setKind(e.target.value); if (e.target.value !== 'subscription') setPlan(''); }}><option value="">anything bought</option>{keys('kind', kind).map(x => <option key={x.key} value={x.key!}>{x.key}</option>)}</select>
+          <select aria-label="way to pay" value={way} onChange={e => setWay(e.target.value)}><option value="">any way to pay</option>{keys('way', way).map(x => <option key={x.key} value={x.key!}>{x.key}</option>)}</select>
+          <select aria-label="plan" value={plan} onChange={e => setPlan(e.target.value)}><option value="">any plan</option>{keys('plan', plan).map(x => <option key={x.key} value={x.key!}>{x.name ?? x.key}</option>)}</select>
+          <select aria-label="real or test" value={real} onChange={e => setReal(e.target.value)}><option value="">real and test</option><option value="false">real only</option><option value="true">test only</option></select>
+          <input type="date" aria-label="from" max={p.to} value={p.from} onChange={e => e.target.value && setP({ from: e.target.value })} /><input type="date" aria-label="to" min={p.from} value={p.to} onChange={e => e.target.value && setP({ to: e.target.value })} />
         </div>
+        {q.trim() ? <p className="muted small">A search looks at every day.</p> : null}
+        {by.error ? <p className="muted">{by.error}</p> : by.data?.gateway.length ? <details><summary>Counted by gateway, way to pay, plan and day</summary>{PARTS.map(([k, name]) => by.data![k].length ? <table className="tbl" key={k}>
+          <thead><tr><th>{name}</th><th>Orders</th><th>Paid</th><th>Paid rate</th><th>Money paid</th></tr></thead><tbody>{by.data![k].map(x => <tr key={x.key ?? ''}><td>{x.name ?? x.key ?? 'not told by the gateway'}</td><td>{x.orders}</td><td>{x.paid}</td><td>{Math.round(x.paidRate * 100)}%</td><td>{inr(x.value)}</td></tr>)}</tbody></table> : null)}</details> : null}
         {list.error ? <p className="muted">{list.error}</p> : !list.data ? <p className="muted">Loading…</p> : !list.data.orders.length ? <p className="muted">No matching orders.</p> : (
           <table className="mt"><thead><tr><th>Order</th><th>Kind</th><th>Amount</th><th>Provider</th><th>Status</th><th>When</th><th></th></tr></thead>
             <tbody>{list.data.orders.map(o => (

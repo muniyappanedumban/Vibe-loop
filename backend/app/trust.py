@@ -213,17 +213,20 @@ class DocIn(BaseModel):
     number: str | None = Field(default=None, max_length=40)
     last4: str | None = Field(default=None, pattern=r"^\d{4}$")
     fields: dict[str, str] = Field(default_factory=dict)
-    files: list[str] = Field(default_factory=list, max_length=2)
+    files: list[str] = Field(default_factory=list, max_length=4)      # more than two: the four sides of a vehicle only
     validUntil: int | None = Field(default=None, ge=0)
 
 FIELDS = {"pan": {"name"}, "gstin": {"legalName"}, "udyam": {"legalName"}, "bank": {"name", "ifsc"}, "passport": {"name", "dob"}, "driving_licence": {"name", "dob"},
           "voter_id": {"name"}, "aadhaar": {"name", "yob"}, "business_reg": {"legalName"}, "professional_licence": {"name", "council"},
           "charity_reg": {"legalName"}, "selfie": set(),
-          "public_proof": {"name"}, "shop_proof": {"legalName"}, "mcmc_certificate": {"legalName"}, "regulator_licence": {"legalName", "council"}}
+          "public_proof": {"name"}, "shop_proof": {"legalName"}, "mcmc_certificate": {"legalName"}, "regulator_licence": {"legalName", "council"},
+          "fssai": {"legalName", "address"},
+          "vehicle_papers": {"name"}, "vehicle_insurance": {"name"}, "vehicle_photos": set()}      # the shop: who sells food
 NUMBER = {"pan": r"[A-Z]{5}\d{4}[A-Z]", "udyam": r"UDYAM-[A-Z]{2}-\d{2}-\d{7}", "gstin": r"\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]", "bank": r"\d{9,18}", "passport": r"[A-Z][0-9]{7}",
           "driving_licence": r"[A-Z0-9-]{8,20}", "voter_id": r"[A-Z]{3}\d{7}", "business_reg": r"[A-Z0-9-]{5,30}", "professional_licence": r"[A-Z0-9/-]{3,30}",
           "charity_reg": r"[A-Z0-9/-]{3,30}",
-          "mcmc_certificate": r"[A-Z0-9/-]{3,40}", "regulator_licence": r"[A-Z0-9/-]{3,40}"}
+          "mcmc_certificate": r"[A-Z0-9/-]{3,40}", "regulator_licence": r"[A-Z0-9/-]{3,40}", "fssai": r"[12]\d{13}",
+          "vehicle_papers": r"[A-Z0-9-]{6,15}", "vehicle_insurance": r"[A-Z0-9/-]{5,40}"}
 
 def _purge_at(db: Session, frm: int) -> int: return frm + int(cfg(db)["docFileKeepDays"]) * DAY
 
@@ -235,6 +238,9 @@ def my_docs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.post("/me/trust/docs")
 def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Session = Depends(get_db)):
     _on(db, u, "trustVault"); _adult(u)
+    if len(b.files) > 2 and b.kind != "vehicle_photos": raise HTTPException(422, "Two files at most")
+    if b.kind == "vehicle_photos" and len(set(b.files)) != 4: raise HTTPException(400, "Add four photos: front, back, left and right")
+    if b.kind == "vehicle_insurance" and (b.validUntil or 0) <= M.now_ms(): raise HTTPException(400, "Add the day the insurance ends; it must still run")
     db.get(M.User, u.id, with_for_update=True, populate_existing=True)   # one live document per kind (SQLite has no partial unique)
     if db.scalar(select(TrustDoc.id).where(TrustDoc.user_id == u.id, TrustDoc.kind == b.kind, TrustDoc.status.not_in(("withdrawn", "refused"))).limit(1)):
         raise HTTPException(409, "You already have this document; withdraw it first to add a new one")
@@ -242,7 +248,7 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
         if b.number: raise HTTPException(422, "For Aadhaar only the last 4 digits are kept: send last4, never the number")
         if not b.last4: raise HTTPException(400, "The last 4 digits of the Aadhaar number")
         number, last4 = None, b.last4
-    elif b.kind in ("selfie", "public_proof", "shop_proof"):
+    elif b.kind in ("selfie", "public_proof", "shop_proof", "vehicle_photos"):
         if b.kind == "shop_proof" and len(set(b.files)) != 2: raise HTTPException(400, "Add two pictures: the shop, and a bill or bank statement")
         number, last4 = None, None
     else:

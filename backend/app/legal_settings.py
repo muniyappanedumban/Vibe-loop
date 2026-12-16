@@ -170,3 +170,63 @@ def admin_company_put(b: CompanyIn, a: M.User = Depends(perm("finance.write")), 
     audit(db, a.handle, "legal.company", _json.dumps(changed, ensure_ascii=False)[:8000] if changed else "no change"); db.commit()
     cache.delete(COMPANY_CACHE)
     return company(db)
+
+
+# ---------- The company's own account (owner, 16 Dec 13:45): every amount LoopVib earns goes here and nowhere else, never to a person ----------
+#   GET /admin/company/account   finance.read: the name, bank and last 4 digits; never the whole number
+#   PUT /admin/company/account   finance.write: a SECOND person approves, always; the name must be the registered business name; the owner is told when it is asked and when it is done
+# account_number(db) is for the code that books or sends our income. A changed business name makes the account wait until it is entered again.
+ACCOUNT = ("legal", "account")
+def _same(a: str, b: str) -> bool:
+    k = lambda v: _re.sub(r"[^a-z0-9]", "", _re.sub(r"\b(private|pvt)\b\.?", "pvt", _re.sub(r"\b(limited|ltd)\b\.?", "ltd", v.lower())))      # noqa: E731
+    return bool(k(a)) and k(a) == k(b)
+
+def company_account(db: Session) -> dict | None:
+    r = db.get(M.KV, ACCOUNT, populate_existing=True); v = r.value if r and isinstance(r.value, dict) else None
+    return {**{k: v.get(k) for k in ("holder", "bank", "last4", "ifsc", "by", "approvedBy", "at")}, "matches": _same(v["holder"], business_name(db))} if v else None
+
+def account_number(db: Session) -> str | None:
+    """The whole number, or None while there is none or its name is no longer the company's."""
+    from .crypto_store import decrypt
+    c = company_account(db); return decrypt(db.get(M.KV, ACCOUNT).value["number"]) if c and c["matches"] else None
+
+def _tell_owner(db: Session, title: str, body: str) -> None:
+    from sqlalchemy import select
+    for uid in db.scalars(select(M.User.id).where(M.User.role == "owner")): db.add(M.Notice(user_id=uid, kind="security", title=title, body=body[:300], route="Notifications"))
+
+class AccountIn(BaseModel):
+    holder: str = Field(min_length=2, max_length=120); bank: str = Field(min_length=2, max_length=80); number: str = Field(min_length=9, max_length=24)
+    again: str = Field(max_length=24); ifsc: str = Field(max_length=11); reason: str = Field(min_length=5, max_length=300)
+
+@router.get("/admin/company/account")
+def get_account(a: M.User = Depends(perm("finance.read")), db: Session = Depends(get_db)): return {"account": company_account(db), "name": business_name(db)}
+
+@router.put("/admin/company/account")
+def put_account(b: AccountIn, a: M.User = Depends(perm("finance.write")), db: Session = Depends(get_db)):
+    from . import makerchecker as MC
+    from .crypto_store import encrypt
+    num, ifsc, holder, bank, name = _re.sub(r"\s", "", b.number), b.ifsc.strip().upper(), _plain(b.holder, 120), _plain(b.bank, 80), business_name(db)
+    if _same(name, DEFAULT["businessName"]): raise HTTPException(409, "Enter the registered business name first, in Business name & documents")
+    if not _same(holder, name): raise HTTPException(422, f"The account must be in the company's name: {name}")
+    if not _re.fullmatch(r"\d{9,18}", num): raise HTTPException(422, "Account number: 9 to 18 digits")
+    if num != _re.sub(r"\s", "", b.again): raise HTTPException(422, "The two account numbers are not the same")
+    if not _re.fullmatch(r"[A-Z]{4}0[A-Z0-9]{6}", ifsc): raise HTTPException(422, "IFSC: 4 letters, a zero and 6 more")
+    from .company_account import a_persons
+    if a_persons(db, num): raise HTTPException(422, "A member gets their own earnings on this account. Use the company's own account")
+    words = f"{bank}, account ending {num[-4:]}"; _tell_owner(db, "Company account: a change was asked", f"{a.handle} asks for {words}. Another person must approve it. Not expected? Reject it in Approvals.")
+    return MC.gate(db, a, "tax", "legal.account", {"holder": holder, "bank": bank, "number": encrypt(num), "last4": num[-4:], "ifsc": ifsc, "by": a.handle}, 0, f"company account -> {words}: {b.reason.strip()}", always=True)
+
+def _apply_account(db: Session, ap: M.User, p: dict) -> dict:
+    if not _same(p["holder"], business_name(db)): raise HTTPException(409, "The company's name changed since this was asked. Enter the account again")
+    from .company_account import a_persons
+    from .crypto_store import decrypt
+    if a_persons(db, decrypt(p["number"])): raise HTTPException(409, "A member now gets their own earnings on this account")
+    db.merge(M.KV(ns=ACCOUNT[0], key=ACCOUNT[1], value={**{k: p[k] for k in ("holder", "bank", "number", "last4", "ifsc", "by")}, "approvedBy": ap.handle, "at": M.now_ms()}))
+    audit(db, ap.handle, "legal.account", f"{p['bank']} ending {p['last4']}, asked by {p['by']}"); _tell_owner(db, "Company account changed", f"{p['bank']}, account ending {p['last4']}. Asked by {p['by']}, approved by {ap.handle}."); db.commit()
+    return {"account": company_account(db)}
+
+def _register_account():
+    from . import makerchecker as MC
+    MC.register("legal.account")(lambda db, p, ap: _apply_account(db, ap, p))
+    MC.LOOK["legal.account"] = "Company account: is it the company's own account, and did the owner ask for it?"
+_register_account()

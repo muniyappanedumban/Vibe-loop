@@ -13,7 +13,11 @@ def test_a_draft_cannot_hide_and_come_back_live(shop):
     assert patch(x, x.rice, state="hidden") == "hidden" and patch(x, x.rice, state="live") == "live"      # seen by staff: the store may hide it and show it again
 
 def test_what_staff_look_at_again(shop):
-    x = shop; a = x_add(x, "Cooking wine", 60000, age18=True, brand="Homely"); assert patch(x, a, brand="homely", about="New words") == "live" and patch(x, a, age18=False) == "waiting"
+    from app import shop_brands as BR; from app.kvutil import kv_put      # noqa: E702
+    x = shop
+    with SessionLocal() as db: kv_put(db, BR.NS, BR._key(x.sid, "Homely"), {"brand": "Homely", "storeId": x.sid, "userId": "", "as": "seller", "state": "yes", "attachments": [], "why": "", "at": 1}); db.commit()
+    bad = x_add(x, "Copied wine", 60000, live=False, brand="Other name"); assert x.c.post(f"/admin/shop/desks/products/{bad}", headers=x.admin, json={"action": "yes", "reason": "looks right"}).status_code == 409      # the brand's paper first
+    a = x_add(x, "Cooking wine", 60000, age18=True, brand="Homely"); assert patch(x, a, brand="homely", about="New words") == "live" and patch(x, a, age18=False) == "waiting"
     b = x_add(x, "Plain bag", 60000); assert patch(x, b, brand="Famous name") == "waiting"
     v = {"name": "Big", "price": 5000}; url = f"/shop/stores/{x.sid}/products/{x.dal}/variants"; assert ok(x.c.put(url, headers=x.seller, json={"variants": [v]}))["state"] == "live"
     assert ok(x.c.put(url, headers=x.seller, json={"variants": [{**v, "picture": photo(x.c, x.seller)}]}))["state"] == "waiting"

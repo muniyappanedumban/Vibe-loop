@@ -22,6 +22,7 @@ def erase(db: Session, uid: str) -> None:
     db.execute(update(Job).where(or_(Job.buyer_id == uid, Job.order_ref.in_(parts))).values(to_enc=None, to_lat=None, to_lng=None, to_area="", code_enc=None, home=None), execution_options={"synchronize_session": False})
     db.execute(update(Job).where(Job.driver_id == uid).values(live=None))
     db.execute(update(Job).where(Job.driver_id == uid, Job.state == "taken").values(state="open", driver_id=None))      # not picked up yet: another driver can take it
+    db.execute(update(S.ShopBanner).where(S.ShopBanner.person_id == uid).values(creative={}, change=None, words=[]))
     rated = list(db.scalars(select(Review.target_id).where(Review.author_id == uid, Review.type == "product")))      # their reviews go, and their stars with them
     db.execute(delete(Review).where(Review.author_id == uid, Review.type == "product"), execution_options={"synchronize_session": False})
     from .shop_reviews import recount
@@ -30,6 +31,7 @@ def erase(db: Session, uid: str) -> None:
     db.execute(update(S.ShopItem).where(S.ShopItem.store_id.in_(stores), S.ShopItem.state != "blocked").values(state="hidden"), execution_options={"synchronize_session": False})
     db.execute(update(S.ShopStore).where(S.ShopStore.owner_id == uid).values(state="closed", about="", logo=None, banner=None, address="", pin="", town="", district="", lat=None, lng=None, hours={}, site_url=None, app_url=None, settings={}))
     from .shop_brands import erase as brands; brands(db, uid)      # papers of a brand
+    from .shop_banners import erase as banners; banners(db, uid)      # their banners stop; the days and the price stay as a money record
 
 def copy(db: Session, uid: str) -> list[dict]:
     """The person's saved addresses, opened, for their own copy of their data."""

@@ -1334,6 +1334,34 @@
   "Start drive alerts",
   "Stop drive alerts"
  ],
+ "*:DriverScreens": [
+  "Add",
+  "All",
+  "Ask about a neighbour",
+  "Call 112",
+  "Day's money and hours",
+  "I am running late",
+  "I can't do this one",
+  "I had an accident",
+  "Join",
+  "My papers and places",
+  "My work today",
+  "Next job",
+  "Not now",
+  "Ring the buyer",
+  "Safety",
+  "Save",
+  "Send",
+  "Send them my place",
+  "Send to LoopVib",
+  "Show me the way",
+  "Something feels wrong",
+  "Take it",
+  "Take it back",
+  "Take this too",
+  "Today",
+  "You earned"
+ ],
  "*:DropGrid": [
   "Clear it all? This can't be undone",
   "Clear my watch history",
@@ -3391,6 +3419,12 @@
  "*:ReportFlag": [
   "Report"
  ],
+ "*:Ring": [
+  "Fill the screen when it rings",
+  "It rings until you answer",
+  "Not now",
+  "Open"
+ ],
  "*:RjiCreate": [
   "Copy",
   "Copy script",
@@ -3558,6 +3592,13 @@
   "Close the camera",
   "Scan the customer’s code"
  ],
+ "*:ShopCorner": [
+  "Add to my picks",
+  "In my picks",
+  "Open my shop",
+  "Opened and bought",
+  "Remove"
+ ],
  "*:ShopPrint": [
   "Accept",
   "Add a file",
@@ -3583,6 +3624,34 @@
   "Someone who left",
   "Spiral",
   "Stapled"
+ ],
+ "*:ShopSend": [
+  "Add the number",
+  "Change",
+  "Close",
+  "Copy the number",
+  "From the gallery",
+  "I have it",
+  "I looked again, it is right",
+  "I wait",
+  "Money back",
+  "Paste a message",
+  "Photo of the slip",
+  "Save",
+  "See where it is",
+  "Sent",
+  "Talk to a person",
+  "The number is wrong",
+  "Usual days",
+  "Way there"
+ ],
+ "*:ShopTrack": [
+  "Bigger map",
+  "Change",
+  "No",
+  "Save",
+  "Smaller map",
+  "Yes"
  ],
  "*:ShopVehicles": [
   "Add a picture",
