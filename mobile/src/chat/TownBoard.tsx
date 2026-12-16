@@ -13,7 +13,7 @@ type Comment = { id: string; text: string; at: number; mine: boolean; user: { na
 /** L1025/L1329 Tribe Board (features.townBoard, OFF): pinned announcements and notes. Owner and admins post, edit, pin and remove; members read and, when the Hood allows it, comment. */
 export function TownBoardCard({ tid, role, show }: { tid: string; role: string | null; show: (m: string, err?: boolean) => void }) {
   const on = useConfig(x => (x.cfg.features as any).townBoard === true);
-  const [data, setData] = useState<{ items: BoardPost[]; comments: boolean; max: number } | null>(null);
+  const [data, setData] = useState<{ items: BoardPost[]; comments: boolean; official?: boolean; max: number } | null>(null);
   const [draft, setDraft] = useState(''); const [editing, setEditing] = useState<string | null>(null); const [editText, setEditText] = useState('');
   const [openC, setOpenC] = useState<string | null>(null); const [cs, setCs] = useState<Comment[]>([]); const [cText, setCText] = useState('');
   const load = () => call<any>('GET', `/towns/${tid}/board/posts`).then(setData).catch(e => show(e.message, true));
@@ -53,6 +53,7 @@ export function TownBoardCard({ tid, role, show }: { tid: string; role: string |
         <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 6 }}><View style={{ flex: 1 }}><CInput placeholder={$t('app.chat.screens.People.post_an_announcement', 'Post an announcement')} value={draft} onChangeText={setDraft} /></View>
           <CBtn small title={$t('app.chat.screens.People.post', 'Post')} kind="ink" style={{ height: 50 }} onPress={() => draft.trim() && act(call('POST', `/towns/${tid}/board/posts`, { text: draft.trim() }).then(() => setDraft('')))} /></View>) : null}
       {admin && data ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.sm }}><Text style={ct.small}>{$t('app.chat.TownBoard.allow_comments', 'Members can comment')}</Text><CToggle label={$t('app.chat.TownBoard.allow_comments', 'Members can comment')} value={data.comments} onChange={(v: boolean) => act(call('PUT', `/towns/${tid}/board/settings`, { comments: v }))} /></View> : null}
+      {admin && data ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: S.sm }}><Text style={ct.small}>{$t('app.chat.TownBoard.official', 'News from LoopVib')}</Text><CToggle label={$t('app.chat.TownBoard.official', 'News from LoopVib')} value={data.official !== false} onChange={(v: boolean) => act(call('PUT', `/towns/${tid}/board/settings`, { comments: data.comments, official: v }))} /></View> : null}
     </CCard>
   );
 }

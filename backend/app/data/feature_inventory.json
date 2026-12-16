@@ -1,4 +1,8 @@
 {
+"ownRaji": {"name": "RAJI for our other apps", "purpose": "Asks by voice or text: food, a ride, where is it, what did I spend. The person presses and pays in the app.", "category": "future", "place": "LoopVib", "status": "development"},
+"ownWeek": {"name": "My lunch week", "purpose": "Five lunches with a money limit. It asks in the morning; nothing is ordered by itself.", "category": "future", "place": "LoopVib", "status": "development"},
+"ownStore": {"name": "A store's one list", "purpose": "Orders of LoopVib and of the joined apps in one list for the store.", "category": "future", "place": "LoopVib", "status": "development"},
+"ownGrow": {"name": "Grow my store", "purpose": "How the store's videos did, the hour people look, and tools for photos, offers and answers.", "category": "future", "place": "LoopVib", "status": "development"},
  "commentLinkAds": {"name": "Ad goal: link by message", "purpose": "The same as a goal in Ads Manager, with counts of words, messages and openings.", "category": "future", "place": "LoopVib", "status": "development"},
  "commentLink": {"name": "Comment a word, get the link", "purpose": "Who comments the chosen word gets the creator's link in a private message, once. Blocked people get nothing.", "category": "future", "place": "LoopVib", "status": "development"},
  "movingWallpaper": {"name": "Moving chat wallpaper", "purpose": "A short own video behind one chat. Only the person sees it; it stands still when the battery is low.", "category": "future", "place": "LoopVib", "status": "development"},

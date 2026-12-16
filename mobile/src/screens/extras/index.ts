@@ -491,6 +491,9 @@ import { ShopStorePapers } from '../../shop/StorePapers';
 import { CommentLinks, WordMessages } from '../CommentLinks';      // word_link.py, OFF
 Object.assign(ADDON_SCREENS, { CommentLinks, WordMessages });
 import { ShopPlans } from '../../shop/StorePlans';
+import { ShopStoreGrow, ShopStoreOneList } from '../../shop/StoreOwn';
+import { LunchWeek } from '../LunchWeek';      // own_raji.py, OFF
+Object.assign(ADDON_SCREENS, { LunchWeek, ShopStoreGrow, ShopStoreOneList });
 import { ShopStoreAlerts } from '../../shop/StoreAlerts';
 Object.assign(ADDON_SCREENS, { ShopPlans, ShopStoreAlerts });
 Object.assign(ADDON_SCREENS, { ShopStores, ShopStoreOpen, ShopStoreHome, ShopStoreOrders, ShopStoreOrder, ShopStoreProducts, ShopStoreProduct, ShopStoreAdd, ShopStoreStock, ShopStorePeople, ShopStoreSettings, ShopStoreKitchen, ShopStoreLogo, ShopStoreMoney, ShopStoreOffers, ShopStorePage, ShopStorePapers, ShopHelp });
@@ -513,3 +516,7 @@ import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money of
 Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });
 import { ShopGuides } from '../../shop/ShopGuides';
 Object.assign(ADDON_SCREENS, { ShopGuides });      // the drawn guides of the shop (shop + shopGuides, OFF)
+// The shop: products of other pages, the brand check, a store's banners and what I want to see of banners (shopLinks, shopFeatured, OFF)
+import { ShopBrands, ShopStoreLinks } from '../../shop/StoreLinks';
+import { ShopBannerChoice, ShopMyBanners } from '../../shop/StoreBanners';
+Object.assign(ADDON_SCREENS, { ShopStoreLinks, ShopBrands, ShopMyBanners, ShopBannerChoice });

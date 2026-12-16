@@ -100,12 +100,17 @@ def returned(db: Session, o: M.Order) -> None:
 
 
 # ---------------------------------------------------------------- an order moves (lift.ON_STEP, in the same transaction)
+def fee_back(db: Session, o: LO, who: str) -> bool:
+    """Shown before somebody cancels: does the person's fee go back?"""
+    return not (who == "P" and SP.settings(db)["liftKeepFee"])
+
 def _back(db: Session, o: LO) -> str | None:
     """Why the person's fee goes back, or None: it stays. By rule, never by a guess."""
     who = (o.steps or [{}])[-1].get("who")
     if o.state == "ended": return "Nobody could take the lift"
     if o.state == "not_there": return "The driver didn't come" if who == "P" else None      # the person wasn't at the pick up
-    if who == "P": return None if SP.settings(db)["liftKeepFee"] else "You cancelled the lift"
+    if not fee_back(db, o, who): return None
+    if who == "P": return "You cancelled the lift"
     return "The driver cancelled" if who == "D" else "LoopVib cancelled the lift"
 
 def on_step(db: Session, o: LO, old: str) -> None:

@@ -248,7 +248,8 @@ def loop(stop) -> None:
         try:
             with SessionLocal() as db:
                 from .shop_banners import sweep as banners
-                banners(db); sweep(db)
+                from .shop_partners import sweep as partners
+                banners(db); sweep(db); partners(db)
         except Exception: log.exception("shop links")      # noqa: BLE001
 
 WORDS = {"gone": "Gone from the store", "back": "The page is back", "price": "The price changed", "silent": "The page did not open", "off": "This store can't be shown now", "ok": "Fine"}

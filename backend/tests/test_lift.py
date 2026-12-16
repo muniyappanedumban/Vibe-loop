@@ -1,0 +1,132 @@
+"""Lift (features.lift and its parts, all OFF): nothing without a price, a fee and the state's paper; one seat once; codes; ends by itself; the plate and the door only after both said yes."""
+import itertools, threading, types
+import pytest
+from sqlalchemy import delete, select
+from app import crypto_store as C, lift as F, models as M, models_lift as L
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app.kvutil import kv_put
+from app.models_shop_drivers import ShopDriver
+from tests.test_shop_drivers import driver, people      # noqa: F401
+pytestmark = pytest.mark.usefixtures("dated")
+N = itertools.count(1); A, B, MID = {"lat": 12.0, "lng": 78.0, "name": "Salem", "text": "7 Lake Road"}, {"lat": 12.2, "lng": 78.0, "name": "Erode", "text": "Blue gate"}, {"lat": 12.1, "lng": 78.0, "name": "Halfway"}
+PLACE = ("TN", "TN:salem")
+def k(): return f"lift-key-{next(N):05d}"
+def ok(r, code=200): assert r.status_code == code, (r.status_code, r.text[:400]); return r.json()
+
+@pytest.fixture()
+def lift(client, people, monkeypatch):      # noqa: F811
+    """[0] drives a bike (one seat) and a car (three), [1] another bike, [2] and [3] want to go."""
+    for p in (F.MASTER, *F.PARTS): monkeypatch.setitem(BASE["features"], p, True)
+    m = types.SimpleNamespace(fee={"amount": 500, "gst": 76}, why=None); m.person_fee = lambda db, u, s, price, st, di: m.fee; m.driver_why = lambda db, uid, v: m.why; m.start_pay = lambda db, u, o: {"order": o.id}
+    monkeypatch.setattr(F, "money", lambda: m); monkeypatch.setattr(F, "where", lambda db, a, b: PLACE); monkeypatch.setattr(F, "_parcels_ready", lambda db: True); papers = {"TN": True}; monkeypatch.setattr(F, "paper_ok", lambda db, s, st: s not in L.VEHICLES or papers.get(st) is True)
+    with SessionLocal() as db:
+        for t in (L.LiftStar, L.LiftTip, L.LiftFee, L.LiftAnswer, L.LiftOrder, L.LiftTrip, L.LiftVehicle): db.execute(delete(t))
+        kv_put(db, "lift", "area", {"TN": {p: True for p in F.PARTS}}); kv_put(db, "lift", "prices", {"IN": {s: {"start": 1000, "least": 200, "most": 1000} for s in L.SERVICES}}); db.commit()
+    ids = {}
+    for n, (_, uid) in enumerate(people[:2]): driver(uid, works=["rides"], allowed=["rides"], km=15, on_since=M.now_ms())
+    with SessionLocal() as db:
+        for key, uid, kind, seats in (("bike", people[0][1], "bike", 1), ("car", people[0][1], "car", 3), ("bike2", people[1][1], "bike", 1)):
+            v = L.LiftVehicle(user_id=uid, kind=kind, name="Splendor", seats=seats, helmets=2, works=list(L.SERVICES), per_km=400, state="open", plate_enc=C.encrypt("TN30AB1234"), plate_hash=key); db.add(v); db.flush(); ids[key] = v.id
+        db.commit()
+    return types.SimpleNamespace(c=client, d=people[0][0], d2=people[1][0], u=people[2][0], u2=people[3][0], did=people[0][1], uid=people[2][1], v=ids, m=m, papers=papers)
+def want(x, h=None, code=200, **f): return ok(x.c.post("/lift/orders", headers=h or x.u, json={"key": k(), "service": "bike", "from": A, "to": B, **f}), code)
+def yes(x, o, h=None, code=200, **f): return ok(x.c.post(f"/lift/orders/{o['id']}/answer", headers=h or x.d, json={"yes": True, **f}), code)
+def see(x, o, h=None): return ok(x.c.get(f"/lift/orders/{o['id']}", headers=h or x.u))
+def pick(x, o, h=None, code=200, i=0): return ok(x.c.post(f"/lift/orders/{o['id']}/pick", headers=h or x.u, json={"answerId": see(x, o, h)["answers"][i]["id"]}), code)
+def do(x, o, to, want=200, **f): return ok(x.c.post(f"/lift/orders/{o['id']}/step", headers=x.d, json={"to": to, **f}), want)
+def trip(x, code=200, **f): return ok(x.c.post("/lift/trips", headers=x.d, json={"key": k(), "vehicleId": x.v["car"], "from": A, "to": B, "leaveAt": M.now_ms() + 3_600_000, "seats": 1, "perKm": 300, **f}), code)
+def pay(o, n="pay_1"):
+    with SessionLocal() as db: r = F.paid(db, o["id"], n); db.commit(); return r
+
+def test_off_is_gone(client, riya):
+    assert not any(BASE["features"][p] for p in (F.MASTER, *F.PARTS))
+    for m, p in (("get", "/lift"), ("post", "/lift/search"), ("post", "/lift/orders"), ("post", "/lift/trips")):
+        assert client.request(m, p, headers=riya, json={"key": k(), "service": "bike", "from": A, "to": B, "vehicleId": "xxx", "leaveAt": 1, "seats": 1, "perKm": 1} if m == "post" else None).status_code == 404, p
+    assert client.get("/lift/orders", headers=riya).json()["items"] == []      # the history is always there
+
+def test_empty_is_off(lift):
+    """No fee, no price, no paper, a closed place or the person's own switch: each alone takes it away, everywhere."""
+    x = lift; kinds = lambda: {s["key"] for s in ok(x.c.get("/lift?lat=12&lng=78", headers=x.u))["services"]}; assert kinds() == set(L.SERVICES)
+    x.papers["TN"] = False; assert kinds() == {"way", "parcel"}; want(x, code=409); x.papers["TN"] = True
+    x.m.fee = None; assert kinds() == set(); want(x, code=409); x.m.fee = {"amount": 0, "gst": 0}
+    with SessionLocal() as db: kv_put(db, "lift", "prices", {"TN": {"bike": {"start": 0, "least": 1, "most": 2}}}); db.commit()
+    assert kinds() == {"bike"}
+    ok(x.c.put("/lift/me", headers=x.u, json={"off": ["liftBike"]})); assert kinds() == set(); ok(x.c.put("/lift/me", headers=x.u, json={"off": []})); x.c.put("/lift/me", headers=x.u, json={"off": ["nope"]}).status_code == 422
+    with SessionLocal() as db: kv_put(db, "lift", "area", {"IN": {"liftBike": True}, "TN:salem": {"liftBike": False}}); db.commit()
+    assert kinds() == set()      # the closest place wins
+
+def test_the_whole_way(lift):
+    x = lift; s = ok(x.c.post("/lift/search", headers=x.u, json={"from": A, "to": B})); b = next(i for i in s["services"] if i["service"] == "bike"); assert b["about"] and b["freeNow"] == 2 and b["fee"]["amount"] == 500 and b["least"] < b["most"]
+    key = k(); o = want(x, key=key); assert want(x, key=key)["id"] == o["id"] and o["asked"] == 2 and o["answers"] == []
+    w = ok(x.c.get("/lift/work", headers=x.d))["asked"][0]; assert w["id"] == o["id"] and "Lake" not in str(w) and w["person"].keys() == {"name"}
+    yes(x, o, price=1, code=422); p = yes(x, o)["price"]; assert w["least"] <= p <= w["most"]; yes(x, o, x.d2)
+    a = see(x, o)["answers"]; assert len(a) == 2 and "plate" not in str(a) and "TN30" not in str(a) and all("id" in i for i in a)
+    i = next(n for n, q in enumerate(a) if q["price"] == p); r = pick(x, o, i=i); assert r["state"] == "paying" and r["pay"] and r["fee"] == 500 and "plate" not in r["driver"]["vehicle"] and r["code"] is None; assert pick_again(x, o, a[i]["id"])["state"] == "paying" and pick_again(x, o, None)["pay"]
+    assert ok(x.c.get("/lift/work", headers=x.d2))["asked"] == []      # the other one is told it is over
+    assert pay(o) and pay(o) and not (st := see(x, o)) is None and st["state"] == "booked"; side = r["driver"]; assert st["driver"]["vehicle"]["plate"] == "TN30AB1234" and side
+    who = x.d if ok(x.c.get("/lift/work", headers=x.d))["running"] else x.d2; go = lambda to, want=200, **f: ok(x.c.post(f"/lift/orders/{o['id']}/step", headers=who, json={"to": to, **f}), want)
+    v = ok(x.c.get("/lift/work", headers=who))["running"][0]; assert v["from"]["text"] == "7 Lake Road" and st["code"] not in str({k2: y for k2, y in v.items() if k2 in ("code", "steps")})
+    go("riding", 409); go("here"); go("riding", 409, code="xxxx"); assert go("riding", code=st["code"])["state"] == "riding" and x.c.post(f"/lift/orders/{o['id']}/cancel", headers=x.u, json={}).status_code == 409
+    d = go("done"); assert d["state"] == "done" and go("done")["state"] == "done" and d["from"]["text"] == "" and [q["to"] for q in d["steps"]] == ["asking", "paying", "booked", "here", "riding", "done"]
+    assert x.c.get(f"/lift/orders/{o['id']}", headers=x.u2).status_code == 404 and ok(x.c.get("/lift/orders?over=true", headers=x.u))["items"][0]["id"] == o["id"]
+def pick_again(x, o, aid): return ok(x.c.post(f"/lift/orders/{o['id']}/pick", headers=x.u, json={"answerId": aid}))
+
+def test_two_people_and_the_last_seat(lift):
+    """Both press at the same moment: one gets it, the other is told, and never less than 0 seats."""
+    x = lift; t = trip(x); assert t["free"] == 1; a, b = (want(x, h, service="way", tripId=t["id"]) for h in (x.u, x.u2)); yes(x, a); yes(x, b)
+    ids = [see(x, a)["answers"][0]["id"], see(x, b, x.u2)["answers"][0]["id"]]; out = []; gate = threading.Barrier(2)
+    def press(o, h, i): gate.wait(10); out.append(x.c.post(f"/lift/orders/{o['id']}/pick", headers=h, json={"answerId": ids[i]}).status_code)
+    ts = [threading.Thread(target=press, args=q) for q in ((a, x.u, 0), (b, x.u2, 1))]; [q.start() for q in ts]; [q.join(30) for q in ts]; assert sorted(out) == [200, 409]
+    with SessionLocal() as db: assert db.get(L.LiftTrip, t["id"]).free == 0
+    won = a if see(x, a)["state"] == "paying" else b; h = x.u if won is a else x.u2; ok(x.c.post(f"/lift/orders/{won['id']}/cancel", headers=h, json={}))
+    with SessionLocal() as db: assert db.get(L.LiftTrip, t["id"]).free == 1      # it can be taken again
+
+def test_one_driver_one_order_at_a_time(lift):
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; a, b = want(x), want(x, x.u2); yes(x, a); yes(x, b); assert pick(x, a)["state"] == "booked"; pick(x, b, x.u2, 409); assert see(x, b, x.u2)["answers"] == []
+    ok(x.c.post(f"/lift/orders/{a['id']}/cancel", headers=x.d, json={}), 422); assert ok(x.c.post(f"/lift/orders/{a['id']}/cancel", headers=x.d, json={"why": "Flat tyre"}))["state"] == "cancelled" and see(x, a)["why"] == "Flat tyre"
+
+def test_it_ends_by_itself_and_late_money_goes_back(lift, monkeypatch):
+    x = lift; a = want(x); b = want(x, x.u2, service="bike"); yes(x, b); pick(x, b, x.u2); now = M.now_ms(); seen = []; monkeypatch.setattr(F, "ON_STEP", [lambda db, o, old: seen.append((o.id, old, o.state))]); monkeypatch.setattr(M, "now_ms", lambda: now + 10 * F.MIN)
+    with SessionLocal() as db: assert F.sweep(db) == 2 and F.sweep(db) == 0
+    assert see(x, a)["state"] == "ended" and see(x, b, x.u2)["state"] == "ended" and pay(b) is False and (b["id"], "paying", "ended") in seen; yes(x, a, code=409)
+
+def test_only_the_same_way(lift):
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; t = trip(x, seats=3); find = lambda a, b, **f: [p["tripId"] for p in ok(x.c.post("/lift/search", headers=x.u, json={"from": a, "to": b, "service": "way", "laterAt": t["leaveAt"], **f}))["people"]]
+    assert find(A, B) == [t["id"]] and find(MID, B) == [t["id"]] and find(B, A) == [] and find(A, {"lat": 12.1, "lng": 78.2}) == [] and find(A, B, seats=4) == [] and find(A, B, laterAt=t["leaveAt"] + 6 * F.HOUR) == []
+    half, whole = (ok(x.c.post("/lift/search", headers=x.u, json={"from": a, "to": B, "service": "way", "laterAt": t["leaveAt"]}))["people"][0]["price"] for a in (MID, A)); assert half < whole
+    trip(x, code=409); trip(x, code=422, perKm=9999, leaveAt=M.now_ms() + 20 * F.HOUR); trip(x, code=422, seats=6, leaveAt=M.now_ms() + 20 * F.HOUR)
+    o = want(x, service="way", tripId=t["id"], seats=2); yes(x, o); pick(x, o); ok(x.c.post(f"/lift/trips/{t['id']}/cancel", headers=x.d, json={}), 422); ok(x.c.post(f"/lift/trips/{t['id']}/cancel", headers=x.u, json={"why": "no no"}), 404)
+    assert ok(x.c.post(f"/lift/trips/{t['id']}/cancel", headers=x.d, json={"why": "Vehicle broke down"}))["free"] == 3 and see(x, o)["state"] == "cancelled"
+
+def test_a_parcel_fits_the_vehicle(lift, monkeypatch):
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; monkeypatch.setattr(F, "PARCEL", [lambda db, u, p: p]); box = {"size": "box", "kg": 8, "what": "Books"}; want(x, service="parcel", parcel=box, code=409)      # nobody can carry 8 kg
+    with SessionLocal() as db: db.get(L.LiftVehicle, x.v["bike"]).parcel_kg = 10; db.commit()
+    o = want(x, service="parcel", parcel=box); assert o["asked"] == 1 and ok(x.c.get("/lift/work", headers=x.d))["asked"][0]["parcel"] == box; yes(x, o); p = pick(x, o); assert p["code"] and p["endCode"]
+    do(x, o, "here"); do(x, o, "riding", code=p["code"]); do(x, o, "done", 409); assert do(x, o, "done", code=p["endCode"])["state"] == "done"
+
+def test_offer_planned_and_who_may(lift):
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; r = want(x, offer=100, code=422); n = r["detail"]["least"]; o = want(x, offer=n, laterAt=M.now_ms() + 5 * F.HOUR); assert yes(x, o)["price"] == n; pick(x, o); want(x, laterAt=M.now_ms() + 60 * F.DAY, code=422)
+    ok(x.c.post(f"/lift/orders/{o['id']}/not-there", headers=x.u), 409)      # not before its time
+    x.m.why = "Pay the opening fee first"; want(x, x.u2, code=409); x.m.why = None
+    with SessionLocal() as db: db.get(ShopDriver, x.did).state = "paused"; db.commit()
+    assert want(x, x.u2)["asked"] == 1
+
+def test_the_desk(lift, admin, monkeypatch):
+    x = lift; monkeypatch.undo()
+    with SessionLocal() as db:
+        from fastapi import HTTPException
+        a = db.scalar(select(M.User).where(M.User.role == "owner"))
+        for place in ("IN", "TN"):
+            with pytest.raises(HTTPException) as e: F.set_area(db, a, place, {"liftBike": True})
+            assert e.value.status_code == 409
+        assert F.set_area(db, a, "IN", {"liftWay": True})["IN"]["liftWay"] is True
+        with pytest.raises(HTTPException): F.set_prices(db, a, "TN", "bike", {"start": 0, "least": 5, "most": 1})
+        assert F.set_prices(db, a, "TN", "bike", {"start": 0, "least": 1, "most": 5})["TN"]["bike"]["most"] == 5; v = db.get(L.LiftVehicle, x.v["bike"]); v.state = "waiting"; db.flush()
+        with pytest.raises(HTTPException): F.decide_vehicle(db, a, v.id, "refused")
+        assert F.decide_vehicle(db, a, v.id, "open").state == "open" and F.running(db) == []; db.rollback()
+
+def test_leaving(lift):
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x); yes(x, o); pick(x, o)
+    with SessionLocal() as db: F.erase(db, x.uid); db.commit(); r = db.get(L.LiftOrder, o["id"]); assert r.state == "cancelled" and r.exact_enc is None and r.from_name == "" and r.code_enc is None
+    with SessionLocal() as db: F.erase(db, x.did); db.commit(); v = db.get(L.LiftVehicle, x.v["bike"]); assert v.state == "ended" and v.plate_enc is None

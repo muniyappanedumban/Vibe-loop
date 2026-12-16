@@ -177,24 +177,43 @@ def proof(db: Session, part_id: str, step: str, urls: list[str], u: M.User) -> N
 
 
 # ---------------------------------------------------------------- what is shown
-def part_json(db: Session, o: O, p: P, me: M.User, lines: list[LN]) -> dict:
+class Around:
+    """What lies around these parts, asked once for the whole list: lines, stores and their owners, drivers, the last problem, photos."""
+    def __init__(self, db: Session, ps: list[P], me: M.User):
+        from .models_shop_drivers import LIVE, ShopJob
+        ids = [p.id for p in ps]; self.lines: dict = {}; self.photos: dict = {}
+        self.stores = {s.id: s for s in db.scalars(select(S.ShopStore).where(S.ShopStore.id.in_({p.store_id for p in ps})))}
+        for l in db.scalars(select(LN).where(LN.part_id.in_(ids)).order_by(LN.id)): self.lines.setdefault(l.part_id, []).append(l)
+        for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id.in_(ids), S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at)): self.photos.setdefault(x.part_id, []).append(x)
+        self.jobs = {j.order_ref: j for j in db.scalars(select(ShopJob).where(ShopJob.order_ref.in_(ids), ShopJob.state.in_(LIVE)))}
+        self.problems = {x.part_id: x for x in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id.in_(ids)).order_by(S.ShopProblem.at))}      # the last one stays
+        want = {s.owner_id for s in self.stores.values()} | {j.driver_id for j in self.jobs.values() if j.driver_id}
+        self.people = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_(want)))}      # held here, so db.get() finds them without asking
+        self.away = {i: B.seller_gone(db, me, s) for i, s in self.stores.items()}
+
+def part_json(db: Session, o: O, p: P, me: M.User, a: Around) -> dict:
     """The buyer's view. Codes only while they are needed."""
-    from .models_shop_drivers import LIVE, ShopJob
     from .leaving import gone_for
-    s = db.get(S.ShopStore, p.store_id); j = db.scalar(select(ShopJob).where(ShopJob.order_ref == p.id, ShopJob.state.in_(LIVE))); d = db.get(M.User, j.driver_id) if j and j.driver_id else None; pr = db.scalar(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at.desc()).limit(1))
-    since = p.state_at if p.state == "delivered" else None; late = since is not None and M.now_ms() > since + (p.report_days or B.rule(db, "reportDays", s)) * B.DAY; away = B.seller_gone(db, me, s)
+    lines = a.lines.get(p.id, []); s = a.stores[p.store_id]; j = a.jobs.get(p.id); d = a.people.get(j.driver_id) if j and j.driver_id else None; pr = a.problems.get(p.id)
+    since = p.state_at if p.state == "delivered" else None; late = since is not None and M.now_ms() > since + (p.report_days or B.rule(db, "reportDays", s)) * B.DAY; away = a.away[s.id]
     return {"id": p.id, "store": {"id": s.id, "name": s.name, "chat": None if away else s.owner_id, "lat": s.lat, "lng": s.lng}, "state": p.state, "service": p.service, "reach": p.reach or None, "total": p.total or 0, "answerBy": p.answer_by,
             "lines": [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id or None, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "canReview": p.state == "delivered" and not l.review_id} for l in lines],
             "steps": [{"state": x["to"], "at": x["at"], **({"why": x["why"]} if x.get("why") and x["who"] in "SA" else {})} for x in p.steps or []], "collect": {"code": decrypt(p.collect_code), "until": None} if p.collect_code and p.state in ("accepted", "packed") else None,
             "driver": {"name": d.name.split(" ")[0], "minutes": None} if d and not gone_for(me, d) else None, "doorCode": decrypt(p.door_code) if p.door_code and p.state in ("packed", "picked_up") else None,
             "canCancel": o.way != "outside" and (p.state == "placed" or (p.state == "accepted" and bool((s.settings or {}).get("cancelAfterYes")))), "canReport": o.way != "outside" and p.state == "delivered" and not late and (pr is None or pr.state in ("refused", "agreed")), "hasBill": bool(p.bill_no),
-            "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None, "at": pr.at} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id == p.id, S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at))]}
+            "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None, "at": pr.at} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in a.photos.get(p.id, [])]}
 
-def order_json(db: Session, o: O, me: M.User) -> dict:
-    ps = parts_of(db, o); ls: dict = {}
-    for l in db.scalars(select(LN).where(LN.part_id.in_([p.id for p in ps])).order_by(LN.id)): ls.setdefault(l.part_id, []).append(l)
+def orders_json(db: Session, os: list[O], me: M.User) -> list[dict]:
+    if not os: return []
+    ps = list(db.scalars(select(P).where(P.order_id.in_([o.id for o in os])).order_by(P.at, P.id))); a = Around(db, ps, me); of: dict = {}
+    for p in ps: of.setdefault(p.order_id, []).append(p)
+    return [_order_json(db, o, me, of.get(o.id, []), a) for o in os]
+
+def order_json(db: Session, o: O, me: M.User) -> dict: return orders_json(db, [o], me)[0]
+
+def _order_json(db: Session, o: O, me: M.User, ps: list[P], a: Around) -> dict:
     return {"id": o.id, "number": o.number, "at": o.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "payOrderId": o.pay_order_id if o.pay_state == "waiting" else None, "total": o.total or 0, "costs": o.costs, "address": {"id": "", "label": "", **B.unseal(o.address), "pin": (o.place or {}).get("pin", ""), "lat": (o.place or {}).get("lat"), "lng": (o.place or {}).get("lng")} if o.address else None,
-            "url": o.url, "laterAt": o.later_at, "callOnArrival": o.call_on_arrival, "parts": [part_json(db, o, p, me, ls.get(p.id, [])) for p in ps]}
+            "url": o.url, "laterAt": o.later_at, "callOnArrival": o.call_on_arrival, "parts": [part_json(db, o, p, me, a) for p in ps]}
 
 def chat_order(v: dict, name: str) -> dict:
     """An order from before the shop (the cart in a business chat): shown in the same list, changed in its chat."""
@@ -282,4 +301,6 @@ def loop(stop) -> None:
                 if n % 30 == 1: papers(db)      # every 15 minutes
             from .shop_book import sweep as book_sweep
             with SessionLocal() as db: book_sweep(db)
+            from .lift import sweep as lift_sweep
+            with SessionLocal() as db: lift_sweep(db)
         except Exception: log.exception("shop clock")

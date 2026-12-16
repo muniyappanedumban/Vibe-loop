@@ -9,7 +9,7 @@ export type StoreState = 'draft' | 'waiting' | 'open' | 'refused' | 'paused' | '
 export type Role = 'owner' | 'manager' | 'products' | 'orders' | 'accounts' | 'help' | 'stock';
 export type Holiday = { from: string; to: string; name: string };
 export type MyStore = { id: string; name: string; kind: string; about: string; logo: string | null; banner: string | null; state: StoreState; reason: string | null; open: boolean; until: string | null; pausedUntil: number | null;
-  address: string; pin: string; town: string; lat: number | null; lng: number | null; hours: Hours; services: Service[]; orderWays: OrderWay[]; siteUrl: string | null; appUrl: string | null; selfDelivery: boolean; quickKm: number | null;
+  address: string; pin: string; town: string; district?: string; stateCode?: string; lat: number | null; lng: number | null; hours: Hours; services: Service[]; orderWays: OrderWay[]; siteUrl: string | null; appUrl: string | null; selfDelivery: boolean; quickKm: number | null;
   parentId: string | null; settings: { days?: number; holidays?: Holiday[]; busyMin?: number } & Record<string, unknown>; role: Role };
 export type StoreKind = { id: string; name: string; note: string; icon: string; papers: string[]; ifHave: string[]; asks: Step[]; services: Service[]; kinds: string[] };
 export type Step = 'place' | 'hours' | 'ways' | 'site';

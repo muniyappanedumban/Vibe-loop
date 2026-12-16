@@ -1,4 +1,5 @@
 """Security & scalability hardening: IDOR, private media, suspension, prod config, rate limits, webhook replay, caps, health."""
+import re
 import base64, hashlib, hmac, json, time
 import pytest
 from app.db import SessionLocal
@@ -95,8 +96,7 @@ def test_every_admin_route_is_owner_only(client, riya):
     checked = 0
     for path, ops in app.openapi()["paths"].items():  # every registered route, including included routers
         if not (path.startswith("/admin") or path == "/pages/{slug}/versions"): continue
-        url = path
-        for seg in [s for s in path.split("/") if s.startswith("{")]: url = url.replace(seg, "x1")
+        url = re.sub(r"\{[^}]*\}", "x1", path)      # "{key}.csv" keeps its ending, or the real route is never asked
         for meth in [m.upper() for m in ops]:
             res = client.request(meth, url, headers=riya, json={})
             assert res.status_code == 403, (meth, path, res.status_code)

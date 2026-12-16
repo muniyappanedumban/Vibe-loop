@@ -434,6 +434,8 @@ KEPT = {
         "GET /business-api/shop/stores", "GET /business-api/shop/stores/{sid}/orders", "GET /business-api/shop/stores/{sid}/products", "POST /business-api/shop/stores/{sid}/orders/{pid}/{step}", "POST /business-api/shop/stores/{sid}/products"],
     "Photos of a chat order, read by vibeloop3: only its buyer and its shop, and a write asks gone_for and blocks first (shop_proof._open)": [
         "POST /biz-orders/{oid}/proof", "POST /biz-orders/{oid}/proof/answer"],
+    "Banners, other brands and our own apps, read by vibeloop3 (16 Dec): the answers name stores, brands and apps, never a person; a store's banner is left out when its owner is leaving (shop_base.seller_gone), and a store's own list, places and report open only for its own people (shop_base.store_of)": [
+        "GET /apps/family", "GET /inapp/messages", "GET /shop/brands", "GET /shop/brands/{bid}", "GET /shop/stores/{sid}/banners/report"],
     "Shop, read by vibeloop9 (16 Dec). A customer reaches a store only through store_for or near, which ask seller_gone and the owner's suspension first; what comes back is the store, its services and times, never a person": [
         "GET /shop/booking/stores", "GET /shop/print/stores", "GET /shop/live", "GET /shop/stores/{sid}/booking", "GET /shop/stores/{sid}/print"],
     "Shop, read by vibeloop9. One's own booking, print job, parcel, bill or place in the help: the store is named by its own name as it stands in the person's own record; the store's side names the customer only after gone_for (shop_book.view, shop_print.view), and a bill keeps the names that the law wants on it": [
@@ -446,5 +448,6 @@ KEPT = {
     "Shop banners, read by vibeloop9: a brand's name and logo; a store's banner is left out when its owner is gone (shop_banners._open_stores asks seller_gone)": ["GET /shop/banners"],
     "Savings jars of two friends, read by vibeloop9: shared_jars._view is None when the other one left, is suspended or blocked (SI.here, SI.between), so nobody is named": ["GET /me/jars", "POST /me/jars", "POST /me/jars/{jid}/answer", "POST /me/jars/{jid}/move"],
     "Read by vibeloop9. One's own name and settings (reads.known); numbers of one's own links, the product's title and no buyer (creator_affiliate._counts)": ["GET /me/known", "GET /affiliate/links"],
+    "A paper of one's own store, read by vibeloop1 (shop_needs.read, behind shop_base.store_of): the paper's kind, its state and what RAJI could read; no person": ["PUT /shop/stores/{sid}/papers/{paper}/read"],
     "Long posts, read by vibeloop9: every post passes the feed's own _base and _visible before its writer is named": ["GET /reads"],
 }

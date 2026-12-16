@@ -101,13 +101,13 @@ def care(kid: str, b: CareIn, a: M.User = Depends(perm("config")), db: Session =
     """Empty takes it away. Only a note: a key doesn't stop on that day."""
     from sqlalchemy import select
     if kid not in _ids(): raise HTTPException(404, "No such key")
-    u = db.scalar(select(M.User).where(M.User.handle == b.person.strip().lstrip("@"))) if b.person and b.person.strip() else None
-    if b.person and b.person.strip() and not _staff(u): raise HTTPException(400, "That isn't the handle of one of your staff")
+    h = (b.person or "").strip().lstrip("@"); u = db.scalar(select(M.User).where(M.User.handle.in_((h, "@" + h)))) if h else None
+    if h and not _staff(u): raise HTTPException(400, "That isn't the handle of one of your staff")
     for ns, v in ((DAY, {"day": b.lastDay.isoformat()} if b.lastDay else None), (WHO, {"by": u.id} if u else None)):
         r = db.get(M.KV, (ns, kid))
         if v: db.merge(M.KV(ns=ns, key=kid, value=v))
         elif r: db.delete(r)
-    audit(db, a.id, "keys.care", f"{kid}: last day {b.lastDay or 'none'}, looked after by {'@' + u.handle if u else 'nobody'} ({b.reason})"[:300]); db.commit(); return {"ok": True}
+    audit(db, a.id, "keys.care", f"{kid}: last day {b.lastDay or 'none'}, looked after by {u.handle if u else 'nobody'} ({b.reason})"[:300]); db.commit(); return {"ok": True}
 
 
 @router.get("/admin/keys")

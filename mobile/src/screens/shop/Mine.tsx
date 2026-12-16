@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../../theme/tokens';
-import { Btn, Card, Chip, Choices, Field, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
+import { Btn, Card, Chip, Choices, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
 import { date, dateTime, inr, num } from '../../lib/locale';
 import { confirm } from '../../lib/dialog';
 import { t as $t, useSwitch } from '../../lib/config';
@@ -61,7 +61,8 @@ export function ShopSettings({ navigation }: any) {
     <Card><Text style={{ color: C.ink, fontWeight: '700' }}>{$t("app.screens.shop.Mine.always_here", "Always here")}</Text><Text style={T.small}>{$t("app.screens.shop.Mine.search_prices_cart_my_orders_bills_help_", "Search, prices, cart, my orders, bills, help and money back")}</Text></Card>
     {!mine ? <LoadState loading={!none} err={none ? failed(null) : null} onRetry={() => { setNone(false); loadMine().then(() => setNone(!useShop.getState().mine)); }} /> : <>
       <Text style={head()}>{$t("app.screens.shop.Mine.look", "Look")}</Text><Card><ToggleRow label={$t("app.screens.shop.Mine.simple_shop", "Simple shop")} value={mine.simple} onChange={simple => set({ simple })} /><Text style={T.small}>{$t("app.screens.shop.Mine.only_search_my_shops_and_my_orders_turn_", "Only search, my shops and my orders. Turn it off to see more products on the first page.")}</Text></Card>
-      <Text style={head()}>{$t("app.screens.shop.Mine.add_if_you_like", "Add if you like")}</Text><Card>{NAMES().map(([p, n]) => <PartLine key={p} p={p} name={n} busy={busy} onSet={on => set({ parts: { [p]: on } })} />)}{!NAMES().some(([p]) => mine.parts[p]?.allowed) ? <Text style={T.small}>{$t("app.screens.shop.Mine.nothing_to_add_yet", "Nothing to add yet.")}</Text> : null}</Card></>}
+      <Text style={head()}>{$t("app.screens.shop.Mine.add_if_you_like", "Add if you like")}</Text><Card>{NAMES().map(([p, n]) => <PartLine key={p} p={p} name={n} busy={busy} onSet={on => set({ parts: { [p]: on } })} />)}{!NAMES().some(([p]) => mine.parts[p]?.allowed) ? <Text style={T.small}>{$t("app.screens.shop.Mine.nothing_to_add_yet", "Nothing to add yet.")}</Text> : null}</Card>
+      <Card style={{ marginTop: S.lg, paddingVertical: 4 }}><Row icon="image" title={$t('app.shop.ban.choice', 'Banners in the shop')} onPress={() => navigation.navigate('ShopBannerChoice')} /></Card></>}
     {brands ? <Card style={{ ...gap, paddingVertical: 4 }}><Row icon="star" title={$t('app.shop.brands', 'Brands')} sub={$t('app.shop.brands_mine', 'What I want to see of brands')} onPress={() => navigation.navigate('ShopBrandChoice')} /></Card> : null}
   </ShopPage>;
 }

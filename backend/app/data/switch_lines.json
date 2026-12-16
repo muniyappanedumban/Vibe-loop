@@ -1,4 +1,20 @@
 {
+  "ownRaji": {
+    "name": "RAJI for our other apps",
+    "line": "Asks by voice or text: food, a ride, where is it, what did I spend. The person presses and pays in the app."
+  },
+  "ownWeek": {
+    "name": "My lunch week",
+    "line": "Five lunches with a money limit. It asks in the morning; nothing is ordered by itself."
+  },
+  "ownStore": {
+    "name": "A store's one list",
+    "line": "Orders of LoopVib and of the joined apps in one list for the store."
+  },
+  "ownGrow": {
+    "name": "Grow my store",
+    "line": "How the store's videos did, the hour people look, and tools for photos, offers and answers."
+  },
   "commentLinkAds": {
     "name": "Ad goal: link by message",
     "line": "The same as a goal in Ads Manager, with counts of words, messages and openings."
@@ -3430,6 +3446,10 @@
   "shopRaji": {
     "name": "RAJI in the shop",
     "line": "RAJI helps buyers, stores and delivery people."
+  },
+  "makeSend": {
+    "name": "Make and send",
+    "line": "Staff make one thing and send it to banners, Glow, Hoods, the LoopVib chat or as a notification."
   },
   "shopFeatured": {
     "name": "Shop ads",
