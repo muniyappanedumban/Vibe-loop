@@ -1,4 +1,5 @@
 import { useSkyline } from '../../theme/skylineHooks';
+import { LiftDoor } from '../../lift/LiftDoor';
 import { OnMap } from '../../components/OnMap';
 import { noGreen } from '../../theme/skylineTheme';
 // Add-on batch 6 (Hush) — Check-in Circle · Plan Board · Birthday Buddy · Ride Rota · Decision Dice · Gift Pool.
@@ -153,6 +154,7 @@ function RideRotaScreen({ route }: any) {
       <Field label={$t("app.screens.extras.B6.free_seats", "Free seats")} value={seats} onChangeText={t => setSeats(t.replace(/\D/g, '').slice(0, 2))} keyboardType="number-pad" />
       <Btn title={$t("app.screens.extras.B6.i_m_driving", "I’m driving")} icon="compass" disabled={!dest.trim() || !at.trim() || !+seats} onPress={add} />
     </Card>
+    <LiftDoor parcel={false} />
     {!d ? <Wait err={err} retry={reload} /> : d.map(r => <Ev key={r.id} motionKey="hush.r72_hush_extras_ride_rota_next_slide" kind="slide"><Card style={{ marginTop: S.md }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}><Text style={[T.h3, { flex: 1 }]}>{r.dest}</Text>
         <Tag label={r.closed ? 'CLOSED' : `${r.left}/${r.seats} FREE`} color={r.closed ? C.inkSoft : r.left ? C.money : C.pink} /></View>
