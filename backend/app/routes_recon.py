@@ -130,6 +130,8 @@ def finalize(db: Session, r: R.Refund, status: str, ref: str | None, by: str) ->
             from .my_day import on_money_back as _myday_back; _myday_back(db, o)      # what the order bought in My Day ends with a full refund
         if o.kind in ("shop_fee", "lift_fee") and o.status == "refunded":
             from .shop_pay import fee_returned; fee_returned(db, o)
+        if o.kind in ("join_fee", "join_second", "edition_fee") and o.status == "refunded":
+            from .join_fee import money_gone; money_gone(db, o)
         if o.kind == "rji" and o.status == "refunded":
             from .rji_plans import on_money_back; on_money_back(db, o)      # the RAJI plan this order bought ends with a full refund
         if o.kind == "service":

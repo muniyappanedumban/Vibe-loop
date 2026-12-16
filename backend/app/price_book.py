@@ -97,6 +97,7 @@ SEED: list[tuple[str, str, str, int, bool]] = [
         ("Corporate", 500), ("Enterprise", 1000)]],
     *[("trust", _A, n, 0, not c.startswith("trust.realmark")) for n, c in TRUST_NAMES.items()],
 ]
+SEED += [("join", _I, n, 0, True) for n in ("Joining fee", "Another account", "Creator edition", "Brand edition")]      # no amount: the admin sets it (join_fee.py sells it, never a quote)
 SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 
 # India pricing spec (28 Nov) — activation status. APPROVED amounts only: professional service fee ₹1–₹9, prepaid
@@ -106,7 +107,7 @@ SECTIONS = tuple(dict.fromkeys(s for s, *_ in SEED))
 HISTORICAL = {"installs", "company_installs", "lead_packs"}
 PROPOSED = {"ads", "downloads", "badges", "trust", "stickers"}  # §7 ad rate card: disabled sandbox SKUs until the owner approves; CPL is leads.valid_lead_response
 ADS_CPL = "leads.valid_lead_response"
-RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900)}
+RANGE = {"service": (100, 900), "pack": (1000, 100_000), "review": (4900, 4900), "joining": (100, 10_000_000)}
 
 
 def graduated(tiers: list[dict], qty: int) -> dict:
@@ -129,6 +130,7 @@ META: dict[str, dict] = {
     "trust": {**_SVC, "module": "trust", "unit": "seal_or_check", "feeType": "trust", "entitlement": "one_seal_or_check", "refundPolicy": "check_refunded_if_not_approved"},
     "credit_packs": {**_SVC, "module": "wallet", "unit": "pack", "feeType": "pack", "entitlement": "service_credits",
                      "refundPolicy": "unused_credits_refundable_no_cash_out"},
+    "join": {**_SVC, "module": "account", "unit": "account", "feeType": "joining", "entitlement": "account_open", "refundPolicy": "joining_fee_rule"},
     "magic": {**_SVC, "module": "glow", "unit": "edit", "entitlement": "one_edit", "refundPolicy": "not_charged_if_failed"},
     "stickers": {**_SVC, "module": "glow", "unit": "sticker_pack", "feeType": "sticker_pack", "entitlement": "one_pack", "refundPolicy": "refund_if_not_delivered"},
     "downloads": {**_SVC, "module": "glow", "unit": "media_item", "payer": "viewer", "beneficiary": "creator_and_platform",
@@ -400,12 +402,18 @@ def _where(db: Session, u: M.User) -> dict:
     except Exception: zone = ""
     return {"state": st, "zone": zone, "now": M.now_ms()}
 
+OWN = {"people": ("person", 7), "areas": ("area", 6), "cities": ("city", 5), "districts": ("district", 4)}
+
 def rule_for(db: Session, code: str, where: dict) -> dict | None:
     best = None; best_rank = -1
     for r in rules(db, code):
         if r.get("startAt") and where["now"] < r["startAt"]: continue
         if r.get("endAt") and where["now"] >= r["endAt"]: continue
-        if r.get("states"):
+        if (own := next((k for k in OWN if r.get(k)), None)):      # only the joining fee: one person, a PIN code, a city, a district
+            mine = str(where.get(OWN[own][0]) or "").strip(); mine = mine if own == "people" else mine.casefold()
+            if not mine or mine not in r[own]: continue
+            rank = OWN[own][1]
+        elif r.get("states"):
             if where["state"] not in r["states"]: continue
             rank = 3
         elif r.get("zones"):
@@ -419,6 +427,8 @@ class RuleIn(BaseModel):
     price: int = Field(ge=0, le=10_000_000); states: list[__import__('app.india_types', fromlist=['INState']).INState] = Field(default_factory=list, max_length=40)
     zones: list[str] = Field(default_factory=list, max_length=20); startAt: int | None = None; endAt: int | None = None
     note: str = Field(default="", max_length=200)
+    people: list[str] = Field(default_factory=list, max_length=100); areas: list[str] = Field(default_factory=list, max_length=200)      # these four: only for the joining fee
+    cities: list[str] = Field(default_factory=list, max_length=100); districts: list[str] = Field(default_factory=list, max_length=100)
 
 def _seen(db: Session, i: PriceItem) -> dict:
     """What the requester was looking at. If any of it changed by approval time, the request fails and must be asked again."""
@@ -525,6 +535,12 @@ def list_rules(code: str, a: M.User = Depends(FIN), db: Session = Depends(get_db
 @router.post("/admin/prices/{code}/rules")
 def add_rule(code: str, b: RuleIn, a: M.User = Depends(perm("pricing.write")), db: Session = Depends(get_db)):
     ensure(db); i = _item(db, code)
+    own = {k: sorted({str(x).strip() if k == "people" else str(x).strip().casefold() for x in getattr(b, k)} - {""}) for k in OWN if getattr(b, k)}
+    if own and i.section != "join": raise HTTPException(400, "A price for a person, PIN code, city or district is only for the joining fee")
+    if own and (len(own) > 1 or b.states or b.zones): raise HTTPException(400, "Pick one: people, PIN codes, cities, districts, states or zones")
+    if any(not re.fullmatch(r"[1-9][0-9]{5}", x) for x in own.get("areas", [])): raise HTTPException(400, "A PIN code has six digits")
+    if any(len(x) > 60 for xs in own.values() for x in xs): raise HTTPException(400, "A name is too long")
+    if any(not db.get(M.User, x) for x in own.get("people", [])): raise HTTPException(404, "No such person")
     if b.states and b.zones: raise HTTPException(400, "Pick states or zones, not both")
     if b.startAt and b.endAt and b.endAt <= b.startAt: raise HTTPException(400, "End must be after start")
     if any(not re.fullmatch(r"[A-Z]{2}", s.strip().upper()) for s in b.states): raise HTTPException(400, "States are 2-letter codes like TN")
@@ -535,11 +551,11 @@ def add_rule(code: str, b: RuleIn, a: M.User = Depends(perm("pricing.write")), d
     if len(b.note.strip()) < 3: raise HTTPException(400, "Add a short note saying why (shown in the audit log)")
     if b.endAt and b.endAt <= M.now_ms(): raise HTTPException(400, "That end date has already passed")
     from . import makerchecker as MC   # owner, 29 Nov: adding or deleting a rule always needs a second person
-    if (g := MC.gate(db, a, "policy", "prices.rule_add", {"code": code, "seen": _seen(db, i), **b.model_dump()}, b.price, f"add price rule {code} ₹{b.price / 100:g} {','.join(b.states or b.zones) or 'all India'}: {b.note}", always=True)): return g
+    if (g := MC.gate(db, a, "policy", "prices.rule_add", {"code": code, "seen": _seen(db, i), **b.model_dump()}, b.price, f"add price rule {code} ₹{b.price / 100:g} {','.join(b.states or b.zones or next(iter(own.values()), [])) or 'all India'}: {b.note}", always=True)): return g
     rows = rules(db, code)
     if len(rows) >= 50: raise HTTPException(409, "Up to 50 rules per price")
     r = {"id": _uuid.uuid4().hex[:10], "price": b.price, "states": sorted({s.strip().upper() for s in b.states}), "zones": b.zones,
-         "startAt": b.startAt, "endAt": b.endAt, "note": b.note.strip(), "by": a.handle, "at": M.now_ms()}
+         "startAt": b.startAt, "endAt": b.endAt, "note": b.note.strip(), "by": a.handle, "at": M.now_ms(), **own}
     db.merge(M.KV(ns="priceRules", key=code, value=[*rows, r]))
     audit(db, a.handle, "price.rule_add", f"{code} {r['id']} ₹{b.price / 100:g} states={r['states']} zones={b.zones} {b.startAt}-{b.endAt} {b.note}"[:300]); db.commit()
     return r
@@ -592,7 +608,7 @@ def quote(b: QuoteIn, u: M.User = Depends(current_user), db: Session = Depends(g
     adults_only(u); v = ensure(db); lines: dict[str, dict] = {}
     for ln in b.items:
         i = db.get(PriceItem, ln.code)
-        if not i or not i.active: raise HTTPException(400, f"Not available: {ln.code}")
+        if not i or not i.active or i.section == "join": raise HTTPException(400, f"Not available: {ln.code}")
         if (i.section == "stickers") != bool(ln.pack): raise HTTPException(400, f"{ln.code}: pack {'required' if i.section == 'stickers' else 'not allowed'}")
         if ln.pack:
             from . import sticker_store as ST
