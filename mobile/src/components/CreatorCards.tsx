@@ -4,20 +4,25 @@ import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { call, online } from '../lib/api';
 import { t as $t, useConfig } from '../lib/config';
-import { Card, Row, Section } from './UI';
+import { View } from 'react-native';
+import { Card, Row, Section, Tag } from './UI';
 import { T } from '../theme/tokens';
+import { KIND } from '../lib/special';
 
 export function CreatorCards({ handle, navigation }: { handle?: string; navigation: any }) {
   const trustOn = useConfig(c => (c.cfg.features as any).creatorTrustCard === true);
   const mapOn = useConfig(c => (c.cfg.features as any).collabMap === true);
+  const special = useConfig(c => (c.cfg.features as any).specialAccounts === true); const [badges, setBadges] = useState<{ name: string; kind: string }[]>([]);
   const [trust, setTrust] = useState<any>(null); const [map, setMap] = useState<any[]>([]);
   const h = (handle ?? '').replace(/^@/, '');
   useEffect(() => {
     if (!h || !online()) return;
     if (trustOn) call<any>('GET', `/people/${encodeURIComponent(h)}/trust-card`).then(setTrust).catch(() => setTrust(null));
     if (mapOn) call<any>('GET', `/people/${encodeURIComponent(h)}/collab-map`).then(r => setMap(r.items ?? [])).catch(() => setMap([]));
-  }, [h, trustOn, mapOn]);
+    if (special) call<any>('GET', `/people/${encodeURIComponent(h)}/special`).then(r => setBadges(r.badges ?? [])).catch(() => setBadges([]));
+  }, [h, trustOn, mapOn, special]);
   return <>
+    {special && badges.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>{badges.map(b => <Tag key={b.name + b.kind} label={`${b.name} · ${$t('app.screens.SpecialAccounts.k_' + b.kind, KIND[b.kind] ?? b.kind)}`} />)}</View> : null}
     {trustOn && trust ? <Section title={$t('app.components.CreatorCards.trust', 'Trust card')}><Card>
       <Row icon="shield" title={trust.verified ? $t('app.components.CreatorCards.verified', 'Verified creator') : $t('app.components.CreatorCards.not_verified', 'Not verified yet')} sub={`${$t('app.components.CreatorCards.joined', 'Joined')} ${trust.joined}`} />
       <Text style={T.small}>{`${trust.publicDrops} ${$t('app.components.CreatorCards.drops', 'public Drops')} · ${trust.collabs} ${$t('app.components.CreatorCards.collabs', 'collaborations')}`}</Text>

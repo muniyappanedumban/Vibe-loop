@@ -74,6 +74,7 @@ import { SafetyRules } from './pages/SafetyRules';
 import { SubscriptionsDesk } from './pages/SubscriptionsDesk';
 import { TaxDesk } from './pages/TaxDesk';
 import { AccessDesk } from './pages/AccessDesk';
+import { SpecialDesk } from './pages/SpecialDesk';
 import { RjiAi } from './pages/RjiAi';
 import { PublicWebsite } from './pages/PublicWebsite';
 import { ProfessionCertificates } from './pages/ProfessionCertificates';
@@ -261,6 +262,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['professioncerts', 'Certificates by profession'],
   ['publicwebsite', 'Public website'],
   ['accessdesk', 'Access & Credits'],
+  ['special', 'Special Accounts'],
   ['rjiai', 'RAJI'],
   ['subsdesk', 'Subscriptions'],
   ['safetyrules', 'Blocked content'],
@@ -462,6 +464,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   professioncerts: 'trust_docs.read',
   publicwebsite: 'config.read',
   accessdesk: 'config.read',
+  special: 'users.read',
   rjiai: 'config.read',
   subsdesk: 'finance.read',
   safetyrules: 'moderation.read',
@@ -3214,6 +3217,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   professioncerts: ProfessionCertificates,
   publicwebsite: PublicWebsite,
   accessdesk: AccessDesk,
+  special: SpecialDesk,
   rjiai: RjiAi,
   subsdesk: SubscriptionsDesk,
   safetyrules: SafetyRules,

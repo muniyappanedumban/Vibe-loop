@@ -1781,6 +1781,7 @@ from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoo
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)
 from . import creator_cards; app.include_router(creator_cards.router)  # L1538 Collab Map + Creator Trust Card, read-only (features.collabMap / creatorTrustCard OFF; vibeloop6)
 from . import job_control; app.include_router(job_control.router)      # one list of the automatic jobs for staff (jobsDesk, OFF)
+from . import special_accounts; app.include_router(special_accounts.router)      # one special account for brands, creators, ambassadors and editions (specialAccounts, OFF)
 from . import learn_certificate; app.include_router(learn_certificate.router)      # a number for a finished course (learnRouteCertificate, OFF)
 from . import routes_learn_route_more; app.include_router(routes_learn_route_more.router)  # R186 Learn Route: saved, planner, map point, landing names (each switch OFF; vibeloop5)
 from . import learn_route_ads; app.include_router(learn_route_ads.router)  # R186 Learn Route ads (learnRouteAds + learnRouteAdsWeb / learnRouteAdsMobile, OFF)

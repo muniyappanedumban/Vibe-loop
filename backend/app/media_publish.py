@@ -4,7 +4,7 @@ from sqlalchemy import String, cast, or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 
-PROOF_NS = ("org", "pro_verify", "bizorder", "shopbrand", "learncert")   # verification documents; the photos of an order (shop_proof); proofs of a finished course
+PROOF_NS = ("org", "pro_verify", "bizorder", "shopbrand", "learncert", "special")   # verification documents; the photos of an order (shop_proof); proofs of a finished course; papers of a special account
 
 
 def _is_file(x, mid: str) -> bool: return isinstance(x, str) and x.startswith("/media/") and x[7:].split("?")[0].split(".")[0] == mid
