@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, marksOf, factsOf, newDraftId, PHOTO_LOOKS, SIZES, adParts, allOps, asText, pixels, problem } from '../src/lib/adPicture.ts';
+import { AD_DESIGNS, AD_SIZES, EFFECTS, LOOKS, marksOf, liftOf, markBox, factsOf, newDraftId, PHOTO_LOOKS, SIZES, adParts, allOps, asText, pixels, problem } from '../src/lib/adPicture.ts';
 import { untr } from './untr';
 import * as __fs from 'node:fs';
 const __RFS = (path: Parameters<typeof __fs.readFileSync>[0], _enc?: unknown) => untr(String(__fs.readFileSync(path, 'utf8')));   // English text whether or not extract-strings ran
@@ -28,4 +28,10 @@ test('sizes, effects and looks are the same as the server', () => {
 test('touch-up marks stay within what the server takes; draft names too', () => {
   const m = marksOf([{ points: Array.from({ length: 2000 }, (_, i) => (i % 100) / 100), size: .06 }]); assert.equal(m.length, 300); assert.deepEqual(marksOf([{ points: [.1, .2], size: .03 }]), [{ x: .1, y: .2, r: .03 }]);
   assert.deepEqual(factsOf('150 g, Ragi,, No maida'), ['150 g', 'Ragi', 'No maida']); assert.match(newDraftId(), /^[A-Za-z0-9-]{8,40}$/);
+});
+test('the mark has its own room at the bottom in every size', () => {
+  const m = { png: '', ratio: 0.2, share: 0.6, side: 'right' as const };
+  for (const s of AD_SIZES) for (const d of AD_DESIGNS) for (const photo of [true, false]) { const b = markBox(s, m), lift = liftOf(s, m); assert.ok(b.x >= 0 && b.y + b.h <= SIZES[s].h && b.x + b.w <= SIZES[s].w);
+    for (const o of [...adParts(s, d.key, 'sky', W, photo, lift).words, ...adParts(s, d.key, 'sky', W, photo, lift).price] as any[]) { if (o.t === 'text') assert.ok(o.y + o.size * .22 <= b.y + 1, `${s} ${d.key} "${o.text}" ${o.y} ${b.y}`); }
+    const ph: any = adParts(s, d.key, 'sky', W, true, lift).photo[0]; assert.ok(ph.h > 60, `${s} ${d.key} photo ${ph.h}`); }
 });

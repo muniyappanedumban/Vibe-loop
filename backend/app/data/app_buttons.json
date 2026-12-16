@@ -35,6 +35,7 @@
   "Keep for later",
   "Make my ad",
   "No sound",
+  "Not now",
   "Poster to print",
   "Record, up to 30 seconds",
   "Remove",
@@ -46,6 +47,7 @@
   "Stop and use it",
   "Take a photo",
   "Take away",
+  "Take the mark off this ad",
   "Touch up the edges",
   "Undo",
   "Use in a paid ad",
@@ -1083,6 +1085,10 @@
   "Roads",
   "Turn",
   "Use the flat map"
+ ],
+ "*:CleanSave": [
+  "Not now",
+  "Save without watermark"
  ],
  "*:CleanVideo": [
   "As recorded",

@@ -3,7 +3,7 @@
 import { rupeeText } from './applyFee';
 
 export type MakerTool = 'design' | 'story' | 'photo' | 'style' | 'adpic' | 'advid';
-export type MakerStatus = { on: boolean; usedToday: number; freePerDay: number; freeLeft: number | null; unlimited: boolean; paid: boolean; nextPaise: number; ads: boolean; credits?: number; buyReady?: boolean; /** a limit for the month (ad pictures and ad videos); null left: none for this person */ perMonth?: number; monthLeft?: number | null };
+export type MakerStatus = { on: boolean; usedToday: number; freePerDay: number; freeLeft: number | null; unlimited: boolean; paid: boolean; nextPaise: number; ads: boolean; credits?: number; buyReady?: boolean; /** a limit for the month (ad pictures and ad videos); null left: none for this person */ perMonth?: number; monthLeft?: number | null; /** several at once for one price (saves without the watermark); null: not sold */ pack?: { n: number; paise: number } | null };
 export type MakerState = { /** ready-made designs to start from (designLibrary) */ library?: boolean; design: MakerStatus; story: MakerStatus; photo?: MakerStatus; style?: MakerStatus; adpic?: MakerStatus; advid?: MakerStatus; fromLink: boolean; /** the slides may also be saved as one short video (storyVideo) */ video?: boolean; /** RAJI may draft text in this maker (makerRaji) */ raji?: { design: boolean; story: boolean }; /** what a story can become besides slides; an older server sends none */ outputs?: Partial<Record<'map' | 'timeline' | 'quiz' | 'comic', boolean>> };
 export type LinkRead = { title: string | null; about: string | null; points: string[]; site: string; source: string; credit: string | null };
 

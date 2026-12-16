@@ -99,3 +99,19 @@ def test_a_draft_is_the_owners_and_keeps_only_their_photos(client, riya, admin, 
 
 def test_the_poster_is_one_a4_page(client, riya, on):
     r = client.post("/maker/design/pdf", json={"kind": "adpic", "png": png()}, headers=riya); assert r.status_code == 200 and base64.b64decode(r.json()["pdf"])[:4] == b"%PDF"
+
+
+@pytest.mark.skipif(not render.FFMPEG, reason="no ffmpeg here")
+def test_the_mark_is_on_until_it_is_taken_off(client, riya, admin, on, monkeypatch, tmp_path):
+    u = "/ads/pictures/mark"; assert client.get(u, headers=riya).json()["mark"] is None      # its own switch is OFF
+    for k in ("adPictureMark", "cleanSaves", "mediaDownloads"): monkeypatch.setitem(BASE["features"], k, True)
+    m = client.get(u, headers=riya).json(); assert m["mark"]["side"] == "right" and 0.2 < m["mark"]["share"] <= 0.6 and m["ownAllowed"] is False and m["clean"]["freeLeft"] == 0
+    def corner(ad):      # the same plain ad, the bottom right of one frame
+        r = client.post("/ads/pictures/video", json={"layers": {"base": png()}, "size": "square", "sec": 5, "ad": ad}, headers=riya); assert r.status_code == 200, r.text
+        p = tmp_path / "m.mp4"; p.write_bytes(base64.b64decode(r.json()["mp4"])); f = subprocess.run([render.FFMPEG, "-ss", "2", "-i", str(p), "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True, check=True).stdout
+        return len(set(Image.open(io.BytesIO(f)).convert("L").crop((500, 680, 704, 704)).point(lambda v: v // 40).getdata()))
+    assert corner("ad-id-0001") > 1
+    assert client.post("/ads/pictures/unmark", json={"idem": "ad-id-0001"}, headers=riya).status_code == 429 and corner("ad-id-0001") > 1      # not in the plan: still marked
+    assert client.put("/admin/clean-saves/person/usr_riya", json={"rule": "free"}, headers=admin).status_code == 200
+    assert client.post("/ads/pictures/unmark", json={"idem": "ad-id-0001"}, headers=riya).status_code == 200 and corner("ad-id-0001") == 1 and corner("ad-id-0002") > 1
+    a = client.get(u + "?own=Selvi Foods", headers=riya).json()["mark"]["png"]; assert a == client.get(u, headers=riya).json()["mark"]["png"]      # own words only when the admin allows them

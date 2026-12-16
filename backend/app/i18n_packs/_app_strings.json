@@ -12437,7 +12437,7 @@
   "app.screens.AdPictures.look_evening": "Evening light",
   "app.screens.AdPictures.look_mono": "Black and white",
   "app.screens.AdPictures.look_dots": "Comic dots",
-  "app.screens.AdPictures.fx_drop": "Drop in",
+  "app.screens.AdPictures.fx_drop": "Fall in",
   "app.screens.AdPictures.fx_turn": "Turn",
   "app.screens.AdPictures.fx_zoom": "Slow zoom",
   "app.screens.AdPictures.fx_open": "Open up",
@@ -12644,5 +12644,17 @@
   "app.components.ScriptOnScreen.change": "Change the script",
   "app.components.ScriptOnScreen.hide": "Hide the script",
   "app.components.ScriptOnScreen.over": "At this speed the script is longer than your video by about",
-  "app.components.ScriptOnScreen.change_short": "Change"
+  "app.components.ScriptOnScreen.change_short": "Change",
+  "app.components.CleanSave.failed": "That didn't work. Try again.",
+  "app.components.CleanSave.save": "Save without watermark",
+  "app.components.CleanSave.pay": "Pay and save",
+  "app.components.CleanSave.not_now": "Not now",
+  "app.components.CleanSave.pack": "Buy {n} for {price}",
+  "app.screens.AdPictures.mark": "Mark on the picture",
+  "app.screens.AdPictures.mark_off": "No mark on this ad, in any size or in its video.",
+  "app.screens.AdPictures.mark_own": "Show my shop’s name instead of LoopVib",
+  "app.screens.AdPictures.mark_take": "Take the mark off this ad",
+  "app.screens.AdPictures.mark_note": "A small mark stays at the bottom.",
+  "app.screens.AdPictures.mark_pay": "Pay and take it off",
+  "app.screens.AdPictures.not_now": "Not now"
 }

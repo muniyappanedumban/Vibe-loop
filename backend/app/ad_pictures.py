@@ -7,6 +7,8 @@ a short video with plain ffmpeg. A price, offer, place or name that the person d
   POST /ads/pictures/cut   {url, keep, drop, look, whole}  -> {url, show, width, height}    own photo; keep and drop are the person's touch-up marks; whole: no cutting, only the look
   GET  /ads/pictures/drafts, PUT /ads/pictures/drafts/{id}, DELETE ...   the person's own unfinished ad pictures, so one begun on the phone opens on the website
   GET  /ads/pictures/find?q=                               -> {designs, ads}   ready-made designs and the person's own ads
+  GET  /ads/pictures/mark?own=                             -> {mark, clean}   the mark to draw at the bottom, or null; own: the shop's own words, if the admin allows them
+  POST /ads/pictures/unmark {idem, payPaise?}              counts or pays one save without the mark (clean_saves.py's rules); idem is the ad's own id
   POST /ads/pictures/video {layers|pages, size, effect, sec, sound?, voice?} -> {mp4, seconds, sound, soundCredit}
 Counting, limits for the day and month, plans and prices are the Design maker's (maker.py: tools adpic and advid, POST /maker/use)."""
 import base64, binascii, io, os, re, secrets, subprocess, tempfile, threading
@@ -22,6 +24,7 @@ from .ratelimit import write_limit
 from .security import current_user
 
 router = APIRouter(tags=["ad-pictures"])
+META.setdefault("adPictureMark", ("glow", "vibeloop3", "normal", ["adPictures"]))      # OFF: ad pictures carry no mark
 META.setdefault("adPictures", ("glow", "vibeloop3", "normal", [])); META.setdefault("adPictureVideo", ("glow", "vibeloop3", "normal", ["adPictures"]))      # OFF: maker.KEYS
 
 
@@ -187,6 +190,50 @@ def find(q: str = Query("", max_length=60), u: M.User = Depends(current_user), d
             "ads": [{"id": c.id, "campaignId": c.campaign_id, "title": c.title, "format": c.format} for c in db.scalars(s.order_by(AdCreative.at.desc(), AdCreative.id).limit(12))]}
 
 
+# ---------------------------------------------------------------- the mark (watermark.py says what it is and draws it; the admin's one watermark setting)
+MARK_PAD = 16      # from the edge; always at the bottom, on the admin's side, where the layouts leave room for it (lib/adPicture.ts)
+
+def mark_of(db: Session, u: M.User, own: str = "") -> dict | None:
+    """The mark on this person's ads; None: none (adPictureMark OFF, the watermark off, or its days over)."""
+    from . import watermark as WM
+    from .realtime import feature
+    if not feature(db, u, "adPictureMark") or not (look := WM.look_of(db, u)): return None
+    if own and (t := own.strip()[:30]) and WM.settings_for(db, u)["custom"] and WM._WORDS.fullmatch(t): look = {**look, "parts": [t]}      # the shop's own words in place of ours
+    side = "left" if "left" in look["position"] else "center" if look["position"] == "center" else "right"
+    return {**look, "side": side, "share": min(0.6, WM.share(look))}
+
+def unmarked(db: Session, u: M.User, idem: str) -> bool:
+    r = db.get(M.KV, ("ad_unmarked", u.id)) if idem else None; return r is not None and idem in (r.value or {}).get("ids", [])
+
+@router.get("/ads/pictures/mark")
+def mark(own: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    need(db, u)
+    from . import maker as K, watermark as WM
+    look = mark_of(db, u, own)
+    if not look: return {"mark": None, "clean": None, "ownAllowed": False}
+    from PIL import Image
+    with tempfile.TemporaryDirectory(prefix="lvmark") as d:
+        p = os.path.join(d, "m.png"); WM.draw(look, 800, p); w, h = Image.open(p).size
+        with open(p, "rb") as f: b64 = base64.b64encode(f.read()).decode()
+    return {"mark": {"png": b64, "ratio": round(h / w, 4), "share": look["share"], "side": look["side"]}, "ownAllowed": WM.settings_for(db, u)["custom"] is True,
+            "clean": K.status(db, u, "clean", M.now_ms()) if K.tool_on(db, u, "clean") else None}
+
+class UnmarkIn(BaseModel): idem: str = Field(min_length=8, max_length=60); payPaise: int | None = Field(None, ge=1, le=200_000)
+
+@router.post("/ads/pictures/unmark")
+def unmark(b: UnmarkIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
+    """One ad without the mark: every size and the video of that same ad, counted or paid once."""
+    need(db, u)
+    from . import maker as K
+    from .kvutil import kv_lock
+    if not K.tool_on(db, u, "clean"): raise HTTPException(403, "This isn't available right now")
+    if unmarked(db, u, b.idem) or not mark_of(db, u): return {"ok": True, "clean": None}
+    r = kv_lock(db, "ad_unmarked", u.id, {"ids": []}); ids = (r.value or {}).get("ids", [])
+    if b.idem in ids: return {"ok": True, "clean": None}
+    r.value = {"ids": [b.idem, *ids][:200]}; db.flush()      # saved together with the count below, or not at all
+    return {"ok": True, "clean": K.use(K.UseIn(tool="clean", payPaise=b.payPaise, idem="ad:" + b.idem[:56]), u, db)}
+
+
 # ---------------------------------------------------------------- the video
 SIZES = {"story": (720, 1280), "post": (720, 900), "square": (720, 720), "wide": (1280, 720)}
 EFFECTS = ("drop", "turn", "zoom", "open", "rise", "roll", "pop", "page")
@@ -200,6 +247,7 @@ class VideoIn(BaseModel):
     layers: Layers | None = None; pages: list[str] = Field(default_factory=list, max_length=6)      # pages: finished pictures, shown one after another
     size: Literal["story", "post", "square", "wide"] = "story"; effect: Literal["drop", "turn", "zoom", "open", "rise", "roll", "pop", "page"] = "drop"; sec: int = Field(default=6, ge=5, le=30)
     sound: str | None = Field(default=None, max_length=40); voice: str | None = Field(default=None, max_length=200, pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
+    ad: str = Field("", max_length=60); own: str = Field("", max_length=40)      # ad: the id an unmark was made for; own: the shop's own words as the mark
 
 def _png(b64: str, size: tuple[int, int]):
     from PIL import Image
@@ -223,7 +271,7 @@ def moves(effect: str, W: int, H: int, x: int, y: int, w: int, h: int, sec: int)
         return f"rotate=a='-(1-{e})*2*PI':c=none:ow={d}:oh={d}", f"{cx}-overlay_w/2-({int(cx) + d})*(1-{e})", f"{cy}-overlay_h/2"
     return size(p := "(if(lt(t,0.9),1.12*clip((t-0.5)/0.4,0.001,1),1.12-0.12*clip((t-0.9)/0.2,0,1)))", p), *mid      # pop
 
-def build(b: VideoIn, d: str, audio: str | None, voice: str | None) -> list[str]:
+def build(b: VideoIn, d: str, audio: str | None, voice: str | None, mark: dict | None = None) -> list[str]:
     from PIL import Image
     from .render import FFMPEG
     W, H = SIZES[b.size]; sec = next(n for n in range(5, 31) if n >= b.sec); inputs: list[str] = []; graph: list[str] = []; n = 0      # sec: our own number
@@ -247,6 +295,10 @@ def build(b: VideoIn, d: str, audio: str | None, voice: str | None) -> list[str]
             elif name == "words": f, ox, oy = "format=rgba,fade=t=in:st=1.3:d=0.5:alpha=1", str(x), f"{y}+{H // 24}*pow(1-clip((t-1.3)/0.7,0,1),3)"
             else: f, ox, oy = moves("pop", W, H, x, y, w, h, sec); f = f.replace("t-0.5", "t-2.1").replace("t-0.9", "t-2.5").replace("lt(t,0.9)", "lt(t,2.5)")
             graph.append(f"[{i}:v]{f}[l{i}]"); graph.append(f"{last}[l{i}]overlay=x='{ox}':y='{oy}':eval=frame{':enable=' + chr(39) + 'gte(t,2.1)' + chr(39) if name == 'price' else ''}[o{i}]"); last = f"[o{i}]"
+    if mark:
+        from . import watermark as WM
+        p = os.path.join(d, "mark.png"); WM.draw(mark, round(W * mark["share"]), p); i = add(Image.open(p).convert("RGBA"), "mark2.png")
+        graph.append(f"{last}[{i}:v]overlay=x={ {'left': str(MARK_PAD), 'center': '(W-w)/2'}.get(mark['side'], f'W-w-{MARK_PAD}') }:y=H-h-{MARK_PAD}[om]"); last = "[om]"
     graph.append(f"{last}format=yuv420p[v]"); sounds = []
     for path, vol in ((audio, 0.35 if voice else 1), (voice, 1)):
         if path: inputs.extend([*(["-stream_loop", "-1"] if path == audio else []), "-i", path]); graph.append(f"[{n}:a]volume={vol},apad,atrim=0:{sec},asetpts=N/SR/TB[a{n}]"); sounds.append(f"[a{n}]"); n += 1
@@ -268,11 +320,12 @@ def video(b: VideoIn, u: M.User = Depends(write_limit("upload_init")), db: Sessi
         if ME._own(db, u, b.voice).kind != "audio": raise HTTPException(400, "Choose a voice recording")
         voice = render.path_of(b.voice)
         if not voice: raise HTTPException(404, "That recording isn't here any more")
+    look = None if unmarked(db, u, b.ad) else mark_of(db, u, b.own)      # the server puts the mark on itself: the app sends the parts without it
     db.commit()      # nothing is held while the video is made
     if not _one.acquire(timeout=20): render.release(voice); raise HTTPException(503, "Another video is being made. Please try again in a moment")
     try:
         with tempfile.TemporaryDirectory(prefix="lvadvid") as d:
-            try: subprocess.run(build(b, d, audio, voice), check=True, timeout=150, capture_output=True)
+            try: subprocess.run(build(b, d, audio, voice, look), check=True, timeout=150, capture_output=True)
             except (subprocess.SubprocessError, OSError): raise HTTPException(503, "The video couldn't be made just now. Try again, or save the picture.")
             with open(os.path.join(d, "out.mp4"), "rb") as f: mp4 = f.read()
     finally: _one.release(); render.release(voice)
