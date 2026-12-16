@@ -8,7 +8,7 @@ export type DField = { key: string; label: string; max: number; lines?: number; 
 export type Look = { key: string; name: string; bg: string; ink: string; soft: string; accent: string; onAccent: string };
 export type Op =
   | { t: 'rect'; x: number; y: number; w: number; h: number; fill: string; r?: number; opacity?: number }
-  | { t: 'text'; x: number; y: number; size: number; fill: string; text: string; weight?: '400' | '700' | '800'; anchor?: 'start' | 'middle' | 'end' }
+  | { t: 'text'; x: number; y: number; size: number; fill: string; text: string; weight?: '400' | '700' | '800'; anchor?: 'start' | 'middle' | 'end'; /** other letters than the page's own */ face?: string }
   | { t: 'photoText'; x: number; y: number; size: number; text: string; px: number; py: number; w: number; h: number }      // the photo seen only through the words
   | { t: 'circle'; x: number; y: number; r: number; fill: string }
   | { t: 'path'; d: string; fill?: string; stroke?: string; sw?: number; opacity?: number }
