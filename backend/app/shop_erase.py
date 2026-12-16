@@ -8,7 +8,7 @@ from .models import now_ms
 
 def erase(db: Session, uid: str) -> None:
     for h in db.scalars(select(S.ShopHold).where(S.ShopHold.user_id == uid, S.ShopHold.state == "held").order_by(S.ShopHold.stock_id).with_for_update()):      # what they held can be sold again
-        db.execute(update(S.ShopStock).where(S.ShopStock.id == h.stock_id).values(held=S.ShopStock.held - h.qty)); h.state = "free"
+        db.execute(update(S.ShopStock).where(S.ShopStock.id == h.stock_id).values(held=S.ShopStock.held - h.qty)); h.state = "freed"
     mine = select(S.ShopOrder.id).where(S.ShopOrder.buyer_id == uid); parts = select(S.ShopOrderPart.id).where(S.ShopOrderPart.order_id.in_(mine))
     db.execute(update(S.ShopOrderPart).where(S.ShopOrderPart.order_id.in_(mine)).values(collect_code=None, door_code=None), execution_options={"synchronize_session": False})
     db.execute(update(S.ShopOrder).where(S.ShopOrder.buyer_id == uid).values(address=None, place={}, call_on_arrival=False, url=None))

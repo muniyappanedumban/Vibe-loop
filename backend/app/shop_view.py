@@ -1,0 +1,114 @@
+"""A product as a buyer sees it: price, stock, and how it can come. Quick is said only when it is true: open now, in stock, near enough, and somebody can bring it."""
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+from . import models as M, models_shop as S, shop_base as B, shop_stock as K
+from .leaving import away_sql
+from .shop_money import half_up
+
+I, ST = S.ShopItem, S.ShopStore
+
+def drivers(db: Session, s: S.ShopStore) -> bool:
+    """Somebody who could bring it now (vibeloop6's shop_drivers; without it nobody)."""
+    try: from .shop_drivers import free_drivers
+    except ImportError: return False
+    return bool(free_drivers(db, s.lat, s.lng, s.pin, "food" if s.kind == "food" else "stores", store_id=s.id))
+
+def visible(u: M.User):
+    """The conditions of every list a buyer reads. Join shop_stores and users to it."""
+    return (I.state == "live", M.Product.active.is_(True), ST.state == "open", M.User.suspended.is_(False), M.User.settings["deletedAt"].as_string().is_(None), away_sql(ST.owner_id, u.id))
+def base(): return select(I, M.Product, ST).join(M.Product, M.Product.id == I.product_id).join(ST, ST.id == I.store_id).join(M.User, M.User.id == ST.owner_id)
+
+class Look:
+    """One request of one buyer: switches, stores, stock and taxes are asked once."""
+    def __init__(self, db: Session, u: M.User, at: dict | None = None):
+        self.db, self.u, self.at, self.now = db, u, at or {}, M.now_ms(); self._on: dict = {}; self._ways: dict = {}; self.stock: dict = {}; self.kinds: dict = {}; self._var: dict = {}
+        self.wished: set = set(); self._own: dict | None = None
+    def on(self, part: str, s: S.ShopStore | None = None) -> bool:
+        k = (part, s.id if s else None)
+        if k not in self._on: self._on[k] = B.on(self.db, self.u, part, s)
+        return self._on[k]
+    def load(self, rows) -> "Look":
+        ids = [p.id for _, p, _ in rows]
+        if not ids: return self
+        self.stock |= K.rows(self.db, [(i, "") for i in ids])
+        for v in self.db.scalars(select(S.ShopVariant).where(S.ShopVariant.product_id.in_(ids), S.ShopVariant.active.is_(True)).order_by(S.ShopVariant.pos)): self._var.setdefault(v.product_id, []).append(v)
+        if miss := {i.kind_id for i, _, _ in rows if i.kind_id} - set(self.kinds): self.kinds |= {k.id: k for k in self.db.scalars(select(S.ShopKind).where(S.ShopKind.id.in_(miss)))}
+        if self.on("shopWishes"): self.wished |= set(self.db.scalars(select(S.ShopWish.product_id).where(S.ShopWish.user_id == self.u.id, S.ShopWish.product_id.in_(ids))))
+        return self
+    def sizes(self, pid: str) -> list[S.ShopVariant]: return self._var.get(pid, [])
+
+    def bps(self, i: I) -> int: return i.gst_bps if i.gst_bps is not None else (k.gst_bps or 0) if (k := self.kinds.get(i.kind_id)) else 0
+    def price(self, i: I, p: M.Product, v: S.ShopVariant | None = None, qty: int = 1) -> int | None:
+        """One piece with GST inside. None: the store hasn't set it."""
+        n = v.price if v and v.price is not None else p.price or None
+        if n is None: return None
+        if self.on("shopBulk"):
+            for b in sorted(i.bulk or [], key=lambda b: b["from"]):
+                if qty >= b["from"] and b["price"] < n: n = b["price"]
+        return self.gross(i, n)
+    def gross(self, i: I, n: int | None) -> int | None: return None if n is None else n if i.gst_included else n + half_up(n * self.bps(i), 10_000)
+    def was(self, i: I, p: M.Product, v: S.ShopVariant | None, now: int | None) -> int | None:
+        w = self.gross(i, v.was if v and v.was is not None else i.was); return w if w and now is not None and w > now else None
+
+    def parts_of(self, i: I, qty: int = 1, variant: str = "") -> list[tuple[str, str, int]]:
+        """What leaves the shelf: the product, or everything inside a combo."""
+        return [(c["productId"], c.get("variantId") or "", c["qty"] * qty) for c in i.combo] if i.combo else [(i.product_id, variant or "", qty)]
+    def free(self, r: S.ShopStock | None) -> int | None:
+        """What this person can buy: the free pieces and those kept for them on their own pay page."""
+        if r is None: return None
+        if self._own is None: self._own = dict(self.db.execute(select(S.ShopHold.stock_id, func.sum(S.ShopHold.qty)).where(S.ShopHold.user_id == self.u.id, S.ShopHold.state == "held").group_by(S.ShopHold.stock_id)).all())
+        return r.on_hand - r.held + self._own.get(r.id, 0)
+    def left(self, i: I, variant: str = "") -> int | None:
+        """Pieces that can be bought now; None = not counted."""
+        ps = self.parts_of(i, 1, variant); miss = [(p, v) for p, v, _ in ps if (p, v) not in self.stock]
+        if miss:
+            got = K.rows(self.db, miss); self.stock |= {k: got.get(k) for k in {*miss, *got}}
+        ns = [n // q for p, v, q in ps if (n := self.free(self.stock.get((p, v)))) is not None]
+        sizes = self.sizes(i.product_id)
+        if not variant and not i.combo and sizes:      # a product with sizes: all of them together
+            got = [self.free(self.stock.get((i.product_id, v.id))) for v in sizes]
+            return None if None in got else sum(got)
+        return min(ns) if ns else None
+
+    def store_ways(self, s: S.ShopStore) -> dict[str, str | None]:
+        """service -> why it can't be chosen now, None = it can."""
+        if s.id in self._ways: return self._ways[s.id]
+        out = {}; hours = B.open_now(s, self.now)["open"]; paused = (s.paused_until or 0) > self.now
+        far = B.km(self.at.get("lat"), self.at.get("lng"), s.lat, s.lng)
+        for w in s.services or []:
+            if not self.on(B.PART_OF[w], s): continue      # an OFF part is not drawn
+            why = "The store is paused" if paused else None
+            if w == "quick" and not why:
+                why = ("The store is closed now" if not hours else "Add your address first" if far is None else "Your address is too far for Quick" if far > (s.quick_km or 3)
+                       else None if s.self_delivery or drivers(self.db, s) else "Nobody is free to bring it now")
+            out[w] = why
+        self._ways[s.id] = out; return out
+    def ways(self, i: I | None, s: S.ShopStore) -> list[dict]:
+        have = self.store_ways(s); allowed = i.services if i and i.services is not None else s.services or []
+        note = {"quick": "Today", "standard": self.days(s), "courier": self.days(s), "collect": s.address or None}
+        return [{"id": w, "name": B.NAMES[w], "note": note[w], "fee": None, "open": have[w] is None, "why": have[w]} for w in B.PART_OF if w in have and w in allowed]
+    def days(self, s: S.ShopStore) -> str | None:
+        n = (s.settings or {}).get("days"); return None if not isinstance(n, int) else "Tomorrow" if n == 1 else f"In {n} days"
+    def order_ways(self, i: I, s: S.ShopStore) -> list[str]:
+        w = i.order_ways if i.order_ways is not None else s.order_ways or []
+        return [x for x in ("loopvib", "outside", "store") if x in w and (x != "outside" or (i.url or s.site_url or s.app_url) and self.on("shopLinks", s))]
+
+    def card(self, i: I, p: M.Product, s: S.ShopStore) -> dict:
+        ws = self.ways(i, s); ow = self.order_ways(i, s); left = self.left(i); price = self.price(i, p)
+        quick = any(w["id"] == "quick" and w["open"] for w in ws) and left != 0 and "loopvib" in ow; way = "quick" if quick else "online" if ow == ["outside"] else "standard"
+        return {"id": p.id, "name": p.title, "picture": (i.pictures or [p.preview_url or p.media_url])[0], "price": price, "was": self.was(i, p, None, price), "store": {"id": s.id, "name": s.name, "checked": True}, "km": B.km(self.at.get("lat"), self.at.get("lng"), s.lat, s.lng),
+                "way": way, "reach": "Today" if quick else self.days(s) if way == "standard" else None, "stock": left, "stars": round(i.stars_sum / i.stars_n, 1) if i.stars_n and self.on("shopReviews") else None, "reviews": i.stars_n if self.on("shopReviews") else 0,
+                "url": i.source_host or None if way == "online" else None, "kind": i.kind_id, "wished": p.id in self.wished}
+    def full(self, i: I, p: M.Product, s: S.ShopStore) -> dict:
+        c = self.card(i, p, s); combo = []
+        if i.combo and self.on("shopCombos", s):
+            names = dict(self.db.execute(select(M.Product.id, M.Product.title).where(M.Product.id.in_([x["productId"] for x in i.combo]))).all()); combo = [{"name": names.get(x["productId"], ""), "qty": x["qty"]} for x in i.combo]
+        ret = {"allowed": not i.no_return, "days": i.return_days, "text": "No return for this product. Damaged, wrong, missing or spoilt: you can always report it." if i.no_return else f"Return within {i.return_days} days" if i.return_days else "Ask the store about returns"}
+        det = [*({"name": n, "value": v} for n, v in (("Brand", i.brand), ("Size of the pack", i.unit), ("Weight", f"{i.grams} g" if i.grams else "")) if v), *(i.details or [])]
+        return {**c, "pictures": [*(i.pictures or []), *(i.videos or [])] or ([c["picture"]] if c["picture"] else []), "about": p.desc, "gst": i.gst_included or bool(self.bps(i)),
+                "variants": [{"id": v.id, "name": v.name, "price": (n := self.price(i, p, v)), "was": self.was(i, p, v, n), "stock": self.left(i, v.id)} for v in self.sizes(p.id)], "details": det, "ways": self.ways(i, s), "returns": ret,
+                "asks": {"chat": True}, "orderWays": self.order_ways(i, s), "combo": combo, "bulk": [{"from": b["from"], "price": self.gross(i, b["price"])} for b in i.bulk or []] if self.on("shopBulk", s) else []}
+
+def one(db: Session, u: M.User, pid: str) -> tuple | None: return (r := db.execute(base().where(I.product_id == pid, *visible(u))).first()) and tuple(r)
+def many(db: Session, u: M.User, ids: list[str]) -> list[tuple]:
+    got = {r[0].product_id: tuple(r) for r in db.execute(base().where(I.product_id.in_(ids), *visible(u)))} if ids else {}; return [got[i] for i in ids if i in got]
