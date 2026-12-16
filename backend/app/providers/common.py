@@ -25,6 +25,13 @@ def body_of(name: str, r) -> dict:
     if not isinstance(j, dict): raise ProviderError(f"{name} sent an unreadable answer")
     return j
 
+def phone10(v: str | None) -> str | None:
+    """An Indian mobile number as the gateways want it: ten digits. Another country's number keeps its plus sign."""
+    d = "".join(c for c in (v or "") if c.isdigit())
+    if len(d) == 10 and d[0] in "6789": return d
+    if len(d) == 12 and d.startswith("91") and d[2] in "6789": return d[2:]
+    return f"+{d}" if (v or "").strip().startswith("+") and len(d) >= 8 else None
+
 def made(name: str, ref, url) -> dict:
     if not ref or not url: raise ProviderError(f"{name} answered without a payment link")
     return {"ref": ref, "url": url}

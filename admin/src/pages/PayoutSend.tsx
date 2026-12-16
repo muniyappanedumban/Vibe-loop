@@ -13,7 +13,7 @@ const rs = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigit
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' IST';
 
 type Live = { live: boolean; gateways: { name: string; set: boolean; webhookSet: boolean; mode: 'test' | 'live' | null; source: 'server' | 'admin' | null }[] };
-/** Taking real money from customers: are the keys there, test or live, and the owner's switch (OFF until the owner allows it). Keys are never shown. */
+/** Taking real money from customers: are the keys there, test or live, and the owner's switch (OFF until the owner activates a payment company). Keys are never shown. */
 export function PayLive() {
   const { ApiErr } = KIT; const q = useApi<Live>('/admin/money/live'); const me = useApi<{ role: string }>('/admin/me/permissions'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   if (q.error) return <ApiErr msg={q.error} retry={q.reload} />;
@@ -23,7 +23,7 @@ export function PayLive() {
   return <div className="banner"><p><b>Customer payments</b></p>
     {q.data.gateways.map(g => <p key={g.name}>{({ razorpay: 'Razorpay', cashfree: 'Cashfree', phonepe: 'PhonePe', paytm: 'Paytm', payu: 'PayU' } as Record<string, string>)[g.name] ?? g.name}: {g.set ? `keys set (${g.source === 'server' ? 'server secrets' : 'saved in admin'}), ${g.mode === 'live' ? 'LIVE: real money' : 'test: no real money'}, webhook secret ${g.webhookSet ? 'set' : 'not set'}` : 'keys not set'}.</p>)}
     <p>Taking real money is {q.data.live ? <b>ALLOWED by the owner</b> : 'refused by the server until the owner allows it'}.</p>
-    {q.data.live ? <button className="btn sm" disabled={busy} onClick={() => set(false)}>Stop live payments</button> : me.data?.role === 'owner' ? <a className="btn sm ghost" href="#/finance">Steps before real payments</a> : null}
+    {q.data.live ? <button className="btn sm" disabled={busy} onClick={() => set(false)}>Stop live payments</button> : me.data?.role === 'owner' ? <a className="btn sm ghost" href="#/finance">Open Payments</a> : null}
     {msg ? <p role="alert">{msg}</p> : null}</div>;
 }
 

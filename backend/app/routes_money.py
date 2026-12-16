@@ -97,15 +97,27 @@ def usable(db: Session, p: str | None) -> bool:
     return connect.policy(db, p)["enabled"] and not connect.global_state(db).get("emergencyOff")
 
 
-def checkout_provider(db: Session) -> str:
+def payer_phone(u: M.User | None) -> str | None:
+    """The number the gateway needs: the one proven at sign-up; else the one written in the profile."""
+    from .providers.common import phone10
+    return (phone10(u.phone) or phone10((u.profile or {}).get("phone"))) if u else None
+
+def lacks(u: M.User, p: str) -> str | None:
+    """What this gateway must have from a person and this person hasn't given, in words for them."""
+    from .v2common import real_email
+    if p == "cashfree" and not payer_phone(u): return "Add your mobile number in Account first, then pay. Nothing was charged."
+    if p == "payu" and not real_email(u.email): return "Add your email address in Account first, then pay. Nothing was charged."
+    return None
+
+def checkout_provider(db: Session, u: M.User | None = None) -> str:
     """ONE LIST 684, one checkout: the server picks the gateway, never the person. The admin's Connect routes for payments
     (primary, then fallback) are tried in order; a gateway counts only when its keys are stored AND its switch is on."""
     from . import connect
     from .providers.adapters import ADAPTERS
     r = connect.routes(db).get("payments") or {}
     order = [p for p in (r.get("primary"), r.get("fallback"), "razorpay", "cashfree") if p in ADAPTERS]
-    for p in dict.fromkeys(order):
-        if usable(db, p): return p
+    open_ = [p for p in dict.fromkeys(order) if usable(db, p)]
+    if open_: return next((p for p in open_ if u is None or not lacks(u, p)), open_[0])      # a gateway that can take this person goes first
     return "razorpay"   # none usable: the sandbox (staging) or the 409 below answers
 
 
@@ -131,7 +143,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     from .providers.adapters import ADAPTERS
     if provider and provider not in ADAPTERS: raise HTTPException(400, "Unknown payment gateway")   # a name no gateway has is refused, never swapped (test_pay_order_safety)
     # Old apps still send a provider: it is used only if the admin has it switched on; otherwise the server picks (vibeloop2 M1)
-    provider = provider if usable(db, provider) else checkout_provider(db)
+    provider = provider if usable(db, provider) and not lacks(u, provider) else checkout_provider(db, u)
     from . import connect
     if connect.global_state(db).get("emergencyOff"):   # also in staging's sandbox, so a check of the switch shows what production would do
         raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
@@ -144,6 +156,7 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
     # The sandbox reaches none, so it isn't asked. NOT behind this switch, on purpose: refunds (money already taken must be returnable),
     # asking a gateway what became of an earlier order, and payouts (their own stops: payouts_stopped, the owner's live switch, NO_PAYMENTS).
     if cfg: gate(db, u, "money")
+    if cfg and (w := lacks(u, provider)): raise HTTPException(409, w)
     methods = pay_methods.check_order(db, amount)  # ADMIN-4
     if not cfg and not sandbox.enabled():
         if any(get_config(db, p) for p in ADAPTERS): raise HTTPException(503, "Payments are paused right now. Nothing was charged. Please try again later.")
@@ -167,7 +180,8 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
                 "message": "Opens the sandbox checkout (staging — no real money)."}
     audit(db, u.handle, "order.create", f"{o.id} {kind} {amount} {currency} via {provider}")
     oid, handle, args = o.id, u.handle, dict(order_id=o.id, amount=amount, currency=currency, description=description, email=__import__("app.v2common", fromlist=["x"]).real_email(u.email), name=u.name, methods=methods, expires_at=(o.at + link_ttl_ms(db)) // 1000)
-    if provider == "cashfree": args["phone"] = (u.profile or {}).get("phone")
+    if provider == "cashfree": args["phone"] = payer_phone(u)
+    if not own_page(provider): args["back"] = __import__("app.pay_pages", fromlist=["back_url"]).back_url(o.id)
     db.commit()  # from here the order exists whatever happens to the call; no lock or transaction is held during it
     try:
         if own_page(provider):      # the gateway itself is asked when the person opens our page
