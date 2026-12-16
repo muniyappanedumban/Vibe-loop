@@ -23,7 +23,7 @@ def low(db: Session, r: S.ShopStock, before: int) -> None:
     if r.low_at is None or not now <= r.low_at < before: return
     from .shop_base import people_of, tell
     p, s = db.get(M.Product, r.product_id), db.get(S.ShopStore, r.store_id)
-    for uid in people_of(db, s, "stock", "products"): tell(db, uid, "Almost sold out", f"{p.title}: {now} left", "ShopStock", s.id)
+    for uid in people_of(db, s, "stock", "products"): tell(db, uid, "Almost sold out", f"{p.title}: {now} left", "ShopStoreStock", s.id)
     from .shop_orders import event
     event(db, s, "shop.stock.low", {"productId": p.id, "variantId": r.variant_id or None, "left": now})
 

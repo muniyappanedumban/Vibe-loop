@@ -491,7 +491,8 @@ import { ShopStorePapers } from '../../shop/StorePapers';
 import { CommentLinks, WordMessages } from '../CommentLinks';      // word_link.py, OFF
 Object.assign(ADDON_SCREENS, { CommentLinks, WordMessages });
 import { ShopPlans } from '../../shop/StorePlans';
-Object.assign(ADDON_SCREENS, { ShopPlans });
+import { ShopStoreAlerts } from '../../shop/StoreAlerts';
+Object.assign(ADDON_SCREENS, { ShopPlans, ShopStoreAlerts });
 Object.assign(ADDON_SCREENS, { ShopStores, ShopStoreOpen, ShopStoreHome, ShopStoreOrders, ShopStoreOrder, ShopStoreProducts, ShopStoreProduct, ShopStoreAdd, ShopStoreStock, ShopStorePeople, ShopStoreSettings, ShopStoreKitchen, ShopStoreLogo, ShopStoreMoney, ShopStoreOffers, ShopStorePage, ShopStorePapers, ShopHelp });
 // The shop, the buyer's side (features.shop, OFF): finding, one product, buying, my orders, and what a person wants to see
 import { ShopHome, ShopKinds, ShopSearch, ShopNear } from '../shop/Find';
@@ -500,3 +501,6 @@ import { ShopCart, ShopCheckout } from '../shop/Buy';
 import { ShopOrders, ShopOrder, ShopProblem, ShopBill } from '../shop/Orders';
 import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings } from '../shop/Mine';
 Object.assign(ADDON_SCREENS, { ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
+import { ShopTrack } from '../../shop/ShopTrack';
+Object.assign(ADDON_SCREENS, { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopTrack });

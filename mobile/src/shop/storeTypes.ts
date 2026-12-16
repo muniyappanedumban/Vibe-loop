@@ -39,3 +39,5 @@ export type StoreOffer = { id: string; code: string | null; name: string; text: 
 export type PlanCost = { lines: { kind: string; gross: number; tax: number; notSet?: boolean }[]; total: number; tax: number; notSet: string[]; backIfNo: number };
 export type PlanOffer = { id: string; name: string; days: number; price: number | null; what: { lines?: string[]; level?: string; bannerDays?: number }; trialDays: number; cost: PlanCost };
 export type PlanUse = { id: string; planId: string; name: string; state: string; from: number; until: number; storeId: string | null };
+/** How a new order rings: for the store, and for each person who works with the orders. */
+export type StoreAlerts = { on: boolean; from: string | null; to: string | null; mayChange: boolean; seconds: number; people: { id: string; name: string; me: boolean; on: boolean }[] };

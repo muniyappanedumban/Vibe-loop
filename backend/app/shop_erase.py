@@ -26,6 +26,7 @@ def erase(db: Session, uid: str) -> None:
     db.execute(delete(Review).where(Review.author_id == uid, Review.type == "product"), execution_options={"synchronize_session": False})
     from .shop_reviews import recount
     for pid in sorted(rated): recount(db, pid)
+    from .models import KV; db.execute(delete(KV).where(KV.ns == "shopquiet", KV.key.like(f"{uid}:%")))      # their choice about ringing orders
     stores = select(S.ShopStore.id).where(S.ShopStore.owner_id == uid)
     db.execute(update(S.ShopItem).where(S.ShopItem.store_id.in_(stores), S.ShopItem.state != "blocked").values(state="hidden"), execution_options={"synchronize_session": False})
     db.execute(update(S.ShopStore).where(S.ShopStore.owner_id == uid).values(state="closed", about="", logo=None, banner=None, address="", pin="", town="", district="", lat=None, lng=None, hours={}, site_url=None, app_url=None, settings={}))
