@@ -1,4 +1,5 @@
 import { useReduceMotion } from '../lib/motion';
+import { storyRoom } from '../lib/storyRoom';
 import { AddYoursCard } from '../components/StoryMore';
 import { HandsFreeChip, QuizSays, quizWord, useHandsFree } from './MoreParts';
 import { hideBars } from '../lib/videoBars';
@@ -778,6 +779,7 @@ function SparksScreen({ navigation, start }: any) {
   // R187 s21: a repost Blink has no media of its own; with blinkReposts on and the server's `repost` card present it draws the ORIGINAL
   // (media, lens, place, layers) through the same calls; otherwise exactly today's Blink.
   const rp: any = sp && repostOn && !sp.mediaUrl ? (sp as any).repost : null;   // only the drawing fields: the Blink stays the reposter's (author, id, text)
+  const [middle, setMiddle] = useState(0); const [rows, setRows] = useState(0); const wasTight = useRef('');   // the poll and stickers stay above the comments, Repost and reply rows
   const [opened, setOpened] = useState<{ id: string; mediaUrl: string } | null>(null); const closed = sp ? closedFor(sp, sp.by === 'me') : null; const looking = !!closed && opened?.id === sp!.id;   // a Story with a look limit (blinkLimits)
   useEffect(() => { if (!opened) return; const t = setTimeout(() => setOpened(null), (closed?.sec ?? 10) * 1000); return () => clearTimeout(t); }, [opened]); useEffect(() => setOpened(null), [i]);
   const shown: any = looking ? { ...sp, mediaUrl: opened!.mediaUrl } : rp ? { ...sp, mediaUrl: rp.mediaUrl, hue: rp.hue, lens: rp.lens, place: rp.place, layers: rp.layers } : sp;
@@ -798,7 +800,8 @@ function SparksScreen({ navigation, start }: any) {
       <Pressable onPress={() => { setAdOn(false); setI(x => x + 1); }} style={{ position: 'absolute', right: 16, bottom: 48, backgroundColor: 'rgba(255,255,255,.9)', borderRadius: 18, paddingHorizontal: S.lg, paddingVertical: 10 }} accessibilityRole="button"><Text style={{ fontWeight: '700', color: INK_ON_LIGHT }}>{$t("app.screens.Social.continue", "Continue ›")}</Text></Pressable>
     </View>);
   if (!sp || !c) return null;
-  const vote = st.votes[sp.id];
+  const vote = st.votes[sp.id]; const rowsAt = ins.bottom + (simple ? 84 : 140);
+  const room = storyRoom({ screen: winH, top: ins.top + (simple ? 120 : 68), bottom: rowsAt, middle, rows }), tight = room.tight || wasTight.current === sp.id; if (room.tight) wasTight.current = sp.id;   // once folded it stays folded for this Story: no jumping
   return (
     <View {...pull} style={{ flex: 1, backgroundColor: '#000' }}>
       <View style={StyleSheet.absoluteFill}>{isAudioUrl(shown.mediaUrl) ? <View style={{ flex: 1, backgroundColor: `hsl(${shown.hue}, 55%, 32%)`, alignItems: 'center', justifyContent: 'center', padding: 30 }} accessibilityLabel={$t("app.screens.Social.voice_blink", "Voice Blink")}><Icon name="music" size={56} color="#fff" /><View style={{ width: '90%', marginTop: 20 }}><VoicePlayer uri={mediaUri(shown.mediaUrl)!} me /></View></View> : isVideoUrl(shown.mediaUrl) ? <VideoClip key={sp.id} uri={mediaUri(shown.mediaUrl)!} lens={lensOf(shown)} city={shown.place} h={2000} sound active={!held} /> : <Media uri={mediaUri(shown.mediaUrl)} hue={shown.hue} lens={lensOf(shown)} city={shown.place} h={winH} />}<CanvasText stickers={shown.layers} base={30} play={!held} /></View>
@@ -817,7 +820,7 @@ function SparksScreen({ navigation, start }: any) {
           <Pressable key={label} disabled={!show} accessibilityRole="button" accessibilityLabel={label} accessibilityElementsHidden={!show} onPress={go} style={{ width: 44, height: 44, borderRadius: R.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.28)', opacity: show ? 1 : 0 }}><Icon name={icon} size={20} color="#fff" /></Pressable>)}
       </View> : null}
       {isVideoUrl(shown.mediaUrl) ? <WatchSound style={{ position: 'absolute', right: 12, top: ins.top + 120 }} onOpen={setHeld} /> : null}
-      <View style={s.sparkCenter} pointerEvents="box-none">
+      <View style={s.sparkCenter} pointerEvents="box-none"><View pointerEvents="box-none" onLayout={e => { const h = Math.round(e.nativeEvent.layout.height); setMiddle(h); }} style={{ alignItems: 'center', alignSelf: 'stretch' /* starts at STORY_START */, transform: [{ translateY: -room.up }] }}>
         <Ev motionKey="glow.open_blink" kind="pop"><Ev motionKey="glow.next_blink" kind="pop" trigger={i}><Text style={s.sparkText}><MojiInline s={sp.text ?? ''} size={26} /></Text></Ev></Ev>
         {sp.poll ? (
           <Ev key={sp.id} motionKey="glow.blink_poll" kind="rise" style={s.poll}>
@@ -832,14 +835,14 @@ function SparksScreen({ navigation, start }: any) {
         ) : null}
         <AddYoursCard spark={sp} />
         <BlinkStickers sparkId={sp.id} mine={sp.by === 'me'} />
-      </View>
+      </View></View>
       <Ev motionKey="glow.quick_reactions" kind="rise" style={[s.sparkReact, { bottom: ins.bottom + 20 }]}>
         {useSocial.getState().reactionPack.slice(0, 6).map(id => (
           <Pressable accessibilityRole="button" key={id} onPress={() => setSent(id)} style={[s.sparkMoji, sent === id && { backgroundColor: 'rgba(200,244,90,0.3)' }]} accessibilityLabel={`React ${id}`}><VibeMoji id={id} size={34} /></Pressable>
         ))}
       </Ev>
       {closed && !looking ? <ClosedBlink key={sp.id} id={sp.id} left={closed.left} sec={closed.sec} onOpen={o => { useSocial.setState(s => ({ sparks: s.sparks.map(x => (x.id === sp.id ? { ...x, limit: { ...(x as any).limit, left: o.left } } : x)) })); setOpened({ id: sp.id, mediaUrl: o.mediaUrl }); }} /> : null}
-      <SparkExtras id={sp.id} to={String(sp.by)} mine={sp.by === 'me'} bottom={ins.bottom + (simple ? 84 : 140)} glow={simple} onSent={m => setSentMsg(m)} onTyping={setHeld} />
+      <SparkExtras id={sp.id} to={String(sp.by)} mine={sp.by === 'me'} bottom={rowsAt} glow={simple} tight={tight} onHeight={h => { if (!held) setRows(h); }} onSent={m => setSentMsg(m)} onTyping={setHeld} />
       {sentMsg ? <Text style={[s.sentT, { bottom: ins.bottom + 196 }]}>{sentMsg}</Text> : null}
       {sent ? <Mo motionKey="glow.r72_blinks_stories_reaction_float_up" now trigger={sent} style={[s.sentT, { bottom: ins.bottom + 84 }]}><Text style={{ color: '#fff', fontWeight: '700', textAlign: 'center' }}>{$t("app.screens.Social.reaction_sent_to", "Reaction sent to")} {c.name.split(' ')[0]}</Text></Mo> : null}
       {online() && sp.by !== 'me' && !sent && !(simple && viewersOn) ? <Pressable onPress={() => chat.newConv([sp.by], undefined, 'glow').then(cv => navigation.navigate('ChatRoom', { id: cv.id })).catch(() => {})} style={[s.replyChat, { bottom: ins.bottom + 84 }]} accessibilityRole="button"><Icon name="chat" size={16} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.screens.Social.reply_in_chat", "Reply in Chat")}</Text></Pressable> : null}
