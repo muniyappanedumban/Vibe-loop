@@ -6,6 +6,8 @@ Admin (perm config), every action audited:
   GET    /admin/sticker-packs                 every pack: draft and live
   PUT    /admin/sticker-packs/{pid} {title, art: [/media/ image urls], priceCode}   a DRAFT: images the drafter uploaded, scanned clean
   POST   /admin/sticker-packs/{pid}/publish   live; a DIFFERENT staff member than the drafter (two people, as prices)
+                                              and an approved rights record (Admin > Rights: type sticker, reference = the pack id). Without
+                                              one that is valid today the pack is neither published, listed nor sold; owners keep theirs
   POST   /admin/sticker-packs/{pid}/off       taken off sale; people who own it keep it
 Users:
   GET    /sticker-packs                       live packs, each with its price from the price book, or "not available" while the price
@@ -21,7 +23,7 @@ from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .feature_registry import META
 from .db import get_db
-from . import models as M
+from . import models as M, rights
 from .security import audit, current_user
 from .perms import perm
 
@@ -76,7 +78,7 @@ def published_art(db: Session) -> set[str]:
 def for_sale(db: Session, u: M.User, pid: str, code: str) -> bool:
     """Quote-time check (price_book.quote): the store is on, the pack is live, on sale, priced with this code, and not owned yet."""
     r = db.get(M.KV, (NS, pid)); lv = (r.value or {}).get("live") if r else None
-    return bool(_on(db, u) and lv and not lv.get("off") and lv.get("priceCode") == code and not owns(db, u.id, pid))
+    return bool(_on(db, u) and lv and not lv.get("off") and rights.usable(db, "sticker", pid) and lv.get("priceCode") == code and not owns(db, u.id, pid))
 
 
 def _price(db: Session, code: str) -> dict | None:
@@ -88,10 +90,10 @@ def _price(db: Session, code: str) -> dict | None:
 @router.get("/sticker-packs")
 def packs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not _on(db, u): raise HTTPException(404, "Not available")
-    out = []
+    out = []; free = rights.usable_ids(db, "sticker") if rights.settings(db)["enforce"] else None      # rights: asked once, not per pack
     for r in db.scalars(select(M.KV).where(M.KV.ns == NS).order_by(M.KV.key)):
         lv = (r.value or {}).get("live")
-        if not lv or lv.get("off"): continue
+        if not lv or lv.get("off") or free is not None and r.key not in free: continue
         p = _price(db, lv["priceCode"]); mine = owns(db, u.id, r.key)
         out.append({"id": r.key, "title": lv["title"], "art": lv["art"], "owned": mine, "price": p["price"] if p else None, "priceCode": p["code"] if p else None,
                     "available": mine or p is not None})
@@ -131,6 +133,7 @@ def publish(pid: str, a: M.User = Depends(perm("config")), db: Session = Depends
     r = _row(db, pid); d = r.value.get("draft")
     if not d: raise HTTPException(400, "Nothing drafted")
     if d.get("by") == a.id: raise HTTPException(403, "Another staff member must publish what you drafted")
+    if not rights.usable(db, "sticker", pid): raise HTTPException(409, f"First add the rights of this pack in Rights and have them approved (type sticker, reference {pid})")
     for url in d["art"]: mf = clean_image(db, url); go_public(db, mf, mf.owner_id)     # the one door that makes a file public, as its uploader
     hist = ([r.value["live"]] if r.value.get("live") else []) + list(r.value.get("history") or [])
     ver = 1 + max([h.get("version", 0) for h in hist] + [0])

@@ -6,6 +6,14 @@ from app.erase_extra import BY_PERSON
 from app.export_kv import GIVEN
 
 
+def rights(pid, status="APPROVED"):
+    """The pack's record in the rights register (filing and approving it is covered in test_rights.py)."""
+    from app.db import SessionLocal
+    from app.rights import MediaAsset
+    with SessionLocal() as db:
+        db.merge(MediaAsset(id="ra_" + pid, type="sticker", ref_id=pid, title=pid, rights_holder="LoopVib", source="own", license_name="Own work", perm_in_app=True, perm_edit=True, status=status, created_by="usr_admin", created_handle="@admin")); db.commit()
+
+
 def test_two_person_publish_no_price_not_available_and_ownership(client, riya, admin, monkeypatch):
     from app.db import SessionLocal
     from app.cache import cache
@@ -20,7 +28,12 @@ def test_two_person_publish_no_price_not_available_and_ownership(client, riya, a
     assert client.post("/admin/sticker-packs/diwali/publish", headers=admin).status_code == 403            # the drafter can't publish
     db = SessionLocal(); x = db.get(M.User, "u5"); x.role = "owner"; email = x.email; db.commit(); db.close()
     second = login(client, email)
+    r = client.post("/admin/sticker-packs/diwali/publish", headers=second)
+    assert r.status_code == 409 and "rights" in r.json()["detail"]                                         # RIGHTS-3: no approved rights, no publish
+    rights("diwali")
     assert client.post("/admin/sticker-packs/diwali/publish", headers=second).status_code == 200
+    rights("diwali", "SUSPENDED"); assert client.get("/sticker-packs", headers=riya).json()["items"] == []         # rights withdrawn: off the shelf at once
+    rights("diwali")
     p = client.get("/sticker-packs", headers=riya).json()["items"][0]
     assert p["title"] == "Diwali" and p["price"] is None and p["available"] is False and p["owned"] is False   # no price set: not for sale
     with SessionLocal() as db: grant(db, "usr_riya", "diwali", "ord_test"); grant(db, "usr_riya", "diwali", "ord_test"); db.commit()   # idempotent
@@ -57,6 +70,8 @@ def test_quote_needs_a_pack_and_only_the_webhook_path_grants_it(client, riya, da
     monkeypatch.setitem(BASE["features"], "stickerStore", True); cache.clear()
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack"}]}).status_code == 400        # no pack
     assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack", "pack": "nope"}]}).status_code == 400
+    assert client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack", "pack": "holi"}]}).status_code == 400   # no approved rights
+    rights("holi")
     q = client.post("/pricing/quote", headers=riya, json={"items": [{"code": "stickers.sticker_pack", "pack": "holi"}]})
     assert q.status_code == 200, q.text
     assert q.json()["lines"][0]["pack"] == "holi"

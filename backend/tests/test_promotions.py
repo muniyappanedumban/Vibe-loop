@@ -237,6 +237,9 @@ def test_events_count_only_for_what_was_served(client, admin, riya):
     assert send(client, riya, pid, "click")["accepted"] == 0
     r = reach(client, admin, pid)
     assert r["serve"] == {"events": 1, "accounts": 1, "devices": 1} and r["render"]["events"] == 1 and r["click"] == {"events": 20, "accounts": 1, "devices": 1}
+    steps = lambda: client.get(f"/admin/promotions/{pid}/reach", headers=admin).json()["people"]  # noqa: E731
+    assert steps() == {"offered": 1, "drawn": 1, "seen": 0}            # PROMO-4: people, not events; a tap alone is not "looked at"
+    assert send(client, riya, pid, "view2s")["accepted"] == 1 and send(client, riya, pid, "complete")["accepted"] == 1 and steps() == {"offered": 1, "drawn": 1, "seen": 1}
     assert client.post("/promos/events", json={"events": []}, headers=riya).status_code == 422
     assert client.post("/promos/events", json={"events": [one] * 51}, headers=riya).status_code == 422
     assert client.post("/promos/events", json={"events": [one]}).status_code == 401

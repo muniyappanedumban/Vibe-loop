@@ -13,6 +13,7 @@ import { BrandTools } from './BrandTools';
 import { PromoEdit } from './PromoEdit';
 import { PromoSeen, PromoSummary } from './PromoRules';
 import { NAMES } from '../promoRules';
+import { reachLine } from '../reachLine';
 import type { PromoFull } from '../promoEdit';
 
 type Settings = { enabled: boolean; killedAt: number | null; nonSkippable: boolean; maxNonSkipSec: number; nonSkipDailyCap: number; eventCap?: number;
@@ -22,7 +23,7 @@ type Brand = { id: string; name: string; slug: string; ownership: string; advert
 type Promo = PromoFull & { id: string; brandId: string; channel: string; klass: string; title: string; text: string; format: string; status: string; version: number;
   label: string; editedBy: string; reviewer: string | null; reason: string; mine?: boolean; modules: string[]; surfaces: string[]; updatedAt: number };
 type Version = { version: number; action: string; by: string; note: string; at: number };
-type Reach = { byType: Record<string, { events: number; accounts: number; devices: number }> };
+type Reach = { people?: { offered: number; drawn: number; seen: number }; byType: Record<string, { events: number; accounts: number; devices: number }> };
 type Rule = { id: string; title: string; body: string; createdBy: string; broadcast: boolean;
   rules: { version: number; active: boolean; priority: string; requireAck: boolean; once: boolean }; acks: Record<string, { accounts: number; devices: number }> };
 
@@ -186,7 +187,7 @@ function Detail({ id, version, go, reload }: { id: string; version: number; go: 
   return <Gate rs={[v, r]}>{() => <div className="row wrap" style={{ alignItems: 'flex-start', gap: 24 }}>
     <div><b className="small">Reach (accounts / devices)</b>
       {Object.keys(r.data!.byType).length === 0 ? <p className="muted small">Not served yet.</p> :
-        <ul>{Object.entries(r.data!.byType).map(([t, n]) => <li key={t}>{t}: {n.events} events · {n.accounts} accounts · {n.devices} devices</li>)}</ul>}</div>
+        <>{r.data!.people ? <p>{reachLine(r.data!.people)}</p> : null}<ul>{Object.entries(r.data!.byType).map(([t, n]) => <li key={t}>{t}: {n.events} events · {n.accounts} accounts · {n.devices} devices</li>)}</ul></>}</div>
     <div><b className="small">History</b><ul>{v.data!.map((x, i) => <li key={i}>v{x.version} {x.action} by {x.by} · {when(x.at)}{x.note && ` — ${x.note}`}
       {x.version < version && x.action !== 'rollback' && <button className="btn sm ghost" onClick={() => go(() => api(`/admin/promotions/${id}/rollback`, { method: 'POST', body: { version: x.version } }), `Rolled back to v${x.version} (back in review)`, reload)}>Roll back</button>}</li>)}</ul></div>
   </div>}</Gate>;

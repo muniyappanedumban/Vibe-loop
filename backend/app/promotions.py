@@ -352,7 +352,8 @@ def reach(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     """Reach Verification (spec §16): per event type, how many events, distinct accounts and distinct devices."""
     rows = db.execute(select(PromotionEvent.type, func.count(), func.count(func.distinct(PromotionEvent.user_id)), func.count(func.distinct(PromotionEvent.device_id)))
                       .where(PromotionEvent.promotion_id == pid).group_by(PromotionEvent.type)).all()
-    return {"promotionId": pid, "byType": {t: {"events": n, "accounts": acc, "devices": dev} for t, n, acc, dev in rows},
+    people = lambda *t: db.scalar(select(func.count(func.distinct(PromotionEvent.user_id))).where(PromotionEvent.promotion_id == pid, PromotionEvent.type.in_(t))) or 0  # noqa: E731
+    return {"promotionId": pid, "people": {"offered": people("serve"), "drawn": people("render"), "seen": people("view2s", "complete")}, "byType": {t: {"events": n, "accounts": acc, "devices": dev} for t, n, acc, dev in rows},
             "note": "serve = the server offered it (recorded by the server) · render = the app drew it · view2s / complete = seen · w5 = another 5 s of video watched (EM-16-052; watch time = w5 × 5 s, a lower bound, capped per person per day) · click = acted. "
                     "Measured, not estimated: app events count only for a promotion served to that person, on a device it was served to."}
 
