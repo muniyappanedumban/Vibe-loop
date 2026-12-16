@@ -15850,5 +15850,11 @@
   "app.lift.d.see_lift": "See the lift",
   "app.lift.d.best_paid": "Best paid for a kilometre",
   "app.lift.d.raji": "Ask RAJI",
-  "app.lift.d.raji_sub": "New requests, what is next, what you earned"
+  "app.lift.d.raji_sub": "New requests, what is next, what you earned",
+  "app.teacher.checked": "Checked by us",
+  "app.teacher.waiting": "A person on our team is looking at it",
+  "app.teacher.done": "People see “Checked by us” where you teach",
+  "app.teacher.again": "Not approved. You can ask again.",
+  "app.teacher.ask_sub": "For tutors. A person looks at your papers. It costs nothing.",
+  "app.teacher.ask": "Ask to be checked"
 }

@@ -3617,7 +3617,7 @@
   },
   "ownBills": {
     "name": "My bills",
-    "line": "Finished orders and rides of our apps and the shop in one list, by month. PDF and Excel, a list for the office, and sharing a cost in a chat."
+    "line": "Finished orders and rides of our apps and the shop in one list, by month. PDF, Excel, a list for the office, and sharing a cost in a chat."
   },
   "ownBillsFiles": {
     "name": "My bills: files",
@@ -3630,5 +3630,6 @@
   "ownBillsShare": {
     "name": "My bills: share a cost",
     "line": "Put a bill on the Tab of a chat, split between the people there."
-  }
+  },
+  "teacherCheck": {"name": "Teacher check", "line": "A tutor can ask to be checked. A person on the team says yes or no, and people see \"Checked by us\". It costs nothing."}
 }

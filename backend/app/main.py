@@ -1812,3 +1812,4 @@ from . import lift_parcels as _lift_parcels; app.include_router(_lift_parcels.ro
 from . import lift_money as _lift_money; app.include_router(_lift_money.router); _lift_money.ready()  # the fees of Lift, money back, receipts, tips as a note (lift, liftTips OFF)
 from . import lift_raji as _lift_raji, read_aloud as _read_aloud; app.include_router(_lift_raji.router); app.include_router(_read_aloud.router)  # RAJI in Lift (liftRaji), a ringing order read aloud (readAloud), all OFF
 from . import lift_chat as _lift_chat  # noqa: F401  the one chat of a lift, its alerts and calls (lift, OFF); runs with the shop's clock
+from . import teacher_check as _teacher_check; app.include_router(_teacher_check.router)  # "Checked by us" for tutors (teacherCheck, OFF)
