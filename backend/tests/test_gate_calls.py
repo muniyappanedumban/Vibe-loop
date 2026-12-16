@@ -184,6 +184,19 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     cache.clear()
     assert client.put("/admin/counted-views/rules", json={"values": {"minSec": 30}, "why": "gate calls"}, headers=admin).status_code == 202      # always a second person
     _the_shop(client, admin, monkeypatch)
+    from app.brands import Brand      # figures of our own brands: always a second person
+    from app import models as _Mo
+    from app.money_book import MoneyEntry
+    from sqlalchemy import select as _sel
+    with SessionLocal() as db: br = Brand(name="Gate brand", slug="gate-brand", ownership="own", status="active"); db.add(br); db.commit(); bb = br.id
+    with monkeypatch.context() as mp:
+        for k in ("money", "brandBooks"): mp.setitem(BASE["features"], k, True)
+        cache.clear(); day = __import__("app.activity", fromlist=["x"]).today(); one = {"rows": [{"day": day, "way": "in", "category": "Sales", "amount": 5}], "reason": "gate calls"}
+        q = client.post(f"/admin/brand-books/{bb}/rows", headers=admin, json=one); assert q.status_code == 202, q.text
+        from app import brand_books as BB
+        with SessionLocal() as db: BB._write(db, db.get(Brand, bb), BB.book(db, db.get(Brand, bb), lock=True), BB.RowsIn(**one), "a", db.get(_Mo.User, "u5")); e = db.scalar(_sel(MoneyEntry.id).order_by(MoneyEntry.at.desc()).limit(1))
+        assert client.post(f"/admin/brand-books/{bb}/rows/{e}/void", headers=admin, json={"reason": "gate calls"}).status_code == 202
+    cache.clear()
     assert TARGETS - set(asked) == set()
 
 

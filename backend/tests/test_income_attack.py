@@ -32,7 +32,7 @@ def earning(client, riya, monkeypatch):
     """Riya may earn by views: switches, an approved Earn application, the own yes, a large budget, large limits. No amount yet."""
     from app import monetize_eligibility, routes_earn
     from app.config_resolver import BASE
-    for k in ("money", "earn", "incomePage", "viewIncome", "adShare", "ads"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("money", "earn", "incomePage", "watchEvents", "qualifiedViews", "viewIncome", "adShare", "ads"): monkeypatch.setitem(BASE["features"], k, True)
     monkeypatch.setattr(monetize_eligibility, "eligible", lambda db, u: True); monkeypatch.setattr(routes_earn, "can_earn", lambda db, u, k: True)
     with SessionLocal() as db:
         for t in (income.IncomeEvent, income.IncomeRate): db.execute(delete(t))

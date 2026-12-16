@@ -16,9 +16,10 @@ def arjun(client): return login(client, "u4@demo.vibeloop.app")
 DAY = lambda n=0: (dt.date.fromisoformat(today()) + dt.timedelta(days=n)).isoformat()  # noqa: E731
 def turn(mp, *on):
     for k in ("moneyBook", "moneyTogether", "bizBills", "bizBillsMail", "brandBooks"): mp.setitem(BASE["features"], k, k in on)
+    if "brandBooks" in on: mp.setitem(BASE["features"], "money", True)      # it stands on the money switch
 def row(way="out", amount=10_000, category="Food", day=None, **v): return {"way": way, "amount": amount, "category": category, "day": day or DAY(), **v}
 def ok(r, code=200): assert r.status_code == code, r.text; return r.json()
-def me_of(client, h): return ok(client.get("/auth/me", headers=h))["id"]
+def me_of(client, h): return ok(client.get("/me", headers=h))["id"]
 def friends(*ids):
     with SessionLocal() as db:
         for a in ids:
@@ -178,7 +179,7 @@ def test_our_brands_in_one_report(client, admin, on):
 
 def test_brand_books_never_write_in_loopvibs(client, admin, on):
     with SessionLocal() as db: x = Brand(name="LoopVib", slug="loopvib", ownership="own", status="active") if not db.scalar(select(Brand).where(Brand.slug == "loopvib")) else db.scalar(select(Brand).where(Brand.slug == "loopvib")); db.add(x); db.commit(); i = x.id
-    assert client.post(f"/admin/brand-books/{i}/rows", json={"rows": [{"day": DAY(), "way": "in", "category": "Sales", "amount": 5}], "reason": "Not allowed here"}, headers=admin).status_code == 409
+    r = client.post(f"/admin/brand-books/{i}/rows", json={"rows": [{"day": DAY(), "way": "in", "category": "Sales", "amount": 5}], "reason": "Not allowed here"}, headers=admin); assert r.status_code == 409 and "Turn on" not in r.text, r.text
 
 def test_the_desk_has_counts_only(client, admin, riya, on):
     ok(client.post("/me/money/me/rows", json=row(note="very private words"), headers=riya)); r = client.get("/admin/money-books", headers=admin); assert r.status_code == 200 and "private words" not in r.text and r.json()["books"]["person"] >= 1 and client.get("/admin/money-books", headers=riya).status_code == 403

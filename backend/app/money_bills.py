@@ -119,7 +119,7 @@ def write(bid: str, x: BillIn, id: str = Query("", max_length=40), u: M.User = D
     """A draft, or the draft with this id again. A member with "adds" writes claims only, about what they paid."""
     b, r = _book(db, u, bid, *ADDS)
     if r == "adds" and x.kind != "claim": raise HTTPException(403, "The owner or a manager writes bills")
-    d = _one(db, u, b, r, id, lock=True) if id else D(book_id=b.id, by=u.id, log=[], seller={}, sums={}, lines=[])
+    d = _one(db, u, b, r, id, lock=True) if id else D(book_id=b.id, by=u.id, state="draft", log=[], seller={}, sums={}, lines=[])
     if d.state != "draft": raise HTTPException(409, "This bill was sent and can't be changed. Write a refund note instead")
     _put(db, u, b, d, x); db.add(d); db.commit(); return bill_json(d)
 
