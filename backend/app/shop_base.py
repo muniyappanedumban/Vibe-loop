@@ -15,7 +15,7 @@ NAMES = {"quick": "Quick delivery", "standard": "Normal delivery", "courier": "B
 NUMBERS = {"holdMin": (10, 1, 60, "Minutes a product is kept while the buyer pays"), "answerQuickMin": (5, 1, 120, "Minutes a store has to answer a Quick order"),
            "answerStandardH": (24, 1, 168, "Hours a store has to answer any other order"), "reportDays": (7, 1, 90, "Days to report a problem after delivery"), "codeTries": (5, 3, 10, "Wrong codes before staff must help"),
            "cartMost": (50, 5, 200, "Different products in one cart"), "checkProducts": (1, 0, 1, "Staff check every new product first (1 yes, 0 no)"),
-           "tellDays": (60, 1, 365, "Days we wait to say that something is back")}
+           "paperTries": (3, 1, 20, "How often a paper may be sent again without paying"), "paperAgainFee": (None, 0, 100_000, "Checking a paper again after that, in paise with GST")}
 
 def need(db: Session, u: M.User | None, part: str = "shop", store: S.ShopStore | None = None) -> None:
     SA.need(db, u, part, **place(store))
@@ -29,8 +29,7 @@ def setting(db: Session, name: str) -> int: return settings(db)[name]
 def rule(db: Session, name: str, store: S.ShopStore | None = None, place: dict | None = None) -> int | None:
     """Every time and limit of the shop. The closest wins: one store, plan, kind, town, state, everyone (shop_times, the admin's desk "All times in one place"). None: not set yet.
     An order keeps the times it was placed with: read here when it is made, and kept on the order."""
-    try: from .shop_times import rule as closest
-    except ModuleNotFoundError: return settings(db).get(name)
+    from .shop_times import rule as closest
     return closest(db, name, store, place)
 
 

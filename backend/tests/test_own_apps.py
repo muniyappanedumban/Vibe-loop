@@ -76,4 +76,8 @@ def test_one_place_accepts(own):
     x.d.jobs["B"] = {"by": "dendo", "version": 2}; r = go(b, "accept"); assert r.status_code == 409 and r.json()["detail"]["code"] == "taken" and [j["number"] for j in store_jobs(x)] == ["A"] and [j["state"] for j in store_jobs(x, over=True)] == ["elsewhere"]
     ok(say(x, **job("A", "new", 1))); assert store_jobs(x)[0]["state"] == "accepted"; ok(say(x, **job("A", "cancelled", 9))); assert store_jobs(x) == [] and go(a, "ready").status_code == 409
     ok(say(x, **job("C", side="driver"))); assert ok(x.c.get("/own-jobs?side=driver", headers=x.seller))["items"] == []      # joined as a store only
+    p = x_add(x, "Vada", 1000, stock=3, sku="V1"); left = lambda: next(i for i in ok(x.c.get(f"/shop/stores/{x.sid}/stock", headers=x.seller))["items"] if i["productId"] == p)["free"]  # noqa: E731
+    v = {"lines": [{"name": "Vada", "qty": 2, "sku": "V1"}, {"name": "Tea", "qty": 1, "sku": "none"}]}; ok(say(x, **job("V", **v))); assert left() == 3; ok(go(next(j for j in store_jobs(x) if j["number"] == "V"), "accept")); assert left() == 1      # one shelf
+    ok(say(x, **job("V", "ready", 5, **v))); assert left() == 1; ok(say(x, **job("V", "cancelled", 6, **v))); ok(say(x, **job("V", "cancelled", 7, **v))); assert left() == 3
+    n = {"lines": [{"name": "Vada", "qty": 9, "sku": "V1"}]}; ok(say(x, **job("W", **n))); ok(say(x, **job("W", "accepted", 2, **n))); assert left() == 0      # more than the shelf: counted to nothing, the store is told
     ok(say(x, type="left")); assert ok(x.c.get("/own-apps", headers=x.seller))["items"][0]["joined"] == "no" and store_jobs(x, over=True) == []

@@ -43,7 +43,7 @@ def seller_do(db: Session, a: M.User, rid: str, action: str, reason: str, values
     if action == "seen": s.decided_at = now; return {"said": "Kept"}
     if action in ("yes", "free"):
         r = N.look(db, s, [s.kind])
-        if not r["ok"]: raise HTTPException(409, "This kind isn't open yet" if r["closed"] else "Not yet: " + ", ".join(f"{p['name']} is {SAYS[p['state']]}" for p in r["papers"] if p["how"] == "needed" and p["state"] != "right"))
+        if not r["ok"]: raise HTTPException(409, "This kind isn't open yet" if r["closed"] else "Not yet: " + ", ".join(f"{p['name']} is {SAYS[p['state']]}" for p in r["papers"] if not N.fine(p)))
         from .routes_shop_store import BEFORE_OPEN
         if action == "yes" and (why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None)): raise HTTPException(409, why)
     s.state = {"yes": "open", "no": "refused", "block": "blocked", "free": "open"}[action]; s.reason = "" if action in ("yes", "free") else reason[:300]; s.decided_at = now
@@ -192,7 +192,7 @@ def order_do(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict
 # ---------------------------------------------------------------- numbers
 @SA.desk("rules", "Orders and stock", area="config", group="Plans and fees", by_place=False)
 def rules(db: Session, a: M.User, q: SA.Ask) -> dict:
-    v = B.settings(db); return {"head": [], "rows": [], "next": None, "settings": [{"key": k, "name": n, "note": f"{lo} to {hi}, starts at {d}", "kind": "number", "value": v[k]} for k, (d, lo, hi, n) in B.NUMBERS.items()]}
+    v = B.settings(db); return {"head": [], "rows": [], "next": None, "settings": [{"key": k, "name": n, "note": f"{lo} to {hi}, " + ("starts not set" if d is None else f"starts at {d}"), "kind": "number", "value": v[k]} for k, (d, lo, hi, n) in B.NUMBERS.items()]}
 @SA.save("rules")
 def save_rules(db: Session, a: M.User, v: dict) -> None:
     for k, x in v.items():

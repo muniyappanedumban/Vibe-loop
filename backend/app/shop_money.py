@@ -199,7 +199,7 @@ def settle(part: dict, *, self_delivery: bool | None = None, cash_with: str = "g
             "toStore": sold + packing + carried - fee_ - tcs - tds - took, "forCarrying": 0 if self_delivery else carry + free}
 
 # ---- wallets of stores and drivers ----
-IN, OUT = ("add", "give_back"), ("plan", "fee", "self_delivery", "penalty", "late_renewal", "leave", "returned")      # returned: a top-up that went back through the payment company
+IN, OUT = ("add", "give_back"), ("plan", "fee", "self_delivery", "penalty", "late_renewal", "paper_fee", "leave", "returned")      # returned: a top-up that went back through the payment company
 OWED = ("fee", "penalty", "returned")      # may take it below zero: it is owed, and the person can't go online until it is paid
 WARNINGS, ANSWER_MS = 2, 7 * 86_400_000
 
