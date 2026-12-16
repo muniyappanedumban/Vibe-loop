@@ -19,7 +19,7 @@ from .crypto_store import decrypt, encrypt
 from .db import get_db
 from .ratelimit import write_limit
 from .security import audit, current_user
-from .shop_print import store_for, tell
+from .shop_print import anywhere, store_for, tell
 
 router = APIRouter(tags=["shop"]); PART, TRIES, LIVE = "shopBookings", 5, ("asked", "yes")
 MOVES = {"asked": {"yes": ("store",), "no": ("store",), "cancelled": ("customer",)}, "yes": {"came": ("store",), "missed": ("store",), "cancelled": ("store", "customer")}}
@@ -63,7 +63,7 @@ def put_offer(sid: str, b: BookingIn, u: M.User = Depends(current_user), db: Ses
 
 @router.get("/shop/booking/stores")
 def stores(q: str = Query("", max_length=60), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    if not B.on(db, u, PART): raise HTTPException(404, "Not available")
+    anywhere(db, u, PART)
     t = q.strip().lower(); out = []
     if len(t) < 2: return {"items": []}
     for s in db.scalars(select(S.ShopStore).where(S.ShopStore.state == "open", S.ShopStore.owner_id != u.id, S.ShopStore.settings["booking"]["on"].as_boolean().is_(True), or_(func.lower(S.ShopStore.town) == t, func.lower(S.ShopStore.district) == t, S.ShopStore.pin == t)).order_by(S.ShopStore.name).limit(100)):

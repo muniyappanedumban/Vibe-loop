@@ -18,7 +18,7 @@ export function ShowCode({ code }: { code: string }) {
 
 export function AskCode({ title, busy, onCode }: { title: string; busy?: boolean; onCode: (code: string) => void }) {
   const [perm, ask] = usePerm(); const [open, setOpen] = useState(false); const [raw, setRaw] = useState(''); const code = codeOf(raw);
-  return <View style={{ gap: S.sm }}>
+  return <View style={{ gap: S.sm, marginVertical: S.sm }}>
     {open && Cam && perm?.granted ? <View style={{ height: 240, borderRadius: 18, overflow: 'hidden' }}><Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={({ data }: any) => { const c = codeOf(String(data)); if (c && !busy) { setOpen(false); setRaw(c); onCode(c); } }} /></View> : null}
     {Cam ? <Btn small kind="ghost" icon="camera" title={open ? $t('app.components.ShopCode.close', 'Close the camera') : $t('app.components.ShopCode.scan', 'Scan the customer’s code')} style={{ alignSelf: 'flex-start' }} onPress={() => { if (!perm?.granted) ask(); setOpen(!open); }} /> : null}
     <Field label={$t('app.components.ShopCode.type', 'Or type the 6 numbers')} value={raw} onChangeText={setRaw} keyboardType="number-pad" maxLength={11} />

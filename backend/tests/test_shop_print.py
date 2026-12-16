@@ -21,9 +21,10 @@ def up(uid, data=PDF, mime="application/pdf", ext="pdf", **kw):
 def world(client, riya, monkeypatch):
     from app.cache import cache
     for k in ("shop", "shopPrint"): monkeypatch.setitem(BASE["features"], k, True)
-    monkeypatch.setattr(P, "part_on", lambda db, u, part, s=None: BASE["features"][part]); cache.clear()
+    cache.clear()
     with SessionLocal() as db:
-        db.merge(S.ShopStore(id=STORE, owner_id="usr_riya", name="Sri Copy Point", state="open", town="Dharmapuri", settings={"booking": {"keep": 1}})); db.commit()
+        db.merge(M.KV(ns="shop_area", key="TN", value={"shopPrint": True}))      # open in one state only
+        db.merge(S.ShopStore(id=STORE, owner_id="usr_riya", name="Sri Copy Point", state="open", town="Dharmapuri", state_code="TN", settings={"booking": {"keep": 1}})); db.commit()
     assert client.put(f"/shop/stores/{STORE}/print", headers=riya, json={"on": True, "prices": RATES}).status_code == 200
     return login(client, "u1@demo.vibeloop.app")
 

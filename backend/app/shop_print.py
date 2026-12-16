@@ -32,6 +32,12 @@ part_on = B.on      # the master switch, the part and the place
 store_role = B.store_of
 
 
+def anywhere(db: Session, u: M.User, part: str) -> None:
+    """Before a search: the switches only. The place is asked for each store, because a part can be open in one district and closed in India."""
+    from .feature_center import may
+    if not (may(db, u, "shop") and may(db, u, part)): raise HTTPException(404, "Not available")
+
+
 def store_for(db: Session, u: M.User, sid: str, part: str) -> S.ShopStore:
     """An open store, for a customer."""
     s = db.get(S.ShopStore, sid[:40]); o = db.get(M.User, s.owner_id) if s else None
@@ -84,7 +90,7 @@ def put_prices(sid: str, b: PricesIn, u: M.User = Depends(current_user), db: Ses
 @router.get("/shop/print/stores")
 def stores(q: str = Query("", max_length=60), lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Query(None, ge=-180, le=180), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """By town, district or PIN, or within about 25 km of a place the person sent for this one question."""
-    if not part_on(db, u, "shopPrint"): raise HTTPException(404, "Not available")
+    anywhere(db, u, "shopPrint")
     t = q.strip().lower(); w = select(S.ShopStore).where(S.ShopStore.state == "open", S.ShopStore.owner_id != u.id, S.ShopStore.settings["print"]["on"].as_boolean().is_(True))
     if lat is not None and lng is not None: w = w.where(S.ShopStore.lat.between(lat - .23, lat + .23), S.ShopStore.lng.between(lng - .25, lng + .25))
     elif len(t) >= 2: w = w.where(or_(func.lower(S.ShopStore.town) == t, func.lower(S.ShopStore.district) == t, S.ShopStore.pin == t))
