@@ -15845,5 +15845,7 @@
   "app.lib.readAloud.way": "From {a} to {b}",
   "app.lib.readAloud.km": "{n} kilometres",
   "app.lib.readAloud.offer": "They offer {a}",
-  "app.lib.readAloud.at": "At {t}"
+  "app.lib.readAloud.at": "At {t}",
+  "app.lift.d.raji": "Ask RAJI",
+  "app.lift.d.raji_sub": "What is next, what I earned, by voice or text"
 }
