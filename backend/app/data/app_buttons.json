@@ -1035,6 +1035,7 @@
   "Once",
   "Open the view-once message",
   "Open Zap",
+  "Order together",
   "Original quality: off",
   "Original quality: on",
   "Pacts",
@@ -2046,6 +2047,52 @@
   "Stay",
   "Stay in LoopVib"
  ],
+ "*:Lift": [
+  "Ask the drivers",
+  "Bigger map",
+  "Call 112",
+  "Cancel",
+  "Chat",
+  "Choose",
+  "Earlier",
+  "Give by UPI",
+  "I gave it in cash",
+  "Later",
+  "Lifts",
+  "My choice",
+  "My lifts and parcels",
+  "No, thank you",
+  "Order",
+  "Say thank you",
+  "Search again",
+  "See",
+  "Send",
+  "Send a parcel",
+  "Share my way",
+  "Shop",
+  "Show more",
+  "Show who goes my way",
+  "Smaller map",
+  "Something is wrong",
+  "The driver didn’t come",
+  "Today"
+ ],
+ "*:LiftDoor": [
+  "Find a lift",
+  "Send a parcel"
+ ],
+ "*:LiftParcel": [
+  "Ask drivers near the start",
+  "Find somebody",
+  "From my photos",
+  "See",
+  "Take a photo",
+  "Take it again"
+ ],
+ "*:LiftProof": [
+  "Take a photo",
+  "Take it again"
+ ],
  "*:LightSliders": [
   "Hold to see the photo before",
   "Start again"
@@ -2895,12 +2942,14 @@
  ],
  "*:OwnApp": [
   "Add to My orders",
+  "Copy and open",
   "Follow an order here",
   "Help with food and rides",
   "Join",
   "My lunch week",
   "My orders and rides",
   "See",
+  "See where it is",
   "Take apart"
  ],
  "*:OwnEmail": [
@@ -2913,6 +2962,35 @@
   "Learn something",
   "Near you",
   "Open"
+ ],
+ "*:OwnPeople": [
+  "Add a photo",
+  "Add mine",
+  "Another photo",
+  "Ask them",
+  "Change mine",
+  "Close the list",
+  "Copy and open",
+  "Copy for an order",
+  "Copy for the driver",
+  "Copy the list",
+  "Copy the message",
+  "I close it myself",
+  "My food and my door",
+  "No",
+  "Open it again",
+  "Save",
+  "Send a ride",
+  "Send food",
+  "Start the list",
+  "Stop",
+  "Take away",
+  "Take mine off",
+  "Take the list away",
+  "Take the photo off",
+  "Tell",
+  "Who pays what",
+  "Yes"
  ],
  "*:PaperAndMore": [
   "Cancel",
@@ -4650,6 +4728,10 @@
   "Skip decoy PIN",
   "Try again"
  ],
+ "*:where": [
+  "From where I am",
+  "Turn around"
+ ],
  "AccountStanding": [
   "Appeal",
   "Cancel",
@@ -5723,6 +5805,7 @@
  "OneTap": [
   "Remove",
   "Remove it from LoopVib",
+  "See where it is",
   "Show more"
  ],
  "Orbit": [
