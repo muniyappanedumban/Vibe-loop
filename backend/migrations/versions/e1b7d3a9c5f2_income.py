@@ -1,13 +1,13 @@
 """Creators' income: one row for each event that earns, and the amounts with their versions.
 
 Revision ID: e1b7d3a9c5f2
-Revises: e7b9d1f3a5c6
+Revises: f2a8c4e6b1d9
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "e1b7d3a9c5f2"
-down_revision = "e7b9d1f3a5c6"
+down_revision = "f2a8c4e6b1d9"
 branch_labels = None
 depends_on = None
 
