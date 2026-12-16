@@ -3271,6 +3271,18 @@
     "name": "Win back customers",
     "line": "A shop sends an offer to old customers who agreed to its messages. Staff approve it first. One tap stops it."
   },
+  "bizWeek": {
+    "name": "Week of a business",
+    "line": "Posts, ads, messages and banners of one week on one page, and who must still say yes. Nothing is sent from there."
+  },
+  "adPreCheck": {
+    "name": "Check an ad before sending",
+    "line": "Tells the writer about words that need a proof, a picture that doesn't fit and a link that doesn't answer. Advice only."
+  },
+  "bizMessagePlan": {
+    "name": "Message plan",
+    "line": "A business plans one message for customers who agreed. A second person says yes. Quiet hours and a weekly limit hold."
+  },
   "bizQrVisits": {
     "name": "QR to shop visits",
     "line": "Customers scan a code at the counter and say which ad brought them. The shop sees counts only."

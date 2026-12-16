@@ -670,6 +670,7 @@
   "Older",
   "Open chat",
   "Photos",
+  "Quiet for a month",
   "Save",
   "Send request",
   "Shop",
@@ -697,6 +698,18 @@
   "Search",
   "Try again"
  ],
+ "*:Board": [
+  "Ask again",
+  "Back to the call",
+  "Clean the board",
+  "Close the board",
+  "Draw together",
+  "Open a board",
+  "Save as a picture",
+  "Try again",
+  "Undo",
+  "Words"
+ ],
  "*:BrainNodes": [
   "Open",
   "Save note"
@@ -720,6 +733,8 @@
  "*:Business": [
   "Around one place",
   "Back",
+  "Check again",
+  "Check my ad",
   "My business",
   "Next",
   "Remove",
@@ -779,6 +794,26 @@
   "Something went wrong here",
   "Team",
   "Use Monday for every day"
+ ],
+ "*:BusinessPlans": [
+  "All messages",
+  "Ask for a yes",
+  "Cancel",
+  "Change",
+  "Change it again",
+  "Delete",
+  "Hear from them again",
+  "Make a list",
+  "New message",
+  "Next week",
+  "No",
+  "No more messages",
+  "Quiet for a month",
+  "Save",
+  "Stop it",
+  "Try it on me",
+  "Week before",
+  "Yes, send it"
  ],
  "*:BusinessSetup": [
   "Back",
@@ -1098,6 +1133,7 @@
   "Send request message",
   "Send voice note",
   "Share a friend",
+  "Shared board",
   "Sign in with OTP",
   "Silent: next message",
   "Sort this chat automatically",
@@ -1419,6 +1455,8 @@
   "Set a goal",
   "Show me the way",
   "Something feels wrong",
+  "Take a photo",
+  "Take another one",
   "Take it",
   "Take it back",
   "Take this too",
@@ -2325,6 +2363,7 @@
   "Report",
   "Safe Arrival",
   "Send",
+  "Shared board",
   "Shared timer",
   "Show more",
   "Show the answer",
