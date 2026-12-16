@@ -24,7 +24,7 @@ SAYS = {"purchases": "New purchases are paused right now. Nothing was charged. P
         "receipts": "Receipts can't be opened right now. Please try again later."}
 # R193 owner spec §13: one stop per kind of payment. It stops NEW payments of that kind only: what was already paid keeps its
 # receipt / tax invoice and stays downloadable (a paid sale without its invoice would break GST rules).
-KINDS = ("subscription", "membership", "product", "shop", "tip", "gift", "ad_topup", "coaching", "service", "ticket", "shop_order", "shop_fee", "shop_wallet", "shop_banner", "lift_fee")
+KINDS = ("subscription", "membership", "product", "shop", "tip", "gift", "ad_topup", "coaching", "service", "ticket", "shop_order", "shop_fee", "shop_wallet", "shop_banner", "lift_fee", "booking")
 for _k in KINDS: SAYS[f"buy.{_k}"] = "This kind of payment is paused right now. Nothing was charged. Please try again later."
 
 

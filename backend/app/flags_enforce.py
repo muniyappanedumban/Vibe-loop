@@ -95,8 +95,10 @@ def flag_for(method: str, path: str) -> str | None:
     return f[0] if f else None
 
 
-def _state(flag: str, authorization: str, client: dict | None = None) -> tuple[bool, str]:
-    """(on?, mode) for one viewer. mode is on | read_only | maintenance (V2 §0.5)."""
+def _state(flag: str, authorization: str, client: dict | None = None) -> tuple[bool, str]: return _states([flag], authorization, client)[flag]
+
+def _states(flags: list[str], authorization: str, client: dict | None = None) -> dict[str, tuple[bool, str]]:
+    """{flag: (on?, mode)} for one viewer, all from one look at the settings. mode is on | read_only | maintenance (V2 §0.5)."""
     from .db import SessionLocal
     from . import config_resolver as R, models as M
     from .security import decode_access
@@ -106,9 +108,9 @@ def _state(flag: str, authorization: str, client: dict | None = None) -> tuple[b
         if authorization.lower().startswith("bearer "):
             try: u = db.get(M.User, decode_access(authorization[7:].strip()).get("sub"))
             except Exception: u = None  # bad token → route's own auth answers 401; we only judge the flag
-        cfg = R.resolve(db, u, client=client)
+        cfg = R._resolve(db, u, client=client)      # read only here
         from .feature_registry import asked
-        return asked(cfg["features"], flag), (cfg.get("featureModes") or {}).get(flag, "on")
+        return {f: (asked(cfg["features"], f), (cfg.get("featureModes") or {}).get(f, "on")) for f in flags}
     finally: db.close()
 
 def _enabled(flag: str, authorization: str) -> bool: return _state(flag, authorization)[0]
@@ -127,8 +129,9 @@ class FeatureGateMiddleware:
                 from starlette.concurrency import run_in_threadpool
                 auth = h.get(b"authorization", b"").decode("latin-1")
                 client = {"platform": h.get(b"x-platform", b"").decode("latin-1")[:10].lower() or None, "version": h.get(b"x-app-version", b"").decode("latin-1")[:12] or None}
+                states = await run_in_threadpool(_states, flags, auth, client)
             for flag in flags:
-                on, mode = await run_in_threadpool(_state, flag, auth, client)
+                on, mode = states[flag]
                 if not on:
                     await JSONResponse({"detail": "This feature is switched off", "feature": flag}, status_code=403, headers={"X-Error-Code": "feature_off"} if os.environ.get("ERROR_CODES") == "1" else None)(scope, receive, send)
                     return
