@@ -88,13 +88,12 @@ class Look:
         """service -> why it can't be chosen now, None = it can."""
         if s.id in self._ways: return self._ways[s.id]
         out = {}; o = B.open_now(s, self.when or self.now); hours = o["open"]; shut = None if hours else "The store is closed now" if o["opensAt"] is None else f"The store is closed. It opens {self.clock(o['opensAt'])}"
-        far = B.km(self.at.get("lat"), self.at.get("lng"), s.lat, s.lng)
+        from .shop_zones import why_not
         for w in s.services or []:
             if not self.on(B.PART_OF[w], s): continue      # an OFF part is not drawn
             why = shut      # a closed store can be seen, not ordered from
             if w == "quick" and not why:
-                why = ("Add your address first" if far is None else "Your address is too far for Quick" if far > (s.quick_km or 3)
-                       else None if s.self_delivery or drivers(self.db, s) else "Nobody is free to bring it now")
+                why = why_not(self.db, s, self.at, self.when or self.now) or (None if s.self_delivery or drivers(self.db, s) else "Nobody is free to bring it now")
             out[w] = why
         self._ways[s.id] = out; return out
     def clock(self, ms: int, short: bool = False) -> str:

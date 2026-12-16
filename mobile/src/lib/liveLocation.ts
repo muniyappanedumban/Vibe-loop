@@ -1,6 +1,6 @@
 /** Live location in a chat (server live_location.py; switch liveLocation, OFF). Only rules here, no phone: test/liveLocation.test.ts. */
 export type Share = { id: string; convId: string; until: number };
-export type Look = { id: string; live: boolean; mine: boolean; until: number; name?: string; at?: number; lat?: number; lng?: number; map?: { url: string; credit?: string } | null };
+export type Look = { id: string; live: boolean; mine: boolean; until: number; name?: string; at?: number; lat?: number; lng?: number; map?: { url: string; credit?: string } | null; goal?: { name: string; lat: number; lng: number }; metres?: number | null; tell?: boolean };
 export const SEND_MS = 20_000, LOOK_MS = 20_000;
 export const choices = (longest: number): number[] => [15, 60, 480].filter(m => m <= longest);
 /** What still runs: the phone stops by itself at the end, without asking the server. */
@@ -12,3 +12,5 @@ export function kmBetween(a: { lat: number; lng: number }, b: { lat: number; lng
   const r = Math.PI / 180, x = Math.sin((b.lat - a.lat) * r / 2), y = Math.sin((b.lng - a.lng) * r / 2);
   return 12742 * Math.asin(Math.min(1, Math.sqrt(x * x + Math.cos(a.lat * r) * Math.cos(b.lat * r) * y * y)));
 }
+/** "I'm on my way": about how long, from the straight way and a town's speed. Always said as "about". */
+export const aboutMin = (metres: number) => Math.max(1, Math.round(metres * 1.3 / 1000 / 22 * 60));

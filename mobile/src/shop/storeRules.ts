@@ -83,3 +83,5 @@ export const isoDay = (t = Date.now()): string => new Date(t + 5.5 * 3600_000).t
 export const goodDay = (d: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d + 'T00:00:00Z')) && new Date(d + 'T00:00:00Z').toISOString().slice(0, 10) === d;
 export const dayBefore = (d: string): string => new Date(Date.parse(d + 'T00:00:00Z') - 86400_000).toISOString().slice(0, 10);
 export const hostOf = (url: string): string => /^https?:\/\/(?:[^/@]*@)?([^/:?#]+)/i.exec(url)?.[1].replace(/^www\./, '') ?? '';
+/** PIN codes typed with commas or spaces; a half one is left out until it is whole. */
+export const pinsOf = (t: string) => [...new Set(t.match(/(?<!\d)[1-9]\d{5}(?!\d)/g) ?? [])].slice(0, 50);

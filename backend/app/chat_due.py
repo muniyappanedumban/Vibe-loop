@@ -158,6 +158,14 @@ def due_loop(stop, every_sec: int = 10):
             lists_over(db)
         except Exception: log.exception("order together: old lists stayed"); db.rollback()
         try:
+            from .help_now import sweep as help_over
+            help_over(db)
+        except Exception: log.exception("help in danger: the clock failed"); db.rollback()
+        try:
+            from .shop_parcels import sweep as parcels_over
+            parcels_over(db)
+        except Exception: log.exception("parcels: old addresses stayed"); db.rollback()
+        try:
             from .shop_live import sweep as looks_over
             looks_over(db); db.commit()
         except Exception: log.exception("live map: old counts stayed"); db.rollback()
