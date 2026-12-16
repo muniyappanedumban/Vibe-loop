@@ -19,6 +19,7 @@ def upgrade() -> None:
     op.create_table("view_marks",
     sa.Column("id", sa.BigInteger(), autoincrement=True, nullable=False),
     sa.Column("kind", sa.String(length=5), nullable=False),
+    sa.Column("author_id", sa.String(length=40), nullable=False),
     sa.Column("item_id", sa.String(length=40), nullable=False),
     sa.Column("who", sa.String(length=32), nullable=False),
     sa.Column("day", sa.String(length=10), nullable=False),
@@ -34,6 +35,7 @@ def upgrade() -> None:
     sa.UniqueConstraint("item_id", "who", "day", name="uq_view_marks_once")
     )
     op.create_index("ix_view_marks_day", "view_marks", ["day", "kind", "item_id"], unique=False)
+    op.create_index("ix_view_marks_author", "view_marks", ["author_id", "day"], unique=False)
     op.create_table("view_days",
     sa.Column("item_id", sa.String(length=40), nullable=False),
     sa.Column("day", sa.String(length=10), nullable=False),

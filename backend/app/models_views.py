@@ -8,9 +8,10 @@ from .models import now_ms
 class ViewMark(Base):
     """One person's view of one video (or live) on one India day, once it was watched long enough. Short-lived: gone when its day is closed and the repeat rule no longer needs it."""
     __tablename__ = "view_marks"
-    __table_args__ = (UniqueConstraint("item_id", "who", "day", name="uq_view_marks_once"), Index("ix_view_marks_day", "day", "kind", "item_id"))
+    __table_args__ = (UniqueConstraint("item_id", "who", "day", name="uq_view_marks_once"), Index("ix_view_marks_day", "day", "kind", "item_id"), Index("ix_view_marks_author", "author_id", "day"))
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
     kind: Mapped[str] = mapped_column(String(5))                    # video | live
+    author_id: Mapped[str] = mapped_column(String(40))              # whose video it is
     item_id: Mapped[str] = mapped_column(String(40)); who: Mapped[str] = mapped_column(String(32)); day: Mapped[str] = mapped_column(String(10))
     state: Mapped[str] = mapped_column(String(5))                   # ok | out | short (a live not watched long enough yet)
     reason: Mapped[str] = mapped_column(String(16), default="")

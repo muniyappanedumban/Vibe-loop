@@ -11,7 +11,7 @@ from app.models_signals import PostView as V
 from app.models_views import ViewDay as D, ViewMark as K
 from tests.conftest import login
 
-SET = {"minSec": 10, "share": None, "minLen": None, "againDays": 1, "liveMinSec": 60, "newDays": 1, "newShare": 100, "sameNet": 1000, "sameDevice": 1000, "linkShare": 100, "jumpTimes": 1000, "jumpFrom": 1000, "jumpDays": 7}
+SET = {"minSec": 10, "share": None, "minLen": None, "againDays": 1, "liveMinSec": 60, "newDays": 1, "newShare": 100, "sameNet": 1000, "sameDevice": 1000, "dayNet": 1000, "dayDevice": 1000, "linkShare": 100, "jumpTimes": 1000, "jumpFrom": 1000, "jumpDays": 7}
 Y = (dt.date.fromisoformat(today()) - dt.timedelta(days=1)).isoformat()
 
 def setup(**k):
@@ -101,7 +101,7 @@ def test_what_the_income_engine_gets(client, on):
 
 def test_jump_and_removed(client, riya, on):
     setup(jumpFrom=1, jumpTimes=2, jumpDays=1); video("cv7"); video("cv8"); ping(client, riya, "cv7"); back(20); ping(client, riya, "cv8")
-    with SessionLocal() as db: r = C.rules(db); assert C.odd(db, "video", "cv7", "u5", today(), 2, r) == [] and C.odd(db, "video", "cv7", "u5", today(), 3, r) == ["jump"]; db.get(M.Post, "cv8").hidden = True; db.commit()
+    with SessionLocal() as db: r = C.rules(db); assert C.odd(db, "video", "cv7", "u5", today(), 1, r) == [] and C.odd(db, "video", "cv7", "u5", today(), 1, {**r, "jumpDays": 1, "jumpTimes": 1}) == ["jump"]; db.get(M.Post, "cv8").hidden = True; db.commit()
     yesterday(); close(); assert one("cv8").ok == 0 and one("cv8").out == {"removed": 1}
 
 def test_live_is_counted_by_the_server(client, riya, on):
@@ -113,9 +113,21 @@ def test_live_is_counted_by_the_server(client, riya, on):
     yesterday(); close(); d = one("lcv"); assert d.kind == "live" and d.ok == 1 and 60_000 <= d.ok_ms < 70_000
 
 def test_rules_are_kept_with_a_reason(client, riya, admin, on):
+    from app import makerchecker as MC
     u = "/admin/counted-views/rules"; put = lambda w, v, why="a new rule": client.put(u, headers=w, json={"values": v, "why": why})      # noqa: E731
-    assert put(riya, {"minSec": 5}).status_code == 403 and put(admin, {"minSec": 0}).status_code == 422 and put(admin, {"nope": 1}).status_code == 422 and put(admin, {"minSec": 5}, "x").status_code == 422
-    j = put(admin, {"minSec": 5, "sameNet": None}).json(); assert j["rules"]["minSec"] == 5 and j["rules"]["v"] == 2 and j["missing"]["video"] == ["sameNet"] and j["before"][0]["changed"] == {"minSec": [10, 5], "sameNet": [1000, None]}
+    assert put(riya, {"minSec": 5}).status_code == 403 and [put(admin, *x).status_code for x in (({"minSec": 0},), ({"nope": 1},), ({"minSec": 5}, "x"), ({"minSec": 5}, "      "))] == [422] * 4
+    r = put(admin, {"minSec": 5, "sameNet": None}); assert r.status_code == 202 and client.get(u, headers=admin).json()["rules"]["minSec"] == 10      # nothing changed yet
+    assert client.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", headers=admin, json={}).status_code in (403, 409)      # never one's own
+    with SessionLocal() as db:
+        a = db.get(M.User, "u2"); p = {"values": {"minSec": 5, "sameNet": None}, "was": 1, "why": "a new rule"}; j = MC.EXECUTORS["views.rules"](db, p, a)
+        assert j["rules"]["minSec"] == 5 and j["rules"]["v"] == 2 and j["missing"]["video"] == ["sameNet"] and j["before"][0]["changed"] == {"minSec": [10, 5], "sameNet": [1000, None]}
+        with pytest.raises(Exception, match="since this was asked"): MC.EXECUTORS["views.rules"](db, p, a)
+
+def test_many_small_videos_are_looked_at_together(client, riya, admin, on):
+    setup(dayNet=2)
+    for i in range(3): video(f"cvs{i}"); ping(client, riya, f"cvs{i}"); back(20)
+    yesterday(); close(); assert {(one(f"cvs{i}").state, tuple(one(f"cvs{i}").why)) for i in range(3)} == {("held", ("same_address",))}
+    r = client.post(f"/admin/counted-views/cvs0/{Y}", headers=admin, json={"count": True, "note": "a real fan", "day": True}); assert r.json()["with"] == 2 and sum(one(f"cvs{i}").ok for i in range(3)) == 3
 
 def test_the_creators_own_numbers(client, riya, on):
     me = client.get("/me", headers=riya).json()["id"]
