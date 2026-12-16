@@ -1527,6 +1527,7 @@ from . import routes_recovery; app.include_router(routes_recovery.router)  # ema
 from . import own_email; app.include_router(own_email.router)  # a phone-only account proves its own address
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # noqa: F401  # models_onetap registers its tables with the models on import. OneTap orders (all switches off; nothing is connected)
+from . import own_people; app.include_router(own_people.router)  # for my family, order together, my food choices and the way to my door (ownFamily, ownTogether, ownNotes, ownLost: OFF)
 from . import own_raji; app.include_router(own_raji.router)  # RAJI for them, lunch week, a store's one list, how videos did (all OFF); before own_apps: /own-apps/ask
 from . import own_apps; app.include_router(own_apps.router)  # the owner's own apps: open, join, their orders and jobs (ownApps, OFF)
 from . import onetap_requests; app.include_router(onetap_requests.router)  # One Tap requests to LoopVib businesses: flights, hotels, grocery, gifts, parcel, deals (all OFF)
@@ -1794,3 +1795,6 @@ from . import shop_drivers as _shop_drivers; app.include_router(_shop_drivers.ro
 from . import shop_send as _shop_send; app.include_router(_shop_send.router)  # by courier or post: the slip, send by, the days, late (features.shop, shopNormal OFF)
 from . import shop_live as _shop_live, shop_live_desk as _shop_live_desk; app.include_router(_shop_live.router)  # noqa: F401  some only register themselves; the live map before ordering (features.shopLiveMap OFF)
 from . import shop_drivers_desk as _shop_drivers_desk  # noqa: F401  Desks: drivers, drivers who need help
+from . import models_lift as _models_lift, lift as _lift; app.include_router(_lift.router)  # noqa: F401  Lift: go or send with people on the way (features.lift and its parts, all OFF)
+from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)
+from . import lift_parcels as _lift_parcels; app.include_router(_lift_parcels.router)  # parcels: sizes, photos at each hand-over (liftParcels, OFF); fills the hooks of lift

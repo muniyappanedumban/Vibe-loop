@@ -505,7 +505,9 @@ import { ShopOrders, ShopOrder, ShopProblem, ShopBill } from '../shop/Orders';
 import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings } from '../shop/Mine';
 import { ShopBrandList, ShopBrand, ShopBrandChoice } from '../shop/Brands';
 import { OwnApp } from '../OwnApp';
-Object.assign(ADDON_SCREENS, { OwnApp, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { OwnFamily, OwnLost, OwnNotes, OwnTogether } from '../OwnPeople';
+import { LiftChoice, LiftFind, LiftGo, LiftMine, LiftOrder, LiftTip } from '../Lift';      // going with people on the way (lift OFF)
+Object.assign(ADDON_SCREENS, { LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
 import { ShopDriverMoney } from '../../shop/DriverMoney';
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)
@@ -519,3 +521,6 @@ Object.assign(ADDON_SCREENS, { ShopGuides });      // the drawn guides of the sh
 import { ShopBrands, ShopStoreLinks } from '../../shop/StoreLinks';
 import { ShopBannerChoice, ShopMyBanners } from '../../shop/StoreBanners';
 Object.assign(ADDON_SCREENS, { ShopStoreLinks, ShopBrands, ShopMyBanners, ShopBannerChoice });
+// Lift: send a parcel (lift + liftParcels, OFF)
+import { LiftParcel } from '../../lift/LiftParcel';
+Object.assign(ADDON_SCREENS, { LiftParcel });
