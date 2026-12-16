@@ -12,7 +12,7 @@ import { pickMedia } from '../lib/media';
 import { paiseOf } from '../lib/chatToolRules';
 import { dayOf, dayShort, daysFrom, timeOf } from '../lib/shopBookRules';
 import { uploadTrustFile } from '../lib/trustUpload';
-import { canTakeBack, lastDay, openDay, phoneOk, staysAfter, type Job, type Rec } from '../lib/workRules';
+import { canTakeBack, lastDay, monthWord, openDay, phoneOk, staysAfter, type Job, type Rec } from '../lib/workRules';
 import { bold, failed, gap, head, useLoad, wrap } from './shop/bits';
 
 const K = 'app.work.', e = encodeURIComponent, DAY = 86_400_000;
@@ -53,7 +53,7 @@ function One({ j, w, busy, run }: { j: Job; w: Work; busy: boolean; run: Run }) 
       <List t={$t(K + 'asked', 'Leave and money spent')} l={of('leave', 'expense')} row={r => <Line key={r.id} a={r.kind === 'leave' ? `${dayShort(r.day)}${r.until && r.until !== r.day ? ` – ${dayShort(r.until)}` : r.halfDay ? `, ${$t(K + 'half', 'half a day')}` : ''}` : `${inr(r.amount ?? 0)}, ${dayShort(r.day)}`} b={[r.what, answerWord(r), r.answer].filter(Boolean).join(' · ')}
         right={works && r.state === 'open' ? <Btn small kind="ghost" title={$t(K + 'cancel', 'Take back')} disabled={busy} onPress={() => run(() => call('POST', `/me/work/records/${e(r.id)}/cancel`))} /> : null} />} />
       <List t={$t(K + 'notes', 'Notes to you')} l={of('note')} row={r => <Line key={r.id} a={r.what ?? ''} b={dayShort(r.day)} />} />
-      <List t={$t(K + 'pay', 'Pay records')} note={w.noMoney} l={of('pay')} row={r => <Line key={r.id} a={`${r.day.slice(0, 7)}: ${inr(r.total ?? 0)}`} b={[$t(K + 'pay_line', 'Basic {a}, extra {b}, less {c}').replace('{a}', inr(r.basic ?? 0)).replace('{b}', inr(r.extra ?? 0)).replace('{c}', inr(r.less ?? 0)), r.what].filter(Boolean).join(' · ')} />} />
+      <List t={$t(K + 'pay', 'Pay records')} note={w.noMoney} l={of('pay')} row={r => <Line key={r.id} a={`${monthWord(r.day)}: ${inr(r.total ?? 0)}`} b={[$t(K + 'pay_line', 'Basic {a}, extra {b}, less {c}').replace('{a}', inr(r.basic ?? 0)).replace('{b}', inr(r.extra ?? 0)).replace('{c}', inr(r.less ?? 0)), r.what].filter(Boolean).join(' · ')} />} />
       <List t={$t(K + 'days', 'Days')} l={of('day')} row={r => <Line key={r.id} a={dayShort(r.day)} b={`${r.in ? timeOf(r.in) : ''} – ${r.out ? timeOf(r.out) : '…'}`} />} />
       {w.on && (j.state === 'working' || j.state === 'paused') ? <Contact key={j.contact?.phone ?? ''} j={j} at={at} busy={busy} run={run} /> : null}
       {canTakeBack(j.state) ? <View style={{ marginTop: S.lg }}><Btn kind="danger" title={$t(K + 'back', 'Take back my yes')} disabled={busy} onPress={back} /></View> : null}</>}

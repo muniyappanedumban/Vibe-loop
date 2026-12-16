@@ -15,3 +15,5 @@ export const phoneOk = (s: string): boolean => /^\+?[0-9 ]{7,16}$/.test(s.trim()
 /** A count of the report: null is a group that is too small to show. */
 export const countWord = (n: number | null | undefined, small: number, $t: (k: string, d: string) => string): string => (n === null || n === undefined ? $t('app.inst.few', 'Fewer than {n}').replace('{n}', String(small)) : String(n));
 export const departmentsOf = (s: string): string[] => [...new Set(s.split('\n').map(x => x.trim().slice(0, 60)).filter(Boolean))].slice(0, 100);
+/** November 2026, in the phone's language. */
+export const monthWord = (day: string): string => new Date(`${day.slice(0, 7)}-15T06:30:00Z`).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', month: 'long', year: 'numeric' });
