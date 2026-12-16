@@ -7,7 +7,7 @@ from tests.test_onetap_partner import partner      # noqa: F401
 from tests.test_own_apps import own      # noqa: F401
 from tests.test_shop_orders import ok, shop      # noqa: F401
 from tests.town_kit import ADMIN, MEM, OUT, OWNER, heads, people
-URL = "https://track.dendo.example/dish/1"
+URL = "https://track.food.example/dish/1"
 
 
 def _on(mp, *keys):
@@ -23,7 +23,7 @@ def test_a_dish_only_from_the_apps_own_address(own, monkeypatch):      # noqa: F
     assert x.c.put("/posts/p_dish1/dish", headers=me, json=b).status_code == 404      # OFF
     _on(monkeypatch, OP.DISH); assert x.c.put("/posts/p_dish1/dish", headers=me, json={**b, "url": "https://evil.example/d"}).status_code == 400
     assert x.c.put("/posts/p_dish1/dish", headers=x.other, json=b).status_code == 404
-    assert ok(x.c.put("/posts/p_dish1/dish", headers=me, json=b))["dish"]["appName"] == "Dendo Food" and ok(x.c.get("/posts/p_dish1/dish", headers=x.buyer))["dish"]["price"] == 24000
+    assert ok(x.c.put("/posts/p_dish1/dish", headers=me, json=b))["dish"]["appName"] == "Our Food" and ok(x.c.get("/posts/p_dish1/dish", headers=x.buyer))["dish"]["price"] == 24000
     with SessionLocal() as db: p = db.get(M.Post, "p_dish1"); p.canvas = {"dish": {**b, "app": "dendo", "url": "https://evil.example/d"}}; db.commit()
     assert ok(x.c.get("/posts/p_dish1/dish", headers=x.buyer))["dish"] is None      # a made-up post can't send anybody elsewhere
     monkeypatch.setitem(BASE["features"], OP.DISH, False); from app.cache import cache; cache.clear()
