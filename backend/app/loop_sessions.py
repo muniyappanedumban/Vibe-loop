@@ -22,6 +22,7 @@ from .loop_modules import GLOW_ONLY, KINDS, MODULES, ORG_HOSTS, SESSION_MODULES
 from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user
+from .teacher_check import TEACH, mark
 
 router = APIRouter(tags=["loop-sessions"])
 from .feature_center import PLATFORM_OK  # noqa: E402
@@ -167,6 +168,7 @@ def show(db: Session, s: LoopSession, me: M.User, ps: list | None = None) -> dic
     if inside: out |= _shown_inside(db, s, me, ps, full, host)
     if full and s.module == "liveCart": out["products"] = goods(db, s.host_id, me)
     if (fb := _host_feedback(db, me, ps, host)) is not None: out["feedback"] = fb
+    if full and s.module in TEACH: mark(db, me, [out["host"]], s.side)
     return out
 
 def tell(db: Session, s: LoopSession, uid: str, title: str, body: str = "", by: str | None = None):
@@ -276,7 +278,9 @@ def listing(module: str = Query(max_length=20), side: str = Query(pattern="^(hus
         rows, nxt = oldest(db, q.where(LoopSession.status == "open", LoopSession.starts_at > M.now_ms(), away_sql(LoopSession.host_id, u.id)), LoopSession.starts_at, LoopSession.id, 30, after)
     gone = hidden_from(db, u, {s.host_id for s in rows}); ps: dict = {}      # hidden_from() also loads the hosts, the next query everybody in the sessions
     for p in db.scalars(select(LoopSessionPerson).where(LoopSessionPerson.session_id.in_([s.id for s in rows])).order_by(LoopSessionPerson.at)) if rows else (): ps.setdefault(p.session_id, []).append(p)
-    return {"items": [show(db, s, u, ps.get(s.id, [])) for s in rows if s.host_id not in gone], "next": nxt}
+    items = [show(db, s, u, ps.get(s.id, [])) for s in rows if s.host_id not in gone]
+    if module in TEACH: mark(db, u, [i["host"] for i in items], side)
+    return {"items": items, "next": nxt}
 
 @router.get("/loop-sessions/options")
 def options(module: str = Query(max_length=20), side: str | None = Query(None, pattern="^(hush|glow)$"), u: M.User = Depends(current_user), db: Session = Depends(get_db)):

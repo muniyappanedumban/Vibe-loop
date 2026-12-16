@@ -641,7 +641,8 @@ class FileIn(BaseModel): area: str = Field(min_length=2, max_length=60); places:
 
 def _load(db: Session, f: FileIn, fresh: bool = True) -> int:   # fresh=False adds a second file of the same area (host loader)
     if bad := {p.kind for p in f.places} - ALL_KINDS - {"area"}: raise HTTPException(422, f"Unknown kind: {', '.join(sorted(bad))[:100]}")
-    rows = {p.id: p for p in f.places}; now = M.now_ms()
+    away = set(db.scalars(select(M.KV.key).where(M.KV.ns == "bizhidden")))      # all_business: staff took these out of the map for good
+    rows = {p.id: p for p in f.places if p.id not in away}; now = M.now_ms()
     ids = list(rows)
     for i in range(0, len(ids), 500):   # an id that came with another area's file moves here
         db.execute(delete(TravelPlace).where(TravelPlace.id.in_(ids[i:i + 500])))

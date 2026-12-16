@@ -212,7 +212,7 @@ def _counts(db: Session, ids: list[str]) -> dict[str, dict[str, int]]:
     return out
 def _brand_fields(b: Brand | None = None) -> list[dict]: return [_f("name", "Brand", must=True, value=b.name if b else None), _f("website", "Link: their page, app page or website", must=True, note="https://", value=b.website if b else None)]
 
-@SA.desk("other-brands", "Other brands", area="config", group="Links", by_place=False, busy=lambda db: True)
+@SA.desk("other-brands", "Other brands", area="marketing", group="Links", by_place=False, busy=lambda db: True)
 def brands(db: Session, a: M.User, q: SA.Ask) -> dict:
     if not SA._may(db, a, "marketing"): raise HTTPException(403, "Brands are for staff of marketing")
     off = int(q.after) if q.after.isdigit() else 0; w = [Brand.ownership != "own", *([Brand.name.icontains(q.q, autoescape=True)] if q.q else [])]; rows = list(db.scalars(select(Brand).where(*w).order_by(Brand.name, Brand.id).offset(off).limit(q.limit + 1))); n = _counts(db, [b.id for b in rows])
@@ -226,16 +226,20 @@ def brand(db: Session, a: M.User, rid: str) -> dict | None:
     if rid == "new": return {"title": "New brand", "place": {}, "actions": [{"key": "add", "name": "Add", "fields": _brand_fields()}]}
     b = db.get(Brand, rid)
     if not b or b.ownership == "own": return None
-    n = _counts(db, [rid]).get(rid, {}); ps = list(db.scalars(select(P).where(P.brand_id == rid).order_by(P.updated_at.desc()).limit(20)))
-    return {"title": b.name, "tags": ["On" if b.status == "active" else "Off", "Partner" if b.ownership == "partner" else "Advertiser"], "place": {}, "facts": [["Opens", "", b.website or "Not set"], ["Seen", "", n.get("render", 0)], ["Tapped", "", n.get("click", 0)]],
+    from .shop_partners import desk_part
+    card = desk_part(db, b) if b.status == "active" else {"tags": [], "pictures": [], "facts": [], "actions": []}; n = _counts(db, [rid]).get(rid, {}); ps = list(db.scalars(select(P).where(P.brand_id == rid).order_by(P.updated_at.desc()).limit(20)))
+    return {"title": b.name, "tags": ["On" if b.status == "active" else "Off", "Partner" if b.ownership == "partner" else "Advertiser", *card["tags"]], "pictures": card["pictures"], "place": {}, "facts": [["Opens", "", b.website or "Not set"], ["Seen", "", n.get("render", 0)], ["Tapped", "", n.get("click", 0)], *card["facts"]],
             "table": {"head": ["Promotion", "State", "From", "To"], "rows": [[p.title, p.status.replace("_", " "), {"at": p.start_at} if p.start_at else "At once", {"at": p.end_at} if p.end_at else "Until you stop it"] for p in ps]},
-            "actions": [{"key": "change", "name": "Change", "fields": _brand_fields(b)}, {"key": "off" if b.status == "active" else "on", "name": "Turn off" if b.status == "active" else "Turn on"}]}
+            "actions": [{"key": "change", "name": "Change", "fields": _brand_fields(b)}, {"key": "off" if b.status == "active" else "on", "name": "Turn off" if b.status == "active" else "Turn on"}, *card["actions"]]}
 
 @SA.act("other-brands")
 def brand_do(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
     if not SA._may(db, a, "marketing", True): raise HTTPException(403, "Brands are for staff of marketing")
     if action in ("on", "off"):
         b = db.get(Brand, rid, with_for_update=True, populate_existing=True); b.status = "active" if action == "on" else "archived"; b.updated_at = M.now_ms(); return {"said": "On" if action == "on" else "Off: none of its promotions is shown"}
+    if action in ("yes", "card", "look", "stop"):      # its card in the shop
+        from .shop_partners import desk_do
+        return desk_do(db, a, db.get(Brand, rid), action, reason, v)
     name, url = str(v.get("name") or "").strip(), str(v.get("website") or "").strip()
     if not 2 <= len(name) <= 120 or not re.fullmatch(r"https://[^\s<>\"']{4,290}", url): raise HTTPException(422, "A name, and a link that starts with https://")
     if action == "add": brand_create(BrandIn(name=name, ownership="partner", website=url), a, db); return {"said": "Added. Make its promotion in the Promotion Centre"}

@@ -22,6 +22,7 @@ from .loop_sessions import StaffIn, adult, commit_then_tell, hidden_from
 from .ratelimit import write_limit
 from .perms import perm
 from .security import audit, current_user
+from .teacher_check import mark
 
 router = APIRouter(tags=["loop-posts"])
 STAFF = perm("moderation")
@@ -109,6 +110,7 @@ def show(db: Session, p: LoopPost, me: M.User) -> dict:
     elif mine:
         rs = replies(db, p.id, "sent", "chosen"); gone = hidden_from(db, me, [x.user_id for x in rs])
         out["replies"] = [{"user": user_json(db.get(M.User, x.user_id)), "text": x.text, "amount": x.amount, "status": x.status, "confirmed": x.confirmed} for x in rs if x.user_id not in gone]
+        if p.module == "loopServices" and p.kind == "tutor": mark(db, me, [x["user"] for x in out["replies"]], p.side)
         if p.status == "open" and p.side == "glow" and len(POST_TYPES[p.module]) == 2 and p.module not in TALKS:      # lost ↔ found, need ↔ offer
             from .leaving import away_sql
             other = next(t for t in POST_TYPES[p.module] if t != p.type)

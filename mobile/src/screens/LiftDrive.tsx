@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, Linking, Pressable, Text, View } from 'react-native';
 import { Map } from '../chat/LiveLocation';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, Tag, Toggle, ToggleRow, useToast } from '../components/UI';
+import { OrderNumber, OrderTimes } from '../components/OrderTimes';
 import { SwipeToAnswer } from '../components/SwipeToAnswer';
 import { ReadAloudRow, RingSetup } from '../shop/Ring';
 import { here, useDrive } from '../shop/driveNow';
@@ -13,7 +14,7 @@ import { t as $t, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { clockTime, date } from '../lib/locale';
 import { openMapApp } from '../lib/openMapApp';
-import { HALF, days, firstTime, isOver, newKey, onDay, sameDay, seatsWord, serviceName, stateWord, type Order, type Place, type Service } from '../lib/lift';
+import { HALF, days, firstTime, isOver, newKey, onDay, sameDay, seatsWord, serviceName, stateWord, timeNames, type Order, type Place, type Service } from '../lib/lift';
 import { CAR_STATE, KIND, MISSING, NEXT, awayKm, best, codeFor, filters, left, leaveFirst, pays, photoFor, pickAt, plateOk, priceStep, rupeesToPaise, stays, stepPrice, type Asked, type Car, type Cars, type Only, type Pt, type Trip, type Work } from '../lift/drive';
 import { FromTo } from '../lift/where';
 import { useLiftWork } from '../lift/driveNow';
@@ -91,14 +92,14 @@ export function LiftJob({ navigation, route }: any) {
     put(await call<Order>('POST', `/lift/orders/${id_(id)}/step`, { to, ...(need ? { code } : {}), ...(pic ? { photo } : {}) })); });
   const stop = () => run(async () => { if ((why ?? '').trim().length < 3) return show($t(K + 'why_need', 'Say why in a few words.'), 'err'); put(await call<Order>('POST', `/lift/orders/${id_(id)}/cancel`, { why: why!.trim() })); setWhy(null); });
   const nobody = () => run(async () => { if (await confirm({ title: $t(K + 'nobody_q', 'Is nobody there?'), message: $t(K + 'nobody_m', 'The order ends and our team looks at it. First wait and write in the chat.'), ok: $t(K + 'nobody_yes', 'Nobody came') })) put(await call<Order>('POST', `/lift/orders/${id_(id)}/not-there`, {})); });
-  return <Screen onRefresh={load}><Header title={o.state === 'here' ? $t(K + 'you_here', 'You are there') : stateWord(o, $t)} sub={`${serviceName(o.service, $t)}, ${o.number}`} right={o.chat ? <Btn small iconOnly icon="chat" title={$t('app.lift.chat', 'Chat')} onPress={() => navigation.navigate('ChatRoom', { convId: o.chat })} /> : undefined} />
+  return <Screen onRefresh={load}><Header title={o.state === 'here' ? $t(K + 'you_here', 'You are there') : stateWord(o, $t)} sub={serviceName(o.service, $t)} right={o.chat ? <Btn small iconOnly icon="chat" title={$t('app.lift.chat', 'Chat')} onPress={() => navigation.navigate('ChatRoom', { convId: o.chat })} /> : undefined} />
     {err ? <Text style={[T.small, { marginBottom: S.sm }]}>{$t('app.lift.old', 'No connection. This may be a little old.')}</Text> : null}
     {o.state === 'done' ? <Card><Text style={[T.h1, { textAlign: 'center' }]}>{o.price == null ? '' : rupeeText(o.price)}</Text><Text style={[T.small, { textAlign: 'center' }]}>{$t(K + 'from_them', '{a} pays you, cash or UPI').replace('{a}', who)}</Text>
       {o.driverFee == null ? <Text style={[T.small, gap]}>{$t(K + 'fee_later', 'Our fee for this order is shown here when it is written down.')}</Text> : <View style={gap}><Sides a={$t(K + 'fare', 'Fare')} b={rupeeText(o.price ?? 0)} /><Sides a={$t(K + 'fee', 'LoopVib’s fee, once')} b={o.driverFee ? `-${rupeeText(o.driverFee)}` : rupeeText(0)} />{stay == null ? null : <Sides strong a={$t(K + 'stays', 'Stays with you')} b={rupeeText(stay)} />}</View>}</Card> : null}
     {o.live && o.map && !isOver(o.state) ? <View style={{ marginBottom: S.md }}><Map at={o.live} you={{ lat: go.lat, lng: go.lng }} youName={o.state === 'riding' ? $t('app.lift.end', 'End') : $t('app.lift.start', 'Start')} bg={o.map} letter={$t(K + 'me', 'Me')} tall /></View> : null}
     <Card style={o.state === 'done' ? gap : undefined}><Text style={T.h3}>{who}</Text>{[o.from, o.to].map((p, k) => <Row key={k} icon={k ? 'pin' : 'user'} title={p.name || $t(K + 'gone', 'Place taken away after the end')} sub={p.text || undefined} />)}<Text style={T.small}>{[o.laterAt ? when(o.laterAt) : '', `${o.km} km`, parcel ? '' : seatsWord(o.seats, $t), o.price == null || o.state === 'done' ? '' : rupeeText(o.price)].filter(Boolean).join(', ')}</Text>
-      {to && go.lat != null ? <Btn small kind="ghost" icon="compass" style={{ ...gap, alignSelf: 'flex-start' }} title={$t(K + 'way', 'Show me the way')} onPress={() => openMapApp({ lat: go.lat, lng: go.lng, name: go.name })} /> : null}</Card>
-    {need ? <Card style={gap}><Field label={need === 'end' ? $t(K + 'code_end', 'The code of the one who gets it') : $t(K + 'code', '{a} tells you 4 digits').replace('{a}', who)} value={code} onChangeText={x => setCode(x.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" maxLength={4} /></Card> : null}<LiftProof order={o} onPhoto={setPhoto} />
+      {to && go.lat != null ? <Btn small kind="ghost" icon="compass" style={{ ...gap, alignSelf: 'flex-start' }} title={$t(K + 'way', 'Show me the way')} onPress={() => openMapApp({ lat: go.lat, lng: go.lng, name: go.name })} /> : null}<OrderNumber number={o.number} /></Card><OrderTimes times={o.times} names={timeNames(o, $t)} style={gap} />
+    {need ? <Card style={gap}><Field label={need === 'end' && parcel ? $t(K + 'code_end', 'The code of the one who gets it') : $t(K + 'code', '{a} tells you 4 digits').replace('{a}', who)} value={code} onChangeText={x => setCode(x.replace(/\D/g, '').slice(0, 4))} keyboardType="number-pad" maxLength={4} /></Card> : null}<LiftProof order={o} onPhoto={setPhoto} />
     {to ? <Btn style={gap} title={busy ? $t(K + 'wait', 'One moment…') : name[to]} disabled={busy} onPress={step} /> : null}
     {isOver(o.state) ? <>{o.why ? <Card style={gap}><Text style={T.body}>{o.why}</Text></Card> : null}<Btn style={gap} title={$t(K + 'next', 'Next order')} onPress={() => navigation.navigate('LiftWork')} /></>
       : <View style={[wrap, gap]}>{o.state === 'here' ? <Btn small kind="ghost" title={$t(K + 'nobody', 'Nobody is here')} disabled={busy} onPress={nobody} /> : null}{o.canCancel ? <Btn small kind="ghost" title={$t(K + 'cant', 'I can’t come')} disabled={busy} onPress={() => setWhy(why == null ? '' : null)} /> : null}<Btn small kind="ghost" title={$t('app.lift.wrong', 'Something is wrong')} onPress={() => navigation.navigate('ContactSupport', { subject: `${serviceName(o.service, $t)} ${o.number}` })} /></View>}

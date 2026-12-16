@@ -11,7 +11,7 @@ import { checkDecision, docDecision, keepProblem, viewProblem, type Check, type 
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) : '-');
 const nFiles = (d: Doc) => (Array.isArray(d.files) ? d.files.length : Number(d.files) || 0);
 
-const SEALS = [['realmark', 'RealMark'], ['maker', 'Maker'], ['inner_circle', 'Inner Circle'], ['trusted_business', 'Trusted Business'], ['seva', 'Seva'], ['pro', 'Pro']];
+const SEALS = [['realmark', 'RealMark'], ['maker', 'Maker'], ['inner_circle', 'Inner Circle'], ['trusted_business', 'Trusted Business'], ['seva', 'Seva'], ['pro', 'Pro'], ['teacher', 'Checked by us (teacher)']];
 function TakeSeal() {
   const { Card } = KIT; const [v, setV] = useState({ id: '', seal: 'realmark', why: '' }); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
   const take = async () => { setBusy(true); setMsg(''); try { await api(`/admin/trust/seals/${encodeURIComponent(v.id.trim())}/${v.seal}/revoke`, { method: 'POST', body: { reason: v.why.trim() } }); setV({ ...v, why: '' }); setMsg('Taken away. The person was told why.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
@@ -56,7 +56,7 @@ export function TrustDesk() {
     <Card title={`Checks waiting · ${q?.length ?? '…'}`}>
       <p className="muted small">Oldest first. A refusal or "unable" needs a reason the person sees, and refunds any payment. Your name is never shown to them.</p>
       <table className="tbl stack"><thead><tr><th>Check</th><th>Person</th><th>Documents</th><th>Asked</th><th>Decide</th></tr></thead><tbody>
-        {(q ?? []).map(k => <tr key={`${k.id}:${k.seen}`}><td>{k.kind}{k.slab ? ` · ${k.slab}` : ''} <span className="muted small">{k.scope}</span>{k.first ? <div className="small muted">{k.first === 'you' ? 'You approved it. Somebody else must too.' : 'Approved once. A second person must approve it.'}</div> : null}</td><td data-l="Person"><code>{k.userId}</code></td>
+        {(q ?? []).map(k => <tr key={`${k.id}:${k.seen}`}><td>{k.kind === 'teacher' ? 'Teacher check' : k.kind}{k.slab ? ` · ${k.slab}` : ''} <span className="muted small">{k.scope}</span>{k.first ? <div className="small muted">{k.first === 'you' ? 'You approved it. Somebody else must too.' : 'Approved once. A second person must approve it.'}</div> : null}</td><td data-l="Person"><code>{k.userId}</code></td>
           <td data-l="Documents">{k.docs.length} <button className="btn sm ghost" onClick={() => { setUser(k.userId); findDocs(k.userId); }}>Open in Document centre</button></td><td data-l="Asked">{day(k.at)}</td>
           <td><span className="row">{reasonBox(k.id, 'Reason (needed to refuse)')}
             <button className="btn sm" disabled={busy || k.first === 'you'} onClick={() => decideCheck(k, 'approve')}>Approve</button>
@@ -79,7 +79,7 @@ export function TrustDesk() {
       <p className="muted small">Masked values only (kind and last 4). Opening a picture needs a reason (10–300 characters) and confirming it's you; it is kept in the history and downloads as a file. An Aadhaar picture showing the full number: use "Unmasked Aadhaar" (refused and deleted now).</p>
       <div className="row"><input aria-label="Person id" placeholder="Person id" value={user} onChange={e => setUser(e.target.value)} /><button className="btn sm" disabled={!user.trim()} onClick={() => findDocs()}>Show documents</button></div>
       {docs ? <table className="tbl stack"><thead><tr><th>Document</th><th>Status</th><th>Pictures</th><th>Decide</th></tr></thead><tbody>
-        {docs.map(d => <tr key={`${d.id}:${d.seen}`}><td>{d.kind} {d.last4 ? <code>••{d.last4}</code> : null}{d.alsoOn ? <> <Pill tone="coral">{`also on ${d.alsoOn} accounts`}</Pill></> : null}</td>
+        {docs.map(d => <tr key={`${d.id}:${d.seen}`}><td>{d.kind === 'teaching_paper' ? 'Teaching paper' : d.kind} {d.last4 ? <code>••{d.last4}</code> : null}{d.alsoOn ? <> <Pill tone="coral">{`also on ${d.alsoOn} accounts`}</Pill></> : null}</td>
           <td><Pill tone={d.status === 'accepted' ? 'mint' : d.status === 'refused' ? 'coral' : 'amber'}>{d.status}</Pill>{d.reason ? <span className="small muted"> {d.reason}</span> : null}</td>
           <td>{nFiles(d) ? <span className="row">{reasonBox(`v:${d.id}`, 'Why you need to open it')}{Array.from({ length: nFiles(d) }, (_, n) => <button key={n} className="btn sm ghost" disabled={busy} onClick={() => view(d, n)}>Open picture {n + 1}</button>)}</span> : <span className="muted small">deleted (retention)</span>}</td>
           <td><span className="row">{reasonBox(d.id, 'Reason (needed to refuse)')}
