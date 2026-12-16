@@ -2804,6 +2804,9 @@
  "*:OnMap": [
   "See on VibeMap"
  ],
+ "*:OnTv": [
+  "Back to my phone"
+ ],
  "*:Onboarding": [
   "Get started",
   "Next",
