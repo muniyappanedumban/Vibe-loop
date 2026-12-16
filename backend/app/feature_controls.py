@@ -29,7 +29,6 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
 NOBODY = {"makeSend",      # staff's own form and the clock that sends (make_send.py)
-          "keyNotices",    # the clock that tells staff about the last day of a key (key_notice.py)
           "adsSetAside",      # a money rule of the business account, asked when a campaign is sent (campaign_budget.aside_on)
           "adsVersions", "commentVideoAnswer", "financeStatements", "mediaCostModel",      # release 23: asked while an ad or a post is put together, or by staff pages
           "entSso", "staffGoogleSignIn", "siteVisits", "callStats", "entSlabs", "membersTable", "campaignMirror", "entRequestForm", "forgotPassword", "supportAgeRules", "adsMoreBids", "learnRoute", "learnRouteLanding", "bootstrapBundle", "phoneFirstSignup", "landingSkyline", "legalRules", "placeLanguages", "placePayouts", "skyline",   # vibeloop8 fold: asked by the server with no person (landing, legal pages, place rules, Skyline boot)
