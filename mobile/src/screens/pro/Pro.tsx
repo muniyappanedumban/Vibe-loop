@@ -30,7 +30,7 @@ function useLoad<T>(path: string | null, deps: any[] = []) {
   useEffect(load, [path, ...deps]);
   return { data, err, status, load, setData };
 }
-async function pickEvidence(): Promise<string | null> {
+export async function pickEvidence(): Promise<string | null> {
   const r = await DocumentPicker.getDocumentAsync({ type: ['image/*', 'application/pdf'], copyToCacheDirectory: true });
   const a = !r.canceled ? r.assets[0] : null; if (!a) return null;
   return (await uploadMedia(a.uri, a.mimeType ?? 'application/octet-stream', a.name)).url;   // private until used in a post — never is

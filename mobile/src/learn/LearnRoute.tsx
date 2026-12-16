@@ -4,10 +4,12 @@ import { OnMap } from '../components/OnMap';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { S, T } from '../theme/tokens';
-import { Btn, Card, Chip, Field, Header, Screen, Tag } from '../components/UI';
+import { Btn, Card, Chip, Field, Header, Screen, Tag, useToast } from '../components/UI';
 import { ApiError, call } from '../lib/api';
 import { LANG_NAMES, t as $t } from '../lib/config';
 import { hushShown } from '../lib/sides';
+import { pickEvidence } from '../screens/pro/Pro';
+import { saveFile } from '../lib/savePng';
 import { actions, listingsPath, PRICE_WORD, routeLink, withoutStop, withStop, type LrCategory, type LrListing } from './learnRouteModel';
 
 function useGet<T>(path: string | null) {
@@ -37,6 +39,7 @@ export function LearnRouteHome({ navigation }: any) {
         {q.data.items.map(c => <Chip key={c.id} label={c.name} onPress={() => navigation.navigate('LearnRouteList', { id: c.id, name: c.name })} />)}
       </View>}
     <SavedAndRoute navigation={navigation} />
+    <MyCertificates navigation={navigation} />
   </Screen>;
 }
 
@@ -86,6 +89,37 @@ function KeepButtons({ l }: { l: LrListing }) {
   </>;
 }
 
+type Cert = { id: string; course: string; status: 'waiting' | 'yes' | 'no' | 'back'; note: string; certificate?: string };
+const K = 'app.learn.LearnRoute.';
+function MyCertificates({ navigation }: any) {
+  const { data, load } = usePart<{ items: Cert[] }>('/learn-route/certificates'); const got = (data?.items ?? []).filter(x => x.status === 'yes');
+  useEffect(() => navigation?.addListener?.('focus', load), [navigation, load]);
+  return got.length ? <Card style={{ marginTop: S.sm }}><Text style={T.h3}>{$t(K + 'certs', 'My certificates')}</Text>
+    {got.map(x => <Text key={x.id} style={[T.body, { marginTop: S.xs }]} onPress={() => navigation.navigate('LearnRouteDetail', { id: x.id })}>{x.course}</Text>)}</Card> : null;
+}
+
+/** "I finished this course": proof, a check by a person, then a paper with a number (learnRouteCertificate; the server answers 404 while it is off). */
+function Certificate({ l }: { l: LrListing }) {
+  const { data, load } = usePart<{ items: Cert[] }>('/learn-route/certificates'); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [files, setFiles] = useState<string[]>([]);
+  if (!data) return null;
+  const c = data.items.find(x => x.id === l.id); const path = `/learn-route/listings/${encodeURIComponent(l.id)}/certificate`;
+  const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); load(); } catch (e) { show((e as Error).message, 'err'); } finally { setBusy(false); } };
+  const add = () => run(async () => { const f = await pickEvidence(); if (f) setFiles(x => [...x, f]); });
+  const save = () => run(async () => { const r = await call<{ pdf: string }>('GET', `/learn-route/certificates/${encodeURIComponent(l.id)}/pdf`); if (await saveFile(r.pdf, 'certificate', 'pdf', 'application/pdf')) show($t(K + 'cert_saved', 'Certificate saved')); });
+  return <Card style={{ marginTop: S.sm }}>
+    <Text style={T.h3}>{$t(K + 'cert', 'Certificate')}</Text>
+    {c?.status === 'yes' ? <><Text style={[T.body, { marginTop: S.xs }]}>{$t(K + 'cert_yes', 'LoopVib saw your proof. Number:')} {c.certificate}</Text><Btn small kind="prism" title={$t(K + 'cert_save', 'Save the certificate')} disabled={busy} onPress={save} style={{ marginTop: S.sm }} /></>
+      : c?.status === 'waiting' ? <><Text style={[T.body, { marginTop: S.xs }]}>{$t(K + 'cert_wait', 'Our team is looking at your proof.')}</Text><Btn small kind="ghost" title={$t(K + 'cert_back', 'Take it back')} disabled={busy} onPress={() => run(() => call('DELETE', path))} style={{ marginTop: S.sm }} /></>
+      : <>{c?.note ? <Text style={[T.body, { marginTop: S.xs }]}>{c.note}</Text> : null}
+        <Text style={[T.small, { marginTop: S.xs }]}>{$t(K + 'cert_how', 'Finished this course? Add a photo or PDF that shows it. Only our team sees it. The course itself is given by its provider.')}</Text>
+        {files.length ? <Text style={[T.small, { marginTop: S.xs }]}>{$t(K + 'cert_files', 'Files added:')} {files.length}</Text> : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
+          <Btn small kind="ghost" title={$t(K + 'cert_add', 'Add a file')} disabled={busy || files.length >= 3} onPress={add} />
+          <Btn small kind="prism" title={$t(K + 'cert_send', 'Send for a check')} disabled={busy || !files.length} onPress={() => run(async () => { await call('POST', path, { evidence: files }); setFiles([]); })} /></View></>}
+    {toast}
+  </Card>;
+}
+
 export function LearnRouteDetail({ navigation, route }: any) {
   const r = useGet<LrListing>(route?.params?.id ? `/learn-route/listings/${encodeURIComponent(route.params.id)}` : null);
   const l = r.data;
@@ -103,5 +137,6 @@ export function LearnRouteDetail({ navigation, route }: any) {
         {l.share && hushShown() ? <Btn small kind="ghost" icon="send" title={$t("app.chat.screens.Chats.send_learn", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'learn', id: l.id, title: l.name })} /> : null}
       </View>
     </Card>}
+    {l ? <Certificate l={l} /> : null}
   </Screen>;
 }

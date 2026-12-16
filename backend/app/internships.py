@@ -111,12 +111,12 @@ def withdraw(pid: str, u: M.User = Depends(current_user), db: Session = Depends(
     r.value = v; audit(db, u.handle, "internship.withdraw", pid); db.commit(); return _app_json(pid, v)
 
 
-def _certificate(db: Session, uid: str, pid: str) -> str:
+def _certificate(db: Session, uid: str, pid: str, kind: str = "INT", name: str = "") -> str:
     """A unique, checkable number: 64 random bits, kept in ns "intcert" (erased with the person) so GET /certificates/{no} can verify it."""
     from sqlalchemy.dialects.postgresql import insert
     for _ in range(5):
-        no = f"VL-INT-{secrets.token_hex(8).upper()}"
-        if db.execute(insert(M.KV).values(ns=CERT, key=no, value={"uid": uid, "pid": pid, "at": M.now_ms()}).on_conflict_do_nothing(index_elements=["ns", "key"]).returning(M.KV.key)).first():
+        no = f"VL-{kind}-{secrets.token_hex(8).upper()}"
+        if db.execute(insert(M.KV).values(ns=CERT, key=no, value={"uid": uid, "pid": pid, "at": M.now_ms(), **({"name": name} if name else {})}).on_conflict_do_nothing(index_elements=["ns", "key"]).returning(M.KV.key)).first():
             return no
     raise HTTPException(503, "Try again")
 
@@ -130,9 +130,13 @@ from .ratelimit import ip_limit
 @public.get("/certificates/{no}", dependencies=[Depends(ip_limit("cert_verify"))])
 def verify(no: str, db: Session = Depends(get_db)):
     """Anyone may check a certificate number: programme, partner and date only (never the person's name or contact)."""
-    if not re.fullmatch(r"VL-INT-[0-9A-F]{16}", no or ""): raise HTTPException(404, "Not a LoopVib certificate")
-    c = _kv(db, CERT, no); p = _kv(db, PROG, c.value["pid"]) if c else None
+    if not re.fullmatch(r"VL-(INT|LRN)-[0-9A-F]{16}", no or ""): raise HTTPException(404, "Not a LoopVib certificate")
+    c = _kv(db, CERT, no)
     if not c: raise HTTPException(404, "Not a LoopVib certificate")
+    if no.startswith("VL-LRN-"):      # a finished Learn Route course (learn_certificate.py)
+        from .learn_certificate import SAYS
+        return {"certificate": no, "valid": True, "programme": c.value.get("name"), "partner": None, "completedAt": c.value["at"], "about": SAYS}
+    p = _kv(db, PROG, c.value["pid"])
     return {"certificate": no, "valid": True, "programme": (p.value["title"] if p else None), "partner": (p.value["partner"] if p else None), "completedAt": c.value["at"]}
 
 

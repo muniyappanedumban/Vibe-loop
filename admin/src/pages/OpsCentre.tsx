@@ -23,6 +23,7 @@ export function CompliancePage() {
     <Card title="Money"><p>{d.money.lastRecon ? <>Last reconciliation: {d.money.lastRecon.errors ?? 0} errors · journal {d.money.lastRecon.journalBalanced ? 'balanced' : 'NOT balanced'}</> : 'No reconciliation run yet'} · GST {d.money.gstOn ? 'on' : 'off'}</p></Card>
     <Card title="Security"><p>{d.security.staffWith2fa}/{d.security.staff} staff with two-factor · staff MFA required {d.security.staffMfaRequired ? 'yes' : 'no'} · step-up {d.security.stepUp ? 'on' : 'off'}</p></Card>
     <LegalRulesCard />
+    <AutoJobs />
     <Card title="Legal pages"><table className="tbl"><tbody>{Object.entries(d.legal).filter(([k]) => k !== 'act').map(([k, v]: any) => <tr key={k}><td>{k}</td><td>{v.published ? <Pill tone="mint">published</Pill> : v.exists ? <Pill tone="amber">draft</Pill> : <Pill tone="red">missing</Pill>}</td></tr>)}</tbody></table><p className="note">{d.legal.act}</p></Card>
   </div>; }}</Gate>;
 }
@@ -103,6 +104,7 @@ export function CreatorDeskPage() {
       {d.money ? <p>Balances: {Object.entries(d.money.balances as Record<string, unknown>).map(([k, v]) => `${k} ${typeof v === 'number' ? '₹' + (v / 100).toLocaleString('en-IN') : String(v)}`).join(', ') || 'none'} · payout hold {d.money.payoutHold ? d.money.payoutHold.reason : 'none'} · {d.money.pendingPayouts} pending payouts</p> : <p className="muted">Money needs finance access.</p>}
       <p>Safety: {d.safety.openReports} open reports ({d.safety.reportsAllTime} all time)</p>
       <p className="note">Act in: {Object.values(d.actions).join(' · ')}</p></Card>; }}</Gate>}
+    <BrandCampaigns />
   </div>;
 }
 
@@ -129,4 +131,46 @@ export function HoodDeskPage() {
       <h6 className="dsec">Staff actions</h6>{h.staffActions.length ? <ul>{h.staffActions.map((x: any, i: number) => <li key={i}>{x.action} by {x.by}</li>)}</ul> : <p className="muted">None.</p>}
     </Card>; }}</Gate>}
   </div>;
+}
+
+type Job = { id: string; name: string; does: string; kept: string | null; on: boolean; canRun: boolean; everySec: number | null; lastAt: number | null; late: boolean; fails: number; fault: string | null; faultAt: number | null };
+const at = (x: number | null) => x ? new Date(x).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '—';
+/** Every automatic job in one list (backend/app/job_control.py; switch jobsDesk, OFF). What protects people, the law or money can't be switched off. */
+function AutoJobs() {
+  const { Card, Gate, Pill } = KIT; const r = useApi<{ on: boolean; items: Job[] }>('/admin/auto-jobs'); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const act = async (j: Job, what: 'on' | 'off' | 'run') => { const reason = await ask(`${what === 'run' ? 'Run now' : what === 'on' ? 'Switch on' : 'Switch off'}: ${j.name}. Why? (kept in the audit log)`); if (!reason || reason.trim().length < 3) return; const b = reason.trim().slice(0, 300);
+    setBusy(true); try { await (what === 'run' ? api(`/admin/auto-jobs/${j.id}/run`, { method: 'POST', body: { reason: b } }) : api(`/admin/auto-jobs/${j.id}`, { method: 'PUT', body: { on: what === 'on', reason: b } })); setMsg(what === 'run' ? `${j.name}: starts within 10 seconds` : 'Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <Card title="Automatic jobs" extra={r.data && <Pill tone={r.data.on ? 'mint' : 'grey'}>{r.data.on ? 'switch on' : 'switch off (jobsDesk)'}</Pill>}><Gate rs={[r]}>{() => <>
+    <p className="small muted">A job that is off keeps its work and goes on when you switch it on again.</p>{msg ? <p className="small" role="status">{msg}</p> : null}
+    <table className="tbl stack"><thead><tr><th>Job</th><th>Last sign of life</th><th>Last fault</th><th>State</th><th /></tr></thead><tbody>{r.data!.items.map(j => <tr key={j.id}>
+      <td><b>{j.name}</b><div className="small muted">{j.does}</div></td><td>{at(j.lastAt)}</td><td className="small">{j.fault ? `${at(j.faultAt)} · ${j.fault}` : '—'}</td>
+      <td>{!j.on ? <Pill tone="amber">off</Pill> : j.late ? <Pill tone="red">late</Pill> : j.fails ? <Pill tone="amber">{j.fails} faults in a row</Pill> : <Pill tone="mint">on</Pill>}{j.kept ? <div className="small muted">Always on. {j.kept}</div> : null}</td>
+      <td className="row" style={{ gap: 4 }}>{j.canRun && j.on ? <button className="btn sm ghost" disabled={busy || !r.data!.on} onClick={() => act(j, 'run')}>Run now</button> : null}
+        {j.kept ? null : <button className="btn sm ghost" disabled={busy || !r.data!.on} onClick={() => act(j, j.on ? 'off' : 'on')}>{j.on ? 'Switch off' : 'Switch on'}</button>}</td></tr>)}</tbody></table></>}</Gate></Card>;
+}
+
+type Campaign = { id: string; title: string; body: string; deliverable: string; fee: number; slots: number; taken: number; deadline: number; status: string; business: string | null; reviewNote?: string };
+type Limit = { least: number; most: number; name: string };
+type CampaignRules = { review: boolean; maxOpen: number; ratingDays: number; numbers?: Partial<Record<'maxOpen' | 'ratingDays', Limit>> };
+/** Campaigns that brands offer to creators (backend/app/marketplace.py; switches partnerships and brandCampaigns, OFF). A dispute is an ordinary ticket in Support. */
+function BrandCampaigns() {
+  const { Card, Pill } = KIT; const [status, setStatus] = useState(''); const [f, setF] = useState<CampaignRules | null>(null); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState('');
+  const r = useApi<Campaign[]>(`/admin/briefs${status ? `?status=${status}` : ''}`); const rules = useApi<CampaignRules>('/admin/briefs/settings'); const v = f ?? rules.data;
+  const run = async (fn: () => Promise<unknown>) => { setBusy(true); try { await fn(); setMsg('Saved'); setF(null); r.reload(); rules.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const act = async (c: Campaign, what: 'allow' | 'refuse' | 'remove') => { const reason = await ask(`${what === 'allow' ? 'Allow' : what === 'refuse' ? 'Refuse' : 'Remove'} “${c.title}”. Why?${what === 'allow' ? ' (kept in the audit log)' : ' The brand reads this.'}`); if (!reason || reason.trim().length < 5) return;
+    run(() => api(`/admin/briefs/${c.id}/${what}`, { method: 'POST', body: { reason: reason.trim().slice(0, 300) } })); };
+  const saveRules = async () => { const reason = await ask('Why this change? (kept in the audit log)'); if (!v || !reason || reason.trim().length < 5) return;
+    run(() => api('/admin/briefs/settings', { method: 'PUT', body: { review: v.review, maxOpen: v.maxOpen, ratingDays: v.ratingDays, reason: reason.trim().slice(0, 300) } })); };
+  return <Card title="Campaigns for creators" extra={<select aria-label="Which campaigns" value={status} onChange={e => setStatus(e.target.value)}><option value="">All</option><option value="review">Waiting for a check</option><option value="open">Open</option><option value="draft">Drafts</option><option value="closed">Closed</option><option value="cancelled">Cancelled</option><option value="removed">Removed</option></select>}>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+    {v ? <div className="row wrap"><label className="small"><input type="checkbox" checked={v.review} onChange={e => setF({ ...v, review: e.target.checked })} /> Staff look at a campaign before it opens</label>
+      <label className="small">Most open at once for a brand <input type="number" min={v.numbers?.maxOpen?.least ?? 1} max={v.numbers?.maxOpen?.most} value={v.maxOpen} onChange={e => setF({ ...v, maxOpen: +e.target.value })} /></label>
+      <label className="small">Days until one rating alone shows <input type="number" min={v.numbers?.ratingDays?.least ?? 1} max={v.numbers?.ratingDays?.most} value={v.ratingDays} onChange={e => setF({ ...v, ratingDays: +e.target.value })} /></label>
+      <button className="btn sm prism" disabled={busy || !f} onClick={saveRules}>Save</button></div> : null}
+    {r.error ? <p className="muted">{r.error}</p> : !r.data ? <p className="muted">Loading…</p> : !r.data.length ? <p className="muted">None here.</p> :
+      <table className="tbl stack"><tbody>{r.data.map(c => <tr key={c.id}><td><b>{c.title}</b><div className="small muted">{c.business ?? '—'} · {c.deliverable} · ₹{(c.fee / 100).toLocaleString('en-IN')} for each creator · {c.taken} of {c.slots} places taken · apply until {at(c.deadline)}</div><div className="small">{c.body}</div>{c.reviewNote ? <div className="small muted">{c.reviewNote}</div> : null}</td>
+        <td><Pill tone={c.status === 'open' ? 'mint' : c.status === 'review' ? 'amber' : 'grey'}>{c.status === 'review' ? 'waiting' : c.status}</Pill></td>
+        <td className="row" style={{ gap: 4 }}>{c.status === 'review' ? <><button className="btn sm prism" disabled={busy} onClick={() => act(c, 'allow')}>Allow</button><button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'refuse')}>Refuse</button></> : null}
+          {c.status === 'open' || c.status === 'closed' ? <button className="btn sm ghost" disabled={busy} onClick={() => act(c, 'remove')}>Remove</button> : null}</td></tr>)}</tbody></table>}
+  </Card>;
 }
