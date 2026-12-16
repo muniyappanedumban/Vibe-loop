@@ -2988,7 +2988,7 @@
     "line": "The next metro or bus, only in a city where staff typed a live feed. Without one people read that there are no live times."
   },
   "travelBookLinks": {
-    "name": "Booking links for trains, buses and flights",
+    "name": "Booking links: trains, buses, flights",
     "line": "Official sites as buttons. Off: people see these three without any booking button or link."
   },
   "travelGo": {
