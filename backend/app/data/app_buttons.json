@@ -1705,6 +1705,9 @@
   "Go on with your game",
   "Stop looking"
  ],
+ "*:FlashHost": [
+  "Undo"
+ ],
  "*:FlickMore": [
   "Close",
   "More options"
@@ -3672,10 +3675,12 @@
   "Your own answers"
  ],
  "*:RajiCallLayer": [
+  "Ask for captions",
   "Ask to add RAJI",
   "Close",
   "Make the summary",
   "No",
+  "Stop captions",
   "Stop RAJI",
   "Yes"
  ],
@@ -4680,6 +4685,13 @@
   "Save",
   "Started",
   "Tap again to remove"
+ ],
+ "*:TransitLines": [
+  "Close this line",
+  "Show all stops",
+  "Show fewer lines",
+  "Show fewer stops",
+  "Show more lines"
  ],
  "*:Travel": [
   "Travel list"
