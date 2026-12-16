@@ -186,7 +186,7 @@ def home(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
 
 @router.get("/admin/shop/desks/{key}")
 def read(key: str, request: Request, q: str = Query("", max_length=80), state: str = Query("", max_length=4), district: str = Query("", max_length=90), tab: str = Query("", max_length=30),
-         after: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+         after: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
     if (state or district) and not (w.covers(state or district.split(":")[0], district or None) or (not district and any(x.startswith(state + ":") for x in w.districts))): raise HTTPException(403, "Your access doesn't cover this place")
@@ -199,7 +199,7 @@ def _row(db: Session, d: Desk, w: Where, a: M.User, rid: str) -> dict:
     return r
 
 @router.get("/admin/shop/desks/{key}/{rid}")
-def read_one(key: str, rid: str, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def read_one(key: str, rid: str, request: Request, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a); r = _row(db, d, w, a, rid[:80])
     return {**r, "actions": r.get("actions") or [] if _may(db, a, d.area, True) else []}
@@ -209,7 +209,7 @@ class ActIn(BaseModel): action: str = Field(min_length=1, max_length=30); reason
 class SaveIn(BaseModel): values: dict = Field(min_length=1, max_length=60); reason: str = Field(min_length=5, max_length=300)
 
 @router.post("/admin/shop/desks/{key}/{rid}")
-def do(key: str, rid: str, b: ActIn, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def do(key: str, rid: str, b: ActIn, request: Request, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, True); d, w = _find(db, key, a); r = _row(db, d, w, a, rid[:80])
     if not d.act or b.action not in {x["key"] for x in r.get("actions") or []}: raise HTTPException(409, "This can't be done now. Open it again to see what can")
@@ -217,7 +217,7 @@ def do(key: str, rid: str, b: ActIn, request: Request, u: M.User = Depends(curre
     return out if out is not None else {"said": "Saved"}
 
 @router.put("/admin/shop/desks/{key}")
-def settings(key: str, b: SaveIn, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def settings(key: str, b: SaveIn, request: Request, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, True); d, w = _find(db, key, a)
     if not d.save: raise HTTPException(404, "Not found")

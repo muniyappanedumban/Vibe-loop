@@ -299,7 +299,7 @@ def put_variants(sid: str, pid: str, b: VarsIn, u: M.User = Depends(WRITE), db: 
         if x.stock is not None: K.add(db, s, pid, v.id, x.stock, "fixed", f"v:{secrets.token_hex(8)}", u.id)
     for k, v in have.items():
         if k not in keep: v.active = False
-    if look: _state(db, i, p, None, True)      # a new picture is looked at, also on a size
+    if look: _state(db, s, i, p, None, True)      # a new picture is looked at, also on a size
     i.updated_at = M.now_ms(); db.flush(); out = _jsons(db, [(i, p)])[0]; db.commit(); return out
 
 

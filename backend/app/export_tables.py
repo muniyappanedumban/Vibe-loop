@@ -8,7 +8,7 @@ OWN = {t: cols.split() for t, cols in {
     "shop_stores": "id name kind about logo banner state reason address pin town district state_code lat lng hours paused_until services order_ways site_url app_url quick_km self_delivery sent_at decided_at at",
     "shop_staff": "store_id role at", "shop_holds": "stock_id qty until state", "shop_carts": "ways offer use_points call_on_arrival at",
     "shop_cart_lines": "product_id variant_id qty price_seen at", "shop_addresses": "id label pin town district state_code lat lng at",
-    "shop_orders": "id number way total costs pay_way pay_state place call_on_arrival later_at url at", "shop_order_parts": "id order_id store_id state state_at service total bill_no at",
+    "shop_orders": "id number way total costs pay_way pay_state place call_on_arrival later_at url at", "shop_order_parts": "id order_id store_id state state_at service total bill_no report_days at",
     "shop_proofs": "part_id step media_url at gone_at", "shop_problems": "id part_id what text media want state answer at",
     "shop_repeats": "id lines every days minute service next_at state at", "shop_plan_uses": "id store_id plan_id state from_at until_at at",
     "shop_wallet_lines": "id side kind amount why ref at", "shop_cases": "id about reason penalty answer answer_by state decided_at at",
