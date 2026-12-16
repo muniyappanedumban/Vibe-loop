@@ -72,7 +72,7 @@ def test_one_view_and_its_reason(client, on):
         assert C.decide(db, "video", "cvx", "u5", u, 4_000, day, 4_000, r) == ("out", "too_short_video") and C.decide(db, "video", "cvx", "u5", u, 99_000, day, None, r) == ("short", "short")
 
 def test_again_only_after_the_days(client, riya, on):
-    video("cv3"); ping(client, riya, "cv3"); yesterday(); setup(againDays=7); ping(client, riya, "cv3"); assert marks("cv3") == [("ok", ""), ("out", "repeat")]
+    video("cv3"); ping(client, riya, "cv3"); yesterday(); setup(againDays=7); back(20); ping(client, riya, "cv3"); assert marks("cv3") == [("ok", ""), ("out", "repeat")]
 
 def test_cleared_history_changes_no_count(client, riya, other, on, monkeypatch):
     monkeypatch.setitem(BASE["features"], "library", True); video("cv4")

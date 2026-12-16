@@ -10,7 +10,7 @@ from tests.conftest import login
 def on(client, monkeypatch):
     from app import config
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
-    for k in ("library", "continueWatching", "videoPlaylists", "sameVideo"): monkeypatch.setitem(BASE["features"], k, True)
+    for k in ("library", "continueWatching", "videoPlaylists", "sameVideo", "extensions"): monkeypatch.setitem(BASE["features"], k, True)
 
 @pytest.fixture()
 def other(client): return login(client, "u2@demo.vibeloop.app")
