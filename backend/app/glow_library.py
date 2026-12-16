@@ -60,6 +60,7 @@ def _posts(db: Session, ids: list) -> dict: return {p.id: p for p in db.scalars(
 @router.delete("/me/library/history")
 def clear_history(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     # no switch check here on purpose: clearing your own history is erasure and stays open to the person whose it is (bg vibeloop2)
+    from .view_quality import keep; keep(db, u.id)      # a creator's count doesn't change, and says nothing about this person
     n = db.execute(delete(PostView).where(PostView.viewer_id == u.id)).rowcount or 0
     r = db.get(M.KV, (RESUME_NS, u.id))
     if r: db.delete(r)          # where I stopped in long videos goes with the history

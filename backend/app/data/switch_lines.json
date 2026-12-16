@@ -1838,7 +1838,11 @@
   },
   "sameVideo": {
     "name": "Same video posted twice",
-    "line": "Staff get a list of public videos that look like an earlier one. Nothing is removed or held by itself."
+    "line": "A list for staff of public videos like an earlier one, from switch-on, 40 an hour. Cut or turned copies are missed. Nothing is removed."
+  },
+  "qualifiedViews": {
+    "name": "Views that count for income",
+    "line": "Counts which views are real, by the rules typed in admin. Odd numbers wait for staff. It pays nothing by itself."
   },
   "nearCopies": {
     "name": "Catch re-uploaded media",

@@ -1755,6 +1755,7 @@ from . import rji_party; app.include_router(rji_party.router)  # RAJI suggests t
 from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # the assistant's name, version and line from admin (rajiLabel release, OFF)
 from . import rji_tools; app.include_router(rji_tools.router)
 from . import near_copies as _near; app.include_router(_near.router)      # the same video posted twice: a staff list (OFF)
+from . import view_quality as _cv; app.include_router(_cv.router)      # which views count for income (qualifiedViews, OFF)
 from . import rji_sites; app.include_router(rji_sites.router)      # RAJI website helper (OFF)
 from . import call_plans; app.include_router(call_plans.router)   # planned calls in a chat (callSchedule, OFF)   # RAJI Intelligence: ten tools on the shared engine (OFF)
 from . import rji_gateway; app.include_router(rji_gateway.router); from . import rji_languages; app.include_router(rji_languages.router)   # RAJI's own model server: queue, limits, counts, install (admin only)

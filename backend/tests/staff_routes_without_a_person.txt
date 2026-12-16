@@ -324,3 +324,4 @@
 /admin/story3d/reports/{h}
 /admin/studio/work/{jid}/{do}
 /admin/same-videos/{pid}/seen
+/admin/counted-views/{item_id}/{day}

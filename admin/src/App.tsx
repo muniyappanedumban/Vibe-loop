@@ -1,3 +1,4 @@
+import CountedViewsCard from './pages/CountedViewsCard';
 import SameVideosCard from './pages/SameVideosCard';
 import { ReviewSave } from './pages/ReviewSave';
 import { PEOPLE_FILTERS, PEOPLE_PAGE, peopleQuery } from './peopleList';
@@ -1075,6 +1076,7 @@ function ScanQueue() {
       </Card>
     </div>
     <SameVideosCard />
+    <CountedViewsCard />
   </>;
 }
 
