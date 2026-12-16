@@ -9,7 +9,7 @@ import { inr } from '../lib/locale';
 import { MoModal } from '../lib/motion';
 import { C, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
-import { Frame, Off, Pic, Wait, failed, hasPage, photosUp, useLoad, useStore, wrap, goTo } from './storeKit';
+import { Frame, Off, Pic, Wait, failed, hasPage, photosUp, useLoad, useStore, wrap, goTo, guidesFirst } from './storeKit';
 import { ITEM_WORD, bodyOfItem, draft, draftOf, fromPaise, join, lacks, newKey, split, toCount, toPaise, type Draft } from './storeRules';
 import type { Ask, Item, ItemState, ListRow, Size } from './storeTypes';
 
@@ -107,7 +107,7 @@ export function ShopStoreAdd({ navigation, route }: any) {
   const id = String(route?.params?.id ?? ''), { store } = useStore(id); const on = useSwitch('shop'), f = useConfig(s => s.cfg.features as any); const { toast, show } = useToast();
   const [ds, setDs] = useState<Draft[]>([]), [open, setOpen] = useState<number | null>(null), [pick, setPick] = useState<number | null>(null), [busy, setBusy] = useState(''), [tried, setTried] = useState(false), [text, setText] = useState(''), [say1, setSay1] = useState(false), [back, setBack] = useState<string>('own'), [bright, setBright] = useState(false), [done, setDone] = useState<number | null>(null); const batch = useRef(newKey()), asks = useRef<Record<string, Ask[]>>({});
   const title = $t(K + 'add_title', 'Add products'); if (!on) return <Off title={title} />; const put = (i: number, x: Partial<Draft>) => setDs(l => l.map((d, j) => (j === i ? { ...d, ...x } : d)));
-  const run = async (word: string, g: () => Promise<void>) => { if (busy) return; setBusy(word); try { await g(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(''); } };
+  const run = async (word: string, g: () => Promise<void>) => { if (busy) return; setBusy(word); try { await g(); } catch (e) { if (!guidesFirst(e, navigation, 'store', id)) show(failed(e), 'err'); } finally { setBusy(''); } };
   const photos = () => run($t(K + 'b_photos', 'Bringing in your photos…'), async () => { const urls = await photosUp('gallery', 60, (a, b) => setBusy($t(K + 'b_photo_n', 'Photo {a} of {b}').replace('{a}', String(a)).replace('{b}', String(b)))); if (!urls.length) return; setBusy($t(K + 'b_sort', 'RAJI is sorting them…')); const g = (await keep.sortPhotos(id, urls)).groups; setDs(l => [...l, ...g.map(pictures => draft({ pictures }))]); });
   const sentence = () => run($t(K + 'b_read', 'Reading…'), async () => { const r = await keep.read(id, text); setDs(l => [...l, draftOf(r)]); setText(''); setSay1(false); setOpen(ds.length); });
   const list = () => run($t(K + 'b_list', 'Reading your list…'), async () => { const D = require('expo-document-picker'); const r = await D.getDocumentAsync({ copyToCacheDirectory: true, type: ['text/csv', 'text/comma-separated-values', 'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/plain'] }); const a = r.assets?.[0]; if (r.canceled || !a) return; if ((a.size ?? 0) > 2_000_000) throw new Error($t(K + 'list_big', 'The list is too big. Bring in at most 200 products at once.'));

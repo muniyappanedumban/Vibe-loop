@@ -20,9 +20,9 @@ May this person use a part:  on(db, u, "shopRewards")      master switch + part 
 """
 import dataclasses, re
 from typing import Callable
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -58,7 +58,6 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopNear": ("Shops near me", "Shops near the person, on a list and on the map.", "Ways to buy"),
     "shopVideos": ("Products in videos and posts", "People choose whether they see products in videos and posts.", "Ways to buy"),
     "shopPriceDrop": ("Price drop messages", "A message when something on a person's wish list gets cheaper.", "Ways to buy"),
-    "shopBack": ("Tell me when it is back", "A message when a product that was out of stock can be ordered again.", "Ways to buy"),
     "shopWishes": ("Wish list", "Keep a product for later.", "Ways to buy"),
     "shopPosts": ("Buy from a video or a post", "A product button on a video or a post.", "Ways to buy"),
     "shopCreators": ("Creators sell", "A creator sells own products or earns a share.", "Who sells"),
@@ -244,24 +243,23 @@ def settings(key: str, b: SaveIn, request: Request, u: M.User = Depends(perm()),
 @router.get("/admin/shop/files/{key}.csv")
 def file(key: str, request: Request, q: str = Query("", max_length=80), state: str = Query("", max_length=4), tab: str = Query("", max_length=30), u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     """What the desk shows, up to 5,000 lines: the same rights, the same places, the same words."""
-    import csv, io
     from datetime import datetime, timedelta, timezone
-    from .routes_ad_billing import csv_safe
+    from .csv_safe import sheet
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
     if state and not (w.covers(state) or any(x.startswith(state + ":") for x in w.districts)): raise HTTPException(403, "Your access doesn't cover this place")
     def word(c) -> str:
         if isinstance(c, dict): c = f"{c['paise'] / 100:.2f}" if "paise" in c else f"{datetime.fromtimestamp(c['at'] / 1000, timezone(timedelta(hours=5, minutes=30))):%Y-%m-%d %H:%M}" if c.get("at") is not None else "Not set"
-        return csv_safe({True: "On", False: "Off", None: ""}[c] if c is None or isinstance(c, bool) else str(c))
-    out = io.StringIO(); put = csv.writer(out); after, n = "", 0
+        return {True: "On", False: "Off", None: ""}[c] if c is None or isinstance(c, bool) else str(c)
+    lines: list = []; after, n = "", 0
     while n < 5000:
         r = d.read(db, a, Ask(w, q.strip(), state, "", tab, after, 100)); rows = [x for x in r.get("rows") or [] if x["id"] != "new"]
-        if not n and not after: put.writerow([csv_safe(str(h)) for h in r.get("head") or []])
-        for x in rows: put.writerow([word(c) for c in x["cells"]])
+        if not n and not after: lines.append([str(h) for h in r.get("head") or []])
+        lines += [[word(c) for c in x["cells"]] for x in rows]
         n += len(rows); last, after = after, r.get("next") or ""
         if not after or after == last: break
     audit(db, a.handle, f"shop.{key}.file"[:80], f"{n} lines"); db.commit()
-    return Response("\ufeff" + out.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="shop-{key}.csv"', "Cache-Control": "no-store"})
+    return Response("\ufeff" + sheet(lines), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="shop-{key}.csv"', "Cache-Control": "no-store"})
 
 
 # ---------------------------------------------------------------- services in each place

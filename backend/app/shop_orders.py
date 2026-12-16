@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from fastapi import HTTPException
 from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_money as MO, shop_stock as K
+from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_stock as K
 from .crypto_store import decrypt, encrypt
 
 log = logging.getLogger("vibeloop.shop"); O, P, LN = S.ShopOrder, S.ShopOrderPart, S.ShopOrderLine
@@ -46,7 +46,8 @@ def _reply(code: str, words: str, cart: dict): return HTTPException(409, {"code"
 def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None, when: int | None = None) -> O:
     """One order with a part for each store, or an error with the fresh cart. The same key gives the same order. The caller holds the cart's row and commits."""
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return o
-    js, q, parts = C.build(db, u, lines, ways, addr, offer, order_way, later_at if later_at else when); js["callOnArrival"] = call
+    from .shop_cases import must_buy
+    must_buy(db, u); js, q, parts = C.build(db, u, lines, ways, addr, offer, order_way, later_at if later_at else when); js["callOnArrival"] = call
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise _reply("sold_out" if any((l["problem"] or "").startswith(("Sold out", "Only ")) for p in js["parts"] for l in p["lines"]) else "closed", "Something in your cart changed. Please look again", js)
     if mark is not None and mark != q["seen"]: raise _reply("changed", "A price changed. Please look again", js)

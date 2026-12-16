@@ -124,7 +124,7 @@ def joined(aid: str, b: JoinedIn, u: M.User = Depends(WRITE), db: Session = Depe
     x.ask_enc = None; db.commit(); c = server(db, aid)      # one code, one try
     if not c.connected: raise HTTPException(503, f"{a['name']} can't be joined now")
     try: r = c._call("POST", "/v1/join/token", {"code": b.code, "secret": ask["secret"]}); r.raise_for_status(); j = r.json(); token, person = str(j["token"]), str(j["person"])
-    except Exception as e: _not_joined(db, u.id, aid); log.error("own app %s: no token (%s)", CODE[aid], type(e).__name__); raise HTTPException(502, f"{a['name']} didn't say yes. Please try again") from None      # noqa: BLE001
+    except Exception as e: _not_joined(db, u.id, aid); log.error("own app %s: joining didn't work (%s)", CODE[aid], type(e).__name__); raise HTTPException(502, f"{a['name']} didn't say yes. Please try again") from None      # noqa: BLE001
     if not 16 <= len(token) <= 2000 or not 1 <= len(person) <= 200: _not_joined(db, u.id, aid); raise HTTPException(502, "The answer couldn't be read")
     h = person_hash(aid, person)
     if db.scalar(select(L.id).where(L.app == aid, L.person_hash == h, L.user_id != u.id)): _not_joined(db, u.id, aid); raise HTTPException(409, "That account is joined to another LoopVib account. Take it apart there first")
@@ -201,10 +201,23 @@ def step(jid: str, step: Literal["accept", "refuse", "ready", "picked_up", "done
     if r.status_code == 409 and v.get("code") != "taken": db.commit(); raise HTTPException(409, str(v.get("message") or f"{names} said no")[:200])
     if r.status_code == 409: j.state, j.updated_at = "elsewhere", M.now_ms()      # its own word, with or without a count
     else: _take(j, str(v.get("state")), v.get("version"))
+    _shelf(db, j)
     for f in ON_JOB: f(db, j)
     db.commit()
     if r.status_code == 409: raise HTTPException(409, {"code": "taken", "message": f"This was already accepted in {names}"})
     return job_json(j, names)
+
+def _shelf(db: Session, j: S.ShopOwnJob) -> None:
+    """One stock: what a store said yes to in the other app leaves the same shelf, and comes back when it is cancelled. Each once."""
+    from . import shop_stock as K2
+    s = db.get(S.ShopStore, j.store_id) if j.side == "store" and j.store_id else None
+    if not s: return
+    if j.state in ("accepted", "ready", "picked_up", "done"):
+        short = K2.sold_elsewhere(db, s, j.id, [(x.get("sku", ""), x["qty"]) for x in (json.loads(decrypt(j.body)) if j.body else {}).get("lines", [])])
+        if short:
+            from .shop_base import people_of, tell
+            for uid in people_of(db, s, "stock", "orders"): tell(db, uid, "Count your shelf", f"Order {j.ref} needs more than the count says: {', '.join(short)[:200]}", "ShopStoreStock", s.id)
+    elif j.state in ("cancelled", "refused", "elsewhere"): K2.give_back(db, j.id, s.id)
 
 def _take(j: S.ShopOwnJob, state: str, version) -> bool:
     """Newer by the other app's count, and not after an end. "elsewhere" is no end: who took it can give it back."""
@@ -214,7 +227,7 @@ def _take(j: S.ShopOwnJob, state: str, version) -> bool:
 
 # ---------------------------------------------------------------- messages from the other app's server
 class Spot(BaseModel): name: str = Field("", max_length=120); text: str = Field("", max_length=300); lat: float | None = Field(None, ge=-90, le=90); lng: float | None = Field(None, ge=-180, le=180)
-class Line(BaseModel): name: str = Field(max_length=120); qty: int = Field(1, ge=1, le=999)
+class Line(BaseModel): name: str = Field(max_length=120); qty: int = Field(1, ge=1, le=999); sku: str = Field("", max_length=60)      # the store's own code: one shelf for both apps
 class JobIn(BaseModel):
     ref: str = Field(min_length=1, max_length=80); side: Literal["store", "driver"]; kind: Literal["order", "parcel", "ride"]; state: Literal[STATES]; version: int = Field(ge=1, le=2_000_000_000); title: str = Field("", max_length=120)  # type: ignore[valid-type]
     total: int | None = Field(None, ge=0, le=10**10); minutes: int | None = Field(None, ge=0, le=10_000); answerBy: int | None = Field(None, ge=0); lines: list[Line] = Field(default_factory=list, max_length=60); from_: Spot | None = Field(None, alias="from"); to: Spot | None = None; url: str | None = Field(None, max_length=400)
@@ -224,12 +237,13 @@ class EventIn(BaseModel): id: str = Field(min_length=8, max_length=80); type: Li
 @router.post("/own-apps/events/{aid}")
 async def event(aid: str, request: Request, _ip=Depends(ip_limit("own_events")), db: Session = Depends(get_db)):
     """Signed as our own calls are: hex HMAC-SHA256(secret, "<seconds>.POST.<path>.<body>"), at most 5 minutes old, each id once. The same 401 for every wrong one."""
+    from .route_path import route_path
     from starlette.concurrency import run_in_threadpool
     raw = b""
     async for part in request.stream():
         raw += part
         if len(raw) > 64_000: raise HTTPException(413, "Too long")
-    return await run_in_threadpool(_event, db, aid, request.url.path, dict(request.headers), raw)
+    return await run_in_threadpool(_event, db, aid, route_path(request.scope), dict(request.headers), raw)
 
 def _event(db: Session, aid: str, path: str, h: dict, raw: bytes) -> dict:
     c = server(db, aid); ts = h.get("x-timestamp", ""); sig = h.get("x-signature", "")
@@ -266,7 +280,7 @@ def _job(db: Session, x: S.ShopOwnLink, u: M.User, b: JobIn) -> None:
     if not _take(j, b.state, b.version): return
     a = F.live(db)["apps"].get(x.app, {}); d = b.model_dump(by_alias=True, include={"title", "lines", "minutes", "from_", "to", "url"})
     if d.get("url") and not ours(a, d["url"], server(db, x.app)): d["url"] = None
-    j.body, j.total, j.answer_by = encrypt(json.dumps(d)), b.total, b.answerBy; db.flush()
+    j.body, j.total, j.answer_by = encrypt(json.dumps(d)), b.total, b.answerBy; db.flush(); _shelf(db, j)
     if new:
         for uid in people_of(db, s, "orders") if s else [u.id]: tell(db, uid, f"New from {a.get('name', x.app)}", b.title, "ShopStoreOrders" if s else "OwnApp", s.id if s else x.app)
     for f in ON_JOB: f(db, j)

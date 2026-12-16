@@ -149,6 +149,8 @@ def send(u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(
     _need(db, u); d = _mine(db, u, True)
     if not d or d.state not in ("draft", "refused"): raise HTTPException(409, "This was sent already")
     if (v := view(db, d, u))["missing"]: raise HTTPException(400, {"code": "missing", "missing": v["missing"], "message": "Something is still missing"})
+    from .shop_guides import must_see
+    must_see(db, u, "driver", "open")
     d.state, d.sent_at, d.reason, d.version = "waiting", M.now_ms(), "", d.version + 1; audit(db, u.handle, "shop.driver.send", u.id); db.commit(); return view(db, d, u)
 
 
@@ -171,6 +173,8 @@ def online(b: OnIn, u: M.User = Depends(write_limit("shop_driver")), db: Session
     if b.on and d.on_since is None:
         if not _places(db, u): raise HTTPException(409, "Places aren't open on LoopVib yet, so no job can come")
         if why := cannot(db, d, cfg(db)): raise HTTPException(409, why)
+        from .shop_guides import must_see
+        must_see(db, u, "driver", "first")      # before the first job
         d.on_since = M.now_ms()
     elif not b.on and d.on_since is not None: _off(db, d)
     db.commit(); return {"online": d.on_since is not None, "onSince": d.on_since}
@@ -243,7 +247,7 @@ def _free(db: Session, j: ShopJob, most: int = 200) -> list[str]:
     return [d.user_id for d in ds if busy.get(d.user_id, 0) < c["atOnce"]][:most]
 
 def other_apps(db: Session, u: M.User) -> list[dict]:
-    """Jobs of the owner's other apps (Dendo Food, NXA Ride) for this person, when they joined them by hand: own_apps.py, switch ownApps. Their own servers decide who has a job."""
+    """Jobs of the owner's other apps for this person, when they joined them by hand: own_apps.py, switch ownApps. Their own servers decide who has a job."""
     try: from .own_apps import jobs_of
     except ImportError: return []
     return jobs_of(db, u, "driver", None)

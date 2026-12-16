@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B
+from . import models as M, models_shop as S, shop_base as B, shop_guides as G
 from .crypto_store import decrypt, encrypt
 from .db import get_db
 from .ratelimit import write_limit
@@ -83,6 +83,7 @@ def put_prices(sid: str, b: PricesIn, u: M.User = Depends(current_user), db: Ses
     if b.on and not part_on(db, u, "shopPrint", s): raise HTTPException(404, "Not available")
     if any(v is not None and not 0 <= v <= 1_000_000 for v in b.prices.values()): raise HTTPException(400, "A price is between ₹0 and ₹10,000")
     if b.on and not any(b.prices.get(k) is not None for k in PER_PAGE): raise HTTPException(400, "Add the price of at least one kind of page")
+    if b.on and not prices(s)["on"]: G.must_see(db, u, "store", "first", only="print")
     s = db.get(S.ShopStore, s.id, with_for_update=True, populate_existing=True); s.settings = {**(s.settings or {}), "print": {"on": b.on, "prices": {k: v for k, v in b.prices.items() if v is not None}}}
     audit(db, u.handle, "shop.print.prices", f"{s.id} {'on' if b.on else 'off'}"); db.commit(); return {"store": {"id": s.id, "name": s.name}, "mine": True, **prices(s), "keepDays": keep_days(db)}
 
@@ -179,8 +180,9 @@ def quote(sid: str, b: JobIn, u: M.User = Depends(current_user), db: Session = D
 
 
 def view(db: Session, r: S.ShopPrint, u: M.User, store: bool) -> dict:
+    from .leaving import gone_for
     s = db.get(S.ShopStore, r.store_id); c = db.get(M.User, r.user_id) if store and r.user_id else None
-    return {"id": r.id, "side": "store" if store else "mine", "store": {"id": s.id, "name": s.name, "address": s.address}, "with": (c.name or c.handle) if c else None, "job": r.job, "state": r.state, "why": r.why, "at": r.at, "stateAt": r.state_at, "lines": r.lines, "total": r.total,
+    return {"id": r.id, "side": "store" if store else "mine", "store": {"id": s.id, "name": s.name, "address": s.address}, "with": (c.name or c.handle) if c and not gone_for(u, c) else None, "job": r.job, "state": r.state, "why": r.why, "at": r.at, "stateAt": r.state_at, "lines": r.lines, "total": r.total,
             "paper": r.paper, "binding": r.binding, "cover": r.cover, "note": r.note, "files": [{k: f.get(k) for k in ("name", "pages", "copies", "colour", "sides")} for f in r.files or []], "filesGone": r.gone_at, "opened": r.opened,
             "code": decrypt(r.code) if not store and r.state == "printed" and r.code else None,
             "moves": [k for k, who in MOVES.get(r.state, {}).items() if who == ("store" if store else "customer")], "canOpen": store and r.state in ("accepted", "printed") and bool(r.files) and r.job in ("print", "photo") and not r.gone_at}
@@ -188,13 +190,13 @@ def view(db: Session, r: S.ShopPrint, u: M.User, store: bool) -> dict:
 
 @router.post("/shop/stores/{sid}/prints")
 def order(sid: str, b: OrderIn, u: M.User = Depends(write_limit("message")), db: Session = Depends(get_db)):
-    from .adult import is_known_adult
     from .kvutil import kv_lock
     from .routes_meetings import check_words
     from .routes_trust import assert_not_restricted
     kv_lock(db, "shopprint_once", u.id, {})      # two taps at once: the second waits and finds the first one's job
     if old := db.scalar(select(S.ShopPrint).where(S.ShopPrint.user_id == u.id, S.ShopPrint.key == b.key)): db.commit(); return view(db, old, u, False)
-    assert_not_restricted(u); s, got, w = _worked(db, u, sid, b); note = b.note.strip()
+    from .shop_cases import must_buy
+    assert_not_restricted(u); must_buy(db, u); s, got, w = _worked(db, u, sid, b); note = b.note.strip()
     if s.owner_id == u.id: raise HTTPException(400, "That's your own store")
     if note: check_words(loose=(note,))
     if b.total is not None and b.total != w["total"]: raise HTTPException(409, "The price changed. Please look again")

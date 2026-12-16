@@ -224,7 +224,7 @@ def opening_back(db: Session, uid: str, side: str, store_id: str | None, by: str
 
 
 # ---------------------------------------------------------------- the wallet's addresses
-WORDS = {"add": "Money added", "give_back": "Given back", "plan": "Plan", "fee": "Fee", "self_delivery": "Own delivery", "penalty": "Penalty", "late_renewal": "Late renewal", "leave": "Closed: the rest goes back", "returned": "Sent back to you"}
+WORDS = {"add": "Money added", "give_back": "Given back", "plan": "Plan", "fee": "Fee", "self_delivery": "Own delivery", "penalty": "Penalty", "late_renewal": "Late renewal", "paper_fee": "Checking a paper again", "leave": "Closed: the rest goes back", "returned": "Sent back to you"}
 
 @router.get("/shop/wallet")
 def my_wallet(side: Side, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -627,10 +627,8 @@ def file(name: str, rows: list[dict], fmt: str, filename: str):
     if fmt == "pdf":
         from .invoice_pdf import render_table
         return Response(render_table(t), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{filename}.pdf"', "Cache-Control": "no-store"})
-    import csv, io
-    from .csv_safe import as_asked
-    f = io.StringIO(); w = csv.writer(f); w.writerow(t["header"]); w.writerows(t["rows"]); w.writerow(t["total"])
-    return as_asked(Response("﻿" + f.getvalue(), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{filename}.csv"', "Cache-Control": "no-store"}), fmt)
+    from .csv_safe import as_asked, sheet
+    return as_asked(Response("﻿" + sheet([t["header"], *t["rows"], t["total"]]), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{filename}.csv"', "Cache-Control": "no-store"}), fmt)
 
 @router.get("/shop/stores/{sid}/reports/{name}")
 def store_report(sid: str, name: str, day: str = Query(..., max_length=10), kind: str = Query("month", max_length=10), to: str | None = Query(None, max_length=10), format: Literal["json", "csv", "xlsx", "pdf"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):

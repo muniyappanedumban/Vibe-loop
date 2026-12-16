@@ -157,7 +157,7 @@ def own_array(path: str):
 MONEY = r"(?:₹|\brs\.?|\binr)\s?(\d[\d,]{0,9}(?:\.\d{1,2})?)|\b(\d[\d,]{0,9}(?:\.\d{1,2})?)\s?(?:rupees?|/-)"
 SIZE = re.compile(r"\b(\d+(?:\.\d+)?)\s?(kg|kgs|kilos?|g|gms?|grams?|ml|l|ltrs?|lit(?:er|re)s?|m|metres?|meters?|pieces?|pcs|packets?|packs?)\b", re.I)
 WAS = re.compile(r"\b(?:mrp|printed price|was|instead of|before)\s*(?:is|of|:)?\s*(?:" + MONEY + r"|(\d[\d,]{0,9}))", re.I)
-COUNT = re.compile(r"\b(?:stock|have)\s*(?:is|of|:)?\s*(\d{1,6})\b|\b(\d{1,6})\s*(?:in stock|left)\b|(?<=,)\s*(\d{1,6})\s*(?:packets?|pieces?|pcs|boxes|bottles)\s*(?=,|$)", re.I)      # pieces only where they stand alone: "..., 10 packets"
+COUNT = re.compile(r"\b(?:stock|have) ?(?:(?:is|of|:) ?)?(\d{1,6})\b|\b(\d{1,6}) ?(?:in stock|left)\b|(?<=,) ?(\d{1,6}) ?(?:packets?|pieces?|pcs|boxes|bottles) ?(?=,|$)", re.I)      # pieces only where they stand alone: "..., 10 packets"
 def paise(t: str) -> int: return round(float(t.replace(",", "")) * 100)
 
 def read(text: str) -> dict:
@@ -171,9 +171,11 @@ def read(text: str) -> dict:
     if v := take(WAS): out["was"] = paise(v)
     if v := take(MONEY): out["price"] = paise(v)
     if re.search(r"\bno returns?\b", t, re.I): out["noReturn"] = True; t = re.sub(r"\bno returns?\b", " , ", t, flags=re.I)
+    t = " ".join(t.split())
     if c := COUNT.search(t): out["stock"] = int(next(g for g in c.groups() if g)); t = t[:c.start()] + " , " + t[c.end():]
     if m := SIZE.search(t): out["unit"] = " ".join(m[0].split()); t = t[:m.start()] + " , " + t[m.end():]
-    parts = [p for p in (re.sub(r"^(?:i (?:sell|have|make)|my|we (?:sell|make)|add)\s+|\s*\b(?:for|at|only|each|per|price|is)\s*$", "", x.strip(" .-"), flags=re.I).strip(" .-") for x in t.split(",")) if len(p) > 1]
+    t = " ".join(t.split())
+    parts = [p for p in (re.sub(r"^(?:i (?:sell|have|make)|my|we (?:sell|make)|add) |\b(?:for|at|only|each|per|price|is)$", "", x.strip(" .-"), flags=re.I).strip(" .-") for x in t.split(",")) if len(p) > 1]
     if parts: out["name"] = parts[0][:1].upper() + parts[0][1:120]
     if parts[1:]: out["about"] = ". ".join(p[:1].upper() + p[1:] for p in parts[1:])[:600]
     if out.get("was") and out.get("price") and out["was"] < out["price"]: del out["was"]

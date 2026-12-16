@@ -149,6 +149,7 @@ def fill(db, uid, other):
             m = isinstance(k, sa.CheckConstraint) and re.search(rf"\b{c.name}\s+IN\s*\(\s*'([^']*)'", str(k.sqltext), re.I)
             if m: return m[1]
         n[0] += 1; ty = c.type
+        if c.name in ("held", "damaged") and c.table.name == "shop_stock": return 0      # ck_shop_stock_enough: never more held than there is
         if isinstance(ty, sa.Boolean): return False
         if isinstance(ty, (sa.Integer, sa.BigInteger)): return n[0]
         if isinstance(ty, sa.JSON): return {}

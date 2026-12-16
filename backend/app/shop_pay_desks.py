@@ -145,7 +145,7 @@ def _wallets(db, a, q):
 def _wallet_one(db, a, rid):
     side, _, uid = rid.partition(":"); ls = SP.wallet(db, uid, side) if side in SP.SIDES else []
     if not ls: return None
-    out = db.scalar(_unsent().where(W.owner_id == uid, W.side == side)); took = [[x["key"], f"{SP.WORDS.get(x['kind'], x['kind'])}, ₹{PA.rupees(-x['amount'])}"] for x in reversed(ls) if x["kind"] in ("fee", "penalty", "plan", "late_renewal", "self_delivery")][:50]
+    out = db.scalar(_unsent().where(W.owner_id == uid, W.side == side)); took = [[x["key"], f"{SP.WORDS.get(x['kind'], x['kind'])}, ₹{PA.rupees(-x['amount'])}"] for x in reversed(ls) if x["kind"] in ("fee", "penalty", "plan", "late_renewal", "paper_fee", "self_delivery")][:50]
     acts = ([{"key": "back", "name": "Give a fee back", "fields": [{"key": "line", "name": "Which line", "kind": "choice", "choices": took, "value": None}, {"key": "amount", "name": "How much", "kind": "paise", "value": None}]}] if took and ls[-1]["kind"] != "leave" else []) + ([{"key": "sent", "name": f"I sent ₹{PA.rupees(-out.amount)}", "note": "LoopVib sends nothing by itself. Write the bank's reference", "fields": [{"key": "ref", "name": "Reference", "kind": "text", "value": None}]}] if out else [])
     return {"title": _names(db, [uid]).get(uid, "Left LoopVib"), "tags": ["Store" if side == "store" else "Delivery"], "place": {}, "facts": [["Left", "", money(MO.left(ls))]], "actions": acts,
             "table": {"head": ["When", "What", "Why", "Amount"], "rows": [[{"at": x["at"]}, SP.WORDS.get(x["kind"], x["kind"]), x["why"], money(x["amount"])] for x in reversed(ls[-300:])]}}
@@ -308,3 +308,6 @@ def _offer_act(db, a, rid, action, reason, v):
     return {"said": "Saved"}
 
 SP.router.include_router(router)
+
+MC.LOOK |= {"shop.fee": "Shop, Fees: is this fee in the list, or ended, as asked?", "shop.walletback": "Shop, Wallets: is the money back in this person's wallet? It is given back once.",
+            "shop.sent": "Shop, Money to stores: is this reference written at the store's orders? Then it is done. Never send it again before you looked.", "shop.sentdriver": "Shop, Money to delivery people: is this reference written at their jobs? Then it is done. Never send it again before you looked."}

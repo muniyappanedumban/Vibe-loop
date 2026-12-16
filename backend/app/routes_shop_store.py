@@ -7,10 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_links as L, shop_needs as N, shop_orders as OR, shop_stock as K
+from . import models as M, models_shop as S, shop_base as B, shop_guides as G, shop_links as L, shop_needs as N, shop_orders as OR, shop_stock as K
 from .crypto_store import decrypt
 from .db import get_db
-from .kvutil import insert_once
 from .ratelimit import write_limit
 from .security import audit, current_user
 
@@ -35,7 +34,7 @@ class StoreIn(BaseModel):
     quickKm: int | None = Field(None, ge=1, le=30); selfDelivery: bool | None = None; parentId: str | None = Field(None, max_length=40); settings: dict | None = None
 
 def store_json(db: Session, s: S.ShopStore, role: str) -> dict:
-    return {"id": s.id, "name": s.name, "kind": s.kind, "about": s.about, "logo": s.logo, "banner": s.banner, "state": s.state, "reason": s.reason or None, **B.open_now(s), "pausedUntil": s.paused_until, "address": s.address, "pin": s.pin, "town": s.town, "district": s.district, "stateCode": s.state_code, "district": s.district, "stateCode": s.state_code, "lat": s.lat, "lng": s.lng,
+    return {"id": s.id, "name": s.name, "kind": s.kind, "about": s.about, "logo": s.logo, "banner": s.banner, "state": s.state, "reason": s.reason or None, **B.open_now(s), "pausedUntil": s.paused_until, "address": s.address, "pin": s.pin, "town": s.town, "district": s.district, "stateCode": s.state_code, "lat": s.lat, "lng": s.lng,
             "hours": s.hours, "services": s.services, "orderWays": s.order_ways, "siteUrl": s.site_url, "appUrl": s.app_url, "selfDelivery": s.self_delivery, "quickKm": s.quick_km, "parentId": s.parent_id, "settings": {k: (s.settings or {}).get(k) for k in OWN if k in (s.settings or {})}, "role": role, "at": s.at}
 
 def _set(db: Session, u: M.User, s: S.ShopStore, b: StoreIn) -> set[str]:
@@ -107,6 +106,11 @@ def papers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     """What this store needs, what is optional, and how each paper stands. Added in the Trust vault (POST /me/trust/docs)."""
     return N.look(db, B.store_of(db, u, sid, "owner"))
 
+@router.put("/shop/stores/{sid}/papers/{paper}/read")
+def read_paper(sid: str, paper: str, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
+    """RAJI looks at the paper that is in the vault: {paper, says}."""
+    out = N.read(db, B.store_of(db, u, sid, "owner"), paper); db.commit(); return out
+
 def _do(do: str, sid: str, b: PauseIn | None, u: M.User, db: Session) -> dict:
     s = B.store_of(db, u, sid, "owner" if do in ("send", "close") else "manager", lock=True); now = M.now_ms()
     if do == "send":
@@ -116,8 +120,9 @@ def _do(do: str, sid: str, b: PauseIn | None, u: M.User, db: Session) -> dict:
         if miss := next((say for f, say in READY if not getattr(s, f)), None): raise HTTPException(422, miss)
         r = N.look(db, s, [s.kind])
         if r["closed"]: raise HTTPException(409, "This kind of store isn't open on LoopVib yet")
-        if lack := next((p for p in r["papers"] if p["how"] == "needed" and p["state"] in ("missing", "again", "ended")), None): raise HTTPException(409, {"code": "paper", "message": f"Add your {lack['name']} first", "paper": lack["paper"]})
+        if lack := next((p for p in r["papers"] if not N.fine(p) and p["state"] in ("missing", "again", "ended")), None): raise HTTPException(409, {"code": "paper", "message": f"Add your {lack['name']} first", "paper": lack["paper"]})
         if why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None): raise HTTPException(409, why)
+        G.must_see(db, u, "store", "open", G.kinds_of(s))
         s.state, s.sent_at, s.reason = "open" if r["ok"] and r["by"] == "raji" else "waiting", now, ""      # RAJI alone: open at once, a person looks at it afterwards
     elif do == "pause":
         if s.state not in ("open", "paused"): raise HTTPException(409, "This store isn't open")
@@ -260,13 +265,13 @@ def products(sid: str, state: str = Query("", max_length=10), q: str = Query("",
 
 @router.post("/shop/stores/{sid}/products")
 def add_product(sid: str, b: ProductNew, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
-    r = _new(db, u, _may_sell(db, u, sid), b); out = _jsons(db, [r])[0]; db.commit(); return out
+    s = _may_sell(db, u, sid); G.must_see(db, u, "store", "first", G.kinds_of(s)); r = _new(db, u, s, b); out = _jsons(db, [r])[0]; db.commit(); return out
 
 class ManyIn(BaseModel): items: list[dict] = Field(min_length=1, max_length=200); key: str = Field(pattern=r"^[A-Za-z0-9_-]{8,40}$")
 @router.post("/shop/stores/{sid}/products/many")
 def add_many(sid: str, b: ManyIn, u: M.User = Depends(write_limit("shop_many")), db: Session = Depends(get_db)):
     """Each row answers for itself, in the order sent. The same key again changes nothing that is there."""
-    s = _may_sell(db, u, sid); out = []
+    s = _may_sell(db, u, sid); G.must_see(db, u, "store", "first", G.kinds_of(s)); out = []
     for n, row in enumerate(b.items):
         try:
             x = ProductNew.model_validate({**row, "key": f"{b.key}-{n}"})
