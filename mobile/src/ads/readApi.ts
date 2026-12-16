@@ -34,7 +34,7 @@ export const loadInvoice = (iid: string) => call<InvoiceFull>('GET', `/business/
 //   GET /learn/guides?module=glow&section=ads-learn     guides of a section; /learn/guides/{slug}?module=glow one guide
 //   GET /business/campaigns/{cid}/suggestions           {enabled, items} (enabled false while adworks.ai is off)
 export type CreativeRow = { id: string; title?: string; headline?: string; kind?: string; format?: string; status: string; at: number };
-export type Billing = { wallet: number; spendable: number; spentThisMonth?: number; spendLimitMonth?: number | null; limitLeft?: number | null;
+export type Billing = { wallet: number; spendable: number; setAside?: number; freeForNew?: number; spentThisMonth?: number; spendLimitMonth?: number | null; limitLeft?: number | null;
   creditLimit?: number; gstOn: boolean; gstin?: string };
 export type LibraryAd = { campaignId: string; sponsor: string; verified: boolean; running: boolean; startAt: number; endAt: number;
   impressionsRange?: string | null; spendRange?: string | null; creatives: { headline?: string; title?: string; body?: string }[] };

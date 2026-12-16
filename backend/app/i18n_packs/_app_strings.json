@@ -2315,6 +2315,8 @@
   "app.screens.AccountMode.you_can_switch_between_hush_and_glow_any": "You can switch between Hush and Glow any time.",
   "app.screens.AdPreferences.ad_preferences": "Ad preferences",
   "app.screens.AdPreferences.ads_in_hush_stay_outside_your_chats": "Ads in Hush stay outside your chats",
+  "app.screens.AdPreferences.ads_you_hid": "Ads you hid",
+  "app.screens.AdPreferences.show_again": "Show again",
   "app.screens.AdPreferences.hide_an_ad": "Hide an ad",
   "app.screens.AdPreferences.hush_can_show_a_few_labelled_ads_in_the_": "Hush can show a few labelled ads in the chat list, between Moods and in Channels. Never inside a chat, a call, Hoods or your Vault, and never based on what you write or who you talk to.",
   "app.screens.AdPreferences.personalised_ads": "Personalised ads",

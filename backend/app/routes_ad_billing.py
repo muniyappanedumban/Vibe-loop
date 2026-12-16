@@ -118,8 +118,9 @@ def after_spend(db: Session, adv_id: str):
 # ---------------- advertiser ----------------
 def billing_json(db: Session, adv_id: str) -> dict:
     from .routes_advertisers import wallet
-    b = profile(db, adv_id); now = M.now_ms()
-    return {"gstin": b.gstin, "stateCode": b.state_code, "spendLimitMonth": b.spend_limit_month, "spentThisMonth": month_spend(db, adv_id, now),
+    from .campaign_budget import aside_on, set_aside
+    b = profile(db, adv_id); now = M.now_ms(); held = set_aside(db, adv_id) if aside_on(db) else None
+    return {**({} if held is None else {"setAside": held, "freeForNew": max(0, spendable(db, adv_id) - held)}), "gstin": b.gstin, "stateCode": b.state_code, "spendLimitMonth": b.spend_limit_month, "spentThisMonth": month_spend(db, adv_id, now),
             "limitLeft": limit_left(db, adv_id, now), "wallet": wallet(db, adv_id), "creditLimit": b.credit_limit, "creditTermsDays": b.credit_terms_days,
             "spendable": spendable(db, adv_id), "recharge": {"on": b.recharge_on, "below": b.recharge_below, "amount": b.recharge_amount},
             "gstOn": gst.on(db)}

@@ -36,6 +36,28 @@ def pricing_need(c, budget: int) -> int:
     return budget if c.pricing == "fixed" else min(budget, c.daily_cap or budget)
 
 
+def set_aside(db: Session, adv_id: str, but: str | None = None) -> int:
+    """What the business's campaigns may still spend (but = leave this one out). Pending counts too: approval does not re-check the wallet,
+    so a campaign sent for review is a commitment now. Counted from the campaigns each time; no money is moved and nothing is stored."""
+    rows = db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == adv_id, A.Campaign.id != (but or ""), A.Campaign.status.in_(("pending", "approved", "active", "paused"))))
+    return sum(max(0, pricing_need(o, o.budget) - (o.spent or 0)) for o in rows)
+
+
+def aside_on(db: Session) -> bool:
+    from .realtime import feature
+    return feature(db, None, "adsSetAside") is True
+
+
+def check_aside(db: Session, c: A.Campaign, need: int) -> None:
+    """features.adsSetAside (OFF): a campaign is sent for review only when the wallet and credit also cover what the others may still spend.
+    The wallet row is locked after the campaign's, as everywhere here, so two campaigns sent at once cannot share the same money."""
+    if not aside_on(db): return
+    from . import routes_ad_billing as BILL
+    db.get(A.Advertiser, c.advertiser_id, with_for_update=True); held = set_aside(db, c.advertiser_id, c.id); left = BILL.spendable(db, c.advertiser_id)
+    if held and held + need > left:
+        raise HTTPException(402, f"₹{held / 100:g} of your ad money is set aside for your other campaigns. Add at least ₹{(held + need - left) / 100:g}, or pause and cancel one you don't need")
+
+
 def check_raise(db: Session, c: A.Campaign, adv: A.Advertiser, actor: M.User, budget: int) -> None:
     """The checks a raise must pass, before anything is queued or written: owner only, the resume gates on a paused campaign,
     the wallet and credit check (the submit rule), and the monthly spend limit. Used first, so a raise the wallet cannot cover
@@ -50,12 +72,9 @@ def check_raise(db: Session, c: A.Campaign, adv: A.Advertiser, actor: M.User, bu
     now = int(time.time() * 1000)
     extra = pricing_need(c, budget) - pricing_need(c, c.budget)
     if extra > 0:
-        # Pending (submitted, not yet approved) counts too: approval does not re-check the wallet, so a pending campaign is a commitment now.
         # What the business's OTHER live campaigns still commit, plus this campaign after the raise, must fit the wallet and credit
         # (a raise spends nothing by itself, so counting only the wallet would let two raises share the same spare money).
-        others = db.scalars(select(A.Campaign).where(A.Campaign.advertiser_id == adv.id, A.Campaign.id != c.id,
-                                                     A.Campaign.status.in_(("pending", "approved", "active", "paused")))).all()
-        committed = sum(max(0, pricing_need(o, o.budget) - (o.spent or 0)) for o in others)
+        committed = set_aside(db, adv.id, c.id)
         remaining_after = max(0, pricing_need(c, budget) - (c.spent or 0))
         if committed + remaining_after > BILL.spendable(db, adv.id):
             raise HTTPException(402, f"Your wallet and credit line don't cover this raise with your other campaigns. Add at least ₹{(committed + remaining_after) / 100:g} first")
