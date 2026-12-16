@@ -40,7 +40,7 @@ def test_every_address_finds_the_same_route():
 
 
 def test_wrong_method_and_unknown_address_answer_as_before(client):
-    assert client.delete("/feed").status_code in (401, 405) and client.get("/nothing/here").status_code == 404
+    r = client.delete("/feed"); assert r.status_code in (401, 405) and client.get("/nothing/here").status_code == 404
     assert client.get("/health/live").status_code == 200
 
 
