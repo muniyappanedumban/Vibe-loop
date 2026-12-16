@@ -1,4 +1,4 @@
-"""Three parts with the owner's own apps (16 Dec, page "Dendo and Nxa Ride"). All OFF, each with its own switch under ownApps, and all of them extend what is there:
+"""Three parts with the owner's own apps (16 Dec, the page about them). All OFF, each with its own switch under ownApps, and all of them extend what is there:
   ownFoodVideo   a dish on a video or a post (Post.canvas["dish"], next to the product tags). The button opens that dish in the food app
      GET /posts/{pid}/dish -> {dish or null}     PUT /posts/{pid}/dish {app, title, price?, url}   the maker of the post; url must be the app's own address     DELETE the same
   ownEventPlan   food choices with votes, rides home, and who paid, on a plan of a chat (Plan Board, addons b6). Who is coming stays the plan's own answer
@@ -18,13 +18,14 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
+from .leaving import gone_for
 from .ratelimit import write_limit
 from .routes_addons import conv_for, need as addon, who
 from .security import audit, current_user
 
 router = APIRouter(tags=["own apps"]); DISH, EVENT, TRIP = "ownFoodVideo", "ownEventPlan", "ownTrip"; PLAN, MINE = "ownplan", "ownplanme"; FOODS = 8
 for k in (DISH, EVENT, TRIP): BASE["features"].setdefault(k, False); META.setdefault(k, ("core", "vibeloop7", "normal", ["ownApps"]))
-WAY = {"food": "dendo", "ride": "nxaride"}      # what a person needs -> the app that does it
+WAY = {r["plug"]: r["id"] for r in OA.ROWS if r.get("plug")}      # what a person needs -> the app that does it
 
 
 def on(db: Session, u: M.User, part: str) -> bool:
@@ -36,7 +37,7 @@ def need(db: Session, u: M.User, part: str) -> None:
 
 # ---------------------------------------------------------------- a dish on a video or a post
 class DishIn(BaseModel):
-    app: Literal["dendo"] = "dendo"; title: str = Field(min_length=2, max_length=80); price: int | None = Field(None, ge=100, le=10_000_000); url: str = Field(max_length=400)
+    app: Literal[WAY["food"]] = WAY["food"]; title: str = Field(min_length=2, max_length=80); price: int | None = Field(None, ge=100, le=10_000_000); url: str = Field(max_length=400)
 
 def _seen(db: Session, u: M.User, p: M.Post) -> dict | None:
     """The dish as it may be shown to this person now: the app is on here, and the address is still its own."""
@@ -75,12 +76,16 @@ def _plan(db: Session, u: M.User, pid: str) -> B6Plan:
     if not p: raise HTTPException(404, "Plan not found")
     conv_for(db, p.conv_id, u); return p
 
+def _name(db: Session, u: M.User, uid: str | None) -> dict | None:
+    """Who it is, unless that person is leaving, stopped or erased: then the answer counts and the name stays away."""
+    return None if not uid or gone_for(u, db.get(M.User, uid)) else who(db, uid)
+
 def view(db: Session, u: M.User, p: B6Plan) -> dict:
     c = db.get(M.Conv, p.conv_id); here = set(c.members or []) if c else set(); r = db.get(M.KV, (PLAN, p.id)); v = r.value if r else {}
     mine = {k: x for x in (k.value for k in db.scalars(select(M.KV).where(M.KV.ns == MINE, M.KV.key.startswith(f"{p.id}:", autoescape=True)))) if (k := x.get("by")) in here}      # who left the chat doesn't count
     yes = [k for k, a in (p.rsvps or {}).items() if a == "yes" and k in here]; no = [k for k, a in (p.rsvps or {}).items() if a == "no"]; me = mine.get(u.id) or {}
-    food = [{**f, "by": who(db, f["by"]) if f.get("by") in here else None, "mine": f.get("by") == u.id or p.created_by == u.id, "votes": sum(m.get("food") == f["id"] for m in mine.values())} for f in v.get("food") or []]
-    return {"id": p.id, "title": p.title, "place": p.place, "startsAt": p.starts_at, "mine": p.created_by == u.id, "me": (p.rsvps or {}).get(u.id), "coming": [who(db, k) for k in yes], "waiting": len(here - set(yes) - set(no)),
+    food = [{**f, "by": _name(db, u, f["by"]) if f.get("by") in here else None, "mine": f.get("by") == u.id or p.created_by == u.id, "votes": sum(m.get("food") == f["id"] for m in mine.values())} for f in v.get("food") or []]
+    return {"id": p.id, "title": p.title, "place": p.place, "startsAt": p.starts_at, "mine": p.created_by == u.id, "me": (p.rsvps or {}).get(u.id), "coming": [x for k in yes if (x := _name(db, u, k))], "waiting": len(here - set(yes) - set(no)),
             "rides": bool(v.get("rides")), "each": v.get("each"), "food": sorted(food, key=lambda f: -f["votes"]), "myFood": me.get("food"), "iPaid": bool(me.get("paid")), "paid": sum(bool((mine.get(k) or {}).get("paid")) for k in yes)}
 
 @router.get("/own-plans/{pid}")

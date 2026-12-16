@@ -465,4 +465,6 @@ KEPT = {
         "DELETE /own-together/{cid}",      # its starter ends it: the answer is only "no order"
         "PUT /live-location/{sid}", "POST /me/all-bills/{source}/{bid}/share", "POST /shop/parcels"],
     "Long posts, read by vibeloop9: every post passes the feed's own _base and _visible before its writer is named": ["GET /reads"],
+    "Event plans and many pictures at once, read by vibeloop7 (16 Dec). Only members of the plan's chat; own_plans._name asks gone_for before anybody is named. Many pictures (shop_base.store_of, the store's own people) answers with its own products and no person": [
+        "GET /own-plans/{pid}", "PUT /own-plans/{pid}", "PUT /own-plans/{pid}/me", "POST /own-plans/{pid}/food", "DELETE /own-plans/{pid}/food/{fid}", "POST /shop/stores/{sid}/many-pictures"],
 }

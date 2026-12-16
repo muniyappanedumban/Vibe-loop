@@ -24,7 +24,7 @@ def test_a_dish_only_from_the_apps_own_address(own, monkeypatch):      # noqa: F
     _on(monkeypatch, OP.DISH); assert x.c.put("/posts/p_dish1/dish", headers=me, json={**b, "url": "https://evil.example/d"}).status_code == 400
     assert x.c.put("/posts/p_dish1/dish", headers=x.other, json=b).status_code == 404
     assert ok(x.c.put("/posts/p_dish1/dish", headers=me, json=b))["dish"]["appName"] == "Our Food" and ok(x.c.get("/posts/p_dish1/dish", headers=x.buyer))["dish"]["price"] == 24000
-    with SessionLocal() as db: p = db.get(M.Post, "p_dish1"); p.canvas = {"dish": {**b, "app": "dendo", "url": "https://evil.example/d"}}; db.commit()
+    with SessionLocal() as db: p = db.get(M.Post, "p_dish1"); p.canvas = {"dish": {**b, "app": OP.WAY["food"], "url": "https://evil.example/d"}}; db.commit()
     assert ok(x.c.get("/posts/p_dish1/dish", headers=x.buyer))["dish"] is None      # a made-up post can't send anybody elsewhere
     monkeypatch.setitem(BASE["features"], OP.DISH, False); from app.cache import cache; cache.clear()
     assert ok(x.c.delete("/posts/p_dish1/dish", headers=me))["dish"] is None
@@ -43,6 +43,9 @@ def test_the_event_plan(client, monkeypatch):
     assert v["food"][0]["id"] == b["id"] and v["food"][0]["votes"] == 2 and v["paid"] == 2 and v["iPaid"]
     assert client.put(f"{url}/me", headers=h[MEM], json={"food": "nothing"}).status_code == 404 and client.delete(f"{url}/food/{a['id']}", headers=h[MEM]).status_code == 404
     assert client.delete(f"{url}/food/{a['id']}", headers=h[ADMIN]).status_code == 200
+    with SessionLocal() as db: w = db.get(M.User, ids[ADMIN]); w.suspended = True; db.commit()
+    v = client.get(url, headers=h[OWNER]).json(); assert len(v["coming"]) == 1 and v["paid"] == 2      # a stopped person isn't named; the counts stay
+    with SessionLocal() as db: w = db.get(M.User, ids[ADMIN]); w.suspended = False; db.commit()
     with SessionLocal() as db: OP.forget_person(db, ids[OWNER]); db.commit(); assert db.get(M.KV, ("ownplan", pid)).value["food"][0]["by"] is None
     assert client.delete(f"/addons/b6/plans/{pid}", headers=h[OWNER]).status_code == 200
     with SessionLocal() as db: assert not db.get(M.KV, ("ownplan", pid)) and not db.get(M.KV, ("ownplanme", f"{pid}:{ids[ADMIN]}"))
