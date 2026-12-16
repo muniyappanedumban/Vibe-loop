@@ -5,7 +5,7 @@
 // 2. Puts a .br beside every .js, .css and .json: about a fifth smaller than what the web server squeezes by itself. Caddy sends it to browsers that take
 //    it (file_server precompressed br); others get what they got before.
 // Node only, no package. Run twice, it changes nothing more.
-import { createHash } from 'node:crypto'; import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'; import { basename, join } from 'node:path';
+import { createHash } from 'node:crypto'; import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'; import { basename, join } from 'node:path';
 import { pathToFileURL } from 'node:url'; import { brotliCompressSync, constants } from 'node:zlib';
 export const GROUPS = [['home', 'Social'], ['chats', 'Chats']], APART = ['SignIn', 'Onboarding', 'PhoneFirst'];
 const LIST = /\[((?:"[^"\]]*\/_expo\/static\/js\/web\/[^"]+\.js",?)+)\]/g, hash = s => createHash('sha256').update(s).digest('hex').slice(0, 32);
@@ -31,7 +31,7 @@ export function joinFiles(files) {
   const renamed = new Map();      // who names a file that changed has changed too: all of them, until nothing more changes
   while (turn.length) { for (const f of turn) renamed.set(f, f.replace(/[0-9a-f]{32}(?=\.js$)/, h => hash(h + salt)));
     turn = [...files.keys()].filter(f => /\.(js|html)$/.test(f) && !renamed.has(f) && f !== 'index.html' && turn.some(x => files.get(f).includes(x))); }
-  const old = [...renamed.keys()]; if (old.length) { const any = new RegExp(old.map(x => x.replace(/[.]/g, '\\.')).join('|'), 'g');
+  const old = [...renamed.keys()]; if (old.length) { const any = new RegExp(old.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'g');
     for (const [f, t] of [...files]) { if (/\.(js|html)$/.test(f)) files.set(f, t.replace(any, x => renamed.get(x))); }
     for (const [a, b] of renamed) { files.set(b, files.get(a)); files.delete(a); if (files.has(a + '.map')) { files.set(b + '.map', files.get(a + '.map')); files.delete(a + '.map'); } } }
   // Short names: the main file lists every page's files, and 32 signs each don't squeeze. 12 are enough to tell them apart (checked).
@@ -41,17 +41,19 @@ export function joinFiles(files) {
   return done;
 }
 
+const look = (f, none) => { try { return f(); } catch (e) { if (e.code === 'ENOENT') return none; throw e; } };      // not there: none; nothing is asked first and read later
 function run(dir) {
   const web = join(dir, '_expo/static/js/web'), page = join(dir, 'index.html');
-  if (existsSync(web) && existsSync(page)) {
-    const before = readdirSync(web).filter(f => !f.endsWith('.br')), files = new Map(before.map(f => [f, readFileSync(join(web, f), 'utf8')])), was = new Map(files); files.set('index.html', readFileSync(page, 'utf8')); was.set('index.html', files.get('index.html'));
+  const there = look(() => readdirSync(web), null), html = look(() => readFileSync(page, 'utf8'), null);
+  if (there && html !== null) {
+    const before = there.filter(f => !f.endsWith('.br')), files = new Map(before.map(f => [f, readFileSync(join(web, f), 'utf8')])), was = new Map(files); files.set('index.html', html); was.set('index.html', files.get('index.html'));
     const done = joinFiles(files);
     for (const f of before) if (!files.has(f)) { rmSync(join(web, f)); rmSync(join(web, f + '.br'), { force: true }); }
     for (const [f, t] of files) if (was.get(f) !== t) writeFileSync(f === 'index.html' ? page : join(web, f), t);
     for (const d of done) console.log(`${d.name}: ${d.files} files in one`);
   }
   let n = 0, was = 0, now = 0;
-  for (const f of readdirSync(dir, { recursive: true })) { const p = join(dir, String(f)); if (!/\.(js|css|json)$/.test(p) || !statSync(p).isFile()) continue; const a = readFileSync(p); if (a.length < 1024) continue;
+  for (const f of readdirSync(dir, { recursive: true, withFileTypes: true })) { const p = join(f.parentPath ?? f.path, f.name); if (!/\.(js|css|json)$/.test(p) || !f.isFile()) continue; const a = readFileSync(p); if (a.length < 1024) continue;
     const b = brotliCompressSync(a, { params: { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_SIZE_HINT]: a.length } }); writeFileSync(p + '.br', b); n++; was += a.length; now += b.length; }
   console.log(`${n} files, ${Math.round(was / 1024)} KB -> ${Math.round(now / 1024)} KB`);
 }
