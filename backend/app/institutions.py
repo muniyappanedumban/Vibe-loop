@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
-from . import campus_buzz as C, models as M
+from . import campus_buzz as C, models as M, people_groups as PG
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
@@ -69,6 +69,11 @@ def belongs(db: Session, uid: str) -> list[dict]:
         i = db.get(M.KV, (NS, r.key.split(":", 1)[0]))
         if i and i.value.get("state") == "yes": out.append({"id": i.key, "kind": i.value["kind"], "role": r.value["role"], "department": r.value.get("department", "")})
     return out
+def _places(db: Session, q: str) -> list[dict]:
+    return [{"id": r.key, "name": f"{r.value['name']}, {r.value['city']}"} for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.value["state"].as_string() == "yes").order_by(M.KV.key)) if q.lower() in r.value["name"].lower()][:PAGE]
+def _in(role: str | None):
+    return lambda db, uid: [b["id"] for b in belongs(db, uid) if role in (None, b["role"])] if on(db, db.get(M.User, uid)) else []
+PG.register("college", "Members of a college or training place", _in(None), _places); PG.register("student", "Its students", _in("student"), _places); PG.register("teacher", "Its teachers", _in("teacher"), _places)
 def pub(v: dict, u: M.User | None = None) -> dict:
     out = {k: v.get(k) for k in ("id", "name", "kind", "city", "state_name", "state", "departments")}
     return {**out, "kindName": KINDS[v["kind"]], "run": u is not None and u.id in v["admins"], "askedToRun": u is not None and u.id in v.get("asked", [])}

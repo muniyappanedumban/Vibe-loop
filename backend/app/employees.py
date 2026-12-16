@@ -16,7 +16,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import JSON, BigInteger, CheckConstraint, ForeignKey, Index, String, UniqueConstraint, func, select
 from sqlalchemy.orm import Mapped, Session, mapped_column
-from . import models as M
+from . import models as M, people_groups as PG
 from .config_resolver import BASE
 from .crypto_store import decrypt, encrypt
 from .db import Base, get_db
@@ -95,6 +95,12 @@ def person_json(db: Session, e: Employee, u: M.User | None = None) -> dict:
 def records(db: Session, eid: str, kinds=None, limit: int = 200) -> list[dict]:
     q = select(WorkRecord).where(WorkRecord.employee_id == eid).order_by(WorkRecord.day.desc(), WorkRecord.at.desc()).limit(limit)
     return [record_json(r) for r in db.scalars(q.where(WorkRecord.kind.in_(kinds)) if kinds else q)]
+
+
+def _groups(db: Session, uid: str) -> list[str]:
+    """For people_groups: the brands somebody works for now. Only after their own yes; nothing while the switch is off for them."""
+    return list(db.scalars(select(Employee.brand).where(Employee.user_id == uid, Employee.state == "working"))) if on(db, db.get(M.User, uid)) else []
+PG.register("employee", "People who work for us", _groups, lambda db, q: [{"id": k, "name": n} for k, n in brands().items() if q.lower() in n.lower()])
 
 
 # ---------------------------------------------------------------- the person

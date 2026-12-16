@@ -38,7 +38,7 @@ def test_members(t):
     x = t; i = opened(x); p = f"/institutions/{i}"; post(x, f"{p}/join", x.u2, 400, role="teacher", department="Chess"); assert post(x, f"{p}/join", x.u2, role="teacher", department="Music")["state"] == "asked"
     with SessionLocal() as db: assert X.belongs(db, x.ids[1]) == []
     post(x, f"{p}/members/{x.ids[1]}", x.u2, 404, state="in"); post(x, f"{p}/members/{x.ids[1]}", x.u, state="in")
-    with SessionLocal() as db: assert X.belongs(db, x.ids[1]) == [{"id": i, "kind": "college", "role": "teacher", "department": "Music"}]; cid = db.get(M.KV, (X.NS, i)).value["college"]; db.add(M.KV(ns=C.PROOF, key=f"{x.ids[2]}:{cid}", value={"by": x.ids[2], "college": cid})); db.commit()
+    with SessionLocal() as db: assert X.belongs(db, x.ids[1]) == [{"id": i, "kind": "college", "role": "teacher", "department": "Music"}]; from app import people_groups as PG; assert PG.any_of(db, x.ids[1], [f"teacher:{i}", f"student:{i}", f"college:{i}"]) == {f"teacher:{i}", f"college:{i}"}; cid = db.get(M.KV, (X.NS, i)).value["college"]; db.add(M.KV(ns=C.PROOF, key=f"{x.ids[2]}:{cid}", value={"by": x.ids[2], "college": cid})); db.commit()
     assert post(x, f"{p}/join", x.u3, role="student")["state"] == "in"; post(x, f"{p}/members/{x.ids[2]}", x.u, state="out"); post(x, f"{p}/leave", x.u3); post(x, f"{p}/join", x.u3, 403, role="student")      # put out stays out
     post(x, f"{p}/leave", x.u2); assert ok(x.c.get(f"{p}/members?state=in", headers=x.u))["items"] == []
 

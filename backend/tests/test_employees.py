@@ -87,8 +87,10 @@ def test_take_back_deletes_all_but_the_books(t, monkeypatch):
 
 def test_leaving_managers_and_oneself(t):
     x = t; a, b = works(x), works(x, x.u2); edit(x, b, managerId=a); edit(x, a, 400, managerId=b); edit(x, a, 400, managerId=a); edit(x, a, number="E-9"); edit(x, b, 409, number="E-9")
+    from app import people_groups as PG; uid = me(x, x.u)["id"]
+    with SessionLocal() as db: assert PG.in_group(db, uid, f"employee:{X.OURS}") and PG.in_group(db, uid, "employee:*") and not PG.in_group(db, uid, "employee:other")
     ok(x.c.post(f"/admin/team/{a}/left", headers=x.a, json={"reason": "new job"})); assert mine(x)["state"] == "left" and mine(x, x.u2)["managerId"] is None; edit(x, a, 409, place="Goa")
-    with SessionLocal() as db: e = db.get(X.Employee, b); e.user_id = me(x, x.a)["id"]; db.commit()
+    with SessionLocal() as db: assert not PG.in_group(db, uid, "employee:*"); e = db.get(X.Employee, b); e.user_id = me(x, x.a)["id"]; db.commit()
     edit(x, b, 403, place="Goa"); ok(x.c.post(f"/admin/team/{b}/pay", headers=x.a, json={"month": "2026-12", "basic": 9, "reason": "for me"}), 403)      # nobody for themselves
 
 def test_at_once_and_for_members_closed(t):
