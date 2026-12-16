@@ -10,6 +10,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { lowEndNow } from '../lib/deviceClass';
 import { useStillFor } from '../lib/motion';
 import { useVibeLite } from '../lib/vibeLite';
+import { DUR, EASE } from '../theme/motionTokens';
 import { C, R, S, T } from '../theme/tokens';
 import { sceneOf, xmlOf, type Layer } from './guideArt';
 import { sceneMs, voiceOf, type Guide } from './guideRules';
@@ -21,8 +22,8 @@ function Thing({ d, at, k, still }: { d: Layer; at: number; k: number; still: bo
   const v = useRef(new Animated.Value(still ? 1 : 0)).current, w = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (still) { v.setValue(1); w.setValue(0); return; }
-    const a = Animated.timing(v, { toValue: 1, duration: 420, delay: 120 + at * 380, easing: Easing.out(Easing.back(1.6)), useNativeDriver: ND }); a.start();
-    const b = LOOPS.includes(d.move) ? Animated.loop(Animated.sequence([1, -1, 0].map(toValue => Animated.timing(w, { toValue, duration: d.move === 'bob' ? 700 : 260, easing: Easing.inOut(Easing.quad), useNativeDriver: ND })))) : null; b?.start();
+    const a = Animated.timing(v, { toValue: 1, duration: DUR.wobble, delay: DUR.flick + at * DUR.settle, easing: EASE.back, useNativeDriver: ND }); a.start();
+    const b = LOOPS.includes(d.move) ? Animated.loop(Animated.sequence([1, -1, 0].map(toValue => Animated.timing(w, { toValue, duration: d.move === 'bob' ? DUR.gentle : DUR.quick, easing: EASE.inOut, useNativeDriver: ND })))) : null; b?.start();
     return () => { a.stop(); b?.stop(); };
   }, [still]);
   const size = 100 * d.size * k, go = (from: number) => v.interpolate({ inputRange: [0, 1], outputRange: [from * k, 0] }), sway = (n: number) => w.interpolate({ inputRange: [-1, 1], outputRange: [-n * k, n * k] }), turn = (n: number) => w.interpolate({ inputRange: [-1, 1], outputRange: [`${-n}deg`, `${n}deg`] });

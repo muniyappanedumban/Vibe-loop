@@ -1,13 +1,13 @@
 // The shop's opening picture: set by the admin (GET /shop/picture, switch shopPicture, OFF), at most as often in a day as it says there. One tap skips it, and it goes by itself.
 // Never on a slow phone, while saving data, with Reduce Motion, or while an order is on its way. It comes over the page, so the shop is already loading under it.
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Modal } from 'react-native';
+import { Image } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { LaunchSplash } from '../components/LaunchSplash';
 import { call, useSession } from '../lib/api';
 import { useConfig, useSwitch } from '../lib/config';
 import { lowEndNow } from '../lib/deviceClass';
-import { useStillFor } from '../lib/motion';
+import { MoModal, useStillFor } from '../lib/motion';
 import { useVibeLite } from '../lib/vibeLite';
 import { mayOpen, opened } from './guideRules';
 
@@ -23,5 +23,5 @@ export function ShopOpening({ coming }: { /** orders on their way; undefined = n
       await Image.prefetch(x.image.startsWith('/media/') ? useSession.getState().apiUrl + x.image : x.image); if (!live()) return; setP(x); await AsyncStorage.setItem(KEY, opened(had, today())); })().catch(() => {});      // no picture, no harm: the shop is there
   }, [ok]);
   useEffect(() => { if (!p) return; const t = setTimeout(() => setP(null), STAYS); return () => clearTimeout(t); }, [p]);
-  return p ? <Modal visible animationType="none" onRequestClose={() => setP(null)}><LaunchSplash module="social" own={{ image: p.image, text: p.words }} onDone={() => setP(null)} /></Modal> : null;
+  return p ? <MoModal visible onRequestClose={() => setP(null)}><LaunchSplash module="social" own={{ image: p.image, text: p.words }} onDone={() => setP(null)} /></MoModal> : null;
 }
