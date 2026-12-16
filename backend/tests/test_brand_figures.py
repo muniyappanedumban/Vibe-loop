@@ -18,7 +18,7 @@ def put(x, code=200, h=None, brand=None, month="2026-11", **v): return ok(x.c.pu
 
 def test_off(client, admin): assert BASE["features"]["brandFigures"] is False; ok(client.get(P, headers=admin), 404)
 def test_typing(t):
-    x = t; assert put(x, sales=500, orders=3)["changed"] == ["sales", "orders"]; assert put(x, sales=500, orders=4)["changed"] == ["orders"]; put(x, 400, sales=-1); put(x, 400, secret=1); put(x, 400, month="2999-01", sales=1); put(x, 404, brand=X.OURS, sales=1)
+    x = t; assert put(x, sales=500, orders=3)["changed"] == ["sales", "orders"]; assert put(x, sales=500, orders=4)["changed"] == ["orders"]; put(x, 400, sales=-1); put(x, 400, secret=1); put(x, 400, month="2099-01", sales=1); put(x, 404, brand=X.OURS, sales=1)
     v = ok(x.c.get(f"{P}?brand={x.one}", headers=x.a))["items"][0]["values"]; assert v["orders"]["n"] == 4 and v["orders"]["by"] and v["orders"]["at"]; put(x, orders=None); put(x, month="2026-10", sales=7)
     with SessionLocal() as db: assert X.sums(db, "2026-10", "2026-11") == {x.one: {"sales": 507}} and X.sums(db, "2026-11", "2026-11") == {x.one: {"sales": 500}}
 def test_a_file_is_all_or_nothing(t):
