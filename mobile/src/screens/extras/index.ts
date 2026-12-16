@@ -122,7 +122,8 @@ Object.assign(ADDON_SCREENS, { ContactSupport, SupportTicket });
 import { JoinClips } from '../JoinClips';
 Object.assign(ADDON_SCREENS, { JoinClips });
 import { StudioEditor } from '../StudioEditor';   // Creator Studio 1.0 (features.studioProjects, OFF)
-Object.assign(ADDON_SCREENS, { StudioEditor });
+import { StudioTemplates } from '../StudioTemplates';   // ready-made films (features.studioTemplates, OFF)
+Object.assign(ADDON_SCREENS, { StudioEditor, StudioTemplates });
 // Studio effects (server FFmpeg; Creator PRD video tools)
 import { StudioFx } from '../StudioFx';
 Object.assign(ADDON_SCREENS, { StudioFx });

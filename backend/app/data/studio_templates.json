@@ -1,0 +1,716 @@
+{
+ "templates": [
+  {
+   "id": "trip",
+   "name": "My trip",
+   "use": "Travel",
+   "shape": "9:16",
+   "fit": "fill",
+   "least": 3,
+   "most": 20,
+   "clips": [
+    {
+     "sec": 3,
+     "join": "slide",
+     "zoom": 1,
+     "zoomTo": 1.12,
+     "look": {
+      "colour": 15
+     }
+    },
+    {
+     "sec": 2.5,
+     "join": "slide",
+     "zoom": 1.12,
+     "zoomTo": 1,
+     "look": {
+      "colour": 15
+     }
+    }
+   ],
+   "asks": [
+    {
+     "key": "title",
+     "label": "Where",
+     "hint": "Ooty"
+    },
+    {
+     "key": "day",
+     "label": "When",
+     "hint": "December 2026"
+    }
+   ],
+   "texts": [
+    {
+     "key": "title",
+     "when": "start",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.3,
+     "scale": 1.5,
+     "color": "#FFFFFF"
+    },
+    {
+     "key": "day",
+     "when": "start",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.42,
+     "scale": 0.8,
+     "color": "#FFD500"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": false
+   }
+  },
+  {
+   "id": "birthday",
+   "name": "Birthday",
+   "use": "Family",
+   "shape": "9:16",
+   "fit": "fill",
+   "least": 2,
+   "most": 20,
+   "clips": [
+    {
+     "sec": 2.5,
+     "join": "fade",
+     "zoom": 1,
+     "zoomTo": 1.1,
+     "look": {
+      "temp": 12,
+      "colour": 10
+     }
+    }
+   ],
+   "asks": [
+    {
+     "key": "name",
+     "label": "Whose birthday",
+     "hint": "Amma"
+    },
+    {
+     "key": "wish",
+     "label": "Your wish",
+     "hint": "Many happy returns"
+    }
+   ],
+   "texts": [
+    {
+     "key": "name",
+     "when": "start",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.25,
+     "scale": 1.5,
+     "color": "#FFD500"
+    },
+    {
+     "key": "wish",
+     "when": "end",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.45,
+     "scale": 1.1,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": false
+   }
+  },
+  {
+   "id": "wedding",
+   "name": "Wedding day",
+   "use": "Family",
+   "shape": "9:16",
+   "fit": "fill",
+   "least": 3,
+   "most": 30,
+   "clips": [
+    {
+     "sec": 3.5,
+     "join": "fade",
+     "zoom": 1,
+     "zoomTo": 1.08,
+     "look": {
+      "light": 6,
+      "temp": 10
+     }
+    }
+   ],
+   "asks": [
+    {
+     "key": "names",
+     "label": "Names",
+     "hint": "Meena and Arun"
+    },
+    {
+     "key": "day",
+     "label": "Date",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "names",
+     "when": "start",
+     "sec": 4,
+     "x": 0.5,
+     "y": 0.28,
+     "scale": 1.3,
+     "color": "#FFFFFF"
+    },
+    {
+     "key": "day",
+     "when": "start",
+     "sec": 4,
+     "x": 0.5,
+     "y": 0.4,
+     "scale": 0.8,
+     "color": "#FFFFFF"
+    },
+    {
+     "key": "names",
+     "when": "end",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.45,
+     "scale": 1.3,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": false
+   }
+  },
+  {
+   "id": "festival",
+   "name": "Festival wishes",
+   "use": "Festivals",
+   "shape": "9:16",
+   "fit": "fill",
+   "least": 2,
+   "most": 15,
+   "clips": [
+    {
+     "sec": 2.5,
+     "join": "fade",
+     "zoom": 1,
+     "zoomTo": 1.12,
+     "look": {
+      "colour": 25,
+      "temp": 10
+     }
+    }
+   ],
+   "asks": [
+    {
+     "key": "wish",
+     "label": "Your wish",
+     "hint": "Happy Pongal"
+    },
+    {
+     "key": "from",
+     "label": "From",
+     "hint": "The Kumar family"
+    }
+   ],
+   "texts": [
+    {
+     "key": "wish",
+     "when": "start",
+     "sec": 4,
+     "x": 0.5,
+     "y": 0.25,
+     "scale": 1.4,
+     "color": "#FFD500"
+    },
+    {
+     "key": "from",
+     "when": "end",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.45,
+     "scale": 1,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": false
+   }
+  },
+  {
+   "id": "recipe",
+   "name": "Recipe in steps",
+   "use": "Food",
+   "shape": "9:16",
+   "fit": "fill",
+   "least": 3,
+   "most": 15,
+   "clips": [
+    {
+     "sec": 5,
+     "join": "none",
+     "zoom": 1,
+     "zoomTo": null,
+     "look": {
+      "colour": 12
+     }
+    }
+   ],
+   "asks": [
+    {
+     "key": "dish",
+     "label": "Dish",
+     "hint": "Lemon rice"
+    },
+    {
+     "key": "last",
+     "label": "Last line",
+     "hint": "Serve it hot"
+    }
+   ],
+   "texts": [
+    {
+     "key": "dish",
+     "when": "start",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.2,
+     "scale": 1.5,
+     "color": "#FFFFFF"
+    },
+    {
+     "key": "last",
+     "when": "end",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.2,
+     "scale": 1.1,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "big",
+    "colour": "#FFFFFF",
+    "mark": "#FFD500",
+    "box": true
+   }
+  },
+  {
+   "id": "product",
+   "name": "Show a product",
+   "use": "Shop",
+   "shape": "1:1",
+   "fit": "soft",
+   "least": 2,
+   "most": 10,
+   "clips": [
+    {
+     "sec": 3,
+     "join": "wipe",
+     "zoom": 1,
+     "zoomTo": 1.2,
+     "look": {
+      "light": 6
+     }
+    },
+    {
+     "sec": 2.5,
+     "join": "wipe",
+     "zoom": 1.2,
+     "zoomTo": 1,
+     "look": {
+      "light": 6
+     }
+    }
+   ],
+   "asks": [
+    {
+     "key": "name",
+     "label": "Product",
+     "hint": ""
+    },
+    {
+     "key": "price",
+     "label": "Price",
+     "hint": "Rs 499"
+    },
+    {
+     "key": "where",
+     "label": "Where to buy",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "name",
+     "when": "start",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.18,
+     "scale": 1.3,
+     "color": "#FFFFFF"
+    },
+    {
+     "key": "price",
+     "when": "all",
+     "sec": 0,
+     "x": 0.5,
+     "y": 0.88,
+     "scale": 1.1,
+     "color": "#FFD500"
+    },
+    {
+     "key": "where",
+     "when": "end",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.45,
+     "scale": 1,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": false
+   }
+  },
+  {
+   "id": "shop",
+   "name": "Our shop",
+   "use": "Shop",
+   "shape": "16:9",
+   "fit": "fill",
+   "least": 3,
+   "most": 15,
+   "clips": [
+    {
+     "sec": 3.5,
+     "join": "fade",
+     "zoom": 1,
+     "zoomTo": 1.08,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "name",
+     "label": "Shop name",
+     "hint": ""
+    },
+    {
+     "key": "place",
+     "label": "Place and hours",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "name",
+     "when": "start",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.4,
+     "scale": 1.3,
+     "color": "#FFFFFF"
+    },
+    {
+     "key": "place",
+     "when": "end",
+     "sec": 4,
+     "x": 0.5,
+     "y": 0.45,
+     "scale": 1,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": false
+   }
+  },
+  {
+   "id": "before",
+   "name": "Before and after",
+   "use": "Work",
+   "shape": "1:1",
+   "fit": "fill",
+   "least": 2,
+   "most": 2,
+   "clips": [
+    {
+     "sec": 3,
+     "join": "wipe",
+     "zoom": 1,
+     "zoomTo": null,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "one",
+     "label": "First word",
+     "hint": "Before"
+    },
+    {
+     "key": "two",
+     "label": "Second word",
+     "hint": "After"
+    }
+   ],
+   "texts": [
+    {
+     "key": "one",
+     "when": "first",
+     "sec": 0,
+     "x": 0.5,
+     "y": 0.12,
+     "scale": 1,
+     "color": "#FFFFFF"
+    },
+    {
+     "key": "two",
+     "when": "last",
+     "sec": 0,
+     "x": 0.5,
+     "y": 0.12,
+     "scale": 1,
+     "color": "#FFD500"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": false
+   }
+  },
+  {
+   "id": "news",
+   "name": "Short update",
+   "use": "Work",
+   "shape": "9:16",
+   "fit": "fill",
+   "least": 1,
+   "most": 8,
+   "clips": [
+    {
+     "sec": 8,
+     "join": "none",
+     "zoom": 1,
+     "zoomTo": null,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "head",
+     "label": "Headline",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "head",
+     "when": "start",
+     "sec": 4,
+     "x": 0.5,
+     "y": 0.16,
+     "scale": 1.2,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "big",
+    "colour": "#FFFFFF",
+    "mark": "#FFD500",
+    "box": true
+   }
+  },
+  {
+   "id": "lesson",
+   "name": "Explain one thing",
+   "use": "Learning",
+   "shape": "16:9",
+   "fit": "fit",
+   "least": 1,
+   "most": 10,
+   "clips": [
+    {
+     "sec": 10,
+     "join": "none",
+     "zoom": 1,
+     "zoomTo": null,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "topic",
+     "label": "Topic",
+     "hint": ""
+    },
+    {
+     "key": "end",
+     "label": "Remember this",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "topic",
+     "when": "start",
+     "sec": 4,
+     "x": 0.5,
+     "y": 0.15,
+     "scale": 1.2,
+     "color": "#FFFFFF"
+    },
+    {
+     "key": "end",
+     "when": "end",
+     "sec": 5,
+     "x": 0.5,
+     "y": 0.45,
+     "scale": 1.1,
+     "color": "#FFD500"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": true
+   }
+  },
+  {
+   "id": "pet",
+   "name": "My pet",
+   "use": "Family",
+   "shape": "9:16",
+   "fit": "fill",
+   "least": 3,
+   "most": 20,
+   "clips": [
+    {
+     "sec": 2,
+     "join": "none",
+     "zoom": 1.1,
+     "zoomTo": 1,
+     "look": {}
+    },
+    {
+     "sec": 2,
+     "join": "none",
+     "zoom": 1,
+     "zoomTo": 1.15,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "name",
+     "label": "Name",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "name",
+     "when": "start",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.2,
+     "scale": 1.6,
+     "color": "#FF9AC1"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": false
+   }
+  },
+  {
+   "id": "album",
+   "name": "Photos with calm joins",
+   "use": "Family",
+   "shape": "4:5",
+   "fit": "soft",
+   "least": 4,
+   "most": 40,
+   "clips": [
+    {
+     "sec": 3,
+     "join": "fade",
+     "zoom": 1,
+     "zoomTo": 1.1,
+     "look": {}
+    },
+    {
+     "sec": 3,
+     "join": "fade",
+     "zoom": 1.1,
+     "zoomTo": 1,
+     "look": {}
+    }
+   ],
+   "asks": [
+    {
+     "key": "title",
+     "label": "Title",
+     "hint": ""
+    }
+   ],
+   "texts": [
+    {
+     "key": "title",
+     "when": "start",
+     "sec": 3,
+     "x": 0.5,
+     "y": 0.45,
+     "scale": 1.3,
+     "color": "#FFFFFF"
+    }
+   ],
+   "captions": {
+    "place": "bottom",
+    "size": "medium",
+    "colour": "#FFFFFF",
+    "mark": null,
+    "box": false
+   }
+  }
+ ]
+}

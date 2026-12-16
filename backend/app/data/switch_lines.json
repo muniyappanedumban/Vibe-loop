@@ -3618,5 +3618,9 @@
   "ownBillsShare": {
     "name": "My bills: share a cost",
     "line": "Put a bill on the Tab of a chat, split between the people there."
+  },
+  "studioTemplates": {
+    "name": "Film templates",
+    "line": "Ready-made films: people add their clips and words. Only the ones staff approved are shown. Needs the Studio editor."
   }
 }
