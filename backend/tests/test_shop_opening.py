@@ -31,7 +31,7 @@ def test_no_door_opens_a_part_early(client, admin):
         SO.refuse(db, "user:x", {}, {"features": {"shop": True, "shopQuick": True}}); SO.refuse(db, "base", {"features": {"shopFood": True}}, {"features": {"shopFood": True, "shopVoice": True}}); SO.refuse(db, "base", {"features": {"shopFood": True}}, {"features": {"shopFood": False}})
         with pytest.raises(Exception): SO.refuse(db, "user:x", {}, {"features": {"shopCards": True}})
 
-def test_typed_amounts_are_the_fees(client, admin):
+def test_typed_amounts_are_the_fees(client, admin, monkeypatch):
     """Paise and percent as typed; the second save ends the first rule; the accountant's GST goes on top of a store's fee and inside a buyer's."""
     assert fill(client, admin, "stores", {"opening": 49900, "sale": None}).status_code == 422 and fill(client, admin, "stores", {"opening": -1, "sale": 2}).status_code == 422
     assert fill(client, admin, "stores", {"opening": 49900, "sale": 2.5, "saleMost": 5000}).status_code == 200
@@ -39,11 +39,14 @@ def test_typed_amounts_are_the_fees(client, admin):
     assert fill(client, admin, "stores", {"opening": 59900, "sale": 2.5}).status_code == 200
     with SessionLocal() as db:
         g = db.get(M.MediaFile, "shpaper1") or M.MediaFile(id="shpaper1", owner_id=client.get("/me", headers=admin).json()["id"], mime="image/jpeg", size=9); db.add(g); db.commit()
-    tax = {"gst": 18, "tcs": 0.5, "tds": 0.1, "who": "The accountant", "day": "2026-12-01", "paper": "/media/shpaper1.jpg"}
+    tax = {"gst": 18, "who": "The accountant", "day": "2026-12-01", "paper": "/media/shpaper1.jpg"}
     assert fill(client, admin, "tax", {**tax, "paper": "/media/nothere1.jpg"}).status_code == 422; r = fill(client, admin, "tax", tax); assert r.status_code == 200, r.text
     with SessionLocal() as db:
         live = {x["kind"]: x for x in B.fee_rules(db)}; assert len(B.fee_rules(db)) == 2 and live["opening"]["amount"] == 59900 and live["opening"]["gstBps"] == 1800 and live["opening"]["gstOnTop"] and live["sale_fee"]["bps"] == 250 and not live["sale_fee"].get("most")
         assert len(list(db.scalars(select(S.ShopFeeRule)))) == 6
+    d = client.get(f"{URL}/tax", headers=admin).json(); assert d["tags"][0] == "Not given" and "TCS and TDS" in str(d["facts"])      # their one home is Tax rules
+    monkeypatch.setattr("app.tax_rules.on", lambda _db: True)
+    with SessionLocal() as db: db.merge(M.KV(ns="money", key="tax_rules", value={"tcsBps": 50, "tdsBps": 10})); db.commit()
     d = client.get(f"{URL}/tax", headers=admin).json(); assert d["tags"][0] == "Given" and d["pictures"][0].startswith("/media/shpaper1.jpg?")
     assert fill(client, admin, "tax", {}, "clear").status_code == 200 and client.get(f"{URL}/tax", headers=admin).json()["tags"][0] == "Not given"
     with SessionLocal() as db: db.delete(db.get(M.MediaFile, "shpaper1")); db.commit()

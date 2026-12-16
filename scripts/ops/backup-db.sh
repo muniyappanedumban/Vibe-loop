@@ -13,4 +13,5 @@ mv "$OUT.part" "$OUT"
 { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$OUT"; else shasum -a 256 "$OUT"; fi; } | awk '{print $1}' > "$OUT.sha256"   # the postgres image has no shasum
 echo "backup ok: $OUT ($(du -h "$OUT" | cut -f1))"
 if [[ -n "${S3_URI:-}" ]]; then aws s3 cp "$OUT" "$S3_URI/" --only-show-errors && aws s3 cp "$OUT.sha256" "$S3_URI/" --only-show-errors && echo "copied to $S3_URI"; fi
+NOTE_DB="$URL" sh "$(dirname "$0")/second-copy.sh" copy "$OUT" || echo "SECOND COPY FAILED (the first one is fine)" >&2   # off until the admin switches it on
 find "$BACKUP_DIR" -name 'vibeloop-*.dump*' -mtime +"$KEEP_DAYS" -delete

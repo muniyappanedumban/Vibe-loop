@@ -29,7 +29,7 @@ LINES: dict[str, tuple] = {
     "delivery": ("Buyer's fee and delivery prices", "You", "Delivery", ("shopQuick", "shopNormal", "shopParcels"), [_f("buyer", "Buyer's fee for an order", "paise"), _f("quick", "Quick delivery, from", "paise"), _f("quickKm", "Quick, each km more", "paise"), _f("normal", "Normal delivery", "paise"), _f("normalKg", "By post, each kg", "paise")]),
     "drivers": ("First amount and plan of delivery people", "You, in Plans and fees", "Delivery people", ("shopDrivers",), []),
     "banners": ("Banner prices and store levels", "You, in Banners", "Banner bookings", ("shopFeatured",), []),
-    "tax": ("GST, TCS and TDS", "Your accountant, with the paper", "Online payment and home food", ("shopUpi", "shopCards", "shopFood"), [_f("gst", "GST on our fees, in percent", "number"), _f("tcs", "TCS, in percent", "number"), _f("tds", "TDS, in percent", "number"), *PAPER]),
+    "tax": ("GST, TCS and TDS", "Your accountant, with the paper", "Online payment and home food", ("shopUpi", "shopCards", "shopFood"), [_f("gst", "GST on our fees, in percent", "number"), *PAPER]),
     "law": ("Shop agreement, return rules and penalties", "Your lawyer, with the paper", "Stores and money off", ("shop",), PAPER),
     "food": ("Food licence for LoopVib", "Your lawyer", "Home food", ("shopFood",), [_f("who", "Who said it"), _f("day", "Day", "date"), _f("ref", "Licence number"), _f("ends", "Ends on", "date"), _f("paper", "The paper", "paper", note="A photo or scan. Only staff open it.")]),
     "company": ("The payment company says yes", "The payment company", "Online payment", ("shopUpi", "shopCards"), [_f("who", "Company"), _f("day", "Day", "date"), _f("ref", "Number of the agreement"), _f("paper", "The paper", "paper", must=False)]),
@@ -101,6 +101,10 @@ def line(db: Session, key: str) -> tuple[bool, dict]:
         ls = [x for x in R.languages(db)["available"] if x != "en"]; n = sum(pack_meta(db, x)["reviewed"] for x in ls); return bool(ls) and n == len(ls), {"words": f"{n} of {len(ls)} languages read"}
     elif key == "live_backups": return False, {}      # its own file says it: done("live_backups", fn)
     ok = all(v.get(k) is not None for k in need)
+    if key == "tax":      # TCS and TDS have one home, where two people set them
+        from .shop_pay import tax_rates
+        r = dict(zip(("TCS", "TDS"), tax_rates(db))); no = [k for k, n in r.items() if n is None]; v = {k: x for k, x in v.items() if k not in ("tcs", "tds")}
+        return ok and not no, {"values": v, "by": saved.get("by"), "at": saved.get("at"), "words": f"{' and '.join(no)}: not set yet. Switch on Tax rules, then fill them in under GST & invoices" if no else ", ".join(f"{k} {n / 100:g}%" for k, n in r.items())}
     if ok and key == "food" and v["ends"] < _today(): ok = False      # a licence that ended opens nothing
     return ok, {"values": v, "by": saved.get("by"), "at": saved.get("at")}
 

@@ -79,6 +79,7 @@ export function VitalsPage() {
       {v.certs && svc('Certificates', { ok: Object.values(v.certs).some(n => n !== null && n < 14) ? false : Object.values(v.certs).some(n => n !== null) ? true : null, status: 'not checked yet', error: 'ends soon' }, Object.entries(v.certs).map(([h, n]) => [h, n === null ? 'not reachable from here' : `${n} days left`]))}
       {svc('Calls relay (TURN)', { ok: v.rtc.turnConfigured ? true : null, status: 'not configured' }, [['Note', v.rtc.note]])}
     </div>
+    <SecondCopy />
     {o.data && <Card title="Alerts (evaluated now)" extra={<Pill tone={o.data.alerts.some(a => a.firing) ? 'red' : 'mint'}>{o.data.alerts.filter(a => a.firing).length} firing</Pill>}>
       <table><thead><tr><th>Rule</th><th>State</th><th>Now</th><th>Runbook</th></tr></thead><tbody>
         {o.data.alerts.map(a => <tr key={a.key}><td>{a.title} <span className="muted small">({a.severity})</span></td>
@@ -107,4 +108,25 @@ export function VitalsPage() {
     </Card>
     <ServerCalls />
   </>;
+}
+
+type Seen = { ok: boolean; at: number; age: number; name: string | null; bytes: number | null; users: number | null; error: string | null; place: string; kind: string } | null;
+/** ENT-10: backups in a second place (backend second_copy.py). The place and its key are set on the server; only the owner switches it. */
+function SecondCopy() {
+  const { Card, Pill } = KIT; const r = useApi<{ on: boolean; days: number; last: Seen; drill: Seen; problem: string | null }>('/admin/vitals/second-copy'); const me = useApi<{ role: string }>('/admin/me/permissions');
+  const [days, setDays] = useState(''); const [why, setWhy] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState(''); const d = r.data;
+  if (!d) return r.error ? <Card title="Backups in a second place"><p className="note">{r.error}</p></Card> : null;
+  const n = Number(days || d.days); const ok = !busy && why.trim().length >= 5 && n >= 7 && n <= 45; const when = (t: number) => new Date(t * 1000).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const save = async (on: boolean) => { setBusy(true); setMsg(''); try { await api('/admin/vitals/second-copy', { method: 'PUT', body: { on, days: n, reason: why.trim() } }); setWhy(''); setDays(''); setMsg('Saved'); r.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  return <Card title="Backups in a second place" extra={<Pill tone={!d.on ? 'gray' : d.problem ? 'red' : 'mint'}>{!d.on ? 'Off' : d.problem ? 'Look at this' : 'On'}</Pill>}>
+    <p className="small">A locked copy of every backup of the database, kept away from the first one. Photos and videos are not in it.</p>
+    {d.problem ? <p className="note" role="alert">{d.problem}</p> : null}
+    <p className="small">Last copy: {d.last ? `${d.last.ok ? 'arrived' : `failed, ${d.last.error ?? ''}`}, ${when(d.last.at)}${d.last.ok ? `, ${((d.last.bytes ?? 0) / 1048576).toFixed(1)} MB` : ''}${d.last.place ? `, ${d.last.place}` : ''}` : 'none yet'}<br />
+      Last test of bringing it back: {d.drill ? `${d.drill.ok ? `worked, ${d.drill.users ?? 0} people found` : `failed, ${d.drill.error ?? ''}`}, ${when(d.drill.at)}` : 'none yet'}</p>
+    {d.last?.kind === 'folder' ? <p className="small muted">The second place is a folder. It only helps when that folder is on another machine.</p> : null}
+    {me.data?.role === 'owner' ? <><div className="row"><label>Keep copies for <input className="narrow" type="number" min={7} max={45} aria-label="days to keep copies" value={days || d.days} onChange={e => setDays(e.target.value)} /> days</label>
+      <input aria-label="why" placeholder="Why" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /></div>
+      <div className="row mt">{d.on ? <button className="btn" disabled={!ok} onClick={() => void save(true)}>Save the days</button> : null}
+        <button className={`btn${d.on ? ' danger' : ' prism'}`} disabled={!ok} onClick={() => void save(!d.on)}>{d.on ? 'Switch off' : 'Switch on'}</button></div></> : <p className="small muted">Only the owner can change this.</p>}
+    <p className="small muted">The place and its key are set on the server. The place may cost money.</p>{msg ? <p className="small" role="status">{msg}</p> : null}</Card>;
 }
