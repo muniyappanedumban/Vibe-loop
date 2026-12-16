@@ -164,7 +164,10 @@ def job_json(j: S.ShopOwnJob, name: str) -> dict:
     return {"id": j.id, "source": j.app, "sourceName": name, "side": j.side, "kind": j.kind, "number": j.ref, "state": "asking" if j.asking else j.state, "storeId": j.store_id, "total": j.total, "answerBy": j.answer_by, "at": j.at,
             "title": b.get("title", ""), "from": b.get("from"), "to": b.get("to"), "lines": b.get("lines", []), "minutes": b.get("minutes"), "url": b.get("url"), "next": [k for k, f in STEPS.items() if j.state in f and not (j.asking and j.asking != k)]}
 
-def _job_ok(db: Session, u: M.User, app: str, kind: str, side: str, s: S.ShopStore | None) -> bool: return may(db, app, PARTS[side], u, s) and (kind != "parcel" or may(db, app, "parcels", u, s))
+def _job_ok(db: Session, u: M.User, app: str, kind: str, side: str, s: S.ShopStore | None) -> bool:
+    """A driver who switched the app off gets no new jobs of it; a running one stays. A store's orders don't depend on what its owner hides for themselves."""
+    if side == "driver" and db.scalar(select(L.wanted).where(L.user_id == u.id, L.app == app)) is False: return False
+    return may(db, app, PARTS[side], u, s) and (kind != "parcel" or may(db, app, "parcels", u, s))
 def jobs_of(db: Session, u: M.User, side: str, store: S.ShopStore | None = None, over: bool = False) -> list[dict]:
     """For the one list of a store (vibeloop10) and of a driver (vibeloop6): newest first. An app the admin closed here shows only what is running."""
     w = [J.store_id == store.id] if store else [J.user_id == u.id]; names = {k: v["name"] for k, v in F.live(db)["apps"].items()}; ok: dict = {}
