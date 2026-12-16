@@ -3476,16 +3476,12 @@
     "line": "A message when a product that was out of stock can be ordered again."
   },
   "shopLiveMap": {
-    "name": "Live map of a delivery",
-    "line": "The buyer sees where the order is, only while it is on the way."
+    "name": "Live map",
+    "line": "Before ordering: open stores and free delivery people near, without names. After it: where the order is, only while it is on the way."
   },
   "shopRing": {
     "name": "Ring for a new order",
     "line": "A store's or delivery person's phone rings for a new order or job."
-  },
-  "shopOwnApps": {
-    "name": "Our own apps",
-    "line": "Our other apps, each opened in LoopVib or in its own app."
   },
   "shopBrands": {
     "name": "Other brands",

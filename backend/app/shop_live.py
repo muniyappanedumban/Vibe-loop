@@ -18,7 +18,7 @@ from .models_shop_drivers import LIVE, ShopDriver, ShopJob
 from .security import current_user
 
 router = APIRouter(tags=["shop-live"]); P, ST = S.ShopOrderPart, S.ShopStore; NS = "shoplook"; ROUGH = 0.002      # about 200 m
-B.NUMBERS.update({"liveDrivers": (1, 0, 1, "Live map: buyers see free delivery people, without a name (1 yes, 0 no)"), "liveAgainS": (20, 10, 300, "Live map: seconds until it looks again"), "liveDays": (90, 7, 365, "Usual times: from the orders of so many days"),
+B.NUMBERS.update({"liveDrivers": (1, 0, 1, "Live map: buyers see free delivery people, without a name"), "liveStores": (1, 0, 1, "Live map: stores see how many people look"), "liveJobs": (1, 0, 1, "Live map: delivery people see how many people look"), "liveAgainS": (20, 10, 300, "Live map: seconds until it looks again"), "liveDays": (90, 7, 365, "Usual times: from the orders of so many days"),
                   "liveLeast": (5, 3, 100, "Usual times: at least so many delivered orders"), "livePeople": (5, 5, 100, "How many people look: said from so many on, never less than 5")})
 def _n(db: Session, name: str, s: ST | None = None) -> int: f = getattr(B, "rule", None); v = f(db, name, store=s) if f else None; return B.setting(db, name) if v is None else v
 def rough(v: float) -> float: return round(round(v / ROUGH) * ROUGH, 4)
@@ -101,4 +101,5 @@ def live(lat: float | None = Query(None, ge=-90, le=90), lng: float | None = Que
 def interest(storeId: str | None = Query(None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); x = B.store_of(db, u, storeId) if storeId else db.get(ShopDriver, u.id)
     if not x: raise HTTPException(404, "Not found")
+    if _n(db, "liveStores" if storeId else "liveJobs", x if storeId else None) != 1: return {"people": None, "minutes": 60}
     return {"people": people(db, x.lat, x.lng) if x.lat is not None and x.lng is not None else None, "minutes": 60}
