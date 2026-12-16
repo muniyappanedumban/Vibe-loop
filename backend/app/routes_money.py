@@ -236,7 +236,7 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
         return o
     from .pay_orders import alert
     if paid is not None and paid < o.amount:      # the gateway's paid amount, when known, must cover the order: less is never paid
-        o.status = "unknown"; alert(db, o, f"gateway shows {paid} paid, order is {o.amount}"); db.flush(); return o
+        o.status = "unknown"; alert(db, o, f"gateway shows {paid} paid, order is {o.amount}"); from .pay_notices import tell; tell(db, o, "wait"); db.flush(); return o
     s = settings(db)
     # The person was told it was over, or could start again because its page had expired, or owns the item already: maybe paid twice.
     from .pay_orders import alert
@@ -252,7 +252,6 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     if not o.test_mode and feature(db, None, "invoiceNotice") is True:   # R193: once per order (only the first caller gets here)
         db.add(M.Notice(user_id=o.user_id, kind="account", title="Your receipt is ready", body="View or download it in My receipts.", route="MyReceipts"))
     from .pay_notices import tell; tell(db, o, "paid")
-    from .transactions import paid as _bill; _bill(db, o)      # Z3: the bill by itself in Hush (billHush OFF)
     o.fee = round(o.amount * float(s["feePercent"]) / 100) if s.get("platformFees") and o.kind != "subscription" else 0
     if o.kind == "subscription":
         from .routes_subs import on_renewal_paid, period_ms

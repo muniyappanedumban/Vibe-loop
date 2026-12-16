@@ -20,11 +20,13 @@ def _on(db: Session, k: str) -> bool:
 def money(n: int) -> str: return f"₹{n / 100:,.2f}"
 
 def tell(db: Session, o: M.Order, what: str, amount: int | None = None, key: str | None = None) -> None:
-    """Saved with the payment's own change. The order is locked by the caller, so each is said once."""
+    """Saved with the payment's own change. The order is locked by the caller, so each is said once. what: paid, over, refund; wait (the money is being checked) and asked (a refund was asked for) go to Hush only."""
+    if not (o.note or "").startswith("demo"):
+        from .transactions import say; say(db, o, what, key)      # the line in Hush (billHush OFF)
     if o.test_mode or (o.note or "").startswith("demo"): return
     if what == "over" and _on(db, "payNotDone"):
         db.add(M.Notice(user_id=o.user_id, kind="payment", **({"title": "Your ad wallet top-up didn't go through", "body": "Nothing was added. You can try again from Billing in Ads Manager.", "route": "Business"} if o.kind == "ad_topup" else {"title": WORDS["over"][0], "body": "Nothing was bought. You can try again from Payments.", "route": "Payments"})))
-    if _on(db, "payMail"): db.merge(M.KV(ns=NS, key=(key or f"{o.id}:{what}")[:80], value={"user": o.user_id, "what": what, "amount": amount or o.amount, "currency": o.currency, "order": o.id, "kind": o.kind, "tries": 0, "at": M.now_ms()}))
+    if what in WORDS and _on(db, "payMail"): db.merge(M.KV(ns=NS, key=(key or f"{o.id}:{what}")[:80], value={"user": o.user_id, "what": what, "amount": amount or o.amount, "currency": o.currency, "order": o.id, "kind": o.kind, "tries": 0, "at": M.now_ms()}))
 
 def mail_later(db: Session, u: M.User, title: str, body: str) -> None:
     """An account notice (account_notices.told) also by e-mail: only to an address that was proved."""

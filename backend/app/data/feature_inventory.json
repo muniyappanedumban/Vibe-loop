@@ -4908,8 +4908,8 @@
     "status": "development"
   },
   "billHush": {
-    "name": "Bills: by themselves in Hush",
-    "purpose": "After a confirmed payment the bill comes into the person's own chat with LoopVib. Each person can turn it off",
+    "name": "Bills and payment news in Hush",
+    "purpose": "LoopVib writes once when a payment, a refund or a shop order changes, with the bill. Each person can turn it off",
     "category": "future",
     "place": "Me, Create",
     "status": "development"

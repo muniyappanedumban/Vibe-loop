@@ -15,6 +15,7 @@ import { listPath, takesBills, type Can, type Format, type Pay, type Pays, type 
 import { saveBill, sendBill, shareBill, sharesFiles } from '../lib/billFile';
 import { useChat } from '../chat/useChat';
 import { PickChat } from './MyBills';
+import { openPaymentResult } from './Payments';
 import { bold, failed, gap, useLoad, wrap } from './shop/bits';
 
 const STATES: State[] = ['paid', 'waiting', 'refunded', 'failed', 'received'];
@@ -47,7 +48,7 @@ export function TransactionsBody({ navigation }: any) {
       {!items.length ? <LoadState empty={any ? $t('app.pay.none_here', 'Nothing here. Choose something else above.') : $t('app.pay.none', 'No payments yet. They appear here with their bill.')} />
         : <Card style={{ ...gap, paddingVertical: 4 }}>{items.map(p => <Row key={p.id} icon={ICON[p.state]} title={p.what} sub={about(p)} right={<Text style={bold()}>{sum(p)}</Text>} onPress={() => (p.open ? navigation.navigate(p.open.screen, { id: p.open.id }) : navigation.navigate('Transaction', { id: p.id }))} />)}</Card>}
       {next ? <Btn kind="ghost" title={$t('app.pay.older', 'Older payments')} disabled={busy} onPress={go} style={{ marginTop: S.sm }} /> : null}
-      {d.can.auto ? <Card style={gap}><ToggleRow label={$t('app.pay.auto', 'Send each bill to me in Hush')} value={d.auto} onChange={auto} /><Text style={T.small}>{$t('app.pay.auto_note', 'It comes from LoopVib by itself after a payment. Only you see that chat.')}</Text></Card> : null}
+      {d.can.auto ? <Card style={gap}><ToggleRow label={$t('app.pay.auto', 'Payment news and bills in Hush')} value={d.auto} onChange={auto} /><Text style={T.small}>{$t('app.pay.auto_note', 'LoopVib writes to you by itself when a payment, a refund or an order changes. Only you see that chat.')}</Text></Card> : null}
     </> : null}
     {bills ? <Card style={{ ...gap, paddingVertical: 4 }}><Row icon="archive" title={$t('app.bills.title', 'My bills')} sub={$t('app.pay.bills_sub', 'Month files, for the office, share a cost')} onPress={() => navigation.navigate('MyBills')} /></Card> : null}
     <BillingDetails /></Screen>{toast}</View>;
@@ -65,6 +66,7 @@ export function Transaction({ route, navigation }: any) {
   return <View style={{ flex: 1 }}><Screen onRefresh={load}><Header title={d?.what ?? $t('app.pay.one', 'Payment')} sub={d ? about(d) : undefined} />{state}
     {d ? <><Card><Text style={T.h2}>{sum(d)}</Text><Text style={[T.small, { marginTop: 4 }]}>{stateName(d.state)}</Text></Card>
       {d.state === 'waiting' ? <Text style={[T.body, gap]}>{$t('app.pay.wait_note', 'This isn’t finished yet. The bill comes once it is.')}</Text> : null}
+      {(d.state === 'waiting' || d.state === 'failed') && d.id.startsWith('ord_') ? <Btn small title={$t('app.pay.look', 'Check or try again')} style={{ ...gap, alignSelf: 'flex-start' }} onPress={() => openPaymentResult(d.id)} /> : null}
       {d.hasBill && d.can.file ? <Card style={gap}><Text style={bold()}>{$t('app.pay.bill', 'Bill')}</Text>
         {d.can.photo ? <View style={gap}><Segmented options={[{ key: 'pdf', label: 'PDF' }, { key: 'png', label: $t('app.pay.photo', 'Photo') }]} value={f} onChange={setFmt} /></View> : null}
         <View style={[wrap, gap]}><Btn small icon="download" title={$t('app.pay.save', 'Save')} disabled={busy} onPress={() => run(() => saveBill(d.id, f))} />

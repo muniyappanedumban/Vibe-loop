@@ -106,7 +106,9 @@ def test_a_row_that_cant_be_read_closes_nobody_old(client, admin, riya, ready, m
 
 
 def test_the_row_goes_with_the_account(client, admin, ready):
-    from app import erase
+    from app.routes_trust import purge_user
     put(client, admin, "joinFee", True); uid, h = finish(client, begin(client)); waits(client, h)
     with SessionLocal() as db: assert db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "join", M.KV.key.contains(uid, autoescape=True))) == 1
     assert "join" in client.get("/me/export", headers=h).text
+    with SessionLocal() as db: purge_user(db, db.get(M.User, uid), "test"); db.commit()
+    with SessionLocal() as db: assert not db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns == "join", M.KV.key.contains(uid, autoescape=True)))

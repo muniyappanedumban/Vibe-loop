@@ -15,5 +15,5 @@ export const listPath = (f: { month?: string | null; state?: State | null; kind?
 export const billWay = (sealed: 'v3' | 'box' | null, format: Format, sealedPhotos: boolean): 'sealed' | 'chat' => (sealed === 'box' && format === 'png' && sealedPhotos ? 'sealed' : 'chat');
 /** A chat that takes no words from this person (LoopVib's own, an announcement group) isn't offered. */
 export const takesBills = (c: { request?: unknown; canPost?: boolean }): boolean => !c.request && c.canPost !== false;
-/** Where the button under LoopVib's message leads: the bill's own page, or the receipt while the new page is off. */
-export const billPage = (id: string, on: boolean): { name: string; params: Record<string, string> } => (on ? { name: 'Transaction', params: { id } } : { name: 'MyReceipt', params: { oid: id } });
+/** Where the button under LoopVib's message leads: the store's order, the payment's own page, or the older pages while the new one is off. */
+export const billPage = (ref: { bill?: string; order?: string }, on: boolean): { name: string; params: Record<string, string> } => { const id = ref.bill ?? ''; return ref.order ? { name: 'ShopOrder', params: { id: ref.order } } : on ? { name: 'Transaction', params: { id } } : id.startsWith('ord_') ? { name: 'MyReceipt', params: { oid: id } } : { name: 'Payments', params: {} }; };

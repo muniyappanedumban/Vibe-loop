@@ -675,7 +675,7 @@ def refund_unreviewed(db: Session, order_id: str, reason: str) -> dict | None:
     if amount <= 0: return None
     r = RR.Refund(order_id=o.id, amount=amount, reason=f"{UNREVIEWED}: {reason.strip()}"[:200], requested_by="system:price_book")
     db.add(r); db.flush(); _SC.paid_back(db, o, r)
-    audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {r.amount} unreviewed")
+    audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {r.amount} unreviewed"); from .pay_notices import tell; tell(db, o, "asked", key=f"{r.id}:asked")
     return {"refundId": r.id, "amount": r.amount}
 
 def line_id(x: dict) -> str: return f"{x['code']} {x['ref']}"
@@ -722,7 +722,7 @@ def _refund_line(db: Session, o: M.Order, x: dict):
     if amount <= 0: return
     r = RR.Refund(order_id=o.id, amount=amount, reason=_reason(x), requested_by="system:price_book"); db.add(r); db.flush()
     if not _SC.paid_back(db, o, r): db.add(M.Notice(user_id=o.user_id, kind="payment", title="Refund requested", body=f"{x['name']}: this media is no longer available. A refund of ₹{amount / 100:g} has been requested.", route="Payments"))
-    audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {amount} {_reason(x)}"[:300])
+    audit(db, "system:price_book", "refund.request", f"{r.id} order {o.id} amount {amount} {_reason(x)}"[:300]); from .pay_notices import tell; tell(db, o, "asked", key=f"{r.id}:asked")
 
 # A refund or chargeback takes back exactly the unlocks it paid back. Lines are named by staff, never guessed from an amount.
 def refund_line(db: Session, r) -> str | None:

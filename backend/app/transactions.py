@@ -168,26 +168,52 @@ def _tell(conv: str, mid: str) -> None:
     with SessionLocal() as db:
         if (c := db.get(M.Conv, conv)) and (m := db.get(M.ChatMsg, mid)): publish_msg(db, c, m)
 
-def _post(db: Session, o: M.Order, mid: str) -> bool:
-    """One line in the person's own chat with LoopVib. It never holds the amount: a locked phone may show it. No advertising: the words are these, and the admin's words go on the bill only."""
+# The owner's six messages (REST_23 Z6, section 11). what: the letters of the message's id, the words, what the button under it opens.
+SAID = {"paid": ("bill", "Payment successful!\n\nYour payment of {a} for {n} has been verified.\nOrder ID: {o}\n\nYour receipt is here. You can go on following your order in LoopVib."),
+        "wait": ("wait", "Your payment of {a} for {n} is being verified. Please don't pay again until the status is confirmed.\nOrder ID: {o}"),
+        "over": ("over", "Your payment of {a} for {n} was unsuccessful. You can try again securely from the same order.\nOrder ID: {o}"),
+        "asked": ("ask", "Your refund for {n} has been requested. You can see its status here.\nOrder ID: {o}"),
+        "refund": ("back", "Your refund for {n} has been sent. Banks usually show it after a few working days.\nOrder ID: {o}")}
+
+def _post(db: Session, uid: str, mid: str, text: str, go: dict) -> bool:
+    """One line in the person's own chat with LoopVib, never the same one twice. No advertising: the admin's words go on the bill only."""
     from . import push
     from .session_end import after_commit
-    c = _conv(db, o.user_id)
+    c = _conv(db, uid)
     if c is None:
-        c = M.Conv(title="LoopVib", group=True, members=[o.user_id], created_by=BOT, pair_key=_pair(o.user_id), state={"_g": {"owner": BOT, "admins": [], "onlyAdminsPost": True, "official": True}}); db.add(c); db.flush()
+        c = M.Conv(title="LoopVib", group=True, members=[uid], created_by=BOT, pair_key=_pair(uid), state={"_g": {"owner": BOT, "admins": [], "onlyAdminsPost": True, "official": True}}); db.add(c); db.flush()
     if db.get(M.ChatMsg, mid): return False
-    m = M.ChatMsg(id=mid, conv_id=c.id, sender=BOT, kind="text", text=f"Your bill for {name_of(o.kind)} is ready.", ref={"type": "bot", "id": "loopvib", "name": "LoopVib", "bill": o.id}); c.last_at = M.now_ms()
-    db.add(m); db.flush(); after_commit(db, push.POOL.submit, _tell, c.id, mid); return True
+    db.add(M.ChatMsg(id=mid, conv_id=c.id, sender=BOT, kind="text", text=text, ref={"type": "bot", "id": "loopvib", "name": "LoopVib", **go})); c.last_at = M.now_ms()
+    db.flush(); after_commit(db, push.POOL.submit, _tell, c.id, mid); return True
 
-def paid(db: Session, o: M.Order) -> None:
-    """From mark_paid only, under the order's lock, saved with the payment. A bill that can't be posted never holds up a payment."""
+def _words(o: M.Order, what: str) -> str:
+    from .pay_notices import money
+    return SAID[what][1].format(a=money(o.amount) if o.currency == "INR" else f"{o.currency} {o.amount / 100:.2f}", n=name_of(o.kind), o=o.id)
+
+def say(db: Session, o: M.Order, what: str, key: str | None = None) -> None:
+    """From pay_notices.tell only: after the server's own event, under the order's lock, saved with it. Each event once. One that can't be posted never holds up a payment."""
     from .config import IS_PROD
     try:
         u = db.get(M.User, o.user_id)
-        if u is None or (o.test_mode and IS_PROD) or settings(db)["kinds"].get(o.kind) is False or not _on(db, u, "billHush") or not auto_on(db, u.id): return
-        with db.begin_nested(): new = _post(db, o, f"cm_bill_{o.id}"[:40])
-        if new and not _on(db, None, "invoiceNotice"): db.add(M.Notice(user_id=u.id, kind="payment", title="Your bill is ready", body="Open it in Transactions.", route="Transactions"))
-    except Exception as e: log.warning("bill not posted: %s", type(e).__name__)      # noqa: BLE001
+        if what not in SAID or u is None or (o.test_mode and IS_PROD) or settings(db)["kinds"].get(o.kind) is False or not _on(db, u, "billHush") or not auto_on(db, u.id): return
+        of = (key or "").split(":")[0] if what in ("asked", "refund") else ""
+        with db.begin_nested(): new = _post(db, u.id, f"cm_{SAID[what][0]}_{of or o.id}"[:40], _words(o, what), {"bill": f"back:{of}" if of else o.id})
+        if new and what == "paid" and not _on(db, None, "invoiceNotice"): db.add(M.Notice(user_id=u.id, kind="payment", title="Your bill is ready", body="Open it in Transactions.", route="Transactions"))
+    except Exception as e: log.warning("not said in Hush: %s", type(e).__name__)      # noqa: BLE001
+
+def _accepted(db: Session, o, p, frm: str, to: str) -> None:
+    """shop_orders.move: the store said yes. Not when the order was only placed or paid."""
+    if (frm, to) != ("placed", "accepted"): return
+    try:
+        u = db.get(M.User, o.buyer_id)
+        if u is None or not _on(db, u, "billHush") or not auto_on(db, u.id): return
+        with db.begin_nested(): _post(db, u.id, f"cm_yes_{p.id}"[:40], f"Your order has been confirmed by the store. You can follow it here.\nOrder: {o.number}", {"order": o.id})
+    except Exception as e: log.warning("not said in Hush: %s", type(e).__name__)      # noqa: BLE001
+
+def _listen() -> None:
+    from . import shop_orders
+    if _accepted not in shop_orders.ON_MOVE: shop_orders.ON_MOVE.append(_accepted)
+_listen()
 
 
 # ---------------------------------------------------------------- staff
@@ -217,5 +243,5 @@ def again(oid: str, b: AgainIn, a: M.User = Depends(perm("finance.write")), db: 
     o = db.scalar(select(M.Order).where(M.Order.id == oid).with_for_update()); u = db.get(M.User, o.user_id) if o else None
     if not o or not u or o.status not in ("paid", "refunded") or not o.paid_at: raise HTTPException(404, "No bill for this payment")
     if not _on(db, u, "billHush") or not auto_on(db, u.id): raise HTTPException(409, "This person gets no bills in Hush")
-    n = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == BOT, M.ChatMsg.id.startswith(f"cmb{o.id[4:]}", autoescape=True))); _post(db, o, f"cmb{o.id[4:]}_{n + 1}"[:40])
+    n = db.scalar(select(func.count()).select_from(M.ChatMsg).where(M.ChatMsg.sender == BOT, M.ChatMsg.id.startswith(f"cmb{o.id[4:]}", autoescape=True))); _post(db, u.id, f"cmb{o.id[4:]}_{n + 1}"[:40], _words(o, "paid"), {"bill": o.id})
     audit(db, a.handle, "bills.again", f"{o.id}: {b.reason}"); db.commit(); return {"sent": True, "at": dt.datetime.now(dt.timezone.utc).isoformat()}

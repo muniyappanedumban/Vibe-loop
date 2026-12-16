@@ -82,10 +82,48 @@ def test_one_payment_one_bill_in_hush(client, riya, on):
     for _ in range(3):      # the gateway's message comes three times
         with SessionLocal() as db: RM.mark_paid(db, oid, "razorpay", 19900); db.commit()
     cid, ms = hush(uid); mine = [(i, t) for i, t in ms if oid in i]; assert len(mine) == 1 and not [i for i, _ in ms if other in i]
-    assert "199" not in mine[0][1] and "₹" not in mine[0][1]      # a locked phone may show it
+    assert mine[0][1].startswith("Payment successful!") and "₹199.00" in mine[0][1] and f"Order ID: {oid}" in mine[0][1] and f"pay_{oid[4:]}" not in mine[0][1]
     c = client.get(f"/conv/{cid}/messages", headers=riya)
     assert c.status_code == 200 and oid in c.text
     assert client.post(f"/conv/{cid}/messages", headers=riya, json={"kind": "text", "text": "hello"}).status_code in (403, 409)      # can't be answered
+
+
+def test_each_event_is_said_once_and_only_when_it_happened(client, riya, admin, on):
+    """The owner's six messages: waiting, not paid, refund asked for, refund sent; nothing before the server knows it."""
+    from app import pay_orders as PO
+    uid = me(client, riya); said = lambda x: [(i, t) for i, t in hush(uid)[1] if x in i]      # noqa: E731
+    bad = order(uid); odd = order(uid); good = order(uid); assert not said(bad) and not said(odd)      # only started: nothing is said
+    for _ in range(2):
+        with SessionLocal() as db: PO.apply(db, bad, {"state": "dead"}, "test"); PO.apply(db, odd, {"state": "down"}, "test", claimed_paid=True); RM.mark_paid(db, good, "razorpay", 19900); db.commit()
+    assert [i for i, _ in said(bad)] == [f"cm_over_{bad}"] and "unsuccessful" in said(bad)[0][1]
+    assert [i for i, _ in said(odd)] == [f"cm_wait_{odd}"] and "don't pay again" in said(odd)[0][1]
+    r = client.post("/admin/money/refunds", headers=admin, json={"orderId": good, "amount": 5000, "reason": "they asked"}); assert r.status_code == 200, r.text
+    rid = r.json()["id"]; assert [i for i, _ in said(rid)] == [f"cm_ask_{rid}"]
+    for _ in range(2): client.put(f"/admin/money/refunds/{rid}", headers=admin, json={"status": "processed", "providerRef": "rf_1"})
+    assert [i for i, _ in said(rid)] == [f"cm_ask_{rid}", f"cm_back_{rid}"] and "has been sent" in said(rid)[1][1]
+    assert client.get(f"/me/transactions/back:{rid}", headers=riya).json()["state"] == "refunded"
+
+
+def test_confirmed_only_when_the_store_said_yes(client, riya, on):
+    from types import SimpleNamespace as N
+    from app import shop_orders as SO
+    uid = me(client, riya); o = N(id="sor_aa11", buyer_id=uid, number="LV-AAAA-BBBB"); p = N(id=f"sop_{secrets.token_hex(5)}"); assert T._accepted in SO.ON_MOVE
+    with SessionLocal() as db:
+        for frm, to in (("", "placed"), ("placed", "refused"), ("accepted", "packed")): T._accepted(db, o, p, frm, to)
+        db.commit(); assert not [1 for i, _ in hush(uid)[1] if p.id in i]
+        for _ in range(2): T._accepted(db, o, p, "placed", "accepted")
+        db.commit(); m = db.get(M.ChatMsg, f"cm_yes_{p.id}"); assert m.ref["order"] == "sor_aa11" and "LV-AAAA-BBBB" in m.text
+    assert len([1 for i, _ in hush(uid)[1] if p.id in i]) == 1
+
+
+def test_the_chat_goes_with_the_account(client, on):
+    from app.routes_trust import purge_user
+    from tests.conftest import login
+    h = login(client, f"bye{secrets.token_hex(4)}@example.com"); uid = me(client, h); oid = order(uid)
+    with SessionLocal() as db: RM.mark_paid(db, oid, "razorpay", 19900); db.commit()
+    assert hush(uid)[1]
+    with SessionLocal() as db: purge_user(db, db.get(M.User, uid), "test"); db.commit()
+    with SessionLocal() as db: assert db.get(M.ChatMsg, f"cm_bill_{oid}") is None and db.scalar(select(M.Conv).where(M.Conv.pair_key == f"loopvib:{uid}")) is None
 
 
 def test_their_own_switch_and_leaving(client, riya, admin, on):

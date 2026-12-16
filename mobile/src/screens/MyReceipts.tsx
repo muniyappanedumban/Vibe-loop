@@ -23,6 +23,7 @@ export const isTaxInvoice = (r: Partial<Receipt> & { taxInvoice?: boolean }) => 
 export const docName = (r: Pick<Receipt, 'document'> & { taxInvoice?: boolean; tax?: any }) => (isTaxInvoice(r) ? r.document : /invoice/i.test(r.document ?? '') ? 'Receipt' : r.document || 'Receipt');
 
 export const MyReceipts = moneyPage('receipts', ReceiptsBody);
+export const Transactions = MyReceipts;      // the same page under the name the messages and the menu use
 function ReceiptsBody(p: any) { return useSwitch('transactions') ? <TransactionsBody {...p} /> : <ReceiptList {...p} />; }      // REST_23 Z3: one page, the older list while the switch is off
 function ReceiptList({ navigation }: any) {
   const [rows, setRows] = useState<Receipt[] | null>(null); const [next, setNext] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [f, setF] = useState<'all' | 'paid' | 'refunded'>('all');
