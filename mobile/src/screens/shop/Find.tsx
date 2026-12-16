@@ -15,6 +15,7 @@ import { filtersOn, kmText, NOTHING, spanText, spots, type Find, type Sort } fro
 import { shop, useShop, usePart } from '../../shop/api';
 import type { Found, Kind, LiveNow, Store } from '../../shop/types';
 import { bold, CartButton, failed, gap, head, iconOf, Products, ShopPage, toStore, useLoad, useSoft, wrap } from './bits';
+import { ShopOpening } from '../../shop/ShopOpening';
 
 function KindTile({ k, onPress }: { k: Pick<Kind, 'id' | 'name' | 'icon'>; onPress: () => void }) {
   const soft = useSoft();
@@ -34,6 +35,7 @@ export function ShopHome({ navigation }: any) {
   const go = () => navigation.navigate('ShopSearch', { q: q.trim() }); const simple = mine?.simple !== false;
   const count = (n: number) => (n > 0 ? num(n) : undefined);
   return <ShopPage wide onRefresh={load}>
+    <ShopOpening coming={d?.counts.coming} />
     <Header title={$t("app.screens.shop.Find.shop", "Shop")} sub={d?.address ? $t('app.shop.deliver_to', 'Deliver to {a}').replace('{a}', `${d.address.label}, ${d.address.pin}`) : undefined} right={<CartButton navigation={navigation} />} />
     <SearchBox value={q} onChange={setQ} onGo={go} />
     {state}
@@ -107,7 +109,7 @@ export function ShopSearch({ route, navigation }: any) {
 
 /** What is going on near here before ordering (shopLiveMap, OFF): asked again only while the page is open. Without an answer the page is the list it was. */
 function useLive(navigation: any, at: { lat: number; lng: number } | null, km: number): LiveNow | null {
-  const part = usePart('near'), live = useSwitch('shopLiveMap'), on = live && part; const [d, setD] = useState<LiveNow | null>(null);
+  const sw = useSwitch('shopLiveMap'), part = usePart('near'), on = sw && part; const [d, setD] = useState<LiveNow | null>(null);
   useEffect(() => { setD(null); if (!on) return; let stop = false; let t: ReturnType<typeof setTimeout>;
     const ask = async () => { let wait = 60; if (navigation.isFocused?.() !== false) { try { const r = await shop.live(at, km); if (stop) return; setD(r); wait = r.again; } catch { if (stop) return; setD(null); } } t = setTimeout(ask, Math.max(15, wait || 60) * 1000); };
     ask(); return () => { stop = true; clearTimeout(t); }; }, [on, at, km]);      // eslint-disable-line react-hooks/exhaustive-deps

@@ -86,6 +86,7 @@ export const APP_SCREENS: string[] = [
   'DriverDay', 'DriverJob', 'DriverJoin', 'DriverSafety', 'DriverWork', 'ShopTrack',
   'ShopDriverMoney', 'ShopSend', 'ShopSendSetup',
   'OwnApp', 'ShopBrand', 'ShopBrandChoice', 'ShopBrandList',
+  'ShopCases', 'ShopGuides',
 ];
 export const ESSENTIAL_SCREENS: string[] = [
   'ShopOrders', 'ShopOrder', 'ShopProblem', 'ShopBill', 'ShopRepeats',
@@ -98,4 +99,5 @@ export const ESSENTIAL_SCREENS: string[] = [
   'DataUse', 'DeactivateAccount', 'DeviceApprovals', 'DeviceCode', 'Emergency', 'FamilyAlert', 'IdCheck', 'Main', 'MeSection',
   'Memberships', 'MyReceipt', 'PhoneAccounts', 'PrivacyCheckup', 'PrivateUnlock', 'Purchases', 'QrPairApprove', 'RefundRequests', 'RemovalRequests',
   'SafeCircle', 'SafetyCentre', 'SafetyNumber', 'ServiceStatus', 'Subscription', 'SupportTicket',
+  'ShopCase', 'ShopCases',   // warnings in the shop and "my side": always open
 ];

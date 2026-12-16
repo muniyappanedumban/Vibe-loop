@@ -688,6 +688,12 @@
   "Send enquiry",
   "Spam"
  ],
+ "*:Brands": [
+  "All",
+  "Hide this brand",
+  "My choice",
+  "Show again"
+ ],
  "*:Business": [
   "Around one place",
   "Back",
@@ -858,6 +864,14 @@
   "Shoot",
   "Soft",
   "Try again"
+ ],
+ "*:Cases": [
+  "Add photos",
+  "Cancel",
+  "I understand",
+  "Send",
+  "This is not right",
+  "Warnings in the shop"
  ],
  "*:CatchMeUp": [
   "Allow in this chat",
@@ -1562,6 +1576,7 @@
   "All of it",
   "Ask RAJI",
   "Book a visit",
+  "Brands",
   "Clear",
   "Comes again",
   "Filters",
@@ -1803,6 +1818,15 @@
   "Load more",
   "Send"
  ],
+ "*:GuideFilm": [
+  "Back",
+  "Finish",
+  "Next",
+  "Play",
+  "Read aloud",
+  "Read aloud: on",
+  "Stop"
+ ],
  "*:HandlePicker": [
   "Random ID"
  ],
@@ -1821,6 +1845,7 @@
  "*:Help": [
   "All my orders",
   "Ask",
+  "Guides",
   "In danger?",
   "My account and safety",
   "My delivery money",
@@ -2348,6 +2373,7 @@
  ],
  "*:Mine": [
   "Add to cart",
+  "Brands",
   "Go on",
   "Not now",
   "Open",
@@ -2834,8 +2860,10 @@
   "Order again",
   "Pay now",
   "Save the PDF",
+  "See it on the map",
   "Send",
   "Something wrong?",
+  "Where is it?",
   "Write a review"
  ],
  "*:OrgInvites": [
@@ -2850,6 +2878,14 @@
   "Compare prices",
   "My orders and rides",
   "Our apps"
+ ],
+ "*:OwnApp": [
+  "Add to My orders",
+  "Follow an order here",
+  "Join",
+  "My orders and rides",
+  "See",
+  "Take apart"
  ],
  "*:OwnEmail": [
   "Confirm",
@@ -3642,6 +3678,12 @@
   "Opened and bought",
   "Remove"
  ],
+ "*:ShopGuides": [
+  "All guides",
+  "Go on",
+  "Save as a video",
+  "See it again"
+ ],
  "*:ShopPrint": [
   "Accept",
   "Add a file",
@@ -3921,6 +3963,7 @@
   "Back",
   "Courier or post",
   "Give the money back",
+  "Guides",
   "Help",
   "Put it right",
   "See it as people do",

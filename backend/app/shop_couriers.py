@@ -61,7 +61,7 @@ def _days(c: dict, a: str, b: str): return f"{c[a]} to {c[b]}" if c.get(a) is no
 def _where(c: dict) -> str:
     r = c.get("rules") or {}; more = len([k for k in r if k != "IN"]); return ("On" if r.get("IN") else "Off") + (f", {more} own" if more else "")
 
-@SA.desk("couriers", "Couriers and post", area="shop_drivers", group="Delivery people", by_place=False)
+@SA.desk("couriers", "Couriers and post", area="shop_drivers", group="Delivery people", by_place=False, busy=lambda db: True)
 def read(db: Session, a: M.User, q: SA.Ask) -> dict:
     rows = sorted(((i, c) for i, c in _all(db).items() if q.q.lower() in c["name"].lower()), key=lambda x: x[1]["name"].lower())
     return {"note": "On or off for everyone, a place or one store. “Sent” is never possible without a slip: a photo or the number.", "head": ["Company", "Days, same state", "Days, all India", "Number looks like", "Their page", "For everyone"],

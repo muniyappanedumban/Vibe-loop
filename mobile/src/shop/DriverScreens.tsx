@@ -17,6 +17,7 @@ import { openMapApp } from '../lib/openMapApp';
 import { APP_KIND, APP_STEP, NEXT, PAPER, STATE, WHY, WORKS, cashLeft, clock, far, helpText, homeNow, hours, missingLine, nextOffer, offerLine, rupees, running, wishLines, type AppJob, type At, type Day, type Job, type Me, type Paper } from './driver';
 import { PaperTiles, type Paper as Tile, type PaperSend } from './PaperTiles';
 import { RingSetup } from './Ring';
+import { guidesFirst } from './storeKit';
 import { here, loadJobs, useDrive, wake } from './driveNow';
 
 const K = 'app.shop.Driver.';
@@ -58,7 +59,7 @@ export function DriverJoin({ navigation }: any) {
     const phone = digitsOf(f.phone); if (f.name.trim().length < 2 || !validPhone(phone)) return show($t(K + 'helper_bad', 'Add a name and a phone number of someone to call in trouble.'), 'err');
     b.helper = { name: f.name.trim(), phone }; put(b, $t(K + 'saved', 'Saved'));
   };
-  const send = async () => { if (busy) return; setBusy(true); try { setMe(await call<Me>('POST', '/me/driver/send')); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
+  const send = async () => { if (busy) return; setBusy(true); try { setMe(await call<Me>('POST', '/me/driver/send')); } catch (e) { if (!guidesFirst(e, navigation, 'driver')) show(say(e), 'err'); } finally { setBusy(false); } };
   const paper = (p: Paper) => { const x = PAPER[p.kind]; if (!x) return; const open = ['missing', 'again', 'ended'].includes(p.state) || (p.state === 'accepted' && p.until != null && p.until - Date.now() < 30 * 86_400_000);
     return <Row key={p.kind} icon={p.state === 'accepted' ? 'check' : p.state === 'added' || p.state === 'renewing' ? 'clock' : 'plus'} tint={['again', 'ended'].includes(p.state) ? C.danger : undefined} title={x.name}
       sub={[p.state === 'missing' ? x.why : PSTATE[p.state], p.reason, p.until && p.state !== 'ended' ? $t(K + 'ends', 'Ends on {d}').replace('{d}', day(p.until)) : ''].filter(Boolean).join('. ')}
@@ -113,7 +114,7 @@ export function DriverWork({ navigation }: any) {
   if (!on && !jobs?.running.length) return <Off title={title} />;
   if (!me && on) return <Screen><Header title={title} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;
   if (me && !['open', 'paused'].includes(me.state) && !jobs?.running.length) return <Screen><Header title={title} /><Card><Text style={T.body}>{$t(K + 'first_join', 'First join and add your papers.')}</Text><Btn style={{ marginTop: S.sm }} title={$t(K + 'go_join', 'Join')} onPress={() => navigation.navigate('DriverJoin')} /></Card></Screen>;
-  const turn = async (v: boolean) => { if (busy) return; setBusy(true); try { if (v) await here(true); await call('POST', '/me/driver/online', { on: v }); await loadJobs(); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); } };
+  const turn = async (v: boolean) => { if (busy) return; setBusy(true); try { if (v) await here(true); await call('POST', '/me/driver/online', { on: v }); await loadJobs(); } catch (e) { if (!guidesFirst(e, navigation, 'driver')) show(say(e), 'err'); } finally { setBusy(false); } };
   const take = async (j: Job) => { if (busy) return; setBusy(true); try { await call('POST', `/shop-jobs/${encodeURIComponent(j.id)}/take`); await loadJobs(); navigation.navigate('DriverJob', { id: j.id }); } catch (e) { setAway(a => [...a, j.id]); show(say(e), 'err'); loadJobs().catch(() => {}); } finally { setBusy(false); } };
   const appStep = async (a: AppJob, s: string) => { if (busy) return; setBusy(true); try { await call('POST', `/own-jobs/${encodeURIComponent(a.id)}/${s}`, {}); } catch (e) { show(say(e), 'err'); } finally { setBusy(false); loadJobs().catch(() => {}); } };
   const free = (jobs?.free ?? []).filter(j => !only || j.work === only), offer = jobs?.online && !jobs.running.length && navigation.isFocused?.() !== false ? nextOffer(free, away) : null, kinds = [...new Set((jobs?.free ?? []).map(j => j.work))];
