@@ -23,7 +23,7 @@ import logging
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select, text
+from sqlalchemy import BigInteger, cast, func, select, text
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA, shop_money as MO, shop_papers as PA
 from .db import get_db
@@ -38,12 +38,13 @@ HELD, OWED_TO, CARRY = "shop_held", "shop_payable", "shop_delivery_cost"      # 
 # The admin's numbers (desk "plans"). None = not set: nothing is asked and nothing is taken.
 SET = {"needPlanStore": (False, "Stores need a plan"), "needPlanDriver": (False, "Delivery people need a plan"), "needWalletStore": (False, "Stores need money in the wallet"), "needWalletDriver": (False, "Delivery people need money in the wallet"),
        "smallestStore": (None, "Smallest amount in a store's wallet"), "smallestDriver": (None, "Smallest amount in a delivery person's wallet"), "graceDays": (0, "Days a plan still works after its end"), "tellDays": (3, "Days before the end to tell the person"),
-       "settleDays": (2, "Days after delivery before a store gets its money"), "driverDays": (2, "Days after a job before the delivery person gets the money"), "settleFor": ("", "Other days for some: kind:food=1, plan:ID=1, store:ID=3 (the store counts first, then its plan, then its kind)"),
-       "bannerCancelHours": (None, "Hours before its start a paid banner can still be cancelled"), "bannerStopBps": (None, "Money back for the days left when a store stops a running banner, in hundredths of a percent")}
+       "settleFor": ("", "Other days for some: kind:food=1, plan:ID=1, store:ID=3 (the store counts first, then its plan, then its kind)"),
+       "liftKeepFee": (False, "Lift: the fee stays when the person cancels it. Off: it always goes back"), "bannerCancelHours": (None, "Hours before its start a paid banner can still be cancelled"), "bannerStopBps": (None, "Money back for the days left when a store stops a running banner, in hundredths of a percent")}
 
 def settings(db: Session) -> dict:
     r = db.get(M.KV, ("shop", "money")); v = r.value if r and isinstance(r.value, dict) else {}
-    return {k: v.get(k, d) for k, (d, _n) in SET.items()}
+    from .shop_opening import sending
+    s = sending(db); return {k: v.get(k, d) for k, (d, _n) in SET.items()} | {"settleDays": s["storeDays"]} | {k: s[k] for k in ("newDays", "goldDays", "driverDays", "least", "stopOwing")}      # the days live in one place: the desk "When money is sent"
 
 def tax_rates(db: Session) -> tuple[int | None, int | None]:
     """(TCS, TDS) from the one place finance sets them with two people: GST & invoices, Tax rules (tax_rules.py). Switch off or not set: nothing is taken off."""
@@ -81,10 +82,29 @@ def put(db: Session, uid: str, side: str, kind: str, amount: int, key: str, why:
     if new: db.add(W(owner_id=uid, side=side, kind=n["kind"], amount=n["amount"], key=f"{side}:{key}", why=n["why"], by=by, ref=ref, at=now)); db.flush()
     return new
 
+def wallet_test(db: Session, uid: str, side: str) -> bool:
+    ts = list(db.scalars(select(M.Order.test_mode).where(M.Order.id.in_(select(W.ref).where(W.owner_id == uid, W.side == side, W.kind == "add", W.key.startswith(f"{side}:order:")))))); return bool(ts) and all(ts)
+
+def to_send_back(db: Session, uid: str, side: str, but: str | None = None) -> int:
+    """What still has to go back of a closed wallet: the rest at closing, less what staff wrote down as sent, less top-ups that went (or are going) back through the payment company since, plus those that were counted before and failed. but: a refund being asked now."""
+    from .journal import JournalEntry as E, JournalLine as L
+    from .models_recon import Refund as RF
+    ls = wallet(db, uid, side)
+    if not ls or ls[-1]["kind"] != "leave" or db.scalar(select(E.id).where(E.idem == "shopleave:" + ls[-1]["id"])): return 0
+    keys = {x["key"] for x in ls}; ids = [x["ref"] for x in ls if x["kind"] == "add" and x["key"].startswith("order:")]; n = -ls[-1]["amount"]; rs = {r.id: r for r in db.scalars(select(RF).where(RF.order_id.in_(ids)).execution_options(populate_existing=True))}
+    for r in rs.values():
+        counted = f"returned:{r.id}" in keys
+        if r.id == but: continue
+        if not counted and r.status != "failed": n -= r.amount
+        if counted and r.status == "failed" and f"again:{r.id}" not in keys: n += r.amount
+    for idem, a in db.execute(select(E.idem, L.amount).join(L, L.entry_id == E.id).where(E.memo.in_([f"back of {i}" for i in ids]), L.account == "shop_wallet")):      # a dispute that was lost has no refund row
+        rid = idem.split(":", 1)[1]; n -= 0 if rid in rs or f"returned:{rid}" in keys else a
+    return max(0, n)
+
 def take(db: Session, uid: str, side: str, kind: str, amount: int, tax: int, key: str, why: str, by: str = "system", ref: str | None = None) -> bool:
-    """A plan or a fee paid from the wallet: now it is earned."""
+    """A plan or a fee paid from the wallet: now it is earned. A wallet filled with test payments only stays a test in the books."""
     new = put(db, uid, side, kind, amount, key, why, by, ref)
-    if new: post(db, "shop_fee", [("shop_wallet", uid, amount), ("revenue_commission", None, tax - amount), ("tax_payable", None, -tax)], f"shopwal:{side}:{uid}:{key}", ref or uid, why, by=by)
+    if new: post(db, "shop_fee", [("shop_wallet", uid, amount), ("revenue_commission", None, tax - amount), ("tax_payable", None, -tax)], f"shopwal:{side}:{uid}:{key}", ref or uid, why, wallet_test(db, uid, side), by)
     return new
 
 def give_back(db: Session, uid: str, side: str, line_key: str, amount: int, key: str, why: str, by: str) -> bool:
@@ -92,8 +112,8 @@ def give_back(db: Session, uid: str, side: str, line_key: str, amount: int, key:
     src = next((x for x in wallet(db, uid, side) if x["key"] == line_key), None); new = put(db, uid, side, "give_back", amount, key, why, by, line_key)
     if new:
         from .journal import JournalEntry as E, JournalLine as L
-        tax = -int(db.scalar(select(func.coalesce(func.sum(L.amount), 0)).join(E, E.id == L.entry_id).where(E.idem == f"shopwal:{side}:{uid}:{line_key}", L.account == "tax_payable")) or 0); t = MO.half_up(tax * amount, -src["amount"])
-        post(db, "shop_fee_back", [("shop_wallet", uid, -amount), ("revenue_commission", None, amount - t), ("tax_payable", None, t)], f"shopwal:{side}:{uid}:{key}", uid, why, by=by)
+        first = f"shopwal:{side}:{uid}:{line_key}"; test = bool(db.scalar(select(E.test_mode).where(E.idem == first))); tax = -int(db.scalar(select(func.coalesce(func.sum(L.amount), 0)).join(E, E.id == L.entry_id).where(E.idem == first, L.account == "tax_payable")) or 0); t = MO.half_up(tax * amount, -src["amount"])
+        post(db, "shop_fee_back", [("shop_wallet", uid, -amount), ("revenue_commission", None, amount - t), ("tax_payable", None, t)], f"shopwal:{side}:{uid}:{key}", uid, why, test, by)
     return new
 
 def penalise(db: Session, uid: str, side: str, case: dict) -> bool:
@@ -104,7 +124,8 @@ def penalise(db: Session, uid: str, side: str, case: dict) -> bool:
 def open_jobs(db: Session, uid: str, side: str) -> int:
     if side == "store": return int(db.scalar(select(func.count()).select_from(P).where(P.seller_id == uid, P.state.not_in(S.OVER))) or 0)
     from .models_shop_drivers import LIVE, ShopJob as J
-    return int(db.scalar(select(func.count()).select_from(J).where(J.driver_id == uid, J.state.in_(LIVE))) or 0)
+    from .models_lift import HOLDS, LiftOrder as LO
+    return int(db.scalar(select(func.count()).select_from(J).where(J.driver_id == uid, J.state.in_(LIVE))) or 0) + int(db.scalar(select(func.count()).select_from(LO).where(LO.driver_id == uid, LO.state.in_(HOLDS))) or 0)
 
 def leave(db: Session, uid: str, side: str, by: str) -> int:
     """Closes the wallet; what is left goes back. Staff send it and write down the reference (desk "wallets")."""
@@ -122,7 +143,7 @@ def closing(db: Session, uid: str) -> None:
 # ---------------------------------------------------------------- may this store or driver go online?
 def _good(db: Session, uid: str, side: str, store_id: str | None) -> str | None:
     v, Side_ = settings(db), side.capitalize()
-    if (n := MO.left(wallet(db, uid, side))) < 0: return f"Pay the ₹{PA.rupees(-n)} that is still owed first"
+    if (n := MO.left(wallet(db, uid, side))) < 0 and v["stopOwing"]: return f"Pay the ₹{PA.rupees(-n)} that is still owed first"
     if v[f"needPlan{Side_}"] and not plan_now(db, uid, side, store_id): return "Choose a plan first"
     if v[f"needWallet{Side_}"] and SA.live(db, "shopWallet"):
         m = MO.may_open(wallet(db, uid, side), True, v[f"smallest{Side_}"])
@@ -277,6 +298,8 @@ def on_paid(db: Session, o: M.Order) -> bool:
         x = db.get(O, o.ref_id)
         if not x or (x.pay_order_id and x.pay_order_id != o.id and x.pay_state == "paid") or not SO.paid(db, o.ref_id, o.id): start_refund(db, o.id, o.amount, "Sold out while the payment was made")
         return True
+    if o.kind == "lift_fee":
+        from .lift_money import on_paid as _lift; return _lift(db, o)
     if o.kind == "shop_banner":
         from .shop_banner_money import on_paid as _banner; _banner(db, o); return False
     if o.kind == "shop_fee":
@@ -295,10 +318,13 @@ def start_refund(db: Session, order_id: str | None, amount: int, why: str) -> st
     r = RR.Refund(order_id=o.id, amount=n, reason=f"Shop: {why}"[:200], requested_by="system:shop"); db.add(r); db.flush(); audit(db, "system:shop", "refund.request", f"{r.id} order {o.id} amount {n}"); return r.id
 
 def wallet_refund(db: Session, o: M.Order | None, r, live: bool, ask: bool = False) -> None:
-    """Staff send a top-up back: the money leaves the wallet when it is asked for, and returns when the refund fails. A closed wallet gave it up already."""
+    """Staff send a top-up back: the money leaves the wallet when it is asked for, and returns when the refund fails. From a closed wallet only what staff have not sent yet."""
     if not o or o.kind != "shop_wallet": return
     side = (o.note or "store:").split(":", 1)[0]; ls = wallet(db, o.user_id, side); mine = f"returned:{r.id}"
-    if ls and ls[-1]["kind"] == "leave": return
+    if ask: lock(db, f"{side}:{o.user_id}"); ls = wallet(db, o.user_id, side)
+    if ls and ls[-1]["kind"] == "leave":
+        if ask and live and any(x["key"] == f"order:{o.id}" for x in ls) and (n := to_send_back(db, o.user_id, side, r.id)) < r.amount: raise HTTPException(409, f"This wallet was closed. Still to send back: ₹{PA.rupees(n)}. Look at the Wallets page first")
+        return
     if live:
         if ask and MO.left(ls) < r.amount: raise HTTPException(409, f"Only what is left can be sent back: ₹{PA.rupees(max(0, MO.left(ls)))}")
         put(db, o.user_id, side, "returned", r.amount, mine, "Sent back to you", ref=r.id)
@@ -319,6 +345,8 @@ def returned(db: Session, o: M.Order, rid: str, amount: int) -> None:
 
 def fee_returned(db: Session, o: M.Order) -> None:
     """All of a plan's payment went back: the plan ends now."""
+    if o.kind == "lift_fee":
+        from .lift_money import returned as _lift; return _lift(db, o)
     use = db.get(U, o.ref_id) if o.kind == "shop_fee" else None
     if use and use.pay_order_id == o.id and use.state in NOW: use.state = "stopped"
 
@@ -432,9 +460,16 @@ def settle(db: Session, o: O, p: P) -> SE | None:
     else: row = SE(part_id=p.id, store_id=p.store_id, sums=sums, amount=left, state="waiting"); db.add(row)
     db.flush(); return row
 
+HIGH = ("gold", "platinum", "diamond")
 def settle_days(db: Session, v: dict, s: S.ShopStore) -> int:
+    """The nearest rule counts: the list on the plans page, a value for one store, plan, kind or place (Times and limits), the first month, a Gold plan, and then the days for everyone."""
+    from .shop_times import near
     own = read_days(v["settleFor"]); cur = plan_now(db, s.owner_id, "store", s.id) if any(k.startswith("plan:") for k in own) else None
-    return next((own[k] for k in (f"store:{s.id}", f"plan:{cur.plan_id}" if cur else "", f"kind:{s.kind}") if k in own), v["settleDays"] or 0)
+    n = next((own[k] for k in (f"store:{s.id}", f"plan:{cur.plan_id}" if cur else "", f"kind:{s.kind}") if k in own), None) if own else None
+    if n is None: n = near(db, "storeDays", s)
+    if n is None and M.now_ms() < (s.decided_at or s.at or 0) + 30 * DAY: n = v["newDays"]
+    if n is None and v["goldDays"] is not None and (cur := cur or plan_now(db, s.owner_id, "store", s.id)) and str((db.get(PL, cur.plan_id).what or {}).get("level") or "").strip().lower() in HIGH: n = v["goldDays"]
+    return n if n is not None else v["settleDays"] or 0
 
 def read_days(text_: str | None) -> dict[str, int]:
     out = {}
@@ -445,6 +480,13 @@ def read_days(text_: str | None) -> dict[str, int]:
     return out
 
 def complaint(): return select(S.ShopProblem.part_id).where(S.ShopProblem.state.in_(("open", "staff")))
+
+def ready_rows(db: Session, store_id: str, hold: bool = False) -> list[SE]:
+    """The orders whose money can go out now. The desk, the question to a second person and send() all read this one list."""
+    q = select(SE).where(SE.store_id == store_id, SE.state == "ready", SE.part_id.not_in(complaint())).order_by(SE.id); return list(db.scalars(q.with_for_update().execution_options(populate_existing=True) if hold else q))
+
+def too_small(db: Session, n: int) -> str | None:
+    least = settings(db)["least"]; return f"₹{PA.rupees(n)} is less than the smallest amount to send (₹{PA.rupees(least)}). It waits for the next orders" if least and 0 < n < least else None
 
 def on_problem(db: Session, o: O, p: P, r: S.ShopProblem) -> None:
     """routes_shop_store.ON_PROBLEM: the store (or our staff) said yes, and the buyer wanted the money."""
@@ -497,15 +539,16 @@ def on_move(db: Session, o: O, p: P, frm: str, to: str) -> None:
 @router.get("/shop/stores/{sid}/money")
 def store_money(sid: str, cursor: int | None = None, limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .shop_base import store_of
-    store_of(db, u, sid, "accounts"); sums = dict(db.execute(select(SE.state, func.sum(SE.amount)).where(SE.store_id == sid).group_by(SE.state)).all())
+    store_of(db, u, sid, "accounts"); sums = dict(db.execute(select(SE.state, func.sum(SE.amount)).where(SE.store_id == sid).group_by(SE.state)).all()); now = sum(x.amount for x in ready_rows(db, sid))
     rows = list(db.execute(select(SE, O.number).join(P, P.id == SE.part_id).join(O, O.id == P.order_id).where(SE.store_id == sid, *([SE.at < cursor] if cursor else [])).order_by(SE.at.desc()).limit(limit)))
-    return {"coming": int(sums.get("waiting") or 0) + int(sums.get("held") or 0), "ready": int(sums.get("ready") or 0), "next": rows[-1][0].at if len(rows) == limit else None,
+    return {"coming": int(sums.get("waiting") or 0) + int(sums.get("held") or 0) + int(sums.get("ready") or 0) - now, "ready": now, "next": rows[-1][0].at if len(rows) == limit else None,
             "items": [{"id": x.id, "order": n, "partId": x.part_id, "state": x.state, "at": x.at, "ref": x.ref, "left": x.amount, **{k: x.sums.get(k) for k in ("comes", "sentAt", "sold", "packing", "delivery", "fee", "feeTax", "tcs", "tds", "tookCash", "toStore", "sent")}} for x, n in rows]}
 
 def send(db: Session, store_id: str, ref: str, by: str) -> int:
     """Everything that is ready for this store went out together: released by the payment company, or sent by hand for cash our delivery people took. What the store owes us is counted off first; an order with an open complaint waits."""
-    lock(db, f"send:{store_id}"); rows = list(db.scalars(select(SE).where(SE.store_id == store_id, SE.state == "ready", SE.part_id.not_in(complaint())).order_by(SE.id).with_for_update())); n = sum(x.amount for x in rows)
+    lock(db, f"send:{store_id}"); rows = ready_rows(db, store_id, True); n = sum(x.amount for x in rows)
     if n <= 0: raise HTTPException(409, "Nothing is ready to send")
+    if (no := too_small(db, n)) and db.get(S.ShopStore, store_id).state == "open": raise HTTPException(409, no)      # a store that closed gets its last money, however small
     if len({bool((x.sums or {}).get("test")) for x in rows}) > 1: raise HTTPException(409, "Test orders and real ones are mixed here. Hold the test ones first")
     if db.scalar(select(SE.id).where(SE.ref == ref).limit(1)): raise HTTPException(409, "This reference was used before")
     online_ = sum(x.amount for x in rows if x.sums.get("cashWith") == "gateway")
@@ -519,16 +562,22 @@ def driver_rows(db: Session, uid: str | None, a: int, b: int) -> list[dict]:
     """Finished jobs with what they bring, when it comes, and the reference once it was sent."""
     from .journal import JournalEntry as E
     from .models_shop_drivers import ShopJob as J
-    wait = int(settings(db)["driverDays"] or 0) * DAY; now = M.now_ms(); held = set(db.scalars(complaint()))
-    js = db.execute(select(J.id, J.driver_id, J.order_ref, J.pay_paise, J.over_at, E.memo).outerjoin(E, E.idem == "shopjob:" + J.id).where(J.state == "delivered", J.over_at >= a, J.over_at < b, *([J.driver_id == uid] if uid else [J.driver_id.is_not(None)])).order_by(J.over_at).limit(20_000))
-    return [{"id": i, "driver": d, "job": i[-8:].upper(), "at": t, "earned": n, "comes": t + wait, "state": "Sent" if m else "Waits for a complaint" if o in held else "Not set" if n is None else "Ready" if t + wait <= now else "Coming", "reference": m or ""} for i, d, o, n, t, m in js]
+    from .shop_times import near
+    every = int(settings(db)["driverDays"] or 0); own: dict = {}; now = M.now_ms(); held = set(db.scalars(complaint()))
+    js = list(db.execute(select(J.id, J.driver_id, J.order_ref, J.pay_paise, J.over_at, E.memo, J.store_id).outerjoin(E, E.idem == "shopjob:" + J.id).where(J.state == "delivered", J.over_at >= a, J.over_at < b, *([J.driver_id == uid] if uid else [J.driver_id.is_not(None)])).order_by(J.over_at).limit(20_000)))
+    for sid in {x[6] for x in js if x[6]}: own[sid] = near(db, "driverDays", s) if (s := db.get(S.ShopStore, sid)) else None      # other days for one store or place
+    wait = lambda sid: (every if own.get(sid) is None else own[sid]) * DAY  # noqa: E731
+    return [{"id": i, "driver": d, "job": i[-8:].upper(), "at": t, "earned": n, "comes": t + wait(sid), "state": "Sent" if m else "Waits for a complaint" if o in held else "Not set" if n is None else "Ready" if t + wait(sid) <= now else "Coming", "reference": m or ""} for i, d, o, n, t, m, sid in js]
 
 def send_driver(db: Session, uid: str, ref: str, by: str) -> int:
     """Everything that is ready for this delivery person was sent. Never less because of a penalty: earned money is always released."""
     lock(db, f"senddriver:{uid}"); rows = [x for x in driver_rows(db, uid, 0, M.now_ms() + 1) if x["state"] == "Ready" and x["earned"]]; n = sum(x["earned"] for x in rows)
     if not rows: raise HTTPException(409, "Nothing is ready to send")
     if len(ref.strip()) < 4: raise HTTPException(422, "Write the reference")
-    for x in rows: post(db, "shop_job_pay", [(CARRY, None, x["earned"]), ("gateway_clearing", None, -x["earned"])], f"shopjob:{x['id']}", uid, ref, by=by)
+    if (no := too_small(db, n)) and (w := db.get(M.User, uid)) and not w.suspended and SA.live(db, "shopDrivers"): raise HTTPException(409, no)
+    from .models_shop_drivers import ShopJob as J
+    tests = set(db.scalars(select(J.id).join(P, P.id == J.order_ref).join(O, O.id == P.order_id).join(M.Order, M.Order.id == O.pay_order_id).where(J.id.in_([x["id"] for x in rows]), M.Order.test_mode.is_(True))))
+    for x in rows: post(db, "shop_job_pay", [(CARRY, None, x["earned"]), ("gateway_clearing", None, -x["earned"])], f"shopjob:{x['id']}", uid, ref, x["id"] in tests, by)
     db.add(M.Notice(user_id=uid, kind="payment", title="Your money was sent", body=f"₹{PA.rupees(n)}, reference {ref}", route="ShopDriverMoney")); db.flush(); return n
 
 @router.get("/shop/driver/money")
@@ -548,14 +597,14 @@ def sweep(db: Session) -> dict:
         else:
             use.state = "ended"; n["ended"] += 1
             if not plan_now(db, use.owner_id, pl.side, use.store_id): db.add(M.Notice(user_id=use.owner_id, kind="account", title="Your plan has ended", body=f"{pl.name}. Open orders go on to the end.", route="ShopPlans", params={"side": pl.side}))
-    db.commit(); least = min([int(v["settleDays"] or 0), *read_days(v["settleFor"]).values()])
-    for x in db.scalars(select(SE).where(SE.state == "waiting", SE.at <= now - least * DAY, SE.part_id.not_in(complaint())).order_by(SE.at).limit(5000).with_for_update(skip_locked=True)):
-        if x.sums.get("comes", 0) <= now: x.state = "ready"; n["ready"] += 1
+    db.commit()
+    for x in db.scalars(select(SE).where(SE.state == "waiting", func.coalesce(cast(SE.sums["comes"].as_string(), BigInteger), 0) <= now, SE.part_id.not_in(complaint())).order_by(SE.at).limit(5000).with_for_update(skip_locked=True)):
+        x.state = "ready"; n["ready"] += 1
     db.flush(); from . import sandbox
     if sandbox.enabled():      # local and test server only: the pretended payment company releases test money by itself
         for sid in list(db.scalars(select(SE.store_id).where(SE.state == "ready").distinct().limit(500))):
-            ids = list(db.scalars(select(SE).where(SE.store_id == sid, SE.state == "ready")))
-            if ids and all(x.sums.get("test") for x in ids) and sum(x.amount for x in ids if x.part_id not in set(db.scalars(complaint()))) > 0: send(db, sid, sandbox.ref("SH", ",".join(sorted(x.id + str(x.sums.get("times")) for x in ids))), "sandbox")
+            ids = ready_rows(db, sid)
+            if ids and all(x.sums.get("test") for x in ids) and (m := sum(x.amount for x in ids)) > 0 and not too_small(db, m): send(db, sid, sandbox.ref("SH", ",".join(sorted(x.id + str(x.sums.get("times")) for x in ids))), "sandbox")
     db.commit(); return n
 
 

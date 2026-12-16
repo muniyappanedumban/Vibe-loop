@@ -8,6 +8,7 @@ from .geo_india import GeoPin
 from .kvutil import kv_lock
 from .models_shop_drivers import LIVE, WORKS, ShopDriver as SD, ShopJob as SJ
 
+WHEELS = {"two": "Two-wheeler", "three": "Three-wheeler", "four": "Car or van"}
 WORK = {"stores": "Stores", "food": "Food", "parcels": "Parcels", "rides": "Rides"}
 TABS = (("waiting", "To check"), ("open", "Working"), ("paused", "Paused"), ("refused", "Refused"), ("blocked", "Blocked"), ("draft", "Not sent yet"))
 SETS = {"maxKm": "How far from the work place (km)", "atOnce": "Orders at once", "offerSeconds": "Seconds to answer a job", "waitMinutes": "Minutes to wait at the door", "rings": "Rings before going back", "maxHours": "Hours on duty, then off by itself", "sameWayM": "Same way: metres between two doors", "addressDays": "Days the address is kept after a job"}
@@ -25,7 +26,7 @@ def drivers(db: Session, a: M.User, q: SA.Ask) -> dict:
     if q.q: w.append(or_(M.User.name.icontains(q.q, autoescape=True), M.User.handle.icontains(q.q, autoescape=True), SD.pin == q.q))
     rows = db.execute(select(SD, M.User).join(M.User, M.User.id == SD.user_id).outerjoin(GeoPin, GeoPin.pin == SD.pin).where(*w).order_by(func.coalesce(SD.sent_at, SD.at), SD.user_id).offset(off).limit(q.limit + 1)).all(); c = D.cfg(db)
     return {"tabs": [{"key": k, "name": n} for k, n in TABS], "head": ["Name", "Vehicle", "Place", "Work", "Sent", "Online"],
-            "rows": [{"id": d.user_id, "cells": [u.name, "Two-wheeler" if d.vehicle == "two" else "Three-wheeler", f"{d.town} {d.pin}".strip(), ", ".join(WORK[x] for x in d.works or []), {"at": d.sent_at} if d.sent_at else "", "yes" if d.on_since else "no"], "on": d.state == "open"} for d, u in rows[:q.limit]],
+            "rows": [{"id": d.user_id, "cells": [u.name, WHEELS.get(d.vehicle, d.vehicle), f"{d.town} {d.pin}".strip(), ", ".join(WORK[x] for x in d.works or []), {"at": d.sent_at} if d.sent_at else "", "yes" if d.on_since else "no"], "on": d.state == "open"} for d, u in rows[:q.limit]],
             "next": str(off + q.limit) if len(rows) > q.limit else None,
             "settings": [*({"key": k, "name": n, "note": f"{D.RANGE[k][0]} to {D.RANGE[k][1]}", "kind": "number", "value": c[k]} for k, n in SETS.items()),
                          *({"key": f"paper_{p}", "name": f"Needs: {D.NAMES[p]}", "note": "Always needed" if p == "driving_licence" else "", "kind": "switch", "value": p in c["papers"], "locked": p == "driving_licence"} for p in D.PAPERS)]}
@@ -48,7 +49,7 @@ def driver(db: Session, a: M.User, uid: str) -> dict | None:
     seen = hasattr(lift, "set_woman") and db.get(M.KV, (lift.WOMAN, uid)) is not None      # "Women only" in Lift: the driver's own word is not enough
     if hasattr(lift, "set_woman") and (seen or lift.is_woman(db, u)): acts.append(("notwoman", "Undo: papers seen, a woman") if seen else ("woman", "Papers seen: a woman"))
     return {"title": f"{u.name} {u.handle}", "tags": [*(["Papers seen: a woman"] if seen else []), dict(TABS)[d.state], *(["Online"] if d.on_since else []), *(["A store's own person"] if d.store_id else [])], "place": {"state": d.state_code, "district": g.district_id if g else None},
-            "facts": [["Vehicle", "", "Two-wheeler" if d.vehicle == "two" else "Three-wheeler"], ["Works near", f"up to {d.km} km", f"{d.town} {d.pin}".strip()], ["Wants", "", ", ".join(WORK[x] for x in d.works or [])], ["May do", "", ", ".join(WORK[x] for x in d.allowed or []) or "nothing yet"],
+            "facts": [["Vehicle", "", WHEELS.get(d.vehicle, d.vehicle)], ["Works near", f"up to {d.km} km", f"{d.town} {d.pin}".strip()], ["Wants", "", ", ".join(WORK[x] for x in d.works or [])], ["May do", "", ", ".join(WORK[x] for x in d.allowed or []) or "nothing yet"],
                       ["Brought", "", n.get("delivered", 0)], ["Taken back", "", n.get("came_back", 0)], ["Running now", "a running job is always finished", run], ["Reason last time", "", d.reason or ""]],
             "table": {"head": ["Paper", "State", "Ends"], "rows": [{"id": p["kind"], "cells": [D.NAMES[p["kind"]], say[p["state"]], {"at": p["until"]} if p["until"] else ""]} for p in D.papers(db, uid, D.cfg(db)["papers"])]}, "actions": [{"key": k, "name": t} for k, t in acts]}
 

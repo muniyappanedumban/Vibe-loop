@@ -23,6 +23,7 @@ TIMES: dict[str, tuple] = {
     "sendRemindMin": (30, 5, 720, "min", "RAJI reminds the store before", "Courier and post"), "courierLookMin": (30, 30, 1440, "min", "Look for new courier steps at most every", "Courier and post"),
     "storeDays": (2, 0, 60, "days", "Store's money after delivery", "Money"), "driverDays": (2, 0, 60, "days", "Delivery person's money after delivery", "Money"), "creatorDays": (2, 0, 60, "days", "Creator's money after delivery", "Money"),
     "warningAnswerDays": (7, 1, 60, "days", "Answer to a warning", "Stores"), "paperRemindDays": (30, 1, 120, "days", "Paper reminder before the end", "Stores"), "freeDays": (7, 0, 365, "days", "Free time for a new store", "Stores"),
+    "bookRemindMin": (60, 5, 2880, "min", "Reminder before a booked visit", "Stores"),
     "printKeepH": (0, 0, 168, "hours", "Printed file is deleted after collecting, hours", "Stores"),
 }
 # the numbers of other files appear here by themselves; their own limits count
@@ -50,13 +51,16 @@ def _keys(db: Session, store: S.ShopStore | None, place: dict | None) -> list[st
         out += ([f"plan:{plan}"] if plan else []) + ([f"kind:{store.kind}"] if store.kind else [])
     return [*out, *(k for k in (city, state) if k)]
 
-def rule(db: Session, name: str, store: S.ShopStore | None = None, place: dict | None = None) -> int | None:
-    _join()
-    own = _kv(db, KEY); near = {k: v for k, v in own.items() if k != ALL and isinstance(v, dict) and name in v}
-    if near and (store is not None or place):
+def near(db: Session, name: str, store: S.ShopStore | None = None, place: dict | None = None) -> int | None:
+    """Only a value set for this store, its plan, its kind or its place; None when there is none."""
+    own = _kv(db, KEY); mine = {k: v for k, v in own.items() if k != ALL and isinstance(v, dict) and name in v}
+    if mine and (store is not None or place):
         for k in _keys(db, store, place):
-            if k in near and _good(name, near[k][name]): return near[k][name]
-    return everyone(db, name)
+            if k in mine and _good(name, mine[k][name]): return mine[k][name]
+    return None
+
+def rule(db: Session, name: str, store: S.ShopStore | None = None, place: dict | None = None) -> int | None:
+    _join(); n = near(db, name, store, place); return everyone(db, name) if n is None else n
 
 def words(name: str, v: int | None) -> str:
     if v is None: return "Not set"

@@ -83,3 +83,9 @@ def test_one_place_accepts(own):
     ok(say(x, **job("V", "ready", 5, **v))); assert left() == 1; ok(say(x, **job("V", "cancelled", 6, **v))); ok(say(x, **job("V", "cancelled", 7, **v))); assert left() == 3
     n = {"lines": [{"name": "Vada", "qty": 9, "sku": "V1"}]}; ok(say(x, **job("W", **n))); ok(say(x, **job("W", "accepted", 2, **n))); assert left() == 0      # more than the shelf: counted to nothing, the store is told
     ok(say(x, type="left")); assert ok(x.c.get("/own-apps", headers=x.seller))["items"][0]["joined"] == "no" and store_jobs(x, over=True) == []
+
+def test_a_driver_who_switches_it_off_gets_no_new_jobs(own):
+    """The running one stays, and on again brings new ones."""
+    x = own; ok(join(x, x.other, **{"as": "driver"})); mine = lambda: [j["number"] for j in ok(x.c.get("/own-jobs?side=driver", headers=x.other))["items"]]; put = lambda v: ok(x.c.put(f"/own-apps/{APP}", headers=x.other, json={"on": v}))  # noqa: E731
+    ok(say(x, **job("R1", side="driver"))); ok(x.c.post(f"/own-jobs/{ok(x.c.get('/own-jobs?side=driver', headers=x.other))['items'][0]['id']}/accept", headers=x.other)); ok(say(x, **job("R2", side="driver"))); assert mine() == ["R2", "R1"]
+    put(False); ok(say(x, **job("R3", side="driver"))); assert mine() == ["R1"]; put(True); ok(say(x, **job("R4", side="driver"))); assert mine() == ["R4", "R2", "R1"]

@@ -33,6 +33,7 @@ import { MyDayPage } from './pages/MyDay';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
 import { PeopleDesk } from './pages/PeopleDesk';
 import { ShopDesk } from './pages/ShopDesk';
+import { exactHref, type ExactItem } from './exact';
 import { DailyChecksPage } from './pages/DailyChecks';
 import { EmergencyLocationStop } from './pages/EmergencyStopCard';
 import { GameRewards } from './pages/GameRewards';
@@ -1478,6 +1479,8 @@ function GlobalSearch() {
   useEffect(() => setQ(rq), [rq]);
   const t = rq.trim().toLowerCase();
   const r = useApi<SearchResult>(t ? '/admin/search?q=' + encodeURIComponent(rq.trim()) : null);
+  const found = useApi<{ items: ExactItem[] }>(t.length > 1 ? '/admin/exact?q=' + encodeURIComponent(rq.trim()) : null); const one = found.data?.items ?? [];
+  useEffect(() => { if (one.length === 1) location.replace(exactHref(one[0])); }, [found.data]);      // the ID of one account or order: straight to its page
   const has = (...xs: (string | number)[]) => xs.join(' ').toLowerCase().includes(t);
   const d = r.data;
   const groups: [string, string, { k: string; title: ReactNode; sub: ReactNode; tag?: ReactNode; href: string }[]][] = !t || !d ? [] : [
@@ -1497,6 +1500,7 @@ function GlobalSearch() {
   return <>
     <Card><form className="bigsearch" onSubmit={e => { e.preventDefault(); location.hash = '#/search?q=' + encodeURIComponent(q); }}><Icon name="search" size={20} /><input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search users, content, pages, tickets, reviews, promos, plans, config, emoji…" /><button className="btn sm prism">Search</button></form>
       <p className="note">{!t ? 'Users (name, email, @handle), posts, Loops, promos, uploads and audit entries are searched on the server; settings, screens, switches, zones, creator tiers, words in other languages, local groups, Backstage Pass plans, Stash products, Boosts, Plugs, CMS pages, reviews, Speak Up tickets and the masked OTP log come from their admin APIs; features and VibeMoji from the bundled catalog.' : r.loading ? 'Searching…' : `${total} result${total === 1 ? '' : 's'} for “${rq.trim()}” across ${groups.filter(g => g[2].length).length} groups.`}</p></Card>
+    {one.length > 1 ? <Card title="This order has more than one store"><div className="mlist">{one.map(x => <a key={x.id} href={exactHref(x)} className="sres"><Icon name="search" size={16} /><div className="grow"><b>{x.title}</b><small>{x.sub}</small></div></a>)}</div></Card> : null}
     <div className="grid g2">{groups.filter(g => g[2].length).map(([label, icon, rows]) => <Card key={label} title={label} extra={<Pill tone="violet">{rows.length}</Pill>}>
       <div className="mlist">{rows.map(r => <a key={r.k} href={r.href} className="sres"><Icon name={icon} size={16} /><div className="grow"><b>{r.title}</b><small>{r.sub}</small></div>{r.tag}</a>)}</div></Card>)}</div>
     {r.error && <ApiErr msg={r.error} retry={r.reload} />}

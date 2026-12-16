@@ -169,7 +169,7 @@ def sweep(db: Session, now: datetime | None = None, force: bool = False) -> int:
 @router.get("/shop/stores/{sid}/one-list")
 def one_list(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .routes_shop_store import orders
-    s = B.store_of(db, u, sid, "orders"); need(db, u, "ownStore"); P = S.ShopOrderPart; shop = B.on(db, u); out = []
+    s = B.store_of(db, u, sid, "orders"); need(db, u, "ownStore"); shop = B.on(db, u); out = []
     if shop:
         for st in ("placed", "accepted", "packed"):
             for x in orders(sid, st, "", "", 50, u, db)["items"]: out.append({"key": "s:" + x["id"], "source": "loopvib", "sourceName": "LoopVib", "id": x["id"], "number": x["number"], "state": {"placed": "new", "packed": "ready"}.get(st, st), "title": ", ".join(f"{l['qty']} {l['name']}" for l in x.get("lines") or [])[:200], "total": x["total"], "answerBy": x.get("answerBy"), "at": x["at"], "next": [], "url": None})      # noqa: E741

@@ -1020,6 +1020,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   const lockOn = useFeature('chatLock'); const pageOn = useConfig(x => (x.cfg.features as any).hushPerson === true);
   const safetyOn = useChatSafety();   // P11
   const modules = useChatModules();   // R155
+  const ownOn = useSwitch('ownApps'), listOn = useSwitch('ownTogether'); const togetherOn = ownOn && listOn && !c.request;
   const convs = useChat(x => x.convs); const shown = useShown(); const sortPrefs = useChatPrefs(); const noSort = !!sortPrefs.noSort?.includes(c.id);
   const sorts = smartOn(useConfig(x => x.cfg.features) as any, sortPrefs.smartFolders); const fell = sorts && !c.folder ? autoFolders(convs.filter(x => shown(x.id)), sortPrefs.noSort)[c.id] : undefined;
   const safetyNumOn = useFeature('safetyNumbers'); const skyMenu = !!useSkyline('hush'); const skyCalls = useFlag('calls'); const skyGroupCalls = useFlag('groupCalls'); const skyVideo = skyCalls && skyGroupCalls;
@@ -1044,6 +1045,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       <CRow icon="poll" title={$t("app.chat.screens.Chats.decisions", "Decisions")} sub={$t("app.chat.screens.Chats.what_this_chat_decided_in_polls", "What this chat decided in polls")} onPress={() => { onDone(); nav.navigate('ChatDecisions', { id: c.id, title: c.title }); }} />
       {addons?.pacts !== false ? <CRow icon="check" title={$t("app.chat.screens.Chats.pacts", "Pacts")} sub={$t("app.chat.screens.Chats.shared_checklists_for_this_chat", "Shared checklists for this chat")} onPress={() => nav.navigate('Pacts', { convId: c.id })} /> : null}
       {addons?.tab !== false ? <CRow icon="board" title={$t("app.chat.screens.Chats.hush_tab", "Hush Tab")} sub={$t("app.chat.screens.Chats.split_costs_who_owes_what", "Split costs · who owes what")} onPress={() => nav.navigate('HushTab', { convId: c.id })} /> : null}
+      {togetherOn ? <CRow icon="user" title={$t('app.own.p.together', 'Order together')} sub={$t('app.own.p.together_sub', 'Everyone adds their own, one person orders')} onPress={() => nav.navigate('OwnTogether', { convId: c.id })} /> : null}
       {modules.map(m => <CRow key={m.route} icon="check" title={m.title} sub={m.sub} onPress={() => nav.navigate(m.route, { convId: c.id })} />)}
       {ADDON_ENTRIES.filter(e => e.needsConv && (addons as any)?.[e.flag?.split('.')[1] ?? ''] !== false).map(e => <CRow key={e.route} icon="spark" title={e.title} sub={e.sub} onPress={() => nav.navigate(e.route, { convId: c.id })} />)}
       </CollapsibleSection>

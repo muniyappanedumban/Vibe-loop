@@ -59,6 +59,7 @@ def _say(db: Session, v: dict, u: M.User, text: str):
 def view(v: dict, me: str) -> dict:
     d = dict(v.get("delivery") or {})
     if me != v["buyer"] and me != v["shop"]: return {}
+    if me == v["shop"] and (d.get("state") == "received" or v.get("status") in ("done", "cancelled")): return {k: x for k, x in d.items() if k not in ("name", "phone", "address")}      # only while the order needs it
     return d
 
 

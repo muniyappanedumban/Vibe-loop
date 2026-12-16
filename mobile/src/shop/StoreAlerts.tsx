@@ -4,7 +4,7 @@ import { Text, View } from 'react-native';
 import { Btn, Card, Field, Section, ToggleRow, useToast } from '../components/UI';
 import { t as $t, useSwitch } from '../lib/config';
 import { S, T } from '../theme/tokens';
-import { RingSetup } from './Ring';
+import { RingSetup, ReadAloudRow } from './Ring';
 import { keep } from './storeApi';
 import { Frame, Off, Wait, failed, useLoad, useStore } from './storeKit';
 
@@ -14,7 +14,7 @@ export function ShopStoreAlerts({ route }: any) {
   useEffect(() => { if (v) { setA(v.from ?? ''); setB(v.to ?? ''); } }, [v?.from, v?.to]);
   if (!on) return <Off title={title} />;
   const put = async (x: Record<string, unknown>) => { if (busy) return; setBusy(true); try { l.set(await keep.setAlerts(id, x)); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
-  return <View style={{ flex: 1 }}><Frame id={id} page="ShopStoreAlerts" store={store} title={title} sub={store?.name}><Wait v={v} err={l.err} load={l.load} />{v ? <><RingSetup />
+  return <View style={{ flex: 1 }}><Frame id={id} page="ShopStoreAlerts" store={store} title={title} sub={store?.name}><Wait v={v} err={l.err} load={l.load} />{v ? <><><RingSetup /><ReadAloudRow /></>
     <Card>{v.mayChange ? <ToggleRow label={$t(K + 'al_on', 'Ring when an order comes')} value={v.on} onChange={x => put({ on: x })} /> : <Text style={T.h3}>{v.on ? $t(K + 'al_is_on', 'New orders ring in this store.') : $t(K + 'al_is_off', 'New orders do not ring in this store.')}</Text>}
       <Text style={[T.small, { marginTop: 4 }]}>{$t(K + 'al_how', 'It rings for {n} seconds at most, on all these phones. When one of you answers the order, it stops on all. It never rings while the store is closed.').replace('{n}', String(v.seconds))}</Text></Card>
     <Section title={$t(K + 'al_who', 'Who is told?')}><Card>{v.people.map(p => <ToggleRow key={p.id} label={p.me ? $t(K + 'al_me', 'Me') : p.name} value={p.on} onChange={x => put({ person: p.id, personOn: x })} />)}</Card></Section>

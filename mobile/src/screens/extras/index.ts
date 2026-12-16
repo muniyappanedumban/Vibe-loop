@@ -244,6 +244,8 @@ import { BusinessSetup } from '../BusinessSetup';
 Object.assign(ADDON_SCREENS, { BusinessSetup });
 import { BusinessCustomers, BusinessReviews, BusinessNumbers } from '../BusinessMore';
 Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbers });
+import { BusinessComplain, BusinessCases } from '../BusinessCases';
+Object.assign(ADDON_SCREENS, { BusinessComplain, BusinessCases });      // a complaint about a business without an order (bizCases, OFF)
 import { BusinessStampCard, MyStamps } from '../BusinessStamps';
 import { ShopVisit, ShopVisits, WinBack, WinBackOffers } from '../ShopVisits';
 import { FamilyAlert } from '../../components/ScamShield';
@@ -505,12 +507,20 @@ import { ShopOrders, ShopOrder, ShopProblem, ShopBill } from '../shop/Orders';
 import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings } from '../shop/Mine';
 import { ShopBrandList, ShopBrand, ShopBrandChoice } from '../shop/Brands';
 import { OwnApp } from '../OwnApp';
-Object.assign(ADDON_SCREENS, { OwnApp, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
-import { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
+import { OwnFamily, OwnLost, OwnNotes, OwnTogether } from '../OwnPeople';
+import { LiftChoice, LiftFind, LiftGo, LiftMine, LiftOrder, LiftTip } from '../Lift';      // going with people on the way (lift OFF)
+import { LiftJob, LiftTrips, LiftVehicles, LiftWork } from '../LiftDrive';      // the driver's side of lifts (lift_drive.py, OFF)
+Object.assign(ADDON_SCREENS, { LiftJob, LiftTrips, LiftVehicles, LiftWork, LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { HelpNow } from '../HelpNow';      // help in danger (help_now.py, OFF)
+import { DriverCard, DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork } from '../../shop/DriverScreens';      // delivery people of the shop (shop_drivers.py, OFF)
+Object.assign(ADDON_SCREENS, { LiftGo, LiftFind, LiftOrder, LiftMine, LiftChoice, LiftTip, OwnApp, OwnFamily, OwnLost, OwnNotes, OwnTogether, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
+import { MyBills } from '../MyBills';      // features.ownBills, OFF
+Object.assign(ADDON_SCREENS, { OwnApp, MyBills, ShopBrandList, ShopBrand, ShopBrandChoice, ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });
 import { ShopDriverMoney } from '../../shop/DriverMoney';
 import { ShopSend, ShopSendSetup } from '../../shop/ShopSend';      // by courier or post (shop_send.py, OFF)
+import { ShopParcel, ShopParcelNew, ShopParcels } from '../../shop/ShopParcels';      // parcels (shop_parcels.py, OFF)
 import { ShopTrack } from '../../shop/ShopTrack';
-Object.assign(ADDON_SCREENS, { DriverDay, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopSend, ShopSendSetup, ShopTrack });
+Object.assign(ADDON_SCREENS, { DriverCard, DriverDay, HelpNow, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopParcel, ShopParcelNew, ShopParcels, ShopSend, ShopSendSetup, ShopTrack });
 import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money off or a stop in the shop, and "my side" (shop_cases.py); open also while the shop is off
 Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });
 import { ShopGuides } from '../../shop/ShopGuides';
@@ -519,3 +529,6 @@ Object.assign(ADDON_SCREENS, { ShopGuides });      // the drawn guides of the sh
 import { ShopBrands, ShopStoreLinks } from '../../shop/StoreLinks';
 import { ShopBannerChoice, ShopMyBanners } from '../../shop/StoreBanners';
 Object.assign(ADDON_SCREENS, { ShopStoreLinks, ShopBrands, ShopMyBanners, ShopBannerChoice });
+// Lift: send a parcel (lift + liftParcels, OFF)
+import { LiftParcel } from '../../lift/LiftParcel';
+Object.assign(ADDON_SCREENS, { LiftParcel });

@@ -250,7 +250,7 @@ META["forgotPassword"] = ("core", "vibeloop4", "normal", [])      # vl5 audit #3
 META["leadChat"] = ("glow", "vibeloop4", "normal", ["adsManager"])      # owner 12 Dec leads part B: chat with a lead, a group per form, OFF
 META["rjiPricesLimits"] = ("core", "vibeloop5", "money", ["rji"])
 META["creditsLow"] = ("money", "vibeloop5", "normal", ["money"]); META["planPause"] = ("money", "vibeloop5", "normal", ["money"]); META["buyerGstin"] = ("money", "vibeloop5", "normal", ["money"]); META["debitNotes"] = ("money", "vibeloop5", "money", ["money"])
-META["payNotDone"] = ("money", "vibeloop5", "normal", ["money"]); META["payMail"] = ("money", "vibeloop5", "normal", ["money"])      # notices about a payment, OFF
+META["payNotDone"] = ("money", "vibeloop5", "normal", ["money"]); META["payMail"] = ("money", "vibeloop5", "normal", ["money"]); META["ownBills"] = ("core", "vibeloop5", "normal", []); META.update({k: ("core", "vibeloop5", "normal", ["ownBills"]) for k in ("ownBillsFiles", "ownBillsOffice", "ownBillsShare")})      # notices about a payment, OFF
 META["proformaInvoice"] = ("money", "vibeloop5", "money", [])      # proforma invoice before paying, OFF
 META["invoicePdf"] = ("money", "vibeloop4", "money", [])      # R193 invoice PDFs, OFF
 META["adsPrepayFull"] = ("money", "vibeloop4", "money", ["adsManager"])      # R191 pay before start, OFF
@@ -397,6 +397,8 @@ META.update({"liveTickets": ("money", "vibeloop3", "money", ["money", "scheduled
 META.update({"supportReportFile": ("core", "vibeloop4", "normal", [])})   # R67 support report as a file (staff)
 META.update({k: ("money", "vibeloop6", "money", ["money"]) for k in ("creatorBooks", "creatorSales")})   # creator's costs and profit / shop links, sessions, shared sales
 META.update({"partnerships": ("reach", "vibeloop3", "money", ["adsManager"])})   # paid work between businesses and creators
+META.update({"adminFindById": ("core", "vibeloop1", "normal", [])})   # REST_23 P: the admin search bar opens an account or order by its ID (staff)
+META.update({"keyNotices": ("core", "vibeloop4", "normal", [])})   # REST_23 K: a notice before the last day of a key (staff)
 META.update({"settingsHealth": ("core", "vibeloop6", "normal", [])})   # R67 settings health page (staff)
 META.update({"smartFolders": ("hush", "vibeloop7", "normal", [])})   # audit-A H11 smart chat folders
 META.update({"smartReplyChoice": ("hush", "vibeloop6", "normal", [])})   # curated 089

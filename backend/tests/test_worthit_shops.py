@@ -46,5 +46,5 @@ def test_the_other_rows_stay(client, admin, kept):
     c = client.put("/admin/app-family/apps/nxaride", headers=admin, json={"name": "NXA Ride", "reason": "test row"}).json()
     assert client.post(f"/admin/app-family/changes/{c['id']}/approve", headers=admin, json={}).status_code == 200
     with SessionLocal() as s: v = F.live(s)
-    assert set(v["apps"]) == {"retired1", "nxaride"} and set(v["shops"]) == {"sample"}
+    assert set(v["apps"]) == {"retired1"} | {x[0] for x in F.OWN_APPS} and v["apps"]["retired1"]["name"] == "Retired listing" and set(v["shops"]) == {"sample"}
     d = client.request("DELETE", "/admin/app-family/shops/sample?reason=test+row", headers=admin).json(); assert d["needsSecond"] is True and d["kind"] == "shop_remove"

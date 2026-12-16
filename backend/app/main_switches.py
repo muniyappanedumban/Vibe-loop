@@ -23,7 +23,7 @@ from .security import audit
 
 router = APIRouter(tags=["main-switches"])
 STAFF = perm("config")
-R.BASE["features"].setdefault("hideOffButtons", False); META.setdefault("hideOffButtons", ("both", "vibeloop8", "normal", []))      # owner 16 Dec: people see only what is on (mobile/src/lib/openDoor.ts)
+R.BASE["features"].setdefault("hideOffButtons", True); META.setdefault("hideOffButtons", ("both", "vibeloop8", "normal", []))      # owner 16 Dec, said again in the evening: what admin turned off is not shown, so this is ON from the start (mobile/src/lib/openDoor.ts)
 SWITCHES: dict[str, tuple[str, str, str, str]] = {      # key: (label, store, name, what OFF does)
     "adsApp": ("Ads Manager inside the app", "features", "adsManagerApp", "The Ads Manager section is hidden in the app and the server refuses its calls."),
     "adsWeb": ("Ads Manager website", "web", "adsPortal", "The Ads Manager website is not served."),

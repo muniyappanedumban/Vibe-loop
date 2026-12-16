@@ -2,7 +2,8 @@
 "ownRaji": {"name": "RAJI for our other apps", "purpose": "Asks by voice or text: food, a ride, where is it, what did I spend. The person presses and pays in the app.", "category": "future", "place": "LoopVib", "status": "development"},
 "ownWeek": {"name": "My lunch week", "purpose": "Five lunches with a money limit. It asks in the morning; nothing is ordered by itself.", "category": "future", "place": "LoopVib", "status": "development"},
 "ownStore": {"name": "A store's one list", "purpose": "Orders of LoopVib and of the joined apps in one list for the store.", "category": "future", "place": "LoopVib", "status": "development"},
-"ownGrow": {"name": "Grow my store", "purpose": "How the store's videos did, the hour people look, and tools for photos, offers and answers.", "category": "future", "place": "LoopVib", "status": "development"},
+"readAloud": {"name": "Read new orders aloud", "purpose": "The phone reads a new order to a driver or a store. Each person turns it on themselves.", "category": "future", "place": "LoopVib", "status": "development"},
+ "ownGrow": {"name": "Grow my store", "purpose": "How the store's videos did, the hour people look, and tools for photos, offers and answers.", "category": "future", "place": "LoopVib", "status": "development"},
  "commentLinkAds": {"name": "Ad goal: link by message", "purpose": "The same as a goal in Ads Manager, with counts of words, messages and openings.", "category": "future", "place": "LoopVib", "status": "development"},
  "commentLink": {"name": "Comment a word, get the link", "purpose": "Who comments the chosen word gets the creator's link in a private message, once. Blocked people get nothing.", "category": "future", "place": "LoopVib", "status": "development"},
  "movingWallpaper": {"name": "Moving chat wallpaper", "purpose": "A short own video behind one chat. Only the person sees it; it stands still when the battery is low.", "category": "future", "place": "LoopVib", "status": "development"},
@@ -184,6 +185,41 @@
     "purpose": "Two numbers (new messages, alerts) and a post button on the phone's home screen. No name and no word from a chat. Android; iPhone needs the Apple account",
     "category": "future",
     "place": "The phone's home screen",
+    "status": "development"
+  },
+  "driverMyDay": {
+    "name": "My driver day",
+    "purpose": "A goal for the day, money typed in or earned, petrol, what is left, papers that end soon, a break and the usual busy hours",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "helpNow": {
+    "name": "Help in danger",
+    "purpose": "A person holds a button for 3 seconds. Trusted people who said yes, delivery people nearby who said yes and our team are told. The place goes when it ends. 112 stays the person's own press",
+    "category": "future",
+    "place": "Safety",
+    "status": "development"
+  },
+  "driverAids": {
+    "name": "Small things for drivers",
+    "purpose": "The phone reads a new job aloud, a card shows which papers staff checked, and a way to petrol and other places nearby",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "onMyWay": {
+    "name": "I'm on my way",
+    "purpose": "A person shares the way to a place with one chat: the map, about how long, and one message on arrival if they want. It ends by itself when they are there",
+    "category": "future",
+    "place": "Hush chat",
+    "status": "development"
+  },
+  "liftRing": {
+    "name": "Lift requests that ring",
+    "purpose": "A new lift or parcel request rings on the phones of drivers on duty until somebody answers or the time ends. It works without the shop. No name or place on a locked phone",
+    "category": "future",
+    "place": "Lifts",
     "status": "development"
   },
   "shopRing": {
@@ -4670,5 +4706,45 @@
     "purpose": "Finance staff see profit and loss and the balance sheet from the double-entry books",
     "category": "utility",
     "place": "Finance"
+  },
+  "ownBills": {
+    "name": "My bills",
+    "purpose": "Finished orders and rides of our apps and the shop in one list, by month. PDF and Excel, a list for the office, and sharing a cost in a chat",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "ownBillsFiles": {
+    "name": "My bills: files",
+    "purpose": "Save a month of bills as PDF or Excel",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "ownBillsOffice": {
+    "name": "My bills: for the office",
+    "purpose": "Mark bills the office pays and make a list of them with the company name and GST number",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "ownBillsShare": {
+    "name": "My bills: share a cost",
+    "purpose": "Put a bill on the Tab of a chat, split between the people there",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "adminFindById": {
+    "name": "Find by ID",
+    "purpose": "Staff type an account ID or an order number in the search bar and its page opens",
+    "category": "utility",
+    "place": "Admin"
+  },
+  "keyNotices": {
+    "name": "Notice before a key ends",
+    "purpose": "Staff who look after a key are told before its last day. Nothing is switched off by a date",
+    "category": "utility",
+    "place": "Admin"
   }
 }

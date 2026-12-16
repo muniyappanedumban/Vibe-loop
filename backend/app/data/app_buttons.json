@@ -719,6 +719,11 @@
   "Post update",
   "Set my state"
  ],
+ "*:BusinessCases": [
+  "Ask LoopVib to help",
+  "It is solved",
+  "Send"
+ ],
  "*:BusinessHub": [
   "Open a business account",
   "Personal or business"
@@ -754,6 +759,7 @@
   "Report this page",
   "Save",
   "See your page as customers do",
+  "Something went wrong here",
   "Team",
   "Use Monday for every day"
  ],
@@ -1035,6 +1041,7 @@
   "Once",
   "Open the view-once message",
   "Open Zap",
+  "Order together",
   "Original quality: off",
   "Original quality: on",
   "Pacts",
@@ -1368,24 +1375,31 @@
  ],
  "*:DriverScreens": [
   "Add",
+  "Add what I earned",
   "All",
   "Ask about a neighbour",
   "Call 112",
+  "Change my goal",
   "Day's money and hours",
+  "Help in danger, or the bike broke down",
   "I am running late",
   "I can't do this one",
   "I had an accident",
   "Join",
+  "My lift orders",
   "My papers and places",
+  "My papers card",
   "My work today",
   "Next job",
   "Not now",
+  "Petrol and other places near me",
   "Ring the buyer",
   "Safety",
   "Save",
   "Send",
   "Send them my place",
   "Send to LoopVib",
+  "Set a goal",
   "Show me the way",
   "Something feels wrong",
   "Take it",
@@ -1591,6 +1605,7 @@
   "My points",
   "My shops",
   "My wishes",
+  "Parcels",
   "Print and Xerox",
   "Shops near me",
   "Show products",
@@ -1862,6 +1877,20 @@
   "Stop",
   "Write to a person"
  ],
+ "*:HelpNow": [
+  "Ask for help",
+  "Ask them",
+  "Call 112 for them",
+  "Call 112 myself",
+  "I am coming",
+  "I am fine, stop",
+  "My bike broke down",
+  "No",
+  "Remove",
+  "Show me the way",
+  "Yes",
+  "You asked for help. Tap to see or stop"
+ ],
  "*:HomeDistrict": [
   "More",
   "Remove",
@@ -2046,6 +2075,85 @@
   "Stay",
   "Stay in LoopVib"
  ],
+ "*:Lift": [
+  "Ask the drivers",
+  "Bigger map",
+  "Call 112",
+  "Cancel",
+  "Chat",
+  "Choose",
+  "Drive with LoopVib",
+  "Earlier",
+  "Give by UPI",
+  "I gave it in cash",
+  "Later",
+  "Lifts",
+  "My choice",
+  "My lifts and parcels",
+  "No, thank you",
+  "Order",
+  "Say thank you",
+  "Search again",
+  "See",
+  "Send",
+  "Send a parcel",
+  "Share my way",
+  "Shop",
+  "Show more",
+  "Show who goes my way",
+  "Smaller map",
+  "Something is wrong",
+  "The driver didn’t come",
+  "Today"
+ ],
+ "*:LiftDoor": [
+  "Find a lift",
+  "Send a parcel"
+ ],
+ "*:LiftDrive": [
+  "Add a photo",
+  "Before",
+  "Call 112",
+  "Cancel this order",
+  "Chat",
+  "Compare",
+  "Earlier",
+  "I am leaving",
+  "I can’t come",
+  "I don’t go",
+  "I have arrived",
+  "Later",
+  "Less",
+  "More",
+  "My day",
+  "My papers",
+  "My vehicles and services",
+  "Next order",
+  "Nobody is here",
+  "Not this one",
+  "One by one",
+  "Safety",
+  "Save",
+  "Send to LoopVib",
+  "Show it to people on my way",
+  "Show me the way",
+  "Something is wrong",
+  "Take this photo away",
+  "Take this vehicle away",
+  "Today"
+ ],
+ "*:LiftParcel": [
+  "Ask drivers near the start",
+  "Find somebody",
+  "From my photos",
+  "See",
+  "Take a photo",
+  "Take it again"
+ ],
+ "*:LiftProof": [
+  "Take a photo",
+  "Take it again"
+ ],
  "*:LightSliders": [
   "Hold to see the photo before",
   "Start again"
@@ -2058,11 +2166,13 @@
  "*:LiveLocation": [
   "Bigger map",
   "Close",
+  "I'm on my way",
   "Open in VibeMap",
   "Smaller map",
   "Start sharing",
   "Stop",
-  "Stop sharing"
+  "Stop sharing",
+  "Tell this chat when I am there"
  ],
  "*:LocalGuide": [
   "All",
@@ -2567,6 +2677,17 @@
   "See all",
   "Your algorithm"
  ],
+ "*:MyBills": [
+  "Excel",
+  "Month before",
+  "Next month",
+  "Not for the office",
+  "PDF",
+  "See the bill",
+  "See who owes",
+  "Share the cost",
+  "The office pays this"
+ ],
  "*:MyDay": [
   "Delete it",
   "Delete my health data",
@@ -2895,12 +3016,14 @@
  ],
  "*:OwnApp": [
   "Add to My orders",
+  "Copy and open",
   "Follow an order here",
   "Help with food and rides",
   "Join",
   "My lunch week",
   "My orders and rides",
   "See",
+  "See where it is",
   "Take apart"
  ],
  "*:OwnEmail": [
@@ -2913,6 +3036,35 @@
   "Learn something",
   "Near you",
   "Open"
+ ],
+ "*:OwnPeople": [
+  "Add a photo",
+  "Add mine",
+  "Another photo",
+  "Ask them",
+  "Change mine",
+  "Close the list",
+  "Copy and open",
+  "Copy for an order",
+  "Copy for the driver",
+  "Copy the list",
+  "Copy the message",
+  "I close it myself",
+  "My food and my door",
+  "No",
+  "Open it again",
+  "Save",
+  "Send a ride",
+  "Send food",
+  "Start the list",
+  "Stop",
+  "Take away",
+  "Take mine off",
+  "Take the list away",
+  "Take the photo off",
+  "Tell",
+  "Who pays what",
+  "Yes"
  ],
  "*:PaperAndMore": [
   "Cancel",
@@ -3587,6 +3739,7 @@
  ],
  "*:SafetyCentre": [
   "Blocked people",
+  "Help in danger",
   "My reports",
   "Privacy",
   "Report something",
@@ -3662,6 +3815,7 @@
  "*:ShopBook": [
   "Add one",
   "Add this day",
+  "Add to calendar",
   "Back",
   "Call it off",
   "Can’t do it",
@@ -3699,6 +3853,21 @@
   "Go on",
   "Save as a video",
   "See it again"
+ ],
+ "*:ShopParcels": [
+  "Book",
+  "Cancel it",
+  "Choose",
+  "Chosen",
+  "I bring it there",
+  "It arrived",
+  "Save",
+  "See the ways",
+  "See where it is",
+  "Send a parcel",
+  "Send again",
+  "The number is wrong",
+  "Where it is, and the code"
  ],
  "*:ShopPrint": [
   "Accept",
@@ -4138,7 +4307,40 @@
   "Take a photo",
   "Take the photo away"
  ],
+ "*:Story3D": [
+  "Add a photo (needed)",
+  "Add another photo",
+  "Add own photos",
+  "Around",
+  "Change it",
+  "End",
+  "Fill it in",
+  "Go on",
+  "Keep for later",
+  "Make a new link",
+  "Make a picture",
+  "Make a video",
+  "Make an invitation link",
+  "More: day, place, pattern, letters",
+  "No music",
+  "Not now",
+  "Open",
+  "Photo",
+  "Post it",
+  "Read it aloud",
+  "Remove",
+  "Remove the photos",
+  "Save it",
+  "Show less",
+  "Stop the link",
+  "Title",
+  "Use in a store banner",
+  "Use in an ad",
+  "When and where",
+  "Who comes"
+ ],
  "*:StoryMaker": [
+  "3D story",
   "Map video",
   "No sound",
   "Not now",
@@ -4649,6 +4851,10 @@
   "Lock",
   "Skip decoy PIN",
   "Try again"
+ ],
+ "*:where": [
+  "From where I am",
+  "Turn around"
  ],
  "AccountStanding": [
   "Appeal",
@@ -5723,6 +5929,7 @@
  "OneTap": [
   "Remove",
   "Remove it from LoopVib",
+  "See where it is",
   "Show more"
  ],
  "Orbit": [

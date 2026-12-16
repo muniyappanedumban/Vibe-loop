@@ -6,6 +6,7 @@ import { Pressable, Text, View } from 'react-native';
 import { C, R, S, T } from '../theme/tokens';
 import { Btn, Card, Chip, Field, Header, LoadState, Row, Screen, useToast } from '../components/UI';
 import { Icon } from '../components/Icon';
+import { LiftDoor } from '../lift/LiftDoor';
 import { PlaceFind } from '../components/PlaceFind';
 import { Found } from '../lib/placeFind';
 import { call } from '../lib/api';
@@ -48,6 +49,7 @@ export function TravelHome({ route, navigation }: any) {
           <Icon name={(HOME_ICON[b.key] ?? 'pin') as any} size={24} color={b.key === 'emergency' ? C.danger : C.violet} />
           <Text style={[T.h3, { marginTop: 8 }]} numberOfLines={2}>{b.name}</Text></Pressable>; })}
       </View>
+      <LiftDoor />
       {!info.buttons.length ? <Text style={T.small}>{$t(K + 'none', "Nothing is open here yet.")}</Text> : null}
       {mapOn ? <View style={{ marginTop: S.lg }}>
         <Text style={[T.small, { marginBottom: 6 }]}>{crumb ? crumbLine(crumb) : $t(K + 'browse', "Browse by place")}</Text>
