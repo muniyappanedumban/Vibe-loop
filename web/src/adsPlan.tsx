@@ -6,7 +6,7 @@ import { FormError, Loading, useAction, useLoad } from './ui';
 
 export const useAdsPlan = (on: boolean) => useLoad<AdsPlan | null>(() => on ? api<AdsPlan>('/business/ads-plan').catch(() => null) : Promise.resolve(null), [on]);
 
-export function AdsPlanPage({ q }: { q: ReturnType<typeof useAdsPlan> }) {
+export function AdsPlanPage({ q, pay }: { q: ReturnType<typeof useAdsPlan>; pay: boolean }) {
   const buy = useAction(); const p = q.data;
   const open = (url: string) => { const w = window.open(url, '_blank'); if (!w) { window.location.assign(url); return; } w.opener = null; };
   const take = (planId: string) => buy.run(async () => {
@@ -22,6 +22,7 @@ export function AdsPlanPage({ q }: { q: ReturnType<typeof useAdsPlan> }) {
     {!p.owner ? <div className="card"><p>The owner of this business takes the plan. Then it is open for the whole team.</p></div>
       : p.waiting?.payUrl ? <div className="card"><h2>Your payment isn’t finished</h2><p className="muted small">If you have paid, it opens by itself when the bank confirms it. You never pay twice.</p>
         <div className="row"><button className="btn btn--primary" onClick={() => open(p.waiting!.payUrl!)}>Go on with the payment</button><button className="btn" onClick={q.reload}>Look again</button></div></div>
+      : !pay ? <div className="card"><p>There is nothing to choose here right now. Your campaigns stay as they are.</p></div>
       : <>{p.replaces ? <p className="card">You can have one plan at a time. This one takes the place of {p.replaces}.</p> : null}
         {p.plans.map(o => <div key={o.id} className="card"><h2>{o.name}</h2><p><b>{o.price.display}</b> / {o.period}</p>{o.price.gstIncluded ? <p className="muted small">GST inside: ₹{(o.price.gstIncluded / 100).toFixed(2)} ({o.price.gstPercent}%)</p> : null}
           {o.perks.length ? <ul>{o.perks.map(x => <li key={x}>{x}</li>)}</ul> : null}<button className="btn btn--primary" disabled={buy.busy} onClick={() => take(o.id)}>{buy.busy ? 'Opening…' : `Pay ${o.price.display}`}</button></div>)}</>}

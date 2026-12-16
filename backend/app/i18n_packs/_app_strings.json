@@ -16756,5 +16756,7 @@
   "app.screens.AdsPlan.replaces": "You can have one plan at a time. This one takes the place of {x}.",
   "app.screens.AdsPlan.gst": "GST inside: ₹{a} ({p}%)",
   "app.screens.AdsPlan.free": "Your campaigns, results and bills",
-  "app.screens.AdsPlan.always": "Looking, pausing and stopping are always open, without a plan."
+  "app.screens.AdsPlan.always": "Looking, pausing and stopping are always open, without a plan.",
+  "app.screens.AdsPlan.nothing": "There is nothing to choose here right now. Your campaigns stay as they are.",
+  "app.screens.Business.in_wallet": "In your ad wallet: {x}"
 }

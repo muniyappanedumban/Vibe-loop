@@ -10,6 +10,7 @@ import { useConfig, t as $t } from '../lib/config';
 import { Fx, useMotion } from '../lib/motion';
 import { closed, lookOf, type AdsPlan as P } from '../lib/adsPlan';
 import { C, S, T } from '../theme/tokens';
+import { usePayShown } from '../lib/payShown';
 import { checkout } from './Money2';
 
 const K = 'app.screens.AdsPlan.';
@@ -45,7 +46,7 @@ export function AdsPlan({ navigation }: any) {
 }
 
 function Page({ a, navigation, next, wasClosed = true }: { a: ReturnType<typeof useAdsPlan>; navigation: any; next: () => void; wasClosed?: boolean }) {
-  const { p, err, load, on } = a; const { toast, show } = useToast(); const look = lookOf(p, wasClosed); const mo = useMotion('glow.wallet_top_up');
+  const { p, err, load, on } = a; const { toast, show } = useToast(); const look = lookOf(p, wasClosed); const mo = useMotion('glow.wallet_top_up'); const pay = usePayShown('subscription');
   const head = <Header title={$t(K + 'title', 'Ads Manager plan')} sub={$t(K + 'one', 'One plan for the app and the website')} />;
   if (!on) return <Screen>{head}<Card><Text style={T.body}>{$t(K + 'off', 'No plan is needed right now. All your tools are open.')}</Text></Card></Screen>;
   if (!p) return <Screen>{head}<LoadState loading={!err} err={err} onRetry={load} /></Screen>;
@@ -64,7 +65,8 @@ function Page({ a, navigation, next, wasClosed = true }: { a: ReturnType<typeof 
       {look === 'waiting' ? <Card style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'waiting', 'Your payment isn’t finished')}</Text>
         <Text style={T.small}>{$t(K + 'waiting_sub', 'If you have paid, it opens by itself when the bank confirms it. You never pay twice.')}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}><Btn small title={$t(K + 'goon', 'Go on with the payment')} onPress={() => { void Linking.openURL(p.waiting!.payUrl!); }} /><Btn small kind="ghost" title={$t(K + 'look', 'Look again')} onPress={load} /></View></Card> : null}
-      {look === 'ask' ? <>
+      {look === 'ask' && !pay ? <Card style={{ marginTop: S.md }}><Text style={T.body}>{$t(K + 'nothing', 'There is nothing to choose here right now. Your campaigns stay as they are.')}</Text></Card> : null}
+      {look === 'ask' && pay ? <>
         {p.replaces ? <Card style={{ marginTop: S.md }}><Text style={[T.body, { color: C.ink }]}>{$t(K + 'replaces', 'You can have one plan at a time. This one takes the place of {x}.').replace('{x}', p.replaces)}</Text></Card> : null}
         {p.plans.map(o => <Card key={o.id} style={{ marginTop: S.md }}><Text style={T.h3}>{o.name}</Text>
           <Text style={T.h2}>{o.price.display}<Text style={T.small}> / {o.period}</Text></Text>

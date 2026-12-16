@@ -1,6 +1,7 @@
 import { SupportMail } from './supportMail';
 import { applyButtons } from './buttonsOff';
 import { Levels } from './levels';
+import { payShown } from './payShown';
 import { AdsPlanPage, needsPlan, useAdsPlan } from './adsPlan';
 import { applySkyline } from './skyline';   // R190: the Skyline look while features.skyline is ON
 import { useEffect, useState } from 'react';
@@ -100,7 +101,7 @@ function Workspace() {
   else {
     const adv = acc.data;
     if (!mayOpen(adv.can, route)) body = <section className="page narrow"><h1>Your role doesn’t include this</h1><p className="muted">Ask the owner of {adv.businessName} if you need it. <a href="#/team">See your role</a></p></section>;
-    else if (f?.adsManagerPlan === true && (seg[0] === 'plan' || needsPlan(plan.data, seg))) body = <AdsPlanPage q={plan} />;
+    else if (f?.adsManagerPlan === true && (seg[0] === 'plan' || needsPlan(plan.data, seg))) body = <AdsPlanPage q={plan} pay={payShown(cfg.data, 'subscription')} />;
     else if (seg[0] === 'campaigns' && seg[1] && seg[2] === 'preview') body = <Preview id={seg[1]} />;
     else if (seg[0] === 'compose' && pageOn(f, 'adworks.compose')) body = <Compose />;
     else if (seg[0] === 'create' && pageOn(f, 'adworks.newCampaigns')) body = <CreateHub adv={adv} forms={forms} />;
@@ -130,7 +131,7 @@ function Workspace() {
     else if (seg[0] === 'support' && seg[1]) body = <TicketView key={seg[1]} id={decodeURIComponent(seg[1])} />;
     else if (seg[0] === 'support') body = <Support />;
     else if (seg[0] === 'website-check' && f?.siteCheck === true) body = <SiteCheck />;
-    else if (seg[0] === 'trustcheck' && (trust || advType)) body = <TrustcheckPage showType={advType} account={adv as TrustAccount} />;
+    else if (seg[0] === 'trustcheck' && (trust || advType)) body = <TrustcheckPage showType={advType} account={adv as TrustAccount} pay={payShown(cfg.data, 'service')} />;
     else if (seg[0] === 'ai' && ai) body = <AiInsights />;
     else if (seg[0] === 'measure' && measure) body = <Measure />;
     else if (seg[0] === 'ab-tests' && abTests) body = <AbTests />;
@@ -162,7 +163,7 @@ function Workspace() {
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Ads Manager">
         {ent.data && <a href="#/company" aria-current={active === '/company' ? 'page' : undefined} onClick={() => setMenu(false)}>Company</a>}
-        {!limited && grouped(([...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'Ad suggestions'] as const] : []), ...(f?.adsManagerPlan === true ? [['/plan', 'Plan'] as const] : []), ...(f?.siteCheck === true ? [['/website-check', 'Check my website'] as const] : []), ...(f?.adPictures === true ? [['/ad-pictures', 'Ad pictures'] as const] : []), ...(devOn(f) ? [['/developers', 'Developers'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : []), ...MORE.filter(([p]) => forms || p !== '/forms')] as Item[]).filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p))).map(([name, xs]) => <div key={name} className="side__group" role={name ? 'group' : undefined} aria-label={name || undefined}>
+        {!limited && grouped(([...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'Ad suggestions'] as const] : []), ...(f?.adsManagerPlan === true && (payShown(cfg.data, 'subscription') || (plan.data?.why === 'plan' && plan.data.open)) ? [['/plan', 'Plan'] as const] : []), ...(f?.siteCheck === true ? [['/website-check', 'Check my website'] as const] : []), ...(f?.adPictures === true ? [['/ad-pictures', 'Ad pictures'] as const] : []), ...(devOn(f) ? [['/developers', 'Developers'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : []), ...MORE.filter(([p]) => forms || p !== '/forms')] as Item[]).filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p))).map(([name, xs]) => <div key={name} className="side__group" role={name ? 'group' : undefined} aria-label={name || undefined}>
           {name ? <span className="side__name" aria-hidden="true">{name}</span> : null}{xs.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}</div>)}
         {me.data && <div className="nav-switch"><ModePick cfg={cfg.data} /><AccountSwitcher current={me.data.handle} /></div>}   {/* phones: the business switch lives in the menu (vibeloop3 360 check) */}
         <SiteMenu look={site} />

@@ -56,6 +56,7 @@ import { BudgetChange } from './budgetChange';
 import { HoldCard, loadOptions, Open } from './shop';
 import { noTimes, peopleText, placeText, shows, timesOut, timesText } from './shopModel';
 import { AutoTopup, BusinessEvents, PublicPage } from './bizTools';
+import { payShown } from './payShown';
 import { BusinessApi } from './bizApi';
 import { onDevSite } from './devModel';
 
@@ -935,7 +936,7 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
   const b = useLoad(() => api<Billing>('/business/billing'), []);
   const [amt, setAmt] = useState(String((adv.policy?.minTopup ?? 50000) / 100));
   const top = useAction(); const save = useAction();
-  const topupOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => pageOn(c?.features, 'adworks.walletTopup')).catch(() => true), []).data !== false;   // 12 Dec sweep
+  const topupOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => pageOn(c?.features, 'adworks.walletTopup') && payShown(c, 'ad_topup')).catch(() => false), []).data === true;   // 12 Dec sweep
   const [gstin, setGstin] = useState<string | null>(null);
   // L1485 (vibeloop9): a promo code gives ad credit; the box shows only while LoopVib has adCoupons on. Owner only on the server (biz_access).
   const promoOn = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').then(c => c?.features?.adCoupons === true).catch(() => false), []);
@@ -959,15 +960,15 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
     <section data-mscreen="BillingPage" className="page">
       <h1>Billing</h1>
       <div className="stats"><Stat label="Ad wallet" value={rupees(adv.wallet)} />{b.data && <Stat label="Spendable" value={rupees(b.data.spendable)} note="Wallet plus any approved credit line" />}{b.data?.setAside != null ? <><Stat label="Set aside" value={rupees(b.data.setAside)} note="What your campaigns may still spend" /><Stat label="Free for a new campaign" value={rupees(b.data.freeForNew ?? 0)} /></> : null}{b.data?.creditLimit ? <Stat label="Credit line" value={rupees(b.data.creditLimit)} note={b.data.creditTermsDays ? `Invoices are due in ${b.data.creditTermsDays} days` : undefined} /> : null}</div>
-      <div className="card">
-        <h2>Add funds</h2>
-        <p className="muted small">Prepaid ad credit for your own Glow campaigns only — not transferable and can’t be cashed out. Your wallet is credited only after the payment provider confirms the payment to our server (closing the payment page doesn’t charge twice; retrying reuses nothing that was paid). Test mode until LoopVib enables live payments.</p>
-        <div className="row row--field">
+      {(topupOn || promoOn.data) && <div className="card">
+        <h2>{topupOn ? 'Add funds' : 'Ad credit'}</h2>
+        {topupOn && <p className="muted small">Prepaid ad credit for your own Glow campaigns only — not transferable and can’t be cashed out. Your wallet is credited only after the payment provider confirms the payment to our server (closing the payment page doesn’t charge twice; retrying reuses nothing that was paid). Test mode until LoopVib enables live payments.</p>}
+        {topupOn && <div className="row row--field">
           <Field label="Amount (₹)"><input type="number" min={1} step="1" value={amt} onChange={e => setAmt(e.target.value)} /></Field>
-          {topupOn && <button className="btn btn--primary" disabled={top.busy || adv.status !== 'verified'} onClick={topup}>{top.busy ? 'Opening checkout…' : `Pay ${rupees(Math.round(Number(amt) * 100) || 0)}`}</button>}
-        </div>
-        {adv.policy && <p className="muted small">Minimum {rupees(adv.policy.minTopup)}</p>}
-        {adv.status !== 'verified' && <p className="small">Available once your business is verified.</p>}
+          {<button className="btn btn--primary" disabled={top.busy || adv.status !== 'verified'} onClick={topup}>{top.busy ? 'Opening checkout…' : `Pay ${rupees(Math.round(Number(amt) * 100) || 0)}`}</button>}
+        </div>}
+        {topupOn && adv.policy && <p className="muted small">Minimum {rupees(adv.policy.minTopup)}</p>}
+        {topupOn && adv.status !== 'verified' && <p className="small">Available once your business is verified.</p>}
         {promoOn.data && <form className="row" onSubmit={e => { e.preventDefault(); redeem(); }}>
           <Field label="Promo code" hint="Ad credit from LoopVib. It pays for ads only and can’t be refunded or cashed out."><input value={code} onChange={e => setCode(e.target.value)} maxLength={40} autoComplete="off" /></Field>
           <button className="btn" disabled={promo.busy || code.trim().length < 4}>{promo.busy ? 'Checking…' : 'Use code'}</button>
@@ -975,8 +976,8 @@ export function BillingPage({ adv, refresh }: { adv: Advertiser; refresh: () => 
         {promo.err && <FormError err={promo.err} />}
         {gotPromo != null && <p className="small" role="status">{rupees(gotPromo)} of promo credit was added to your ad wallet.</p>}
         <FormError err={top.err} />
-      </div>
-      <AutoTopup min={adv.policy?.minTopup ?? 50000} />
+      </div>}
+      <AutoTopup min={adv.policy?.minTopup ?? 50000} pay={topupOn} />
       <Gate q={b}>{bd => (
         <form className="card" onSubmit={e => { e.preventDefault(); save.run(async () => {
           b.setData(await api<Billing>('/business/billing', { method: 'PUT', body: { gstin: gstin ?? bd.gstin ?? '', stateCode: bd.stateCode ?? '', spendLimitMonth: bd.spendLimitMonth ?? null,

@@ -1,5 +1,5 @@
 import { Icon } from '../components/Icon';
-import { On, pathHidden, sectionOff, useSiteLook } from '../lib/siteLook';
+import { On, pathHidden, payShown, sectionOff, useSiteLook } from '../lib/siteLook';
 import { skyShot } from '../lib/skyShots';
 import { config } from '../config';
 import { CtaBand, CtaLink, Crumbs, Faq, ShotGallery, Visual, SiteLink } from '../components/ui';
@@ -85,6 +85,7 @@ export function Creators() {
 }
 
 export function Business() {
+  const look = useSiteLook();
   return (
     <>
       <Crumbs trail={[{ label: 'Business' }]} />
@@ -111,7 +112,7 @@ export function Business() {
             { icon: 'people', title: 'Work with creators', body: 'Collaborate with creators on posts and videos, with both names on the work.', to: '/creators' },
             { icon: 'loops', title: 'Test before you launch', body: 'Use drafts to get reactions from a small group before a campaign goes public.', to: '/features/loops' },
             { icon: 'persona', title: 'Keep work and personal apart', body: 'Use Facets so customers see your work face and friends see the rest.', to: '/features/personas' },
-            { icon: 'megaphone', title: 'Advertise with Ads Manager', body: 'Set up a business account in the app, fund an ad wallet and promote your posts — with GST invoices and lead forms.', to: '/advertisers' },
+            { icon: 'megaphone', title: 'Advertise with Ads Manager', body: payShown(look, 'ad_topup') ? 'Set up a business account in the app, fund an ad wallet and promote your posts — with GST invoices and lead forms.' : 'Set up a business account in the app, plan campaigns and collect leads with your own forms.', to: '/advertisers' },
             { icon: 'spark', title: 'Festival posters', body: 'Make Diwali, Pongal, Onam or Eid offers and event invitations on your own photos with Festcraft.', to: '/features/festcraft' },
           ]} />
         </div>
@@ -156,7 +157,7 @@ export function Advertisers() {
             {[
               ['One LoopVib account', 'Sign in with the LoopVib account you already use. There is no separate advertiser password, and two-step sign-in works here too.'],
               ['Campaigns end to end', 'Draft, pick a post or your profile, choose an objective, audience (state, district, PIN code, language, interests) and budget in ₹, then submit for review.'],
-              ['Prepaid ad wallet', 'Top up in rupees through a licensed payment provider. The wallet is credited only after the provider confirms the payment — never on a screenshot.'],
+              ...(payShown(look, 'ad_topup') ? [['Prepaid ad wallet', 'Top up in rupees through a licensed payment provider. The wallet is credited only after the provider confirms the payment — never on a screenshot.']] : []),
               ['Leads and app installs', 'Consent-based lead forms with a receipt for the person who answers, and app-install campaigns that count an install only when it is verified.'],
               ['GST invoices', 'Add your GSTIN for tax invoices with input credit. Monthly statements and invoices stay in Billing.'],
               ['Teams and agencies', 'Invite colleagues with roles, switch between the businesses you manage, and keep each client separate.'],
@@ -165,7 +166,7 @@ export function Advertisers() {
           <div className="grid grid--2" style={{ marginTop: 'var(--s-6)' }}>
             {[
               ['ads-web-create', 'Create: ad campaign, post to Glow, app installs or a lead form'],
-              ['ads-web-billing', 'Billing: prepaid ₹ wallet, GSTIN and tax invoices'],
+              ...(payShown(look, 'ad_topup') ? [['ads-web-billing', 'Billing: prepaid ₹ wallet, GSTIN and tax invoices']] : []),
             ].map(([f, cap]) => (
               <figure key={f} className="card" style={{ padding: 0, overflow: 'hidden', margin: 0 }}>
                 <picture><source srcSet={skyShot(`/screens/${f}.jpg`, sky).replace(/\.jpg$/, '.webp')} type="image/webp" /><img src={skyShot(`/screens/${f}.jpg`, sky)} alt={`Ads Manager on the web — ${cap}`} loading="lazy" width={1366} height={860} style={{ width: '100%', height: 'auto', display: 'block' }} /></picture>
@@ -197,7 +198,7 @@ export function Advertisers() {
           <H2 id="ajourney">How it works</H2>
           <ol className="steps steps--4">
             <li><h3>Set up your business</h3><p>Create a business account in Ads Manager and start verification — you can draft campaigns while it's reviewed.</p></li>
-            <li><h3>Set your budget</h3><p>Ads are paid from an ad wallet. You can add money once you're verified and LoopVib has opened payments. Billing keeps your spend limit and invoices.</p></li>
+            <li><h3>Set your budget</h3><p>{payShown(look, 'ad_topup') ? 'Ads are paid from an ad wallet. You can add money once you\'re verified. Billing keeps your spend limit and invoices.' : 'Choose how much a campaign may use and for how many days. Billing keeps your spend limit and invoices.'}</p></li>
             <li><h3>Build a campaign</h3><p>Pick a post to promote, choose an objective and an audience within our rules — adults-only where required.</p></li>
             <li><h3>Review, run, measure</h3><p>Campaigns are reviewed before they run. Track delivery and collect Leads from your lead forms.</p></li>
           </ol>
