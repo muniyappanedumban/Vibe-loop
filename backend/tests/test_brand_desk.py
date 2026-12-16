@@ -113,6 +113,14 @@ def test_one_number_finds_one_record_for_whom_it_is(client, admin):
     with SessionLocal() as db: kv_put(db, "staff_scope", uid, {"zones": ["TN"]}); db.commit()
     assert find(h, "ord_find1") == []
 
+def test_a_coupon_is_found_by_its_whole_code(client, admin, monkeypatch):
+    monkeypatch.setitem(BASE["features"], "adminFindById", True); from app.cache import cache; cache.clear()
+    with SessionLocal() as db: kv_put(db, "coupon", "FINDME20", {"endedAt": None}); db.commit()
+    find = lambda h, q: client.get("/admin/exact", params={"q": q}, headers=h).json().get("items")      # noqa: E731
+    assert [(x["id"], x["desk"]) for x in find(admin, "findme20")] == [("FINDME20", "coupons")] and find(admin, "FINDME") == [] and find(admin, "sbk_nothing") == []
+    h, _ = staff(client, "u5@demo.vibeloop.app", "support"); assert find(h, "FINDME20") == []
+    with SessionLocal() as db: db.delete(db.get(M.KV, ("coupon", "FINDME20"))); db.commit()
+
 def test_the_people_list_by_group_plan_and_check(client, admin):
     g = lambda **k: client.get("/admin/users", params=k, headers=admin)
     assert g(group="creator:*").status_code == 200 and all(x["role"] == "creator" for x in g(group="creator:*").json()) and g(group="club:red").status_code == 400

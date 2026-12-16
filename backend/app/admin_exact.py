@@ -41,6 +41,7 @@ def _desk(db: Session, a: M.User, key: str, rid: str) -> dict | None:
     return {"kind": "order", "id": rid, "desk": key, "title": r["title"], "sub": d.name}
 
 def _order(db: Session, a: M.User, q: str) -> list[dict]:
+    if re.fullmatch(r"sbk_\w{4,36}", q): return [x] if (x := _desk(db, a, "home-visits", q)) else []      # a visit at home; the desk is there when Home services is
     m = NUMBER.fullmatch(q.upper())
     if not m: return []
     n = f"{m[1]}-{m[2]}-{m[3]}"
@@ -64,6 +65,11 @@ def _bill(db: Session, q: str) -> list:
     from .models_ads import Advertiser
     from .routes_ad_billing import AdInvoice as I
     return [(i.id, i.number, "Bill for ads", db.scalar(select(Advertiser.owner_id).where(Advertiser.id == i.advertiser_id))) for i in db.scalars(select(I).where(func.upper(I.number) == q.upper()))]
+
+@finder("finance.read", "coupons")
+def _coupon(db: Session, q: str) -> list:
+    from .coupons import ADNS, NS
+    return [(r.key, r.key, "Coupon code" if r.ns == NS else "Code for ad credit", None) for r in db.scalars(select(M.KV).where(M.KV.ns.in_((NS, ADNS)), M.KV.key == q.upper()))]
 
 def _record(db: Session, a: M.User, q: str) -> list[dict]:
     from .staff_security import outside_zones, staff_zones
