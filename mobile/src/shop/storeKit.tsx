@@ -34,6 +34,7 @@ export function useStore(id: string) {
 
 type Door = { to: string; icon: IconName; name: string; page: Parameters<typeof sees>[1]; sw?: string };
 export const DOORS = (): Door[] => [
+  { to: 'ShopStoreOneList', icon: 'layers', name: $t(K + 'ol_title', 'All orders in one list'), page: 'orders', sw: 'ownStore' }, { to: 'ShopStoreGrow', icon: 'chart', name: $t(K + 'gr_title', 'Grow my store'), page: 'products', sw: 'ownGrow' },
   { to: 'ShopStoreOrders', icon: 'archive', name: $t(K + 'orders', 'Orders'), page: 'orders' }, { to: 'ShopStoreProducts', icon: 'shop', name: $t(K + 'products', 'Products'), page: 'products' }, { to: 'ShopStoreStock', icon: 'layers', name: $t(K + 'stock', 'Stock'), page: 'stock' },
   { to: 'ShopStoreKitchen', icon: 'flame', name: $t(K + 'kitchen', 'Kitchen'), page: 'kitchen', sw: 'shopKitchen' }, { to: 'ShopPrints', icon: 'archive', name: $t(K + 'print_jobs', 'Printing'), page: 'visits', sw: 'shopPrint' }, { to: 'ShopBookings', icon: 'calendar', name: $t(K + 'visits', 'Bookings'), page: 'visits', sw: 'shopBookings' },
   { to: 'ShopStoreOffers', icon: 'gift', name: $t(K + 'offers', 'Offers'), page: 'offers', sw: 'shopOffers' }, { to: 'ShopStoreMoney', icon: 'wallet', name: $t(K + 'money', 'Money'), page: 'money' },
