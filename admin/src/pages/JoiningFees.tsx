@@ -5,6 +5,7 @@ import { KIT } from '../App';
 import { api, useApi, useSettingsChanged } from '../api';
 import { ask } from '../Ask';
 import { LISTS, nowWords, placeWords, rupee, toPaise, type Kind, type Places } from '../joinModel';
+import { PayReady } from './PayReady';
 import { MoneyPauses } from './RefundRequests';
 import { PendingPublish, PriceRules, shown, type Change } from './PriceParts';
 
@@ -19,14 +20,18 @@ const when = (ms: number) => new Date(ms).toLocaleString('en-IN', { timeZone: 'A
 
 export function JoiningFees() {
   const { Card } = KIT; const j = useApi<Join>('/admin/join'); const kinds = useApi<{ items: Row[] }>('/admin/account-kinds');
-  const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? [];
+  const perms = useApi<{ perms: string[] }>('/admin/me/permissions').data?.perms ?? []; const [more, setMore] = useState(/[?&]more=1/.test(location.hash));
   return <div className="grid">
-    <p className="muted small">Four things stay apart: the joining fee, the verification check, a plan, and single tools. Paying for one never buys another. Accounts that were here before the switch went on pay nothing. An account opens only when the payment company has told our server.</p>
-    {j.error ? <Card title="Joining and fees"><p className="muted">{j.error}</p><button className="btn sm ghost" onClick={j.reload}>Try again</button></Card> : !j.data ? <p className="loading">Loading…</p> : <><Fees j={j.data} may={perms} reload={() => { j.reload(); kinds.reload(); }} /><People counts={j.data.counts} write={perms.includes('finance') || perms.includes('finance.write')} changed={j.reload} />{j.data.settings ? <Rules key={JSON.stringify(j.data.settings)} s={j.data.settings} may={perms.includes('finance') || perms.includes('finance.write')} done={j.reload} /> : null}</>}
+    <PayReady />
     <MoneyPauses />
+    <div className="row"><button className="btn" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Close more settings' : 'More settings'}</button><span className="muted small">Joining fee, places, times, bills, texts, and what each account gets. Nothing here has to be set.</span></div>
+    {more ? <>
+    {j.error ? <Card title="Joining and fees"><p className="muted">{j.error}</p><button className="btn sm ghost" onClick={j.reload}>Try again</button></Card> : !j.data ? <p className="loading">Loading…</p> : <><Fees j={j.data} may={perms} reload={() => { j.reload(); kinds.reload(); }} /><People counts={j.data.counts} write={perms.includes('finance') || perms.includes('finance.write')} changed={j.reload} />{j.data.settings ? <Rules key={JSON.stringify(j.data.settings)} s={j.data.settings} may={perms.includes('finance') || perms.includes('finance.write')} done={j.reload} /> : null}</>}
+    <MoneyPauses more />
+    <Bills write={perms.includes('finance') || perms.includes('finance.write')} />
     <Card title="What each kind of account gets"><p className="muted small">One person can be several of these at once. The wider right wins, and a stop by staff always wins over everything.</p>
       {kinds.error ? <p className="muted">{kinds.error}</p> : !kinds.data ? <p className="muted">Loading…</p> : <table className="tbl stack"><thead><tr><th>Account</th><th>How it starts</th><th>What it opens</th><th>When it ends</th><th /></tr></thead>
-        <tbody>{kinds.data.items.map(x => <tr key={x.id}><td><b>{x.name}</b>{x.on ? null : <div className="small muted">off now</div>}</td><td className="small">{x.starts}</td><td className="small">{x.opens.join(' · ')}</td><td className="small">{x.ends}</td><td><a className="btn sm ghost" href={`#/${x.page}`}>Open</a></td></tr>)}</tbody></table>}</Card>
+        <tbody>{kinds.data.items.map(x => <tr key={x.id}><td><b>{x.name}</b>{x.on ? null : <div className="small muted">off now</div>}</td><td className="small">{x.starts}</td><td className="small">{x.opens.join(' · ')}</td><td className="small">{x.ends}</td><td><a className="btn sm ghost" href={`#/${x.page}`}>Open</a></td></tr>)}</tbody></table>}</Card></> : null}
   </div>;
 }
 
@@ -39,7 +44,7 @@ function Fees({ j, may, reload }: { j: Join; may: string[]; reload: () => void }
     await run(() => api(`/admin/config/base?why=${encodeURIComponent(r.slice(0, 300))}`, { method: 'PUT', body: { ...base, features: { ...(base.features ?? {}), [key]: !on } } }), on ? `${name}: off` : `${name}: on`); };
   const draft = (k: Kind, body: object) => run(() => api(`/admin/prices/${k.code}`, { method: 'PUT', body }), 'Saved as a draft. Ask for the second yes below');
   const coupons = base?.features?.joinCoupons === true;
-  return <><Card title="What an account costs">{msg ? <p className="small" role="status">{msg}</p> : null}
+  return <><Card title="What an account costs"><p className="muted small">The joining fee, the verification check, a plan and single tools stay apart: paying for one never buys another. Accounts that were here before the switch went on pay nothing.</p>{msg ? <p className="small" role="status">{msg}</p> : null}
     {j.missing.length ? <div className="state" role="note"><b>No fee is taken yet, whatever a switch says.</b> These texts must be ready first:<ul className="small">{j.missing.map(m => <li key={m.slug}>{m.words || m.title}</li>)}</ul><a className="btn sm ghost" href="#/legaldesk">Open the legal texts</a></div> : null}
     <table className="tbl stack"><thead><tr><th>For</th><th>Asked for</th><th>Now</th><th>Amount, GST inside</th><th /></tr></thead><tbody>{j.kinds.map(k => { const [name, how] = NAME[k.kind]; const v = typed[k.code] ?? ''; const p = toPaise(v);
       return <tr key={k.kind}><td><b>{name}</b><div className="small muted">{how}</div></td>
@@ -76,6 +81,24 @@ function Rules({ s, may, done }: { s: Settings; may: boolean; done: () => void }
     {v.places.all ? null : <div className="row wrap">{LISTS.map(([k, l, eg]) => <label key={k} className="small">{l} <input placeholder={eg} value={typed[k] ?? ''} disabled={!may} onChange={e => setTyped({ ...typed, [k]: e.target.value })} /></label>)}</div>}
     <div className="row wrap mt"><label className="small">How the place counts <select value={v.placeCounts} disabled={!may} onChange={e => setV({ ...v, placeCounts: e.target.value as Settings['placeCounts'] })}>{COUNTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
       <button className="btn sm prism" disabled={!may || busy || same} onClick={() => void save()}>Ask for the second yes</button></div></Card>;
+}
+
+type BillSet = { words: string; logo: boolean; kinds: { kind: string; name: string; auto: boolean }[]; photoReady: boolean };
+const BILL_PARTS: [string, string, string][] = [['transactions', 'One page with all payments', 'What a person paid, what came back and what is waiting.'], ['billPhoto', 'A bill as a picture', 'Besides the PDF.'], ['billSend', 'Send a bill in Hush', 'The person picks the chat and taps Send.'], ['billHush', 'The bill comes by itself into Hush', 'After the confirmed payment, once, only to who paid. Each person can turn it off.'], ['rajiBills', 'RAJI finds bills', 'Only the person’s own. It sends only after their tap.']];
+/** Bills (backend transactions.py, REST_23 Z3): one switch for each part, the words and logo on a bill, which kinds come by themselves, and one bill again. */
+function Bills({ write }: { write: boolean }) {
+  const { Card, Toggle } = KIT; const r = useApi<BillSet>('/admin/bills'); const layers = useApi<{ layers: Record<string, Base> }>('/admin/config/layers'); useSettingsChanged(layers.reload); const base = layers.data?.layers.base;
+  const [words, setWords] = useState<string | null>(null), [order, setOrder] = useState(''), [busy, setBusy] = useState(false), [msg, setMsg] = useState(''); const d = r.data;
+  const go = async (q: string, f: (why: string) => Promise<unknown>, done: string) => { const reason = (await ask(q))?.trim(); if (!reason || reason.length < 5) return; setBusy(true); setMsg(''); try { await f(reason.slice(0, 300)); setMsg(done); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); r.reload(); layers.reload(); } };
+  const put = (body: object) => go('Why this change? (kept in the history)', reason => api('/admin/bills', { method: 'PUT', body: { ...body, reason } }), 'Saved');
+  return <Card title="Bills">{msg ? <p className="small" role="status">{msg}</p> : null}
+    {BILL_PARTS.map(([k, n, s]) => { const on = base?.features?.[k] === true; return <div key={k} className="frow"><div className="grow"><b>{n}</b><div className="small muted">{s}{k === 'billPhoto' && d && !d.photoReady ? ' The server can’t make pictures yet.' : ''}</div></div>
+      <Toggle label={n} on={on} disabled={busy || !base} onClick={() => void go(`Switch “${n}” ${on ? 'off' : 'on'} for everyone? Why?`, reason => api(`/admin/config/base?why=${encodeURIComponent(reason)}`, { method: 'PUT', body: { ...base, features: { ...(base?.features ?? {}), [k]: !on } } }), `${n}: ${on ? 'off' : 'on'}`)} /></div>; })}
+    <p className="small muted">Only for some people or places: <a href="#/accessdesk">Access & Credits</a>. A person can always open what they paid for, also when all of this is off.</p>
+    {r.error ? <p className="muted small">{r.error}</p> : !d ? <p className="muted">Loading…</p> : <><div className="row wrap"><input aria-label="Words on every bill" placeholder="Words on every bill (optional)" maxLength={200} value={words ?? d.words} disabled={!write} onChange={e => setWords(e.target.value)} /><button className="btn sm" disabled={!write || busy || words === null || words === d.words} onClick={() => void put({ words: words!.trim() })}>Save the words</button>
+        <label className="small"><input type="checkbox" checked={d.logo} disabled={!write || busy} onChange={() => void put({ logo: !d.logo })} /> The logo on the bill</label></div>
+      <details><summary className="small">Which bills come by themselves into Hush</summary><div className="row wrap">{d.kinds.map(k => <label key={k.kind} className="small"><input type="checkbox" checked={k.auto} disabled={!write || busy} onChange={() => void put({ kinds: { [k.kind]: !k.auto } })} /> {k.name}</label>)}</div></details>
+      <div className="row wrap mt"><input aria-label="Number of the payment" placeholder="ord_… (number of the payment)" value={order} onChange={e => setOrder(e.target.value)} /><button className="btn sm ghost" disabled={!write || busy || !/^ord_\w+$/.test(order.trim())} onClick={() => void go('Send this bill once more to who paid? Why?', reason => api(`/admin/bills/${encodeURIComponent(order.trim())}/again`, { method: 'POST', body: { reason } }), 'The bill is in their Hush again')}>Send a bill again</button></div></>}</Card>;
 }
 
 function Past({ code }: { code: string }) {
