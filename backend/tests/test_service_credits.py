@@ -73,3 +73,17 @@ def test_cap_and_no_transfer(client, riya, sandbox):
     assert q.status_code == 400 and "capped" in q.json()["detail"]
     paths = set(client.get("/openapi.json").json()["paths"]) if client.get("/openapi.json").status_code == 200 else {getattr(r, "path", "") for r in client.app.routes}
     assert not any("credit" in p and ("transfer" in p or "withdraw" in p or "cashout" in p) for p in paths)
+
+
+def test_bonus_on_a_pack_set_by_the_admin(client, riya, sandbox):
+    from app import models as M
+    def pct(n):
+        with SessionLocal() as db: r = db.get(M.KV, ("money", "settings")); db.merge(M.KV(ns="money", key="settings", value={**((r.value if r else None) or {}), "packBonusPct": n})); db.commit()
+    pct(20)
+    try: oid = buy_pack(client, riya).get("orderId")
+    finally: pct(0)
+    c = client.get("/me/service-credits", headers=riya).json(); assert c["available"] == 3000 and {e["note"] for e in c["entries"]} >= {"credit pack", "bonus credits"}
+    with SessionLocal() as db:
+        oid = oid or db.scalar(SC.select(SC.ServiceCreditEntry.ref).where(SC.ServiceCreditEntry.note == "bonus credits")); line = int(db.scalar(SC.select(SC.ServiceCreditEntry.idem).where(SC.ServiceCreditEntry.idem.like(f"topup:{oid}:%"))).split(":")[-1])
+        assert SC.topup(db, "usr_riya", 2500, oid, line) is None and SC.pack_left(db, "usr_riya", oid) == 3000      # told twice: once only; a full refund takes the bonus too
+        SC.bonus_back(db, "usr_riya", oid, "d1"); SC.bonus_back(db, "usr_riya", oid, "d1"); db.commit(); assert SC.balance(db, "usr_riya")["available"] == 2500

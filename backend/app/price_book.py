@@ -757,6 +757,7 @@ def _packs_disputed(db: Session, o: M.Order, d: dict, lines: list[str] | None):
     took = min(d.get("amount") or o.amount, o.amount)
     def lost(n: int):
         held = SC.settle_disputed(db, o.user_id, d["id"], n); gone = min(n, sum(x["amount"] for x in packs)) - held - SC.refunded(db, o.user_id, o.id)
+        if n: SC.bonus_back(db, o.user_id, o.id, d["id"])
         if gone > 0:
             from .pay_orders import alert
             alert(db, o, f"dispute {d['id']} was lost, but {gone} of the service credits it paid for are already used")

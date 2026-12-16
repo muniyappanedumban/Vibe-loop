@@ -48,13 +48,14 @@ def connect(cfg: dict, timeout: float = 15):
         yield s
 
 
-def send_note(cfg: dict, *, to: str, subject: str, body: str) -> dict:
+def send_note(cfg: dict, *, to: str, subject: str, body: str, pdf: tuple[str, bytes] | None = None) -> dict:
     """A plain notice in fixed words: no link, no code."""
     if (to or "").lower().endswith(".invalid"): return {"ok": False, "message": "no address"}      # an account made by its number alone (auth_otp.NOMAIL): nothing is mailed
     m = EmailMessage()
     m["From"] = formataddr((cfg.get("fromName") or "LoopVib", cfg["fromEmail"])) if "<" not in cfg["fromEmail"] else cfg["fromEmail"]
     m["To"], m["Subject"] = to, subject
     m.set_content(body)
+    if pdf: m.add_attachment(pdf[1], maintype="application", subtype="pdf", filename=pdf[0])
     try:
         with connect(cfg) as s: s.send_message(m)
         return {"ok": True, "message": "sent"}
