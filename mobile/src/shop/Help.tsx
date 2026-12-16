@@ -11,7 +11,7 @@ import { confirm } from '../lib/dialog';
 import { inr } from '../lib/locale';
 import { uploadMedia } from '../lib/uploads';
 import { C, R, S, T } from '../theme/tokens';
-import { openOwn } from '../lib/ownApps';
+import { openOwnById } from '../lib/ownApps';
 import { keep, type HelpAnswer, type HelpRow } from './storeApi';
 import { Pic, failed, hasPage, useLoad, wrap, goTo } from './storeKit';
 import { hostOf } from './storeRules';
@@ -34,7 +34,7 @@ export function ShopHelp({ navigation, route }: any) {
     catch (e) { if (live.current) { setQ(text); show(failed(e), 'err'); } } finally { if (live.current) setBusy(false); } };
   const rec = useVoiceRecorder(async f => { try { const up = await uploadMedia(f.uri, 'audio/m4a', 'voice.m4a'); ask('', up.url); } catch (e) { show(failed(e), 'err'); } }, m => show(m, 'err'));
   useEffect(() => () => { live.current = false; Speech.stop(); }, []); useEffect(() => { if ((side === 'own' ? ownOn : h.v?.raji) && p.ask && !asked.current) { asked.current = true; ask(String(p.ask)); } }, [h.v]);
-  const go = async (r: HelpRow) => { if (r.app) { if (!(await openOwn(r.app).catch(() => false))) show($t(K + 'h_noapp', 'The app can not be opened here right now.'), 'err'); } else if (r.url) { if (await confirm({ title: $t(K + 'p_out_t', 'Open {host}?').replace('{host}', hostOf(r.url)), message: $t(K + 'h_out', 'This page is not from LoopVib.'), ok: $t(K + 'p_out_ok', 'Open') })) Linking.openURL(r.url).catch(() => {}); } else if (r.to) navigation.navigate(r.to, r.params); };
+  const go = async (r: HelpRow) => { if (r.app) { if (!(await openOwnById(r.app).catch(() => false))) show($t(K + 'h_noapp', 'The app can not be opened here right now.'), 'err'); } else if (r.url) { if (await confirm({ title: $t(K + 'p_out_t', 'Open {host}?').replace('{host}', hostOf(r.url)), message: $t(K + 'h_out', 'This page is not from LoopVib.'), ok: $t(K + 'p_out_ok', 'Open') })) Linking.openURL(r.url).catch(() => {}); } else if (r.to) navigation.navigate(r.to, r.params); };
   const person = () => { const said = lines.filter((l): l is { me: true; text: string } => l.me).map(l => l.text); navigation.navigate('ContactSupport', { subject: said[said.length - 1] ?? '', details: lines.map(l => (l.me ? l.text : `RAJI: ${l.say}`)).join('\n') }); };
   const d = h.v, raji = side === 'own' ? ownOn : d?.raji, spoken = side === 'own' ? raji : d?.voice, can = (to: string) => hasPage(navigation, to); const name = d?.stores.find(s => s.id === storeId)?.name;
   return <View style={{ flex: 1 }}><Screen><Header title={side === 'store' ? $t(K + 'h_store', 'Help for my store') : $t(K + 'help', 'Help')} sub={name ?? (raji ? $t(K + 'h_sub', 'RAJI answers day and night') : undefined)} />

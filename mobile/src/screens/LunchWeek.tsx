@@ -7,7 +7,7 @@ import { same, scope } from '../lib/accountScope';
 import { call, online } from '../lib/api';
 import { t as $t, useSwitch } from '../lib/config';
 import { inr } from '../lib/locale';
-import { openOwn } from '../lib/ownApps';
+import { openOwnById } from '../lib/ownApps';
 import { usePulled } from '../lib/usePulled';
 import { toPaise } from '../shop/storeRules';
 import { C, S, T } from '../theme/tokens';
@@ -28,7 +28,7 @@ export function LunchWeek() {
   const save = () => run(async () => { if (!w) return; if (WORK.some(d => cost(d) === undefined) || most === undefined) throw new Error($t(K + 'amount', 'Write an amount, like 90'));
     take(await call<Week>('PUT', '/me/lunch-week', { days: Object.fromEntries(WORK.map(d => [d, { what: w.days[d].what.trim(), price: cost(d) || null, skip: w.days[d].skip }])), limit: most || null, ask: w.ask, askAt: w.askAt, lunchAt: w.lunchAt })); show($t(K + 'saved', 'Saved')); });
   const today = w && (WORK as readonly string[]).includes(w.today) ? w.days[w.today as Day] : null;
-  const say = (go: 'yes' | 'skip') => run(async () => { setW(await call<Week>('POST', '/me/lunch-week/today', { do: go })); if (go === 'yes' && w?.app && !(await openOwn(w.app.id))) show($t(K + 'closed', 'The app can not be opened here right now.'), 'err'); });
+  const say = (go: 'yes' | 'skip') => run(async () => { setW(await call<Week>('POST', '/me/lunch-week/today', { do: go })); if (go === 'yes' && w?.app && !(await openOwnById(w.app.id))) show($t(K + 'closed', 'The app can not be opened here right now.'), 'err'); });
   return <View style={{ flex: 1 }}><Screen><Header title={title} sub={$t(K + 'sub', 'Monday to Friday')} /><LoadState loading={!w && !err} err={err} onRetry={load} offline={!online()} />
     {w ? <>{today?.what && !today.skip && !dirty ? <Card style={{ marginBottom: S.md }}><Text style={T.h2}>{today.what}</Text><Text style={T.body}>{w.said === 'skip' ? $t(K + 'skipped', 'Not today.') : $t(K + 'today', 'Today at {t}').replace('{t}', w.lunchAt)}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>{w.app ? <Btn small title={$t(K + 'yes', 'Yes, open {app}').replace('{app}', w.app.name)} disabled={busy} onPress={() => say('yes')} /> : null}{w.said !== 'skip' ? <Btn small kind="ghost" title={$t(K + 'no', 'Not today')} disabled={busy} onPress={() => say('skip')} /> : null}</View>
