@@ -46,8 +46,8 @@ def test_ask_yes_shown_where_they_teach_and_taken_back(client, admin, riya, u1, 
     with SessionLocal() as db: assert T.seals_for(db, ["usr_riya"], "glow") == {}                                         # never a seal beside the name elsewhere
     client.put("/me/trust/seals/teacher", headers=riya, json={"showGlow": False}); assert "teacherChecked" not in host()   # the tutor's own choice
     client.put("/me/trust/seals/teacher", headers=riya, json={"showGlow": True}); assert host()["teacherChecked"] is True
-    trust_on(client, admin, teacherCheck=False); assert "teacherChecked" not in host()
-    trust_on(client, admin, teacherCheck=True)
+    trust_on(client, admin, teacherCheck=False, skillSwap=True); assert "teacherChecked" not in host()
+    trust_on(client, admin, teacherCheck=True, skillSwap=True)
     assert client.post("/admin/trust/seals/usr_riya/teacher/revoke", headers=staff, json={"reason": "The paper was not theirs"}).status_code == 200
     assert "teacherChecked" not in host() and client.get("/me/teacher-check", headers=riya).json() == {"state": "refused", "reason": "The paper was not theirs"}
 

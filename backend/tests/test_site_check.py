@@ -35,7 +35,7 @@ def test_only_with_proof_and_only_a_few_times(client, riya, web, monkeypatch):
     del web["/loopvib-check.txt"]; ok(client.post(u + "/check", headers=riya), 409); assert not ok(client.get("/business/sites", headers=riya))["items"][0]["proved"]      # the proof went away
     web["/"] = PAGE.format(t=s["tag"]); ok(client.post(u + "/prove", headers=riya)); ok(client.post(u + "/check", headers=riya)); ok(client.post(u + "/check", headers=riya), 429)
     web["/"] = "to:https://inside.example/"; ok(client.post(u + "/prove", headers=riya), 422)
-    assert ok(client.delete(u, headers=riya))["items"] == []
+    left = ok(client.delete(u, headers=riya)); assert left["items"] == []
 
 
 def test_off_is_gone(client, riya):

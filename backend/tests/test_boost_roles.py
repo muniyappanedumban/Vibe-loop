@@ -173,6 +173,7 @@ SHOP_DOORS = [
     # read by vibeloop7, 16 Dec: ad pictures of the store's own products; _store asks shop_base.store_of with the "products" role, then the switches
     "shop_many_pictures.py:make /shop/stores/{sid}/many-pictures", "shop_many_pictures.py:may /shop/stores/{sid}/many-pictures",
     # read by vibeloop1, 16 Dec: each asks shop_base.store_of first (the store's own people, the same 404 for everybody else)
+    # read by vibeloop9, 16 Dec: both start with _store, which is shop_base.store_of with the "products" role; only products of that store are taken
     "own_raji.py:grow /shop/stores/{sid}/grow", "own_raji.py:one_list /shop/stores/{sid}/one-list", "shop_banners.py:pay /shop/stores/{sid}/banners/{bid}/pay", "shop_banners.py:report /shop/stores/{sid}/banners/report",
     "own_apps.py:jobs /own-jobs", "own_apps.py:join /own-apps/{aid}/join", "own_apps.py:step /own-jobs/{jid}/{step}", "photo_paper_extras.py:film /media/moving/{name}", "routes_media.py:serve /media/{name}",
     "routes_shop.py:add_repeat /shop/repeats", "routes_shop.py:patch_repeat /shop/repeats/{rid}", "routes_shop_store.py:add_many /shop/stores/{sid}/products/many", "routes_shop_store.py:add_product /shop/stores/{sid}/products",

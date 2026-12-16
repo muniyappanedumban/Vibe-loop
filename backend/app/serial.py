@@ -99,6 +99,7 @@ def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> di
         from .more_chat import quiz_out
         d["poll"] = quiz_out(p.poll, d["poll"], p.author_id == me.id)
     if a := (pre.get("answers") or {}).get(p.id): d["answering"] = a      # the comment this video answers (commentVideoAnswer, OFF)
+    if a := (pre.get("paths") or {}).get(p.id): d["paths"] = a      # what the viewer can choose next (loopPaths, OFF)
     from .media_scope import viewer_links      # piece two: files of a post not for everybody open only by this viewer's link (and the rule again at serve)
     urls = {p.media_url, *((x or {}).get("url") for x in (p.media or []) if isinstance(x, dict))}
     d["view"] = {u: s for u in urls if isinstance(u, str) and (s := viewer_links(db, u, me.id)) != u}
@@ -239,6 +240,7 @@ def preload_posts(db: Session, posts: list, me: M.User | None = None) -> dict:
     out = {"reacts": {}, "comments": {}, "ccount": {}, "hide": set(), "authors": {}, "away": __import__("app.leaving", fromlist=["Away"]).Away(db, me) if me is not None else Leaving(db)}   # owner's rule: inline comments of anyone away (blocked, leaving, deactivated, pending deletion) are not shown
     if not ids: return out
     from .social_extras import answers; out["answers"] = answers(db, ids, out["away"])
+    from .loop_paths import choices; out["paths"] = choices(db, ids, me)
     out["reacts"] = _reacts(db, ids)
     out["hide"], out["hidem"] = _author_flags(db, posts)
     out["comments"], out["ccount"] = _inline_comments(db, ids, me)

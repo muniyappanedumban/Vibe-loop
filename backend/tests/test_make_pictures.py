@@ -24,7 +24,7 @@ def test_a_picture_in_every_size(client, admin, on):
     from app.ad_pictures import SIZES
     for s, (w, h) in SIZES.items():
         r = client.post("/admin/make/draw", headers=admin, json=say(size=s, title="A long first line that has to become smaller to fit in here")); assert r.status_code == 200, r.text
-        assert Image.open(io.BytesIO(base64.b64decode(r.json()["png"]))).size == (w, h)
+        made = Image.open(io.BytesIO(base64.b64decode(r.json()["png"]))); assert made.size == (w, h)
     if features.check("raqm"): assert client.post("/admin/make/draw", headers=admin, json=say(title="தீபாவளி சலுகை")).status_code == 200
 
 

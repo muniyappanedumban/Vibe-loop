@@ -27,7 +27,7 @@ def test_a_dish_only_from_the_apps_own_address(own, monkeypatch):      # noqa: F
     with SessionLocal() as db: p = db.get(M.Post, "p_dish1"); p.canvas = {"dish": {**b, "app": OP.WAY["food"], "url": "https://evil.example/d"}}; db.commit()
     assert ok(x.c.get("/posts/p_dish1/dish", headers=x.buyer))["dish"] is None      # a made-up post can't send anybody elsewhere
     monkeypatch.setitem(BASE["features"], OP.DISH, False); from app.cache import cache; cache.clear()
-    assert ok(x.c.delete("/posts/p_dish1/dish", headers=me))["dish"] is None
+    left = ok(x.c.delete("/posts/p_dish1/dish", headers=me)); assert left["dish"] is None
 
 
 def test_the_event_plan(client, monkeypatch):
@@ -41,13 +41,13 @@ def test_the_event_plan(client, monkeypatch):
     a = client.post(f"{url}/food", headers=h[ADMIN], json={"title": "Biryani party pack", "place": "Salem Biryani House", "price": 240000}).json()["food"][0]; b = next(f for f in client.post(f"{url}/food", headers=h[OWNER], json={"title": "8 pizzas"}).json()["food"] if f["title"] == "8 pizzas")
     for who in (OWNER, ADMIN): v = client.put(f"{url}/me", headers=h[who], json={"food": b["id"], "paid": True}).json()
     assert v["food"][0]["id"] == b["id"] and v["food"][0]["votes"] == 2 and v["paid"] == 2 and v["iPaid"]
-    assert client.put(f"{url}/me", headers=h[MEM], json={"food": "nothing"}).status_code == 404 and client.delete(f"{url}/food/{a['id']}", headers=h[MEM]).status_code == 404
-    assert client.delete(f"{url}/food/{a['id']}", headers=h[ADMIN]).status_code == 200
+    assert client.put(f"{url}/me", headers=h[MEM], json={"food": "nothing"}).status_code == 404; gone = client.delete(f"{url}/food/{a['id']}", headers=h[MEM]); assert gone.status_code == 404
+    gone = client.delete(f"{url}/food/{a['id']}", headers=h[ADMIN]); assert gone.status_code == 200
     with SessionLocal() as db: w = db.get(M.User, ids[ADMIN]); w.suspended = True; db.commit()
     v = client.get(url, headers=h[OWNER]).json(); assert len(v["coming"]) == 1 and v["paid"] == 2      # a stopped person isn't named; the counts stay
     with SessionLocal() as db: w = db.get(M.User, ids[ADMIN]); w.suspended = False; db.commit()
     with SessionLocal() as db: OP.forget_person(db, ids[OWNER]); db.commit(); assert db.get(M.KV, ("ownplan", pid)).value["food"][0]["by"] is None
-    assert client.delete(f"/addons/b6/plans/{pid}", headers=h[OWNER]).status_code == 200
+    gone = client.delete(f"/addons/b6/plans/{pid}", headers=h[OWNER]); assert gone.status_code == 200
     with SessionLocal() as db: assert not db.get(M.KV, ("ownplan", pid)) and not db.get(M.KV, ("ownplanme", f"{pid}:{ids[ADMIN]}"))
 
 

@@ -39,7 +39,7 @@ def test_draw_together(client, riya, admin, g, monkeypatch):
     v = ok(client.get(at(), headers=g)); assert [(m["ref"], m["by"]) for m in v["marks"]] == [("aaaaaaaa", "usr_riya"), ("bbbbbbbb", "u1")] and "marks" in ok(client.get(at("?peek=true"), headers=g)) and not ok(client.get(at("?peek=true"), headers=g))["marks"]
     ok(client.delete(at(f"/marks/bbbbbbbb?id={ID}"), headers=riya)); assert marks() == 2      # only one's own
     ok(client.delete(at(f"/marks/bbbbbbbb?id={ID}"), headers=g)); assert marks() == 1
-    assert client.post(at("/clean"), headers=g, json={"id": ID}).status_code == 403 and client.delete(at(f"?id={ID}"), headers=g).status_code == 403
+    assert client.post(at("/clean"), headers=g, json={"id": ID}).status_code == 403; gone = client.delete(at(f"?id={ID}"), headers=g); assert gone.status_code == 403
     ok(client.post(at("/clean"), headers=riya, json={"id": ID})); assert marks() == 0; draw(client, g, "dddddddd")
     monkeypatch.setitem(BASE["features"], "sharedBoard", False)
     from app.cache import cache

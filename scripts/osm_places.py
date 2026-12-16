@@ -27,6 +27,17 @@ ROADS = {"trunk", "primary", "secondary", "tertiary", "unclassified", "residenti
 PARTS = {"suburb": 4.0, "neighbourhood": 1.5, "quarter": 2.0}      # km: how far a street may be from the middle of the part of town it is filed under
 SAME_STREET_KM = 2.0
 SHOP = {"supermarket", "convenience", "mall", "pet", "pet_grooming"}
+# Business list (owner 16 Dec, Growth 05): every lawful kind. Several words of the map become one kind of the app. Not here, so never listed: alcohol, tobacco, weapons, betting, adult shops, offices of the state, parties and faiths
+BUSINESS = {
+    "amenity": {"school": "school", "kindergarten": "school", "college": "college", "university": "college", "language_school": "classes", "music_school": "classes", "driving_school": "classes", "training": "classes", "prep_school": "classes", "dentist": "clinic", "doctors": "clinic"},
+    "shop": {"car_repair": "repair", "motorcycle_repair": "repair", "bicycle": "repair", "tyres": "repair", "car_parts": "repair", "motorcycle": "vehicle_shop", "car": "vehicle_shop", "hairdresser": "salon", "beauty": "salon", "cosmetics": "salon", "massage": "salon", "laundry": "laundry", "dry_cleaning": "laundry",
+             "tailor": "tailor", "clothes": "clothes", "shoes": "clothes", "boutique": "clothes", "fashion": "clothes", "fabric": "clothes", "bag": "clothes", "jewelry": "jewellery", "electronics": "electronics", "mobile_phone": "electronics", "computer": "electronics", "appliance": "electronics",
+             "hardware": "home_shop", "doityourself": "home_shop", "furniture": "home_shop", "paint": "home_shop", "houseware": "home_shop", "electrical": "home_shop", "tiles": "home_shop", "books": "books", "stationery": "books", "copyshop": "books",
+             "bakery": "bakery", "confectionery": "bakery", "sweets": "bakery", "pastry": "bakery", "travel_agency": "travel_office", "chemist": "pharmacy", "medical_supply": "shop", "optician": "shop", "department_store": "shop", "general": "shop", "variety_store": "shop", "greengrocer": "shop", "butcher": "shop",
+             "seafood": "shop", "dairy": "shop", "florist": "shop", "gift": "shop", "toys": "shop", "sports": "shop", "agrarian": "shop", "photo": "shop", "kiosk": "shop", "tea": "shop", "farm": "shop", "yes": "shop"},
+    "craft": {"tailor": "tailor", "dressmaker": "tailor", "electronics_repair": "repair", "electrician": "home_work", "plumber": "home_work", "carpenter": "home_work", "painter": "home_work", "hvac": "home_work", "builder": "home_work", "photographer": "office", "printer": "books", "jeweller": "jewellery"},
+    "office": {"it": "it_office", "software": "it_office", "lawyer": "office", "accountant": "office", "tax_advisor": "office", "architect": "office", "engineer": "office", "estate_agent": "office", "insurance": "office", "financial": "office", "employment_agency": "office", "consulting": "office", "company": "office",
+               "coworking": "office", "advertising_agency": "office", "logistics": "office", "courier": "office", "notary": "office", "travel_agent": "travel_office"}}
 NO_NAME = {"fuel": "Fuel station", "charging_station": "Charging station", "atm": "ATM", "toilets": "Public toilet", "drinking_water": "Drinking water", "speed_camera": "Speed camera",
            "speed_breaker": "Speed breaker", "toll": "Toll gate", "police": "Police"}      # these are useful without a name; every other kind needs one
 # what matters most stays when a town has more than one file can hold
@@ -40,6 +51,7 @@ def kind_of(t: dict) -> str | None:
     if a in AMENITY: return a
     if t.get("tourism") in TOURISM: return t["tourism"]
     if t.get("shop") in SHOP: return t["shop"]
+    if t.get("access") not in ("private", "no") and (b := next((m[t[k]] for k, m in BUSINESS.items() if t.get(k) in m), None)): return b
     if t.get("leisure") in ("fitness_centre", "sports_centre", "swimming_pool", "playground") and t.get("access") in ("private", "no", "customers", "residents"): return None      # a pool at a house or hotel is not a place to send people
     if t.get("leisure") in ("park", "garden", "fitness_centre", "sports_centre", "swimming_pool", "playground", "dog_park"): return t["leisure"]
     if t.get("natural") in ("beach", "peak"): return t["natural"]
