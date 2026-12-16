@@ -29,8 +29,9 @@ TIMES: dict[str, tuple] = {
 def _join() -> None:
     """Looked at again at each use: a file that is loaded after this one brings its numbers later."""
     for k, (d, lo, hi, w) in B.NUMBERS.items():
-        if k not in _JOINED: _JOINED.add(k); TIMES[k] = (d, lo, hi, *(TIMES[k][3:] if k in TIMES else ("count", w, "Orders")))
+        if k not in _JOINED: _JOINED.add(k); TIMES[k] = (d, lo, hi, *(TIMES[k][3:] if k in TIMES else ("yes" if (lo, hi) == (0, 1) else "count", w, "Orders")))
 _JOINED: set[str] = set(); _join()
+more = _join      # the name other files call
 UNIT = {"sec": "seconds", "min": "minutes", "hours": "hours", "days": "days", "clock": "", "count": "", "yes": ""}
 
 def _kv(db: Session, key: str) -> dict:
@@ -99,6 +100,12 @@ def _target(db: Session, v: dict) -> str:
     if who == "kind" and re.fullmatch(r"[a-z0-9.-]{2,40}", which) and (db.get(S.ShopKind, which) or db.scalar(select(S.ShopStore.id).where(S.ShopStore.kind == which).limit(1))): return f"kind:{which}"
     raise HTTPException(422, "We can't find that one")
 
+def act_set(db: Session, rid: str, x) -> None:
+    """The value for everyone, kept where it was first kept."""
+    if not _good(rid, x): raise HTTPException(422, f"{TIMES[rid][4]}: {words(rid, TIMES[rid][1])} to {words(rid, TIMES[rid][2])}")
+    r = kv_lock(db, NS, h := _home(rid)); own = r.value or {}
+    r.value = {**own, ALL: {**(own.get(ALL) or {}), rid: x}} if h == KEY else {**own, rid: x}; db.flush()      # several in one go: the next one reads the row again
+
 @SA.act("times")
 def act(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> dict:
     _join(); k = _target(db, v); t = TIMES[rid]
@@ -111,6 +118,6 @@ def act(db: Session, a: M.User, rid: str, action: str, reason: str, v: dict) -> 
     if t[3] == "clock" and isinstance(x, str) and re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", x): x = int(x[:2]) * 60 + int(x[3:])
     if t[3] == "yes" and x in ("0", "1"): x = int(x)
     if not _good(rid, x): raise HTTPException(422, f"{t[4]}: {words(rid, t[1])} to {words(rid, t[2])}")
-    if k == ALL and (h := _home(rid)) != KEY: r = kv_lock(db, NS, h); r.value = {**(r.value or {}), rid: x}
+    if k == ALL: act_set(db, rid, x)
     else: r = kv_lock(db, NS, KEY); r.value = {**(r.value or {}), k: {**((r.value or {}).get(k) or {}), rid: x}}
     return {"said": "Saved. It works from the next order"}
