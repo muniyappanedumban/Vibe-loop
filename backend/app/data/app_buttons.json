@@ -670,6 +670,7 @@
   "Older",
   "Open chat",
   "Photos",
+  "Quiet for a month",
   "Save",
   "Send request",
   "Shop",
@@ -720,6 +721,8 @@
  "*:Business": [
   "Around one place",
   "Back",
+  "Check again",
+  "Check my ad",
   "My business",
   "Next",
   "Remove",
@@ -779,6 +782,26 @@
   "Something went wrong here",
   "Team",
   "Use Monday for every day"
+ ],
+ "*:BusinessPlans": [
+  "All messages",
+  "Ask for a yes",
+  "Cancel",
+  "Change",
+  "Change it again",
+  "Delete",
+  "Hear from them again",
+  "Make a list",
+  "New message",
+  "Next week",
+  "No",
+  "No more messages",
+  "Quiet for a month",
+  "Save",
+  "Stop it",
+  "Try it on me",
+  "Week before",
+  "Yes, send it"
  ],
  "*:BusinessSetup": [
   "Back",
