@@ -1,5 +1,6 @@
 // Studio hub (STUDIO-029): one place for every creative tool, grouped like the owner's Studio map. Only tools that open
 // are shown (R151): one that is switched off or not built is left out, and so is a group with nothing in it.
+import { usePayShown } from '../lib/payShown';
 import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import { remarkFor } from '../lib/remarks';
@@ -14,7 +15,7 @@ import { sectionOn } from '../lib/sectionSwitches';
 type Tool = { title: string; sub: string; icon: any; route?: string; params?: any; chat?: boolean; /** shown without opening anything: a hint, or the admin's remark */ note?: boolean };
 
 export function StudioHub({ navigation }: any) {
-  const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const store = useFeature('store'); const ads = useFeature('ads'); const adsRemark = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: 'ads' }));   // R114
+  const live = useConfig(c => (c.cfg.screens as any)?.Live !== false); const sells = usePayShown('product'), store = useFeature('store') && sells; const ads = useFeature('ads'); const adsRemark = useConfig(c => remarkFor(c.cfg.features as any, (c.cfg as any).remarks, { feature: 'ads' }));   // R114
   const sounds = useFeature('sounds'); const captions = useFeature('autoCaptions'); const tools = useConfig(c => (c.cfg.features as any).studioJobs === true);
   const fromLink = useFeature('makerFromLink'); const designOn = useFeature('designMaker'); const storyOn = useFeature('storyMaker'); const photoOn = useFeature('photoMaker'); const styleOn = useFeature('myStyle'); const adpicOn = useFeature('adPictures');
   const lightOn = useConfig(x => (x.cfg.features as any).photoLight === true), splitOn = useConfig(x => (x.cfg.features as any).swipeSplit === true);

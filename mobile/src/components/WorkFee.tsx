@@ -2,6 +2,7 @@
 // (the fee is asked): the admin's prices for this kind (GET /pricing?section=), one is chosen, a quote is made, small amounts are paid
 // with service credits and the rest on the payment page (PaySheet). The form then sends again with the paid order. With payments not
 // open, the server's own words say so; nothing is charged and nothing is posted.
+import { usePayShown } from '../lib/payShown';
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { call } from '../lib/api';
@@ -14,7 +15,7 @@ type Item = { code: string; name: string; price: number };
 const rupees = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
 export function WorkFee({ sections, title, onPaid }: { sections: string[]; title: string; onPaid: (orderId: string) => void }) {
-  const [items, setItems] = useState<Item[] | null>(null); const [pick, setPick] = useState<string | null>(null);
+  const shown = usePayShown('service'); const [items, setItems] = useState<Item[] | null>(null); const [pick, setPick] = useState<string | null>(null);
   const [order, setOrder] = useState<(PayOrder & { orderId?: string }) | null>(null); const [msg, setMsg] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { let live = true;
     Promise.all(sections.map(s => call<{ items: Item[] }>('GET', `/pricing?section=${encodeURIComponent(s)}`).then(r => r.items).catch(() => [] as Item[])))
@@ -33,6 +34,7 @@ export function WorkFee({ sections, title, onPaid }: { sections: string[]; title
     try { const o = await call<any>('GET', `/me/orders/${encodeURIComponent(order.orderId)}`); if (o.status === 'paid') { setOrder(null); onPaid(order.orderId); } else setMsg($t('app.components.WorkFee.not_paid_yet', 'The payment hasn’t come through yet. Try again in a moment.')); }
     catch (e: any) { setMsg(e.message); } finally { setBusy(false); }
   };
+  if (!shown && !order) return null;      // a payment under way can still be finished
   return <Card style={{ marginTop: S.md }}>
     <Text style={T.h3}>{title}</Text>
     <Text style={[T.small, { marginTop: 4 }]}>{$t('app.components.WorkFee.why', 'LoopVib asks a fee for this. Paying doesn’t mean it is approved. People you invite or who apply never pay.')}</Text>

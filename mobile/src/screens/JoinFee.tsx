@@ -15,7 +15,8 @@ import { useMotion } from '../lib/motion';
 import { call, useGate, useSession } from '../lib/api';
 import { signOut } from '../lib/sync';
 import { t as $t, useConfig } from '../lib/config';
-import { inr, joinStep, textsDone, timeLeft, type Join, type JoinStep, type JoinText } from '../lib/joinFee';
+import { PayMethods } from './Money2';
+import { inr, joinStep, placeReady, textsDone, timeLeft, type Join, type JoinStep, type JoinText } from '../lib/joinFee';
 import { joinMine, keepJoinMine, readJoin } from '../lib/joinMine';
 const K = 'app.screens.JoinFee.';
 
@@ -42,7 +43,7 @@ function Point({ words }: { words: string }) {
 export function JoinFee({ navigation }: any) {
   const { toast, show } = useToast(); const api = useSession(s => s.apiUrl);
   const [j, setJ] = useState<Join | null>(null); const [mine, setMine] = useState<string | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const [again, setAgain] = useState(false); const [placed, setPlaced] = useState(false); const [st, setSt] = useState<string | null>(null); const [city, setCity] = useState(''); const [pin, setPin] = useState('');
+  const [again, setAgain] = useState(false); const [placed, setPlaced] = useState(false); const [st, setSt] = useState<string | null>(null); const [city, setCity] = useState(''); const [pin, setPin] = useState(''); const [district, setDistrict] = useState('');
   const [ticked, setTicked] = useState<Record<string, boolean>>({}); const [code, setCode] = useState(''); const [cut, setCut] = useState<{ code: string; amount: number; was: number } | null>(null);
   const [now, setNow] = useState(Date.now()); const tries = useRef(0); const asked = useRef(0);
 
@@ -70,7 +71,8 @@ export function JoinFee({ navigation }: any) {
   }, [step, load]);
 
   const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e: any) { show(e?.message ?? $t(K + 'went_wrong', 'That didn’t work. Try again.'), 'err'); } finally { setBusy(false); } };
-  const sayPlace = () => run(async () => { if (!st) return; setJ(await call<Join>('PUT', '/me/join/place', { state: st, ...(city.trim() ? { city: city.trim() } : {}), ...(/^\d{6}$/.test(pin) ? { pin } : {}) })); setPlaced(true); });
+  const must = j?.need === 'place' ? j.placeFields : undefined, placeOk = placeReady(must, { state: st, district, city, pin }); const open = (f: string, words: string) => ((must as string[] | undefined)?.includes(f) ? words : `${words} ${$t(K + 'optional', '(you may leave it empty)')}`);
+  const sayPlace = () => run(async () => { if (!placeOk) return; setJ(await call<Join>('PUT', '/me/join/place', { ...(st ? { state: st } : {}), ...(district.trim() ? { district: district.trim() } : {}), ...(city.trim() ? { city: city.trim() } : {}), ...(/^\d{6}$/.test(pin) ? { pin } : {}) })); setPlaced(true); });
   const useCode = () => run(async () => { const c = code.trim(); const r = await call<{ amount: number; was: number }>('POST', '/me/join/coupon', { code: c }); setCut({ code: c, ...r }); });
   const key = (t: JoinText) => `${t.slug}@${t.version}`;
   const openText = (t: JoinText) => Linking.openURL(`${api.replace(/\/+$/, '')}/_site/legal/${encodeURIComponent(t.slug)}`).catch(() => show($t(K + 'no_page', 'The page could not be opened'), 'err'));
@@ -121,10 +123,11 @@ export function JoinFee({ navigation }: any) {
       <Text style={T.h3}>{$t(K + 'place_title', 'Where do you live?')}</Text>
       <Text style={[T.body, { marginTop: 6 }]}>{$t(K + 'place_sub', 'The price can be different in your area. You can say it once.')}</Text>
       <StateDropdown value={st} onChange={setSt} disabled={busy} />
-      <Field label={$t(K + 'city', 'City or town (you may leave it empty)')} value={city} onChangeText={setCity} maxLength={60} />
-      <Field label={$t(K + 'pin', 'PIN code (you may leave it empty)')} value={pin} onChangeText={x => setPin(x.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
-      <Btn title={$t(K + 'go_on', 'Continue')} disabled={!st || busy} onPress={sayPlace} />
-      <Btn kind="ghost" title={$t(K + 'skip_place', 'Go on without it')} disabled={busy} onPress={() => setPlaced(true)} style={{ marginTop: S.sm }} />
+      {must?.includes('district') ? <Field label={$t(K + 'district', 'District')} value={district} onChangeText={setDistrict} maxLength={60} /> : null}
+      <Field label={open('city', $t(K + 'city', 'City or town'))} value={city} onChangeText={setCity} maxLength={60} />
+      <Field label={open('pin', $t(K + 'pin', 'PIN code'))} value={pin} onChangeText={x => setPin(x.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} />
+      <Btn title={$t(K + 'go_on', 'Continue')} disabled={!placeOk || busy} onPress={sayPlace} />
+      {j.need === 'place' ? null : <Btn kind="ghost" title={$t(K + 'skip_place', 'Go on without it')} disabled={busy} onPress={() => setPlaced(true)} style={{ marginTop: S.sm }} />}
     </Card> : null}
 
     {step === 'pay' && !j.fee ? <LoadState err={$t(K + 'no_price', 'The price could not be read. Try again.')} onRetry={load} /> : null}
@@ -147,6 +150,7 @@ export function JoinFee({ navigation }: any) {
           <Pressable disabled={t.accepted} onPress={() => setTicked(x => ({ ...x, [key(t)]: !x[key(t)] }))} accessibilityRole="checkbox" accessibilityState={{ checked: on, disabled: t.accepted }} aria-checked={on} accessibilityLabel={`${$t(K + 'agree', 'I have read and agree to')}: ${t.title}`} style={{ width: 44, minHeight: 48, justifyContent: 'center' }}>
             <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 2, borderColor: on ? C.violet : C.inkSoft, backgroundColor: on ? C.violet : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{on ? <Icon name="check" size={16} color={C.surface} /> : null}</View></Pressable>
           <Pressable onPress={() => { void openText(t); }} accessibilityRole="link" style={{ flex: 1, minHeight: 48, justifyContent: 'center' }}><Text style={T.body}>{$t(K + 'agree', 'I have read and agree to')} <Text style={{ color: C.violet, fontWeight: '700' }}>{t.title}</Text></Text></Pressable></View>; })}</View> : null}
+      <View style={{ marginTop: S.md }}><PayMethods /></View>
       <Btn title={`${$t(K + 'pay', 'Pay')} ${inr(amount)}`} disabled={busy || !textsDone(j.texts, ticked)} onPress={pay} style={{ marginTop: S.md }} />
       {!textsDone(j.texts, ticked) ? <Text style={[T.small, { marginTop: 6 }]}>{$t(K + 'tick_first', 'Tick the texts above first.')}</Text> : null}
     </> : null}

@@ -17,7 +17,7 @@ import { canCancel, appOf, canResume, cancelWords, changeWords, day, every, hist
 /** R67: payments and receipts are the tabs beside this one (MoneyTabs), never a second list here. */
 export const MyPlan = moneyPage('plan', PlanBody);
 function PlanBody({ navigation }: any) {
-  const money = useMoney('subscriptions'); const { toast, show } = useToast(); const alive = useRef(true); const [auto, setAuto] = useState(false);
+  const money = useMoney('subscriptions', 'subscription'); const { toast, show } = useToast(); const alive = useRef(true); const [auto, setAuto] = useState(false);
   const [sub, setSub] = useState<Sub | null | undefined>(undefined); const [history, setHistory] = useState<{ kind: string; at: number }[]>([]); const [plans, setPlans] = useState<Plan[]>([]);
   const [err, setErr] = useState<string | null>(null); const [ask, setAsk] = useState<'cancel' | Plan | null>(null); const [busy, setBusy] = useState(false);
   const sumOn = useConfig(x => (x.cfg.features as any).callSummaryShare === true); const [sums, setSums] = useState<number | null>(null);

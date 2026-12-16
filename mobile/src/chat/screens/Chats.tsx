@@ -1,3 +1,4 @@
+import { usePayShown } from '../../lib/payShown';
 import { MotionArt } from '../../components/MotionArt';
 import { ElderOffer, useElderVoice } from '../ElderMode';
 import { MovingAsk, PaperScan, PlayOnceRow } from '../PaperAndMore';
@@ -912,7 +913,7 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
   // owner 12 Dec chat layout (features.chatLayoutV2, OFF): time and ticks inside the bubble, grouped runs, the request wait under the bubble
   const v2 = useConfig(x => (x.cfg.features as any).chatLayoutV2 === true); const waitReq = /waiting for them to accept/i.test(msg.failed ?? '');   // vl5 audit #2: both layouts show the same notice
   const selfieRound = useConfig(x => (x.cfg.features as any).reactionSelfie === true) && msg.selfie === true;   // L1284: OFF, it is a photo reply as before
-  const bizNav = useNavigation<any>(); const payRef = (msg.ref as any)?.payRequest as { id: string; amount: number; status?: string } | undefined; const shopRef = (msg.ref as any)?.catalogue as { shop: string; title: string; price: number; ask?: boolean } | undefined;   // R163: a shop's item card in a chat
+  const payNow = usePayShown('shop'); const bizNav = useNavigation<any>(); const payRef = (msg.ref as any)?.payRequest as { id: string; amount: number; status?: string } | undefined; const shopRef = (msg.ref as any)?.catalogue as { shop: string; title: string; price: number; ask?: boolean } | undefined;   // R163: a shop's item card in a chat
   // catalogued motion places (owner-approved 28 Nov): each one switchable by admin and off under Reduce Motion
   const moSend = useMotion('hush.send_message'); const moReact = useMotion('hush.reactions'); const moStar = useMotion('hush.star_message'); const moRead = useMotion('hush.delivered_read'); const moPoll = useMotion('hush.poll_in_chat');
   const said = (msg.enc ? msg.plain : msg.text) ?? '';   // cards and stickers look the same when the message came encrypted
@@ -931,7 +932,7 @@ function Bubble({ nameOf, peer, run, mood, m, me, theme, name, onLong, onVote, o
     : payRef ? (
       <View style={{ gap: S.xs, minWidth: 180 }}><Text style={{ fontWeight: '700', color: me ? '#fff' : CC.ink }}>₹{(payRef.amount / 100).toLocaleString('en-IN')}</Text>
         {payRef.status === 'paid' ? <Text style={{ color: me ? '#fff' : CC.aqua, fontWeight: '700' }}>{$t('app.chat.BizShop.paid', 'Paid')}</Text>
-          : !me ? <Pressable accessibilityRole="button" onPress={() => checkout(`/pay-requests/${payRef.id}/pay`, {}, (m: string) => m && undefined)}><Text style={{ fontWeight: '700', color: CC.aqua }}>{$t('app.chat.BizShop.pay_now', 'Pay now (UPI or card)')}</Text></Pressable> : null}
+          : !me && payNow ? <Pressable accessibilityRole="button" onPress={() => checkout(`/pay-requests/${payRef.id}/pay`, {}, (m: string) => m && undefined)}><Text style={{ fontWeight: '700', color: CC.aqua }}>{$t('app.chat.BizShop.pay_now', 'Pay now (UPI or card)')}</Text></Pressable> : null}
         <Text style={{ fontSize: 11, color: me ? 'rgba(255,255,255,.8)' : CC.inkSoft }}>{said}</Text></View>)
     : shopRef ? (
       <Pressable onPress={() => bizNav.navigate('BizShop', { id: shopRef.shop })} accessibilityRole="button" accessibilityLabel={`${shopRef.title}, ${$t('app.chat.BizShop.open_shop', 'Open shop')}`} style={{ gap: S.xs, minWidth: 180 }}>

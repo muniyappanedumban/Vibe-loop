@@ -1,5 +1,6 @@
 // R153 business profile (server business_page.py, switch businessPage): the business's own home, its page editor, and the card customers see.
 // GST, Udyam and FSSAI are never asked for here.
+import { usePayShown } from '../lib/payShown';
 import { OnMap } from '../components/OnMap';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, Image, Linking, Platform } from 'react-native';
@@ -35,7 +36,7 @@ export function useMyBusiness(): Mine | null {
 
 /** Everything a business does, in one place. Each row is a screen that was there already. */
 export function BusinessHome({ navigation }: any) {
-  const plans = useConfig(x => (x.cfg.features as any).businessPlans === true);
+  const planKind = usePayShown('subscription'); const plans = useConfig(x => (x.cfg.features as any).businessPlans === true) && planKind;
   const [b, setB] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null);
   const load = useCallback(() => { setErr(null); call<Mine>('GET', '/org/page').then(setB).catch(e => setErr(e.message)); }, []);
   useFocusEffect(load);

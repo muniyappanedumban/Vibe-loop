@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { accessWorth, joinOn, joinStep, textsDone, timeLeft, type Join } from '../src/lib/joinFee.ts';
+import { placeReady, accessWorth, joinOn, joinStep, textsDone, timeLeft, type Join } from '../src/lib/joinFee.ts';
 const fee = { amount: 1234, gst: null, gstPercent: null, currency: 'INR', place: null, canSayPlace: false };
 const j = (x: Partial<Join>): Join => ({ state: 'wait', kind: 'join', need: null, fee, pay: null, paid: null, ...x });
 const pay = (status: any) => ({ orderId: 'o1', status, payUrl: 'https://x', at: 1 });
@@ -14,13 +14,17 @@ test('the server opens the account, nothing else does', () => {
   assert.equal(joinStep(j({ state: 'stopped', pay: pay('created') }), 'o1'), 'stopped');
 });
 test('what is asked first, then the place, then the price', () => {
-  for (const [need, step] of [['birthDate', 'birth'], ['idProof', 'id'], ['parentConsent', 'parent'], ['placeCheck', 'check']] as const) assert.equal(joinStep(j({ need, pay: pay('failed') }), null), step);
+  for (const [need, step] of [['birthDate', 'birth'], ['idProof', 'id'], ['parentConsent', 'parent'], ['placeCheck', 'check'], ['place', 'place']] as const) assert.equal(joinStep(j({ need, pay: pay('failed') }), null), step);
   const p = j({ fee: { ...fee, canSayPlace: true } }); assert.equal(joinStep(p, null), 'place'); assert.equal(joinStep(p, null, false, true), 'pay');
   assert.equal(joinStep(j({ fee: { ...fee, canSayPlace: true, place: 'Kerala' } }), null), 'pay');
 });
 test('a running payment waits; a failed one may be tried again', () => {
   for (const s of ['created', 'unknown']) { assert.equal(joinStep(j({ pay: pay(s) }), null), 'waiting'); }
   for (const s of ['failed', 'expired']) { assert.equal(joinStep(j({ pay: pay(s) }), 'o1'), 'failed'); assert.equal(joinStep(j({ pay: pay(s) }), 'o1', true), 'pay'); }
+});
+test('the place step asks only for what the server needs', () => {
+  const v = { state: 'TN', district: '', city: '', pin: '' }; assert.equal(placeReady(undefined, v), true); assert.equal(placeReady(undefined, { ...v, state: null }), false);
+  assert.equal(placeReady(['pin'], { ...v, state: null, pin: '62352' }), false); assert.equal(placeReady(['pin'], { ...v, state: null, pin: '623526' }), true); assert.equal(placeReady(['state', 'district'], v), false);
 });
 test('texts, time and switches', () => {
   const t = [{ slug: 'a', title: 'A', version: 2, accepted: false }, { slug: 'b', title: 'B', version: 1, accepted: true }];

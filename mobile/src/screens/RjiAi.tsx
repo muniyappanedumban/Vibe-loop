@@ -1,6 +1,7 @@
 // RAJI (owner GO 12 Dec): the assistant's chat, settings and plans screens. Skyline tokens when features.skyline is on; today's look otherwise.
 // Everything is OFF until features.rji is on, and each engine has its own switch; the server answers 404 then and the screen says so.
 // Replies are labelled automated. Nothing here sends, publishes or pays: actions are drafts the person approves.
+import { usePayShown } from '../lib/payShown';
 import { FamilyControls } from '../components/ScamShield';
 import { PromoSlot } from '../components/PromoSlot';
 import { doAsk } from '../lib/playingNow';
@@ -147,10 +148,10 @@ export function RjiAi({ navigation, route }: any) {
   if (rjiOn && !on && raji01) return <RajiAsk navigation={navigation} route={route} />;
   if (!on) return <Screen><Header title={$t("app.screens.RjiAi.rji_ai", "RAJI")} /><Text style={T.small}>{rjiOn ? $t('app.screens.RjiAi.chat_off', 'RAJI chat is off right now. Your settings still work.') : $t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text>
     {rjiOn ? <Btn title={$t('app.screens.RjiAi.open_settings', 'RAJI settings')} onPress={() => navigation.navigate('RjiSettings')} /> : null}</Screen>;
-  const tier = st?.tier ?? 'free'; const chat = st?.features?.chat;
+  const plans = usePayShown('rji'); const tier = st?.tier ?? 'free'; const chat = st?.features?.chat;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={isDefault(as, 'name') ? $t("app.screens.RjiAi.rji_ai", "RAJI") : as.name} sub={isDefault(as, 'line') ? $t('app.screens.RjiAi.sub', 'Your personal agent, 24/7 · automated · never shares passwords, OTPs or card numbers') : `${as.line} · ${$t('app.screens.RjiAi.sub_safe', 'automated · never shares passwords, OTPs or card numbers')}`}
-      right={<Chip label={tier[0].toUpperCase() + tier.slice(1)} active color={k.accent} onPress={() => navigation.navigate('RjiPlans')} />} />
+      right={<Chip label={tier[0].toUpperCase() + tier.slice(1)} active color={k.accent} onPress={plans ? () => navigation.navigate('RjiPlans') : undefined} />} />
     {wake === 'listening' ? <Tag label={$t('app.screens.RjiAi.wake_listening', 'Listening for “Hello RAJI” on this phone')} color={k.accent} bg={k.surface} /> : wake === 'unavailable' ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiAi.wake_unavailable', 'This phone cannot listen for “Hello RAJI” on its own. Use the Speak button.')}</Text> : null}
     {st?.stopped ? <Tag label={$t("app.screens.RjiAi.paused_by_vibeloop", "Paused by LoopVib")} color={C.pink} bg={C.dangerSoft} /> : null}
     {st?.ownAiOff ? <Card><Text style={T.small}>{$t('app.screens.RjiAi.ownoff', 'AI features are off in your settings. Turn them on under Settings → AI to use RAJI.')}</Text></Card> : null}
@@ -261,7 +262,7 @@ export function RjiSettings({ navigation }: any) {
         <RjiCreateEntry navigation={navigation} />
         <RjiOutreachEntry navigation={navigation} /><RjiMoreEntries navigation={navigation} />
         <RjiLeadsCard />
-        <Row title={$t("app.screens.RjiAi.plans_and_billing", "Plans and billing")} sub={$t('app.screens.RjiSettings.plans', 'Free, Plus, Pro, Business')} onPress={() => navigation.navigate('RjiPlans')} />
+        <RjiPlansRow navigation={navigation} />
         <Row title={$t("app.screens.RjiAi.memory_and_data", "Memory and data")} sub={$t('app.screens.RjiSettings.memory', 'See, delete, export')} onPress={() => navigation.navigate('RjiPanel')} /></Card> : null}
       <Btn title={$t('app.screens.RjiSettings.stop', 'Stop all RAJI activity')} kind="danger" onPress={stopAll} disabled={busy} />
       <View style={{ height: 8 }} /><Btn title={s.paused ? $t('app.screens.RjiSettings.resume', 'Resume automations') : $t('app.screens.RjiSettings.pause', 'Pause all automations')} kind="ghost" onPress={() => pause(!s.paused)} disabled={busy} />
@@ -270,7 +271,7 @@ export function RjiSettings({ navigation }: any) {
 }
 
 export function RjiPlans({ navigation }: any) {
-  const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(); const { toast, show } = useToast();
+  const on = useConfig(x => (x.cfg.features as any).rji === true); const k = useSky(), shown = usePayShown('rji'); const { toast, show } = useToast();
   const [p, setP] = useState<Plans | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = () => call<Plans>('GET', '/rji/plans').then(setP).catch(e => setErr(e?.message ?? 'Could not load'));
   useEffect(() => { if (on) load(); }, [on]);
@@ -282,15 +283,15 @@ export function RjiPlans({ navigation }: any) {
     <Header title={$t("app.screens.RjiAi.rji_ai_plans", "RAJI plans")} sub={p ? `${p.mine.name}${p.mine.paid ? ` · until ${new Date(p.mine.paid.endsAt).toLocaleDateString('en-IN')}` : ''}` : ''} />
     <LoadState loading={!p && !err} err={err} onRetry={() => { setErr(null); load(); }} />
     {p ? <>
-      {p.needsPlan ? <Card><Text style={[T.small, { color: k.ink }]}>{$t('app.screens.RjiPlans.needs', 'Choose a plan to use RAJI. You are charged only when you pay, and nothing renews by itself.')}</Text></Card> : null}
-      {p.tiers.map(t => { const mine = t.tier === p.mine.tier; return <Card key={t.tier} style={mine ? { borderColor: k.accent, borderWidth: 1 } : undefined}>
+      {p.needsPlan && shown ? <Card><Text style={[T.small, { color: k.ink }]}>{$t('app.screens.RjiPlans.needs', 'Choose a plan to use RAJI. You are charged only when you pay, and nothing renews by itself.')}</Text></Card> : null}
+      {p.tiers.filter(t => shown || t.tier === p.mine.tier).map(t => { const mine = t.tier === p.mine.tier; return <Card key={t.tier} style={mine ? { borderColor: k.accent, borderWidth: 1 } : undefined}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><View style={{ flex: 1 }}><Text style={[T.h3, { color: k.ink }]}>{t.name} {mine && !p.needsPlan ? <Text style={{ color: k.accent, fontSize: 12 }}>· current</Text> : null}</Text><Text style={[T.small, { color: k.soft }]}>{t.blurb}</Text></View>
-          {t.month && (!mine || p.needsPlan) ? null : <Text style={[T.h3, { color: k.ink, marginLeft: 12, flexShrink: 0 }]}>{t.month ? `${rupees(t.month)} / month` : t.tier === 'free' ? '₹0' : 'Contact'}</Text>}</View>
+          {!shown || (t.month && (!mine || p.needsPlan)) ? null : <Text style={[T.h3, { color: k.ink, marginLeft: 12, flexShrink: 0 }]}>{t.month ? `${rupees(t.month)} / month` : t.tier === 'free' ? '₹0' : 'Contact'}</Text>}</View>
         {planWords(t.features).map(w => <Text key={w} style={[T.small, { color: k.soft, marginTop: 4 }]}>{w}</Text>)}
-        {t.month && (!mine || p.needsPlan) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{t.trialDays ? <Btn title={`${t.trialDays}-day trial`} kind="ghost" small onPress={() => trial(t.tier)} disabled={busy} /> : null}
+        {shown && t.month && (!mine || p.needsPlan) ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>{t.trialDays ? <Btn title={`${t.trialDays}-day trial`} kind="ghost" small onPress={() => trial(t.tier)} disabled={busy} /> : null}
           <Btn title={`${rupees(t.month)} / month`} small onPress={() => buy(t.tier, 'month')} disabled={busy} />{t.year ? <Btn title={`${rupees(t.year)} / year`} kind="ghost" small onPress={() => buy(t.tier, 'year')} disabled={busy} /> : null}</View> : null}
       </Card>; })}
-      <Text style={[T.small, { color: k.soft }]}>{p.note}</Text>
+      {shown ? <Text style={[T.small, { color: k.soft }]}>{p.note}</Text> : null}
       {p.mine.paid && p.mine.paid.source !== 'admin' ? <Btn title={$t('app.screens.RjiPlans.cancel', 'Cancel my plan at its end date')} kind="ghost" onPress={cancel} /> : null}
       {p.mine.bundled ? <Text style={[T.small, { color: k.soft }]}>{$t('app.screens.RjiPlans.bundled', 'Included in your LoopVib plan: ')}{p.mine.bundled}</Text> : null}
     </> : null}
@@ -320,13 +321,18 @@ function BriefCard({ navigation }: any) {
       <Chip label={`${b.tasksDueToday} due today${b.tasksOverdue ? ` · ${b.tasksOverdue} late` : ''}`} color={k.accent} onPress={() => navigation.navigate('RjiTasks')} />
       <Chip label={`${b.shieldFlags} safety flags`} color={k.accent} onPress={() => navigation.navigate('RjiShield')} /></View></Card>;
 }
+/** The way to the plans: where they may be bought, or where a plan runs that was paid for (to stop it). */
+function RjiPlansRow({ navigation }: any) {
+  const shown = usePayShown('rji'), p = useMyRji(!shown); if (!shown && !p?.mine.paid) return null;
+  return <Row title={$t("app.screens.RjiAi.plans_and_billing", "Plans and billing")} sub={$t('app.screens.RjiSettings.plans', 'Free, Plus, Pro, Business')} onPress={() => navigation.navigate('RjiPlans')} />;
+}
+function useMyRji(ask = true) { const [p, setP] = useState<Plans | null>(null); useEffect(() => { if (ask) call<Plans>('GET', '/rji/plans').then(setP).catch(() => {}); }, [ask]); return p; }
 /** The person's plan, and nothing about how RAJI works inside (owner, 15 Dec: people see plans and prices only; Free is shown as Free). */
 function PlanCard({ navigation }: any) {
-  const k = useSky(); const [p, setP] = useState<Plans | null>(null);
-  useEffect(() => { call<Plans>('GET', '/rji/plans').then(setP).catch(() => {}); }, []);
+  const k = useSky(), p = useMyRji(), shown = usePayShown('rji');
   if (!p) return null;
   return <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiSettings.myplan', 'MY RAJI PLAN')}</Text>
-    <Row title={p.mine.name} sub={$t('app.screens.RjiSettings.seeplans', 'See plans and prices')} tint={k.accent} onPress={() => navigation.navigate('RjiPlans')} /></Card>;
+    <Row title={p.mine.name} sub={shown ? $t('app.screens.RjiSettings.seeplans', 'See plans and prices') : undefined} tint={k.accent} onPress={shown || p.mine.paid ? () => navigation.navigate('RjiPlans') : undefined} /></Card>;
 }
 type MyAccount = { account: { handle: string; name: string; status: string }; plan: { name: string; tier: string }; orders: { id: string; kind: string; amountText: string; status: string; at: number }[]; tickets: { code: string; category: string; status: string; at: number }[]; openTickets: number; sources: string[]; note: string };
 function AccountCard() {

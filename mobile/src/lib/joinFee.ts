@@ -2,7 +2,7 @@
 // open: nothing here decides that something is paid, and there is no list here of what stays free while an account waits.
 export type JoinPay = { orderId: string; status: 'created' | 'unknown' | 'failed' | 'expired' | 'paid' | 'refunded'; payUrl: string; at: number; testMode?: boolean; /** when this payment page closes */ until?: number | null };
 export type JoinText = { slug: string; title: string; version: number; accepted: boolean };
-export type Join = { state: 'open' | 'wait' | 'stopped'; why?: string | null; kind: 'join' | 'second'; need: null | 'birthDate' | 'idProof' | 'parentConsent' | 'placeCheck';
+export type Join = { state: 'open' | 'wait' | 'stopped'; why?: string | null; kind: 'join' | 'second'; need: null | 'birthDate' | 'idProof' | 'place' | 'parentConsent' | 'placeCheck'; /** what need 'place' asks for */ placeFields?: ('state' | 'district' | 'city' | 'pin')[];
   fee: null | { amount: number; gst: number | null; gstPercent: number | null; currency: string; place: string | null; canSayPlace: boolean };
   /** the admin's refund rule, shown before paying; null = the refund policy alone says it */ refund?: null | { days: number; percent: number; reasons?: string };
   pay: null | JoinPay; texts?: JoinText[]; coupons?: boolean; paid: null | { amount: number; orderId: string; at: number } };
@@ -13,7 +13,7 @@ export type JoinStep = 'home' | 'stopped' | 'birth' | 'id' | 'parent' | 'check' 
 export function joinStep(j: Join, mine: string | null, again = false, place = false): JoinStep {
   if (j.state === 'stopped') return 'stopped';
   if (j.state === 'open') return j.paid && mine === j.paid.orderId ? 'done' : 'home';      // "Welcome" only on the phone that paid, once
-  if (j.need === 'birthDate') return 'birth'; if (j.need === 'idProof') return 'id'; if (j.need === 'parentConsent') return 'parent'; if (j.need === 'placeCheck') return 'check';
+  if (j.need === 'birthDate') return 'birth'; if (j.need === 'idProof') return 'id'; if (j.need === 'place') return 'place'; if (j.need === 'parentConsent') return 'parent'; if (j.need === 'placeCheck') return 'check';
   const p = j.pay?.status;
   if (!again && (p === 'created' || p === 'unknown')) return 'waiting';
   if (!again && (p === 'failed' || p === 'expired')) return 'failed';
@@ -24,6 +24,8 @@ export function joinStep(j: Join, mine: string | null, again = false, place = fa
 export function timeLeft(until: number | null | undefined, now: number): string | null {
   if (!until) return null; const s = Math.max(0, Math.round((until - now) / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+/** The fields of the place step: what has to be filled in, and whether it is. Without a list the state is enough. */
+export const placeReady = (need: readonly string[] | undefined, v: { state: string | null; district: string; city: string; pin: string }) => (need?.length ? need : ['state']).every(f => (f === 'pin' ? /^\d{6}$/.test(v.pin) : f === 'state' ? !!v.state : ((v as any)[f] ?? '').trim().length > 1));
 export const inr = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { minimumFractionDigits: p % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 /** Every text has to be ticked or already accepted before the pay button works. */
 export const textsDone = (texts: JoinText[] | undefined, ticked: Record<string, boolean>) => (texts ?? []).every(t => t.accepted || ticked[`${t.slug}@${t.version}`]);

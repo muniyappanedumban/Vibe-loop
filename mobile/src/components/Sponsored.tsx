@@ -58,7 +58,7 @@ const FRESH_MS = 50 * 60_000;
 
 /** Fetches one ad for a placement. null while loading / when there's none / in Hush / when ads are off. */
 export function useAd(place: Place) {
-  const on = useMoney('ads'); const mod = useSession(s => s.module); const [ad, setAd] = useState<Ad | null>(null); const [again, setAgain] = useState(0);
+  const on = useMoney('ads', null); const mod = useSession(s => s.module); const [ad, setAd] = useState<Ad | null>(null); const [again, setAgain] = useState(0);
   useEffect(() => {
     if (!ad) return; const at = Date.now();
     const t = setInterval(() => { if (Date.now() - at > FRESH_MS) { clearInterval(t); if (!used.has(ad)) setAgain(n => n + 1); } }, 60_000);

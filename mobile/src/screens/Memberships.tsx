@@ -19,7 +19,7 @@ import { canCancel, day, mayMake, offWords, priceWords, ready, rupees, says, typ
 
 const EMPTY: Draft = { name: '', price: '', perks: '' };
 export function Memberships({ route }: any) {
-  const [tab, setTab] = useState<'mine' | 'tiers' | 'members'>(route?.params?.tab ?? 'mine'); const { toast, show } = useToast(); const on = useMoney(); const moEnter = useMotion('both.r132_screen_membership_prices_enter');   // R132 (OFF until the admin)
+  const [tab, setTab] = useState<'mine' | 'tiers' | 'members'>(route?.params?.tab ?? 'mine'); const { toast, show } = useToast(); const on = useMoney(undefined, 'membership'); const moEnter = useMotion('both.r132_screen_membership_prices_enter');   // R132 (OFF until the admin)
   return <View style={{ flex: 1 }}><Screen><Header title={$t("app.screens.Memberships.memberships", "Memberships")} /><Segmented value={tab} onChange={setTab as any} options={[{ key: 'mine', label: 'Joined' }, { key: 'tiers', label: 'My tiers' }, { key: 'members', label: 'My members' }] as any} />
     {tab === 'mine' ? <Joined show={show} on={on} /> : tab === 'tiers' ? <Fx on={moEnter} kind="rise"><Tiers show={show} on={on} /></Fx> : <Members />}</Screen>{toast}</View>;
 }
@@ -60,7 +60,7 @@ function Members() {
 }
 /** On a creator's profile: what can be joined. Nothing when there is nothing. */
 export function JoinTiers({ creatorId, show }: { creatorId: string; show: any }) {
-  const on = useMoney(); const [xs, setXs] = useState<Tier[]>([]);
+  const on = useMoney(undefined, 'membership'); const [xs, setXs] = useState<Tier[]>([]);
   useEffect(() => { let live = true; setXs([]); if (on) tiersOf<Tier[]>(creatorId).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
   if (!on || !xs.length) return null;
   return <Section title={$t("app.screens.Memberships.memberships", "Memberships")}>{xs.map(t => <Ev key={t.id} motionKey="glow.r132_creators_membership_tier" kind="rise"><Card style={{ marginBottom: 8 }}><Text style={T.h3}>{t.name}</Text><Text style={T.small}>{rupees(t.price)} {$t("app.screens.Memberships.for_30_days_paid_once_it_isn_t_renewed_b", "for 30 days, paid once. It isn’t renewed by itself.")}</Text>{t.perks.map(p => <Text key={p} style={T.small}>• {p}</Text>)}{t.joined ? <Text style={[T.body, { marginTop: 8 }]}>{$t("app.screens.Memberships.you_have_this_one", "You have this one.")}</Text> : <><RefundRule creatorId={creatorId} /><Btn small title={`Join for ${rupees(t.price)}`} style={{ marginTop: 8 }} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></>}</Card></Ev>)}</Section>;
@@ -69,15 +69,14 @@ export function JoinTiers({ creatorId, show }: { creatorId: string; show: any })
 /** R105 "Join to see": on a creator's profile when they have members-only posts this person can't see (the server omits them).
  *  Admin switch OFF = nothing. Joining costs money, so the button follows the money switch like JoinTiers; otherwise it says so. */
 export function MembersJoinCard({ creatorId, show }: { creatorId: string; show: any }) {
-  const features = useConfig(s => s.cfg.features) as any; const money = useMoney(); const [xs, setXs] = useState<TierRow[] | null>(null);
+  const features = useConfig(s => s.cfg.features) as any; const money = useMoney(undefined, 'membership'); const [xs, setXs] = useState<TierRow[] | null>(null);
   const on = membersPostsOn(features);   // admin level; the tiers (creator level, memberPosts) decide the rest
   useEffect(() => { let live = true; setXs(null); if (on) tiersOf<TierRow[]>(creatorId).then(r => live && setXs(Array.isArray(r) ? r : [])).catch(() => {}); return () => { live = false; }; }, [on, creatorId]);
-  const j = on ? joinToSee(features, xs) : null; if (!j) return null;
+  const j = on && money ? joinToSee(features, xs) : null; if (!j) return null;      // closed: no price and no word about joining
   return <Ev motionKey="both.r132_screen_exclusive_content_enter" kind="rise"><Card style={{ marginBottom: S.sm }}>
     <Ev motionKey="glow.r132_creators_exclusive_lock" kind="wobble"><Text style={T.h3}>{$t("app.r105.locked_title", "Members-only posts")}</Text></Ev>
     <Text style={[T.small, { marginBottom: 8 }]}>{`${j.count} ${j.count === 1 ? $t("app.r105.post", "post") : $t("app.r105.posts", "posts")} · ${j.upgrade ? $t("app.r105.upgrade_to_see", "upgrade to see them") : $t("app.r105.join_to_see", "join to see them")}`}</Text>
     {j.offer.map(t => <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 6 }}><Text style={[T.body, { flex: 1 }]}>{t.name} · {rupees(t.price)}</Text>
       {money ? <><RefundRule creatorId={creatorId} /><Btn small title={j.upgrade ? $t("app.r105.upgrade", "Upgrade") : $t("app.r105.join", "Join")} onPress={() => checkout('/earn/memberships/join', { tierId: t.id }, show)} /></> : null}</View>)}
-    {!money ? <><Text style={[T.small, { marginTop: 8 }]}>{$t("app.r105.joining_opens_later", "Joining opens once payments are switched on.")}</Text><Remark feature="money" style={{ textAlign: 'left' }} /></> : null}
   </Card></Ev>;
 }

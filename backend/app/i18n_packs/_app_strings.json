@@ -9152,6 +9152,7 @@
   "app.screens.ProfileTools.sub": "Business, creating and extras",
   "app.screens.ProfileTools.title": "Tools",
   "app.screens.ProfileTools.year": "My year",
+  "app.screens.Social.early_wait": "Everyone sees this Drop in about {h} h.",
   "app.screens.Social.early_body": "Fans who pay see this Drop now. Everyone sees it in about {h} h.",
   "app.screens.Social.early_buy": "See it now · ₹{p}",
   "app.screens.Social.early_end": "End early access now",
@@ -16521,8 +16522,8 @@
   "app.screens.JoinFee.look_again": "Check again",
   "app.screens.JoinFee.place_title": "Where do you live?",
   "app.screens.JoinFee.place_sub": "The price can be different in your area. You can say it once.",
-  "app.screens.JoinFee.city": "City or town (you may leave it empty)",
-  "app.screens.JoinFee.pin": "PIN code (you may leave it empty)",
+  "app.screens.JoinFee.city": "City or town",
+  "app.screens.JoinFee.pin": "PIN code",
   "app.screens.JoinFee.go_on": "Continue",
   "app.screens.JoinFee.skip_place": "Go on without it",
   "app.screens.JoinFee.no_price": "The price could not be read. Try again.",
@@ -16583,5 +16584,7 @@
   "app.components.AccountAccess.edition": "Edition",
   "app.components.AccountAccess.closed": "Closed for now, and why",
   "app.components.AccountAccess.open_it": "What I can do",
-  "app.components.AccountAccess.second_note": "Another account can have its own one-time fee. You see the price before you pay, and the accounts you have stay as they are."
+  "app.components.AccountAccess.second_note": "Another account can have its own one-time fee. You see the price before you pay, and the accounts you have stay as they are.",
+  "app.screens.JoinFee.optional": "(you may leave it empty)",
+  "app.screens.JoinFee.district": "District"
 }

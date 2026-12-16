@@ -1,6 +1,7 @@
 // Owner 30 Nov item 2: every Glow/Hush section shows only when its admin switch is on. One switch system: cfg.features.
 // Route name -> features.<name> (list: .coord/SECTIONS_WITHOUT_SWITCH_vibeloop2.md, confirmed by vibeloop1; meSections and
 // followLists stay core). Account, safety, law and money-owed screens are never listed here. A missing key = on.
+import { payRouteSeen, payRouteShown, type PayKind, type PaySee } from './payKinds';
 import { routeShown } from './sides';
 export const SECTION_SWITCH: Record<string, string> = {
   CallLinks: 'callLinks', CallSummary: 'callSummaryShare', CallLinkOpen: 'callLinks', GroupInvites: 'groupInvites', QrJoin: 'groupInvites', SafetyNumber: 'safetyNumbers', CollabRequests: 'collabRequests',
@@ -56,7 +57,11 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   ShopStoreLinks: ['shop', 'shopLinks'], ShopBrands: ['shop'], ShopMyBanners: ['shop'], ShopBannerChoice: ['shop'],   // the shop's banners and links
   PartyJoin: ['watchParty'], PlayerSettings: ['inAppPlayer', 'playerEverywhere'], PhoneVideos: ['inAppPlayer', 'playerEverywhere', 'playerOpenWith'],   // media_player.py
 };
-export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { if (!routeShown(route)) return false; const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => k.split('|').some(x => features?.[x] === true))) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
+/** Pages that are only about paying (Z2): open when the admin opened that kind of payment for this person. Receipts, refunds, my plan and what was bought are not here. */
+export const PAID_ROUTES: Record<string, PayKind[]> = { Stash: ['product'], BackstagePass: ['subscription'], Props: ['tip'], BoostCreate: ['ad_topup'] };
+/** Pages the admin may hide one by one (Z4); visible unless the server leaves them out of pay.see. */
+export const SEEN_ROUTES: Record<string, PaySee> = { MyReceipts: 'receipts', MyReceipt: 'receipts', RefundRequests: 'refunds', Payments: 'paid', Purchases: 'paid', Payouts: 'owed', Earnings: 'owed' };
+export const sectionOn = (route: string, features: Record<string, boolean> | undefined) => { if (!routeShown(route)) return false; if (SEEN_ROUTES[route] && !payRouteSeen(SEEN_ROUTES[route])) return false; if (PAID_ROUTES[route] && !payRouteShown(PAID_ROUTES[route])) return false; const need = OPT_IN_ROUTES[route]; if (need && !need.every(k => k.split('|').some(x => features?.[x] === true))) return false; const f = SECTION_SWITCH[route]; if (!f) return true; return DEFAULT_OFF.includes(f) ? features?.[f] === true : features?.[f] !== false; };
 /** Glow/Hush Extras: whether an entry is listed. Its own add-on switch, if it has one, and its section's switch, so a row never leads to a "switched off" page. */
 export const extraShown = (e: { route: string; flag?: string }, addons: any, features: Record<string, boolean> | undefined) => { const [m, k] = (e.flag ?? '').split('.'); return addons?.[m]?.[k] !== false && sectionOn(e.route, features); };
 /** Tab filter: a nav item shows when enabled; Explore (Drift) is the discover section and follows features.discover. */
