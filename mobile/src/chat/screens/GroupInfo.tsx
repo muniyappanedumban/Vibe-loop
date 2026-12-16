@@ -12,6 +12,7 @@ import { withVault } from '../../components/VaultGate';
 import { View, Text, Share } from 'react-native';
 import { GroupExtrasCard } from '../cat10kCards';  // CAT10K M029/M030 extras
 import { TopicsCard, RolesCard, AutomodCard, BotsCard, VoiceRoomCard, BoostNicknameCard } from '../CommunityCards';  // R164 (each OFF until its switch)
+import { KINDS, kindName, type GroupKind } from '../groupKinds';
 import { CScreen, CHeader, CCard, CBtn, CChip, CRow, CInput, CToggleRow, CAvatar, useCToast, ct } from '../ui';
 import { CC } from '../theme';
 import { useConfig } from '../../lib/config';
@@ -30,12 +31,13 @@ import { outsiderRows } from '../../lib/roomOutsiders';
 type Member = { id: string; name: string; handle: string; avatar?: string | null };
 type G = { id: string; title: string; members: Member[]; memberCount?: number; myRole: 'owner' | 'admin' | 'member'; roles: Record<string, string>; purpose: string; photo?: string | null;
   onlyAdminsPost: boolean; onlyAdminsMedia?: boolean; approval: boolean; slowModeSec?: number; openReports?: number; rules?: string; community: { id: string; name: string } | null; endsAt?: number | null; closed?: boolean; historyDays?: number; visibility?: 'private' | 'public'; category?: string | null; ownerOffer?: OwnerOffer;
-  canPost?: boolean; canAdd?: boolean; viewOnce?: boolean; posters?: string[]; adders?: string[] };
+  kind?: GroupKind; canPost?: boolean; canAdd?: boolean; viewOnce?: boolean; posters?: string[]; adders?: string[] };
 
 function GroupInfoScreen({ navigation, route }: any) {
   const id = route?.params?.id; const { toast, show } = useCToast();
   const pubOn = useConfig(x => publicGroupsOn(x.cfg.features));   // R44 #2 (OFF)
   const teamOn = useConfig(x => (x.cfg.features as any).teamSpaces === true);
+  const kindsOn = useConfig(x => (x.cfg.features as any).groupKinds === true);
   const hypeOn = useConfig(x => (x.cfg.features as any).hypeCircle === true && (x.cfg.features as any).post2chat === true);   // L731 Hype Circle (OFF)
   const [hype, setHype] = useState<string | null>(null);
   useEffect(() => { if (hypeOn && online()) call<{ convId: string | null }>('GET', '/me/hype-circle').then(r => setHype(r.convId)).catch(() => {}); }, [hypeOn]);   // R132 screen 55 (OFF); the server refuses the photo
@@ -79,6 +81,7 @@ function GroupInfoScreen({ navigation, route }: any) {
         <CToggleRow label={$t("app.chat.screens.GroupInfo.only_admins_can_post", "Only admins can post")} value={g.onlyAdminsPost} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsPost: v }))} />
         {teamOn && g.onlyAdminsMedia !== undefined ? <CToggleRow label={$t("app.chat.screens.GroupInfo.only_captains_share_media", "Only admins can share photos and videos")} value={g.onlyAdminsMedia} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { onlyAdminsMedia: v }))} /> : null}
         <CToggleRow label={$t("app.chat.screens.GroupInfo.only_admins_can_add_people", "Only admins can add people")} value={g.approval} onChange={v => act(() => call('PATCH', `/conv/${id}/group`, { approval: v }))} />
+        {kindsOn ? <><Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.groupKinds.what", "What is this group?")}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{KINDS.map(k => <CChip key={k} label={kindName(k, $t)} active={g.kind === k} onPress={() => act(() => call('PATCH', `/conv/${id}/group`, { kind: g.kind === k ? '' : k }))} />)}</View></> : null}
         <GroupPermsCard g={{ ...g, members: people }} busy={busy} patch={b => { act(() => call('PATCH', `/conv/${id}/group`, b)); }} />
         {g.slowModeSec !== undefined ? <><Text style={[ct.small, { marginTop: 8 }]}>{$t("app.chat.screens.GroupInfo.slow_mode_members_wait_between_messages_", "Slow mode — members wait between messages (admins never wait)")}</Text>
           <Ev motionKey="hush.group_slow_mode" kind="pop" trigger={g.slowModeSec}><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginVertical: 6 }}>{([[0, 'Off'], [10, '10 s'], [30, '30 s'], [60, '1 min'], [300, '5 min'], [900, '15 min']] as const).map(([sec, l]) =>

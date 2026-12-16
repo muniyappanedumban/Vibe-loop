@@ -96,3 +96,18 @@ def test_removed_from_the_group_is_out_of_its_live_call(client, riya):
             r.send_json({"type": "call.group.leave", "callId": cid}); recv_until(r, "call.group.left")
     finally:
         with SessionLocal() as db: c = db.get(M.Conv, "cv_weekend"); c.members, c.state, c.created_by = members, state, by; db.commit()
+
+
+def test_a_call_left_over_from_a_closed_app_does_not_swallow_the_next_one(client, riya):
+    """The app closed in the middle of a call and is open again: the person counted as still in it, so a new call rang nobody (seen in the walk, 16 Dec)."""
+    from app.group_calls import GRACE_MS, GroupCall
+    start = {"type": "call.group.start", "convId": "cv_weekend", "media": "audio"}
+    with _ws(client, riya) as r, _ws(client, u(client, "u1")) as w1:
+        r.send_json(start); old = recv_until(r, "call.group.state")["callId"]; assert recv_until(w1, "call.group.ring")["callId"] == old
+        r.send_json(start); assert recv_until(r, "call.group.exists")["callId"] == old      # a double press is the same call
+        with SessionLocal() as db: c = db.get(GroupCall, old); c.participants = [{**p, "joinedAt": p["joinedAt"] - GRACE_MS - 1000} for p in c.participants]; db.commit()
+        r.send_json(start); new = recv_until(r, "call.group.state")["callId"]; assert new != old and recv_until(w1, "call.group.ended")["callId"] == old and recv_until(w1, "call.group.ring")["callId"] == new
+        w1.send_json({"type": "call.group.join", "callId": new}); recv_until(w1, "call.group.state")
+        with SessionLocal() as db: c = db.get(GroupCall, new); c.participants = [{**p, "joinedAt": p["joinedAt"] - GRACE_MS - 1000} for p in c.participants]; db.commit()
+        r.send_json(start); assert recv_until(r, "call.group.exists")["callId"] == new      # somebody else is in it: it goes on
+        for w in (w1, r): w.send_json({"type": "call.group.leave", "callId": new}); recv_until(w, "call.group.left")

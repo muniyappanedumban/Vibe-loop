@@ -64,7 +64,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
   const onCall = phase !== 'ended'; useEffect(() => (onCall ? holdCall() : undefined), [onCall]);   // even with another screen on top
   const joined = phase === 'joining' || phase === 'in'; useEffect(() => (joined ? takeCall(`group:${prm.callId ?? prm.convId}`) : undefined), [joined]);
   useEffect(() => { if (phase !== 'ring') return; const t = setTimeout(() => leave(false), 62_000); return () => clearTimeout(t); }, [phase]);   // nobody answered: it doesn't ring for ever
-  const gone = useRef(false), closing = useRef<any>(null); const mutedRef = useRef(false), muteRef = useRef<() => void>(() => {});
+  const gone = useRef(false), closing = useRef<any>(null); const myState = useRef({ muted: false, camOff: false, hand: false }), early = useRef<Record<string, Partial<Peer>>>({}); const mutedRef = useRef(false), muteRef = useRef<() => void>(() => {});
   useEffect(() => { if (!line) return; enders.set(line, () => leave()); return () => { enders.delete(line); }; }, []);
   // callAddPeople (OFF): who is here, bring someone in, ring someone who is not here, mute all, lock; and a tap on a person makes them large
   const addOn = usePart('callAddPeople'); const [sheet, setSheet] = useState<'people' | 'add' | null>(null); const [big, setBig] = useState<string | null>(null); const [note, setNote] = useState(''); useEffect(() => { if (!note) return; const t = setTimeout(() => setNote(''), 4000); return () => clearTimeout(t); }, [note]); const since = useRef<Record<string, number>>({});
@@ -108,7 +108,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
     let p = peers.current.get(id); if (p) return p;
     const pc = new RTC.RTCPeerConnection(rtcConfig(ice.current));
     local.current?.getTracks().forEach((t: any) => pc.addTrack(t, local.current));
-    p = { pc, stream: null, ice: [], conn: 'new' }; peers.current.set(id, p);
+    p = { pc, stream: null, ice: [], conn: 'new', ...early.current[id] } as Peer; peers.current.set(id, p);
     pc.onicecandidate = (e: any) => e.candidate && rtSend({ type: 'call.group.signal', callId: callId.current, to: id, kind: 'ice', candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
     pc.ontrack = (e: any) => { p!.stream = e.streams?.[0] ?? null; redraw(); };
     pc.onconnectionstatechange = () => { p!.conn = pc.connectionState; redraw(); if (pc.connectionState === 'failed' && peers.current.get(id) === p) { drop(id); again(); } };   // a fresh connection to whoever is still listed; whoever really left disappears
@@ -147,11 +147,11 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
         if (sfu.current) return;
         for (const id of ids) if (id !== me && !peers.current.has(id)) await offer(id);      // I joined (or came back): I offer to everyone already here
       }),
-      onEvent('call.group.joined', ev => { if (mine(ev)) setPeople(ps => ps.some(p => p.id === ev.user.id) ? ps : [...ps, ev.user]); }),
-      onEvent('call.group.left', ev => { if (!mine(ev) || ev.userId === me) return; drop(ev.userId); setPeople(ps => ps.filter(p => p.id !== ev.userId)); }),
+      onEvent('call.group.joined', ev => { if (mine(ev)) { setPeople(ps => ps.some(p => p.id === ev.user.id) ? ps : [...ps, ev.user]); const m = myState.current; if (m.muted || m.camOff || m.hand) tell(m); } }),   // a raised hand or a closed microphone is told to who comes later too
+      onEvent('call.group.left', ev => { if (!mine(ev) || ev.userId === me) return; delete early.current[ev.userId]; drop(ev.userId); setPeople(ps => ps.filter(p => p.id !== ev.userId)); }),
       onEvent('call.group.ended', ev => { if (mine(ev)) leave(false); }),
       onEvent('call.group.chat', ev => { if (mine(ev)) setLines(l => [...l, { who: ev.from?.name ?? '', text: ev.text }].slice(-50)); }),
-      onEvent('call.group.status', ev => { if (!mine(ev)) return; const p = peers.current.get(ev.by); if (p) { Object.assign(p, ev.state); redraw(); } }),
+      onEvent('call.group.status', ev => { if (!mine(ev)) return; early.current[ev.by] = { ...early.current[ev.by], ...ev.state }; const p = peers.current.get(ev.by); if (p) { Object.assign(p, ev.state); redraw(); } }),
       onEvent('call.group.signal', async ev => {
         if (!mine(ev)) return;
         const was = peers.current.get(ev.from); const do_ = ev.kind === 'offer' && was ? onOffer(was.pc.signalingState, String(me) < ev.from) : 'take';
@@ -222,7 +222,7 @@ export function GroupRoom({ navigation, route, mini = false, line, onMini, onFul
     if (sfu.current) { sfu.current.setMic(muted).then(() => { tell({ muted: !muted }); setMuted(!muted); }).catch((e: any) => setErr(e.message)); return; } local.current?.getAudioTracks().forEach((t: any) => (t.enabled = muted)); tell({ muted: !muted }); setMuted(!muted); };
   const toggleCam = () => { if (camOff && !may.cam) { setErr('The host turned your camera off'); return; }
     if (sfu.current) { sfu.current.setCam(camOff).then(() => { tell({ camOff: !camOff }); setCamOff(!camOff); }).catch((e: any) => setErr(e.message)); return; } local.current?.getVideoTracks().forEach((t: any) => (t.enabled = camOff)); tell({ camOff: !camOff }); setCamOff(!camOff); };
-  mutedRef.current = muted; muteRef.current = toggleMute;
+  mutedRef.current = muted; myState.current = { muted, camOff, hand }; muteRef.current = toggleMute;
   const others = people.filter(p => p.id !== me); const blockedHere = others.filter(p => blocked.includes(p.id));
   const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
   void tick;

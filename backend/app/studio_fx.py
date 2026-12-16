@@ -21,6 +21,7 @@ from fastapi.responses import PlainTextResponse
 from sqlalchemy.orm import Session
 from .db import get_db, SessionLocal
 from . import models as M
+from .ratelimit import write_limit
 from .security import current_user
 
 router = APIRouter()
@@ -236,12 +237,14 @@ OPS = {"audiogram": _audiogram, "motion": _motion, "preset": _preset, "frame": _
 
 
 @router.post("/studio/fx")
-def create(b: dict = Body(...), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def create(b: dict = Body(...), u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing is switched off right now")
     from .ai_stop import refuse
     refuse(db)
-    op = b.get("op"); v = {"op": op, "height": int(b.get("height") or 720)}
+    op = b.get("op")
+    try: v = {"op": op, "height": int(b.get("height") or 720)}
+    except (TypeError, ValueError): raise HTTPException(400, "height: a number")
     check = OPS.get(op) if isinstance(op, str) else None
     if not check: raise HTTPException(400, "op: audiogram, motion, freeze, lowerthird, counter, boomerang, frame or preset")
     check(db, u, b, v)
@@ -350,7 +353,7 @@ def edl(jid: str, format: str = Query("edl", pattern="^(edl|json)$"), u: M.User 
 def beats_of(path: str, rate: int = 8000, win: float = 0.05) -> dict:
     import array
     from .render import FFMPEG
-    r = subprocess.run([FFMPEG, "-v", "error", "-i", path, "-t", "180", "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"], capture_output=True, timeout=120)
+    r = subprocess.run([FFMPEG, "-nostdin", "-v", "error", "-protocol_whitelist", "file", "-i", path, "-t", "180", "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"], capture_output=True, timeout=120)
     if r.returncode != 0: raise RuntimeError("Couldn't read that audio")
     a = array.array("h"); a.frombytes(r.stdout[: len(r.stdout) // 2 * 2]); n = int(rate * win)
     en = [sum(x * x for x in a[i:i + n]) / n for i in range(0, len(a) - n, n)]
@@ -367,7 +370,7 @@ def beats_of(path: str, rate: int = 8000, win: float = 0.05) -> dict:
 
 
 @router.get("/studio/beats")
-def beats(audioUrl: str | None = Query(default=None, max_length=200), soundId: str | None = Query(default=None, max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def beats(audioUrl: str | None = Query(default=None, max_length=200), soundId: str | None = Query(default=None, max_length=40), u: M.User = Depends(write_limit("sound_try")), db: Session = Depends(get_db)):
     from .realtime import feature
     if not feature(db, u, "videoRender"): raise HTTPException(403, "Video editing is switched off right now")
     from .ai_stop import refuse

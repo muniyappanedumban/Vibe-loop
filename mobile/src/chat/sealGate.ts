@@ -50,6 +50,7 @@ export const sealBy = (c: C): 'v3' | 'box' | null => (chatOf(c).sealed !== true 
 export const KEY_CHANGED = 'Their security code changed. It happens with a new phone, but also when someone tries to read your messages. Send anyway?';
 export const OWN_NEW = 'A new device was added to your account. It could read what you send from now on. If it isn’t yours, cancel and check your devices in Settings. Send anyway?';
 export const OLD_PLAIN = 'This chat is encrypted now and this message isn’t, so it wasn’t sent. Write it again in the chat.';
+export const NOT_LOCKED = 'This message was written for an encrypted chat and can’t be sent that way now, so it wasn’t sent. Write it again in the chat.';
 /** What chat.send() was given. Anything not known to be something else is words. */
 export function outKind(b: { kind?: string; viewOnce?: boolean; poll?: unknown; attachment?: unknown }, file?: unknown): Out {
   if (b.viewOnce) return 'viewonce'; if (b.poll || b.kind === 'poll') return 'poll'; if (b.kind === 'voice') return 'voice'; if (b.kind === 'snap') return 'zap';
