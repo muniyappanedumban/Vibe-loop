@@ -3554,5 +3554,9 @@
   "shopBrands": {
     "name": "Other brands",
     "line": "A page with links to partner brands. Marked Partner or Sponsored."
+  },
+  "rajiMeaning": {
+    "name": "RAJI finds notes by meaning",
+    "line": "Finds a person's own notes also by other words for the same thing, in Indian languages too. Uses a fixed word list."
   }
 }
