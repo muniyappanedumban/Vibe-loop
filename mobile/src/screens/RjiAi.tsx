@@ -43,6 +43,7 @@ import { lastAsk, savedPair, tempTurns } from '../lib/rajiChat';
 import { confirm } from '../lib/dialog';
 import { saveFile } from '../lib/savePng';
 import { talkOn } from './RajiTalk';
+import { RajiHelpMore } from './RajiHelpMore';
 import { fromRji } from '../lib/clearSound';
 import { setSound, soundCfg, useSoundPrefs } from '../lib/soundPrefs';
 import { AudioPlayer } from '../components/AudioPlayer';
@@ -490,6 +491,7 @@ function DoIt({ text, busy }: { text: string; busy: boolean }) {
 }
 
 export function RjiSupport({ route }: any) {
+  const nav = useNavigation<any>();
   const on = useConfig(x => (x.cfg.features as any).rji === true && (x.cfg.features as any).rjiSupport === true); const k = useSky(); const { toast, show } = useToast();
   const [q, setQ] = useState(''); const [a, setA] = useState<SupportAnswer | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false); const [details, setDetails] = useState(''); const [url, setUrl] = useState<string | null>(null);
   const superOn = useConfig(x => (x.cfg.features as any).rjiSuperAgent === true);
@@ -522,6 +524,7 @@ export function RjiSupport({ route }: any) {
       {a.contacts ? <Text style={[T.small, { color: k.soft, marginTop: 6 }]}>{JSON.stringify(a.contacts)}</Text> : null}</Card> : null}
     {url ? <AudioPlayer url={url} title={$t("app.screens.RjiAi.rji_ai", "RAJI")} start /> : null}
     {err ? <Text style={[T.small, { color: C.pink }]}>{err}</Text> : null}
+    <RajiHelpMore navigation={nav} />
     <AccountCard />
   </Screen>{toast}</View>;
 }

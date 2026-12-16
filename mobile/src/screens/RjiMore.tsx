@@ -165,6 +165,7 @@ export function RjiMoreEntries({ navigation }: { navigation: any }) {
   const f = useConfig(x => x.cfg.features as any);
   return <>
     {f.rjiLearning === true ? <Row title={$t('app.screens.RjiLearn.title', 'Learn RAJI')} sub={$t('app.screens.RjiLearn.entry', 'Short lessons, each with “Take me there”')} onPress={() => navigation.navigate('RjiLearn')} /> : null}
+    {f.rajiPaper === true && f.rjiScheduling === true ? <Row title={$t('app.screens.RajiPaper.title', 'Read a paper')} sub={$t('app.screens.RajiPaper.entry', 'A photo of a bill or a letter, and a reminder')} onPress={() => navigation.navigate('RajiPaper')} /> : null}
     {f.rjiPhone === true ? <Row title={$t('app.screens.RjiPhone.title', 'Phone actions')} sub={$t('app.screens.RjiPhone.entry', 'Alarms, calls and apps in plain words')} onPress={() => navigation.navigate('RjiPhone')} /> : null}
     {f.rjiVision === true ? <Row title={$t('app.screens.RjiVision.title', 'Photo and video tools')} sub={$t('app.screens.RjiVision.entryline', 'What is ready today')} onPress={() => navigation.navigate('RjiVision')} /> : null}
     {f.rjiTools === true ? <Row title={$t('app.screens.RjiTools.title', 'RAJI tools')} sub={$t('app.screens.RjiTools.entry', 'Meeting notes, documents, answers from your notes, video search')} onPress={() => navigation.navigate('RjiTools')} /> : null}

@@ -230,7 +230,8 @@ import { AffiliateLinks } from '../AffiliateLinks';
 import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
 import { RajiTalk } from '../RajiTalk';
-Object.assign(ADDON_SCREENS, { RajiTalk });      // talk with RAJI, like a call (features.rajiTalk, OFF)
+import { RajiPaper } from '../RajiPaper';
+Object.assign(ADDON_SCREENS, { RajiTalk, RajiPaper });      // talk with RAJI, like a call (features.rajiTalk, OFF)
 import { RjiPanel } from '../RjiPanel';
 Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
 import { RajiBusiness } from '../RajiBusiness';
@@ -244,6 +245,10 @@ Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbe
 import { BusinessStampCard, MyStamps } from '../BusinessStamps';
 import { ShopVisit, ShopVisits, WinBack, WinBackOffers } from '../ShopVisits';
 import { FamilyAlert } from '../../components/ScamShield';
+import { ShopBook, ShopBookings, ShopBookingSetup } from '../ShopBook';
+Object.assign(ADDON_SCREENS, { ShopBook, ShopBookings, ShopBookingSetup });      // shop + shopBookings (OFF); bookings already made stay reachable
+import { ShopPrint, ShopPrints, ShopPrintPrices } from '../ShopPrint';
+Object.assign(ADDON_SCREENS, { ShopPrint, ShopPrints, ShopPrintPrices });      // shop + shopPrint (OFF); open jobs stay reachable when it is switched off
 Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, FamilyAlert });      // features.bizQrVisits, bizWinBack, familyShield (OFF)
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
@@ -470,3 +475,20 @@ import { AllFiles } from '../../chat/MoreChat';      // files from all my chats 
 Object.assign(ADDON_SCREENS, { DeletedPosts, LinksOpened, NewParts, PostAlerts, AllFiles });
 import { PhotoLight, SwipeSplit } from '../PhotoWork';      // photo light and slides, worked out on the phone (photoLight, swipeSplit, OFF)
 Object.assign(ADDON_SCREENS, { PhotoLight, SwipeSplit });
+// The shop: the store's own side, the store as people see it, and the one help page (features.shop and its parts, OFF)
+import { ShopStoreOpen, ShopStores } from '../../shop/StoreOpen';
+import { ShopStoreHome, ShopStoreOrder, ShopStoreOrders } from '../../shop/StoreHome';
+import { ShopStoreAdd, ShopStoreProduct, ShopStoreProducts } from '../../shop/StoreProducts';
+import { ShopStoreKitchen, ShopStoreLogo, ShopStorePeople, ShopStoreSettings, ShopStoreStock } from '../../shop/StoreMore';
+import { ShopStoreMoney, ShopStoreOffers } from '../../shop/StoreMoney';
+import { ShopStorePage } from '../../shop/StorePage';
+import { ShopHelp } from '../../shop/Help';
+import { ShopStorePapers } from '../../shop/StorePapers';
+Object.assign(ADDON_SCREENS, { ShopStores, ShopStoreOpen, ShopStoreHome, ShopStoreOrders, ShopStoreOrder, ShopStoreProducts, ShopStoreProduct, ShopStoreAdd, ShopStoreStock, ShopStorePeople, ShopStoreSettings, ShopStoreKitchen, ShopStoreLogo, ShopStoreMoney, ShopStoreOffers, ShopStorePage, ShopStorePapers, ShopHelp });
+// The shop, the buyer's side (features.shop, OFF): finding, one product, buying, my orders, and what a person wants to see
+import { ShopHome, ShopKinds, ShopSearch, ShopNear } from '../shop/Find';
+import { ShopProduct, ShopReviews, ShopCompare } from '../shop/Product';
+import { ShopCart, ShopCheckout } from '../shop/Buy';
+import { ShopOrders, ShopOrder, ShopProblem, ShopBill } from '../shop/Orders';
+import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings } from '../shop/Mine';
+Object.assign(ADDON_SCREENS, { ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });

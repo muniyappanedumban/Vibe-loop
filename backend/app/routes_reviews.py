@@ -147,8 +147,9 @@ def delete_mine(rid: str, u: M.User = Depends(current_user), db: Session = Depen
     r = db.get(M.Review, rid)
     if not r or r.author_id != u.id: raise HTTPException(404, "Review not found")
     if r.type == "business" and (x := db.get(M.KV, ("bizrev_reply", rid))): db.delete(x)      # the business's answer goes with the review it answered
+    from . import shop_reviews as SR; SR.gone(db, r)
     if r.status == "hidden": r.text = ""
-    else: db.delete(r)
+    else: db.delete(r); db.flush(); SR.changed(db, r)
     audit(db, u.handle, "review.delete_own", f"{rid} {r.type} {r.target_id}"); db.commit(); return {"ok": True}
 
 # ---------- admin ----------
@@ -176,11 +177,11 @@ def admin_patch_review(rid: str, b: ReviewPatch, a: M.User = Depends(STAFF), db:
     r = db.get(M.Review, rid)
     if not r: raise HTTPException(404, "Review not found")
     if (r.status, b.status) == ("visible", "hidden"): _told(db, r)
-    r.status = b.status; audit(db, a.handle, "review.moderate", f"{rid} {b.status}"); db.commit(); return review_json(db, r, True)
+    r.status = b.status; db.flush(); from . import shop_reviews as SR; SR.changed(db, r); audit(db, a.handle, "review.moderate", f"{rid} {b.status}"); db.commit(); return review_json(db, r, True)
 
 @router.delete("/admin/reviews/{rid}")
 def admin_delete_review(rid: str, a: M.User = Depends(perm("moderation.delete")), db: Session = Depends(get_db)):
     r = db.get(M.Review, rid)
     if not r: raise HTTPException(404, "Review not found")
     if r.status == "visible": _told(db, r)      # a hidden one: they know already
-    db.delete(r); audit(db, a.handle, "review.delete", f"{rid} {r.type} {r.target_id}"); db.commit(); return {"ok": True}
+    db.delete(r); db.flush(); from . import shop_reviews as SR; SR.changed(db, r); audit(db, a.handle, "review.delete", f"{rid} {r.type} {r.target_id}"); db.commit(); return {"ok": True}

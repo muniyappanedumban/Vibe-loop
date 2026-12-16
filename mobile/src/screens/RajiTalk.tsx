@@ -8,7 +8,7 @@ import { t as $t, useConfig } from '../lib/config';
 import { call } from '../lib/api';
 import { permitted } from '../lib/pushTry';
 import { useHearMe } from '../components/RajiCallLayer';
-import { clock, micOpen, saysBye, talkState } from '../lib/rajiTalk';
+import { afterHalt, clock, heardOver, micOpen, saysBye, talkState } from '../lib/rajiTalk';
 import { tempTurns, type ChatLine } from '../lib/rajiChat';
 import { Btn, Field, Header, Screen, ToggleRow } from '../components/UI';
 import { dateTime } from '../lib/locale';
@@ -23,7 +23,7 @@ export const talkOn = (f: any) => ['rji', 'rjiChat', 'rjiVoice', 'rajiTalk'].eve
 const canHear = () => { if (Platform.OS === 'web') return false; try { return require('expo-speech-recognition').ExpoSpeechRecognitionModule?.supportsOnDeviceRecognition?.() === true; } catch { return false; } };
 
 export function RajiTalk({ navigation }: any) {
-  const on = useConfig(x => talkOn(x.cfg.features)); const sky = useSkyline('glow'); const accent = sky?.c.accent ?? C.violet, ink = sky?.c.ink ?? C.ink, soft = sky?.c.inkSoft ?? C.inkSoft;
+  const on = useConfig(x => talkOn(x.cfg.features)), over = useConfig(x => (x.cfg.features as any).rajiTalkOver === true); const said = useRef(''), cut = useRef(false); const sky = useSkyline('glow'); const accent = sky?.c.accent ?? C.violet, ink = sky?.c.ink ?? C.ink, soft = sky?.c.inkSoft ?? C.inkSoft;
   const [mine, setMine] = useState<Mine | null>(null); const [err, setErr] = useState<string | null>(null); const [can] = useState(canHear);
   const [live, setLive] = useState(false); const [muted, setMuted] = useState(false); const [busy, setBusy] = useState(false); const [speaking, setSpeaking] = useState(false); const [offline, setOffline] = useState(false);
   const [check, setCheck] = useState<Ask | null>(null); const [when, setWhen] = useState(''); const [left, setLeft] = useState<number | null>(null);
@@ -42,7 +42,7 @@ export function RajiTalk({ navigation }: any) {
       if (me !== turn.current) return; if (keep) cid.current = r.conversationId; setLeft(r.talkSecondsLeft ?? null); if (r.reply.confirm) { setCheck(r.reply.confirm); setWhen(r.reply.confirm.when ?? ''); }
       setLines([...before, { from: 'user', text }, { from: 'rji', text: r.reply.text }]); setBusy(false);
       if (mine?.switches.voiceReplies === false) return;
-      setSpeaking(true); const done = () => { if (me === turn.current) setSpeaking(false); };
+      said.current = r.reply.text; cut.current = false; setSpeaking(true); const done = () => { if (me === turn.current) setSpeaking(false); };
       Speech.speak(r.reply.text, { language: lang, rate: mine?.speechRate ?? 1, onDone: done, onStopped: done, onError: done });
     } catch (e: any) { if (me !== turn.current) return; setBusy(false); setLines(before); if (e?.status) setErr(e.message); else setOffline(true); } };
   // Nothing is saved until this tap: the same routes as everywhere else (memory, tasks, reminders).
@@ -50,14 +50,17 @@ export function RajiTalk({ navigation }: any) {
     (k.do === 'remember' ? call('POST', '/rji/memory', { text: k.text }) : k.trigger === 'daily' && w ? call('POST', '/rji/tasks', { action: 'remind', text: k.text, when: w, trigger: 'daily' }) : call('POST', '/rji/reminders', { text: k.text, when: w || null }))
       .then(() => { setCheck(null); setErr(null); setLines(l => [...l, { from: 'rji', text: $t('app.screens.RajiTalk.saved', 'Saved.') }]); }).catch(e => setErr(e?.message ?? $t('app.screens.RajiTalk.notsaved', 'Not saved. Please try again.'))); };
   const state = talkState({ live, muted: muted || !!check, busy, speaking, offline });
-  useHearMe(live && micOpen(state), lang, t => { ask(t); });
+  // Speaking over RAJI: the phone hears RAJI too, so RAJI's own words are taken out first (lib/rajiTalk.ts). RAJI stops at the first words that are the person's.
+  const halt = (t: string) => { if (!speaking || !heardOver(t, said.current)) return; cut.current = true; turn.current++; Speech.stop(); setSpeaking(false); };
+  const heard = (t: string) => { if (!over) { ask(t); return; } const echo = said.current && (speaking || cut.current); const x = echo ? heardOver(t, said.current) : t; if (speaking && x) halt(t); cut.current = false; const q = x ? afterHalt(x) : ''; if (q) ask(q); };
+  useHearMe(live && (micOpen(state) || (over && state === 'speaking')), lang, heard, over ? halt : undefined);
   const start = async () => { setErr(null); const S2 = require('expo-speech-recognition').ExpoSpeechRecognitionModule;
     if (!(await permitted(S2).catch(() => false))) { setErr($t('app.screens.RajiTalk.mic', 'RAJI needs the microphone for this. Allow it in your phone’s settings.')); return; }
     cid.current = null; setLines([]); setSec(0); setMuted(false); setLive(true); };
   const title = $t('app.screens.RajiTalk.title', 'Talk to RAJI');
   if (!on) return <Screen><Header title={title} /><Text style={T.small}>{$t('app.screens.RjiAi.off', 'RAJI is not available right now.')}</Text></Screen>;
   const blocked = mine && (mine.switches.voice === false || mine.switches.microphone !== true);
-  const says = { ended: $t('app.screens.RajiTalk.ended', 'Ready when you are'), muted: $t('app.screens.RajiTalk.muted', 'Your microphone is off'), thinking: $t('app.screens.RajiTalk.thinking', 'RAJI is thinking…'), speaking: $t('app.screens.RajiTalk.speaking', 'RAJI is speaking'),
+  const says = { ended: $t('app.screens.RajiTalk.ended', 'Ready when you are'), muted: $t('app.screens.RajiTalk.muted', 'Your microphone is off'), thinking: $t('app.screens.RajiTalk.thinking', 'RAJI is thinking…'), speaking: over ? $t('app.screens.RajiTalk.speaking_over', 'RAJI is speaking. Just talk, and it stops.') : $t('app.screens.RajiTalk.speaking', 'RAJI is speaking'),
     listening: $t('app.screens.RajiTalk.listening', 'Listening. Speak now.'), offline: $t('app.screens.RajiTalk.offline', 'No connection. Your talk is still here.') }[state];
   return <Screen>
     <Header title={title} sub={$t('app.screens.RajiTalk.sub', 'RAJI is an automated assistant. No sound is sent or kept.')} />

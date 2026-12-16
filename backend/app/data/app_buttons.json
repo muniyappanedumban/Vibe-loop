@@ -762,6 +762,26 @@
   "Remove",
   "Send invite"
  ],
+ "*:Buy": [
+  "Add",
+  "Add an address",
+  "Add an address first",
+  "Cancel",
+  "Change",
+  "Choose how it comes",
+  "Continue",
+  "Keep shopping",
+  "Look around",
+  "One less",
+  "One more",
+  "Place the order",
+  "Remove",
+  "Save",
+  "See my order",
+  "Take off",
+  "Take out",
+  "Use"
+ ],
  "*:CallLinks": [
   "1 day",
   "1 hour",
@@ -1496,6 +1516,25 @@
   "Stop and remove what is unfinished",
   "Try again"
  ],
+ "*:Find": [
+  "All kinds of products",
+  "All of it",
+  "Ask RAJI",
+  "Book a visit",
+  "Clear",
+  "Comes again",
+  "Filters",
+  "Help with an order",
+  "My orders",
+  "My points",
+  "My shops",
+  "My wishes",
+  "Print and Xerox",
+  "Shops near me",
+  "Show products",
+  "Use where I am",
+  "What I want to see"
+ ],
  "*:FindByNumber": [
   "Add friend",
   "Ask RAJI for help with this",
@@ -1738,6 +1777,19 @@
   "Show more",
   "Yes, delete"
  ],
+ "*:Help": [
+  "All my orders",
+  "Ask",
+  "In danger?",
+  "My account and safety",
+  "My delivery money",
+  "My order",
+  "My stores",
+  "My tickets",
+  "Speak",
+  "Stop",
+  "Write to a person"
+ ],
  "*:HomeDistrict": [
   "More",
   "Remove",
@@ -1766,6 +1818,10 @@
  ],
  "*:HookRow": [
   "No hook"
+ ],
+ "*:HoursEdit": [
+  "Closed on these days",
+  "Set these times"
  ],
  "*:Hub": [
   "Ask RAJI",
@@ -2249,6 +2305,17 @@
  "*:MindfulPause": [
   "Skip"
  ],
+ "*:Mine": [
+  "Add to cart",
+  "Go on",
+  "Not now",
+  "Open",
+  "Pause",
+  "Start",
+  "Stop it",
+  "Take off",
+  "Use"
+ ],
  "*:MojiKeyboard": [
   "Close emoji keyboard",
   "Delete",
@@ -2706,6 +2773,21 @@
   "Take a photo",
   "Try again"
  ],
+ "*:Orders": [
+  "Add a photo or video",
+  "Ask LoopVib staff",
+  "Ask the shop",
+  "Bill",
+  "Cancel",
+  "Every day or week",
+  "Get help from LoopVib",
+  "Open their page",
+  "Order again",
+  "Save the PDF",
+  "Send",
+  "Something wrong?",
+  "Write a review"
+ ],
  "*:OrgInvites": [
   "Accept",
   "Decline",
@@ -2737,6 +2819,14 @@
   "Continue",
   "Done",
   "Next page",
+  "Take a photo"
+ ],
+ "*:PaperTiles": [
+  "Ask a second person",
+  "From my photos",
+  "I think it is right",
+  "PDF",
+  "Send",
   "Take a photo"
  ],
  "*:Parity": [
@@ -3092,6 +3182,32 @@
   "Verified ✓",
   "Workspace invitations"
  ],
+ "*:Product": [
+  "Add a photo or video",
+  "Add to cart",
+  "Add to my wishes",
+  "Ask the shop",
+  "Buy now",
+  "Change my review",
+  "Compare",
+  "I bought it: add to My orders",
+  "In my wishes",
+  "In the comparison",
+  "More reviews",
+  "Open their page",
+  "Order in the shop’s chat",
+  "Photo, take out",
+  "Report",
+  "See the photo",
+  "See the video",
+  "Send",
+  "Send my review",
+  "Show less",
+  "Show more",
+  "Take out",
+  "Video, take out",
+  "Write a review"
+ ],
  "*:ProfileParts": [
   "Arrange my posts",
   "Business or creator account",
@@ -3204,6 +3320,14 @@
   "Draft again",
   "Draft it"
  ],
+ "*:RajiHelpMore": [
+  "Let RAJI draft a reply",
+  "More lessons",
+  "My tickets",
+  "Set your first reminder",
+  "Talk to a person",
+  "What RAJI may never do"
+ ],
  "*:RajiMarketing": [
   "Use it",
   "Use these words",
@@ -3213,6 +3337,17 @@
   "Change the words",
   "Check it",
   "Start"
+ ],
+ "*:RajiPaper": [
+  "Another paper",
+  "Change it",
+  "Choose a photo",
+  "Hide the words",
+  "RAJI reminds you",
+  "Remind me",
+  "Save the reminder",
+  "Show the words on the paper",
+  "Take a photo"
  ],
  "*:RajiTalk": [
   "End",
@@ -3392,6 +3527,60 @@
   "Copy link",
   "Forward in Hush",
   "Share"
+ ],
+ "*:ShopBook": [
+  "Add one",
+  "Add this day",
+  "Back",
+  "Call it off",
+  "Can’t do it",
+  "Change the time",
+  "Check the code",
+  "Choose",
+  "Choose a time",
+  "Chosen",
+  "Didn’t come",
+  "Find a store",
+  "More",
+  "My bookings",
+  "One less",
+  "One more",
+  "Remove",
+  "Save",
+  "Say yes",
+  "Send",
+  "Today",
+  "What people can book"
+ ],
+ "*:ShopCode": [
+  "Close the camera",
+  "Scan the customer’s code"
+ ],
+ "*:ShopPrint": [
+  "Accept",
+  "Add a file",
+  "Back",
+  "Black",
+  "Both",
+  "Call it off",
+  "Can’t do it",
+  "Change",
+  "Colour",
+  "Find a store",
+  "My price list",
+  "My print jobs",
+  "None",
+  "Older",
+  "One",
+  "One less",
+  "One more",
+  "Order",
+  "Ready to collect",
+  "Save",
+  "Send",
+  "Someone who left",
+  "Spiral",
+  "Stapled"
  ],
  "*:ShopVehicles": [
   "Add a picture",
@@ -3606,6 +3795,119 @@
  ],
  "*:StickerStudio": [
   "Save and send"
+ ],
+ "*:StoreHome": [
+  "1 new order",
+  "A buyer",
+  "Back",
+  "Give the money back",
+  "Help",
+  "Put it right",
+  "See it as people do",
+  "Send a new one",
+  "Show more",
+  "Take a photo",
+  "Take this photo away"
+ ],
+ "*:StoreMoney": [
+  "1 day",
+  "Add",
+  "Cancel",
+  "Cash book",
+  "CSV",
+  "Day before",
+  "End it",
+  "Excel",
+  "Online orders",
+  "Open the order",
+  "PDF",
+  "Percent off",
+  "Reports",
+  "Rupees off",
+  "Save",
+  "Show more",
+  "Today",
+  "Until I end it",
+  "Write it down"
+ ],
+ "*:StoreMore": [
+  "Add a person",
+  "Add these days",
+  "All",
+  "Almost out",
+  "Another name for this kitchen",
+  "Change the place on the map",
+  "Close the store for good",
+  "It is ready",
+  "Normal",
+  "Not yet",
+  "Open a branch",
+  "Pack it",
+  "Picture",
+  "Remove",
+  "Save",
+  "Show me names",
+  "Show more",
+  "Take off",
+  "Use this logo",
+  "Use this name",
+  "What changed",
+  "Wide picture"
+ ],
+ "*:StoreOpen": [
+  "Add my first product",
+  "Change",
+  "Change the place on the map",
+  "Choose",
+  "Go to my store",
+  "Keep for later",
+  "My stores",
+  "Next",
+  "Open a store",
+  "Send to be checked",
+  "Show it on the map"
+ ],
+ "*:StorePage": [
+  "Copy the link",
+  "Posts and videos",
+  "Show more",
+  "Show the code",
+  "Write to them"
+ ],
+ "*:StoreProducts": [
+  "Add",
+  "Add a size",
+  "Add a step",
+  "Add photos",
+  "All",
+  "As it is",
+  "Back",
+  "Brighter",
+  "Bring in a list",
+  "Do it for all",
+  "Do not join",
+  "Fewer fields",
+  "Fill it in",
+  "Hide it from people",
+  "Join with another one",
+  "Last photo is another product",
+  "Many photos",
+  "More: words, brand, barcode, GST",
+  "No name yet",
+  "One by one",
+  "Paste a link",
+  "Remove",
+  "Save",
+  "Say it in one sentence",
+  "Scan it",
+  "See my products",
+  "Send it to be checked",
+  "Send to be checked",
+  "Show it again",
+  "Show more",
+  "Stock",
+  "Take a photo",
+  "Take the photo away"
  ],
  "*:StoryMaker": [
   "Map video",
@@ -3993,6 +4295,9 @@
   "Forgot your PIN?",
   "Sign out every account on this phone",
   "Unlock"
+ ],
+ "*:bits": [
+  "Is it about an order?"
  ],
  "*:bizTools": [
   "Ad pictures",
@@ -4930,6 +5235,7 @@
   "Photo and video tools",
   "RAJI settings",
   "RAJI tools",
+  "Read a paper",
   "Remove",
   "Search videos",
   "See plans",

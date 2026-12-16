@@ -5,12 +5,14 @@ the public site, help, geo lookups, public config and the media/HLS readers (the
 from app.main import app
 
 PUBLIC = {
+    "GET /shop/print-file/{pid}",      # shop_print (shopPrint OFF): the store's browser opens one file to print; a ticket given to the signed-in store, hash compared, two minutes, works once
     "GET /sealed-sender/key",      # L1514 sealed sender (sealedSender OFF): the server's public verify key, the same for everyone; nothing private in it
     "POST /sealed-sender/deliver/{uid}",      # L1514: no sign-in BY DESIGN (the server must not learn the sender); needs the recipient's access key (hash compared), IP rate limit, the same 401 for every failure, inbox capped
     "GET /auth/staff/google/config",      # staff sign-in with Google (staffGoogleSignIn OFF): on or off and the public client id for the button; never the allowed list
     "POST /auth/staff/google",      # same: the sign-in itself. Google's signed answer, the allowed list and a staff account; login limit by IP; gives only a second-step ticket, never a session
     "POST /auth/qr-pair",      # owner 12 Dec (e) QR sign-in (qrPair OFF): the computer asking to be signed in has no session yet; otp_request limit by IP; answers only a random id + secret
     "POST /auth/qr-pair/poll",      # same: needs the secret from the ask (hash compared), otp_verify limit; a session only after the phone approved
+    "GET /business-api/shop/stores", "GET /business-api/shop/stores/{sid}/orders", "GET /business-api/shop/stores/{sid}/products", "POST /business-api/shop/stores/{sid}/orders/{pid}/{step}", "POST /business-api/shop/stores/{sid}/products", "POST /business-api/shop/stores/{sid}/stock",      # the shop for a business's own program (bizApi and shop, OFF): the same hashed key on every call, a right for each, only its own stores
     "POST /business-api/messages", "GET /business-api/messages/{mid}", "GET /business-api/templates", "GET /business-api/webhook",      # Business API (bizApi, OFF): a hashed key we issued, checked on every call
     "POST /auth/qr-pair/code",      # owner 15 Dec: the 6 numbers after the QR scan; otp_verify limit, secret compared, five wrong tries end it
     "GET /_site/apps.json",      # store links + sister apps for the marketing footer; public data staff set in App Family

@@ -3352,8 +3352,8 @@
     "line": "A product button on a video or a post."
   },
   "shopLinks": {
-    "name": "Order on the store's own website or app",
-    "line": "We open the store's page. The store takes the money and delivers."
+    "name": "Products of other stores",
+    "line": "Products that open the other store's page or app."
   },
   "shopCreators": {
     "name": "Creators sell",
@@ -3412,16 +3412,16 @@
     "line": "The order goes to the store in a chat. The store takes the money."
   },
   "shopNear": {
-    "name": "Stores near me",
-    "line": "Open stores close to the buyer."
+    "name": "Shops near me",
+    "line": "Shops near the person, on a list and on the map."
   },
   "shopVideos": {
-    "name": "Shop videos",
-    "line": "Short videos of products."
+    "name": "Products in videos and posts",
+    "line": "People choose whether they see products in videos and posts."
   },
   "shopPriceDrop": {
-    "name": "Tell me when the price drops",
-    "line": "A message when a saved product costs less."
+    "name": "Price drop messages",
+    "line": "A message when something on a person's wish list gets cheaper."
   },
   "shopGuides": {
     "name": "Guides",
@@ -3430,5 +3430,45 @@
   "shopPicture": {
     "name": "Opening picture",
     "line": "A picture when the shop opens, once a day. One tap skips it."
+  },
+  "shopKitchen": {
+    "line": "Kitchens see what to cook next and say when it is ready.",
+    "name": "Kitchen screen"
+  },
+  "shopList": {
+    "line": "A store brings in its products from Excel or CSV.",
+    "name": "Products from a list"
+  },
+  "shopLogo": {
+    "line": "A store finds a name and makes its own logo.",
+    "name": "Name and logo"
+  },
+  "shopPhotos": {
+    "line": "A store adds many photos at once, and the photos are sorted into products.",
+    "name": "Products from many photos"
+  },
+  "rajiTalkOver": {
+    "name": "Speak over RAJI",
+    "line": "In Talk to RAJI, RAJI stops by itself when it hears the person speak. It happens on the phone; no sound is sent or kept."
+  },
+  "rajiPaper": {
+    "name": "RAJI reads a paper",
+    "line": "A photo of a bill or a letter: RAJI says the last day and the amount and offers a reminder. The photo is deleted after."
+  },
+  "rajiHelp": {
+    "name": "Try RAJI and talk to a person",
+    "line": "Help by RAJI also shows three things to try, the person's own tickets and a way to reach your team."
+  },
+  "shopBack": {
+    "name": "Tell me when it is back",
+    "line": "A message when a product that was out of stock can be ordered again."
+  },
+  "shopLiveMap": {
+    "name": "Live map of a delivery",
+    "line": "The buyer sees where the order is, only while it is on the way."
+  },
+  "shopRing": {
+    "name": "Ring for a new order",
+    "line": "A store's or delivery person's phone rings for a new order or job."
   }
 }

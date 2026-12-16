@@ -17,6 +17,10 @@ Chart of accounts (normal balance in brackets):
   tax_payable              [liability] GST collected on platform supplies, owed to the government (LS-3; only when GST is on)
   gateway_fees             [expense]   payment gateway charges (MDR) deducted from settlements (LS-6)
   gst_input_credit         [asset]     GST charged on gateway fees, claimable as input tax credit (LS-6)
+  shop_wallet              [liability] what stores and delivery people keep for LoopVib's plans and fees (party = the person)
+  shop_held                [liability] buyers' money for shop orders until the store delivers
+  shop_payable             [liability] what a store is to get for what it delivered (party = the store); below zero: it took our part in cash
+  shop_delivery_cost       [expense]   what delivery people get for shop orders
   adjustments_expense      [expense]   goodwill credits and corrections paid to creators
 Signed amounts below: debit = positive, credit = negative."""
 from collections import defaultdict
@@ -29,8 +33,8 @@ from . import models as M
 ACCOUNTS = {"gateway_clearing": "asset", "bank": "asset", "creator_payable": "liability", "advertiser_wallet": "liability",
             "revenue_commission": "revenue", "revenue_subscription": "revenue", "revenue_ads": "revenue", "adjustments_expense": "expense",
             "tax_payable": "liability", "deferred_revenue": "liability",
-            "gateway_fees": "expense", "gst_input_credit": "asset", "receivable": "asset"}      # receivable: debit notes not paid yet
-PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet"}
+            "gateway_fees": "expense", "gst_input_credit": "asset", "receivable": "asset", "shop_wallet": "liability", "shop_held": "liability", "shop_payable": "liability", "shop_delivery_cost": "expense"}      # receivable: debit notes not paid yet
+PARTY_ACCOUNTS = {"creator_payable", "advertiser_wallet", "shop_wallet", "shop_payable"}      # shop_wallet: the person; shop_payable: the store
 
 
 class JournalEntry(Base):
