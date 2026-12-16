@@ -201,7 +201,7 @@ def store_order(b: StoreOrderIn, u: M.User = Depends(current_user), db: Session 
         if own_stock: PV.hold(db, u, p, v)      # the colour's own last pieces: open payment pages of others count (money read, vibeloop3)
         PV.remember(db, u.id, o.id, p, v)
     return create_order(db, u, kind="product", ref_id=p.id, creator_id=p.creator_id, amount=amount, currency=p.currency, provider=b.provider, description=p.title + (f" ({v['name']})" if v else ""),
-                        on_created=made)
+                        on_created=made, same=lambda o: PV.colour_of(db, u.id, o.id) == (v["id"] if v else None))
 
 # ---------- admin moderation ----------
 from .perms import perm

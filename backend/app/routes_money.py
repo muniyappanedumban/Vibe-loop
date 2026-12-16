@@ -132,9 +132,10 @@ def fee_quote(db: Session, kind: str, amount: int, creator_id: str | None) -> di
     return {"amount": amount, "platformFee": sp["commission"], "creatorGets": sp["creatorShare"], "creatorSale": True}
 
 
-def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str | None, description: str, note: str = "", on_created=None) -> dict:
+def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: str | None, amount: int, currency: str, provider: str | None, description: str, note: str = "", on_created=None, same=None) -> dict:
     """Saves the order, THEN asks the gateway for a hosted link. 409 when the admin hasn't configured the provider.
-    on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer."""
+    on_created(order) runs in the same transaction as the insert, so whatever points at the order survives a lost answer.
+    same(order): is an open order really for this, when the kind, thing, amount and note don't say it all (the colour of an item)."""
     from .first_release import payments_closed; payments_closed()   # every order comes through here: before anything is written or a payment page is asked for
     from . import money_pauses; money_pauses.check_order(db, kind, note)
     money_pauses.check_currency(db, currency)  # India only: every new order is INR, integer paise (owner row 557)
@@ -163,10 +164,14 @@ def create_order(db: Session, u: M.User, *, kind: str, ref_id: str, creator_id: 
         raise HTTPException(409, NOT_CONFIGURED)
     # One attempt at a time for the same thing: while an earlier one is unresolved a second link could be paid too.
     what = (kind, ref_id, creator_id, amount, currency, note[:200])
-    if (same := PO.replay(db, u, *what)): return same
+    if (had := PO.replay(db, u, *what)): return had
     old = db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, *(() if kind == "subscription" and not note.startswith("renewal:") else (M.Order.amount == amount,)),
                                              M.Order.status.in_(PO.UNRESOLVED)).limit(1))
     if old: raise PO.PayError(409, f"{UNSURE} ({PO.label(old)})", "order_unresolved", old.id)
+    if kind not in REPEATED and (o := db.scalar(select(M.Order).where(M.Order.user_id == u.id, M.Order.kind == kind, M.Order.ref_id == ref_id, M.Order.creator_id.is_(None) if creator_id is None else M.Order.creator_id == creator_id, M.Order.amount == amount, M.Order.currency == currency, M.Order.note == note[:200],
+            M.Order.status == "created", M.Order.pay_url.is_not(None), M.Order.provider == provider, M.Order.at > M.now_ms() - link_ttl_ms(db, kind) + 120_000).order_by(M.Order.at.desc()).limit(1))) and (same is None or same(o)):
+        PO.remember(db, u, o, *what); db.commit()      # a second phone, or the app opened again: the page that is open already, never two that can both be paid
+        return {"orderId": o.id, "status": o.status, "payUrl": o.pay_url, "amount": o.amount, "currency": o.currency, "testMode": o.test_mode, "sandbox": (o.provider_ref or "").startswith("sbx_"), "reused": True, "message": "Continue the payment you already started."}
     money_pauses.check_shown(db, u, kind)      # Z2: nothing new of a kind that isn't switched on for this person; what is under way was answered above
     from .money_settled import may_begin; may_begin(db, u.id, creator_id)   # after replay: what was begun can still be looked at
     o = M.Order(user_id=u.id, kind=kind, ref_id=ref_id, creator_id=creator_id, amount=amount, currency=currency, provider=provider,
@@ -238,6 +243,7 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     from .pay_orders import alert
     if paid is not None and paid < o.amount:      # the gateway's paid amount, when known, must cover the order: less is never paid
         o.status = "unknown"; alert(db, o, f"gateway shows {paid} paid, order is {o.amount}"); db.flush(); return o
+    if paid is not None and paid > o.amount: alert(db, o, f"gateway shows {paid} paid, order is {o.amount}: paid more than once? Give back what is too much")
     s = settings(db)
     # The person was told it was over, or could start again because its page had expired, or owns the item already: maybe paid twice.
     from .pay_orders import alert
