@@ -348,6 +348,13 @@
     "place": "Glow",
     "status": "development"
   },
+  "brandCross": {
+    "name": "Our brands show each other",
+    "purpose": "Promotions between our own brands, with a yes for each pair and a report for each brand",
+    "category": "future",
+    "place": "Promotions",
+    "status": "development"
+  },
   "rjiWhen": {
     "name": "RAJI: tasks that wait for something",
     "purpose": "RAJI tells a person when their own stock, post or followers reach a number they chose",

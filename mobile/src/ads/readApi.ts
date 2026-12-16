@@ -11,7 +11,7 @@ const call = moduleCall('ads');   // X-Module: ads on every Ads Manager call (ad
 import type { Campaign } from './api';
 
 export type CampaignFull = Campaign & { type?: string; pricing?: string; dailyCap?: number | null; placements?: string[]; ctr?: number | null };
-export type GoalResults = { objective: string; label: string; measured: boolean; count: number | null; costPer: number | null; note: string | null };
+export type GoalResults = { objective: string; label: string; measured: boolean; count: number | null; costPer: number | null; note: string | null; valuePaise?: number | null; returnOnSpend?: number | null };
 export type Report = CampaignFull & { reach: number | null; reachNote: string; refunded: number; metricsNote: string;
   byDay: { day: string; impressions: number; clicks: number; spend: number }[] };
 export type Lead = { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number; stage?: string };

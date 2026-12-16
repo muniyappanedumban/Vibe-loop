@@ -1579,7 +1579,7 @@ from . import media_rights; app.include_router(media_rights.router)  # §5 media
 from . import badges; app.include_router(badges.router)  # #348 verification badge types (admin on/off, paid review SKU off)
 from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
 from . import vibemarks; app.include_router(vibemarks.router)  # R166 VibeMarks: one VL_* mark library + admin drafts/publish/rollback (features.vibeMarks, OFF)
-from . import creator_team; app.include_router(creator_team.router); from . import creator_deals, creator_peers; app.include_router(creator_deals.router); app.include_router(creator_peers.router)  # gap L1557 creator team roles (features.creatorTeams, OFF)
+from . import creator_team; app.include_router(creator_team.router); from . import creator_deals, creator_peers; app.include_router(creator_deals.router); app.include_router(creator_peers.router); from . import brand_cross; app.include_router(brand_cross.router)  # gap L1557 creator team roles (features.creatorTeams, OFF)
 from . import biz_inbox; app.include_router(biz_inbox.router)  # 41 decisions #31: shared business inbox (features.bizInbox, OFF)
 from . import drop_series; app.include_router(drop_series.router)  # gap L850 creator series (features.dropSeries, OFF)
 from . import sticker_store; app.include_router(sticker_store.router)  # gap L199 sticker store (features.stickerStore, OFF; no packs until the admin uploads art)

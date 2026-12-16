@@ -31,7 +31,7 @@ import { autosaveOn, draftKey, findDraft, keepDraft } from './draftModel';
 import { MOTION_KEY, applyMotion } from './motion/runtime';
 import { BUCKETS, audienceText, bucketStep, type Audience } from './audience';
 import { deviceName, endsHere, sortSessions, type Ses } from './sessions';
-import { goalsOffered, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, type GoalResults, type Pkg } from './goals';
+import { goalsOffered, isGoalResults, canArchive, goalHint, goalLabel, pkgSummary, resultView, returnView, type GoalResults, type Pkg } from './goals';
 import { addressProblem, countriesLabel, INDIA_ONLY, notOnlyIndia, indianMobile, isPin, joinAddress, taxIdProblem, type IndianAddress } from './india';
 import {
   api, ApiError, download, CATEGORIES, CTAS, FORMATS, TEXT_STYLES, PLACEMENTS, HUSH_PLACEMENTS, WEB_APP_URL, day, fromIstInput, mediaSrc, uploadMedia, num, rupees, saveBlob, setToken, toCsv, toIstInput, when,
@@ -440,8 +440,8 @@ function EarnedStat({ id }: { id: string }) {
 function GoalResult({ id }: { id: string }) {
   const q = useLoad(() => api<GoalResults>(`/business/campaigns/${id}/results`).catch(e => { if (e instanceof ApiError && (e.status === 404 || e.status === 405)) return null; throw e; }), [id]);
   if (!isGoalResults(q.data)) return null;
-  const v = resultView(q.data, rupees);
-  return <div className="stats" aria-label="Goal result"><Stat label={goalLabel(q.data.objective) === v.title ? `Goal: ${v.title}` : `Goal: ${goalLabel(q.data.objective)} · ${v.title}`} value={v.value} note={v.note} /></div>;
+  const v = resultView(q.data, rupees), back = returnView(q.data, rupees);
+  return <div className="stats" aria-label="Goal result"><Stat label={goalLabel(q.data.objective) === v.title ? `Goal: ${v.title}` : `Goal: ${goalLabel(q.data.objective)} · ${v.title}`} value={v.value} note={v.note} />{back ? <Stat label="Return on ad spend" value={back.value} note={back.note} /> : null}</div>;
 }
 
 type Draft = { name: string; type: string; objective: string; postId: string; url: string; pricing: string; budget: string; dailyCap: string; start: string; end: string;

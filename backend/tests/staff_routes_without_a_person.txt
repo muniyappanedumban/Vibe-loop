@@ -68,6 +68,7 @@
 /admin/blueprint/{lid}/publish
 /admin/blueprint/{lid}/restore
 /admin/boosts/{bid}/stop
+/admin/brand-cross/{what}
 /admin/brands/{bid}
 /admin/brands/{bid}/admins
 /admin/brands/{bid}/drops

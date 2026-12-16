@@ -1658,6 +1658,15 @@
   "Wellbeing",
   "What uses your data"
  ],
+ "*:FamilyPeople": [
+  "Ask",
+  "Ask for help",
+  "Leave",
+  "No",
+  "Share places in my plan",
+  "Take off",
+  "Yes"
+ ],
  "*:FavMojis": [
   "Add to favourites",
   "All BubbleMojis",
@@ -3516,6 +3525,17 @@
  ],
  "*:PostSelfie": [
   "React with a selfie"
+ ],
+ "*:PostTerms": [
+  "Ask to use it",
+  "I agree, ask the author",
+  "I have the money",
+  "Offer it",
+  "Save",
+  "Say no",
+  "Say yes",
+  "Stop offering",
+  "Take it back"
  ],
  "*:PosterMaker": [
   "Change photo",
@@ -5397,6 +5417,7 @@
   "Sign out all other devices",
   "Sign out everywhere",
   "Smaller circle",
+  "Speak",
   "Start again",
   "Start fresh",
   "Start over",
@@ -5406,6 +5427,7 @@
   "Start Trustcheck",
   "Stop",
   "Stop all parts",
+  "Stop and ask",
   "Stop the test",
   "Submit for review",
   "Switch business",

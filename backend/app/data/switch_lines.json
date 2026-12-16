@@ -263,6 +263,10 @@
     "name": "Agency for creators",
     "line": "A creator lets an agency do only what they tick, and can end it at any time. Money stays with the creator."
   },
+  "brandCross": {
+    "name": "Our brands show each other",
+    "line": "One brand of ours may show another one only after that brand said yes, until a date. Taking the yes back stops it at once."
+  },
   "rjiWhen": {
     "name": "RAJI: tasks that wait for something",
     "line": "RAJI tells the person when their own stock, post or followers reach a number they chose."
