@@ -209,6 +209,8 @@ def test_every_other_door_to_a_business_is_under_business():
     check (biz_access); this static test is a second net."""
     seen = _doors(pathlib.Path(B.__file__).parent)
     assert seen == sorted([*SHOP_DOORS,
+        # message plans (vibeloop3): _seat asks the role for campaigns.write at each call; the admin ones ask the staff right
+        "biz_plan.py:decide /admin/message-plans/{owner}/{pid}/{what}", "biz_plan.py:desk /admin/message-plans", "biz_plan.py:drop /me/message-plans/{pid}", "biz_plan.py:one /me/message-plans/{pid}", "biz_plan.py:plans /me/message-plans", "biz_plan.py:set_rules /admin/message-plans", "biz_plan.py:step /me/message-plans/{pid}/{what}", "biz_plan.py:write /me/message-plans/{pid}",
         "marketplace.py:create /briefs",
         "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
         "routes_leadforms.py:export_file /lead-forms/{fid}/export.{fmt}",
