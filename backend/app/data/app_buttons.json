@@ -2614,6 +2614,17 @@
   "See all",
   "Your algorithm"
  ],
+ "*:MyBills": [
+  "Excel",
+  "Month before",
+  "Next month",
+  "Not for the office",
+  "PDF",
+  "See the bill",
+  "See who owes",
+  "Share the cost",
+  "The office pays this"
+ ],
  "*:MyDay": [
   "Delete it",
   "Delete my health data",
