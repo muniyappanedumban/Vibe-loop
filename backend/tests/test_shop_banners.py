@@ -15,6 +15,7 @@ def day(n: int) -> str: return (dt.datetime.now(N.IST) + dt.timedelta(days=n)).s
 def pic(client, h) -> str:
     f = io.BytesIO(); Image.new("RGB", (60, 30), "red").save(f, "PNG"); r = client.post("/media", files={"file": ("a.png", f.getvalue(), "image/png")}, headers=h); assert r.status_code == 200, r.text; return r.json()["url"].split("?")[0]
 def act(client, h, desk, rid, action, code=200, **v):
+    if action == "yes" and "seen" not in v: v["seen"] = next((x.get("seen") for x in client.get(f"{DESK}{desk}/{rid}", headers=h).json().get("actions") or [] if x["key"] == "yes"), None)
     r = client.post(f"{DESK}{desk}/{rid}", json={"action": action, "reason": R, "values": v}, headers=h); assert r.status_code == code, r.text; return r.json()
 def body(client, h, key, slot="home_top", area="TN:dharmapuri", start=0, **k):
     c = {"title": "New oak chairs", "text": "Come and sit", "button": "See them", "media": pic(client, h), **k.pop("creative", {})}; return {"slot": slot, "area": area, "start": day(start), "unit": "day", "count": 2, "key": f"key-{key}-long", "creative": c, **k}
@@ -168,3 +169,13 @@ def test_with_the_real_prices(client, riya, admin, shop):
     assert client.post(f"{url}/{a['id']}/cancel", headers=riya).status_code == 409 and client.post(f"{url}/{a['id']}/stop", headers=riya).json()["back"] == 0
     pk = price(unit="pack", amount=50000, name="Start", days=5); q = get(unit="pack", package=pk); assert q[0]["quote"]["total"] == 50000
     d = book("r5", unit="pack", package=pk); assert round((d["until"] - d["from"]) / N.DAY) == 5 and d["price"] == 50000; assert client.post(url, json=body(client, riya, "r6", unit="pack", package="none"), headers=riya).status_code == 404
+
+def test_yes_is_only_for_what_staff_looked_at(client, riya, admin, shop, money):
+    sid = shop[0]; b = client.post(f"/shop/stores/{sid}/banners", json=body(client, riya, "swap"), headers=riya).json()["id"]
+    with SessionLocal() as db: N.paid(db, b, "pay-swap"); db.commit()
+    look = lambda: next(x["seen"] for x in client.get(f"{DESK}banner-waiting/{b}", headers=admin).json()["actions"] if x["key"] == "yes")      # noqa: E731
+    new = lambda t: client.put(f"/shop/stores/{sid}/banners/{b}/creative", json={**body(client, riya, "x")["creative"], "title": t}, headers=riya).status_code      # noqa: E731
+    old = look(); assert new("Something else") == 200
+    act(client, admin, "banner-waiting", b, "yes", 409, seen=old); act(client, admin, "banner-waiting", b, "yes", 409, seen=None); act(client, admin, "banner-waiting", b, "yes", seen=look())
+    assert new("A third one") == 200; mid = look(); assert new("A fourth one") == 200      # a running banner: the waiting change counts
+    act(client, admin, "banner-waiting", b, "yes", 409, seen=mid); act(client, admin, "banner-waiting", b, "yes", seen=look())

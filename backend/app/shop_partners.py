@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from . import link_preview as LP, models as M, shop_admin as SA
 from .brands import Brand
 from .db import get_db
-from .kvutil import kv_lock, kv_put
+from .kvutil import kv_lock
 from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user
@@ -162,11 +162,11 @@ class CardIn(BaseModel):
     kind: str = Field(max_length=20); what: str = Field(min_length=2, max_length=80); about: str = Field("", max_length=600); picture: Pic | None = None; pictures: list[Pic] = Field(default_factory=list, max_length=6)
     android: str = Field("", max_length=500); ios: str = Field("", max_length=500); web: str = Field("", max_length=500)
     states: list[str] = Field(default_factory=list, max_length=40); start: int | None = Field(None, ge=0); until: int | None = Field(None, ge=0); order: int = Field(100, ge=0, le=999); reason: str = Field(min_length=5, max_length=300)
-class WhyIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
+class WhyIn(BaseModel): reason: str = Field(min_length=5, max_length=300); version: int | None = None      # "version" of the row staff looked at; needed for approve
 
 def _row(b: Brand, v: dict, days: dict) -> dict:
     d = days.get(b.id) or {}
-    return {"id": b.id, "name": b.name, "label": "partner" if b.ownership == "partner" else "sponsored", "state": v.get("state") or "none", "card": {k: v.get(k) for k in ("kind", "what", "about", "picture", "pictures", "links", "states", "from", "until", "order")} if v else None,
+    return {"id": b.id, "name": b.name, "label": "partner" if b.ownership == "partner" else "sponsored", "state": v.get("state") or "none", "version": v.get("at"), "card": {k: v.get(k) for k in ("kind", "what", "about", "picture", "pictures", "links", "states", "from", "until", "order")} if v else None,
             "checks": v.get("checks") or {}, "by": v.get("by"), "seen": sum(x["seen"] for x in d.values()), "taps": sum(x["taps"] for x in d.values()), "days": [{"day": k, **d[k]} for k in sorted(d)]}
 
 def counts(db: Session, ids: list[str]) -> dict[str, dict[str, int]]:
@@ -228,4 +228,5 @@ def do(bid: str, action: Literal["approve", "stop", "check"], x: WhyIn, a: M.Use
         from .routes_app_family import second_person
         if v["state"] == "on": raise HTTPException(409, "It is on already")
         if v.get("byId") == a.id and second_person(db): raise HTTPException(403, "Another staff member must approve your change")
+        if x.version != v.get("at"): raise HTTPException(409, "It changed. Look again, then decide")
     r.value = {**v, "state": "on" if action == "approve" else "stopped", "decidedBy": a.handle}; audit(db, a.handle, f"shop.brand.{action}", f"{bid} {b.name}: {x.reason}"); db.commit(); return _row(b, r.value, {})

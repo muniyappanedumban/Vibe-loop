@@ -62,3 +62,9 @@ def test_not_the_shop_not_its_list(client, admin, riya):
     theirs = client.delete(f"/org/vehicles/{v['id']}", headers=u1); assert theirs.status_code in (403, 404)
     for bad in ({"wheels": 6}, {"dayPaise": 0}, {"lat": 80}, {"licence": "    1"}, {"picture": "https://evil.example/x.png"}):
         assert client.post("/org/vehicles", headers=riya, json={**V, **bad}).status_code in (400, 422), bad
+
+def test_staff_say_yes_only_to_what_they_looked_at(client, admin, riya):
+    _, u1 = shop(client, admin, riya, shopVehicles=True); v = add(client, riya); looked = client.get("/admin/shop-vehicles", headers=admin).json()["items"][0]["at"]
+    assert client.patch(f"/org/vehicles/{v['id']}", headers=riya, json={"name": "Another bike"}).status_code == 200
+    say = lambda at: client.put(f"/admin/shop-vehicles/{v['id']}", headers=admin, json={"ok": True, "seen": at}).status_code      # noqa: E731
+    assert say(looked) == 409 and seen(client, u1) == []; assert say(client.get("/admin/shop-vehicles", headers=admin).json()["items"][0]["at"]) == 200 and seen(client, u1) == [v["id"]]

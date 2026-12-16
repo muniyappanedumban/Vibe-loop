@@ -1570,6 +1570,7 @@ from . import low_battery  # noqa: F401  low-battery mode switch (features.lowBa
 from . import map_shapes  # noqa: F401  drawn map areas for zones (features.mapZones, OFF)
 from . import admin_layout_v2  # noqa: F401  Admin Manager V2 layout switch (OFF; the owner turns it on)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import key_notice as _key_notice  # noqa: F401  a notice before the last day of a key (keyNotices, OFF)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
 from . import routes_admin_extras; app.include_router(routes_admin_extras.router)  # CAT10K admin: audit/roles CSV, warn user, cache stats
@@ -1785,6 +1786,7 @@ from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # 
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_cases as _shop_cases; app.include_router(_shop_cases.router)  # warnings, money off, blocking and "my side" (owner 16 Dec): never behind a switch for the person
 from . import shop_desks as _shop_desks  # noqa: F401  Desks of the shop's base in the admin: products, kinds, orders, numbers
+from . import story3d as _story3d; app.include_router(_story3d.router)  # the 3D story of the Story maker and its invitation links (story3d, story3dInvite, OFF); the guest page is on the public site
 from . import make_send as _make_send; app.include_router(_make_send.router)  # make and send: one form, several places, bin, staff's parts (makeSend, OFF)
 from . import shop_banners as _shop_banners; app.include_router(_shop_banners.router)  # places, bookings and banners of the shop, on the Promotion Centre (shop, shopFeatured, OFF)
 from . import shop_partners as _shop_partners; app.include_router(_shop_partners.router)  # other brands: a link and a promotion (shop, shopBrands, OFF)

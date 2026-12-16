@@ -186,7 +186,7 @@ def test_read_change_write_keeps_it_exactly(k, v):
     assert save_and_reload(u, lambda s: s.update(language="ta")) == {k: v, "keep": 1, "language": "ta"}
     import copy
     u.settings = copy.deepcopy(u.settings); assert save_and_reload(u, lambda s: None)[k] == v                                # and after a deep copy
-    assert save_and_reload(u, lambda s: s.pop(k)) == {"keep": 1} and save_and_reload(u, lambda s: s.update({k: 5}))[k] == 5     # lifting or setting it on purpose works
+    without = save_and_reload(u, lambda s: s.pop(k)); back = save_and_reload(u, lambda s: s.update({k: 5})); assert without == {"keep": 1} and back[k] == 5     # lifting or setting it on purpose works
 
 
 def test_the_orm_really_writes_it_back():

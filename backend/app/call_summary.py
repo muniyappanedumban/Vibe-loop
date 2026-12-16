@@ -260,7 +260,9 @@ def loop(stop):
     from .db import SessionLocal
     while not stop.is_set():
         db = SessionLocal()
-        try: jobs.each(db, purge)
+        try:
+            from .story3d import sweep
+            jobs.each(db, purge); sweep(db)      # and invitations of 3D stories past their last day
         finally: db.close()
         jobs.beat("callsummary", 3600)
         stop.wait(3600)
