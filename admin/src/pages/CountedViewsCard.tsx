@@ -44,7 +44,7 @@ export default function CountedViewsCard() {
     {d && d.waiting > d.items.length && state === 'held' ? <p className="muted">{d.waiting} wait in all. The oldest 100 are shown.</p> : null}
     {r ? <details open={miss.length > 0}><summary>Rules{miss.length ? ` (${miss.length} not set: nothing counts before they are)` : ''}</summary>
       <p className="muted">In India many people share one internet address, so keep that number high. An empty box is “not set”.</p>
-      <div className="grid g2-1">{Object.keys(r.between).map(k => <label key={k}>{NAMES[k] ?? k}<input type="number" min={r.between[k][0]} max={r.between[k][1]} value={f[k] ?? ''} placeholder="Not set" onChange={e => setF({ ...f, [k]: e.target.value })} /></label>)}</div>
+      <div className="grid g2-1">{Object.keys(r.between).map(k => <label key={k}>{NAMES[k] ?? k}<input type="number" style={{ width: 100 }} min={r.between[k][0]} max={r.between[k][1]} value={f[k] ?? ''} placeholder="Not set" onChange={e => setF({ ...f, [k]: e.target.value })} /></label>)}</div>
       <div className="row"><input placeholder="Why do you change them?" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button type="button" className="btn sm" disabled={busy || why.trim().length < 5} onClick={save}>Ask for this change</button></div>
       {r.before.length ? <ul>{r.before.map(c => <li key={c.v}>{day(c.at)}, {c.by}: {c.why} <span className="muted">({Object.entries(c.changed).map(([k, [a, b]]) => `${NAMES[k] ?? k}: ${a ?? 'not set'} to ${b ?? 'not set'}`).join('; ')})</span></li>)}</ul> : null}
     </details> : null}
