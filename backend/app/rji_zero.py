@@ -291,8 +291,8 @@ def trip_answer(db: Session, u: M.User, q: str) -> dict | None:
     rows = list(db.scalars(select(T.TravelSave).where(T.TravelSave.user_id == u.id, T.TravelSave.visited.is_(False)).order_by(T.TravelSave.at.desc()).limit(T.SAVES)))
     if not rows and not T.may(db, u, "travelList", "glow"): return {"kind": "unknown", "say": "The travel list is not available right now."}
     with_budget = [r for r in rows if r.budget]; total = sum(r.budget for r in with_budget)
-    if not with_budget: return {"kind": "trip", "total": None, "items": [], "open": "Travel", "say": "You have no saved places with a budget yet. Add your own estimate to a place in your travel list. I don't have prices or fares."}
-    return {"kind": "trip", "total": total, "estimate": True, "open": "Travel", "items": [{"place": r.place, "area": r.area, "budget": r.budget, "month": r.month} for r in with_budget],
+    if not with_budget: return {"kind": "trip", "total": None, "items": [], "open": "TravelList", "say": "You have no saved places with a budget yet. Add your own estimate to a place in your travel list. I don't have prices or fares."}
+    return {"kind": "trip", "total": total, "estimate": True, "open": "TravelList", "items": [{"place": r.place, "area": r.area, "budget": r.budget, "month": r.month} for r in with_budget],
             "say": f"Your own estimate for {len(with_budget)} saved place{'s' if len(with_budget) != 1 else ''}: ₹{total:,}. These are the amounts you wrote, not prices or fares."}
 
 WHY_NAMES = {"messages": "Messages", "calls": "Calls", "social": "Glow activity", "money": "Money", "location": "Location", "account": "Account & security"}

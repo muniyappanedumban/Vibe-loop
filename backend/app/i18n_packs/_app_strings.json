@@ -12288,5 +12288,11 @@
   "app.components.ProfileTabs.no_posts": "No posts yet.",
   "app.components.ProfileTabs.videos": "Videos",
   "app.components.ProfileTabs.reposts": "Reposts",
-  "app.components.ProfileTabs.tagged": "Tagged"
+  "app.components.ProfileTabs.tagged": "Tagged",
+  "app.screens.GlowProfile.chain_failed": "That did not work. Try again.",
+  "app.screens.GlowProfile.chain_count": "{n} thoughts",
+  "app.screens.GlowProfile.chain_out": "Take this thought out of the chain",
+  "app.screens.GlowProfile.chain_add": "Put it after an earlier thought",
+  "app.screens.GlowProfile.chain_untitled": "A thought",
+  "app.screens.GlowProfile.chain_none": "You have no other thoughts yet."
 }

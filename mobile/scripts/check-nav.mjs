@@ -58,10 +58,10 @@ for (const f of files) for (const m of read(f).matchAll(/(?<![\w$])['"]?(?:route
 for (const t of inData.keys()) targets.add(t);
 // Screens the server names in notices and pushes (route="X", "route": "X"): a wrong name is a notification that opens nothing.
 // A name in pushOpen's ROUTE_ALIAS counts as the screen it opens. ELSEWHERE: the screen is written in another kept branch (480ee30ce, 178d558cc) and joins later; then take it out.
-const ELSEWHERE = ['OrgInvites', 'Internships', 'Chat'];      // Chat: not a notice; the ad's answer, which the app opens by its convId
+const ELSEWHERE = ['OrgInvites', 'Internships', 'Chat', 'New'];      // New: the word for an open support ticket, not a screen.  Chat: not a notice; the ad's answer, which the app opens by its convId
 const alias = Object.fromEntries([...(existsSync('src/lib/pushOpen.ts') ? block(read('src/lib/pushOpen.ts'), 'ROUTE_ALIAS') : '').matchAll(/([A-Z]\w+): '([A-Z]\w+)'/g)].map(m => [m[1], m[2]]));
 const py = d => readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? py(p) : f.endsWith('.py') ? [p] : []; });
-if (existsSync('../backend/app')) for (const f of py('../backend/app')) for (const m of [...read(f).matchAll(/(?<![\w$])(?:route=|["']route["']\s*:\s*)f?["']([A-Z][A-Za-z0-9]+)["']/g), ...read(f).matchAll(/\b(?:chat_notice|notify)\(.*, ["']([A-Z][a-z]\w*)["'](?=, ?\{|, by=|\))/g)]) if (!ELSEWHERE.includes(m[1])) targets.add(alias[m[1]] ?? m[1]);
+if (existsSync('../backend/app')) for (const f of py('../backend/app')) for (const m of [...read(f).matchAll(/(?<![\w$])(?:route=|["'](?:route|open)["']\s*:\s*)f?["']([A-Z][A-Za-z0-9]+)["']/g), ...read(f).matchAll(/\b(?:chat_notice|notify)\(.*, ["']([A-Z][a-z]\w*)["'](?=, ?\{|, by=|\))/g)]) if (!ELSEWHERE.includes(m[1])) targets.add(alias[m[1]] ?? m[1]);
 const badTargets = [...targets].filter(t => !reg.has(t)).sort();
 const badListed = [...listed].filter(t => !reg.has(t)).sort();
 // Web: every listed screen opens from a web link (src/lib/webTarget.ts) unless it is on the reviewed list of screens that

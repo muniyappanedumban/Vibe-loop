@@ -52,6 +52,23 @@ export function ThoughtChain({ route }: any) {
   </Screen>;
 }
 
+/** L1138 on the page of a thought: open its chain; the author also puts it after an earlier thought of their own, or takes it out. */
+export function ThoughtLinks({ p, show }: { p: any; show: (m: string, k?: 'err') => void }) {
+  const on = useSwitch('thoughtChains') && p.kind === 'thought' && !p.scheduled; const nav = useNavigation<any>();
+  const [n, setN] = useState(0); const [list, setList] = useState<any[] | null>(null); const [tied, setTied] = useState(!!p.canvas?.chainOf); const [busy, setBusy] = useState(false);
+  const count = () => call<any>('GET', `/posts/${encodeURIComponent(p.id)}/chain`).then(r => setN(r.items.length)).catch(() => {});
+  useEffect(() => { setTied(!!p.canvas?.chainOf); setList(null); setN(0); if (on) count(); }, [p.id, on]);
+  if (!on || (!p.mine && n < 2)) return null;
+  const put = (after: string | null) => { if (busy) return; setBusy(true); call('PUT', `/posts/${encodeURIComponent(p.id)}/chain`, { after }).then(() => { setTied(!!after); setList(null); return count(); }).catch(e => show(e?.message ?? $t("app.screens.GlowProfile.chain_failed", "That did not work. Try again."), 'err')).finally(() => setBusy(false)); };
+  const pick = () => { if (list) { setList(null); return; } call<any>('GET', '/users/me/posts').then(r => setList((r.items ?? []).filter((x: any) => x.kind === 'thought' && x.id !== p.id && !x.scheduled).slice(0, 20))).catch(e => show(e?.message ?? $t("app.screens.GlowProfile.chain_failed", "That did not work. Try again."), 'err')); };
+  return <Card style={{ marginTop: S.sm }}>
+    {n > 1 ? <Row icon="link" title={$t("app.screens.GlowProfile.chain_title", "Thought chain")} sub={$t("app.screens.GlowProfile.chain_count", "{n} thoughts").replace('{n}', String(n))} onPress={() => nav.navigate('ThoughtChain', { id: p.id })} /> : null}
+    {p.mine ? tied ? <Row icon="close" title={$t("app.screens.GlowProfile.chain_out", "Take this thought out of the chain")} onPress={() => put(null)} />
+      : <Row icon="plus" title={$t("app.screens.GlowProfile.chain_add", "Put it after an earlier thought")} onPress={pick} /> : null}
+    {list ? list.length ? list.map(x => <Row key={x.id} title={String(x.text || $t("app.screens.GlowProfile.chain_untitled", "A thought")).slice(0, 80)} onPress={() => put(x.id)} />) : <Text style={T.small}>{$t("app.screens.GlowProfile.chain_none", "You have no other thoughts yet.")}</Text> : null}
+  </Card>;
+}
+
 type Layout = 'grid' | 'list' | 'featured';
 /** L67 layout + L1676 hidden numbers. */
 export function ProfileOptions() {
