@@ -164,6 +164,7 @@ KNOWN = {"read_text.py": "never stopped: reads the words in a photo with a plain
          "city3d.py": "never stopped: joins the pictures, words and music of the person's own map video (ffmpeg, no shell, 240 s), no AI",
          "photo_paper_extras.py": "never stopped: cuts the short film of the person's own moving photo (render.run), no AI",
          "social_more.py": "never stopped: cuts a sticker from the person's own photo in a separate program (20 s), and finds scene changes in a video (25 s), no AI",
+         "shop_guide_film.py": "never stopped: joins the drawings and words of a shop guide into a video (ffmpeg, no shell, 120 s), no AI",
          "chat_markup.py": "never stopped: burns the person's own words and stickers into their own photo or video (ffmpeg), no AI",
          }
 def test_every_file_that_runs_a_program_is_known():
