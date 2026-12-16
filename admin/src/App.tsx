@@ -1,3 +1,4 @@
+import SameVideosCard from './pages/SameVideosCard';
 import { ReviewSave } from './pages/ReviewSave';
 import { PEOPLE_FILTERS, PEOPLE_PAGE, peopleQuery } from './peopleList';
 import { ConnectionsDesk } from './pages/ConnectionsDesk';
@@ -1073,6 +1074,7 @@ function ScanQueue() {
         <div className="mlist mt">{hl.data?.map(h => <div key={h.sha256} className="mitem"><div className="grow"><code className="mono">{h.sha256.slice(0, 20)}…</code><small>{h.label} · {h.addedBy} · {ago(h.at)}</small></div>{canRemove && <button className="btn sm ghost" disabled={busy} onClick={async () => { const why = (await ask('Removing a known-abuse file lets it be uploaded again. Security staff only. Why? (at least 5 characters, recorded in Change history)') ?? '').trim(); if (why.length >= 5) run(() => api(`/admin/hash-blocklist/${h.sha256}?reason=${encodeURIComponent(why)}`, { method: 'DELETE' }), 'Removed', hl.reload); }}>Remove</button>}</div>)}</div>
       </Card>
     </div>
+    <SameVideosCard />
   </>;
 }
 

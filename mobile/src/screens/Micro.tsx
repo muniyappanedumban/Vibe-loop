@@ -22,6 +22,7 @@ import { uploadMedia, isVideoUrl } from '../lib/uploads';
 import { VideoClip } from '../components/VideoClip';
 import { ReactionSheet } from '../components/ReactionSheet';
 import { useFeature, useConfig, useSwitch } from '../lib/config';
+import { PlaylistPart } from '../components/PlaylistPart';
 import { SwipeToReply } from '../components/SwipeRow';
 import { AnswerVideo } from '../components/SocialExtras';
 import { GifPicker } from '../chat/GifPicker';
@@ -192,7 +193,7 @@ export function LoveTrail({ navigation }: any) {
 }
 
 export function SaveStack({ navigation, route, topSlot }: any) {
-  const partsOn = useSwitch('boardParts'); const add = route?.params?.add as string | undefined; const [cols, setCols] = useState<any[]>([]); const [name, setName] = useState(''); const { toast, show } = useToast();
+  const partsOn = useSwitch('boardParts'), playOn = useSwitch('videoPlaylists'); const [playing, setPlaying] = useState<string | null>(null); const add = route?.params?.add as string | undefined; const [cols, setCols] = useState<any[]>([]); const [name, setName] = useState(''); const { toast, show } = useToast();
   const [phase, setPhase] = useState<'loading' | 'ok' | 'err' | 'offline'>('loading'); const [err, setErr] = useState('');
   const load = () => { if (!online()) { setPhase('offline'); return; } if (!cols.length) setPhase('loading'); call<any[]>('GET', '/collections').then(r => { setCols(r); setPhase('ok'); }).catch(e => { setErr(e?.message || 'Could not load your stacks'); setPhase('err'); }); };
   usePulled(() => load());
@@ -213,6 +214,8 @@ export function SaveStack({ navigation, route, topSlot }: any) {
           {!add && c.mine !== false ? <Btn small kind="ghost" title={shareFor === c.id ? 'Done' : 'Share with friends'} onPress={() => openShare(c.id)} /> : null}
           {!add && c.mine === false ? <Btn small kind="ghost" title={$t("app.screens.Micro.leave", "Leave")} onPress={() => call('DELETE', `/collections/${c.id}/members/${useSession.getState().activeId}`).then(() => { show('Left the stack'); load(); }).catch(e => show(e.message, 'err'))} /> : null}
           {!add && partsOn ? <Btn small kind="ghost" title={$t('app.screens.Reads.open_board', 'Open the board')} onPress={() => navigation.navigate('BoardParts', { id: c.id })} /> : null}
+          {!add && playOn ? <Btn small kind="ghost" title={playing === c.id ? $t('app.components.PlaylistPart.hide', 'Close the playlist') : $t('app.components.PlaylistPart.show', 'Play its videos')} onPress={() => setPlaying(playing === c.id ? null : c.id)} /> : null}
+          {!add && playOn && playing === c.id ? <PlaylistPart id={c.id} navigation={navigation} /> : null}
           {shareFor === c.id ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 }}>
             {friends.slice(0, 30).map((f: any) => { const on = (c.members ?? []).some((m: any) => m.id === f.id); return <Chip key={f.id} label={f.name} active={on} onPress={() => (on ? unshare(c.id, f.id) : share(c.id, f.id))} />; })}
           </View> : null}

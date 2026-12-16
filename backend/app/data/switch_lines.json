@@ -1828,6 +1828,18 @@
     "name": "Voice posts by language",
     "line": "People post public audio tagged with an Indian language, and browse a shelf of audio by language."
   },
+  "continueWatching": {
+    "name": "Continue watching",
+    "line": "A row of long videos a person stopped in the middle. Each person can clear it or switch it off. Needs the media library."
+  },
+  "videoPlaylists": {
+    "name": "Video playlists",
+    "line": "The videos of a saved collection play one after the other, in an order the person sets."
+  },
+  "sameVideo": {
+    "name": "Same video posted twice",
+    "line": "Staff get a list of public videos that look like an earlier one. Nothing is removed or held by itself."
+  },
   "nearCopies": {
     "name": "Catch re-uploaded media",
     "line": "A removed photo or video that returns slightly changed is held for staff to check before it shows."
