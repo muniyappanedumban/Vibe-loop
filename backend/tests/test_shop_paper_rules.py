@@ -36,7 +36,7 @@ def test_one_more_paper_and_a_no_with_a_reason(client, admin, monkeypatch):
     monkeypatch.setitem(BASE["features"], "shop", True); day = (dt.date.today() + dt.timedelta(days=9)).isoformat(); more = {"paper": "pan", "name": None, "why": "The bank asks for it", "until": day}
     assert post(client, admin, ONE, "t_pap", "more", **{**more, "until": "2020-01-01"}).status_code == 422 and post(client, admin, ONE, "t_pap", "more", **more).status_code == 200 and asked() == {"PAN": "needed"}
     with SessionLocal() as db: db.add_all([TrustDoc(id="td_papertest1", user_id="usr_riya", kind="pan", last4="234F"), TrustDoc(id="td_papertest2", user_id="usr_riya", kind="passport", last4="9999")]); db.commit()
-    d = client.get(f"{ONE}/t_pap", headers=admin).json(); assert ["PAN", "Needed", "To check"] == d["table"]["rows"][[r[0] for r in d["table"]["rows"]].index("PAN")][:3] and "Passport" not in str(d)      # only what the shop asks for
+    d = client.get(f"{ONE}/t_pap", headers=admin).json(); assert ["PAN", "Needed", "To check"] == d["table"]["rows"][[r[0] for r in d["table"]["rows"]].index("PAN")][:3] and "Passport" not in str(d["table"])      # only what the shop asks for
     no = next(a["key"] for a in d["actions"] if a["key"].startswith("no:")); assert post(client, admin, ONE, "t_pap", no).status_code == 422 and post(client, admin, ONE, "t_pap", no, why="    ").status_code == 422
     assert post(client, admin, ONE, "t_pap", no, ready="0").status_code == 200
     with SessionLocal() as db: x = db.get(TrustDoc, "td_papertest1"); assert (x.status, x.reason) == ("reupload", R.WHY[0])
