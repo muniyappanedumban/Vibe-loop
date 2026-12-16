@@ -186,3 +186,13 @@ def test_the_courier_list(client, admin, monkeypatch):
         assert put("old-one", "remove").status_code == 200
         with SessionLocal() as db: assert SS.settings(db)["couriers"] == ["Test Post"] and [c["id"] for c in C.couriers(db)] == ["test-post"]
     finally: wipe()
+
+
+def test_a_file_of_a_desk(client, admin, riya, stores, city, monkeypatch):
+    """The same rights and places as the desk; a cell can't become a formula."""
+    on(monkeypatch); d = SA.DESKS["sellers"]; old = d.read
+    d.read = lambda db, a, q: {"head": ["Store", "Sold", "On"], "rows": [{"id": i, "cells": [n, {"paise": 4950}, True]} for i, n, s, x in (("a", "=HYPERLINK(1)", "TN", DPI), ("b", "Salem", "TN", "TN:chennai")) if q.where.covers(s, x)], "next": None}
+    try:
+        r = client.get("/admin/shop/files/sellers.csv", headers=admin); t = r.text.lstrip("﻿").splitlines(); assert t[0] == "Store,Sold,On" and len(t) == 3 and not t[1].startswith("=") and t[2] == "Salem,49.50,On" and "no-store" in r.headers["cache-control"]
+        assert len(client.get("/admin/shop/files/sellers.csv", headers=riya).text.splitlines()) == 2 and client.get("/admin/shop/files/history.csv", headers=riya).status_code == 403
+    finally: d.read = old

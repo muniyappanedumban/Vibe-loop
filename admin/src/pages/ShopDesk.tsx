@@ -2,12 +2,12 @@
 // Places, Switches, Must-have and Staff. While the shop is off only what prepares the opening is shown.
 import { useEffect, useRef, useState } from 'react';
 import { KIT } from '../App';
-import { api, API_URL, ApprovalPending, uploadFile, useApi } from '../api';
+import { api, API_URL, ApprovalPending, downloadCsv, uploadFile, useApi } from '../api';
 import { ask as askWhy } from '../Ask';
 import { reasonOk } from '../simplePlaces';
 import { WhoForm } from './NewParts';
 import { whoLine, type Row } from '../newParts';
-import { cellText, changes, filledIn, nextRule, NOT_SET, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
+import { barAt, cellText, changes, filledIn, indiaDay, isVideo, marks, nextRule, NOT_SET, ruleWord, tabPairs, tabsOf, typedOf, type Cell, type Desk, type Field, type DeskPage, type Home, type Part } from '../shopDesk';
 
 type State = { code: string; name: string }; type District = { id: string; name: string };
 /** One change: ask why, send, say what happened. */
@@ -34,7 +34,7 @@ function Paper({ id, v, off, put }: { id: string; v: string | boolean; off: bool
 function Line({ f, v, off, put }: { f: Field; v: string | boolean; off: boolean; put: (x: string | boolean) => void }) {
   const id = `sr-${f.key}`;
   return <tr><td><label htmlFor={id}><b>{f.name}</b></label>{f.note ? <><br /><span className="muted small">{f.note}</span></> : null}</td><td>
-    {f.kind === 'paper' ? <Paper id={id} v={v} off={off} put={put} /> : f.kind === 'date' ? <input id={id} type="date" value={String(v)} disabled={off} onChange={e => put(e.target.value)} />
+    {f.kind === 'paper' ? <Paper id={id} v={v} off={off} put={put} /> : f.kind === 'date' || f.kind === 'time' ? <input id={id} type={f.kind} value={String(v)} disabled={off} onChange={e => put(e.target.value)} />
       : f.kind === 'switch' ? <input id={id} type="checkbox" checked={v === true} disabled={off} onChange={e => put(e.target.checked)} />
       : f.kind === 'choice' ? <select id={id} value={String(v)} disabled={off} onChange={e => put(e.target.value)}><option value="">{NOT_SET}</option>{(f.choices ?? []).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         : <span style={{ whiteSpace: 'nowrap' }}>{f.kind === 'paise' ? '₹ ' : ''}<input id={id} inputMode={f.kind === 'text' ? undefined : 'decimal'} maxLength={f.kind === 'text' ? 500 : 14} style={f.kind === 'text' ? { width: 'min(420px, 60vw)' } : { width: 110 }} placeholder={NOT_SET} value={String(v)} disabled={off} onChange={e => put(e.target.value)} /></span>}</td></tr>;
@@ -49,7 +49,7 @@ function OneCard({ desk, id, close, changed }: { desk: string; id: string; close
   return <Gate rs={[r]}>{() => { const d = r.data!; return <div ref={top} style={{ scrollMarginTop: 90 }}><Card title={d.title} extra={<button className="btn sm ghost" onClick={close}>Close</button>}>
     <Said msg={s.msg} />
     {d.tags?.length ? <div className="chips mb">{d.tags.map(t => <KIT.Pill key={t} tone="gray">{t}</KIT.Pill>)}</div> : null}
-    {d.pictures?.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}>{d.pictures.map((p, i) => { const u = p.startsWith('/') ? API_URL + p : p; return <a key={p} href={u} target="_blank" rel="noreferrer"><img src={u} alt={`${d.title}, picture ${i + 1}`} style={{ height: 110, maxWidth: 200, objectFit: 'cover', borderRadius: 10 }} /></a>; })}</div> : null}
+    {d.pictures?.length ? <div className="row mb" style={{ flexWrap: 'wrap' }}>{d.pictures.map((p, i) => { const u = p.startsWith('/') ? API_URL + p : p; return isVideo(p) ? <video src={u} controls preload="metadata" style={{ height: 160, borderRadius: 10 }} key={p} /> : <a key={p} href={u} target="_blank" rel="noreferrer"><img src={u} alt={`${d.title}, picture ${i + 1}`} style={{ height: 110, maxWidth: 200, objectFit: 'cover', borderRadius: 10 }} /></a>; })}</div> : null}
     {d.table ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{d.table.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{d.table.rows.map((x, i) => <tr key={i}>{x.map((c, j) => <td key={j}><Show c={c} /></td>)}</tr>)}</tbody></table></div> : null}
     {d.facts?.length ? <table className="tbl"><tbody>{d.facts.map(([n, note, v]) => <tr key={n}><td><b>{n}</b>{note ? <><br /><span className="muted small">{note}</span></> : null}</td><td><Show c={v} /></td></tr>)}</tbody></table> : null}
     {d.actions?.length ? <div className="row mt" style={{ flexWrap: 'wrap' }}>{d.actions.map(a => <button key={a.key} className={a.danger ? 'btn danger' : 'btn'} aria-expanded={a.fields?.length ? ask === a.key : undefined} disabled={s.busy} onClick={() => a.fields?.length ? (setTyped({}), setAsk(ask === a.key ? null : a.key)) : go(a, {})}>{a.name}</button>)}</div> : null}
@@ -67,19 +67,36 @@ function Rules({ page, path, reload }: { page: DeskPage; path: string; reload: (
   </KIT.Card>;
 }
 
+/** Who has which place, and when. On a phone the days scroll sideways. */
+function Calendar({ d, tab, setTab, open }: { d: DeskPage; tab: string; setTab: (t: string) => void; open: (id: string) => void }) {
+  const [day, span] = [tab.split(':')[0] || (d.from ? indiaDay(d.from) : ''), tab.split(':')[1] || 'week']; const from = d.from ?? 0, until = d.until ?? 1; const go = (n: number) => setTab(`${indiaDay(n > 0 ? until : from - Math.min(until - from, 366 * 86_400_000))}:${span}`);
+  return <><div className="row mb" style={{ flexWrap: 'wrap' }}><button className="btn sm ghost" onClick={() => go(-1)}>Earlier</button><input type="date" aria-label="From" value={day} onChange={e => e.target.value && setTab(`${e.target.value}:${span}`)} /><button className="btn sm ghost" onClick={() => go(1)}>Later</button>
+    <div className="tabs">{[['day', 'Day'], ['week', 'Week'], ['month', 'Month'], ['year', 'Year']].map(([k, l]) => <button key={k} className={span === k ? 'on' : ''} onClick={() => setTab(`${day}:${k}`)}>{l}</button>)}</div></div>
+    {d.calendar!.length ? <div style={{ overflowX: 'auto' }} className="mb"><div style={{ minWidth: 640 }}>
+      <div style={{ position: 'relative', height: 22, marginLeft: 190 }}>{marks(from, until).map(m => <span key={m.left} className="muted small" style={{ position: 'absolute', left: `${m.left}%` }}>{m.word}</span>)}</div>
+      {d.calendar!.map((l, i) => <div key={i} style={{ display: 'flex', alignItems: 'center', borderTop: '1px solid var(--line)' }}><div className="small" style={{ width: 190, flex: 'none', paddingRight: 8 }}><b>{l.place}</b><br /><span className="muted">{l.area}{l.lane > 1 ? `, ${l.lane}` : ''}</span></div>
+        <div style={{ position: 'relative', flex: 1, height: 44 }}>{l.bars.map(b => { const at = barAt(b, from, until); return <button key={b.id + b.from} className={b.waits ? 'btn sm ghost' : 'btn sm'} title={`${b.name}${b.waits ? ', waiting' : ''}`} onClick={() => open(b.id)} style={{ position: 'absolute', top: 6, left: `${at.left}%`, width: `${at.width}%`, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>{b.name}{b.waits ? ', waiting' : ''}</button>; })}</div></div>)}</div></div>
+      : <p className="muted">Nothing is booked in these days.</p>}</>;
+}
+
 function DeskView({ desk }: { desk: Desk }) {
-  const { Card, Gate, Search } = KIT; const [q, setQ] = useState(''); const [sent, setSent] = useState(''); const [state, setState] = useState(''); const [tab, setTab] = useState(''); const [after, setAfter] = useState<string[]>([]); const [open, setOpen] = useState<string | null>(null);
+  const { Card, Gate, Search } = KIT; const [q, setQ] = useState(''); const [sent, setSent] = useState(''); const [state, setState] = useState(''); const [tab, setTab] = useState(''); const [days, setDays] = useState(['', '']); const [bad, setBad] = useState(''); const [after, setAfter] = useState<string[]>([]); const [open, setOpen] = useState<string | null>(null);
   useEffect(() => { const t = setTimeout(() => { setSent(q.trim()); setAfter([]); }, 350); return () => clearTimeout(t); }, [q]);
   const states = useApi<State[]>('/geo/states'); const path = `/admin/shop/desks/${desk.key}`; const last = after[after.length - 1] ?? '';
   const r = useApi<DeskPage>(`${path}?q=${encodeURIComponent(sent)}&state=${state}&tab=${encodeURIComponent(tab)}&after=${encodeURIComponent(last)}`);
-  return <><Gate rs={[r]}>{() => { const d = r.data!; return <>
+  return <><Gate rs={[r]}>{() => { const d = r.data!; const ranged = !!d.tabs && tabPairs(d.tabs).some(([k]) => k === 'week');
+    const dates = (a: string, b: string) => { setDays([a, b]); if (a && b && a <= b) { setTab(`${a}:${b}`); setAfter([]); } };
+    return <>
     {d.note && !d.head?.length ? <p className="muted">{d.note}</p> : null}
     {d.head?.length ? <Card title={d.name}>
       <div className="row mb" style={{ flexWrap: 'wrap' }}><Search v={q} set={setQ} ph="Search" />{d.byPlace ? <select aria-label="State" value={state} onChange={e => { setState(e.target.value); setAfter([]); }}><option value="">All places</option>{(states.data ?? []).map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</select> : null}
-        {d.tabs?.length ? <div className="tabs">{tabPairs(d.tabs).map(([k, l]) => <button key={k} className={(tab || tabPairs(d.tabs!)[0][0]) === k ? 'on' : ''} onClick={() => { setTab(k); setAfter([]); }}>{l}</button>)}</div> : null}</div>
+        {d.tabs?.length ? <div className="tabs">{tabPairs(d.tabs).map(([k, l]) => <button key={k} className={(tab || tabPairs(d.tabs!)[0][0]) === k ? 'on' : ''} onClick={() => { setTab(k); setDays(['', '']); setAfter([]); }}>{l}</button>)}</div> : null}</div>
+      {ranged ? <div className="row mb" style={{ flexWrap: 'wrap' }}><label className="small">From <input type="date" value={days[0]} onChange={e => dates(e.target.value, days[1])} /></label><label className="small">To <input type="date" value={days[1]} min={days[0]} onChange={e => dates(days[0], e.target.value)} /></label></div> : null}
       {d.note ? <p className="muted">{d.note}</p> : null}
+      {d.calendar ? <Calendar d={d} tab={tab} setTab={t => { setTab(t); setAfter([]); }} open={setOpen} /> : null}
       {d.rows?.length ? <div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr>{d.head.map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>{d.rows.map(x => <tr key={x.id} className={open === x.id ? 'sel' : ''}>{x.cells.map((c, i) => <td key={i}>{i === 0 && d.opens ? <button className="btn sm ghost" onClick={() => setOpen(x.id)}><Show c={c} /></button> : <Show c={c} />}</td>)}</tr>)}</tbody></table></div>
         : <p className="muted">{sent || state ? 'Nothing found.' : 'Nothing here yet.'}</p>}
+      {d.rows?.length ? <div className="row mt"><button className="btn sm ghost" onClick={() => { setBad(''); void downloadCsv(`/admin/shop/files/${desk.key}.csv?q=${encodeURIComponent(sent)}&state=${state}&tab=${encodeURIComponent(tab)}`, `shop-${desk.key}.csv`).catch(e => setBad((e as Error).message)); }}>Save as CSV</button>{bad ? <span className="small" role="status">{bad}</span> : null}</div> : null}
       {after.length || d.next ? <div className="row mt"><button className="btn sm ghost" disabled={!after.length} onClick={() => setAfter(after.slice(0, -1))}>Back</button><button className="btn sm ghost" disabled={!d.next} onClick={() => setAfter([...after, d.next!])}>Next</button></div> : null}
     </Card> : null}
     {d.settings?.length ? <Rules key={desk.key} page={d} path={path} reload={r.reload} /> : null}</>; }}</Gate>

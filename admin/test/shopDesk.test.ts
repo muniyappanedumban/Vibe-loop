@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cellText, changes, filledIn, fieldValue, nextRule, ruleWord, tabPairs, tabsOf, type Field, type Home } from '../src/shopDesk.ts';
+import { barAt, cellText, indiaDay, isVideo, marks, changes, filledIn, fieldValue, nextRule, ruleWord, tabPairs, tabsOf, type Field, type Home } from '../src/shopDesk.ts';
 
 const home = (o: Partial<Home>): Home => ({ on: false, desks: [], tiles: [], switches: true, places: true, roles: true, ...o });
 const d = (key: string, group: string) => ({ key, name: key, group });
@@ -29,4 +29,8 @@ test('a place: open, closed, as around it', () => {
 test('extra answers of an action: a must-have one is asked for, the rest may stay empty', () => {
   const x = [{ key: 'name', name: 'Name', kind: 'text' as const, value: null, must: true }, { key: 'off', name: 'Money off', kind: 'paise' as const, value: null }];
   assert.ok(filledIn(x, {}).problem); assert.deepEqual(filledIn(x, { name: ' Kaveri ', off: '60' }), { values: { name: 'Kaveri', off: 6000 }, problem: null }); assert.deepEqual(filledIn(x, { name: 'K' }).values, { name: 'K', off: null });
+});
+test('the calendar: a bar stays inside the shown days and can always be pressed; days are days in India', () => {
+  const D = 86_400_000; assert.deepEqual(barAt({ from: 0, until: 7 * D }, 0, 14 * D), { left: 0, width: 50 }); assert.deepEqual(barAt({ from: -D, until: 99 * D }, 0, 10 * D), { left: 0, width: 100 }); assert.ok(barAt({ from: 5, until: 6 }, 0, 365 * D).width >= 2);
+  assert.equal(indiaDay(Date.parse('2026-12-21T18:30:00Z')), '2026-12-22'); assert.equal(marks(0, 7 * D).length, 7); assert.ok(marks(0, 365 * D).length < 15); assert.ok(isVideo('/media/a.mp4?sig=1') && !isVideo('/media/a.jpg'));
 });

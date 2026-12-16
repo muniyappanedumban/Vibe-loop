@@ -1,8 +1,9 @@
 // The Shop page of the admin (owner, 16 Dec). Pure; test/shopDesk.test.ts. The server decides what is shown and checks every change (backend/app/shop_admin.py).
 export type Cell = string | number | boolean | null | { paise: number } | { at: number } | { unset: true };
-export type Field = { key: string; name: string; note?: string; kind: 'switch' | 'paise' | 'number' | 'text' | 'choice' | 'date' | 'paper'; value: string | number | boolean | null; locked?: boolean; choices?: [string, string][] };
+export type Field = { key: string; name: string; note?: string; kind: 'switch' | 'paise' | 'number' | 'text' | 'choice' | 'date' | 'time' | 'paper'; value: string | number | boolean | null; locked?: boolean; choices?: [string, string][] };
 export type Desk = { key: string; name: string; group: string };
-export type DeskPage = { key: string; name: string; canChange: boolean; opens: boolean; byPlace?: boolean; head?: string[]; rows?: { id: string; cells: Cell[] }[]; settings?: Field[]; next?: string | null; note?: string; tabs?: ([string, string] | { key: string; name: string })[] };
+export type DeskPage = { key: string; name: string; canChange: boolean; opens: boolean; byPlace?: boolean; head?: string[]; rows?: { id: string; cells: Cell[] }[]; settings?: Field[]; next?: string | null; note?: string; from?: number; until?: number; calendar?: Lane[]; tabs?: ([string, string] | { key: string; name: string })[] };
+export type Lane = { place: string; area: string; lane: number; bars: { id: string; name: string; from: number; until: number; waits?: boolean }[] };
 export type Home = { on: boolean; desks: Desk[]; tiles: { name: string; value: Cell; note?: string; desk?: string }[]; switches: boolean; places: boolean; roles: boolean };
 export type Part = { key: string; name: string; line: string; group: string; on: boolean };
 export const NOT_SET = 'Not set';
@@ -50,3 +51,17 @@ export function filledIn(fields: (Field & { must?: boolean })[], typed: Record<s
 /** Pressing a service of a place: its own rule goes open, closed, then as around it. */
 export const nextRule = (own: boolean | undefined): boolean | null => own === undefined ? true : own ? false : null;
 export const ruleWord = (own: boolean | undefined, now: boolean): string => own === undefined ? (now ? 'Open, as around it' : 'Closed, as around it') : own ? 'Open' : 'Closed';
+
+/** One bar on the calendar, in percent of the shown days; never outside them, never too thin to press. */
+export function barAt(b: { from: number; until: number }, from: number, until: number): { left: number; width: number } {
+  const all = Math.max(1, until - from); const l = Math.min(98, Math.max(0, ((b.from - from) / all) * 100)); const r = Math.min(100, Math.max(0, ((b.until - from) / all) * 100));
+  return { left: l, width: Math.max(2, r - l) };
+}
+export const indiaDay = (ms: number): string => new Date(ms + 19_800_000).toISOString().slice(0, 10);
+/** The marks above the calendar: each day, or each week when there are many days, or each month. */
+export function marks(from: number, until: number): { left: number; word: string }[] {
+  const DAY = 86_400_000; const days = Math.round((until - from) / DAY); const step = days <= 10 ? 1 : days <= 45 ? 7 : 30; const out: { left: number; word: string }[] = [];
+  for (let d = 0; d < days; d += step) out.push({ left: (d / days) * 100, word: new Date(from + d * DAY).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short' }) });
+  return out;
+}
+export const isVideo = (u: string): boolean => /\.(mp4|webm|mov)(\?|$)/i.test(u);
