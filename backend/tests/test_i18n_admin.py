@@ -16,7 +16,7 @@ def test_coverage_edit_and_app_config(client, admin):
     cfg = client.get("/app-config?lang=ta").json()
     assert cfg["languages"]["strings"]["name.tip"] == "பாராட்டு"
     assert client.put("/admin/i18n/ta", json={"strings": {"bad key!": "x"}}, headers=admin).status_code == 400
-    assert client.put("/admin/i18n/ta", json={"strings": {"nav.Home": "x" * 201}}, headers=admin).status_code == 400
+    assert client.put("/admin/i18n/ta", json={"strings": {"nav.Home": "x" * 401}}, headers=admin).status_code == 400
     assert client.put("/admin/i18n/ta", json={"strings": {"name.tip": None}}, headers=admin).json()["changed"] == 1
     assert client.get("/admin/i18n/en", headers=admin).status_code == 200  # English is editable (base layer)
     assert client.get("/admin/i18n/zz", headers=admin).status_code == 404
@@ -96,3 +96,19 @@ def test_native_review_of_machine_drafts(client, admin, riya, monkeypatch):
     monkeypatch.setattr(i18n_admin, "reviewer_of", lambda db, lang: "someone_else")
     with SessionLocal() as db: role = db.get(M.User, "usr_admin").role
     if role != "owner": assert client.post("/admin/i18n/hi/review", json={"key": q["items"][1]["key"], "text": "x"}, headers=admin).status_code == 403
+
+
+def test_a_language_without_words_waits_for_a_translator(client, admin, riya):
+    """Owner, 16 Dec 21:10: Manipuri and Santali wait for a person; staff load the words; nothing a machine wrote is loaded for them."""
+    from app import i18n_admin as I
+    row = lambda c: next(x for x in client.get("/admin/i18n", headers=admin).json()["languages"] if x["lang"] == c)  # noqa: E731
+    assert row("mni")["waits"] and row("sat")["waits"] and not row("hi")["waits"]
+    every = client.get("/admin/i18n/sat?every=1&missing=1&limit=3", headers=admin).json(); assert every["total"] > 10_000 and len(every["rows"]) == 3 and every["rows"][0]["english"]
+    f = client.get("/admin/i18n/sat/export.csv?every=1", headers=admin); assert f.status_code == 200 and f.text.count("\n") > 10_000 and client.get("/admin/i18n/sat/export.csv?every=1", headers=riya).status_code == 403
+    with SessionLocal() as db: keys = I.translatable(I.catalogue(db), db); long = max(I.all_english(db).items(), key=lambda x: len(x[1])); deep = max(I.all_english(db), key=len)
+    words = "key,text\n" + "".join(f"{k},ᱥᱟᱱᱛᱟᱲᱤ\n" for k in keys)
+    assert client.post("/admin/i18n/sat/import", json={"csv": words, "status": "machine"}, headers=admin).status_code == 422 and row("sat")["waits"]
+    r = client.post("/admin/i18n/sat/import", json={"csv": words + f"{long[0]},{'ᱥ' * len(long[1])}\n{deep},ᱥᱟ\n"}, headers=admin); assert r.status_code == 200, r.text
+    x = row("sat"); assert not x["waits"] and x["missing"] == 0 and x["reviewedPct"] < 5 and x["reviewed"] is False      # the menus are there, the whole app is not, and nobody is told it is
+    with SessionLocal() as db: assert I.waiting(db) == ["mni"] or "mni" in I.waiting(db) and "sat" not in I.waiting(db)
+    assert client.put("/admin/i18n/sat", json={"strings": {k: None for k in [*keys, long[0], deep]}}, headers=admin).status_code == 200 and row("sat")["waits"]

@@ -16131,5 +16131,7 @@
   "app.components.PartyWindow.sound_off": "Sound off",
   "app.components.PartyWindow.stop": "Close the small window",
   "app.screens.Chains.small_window": "Small window",
-  "app.components.PartyWindow.mute": "Mute"
+  "app.components.PartyWindow.mute": "Mute",
+  "app.hoodSponsor.again": "You can ask again from {date}",
+  "app.hoodSponsor.runs": "A sponsorship is running here"
 }
