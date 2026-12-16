@@ -10,12 +10,13 @@ import { eventName, hookProblem, pageLink, readAuto, resultText, type Auto, type
 const quiet = <T,>(p: Promise<T>) => p.catch(e => { if (e instanceof ApiError && [403, 404, 405].includes(e.status)) return null; throw e; });
 const rs = (p: number) => p ? String(p / 100) : '';
 
-export function AutoTopup({ min }: { min: number }) {
+/** pay: top-ups are switched on for this person. While they are off it shows only to switch off what is on. */
+export function AutoTopup({ min, pay }: { min: number; pay: boolean }) {
   const q = useLoad(() => quiet(api<Auto>('/business/wallet/auto-topup')), []);
-  if (!q.data || !q.data.switch) return null;
-  return <AutoForm key={q.data.enabled ? 'on' : 'off'} c={q.data} min={min} done={q.reload} />;
+  if (!q.data || !q.data.switch || (!pay && !q.data.enabled)) return null;
+  return <AutoForm key={q.data.enabled ? 'on' : 'off'} c={q.data} min={min} done={q.reload} pay={pay} />;
 }
-function AutoForm({ c, min, done }: { c: Auto; min: number; done: () => void }) {
+function AutoForm({ c, min, done, pay }: { c: Auto; min: number; done: () => void; pay: boolean }) {
   const [below, setBelow] = useState(rs(c.thresholdPaise)); const [amount, setAmount] = useState(rs(c.amountPaise)); const [cap, setCap] = useState(rs(c.monthlyCapPaise));
   const a = useAction(); const [saved, setSaved] = useState('');
   const put = (enabled: boolean) => a.run(async () => {
@@ -35,7 +36,7 @@ function AutoForm({ c, min, done }: { c: Auto; min: number; done: () => void }) 
         <Field label="Most in one month (₹)" hint={c.enabled ? `${rupees(c.usedThisMonth)} added this month` : undefined}><input inputMode="decimal" value={cap} onChange={e => setCap(e.target.value)} required /></Field>
       </div>
       <FormError err={a.err} />{saved && !a.err && <p className="small" role="status">{saved}</p>}
-      <div className="row"><button className="btn btn--primary" disabled={a.busy}>{a.busy ? 'Saving…' : c.enabled ? 'Save' : 'Turn on'}</button>
+      <div className="row">{pay && <button className="btn btn--primary" disabled={a.busy}>{a.busy ? 'Saving…' : c.enabled ? 'Save' : 'Turn on'}</button>}
         {c.enabled && <button type="button" className="btn" disabled={a.busy} onClick={() => put(false)}>Turn off</button>}</div>
     </form>
   );

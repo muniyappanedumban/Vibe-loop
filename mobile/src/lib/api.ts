@@ -163,6 +163,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     // a sign-in refused for a suspended account says so on the sign-in screen: the account active on this phone may be another one
     else if (r.status === 403 && data.detail === 'Account suspended' && path.startsWith('/auth/')) data.detail = SUSPENDED_SIGN_IN;
     else if (r.status === 403 && data.detail === 'Account suspended') useGate.setState({ kind: 'suspended', message: '' });
+    else if (r.status === 402 && data?.detail?.code === 'ads_plan') { try { require('../../App').navRef?.navigate?.('AdsPlan'); } catch { /* the Ads Manager app has no such page: the words say it */ } }
     else if (r.status === 403 && data?.code === 'id_pending') useGate.setState({ kind: 'id_pending', message: '' });   // R193: the account opens after its ID proof
     // EM-17-140 session expired: a signed-in call answered 401 (not a step-up, not the sign-in endpoints themselves)
     else if (r.status === 401 && token && data?.detail?.code !== 'step_up_required' && !/^\/(auth|login|otp)/.test(path) && retried) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });
