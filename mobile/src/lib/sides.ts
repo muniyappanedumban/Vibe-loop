@@ -11,7 +11,7 @@ export const landOn = (m: Modules, want: Side): Side | null => (sideOpen(m, want
 const GLOW = `Highlights Sparks NewPost PostDetail Scheduled EditPost Drafts BlinkChain WatchParty PublishPreview PostQr GlowExtras GlowMessages DailySpark Spotlight Comments SaveStack
   Loops NewLoop LoopDetail JoinLoop LoopBattles LoopRules CreateHub Copilot StudioHub MemeMaker PosterMaker MakerLink LiveRoom Live CreatorHub CreatorInsights TrialVideos CreatorTools EchoChain
   BlinkStickersEdit DropSeries MakeCamera GreenScreen SlowMagic PlaceBlinks FeedPrefs MyAlgorithm GlowBusiness CreatorProfile WhatOthersSee Saved MoodDrop LoveTrail YourActivity Vault Editor Audio OneTap OneTapShop WorthIt WorthItCompare WorthItEdit FanReact ReleaseGate PostArchive BlinkArchive Highlights Duet
-  ThoughtChain JoinClips StudioFx StudioTools VideoTimeline DiscoveryReset TopicPage FestivalFlow FoodieStreets MostLists LookSearch DesiVibes Premieres PremiereView Recall CollabRequests BoostCreate
+  ThoughtChain JoinClips StudioEditor StudioFx StudioTools VideoTimeline DiscoveryReset TopicPage FestivalFlow FoodieStreets MostLists LookSearch DesiVibes Premieres PremiereView Recall CollabRequests BoostCreate
   Asks Trails TrailView TrailNew Cheers First100 ColorDay Fame SeriesView VibeSphere DropTools DropLabels DuetSettings HeldComments DuoFeed LockPost PostAlerts DeletedPosts CreatorPlanner CreatorGrowth AudienceGrowth ReachWindows
   LoopPulse OpenLoops CreatorLearn CreatorMemory Competitions CompetitionView BrandPage DualCamera
   LoopTools CreatorTeam Constellation VibeTrace VibeCapsules VibeFlow VibeStage VibeMarket ForgeTeam RetentionView AskOrShare FollowRequests ScriptTogether`.split(/\s+/);
