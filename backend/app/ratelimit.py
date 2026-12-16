@@ -118,6 +118,8 @@ def enforce(bucket: str, *keys: str, ip: str = ""):
 # ---------- write buckets: (per-user limit, per-IP limit, window seconds) ----------
 # Per-IP limits are higher because many users can share one IP (carrier NAT, offices).
 WRITE_LIMITS = {
+    "shop_link":      (30, 300, 3600),   # products of other stores: each one asks another site for a page
+    "shop_case":      (20, 200, 3600),   # "my side" in the shop, and brand papers
     "message":        (60, 600, 60),     # chat messages / town messages
     "shop":           (120, 1200, 60),   # the shop: cart, orders, a store's own changes
     "shop_many":      (10, 60, 600),     # a store adds up to 200 products in one call
