@@ -15373,5 +15373,10 @@
   "app.screens.BusinessCases.answer": "Your answer",
   "app.screens.BusinessCases.none": "No open complaints.",
   "app.screens.BusinessCases.none_solved": "Nothing solved yet.",
-  "app.screens.BusinessCases.who_ends": "Only the customer can say that it is solved."
+  "app.screens.BusinessCases.who_ends": "Only the customer can say that it is solved.",
+  "app.screens.ShopBook.remind_min": "Remind me {n} minutes before",
+  "app.screens.ShopBook.remind_hours": "Remind me {n} hours before",
+  "app.screens.ShopBook.missed_one": "Didn’t come once before.",
+  "app.screens.ShopBook.missed_n": "Didn’t come {n} times before.",
+  "app.screens.ShopBook.calendar": "Add to calendar"
 }
