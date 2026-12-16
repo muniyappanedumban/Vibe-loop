@@ -145,3 +145,26 @@ def test_a_store_downloads_its_own_numbers(client, riya, arjun, shop, money):
         x = client.get(f"/shop/stores/{sid}/banners/report?format={f}", headers=riya); assert x.status_code == 200 and x.content.startswith(start), x.text[:200]
         if f == "csv": assert "'=1+1 chairs" in x.text and ",0.00," in x.text      # not paid yet: no money in the report
     assert client.get(f"/shop/stores/{sid}/banners/report", headers=arjun).status_code in (403, 404)
+
+
+def test_with_the_real_prices(client, riya, admin, shop):
+    """vibeloop5's shop_banner_money, not a stand-in: a price from the desk, the payment, the money back, and a package."""
+    from app import shop_banner_money as BM
+    from app.models_recon import Refund as RF
+    def price(**v): r = client.post("/admin/shop/desks/banner-prices/new", headers=admin, json={"action": "add", "reason": R, "values": v}); assert r.status_code == 200, r.text; return r.json().get("id")
+    sid = shop[0]; url = f"/shop/stores/{sid}/banners"; get = lambda **q: client.get(url + "/places", params={"area": "TN:dharmapuri", "start": day(1), **q}, headers=riya).json()["items"]      # noqa: E731
+    assert get()[0]["quote"]["total"] is None; price(unit="day", amount=10000, gstBps=1800, gstOnTop=True); assert get(unit="day", count=2)[0]["quote"]["total"] == 23600 and get(unit="own", count=3)[0]["quote"]["total"] == 35400
+    def book(key, **k): r = client.post(url, json=body(client, riya, key, start=1, **k), headers=riya); assert r.status_code == 200, r.text; return r.json()
+    def pay(bid, oid):
+        with SessionLocal() as db:
+            b = db.get(N.B, bid); o = M.Order(id=f"{oid}{bid}"[:40], user_id=b.person_id, kind="shop_banner", ref_id=bid, amount=b.quote["total"], provider="sandbox", provider_ref=f"sbx_{oid}{bid}", status="paid", paid_at=M.now_ms()); db.add(o); db.flush(); BM.on_paid(db, o); db.commit(); return b.state, b.pay_state, b.pay_order_id
+    def backs(bid):
+        with SessionLocal() as db: return sorted(x.amount for x in db.scalars(select(RF).where(RF.order_id.in_(select(M.Order.id).where(M.Order.ref_id == bid)))))
+    a, b, c = book("r1"), book("r2"), book("r3"); assert a["price"] == 23600 and a["mayCancel"]
+    assert pay(a["id"], "a") [:2] == ("waiting", "paid") and pay(a["id"], "z")[0] == "waiting" and backs(a["id"]) == [23600]      # paid twice: the second comes back
+    assert pay(b["id"], "b")[:2] == ("full", "back_all") and backs(b["id"]) == [23600]
+    assert client.post(f"{url}/{c['id']}/pay", headers=riya).status_code == 409 and client.post(f"{url}/{c['id']}/cancel", headers=riya).json()["state"] == "cancelled" and pay(c["id"], "c")[:2] == ("cancelled", "back_all") and backs(c["id"]) == [23600]
+    act(client, admin, "banner-waiting", a["id"], "yes"); x = client.get(url, headers=riya).json()["items"]; assert next(i for i in x if i["id"] == a["id"])["mayCancel"] is False      # the admin set no hours: no
+    assert client.post(f"{url}/{a['id']}/cancel", headers=riya).status_code == 409 and client.post(f"{url}/{a['id']}/stop", headers=riya).json()["back"] == 0
+    pk = price(unit="pack", amount=50000, name="Start", days=5); q = get(unit="pack", package=pk); assert q[0]["quote"]["total"] == 50000
+    d = book("r5", unit="pack", package=pk); assert round((d["until"] - d["from"]) / N.DAY) == 5 and d["price"] == 50000; assert client.post(url, json=body(client, riya, "r6", unit="pack", package="none"), headers=riya).status_code == 404

@@ -1,7 +1,7 @@
 // Banners, links to other stores and the brand check: every address of the server in one place (shop_banners.py, shop_links.py, shop_brands.py).
 import { Platform } from 'react-native';
 import { call } from '../lib/api';
-import type { Booking, FreePlace, Page, Place, Unit } from './bannerRules';
+import type { Booking, FreePlace, Page, Place, Unit, Level } from './bannerRules';
 
 const e = encodeURIComponent; const at = (id: string, p = '') => `/shop/stores/${e(id)}${p}`;
 export type Choice = { news: boolean; follow: boolean; picked: boolean; moving: boolean; video: boolean; hidden: { id: string; name: string }[] };
@@ -14,9 +14,11 @@ export const ban = {
   shown: (page: Page, o: { kind?: string | null; q?: string; pin?: string | null; device: string; deviceId: string }) => call<{ places: Place[] }>('GET', `/shop/banners?page=${page}&platform=${Platform.OS}&device=${o.device}&deviceId=${e(o.deviceId)}${o.kind ? `&kind=${e(o.kind)}` : ''}${o.q?.trim() ? `&q=${e(o.q.trim())}` : ''}${o.pin ? `&pin=${o.pin}` : ''}`),
   me: () => call<Choice>('GET', '/shop/banners/me'),
   setMe: (b: Partial<Omit<Choice, 'hidden'>> & { hide?: string; show?: string }) => call<Choice>('PUT', '/shop/banners/me', b),
-  places: (id: string, o: { area: string; start: string; unit: Unit; kind?: string | null; words?: string; video?: boolean }) => call<{ area: string; from: number; until: number; items: FreePlace[] }>('GET', at(id, `/banners/places?area=${e(o.area)}&start=${o.start}&unit=${o.unit}${o.kind ? `&kind=${e(o.kind)}` : ''}${o.words?.trim() ? `&words=${e(o.words.trim())}` : ''}${o.video ? '&video=1' : ''}`)),
-  book: (id: string, b: { slot: string; area: string; start: string; unit: Unit; count: number; kind: string | null; words: string[]; creative: Creative; key: string }) => call<Booking>('POST', at(id, '/banners'), b),
+  places: (id: string, o: { area: string; start: string; unit: Unit; package?: string | null; kind?: string | null; words?: string; video?: boolean }) => call<{ area: string; from: number; until: number; items: FreePlace[] }>('GET', at(id, `/banners/places?area=${e(o.area)}&start=${o.start}&unit=${o.unit}${o.package ? `&package=${e(o.package)}` : ''}${o.kind ? `&kind=${e(o.kind)}` : ''}${o.words?.trim() ? `&words=${e(o.words.trim())}` : ''}${o.video ? '&video=1' : ''}`)),
+  book: (id: string, b: { slot: string; area: string; start: string; unit: Unit; count: number; package?: string | null; kind: string | null; words: string[]; creative: Creative; key: string }) => call<Booking>('POST', at(id, '/banners'), b),
   mine: (id: string) => call<{ items: Booking[]; ordersDays: number }>('GET', at(id, '/banners')),
+  level: (id: string) => call<Level>('GET', at(id, '/level')),
+  pay: (id: string, bid: string) => call<{ payUrl: string; orderId: string; testMode: boolean }>('POST', at(id, `/banners/${e(bid)}/pay`), {}),
   stop: (id: string, bid: string) => call<Booking>('POST', at(id, `/banners/${e(bid)}/stop`), {}),
   cancel: (id: string, bid: string) => call<Booking>('POST', at(id, `/banners/${e(bid)}/cancel`), {}),
   change: (id: string, bid: string, c: Creative) => call<Booking>('PUT', at(id, `/banners/${e(bid)}/creative`), c),

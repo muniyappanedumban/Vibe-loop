@@ -18,13 +18,16 @@ export const next = (at: number, n: number): number => (n > 1 ? (at + 1) % n : 0
 /** Every `gone` banner out, and places without one. */
 export const without = (ps: Place[], gone: string[]): Place[] => ps.map(p => ({ ...p, items: p.items.filter(i => !gone.includes(i.id) && !gone.includes(i.brand.id)) })).filter(p => p.items.length);
 
-export type Unit = 'day' | 'week' | 'month';
+export type Unit = 'day' | 'week' | 'month' | 'pack';
+export type Pack = { id: string; name: string; days: number | null; total: number | null };
+export type Level = { level: string | null; bannerDays: number; bannerDaysLeft: number; packages: Pack[] };
 export type Quote = { price: number | null; gst: number | null; total: number | null; inPlan: boolean; why: string | null };
 export type FreePlace = { id: string; name: string; page: string; size: string; most: number; needs: 'kind' | 'words' | null; free: number | null; quote: Quote };
-export type Booking = { id: string; slot: string; name: string; size: string; areaName: string; from: number; until: number; state: string; reason: string | null; price: number | null; inPlan: boolean; payState: string; changeWaits: boolean; creative: { title: string; text: string; button: string; media: string; video: boolean; tone: string };
+export type Booking = { id: string; slot: string; name: string; size: string; areaName: string; from: number; until: number; state: string; reason: string | null; price: number | null; inPlan: boolean; payState: string; mayCancel?: boolean; changeWaits: boolean; creative: { title: string; text: string; button: string; media: string; video: boolean; tone: string };
   seen?: number; taps?: number; watched?: number; orders?: number };
 export const canStop = (b: Pick<Booking, 'state'>): boolean => b.state === 'approved' || b.state === 'running';
-export const canCancel = (b: Pick<Booking, 'state'>): boolean => ['draft', 'paying', 'waiting'].includes(b.state);
+export const canCancel = (b: Pick<Booking, 'state' | 'mayCancel'>): boolean => b.mayCancel ?? ['draft', 'paying', 'waiting'].includes(b.state);
+export const canPay = (b: Pick<Booking, 'state' | 'price'>): boolean => b.state === 'paying' && !!b.price;
 export const canChange = (b: Pick<Booking, 'state'>): boolean => canStop(b) || b.state === 'waiting';
 /** May it be booked as it stands? Without a price nobody can. */
 export const bookable = (p: FreePlace): boolean => !p.needs && (p.free ?? 0) > 0 && p.quote.total !== null;
