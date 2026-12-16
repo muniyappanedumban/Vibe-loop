@@ -6,7 +6,7 @@ import { KINDS, KIND_ORDER, LOOKS, layout, lookOf, pixels, ready, fileName } fro
 
 const LONG = 'A very long line of words that goes on and on and on, far past what one line of a small card can ever hold without help. '.repeat(8);
 test('four kinds, each with its fields; no colour is green', () => {
-  assert.deepEqual(KIND_ORDER, ['resume', 'invitation', 'card', 'photo']);
+  assert.deepEqual(KIND_ORDER, ['resume', 'invitation', 'card', 'photo', 'compare']);
   for (const k of KIND_ORDER) assert.ok(KINDS[k].fields.some(f => f.key === KINDS[k].need), k);
   for (const l of LOOKS) for (const c of [l.bg, l.ink, l.soft, l.accent]) { const [r, g, b] = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); assert.ok(!(g > r + 20 && g > b + 20), `${l.key} ${c}`); }
   assert.equal(lookOf('nope').key, 'sky');
@@ -38,4 +38,9 @@ test('story slides: an empty line starts a slide, the first line is the heading,
   assert.equal(slidesOf(Array.from({ length: 30 }, (_, i) => `Part ${i}`).join('\n\n')).length, SLIDES_MAX); assert.deepEqual(slidesOf('  \n \n'), []);
   for (const sl of [...s, { title: LONG, body: LONG }]) for (const o of slideOps(sl, 0, 3, LOOKS[0], LONG)) { assert.ok(o.y >= 0 && o.y <= SLIDE.h, `y ${o.y}`); if (o.t === 'text') assert.ok(o.text.length <= 46); }
   const src = readFileSync(new URL('../src/screens/StoryMaker.tsx', import.meta.url), 'utf8'); assert.match(src, /tool: 'story'/); assert.doesNotMatch(src, /rji|coming soon/i); assert.match(src, /\{st\?\.raji\?\.story \? <RajiDraft /); assert.equal(src.match(/<RajiDraft/g)!.length, 1);      // drafts only where the server says so
+});
+test('two things side by side: both names are needed, at most five lines each, nothing leaves the sheet', () => {
+  assert.equal(ready('compare', { one: 'Cotton' }, false), false); assert.equal(ready('compare', { one: 'Cotton', two: 'Linen' }, false), true);
+  const ops = layout('compare', { title: 'Which is for me?', one: 'Cotton', two: 'Linen', onelines: 'a1\na2\na3\na4\na5\na6', twolines: 'Cool in the heat', end: 'Both wash well' }, LOOKS[0]); const t = ops.filter(o => o.t === 'text').map(o => (o as any).text);
+  assert.ok(t.includes('a5') && !t.includes('a6') && t.includes('Cotton') && t.includes('Linen')); assert.ok(ops.every(o => !('y' in o) || (o.y >= 0 && o.y <= KINDS.compare.h)));
 });

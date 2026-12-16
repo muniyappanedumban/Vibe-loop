@@ -14,7 +14,7 @@ import { t as $t, useSwitch } from '../../lib/config';
 import { canBuy, isVideo, kmText, notNow, pickCompare, starsText } from '../../shop/rules';
 import { shop, useShop, usePart } from '../../shop/api';
 import type { Product, Review, Reviews } from '../../shop/types';
-import { askShop, bold, CartButton, failed, gap, head, needsSize, Pic, Price, Products, putLine, rupees, ShopPage, STORE, useLoad, useSoft, wayText, wrap } from './bits';
+import { askShop, bold, CartButton, failed, gap, head, needsSize, Pic, Price, Products, putLine, rupees, ShopPage, toStore, useLoad, useSoft, wayText, wrap } from './bits';
 
 const WHY = (): [string, string][] => [['fake', $t('app.shop.why_fake', 'Not real or a copy')], ['unsafe', $t('app.shop.why_unsafe', 'Not safe')], ['wrong', $t('app.shop.why_wrong', 'Wrong picture, price or words')], ['banned', $t('app.shop.why_banned', 'Should not be sold')]];
 export function ShopProduct({ route, navigation }: any) {
@@ -47,7 +47,7 @@ export function ShopProduct({ route, navigation }: any) {
       {d.way !== 'online' ? <Row icon="archive" title={stock === null ? $t('app.shop.in_stock', 'In stock') : stock > 0 ? $t('app.shop.in_stock_n', 'In stock: {n}').replace('{n}', num(stock)) : $t('app.shop.sold_out', 'Sold out')} sub={wayText(d)} /> : null}
       {d.way === 'online' ? null : d.ways.map(w => <Row key={w.id} icon={w.id === 'collect' ? 'shop' : w.id === 'quick' ? 'bolt' : 'send'} title={w.name} sub={w.open ? w.note ?? undefined : w.why ?? $t('app.shop.way_shut', 'Not possible now')} right={<Text style={{ color: w.open ? C.violet : C.inkSoft, fontWeight: '700' }}>{!w.open ? '' : w.fee === null ? '' : w.fee === 0 ? $t('app.shop.free', 'Free') : rupees(w.fee)}</Text>} />)}
       {rated ? <Row icon="star" title={starsText(d.stars, d.reviews, $t)} sub={$t("app.screens.shop.Product.only_people_who_received_it_can_rate_it", "Only people who received it can rate it")} onPress={() => navigation.navigate('ShopReviews', { id: d.id, name: d.name })} /> : null}
-      <Row icon="shop" title={d.store.name} sub={[d.store.checked ? $t('app.shop.checked', 'Checked shop') : '', d.km === null ? '' : kmText(d.km)].filter(Boolean).join(', ') || undefined} onPress={() => navigation.navigate(STORE, { id: d.store.id })} />
+      <Row icon="shop" title={d.store.name} sub={[d.store.checked ? $t('app.shop.checked', 'Checked shop') : '', d.km === null ? '' : kmText(d.km)].filter(Boolean).join(', ') || undefined} onPress={toStore(navigation, d.store.id)} />
     </Card>
     {d.combo?.length ? <Card style={gap}><Text style={bold()}>{$t('app.shop.combo', 'In this combo')}</Text>{d.combo.map(x => <Text key={x.name} style={{ color: C.ink, marginTop: 4 }}>{x.name} × {x.qty}</Text>)}</Card> : null}
     {d.bulk?.length ? <Card style={gap}><Text style={bold()}>{$t('app.shop.bulk', 'Price for many')}</Text>{d.bulk.map(x => <Text key={x.from} style={{ color: C.ink, marginTop: 4 }}>{$t('app.shop.bulk_from', 'From {n} pieces: {p} each').replace('{n}', num(x.from)).replace('{p}', rupees(x.price))}</Text>)}</Card> : null}

@@ -75,6 +75,7 @@ def test_what_is_erased_is_written_down_twice():
                                 "audienceReview", "thumbs", "thumbs_busy", "signupReview", "gmatchq", "gmatched", "ghist", "feedlog", "suggestlog",   # R53/R71/R77 (vibeloop2)
                                 "hoodrules", "hoodrsvp", "quiet_held", "themereport",   # audit A Hood extras (vibeloop8)
                                 "savedpay", "msgkey", "msgkey_try", "postalert", "postalert_me", "postalert_due", "storyhide",   # more_chat, more_glow (vibeloop5)
+                                "videolook", "jarshare",   # video colour looks, savings jars kept together (vibeloop10)
                                 "acadone",   # R90 Admin Academy passes (vibeloop5)
                                 "shareGroups", "friend_ask", "invite_gift", "photostick", "duofeed", "calmtime", "codetry",   # saved groups; photo stickers, feed for two, quiet time, code tries (vibeloop6)
                                 "flamewarn",   # L1567 a Flame reminder was sent (vibeloop7)

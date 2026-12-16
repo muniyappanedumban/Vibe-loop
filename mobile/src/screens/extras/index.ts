@@ -244,6 +244,10 @@ Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbe
 import { BusinessStampCard, MyStamps } from '../BusinessStamps';
 import { ShopVisit, ShopVisits, WinBack, WinBackOffers } from '../ShopVisits';
 import { FamilyAlert } from '../../components/ScamShield';
+import { ShopBook, ShopBookings, ShopBookingSetup } from '../ShopBook';
+Object.assign(ADDON_SCREENS, { ShopBook, ShopBookings, ShopBookingSetup });      // shop + shopBookings (OFF); bookings already made stay reachable
+import { ShopPrint, ShopPrints, ShopPrintPrices } from '../ShopPrint';
+Object.assign(ADDON_SCREENS, { ShopPrint, ShopPrints, ShopPrintPrices });      // shop + shopPrint (OFF); open jobs stay reachable when it is switched off
 Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, FamilyAlert });      // features.bizQrVisits, bizWinBack, familyShield (OFF)
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
@@ -429,6 +433,8 @@ Object.assign(ADDON_SCREENS, { PhoneVideos, PlayerSettings });
 import { MyDayHabits, MyDayVibe, MyDayReminders } from '../MyDayCare';      // My Day (myDay + one switch per part, OFF); rows are on the My Day page
 import { MyDayFood, MyDayPlanner } from '../MyDayFood';
 Object.assign(ADDON_SCREENS, { MyDayHabits, MyDayVibe, MyDayReminders, MyDayFood, MyDayPlanner });
+import { MyDayBrief, MyDayEnergy, MyDayFriend, MyDayHead, MyDayJars, MyDayRoutines, MyDayTimer } from '../MyDayMore';      // the newer parts (16 Dec), one switch each, OFF
+Object.assign(ADDON_SCREENS, { MyDayBrief, MyDayEnergy, MyDayFriend, MyDayHead, MyDayJars, MyDayRoutines, MyDayTimer });
 import { MyDay, MyDayActivity } from '../MyDay';      // the page itself, and day/week/month
 import { MyDayMove, MyDayActivities, MyDayWorkouts, MyDayYoga } from '../MyDayMove';
 import { MyDaySleep, MyDayCalendar, MyDayQuick } from '../MyDayRest';
@@ -466,6 +472,8 @@ Object.assign(ADDON_SCREENS, { AdPictures });
 import { DeletedPosts, LinksOpened, NewParts, PostAlerts } from '../MoreParts';      // who I hear about, recently deleted, the new features page (more_glow.py, OFF)
 import { AllFiles } from '../../chat/MoreChat';      // files from all my chats (more_chat.py, OFF)
 Object.assign(ADDON_SCREENS, { DeletedPosts, LinksOpened, NewParts, PostAlerts, AllFiles });
+import { PhotoLight, SwipeSplit } from '../PhotoWork';      // photo light and slides, worked out on the phone (photoLight, swipeSplit, OFF)
+Object.assign(ADDON_SCREENS, { PhotoLight, SwipeSplit });
 // The shop, the buyer's side (features.shop, OFF): finding, one product, buying, my orders, and what a person wants to see
 import { ShopHome, ShopKinds, ShopSearch, ShopNear } from '../shop/Find';
 import { ShopProduct, ShopReviews, ShopCompare } from '../shop/Product';

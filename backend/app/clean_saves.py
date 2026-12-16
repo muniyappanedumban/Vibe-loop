@@ -13,10 +13,12 @@ from sqlalchemy.orm import Session
 from . import maker as K, media_rights as MR, models as M
 from .db import get_db
 from .feature_center import META
+from .perms import perm
 from .ratelimit import write_limit
 from .security import audit
 
 router = APIRouter(tags=["clean-saves"])
+WRITE = perm("config")      # as the maker page (maker.WRITE)
 META.setdefault("cleanSaves", ("glow", "vibeloop3", "normal", ["mediaDownloads"]))      # OFF: maker.KEYS
 
 
@@ -46,11 +48,11 @@ def _person(db: Session, uid: str) -> M.User:
     return t
 
 @router.get("/admin/clean-saves/person/{uid}")
-def person(uid: str, a: M.User = Depends(K.WRITE), db: Session = Depends(get_db)):
+def person(uid: str, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     t = _person(db, uid); return {"userId": t.id, "handle": t.handle, "rule": K.person_rule(db, t)}
 
 @router.put("/admin/clean-saves/person/{uid}")
-def set_person(uid: str, b: PersonIn, a: M.User = Depends(K.WRITE), db: Session = Depends(get_db)):
+def set_person(uid: str, b: PersonIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     t = _person(db, uid); r = db.get(M.KV, ("clean_person", t.id))
     if b.rule: db.merge(M.KV(ns="clean_person", key=t.id, value={"rule": b.rule}))
     elif r: db.delete(r)

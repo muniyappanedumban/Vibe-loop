@@ -1,7 +1,7 @@
 // One design drawn from its draw steps (lib/designKinds). What the person sees is what is saved: the same drawing gives the PNG.
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import Svg, { Circle, G, Image as SvgImage, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, Image as SvgImage, Path, Rect, Text as SvgText } from 'react-native-svg';
 import type { Op } from '../lib/designKinds';
 
 /** In a browser the saved picture is drawn from the sheet's own text, where a photo named by a blob: address shows as broken. So the photo itself is put in. */
@@ -22,6 +22,7 @@ export const DesignSheet = forwardRef<SheetRef, { ops: Op[]; w: number; h: numbe
       : o.t === 'text' ? <SvgText key={i} x={o.x} y={o.y} fontSize={o.size} fontWeight={o.weight ?? '400'} fill={o.fill} textAnchor={o.anchor ?? 'start'}>{o.text}</SvgText>
       : o.t === 'circle' ? <Circle key={i} cx={o.x} cy={o.y} r={o.r} fill={o.fill} />
       : o.t === 'path' ? <Path key={i} d={o.d} fill={o.fill ?? 'none'} stroke={o.stroke} strokeWidth={o.sw} fillRule={o.stroke ? undefined : 'evenodd'} strokeLinejoin="round" strokeLinecap="round" opacity={o.opacity} />
+      : o.t === 'photoText' ? <G key={i}><Defs><ClipPath id={`pt${i}`}><SvgText x={o.x} y={o.y} fontSize={o.size} fontWeight="900" textAnchor="middle">{o.text}</SvgText></ClipPath></Defs>{photoUri ? <SvgImage x={o.px} y={o.py} width={o.w} height={o.h} href={{ uri: photoUri }} preserveAspectRatio="xMidYMid slice" clipPath={`url(#pt${i})`} /> : null}</G>
       : (o.n ? photo2Uri : photoUri) ? <SvgImage key={i} x={o.x} y={o.y} width={o.w} height={o.h} href={{ uri: (o.n ? photo2Uri : photoUri)! }} preserveAspectRatio={o.meet ? 'xMidYMid meet' : o.top ? 'xMidYMin slice' : 'xMidYMid slice'} /> : null)}
   </G></Svg>;
 });

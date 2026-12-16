@@ -28,8 +28,8 @@ async function inBrowser(uri: string, frag: string, size: (w: number, h: number)
   try { draw(gl, prepare(gl, frag), img, w, h, more, mask); return { uri: cv.toDataURL('image/jpeg', 0.92) as string, w, h }; } finally { gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }
 /** more: extra numbers the shader asks for (uniform float). most: the longest side of the new picture. */
-export async function bakeFrag(uri: string, width: number, height: number, frag: string, more: Record<string, number> = {}, most?: number, mask?: Mask): Promise<{ uri: string; w: number; h: number }> {
-  const size = (a: number, b: number) => { const s = bakeSize(a, b); const k = most ? Math.min(1, most / Math.max(s.w, s.h, 1)) : 1; return { w: Math.round(s.w * k), h: Math.round(s.h * k) }; };
+export async function bakeFrag(uri: string, width: number, height: number, frag: string, more: Record<string, number> = {}, most?: number, mask?: Mask, /** the new picture's own size (a piece of the photo) */ out?: { w: number; h: number }): Promise<{ uri: string; w: number; h: number }> {
+  const size = (a: number, b: number) => { if (out) return out; const s = bakeSize(a, b); const k = most ? Math.min(1, most / Math.max(s.w, s.h, 1)) : 1; return { w: Math.round(s.w * k), h: Math.round(s.h * k) }; };
   if (Platform.OS === 'web') return inBrowser(uri, frag, size, more, mask);
   const { w, h } = size(width, height); if (!w) throw new Error('This photo\'s size is unknown');
   const { GLView } = require('expo-gl'); const gl: any = await GLView.createContextAsync();
