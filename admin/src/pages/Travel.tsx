@@ -142,10 +142,10 @@ function Desk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) =>
 
 /* Vehicles rental shops add (switch "Business: vehicles for rent", in LoopVib Business). Check the licence number with the transport office's record
    before accepting. GET /admin/shop-vehicles?state= · PUT /admin/shop-vehicles/{id} {ok, reason} */
-type Veh = { id: string; name: string; wheels: number; fuel: string; seats: number; dayPaise: number; depositPaise: number; licence: string; area: string; lat: number; lng: number; picture: string | null; state: string; reason: string; shop: string; shopChecked: boolean };
+type Veh = { id: string; name: string; wheels: number; fuel: string; seats: number; dayPaise: number; depositPaise: number; licence: string; area: string; lat: number; lng: number; picture: string | null; state: string; reason: string; shop: string; shopChecked: boolean; at: number };
 function ShopDesk({ run, busy }: { run: (f: () => Promise<unknown>, done: string) => Promise<void> | void; busy: boolean }) {
   const { Card, Pill } = KIT; const [state, setState] = useState<'new' | 'ok' | 'refused'>('new'); const d = useApi<{ items: Veh[]; waiting: number }>(`/admin/shop-vehicles?state=${state}`); const [why, setWhy] = useState<Record<string, string>>({});
-  const decide = async (v: Veh, ok: boolean) => { await run(() => api(`/admin/shop-vehicles/${v.id}`, { method: 'PUT', body: { ok, reason: why[v.id]?.trim() ?? '' } }), `${v.name}: ${ok ? 'accepted' : 'refused'}`); d.reload(); };
+  const decide = async (v: Veh, ok: boolean) => { await run(() => api(`/admin/shop-vehicles/${v.id}`, { method: 'PUT', body: { ok, reason: why[v.id]?.trim() ?? '', seen: v.at } }), `${v.name}: ${ok ? 'accepted' : 'refused'}`); d.reload(); };
   if (!d.data) return d.error ? <Card title="Vehicles from rental shops"><p role="alert">{d.error}</p></Card> : null;
   return <Card title="Vehicles from rental shops" extra={<Pill tone={d.data.waiting ? 'mint' : 'gray'}>{d.data.waiting} waiting</Pill>}>
     <p className="note">People see a vehicle only after you accept it. First check the shop's rental licence number in the transport office's record. Refusing needs a reason: the shop reads it.</p>

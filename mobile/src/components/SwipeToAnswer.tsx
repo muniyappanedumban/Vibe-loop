@@ -6,7 +6,8 @@ import { useMotion } from '../lib/motion';
 export const TRACK_W = 260, KNOB = 64;
 /** Pure: a release past 70 % of the track answers. */
 export const answers = (dx: number) => dx >= (TRACK_W - KNOB) * 0.7;
-export function SwipeToAnswer({ label, onAnswer }: { label: string; onAnswer: () => unknown }) {
+/** look: the colours of the track, the words and the knob; without it those of a call. */
+export function SwipeToAnswer({ label, onAnswer, look }: { label: string; onAnswer: () => unknown; look?: { track: string; ink: string; knob: string } }) {
   const animate = useMotion('hush.r72_hush_calls_swipe_to_answer_track'); const x = useRef(new Animated.Value(0)).current; const done = useRef(false);
   const back = () => animate ? Animated.spring(x, { toValue: 0, useNativeDriver: true, bounciness: 6 }).start() : x.setValue(0);
   const go = () => { if (done.current) return; done.current = true; Promise.resolve().then(onAnswer).catch(() => {}).finally(() => setTimeout(() => { done.current = false; back(); }, 3000)); };   // a failed answer (no mic, ended elsewhere) can be tried again (vibeloop5 LOW 1)
@@ -17,8 +18,8 @@ export function SwipeToAnswer({ label, onAnswer }: { label: string; onAnswer: ()
     onPanResponderTerminate: back,
   })).current;
   return <View accessible accessibilityRole="button" accessibilityLabel={label} onAccessibilityTap={go} accessibilityActions={[{ name: 'activate', label }]} onAccessibilityAction={go}
-    style={{ width: TRACK_W, height: KNOB + 8, borderRadius: (KNOB + 8) / 2, backgroundColor: 'rgba(255,255,255,.18)', justifyContent: 'center', padding: 4 }}>
-    <Text style={{ position: 'absolute', alignSelf: 'center', color: '#fff', fontWeight: '700' }} importantForAccessibility="no">{label} ›</Text>
-    <Animated.View {...pan.panHandlers} style={{ width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: '#1F5CFF', transform: [{ translateX: x }] }} />
+    style={{ width: TRACK_W, height: KNOB + 8, borderRadius: (KNOB + 8) / 2, backgroundColor: look?.track ?? 'rgba(255,255,255,.18)', justifyContent: 'center', padding: 4 }}>
+    <Text style={{ position: 'absolute', alignSelf: 'center', color: look?.ink ?? '#fff', fontWeight: '700' }} importantForAccessibility="no">{label} ›</Text>
+    <Animated.View {...pan.panHandlers} style={{ width: KNOB, height: KNOB, borderRadius: KNOB / 2, backgroundColor: look?.knob ?? '#1F5CFF', transform: [{ translateX: x }] }} />
   </View>;
 }

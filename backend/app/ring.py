@@ -5,7 +5,7 @@
   GET /me/rings                                              what rings for me now; the app asks when it opens
   POST /me/rings/{rid}/quiet                                 Not now: only my phones
 
-what: "order" (a store) or "job" (a driver). Nothing of the order leaves with the push: no name, no address, no amount; the app fetches the rest after it is opened. Quiet hours, the notification
+what: "order" (a store), "job" (a driver) or "lift" (a driver; features.liftRing under lift, OFF, without the shop). Nothing of the order leaves with the push: no name, no address, no amount; the app fetches the rest after it is opened. Quiet hours, the notification
 switches and a pause of the person hold (push._gate): then it doesn't ring. Android: plugins/withOrderRing (full screen when the person allowed it, else a loud notice that repeats its sound).
 iPhone: a loud notice with a long tone, sent again every half minute until the end. A phone with an older app gets one usual notice."""
 from fastapi import APIRouter, Depends
@@ -21,11 +21,12 @@ from .security import current_user
 
 BASE["features"].setdefault("shopRing", False); META.setdefault("shopRing", ("glow", "vibeloop6", "normal", ["shop"]))
 router = APIRouter(tags=["ring"])
-NS, WHAT, LONGEST, AGAIN = "ring", {"order": "store_order", "job": "driver_job"}, 900, 30_000      # what -> the kind of the push
+NS, WHAT, LONGEST, AGAIN = "ring", {"order": "store_order", "job": "driver_job", "lift": "driver_job"}, 900, 30_000      # what -> the kind of the push
 
-def on(db: Session, u: M.User | None) -> bool:
+BASE["features"].setdefault("liftRing", False); META.setdefault("liftRing", ("core", "vibeloop6", "normal", ["lift"]))
+def on(db: Session, u: M.User | None, what: str = "job") -> bool:
     from .realtime import feature
-    return feature(db, u, "shop") is True and feature(db, u, "shopRing") is True
+    a, b = ("lift", "liftRing") if what == "lift" else ("shop", "shopRing"); return feature(db, u, a) is True and feature(db, u, b) is True
 
 def _rows(db: Session, rid: str): return db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.endswith(f":{rid}", autoescape=True)))
 def _data(rid: str, v: dict) -> dict: return {"kind": WHAT[v["what"]], "route": v["route"], "params": v["params"], "ringId": rid, "ringSecs": max(1, (v["until"] - M.now_ms()) // 1000)}
@@ -37,7 +38,7 @@ def start(db: Session, rid: str, uids: list[str], what: str, route: str, params:
     if what not in WHAT or ":" in rid: raise ValueError("what or rid")
     now = M.now_ms(); n = 0
     for uid in dict.fromkeys(uids[:200]):
-        if not on(db, db.get(M.User, uid)) or db.get(M.KV, (NS, f"{uid}:{rid}")): continue
+        if not on(db, db.get(M.User, uid), what) or db.get(M.KV, (NS, f"{uid}:{rid}")): continue
         v = {"what": what, "route": route, "params": params, "at": now, "sent": now, "until": now + min(max(seconds, 5), LONGEST) * 1000}
         db.add(M.KV(ns=NS, key=f"{uid}:{rid}", value=v)); after_commit(db, _go, uid, rid, v); n += 1
     return n
@@ -61,8 +62,8 @@ def stop(db: Session, rid: str, uid: str | None = None):
 
 @router.get("/me/rings")
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    now = M.now_ms(); rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{u.id}:", autoescape=True))) if on(db, u) else []
-    return {"items": sorted((view(r.key.split(":", 1)[1], r.value) for r in rows if r.value["until"] > now), key=lambda x: x["until"])}
+    now = M.now_ms(); rows = db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{u.id}:", autoescape=True))) if (can := {w for w in WHAT if on(db, u, w)}) else []
+    return {"items": sorted((view(r.key.split(":", 1)[1], r.value) for r in rows if r.value["until"] > now and r.value["what"] in can), key=lambda x: x["until"])}
 
 @router.post("/me/rings/{rid}/quiet")
 def quiet(rid: str, u: M.User = Depends(write_limit("shop_driver")), db: Session = Depends(get_db)):

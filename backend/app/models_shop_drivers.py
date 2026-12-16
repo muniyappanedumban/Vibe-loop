@@ -11,7 +11,7 @@ STATES = ("draft", "waiting", "open", "refused", "paused", "blocked")           
 JOB = ("open", "taken", "picked", "at_door", "delivered", "going_back", "came_back", "cancelled")      # a job
 LIVE = ("taken", "picked", "at_door", "going_back")                                                   # only now is a place shared
 OVER = ("delivered", "came_back", "cancelled")
-WORKS, VEHICLES = ("stores", "food", "parcels", "rides"), ("two", "three")
+WORKS, VEHICLES = ("stores", "food", "parcels", "rides"), ("two", "three", "four")
 
 
 class ShopDriver(Base):

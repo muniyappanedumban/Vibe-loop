@@ -65,3 +65,10 @@ def test_minors_never(client, riya, monkeypatch):
     on(monkeypatch); cid = chat()
     import app.adult as A
     monkeypatch.setattr(A, "is_known_adult", lambda u, *a: False); assert begin(client, riya, cid).status_code == 403
+
+def test_on_my_way_ends_when_there(client, riya, admin, monkeypatch):
+    on(monkeypatch); cid = chat(); goal = {"name": "Home", "lat": 13.0927, "lng": 80.2707}; go = lambda: client.post(f"/conv/{cid}/live-location", headers=riya, json={**AT, "minutes": 60, "goal": goal, "tell": True})  # noqa: E731
+    assert go().status_code == 404; monkeypatch.setitem(BASE["features"], "onMyWay", True); r = go().json(); sid = r["id"]; assert r["message"]["text"] == "I'm on my way"
+    d = client.get(f"/live-location/{sid}", headers=admin).json(); assert d["goal"]["name"] == "Home" and 1000 < d["metres"] < 1300
+    assert client.put(f"/live-location/{sid}", headers=riya, json={"lat": 13.0922, "lng": 80.2707}).json() == {"live": False, "there": True} and "lat" not in row(sid) and "goal" not in row(sid)
+    assert client.get(f"/conv/{cid}/messages", headers=admin).text.count("I have arrived") == 1 and client.put(f"/live-location/{sid}", headers=riya, json=AT).json() == {"live": False}

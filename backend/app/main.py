@@ -1571,6 +1571,7 @@ from . import low_battery  # noqa: F401  low-battery mode switch (features.lowBa
 from . import map_shapes  # noqa: F401  drawn map areas for zones (features.mapZones, OFF)
 from . import admin_layout_v2  # noqa: F401  Admin Manager V2 layout switch (OFF; the owner turns it on)
 from . import routes_keys; app.include_router(routes_keys.router)  # All Keys: one inventory of every key (owner 27 Nov)
+from . import key_notice as _key_notice  # noqa: F401  a notice before the last day of a key (keyNotices, OFF)
 from . import routes_deactivate; app.include_router(routes_deactivate.router)  # EM-17-044 temporary deactivation, reactivate on sign-in
 from . import link_safety; app.include_router(link_safety.router)  # curated #016 safe links: staff blocklist (checks run on device)
 from . import routes_admin_extras; app.include_router(routes_admin_extras.router)  # CAT10K admin: audit/roles CSV, warn user, cache stats
@@ -1795,8 +1796,10 @@ from . import ring as _ring, shop_alerts as _shop_alerts; app.include_router(_ri
 from . import shop_drivers as _shop_drivers; app.include_router(_shop_drivers.router)  # drivers of the shop, their jobs and the buyer's map (features.shop, shopDrivers, shopLiveMap OFF)
 from . import shop_send as _shop_send; app.include_router(_shop_send.router)  # by courier or post: the slip, send by, the days, late (features.shop, shopNormal OFF)
 from . import shop_live as _shop_live, shop_live_desk as _shop_live_desk; app.include_router(_shop_live.router)  # noqa: F401  some only register themselves; the live map before ordering (features.shopLiveMap OFF)
+from . import shop_parcels as _shop_parcels; app.include_router(_shop_parcels.router)  # parcels of people and stores (features.shop, shopParcels OFF)
+from . import driver_day as _driver_day, help_now as _help_now; app.include_router(_driver_day.router); app.include_router(_help_now.router)  # My driver day; help in danger (driverMyDay, helpNow OFF)
 from . import shop_drivers_desk as _shop_drivers_desk  # noqa: F401  Desks: drivers, drivers who need help
-from . import models_lift as _models_lift, lift as _lift; app.include_router(_lift.router)  # noqa: F401  Lift: go or send with people on the way (features.lift and its parts, all OFF)
+from . import models_lift as _models_lift, lift as _lift, lift_drive as _lift_drive; app.include_router(_lift.router); app.include_router(_lift_drive.router)  # noqa: F401  Lift: go or send with people on the way (features.lift and its parts, all OFF)
 from . import business_cases as _biz_cases; app.include_router(_biz_cases.router)  # a complaint about a business without an order (bizCases, OFF)
 from . import shop_ask as _shop_ask  # noqa: F401  asking for a review after an order or a visit (shopReviewAsk, OFF); runs with the shop's clock
 from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)

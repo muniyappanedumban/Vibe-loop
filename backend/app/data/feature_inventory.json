@@ -186,6 +186,41 @@
     "place": "The phone's home screen",
     "status": "development"
   },
+  "driverMyDay": {
+    "name": "My driver day",
+    "purpose": "A goal for the day, money typed in or earned, petrol, what is left, papers that end soon, a break and the usual busy hours",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "helpNow": {
+    "name": "Help in danger",
+    "purpose": "A person holds a button for 3 seconds. Trusted people who said yes, delivery people nearby who said yes and our team are told. The place goes when it ends. 112 stays the person's own press",
+    "category": "future",
+    "place": "Safety",
+    "status": "development"
+  },
+  "driverAids": {
+    "name": "Small things for drivers",
+    "purpose": "The phone reads a new job aloud, a card shows which papers staff checked, and a way to petrol and other places nearby",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "onMyWay": {
+    "name": "I'm on my way",
+    "purpose": "A person shares the way to a place with one chat: the map, about how long, and one message on arrival if they want. It ends by itself when they are there",
+    "category": "future",
+    "place": "Hush chat",
+    "status": "development"
+  },
+  "liftRing": {
+    "name": "Lift requests that ring",
+    "purpose": "A new lift or parcel request rings on the phones of drivers on duty until somebody answers or the time ends. It works without the shop. No name or place on a locked phone",
+    "category": "future",
+    "place": "Lifts",
+    "status": "development"
+  },
   "shopRing": {
     "name": "Orders that ring",
     "purpose": "A new order rings on the store's phones, a new job on the driver's, until somebody answers or the time ends. Full screen on Android when the person allows it. No name or address on a locked phone",

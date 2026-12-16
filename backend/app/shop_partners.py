@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session
 from . import link_preview as LP, models as M, shop_admin as SA
 from .brands import Brand
 from .db import get_db
-from .kvutil import kv_lock, kv_put
+from .kvutil import kv_lock
 from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user

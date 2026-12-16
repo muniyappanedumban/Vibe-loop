@@ -57,7 +57,7 @@ class VehicleEdit(BaseModel):
     dayPaise: int | None = Field(None, ge=100, le=10_000_000); hourPaise: int | None = Field(None, ge=100, le=2_000_000); depositPaise: int | None = Field(None, ge=0, le=20_000_000)
     helmets: bool | None = None; driver: bool | None = None; picture: str | None = Field(None, max_length=300); licence: str | None = Field(None, min_length=5, max_length=40)
     area: str | None = Field(None, min_length=3, max_length=120); lat: float | None = Field(None, ge=6, le=38); lng: float | None = Field(None, ge=68, le=98); paused: bool | None = None
-class DecideIn(BaseModel): ok: bool; reason: str = Field("", max_length=200)
+class DecideIn(BaseModel): ok: bool; reason: str = Field("", max_length=200); seen: int | None = None      # "at" of the row staff looked at
 
 COL = {"name": "name", "wheels": "wheels", "fuel": "fuel", "seats": "seats", "dayPaise": "day_paise", "hourPaise": "hour_paise", "depositPaise": "deposit_paise", "helmets": "helmets", "driver": "driver",
        "picture": "picture", "licence": "licence", "area": "area", "lat": "lat", "lng": "lng", "paused": "paused"}
@@ -169,6 +169,7 @@ def decide(vid: str, b: DecideIn, a: M.User = Depends(WRITE), db: Session = Depe
     """Accept, refuse, or take an accepted one down again. A refusal says why: the shop reads it."""
     v = db.scalar(select(ShopVehicle).where(ShopVehicle.id == vid).with_for_update())
     if not v or v.state == ("ok" if b.ok else "refused"): raise HTTPException(404, "No such vehicle waiting")
+    if b.seen is not None and b.seen != v.at: raise HTTPException(409, "The shop changed it. Look again, then decide")
     adv = db.get(A.Advertiser, v.org_id); why = " ".join(b.reason.split())
     if adv and adv.owner_id == a.id: raise HTTPException(403, "Another staff member must check your own shop")
     if b.ok and not checked(db, adv): raise HTTPException(409, "Check the business first")
