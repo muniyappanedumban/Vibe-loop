@@ -9,9 +9,11 @@ import { downloadFile } from '../lib/downloadPdf';
 import { inr } from '../lib/locale';
 import { C, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
-import { Frame, K, Num, Off, Wait, failed, useLoad, useStore, wrap } from './storeKit';
+import { Frame, Num, Off, Wait, failed, useLoad, useStore, wrap } from './storeKit';
 import { dayBefore, goodDay, isoDay, newKey, toCount, toPaise } from './storeRules';
 import type { MoneyRow, StoreOffer } from './storeTypes';
+
+const K = 'app.shop.store.';
 
 const day = (t: number) => new Date(t).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
 const MS = (s: MoneyRow['state']) => ({ waiting: $t(K + 'ms_waiting', 'Coming'), ready: $t(K + 'ms_ready', 'Ready to be sent'), paid: $t(K + 'ms_paid', 'Sent'), held: $t(K + 'ms_held', 'Waits for an answer') })[s];

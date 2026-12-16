@@ -470,3 +470,13 @@ import { AllFiles } from '../../chat/MoreChat';      // files from all my chats 
 Object.assign(ADDON_SCREENS, { DeletedPosts, LinksOpened, NewParts, PostAlerts, AllFiles });
 import { PhotoLight, SwipeSplit } from '../PhotoWork';      // photo light and slides, worked out on the phone (photoLight, swipeSplit, OFF)
 Object.assign(ADDON_SCREENS, { PhotoLight, SwipeSplit });
+// The shop: the store's own side, the store as people see it, and the one help page (features.shop and its parts, OFF)
+import { ShopStoreOpen, ShopStores } from '../../shop/StoreOpen';
+import { ShopStoreHome, ShopStoreOrder, ShopStoreOrders } from '../../shop/StoreHome';
+import { ShopStoreAdd, ShopStoreProduct, ShopStoreProducts } from '../../shop/StoreProducts';
+import { ShopStoreKitchen, ShopStoreLogo, ShopStorePeople, ShopStoreSettings, ShopStoreStock } from '../../shop/StoreMore';
+import { ShopStoreMoney, ShopStoreOffers } from '../../shop/StoreMoney';
+import { ShopStorePage } from '../../shop/StorePage';
+import { ShopHelp } from '../../shop/Help';
+import { ShopStorePapers } from '../../shop/StorePapers';
+Object.assign(ADDON_SCREENS, { ShopStores, ShopStoreOpen, ShopStoreHome, ShopStoreOrders, ShopStoreOrder, ShopStoreProducts, ShopStoreProduct, ShopStoreAdd, ShopStoreStock, ShopStorePeople, ShopStoreSettings, ShopStoreKitchen, ShopStoreLogo, ShopStoreMoney, ShopStoreOffers, ShopStorePage, ShopStorePapers, ShopHelp });

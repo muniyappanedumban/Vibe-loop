@@ -13,9 +13,11 @@ import { HoursEdit } from './HoursEdit';
 import { keep } from './storeApi';
 import { LOGO_COLOURS, LOGO_SHAPES, initials, type LogoShape } from './logoRules';
 import { ROLE, SERVICE, WAY } from './StoreOpen';
-import { Frame, K, Off, Pic, Wait, failed, photosUp, useLoad, useStore, wrap } from './storeKit';
+import { Frame, Off, Pic, Wait, failed, photosUp, useLoad, useStore, wrap } from './storeKit';
 import { goodDay, isoDay, newKey, toCount } from './storeRules';
 import type { Cooking, Holiday, MyStore, OrderWay, Role, Service, StockMove, StockRow } from './storeTypes';
+
+const K = 'app.shop.store.';
 
 const useRun = (show: (m: string, k?: any) => void) => { const [busy, setBusy] = useState(false); const run = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); try { await f(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } }; return { busy, run }; };
 const MOVE = (k: string) => ({ in: $t(K + 'm_in', 'Came in'), out: $t(K + 'm_out', 'Went out'), sold: $t(K + 'm_sold', 'Sold'), back: $t(K + 'm_back', 'Came back'), damaged: $t(K + 'm_damaged', 'Damaged'), fixed: $t(K + 'm_fixed', 'Counted'), moved: $t(K + 'm_moved', 'Moved') } as Record<string, string>)[k] ?? k;

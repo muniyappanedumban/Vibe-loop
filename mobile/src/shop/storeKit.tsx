@@ -36,7 +36,7 @@ type Door = { to: string; icon: IconName; name: string; page: Parameters<typeof 
 export const DOORS = (): Door[] => [
   { to: 'ShopStoreOrders', icon: 'archive', name: $t(K + 'orders', 'Orders'), page: 'orders' }, { to: 'ShopStoreProducts', icon: 'shop', name: $t(K + 'products', 'Products'), page: 'products' }, { to: 'ShopStoreStock', icon: 'layers', name: $t(K + 'stock', 'Stock'), page: 'stock' },
   { to: 'ShopStoreKitchen', icon: 'flame', name: $t(K + 'kitchen', 'Kitchen'), page: 'kitchen', sw: 'shopKitchen' }, { to: 'ShopStoreOffers', icon: 'gift', name: $t(K + 'offers', 'Offers'), page: 'offers', sw: 'shopOffers' }, { to: 'ShopStoreMoney', icon: 'wallet', name: $t(K + 'money', 'Money'), page: 'money' },
-  { to: 'ShopStorePeople', icon: 'users', name: $t(K + 'people', 'People'), page: 'people' }, { to: 'ShopStoreLogo', icon: 'palette', name: $t(K + 'logo', 'Name and logo'), page: 'settings', sw: 'shopLogo' }, { to: 'ShopStoreSettings', icon: 'gear', name: $t(K + 'settings', 'Store details'), page: 'settings' },
+  { to: 'ShopStorePapers', icon: 'shield', name: $t(K + 'papers', 'Papers'), page: 'people' }, { to: 'ShopStorePeople', icon: 'users', name: $t(K + 'people', 'People'), page: 'people' }, { to: 'ShopStoreLogo', icon: 'palette', name: $t(K + 'logo', 'Name and logo'), page: 'settings', sw: 'shopLogo' }, { to: 'ShopStoreSettings', icon: 'gear', name: $t(K + 'settings', 'Store details'), page: 'settings' },
 ];
 export function useDoors(s: MyStore | null): Door[] { const f = useConfig(x => x.cfg.features as any); return s ? DOORS().filter(d => sees(s.role, d.page) && (!d.sw || f[d.sw] === true)) : []; }
 
@@ -66,3 +66,7 @@ export async function photosUp(from: 'gallery' | 'camera', max: number, told?: (
 }
 export const Num = ({ big, small, onPress }: { big: string; small: string; onPress?: () => void }) => <Pressable disabled={!onPress} onPress={onPress} accessibilityRole={onPress ? 'button' : undefined} accessibilityLabel={`${big} ${small}`} style={{ flexGrow: 1, flexBasis: 130, minHeight: 76, padding: S.md, borderRadius: R.md, backgroundColor: C.violetSoft }}>
   <Text style={[T.h2, { fontVariant: ['tabular-nums'] }]} numberOfLines={1} adjustsFontSizeToFit>{big}</Text><Text style={T.small}>{small}</Text></Pressable>;
+/** Is this page in the app? Other parts of the shop bring their own pages; a button without its page isn't drawn. */
+export const hasPage = (nav: any, to: string): boolean => { let n = nav; while (n) { if (n.getState?.()?.routeNames?.includes(to)) return true; n = n.getParent?.(); } return false; };
+/** Opens a page another part of the shop brings, when it is there. */
+export const goTo = (nav: any, to: string, params?: object): void => { if (hasPage(nav, to)) nav.navigate(to, params); };

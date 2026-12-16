@@ -4,10 +4,12 @@ import { Text, View } from 'react-native';
 import { Btn, Chip, Field } from '../components/UI';
 import { t as $t } from '../lib/config';
 import { S, T } from '../theme/tokens';
-import { K, wrap } from './storeKit';
+import { wrap } from './storeKit';
 import { DAYWORD, dayName } from './StoreOpen';
 import { goodTime, hourLines } from './storeRules';
 import { DAYS, type Day, type Hours } from './storeTypes';
+
+const K = 'app.shop.store.';
 
 export function HoursEdit({ value, onChange }: { value: Hours; onChange: (h: Hours) => void }) {
   const first = DAYS.find(d => value[d]?.length), [days, setDays] = useState<Day[]>(first ? DAYS.filter(d => JSON.stringify(value[d]) === JSON.stringify(value[first])) : ['mon', 'tue', 'wed', 'thu', 'fri', 'sat']);

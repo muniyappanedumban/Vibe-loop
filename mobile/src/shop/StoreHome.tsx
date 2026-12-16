@@ -1,17 +1,20 @@
 // One store, every day: today, its orders, one order (server: routes_shop_store.py, /today in shop_store_tools.py).
 import React, { useEffect, useState } from 'react';
-import { Image, Linking, Pressable, Text, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
 import { online } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { inr } from '../lib/locale';
+import { addressLink } from '../lib/raji';
 import { C, R, S, T } from '../theme/tokens';
 import { showUrl } from '../lib/showUrl';
 import { keep } from './storeApi';
 import { SERVICE, STATE, WAY } from './StoreOpen';
-import { Frame, K, Num, Pic, Wait, failed, photosUp, useDoors, useLoad, useStore, wrap } from './storeKit';
+import { Frame, Num, Pic, Wait, failed, photosUp, useDoors, useLoad, useStore, wrap } from './storeKit';
 import { PART_WORD, STEP_OF, leftMin, newKey, steps, working } from './storeRules';
 import type { PartState, StoreOrder } from './storeTypes';
+
+const K = 'app.shop.store.';
 
 const when = (t: number) => new Date(t).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 const PW = (s: PartState) => $t(K + 'ps_' + s, PART_WORD[s]);
@@ -70,7 +73,7 @@ export function ShopStoreOrder({ navigation, route }: any) {
     {o ? <><Card>{o.lines.map(x => <View key={x.id} style={{ flexDirection: 'row', gap: S.md, alignItems: 'center', paddingVertical: S.sm }}><Pic uri={x.picture} size={48} /><View style={{ flex: 1 }}><Text style={[T.body, { fontWeight: '700' }]}>{x.name}</Text><Text style={T.small}>{[x.variant, $t(K + 'pieces', '{n} pieces').replace('{n}', String(x.qty))].filter(Boolean).join(', ')}</Text></View><Text style={T.body}>{inr(x.price * x.qty)}</Text></View>)}
         <Row icon="wallet" title={inr(o.total)} sub={o.collectCash ? $t(K + 'take_cash', 'Take {sum} in cash').replace('{sum}', inr(o.collectCash)) : o.payState === 'paid' ? $t(K + 'paid', 'Paid') : WAY(o.way)[0]} /></Card>
       <Card style={{ marginTop: S.md }}><Row icon="user" title={a?.name || o.buyer?.name || $t(K + 'somebody', 'A buyer')} sub={SERVICE(o.service)[0]} onPress={o.buyer ? () => navigation.navigate('CreatorProfile', { id: o.buyer!.id }) : undefined} />
-        {a ? <><Row icon="pin" title={a.text} sub={a.pin} onPress={a.lat != null ? () => Linking.openURL(`https://www.openstreetmap.org/?mlat=${a.lat}&mlon=${a.lng}#map=17/${a.lat}/${a.lng}`) : undefined} />{a.phone ? <Row icon="comment" title={a.phone} sub={o.callOnArrival ? $t(K + 'call_me', 'Wants a call when you arrive') : $t(K + 'phone', 'Phone')} onPress={() => Linking.openURL(`tel:${a.phone}`)} /> : null}<Text style={T.small}>{$t(K + 'addr_until', 'You see this only until the order is finished.')}</Text></> : null}</Card>
+        {a ? <><Row icon="pin" title={a.text} sub={a.pin} onPress={() => Linking.openURL(addressLink(Platform.OS, a.lat != null ? `${a.lat},${a.lng}` : `${a.text} ${a.pin}`)).catch(() => {})} />{a.phone ? <Row icon="comment" title={a.phone} sub={o.callOnArrival ? $t(K + 'call_me', 'Wants a call when you arrive') : $t(K + 'phone', 'Phone')} onPress={() => Linking.openURL(`tel:${a.phone}`)} /> : null}<Text style={T.small}>{$t(K + 'addr_until', 'You see this only until the order is finished.')}</Text></> : null}</Card>
       {o.problems?.map(p => <Card key={p.id} style={{ marginTop: S.md }}><Text style={T.h3}>{$t(K + 'problem_' + p.what, p.what.charAt(0).toUpperCase() + p.what.slice(1))}</Text><Text style={T.body}>{p.text}</Text>{p.media.length ? <View style={[wrap, { marginTop: S.sm }]}>{p.media.map((m, i) => <Pic key={i} uri={m} size={84} label={$t(K + 'their_photo', "The buyer's photo")} />)}</View> : null}
         <Text style={[T.small, { marginTop: S.sm }]}>{p.want === 'new' ? $t(K + 'want_new', 'Wants a new one') : $t(K + 'want_money', 'Wants the money back')}</Text>
         {p.state === 'open' || p.state === 'staff' ? <><Field label={$t(K + 'your_answer', 'Your answer')} value={words[p.id] ?? ''} onChangeText={x => setWords(w => ({ ...w, [p.id]: x }))} maxLength={1000} multiline /><View style={[wrap, { marginTop: S.sm }]}><Btn small title={p.want === 'new' ? $t(K + 'send_new', 'Send a new one') : $t(K + 'give_back', 'Give the money back')} disabled={busy} onPress={() => answer(p.id, true)} />{p.state === 'open' ? <Btn small kind="ghost" title={$t(K + 'no_because', 'No, because…')} disabled={busy || (words[p.id]?.trim().length ?? 0) < 5} onPress={() => answer(p.id, false)} /> : null}</View>

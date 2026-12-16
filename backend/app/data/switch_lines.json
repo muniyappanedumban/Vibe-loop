@@ -27,6 +27,22 @@
     "line": "A sentence to RAJI opens the right part with the words filled in. RAJI saves nothing itself: the person taps Save.",
     "name": "RAJI: Help with the new parts"
   },
+  "shopKitchen": {
+    "line": "Kitchens see what to cook next and say when it is ready.",
+    "name": "Kitchen screen"
+  },
+  "shopList": {
+    "line": "A store brings in its products from Excel or CSV.",
+    "name": "Products from a list"
+  },
+  "shopLogo": {
+    "line": "A store finds a name and makes its own logo.",
+    "name": "Name and logo"
+  },
+  "shopPhotos": {
+    "line": "A store adds many photos at once, and the photos are sorted into products.",
+    "name": "Products from many photos"
+  },
   "sideBySide": {
     "line": "A card that compares two things: names, up to five lines for each, in Design maker.",
     "name": "Two things side by side"

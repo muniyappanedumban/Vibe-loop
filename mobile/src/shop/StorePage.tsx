@@ -13,9 +13,11 @@ import { showUrl } from '../lib/showUrl';
 import { C, R, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
 import { DAYWORD } from './StoreOpen';
-import { K, Off, Pic, Wait, failed, useLoad, wrap } from './storeKit';
+import { Off, Pic, Wait, failed, useLoad, wrap, goTo } from './storeKit';
 import { hostOf, hourLines } from './storeRules';
 import type { Hours } from './storeTypes';
+
+const K = 'app.shop.store.';
 
 type Seen = { id: string; name: string; open: boolean; until: string | null; km: number | null; lat: number | null; lng: number | null; kind: string | null; logo: string | null; banner: string | null; about: string; address: string; town: string; hours: Hours; products: number; chat: string; ways: { id: string; name: string; note: string | null; open: boolean }[]; siteUrl?: string | null; appUrl?: string | null };
 type Card1 = { id: string; name: string; price: number; was: number | null; picture: string | null; unit?: string };
@@ -33,7 +35,7 @@ export function ShopStorePage({ navigation, route }: any) {
     {v.about ? <Text style={[T.body, { marginTop: S.md }]}>{v.about}</Text> : null}
     {v.products > 6 || ask ? <View style={{ marginTop: S.md }}><Field label={$t(K + 'find_product', 'Find a product')} value={q} onChangeText={setQ} /></View> : null}
     <Section title={$t(K + 'products', 'Products')}><LoadState loading={!p.v && !p.err} err={p.err} onRetry={p.load} offline={!online()} empty={p.v && !items.length ? ask ? $t(K + 'p_none_q', 'Nothing found here.') : $t(K + 'p_none', 'Nothing for sale yet.') : null} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{items.map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${x.name}, ${inr(x.price)}`} onPress={() => navigation.navigate('ShopProduct', { id: x.id })} style={{ flexGrow: 1, flexBasis: 150, maxWidth: 260, borderRadius: R.lg, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>{items.map(x => <Pressable key={x.id} accessibilityRole="button" accessibilityLabel={`${x.name}, ${inr(x.price)}`} onPress={() => goTo(navigation, 'ShopProduct', { id: x.id })} style={{ flexGrow: 1, flexBasis: 150, maxWidth: 260, borderRadius: R.lg, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, overflow: 'hidden' }}>
         {x.picture ? <Image source={{ uri: showUrl(x.picture) ?? x.picture }} style={{ width: '100%', aspectRatio: 1, backgroundColor: C.violetSoft }} /> : <View style={{ width: '100%', aspectRatio: 1, backgroundColor: C.violetSoft, alignItems: 'center', justifyContent: 'center' }}><Pic size={64} /></View>}<View style={{ padding: S.md }}><Text style={T.body} numberOfLines={2}>{x.name}</Text><Text style={[T.h3, { marginTop: 2 }]}>{inr(x.price)}{x.was ? <Text style={[T.small, { textDecorationLine: 'line-through' }]}>{'  '}{inr(x.was)}</Text> : null}</Text></View></Pressable>)}</View>
       {next ? <View style={{ alignItems: 'flex-start', marginTop: S.md }}><Chip label={$t(K + 'more', 'Show more')} onPress={() => find(next).then(r => { setMore(m => [...m, ...r.items]); setNext(r.next); }).catch(() => {})} /></View> : null}</Section>
     {v.siteUrl || v.appUrl ? <Section title={$t(K + 'p_own', 'Their own pages')}><Card>{v.siteUrl ? <Row icon="globe" title={hostOf(v.siteUrl)} sub={$t(K + 'p_site', 'Website')} onPress={() => out(v.siteUrl!)} /> : null}{v.appUrl ? <Row icon="link" title={hostOf(v.appUrl)} sub={$t(K + 'p_app', 'App')} onPress={() => out(v.appUrl!)} /> : null}</Card></Section> : null}

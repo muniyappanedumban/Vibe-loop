@@ -9,9 +9,11 @@ import { t as $t, useSwitch } from '../lib/config';
 import { C, R, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
 import { HoursEdit } from './HoursEdit';
-import { K, Off, Pic, failed, photosUp, useLoad, wrap } from './storeKit';
+import { Off, Pic, failed, photosUp, useLoad, wrap } from './storeKit';
 import { ALL_DAY, STEPS, bodyOf, hourLines, missing } from './storeRules';
 import type { MyStore, OrderWay, Service, StoreKind, StoreState } from './storeTypes';
+
+const K = 'app.shop.store.';
 
 export const STATE = (s: StoreState, open?: boolean): string => ({ draft: $t(K + 'st_draft', 'Not sent yet'), waiting: $t(K + 'st_waiting', 'Being checked'), open: open ? $t(K + 'st_open', 'Open') : $t(K + 'st_closed_now', 'Closed now'), paused: $t(K + 'st_paused', 'Paused'), refused: $t(K + 'st_refused', 'Not accepted'), blocked: $t(K + 'st_blocked', 'Blocked'), closed: $t(K + 'st_closed', 'Closed for good') })[s];
 export const SERVICE = (s: Service): [string, string] => ({ collect: [$t(K + 'sv_collect', 'People collect it'), $t(K + 'sv_collect_note', 'With a code, at your store')], quick: [$t(K + 'sv_quick', 'Quick, today'), $t(K + 'sv_quick_note', 'By you or a delivery person near you')], standard: [$t(K + 'sv_standard', 'On another day'), $t(K + 'sv_standard_note', 'You say in how many days')], courier: [$t(K + 'sv_courier', 'By courier or post'), $t(K + 'sv_courier_note', 'All over India')] } as const)[s] as any;

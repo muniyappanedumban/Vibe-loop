@@ -1,16 +1,19 @@
 // The store's products: the list, one product, and adding many (photos, one sentence, a list, one by one). The same form for all of them.
 import React, { useEffect, useRef, useState } from 'react';
-import { Modal, Platform, Pressable, Text, View } from 'react-native';
+import { Platform, Pressable, Text, View } from 'react-native';
 import { Btn, Card, Chip, Field, LoadState, Row, Section, Tag, ToggleRow, useToast } from '../components/UI';
 import { online } from '../lib/api';
 import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { confirm } from '../lib/dialog';
 import { inr } from '../lib/locale';
+import { MoModal } from '../lib/motion';
 import { C, S, T } from '../theme/tokens';
 import { keep } from './storeApi';
-import { Frame, K, Off, Pic, Wait, failed, photosUp, useLoad, useStore, wrap } from './storeKit';
+import { Frame, Off, Pic, Wait, failed, hasPage, photosUp, useLoad, useStore, wrap, goTo } from './storeKit';
 import { ITEM_WORD, bodyOfItem, draft, draftOf, fromPaise, join, lacks, newKey, split, toCount, toPaise, type Draft } from './storeRules';
 import type { Ask, Item, ItemState, ListRow, Size } from './storeTypes';
+
+const K = 'app.shop.store.';
 
 export const IW = (s: ItemState) => $t(K + 'is_' + s, ITEM_WORD[s]);
 const say = (x: string): string => ({ name: $t(K + 'l_name', 'name'), price: $t(K + 'l_price', 'price'), was: $t(K + 'l_was', 'MRP must not be below the price'), photo: $t(K + 'l_photo', 'photo'), kind: $t(K + 'l_kind', 'kind'), stock: $t(K + 'l_stock', 'how many'), gst: 'GST', barcode: $t(K + 'barcode', 'Barcode'), hsn: 'HSN', bulk: $t(K + 'l_bulk', 'large orders') } as Record<string, string>)[x] ?? x;
@@ -39,8 +42,8 @@ export function ShopStoreProducts({ navigation, route }: any) {
 export function Scan({ show, onClose, onCode }: { show: boolean; onClose: () => void; onCode: (c: string) => void }) {
   const Cam = Platform.OS === 'web' ? null : (() => { try { return require('expo-camera'); } catch { return null; } })(); const [perm, ask] = Cam ? Cam.useCameraPermissions() : [null, async () => null]; const done = useRef(false);
   useEffect(() => { done.current = false; if (show && Cam && !perm?.granted) ask(); }, [show]); if (!show || !Cam) return null;
-  return <Modal visible transparent={false} onRequestClose={onClose}><View style={{ flex: 1, backgroundColor: '#000' }}>{perm?.granted ? <Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }} onBarcodeScanned={(e: any) => { const c = String(e?.data ?? '').replace(/\D/g, ''); if (!done.current && c.length >= 8 && c.length <= 14) { done.current = true; onCode(c); onClose(); } }} /> : <View style={{ flex: 1, justifyContent: 'center', padding: S.lg }}><Text style={{ color: '#fff', textAlign: 'center' }}>{$t(K + 'cam_off', 'The camera is off for LoopVib. Switch it on in your phone settings.')}</Text></View>}
-    <View style={{ position: 'absolute', bottom: 40, left: S.lg, right: S.lg }}><Btn title={$t(K + 'back', 'Back')} onPress={onClose} /></View></View></Modal>;
+  return <MoModal visible transparent={false} onRequestClose={onClose}><View style={{ flex: 1, backgroundColor: '#000' }}>{perm?.granted ? <Cam.CameraView style={{ flex: 1 }} facing="back" barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e'] }} onBarcodeScanned={(e: any) => { const c = String(e?.data ?? '').replace(/\D/g, ''); if (!done.current && c.length >= 8 && c.length <= 14) { done.current = true; onCode(c); onClose(); } }} /> : <View style={{ flex: 1, justifyContent: 'center', padding: S.lg }}><Text style={{ color: '#fff', textAlign: 'center' }}>{$t(K + 'cam_off', 'The camera is off for LoopVib. Switch it on in your phone settings.')}</Text></View>}
+    <View style={{ position: 'absolute', bottom: 40, left: S.lg, right: S.lg }}><Btn title={$t(K + 'back', 'Back')} onPress={onClose} /></View></View></MoModal>;
 }
 
 const KindPick = ({ value, onPick }: { value: string | null; onPick: (k: string) => void }) => {
@@ -113,7 +116,7 @@ export function ShopStoreAdd({ navigation, route }: any) {
   const send = () => run($t(K + 'b_send', 'Sending…'), async () => { asks.current = await asksFor(ds.map(d => d.kindId)); const first = ds.findIndex(d => lacks(d, asks.current[d.kindId ?? ''] ?? []).length); if (first >= 0) { setTried(true); setOpen(first); show($t(K + 'fill', 'Fill in what is missing first.'), 'err'); return; }
     const r = await keep.many(id, ds.map(d => bodyOfItem(d, true)), batch.current); const left = ds.map((d, i) => ({ ...d, why: r.items[i]?.ok ? undefined : r.items[i]?.why ?? '' })).filter((_, i) => !r.items[i]?.ok); batch.current = newKey(); setDone(r.items.filter(x => x.ok).length); setDs(left); setOpen(null); setTried(false); });
   const ways = [f.shopPhotos ? <Row key="p" icon="image" title={$t(K + 'a_photos', 'Many photos')} sub={$t(K + 'a_photos_note', 'RAJI sorts them into products')} onPress={photos} /> : null, f.shopRaji ? <Row key="s" icon="mic" title={$t(K + 'a_say', 'Say it in one sentence')} sub={$t(K + 'a_say_note', '“Idli batter, 1 litre for 45 rupees, 10 packets”')} onPress={() => setSay1(true)} /> : null,
-    f.shopLinks ? <Row key="l" icon="link" title={$t(K + 'a_link', 'Paste a link')} sub={$t(K + 'a_link_note', 'From your website or app')} onPress={() => navigation.navigate('ShopStoreLinks', { id })} /> : null, f.shopList ? <Row key="x" icon="text" title={$t(K + 'a_list', 'Bring in a list')} sub={$t(K + 'a_list_note', 'Excel or CSV: name, price, stock')} onPress={list} /> : null, <Row key="1" icon="plus" title={$t(K + 'a_one', 'One by one')} onPress={() => { setDs(l => [...l, draft()]); setOpen(ds.length); }} />];
+    f.shopLinks && hasPage(navigation, 'ShopStoreLinks') ? <Row key="l" icon="link" title={$t(K + 'a_link', 'Paste a link')} sub={$t(K + 'a_link_note', 'From your website or app')} onPress={() => goTo(navigation, 'ShopStoreLinks', { id })} /> : null, f.shopList ? <Row key="x" icon="text" title={$t(K + 'a_list', 'Bring in a list')} sub={$t(K + 'a_list_note', 'Excel or CSV: name, price, stock')} onPress={list} /> : null, <Row key="1" icon="plus" title={$t(K + 'a_one', 'One by one')} onPress={() => { setDs(l => [...l, draft()]); setOpen(ds.length); }} />];
   const noKind = ds.filter(d => !d.kindId).length;
   return <View style={{ flex: 1 }}><Frame id={id} page="ShopStoreProducts" store={store} title={title} sub={ds.length ? $t(K + 'n_products', '{n} products').replace('{n}', String(ds.length)) : $t(K + 'add_sub', 'Nothing is shown to people before you send it.')}>
     {done ? <Card style={{ marginBottom: S.md }}><Text style={T.h3}>{done === 1 ? $t(K + 'sent_one', '1 product sent') : $t(K + 'sent_n', '{n} products sent').replace('{n}', String(done))}</Text><Text style={T.small}>{ds.length ? $t(K + 'sent_left', 'The ones below need something.') : $t(K + 'sent_note', 'They are checked, then people see them.')}</Text>{!ds.length ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'see_products', 'See my products')} onPress={() => navigation.navigate('ShopStoreProducts', { id })} /> : null}</Card> : null}
