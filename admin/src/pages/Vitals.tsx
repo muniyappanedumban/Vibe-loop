@@ -27,7 +27,7 @@ type Obs = { sentry: boolean; release: string | null; lastHour: { requests: numb
   groups?: { count: number; source: string; message: string; where?: string | null; first: number; last: number }[];
   errors: { at: number; source: string; message: string; stack: string; route?: string; path?: string; platform?: string; version?: string; fatal?: string }[] };
 /** The last practice restore with its day: done or failed, how much was compared, how long it took. */
-const drillLine = (d: V['backups']['drill']) => !d ? 'Not done yet' : `${d.ok ? 'Done' : 'FAILED'} on ${new Date(d.at * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}${d.stale ? ', due again' : ''}`
+const drillLine = (d: V['backups']['drill']) => !d ? 'Not done yet' : `${d.ok ? 'Done' : 'FAILED'} on ${new Date(d.at * 1000).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' })}${d.stale ? ', due again' : ''}`
   + (d.ok ? d.tables ? `. ${d.tables} tables, ${(d.rows ?? 0).toLocaleString('en-IN')} rows the same${d.seconds != null ? `, ${d.seconds} s` : ''}` : '' : d.error ? `. ${d.error}` : '');
 const OPEN = new Set(['open', 'pending', 'investigating', 'requested', 'review', 'queued', 'held']);
 const bytes = (b?: number) => b == null ? '—' : b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB';

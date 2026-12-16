@@ -19,12 +19,25 @@ import { Calm } from '../calmView';
 type Adv = { id: string; businessName: string; legalName: string; email: string; category: string; website: string; taxId: string; status: string; reviewNote: string; wallet: number; at: number };
 type Cmp = { id: string; name: string; advertiser: string; objective: string; status: string; budget?: number; spent?: number; impressions: number; clicks: number; ctr: number | null; placements: string[]; targeting: Record<string, unknown>; creative: Record<string, string>; startAt: number; endAt: number; reviewNote: string;
   seen?: string | null; post?: { text: string; media: string[] } | null; assignee?: string | null; firstApproval?: string | null };
-type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { url: string; kind: string }[]; status?: string; targeting: Record<string, unknown> };
+type Cr = { id: string; campaign: string; advertiser: string; format: string; title: string; body: string; cta: string; url: string; media: { mediaId: string; url: string; kind: string; headline?: string | null }[]; status?: string; targeting: Record<string, unknown> };
 const inr = (p?: number | null) => `₹${((p ?? 0) / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 const day = (t?: number) => (t ? new Date(t).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata',  day: 'numeric', month: 'short' }) : '—');
 const sandbox = /staging|localhost|127\.0\.0\.1/.test(API_URL);
 
 const OPEN = ['pending', 'approved', 'active', 'paused'], ENDED = ['draft', 'rejected', 'cancelled', 'completed'];   // as backend/app/ad_review.py
+
+/** A story of several pages: each page is looked at and ticked before the whole ad can get a yes. */
+const manyPages = (x: Cr) => x.format === 'blink' && x.media.length > 1;
+const allSeen = (x: Cr, ok: string[]) => !manyPages(x) || x.media.every(m => ok.includes(m.mediaId));
+/** Every file of an ad, in its order: pictures, and videos and sounds that play. */
+function AdFiles({ x, ok, set }: { x: Cr; ok: string[]; set: (l: string[]) => void }) {
+  const many = manyPages(x), full = (u: string) => (u.startsWith('/') ? API_URL + u : u);
+  return <div className="row wrap" style={{ gap: 8, alignItems: 'flex-start' }}>{x.media.map((m, i) => <div key={m.mediaId + i}>
+    {m.kind === 'image' ? <Calm label="ad picture"><a href={full(m.url)} target="_blank" rel="noreferrer"><img src={full(m.url)} alt={`File ${i + 1}`} style={{ width: many ? 108 : 64, height: many ? 180 : 64, objectFit: 'cover', borderRadius: 8 }} /></a></Calm>
+      : m.kind === 'video' ? <video src={full(m.url)} controls preload="none" style={{ width: many ? 108 : 160, height: many ? 180 : 90, borderRadius: 8, background: '#000' }} /> : <audio src={full(m.url)} controls preload="none" style={{ width: 200 }} />}
+    {m.headline ? <div className="small">{m.headline}</div> : null}
+    {many ? <label className="small"><input type="checkbox" checked={ok.includes(m.mediaId)} onChange={e => set(e.target.checked ? [...ok, m.mediaId] : ok.filter(k => k !== m.mediaId))} /> Page {i + 1} is fine</label> : null}</div>)}</div>;
+}
 
 export function AdsDesk() {
   const { Card, Pill, Kpi } = KIT;
@@ -32,6 +45,7 @@ export function AdsDesk() {
   const [cst, setCst] = useState('pending'); const [ast, setAst] = useState('pending');
   const cmps = useApi<Cmp[]>(`/admin/ad-review/queue?view=${cst}`);
   const all = useApi<Cmp[]>('/admin/ad-campaigns');
+  const [seen, setSeen] = useState<Record<string, string[]>>({});      // the pages of a story staff said yes to
   const crs = useApi<{ creatives: Cr[] }>(tab === 'creatives' ? '/admin/ad-review/creatives' : null);
   const advs = useApi<Adv[]>(tab === 'advertisers' ? `/admin/advertisers${ast !== 'all' ? `?status=${ast}` : ''}` : null);
   const [note, setNote] = useState<Record<string, string>>({}); const [busy, setBusy] = useState<string | null>(null); const [msg, setMsg] = useState<string | null>(null);
@@ -105,10 +119,10 @@ export function AdsDesk() {
               <tbody>{crs.data.creatives.map(x => (
                 <tr key={x.id}>
                   <td style={{ maxWidth: 280 }}><b>{x.title}</b> <Pill tone="amber">{x.format}</Pill><div className="small">{x.body}</div><div className="small muted">{x.cta} → {x.url}</div></td>
-                  <td>{x.media.slice(0, 3).map(m => m.kind === 'image' ? <Calm key={m.url} label="ad picture"><img src={m.url.startsWith('/') ? API_URL + m.url : m.url} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, marginRight: 4 }} /></Calm> : <span key={m.url} className="pill">video</span>)}</td>
+                  <td><AdFiles x={x} ok={seen[x.id] ?? []} set={l => setSeen(o => ({ ...o, [x.id]: l }))} /></td>
                   <td className="small">{x.advertiser}<br />{x.campaign}<br /><TargetChips t={x.targeting} /></td>
                   <td><div className="row" style={{ gap: 6, alignItems: 'center' }}>{noteBox(x.id)}
-                    <button className="btn sm prism" disabled={busy === x.id} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'approve', note: note[x.id] ?? '' } }), 'Creative approved', crs.reload)}>Approve</button>
+                    <button className="btn sm prism" disabled={busy === x.id || !allSeen(x, seen[x.id] ?? [])} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'approve', note: note[x.id] ?? '', ...(manyPages(x) ? { seen: x.media.map(m => m.mediaId) } : {}) } }), 'Creative approved', crs.reload)}>Approve</button>
                     <button className="btn sm ghost" disabled={busy === x.id || needNote(x.id)} onClick={() => run(x.id, () => api(`/admin/ads/creatives/${x.id}/review`, { method: 'POST', body: { action: 'reject', note: note[x.id] } }), 'Creative rejected', crs.reload)}>Reject</button></div></td>
                 </tr>))}</tbody></table>)
         ) : (<>

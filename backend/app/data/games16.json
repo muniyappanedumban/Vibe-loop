@@ -156,5 +156,8 @@
       "First to 21, two clear."
     ],
     "group": "r77"
-  }
+  },
+  {"id": "roadrace", "name": "Highway Dash", "min": 1, "max": 1, "minutes": 3, "play": "realtime", "rules": ["Change lanes to pass autos, buses and lorries.", "The car gets faster as you go.", "Three bumps and the car stops.", "Reach the end of the road to win."], "group": "r77"},
+  {"id": "railyard", "name": "Signal Express", "min": 1, "max": 1, "minutes": 4, "play": "realtime", "rules": ["Each train shows the number of its platform.", "Tap the points to set the way before the train gets there.", "Three trains at the wrong platform end the game.", "Bring 15 trains in to win."], "group": "r77"},
+  {"id": "akhada", "name": "Akhada Bout", "min": 1, "max": 1, "minutes": 3, "play": "realtime", "rules": ["Watch how the other wrestler moves.", "A rush: side step. Leaning back: push. A low grab: hold down.", "A quick answer moves them two steps.", "Out of the ring loses the round. Two rounds win."], "group": "r77"}
 ]

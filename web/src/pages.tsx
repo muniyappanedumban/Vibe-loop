@@ -788,7 +788,7 @@ function Creatives({ campaign }: { campaign: Campaign }) {
 }
 
 function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
-  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string; local?: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string; jobId?: string; productIds?: string; serviceId?: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '' });
+  const [f, setF] = useState<{ format: string; title: string; body: string; cta: string; url: string; media: { id: string; url: string; name: string; local?: string; headline?: string }[]; fields: string[]; privacyUrl: string; style: string; evName: string; evPlace: string; evStart: string; groupId: string; jobId?: string; productIds?: string; serviceId?: string }>({ format: 'click_to_chat', title: '', body: '', cta: 'Message us', url: '', media: [], fields: ['name', 'phone'], privacyUrl: '', style: 'classic', evName: '', evPlace: '', evStart: '', groupId: '' });
   const formats = useLoad(() => api<{ promotions?: { formats?: Record<string, unknown> } }>('/app-config').then(c => c.promotions?.formats ?? {}).catch(() => null), []);
   const isEvent = f.format === 'event', isGroup = f.format === 'group_invite', isBanner = f.format === 'banner_ad', isJob = f.format === 'job_ad', isShop = f.format === 'product_ad' || f.format === 'collection_ad', isService = f.format === 'service_ad';
   const shopIds = (f.productIds ?? '').split(/[\s,]+/).filter(Boolean);
@@ -800,7 +800,8 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
     : isService && !(f.serviceId ?? '').trim() ? 'Give the ID of one of your services.' : null;
   const opts = useLoad(loadOptions, []), looks = shows(opts.data, 'formatPage');
   const a = useAction();
-  const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio'; const isText = f.format === 'text'; const isAudio = f.format === 'audio';
+  const storyPages = opts.data?.storyPages ?? 1, most = f.format === 'audio' ? 2 : f.format === 'blink' ? storyPages : 10;
+  const up = useAction(); const many = f.format === 'carousel' || f.format === 'audio' || (f.format === 'blink' && storyPages > 1); const cards = f.format === 'carousel' || (f.format === 'blink' && many); const isText = f.format === 'text'; const isAudio = f.format === 'audio';
   const needsUrl = ['image', 'video', 'carousel'].includes(f.format);
   const headMax = isBanner ? 40 : 80, hc = counter(f.title.length, headMax);   // R113: headline counter
   // R113: the picker's types, shared by the drop zone (dropped files go through the same upload as picked ones)
@@ -809,12 +810,12 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
   const [size, setSize] = useState<SizeKey>('1:1');   // R114: framing guide only (CreativeIn has no size field; nothing is sent)
   const add = (files: File[]) => up.run(async () => {
     const done: typeof f.media = []; for (const fl of files) { const r = await uploadMedia(fl); done.push({ id: r.id, url: r.url, name: fl.name, ...(fl.type.startsWith('image/') ? { local: await readAsDataUrl(fl) } : {}) }); }
-    setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, isAudio ? 2 : 10) : done.slice(0, 1) }));
+    setF(cur => ({ ...cur, media: many ? [...cur.media, ...done].slice(0, most) : done.slice(0, 1) }));
   });
   return (
     <form data-mscreen="CreativeForm" className="card" onSubmit={e => { e.preventDefault(); if (problem) return; a.run(async () => {
       await api(`/business/campaigns/${cid}/creatives`, { method: 'POST', body: { format: f.format, title: f.title, body: f.body, cta: f.cta, url: f.url,
-        media: f.media.map(m => ({ mediaId: m.id })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null,
+        media: f.media.map(m => ({ mediaId: m.id, ...(cards && m.headline?.trim() ? { headline: m.headline.trim() } : {}) })), leadForm: f.format === 'lead_form' ? { fields: f.fields, privacyUrl: f.privacyUrl } : null, style: isText ? f.style : null,
         ...(isEvent ? { event: { name: ev.name.trim(), place: ev.place.trim(), startAt: ev.startAt } } : {}), ...(isGroup ? { groupId: f.groupId.trim() } : {}), ...(isJob ? { jobId: (f.jobId ?? '').trim() } : {}), ...(f.format === 'product_ad' ? { productId: shopIds[0] } : {}), ...(f.format === 'collection_ad' ? { productIds: shopIds } : {}), ...(isService ? { serviceId: (f.serviceId ?? '').trim() } : {}) } });
       sent(); done();
     }); }}>{kept}
@@ -842,7 +843,7 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
       {/* R113: one live preview for every format (text ads keep their style); plain text only — React escapes it */}
       {!looks && (f.title || f.body) && <div className={`creative__preview${isText ? ` textad textad--${f.style}` : ' textad'}`} role="group" aria-label="Preview">{f.title && <b>{f.title}</b>}{f.body && <p>{f.body}</p>}
         {(!isText || f.url) && <span key={f.cta} className="btn btn--primary">{f.cta}</span>}</div>}
-      {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'Photo *' : 'Image or video *'} hint={`${isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'JPEG, PNG, WebP or GIF up to 5 MB.' : 'JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB.'} Files are safety-scanned and location data is removed.`}>
+      {!isText && <Field label={isAudio ? 'Sound (MP3/M4A/WAV, up to 60 s) * + optional cover photo' : f.format === 'blink' && many ? `Pages of the story (1–${most}), in this order *` : many ? 'Images (2–10) *' : f.format === 'video' || f.format === 'flick' ? 'Video *' : isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'Photo *' : 'Image or video *'} hint={`${isEvent || isGroup || isBanner || f.format === 'image' || f.format === 'lead_form' ? 'JPEG, PNG, WebP or GIF up to 5 MB.' : 'JPEG, PNG, WebP, GIF up to 5 MB, or MP4/MOV/WebM up to 50 MB.'} Files are safety-scanned and location data is removed.`}>
         <div className={`drop${over ? ' drop--over' : ''}`} onDragOver={e => { if (up.busy) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={e => { e.preventDefault(); setOver(false); if (up.busy) return; const fs = [...e.dataTransfer.files]; const ok = fs.filter(x => accepts(accept, x));
             if (!ok.length) { setDropErr(fs.length ? 'That file type isn’t accepted here. Use one of the types listed for this field.' : null); return; }
@@ -852,10 +853,10 @@ function CreativeForm({ cid, done }: { cid: string; done: () => void }) {
             onChange={e => { const files = [...(e.target.files ?? [])]; e.target.value = ''; setDropErr(null); add(files); }} />
         </div>
       </Field>}
-      {!isText && <StudioPick format={f.format} taken={f.media.map(m => m.id)} add={m => setF(cur => ({ ...cur, media: many ? [...cur.media, m].slice(0, isAudio ? 2 : 10) : [m] }))} />}
+      {!isText && <StudioPick format={f.format} taken={f.media.map(m => m.id)} add={m => setF(cur => ({ ...cur, media: many ? [...cur.media, m].slice(0, most) : [m] }))} />}
       {!isText && !isAudio && <SizeGuide value={size} set={setSize} src={f.media.find(m => m.local)?.local} />}
       {up.busy && <p className="muted small" role="status">Uploading…</p>}<FormError err={up.err} /><FormError err={dropErr} />
-      {f.media.length > 0 && <ul className="thumbs">{f.media.map(m => <li key={m.id}><span>{m.name}</span><button type="button" className="btn btn--link" onClick={() => { setF(cur => ({ ...cur, media: cur.media.filter(x => x.id !== m.id) })); }}>Remove<span className="sr"> {m.name}</span></button></li>)}</ul>}
+      {f.media.length > 0 && <ul className="thumbs">{f.media.map((m, i) => <li key={m.id}><span>{m.name}</span>{cards ? <input aria-label={`Words on ${f.format === 'blink' ? 'page' : 'card'} ${i + 1} (optional)`} placeholder={`Words on ${f.format === 'blink' ? 'page' : 'card'} ${i + 1} (optional)`} maxLength={60} value={m.headline ?? ''} onChange={e => setF(cur => ({ ...cur, media: cur.media.map(x => x.id === m.id ? { ...x, headline: e.target.value } : x) }))} /> : null}<button type="button" className="btn btn--link" onClick={() => { setF(cur => ({ ...cur, media: cur.media.filter(x => x.id !== m.id) })); }}>Remove<span className="sr"> {m.name}</span></button></li>)}</ul>}
       {f.format === 'lead_form' && <fieldset className="field"><legend className="field__label">Fields people are asked for (each person reviews and consents before sending)</legend>
         {['name', 'phone', 'email', 'city'].map(x => <label key={x} className="check"><input type="checkbox" checked={f.fields.includes(x)} onChange={e => setF({ ...f, fields: e.target.checked ? [...f.fields, x] : f.fields.filter(y => y !== x) })} /> {x}</label>)}
         <Field label="Your privacy policy URL *"><input type="url" value={f.privacyUrl} onChange={e => setF({ ...f, privacyUrl: e.target.value })} pattern="https://.*" required /></Field>

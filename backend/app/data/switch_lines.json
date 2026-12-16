@@ -1288,6 +1288,18 @@
     "name": "Football match game",
     "line": "People can play the football match game in chats (chat games must also be on)."
   },
+  "game_roadrace": {
+    "name": "Highway Dash game",
+    "line": "A small driving game for one person, with our own drawings. No money and no prizes."
+  },
+  "game_railyard": {
+    "name": "Signal Express game",
+    "line": "A small railway game for one person: set the points, bring each train to its platform. No money and no prizes."
+  },
+  "game_akhada": {
+    "name": "Akhada Bout game",
+    "line": "A small wrestling game for one person, without any harm shown. Admin can keep it for 18 and over."
+  },
   "game_mokshapatam": {
     "name": "Snakes and ladders",
     "line": "Old name of the Snakes and Ladders switch; if on, people can play that game in chats."
@@ -3283,6 +3295,10 @@
     "name": "Week of a business",
     "line": "Posts, ads, messages and banners of one week on one page, and who must still say yes. Nothing is sent from there."
   },
+  "adStoryPages": {
+    "name": "Story ads with several pages",
+    "line": "A story ad may have up to five full-screen pages, always marked Sponsored. Off: one page."
+  },
   "adPreCheck": {
     "name": "Check an ad before sending",
     "line": "Tells the writer about words that need a proof, a picture that doesn't fit and a link that doesn't answer. Advice only."
@@ -3748,5 +3764,8 @@
   "adBundles": {"name": "Ad bundles", "line": "Several places for an ad, some days and one price, put together by staff. It fills in the campaign form."},
   "loopPaths": {"name": "Choose what happens next", "line": "A creator puts a few choices under a post. Each one opens another post of theirs."},
   "hoodSponsor": {"name": "A community with a sponsor", "line": "A checked business asks, the community's owner says yes, then the team. Nothing is paid here."},
-  "quickHide": {"name": "Hide at once", "line": "Two fingers, three quick taps: the app closes its page and locks. Each person turns it on for themselves."}
+  "quickHide": {"name": "Hide at once", "line": "Two fingers, three quick taps: the app closes its page and locks. Each person turns it on for themselves."},
+  "liftTimes": {"name": "Times of a lift", "line": "Both sides see when the driver comes, the start and the arrival, always as \"about\"."},
+  "studioProjects": {"name": "Make a video", "line": "One editor for a film of many clips. It is saved as you work and opens on another phone too."},
+  "studioSmart": {"name": "Make a video: edit for me", "line": "People say what they want and see a plan made from their own files. Nothing changes before they agree."}
 }
