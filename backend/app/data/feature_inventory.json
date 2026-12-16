@@ -125,6 +125,20 @@
     "place": "Story maker",
     "status": "development"
   },
+  "orderProof": {
+    "name": "Packing photos",
+    "purpose": "Photos of an order before packing, after packing, at pick up and at the door. The buyer answers: right, or not right and why. Only the two of them open the photos",
+    "category": "future",
+    "place": "Orders, and the chat with the shop",
+    "status": "development"
+  },
+  "orderProofMust": {
+    "name": "Packing photos are needed",
+    "purpose": "An order can be marked ready only after the packing photos are added",
+    "category": "future",
+    "place": "Orders",
+    "status": "development"
+  },
   "cameraScript": {
     "name": "Script on screen",
     "purpose": "The person's own words roll over the camera while they record: speed, letter size and pause. Never in the video, never sent",

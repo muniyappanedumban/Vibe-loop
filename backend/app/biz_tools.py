@@ -334,6 +334,9 @@ def order_status(oid: str, b: StatusIn, u: M.User = Depends(write_limit("message
     if blocked_between(db, u.id, other) or gone_for(u, db.get(M.User, other)): raise HTTPException(404, "Order not found")
     visit = v.get("kind") == "booking"
     if b.status not in moves_of(v, u.id == v["shop"]): raise HTTPException(409, f"This {'booking' if visit else 'order'} is {v['status']}: it can't be {b.status} now")
+    if b.status == "ready" and not visit and _on(db, u, "orderProof") and _on(db, u, "orderProofMust"):
+        from .shop_proof import packed
+        if not packed(v): raise HTTPException(409, "Add the packing photos first")
     v.update(status=b.status, updatedAt=M.now_ms(), by=u.id); r.value = v
     c = db.get(M.Conv, v["conv"]); m = None
     if c and u.id in c.members:
