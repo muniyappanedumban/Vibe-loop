@@ -34,7 +34,7 @@ class Choice(BaseModel):
 
 def on(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
-    return u is not None and feature(db, u, PART) is True
+    return u is not None and feature(db, u, "loopPassport") is True
 def choice(u: M.User) -> dict:
     v = (u.settings or {}).get(PART) or {}
     return {"design": v.get("design") or "classic", "who": {p: (v.get("who") or {}).get(p, "me") for p in TITLE}, "money": v.get("money") is True, "showTrips": v.get("trips") is True}      # nobody else sees it until the person says so

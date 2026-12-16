@@ -213,7 +213,7 @@
   },
   "shopOrderChat": {
     "name": "Chat for each order",
-    "line": "When a store says yes, a Hush chat with the buyer opens for that order: every step, questions, and buttons for the bill. It closes some time after the order."
+    "line": "When a store says yes, a Hush chat with the buyer opens for that order, with the steps and the bill. It closes some time later."
   },
   "loopPassport": {
     "name": "LoopVib Passport",
