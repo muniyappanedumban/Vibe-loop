@@ -223,6 +223,8 @@ def after_message(db: Session, c: M.Conv, m: M.ChatMsg, sender: M.User) -> None:
         owner = db.get(M.User, owner_id)
         if not owner or owner.suspended or feature(db, owner, "rji") is not True or feature(db, owner, "rjiMessaging") is not True: return None
         if _private_chat(db, owner_id, c.id): return None
+        from .more_chat import raji_out
+        if raji_out(c): return None      # "keep this chat private"
         if not _matching(rules_of(db, owner_id), "dm", m.text, M.now_ms()): return None
         _enqueue(db, owner_id, {"kind": "dm", "convId": c.id, "msgId": m.id, "senderId": sender.id, "from": sender.handle, "heard": m.text[:300]}); db.commit()
     except Exception: db.rollback(); log.exception("rji auto reply note failed")

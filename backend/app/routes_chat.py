@@ -221,7 +221,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
             **({"self": True} if not c.group and c.pair_key == pair_key(me.id, me.id) else {}),      # "Message yourself": nobody to call or to encrypt to
-            "unread": unread, **({"openedUnread": op["n"]} if c.group and isinstance(op := st.get("opened"), dict) and M.now_ms() - op["at"] < 60_000 else {}), "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), "parent": room_parent(db, c, me, pre),
+            "unread": unread, **({"openedUnread": op["n"]} if c.group and isinstance(op := st.get("opened"), dict) and M.now_ms() - op["at"] < 60_000 else {}), "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), **__import__("app.more_chat", fromlist=["private_json"]).private_json(c, me.id), "parent": room_parent(db, c, me, pre),
             **({"memberCount": len(c.members or [])} if c.group and db.info.get("vl_member_cap") else {}),
             **_group_limits(db, c, me),
             **({"link": {"until": lk.get("until", 0), "files": bool(lk.get("files")), "mine": lk.get("by") == me.id}} if not c.group and isinstance(lk := (c.state or {}).get("_link"), dict) else {})}      # R167.13 VibeLink
@@ -294,6 +294,7 @@ def open_dm(db: Session, me: M.User, t: M.User, module: str = "hush") -> M.Conv:
     can_message(db, me, t)
     friends = are_friends(db, me.id, t.id)
     if prof(t)["who_can_message"] == "friends" and not friends: raise HTTPException(403, "This person only accepts messages from friends")
+    from .more_chat import ask_key; ask_key(db, me, t)      # a key for first messages (features.firstMsgKey OFF)
     from sqlalchemy.exc import IntegrityError
     c = M.Conv(title="", group=False, members=[me.id, t.id], created_by=me.id, state={me.id: {}, t.id: {"request": not friends}}, pair_key=k,
                module=module if module in ("hush", "glow") else "hush")
@@ -1057,6 +1058,7 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
     m, _ = get_msg(db, mid, u)
     if m.deleted or m.kind in ("viewonce", "ping", "system", "snap") or m.enc: raise HTTPException(409, "This message can't be forwarded")
     if (m.meta or {}).get("noFwd") and m.sender != u.id: raise HTTPException(409, "Its sender asked that this file isn't forwarded")   # M52
+    from .more_chat import refuse_private; refuse_private(_, "forwarded")      # "keep this chat private": their own messages too, what they answer is in them
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
     from .routes_trust import check_message; check_message(db, u, c, m.text or "")     # sweep 3: a forward passes the target chat's filters
     from . import group_tools; group_tools.check_send(db, c, u, m.text or "", False)
@@ -1430,6 +1432,7 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
             if not aud_ids: raise HTTPException(400, "Pick at least one person")
             if not set(aud_ids) <= friends: raise HTTPException(400, "You can only pick people in your Squad")
         hide_ids = list(dict.fromkeys(i for i in b.hideFrom if i != u.id)) or None
+    from .more_glow import hide_too; hide_ids = hide_too(db, u, hide_ids)
     s = M.Status(id=b.id or M.nid("st"), user_id=u.id, kind=b.kind, text=(b.text or "").strip(), moji=b.moji, bg=b.bg, audience=b.audience, media=media,
                  audience_ids=aud_ids, hide_ids=hide_ids); db.add(s)
     from .moments import set_mood_hours

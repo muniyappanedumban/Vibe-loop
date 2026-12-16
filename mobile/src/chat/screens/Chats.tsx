@@ -130,7 +130,7 @@ import { BackupNudge } from './ChatBackup'; import { OldChatRows } from './OldCh
 import { AvatarStickers, GoToDate } from '../ChatExtras';
 import { MojiKeyButton, MojiKeyboard, useMojiField } from '../../components/MojiKeyboard';
 import { GifPicker } from '../GifPicker';
-import { PhotoStickers, PollPic, PollPics } from '../../screens/SocialMore'; import { isPhotoSticker, picsFor } from '../../lib/socialMore';
+import { PhotoStickers, PollPic, PollPics } from '../../screens/SocialMore'; import { keptPrivate, ListenBar, ListenStart, PrivateNote, PrivateRow } from '../MoreChat'; import { isPhotoSticker, picsFor } from '../../lib/socialMore';
 import { useFeature, useT, useShownLang } from '../../lib/config';
 import { composeChips } from '../composeChips';
 import { switchModule } from '../../components/ModuleSwitch';
@@ -482,6 +482,7 @@ function ChatRoomScreen({ navigation, route }: any) {
   // Sealed chat: every plain text send (replies, scheduled, slash results) goes through E2EE — never silently as plaintext.
   const sealed = !!(e2eeOn && c.e2ee && !c.group) || v3;
   const lastOrder: Record<string, string> = {}; for (const m of msgs) { const o = (m.ref as any)?.order?.id; if (o) lastOrder[o] = m.id; }      // an order's steps sit under its newest message
+  const listenOn = useSwitch('listenTogether'); const [songAsk, setSongAsk] = useState(false);
   const toApp = openInApp({ web: Platform.OS === 'web', on: appOnly, sealed, keeps: webKeys });   // this browser can't keep the key: the app instead of the composer
   const once = viewOnceChoice({ sealed, group: !!c.group, on: onceOn });   // hidden: no view-once button in this encrypted chat, and a line says why
   const said = { on: !!e2eeOn, group: !!c.group, server: c.e2ee === true, key: myKey };   // words only; never decides how a message is sent
@@ -654,11 +655,11 @@ function ChatRoomScreen({ navigation, route }: any) {
             {ext ? <CChip icon="star" label={sel.starred ? 'Unstar' : 'Star'} onPress={() => { run(() => chat.msgAction(id, sel.id, 'star')); setSel(null); }} /> : null}
             {ext ? <CChip icon="pin" label={sel.pinned ? 'Unpin' : 'Pin'} onPress={() => { run(() => chat.msgAction(id, sel.id, 'pin')); setSel(null); }} /> : null}
             {ext && frankOn && sel.from !== 'me' && (sel as any).enc?.fc ? <CChip icon="shield" label={$t("app.chat.screens.Chats.report_proven", "Report with proof")} onPress={() => { const m = sel; setSel(null); run(async () => { const { frankKey } = await import('../e2ee'); const k = await frankKey((m as any).enc, (c.members as any)[0]?.id ?? ""); if (!k) throw new Error($t("app.chat.screens.Chats.report_proven_none", "This message can't be proven. Report the person instead.")); await call('POST', `/conv/${id}/messages/${m.id}/report-proven`, { text: k.text, fk: k.fk, reason: 'Reported message' }); }, $t("app.chat.screens.Chats.report_proven_done", "Reported with proof. Only this message is shared with the safety team.")); }} /> : null}
-            {mayCopyOrForward(sel) && !((sel as any).noForward && sel.from !== 'me') ? <CChip icon="forward" label={$t("app.chat.screens.Chats.forward", "Forward")} onPress={() => { setFwd(sel); setSel(null); }} /> : null}
-            {copyOn && !sel.deleted && mayCopyOrForward(sel) ? <CChip icon="share" label={$t("app.chat.screens.Chats.copy", "Copy")} onPress={() => { Clipboard.setStringAsync(sel.text).then(() => show('Copied')); setSel(null); }} /> : null}
+            {mayCopyOrForward(sel) && !keptPrivate(c) && !((sel as any).noForward && sel.from !== 'me') ? <CChip icon="forward" label={$t("app.chat.screens.Chats.forward", "Forward")} onPress={() => { setFwd(sel); setSel(null); }} /> : null}
+            {copyOn && !sel.deleted && !keptPrivate(c) && mayCopyOrForward(sel) ? <CChip icon="share" label={$t("app.chat.screens.Chats.copy", "Copy")} onPress={() => { Clipboard.setStringAsync(sel.text).then(() => show('Copied')); setSel(null); }} /> : null}
             {ext && keepOn && sel.expiresAt && !sel.deleted && !sel.pending && sel.kind !== 'viewonce' && sel.kind !== 'snap' ? <CChip icon="check" label={$t("app.chat.screens.Chats.keep", "Keep in chat")} onPress={() => { const m = sel; setSel(null); run(async () => { await call('POST', `/messages/${m.id}/keep`); await chat.resync(id); }, m.from === 'me' ? $t("app.chat.screens.Chats.kept", "Kept") : $t("app.chat.screens.Chats.kept_told", "Kept. They are told, and can undo it.")); }} /> : null}
             {ext && (sel as any).kept && (sel as any).canUnkeep ? <CChip icon="fade" label={$t("app.chat.screens.Chats.unkeep", "Let it disappear")} onPress={() => { const m = sel; setSel(null); run(async () => { await call('POST', `/messages/${m.id}/unkeep`); await chat.resync(id); }); }} /> : null}
-            {ext && copyOn && notesOn && canNote(sel, c, vaultNow()) && !parseToken(sel.text) && !parseSticker(sel.text) && !parseCustom(sel.text) ? <CChip icon="edit" label={$t("app.chat.screens.Chats.save_to_notes", "Save to my notes")} onPress={() => { const m = sel; setSel(null); run(() => call('POST', '/me/notes', { title: c.title.slice(0, 120) || null, body: m.text.slice(0, 10000) }), $t("app.chat.screens.Chats.saved_to_notes", "Saved to your notes")); }} /> : null}
+            {ext && copyOn && notesOn && !keptPrivate(c) && canNote(sel, c, vaultNow()) && !parseToken(sel.text) && !parseSticker(sel.text) && !parseCustom(sel.text) ? <CChip icon="edit" label={$t("app.chat.screens.Chats.save_to_notes", "Save to my notes")} onPress={() => { const m = sel; setSel(null); run(() => call('POST', '/me/notes', { title: c.title.slice(0, 120) || null, body: m.text.slice(0, 10000) }), $t("app.chat.screens.Chats.saved_to_notes", "Saved to your notes")); }} /> : null}
             {ext && phraseOn && sel.kind === 'text' ? <CChip icon="globe" label={$t("app.chat.screens.Chats.phrasebook", "Phrasebook")} onPress={() => { const hi = phrasebook(sel.text, 'hi'), ta = phrasebook(sel.text, 'ta'), en = phrasebook(sel.text, 'en'); setTr({ text: sel.text, out: [hi && `हिन्दी: ${hi}`, ta && `தமிழ்: ${ta}`, en && `English: ${en}`].filter(Boolean).join('\n') || null }); setSel(null); }} /> : null}
             {ext && sel.from !== 'me' && !sel.deleted ? <CChip icon="close" label={$t("app.chat.screens.Chats.report", "Report")} onPress={() => { setReporting(sel); setSel(null); }} /> : null}
             {ext && c.group && sel.from !== 'me' && !sel.deleted ? <CChip icon="friends" label={$t("app.chat.screens.Chats.tell_group_admins", "Tell group admins")} onPress={() => { const m = sel; setSel(null); run(() => call('POST', `/conv/${id}/group/reports`, { messageId: m.id, reason: 'spam' }), 'Group admins will review it — they won\'t see that it was you'); }} /> : null}
@@ -759,6 +760,8 @@ function ChatRoomScreen({ navigation, route }: any) {
             {voiceOnceOn && voiceOn && !sealed && !c.noViewOnce && Platform.OS !== 'web' ? <CChip icon="mic" label={playOnce ? $t("app.chat.screens.Chats.voice_once_next", "Next voice message: plays once") : $t("app.chat.screens.Chats.voice_once", "Voice message that plays once")} active={playOnce} onPress={() => setPlayOnce(!playOnce)} /> : null}
             <CChip icon="user" label={$t("app.chat.screens.Chats.share_a_friend", "Share a friend")} onPress={() => { setAttach(false); setPickContact(true); }} />
             {roundOn && !sealed ? <CChip icon="video" label={$t("app.chat.screens.Chats.round_video", "Round video message")} onPress={() => { setAttach(false); sendRound(); }} /> : null}
+            {listenOn && !c.request ? <CChip icon="speaker" label={$t("app.chat.MoreChat.together", "Listen together")} active={songAsk} onPress={() => setSongAsk(!songAsk)} /> : null}
+            {songAsk && listenOn ? <View style={{ width: '100%' }}><ListenStart c={c} show={show} onClose={() => { setSongAsk(false); setAttach(false); }} /></View> : null}
             {liveHere && !sealed ? <CChip icon="pin" label={$t("app.chat.LiveLocation.chip", "Live location")} onPress={() => { setAttach(false); setLiveAsk(true); }} /> : null}
             {upiOn && !sealed && !c.group && c.members.length === 1 ? <CChip icon="send" label={$t("app.chat.Upi.ask", "Ask for money by UPI")} onPress={() => { setAttach(false); setUpiAsk(true); }} /> : null}
             <CChip icon="qr" label={$t("app.chat.screens.Chats.id_card", "ID Card")} onPress={() => { setAttach(false); const a = useSession.getState(); const me = a.accounts.find(x => x.id === a.activeId); if (me) run(() => sendCard(tok.id(me.handle, me.name))); }} />
@@ -801,6 +804,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             <Pressable accessibilityRole="button" onPress={() => decideDevice(d.userId, d.deviceId, true).then(() => setNewDevs(x => x.filter(y => y !== d)))} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={{ color: CC.teal, fontWeight: '700' }}>{$t("app.chat.screens.Chats.approve", "Approve")}</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => decideDevice(d.userId, d.deviceId, false).then(() => setNewDevs(x => x.filter(y => y !== d)))} style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: S.sm }}><Text style={{ color: CC.coral, fontWeight: '700' }}>{$t("app.chat.screens.Chats.block", "Block")}</Text></Pressable>
           </View>)}</View> : null}
+        <PrivateNote c={c} />{toApp ? null : <ListenBar c={c} show={show} />}
         {toApp ? null : <DuetAsk c={c} post={sendCard} />}
         {voice.on && hands && voiceOnceOn && !sealed && !c.noViewOnce ? <PlayOnceRow value={playOnce} onChange={setPlayOnce} /> : null}
         {ownRoom && !toApp && !txt && !attach ? <TalkTogether msgs={msgs} onOpen={() => navigation.navigate('ChatMedia', { id, title: c.title })} /> : null}
@@ -1022,7 +1026,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
   const nav = useNavigation<any>(); const addons = useConfig(x => (x.cfg as any).addons?.hush); const fadeOn = useFlag('fadeChat');   // admin control (R44 #4)
   const fadeOffered = c.privacy ? c.privacy.offered : fadeOn; const fadeOptions = c.privacy?.options?.length ? c.privacy.options : [3600, 86400, 604800];   // server decides (4e811732); older server: the flag
   // R21: your own copy of this chat as a PDF (only when the admin switched chatExport on; sealed messages stay sealed)
-  const exportOn = useConfig(x => x.cfg.features.chatExport === true) && !c.request; const [exporting, setExporting] = React.useState(false); const [exported, setExported] = React.useState(0); const moExport = useMotion('both.excel_pdf_export_done');   // R124 (OFF)
+  const exportOn = useConfig(x => x.cfg.features.chatExport === true) && !c.request && !keptPrivate(c); const [exporting, setExporting] = React.useState(false); const [exported, setExported] = React.useState(0); const moExport = useMotion('both.excel_pdf_export_done');   // R124 (OFF)
   const exportPdf = () => { if (exporting) return; setExporting(true); downloadPdf(`/conv/${encodeURIComponent(c.id)}/export.pdf`, `hush-chat-${asFileName(c.title)}`).then(m => { show(m); setExported(x => x + 1); }).catch(e => show(e.message, true)).finally(() => setExporting(false)); };
   return (
     <CCard style={{ marginBottom: S.md }}>
@@ -1043,6 +1047,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       {ADDON_ENTRIES.filter(e => e.needsConv && (addons as any)?.[e.flag?.split('.')[1] ?? ''] !== false).map(e => <CRow key={e.route} icon="spark" title={e.title} sub={e.sub} onPress={() => nav.navigate(e.route, { convId: c.id })} />)}
       </CollapsibleSection>
       <CollapsibleSection hush screen="ChatInfo" id="controls" index={1} title={$t("app.chat.screens.Chats.chat_controls", "Chat controls")}>
+      <PrivateRow c={c} show={show} />
       <CRow icon="pin" title={$t("app.chat.screens.Chats.pin_chat", "Pin chat")} right={<CToggle value={c.pinned} onChange={v => patch({ pinned: v })} label={$t("app.chat.screens.Chats.pin_chat", "Pin chat")} />} />
       <CRow icon="mute" title={$t("app.chat.screens.Chats.silent_vibe_mute", "Silent Vibe (mute)")} sub={c.mutedUntil ? `Until ${new Date(c.mutedUntil).toLocaleString('en-IN', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}` : undefined} right={<CToggle value={c.muted} onChange={v => patch({ muted: v })} label={$t("app.chat.screens.Chats.mute", "Mute")} />} />
       {!c.muted ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: 6 }}>{([[60, '1 hour'], [480, '8 hours'], [1440, '1 day'], [10080, '1 week']] as const).map(([m, l]) =>
@@ -1078,7 +1083,7 @@ function ConvSettings({ c, onDone, show }: { c: Conv; onDone: () => void; show: 
       <CollapsibleSection hush screen="ChatInfo" id="more" index={3} title={$t("app.chat.screens.Chats.more", "More")}>
       <Text style={[ct.tiny, { marginTop: S.sm }]}>{$t("app.chat.screens.Chats.more_2", "MORE")}</Text>
       <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', marginVertical: S.sm }}>
-        <CChip icon="share" label={$t("app.chat.screens.Chats.export_chat", "Export chat")} onPress={() => exportChat(c).then(ok => { if (ok) show($t("app.chat.screens.Chats.chat_saved", "Chat saved")); }).catch((e: any) => show(e?.message ?? 'Could not save the chat', true))} />
+        {keptPrivate(c) ? null : <CChip icon="share" label={$t("app.chat.screens.Chats.export_chat", "Export chat")} onPress={() => exportChat(c).then(ok => { if (ok) show($t("app.chat.screens.Chats.chat_saved", "Chat saved")); }).catch((e: any) => show(e?.message ?? 'Could not save the chat', true))} />}
         <CChip icon="mic" label={$t("app.chat.screens.Chats.read_aloud", "Read aloud")} onPress={() => { const last = (useChat.getState().msgs[c.id] ?? []).filter(m => m.kind === 'text').slice(-1)[0]; if (last) Speech.speak(last.text); else show('Nothing to read', true); }} />
         <CChip icon="folder" label={c.archived ? 'Unarchive' : 'Archive'} onPress={() => chat.archive(c.id, !c.archived).then(() => show(c.archived ? 'Moved back to Chats' : 'Archived')).catch(e => show(e.message, true))} />
         <CChip icon="bell" label={$t("app.chat.screens.Chats.mark_unread", "Mark unread")} onPress={() => { useChatPrefs.getState().toggleUnread(c.id, true); show('Marked unread'); }} />

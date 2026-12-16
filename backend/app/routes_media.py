@@ -433,7 +433,8 @@ def blink_choice(db: Session, b: SparkIn, u: M.User) -> tuple[list[str] | None, 
         raise HTTPException(422, BLINK_NOT_YET)
     if b.audience == "close": b.close = True
     if b.chainOf and (inc is not None or hid): raise HTTPException(422, BLINK_CHAIN)
-    return inc, hid or None
+    from .more_glow import hide_too
+    return inc, hide_too(db, u, hid)      # and the people hidden from all of this person's stories
 def private_blink(close, include, hide) -> bool:
     """Not for everybody: its photo is reached only through the Blink."""
     return bool(close) or include is not None or bool(hide)

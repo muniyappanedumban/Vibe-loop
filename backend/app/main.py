@@ -1677,6 +1677,7 @@ from . import trust_score; app.include_router(trust_score.router)  # R72 slice 4
 from . import word_cards; app.include_router(word_cards.router)  # R72 slice 4: team-written word cards in Indian languages (features.wordCards OFF; tab vibeloop4)
 from . import campaign_budget; app.include_router(campaign_budget.router)  # R177: running-campaign budget change (adsBudgetChange OFF)
 from . import business_notices; app.include_router(business_notices.router)  # R176 35: the Ads Manager notifications (adsManager, /business/*)
+from . import more_chat, more_glow; app.include_router(more_chat.router); app.include_router(more_glow.router)  # ten more parts people know from other apps (vibeloop5, OFF)
 from . import trial_videos; app.include_router(trial_videos.router)  # a video shown to people who don't follow its author first (features.trialVideo OFF)
 from . import live_location; app.include_router(live_location.router)  # live location in a chat (features.liveLocation OFF; the place gate too)
 from . import chat_upi; app.include_router(chat_upi.router)  # owner decision 4: UPI in chat (features.chatUpi OFF)

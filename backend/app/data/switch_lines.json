@@ -3118,5 +3118,45 @@
   "rajiMapWords": {
     "name": "RAJI writes map video points",
     "line": "In the map video maker, RAJI writes a first draft of the words on each point from what the person typed. They check and change it."
+  },
+  "allChatFiles": {
+    "name": "All photos and files",
+    "line": "Photos, files and links from all chats in one place, with search, the biggest first and deleting many at once."
+  },
+  "privateChatMode": {
+    "name": "Keep this chat private",
+    "line": "In one chat, LoopVib takes away saving, forwarding and the PDF, and RAJI stays out. Both people see it."
+  },
+  "firstMsgKey": {
+    "name": "Key for first messages",
+    "line": "A stranger needs 4 digits before they can write for the first time. Friends never need them."
+  },
+  "listenTogether": {
+    "name": "Listen together",
+    "line": "People in a chat hear the same song from the LoopVib sounds at the same time."
+  },
+  "postAlerts": {
+    "name": "Tell me when a person posts",
+    "line": "A person picks whose posts, videos, stories or lives they want to hear about, at once, once a day or once a week."
+  },
+  "friendPhotos": {
+    "name": "Photos from friends",
+    "line": "Friends can add a photo to a post. The author decides about each one, and the friend is named."
+  },
+  "deletedPosts": {
+    "name": "Recently deleted posts",
+    "line": "A deleted post can be put back for some weeks. After that it is removed for good."
+  },
+  "handsFreeVideos": {
+    "name": "Hands-free videos",
+    "line": "The next video plays by itself, and stops after the time the person picks."
+  },
+  "storyFinder": {
+    "name": "Find who saw my story",
+    "line": "Search the people who saw a story, see who answered, and hide stories from a person."
+  },
+  "newParts": {
+    "name": "New features page",
+    "line": "One page where each person switches the new parts on and off for themselves."
   }
 }

@@ -1,4 +1,5 @@
 import { PlayOnce } from '../PaperAndMore';
+import { SeenList } from '../../screens/MoreParts';
 import { StoryComments } from '../../components/StoryMore';
 import { CallStat, newStat, noteJoin, noteRow, statBody } from '../callStats';
 import { EmptyArt } from '../../components/EmptyArt';
@@ -14,7 +15,7 @@ import { SwipeReveal } from '../../components/SwipeReveal';
 import { CALL_KINDS, CALLS_PAGE, callsPath, type CallKind } from '../callList';
 import { Ev, useLeave, Leaving } from '../../lib/motionEvent';
 import { usePulled } from '../../lib/usePulled';
-import { t as $t } from '../../lib/config';
+import { t as $t, useSwitch } from '../../lib/config';
 import { audio } from '../../lib/sound';
 import { holdCall } from '../../lib/guard';
 import { inOneCall, mustHangUp, onAnswer, refused, takeCall } from '../../lib/callRules';
@@ -578,7 +579,7 @@ export function SparkExtras({ id, to, mine, bottom, glow, onSent, onTyping }: { 
   const asking = useRef(false);   // the story waits while a question about the reply is open, and while it is sent
   const lift = useKeyboardLift();   // the keyboard covered the reply box
   const rich = useFeature('blinkRichReplies');  // vlq #372
-  const on = useFeature('storyViewers'); const [viewers, setViewers] = useState<any[] | null>(null); const [open, setOpen] = useState(false); const [txt, setTxt] = useState('');
+  const finder = useSwitch('storyFinder'); const on = useFeature('storyViewers'); const [viewers, setViewers] = useState<any[] | null>(null); const [open, setOpen] = useState(false); const [txt, setTxt] = useState('');
   useEffect(() => { if (on && online() && !mine) call('POST', `/sparks/${id}/view`).catch(() => {}); if (on && mine && online()) call<any[]>('GET', `/sparks/${id}/viewers`).then(setViewers).catch(() => setViewers([])); }, [id]);
   if (!on || !online()) return <View style={{ position: 'absolute', left: 16, right: 16, bottom }}><StoryComments id={id} onBusy={onTyping} /><BlinkActions id={id} mine={mine} /></View>;   // Save / Repost don't need viewers on
   if (mine) return (
@@ -586,7 +587,7 @@ export function SparkExtras({ id, to, mine, bottom, glow, onSent, onTyping }: { 
       <StoryComments id={id} onBusy={onTyping} />
       <BlinkActions id={id} mine />
       <Pressable accessibilityRole="button" onPress={() => setOpen(!open)} accessibilityLabel={$t("app.chat.screens.Parity.seen_by", "Seen by")} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><ChatIcon name="eye" size={18} color="#fff" /><Text style={{ color: '#fff', fontWeight: '700' }}>{$t("app.chat.screens.Parity.seen_by", "Seen by")} {viewers?.length ?? 0}</Text></Pressable>
-      {open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
+      {open && finder && viewers?.length ? <View style={{ backgroundColor: 'rgba(0,0,0,.8)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 340 }}><SeenList id={id} list={viewers} dark show={m => onSent?.(m)} /></View> : open ? <View style={{ backgroundColor: 'rgba(0,0,0,.7)', borderRadius: 16, padding: 12, marginTop: 8, maxHeight: 260 }}>{(viewers ?? []).map(v => <Ev key={v.user?.id} motionKey="glow.viewers_list" kind="rise"><Text style={{ color: '#fff', fontWeight: '700', paddingVertical: 4 }}>{v.user?.name} · {when(v.viewedAt)}</Text></Ev>)}{!viewers?.length ? <Text style={{ color: '#fff' }}>{$t("app.chat.screens.Parity.no_views_yet", "No views yet")}</Text> : null}</View> : null}
     </View>);
   return (
     <View style={{ position: 'absolute', left: 16, right: 16, bottom: lift ? lift + 10 : bottom }}>
