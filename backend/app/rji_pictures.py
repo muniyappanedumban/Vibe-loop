@@ -143,7 +143,6 @@ def marked(png: bytes) -> bytes:
 def work(db: Session, r: M.KV, j: dict) -> None:
     """One picture job, already marked as running by rji_studio._work."""
     from .render import media_dir
-    from .v2common import chat_notice
     key = r.key; cfg = config(db); why = refused(j["script"], cfg)
     if why: j.update(status="failed", error=why); r.value = dict(j); db.commit(); return
     w, h = SIZES[j["shape"]]; db.commit()      # no database connection is held while it is drawn
