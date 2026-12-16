@@ -142,3 +142,90 @@ def test_a_broken_file_is_tried_again_then_said(client, riya):
     with SessionLocal() as db:
         for _ in range(3): SJ.run_once(db)
     r = client.get(f"/studio/jobs/{j['id']}", headers=riya).json(); assert r["status"] == "failed" and "try again" in r["error"]
+
+
+# ---- name bars, moving captions, following, cover and file kind -------------------------------------------------------------------------------
+
+def test_moving_captions_come_word_by_word_and_never_overlap():
+    c = lambda i, a, z, **k: {"id": i, "at": a, "until": z, **k}
+    def steps(move, **cap): return SR.moving_steps(SP.read({"v": 2, "clips": [{"url": "/media/a1.mp4", "end": 5}], "captions": {"move": move, **cap}, "tracks": [{"id": "c", "kind": "captions", "items": [c("1", 0, 2, text="one two", alt="ek do", words=[{"at": 0}, {"at": 1}]), c("2", 2, 4, text="a b c d")]}]}), 5)
+    for how in ("pop", "rise", "type", "word"):
+        s = steps(how); assert s[0]["at"] == 0 and s[-1]["until"] == 4 and all(a["until"] <= b["at"] + 1e-6 for a, b in zip(s, s[1:])), how
+    t = steps("type", mark="#FFD500"); assert [(x["at"], x["upto"], x["now"]) for x in t[:2]] == [(0, 1, 0), (1, 2, 1)] and t[2]["ws"] == ["a", "b", "c", "d"] and t[0]["two"] == 2
+    assert [x["ws"] for x in steps("word")][:3] == [["one", "ek", "do"], ["two", "ek", "do"], ["a"]]
+    assert [x["big"] for x in steps("pop") if "big" in x].count(1.08) == 2
+    look = SP.CaptionLook(); one, all_ = (SR.draw_caption(["one", "two"], 270, 480, look, upto=n).getbbox() for n in (1, 2)); assert one[0] == all_[0] and one[2] < all_[2]      # the words that are there already stay where they are
+    with pytest.raises(SP.HTTPException): steps("<script>")
+
+
+def test_a_tap_lands_on_the_same_place_of_the_picture():
+    from app import studio_follow as F
+    assert F.on_picture(0.5, 0.5, 9 / 16, 16 / 9, False) == (0.5, 0.5)
+    assert F.on_picture(1, 0.2, 9 / 16, 16 / 9, False) == (pytest.approx(0.5 + 0.5 * 81 / 256), 0.2)      # the sides ran out of the stage
+    assert F.on_picture(0.3, 0.5 + 0.5 * 81 / 256, 9 / 16, 16 / 9, True) == (0.3, pytest.approx(1))      # all of it was shown, room above and below
+    way = [(i / 10, i / 100, 0.5 if i < 50 else 0.5 + (i - 50) / 200) for i in range(100)]; assert [p[0] for p in F.thin(way)] == [0, 5, 9.9]
+    assert len(F.thin([(i / 10, (i * 37 % 100) / 100, 0.5) for i in range(2000)])) <= F.POINTS
+
+
+def test_it_follows_what_was_tapped_and_waits_when_it_is_hidden():
+    import numpy as np
+    from app import studio_follow as F
+    rng = np.random.default_rng(1); thing = rng.integers(0, 255, (30, 30), np.uint8); ground = rng.integers(90, 130, (240, 426), np.uint8); pics, want = [], []
+    for i in range(60):
+        g = ground.copy(); x = 60 + i * 5
+        if not 30 <= i < 36: g[100:130, x - 15:x + 15] = thing      # gone for a moment
+        pics.append(g); want.append(x / 426)
+    way = F.track(np.stack(pics), 10, want[10], 115 / 240); off = [abs(a - w) for (a, _), w in zip(way, want)]
+    assert max(off[:27]) < 0.04 and max(off[42:]) < 0.04, off
+    still = F.track(np.full((20, 240, 426), 90, np.uint8), 0, 0.7, 0.3); assert all(abs(x - 0.7) < 0.01 and abs(y - 0.3) < 0.01 for x, y in still)      # nothing to hold on to: it stays
+
+
+@real
+def test_a_film_with_bars_moves_a_followed_thing_and_its_own_cover(client, riya):
+    from app.render import media_dir
+    from PIL import Image
+    a = put("video", "mp4", "video/mp4", ["-f", "lavfi", "-i", "color=c=0x203050:s=640x360:r=25:d=4", "-f", "lavfi", "-i", "testsrc=size=60x60:rate=1:duration=4", "-filter_complex", "[0][1]overlay=x='40+t*130':y=150", "-c:v", "mpeg4", "-q:v", "2"], 4)
+    it = lambda i, at, until, **k: {"id": i, "at": at, "until": until, **k}
+    body = {"shape": "9:16", "clips": [{"url": a, "end": 4, "follow": {"at": 0, "x": 70 / 640, "y": 0.5, "ar": 16 / 9}}], "captions": {"move": "pop"}, "progress": {"colour": "#FF0000", "place": "top"}, "cover": {"at": 1},
+            "tracks": [{"id": "c", "kind": "captions", "items": [it("1", 0.5, 3, text="hello friends")]}, {"id": "o", "kind": "overlay", "items": [
+                it("2", 0.2, 3, layer={"kind": "name", "value": "Asha", "line": "Baker, Pune", "x": 0.5, "y": 0.3, "color": "#1F3FBF"}), it("3", 1, 3, layer={"kind": "point", "value": "Look", "x": 0.5, "y": 0.5, "from": "bottom", "color": "#FFD500"})]}]}
+    d = save(client, riya, body, "proj_bars1"); j = make(client, riya, d, fps=24, sound=128).json()
+    with SessionLocal() as db: assert SJ.run_once(db) == 1, client.get(f"/studio/jobs/{j['id']}", headers=riya).json()
+    r = client.get(f"/studio/jobs/{j['id']}", headers=riya).json(); assert r["status"] == "done" and r["cover"].endswith(".jpg") and {c["key"]: c["ok"] for c in r["checks"]}["words"], r
+    f = os.path.join(media_dir(), r["out"][7:]); s = json.loads(subprocess.run([os.path.join(os.path.dirname(FF), "ffprobe"), "-v", "error", "-show_entries", "stream=r_frame_rate,duration", "-of", "json", f], capture_output=True, text=True).stdout)["streams"]
+    assert s[0]["r_frame_rate"] == "24/1" and abs(float(s[0]["duration"]) - 4) < 0.1, s
+    subprocess.run([FF, "-y", "-ss", "3.3", "-i", f, "-frames:v", "1", f + ".png"], capture_output=True, check=True); im = Image.open(f + ".png").convert("RGB"); W, H = im.size
+    at = [x for x in range(0, W, 4) for y in range(H // 2 - 20, H // 2 + 20, 6) if sum(abs(p - q) for p, q in zip(im.getpixel((x, y)), (32, 48, 80))) > 120]
+    assert at and abs((min(at) + max(at)) / 2 - W / 2) < W * 0.12, (min(at), max(at), W)      # it crossed the whole picture and is still in the middle
+    red = [x for x in range(0, W, 8) if im.getpixel((x, 1))[0] > 150 and im.getpixel((x, 1))[2] < 120]; assert abs(len(red) * 8 / W - 3.3 / 4) < 0.08      # the bar shows how far it is
+    with SessionLocal() as db:
+        db.add(M.Post(id="p_cov1", author_id="usr_riya", kind="photo", text="", media_url=r["out"], media_kind="video")); db.add(M.Post(id="p_cov2", author_id="usr_riya", kind="photo", text="", media_url=a, media_kind="video")); db.commit()
+    assert client.post(f"/studio/jobs/{j['id']}/cover", headers=riya, json={"post": "p_cov2"}).status_code == 404
+    assert client.post(f"/studio/jobs/{j['id']}/cover", headers=riya, json={"post": "p_cov1"}).json() == {"poster": r["cover"]}
+    with SessionLocal() as db: assert db.get(M.Post, "p_cov1").media[0]["poster"] == r["cover"]
+
+
+def test_a_name_bar_never_stands_under_the_captions():
+    p = SP.Project.model_validate({"v": 2, "clips": [{"url": "/media/a.mp4", "end": 9}], "tracks": [{"id": "c", "kind": "captions", "items": [{"id": "1", "at": 0, "until": 4, "text": "good morning", "alt": "a second line"}]}]})
+    W, H = 720, 1280; b = SR.draw_caption("good morning a second line".split(), W, H, p.captions, None, 2).getbbox()
+    for up in (False, True):
+        y0 = round(H * (SR.CAP_AT["bottom"] - (0.1 if up else 0))); lo, hi = y0 + b[1], y0 + b[3]; y = SR.clear_of_words(p, W, H, 9, 1, 3, lo + 5, 90, up); assert 0 <= y and (y + 90 <= lo or y >= hi), (y, lo, hi)
+        assert SR.clear_of_words(p, W, H, 9, 5, 8, lo + 5, 90, up) == lo + 5 and SR.clear_of_words(p, W, H, 9, 1, 3, 100, 90, up) == 100      # no words then, or already clear: it stays where it was put
+
+
+@real
+def test_webm_where_the_engine_has_it_and_the_parts_can_be_switched_off(client, riya, tara, monkeypatch):
+    a = video(1); d = save(client, riya, {"clips": [{"url": a, "end": 1}]}, "proj_webm1"); lim = client.get("/studio/limits", headers=riya).json(); assert lim["formats"] == SP.formats() and lim["fps"] == [24, 25, 30]
+    r = make(client, riya, d, format="webm")
+    if "webm" in lim["formats"]:
+        with SessionLocal() as db: assert SJ.run_once(db) == 1
+        got = client.get(f"/studio/jobs/{r.json()['id']}", headers=riya).json(); assert got["status"] == "done" and got["out"].endswith(".webm"), got
+        with SessionLocal() as db: assert db.get(M.MediaFile, got["out"][7:].split(".")[0]).mime == "video/webm"
+    else: assert r.status_code == 400
+    assert make(client, riya, d, fps=60).status_code == 422
+    assert client.put("/studio/mine", headers=riya, json={"off": ["finish", "bars", "moves", "follow"]}).status_code == 200
+    assert make(client, riya, d, sound=320).status_code == 403
+    for k, body in enumerate(({"progress": {}}, {"cover": {"at": 0}}, {"clips": [{"url": a, "end": 1, "follow": {"at": 0, "x": 0.5, "y": 0.5}}]})):
+        e = save(client, riya, {"clips": [{"url": a, "end": 1}], **body}, f"proj_off{k}x"); assert make(client, riya, e).status_code == 403
+    for bad in ({"turn": 90}, {"end": 301}): 
+        with pytest.raises(SP.HTTPException): SP.read({"v": 2, "clips": [{"url": a, "end": 1, "follow": {"at": 0, "x": 0.5, "y": 0.5}, **bad}]})

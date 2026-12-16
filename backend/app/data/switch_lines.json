@@ -1576,6 +1576,14 @@
     "name": "Learn Route ads (website)",
     "line": "Businesses can make Learn Route ads on the Ads website."
   },
+  "specialAccounts": {
+    "name": "Special accounts",
+    "line": "Staff give brands, creators, ambassadors and others a level with benefits, from a day to a day. People answer, and see what they have."
+  },
+  "learnRouteCertificate": {
+    "name": "Course certificates",
+    "line": "People send proof of a finished Learn Route course. Staff look at it and give a certificate with a number that anybody can check."
+  },
   "learnRouteFeatured": {
     "name": "Featured learning listings",
     "line": "Learn Route listings that staff marked as featured are shown as featured."
@@ -3686,6 +3694,18 @@
   "rajiTalkOver": {
     "name": "Speak over RAJI",
     "line": "In Talk to RAJI, RAJI stops by itself when it hears the person speak. It happens on the phone; no sound is sent or kept."
+  },
+  "jobsDesk": {
+    "name": "List of automatic jobs",
+    "line": "Staff see every automatic job with its last run and last fault, and can hold back or start the ones that are safe to."
+  },
+  "rajiFolders": {
+    "name": "RAJI folders",
+    "line": "A folder for one piece of work: chats with RAJI, drafts, films, notes, files, and pages with their older versions. Nothing is copied."
+  },
+  "rajiPaperDrafts": {
+    "name": "RAJI: one paper, three drafts",
+    "line": "What RAJI read on a paper becomes a Hush message, a Glow post and the words of an ad. Nothing is sent, posted or paid by itself."
   },
   "rajiPictures": {
     "name": "RAJI pictures from words",
