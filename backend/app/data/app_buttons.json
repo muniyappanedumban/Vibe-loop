@@ -83,6 +83,7 @@
   "Use this link"
  ],
  "*:AllBusiness": [
+  "Add a photo, for example of the shop board",
   "Add to a list",
   "All",
   "Another state",
@@ -93,6 +94,8 @@
   "Make it and add",
   "Near me",
   "Open its page",
+  "Open now",
+  "Photo added. Take another",
   "Send",
   "Show more",
   "Show on VibeMap",
@@ -1987,6 +1990,14 @@
   "Show it here",
   "Take my product away"
  ],
+ "*:HoodSponsor": [
+  "Ask the owner",
+  "End it",
+  "No",
+  "Sponsor this Hood",
+  "Take it back",
+  "Yes"
+ ],
  "*:HookRow": [
   "No hook"
  ],
@@ -3441,6 +3452,12 @@
   "Use the captions made for you",
   "Use this moment"
  ],
+ "*:PostPaths": [
+  "Add a choice",
+  "Choose a post",
+  "Remove",
+  "Save"
+ ],
  "*:PostR72": [
   "Allow reposts of this Drop",
   "Ask to tag",
@@ -4145,6 +4162,7 @@
   "Turn off boosted posts",
   "Undo",
   "Undo archive",
+  "What happens next",
   "Why am I seeing this?"
  ],
  "*:SocialExtras": [
@@ -4248,6 +4266,7 @@
   "Give the money back",
   "Guides",
   "Help",
+  "New code",
   "Put it right",
   "See it as people do",
   "Send a new one",
@@ -4891,6 +4910,10 @@
   "Share",
   "Someone else",
   "With my private notes"
+ ],
+ "*:quickHide": [
+  "Hide now",
+  "Open"
  ],
  "*:readScreens": [
   "Change budget",

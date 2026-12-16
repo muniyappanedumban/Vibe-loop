@@ -111,7 +111,7 @@ def safety_settings(db: Session) -> dict:
 
 def check(db: Session, cr: AdCreative, c: A.Campaign) -> list[dict]:
     s = safety_settings(db); flags: list[dict] = []
-    text = " ".join([cr.title, cr.body]).strip(); low = text.lower()
+    text = " ".join([cr.title, cr.body, *[(m or {}).get("headline") or "" for m in cr.media or []]]).strip(); low = text.lower()
     for t in s["blockedTerms"]:
         if t.lower() in low: flags.append({"level": "block", "code": "blocked_term", "detail": t})
     for t in s["reviewTerms"]:
@@ -560,6 +560,7 @@ def review_queue(status: str = Query("pending", pattern="^(draft|pending|approve
 
 class ReviewIn(BaseModel):
     action: Literal["approve", "reject"]; note: str = Field(default="", max_length=300)
+    seen: list[str] = Field(default_factory=list, max_length=10)      # a story of several pages: the files staff looked at and said yes to, in order
 
 @router.post("/admin/ads/creatives/{crid}/review")
 def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Session = Depends(get_db)):
@@ -568,6 +569,7 @@ def review_creative(crid: str, b: ReviewIn, a: M.User = Depends(REVIEW), db: Ses
     if cr.status != "pending": raise HTTPException(409, f"Creative is {cr.status}")
     c = db.get(A.Campaign, cr.campaign_id)
     if b.action == "approve":
+        if cr.format == "blink" and len(cr.media or []) > 1 and b.seen != [m.get("mediaId") for m in cr.media]: raise HTTPException(409, "Look at every page of this story first")
         flags = check(db, cr, c) if c else []
         if any(f["level"] == "block" for f in flags): raise HTTPException(400, "Brand-safety block flags must be fixed by the advertiser first")
         from .media_publish import publish_for_review
