@@ -13,6 +13,7 @@ from . import models as M
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
+from .private_account import fresh_settings
 from .security import current_user
 
 router = APIRouter(tags=["shop"])
@@ -54,7 +55,7 @@ def put_mine(b: Choice, u: M.User = Depends(current_user), db: Session = Depends
     for p in b.parts:
         if p not in PARTS: raise HTTPException(422, "Unknown part")
         if not _allowed(db, u, p): raise HTTPException(404, "Not available")
-    db.refresh(u, with_for_update=True); s = dict((u.settings or {}).get("shop") or {}); off = set(s.get("off") or [])
+    fresh_settings(db, u); s = dict((u.settings or {}).get("shop") or {}); off = set(s.get("off") or [])
     for p, on in b.parts.items(): (off.discard if on else off.add)(p)
     if b.simple is not None: s["simple"] = b.simple
     u.settings = {**(u.settings or {}), "shop": {**s, "off": sorted(off)}}; flag_modified(u, "settings"); db.commit()

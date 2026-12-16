@@ -102,6 +102,7 @@ def test_chat_messages_cost_the_same_with_more_senders(client, riya):
 PAGE_PARAMS = ("limit", "pageSize", "size", "per_page", "perPage", "count", "n", "take", "top", "max", "pageLen", "first", "last")
 MAX_PAGE = 500          # what a person's app can ask for in one page
 MAX_STAFF = 1000        # staff and business desks (/admin, /business): a few people, bigger screens
+PRICES = {("/shop/search", "max")}      # a highest price in paise, not a page size: that page has its own limit (le 60)
 EXPORTS = {"/admin/audit.csv": "a staff download, streamed; capped at 50000"}
 
 
@@ -137,7 +138,7 @@ def test_every_page_size_is_capped():
             if q.name not in PAGE_PARAMS and q.alias not in PAGE_PARAMS: continue
             if str in (getattr(getattr(q, 'field_info', None), 'annotation', None), *getattr(getattr(getattr(q, 'field_info', None), 'annotation', None), '__args__', ())): continue      # a text value (an id such as ?first=<comment>), not a page size
             if getattr(q.field_info, "annotation", None) in (str, str | None): continue      # text, not a size (GET /posts/{pid}/comments?first=<comment id>)
-            if path in EXPORTS: continue
+            if path in EXPORTS or (path, q.alias) in PRICES: continue
             le = _le(q)
             if le is not None and le <= (MAX_STAFF if path.startswith(("/admin", "/business")) else MAX_PAGE): continue
             src = src or inspect.getsource(r.endpoint)

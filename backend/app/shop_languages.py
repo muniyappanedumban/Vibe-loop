@@ -4,7 +4,6 @@
 The order: the language they chose in LoopVib, their city, their state, their zone, English. Never guessed from a name. A missing language is passed over, so nothing is ever empty.
 strict (must-see films, money, rules): a language counts only when a person marked its words as checked. A language that is off here is never given; English can't be turned off.
 A thing that keeps words per language keeps them as {"ta": {..., "checked": "@who" | None}}."""
-import re
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from . import models as M, place_rules as P, shop_admin as SA

@@ -247,7 +247,7 @@ def _free(db: Session, j: ShopJob, most: int = 200) -> list[str]:
     return [d.user_id for d in ds if busy.get(d.user_id, 0) < c["atOnce"]][:most]
 
 def other_apps(db: Session, u: M.User) -> list[dict]:
-    """Jobs of the owner's other apps (Dendo Food, NXA Ride) for this person, when they joined them by hand: own_apps.py, switch ownApps. Their own servers decide who has a job."""
+    """Jobs of the owner's other apps for this person, when they joined them by hand: own_apps.py, switch ownApps. Their own servers decide who has a job."""
     try: from .own_apps import jobs_of
     except ImportError: return []
     return jobs_of(db, u, "driver", None)

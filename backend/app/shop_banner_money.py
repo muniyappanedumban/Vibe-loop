@@ -8,7 +8,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import makerchecker as MC, models as M, models_shop as S, shop_admin as SA, shop_money as MO, shop_papers as PA, shop_pay as SP
+from . import makerchecker as MC, models as M, models_shop as S, shop_admin as SA, shop_money as MO, shop_pay as SP
 from .db import get_db
 from .kvutil import kv_lock
 from .security import audit, current_user
@@ -157,3 +157,5 @@ def _yes(db, p, approver):
     out = _act(db, approver, p["rid"], p["action"], p["reason"], p["values"]); audit(db, approver.handle, f"shop.banner-prices.{p['action']}", f"{p['rid']}: {p['reason']}"); db.commit(); return out
 
 SP.router.include_router(router)
+
+MC.LOOK["shop.bannerprice"] = "Shop, Banner prices: is this price in the list, or ended, as asked?"

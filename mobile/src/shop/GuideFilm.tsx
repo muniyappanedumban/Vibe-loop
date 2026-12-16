@@ -1,7 +1,7 @@
 // A short drawn film: one scene after another with the words under it (drawings: guideArt.ts). No video file. The phone's own voice can read it aloud.
 // Still pictures with Reduce Motion, on a slow phone and while saving data: then nothing moves and nothing goes on by itself.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, AppState, Easing, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Animated, AppState, Easing, Text, View, useWindowDimensions } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 import * as Speech from 'expo-speech';
 import { useIsFocused } from '@react-navigation/native';

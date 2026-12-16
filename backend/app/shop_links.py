@@ -54,7 +54,7 @@ def clean(url: str) -> tuple[str, str]:
     from .routes_worthit import clean_url
     url = (url or "").strip(); url, host = clean_url(url if "://" in url else "https://" + url)
     head, _, q = url.partition("?")
-    keep = [x for x in q.split("&") if x and not re.match(r"(?i)(utm_\w+|gclid|fbclid|igshid|msclkid|mc_eid)(=|$)", x)]
+    keep = [x for x in q.split("&") if x and not (k := x.split("=", 1)[0].lower()).startswith("utm_") and k not in ("gclid", "fbclid", "igshid", "msclkid", "mc_eid")]
     return head + ("?" + "&".join(keep) if keep else ""), host
 
 def allowed(db: Session, url: str) -> tuple[str, str, dict]:
@@ -248,7 +248,8 @@ def loop(stop) -> None:
         try:
             with SessionLocal() as db:
                 from .shop_banners import sweep as banners
-                banners(db); sweep(db)
+                from .shop_partners import sweep as partners
+                banners(db); sweep(db); partners(db)
         except Exception: log.exception("shop links")      # noqa: BLE001
 
 WORDS = {"gone": "Gone from the store", "back": "The page is back", "price": "The price changed", "silent": "The page did not open", "off": "This store can't be shown now", "ok": "Fine"}

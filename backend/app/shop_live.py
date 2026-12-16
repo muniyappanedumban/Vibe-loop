@@ -77,8 +77,8 @@ def _cell(lat: float, lng: float, hour: int) -> str: return f"{math.floor(lat / 
 def _hour() -> int: return M.now_ms() // B.HOUR
 def looked(db: Session, uid: str, lat: float, lng: float, stuck: bool = False) -> None:
     """stuck: no open store or nobody free to bring it, so this person could not order Quick."""
-    from .config import JWT_SECRET
-    h = _hour(); who = hmac.new(JWT_SECRET.encode(), f"{h}:{uid}".encode(), hashlib.sha256).hexdigest()[:16]
+    from .hmac_keys import subkey
+    h = _hour(); who = hmac.new(subkey("shop.live"), f"{h}:{uid}".encode(), hashlib.sha256).hexdigest()[:16]
     k = f"shoplook:{who}:{_cell(lat, lng, h)}:{int(stuck)}"      # the page asks again every few seconds: counted once
     if cache.peek(k): return
     cache.put(k, 1, 3600)

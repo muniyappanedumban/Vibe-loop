@@ -7,7 +7,7 @@ import { useBtnSize } from '../lib/topFit';
 import { t as $t } from '../lib/config';
 import { MoModal } from '../lib/motion';
 import React, { useEffect, useState } from 'react';
-import { AppState, View, Text, Pressable, Image, Platform, ScrollView, Modal } from 'react-native';
+import { AppState, View, Text, Pressable, Image, Platform, ScrollView } from 'react-native';
 import { Rise } from '../lib/motionKit';
 import { Ev } from '../lib/motionEvent';
 import { MomentArt } from './MomentArt';

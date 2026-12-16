@@ -70,10 +70,10 @@ export const ITEM_WORD: Record<ItemState, string> = { draft: 'Not sent', waiting
 export const PART_WORD: Record<PartState, string> = { placed: 'New', accepted: 'To pack', packed: 'Ready', picked_up: 'On the way', delivered: 'Delivered', refused: 'Not taken', cancelled: 'Cancelled', came_back: 'Came back' };
 export const STEP_OF: Partial<Record<PartState, string>> = { accepted: 'accept', refused: 'refuse', packed: 'packed', picked_up: 'picked_up', delivered: 'delivered', came_back: 'came_back', cancelled: 'cancel' };
 /** What the store may do now, the main thing first. */
-export function steps(o: Pick<StoreOrder, 'state' | 'next' | 'service'>): { to: PartState; label: string; kind: 'main' | 'quiet' | 'no'; needs: 'photo' | 'why' | 'code' | null }[] {
+export function steps(o: Pick<StoreOrder, 'state' | 'next' | 'service'>): { to: PartState; label: string; kind: 'main' | 'quiet' | 'no'; asks: 'photo' | 'why' | 'code' | null }[] {
   const L: Partial<Record<PartState, string>> = { accepted: 'Accept', packed: o.state === 'came_back' ? 'Send it again' : 'Packed', picked_up: o.service === 'courier' ? 'Given to the courier' : 'It is on the way', delivered: 'Handed over', came_back: 'It came back', refused: "Can't do it", cancelled: 'Cancel the order' };
   const order: PartState[] = ['accepted', 'packed', 'picked_up', 'delivered', 'came_back', 'refused', 'cancelled'];
-  return order.filter(t => o.next.includes(t)).map((to, i) => ({ to, label: L[to]!, kind: to === 'refused' || to === 'cancelled' ? 'no' : i === 0 ? 'main' : 'quiet', needs: to === 'packed' ? 'photo' : to === 'delivered' ? 'code' : ['refused', 'cancelled', 'came_back'].includes(to) ? 'why' : null }));
+  return order.filter(t => o.next.includes(t)).map((to, i) => ({ to, label: L[to]!, kind: to === 'refused' || to === 'cancelled' ? 'no' : i === 0 ? 'main' : 'quiet', asks: to === 'packed' ? 'photo' : to === 'delivered' ? 'code' : ['refused', 'cancelled', 'came_back'].includes(to) ? 'why' : null }));
 }
 /** Minutes left to answer; null = no end, 0 = over. */
 export const leftMin = (by: number | null, now = Date.now()): number | null => (by == null ? null : Math.max(0, Math.ceil((by - now) / 60000)));

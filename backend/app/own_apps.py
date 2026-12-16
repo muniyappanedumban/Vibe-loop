@@ -1,4 +1,4 @@
-"""The owner's own apps inside LoopVib (16 Dec): Dendo Food, NXA Ride and every later one that is a row of App Family. The contract for both sides: .coord/OWN_APPS_API.md.
+"""The owner's own apps inside LoopVib (16 Dec): each one that is a row of App Family; the first ones stand in app/data/own_apps.json. The contract for both sides: .coord/OWN_APPS_API.md.
 features.ownApps, OFF, doesn't need the shop. Each app's own switch, place and links are its App Family row; what may be done inside, per place, is shop_own_apps.may (the desk "Our own apps").
 
   GET    /own-apps?platform=        the apps for this person; PUT /own-apps/{id} {on?, tell?}
@@ -30,7 +30,8 @@ from .security import audit, current_user
 log = logging.getLogger("vibeloop.ownapps"); router = APIRouter(tags=["own apps"]); SWITCH = "ownApps"
 BASE["features"].setdefault(SWITCH, False); META.setdefault(SWITCH, ("core", "vibeloop4", "normal", []))
 WRITE = write_limit("shop"); L, J = S.ShopOwnLink, S.ShopOwnJob; MIN = 60_000
-CODE = {"dendo": "food", "nxaride": "ride"}      # App Family id -> its connection in Admin, Plugs (onetap_connect.PLUG). An app without one can be opened and installed, not joined
+from .shop_own_apps import ROWS  # noqa: E402
+CODE = {r["app"]: r["plug"] for r in ROWS if r.get("plug")}      # App Family id -> its connection in Admin, Plugs (onetap_connect.PLUG). An app without one can be opened and installed, not joined
 PARTS = {"store": "stores", "driver": "drivers"}; STEPS = {"accept": ("new",), "refuse": ("new",), "ready": ("accepted",), "picked_up": ("accepted", "ready"), "done": ("accepted", "ready", "picked_up")}
 STATES = ("new", "accepted", "ready", "picked_up", "done", "cancelled", "refused", "elsewhere"); OVER = ("done", "cancelled", "refused", "elsewhere")
 ON_JOB: list = []      # f(db, job): a new one came or one changed (the ringing part, the driver's list)
@@ -43,9 +44,9 @@ def need(db: Session, u: M.User) -> None:
 
 def may(db: Session, app: str, part: str, u: M.User, store: S.ShopStore | None = None) -> bool:
     """The admin's lines per app and place. Without that desk nothing is open."""
-    try: from .shop_own_apps import may as line
+    try: from .shop_own_apps import may_for
     except ModuleNotFoundError: return part in ("shown", "opens")      # the App Family row alone decides then
-    return bool(line(db, app, part, store.state_code if store else (u.state or None), store.district if store else None, store.id if store else None))
+    return may_for(db, app, part, u, store)
 
 def row_of(db: Session, aid: str) -> dict:
     a = F.live(db)["apps"].get(aid)
@@ -64,7 +65,7 @@ def listed(db: Session, u: M.User, platform: str) -> dict:
     have = {x.app: x for x in db.scalars(select(L).where(L.user_id == u.id))}; out = []
     for aid, a in sorted(F.live(db)["apps"].items(), key=lambda kv: kv[1].get("order", 99)):
         if a.get("selfApp") or not a.get("enabled"): continue
-        if not may(db, aid, "shown", u): continue
+        if not may(db, aid, "shown", u) or not F._for(db, a, u): continue      # partner apps: stores or drivers only
         x = have.get(aid); here = F._shown_here(a, u); url = lambda p: (a.get(p) or {}).get("url") if (a.get(p) or {}).get("enabled", True) else None  # noqa: E731, B023
         out.append({"id": aid, "name": a["name"], "line": a.get("tagline", ""), "iconUrl": a.get("iconUrl") or None, "here": here, "link": F._link(a, platform) if here and may(db, aid, "opens", u) else None, "stores": {"android": url("android") or None, "ios": url("ios") or None},
                     "on": x.wanted if x else True, "tell": bool(x and x.tell), "canJoin": here and may(db, aid, "inside", u) and server(db, aid).connected, "joined": {"asked": "waiting", "yes": "yes"}.get(x.state, "no") if x else "no"})
@@ -124,7 +125,7 @@ def joined(aid: str, b: JoinedIn, u: M.User = Depends(WRITE), db: Session = Depe
     x.ask_enc = None; db.commit(); c = server(db, aid)      # one code, one try
     if not c.connected: raise HTTPException(503, f"{a['name']} can't be joined now")
     try: r = c._call("POST", "/v1/join/token", {"code": b.code, "secret": ask["secret"]}); r.raise_for_status(); j = r.json(); token, person = str(j["token"]), str(j["person"])
-    except Exception as e: _not_joined(db, u.id, aid); log.error("own app %s: no token (%s)", CODE[aid], type(e).__name__); raise HTTPException(502, f"{a['name']} didn't say yes. Please try again") from None      # noqa: BLE001
+    except Exception as e: _not_joined(db, u.id, aid); log.error("own app %s: joining didn't work (%s)", CODE[aid], type(e).__name__); raise HTTPException(502, f"{a['name']} didn't say yes. Please try again") from None      # noqa: BLE001
     if not 16 <= len(token) <= 2000 or not 1 <= len(person) <= 200: _not_joined(db, u.id, aid); raise HTTPException(502, "The answer couldn't be read")
     h = person_hash(aid, person)
     if db.scalar(select(L.id).where(L.app == aid, L.person_hash == h, L.user_id != u.id)): _not_joined(db, u.id, aid); raise HTTPException(409, "That account is joined to another LoopVib account. Take it apart there first")
@@ -237,12 +238,13 @@ class EventIn(BaseModel): id: str = Field(min_length=8, max_length=80); type: Li
 @router.post("/own-apps/events/{aid}")
 async def event(aid: str, request: Request, _ip=Depends(ip_limit("own_events")), db: Session = Depends(get_db)):
     """Signed as our own calls are: hex HMAC-SHA256(secret, "<seconds>.POST.<path>.<body>"), at most 5 minutes old, each id once. The same 401 for every wrong one."""
+    from .route_path import route_path
     from starlette.concurrency import run_in_threadpool
     raw = b""
     async for part in request.stream():
         raw += part
         if len(raw) > 64_000: raise HTTPException(413, "Too long")
-    return await run_in_threadpool(_event, db, aid, request.url.path, dict(request.headers), raw)
+    return await run_in_threadpool(_event, db, aid, route_path(request.scope), dict(request.headers), raw)
 
 def _event(db: Session, aid: str, path: str, h: dict, raw: bytes) -> dict:
     c = server(db, aid); ts = h.get("x-timestamp", ""); sig = h.get("x-signature", "")
@@ -281,7 +283,7 @@ def _job(db: Session, x: S.ShopOwnLink, u: M.User, b: JobIn) -> None:
     if d.get("url") and not ours(a, d["url"], server(db, x.app)): d["url"] = None
     j.body, j.total, j.answer_by = encrypt(json.dumps(d)), b.total, b.answerBy; db.flush(); _shelf(db, j)
     if new:
-        for uid in people_of(db, s, "orders") if s else [u.id]: tell(db, uid, f"New from {a.get('name', x.app)}", b.title, "ShopStoreOrders" if s else "OwnApp", s.id if s else x.app)
+        for uid in people_of(db, s, "orders") if s else [u.id]: tell(db, uid, f"New {b.kind} from {a.get('name', x.app)}", "Open it to say yes or no", "ShopStoreOrders" if s else "OwnApp", s.id if s else x.app)
     for f in ON_JOB: f(db, j)
 
 

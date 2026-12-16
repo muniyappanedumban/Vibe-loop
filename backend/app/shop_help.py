@@ -74,7 +74,7 @@ DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sun
 
 def wish(t: str) -> dict:
     """"A cotton sari below 1,000, for Amma, before Friday" -> words, the highest price in paise, how many days it may take. Nothing is added."""
-    t = t.lower(); m = re.search(r"(?:below|under|less than|upto|up to|within|max(?:imum)?|ke andar|kulla)\s*(?:₹|rs\.?|inr)?\s*(\d[\d,]{0,8})|(?:₹|rs\.?)\s*(\d[\d,]{0,8})|(\d[\d,]{1,8})\s*(?:rupees|rs|ke andar|kulla)", t); most = int(next(g for g in m.groups() if g).replace(",", "")) * 100 if m else None
+    t = " ".join(t.lower().split()); m = re.search(r"(?:below|under|less than|upto|up to|within|max(?:imum)?|ke andar|kulla) ?(?:(?:₹|rs\.?|inr) ?)?(\d[\d,]{0,8})|(?:₹|rs\.?) ?(\d[\d,]{0,8})|(\d[\d,]{1,8}) ?(?:rupees|rs|ke andar|kulla)", t); most = int(next(g for g in m.groups() if g).replace(",", "")) * 100 if m else None
     rest = t.replace(m[0], " ") if m else t; now = datetime.now(B.IST).weekday(); d = 0 if has(rest, "today", "now", "aaj", "indru") else 1 if has(rest, "tomorrow", "kal tak") else next(((i - now) % 7 or 7 for i, x in enumerate(DAYS) if x in rest), 7 if has(rest, "this week") else None)
     return {"q": " ".join(w for w in re.findall(r"[^\W_]+", rest) if w not in LITTLE and len(w) > 1)[:80], "max": most, "days": d}
 

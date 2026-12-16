@@ -24,7 +24,7 @@ from .security import audit, current_user
 router = APIRouter(tags=["ads-goals"])
 OBJECTIVES = ("reach", "engagement", "profile_visits", "clicks", "video_views", "leads", "followers", "app_installs", "events", "discovery", "enquiries", "creator_promo", "subscriptions",
               "sales", "conversions", "products", "app_engagement", "store_visits", "local", "word_link")      # R191: OFF until the admin offers each (NEW_GOALS)
-NEW_GOALS = OBJECTIVES[9:-1]      # R169 owner's list: OFF until the admin offers each (policy goalsOn). word_link is offered by its own switch, commentLinkAds
+NEW_GOALS = OBJECTIVES[9:]      # R169 owner's list: OFF until the admin offers each (policy goalsOn). word_link also needs its switch, commentLinkAds (routes_advertisers._goals_off)
 ARCHIVABLE = ("completed", "cancelled", "rejected")
 LABEL = {"reach": "People reached", "engagement": "Taps", "profile_visits": "Taps", "clicks": "Taps", "video_views": "Video views",
          "leads": "Leads", "followers": "New followers", "app_installs": "App installs", "events": "Event sign-ups",

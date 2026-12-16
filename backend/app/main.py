@@ -1528,6 +1528,7 @@ from . import own_email; app.include_router(own_email.router)  # a phone-only ac
 from . import routes_channels; app.include_router(routes_channels.router)  # Hush broadcast channels (features.broadcastChannels)
 from . import models_onetap, routes_onetap_orders; app.include_router(routes_onetap_orders.router)  # noqa: F401  # models_onetap registers its tables with the models on import. OneTap orders (all switches off; nothing is connected)
 from . import own_people; app.include_router(own_people.router)  # for my family, order together, my food choices and the way to my door (ownFamily, ownTogether, ownNotes, ownLost: OFF)
+from . import own_raji; app.include_router(own_raji.router)  # RAJI for them, lunch week, a store's one list, how videos did (all OFF); before own_apps: /own-apps/ask
 from . import own_apps; app.include_router(own_apps.router)  # the owner's own apps: open, join, their orders and jobs (ownApps, OFF)
 from . import onetap_requests; app.include_router(onetap_requests.router)  # One Tap requests to LoopVib businesses: flights, hotels, grocery, gifts, parcel, deals (all OFF)
 from . import price_compare; app.include_router(price_compare.router)  # R143 price compare + partner product reviews (both off)
@@ -1758,8 +1759,7 @@ from . import launch_control as _launch; app.include_router(_launch.router)  # L
 from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
 from . import button_rules as _buttons_r; app.include_router(_buttons_r.router)  # every button of the app and the ads website, for the on/off page
 from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
-from . import shop_admin as _shop_admin, shop_reviews_desk as _shop_reviews_desk, shop_opening as _shop_opening, shop_couriers as _shop_couriers, shop_times as _shop_times, shop_paper_rules as _shop_paper_rules, shop_languages as _shop_languages, shop_guides as _shop_guides, shop_own_apps as _shop_own_apps; app.include_router(_shop_guides.router); app.include_router(_shop_opening.router); app.include_router(_shop_admin.router)  # the Shop desks of the admin, their places and switches (features.shop, OFF)
-from . import shop_admin as _shop_admin, shop_reviews_desk as _shop_reviews_desk, shop_opening as _shop_opening, shop_couriers as _shop_couriers, shop_times as _shop_times, shop_paper_rules as _shop_paper_rules, shop_languages as _shop_languages, shop_guides as _shop_guides, shop_guide_film as _shop_guide_film; app.include_router(_shop_guides.router); app.include_router(_shop_guide_film.router); app.include_router(_shop_opening.router); app.include_router(_shop_admin.router)  # the Shop desks of the admin, their places and switches (features.shop, OFF)
+from . import shop_admin as _shop_admin, shop_reviews_desk as _shop_reviews_desk, shop_opening as _shop_opening, shop_couriers as _shop_couriers, shop_times as _shop_times, shop_paper_rules as _shop_paper_rules, shop_languages as _shop_languages, shop_guides as _shop_guides, shop_guide_film as _shop_guide_film, shop_own_apps as _shop_own_apps; app.include_router(_shop_guides.router); app.include_router(_shop_guide_film.router); app.include_router(_shop_opening.router); app.include_router(_shop_admin.router)  # noqa: F401  some only register themselves; the Shop desks of the admin, their places and switches (features.shop, OFF)
 from . import social_extras as _social_extras; app.include_router(_social_extras.router)  # nine additions to Glow and Hush, each with its own switch (OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)
@@ -1786,10 +1786,14 @@ from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # 
 from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_cases as _shop_cases; app.include_router(_shop_cases.router)  # warnings, money off, blocking and "my side" (owner 16 Dec): never behind a switch for the person
 from . import shop_desks as _shop_desks  # noqa: F401  Desks of the shop's base in the admin: products, kinds, orders, numbers
+from . import make_send as _make_send; app.include_router(_make_send.router)  # make and send: one form, several places, bin, staff's parts (makeSend, OFF)
 from . import shop_banners as _shop_banners; app.include_router(_shop_banners.router)  # places, bookings and banners of the shop, on the Promotion Centre (shop, shopFeatured, OFF)
+from . import shop_partners as _shop_partners; app.include_router(_shop_partners.router)  # other brands: a link and a promotion (shop, shopBrands, OFF)
 from . import shop_links as _shop_links, shop_brands as _shop_brands; app.include_router(_shop_links.router); app.include_router(_shop_brands.router)  # products of other stores, brand check (shop, OFF)
 from . import ring as _ring, shop_alerts as _shop_alerts; app.include_router(_ring.router); app.include_router(_shop_alerts.router)  # orders that ring, for stores and drivers (features.shopRing OFF)
 from . import shop_drivers as _shop_drivers; app.include_router(_shop_drivers.router)  # drivers of the shop, their jobs and the buyer's map (features.shop, shopDrivers, shopLiveMap OFF)
 from . import shop_send as _shop_send; app.include_router(_shop_send.router)  # by courier or post: the slip, send by, the days, late (features.shop, shopNormal OFF)
-from . import shop_live as _shop_live, shop_live_desk as _shop_live_desk; app.include_router(_shop_live.router)  # the live map before ordering (features.shopLiveMap OFF)
+from . import shop_live as _shop_live, shop_live_desk as _shop_live_desk; app.include_router(_shop_live.router)  # noqa: F401  some only register themselves; the live map before ordering (features.shopLiveMap OFF)
 from . import shop_drivers_desk as _shop_drivers_desk  # noqa: F401  Desks: drivers, drivers who need help
+from . import models_lift as _models_lift, lift as _lift; app.include_router(_lift.router)  # noqa: F401  Lift: go or send with people on the way (features.lift and its parts, all OFF)
+from . import lift_stars as _lift_stars; app.include_router(_lift_stars.router)  # stars after it, one for each side (lift, OFF)

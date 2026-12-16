@@ -18,3 +18,8 @@ export function openOwnApp(it: Fam, step?: Parameters<typeof openWith>[2]) {
   return openWith(Platform.OS === 'web' ? { ...it, link: it.link ? { url: it.link.url } : null } : it, phone, step);
 }
 export const ownAppsAsked = (items: Fam[]) => onPhone(items, phone.can, undefined, phone.has);
+/** Open one of our apps when only its id is known (RAJI, My lunch week). false: it has no page for this phone, or it isn't open here. */
+export async function openOwnById(id: string): Promise<boolean> {
+  const l = await call<{ items: Fam[] }>('GET', `/own-apps?platform=${Platform.OS === 'ios' || Platform.OS === 'android' ? Platform.OS : 'web'}`); const it = l.items.find(x => x.id === id);
+  return !!it?.link && (await openOwnApp(it)) !== 'none';
+}

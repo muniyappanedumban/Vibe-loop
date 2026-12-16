@@ -16,7 +16,7 @@ def put(client, h, rid, action="set", **v): return client.post(f"{URL}/{rid}", h
 
 def test_the_list_is_whole():
     T._join()
-    for k, t in T.TIMES.items(): assert t[3] in T.UNIT and t[1] <= t[0] <= t[2], k
+    for k, t in T.TIMES.items(): assert t[3] in T.UNIT and (t[0] is None or t[1] <= t[0] <= t[2]), k      # None: it starts not set, the admin gives it
     assert set(B.NUMBERS) <= set(T.TIMES) and {"storeDays", "driverDays", "creatorDays"} <= set(T.TIMES) and all(T.TIMES[k][0] == SO.SENDING[k][3] for k in ("storeDays", "driverDays", "creatorDays"))
 
 def test_the_closest_value_wins(client, admin, riya):

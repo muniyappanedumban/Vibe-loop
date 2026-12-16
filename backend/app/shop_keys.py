@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from . import biz_api as BA, models as M, models_shop as S, routes_shop_store as RS, shop_admin as SA, shop_base as B, shop_orders as OR
+from . import biz_api as BA, models as M, models_shop as S, routes_shop_store as RS, shop_admin as SA, shop_orders as OR
 from .db import get_db
 
 router = APIRouter(prefix="/business-api/shop", tags=["shop-keys"]); I, P, O = S.ShopItem, S.ShopOrderPart, S.ShopOrder

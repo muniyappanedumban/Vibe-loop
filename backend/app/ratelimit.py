@@ -122,12 +122,13 @@ WRITE_LIMITS = {
     "shop_case":      (20, 200, 3600),   # "my side" in the shop, and brand papers
     "message":        (60, 600, 60),     # chat messages / town messages
     "shop":           (120, 1200, 60),   # the shop: cart, orders, a store's own changes
-    "shop_case":      (20, 200, 3600),   # "my side" in the shop
     "shop_many":      (10, 60, 600),     # a store adds up to 200 products in one call
     "gameRounds":     (60, 600, 3600),   # a question round inside a game (game_rounds.draw)
     "conv_create":    (20, 200, 600),
     "live_location":  (10, 100, 3600),   # starting a share of one's place in a chat
     "live_location_move": (12, 600, 60), # the sharer's phone while it runs
+    "lift":           (60, 600, 3600),   # lifts: ask, answer, steps, own-way drops
+    "lift_search":    (30, 300, 3600),
     "shop_driver":    (120, 1200, 3600), # a driver's steps, papers and costs; the buyer's wishes
     "shop_place":     (20, 2000, 60),    # a driver's phone while a job runs, and the list of jobs
     "upi_request":    (10, 100, 3600),   # payment requests in a chat (chat_upi.ask)

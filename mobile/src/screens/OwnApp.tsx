@@ -77,7 +77,7 @@ function ShowMe({ show }: { show: (m: string, k?: 'err') => void }) {
 }
 
 export function OwnApp({ route, navigation }: any) {
-  const id = route?.params?.id ? String(route.params.id) : null; const on = useSwitch('ownApps'), orders = useSwitch('oneTapOrders');
+  const id = route?.params?.id ? String(route.params.id) : null; const on = useSwitch('ownApps'), orders = useSwitch('oneTapOrders'), raji = useSwitch('ownRaji'), week = useSwitch('ownWeek');
   const { d, load, put, state } = useLoad(() => (on ? ownApi.list() : Promise.resolve({ items: [] } as List)), [on]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [has, setHas] = useState<boolean | null>(null); const [added, setAdded] = useState(0);
   const a = id ? d?.items.find(x => x.id === id) : undefined; const link = a?.link;
   React.useEffect(() => { let go = true; setHas(null); if (a && link) ownAppHere(a).then(h => { if (go) setHas(h); }).catch(() => {}); return () => { go = false; }; }, [a?.id, link?.url]);      // eslint-disable-line react-hooks/exhaustive-deps
@@ -90,7 +90,8 @@ export function OwnApp({ route, navigation }: any) {
   const ours = $t('app.own.title', 'Our other apps');
   if (!on) return page(ours, undefined, <LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} />);
   if (!id) return page(ours, $t('app.own.choose', 'Show only what you use'), <>{state}{d && !d.items.length ? <LoadState empty={$t('app.own.none', 'Nothing here yet.')} /> : null}
-    {d?.items.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Logo a={x} size={44} /><View style={{ flex: 1, minWidth: 0 }}><Text style={bold()}>{x.name}</Text>{x.line ? <Text style={T.small}>{x.line}</Text> : null}</View>{x.on ? <Chip label={$t('app.own.see', 'See')} onPress={() => navigation.navigate('OwnApp', { id: x.id })} /> : null}</View><ToggleRow label={$t('app.own.show', 'Show {a}').replace('{a}', x.name)} value={x.on} onChange={v => { if (!busy) set(x, { on: v }); }} /></Card>)}{d ? <ShowMe show={show} /> : null}</>);
+    {d?.items.map(x => <Card key={x.id} style={{ marginBottom: S.sm }}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Logo a={x} size={44} /><View style={{ flex: 1, minWidth: 0 }}><Text style={bold()}>{x.name}</Text>{x.line ? <Text style={T.small}>{x.line}</Text> : null}</View>{x.on ? <Chip label={$t('app.own.see', 'See')} onPress={() => navigation.navigate('OwnApp', { id: x.id })} /> : null}</View><ToggleRow label={$t('app.own.show', 'Show {a}').replace('{a}', x.name)} value={x.on} onChange={v => { if (!busy) set(x, { on: v }); }} /></Card>)}
+    {raji || week ? <Card style={{ paddingVertical: 4 }}>{raji ? <Row icon="chat" title={$t('app.own.raji', 'Help with food and rides')} sub={$t('app.own.raji_sub', 'Ask RAJI by voice or text')} onPress={() => navigation.navigate('ShopHelp', { from: 'own' })} /> : null}{week ? <Row icon="calendar" title={$t('app.own.week', 'My lunch week')} sub={$t('app.own.week_sub', 'Five lunches, with your limit')} onPress={() => navigation.navigate('LunchWeek')} /> : null}</Card> : null}{d ? <ShowMe show={show} /> : null}</>);
   if (!a) return page(ours, undefined, state ?? <LoadState empty={$t('app.own.gone', 'This app isn’t shown here now.')} />);
   const open = link?.kind === 'app_store' ? $t('app.own.open_ios', 'Open in the App Store') : has === false ? $t('app.own.install', 'Install {a}') : $t('app.own.open', 'Open {a}');
   const codes = PHONE === 'web' && !!(a.stores?.android || a.stores?.ios);

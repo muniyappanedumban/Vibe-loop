@@ -104,7 +104,6 @@ class JobIn(BaseModel):
 
 def _photos(db: Session, u: M.User, b: JobIn) -> None:
     """Photo jobs: every photo is the person's own, clean and no view-once."""
-    from .studio_ffmpeg import can_make
     urls = (b.srcs or []) if b.type == "photos_pdf" else [b.src or ""]
     if not urls or not all(re.fullmatch(r"/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}", x) for x in urls): raise HTTPException(400, "Choose a photo of yours")
     for x in urls:

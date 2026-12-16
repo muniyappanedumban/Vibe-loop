@@ -28,7 +28,7 @@ def test_own_product_on_a_post(posts):
     assert ok(x.c.post(f"/posts/{pid}/products/{x.rice}/open", headers=x.buyer)) == {"id": x.rice} and x.c.post(f"/posts/{pid}/products/{x.dal}/open", headers=x.buyer).status_code == 404
     assert pid in [p["id"] for p in ok(x.c.get(f"/shop/products/{x.rice}/posts", headers=x.buyer))["items"]]
     from app.models_shop import ShopStore
-    with SessionLocal() as db: db.get(ShopStore, x.sid).state = "paused"; db.commit()      # the store closed: the post stays, the product is gone from it
+    with SessionLocal() as db: db.get(ShopStore, x.sid).state = "closed"; db.commit()      # the store closed (a paused one is still shown): the post stays, the product is gone from it
     assert ok(x.c.get(f"/posts/{pid}/products", headers=x.buyer))["products"] == []
 
 

@@ -138,6 +138,10 @@ def due_loop(stop, every_sec: int = 10):
             places_over(db)
         except Exception: log.exception("ended live locations failed"); db.rollback()
         try:
+            from .own_raji import sweep as lunch_asks
+            lunch_asks(db)
+        except Exception: log.exception("lunch of the day was not asked"); db.rollback()
+        try:
             from .ring import sweep as rings_over
             rings_over(db)
         except Exception: log.exception("orders that ring: the clock failed"); db.rollback()

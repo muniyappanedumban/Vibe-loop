@@ -1,7 +1,8 @@
-"""Before the shop opens, and the rules that always hold (owner 16 Dec ~17:10). It extends Launch control: the same switches, the same history, no second checklist.
+"""Before we go live, Before the shop opens, and the rules that always hold (owner 16 Dec ~17:10; OWN_APPS_PLAN.md). It extends Launch control: the same switches, the same history, no second checklist.
 
 LINES: what is still needed, who gives it and which parts wait for it. A line is done when its amounts are set, or when staff wrote down who said yes, when, and added the paper.
 refuse(): the one door of every settings change (routes_config) asks here; a part of the shop can't be turned ON for everyone, a plan or a place while one of its lines is open. Turning OFF always works.
+A line has three states: not given, given, checked. "Checked" is said by a person, and not by the one who filled it in unless that is the owner. We never mark a line.
 One person's own switch is allowed, so that testers can try a part on real phones before its line is done; never for online payment and home food.
 Another file gives the state of a line with  done("banners", fn)   fn(db) -> (True | False, "words")      e.g. banner prices and store levels.
 sending(db): when a store's, driver's or creator's money goes out (the desk "When money is sent"); shop_money and the settlement read it."""
@@ -13,6 +14,7 @@ from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA, shop_money as SM
 from .db import get_db
 from .kvutil import kv_lock
+from .shop_own_apps import OPEN_ONLY, ROWS
 from .security import current_user
 
 router = APIRouter(tags=["shop"])
@@ -35,7 +37,21 @@ LINES: dict[str, tuple] = {
     "messages": ("SMS and e-mail account", "You", "Messages", ("shop",), YES),
     "officer": ("Grievance officer", "You, in Company and legal", "Everything", ("shop",), []),
     "phones": ("Order alert tried on real phones", "Testers", "Quick", ("shopQuick",), YES),
+    # ---- the whole of LoopVib (tab "Before we go live"); a line without parts holds nothing back by itself
+    "live_papers": ("Company papers", "You", "Payments and stores", (), PAPER),
+    "live_keys": ("Live payment keys", "You, in All keys. Here only that it was done, never a key", "Online payment", ("shopUpi", "shopCards"), YES),
+    "live_signing": ("App signing", "You. Only that it was done, never the password", "The app in the Play Store", (), YES),
+    "live_backups": ("A copy in a second place", "Backups: last good copy, and a test of bringing it back", "Everything", (), []),
+    "live_server": ("Server size", "You. A warning comes at these lines", "Everything", (), [_f("disk", "Warn when the disk is so full, in percent", "number"), _f("memory", "Warn when the memory is so full, in percent", "number")]),
+    "live_phones": ("Tried on real phones", "Testers, phone by phone", "Calls, alerts, live place", (), []),
+    "live_words": ("Words read by a person", "Readers, in Languages", "Each language", (), []),
+    "live_children": ("Children's consent", "Your lawyer, with the paper", "Accounts of children", (), PAPER),
+    "live_lift": ("State permission for paid lifts", "The transport office of each state, with the paper", "Paid lifts by bike, auto and car, in that state", (), []),
+    **{f"live_join_{r['app']}": (f"{r['name']}: joining", "Your own yes. Not started before that", f"Orders, rides and jobs of {r['name']} inside LoopVib", (), YES) for r in ROWS if r["role"] == "buyer" and r["app"] not in OPEN_ONLY},
 }
+LIVE = {k for k in LINES if k.startswith("live_")}; MOST = {"live_server": 99}
+TRIES = {"speech": "Speaking and listening", "listen": "Listening all day", "calls": "Calls with sound", "push": "Messages with the app closed", "alert": "Full-screen order alert", "place": "Live place", "widget": "Widget", "camera": "Camera", "offline": "RAJI without internet",
+         "map": "3D map", "big": "Big text and screen reader", "battery": "Battery"}
 NOT_FOR_ONE = {"shopUpi", "shopCards", "shopFood"}
 STATE: dict[str, Callable] = {}
 def done(key: str, fn: Callable) -> Callable:
@@ -77,6 +93,17 @@ def line(db: Session, key: str) -> tuple[bool, dict]:
     elif key == "officer":
         from .legal_settings import company
         g = company(db)["grievanceOfficer"]; return bool(g["name"] and g["email"]), {"words": g["name"]}
+    elif key == "live_phones":
+        t = saved.get("tries") or []; left = [n for k, n in TRIES.items() if not any(x["what"] == k and x["ok"] for x in t)]; bad = sum(not x["ok"] for x in t)
+        return not left and not bad, {"words": f"{len(TRIES) - len(left)} of {len(TRIES)} things work on a phone" + (f", {bad} did not work" if bad else "") if t else "", "tries": t, "by": saved.get("by"), "at": saved.get("at")}
+    elif key == "live_words":
+        from .i18n_admin import pack_meta
+        from . import config_resolver as R
+        ls = [x for x in R.languages(db)["available"] if x != "en"]; n = sum(pack_meta(db, x)["reviewed"] for x in ls); return bool(ls) and n == len(ls), {"words": f"{n} of {len(ls)} languages read"}
+    elif key == "live_lift":
+        from . import lift_permits as LP
+        ok, w = LP.line(db); return ok, {"words": w}
+    elif key == "live_backups": return False, {}      # its own file says it: done("live_backups", fn)
     ok = all(v.get(k) is not None for k in need)
     if key == "tax":      # TCS and TDS have one home, where two people set them
         from .shop_pay import tax_rates
@@ -84,6 +111,21 @@ def line(db: Session, key: str) -> tuple[bool, dict]:
         return ok and not no, {"values": v, "by": saved.get("by"), "at": saved.get("at"), "words": f"{' and '.join(no)}: not set yet. Switch on Tax rules, then fill them in under GST & invoices" if no else ", ".join(f"{k} {n / 100:g}%" for k, n in r.items())}
     if ok and key == "food" and v["ends"] < _today(): ok = False      # a licence that ended opens nothing
     return ok, {"values": v, "by": saved.get("by"), "at": saved.get("at")}
+
+def state(db: Session, key: str) -> str:
+    ok, _ = line(db, key)
+    if key == "live_lift": return "Checked" if ok else "Not given"      # each paper has its own check
+    c = (_kv(db, OPENED).get("checked") or {}).get(key); return "Not given" if not ok else "Checked" if c else "Given"
+
+def now_used() -> dict:
+    """How full this server is, in percent. None: not known on this machine."""
+    import os, shutil
+    u = shutil.disk_usage(os.environ.get("MEDIA_DIR") or "."); out = {"disk": round((u.total - u.free) * 100 / u.total), "memory": None}
+    try:
+        m = {x.split(":")[0]: int(x.split()[1]) for x in open("/proc/meminfo")}; out["memory"] = round((m["MemTotal"] - m["MemAvailable"]) * 100 / m["MemTotal"])
+    except (OSError, KeyError, ValueError, IndexError): pass
+    return out
+def warn_at(db: Session) -> dict: v = (_kv(db, OPENED).get("live_server") or {}).get("values") or {}; return {"disk": v.get("disk") or 90, "memory": v.get("memory")}
 
 def _today() -> str:
     from datetime import datetime, timedelta, timezone
@@ -102,9 +144,9 @@ def refuse(db: Session, layer: str, before: dict | None, after: dict | None) -> 
 # ---------------------------------------------------------------- the desk
 @SA.desk("opening", "Before the shop opens", area="config", group="Switches", by_place=False)
 def read(db: Session, a: M.User, q: SA.Ask) -> dict:
-    st = {k: line(db, k) for k in LINES}; n = sum(ok for ok, _ in st.values())
-    return {"note": f"{n} of {len(LINES)} done. A part can be turned on only when its lines are done.", "head": ["What", "Where it comes from", "State", "Opens when done"],
-            "rows": [{"id": k, "cells": [x[0], x[1], "Done" if st[k][0] else "Not yet", x[2]]} for k, x in LINES.items() if q.q.lower() in f"{x[0]} {x[1]} {x[2]}".lower()], "next": None}
+    live = q.tab == "live"; keys = [k for k in LINES if (k in LIVE) is live]; st = {k: state(db, k) for k in keys}; n = sum(x != "Not given" for x in st.values())
+    return {"note": f"{n} of {len(keys)} given. " + ("You and your staff fill this in. We mark nothing." if live else "A part can be turned on only when its lines are given."), "tabs": [["", "Before the shop opens"], ["live", "Before we go live"]], "head": ["What", "Where it comes from", "State", "Opens when done"],
+            "rows": [{"id": k, "cells": [x[0], x[1], st[k], x[2]]} for k, x in ((k, LINES[k]) for k in keys) if q.q.lower() in f"{x[0]} {x[1]} {x[2]}".lower()], "next": None}
 
 def _cell(f: dict, v):
     if v is None: return {"unset": True}
@@ -118,11 +160,21 @@ def one(db: Session, a: M.User, rid: str) -> dict | None:
     if d.get("by"): from_ += [["Written by", "", d["by"]], ["When", "", {"at": d["at"]}]]
     acts = [{"key": "fill", "name": "Fill in" if not ok else "Change", "fields": [{**f, "value": v.get(f["key"])} for f in fields]}] if fields else []
     if v and rid not in ("stores", "delivery"): acts.append({"key": "clear", "name": "Not true any more", "danger": True})
+    if rid == "live_lift":
+        from . import lift_permits as LP
+        x = LP.one(db); return {"title": name, "tags": [state(db, rid), src], "place": {}, **x, "facts": [["Opens when done", "", opens], *from_, *x["facts"]]}
+    if rid == "live_server":
+        u = now_used(); w = warn_at(db); from_ = [[n, "", "Not known here" if u[k] is None else f"{u[k]}% full" + (", over your line" if w[k] and u[k] >= w[k] else "")] for k, n in (("disk", "Disk now"), ("memory", "Memory now"))] + from_
+    if rid == "live_phones": acts = [{"key": "tried", "name": "Write down a try", "fields": [_f("phone", "Phone"), _f("what", "What", "choice", choices=[[k, n] for k, n in TRIES.items()]), _f("ok", "Did it work?", "choice", choices=[["yes", "Yes"], ["no", "No"]]), _f("note", "What happened", must=False)]}] + ([{"key": "clear", "name": "Start again", "danger": True}] if d.get("tries") else [])
+    c = (_kv(db, OPENED).get("checked") or {}).get(rid)
+    if ok and not c: acts.append({"key": "check", "name": "I checked it"})
+    if ok and c: from_ += [["Checked by", "", c["by"]], ["Checked on", "", {"at": c["at"]}]]
+    more = {"table": {"head": ["Phone", "What", "Worked", "What happened", "By", "When"], "rows": [[x["phone"], TRIES.get(x["what"], x["what"]), "Yes" if x["ok"] else "No", x.get("note") or "", x["by"], {"at": x["at"]}] for x in reversed(d["tries"])]}} if d.get("tries") else {}
     papers = [v["paper"]] if v.get("paper") else []
     from .routes_media import signed_attachment
-    return {"title": name, "tags": ["Done" if ok else "Not yet", src], "place": {}, "facts": [["Opens when done", "", opens], *from_], "pictures": [signed_attachment({"url": p})["url"] for p in papers], "actions": acts}
+    return {"title": name, "tags": [state(db, rid), src], "place": {}, "facts": [["Opens when done", "", opens], *from_], "pictures": [signed_attachment({"url": p})["url"] for p in papers], "actions": acts, **more}
 
-def _clean(db: Session, a: M.User, fields: list[dict], v: dict, had: dict) -> dict:
+def _clean(db: Session, a: M.User, fields: list[dict], v: dict, had: dict, most: int = 40) -> dict:
     out = {}; known = {f["key"] for f in fields}
     if set(v) - known: raise HTTPException(422, "Unknown field")
     for f in fields:
@@ -132,7 +184,7 @@ def _clean(db: Session, a: M.User, fields: list[dict], v: dict, had: dict) -> di
             out[f["key"]] = None; continue
         if f["kind"] == "paise": SM.whole(x, f["name"])
         elif f["kind"] == "number":
-            if isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 <= x <= 40 or round(x * 100) != x * 100 and abs(round(x * 100) - x * 100) > 1e-6: raise HTTPException(422, f"{f['name']}: 0 to 40, at most two numbers after the dot")
+            if isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 <= x <= most or round(x * 100) != x * 100 and abs(round(x * 100) - x * 100) > 1e-6: raise HTTPException(422, f"{f['name']}: 0 to {most}, at most two numbers after the dot")
         elif f["kind"] == "date":
             from datetime import date
             try: date.fromisoformat(str(x))
@@ -149,9 +201,23 @@ def _clean(db: Session, a: M.User, fields: list[dict], v: dict, had: dict) -> di
 
 @SA.act("opening")
 def act(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
+    if rid == "live_lift":
+        from . import lift_permits as LP
+        return LP.act(db, a, action, dict(values))
     fields = LINES[rid][4]; r = kv_lock(db, NS, OPENED); had = dict(r.value or {})
+    seen = {k: x for k, x in (had.get("checked") or {}).items() if k != rid}
+    if action == "check":
+        by = (had.get(rid) or {}).get("by")
+        if by == a.handle and a.role != "owner": raise HTTPException(409, "Someone else checks what you filled in")
+        r.value = {**had, "checked": {**seen, rid: {"by": a.handle, "at": M.now_ms()}}}; return {"said": "Checked"}
+    had["checked"] = seen      # anything new is checked again
+    if action == "tried":
+        phone, note = (str(values.get(k) or "").strip()[:200] for k in ("phone", "note"))
+        if not phone or values.get("what") not in TRIES or values.get("ok") not in ("yes", "no"): raise HTTPException(422, "The phone, what was tried, and whether it worked")
+        old = [x for x in (had.get(rid) or {}).get("tries") or [] if (x["phone"].lower(), x["what"]) != (phone.lower(), values["what"])]      # the newest try of a phone counts
+        r.value = {**had, rid: {"tries": [*old, {"phone": phone, "what": values["what"], "ok": values["ok"] == "yes", "note": note, "by": a.handle, "at": M.now_ms()}][-300:], "by": a.handle, "at": M.now_ms()}}; return {"said": "Saved"}
     if action == "clear": had.pop(rid, None); r.value = had; return {"said": "Open again. A part that is on stays on until you turn it off"}
-    v = _clean(db, a, fields, values, (had.get(rid) or {}).get("values") or {}); r.value = {**had, rid: {"values": v, "by": a.handle, "at": M.now_ms()}}; db.flush()
+    v = _clean(db, a, fields, values, (had.get(rid) or {}).get("values") or {}, MOST.get(rid, 40)); r.value = {**had, rid: {"values": v, "by": a.handle, "at": M.now_ms()}}; db.flush()
     if rid == "stores": _set(db, a.id, "opening", amount=v["opening"]); _set(db, a.id, "sale_fee", bps=round(v["sale"] * 100), most=v["saleMost"])
     elif rid == "delivery": _set(db, a.id, "buyer_fee", amount=v["buyer"]); _set(db, a.id, "delivery", "quick", amount=v["quick"], perKm=v["quickKm"]); _set(db, a.id, "delivery", "standard", amount=v["normal"]); _set(db, a.id, "courier", perKg=v["normalKg"])
     elif rid == "tax":      # the same amounts with the accountant's GST
@@ -161,7 +227,7 @@ def act(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict
 
 @SA.tile
 def left(db: Session, a: M.User, w: SA.Where) -> dict | None:
-    n = sum(not line(db, k)[0] for k in LINES); return {"name": "Still needed", "value": n, "note": "Before the shop opens", "desk": "opening"} if n and w.all else None
+    n = sum(not line(db, k)[0] for k in LINES if k not in LIVE); return {"name": "Still needed", "value": n, "note": "Before the shop opens", "desk": "opening"} if n and w.all else None
 
 # ---------------------------------------------------------------- rules that always hold: the words change, the rules have no switch
 RULES: dict[str, tuple[str, str]] = {

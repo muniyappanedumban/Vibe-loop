@@ -11,7 +11,6 @@ Two people, always: who opens a case never decides it, and an objection after th
 "My side" and the own cases stay open while the shop is off, and for a blocked store or driver:
   GET /shop/cases · GET /shop/cases/{id} · POST /shop/cases/{id}/ok · POST /shop/cases/{id}/answer {text, photos}
 Money is only ever a line in LoopVib's own wallet for plans and fees (shop_pay.penalise and give_back). No bank, no earnings."""
-from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field

@@ -183,12 +183,15 @@ def plant_dispute():
 NOT_OPENED = {          # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them
     # needs a planted upload inside a ticket/org/person case, which this sweep doesn't make. Access rules: test_media_unpublished.
+    "/admin/shop/files/{key}.csv", "/admin/shop/reports/{name}",      # the same desks and money reports as a file: the names are a fixed list, opened with real ones in test_shop_admin and test_shop_pay
     "/admin/shop/desks/{key}", "/admin/shop/desks/{key}/{rid}",      # the sweep's ids aren't desk keys; the desks hold rows of the shop, no chat text. Opened with real keys in test_shop_admin, test_shop_orders (no address, no phone) and test_shop_safe
     "/admin/case-files/ticket/{cid}/{name}", "/admin/case-files/org/{cid}/{name}", "/admin/case-files/person/{cid}/{name}",
     "/admin/case-files/report/{cid}/{name}", "/admin/blink-limits/{sid}/file", "/admin/access/people/{uid}/groups",
     "/admin/features/where/{key}/people/{uid}/effective",
     "/admin/settings-registry/{rid}/people/{uid}/preview",      # 27f48f679: the sweep's ids aren't setting ids; one person's value for one setting (no message text), proven with real ids and the audit line in test_settings_preview      # the sweep's ids aren't feature keys; test_person_effective_is_proven checks it with a real feature and uid      # the same: one picture of a reported post or Blink (view-once), behind an open report
     "/admin/app-family/apps/{aid}/links",      # the sweep's ids are not app ids; it answers only with our own apps' store addresses and whether they open (routes_app_family.check_links), no person in it
+    "/admin/shop/reports/{name}", "/admin/shop/files/{key}.csv",      # report and desk names, not ids: money lines of orders, and the desk's own rows as a file; no chat text. Opened with real names in test_shop_admin and test_shop_pay
+    "/admin/make/{pid}/sent",      # Make and send: where one promotion went and how many were reached, no person and no chat text; opened with a real one in test_make_send
     "/admin/shop/desks/{key}", "/admin/shop/desks/{key}/{rid}",      # the sweep's ids are not desk names. Shop desks show settings, places, papers' states and product reviews (public text), never chat text; who may open each desk: test_shop_admin
     "/admin/lawful/{rid}",      # R192 lawful-request desk: see test_lawful_requests
     "/admin/reports/{rid}/proof"}      # sealed-sender franking: opens only for a report of a franked message (the sweep has none); test_franking proves it returns the reported text and sender to moderation staff only (403 for others)      # R192 lawful-request desk: a logged request opens only with a real {rid} planted by two security admins; test_lawful_requests proves its fixed releasable fields and audit
