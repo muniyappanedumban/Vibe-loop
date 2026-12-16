@@ -116,8 +116,8 @@ function Clip({ flick, uri, edit, lens, city, side, player: host, h = 420, autoP
   const [t, setT] = useState(e.trimStart || 0);
   const libOn = useConfig(c => (c.cfg.features as any).library === true) && !!resumeId && !once; const [resumeAt, setResumeAt] = useState<number | null>(null);
   useEffect(() => { setResumeAt(null); if (!libOn) return; call<any>('GET', `/me/library/resume/${resumeId}`).then(r => setResumeAt(typeof r?.at === 'number' ? r.at : null)).catch(() => {}); }, [resumeId, libOn]);
-  // Opened from "Continue watching": it goes to the place by itself, as soon as the video can play. If that fails, the button stays.
-  useEffect(() => { if (!resumeNow || !resumeAt) return; let sub: any; const jump = () => { try { if (player.status !== 'readyToPlay') return; player.currentTime = resumeAt; setResumeAt(null); } catch { /* released */ } };
+  // Opened from "Continue watching": it goes to the place by itself, as soon as the video can play (the event says so: the web player changes its own status only after telling). If that fails, the button stays.
+  useEffect(() => { if (!resumeNow || !resumeAt) return; let sub: any; const jump = (e?: { status?: string }) => { try { if ((e?.status ?? player.status) !== 'readyToPlay') return;  player.currentTime = resumeAt; setResumeAt(null); } catch { /* released */ } };
     try { sub = player.addListener('statusChange', jump); } catch {} jump(); return () => { try { sub?.remove(); } catch {} }; }, [resumeNow, resumeAt, player]);
   useEffect(() => { if (!libOn) return; const save = () => { try { const d = player.duration, at = player.currentTime; if (d >= 60 && at > 0) call('PUT', `/me/library/resume/${resumeId}`, { at, dur: d }).catch(() => {}); } catch { /* released */ } };
     const iv = setInterval(save, 15000); return () => { clearInterval(iv); save(); }; }, [resumeId, libOn, player]);
