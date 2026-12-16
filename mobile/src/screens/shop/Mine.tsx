@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../../theme/tokens';
-import { Btn, Card, Chip, Choices, Field, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
+import { Btn, Card, Chip, Choices, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
 import { date, dateTime, inr, num } from '../../lib/locale';
 import { confirm } from '../../lib/dialog';
 import { t as $t, useSwitch } from '../../lib/config';

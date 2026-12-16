@@ -9,7 +9,6 @@ import { t as $t, useConfig } from '../lib/config';
 import { dateTime } from '../lib/locale';
 import { addressLink } from '../lib/raji';
 import type { IconName } from '../components/Icon';
-import { CC } from './theme';
 import { CBtn, CCard, CChip, ct } from './ui';
 
 const K = 'app.chat.MsgActs.'; const ICON: Record<Act['kind'], string> = { flight: 'send', date: 'bell', phone: 'phone', address: 'pin', amount: 'wallet' };

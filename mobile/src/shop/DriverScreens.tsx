@@ -46,7 +46,7 @@ const tileOf = (p: Paper): Tile => { const soon = p.state === 'accepted' && p.un
     reason: soon ? $t(K + 'ends_soon', 'It ends on {d}. Add the new one, the old one counts until then.').replace('{d}', day(p.until!)) : p.reason, ends: p.until ? day(p.until) : null, asks: ['photo', 'number', ...(p.kind === 'vehicle_papers' ? [] : ['ends' as const])] }; };
 export function DriverJoin({ navigation }: any) {
   const { on, me, setMe, err, load } = useMe(navigation); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const [f, setF] = useState<{ pin: string; name: string; phone: string; km: string } | null>(null); const was = useRef<string | null>(null);
+  const [f, setF] = useState<{ pin: string; name: string; phone: string; km: string } | null>(null);
   useEffect(() => { if (me && !f) setF({ pin: me.pin, name: me.helper?.name ?? '', phone: me.helper?.phone ?? '', km: String(me.km) }); }, [me]);
   if (!on) return <Off title={$t(K + 'join', 'Drive with LoopVib')} />;
   if (!me || !f) return <Screen><Header title={$t(K + 'join', 'Drive with LoopVib')} /><LoadState loading={!err} err={err} onRetry={load} /></Screen>;

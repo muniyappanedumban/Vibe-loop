@@ -30,7 +30,7 @@ def test_two_friends_fill_one_jar(client, riya, admin, free, monkeypatch):
     assert client.post(f"{J}/{j['id']}/answer", headers=friend, json={"yes": True}).status_code == 200 and client.post(f"{J}/{j['id']}/answer", headers=admin, json={"yes": True}).status_code == 404
     client.post(f"{J}/{j['id']}/move", headers=riya, json={"amount": 9400}); x = client.post(f"{J}/{j['id']}/move", headers=friend, json={"amount": 9000}).json()
     assert (x["have"], x["you"], x["they"]) == (18400, 9000, 9400) and client.post(f"{J}/{j['id']}/move", headers=friend, json={"amount": -9001}).status_code == 422 and client.post(f"{J}/{j['id']}/move", headers=friend, json={"amount": 0}).status_code == 422
-    assert client.delete(f"{J}/{j['id']}", headers=friend).status_code == 403
+    gone = client.delete(f"{J}/{j['id']}", headers=friend); assert gone.status_code == 403
     with SessionLocal() as db: assert not [o for o in db.query(M.Order).filter(M.Order.ref_id == j["id"])]
     monkeypatch.setitem(BASE["features"], "jarTogether", False); assert client.get(J, headers=friend).status_code == 404 and client.post(f"{J}/{j['id']}/answer", headers=friend, json={"yes": False}).status_code == 200
     monkeypatch.setitem(BASE["features"], "jarTogether", True); assert not [x for x in client.get(J, headers=riya).json()["items"] if x["id"] == j["id"]]
@@ -40,10 +40,10 @@ def test_a_block_closes_the_jar_for_both(client, riya, free, monkeypatch):
     me = client.get("/me", headers=riya).json()["id"]; fid, friend = _friend(client, riya, me); j = client.post("/me/jars", headers=riya, json={"name": "Trip", "goal": 100, "friendId": fid}).json()
     client.post(f"/me/jars/{j['id']}/answer", headers=friend, json={"yes": True}); monkeypatch.setattr(v2common, "blocked_between", lambda db, a, b: True)
     assert not [x for x in client.get("/me/jars", headers=friend).json()["items"] if x["id"] == j["id"]] and client.post(f"/me/jars/{j['id']}/move", headers=friend, json={"amount": 5}).status_code == 404
-    assert client.delete(f"/me/jars/{j['id']}", headers=riya).status_code == 200
+    gone = client.delete(f"/me/jars/{j['id']}", headers=riya); assert gone.status_code == 200
 
 def test_a_long_list_is_added_up_not_lost(client, riya, free):
     me = client.get("/me", headers=riya).json()["id"]; fid, friend = _friend(client, riya, me); j = client.post("/me/jars", headers=riya, json={"name": "Long", "goal": 100, "friendId": fid}).json(); client.post(f"/me/jars/{j['id']}/answer", headers=friend, json={"yes": True})
     with SessionLocal() as db:
         r = db.get(M.KV, ("jarshare", f"{me}:{j['id']}:{fid}")); r.value = {**r.value, "moves": [{"who": me if i % 2 else fid, "amount": 1, "at": i} for i in range(400)]}; db.commit()
-    x = client.post(f"/me/jars/{j['id']}/move", headers=riya, json={"amount": 10}).json(); assert (x["have"], x["you"]) == (410, 210); assert client.delete(f"/me/jars/{j['id']}", headers=riya).status_code == 200
+    x = client.post(f"/me/jars/{j['id']}/move", headers=riya, json={"amount": 10}).json(); assert (x["have"], x["you"]) == (410, 210); gone = client.delete(f"/me/jars/{j['id']}", headers=riya); assert gone.status_code == 200

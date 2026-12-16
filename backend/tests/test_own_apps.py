@@ -53,7 +53,7 @@ def test_choice_and_links(own):
     with SessionLocal() as db: assert OA.sweep(db)["told"] == 0; x.row["where"] = {"scope": "global"}; assert OA.sweep(db)["told"] == 1 and OA.sweep(db)["told"] == 0
     for bad in ("https://evil.example/s/1", "http://track.dendo.example/s/1", "https://track.dendo.example.evil.example/s", "https://a@track.dendo.example/s"): assert x.c.post("/onetap/links", headers=x.buyer, json={"app": "dendo", "url": bad}).status_code == 422, bad
     o = ok(x.c.post("/onetap/links", headers=x.buyer, json={"app": "dendo", "url": "https://track.dendo.example/s/1"})); assert o["url"].endswith("/s/1") and ok(x.c.post("/onetap/links", headers=x.buyer, json={"app": "dendo", "url": "https://track.dendo.example/s/1"}))["id"] == o["id"]
-    assert o["id"] in [r["id"] for r in ok(x.c.get("/onetap/orders", headers=x.buyer))["items"]] and x.c.delete(f"/onetap/orders/{o['id']}", headers=x.other).status_code == 404; ok(x.c.delete(f"/onetap/orders/{o['id']}", headers=x.buyer)); assert x.d.calls == []      # a link is never fetched
+    no = x.c.delete(f"/onetap/orders/{o['id']}", headers=x.other); assert o["id"] in [r["id"] for r in ok(x.c.get("/onetap/orders", headers=x.buyer))["items"]] and no.status_code == 404; ok(x.c.delete(f"/onetap/orders/{o['id']}", headers=x.buyer)); assert x.d.calls == []      # a link is never fetched
 
 def test_join_without_a_password_and_apart(own):
     x = own; x.d.mode = "evil"; assert x.c.post("/own-apps/dendo/join", headers=x.buyer, json={}).status_code == 502; x.d.mode = "ok"

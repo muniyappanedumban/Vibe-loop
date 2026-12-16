@@ -4,7 +4,7 @@ import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { sharedGet } from '../lib/sharedGet';
 import React, { useEffect, useRef, useState } from 'react';
-import { AppState, Dimensions, Linking, View, Text, Pressable, Image, Platform, StyleSheet } from 'react-native';
+import { AppState, Dimensions, View, Text, Pressable, Image, Platform, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
