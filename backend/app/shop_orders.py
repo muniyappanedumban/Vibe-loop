@@ -47,6 +47,7 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     """One order with a part for each store, or an error with the fresh cart. The same key gives the same order. The caller holds the cart's row and commits."""
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return o
     from .shop_cases import must_buy
+    from .shop_order_times import rules_for
     must_buy(db, u); js, q, parts = C.build(db, u, lines, ways, addr, offer, order_way, later_at if later_at else when); js["callOnArrival"] = call
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise _reply("sold_out" if any((l["problem"] or "").startswith(("Sold out", "Only ")) for p in js["parts"] for l in p["lines"]) else "closed", "Something in your cart changed. Please look again", js)
@@ -71,8 +72,8 @@ def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, add
     for sid, pt in parts.items():
         s, qp = pt["store"], quotes[sid]; way = pt["way"]
         p = P(order_id=o.id, store_id=sid, seller_id=s.owner_id, service=way, state_at=now, at=now, reach=next((w["note"] or "" for w in next(x for x in js["parts"] if x["store"]["id"] == sid)["ways"] if w["id"] == way), "")[:60] if way != "collect" else "", total=qp["total"], quote=qp,
-              collect_code=encrypt(_code(6)) if way == "collect" else None, door_code=encrypt(_code(4)) if way != "collect" else None); db.add(p); db.flush()
-        ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
+              collect_code=encrypt(_code(6)) if (rl := rules_for(db, u, s, way))["collect"] else None, door_code=encrypt(_code(4)) if rl["door"] else None); db.add(p); db.flush()
+        ids = [M.nid("sol") for _ in pt["lines"]]; p.quote = {**qp, "rules": rl, "items": [{**x, "line": n} for x, n in zip(qp["items"], ids)]}      # so money back knows which line it is about
         for l, lid in zip(pt["lines"], ids):
             i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
             db.add(LN(id=lid, part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["product"].title[:120], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
@@ -161,7 +162,7 @@ def _driver(db: Session, o: O, p: P, s: S.ShopStore, frm: str, to: str) -> None:
     if to == "packed" and p.service in ("quick", "standard") and not s.self_delivery and frm == "accepted":
         a = B.unseal(o.address); pl = o.place or {}; first = parts_of(db, o)[0].id == p.id
         D.make_job(db, order_ref=p.id, work="food" if s.kind == "food" else "stores", from_name=s.name, from_addr=s.address, from_at=(s.lat, s.lng), from_pin=s.pin, to_area=" ".join(x for x in (pl.get("town"), pl.get("pin")) if x), to={"name": a.get("name", ""), "address": a.get("text", ""), "wishes": {"call": o.call_on_arrival}},
-                   to_at=(pl.get("lat"), pl.get("lng")), store_id=s.id, sender_id=s.owner_id, buyer_id=o.buyer_id, cash_paise=store_total(o, p, first) if o.pay_way == "cash" else 0, code=decrypt(p.door_code))
+                   to_at=(pl.get("lat"), pl.get("lng")), store_id=s.id, sender_id=s.owner_id, buyer_id=o.buyer_id, cash_paise=store_total(o, p, first) if o.pay_way == "cash" else 0, code=decrypt(p.door_code) if p.door_code else "")
     elif to in ("cancelled", "refused"): D.cancel_job(db, p.id)
 
 def on_job(db: Session, job, old: str = "") -> None:
@@ -180,7 +181,7 @@ def proof(db: Session, part_id: str, step: str, urls: list[str], u: M.User) -> N
 class Around:
     """What lies around these parts, asked once for the whole list: lines, stores and their owners, drivers, the last problem, photos."""
     def __init__(self, db: Session, ps: list[P], me: M.User):
-        from .models_shop_drivers import LIVE, ShopJob
+        from .models_shop_drivers import LIVE, ShopDriver, ShopJob
         ids = [p.id for p in ps]; self.lines: dict = {}; self.photos: dict = {}
         self.stores = {s.id: s for s in db.scalars(select(S.ShopStore).where(S.ShopStore.id.in_({p.store_id for p in ps})))}
         for l in db.scalars(select(LN).where(LN.part_id.in_(ids)).order_by(LN.id)): self.lines.setdefault(l.part_id, []).append(l)
@@ -189,18 +190,23 @@ class Around:
         self.problems = {x.part_id: x for x in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id.in_(ids)).order_by(S.ShopProblem.at))}      # the last one stays
         want = {s.owner_id for s in self.stores.values()} | {j.driver_id for j in self.jobs.values() if j.driver_id}
         self.people = {u.id: u for u in db.scalars(select(M.User).where(M.User.id.in_(want)))}      # held here, so db.get() finds them without asking
+        from . import shop_order_times as OT
+        self.times = {i for i, s in self.stores.items() if B.on(db, me, "shopTimesShown", s)}; self.cook = OT.cooks(db, [p.id for p in ps if p.store_id in self.times and p.state == "accepted"])
+        self.vehicles = dict(db.execute(select(ShopDriver.user_id, ShopDriver.vehicle).where(ShopDriver.user_id.in_([j.driver_id for j in self.jobs.values() if j.driver_id]))).all()) if self.times else {}
         self.away = {i: B.seller_gone(db, me, s) for i, s in self.stores.items()}
 
 def part_json(db: Session, o: O, p: P, me: M.User, a: Around) -> dict:
     """The buyer's view. Codes only while they are needed."""
     from .leaving import gone_for
+    from .shop_order_times import needs, of_part
     lines = a.lines.get(p.id, []); s = a.stores[p.store_id]; j = a.jobs.get(p.id); d = a.people.get(j.driver_id) if j and j.driver_id else None; pr = a.problems.get(p.id)
     since = p.state_at if p.state == "delivered" else None; late = since is not None and M.now_ms() > since + (p.report_days or B.rule(db, "reportDays", s)) * B.DAY; away = a.away[s.id]
+    tm = of_part(o, p, s, j, a.vehicles.get(j.driver_id) if j else None, a.cook.get(p.id)) if s.id in a.times and o.way != "outside" else None; there = tm["arrive"]["about"] if tm else None
     return {"id": p.id, "store": {"id": s.id, "name": s.name, "chat": None if away else s.owner_id, "lat": s.lat, "lng": s.lng}, "state": p.state, "service": p.service, "reach": p.reach or None, "total": p.total or 0, "answerBy": p.answer_by,
             "lines": [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id or None, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "canReview": p.state == "delivered" and not l.review_id} for l in lines],
             "steps": [{"state": x["to"], "at": x["at"], **({"why": x["why"]} if x.get("why") and x["who"] in "SA" else {})} for x in p.steps or []], "collect": {"code": decrypt(p.collect_code), "until": None} if p.collect_code and p.state in ("accepted", "packed") else None,
-            "driver": {"name": d.name.split(" ")[0], "minutes": None} if d and not gone_for(me, d) else None, "doorCode": decrypt(p.door_code) if p.door_code and p.state in ("packed", "picked_up") else None,
-            "canCancel": o.way != "outside" and (p.state == "placed" or (p.state == "accepted" and bool((s.settings or {}).get("cancelAfterYes")))), "canReport": o.way != "outside" and p.state == "delivered" and not late and (pr is None or pr.state in ("refused", "agreed")), "hasBill": bool(p.bill_no),
+            "driver": {"name": d.name.split(" ")[0], "minutes": max(1, round((there - M.now_ms()) / B.MIN)) if there and p.state == "picked_up" else None} if d and not gone_for(me, d) else None, "doorCode": decrypt(p.door_code) if p.door_code and p.state in ("packed", "picked_up") else None,
+            "canCancel": o.way != "outside" and (p.state == "placed" or (p.state == "accepted" and bool((s.settings or {}).get("cancelAfterYes")))), "canReport": o.way != "outside" and p.state == "delivered" and not late and (pr is None or pr.state in ("refused", "agreed")), "hasBill": bool(p.bill_no), "times": tm, "needs": {**needs(p), "handover": False},
             "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None, "at": pr.at} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in a.photos.get(p.id, [])]}
 
 def orders_json(db: Session, os: list[O], me: M.User) -> list[dict]:

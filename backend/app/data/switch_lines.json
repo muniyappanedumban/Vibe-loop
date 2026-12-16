@@ -191,6 +191,14 @@
     "name": "I'm on my way",
     "line": "A live card in one chat with where to and about how long. It ends on arrival."
   },
+  "shopTimesShown": {
+    "name": "Times of an order",
+    "line": "Buyer, driver and store see about when it is ready, picked up and there, how late it is, and then the real time."
+  },
+  "shopHandCode": {
+    "name": "Store's hand-over code",
+    "line": "The driver types the store's 4 digits at the pick up, so the packet goes to the right driver."
+  },
   "liftRing": {
     "name": "Ring for a lift request",
     "line": "A driver's phone rings for a new lift or parcel request, also when the shop is off."

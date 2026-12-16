@@ -48,6 +48,8 @@ MAY_WORK: list = []      # vibeloop5 adds f(db, uid) -> reason or None (plan end
 def _part(db: Session, j: ShopJob, old: str):
     from .shop_orders import on_job
     on_job(db, j, old)
+BEFORE_PICK: list = []      # f(db, job, code) before the packet leaves the store: raises when the store's code is wrong (shop_order_times.py)
+MORE: list = []      # f(job) -> dict for the driver whose job it is: order number, times, whether a code is asked
 ON_STEP: list = [_part]  # f(db, job, old), in the same transaction: the order part follows its job
 
 
@@ -202,6 +204,7 @@ def job_view(j: ShopJob, full: bool, frm: tuple | None = None, vehicle: str | No
         if j.state == "going_back": to = None      # on the way back nobody needs the other home any more
         o |= {"fromAddress": frm_ or j.from_addr, "fromAt": {"lat": j.from_lat, "lng": j.from_lng} if j.from_lat is not None else None, "to": to,
               "toAt": {"lat": j.to_lat, "lng": j.to_lng} if to and j.to_lat is not None else None, "home": j.home, "steps": j.steps}
+        for f in MORE: o |= f(j)
     return o
 
 def _step(db: Session, j: ShopJob, to: str, by: str):
@@ -222,7 +225,7 @@ def make_job(db: Session, *, order_ref: str, work: str, from_name: str, from_add
     a, b = from_at or (None, None), to_at or (None, None)
     j = ShopJob(order_ref=order_ref, work=work, from_name=from_name[:120], from_addr=from_addr[:300], from_pin=from_pin, from_lat=a[0], from_lng=a[1], to_area=to_area[:120], to_enc=C.encrypt(json.dumps(to)),
                 to_lat=b[0], to_lng=b[1], store_id=store_id, sender_id=sender_id, buyer_id=buyer_id, own_only=own_only, vehicle=vehicle, packets=packets, cash_paise=cash_paise, pay_paise=pay_paise, due_at=due_at,
-                code_enc=C.encrypt(code or f"{secrets.randbelow(10_000):04d}"), steps=[{"to": "open", "at": M.now_ms(), "by": "shop"}])
+                code_enc=None if code == "" else C.encrypt(code or f"{secrets.randbelow(10_000):04d}"), steps=[{"to": "open", "at": M.now_ms(), "by": "shop", **({"code": False} if code == "" else {})}])      # "": the admin's rule asks no code at the door
     db.add(j); db.flush()
     near = _free(db, j, 20)
     for uid in near: _tell(db, uid, "New delivery", f"{j.from_name} to {j.to_area}", j.id, "DriverWork")
@@ -321,8 +324,10 @@ def step(jid: str, b: StepIn, u: M.User = Depends(write_limit("shop_driver")), d
     if b.to not in NEXT.get(j.state, ()): raise HTTPException(409, "This step isn't next")
     if b.to == cash_at(j):
         if j.cash_paise and b.cashPaise != j.cash_paise: raise HTTPException(400, "Take the whole amount first")
+    if b.to == "picked":
+        for f in BEFORE_PICK: f(db, j, b.code)
     if b.to == "delivered":
-        yes = (j.home or {}).get("neighbour") == "yes" or _counter(j)      # the buyer said yes to a neighbour, or a courier's counter: no code
+        yes = (j.home or {}).get("neighbour") == "yes" or _counter(j) or bool(j.steps) and j.steps[0].get("code") is False      # the buyer said yes to a neighbour, or a courier's counter: no code
         if j.tries >= 5 and not yes: raise HTTPException(409, "Too many wrong codes. Ask LoopVib staff.")
         if not yes and (not b.code or not secrets.compare_digest(b.code, C.decrypt(j.code_enc) or "")):
             j.tries += 1; db.commit(); raise HTTPException(400, "That is not the code")

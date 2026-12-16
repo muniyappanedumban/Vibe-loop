@@ -21,7 +21,7 @@ export type OrderWay = 'loopvib' | 'outside' | 'store';      // LoopVib takes th
 export type PartState = 'placed' | 'accepted' | 'packed' | 'picked_up' | 'delivered' | 'refused' | 'cancelled' | 'came_back';
 export type ProblemState = 'open' | 'agreed' | 'refused' | 'staff' | 'done' | string;
 export type OrderPart = { id: string; store: { id: string; name: string; chat?: string | null; lat?: number | null; lng?: number | null }; state: PartState; reach: string | null; lines: { productId: string; name: string; variant: string | null; picture: string | null; qty: number; price: number; id: string; variantId?: string | null; canReview: boolean }[]; service: string;
-  steps: { state: PartState; at: number; why?: string }[]; answerBy?: number | null; photos?: { step: string; url: string; at: number }[]; total: number; collect: { code: string; until: number | null } | null; driver: { name: string; minutes: number | null } | null; doorCode: string | null; canCancel: boolean; canReport: boolean; hasBill: boolean; problem: { id: string; what: string; state: ProblemState; answer: string | null; at: number } | null };
+  steps: { state: PartState; at: number; why?: string }[]; answerBy?: number | null; photos?: { step: string; url: string; at: number }[]; total: number; collect: { code: string; until: number | null } | null; driver: { name: string; minutes: number | null } | null; doorCode: string | null; times?: Times | null; needs?: Needs; canCancel: boolean; canReport: boolean; hasBill: boolean; problem: { id: string; what: string; state: ProblemState; answer: string | null; at: number } | null };
 export type Order = { id: string; number: string; at: number; way: OrderWay; payState: string; /** the payment that waits, while it waits */ payOrderId?: string | null; parts: OrderPart[]; costs: Cost[]; total: number; payWay: string; address: Address | null; url?: string | null; laterAt?: number | null; convId?: string | null };
 /** One bill of an order: the store's own, LoopVib's for its fee, or a credit note. */
 export type Paper = { number: string; title: string; soldBy: string; gstin: string | null; at: number; lines: { name: string; qty: number; full: number; off: number; amount: number }[]; total: number; tax: number; words: string; credit: boolean; test: boolean };
@@ -42,3 +42,8 @@ export type BrandChoice = { show: boolean; pick: boolean; hidden: { id: string; 
 // The live map before ordering. Drivers are rough spots without a name; null = not known yet.
 export type Span = { from: number; to: number; unit?: 'minute' | 'day' };
 export type LiveNow = { map: { url: string; credit?: string } | null; stores: (Store & { minutes?: Span | null })[]; drivers: { lat: number; lng: number; vehicle: string }[]; free: number | null; times: { id: string; name: string; from: number | null; to: number | null; unit: 'minute' | 'day' }[]; again: number; /** this person is told once when Quick is ready here; not there = no button */ tell?: boolean };
+/** When it is ready, picked up and there (server shop_order_times.py): about is a guess, at is when it happened, late in minutes. null: not known. */
+export type Moment = { about: number | null; at: number | null; late: number };
+export type Times = { ready: Moment; picked: Moment; arrive: Moment };
+/** Whether a code is asked. Never the code. */
+export type Needs = { handover: boolean; door: boolean; collect: boolean };

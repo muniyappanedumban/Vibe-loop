@@ -15850,5 +15850,16 @@
   "app.lift.d.see_lift": "See the lift",
   "app.lift.d.best_paid": "Best paid for a kilometre",
   "app.lift.d.raji": "Ask RAJI",
-  "app.lift.d.raji_sub": "New requests, what is next, what you earned"
+  "app.lift.d.raji_sub": "New requests, what is next, what you earned",
+  "app.shop.Driver.hand_need": "Type the store's 4 digits.",
+  "app.shop.Driver.hand": "The store's code",
+  "app.shop.Driver.hand_why": "They read it on their page of this order. So you take the right packet.",
+  "app.shop.Driver.door_free": "No code needed for this order.",
+  "app.shop.store.hand_code": "Code for the delivery person",
+  "app.shop.store.hand_stuck": "It was typed wrong too often. Make a new code and say it again.",
+  "app.shop.store.hand_note": "Say it when they take this packet. They type it on their phone.",
+  "app.shop.store.hand_new": "New code",
+  "app.shop.time_ready": "Ready",
+  "app.shop.time_picked": "Picked up",
+  "app.shop.time_arrive": "Arrives"
 }
