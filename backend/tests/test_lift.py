@@ -100,7 +100,7 @@ def test_only_the_same_way(lift):
     assert ok(x.c.post(f"/lift/trips/{t['id']}/cancel", headers=x.d, json={"why": "Vehicle broke down"}))["free"] == 3 and see(x, o)["state"] == "cancelled"
 
 def test_a_parcel_fits_the_vehicle(lift, monkeypatch):
-    x = lift; x.m.fee = {"amount": 0, "gst": 0}; monkeypatch.setattr(F, "PARCEL", [lambda db, u, p: p]); box = {"size": "box", "kg": 8, "what": "Books"}; want(x, service="parcel", parcel=box, code=409)      # nobody can carry 8 kg
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; monkeypatch.setattr(F, "PARCEL", [lambda db, u, p: p]); monkeypatch.setattr(F, "BEFORE_STEP", []); box = {"size": "box", "kg": 8, "what": "Books"}; want(x, service="parcel", parcel=box, code=409)      # nobody can carry 8 kg
     with SessionLocal() as db: db.get(L.LiftVehicle, x.v["bike"]).parcel_kg = 10; db.commit()
     o = want(x, service="parcel", parcel=box); assert o["asked"] == 1 and ok(x.c.get("/lift/work", headers=x.d))["asked"][0]["parcel"] == box; yes(x, o); p = pick(x, o); assert p["code"] and p["endCode"]
     do(x, o, "here"); do(x, o, "riding", code=p["code"]); do(x, o, "done", 409); assert do(x, o, "done", code=p["endCode"])["state"] == "done"

@@ -346,6 +346,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'LunchWeek', folder: '31v-lunch-week' },
   { name: 'ShopStoreGrow', folder: '66v-shopstoregrow' },
   { name: 'ShopStoreOneList', folder: '66u-shopstoreonelist' },
+  { name: 'LiftParcel', folder: '64z-lift-parcel' },
   { name: 'ShopStoreAlerts', folder: '66t-shopstorealerts' },
   { name: 'ShopStoreLinks', folder: '67a-shop-store-links' },
   { name: 'ShopBrands', folder: '67b-shop-brands' },

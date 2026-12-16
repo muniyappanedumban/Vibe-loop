@@ -33,7 +33,7 @@ export const APP_SCREENS: string[] = [
   'HushNightOwl', 'HushNotifications', 'HushOldChat', 'HushOldImport', 'HushPerson', 'HushPrivacy', 'HushProfile', 'HushSecurity', 'HushSettings', 'HushShopList',
   'HushStorage', 'HushTab', 'HushVault', 'HushVibesPage', 'HushVoiceNoteNotes', 'IconKit', 'IdCheck', 'Inbox', 'Internships', 'InviteLink', 'JobDetail', 'Jobs',
   'JoinClips', 'JoinCode', 'JoinLoop', 'KindnessStreak', 'KnownAboutMe', 'Kudos', 'LanguageRegion', 'LeadFormFill', 'Learn', 'LearnRouteDetail', 'LearnRouteHome',
-  'LearnRouteList', 'LendAHand', 'LendAHandNeed', 'LendLog', 'Library', 'LifeReel', 'LiftChoice', 'LiftFind', 'LiftGo', 'LiftMine', 'LiftOrder', 'LiftTip', 'LinksOpened',
+  'LearnRouteList', 'LendAHand', 'LendAHandNeed', 'LendLog', 'Library', 'LifeReel', 'LiftChoice', 'LiftFind', 'LiftGo', 'LiftMine', 'LiftOrder', 'LiftParcel', 'LiftTip', 'LinksOpened',
   'Live', 'LiveCamera', 'LiveRoom', 'LocalBuzz', 'LocalDealsBoard', 'LocalGuide', 'LocalJobs', 'LocalPulse', 'LockPost', 'LookSearch', 'LoopBattles', 'LoopDetail',
   'LoopPost', 'LoopPosts', 'LoopPulse', 'LoopRules', 'LoopSession', 'LoopSessions', 'LoopTools', 'Loops', 'LostFoundBoard', 'LoveTrail', 'LunchWeek', 'Main',
   'MakeCamera', 'MakerLink', 'Marketplace', 'Me', 'MeSection', 'MediaKit', 'MediaLibrary', 'Meeting', 'MeetingNew', 'MeetingNotes', 'MeetingView', 'Meetings',

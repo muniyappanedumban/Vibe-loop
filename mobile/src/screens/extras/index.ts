@@ -523,3 +523,6 @@ Object.assign(ADDON_SCREENS, { ShopGuides });      // the drawn guides of the sh
 import { ShopBrands, ShopStoreLinks } from '../../shop/StoreLinks';
 import { ShopBannerChoice, ShopMyBanners } from '../../shop/StoreBanners';
 Object.assign(ADDON_SCREENS, { ShopStoreLinks, ShopBrands, ShopMyBanners, ShopBannerChoice });
+// Lift: send a parcel (lift + liftParcels, OFF)
+import { LiftParcel } from '../../lift/LiftParcel';
+Object.assign(ADDON_SCREENS, { LiftParcel });
