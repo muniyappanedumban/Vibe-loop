@@ -94,3 +94,26 @@ def test_another_colour_is_another_order(client, admin, gate):
     def make(same):
         with SessionLocal() as db: return create_order(db, db.get(M.User, "usr_riya"), kind="product", ref_id="prd_col", creator_id="u4", amount=4900, currency="INR", provider=None, description="d", same=same)["orderId"]
     a = make(None); assert make(lambda o: o.id == a) == a and make(lambda o: False) != a
+
+@pytest.mark.parametrize("g", G)
+def test_a_page_whose_time_is_over_is_not_given_again(client, admin, gate, g):
+    from app.money_limits import link_ttl_ms
+    h, uid, plan = ready(client, admin, g); a = buy(client, h, plan).json()["orderId"]
+    with SessionLocal() as db: db.get(M.Order, a).at -= link_ttl_ms(db, "subscription") - 60_000; db.commit()      # a minute left: too short to pay
+    r = buy(client, h, plan).json(); assert r["orderId"] != a and not r.get("reused")
+
+def test_another_price_plan_or_gateway_is_another_page(client, admin, gate):
+    h, uid, plan = ready(client, admin, "razorpay"); a = buy(client, h, plan).json()["orderId"]; assert buy(client, h, plan).json()["orderId"] == a
+    with SessionLocal() as db: db.get(M.Plan, plan).prices = {"IN": 5900}; db.commit()
+    b = buy(client, h, plan).json()["orderId"]; assert b != a and [o.amount for o in rows(uid, plan)] == [4900, 5900]
+    with SessionLocal() as db: p = M.Plan(name="Other", prices={"IN": 5900}, period="month", active=True); db.add(p); db.commit(); other = p.id
+    assert buy(client, h, other).json()["orderId"] not in (a, b)
+    ready(client, admin, "payu"); c = buy(client, h, plan).json()["orderId"]; assert c not in (a, b) and rows(uid, plan)[-1].provider == "payu" and buy(client, h, plan).json()["orderId"] == c
+
+@pytest.mark.parametrize("g", G)
+def test_two_requests_at_the_same_moment_make_one_row(client, admin, gate, g):
+    """The lock, not a look first: ten times two phones, each with its own key."""
+    h, uid, plan = ready(client, admin, g)
+    for _ in range(10):
+        with SessionLocal() as db: p = M.Plan(name="Race", prices={"IN": 4900}, period="month", active=True); db.add(p); db.commit(); pid = p.id
+        rs = together(lambda: buy(client, h, pid), lambda: buy(client, h, pid)); assert len(rows(uid, pid)) == 1, [getattr(r, "text", r) for r in rs]
