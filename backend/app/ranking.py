@@ -7,7 +7,7 @@ author per page, no long runs of one category). Negative feedback ("Not interest
 Posts with open reports at or above the safety threshold are held back from ranked feeds.
 
 Config lives in KV ns=ranking key=config, versioned (last 20 kept) so admins can roll back."""
-import math
+import math, os, time
 from sqlalchemy import select, func, Integer
 from sqlalchemy.orm import Session
 from . import models as M
@@ -157,13 +157,31 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
             "coldStart": n_views < int(cfg["coldStartViews"]),
             "friendsDial": float(dial.get("friends", 0.5)), "hypeDial": float(dial.get("hype", 0.5))}
 
+COUNTS_SEC = float(os.environ.get("RANK_COUNTS_SEC", "2"))      # 0 = asked each time
+_COUNTS: dict[str, tuple] = {}
+
+
+def _public_counts(db: Session, ids: list[str]) -> tuple[dict, dict, dict]:
+    """Reactions, comments and saves of these posts: the same number for everybody, so one worker keeps them COUNTS_SEC seconds, for the ORDER of a
+    feed only (the numbers shown under a post are counted each time). Never kept: reports, who may see what, anything about a person."""
+    from .db import among
+    now = time.monotonic(); got = {i: h for i in ids if (h := _COUNTS.get(i)) and h[0] > now} if COUNTS_SEC > 0 else {}
+    if ask := [i for i in ids if i not in got]:
+        r = dict(db.execute(select(M.PostReaction.post_id, func.count()).where(among(M.PostReaction.post_id, ask)).group_by(M.PostReaction.post_id)).all())
+        c = dict(db.execute(select(M.Comment.post_id, func.count()).where(among(M.Comment.post_id, ask), M.Comment.held == False).group_by(M.Comment.post_id)).all())  # noqa: E712
+        s = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "save", among(M.Edge.target, ask)).group_by(M.Edge.target)).all())
+        new = {i: (now + COUNTS_SEC, r.get(i, 0), c.get(i, 0), s.get(i, 0)) for i in ask}; got.update(new)
+        if COUNTS_SEC > 0:
+            if len(_COUNTS) > 20_000: _COUNTS.clear()
+            _COUNTS.update(new)
+    return tuple({i: h[k] for i, h in got.items() if h[k]} for k in (1, 2, 3))
+
+
 def engagement_counts(db: Session, ids: list[str], cfg: dict | None = None) -> dict[str, dict]:
     """cfg: the config being ranked with (a simulation passes its own); None = the stored one."""
     from .db import among
     ids = ids or [""]
-    r = dict(db.execute(select(M.PostReaction.post_id, func.count()).where(among(M.PostReaction.post_id, ids)).group_by(M.PostReaction.post_id)).all())
-    c = dict(db.execute(select(M.Comment.post_id, func.count()).where(among(M.Comment.post_id, ids), M.Comment.held == False).group_by(M.Comment.post_id)).all())  # noqa: E712
-    s = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "save", among(M.Edge.target, ids)).group_by(M.Edge.target)).all())
+    r, c, s = _public_counts(db, ids)
     rep = dict(db.execute(select(M.Report.target, func.count()).where(among(M.Report.target, ids), M.Report.status == "open").group_by(M.Report.target)).all())
     sat = {}
     if float((cfg or get_config(db))["weights"].get("satisfaction", 0) or 0) > 0:      # L1542: read only when staff gave it a weight

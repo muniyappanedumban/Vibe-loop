@@ -10,7 +10,7 @@ import secrets
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session, object_session
-from . import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_drivers as D, shop_times as T
+from . import live_eta as LE, models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_drivers as D, shop_times as T
 from .config_resolver import BASE
 from .crypto_store import decrypt, encrypt
 from .db import get_db
@@ -66,7 +66,7 @@ def of_part(o: O, p: P, s: S.ShopStore, j: ShopJob | None, vehicle: str | None, 
     if p.state == "packed": st.pop("picked_up", None)      # it came back and goes out again
     if p.state == "accepted": st.pop("packed", None)
     road = p.service in ("quick", "standard"); trip = D.about(D.metres(s.lat, s.lng, pl.get("lat"), pl.get("lng")), vehicle) if road else None; live = None
-    if j and j.state in ("picked", "at_door") and j.live and now - j.live["at"] < LIVE_MS and (m := D.metres(j.live["lat"], j.live["lng"], j.to_lat, j.to_lng)) is not None: live = {"at": j.live["at"], "left": D.about(m, vehicle)}
+    if j and j.state in ("picked", "at_door") and j.live and now - j.live["at"] < LIVE_MS and (m := D.metres(j.live["lat"], j.live["lng"], j.to_lat, j.to_lng)) is not None: live = {"at": now if (r := LE.minutes(j.live, "home", now) if j.state == "picked" else None) else j.live["at"], "left": r or D.about(m, vehicle)}
     told = j and any(x.get("to") == "late" for x in j.steps or [])      # the driver said it will take longer
     return reckon(steps=st, rule=rules(p), way=p.service, trip=trip, later=o.later_at, cook=cook, job={"live": live, "due": j.due_at if told else None} if j else None, now=now, over=p.state in S.OVER)
 
@@ -77,7 +77,7 @@ def needs(p: P) -> dict: r = rules(p); return {"handover": bool((p.quote or {}).
 
 def for_store(db: Session, u: M.User, o: O, p: P, s: S.ShopStore) -> dict:
     """On the order's own page. The code only for those who hand packets over, and only while a driver is on the way to the store."""
-    j = job_of(db, p); sealed = (p.quote or {}).get("hand"); out = {"times": None, "needs": needs(p), "handCode": None, "handStuck": False}
+    j = job_of(db, p); sealed = (p.quote or {}).get("hand"); out = {"times": None, "needs": needs(p), "handCode": None, "handStuck": False, "driver": D.seen_by_store(db, j, u) if j and j.work != "parcels" else None}
     if B.on(db, u, "shopTimesShown", s): out["times"] = of_part(o, p, s, j, vehicle_of(db, j), cooks(db, [p.id]).get(p.id))
     if sealed and p.state == "packed" and j and j.state == "taken" and u.id in B.people_of(db, s, "orders"): out |= {"handCode": decrypt(sealed), "handStuck": p.code_tries >= B.rule(db, "codeTries", s)}
     return out

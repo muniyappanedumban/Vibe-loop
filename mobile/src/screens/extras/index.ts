@@ -289,8 +289,14 @@ import { BusinessPlaces, BusinessSuppliers } from '../BusinessLists';
 Object.assign(ADDON_SCREENS, { BusinessPlaces, BusinessSuppliers });      // who a business buys from, and its branches and warehouses (bizSuppliers, bizPlaces, OFF)
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
 Object.assign(ADDON_SCREENS, { RentVehicles, ShopVehicles });      // rental shops' own vehicles (features.shopVehicles, OFF)
+import { StayFind, TravelItem } from '../Stays';
+import { TravelListings } from '../TravelListings';
+import { TravelRequests } from '../TravelRequests';
+Object.assign(ADDON_SCREENS, { StayFind, TravelItem, TravelListings, TravelRequests });      // stays, tours, parking and requests (module 41: travelListings, travelRequests, rentalRecord, OFF)
 import { RjiSites } from '../RjiSites';
 Object.assign(ADDON_SCREENS, { RjiSites })      // RAJI website helper (OFF)
+import { AdsPlan } from '../AdsPlan';
+Object.assign(ADDON_SCREENS, { AdsPlan })      // Ads Manager by plan (OFF)
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
@@ -584,6 +590,9 @@ Object.assign(ADDON_SCREENS, { AllBusiness });
 // People of a chat, a call or a class draw together (sharedBoard, OFF)
 import { SharedBoard } from '../../chat/Board';
 Object.assign(ADDON_SCREENS, { SharedBoard });
+// LoopVib Passport: profile, store, rides and parcels (loopPassport, OFF)
+import { LoopPassport } from '../LoopPassport';
+Object.assign(ADDON_SCREENS, { LoopPassport });
 // My work (employees, OFF; stays open to read and take back) and colleges (campusBuzz + institutions, OFF)
 import { MyWork } from '../MyWork';
 import { Institution, Institutions } from '../Institutions';

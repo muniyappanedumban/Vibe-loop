@@ -426,6 +426,7 @@ _MC.register("subs.extend")(lambda db, p, ap: admin_action(p["sid"], AdminActIn(
 # Server code asks has_feature(db, user, key) — never "has any subscription".
 FEATURE_KEYS = ("auto_edits", "hd_download", "watermark_free", "uhd_download", "extra_storage", "advanced_filters", "magic_filters",
                 "story_analytics", "longer_moments", "custom_moment_labels", "priority_support", "creator_tools_pro", "ad_free_glow", "business_team", "business_updates",
+                "ads_manager",      # Ads Manager in the app and on the website (ads_plan), needed only while features.adsManagerPlan is ON
                 "watch_party")      # Party: needed only while features.partyPlan is ON (admin chooses free or by plan)
 
 def plan_features(db: Session, plan_id: str) -> list[str]:

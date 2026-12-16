@@ -1,6 +1,8 @@
 import { WordResults } from './CommentLinks';
 import { useSwitch, t as $t, useConfig } from '../lib/config';
 import type { Check } from '../lib/businessPlans';
+import { AdsPlanLine, NeedsAdsPlan } from './AdsPlan';
+import { usePayShown } from '../lib/payShown';
 import { OutreachLeads } from '../ads/outreachLeads';
 import { FormGroups, LeadChatBtn } from '../ads/leadChat';
 import { useStyles } from '../theme/useStyles';
@@ -59,6 +61,7 @@ export function Business({ navigation }: any) {
   const st = useStyles(make_st, 'screens.Business.st');
   const rjiAds = useConfig(x => (x.cfg.features as any)?.rji === true && (x.cfg.features as any)?.rjiAds === true);      // owner 12 Dec: RAJI helps inside Ads Manager (OFF by default)
   const payOpen = useConfig(x => (x.cfg.features as any)?.money === true && (x.cfg.features as any)?.ads === true);      // payments closed: drafts only, and the page says so
+  const topups = usePayShown('ad_topup');      // owner 17 Dec, Z2: no top-up is seen unless the admin switched it on
   const held = useAdOptions()?.on.hold === true;
   const acc = useLoad<any>('/business/account'); const list = useLoad<any>(acc.d ? '/business/campaigns' : null, [acc.d?.id]); const { toast, show } = useToast();
   const [f, setF] = useState<any>({ businessName: '', email: '', category: 'local', phone: '', website: '', taxId: '' }); const [busy, setBusy] = useState(false);
@@ -91,6 +94,7 @@ export function Business({ navigation }: any) {
       <View style={{ alignSelf: 'flex-start', marginTop: -6, marginBottom: S.md }}><SandboxBadge /></View>
       <CompanyRow navigation={navigation} />
       <BizToolsCard navigation={navigation} />
+      <AdsPlanLine navigation={navigation} />
       {rjiAds ? <Card style={{ marginBottom: S.md }}><Row icon="spark" title={$t("app.screens.Business.rji_suggests", "RAJI suggests an audience, budget and ad text")} sub={$t("app.screens.Business.rji_suggests_sub", "A draft for you to check; nothing is sent or spent")} onPress={() => navigation.navigate('RjiAds')} /></Card> : null}
       {acc.err ? <LoadError msg={acc.err.msg} onRetry={acc.reload} /> : !a ? <SkeletonCard media={false} /> : (<>
         <Card>
@@ -108,14 +112,14 @@ export function Business({ navigation }: any) {
           </Card></FadeInUp>)) : <Card><Text style={T.small}>{$t("app.screens.Business.no_campaigns_yet_create_one_it_starts_as", "No campaigns yet. Create one — it starts as a draft until you submit it for review.")}</Text></Card>}
         </CollapsibleSection>
         <CollapsibleSection screen="Business" id="wallet" index={1} title={$t("app.screens.Business.ad_wallet", "Ad wallet")} summary={inr(a.wallet)}>
-        <Card>
+        {!topups ? <Card><Text style={T.body}>{$t('app.screens.Business.in_wallet', 'In your ad wallet: {x}').replace('{x}', inr(a.wallet))}</Text></Card> : <Card>
           <Text style={T.h3}>{$t("app.screens.Business.add_funds", "Add funds")}</Text>
           {!payOpen ? <Text style={[T.small, { marginTop: 4 }]}>{$t("app.screens.Business.payments_closed", "Payments are not open yet. You can prepare campaigns now; they are kept as drafts.")}</Text> : <><View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-end', marginTop: 8 }}>
             <View style={{ flex: 1 }}><Field label={`Amount (min ${inr(a.policy?.minTopup)})`} value={topup} onChangeText={v => setTopup(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" /></View>
             <Btn small title={busy ? '…' : 'Pay'} icon="cash" disabled={busy || a.status !== 'verified'} onPress={addFunds} style={{ marginBottom: 12 }} />
           </View>
           {a.status !== 'verified' ? <Text style={T.small}>{$t("app.screens.Business.funds_can_be_added_once_your_business_is", "Funds can be added once your business is verified.")}</Text> : null}</>}
-        </Card>
+        </Card>}
         </CollapsibleSection>
         <CollapsibleSection screen="Business" id="billing" index={2} title={$t("app.screens.Business.billing_leads", "Billing & leads")}>
         <Card>
@@ -136,7 +140,8 @@ const PLACES: [string, string][] = [['feed', 'Glow stream'], ['explore', 'Roam']
 type AdBundle = { name: string; line: string; placements: string[]; days: number; price: number };
 const INTERESTS = ['Food', 'Travel', 'Comedy', 'Music', 'Art', 'Finance', 'Tech', 'Sports', 'Fitness', 'Fashion', 'Gaming', 'Movies', 'Books', 'Education', 'Nature', 'Life'];
 /** The four-step easy ad while the admin has it on; a post or profile to promote, and "Use the full form", open the six-step form. */
-export function BusinessCampaignNew(p: any) {
+export function BusinessCampaignNew(p: any) { return <NeedsAdsPlan navigation={p.navigation}><CampaignNew {...p} /></NeedsAdsPlan>; }
+function CampaignNew(p: any) {
   const o = useAdOptions(), [full, setFull] = useState(false); const pre = !!(p.route?.params?.postId || p.route?.params?.kind);
   if (full || pre || o === null) return <CampaignForm {...p} o={o} />;
   return o === undefined ? <Screen><Header title={$t("app.screens.Business.new_campaign", "New campaign")} /><SkeletonCard media={false} /></Screen> : o.on.easy ? <EasyAd o={o} navigation={p.navigation} start={p.route?.params?.easy} full={() => setFull(true)} /> : <CampaignForm {...p} o={o} />;
@@ -376,6 +381,7 @@ function SetUpBusiness({ what, navigation }: { what: string; navigation: any }) 
 }
 
 export function BusinessBilling({ navigation }: any) {
+  const topups = usePayShown('ad_topup');      // off: it shows only to switch off what is on
   const b = useLoad<any>('/business/billing'); const inv = useLoad<any>('/business/invoices'); const { toast, show } = useToast(); const [f, setF] = useState<any>(null); const [busy, setBusy] = useState(false);
   useEffect(() => { if (b.d && !f) setF({ gstin: b.d.gstin ?? '', stateCode: b.d.stateCode ?? '', spendLimitMonth: b.d.spendLimitMonth != null ? String(b.d.spendLimitMonth / 100) : '', rechargeOn: !!b.d.recharge?.on, rechargeBelow: String((b.d.recharge?.below ?? 0) / 100), rechargeAmount: String((b.d.recharge?.amount ?? 0) / 100) }); }, [b.d]);
   const save = async () => { setBusy(true); try { await call('PUT', '/business/billing', { gstin: f.gstin.trim(), stateCode: f.stateCode.trim(), spendLimitMonth: f.spendLimitMonth ? Math.round(Number(f.spendLimitMonth) * 100) : null, rechargeOn: f.rechargeOn, rechargeBelow: Math.round(Number(f.rechargeBelow || 0) * 100), rechargeAmount: Math.round(Number(f.rechargeAmount || 0) * 100) }); show('Billing saved'); b.reload(); } catch (e: any) { show(e.message, 'err'); } finally { setBusy(false); } };
@@ -394,7 +400,7 @@ export function BusinessBilling({ navigation }: any) {
           <Field label={$t("app.screens.Business.state_code_2_digits", "State code (2 digits)")} value={f.stateCode} onChangeText={v => setF({ ...f, stateCode: v.replace(/\D/g, '').slice(0, 2) })} keyboardType="number-pad" />
           <Text style={[T.h3, { marginTop: 8 }]}>{$t("app.screens.Business.spend_controls", "Spend controls")}</Text>
           <Field label={$t("app.screens.Business.monthly_spend_limit_blank_none", "Monthly spend limit (₹, blank = none)")} value={f.spendLimitMonth} onChangeText={v => setF({ ...f, spendLimitMonth: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" />
-          <Row icon="undo" title={$t("app.screens.Business.auto_recharge", "Auto-recharge")} sub={$t("app.screens.Business.top_up_automatically_when_the_wallet_run", "Top up automatically when the wallet runs low")} right={<Toggle value={f.rechargeOn} onChange={v => setF({ ...f, rechargeOn: v })} label={$t("app.screens.Business.auto_recharge", "Auto-recharge")} />} />
+          {topups || f.rechargeOn ? <Row icon="undo" title={$t("app.screens.Business.auto_recharge", "Auto-recharge")} sub={$t("app.screens.Business.top_up_automatically_when_the_wallet_run", "Top up automatically when the wallet runs low")} right={<Toggle value={f.rechargeOn} onChange={v => setF({ ...f, rechargeOn: v })} label={$t("app.screens.Business.auto_recharge", "Auto-recharge")} />} /> : null}
           {f.rechargeOn ? <View style={{ flexDirection: 'row', gap: 8 }}><View style={{ flex: 1 }}><Field label={$t("app.screens.Business.when_below", "When below (₹)")} value={f.rechargeBelow} onChangeText={v => setF({ ...f, rechargeBelow: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" /></View><View style={{ flex: 1 }}><Field label={$t("app.screens.Business.add", "Add (₹)")} value={f.rechargeAmount} onChangeText={v => setF({ ...f, rechargeAmount: v.replace(/[^0-9]/g, '') })} keyboardType="number-pad" /></View></View> : null}
           <Btn title={busy ? 'Saving…' : 'Save billing'} disabled={busy} onPress={save} />
         </Card>

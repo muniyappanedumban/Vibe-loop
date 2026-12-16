@@ -108,6 +108,8 @@ KEPT = {
     "Elder Mode's photos (elder_mode.py): pictures from the person's own chats with the name of who sent them, as the chat itself shows": ["GET /me/elder/photos"],
     "rental shops' vehicles (shop_vehicles.py, vibeloop1): the name is the vehicle's model, the shop is a checked business; no person is named": [
         "GET /org/vehicles", "POST /org/vehicles", "PATCH /org/vehicles/{vid}", "GET /travel/rentals"],
+    "stays, tours and parking (mobility.py, vibeloop7): the name is the room, tour or parking place, the shop is a checked business; no person is named": [
+        "GET /org/listings", "POST /org/listings", "PATCH /org/listings/{lid}", "GET /travel/listings"],
     "a pet's care plan (pet_care.py, vibeloop10): the pet's name, for the pet's own owner only": ["GET /pets/plan/{pid}"],
     "a One Tap answer (onetap_requests.py, vibeloop3): only the two sides of that request; the buyer's name comes from _names, the notice goes to the buyer alone, only if they said yes, and says nothing of the request": [
         "POST /onetap/requests/{rid}/answer"],
@@ -136,7 +138,7 @@ KEPT = {
     "Ads Manager ad groups (tab vibeloop3): PUT /business/campaigns/{cid}/groups answers the campaign's owner with their own groups, placements, targeting words and their own creatives; nobody else is named": [
         "PUT /business/campaigns/{cid}/groups"],
     "Glow Business (R169, tab vibeloop3): the plan tiers are LoopVib's own plans set by staff (plan_json names no person); PUT /business/community answers the business owner with a Town they run themselves (community_of checks owner_id), so nobody else is named": [
-        "GET /business/plan-tiers", "PUT /business/community"],
+        "GET /business/plan-tiers", "GET /business/ads-plan", "PUT /business/community"],
     "the person's own capsules: every capsule on these routes is the caller's own (owner_id == the caller), so capsule_json/who names only them; names nobody else (R167-08, tab vibeloop7)": [
         "GET /vibe-capsules", "POST /vibe-capsules", "POST /vibe-capsules/place", "POST /vibe-capsules/{cid}/arrived"],
     "the person's own: their avatar picture made for themselves, and their own Zap-count choice; neither names anybody else (tab vibeloop6)": [
@@ -484,6 +486,8 @@ KEPT = {
     "More on an answer to one's own lead form, read by vibeloop4: form names, tags, tasks and steps, only for the form's owner (_own, _resp); who answered is not in it": [
         "GET /lead-forms/{fid}/more", "POST /lead-forms/{fid}/responses/{rid}/undo"],
     "Message plans of one's own business (biz_plan.py, vibeloop3): the names are the plan's, its list's and one's own business; who gets it is only a number, worked out after gone_for": ["GET /me/message-plans", "PUT /me/message-plans/{pid}", "POST /me/message-plans/{pid}/{what}"],
+    "LoopVib Passport and LoopVib's own invoice to a store, read by vibeloop4 (17 Dec): the passport here is the caller's own (somebody else's is /users/{id}/loop-passport, which asks gone_for and the blocks); the invoice names the store and LoopVib, for the store's own people": [
+        "GET /me/loop-passport", "GET /me/loop-passport/file", "GET /shop/stores/{sid}/fee-papers/{month}"],
     "One's own special accounts (special_accounts.py, vibeloop2, 17 Dec; nobody else read it yet): the levels are names staff wrote; the one person named is the contact at LoopVib, left out when no longer staff, stopped or leaving (gone_for). The month is numbers only": [
         "GET /me/special"],
     "One's own folders with RAJI (raji_folders.py, vibeloop2, 17 Dec; nobody else read it yet): titles of one's own chats with RAJI, drafts, films, notes, files and pages; nobody else's words or name": [

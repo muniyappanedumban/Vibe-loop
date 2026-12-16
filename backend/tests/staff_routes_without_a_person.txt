@@ -338,3 +338,6 @@
 /admin/business-pages/{oid}/stop
 /admin/case-files/bizpage/{cid}/{name}
 /admin/pages/{slug}/later
+/admin/money/cash/{what}
+/admin/money/pay-times/{kind}
+/admin/money/see/{what}

@@ -20,7 +20,8 @@ export function TrustedSeal({ size = 18 }: { size?: number }) {
 
 /** What the business account says (GET /business/account, vibeloop8): read here, never invented. */
 export type TrustAccount = { trustedBusiness?: unknown; trustcheckSlab?: unknown; advertiserKind?: unknown };
-export function TrustcheckPage({ showType, account }: { showType: boolean; account: TrustAccount }) {
+/** pay: paid checks are switched on for this person. Off: no price and no paid check to start; what was started and the documents stay. */
+export function TrustcheckPage({ showType, account, pay }: { showType: boolean; account: TrustAccount; pay: boolean }) {
   const cat = useLoad(getCatalogue, []);
   const vault = useLoad(getVaultDocs, []);
   const needs = useLoad(getNeeds, []);
@@ -36,7 +37,8 @@ export function TrustcheckPage({ showType, account }: { showType: boolean; accou
   const last = checks.data?.available ? latestTrustcheck(checks.data.data) : null;
   const ids = serverDocs ? liveDocIds(serverDocs) : [];
   const priced = slabs.find(s => s.key === chosen)?.price != null;   // never start a check whose price nobody has published
-  const canStart = !!catalogue && !!serverDocs && checks.data?.available === true;
+  const canPay = pay || slabs.find(s => s.key === chosen)?.price === 0;
+  const canStart = canPay && !!catalogue && !!serverDocs && checks.data?.available === true;
   const start = () => a.run(async () => {
     if (!catalogue) return;
     if (!agree) throw new Error('Please read the notice and agree first.');
@@ -58,7 +60,7 @@ export function TrustcheckPage({ showType, account }: { showType: boolean; accou
       {last && <p>Your check: <Status s={last.status} />{last.reason ? <span className="muted small"> {last.reason}</span> : null}</p>}
       <div className="cards choice" role="radiogroup" aria-label="Trustcheck slab">{slabs.map(s => (
         <button key={s.key} type="button" role="radio" aria-checked={chosen === s.key} className="card choice__opt" onClick={() => setPick(s.key)}>
-          <b>{s.name}</b>{s.price === null ? <span className="muted">Price not published yet</span> : <span className="choice__price">{rupees(s.price)}</span>}<span className="muted small">{s.note} · one time · incl. GST</span>
+          <b>{s.name}</b>{!pay && s.price !== 0 ? null : s.price === null ? <span className="muted">Price not published yet</span> : <span className="choice__price">{rupees(s.price)}</span>}<span className="muted small">{s.note}{pay ? ' · one time · incl. GST' : ''}</span>
         </button>))}</div>
       <h2>Documents (from your Trust Vault)</h2>
       {vault.data && !vault.data.available && <p className="muted small">Trust Vault is turned off right now, so every document shows as not added.</p>}

@@ -3,21 +3,27 @@
 Money is in paise, whole numbers, rounded half up. An amount the admin hasn't set is None: that fee is not charged and `notSet` names it. No price is written here.
   Fee rules   pick() finds the one rule that counts for a person, store, brand, plan, kind, place or way of delivery; fee() works it out. The closest rule wins,
               also when it is OFF, so a fee can be off for one store only. Commission rules on creators' sales stay in ledger.py; GST sums stay in gst.py.
+              A rule may have steps (by order value and distance) and may work only at some hours, on some days or while many orders wait.
+  EXTRA       night, festival, weather, demand: each its own line, from the store in Quick and from the buyer elsewhere, or as the rule says; all together never above extra_most.
+  quick_cost  what bringing a Quick order costs. The store pays what the buyer did not (owner, 16 Dec: Vibe Store).
   quote()     the whole price before paying, by store and together. agreed() refuses when anything changed since the buyer saw it.
   to_open()   what a store or driver pays to begin. The whole sum goes back when the answer is no.
   settle()    what a store gets for its part. refund() what goes back, with the GST for the credit note: parts always add up to the whole.
   Wallet      one list of lines, oldest first, only LoopVib's own plans and fees. put() is safe to repeat. A penalty needs a person's decision."""
-import hashlib, json
+import hashlib, json, re
+from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 from .gst import split_inclusive
 
-BUYER, OPENING = ("buyer_fee", "packing", "delivery", "courier"), ("first", "checking", "opening", "plan", "self_delivery")
-KINDS = (*BUYER, *OPENING, "sale_fee", "late_renewal", "post_fee", "first_place", "banner", "lift_person", "lift_driver", "lift_open", "driver_pay")      # driver_pay: the one amount here that goes to somebody, see shop_pay.driver_pay
+EXTRA = ("night", "festival", "weather", "demand"); LIMITS = ("leastOrder", "mostOrder", "mostMetres", "perHour")
+BUYER, OPENING = ("buyer_fee", "packing", "delivery", "courier", *EXTRA), ("first", "checking", "opening", "plan", "self_delivery")
+KINDS = (*BUYER, *OPENING, "sale_fee", "late_renewal", "post_fee", "first_place", "banner", "lift_person", "lift_driver", "lift_open", "driver_pay", "quick_cost", "extra_most", "limits")      # driver_pay: the one amount here that goes to somebody, see shop_pay.driver_pay
 LIFT = ("lift_person", "lift_driver", "lift_open")      # lift_money.py
 WEIGHT = {"person": 512, "store": 256, "brand": 128, "plan": 64, "category": 32, "pin": 16, "city": 8, "zone": 4, "state": 2, "way": 1, "service": 1, "side": 0.5, "level": 96, "slot": 40, "size": 0.25, "media": 0.125, "unit": 0.0625, "area": 4}
 SERVICES = ("standard", "quick", "courier", "collect", "bike", "auto", "car", "way", "parcel")      # the last five: Lift
 WAYS = ("loopvib", "outside", "store")      # paid in LoopVib; on the store's own website or app; straight to the store
 OURS = ("sale_fee", "buyer_fee")      # no payment through us: none of these, unless a rule names that way
+DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun"); IST = timezone(timedelta(minutes=330))
 MOST = 10_000_000_00      # one crore rupees: a slip of the finger, not a price
 
 def whole(v, name: str, least: int = 0, most: int = MOST) -> int:
@@ -37,7 +43,7 @@ def share(total: int, parts: list[int]) -> list[int]:
 def tax_in(gross: int, bps: int) -> int: return split_inclusive(gross, bps)[1]
 
 # ---- fee rules ----
-NUMBERS = {"amount": MOST, "bps": 10_000, "least": MOST, "most": MOST, "freeFrom": MOST, "perKm": MOST, "freeMetres": 1_000_000, "perKg": MOST, "freeGrams": 10_000_000, "gstBps": 4_000}
+NUMBERS = {"amount": MOST, "bps": 10_000, "least": MOST, "most": MOST, "freeFrom": MOST, "perKm": MOST, "freeMetres": 1_000_000, "perKg": MOST, "freeGrams": 10_000_000, "gstBps": 4_000, "busyFrom": 100_000, "leastOrder": MOST, "mostOrder": MOST, "mostMetres": 1_000_000, "perHour": 100_000}
 
 def check_rule(r: dict) -> dict:
     """A rule as the admin saves it, or 422. A saved rule never changes: end it (until) and make another, so an old order keeps its own."""
@@ -48,8 +54,46 @@ def check_rule(r: dict) -> dict:
     if (s := (r.get("scope") or {}).get("service")) and not set([s] if isinstance(s, str) else s) <= set(SERVICES): raise HTTPException(422, "Unknown way of delivery")
     if (s := (r.get("scope") or {}).get("way")) and not set([s] if isinstance(s, str) else s) <= set(WAYS): raise HTTPException(422, "Unknown way to order")
     if r.get("least") is not None and r.get("most") is not None and r["least"] > r["most"]: raise HTTPException(422, "The smallest fee is more than the biggest")
+    if r.get("leastOrder") is not None and r.get("mostOrder") is not None and r["leastOrder"] > r["mostOrder"]: raise HTTPException(422, "The smallest order is more than the biggest")
+    if r["kind"] == "limits" and not any(r.get(k) is not None for k in LIMITS) and r.get("on") is True: raise HTTPException(422, "Give at least one limit")
+    if r["kind"] != "limits" and any(r.get(k) is not None for k in LIMITS): raise HTTPException(422, "Smallest and biggest order, distance and orders an hour belong to Order limits")
+    if r["kind"] in LIFT and any(r.get(k) is not None for k in (*TIMED, "steps")): raise HTTPException(422, "Steps, hours and days are for the shop's fees")
+    if r.get("steps") is not None: check_steps(r["steps"])
+    if r.get("hours") is not None and not (isinstance(r["hours"], (list, tuple)) and len(r["hours"]) == 2 and all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 1440 for x in r["hours"]) and r["hours"][0] != r["hours"][1]): raise HTTPException(422, "Hours: like 22:00-06:00")
+    if r["kind"] != "banner" and r.get("days") is not None and not (isinstance(r["days"], list) and 0 < len(r["days"]) <= 60 and all(isinstance(d, str) and (d in DAYS or _date(d)) for d in r["days"])): raise HTTPException(422, "Days: mon, tue, ... or dates like 2027-01-14")
+    if r.get("payer") not in (None, "store", "buyer") or (r.get("payer") and r["kind"] not in EXTRA): raise HTTPException(422, "Who pays: the store or the buyer, for night, festival, weather and demand")
+    if r["kind"] == "quick_cost" and (r.get("scope") or {}).get("service") not in (None, "quick", ["quick"]): raise HTTPException(422, "The store pays the delivery only in Quick")
     if r.get("until") and r["until"] <= r.get("from", 0): raise HTTPException(422, "It ends before it starts")
     return r
+
+TIMED = ("hours", "days", "busyFrom")
+def _date(d: str) -> bool:
+    try: return bool(re.fullmatch(r"\d{4}-\d\d-\d\d", d)) and bool(datetime.strptime(d, "%Y-%m-%d"))
+    except ValueError: return False
+
+def check_steps(ss) -> None:
+    """Price steps: [{from: order value, upTo: metres or None for any distance, amount}]. The same step twice would leave it open which one counts."""
+    if not isinstance(ss, list) or not 0 < len(ss) <= 60: raise HTTPException(422, "Give 1 to 60 steps")
+    for x in ss:
+        if not isinstance(x, dict) or set(x) - {"from", "upTo", "amount"}: raise HTTPException(422, "A step is: order value, distance, price")
+        whole(x.get("from"), "Order value"); whole(x.get("amount"), "Price of the step")
+        if x.get("upTo") is not None: whole(x["upTo"], "Distance", 1, 1_000_000)
+    if len({(x["from"], x.get("upTo")) for x in ss}) != len(ss): raise HTTPException(422, "The same step is there twice")
+
+def step(ss: list[dict], base: int, metres: int) -> dict | None:
+    """The step that counts: of those that reach this far, the highest order value that is met, then the shortest distance. None: no step reaches it."""
+    ok = [x for x in ss if x["from"] <= base and (x.get("upTo") is None or metres <= x["upTo"])]
+    return min(ok, key=lambda x: (-x["from"], x["upTo"] if x.get("upTo") is not None else MOST), default=None)
+
+def now_is(r: dict, where: dict, at: int) -> bool:
+    """Hours (India, also over midnight), days, and how many orders wait for each free delivery person. Nothing given: always."""
+    if r["kind"] == "banner": return True      # "days" of a banner package is how many days it has
+    t = datetime.fromtimestamp(at / 1000, IST) if r.get("hours") or r.get("days") else None
+    if h := r.get("hours"):
+        m = t.hour * 60 + t.minute
+        if not (h[0] <= m < h[1] if h[0] < h[1] else m >= h[0] or m < h[1]): return False
+    if (d := r.get("days")) and DAYS[t.weekday()] not in d and t.strftime("%Y-%m-%d") not in d: return False
+    return r.get("busyFrom") is None or (where.get("busy") or 0) >= r["busyFrom"]
 
 def fits(scope: dict | None, where: dict) -> bool:
     for k, want in (scope or {}).items():
@@ -61,17 +105,19 @@ def _live(x: dict, at: int) -> bool: return x.get("from", 0) <= at and (not x.ge
 
 def pick(rules: list[dict], kind: str, where: dict, at: int) -> dict | None:
     """The closest rule that is in time; of two equally close ones the newer. An OFF rule counts: it switches the fee off there."""
-    ok = [r for r in rules if r["kind"] == kind and _live(r, at) and fits(r.get("scope"), where)]
+    ok = [r for r in rules if r["kind"] == kind and _live(r, at) and fits(r.get("scope"), where) and now_is(r, where, at)]
     if kind in OURS and "loopvib" not in (w if isinstance(w := where.get("way", "loopvib"), (list, tuple, set)) else (w,)): ok = [r for r in ok if (r.get("scope") or {}).get("way")]
-    r = max(ok, key=lambda r: (sum(WEIGHT[k] for k in r.get("scope") or {}), r.get("from", 0), str(r.get("id"))), default=None)
+    r = max(ok, key=lambda r: (sum(WEIGHT[k] for k in r.get("scope") or {}) + sum(0.03 for k in TIMED if r.get(k) is not None), r.get("from", 0), str(r.get("id"))), default=None)
     return r if r and r.get("on") is True else None
 
-def is_set(r: dict) -> bool: return any(r.get(k) is not None for k in ("amount", "bps", "perKm", "perKg"))
+def is_set(r: dict) -> bool: return any(r.get(k) is not None for k in ("amount", "bps", "perKm", "perKg", "steps"))
 
 def fee(r: dict | None, base: int = 0, metres: int = 0, grams: int = 0) -> int:
     """The fee as the admin wrote it, before GST is added where the rule says it comes on top."""
     if not r or not is_set(r) or (r.get("freeFrom") is not None and base >= r["freeFrom"]): return 0
-    n = (r.get("amount") or 0) + half_up(base * (r.get("bps") or 0), 10_000)
+    s = step(r["steps"], base, metres) if r.get("steps") else None
+    if s and s["amount"] == 0: return 0      # a free step is free, whatever else the rule has
+    n = (s["amount"] if s else r.get("amount") or 0) + half_up(base * (r.get("bps") or 0), 10_000)
     n += half_up(max(0, metres - (r.get("freeMetres") or 0)) * (r.get("perKm") or 0), 1000) + half_up(max(0, grams - (r.get("freeGrams") or 0)) * (r.get("perKg") or 0), 1000)
     if r.get("least") is not None: n = max(n, r["least"])
     return min(n, r["most"]) if r.get("most") is not None else n
@@ -81,8 +127,35 @@ def line(rules: list[dict], kind: str, where: dict, at: int, gst: bool = True, *
     r = pick(rules, kind, where, at)
     if not r: return None
     if not is_set(r): return {"kind": kind, "gross": 0, "tax": 0, "bps": 0, "rule": r.get("id"), "notSet": True}
+    if r.get("ownFree") and where.get("own"): return {"kind": kind, "gross": 0, "tax": 0, "bps": 0, "rule": r.get("id")}      # the store brings it itself: no delivery charge
     n, bps = fee(r, **on), (r.get("gstBps") or 0) if gst else 0; tax = half_up(n * bps, 10_000) if r.get("gstOnTop") else tax_in(n, bps)
     return {"kind": kind, "gross": n + tax if r.get("gstOnTop") else n, "tax": tax, "bps": bps, "rule": r.get("id")}
+
+def _times(rules: list[dict], w: dict, at: int, on: dict) -> tuple[list[dict], list[dict]]:
+    """Night, festival, weather, demand: (what the buyer pays, what the store pays). Together never above extra_most, and each stays its own line."""
+    got = [({**l, "payer": r.get("payer") or ("store" if w.get("service") == "quick" else "buyer")}) for k in EXTRA if (r := pick(rules, k, w, at)) and (l := line(rules, k, w, at, **on)) and l["gross"]]
+    cap = pick(rules, "extra_most", w, at); most = fee(cap, **on) if cap and is_set(cap) else None
+    if most is not None and sum(l["gross"] for l in got) > most:
+        for l, n in zip(got, share(most, [l["gross"] for l in got])): l["tax"] = half_up(l["tax"] * n, l["gross"]); l["gross"] = n
+    got = [l for l in got if l["gross"]]; cut = lambda who: [{k: v for k, v in l.items() if k != "payer"} for l in got if l["payer"] == who]  # noqa: E731
+    return cut("buyer"), cut("store")
+
+def limits(rules: list[dict], where: dict, at: int) -> dict:
+    r = pick(rules, "limits", where, at); return {k: r[k] for k in LIMITS if r.get(k) is not None} if r else {}
+
+def outside(lim: dict, goods: int, metres: int, collect: bool = False) -> dict | None:
+    """Why this part is outside the admin's limits: {why, amount}. Collecting has no distance."""
+    if lim.get("leastOrder") and goods < lim["leastOrder"]: return {"why": "least", "amount": lim["leastOrder"], "more": lim["leastOrder"] - goods}
+    if lim.get("mostOrder") is not None and goods > lim["mostOrder"]: return {"why": "most", "amount": lim["mostOrder"]}
+    if not collect and lim.get("mostMetres") is not None and metres > lim["mostMetres"]: return {"why": "far", "metres": lim["mostMetres"]}
+    return None
+
+def next_step(rules: list[dict], kind: str, where: dict, at: int, base: int, metres: int, grams: int = 0) -> dict | None:
+    """How much more to buy for a cheaper or free delivery: {more, fee}. None: nothing better comes."""
+    r = pick(rules, kind, where, at)
+    if not r or not is_set(r) or (r.get("ownFree") and where.get("own")): return None
+    now = fee(r, base, metres, grams); marks = sorted({x["from"] for x in r.get("steps") or [] if x["from"] > base} | ({r["freeFrom"]} if (r.get("freeFrom") or 0) > base else set()))
+    return next(({"more": m - base, "fee": f} for m in marks if (f := fee(r, m, metres, grams)) < now), None)
 
 # ---- offers ----
 def offer_off(o: dict, goods: int, where: dict, at: int) -> int:
@@ -93,9 +166,10 @@ def offer_off(o: dict, goods: int, where: dict, at: int) -> int:
 
 def check_offer(r: dict, own: bool) -> dict:
     """What an offer gives, or 422. own: a store's own offer, so it is about its own products only."""
-    if bad := set(r) - {"amount", "bps", "most", "leastOrder", "freeDelivery", "scope"}: raise HTTPException(422, f"Unknown: {sorted(bad)[0][:40]}")
+    if bad := set(r) - {"amount", "bps", "most", "leastOrder", "freeDelivery", "scope", "perPerson"}: raise HTTPException(422, f"Unknown: {sorted(bad)[0][:40]}")
     for k, most in (("amount", MOST), ("bps", 10_000), ("most", MOST), ("leastOrder", MOST)):
         if r.get(k) is not None: whole(r[k], k, 1, most)
+    if r.get("perPerson") is not None: whole(r["perPerson"], "Uses for one person", 1, 1000)
     if not (r.get("amount") or r.get("bps") or r.get("freeDelivery") is True): raise HTTPException(422, "Say what the offer gives")
     sc = r.get("scope") or {}; may = {"pin", "city", "state", "category", "service"} | (set() if own else {"store", "person", "brand", "plan"})
     if not isinstance(sc, dict) or set(sc) - may: raise HTTPException(422, "Unknown place or group")
@@ -121,7 +195,7 @@ def quote(parts: list[dict], rules: list[dict], where: dict, at: int, offers: li
     if len({p["store"] for p in parts}) != len(parts): raise HTTPException(422, "One part for each store")
     out, missing = [], set()
     for p in parts:
-        w = {**where, **{k: p[k] for k in ("store", "brand", "plan", "category", "service") if p.get(k) is not None}, "way": p.get("way") or "loopvib"}; gst, own = p.get("gst", True) is not False, bool(p.get("selfDelivery"))
+        w = {**where, **{k: p[k] for k in ("store", "brand", "plan", "category", "service") if p.get(k) is not None}, "way": p.get("way") or "loopvib", "own": bool(p.get("selfDelivery")), "busy": p.get("busy") or 0}; gst, own = p.get("gst", True) is not False, bool(p.get("selfDelivery"))
         if w["way"] not in WAYS: raise HTTPException(422, "Choose how to order")
         if p.get("service") not in SERVICES: raise HTTPException(422, "Choose how it comes")
         if not p["items"]: raise HTTPException(400, "The cart is empty")
@@ -133,13 +207,18 @@ def quote(parts: list[dict], rules: list[dict], where: dict, at: int, offers: li
         goods = sum(i["gross"] for i in items); whole(goods, "Products"); on = {"base": goods, "metres": whole(p.get("metres") or 0, "Distance"), "grams": whole(p.get("grams") or 0, "Weight")}
         carry = None if p["service"] == "collect" else "courier" if p["service"] == "courier" else "delivery"
         extra = {k: l for k in ("packing", carry) if k and (l := line(rules, k, w, at, gst or not (k == "packing" or own), **on))}; missing |= {k for k, l in extra.items() if l.get("notSet")}
-        carried = extra[carry]["gross"] if carry in extra else 0
+        carried = extra[carry]["gross"] if carry in extra else 0; ours_pays: list[dict] = []
+        if carry == "delivery" and not own:
+            more, ours_pays = _times(rules, w, at, on); extra |= {l["kind"]: l for l in more}
+            if w["service"] == "quick" and (c := line(rules, "quick_cost", w, at, **on)):
+                if c.get("notSet"): missing.add("quick_cost")
+                elif (n := c["gross"] - carried) > 0: ours_pays = [{**c, "gross": n, "tax": half_up(c["tax"] * n, c["gross"])}, *ours_pays]
         o, off, free = _offer(list(offers), goods, carried, w, at, code)
         for i, cut in zip(items, share(off, [i["gross"] for i in items])): i["off"] = cut; i["pay"] = i["gross"] - cut; i["tax"] = tax_in(i["pay"], i["bps"])
         if free: extra[carry] = {**extra[carry], "full": carried, "gross": 0, "tax": 0}
         sale = line(rules, "sale_fee", w, at, base=goods - (off if not o or o.get("by") != "loopvib" else 0))
         out.append({"store": p["store"], "service": p["service"], "way": w["way"], "gst": gst, "selfDelivery": own, "items": items, "goods": goods, "off": off, "freeDelivery": free, "offer": {"id": o["id"], "by": o.get("by") or "store"} if o else None,
-                    "extra": list(extra.values()), "saleFee": sale, "total": goods - off + sum(l["gross"] for l in extra.values())})
+                    "extra": list(extra.values()), "saleFee": sale, **({"storePays": ours_pays} if ours_pays else {}), "total": goods - off + sum(l["gross"] for l in extra.values())})
     ways = [p["way"] for p in out]; paid = [p for p in out if p["way"] == "loopvib"] or out; buyer = line(rules, "buyer_fee", {**where, "way": ways}, at, base=sum(p["goods"] for p in paid))
     if buyer and buyer.get("notSet"): missing.add("buyer_fee")
     q = {"at": at, "parts": out, "buyerFee": buyer, "full": sum(i["full"] for p in out for i in p["items"]), "goods": sum(p["goods"] for p in out), "off": sum(p["off"] for p in out),
@@ -193,11 +272,12 @@ def settle(part: dict, *, self_delivery: bool | None = None, cash_with: str = "g
     tax = sum(i["tax"] for i in part["items"]) - sum(l["tax"] for l in lines)
     ex = {l["kind"]: l["gross"] - sum(g["gross"] for g in gone if g["kind"] == l["kind"]) for l in part["extra"]}; packing = ex.pop("packing", 0); carry = sum(ex.values())
     f, base = part["saleFee"], part["goods"] - (0 if ours else part["off"]); fee_, fee_tax = (half_up(f["gross"] * sold, base), half_up(f["tax"] * sold, base)) if f and base else (0, 0)
+    pays = sum(l["gross"] for l in part.get("storePays") or [])      # the delivery of a Quick order that the buyer did not pay
     free = part["freeDelivery"]      # the store's own free delivery is its cost when we carry; ours is paid to a store that carries itself
     carried = carry + (free if ours else 0) if self_delivery else (0 if ours else -free)
     tcs, tds = half_up((goods - tax) * (tcs_bps or 0), 10_000), half_up((goods - tax) * (tds_bps or 0), 10_000); took = goods + packing + carry if cash_with == "store" else 0
     return {"sold": sold, "goods": goods, "gift": gift, "packing": packing, "delivery": carried, "fee": fee_, "feeTax": fee_tax, "tcs": tcs, "tds": tds, "tookCash": took,
-            "toStore": sold + packing + carried - fee_ - tcs - tds - took, "forCarrying": 0 if self_delivery else carry + free}
+            "toStore": sold + packing + carried - fee_ - tcs - tds - took - pays, "forCarrying": 0 if self_delivery else carry + free + pays, "storePays": pays}
 
 # ---- wallets of stores and drivers ----
 IN, OUT = ("add", "give_back"), ("plan", "fee", "self_delivery", "penalty", "late_renewal", "paper_fee", "leave", "returned")      # returned: a top-up that went back through the payment company

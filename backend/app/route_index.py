@@ -32,6 +32,11 @@ def _words(route) -> set | None:
     return None if s is None else {s}
 
 
+def warm(app) -> None:
+    """Makes the index before the server takes its first visitor. Left to the first request it took 7 to 18 seconds, and the whole process answered nobody meanwhile."""
+    if (go := getattr(app.router, "warm", None)) is not None: go()
+
+
 def install(router) -> None:
     """Puts the index in front of this app's router. A route added later is seen: the index is made again when the list changes."""
     cls = type(router); state = {"key": None, "words": [], "small": {}}
@@ -52,4 +57,5 @@ def install(router) -> None:
             scope.setdefault("router", self)      # names and links are still looked up in the whole list
             parts = route_path(scope).split("/", 2)
             await cls.app(small(self, parts[1] if len(parts) > 1 and not parts[0] else ""), scope, receive, send)
+    router.warm = lambda: small(router, "")
     router.__class__ = Indexed; router.middleware_stack = router.app if getattr(router, "middleware_stack", None) is not None else None

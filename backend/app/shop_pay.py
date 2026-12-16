@@ -402,29 +402,29 @@ def bill_json(db: Session, o: O, ps: list[P]) -> dict:
             "taxes": d["taxes"], "total": d["total"], "tax": d["tax"], "words": PA.words(d), "credit": d["kind"] == "credit", "test": d["test"]} for d in ds], "pdf": f"/shop/orders/{o.id}/bill?format=pdf"}
 
 def _bill(db: Session, o: O, ps: list[P], fmt: str):
-    if fmt != "pdf": return bill_json(db, o, ps)
+    if fmt == "json": return bill_json(db, o, ps)
     ds = [_buyer(db, o, d) for p in ps for d in papers(db, p)]
     if not ds: raise HTTPException(404, "The bill comes when the order is packed")
-    from .invoice_pdf import render_shop
-    return Response(render_shop(ds), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{o.number}.pdf"', "Cache-Control": "no-store"})
+    from .paper_files import bill
+    return bill(ds, fmt, o.number)
 
 @router.get("/shop/orders/{oid}/bill")
-def my_bill(oid: str, format: Literal["json", "pdf"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def my_bill(oid: str, format: Literal["json", "pdf", "xlsx", "png"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     o = db.get(O, oid)
     if not o or o.buyer_id != u.id: raise HTTPException(404, "Not found")
     return _bill(db, o, list(db.scalars(select(P).where(P.order_id == o.id).order_by(P.at, P.id))), format)
 
 @router.get("/shop/stores/{sid}/orders/{pid}/bill")
-def store_bill(sid: str, pid: str, format: Literal["json", "pdf"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def store_bill(sid: str, pid: str, format: Literal["json", "pdf", "xlsx", "png"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The store's own bill of one order. LoopVib's bill to the buyer isn't part of it, and the buyer's address is only on it while the order runs."""
     from .shop_base import store_of
     store_of(db, u, sid, ("orders", "accounts")); p = db.get(P, pid)
     if not p or p.store_id != sid: raise HTTPException(404, "Not found")
     o = db.get(O, p.order_id); ds = [d for d in papers(db, p) if d["who"] == sid]
     if not ds: raise HTTPException(404, "The bill comes when the order is packed")
-    if format == "pdf":
-        from .invoice_pdf import render_shop
-        return Response(render_shop([_buyer(db, o, d) if p.state not in S.OVER else d for d in ds]), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{o.number}.pdf"', "Cache-Control": "no-store"})
+    if format != "json":
+        from .paper_files import bill
+        return bill([_buyer(db, o, d) if p.state not in S.OVER else d for d in ds], format, o.number)
     j = bill_json(db, o, [p]); return {**j, "papers": [x for x, d in zip(j["papers"], papers(db, p)) if d["who"] == sid], "pdf": f"/shop/stores/{sid}/orders/{pid}/bill?format=pdf"}
 
 
@@ -438,7 +438,7 @@ def _fee_at(db: Session, o: O, p: P) -> int:
 
 def _booked(x: dict, q: dict, backs: list[dict], cash: str) -> dict:
     """The journal's lines of one delivered part. They add up to nothing, with and without money back."""
-    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; carry_tax = MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] != "packing") * carry, sum(l["gross"] for l in q["extra"] if l["kind"] != "packing") or 1) if carry else 0
+    ours = bool(q["offer"] and q["offer"]["by"] == "loopvib"); gone = sum(b["gross"] for b in backs); carry = x["forCarrying"]; pays = x.get("storePays") or 0; carry_tax = sum(l["tax"] for l in q.get("storePays") or []) + MO.half_up(sum(l["tax"] for l in q["extra"] if l["kind"] != "packing") * (carry - pays), sum(l["gross"] for l in q["extra"] if l["kind"] != "packing") or 1) if carry else 0
     paid = q["total"] - gone; gift = x["gift"] + (q["freeDelivery"] if ours else 0)
     lines = {"adjustments_expense": gift, OWED_TO: -x["toStore"], "revenue_commission": -(x["fee"] - x["feeTax"] + carry - carry_tax), "tax_payable": -(x["feeTax"] + carry_tax + x["tcs"] + x["tds"])}
     if cash != "store": lines[HELD if cash == "gateway" else "receivable"] = paid
@@ -563,7 +563,7 @@ def store_money(sid: str, cursor: int | None = None, limit: int = Query(50, ge=1
     store_of(db, u, sid, "accounts"); sums = dict(db.execute(select(SE.state, func.sum(SE.amount)).where(SE.store_id == sid).group_by(SE.state)).all()); now = sum(x.amount for x in ready_rows(db, sid))
     rows = list(db.execute(select(SE, O.number).join(P, P.id == SE.part_id).join(O, O.id == P.order_id).where(SE.store_id == sid, *([SE.at < cursor] if cursor else [])).order_by(SE.at.desc()).limit(limit)))
     return {"coming": int(sums.get("waiting") or 0) + int(sums.get("held") or 0) + int(sums.get("ready") or 0) - now, "ready": now, "next": rows[-1][0].at if len(rows) == limit else None,
-            "items": [{"id": x.id, "order": n, "partId": x.part_id, "state": x.state, "at": x.at, "ref": x.ref, "left": x.amount, **{k: x.sums.get(k) for k in ("comes", "sentAt", "sold", "packing", "delivery", "fee", "feeTax", "tcs", "tds", "tookCash", "toStore", "sent")}} for x, n in rows]}
+            "items": [{"id": x.id, "order": n, "partId": x.part_id, "state": x.state, "at": x.at, "ref": x.ref, "left": x.amount, **{k: x.sums.get(k) for k in ("comes", "sentAt", "sold", "packing", "delivery", "fee", "feeTax", "tcs", "tds", "tookCash", "storePays", "toStore", "sent")}} for x, n in rows]}
 
 def send(db: Session, store_id: str, ref: str, by: str) -> int:
     """Everything that is ready for this store went out together: released by the payment company, or sent by hand for cash our delivery people took. What the store owes us is counted off first; an order with an open complaint waits."""
@@ -687,7 +687,9 @@ def sweep(db: Session) -> dict:
         for sid in list(db.scalars(select(SE.store_id).where(SE.state == "ready").distinct().limit(500))):
             ids = ready_rows(db, sid)
             if ids and all(x.sums.get("test") for x in ids) and (m := sum(x.amount for x in ids)) > 0 and not too_small(db, m): send(db, sid, sandbox.ref("SH", ",".join(sorted(x.id + str(x.sums.get("times")) for x in ids))), "sandbox")
-    db.commit(); return n
+    db.commit()
+    from .shop_fee_papers import sweep as fee_papers
+    n["feePapers"] = fee_papers(db); return n
 
 
 # ---------------------------------------------------------------- the cash book
@@ -752,17 +754,21 @@ def stop_offer(sid: str, oid: str, u: M.User = Depends(write_limit("shop")), db:
 # ---------------------------------------------------------------- reports of one store
 MINE = ("store_sales", "store_fees", "to_stores", "gst", "money_back", "cash_book", "plans", "opening")
 
-def file(name: str, rows: list[dict], fmt: str, filename: str):
-    t = PA.table(name, rows)
+def file(name: str, rows: list[dict], fmt: str, filename: str): return file_of(PA.table(name, rows), fmt, filename)
+def file_of(t: dict, fmt: str, filename: str):
     if fmt == "json": return t
     if fmt == "pdf":
         from .invoice_pdf import render_table
         return Response(render_table(t), media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="{filename}.pdf"', "Cache-Control": "no-store"})
+    if fmt == "png":
+        from .paper_files import table_png
+        try: return Response(table_png(t), media_type="image/png", headers={"Content-Disposition": f'attachment; filename="{filename}.png"', "Cache-Control": "no-store"})
+        except ValueError: raise HTTPException(409, "Too long for one picture. Take the PDF or Excel, or fewer days")
     from .csv_safe import as_asked, sheet
     return as_asked(Response("﻿" + sheet([t["header"], *t["rows"], t["total"]]), media_type="text/csv; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{filename}.csv"', "Cache-Control": "no-store"}), fmt)
 
 @router.get("/shop/stores/{sid}/reports/{name}")
-def store_report(sid: str, name: str, day: str = Query(..., max_length=10), kind: str = Query("month", max_length=10), to: str | None = Query(None, max_length=10), format: Literal["json", "csv", "xlsx", "pdf"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def store_report(sid: str, name: str, day: str = Query(..., max_length=10), kind: str = Query("month", max_length=10), to: str | None = Query(None, max_length=10), format: Literal["json", "csv", "xlsx", "pdf", "png"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .shop_base import store_of
     from .shop_reports import rows
     s = store_of(db, u, sid, "owner" if name in ("plans", "opening") else "accounts")

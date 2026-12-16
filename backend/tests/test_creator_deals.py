@@ -81,7 +81,8 @@ def test_an_agency_does_only_what_is_ticked(client, riya, brand, agent, on, monk
     mine = _quotes(client, riya)[0]; assert mine["byAgency"] and client.post(f"/me/quotes/{eid}/send", headers=riya).json()["state"] == "sent" and len(_quotes(client, brand)) == 1
     assert client.post(f"/me/enquiries/{eid}/quote", headers=agent, json=Q).status_code == 409      # not over what the creator sent
     monkeypatch.setitem(BASE["features"], "creatorAgency", False); assert enq().status_code == 404; on("creatorAgency"); assert enq().status_code == 200      # setitem drops the cached config
-    assert client.delete(f"/me/team/{aid}", headers=riya).status_code == 200 and enq().status_code == 404 and client.get("/me/agency", headers=agent).json()["creators"] == []
+    gone = client.delete(f"/me/team/{aid}", headers=riya)
+    assert gone.status_code == 200 and enq().status_code == 404 and client.get("/me/agency", headers=agent).json()["creators"] == []
 
 def test_small_groups_are_never_shown(client, riya, admin, on, monkeypatch):
     on(); rid = _id(client, riya); r = client.get("/me/similar-creators", headers=riya).json(); assert "group" not in r

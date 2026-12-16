@@ -5,6 +5,7 @@ _first = os.environ.get("VL_CONFTEST_PID") != str(os.getpid()); os.environ["VL_C
 if _first: os.environ["SEED_PASSWORD"] = "Aa1" + secrets.token_urlsafe(24)      # new every run; never a fixed value
 from tests.db_guard import apply as _guard
 if _refused := _guard(os.environ): pytest.exit(_refused, returncode=4)   # before the app is imported or anything connects
+os.environ["RANK_COUNTS_SEC"] = "0"      # a test that reacts and looks at the order at once sees its own reaction
 os.environ.setdefault("SANDBOX_MONEY", "0")  # tests exercise the real "not configured" paths; sandbox tests switch it on explicitly
 # Parallel runs (pytest -n N): every xdist worker gets its own database (<name>_gw0, _gw1, …) so the per-test
 # drop/create/seed in the `client` fixture never races another worker. Created on first use; tables come from create_all.

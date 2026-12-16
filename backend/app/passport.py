@@ -20,16 +20,20 @@ TITLE = {"glow": "Glow creator card", "hush": "Hush card", "combined": "Hush + G
 NOTE = "Profile card. Not an identity document or official verification."
 
 
-def card(db: Session, u: M.User, variant: str) -> dict:
+def card_link(db: Session, u: M.User) -> str | None:
+    """The public profile's address, only when others can open it."""
     from .config_resolver import resolve
     from .public_site import _visible_user
+    site = ((resolve(db, u).get("links") or {}).get("site") or "").rstrip("/"); return f"{site}/@{u.handle.lstrip('@')}" if site and _visible_user(u) else None
+
+def card(db: Session, u: M.User, variant: str) -> dict:
     from .realtime import feature
     from .trust import add_seals
     if feature(db, u, "creatorPassport") is not True: raise HTTPException(404, "Not available")
-    p = u.profile or {}; site = ((resolve(db, u).get("links") or {}).get("site") or "").rstrip("/")
+    p = u.profile or {}
     n = lambda *w: db.scalar(select(func.count()).select_from(M.Edge).where(M.Edge.kind == "follow", *w)) or 0  # noqa: E731
     d = {"id": u.id, "variant": variant, "title": TITLE[variant], "name": u.name, "handle": u.handle, "memberSince": u.created_at, "note": NOTE, "bio": "",
-         "link": f"{site}/@{u.handle.lstrip('@')}" if site and _visible_user(u) else None}
+         "link": card_link(db, u)}
     if variant != "hush":
         d["bio"] = (u.bio or "")[:160]; d["tagline"] = (p.get("tagline") or "")[:80]
         from .profile_parts import shown_numbers

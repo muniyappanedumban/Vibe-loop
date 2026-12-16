@@ -330,6 +330,8 @@ def subscribe(b: SubscribeIn, req: Request, u: M.User = Depends(current_user), d
     if not p or not p.active: raise HTTPException(404, "Plan not found")
     from .plan_pause import paused
     if paused(db, u.id): raise HTTPException(409, "Your plan is paused. Start it again in My plan first")
+    from .ads_plan import covered
+    if why := covered(db, u, p.id): raise HTTPException(409, why)
     pr = price_for(db, p.prices or {}, country_of(u))
     if not pr: raise HTTPException(400, "This plan has no price for your country")
     from .plan_extras import area_price; pr = area_price(db, u, p.id, pr)       # R54: offered here? the same offer price as the list
