@@ -80,6 +80,13 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "listen together (more_chat.py, vibeloop5): only for people of that chat; _listen asks gone_for before it names who is listening, and who added a song is an id. The scan reaches publish_msg through get_conv's own calls": [
+        "GET /conv/{cid}/listen", "POST /conv/{cid}/listen"],
+    "all my chat files (more_chat.py, vibeloop5): only files of chats the caller is in now; the one name is the chat's title, as the chat list shows it (chats stay for the other side); who sent a file is an id": [
+        "GET /me/files/all"],
+    "keep this chat private (more_chat.py, vibeloop5): the note in the chat names only the caller, who just pressed it, through publish_msg, whose rules hold": ["PUT /conv/{cid}/private"],
+    "a plan that renews by itself (pay_saved.py, vibeloop5): the caller's own plan and saved way to pay; the name renewal() gives is the plan's": [
+        "GET /me/subscription/auto-renew", "PUT /me/subscription/auto-renew"],
     "the Business API (biz_api.py, vibeloop4): key_view and tpl_view name the business's own keys and templates, not people; a send goes to one customer who said yes or wrote first, through send_into (blocks and leaving checked there)": [
         "GET /business/api", "POST /business/api/keys", "PUT /business/api/keys/{kid}", "DELETE /business/api/keys/{kid}", "POST /business/api/keys/{kid}/rotate",
         "POST /business/api/templates", "GET /business-api/templates", "POST /business-api/messages"],
