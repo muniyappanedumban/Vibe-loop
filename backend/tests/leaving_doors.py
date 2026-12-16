@@ -465,4 +465,6 @@ KEPT = {
         "DELETE /own-together/{cid}",      # its starter ends it: the answer is only "no order"
         "PUT /live-location/{sid}", "POST /me/all-bills/{source}/{bid}/share", "POST /shop/parcels"],
     "Long posts, read by vibeloop9: every post passes the feed's own _base and _visible before its writer is named": ["GET /reads"],
+    "RAJI in Lift and an order read aloud, read by vibeloop10 (16 Dec). Both take their people only from lift.search and lift.work, which ask lift._hidden first (leaving, stopped or blocked is left out). /ask and /voice name a driver's first name from that search, places of our map, and the caller's own orders without the other side's name; /sorted gives order ids; /words gives places, distance and money and never a name": [
+        "POST /lift/raji/ask", "POST /lift/raji/voice", "GET /lift/raji/sorted", "GET /me/rings/{rid}/words"],
 }

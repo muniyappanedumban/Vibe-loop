@@ -332,6 +332,9 @@ class LookIn(BaseModel): fine: bool      # true: the page is all right and comes
 def looked(h: str, b: LookIn, a: M.User = Depends(perm("config")), db: Session = Depends(get_db)):
     r = db.get(M.KV, (REPORT, h)); c = db.get(M.KV, (CARD, h))
     if r is None or c is None: raise HTTPException(404, "Not found")
+    from .staff_security import outside_zones, staff_zones
+    if (who := r.value["owner"]) == a.id: raise HTTPException(403, "Somebody else must decide about your own invitation")
+    if (z := staff_zones(db, a)) and outside_zones(db, z, who): raise HTTPException(403, "Your admin access doesn't cover this person's state")
     if b.fine: r.value = {**r.value, "fine": True}
     else:
         row = db.scalar(select(M.KV).where(M.KV.ns == NS, M.KV.key == c.value["item"]).with_for_update())
