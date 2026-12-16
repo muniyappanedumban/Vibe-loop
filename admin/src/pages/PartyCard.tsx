@@ -13,6 +13,7 @@ const SWITCHES: [string, string, string][] = [
   ['partyJoin', 'Join by code', 'A code or link; the host lets people in, removes, mutes or locks.'],
   ['partyInvite', 'Invites', 'A contact or a mobile number. They must accept, and nobody learns who owns a number.'],
   ['partyTalk', 'Chat in a party', 'People write and reply beside the video. Words are passed on and not kept.'],
+  ['partyWindow', 'Small window', 'The party goes on in a small window over other pages. Never for a locked chat.'],
   ['partyRaji', 'RAJI in a party', 'A RAJI button on the party page. Needs RAJI.'],
   ['partyPlan', 'By plan', 'Off: free. On: only plans that include Watch together.'],
   ['videosLayout', 'New Videos layout', 'Even buttons, and RAJI help at the top left.'],
@@ -36,7 +37,7 @@ export function PartyCard() {
   return <Card title="Party: watch together">
     <p className="muted">People watch one video at the same moment. To limit a row to plans, places or one person, open it on the Features page.</p>
     {msg ? <p role="status" className="small">{msg}</p> : null}
-    {sw.error ? <p className="muted">{sw.error}</p> : !sw.data ? <p className="muted">Loading…</p> : <table className="tbl"><tbody>{SWITCHES.map(([k, l, d], i) => <tr key={k}><td><b>{l}</b><br /><span className="muted small">{d}{on(k) && i > 0 && i < 8 && !on('watchParty') ? ' Waiting for the main switch.' : ''}</span></td>
+    {sw.error ? <p className="muted">{sw.error}</p> : !sw.data ? <p className="muted">Loading…</p> : <table className="tbl"><tbody>{SWITCHES.map(([k, l, d], i) => <tr key={k}><td><b>{l}</b><br /><span className="muted small">{d}{on(k) && i > 0 && i < 9 && !on('watchParty') ? ' Waiting for the main switch.' : ''}</span></td>
       <td><button className={on(k) ? 'btn' : 'btn ghost'} role="switch" aria-checked={on(k)} aria-label={l} disabled={busy} onClick={() => save(`Turn ${on(k) ? 'off' : 'on'}: ${l}.`, reason => api(`/admin/features/center/${k}/switch`, { method: 'PUT', body: { on: !on(k), reason } }), sw.reload)}>{on(k) ? 'On' : 'Off'}</button></td></tr>)}</tbody></table>}
     <h4>Limits</h4>
     {q.error ? <p className="muted">{q.error}</p> : !now || !was ? <p className="muted">Loading…</p> : <>

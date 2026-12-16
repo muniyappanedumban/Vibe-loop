@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
 import { MagicAdmin } from './MagicAdmin';
+import { StudioDesk } from './StudioDesk';
+import { StudioTemplatesCard } from './StudioTemplatesCard';
 import { WatermarkCard } from './WatermarkCard';
-import { TOOL_TEXT, perDayProblem, toolRows, type Tool } from '../studioTools';
+import { TOOL_TEXT, filmProblem, perDayProblem, toolRows, type Tool } from '../studioTools';
 
 type Dl = { cleanFree: boolean; watermarkRequired: boolean };
 type Layer = Record<string, unknown> & { studioTools?: Record<string, Partial<Tool>>; downloads?: Partial<Dl> };
@@ -22,7 +24,7 @@ export function StudioAdmin() {
   }, []);
   useEffect(() => { load(); }, [load]);
   const set = (k: string, v: Partial<Tool>) => { setRows(r => r && { ...r, [k]: { ...r[k], ...v } }); setDirty(d => new Set(d).add(k)); };
-  const save = async () => { if (!rows) return; const bad = Object.values(rows).map(t => perDayProblem(t.perDay)).find(Boolean); if (bad) { setMsg(bad); return; }
+  const save = async () => { if (!rows) return; const bad = Object.values(rows).map(t => perDayProblem(t.perDay) ?? filmProblem(t)).find(Boolean); if (bad) { setMsg(bad); return; }
     setBusy(true); setMsg(null);
     try { const base: Layer = { ...((await api<{ layers: Record<string, Layer> }>('/admin/config/layers')).layers.base ?? {}) };   // read again: only the tools changed here are replaced
       await api('/admin/config/base', { method: 'PUT', body: { ...base, studioTools: { ...(base.studioTools ?? {}), ...Object.fromEntries([...dirty].map(k => [k, rows[k]])) } } });
@@ -32,15 +34,17 @@ export function StudioAdmin() {
       await api('/admin/config/base', { method: 'PUT', body: { ...base, downloads: { ...DL, ...(base.downloads ?? {}), [k]: !dl[k] } } });
       await load(); setMsg('Saved (versioned, kept in the history)'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <div className="grid">
+    <StudioDesk /><StudioTemplatesCard />
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <Card title="Studio tools and limits">
       <p className="muted small">Nothing here shows to people until Studio jobs (features.studioJobs) is on. Higher export quality can also depend on a person's plan.</p>
       {rows ? <><div style={{ overflowX: 'auto' }}><table className="tbl"><thead><tr><th>Tool</th><th>On</th><th>Glow</th><th>Hush</th><th>Best quality</th><th>Per person, per day</th></tr></thead><tbody>
-        {Object.entries(rows).map(([k, t]) => <tr key={k}><td>{TOOL_TEXT[k]}</td>
+        {Object.entries(rows).filter(([k]) => k !== 'project').map(([k, t]) => <tr key={k}><td>{TOOL_TEXT[k]}</td>
           {(['on', 'glow', 'hush'] as const).map(f => <td key={f}><Toggle label={`${TOOL_TEXT[k]}: ${f}`} on={t[f]} onClick={() => set(k, { [f]: !t[f] })} /></td>)}
           <td>{k === 'export' ? <select aria-label={`${TOOL_TEXT[k]}: best quality`} value={t.maxQuality} onChange={e => set(k, { maxQuality: e.target.value })}>{(h?.qualities ?? [t.maxQuality]).map(x => <option key={x}>{x}</option>)}</select> : '-'}</td>
           <td><input aria-label={`${TOOL_TEXT[k]}: per day`} type="number" min={0} max={1000} value={t.perDay} onChange={e => set(k, { perDay: Number(e.target.value) })} /></td></tr>)}
-      </tbody></table></div><button className="btn sm mt" disabled={busy || !dirty.size} onClick={save}>Save tools</button></> : <p className="muted">Loading…</p>}
+      </tbody></table></div>
+      <button className="btn sm mt" disabled={busy || !dirty.size} onClick={save}>Save tools</button></> : <p className="muted">Loading…</p>}
     </Card>
     {dl ? <Card title="Downloads of Glow media">
       <p className="muted small">Only while media downloads (features.mediaDownloads) are on, and only for Drops whose author lets others save them. The author always gets their own file without a watermark. Hush media can never be downloaded.</p>

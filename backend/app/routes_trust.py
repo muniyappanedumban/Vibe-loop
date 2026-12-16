@@ -236,8 +236,12 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     left = [] if forget_first(db, uid) else ["safe arrival watchers"]   # first, and in its own transaction
     if not erase_extra._try(db, "trust vault", lambda: __import__("app.trust", fromlist=["erase"]).erase(db, uid)): left.append("trust vault")   # R123: blobs before the rows that name them
     if not erase_extra._try(db, "telling the others", lambda: _tell_owners(db, uid)): left.append("telling the others")   # before the rows go
+    kept = []      # before the rows are unlinked: both find them by the person. What fails keeps its links, so the next try still finds them
+    for part, file in (("lift", "lift"), ("shop", "shop_erase")):
+        if not erase_extra._try(db, part, lambda: __import__(f"app.{file}", fromlist=["erase"]).erase(db, uid)): left.append(part); kept.append(part + "_")      # noqa: B023
     done = {t for t, _ in PURGE_DELETE}
     todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
+    todo = [(t, c) for t, c in todo if not t.startswith(tuple(kept))]
     for _ in range(2):   # twice: a row another of these tables still pointed at can be deleted once that one is gone
         todo = [(t, c) for t, c in todo if not erase_extra._try(db, f"{t}.{c}", lambda: db.execute(text(_clear_sql(t, c)[0]), {"u": uid, **_clear_sql(t, c)[1]}))]
     left += [f"{t}.{c}" for t, c in todo]

@@ -48,7 +48,7 @@ def _size(b: str, src: str) -> tuple[int, int]:
 def _mark(b: str, src: str, job: dict, tmp: str) -> str | None:
     """The watermark the person was told about, as a picture the engine reads (it has no PNG); None: this file carries none."""
     w = job.get("watermark") or {}
-    if job["type"] not in ("export", "cut_video", "colour", "shrink", "gif") or w.get("mark", "none") == "none": return None
+    if job["type"] not in ("export", "cut_video", "colour", "shrink", "gif", "project") or w.get("mark", "none") == "none": return None
     from PIL import Image
     from . import image_limits  # noqa: F401
     from .db import SessionLocal
