@@ -8,6 +8,7 @@ import { KIT } from '../App';
 import { api, useApi } from '../api';
 import { TravelRoute } from './TravelRoute';
 import { TravelGo } from './TravelGo';
+import { TravelLines } from './TravelLines';
 import { TravelLocal } from './TravelLocal';
 import { numbersProblem, MOST, type Num } from '../stateNumbers';
 
@@ -57,6 +58,7 @@ export function TravelPage() {
       <City3dCard />
       <TravelRoute />
       <TravelGo />
+      <TravelLines />
       <TravelLocal />
       <StateNumbers run={run} busy={busy} />
       <Desk run={run} busy={busy} />
