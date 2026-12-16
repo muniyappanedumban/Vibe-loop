@@ -154,7 +154,7 @@ def vehicles(db: Session, a: M.User, q: SA.Ask) -> dict:
     rows = db.execute(select(V, M.User, SD).join(M.User, M.User.id == V.user_id).outerjoin(SD, SD.user_id == V.user_id).where(V.state == tab, *w).order_by(V.sent_at, V.id).offset(off).limit(q.limit + 1)).all(); paid = _opened(db, [v.id for v, _, _ in rows])
     return {"tabs": VTAB, "head": ["Driver", "Vehicle", "Place", "Their papers", "Opening fee", "Sent"], "next": _page(rows, q, off), "note": "Licence and other papers are checked once, on “Drivers”. Here: is this the vehicle of those papers, and is it fit for people?",
             "rows": [{"id": v.id, "cells": [_name(u), f"{KIND[v.kind].replace(' lift', '')}, {v.name}", d.town if d else "", _papers(d), paid.get(v.id, "Not paid"), {"at": v.sent_at} if v.sent_at else ""]} for v, u, d in rows[:q.limit]]}
-def _papers(d: SD | None) -> str: return {"open": "Accepted", "waiting": "To check", "refused": "Sent back", "paused": "Paused", "blocked": "Blocked"}.get(d.state if d else "", "Not sent yet")
+def _papers(d: SD | None) -> str: return dict(open="Accepted", waiting="To check", refused="Sent back", paused="Paused", blocked="Blocked").get(d.state if d else "", "Not sent yet")
 def _opened(db: Session, ids: list[str]) -> dict[str, str]: return {f.vehicle_id: {"paid": "Paid", "back": "Went back"}.get(f.state, "Not paid") for f in db.scalars(select(FEE).where(FEE.kind == "open", FEE.vehicle_id.in_(ids)).order_by(FEE.at))} if ids else {}
 @SA.one("lift-vehicles")
 def vehicle(db: Session, a: M.User, rid: str) -> dict | None:
@@ -172,7 +172,7 @@ def vehicle_do(db: Session, a: M.User, rid: str, action: str, reason: str, _v: d
     if action == "open" and (not d or d.state != "open"): raise HTTPException(409, "Accept the driver's papers first, on “Drivers”")
     v = F.decide_vehicle(db, a, rid, action, reason); m = F.money()
     if action == "refused" and m and hasattr(m, "vehicle_refused"): m.vehicle_refused(db, v, reason)      # the opening amount goes back, once
-    return {"said": {"open": "Allowed", "refused": "Sent back", "paused": "Paused. A running lift is finished"}[action]}
+    return {"said": dict(open="Allowed", refused="Sent back", paused="Paused. A running lift is finished")[action]}
 @SA.tile
 def _wait(db: Session, a: M.User, w: SA.Where) -> dict | None:
     f = w.sql(SD.state_code, SD.state_code); n = db.scalar(select(func.count()).select_from(V).outerjoin(SD, SD.user_id == V.user_id).where(V.state == "waiting", *([] if f is None else [f])))
