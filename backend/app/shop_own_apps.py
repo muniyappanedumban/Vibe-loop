@@ -115,7 +115,7 @@ def _counts(db: Session, ids: list[str]) -> dict[str, dict[str, int]]:
     return out
 def _brand_fields(b: Brand | None = None) -> list[dict]: return [_f("name", "Brand", must=True, value=b.name if b else None), _f("website", "Link: their page, app page or website", must=True, note="https://", value=b.website if b else None)]
 
-@SA.desk("other-brands", "Other brands", area="config", group="Links", by_place=False)
+@SA.desk("other-brands", "Other brands", area="config", group="Links", by_place=False, busy=lambda db: True)
 def brands(db: Session, a: M.User, q: SA.Ask) -> dict:
     if not SA._may(db, a, "marketing"): raise HTTPException(403, "Brands are for staff of marketing")
     off = int(q.after) if q.after.isdigit() else 0; w = [Brand.ownership != "own", *([Brand.name.icontains(q.q, autoescape=True)] if q.q else [])]; rows = list(db.scalars(select(Brand).where(*w).order_by(Brand.name, Brand.id).offset(off).limit(q.limit + 1))); n = _counts(db, [b.id for b in rows])
