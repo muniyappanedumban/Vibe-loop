@@ -112,7 +112,7 @@ export function RjiLearn({ navigation }: any) {
 
 type ToolRow = { id: string; name: string; on: boolean; opens: string };
 type Digest = { available: boolean; summary: string | null; actions: string[]; times: { text: string }[]; note: string | null };
-type Research = { answer: string | null; yourNotes: { id: string; text: string }[]; help: { title: string | null; answer: string } | null; note: string };
+type Research = { answer: string | null; yourNotes: { id: string; text: string; from?: 'raji' | 'notes' }[]; help: { title: string | null; answer: string } | null; note: string };
 type Vid = { id: string; text: string };
 /** RAJI Intelligence: the approved tools in one place. Each tool shows only while its own admin switch is on. */
 export function RjiTools({ navigation }: any) {
@@ -144,7 +144,7 @@ export function RjiTools({ navigation }: any) {
       <Field label={$t('app.screens.RjiTools.question', 'Your question')} value={q} onChangeText={setQ} />
       <Btn small disabled={busy || q.trim().length < 3} title={$t('app.screens.RjiTools.ask', 'Find the answer')} onPress={() => run(call<Research>('POST', '/rji/tools/research', { q }).then(setRs))} />
       {rs ? <View style={{ marginTop: 10 }}>{rs.answer ? <Text style={[T.body, { color: k.ink }]}>{rs.answer}</Text> : null}
-        {rs.yourNotes.map(n => <Row key={n.id} title={n.text} sub={$t('app.screens.RjiTools.fromnote', 'From your RAJI notes')} />)}
+        {rs.yourNotes.map(n => <Row key={n.id} title={n.text} sub={n.from === 'notes' ? $t('app.screens.RjiTools.frommine', 'From your notes') : $t('app.screens.RjiTools.fromnote', 'From your RAJI notes')} />)}
         {rs.help ? <Row title={rs.help.title ?? $t('app.screens.RjiTools.helppage', 'Help page')} sub={rs.help.answer} /> : null}
         <Text style={[T.small, { color: k.soft }]}>{rs.note}</Text></View> : null}</Card>
     {f.rjiVideoSearch === true ? <Card><Text style={[T.tiny, { color: k.soft }]}>{$t('app.screens.RjiTools.video', 'FIND A VIDEO BY ITS WORDS')}</Text>

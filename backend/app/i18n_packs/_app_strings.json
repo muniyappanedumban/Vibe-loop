@@ -15167,5 +15167,10 @@
   "app.components.OnTv.small": "Make the player small",
   "app.components.PlayerHost.tv": "Play on a TV",
   "app.screens.PlayerSettings.tv": "Play on a TV",
-  "app.screens.PlayerSettings.tv_note": "A button in the player. It looks for a TV only when you press it."
+  "app.screens.PlayerSettings.tv_note": "A button in the player. It looks for a TV only when you press it.",
+  "app.screens.RajiPaper.paper": "Paper",
+  "app.screens.RajiPaper.kept": "Kept in your notes",
+  "app.screens.RajiPaper.keep": "Keep the words in my notes",
+  "app.screens.RajiPaper.keptfind": "Ask RAJI tools to find it later, in your own words.",
+  "app.screens.RjiTools.frommine": "From your notes"
 }
