@@ -424,4 +424,12 @@ KEPT = {
         "GET /business/ads/options", "POST /business/campaigns/{cid}/creatives", "POST /business/creatives/{crid}/copy", "PUT /business/creatives/{crid}"],
     "Wed 12:00 cut (15 Dec), read by vibeloop8. Pet care answers the pet's owner with their own pet and the feelings they kept (_own: owner only)": [
         "GET /pets/care/{pid}"],
+    "Shop (16 Dec), read by vibeloop3. What a buyer sees of stores and products: every list and page asks shop_view.visible or shop_base.seller_gone first, which leave out a store whose owner is blocked either way, suspended or leaving; a line in the cart keeps only the product's name and says it isn't sold any more": [
+        "GET /shop/cart", "GET /shop/home", "GET /shop/kinds", "GET /shop/my-shops", "GET /shop/near", "GET /shop/offers", "GET /shop/points", "GET /shop/stores/{sid}", "POST /shop/checkout", "POST /shop/orders", "PUT /shop/cart", "PUT /shop/cart/lines", "POST /shop/addresses"],
+    "Shop, read by vibeloop3. A store and its own people (shop_base.store_of, the same 404 for everybody else): their own store, products and sizes; a buyer's name in an order goes through gone_for (routes_shop_store.part_json). A buyer may still cancel an order that was begun": [
+        "GET /shop/mine", "GET /shop/stores/{sid}/products", "PATCH /shop/stores/{sid}", "PATCH /shop/stores/{sid}/products/{pid}", "POST /shop/stores", "POST /shop/stores/{sid}/close", "POST /shop/stores/{sid}/open", "POST /shop/stores/{sid}/orders/{pid}/{step}", "POST /shop/stores/{sid}/pause", "POST /shop/stores/{sid}/products", "POST /shop/stores/{sid}/products/many", "POST /shop/stores/{sid}/send", "PUT /shop/stores/{sid}/products/{pid}/variants", "POST /shop/orders/{oid}/parts/{pid}/cancel"],
+    "Shop for a business's own program, read by vibeloop3: a key reaches only the stores of its business, never one whose owner is leaving (shop_keys._store), and an order shows no name, address or phone": [
+        "GET /business-api/shop/stores", "GET /business-api/shop/stores/{sid}/orders", "GET /business-api/shop/stores/{sid}/products", "POST /business-api/shop/stores/{sid}/orders/{pid}/{step}", "POST /business-api/shop/stores/{sid}/products"],
+    "Photos of a chat order, read by vibeloop3: only its buyer and its shop, and a write asks gone_for and blocks first (shop_proof._open)": [
+        "POST /biz-orders/{oid}/proof", "POST /biz-orders/{oid}/proof/answer"],
 }
