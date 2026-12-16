@@ -12,7 +12,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .realtime import feature
-from .security import audit, current_user
+from .security import current_user
 
 SWITCH, LEAST = "planChangeNow", 100      # a payment under ₹1 can't be made
 router = APIRouter()
@@ -80,7 +80,7 @@ def on_paid(db: Session, o: M.Order) -> bool:
     """From mark_paid. True when the order was a change: the plan changes, the renewal date stays."""
     x = parts(o.note)
     if o.kind != "subscription" or not x: return False
-    from .routes_subs import event, fmt, life, notify
+    from .routes_subs import event, fmt, life
     db.flush(); s = db.get(M.Subscription, x[0], with_for_update=True, populate_existing=True)
     if not s or s.status != "active" or s.order_id != x[2] or s.renews_at <= M.now_ms():      # renewed, changed or ended since: the money bought nothing
         from .pay_orders import alert
