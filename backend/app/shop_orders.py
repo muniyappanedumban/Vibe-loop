@@ -161,7 +161,9 @@ def _driver(db: Session, o: O, p: P, s: S.ShopStore, frm: str, to: str) -> None:
     except ImportError: return
     if to == "packed" and p.service in ("quick", "standard") and not s.self_delivery and frm == "accepted":
         a = B.unseal(o.address); pl = o.place or {}; first = parts_of(db, o)[0].id == p.id
-        D.make_job(db, order_ref=p.id, work="food" if s.kind == "food" else "stores", from_name=s.name, from_addr=s.address, from_at=(s.lat, s.lng), from_pin=s.pin, to_area=" ".join(x for x in (pl.get("town"), pl.get("pin")) if x), to={"name": a.get("name", ""), "address": a.get("text", ""), "wishes": {"call": o.call_on_arrival}},
+        from .shop_pay import driver_pay
+        pay = driver_pay(db, where={"store": s.id, "state": s.state_code, "city": s.district, "pin": s.pin, "category": s.kind, "service": p.service}, km=B.km(s.lat, s.lng, pl.get("lat"), pl.get("lng")), goods=(p.quote or {}).get("goods") or 0)
+        D.make_job(db, order_ref=p.id, pay_paise=pay, work="food" if s.kind == "food" else "stores", from_name=s.name, from_addr=s.address, from_at=(s.lat, s.lng), from_pin=s.pin, to_area=" ".join(x for x in (pl.get("town"), pl.get("pin")) if x), to={"name": a.get("name", ""), "address": a.get("text", ""), "wishes": {"call": o.call_on_arrival}},
                    to_at=(pl.get("lat"), pl.get("lng")), store_id=s.id, sender_id=s.owner_id, buyer_id=o.buyer_id, cash_paise=store_total(o, p, first) if o.pay_way == "cash" else 0, code=decrypt(p.door_code) if p.door_code else "")
     elif to in ("cancelled", "refused"): D.cancel_job(db, p.id)
 

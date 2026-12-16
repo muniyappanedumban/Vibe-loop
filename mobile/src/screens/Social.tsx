@@ -113,7 +113,7 @@ import { adPages } from '../lib/adPages';
 import { adStay, SponsoredCard, SponsoredPage, useAd } from '../components/Sponsored';
 import { PromoSlot } from '../components/PromoSlot';
 import { SuggestBar, stickerToken, parseSticker } from '../components/SuggestBar';
-import { shareOutside } from './Micro';
+import { shareOutside } from '../lib/shareOutside';
 import { call as apiCall } from '../lib/api';
 import { SaveMedia } from '../components/SaveMedia';
 import { flash, useFlash, useRemoved } from '../lib/flash';
@@ -126,7 +126,7 @@ const RING = (TOKENS.social?.variants?.storyRing ?? 'gradient') as 'gradient' | 
 const REEL_MIN = TOKENS.social?.variants?.reelOverlay === 'minimal';
 import { isAudioUrl } from '../lib/uploads';
 import { VoicePlayer } from '../chat/VoiceNote';
-import { mediaUri } from './Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { silenceFeed } from '../components/VideoClip';
 import { useMediaViewer } from '../chat/media';
 import { useViewer, useViewerOn } from '../components/MediaViewer';
@@ -860,7 +860,6 @@ function SparksScreen({ navigation, start }: any) {
   );
 }
 
-export { NewPost } from './Studio';
 
 const s = liveSheet(() => StyleSheet.create({
   stageVeil: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 18, paddingTop: 48, paddingBottom: S.lg }, stageVeilName: { color: '#fff', fontWeight: '800', fontSize: 18 }, stageVeilText: { color: 'rgba(255,255,255,0.85)', fontSize: 13, marginTop: 2 },
@@ -901,17 +900,6 @@ const s = liveSheet(() => StyleSheet.create({
 }));
 /** #366: text posts can be 16:9 / 9:16 (shown as 4:5 in the feed, like tall photos) / 1:1 / 4:5. */
 const thoughtAr = (a?: string) => a === '16:9' ? { aspectRatio: 16 / 9, minHeight: 0 } : a === '1:1' ? { aspectRatio: 1, minHeight: 0 } : a === '4:5' || a === '9:16' ? { aspectRatio: 4 / 5, minHeight: 0 } : null;
-
-/** vlq #377: the feed's result toast (archive/delete/boost/advertise), with Undo when the action allows it. */
-export function FlashHost() {
-  const f = useFlash(st => st.cur); const ins = useSafeAreaInsets();
-  if (!f) return null;
-  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: ins.bottom + 96 }}>
-    <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: S.md, borderRadius: 14, backgroundColor: f.kind === 'err' ? C.danger : C.ink }}>
-      <Text style={{ color: readable(f.kind === 'err' ? C.danger : C.ink), fontWeight: '700', flex: 1 }}>{f.text}</Text>
-      {f.undo ? <Pressable onPress={() => { const u = f.undo!; useFlash.setState({ cur: null }); u(); }} accessibilityRole="button"><Text style={{ color: readable(f.kind === 'err' ? C.danger : C.ink), textDecorationLine: 'underline', fontWeight: '800' }}>{$t("app.screens.Social.undo", "Undo")}</Text></Pressable> : null}
-    </View></View>;
-}
 
 /** L1146 Long Thought (features.longThoughts, OFF): a long thought shows its first lines with "Read more" that opens it in place. Off: the whole text, as before. */
 function ThoughtText({ text, style }: { text: string; style: any }) {

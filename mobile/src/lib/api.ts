@@ -83,6 +83,7 @@ export async function loadDeviceId() {
 }
 loadDeviceId();
 /** Platform gates from the server: force-update (426) or maintenance (503). App root shows a blocking screen. */
+import { busyWait } from './busyWait';
 import { shouldRefresh, singleFlight, switchedSince, gateAfterRefresh, refreshPause, refreshRefused, deletingAt, keepRenewed, renewsSession, type RefreshOutcome } from './tokenRefresh';
 export const useGate = create<{ kind: null | 'update' | 'maintenance' | 'suspended' | 'session' | 'region' | 'id_pending'; message: string }>(() => ({ kind: null, message: '' }));
 /** CAT10K M028: short-lived private-chat unlock token (memory only, never stored). Sent as X-Private-Unlock. */
@@ -143,7 +144,7 @@ export function call<T = any>(method: string, path: string, body?: any, timeoutM
   if (method === 'GET' && BB.wants(path, acct)) return reading(BB.takeAsync(path, acct).then((b: any) => (b.hit ? (b.v as T) : send<T>(method, path, body, timeoutMs, stepUp, retried, extra))));
   const p = send<T>(method, path, body, timeoutMs, stepUp, retried, extra); return method === 'GET' ? reading(p) : p;
 }
-async function send<T>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false, extra?: Record<string, string>): Promise<T> {
+async function send<T>(method: string, path: string, body?: any, timeoutMs = 12000, stepUp?: string, retried = false, extra?: Record<string, string>, asked = 0): Promise<T> {
   { const st = useSession.getState(); if (st.token && !/^\/(auth\/|app-config|me\/duress$)/.test(path) && cover.holds(st.activeId)) await cover.clear(st.activeId); }
   const { apiUrl, token, activeId: callerId } = useSession.getState(); const mine = scope(), part = cover.no; const gone = () => !!token && (!same(mine) || part !== cover.no);   // a sign-in (no token yet) is what changes the account
   const pu = usePrivateUnlock.getState(); const unlock = pu.token && pu.until > Date.now() ? pu.token : null;
@@ -170,6 +171,7 @@ async function send<T>(method: string, path: string, body?: any, timeoutMs = 120
     else if (r.ok && useGate.getState().kind && useGate.getState().kind !== 'suspended') useGate.setState({ kind: null, message: '' });
     const no = readBlocked(r.status, data?.detail); if (no) useBlocked.setState({ b: no });   // R132 screen 60
     if (!r.ok && r.status === 403 && typeof data?.detail === 'string' && /guardian/i.test(data.detail)) { try { require('../../App').navRef?.navigate?.('GuardianConsent'); } catch { /* not mounted yet */ } }
+    { const w = busyWait(method, r.status, data, asked); if (w !== null) { clearTimeout(timer); await new Promise(f => setTimeout(f, w)); if (gone()) throw changed(); return send<T>(method, path, body, timeoutMs, stepUp, retried, extra, asked + 1); } }   // the server is full for a moment
     if (shouldRefresh(r.status, !!token, retried, data?.detail?.code, path)) {
       const o = await refreshOutcome(); if ('token' in o) return call<T>(method, path, body, timeoutMs, stepUp, true, extra);
       if (gateAfterRefresh(o, callerId, useSession.getState().activeId)) useGate.setState({ kind: 'session', message: 'You were signed out — please sign in again.' });   // refresh failed; never over an account switched to meanwhile

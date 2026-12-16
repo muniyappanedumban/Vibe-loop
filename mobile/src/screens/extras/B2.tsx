@@ -16,7 +16,6 @@ import { call } from '../../lib/api';
 import { ago } from '../../lib/util';
 import { Mo } from '../../lib/motionKit';
 
-export type AddonEntry = { route: string; title: string; sub: string; icon: string; module: 'glow' | 'hush'; flag?: string; needsConv?: boolean };
 type U = { id: string; name: string; handle: string } | null;
 
 function useLoad<X>(path: string | null): [X | null, string | null, () => void] {
@@ -210,15 +209,3 @@ export function GratitudeJar() {
     </Card>}</CollapsibleSection>
   </Screen>{toast}</View>;
 }
-
-export const SCREENS: Record<string, React.ComponentType<any>> = {
-  VibeMeter, StreakGarden, MicroChallenges, MicroChallenge, SpotlightWall, HotTakeDuels, HotTakeDuel, GratitudeJar,
-};
-export const ENTRIES: AddonEntry[] = [
-  { route: 'VibeMeter', title: 'Vibe Meter', sub: 'Rate how posts made you feel, 0–100', icon: 'motion', module: 'glow', flag: 'glow.vibeMeter' },
-  { route: 'StreakGarden', title: 'Flamegrove', sub: 'Daily activity grows your plant', icon: 'flame', module: 'glow', flag: 'glow.streakGarden' },
-  { route: 'MicroChallenges', title: 'Micro Challenges', sub: 'Weekly challenge · enter and upvote', icon: 'trophy', module: 'glow', flag: 'glow.microChallenges' },
-  { route: 'SpotlightWall', title: 'Fame', sub: 'Featured creators to follow', icon: 'star', module: 'glow', flag: 'glow.spotlightWall' },
-  { route: 'HotTakeDuels', title: 'Hot Take Duels', sub: 'Pick a side, argue it in one line', icon: 'comment', module: 'glow', flag: 'glow.hotTakeDuels' },
-  { route: 'GratitudeJar', title: 'Gratitude Jar', sub: 'Private daily gratitude + monthly recap', icon: 'heart', module: 'glow', flag: 'glow.gratitudeJar' },
-];

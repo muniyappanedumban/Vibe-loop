@@ -39,7 +39,7 @@ const ENGINES: [string, string][] = [['rji', 'RAJI master'], ['rjiChat', 'RAJI c
 const TABS = ['Overview', 'Admin desk', 'Entitlements', 'Plans', 'Person', 'Models', 'Voice', 'Integrations', 'Shield', 'Phone', 'Studio', 'Editor', 'Audience', 'Super agent', 'Vision', 'Outreach', 'Insights', 'Business', 'Pets'] as const;
 /** The tabs in five groups, so a person sees at most five at a time (owner, 15 Dec). Every tab is in exactly one. */
 export const TAB_GROUPS: [string, (typeof TABS)[number][]][] = [['Today', ['Overview', 'Admin desk', 'Insights']], ['Plans and people', ['Plans', 'Entitlements', 'Person', 'Audience']], ['Talking and help', ['Voice', 'Phone', 'Super agent', 'Integrations', 'Shield']], ['Make', ['Studio', 'Editor', 'Vision', 'Models']], ['Business and pets', ['Business', 'Outreach', 'Pets']]];
-type Vision = { features: Record<string, boolean>; device: string; perDayAll: number; devices: string[]; catalogue: Record<string, { name: string; needs: string; status: string }>; note: string };
+type Vision = { features: Record<string, boolean>; device: string; perDayAll: number; describePerDay: number; readsWords?: string[]; devices: string[]; catalogue: Record<string, { name: string; needs: string; status: string }>; note: string };
 type SupportCfg = { autoTicket: boolean; autoReply?: 'off' | 'closed' | 'always'; escalateWords: string[]; note: string };
 type Agent = { humanOnly: string[]; playbooks: Record<string, string>; tone: string; langs: string[]; autoQueue: boolean; categories: string[]; tones: string[]; languages: string[]; note: string };
 const rupees = (minor: number) => minor ? `₹${(minor / 100).toLocaleString('en-IN')}` : '₹0';
@@ -337,6 +337,7 @@ export function RjiAi() {
       <table className="tbl"><tbody>
         <tr><td>Runs on</td><td className="row" style={{ gap: 6 }}>{vision.devices.map(d => <button key={d} className={'chip' + (vision.device === d ? ' on' : '')} disabled={busy} onClick={() => saveVision({ device: d })}>{d}</button>)}</td></tr>
         <tr><td>Uses a day, all features together</td><td><input className="narrow" aria-label="vision uses a day" defaultValue={vision.perDayAll} disabled={busy} onBlur={e => Number(e.target.value) !== vision.perDayAll && saveVision({ perDayAll: Number(e.target.value) })} /></td></tr>
+        <tr><td>Pictures one person can have described a day. RAJI names colours and counts faces; {vision.readsWords?.length ? `it reads words in: ${vision.readsWords.join(', ')}` : 'it reads no words, because the free reading program (Tesseract) is not on this server'}</td><td><input className="narrow" aria-label="pictures described a day" defaultValue={vision.describePerDay} disabled={busy} onBlur={e => Number(e.target.value) !== vision.describePerDay && saveVision({ describePerDay: Number(e.target.value) })} /></td></tr>
       </tbody></table>
       <table className="tbl"><thead><tr><th>Feature</th><th>Needs</th><th>Now</th><th>On</th></tr></thead><tbody>{Object.entries(vision.catalogue).map(([key, f]) => <tr key={key}><td>{f.name}</td><td>{f.needs}</td>
         <td><Pill tone={f.status === 'ready' ? 'mint' : f.status === 'waiting_model' ? 'amber' : 'gray'}>{f.status === 'waiting_model' ? 'waiting for a model' : f.status}</Pill></td>

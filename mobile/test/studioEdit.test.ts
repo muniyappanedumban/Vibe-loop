@@ -38,4 +38,6 @@ test('subtitle files go out and come back the same, and only words are taken', (
   for (const k of ['srt', 'vtt'] as const) assert.deepEqual(E.fromSubs(E.toSubs(p, k), 60), [{ at: 1.5, until: 3, text: 'வணக்கம் friends Hello' }, { at: 4, until: 5.25, text: 'The end' }]);
   assert.deepEqual(E.fromSubs('WEBVTT\r\n\r\nSTYLE\r\n::cue{}\r\n\r\n00:01.000 --> 00:02.000 line:0\r\n<v Asha><b>Hi</b> {\\an8}you\r\n\r\n00:59.000 --> 01:40.000\r\nlate\r\n\r\n02:00.000 --> 02:01.000\r\ngone', 60), [{ at: 1, until: 2, text: 'Hi you' }, { at: 59, until: 60, text: 'late' }]);
   assert.deepEqual(E.fromSubs('not a subtitle', 60), []);
+  const words = (t: string) => E.fromSubs(`00:01.000 --> 00:02.000\n${t}`, 60)[0]?.text;
+  assert.equal(words('a<scr<b>ipt>b'), 'ab'); assert.equal(words('5 &lt; 6 &amp;lt; 7'), '5 < 6 &lt; 7'); assert.equal(words('<'.repeat(200000) + 'x')?.length, 300);
 });

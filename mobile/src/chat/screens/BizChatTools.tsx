@@ -5,7 +5,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, View, Text } from 'react-native';
 import { CScreen, CHeader, CCard, CBtn, CInput, CToggleRow, useCToast, ct } from '../ui';
 import { call } from '../../lib/api';
-import { mediaUri } from '../../screens/Studio';
+import { mediaUri } from '../../lib/mediaUri';
 import { rupeesOf } from '../../lib/bizShopRules';
 
 type Away = { on: boolean; text: string; days: number[]; from: string; to: string };

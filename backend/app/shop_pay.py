@@ -585,11 +585,34 @@ def send_driver(db: Session, uid: str, ref: str, by: str) -> int:
     for x in rows: post(db, "shop_job_pay", [(CARRY, None, x["earned"]), ("gateway_clearing", None, -x["earned"])], f"shopjob:{x['id']}", uid, ref, x["id"] in tests, by)
     db.add(M.Notice(user_id=uid, kind="payment", title="Your money was sent", body=f"₹{PA.rupees(n)}, reference {ref}", route="ShopDriverMoney")); db.flush(); return n
 
+def driver_pay(db: Session, *, where: dict, km: float | None, grams: int = 0, goods: int = 0) -> int | None:
+    """What a delivery person gets for this delivery, by the admin's rule "driver_pay" (desk Delivery people's fees). Kept on the job when it is made, so a later rule changes nothing. None: not set."""
+    r = MO.pick(rules(db), "driver_pay", {**where, "side": "driver"}, M.now_ms()); return MO.fee(r, base=goods, metres=round((km or 0) * 1000), grams=grams) if r and MO.is_set(r) else None
+
+def cash_with(db: Session, uid: str | None = None) -> dict[str, int]:
+    """LoopVib's cash that delivery people still have: what they took at doors, less what staff wrote down as come in."""
+    from .journal import JournalEntry as E, JournalLine as L
+    from .models_shop_drivers import ShopJob as J
+    took = dict(db.execute(select(J.driver_id, func.sum(J.cash_taken)).where(J.cash_taken > 0, *([J.driver_id == uid] if uid else [J.driver_id.is_not(None)])).group_by(J.driver_id)).all())
+    came = dict(db.execute(select(E.ref, func.sum(L.amount)).join(L, L.entry_id == E.id).where(E.kind == "shop_driver_cash", L.account == "bank", *([E.ref == uid] if uid else [])).group_by(E.ref)).all())
+    return {d: left for d, n in took.items() if (left := int(n) - int(came.get(d) or 0))}
+
+def may_come_in(db: Session, uid: str, n: int, ref: str) -> None:
+    from .journal import JournalEntry as E
+    has = cash_with(db, uid).get(uid, 0)
+    if db.scalar(select(E.id).where(E.idem == f"shopcash:{uid}:{ref}")): raise HTTPException(409, "This reference was used before")
+    if not 0 < n <= has: raise HTTPException(409, f"They have ₹{PA.rupees(max(0, has))} of our cash")
+
+def cash_in(db: Session, uid: str, n: int, ref: str, by: str) -> int:
+    """Cash of cash orders and parcels came in from a delivery person. Their earnings are another thing and stay as they are."""
+    lock(db, f"senddriver:{uid}"); may_come_in(db, uid, n, ref); post(db, "shop_driver_cash", [("bank", None, n), ("receivable", None, -n)], f"shopcash:{uid}:{ref}", uid, ref, False, by)
+    db.add(M.Notice(user_id=uid, kind="payment", title="We have the cash", body=f"₹{PA.rupees(n)}, reference {ref}", route="ShopDriverMoney")); db.flush(); return n
+
 @router.get("/shop/driver/money")
 def driver_money(day: str = Query(..., max_length=10), kind: str = Query("day", max_length=10), format: Literal["json", "csv", "xlsx", "pdf"] = "json", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The statement of a day, week or month. Never asks a switch: earned is earned."""
     a, b = PA.period(kind, day); rs = driver_rows(db, u.id, a, b)
-    if format == "json": return {"items": [{k: v for k, v in x.items() if k != "driver"} for x in rs], "ready": sum(x["earned"] or 0 for x in rs if x["state"] == "Ready"), "coming": sum(x["earned"] or 0 for x in rs if x["state"] in ("Coming", "Waits for a complaint")), "sent": sum(x["earned"] or 0 for x in rs if x["state"] == "Sent")}
+    if format == "json": return {"items": [{k: v for k, v in x.items() if k != "driver"} for x in rs], "ready": sum(x["earned"] or 0 for x in rs if x["state"] == "Ready"), "coming": sum(x["earned"] or 0 for x in rs if x["state"] in ("Coming", "Waits for a complaint")), "sent": sum(x["earned"] or 0 for x in rs if x["state"] == "Sent"), "cash": cash_with(db, u.id).get(u.id, 0)}
     return file("to_drivers", [{**x, "driver": u.name} for x in rs], format, f"money-{day}")
 
 def sweep(db: Session) -> dict:

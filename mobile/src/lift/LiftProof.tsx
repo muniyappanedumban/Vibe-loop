@@ -7,7 +7,7 @@ import { call } from '../lib/api';
 import { t as $t } from '../lib/config';
 import { clockTime } from '../lib/locale';
 import { pickMany } from '../lib/media';
-import { mediaUri } from '../screens/Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { bold, failed, gap, useLoad, wrap } from '../screens/shop/bits';
 import { uploadMedia } from '../lib/uploads';
 import { C, S, T } from '../theme/tokens';

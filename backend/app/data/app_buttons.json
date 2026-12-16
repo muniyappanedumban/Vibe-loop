@@ -103,7 +103,10 @@
  ],
  "*:AltTexts": [
   "Describe your pictures",
-  "Edit picture descriptions"
+  "Edit picture descriptions",
+  "Let RAJI help",
+  "No, thanks",
+  "Use these words"
  ],
  "*:AnnouncementHost": [
   "Close",
@@ -113,6 +116,13 @@
  "*:AppPin": [
   "Remove PIN",
   "Save PIN"
+ ],
+ "*:Arcade": [
+  "One lane to the left",
+  "One lane to the right",
+  "Play again",
+  "Start",
+  "Try again"
  ],
  "*:AreaPick": [
   "Add this area",
@@ -1697,6 +1707,9 @@
   "Find a player",
   "Go on with your game",
   "Stop looking"
+ ],
+ "*:FlashHost": [
+  "Undo"
  ],
  "*:FlickMore": [
   "Close",
@@ -3665,10 +3678,12 @@
   "Your own answers"
  ],
  "*:RajiCallLayer": [
+  "Ask for captions",
   "Ask to add RAJI",
   "Close",
   "Make the summary",
   "No",
+  "Stop captions",
   "Stop RAJI",
   "Yes"
  ],
@@ -4673,6 +4688,13 @@
   "Save",
   "Started",
   "Tap again to remove"
+ ],
+ "*:TransitLines": [
+  "Close this line",
+  "Show all stops",
+  "Show fewer lines",
+  "Show fewer stops",
+  "Show more lines"
  ],
  "*:Travel": [
   "Travel list"

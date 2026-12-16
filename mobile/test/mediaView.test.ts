@@ -23,7 +23,7 @@ test('bounded', () => { for (let i = 0; i < 2100; i++) noteViews({ view: { [`/me
 test('what plays keeps its plain address', () => { for (const u of ['/media/a.mp4', '/media/a.MOV?x=1', '/media/a.m4a']) assert.equal(plays(u), true); for (const u of ['/media/a.jpg', '/media/mp4.png']) assert.equal(plays(u), false); });
 test('wired: every answer of call() for the account that asked, and every player and picture of a person asks', () => {
   assert.match(src('lib/api.ts'), /if \(r\.ok\) try \{ noteViews\(data, callerId\); \}/);
-  for (const f of ['screens/Studio.tsx', 'chat/media.tsx', 'components/AudioPlayer.tsx', 'components/ProfileHero.tsx']) assert.match(src(f), /=> showUrl\(u\)/, f);
+  for (const f of ['lib/mediaUri.ts', 'chat/media.tsx', 'components/AudioPlayer.tsx', 'components/ProfileHero.tsx']) assert.match(src(f), /=> showUrl\(u\)/, f);
   for (const f of ['components/UI.tsx', 'chat/ui.tsx']) assert.match(src(f), /picture\(require\('\.\.\/lib\/showUrl'\)\.showUrl\(uri\), size\)/, f);
   for (const f of ['components/VideoClip.tsx', 'components/EditedMedia.tsx', 'components/ProfileHero.tsx', 'components/Blueprint.tsx', 'components/Look360.tsx', 'chat/media.tsx', 'screens/Chains.tsx', 'screens/Premieres.tsx']) assert.doesNotMatch(src(f), /useVideoPlayer\((?!clipSource\()/, f);
 });

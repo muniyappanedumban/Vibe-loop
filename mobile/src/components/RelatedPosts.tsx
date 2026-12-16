@@ -7,7 +7,7 @@ import { same, scope } from '../lib/accountScope';
 import { isGone } from '../lib/gone';
 import { pictureLabel } from '../lib/pictureLabel';
 import { creator, useSocial, type Post } from '../store/useSocial';
-import { mediaUri } from '../screens/Studio';
+import { mediaUri } from '../lib/mediaUri';
 import { Media } from './Lens';
 import { WhatNext } from './WhatNext';
 /** Under an opened post: the choices of a video (L2), then related posts. */

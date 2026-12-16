@@ -41,6 +41,8 @@ def test_typed_amounts_are_the_fees(client, admin, monkeypatch):
         g = db.get(M.MediaFile, "shpaper1") or M.MediaFile(id="shpaper1", owner_id=client.get("/me", headers=admin).json()["id"], mime="image/jpeg", size=9); db.add(g); db.commit()
     tax = {"gst": 18, "who": "The accountant", "day": "2026-12-01", "paper": "/media/shpaper1.jpg"}
     assert fill(client, admin, "tax", {**tax, "paper": "/media/nothere1.jpg"}).status_code == 422; r = fill(client, admin, "tax", tax); assert r.status_code == 200, r.text
+    with SessionLocal() as db: assert not any("gstBps" in x for x in B.fee_rules(db))      # typed, but our GST number isn't in yet: not taken
+    monkeypatch.setattr("app.gst.on", lambda _db: True)
     with SessionLocal() as db:
         live = {x["kind"]: x for x in B.fee_rules(db)}; assert len(B.fee_rules(db)) == 2 and live["opening"]["amount"] == 59900 and live["opening"]["gstBps"] == 1800 and live["opening"]["gstOnTop"] and live["sale_fee"]["bps"] == 250 and not live["sale_fee"].get("most")
         assert len(list(db.scalars(select(S.ShopFeeRule)))) == 6

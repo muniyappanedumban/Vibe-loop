@@ -11,7 +11,7 @@ from .shop_money import by_state
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 NAMES = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee"}
-FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first", "banner": "Banner", "lift_person": "Lift: what a person pays LoopVib", "lift_driver": "Lift: what a driver pays after each order", "lift_open": "Lift: opening a vehicle, once"}
+FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first", "banner": "Banner", "lift_person": "Lift: what a person pays LoopVib", "lift_driver": "Lift: what a driver pays after each order", "lift_open": "Lift: opening a vehicle, once", "driver_pay": "What a delivery person gets for one delivery"}
 
 def day_of(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")
 
@@ -70,7 +70,7 @@ def credit_note(bill: dict, back: dict, at: int, number: str | None, reason: str
     for r in rows:
         if r["gross"] + sum(x["gross"] for n in earlier for x in n["rows"] if x["id"] == r["id"]) > on[r["id"]]["gross"]: raise HTTPException(409, "More than is on the bill")
     real = bool(number and bill["number"] and bill["seller"].get("gstin")); c = _paper("credit", bill["seller"], bill["buyer"], number if real else None, at, rows, bill["test"], who=bill["who"], order=bill["order"], part=bill["part"],
-                                                                                      against=bill["number"] or bill["order"], reason=reason.strip()[:300], _before=[t for n in earlier for t in n["taxes"]])
+                                                                                      against=bill["number"] or bill.get("storeNo") or bill["order"], reason=reason.strip()[:300], _before=[t for n in earlier for t in n["taxes"]])
     return {**c, "title": "Credit note" if real else "Money back receipt"}
 
 def words(d: dict) -> list[str]:

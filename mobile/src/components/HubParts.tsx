@@ -7,7 +7,7 @@ import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useRef, useState } from 'react';
 import { View, Pressable, Animated, StyleSheet, Text, Image, TextInput } from 'react-native';
 import { call } from '../lib/api';
-import { mediaUri } from '../screens/Studio';
+import { mediaUri } from '../lib/mediaUri';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MoModal } from '../lib/motion';
 import { Mo } from '../lib/motionKit';

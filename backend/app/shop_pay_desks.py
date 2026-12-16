@@ -35,7 +35,7 @@ def _fees(db: Session, side: str, q: SA.Ask) -> dict:
     return {"head": ["Fee", "How much", "For whom", "From", "Until"], "rows": rows[:q.limit], "next": None}
 
 def _fee_one(db: Session, side: str, rid: str) -> dict | None:
-    kinds = [[k, PA.FEES[k]] for k in MO.KINDS if k != "banner" and (k in MO.LIFT) == (side == "lift")]
+    kinds = [[k, PA.FEES[k]] for k in MO.KINDS if k != "banner" and (k in MO.LIFT) == (side == "lift") and (k != "driver_pay" or side == "driver")]
     fields = [{"key": "kind", "name": "Which fee", "kind": "choice", "choices": kinds, "value": None}, {"key": "on", "name": "This fee is taken", "note": "Off: the fee is not taken for these people, also when a wider rule takes it", "kind": "switch", "value": True},
               *({"key": k, "name": n, "kind": t, "value": None} for k, (n, t) in EVERY.items()), *({"key": f"for_{k}", "name": n, "note": "Empty: everyone. Several with commas", "kind": "text", "value": None} for k, n in FOR), {"key": "from", "name": "From which day", "note": "Like 2026-12-20. Empty: now", "kind": "text", "value": None}]
     if rid == "new": return {"title": "A new fee", "tags": [], "place": {}, "facts": [], "actions": [{"key": "add", "name": "Add this fee", "fields": fields}]}
@@ -58,6 +58,9 @@ def _fee_act(db: Session, a: M.User, side: str, rid: str, action: str, reason: s
     if v.get("from") and at < now and at + SP.DAY > now: at = now      # today
     if at < now - 60_000: raise HTTPException(422, "A fee can't begin in the past")
     if (v.get("kind") in MO.LIFT) != (side == "lift"): raise HTTPException(422, "Unknown fee")
+    if v.get("kind") == "driver_pay":
+        if side != "driver": raise HTTPException(422, "Set this under Delivery people's fees")
+        if set(sc) & {"person", "plan", "brand", "way"}: raise HTTPException(422, "This pay is set before somebody takes the job, so it can't be for one person, plan, brand or way to order")
     MO.check_rule({**rule, "kind": v.get("kind"), "from": at}); x = R(kind=v["kind"], rule=rule, from_at=at, by_id=a.id); db.add(x); db.flush(); return {"said": "Added", "id": x.id}
 
 @MC.register("shop.fee")
@@ -248,20 +251,28 @@ def _to_drivers(db, a, q):
     out: dict = {}
     for x in SP.driver_rows(db, None, M.now_ms() - 120 * SP.DAY, M.now_ms() + 1):
         r = out.setdefault(x["driver"], {"Ready": 0, "Coming": 0, "Waits for a complaint": 0, "Not set": 0, "Sent": 0}); r[x["state"]] += x["earned"] or 0
-    who = _names(db, list(out)); rows = [{"id": i, "cells": [who.get(i, "Left LoopVib"), money(r["Coming"]), money(r["Ready"]), money(r["Waits for a complaint"]), money(r["Sent"])]} for i, r in out.items() if (not q.q or q.q.lower() in who.get(i, "").lower()) and (q.tab != "ready" or r["Ready"])]
-    return {"head": ["Who", "Coming", "Ready", "Complaint", "Sent"], "rows": rows[:q.limit], "next": None, "tabs": [["", "All"], ["ready", "Ready to send"]], "note": "The last 120 days"}
+    cash = SP.cash_with(db)
+    for i in cash: out.setdefault(i, {"Ready": 0, "Coming": 0, "Waits for a complaint": 0, "Not set": 0, "Sent": 0})
+    who = _names(db, list(out)); rows = [{"id": i, "cells": [who.get(i, "Left LoopVib"), money(r["Coming"]), money(r["Ready"]), money(r["Waits for a complaint"]), money(r["Sent"]), money(cash.get(i, 0))]} for i, r in out.items() if (not q.q or q.q.lower() in who.get(i, "").lower()) and (q.tab != "ready" or r["Ready"]) and (q.tab != "cash" or cash.get(i))]
+    return {"head": ["Who", "Coming", "Ready", "Complaint", "Sent", "Cash with them"], "rows": rows[:q.limit], "next": None, "tabs": [["", "All"], ["ready", "Ready to send"], ["cash", "Have our cash"]], "note": "The last 120 days. Cash with them: all of it"}
 
 @SA.one("to-drivers")
 def _to_driver(db, a, rid):
-    rs = SP.driver_rows(db, rid, 0, M.now_ms() + 1); n = sum(x["earned"] or 0 for x in rs if x["state"] == "Ready")
-    if not rs: return None
-    return {"title": _names(db, [rid]).get(rid, "Left LoopVib"), "tags": [], "place": {}, "facts": [["Ready to send", "", money(n)]], "actions": [{"key": "sent", "name": f"₹{PA.rupees(n)} went out", "note": "Write down the reference", "fields": SENT(n)}] if n else [],
+    rs = SP.driver_rows(db, rid, 0, M.now_ms() + 1); n = sum(x["earned"] or 0 for x in rs if x["state"] == "Ready"); cash = SP.cash_with(db, rid).get(rid, 0)
+    if not rs and not cash: return None
+    return {"title": _names(db, [rid]).get(rid, "Left LoopVib"), "tags": [], "place": {}, "facts": [["Ready to send", "", money(n)], ["Cash with them", "", money(cash)]],
+            "actions": ([{"key": "sent", "name": f"₹{PA.rupees(n)} went out", "note": "Write down the reference", "fields": SENT(n)}] if n else [])
+            + ([{"key": "cash", "name": "Cash came in", "note": "What they handed over from cash orders. It is not taken off what they earned", "fields": [{"key": "amount", "name": "How much came in", "kind": "paise", "value": cash}, {"key": "ref", "name": "Bank slip or receipt number", "kind": "text", "value": None}]}] if cash > 0 else []),
             "table": {"head": ["When", "Job", "Earned", "Comes on", "State", "Reference"], "rows": [[{"at": x["at"]}, x["job"], money(x["earned"]), {"at": x["comes"]}, x["state"], x["reference"]] for x in reversed(rs[-200:])]}}
 
 @SA.act("to-drivers")
 def _to_driver_act(db, a, rid, action, reason, v):
     ref = str(v.get("ref") or "").strip()[:80]; n = sum(x["earned"] or 0 for x in SP.driver_rows(db, rid, 0, M.now_ms() + 1) if x["state"] == "Ready")
     if len(ref) < 4: raise HTTPException(422, "Write the reference")
+    if action == "cash":
+        c = _int(v.get("amount"), "How much came in") or 0; SP.may_come_in(db, rid, c, ref)
+        if (g := MC.gate(db, a, "payout_paid", "shop.drivercash", {"rid": rid, "ref": ref, "amount": c, "reason": reason}, c, f"₹{PA.rupees(c)} cash came in from a delivery person, reference {ref}. {reason}")): return g
+        return _wrote(SP.cash_in(db, rid, c, ref, a.handle), c)
     _same(v, n)
     if (g := MC.gate(db, a, "payout_paid", "shop.sentdriver", {"rid": rid, "ref": ref, "amount": n, "reason": reason}, n, f"₹{PA.rupees(n)} sent to a delivery person, reference {ref}. {reason}")): return g
     return _wrote(SP.send_driver(db, rid, ref, a.handle), n)
@@ -270,6 +281,11 @@ def _to_driver_act(db, a, rid, action, reason, v):
 def _sentd_yes(db, p, approver):
     if SP.send_driver(db, p["rid"], p["ref"], approver.handle) != p["amount"]: raise HTTPException(409, "The amount changed since this was asked. Ask again")
     audit(db, approver.handle, "shop.to-drivers.sent", f"{p['rid']}: {p['reason']}"); db.commit(); return {"sent": p["amount"]}
+
+
+@MC.register("shop.drivercash")
+def _cash_yes(db, p, approver):
+    SP.cash_in(db, p["rid"], p["amount"], p["ref"], approver.handle); audit(db, approver.handle, "shop.to-drivers.cash", f"{p['rid']}: {p['reason']}"); db.commit(); return {"came": p["amount"]}
 
 
 # ---------------------------------------------------------------- what was collected, and the reports
