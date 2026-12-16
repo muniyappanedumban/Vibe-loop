@@ -150,7 +150,7 @@ class ShopOrderPart(Base):
     __tablename__ = "shop_order_parts"
     id: Mapped[str] = _id("sop"); order_id: Mapped[str] = mapped_column(ForeignKey("shop_orders.id"), index=True); store_id: Mapped[str] = mapped_column(ForeignKey("shop_stores.id")); seller_id: Mapped[str] = _user()
     state: Mapped[str] = mapped_column(String(10), default="placed"); state_at: Mapped[int] = _at(); service: Mapped[str] = mapped_column(String(10)); reach: Mapped[str] = _words(60)
-    total: Mapped[int | None] = _paise(); quote: Mapped[dict] = _dict(); steps: Mapped[list] = _list(); answer_by: Mapped[int | None] = _when()
+    total: Mapped[int | None] = _paise(); quote: Mapped[dict] = _dict(); steps: Mapped[list] = _list(); answer_by: Mapped[int | None] = _when(); report_days: Mapped[int | None] = mapped_column(Integer, nullable=True)      # as it was when the order was placed
     collect_code: Mapped[str | None] = mapped_column(Text, nullable=True); door_code: Mapped[str | None] = mapped_column(Text, nullable=True); code_tries: Mapped[int] = mapped_column(Integer, default=0)
     bill_no: Mapped[str | None] = mapped_column(String(40), nullable=True); at: Mapped[int] = _at()
     __table_args__ = (UniqueConstraint("order_id", "store_id", name="uq_shop_part_once"), Index("ix_shop_parts_store", "store_id", "state", "at"), Index("ix_shop_parts_answer", "answer_by", postgresql_where=text("state = 'placed'")))

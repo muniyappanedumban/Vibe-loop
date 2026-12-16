@@ -225,7 +225,7 @@ def _state(db: Session, s: S.ShopStore, i: S.ShopItem, p: M.Product, want: str |
     if i.state == "blocked": raise HTTPException(409, "Staff have blocked this product")
     if want == "live" and i.reason == GONE and not look: raise HTTPException(409, "The page this product opens is gone. Change its link, or wait until it is back")
     if want in ("draft", "hidden"): i.state = want if i.state not in ("waiting", "refused") or want == "draft" else i.state
-    ok = not B.setting(db, "checkProducts"); seen = i.reason == "" and i.state in ("live", "hidden")
+    ok = not B.rule(db, "checkProducts", s); seen = i.reason == "" and i.state in ("live", "hidden")
     if look and i.state in ("live", "hidden", "waiting", "refused"): i.state = ("live" if ok else "waiting") if i.state != "hidden" or want == "live" else ("hidden" if ok else "draft"); i.reason = ""
     elif want == "live": i.state = "live" if ok or seen else "waiting"; i.reason = ""
     if i.state == "live" and (why := N.stop(db, s, i.kind_id)): i.state, i.reason = "waiting", why
@@ -374,7 +374,7 @@ def step(sid: str, pid: str, step: Literal["accept", "refuse", "packed", "picked
     if to == "delivered":
         sealed = p.collect_code if p.service == "collect" else p.door_code
         if p.service == "collect" or b.code or not b.media:      # collecting always needs the code; at the door the code or a photo
-            if p.code_tries >= B.setting(db, "codeTries"): raise HTTPException(409, "Too many wrong codes. Ask LoopVib staff")
+            if p.code_tries >= B.rule(db, "codeTries", s): raise HTTPException(409, "Too many wrong codes. Ask LoopVib staff")
             if not b.code or not sealed or not secrets.compare_digest(b.code, decrypt(sealed)): p.code_tries += 1; db.commit(); raise HTTPException(400, "That is not the buyer's code")
     if b.media: OR.proof(db, p.id, to, b.media, u)
     OR.move(db, p.id, to, u.id, "S", b.why, b.key); out = part_json(db, o, p, s, u, True); db.commit(); return out

@@ -264,7 +264,7 @@ def problem(oid: str, pid: str, b: ProblemIn, u: M.User = Depends(WRITE), db: Se
     o, _ = _part(db, u, oid, pid); p = db.scalar(select(P).where(P.id == pid).with_for_update().execution_options(populate_existing=True))
     if o.way == "outside": raise HTTPException(409, "Ask the store where you bought it")
     if p.state != "delivered": raise HTTPException(409, "You can report it once it has come")
-    if M.now_ms() > p.state_at + B.setting(db, "reportDays") * B.DAY: raise HTTPException(409, "The time to report has passed. Write to the store or to Help")
+    if M.now_ms() > p.state_at + (p.report_days or B.rule(db, "reportDays", db.get(ST, p.store_id))) * B.DAY: raise HTTPException(409, "The time to report has passed. Write to the store or to Help")
     if db.scalar(select(S.ShopProblem.id).where(S.ShopProblem.part_id == pid, S.ShopProblem.state.in_(("open", "staff"))).limit(1)): raise HTTPException(409, "You told the store already. It has to answer first")
     if b.lineId and not db.scalar(select(LN.id).where(LN.id == b.lineId, LN.part_id == pid)): raise HTTPException(404, "That product is not in this order")
     db.add(S.ShopProblem(part_id=pid, line_id=b.lineId, buyer_id=u.id, what=b.what, text=b.text.strip(), media=B.private_files(db, u, b.media, 6, pid), want=b.want)); s = db.get(ST, p.store_id)
@@ -315,7 +315,7 @@ def _tell(db: Session, u: M.User, s: S.ShopStore | None, pid: str = "", variant:
     from .kvutil import insert_once
     if not s or s.state not in ("open", "paused") or B.seller_gone(db, u, s): raise HTTPException(404, "Not found")
     if db.scalar(select(func.count()).select_from(S.ShopTell).where(S.ShopTell.user_id == u.id)) >= 100: raise HTTPException(409, "You asked for 100 things already")
-    now = M.now_ms(); insert_once(db, S.ShopTell, id=M.nid("stl"), user_id=u.id, store_id=s.id, product_id=pid, variant_id=variant, until=now + B.setting(db, "tellDays") * B.DAY, at=now); db.commit(); return {"ok": True}
+    now = M.now_ms(); insert_once(db, S.ShopTell, id=M.nid("stl"), user_id=u.id, store_id=s.id, product_id=pid, variant_id=variant, until=now + B.rule(db, "tellDays", s) * B.DAY, at=now); db.commit(); return {"ok": True}
 @router.put("/shop/products/{pid}/tell")
 def tell_product(pid: str, variant: str = Query("", max_length=40), u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """"Tell me when it is back": one notification, then it is over."""

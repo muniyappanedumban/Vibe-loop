@@ -26,6 +26,12 @@ def settings(db: Session) -> dict:
     r = db.get(M.KV, ("shop", "settings")); v = r.value if r and isinstance(r.value, dict) else {}
     return {k: v[k] if isinstance(v.get(k), int) and not isinstance(v[k], bool) and lo <= v[k] <= hi else d for k, (d, lo, hi, _) in NUMBERS.items()}
 def setting(db: Session, name: str) -> int: return settings(db)[name]
+def rule(db: Session, name: str, store: S.ShopStore | None = None, place: dict | None = None) -> int | None:
+    """Every time and limit of the shop. The closest wins: one store, plan, kind, town, state, everyone (shop_times, the admin's desk "All times in one place"). None: not set yet.
+    An order keeps the times it was placed with: read here when it is made, and kept on the order."""
+    try: from .shop_times import rule as closest
+    except ModuleNotFoundError: return settings(db).get(name)
+    return closest(db, name, store, place)
 
 
 # ---------------------------------------------------------------- stores

@@ -464,6 +464,7 @@ def upgrade() -> None:
     sa.Column('quote', sa.JSON(), nullable=False),
     sa.Column('steps', sa.JSON(), nullable=False),
     sa.Column('answer_by', sa.BigInteger(), nullable=True),
+    sa.Column('report_days', sa.Integer(), nullable=True),
     sa.Column('collect_code', sa.Text(), nullable=True),
     sa.Column('door_code', sa.Text(), nullable=True),
     sa.Column('code_tries', sa.Integer(), nullable=False),

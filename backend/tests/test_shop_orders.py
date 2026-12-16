@@ -219,3 +219,19 @@ def test_questions_to_the_database_do_not_grow_with_products(shop):
     home = lambda: ok(x.c.get("/shop/home", headers=x.buyer)); find = lambda: ok(x.c.get("/shop/search", headers=x.buyer)); home(); a = cost(home), cost(find)  # noqa: E731
     for i in range(12): x_add(x, f"Thing {i}", 1000 + i, stock=3)
     home(); b = cost(home), cost(find); ok(put(x, x.rice, 1)); c = cost(lambda: buy(x)); print("COUNT", a, b, c); assert b[0] <= a[0] + 2 and b[1] <= a[1] + 2
+
+def test_an_order_keeps_the_days_it_was_placed_with(shop):
+    """The admin changes the days to report from 7 to 1: an order from before keeps 7, the next one has 1."""
+    from app.kvutil import kv_put
+    x = shop; ok(put(x, x.dal, 1)); old = buy(x)
+    with SessionLocal() as db: was = (r := db.get(M.KV, ("shop", "settings"))) and r.value; kv_put(db, "shop", "settings", {**(was or {}), "reportDays": 1}); db.commit()
+    try:
+        ok(put(x, x.dal, 1)); new = buy(x)
+        with SessionLocal() as db:
+            for o in (old, new): p = db.get(S.ShopOrderPart, o["parts"][0]["id"]); p.state = "delivered"; p.state_at = M.now_ms() - 3 * 86_400_000
+            db.commit()
+        assert [ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]["canReport"] for o in (old, new)] == [True, False]
+        say = lambda o: x.c.post(f"/shop/orders/{o['id']}/parts/{o['parts'][0]['id']}/problem", headers=x.buyer, json={"what": "wrong", "want": "money"}).status_code  # noqa: E731
+        assert (say(old), say(new)) == (200, 409)
+    finally:
+        with SessionLocal() as db: kv_put(db, "shop", "settings", was or {}); db.commit()
