@@ -222,16 +222,12 @@ def may_view(db: Session, f: M.MediaFile, viewer_id: str) -> bool:
         elif place == "own_gate":           # the photo of somebody's door: those they said yes to
             from .own_people import sees_gate
             if sees_gate(db, ref, me.id): return True
-<<<<<<< HEAD
         elif place == "lift_parcel":        # a photo of a parcel: who sent it and the chosen driver
             from .lift_parcels import may_see
             if may_see(db, me, ref): return True
-||||||| parent of 0f06d0adf (Lifts, the driver's side on the server: vehicles with a sealed plate, the live place, the way that changed, ringing without the shop, four wheels, the day (all OFF))
-=======
         elif place == "lift_vehicle":       # its driver, and the staff who check it
             from .lift_drive import may_see
             if may_see(db, me, ref): return True
->>>>>>> 0f06d0adf (Lifts, the driver's side on the server: vehicles with a sealed plate, the live place, the way that changed, ringing without the shop, four wheels, the day (all OFF))
         elif place == "shop_case":          # proof in a warning: the person it is about, and the staff who decide
             from .shop_cases import may_see
             if may_see(db, me, ref): return True
