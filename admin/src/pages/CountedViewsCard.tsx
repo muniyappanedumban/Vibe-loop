@@ -25,7 +25,7 @@ export default function CountedViewsCard() {
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void api<Rules>('/admin/counted-views/rules').then(fill).catch(() => setR(null)); }, []);      // the rules are for money staff; without that right only the list shows
   const act = async (go: () => Promise<void>) => { setBusy(true); setMsg(''); try { await go(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
-  const save = () => act(async () => { const x = await api<Rules & { approvalRequired?: boolean }>('/admin/counted-views/rules', { method: 'PUT', body: { why, values: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() === '' ? null : Number(v)])) } }); setWhy(''); if (x.approvalRequired) setMsg('Sent. A second person has to say yes under Approvals.'); else fill(x); });
+  const save = () => act(async () => { fill(await api<Rules>('/admin/counted-views/rules', { method: 'PUT', body: { why, values: Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.trim() === '' ? null : Number(v)])) } })); setWhy(''); });      // a change waits for a second person: api() says so
   const decide = (x: Row, count: boolean) => act(async () => { await api(`/admin/counted-views/${x.id}/${x.day}`, { method: 'POST', body: { count, day: whole, note: notes[x.id + x.day] ?? '' } }); await load(); });
   const list = (o: Record<string, number>) => Object.entries(o).map(([k, n]) => `${OUT[k] ?? k}: ${n}`).join(', ');
   const miss = r ? [...new Set([...r.missing.video, ...r.missing.live])] : [];
