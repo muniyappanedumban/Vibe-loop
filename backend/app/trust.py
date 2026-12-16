@@ -433,7 +433,7 @@ def _refund_check(db: Session, k: TrustCheck, why: str) -> None:
     amount = min(int(amount), o.amount - refunded_sum(db, o.id, LIVE))      # never more than is left after refunds already asked for or paid
     if amount > 0:
         r = Refund(order_id=o.id, amount=amount, reason=f"Trust check {k.kind}: {why}", requested_by="system:trust"); db.add(r); db.flush()
-        from .service_credits import paid_back; paid_back(db, o, r); audit(db, "system:trust", "refund.request", f"{k.id} order {o.id} amount {amount}")
+        from .service_credits import paid_back; paid_back(db, o, r); audit(db, "system:trust", "refund.request", f"{k.id} order {o.id} amount {amount}"); from .pay_notices import tell; tell(db, o, "asked", key=f"{r.id}:asked")
 
 @router.post("/me/trust/checks/{cid}/withdraw")
 def withdraw_check(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

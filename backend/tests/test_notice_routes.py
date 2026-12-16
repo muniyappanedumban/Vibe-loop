@@ -10,6 +10,7 @@ import pathlib, re
 APP_ROUTES = {
     "AllBusiness",      # Growth 05 (businessList OFF)
     "ShopCase", "ShopCases",
+    "Transactions",      # transactions.py: the bill is ready (MyReceipts.tsx)
     "LunchWeek", "RjiAds", "ShopHome", "RjiSites",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
     "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23

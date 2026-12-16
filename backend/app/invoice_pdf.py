@@ -16,7 +16,38 @@ def _date(ms) -> str:
     return datetime.fromtimestamp(ms / 1000, ZoneInfo("Asia/Kolkata")).strftime("%d %b %Y") if ms else ""
 
 
-def render(d: dict, seller: dict, buyer: str) -> bytes:
+def bill_lines(d: dict, seller: dict, buyer: str, share: bool = False) -> dict:
+    """The one list of lines of a receipt or tax invoice: the PDF, the picture and the page that shows what will be shared all come from it. Plain words, no markup.
+    share: the copy for other people, without the order number."""
+    tax = d.get("tax") or {}; sup = tax.get("supplier") or seller
+    dep = d.get("kind") in ("ad_topup", "shop_wallet") and not tax       # money put into the ad wallet: held for the advertiser, not a sale (journal.on_ad_topup)
+    sac = d.get("sac"); rows = [["Item", "Amount"], [(d.get("label") or d.get("kind")) + (f" (SAC {sac})" if sac else ""), _rs(d["amount"])]]
+    if tax:
+        rows += [["Taxable value", _rs(tax["taxable"])]]
+        rows += [[f"IGST {tax['rateBps'] / 100:g}%", _rs(tax["igst"])]] if tax.get("igst") else [[f"CGST {tax['rateBps'] / 200:g}%", _rs(tax["cgst"])], [f"SGST {tax['rateBps'] / 200:g}%", _rs(tax["sgst"])]]
+    rows += [["Total paid", _rs(d["amount"])]]
+    for c in d.get("creditNotes") or []: rows += [[f"Credit note {c.get('number') or c['ref']}", "-" + _rs(c["amount"])]]
+    to = tax.get("buyer") or {}
+    return {"title": ("Wallet deposit receipt" if dep else d["document"]) + (" (TEST: not a real payment)" if d.get("testMode") else ""), "name": d["document"], "no": tax.get("number") or d["id"], "test": bool(d.get("testMode")),
+            "left": [x for x in (sup.get("legalName"), sup.get("address"), f"GSTIN {sup['gstin']}" if sup.get("gstin") else "") if x],
+            "right": [f"No. {tax.get('number') or (d['id'] if not share else 'on the original')}", f"Date {_date(d.get('paidAt'))}", *([f"Place of supply {tax['placeOfSupply']}"] if tax.get("placeOfSupply") else [])],
+            "to": [f"Billed to: {to.get('name') or buyer}", *[x for x in (to.get("address"), f"GSTIN {to['gstin']}" if to.get("gstin") else "") if x]], "rows": rows,
+            "below": [*([] if share else [f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"]), "Payment confirmed by the payment provider to LoopVib's server.",
+                      *(["This is not an invoice: ad invoices are issued each month for what the ads actually spent."] if dep and d["kind"] == "ad_topup" else [])]}
+
+
+def refund_lines(r: dict, seller: dict, buyer: str, share: bool = False) -> dict:
+    """The same list for money that came back. 'Credit note' only when the GST series gave it a number; otherwise a refund receipt."""
+    title = "Credit note" if r.get("number") else "Refund receipt"
+    return {"title": title + (" (TEST: not a real payment)" if r.get("testMode") else ""), "name": title, "no": r.get("number") or r["id"], "test": bool(r.get("testMode")),
+            "left": [x for x in (seller.get("legalName"), seller.get("address"), f"GSTIN {seller['gstin']}" if seller.get("gstin") else "") if x],
+            "right": [*([f"No. {r.get('number') or r['id']}"] if r.get("number") or not share else []), f"Date {_date(r.get('processedAt'))}", *([f"Against receipt {r.get('invoiceNo') or r['orderId']}"] if r.get("invoiceNo") or not share else [])],
+            "to": [f"Refunded to: {buyer}"], "rows": [["Description", "Amount"], ["Refund" if share else r.get("reason") or "Refund", _rs(r["amount"])]],
+            "below": [*([f"Refund reference {r['providerRef']}"] if r.get("providerRef") and not share else []), "The amount is returned to where you paid from."]}
+
+
+def render_lines(L: dict) -> bytes:
+    """A4 PDF of one list of lines."""
     from reportlab.lib.pagesizes import A4
     from reportlab.lib import colors
     from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
@@ -24,27 +55,73 @@ def render(d: dict, seller: dict, buyer: str) -> bytes:
     from .pdf_fonts import ready, markup, BASE
     st = getSampleStyleSheet(); body, head = st["BodyText"], st["Heading2"]; body.fontSize = 9
     if ready(): body.fontName = BASE; head.fontName = BASE
-    P = lambda s: Paragraph(markup(str(s)), body)
-    tax = d.get("tax") or {}; sup = tax.get("supplier") or seller
-    dep = d.get("kind") in ("ad_topup", "shop_wallet") and not tax       # money put into the ad wallet: held for the advertiser, not a sale (journal.on_ad_topup)
-    title = ("Wallet deposit receipt" if dep else d["document"]) + (" (TEST: not a real payment)" if d.get("testMode") else "")
-    no = tax.get("number") or d["id"]
-    top = Table([[P(f"<b>{sup.get('legalName') or ''}</b><br/>{sup.get('address') or ''}" + (f"<br/>GSTIN {sup['gstin']}" if sup.get("gstin") else "")),
-                  P(f"No. {no}<br/>Date {_date(d.get('paidAt'))}" + (f"<br/>Place of supply {tax['placeOfSupply']}" if tax.get("placeOfSupply") else ""))]], colWidths=[300, 200])
-    sac = d.get("sac")
-    rows = [["Item", "Amount"], [P((d.get("label") or d.get("kind")) + (f" (SAC {sac})" if sac else "")), _rs(d["amount"])]]
-    if tax:
-        rows += [["Taxable value", _rs(tax["taxable"])]]
-        rows += [[f"IGST {tax['rateBps'] / 100:g}%", _rs(tax["igst"])]] if tax.get("igst") else [[f"CGST {tax['rateBps'] / 200:g}%", _rs(tax["cgst"])], [f"SGST {tax['rateBps'] / 200:g}%", _rs(tax["sgst"])]]
-    rows += [["Total paid", _rs(d["amount"])]]
-    for c in d.get("creditNotes") or []: rows += [[P(f"Credit note {c.get('number') or c['ref']}"), "-" + _rs(c["amount"])]]
-    t = Table(rows, colWidths=[350, 150]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")),
-                                                                ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
-    buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{d['document']} {no}")
-    doc.build([Paragraph(markup(title), head), top, Spacer(1, 10), P(f"Billed to: {buyer}" if not tax.get("buyer") else f"Billed to: {tax['buyer']['name']}<br/>{tax['buyer']['address']}<br/>GSTIN {tax['buyer']['gstin']}"), Spacer(1, 8), t, Spacer(1, 10),
-               P(f"Order {d['orderId']} · Status {d['status']} · {d['currency']}"), P("Payment confirmed by the payment provider to LoopVib's server.")]
-              + ([P("This is not an invoice: ad invoices are issued each month for what the ads actually spent.")] if dep and d["kind"] == "ad_topup" else []))
+    P = lambda s: Paragraph(markup(str(s)), body)      # noqa: E731
+    many = lambda ws: [P(w) for w in ws] or [P("")]      # noqa: E731
+    top = Table([[many(L["left"]), many(L["right"])]], colWidths=[300, 200]); top.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
+    t = Table([L["rows"][0], *[[P(a), b] for a, b in L["rows"][1:]]], colWidths=[350, 150])
+    t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
+    buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{L['name']} {L['no']}")
+    doc.build([*([Paragraph("LoopVib", head)] if L.get("logo") else []), Paragraph(markup(L["title"]), head), top, Spacer(1, 10), *many(L["to"]), Spacer(1, 8), t, Spacer(1, 10), *many(L["below"])])
     return buf.getvalue()
+
+
+def picture(L: dict, width: int = 1080) -> bytes:
+    """The same lines as a PNG, drawn with Pillow: for a chat or a gallery. Long words wrap; the height follows the text. A test bill says TEST in large letters across it."""
+    import os
+    from PIL import Image, ImageDraw, ImageFont
+    from . import pdf_fonts as F
+    pad = 64; size = {"h": 46, "b": 30, "t": 34}; got: dict = {}
+    def font(name, px):
+        if (name, px) not in got: got[name, px] = ImageFont.truetype(os.path.join(F._DIR, f"{name}-Regular.ttf"), px)
+        return got[name, px]
+    def runs(text):      # every Indian script in its own font, as the PDF does
+        out = []
+        for ch in text:
+            f = F._font_for(ch)
+            if f is None and out and out[-1][0] != F.BASE and not ch.isalnum(): f = out[-1][0]
+            f = f or F.BASE
+            if out and out[-1][0] == f: out[-1][1] += ch
+            else: out.append([f, ch])
+        return out
+    wide = lambda text, px: sum(font(f, px).getlength(w) for f, w in runs(text))      # noqa: E731
+    def wrap(text, px, room):
+        out, now = [], ""
+        for w in str(text).split():
+            while wide(w, px) > room and len(w) > 1:
+                n = next((i for i in range(len(w) - 1, 0, -1) if wide(w[:i], px) <= room), 1)
+                if now: out.append(now); now = ""
+                out.append(w[:n]); w = w[n:]
+            if wide(f"{now} {w}".strip(), px) <= room: now = f"{now} {w}".strip()
+            else: out.append(now); now = w
+        return [*out, now]
+    full = width - 2 * pad; plan = []; y = pad      # (kind, x, y, text, size, colour)
+    def put(text, px, room=full, x=pad, colour="#14161F", gap=10):
+        nonlocal y
+        for w in wrap(text, px, room): plan.append(("t", x, y, w, px, colour)); y += round(px * 1.5)
+        y += gap
+    if L.get("logo"): put("LoopVib", size["h"], colour="#5B3DF5")
+    put(L["title"], size["h"])
+    for w in (*L["left"], *L["right"]): put(w, size["b"], gap=0)
+    y += 24
+    for w in L["to"]: put(w, size["b"], gap=0)
+    y += 24; boxes = []
+    for i, (a, b) in enumerate(L["rows"]):
+        px = size["t"] if i == len(L["rows"]) - 1 else size["b"]; right = wide(b, px); top = y; y += 16
+        for w in wrap(a, px, full - right - 60): plan.append(("t", pad + 20, y, w, px, "#14161F")); y += round(px * 1.5)
+        plan.append(("t", width - pad - 20 - right, top + 16, b, px, "#14161F")); y += 12; boxes.append((top, y, i == 0))
+    y += 24
+    for w in L["below"]: put(w, 26, colour="#5A6072", gap=4)
+    im = Image.new("RGB", (width, y + pad), "#FFFFFF"); d = ImageDraw.Draw(im)
+    for a, b, head in boxes: d.rectangle((pad, a, width - pad, b), outline="#B9BECC", width=2, fill="#EEF0F6" if head else None)
+    if L.get("test"):
+        big = font(F.BASE, 260); n = big.getlength("TEST"); d.text(((width - n) / 2, (y + pad) / 2 - 180), "TEST", font=big, fill="#FBE3E3")
+        for a, b, head in boxes: d.rectangle((pad, a, width - pad, b), outline="#B9BECC", width=2)
+    for _, x, y0, w, px, colour in plan:
+        for f, part in runs(w): d.text((x, y0), part, font=font(f, px), fill=colour); x += font(f, px).getlength(part)
+    out = io.BytesIO(); im.save(out, "PNG", optimize=True); return out.getvalue()
+
+
+def render(d: dict, seller: dict, buyer: str) -> bytes: return render_lines(bill_lines(d, seller, buyer))
 
 
 def render_proforma(d: dict, seller: dict, buyer: str) -> bytes:
@@ -95,26 +172,7 @@ def render_ad(d: dict) -> bytes:
     return buf.getvalue()
 
 
-def render_refund(r: dict, seller: dict, buyer: str) -> bytes:
-    """R193: a processed refund. 'Credit note' only when the GST series gave it a number; otherwise a refund receipt."""
-    from reportlab.lib.pagesizes import A4
-    from reportlab.lib import colors
-    from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
-    from reportlab.lib.styles import getSampleStyleSheet
-    from .pdf_fonts import ready, markup, BASE
-    st = getSampleStyleSheet(); body, head = st["BodyText"], st["Heading2"]; body.fontSize = 9
-    if ready(): body.fontName = BASE; head.fontName = BASE
-    P = lambda s: Paragraph(markup(str(s)), body)
-    title = "Credit note" if r.get("number") else "Refund receipt"
-    top = Table([[P(f"<b>{seller.get('legalName') or ''}</b><br/>{seller.get('address') or ''}" + (f"<br/>GSTIN {seller['gstin']}" if seller.get("gstin") else "")),
-                  P(f"No. {r.get('number') or r['id']}<br/>Date {_date(r.get('processedAt'))}<br/>Against receipt {r.get('invoiceNo') or r['orderId']}")]], colWidths=[300, 200])
-    rows = [["Description", "Amount"], [P(r.get("reason") or "Refund"), _rs(r["amount"])]]
-    if r.get("providerRef"): rows.append([P(f"Refund reference {r['providerRef']}"), ""])
-    t = Table(rows, colWidths=[370, 130]); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 0.25, colors.grey), ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EEF0F6")), ("ALIGN", (1, 0), (1, -1), "RIGHT")]))
-    buf = io.BytesIO(); doc = SimpleDocTemplate(buf, pagesize=A4, title=f"{title} {r.get('number') or r['id']}")
-    doc.build([Paragraph(title, head), top, Spacer(1, 10), P(f"Refunded to: {buyer}"), Spacer(1, 8), t,
-               Spacer(1, 8), P("The amount is returned to where you paid from.")])
-    return buf.getvalue()
+def render_refund(r: dict, seller: dict, buyer: str) -> bytes: return render_lines(refund_lines(r, seller, buyer))      # R193
 
 
 def render_debit(d: dict, seller: dict, buyer: dict) -> bytes:

@@ -104,7 +104,7 @@ def refund_fee(db: Session, uid: str, fid: str, why: str) -> dict | None:
     if not o or o.status != "paid" or db.scalar(select(RR.Refund.id).where(RR.Refund.order_id == o.id, RR.Refund.reason.like(FEE_REFUND + "%"))): return None
     amount = o.amount - refunded_sum(db, o.id, LIVE)
     if amount <= 0: return None
-    r = RR.Refund(order_id=o.id, amount=amount, reason=f"{FEE_REFUND}: {why}"[:200], requested_by="system:lead_billing"); db.add(r); db.flush()
+    r = RR.Refund(order_id=o.id, amount=amount, reason=f"{FEE_REFUND}: {why}"[:200], requested_by="system:lead_billing"); db.add(r); db.flush(); from .pay_notices import tell; tell(db, o, "asked", key=f"{r.id}:asked")
     audit(db, "system:lead_billing", "refund.request", f"{r.id} order {o.id} amount {amount} {why}")
     db.add(M.Notice(user_id=uid, kind="account", title="Your application fee is being returned", body=f"₹{amount / 100:g} · {why}", route="MyReceipts"))
     return {"refundId": r.id, "amount": amount}
