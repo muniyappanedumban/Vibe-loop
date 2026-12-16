@@ -174,10 +174,14 @@ class ExtraIn(BaseModel):
     papersPerDay: int | None = Field(default=None, ge=0, le=200); screenPerDay: int | None = Field(default=None, ge=0, le=200); screenMinutes: int | None = Field(default=None, ge=1, le=60); ideasPerDay: int | None = Field(default=None, ge=1, le=10); notAllowed: list[str] | None = Field(default=None, max_length=100)
 
 @router.get("/admin/raji/extra")
-def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return config(db)
+def admin_get(a: M.User = Depends(STAFF), db: Session = Depends(get_db)): return _admin(db)
+
+def _admin(db: Session) -> dict:
+    from .ratelimit import reached
+    return {**config(db), "addressLimit": reached(db, "assistant")}      # how often "too many from one address" was said, by day; no address, no person
 
 @router.put("/admin/raji/extra")
 def admin_put(b: ExtraIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     row = kv_lock(db, NS, KEY, {}); v = {**dict(row.value or {}), **b.model_dump(exclude_none=True)}
     if b.notAllowed is not None: v["notAllowed"] = [w.strip()[:40] for w in b.notAllowed if w.strip()]
-    row.value = v; audit(db, a.handle, "raji.extra", ",".join(sorted(b.model_dump(exclude_none=True)))); db.commit(); return config(db)
+    row.value = v; audit(db, a.handle, "raji.extra", ",".join(sorted(b.model_dump(exclude_none=True)))); db.commit(); return _admin(db)

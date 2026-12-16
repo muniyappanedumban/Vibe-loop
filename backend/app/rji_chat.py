@@ -188,7 +188,7 @@ def respond(db: Session, u: M.User, text_in: str, conversation_id: str | None, a
     from .assistant import mask
     from .rji_ai import gate, settings_of
     from .realtime import feature
-    g = g or gate(db, u, "chat"); enforce_write("assistant", u.id, ip)
+    g = g or gate(db, u, "chat"); enforce_write("assistant", u.id, ip, db, u)
     from . import clear_sound, media_player, raji_basics, raji_parts, raji_trust, rji_phone
     s = settings_of(db, u); text, had_secret = mask(text_in.strip()); text, woke = rji_phone.strip_wake(text, rji_phone.config(db)) if voice or text[:2].lower() in ("rj", "he", "ok", "आर") else (text, False)
     from .rji_languages import answers_in

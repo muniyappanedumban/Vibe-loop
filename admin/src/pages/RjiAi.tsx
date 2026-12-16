@@ -360,7 +360,7 @@ export function RjiAi() {
 }
 
 /** Catch me up, Talk to RAJI and the marketing helper (16 Dec): the admin's limits. The three switches are on the Switches page: rajiCatchUp, rajiTalk, rajiMarketing. */
-type Extra = { papersPerDay: number; screenPerDay: number; screenMinutes: number; catchPerDay: number; catchMin: number; talkMinutes: number; ideasPerDay: number; notAllowed: string[] };
+type Extra = { papersPerDay: number; screenPerDay: number; screenMinutes: number; catchPerDay: number; catchMin: number; talkMinutes: number; ideasPerDay: number; notAllowed: string[]; addressLimit?: { day: string; times: number }[] };
 function RajiExtra() {
   const { Card } = KIT;
   const [x, setX] = useState<Extra | null>(null); const [err, setErr] = useState('');
@@ -370,6 +370,7 @@ function RajiExtra() {
   return <Card title="Catch me up, Talk to RAJI, marketing helper">
     <p className="muted">All three start OFF: switch them on with rajiCatchUp, rajiTalk and rajiMarketing. Summaries are made on the person's phone; the server never sees a word of them.</p>
     {x ? <table className="tbl"><tbody>{num('catchPerDay', 'Catch me up: uses a day, per person')}{num('catchMin', 'Catch me up: smallest number of unread')}{num('talkMinutes', 'Talk to RAJI: minutes a day, per person')}{num('ideasPerDay', 'Marketing helper: ideas a day')}{num('papersPerDay', 'RAJI reads a paper: papers a day, per person')}{num('screenPerDay', 'Show RAJI my screen: questions a day, per person')}{num('screenMinutes', 'Show RAJI my screen: minutes until it ends by itself')}
-      <tr><td>Words not allowed in an ad (one on each line)</td><td><textarea key={x.notAllowed.join()} aria-label="words not allowed" rows={4} defaultValue={x.notAllowed.join('\n')} onBlur={e => e.target.value !== x.notAllowed.join('\n') && save({ notAllowed: e.target.value.split('\n') })} /></td></tr></tbody></table> : !err && <p className="muted">Loading…</p>}
+      <tr><td>Words not allowed in an ad (one on each line)</td><td><textarea key={x.notAllowed.join()} aria-label="words not allowed" rows={4} defaultValue={x.notAllowed.join('\n')} onBlur={e => e.target.value !== x.notAllowed.join('\n') && save({ notAllowed: e.target.value.split('\n') })} /></td></tr>
+      <tr><td>Too many questions from one network address (last 7 days)</td><td>{x.addressLimit?.length ? x.addressLimit.map(d => `${d.day}: ${d.times}`).join(', ') : 'Not reached'}<br /><small className="muted">Only a count, no address is kept. Raise the limit under User app settings: “Rate: assistant per IP”.</small></td></tr></tbody></table> : !err && <p className="muted">Loading…</p>}
     {err && <p role="alert">{err}</p>}</Card>;
 }

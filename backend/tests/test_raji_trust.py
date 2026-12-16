@@ -14,7 +14,8 @@ def kabir(client): return login(client, "u1@demo.vibeloop.app")
 def on(monkeypatch):
     from app import config
     monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
-    return lambda *ks: [monkeypatch.setitem(BASE["features"], k, True) for k in ks]
+    from app.rji_ai import ENGINES
+    return lambda *ks: [monkeypatch.setitem(BASE["features"], k, True) for k in ("rji", *ENGINES, *ks)]
 
 def _id(client, h): return client.get("/me", headers=h).json()["id"]
 def _posts(uid, texts):
