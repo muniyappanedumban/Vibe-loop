@@ -11,7 +11,7 @@ from .shop_money import by_state
 
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 NAMES = {"packing": "Packing", "delivery": "Delivery", "courier": "Courier", "buyer_fee": "LoopVib fee"}
-FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first", "banner": "Banner", "lift_person": "Lift: what a person pays LoopVib", "lift_driver": "Lift: what a driver pays after each order", "lift_open": "Lift: opening a vehicle, once"}
+FEES = {**NAMES, "first": "First payment", "checking": "Checking the papers", "opening": "Opening", "plan": "Plan", "self_delivery": "Own delivery", "sale_fee": "Fee on sales", "late_renewal": "Late renewal", "post_fee": "Product in a post", "first_place": "Shown first", "banner": "Banner", "lift_person": "Lift: what a person pays LoopVib", "lift_driver": "Lift: what a driver pays after each order", "lift_open": "Lift: opening a vehicle, once", "driver_pay": "What a delivery person gets for one delivery"}
 
 def day_of(ms: int) -> str: return dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%d %b %Y")
 

@@ -280,3 +280,20 @@ def test_our_gst_shows_everywhere_or_nowhere(client, admin, shop, on):
         on.setattr(gst, "on", lambda db: False); assert get()[a.id] is None and get()[b.id] is None
         on.setattr(gst, "on", lambda db: True); assert get()[a.id] == gst.settings(db)["rateBps"] and get()[b.id] == 500
         was = gst.shop_booked(db, 0, M.now_ms() + 1); SP.put(db, me, "driver", "add", 5000, "order:gst-1"); SP.take(db, me, "driver", "fee", 1180, 180, "gst-fee-1", "A fee"); db.flush(); assert gst.shop_booked(db, 0, M.now_ms() + 1) - was == 180; db.rollback()
+
+def test_a_delivery_person_is_paid_by_the_rule_and_hands_over_the_cash(client, admin, shop, on):
+    """The admin's rule is kept on the job when it is packed. Cash from a door is ours: it shows until staff write it down, never more than there is, never twice, and never off the pay."""
+    from app import shop_orders as SO; from app.models_shop_drivers import ShopJob as J
+    fee = lambda **v: client.post("/admin/shop/desks/driver-fees/new", headers=admin, json={"action": "add", "reason": R, "values": {"kind": "driver_pay", "on": True, **v}})  # noqa: E731
+    assert fee(amount=3000, for_person="u4").status_code == 422 and client.post("/admin/shop/desks/fees/new", headers=admin, json={"action": "add", "reason": R, "values": {"kind": "driver_pay", "amount": 1}}).status_code == 422
+    with SessionLocal() as db:
+        s = db.get(S.ShopStore, shop["id"]); o, p = order(db, shop, "cash"); SO._driver(db, o, p, s, "accepted", "packed"); assert db.scalar(select(J).where(J.order_ref == p.id)).pay_paise is None; db.rollback()      # no rule: not set, never a guess
+    assert fee(amount=3000).status_code == 200
+    with SessionLocal() as db:
+        s = db.get(S.ShopStore, shop["id"]); u = _fresh(db); o, p = order(db, shop, "cash"); SO._driver(db, o, p, s, "accepted", "packed"); j = db.scalar(select(J).where(J.order_ref == p.id)); assert (j.pay_paise, j.cash_paise) == (3000, o.total)
+        j.driver_id, j.state, j.cash_taken, j.over_at = u, "delivered", j.cash_paise, 1; step(db, o, p, "packed", "delivered"); b = books(db, p.id, o.id); assert b["receivable"] == o.total == SP.cash_with(db, u)[u]
+        assert SP.send_driver(db, u, N("UTR"), "anu") == 3000 and SP.cash_with(db)[u] == o.total; db.commit(); total = o.total
+    cash = lambda n, ref: client.post(f"/admin/shop/desks/to-drivers/{u}", headers=admin, json={"action": "cash", "reason": R, "values": {"amount": n, "ref": ref}}).status_code  # noqa: E731
+    ref = N("slip"); assert cash(total + 1, ref) == 409 and cash(0, ref) == 409 and cash(1000, ref) == 200 and cash(1000, ref) == 409
+    d = client.get(f"/admin/shop/desks/to-drivers/{u}", headers=admin).json(); assert d["facts"][1][2] == {"paise": total - 1000} and cash(total - 1000, N("slip")) == 200
+    with SessionLocal() as db: assert u not in SP.cash_with(db) and books(db, u)["receivable"] == -total; db.execute(__import__("sqlalchemy").delete(J).where(J.driver_id == u)); db.commit()
