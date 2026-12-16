@@ -31,6 +31,7 @@ LINES: dict[str, tuple] = {
     "law": ("Shop agreement, return rules and penalties", "Your lawyer, with the paper", "Stores and money off", ("shop",), PAPER),
     "food": ("Food licence for LoopVib", "Your lawyer", "Home food", ("shopFood",), [_f("who", "Who said it"), _f("day", "Day", "date"), _f("ref", "Licence number"), _f("ends", "Ends on", "date"), _f("paper", "The paper", "paper", note="A photo or scan. Only staff open it.")]),
     "company": ("The payment company says yes", "The payment company", "Online payment", ("shopUpi", "shopCards"), [_f("who", "Company"), _f("day", "Day", "date"), _f("ref", "Number of the agreement"), _f("paper", "The paper", "paper", must=False)]),
+    "account": ("Company account", "You, in Company and legal", "Everything we earn", ("shop",), []),
     "messages": ("SMS and e-mail account", "You", "Messages", ("shop",), YES),
     "officer": ("Grievance officer", "You, in Company and legal", "Everything", ("shop",), []),
     "phones": ("Order alert tried on real phones", "Testers", "Quick", ("shopQuick",), YES),
@@ -70,6 +71,9 @@ def line(db: Session, key: str) -> tuple[bool, dict]:
     elif key == "plans": return _plan(db, "store"), {}
     elif key == "drivers": return _plan(db, "driver"), {}
     elif key == "banners": return False, {}
+    elif key == "account":
+        from .legal_settings import company_account
+        c = company_account(db); return bool(c and c["matches"]), {"words": f"{c['bank']}, ending {c['last4']}" if c and c["matches"] else "The company's name has changed: enter the account again" if c else ""}
     elif key == "officer":
         from .legal_settings import company
         g = company(db)["grievanceOfficer"]; return bool(g["name"] and g["email"]), {"words": g["name"]}

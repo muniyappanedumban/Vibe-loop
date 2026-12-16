@@ -1,9 +1,10 @@
-"""Main switches (owner 13 Dec): the six whole-product switches in one place. Nothing new is stored: each one reads and writes
+"""Main switches (owner 13 Dec): the whole-product switches in one place. Nothing new is stored: each one reads and writes
 the switch that already exists, so there is one source and no duplicate key.
 
   adsApp   Ads Manager inside the app   features.adsManagerApp   (RjiOff below also refuses the section's calls, marked X-Module: ads)
   adsWeb   Ads Manager website          web property adsPortal   (web_properties: refused at the edge while off)
   landing  Public website               web property landing
+  webApp   Web app                      web property webapp     (16 Dec: here too, so that every whole on/off is on one page)
   hush     Hush (private chat, calls)   modules.chat             (middleware answers 503 while off)
   glow     Glow (public social)         modules.social
   rji      RAJI                       features.rji             (RjiOff below: every /rji/* call answers 404 while off)
@@ -27,6 +28,7 @@ SWITCHES: dict[str, tuple[str, str, str, str]] = {      # key: (label, store, na
     "adsApp": ("Ads Manager inside the app", "features", "adsManagerApp", "The Ads Manager section is hidden in the app and the server refuses its calls."),
     "adsWeb": ("Ads Manager website", "web", "adsPortal", "The Ads Manager website is not served."),
     "landing": ("Public website", "web", "landing", "The public website is not served."),
+    "webApp": ("Web app", "web", "webapp", "The web app and its sign-in page are not served."),
     "hush": ("Hush", "modules", "chat", "Private chat and calls are hidden and the server refuses them."),
     "glow": ("Glow", "modules", "social", "The public feed and posting are hidden and the server refuses them."),
     "rji": ("RAJI", "features", "rji", "Every RAJI entry point is hidden and the server refuses every RAJI call."),
