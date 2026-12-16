@@ -1,4 +1,5 @@
 import { SupportMail } from './supportMail';
+import { applyButtons } from './buttonsOff';
 import { Levels } from './levels';
 import { applySkyline } from './skyline';   // R190: the Skyline look while features.skyline is ON
 import { useEffect, useState } from 'react';
@@ -56,7 +57,7 @@ export default function App() {
   const [tok, setTok] = useState(getToken);
   useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
   const route = useRoute();
-  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0] & NonNullable<Parameters<typeof applySkyline>[0]>>('/app-config').then(c => { applyMotion(c); applySkyline(c); }).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
+  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0] & NonNullable<Parameters<typeof applySkyline>[0]>>('/app-config').then(c => { applyButtons(c as Parameters<typeof applyButtons>[0]); return c; }).then(c => { applyMotion(c); applySkyline(c); }).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
   const boot = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
   if (route.startsWith('/hush') && !boot.loading && pageOn(boot.data?.features, 'adworks.hushLanding')) return <HushLanding />;   // separate Hush business landing (no ads)
   return tok ? <Workspace key={tok} /> : <><SignIn /><div className="page narrow"><Grievance signedOut /></div><div className="page narrow"><ModePick cfg={boot.data} /></div><div className="page narrow"><WebPromo place="signin" /></div></>;   // r.3(2): also for people with no account

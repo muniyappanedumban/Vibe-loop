@@ -1739,6 +1739,8 @@ from . import chat_story_extras as _chat_story; app.include_router(_chat_story.r
 from . import photo_paper_extras as _photo_paper; app.include_router(_photo_paper.router)  # paperScan, movingPhotos, storyMentionShare, storyAddYours (all OFF)
 from . import elder_mode as _elder; app.include_router(_elder.router)  # Elder Mode: four big buttons, my own choice (elderMode, OFF)
 from . import launch_control as _launch; app.include_router(_launch.router)  # Launch control: what is ready, all ready on, undo (extends the feature centre)
+from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
+from . import button_rules as _buttons_r; app.include_router(_buttons_r.router)  # every button of the app and the ads website, for the on/off page
 from . import social_extras as _social_extras; app.include_router(_social_extras.router)  # nine additions to Glow and Hush, each with its own switch (OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)
