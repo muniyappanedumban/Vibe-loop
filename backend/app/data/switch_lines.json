@@ -3688,6 +3688,10 @@
     "name": "RAJI finds notes by meaning",
     "line": "Finds a person's own notes also by other words for the same thing, in Indian languages too. Uses a fixed word list."
   },
+  "studioTemplates": {
+    "name": "Film templates",
+    "line": "Ready-made films: people add their clips and words. Only the ones staff approved are shown. Needs the Studio editor."
+  },
   "lift": {
     "name": "Lift",
     "line": "People find somebody who drives their way: bike, auto, car or an own-way drop. Each part has its own switch."
