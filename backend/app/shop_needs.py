@@ -11,6 +11,7 @@ CHECKS = ("raji", "person", "both"); NS = "shoppaper"
 # Where neither the kind nor one above it says anything. Keys: the first word of a kind's code or of a store's kind.
 START = {**{k: {"papers": {"fssai": "needed", "gstin": "optional"}, "by": "both"} for k in ("food", "homefood", "home-food", "kitchen", "cloud-kitchen", "restaurant", "bakery", "sweets")},
          **{k: {"papers": {"regulator_licence": "needed"}, "by": "person", "closed": True} for k in ("medicine", "pharmacy", "health-medicine")}}
+BRAND_FIRST = ("fashion", "clothes", "shoes", "phones", "electronics", "watches", "bags", "beauty")      # where nothing is said: copies are common here. Other kinds: no hold, the report button and a look after a report
 PLAIN = {"papers": {"gstin": "optional"}, "by": "raji", "closed": False}
 
 def rule(db: Session, kind: str | None, kinds: dict | None = None) -> dict:
@@ -24,6 +25,18 @@ def rule(db: Session, kind: str | None, kinds: dict | None = None) -> dict:
         elif k.needs and any(n == "fssai" for n in k.needs): out["by"] = "both"
         out["closed"] |= k.closed
     out["papers"] = {p: h for p, h in out["papers"].items() if h in ("needed", "optional")}; return out
+
+def brand_first(db: Session, kind: str | None) -> bool:
+    k = db.get(S.ShopKind, kind) if kind else None; n = 0
+    while k and n < 6:
+        if k.brand_first is not None: return k.brand_first
+        k = db.get(S.ShopKind, k.parent_id) if k.parent_id else None; n += 1
+    return any(w in BRAND_FIRST for w in (kind or "").split("."))
+
+def brand_ok(db: Session, s: S.ShopStore, i: S.ShopItem, title: str) -> bool:
+    """A brand staff said no to is never shown. Another one waits for its paper only in the kinds the admin chose."""
+    from .shop_brands import state
+    st = state(db, s.id, i.brand, title); return st in ("none", "yes") or (st != "no" and not brand_first(db, i.kind_id or s.kind))
 
 def said(db: Session, uid: str, paper: str, doc_id: str, ok: bool, why: str = "") -> None:
     """RAJI's answer for one file of the owner. The caller commits."""

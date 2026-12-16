@@ -66,11 +66,11 @@ KNOWN_MISSING = {
     "Calls", "Town", "Internships",      # chat_notice: the app opens CallLog and Towns (pushOpen.ts ROUTE_ALIAS); internships have no screen, the notice says it all
     "ShopBrands",       # shop_brands.py (shop OFF): the screen comes with vibeloop3's next part; the next test says when to take this line out
     "Notes", "Planner",                  # opened as MyPlans
-    "RjiAds",      # vibeloop10 RAJI (features.rji OFF): the app screens are built in worktree vl-rji, not yet folded; remove when App.tsx registers them
+         # vibeloop10 RAJI (features.rji OFF): the app screens are built in worktree vl-rji, not yet folded; remove when App.tsx registers them
     "AdminLawful",      # lawful_requests.py: a staff-only security notice (owner, security_admin); staff work in the web admin
     "Admin",            # staff notices (payouts, pay_orders, makerchecker, routes_recon, disputes): staff work in the web admin
     "Chat",             # routes_ad_creatives.py reply (the app's screen is ChatRoom)
-    "AdminLawful", "RjiAds",   # R192: pushOpen.ts ROUTE_ALIAS opens AdminLawful as Notifications (staff/web) and RjiAds as BusinessCampaign (the advertiser's own campaign)
+    "AdminLawful",   # R192: pushOpen.ts ROUTE_ALIAS opens AdminLawful as Notifications (staff/web) and RjiAds as BusinessCampaign (the advertiser's own campaign)
 }
 
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"

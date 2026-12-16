@@ -3419,10 +3419,6 @@
     "name": "Offers",
     "line": "Offer codes of stores and of LoopVib."
   },
-  "shopBack": {
-    "name": "Tell me when it is back",
-    "line": "One notification when a product is back or the store opens."
-  },
   "shopRewards": {
     "name": "Rewards",
     "line": "Points for orders."
@@ -3474,6 +3470,10 @@
   "shopPriceDrop": {
     "name": "Price drop messages",
     "line": "A message when something on a person's wish list gets cheaper."
+  },
+  "ownApps": {
+    "name": "Our own apps",
+    "line": "Dendo Food, NXA Ride and later apps: open, install, join, and see their orders here."
   },
   "shopGuides": {
     "name": "Guides",

@@ -12,6 +12,7 @@ PUBLIC = {
     "POST /auth/staff/google",      # same: the sign-in itself. Google's signed answer, the allowed list and a staff account; login limit by IP; gives only a second-step ticket, never a session
     "POST /auth/qr-pair",      # owner 12 Dec (e) QR sign-in (qrPair OFF): the computer asking to be signed in has no session yet; otp_request limit by IP; answers only a random id + secret
     "POST /auth/qr-pair/poll",      # same: needs the secret from the ask (hash compared), otp_verify limit; a session only after the phone approved
+    "POST /own-apps/events/{aid}",      # our own apps' servers (ownApps, OFF): HMAC over time, path and body, 5 minutes, each id once, limit by IP; 401 while nothing is connected
     "GET /business-api/shop/stores", "GET /business-api/shop/stores/{sid}/orders", "GET /business-api/shop/stores/{sid}/products", "POST /business-api/shop/stores/{sid}/orders/{pid}/{step}", "POST /business-api/shop/stores/{sid}/products", "POST /business-api/shop/stores/{sid}/stock",      # the shop for a business's own program (bizApi and shop, OFF): the same hashed key on every call, a right for each, only its own stores
     "POST /business-api/messages", "GET /business-api/messages/{mid}", "GET /business-api/templates", "GET /business-api/webhook",      # Business API (bizApi, OFF): a hashed key we issued, checked on every call
     "POST /auth/qr-pair/code",      # owner 15 Dec: the 6 numbers after the QR scan; otp_verify limit, secret compared, five wrong tries end it

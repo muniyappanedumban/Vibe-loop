@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_brands as BR, shop_links as L, shop_needs as N, shop_orders as OR, shop_stock as K
+from . import models as M, models_shop as S, shop_base as B, shop_links as L, shop_needs as N, shop_orders as OR, shop_stock as K
 from .crypto_store import decrypt
 from .db import get_db
 from .kvutil import insert_once
@@ -230,7 +230,7 @@ def _state(db: Session, s: S.ShopStore, i: S.ShopItem, p: M.Product, want: str |
     ok = not B.rule(db, "checkProducts", s); seen = i.reason == "" and i.state in ("live", "hidden")
     if look and i.state in ("live", "hidden", "waiting", "refused"): i.state = ("live" if ok else "waiting") if i.state != "hidden" or want == "live" else ("hidden" if ok else "draft"); i.reason = ""
     elif want == "live": i.state = "live" if ok or seen else "waiting"; i.reason = ""
-    if i.state == "live" and (why := N.stop(db, s, i.kind_id) or (None if BR.state(db, s.id, i.brand, p.title) in ("none", "yes") else "Brand check")): i.state, i.reason = "waiting", why
+    if i.state == "live" and (why := N.stop(db, s, i.kind_id) or (None if N.brand_ok(db, s, i, p.title) else "Brand check")): i.state, i.reason = "waiting", why
     p.active = i.state == "live"
 
 def _new(db: Session, u: M.User, s: S.ShopStore, b: ProductNew) -> tuple[S.ShopItem, M.Product]:
