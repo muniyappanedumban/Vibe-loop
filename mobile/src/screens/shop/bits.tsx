@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { C, S, T } from '../../theme/tokens';
-import { Card, LoadState, Screen } from '../../components/UI';
+import { Card, LoadState, Row, Screen } from '../../components/UI';
 import { Icon, type IconName } from '../../components/Icon';
 import { online } from '../../lib/api';
 import { inr } from '../../lib/locale';
@@ -96,6 +96,11 @@ export function CartButton({ navigation }: { navigation: any }) {
 }
 export const keepCart = (c: Cart): Cart => { useShop.setState({ cart: c.count }); return c; };
 export const putLine = (productId: string, variantId: string | null, qty: number) => shop.line(productId, variantId, qty).then(keepCart);
+/** On the help page for somebody who ordered something: also the way in to My orders while the shop is off. */
+export function AboutAnOrder({ navigation }: { navigation: any }) {
+  const [has, setHas] = useState(false); useEffect(() => { let on = true; if (online()) shop.orders('all', '').then(r => { if (on) setHas(r.items.length > 0); }).catch(() => {}); return () => { on = false; }; }, []);
+  return has ? <Card style={{ marginBottom: S.md, paddingVertical: 4 }}><Row icon="archive" title={$t('app.shop.about_order', 'Is it about an order?')} sub={$t('app.shop.about_order_sub', 'Open My orders')} onPress={() => navigation.navigate('ShopOrders')} /></Card> : null;
+}
 /** A product with sizes can't go in without one: its page is opened to choose. */
 export const needsSize = (e: any): boolean => e?.status === 400 && /size/i.test(String(e?.message ?? ''));
 /** A shop's own page (vibeloop10). */

@@ -13063,5 +13063,7 @@
   "app.screens.shop.Find.near_you": "Near you",
   "app.shop.found_one": "1 product",
   "app.shop.return_ask": "Ask the shop about sending it back",
-  "app.shop.open_midnight": "Open until midnight"
+  "app.shop.open_midnight": "Open until midnight",
+  "app.shop.about_order": "Is it about an order?",
+  "app.shop.about_order_sub": "Open My orders"
 }
