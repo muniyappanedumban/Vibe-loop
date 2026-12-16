@@ -163,7 +163,7 @@ export function DriverDay({ navigation }: any) {
         {Object.keys(d.trips).length ? null : <Text style={T.small}>{$t(K + 'no_trips', 'No trips on this day.')}</Text>}
         {d.back ? <Row icon="undo" title={$t(K + 'came_back', 'Taken back to the store')} right={<Text style={T.h3}>{d.back}</Text>} /> : null}
         <Row icon="cash" title={$t(K + 'to_hand', 'Cash to hand over')} right={<Text style={T.h3}>{rupeeText(cashLeft(d))}</Text>} />
-        <Row icon="wallet" title={$t(K + 'earned', 'You earned')} right={<Text style={T.h3}>{d.payPaise == null ? $t(K + 'not_set', 'Not set') : rupeeText(d.payPaise)}</Text>} />
+        <Row onPress={() => navigation.navigate('ShopDriverMoney')} icon="wallet" title={$t(K + 'earned', 'You earned')} right={<Text style={T.h3}>{d.payPaise == null ? $t(K + 'not_set', 'Not set') : rupeeText(d.payPaise)}</Text>} />
         <Row icon="clock" title={$t(K + 'hours', 'Hours')} sub={$t(K + 'week', '7 days: {h}').replace('{h}', hours(d.weekMinutes))} right={<Text style={T.h3}>{hours(d.minutes)}</Text>} /></Card>
       <Card style={gap}><Text style={T.h3}>{$t(K + 'costs', 'Fuel and repairs')}</Text><Text style={T.small}>{spent ? $t(K + 'spent', 'Spent: {a}').replace('{a}', rupeeText(spent)) : $t(K + 'costs_note', 'For your own count. Nobody else sees it.')}</Text>
         {d.costs.map((c, i) => <Row key={i} icon="bolt" title={$t(K + 'cost_' + c.what, COST.find(x => x[0] === c.what)?.[1] ?? c.what)} sub={time(c.at)} right={<Text style={T.body}>{rupeeText(c.paise)}</Text>} />)}

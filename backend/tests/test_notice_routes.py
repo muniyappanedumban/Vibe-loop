@@ -10,7 +10,7 @@ import pathlib, re
 APP_ROUTES = {
     "ShopPlans", "ShopStoreOrder", "ShopStoreOrders", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers",      # the store's side (extras/index.ts)
     "MyDayJars",   # savings jars together (shared_jars.py, OFF)
-    "DriverJoin", "DriverWork", "ShopTrack",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
+    "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
     "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
