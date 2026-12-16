@@ -105,3 +105,21 @@ def test_districts_of_a_staff_member(client, admin, city):
     assert client.put(s, headers=admin, json={**b, "zones": [], "districts": [DPI]}).json()["zones"] == ["TN"]
     assert client.put(s, headers=admin, json={**b, "zones": ["TN"]}).json()["districts"] == [DPI] and client.put(s, headers=admin, json={**b, "zones": ["KA"]}).json()["districts"] == []
     assert client.put(s, headers=admin, json={**b, "zones": [], "districts": ["TN:nowhere"]}).status_code == 400
+
+
+def test_a_role_and_its_places_are_one_save(client, admin, riya):
+    """Role and places together; nobody stands with all of India in between; only the owner gives one."""
+    uid = client.get("/me", headers=riya).json()["id"]; url = f"/admin/shop/staff/{uid}"; body = {"role": "shop_manager", "states": ["TN"], "districts": [], "reason": "State manager"}
+    assert client.put(url, headers=riya, json=body).status_code in (401, 403, 404)
+    for bad in ({"role": "owner"}, {"states": ["ZZ"]}, {"districts": ["TN:nowhere"]}): assert client.put(url, headers=admin, json={**body, **bad}).status_code == 400
+    with SessionLocal() as db: before = db.get(M.User, uid).role
+    try:
+        assert client.put(url, headers=admin, json=body).status_code == 200
+        r = client.get("/admin/shop/staff", headers=admin).json(); me = next(p for p in r["people"] if p["id"] == uid)
+        assert me["role"] == "Shop manager" and me["places"] == ["Tamil Nadu"] and me["shop_stores"] and me["shop_help"] and not me["shop_money"] and not me["config"] and r["canGive"]
+    finally:
+        with SessionLocal() as db:
+            db.get(M.User, uid).role = before
+            for k in (("custom_role", f"user:{uid}"), ("staff_scope", uid), ("custom_role", "def:shop_manager")):
+                if x := db.get(M.KV, k): db.delete(x)
+            db.commit()

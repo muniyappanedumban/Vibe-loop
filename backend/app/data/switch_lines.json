@@ -3352,8 +3352,8 @@
     "line": "A product button on a video or a post."
   },
   "shopLinks": {
-    "name": "Products of other stores",
-    "line": "Products that open the other store's page or app."
+    "name": "Order on the store's own website or app",
+    "line": "We open the store's page. The store takes the money and delivers."
   },
   "shopCreators": {
     "name": "Creators sell",
@@ -3402,5 +3402,25 @@
   "shopCards": {
     "name": "Cards and bank",
     "line": "Needs a payment company."
+  },
+  "shopOnLoopvib": {
+    "name": "Order on LoopVib",
+    "line": "Buyers pay and follow the order here."
+  },
+  "shopToStore": {
+    "name": "Order straight from the store",
+    "line": "The order goes to the store in a chat. The store takes the money."
+  },
+  "shopNear": {
+    "name": "Stores near me",
+    "line": "Open stores close to the buyer."
+  },
+  "shopVideos": {
+    "name": "Shop videos",
+    "line": "Short videos of products."
+  },
+  "shopPriceDrop": {
+    "name": "Tell me when the price drops",
+    "line": "A message when a saved product costs less."
   }
 }

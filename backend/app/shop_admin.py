@@ -31,6 +31,7 @@ from .feature_registry import META
 from .geo_india import GeoDistrict, GeoState, ensure_seed
 from .kvutil import kv_lock
 from .perms import perm, user_perms
+from .routes_roles import _stepup, owner_only
 from .security import audit, current_user
 
 router = APIRouter(tags=["shop-admin"])
@@ -44,6 +45,9 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopParcels": ("Parcels", "People send a parcel with a delivery person.", "Ways to deliver"),
     "shopPrint": ("Printing and Xerox", "People send a file and collect the pages. The file is deleted after that.", "Ways to deliver"),
     "shopRide": ("NXA Ride", "A button that opens the NXA Ride app.", "Ways to deliver"),
+    "shopOnLoopvib": ("Order on LoopVib", "Buyers pay and follow the order here.", "Who takes the order"),
+    "shopLinks": ("Order on the store's own website or app", "We open the store's page. The store takes the money and delivers.", "Who takes the order"),
+    "shopToStore": ("Order straight from the store", "The order goes to the store in a chat. The store takes the money.", "Who takes the order"),
     "shopBookings": ("Bookings", "Book a table, a room or a visit, with a QR ticket.", "Ways to buy"),
     "shopRepeat": ("Order every day or week", "The same order comes again. When off, running ones finish and no new one starts.", "Ways to buy"),
     "shopLater": ("Order for later", "Choose a day for the order.", "Ways to buy"),
@@ -51,9 +55,11 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopBulk": ("Large orders", "A lower price for many pieces.", "Ways to buy"),
     "shopVoice": ("Order by voice", "Say what you need.", "Ways to buy"),
     "shopCompare": ("Compare", "Two or three products side by side.", "Ways to buy"),
+    "shopNear": ("Stores near me", "Open stores close to the buyer.", "Ways to buy"),
+    "shopVideos": ("Shop videos", "Short videos of products.", "Ways to buy"),
+    "shopPriceDrop": ("Tell me when the price drops", "A message when a saved product costs less.", "Ways to buy"),
     "shopWishes": ("Wish list", "Keep a product for later.", "Ways to buy"),
     "shopPosts": ("Buy from a video or a post", "A product button on a video or a post.", "Ways to buy"),
-    "shopLinks": ("Products of other stores", "Products that open the other store's page or app.", "Who sells"),
     "shopCreators": ("Creators sell", "A creator sells own products or earns a share.", "Who sells"),
     "shopBranches": ("Branches and suppliers", "One store with several places. When off it is hidden and the list is kept.", "Who sells"),
     "shopDrivers": ("Delivery people", "People join to deliver.", "Who sells"),
@@ -144,7 +150,7 @@ DESKS: dict[str, Desk] = {}; TILES: list[Callable] = []
 
 def desk(key: str, name: str, *, area: str, group: str | None = None, part: str = MASTER, by_place: bool = True, busy: Callable | None = None):
     """by_place=False: the rows have no place, so only staff for all of India open it. busy(db): still shown while the shop is off."""
-    if area not in AREAS or not re.fullmatch(r"[a-z][a-z0-9-]{1,30}", key) or (group or name) not in GROUPS: raise ValueError(f"shop desk {key}")
+    if area not in AREAS or not re.fullmatch(r"[a-z][A-Za-z0-9-]{1,30}", key) or (group or name) not in GROUPS: raise ValueError(f"shop desk {key}")
     def add(fn):
         if key in DESKS: raise ValueError(f"shop desk {key} is there already")
         DESKS[key] = Desk(key, name, group or name, area, part, by_place, busy, fn); return fn
@@ -271,6 +277,43 @@ def parts(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db
     from .config_resolver import resolve
     f = resolve(db, None, narrow=False)["features"]; w = [(MASTER, ("Shop", "The main switch. Everything below needs it.", "Shop")), *PARTS.items()]
     return {"must": [{"name": n, "who": who} for n, who in MUST], "parts": [{"key": k, "name": n, "line": line, "group": g, "on": f.get(k) is True} for k, (n, line, g) in w]}
+
+
+# ---------------------------------------------------------------- staff: a ready role and its places, saved together
+READY = {"shop_manager": "Shop manager", "shop_finance": "Shop finance", "shop_support": "Shop support", "shop_papers": "Shop paper checker"}      # = the permission groups of the same name
+
+def _rights(perms) -> dict: return {k: f"{k}.write" in perms for k in ("shop_stores", "shop_drivers", "shop_money", "shop_help", "config")}
+
+@router.get("/admin/shop/staff")
+def staff(a: M.User = Depends(perm("roles.read")), db: Session = Depends(get_db)):
+    """Who holds a role with a right in the shop, and where."""
+    from .perms import STAFF_ROLES
+    out = []
+    for u in db.scalars(select(M.User).where(M.User.role.in_([r for r in STAFF_ROLES])).order_by(M.User.handle).limit(500)):
+        p = user_perms(db, u)
+        if not any(x.startswith("shop_") for x in p): continue
+        w = where_of(db, u); names = [n["name"] for k in (*[s for s in w.states if not any(d.startswith(s + ":") for d in w.districts)], *w.districts) if (n := _names(db, k))]
+        r = db.get(M.KV, ("custom_role", f"user:{u.id}")) if u.role == "custom" else None
+        out.append({"id": u.id, "handle": u.handle, "name": u.name, "role": READY.get((r.value or {}).get("name", "")) if r else None, "kind": u.role, "places": names, **_rights(p)})
+    return {"roles": [{"key": k, "name": n} for k, n in READY.items()], "people": out, "canGive": a.role == "owner"}
+
+class StaffIn(BaseModel): role: str; states: list[str] = Field(default_factory=list, max_length=40); districts: list[str] = Field(default_factory=list, max_length=100); reason: str = Field(min_length=5, max_length=300)
+
+@router.put("/admin/shop/staff/{uid}")
+def put_staff(uid: str, b: StaffIn, a: M.User = Depends(owner_only), db: Session = Depends(get_db), _su=Depends(_stepup("admin_change"))):
+    """One save for both, so that nobody has the role for all of India first. No state and no city = all of India. Their other limits stay."""
+    from .kvutil import kv_put
+    from .perms import PERMISSION_GROUPS
+    from .review_account import marked
+    from .staff_security import SCOPE_NS, scope
+    ensure_seed(db); t = db.get(M.User, uid)
+    if not t or t.id == a.id or t.role in ("owner", "super_admin", "security_admin") or marked(db, t.id): raise HTTPException(404, "User not found")
+    if b.role not in READY: raise HTTPException(400, "Unknown role")
+    if bad := [x for x in b.states if not db.get(GeoState, x)] + [x for x in b.districts if not db.get(GeoDistrict, x)]: raise HTTPException(400, f"No such place: {bad[0][:40]}")
+    if not db.get(M.KV, ("custom_role", f"def:{b.role}")): kv_put(db, "custom_role", f"def:{b.role}", {"label": READY[b.role], "groups": [b.role], "perms": sorted(PERMISSION_GROUPS[b.role]), "by": a.handle, "at": M.now_ms()})
+    old = scope(db, uid); old.pop("set", None); cities = sorted(set(b.districts)); states = sorted({*b.states, *(d.split(":")[0] for d in cities)})
+    kv_put(db, SCOPE_NS, uid, {**old, "zones": states, "districts": cities}); kv_put(db, "custom_role", f"user:{uid}", {"name": b.role}); t.role = "custom"
+    audit(db, a.handle, "shop.staff", f"{t.handle}: {READY[b.role]}, {', '.join([*states, *cities])[:160] or 'all of India'} · {b.reason.strip()}"); db.commit(); return {"said": "Saved"}
 
 
 # ---------------------------------------------------------------- history

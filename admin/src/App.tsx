@@ -31,6 +31,7 @@ import { LaunchControl } from './pages/LaunchControl';
 import { MyDayPage } from './pages/MyDay';
 import { LOOKS, lookOf, readLook, saveLook, applyLook } from './adminLook';
 import { PeopleDesk } from './pages/PeopleDesk';
+import { ShopDesk } from './pages/ShopDesk';
 import { DailyChecksPage } from './pages/DailyChecks';
 import { EmergencyLocationStop } from './pages/EmergencyStopCard';
 import { GameRewards } from './pages/GameRewards';
@@ -320,6 +321,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['learnroute', 'Learn Route'],
   ['explog', 'Experiment Log'],
   ['shopdelivery', 'Shop Delivery'],
+  ['shop', 'Shop'],
   ['earlyaccess', 'Early Access'],
   ['reach', 'Vibe Reach'],
   ['monetization', 'Earning eligibility'],
@@ -395,6 +397,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   learnroute: 'content.read',
   explog: 'config.read',
   shopdelivery: 'config.read',
+  shop: 'config.read|shop_stores.read|shop_drivers.read|shop_money.read|shop_help.read',
   earlyaccess: 'config.read',
   reach: 'marketing.read',
   monetization: 'finance.read',
@@ -3084,6 +3087,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   learnroute: LearnRouteDesk,
   explog: ExperimentLog,
   shopdelivery: ShopDelivery,
+  shop: ShopDesk,
   earlyaccess: EarlyAccess,
   reach: ReachOverview,
   monetization: MonetizationEligibility,
