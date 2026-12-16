@@ -90,6 +90,7 @@ def test_a_vehicle_whose_paper_ended_is_not_offered(client, admin, riya):
     r = client.put("/admin/travel/rental-rules", headers=admin, json={"papers": ["rc", "permit", "puc"], "why": "Testing the second person"}); assert r.status_code == 202 and near() == []      # fewer papers: a second person
 
 def test_the_record_of_a_rental(client, admin, riya):
+    d = client.get("/admin/travel/rental-rules", headers=admin).json(); assert d["all"] == MO.PAPERS and set(d["papers"]) <= set(d["all"])      # the desk reads the names from this map
     v, u1 = car(client, admin, riya); assert client.put("/admin/travel/rental-rules", headers=admin, json={"papers": list(MO.PAPERS), "photos": 1, "why": "One photo at least"}).status_code == 200
     r = ask(client, u1, v).json(); rid = r["id"]; assert r["depositPaise"] == 200000 and r["totalPaise"] == 100000
     code = step(client, riya, rid, "yes") and client.get(f"/travel/requests/{rid}", headers=u1).json()["code"]; started(rid)

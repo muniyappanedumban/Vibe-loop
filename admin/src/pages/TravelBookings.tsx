@@ -44,19 +44,19 @@ export function RequestsDesk() {
     {f ? <div><p><b>{f.what}</b>, {f.shop}<br />{when(f.from)} to {when(f.until)}<br />{rs(f.totalPaise)}{f.depositPaise ? `, deposit ${rs(f.depositPaise)}` : ''}<br />{STATE[f.state]}{f.why ? `: ${f.why}` : ''}</p>
       <ul>{f.steps.map((s, i) => <li key={i}>{when(s.at)}: {s.s === 'asked' ? 'Asked' : STATE[s.s] ?? s.s} ({who(s.by)}){s.why ? `. ${s.why}` : ''}</li>)}</ul>
       {Object.entries(f.record).map(([k, r]) => <p key={k}><b>Record of the {PART[k]}</b><br />{k === 'deposit' ? `Given back ${rs(r.back ?? 0)}, kept ${rs(r.kept ?? 0)}${r.why ? `: ${r.why}` : ''}` : `${r.km} km, fuel or charge ${r.fuel}%${r.damage?.length ? `. Damage: ${r.damage.map(x => x.what + (x.paise ? ` (${rs(x.paise)})` : '')).join(', ')}` : ''}${r.note ? `. ${r.note}` : ''}`}<br /><span className="muted">{r.ok === null ? 'The customer has not answered' : r.ok ? 'The customer agrees' : `The customer doesn't agree: ${r.words}`}</span></p>)}</div> : null}
-    {d.data.disagree.length ? <><h4>Records the two sides see differently</h4><ul>{d.data.disagree.map(x => <li key={x.number}><button className="link" type="button" onClick={() => { setRaw(x.number); setNumber(x.number); }}>{x.number}</button> {x.what}: {x.parts.map(p => PART[p]).join(', ')}, {when(x.at)}</li>)}</ul></> : null}
+    {d.data.disagree.length ? <><h4>Records the two sides see differently</h4><ul>{d.data.disagree.map(x => <li key={x.number}><button className="btn sm ghost" type="button" onClick={() => { setRaw(x.number); setNumber(x.number); }}>{x.number}</button> {x.what}: {x.parts.map(p => PART[p]).join(', ')}, {when(x.at)}</li>)}</ul></> : null}
   </Card>;
 }
 
-type Rules = { papers: string[]; photos: number | null; all: string[] };
+type Rules = { papers: string[]; photos: number | null; all: Record<string, string> };
 export function RentalRules() {
   const { Card } = KIT; const d = useApi<Rules>('/admin/travel/rental-rules'); const [papers, setPapers] = useState<string[]>([]); const [photos, setPhotos] = useState(''); const [why, setWhy] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { if (d.data) { setPapers(d.data.papers); setPhotos(d.data.photos ? String(d.data.photos) : ''); } }, [d.data]);
   if (!d.data) return d.error ? <Card title="Papers of rental vehicles"><p role="alert">{d.error}</p></Card> : null;
   const save = async () => { setBusy(true); setMsg(''); try { await api('/admin/travel/rental-rules', { method: 'PUT', body: { papers, photos: photos ? Number(photos) : null, why: why.trim() } }); setMsg('Saved'); setWhy(''); d.reload(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   return <Card title="Papers of rental vehicles"><p className="note">A vehicle is offered only while every paper asked for here is valid. Asking for fewer papers waits for a second person.</p>
-    {d.data.all.map(k => <label key={k} style={{ display: 'block' }}><input type="checkbox" checked={papers.includes(k)} onChange={e => setPapers(e.target.checked ? [...papers, k] : papers.filter(x => x !== k))} /> {PAPER[k] ?? k}</label>)}
-    <label>Least photos at handing over and return <input type="number" min={1} max={8} placeholder="Not set" value={photos} onChange={e => setPhotos(e.target.value)} /></label>
+    {Object.keys(d.data.all).map(k => <label key={k} style={{ display: 'block' }}><input type="checkbox" checked={papers.includes(k)} onChange={e => setPapers(e.target.checked ? [...papers, k] : papers.filter(x => x !== k))} /> {PAPER[k] ?? d.data!.all[k]}</label>)}
+    <label>Least photos at handing over and return <input type="number" style={{ width: 100 }} min={1} max={8} placeholder="Not set" value={photos} onChange={e => setPhotos(e.target.value)} /></label>
     <div className="row"><input aria-label="Why do you change it?" placeholder="Why do you change it?" maxLength={300} value={why} onChange={e => setWhy(e.target.value)} /><button className="btn sm" disabled={busy || why.trim().length < 5 || (!!photos && !(Number(photos) >= 1 && Number(photos) <= 8))} onClick={save}>Save</button></div>
     {msg ? <p role="status">{msg}</p> : null}</Card>;
 }
