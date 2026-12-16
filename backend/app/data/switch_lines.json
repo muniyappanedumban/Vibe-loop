@@ -2955,6 +2955,14 @@
     "line": "A business sees how often its page and buttons were used. Counts only, never who.",
     "name": "Business: numbers"
   },
+  "bizCases": {
+    "line": "A customer asks a business to put something right, without an order. Private; our team can see it.",
+    "name": "Business: complaints"
+  },
+  "shopReviewAsk": {
+    "line": "Every buyer is asked once, with the same words, after an order or a visit. Nothing is promised for it.",
+    "name": "Ask for a review"
+  },
   "bizReviews": {
     "line": "People review a business once with stars and words; the business can answer in public.",
     "name": "Business: reviews"

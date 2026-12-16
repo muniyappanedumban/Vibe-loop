@@ -244,6 +244,8 @@ import { BusinessSetup } from '../BusinessSetup';
 Object.assign(ADDON_SCREENS, { BusinessSetup });
 import { BusinessCustomers, BusinessReviews, BusinessNumbers } from '../BusinessMore';
 Object.assign(ADDON_SCREENS, { BusinessCustomers, BusinessReviews, BusinessNumbers });
+import { BusinessComplain, BusinessCases } from '../BusinessCases';
+Object.assign(ADDON_SCREENS, { BusinessComplain, BusinessCases });      // a complaint about a business without an order (bizCases, OFF)
 import { BusinessStampCard, MyStamps } from '../BusinessStamps';
 import { ShopVisit, ShopVisits, WinBack, WinBackOffers } from '../ShopVisits';
 import { FamilyAlert } from '../../components/ScamShield';

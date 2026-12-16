@@ -19,7 +19,7 @@ APP_ROUTES = {
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
     "ShopPrints", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
-    "OwnApp", "OwnFamily",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
+    "BusinessComplain", "BusinessCases", "OwnApp", "OwnFamily",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
     "LiftOrder",      # lift.py: the person's order (extras/index.ts)
     "CreatorTeam",      # L1557 creator_team.py invite notice; App.tsx needs('creatorTeams', CreatorTeam)
     "CompanyEnquiry", "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
