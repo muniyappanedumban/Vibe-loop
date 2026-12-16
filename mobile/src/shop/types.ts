@@ -41,4 +41,4 @@ export type Brands = { kinds: { id: string; name: string }[]; items: BrandCard[]
 export type BrandChoice = { show: boolean; pick: boolean; hidden: { id: string; name: string }[] };
 // The live map before ordering. Drivers are rough spots without a name; null = not known yet.
 export type Span = { from: number; to: number; unit?: 'minute' | 'day' };
-export type LiveNow = { map: { url: string; credit?: string } | null; stores: (Store & { minutes?: Span | null })[]; drivers: { lat: number; lng: number; vehicle: string }[]; free: number | null; times: { id: string; name: string; from: number | null; to: number | null; unit: 'minute' | 'day' }[]; again: number };
+export type LiveNow = { map: { url: string; credit?: string } | null; stores: (Store & { minutes?: Span | null })[]; drivers: { lat: number; lng: number; vehicle: string }[]; free: number | null; times: { id: string; name: string; from: number | null; to: number | null; unit: 'minute' | 'day' }[]; again: number; /** this person is told once when Quick is ready here; not there = no button */ tell?: boolean };

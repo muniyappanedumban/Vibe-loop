@@ -50,6 +50,7 @@ export const shop = {
   dropRepeat: (id: string) => call('DELETE', `/shop/repeats/${e(id)}`),
   live: (at: { lat: number; lng: number } | null, km: number) => call<LiveNow>('GET', `/shop/live?km=${km}${at ? `&lat=${at.lat}&lng=${at.lng}` : ''}`),
   ownOrders: () => Promise.all([call<{ items: OneTapOrder[] }>('GET', '/onetap/orders'), call<{ apps: { app: string; name: string }[] }>('GET', '/onetap/status')]).then(([o, s]) => { const names = namesFrom(s.apps); return o.items.map(x => ({ ...x, name: nameOf(x.app, names[x.app]) })); }),
+  tellLive: (on: boolean) => call('POST', '/shop/live/tell', { on }),
   brands: (q: string, kind: string | null, cursor?: string | null) => call<Brands>('GET', `/shop/brands?q=${e(q.trim())}${kind ? `&kind=${e(kind)}` : ''}${cursor ? `&cursor=${e(cursor)}` : ''}`),
   brand: (id: string) => call<BrandCard>('GET', `/shop/brands/${e(id)}`),
   brandTap: (id: string) => call<{ url: string }>('POST', `/shop/brands/${e(id)}/tap`, {}),

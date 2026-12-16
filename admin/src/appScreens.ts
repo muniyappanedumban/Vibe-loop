@@ -42,7 +42,7 @@ export const APP_SCREENS: string[] = [
   'MyDayMove', 'MyDayPlanner', 'MyDayQuick', 'MyDayRaji', 'MyDayRecipes', 'MyDayReminders', 'MyDayRoutines', 'MyDaySleep', 'MyDayTimer', 'MyDayVibe', 'MyDayWorkouts',
   'MyDayYoga', 'MyMeetings', 'MyPlans', 'MyReceipt', 'MyReceipts', 'MyStamps', 'MyStyle', 'MyTrust', 'MyTrustAsk', 'MyTrustDoc', 'Nearby', 'NeighbourNod', 'NewChat',
   'NewLoop', 'NewParts', 'NewPost', 'NightQuestion', 'Nominee', 'Notes', 'Notifications', 'OfferMaker', 'OfficeHours', 'OldMoods', 'Onboarding', 'OneTap', 'OneTapShop',
-  'OpenLoops', 'Orbit', 'OrderProof', 'OrgEnquiries', 'OrgInvites', 'OrgUpdates', 'Outbox', 'OwnApp', 'PackingKits', 'Pacts', 'PageView', 'PartyJoin', 'Passkeys',
+  'OpenLoops', 'Orbit', 'OrderProof', 'OrgEnquiries', 'OrgInvites', 'OrgUpdates', 'Outbox', 'OwnApp', 'OwnFamily', 'OwnLost', 'OwnNotes', 'OwnTogether', 'PackingKits', 'Pacts', 'PageView', 'PartyJoin', 'Passkeys',
   'Passport', 'Payout', 'PayoutDetails', 'Personas', 'PetCare', 'PetCorner', 'PetCornerPet', 'PetPlan', 'PhoneAccounts', 'PhoneVideos', 'PhotoLight', 'PhotoMaker',
   'PhotoPrompt', 'PlaceBlinks', 'PlaceNoteDrop', 'PlanBoard', 'PlayerSettings', 'PlaylistPins', 'PollOfPlans', 'PostAlerts', 'PostArchive', 'PostDetail', 'PostJob',
   'PostQr', 'PosterMaker', 'PremiereView', 'Premieres', 'PrivacyCheckup', 'PrivacyDashboard', 'PrivateChatSettings', 'PrivateLink', 'PrivateUnlock', 'ProHome',
