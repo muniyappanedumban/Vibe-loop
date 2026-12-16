@@ -88,6 +88,7 @@ WHO = E("everyone", "friends", "nobody")
 
 SETTINGS = {
     "travel": D({"off": L(S)}),   # R154: places and travel switches the person turned off
+    "watermark": D({"on": B, "person": B, "date": B, "place": B, "design": S}),      # my own choices about the mark on my posts (watermark.py)
     "notifyLook": D({"source": B, "actions": B, "group": B, "badge": B, "privacy": S, "kindsOff": L(S)}),   # my notification look: parts I turned on, lock-screen privacy, kinds I switched off
     "placesForYou": D({"on": B, "clearedAt": N, "recent": L(D({"id": S, "name": S, "what": S, "where": S, "lat": N, "lng": N}))}),   # places picked for me: a yes or no, when it was cleared, the last five opened
     "hush": D({"mood": D({"post": B, "audience": E("friends", "close", "public", "selected"), "hours": I(0, 72), "glow": B, "city": B, "seen": B, "react": WHO, "reply": WHO},
