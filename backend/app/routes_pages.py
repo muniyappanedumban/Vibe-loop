@@ -119,6 +119,7 @@ def admin_page(slug: str, a: M.User = Depends(STAFF), db: Session = Depends(get_
 
 @router.post("/admin/pages")
 def admin_create(b: PageIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
+    _second_person(b.slug, b.published)
     if db.get(M.Page, b.slug): raise HTTPException(409, "That slug is taken")
     safe_md(b.title, b.summary, b.body)
     p = M.Page(slug=b.slug, module=b.module, kind=b.kind, title=b.title.strip(), summary=b.summary.strip(), body=b.body, cover_url=b.coverUrl,
@@ -128,7 +129,13 @@ def admin_create(b: PageIn, a: M.User = Depends(STAFF), db: Session = Depends(ge
     db.add(p); db.flush(); save_version(db, p, a.handle, "created")
     audit(db, a.handle, "page.create", f"{p.slug} {p.kind}/{p.module}"); db.commit(); return page_json(p, True)
 
+def _second_person(slug: str, published: bool | None) -> None:
+    from .legal_versions import policy_slugs
+    if published and slug in policy_slugs(): raise HTTPException(409, "A legal policy is published by a second person: request, then approve")
+
 def apply_patch(db: Session, p: M.Page, d: dict, by: str, note: str, action: str = "page.update"):
+    from .legal_drafts import NEED_LAWYER
+    if p.slug in NEED_LAWYER and p.published and set(d) & {"title", "summary", "body", "items"}: d = {**d, "published": False}      # new words: hidden until a lawyer read them (M15)
     if "itemsKind" in d or "items" in d:
         ik = d.get("itemsKind", p.items_kind)
         p.items = clean_items(ik, d.get("items", p.items)); p.items_kind = ik if (p.items or ik) else None
@@ -150,13 +157,13 @@ def admin_patch(slug: str, b: PagePatch, a: M.User = Depends(STAFF), db: Session
     if not p: raise HTTPException(404, "Page not found")
     d = b.model_dump(exclude_unset=True)
     if not set(d) - {"note"}: raise HTTPException(400, "Nothing to change")
+    if not p.published: _second_person(slug, d.get("published"))      # this door skipped the second person
     apply_patch(db, p, d, a.handle, b.note); db.commit(); return page_json(p, True)
 
 class PublishIn(BaseModel): published: bool
 @router.post("/admin/pages/{slug}/publish")
 def admin_publish(slug: str, b: PublishIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
-    from .legal_versions import policy_slugs
-    if b.published and slug in policy_slugs(): raise HTTPException(409, "A legal policy is published by a second person: request, then approve")
+    _second_person(slug, b.published)
     p = db.get(M.Page, slug)
     if not p: raise HTTPException(404, "Page not found")
     apply_patch(db, p, {"published": b.published}, a.handle, "published" if b.published else "unpublished", "page.publish"); db.commit(); return page_json(p, True)

@@ -7,7 +7,7 @@ export type Cars = { items: Car[]; kinds: { key: Car['kind']; seats: number; wor
 export type Asked = { id: string; answer: 'rang' | 'yes'; service: Service; from: string; to: string; fromAt?: Pt | null; toAt?: Pt | null; km: number; far: boolean; seats: number; laterAt: number | null; until: number; offer: number | null; price: number | null; suggest: number; least: number; most: number;
   parcel: { size?: string; kg?: number; what?: string } | null; women: boolean; person: { name: string }; tripId: string | null };
 export type Work = { asked: Asked[]; running: Order[]; map?: { url: string; credit?: string } | null };
-export type Trip = { id: string; state: 'open' | 'going' | 'done' | 'cancelled'; from: Pt & { name: string }; to: Pt & { name: string }; km: number; leaveAt: number; seats: number; free: number; perKm: number; parcels: boolean; women: boolean; vehicleId: string; people: { id: string; number: string; state: string; seats: number; service: Service }[] };
+export type Trip = { id: string; state: 'open' | 'going' | 'done' | 'cancelled'; from: Pt & { name: string }; to: Pt & { name: string }; km: number; leaveAt: number; seats: number; free: number; perKm: number; parcels: boolean; women: boolean; vehicleId: string; people: { id: string; number: string; name?: string; state: string; seats: number; service: Service }[] };
 
 /** Kilometres by road to the pick up, from the phone's own place: a straight line and a third more. The pick up is only known to about a kilometre before the yes. */
 export function awayKm(at: Pt | null, to?: Pt | null): number | null {

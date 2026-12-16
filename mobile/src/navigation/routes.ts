@@ -136,6 +136,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'OwnFamily', folder: '64y-own-family' },
   { name: 'OwnNotes', folder: '64y-own-notes' },
   { name: 'OwnLost', folder: '64y-own-lost' },
+  { name: 'FamilyPeople', folder: '64y-my-family' },
   { name: 'MyBills', folder: '64y-my-bills' },
   { name: 'ShopBrandList', folder: '64v-shop-brand-list' },
   { name: 'ShopBrand', folder: '64w-shop-brand' },

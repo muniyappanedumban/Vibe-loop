@@ -62,6 +62,7 @@ import { Commission } from './pages/Commission';
 import { SystemCheck } from './pages/SystemCheck';
 import { FestivalThemes } from './pages/FestivalThemes';
 import { NoticeWords } from './pages/NoticeWords';
+import { FamilyRules, MemberFamily } from './pages/FamilyParts';
 import { Zones } from './pages/Zones';
 import { Bills, PersonBilling } from './pages/PersonBilling';
 import { Coupons } from './pages/Coupons';
@@ -799,7 +800,7 @@ function Users() {
       </tr>)}
       {!r.data.length && <tr><td colSpan={12} className="empty">No accounts match.</td></tr>}
     </tbody></table></div><div className="row mt"><button className="btn sm ghost" disabled={!from} onClick={() => setFrom(Math.max(0, from - PEOPLE_PAGE))}>Back</button><button className="btn sm ghost" disabled={r.data.length < PEOPLE_PAGE} onClick={() => setFrom(from + PEOPLE_PAGE)}>Next {PEOPLE_PAGE}</button></div></>}
-  </Card></>;
+  </Card><FamilyRules /></>;
 }
 
 type Reported = { kind: string | null; state: string; text: string; media: string[]; by: { id: string; handle: string; name: string } | null; removed: boolean };
@@ -2554,6 +2555,7 @@ function MemberDrawer({ id, close }: { id: string; close: () => void }) {
         <span>Joined</span><span>{when(m.createdAt)}</span><span>User id</span><code>{m.id}</code></div>
       <MemberSecurity id={m.id} />
       <MemberAccountMode id={m.id} />
+      <MemberFamily id={m.id} />
       <MemberBilling key={m.id} id={m.id} />
     </>}
   </aside></div>;
