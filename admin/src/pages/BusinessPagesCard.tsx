@@ -23,7 +23,7 @@ export function BusinessPagesCard() {
       {x.page?.contact ? <p className="small">Contact shown to everybody: {x.page.contact}</p> : null}
       {x.page?.image ? <div className="row wrap"><CaseFile url={`/admin/case-files/bizpage/${encodeURIComponent(x.id)}/${x.page.image.slice(7)}`} label="the picture" /><span className="small muted">Its words: {x.page.imageText}</span></div> : null}
       {x.reason ? <p className="small muted">Answer: {x.reason}</p> : null}
-      {write ? <div className="row">{state === 'waiting' ? <><button className="btn sm prism" disabled={busy} onClick={() => void send(`/admin/business-pages/${x.id}`, { yes: true }, `${x.name}: checked`)}>Yes, make it public</button>
+      {write ? <div className="row mt">{state === 'waiting' ? <><button className="btn sm prism" disabled={busy} onClick={() => void send(`/admin/business-pages/${x.id}`, { yes: true }, `${x.name}: checked`)}>Yes, make it public</button>
         <button className="btn sm ghost" disabled={busy} onClick={async () => { const t = await why('What has to change? They read this.'); if (t) await send(`/admin/business-pages/${x.id}`, { yes: false, reason: t.slice(0, 300) }, 'Sent back'); }}>Send back</button></> : null}
         {x.live ? <button className="btn sm danger" disabled={busy} onClick={async () => { const t = await why(`Why take the public page of ${x.name} down? They read this.`); if (t) await send(`/admin/business-pages/${x.id}/stop`, { reason: t.slice(0, 300) }, 'The page is down'); }}>Take the public page down</button> : null}</div> : null}</div>)}</Card>;
 }

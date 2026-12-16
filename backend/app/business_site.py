@@ -43,6 +43,8 @@ def one(db: Session, u: M.User, oid: str) -> A.Advertiser:
     if not r: raise HTTPException(404, "Company not found")
     return r[0]
 
+def kind(c: dict) -> str: return "" if (c.get("category") or "other") == "other" else f" · {E(c['category'])}"
+
 def card(a: A.Advertiser, area: str | None) -> dict: return {"id": a.id, "name": a.business_name, "category": a.category, "state": STATE.get(area or "")}
 
 def live(now: int): return and_(M.KV.ns == UPD, kv_ms("at") > now - KEEP, or_(M.KV.value["validUntil"].as_string().is_(None), kv_ms("validUntil") > now))
@@ -85,7 +87,7 @@ def business(oid: str, req: Request, db: Session = Depends(get_db)):
     when = lambda v: f'<p class="muted">{E(_day(v["startAt"]))}{" · " + E(v["place"]) if v.get("place") else ""}</p>' if v.get("startAt") else ""      # noqa: E731
     news = "".join(f'<div class="card"><p>{E(x.value["text"])}</p>{when(x.value)}</div>' for x in rows)
     if w: W.seen(db, oid, req); return _own_page(req, oid, c, where, w, news)
-    body = f'<h1>{E(c["name"])}</h1><p class="muted">Verified business · {E(c["category"])} · {E(where)}</p><p>{E(p["about"])}</p>' + (f'<h2>Updates</h2><div class="grid">{news}</div>' if news else "")
+    body = f'<h1>{E(c["name"])}</h1><p class="muted">Verified business{kind(c)} · {E(where)}</p><p>{E(p["about"])}</p>' + (f'<h2>Updates</h2><div class="grid">{news}</div>' if news else "")
     out = S.page(req, f'{c["name"]} · LoopVib', (p["about"] or f'{c["name"]}, a verified business in {where}.')[:200], body, f"/b/{oid}")
     out.headers["Cache-Control"] = "public, max-age=60"; return out      # switched off, or an update removed: not on show for an hour
 
@@ -100,7 +102,7 @@ def _own_page(req: Request, oid: str, c: dict, where: str, w: dict, news: str) -
     line = f'<p>Contact: <a href="{"mailto:" + E(t) if mail else "tel:" + E(phone)}">{E(t)}</a></p>' if t else ""
     text = lambda s: "".join(f"<p>{E(x.strip())}</p>" for x in s.split("\n") if x.strip())      # noqa: E731
     parts = "".join(f'<section class="card"><h2>{E(x["title"])}</h2>{text(x["text"])}</section>' for x in w.get("parts") or [])
-    body = f'<h1>{E(title)}</h1><p class="muted">{E(c["name"])} · Verified business · {E(c["category"])} · {E(where)}</p>' + (f'<img src="{E(img)}" alt="{E(w.get("imageText") or title)}" style="width:100%;max-height:420px;object-fit:cover;border-radius:20px">' if img else "") \
+    body = f'<h1>{E(title)}</h1><p class="muted">{E(c["name"])} · Verified business{kind(c)} · {E(where)}</p>' + (f'<img src="{E(img)}" alt="{E(w.get("imageText") or title)}" style="width:100%;max-height:420px;object-fit:cover;border-radius:20px">' if img else "") \
         + text(w.get("about") or "") + line + (f'<div class="grid">{parts}</div>' if parts else "") + (f'<h2>Updates</h2><div class="grid">{news}</div>' if news else "")
     desc = w.get("desc") or (w.get("about") or f'{c["name"]}, a verified business in {where}.')[:200]
     ld = {"@context": "https://schema.org", "@type": "LocalBusiness", "name": c["name"], "description": desc, "url": base + path, "address": {"@type": "PostalAddress", "addressRegion": where, "addressCountry": "IN"},

@@ -119,16 +119,16 @@ function WebsitePage({ w, on, done }: { w: Web; on: boolean; done: () => void })
           <Field label="Own address word" hint={`The address ends in /b/${p.word || 'your-word'}`}><input value={p.word} onChange={e => set({ word: e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '-') })} maxLength={40} autoCapitalize="none" /></Field>
         </div>
         <Field label="About your business" hint={`${p.about.length} of 600`}><textarea value={p.about} onChange={e => set({ about: e.target.value })} maxLength={600} rows={4} /></Field>
-        {p.parts.map((x, i) => <div key={i} className="state"><Field label={`Part ${i + 1}: title`}><input value={x.title} onChange={e => set({ parts: p.parts.map((y, j) => j === i ? { ...y, title: e.target.value } : y) })} maxLength={70} placeholder="Products, services, offers, opening hours …" /></Field>
+        {p.parts.map((x, i) => <div key={i} className="card"><Field label={`Part ${i + 1}: title`}><input value={x.title} onChange={e => set({ parts: p.parts.map((y, j) => j === i ? { ...y, title: e.target.value } : y) })} maxLength={70} placeholder="Products, services, offers, opening hours …" /></Field>
           <Field label="Words" hint={`${x.text.length} of 600`}><textarea value={x.text} onChange={e => set({ parts: p.parts.map((y, j) => j === i ? { ...y, text: e.target.value } : y) })} maxLength={600} rows={3} /></Field>
           <button type="button" className="btn btn--link" onClick={() => set({ parts: p.parts.filter((_, j) => j !== i) })}>Remove this part</button></div>)}
-        {p.parts.length < 8 && <div className="row"><button type="button" className="btn" onClick={() => set({ parts: [...p.parts, { title: '', text: '' }] })}>Add a part</button></div>}
+        {p.parts.length < 8 && <div className="row" style={{ marginBottom: 16 }}><button type="button" className="btn" onClick={() => set({ parts: [...p.parts, { title: '', text: '' }] })}>Add a part</button></div>}
         <Field label="Words under the title in search results (optional)" hint={`${p.desc.length} of 160`}><input value={p.desc} onChange={e => set({ desc: e.target.value })} maxLength={160} /></Field>
         <Field label="Contact line (optional)" hint="One phone number or one e-mail address. Everybody can see it."><input value={p.contact} onChange={e => set({ contact: e.target.value })} maxLength={80} autoComplete="off" /></Field>
-        <div className="row"><label className="btn">{up.busy ? 'Uploading…' : p.image ? 'Change the picture' : 'Add a picture'}<input type="file" accept="image/*" className="sr" disabled={up.busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
+        <div className="row" style={{ marginBottom: 16 }}><label className="btn">{up.busy ? 'Uploading…' : p.image ? 'Change the picture' : 'Add a picture'}<input type="file" accept="image/*" className="sr" disabled={up.busy} onChange={e => { pick(e.target.files?.[0]); e.target.value = ''; }} /></label>
           {p.image && <><span className="small">A picture is added.</span><button type="button" className="btn btn--link" onClick={() => set({ image: null, imageText: '' })}>Remove it</button></>}</div><FormError err={up.err} />
         {p.image && <Field label="What the picture shows" hint="Read out to people who can't see it"><input value={p.imageText} onChange={e => set({ imageText: e.target.value })} maxLength={120} /></Field>}
-        <label className="row"><input type="checkbox" checked={p.search} onChange={e => set({ search: e.target.checked })} /> <span>Search engines may list this page</span></label>
+        <label className="check"><input type="checkbox" checked={p.search} onChange={e => set({ search: e.target.checked })} /> Search engines may list this page</label>
         {!wait && <Field label="Public from (India time, optional)" hint="Empty: as soon as it is checked"><input type="datetime-local" value={at} min={toIstInput(Date.now())} onChange={e => setAt(e.target.value)} /></Field>}
       </fieldset>
       <FormError err={a.err} />
