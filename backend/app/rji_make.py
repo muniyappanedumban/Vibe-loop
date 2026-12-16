@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
 from .perms import perm
+from .rji_plans import NO_PROMISE
 
 router = APIRouter(tags=["rji"]); IST = timezone(timedelta(hours=5, minutes=30)); MKT = perm("marketing")
 WHAT = (("moving_banner", ("moving banner", "animated banner")), ("banner", ("banner",)), ("video", ("video", "film", "clip")), ("poster", ("poster",)), ("notice", ("notification", "notice", "push")), ("post", ("post",)), ("picture", ("picture", "photo", "image")))
@@ -78,7 +79,7 @@ def _nicer(db: Session, staff: M.User, text: str, base: list[dict]) -> list[dict
     nums = set(re.findall(r"\d+", text)); out = []
     for x, b in zip(got if isinstance(got, list) else [], base):
         t, w = (str(x.get(k) or "").strip() for k in ("title", "words")) if isinstance(x, dict) else ("", "")
-        out.append({**b, "title": t[:60], "words": w[:140]} if t and w and not set(re.findall(r"\d+", t + " " + w)) - nums and not re.search(r"https?:|www\.|guarantee|lifetime|best in", t + w, re.I) else b)
+        out.append({**b, "title": t[:60], "words": w[:140]} if t and w and not set(re.findall(r"\d+", t + " " + w)) - nums and not re.search(r"https?:|www\.|guarantee|best in", t + w, re.I) and not NO_PROMISE.search(t + " " + w) else b)
     return out + base[len(out):]
 
 class MakeIn(BaseModel): text: str = Field(min_length=6, max_length=600)

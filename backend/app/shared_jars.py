@@ -16,6 +16,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
+from .leaving import gone_for
 from .ratelimit import write_limit
 from .security import current_user
 
@@ -48,7 +49,7 @@ def _have(v: dict, who: str) -> int: return sum(int(m["amount"]) for m in v.get(
 def _view(db: Session, r: M.KV, u: M.User) -> dict | None:
     """None: a block or a person who left closes the jar for both, without saying why."""
     o, w = _both(db, r); v = r.value or {}; jid = r.key.split(":")[1]
-    if not SI.here(o) or not SI.here(w) or not SI.between(db, o.id, w.id): return None
+    if gone_for(None, o) or gone_for(None, w) or not SI.between(db, o.id, w.id): return None
     mine = o.id == u.id; other = w if mine else o
     if not v.get("ok"): return {"id": jid, "name": v["name"], "asked": not mine, "waiting": mine, "mine": mine, "with": {"id": other.id, "name": other.name}}
     return {"id": jid, "name": v["name"], "goal": v["goal"], "by": v.get("by"), "asked": False, "waiting": False, "mine": mine, "with": {"id": other.id, "name": other.name},

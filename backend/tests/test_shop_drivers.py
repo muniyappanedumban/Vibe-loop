@@ -152,7 +152,7 @@ def test_settings_and_the_help_desk(client, people, admin):
     assert client.post(f"{p}/{i}", headers=admin, json={"action": "done", "reason": "Called, all is well"}).status_code == 200 and client.get(p, headers=admin).json()["rows"] == []
 
 def test_two_people_block(people, client):
-    (h, uid), (b, buyer), *_ = people; driver(uid); online(client, h) if "online" in globals() else client.post("/me/driver/online", headers=h, json={"on": True})
+    (h, uid), (b, buyer), *_ = people; driver(uid); client.post("/me/driver/online", headers=h, json={"on": True})
     a, c = job("sop_a", buyer_id=buyer), job("sop_b", buyer_id=buyer); a, c = (x if isinstance(x, str) else x.id for x in (a, c))
     for x in (a, c): assert client.post(f"/shop-jobs/{x}/take", headers=h).status_code == 200
     go(client, h, a, "picked"); assert "block" not in S.CAN
