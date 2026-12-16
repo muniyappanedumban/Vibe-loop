@@ -47,7 +47,8 @@ OWN_CLASSES = ("essential", "official", "internal")
 LABEL = {"essential": "From LoopVib", "official": "From LoopVib", "internal": "From LoopVib", "external": "Partner", "commercial": "Sponsored"}
 SURFACES = ("home", "explore", "launch", "feed", "flicks", "blinks", "web")
 CARD_EXTRA_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin", "profile", "business")      # = promo_plus.NEW_SURFACES
-SURFACES = SURFACES + CARD_EXTRA_SURFACES
+SHOP_SURFACES = ("shophome", "shopkind", "shopsearch", "shoplist", "shopopen", "shopfoot", "shopside", "driverhome")      # the shop's places (shop_banners.py): several at once, so they have their own address; = promo_plus.SHOP_SURFACES
+SURFACES = SURFACES + CARD_EXTRA_SURFACES + SHOP_SURFACES
 CARD_FORMATS = ("image", "video", "banner", "card", "text", "fullscreen", "story", "carousel", "shorts", "drift", "blink")  # what the model and the app can really render
 INAPP_FORMATS = ("toast_top", "toast_bottom", "banner", "card", "popup", "fullscreen")
 STATES = ("draft", "in_review", "changes_requested", "approved", "scheduled", "live", "paused", "on_hold", "completed", "rejected", "stopped", "archived")
@@ -115,7 +116,10 @@ class Style(BaseModel):
     note: str = Field(default="", max_length=200); words: dict[str, Words] = Field(default_factory=dict, max_length=23)      # small print; one version per language
     colors: Colors | None = None; icon: str | None = Field(default=None, max_length=30, pattern=r"^[a-z0-9][a-z0-9_-]*$")
     durationSec: int = Field(default=5, ge=3, le=20); dismissible: bool = True
-    subs: str = Field(default="", max_length=6000); yearly: bool = False; pages: list[str] = Field(default_factory=list, max_length=4)      # subtitles, one line each: "0:03 words"; the same days every year
+    subs: str = Field(default="", max_length=6000); yearly: bool = False; pages: list[str] = Field(default_factory=list, max_length=4)
+    # the shop (shop_banners.py): which place, the kinds of goods and search words it belongs to, whose store and booking it is, its colour, and whether it moves
+    slot: str | None = Field(default=None, max_length=40, pattern=r"^[a-z0-9_]+$"); kinds: list[str] = Field(default_factory=list, max_length=40); search: list[str] = Field(default_factory=list, max_length=10)
+    store: str | None = Field(default=None, max_length=40); booking: str | None = Field(default=None, max_length=40); tone: str | None = Field(default=None, pattern="^[a-e]$"); moving: bool = False      # subtitles, one line each: "0:03 words"; the same days every year
 class Seg(SegPlus, SegDevice):
     countries: list[Country] = Field(default_factory=list, max_length=50); includeTeens: bool = True; adultsOnly: bool = False
 class Zone(BaseModel):
@@ -174,8 +178,8 @@ def _validate(db: Session, b: PromotionIn) -> Brand:
         if b.format not in CARD_FORMATS: _bad(f"format: {', '.join(CARD_FORMATS)}")
         if any(m != "glow" for m in b.modules): _bad("Promotion cards run in Glow only — Hush stays ad-free")
         if not b.surfaces or any(s not in SURFACES for s in b.surfaces): _bad(f"surfaces: {', '.join(SURFACES)}")
-        if (b.format == "fullscreen") != (set(b.surfaces) == {"launch"}) or ("launch" in b.surfaces and len(set(b.surfaces)) > 1):
-            _bad("Full-screen promotions run on the launch surface only, and launch takes only full-screen promotions")
+        if (b.format == "fullscreen") != (len(full := set(b.surfaces) & {"launch", "shopopen"}) == 1) or (full and len(set(b.surfaces)) > 1):
+            _bad("Full-screen promotions run on the launch surface only, and launch takes only full-screen promotions")      # the shop's opening is the second such place
         if b.format in ("image", "video") and (not b.media or b.media.kind != b.format): _bad(f"A {b.format} promotion needs {b.format} media")
         if b.format == "fullscreen" and not b.media: _bad("A full-screen promotion needs an image or a video")
         if b.format == "text" and b.media: _bad("A text promotion has no media")
@@ -205,7 +209,7 @@ def _apply(p: Promotion, b: PromotionIn, a: M.User):
     card = b.channel == "card"
     p.brand_id, p.channel, p.klass, p.priority, p.title, p.text, p.format = b.brandId, b.channel, b.klass, b.priority, b.title.strip(), b.text.strip(), b.format
     p.media = b.media.model_dump() if b.media else None; p.cta = b.cta.model_dump(exclude_none=True) if b.cta else None
-    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "billing", "goal", "note", "words", "subs", "yearly", "pages") and v}
+    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "billing", "goal", "note", "words", "subs", "yearly", "pages", "slot", "kinds", "search", "store", "booking", "tone", "moving") and v}
     p.style = ({"mandatoryReason": b.mandatoryReason.strip()} if not b.skippable else {}) | plus if card else b.style.model_dump(exclude_none=True)
     p.surfaces, p.screens, p.modules = (sorted(set(b.surfaces)), [], ["glow"]) if card else ([], list(dict.fromkeys(b.screens)), sorted(set(b.modules)))
     p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly, **{k: v for k, v in b.segment.model_dump().items() if (k in SegPlus.model_fields or k in SegDevice.model_fields) and v and v != "all"}}
@@ -402,7 +406,7 @@ def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str, distri
         elif strict: return False  # strict: nothing known to match → never served
     return True
 
-def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow", platform: str = "", installed: str | dict = "", device: str = "", version: str = "") -> list[Promotion]:
+def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow", platform: str = "", installed: str | dict = "", device: str = "", version: str = "", district: str = "") -> list[Promotion]:
     from .promo_settings import settings as promo_settings
     s = promo_settings(db)
     from .first_release import no_ads
@@ -430,7 +434,7 @@ def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surfa
         if seg.get("adultsOnly") and not adult: continue  # needs a known adult, like business ads
         if teen and not seg.get("includeTeens", True): continue
         if not adult and (p.format == "fullscreen" or not p.skippable): continue   # what fills the screen or can't be skipped needs a known adult
-        if not _zone_ok(p.zone or {}, set(seg.get("countries") or []), country, state, pin, district_of(u)): continue
+        if not _zone_ok(p.zone or {}, set(seg.get("countries") or []), country, state, pin, district or district_of(u)): continue      # the shop sends the place the person shops for
         if (p.zone or {}).get("shapes") and not _in_shapes(db, p.zone["shapes"], str(prof.get("pin") or "") or pin, _pt): continue      # the PIN on the profile; else the one the app sent
         from . import rji_match
         if not rji_match.audience_ok(db, p, u): continue      # R192: a matched audience (hashed phone numbers, floored) only narrows reach
@@ -463,13 +467,16 @@ def slot(surface: str = Query(..., pattern="^(" + "|".join(SURFACES) + ")$"), pl
     if installed and (p.style or {}).get("product"):      # one row per person, promotion and answer
         db.execute(pg_insert(PromotionEvent).values(event_id="srv_" + hashlib.sha256(f"{p.id}:{u.id}:{installed}".encode()).hexdigest()[:40], promotion_id=p.id, version=p.version, user_id=u.id,
                                                     device_id=deviceId, type="inst_" + installed, kind="card", day=_day(M.now_ms()), at=M.now_ms()).on_conflict_do_nothing(index_elements=["event_id"]))
+    item = item_json(db, p, br, u); db.commit()
+    return {"item": item, "reason": "ladder"}
+
+def item_json(db: Session, p: Promotion, br: Brand, u: M.User) -> dict:
     from .promo_report import words
-    w = words(p, (u.profile or {}).get("lang") or "en"); db.commit()
-    label = LABEL[p.klass]
-    return {"item": {"id": p.id, "version": p.version, "brand": {"id": br.id, "name": br.name, "logo": br.logo_url, "verified": br.verified},
+    w = words(p, (u.profile or {}).get("lang") or "en"); label = LABEL[p.klass]
+    return {"id": p.id, "version": p.version, "brand": {"id": br.id, "name": br.name, "logo": br.logo_url, "verified": br.verified},
                      "label": label, "labelText": label if p.klass in OWN_CLASSES else f"{label} · {br.name}",
                      "format": p.format, "title": w["title"], "text": w["text"], "media": p.media, "cta": w["cta"], **({"note": w["note"]} if w["note"] else {}), "skippable": p.skippable,
-                     "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass, **_PP.card_extra(db, p), **_PP.subs_of(p, (u.profile or {}).get("lang") or "en")}, "reason": "ladder"}
+                     "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass, **_PP.card_extra(db, p), **_PP.subs_of(p, (u.profile or {}).get("lang") or "en")}
 
 @router.get("/public/promos/web", dependencies=[Depends(ip_limit("web_promo"))])
 def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin)$"), page: str = Query("home", pattern="^(home|hush|glow|raji)$"), db: Session = Depends(get_db)):
