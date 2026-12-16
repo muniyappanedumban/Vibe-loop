@@ -69,7 +69,7 @@ export const APP_SCREENS: string[] = [
   'RjiTools', 'RjiVision', 'RjiWrite', 'Rooms', 'Saathi', 'SafeArrival', 'SafeCircle', 'SafeSearch', 'SafetyCentre',
   'SafetyNumber', 'SaleSplit', 'SaveStack', 'Saved', 'Scheduled', 'ScreenProtection', 'ScriptTogether', 'Search', 'SearchAll',
   'SecretSanta', 'SecurityCenter', 'SendToDevices', 'SeriesView', 'ServiceStatus', 'Settings', 'SettingsBackup', 'SettingsHub', 'ShareToChat',
-  'SharedBudget', 'SharedNotesPad', 'ShopHelp', 'ShopStoreAdd', 'ShopStoreHome', 'ShopStoreKitchen', 'ShopStoreLogo', 'ShopStoreMoney', 'ShopStoreOffers',
+  'SharedBudget', 'SharedNotesPad', 'ShopHelp', 'ShopStoreAdd', 'ShopStoreHome', 'ShopStoreKitchen', 'ShopStoreLogo', 'ShopStoreManyPictures', 'ShopStoreMoney', 'ShopStoreOffers',
   'ShopStoreOpen', 'ShopStoreOrder', 'ShopStoreOrders', 'ShopStorePage', 'ShopStorePapers', 'ShopPlans', 'ShopStoreAlerts', 'LunchWeek', 'ShopStoreGrow', 'ShopStoreOneList', 'CommentLinks', 'WordMessages', 'ShopStorePeople', 'ShopStoreProduct', 'ShopStoreProducts', 'ShopStoreSettings', 'ShopStoreStock',
   'ShopStores', 'ShopVehicles', 'ShopVisit', 'ShopVisits', 'ShoutoutSwap', 'SignIn', 'SilentCheck', 'SkillSwapBoard', 'SlowMagic',
   'SnapView', 'SoundSettings', 'Spaces', 'Sparks', 'SpeakUp', 'SpokenSearch', 'Spotlight', 'SpotlightWall', 'Starred',

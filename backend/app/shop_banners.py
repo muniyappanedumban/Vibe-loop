@@ -26,14 +26,15 @@ from .security import audit, current_user
 router = APIRouter(tags=["shop"]); B = S.ShopBanner
 IST = dt.timezone(dt.timedelta(hours=5, minutes=30)); DAY = 86_400_000; MINE = "shopbanners"
 # page -> the promotion surface it uses. A page that isn't here can't have a banner.
-PAGES = {"home": "shophome", "kind": "shopkind", "search": "shopsearch", "list": "shoplist", "open": "shopopen", "foot": "shopfoot", "side": "shopside", "driver": "driverhome"}
-PAGE_NAMES = {"home": "Shop home", "kind": "Each kind", "search": "Search", "list": "Lists", "open": "Shop opens", "foot": "App and web", "side": "Web", "driver": "Driver"}
+PAGES = {"home": "shophome", "kind": "shopkind", "search": "shopsearch", "list": "shoplist", "open": "shopopen", "foot": "shopfoot", "side": "shopside", "driver": "driverhome", "hood": "shophood"}
+PAGE_NAMES = {"home": "Shop home", "kind": "Each kind", "search": "Search", "list": "Lists", "open": "Shop opens", "foot": "App and web", "side": "Web", "driver": "Driver", "hood": "Hoods"}
 SIZES = {"wide": "Wide", "line": "Line", "card": "Card", "slim": "Slim", "tall": "Tall", "full": "Full"}
 OWN_PAGES = ("open", "driver")      # never for sale, whatever is set
 _S = lambda name, page, size, most, per_day, who, **k: {"name": name, "page": page, "size": size, "most": most, "perDay": per_day, "who": who, "pos": 0, "on": False, **k}      # noqa: E731
 START = {"home_top": _S("Top, swipes", "home", "wide", 4, 3, ["store", "brand"]), "kind_top": _S("Top of a kind", "kind", "wide", 1, 3, ["store", "brand"]), "search_words": _S("Search words", "search", "line", 1, 20, ["store"]),
          "between": _S("Between products", "list", "card", 1, 5, ["store"], every=8), "open_full": _S("Full screen", "open", "full", 1, 1, []), "foot": _S("Footer", "foot", "slim", 1, 20, []),
-         "side": _S("Side of the page", "side", "tall", 2, 3, ["brand"]), "driver_home": _S("Driver home", "driver", "wide", 3, 2, [])}
+         "side": _S("Side of the page", "side", "tall", 2, 3, ["brand"]), "driver_home": _S("Driver home", "driver", "wide", 3, 2, []),
+         "hood_board": _S("Between posts of a Hood", "hood", "card", 1, 2, ["store"], every=8)}      # open Hoods only, and their admins can refuse (shop_hoods)
 TAKES = ("waiting", "approved"); UNITS = {"day": 60, "week": 12, "month": 12, "own": 366, "pack": 366}; AHEAD = 366      # how many of each; how many days ahead
 
 
@@ -50,6 +51,7 @@ def clean_slot(s: dict) -> dict:
     if s["page"] in OWN_PAGES and s.get("who"): raise HTTPException(400, "This place is for LoopVib only")
     if s["page"] == "open" and (s["most"] != 1 or s["perDay"] != 1): raise HTTPException(400, "One full screen a day, not more")
     if s["page"] == "list" and (s.get("every") or 0) < 4: raise HTTPException(400, "Between products: at most one in four")
+    if s["page"] == "hood" and ((s.get("every") or 0) < 8 or s["most"] != 1): raise HTTPException(400, "In a Hood: at most one in eight posts")
     return {k: s[k] for k in ("name", "page", "size", "most", "perDay", "who", "pos", "on", "every") if k in s and s[k] is not None}
 
 def save_slot(db: Session, sid: str, s: dict) -> None:
@@ -398,13 +400,16 @@ def _kinds(db: Session, kind: str) -> set[str]:
     k = db.get(S.ShopKind, kind); return {kind, *([k.parent_id] if k and k.parent_id else [])}
 
 @router.get("/shop/banners")
-def shown(page: Literal["home", "kind", "search", "list", "open", "foot", "side", "driver"], kind: str = Query("", max_length=40), q: str = Query("", max_length=80), state: str = Query("", pattern=r"^([A-Za-z]{2})?$"), pin: str = Query("", pattern=r"^(\d{6})?$"),
-          platform: str = Query("", pattern="^(android|ios|web)?$"), device: str = Query("", pattern="^(phone|tablet|desktop)?$"), deviceId: str = Query("", max_length=64), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def shown(page: Literal["home", "kind", "search", "list", "open", "foot", "side", "driver", "hood"], kind: str = Query("", max_length=40), q: str = Query("", max_length=80), state: str = Query("", pattern=r"^([A-Za-z]{2})?$"), pin: str = Query("", pattern=r"^(\d{6})?$"),
+          platform: str = Query("", pattern="^(android|ios|web)?$"), device: str = Query("", pattern="^(phone|tablet|desktop)?$"), deviceId: str = Query("", max_length=64), hood: str = Query("", max_length=40), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The places of one page with their banners, never more than a place holds. Nothing to show: an empty list, and the page draws nothing."""
     from .models_shop_drivers import LIVE, ShopJob
     from .shop_base import where_pin
     none = {"places": []}; sf = PAGES[page]; all_slots = slots(db); here = {k: s for k, s in all_slots.items() if s["page"] == page and s["on"] is True}
     if not here or not SA.on(db, u, "shopDrivers" if page == "driver" else "shop"): return none
+    if page == "hood":
+        from .shop_hoods import paid_here
+        if not paid_here(db, u, hood, min(s.get("every") or 8 for s in here.values())): return none
     if page == "driver" and db.scalar(select(ShopJob.id).where(ShopJob.driver_id == u.id, ShopJob.state.in_(LIVE)).limit(1)): return none      # never during a delivery
     if page == "open" and db.scalar(select(P.PromotionEvent.event_id).where(P.PromotionEvent.user_id == u.id, P.PromotionEvent.type == "serve", P.PromotionEvent.day == P._day(M.now_ms()), P.PromotionEvent.place == sf).limit(1)): return none      # one a day, whichever it was
     c = choice(db, u); w = where_pin(db, pin) if pin else {}; rows = P.candidates(db, u, "card", (w.get("state_code") or state or u.state or "").upper(), pin, surface=sf, platform=platform, device=device, district=w.get("district") or "")

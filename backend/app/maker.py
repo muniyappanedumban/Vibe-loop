@@ -176,8 +176,8 @@ def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
         if price <= 0: raise HTTPException(429, "This month's free ones are used. More next month." if most and gone >= most else "Today's free ones are used. More tomorrow.")
         if b.payPaise != price: raise HTTPException(402, {"message": "Today's free ones are used", "paise": price, "balancePaise": SC.balance(db, u.id)["available"]})
         maker_pay.charge(db, u, b.tool, EXTRA_CODE[b.tool], price, b.idem)
-    row.value = {"n": n + 1}
-    if month is not None: month.value = {"n": gone + 1}
+    row.value = {**(row.value or {}), "n": n + 1}
+    if month is not None: month.value = {**(month.value or {}), "n": gone + 1}
     db.commit(); return status(db, u, b.tool, now)
 
 # ---------------------------------------------------------------- a design as a PDF

@@ -3503,6 +3503,14 @@
     "name": "Games while you wait",
     "line": "An order on its way has a button to the games. The order stays on top, nothing can be won."
   },
+  "shopHoods": {
+    "name": "Products in Hoods",
+    "line": "Stores show products on a Hood's board. The Hood's admins decide."
+  },
+  "shopManyPictures": {
+    "name": "Pictures for many products",
+    "line": "A store makes one ad picture for each chosen product, in one go."
+  },
   "shopPicture": {
     "name": "Opening picture",
     "line": "A picture when the shop opens, once a day. One tap skips it."
