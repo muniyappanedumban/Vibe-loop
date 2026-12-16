@@ -5,7 +5,7 @@ Nothing here takes money: a way to pay online is open only when vibeloop5's clos
 import logging, secrets
 from datetime import datetime, timedelta
 from fastapi import HTTPException
-from sqlalchemy import and_, or_, select, update
+from sqlalchemy import and_, delete, or_, select, update
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_money as MO, shop_stock as K
 from .crypto_store import decrypt, encrypt
@@ -43,10 +43,10 @@ def pay_ways(db: Session, u: M.User, stores: list[S.ShopStore] = ()) -> list[dic
 # ---------------------------------------------------------------- making an order
 def _reply(code: str, words: str, cart: dict): return HTTPException(409, {"code": code, "message": words, "cart": cart})
 
-def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None) -> O:
+def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None, when: int | None = None) -> O:
     """One order with a part for each store, or an error with the fresh cart. The same key gives the same order. The caller holds the cart's row and commits."""
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return o
-    js, q, parts = C.build(db, u, lines, ways, addr, offer, order_way); js["callOnArrival"] = call
+    js, q, parts = C.build(db, u, lines, ways, addr, offer, order_way, later_at if later_at else when); js["callOnArrival"] = call
     if not js["parts"]: raise HTTPException(400, "Your cart is empty")
     if q is None: raise _reply("sold_out" if any((l["problem"] or "").startswith(("Sold out", "Only ")) for p in js["parts"] for l in p["lines"]) else "closed", "Something in your cart changed. Please look again", js)
     if mark is not None and mark != q["seen"]: raise _reply("changed", "A price changed. Please look again", js)
@@ -88,10 +88,11 @@ def parts_of(db: Session, o: O) -> list[P]: return list(db.scalars(select(P).whe
 
 def _begin(db: Session, o: O, hold_key: str) -> None:
     """From here on the stores see it: the stock is sold, the time to answer runs."""
-    K.use(db, hold_key, o.id); n = B.settings(db); now = M.now_ms()
+    K.use(db, hold_key, o.id); now = M.now_ms()
     for p in parts_of(db, o):
-        p.state_at = now; p.answer_by = now + (n["answerQuickMin"] * B.MIN if p.service == "quick" and not o.later_at else n["answerStandardH"] * B.HOUR); p.steps = [{"to": "placed", "at": now, "who": "B", "by": o.buyer_id}]
-        s = db.get(S.ShopStore, p.store_id); cnt = sum(db.scalars(select(LN.qty).where(LN.part_id == p.id)))
+        s = db.get(S.ShopStore, p.store_id); p.report_days = B.rule(db, "reportDays", s)
+        p.state_at = now; p.answer_by = now + (B.rule(db, "answerQuickMin", s) * B.MIN if p.service == "quick" and not o.later_at else B.rule(db, "answerStandardH", s) * B.HOUR); p.steps = [{"to": "placed", "at": now, "who": "B", "by": o.buyer_id}]
+        cnt = sum(db.scalars(select(LN.qty).where(LN.part_id == p.id)))
         for uid in B.people_of(db, s, "orders"): B.tell(db, uid, "New order", f"{o.number}: {cnt} {'product' if cnt == 1 else 'products'}", "ShopStoreOrders", s.id)
         event(db, s, "shop.order.placed", {"partId": p.id, "number": o.number, "service": p.service, "total": p.total})
         for f in ON_MOVE: f(db, o, p, "", "placed")
@@ -175,12 +176,12 @@ def proof(db: Session, part_id: str, step: str, urls: list[str], u: M.User) -> N
 
 
 # ---------------------------------------------------------------- what is shown
-def part_json(db: Session, o: O, p: P, me: M.User, lines: list[LN], n: dict) -> dict:
+def part_json(db: Session, o: O, p: P, me: M.User, lines: list[LN]) -> dict:
     """The buyer's view. Codes only while they are needed."""
     from .models_shop_drivers import LIVE, ShopJob
     from .leaving import gone_for
     s = db.get(S.ShopStore, p.store_id); j = db.scalar(select(ShopJob).where(ShopJob.order_ref == p.id, ShopJob.state.in_(LIVE))); d = db.get(M.User, j.driver_id) if j and j.driver_id else None; pr = db.scalar(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at.desc()).limit(1))
-    since = p.state_at if p.state == "delivered" else None; late = since is not None and M.now_ms() > since + n["reportDays"] * B.DAY; away = B.seller_gone(db, me, s)
+    since = p.state_at if p.state == "delivered" else None; late = since is not None and M.now_ms() > since + (p.report_days or B.rule(db, "reportDays", s)) * B.DAY; away = B.seller_gone(db, me, s)
     return {"id": p.id, "store": {"id": s.id, "name": s.name, "chat": None if away else s.owner_id, "lat": s.lat, "lng": s.lng}, "state": p.state, "service": p.service, "reach": p.reach or None, "total": p.total or 0, "answerBy": p.answer_by,
             "lines": [{"id": l.id, "productId": l.product_id, "variantId": l.variant_id or None, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "canReview": p.state == "delivered" and not l.review_id} for l in lines],
             "steps": [{"state": x["to"], "at": x["at"], **({"why": x["why"]} if x.get("why") and x["who"] in "SA" else {})} for x in p.steps or []], "collect": {"code": decrypt(p.collect_code), "until": None} if p.collect_code and p.state in ("accepted", "packed") else None,
@@ -189,10 +190,10 @@ def part_json(db: Session, o: O, p: P, me: M.User, lines: list[LN], n: dict) -> 
             "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None, "at": pr.at} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id == p.id, S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at))]}
 
 def order_json(db: Session, o: O, me: M.User) -> dict:
-    ps = parts_of(db, o); ls: dict = {}; n = B.settings(db)
+    ps = parts_of(db, o); ls: dict = {}
     for l in db.scalars(select(LN).where(LN.part_id.in_([p.id for p in ps])).order_by(LN.id)): ls.setdefault(l.part_id, []).append(l)
     return {"id": o.id, "number": o.number, "at": o.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "payOrderId": o.pay_order_id if o.pay_state == "waiting" else None, "total": o.total or 0, "costs": o.costs, "address": {"id": "", "label": "", **B.unseal(o.address), "pin": (o.place or {}).get("pin", ""), "lat": (o.place or {}).get("lat"), "lng": (o.place or {}).get("lng")} if o.address else None,
-            "url": o.url, "laterAt": o.later_at, "callOnArrival": o.call_on_arrival, "parts": [part_json(db, o, p, me, ls.get(p.id, []), n) for p in ps]}
+            "url": o.url, "laterAt": o.later_at, "callOnArrival": o.call_on_arrival, "parts": [part_json(db, o, p, me, ls.get(p.id, [])) for p in ps]}
 
 def chat_order(v: dict, name: str) -> dict:
     """An order from before the shop (the cart in a business chat): shown in the same list, changed in its chat."""
@@ -219,22 +220,42 @@ def run_repeat(db: Session, r: S.ShopRepeat) -> None:
     if not B.on(db, u, "shopRepeat"): return      # switched off: it waits, nothing is lost
     lines = [{"productId": x["productId"], "variantId": x.get("variantId") or "", "qty": x["qty"], "id": ""} for x in r.lines]; a = db.get(S.ShopAddress, r.address_id) if r.address_id else None
     if not a: r.state = "paused"; B.tell(db, u.id, "Your repeat order waits for you", "Choose an address first.", "ShopRepeats", r.id); return
-    js, q, parts = C.build(db, u, lines, {}, a, None); ways = {sid: r.service for sid in parts}
-    if set(ways) != {p["store"]["id"] for p in js["parts"] if p["way"] == r.service}: js, q, parts = C.build(db, u, lines, ways, a, None)
+    s0 = db.scalar(select(S.ShopStore).join(S.ShopItem, S.ShopItem.store_id == S.ShopStore.id).where(S.ShopItem.product_id == lines[0]["productId"])); op = B.open_now(s0) if s0 else {}; when = op.get("opensAt") if not op.get("open") else None      # the store packs it when it opens
+    js, q, parts = C.build(db, u, lines, {}, a, None, when=when); ways = {sid: r.service for sid in parts}
+    if set(ways) != {p["store"]["id"] for p in js["parts"] if p["way"] == r.service}: js, q, parts = C.build(db, u, lines, ways, a, None, when=when)
     dear = [l["name"] for p in js["parts"] for l in p["lines"] if l["price"] > next((x["price"] for x in r.lines if x["productId"] == l["productId"] and (x.get("variantId") or None) == l["variantId"]), 0)]
     if q is None or dear:
         r.state = "paused"; B.tell(db, u.id, "Your repeat order waits for you", f"The price of {dear[0]} changed. Say yes to go on." if dear else "Something in it can't be bought today. Have a look.", "ShopRepeats", r.id); return
     try:
         from .routes_trust import assert_not_restricted
         assert_not_restricted(u)
-        with db.begin_nested(): make(db, u, key=f"rep-{r.id}-{due}", lines=lines, ways=ways, addr=a, offer=None, pay_way="cash", mark=None, no_return_ok=True, repeat_id=r.id)
+        with db.begin_nested(): make(db, u, key=f"rep-{r.id}-{due}", lines=lines, ways=ways, addr=a, offer=None, pay_way="cash", mark=None, no_return_ok=True, repeat_id=r.id, when=when)
     except HTTPException: r.state = "paused"; B.tell(db, u.id, "Your repeat order waits for you", "It couldn't be placed today. Have a look.", "ShopRepeats", r.id)
+
+
+# ---------------------------------------------------------------- "tell me when it is back"
+def _wants(db: Session, u: M.User) -> bool:
+    """The person's own choice on My shop settings (vibeloop8's shop_me)."""
+    try: from .shop_me import wants
+    except ImportError: return True
+    return wants(db, u, "back")
+def tell_back(db: Session) -> int:
+    """One notification when it can be bought again and the store is open; then the row is gone. Asked by the clock, so every way stock comes back counts."""
+    T, I, K_ = S.ShopTell, S.ShopItem, S.ShopStock; now = M.now_ms(); db.execute(delete(T).where(T.until < now)); db.commit()
+    opened = {s.id: s for s in db.scalars(select(S.ShopStore).where(S.ShopStore.id.in_(select(T.store_id).distinct()), S.ShopStore.state == "open")) if B.open_now(s, now)["open"]}
+    if not opened: return 0
+    rowed = select(K_.id).where(K_.product_id == T.product_id, or_(T.variant_id == "", K_.variant_id == T.variant_id)); there = or_(T.product_id == "", and_(select(I.product_id).where(I.product_id == T.product_id, I.state == "live").exists(), or_(rowed.where(K_.on_hand > K_.held).exists(), ~rowed.exists())))
+    n = 0
+    for t in list(db.scalars(select(T).where(T.store_id.in_(opened), there).order_by(T.at).limit(500).with_for_update(skip_locked=True))):
+        u, s = db.get(M.User, t.user_id), opened[t.store_id]; p = db.get(M.Product, t.product_id) if t.product_id else None; db.delete(t)
+        if _wants(db, u) and B.on(db, u, "shopBack") and not B.seller_gone(db, u, s): B.tell(db, u.id, "It is back" if p else "The store is open", f"{p.title}, {s.name}" if p else s.name, "ShopProduct" if p else "ShopStorePage", p.id if p else s.id); n += 1
+    db.commit(); return n
 
 
 # ---------------------------------------------------------------- the clock
 def sweep(db: Session) -> dict:
     """Every half minute. Each order in its own transaction, so one that fails never stops the others."""
-    now = M.now_ms(); n = {"holds": K.sweep(db), "unpaid": 0, "unanswered": 0, "repeats": 0}; limit = B.setting(db, "holdMin") * B.MIN + 30 * B.MIN
+    now = M.now_ms(); n = {"holds": K.sweep(db), "unpaid": 0, "unanswered": 0, "repeats": 0, "told": tell_back(db)}; limit = B.setting(db, "holdMin") * B.MIN + 30 * B.MIN
     def each(ids, f, name):
         for i in ids:
             try: f(i); db.commit(); n[name] += 1
@@ -251,9 +272,13 @@ def sweep(db: Session) -> dict:
 
 def loop(stop) -> None:
     from .db import SessionLocal
+    from .shop_needs import sweep as papers
+    n = 0
     while not stop.wait(30):
         try:
-            with SessionLocal() as db: sweep(db)
+            with SessionLocal() as db:
+                sweep(db); n += 1
+                if n % 30 == 1: papers(db)      # every 15 minutes
             from .shop_book import sweep as book_sweep
             with SessionLocal() as db: book_sweep(db)
         except Exception: log.exception("shop clock")

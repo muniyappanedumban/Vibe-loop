@@ -16,6 +16,7 @@ export const DOCS: Record<string, Def> = {
   professional_licence: { label: 'Professional licence', num: 'Registration number', re: /^[A-Z0-9/-]{3,30}$/, eg: 'TNMC/12345', fields: [['name', 'Name on the licence'], ['council', 'Council or body']] },
   charity_reg: { label: 'Charity registration', num: 'Registration number', re: /^[A-Z0-9/-]{3,30}$/, eg: 'TN/2020/0001', fields: [['legalName', 'Registered name']] },
   business_reg: { label: 'Company papers', num: 'Registration number', re: /^[A-Z0-9-]{5,30}$/, eg: 'U12345TN2020PTC1', fields: [['legalName', 'Registered name']] },
+  fssai: { label: 'FSSAI licence or registration', num: 'FSSAI number', re: /^[12]\d{13}$/, eg: '12345678901234', fields: [['legalName', 'Name on the licence'], ['address', 'Address on the licence']] },
   shop_proof: { label: 'Small shop: photo and bill', both: ['a photo of your shop', 'a bill or bank statement'], fields: [['legalName', 'Shop name (optional)']] },
   gstin: { label: 'GSTIN (optional)', num: 'GSTIN', re: /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, eg: '33ABCDE1234F1Z5', fields: [['legalName', 'Name on the GST certificate']] },
   udyam: { label: 'Udyam (optional)', num: 'Udyam number', re: /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, eg: 'UDYAM-TN-01-0000001', fields: [['legalName', 'Name on the Udyam certificate']] },

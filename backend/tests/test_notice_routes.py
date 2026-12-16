@@ -8,6 +8,7 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
     "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
@@ -59,6 +60,7 @@ APP_ROUTES = {
 # Routes the server writes that the app has no screen for at R114. The d6db847e6 port does not touch them (outside its scope);
 # they are listed so this test still guards every other route. Drop a name once the app registers it or the server stops writing it.
 KNOWN_MISSING = {
+    "ShopMyBanners", "ShopPlans", "ShopDriverMoney",      # the shop (features.shop OFF): pages of vibeloop3, vibeloop10 and vibeloop6, on their way; remove each when the app registers it
     "Calls", "Town", "Internships",      # chat_notice: the app opens CallLog and Towns (pushOpen.ts ROUTE_ALIAS); internships have no screen, the notice says it all
     "ShopBrands",       # shop_brands.py (shop OFF): the screen comes with vibeloop3's next part; the next test says when to take this line out
     "Notes", "Planner",                  # opened as MyPlans
@@ -74,10 +76,14 @@ PAT2 = re.compile(r'\bchat_notice\(.*?, "([A-Z][A-Za-z]+)"(?:, \{|\))')      # c
 PAT = re.compile(r'\broute\s*=\s*"([A-Za-z0-9_]+)"|"route"\s*:\s*"([A-Za-z0-9_]+)"')
 
 
+PAT3 = re.compile(r'\btell\(db, .*?"(Shop[A-Za-z]+)"')      # shop_base.tell(db, who, title, body, "Route", id)
+
+
 def used_routes() -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for f in sorted(APP.rglob("*.py")):
         for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            for m in PAT3.finditer(line): out.setdefault(m.group(1), []).append(f"{f.relative_to(APP)}:{i}")
             for m in PAT2.finditer(line): out.setdefault(m.group(1), []).append(f"{f.relative_to(APP)}:{i}")
             for m in PAT.finditer(line): out.setdefault(m.group(1) or m.group(2), []).append(f"{f.relative_to(APP)}:{i}")
     return out

@@ -4,10 +4,10 @@ import { KIT } from '../App';
 import { useState } from 'react';
 import { api, useApi, uploadFile, downloadCsv } from '../api';
 import type { PromoFull } from '../promoEdit';
-import { NEW_LOOKS, NAMES, GOALS, frameAt, toggle, wordsAt, type Extra, type Seg } from '../promoRules';
+import { NEW_LOOKS, NAMES, GOALS, frameAt, shopAt, toggle, wordsAt, type Extra, type Seg, type ShopPlace } from '../promoRules';
 import { ask } from '../Ask';
 
-type Opts = { newPlaces?: string[]; productList?: { id: string; name: string }[]; places?: Record<string, boolean>; products?: Record<string, boolean>; looks?: Record<string, boolean> };
+type Opts = { newPlaces?: string[]; productList?: { id: string; name: string }[]; places?: Record<string, boolean>; products?: Record<string, boolean>; looks?: Record<string, boolean>; shopPlaces?: ShopPlace[] };
 const OLD_PLACES = ['home', 'explore', 'feed', 'flicks', 'blinks', 'web'], DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const LANGS: [string, string][] = [['en', 'English'], ['ta', 'Tamil'], ['hi', 'Hindi'], ['te', 'Telugu'], ['kn', 'Kannada'], ['ml', 'Malayalam'], ['mr', 'Marathi'], ['bn', 'Bengali'], ['gu', 'Gujarati'], ['pa', 'Punjabi']];
 const n = (k: string) => NAMES[k] ?? k;
@@ -22,7 +22,11 @@ export function PromoRules({ p, x, set, busy, run }: { p: PromoFull; x: Extra; s
   const add = (file: File) => run(async () => { const u = await uploadFile(file); set({ ...x, style: { ...st, frames: [...frames, { url: u.url, kind: file.type.startsWith('video/') ? 'video' : 'image' }] } }); }, 'Added. Save to use it.');
   const tpl = useApi<{ items: Template[] }>('/admin/promotions/rule-templates'); const [wl, setWl] = useState('ta'); const w = st.words?.[wl];
   const hasVideo = (p as { media?: { kind?: string } | null }).media?.kind === 'video' || ['video', 'shorts', 'drift'].includes(x.format);
-  if (p.channel !== 'card' || p.format === 'fullscreen') return null;
+  if (p.channel !== 'card') return null;
+  const shopPlaces = (o.shopPlaces ?? []).filter(s => (s.surface === 'shopopen') === (p.format === 'fullscreen'));
+  const shop = shopPlaces.length ? <div className="row wrap mt"><b className="small">In the shop, one place</b>{shopPlaces.map(s => box(s.name + (s.on ? '' : ' (switched off)'), st.slot === s.id, () => set(shopAt(x, s))))}
+    {st.slot && p.format !== 'fullscreen' ? box('It moves', st.moving === true, () => set({ ...x, style: { ...st, moving: !st.moving } })) : null}</div> : null;
+  if (p.format === 'fullscreen') return shop;
   return <details className="mt"><summary className="small">Look, places, who, when and how often</summary>
     <div className="row wrap mt"><label className="small">Look <select value={x.format} onChange={e => set({ ...x, format: e.target.value })}>
       {[...new Set([p.format, 'image', 'video', 'banner', 'card', 'text', ...NEW_LOOKS])].map(k => <option key={k} value={k}>{n(k) + off(o.looks, k, NEW_LOOKS.includes(k))}</option>)}</select></label>
@@ -50,7 +54,8 @@ export function PromoRules({ p, x, set, busy, run }: { p: PromoFull; x: Extra; s
       <button className="btn sm ghost" disabled={!i} onClick={() => set({ ...x, style: { ...st, frames: frames.map((y, j) => j === i - 1 ? f : j === i ? frames[i - 1] : y) } })}>Move up</button>
       <button className="btn sm ghost" onClick={() => set({ ...x, style: { ...st, frames: frames.filter((_, j) => j !== i) } })}>Remove</button></div>)}
       {frames.length < 10 ? <label className="small">Add a picture or video <input type="file" accept="image/*,video/*" disabled={busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void add(f); }} /></label> : null}</div> : null}
-    <div className="row wrap mt"><b className="small">Places</b>{[...OLD_PLACES, ...(o.newPlaces ?? [])].map(k => box(n(k) + (OLD_PLACES.includes(k) ? o.places?.[k] === false ? ' (switched off)' : '' : off(o.places, k)), x.surfaces.includes(k), () => set({ ...x, surfaces: toggle(x.surfaces, k) })))}</div>
+    <div className="row wrap mt"><b className="small">Places</b>{[...OLD_PLACES, ...(o.newPlaces ?? [])].map(k => box(n(k) + (OLD_PLACES.includes(k) ? o.places?.[k] === false ? ' (switched off)' : '' : off(o.places, k)), x.surfaces.includes(k), () => { const { slot, moving, ...rest } = st; set(slot ? { ...x, surfaces: [k], style: rest } : { ...x, surfaces: toggle(x.surfaces, k) }); }))}</div>
+    {shop}
     {x.surfaces.includes('landing') ? <div className="row wrap mt"><b className="small">Website pages</b>{([['home', 'Front page'], ['hush', 'Hush'], ['glow', 'Glow'], ['raji', 'RAJI']] as const).map(([k, l]) => box(l, (st.pages?.length ? st.pages : ['home']).includes(k), () => set({ ...x, style: { ...st, pages: toggle(st.pages?.length ? st.pages : ['home'], k) } })))}</div> : null}
     <div className="row wrap mt"><b className="small">Phone</b>{([['android', 'Android'], ['ios', 'iPhone'], ['web', 'Web']] as const).map(([k, l]) => box(l, (seg.platforms ?? []).includes(k), () => sg({ platforms: toggle(seg.platforms ?? [], k) })))}
       <b className="small">Language</b>{LANGS.map(([k, l]) => box(l, (seg.langs ?? []).includes(k), () => sg({ langs: toggle(seg.langs ?? [], k) })))}</div>

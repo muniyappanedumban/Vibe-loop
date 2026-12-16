@@ -58,6 +58,7 @@ PARTS: dict[str, tuple[str, str, str]] = {
     "shopBranches": ("Branches and suppliers", "One store with several places. When off it is hidden and the list is kept.", "Who sells"),
     "shopDrivers": ("Delivery people", "People join to deliver.", "Who sells"),
     "shopOffers": ("Offers", "Offer codes of stores and of LoopVib.", "Extras"),
+    "shopBack": ("Tell me when it is back", "One notification when a product is back or the store opens.", "Extras"),
     "shopRewards": ("Rewards", "Points for orders.", "Extras"),
     "shopReviews": ("Reviews", "Stars and words from buyers.", "Extras"),
     "shopRaji": ("RAJI in the shop", "RAJI helps buyers, stores and delivery people.", "Extras"),
@@ -75,8 +76,8 @@ BASE["features"].setdefault(MASTER, False); META.setdefault(MASTER, ("core", "vi
 for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop-shop", "money" if PARTS[_k][2] == "Money" else "normal", [MASTER]))
 
 AREAS = {"shop_stores": "Stores", "shop_drivers": "Delivery people", "shop_money": "Money", "shop_help": "Help", "config": "Switches", "audit": "History"}
-GROUPS = ["Today", "Sellers", "Products", "Links", "Orders", "Plans and fees", "Places", "Delivery people", "Creators", "Offers", "Money", "Support", "Switches", "History"]
-OPENING = {"Plans and fees", "Places", "Switches", "History"}      # what is set before the shop opens
+GROUPS = ["Today", "Sellers", "Products", "Links", "Orders", "Plans and fees", "Places", "Delivery people", "Creators", "Offers", "Banners", "Money", "Support", "Switches", "History"]
+OPENING = {"Banners", "Plans and fees", "Places", "Switches", "History"}      # what is set before the shop opens
 
 
 # ---------------------------------------------------------------- places
@@ -108,10 +109,10 @@ AREA_NS = "shop_area"; KEY = re.compile(r"^(IN|[A-Z]{2}|[A-Z]{2}:[a-z0-9-]{1,80}
 def _rules(db: Session, keys: list[str]) -> dict[str, dict]:
     return {r.key: r.value for r in db.scalars(select(M.KV).where(M.KV.ns == AREA_NS, M.KV.key.in_(keys))) if isinstance(r.value, dict)}
 
-def open_at(db: Session, part: str, state: str | None = None, district: str | None = None, store: str | None = None) -> bool:
+def open_at(db: Session, part: str, state: str | None = None, district: str | None = None, store: str | None = None, have: dict | None = None) -> bool:
     """Is this part open here? Only the place: ask on() or the master switch too."""
     if part not in PARTS: return False
-    have = _rules(db, [k for k in ("IN", state, district, f"store:{store}" if store else None) if k])
+    if have is None: have = _rules(db, [k for k in ("IN", state, district, f"store:{store}" if store else None) if k])
     said = [r.get(part) for k in ("IN", state, district) if k and isinstance(r := have.get(k), dict) and part in r]
     here = (said[-1] is True) if said else part not in SERVICES
     mine = have.get(f"store:{store}", {}) if store else {}
@@ -185,7 +186,7 @@ def home(a: M.User = Depends(perm()), db: Session = Depends(get_db)):
 
 @router.get("/admin/shop/desks/{key}")
 def read(key: str, request: Request, q: str = Query("", max_length=80), state: str = Query("", max_length=4), district: str = Query("", max_length=90), tab: str = Query("", max_length=30),
-         after: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+         after: str = Query("", max_length=80), limit: int = Query(50, ge=1, le=100), u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a)
     if (state or district) and not (w.covers(state or district.split(":")[0], district or None) or (not district and any(x.startswith(state + ":") for x in w.districts))): raise HTTPException(403, "Your access doesn't cover this place")
@@ -198,7 +199,7 @@ def _row(db: Session, d: Desk, w: Where, a: M.User, rid: str) -> dict:
     return r
 
 @router.get("/admin/shop/desks/{key}/{rid}")
-def read_one(key: str, rid: str, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def read_one(key: str, rid: str, request: Request, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, False); d, w = _find(db, key, a); r = _row(db, d, w, a, rid[:80])
     return {**r, "actions": r.get("actions") or [] if _may(db, a, d.area, True) else []}
@@ -208,7 +209,7 @@ class ActIn(BaseModel): action: str = Field(min_length=1, max_length=30); reason
 class SaveIn(BaseModel): values: dict = Field(min_length=1, max_length=60); reason: str = Field(min_length=5, max_length=300)
 
 @router.post("/admin/shop/desks/{key}/{rid}")
-def do(key: str, rid: str, b: ActIn, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def do(key: str, rid: str, b: ActIn, request: Request, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, True); d, w = _find(db, key, a); r = _row(db, d, w, a, rid[:80])
     if not d.act or b.action not in {x["key"] for x in r.get("actions") or []}: raise HTTPException(409, "This can't be done now. Open it again to see what can")
@@ -216,7 +217,7 @@ def do(key: str, rid: str, b: ActIn, request: Request, u: M.User = Depends(curre
     return out if out is not None else {"said": "Saved"}
 
 @router.put("/admin/shop/desks/{key}")
-def settings(key: str, b: SaveIn, request: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def settings(key: str, b: SaveIn, request: Request, u: M.User = Depends(perm()), db: Session = Depends(get_db)):
     if key not in DESKS: raise HTTPException(404, "Not found")
     a = _staff(db, request, u, DESKS[key].area, True); d, w = _find(db, key, a)
     if not d.save: raise HTTPException(404, "Not found")
