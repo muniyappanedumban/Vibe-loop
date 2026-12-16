@@ -330,3 +330,5 @@
 /admin/raji/pictures/{pid}/image
 /admin/people-groups/{kind}
 /admin/institutions/{iid}/decide
+/admin/brand-desk/{bid}
+/admin/access/card/{feature}

@@ -3895,5 +3895,21 @@
   "brandFigures": {
     "name": "Figures of our other apps",
     "line": "Staff type the sales and costs of each app. Nothing is read from those apps."
+  },
+  "brandDesk": {
+    "name": "A section for every brand",
+    "line": "Our team opens one brand and finds its pages together. A brand's manager sees only that brand."
+  },
+  "accountCard": {
+    "name": "Your account: what you have",
+    "line": "People see which groups they are in, what they have and until when, also while a part is switched off."
+  },
+  "quietAccount": {
+    "name": "Quiet for a time",
+    "line": "Our team can let an account read but not post for some days. The person sees why, until when, and can ask again."
+  },
+  "adminMenu14": {
+    "name": "Admin menu in 14 parts",
+    "line": "Only our team sees it: the same admin pages in 14 parts by business. No page is added or removed."
   }
 }

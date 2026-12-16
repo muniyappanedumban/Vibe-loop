@@ -16815,5 +16815,8 @@
   "app.chat.groupKinds.support": "Customer help",
   "app.chat.groupKinds.college": "College",
   "app.shop.Driver.to_store": "Cash for your store",
-  "app.chat.groupKinds.what": "What is this group?"
+  "app.chat.groupKinds.what": "What is this group?",
+  "app.kept.until": "Switched off for now. It stays yours until {day}.",
+  "app.kept.yours": "Switched off for now. It stays yours.",
+  "app.kept.account": "Your account"
 }

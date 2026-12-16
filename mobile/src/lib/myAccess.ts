@@ -2,7 +2,8 @@
 export type Mode = 'glow' | 'hush';
 export type Why = 'legal' | 'switch_off' | 'granted' | 'denied' | 'plan' | 'free' | 'pref_off' | 'not_entitled';
 export type AccessItem = { feature: string; allowed: boolean; layer: 1 | 2 | 3 | 4 | 5; why: Why; model?: 'free' | 'paid' | 'partial' | 'denied';
-  parts?: string[] | null; price?: { code: string; amount: number; currency: string; period: 'month' | 'year' | 'once' | null } | null; endsAt?: number | null; pref?: boolean | null };
+  parts?: string[] | null; price?: { code: string; amount: number; currency: string; period: 'month' | 'year' | 'once' | null } | null; endsAt?: number | null; pref?: boolean | null; kept?: boolean };
+export type Group = { key: string; name: string };
 export type WalletEntry = { id: string; kind: 'credit' | 'debit' | 'expire' | 'correction'; amount: number; reason: string; at: number; expiresAt?: number | null; category?: string | null };
 export type Wallet = { balance: number; available: number; expired: number; notCash: string; history: WalletEntry[]; eligible: string[] };
 
@@ -15,8 +16,9 @@ const PER = { month: 'month', quarter: 'quarter', year: 'year', once: 'one time'
 export const priceWords = (p: AccessItem['price']) => (p && p.amount > 0 ? `${p.currency === 'INR' ? '₹' : p.currency + ' '}${(p.amount / 100).toLocaleString('en-IN')}${p.period ? ` / ${PER[p.period] ?? p.period}` : ''} incl. GST` : '');
 
 /** One line per feature. Never "yes" unless the server said allowed; never invents a price; never explains a block or an admin rule. */
-export function accessLine(i: AccessItem): { state: 'on' | 'price' | 'off' | 'mine'; words: string } {
+export function accessLine(i: AccessItem, $t: (k: string, en: string) => string = (_, en) => en): { state: 'on' | 'price' | 'off' | 'mine'; words: string } {
   if (i.allowed) return { state: 'on', words: i.why === 'granted' ? `Free until ${i.endsAt ? day(i.endsAt) : 'LoopVib ends it'} (LoopVib gift)` : i.why === 'free' ? 'Free' : i.endsAt ? `Included until ${day(i.endsAt)}` : 'Included' };
+  if (i.kept) return { state: 'off', words: i.endsAt ? $t('app.kept.until', 'Switched off for now. It stays yours until {day}.').replace('{day}', day(i.endsAt)) : $t('app.kept.yours', 'Switched off for now. It stays yours.') };
   if (i.layer === 5) return { state: 'mine', words: 'You turned this off. You can turn it back on.' };
   if (i.layer === 4) { const w = priceWords(i.price); return w ? { state: 'price', words: `${w}. You see the full price and terms before paying.` } : { state: 'off', words: 'Not available on your account yet' }; }
   return { state: 'off', words: 'Not available on your account' };
