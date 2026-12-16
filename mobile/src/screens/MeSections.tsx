@@ -132,10 +132,11 @@ export function MeSection({ navigation, route }: any) {
 export function Saved({ navigation, route }: any) {
   const hub = useConfig(s => (s.cfg.features as any).savedHub === true) && online() && !route?.params?.add;   // picking a stack for a Drop: no messages
   const seen = useConfig(s => (s.cfg.features as any).watchHistory === true && (s.cfg.features as any).library !== false) && online() && !route?.params?.add;
+  const carry = useConfig(s => (s.cfg.features as any).continueWatching === true && (s.cfg.features as any).library !== false) && online() && !route?.params?.add;
   const [tab, setTab] = useState<'stacks' | 'quick' | 'messages' | 'watched'>('stacks');
-  const tabs = <Segmented style={{ marginBottom: S.md }} options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }, ...(hub ? [{ key: 'messages', label: $t("app.screens.MeSections.messages", "Messages") }] : []), ...(seen ? [{ key: 'watched', label: $t("app.components.DropGrid.watched", "Watched") }] : [])]} value={tab} onChange={setTab as any} />;
+  const tabs = <Segmented style={{ marginBottom: S.md }} options={[{ key: 'stacks', label: 'Stacks' }, { key: 'quick', label: 'Quick saves' }, ...(hub ? [{ key: 'messages', label: $t("app.screens.MeSections.messages", "Messages") }] : []), ...(seen || carry ? [{ key: 'watched', label: $t("app.components.DropGrid.watched", "Watched") }] : [])]} value={tab} onChange={setTab as any} />;
   if (tab === 'messages' && hub) return <HushLock><Starred navigation={navigation} topSlot={tabs} /></HushLock>;
-  if (tab === 'watched' && seen) return <Watched navigation={navigation} topSlot={tabs} />;
+  if (tab === 'watched' && (seen || carry)) return <Watched navigation={navigation} topSlot={tabs} seen={seen} carry={carry} />;
   return tab !== 'quick' ? <SaveStack navigation={navigation} route={route} topSlot={tabs} /> : <Vault navigation={navigation} topSlot={tabs} />;
 }
 export { switchModule };

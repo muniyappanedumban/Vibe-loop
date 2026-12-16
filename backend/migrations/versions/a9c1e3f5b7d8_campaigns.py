@@ -1,13 +1,13 @@
 """Creator campaigns (two new tables; new columns on the briefs and applications that exist). Made from app/marketplace.py and app/brand_campaigns.py.
 
 Revision ID: a9c1e3f5b7d8
-Revises: e7b9d1f3a5c6
+Revises: f2a8c4e6b1d9
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "a9c1e3f5b7d8"
-down_revision = "e7b9d1f3a5c6"
+down_revision = "f2a8c4e6b1d9"
 branch_labels = None
 depends_on = None
 

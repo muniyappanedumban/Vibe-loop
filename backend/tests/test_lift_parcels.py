@@ -44,6 +44,8 @@ def test_a_photo_at_every_hand_over(parcels):
     do(x, o, "riding", 409, code=s["code"]); do(x, o, "riding", 422, code=s["code"], photo=photo(x.uid)); do(x, o, "riding", code=s["code"], photo=(p1 := photo(x.did)))
     do(x, o, "done", 409, code=s["endCode"]); do(x, o, "done", 409, code=s["endCode"], photo=p1); do(x, o, "done", code=s["endCode"], photo=photo(x.did))
     r = ok(x.c.get(url, headers=x.u)); assert [q["to"] for q in r["steps"]] == ["riding", "done"] and all(q["photo"] for q in r["steps"]) and r["needs"] is None
+    links = [r["photo"], *(q["photo"] for q in r["steps"])]; assert all("vsig=" in q for q in links) and "vsig=" in ok(x.c.get(url, headers=x.d))["photo"]      # each side opens the other's photo with its own link
+    with SessionLocal() as db: assert {(f.public, f.scope) for q in links if (f := db.get(M.MediaFile, q[7:].split(".")[0]))} == {(True, "audience")}      # and nobody else
     with SessionLocal() as db:
         assert LP.may_see(db, db.get(M.User, x.did), o["id"]) and LP.sweep(db) == 0
         db.get(L.LiftOrder, o["id"]).state_at = 1; db.commit(); assert LP.sweep(db) == 1 and LP.sweep(db) == 0 and db.get(M.MediaFile, b["photo"][7:].split(".")[0]) is None
