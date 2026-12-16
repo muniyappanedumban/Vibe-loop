@@ -102,3 +102,30 @@ def test_post_sound_page(client, riya):
     bare = client.post("/posts", headers=riya, json={"kind": "thought", "text": "no sound"}).json()["id"]
     assert client.get(f"/posts/{bare}/sound", headers=riya).status_code == 404
     assert client.get("/posts/nope/sound", headers=riya).status_code == 404
+
+
+def test_sounds_popular_in_my_state(client, riya, monkeypatch):
+    """soundsNearMe (OFF): only posts from my state, only when three different people there used the sound, private accounts left out."""
+    from sqlalchemy import select
+    from app import config
+    from app.cache import cache
+    from app.config_resolver import BASE
+    from app.routes_sounds import PostSound
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0); cache.clear()
+    a, b = (client.post("/sounds", headers=riya, json={"mediaUrl": _audio("near" + x), "title": x}).json()["id"] for x in ("Here", "Far"))
+    url = "/sounds/trending?near=true"; ids = lambda: [x["id"] for x in client.get(url, headers=riya).json()["items"]]  # noqa: E731
+    assert client.get(url, headers=riya).status_code == 404
+    monkeypatch.setitem(BASE["features"], "soundsNearMe", True); cache.clear()
+    with SessionLocal() as db:
+        db.get(M.User, "usr_riya").state = ""; db.commit()
+    assert client.get(url, headers=riya).json() == {"items": [], "days": 7, "state": None}
+    def use(uid, sound, n):
+        db.add(M.Post(id=f"ns{n}", author_id=uid, kind="thought", text="x", audience="public", at=M.now_ms())); db.flush(); db.add(PostSound(post_id=f"ns{n}", sound_id=sound))
+    with SessionLocal() as db:
+        db.get(M.User, "usr_riya").state = "TN"
+        for i, uid in enumerate(("u3", "u4", "u5")): x = db.get(M.User, uid); x.state = "TN" if i < 2 else "KL"; use(uid, a, i); use(uid, b, 10 + i)
+        db.commit()
+    assert ids() == []                                  # two people here: too few to show
+    with SessionLocal() as db: db.get(M.User, "u6").state = "TN"; use("u6", a, 20); db.commit()
+    r = client.get(url, headers=riya).json(); assert [x["id"] for x in r["items"]] == [a] and r["items"][0]["usesInWindow"] == 3 and r["state"] == "TN"
+    assert {a, b} <= {x["id"] for x in client.get("/sounds/trending", headers=riya).json()["items"]}      # the list for everyone is as before

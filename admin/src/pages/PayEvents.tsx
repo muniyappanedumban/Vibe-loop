@@ -50,3 +50,12 @@ export function BankCheck() {
     {r ? <><p><b>{r.agree} agree.</b> {r.from} to {r.to}</p>{r.notAtBank.length ? <><h4>In our books, not at the bank</h4><table className="tbl"><tbody>{r.notAtBank.map((x, i) => <tr key={i}><td>{x.day}</td><td>{x.memo} <span className="mono">{x.ref}</span></td><td className="num">{rupees(x.amount)}</td></tr>)}</tbody></table></> : null}
       {r.notInBooks.length ? <><h4>At the bank, not in our books</h4><table className="tbl"><tbody>{r.notInBooks.map((x, i) => <tr key={i}><td>{x.day}</td><td>{x.text}</td><td className="num">{rupees(x.amount)}</td></tr>)}</tbody></table></> : null}</> : null}</Card>;
 }
+
+/** The day each gateway should pay out (pay_more.py). The number of days is set under Payment methods; nothing is guessed. */
+export function ExpectedPayouts() {
+  const { Card, ApiErr } = KIT; const r = useApi<{ rows: { day: string; gateway: string; amount: number; payments: number }[]; notSet: { gateway: string; amount: number }[] }>('/admin/money/expected');
+  return <Card title="Money on its way to the bank">{r.error ? <ApiErr msg={r.error} retry={r.reload} /> : !r.data ? <p className="muted">Loading…</p> : <>
+    <p className="muted small">What people paid, by the day the gateway should pay it out, before its fee and refunds. Weekends are left out. Bank holidays are not known here.</p>
+    {r.data.rows.length ? <table className="tbl"><thead><tr><th>Expected day</th><th>Gateway</th><th>Payments</th><th>Amount</th></tr></thead><tbody>{r.data.rows.map(x => <tr key={x.day + x.gateway}><td>{x.day}</td><td>{x.gateway}</td><td className="num">{x.payments}</td><td className="num">{rupees(x.amount)}</td></tr>)}</tbody></table> : <p>Nothing is on its way.</p>}
+    {r.data.notSet.map(x => <p key={x.gateway} className="small">{x.gateway}: {rupees(x.amount)} in 60 days, but its payout days are not set. Set them under Payment methods, Times and limits.</p>)}</>}</Card>;
+}

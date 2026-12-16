@@ -11,6 +11,7 @@
       "bundleIdentifier": "app.vibeloop.mobile",
       "infoPlist": {
         "UIBackgroundModes": ["audio"],
+        "LSApplicationQueriesSchemes": ["nxaride"],
         "UIViewControllerBasedStatusBarAppearance": false,
         "NSFaceIDUsageDescription": "LoopVib uses Face ID to unlock the app, chats and vault you lock, and to confirm that it's you.",
         "NSMotionUsageDescription": "LoopVib counts your steps only when you turn on step counting in My Day. The count stays on this phone."
@@ -38,6 +39,7 @@
       "./plugins/withCallBlur",
       "./plugins/withLastExit",
       "./plugins/withRajiAlways",
+      "./plugins/withSisterApps",
       ["expo-media-library", { "photosPermission": "LoopVib does not read your photos with this permission.", "savePhotosPermission": "LoopVib saves photos and videos you choose to download (or your own posts, if you turn that on) to your gallery.", "isAccessMediaLocationEnabled": false }],
       ["expo-contacts", { "contactsPermission": "LoopVib reads phone numbers from your contacts only when you tap Choose from contacts, to find friends who chose to be findable. Names stay on your phone and numbers are not stored." }],
       "expo-share-intent",

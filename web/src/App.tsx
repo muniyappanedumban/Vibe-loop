@@ -1,4 +1,5 @@
 import { SupportMail } from './supportMail';
+import { applyButtons } from './buttonsOff';
 import { Levels } from './levels';
 import { applySkyline } from './skyline';   // R190: the Skyline look while features.skyline is ON
 import { useEffect, useState } from 'react';
@@ -19,6 +20,7 @@ import { mayOpen } from './roleMenu';
 import { Learn } from './learn';
 import { SiteBanner, SiteFooter, SiteMenu, useSiteLook } from './siteLook';
 import { AdLibrary, Measure } from './measure';
+import { AdPictures } from './adPictures';
 import { adLibraryOn, measureOn } from './measureModel';
 import { AbTests, PolicyCentre } from './portal';
 import { portalOn } from './portalModel';
@@ -56,7 +58,7 @@ export default function App() {
   const [tok, setTok] = useState(getToken);
   useEffect(() => { const f = () => setTok(getToken()); addEventListener('vl-auth', f); return () => removeEventListener('vl-auth', f); }, []);
   const route = useRoute();
-  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0] & NonNullable<Parameters<typeof applySkyline>[0]>>('/app-config').then(c => { applyMotion(c); applySkyline(c); }).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
+  useEffect(() => { watchScroll(); api<Parameters<typeof applyMotion>[0] & NonNullable<Parameters<typeof applySkyline>[0]>>('/app-config').then(c => { applyButtons(c as Parameters<typeof applyButtons>[0]); return c; }).then(c => { applyMotion(c); applySkyline(c); }).catch(() => undefined); }, [tok]);   // R72: motions the admin switched on (all OFF by default)
   const boot = useLoad(() => api<{ features?: Record<string, unknown> }>('/app-config').catch(() => null), []);
   if (route.startsWith('/hush') && !boot.loading && pageOn(boot.data?.features, 'adworks.hushLanding')) return <HushLanding />;   // separate Hush business landing (no ads)
   return tok ? <Workspace key={tok} /> : <><SignIn /><div className="page narrow"><Grievance signedOut /></div><div className="page narrow"><ModePick cfg={boot.data} /></div><div className="page narrow"><WebPromo place="signin" /></div></>;   // r.3(2): also for people with no account
@@ -99,11 +101,12 @@ function Workspace() {
     else if (seg[0] === 'compose' && pageOn(f, 'adworks.compose')) body = <Compose />;
     else if (seg[0] === 'create' && pageOn(f, 'adworks.newCampaigns')) body = <CreateHub adv={adv} forms={forms} />;
     else if (seg[0] === 'audiences' && pageOn(f, 'adworks.audiences')) body = <Audiences />;
-    else if (seg[0] === 'forms' && forms) body = <LeadForms />;
+    else if (seg[0] === 'forms' && forms) body = <LeadForms ideas={f?.rajiFormIdeas === true} />;
     else if (seg[0] === 'analytics') body = <Analytics />;
     else if (seg[0] === 'installs' && pageOn(f, 'adworks.installs')) body = <Installs />;
     else if (seg[0] === 'team' && pageOn(f, 'adworks.team')) body = <OrgPage />;
     else if (seg[0] === 'offer') body = <OfferMaker />;      // owner 16 Dec: their own switches (adsOffer, adsFestival)
+    else if (seg[0] === 'ad-pictures' && f?.adPictures === true) body = <AdPictures />;
     else if (seg[0] === 'festivals') body = <FestivalPlanner />;
     else if (seg[0] === 'easy') body = <EasyAd adv={adv} />;      // small-shop ads: its own switch (adsEasy)
     else if (seg[0] === 'campaigns' && seg[1] === 'new') body = <CampaignWizard adv={adv} />;
@@ -154,7 +157,7 @@ function Workspace() {
       </header>
       <nav id="nav" className={`side${menu ? ' open' : ''}`} aria-label="Ads Manager">
         {ent.data && <a href="#/company" aria-current={active === '/company' ? 'page' : undefined} onClick={() => setMenu(false)}>Company</a>}
-        {!limited && grouped(([...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'Ad suggestions'] as const] : []), ...(devOn(f) ? [['/developers', 'Developers'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : []), ...MORE.filter(([p]) => forms || p !== '/forms')] as Item[]).filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p))).map(([name, xs]) => <div key={name} className="side__group" role={name ? 'group' : undefined} aria-label={name || undefined}>
+        {!limited && grouped(([...NAV, ...(trust || advType ? [['/trustcheck', 'Trustcheck'] as const] : []), ...(ai ? [['/ai', 'Ad suggestions'] as const] : []), ...(f?.adPictures === true ? [['/ad-pictures', 'Ad pictures'] as const] : []), ...(devOn(f) ? [['/developers', 'Developers'] as const] : []), ...(measure ? [['/measure', 'Website tracking'] as const] : []), ...(abTests ? [['/ab-tests', 'A/B tests'] as const] : []), ...(planner ? [['/planner', 'Planner'] as const] : []), ...(appeals ? [['/policy', 'Ad policy'] as const] : []), ...(adLib ? [['/ad-library', 'Ad Library'] as const] : []), ...(learn ? [['/learn', 'Learn'] as const] : []), ...MORE.filter(([p]) => forms || p !== '/forms')] as Item[]).filter(([p]) => (!PAGE_KEYS[p] || pageOn(f, PAGE_KEYS[p])) && mayOpen(acc.data?.can, p))).map(([name, xs]) => <div key={name} className="side__group" role={name ? 'group' : undefined} aria-label={name || undefined}>
           {name ? <span className="side__name" aria-hidden="true">{name}</span> : null}{xs.map(([p, l]) => <a key={p} href={`#${p}`} aria-current={active === p ? 'page' : undefined} onClick={() => setMenu(false)}>{l}</a>)}</div>)}
         {me.data && <div className="nav-switch"><ModePick cfg={cfg.data} /><AccountSwitcher current={me.data.handle} /></div>}   {/* phones: the business switch lives in the menu (vibeloop3 360 check) */}
         <SiteMenu look={site} />

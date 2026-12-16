@@ -5,7 +5,7 @@ from typing import Any, Literal
 import hashlib, hmac, os, re, secrets, time
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Header, Query
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from .serial import safe_place as _safe_place, no_coords as _no_coords  # a place is a name, never a position (#64)
@@ -132,7 +132,7 @@ def members_only(db: Session | None) -> bool:
 def _group_only(db: Session, mid: str) -> bool:
     """Every conversation this file was sent into is a group (then a link that names no member never opens it)."""
     convs = db.scalars(select(M.MediaGrant.conv_id).where(M.MediaGrant.media_id == mid).limit(50)).all()
-    return bool(convs) and not db.scalar(select(M.Conv.id).where(M.Conv.id.in_(convs), M.Conv.group == False).limit(1))  # noqa: E712
+    return bool(convs) and not db.scalar(select(M.Conv.id).where(M.Conv.id.in_(convs), or_(M.Conv.group == False, M.Conv.id.startswith("mv-", autoescape=True))).limit(1))  # noqa: E712  (mv-: a person's own Mood and friend-photo shelf, no group)
 
 
 def group_link_ok(db: Session, m: M.MediaFile, name: str, gc: str | None, gv: str | None, exp: int | None, gsig: str | None) -> bool:
@@ -433,7 +433,8 @@ def blink_choice(db: Session, b: SparkIn, u: M.User) -> tuple[list[str] | None, 
         raise HTTPException(422, BLINK_NOT_YET)
     if b.audience == "close": b.close = True
     if b.chainOf and (inc is not None or hid): raise HTTPException(422, BLINK_CHAIN)
-    return inc, hid or None
+    from .more_glow import hide_too
+    return inc, hide_too(db, u, hid)      # and the people hidden from all of this person's stories
 def private_blink(close, include, hide) -> bool:
     """Not for everybody: its photo is reached only through the Blink."""
     return bool(close) or include is not None or bool(hide)

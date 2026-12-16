@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="loopvib_widget_name">LoopVib</string>
+  <string name="loopvib_widget_about">New message and alert numbers, and one tap to post. Never any names or words from your chats.</string>
+  <string name="loopvib_widget_open">Open LoopVib</string>
+  <color name="lv_w_bg">#FFFFFF</color>
+  <color name="lv_w_tile">#DCE8FF</color>
+  <color name="lv_w_ink">#0E1C44</color>
+  <color name="lv_w_soft">#46557F</color>
+  <color name="lv_w_line">#CBDAF6</color>
+  <color name="lv_w_go">#2F6BFF</color>
+  <color name="lv_w_on_go">#FFFFFF</color>
+</resources>

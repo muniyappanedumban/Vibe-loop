@@ -10,7 +10,7 @@ export const SECTION_SWITCH: Record<string, string> = {
   HoodEvents: 'hoodPlus', PostArchive: 'postArchive', Recall: 'recall', StudioFx: 'studioFx',
   GlowExtras: 'addonsHub', HushExtras: 'addonsHub', WorkWithMe: 'brandEnquiries', BrandEnquiries: 'brandEnquiries', Features: 'catalog',
   Earnings: 'earn', Stash: 'earn', BackstagePass: 'earn', Props: 'earn', CashFlow: 'earn', CreatorInsights: 'insights', Vault: 'keepers',
-  Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', MakerLink: 'makerFromLink', Emergency: 'travelEmergency', PrivateLink: 'privateShareLinks', DesignMaker: 'designMaker', StoryMaker: 'storyMaker', PhotoMaker: 'photoMaker', MyStyle: 'myStyle', RajiAsk: 'raji01', RajiBusiness: 'rajiBusiness', BusinessHub: 'loopvibBusiness', BusinessCustomers: 'bizCustomers', BusinessNumbers: 'bizNumbers', BusinessReviews: 'bizReviews', BusinessSetup: 'loopvibBusiness', ShopVehicles: 'shopVehicles', RentVehicles: 'shopVehicles', DriveAlerts: 'travelDriveAlerts', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
+  Learn: 'levelUp', MemeMaker: 'memeMaker', PosterMaker: 'posterMaker', MakerLink: 'makerFromLink', Emergency: 'travelEmergency', PrivateLink: 'privateShareLinks', DesignMaker: 'designMaker', StoryMaker: 'storyMaker', PhotoMaker: 'photoMaker', AdPictures: 'adPictures', MyStyle: 'myStyle', RajiAsk: 'raji01', RajiBusiness: 'rajiBusiness', BusinessHub: 'loopvibBusiness', BusinessCustomers: 'bizCustomers', BusinessNumbers: 'bizNumbers', BusinessReviews: 'bizReviews', BusinessSetup: 'loopvibBusiness', ShopVehicles: 'shopVehicles', RentVehicles: 'shopVehicles', DriveAlerts: 'travelDriveAlerts', Cheers: 'socOriginals', First100: 'socOriginals', ColorDay: 'socOriginals', Fame: 'socOriginals',
   FestivalFlow: 'festivalFlow', FoodieStreets: 'foodieStreets', MostLists: 'mostLists', LookSearch: 'lookSearch', DesiVibes: 'desiVibes',
   ProfilePreview: 'profilePreview', ThoughtChain: 'thoughtChains',
   // admin switch audit (vibeloop7, .coord/ADMIN_SWITCH_GAPS_vibeloop7.md): Glow screens that had only the screens.<route> switch
@@ -41,12 +41,13 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   BoostCreate: ['money', 'ads'], Boosts: ['money', 'ads'], BoostDetail: ['money', 'ads'],
   Stash: ['money'], CreatorPlan: ['creatorTools'], DropTools: ['creatorTools'], CreatorLearn: ['creatorTools'], CreatorPlanner: ['creatorTools'], DropLabels: ['creatorTools'], SeriesView: ['creatorTools'], AskRemoval: ['creatorTools'], CreatorBooks: ['money', 'creatorBooks'], CreatorSales: ['money', 'creatorSales'],
   TravelPlace: ['travel'], TravelGuide: ['travel', 'travelGuide'], TravelSettings: ['travel|view360'],   // R154; a|b: one is enough
-  TravelHome: ['travel', 'travelHome'], TravelList: ['travel', 'travelList'], TripCost: ['travel', 'travelCost'], LocalGuide: ['travel', 'travelLocal'], Trips: ['travel', 'travelTrips'], Trip: ['travel', 'travelTrips'],   // places screens (vibeloop7's sweep): the server's own switches, OFF until the admin opens them
+  TravelHome: ['travel', 'travelHome'], TravelList: ['travel', 'travelList'], TripCost: ['travel', 'travelCost'], WaysToGo: ['travel', 'travelGo'], LocalGuide: ['travel', 'travelLocal'], Trips: ['travel', 'travelTrips'], Trip: ['travel', 'travelTrips'],   // places screens (vibeloop7's sweep): the server's own switches, OFF until the admin opens them
   MyAlgorithm: ['myAlgorithm'],   // my_algorithm.py
   CompanyPanel: ['enterprise'],   // enterprise.py
   OneTap: ['oneTap'], OneTapShop: ['oneTap'], WorthItCompare: ['worthit'], WorthItEdit: ['worthit'],
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
   Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them
+  PostAlerts: ['postAlerts'], DeletedPosts: ['deletedPosts'], NewParts: ['newParts'], LinksOpened: ['linksOpened'], AllFiles: ['allChatFiles'],   // more_glow.py, more_chat.py
   OldMoods: ['moodArchive', 'vibeArchive', 'statuses'],   // mood_archive.py
   ShopVisits: ['bizQrVisits'], ShopVisit: ['bizQrVisits'], WinBack: ['bizWinBack'], WinBackOffers: ['bizWinBack'], FamilyAlert: ['familyShield'],
   PartyJoin: ['watchParty'], PlayerSettings: ['inAppPlayer', 'playerEverywhere'], PhoneVideos: ['inAppPlayer', 'playerEverywhere', 'playerOpenWith'],   // media_player.py

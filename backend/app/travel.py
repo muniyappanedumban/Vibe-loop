@@ -20,7 +20,7 @@ READ = perm("config")
 WRITE = perm("config")
 for _k in ("travel", "travelAbout", "travelSights", "travelStays", "travelFood", "travelWays", "travelHelp", "travelList", "travelTrips", "travelGuide", "travelAlerts", "travelPlan", "travelStreet", "view360",
            "travelMap", "travelMetro", "travelBus", "travelFlights", "travelSendPlace", "travelGoogleLink", "travelGoogleMap", "travelOfflineMap", "travelNearMe", "travelReviews", "travelRoadAlerts", "travelDriveAlerts", "travelVillages", "travelSuggest", "travelHistory", "travelPicks",
-           "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelPets", "travelFilter", "travelHome", "travelMap3d", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelRetiring", "travelSheet", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
+           "travelEmergency", "travelRental", "travelChargers", "travelNight", "travelPublic", "travelFit", "travelPets", "travelFilter", "travelHome", "travelMap3d", "travelRoute", "travelCost", "travelLocal", "travelRoadNotes", "travelRetiring", "travelSheet", "travelStreets", "travelForYou", "travelAsk", "travelEverywhere", "travelGo"): BASE["features"].setdefault(_k, False)   # maps (owner 13 Dec 2026): all OFF
 PARTS = {"travelAbout": "About the place", "travelSights": "Sights", "travelStays": "Hotels and stays", "travelFood": "Food", "travelWays": "Getting there",
          "travelHelp": "Hospital, fuel and more", "travelList": "Travel list", "travelTrips": "Trips", "travelGuide": "Area guide", "travelAlerts": "Travel alerts", "travelPlan": "Day plans", "travelStreet": "Street view", "view360": "360° photos and videos",
          "travelMap": "City view (map)", "travelMetro": "Metro and rail on the map", "travelBus": "Buses on the map", "travelFlights": "Airports on the map",
@@ -58,6 +58,7 @@ MAP_KEYS = ("travelMap", "travelMetro", "travelBus", "travelFlights", "travelSen
 # 16 Dec 2026 (city3d.py): the 3D city and the map video maker. On their own lines so they travel with the other map switches.
 PARTS |= {"travelCity3d": "Cities in 3D on the map (owner 16 Dec; old phones keep the flat map)", "travelMapVideo": "Map videos in Story maker: a short flight over a 3D place with your own words (owner 16 Dec)"}
 for _k in ("travelCity3d", "travelMapVideo"): BASE["features"].setdefault(_k, False)
+PARTS["travelGo"] = "Ways to go: car, bus, train or flight between two places, with the nearest station and the official site (owner 16 Dec; no key, nothing live)"
 MAP_KEYS = (*MAP_KEYS, "travelCity3d", "travelMapVideo")
 NOT_BUILT = {"travelGoogleMap"}   # the server answers for them; no screen uses the answer yet. The admin sees that, people are not shown them.
 LAYERS = {"travelMetro": ("metro", "station"), "travelBus": ("bus_station",), "travelFlights": ("aerodrome",)}   # only what the imported file holds: no outside feed, no live times
@@ -317,7 +318,7 @@ def the_map(side: Side = "glow", u: M.User = Depends(current_user), db: Session 
             "more": [{"key": k, "name": name} for k, (sw, name, _) in MORE.items() if may(db, u, sw, side)],
             "filter": ({"wheels": list(WHEELS), "fuel": list(FUELS), "plugs": list(PLUGS)} if may(db, u, "travelFilter", side) else None), "emergency": may(db, u, "travelEmergency", side), "home": may(db, u, "travelHome", side), "tilt": may(db, u, "travelMap3d", side), **__import__("app.city3d", fromlist=["map_part"]).map_part(db, u, side), "reviews": may(db, u, "travelReviews", side),
             "drive": may(db, u, "travelRoadAlerts", side) and may(db, u, "travelDriveAlerts", side), "villages": may(db, u, "travelVillages", side), "streets": may(db, u, "travelStreets", side), "forYou": may(db, u, "travelForYou", side), "ask": may(db, u, "travelAsk", side), "history": may(db, u, "travelHistory", side), "picks": may(db, u, "travelPicks", side),
-            "route": may(db, u, "travelRoute", side) and bool(__import__("app.trip_route", fromlist=["router_url"]).router_url()), "cost": may(db, u, "travelCost", side), "roadNotes": may(db, u, "travelRoadNotes", side), "local": may(db, u, "travelLocal", side),
+            "route": may(db, u, "travelRoute", side) and bool(__import__("app.trip_route", fromlist=["router_url"]).router_url()), "cost": may(db, u, "travelCost", side), "go": may(db, u, "travelGo", side), "roadNotes": may(db, u, "travelRoadNotes", side), "local": may(db, u, "travelLocal", side),
             "suggest": [{"kind": k, "name": SUGGEST_KINDS[k]} for k in SUGGEST_KINDS] if may(db, u, "travelSuggest", side) else []}
 
 # ---------- customer reviews of a place (owner 13 Dec 2026): the reviews table, type "place". One per person per place; staff hide them in Admin > Reviews. ----------
@@ -704,7 +705,7 @@ def set_emergency(b: StateNumbersIn, a: M.User = Depends(WRITE), db: Session = D
 # Travel home (owner 14 Dec 2026, TRAVEL_14DEC 1): big buttons for what is open, and All India > state > district > town. Never asks for the person's place.
 HOME = (("map", "travelMap", "Map"), ("fuel", "travelNearMe", "Petrol"), ("health", "travelNearMe", "Hospital and pharmacy"), ("food", "travelNearMe", "Food"), ("views", "travelNearMe", "Tourist spots"),
         ("rental", "travelRental", "Vehicle rental"), ("charge", "travelChargers", "EV charging"), ("public", "travelPublic", "Public spots"), ("fit", "travelFit", "Gyms, pools and play areas"), ("pets", "travelPets", "Pets"), ("night", "travelNight", "Night places"),
-        ("travelBus", "travelBus", "Buses"), ("travelMetro", "travelMetro", "Metro and rail"), ("emergency", "travelEmergency", "Emergency help"), ("local", "travelLocal", "Local guide"), ("cost", "travelCost", "Trip cost"), ("list", "travelList", "Travel list"), ("trips", "travelTrips", "Trips"), ("drive", "travelDriveAlerts", "Road and speed alerts"))
+        ("travelBus", "travelBus", "Buses"), ("travelMetro", "travelMetro", "Metro and rail"), ("emergency", "travelEmergency", "Emergency help"), ("local", "travelLocal", "Local guide"), ("cost", "travelCost", "Trip cost"), ("go", "travelGo", "Ways to go"), ("list", "travelList", "Travel list"), ("trips", "travelTrips", "Trips"), ("drive", "travelDriveAlerts", "Road and speed alerts"))
 
 @router.get("/travel/home")
 def home(side: Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):

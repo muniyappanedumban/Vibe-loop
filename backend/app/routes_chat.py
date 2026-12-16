@@ -151,8 +151,9 @@ def msg_json(db: Session, m: M.ChatMsg, me: M.User, status: str | None = None, d
         rep = {"id": r.id, "text": "" if gone else r.text[:200], "from": me_id(r.sender, me)}
     poll = None
     if m.poll and not m.deleted:
+        from .more_chat import quiz_out
         voters = m.poll.get("voters", {})
-        poll = {"q": m.poll["q"], "options": [{"text": o["text"], "votes": o["votes"], **({"pic": _poll_pic(db, m, me, o["pic"])} if o.get("pic") else {})} for o in m.poll["options"]], "myVote": voters.get(me.id)}
+        poll = {"q": m.poll["q"], "options": [{"text": o["text"], "votes": o["votes"], **({"pic": _poll_pic(db, m, me, o["pic"])} if o.get("pic") else {})} for o in m.poll["options"]], "myVote": voters.get(me.id)}; poll = quiz_out(m.poll, poll, m.sender == me.id)
     mine = m.sender == me.id
     limit, until = peek_rules(m)
     if m.kind == "snap":
@@ -221,7 +222,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
             "muted": is_muted(st), "mutedUntil": st.get("mutedUntil") if is_muted(st) and not st.get("muted") else None, "pinned": bool(st.get("pinned")), "locked": bool(st.get("locked")), "theme": st.get("theme"),
             "module": getattr(c, "module", None) or "hush", "fadeSec": c.fade_sec, "privacy": __import__("app.chat_privacy", fromlist=["status"]).status(db, c, me), "request": bool(st.get("request")), "awaitingAccept": any((s or {}).get("request") for k, s in (c.state or {}).items() if k != me.id),
             **({"self": True} if not c.group and c.pair_key == pair_key(me.id, me.id) else {}),      # "Message yourself": nobody to call or to encrypt to
-            "unread": unread, **({"openedUnread": op["n"]} if c.group and isinstance(op := st.get("opened"), dict) and M.now_ms() - op["at"] < 60_000 else {}), "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), "parent": room_parent(db, c, me, pre),
+            "unread": unread, **({"openedUnread": op["n"]} if c.group and isinstance(op := st.get("opened"), dict) and M.now_ms() - op["at"] < 60_000 else {}), "last": lt, "e2ee": e2ee, "archived": bool(st.get("archived")), **__import__("app.more_chat", fromlist=["private_json"]).private_json(c, me.id), "parent": room_parent(db, c, me, pre),
             **({"memberCount": len(c.members or [])} if c.group and db.info.get("vl_member_cap") else {}),
             **_group_limits(db, c, me),
             **({"link": {"until": lk.get("until", 0), "files": bool(lk.get("files")), "mine": lk.get("by") == me.id}} if not c.group and isinstance(lk := (c.state or {}).get("_link"), dict) else {})}      # R167.13 VibeLink
@@ -294,6 +295,7 @@ def open_dm(db: Session, me: M.User, t: M.User, module: str = "hush") -> M.Conv:
     can_message(db, me, t)
     friends = are_friends(db, me.id, t.id)
     if prof(t)["who_can_message"] == "friends" and not friends: raise HTTPException(403, "This person only accepts messages from friends")
+    from .more_chat import ask_key; ask_key(db, me, t)      # a key for first messages (features.firstMsgKey OFF)
     from sqlalchemy.exc import IntegrityError
     c = M.Conv(title="", group=False, members=[me.id, t.id], created_by=me.id, state={me.id: {}, t.id: {"request": not friends}}, pair_key=k,
                module=module if module in ("hush", "glow") else "hush")
@@ -604,6 +606,7 @@ def announce(db: Session, c: M.Conv, u: M.User, m: M.ChatMsg, urgent: bool = Fal
 
 class PollIn(BaseModel):
     q: str = Field(min_length=1, max_length=200); options: list[str] = Field(min_length=2, max_length=6)
+    right: int | None = Field(default=None, ge=0, le=9); why: str | None = Field(default=None, max_length=200)      # quizPolls (OFF): which answer is right, and why
     pics: list[Annotated[str, Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$", max_length=200)] | None] | None = Field(default=None, max_length=6)      # chatPollPics (OFF): one picture per choice
 class AttachIn(BaseModel):
     url: str = Field(pattern=r"^/media/[A-Za-z0-9]+\.[a-z0-9]+$")
@@ -728,9 +731,10 @@ def send_into(db: Session, c: M.Conv, b: MsgIn, u: M.User, ref: dict | None = No
     text = b.text.strip(); poll = None; att = None
     if kind == "poll":
         if not b.poll or any(not o.strip() or len(o) > 80 for o in b.poll.options): raise HTTPException(400, "A poll needs a question and 2–6 options")
+        from .more_chat import quiz_in
         from .social_more import poll_pics
         pics = poll_pics(db, u, b.poll.pics, len(b.poll.options))
-        poll = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0, **({"pic": x} if x else {})} for o, x in zip(b.poll.options, pics)], "voters": {}}
+        poll = {"q": b.poll.q.strip(), "options": [{"text": o.strip(), "votes": 0, **({"pic": x} if x else {})} for o, x in zip(b.poll.options, pics)], "voters": {}, **quiz_in(db, u, b.poll.right, b.poll.why, len(b.poll.options))}
         if not dry:
             for x in filter(None, pics): grant_media(db, x.split("/")[-1].split(".")[0], c.id)
     elif kind in ("file", "voice", "snap"):
@@ -1057,6 +1061,7 @@ def forward(mid: str, b: ForwardIn, u: M.User = Depends(current_user), db: Sessi
     m, _ = get_msg(db, mid, u)
     if m.deleted or m.kind in ("viewonce", "ping", "system", "snap") or m.enc: raise HTTPException(409, "This message can't be forwarded")
     if (m.meta or {}).get("noFwd") and m.sender != u.id: raise HTTPException(409, "Its sender asked that this file isn't forwarded")   # M52
+    from .more_chat import refuse_private; refuse_private(_, "forwarded")      # "keep this chat private": their own messages too, what they answer is in them
     c = get_conv(db, b.convId, u); check_can_send(db, c, u)
     from .routes_trust import check_message; check_message(db, u, c, m.text or "")     # sweep 3: a forward passes the target chat's filters
     from . import group_tools; group_tools.check_send(db, c, u, m.text or "", False)
@@ -1084,6 +1089,7 @@ def vote(mid: str, b: VoteIn, u: M.User = Depends(current_user), db: Session = D
     db.refresh(m, with_for_update=True)          # one vote at a time per poll: no lost votes, no double vote from parallel taps
     if m.kind != "poll" or not m.poll: raise HTTPException(400, "Not a poll")
     if b.option >= len(m.poll["options"]): raise HTTPException(400, "Unknown option")
+    if m.poll.get("right") is not None and m.sender == u.id: raise HTTPException(409, "You wrote this quiz")
     if u.id in m.poll.get("voters", {}): raise HTTPException(409, "You already voted")
     p = {**m.poll, "options": [dict(o) for o in m.poll["options"]], "voters": {**m.poll.get("voters", {}), u.id: b.option}}
     p["options"][b.option]["votes"] += 1; m.poll = p; db.commit(); publish_msg(db, db.get(M.Conv, m.conv_id), m, "message.updated"); return msg_json(db, m, u)
@@ -1430,6 +1436,7 @@ def post_status(b: StatusIn, u: M.User = Depends(write_limit("status")), db: Ses
             if not aud_ids: raise HTTPException(400, "Pick at least one person")
             if not set(aud_ids) <= friends: raise HTTPException(400, "You can only pick people in your Squad")
         hide_ids = list(dict.fromkeys(i for i in b.hideFrom if i != u.id)) or None
+    from .more_glow import hide_too; hide_ids = hide_too(db, u, hide_ids)
     s = M.Status(id=b.id or M.nid("st"), user_id=u.id, kind=b.kind, text=(b.text or "").strip(), moji=b.moji, bg=b.bg, audience=b.audience, media=media,
                  audience_ids=aud_ids, hide_ids=hide_ids); db.add(s)
     from .moments import set_mood_hours

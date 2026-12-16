@@ -1,4 +1,5 @@
 import { isSimple } from '../../lib/simple';
+import { SeenList } from '../../screens/MoreParts';
 import { LightStatusBar } from '../../components/LightStatusBar';
 // One Mood, full screen (owner, 3 Dec 2026), and the person's own Mood settings. What staff allow comes with GET /me/moods/rules.
 import { patchHush, useHushPrefs } from '../hushPrefs';
@@ -11,7 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState, Image, KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native';
 import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { t as $t, useConfig, useFeature } from '../../lib/config';
+import { t as $t, useConfig, useFeature, useSwitch } from '../../lib/config';
 import { ApiError, call, online } from '../../lib/api';
 import { Fx, MoModal, useMotion } from '../../lib/motion';
 import { dayOf, endChoices, left, step, together } from '../../lib/moodView';
@@ -81,7 +82,7 @@ function StatusViewInner({ navigation, route }: any) {
   const [views, setViews] = useState<{ count: number; hidden?: boolean; reactions: number; items: any[] } | null>(null); const [awake, setAwake] = useState(true); const pic = useMediaViewer(); const w = useRef(1);
   useEffect(() => { const s = AppState.addEventListener('change', x => setAwake(x === 'active')); return () => s.remove(); }, []);
   useEffect(() => { setPct(0); setReady(false); setBad(false); setReacted(null); setR(''); setViews(null); }, [id]);
-  const known = v?.id; const loadViews = () => call<any>('GET', `/status/${known}/viewers`).then(setViews).catch(() => {});
+  const finder = useSwitch('storyFinder'); const known = v?.id; const loadViews = () => call<any>('GET', `/status/${known}/viewers`).then(setViews).catch(() => {});
   useEffect(() => { if (!known || !online()) return; if (mine) loadViews(); else call('POST', `/status/${known}/view`).catch(() => {}); }, [known, mine]);
   const plays = !!v && gone !== 'ended' && focused && awake && !held && !sheet && !r && !bad && !pic.isOpen && (kind === 'words' || (kind === 'image' && ready));
   useEffect(() => { if (!plays) return; const t = setInterval(() => setPct(x => Math.min(1, x + 0.1 / 6)), 100); return () => clearInterval(t); }, [plays, id]);
@@ -172,7 +173,7 @@ function StatusViewInner({ navigation, route }: any) {
       <Sheet open={sheet === 'views'} onClose={() => setSheet(null)}>
         <Text style={[ct.h3, { fontSize: 19 }]} accessibilityRole="header">{$t("app.chat.screens.Mood.who_viewed", "Who viewed")}</Text>
         {views?.hidden ? <Text style={ct.small}>{$t("app.chat.screens.Mood.views_are_off_long", "Views are off. Only reactions show here.")}</Text> : null}
-        {views?.items.length ? <ScrollView style={{ flexShrink: 1 }}>{views.items.map(x => <View key={x.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 }}><CAvatar name={x.user.name} h={x.user.hue ?? 190} size={36} /><Text style={[ct.h3, { flex: 1, fontSize: 15 }]} numberOfLines={1}>{x.user.name}</Text>{x.moji ? <BubbleMoji id={x.moji} size={26} /> : null}<Text style={ct.small}>{when(x.at)}</Text></View>)}</ScrollView>
+        {finder && views?.items.length ? <SeenList id={known ?? ''} list={views.items} show={(m, k) => show(m, k === 'err')} /> : views?.items.length ? <ScrollView style={{ flexShrink: 1 }}>{views.items.map(x => <View key={x.user.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 }}><CAvatar name={x.user.name} h={x.user.hue ?? 190} size={36} /><Text style={[ct.h3, { flex: 1, fontSize: 15 }]} numberOfLines={1}>{x.user.name}</Text>{x.moji ? <BubbleMoji id={x.moji} size={26} /> : null}<Text style={ct.small}>{when(x.at)}</Text></View>)}</ScrollView>
           : views?.hidden ? null : <Text style={ct.small}>{$t("app.chat.screens.Mood.no_views_yet_long", "No views yet. People who see your Mood appear here, with their reactions.")}</Text>}
         <CBtn kind="ghost" title={$t("app.chat.screens.Mood.close", "Close")} onPress={() => setSheet(null)} />
       </Sheet>

@@ -11,6 +11,7 @@ Staff API (content.read/write): GET/POST /admin/sounds, PATCH /admin/sounds/{id}
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, or_, update
+from .config_resolver import BASE
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
@@ -101,25 +102,37 @@ def list_sounds(q: str | None = Query(None, max_length=60), genre: str | None = 
     return {"items": [sound_json(s, by.get(s.created_by)) for s in rows[:PAGE]], "nextCursor": cursor + PAGE if len(rows) > PAGE else None}
 
 
+BASE["features"].setdefault("soundsNearMe", False)
+STATE_MIN = 3      # a sound counts for a state only when this many different people there used it: a short list must not give away where one person lives
+
 @router.get("/sounds/trending")
-def trending_sounds(days: int = Query(7, ge=1, le=30), limit: int = Query(20, ge=1, le=50), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def trending_sounds(days: int = Query(7, ge=1, le=30), limit: int = Query(20, ge=1, le=50), near: bool = False, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Trending audio (Reels-style): sounds ranked by how many public Drops/Flicks used them in the last `days`, boosted
-    by growth vs the window before. Hidden sounds and non-public/hidden posts don't count."""
-    _on(db, u, "sounds")
+    by growth vs the window before. Hidden sounds and non-public/hidden posts don't count.
+    near=true (features.soundsNearMe, OFF): the same list, only from posts by people whose profile names my state, private accounts left out."""
+    _on(db, u, "sounds"); here = []
+    if near:
+        from .realtime import feature
+        if feature(db, u, "soundsNearMe") is not True: raise HTTPException(404, "Not found")
+        if not u.state: return {"items": [], "days": days, "state": None}
+        from .india_states import codes
+        from .private_account import private_rows
+        here = [M.Post.author_id.in_(select(M.User.id).where(M.User.state.in_(codes(u.state)), ~func.coalesce(private_rows(), False)))]
     from sqlalchemy import case
     now = M.now_ms(); w = days * 86_400_000
     rows = db.execute(select(PostSound.sound_id,
                              func.sum(case((M.Post.at >= now - w, 1), else_=0)),
                              func.sum(case((M.Post.at < now - w, 1), else_=0)))
                       .join(M.Post, M.Post.id == PostSound.post_id)
-                      .where(M.Post.at >= now - 2 * w, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public")  # noqa: E712
-                      .group_by(PostSound.sound_id)).all()
+                      .where(M.Post.at >= now - 2 * w, M.Post.hidden == False, M.Post.publish_at.is_(None), M.Post.audience == "public", *here)  # noqa: E712
+                      .group_by(PostSound.sound_id).having(func.count(func.distinct(M.Post.author_id)) >= (STATE_MIN if near else 1))).all()
     stats = {sid: (int(cur or 0), int(prev or 0)) for sid, cur, prev in rows if (cur or 0) > 0}
-    if not stats: return {"items": [], "days": days}
+    more = {"state": u.state} if near else {}
+    if not stats: return {"items": [], "days": days, **more}
     snds = {x.id: x for x in db.scalars(select(Sound).where(Sound.id.in_(list(stats)), Sound.status == "active", rights_ok(db, u)))}
     def score(sid): cur, prev = stats[sid]; return cur + 0.5 * max(0, cur - prev)
     top = sorted((sid for sid in stats if sid in snds), key=lambda sid: (-score(sid), snds[sid].title))[:limit]
-    return {"days": days, "items": [{**sound_json(snds[sid]), "usesInWindow": stats[sid][0], "usesBefore": stats[sid][1],
+    return {"days": days, **more, "items": [{**sound_json(snds[sid]), "usesInWindow": stats[sid][0], "usesBefore": stats[sid][1],
                                      "trend": "new" if stats[sid][1] == 0 else "up" if stats[sid][0] > stats[sid][1] else "steady" if stats[sid][0] == stats[sid][1] else "down"} for sid in top]}
 
 

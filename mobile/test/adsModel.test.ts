@@ -1,6 +1,6 @@
 // Ads Manager app (APP_VARIANT=ads): money text, status tones and the dashboard totals, as pure functions.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { rupees, statusLabel, summarize, toneOf } from '../src/ads/model.ts';
+import { rupees, statusLabel, statusOf, summarize, toneOf } from '../src/ads/model.ts';
 
 test('rupees: paise to rupees, Indian grouping, no decimals', () => {
   assert.equal(rupees(0), '₹0');
@@ -19,6 +19,7 @@ test('tones: approved-type states are ok, waiting states warn, rejected is bad, 
   assert.equal(toneOf('rejected'), 'bad');
   assert.equal(toneOf('draft'), 'muted');
   assert.equal(toneOf('something_new'), 'muted');
+  assert.deepEqual([statusOf({ status: 'approved', startAt: 2 }, 1), statusOf({ status: 'approved', startAt: 1 }, 2), statusOf({ status: 'paused', startAt: 2 }, 1)], ['scheduled', 'approved', 'paused']);
   assert.equal(statusLabel('changes_requested'), 'changes requested');
 });
 

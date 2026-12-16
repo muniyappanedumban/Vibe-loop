@@ -1,6 +1,6 @@
 // R62 Creator Growth rules.
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { windowReached, visibleSections, splitShare, short, GROWTH_SECTIONS } from '../src/lib/creatorGrowth.ts';
+import { windowReached, visibleSections, splitShare, short, GROWTH_SECTIONS, sameAge, more } from '../src/lib/creatorGrowth.ts';
 test('sections: master features.<key> AND defaults.<mode>.sections.<key>, both exactly true (vibeloop5)', () => {
   const on = (keys: string[], mode = 'glow') => ({ features: Object.fromEntries(keys.map(k => [k, true])), defaults: { [mode]: { sections: Object.fromEntries(keys.map(k => [k, true])) } } });
   assert.deepEqual(visibleSections({}, 'glow'), []); assert.deepEqual(visibleSections(on(['creatorAnalytics']), 'glow'), []);
@@ -30,4 +30,10 @@ t2('guide sections use the server keys (vibeloop5 b9e74fe1: learningCentre|video
   const { GROWTH_SECTIONS } = await import('../src/lib/creatorGrowth.ts');
   for (const s of GROWTH_SECTIONS) if (s.route === 'GuideList') a2.equal((s.params as any).section, s.key);
   a2.match(fs2.readFileSync(new URL('../src/chat/screens/HushSettings.tsx', import.meta.url), 'utf8'), /'hush'\)\.length > 0[\s\S]*navigate\('CreatorGrowth', \{ mode: 'hush' \}\)/);
+});
+
+test('two posts are compared at the latest age both have reached, and a hidden count never wins', () => {
+  const r = (...on: string[]) => ['15m', '1h', '24h', '7d'].map(label => ({ label, reached: on.includes(label) })) as any;
+  assert.equal(sameAge(r('15m', '1h', '24h', '7d'), r('15m', '1h')), '1h'); assert.equal(sameAge(r('15m'), r()), null);
+  assert.deepEqual([more(10, 5), more(5, 10), more(5, 5), more('fewer than 5', 10), more(undefined, 10)], ['a', 'b', null, null, null]);
 });

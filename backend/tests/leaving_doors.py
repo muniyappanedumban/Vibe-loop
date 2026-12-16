@@ -80,6 +80,13 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "listen together (more_chat.py, vibeloop5): only for people of that chat; _listen asks gone_for before it names who is listening, and who added a song is an id. The scan reaches publish_msg through get_conv's own calls": [
+        "GET /conv/{cid}/listen", "POST /conv/{cid}/listen"],
+    "all my chat files (more_chat.py, vibeloop5): only files of chats the caller is in now; the one name is the chat's title, as the chat list shows it (chats stay for the other side); who sent a file is an id": [
+        "GET /me/files/all"],
+    "keep this chat private (more_chat.py, vibeloop5): the note in the chat names only the caller, who just pressed it, through publish_msg, whose rules hold": ["PUT /conv/{cid}/private"],
+    "a plan that renews by itself (pay_saved.py, vibeloop5): the caller's own plan and saved way to pay; the name renewal() gives is the plan's": [
+        "GET /me/subscription/auto-renew", "PUT /me/subscription/auto-renew"],
     "the Business API (biz_api.py, vibeloop4): key_view and tpl_view name the business's own keys and templates, not people; a send goes to one customer who said yes or wrote first, through send_into (blocks and leaving checked there)": [
         "GET /business/api", "POST /business/api/keys", "PUT /business/api/keys/{kid}", "DELETE /business/api/keys/{kid}", "POST /business/api/keys/{kid}/rotate",
         "POST /business/api/templates", "GET /business-api/templates", "POST /business-api/messages"],
@@ -101,6 +108,8 @@ KEPT = {
         "POST /posts/{pid}/early-access/buy"],
     "share groups (chosen_posts.py): the only name written here is the group's own, as its owner typed it; the people are picked() and listed by _people(), which leave out who is leaving": [
         "PUT /me/share-groups"],
+    "the person's own choices for the mark on saved media (watermark.py, vibeloop2): the one name in the answer is the caller's own handle, as the mark will show it; no other person is read. The ad-picture routes draw that same mark for the caller": [
+        "GET /me/watermark/choices", "PUT /me/watermark/choices", "GET /ads/pictures/mark", "POST /ads/pictures/unmark", "POST /ads/pictures/video"],
     "send to my own devices (owner 12 Dec (e), vibeloop9): only the caller's own items between the caller's own devices; 'from' is a device id of the caller, never another person": ["POST /me/handoff"],
     "Creator Room (L754): the creator opens a private Hush group with their own team; every POST /conv rule holds (blocks, leaving people left out), so the answer is the caller's own group": ["POST /me/team/room"],
     "one's own sign-up ID check (R193, signup_id.py): /me/signup-id reads only the caller's own documents and profile and answers with the state and the pre-check of their own latest document, never another person": [
@@ -333,7 +342,7 @@ KEPT = {
         "GET /public/promos/web",
     ],
     'a public place has a name too': [
-        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places", "GET /travel/map/places", "GET /travel/map/offline",
+        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/go", "GET /travel/trips/places", "GET /travel/map/places", "GET /travel/map/offline",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
         "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /myday/subscribe", "POST /store/orders",

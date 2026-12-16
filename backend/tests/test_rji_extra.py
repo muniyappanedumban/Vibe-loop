@@ -96,7 +96,7 @@ def test_map_video_points_keep_to_what_was_typed(client, riya, on, monkeypatch):
 def test_raji_opens_the_new_pages():
     from app.rji_chat import take_me
     on = lambda k: True
-    assert take_me("open the 3D map", on)["params"]["three"] is True and take_me("open the 3D map", lambda k: False) is None
+    assert take_me("open the 3D map", on)["params"]["three"] is True and take_me("open the 3D map", lambda k: k != "travelCity3d") is None      # the 3D city's own switch, not the tilted flat map's
     assert take_me("open my profile")["route"] == "Profile" and take_me("open my hush profile")["route"] == "ChatMe" and take_me("open edit profile")["route"] == "EditProfile"
     assert take_me("show me what others see", on)["route"] == "WhatOthersSee" and take_me("show me what others see") is None and take_me("open who can find me", on)["route"] == "WhoFindsMe"
     assert take_me("find people")["route"] == "Friends" and take_me("find my friends")["route"] == "Friends" and take_me("find biryani")["route"] == "Search"

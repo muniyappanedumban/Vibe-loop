@@ -152,6 +152,9 @@ WRITE_LIMITS = {
     "search_page":    (60, 1500, 60),      # R187: "show more" pages of one search kind per minute (a late page reads more rows)
     "photo_sticker":  (10, 60, 600),      # cutting a sticker out of an own photo (social_more)
     "duo":            (20, 200, 3600),    # asking a friend for a video feed for two
+    "message_key":    (10, 60, 3600),     # a stranger's key for a first message
+    "listen_together": (60, 600, 60),     # play, pause, next in a song heard together
+    "friend_photo":   (10, 100, 3600),    # a photo for a friend's post
     "code_post":      (30, 200, 3600),    # locking a post with a secret code
     "unlock":         (30, 120, 3600),    # trying a post's secret code
     "chosen":         (30, 300, 60),       # changing who a Drop is for, and saved groups, per minute

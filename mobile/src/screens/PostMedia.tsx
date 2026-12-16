@@ -4,7 +4,7 @@ import { PostTermsLine, PostTermsPick } from '../components/PostTerms';
 import { TryOutCard } from './CreatorMemory';
 import { liveSheet } from '../theme/liveSheet';
 import { PhotoTags, Reposts } from '../components/PostR72';
-import { PostSelfie } from '../components/PostSelfie';
+import { FriendPhotos } from './MoreParts'; import { PostSelfie } from '../components/PostSelfie';
 import { VoiceWait } from '../components/VoiceFx';
 import { voiceFailed, waitsForVoice } from '../lib/voiceFx';
 import { isGone } from '../lib/gone';
@@ -145,6 +145,7 @@ function PostDetailScreen({ navigation, route }: any) {
           <PhotoTags p={p} navigation={navigation} show={show} />
           {p.scheduled ? null : <CreatorBridge postId={p.id} mine={!!(p as any).mine} navigation={navigation} show={show} />}
           <Reposts p={p} navigation={navigation} show={show} />
+          {p.scheduled ? null : <FriendPhotos postId={p.id} show={show} />}
           <PostSelfie postId={p.id} mine={!!p.mine} show={show} />
           {p.scheduled ? null : <WorthAsk postId={p.id} mine={!!(p as any).mine} />}
           {p.text ? <View style={{ paddingHorizontal: S.xs }}><Translate text={p.text} /><ReadAloud text={p.text} /></View> : null}

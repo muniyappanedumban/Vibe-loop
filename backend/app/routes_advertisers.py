@@ -528,6 +528,7 @@ def act_campaign(db: Session, u: M.User, a: A.Advertiser, c: A.Campaign, action:
         if a.status != "verified" and policy(db)["requireVerified"] is not False: raise HTTPException(403, "Your business needs verification first")
         need = c.budget if c.pricing == "fixed" else min(c.budget, c.daily_cap or c.budget)
         if BILL.spendable(db, a.id) < need: raise HTTPException(402, f"Add at least ₹{need / 100:g} to your ad wallet first")  # wallet + credit line
+        from .campaign_budget import check_aside; check_aside(db, c, need)
         goal_on(db, c.objective); never_gambling(c); SHOP.check_days(c.targeting or {}, c.start_at, c.end_at); c.status = "pending"
     elif action == "pause":
         if c.status not in ("approved", "active"): raise HTTPException(409, f"Can't pause a {c.status} campaign")
@@ -1253,6 +1254,16 @@ def get_ad_prefs(u: M.User = Depends(current_user), db: Session = Depends(get_db
                        "Sponsored posts never use your messages, Moods, location history or anything private. They are off until you turn them on. Off, you still see sponsored posts; "
                        f"these can be {other}." +
                        (" Personalized ads are always off for accounts under 18." if teen else "" if adult else " They need a date of birth that says you are 18 or more.")}
+
+@router.get("/me/ad-preferences/hidden")
+def my_hidden_ads(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """features.adsHiddenList (OFF): the ads this person hid, newest first, so one can be shown again (DELETE /ads/{cid}/hide). Only what the
+    ad itself showed: its headline and the business's name, never the campaign's own name."""
+    from .realtime import feature
+    if feature(db, u, "adsHiddenList") is not True: raise HTTPException(404, "Not found")
+    ids = hidden_ads(u)[::-1][:50]
+    rows = {c.id: (c, a) for c, a in db.execute(select(A.Campaign, A.Advertiser).join(A.Advertiser, A.Advertiser.id == A.Campaign.advertiser_id).where(A.Campaign.id.in_(ids)))} if ids else {}
+    return {"items": [{"id": i, "title": str((rows[i][0].creative or {}).get("title") or "")[:80], "business": rows[i][1].business_name} for i in ids if i in rows]}
 
 @router.put("/me/ad-preferences")
 def put_ad_prefs(b: AdPrefsIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

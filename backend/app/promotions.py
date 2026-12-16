@@ -115,6 +115,7 @@ class Style(BaseModel):
     note: str = Field(default="", max_length=200); words: dict[str, Words] = Field(default_factory=dict, max_length=23)      # small print; one version per language
     colors: Colors | None = None; icon: str | None = Field(default=None, max_length=30, pattern=r"^[a-z0-9][a-z0-9_-]*$")
     durationSec: int = Field(default=5, ge=3, le=20); dismissible: bool = True
+    subs: str = Field(default="", max_length=6000); yearly: bool = False; pages: list[str] = Field(default_factory=list, max_length=4)      # subtitles, one line each: "0:03 words"; the same days every year
 class Seg(SegPlus, SegDevice):
     countries: list[Country] = Field(default_factory=list, max_length=50); includeTeens: bool = True; adultsOnly: bool = False
 class Zone(BaseModel):
@@ -204,7 +205,7 @@ def _apply(p: Promotion, b: PromotionIn, a: M.User):
     card = b.channel == "card"
     p.brand_id, p.channel, p.klass, p.priority, p.title, p.text, p.format = b.brandId, b.channel, b.klass, b.priority, b.title.strip(), b.text.strip(), b.format
     p.media = b.media.model_dump() if b.media else None; p.cta = b.cta.model_dump(exclude_none=True) if b.cta else None
-    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "billing", "goal", "note", "words") and v}
+    plus = {k: v for k, v in b.style.model_dump(exclude_none=True).items() if k in ("frames", "product", "billing", "goal", "note", "words", "subs", "yearly", "pages") and v}
     p.style = ({"mandatoryReason": b.mandatoryReason.strip()} if not b.skippable else {}) | plus if card else b.style.model_dump(exclude_none=True)
     p.surfaces, p.screens, p.modules = (sorted(set(b.surfaces)), [], ["glow"]) if card else ([], list(dict.fromkeys(b.screens)), sorted(set(b.modules)))
     p.segment = {"countries": sorted({c.upper() for c in b.segment.countries}), "adultsOnly": b.segment.adultsOnly, "includeTeens": b.segment.includeTeens and not b.segment.adultsOnly, **{k: v for k, v in b.segment.model_dump().items() if (k in SegPlus.model_fields or k in SegDevice.model_fields) and v and v != "all"}}
@@ -236,8 +237,9 @@ def _recheck(db: Session, p: Promotion):
 def effective(p: Promotion, now: int | None = None) -> str:
     now = now or M.now_ms()
     if p.status == "live":
-        if p.end_at and p.end_at <= now: return "completed"
-        return "live" if not p.start_at or p.start_at <= now else "scheduled"
+        a, z = _PP.window(p, now)
+        if z and z <= now: return "completed"
+        return "live" if not a or a <= now else "scheduled"
     return p.status
 
 def pj(p: Promotion, a: M.User | None = None) -> dict:
@@ -350,7 +352,8 @@ def reach(pid: str, a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     """Reach Verification (spec §16): per event type, how many events, distinct accounts and distinct devices."""
     rows = db.execute(select(PromotionEvent.type, func.count(), func.count(func.distinct(PromotionEvent.user_id)), func.count(func.distinct(PromotionEvent.device_id)))
                       .where(PromotionEvent.promotion_id == pid).group_by(PromotionEvent.type)).all()
-    return {"promotionId": pid, "byType": {t: {"events": n, "accounts": acc, "devices": dev} for t, n, acc, dev in rows},
+    people = lambda *t: db.scalar(select(func.count(func.distinct(PromotionEvent.user_id))).where(PromotionEvent.promotion_id == pid, PromotionEvent.type.in_(t))) or 0  # noqa: E731
+    return {"promotionId": pid, "people": {"offered": people("serve"), "drawn": people("render"), "seen": people("view2s", "complete")}, "byType": {t: {"events": n, "accounts": acc, "devices": dev} for t, n, acc, dev in rows},
             "note": "serve = the server offered it (recorded by the server) · render = the app drew it · view2s / complete = seen · w5 = another 5 s of video watched (EM-16-052; watch time = w5 × 5 s, a lower bound, capped per person per day) · click = acted. "
                     "Measured, not estimated: app events count only for a promotion served to that person, on a device it was served to."}
 
@@ -399,7 +402,7 @@ def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str, distri
         elif strict: return False  # strict: nothing known to match → never served
     return True
 
-def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow", platform: str = "", installed: str = "", device: str = "", version: str = "") -> list[Promotion]:
+def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow", platform: str = "", installed: str | dict = "", device: str = "", version: str = "") -> list[Promotion]:
     from .promo_settings import settings as promo_settings
     s = promo_settings(db)
     from .first_release import no_ads
@@ -451,10 +454,12 @@ def _record_serve(db: Session, u: M.User, p: Promotion, device: str, place: str 
 
 @router.get("/promos/slot")
 def slot(surface: str = Query(..., pattern="^(" + "|".join(SURFACES) + ")$"), platform: str = Query("", pattern="^(android|ios|web)?$"), installed: str = Query("", pattern="^(yes|no)?$"), device: str = Query("", pattern="^(phone|tablet|desktop)?$"), version: str = Header("", alias="X-App-Version", max_length=20), state: str = Query("", pattern=r"^[A-Za-z]{0,4}$"), pin: str = Query("", pattern=r"^(\d{6})?$"),
-         deviceId: str = Query("", max_length=64), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = candidates(db, u, "card", (state or u.state or "").upper(), pin, surface=surface, platform=platform, installed=installed, device=device, version=version)
+         has: str = Query("", max_length=200, pattern=r"^[a-z0-9_,-]*$"), lacks: str = Query("", max_length=200, pattern=r"^[a-z0-9_,-]*$"), deviceId: str = Query("", max_length=64), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    inst = _PP.phone_apps(db, u, has, lacks) or installed
+    c = candidates(db, u, "card", (state or u.state or "").upper(), pin, surface=surface, platform=platform, installed=inst, device=device, version=version)
     if not c: return {"item": None, "reason": "nothing eligible"}
     p = c[0]; br = db.get(Brand, p.brand_id); _record_serve(db, u, p, deviceId, surface, f"{platform} {device}".strip())
+    if isinstance(inst, dict): installed = inst.get((p.style or {}).get("product") or "", "")
     if installed and (p.style or {}).get("product"):      # one row per person, promotion and answer
         db.execute(pg_insert(PromotionEvent).values(event_id="srv_" + hashlib.sha256(f"{p.id}:{u.id}:{installed}".encode()).hexdigest()[:40], promotion_id=p.id, version=p.version, user_id=u.id,
                                                     device_id=deviceId, type="inst_" + installed, kind="card", day=_day(M.now_ms()), at=M.now_ms()).on_conflict_do_nothing(index_elements=["event_id"]))
@@ -464,10 +469,10 @@ def slot(surface: str = Query(..., pattern="^(" + "|".join(SURFACES) + ")$"), pl
     return {"item": {"id": p.id, "version": p.version, "brand": {"id": br.id, "name": br.name, "logo": br.logo_url, "verified": br.verified},
                      "label": label, "labelText": label if p.klass in OWN_CLASSES else f"{label} · {br.name}",
                      "format": p.format, "title": w["title"], "text": w["text"], "media": p.media, "cta": w["cta"], **({"note": w["note"]} if w["note"] else {}), "skippable": p.skippable,
-                     "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass, **_PP.card_extra(db, p)}, "reason": "ladder"}
+                     "skipAfterSec": p.skip_after_sec, "maxSec": p.max_sec, "priority": p.klass, **_PP.card_extra(db, p), **_PP.subs_of(p, (u.profile or {}).get("lang") or "en")}, "reason": "ladder"}
 
 @router.get("/public/promos/web", dependencies=[Depends(ip_limit("web_promo"))])
-def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin)$"), db: Session = Depends(get_db)):
+def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin)$"), page: str = Query("home", pattern="^(home|hush|glow|raji)$"), db: Session = Depends(get_db)):
     """Campaign Mirror (41 decisions #32; features.campaignMirror, OFF): a live campaign whose places include "web" is also shown on the
     public site, never in Hush. The visitor is unknown and may be a child, so a campaign with any audience, age or area rule, one that
     can't be skipped, or one whose button only opens the app isn't given. Nothing about the visitor is read, stored or counted. place (owner 15 Dec): which public page asks; each has its own switch, and sign-in takes our own promotions only."""
@@ -482,6 +487,7 @@ def mirror(place: str = Query("web", pattern="^(web|landing|webapp|adsmgr|signin
     for p in db.scalars(select(Promotion).where(Promotion.channel == "card", Promotion.status == "live")):
         seg = p.segment or {}; z = p.zone or {}
         if p.id in matched or place not in (p.surfaces or []) or not _PP.public_ok(s, p, now) or effective(p, now) != "live" or not p.skippable or not s["formats"].get(p.format, True): continue
+        if page not in ((p.style or {}).get("pages") or ["home"]): continue      # which page of the public website; none named = its front page, as before
         if seg.get("countries") or seg.get("adultsOnly") or not seg.get("includeTeens", True) or any(v for k, v in seg.items() if k not in ("countries", "adultsOnly", "includeTeens", "days", "hours")): continue
         if any(v for k, v in z.items() if k != "strict"): continue
         if p.cta and not str(p.cta.get("url") or "").startswith("https://"): continue
@@ -509,7 +515,7 @@ def inapp(screen: str = Query(..., max_length=60), module: str = Query("glow", p
 
 class Ev(BaseModel):
     eventId: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_.:\-]+$"); promoId: str = Field(max_length=40); version: int = Field(default=1, ge=1)
-    type: str = Field(pattern="^(serve|render|view2s|w5|click|skip|hide|report|complete|close|dismiss)$"); at: int | None = None
+    type: str = Field(pattern="^(serve|render|view2s|w5|click|visit|swipe|skip|hide|report|complete|close|dismiss)$"); at: int | None = None
     deviceId: str = Field(default="", max_length=64); kind: str = Field(default="card", pattern="^(card|inapp)$")
 class EvIn(BaseModel): events: list[Ev] = Field(min_length=1, max_length=50)
 
@@ -525,9 +531,10 @@ def events(b: EvIn, req: Request, u: M.User = Depends(current_user), db: Session
     have = {(pid, t): n for pid, t, n in db.execute(select(PromotionEvent.promotion_id, PromotionEvent.type, func.count()).where(
         PromotionEvent.user_id == u.id, PromotionEvent.day == today, PromotionEvent.promotion_id.in_(ids), PromotionEvent.type != "serve")
         .group_by(PromotionEvent.promotion_id, PromotionEvent.type)).all()} if served else {}
-    rows = []; from .promo_settings import settings as _ps; cap = _ps(db)["eventCap"]      # B16: admin sets it (1–20; 20 as built)
+    rows = []; from .promo_settings import settings as _ps; _s = _ps(db); cap, tap_on = _s["eventCap"], _s["tapResults"] is True      # B16: admin sets it (1–20; 20 as built)
     for e in b.events:
         devs = served.get(e.promoId)
+        if e.type == "visit" and not tap_on: continue
         if e.type == "serve" or e.eventId.startswith("srv") or not devs: continue  # serves (and their ids) are the server's; never served to this person → not counted
         if "" not in devs and e.deviceId not in devs: continue  # a device it wasn't served to
         k = (e.promoId, e.type)

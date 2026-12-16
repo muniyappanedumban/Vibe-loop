@@ -1,5 +1,5 @@
 // Campaign Mirror (41 decisions #32, features.campaignMirror, OFF): one campaign staff placed on the web, always labelled. The server
-// decides; an OFF switch, an older server or no campaign draws nothing. No cookie, no visitor id, nothing counted.
+// decides; an OFF switch, an older server or no campaign draws nothing. No cookie and no visitor id; a tap is added to one plain number while staff have that switch on.
 import { useEffect, useState } from 'react';
 import { config } from '../config';
 
@@ -9,16 +9,23 @@ export const cleanPromo = (d: unknown): Promo | null => { const i = (d as { item
   const c = i.cta as Record<string, unknown> | null; const good = !!c && typeof c.label === 'string' && typeof c.url === 'string' && /^https:\/\//.test(c.url);
   return { id: String(i.id ?? ''), label: i.label, title: i.title, text: typeof i.text === 'string' ? i.text : '', note: typeof i.note === 'string' ? i.note : '', cta: good ? { label: c!.label as string, url: c!.url as string } : null }; };
 
-export function WebPromo() {
+/** Two plain numbers for one promotion: taps, and accounts made in this tab afterwards. The server counts only while staff have that switch on. */
+const KEY = 'loopvib.promo';
+const count = (id: string, what: 'tap' | 'signup') => { if (config.apiBaseUrl) fetch(`${config.apiBaseUrl}/public/promos/count`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, what }), credentials: 'omit', keepalive: true }).catch(() => undefined); };
+export const promoTap = (id: string) => { try { sessionStorage.setItem(KEY, id); } catch { /* private window */ } count(id, 'tap'); };
+export const promoSignup = () => { try { const id = sessionStorage.getItem(KEY); if (id) { sessionStorage.removeItem(KEY); count(id, 'signup'); } } catch { /* private window */ } };
+export const PROMO_PAGES: readonly string[] = ['hush', 'glow', 'raji'];
+/** page: which page asks. A product page shows only what staff put on it: no older "web" campaign is borrowed there. */
+export function WebPromo({ page = 'home' }: { page?: string }) {
   const [p, setP] = useState<Promo | null>(null);
   useEffect(() => { if (!config.apiBaseUrl) return; const ctrl = new AbortController();
-    const ask = (place: string) => fetch(`${config.apiBaseUrl}/public/promos/web?place=${place}`, { credentials: 'omit', signal: ctrl.signal, headers: { Accept: 'application/json' } })
+    const ask = (place: string) => fetch(`${config.apiBaseUrl}/public/promos/web?place=${place}${page === 'home' ? '' : `&page=${page}`}`, { credentials: 'omit', signal: ctrl.signal, headers: { Accept: 'application/json' } })
       .then(r => r.ok ? r.json() : null).then(cleanPromo);
-    ask('landing').then(x => x ?? ask('web')).then(setP).catch(() => undefined);      // this page's own place first, then the older "web" one: one promotion, never two
-    return () => ctrl.abort(); }, []);
+    ask('landing').then(x => x ?? (page === 'home' ? ask('web') : null)).then(setP).catch(() => undefined);      // this page's own place first, then the older "web" one: one promotion, never two
+    return () => ctrl.abort(); }, [page]);
   if (!p) return null;
   return <section className="section" aria-labelledby="webpromo-title"><div className="container">
     <div className="section-head"><span className="eyebrow">{p.label}</span><h2 id="webpromo-title">{p.title}</h2>{p.text ? <p>{p.text}</p> : null}{p.note ? <p><small>{p.note}</small></p> : null}
-      {p.cta ? <p><a className="btn btn--ghost" href={p.cta.url} target="_blank" rel="sponsored noopener noreferrer">{p.cta.label}</a></p> : null}</div>
+      {p.cta ? <p><a className="btn btn--ghost" href={p.cta.url} target="_blank" rel="sponsored noopener noreferrer" onClick={() => promoTap(p.id)}>{p.cta.label}</a></p> : null}</div>
   </div></section>;
 }

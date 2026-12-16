@@ -104,7 +104,7 @@ export function ChatBackup({ navigation }: any) {
       <CHeader title={$t("app.chat.screens.ChatBackup.back_up_chats", "Back up chats")} sub={$t("app.chat.screens.ChatBackup.a_locked_file_you_keep_not_stored_by_vib", "A locked file you keep — not stored by LoopVib")} />
       {!opened ? <>
         <CCard style={{ marginBottom: 12 }}>
-          <Ev motionKey="hush.backup_done" kind="pop" when={made > 0} trigger={made}><Ev motionKey="hush.backup_partial" kind="wobble" when={missed > 0} trigger={missed}><Text style={{ color: CC.ink, fontWeight: '700' }}>{last ? `Last backup ${date(last.at)} · ${last.chats} ${last.chats === 1 ? 'chat' : 'chats'}` : 'No backup made on this phone yet'}</Text></Ev></Ev>
+          <Ev motionKey="hush.backup_done" kind="pop" when={made > 0} trigger={made}><Ev motionKey="hush.backup_partial" kind="wobble" when={missed > 0} trigger={missed > 0 ? made : 0}><Text style={{ color: CC.ink, fontWeight: '700' }}>{last ? `Last backup ${date(last.at)} · ${last.chats} ${last.chats === 1 ? 'chat' : 'chats'}` : 'No backup made on this phone yet'}</Text></Ev></Ev>
           <Text style={{ color: CC.inkSoft, fontSize: 12 }}>{$t("app.chat.screens.ChatBackup.saved_where_you_chose_vibeloop_can_t_see", "Saved where you chose — LoopVib can't see or check the file.")}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>{[[0, 'No reminder'], [7, 'Remind weekly'], [30, 'Remind monthly']].map(([d, l]) =>
             <CBtn key={d} small kind={remind === d ? 'aqua' : 'ghost'} title={String(l)} onPress={() => setReminder(Number(d))} />)}</View>

@@ -439,6 +439,8 @@ import { MyDayRaji } from '../MyDayRaji';      // My Day: RAJI plans the day (my
 Object.assign(ADDON_SCREENS, { MyDayRaji });
 import { TripCost } from '../TripCost';      // trip cost by vehicle (travelCost, OFF)
 Object.assign(ADDON_SCREENS, { TripCost });
+import { WaysToGo } from '../WaysToGo';      // ways to go between two places, no key (travelGo, OFF)
+Object.assign(ADDON_SCREENS, { WaysToGo });
 import { LocalGuide } from '../LocalGuide';      // local guide by state and district (travelLocal, OFF)
 Object.assign(ADDON_SCREENS, { LocalGuide });
 import { PhotoMaker } from '../PhotoMaker';      // photo looks made on the phone (photoMaker, OFF)
@@ -458,3 +460,8 @@ Object.assign(ADDON_SCREENS, { OldMoods });
 import { WhatOthersSee, WhoFindsMe } from '../ProfileParts';      // what others see of me, who can find me (profile_parts.py, OFF)
 import { HushPerson } from '../../chat/screens/HushPerson';
 Object.assign(ADDON_SCREENS, { WhatOthersSee, WhoFindsMe, HushPerson });
+import { AdPictures } from '../AdPictures';      // ad pictures and short ad videos (ad_pictures.py; adPictures and adPictureVideo, OFF)
+Object.assign(ADDON_SCREENS, { AdPictures });
+import { DeletedPosts, LinksOpened, NewParts, PostAlerts } from '../MoreParts';      // who I hear about, recently deleted, the new features page (more_glow.py, OFF)
+import { AllFiles } from '../../chat/MoreChat';      // files from all my chats (more_chat.py, OFF)
+Object.assign(ADDON_SCREENS, { DeletedPosts, LinksOpened, NewParts, PostAlerts, AllFiles });

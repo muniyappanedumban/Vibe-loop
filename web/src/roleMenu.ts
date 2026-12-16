@@ -5,7 +5,7 @@ const NEED: Record<string, string[]> = {   // any one of them is enough
   analytics: ['reports.read'], installs: ['reports.read'], measure: ['reports.read'], 'ab-tests': ['reports.read'],
   billing: ['billing.read'], invoices: ['billing.read'], policy: ['creatives.read'],
 };
-const WRITE = /^\/(easy|offer|festivals|campaigns\/(new|[^/]+\/(edit|duplicate)))$/;
+const WRITE = /^\/(easy|offer|festivals|ad-pictures|campaigns\/(new|[^/]+\/(edit|duplicate)))$/;
 export const mayOpen = (can: readonly string[] | undefined, path: string): boolean => {
   if (!can) return true;
   if (WRITE.test(path)) return can.includes('campaigns.write');

@@ -1,0 +1,5597 @@
+{
+ "*:AccessAsks": [
+  "Withdraw"
+ ],
+ "*:AccountMode": [
+  "Both",
+  "Cancel",
+  "Confirm",
+  "Glow",
+  "Hush",
+  "Personal",
+  "Work",
+  "Workspaces"
+ ],
+ "*:AdCards": [
+  "I’ll be there",
+  "Open page",
+  "You’re coming. Tap to change"
+ ],
+ "*:AdLeadForm": [
+  "Cancel",
+  "Close",
+  "Send"
+ ],
+ "*:AdPictures": [
+  "Ad",
+  "Add another",
+  "Add your photo",
+  "Bring back",
+  "Close touch-up",
+  "Copy the words",
+  "Delete",
+  "Done",
+  "Find",
+  "Keep for later",
+  "Make my ad",
+  "No sound",
+  "Not now",
+  "Poster to print",
+  "Record, up to 30 seconds",
+  "Remove",
+  "Remove my voice",
+  "Save picture",
+  "Save video",
+  "Soft change",
+  "Start a new ad",
+  "Stop and use it",
+  "Take a photo",
+  "Take away",
+  "Take the mark off this ad",
+  "Touch up the edges",
+  "Undo",
+  "Use in a paid ad",
+  "Use in a post",
+  "Write it by hand"
+ ],
+ "*:AdQrCard": [
+  "Make a QR code"
+ ],
+ "*:AddEmailCard": [
+  "Add email",
+  "Later"
+ ],
+ "*:AddPhone": [
+  "Change number",
+  "Resend code",
+  "Send code by SMS",
+  "Skip for now",
+  "Use",
+  "Verify"
+ ],
+ "*:Addons": [
+  "Add",
+  "Add & split equally",
+  "Create Pact",
+  "Remove item",
+  "Settled",
+  "Try again"
+ ],
+ "*:AffiliateLinks": [
+  "Affiliate links",
+  "Make my link",
+  "Use this link"
+ ],
+ "*:AltTexts": [
+  "Describe your pictures",
+  "Edit picture descriptions"
+ ],
+ "*:AnnouncementHost": [
+  "Close",
+  "Dismiss",
+  "I understand"
+ ],
+ "*:AppPin": [
+  "Remove PIN",
+  "Save PIN"
+ ],
+ "*:AreaPick": [
+  "Add this area",
+  "Closer",
+  "Corner here",
+  "Find a town",
+  "Map. Tap for a corner, or use Corner here.",
+  "Remove",
+  "Undo corner",
+  "Wider"
+ ],
+ "*:AskOrShare": [
+  "Link",
+  "Post",
+  "Question"
+ ],
+ "*:AskQuality": [
+  "Cancel"
+ ],
+ "*:Asks": [
+  "Answer with my Drop",
+  "Post question",
+  "Report",
+  "See the answer",
+  "Send request",
+  "Take back"
+ ],
+ "*:Assessments": [
+  "Assessment Centre",
+  "Continue the test",
+  "Done",
+  "Finish",
+  "Go back. The time keeps running.",
+  "Start",
+  "Yes, finish"
+ ],
+ "*:AudioPlayer": [
+  "Pause",
+  "Play",
+  "Playback speed"
+ ],
+ "*:AvatarMaker": [
+  "Close",
+  "Make an avatar",
+  "Surprise me",
+  "Use as Glow photo",
+  "Use as Hush photo"
+ ],
+ "*:B10": [
+  "· YOU",
+  "Add my line",
+  "Add option",
+  "Clear",
+  "Close relay",
+  "Delete",
+  "Leave area",
+  "Pin question",
+  "Post outcome",
+  "Reload friends",
+  "Remove",
+  "Remove option",
+  "Save area",
+  "Schedule for tomorrow",
+  "Start countdown",
+  "Start relay",
+  "Try again",
+  "View my shelf"
+ ],
+ "*:B11": [
+  "Add item",
+  "All moods",
+  "Delete game",
+  "Fresh",
+  "Friends",
+  "Leave the queue",
+  "My board",
+  "My saved",
+  "Pin it",
+  "Post game",
+  "Post throwback",
+  "Replace my throwback",
+  "Reveal the lie now",
+  "Send recommendation",
+  "Top this week",
+  "Try again",
+  "YOUR BOARD"
+ ],
+ "*:B12": [
+  "Add a photo (optional)",
+  "All",
+  "All areas",
+  "All subjects",
+  "Cancel",
+  "Change photo",
+  "Congratulate",
+  "Create profile",
+  "Delete fit",
+  "Delete notes",
+  "Edit profile",
+  "Ending soon",
+  "Everyone",
+  "Follow",
+  "Following",
+  "Glow",
+  "Glowed",
+  "My fits",
+  "Newest",
+  "Pick my drawing & submit",
+  "Pick outfit photo",
+  "Post fit",
+  "Redraw",
+  "Remove pet",
+  "Report deal",
+  "Save",
+  "Save rating",
+  "Saved",
+  "Share deal",
+  "Share with Fans",
+  "Take it back",
+  "Today",
+  "Top",
+  "Try again",
+  "Update congrats"
+ ],
+ "*:B13": [
+  "Accept",
+  "Add stop",
+  "All",
+  "Answer",
+  "Ask",
+  "Been there",
+  "Buddy",
+  "Cancel",
+  "Cancel need",
+  "Close sign-ups",
+  "Confirm",
+  "Decline",
+  "Delete",
+  "Delete question",
+  "Edit",
+  "Following",
+  "Hidden from the board",
+  "Leave board",
+  "Make a list",
+  "Mark visited",
+  "Mine",
+  "Open to new buddies",
+  "Organising",
+  "Post",
+  "Post a need",
+  "Publish list",
+  "Reopen sign-ups",
+  "Save changes",
+  "Save my languages",
+  "Search gems",
+  "Sign me up",
+  "Signed up",
+  "Try again",
+  "Upcoming",
+  "Update answer",
+  "Withdraw"
+ ],
+ "*:B14": [
+  "Add note",
+  "Add option",
+  "Add to list",
+  "Cancel",
+  "Change role",
+  "Clear bought",
+  "Close now",
+  "Drop my role",
+  "Edit note",
+  "Give a role",
+  "Less",
+  "More",
+  "Post poll",
+  "Remove",
+  "Remove item",
+  "Remove last",
+  "Remove Night Owl",
+  "Save",
+  "Save note",
+  "Save quiet window",
+  "Try again"
+ ],
+ "*:B15": [
+  "Cancel",
+  "Copy",
+  "Delete",
+  "Drop note",
+  "Edit",
+  "Got it — I agree",
+  "I'm up!",
+  "Mark as settled",
+  "Member",
+  "Publish rules",
+  "Remove",
+  "Report",
+  "Save card",
+  "Save changes",
+  "Set wake-up",
+  "Share",
+  "Share in chat",
+  "Shared here",
+  "Start countdown",
+  "Stop sharing here",
+  "Take it down",
+  "This week",
+  "Try again",
+  "Undo",
+  "Update"
+ ],
+ "*:B16": [
+  "Add",
+  "Answer",
+  "Cancel",
+  "Clear my weather",
+  "Delete",
+  "Delete list",
+  "Edit",
+  "Find help now",
+  "I found something",
+  "I lost something",
+  "I’ve seen it",
+  "In this chat",
+  "Log it",
+  "Mark resolved",
+  "My swap shelf",
+  "No nudges left today",
+  "Open",
+  "Post to the board",
+  "Remove",
+  "Report",
+  "Resolved",
+  "Save",
+  "Save changes",
+  "Save kit",
+  "Saved",
+  "Share from Recipe Box",
+  "Share in chat",
+  "That’s mine",
+  "Try again",
+  "Type one",
+  "Undo",
+  "Unpack here",
+  "Update my answer"
+ ],
+ "*:B17": [
+  "Add a time",
+  "Ask the chat",
+  "Call 112",
+  "Cancel",
+  "Choose helpers",
+  "Delete",
+  "Discard",
+  "Load latest, keep my draft",
+  "Lock in best time",
+  "Mute reminder",
+  "Remove last",
+  "Save",
+  "Save helpers",
+  "Try again",
+  "Turn reminder on",
+  "Withdraw"
+ ],
+ "*:B2": [
+  "Back this argument",
+  "Clear",
+  "Delete duel",
+  "Delete note",
+  "Drop it in the jar",
+  "Follow",
+  "Following",
+  "Freeze yesterday",
+  "Start duel",
+  "Submit entry",
+  "Take this side",
+  "Try again",
+  "Update entry",
+  "Update my take",
+  "Upvote"
+ ],
+ "*:B3": [
+  "‹ My shelf",
+  "+ Milestone",
+  "Accept",
+  "Add listing",
+  "Add to shelf",
+  "All areas",
+  "Answer",
+  "Cheer",
+  "Cheered",
+  "Close",
+  "Create goal",
+  "Decline",
+  "Delete",
+  "Find matches",
+  "I’ll gift this",
+  "Open",
+  "Pin memory",
+  "Post update",
+  "Remove",
+  "Report",
+  "Request swap",
+  "Send question",
+  "Try again",
+  "Unclaim",
+  "Unpin"
+ ],
+ "*:B4": [
+  "Accept",
+  "Add book",
+  "Add note",
+  "Add recipe",
+  "All areas",
+  "All topics",
+  "Any type",
+  "Ask",
+  "Cancel",
+  "Decline",
+  "Delete",
+  "End",
+  "Finish",
+  "I can mentor",
+  "I cooked it",
+  "I want a mentor",
+  "Leave",
+  "My shelf",
+  "Newest",
+  "Pick a photo & enter",
+  "Post meetup",
+  "Remove",
+  "Remove vote",
+  "Replace my photo",
+  "Review",
+  "RSVP",
+  "Save",
+  "Share gem",
+  "Squad reading",
+  "Start",
+  "Top",
+  "Try again",
+  "Unsave",
+  "Upvote",
+  "Vote",
+  "Waitlist",
+  "Withdraw"
+ ],
+ "*:B5": [
+  "Add photo",
+  "Add tile",
+  "Book",
+  "Cancel",
+  "Change photo",
+  "Close",
+  "Create",
+  "Delete",
+  "Delete moodboard",
+  "Helped me",
+  "Keep private",
+  "Lock as final",
+  "Mark done",
+  "No",
+  "OK",
+  "Once",
+  "Open slots",
+  "Pin it",
+  "Post mission",
+  "Post poll",
+  "Release",
+  "Send thank-you",
+  "Show publicly",
+  "Start canvas",
+  "Tomorrow",
+  "Try again",
+  "Unlock",
+  "Unpin",
+  "We collabed"
+ ],
+ "*:B6": [
+  "Add plan",
+  "Ask the chat",
+  "Check in",
+  "Claim a seat",
+  "Close trip",
+  "Give up my seat",
+  "I’m driving",
+  "Mark as bought",
+  "Pledge",
+  "Remove",
+  "Report",
+  "Roll the dice",
+  "Settle by votes",
+  "Share birthday",
+  "Start pool",
+  "Stop sharing",
+  "Try again",
+  "Update birthday"
+ ],
+ "*:B7": [
+  "Accept",
+  "Add",
+  "Cancel invite",
+  "Check in today",
+  "Create trip",
+  "Daily",
+  "Decline",
+  "Delete",
+  "Delete draw",
+  "Draw names",
+  "End habit",
+  "Got it back",
+  "I borrowed",
+  "I lent",
+  "Invite buddy",
+  "Join",
+  "Leave",
+  "Log it",
+  "Mark done",
+  "Movie",
+  "No due date",
+  "Not returned",
+  "Open a draw",
+  "Pick stars",
+  "Remind",
+  "Remove",
+  "Show",
+  "Start rotation",
+  "Try again",
+  "Upvote",
+  "Watched it"
+ ],
+ "*:B8": [
+  "Add a message",
+  "Add item",
+  "Cancel",
+  "Close",
+  "Create card",
+  "Delete",
+  "Done",
+  "Edit card",
+  "Friend",
+  "Me",
+  "Remove",
+  "Save",
+  "Save away note",
+  "Save card",
+  "Save notes",
+  "Schedule reminder",
+  "Send kindness",
+  "Snooze 15m",
+  "Snooze 1h",
+  "Tick",
+  "Try again",
+  "Undo"
+ ],
+ "*:B9": [
+  "Add to shelf",
+  "All",
+  "Back to boxes",
+  "Close this box",
+  "Create budget",
+  "Delete budget",
+  "Join sprint",
+  "Leave note",
+  "Leave sprint",
+  "Log spend",
+  "Mark read",
+  "Open box",
+  "Propose",
+  "Read ✓",
+  "Remove",
+  "Remove me from the board",
+  "Report",
+  "Share my time",
+  "Start sprint",
+  "Try again",
+  "Unpin",
+  "Unread",
+  "Vote yes",
+  "Voted yes ✓",
+  "Withdraw"
+ ],
+ "*:Badminton": [
+  "Doubles",
+  "Move back",
+  "Move left",
+  "Move right",
+  "Move to the net",
+  "Play again",
+  "Singles",
+  "Soft",
+  "Try again"
+ ],
+ "*:BillingDetails": [
+  "Add",
+  "Change",
+  "Remove",
+  "Save"
+ ],
+ "*:BirthDateCard": [
+  "Save date of birth"
+ ],
+ "*:BizApiBar": [
+  "Allow again",
+  "Report",
+  "Stop"
+ ],
+ "*:BizApiPeople": [
+  "Try again"
+ ],
+ "*:BizChatTools": [
+  "Add",
+  "Ask a question",
+  "Broadcast lists",
+  "Done",
+  "My catalogue",
+  "Orders and bookings",
+  "Remove",
+  "Save",
+  "Send",
+  "Send in chat",
+  "Send order in chat",
+  "Who is on it"
+ ],
+ "*:BizInbox": [
+  "Agree",
+  "Hand back",
+  "I’ll answer",
+  "Log",
+  "No",
+  "Older messages",
+  "Send",
+  "Share with my team",
+  "Stop sharing",
+  "Take it back",
+  "Try again"
+ ],
+ "*:BizShopKeep": [
+  "Add a picture",
+  "Add an item",
+  "Ask for payment",
+  "Ask for this time",
+  "Book a time",
+  "Cancel",
+  "Change",
+  "Change picture",
+  "Close",
+  "Get their news",
+  "Label",
+  "Older",
+  "Open chat",
+  "Save",
+  "Send request",
+  "Shop",
+  "Show again",
+  "Take off",
+  "Their news: on",
+  "Try again"
+ ],
+ "*:BlinkActions": [
+  "Allow reposts of my Blinks",
+  "Repost",
+  "Save",
+  "Stop reposts of my Blinks",
+  "You are mentioned. Add to my story"
+ ],
+ "*:BlockedPost": [
+  "Close",
+  "Edit and try again",
+  "I think this is a mistake",
+  "Sign in with a code to appeal"
+ ],
+ "*:Blueprint": [
+  "Close",
+  "Open",
+  "Search",
+  "Try again"
+ ],
+ "*:BrainNodes": [
+  "Open",
+  "Save note"
+ ],
+ "*:BrandDrops": [
+  "Post alerts on",
+  "Tell me about new drops"
+ ],
+ "*:BrandEnquiry": [
+  "Decline",
+  "Reply by email",
+  "Send enquiry",
+  "Spam"
+ ],
+ "*:Business": [
+  "Around one place",
+  "Back",
+  "My business",
+  "Next",
+  "Remove",
+  "Save draft",
+  "Send again",
+  "Set up a business account",
+  "Submit"
+ ],
+ "*:BusinessBuzz": [
+  "Add photo",
+  "Change photo",
+  "Delete",
+  "Post update",
+  "Set my state"
+ ],
+ "*:BusinessHub": [
+  "Open a business account",
+  "Personal or business"
+ ],
+ "*:BusinessMore": [
+  "Answer",
+  "Cancel",
+  "Change answer",
+  "Change my review",
+  "Remove answer",
+  "Save",
+  "Send my review"
+ ],
+ "*:BusinessPage": [
+  "Add a picture",
+  "Ads",
+  "Ask about it",
+  "Business plans",
+  "Call",
+  "Change",
+  "Customer enquiries",
+  "Directions",
+  "Edit your page",
+  "Follow",
+  "Following",
+  "Get verified (optional)",
+  "Jobs",
+  "Legal details",
+  "Make your page",
+  "Message",
+  "News, offers and events",
+  "Remove",
+  "Report this page",
+  "Save",
+  "See your page as customers do",
+  "Team",
+  "Use Monday for every day"
+ ],
+ "*:BusinessSetup": [
+  "Back",
+  "Next",
+  "Open my business page",
+  "Use Monday for every day"
+ ],
+ "*:BusinessStamps": [
+  "Give one stamp",
+  "Join this card",
+  "Leave this card",
+  "My stamp cards",
+  "Reward given",
+  "Save"
+ ],
+ "*:BusinessTeam": [
+  "Remove",
+  "Send invite"
+ ],
+ "*:CallLinks": [
+  "1 day",
+  "1 hour",
+  "1 week",
+  "Copy link",
+  "Make the link",
+  "One call",
+  "Send in Hush",
+  "Share",
+  "Start video call",
+  "Start voice call",
+  "Turn off",
+  "Video",
+  "Voice"
+ ],
+ "*:CallParts": [
+  "1 hour",
+  "End call",
+  "Mute",
+  "Send",
+  "Unmute"
+ ],
+ "*:CallPeople": [
+  "Add a person",
+  "Close"
+ ],
+ "*:CallPlanCard": [
+  "Cancel this call",
+  "Choose another chat",
+  "Join",
+  "More",
+  "No reminder",
+  "Other",
+  "Plan the call",
+  "Show the usual times",
+  "Today",
+  "Video call",
+  "Voice call"
+ ],
+ "*:CallSummary": [
+  "Close the link",
+  "Copy",
+  "New link",
+  "PDF",
+  "Photo",
+  "Remove from my list",
+  "Send to a chat",
+  "Share",
+  "Share a link",
+  "Try again",
+  "Word"
+ ],
+ "*:CallsTop": [
+  "Find people",
+  "Plan a call",
+  "Try again"
+ ],
+ "*:CampusBuzz": [
+  "Find",
+  "Join",
+  "No college e-mail? Ask the moderators",
+  "Send a code to this e-mail"
+ ],
+ "*:Carrom": [
+  "↺ Aim",
+  "Aim ↻",
+  "Hard",
+  "Medium",
+  "Move left",
+  "Move right",
+  "Play again",
+  "Shoot",
+  "Soft",
+  "Try again"
+ ],
+ "*:CatchMeUp": [
+  "Allow in this chat",
+  "Catch me up",
+  "Never in this chat",
+  "Not now",
+  "Open the chat",
+  "Remind me tomorrow"
+ ],
+ "*:Chains": [
+  "Add",
+  "Add your frame",
+  "Add your frame to the chain",
+  "Back 10 seconds",
+  "Chat",
+  "Choose a video",
+  "Close",
+  "Double tap the video to react",
+  "End",
+  "Forward 10 seconds",
+  "Leave",
+  "Next Blink",
+  "People",
+  "Play next",
+  "Play or pause for everyone",
+  "RAJI",
+  "RAJI: what next?",
+  "Talk"
+ ],
+ "*:ChangePassword": [
+  "Change password",
+  "Sign in again"
+ ],
+ "*:ChatBackup": [
+  "Back to chats in this backup",
+  "Back up now",
+  "Choose backup file",
+  "Close backup",
+  "Include media: off",
+  "Include media: on",
+  "Make backup and choose where to save",
+  "Turn off",
+  "Turn on daily backup",
+  "Wi-Fi only: off",
+  "Wi-Fi only: on"
+ ],
+ "*:ChatExtras": [
+  "Change my avatar",
+  "Close",
+  "Go to a date",
+  "Month after",
+  "Month before"
+ ],
+ "*:ChatGames": [
+  "Add word",
+  "Cancel",
+  "Games on this phone only",
+  "Guess",
+  "Join",
+  "Join this game",
+  "Open the board",
+  "Try again"
+ ],
+ "*:ChatListV2": [
+  "Classic view (folders, requests, archive)",
+  "New chat",
+  "Try again"
+ ],
+ "*:ChatSafety": [
+  "Block",
+  "Block and report",
+  "Cancel",
+  "Group info",
+  "Leave group",
+  "Report",
+  "Reported"
+ ],
+ "*:Chats": [
+  "1 hour",
+  "3 views",
+  "A Mood",
+  "Accept",
+  "Add",
+  "Add friend",
+  "Approve",
+  "Archive",
+  "Ask for money by UPI",
+  "Attach",
+  "Block",
+  "Block & report",
+  "Camera",
+  "Camera · photo",
+  "Camera · video (60 s)",
+  "Cancel",
+  "Chain photo",
+  "Chat settings",
+  "Close",
+  "Copy",
+  "Couldn’t load. Tap to try again",
+  "Decision Tap",
+  "Decisions",
+  "Delete for me",
+  "Delete this list",
+  "Delete voice note",
+  "Don't answer that message",
+  "Don’t let others forward",
+  "Done",
+  "DRAFT · feedback wanted",
+  "Edit history",
+  "Export chat",
+  "Export chat (PDF)",
+  "Find",
+  "Find messages",
+  "Forward",
+  "From Glow",
+  "Gallery · up to 10",
+  "Games",
+  "GIF",
+  "Go to the message that mentions you",
+  "Group info",
+  "Group video call",
+  "Group voice call",
+  "Hide quick",
+  "Hush Tab",
+  "ID Card",
+  "Info",
+  "Join a party",
+  "Join the group call",
+  "Jump to the newest message",
+  "Keep in chat",
+  "Learn Route",
+  "Leave a note",
+  "Leave group",
+  "Let it disappear",
+  "Listen to the voice message. It plays once",
+  "Listen together",
+  "Live location",
+  "Load older messages",
+  "Mark next message urgent",
+  "Mark unread",
+  "Media, files & links",
+  "Message",
+  "Message yourself",
+  "More",
+  "More reactions",
+  "Move to Vault",
+  "Muted",
+  "My code",
+  "Mystery Drop",
+  "New chat",
+  "New list",
+  "Next voice message: plays once",
+  "None",
+  "Off",
+  "Once",
+  "Open the view-once message",
+  "Open Zap",
+  "Original quality: off",
+  "Original quality: on",
+  "Pacts",
+  "Party Chat · vanishes in 24h",
+  "Paste",
+  "Pay now (UPI or card)",
+  "Photo · crop first",
+  "Photo chain",
+  "Photo sticker",
+  "Phrasebook",
+  "Pin",
+  "Place Drop",
+  "Profile",
+  "Quick Polish",
+  "Quick replies",
+  "Read aloud",
+  "Remind me",
+  "Reply",
+  "Reply in thread",
+  "Reply privately",
+  "Reply with a photo",
+  "Report",
+  "Report with proof",
+  "Retry",
+  "Round video message",
+  "Safety number",
+  "Save to my notes",
+  "Scan a paper",
+  "Scan to join",
+  "Search this chat",
+  "See the chain",
+  "Select",
+  "Selfie",
+  "Send",
+  "Send next message silently",
+  "Send or hold for voice note",
+  "Send request message",
+  "Send voice note",
+  "Share a friend",
+  "Sign in with OTP",
+  "Silent: next message",
+  "Sort this chat automatically",
+  "Star",
+  "Starred",
+  "Tell group admins",
+  "Together Timer · 1h",
+  "Try again",
+  "Unarchive",
+  "Unlock",
+  "Unpin",
+  "Unread",
+  "Unstar",
+  "Urgent: next message",
+  "Video call",
+  "Voice call",
+  "Voice message that plays once",
+  "Who reacted",
+  "Your view-once message",
+  "Zap"
+ ],
+ "*:Chess": [
+  "New game",
+  "New game vs the computer",
+  "Pass the phone",
+  "Play the computer",
+  "Playing the computer",
+  "Resign",
+  "Try again"
+ ],
+ "*:ChooseAccount": [
+  "Continue",
+  "Send a new code",
+  "Sign in",
+  "Start over"
+ ],
+ "*:ChosenPicker": [
+  "Look up this number",
+  "Save group",
+  "Save who sees it"
+ ],
+ "*:City3dView": [
+  "Flat",
+  "Keep this place for no internet",
+  "Make a map video",
+  "Map data credit",
+  "Metro",
+  "My choices",
+  "Nearest main road",
+  "Nearest metro line",
+  "Remove this place from my phone",
+  "Roads",
+  "Turn",
+  "Use the flat map"
+ ],
+ "*:CleanSave": [
+  "Not now",
+  "Save without watermark"
+ ],
+ "*:CleanVideo": [
+  "As recorded",
+  "Clear speech",
+  "More bass",
+  "My own",
+  "Off"
+ ],
+ "*:ClipControls": [
+  "Start again",
+  "Turn sound off",
+  "Turn sound on",
+  "Volume. Tap to change"
+ ],
+ "*:Coaching": [
+  "Cancel session"
+ ],
+ "*:CollabRequests": [
+  "Accept",
+  "Decline",
+  "View"
+ ],
+ "*:Collapsible": [
+  "Collapse all",
+  "Expand all"
+ ],
+ "*:ComfortSyncRow": [
+  "Delete the copy saved on my account"
+ ],
+ "*:CommunityCards": [
+  "Add here",
+  "Add role",
+  "Add topic",
+  "any",
+  "Boost this group",
+  "Clear",
+  "Discard",
+  "Drop in",
+  "Make bot",
+  "none",
+  "Post",
+  "Remove",
+  "Save",
+  "Stop boosting"
+ ],
+ "*:CommunityTools": [
+  "Change",
+  "Invite friends",
+  "Plan the meet-up",
+  "Remove",
+  "Report",
+  "Save",
+  "Save for later",
+  "Saved",
+  "Send invitations",
+  "Share answer",
+  "Start a room with a link",
+  "Topics and welcome",
+  "Try again",
+  "Use this question"
+ ],
+ "*:Compare": [
+  "Go to shop",
+  "More",
+  "More reviews",
+  "Report",
+  "Save review",
+  "Tap again to report",
+  "Try again"
+ ],
+ "*:Competitions": [
+  "Enter",
+  "Gaming Passport",
+  "Internships",
+  "Join",
+  "Leave",
+  "My prizes",
+  "Start a team"
+ ],
+ "*:ConsentGate": [
+  "Accept and continue",
+  "Decline and sign out",
+  "Read the full"
+ ],
+ "*:Consents": [
+  "Delete account",
+  "Download my data",
+  "Read it →"
+ ],
+ "*:ContactPicker": [
+  "Clear all",
+  "Clear the search",
+  "Open phone settings",
+  "Select all",
+  "Select these",
+  "Tick the people to find",
+  "Try again"
+ ],
+ "*:CreatorBooks": [
+  "Add cost",
+  "Earlier",
+  "Keep it",
+  "Later",
+  "Remove",
+  "Someone who has left",
+  "Yes, remove it"
+ ],
+ "*:CreatorBridge": [
+  "Ask them",
+  "Remove everyone",
+  "Take my name off"
+ ],
+ "*:CreatorGrowth": [
+  "Ask for a human review",
+  "Compare with another post"
+ ],
+ "*:CreatorLearn": [
+  "Add",
+  "Planner",
+  "Remove",
+  "Series and voice",
+  "What worked for me",
+  "What works",
+  "Your series"
+ ],
+ "*:CreatorMemory": [
+  "Delete",
+  "It didn't work",
+  "It worked",
+  "Keep",
+  "Save"
+ ],
+ "*:CreatorPlan": [
+  "Add episode",
+  "Add part",
+  "Ask",
+  "Ask for changes",
+  "Close without saving",
+  "Create",
+  "Delete",
+  "For 1 hour",
+  "It is no test",
+  "Mark as a test",
+  "New outline",
+  "Open to everyone now",
+  "Remove",
+  "Remove part",
+  "Save",
+  "Send",
+  "Yes, delete the series"
+ ],
+ "*:CreatorSales": [
+  "Accept",
+  "Add link",
+  "Add time",
+  "Ask them",
+  "Back",
+  "Cancel session",
+  "Change",
+  "Decline",
+  "Don’t change",
+  "Join",
+  "My sessions",
+  "No, thanks",
+  "Pay",
+  "Remove",
+  "Save",
+  "Send invites",
+  "Show my name",
+  "Stop my share",
+  "Support the creator",
+  "Take my name away"
+ ],
+ "*:CreatorTools": [
+  "Check",
+  "Delete",
+  "Keep it",
+  "Planning",
+  "Removal requests",
+  "Research notes",
+  "Save",
+  "Take it down"
+ ],
+ "*:Cricket": [
+  "Bowl",
+  "New match",
+  "Swing",
+  "Swing!",
+  "Try again"
+ ],
+ "*:DesignMaker": [
+  "Add your photo",
+  "Change photo",
+  "Choose another design",
+  "Not now",
+  "Save PDF",
+  "Save picture",
+  "Start from a ready-made design"
+ ],
+ "*:DesignTabBar": [
+  "Create"
+ ],
+ "*:DeviceSignIn": [
+  "Approve",
+  "Deny",
+  "Requests from new devices",
+  "Try again"
+ ],
+ "*:Dialog": [
+  "Close"
+ ],
+ "*:DocFile": [
+  "Open file"
+ ],
+ "*:DrawPad": [
+  "Clear",
+  "Undo"
+ ],
+ "*:DriveAlerts": [
+  "Say it aloud",
+  "Start drive alerts",
+  "Stop drive alerts"
+ ],
+ "*:DropGrid": [
+  "Clear it all? This can't be undone",
+  "Clear my watch history",
+  "Remove from saved",
+  "Show more",
+  "Try again"
+ ],
+ "*:DualCamera": [
+  "Allow the camera",
+  "Close",
+  "Take both photos"
+ ],
+ "*:DubPanel": [
+  "Dub into another language"
+ ],
+ "*:Duet": [
+  "Ask",
+  "Ask again",
+  "Ask RAJI",
+  "Close",
+  "Pairclip",
+  "Pick a video",
+  "Post to chat",
+  "Record",
+  "Side by side",
+  "Theirs first, then mine",
+  "Top and bottom"
+ ],
+ "*:Earn": [
+  "‹ Prev",
+  "Ads Manager",
+  "All",
+  "Apply for tips, gifts and memberships",
+  "Costs and profit",
+  "Load more",
+  "Memberships",
+  "My plan",
+  "My sessions",
+  "Next ›",
+  "Partnerships",
+  "Request payout",
+  "Shop links and sessions",
+  "Support",
+  "Try again"
+ ],
+ "*:EarnTools": [
+  "Back",
+  "Close the jar",
+  "Open my tip jar",
+  "Pause tips",
+  "Save",
+  "Take tips again"
+ ],
+ "*:EditHistory": [
+  "Close",
+  "Try again"
+ ],
+ "*:ElderMode": [
+  "Ask RAJI",
+  "Call back",
+  "Choose people",
+  "Elder Mode settings",
+  "Go back",
+  "Have a look",
+  "Help pages",
+  "No, thank you",
+  "Open the full app",
+  "Speak to RAJI",
+  "Try again"
+ ],
+ "*:ElevenBar": [
+  "Close",
+  "Open large shortcuts"
+ ],
+ "*:Emergency": [
+  "Hospital and police near me",
+  "Send my place in Hush"
+ ],
+ "*:EmergencyInfo": [
+  "Add a second contact",
+  "Delete my emergency info",
+  "I agree",
+  "Save",
+  "Show the list",
+  "Tap again to delete it for good",
+  "Tap to agree"
+ ],
+ "*:EventShare": [
+  "Add to my plans",
+  "Send the date"
+ ],
+ "*:ExploreParts": [
+  "Close",
+  "more",
+  "Not now",
+  "Open",
+  "React",
+  "Shuffle"
+ ],
+ "*:Extras": [
+  "About LoopVib",
+  "Account mode",
+  "Ad preferences",
+  "Ads Manager",
+  "Apply",
+  "Archive",
+  "Blinkvault & glints",
+  "Calendar",
+  "Cancel",
+  "Collab requests",
+  "Copyright",
+  "Creator Growth",
+  "Creator insights",
+  "Five Faces",
+  "Focus modes",
+  "Full settings list",
+  "Games",
+  "Glow Extras",
+  "Help & Support",
+  "Invite friends",
+  "My Boosts",
+  "My memberships",
+  "My plan",
+  "Notes",
+  "Outbox",
+  "Play a motion sample",
+  "Privacy & Safety",
+  "Privacy & safety checkup",
+  "Privacy dashboard",
+  "Private chats",
+  "Recall",
+  "Region & Lingo",
+  "Reset",
+  "Reset looks to default",
+  "Screenshot protection",
+  "Sign in",
+  "Sign out",
+  "Speak Up",
+  "Stream preferences",
+  "Study cards",
+  "Sync now",
+  "Tap again to reset",
+  "Tasks",
+  "Timers",
+  "Vibe Safe",
+  "VibeMoji & Reaction Pack",
+  "VibePulse",
+  "Wellbeing",
+  "What uses your data"
+ ],
+ "*:FavMojis": [
+  "Add to favourites",
+  "All BubbleMojis",
+  "Remove from favourites"
+ ],
+ "*:FeatureTour": [
+  "Back",
+  "Done",
+  "Next",
+  "Skip"
+ ],
+ "*:FeedDiscovery": [
+  "Your state"
+ ],
+ "*:FeedPrefs": [
+  "Ad preferences",
+  "Clear search history",
+  "Glow",
+  "Hush",
+  "Mute",
+  "Undo",
+  "Until I unmute"
+ ],
+ "*:FeedbackPrompt": [
+  "Not now",
+  "Send"
+ ],
+ "*:FileTransfer": [
+  "Choose files",
+  "Copy link",
+  "Stop and remove what is unfinished",
+  "Try again"
+ ],
+ "*:FindByNumber": [
+  "Add friend",
+  "Ask RAJI for help with this",
+  "Choose from contacts",
+  "Delete my matching data",
+  "Find",
+  "Follow",
+  "Following",
+  "Invite someone",
+  "Message",
+  "Request sent"
+ ],
+ "*:FindPlayer": [
+  "Find 3 players",
+  "Find a player",
+  "Go on with your game",
+  "Stop looking"
+ ],
+ "*:FlickMore": [
+  "Close",
+  "More options"
+ ],
+ "*:FlickParts": [
+  "A Drop",
+  "Close",
+  "Double-tap to go back 5 seconds",
+  "Double-tap to go forward 5 seconds",
+  "Open this sound",
+  "Watch again"
+ ],
+ "*:FollowList": [
+  "Show more"
+ ],
+ "*:Football": [
+  "New shoot-out",
+  "Shoot",
+  "Shoot!",
+  "Try again"
+ ],
+ "*:FootballMatch": [
+  "Kick off",
+  "Pass the phone",
+  "Play again",
+  "Play the computer",
+  "Try again"
+ ],
+ "*:FriendCode": [
+  "Add friend",
+  "Copy",
+  "Make a new code",
+  "Make my code",
+  "Share",
+  "Turn it off"
+ ],
+ "*:GameHistory": [
+  "Delete my history",
+  "Keep it"
+ ],
+ "*:GameOpponent": [
+  "Computer",
+  "Friend on this phone"
+ ],
+ "*:GameRound": [
+  "Another question",
+  "Bonus question"
+ ],
+ "*:Games": [
+  "Hidden card",
+  "New board",
+  "New game",
+  "New number",
+  "Play again"
+ ],
+ "*:Games5": [
+  "Down",
+  "I've got it",
+  "Left",
+  "New game",
+  "Next level",
+  "Play again",
+  "Right",
+  "Start",
+  "Tap now",
+  "Up",
+  "Wait"
+ ],
+ "*:Games5b": [
+  "Answer",
+  "New game",
+  "Play again",
+  "Play for me (first open pit)"
+ ],
+ "*:Games5c": [
+  "Clear",
+  "Done singing",
+  "Guess",
+  "Hide the word and pass",
+  "New game",
+  "New word",
+  "No move — pass",
+  "Play again",
+  "Play word",
+  "Solo",
+  "Throw cowries"
+ ],
+ "*:GamesHub": [
+  "All",
+  "Competitions",
+  "Hide rules",
+  "My games",
+  "Play here",
+  "Play in a chat",
+  "Rules"
+ ],
+ "*:Gate": [
+  "Go back"
+ ],
+ "*:GetStarted": [
+  "✓ Added",
+  "✓ Request",
+  "Allow notifications",
+  "Continue",
+  "Finish",
+  "Follow",
+  "Not now",
+  "See my vibe",
+  "Skip for now",
+  "Try again"
+ ],
+ "*:GhostHours": [
+  "Earlier",
+  "Later"
+ ],
+ "*:GifPicker": [
+  "Add a GIF",
+  "Close",
+  "Offer to everyone (reviewed first)"
+ ],
+ "*:GilliDanda": [
+  "Play again",
+  "Pop the gilli",
+  "Pop!",
+  "Start",
+  "Strike",
+  "Strike!"
+ ],
+ "*:GlowCreator": [
+  "Nickname and note",
+  "No",
+  "Rules of this Loop",
+  "Save",
+  "Search",
+  "Yes"
+ ],
+ "*:GlowDiscovery": [
+  "All of these"
+ ],
+ "*:GlowLists": [
+  "A Drop",
+  "Most discussed",
+  "Most saved",
+  "Search"
+ ],
+ "*:GlowProfile": [
+  "As others see it",
+  "Grid",
+  "List",
+  "My grid with scheduled",
+  "Pinned first",
+  "Put it after an earlier thought",
+  "Take this thought out of the chain",
+  "Thought chain"
+ ],
+ "*:GroupInfo": [
+  "Add people",
+  "Ban",
+  "Call link",
+  "Got it",
+  "Group info",
+  "Join",
+  "Keep",
+  "Leave group",
+  "Link",
+  "Make a code",
+  "Make admin",
+  "Make another",
+  "Make room",
+  "Make this my Hype Circle",
+  "New room",
+  "No end time",
+  "Plans & events",
+  "Private · invite only",
+  "Remove",
+  "Remove admin",
+  "Remove from room",
+  "Remove message",
+  "Reopen",
+  "Save",
+  "Show more people",
+  "Stop",
+  "Tap again to remove",
+  "Try again",
+  "Unban",
+  "Unlink",
+  "Wrap up now"
+ ],
+ "*:GroupOwner": [
+  "Accept",
+  "Cancel",
+  "Make owner",
+  "No",
+  "Take it back",
+  "Yes, hand over"
+ ],
+ "*:GroupPerms": [
+  "Can invite",
+  "Can post",
+  "Let everyone post"
+ ],
+ "*:GroupStickers": [
+  "Add"
+ ],
+ "*:GroupThread": [
+  "Earlier",
+  "Load more",
+  "Send"
+ ],
+ "*:HandlePicker": [
+  "Random ID"
+ ],
+ "*:HearBoth": [
+  "Hear before and after",
+  "Hear the new choices"
+ ],
+ "*:HeldComments": [
+  "Allow",
+  "Comments to review",
+  "Delete",
+  "Keep",
+  "Show more",
+  "Yes, delete"
+ ],
+ "*:HomeDistrict": [
+  "More",
+  "Remove",
+  "Show PIN codes"
+ ],
+ "*:HomeWidget": [
+  "Add to home screen"
+ ],
+ "*:HoodEvents": [
+  "Accept the rules",
+  "Add an event",
+  "Badges",
+  "Cancel",
+  "Events and rules",
+  "Remove event",
+  "Save event",
+  "Tap again to remove"
+ ],
+ "*:HoodIdentity": [
+  "Add a logo",
+  "Change logo",
+  "Done",
+  "Logo and colour",
+  "No colour",
+  "Remove logo"
+ ],
+ "*:HookRow": [
+  "No hook"
+ ],
+ "*:Hub": [
+  "Ask RAJI",
+  "Ask Saathi (automated helper)",
+  "Back",
+  "Block",
+  "Book a session",
+  "Contact support",
+  "Friend request sent",
+  "Message",
+  "More options",
+  "No",
+  "Post vouch",
+  "Report",
+  "Request a Drop",
+  "Restrict",
+  "Send friend request",
+  "Send Props",
+  "Tagged Drop",
+  "Tap again to block",
+  "Their Kiosk",
+  "Unrestrict",
+  "Videos for two",
+  "Work with me",
+  "Yes"
+ ],
+ "*:HubParts": [
+  "Add",
+  "Add to wishlist",
+  "Close",
+  "Open the picture, pinch to zoom",
+  "Remove from wishlist"
+ ],
+ "*:HushBusiness": [
+  "Make the group",
+  "Save",
+  "Send offer",
+  "Team inbox",
+  "Try again"
+ ],
+ "*:HushLock": [
+  "Unlock Hush to see your chats"
+ ],
+ "*:HushPerson": [
+  "Accept",
+  "Block and report",
+  "Call",
+  "Delete",
+  "Glow profile",
+  "Message",
+  "Send request",
+  "Try again",
+  "Video"
+ ],
+ "*:HushSettings": [
+  "Clear the list",
+  "My code",
+  "Resume now",
+  "Try again",
+  "What friends see",
+  "Who can find me"
+ ],
+ "*:InAppHost": [
+  "Close",
+  "Dismiss"
+ ],
+ "*:InAppVideo": [
+  "Close video",
+  "Try again"
+ ],
+ "*:Insights": [
+  "Close",
+  "Next Blink"
+ ],
+ "*:Jobs": [
+  "✓ I agree to share my professional profile with this employer",
+  "Accept",
+  "Cancel",
+  "Change time",
+  "Decline",
+  "I agree to share my professional profile with this employer",
+  "Interviews",
+  "Join",
+  "My applications",
+  "New meeting",
+  "Past",
+  "See my applications",
+  "Send",
+  "Send application",
+  "Suggest a time",
+  "Upcoming",
+  "Use this time",
+  "Withdraw"
+ ],
+ "*:JoinClips": [
+  "Add more clips",
+  "Change it",
+  "Check again",
+  "Choose music",
+  "Cut to the beat",
+  "Down",
+  "Keep clip sound",
+  "Music fades in and out",
+  "Pick video clips",
+  "Post as a Drop",
+  "Record again",
+  "Record voice-over",
+  "Remove",
+  "Remove music",
+  "Start over",
+  "Stop recording",
+  "Undo cuts",
+  "Up",
+  "Use this music",
+  "Voice only"
+ ],
+ "*:KindNudge": [
+  "Change it",
+  "Post anyway"
+ ],
+ "*:LanguagePulse": [
+  "More"
+ ],
+ "*:LaunchSplash": [
+  "LoopVib is starting"
+ ],
+ "*:LayerEditor": [
+  "Add as place",
+  "Add text",
+  "Down",
+  "Duplicate",
+  "Lock",
+  "None",
+  "Outline",
+  "Remove",
+  "Still",
+  "Unlock",
+  "Up"
+ ],
+ "*:LearnRoute": [
+  "Add to my route",
+  "Open the route in Maps",
+  "Remove from my route",
+  "Remove from saved",
+  "Save"
+ ],
+ "*:LeaveDialog": [
+  "Leave",
+  "Leave LoopVib?",
+  "Stay",
+  "Stay in LoopVib"
+ ],
+ "*:LimitedBlink": [
+  "No limit",
+  "Once",
+  "Open"
+ ],
+ "*:LiveLocation": [
+  "Bigger map",
+  "Close",
+  "Open in VibeMap",
+  "Smaller map",
+  "Start sharing",
+  "Stop",
+  "Stop sharing"
+ ],
+ "*:LocalGuide": [
+  "All",
+  "All India",
+  "Choose a district",
+  "Near me",
+  "On the map",
+  "Open the map",
+  "What to wear here"
+ ],
+ "*:LocationConsentHost": [
+  "Approximate (about 1 km)",
+  "Don’t use my location",
+  "Not now",
+  "Precise"
+ ],
+ "*:LocationPicker": [
+  "Close",
+  "Done",
+  "Remove",
+  "Use “",
+  "Use my area"
+ ],
+ "*:Look360": [
+  "Close",
+  "Look around in 360 degrees"
+ ],
+ "*:LoopBattles": [
+  "No thanks",
+  "Post",
+  "Remove battle",
+  "Vote",
+  "Yes, start"
+ ],
+ "*:LoopChat": [
+  "Add",
+  "Approve",
+  "Attach a file from this chat",
+  "Delete",
+  "Files shared in this chat",
+  "Open the file",
+  "Say no",
+  "Send a reminder",
+  "Share my expenses",
+  "Try again",
+  "Use again"
+ ],
+ "*:LoopInvite": [
+  "Close",
+  "Continue",
+  "Join",
+  "New code",
+  "Open the Loop",
+  "Share",
+  "Take it back"
+ ],
+ "*:LoopLive": [
+  "Ask again",
+  "Ask for help",
+  "Call 112",
+  "Call next",
+  "Choose helpers",
+  "Close line",
+  "Didn’t come, call next",
+  "Edit",
+  "Help lines",
+  "I’m coming",
+  "I’m fine now",
+  "I’m with them",
+  "Leave",
+  "Open a line",
+  "Open again",
+  "Report",
+  "Save",
+  "Share my location",
+  "Show more",
+  "Take a number",
+  "Try again"
+ ],
+ "*:LoopOffers": [
+  "Accept",
+  "No thanks",
+  "Try again"
+ ],
+ "*:LoopSessions": [
+  "Accept",
+  "Add",
+  "Add question",
+  "Ask for a swap",
+  "Ask now",
+  "Ask to join",
+  "Came",
+  "Cancel session",
+  "Close",
+  "Decline",
+  "Delete",
+  "Done",
+  "Find",
+  "Finish",
+  "Full",
+  "Give access back",
+  "Keep my shift",
+  "Leave",
+  "Mark as here",
+  "Mark done",
+  "Mine",
+  "Open session chat",
+  "Plan a session",
+  "Plan session",
+  "Polls",
+  "Remove",
+  "Remove access",
+  "Report",
+  "Safe Arrival",
+  "Send",
+  "Shared timer",
+  "Show more",
+  "Show the answer",
+  "Start",
+  "Stop alerts",
+  "Take back request",
+  "Tell me about new ones",
+  "Trip plan",
+  "Try again"
+ ],
+ "*:Ludo": [
+  "2 players",
+  "4 players",
+  "Play again",
+  "Roll the die",
+  "Try again"
+ ],
+ "*:MadeBy": [
+  "Privacy",
+  "Terms"
+ ],
+ "*:MagicEdit": [
+  "Add all",
+  "Cancel",
+  "Find the words",
+  "Magic",
+  "Not now",
+  "Pay and continue",
+  "Remove",
+  "Undo",
+  "Use it"
+ ],
+ "*:MakerLink": [
+  "Design",
+  "Make a design",
+  "Make a story",
+  "Not now",
+  "Read the link",
+  "Story"
+ ],
+ "*:MapCredit": [
+  "About the map data"
+ ],
+ "*:MapRoute": [
+  "Avoid tolls",
+  "Middle of the map",
+  "My place",
+  "Show fewer turns",
+  "Trip cost"
+ ],
+ "*:MapVideo": [
+  "Add a point",
+  "Ask RAJI for first words",
+  "Further away",
+  "Make the video",
+  "Nearer",
+  "No music",
+  "Play the flight",
+  "Post it",
+  "Record again",
+  "Record your own voice",
+  "Remove",
+  "Remove this point",
+  "Save the video",
+  "Stop",
+  "Stop here",
+  "Stop making it",
+  "Stop set. Move it here"
+ ],
+ "*:Marketplace": [
+  "Apply",
+  "Cancel offer",
+  "I want to do this",
+  "No more applications",
+  "Open it",
+  "Save the offer",
+  "See the post",
+  "Send",
+  "There is a problem"
+ ],
+ "*:MarkupSheet": [
+  "Cancel",
+  "Pay and continue",
+  "Send as is",
+  "Send edited photo",
+  "Send with drawing"
+ ],
+ "*:MatchVibes": [
+  "Fan room open",
+  "Send"
+ ],
+ "*:Me": [
+  "Add another account",
+  "Edit profile",
+  "Hush settings",
+  "My code",
+  "Push notifications",
+  "Save bios",
+  "Sign out of this account",
+  "Switch",
+  "Yearbook"
+ ],
+ "*:MeSimple": [
+  "Accounts",
+  "Chats",
+  "Help",
+  "My code",
+  "Notifications",
+  "People",
+  "Privacy",
+  "Security",
+  "Settings",
+  "Sign out",
+  "Starred messages",
+  "Storage and data"
+ ],
+ "*:MediaEditor": [
+  "Cancel editing",
+  "Compare with the original",
+  "Delete this item",
+  "Replace this item",
+  "Reset edits",
+  "Save edits",
+  "Save the current filter and light as my preset"
+ ],
+ "*:MediaPlayer": [
+  "Back 10 seconds",
+  "CC",
+  "Close",
+  "Exit full screen",
+  "Forward 10 seconds",
+  "Full screen",
+  "Mute",
+  "Pause",
+  "Play",
+  "Quality",
+  "Sound on",
+  "Speed",
+  "Try again"
+ ],
+ "*:MediaTray": [
+  "Add photos or videos"
+ ],
+ "*:Meetings": [
+  "Accept",
+  "Accepted",
+  "Add to the list",
+  "Ask for another time",
+  "Cancel the meeting",
+  "Change the time",
+  "Decline",
+  "Declined",
+  "I’m here",
+  "Join",
+  "Keep it",
+  "Mark as completed",
+  "Remove",
+  "Save",
+  "Save feedback",
+  "Save the new time",
+  "Send",
+  "Send invitations",
+  "Use this time",
+  "Yes, cancel the meeting"
+ ],
+ "*:Memberships": [
+  "Back",
+  "Cancel",
+  "Change",
+  "Close",
+  "Close it",
+  "Join",
+  "Keep it",
+  "New tier",
+  "Open again",
+  "Save",
+  "Upgrade",
+  "Yes, cancel"
+ ],
+ "*:MemeMaker": [
+  "Change photo",
+  "Mint",
+  "Post meme",
+  "White",
+  "Yellow"
+ ],
+ "*:MenuHost": [
+  "Ask RAJI",
+  "Close menu",
+  "Menu",
+  "Quick actions"
+ ],
+ "*:MessageInfo": [
+  "Close",
+  "Try again"
+ ],
+ "*:MindfulPause": [
+  "Skip"
+ ],
+ "*:MojiKeyboard": [
+  "Close emoji keyboard",
+  "Delete",
+  "Emoji keyboard"
+ ],
+ "*:MokshaPatam": [
+  "Play again",
+  "Roll the die",
+  "Try again"
+ ],
+ "*:MomentCard": [
+  "Share"
+ ],
+ "*:Money2": [
+  "Add the file buyers get",
+  "List it",
+  "My refund requests",
+  "Open",
+  "Request a refund",
+  "Request refund",
+  "Save this price",
+  "The price is right",
+  "Try again"
+ ],
+ "*:MoneyCards": [
+  "Add delivery address",
+  "Cancel request",
+  "Change address",
+  "Change UPI ID",
+  "Close",
+  "I received it",
+  "Mark shipped",
+  "Pay with my UPI app",
+  "Save",
+  "Save address",
+  "Send request"
+ ],
+ "*:Mood": [
+  "Back",
+  "Cancel",
+  "Close",
+  "Keep it",
+  "Mood",
+  "Mood settings",
+  "More",
+  "Mute their Moods",
+  "Next",
+  "Open my old Moods",
+  "Photo Mood",
+  "Previous",
+  "Send",
+  "Try again"
+ ],
+ "*:MoodByHand": [
+  "Cancel",
+  "Colour",
+  "Draw",
+  "Sticker",
+  "Use this"
+ ],
+ "*:MoodExtras": [
+  "Share to a chat"
+ ],
+ "*:MoodPick": [
+  "Pick a look for me"
+ ],
+ "*:MoodReplies": [
+  "Save",
+  "Try again"
+ ],
+ "*:MoodSearch": [
+  "Show more",
+  "Try again"
+ ],
+ "*:MoodSong": [
+  "Add a song",
+  "Change song",
+  "Remove song"
+ ],
+ "*:MoreChat": [
+  "Biggest first",
+  "Choose",
+  "Close",
+  "Delete for me",
+  "Done",
+  "Go on",
+  "Join",
+  "New key",
+  "Newest",
+  "Next song",
+  "Pause for everyone",
+  "Photos, files and links",
+  "Play for everyone",
+  "Stop listening",
+  "Take this song out",
+  "This song is no longer here",
+  "Try again"
+ ],
+ "*:MoreParts": [
+  "Add",
+  "Add my photo",
+  "Clear the list",
+  "Delete all for good",
+  "Delete for good",
+  "Hands-free: the next video starts by itself",
+  "Hide",
+  "Links I opened",
+  "New features",
+  "Open their page",
+  "Put back",
+  "Recently deleted",
+  "Remove",
+  "Save together",
+  "Show again",
+  "Tell me when they post"
+ ],
+ "*:MotionLibrary": [
+  "Try again"
+ ],
+ "*:MoveChats": [
+  "Get my chats",
+  "Lock and send my chats",
+  "My new phone",
+  "My old phone",
+  "Remove them from this phone"
+ ],
+ "*:MovingPhoto": [
+  "Play the moving photo",
+  "Stop the moving photo"
+ ],
+ "*:MsgExtras": [
+  "Ask RAJI for a reply idea",
+  "Copy",
+  "Make action list",
+  "Show original",
+  "Show transcript",
+  "Translate"
+ ],
+ "*:MultiIdentity": [
+  "Cancel",
+  "Creator",
+  "Creator photo",
+  "Edit creator profile",
+  "Personal",
+  "Save",
+  "Set up creator profile",
+  "Use my usual photo"
+ ],
+ "*:MutedAndBlocked": [
+  "Unblock",
+  "Undo",
+  "Unmute",
+  "Unrestrict"
+ ],
+ "*:MyAccess": [
+  "Ask",
+  "Older"
+ ],
+ "*:MyAlgorithm": [
+  "Clear my topics",
+  "Less",
+  "More",
+  "See all",
+  "Your algorithm"
+ ],
+ "*:MyDay": [
+  "Delete it",
+  "Delete my health data",
+  "Keep it",
+  "More",
+  "My Day",
+  "Send as text",
+  "Show fewer"
+ ],
+ "*:MyDayCare": [
+  "Add another time",
+  "Add habit",
+  "Call 112",
+  "Call 14416",
+  "Done",
+  "Edit",
+  "Keep",
+  "Open settings",
+  "Remove",
+  "Save reminder"
+ ],
+ "*:MyDayFood": [
+  "Add",
+  "Cancel",
+  "Clear what I have",
+  "Keep as a usual dish",
+  "Not a usual dish",
+  "Note it",
+  "One glass",
+  "Remove",
+  "Save",
+  "Take one back",
+  "Tap to plan"
+ ],
+ "*:MyDayMove": [
+  "Add",
+  "Back to the list",
+  "Cancel",
+  "Change goal",
+  "Count my steps",
+  "Don’t note it",
+  "Finish",
+  "Go on",
+  "Keep it",
+  "Leave it out",
+  "Next",
+  "No goal",
+  "Note it",
+  "Pause",
+  "Remove",
+  "Save",
+  "Set a goal",
+  "Start",
+  "Stop and save"
+ ],
+ "*:MyDayRaji": [
+  "Ask me first",
+  "Ask RAJI",
+  "Clear these",
+  "Do it for me",
+  "Done",
+  "Keep this plan",
+  "No, thanks",
+  "Not done",
+  "Remove",
+  "Set time"
+ ],
+ "*:MyDayRecipes": [
+  "Add all to my shopping list",
+  "All recipes",
+  "Fewer",
+  "More"
+ ],
+ "*:MyDayRest": [
+  "Add",
+  "Month before",
+  "Next month",
+  "Quiet at night",
+  "Remove",
+  "Save",
+  "Set it in the clock app"
+ ],
+ "*:MyGameGate": [
+  "Turn it on"
+ ],
+ "*:MyPlan": [
+  "Back",
+  "Cancel my plan",
+  "Choose",
+  "Choose it",
+  "Keep it",
+  "Keep my plan",
+  "My purchases and refunds",
+  "Pay now",
+  "Renew",
+  "See the plans",
+  "Yes, cancel"
+ ],
+ "*:MyPlans": [
+  "Accept",
+  "Add",
+  "Birthday, every year",
+  "Cancel",
+  "Done",
+  "Invite friends",
+  "Keep",
+  "New note",
+  "No, thanks",
+  "Not done",
+  "Notes & plans",
+  "Open",
+  "Pin",
+  "Private: hidden in the list and in Search",
+  "Remind me",
+  "Remove",
+  "Save",
+  "Unpin",
+  "Yes, remove"
+ ],
+ "*:MyReceipts": [
+  "All",
+  "Download PDF",
+  "Older receipts",
+  "Paid",
+  "Refund PDF",
+  "Refunded",
+  "Share receipt"
+ ],
+ "*:MyStyle": [
+  "Change photo",
+  "Choose your photo",
+  "Clear this part",
+  "Less area",
+  "Men's clothes",
+  "More area",
+  "New colours",
+  "Normal",
+  "Original",
+  "Original colours again",
+  "Save PDF",
+  "Save picture",
+  "Show another plan",
+  "Take a photo",
+  "Tell me each week",
+  "With my photo",
+  "Without my photo",
+  "Women's clothes",
+  "Your photo. Tap a part to choose it."
+ ],
+ "*:MyTrust": [
+  "Add a document",
+  "Ask for a seal",
+  "I agree",
+  "PDF",
+  "Photos",
+  "Profession documents",
+  "Remove",
+  "Save document",
+  "Send for checking",
+  "Take a photo",
+  "Tap again",
+  "Tap to agree",
+  "Withdraw"
+ ],
+ "*:NammaVoice": [
+  "More",
+  "Stop and post"
+ ],
+ "*:NewChatSimple": [
+  "Add to the group",
+  "Create group",
+  "Message yourself",
+  "My code",
+  "New group",
+  "Scan a code"
+ ],
+ "*:NewSignIn": [
+  "Create an account",
+  "Send code",
+  "Use a different number or email",
+  "Verify"
+ ],
+ "*:NotifTools": [
+  "Set notifications back to the start"
+ ],
+ "*:OffNote": [
+  "Go back"
+ ],
+ "*:OldChats": [
+  "Add to LoopVib",
+  "Bring a WhatsApp chat",
+  "Cancel",
+  "Choose the file",
+  "Close",
+  "Delete this old chat",
+  "Reading"
+ ],
+ "*:OldMoods": [
+  "Back",
+  "Keep it",
+  "Mood settings",
+  "Share a Mood",
+  "Show older",
+  "Try again"
+ ],
+ "*:OnMap": [
+  "See on VibeMap"
+ ],
+ "*:Onboarding": [
+  "Get started",
+  "Next",
+  "Skip"
+ ],
+ "*:OneTapAsk": [
+  "Answer",
+  "Ask about this",
+  "Ask this shop",
+  "Back to shops",
+  "Cancel request",
+  "Close",
+  "Find shops",
+  "I can’t do it after all",
+  "Mark as done",
+  "More shops",
+  "Open chat",
+  "Requests to your shop",
+  "Save",
+  "Say no",
+  "Say yes",
+  "Send request",
+  "Show older",
+  "Tell them I saw it",
+  "Yes, cancel it"
+ ],
+ "*:OpenInPlayer": [
+  "Keep playing while you chat",
+  "Open in the player"
+ ],
+ "*:OpenLoops": [
+  "Ask to join",
+  "Cancel",
+  "Send request"
+ ],
+ "*:OrgInvites": [
+  "Accept",
+  "Decline",
+  "Leave",
+  "Leave workspace",
+  "Stay"
+ ],
+ "*:OurApps": [
+  "Close",
+  "Compare prices",
+  "My orders and rides",
+  "Our apps"
+ ],
+ "*:OwnEmail": [
+  "Confirm",
+  "Send codes",
+  "Send new codes"
+ ],
+ "*:OwnLook": [
+  "All posts",
+  "Learn something",
+  "Near you",
+  "Open"
+ ],
+ "*:PaperAndMore": [
+  "Cancel",
+  "Choose photos",
+  "Close",
+  "Continue",
+  "Done",
+  "Next page",
+  "Take a photo"
+ ],
+ "*:Parity": [
+  "1 replay",
+  "Allow camera",
+  "Answer",
+  "Close",
+  "Decline",
+  "End call",
+  "Flip camera",
+  "Go back",
+  "Grid lines",
+  "Make the call small",
+  "Original",
+  "Retake",
+  "Seen by",
+  "Send reply",
+  "Take photo",
+  "Tap to focus",
+  "Try again",
+  "Use for a post",
+  "View once"
+ ],
+ "*:PartyJoin": [
+  "Ask to join",
+  "Join",
+  "No thanks"
+ ],
+ "*:PartyParts": [
+  "Ask or speak",
+  "Block",
+  "Block and report",
+  "Cancel",
+  "Help from a person",
+  "Invite",
+  "Let in",
+  "Mute",
+  "No",
+  "Remove",
+  "Report",
+  "Send",
+  "Send invite",
+  "Sent",
+  "Share",
+  "Sum up the chat",
+  "Unmute",
+  "Voice",
+  "Voice and video",
+  "Watch only",
+  "What are we watching?",
+  "You"
+ ],
+ "*:Passkeys": [
+  "Add a passkey",
+  "Keep it",
+  "Remove",
+  "Remove passkey",
+  "Try again"
+ ],
+ "*:PaySaved": [
+  "Add a test card",
+  "Add a test UPI",
+  "Remove"
+ ],
+ "*:PaySheet": [
+  "Close",
+  "Close payment",
+  "Pay with UPI app"
+ ],
+ "*:Payments": [
+  "See my plan",
+  "See the plans",
+  "Try again"
+ ],
+ "*:People": [
+  "Accept",
+  "Add",
+  "Anyone",
+  "Approve",
+  "Ban",
+  "Bestie",
+  "Celebrate",
+  "Connections",
+  "Decline",
+  "Inner Circle",
+  "Make owner",
+  "Members",
+  "Mood failed to send",
+  "Mood sending when online",
+  "Mood settings",
+  "More members",
+  "My Circle",
+  "My code",
+  "Remove",
+  "Remove friend",
+  "Request",
+  "Save name and about",
+  "Save rules",
+  "Share my ID link",
+  "Thanks",
+  "Unban"
+ ],
+ "*:PeopleFinder": [
+  "Find people from my contacts",
+  "Invite someone new",
+  "Let people who have my number find me",
+  "Look up this number",
+  "Scan a code",
+  "Who can find me"
+ ],
+ "*:PeopleSimple": [
+  "Accept",
+  "Add",
+  "Blocked people",
+  "Cancel",
+  "Close",
+  "Decline",
+  "Invite a friend",
+  "More",
+  "My Circle",
+  "My code",
+  "People nearby",
+  "People who want to follow you",
+  "Remove",
+  "Request",
+  "Show more",
+  "Try again",
+  "Unfollow"
+ ],
+ "*:PersonRules": [
+  "Choose one by one",
+  "Hide the list"
+ ],
+ "*:PetCare": [
+  "Ask RAJI",
+  "Check",
+  "Delete diary",
+  "Feelings, health and food",
+  "Find a vet on the map",
+  "Make a guess",
+  "That is right"
+ ],
+ "*:PetPlan": [
+  "Add",
+  "Care list",
+  "Care list, weight and help",
+  "Delete",
+  "Done",
+  "Find a vet on the map",
+  "Make notice",
+  "No, thanks",
+  "Save",
+  "Share",
+  "Stop helping",
+  "Take out",
+  "Vet visit",
+  "Yes, I'll help",
+  "You are asked to help"
+ ],
+ "*:PhoneAccounts": [
+  "Add a number",
+  "Allow",
+  "Keep",
+  "Refuse",
+  "Try again",
+  "Yes, remove"
+ ],
+ "*:PhoneFirst": [
+  "6-digit code",
+  "Add an email now, so you can get back in if you lose your number",
+  "Back",
+  "Send a new code",
+  "Use",
+  "Use email, @ID or a passkey instead"
+ ],
+ "*:PhotoEdit": [
+  "Magic"
+ ],
+ "*:PhotoMaker": [
+  "Change photo",
+  "Choose a photo",
+  "Save PDF",
+  "Save picture",
+  "Save short video",
+  "Take a photo",
+  "Use in a post"
+ ],
+ "*:PlaceFind": [
+  "Clear",
+  "Find these places",
+  "No",
+  "Pick for me",
+  "Stop picking for me",
+  "Yes, pick for me"
+ ],
+ "*:PlaceReviews": [
+  "Change my review",
+  "Send my review"
+ ],
+ "*:PlaceSuggest": [
+  "Add a missing place",
+  "Cancel",
+  "Report a mistake",
+  "Send"
+ ],
+ "*:PlanBuy": [
+  "Check the code",
+  "Get the pass",
+  "Have a code?"
+ ],
+ "*:PlanPause": [
+  "Not now",
+  "Pause",
+  "Pause my plan",
+  "Start my plan again"
+ ],
+ "*:PlanSeats": [
+  "Give a seat",
+  "Remove",
+  "Yes, take it back"
+ ],
+ "*:PlanTrial": [
+  "Start now"
+ ],
+ "*:PlannedStrip": [
+  "Back",
+  "Cancel",
+  "Delete",
+  "Edit",
+  "Save"
+ ],
+ "*:PlayAgain": [
+  "Play again"
+ ],
+ "*:PlayerHost": [
+  "Done",
+  "Player settings",
+  "Try again"
+ ],
+ "*:PlayerSettings": [
+  "Choose videos or songs",
+  "Clear this list",
+  "Sound and picture",
+  "Videos and songs on this phone"
+ ],
+ "*:PostArchive": [
+  "Show on profile again"
+ ],
+ "*:PostKinds": [
+  "Answer this question"
+ ],
+ "*:PostMedia": [
+  "Add line",
+  "Auto captions from speech",
+  "Chosen",
+  "Focus",
+  "Focus on",
+  "Moment playing. Play the whole Drop",
+  "Next",
+  "Previous",
+  "Remove",
+  "Save",
+  "Save captions",
+  "Show all",
+  "Suggest covers",
+  "Swap the two photos",
+  "Translate my captions",
+  "Use",
+  "Use the captions made for you",
+  "Use this moment"
+ ],
+ "*:PostR72": [
+  "Allow reposts of this Drop",
+  "Ask to tag",
+  "No thanks",
+  "Remove",
+  "Repost",
+  "Reposts allowed. Tap to stop",
+  "Show me tagged",
+  "Tap where the person is"
+ ],
+ "*:PostSelfie": [
+  "React with a selfie"
+ ],
+ "*:PosterMaker": [
+  "Change photo",
+  "Post poster"
+ ],
+ "*:Premieres": [
+  "1 day",
+  "Close",
+  "End premiere",
+  "Hide",
+  "Open the Drop",
+  "Plan one",
+  "Plan premiere",
+  "Report",
+  "Send",
+  "Tap again to end it for everyone"
+ ],
+ "*:Privacy": [
+  "Deactivate for now",
+  "Delete my account instead"
+ ],
+ "*:PrivacyCheckup": [
+  "Dismiss",
+  "Fix it",
+  "Off — anyone with your code could sign in",
+  "On",
+  "Try again"
+ ],
+ "*:Pro": [
+  "Add a file",
+  "Add a service",
+  "Business account",
+  "Close",
+  "Companies",
+  "Continue",
+  "Edit profile",
+  "Find jobs",
+  "Get verified",
+  "Get verified (optional)",
+  "Hiring",
+  "Jobs near me",
+  "Local updates",
+  "Mark replied",
+  "Meetings",
+  "My applications",
+  "My business",
+  "My services",
+  "Post a job",
+  "Professional profile",
+  "Reply",
+  "Request booking",
+  "Save",
+  "Save and get verified (optional)",
+  "Send",
+  "Send an enquiry",
+  "Send for review",
+  "Send reply",
+  "Set up an interview",
+  "Verified ✓",
+  "Workspace invitations"
+ ],
+ "*:ProfileParts": [
+  "Arrange my posts",
+  "Business or creator account",
+  "Find people from my contacts",
+  "Private account",
+  "Show me how others see it",
+  "Show this line",
+  "Take it away",
+  "What others see"
+ ],
+ "*:ProfileSong": [
+  "Find",
+  "Remove song"
+ ],
+ "*:ProfileTabs": [
+  "Show more"
+ ],
+ "*:ProfileTools": [
+  "More"
+ ],
+ "*:PromoInterstitial": [
+  "Skip ad"
+ ],
+ "*:PromoLooks": [
+  "Next page",
+  "Previous page"
+ ],
+ "*:PromoSlot": [
+  "Hide promo",
+  "Open"
+ ],
+ "*:PublicGroups": [
+  "All",
+  "Ask to join",
+  "Join",
+  "More",
+  "Open"
+ ],
+ "*:PushBundles": [
+  "Only by time"
+ ],
+ "*:QrJoin": [
+  "Allow the camera to scan",
+  "Ask to join",
+  "Decline",
+  "Join",
+  "Join code",
+  "Let in",
+  "Old code stops · Reset?",
+  "Open",
+  "Request code",
+  "Reset",
+  "Scan another",
+  "Turn off"
+ ],
+ "*:QrSignIn": [
+  "Show a new code",
+  "Sign in"
+ ],
+ "*:QuickTaps": [
+  "Edit quick taps"
+ ],
+ "*:QuietNights": [
+  "As usual",
+  "No quiet hours",
+  "Own times"
+ ],
+ "*:RadiusMap": [
+  "Smaller circle",
+  "Wider circle"
+ ],
+ "*:RajiAsk": [
+  "Ask",
+  "Find a vet on the map",
+  "Hold to talk",
+  "Open Find people",
+  "Open Help",
+  "Open my travel list",
+  "Open on the map",
+  "Open Pet Corner",
+  "Open the emergency page",
+  "Open the maker",
+  "Open the map",
+  "RAJI settings",
+  "Start directions",
+  "Use my place for this answer",
+  "Why did I get that notification?"
+ ],
+ "*:RajiBusiness": [
+  "Copy",
+  "Draft a reply",
+  "Remove",
+  "Save this answer",
+  "Show today",
+  "Write it",
+  "Your own answers"
+ ],
+ "*:RajiCallLayer": [
+  "Ask to add RAJI",
+  "Close",
+  "Make the summary",
+  "No",
+  "Stop RAJI",
+  "Yes"
+ ],
+ "*:RajiDraft": [
+  "Ask RAJI for a draft",
+  "Close",
+  "Draft again",
+  "Draft it"
+ ],
+ "*:RajiMarketing": [
+  "Use it",
+  "Use these words",
+  "Write three lines"
+ ],
+ "*:RajiTalk": [
+  "End",
+  "Let me speak",
+  "Microphone off",
+  "Microphone on",
+  "No",
+  "RAJI settings",
+  "Start talking",
+  "Try again",
+  "Type instead",
+  "Yes, save it"
+ ],
+ "*:ReactionSheet": [
+  "All",
+  "Choose packs",
+  "Close reactions",
+  "Done"
+ ],
+ "*:ReadTranslate": [
+  "Read aloud",
+  "See translation",
+  "Show original"
+ ],
+ "*:Recall": [
+  "Clear Recall"
+ ],
+ "*:RecipeSave": [
+  "Add your photo",
+  "Remove photo",
+  "Save as picture or PDF",
+  "Save PDF",
+  "Save picture"
+ ],
+ "*:RegionalHoods": [
+  "Open",
+  "Save region"
+ ],
+ "*:ReportFlag": [
+  "Report"
+ ],
+ "*:RjiCreate": [
+  "Copy",
+  "Copy script",
+  "Copy subtitles (SRT)",
+  "Create with RAJI",
+  "Make a video plan",
+  "Post this now",
+  "Write a draft"
+ ],
+ "*:RjiLeads": [
+  "Save my line"
+ ],
+ "*:RjiOutreach": [
+  "Approve and send",
+  "Edit",
+  "Find businesses and write drafts",
+  "Keep my wording",
+  "Outreach",
+  "Save what I offer",
+  "Skip",
+  "Write one follow-up draft"
+ ],
+ "*:RjiPanel": [
+  "Add",
+  "Archive",
+  "Archived",
+  "Cancel",
+  "Conversations",
+  "Delete",
+  "Edit",
+  "Export",
+  "Forget",
+  "Forget all",
+  "No memory",
+  "Pin",
+  "Plan the edit",
+  "Read aloud",
+  "Rename",
+  "Save",
+  "Unarchive",
+  "Unpin",
+  "Until I delete it",
+  "Use memory"
+ ],
+ "*:RoadReports": [
+  "Cancel",
+  "Report a road problem",
+  "Send report"
+ ],
+ "*:RoomThemePicker": [
+  "No theme"
+ ],
+ "*:RouteGuard": [
+  "Go back"
+ ],
+ "*:Saathi": [
+  "Delete this conversation",
+  "Helpful",
+  "Not helpful",
+  "Send",
+  "Speak your question",
+  "Stop and type it in",
+  "Talk to a person",
+  "Yes, share this chat with our team"
+ ],
+ "*:SafetyCentre": [
+  "Blocked people",
+  "My reports",
+  "Privacy",
+  "Report something",
+  "Security centre",
+  "SOS Lane",
+  "Start account recovery"
+ ],
+ "*:SafetyNumber": [
+  "Clear verification",
+  "Hide my code",
+  "Scan their code",
+  "Show my code",
+  "Stop scanning",
+  "This matches their screen"
+ ],
+ "*:ScamShield": [
+  "Ask them",
+  "Block and report",
+  "Change",
+  "Choose a friend",
+  "I know this person",
+  "No",
+  "Remove",
+  "Stop",
+  "Yes"
+ ],
+ "*:ScriptOnScreen": [
+  "Cancel",
+  "Pause the words",
+  "Roll the words",
+  "Use this script"
+ ],
+ "*:ScrollHost": [
+  "Back to top"
+ ],
+ "*:SealedOnceView": [
+  "Close",
+  "Report"
+ ],
+ "*:SearchAll": [
+  "Ask RAJI",
+  "Clear history",
+  "Private search",
+  "Report",
+  "Show more",
+  "Try again"
+ ],
+ "*:SearchEntry": [
+  "Search"
+ ],
+ "*:Security": [
+  "Confirm",
+  "Remove PIN",
+  "Save PIN",
+  "Try again"
+ ],
+ "*:SeekBar": [
+  "Pause",
+  "Play"
+ ],
+ "*:SettingsBackup": [
+  "Back up my settings",
+  "Choose the file",
+  "Not now",
+  "Save and choose where",
+  "Use these settings"
+ ],
+ "*:ShareProfileCard": [
+  "Copy link",
+  "Forward in Hush",
+  "Share"
+ ],
+ "*:ShopVehicles": [
+  "Add a picture",
+  "Add a vehicle",
+  "Cancel",
+  "Change",
+  "Change picture",
+  "Hide for now",
+  "Near me",
+  "Place is set. Set again",
+  "Remove",
+  "Save",
+  "Show again",
+  "Tap again to remove",
+  "Use this place",
+  "Write to the shop"
+ ],
+ "*:ShopVisits": [
+  "Check and use",
+  "Hide my code",
+  "Hide the code",
+  "Make a code",
+  "No",
+  "Remove",
+  "Save to print",
+  "Send for review",
+  "Show my code",
+  "Show the code",
+  "Stop offers from this shop",
+  "Take back",
+  "Yes, count it"
+ ],
+ "*:SideGate": [
+  "Open settings"
+ ],
+ "*:SignIn": [
+  "Back",
+  "Change",
+  "Change details",
+  "Check your code",
+  "Claim your @ID",
+  "Demo mode — code",
+  "Lost access to your email?",
+  "Need help? Help centre",
+  "No SMS or email? Use my other device",
+  "One more step",
+  "One-time code",
+  "Resend",
+  "Resend code",
+  "Send a new request",
+  "Send approval request",
+  "Send codes",
+  "Send login code",
+  "Server:",
+  "Sign in",
+  "Sign in with a password",
+  "Sign in with your @ID",
+  "Start over",
+  "Test connection",
+  "Use",
+  "Use a code by SMS or email instead",
+  "Use a passkey",
+  "Use your mobile number",
+  "Use your other device",
+  "Verify & continue",
+  "Verify & create account",
+  "Verify & sign in",
+  "Verify email & phone"
+ ],
+ "*:SignInPromo": [
+  "Hide promo"
+ ],
+ "*:Signature": [
+  "Delete Echo",
+  "Hold to record an Echo",
+  "Pause Canvas audio",
+  "Play Canvas audio",
+  "Replies to this Echo",
+  "Streamdial"
+ ],
+ "*:SkySignIn": [
+  "6-digit code",
+  "New to LoopVib?",
+  "Send code",
+  "Use",
+  "Use a different number or email",
+  "Verify"
+ ],
+ "*:SkylineProfileCard": [
+  "Change photo"
+ ],
+ "*:SocOriginals": [
+  "Color Day Drop",
+  "Post in today's colour",
+  "Report",
+  "See their Drop",
+  "Send a cheer",
+  "Send cheer"
+ ],
+ "*:Social": [
+  "Advertise this Drop · Adforge campaign",
+  "Analytics · reach over time",
+  "Archive · only you can see it",
+  "Ask for a Loop Battle",
+  "Ask them to take it down",
+  "Boost this · reach more people",
+  "Boost this Blink",
+  "Close",
+  "Continue ›",
+  "Create a story",
+  "Create together",
+  "Delete post",
+  "Drop tools",
+  "Early access for paying fans",
+  "Edit post · caption, photos, videos",
+  "End early access now",
+  "Fewer posts about",
+  "Green screen",
+  "More reactions",
+  "Mute",
+  "Next Blink",
+  "Not interested in this post",
+  "Open Blink Chain",
+  "Pairclip with this video",
+  "Pin to profile (Pin 3)",
+  "Post comment",
+  "Post options",
+  "Private link · ends by itself",
+  "React",
+  "Reply in Chat",
+  "Save (long-press for Save Stack)",
+  "Secret code",
+  "Send to chat (long-press: Hop Share to your latest chat)",
+  "Share",
+  "Show less from",
+  "Skip",
+  "Slow Magic",
+  "Tune your Streamdial on Home →",
+  "Turn off boosted posts",
+  "Undo",
+  "Undo archive",
+  "Why am I seeing this?"
+ ],
+ "*:SocialExtras": [
+  "A photo comment",
+  "Back to newest first",
+  "Cancel",
+  "Choose a video",
+  "Join it to the comment",
+  "Record",
+  "Try again"
+ ],
+ "*:SocialMore": [
+  "1 day",
+  "3 days",
+  "7 days",
+  "Ask",
+  "Change the code",
+  "End it now",
+  "Lock this post",
+  "Make one from a photo",
+  "No thanks",
+  "Open",
+  "Opens with a secret code",
+  "Remove",
+  "Remove this photo sticker",
+  "See and change who can open it",
+  "Send",
+  "Send this photo sticker",
+  "Stop for both of us",
+  "Stop the code",
+  "Take it back",
+  "Yes, start"
+ ],
+ "*:SoundControls": [
+  "Change",
+  "Choose Voice Isolation",
+  "Close sound",
+  "Done",
+  "Sound"
+ ],
+ "*:SoundFromFile": [
+  "Choose a song",
+  "Choose a video",
+  "Use this part"
+ ],
+ "*:SoundSettings": [
+  "As recorded",
+  "Cleaned",
+  "Cleaning...",
+  "Record up to 15 seconds",
+  "Stop"
+ ],
+ "*:SpeakToSearch": [
+  "Hold and say what you look for"
+ ],
+ "*:Sponsored": [
+  "Ad options",
+  "Close for now",
+  "Hide this ad",
+  "Open",
+  "Why this ad"
+ ],
+ "*:StateDropdown": [
+  "Close"
+ ],
+ "*:StepUpHost": [
+  "Cancel",
+  "Confirm",
+  "Email me a code",
+  "Text me a code"
+ ],
+ "*:StickerStudio": [
+  "Save and send"
+ ],
+ "*:StoryMaker": [
+  "Map video",
+  "No sound",
+  "Not now",
+  "Play the quiz",
+  "Save all as PDF",
+  "Save as a video",
+  "Save this picture",
+  "Show me an example",
+  "Use as a story post"
+ ],
+ "*:StoryQuizPlay": [
+  "Close",
+  "Next question",
+  "Play again",
+  "See the score"
+ ],
+ "*:StudioFx": [
+  "Add a cover photo (optional)",
+  "Change cover photo",
+  "Change second photo",
+  "Check again",
+  "On a photo",
+  "On a video",
+  "Pick a song",
+  "Pick the second photo",
+  "Post as a Flick",
+  "Reaction zoom off",
+  "Reaction zoom on",
+  "Render",
+  "Side by side",
+  "Start over"
+ ],
+ "*:StudioProjects": [
+  "Cancel",
+  "Delete",
+  "Keep mine instead",
+  "My projects",
+  "New project",
+  "Open",
+  "Open the newer one",
+  "Save project",
+  "Start new"
+ ],
+ "*:StudioTools": [
+  "As it is",
+  "Choose a sound",
+  "Choose a video",
+  "Choose another file",
+  "Play",
+  "Save to my phone",
+  "Show more",
+  "Try again"
+ ],
+ "*:StudyCards": [
+  "Add card",
+  "Again",
+  "All subjects",
+  "Delete",
+  "Easy",
+  "I knew it",
+  "Keep",
+  "Off",
+  "Show the answer"
+ ],
+ "*:StyleLocks": [
+  "Remove this style",
+  "Save style",
+  "Try again"
+ ],
+ "*:SupportTickets": [
+  "Escalate (no reply after 48 h)",
+  "Glow",
+  "Hush",
+  "Not fixed? Reopen",
+  "Send reply",
+  "Send to support"
+ ],
+ "*:System": [
+  "Try again",
+  "View my public page"
+ ],
+ "*:SystemStates": [
+  "Not now",
+  "Try again",
+  "Update"
+ ],
+ "*:TabBar": [
+  "Create"
+ ],
+ "*:TabEditor": [
+  "Back to the usual order"
+ ],
+ "*:TalkWays": [
+  "Lately:"
+ ],
+ "*:TemplatePicker": [
+  "All",
+  "Back",
+  "More designs",
+  "Try again"
+ ],
+ "*:TextStylePanel": [
+  "Add your own font",
+  "Cancel",
+  "Fix spelling",
+  "I may use it, add",
+  "Keep mine",
+  "None",
+  "Plain",
+  "Remove this font",
+  "Use it"
+ ],
+ "*:TimelineSync": [
+  "Edit for me",
+  "Find highlights",
+  "Find pauses",
+  "Find scene changes",
+  "Make a teaser",
+  "Open the newer one (drops your changes here)",
+  "Post the teaser",
+  "Put on the video",
+  "Save",
+  "Suggest a look",
+  "Try again"
+ ],
+ "*:Tip": [
+  "Got it"
+ ],
+ "*:TopicPage": [
+  "Load more",
+  "Post"
+ ],
+ "*:TopicsBar": [
+  "Follow"
+ ],
+ "*:TouchLayers": [
+  "Add text",
+  "Bigger",
+  "Change the words",
+  "Delete",
+  "Done",
+  "Smaller",
+  "Turn"
+ ],
+ "*:TownBoard": [
+  "Cancel",
+  "Edit",
+  "Pin",
+  "Post",
+  "Remove",
+  "Remove comment",
+  "Save",
+  "Send",
+  "Unpin"
+ ],
+ "*:TownFiles": [
+  "Remove file",
+  "Share a file",
+  "Show more"
+ ],
+ "*:TownJoin": [
+  "I accept the rules, join",
+  "Join this Hood",
+  "Try again",
+  "Waiting for the moderators"
+ ],
+ "*:TownMedia": [
+  "Add a cover picture",
+  "Change cover",
+  "Photo",
+  "Remove cover",
+  "Share a photo or video",
+  "Show more",
+  "Video"
+ ],
+ "*:TownPolls": [
+  "Add option",
+  "All members",
+  "Cancel",
+  "Close poll",
+  "New poll",
+  "No close time",
+  "Owner and admins",
+  "Remove",
+  "Start poll"
+ ],
+ "*:Trails": [
+  "All",
+  "Mark as watched",
+  "New",
+  "Remove",
+  "Save",
+  "Started",
+  "Tap again to remove"
+ ],
+ "*:Travel": [
+  "Travel list"
+ ],
+ "*:TravelHome": [
+  "All India",
+  "Close",
+  "Find"
+ ],
+ "*:TrayGrid": [
+  "Done",
+  "Edit my tray"
+ ],
+ "*:TripCost": [
+  "Choose your state",
+  "Coming back too",
+  "Use our price"
+ ],
+ "*:Trips": [
+  "+ Stop",
+  "Add day",
+  "Add stop",
+  "Cancel",
+  "Delete stop",
+  "Delete trip",
+  "Keep it",
+  "Move down",
+  "Move up",
+  "Not there yet",
+  "Open map",
+  "Plan the empty days",
+  "Remove day",
+  "Route in Maps",
+  "Save",
+  "Set the first day",
+  "Take the place off",
+  "We were there",
+  "Yes, delete it"
+ ],
+ "*:UI": [
+  "Back",
+  "Try again"
+ ],
+ "*:UpdatesSimple": [
+  "Add a Mood",
+  "Find channels",
+  "See my Mood",
+  "Try again",
+  "Who can see my Moods"
+ ],
+ "*:VibeHubs": [
+  "Collab requests",
+  "Friends on the map",
+  "See all jobs",
+  "Start a group chat with my Circle"
+ ],
+ "*:VibeLinkCard": [
+  "Copy",
+  "End now",
+  "Make a code",
+  "Make a new code",
+  "Open chat",
+  "Share",
+  "Take it back"
+ ],
+ "*:VibeMarket": [
+  "Turn VibeMarket off for me"
+ ],
+ "*:VideoClip": [
+  "Fill the screen",
+  "Show the whole video",
+  "Turn sound off",
+  "Turn sound on"
+ ],
+ "*:VideoTimeline": [
+  "1s earlier",
+  "1s later",
+  "Apply",
+  "Choose a sound",
+  "Choose another sound",
+  "Cut this part",
+  "Delete",
+  "Duplicate",
+  "Hide",
+  "Keep this part",
+  "Lock",
+  "Longer",
+  "Redo",
+  "Restore",
+  "Share subtitle file text",
+  "Shorter",
+  "Show",
+  "Subtitles (SRT)",
+  "Subtitles (VTT)",
+  "Undo",
+  "Unlock"
+ ],
+ "*:VideoTrimSheet": [
+  "Cancel",
+  "Send as is",
+  "Send trimmed video"
+ ],
+ "*:VoiceBits": [
+  "Remove",
+  "Stop and save"
+ ],
+ "*:VoiceFx": [
+  "Normal",
+  "Not now",
+  "Publish",
+  "Publish without the effect"
+ ],
+ "*:VoiceNote": [
+  "Pause voice note",
+  "Play voice note",
+  "Voice speed"
+ ],
+ "*:Volleyball": [
+  "Jump",
+  "Move back",
+  "Move left",
+  "Move right",
+  "Move to the net",
+  "Play again",
+  "Serve",
+  "Try again"
+ ],
+ "*:Wallpaper": [
+  "Use my own photo"
+ ],
+ "*:WaysToGo": [
+  "Directions in your map app",
+  "Swap"
+ ],
+ "*:WellbeingNudge": [
+  "Dismiss"
+ ],
+ "*:Winners": [
+  "Apply",
+  "Delete my details",
+  "Save",
+  "Send application",
+  "Withdraw"
+ ],
+ "*:WorkFee": [
+  "I’ve paid: send it",
+  "Pay and send"
+ ],
+ "*:WorldWindow": [
+  "Drop",
+  "Try again"
+ ],
+ "*:WorthIt": [
+  "Add a fact",
+  "Delete my review",
+  "Post review",
+  "Remove the product from this post",
+  "Save",
+  "Yes, remove the product"
+ ],
+ "*:WorthItLine": [
+  "WORTHIT"
+ ],
+ "*:adPicture": [
+  "Choose a photo",
+  "Choose another photo",
+  "Crop",
+  "Fit with blur",
+  "Pay and continue",
+  "Save to my library"
+ ],
+ "*:adsScreens": [
+  "Go to your ads",
+  "Try again"
+ ],
+ "*:appLock": [
+  "Forgot your PIN?",
+  "Sign out every account on this phone",
+  "Unlock"
+ ],
+ "*:bizTools": [
+  "Ad pictures",
+  "Add a photo (optional)",
+  "Add your photo",
+  "All of India",
+  "Change photo",
+  "Choose another state",
+  "Festival planner",
+  "Make an ad for it too",
+  "Make an offer",
+  "Make my offer",
+  "Make these posts",
+  "No end",
+  "See planned posts",
+  "Share",
+  "Show all my ads again",
+  "Start the test",
+  "Stop the test"
+ ],
+ "*:cat10kCards": [
+  "Clear",
+  "Daily",
+  "Mute 1h",
+  "Off",
+  "Save words",
+  "Unmute"
+ ],
+ "*:leadChat": [
+  "Chat in Hush",
+  "Make a Hush group for this form"
+ ],
+ "*:levels": [
+  "Add an ad group",
+  "All day",
+  "Choose hours",
+  "No name yet",
+  "Remove",
+  "Remove this group",
+  "Same place as the campaign",
+  "Save",
+  "the place you chose"
+ ],
+ "*:makerSave": [
+  "Not now"
+ ],
+ "*:media": [
+  "Close viewer",
+  "Couldn’t load. Tap to try again",
+  "Open photo",
+  "Open selfie reaction",
+  "Play the video message",
+  "Play video",
+  "Stop the video message"
+ ],
+ "*:planShare": [
+  "Add folder",
+  "All notes",
+  "Close",
+  "Keep",
+  "New folder",
+  "Remove folder",
+  "Save",
+  "Save a copy of my notes",
+  "Save copy",
+  "Share",
+  "Someone else",
+  "With my private notes"
+ ],
+ "*:readScreens": [
+  "Change budget",
+  "Close",
+  "Create a business account",
+  "Keep it as it is",
+  "Lower budget",
+  "Next",
+  "No",
+  "Raise budget",
+  "Show more",
+  "Yes, change it"
+ ],
+ "*:shopAd": [
+  "Add money",
+  "Add my business",
+  "Add PAN",
+  "Add the held days",
+  "Around my shop",
+  "Back",
+  "Fill the form",
+  "Hold",
+  "Hold now",
+  "How many people?",
+  "Keep the last day",
+  "Leave it as it is",
+  "Next",
+  "PIN codes",
+  "Run again",
+  "Send ad",
+  "Stay on hold",
+  "Until I start it again",
+  "Use the full form",
+  "Where is your shop?"
+ ],
+ "*:smart": [
+  "· tap to say hi",
+  "Place Drop",
+  "Reveal Mystery Drop",
+  "What’s near"
+ ],
+ "*:ui": [
+  "Back",
+  "Notifications",
+  "Your Hush profile"
+ ],
+ "*:vault": [
+  "Delete digit",
+  "Go back",
+  "Load my chats",
+  "Lock",
+  "Skip decoy PIN",
+  "Try again"
+ ],
+ "AccountStanding": [
+  "Appeal",
+  "Cancel",
+  "Continue to LoopVib",
+  "Send appeal",
+  "Sign in with a code to appeal",
+  "Sign out",
+  "Try again"
+ ],
+ "Accounts": [
+  "Add account",
+  "Limit reached — remove one to add",
+  "Remove from this device",
+  "Switch"
+ ],
+ "AdPreferences": [
+  "Show again"
+ ],
+ "AdsWebsite": [
+  "· one time · incl. GST",
+  "‹ All campaigns",
+  "+ Sign in to another business account",
+  "Ad groups",
+  "Ad picture",
+  "Add",
+  "Add an ad group",
+  "Add branch",
+  "Add brand",
+  "Add creative",
+  "Add my own time",
+  "Add note",
+  "Add PIN",
+  "Add this area",
+  "Add words",
+  "Advanced",
+  "All day",
+  "All help pages",
+  "All India",
+  "Approve",
+  "Archive",
+  "Around here",
+  "Ask",
+  "Ask for a check",
+  "Ask for access",
+  "Ask to move it",
+  "Back",
+  "Back to billing",
+  "Back to sign in",
+  "Bring back",
+  "Build one in a campaign",
+  "Cancel",
+  "Change",
+  "Change budget",
+  "Change the time",
+  "Chat with this lead",
+  "Check again",
+  "Check the parts",
+  "Choose hours",
+  "Clear",
+  "Clear filters",
+  "Clear selection",
+  "Close",
+  "Close form",
+  "Confirm",
+  "Connect company sign-in",
+  "Continue it",
+  "Count one",
+  "Create a key",
+  "Create business account",
+  "Create draft",
+  "Create form",
+  "days",
+  "Delete",
+  "Desktop view",
+  "Details",
+  "Disconnect",
+  "Dismiss",
+  "Dispute",
+  "Download list",
+  "Draft with RAJI",
+  "Duplicate",
+  "Easy ad",
+  "Edit",
+  "Edit note",
+  "Email me a code instead",
+  "Empty",
+  "End test",
+  "Erase marked",
+  "Estimate audience",
+  "Everything (21 steps)",
+  "Excel",
+  "Exclude",
+  "Export all campaigns (CSV)",
+  "Export CSV",
+  "Festival planner",
+  "Fill the form",
+  "Find words",
+  "Forgot password?",
+  "Full report",
+  "Full report CSV",
+  "Get ideas from RAJI",
+  "Get web link",
+  "Give it back",
+  "Go to my company’s sign-in",
+  "Hide",
+  "Hide the page",
+  "Hold",
+  "Hold until then",
+  "I have saved it",
+  "I will answer",
+  "in all",
+  "Include",
+  "Invite people who answered",
+  "Keep for later",
+  "Keep the old key",
+  "Load more",
+  "Make a Hush group for this form",
+  "Make a key",
+  "Make a new key",
+  "Make an ad",
+  "Make an offer",
+  "Make my ad",
+  "Make these posts",
+  "Menu",
+  "New campaign",
+  "New form",
+  "New key",
+  "Next",
+  "Next month",
+  "No free seats",
+  "No name yet",
+  "Not a real enquiry?",
+  "Not now",
+  "Open",
+  "Open payment again",
+  "Paint what to keep",
+  "Paint what to take away",
+  "Pause",
+  "Pay",
+  "Pay (test)",
+  "Pay and continue",
+  "PDF",
+  "Phone view",
+  "Plan",
+  "Post now",
+  "Post on Glow",
+  "Posted",
+  "Previous month",
+  "Print / save as PDF",
+  "Quick setup",
+  "Refresh",
+  "Refresh balance",
+  "Refresh wallet",
+  "Refuse",
+  "Remove",
+  "Remove photo",
+  "Remove the area",
+  "Remove the times",
+  "Remove this",
+  "Remove this font",
+  "Remove this group",
+  "Remove this photo",
+  "Remove words",
+  "Rename",
+  "Reopen",
+  "Replace the key",
+  "Request refund",
+  "Resume",
+  "Revoke",
+  "Run again now",
+  "Save",
+  "Save address",
+  "Save all four sizes",
+  "Save and send for checking",
+  "Save as a poster (PDF)",
+  "Save as audience",
+  "Save branch",
+  "Save budget",
+  "Save campaign",
+  "Save changes",
+  "Save creative",
+  "Save draft",
+  "Save note",
+  "Save payment",
+  "Save picture",
+  "Save settings",
+  "Save to my library",
+  "Save video",
+  "Save words",
+  "Search",
+  "See the price",
+  "Send",
+  "Send a test",
+  "Send appeal",
+  "Send code",
+  "Send dispute",
+  "Send for approval",
+  "Send for checking",
+  "Send for review",
+  "Send invitation",
+  "Send invite",
+  "Send me a code",
+  "Send reply",
+  "Send request",
+  "Send test",
+  "Send to support",
+  "Set a budget",
+  "Set new password",
+  "Share it",
+  "Show a new code",
+  "Show all",
+  "Show all campaigns",
+  "Show all my ads again",
+  "Show more",
+  "Show my area",
+  "Show phone and email",
+  "Show the page",
+  "Sign in",
+  "Sign in with a QR code",
+  "Sign in with my company",
+  "Sign out",
+  "Sign out all other devices",
+  "Sign out everywhere",
+  "Smaller circle",
+  "Start again",
+  "Start fresh",
+  "Start over",
+  "Start test",
+  "Start the paused parts again",
+  "Start the test",
+  "Start Trustcheck",
+  "Stop",
+  "Stop all parts",
+  "Stop the test",
+  "Submit for review",
+  "Switch business",
+  "Take back",
+  "Take back open invitations",
+  "Take the mark off this ad",
+  "This month",
+  "Try again",
+  "Turn off",
+  "Turn on",
+  "Undo",
+  "Undo touch-up",
+  "Update",
+  "Use",
+  "Use a code or password instead",
+  "Use a password instead",
+  "Use code",
+  "Use my location",
+  "Use the standard look",
+  "Use this area",
+  "Use this package",
+  "Verify",
+  "Wider circle",
+  "Write it by hand",
+  "Yes, replace the key",
+  "Zoom in",
+  "Zoom out"
+ ],
+ "Archive": [
+  "Never suggest again",
+  "Retry as clone"
+ ],
+ "BackstagePass": [
+  "My plan",
+  "Try again"
+ ],
+ "Badges": [
+  "Apply",
+  "Open Trust & seals",
+  "Withdraw"
+ ],
+ "BlinkArchive": [
+  "Glints",
+  "Load older",
+  "Save highlight"
+ ],
+ "BlinkStickersEdit": [
+  "Add option",
+  "Add sticker",
+  "Correct",
+  "Mark correct",
+  "Remind me",
+  "Send"
+ ],
+ "Blog": [
+  "Fresh Wire",
+  "Hush Notes",
+  "The Loopdown"
+ ],
+ "BoostCreate": [
+  "Add funds in Ads Manager",
+  "Open Ads Manager",
+  "See my boosts"
+ ],
+ "BoostDetail": [
+  "Stop boost"
+ ],
+ "BubbleMojiGallery": [
+  "Close"
+ ],
+ "Business": [
+  "Account mode",
+  "Billing & invoices",
+  "Create business",
+  "Leads",
+  "New campaign",
+  "Pay",
+  "RAJI suggests an audience, budget and ad text"
+ ],
+ "BusinessBilling": [
+  "Close",
+  "Save billing"
+ ],
+ "BusinessCampaign": [
+  "Cancel",
+  "Pause",
+  "Resume",
+  "Submit for review"
+ ],
+ "Calendar": [
+  "Add",
+  "Anniversary",
+  "Birthday",
+  "Event"
+ ],
+ "CallLog": [
+  "Call summaries",
+  "Find people",
+  "New call",
+  "Planned",
+  "Show older calls",
+  "Try again",
+  "Unknown"
+ ],
+ "Capsules": [
+  "Delete",
+  "My Squad",
+  "Only me",
+  "Seal capsule"
+ ],
+ "CashFlow": [
+  "Backstage Pass",
+  "My payments",
+  "Props",
+  "Shop"
+ ],
+ "ChangeEmail": [
+  "Back to sign in",
+  "Change email",
+  "Send codes",
+  "Send request",
+  "Start over"
+ ],
+ "ChangeHandle": [
+  "Change @ID"
+ ],
+ "Channel": [
+  "Delete update",
+  "Mute",
+  "Older updates",
+  "Post update",
+  "Subscribe",
+  "Unmute",
+  "Unsubscribe"
+ ],
+ "Channels": [
+  "Create channel",
+  "Start a channel",
+  "Subscribe"
+ ],
+ "ChatMedia": [
+  "File",
+  "Load older"
+ ],
+ "ChatSecurity": [
+  "Passkeys",
+  "Sign out on all devices"
+ ],
+ "CityMap": [
+  "24 hours",
+  "3D city",
+  "3D look",
+  "Clear",
+  "Close",
+  "Close directions",
+  "Directions",
+  "Directions in your map app",
+  "Drive alerts",
+  "Emergency help",
+  "Find",
+  "Flat map",
+  "Go to my place",
+  "Map data credit",
+  "Open in Google Maps",
+  "Open now",
+  "Remove from phone",
+  "Rent given",
+  "Save",
+  "Save again",
+  "Save for offline",
+  "Send in Hush",
+  "Stop",
+  "Vehicles from checked shops"
+ ],
+ "Comments": [
+  "About photo",
+  "Answer with a video",
+  "Cancel",
+  "Comments to review",
+  "Confirm delete comment",
+  "Copy comment",
+  "Delete comment",
+  "Edit comment",
+  "GIF",
+  "Glow comment",
+  "Hide replies",
+  "Load more",
+  "Photo / video",
+  "Pin comment",
+  "Post",
+  "Reply",
+  "Save",
+  "someone",
+  "Unpin comment",
+  "VibeMoji"
+ ],
+ "Connections": [
+  "Accept",
+  "Blocked accounts",
+  "Cancel request",
+  "Decline",
+  "Find from contacts",
+  "Invite a friend",
+  "Open Nearby",
+  "Remove",
+  "Tap again to remove",
+  "Tap again to unfollow",
+  "Unfollow"
+ ],
+ "ContentHub": [
+  "My tickets",
+  "Read posts & news",
+  "Report something"
+ ],
+ "Copilot": [
+  "Build package"
+ ],
+ "Copyright": [
+  "Report",
+  "Send a counter-notice",
+  "Send counter-notice"
+ ],
+ "CopyrightReport": [
+  "File notice"
+ ],
+ "CreateTown": [
+  "Start a local group",
+  "Start Hood"
+ ],
+ "CreatorHub": [
+  "LIVE LOOP",
+  "Notifications",
+  "Search",
+  "Switch"
+ ],
+ "CreatorTeam": [
+  "Invite",
+  "Leave",
+  "No thanks",
+  "Open a room with your team",
+  "Remove",
+  "Try again",
+  "Yes, join"
+ ],
+ "DailySpark": [
+  "Cheer",
+  "Edit",
+  "Post answer",
+  "Save"
+ ],
+ "DeleteAccount": [
+  "Deactivate instead",
+  "Delete my account",
+  "Download my data first",
+  "Keep my account",
+  "Send deletion request"
+ ],
+ "Devices": [
+  "Cancel",
+  "Name",
+  "Save",
+  "Send text or a file to my devices",
+  "Sign out",
+  "Sign out all other devices"
+ ],
+ "Downloads": [
+  "Cancel",
+  "Delete from phone",
+  "Open",
+  "Remove",
+  "Try again"
+ ],
+ "Drafts": [
+  "Delete draft",
+  "Make a copy",
+  "Preview, name or copy this draft",
+  "Save name"
+ ],
+ "DropSeries": [
+  "All series",
+  "Delete series",
+  "Edit",
+  "Save series"
+ ],
+ "Earnings": [
+  "Request payout"
+ ],
+ "EchoChain": [
+  "Hold to record your reply",
+  "Someone"
+ ],
+ "EditPost": [
+  "Add location",
+  "Any member",
+  "Keep editing",
+  "Save as a new version",
+  "Save changes",
+  "Timeline"
+ ],
+ "EditProfile": [
+  "Add a cover photo (optional)",
+  "Add a profile video",
+  "Badges",
+  "Change cover",
+  "Change photo",
+  "Creator Passport",
+  "Glow photo",
+  "Hush photo",
+  "Media preferences",
+  "Profile video · set",
+  "Remove",
+  "Remove cover",
+  "Save",
+  "Save profile",
+  "Saved"
+ ],
+ "Editor": [
+  "Add text",
+  "Cancel",
+  "Change choices",
+  "Delete",
+  "Extend +1s",
+  "Let viewers choose",
+  "More videos",
+  "Open Join clips",
+  "Pause",
+  "Play",
+  "Redo",
+  "Save",
+  "Split at playhead",
+  "Trim −1s",
+  "Undo",
+  "Video"
+ ],
+ "Emoji": [
+  "Add to Reaction Pack",
+  "Close",
+  "In your Reaction Pack",
+  "Set as Profile Mood"
+ ],
+ "Explore": [
+  "All",
+  "Archive",
+  "Bridge",
+  "Capsules",
+  "Constellation",
+  "Couldn't load more · Retry",
+  "Flow",
+  "Learn Route",
+  "More to explore",
+  "Show less",
+  "Sphere",
+  "Stage",
+  "Trace",
+  "VibeID",
+  "What are you looking for?"
+ ],
+ "FaceTints": [
+  "Allow camera"
+ ],
+ "FanReact": [
+  "Back",
+  "My note, questions, leave",
+  "Send reaction"
+ ],
+ "Features": [
+  "For creators",
+  "Glow and Hush",
+  "Small extras"
+ ],
+ "FocusModes": [
+  "1 hour",
+  "Reset",
+  "Turn off",
+  "Until I turn it off"
+ ],
+ "FollowRequests": [
+  "Accept",
+  "Decline"
+ ],
+ "ForgeTeam": [
+  "Allow invitations",
+  "Invite",
+  "Leave",
+  "No thanks",
+  "Remove",
+  "Try again",
+  "Turn invitations off",
+  "Yes, edit together"
+ ],
+ "GlowMessages": [
+  "Accept",
+  "Archived",
+  "Block",
+  "Close",
+  "Hide",
+  "More",
+  "Muted",
+  "New chat",
+  "Pinned",
+  "Starred messages",
+  "Try again"
+ ],
+ "GreenScreen": [
+  "Apply",
+  "Blue",
+  "Change picture",
+  "Green",
+  "Pick your picture",
+  "Remove background swap"
+ ],
+ "GroupCall": [
+  "Allow camera",
+  "Allow mic",
+  "Allow screen",
+  "Camera off",
+  "Invite to speak",
+  "Let in",
+  "Make the call small",
+  "Move to listeners",
+  "Mute",
+  "Remove",
+  "Send",
+  "Stop screen"
+ ],
+ "GroupInvites": [
+  "Decline",
+  "Join",
+  "Retry"
+ ],
+ "GuardianConsent": [
+  "Approve",
+  "Send a new code",
+  "Send code to them"
+ ],
+ "Highlights": [
+  "Delete",
+  "Move down",
+  "Move up",
+  "New"
+ ],
+ "Home": [
+  "All campaigns",
+  "Approve",
+  "Ask",
+  "Ask about your company",
+  "Company",
+  "Don't show this line",
+  "Find people",
+  "Glowplus · time capsules, thanks →",
+  "Load older posts",
+  "Look further back",
+  "Messages",
+  "Open creator insights",
+  "Open Daily Spark",
+  "Refuse",
+  "Send for review",
+  "Show more",
+  "Start paused parts",
+  "Stop all parts",
+  "Take back",
+  "Your company",
+  "Your profile"
+ ],
+ "HushAbout": [
+  "Glow Guide & House Rules",
+  "Hush Guide & House Rules",
+  "Speak Up"
+ ],
+ "HushArchive": [
+  "Unarchive"
+ ],
+ "HushBlocked": [
+  "Unblock"
+ ],
+ "HushCalls": [
+  "Ring Log"
+ ],
+ "HushCatchUp": [
+  "Catch up",
+  "Done",
+  "Off"
+ ],
+ "HushChats": [
+  "Archived chats",
+  "Clear saved copies",
+  "Export all chats",
+  "Off"
+ ],
+ "HushExtras": [
+  "Safe Arrival"
+ ],
+ "HushNotifications": [
+  "Register this device & send a test ping"
+ ],
+ "HushPrivacy": [
+  "Blocked",
+  "Creator tools",
+  "Unmute"
+ ],
+ "HushProfile": [
+  "Add a Hush-only photo",
+  "Change Hush photo",
+  "Save",
+  "Use my Glow photo instead"
+ ],
+ "HushSecurity": [
+  "Account activity",
+  "Account standing",
+  "Delete account",
+  "Download my data",
+  "Lockdown details",
+  "Sign out on all devices",
+  "Two-factor sign-in",
+  "Your devices"
+ ],
+ "HushSettings": [
+  "About Hush",
+  "Accounts",
+  "Archive",
+  "Blocked",
+  "Calls",
+  "Change @ID",
+  "Chats",
+  "Help",
+  "Hush profile",
+  "Language & region",
+  "Notifications",
+  "Privacy",
+  "Privacy checkup",
+  "Screenshot protection",
+  "Security",
+  "Storage & data"
+ ],
+ "HushStorage": [
+  "Chat settings",
+  "Outbox"
+ ],
+ "IconKit": [
+  "Close",
+  "Glow kit",
+  "Hush kit"
+ ],
+ "IdCheck": [
+  "Add my ID proof",
+  "Check again",
+  "Sign out"
+ ],
+ "InviteLink": [
+  "Copy link",
+  "Keep this one",
+  "Make a new code",
+  "Save",
+  "Share my invite",
+  "Take it back"
+ ],
+ "Kudos": [
+  "Send kudos"
+ ],
+ "LeadFormFill": [
+  "Done",
+  "Send"
+ ],
+ "Learn": [
+  "Accept",
+  "Clear my lesson marks",
+  "Decline",
+  "Document summary",
+  "Done",
+  "Find the action",
+  "Find the answer",
+  "Invite",
+  "Learn RAJI",
+  "Leave this team",
+  "Mark done",
+  "Meeting summary",
+  "Open it",
+  "Open my reminders",
+  "Phone actions",
+  "Photo and video tools",
+  "RAJI settings",
+  "RAJI tools",
+  "Remove",
+  "Search videos",
+  "See plans",
+  "Take me there",
+  "Team seats",
+  "Try it",
+  "Use in Create",
+  "Video"
+ ],
+ "LearnRouteDetail": [
+  "Send in Hush"
+ ],
+ "LearnRouteList": [
+  "All"
+ ],
+ "Library": [
+  "Core identity",
+  "Discard and record again",
+  "Mark core identity",
+  "Memory Graph",
+  "Post audio",
+  "Record",
+  "Remove",
+  "Save to sound library",
+  "Selected for your next post",
+  "Send appeal",
+  "Sound library",
+  "Start recording",
+  "Stop recording",
+  "Try again",
+  "Use this sound",
+  "Your Brain Map"
+ ],
+ "LifeReel": [
+  "Bucket list",
+  "Create share",
+  "Download PDF",
+  "PDF",
+  "Share",
+  "Share again"
+ ],
+ "Live": [
+  "▲ Upvote",
+  "▲ Upvoted",
+  "Add",
+  "Add option",
+  "Announce",
+  "Answered",
+  "Ask",
+  "Audio room",
+  "Cancel",
+  "Close vote",
+  "Copy link",
+  "Done",
+  "End live",
+  "Everyone",
+  "Followers",
+  "Go live",
+  "Hide",
+  "Invite as guest",
+  "Let back in",
+  "Make link",
+  "Open",
+  "Pick recording",
+  "Remind",
+  "Remind me",
+  "Reminded",
+  "Remove guest",
+  "Remove viewer",
+  "Replace vote",
+  "Send",
+  "Send it",
+  "Start live",
+  "Start vote",
+  "Take back",
+  "VibeStage",
+  "Video"
+ ],
+ "LoopDetail": [
+  "Add Version B for side-by-side test",
+  "Archive",
+  "Clone Loop",
+  "Draft Bridge",
+  "Invite link",
+  "Pin",
+  "Release gate",
+  "Report, questions and members"
+ ],
+ "Loops": [
+  "I have an invite code",
+  "Loop Battles",
+  "New Loop",
+  "Open Loops"
+ ],
+ "MakeCamera": [
+  "Allow camera",
+  "Close camera",
+  "Photo",
+  "Record video",
+  "Stop recording",
+  "Switch camera",
+  "Take photo",
+  "Video",
+  "Zoom"
+ ],
+ "MediaLibrary": [
+  "Close",
+  "Manage downloads"
+ ],
+ "Memory": [
+  "Edit",
+  "Save a backup of your Brain Map",
+  "Save correction"
+ ],
+ "MoodDrop": [
+  "Drop my mood"
+ ],
+ "MoodSettings": [
+  "Delete my current Moods",
+  "Keep them"
+ ],
+ "Motion": [
+  "Flicks",
+  "Make it small",
+  "RAJI help",
+  "Videos"
+ ],
+ "MyData": [
+  "Download my data",
+  "Download who I follow"
+ ],
+ "Nearby": [
+  "Load more",
+  "Show what’s near me"
+ ],
+ "NewLoop": [
+  "Decrease",
+  "Increase",
+  "Start"
+ ],
+ "NewPost": [
+  "Add a photo (optional)",
+  "Add a photo or video",
+  "Add a sound from the library",
+  "Add caption",
+  "Add location",
+  "Align left",
+  "Align right",
+  "All",
+  "Any member",
+  "Auto",
+  "Auto Cut · 15s hook",
+  "Blink",
+  "Camera",
+  "Centre",
+  "Change",
+  "Change cover colour",
+  "Change photo",
+  "Choose",
+  "Choose somebody else",
+  "Circle only",
+  "Close",
+  "Close friends",
+  "Close post",
+  "Continue",
+  "Delete",
+  "Done",
+  "Drafts",
+  "Drop",
+  "End +1s",
+  "End −1s",
+  "Even out the volume",
+  "Everyone",
+  "Front and back photo",
+  "Gallery",
+  "Glow + website",
+  "Higher quality",
+  "It’s done",
+  "Keep it",
+  "Mark as done",
+  "Members",
+  "New post",
+  "Now",
+  "Only me",
+  "Open chat",
+  "Open the timeline",
+  "Pick",
+  "Post",
+  "Preview",
+  "Public",
+  "Publish",
+  "Quality: auto",
+  "Quiet share",
+  "Record a voice story",
+  "Redo",
+  "Reduce background noise",
+  "Remove",
+  "Remove audio",
+  "Report",
+  "Save draft",
+  "Say how it went",
+  "Schedule",
+  "Schedule, or send to a chat",
+  "Send",
+  "Share",
+  "Show more",
+  "Smaller file",
+  "Start +1s",
+  "Start −1s",
+  "Start fresh",
+  "Stop and post voice story",
+  "Studio · memes, sounds & more",
+  "Suggest hashtags and captions",
+  "Take back",
+  "Thought",
+  "Try again",
+  "Undo",
+  "Write words only"
+ ],
+ "Nominee": [
+  "Change",
+  "Remove",
+  "Save nominee"
+ ],
+ "Notes": [
+  "All",
+  "Answer",
+  "Ask",
+  "Cancel",
+  "Give kudos",
+  "Kudos given",
+  "Leave",
+  "Leave this Loop",
+  "Offer",
+  "Pick pictures",
+  "Picked",
+  "Save",
+  "Save note",
+  "Save theme",
+  "Send",
+  "Send and start again",
+  "Share the numbers",
+  "Thank"
+ ],
+ "Notifications": [
+  "Clear read notifications",
+  "Delete ping",
+  "Follow back",
+  "Follow requests",
+  "Load older notifications",
+  "Mark all read",
+  "Why did I get this?"
+ ],
+ "OneTap": [
+  "Remove",
+  "Remove it from LoopVib",
+  "Show more"
+ ],
+ "Orbit": [
+  "Comments",
+  "Hide from my list",
+  "Hide the map",
+  "Like",
+  "More",
+  "Save",
+  "Show the friend map",
+  "Stop",
+  "Stop sharing with everyone",
+  "Try again"
+ ],
+ "Outbox": [
+  "Discard",
+  "Pause",
+  "Resume",
+  "Retry",
+  "Try sending now"
+ ],
+ "PageView": [
+  "Following this page",
+  "Open a Speak Up ticket",
+  "Tell me when this page changes"
+ ],
+ "Passport": [
+  "Save as PDF",
+  "Save as picture",
+  "Share profile link"
+ ],
+ "PaymentResult": [
+  "Check again",
+  "Help with this payment",
+  "Open as PDF",
+  "Open payment again",
+  "Proforma invoice (PDF)",
+  "Try again"
+ ],
+ "Payout": [
+  "Max",
+  "Retry"
+ ],
+ "PayoutDetails": [
+  "Cancel",
+  "Change details",
+  "Send for review"
+ ],
+ "Personas": [
+  "Save Personas"
+ ],
+ "PlaceBlinks": [
+  "Blink",
+  "Try again"
+ ],
+ "PostQr": [
+  "Copy link",
+  "Scan a code",
+  "Share outside the app"
+ ],
+ "PrivacyDashboard": [
+  "Change privacy settings",
+  "Delete my account",
+  "Download my data",
+  "Manage devices",
+  "Wellbeing"
+ ],
+ "PrivateChatSettings": [
+  "Lock now",
+  "Save PIN"
+ ],
+ "PrivateUnlock": [
+  "Forgot PIN? Use recovery code",
+  "Unlock",
+  "Use my PIN"
+ ],
+ "ProductView": [
+  "Buy",
+  "Get it",
+  "Open your file",
+  "Post review"
+ ],
+ "ProfessionDocs": [
+  "Clear my profession"
+ ],
+ "Profile": [
+  "Ads Manager",
+  "Edit profile",
+  "Learn Route",
+  "My Stash",
+  "New post",
+  "Open Hush",
+  "Personas",
+  "Promote my profile",
+  "Search",
+  "Settings",
+  "Share profile",
+  "Tools",
+  "Yearbook"
+ ],
+ "Props": [
+  "Share in another app"
+ ],
+ "QrPairApprove": [
+  "Approve",
+  "Close",
+  "Deny"
+ ],
+ "ReleaseGate": [
+  "Archive from public · keep private"
+ ],
+ "SafeArrival": [
+  "+1 hour",
+  "+15 min",
+  "Back",
+  "Call 112",
+  "Cancel",
+  "Choose someone else",
+  "I’ve arrived safely",
+  "Start Safe Arrival",
+  "Try again"
+ ],
+ "SaveStack": [
+  "Create",
+  "Done",
+  "Leave",
+  "Share with friends"
+ ],
+ "Scheduled": [
+  "Cancel",
+  "Change time",
+  "Keep time",
+  "New post",
+  "Post now",
+  "Try again"
+ ],
+ "ScriptTogether": [
+  "All scripts",
+  "Create",
+  "Keep mine",
+  "Save",
+  "Take theirs"
+ ],
+ "Search": [
+  "★ Saved — tap to remove",
+  "☆ Save this search",
+  "Clear search",
+  "Try again"
+ ],
+ "SecurityCenter": [
+  "Account activity",
+  "Account standing",
+  "Accounts on your number",
+  "App PIN",
+  "Delete account",
+  "Download my data",
+  "Passkeys",
+  "Password",
+  "Phone number",
+  "Sign in another device",
+  "Sign-in email",
+  "Two-factor sign-in",
+  "Your devices"
+ ],
+ "SendToDevices": [
+  "Copy",
+  "Download",
+  "Paste",
+  "Send",
+  "Send a photo or video"
+ ],
+ "Settings": [
+  "Account",
+  "Account activity",
+  "Account standing",
+  "Add",
+  "Add a person",
+  "Add rule",
+  "Ads Manager",
+  "Advertising assistant",
+  "Always",
+  "Approve each",
+  "Ask",
+  "Ask me first",
+  "Auto",
+  "Automatic",
+  "Cancel",
+  "Cancel my plan at its end date",
+  "Change",
+  "Change this setting",
+  "Check",
+  "Choose my photo",
+  "Confirm",
+  "Connect",
+  "Connected apps",
+  "Consent records",
+  "Copy",
+  "Delete",
+  "Delete account",
+  "Delete from this phone",
+  "Delete sample",
+  "Discard",
+  "Disconnect",
+  "Download",
+  "Download my data",
+  "Edit",
+  "Emergency info",
+  "Find people by number",
+  "Forget",
+  "Go",
+  "Guardian consent",
+  "Help by RAJI",
+  "How long we keep things",
+  "Inbox",
+  "Inbox and rules",
+  "Keywords",
+  "Make a draft",
+  "Make the clip",
+  "Memory and data",
+  "Minimum payout",
+  "Muted & blocked",
+  "My account at a glance",
+  "New chat",
+  "Nominee",
+  "Not now",
+  "Off",
+  "On",
+  "Only chats I pick",
+  "Open Ads Manager",
+  "Open settings",
+  "Pairclips",
+  "Pause all automations",
+  "Photo chosen · change",
+  "Plans and billing",
+  "Post",
+  "Quick tour",
+  "RAJI settings",
+  "RAJI Shield",
+  "RAJI Studio",
+  "Read again",
+  "Record again",
+  "Record my sample",
+  "Remind me",
+  "Remove",
+  "Replay getting started",
+  "Request account deletion",
+  "Resume automations",
+  "Rules",
+  "Safety centre",
+  "Save",
+  "Save as Excel",
+  "Save as PDF",
+  "Scam Shield",
+  "Security centre",
+  "Send",
+  "Send to our team",
+  "Set up voice on this phone now",
+  "Settings",
+  "Share",
+  "Speak",
+  "Stop",
+  "Stop all RAJI activity",
+  "Stop using my cloned voice",
+  "Suggest",
+  "Suggest only",
+  "Switch off",
+  "Talk to RAJI",
+  "Tasks and reminders",
+  "Temporary chat",
+  "Trust & seals",
+  "Try again",
+  "Turn off",
+  "Two-factor sign-in",
+  "Undo",
+  "Use my own cloned voice in my clips",
+  "Use the safe reply",
+  "When I am away",
+  "Why did I get that notification?",
+  "Writing help",
+  "Yes, download",
+  "Your devices"
+ ],
+ "SlowMagic": [
+  "Apply",
+  "Ease in and out",
+  "Half speed",
+  "Make it loop",
+  "Quarter speed",
+  "Remove loop",
+  "Remove slow part"
+ ],
+ "SpeakUp": [
+  "Call 112",
+  "My tickets",
+  "New report",
+  "Send report"
+ ],
+ "Starred": [
+  "A message",
+  "All",
+  "Cancel",
+  "Load more",
+  "Save",
+  "Try again",
+  "Unstar"
+ ],
+ "Stash": [
+  "+ Sell",
+  "Buy",
+  "Close",
+  "Get",
+  "My purchases",
+  "Open",
+  "Try again"
+ ],
+ "StatusCompose": [
+  "Done",
+  "Emoji",
+  "Emoji Mood",
+  "Fewer choices",
+  "Hold the mic: tap to record",
+  "Make it by hand",
+  "More choices",
+  "Photo / Video",
+  "Photo or video",
+  "Record again",
+  "Share",
+  "Share Mood",
+  "Stop (max 60 s)",
+  "Text Mood",
+  "Voice",
+  "Voice Mood",
+  "Words"
+ ],
+ "Tasks": [
+  "Add"
+ ],
+ "Timers": [
+  "None",
+  "Stop and save"
+ ],
+ "TownRoom": [
+  "Add room",
+  "Create",
+  "End this code",
+  "Leave group",
+  "Leave Hood",
+  "Post",
+  "Remove board post",
+  "Report this group",
+  "Report this Hood",
+  "Rotate",
+  "Send",
+  "Set",
+  "Try again"
+ ],
+ "Towns": [
+  "Channels",
+  "I accept · join",
+  "I accept · request to join",
+  "Join",
+  "Public group chats",
+  "Request to join",
+  "Start a Hood",
+  "Start a local group"
+ ],
+ "TravelGuide": [
+  "All",
+  "Compare",
+  "In the comparison",
+  "Open now",
+  "Remove",
+  "Show more"
+ ],
+ "TravelList": [
+  "Add",
+  "I was there",
+  "Not visited yet",
+  "Remove",
+  "Save"
+ ],
+ "TravelPlace": [
+  "Add to a trip",
+  "Add to travel list",
+  "All",
+  "City view",
+  "On your travel list",
+  "Open map",
+  "Street view"
+ ],
+ "TrialVideos": [
+  "End the trial",
+  "My trials",
+  "Open",
+  "Share with everyone",
+  "Tap again to end",
+  "Tap again to share"
+ ],
+ "Trip": [
+  "Ask a friend",
+  "Leave this trip",
+  "Take out",
+  "Trip sheet (PDF)"
+ ],
+ "Trips": [
+  "Create trip",
+  "Join",
+  "No thanks"
+ ],
+ "Trust": [
+  "Add",
+  "Block",
+  "Blocked",
+  "My reports",
+  "Private account",
+  "Restrict",
+  "Restricted",
+  "Tap again to block"
+ ],
+ "TwoFactor": [
+  "Copy all",
+  "Copy key",
+  "I saved them",
+  "New recovery codes",
+  "Open authenticator app",
+  "Set up two-factor",
+  "Turn off",
+  "Turn on"
+ ],
+ "VibeArchive": [
+  "Drop without words",
+  "Old Moods",
+  "Saved Drops"
+ ],
+ "VibeCapsules": [
+  "Seal for a week"
+ ],
+ "VibeControl": [
+  "Try again"
+ ],
+ "VibeFlow": [
+  "Next step",
+  "Start again"
+ ],
+ "VibeId": [
+  "Everyone",
+  "Friends",
+  "Make a verify code",
+  "Nobody"
+ ],
+ "VibeSafe": [
+  "cybercrime.gov.in",
+  "Lost money? Call 1930",
+  "Privacy & safety settings",
+  "Report to LoopVib (Speak Up)"
+ ],
+ "VibeStage": [
+  "Add a scene",
+  "Add an answer",
+  "Cancel",
+  "Close the stage",
+  "Delete",
+  "Edit",
+  "Go to the viewers’ choice",
+  "Move down",
+  "Move up",
+  "New running order",
+  "Next scene",
+  "Remove",
+  "Save"
+ ],
+ "Wellbeing": [
+  "Off"
+ ],
+ "WorthIt": [
+  "Compare",
+  "Take out of the comparison",
+  "Three are being compared"
+ ],
+ "YourActivity": [
+  "Add a comment",
+  "Add yours",
+  "Be the first to join",
+  "Choose none",
+  "Close comments",
+  "Open",
+  "Remove this comment",
+  "Send comment",
+  "Show more",
+  "Whole post"
+ ]
+}

@@ -12,6 +12,7 @@ import { PrivacyCover } from './src/chat/PrivacyCover';
 import { useRealtime } from './src/lib/realtime';
 import { Platform, View, AppState, Text, Pressable, Image, Linking } from 'react-native';
 import { openIncoming } from './src/lib/links';
+import { HomeWidgetHost } from './src/components/HomeWidget';
 import { RajiSide } from './src/components/RajiSide';
 import { allowedWebTarget, allowedWebTab, webParams, startScreen } from './src/lib/webTarget';
 import { StatusBar } from 'expo-status-bar';
@@ -56,6 +57,7 @@ import { LocationConsentHost } from './src/components/LocationConsentHost';   //
 import { AnnouncementHost } from './src/components/AnnouncementHost';
 import { InAppHost } from './src/components/InAppHost';
 import { LiveShareHost } from './src/chat/LiveLocation';   // live location in a chat (liveLocation OFF): the bar while one shares
+import { KeyHost } from './src/chat/MoreChat';
 import { PromoSlot } from './src/components/PromoSlot';
 import { PromoInterstitial } from './src/components/PromoInterstitial';
 import { useVideoBars } from './src/lib/videoBars';
@@ -398,10 +400,10 @@ export default function App() {
       <AdsAboutHost />
       <WellbeingNudge />
       <PlayerHost />
-      <KindNudge /><LowBatteryHost />
+      <KindNudge /><LowBatteryHost /><HomeWidgetHost />
       <BlockedPost navigate={(r, p) => { try { (navRef as any).navigate(r, p); } catch {} }} />
       <AnnouncementHost />
-      <LiveShareHost />
+      <LiveShareHost /><KeyHost />
       <InAppHost />
       <FlashHost />
       <LeaveDialog />

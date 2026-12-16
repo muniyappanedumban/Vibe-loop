@@ -2,7 +2,7 @@
 // images: no map package, no key. Only places from the imported public list are pinned; never a person, never the phone's own position.
 import type { TravelItem } from './travel';
 
-export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; route?: boolean; cost?: boolean; roadNotes?: boolean; local?: boolean; offline?: boolean; reviews?: boolean; tilt?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; picks?: boolean; near?: { key: string; name: string }[] ; more?: { key: string; name: string }[]; filter?: { wheels: number[]; fuel: string[]; plugs: string[] } | null; emergency?: boolean; home?: boolean; mapName?: string; streets?: boolean; forYou?: boolean; ask?: boolean; /** cities in 3D (travelCity3d); null = not for this person */ city3d?: import('./city3d').City3dInfo | null };
+export type MapInfo = { tiles: { url: string; credit: string } | null; cities: { area: string; places: number; lat: number; lng: number }[]; layers: string[]; sendPlace: boolean; googleLink: boolean; googleMap: boolean; route?: boolean; cost?: boolean; go?: boolean; roadNotes?: boolean; local?: boolean; offline?: boolean; reviews?: boolean; tilt?: boolean; drive?: boolean; villages?: boolean; suggest?: SuggestKind[]; history?: boolean; picks?: boolean; near?: { key: string; name: string }[] ; more?: { key: string; name: string }[]; filter?: { wheels: number[]; fuel: string[]; plugs: string[] } | null; emergency?: boolean; home?: boolean; mapName?: string; streets?: boolean; forYou?: boolean; ask?: boolean; /** cities in 3D (travelCity3d); null = not for this person */ city3d?: import('./city3d').City3dInfo | null };
 export type At = { lat: number; lng: number };
 export type Tile = { z: number; x: number; y: number; left: number; top: number };
 export const TILE = 256, Z_MIN = 4, Z_MAX = 18;
@@ -129,7 +129,7 @@ export const CREDIT_MS = 5000;
 // Travel home (owner 14 Dec 2026, TRAVEL_14DEC 1): big buttons, and All India > state > district > town. Never asks for the person's place.
 export type HomeInfo = { mapName: string; buttons: { key: string; name: string }[]; search: boolean; streets?: boolean; forYou?: boolean; ask?: boolean; cities: { area: string; places: number }[] };
 export const HOME_ICON: Record<string, string> = { map: 'layers', fuel: 'bolt', health: 'heart', food: 'gift', views: 'compass', rental: 'motion', charge: 'bolt', public: 'globe', fit: 'motion', night: 'star',
-  travelBus: 'layers', travelMetro: 'layers', emergency: 'shield', list: 'bookmark', trips: 'calendar', cost: 'cash', local: 'book', drive: 'bolt' };
+  travelBus: 'layers', travelMetro: 'layers', emergency: 'shield', list: 'bookmark', trips: 'calendar', cost: 'cash', go: 'compass', local: 'book', drive: 'bolt' };
 /** Where a home button goes: its own page, or the map opened on that group. */
 export function homeTarget(key: string, side: string): { route: string; params: Record<string, unknown> } {
   if (key === 'emergency') return { route: 'Emergency', params: { side } };
@@ -138,6 +138,7 @@ export function homeTarget(key: string, side: string): { route: string; params: 
   if (key === 'trips') return { route: 'Trips', params: { side } };
   if (key === 'local') return { route: 'LocalGuide', params: { side } };
   if (key === 'cost') return { route: 'TripCost', params: { side } };
+  if (key === 'go') return { route: 'WaysToGo', params: { side } };
   if (key === 'map') return { route: 'CityMap', params: { side } };
   return { route: 'CityMap', params: { side, layer: key.startsWith('travel') ? key : nearLayer(key) } };
 }

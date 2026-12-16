@@ -35,3 +35,22 @@ def test_rules_off_then_on(client, admin):
     h = client.get(f"/admin/ads/seen/{uid}", headers=admin).json()["events"]
     assert {e["kind"] for e in h if e["campaign"] == cid} == {"impression", "close"}
     assert client.put("/admin/ads/view-rules", headers=admin, json={"weekCap": -1}).status_code == 422
+
+
+def test_a_limit_per_kind_of_ad_counts_every_campaign_of_that_kind(client, admin):
+    from app.routes_ad_creatives import AdCreative
+    client.put("/admin/config/base", headers=admin, json={"features": {"adViewRules": True}})
+    with SessionLocal() as db:
+        uid = db.scalars(__import__("sqlalchemy").select(M.User).limit(1)).one().id; ids = []
+        for fmt in ("image", "image", "video"):
+            c = A.Campaign(advertiser_id="advx", name="Kind test", status="active", budget=1000, spent=0, start_at=M.now_ms(), end_at=M.now_ms() + 86_400_000); db.add(c); db.flush()
+            db.add(AdCreative(campaign_id=c.id, advertiser_id="advx", format=fmt, status="approved")); ids.append(c.id)
+        db.commit(); _seen(db, ids[0], uid, 2)
+    def full(i):
+        with SessionLocal() as db: return capped(db, db.get(A.Campaign, ids[i]), db.get(M.User, uid), M.now_ms())
+    assert [full(i) for i in range(3)] == [False] * 3      # no limit set: as before
+    put = lambda v: client.put("/admin/ads/view-rules", headers=admin, json={"formatDay": v}).status_code      # noqa: E731
+    assert put({"image": 2}) == 200 and [full(i) for i in range(3)] == [True, True, False]      # the second picture ad waits too, the video doesn't
+    assert put({"image": 3}) == 200 and full(1) is False
+    assert put({"nope": 1}) == 400 and put({"image": -1}) == 400
+    assert put({"image": 0}) == 200 and client.get("/admin/ads/view-rules", headers=admin).json()["settings"]["formatDay"] == {}

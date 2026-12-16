@@ -1,5 +1,5 @@
-// Pets, part 2 (owner 15 Dec 2026; switches petRoutine, petWeight, petHelp, all OFF): the owner's care list with reminders, a weight log, and Help now.
-// Only the owner opens this page. The owner writes every care item and time; the app gives no dose or schedule. A lost notice is shared by the owner only.
+// Pets, part 2 (owner 15 Dec 2026; switches petRoutine, petWeight, petHelp, petFamily, all OFF): the owner's care list with reminders, a weight log, and Help now.
+// The owner opens this page; with petFamily (OFF) also a friend who said yes, for the care list only. The owner writes every care item and time; the app gives no dose or schedule. A lost notice is shared by the owner only.
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
 import { Share, StyleSheet, Text, View } from 'react-native';
@@ -13,18 +13,18 @@ import { date, dateTime } from '../lib/locale';
 import { dueLine, planTabs, type Plan } from '../lib/petPlan';
 
 const st = liveSheet(() => StyleSheet.create({ wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }, gap: { marginBottom: S.md }, top: { marginTop: S.md }, left: { marginTop: S.sm, alignSelf: 'flex-start' }, err: { color: C.danger, marginTop: S.sm } }));
-const TAB = { routine: () => $t("app.screens.PetPlan.tab_care", "Care list"), weight: () => $t("app.screens.PetPlan.tab_weight", "Weight"), help: () => $t("app.screens.PetPlan.tab_help", "Help now") };
+const TAB = { routine: () => $t("app.screens.PetPlan.tab_care", "Care list"), weight: () => $t("app.screens.PetPlan.tab_weight", "Weight"), family: () => $t("app.screens.PetPlan.tab_family", "Family"), help: () => $t("app.screens.PetPlan.tab_help", "Help now") };
 
 /** The button on the owner's own pet. Nothing is shown while every part is off. */
 export function PetPlanEntry({ id, name }: { id: string; name: string }) {
   const nav = require('@react-navigation/native').useNavigation(); const [p, setP] = useState<Plan | null>(null);
   useEffect(() => { call<Plan>('GET', `/pets/plan/${id}`).then(setP).catch(() => setP(null)); }, [id]);
-  if (!p || !planTabs(p.parts).length) return null;
-  return <Card style={st.top}><Row icon="calendar" title={$t("app.screens.PetPlan.entry", "Care list, weight and help")} sub={p.today.length ? dueLine(p.today.length) : name} onPress={() => nav.navigate('PetPlan', { id })} /></Card>;
+  if (!p || (!planTabs(p.parts).length && !p.helper)) return null;
+  return <Card style={st.top}><Row icon="calendar" title={p.helper ? (p.helper.ok ? $t("app.screens.PetPlan.tab_care", "Care list") : $t("app.screens.PetPlan.asked_short", "You are asked to help")) : $t("app.screens.PetPlan.entry", "Care list, weight and help")} sub={p.today.length ? dueLine(p.today.length) : name} onPress={() => nav.navigate('PetPlan', { id })} /></Card>;
 }
 
 export function PetPlan({ route, navigation }: any) {
-  const id = route?.params?.id as string | undefined; const [p, setP] = useState<Plan | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState<'routine' | 'weight' | 'help' | null>(null);
+  const id = route?.params?.id as string | undefined; const [p, setP] = useState<Plan | null>(null); const [err, setErr] = useState<string | null>(null); const [tab, setTab] = useState<'routine' | 'weight' | 'family' | 'help' | null>(null);
   const load = () => { setErr(null); if (id) call<Plan>('GET', `/pets/plan/${id}`).then(setP).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(load, [id]);
   if (!id) return <Screen><Header title={$t("app.screens.PetPlan.title", "Pet care list")} /><Text style={T.small}>{$t("app.screens.PetPlan.open_first", "Open a pet from Pet Corner.")}</Text></Screen>;
@@ -34,7 +34,8 @@ export function PetPlan({ route, navigation }: any) {
     <LoadState loading={!p && !err} err={err} onRetry={load} />
     {p ? <>
       {tabs.length > 1 ? <View style={[st.wrap, st.gap, { marginTop: 0 }]}>{tabs.map(x => <Chip key={x} label={TAB[x]()} active={x === t} onPress={() => setTab(x)} />)}</View> : null}
-      {t === 'routine' ? <Routine p={p} onPlan={setP} /> : t === 'weight' ? <Weight p={p} onPlan={setP} /> : t === 'help' ? <Help p={p} toMap={() => navigation.navigate('CityMap', { side: 'glow', layer: 'near:pets' })} /> : null}
+      {p.helper ? <Helping p={p} again={load} gone={() => navigation.goBack()} /> : null}
+      {t === 'family' ? <Family p={p} onPlan={setP} /> : t === 'routine' ? <Routine p={p} onPlan={setP} /> : t === 'weight' ? <Weight p={p} onPlan={setP} /> : t === 'help' ? <Help p={p} toMap={() => navigation.navigate('CityMap', { side: 'glow', layer: 'near:pets' })} /> : null}
     </> : null}
   </Screen>;
 }
@@ -56,16 +57,46 @@ function Routine({ p, onPlan }: { p: Plan; onPlan: (p: Plan) => void }) {
       {p.today.length ? p.today.map(c => <Row key={c.id} title={c.title} sub={dateTime(c.next)} right={<Btn small title={$t("app.screens.PetPlan.done", "Done")} disabled={busy} onPress={() => done(c.id)} />} />)
         : <Text style={T.small}>{$t("app.screens.PetPlan.today_none", "Nothing due today.")}</Text>}</Card>
     <Card style={st.gap}><Text style={T.h3}>{$t("app.screens.PetPlan.all", "Care list")}</Text>
-      {p.care.map(c => <Row key={c.id} title={c.title} sub={c.every === 1 ? $t("app.screens.PetPlan.every_day", "Every day") : c.every ? $t("app.screens.PetPlan.every", "Every {n} days").replace('{n}', String(c.every)) : $t("app.screens.PetPlan.once", "Once")} right={<Btn small kind="ghost" title={$t("app.screens.PetPlan.delete", "Delete")} disabled={busy} onPress={() => del(c.id)} />} />)}
+      {p.care.map(c => <Row key={c.id} title={c.title} sub={c.every === 1 ? $t("app.screens.PetPlan.every_day", "Every day") : c.every ? $t("app.screens.PetPlan.every", "Every {n} days").replace('{n}', String(c.every)) : $t("app.screens.PetPlan.once", "Once")} right={p.helper ? undefined : <Btn small kind="ghost" title={$t("app.screens.PetPlan.delete", "Delete")} disabled={busy} onPress={() => del(c.id)} />} />)}
       {p.care.length ? null : <Text style={T.small}>{$t("app.screens.PetPlan.none", "No care items yet. Your vet's advice comes first.")}</Text>}</Card>
-    <Card style={st.gap}><Text style={T.h3}>{$t("app.screens.PetPlan.add", "Add a care item")}</Text>
+    {p.helper ? (msg ? <Text accessibilityRole="alert" style={[T.small, st.err]}>{msg}</Text> : null) : <Card style={st.gap}><Text style={T.h3}>{$t("app.screens.PetPlan.add", "Add a care item")}</Text>
       <View style={st.wrap}>{p.kinds.map(k => <Chip key={k} label={k === 'vet' ? $t("app.screens.PetPlan.vet_visit", "Vet visit") : cap(k)} active={k === kind} onPress={() => setKind(k)} />)}</View>
       <Field label={$t("app.screens.PetPlan.what", "What")} value={title} onChangeText={setTitle} maxLength={60} />
       <Field label={$t("app.screens.PetPlan.every_days", "Every how many days (0 = once)")} value={every} onChangeText={setEvery} keyboardType="number-pad" />
       <Field label={$t("app.screens.PetPlan.starts", "Starts in how many days")} value={start} onChangeText={setStart} keyboardType="number-pad" />
       <Btn style={st.top} title={$t("app.screens.PetPlan.add_btn", "Add")} disabled={busy} onPress={add} />
       <Text style={[T.tiny, st.top]}>{$t("app.screens.PetPlan.remind_note", "You get a reminder when an item is due.")}</Text>
-      {msg ? <Text accessibilityRole="alert" style={[T.small, st.err]}>{msg}</Text> : null}</Card>
+      {msg ? <Text accessibilityRole="alert" style={[T.small, st.err]}>{msg}</Text> : null}</Card>}
+  </>;
+}
+
+/** A friend's view: yes or no first, then the care list, and a way to leave. */
+function Helping({ p, again, gone }: { p: Plan; again: () => void; gone: () => void }) {
+  const { busy, msg, go } = useGo(); const ok = p.helper?.ok; const say = (yes: boolean) => go(async () => { await call('POST', `/pets/plan/${p.id}/people/answer`, { yes }); if (yes) again(); else gone(); });
+  const leave = async () => { if (await confirm({ title: $t("app.screens.PetPlan.leave_q", "Stop helping with this pet?"), message: '', ok: $t("app.screens.PetPlan.leave", "Stop helping"), destructive: true })) say(false); };
+  return <Card style={st.gap}><Text style={T.body}>{(ok ? $t("app.screens.PetPlan.you_help", "You help {name} care for this pet.") : $t("app.screens.PetPlan.asked", "{name} asks you to help care for this pet. You will see the care list, get its reminders and can mark items done.")).replace('{name}', p.helper?.owner ?? '')}</Text>
+    <View style={st.wrap}>{ok ? <Btn small kind="ghost" title={$t("app.screens.PetPlan.leave", "Stop helping")} disabled={busy} onPress={leave} />
+      : <><Btn small title={$t("app.screens.PetPlan.yes", "Yes, I'll help")} disabled={busy} onPress={() => say(true)} /><Btn small kind="ghost" title={$t("app.screens.PetPlan.no", "No, thanks")} disabled={busy} onPress={() => say(false)} /></>}</View>
+    {msg ? <Text accessibilityRole="alert" style={[T.small, st.err]}>{msg}</Text> : null}</Card>;
+}
+
+/** The owner's side: who helps, who was asked, and asking a friend. */
+function Family({ p, onPlan }: { p: Plan; onPlan: (p: Plan) => void }) {
+  const { busy, msg, go } = useGo(); const [friends, setFriends] = useState<{ id: string; name: string }[] | null>(null); const [err, setErr] = useState<string | null>(null); const people = p.people ?? [];
+  const load = () => { setErr(null); call<{ friends: { id: string; name: string }[] }>('GET', '/friends').then(r => setFriends(r.friends)).catch(e => setErr(e?.message ?? 'Could not load')); };
+  useEffect(load, []);
+  const put = (f: () => Promise<{ people: Plan['people'] }>) => go(async () => onPlan({ ...p, people: (await f()).people }));
+  const out = async (id: string) => { if (await confirm({ title: $t("app.screens.PetPlan.out_q", "Take this person out?"), message: '', ok: $t("app.screens.PetPlan.out", "Take out"), destructive: true })) put(() => call('DELETE', `/pets/plan/${p.id}/people/${id}`)); };
+  const left = (friends ?? []).filter(f => !people.some(x => x.id === f.id));
+  return <>
+    <Card style={st.gap}><Text style={T.h3}>{$t("app.screens.PetPlan.who_helps", "Who helps")}</Text>
+      {people.map(x => <Row key={x.id} title={x.name} sub={x.ok ? $t("app.screens.PetPlan.helps", "Helps") : $t("app.screens.PetPlan.waiting", "Waiting for an answer")} right={<Btn small kind="ghost" title={$t("app.screens.PetPlan.out", "Take out")} disabled={busy} onPress={() => out(x.id)} />} />)}
+      {people.length ? null : <Text style={T.small}>{$t("app.screens.PetPlan.nobody", "Nobody yet.")}</Text>}
+      <Text style={[T.tiny, st.top]}>{$t("app.screens.PetPlan.family_note", "They see the care list, get its reminders and can mark items done. They don't see the weight log.")}</Text></Card>
+    {people.length < 5 ? <Card style={st.gap}><Text style={T.h3}>{$t("app.screens.PetPlan.ask", "Ask a friend to help")}</Text>
+      <LoadState loading={!friends && !err} err={err} onRetry={load} />
+      {friends ? left.length ? <View style={st.wrap}>{left.map(f => <Chip key={f.id} label={f.name} onPress={() => { if (!busy) put(() => call('POST', `/pets/plan/${p.id}/people`, { userId: f.id })); }} />)}</View> : <Text style={T.small}>{$t("app.screens.PetPlan.no_friends", "Add friends first.")}</Text> : null}</Card> : null}
+    {msg ? <Text accessibilityRole="alert" style={[T.small, st.err]}>{msg}</Text> : null}
   </>;
 }
 

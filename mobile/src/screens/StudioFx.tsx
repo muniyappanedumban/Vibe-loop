@@ -100,7 +100,7 @@ function Effects({ navigation }: any) {
       <Btn title={busy || 'Render'} disabled={!src || !!busy || !!jobId || (op === 'preset' && !preset) || (op === 'lowerthird' && !title.trim()) || (op === 'frame' && style === 'split2' && !img)} onPress={make} style={{ marginTop: 10 }} />
     </Card>
     <BeatFinder show={show} />
-    {out ? <Card><Ev motionKey="glow.r132_studio_audio_wave" kind="slide" when={op === 'audiogram'} trigger={out}><Text style={T.h3}>{$t("app.screens.StudioFx.ready", "Ready")}</Text></Ev><Field value={caption} onChangeText={setCaption} placeholder={$t("app.screens.StudioFx.caption", "Caption")} maxLength={300} /><Btn title={$t("app.screens.StudioFx.post_as_a_flick", "Post as a Flick")} onPress={post} style={{ marginTop: 8 }} /></Card> : null}
+    {out ? <Card><Ev key={out} motionKey="glow.r132_studio_audio_wave" kind="slide" when={op === 'audiogram'}><Text style={T.h3}>{$t("app.screens.StudioFx.ready", "Ready")}</Text></Ev><Field value={caption} onChangeText={setCaption} placeholder={$t("app.screens.StudioFx.caption", "Caption")} maxLength={300} /><Btn title={$t("app.screens.StudioFx.post_as_a_flick", "Post as a Flick")} onPress={post} style={{ marginTop: 8 }} /></Card> : null}
   </Screen>{toast}</View>);
 }
 

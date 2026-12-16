@@ -1,11 +1,13 @@
 """Ads: what a campaign earned, spending that jumps, "I'll be there" on an event ad, limits on one advertiser, totals for staff (owner's texts of 8, 11 and 15 Dec;
-release 23). Nothing here is a second campaign, wallet or report: it reads ad_events, ad_conversions and the ad wallet. Five switches, all OFF:
+release 23). Nothing here is a second campaign, wallet or report: it reads ad_events, ad_conversions and the ad wallet. Seven switches, all OFF:
 
   adsEarnings       GET  /business/campaigns/{cid}/earnings    sales the business reported that were matched to this ad, against what the ad cost. Never an estimate.
   adsSpendAlert     spend_jumps(), hourly with the link check: one notice a day when today's ad spend is far above the usual day; list and rule for finance
   adsEventJoin      GET/POST /ads/creatives/{crid}/event-join   the Events goal counts these; the business sees a number, never who
   adsAccountLimits  PUT  /admin/advertisers/{aid}/limits        no new campaigns / no top-ups / wallet frozen, each with a reason
-  adsTotals         GET  /admin/ads/totals[.csv]                per advertiser and campaign, for 1 to 92 days"""
+  adsTotals         GET  /admin/ads/totals[.csv]                per advertiser and campaign, for 1 to 92 days
+  adsSetAside       campaign_budget.set_aside: a new campaign counts the money the others may still spend; billing shows it
+  adsHiddenList     GET  /me/ad-preferences/hidden (routes_advertisers): the ads a person hid, to show one again"""
 import csv, io
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
@@ -18,7 +20,7 @@ from .feature_registry import META
 from .perms import perm
 from .security import audit, current_user
 
-for _k in ("adsEarnings", "adsSpendAlert", "adsEventJoin", "adsAccountLimits", "adsTotals"):
+for _k in ("adsEarnings", "adsSpendAlert", "adsEventJoin", "adsAccountLimits", "adsTotals", "adsSetAside", "adsHiddenList"):
     BASE["features"].setdefault(_k, False); META[_k] = ("ads", "vibeloop4", "normal", [])
 router = APIRouter(tags=["ads"])
 FIN = perm("finance"); READ = perm("finance.read")

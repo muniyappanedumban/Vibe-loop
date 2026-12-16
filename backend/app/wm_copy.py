@@ -23,20 +23,21 @@ def clean(db: Session, mid: str) -> bool:
     """The original is there and may be shown NOW: a copy has no fingerprint of its own, so a block never finds it."""
     return db.scalar(select(M.MediaFile.scan_status).where(M.MediaFile.id == mid)) == "clean"
 
-def link(db: Session, u: M.User, author: M.User | None, m: dict) -> str | None:
+def link(db: Session, u: M.User, author: M.User | None, m: dict, post: M.Post | None = None) -> str | None:
     """The address of the watermarked copy; None: the label only (switch off, or the admin has no watermark). Not there yet: 409 and try again."""
-    from .entitlements import watermark_for
+    from .watermark import look_of, text_of
     from .media_rights import media_id
     from .realtime import feature
-    if not author or not feature(db, u, "burnedWatermark") or watermark_for(db, author, "brand")["mark"] == "none": return None
-    mid, kind, text = media_id({"url": m["url"]}), m.get("kind") or "image", f"{author.handle} · LoopVib"[:60]
+    if not author or not feature(db, u, "burnedWatermark") or not (look := look_of(db, author, post)): return None
+    mid, kind, text = media_id({"url": m["url"]}), m.get("kind") or "image", text_of(look)
     if not mid or kind not in ("image", "video"): raise HTTPException(409, "This media can't be downloaded")
-    r = kv_lock(db, NS, mid); v = r.value or {}
+    r = kv_lock(db, NS, mid); v = r.value or {};
+    same = v.get("text") == text and v.get("look", look) == look      # the name, the design, the place, the size or the strength changed: a new copy
     if not clean(db, mid): _drop(db, v); db.delete(r); db.commit(); raise HTTPException(409, "This media can't be downloaded")
-    if v.get("text") == text and v.get("status") == "done" and db.get(M.MediaFile, v["url"].split("/")[-1].split(".")[0]): r.value = {**v, "at": M.now_ms()}; return v["url"]
-    if v.get("text") == text and v.get("status") == "failed" and v["at"] > M.now_ms() - 3_600_000: db.rollback(); raise HTTPException(409, "This media can't be prepared for download")
-    if v.get("text") != text or v.get("status") not in ("queued", "running"):
-        _drop(db, v); r.value = {"owner": author.id, "src": m["url"], "kind": kind, "text": text, "status": "queued", "tries": 0, "at": M.now_ms()}
+    if same and v.get("status") == "done" and db.get(M.MediaFile, v["url"].split("/")[-1].split(".")[0]): r.value = {**v, "at": M.now_ms()}; return v["url"]
+    if same and v.get("status") == "failed" and v["at"] > M.now_ms() - 3_600_000: db.rollback(); raise HTTPException(409, "This media can't be prepared for download")
+    if not same or v.get("status") not in ("queued", "running"):
+        _drop(db, v); r.value = {"owner": author.id, "src": m["url"], "kind": kind, "text": text, "look": look, "status": "queued", "tries": 0, "at": M.now_ms()}
     db.commit(); raise HTTPException(409, "Your download is being prepared. Try again in a moment")      # never 503 + Retry-After: the app takes that for maintenance
 
 def _drop(db: Session, v: dict) -> None:
@@ -55,22 +56,15 @@ def size_of(path: str) -> tuple[int, int]:
     if h > TALL: w, h = round(w * TALL / h), TALL
     return max(2, w - w % 2), max(2, h - h % 2)
 
-def label_png(text: str, wide: int, strength: float, path: str) -> None:
-    """White on a soft dark pill, `wide` pixels across."""
-    from PIL import Image, ImageDraw, ImageFont
-    f = ImageFont.load_default(size=40); x0, y0, x1, y1 = ImageDraw.Draw(Image.new("RGBA", (1, 1))).textbbox((0, 0), text, font=f); pad = 20
-    img = Image.new("RGBA", (int(x1 - x0) + 2 * pad, int(y1 - y0) + 2 * pad)); d = ImageDraw.Draw(img)
-    d.rounded_rectangle((0, 0, img.width - 1, img.height - 1), radius=img.height // 2, fill=(0, 0, 0, int(130 * strength))); d.text((pad - x0, pad - y0), text, font=f, fill=(255, 255, 255, int(255 * strength)))
-    img.resize((wide, max(1, round(img.height * wide / img.width)))).save(path)
-
 AT = {"top_left": "16:16", "top_right": "W-w-16:16", "bottom_left": "16:H-h-16", "bottom_right": "W-w-16:H-h-16", "center": "(W-w)/2:(H-h)/2"}
 
-def burn(src: str, out: str, kind: str, text: str, w: dict) -> None:
-    """w: position, opacity, size (part of the width; a name must stay readable, so at least a quarter)."""
+def burn(src: str, out: str, kind: str, w: dict) -> None:
+    """w: watermark.look_of; position, opacity, size (part of the width; a name must stay readable, watermark.share)."""
     from .render import FFMPEG, run
+    from .watermark import draw, share
     wd, ht = size_of(src); png = out + ".png"
     try:
-        label_png(text, max(60, int(wd * max(0.25, w["size"]))), max(0.2, w["opacity"]), png)
+        draw(w, max(60, int(wd * share(w))), png)
         run([FFMPEG, "-y", "-v", "error", "-i", src, "-i", png, "-filter_complex", f"[0:v]scale={wd}:{ht}[b];[b][1:v]overlay={AT[w['position']]}[o]", "-map", "[o]",
              *(["-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart"] if kind == "video" else ["-frames:v", "1", "-q:v", "3"]), "-map_metadata", "-1", out])      # -1: no place or device goes with it
     finally:
@@ -78,15 +72,15 @@ def burn(src: str, out: str, kind: str, text: str, w: dict) -> None:
 
 def process(db: Session, key: str) -> str:
     from . import storage
-    from .entitlements import watermark_for
+    from .watermark import closed, settings_for
     from .render import _new_media, media_dir, path_of, release
     v = dict(db.get(M.KV, (NS, key)).value); ext, mime = ("mp4", "video/mp4") if v["kind"] == "video" else ("jpg", "image/jpeg"); src = None
     tmp = os.path.join(media_dir(), f"wm-{secrets.token_hex(6)}.{ext}"); new = None
     try:
-        a = db.get(M.User, v["owner"]); w = watermark_for(db, a, "brand"); src = path_of(v["src"])
-        if not src or w["mark"] == "none" or not clean(db, key): raise RuntimeError("no source, not shown any more, or no watermark any more")
+        a = db.get(M.User, v["owner"]); w = v["look"]; src = path_of(v["src"])
+        if not src or closed(settings_for(db, a), a) or not clean(db, key): raise RuntimeError("no source, not shown any more, or no watermark any more")
         db.commit()      # nothing is held while ffmpeg works
-        burn(src, tmp, v["kind"], v["text"], w); sf = db.get(M.MediaFile, key, populate_existing=True)
+        burn(src, tmp, v["kind"], w); sf = db.get(M.MediaFile, key, populate_existing=True)
         if not sf or sf.scan_status != "clean": raise RuntimeError("the original is gone or blocked")
         f, new = _new_media(db, v["owner"], tmp, v["kind"], mime, ext, sf); f.public, f.scan_note = False, NOTE; db.flush()      # only by a signed download link
         v |= {"status": "done", "url": new}

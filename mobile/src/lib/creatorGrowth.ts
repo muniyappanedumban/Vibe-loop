@@ -29,3 +29,8 @@ export type Count = number | string;
 export const showCount = (c: Count | null | undefined) => (c == null ? '—' : typeof c === 'string' ? c : short(c));
 export type WinRow = { label: Win; reached: boolean; sameAsEarlier?: boolean; organic?: Record<string, Count>; paid?: Record<string, Count>; total?: Record<string, Count>; followsAfterView?: Count;
   sources?: Record<string, Count>; states?: Record<string, Count> };   // vibeloop2 d17f5942
+
+/** Compare two posts (features.comparePosts, OFF): the latest age both have reached, so a new post is never set against an old one's whole life. */
+export const sameAge = (a: WinRow[], b: WinRow[]): Win | null => [...WINDOWS].reverse().find(w => [a, b].every(x => x.some(r => r.label === w && r.reached))) ?? null;
+/** Which of two counts is more; null when either is hidden ("fewer than 5") or missing, or they are the same. */
+export const more = (a: Count | null | undefined, b: Count | null | undefined): 'a' | 'b' | null => (typeof a !== 'number' || typeof b !== 'number' || a === b ? null : a > b ? 'a' : 'b');

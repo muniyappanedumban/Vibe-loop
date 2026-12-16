@@ -30,7 +30,7 @@ links until staff fill them in.
 State: kv ns "app_family": "live" (approved config), "change:<cid>" (pending/decided changes), "taps:<aid>:<platform>".
 """
 import re, secrets
-from typing import Literal
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -160,6 +160,8 @@ class WhereIn(BaseModel):
 OWNERSHIP = ("platform", "partner", "external")      # R170: platform-owned / authorised partner / external advertiser product
 CAMPAIGN_TYPES = ("awareness", "traffic", "app_installs", "registrations", "leads", "engagement")
 PKG = r"^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)+$"
+Lang = Annotated[str, Field(pattern=r"^[a-z]{2,3}$")]
+Shot = Annotated[str, Field(max_length=400, pattern=r"^(https://[^\s<>\"']{4,390}|/media/[\w.-]+)$")]
 class ProductIn(BaseModel):
     """R170 ProductRegistry: what VibeReach needs to promote this app. Ownership and ad authorisation are kept apart on purpose:
     a product being registered says nothing about who owns it or whether it may be advertised."""
@@ -169,6 +171,7 @@ class ProductIn(BaseModel):
     androidPackage: str | None = Field(default=None, max_length=150, pattern=PKG); iosAppId: str | None = Field(default=None, max_length=20, pattern=r"^\d{6,12}$")
     countries: list[str] = Field(default_factory=lambda: ["IN"], max_length=50); zones: list[str] = Field(default_factory=list, max_length=500)
     placements: list[str] = Field(default_factory=list, max_length=50); campaignTypes: list[Literal["awareness", "traffic", "app_installs", "registrations", "leads", "engagement"]] = Field(default_factory=list)
+    langs: list[Lang] = Field(default_factory=list, max_length=23); screenshots: list[Shot] = Field(default_factory=list, max_length=8)      # none named = every language
     installTracking: bool = False; registrationTracking: bool = False
     status: Literal["active", "inactive", "archived"] = "inactive"; paused: bool = False
 
@@ -274,6 +277,21 @@ def _ad_rights_change(db: Session, aid: str, payload: dict) -> bool:
     if not old: return bool(new) and (new.get("adAuthorised") is True or new.get("advertiserId") is not None or new.get("ownership", "platform") != "platform")
     if not new: return any(old.get(k, PRODUCT_DEFAULT[k]) != PRODUCT_DEFAULT[k] for k in keys)      # dropping a non-default record (vibeloop2 LOW)
     return any(new.get(k, PRODUCT_DEFAULT[k]) != old.get(k, PRODUCT_DEFAULT[k]) for k in keys)
+
+@router.get("/admin/app-family/apps/{aid}/links")
+def check_links(aid: str, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """Does each address answer right now? Asked only when staff press the button, through the same guarded reader as link previews (no inside address, few redirects, short wait)."""
+    from .link_preview import fetch
+    from .ratelimit import enforce_write
+    app = live(db)["apps"].get(aid)
+    if not app: raise HTTPException(404, "Unknown app")
+    enforce_write("report", a.id, ""); out = []
+    for k in ("android", "ios", "web"):
+        url = (app.get(k) or {}).get("url") or ""
+        if not url: continue
+        try: r = fetch(db, url); out.append({"platform": k, "url": url, "ok": True, "title": r.get("title") or "", "why": ""})
+        except HTTPException as e: out.append({"platform": k, "url": url, "ok": False, "title": "", "why": str(e.detail)})
+    return {"items": out, "at": M.now_ms()}
 
 class StopIn(BaseModel): reason: str = Field(min_length=3, max_length=300)
 
