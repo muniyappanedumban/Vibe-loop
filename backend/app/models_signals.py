@@ -30,6 +30,7 @@ def completion_rates(db, post_ids) -> dict:
     from sqlalchemy import select, func
     ids = list(post_ids)
     if not ids: return {}
-    rows = db.execute(select(PostView.post_id, func.avg(PostView.completed.cast(Integer))).where(PostView.post_id.in_(ids))
+    from .db import among
+    rows = db.execute(select(PostView.post_id, func.avg(PostView.completed.cast(Integer))).where(among(PostView.post_id, ids))
                       .group_by(PostView.post_id)).all()
     return {pid: float(r or 0) for pid, r in rows}

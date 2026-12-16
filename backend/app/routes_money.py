@@ -262,6 +262,8 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
         from .price_book import on_paid; on_paid(db, o)  # HGV2-07: order lines paid (services activate from here, never from the client)
     if o.kind in ("gift", "membership"):
         from .routes_earn import on_earn_paid; on_earn_paid(db, o)  # gift delivered / membership started or extended
+    if o.kind == "booking":
+        from .service_pay import on_paid as _booking_paid; _booking_paid(db, o)  # a booked service of a professional
     if o.kind == "coaching":
         from .routes_creator_money import on_coaching_paid; on_coaching_paid(db, o)
     if o.kind == "shop":

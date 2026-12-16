@@ -13,6 +13,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   costs: 'Insight',
   flags: 'App',
   pinning: 'App',
+  phonestried: 'App',
   audit: 'Control',
   privacy: 'Control',
   retention: 'Control',

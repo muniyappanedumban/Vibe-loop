@@ -78,7 +78,18 @@ def public_pins(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/admin/pinning")
 def admin_pins(_: M.User = Depends(perm("security")), db: Session = Depends(get_db)):
-    return _get(db)
+    return {**_get(db), **state(db)}
+
+
+def state(db: Session) -> dict:
+    """What it still waits for. The public key goes into the app build (EXPO_PUBLIC_PIN_SIGN_KEY); the private one stays on the server and is never shown."""
+    from .realtime import feature
+    k = _signer(); pub = None
+    if k:
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        pub = base64.b64encode(k.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode()
+    waits = [*([] if k else ["the signing key on the server"]), *([] if _get(db).get("hosts") else ["the two certificate keys of our address, below"])]
+    return {"publicKey": pub, "waitsFor": waits, "on": feature(db, None, "certPinning") is True, "rootedWarning": feature(db, None, "rootedWarning") is True}
 
 
 @router.put("/admin/pinning")

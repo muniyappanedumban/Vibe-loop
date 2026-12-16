@@ -18,7 +18,7 @@ def _world(db):
     db.add(S.ShopHold(key="c1", stock_id="sb_k", user_id="sb_buyer", qty=2, until=9)); db.add(S.ShopAddress(user_id="sb_buyer", body=encrypt("12 Lane"), label="Home"))
     db.add(S.ShopOrder(id="sb_o", number="L1", buyer_id="sb_buyer", key="k", total=5000, address=encrypt("12 Lane"), place={"pin": "560001"})); db.flush()
     db.add(S.ShopOrderPart(id="sb_x", order_id="sb_o", store_id="sb_s", seller_id="sb_seller", service="quick", door_code=encrypt("1234"), total=5000)); db.flush()
-    db.add(ShopDriver(user_id="sb_driver", state="open")); db.add(ShopJob(id="sb_j", order_ref="sb_x", work="stores", sender_id="sb_seller", buyer_id="sb_buyer", driver_id="sb_driver", state="taken", to_enc=encrypt("12 Lane"), live={"lat": 1})); db.flush()
+    db.add(ShopDriver(user_id="sb_driver", state="open")); db.add(ShopJob(id="sb_j", order_ref="sb_x", work="stores", sender_id="sb_seller", from_addr="1 Road", from_lat=12.0, from_lng=77.0, buyer_id="sb_buyer", driver_id="sb_driver", state="taken", to_enc=encrypt("12 Lane"), live={"lat": 1})); db.flush()
 
 @pytest.fixture
 def db(client):
@@ -42,4 +42,5 @@ def test_a_driver_leaves_before_the_pick_up(db):
 
 def test_a_seller_leaves(db):
     shop_erase.erase(db, "sb_seller"); db.expire_all(); s = db.get(S.ShopStore, "sb_s")
+    j = db.get(ShopJob, "sb_j"); assert (j.from_addr, j.from_lat, j.from_lng) == ("", None, None)
     assert (s.state, s.address, s.lat) == ("closed", "", None) and db.get(S.ShopItem, "sb_p").state == "hidden" and db.scalar(select(S.ShopOrder.total).where(S.ShopOrder.id == "sb_o")) == 5000

@@ -168,7 +168,7 @@ def put_mine(b: MeIn, u: M.User = Depends(current_user), db: Session = Depends(g
 
 @router.post("/rji/outreach/scan")
 def scan_now(req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    m = _mine_on(db, u); enforce_write("assistant", u.id, client_ip(req)); new = scan(db, u, m)
+    m = _mine_on(db, u); enforce_write("assistant", u.id, client_ip(req), db, u); new = scan(db, u, m)
     return {"added": len(new), "items": _queue(db, u.id)[::-1]}
 
 def _item(db: Session, u: M.User, iid: str):
@@ -210,7 +210,7 @@ def _replied(db: Session, conv_id: str | None, owner_id: str, after: int) -> boo
 
 @router.post("/rji/outreach/approve")
 def approve(b: ApproveIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    _mine_on(db, u); enforce_write("assistant", u.id, client_ip(req)); c = cfg(db); lim = limits_of(db, u.id, c)
+    _mine_on(db, u); enforce_write("assistant", u.id, client_ip(req), db, u); c = cfg(db); lim = limits_of(db, u.id, c)
     if not b.all and not b.ids: raise HTTPException(422, "Pick the drafts to send")
     if not int(c["fromHour"]) <= _hour() < int(c["toHour"]): raise HTTPException(409, f"Offers go out between {c['fromHour']}:00 and {c['toHour']}:00 India time. Your drafts are kept.")
     row, d = _day(db, u.id); q = kv_lock(db, NS, f"q:{u.id}", {"items": []}); items = deepcopy((q.value or {}).get("items") or []); sent = failed = left = 0

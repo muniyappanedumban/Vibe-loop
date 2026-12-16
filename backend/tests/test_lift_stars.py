@@ -13,3 +13,9 @@ def test_stars(lift):      # noqa: F811
     assert ok(x.c.get(url, headers=x.d)) == {"mine": None} and give(x.d, 5)["mine"]["stars"] == 5      # the driver sees only their own
     with SessionLocal() as db:
         assert {(s.about_id, s.stars) for s in db.scalars(select(L.LiftStar))} == {(x.did, 4), (x.uid, 5)} and F.stars_of(db, {x.did})[x.did] == {"stars": 4.0, "of": 1}
+
+def test_who_leaves_takes_the_words_and_the_star_stays(lift):      # noqa: F811
+    x = lift; o = want(x)
+    with SessionLocal() as db:
+        db.add(L.LiftStar(order_id=o["id"], by_id=x.uid, about_id=x.did, stars=4, words="calm driver")); db.flush(); F.erase(db, x.uid); db.expire_all()
+        r = db.scalar(select(L.LiftStar).where(L.LiftStar.order_id == o["id"])); assert (r.stars, r.words) == (4, ""); db.rollback()
