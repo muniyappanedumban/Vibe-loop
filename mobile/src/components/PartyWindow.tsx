@@ -12,6 +12,7 @@ import { usePlaying } from '../lib/playingNow';
 import { onEvent } from '../lib/realtime';
 import { SyncedVideo } from '../screens/Chains';
 import { mediaUri } from '../screens/Studio';
+import { liveSheet } from '../theme/liveSheet';
 import { Icon } from './Icon';
 
 const K = 'app.components.PartyWindow.'; const W = 196, H = 160;
@@ -42,8 +43,8 @@ function Small({ now, me }: { now: PartyNow; me: string }) {
         <Pressable accessibilityRole="button" accessibilityLabel={muted ? $t(K + 'sound_on', 'Sound on') : $t(K + 'sound_off', 'Sound off')} accessibilityState={{ selected: muted }} hitSlop={4} onPress={() => setMuted(!muted)} style={[st.btn, { width: undefined, paddingHorizontal: 10 }, muted && { backgroundColor: '#fff' }]}><Text style={{ fontSize: 12, fontWeight: '800', color: muted ? '#122A83' : '#fff' }}>{$t(K + 'mute', 'Mute')}</Text></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={$t(K + 'stop', 'Close the small window')} hitSlop={4} onPress={closePartyWindow} style={st.btn}><Icon name="close" size={18} color="#fff" /></Pressable></View></View></DragBox>;
 }
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   box: { flex: 1, borderRadius: 22, overflow: 'hidden', backgroundColor: '#1B3DAE', borderWidth: 1, borderColor: 'rgba(255,255,255,.35)' },
   bar: { height: 48, backgroundColor: '#1B3DAE', flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 6 }, word: { flex: 1, color: '#fff', fontSize: 13, fontWeight: '700' },
   btn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,.22)' },
-});
+}));

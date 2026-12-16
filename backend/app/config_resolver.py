@@ -951,7 +951,7 @@ def validate_layer(key: str, override, existing: dict) -> str | None:
     was = ((existing.get(key) or {}).get("languages") or {}).get("available")      # one saved earlier never blocks other changes to the layer
     if few is not None and few != was and (not isinstance(few, list) or any(c not in ALL_LANGS for c in few)): return "languages.available must be a list of known language codes"
     strings = override.get("languages", {}).get("strings", {})
-    if not isinstance(strings, dict) or any(not isinstance(v, str) or len(v) > 200 or len(k) > 80 for k, v in strings.items()): return "strings must map keys to text (≤200 chars)"
+    if not isinstance(strings, dict) or any(not isinstance(v, str) or len(v) > 400 or len(k) > 120 for k, v in strings.items()): return "strings must map keys to text (≤400 chars)"
     for k in ("module.social", "module.chat"):
         if k in strings and (not 1 <= len(strings[k].strip()) <= 16 or not any(ch.isalnum() for ch in strings[k])): return "Module names are 1–16 characters with a letter or number"
     # Every combination this layer can take part in must keep ≥1 nav item per enabled module. Check it over base (+ the layer).

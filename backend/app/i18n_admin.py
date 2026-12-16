@@ -26,8 +26,9 @@ from .security import audit
 from .perms import perm
 
 router = APIRouter()
+LONGEST = 400      # the longest text of the app is 327 letters; a translation may be longer
 CFG = perm("languages")   # India-only §14: translators manage language packs
-KEY = re.compile(r"^[A-Za-z0-9_.-]{1,80}$")
+KEY = re.compile(r"^[A-Za-z0-9_.-]{1,120}$")
 SEED = json.loads((pathlib.Path(__file__).parent / "i18n_catalogue.json").read_text())
 STATUS = ("machine", "reviewed")
 
@@ -123,6 +124,17 @@ def put_keys(b: dict = Body(...), a: M.User = Depends(CFG), db: Session = Depend
     db.merge(M.KV(ns="i18n", key="keys", value=reg)); audit(db, a.handle, "i18n.keys", f"{len(b)} keys"); db.commit()
     return {"keys": len(reg)}
 
+def waits(db: Session, l: str, keys: list[str] | None = None) -> bool:
+    """No words ship with this language, and people have not given all its menus and buttons yet: "Waits for a translator"."""
+    P = shipped(l)
+    if l == "en" or P["strings"] or P.get("draft"): return False
+    s, st, m = strings_of(db, l), key_status(db, l), pack_meta(db, l)
+    return not all(s.get(k) and status_of(st, m, k) == "reviewed" for k in (keys if keys is not None else translatable(catalogue(db), db)))
+def waiting(db: Session) -> list[str]: keys = translatable(catalogue(db), db); return [l for l in R.ALL_LANGS if waits(db, l, keys)]
+def all_english(db: Session) -> dict:
+    """Every English text a translator can be given: the app's own list and the catalogue."""
+    return {**_english(), **catalogue(db)}
+
 def _pct(n: int, of: int) -> float: return int(1000 * n / of) / 10 if of else 0.0      # rounded down: 100 means all of them
 
 @router.get("/admin/i18n")
@@ -136,11 +148,16 @@ def overview(a: M.User = Depends(CFG), db: Session = Depends(get_db)):
                     "machine": sum(1 for k in keys if s.get(k) and status_of(st, m, k) == "machine"),
                     "coverage": round(done / total, 4) if total else None, **m})
         have = {k for k in en if s.get(k)}; ok = sum(1 for k in have if status_of(st, m, k) == "reviewed")      # over every text of the app, drafts included
-        out[-1].update({"on": l in langs["available"], "texts": len(en), "translatedPct": _pct(len(have | (drafts & en)), len(en)), "reviewedPct": _pct(ok, len(en))})
+        out[-1].update({"on": l in langs["available"], "texts": len(en), "waits": waits(db, l, keys), "translatedPct": _pct(len(have | (drafts & en)), len(en)), "reviewedPct": _pct(ok, len(en))})
     return {"packsOn": not R.english_only(R.layers(db)), "default": langs.get("default"), "keys": total, "languages": out}
 
 @router.get("/admin/i18n/{lang}")
-def one(lang: str, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+def one(lang: str, every: bool = False, missing: bool = False, limit: int = 200, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    """every: all texts of the app and not only menus and buttons; at most `limit` of them, the file (export.csv?every=1) has them all."""
+    if every and lang != "en":
+        _lang(db, lang); en = all_english(db); s = effective(db, lang); m = pack_meta(db, lang); st = key_status(db, lang); drafts = shipped(lang).get("draft") or {}
+        keys = [k for k in sorted(en) if not k.startswith("name.") and not (missing and s.get(k))]
+        return {"lang": lang, "meta": m, "total": len(keys), "rows": [{"key": k, "english": en[k], "text": s.get(k), "draft": None if s.get(k) else drafts.get(k), "missing": not s.get(k), "status": status_of(st, m, k) if s.get(k) else None} for k in keys[:max(1, min(limit, 500))]]}
     _lang(db, lang); cat = catalogue(db); s = strings_of(db, lang); m = pack_meta(db, lang); st = key_status(db, lang)
     if lang == "en":
         rows = [{"key": k, "english": cat[k], "text": s.get(k), "missing": False, "renamed": bool(s.get(k)) and s.get(k) != SEED.get(k, R.EN_STRINGS.get(k))} for k in sorted(cat)]
@@ -160,7 +177,7 @@ def put(lang: str, b: PutIn, a: M.User = Depends(CFG), db: Session = Depends(get
     for k, v in b.strings.items():
         if not isinstance(k, str) or not KEY.match(k): raise HTTPException(400, f"Bad key: {k!r}")
         if v is None: changed += s.pop(k, None) is not None; continue
-        if not isinstance(v, str) or not v.strip() or len(v) > 200: raise HTTPException(400, f"{k}: text is 1–200 characters")
+        if not isinstance(v, str) or not v.strip() or len(v) > LONGEST: raise HTTPException(400, f"{k}: text is 1–{LONGEST} characters")
         if s.get(k) != v: s[k] = v; changed += 1
     for k, v in b.status.items():
         if not isinstance(k, str) or not KEY.match(k) or v not in STATUS: raise HTTPException(400, f"status values are {STATUS}")
@@ -171,8 +188,8 @@ def put(lang: str, b: PutIn, a: M.User = Depends(CFG), db: Session = Depends(get
     return {"lang": lang, "changed": changed, "configVersion": v}
 
 @router.get("/admin/i18n/{lang}/export.csv")
-def export(lang: str, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
-    _lang(db, lang); cat = catalogue(db); s = strings_of(db, lang)
+def export(lang: str, every: bool = False, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
+    _lang(db, lang); cat = all_english(db) if every else catalogue(db); s = strings_of(db, lang)
     b = io.StringIO(); w = csv.writer(b); w.writerow(["key", "english", "text"])
     g = lambda x: ("'" + x) if isinstance(x, str) and x[:1] in ("=", "+", "-", "@") else x  # noqa: E731
     for k in sorted(set(cat) | set(s)): w.writerow([k, g(cat.get(k, "")), g(s.get(k, ""))])
@@ -186,6 +203,7 @@ class ImportIn(BaseModel):
 def import_csv(lang: str, b: ImportIn, a: M.User = Depends(CFG), db: Session = Depends(get_db)):
     """Columns: key,text  or the export's key,english,text. Empty text = leave as is. One bad row → nothing saved."""
     _lang(db, lang); s = strings_of(db, lang)
+    if b.status == "machine" and waits(db, lang): raise HTTPException(422, "This language waits for a translator: only words written or checked by a person can be loaded")
     rows = list(csv.reader(io.StringIO(b.csv)))
     head = [x.strip().lower() for x in rows[0]] if rows else []
     ti = head.index("text") if "text" in head else 1
@@ -197,7 +215,7 @@ def import_csv(lang: str, b: ImportIn, a: M.User = Depends(CFG), db: Session = D
         if t.startswith("'") and t[1:2] in ("=", "+", "-", "@"): t = t[1:]
         if not KEY.match(k): errors.append({"row": i, "error": f"bad key {k!r}"}); continue
         if not t or t == "'": continue      # files exported before this fix have "'" in their empty cells
-        if len(t) > 200: errors.append({"row": i, "error": f"{k}: over 200 characters"}); continue
+        if len(t) > LONGEST: errors.append({"row": i, "error": f"{k}: over {LONGEST} characters"}); continue
         if s.get(k) != t: s[k] = t; changed += 1; touched[k] = b.status
         if len(errors) >= 50: break
     if errors: raise HTTPException(400, {"message": "Nothing imported — fix these rows", "errors": errors})

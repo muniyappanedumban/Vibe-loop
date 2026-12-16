@@ -131,6 +131,22 @@ def test_leaving(lift):
     with SessionLocal() as db: F.erase(db, x.uid); db.commit(); r = db.get(L.LiftOrder, o["id"]); assert r.state == "cancelled" and r.exact_enc is None and r.from_name == "" and r.code_enc is None
     with SessionLocal() as db: F.erase(db, x.did); db.commit(); v = db.get(L.LiftVehicle, x.v["bike"]); assert v.state == "ended" and v.plate_enc is None
 
+def test_deleting_the_account_empties_a_lift_before_it_is_unlinked(lift):
+    """The whole deletion, not only our part of it: unlinked first, the addresses would stay for good."""
+    from app import routes_trust as RT
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x); yes(x, o); pick(x, o)
+    with SessionLocal() as db:
+        left = RT.erase_steps(db, x.uid); db.flush(); db.expire_all(); r = db.get(L.LiftOrder, o["id"])
+        assert not left and r.person_id is None and r.state == "cancelled" and r.exact_enc is None and r.from_name == r.to_name == "" and r.from_lat is None and r.code_enc is None; db.rollback()
+
+def test_a_part_that_fails_keeps_its_links_for_the_next_try(lift, monkeypatch):
+    from app import routes_trust as RT
+    x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x)
+    with SessionLocal() as db:
+        with monkeypatch.context() as m: m.setattr(F, "erase", lambda db, uid: 1 / 0); assert RT.erase_steps(db, x.uid) == ["lift"]
+        db.expire_all(); assert db.get(L.LiftOrder, o["id"]).person_id == x.uid
+        assert RT.erase_steps(db, x.uid) == []; db.expire_all(); assert db.get(L.LiftOrder, o["id"]).person_id is None; db.rollback()
+
 def test_the_driver_forgets_where_somebody_lives(lift):
     x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x); yes(x, o); p = pick(x, o); do(x, o, "here"); do(x, o, "riding", code=p["code"]); assert see(x, o, x.d)["to"]["lat"] == 12.2; do(x, o, "done")
     d = see(x, o, x.d); assert d["from"]["lat"] is None and d["to"]["lng"] is None and see(x, o)["from"]["lat"] == 12.0
