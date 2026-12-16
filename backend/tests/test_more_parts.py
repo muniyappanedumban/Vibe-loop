@@ -111,6 +111,7 @@ def test_photos_from_friends(client, riya, sw):
     i = client.post(path, headers=ha, json={"url": url}).json()["id"]; seen = lambda h: client.get(path, headers=h).json()["items"]
     assert not seen(hb) and seen(riya)[0]["state"] == "waiting" and client.post(f"{path}/{i}/answer", headers=hb, json={"yes": True}).status_code == 404
     client.post(f"{path}/{i}/answer", headers=riya, json={"yes": True}); x = seen(hb)[0]; assert x["by"]["id"] == a and client.get(x["url"]).status_code == 200 and client.get(url).status_code != 200
+    sw("groupMediaLinks", True); assert client.get(seen(hb)[0]["url"]).status_code == 200      # group links by name: a person's own shelf is no group
     assert client.delete(f"{path}/{i}", headers=hb).status_code == 404 and client.delete(f"{path}/{i}", headers=ha).status_code == 200 and not seen(hb)
 
 def test_recently_deleted(client, riya, sw):
@@ -147,7 +148,7 @@ def test_quiz(client, riya, sw):
     ha, a = who(client, 1); apart("usr_riya", a, friends=True); cid = dm(client, riya, a).json()["id"]; q = {"q": "Which is steamed?", "options": ["Dosa", "Idli"], "right": 1, "why": "Idli is steamed"}
     assert say(client, riya, cid, "", kind="poll", poll={**q, "right": 2}).status_code == 400
     m = say(client, riya, cid, "", kind="poll", poll=q).json(); assert m["poll"]["right"] == 1
-    seen = next(x for x in client.get(f"/conv/{cid}/messages", headers=ha).json()["messages"] if x["id"] == m["id"])["poll"]; assert seen["quiz"] and "right" not in seen and "why" not in seen
+    seen = next(x for x in client.get(f"/conv/{cid}/messages", headers=ha).json() if x["id"] == m["id"])["poll"]; assert seen["quiz"] and "right" not in seen and "why" not in seen
     assert client.post(f"/messages/{m['id']}/vote", headers=riya, json={"option": 1}).status_code == 409
     got = client.post(f"/messages/{m['id']}/vote", headers=ha, json={"option": 0}).json()["poll"]; assert got["right"] == 1 and got["why"] and got["myVote"] == 0
     pid = post(client, riya, poll=q); p = client.get(f"/posts/{pid}", headers=ha).json()["poll"]; assert p["quiz"] and "right" not in p

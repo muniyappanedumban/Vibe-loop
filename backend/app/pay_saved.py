@@ -92,6 +92,7 @@ def set_auto(b: AutoIn, u: M.User = Depends(current_user), db: Session = Depends
 def _tell(db: Session, s, title: str, body: str): db.add(M.Notice(user_id=s.user_id, kind="subscription", title=title, body=body, route="Subscription"))
 
 def _one(db: Session, k: M.KV, now: int) -> str | None:
+    from . import sandbox
     from .routes_money import mark_paid
     from .routes_subs import RenewIn, fmt, renew, renewal
     v = k.value; s = db.get(M.Subscription, k.key); u = db.get(M.User, v["owner"])
@@ -107,8 +108,8 @@ def _one(db: Session, k: M.KV, now: int) -> str | None:
     if not told.get("take") or told.get("tried") or told["amount"] != r["amount"] or now < told["at"] + DAY or now < s.renews_at - CHARGE: return None
     k.value = {**v, "told": {**told, "tried": now}}; db.commit()      # written down first: once for each period, whatever happens next
     o = renew(RenewIn(amount=told["amount"]), u, db); row = db.get(M.Order, o["orderId"])
-    if row.provider != "sandbox" or not row.test_mode: raise RuntimeError("not a test order")
-    mark_paid(db, row.id, "sandbox", row.amount); return "paid"
+    if not row.test_mode or row.provider_ref != sandbox.link(row.id)["ref"]: raise RuntimeError("not a test order")      # only LoopVib's own test page, never a gateway's
+    mark_paid(db, row.id, row.provider, row.amount); return "paid"
 
 def run(db: Session, now: int | None = None) -> dict:
     from .realtime import feature

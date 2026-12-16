@@ -9,7 +9,7 @@ W, A = "/me/saved-pay", "/me/subscription/auto-renew"; H = 3_600_000
 
 @pytest.fixture()
 def sid(client, admin, riya, monkeypatch):
-    monkeypatch.setattr(sandbox, "enabled", lambda: True); monkeypatch.setattr(auto_topup, "live_gateway", lambda db: False); monkeypatch.setattr("app.routes_money.checkout_provider", lambda db: "sandbox")
+    monkeypatch.setattr(sandbox, "enabled", lambda: True); monkeypatch.setattr(auto_topup, "live_gateway", lambda db: False); monkeypatch.setattr("app.routes_money.usable", lambda db, p: False)
     setup(client, admin); s = buy()
     with SessionLocal() as db: db.get(M.Plan, "plan_backstage").period = "month"; db.commit()
     shift(s, renews_at=M.now_ms() + 2 * DAY); return s
@@ -31,7 +31,7 @@ def test_off_and_no_numbers(client, admin, riya, sid, monkeypatch):
 
 def test_told_then_paid_once(client, admin, riya, sid):
     set_features(client, admin, savedPay=True, autoRenew=True); agree(client, riya); now = M.now_ms(); until = get(sid)[1]
-    assert go(now)["told"] == 1 and go(now + H)["told"] == 0 and go(now + 20 * H)["paid"] == 0
+    r = go(now); assert r["told"] == 1, sorted(r.items()); assert go(now + H)["told"] == 0 and go(now + 20 * H)["paid"] == 0
     with SessionLocal() as db: assert db.query(M.Notice).filter_by(user_id="usr_riya", title="Your plan renews soon").count() >= 1
     r = go(until - H); assert r["paid"] == 1, r
     assert get(sid)[1] > until and go(until - H)["paid"] == 0

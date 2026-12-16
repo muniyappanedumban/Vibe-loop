@@ -12611,5 +12611,6 @@
   "app.components.PaySaved.auto": "Renew my plan by itself",
   "app.components.PaySaved.auto_line": "{price} on {day}, from {way}. We tell you at least 24 hours before.",
   "app.components.PaySaved.auto_sub": "You choose. You can stop it any time.",
-  "app.screens.Money2.prices_auto": "Prices are in rupees (₹) and shown before you pay. A plan renews by itself only if you choose that under My plan."
+  "app.screens.Money2.prices_auto": "Prices are in rupees (₹) and shown before you pay. A plan renews by itself only if you choose that under My plan.",
+  "app.screens.MyPlan.renews_itself": "Paid until {day}. It renews by itself, as you chose below."
 }

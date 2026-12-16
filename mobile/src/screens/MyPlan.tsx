@@ -17,7 +17,7 @@ import { canCancel, appOf, canResume, cancelWords, changeWords, day, every, hist
 /** R67: payments and receipts are the tabs beside this one (MoneyTabs), never a second list here. */
 export const MyPlan = moneyPage('plan', PlanBody);
 function PlanBody({ navigation }: any) {
-  const money = useMoney('subscriptions'); const { toast, show } = useToast(); const alive = useRef(true);
+  const money = useMoney('subscriptions'); const { toast, show } = useToast(); const alive = useRef(true); const [auto, setAuto] = useState(false);
   const [sub, setSub] = useState<Sub | null | undefined>(undefined); const [history, setHistory] = useState<{ kind: string; at: number }[]>([]); const [plans, setPlans] = useState<Plan[]>([]);
   const [err, setErr] = useState<string | null>(null); const [ask, setAsk] = useState<'cancel' | Plan | null>(null); const [busy, setBusy] = useState(false);
   const sumOn = useConfig(x => (x.cfg.features as any).callSummaryShare === true); const [sums, setSums] = useState<number | null>(null);
@@ -43,12 +43,13 @@ function PlanBody({ navigation }: any) {
       {err ? <LoadError msg={err} onRetry={load} /> : sub === undefined ? <ActivityIndicator color={C.violet} style={{ marginTop: 24 }} /> : !s || !w ? (<>
         <Text style={T.body}>{$t("app.screens.MyPlan.you_have_no_plan_everything_you_use_now_", "You have no plan. Everything you use now is free.")}</Text>
         {money ? <Btn title={$t("app.screens.MyPlan.see_the_plans", "See the plans")} style={{ marginTop: S.md }} onPress={() => navigation.navigate('BackstagePass')} /> : null}
+        <PaySaved show={show} />
         <PlanPause changed={load} />
       </>) : (<>
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}><Text style={[T.h3, { flexShrink: 1 }]}>{s.planName}</Text><Tag label={w.title} />{plan?.module ? <Tag label={appOf(plan) === 'both' ? $t('app.screens.Money2.app_both', 'Glow and Hush') : appOf(plan) === 'glow' ? $t('app.screens.Money2.app_glow', 'Glow') : $t('app.screens.Money2.app_hush', 'Hush')} /> : null}</View>
           {plan?.price ? <Text style={[T.body, { marginTop: 4 }]}>{plan.price.display} {every(plan.period)}</Text> : null}
-          <Text accessibilityLiveRegion="polite" style={[T.body, { marginTop: 8 }]}>{w.line}</Text>
+          <Text accessibilityLiveRegion="polite" style={[T.body, { marginTop: 8 }]}>{auto && s.status === 'active' ? $t('app.screens.MyPlan.renews_itself', 'Paid until {day}. It renews by itself, as you chose below.').replace('{day}', day(s.renewsAt)) : w.line}</Text>
           {s.pendingPlan ? <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.MyPlan.chosen_for_your_next_payment", "Chosen for your next payment:")} {s.pendingPlan.name}.</Text> : null}
           {(s.entitlements?.perks ?? []).map(p => <Text key={p} style={[T.small, { marginTop: 4 }]}>• {p}</Text>)}
         </Card>
@@ -61,7 +62,7 @@ function PlanBody({ navigation }: any) {
             <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}><Btn kind="danger" title={busy ? 'Cancelling…' : 'Yes, cancel'} disabled={busy} onPress={() => act('cancel', undefined, x => (x.cancelAtPeriodEnd ? `Cancelled. It goes on until ${day(x.renewsAt)}.` : 'Your plan has ended.'))} /><Btn kind="ghost" title={$t("app.screens.MyPlan.keep_it", "Keep it")} disabled={busy} onPress={() => setAsk(null)} /></View></Card> : null}
           <Btn kind="ghost" title={$t("app.screens.MyPlan.my_purchases_and_refunds", "My purchases and refunds")} onPress={() => navigation.navigate('RefundRequests')} />
         </View>
-        <PaySaved show={show} />
+        <PaySaved show={show} onAuto={setAuto} />
         <PlanSeats />
         <PlanPause changed={load} />
         {rest.length ? <Section title={$t("app.screens.MyPlan.change_my_plan", "Change my plan")}>{rest.map(p => <Card key={p.id} style={{ marginBottom: 8 }}><Text style={T.h3}>{p.name}</Text><Text style={T.small}>{p.price!.display} {every(p.period)}</Text>

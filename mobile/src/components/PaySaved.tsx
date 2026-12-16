@@ -11,9 +11,9 @@ import { Btn, Card, Chip, Row, Section, Toggle } from './UI';
 
 type Way = { id: string; kind: 'card' | 'upi'; label: string; at: number };
 type Auto = { can: boolean; on: boolean; pay: Way | null; amount: number | null; display: string | null; renewsAt: number | null };
-export function PaySaved({ show }: { show: (m: string, k?: 'err') => void }) {
+export function PaySaved({ show, onAuto }: { show: (m: string, k?: 'err') => void; /** the plan's own words change when it renews by itself */ onAuto?: (on: boolean) => void }) {
   const savedOn = useSwitch('savedPay'); const autoOn = useSwitch('autoRenew'); const [ways, setWays] = useState<{ items: Way[]; open: boolean } | null>(null); const [auto, setAuto] = useState<Auto | null>(null); const [pick, setPick] = useState<string | null>(null); const [busy, setBusy] = useState(false);
-  const load = useCallback(() => { if (!savedOn || !online()) return; const me = scope(); call<any>('GET', '/me/saved-pay').then(r => { if (same(me)) setWays(r); }).catch(() => {}); if (autoOn) call<Auto>('GET', '/me/subscription/auto-renew').then(r => { if (same(me)) setAuto(r); }).catch(() => {}); }, [savedOn, autoOn]);
+  const load = useCallback(() => { if (!savedOn || !online()) return; const me = scope(); call<any>('GET', '/me/saved-pay').then(r => { if (same(me)) setWays(r); }).catch(() => {}); if (autoOn) call<Auto>('GET', '/me/subscription/auto-renew').then(r => { if (same(me)) { setAuto(r); onAuto?.(r.on); } }).catch(() => {}); }, [savedOn, autoOn]);
   useEffect(load, [load]); if (!savedOn || !ways) return null;
   const run = (f: Promise<any>, said: string) => { if (busy) return; setBusy(true); f.then(() => { show(said); load(); }).catch(e => show(e.message, 'err')).finally(() => setBusy(false)); };
   const drop = async (w: Way) => { if (await confirm({ title: $t('app.components.PaySaved.remove_ask', 'Remove {name}?').replace('{name}', w.label), message: $t('app.components.PaySaved.remove_why', 'If your plan renews with it, that stops too.'), ok: $t('app.components.PaySaved.remove', 'Remove') })) run(call('DELETE', `/me/saved-pay/${w.id}`), $t('app.components.PaySaved.removed', 'Removed')); };
