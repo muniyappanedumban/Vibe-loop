@@ -1,3 +1,4 @@
+import { MomentArt } from '../components/MomentArt';
 import { hushShown } from '../lib/sides';
 import { EditMore, LineCard } from './ProfileParts';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -43,11 +44,11 @@ export const TAGLINES = ['Digital Creator', 'Content Creator', 'Professional Con
 /** R90 (owner screenshot): a compact state picker: type to find, see at most 6 matches, never a wall of 36 chips. */
 export function statesMatching(q: string, limit = 6) { const k = q.trim().toLowerCase(); return (k ? IN_STATES.filter(x => x.name.toLowerCase().includes(k) || x.code.toLowerCase() === k) : []).slice(0, limit); }
 function StatePicker({ value, onChange }: { value: string; onChange: (code: string) => void }) {
-  const [q, setQ] = useState(''); const cur = IN_STATES.find(x => x.code === value); const hits = statesMatching(q);
+  const [q, setQ] = useState(''); const [picked, setPicked] = useState(0); const cur = IN_STATES.find(x => x.code === value); const hits = statesMatching(q);
   return <View style={{ marginVertical: S.sm }}>
-    {cur ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginBottom: S.sm }}><Chip label={cur.name} active onPress={() => onChange('')} /><Text style={T.small}>{$t("app.screens.EditProfile.tap_to_clear", "Tap to clear")}</Text></View> : null}
+    {cur ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginBottom: S.sm }}><Chip label={cur.name} active onPress={() => onChange('')} /><Text style={T.small}>{$t("app.screens.EditProfile.tap_to_clear", "Tap to clear")}</Text>{picked ? <MomentArt motionKey="both.moment_adsloc_65" trigger={picked} size={28} /> : null}</View> : null}
     <Field placeholder={cur ? 'Change state…' : 'Type your state, e.g. Tamil Nadu'} value={q} onChangeText={setQ} maxLength={40} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{hits.map(x => <Chip key={x.code} label={x.name} active={value === x.code} onPress={() => { onChange(x.code); setQ(''); }} />)}</View>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>{hits.map(x => <Chip key={x.code} label={x.name} active={value === x.code} onPress={() => { onChange(x.code); setPicked(n => n + 1); setQ(''); }} />)}</View>
   </View>;
 }
 

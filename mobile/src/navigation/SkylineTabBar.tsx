@@ -4,6 +4,7 @@
 // the same routes, the same tabPress, nothing removed. Glass: the frosted panel and its border instead of the shadow.
 import { skyName } from '../lib/lexicon';
 import { GlassBlur } from '../theme/GlassBlur';
+import { Ev } from '../lib/motionEvent';
 import { liveSheet } from '../theme/liveSheet';
 import { useStrings } from '../lib/config';
 import React from 'react';
@@ -37,6 +38,7 @@ export function OwnBar({ sky, items, make, left }: { sky: Sky; items: { key: str
 }
 
 export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
+  const [make, setMake] = React.useState(0);      // glow.make_button
   const str = useStrings(); const say = (l: string) => { const n = skyName(l); return str[`name.${n}`] ?? n; };   // plain name, translated when the pack has it
   const ins = useSafeAreaInsets(); const { c, glass, radius, shadow, font } = sky;
   const panel = glass ? { backgroundColor: glass.fill, borderWidth: 1, borderColor: glass.line } : { backgroundColor: c.surface, ...(sky.mode === 'light' ? shadow.card : { borderWidth: 1, borderColor: c.line }) };
@@ -50,10 +52,10 @@ export function SkylineTabBar({ sky, items }: { sky: Sky; items: SkyTab[] }) {
         {/* Glass on phones: a blur of the page behind the bar, over a veil of the base colour, so a row scrolling under it never reads through the labels (a build without expo-blur keeps the veil). The layer clips itself; the bar does not, so the centre button can rise above it. */}
         {glass && Platform.OS !== 'web' ? <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.hero, overflow: 'hidden' }]}><View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: 0.78 }]} /><GlassBlur blur={glass.blur} /><View style={[StyleSheet.absoluteFill, { backgroundColor: glass.fill }]} /></View> : null}
         {items.map(t => { const tint = !t.focused ? c.inkSoft : glass ? c.onAccent : c.accent; /* glass: the chosen tab is a filled pill like a chosen chip; two light tints on frost looked the same */ return t.centre ? (
-          <Pressable key={t.key} onPress={t.onPress} accessibilityRole="button" accessibilityLabel={say(t.label)} style={st.centreWrap}>
-            <LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.centre, { borderRadius: radius.tile }, sky.mode === 'light' ? shadow.cta : null]}>
+          <Pressable key={t.key} onPress={() => { setMake(n => n + 1); t.onPress(); }} accessibilityRole="button" accessibilityLabel={say(t.label)} style={st.centreWrap}>
+            <Ev motionKey="glow.make_button" kind="pop" when={make > 0} trigger={make}><LinearGradient colors={c.gradient as any} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[st.centre, { borderRadius: radius.tile }, sky.mode === 'light' ? shadow.cta : null]}>
               <Icon name="plus" size={24} color={c.onAccent} stroke={2.2} />
-            </LinearGradient>
+            </LinearGradient></Ev>
           </Pressable>
         ) : (
           <Pressable key={t.key} onPress={t.onPress} accessibilityRole="tab" accessibilityState={{ selected: t.focused }} accessibilityLabel={say(t.label)} style={st.item}>

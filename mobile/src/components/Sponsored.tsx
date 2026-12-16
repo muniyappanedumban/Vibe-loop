@@ -1,3 +1,4 @@
+import { adButtonArt } from '../lib/adButton';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { Seals } from './Seals';
@@ -32,7 +33,7 @@ import { same, scope } from '../lib/accountScope';
 import { joinResult } from '../lib/publicGroups';
 import { useMoney } from '../screens/Money2';
 import { Fx, useMotion } from '../lib/motion';
-import { Ev } from '../lib/motionEvent';
+import { Ev, Leaving, useLeave } from '../lib/motionEvent';
 import { MomentArt } from './MomentArt';
 
 export type HushPlace = 'hush_inbox' | 'hush_moods' | 'hush_channels' | 'hush_directory';
@@ -172,19 +173,20 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' 
   const cards = useConfig(s => (s.cfg.features as any).adCards === true);
   const moLabel = useMotion('glow.sponsored_label'); const moCta = useMotion('glow.ad_card_cta');   // R124: both default OFF in the catalogue
   const ad0 = useAd(place); const [gone, setGone] = useState(false); const ad = gone || quiet ? null : ad0; const ev = useAdEvents(ad); const go = useAdButton(ad, ev.click); const menu = useState<'menu' | 'why' | null>(null);
+  const fold = useLeave('both.moment_adsloc_36'); const away = () => { fold.leave('ad', () => setGone(true)); };
   if (!ad) return null;
   const cr = (ad as any).creative as { format?: string; style?: string | null; media?: { url: string; kind: string; durationSec?: number }[] } | null;   // server 39a84bc1 formats
   const many = cards ? adCards(ad as any) : null;
   const snd = cr?.media?.find(m => m.kind === 'audio'); const cover = cr?.media?.find(m => m.kind === 'image');
   const clip = abs(adMedia(ad, 'video')?.url); const img = abs(cover?.url ?? ad.mediaUrl); const textAd = cr?.format === 'text'; const ts = TEXT_LOOK[cr?.style ?? 'classic'] ?? TEXT_LOOK.classic;
   return (
-    <View ref={ev.box} collapsable={false}><Ev motionKey="both.moment_adsloc_31" kind="rise"><Card style={{ marginBottom: 16, padding: 0 }}>
+    <View ref={ev.box} collapsable={false}><Leaving going={fold.going.has('ad')}><Ev motionKey="both.moment_adsloc_31" kind="rise"><Card style={{ marginBottom: 16, padding: 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 12 }}>
         <View style={st.logo}><Icon name="shop" size={16} color={C.violet} /></View>
         <View style={{ flex: 1 }}><View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}><Text style={{ fontWeight: '700', color: C.ink, flexShrink: 1 }} numberOfLines={1}>{ad.sponsor || 'Sponsored'}</Text><Seals of={ad} /></View><Fx on={moLabel} kind="shimmer"><Tag label={(ad.label || 'Sponsored').toUpperCase()} color={C.inkSoft} bg={C.track} /></Fx></View>
-        <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="trigger" state={menu} />
+        <AdMenu ad={ad} place={place} onHide={away} part="trigger" state={menu} />
       </View>
-      <AdMenu ad={ad} place={place} onHide={() => setGone(true)} part="panel" state={menu} />
+      <AdMenu ad={ad} place={place} onHide={away} part="panel" state={menu} />
       {many ? <AdCards cards={many} on={ev.on} file={u => abs(u)} click={ev.click} onEnd={ev.end} /> : clip ? <VideoClip uri={clip} h={300} localSound active={ev.on} onEnd={ev.end} /> : img ? <Ev motionKey="both.moment_adsloc_33" kind="rise"><Image source={{ uri: img }} style={{ width: '100%', height: 220 }} resizeMode="cover" accessibilityLabel={ad.title ?? 'Sponsored image'} /></Ev> : null}
       {snd ? <View style={{ paddingHorizontal: 12 }}><AudioPlayer url={abs(snd.url)!} title={ad.title || 'Sponsored audio'} sub={ad.sponsor} durationSec={snd.durationSec} /></View> : null}{/* plays only on tap: AudioPlayer never autoplays */}
       <View style={[{ padding: 12 }, textAd && { margin: 12, borderRadius: 14, backgroundColor: ts.bg, borderLeftWidth: ts.bar ? 6 : 0, borderLeftColor: ts.bar }]}>
@@ -193,10 +195,11 @@ export function SponsoredCard({ place }: { place: 'feed' | 'explore' | 'search' 
         {cards ? <AdEventLine e={(cr as any)?.event} /> : null}
         {cards && (cr as any)?.event && (cr as any).id ? <AdEventJoin id={(cr as any).id} /> : null}
         {go?.form ? <AdLeadForm {...go.form} sponsor={ad.sponsor} /> : go ? <Fx on={moCta} kind="pop" trigger={ad.campaignId ?? ad.id}><Btn small kind="ink" title={go.title} icon={go.link ? 'link' : undefined} disabled={go.busy} style={{ marginTop: 10 }} onPress={go.press} /></Fx> : null}
+        {go && !go.form && adButtonArt(go.title) ? <MomentArt motionKey={adButtonArt(go.title)!} trigger={ad.campaignId ?? ad.id} size={28} /> : null}
         {go?.busy ? <MomentArt motionKey="both.moment_adsloc_34" size={28} /> : null}
         {go?.under ? <Text selectable accessibilityLiveRegion="polite" style={[T.small, { marginTop: 6 }, textAd && { color: ts.fg }]}>{go.under}</Text> : null}
       </View>
-    </Card></Ev></View>
+    </Card></Ev></Leaving></View>
   );
 }
 
