@@ -197,7 +197,7 @@ def late(db: Session, o: M.Order):
     from .pay_orders import alert
     alert(db, o, f"a payment event arrived for an order that is {o.status}; check whether money was taken")
 
-REPEATED = ("tip", "gift", "ad_topup")   # kinds people rightly buy again, also with two pages open
+REPEATED = ("tip", "gift", "ad_topup", "shop_wallet")   # kinds people rightly buy again, also with two pages open
 def same_thing(o: M.Order):
     """A plan bought with a coupon is the same plan (another amount and note); a renewal is only the same renewal."""
     return M.Order.note.not_like("renewal:%") if o.kind == "subscription" and not (o.note or "").startswith(("renewal:", "change:")) else M.Order.note == o.note
@@ -250,6 +250,9 @@ def mark_paid(db: Session, order_id: str | None, provider: str, paid: int | None
     from .routes_advertisers import on_topup_paid
     if on_topup_paid(db, o):  # prepaid ad wallet: revenue is booked when spent, not at top-up
         audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} ad wallet"); return o
+    if o.kind in ("shop_wallet", "shop_order", "shop_fee", "shop_banner"):
+        from .shop_pay import on_paid as _shop_paid
+        if _shop_paid(db, o): o.fee = 0; audit(db, f"webhook:{provider}", "order.paid", f"{o.id} {o.amount} {o.kind}"); return o      # held, not earned
     from . import ledger  # authoritative creator/platform ledger; commission from versioned rules (falls back to feePercent)
     sp = ledger.record_paid_order(db, o)
     if sp and o.creator_id and o.kind != "subscription": o.fee = sp["commission"]

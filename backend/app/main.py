@@ -115,6 +115,7 @@ def start_loops(stop):
     from .colour_search import loop as colour_loop; jobs.start("postcolour", colour_loop, stop)  # G16: main colours of photo posts (features.colourSearch)
     from .campaigns import loop as campaign_loop; jobs.start("campaigns", campaign_loop, stop, leader=False)  # ADMIN-7: every campaign's row is locked while a batch goes out
     from .module_stats import loop as module_loop; jobs.start("modulestats", module_loop, stop)   # item 34: yesterday's numbers, once
+    from .shop_pay import loop as shoppay_loop; jobs.start("shopmoney", shoppay_loop, stop)      # shop plans that end, store money that is ready (hourly)
     from .suspend_days import loop as suspend_loop; jobs.start("suspenddays", suspend_loop, stop)   # R132 screen 62
     from .shop_orders import loop as shop_loop; jobs.start("shop", shop_loop, stop)   # the shop's clock: holds, unanswered orders, orders that come every week
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
@@ -1750,6 +1751,7 @@ from . import elder_mode as _elder; app.include_router(_elder.router)  # Elder M
 from . import launch_control as _launch; app.include_router(_launch.router)  # Launch control: what is ready, all ready on, undo (extends the feature centre)
 from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
 from . import button_rules as _buttons_r; app.include_router(_buttons_r.router)  # every button of the app and the ads website, for the on/off page
+from . import shop_pay as _shop_pay; app.include_router(_shop_pay.router); _shop_pay.ready()  # the shop's money: wallets, plans, bills, money to stores, reports (features.shop, OFF)
 from . import shop_admin as _shop_admin; app.include_router(_shop_admin.router)  # the Shop desks of the admin, their places and switches (features.shop, OFF)
 from . import social_extras as _social_extras; app.include_router(_social_extras.router)  # nine additions to Glow and Hush, each with its own switch (OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)
@@ -1758,6 +1760,7 @@ from . import creator_cards; app.include_router(creator_cards.router)  # L1538 C
 from . import routes_learn_route_more; app.include_router(routes_learn_route_more.router)  # R186 Learn Route: saved, planner, map point, landing names (each switch OFF; vibeloop5)
 from . import learn_route_ads; app.include_router(learn_route_ads.router)  # R186 Learn Route ads (learnRouteAds + learnRouteAdsWeb / learnRouteAdsMobile, OFF)
 from . import ads_guide21  # noqa: F401  R191 part 5: the 21-step campaign guide on the Ads website (features["adworks.guide21"] OFF; vibeloop5)
+from . import shop_me; app.include_router(shop_me.router)  # the shop: what one person wants to see (shop OFF)
 from . import main_switches; app.include_router(main_switches.router); app.add_middleware(main_switches.RjiOff)  # owner 13 Dec: the six main switches on one card, each writing the switch that already exists (vibeloop5)
 from . import config_person_layer; app.include_router(config_person_layer.router)  # R67: read one person's settings layer for the admin editor (vibeloop5)
 from . import support_age; app.include_router(support_age.router)  # R67 row 62: support ticket rules by age (features.supportAgeRules OFF; vibeloop5)
@@ -1772,5 +1775,6 @@ from . import routes_site_visits as _site_visits; app.include_router(_site_visit
 from . import models_shop as _models_shop, models_shop_drivers as _models_shop_drivers  # noqa: F401  The shop's tables (every shop switch OFF)
 from . import shop_money as _shop_money, routes_shop as _shop, routes_shop_store as _shop_store, shop_keys as _shop_keys; app.include_router(_shop.router); app.include_router(_shop_store.router); app.include_router(_shop_keys.router); from . import shop_store_tools as _shop_tools; app.include_router(_shop_tools.router); from . import shop_help as _shop_help, shop_reading as _shop_reading; app.include_router(_shop_help.router); app.include_router(_shop_reading.router); from . import rji_make as _rji_make; app.include_router(_rji_make.router)  # noqa: F401  The shop: buyer, store, other companies' keys (features.shop and its parts OFF)
 from . import shop_book as _shop_book; app.include_router(_shop_book.router)  # owner 16 Dec: bookings with a QR (shop + shopBookings, OFF)
+from . import shop_reviews as _shop_reviews; app.include_router(_shop_reviews.router)  # the shop: reviews, compare, other stores, prices, reporting (shopReviews, shopCompare OFF)
 from . import shop_desks as _shop_desks  # noqa: F401  Desks of the shop's base in the admin: products, kinds, orders, numbers
 from . import shop_links as _shop_links, shop_brands as _shop_brands; app.include_router(_shop_links.router); app.include_router(_shop_brands.router)  # products of other stores, brand check (shop, OFF)

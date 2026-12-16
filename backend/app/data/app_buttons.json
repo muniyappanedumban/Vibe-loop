@@ -762,6 +762,26 @@
   "Remove",
   "Send invite"
  ],
+ "*:Buy": [
+  "Add",
+  "Add an address",
+  "Add an address first",
+  "Cancel",
+  "Change",
+  "Choose how it comes",
+  "Continue",
+  "Keep shopping",
+  "Look around",
+  "One less",
+  "One more",
+  "Place the order",
+  "Remove",
+  "Save",
+  "See my order",
+  "Take off",
+  "Take out",
+  "Use"
+ ],
  "*:CallLinks": [
   "1 day",
   "1 hour",
@@ -1495,6 +1515,23 @@
   "Copy link",
   "Stop and remove what is unfinished",
   "Try again"
+ ],
+ "*:Find": [
+  "All kinds of products",
+  "All of it",
+  "Ask RAJI",
+  "Clear",
+  "Comes again",
+  "Filters",
+  "Help with an order",
+  "My orders",
+  "My points",
+  "My shops",
+  "My wishes",
+  "Shops near me",
+  "Show products",
+  "Use where I am",
+  "What I want to see"
  ],
  "*:FindByNumber": [
   "Add friend",
@@ -2266,6 +2303,17 @@
  "*:MindfulPause": [
   "Skip"
  ],
+ "*:Mine": [
+  "Add to cart",
+  "Go on",
+  "Not now",
+  "Open",
+  "Pause",
+  "Start",
+  "Stop it",
+  "Take off",
+  "Use"
+ ],
  "*:MojiKeyboard": [
   "Close emoji keyboard",
   "Delete",
@@ -2723,6 +2771,21 @@
   "Take a photo",
   "Try again"
  ],
+ "*:Orders": [
+  "Add a photo or video",
+  "Ask LoopVib staff",
+  "Ask the shop",
+  "Bill",
+  "Cancel",
+  "Every day or week",
+  "Get help from LoopVib",
+  "Open their page",
+  "Order again",
+  "Save the PDF",
+  "Send",
+  "Something wrong?",
+  "Write a review"
+ ],
  "*:OrgInvites": [
   "Accept",
   "Decline",
@@ -2754,6 +2817,14 @@
   "Continue",
   "Done",
   "Next page",
+  "Take a photo"
+ ],
+ "*:PaperTiles": [
+  "Ask a second person",
+  "From my photos",
+  "I think it is right",
+  "PDF",
+  "Send",
   "Take a photo"
  ],
  "*:Parity": [
@@ -3109,6 +3180,32 @@
   "Verified ✓",
   "Workspace invitations"
  ],
+ "*:Product": [
+  "Add a photo or video",
+  "Add to cart",
+  "Add to my wishes",
+  "Ask the shop",
+  "Buy now",
+  "Change my review",
+  "Compare",
+  "I bought it: add to My orders",
+  "In my wishes",
+  "In the comparison",
+  "More reviews",
+  "Open their page",
+  "Order in the shop’s chat",
+  "Photo, take out",
+  "Report",
+  "See the photo",
+  "See the video",
+  "Send",
+  "Send my review",
+  "Show less",
+  "Show more",
+  "Take out",
+  "Video, take out",
+  "Write a review"
+ ],
  "*:ProfileParts": [
   "Arrange my posts",
   "Business or creator account",
@@ -3221,6 +3318,14 @@
   "Draft again",
   "Draft it"
  ],
+ "*:RajiHelpMore": [
+  "Let RAJI draft a reply",
+  "More lessons",
+  "My tickets",
+  "Set your first reminder",
+  "Talk to a person",
+  "What RAJI may never do"
+ ],
  "*:RajiMarketing": [
   "Use it",
   "Use these words",
@@ -3230,6 +3335,17 @@
   "Change the words",
   "Check it",
   "Start"
+ ],
+ "*:RajiPaper": [
+  "Another paper",
+  "Change it",
+  "Choose a photo",
+  "Hide the words",
+  "RAJI reminds you",
+  "Remind me",
+  "Save the reminder",
+  "Show the words on the paper",
+  "Take a photo"
  ],
  "*:RajiTalk": [
   "End",
@@ -4178,6 +4294,9 @@
   "Sign out every account on this phone",
   "Unlock"
  ],
+ "*:bits": [
+  "Is it about an order?"
+ ],
  "*:bizTools": [
   "Ad pictures",
   "Add a photo (optional)",
@@ -5114,6 +5233,7 @@
   "Photo and video tools",
   "RAJI settings",
   "RAJI tools",
+  "Read a paper",
   "Remove",
   "Search videos",
   "See plans",

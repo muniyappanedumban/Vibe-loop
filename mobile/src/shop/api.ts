@@ -1,0 +1,61 @@
+// The shop, the buyer's side: every address of the server in one place (backend: shop base, vibeloop4; own choices: shop_me.py).
+import { create } from 'zustand';
+import { call } from '../lib/api';
+import { useConfig, useSwitch } from '../lib/config';
+import { findQuery, type Find } from './rules';
+import type { Address, Bill, Cart, Found, Home, Kind, Mine, Offer, Order, Part, PayWay, Points, Product, ProductFull, Repeat, Review, Reviews, Store } from './types';
+
+const e = encodeURIComponent;
+export const shop = {
+  home: () => call<Home>('GET', '/shop/home'),
+  kinds: () => call<Kind[]>('GET', '/shop/kinds'),
+  find: (f: Find, cursor?: string | null) => call<Found>('GET', `/shop/search?${findQuery(f, cursor)}`),
+  near: (at: { lat: number; lng: number } | null, km: number) => call<{ items: Store[]; map?: { url: string; credit?: string } | null }>('GET', `/shop/near?km=${km}${at ? `&lat=${at.lat}&lng=${at.lng}` : ''}`),
+  product: (id: string) => call<ProductFull>('GET', `/shop/products/${e(id)}`),
+  reviews: (id: string, cursor?: string | null) => call<Reviews>('GET', `/shop/products/${e(id)}/reviews${cursor ? `?cursor=${e(cursor)}` : ''}`),
+  review: (id: string, b: Pick<Review, 'stars' | 'kind' | 'text' | 'media' | 'gifted'>) => call('POST', `/shop/products/${e(id)}/reviews`, b),
+  others: (id: string) => call<Product[]>('GET', `/shop/products/${e(id)}/others`),
+  like: (id: string) => call<Product[]>('GET', `/shop/products/${e(id)}/like`),
+  tell: (id: string, variantId: string | null, on: boolean) => call(on ? 'PUT' : 'DELETE', `/shop/products/${e(id)}/tell${variantId ? `?variant=${e(variantId)}` : ''}`),
+  prices: (id: string) => call<{ at: number; price: number }[]>('GET', `/shop/products/${e(id)}/prices`),
+  open: (id: string) => call<{ url: string; host: string }>('POST', `/shop/products/${e(id)}/open`, {}),
+  bought: (productId: string) => call<Order>('POST', '/shop/orders/outside', { productId }),
+  report: (id: string, b: { why: string; text: string }) => call('POST', `/shop/products/${e(id)}/report`, b),
+  compare: (ids: string[]) => call<{ items: Product[]; rows: { name: string; values: (string | null)[] }[] }>('GET', `/shop/compare?ids=${ids.map(e).join(',')}`),
+  cart: () => call<Cart>('GET', '/shop/cart'),
+  line: (productId: string, variantId: string | null, qty: number) => call<Cart>('PUT', '/shop/cart/lines', { productId, variantId, qty }),
+  setCart: (b: { addressId?: string; callOnArrival?: boolean; ways?: Record<string, string>; offer?: string | null; usePoints?: boolean }) => call<Cart>('PUT', '/shop/cart', b),
+  payWays: () => call<PayWay[]>('GET', '/shop/pay-ways'),
+  checkout: (payWay: string) => call<{ key: string; until: number; cart: Cart }>('POST', '/shop/checkout', { payWay }),
+  place: (b: { payWay: string; key: string; mark: string; noReturnOk: boolean; laterAt?: number }) => call<Order>('POST', '/shop/orders', b, 30000),
+  addresses: () => call<Address[]>('GET', '/shop/addresses'),
+  addAddress: (b: Omit<Address, 'id'>) => call<Address>('POST', '/shop/addresses', b),
+  dropAddress: (id: string) => call('DELETE', `/shop/addresses/${e(id)}`),
+  orders: (show: string, q: string, cursor?: string | null) => call<{ items: Order[]; next: string | null }>('GET', `/shop/orders?show=${e(show)}${q.trim() ? `&q=${e(q.trim())}` : ''}${cursor ? `&cursor=${e(cursor)}` : ''}`),
+  order: (id: string) => call<Order>('GET', `/shop/orders/${e(id)}`),
+  cancel: (id: string, part: string) => call<Order>('POST', `/shop/orders/${e(id)}/parts/${e(part)}/cancel`, {}),
+  problem: (id: string, part: string, b: { what: string; text: string; media: string[]; want: 'money' | 'new'; lineId?: string }) => call<Order>('POST', `/shop/orders/${e(id)}/parts/${e(part)}/problem`, b),
+  toStaff: (id: string, part: string) => call<Order>('POST', `/shop/orders/${e(id)}/parts/${e(part)}/problem/staff`, {}),
+  billPath: (id: string, part: string) => `/shop/orders/${e(id)}/parts/${e(part)}/bill`,
+  bill: (id: string, part: string) => call<Bill>('GET', `/shop/orders/${e(id)}/parts/${e(part)}/bill`),
+  offers: () => call<Offer[]>('GET', '/shop/offers'),
+  points: () => call<Points>('GET', '/shop/points'),
+  wishes: () => call<Product[]>('GET', '/shop/wishes'),
+  wish: (id: string, on: boolean) => call(on ? 'PUT' : 'DELETE', `/shop/wishes/${e(id)}`),
+  myShops: () => call<Store[]>('GET', '/shop/my-shops'),
+  chat: (store: string, about?: string) => call<{ convId: string }>('POST', `/shop/stores/${e(store)}/chat`, { about: about ?? null }),
+  repeats: () => call<Repeat[]>('GET', '/shop/repeats'),
+  addRepeat: (b: { lines: { productId: string; variantId: string | null; qty: number }[]; every: 'day' | 'week'; days: number[]; minute: number; addressId: string; service: string }) => call<Repeat>('POST', '/shop/repeats', b),
+  setRepeat: (id: string, state: 'on' | 'paused', pricesOk = false) => call<Repeat>('PATCH', `/shop/repeats/${e(id)}`, { state, pricesOk }),
+  dropRepeat: (id: string) => call('DELETE', `/shop/repeats/${e(id)}`),
+  me: () => call<Mine>('GET', '/shop/me'),
+  setMe: (b: { simple?: boolean; parts?: Partial<Record<Part, boolean>> }) => call<Mine>('PUT', '/shop/me', b),
+};
+
+/** What this person chose, the number on the cart and the products picked to compare: shared by the shop's pages, gone when the app closes. */
+export const useShop = create<{ mine: Mine | null; cart: number; compare: string[] }>()(() => ({ mine: null, cart: 0, compare: [] }));
+export const loadMine = () => shop.me().then(mine => useShop.setState({ mine })).catch(() => {});
+export const SWITCH: Record<Part, string> = { near: 'shopNear', offers: 'shopOffers', rewards: 'shopRewards', wishes: 'shopWishes', compare: 'shopCompare', videos: 'shopVideos', raji: 'shopRaji', priceDrop: 'shopPriceDrop', back: 'shopBack' };
+/** A part is drawn only when admin has it on and the person didn't turn it off. */
+export const usePart = (p: Part): boolean => { const on = useSwitch(SWITCH[p]); const mine = useShop(s => s.mine?.parts[p]?.on !== false); return on && mine; };
+export const shopOn = () => (useConfig.getState().cfg.features as any)?.shop === true;

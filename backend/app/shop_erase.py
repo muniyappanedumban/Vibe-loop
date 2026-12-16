@@ -1,12 +1,13 @@
 """Somebody who bought, sold or drove in the shop leaves. The money records stay without what only concerns the person; everything else goes.
 Runs before the general rules of routes_trust (which delete carts, saved addresses, wishes, points, repeats, holds and driver rows, and unlink bookings, prints and jobs)."""
-from sqlalchemy import or_, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.orm import Session
 from . import models_shop as S
 from .models_shop_drivers import ShopJob as Job
-from .models import now_ms
+from .models import Review, now_ms
 
 def erase(db: Session, uid: str) -> None:
+    from .shop_pay import closing; closing(db, uid)      # money left in a wallet is noted for staff to send back
     for h in db.scalars(select(S.ShopHold).where(S.ShopHold.user_id == uid, S.ShopHold.state == "held").order_by(S.ShopHold.stock_id).with_for_update()):      # what they held can be sold again
         db.execute(update(S.ShopStock).where(S.ShopStock.id == h.stock_id).values(held=S.ShopStock.held - h.qty)); h.state = "freed"
     mine = select(S.ShopOrder.id).where(S.ShopOrder.buyer_id == uid); parts = select(S.ShopOrderPart.id).where(S.ShopOrderPart.order_id.in_(mine))
@@ -21,6 +22,10 @@ def erase(db: Session, uid: str) -> None:
     db.execute(update(Job).where(or_(Job.buyer_id == uid, Job.order_ref.in_(parts))).values(to_enc=None, to_lat=None, to_lng=None, to_area="", code_enc=None, home=None), execution_options={"synchronize_session": False})
     db.execute(update(Job).where(Job.driver_id == uid).values(live=None))
     db.execute(update(Job).where(Job.driver_id == uid, Job.state == "taken").values(state="open", driver_id=None))      # not picked up yet: another driver can take it
+    rated = list(db.scalars(select(Review.target_id).where(Review.author_id == uid, Review.type == "product")))      # their reviews go, and their stars with them
+    db.execute(delete(Review).where(Review.author_id == uid, Review.type == "product"), execution_options={"synchronize_session": False})
+    from .shop_reviews import recount
+    for pid in sorted(rated): recount(db, pid)
     stores = select(S.ShopStore.id).where(S.ShopStore.owner_id == uid)
     db.execute(update(S.ShopItem).where(S.ShopItem.store_id.in_(stores), S.ShopItem.state != "blocked").values(state="hidden"), execution_options={"synchronize_session": False})
     db.execute(update(S.ShopStore).where(S.ShopStore.owner_id == uid).values(state="closed", about="", logo=None, banner=None, address="", pin="", town="", district="", lat=None, lng=None, hours={}, site_url=None, app_url=None, settings={}))

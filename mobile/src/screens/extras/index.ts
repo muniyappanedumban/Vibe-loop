@@ -487,3 +487,10 @@ import { ShopStorePage } from '../../shop/StorePage';
 import { ShopHelp } from '../../shop/Help';
 import { ShopStorePapers } from '../../shop/StorePapers';
 Object.assign(ADDON_SCREENS, { ShopStores, ShopStoreOpen, ShopStoreHome, ShopStoreOrders, ShopStoreOrder, ShopStoreProducts, ShopStoreProduct, ShopStoreAdd, ShopStoreStock, ShopStorePeople, ShopStoreSettings, ShopStoreKitchen, ShopStoreLogo, ShopStoreMoney, ShopStoreOffers, ShopStorePage, ShopStorePapers, ShopHelp });
+// The shop, the buyer's side (features.shop, OFF): finding, one product, buying, my orders, and what a person wants to see
+import { ShopHome, ShopKinds, ShopSearch, ShopNear } from '../shop/Find';
+import { ShopProduct, ShopReviews, ShopCompare } from '../shop/Product';
+import { ShopCart, ShopCheckout } from '../shop/Buy';
+import { ShopOrders, ShopOrder, ShopProblem, ShopBill } from '../shop/Orders';
+import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings } from '../shop/Mine';
+Object.assign(ADDON_SCREENS, { ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });

@@ -123,6 +123,7 @@ LEFT = {
     "a game question waiting for its answer (seconds; gone once answered)": "gameRounds",
     "Learn Route categories and listings: staff content; who added one is a one-way tag, never a person": "learnRoute",
     "a business's campaign QR codes and their scans per day (no person)": "adqr adqr_n",
+    "the shop's money papers, kept under an order or a plan, never under a person: the bill without the buyer's name and address, what went back, what a plan cost, bill numbers, banner days used (orders, plans and wallet lines are in the download)": "shop_bill shop_back shop_paid shop_bill_no shop_told shop_benefit",
     "a keyed hash that holds one shop visit a day, deleted the day after (can't be read back to a person)": "shopvisit_d",
     "staff's experiment log: findings, never a person": "expLog",
     "a business's own reminder date on an answer it received (the answer is the business's, not the person's download)": "leadFollow",
