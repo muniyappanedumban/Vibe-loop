@@ -1,7 +1,7 @@
 // Vibe Reach owner spec (28 Nov) §05/§12 screens that reuse existing APIs — no new backend:
 //   Create hub (ad campaign / promote a post / app-install / lead form), Audiences (#313 saved audiences),
 //   OneForm lead forms + inbox (#269 /lead-forms: builder, web link placement, responses triage, CSV export).
-import { FormCounts, LeadStep, LeadTools } from './leadTools';
+import { FormCounts, LeadMore, LeadStep, LeadTools, type LeadExtras } from './leadTools';
 import { formName } from './optional';
 import { useState } from 'react';
 import { api, ApiError, download, fromIstInput, rupees, toIstInput, when, type Advertiser } from './api';
@@ -129,12 +129,13 @@ function FormBuilder({ done, canIdeas }: { done: () => void; canIdeas: boolean }
 function FormInbox({ id }: { id: string }) {
   const [due, setDue] = useState(false);      // L1547: only the follow-ups that are due
   const q = useLoad(() => api<Resp[] | { responses: Resp[] }>(`/lead-forms/${id}/responses${due ? '?due=true' : ''}`).then(r => Array.isArray(r) ? r : r.responses ?? []), [id, due]);
+  const more = useLoad(() => api<LeadExtras>(`/lead-forms/${id}/more`).catch(() => null), [id, q.data]); const [tag, setTag] = useState('');      // Growth 06: null while leadMore is off
   const followUp = (rid: string, at: number) => a.run(async () => { await api(`/lead-forms/${id}/responses/${rid}`, { method: 'PATCH', body: { followUpAt: at } }); q.reload(); });
   const a = useAction(); const [link, setLink] = useState<string | null>(null);
   const triage = (rid: string, status: string) => a.run(async () => { await api(`/lead-forms/${id}/responses/${rid}`, { method: 'PATCH', body: { status } }); q.reload(); });
   return (
     <div data-mscreen="FormInbox" className="card">
-      <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><label className="small check-line"><input type="checkbox" checked={due} onChange={e => setDue(e.target.checked)} /> Follow-ups due</label><span className="grow" />
+      <div className="row"><h2 style={{ margin: 0 }}>Responses</h2><label className="small check-line"><input type="checkbox" checked={due} onChange={e => setDue(e.target.checked)} /> Follow-ups due</label>{more.data?.tags.length ? <select aria-label="Tag" value={tag} onChange={e => setTag(e.target.value)}><option value="">All tags</option>{more.data.tags.map(t => <option key={t} value={t}>{t}</option>)}</select> : null}<span className="grow" />
         <button className="btn" disabled={a.busy} onClick={() => a.run(async () => { const p = await api<{ link: string }>(`/lead-forms/${id}/placements`, { method: 'POST', body: { kind: 'web' } }); setLink(p.link); })}>Get web link</button>
         <button className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.csv`, `lead-form-${id}.csv`))}>Export CSV</button>
         {(['xlsx', 'pdf'] as const).map(x => <button key={x} className="btn" disabled={a.busy} onClick={() => a.run(() => download(`/lead-forms/${id}/export.${x}`, `lead-form-${id}.${x}`))}>{x === 'xlsx' ? 'Excel' : 'PDF'}</button>)}
@@ -143,8 +144,8 @@ function FormInbox({ id }: { id: string }) {
       <FormError err={a.err} />
       <FormCounts id={id} seen={q.data?.length ?? 0} />
       <Gate q={q}>{rs => rs.length ? <div className="table-wrap"><table><thead><tr><th scope="col">Received (IST)</th><th scope="col">Answers</th><th scope="col">Status</th><th scope="col">Follow up (IST)</th><th scope="col">Charged</th></tr></thead>
-        <tbody>{rs.map(r => <tr key={r.id}><td>{when(r.at)}</td><td>{Object.entries(r.answers).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td>
-          <td style={{ minWidth: 180 }}><LeadStep r={r} busy={a.busy} set={s => triage(r.id, s)} /><LeadTools form={id} r={r} done={q.reload} /></td>
+        <tbody>{rs.filter(r => !tag || more.data?.items[r.id]?.tags.includes(tag)).map(r => <tr key={r.id}><td>{when(r.at)}</td><td>{Object.entries(r.answers).map(([k, v]) => <div key={k}><span className="muted">{k}:</span> {v}</div>)}</td>
+          <td style={{ minWidth: 180 }}><LeadStep r={r} busy={a.busy} set={s => triage(r.id, s)} /><LeadTools form={id} r={r} done={q.reload} /><LeadMore form={id} id={r.id} x={more.data?.items[r.id]} done={q.reload} /></td>
           <td><input type="datetime-local" aria-label="Follow up on" value={r.followUpAt ? toIstInput(r.followUpAt) : ''} disabled={a.busy} onChange={e => e.target.value && followUp(r.id, fromIstInput(e.target.value))} />
             {r.followUpAt ? <button className="btn btn--link small" disabled={a.busy} onClick={() => followUp(r.id, 0)}>Clear</button> : null}</td><td>{r.billing ? (r.billing.billed ? <><b>{rupees(r.billing.amount)}</b><br /><span className="muted small">{r.billing.reason}</span></> : <span className="muted small">Not charged · {r.billing.reason}</span>) : '—'}</td></tr>)}</tbody></table></div>
         : <Empty title="No responses yet" />}</Gate>

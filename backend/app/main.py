@@ -1587,6 +1587,9 @@ from . import routes_em12; app.include_router(routes_em12.router)  # EM-12 Hush 
 from . import routes_creator_tools; app.include_router(routes_creator_tools.router)  # Creator PRD tools without AI (features.creatorTools)
 from . import routes_live; app.include_router(routes_live.router)  # #97 Glow Live on the self-hosted SFU (screens.Live)
 from . import group_call_rooms; app.include_router(group_call_rooms.router)  # #298 group-call lobby, host controls, screen share, SFU above 6
+from . import all_business as _all_business; app.include_router(_all_business.router)  # all kinds of business in one list (businessList OFF)
+from . import site_check as _site_check; app.include_router(_site_check.router)  # Check my website, only with proof (siteCheck OFF)
+from . import lead_more as _lead_more; app.include_router(_lead_more.router)  # tags, tasks, one person in two forms, undo (leadMore OFF)
 from . import routes_leadforms; app.include_router(routes_leadforms.router)  # HGV2-13 lead forms (features.leadForms)
 from . import device_handoff; app.include_router(device_handoff.router)  # owner 12 Dec (e): send to my devices (deviceHandoff OFF)
 from . import device_qr_pair; app.include_router(device_qr_pair.router)  # owner 12 Dec (e): sign the web app in by QR from your phone (qrPair OFF)

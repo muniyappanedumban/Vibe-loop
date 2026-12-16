@@ -1,6 +1,6 @@
 /* Lead forms: how a form is doing, notes on an answer, asking for a check of a charged one, and deleting one. Rules: leadInbox.ts. */
 import { useState } from 'react';
-import { api, num } from './api';
+import { api, fromIstInput, num, when } from './api';
 import { FormError, Gate, useAction, useLoad } from './ui';
 import { beingChecked, canReport, deleteAsk, funnelText, ownNote, placeName, places, reasonOk, STEPS, type Funnel } from './leadInbox';
 import { ask } from './ask';
@@ -40,4 +40,28 @@ export function LeadTools({ form, r, done }: { form: string; r: Lead; done: () =
       {canReport(r) && <button className="btn btn--link" onClick={() => show('report')}>Not a real enquiry?</button>}
       <button className="btn btn--link" disabled={a.busy} onClick={async () => { if (await ask(deleteAsk(r), 'Delete')) a.run(async () => { await api(url, { method: 'DELETE' }); done(); }); }}>Delete</button></div>}
     <FormError err={a.err} /></>;
+}
+
+// Growth 06 (features.leadMore, OFF: the server answers 404 and nothing is drawn): tags, tasks, the same person in two forms, one step back.
+type Task = { id: string; text: string; due: number | null; done: number | null };
+type Other = { id: string; form: string; name: string; status: string; at: number };
+export type LeadExtra = { tags: string[]; tasks: Task[]; undo: boolean; with: Other[]; same: Other[] };
+export type LeadExtras = { items: Record<string, LeadExtra>; tags: string[] };
+const stepName = (s: string) => STEPS.find(([k]) => k === s)?.[1] ?? 'Being checked';
+export function LeadMore({ form, id, x, done }: { form: string; id: string; x?: LeadExtra; done: () => void }) {
+  const [add, setAdd] = useState<'' | 'tag' | 'task'>(''); const [text, setText] = useState(''); const [due, setDue] = useState(''); const a = useAction(); const url = `/lead-forms/${form}/responses/${id}`;
+  if (!x) return null;
+  const go = (path: string, method: string, body?: unknown) => a.run(async () => { await api(`${url}/${path}`, { method, body }); setAdd(''); setText(''); setDue(''); done(); });
+  const send = () => add === 'tag' ? go('tags', 'PUT', { tags: [...x.tags, text.trim()] }) : go('tasks', 'POST', { text: text.trim(), due: due ? fromIstInput(due) : null });
+  return <div className="small">
+    {x.tags.length ? <div className="row">{x.tags.map(t => <span key={t} className="pill">{t} <button className="btn btn--link" disabled={a.busy} aria-label={`Remove tag ${t}`} onClick={() => go('tags', 'PUT', { tags: x.tags.filter(y => y !== t) })}>×</button></span>)}</div> : null}
+    {x.tasks.map(t => <div key={t.id} className="row"><label className="check"><input type="checkbox" checked={!!t.done} disabled={a.busy} onChange={e => go(`tasks/${t.id}`, 'PATCH', { done: e.target.checked })} /> {t.text}{t.due ? <span className="muted"> · {when(t.due)}</span> : null}</label>
+      <button className="btn btn--link" disabled={a.busy} aria-label={`Delete task ${t.text}`} onClick={() => go(`tasks/${t.id}`, 'DELETE')}>Delete</button></div>)}
+    {x.with.length ? <p>Same person: {x.with.map(o => `${o.name} (${stepName(o.status)})`).join(', ')} <button className="btn btn--link" disabled={a.busy} onClick={() => go('same', 'DELETE')}>Take apart</button></p> : null}
+    {x.same.map(o => <p key={o.id}>Also answered {o.name} <button className="btn btn--link" disabled={a.busy} onClick={() => go('same', 'POST', { with: o.id })}>Put together</button></p>)}
+    {add ? <form onSubmit={e => { e.preventDefault(); send(); }}><label>{add === 'tag' ? 'Tag' : 'What has to be done'}<input value={text} onChange={e => setText(e.target.value)} maxLength={add === 'tag' ? 30 : 200} autoFocus /></label>
+      {add === 'task' ? <label>Until (IST, optional)<input type="datetime-local" value={due} onChange={e => setDue(e.target.value)} /></label> : null}
+      <button className="btn btn--primary" disabled={a.busy || !text.trim()}>Add</button><button type="button" className="btn btn--link" onClick={() => setAdd('')}>Cancel</button></form>
+    : <div className="row"><button className="btn btn--link" onClick={() => setAdd('tag')}>Add tag</button><button className="btn btn--link" onClick={() => setAdd('task')}>Add task</button>{x.undo ? <button className="btn btn--link" disabled={a.busy} onClick={() => go('undo', 'POST')}>Undo last step</button> : null}</div>}
+    <FormError err={a.err} /></div>;
 }
