@@ -1524,7 +1524,6 @@
   "Send them my place",
   "Send to LoopVib",
   "Set a goal",
-  "Show me the way",
   "Something feels wrong",
   "Take a photo",
   "Take another one",
@@ -2285,13 +2284,13 @@
   "Send",
   "Send a parcel",
   "Share my way",
-  "Shop",
   "Show more",
   "Show who goes my way",
   "Smaller map",
   "Something is wrong",
   "The driver didn’t come",
-  "Today"
+  "Today",
+  "VIBE STORE"
  ],
  "*:LiftDoor": [
   "Find a lift",
@@ -2326,7 +2325,6 @@
   "See the parcel",
   "Send to LoopVib",
   "Show it to people on my way",
-  "Show me the way",
   "Something is wrong",
   "Take this photo away",
   "Take this vehicle away",
@@ -2446,6 +2444,11 @@
   "Accept",
   "No thanks",
   "Try again"
+ ],
+ "*:LoopPassport": [
+  "Creator Passport",
+  "Gaming Passport",
+  "Share profile link"
  ],
  "*:LoopSessions": [
   "Accept",
@@ -3191,6 +3194,9 @@
   "Take a photo",
   "Try again"
  ],
+ "*:OrderStrip": [
+  "Order"
+ ],
  "*:Orders": [
   "Add a photo or video",
   "Ask LoopVib staff",
@@ -3203,7 +3209,6 @@
   "Order again",
   "Pay now",
   "Play while you wait",
-  "Save the PDF",
   "See it on the map",
   "Send",
   "Something wrong?",
@@ -4545,6 +4550,10 @@
   "Take this place",
   "Video"
  ],
+ "*:StoreDriver": [
+  "Bigger map",
+  "Smaller map"
+ ],
  "*:StoreHome": [
   "1 new order",
   "A buyer",
@@ -4596,6 +4605,7 @@
   "Open the order",
   "PDF",
   "Percent off",
+  "Picture",
   "Reports",
   "Rupees off",
   "Save",
@@ -5179,7 +5189,9 @@
   "Unlock"
  ],
  "*:bits": [
-  "Is it about an order?"
+  "Hide the GST",
+  "Is it about an order?",
+  "Show the GST"
  ],
  "*:bizTools": [
   "Ad pictures",
@@ -5866,6 +5878,7 @@
   "Creator Passport",
   "Glow photo",
   "Hush photo",
+  "LoopVib Passport",
   "Media preferences",
   "Profile video · set",
   "Remove",
