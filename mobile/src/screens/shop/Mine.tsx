@@ -1,0 +1,89 @@
+// The shop: my shops, my wishes, offers, points, and what a person wants to see (features.shop, OFF; every part has its own switch).
+import React, { useState } from 'react';
+import { Text, View } from 'react-native';
+import { C, S, T } from '../../theme/tokens';
+import { Btn, Card, Chip, Choices, Field, Header, LoadState, Row, ToggleRow, useToast } from '../../components/UI';
+import { date, dateTime, inr, num } from '../../lib/locale';
+import { confirm } from '../../lib/dialog';
+import { t as $t, useSwitch } from '../../lib/config';
+import { canBuy, kmText, minuteText, nextDay, notNow } from '../../shop/rules';
+import { loadMine, shop, SWITCH, usePart, useShop } from '../../shop/api';
+import type { Part, Repeat } from '../../shop/types';
+import { CartButton, bold, failed, gap, head, keepCart, Pic, putLine, rupees, ShopPage, STORE, useLoad, wrap } from './bits';
+
+const Off = ({ title }: { title: string }) => <ShopPage><Header title={title} /><LoadState empty={$t('app.shop.part_off', 'This part is turned off.')} /></ShopPage>;
+
+export function ShopMine({ navigation }: any) {
+  const { d, load, state } = useLoad(() => shop.myShops(), []);
+  return <ShopPage onRefresh={load}><Header title={$t("app.screens.shop.Mine.my_shops", "My shops")} sub={$t("app.screens.shop.Mine.where_you_ordered_before_or_that_you_fol", "Where you ordered before, or that you follow")} />{state}
+    {d && !d.length ? <LoadState empty={$t('app.shop.no_shops', 'No shops here yet.')} /> : null}
+    {d?.length ? <Card style={{ paddingVertical: 4 }}>{d.map(s => <Row key={s.id} icon="shop" title={s.name} sub={[s.open ? $t('app.shop.open', 'Open') : $t('app.shop.closed', 'Closed now'), s.km === null ? '' : kmText(s.km)].filter(Boolean).join(', ')} onPress={() => navigation.navigate(STORE, { id: s.id })} />)}</Card> : null}</ShopPage>;
+}
+
+export function ShopWishes({ navigation }: any) {
+  const on = usePart('wishes'), drop = usePart('priceDrop'); const { d, load, put, state } = useLoad(() => (on ? shop.wishes() : Promise.resolve([])), [on]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
+  if (!on) return <Off title={$t('app.shop.wishes', 'My wishes')} />;
+  return <ShopPage onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Mine.my_wishes", "My wishes")} sub={drop ? $t('app.shop.drop_on', 'You are told when a price drops') : undefined} right={<CartButton navigation={navigation} />} />{state}
+    {d && !d.length ? <LoadState empty={$t('app.shop.no_wishes', 'Nothing here yet. Open a product and tap “Add to my wishes”.')} /> : null}
+    {d?.map(p => <Card holds key={p.id} style={{ marginBottom: S.sm }} onPress={() => navigation.navigate('ShopProduct', { id: p.id })}><View style={{ flexDirection: 'row', gap: S.md, alignItems: 'center' }}><Pic uri={p.picture} kind={p.kind} size={64} /><View style={{ flex: 1, minWidth: 0 }}><Text style={{ color: C.ink, fontWeight: '700' }}>{p.name}</Text><Text style={T.small}>{notNow(p, $t) ?? rupees(p.price)}</Text></View></View>
+      <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.sm }}>{canBuy(p) ? <Chip label={$t("app.screens.shop.Mine.add_to_cart", "Add to cart")} onPress={() => run(async () => { await putLine(p.id, null, 1); show($t('app.shop.added', 'Added to the cart')); })} /> : null}<Chip label={$t("app.screens.shop.Mine.take_off", "Take off")} onPress={() => run(async () => { await shop.wish(p.id, false); put(d.filter(x => x.id !== p.id)); })} /></View></Card>)}</ShopPage>;
+}
+
+export function ShopOffers({ navigation }: any) {
+  const on = usePart('offers'); const { d, load, state } = useLoad(() => (on ? shop.offers() : Promise.resolve([])), [on]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
+  const take = async (code: string) => { if (busy) return; setBusy(true); try { keepCart(await shop.setCart({ offer: code })); navigation.navigate('ShopCart'); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
+  if (!on) return <Off title={$t('app.shop.offers', 'Offers near you')} />;
+  return <ShopPage onRefresh={load} toast={toast}><Header title={$t("app.screens.shop.Mine.offers_near_you", "Offers near you")} right={<CartButton navigation={navigation} />} />{state}{d && !d.length ? <LoadState empty={$t('app.shop.no_offers', 'No offers for your place now.')} /> : null}
+    {d?.length ? <Card style={{ paddingVertical: 4 }}>{d.map(o => <Row key={o.id} icon="gift" title={o.code ?? o.name} sub={[o.code ? o.name : '', o.text, o.until ? $t('app.shop.until', 'Until {d}').replace('{d}', date(o.until)) : ''].filter(Boolean).join('. ')} right={o.code ? <Chip label={$t("app.screens.shop.Mine.use", "Use")} onPress={() => take(o.code!)} /> : o.store ? <Chip label={$t("app.screens.shop.Mine.open", "Open")} onPress={() => navigation.navigate(STORE, { id: o.store!.id })} /> : undefined} />)}</Card> : null}
+    <Text style={[T.small, gap]}>{$t("app.screens.shop.Mine.an_offer_shows_only_where_it_can_be_used", "An offer shows only where it can be used.")}</Text></ShopPage>;
+}
+
+export function ShopPoints() {
+  const on = usePart('rewards'); const { d, load, state } = useLoad(() => (on ? shop.points() : Promise.resolve(null)), [on]);
+  if (!on) return <Off title={$t('app.shop.points', 'My points')} />;
+  return <ShopPage onRefresh={load}><Header title={d ? $t('app.shop.points_n', '{n} points').replace('{n}', num(d.points)) : $t('app.shop.points', 'My points')} sub={d?.endsAt ? $t('app.shop.points_end', 'They end on {d}').replace('{d}', date(d.endsAt)) : undefined} />{state}
+    {d ? <>{d.worth !== null ? <Text style={{ color: C.ink, marginBottom: S.md }}>{$t('app.shop.points_now', 'Worth {p} now. Use them in your cart.').replace('{p}', inr(d.worth))}</Text> : null}
+      {!d.lines.length ? <LoadState empty={$t('app.shop.no_points', 'No points yet. They come with your orders.')} /> : <Card style={{ paddingVertical: 4 }}>{d.lines.map(l => <Row key={l.id} title={l.name} sub={date(l.at)} right={<Text style={{ color: C.violet, fontWeight: '700' }}>{l.points > 0 ? `+${num(l.points)}` : num(l.points)}</Text>} />)}</Card>}</> : null}</ShopPage>;
+}
+
+const NAMES = (): [Part, string][] => [['near', $t('app.shop.s_near', 'Shops near me')], ['offers', $t('app.shop.s_offers', 'Offers')], ['wishes', $t('app.shop.s_wishes', 'My wishes')], ['priceDrop', $t('app.shop.s_drop', 'Tell me when a price drops')], ['back', $t('app.shop.s_back', 'Tell me when something is back')], ['compare', $t('app.shop.s_compare', 'Compare products')], ['rewards', $t('app.shop.s_points', 'My points')], ['videos', $t('app.shop.s_videos', 'Products in videos and posts')], ['raji', $t('app.shop.s_raji', 'RAJI in the shop')]];
+function PartLine({ p, name, busy, onSet }: { p: Part; name: string; busy: boolean; onSet: (on: boolean) => void }) {
+  const on = useSwitch(SWITCH[p]); const mine = useShop(s => s.mine?.parts[p]); if (!on || !mine?.allowed) return null;
+  return <ToggleRow label={name} value={mine.on} onChange={v => { if (!busy) onSet(v); }} />;
+}
+/** Only the parts admin has on are listed. Search, cart, my orders and help can't be taken away. */
+export function ShopSettings() {
+  const mine = useShop(s => s.mine); const { toast, show } = useToast(); const [busy, setBusy] = useState(false); const [none, setNone] = useState(false);
+  React.useEffect(() => { let on = true; loadMine().then(() => { if (on) setNone(!useShop.getState().mine); }); return () => { on = false; }; }, []);
+  const set = async (b: Parameters<typeof shop.setMe>[0]) => { if (busy) return; setBusy(true); try { useShop.setState({ mine: await shop.setMe(b) }); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
+  return <ShopPage toast={toast}><Header title={$t("app.screens.shop.Mine.what_i_want_to_see", "What I want to see")} sub={$t("app.screens.shop.Mine.change_it_any_time", "Change it any time")} />
+    <Card><Text style={{ color: C.ink, fontWeight: '700' }}>{$t("app.screens.shop.Mine.always_here", "Always here")}</Text><Text style={T.small}>{$t("app.screens.shop.Mine.search_prices_cart_my_orders_bills_help_", "Search, prices, cart, my orders, bills, help and money back")}</Text></Card>
+    {!mine ? <LoadState loading={!none} err={none ? failed(null) : null} onRetry={() => { setNone(false); loadMine().then(() => setNone(!useShop.getState().mine)); }} /> : <>
+      <Text style={head()}>{$t("app.screens.shop.Mine.look", "Look")}</Text><Card><ToggleRow label={$t("app.screens.shop.Mine.simple_shop", "Simple shop")} value={mine.simple} onChange={simple => set({ simple })} /><Text style={T.small}>{$t("app.screens.shop.Mine.only_search_my_shops_and_my_orders_turn_", "Only search, my shops and my orders. Turn it off to see more products on the first page.")}</Text></Card>
+      <Text style={head()}>{$t("app.screens.shop.Mine.add_if_you_like", "Add if you like")}</Text><Card>{NAMES().map(([p, n]) => <PartLine key={p} p={p} name={n} busy={busy} onSet={on => set({ parts: { [p]: on } })} />)}{!NAMES().some(([p]) => mine.parts[p]?.allowed) ? <Text style={T.small}>{$t("app.screens.shop.Mine.nothing_to_add_yet", "Nothing to add yet.")}</Text> : null}</Card></>}
+  </ShopPage>;
+}
+
+const DAYS = (): [number, string][] => [[1, $t('app.shop.mon', 'Mon')], [2, $t('app.shop.tue', 'Tue')], [3, $t('app.shop.wed', 'Wed')], [4, $t('app.shop.thu', 'Thu')], [5, $t('app.shop.fri', 'Fri')], [6, $t('app.shop.sat', 'Sat')], [7, $t('app.shop.sun', 'Sun')]];
+const TIMES = [360, 420, 480, 600, 1020, 1140];
+/** Milk every morning, vegetables every Saturday: the same order again. Each time is a new order with that day's price; a higher price is asked first. */
+export function ShopRepeats({ route, navigation }: any) {
+  const on = useSwitch('shopRepeat'); const start = route?.params?.lines as Repeat['lines'] | undefined; const service = String(route?.params?.service ?? 'standard'); const { d, load, state } = useLoad(() => shop.repeats(), []); const { toast, show } = useToast();
+  const [make, setMake] = useState(!!start?.length); const [every, setEvery] = useState<'day' | 'week'>('day'); const [days, setDays] = useState<number[]>(() => [nextDay(Date.now())]); const [minute, setMinute] = useState(420); const [busy, setBusy] = useState(false);
+  const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); await load(); } catch (e) { show(failed(e), 'err'); } finally { setBusy(false); } };
+  const save = () => run(async () => { const c = await shop.cart(); if (!c.address && service !== 'collect') throw new Error($t('app.shop.need_address', 'Add an address first')); await shop.addRepeat({ lines: (start ?? []).map(l => ({ productId: l.productId, variantId: l.variantId, qty: l.qty })), every, days: every === 'week' ? [...days].sort() : [], minute, addressId: service === 'collect' ? null : c.address!.id, service }); setMake(false); show($t('app.shop.repeat_ok', 'It will come again as you chose')); });
+  const when = (r: Repeat) => `${r.every === 'day' ? $t('app.shop.every_day', 'Every day') : r.days.map(x => DAYS()[x - 1]?.[1]).filter(Boolean).join(', ')}, ${minuteText(r.minute)}`;
+  return <ShopPage kept onRefresh={load} toast={toast}><Header title={$t('app.shop.repeats', 'Comes again')} sub={$t('app.shop.repeats_sub', 'You can stop it any time')} />
+    {on && make && start?.length ? <Card style={{ marginBottom: S.md }}><Text style={bold()}>{start.map(l => `${l.name} × ${l.qty}`).join(', ')}</Text>
+      <View style={gap}><Choices value={every} onChange={setEvery} options={[{ key: 'day', label: $t('app.shop.every_day', 'Every day') }, { key: 'week', label: $t('app.shop.some_days', 'On some days') }]} /></View>
+      {every === 'week' ? <View style={[wrap, gap]}>{DAYS().map(([k, l]) => <Chip key={k} label={l} active={days.includes(k)} onPress={() => setDays(x => (x.includes(k) ? x.filter(y => y !== k) : [...x, k]))} />)}</View> : null}
+      <View style={[wrap, gap]}>{TIMES.map(m => <Chip key={m} label={minuteText(m)} active={minute === m} onPress={() => setMinute(m)} />)}</View>
+      <Text style={[T.small, gap]}>{$t('app.shop.repeat_note', 'Each time is a new order with the price of that day. If the price went up, you are asked first.')}</Text>
+      <View style={[wrap, gap]}><Btn small title={$t('app.shop.repeat_start', 'Start')} disabled={busy || (every === 'week' && !days.length)} onPress={save} /><Btn small kind="ghost" title={$t('app.shop.not_now', 'Not now')} onPress={() => navigation.goBack()} /></View></Card> : null}
+    {state}{d && !d.length && !make ? <LoadState empty={$t('app.shop.no_repeats', 'Nothing comes again yet. Open an order and tap “Every day or week”.')} /> : null}
+    {d?.filter(r => r.state !== 'ended').map(r => <Card key={r.id} style={{ marginBottom: S.sm }}><Text style={bold()}>{r.lines.map(l => `${l.name} × ${l.qty}`).join(', ')}</Text><Text style={T.small}>{when(r)}</Text><Text style={T.small}>{r.state === 'paused' ? $t('app.shop.paused', 'Paused') : r.nextAt ? $t('app.shop.next', 'Next: {d}').replace('{d}', dateTime(r.nextAt)) : ''}</Text>
+      <View style={[wrap, gap]}>{r.state === 'on' ? <Chip label={$t('app.shop.pause', 'Pause')} onPress={() => run(() => shop.setRepeat(r.id, 'paused'))} /> : on ? <Chip label={$t('app.shop.go_on', 'Go on')} onPress={() => run(() => shop.setRepeat(r.id, 'on'))} /> : null}
+        <Chip label={$t('app.shop.stop', 'Stop it')} onPress={() => run(async () => { if (await confirm({ title: $t('app.shop.stop_q', 'Stop this order for good?'), ok: $t('app.shop.stop', 'Stop it'), destructive: true })) await shop.dropRepeat(r.id); })} /></View></Card>)}
+  </ShopPage>;
+}

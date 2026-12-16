@@ -1,0 +1,33 @@
+// The shop, the buyer's side (features.shop, OFF): the answers of the server the buyer's screens read.
+// Money is always whole paise. null = not set or not known: the screen says so, it never makes up a number.
+export type Kind = { id: string; name: string; icon: string; count?: number; children?: { id: string; name: string }[] };
+export type Way = 'quick' | 'standard' | 'online';      // quick: a driver or the shop itself, today; online: the other store's own page
+export type Product = { id: string; name: string; picture: string | null; price: number | null; was: number | null; store: { id: string; name: string; checked?: boolean }; km: number | null;
+  way: Way; reach: string | null; stock: number | null; stars: number | null; reviews: number; url?: string | null; kind?: string; wished?: boolean; /** false: the store is closed now, so it can be seen and not ordered */ storeOpen?: boolean; opensAt?: string | null; /** this person is told when it is back */ tell?: boolean };
+export type Variant = { id: string; name: string; price: number | null; was: number | null; stock: number | null };
+export type ReachWay = { id: string; name: string; note: string | null; fee: number | null; open: boolean; why?: string | null };
+export type ProductFull = Product & { pictures: string[]; about: string; gst: boolean; variants: Variant[]; details: { name: string; value: string; note?: string }[]; ways: ReachWay[];
+  returns: { allowed: boolean; days: number | null; text: string }; asks: { chat: boolean }; orderWays: OrderWay[]; combo?: { name: string; qty: number }[]; bulk?: { from: number; price: number }[] };
+export type Review = { id: string; name: string; stars: number; kind: 'full' | 'short' | 'hype' | 'idea'; text: string; at: number; media: { url: string; type: 'image' | 'video' }[]; gifted?: boolean; mine?: boolean; answer: { text: string; at: number } | null };
+export type Reviews = { stars: number | null; count: number; by: Record<'1' | '2' | '3' | '4' | '5', number>; items: Review[]; next: string | null; canWrite: boolean; own?: boolean };
+export type Store = { id: string; name: string; open: boolean; until: string | null; km: number | null; lat: number | null; lng: number | null; checked?: boolean; kind?: string };
+export type Line = { id: string; productId: string; variantId: string | null; name: string; variant: string | null; picture: string | null; qty: number; price: number; was: number | null; problem: string | null; max: number | null };
+export type Cost = { key: string; name: string; amount: number };                       // products, offers (minus), gst, packing, delivery, fee …
+export type CartPart = { store: { id: string; name: string }; lines: Line[]; ways: ReachWay[]; way: string | null; noReturn: string[] };
+export type Cart = { parts: CartPart[]; costs: Cost[]; total: number; mark: string; gstIncluded: boolean; count: number; address: Address | null; callOnArrival: boolean; offer: string | null; points: { have: number; worth: number; use: boolean } | null };
+export type Address = { id: string; label: string; name: string; phone: string; text: string; pin: string; lat?: number | null; lng?: number | null };
+export type PayWay = { id: string; name: string; note: string | null; open: boolean; why: string | null };
+export type OrderWay = 'loopvib' | 'outside' | 'store';      // LoopVib takes the order · the store's own page · straight to the store, in its chat
+export type PartState = 'placed' | 'accepted' | 'packed' | 'picked_up' | 'delivered' | 'refused' | 'cancelled' | 'came_back';
+export type OrderPart = { id: string; store: { id: string; name: string; chat?: string | null; lat?: number | null; lng?: number | null }; state: PartState; reach: string | null; lines: { productId: string; name: string; variant: string | null; picture: string | null; qty: number; price: number; id: string; variantId?: string | null; canReview: boolean }[]; service: string;
+  steps: { state: PartState; at: number }[]; total: number; collect: { code: string; until: number | null } | null; driver: { name: string; minutes: number | null } | null; doorCode: string | null; canCancel: boolean; canReport: boolean; hasBill: boolean; problem: { id: string; what: string; state: string; text: string } | null };
+export type Order = { id: string; number: string; at: number; way: OrderWay; payState: string; parts: OrderPart[]; costs: Cost[]; total: number; payWay: string; address: Address | null; url?: string | null };
+export type Bill = { number: string; soldBy: string; gstin: string | null; order: string; lines: { name: string; qty: number; amount: number }[]; costs: Cost[]; total: number; payWay: string; pdf: string | null };
+export type Offer = { id: string; code: string | null; name: string; text: string; until: number | null; store: { id: string; name: string } | null };
+export type Points = { points: number; worth: number | null; endsAt: number | null; lines: { id: string; name: string; points: number; at: number }[] };
+export type Home = { address: Address | null; kinds: Kind[]; near: Product[]; picks: Product[]; offers: Offer[]; counts: { cart: number; coming: number; shops: number } };
+export type Found = { items: Product[]; total: number; shops: number; next: string | null };
+export type Repeat = { id: string; lines: { productId: string; variantId: string | null; name: string; qty: number }[]; every: 'day' | 'week'; days: number[]; minute: number; addressId: string | null; service: string; nextAt: number | null; state: 'on' | 'paused' | 'ended' };
+export const PARTS = ['near', 'offers', 'rewards', 'wishes', 'compare', 'videos', 'raji', 'priceDrop', 'back'] as const;
+export type Part = (typeof PARTS)[number];
+export type Mine = { simple: boolean; parts: Record<Part, { allowed: boolean; on: boolean }> };

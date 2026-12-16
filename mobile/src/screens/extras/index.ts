@@ -466,3 +466,10 @@ Object.assign(ADDON_SCREENS, { AdPictures });
 import { DeletedPosts, LinksOpened, NewParts, PostAlerts } from '../MoreParts';      // who I hear about, recently deleted, the new features page (more_glow.py, OFF)
 import { AllFiles } from '../../chat/MoreChat';      // files from all my chats (more_chat.py, OFF)
 Object.assign(ADDON_SCREENS, { DeletedPosts, LinksOpened, NewParts, PostAlerts, AllFiles });
+// The shop, the buyer's side (features.shop, OFF): finding, one product, buying, my orders, and what a person wants to see
+import { ShopHome, ShopKinds, ShopSearch, ShopNear } from '../shop/Find';
+import { ShopProduct, ShopReviews, ShopCompare } from '../shop/Product';
+import { ShopCart, ShopCheckout } from '../shop/Buy';
+import { ShopOrders, ShopOrder, ShopProblem, ShopBill } from '../shop/Orders';
+import { ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings } from '../shop/Mine';
+Object.assign(ADDON_SCREENS, { ShopHome, ShopKinds, ShopSearch, ShopNear, ShopProduct, ShopReviews, ShopCompare, ShopCart, ShopCheckout, ShopOrders, ShopOrder, ShopProblem, ShopBill, ShopMine, ShopWishes, ShopOffers, ShopPoints, ShopRepeats, ShopSettings });

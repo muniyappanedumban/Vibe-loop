@@ -2,6 +2,7 @@
 // test/appScreens.test.ts keeps this list equal to the app's. ESSENTIAL: account, safety, law and money-owed screens; the server
 // refuses to switch them off (backend/app/screen_rules.py) and the app keeps them reachable.
 export const APP_SCREENS: string[] = [
+  'ShopHome', 'ShopKinds', 'ShopSearch', 'ShopNear', 'ShopProduct', 'ShopReviews', 'ShopCompare', 'ShopCart', 'ShopCheckout', 'ShopMine', 'ShopWishes', 'ShopOffers', 'ShopPoints', 'ShopSettings', 'ShopOrders', 'ShopOrder', 'ShopProblem', 'ShopBill', 'ShopRepeats',
   'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AffiliateLinks', 'AppPin', 'Archive', 'AskBox', 'Assessments', 'AudienceGrowth', 'Audio',
   'BackstagePass', 'BirthdayBuddy', 'BizApiPeople', 'BlinkArchive', 'Blog', 'BookNook', 'Boosts', 'BubbleMojiGallery', 'BucketBoard', 'Business', 'BusinessCustomers', 'BusinessHub', 'BusinessNumbers', 'BusinessReviews', 'BusinessSetup', 'BusinessBilling', 'RentVehicles', 'ShopVehicles',
   'BusinessCampaignNew', 'BusinessLeads', 'Call', 'CallLog', 'Capsules', 'CashFlow', 'ChangeHandle', 'ChangePassword', 'ChatGamesList', 'ChatMe',
@@ -70,6 +71,7 @@ export const APP_SCREENS: string[] = [
   'WorthIt', 'WorthItCompare', 'WorthItEdit',
 ];
 export const ESSENTIAL_SCREENS: string[] = [
+  'ShopOrders', 'ShopOrder', 'ShopProblem', 'ShopBill', 'ShopRepeats',   // orders already placed go on while the shop is off
   'Account', 'AccountActivity', 'AccountStanding', 'Accounts', 'AdPreferences', 'AppPin', 'BackstagePass', 'BusinessBilling', 'CashFlow', 'ChangePassword',
   'ChatSecurity', 'Copyright', 'CopyrightReport', 'DeleteAccount', 'Devices', 'Earnings', 'EmergencyInfo', 'FollowList', 'GuardianConsent', 'HeldComments',
   'HushBlocked', 'HushPrivacy', 'MeSections', 'MutedAndBlocked', 'MyData', 'MyReceipts', 'Nominee', 'Onboarding', 'Passkeys', 'PaymentResult',

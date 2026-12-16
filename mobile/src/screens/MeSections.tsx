@@ -42,6 +42,8 @@ export const DEFAULT_SECTIONS: MeSectionDef[] = [
     { route: 'MyDay', label: 'My Day', sub: 'Your health notes stay on this phone', icon: 'calendar', needs: 'myDay' },
     { route: 'MoodDrop', label: 'Mood post', sub: "Today's vibe · 24h", icon: 'smile' }] },
   { key: 'create', label: 'Create', icon: 'wand', module: 'social', rows: [
+    { route: 'ShopHome', label: 'Shop', sub: 'Products, food and shops near you', icon: 'shop', needs: 'shop' },
+    { route: 'ShopOrders', label: 'My orders', sub: 'Follow, bills, money back', icon: 'archive', needs: 'shop' },
     { route: 'VibeMarket', label: 'VibeMarket', sub: 'Sessions, services and things people offer', icon: 'shop', needs: 'vibeMarket' },
     { route: 'BusinessHub', label: 'Business', sub: 'Everything for your shop or service', icon: 'shop', needs: 'loopvibBusiness' },
     { route: 'GlowBusiness', label: 'Glow Business', sub: 'Your public business settings, community and plans', icon: 'shop', needs: 'glowBusiness' },
