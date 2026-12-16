@@ -14689,5 +14689,17 @@
   "app.own.join_go": "Join",
   "app.own.joined_ok": "Joined",
   "app.shop.where_parcel": "Where is it?",
-  "app.shop.on_map": "See it on the map"
+  "app.shop.on_map": "See it on the map",
+  "app.shop.Driver.ends_soon": "It ends on {d}. Add the new one, the old one counts until then.",
+  "app.shop.Driver.about_min": "about {n} min",
+  "app.shop.Driver.asking": "Waiting for the answer of {a}",
+  "app.shop.Driver.in_app": "Open in {a}",
+  "app.shop.Driver.app_accept": "Take it",
+  "app.shop.Driver.app_refuse": "Not now",
+  "app.shop.Driver.app_ready": "I am ready",
+  "app.shop.Driver.app_picked_up": "I have it",
+  "app.shop.Driver.app_done": "Done",
+  "app.shop.Driver.kind_order": "Order",
+  "app.shop.Driver.kind_parcel": "Parcel",
+  "app.shop.Driver.kind_ride": "Ride"
 }

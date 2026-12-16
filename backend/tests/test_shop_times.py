@@ -15,6 +15,7 @@ def clean(client):
 def put(client, h, rid, action="set", **v): return client.post(f"{URL}/{rid}", headers=h, json={"action": action, "reason": R, "values": v})
 
 def test_the_list_is_whole():
+    T._join()
     for k, t in T.TIMES.items(): assert t[3] in T.UNIT and t[1] <= t[0] <= t[2], k
     assert set(B.NUMBERS) <= set(T.TIMES) and {"storeDays", "driverDays", "creatorDays"} <= set(T.TIMES) and all(T.TIMES[k][0] == SO.SENDING[k][3] for k in ("storeDays", "driverDays", "creatorDays"))
 
@@ -37,3 +38,10 @@ def test_one_value_two_pages(client, admin):
     """The older places read what is changed here."""
     assert put(client, admin, "holdMin", who="everyone", value=15).status_code == 200 and put(client, admin, "storeDays", who="everyone", value=4).status_code == 200 and put(client, admin, "checkProducts", who="everyone", value="0").status_code == 200
     with SessionLocal() as db: assert B.setting(db, "holdMin") == 15 == T.rule(db, "holdMin") and SO.sending(db)["storeDays"] == 4 and B.setting(db, "checkProducts") == 0
+
+def test_a_number_that_comes_later_is_there_too(monkeypatch):
+    """shop_send and shop_live are loaded after shop_times in main.py."""
+    from app import shop_base as B
+    monkeypatch.setitem(B.NUMBERS, "laterOne", (3, 1, 9, "Comes later"))
+    with SessionLocal() as db: assert T.rule(db, "laterOne") == 3 and T.rule(db, "sendMostDays") == 15 and T.rule(db, "liveDays") == 90
+    T.TIMES.pop("laterOne"); T._JOINED.discard("laterOne")
