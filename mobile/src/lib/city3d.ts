@@ -140,10 +140,10 @@ export const lookAt = (e: V3, t: V3) => { const f = unit([t[0] - e[0], t[1] - e[
 export const lens = (fov: number, ratio: number, n: number, f: number) => { const t = 1 / Math.tan(fov / 2); return new Float32Array([t / ratio, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]); };
 export const flatLens = (s: number, n: number, f: number) => new Float32Array([1 / s, 0, 0, 0, 0, 1 / s, 0, 0, 0, 0, -2 / (f - n), 0, 0, 0, -(f + n) / (f - n), 1]);
 /** Where the camera is: what it looks at (metres), how it is turned, how steep (0 flat, 90 from above), how far. */
-export type Cam = { x: number; y: number; z: number; turn: number; tilt: number; far: number };
+export type Cam = { x: number; y: number; z: number; turn: number; tilt: number; far: number; /** how wide it sees; none = FOV */ fov?: number };
 export const CAM0: Cam = { x: 0, y: 0, z: 6, turn: 2.2, tilt: 36, far: 620 }; export const FOV = 0.8;
 export const eyeOf = (c: Cam): V3 => { const t = c.tilt * Math.PI / 180; return [c.x + Math.cos(c.turn) * Math.cos(t) * c.far, c.y + Math.sin(c.turn) * Math.cos(t) * c.far, c.z + Math.sin(t) * c.far]; };
-export const viewOf = (c: Cam, ratio: number) => mul(lens(FOV, ratio, 3, 9000), lookAt(eyeOf(c), [c.x, c.y, c.z]));
+export const viewOf = (c: Cam, ratio: number) => mul(lens(c.fov ?? FOV, ratio, 3, 9000), lookAt(eyeOf(c), [c.x, c.y, c.z]));
 const lim = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 /** One finger moves the ground under it; with "Turn" picked it turns and tilts. */
 export const dragCam = (c: Cam, dx: number, dy: number, h: number, turning: boolean): Cam => { if (turning) return { ...c, turn: c.turn - dx * 0.006, tilt: lim(c.tilt + dy * 0.2, 12, 85) };

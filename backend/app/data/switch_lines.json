@@ -744,6 +744,14 @@
     "name": "RAJI starts directions",
     "line": "Asked for directions, RAJI finds the place in our map data and opens the route in the phone's map app."
   },
+  "story3d": {
+    "name": "3D story",
+    "line": "A few words, a title and own photos become a moving 3D scene: 12 designs, 12 patterns, 9 shapes. Drawn on the phone, no AI model. Needs Story maker."
+  },
+  "story3dInvite": {
+    "name": "3D story: invitation links",
+    "line": "A secret link with the 3D story where guests say if they come. The link ends by itself. Needs 3D story."
+  },
   "storyVideo": {
     "name": "Story slides as a video",
     "line": "Turns story slides into one video of 60 seconds at most, silent or with a sound from our own library. Made on our own server."

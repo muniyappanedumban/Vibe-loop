@@ -281,7 +281,9 @@ def put_make(b: MakeIn, a: M.User = Depends(OWNER), db: Session = Depends(get_db
 def library(kind: str = Query("", pattern="^(image|video)?$"), a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     """Pictures and videos that promotions have used, newest first, each once."""
     from .promotions import Promotion as P
-    out, seen = [], set()
+    from . import story3d
+    out = [{"url": x["url"], "show": x["show"], "kind": x["kind"], "title": x["story"]["title"], "at": x["at"]} for x in story3d.staff_items(db, a) if not kind or x["kind"] == kind]      # one's own 3D stories first
+    seen = {x["url"] for x in out}
     for m, t, at in db.execute(select(P.media, P.title, P.updated_at).where(P.media.is_not(None), P.id.not_in(select(M.KV.key).where(M.KV.ns == BIN)), func.coalesce(P.style["booking"].as_string(), "") == "").order_by(P.updated_at.desc()).limit(500)):
         if isinstance(m, dict) and m.get("url") and m["url"] not in seen and (not kind or m.get("kind") == kind): seen.add(m["url"]); out.append({"url": m["url"], "kind": m.get("kind"), "title": t, "at": at})
     return {"items": out[:200]}
