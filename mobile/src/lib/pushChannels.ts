@@ -2,11 +2,11 @@
 /** The overdue alarm and "needs help", when the server names it; an older server sends them in "account". It rings and vibrates. It isn't asked to break through Do Not Disturb: only the
  *  person can allow that for a channel, in the phone's settings, and nothing in the app claims it. Android keeps a channel's importance as it was first made, or as the person set it since. */
 export const SAFETY_ALARMS = 'safety_alarms';
-export const CHANNELS: { id: string; name: string; high?: boolean; alarm?: boolean }[] = [{ id: SAFETY_ALARMS, name: 'Safety alarms', high: true, alarm: true }, { id: 'messages', name: 'Messages', high: true }, { id: 'calls', name: 'Calls', high: true },
+export const CHANNELS: { id: string; name: string; high?: boolean; alarm?: boolean; /** orders that ring (shop/Ring.tsx, plugins/orderRing): its own tone */ ring?: boolean }[] = [{ id: SAFETY_ALARMS, name: 'Safety alarms', high: true, alarm: true }, { id: 'orders_ring', name: 'Orders that ring', high: true, ring: true }, { id: 'messages', name: 'Messages', high: true }, { id: 'calls', name: 'Calls', high: true },
   { id: 'social', name: 'Glow activity' }, { id: 'money', name: 'Earnings & payments' }, { id: 'location', name: 'Orbit Map' }, { id: 'account', name: 'Account & safety' }, { id: 'default', name: 'Other' }];
 /** Answers the ids that were really made: the server names a channel only to a phone that reported it (POST /push/token, channels: at most 8). One that can't be made doesn't keep the others, or the registration, from happening: the alarms come first. */
 export async function makeChannels(make: (id: string, c: Record<string, unknown>) => Promise<unknown>, importance: { HIGH: number; DEFAULT: number }): Promise<string[]> {
   const made: string[] = [];
-  for (const c of CHANNELS) try { await make(c.id, { name: c.name, importance: c.high ? importance.HIGH : importance.DEFAULT, lightColor: '#2541B2', ...(c.alarm ? { description: 'Somebody you watch over is overdue or needs help', sound: 'default', enableVibrate: true, vibrationPattern: [0, 400, 200, 400] } : {}) }); made.push(c.id); } catch { /* not reported */ }
-  return made;
+  for (const c of CHANNELS) try { await make(c.id, { name: c.name, importance: c.high ? importance.HIGH : importance.DEFAULT, lightColor: '#2541B2', ...(c.ring ? { description: 'A new order or delivery job, until somebody answers', sound: 'ring.wav', enableVibrate: true, vibrationPattern: [0, 500, 300, 500], audioAttributes: { usage: 6 } } : {}), ...(c.alarm ? { description: 'Somebody you watch over is overdue or needs help', sound: 'default', enableVibrate: true, vibrationPattern: [0, 400, 200, 400] } : {}) }); made.push(c.id); } catch { /* not reported */ }
+  return made.slice(0, 8);      // a server takes 8 names at most; "Other" is last and needs no name
 }
