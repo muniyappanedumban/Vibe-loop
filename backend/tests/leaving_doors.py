@@ -333,7 +333,7 @@ KEPT = {
         "GET /public/promos/web",
     ],
     'a public place has a name too': [
-        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/trips/places", "GET /travel/map/places", "GET /travel/map/offline",
+        "GET /places/search", "POST /travel/spot", "GET /travel/guide/area", "GET /travel/go", "GET /travel/trips/places", "GET /travel/map/places", "GET /travel/map/offline",
     ],
     "one's own order: may_begin refuses whoever is leaving": [
         "POST /creators/{cid}/coaching/{sid}/book", "POST /loops/{lid}/support", "POST /money/subscribe", "POST /myday/subscribe", "POST /store/orders",

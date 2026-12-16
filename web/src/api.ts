@@ -7,8 +7,8 @@ export const WEB_APP_URL: string = (import.meta.env.VITE_WEB_APP_URL as string |
 const KEY = 'vibeloop.adworks.token';
 
 export class ApiError extends Error {
-  status: number;
-  constructor(message: string, status: number) { super(message); this.status = status; }
+  status: number; detail?: unknown;      // detail: the server's own answer, for a price question (402)
+  constructor(message: string, status: number, detail?: unknown) { super(message); this.status = status; this.detail = detail; }
 }
 
 export const getToken = () => { try { return sessionStorage.getItem(KEY); } catch { return null; } };
@@ -89,7 +89,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
       if ('retryWith' in next) return api<T>(path, opts, stepUp, true);
       if ('offline' in next) throw new ApiError('Can’t reach LoopVib. Check your connection and try again.', 0);   // still signed in
     }
-    throw new ApiError(msg, res.status);
+    throw new ApiError(msg, res.status, d);
   }
   opts.onHeaders?.(res.headers);   // R113: paged lists carry the next cursor in X-Next-Cursor
   return data as T;
@@ -128,7 +128,7 @@ export interface Invoice { id: string; number: string; kind: string; month: stri
   taxInvoice: boolean; buyerGstin: string; placeOfSupply: string; dueAt: number | null; at: number;
   seller?: { legalName: string; gstin: string; stateCode: string; address: string }; buyer?: { name: string; address: string; gstin: string }; sac?: string;
   lines?: { description: string; taxable: number; rateBps: number }[] }
-export interface Billing { gstin?: string; stateCode?: string; spendLimitMonth?: number | null; spendable: number; creditLimit?: number; creditTermsDays?: number; recharge: { on: boolean; below: number; amount: number }; gstOn: boolean; [k: string]: unknown }
+export interface Billing { gstin?: string; stateCode?: string; spendLimitMonth?: number | null; spendable: number; setAside?: number; freeForNew?: number; creditLimit?: number; creditTermsDays?: number; recharge: { on: boolean; below: number; amount: number }; gstOn: boolean; [k: string]: unknown }
 export interface Lead { id: string; campaignId: string; creativeId: string; fields: Record<string, string>; at: number; stage?: string }   // stage: vibeloop5 23d605a16 (absent on older servers)
 
 export const CATEGORIES = ['retail', 'food', 'education', 'entertainment', 'tech', 'services', 'travel', 'beauty', 'fitness', 'local', 'other'] as const;
