@@ -9,7 +9,7 @@
 Switches: `shop`, the place's own, and shopFeatured for everything a store pays for. Full screen: LoopVib only, once a day. Driver's home: LoopVib only, never while a job runs.
 Nothing here is ever given for an order, a map, a safety page or a payment: those pages don't ask, and there is no place for them in PAGES.
 Prices are vibeloop5's (shop_banner_money). Without one: "No price yet", and nobody can book."""
-import datetime as dt, re
+import datetime as dt, hashlib, json, re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -506,6 +506,10 @@ def _waiting(db: Session, a: M.User, q: SA.Ask) -> dict:
     return {"tabs": [[k, f"{w}, {n[k]}"] for k, w in (("today", "Today"), ("yesterday", "Yesterday"), ("older", "Older"))], "head": ["Time", "Who", "What", "Paid", "Noticed"],
             "rows": [{"id": b.id, "cells": [{"at": t(b)}, names.get(b.store_id, "LoopVib"), "Change the picture" if b.change else f"{sl.get(b.slot_id, {}).get('name', 'Place')}, {_days(b)}", "In plan" if b.in_plan else "Yes", " ".join(noticed(b)) or "Nothing"]} for b in rows[:q.limit]]}
 
+def _staff_saw(b: B) -> str:
+    """What staff look at before they decide. It goes out with "Yes" and comes back with it."""
+    return hashlib.sha256(json.dumps(b.change or b.creative or {}, sort_keys=True).encode()).hexdigest()[:16]
+
 @SA.one("banner-waiting")
 def _booking(db: Session, a: M.User, rid: str) -> dict | None:
     b = db.get(B, rid); s = db.get(S.ShopStore, b.store_id) if b and b.store_id else None
@@ -513,12 +517,13 @@ def _booking(db: Session, a: M.User, rid: str) -> dict | None:
     c = b.change or b.creative or {}; st, _, di = b.area.partition(":"); now = state_of(b, M.now_ms()); sl = slots(db).get(b.slot_id, {"name": "Place"}); n = results(db, [b]).get(b.id); wait = b.state == "waiting" or bool(b.change)
     return {"title": s.name, "tags": [now, *noticed(b)], "place": {"state": None if b.area == "IN" else st, "district": b.area if di else None}, "pictures": [c["media"]] if c.get("media") else [],
             "facts": [["Place", "", f"{sl['name']}, {area_name(db, b.area)}"], ["Days", "", _days(b)], ["Title", "", c.get("title", "")], ["Words", "", c.get("text", "")], ["Opens", "", c.get("opens", "")], ["Price", "", {"paise": b.price} if b.price is not None else {"unset": True}], *([["Seen, taps, orders", "", f"{n['seen']}, {n['taps']}, {n['orders']}"]] if n else [])],
-            "actions": [*([{"key": "yes", "name": "Yes"}, {"key": "no", "name": "No" if b.change else "No, money back", "danger": True}] if wait else []), *([{"key": "ask", "name": "Ask for a change"}] if b.state == "waiting" else []), *([{"key": "stop", "name": "Stop it", "danger": True}] if now in ("approved", "running") else [])]}
+            "actions": [*([{"key": "yes", "name": "Yes", "seen": _staff_saw(b)}, {"key": "no", "name": "No" if b.change else "No, money back", "danger": True}] if wait else []), *([{"key": "ask", "name": "Ask for a change"}] if b.state == "waiting" else []), *([{"key": "stop", "name": "Stop it", "danger": True}] if now in ("approved", "running") else [])]}
 SA.one("banner-calendar")(_booking)
 
 @SA.act("banner-waiting")
 def _decide(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
     b = db.get(B, rid, with_for_update=True, populate_existing=True)
+    if action == "yes" and values.get("seen") != _staff_saw(b): raise HTTPException(409, "It changed. Look again, then decide")
     if action == "yes": approve(db, a, b); return {"said": "It starts and ends by itself"}
     if action == "no": refuse(db, a, b, reason); return {"said": "Told"}
     if action == "ask": b.reason = reason[:300]; _tell(db, b, "Please change your banner", reason); return {"said": "Asked"}

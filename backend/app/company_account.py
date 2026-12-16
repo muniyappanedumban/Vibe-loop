@@ -17,7 +17,7 @@ from .security import audit
 
 router = APIRouter(tags=["legal"])
 KEY = ("money", "companyGateways")      # {gateway: {account: which one it was, by, at}}
-LINES = {"shop_fee": "Opening a shop, plans and fees", "shop_wallet": "Money added to a shop wallet", "shop_banner": "Banners", "ad_topup": "Ads", "subscription": "Subscriptions"}
+LINES = {"shop_fee": "Opening a shop, plans and fees", "shop_wallet": "Money added to a shop wallet", "shop_banner": "Banners", "lift_fee": "Lift fees", "ad_topup": "Ads", "subscription": "Subscriptions"}
 
 
 def _confirmed(db: Session) -> dict:

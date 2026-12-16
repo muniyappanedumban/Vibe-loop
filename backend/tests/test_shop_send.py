@@ -42,7 +42,7 @@ def test_no_sent_without_the_slip(sent):
     assert post(x, "sent", code=409, company="post", number="EA123456784IN")["detail"]["code"] == "check"
     v = post(x, "sent", company="post", number="ea 123456785 in"); assert v["state"] == "picked_up" and v["number"] == SLIP and v["days"] == [1, 2]      # the same city
     b = get(x); assert b["page"].endswith(SLIP) and b["day"] == 0 and b["step"] is None and not b["late"] and b["canGot"]
-    edit(x, until=1); post(x, "sent", company="post", number=SLIP); assert get(x)["until"] > 1
+    edit(x, until=1); post(x, "sent", company="post", number=SLIP); assert get(x)["until"] == 1      # the promised day stays (SAFETY_23 no. 6)
     with SessionLocal() as db:
         p = db.get(S.ShopOrderPart, x.p); a = SE.parcel(db, db.get(S.ShopOrder, p.order_id), p); assert SLIP in a["say"] and a["host"] == "www.indiapost.gov.in"
     assert post(x, "got", x.buyer)["state"] == "delivered"
@@ -75,3 +75,8 @@ def test_the_company_is_asked_rarely(sent, monkeypatch):
     x = sent; do(x, x.p, "packed", media=[photo(x.c, x.seller)]); post(x, "sent", company="post", number=SLIP); n = []
     monkeypatch.setitem(SE.ASK, "post", lambda db, k: n.append(k) or {"step": "At the sorting office", "place": "Salem"})
     assert get(x)["step"]["place"] == "Salem" and get(x)["step"] and n == [SLIP]; edit(x, asked=0); get(x); assert len(n) == 2
+
+def test_a_second_slip_never_moves_the_promised_day(sent):
+    x = sent; do(x, x.p, "packed", media=[photo(x.c, x.seller)]); post(x, "sent", company="post", number=SLIP); a = get(x)
+    r = x.c.put(f"/shop/stores/{x.sid}/send-days", headers=x.seller, json={"company": "post", "town": [10, 15]}); assert r.status_code == 200, r.text
+    post(x, "sent", company="post", number=SLIP); b = get(x); assert (b["until"], b["sentAt"]) == (a["until"], a["sentAt"])

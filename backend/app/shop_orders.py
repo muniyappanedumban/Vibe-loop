@@ -301,6 +301,10 @@ def loop(stop) -> None:
                 if n % 30 == 1: papers(db)      # every 15 minutes
             from .shop_book import sweep as book_sweep
             with SessionLocal() as db: book_sweep(db)
+            from .shop_ask import sweep as ask_sweep
+            with SessionLocal() as db: ask_sweep(db)
             from .lift import sweep as lift_sweep
             with SessionLocal() as db: lift_sweep(db)
+            from .lift_chat import alerts as lift_alerts
+            with SessionLocal() as db: lift_alerts(db)
         except Exception: log.exception("shop clock")

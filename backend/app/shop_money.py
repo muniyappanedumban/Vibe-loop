@@ -12,9 +12,10 @@ from fastapi import HTTPException
 from .gst import split_inclusive
 
 BUYER, OPENING = ("buyer_fee", "packing", "delivery", "courier"), ("first", "checking", "opening", "plan", "self_delivery")
-KINDS = (*BUYER, *OPENING, "sale_fee", "late_renewal", "post_fee", "first_place", "banner")
+KINDS = (*BUYER, *OPENING, "sale_fee", "late_renewal", "post_fee", "first_place", "banner", "lift_person", "lift_driver", "lift_open")
+LIFT = ("lift_person", "lift_driver", "lift_open")      # lift_money.py
 WEIGHT = {"person": 512, "store": 256, "brand": 128, "plan": 64, "category": 32, "pin": 16, "city": 8, "zone": 4, "state": 2, "way": 1, "service": 1, "side": 0.5, "level": 96, "slot": 40, "size": 0.25, "media": 0.125, "unit": 0.0625, "area": 4}
-SERVICES = ("standard", "quick", "courier", "collect")
+SERVICES = ("standard", "quick", "courier", "collect", "bike", "auto", "car", "way", "parcel")      # the last five: Lift
 WAYS = ("loopvib", "outside", "store")      # paid in LoopVib; on the store's own website or app; straight to the store
 OURS = ("sale_fee", "buyer_fee")      # no payment through us: none of these, unless a rule names that way
 MOST = 10_000_000_00      # one crore rupees: a slip of the finger, not a price
@@ -44,7 +45,7 @@ def check_rule(r: dict) -> dict:
     for k, most in NUMBERS.items():
         if r.get(k) is not None: whole(r[k], k, 0, most)
     if bad := set(r.get("scope") or {}) - set(WEIGHT): raise HTTPException(422, f"Unknown place or group: {sorted(bad)[0]}")
-    if (s := (r.get("scope") or {}).get("service")) and s not in SERVICES: raise HTTPException(422, "Unknown way of delivery")
+    if (s := (r.get("scope") or {}).get("service")) and not set([s] if isinstance(s, str) else s) <= set(SERVICES): raise HTTPException(422, "Unknown way of delivery")
     if (s := (r.get("scope") or {}).get("way")) and not set([s] if isinstance(s, str) else s) <= set(WAYS): raise HTTPException(422, "Unknown way to order")
     if r.get("least") is not None and r.get("most") is not None and r["least"] > r["most"]: raise HTTPException(422, "The smallest fee is more than the biggest")
     if r.get("until") and r["until"] <= r.get("from", 0): raise HTTPException(422, "It ends before it starts")

@@ -11,6 +11,10 @@
     "name": "A store's one list",
     "line": "Orders of LoopVib and of the joined apps in one list for the store."
   },
+  "readAloud": {
+    "name": "Read new orders aloud",
+    "line": "The phone reads a new order to a driver or a store. Each person turns it on themselves."
+  },
   "ownGrow": {
     "name": "Grow my store",
     "line": "How the store's videos did, the hour people look, and tools for photos, offers and answers."
@@ -170,6 +174,26 @@
   "homeWidget": {
     "name": "Home screen widget",
     "line": "People can put LoopVib on their home screen: new message and alert numbers and a post button, no chat words. Needs the next app version."
+  },
+  "helpNow": {
+    "name": "Help in danger",
+    "line": "Hold a button to tell trusted people, delivery people nearby and our team. It never calls 112."
+  },
+  "driverMyDay": {
+    "name": "My driver day",
+    "line": "A delivery person's goal, petrol, what is left, papers that end soon and breaks."
+  },
+  "driverAids": {
+    "name": "Small things for drivers",
+    "line": "A new job read aloud, a card with checked papers, and petrol near them."
+  },
+  "onMyWay": {
+    "name": "I'm on my way",
+    "line": "A live card in one chat with where to and about how long. It ends on arrival."
+  },
+  "liftRing": {
+    "name": "Ring for a lift request",
+    "line": "A driver's phone rings for a new lift or parcel request, also when the shop is off."
   },
   "shopRing": {
     "name": "Orders that ring",
@@ -743,6 +767,14 @@
   "rajiDirections": {
     "name": "RAJI starts directions",
     "line": "Asked for directions, RAJI finds the place in our map data and opens the route in the phone's map app."
+  },
+  "story3d": {
+    "name": "3D story",
+    "line": "A few words, a title and own photos become a moving 3D scene: 12 designs, 12 patterns, 9 shapes. Drawn on the phone. Needs Story maker."
+  },
+  "story3dInvite": {
+    "name": "3D story: invitation links",
+    "line": "A secret link with the 3D story where guests say if they come. The link ends by itself. Needs 3D story."
   },
   "storyVideo": {
     "name": "Story slides as a video",
@@ -2955,6 +2987,14 @@
     "line": "A business sees how often its page and buttons were used. Counts only, never who.",
     "name": "Business: numbers"
   },
+  "bizCases": {
+    "line": "A customer asks a business to put something right, without an order. Private; our team can see it.",
+    "name": "Business: complaints"
+  },
+  "shopReviewAsk": {
+    "line": "Every buyer is asked once, with the same words, after an order or a visit. Nothing is promised for it.",
+    "name": "Ask for a review"
+  },
   "bizReviews": {
     "line": "People review a business once with stars and words; the business can answer in public.",
     "name": "Business: reviews"
@@ -3491,6 +3531,18 @@
     "name": "Price drop messages",
     "line": "A message when something on a person's wish list gets cheaper."
   },
+  "leadMore": {
+    "name": "Leads: tags, tasks and undo",
+    "line": "A business adds tags and tasks to an answer, puts two answers of one person together, and takes the last step back."
+  },
+  "businessList": {
+    "name": "All businesses in one list",
+    "line": "Stores, checked businesses and places of the open map by district, PIN code or distance. A business can say: this is mine."
+  },
+  "siteCheck": {
+    "name": "Check my website",
+    "line": "A business shows that a website is its own and reads what can be better on it. A few times a day."
+  },
   "ownTogether": {
     "name": "Order together",
     "line": "People of a chat write down what they want, and one person orders it in our own app."
@@ -3586,5 +3638,26 @@
   "shopBrands": {
     "name": "Other brands",
     "line": "A page with links to partner brands. Marked Partner or Sponsored."
+  },
+  "ownBills": {
+    "name": "My bills",
+    "line": "Finished orders and rides of our apps and the shop in one list, by month. PDF, Excel, a list for the office, and sharing a cost in a chat."
+  },
+  "ownBillsFiles": {
+    "name": "My bills: files",
+    "line": "Save a month of bills as PDF or Excel."
+  },
+  "ownBillsOffice": {
+    "name": "My bills: for the office",
+    "line": "Mark bills the office pays and make a list of them with the company name and GST number."
+  },
+  "ownBillsShare": {
+    "name": "My bills: share a cost",
+    "line": "Put a bill on the Tab of a chat, split between the people there."
+  },
+  "teacherCheck": {"name": "Teacher check", "line": "A tutor can ask to be checked. A person on the team says yes or no, and people see \"Checked by us\". It costs nothing."},
+  "rajiMeaning": {
+    "name": "RAJI finds notes by meaning",
+    "line": "Finds a person's own notes also by other words for the same thing, in Indian languages too. Uses a fixed word list."
   }
 }

@@ -14,6 +14,7 @@ import { DesignSheet, SheetRef } from '../components/DesignSheet';
 import { LOOKS, lookOf, SLIDE, SLIDE_PX, STORY_TEXT_MAX } from '../lib/designKinds';
 import { comicOf, leftOut, PLACES, quizOf, STORY_KINDS, storyPages, wasCut, type Place, type StoryKind } from '../lib/storyKinds';
 import { MapVideo } from '../components/MapVideo';
+import { Story3D } from '../components/Story3D';
 import { StoryQuizPlay } from '../components/StoryQuizPlay';
 import { MakerState, leftLine, canMake, PriceAsk, newIdem, askFrom, canPay, askLine } from '../lib/maker';
 import { rupeeText } from '../lib/applyFee';
@@ -39,9 +40,10 @@ export function StoryMaker({ navigation, route }: any) {
   const sheets = useRef<(SheetRef | null)[]>([]); const idem = useRef(newIdem()); const counted = useRef(false); const want = useRef<number | 'pdf' | 'video'>('pdf');
   const [film, setFilm] = useState(!!route?.params?.mapVideo); const f1 = useFeature('travelMapVideo'), f2 = useFeature('travelCity3d'), filmOn = f1 && f2; const myId = useSession(x => x.accounts.find(a => a.id === x.activeId)?.handle);      // map video (16 Dec): the flight over a 3D place; its own page part
   useEffect(() => { if (route?.params?.mapVideo) setFilm(true); }, [route?.params?.mapVideo]);
+  const threeOn = useFeature('story3d'); const [three, setThree] = useState(!!route?.params?.scene3d); useEffect(() => { if (route?.params?.scene3d) { setThree(true); setFilm(false); } }, [route?.params?.scene3d]);      // 3D story (16 Dec): its own page part too
   // Sound under the video: only our own library sounds (staff-added, rights in order). None chosen = a silent video, and the page says so.
   const [sounds, setSounds] = useState<{ id: string; title: string; source: string }[]>([]); const [sound, setSound] = useState<string | null>(null);
-  useEffect(() => { if (st?.video || filmOn) call<{ items: { id: string; title: string; source: string }[] }>('GET', '/sounds').then(r => setSounds(r.items.filter(x => x.source === 'library').slice(0, 8))).catch(() => setSounds([])); }, [st?.video, filmOn]);
+  useEffect(() => { if (st?.video || filmOn || threeOn) call<{ items: { id: string; title: string; source: string }[] }>('GET', '/sounds').then(r => setSounds(r.items.filter(x => x.source === 'library').slice(0, 8))).catch(() => setSounds([])); }, [st?.video, filmOn, threeOn]);
   useEffect(() => { call<MakerState>('GET', '/maker').then(setSt).catch(() => setSt(null)); }, []);
   const [kind, setKind] = useState<StoryKind>('slides'); const [place, setPlace] = useState<Place>('outside'); const [play, setPlay] = useState(false);
   const outs = st?.outputs ?? {}; const kinds = STORY_KINDS.filter(k => k === 'slides' || outs[k as 'map'] === true);
@@ -74,8 +76,8 @@ export function StoryMaker({ navigation, route }: any) {
   const may = counted.current || canMake(mine); const stop = busy || !slides.length || !may || !!ask;
   return <View style={{ flex: 1 }}><Screen>
     <Header title={$t(K + 'title', 'Story maker')} sub={st?.raji?.story ? $t(K + 'sub_raji', 'Your words, made into pictures. RAJI drafts only when you ask.') : $t(K + 'sub', 'Your own words, made into pictures. Nothing is written for you.')} />
-    {kinds.length > 1 || filmOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }} accessibilityRole="radiogroup">{kinds.map(k => <Chip key={k} label={NAME[k]()} active={!film && kind === k} onPress={() => { if (!busy) { setFilm(false); setKind(k); } }} />)}{filmOn ? <Chip label={$t('app.screens.StoryMaker.kind_flight', 'Map video')} active={film} onPress={() => { if (!busy) setFilm(true); }} /> : null}</View> : null}
-    {film && filmOn ? <MapVideo navigation={navigation} start={route?.params?.mapVideo} show={show} sounds={sounds} myId={myId} /> : <>
+    {kinds.length > 1 || filmOn || threeOn ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.md }} accessibilityRole="radiogroup">{kinds.map(k => <Chip key={k} label={NAME[k]()} active={!film && !three && kind === k} onPress={() => { if (!busy) { setFilm(false); setThree(false); setKind(k); } }} />)}{filmOn ? <Chip label={$t('app.screens.StoryMaker.kind_flight', 'Map video')} active={film && !three} onPress={() => { if (!busy) { setFilm(true); setThree(false); } }} /> : null}{threeOn ? <Chip label={$t('app.screens.StoryMaker.kind_3d', '3D story')} active={three} onPress={() => { if (!busy) { setThree(true); setFilm(false); } }} /> : null}</View> : null}
+    {three && threeOn ? <Story3D key={String(route?.params?.scene3d?.ask ?? '')} navigation={navigation} start={route?.params?.scene3d} show={show} sounds={sounds} myId={myId} /> : film && filmOn ? <MapVideo navigation={navigation} start={route?.params?.mapVideo} show={show} sounds={sounds} myId={myId} /> : <>
     {st?.raji?.story ? <RajiDraft tool="story" hint={$t(K + 'raji_hint', 'What the story is about, in a line or two')} useTitle={$t(K + 'raji_use', 'Use as my story')} use={t => setText(t.slice(0, STORY_TEXT_MAX))} /> : null}
     <Text style={[T.small, { marginBottom: S.sm }]}>{HINT[kind]()}</Text>
     <Field label={$t(K + 'words', 'Your story')} value={text} onChangeText={setText} multiline numberOfLines={7} maxLength={STORY_TEXT_MAX} />

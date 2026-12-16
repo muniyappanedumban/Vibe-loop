@@ -64,6 +64,21 @@ def test_off_later_open_ones_go_on_and_the_clock(client, riya, shop, monkeypatch
         assert sum(n.title.startswith("Your booking at") for n in db.query(M.Notice).filter(M.Notice.user_id == "u1", M.Notice.created_at >= now - 5000)) == 1 if hasattr(M.Notice, "created_at") else True
 
 
+def test_the_calendar_file_the_reminder_time_and_who_did_not_come(client, riya, shop, monkeypatch):
+    u1, u2 = login(client, "u1@demo.vibeloop.app"), login(client, "u2@demo.vibeloop.app"); cut = shop[0]; t = times(client, u1, cut); a, b = (book(client, u1, cut, t[i]).json()["id"] for i in (0, 2)); ics = lambda h, i: client.get(f"/shop/bookings/{i}/calendar.ics", headers=h)      # noqa: E731
+    assert ics(u1, a).status_code == 409 and step(client, riya, a, "yes").status_code == 200 and step(client, riya, b, "yes").status_code == 200
+    r = ics(u1, a); code = client.get(f"/shop/bookings/{a}", headers=u1).json()["code"]; assert r.status_code == 200 and "SUMMARY:Hair cut\\, Meena Beauty Care" in r.text and "TRIGGER:-PT60M" in r.text and code not in r.text and r.text.endswith("END:VCALENDAR\r\n")
+    assert ics(u2, a).status_code == 404 and ics(riya, a).status_code == 200 and max(len(x.encode()) for x in K._fold("SUMMARY:" + "வணக்கம் " * 30).split("\r\n")) <= 75
+    import app.shop_times as ST
+    monkeypatch.setattr(ST, "rule", lambda db, name, *a, **k: 180); assert client.get(f"/shop/stores/{STORE}/booking", headers=u1).json()["remindMin"] == 180
+    now = M.now_ms()
+    with SessionLocal() as db:
+        x, y = db.get(S.ShopBooking, a), db.get(S.ShopBooking, b); x.from_at, x.state_at, y.from_at, y.state_at = now + 2 * B.HOUR, now - B.DAY, now + 4 * B.HOUR, now - B.DAY; db.commit()
+        K.sweep(db); db.expire_all(); assert db.get(S.ShopBooking, a).data.get("reminded") and not db.get(S.ShopBooking, b).data.get("reminded")
+        db.get(S.ShopBooking, a).from_at = now - 1000; db.commit()
+    assert step(client, riya, a, "missed").json()["state"] == "missed" and client.get(f"/shop/bookings/{b}", headers=riya).json()["missedBefore"] == 1 and client.get(f"/shop/bookings/{b}", headers=u1).json()["missedBefore"] == 0
+
+
 def test_the_store_owner_leaves(client, riya, shop):
     from app.shop_erase import erase
     u1 = login(client, "u1@demo.vibeloop.app"); cut = shop[0]; bid = book(client, u1, cut, times(client, u1, cut)[0]).json()["id"]

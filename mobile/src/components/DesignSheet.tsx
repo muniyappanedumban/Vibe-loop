@@ -11,6 +11,8 @@ function useInline(uri?: string | null): string | null | undefined {
   return web && d?.of === uri ? d!.data : uri;
 }
 
+/** The phone's own letters: nothing is loaded. */
+const faceOf = (f: string) => (Platform.OS === 'ios' ? (f === 'serif' ? 'Georgia' : 'Snell Roundhand') : Platform.OS === 'web' ? (f === 'serif' ? 'Georgia, "Times New Roman", serif' : '"Snell Roundhand", "Segoe Script", cursive') : f);
 export type SheetRef = { png: (width: number, height: number) => Promise<string> };
 export const DesignSheet = forwardRef<SheetRef, { ops: Op[]; w: number; h: number; shown: number; photoUri?: string | null; photo2Uri?: string | null }>(({ ops, w, h, shown, photoUri: first, photo2Uri: second }, ref) => {
   const photoUri = useInline(first), photo2Uri = useInline(second); const svg = useRef<any>(null);
@@ -19,7 +21,7 @@ export const DesignSheet = forwardRef<SheetRef, { ops: Op[]; w: number; h: numbe
     try { svg.current?.toDataURL((x: string) => { clearTimeout(t); x ? ok(x) : no(new Error('The picture could not be made. Please try again.')); }, { width, height }); } catch (e) { clearTimeout(t); no(e as Error); } }) }), []);
   return <Svg ref={svg} width={shown} height={shown * h / w} viewBox={`0 0 ${w} ${h}`}><G fontFamily={Platform.OS === 'web' ? 'system-ui, sans-serif' : undefined}>
     {ops.map((o, i) => o.t === 'rect' ? <Rect key={i} x={o.x} y={o.y} width={o.w} height={o.h} rx={o.r} fill={o.fill} opacity={o.opacity} />
-      : o.t === 'text' ? <SvgText key={i} x={o.x} y={o.y} fontSize={o.size} fontWeight={o.weight ?? '400'} fill={o.fill} textAnchor={o.anchor ?? 'start'}>{o.text}</SvgText>
+      : o.t === 'text' ? <SvgText key={i} x={o.x} y={o.y} fontSize={o.size} fontWeight={o.weight ?? '400'} fill={o.fill} textAnchor={o.anchor ?? 'start'} {...(o.face ? { fontFamily: faceOf(o.face) } : {})}>{o.text}</SvgText>
       : o.t === 'circle' ? <Circle key={i} cx={o.x} cy={o.y} r={o.r} fill={o.fill} />
       : o.t === 'path' ? <Path key={i} d={o.d} fill={o.fill ?? 'none'} stroke={o.stroke} strokeWidth={o.sw} fillRule={o.stroke ? undefined : 'evenodd'} strokeLinejoin="round" strokeLinecap="round" opacity={o.opacity} />
       : o.t === 'photoText' ? <G key={i}><Defs><ClipPath id={`pt${i}`}><SvgText x={o.x} y={o.y} fontSize={o.size} fontWeight="900" textAnchor="middle">{o.text}</SvgText></ClipPath></Defs>{photoUri ? <SvgImage x={o.px} y={o.py} width={o.w} height={o.h} href={{ uri: photoUri }} preserveAspectRatio="xMidYMid slice" clipPath={`url(#pt${i})`} /> : null}</G>

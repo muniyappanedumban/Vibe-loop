@@ -162,11 +162,11 @@ class CardIn(BaseModel):
     kind: str = Field(max_length=20); what: str = Field(min_length=2, max_length=80); about: str = Field("", max_length=600); picture: Pic | None = None; pictures: list[Pic] = Field(default_factory=list, max_length=6)
     android: str = Field("", max_length=500); ios: str = Field("", max_length=500); web: str = Field("", max_length=500)
     states: list[str] = Field(default_factory=list, max_length=40); start: int | None = Field(None, ge=0); until: int | None = Field(None, ge=0); order: int = Field(100, ge=0, le=999); reason: str = Field(min_length=5, max_length=300)
-class WhyIn(BaseModel): reason: str = Field(min_length=5, max_length=300)
+class WhyIn(BaseModel): reason: str = Field(min_length=5, max_length=300); version: int | None = None      # "version" of the row staff looked at; needed for approve
 
 def _row(b: Brand, v: dict, days: dict) -> dict:
     d = days.get(b.id) or {}
-    return {"id": b.id, "name": b.name, "label": "partner" if b.ownership == "partner" else "sponsored", "state": v.get("state") or "none", "card": {k: v.get(k) for k in ("kind", "what", "about", "picture", "pictures", "links", "states", "from", "until", "order")} if v else None,
+    return {"id": b.id, "name": b.name, "label": "partner" if b.ownership == "partner" else "sponsored", "state": v.get("state") or "none", "version": v.get("at"), "card": {k: v.get(k) for k in ("kind", "what", "about", "picture", "pictures", "links", "states", "from", "until", "order")} if v else None,
             "checks": v.get("checks") or {}, "by": v.get("by"), "seen": sum(x["seen"] for x in d.values()), "taps": sum(x["taps"] for x in d.values()), "days": [{"day": k, **d[k]} for k in sorted(d)]}
 
 def counts(db: Session, ids: list[str]) -> dict[str, dict[str, int]]:
@@ -196,9 +196,12 @@ def _theirs(db: Session, a: M.User, bid: str) -> Brand:
 
 @router.put("/admin/shop-brands/{bid}")
 def put(bid: str, x: CardIn, a: M.User = Depends(perm("marketing.write")), db: Session = Depends(get_db)):
+    b = _theirs(db, a, bid); v = _write(db, a, b, x); audit(db, a.handle, "shop.brand.card", f"{bid} {b.name}: {x.reason}"); db.commit(); return _row(b, v, {})
+
+def _write(db: Session, a: M.User, b: Brand, x: CardIn) -> dict:
+    """The card, for the address above and for the desk. It waits for a second person."""
     from .geo_india import STATES
     from .routes_app_family import store_kind
-    b = _theirs(db, a, bid)
     if x.kind not in KINDS: raise HTTPException(400, "Choose a kind from the list")
     links = {k: _safe(db, u) if (u := getattr(x, k).strip()) else "" for k in PLACES}
     if not any(links.values()): raise HTTPException(400, "Add at least one address")
@@ -211,9 +214,9 @@ def put(bid: str, x: CardIn, a: M.User = Depends(perm("marketing.write")), db: S
         if not mf or mf.kind != "image" or mf.view_once or (not mf.public and mf.owner_id != a.id): raise HTTPException(400, "Use a picture you uploaded")
     from .routes_app_family import _publish
     for url in filter(None, [x.picture, *x.pictures]): _publish(db, url, a.id)
-    r = kv_lock(db, NS, bid, {})
+    r = kv_lock(db, NS, b.id, {})
     r.value = {"kind": x.kind, "what": x.what.strip(), "about": x.about.strip(), "picture": x.picture, "pictures": x.pictures, "links": links, "states": [s.upper() for s in x.states], "from": x.start, "until": x.until, "order": x.order, "state": "waiting", "by": a.handle, "byId": a.id, "at": M.now_ms(), "checks": {}, "lookedAt": 0}
-    audit(db, a.handle, "shop.brand.card", f"{bid} {b.name}: {x.reason}"); db.commit(); return _row(b, r.value, {})
+    return r.value
 
 @router.post("/admin/shop-brands/{bid}/{action}")
 def do(bid: str, action: Literal["approve", "stop", "check"], x: WhyIn, a: M.User = Depends(perm("marketing.write")), db: Session = Depends(get_db)):
@@ -222,10 +225,49 @@ def do(bid: str, action: Literal["approve", "stop", "check"], x: WhyIn, a: M.Use
         from .ratelimit import enforce_write
         if not _of(b, db.get(M.KV, (NS, bid))).get("links"): raise HTTPException(404, "This brand has no link yet")
         enforce_write("report", a.id, ""); check(db, bid); return _row(b, _of(b, db.get(M.KV, (NS, bid))), {})
-    r = kv_lock(db, NS, bid, {}); v = _of(b, r)
+    v = _decide(db, a, b, action, x.version); audit(db, a.handle, f"shop.brand.{action}", f"{bid} {b.name}: {x.reason}"); db.commit(); return _row(b, v, {})
+
+def _decide(db: Session, a: M.User, b: Brand, action: str, version: int | None) -> dict:
+    r = kv_lock(db, NS, b.id, {}); v = _of(b, r)
     if not v.get("state"): db.rollback(); raise HTTPException(404, "This brand has no card yet")
     if action == "approve":
         from .routes_app_family import second_person
         if v["state"] == "on": raise HTTPException(409, "It is on already")
         if v.get("byId") == a.id and second_person(db): raise HTTPException(403, "Another staff member must approve your change")
-    r.value = {**v, "state": "on" if action == "approve" else "stopped", "decidedBy": a.handle}; audit(db, a.handle, f"shop.brand.{action}", f"{bid} {b.name}: {x.reason}"); db.commit(); return _row(b, r.value, {})
+        if version != v.get("at"): raise HTTPException(409, "It changed. Look again, then decide")
+    r.value = {**v, "state": "on" if action == "approve" else "stopped", "decidedBy": a.handle}; return r.value
+
+
+# ---------------------------------------------------------------- on the desk "Other brands" (shop_own_apps.py)
+STATE = {"on": "Card: on", "waiting": "Card: waits for a yes", "stopped": "Card: stopped", "none": "No card in the shop"}
+def _date(ms: int | None) -> str | None: return dt.datetime.fromtimestamp(ms / 1000, IST).strftime("%Y-%m-%d") if ms else None
+def _ms(day: object, end: bool = False) -> int | None:
+    if not day: return None
+    try: return int((dt.datetime.fromisoformat(str(day)[:10]).replace(tzinfo=IST) + dt.timedelta(days=1 if end else 0)).timestamp() * 1000) - (1 if end else 0)
+    except ValueError: raise HTTPException(422, "Choose a day")
+
+def desk_part(db: Session, b: Brand) -> dict:
+    """What the desk shows of the card, and what can be done with it."""
+    v = _of(b, db.get(M.KV, (NS, b.id))); st = v.get("state") or "none"; links = v.get("links") or {}; ch = v.get("checks") or {}; pics = v.get("pictures") or []; own = v.get("kind") and v.get("by")
+    f = lambda key, name, value=None, kind="text", must=False, note="", **k: {"key": key, "name": name, "kind": kind, "must": must, "note": note, "value": value, **k}      # noqa: E731
+    fields = [f("kind", "Kind", v.get("kind") if own else None, "choice", True, choices=[[k, n] for k, n in KINDS.items()]), f("what", "What they sell, in a few words", v.get("what"), must=True), f("web", "Website", links.get("web") or b.website, note="One address is enough: website or app page"),
+              f("android", "Their page in the Play Store", links.get("android")), f("ios", "Their page in the App Store", links.get("ios")), f("about", "More about them", v.get("about")), f("picture", "Picture", v.get("picture"), "paper", note="One you may use"),
+              *(f(f"pic{i + 1}", f"One more picture, {i + 1}", pics[i] if i < len(pics) else None, "paper") for i in range(3)), f("states", "Only in these states", ", ".join(v.get("states") or []) or None, note="Like TN, KA. Empty: all India"),
+              f("from", "From", _date(v.get("from")), "date"), f("until", "Last day", _date(v.get("until")), "date"), f("order", "Place in the list", v.get("order"), "number", note="A smaller number stands higher")]
+    said = lambda k: (ch.get(k) or {}).get("state") if (ch.get(k) or {}).get("url") == links[k] else None      # noqa: E731
+    return {"tags": [STATE[st]], "pictures": [x for x in (v.get("picture"), *pics) if x], "facts": [["Kind", "", KINDS.get(v.get("kind"), "Not set")], ["What", "", v.get("what") or "Not set"], *([n, {"gone": "The page is gone: not shown", "ok": "The page answers"}.get(said(k), "Not looked at yet"), links[k]] for k, n in (("web", "Website"), ("android", "Play Store"), ("ios", "App Store")) if links.get(k)),
+                      ["Where", "", ", ".join(v.get("states") or []) or "All India"], ["Days", "", f"{_date(v.get('from')) or 'At once'} to {_date(v.get('until')) or 'until you stop it'}"], ["Written by", "", v.get("by") or ""]] if v else [],
+            "actions": [*([{"key": "yes", "name": "Yes, show this card", "seen": str(v.get("at"))}] if st in ("waiting", "stopped") and v.get("at") else []), {"key": "card", "name": "Change the card" if own else "Write the card", "fields": fields}, *([{"key": "look", "name": "Look at its pages now"}] if links else []), *([{"key": "stop", "name": "Stop the card", "danger": True}] if st in ("on", "waiting") else [])]}
+
+def desk_do(db: Session, a: M.User, b: Brand, action: str, reason: str, x: dict) -> dict:
+    """The desk writes the history and commits."""
+    b = _theirs(db, a, b.id); t = lambda k: str(x.get(k) or "").strip()      # noqa: E731
+    if action == "yes": _decide(db, a, b, "approve", int(t("seen")) if t("seen").isdigit() else None); return {"said": "The card is in the shop"}
+    if action == "stop": _decide(db, a, b, "stop", None); return {"said": "Stopped: the card is gone from the shop"}
+    if action == "look":
+        from .ratelimit import enforce_write
+        enforce_write("report", a.id, ""); check(db, b.id); return {"said": "Looked. Open it again to see what we found"}
+    had = _of(b, db.get(M.KV, (NS, b.id))).get("pictures") or []
+    try: c = CardIn(kind=t("kind"), what=t("what"), about=t("about"), picture=t("picture") or None, pictures=[p for p in (*(t(f"pic{i}") for i in (1, 2, 3)), *had[3:]) if p], android=t("android"), ios=t("ios"), web=t("web"), states=[s for s in t("states").replace(";", ",").replace(" ", ",").split(",") if s], start=_ms(x.get("from")), until=_ms(x.get("until"), True), order=100 if x.get("order") is None else int(x["order"]), reason=reason)
+    except ValueError: raise HTTPException(422, "Look at the fields again: a kind, a few words (2 to 80), an address, and pictures you uploaded")
+    _write(db, a, b, c); return {"said": "Saved. It waits for the yes of a second person"}

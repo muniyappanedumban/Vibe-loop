@@ -3,6 +3,7 @@
    GET /admin/maker · PUT /admin/maker · PUT /admin/maker/switch. Prices are kept in paise on the server and shown in rupees here. */
 import { useState } from 'react';
 import { KIT } from '../App';
+import { Story3dCard } from './Story3dCard';
 import { PhotoThemes } from './PhotoThemes';
 import { StyleTexts } from './StyleTexts';
 import { api, ApprovalPending, useApi } from '../api';
@@ -12,13 +13,13 @@ type Tier = { from: number; to?: number | null; unit: number };
 type Slab = { type: 'per_unit'; unit: number } | { type: 'graduated'; tiers: Tier[] } | null;
 type Rule = { freePerDay: number; paid: boolean; slab: Slab; ads: boolean; plans: string[]; /** ad pictures and ad videos only; 0 = no limit for the month */ perMonth?: number; /** saves without the watermark only: several for one price */ pack?: { n: number; paise: number } | null };
 type View = { switches: Record<string, boolean>; rules: Record<Tool, Rule>; plans: string[] };
-type Tool = 'design' | 'story' | 'photo' | 'style' | 'adpic' | 'advid' | 'clean';
+type Tool = 'design' | 'story' | 'photo' | 'style' | 'adpic' | 'advid' | 'clean' | 'scene';
 type Step = { count: string; rupees: string };
 const NAMES: Record<string, string> = { designMaker: 'Design maker', storyMaker: 'Story maker', photoMaker: 'Photo Maker', myStyle: 'My Style', makerFromLink: 'Make from a link',
-  storyMap: 'Story: map', storyTimeline: 'Story: timeline', storyQuiz: 'Story: quiz', storyComic: 'Story: comic', storyVideo: 'Story: video', photoVideo: 'Photo Maker: short video', designLibrary: 'Design library', adPictures: 'Ad pictures', adPictureVideo: 'Ad pictures: moving ads', adPictureMark: 'Ad pictures: watermark', cleanSaves: 'Save without the watermark' };
-const TOOLS: Tool[] = ['design', 'story', 'photo', 'style', 'adpic', 'advid', 'clean'];
-const TOOL_NAME: Record<Tool, string> = { design: NAMES.designMaker, story: NAMES.storyMaker, photo: NAMES.photoMaker, style: NAMES.myStyle, adpic: NAMES.adPictures, advid: NAMES.adPictureVideo, clean: NAMES.cleanSaves };
-const NOTES: Record<string, string> = { adPictureMark: 'Ad pictures and ad videos carry the watermark at the bottom. Its words and design are set on the Studio page. A person takes it off through “Save without the watermark”. Needs Ad pictures.', cleanSaves: 'A person saves somebody’s photo or video without the mark: free ones, a plan that includes it, a price for each, or a pack. The creator must allow saving. Needs Downloads (Studio page, where the mark itself is set).', adPictures: 'One sentence and the person’s own photo become ads in four sizes. Only their own words; no picture-making model and no paid service.', adPictureVideo: 'The finished ad as a short video of 5 to 30 seconds, with or without sound. Our server makes one at a time and keeps no copy. Needs Ad pictures.', designMaker: 'Cards, invitations, posters and other designs from a few words.', storyMaker: 'Stories from text, notes or sources.', photoMaker: 'A person’s own photo as a comic, sketch, film still, quote or card. Made on the phone.', myStyle: 'Adults only. Colours, a week’s dress plan, hair ideas and sizes. The photo, height and weight stay on the phone.',
+  storyMap: 'Story: map', storyTimeline: 'Story: timeline', storyQuiz: 'Story: quiz', storyComic: 'Story: comic', storyVideo: 'Story: video', photoVideo: 'Photo Maker: short video', designLibrary: 'Design library', adPictures: 'Ad pictures', adPictureVideo: 'Ad pictures: moving ads', adPictureMark: 'Ad pictures: watermark', cleanSaves: 'Save without the watermark', story3d: '3D story', story3dInvite: '3D story: invitation links' };
+const TOOLS: Tool[] = ['design', 'story', 'photo', 'style', 'adpic', 'advid', 'clean', 'scene'];
+const TOOL_NAME: Record<Tool, string> = { design: NAMES.designMaker, story: NAMES.storyMaker, photo: NAMES.photoMaker, style: NAMES.myStyle, adpic: NAMES.adPictures, advid: NAMES.adPictureVideo, clean: NAMES.cleanSaves, scene: NAMES.story3d };
+const NOTES: Record<string, string> = { story3d: 'Words and own photos become a moving 3D place: 12 designs, 12 patterns, 9 shapes. The phone draws it and our server joins the video; no AI model and no paid service. Needs Story maker. Designs, parts and places are set below.', story3dInvite: 'A secret link to a 3D story where guests can answer. It ends by itself. Needs 3D story.', adPictureMark: 'Ad pictures and ad videos carry the watermark at the bottom. Its words and design are set on the Studio page. A person takes it off through “Save without the watermark”. Needs Ad pictures.', cleanSaves: 'A person saves somebody’s photo or video without the mark: free ones, a plan that includes it, a price for each, or a pack. The creator must allow saving. Needs Downloads (Studio page, where the mark itself is set).', adPictures: 'One sentence and the person’s own photo become ads in four sizes. Only their own words; no picture-making model and no paid service.', adPictureVideo: 'The finished ad as a short video of 5 to 30 seconds, with or without sound. Our server makes one at a time and keeps no copy. Needs Ad pictures.', designMaker: 'Cards, invitations, posters and other designs from a few words.', storyMaker: 'Stories from text, notes or sources.', photoMaker: 'A person’s own photo as a comic, sketch, film still, quote or card. Made on the phone.', myStyle: 'Adults only. Colours, a week’s dress plan, hair ideas and sizes. The photo, height and weight stay on the phone.',
   makerFromLink: 'Paste a link: the page’s public words become the starting point. Pictures, video and music from the link are never taken.',
   storyMap: 'One main idea with its parts around it. Needs Story maker.', storyTimeline: 'Dates in order, with what happened. Needs Story maker.', storyQuiz: 'The person writes questions and answers; friends can play on the same phone. Needs Story maker.',
   storyComic: 'Our own drawn people speak the person’s words. Needs Story maker.', storyVideo: 'Any story saved as a silent video, made on our server. Needs Story maker.',
@@ -88,6 +89,7 @@ export function MakerPage() {
       </Card>; })}</div>
       <button className="btn" disabled={busy || !Object.keys(edit).length} onClick={() => run(async () => { await api('/admin/maker', { method: 'PUT', body: Object.fromEntries(TOOLS.filter(t => r.data!.rules[t]).map(t => [t, body(t)])) }); setEdit({}); }, 'Saved')}>Save free and paid rules</button>
       {r.data!.rules.clean ? <CleanPerson /> : null}
+      <Story3dCard />
       <DesignLibraryCard />
       <PhotoThemes />
       <StyleTexts />

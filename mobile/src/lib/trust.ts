@@ -22,11 +22,12 @@ export const DOCS: Record<string, Def> = {
   vehicle_papers: { label: 'Vehicle papers', named: true, ends: 'must', num: 'Vehicle number', re: /^[A-Z0-9-]{6,15}$/, eg: 'TN29AB1234', fields: [['name', 'Owner on the papers']] },
   vehicle_insurance: { label: 'Vehicle insurance', named: true, ends: 'must', num: 'Policy number', re: /^[A-Z0-9/-]{5,40}$/, eg: 'OG-25-1234-5678', fields: [['name', 'Name on the insurance']] },
   vehicle_photos: { label: 'Vehicle photos', named: true, pics: ['the front', 'the back', 'the left side', 'the right side'], fields: [] },
+  teaching_paper: { label: 'Teaching paper', named: true, fields: [['name', 'Name on the paper'], ['school', 'School, college or body']] },
   gstin: { label: 'GSTIN (optional)', num: 'GSTIN', re: /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, eg: '33ABCDE1234F1Z5', fields: [['legalName', 'Name on the GST certificate']] },
   udyam: { label: 'Udyam (optional)', num: 'Udyam number', re: /^UDYAM-[A-Z]{2}-\d{2}-\d{7}$/, eg: 'UDYAM-TN-01-0000001', fields: [['legalName', 'Name on the Udyam certificate']] },
 };
 export const CHECKS: { kind: string; label: string; purpose: string }[] = [{ kind: 'realmark', label: 'Realmark: this is really me', purpose: 'just_me' }, { kind: 'maker', label: 'Maker: I make content', purpose: 'content_maker' },
-  { kind: 'inner_circle', label: 'Inner Circle: exclusive content', purpose: 'content_maker' }, { kind: 'pro', label: 'Pro: my profession', purpose: 'professional' }, { kind: 'seva', label: 'Seva: a charity', purpose: 'business' },
+  { kind: 'inner_circle', label: 'Inner Circle: exclusive content', purpose: 'content_maker' }, { kind: 'pro', label: 'Pro: my profession', purpose: 'professional' }, { kind: 'teacher', label: 'Checked by us: I teach', purpose: '' }, { kind: 'seva', label: 'Seva: a charity', purpose: 'business' },
   { kind: 'trusted_business', label: 'Trusted Business', purpose: 'business' }];
 /** Trustcheck (screen 8) is asked for one size of business; every other check has none. */
 export const SLABS: [string, string][] = [['local', 'One town or area'], ['regional', 'One state'], ['national', 'All over India'], ['seva', 'Charity']];

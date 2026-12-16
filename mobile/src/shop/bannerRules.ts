@@ -24,7 +24,7 @@ export type Unit = 'day' | 'week' | 'month' | 'pack';
 export type Pack = { id: string; name: string; days: number | null; total: number | null };
 export type Level = { level: string | null; bannerDays: number; bannerDaysLeft: number; packages: Pack[] };
 export type Quote = { price: number | null; gst: number | null; total: number | null; inPlan: boolean; why: string | null };
-export type FreePlace = { id: string; name: string; page: string; size: string; most: number; needs: 'kind' | 'words' | null; free: number | null; quote: Quote };
+export type FreePlace = { id: string; name: string; page: string; size: string; most: number; needs: null | 'kind' | 'words'; free: number | null; quote: Quote };
 export type Booking = { id: string; slot: string; name: string; size: string; areaName: string; from: number; until: number; state: string; reason: string | null; price: number | null; inPlan: boolean; payState: string; mayCancel?: boolean; changeWaits: boolean; creative: { title: string; text: string; button: string; media: string; video: boolean; tone: string };
   seen?: number; taps?: number; watched?: number; orders?: number };
 export const canStop = (b: Pick<Booking, 'state'>): boolean => b.state === 'approved' || b.state === 'running';

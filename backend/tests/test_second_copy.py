@@ -41,3 +41,9 @@ def test_what_stops_it(client, admin, tmp_path):
     for second, env, word in ((tmp_path, {}, "folder of the first"), (tmp_path / "gone", {}, "can't be reached"), ("", {}, "no second place"), ("/", {}, "no second place"), (tmp_path / "b", {"BACKUP_SECOND_KEY": "short"}, "no key"), ("s3://one/x", {"BACKUP_BUCKET": "one"}, "same bucket")):
         r = run("copy", second, f, **env); assert r.returncode == 1 and word in r.stderr, (word, r.stderr); assert kv("secondState")["ok"] is False and word in kv("secondState")["error"]
     assert word in client.get(URL, headers=admin).json()["problem"] and client.put(URL, json={"on": False, "reason": R}, headers=admin).json()["problem"] is None
+
+def test_the_line_before_we_go_live(monkeypatch):
+    from app import second_copy as C
+    for v, want in (({"on": False, "last": None, "problem": None}, (False, "The second copy is off")), ({"on": True, "last": None, "problem": None}, (False, "Waiting for the first copy")),
+                    ({"on": True, "last": {"age": 30}, "problem": "old"}, (False, "old")), ({"on": True, "last": {"age": 5.2}, "problem": None}, (True, "Last good copy 5 hours ago"))):
+        monkeypatch.setattr(C, "state", lambda db, v=v: v); assert C.ready(None) == want

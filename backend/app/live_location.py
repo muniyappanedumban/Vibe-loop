@@ -27,6 +27,8 @@ from . import models as M
 
 NAME, NS, MOST, DAY = "liveLocation", "liveloc", 5, 86_400_000
 BASE["features"].setdefault(NAME, False); META[NAME] = ("hush", "vibeloop5", "safety", [])
+WAY, THERE_M = "onMyWay", 120      # "I'm on my way" with the same share: where to, about how long, and it ends on arrival (owner 16 Dec; OFF)
+BASE["features"].setdefault(WAY, False); META[WAY] = ("hush", "vibeloop6", "safety", [NAME])
 router = APIRouter(tags=["live-location"])
 
 
@@ -46,6 +48,13 @@ def _need(db: Session, u: M.User):
     w = _why_not(db, u)
     if w == "age": raise HTTPException(403, "Live location is for people aged 18 or over")
     if w: raise HTTPException(404, "Not available")
+
+def way_on(db: Session, u: M.User) -> bool:
+    from .realtime import feature
+    return feature(db, u, WAY) is True
+def _left(v: dict) -> int | None:
+    from .shop_drivers import metres
+    g = v.get("goal"); return metres(v.get("lat"), v.get("lng"), g["lat"], g["lng"]) if g else None
 
 def longest(db: Session, u: M.User) -> int:
     from .user_app import limit
@@ -68,7 +77,7 @@ def _end(db: Session, key: str) -> dict:
 def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     from .user_app import setting
     rows = _mine(db, u.id)
-    return {"available": _why_not(db, u) is None, "longest": longest(db, u), "groups": setting(db, "limits.liveLocationGroups", u) is True,
+    return {"available": _why_not(db, u) is None, "longest": longest(db, u), "groups": setting(db, "limits.liveLocationGroups", u) is True, "way": way_on(db, u),
             "sharing": [{"id": r.key, "convId": r.value["conv"], "until": r.value["until"]} for r in rows]}
 
 @router.post("/me/live-location/stop")
@@ -80,7 +89,8 @@ def stop_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 class At(BaseModel):
     lat: float = Field(ge=-90, le=90, allow_inf_nan=False); lng: float = Field(ge=-180, le=180, allow_inf_nan=False)
-class Start(At): minutes: int = Field(ge=SHORT, le=LONG)
+class Goal(At): name: str = Field(min_length=1, max_length=80)
+class Start(At): minutes: int = Field(ge=SHORT, le=LONG); goal: Goal | None = None; tell: bool = False      # goal: "I'm on my way" (onMyWay); tell: one message when I am there
 
 @router.post("/conv/{cid}/live-location")
 def start(cid: str, b: Start, u: M.User = Depends(write_limit("live_location")), db: Session = Depends(get_db)):
@@ -91,6 +101,7 @@ def start(cid: str, b: Start, u: M.User = Depends(write_limit("live_location")),
     if u.id not in c.members: raise HTTPException(404, "Conversation not found")
     if c.group and setting(db, "limits.liveLocationGroups", u) is not True: raise HTTPException(403, "Live location isn't available in groups")
     if ((c.state or {}).get("_g") or {}).get("sealedAt"): raise HTTPException(409, "Live location isn't available in Sealed chats")
+    if b.goal and not way_on(db, u): raise HTTPException(404, "Not available")
     if b.minutes > (m := longest(db, u)): raise HTTPException(400, f"You can share for up to {m} minutes")
     db.get(M.User, u.id, with_for_update=True)      # two taps at once: one share in a chat
     old = _mine(db, u.id)
@@ -98,8 +109,8 @@ def start(cid: str, b: Start, u: M.User = Depends(write_limit("live_location")),
         if r.value["conv"] == c.id: _end(db, r.key)
     if sum(r.value["conv"] != c.id for r in old) >= MOST: raise HTTPException(409, f"You can share with up to {MOST} chats at once")
     now = M.now_ms(); key = f"{u.id}:{secrets.token_hex(8)}"; until = now + b.minutes * 60_000
-    db.add(M.KV(ns=NS, key=key, value={"conv": c.id, "from": u.id, "to": [i for i in c.members if i != u.id], "until": until, "lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": now}))
-    out = send_into(db, c, MsgIn(text="Live location"), u, ref={"liveLocation": {"id": key, "until": until}})      # one commit: no share without its message
+    db.add(M.KV(ns=NS, key=key, value={"conv": c.id, "from": u.id, "to": [i for i in c.members if i != u.id], "until": until, "lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": now, **({"goal": {"name": b.goal.name.strip(), "lat": round(b.goal.lat, 5), "lng": round(b.goal.lng, 5)}, "tell": b.tell} if b.goal else {})}))
+    out = send_into(db, c, MsgIn(text="I'm on my way" if b.goal else "Live location"), u, ref={"liveLocation": {"id": key, "until": until}})      # one commit: no share without its message
     return {"id": key, "until": until, "message": out}
 
 
@@ -124,7 +135,7 @@ def look(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_
     if v.get("end") or v["until"] <= M.now_ms(): return {"id": sid, "live": False, "mine": mine_, "until": v.get("end") or v["until"]}
     if _why_not(db, who) is not None: raise HTTPException(404, "Not found")      # the switch, their own switch or the gate closed since
     from .map_shapes import map_tiles
-    return {"id": sid, "live": True, "mine": mine_, "name": who.name, "until": v["until"], "at": v["at"], "lat": v["lat"], "lng": v["lng"], "map": map_tiles(db)}
+    return {"id": sid, "live": True, "mine": mine_, "name": who.name, "until": v["until"], "at": v["at"], "lat": v["lat"], "lng": v["lng"], "map": map_tiles(db), **({"goal": v["goal"], "metres": _left(v), "tell": bool(v.get("tell"))} if v.get("goal") else {})}
 
 @router.put("/live-location/{sid}")
 def move(sid: str, b: At, u: M.User = Depends(write_limit("live_location_move")), db: Session = Depends(get_db)):
@@ -133,8 +144,18 @@ def move(sid: str, b: At, u: M.User = Depends(write_limit("live_location_move"))
     if v.get("end") or v["until"] <= M.now_ms() or closed:
         if not v.get("end"): r.value = _over(v, None if closed else v["until"])
         db.commit(); return {"live": False}
-    r.value = {**v, "lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": M.now_ms()}; db.commit()
+    r.value = {**v, "lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": M.now_ms()}
+    if (n := _left(r.value)) is not None and n <= THERE_M:      # there: the place goes first, then the one message
+        say = r.value.get("tell") and r.value["conv"]; r.value = _over(r.value); db.commit()
+        if say: _there(db, u, say)
+        return {"live": False, "there": True}
+    db.commit()
     return {"live": True, "until": v["until"]}
+
+def _there(db: Session, u: M.User, cid: str) -> None:
+    from .routes_chat import MsgIn, get_conv, send_into
+    try: send_into(db, get_conv(db, cid, u), MsgIn(text="I have arrived"), u)
+    except HTTPException: db.rollback()      # they left the chat or were blocked since: nothing is sent
 
 @router.post("/live-location/{sid}/stop")
 def stop(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

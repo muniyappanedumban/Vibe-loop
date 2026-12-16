@@ -89,7 +89,7 @@ MUST = [("Prices, the bill and My orders", "Buyer"), ("Help, money back and dele
 BASE["features"].setdefault(MASTER, False); META.setdefault(MASTER, ("core", "vibeloop-shop", "normal", []))
 for _k in PARTS: BASE["features"].setdefault(_k, False); META.setdefault(_k, ("core", "vibeloop-shop", "money" if PARTS[_k][2] == "Money" else "normal", [MASTER]))
 
-AREAS = {"shop_stores": "Stores", "shop_drivers": "Delivery people", "shop_money": "Money", "shop_help": "Help", "config": "Switches", "audit": "History"}
+AREAS = {"shop_stores": "Stores", "shop_drivers": "Delivery people", "shop_money": "Money", "shop_help": "Help", "marketing": "Brands", "config": "Switches", "audit": "History"}
 GROUPS = ["Today", "Sellers", "Products", "Links", "Orders", "Plans and fees", "Places", "Delivery people", "Creators", "Offers", "Banners", "Money", "Support", "Switches", "History"]
 OPENING = {"Banners", "Plans and fees", "Places", "Switches", "History"}      # what is set before the shop opens
 

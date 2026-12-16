@@ -1,19 +1,22 @@
 // Drivers of the shop and the buyer's map (server: shop_drivers.py; switches shop, shopDrivers, shopLiveMap, all OFF). Only rules here, no phone: test/shopDriver.test.ts.
 export type Paper = { id: string | null; kind: string; state: 'missing' | 'added' | 'accepted' | 'renewing' | 'again' | 'ended'; until: number | null; reason: string | null };
-export type Me = { state: 'draft' | 'waiting' | 'open' | 'refused' | 'paused' | 'blocked'; vehicle: 'two' | 'three'; works: string[]; allowed: string[]; pin: string; town: string; km: number; helper: { name: string; phone: string } | null; ownOf: string | null;
+export type Me = { state: 'draft' | 'waiting' | 'open' | 'refused' | 'paused' | 'blocked'; vehicle: 'two' | 'three' | 'four'; works: string[]; allowed: string[]; pin: string; town: string; km: number; helper: { name: string; phone: string } | null; ownOf: string | null;
   online: boolean; onSince: number | null; reason: string | null; sentAt: number | null; papers: Paper[]; missing: string[]; cannot: string | null; places: boolean; maxKm: number; atOnce: number };
 export type At = { lat: number; lng: number };
 export type Wishes = { leave: boolean; noBell: boolean; call: boolean; noBag: boolean; landmark: string };
 export type JobState = 'open' | 'taken' | 'picked' | 'at_door' | 'delivered' | 'going_back' | 'came_back' | 'cancelled';
 export type Home = { rings?: number; rangAt?: number; waitUntil?: number; neighbour?: 'asked' | 'yes' | 'no' };
-export type Job = { id: string; work: string; state: JobState; from: string; area: string; trip: number | null; minutes: number | null; away: number | null; packets: number; cashPaise: number; payPaise: number | null; dueAt: number | null; sameWay?: boolean;
-  fromAddress?: string; fromAt?: At | null; to?: { name?: string; address?: string; wishes?: Partial<Wishes> } | null; toAt?: At | null; home?: Home | null; steps?: { to: string; at: number }[] };
+export type Job = { id: string; work: string; state: JobState; from: string; area: string; trip: number | null; minutes: number | null; away: number | null; packets: number; cashPaise: number; cashAt?: 'picked' | 'delivered'; payPaise: number | null; dueAt: number | null; sameWay?: boolean;
+  fromAddress?: string; fromAt?: At | null; to?: { name?: string; address?: string; note?: string; counter?: boolean; wishes?: Partial<Wishes> } | null; toAt?: At | null; home?: Home | null; steps?: { to: string; at: number }[] };
 /** A job of another app of ours (own_apps.py): its own server says who has it. next: the steps that are possible now. */
 export type AppJob = { id: string; source: string; sourceName: string; kind: 'order' | 'parcel' | 'ride'; number?: string | null; state: string; total?: number | null; answerBy?: number | null; title: string; from?: string | null; to?: string | null; minutes?: number | null; url?: string | null; next: string[] };
 export const APP_STEP: Record<string, string> = { accept: 'Take it', refuse: 'Not now', ready: 'I am ready', picked_up: 'I have it', done: 'Done' };
 export const APP_KIND: Record<string, string> = { order: 'Order', parcel: 'Parcel', ride: 'Ride' };
 export type Jobs = { online: boolean; running: Job[]; free: Job[]; apps?: AppJob[]; offerSeconds: number; atOnce: number; waitMinutes: number; rings: number };
-export type Day = { day: string; trips: Record<string, number>; cashPaise: number; payPaise: number | null; back: number; minutes: number; weekMinutes: number; costs: { what: string; paise: number; at: number }[]; jobs: { id: string; work: string; from: string; area: string; state: JobState; at: number; cashPaise: number }[] };
+/** My driver day (driver_day.py). known: false = nothing earned is known yet, so no amount is shown as zero. */
+export type More = { goal: number | null; typed: number; earned: number; known: boolean; left: number; busy: [number, number] | null; remind: ({ kind: 'paper'; paper: string; until: number } | { kind: 'break'; hours: number })[] };
+export type LiftDay = { lifts: number; parcels: number; km: number; pricePaise: number; feePaise: number; items: { id: string; number: string; service: string; from: string; to: string; km: number; pricePaise: number | null; feePaise: number | null; at: number }[] };
+export type Day = { lift?: LiftDay | null; more?: More | null; day: string; trips: Record<string, number>; cashPaise: number; payPaise: number | null; back: number; minutes: number; weekMinutes: number; costs: { what: string; paise: number; at: number }[]; jobs: { id: string; work: string; from: string; area: string; state: JobState; at: number; cashPaise: number }[] };
 export type Track = { ref: string; state: JobState; from: string; steps: { to: string; at: number; why?: string | null }[]; driver: { name: string; vehicle: string | null } | null; dueAt: number | null; late: boolean; metres: number | null; minutes: number | null; live: (At & { at: number }) | null;
   map: { url: string; credit?: string } | null; home: At | null; code: string | null; cashPaise: number; wishes: Partial<Wishes> | null; neighbour: string | null };
 
@@ -51,3 +54,8 @@ export const nextOffer = (free: Job[], away: string[]) => free.find(j => !away.i
 export const rupees = (text: string): number | null => { const v = text.trim().replace(/,/g, ''); if (!/^\d{1,6}(\.\d{1,2})?$/.test(v)) return null; return Math.round(Number(v) * 100) || null; };
 /** "Tell my person": the phone's own message app writes it, the person sends it. LoopVib sends nothing. */
 export const helpText = (kind: 'accident' | 'wrong' | 'place', link: string) => `${kind === 'accident' ? 'I had an accident and need help.' : kind === 'wrong' ? 'Something feels wrong. Please call me.' : 'This is where I am.'}${link ? ` ${link}` : ''}`;
+
+export const hourWord = (h: number) => `${h % 12 || 12} ${h % 24 < 12 ? 'am' : 'pm'}`;
+export const goalPart = (m: More) => (m.goal ? Math.min(1, Math.max(0, m.earned / m.goal)) : 0);
+/** What the phone says about a new job: only what is on the screen, never a name or a door. */
+export const spoken = (j: Job, say: { job: string; to: string; cash: string }) => [say.job.replace('{f}', j.from), j.area ? say.to.replace('{t}', j.area) : '', j.cashPaise ? say.cash.replace('{a}', String(Math.round(j.cashPaise / 100))) : ''].filter(Boolean).join('. ');

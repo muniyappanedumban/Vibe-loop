@@ -67,8 +67,8 @@ def test_circle_member_sees_the_post_but_not_the_product(w):
     put(w); edit(lambda s: (setattr(s.get(M.Post, w[3]), "audience", "circle"), s.merge(M.Friend(user_id=w[2], friend_id=w[4][0][0], close=True)))); assert see(w).status_code == 404
 
 
-def test_switch_off(w): put(w); w[5]["worthit"] = False; assert see(w).status_code == 404 and put(w).status_code == 404 and w[0].delete(f"/posts/{w[3]}/worthit", headers=w[1]).status_code == 200
-def test_only_the_poster_writes(w): assert w[0].put(f"/posts/{w[3]}/worthit", headers=w[4][0][1], json=BODY).status_code == 404 and (put(w), w[0].delete(f"/posts/{w[3]}/worthit", headers=w[4][0][1]).status_code)[1] == 404
+def test_switch_off(w): put(w); w[5]["worthit"] = False; assert see(w).status_code == 404 and put(w).status_code == 404; gone = w[0].delete(f"/posts/{w[3]}/worthit", headers=w[1]); assert gone.status_code == 200
+def test_only_the_poster_writes(w): assert w[0].put(f"/posts/{w[3]}/worthit", headers=w[4][0][1], json=BODY).status_code == 404; put(w); no = w[0].delete(f"/posts/{w[3]}/worthit", headers=w[4][0][1]); assert no.status_code == 404
 
 
 @pytest.mark.parametrize("u", ["http://a.example/", "https://u:p@a.example/", "https://a.example:8443/", "https://10.0.0.1/", "https://2130706433/", "https://[::1]/", "https://localhost/", "https://a.local/", "https://a.internal/x", "https://a b.example/", "https://a.example\\@b.example/", "javascript:alert(1)", "https:///a.example", "https://bit.ly/x", "https://www.bit.ly/x", "https://amzn.in/x", "https://a.example/" + "x" * 500, "https://-a.example/"])
@@ -135,8 +135,8 @@ def test_reviews_have_their_own_switch(w): put(w); w[5]["worthitReviews"] = Fals
 
 
 def test_staff_take_it_away_without_the_post(w, admin):
-    put(w); assert w[0].delete(f"/admin/worthit/{w[3]}?reason=because", headers=w[4][0][1]).status_code in (401, 403)
-    assert w[0].delete(f"/admin/worthit/{w[3]}?reason=because", headers=admin).status_code == 200 and see(w).status_code == 404 and put(w).status_code == 403
+    put(w); no = w[0].delete(f"/admin/worthit/{w[3]}?reason=because", headers=w[4][0][1]); assert no.status_code in (401, 403)
+    gone = w[0].delete(f"/admin/worthit/{w[3]}?reason=because", headers=admin); assert gone.status_code == 200 and see(w).status_code == 404 and put(w).status_code == 403
     w[0].delete(f"/posts/{w[3]}/worthit", headers=w[1]); assert put(w).status_code == 403      # the poster can't undo it by deleting first
     with SessionLocal() as s: assert not s.get(M.Post, w[3]).hidden and "name" not in s.get(M.KV, (W.NS, w[3])).value
 

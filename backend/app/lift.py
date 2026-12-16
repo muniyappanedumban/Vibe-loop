@@ -144,6 +144,17 @@ def is_woman(db: Session, u: M.User) -> bool:
     """Only what the person said themselves; unsaid is never guessed."""
     from .ad_people import about
     return about(db, u).get("gender") == "woman"
+WOMAN = "liftwoman"      # KV <person>: {by, at}. Staff saw the driver's papers and say: a woman
+def woman_drives(db: Session, u: M.User) -> bool:
+    """For "women only" what a driver says is not enough, anybody can type it: staff must have seen it too. Nobody seen yet: nobody is offered."""
+    return is_woman(db, u) and db.get(M.KV, (WOMAN, u.id)) is not None
+def set_woman(db: Session, a: M.User, uid: str, yes: bool) -> None:
+    """For the drivers' desk, after looking at the papers. Rights, reason and commit are the desk's."""
+    if a.id == uid: raise HTTPException(403, "Somebody else must decide about you")
+    if not db.get(ShopDriver, uid): raise HTTPException(404, "Not found")
+    if yes: db.merge(M.KV(ns=WOMAN, key=uid, value={"by": a.id, "at": M.now_ms()}))
+    elif r := db.get(M.KV, (WOMAN, uid)): db.delete(r)
+    audit(db, a.handle, "lift.woman", f"{uid}: {yes}"); db.flush()
 def cannot(db: Session, u: M.User, v: V | None, service: str, kg: int = 0) -> str | None:
     """Why this driver may not take this now: papers, the vehicle, the opening fee, a plan. One place for search, answer and booking."""
     from . import shop_drivers as D
@@ -174,7 +185,7 @@ def on_the_way(db: Session, u: M.User, a: "Pt", b: "Pt", service: str, seats: in
     out = []; w = is_woman(db, u)
     for t, v in db.execute(q.order_by(T.leave_at).limit(200)):
         i, j = along(t.line, a.lat, a.lng, near), along(t.line, b.lat, b.lng, near); d = db.get(M.User, t.driver_id)
-        if i is None or j is None or j <= i or _hidden(db, u, d) or t.women and not w or women and not is_woman(db, d) or cannot(db, d, v, service, kg): continue
+        if i is None or j is None or j <= i or _hidden(db, u, d) or t.women and not w or women and not woman_drives(db, d) or cannot(db, d, v, service, kg): continue
         out.append((t, v, max(1, math.ceil(t.km * (j - i) / max(1, len(t.line) - 1)))))
         if len(out) == 30: break
     return out
@@ -188,30 +199,35 @@ def free_now(db: Session, u: M.User, a: "Pt", service: str, begin: int, end: int
         if len(out) >= most: break
         if d.user_id in had or far > d.km * 1000: continue
         x = db.get(M.User, d.user_id)
-        if _hidden(db, u, x) or women and not is_woman(db, x) or allow(db, x, service, *place) or cannot(db, x, v, service, kg) or busy(db, d.user_id, begin, end): continue
+        if _hidden(db, u, x) or women and not woman_drives(db, x) or allow(db, x, service, *place) or cannot(db, x, v, service, kg) or busy(db, d.user_id, begin, end): continue
         out.append((x, v)); had.add(d.user_id)
     return out
 
 
 # ---------------------------------------------------------------- what is shown
 def _first(u: M.User | None) -> str: return (u.name or "").split(" ")[0] if u else "Somebody who left"
-def driver_card(db: Session, uid: str | None, v: V | None, full: bool, stars: dict | None = None) -> dict | None:
-    """Before both said yes: first name, kind of vehicle and stars. The number plate and the chat only for that order, after it."""
-    d = db.get(M.User, uid) if uid else None
+def _left(db: Session, me: M.User, o: O, uid: str | None) -> bool:
+    """A finished order names nobody who left, is leaving or was stopped. While it runs both must know who comes."""
+    from .leaving import gone_for
+    return bool(uid) and o.state in L.OVER and gone_for(me, db.get(M.User, uid))
+def driver_card(db: Session, uid: str | None, v: V | None, full: bool, stars: dict | None = None, gone: bool = False) -> dict | None:
+    """Before both said yes: first name, kind of vehicle and stars. The number plate and the chat only for that order, after it. gone: from _left, then no name, picture, plate or account."""
+    d, full = db.get(M.User, uid) if uid and not gone else None, full and not gone
     if not v: return None
     return {"name": _first(d), "avatar": d.avatar_social if d else None, **((stars if stars is not None else stars_of(db, {uid} if uid else set())).get(uid) or {"stars": None, "of": 0}), "vehicle": {"kind": v.kind, "name": v.name, "colour": v.colour, "seats": v.seats, **({"plate": C.decrypt(v.plate_enc) if v.plate_enc else None} if full else {})}, **({"id": uid} if full and d else {})}
 def order_json(db: Session, o: O, me: M.User) -> dict:
     """The same order for both sides; each sees only what is theirs."""
     person = o.person_id == me.id; both = o.state in L.HOLDS[1:] or o.state in ("done", "not_there") and o.driver_id is not None; v = db.get(V, o.vehicle_id) if o.vehicle_id else None; now = M.now_ms()
     x = json.loads(C.decrypt(o.exact_enc)) if o.exact_enc and (person or both and o.state not in L.OVER) else {}
-    d = {"id": o.id, "number": o.number, "side": "person" if person else "driver", "service": o.service, "state": o.state, "at": o.at, "seats": o.seats, "from": {"name": o.from_name, "lat": o.from_lat, "lng": o.from_lng, "text": x.get("from", "")}, "to": {"name": o.to_name, "lat": o.to_lat, "lng": o.to_lng, "text": x.get("to", "")}, "km": o.km, "far": o.far, "laterAt": o.later_at, "until": o.until_at,
+    map_ok = person or o.state not in L.OVER      # the driver sees where somebody lives only while it is needed
+    d = {"id": o.id, "number": o.number, "side": "person" if person else "driver", "service": o.service, "state": o.state, "at": o.at, "seats": o.seats, "from": {"name": o.from_name, "lat": o.from_lat if map_ok else None, "lng": o.from_lng if map_ok else None, "text": x.get("from", "")}, "to": {"name": o.to_name, "lat": o.to_lat if map_ok else None, "lng": o.to_lng if map_ok else None, "text": x.get("to", "")}, "km": o.km, "far": o.far, "laterAt": o.later_at, "until": o.until_at,
          "price": o.price, "offer": o.offer, "tripId": o.trip_id, "women": o.women, "parcel": o.parcel or None, "why": o.why or None, "steps": [{"to": s["to"], "at": s["at"], "who": s["who"]} for s in o.steps or []], "live": o.live if o.state in ("booked", "here", "riding") and o.begin_at < now + HOUR else None,
          "canCancel": o.state in ("asking", "paying", "booked", "here")}
     if person:
-        d |= {"fee": o.fee, "feeGst": o.fee_gst, "driver": driver_card(db, o.driver_id, v, both) if o.driver_id else None, "code": C.decrypt(o.code_enc) if o.code_enc and o.state in ("booked", "here") else None, "endCode": C.decrypt(o.end_code_enc) if o.end_code_enc and o.state in ("booked", "here", "riding") else None}
+        d |= {"fee": o.fee, "feeGst": o.fee_gst, "driver": driver_card(db, o.driver_id, v, both, gone=_left(db, me, o, o.driver_id)) if o.driver_id else None, "code": C.decrypt(o.code_enc) if o.code_enc and o.state in ("booked", "here") else None, "endCode": C.decrypt(o.end_code_enc) if o.end_code_enc and o.state in ("booked", "here", "riding") else None}
         if o.state == "asking":
-            rows = db.execute(select(A, V).join(V, V.id == A.vehicle_id).where(A.order_id == o.id, A.state == "yes").order_by(A.price, A.answered_at)).all(); s = stars_of(db, {a.driver_id for a, _ in rows}); d["answers"] = [{"id": a.id, "price": a.price, **driver_card(db, a.driver_id, w, False, s)} for a, w in rows]; d["asked"] = db.scalar(select(func.count()).select_from(A).where(A.order_id == o.id))
-    else: d |= {"person": {"name": _first(db.get(M.User, o.person_id) if o.person_id else None), **({"id": o.person_id} if both and o.person_id else {})}, "driverFee": o.driver_fee}
+            rows = db.execute(select(A, V).join(V, V.id == A.vehicle_id).where(A.order_id == o.id, A.state == "yes").order_by(A.price, A.answered_at)).all(); rows = [r for r in rows if not _hidden(db, me, db.get(M.User, r[0].driver_id))]; s = stars_of(db, {a.driver_id for a, _ in rows}); d["answers"] = [{"id": a.id, "price": a.price, **driver_card(db, a.driver_id, w, False, s)} for a, w in rows]; d["asked"] = db.scalar(select(func.count()).select_from(A).where(A.order_id == o.id))
+    else: there = o.person_id and not _left(db, me, o, o.person_id); d |= {"person": {"name": _first(db.get(M.User, o.person_id) if there else None), **({"id": o.person_id} if both and there else {})}, "driverFee": o.driver_fee}
     if d["live"]:
         from .map_shapes import map_tiles
         d["map"] = map_tiles(db)
@@ -339,7 +355,7 @@ def ask(b: OrderIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     try: db.flush()
     except IntegrityError: db.rollback(); return order_json(db, db.scalar(select(O).where(O.person_id == u.id, O.key == b.key)), u)      # the same tap twice
     for x, v in who: db.add(A(order_id=o.id, driver_id=x.id, vehicle_id=v.id)); tell(db, x.id, "New parcel on your way" if b.service == "parcel" else "New lift request", f"{o.from_name} to {o.to_name}, {km} km", o.id, "LiftWork")
-    db.flush(); ring.start(db, o.id, [x.id for x, _ in who], "job", "LiftWork", {"id": o.id}, rule(db, "liftAnswerSec", place=p))
+    db.flush(); ring.start(db, o.id, [x.id for x, _ in who], "lift", "LiftWork", {"id": o.id}, rule(db, "liftAnswerSec", place=p))
     for f in ON_STEP: f(db, o, "")
     out = order_json(db, o, u); db.commit(); return out
 @router.get("/lift/orders")
@@ -362,7 +378,7 @@ def pick(oid: str, b: PickIn, u: M.User = Depends(WRITE), db: Session = Depends(
     o = _of(db, u, oid, "person"); a = db.get(A, b.answerId) if b.answerId else db.scalar(select(A).where(A.order_id == o.id, A.driver_id == o.driver_id)) if o.driver_id else None
     if not a or a.order_id != o.id: raise HTTPException(404, "Not found")
     if o.driver_id == a.driver_id and o.state in L.HOLDS: return {**order_json(db, o, u), "pay": money().start_pay(db, u, o) if o.state == "paying" and money() else None}      # the same tap again
-    if o.state != "asking" or a.state != "yes": raise HTTPException(409, "This one isn't free any more")
+    if o.state != "asking" or a.state != "yes" or o.until_at and o.until_at <= M.now_ms(): raise HTTPException(409, "This one isn't free any more")      # the time is over, also when the clock hasn't come round yet
     check(db, u, o.service, o.state_code, o.district); db.scalar(select(ShopDriver.user_id).where(ShopDriver.user_id == a.driver_id).with_for_update())      # one driver is chosen by one person at a time
     d, v = db.get(M.User, a.driver_id), db.get(V, a.vehicle_id, populate_existing=True)
     if _hidden(db, u, d) or cannot(db, d, v, o.service, _kg(o)) or busy(db, a.driver_id, o.begin_at, o.end_at, o.trip_id, o.id): a.state = "gone"; db.commit(); raise HTTPException(409, "This one isn't free any more. Choose another")
@@ -383,23 +399,25 @@ def cancel(oid: str, b: WhyIn | None = None, u: M.User = Depends(WRITE), db: Ses
 @router.post("/lift/orders/{oid}/not-there")
 def not_there(oid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """The driver didn't come (the person says it, after the time), or nobody was at the pick up (the driver says it, after waiting)."""
-    o = _of(db, u, oid); now = M.now_ms(); wait = rule(db, "liftWaitMin", place={"state": o.state_code, "district": o.district}) * MIN; since = o.begin_at if o.person_id == u.id else o.state_at
+    o = _of(db, u, oid); now = M.now_ms(); wait = rule(db, "liftWaitMin", place={"state": o.state_code, "district": o.district}) * MIN; since = o.begin_at if o.person_id == u.id else max(o.begin_at, o.state_at)      # "I am here" three days early starts no clock
     if o.state in ("booked", "here") and now < since + wait: raise HTTPException(409, f"Please wait {math.ceil((since + wait - now) / MIN)} minutes more")
     move(db, o, "not_there", "P" if o.person_id == u.id else "D", u.id, "The driver didn't come" if o.person_id == u.id else "Nobody was at the pick up"); out = order_json(db, o, u); db.commit(); return out
 
 
 # ---------------------------------------------------------------- for the driver
+def _rough(a: float | None, b: float | None) -> dict | None: return None if a is None or b is None else {"lat": round(a, 2), "lng": round(b, 2)}      # about a kilometre, never the door
 @router.get("/lift/work")
 def work(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Requests that wait for this driver's answer, the soonest end first, and what is running. The door and the person's account are not in it."""
     rows = db.execute(select(O, A, V).join(A, A.order_id == O.id).join(V, V.id == A.vehicle_id).where(A.driver_id == u.id, A.state.in_(("rang", "yes")), O.state == "asking", O.until_at > M.now_ms()).order_by(O.until_at).limit(50)).all(); out = []
     for o, a, v in rows if on(db, u) else []:
         lim = limits(db, o.service, o.state_code, o.district)
-        if not lim: continue
+        if not lim or not o.person_id or _hidden(db, u, db.get(M.User, o.person_id)): continue      # blocked, leaving or stopped since it rang: it is just gone
         n = o.seats if o.service == "way" else 1; t = db.get(T, o.trip_id) if o.trip_id else None; per = (t.per_km if t else v.per_km) or lim["least"]
-        out.append({"id": o.id, "answer": a.state, "service": o.service, "from": o.from_name, "to": o.to_name, "km": o.km, "far": o.far, "seats": o.seats, "laterAt": o.later_at, "until": o.until_at, "offer": o.offer, "price": a.price, "suggest": fare(lim, min(max(per, lim["least"]), lim["most"]), o.km, n), "least": fare(lim, lim["least"], o.km, n), "most": fare(lim, lim["most"], o.km, n),
+        out.append({"id": o.id, "answer": a.state, "service": o.service, "from": o.from_name, "to": o.to_name, "fromAt": _rough(o.from_lat, o.from_lng), "toAt": _rough(o.to_lat, o.to_lng), "km": o.km, "far": o.far, "seats": o.seats, "laterAt": o.later_at, "until": o.until_at, "offer": o.offer, "price": a.price, "suggest": fare(lim, min(max(per, lim["least"]), lim["most"]), o.km, n), "least": fare(lim, lim["least"], o.km, n), "most": fare(lim, lim["most"], o.km, n),
                     "parcel": {k: v2 for k, v2 in (o.parcel or {}).items() if k in ("size", "kg", "what")} or None, "women": o.women, "person": {"name": _first(db.get(M.User, o.person_id) if o.person_id else None)}, "tripId": o.trip_id})
-    return {"asked": out, "running": [order_json(db, o, u) for o in db.scalars(select(O).where(O.driver_id == u.id, O.state.in_(L.HOLDS[1:])).order_by(O.begin_at).limit(50))]}
+    from .map_shapes import map_tiles
+    return {"map": map_tiles(db), "asked": out, "running": [order_json(db, o, u) for o in db.scalars(select(O).where(O.driver_id == u.id, O.state.in_(L.HOLDS[1:])).order_by(O.begin_at).limit(50))]}
 class AnswerIn(BaseModel): yes: bool; price: int | None = Field(None, ge=0, le=10_000_000)
 @router.post("/lift/orders/{oid}/answer")
 def answer(oid: str, b: AnswerIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -408,6 +426,7 @@ def answer(oid: str, b: AnswerIn, u: M.User = Depends(WRITE), db: Session = Depe
     if not a: raise HTTPException(404, "Not found")
     o = locked(db, oid); db.refresh(a)
     if o.state != "asking" or a.state == "gone" or o.until_at <= M.now_ms(): raise HTTPException(409, "This request has ended")
+    if b.yes and (not o.person_id or _hidden(db, db.get(M.User, o.person_id), u)): raise HTTPException(409, "This request has ended")      # the same words: nobody learns of a block
     if not b.yes: a.state, a.answered_at = "no", M.now_ms(); ring.stop(db, o.id, u.id); db.commit(); return {"ok": True}
     check(db, u, o.service, o.state_code, o.district); v = db.get(V, a.vehicle_id)
     if why := cannot(db, u, v, o.service, _kg(o)) or ("You have another order at that time" if busy(db, u.id, o.begin_at, o.end_at, o.trip_id, o.id) else None): raise HTTPException(409, why)
@@ -437,7 +456,7 @@ def step(oid: str, b: StepIn, u: M.User = Depends(WRITE), db: Session = Depends(
 class TripIn(BaseModel):
     key: str = Field(min_length=8, max_length=80); vehicleId: str = ID; from_: Pt = Field(alias="from"); to: Pt; leaveAt: int = Field(ge=0); seats: int = Field(ge=0, le=6); perKm: int = Field(ge=0, le=1_000_000); parcels: bool = False; women: bool = False
 def trip_json(db: Session, t: T) -> dict:
-    return {"id": t.id, "state": t.state, "from": {"name": t.from_name, "lat": t.from_lat, "lng": t.from_lng}, "to": {"name": t.to_name, "lat": t.to_lat, "lng": t.to_lng}, "line": t.line, "km": t.km, "leaveAt": t.leave_at, "seats": t.seats, "free": t.free, "perKm": t.per_km, "parcels": t.parcels, "women": t.women, "vehicleId": t.vehicle_id,
+    return {"id": t.id, "state": t.state, "from": {"name": t.from_name, "lat": t.from_lat or None, "lng": t.from_lng or None}, "to": {"name": t.to_name, "lat": t.to_lat or None, "lng": t.to_lng or None}, "line": t.line, "km": t.km, "leaveAt": t.leave_at, "seats": t.seats, "free": t.free, "perKm": t.per_km, "parcels": t.parcels, "women": t.women, "vehicleId": t.vehicle_id,
             "people": [{"id": i, "number": n, "state": s, "seats": c, "service": x} for i, n, s, c, x in db.execute(select(O.id, O.number, O.state, O.seats, O.service).where(O.trip_id == t.id, O.state.in_((*L.HOLDS, "done"))).order_by(O.at))]}
 @router.post("/lift/trips")
 def new_trip(b: TripIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -451,7 +470,7 @@ def new_trip(b: TripIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db
         lim = limits(db, k, *place)
         if not lim["least"] <= b.perKm <= lim["most"]: raise HTTPException(422, {"code": "price", "message": "The price for a kilometre must stay between the smallest and the biggest", "least": lim["least"], "most": lim["most"]})
     if b.seats > v.seats: raise HTTPException(422, f"This vehicle has {v.seats} seats for people")
-    if b.women and (not is_woman(db, u) or not on(db, u, "liftWomen")): raise HTTPException(409, "Women only is for women")
+    if b.women and (not woman_drives(db, u) or not on(db, u, "liftWomen")): raise HTTPException(409, "Women only is for women whose papers our team has seen")
     if not now + 5 * MIN <= b.leaveAt <= now + rule(db, "liftPlanDays", place=p) * DAY: raise HTTPException(422, "Choose a time from 5 minutes from now, within the days that can be planned")
     km, _, line, _, _ = _way(db, u, b.from_, b.to, "way", place); db.scalar(select(ShopDriver.user_id).where(ShopDriver.user_id == u.id).with_for_update())
     if busy(db, u.id, b.leaveAt, b.leaveAt + km * 90_000): raise HTTPException(409, "You have another order or trip at that time")
@@ -477,6 +496,9 @@ def trip_step(tid: str, what: Literal["go", "done", "cancel"], b: WhyIn | None =
             if o.state == "asking": move(db, o, "cancelled", "A", u.id, "The driver doesn't go")
             elif o.state in L.HOLDS: move(db, o, "cancelled", "A" if o.state == "paying" else "D", u.id, why)
     elif what == "done" and any(o.state in L.HOLDS[1:] for o in os): raise HTTPException(409, "Finish everybody on it first")
+    elif what == "done":      # somebody is still on the pay page: that payment comes too late and goes back (paid() says False)
+        for o in os:
+            if o.state in ("asking", "paying"): move(db, o, "ended", "T")
     elif what == "go":
         for o in os:
             if o.state == "asking": move(db, o, "ended", "T")
@@ -491,7 +513,12 @@ def sweep(db: Session) -> int:
         o = locked(db, i)
         if o and o.state in ("asking", "paying") and o.until_at and o.until_at <= now: move(db, o, "ended", "T"); n += 1
         db.commit()
+    for i in list(db.scalars(select(O.id).outerjoin(ShopDriver, ShopDriver.user_id == O.driver_id).outerjoin(V, V.id == O.vehicle_id).outerjoin(M.User, M.User.id == O.driver_id).where(O.state.in_(("booked", "here")), or_(ShopDriver.state == "blocked", V.state.in_(("paused", "ended")), M.User.suspended.is_(True))).limit(200))):
+        o = locked(db, i)      # staff stopped this driver or vehicle: a lift that hasn't begun doesn't begin
+        if o and o.state in ("booked", "here"): move(db, o, "cancelled", "A", "", "This driver can't come. Please ask again"); n += 1
+        db.commit()
     old = now - rule(db, "liftKeepDays") * DAY
+    db.execute(update(T).where(T.state.in_(("done", "cancelled")), T.leave_at < old, T.lat1 != 0).values(line=[], from_lat=0, from_lng=0, to_lat=0, to_lng=0, lat0=0, lat1=0, lng0=0, lng1=0))
     db.execute(update(O).where(O.state.in_(L.OVER), O.state_at < old, O.exact_enc.isnot(None)).values(exact_enc=None, from_lat=None, from_lng=None, to_lat=None, to_lng=None)); db.execute(update(T).where(T.state.in_(("open", "going")), T.leave_at < now - DAY, ~select(O.id).where(O.trip_id == T.id, O.state.in_(L.HOLDS)).exists()).values(state="done")); db.commit(); return n
 
 
@@ -510,7 +537,9 @@ def decide_vehicle(db: Session, a: M.User, vid: str, to: Literal["open", "refuse
     if v.state == to: return v
     if v.state not in {"open": ("waiting", "paused"), "refused": ("waiting",), "paused": ("open",)}[to]: raise HTTPException(409, "This can't be done now")
     if to != "open" and len(reason.strip()) < 3: raise HTTPException(422, "Say why")
-    v.state, v.reason, v.decided_by, v.decided_at = to, reason.strip()[:300], a.id, M.now_ms(); tell(db, v.user_id, {"open": "Your vehicle is ready", "refused": "Your vehicle needs a change", "paused": "Your vehicle is paused"}[to], v.reason or v.name, v.id, "LiftVehicles"); audit(db, a.handle, "lift.vehicle", f"{vid}: {to}"); db.flush(); return v
+    v.state, v.reason, v.decided_by, v.decided_at = to, reason.strip()[:300], a.id, M.now_ms(); tell(db, v.user_id, {"open": "Your vehicle is ready", "refused": "Your vehicle needs a change", "paused": "Your vehicle is paused"}[to], v.reason or v.name, v.id, "LiftVehicles"); audit(db, a.handle, "lift.vehicle", f"{vid}: {to}"); db.flush()
+    if to == "refused" and (f := getattr(money(), "vehicle_refused", None)): f(db, v, reason.strip()[:300])      # the opening amount goes back
+    return v
 def _save(db: Session, a: M.User, key: str, place: str, values: dict, what: str) -> dict:
     import re
     if not re.fullmatch(r"IN|[A-Z]{2}|[A-Z]{2}:[a-z0-9-]{1,80}", place): raise HTTPException(422, "Unknown place")
