@@ -113,3 +113,81 @@ def check(mid: str) -> bool:
             if any(k in label.lower() for k in ("csam", "child")): incident(db, "An upload looks like a file removed for child safety", "critical", "near_copy", f"media={m.id} like={sha}", m.owner_id)
             audit(db, "system", "media.near_copy", f"{m.id} {sha[:16]}"); db.commit(); return True
         except Exception: log.exception("an upload could not be compared"); return False
+
+
+# ---------------- The same video posted twice (owner 16 Dec, platform list M8; features.sameVideo, OFF): a list for staff to look at ----------------
+# Nothing is deleted, hidden, held or told to anyone by this. Only videos that are public posts are compared, after they are posted, never a chat or a Circle's video.
+# Once an hour (routes_trust.purge_loop), up to BATCH posts; the first run only sets the starting point, so older videos are not compared.
+# KV ("video_looks", <post id>) {looks, sha, at}; ("same_video", <post id>) {like, exact, at, seen}; ("same_video_run", "mark") {at, since}. The first two go with the post (erase_extra.BY_POST).
+BASE["features"].setdefault("sameVideo", False)
+LOOKS, SAMEV, RUN, BATCH, ALIKE, LEAST = "video_looks", "same_video", "same_video_run", 40, 0.6, 3
+
+def same_on(db: Session) -> bool:
+    from .config_resolver import resolve
+    return resolve(db, None)["features"].get("sameVideo") is True
+
+def alike(a: list[int], b: list[int]) -> bool:
+    """Most of the pictures of one video are found in the other, at about the same moment (one picture earlier or later: a cut at the start moves them)."""
+    if min(len(a), len(b)) < LEAST: return False
+    hit = sum(any((x ^ y).bit_count() <= SAME for y in b[max(0, i - 1):i + 2]) for i, x in enumerate(a))
+    return hit >= LEAST and hit / len(a) >= ALIKE
+
+def _public(db: Session, ids: list[str]) -> dict:
+    P = M.Post
+    return {p.id: p for p in db.scalars(select(P).where(P.id.in_(ids or [""]), P.hidden == False, P.audience == "public", P.publish_at.is_(None), P.media_kind == "video"))}      # noqa: E712
+
+def _media_of(db: Session, p: M.Post) -> M.MediaFile | None:
+    import re
+    m = re.match(r"^/media/([\w-]{3,40})\.", p.media_url or ""); f = db.get(M.MediaFile, m.group(1)) if m else None
+    return f if f and f.kind == "video" and f.public and f.scope == "everyone" and f.scan_status == "clean" else None
+
+def same_pass(db: Session) -> int:
+    """One round. The batch is taken first and saved, so two servers never compare the same posts; a server that stops in the middle leaves that batch out."""
+    from .kvutil import kv_lock
+    if not same_on(db): return 0
+    P, now = M.Post, M.now_ms(); r = kv_lock(db, RUN, "mark", {}); v = dict(r.value or {})
+    if not v.get("at"): r.value = {"at": now, "since": now, "id": ""}; db.commit(); return 0
+    from sqlalchemy import and_, or_
+    rows = db.execute(select(P.id, P.at).where(or_(P.at > v["at"], and_(P.at == v["at"], P.id > v.get("id", ""))), P.at <= now, P.hidden == False, P.audience == "public", P.publish_at.is_(None), P.media_kind == "video").order_by(P.at, P.id).limit(BATCH)).all()      # noqa: E712
+    if not rows: db.commit(); return 0
+    r.value = {**v, "at": rows[-1][1], "id": rows[-1][0]}; db.commit(); n = 0
+    old = {k: (x.get("sha"), [int(y, 16) for y in x.get("looks") or []]) for k, x in db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == LOOKS).order_by(kv_ms("at").desc()).limit(MOST))}
+    for pid, _ in rows:
+        try: n += _compare(db, pid, old)
+        except Exception: db.rollback(); log.exception("a video could not be compared")
+    return n
+
+def _compare(db: Session, pid: str, old: dict) -> bool:
+    p = db.get(M.Post, pid); f = _media_of(db, p) if p else None
+    if not f: return False
+    db.commit(); mine = [a for a, _ in _of(f)]      # no lock is held while FFmpeg reads the file
+    if not _public(db, [pid]): return False         # taken away meanwhile
+    hits = [(bool(sha) and sha == f.sha256, k) for k, (sha, looks_) in old.items() if k != pid and ((sha and sha == f.sha256) or alike(mine, looks_))]
+    old[pid] = (f.sha256, mine)
+    kv_put(db, LOOKS, pid, {"looks": [f"{x:x}" for x in mine], "sha": f.sha256, "at": M.now_ms()})
+    there = _public(db, [k for _, k in hits]); hits = sorted((h for h in hits if h[1] in there), key=lambda h: (not h[0], there[h[1]].at))      # an exact copy before a look-alike, then the oldest
+    if hits: kv_put(db, SAMEV, pid, {"like": hits[0][1], "exact": hits[0][0], "at": M.now_ms(), "seen": None})
+    db.commit(); return bool(hits)
+
+from fastapi import APIRouter, Depends, HTTPException      # noqa: E402
+from .db import get_db      # noqa: E402
+from .perms import perm      # noqa: E402
+router = APIRouter(tags=["trust"])
+
+@router.get("/admin/same-videos")
+def same_list(seen: bool = False, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    """Pairs of public posts with the same video. A pair leaves the list when one of the two is no longer public."""
+    r = db.get(M.KV, (RUN, "mark")); rows = db.execute(select(M.KV.key, M.KV.value).where(M.KV.ns == SAMEV).order_by(kv_ms("at").desc()).limit(400)).all()
+    rows = [(k, v) for k, v in rows if bool(v.get("seen")) == seen][:100]; ps = _public(db, [k for k, _ in rows] + [v["like"] for _, v in rows])
+    who = {u.id: u.handle for u in db.scalars(select(M.User).where(M.User.id.in_({p.author_id for p in ps.values()} or {""})))}
+    side = lambda p: {"id": p.id, "by": who.get(p.author_id, ""), "at": p.at, "text": (p.text or "")[:120], "url": p.media_url}
+    return {"on": same_on(db), "since": ((r.value if r else None) or {}).get("since"), "items": [{"id": k, "exact": v.get("exact") is True, "sameAuthor": ps[k].author_id == ps[v["like"]].author_id, "new": side(ps[k]), "old": side(ps[v["like"]]), "seen": v.get("seen")}
+                                                                                                     for k, v in rows if k in ps and v["like"] in ps]}
+
+@router.post("/admin/same-videos/{pid}/seen")
+def same_seen(pid: str, a: M.User = Depends(perm("moderation")), db: Session = Depends(get_db)):
+    """A member of staff looked at the pair. Changes nothing about the two posts."""
+    from .security import audit
+    r = db.get(M.KV, (SAMEV, pid), with_for_update=True)
+    if not r: raise HTTPException(404, "Not on the list")
+    r.value = {**r.value, "seen": {"by": a.handle, "at": M.now_ms()}}; audit(db, a.handle, "media.same_video.seen", f"{pid} {r.value['like']}"); db.commit(); return {"ok": True}

@@ -342,6 +342,7 @@ def next_of(o: O, p: P, s: S.ShopStore) -> list[str]:
 
 def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = False) -> dict:
     """The store's view. Name, address and phone only while the part is open, and the phone only when the store itself brings it or the buyer asked for a call."""
+    from .shop_pay import told
     from .leaving import gone_for
     b = db.get(M.User, o.buyer_id); ls = list(db.scalars(select(LN).where(LN.part_id == p.id).order_by(LN.id))); off = p.state in S.OVER; a = B.unseal(o.address) if not off and full else {}
     who = None if gone_for(me, b) else {"id": b.id, "name": b.name} if not off else {"id": b.id, "name": b.name.split(" ")[0]}; calls = s.self_delivery or o.call_on_arrival or p.service == "courier"; pl = o.place or {}
@@ -352,7 +353,7 @@ def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = 
         out |= for_store(db, me, o, p, s)
         out |= {"address": {"name": a.get("name", ""), "text": a.get("text", ""), "pin": pl.get("pin", ""), "phone": a.get("phone") if calls else None, "lat": pl.get("lat"), "lng": pl.get("lng")} if a else None, "callOnArrival": o.call_on_arrival, "steps": [{"state": x["to"], "at": x["at"], "why": x.get("why")} for x in p.steps or []],
                 "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id == p.id, S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at))],
-                "problems": [{"id": r.id, "what": r.what, "text": r.text, "media": [B.shown(db, me, m) for m in r.media], "want": r.want, "state": r.state, "answer": r.answer or None, "lineId": r.line_id, "at": r.at} for r in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at))]}
+                "problems": [{"id": r.id, "what": r.what, "text": r.text, "media": [B.shown(db, me, m) for m in r.media], "want": r.want, "state": r.state, "answer": r.answer or None, "lineId": r.line_id, "at": r.at, **told(db, r)} for r in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at))]}
     return out
 
 @router.get("/shop/stores/{sid}/orders")

@@ -10,7 +10,7 @@ import pathlib, re
 APP_ROUTES = {
     "AllBusiness",      # Growth 05 (businessList OFF)
     "ShopCase", "ShopCases",
-    "LunchWeek", "RjiAds", "ShopHome",
+    "LunchWeek", "RjiAds", "ShopHome", "RjiSites",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
     "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
     "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack", "ShopParcel", "HelpNow", "LiftWork", "LiftVehicles",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)

@@ -20,7 +20,7 @@ router = APIRouter(tags=["rji"])
 NS = "rji"
 STAFF = perm("config")
 ROUTES = ("RjiAi", "RjiSettings", "RjiPlans", "RjiInbox", "RjiRules", "RjiTasks", "RjiIntegrations", "RjiShield", "RjiSupport", "RjiStudio", "RjiAds", "RjiWrite",
-          "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam", "WinBack", "ShopVisits")
+          "RjiCreate", "RjiOutreach", "RjiPhone", "RjiVision", "RjiTeam", "WinBack", "ShopVisits", "RjiSites")
 # needs: a features.<key> that must be on for the lesson to show ("" = only the master)
 LESSONS = [
     {"id": "chat",     "title": "Ask RAJI anything",          "body": "Type or speak a question. RAJI answers from LoopVib's help pages and your own notes, and says so when it does not know.", "route": "RjiAi", "needs": "rjiChat"},
@@ -33,6 +33,7 @@ LESSONS = [
     {"id": "visits",   "title": "Visits from your counter code", "body": "For your shop: customers scan the code at your counter and say which ad or post brought them. You see counts only, never names.", "route": "ShopVisits", "needs": "bizQrVisits"},
     {"id": "write",    "title": "Captions and posts in your language", "body": "Give a few words; get a caption and hashtags in the language you write. You edit and post it yourself.", "route": "RjiWrite", "needs": "rjiSocial"},
     {"id": "phone",    "title": "Alarms, calls and apps by voice", "body": "“Set alarm 6 am tomorrow”, “call Amma”, “open Maps”. Each action opens on your screen for your tap; nothing runs by itself.", "route": "RjiPhone", "needs": "rjiPhone"},
+    {"id": "sites",    "title": "Help with websites", "body": "RAJI reads a page, or fills the boxes of a form on a listed website after your yes. You sign in, send and pay yourself, and Stop now is always there.", "route": "RjiSites", "needs": "rjiSites"},
     {"id": "stop",     "title": "Pause or stop everything",     "body": "One button pauses all automations; another stops all RAJI activity. Both are at the top of RAJI settings.", "route": "RjiSettings", "needs": ""},
     {"id": "plans",    "title": "Plans and what each adds", "body": "See what your plan includes and what the others add. You are never charged without your OK, and nothing renews by itself.", "route": "RjiPlans", "needs": ""},
 ]

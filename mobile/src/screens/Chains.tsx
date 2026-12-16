@@ -75,7 +75,7 @@ export const WatchParty = withVault('WatchParty', withParams(WatchPartyScreen, [
 function WatchPartyScreen({ navigation, route }: any) {
   const convId: string = route?.params?.convId; const startPost: string | undefined = route?.params?.postId;
   const party = offered(PARTY_MOJI.map(id => ({ id })), useHiddenMoji()).map(m => m.id); const on = useFeature('watchParty'); const hostTools = useFeature('partyHost'); const joinOn = useFeature('partyJoin'), inviteOn = useFeature('partyInvite'), rajiOn = useFeature('partyRaji'); const [panel, setPanel] = useState(false); const talkOn = useFeature('partyTalk'); const me = useSession(x => x.activeId); const rajiA = useFeature('raji01'), rajiB = useFeature('rji'); const [sugg, setSugg] = useState<{ postId: string; title: string; why: string }[] | null>(null); const [how, setHow] = useState(false); const [raji, setRaji] = useState(false); const says = usePartyWords(convId, on && talkOn); const [people, setPeople] = useState<PartyPerson[]>([]); const groupOn = useFeature('groupCalls'); const pv = useFeature('partyVoice'); const callsOk = useFeature('calls'); const voiceOn = pv && callsOk; const conv = useChat(x => x.convs.find(v => v.id === convId)); const [state, setState] = useState<any>(null); const [bursts, setBursts] = useState<{ k: number; moji: number }[]>([]); const { toast, show } = useToast();
-  const playerRef = useRef<any>(null); const ins = useSafeAreaInsets();
+  const playerRef = useRef<any>(null); const ins = useSafeAreaInsets(); const [refused, setRefused] = useState(false);
   useEffect(() => {
     if (!on) return;
     call<any>('GET', `/conv/${convId}/party`).then(s => { if (s) setState(s); else if (startPost) rtSend({ type: 'party.start', convId, postId: startPost }); }).catch(e => show(e.message, 'err'));
@@ -83,7 +83,7 @@ function WatchPartyScreen({ navigation, route }: any) {
       onEvent('party.state', e => e.convId === convId && setState(e.state)), onEvent('party.start', e => e.convId === convId && setState(e.state)),
       onEvent('party.sync', e => { if (e.convId !== convId) return; setState(e.state); playerRef.current?.apply?.(e.state); }),
       onEvent('party.react', e => e.convId === convId && burst(e.moji)), onEvent('party.end', e => { if (e.convId === convId) { show('The host ended the watch-party'); setTimeout(() => navigation.goBack(), 900); } }),
-      onEvent('error', e => String(e.ref ?? '').startsWith('party.') && show(e.message, 'err')),
+      onEvent('error', e => { if (!String(e.ref ?? '').startsWith('party.')) return; if (e.ref === 'party.start') setRefused(true); show(e.message, 'err'); }),
       onEvent('party.waiting', e => e.convId === convId && show($t('app.screens.Chains.someone_waiting', 'Someone is asking to join'))), onEvent('party.admitted', e => e.convId === convId && setState(e.state)),
       onEvent('party.removed', e => { if (e.convId === convId) navigation.goBack(); }),
     ];
@@ -103,7 +103,7 @@ function WatchPartyScreen({ navigation, route }: any) {
   if (!on) return <Screen><Header title={$t("app.screens.Chains.watch_party", "Watch-party")} /><Text style={T.small}>{$t("app.screens.Chains.watch_party_is_switched_off", "Watch-party is switched off.")}</Text></Screen>;
   return (
     <><Screen bottom={40}>
-      <Header title={$t('app.screens.PartyJoin.title', 'Party')} sub={state?.title ?? (startPost ? $t('app.screens.Chains.starting', 'Starting…') : $t('app.screens.PartyJoin.sub', 'Watch together at the same moment'))}
+      <Header title={$t('app.screens.PartyJoin.title', 'Party')} sub={state?.title ?? (startPost && !refused ? $t('app.screens.Chains.starting', 'Starting…') : $t('app.screens.PartyJoin.sub', 'Watch together at the same moment'))}
         right={state && guest ? <Btn small kind="danger" title={$t('app.screens.PartyParts.leave', 'Leave')} onPress={() => call('POST', `/conv/${convId}/party/leave`).then(() => navigation.goBack()).catch((e: any) => show(e.message, 'err'))} /> : state && (host || !hostTools) ? <Btn small kind="danger" title={$t("app.screens.Chains.end", "End")} onPress={() => rtSend({ type: 'party.end', convId })} /> : undefined} />
       {conv ? <Text style={[T.small, { marginBottom: S.sm }]} numberOfLines={2}>{$t('app.screens.Chains.with_who', 'With {name}').replace('{name}', conv.title)}{state?.guests?.length ? ` + ${state.guests.length}` : ''}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginBottom: S.sm }}>
