@@ -6,13 +6,15 @@ import { Animated, Easing, Pressable, StyleSheet, Text, TextInput, View } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t as $t, useSwitch } from '../lib/config';
 import { useSession } from '../lib/api';
-import { MoModal } from '../lib/motion';
-import { LOOK, lookOf, msLeft, overBy, SCRIPT_MAX, secondsFor, SIZES, SPEEDS, step, type ScriptLook } from '../lib/prompter';
+import { MoModal, useReduceMotion } from '../lib/motion';
+import { lineStep, LOOK, lookOf, msLeft, overBy, SCRIPT_MAX, secondsFor, SIZES, SPEEDS, step, type ScriptLook } from '../lib/prompter';
+import { liveSheet } from '../theme/liveSheet';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
 import { Btn } from './UI';
 
 type Saved = { text: string; show: boolean } & ScriptLook;
+const lineOf = (size: number) => Math.round(size * 1.4);
 const NONE: Saved = { text: '', show: true, ...LOOK };
 function useScript() {
   const who = useSession(s => s.activeId) ?? ''; const key = `vl.script.${who}`; const [v, setV] = useState<Saved>(NONE); const mine = useRef(key);
@@ -22,7 +24,7 @@ function useScript() {
 }
 
 export function ScriptOnScreen({ recording, secs, top }: { recording: boolean; /** the video length that is picked */ secs: number; top: number }) {
-  const on = useSwitch('cameraScript'); const ins = useSafeAreaInsets(); const [v, put] = useScript(); const [edit, setEdit] = useState<string | null>(null);
+  const on = useSwitch('cameraScript'); const ins = useSafeAreaInsets(); const still = useReduceMotion(); const [v, put] = useScript(); const [edit, setEdit] = useState<string | null>(null);
   const y = useRef(new Animated.Value(0)).current; const at = useRef(0); const [h, setH] = useState(0); const [run, setRun] = useState(false);
   useEffect(() => { const id = y.addListener(e => { at.current = -e.value; }); return () => y.removeListener(id); }, []);
   const home = () => { y.stopAnimation(); y.setValue(0); at.current = 0; };
@@ -30,8 +32,9 @@ export function ScriptOnScreen({ recording, secs, top }: { recording: boolean; /
   useEffect(() => { home(); }, [v.text, v.size]);
   useEffect(() => {
     if (!run || !h) return; const ms = msLeft({ text: v.text, speed: v.speed, height: h, at: at.current }); if (!ms) return setRun(false);
+    if (still) { const line = lineOf(v.size), t = setInterval(() => { const n = at.current + line; y.setValue(-Math.min(n, h)); if (n >= h) setRun(false); }, lineStep({ text: v.text, speed: v.speed, height: h, line })); return () => clearInterval(t); }
     const a = Animated.timing(y, { toValue: -h, duration: ms, easing: Easing.linear, useNativeDriver: false }); a.start(r => { if (r.finished) setRun(false); }); return () => a.stop();
-  }, [run, h, v.speed, v.size, v.text]);
+  }, [run, h, v.speed, v.size, v.text, still]);
   if (!on) return null;
   const over = overBy(v.text, v.speed, secs); const has = !!v.text.trim();
   const key = (label: string, body: React.ReactNode, go: () => void, off = false) => <Pressable onPress={go} disabled={off} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off }} style={[st.key, off && { opacity: 0.4 }]}>{body}</Pressable>;
@@ -47,7 +50,7 @@ export function ScriptOnScreen({ recording, secs, top }: { recording: boolean; /
   return <View style={{ position: 'absolute', top, left: 16, right: 16 }}>
     <Pressable onPress={() => setRun(r => !r)} accessibilityRole="button" accessibilityLabel={run ? $t('app.components.ScriptOnScreen.pause', 'Pause the words') : $t('app.components.ScriptOnScreen.play', 'Roll the words')} accessibilityHint={v.text.slice(0, 200)} style={st.window}>
       <Animated.View style={{ position: 'absolute', left: 14, right: 14, top: 12, transform: [{ translateY: y }] }} onLayout={e => setH(e.nativeEvent.layout.height)}>
-        <Text style={{ color: '#fff', fontSize: v.size, lineHeight: Math.round(v.size * 1.4), fontWeight: '700' }}>{v.text}</Text></Animated.View>
+        <Text style={{ color: '#fff', fontSize: v.size, lineHeight: lineOf(v.size), fontWeight: '700' }}>{v.text}</Text></Animated.View>
     </Pressable>
     <View style={[st.row, { marginTop: 8, flexWrap: 'wrap' }]}>
       {key(run ? $t('app.components.ScriptOnScreen.pause', 'Pause the words') : $t('app.components.ScriptOnScreen.play', 'Roll the words'), <Icon name={run ? 'pause' : 'play'} size={20} color="#fff" />, () => setRun(r => !r))}
@@ -64,7 +67,7 @@ export function ScriptOnScreen({ recording, secs, top }: { recording: boolean; /
     {sheet}
   </View>;
 }
-const st = StyleSheet.create({
+const st = liveSheet(() => StyleSheet.create({
   window: { height: 190, borderRadius: 18, overflow: 'hidden', backgroundColor: 'rgba(0,0,0,0.55)' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   key: { minWidth: 44, minHeight: 44, paddingHorizontal: 12, borderRadius: 22, backgroundColor: 'rgba(0,0,0,0.55)', flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center' },
@@ -73,4 +76,4 @@ const st = StyleSheet.create({
   dim: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.5)' },
   sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: S.lg },
   box: { minHeight: 150, maxHeight: 260, borderWidth: 1, borderRadius: 14, padding: 12, fontSize: 16, lineHeight: 23 },
-});
+}));

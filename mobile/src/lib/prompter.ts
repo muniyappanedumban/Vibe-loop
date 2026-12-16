@@ -16,5 +16,7 @@ export const secondsFor = (t: string, speed: number): number => Math.max(1, Math
 export function msLeft(o: { text: string; speed: number; height: number; at: number }): number {
   if (o.height <= 0) return 0; const left = Math.max(0, Math.min(1, 1 - o.at / o.height)); return Math.round(left * secondsFor(o.text, o.speed) * 1000);
 }
+/** Reduce Motion: no rolling, the words move up one whole line at a time, at the same pace. */
+export const lineStep = (o: { text: string; speed: number; height: number; line: number }): number => Math.max(300, Math.round((secondsFor(o.text, o.speed) * 1000 * o.line) / Math.max(o.line, o.height)));
 /** Too long for the video length that is picked (seconds), so the person knows before they start. */
 export const overBy = (t: string, speed: number, limit: number): number => Math.max(0, secondsFor(t, speed) - limit);
