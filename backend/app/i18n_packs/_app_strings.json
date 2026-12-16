@@ -14549,5 +14549,10 @@
   "app.shop.store.al_from": "From",
   "app.shop.store.al_to": "Until",
   "app.shop.store.al_bad": "Write the times like 22:00",
-  "app.shop.store.al_none": "No quiet hours"
+  "app.shop.store.al_none": "No quiet hours",
+  "app.shop.store.send_slip": "Courier or post",
+  "app.shop.store.send_see": "The slip and where it is",
+  "app.shop.store.send_add": "Add the slip when you have sent it",
+  "app.shop.store.send_days": "Courier and post",
+  "app.shop.store.send_days_sub": "Companies, days and when you send"
 }

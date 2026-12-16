@@ -42,7 +42,9 @@ def _boss(db: Session, u: M.User, s: S.ShopStore) -> bool:
     r = db.get(S.ShopStaff, (s.id, u.id)); return bool(r and r.role == "manager")
 
 def _store(db: Session, u: M.User, sid: str) -> S.ShopStore:
-    s = B.store_of(db, u, sid, "orders"); B.need(db, u, "shopRing", s); return s
+    s = B.store_of(db, u, sid, "orders")
+    if not ring.on(db, u): raise HTTPException(404, "Not available")
+    return s
 @router.get("/shop/stores/{sid}/alerts")
 def alerts(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _view(db, u, _store(db, u, sid))
 

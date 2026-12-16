@@ -8,7 +8,7 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
-    "ShopPlans", "ShopStoreOrder", "ShopStoreOrders", "ShopStoreStock", "ShopStoreMoney",      # the store's side (extras/index.ts)
+    "ShopPlans", "ShopStoreOrder", "ShopStoreOrders", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers",      # the store's side (extras/index.ts)
     "MyDayJars",   # savings jars together (shared_jars.py, OFF)
     "DriverJoin", "DriverWork", "ShopTrack",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
     "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)

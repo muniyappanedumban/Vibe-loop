@@ -89,12 +89,11 @@ export function HomeWallpaperPicker() {
 
 /** Chat settings → Wallpaper. Shows only the kinds the admin allows. */
 export function WallpaperPicker({ c, patch, show }: { c: Conv; patch: (b: any, ok?: string) => Promise<any>; show: (m: string, e?: boolean) => void }) {
-  const w = useConfig(s => s.cfg.appearance?.wallpapers);
+  const w = useConfig(s => s.cfg.appearance?.wallpapers); const film = useSwitch('movingWallpaper');
   if (w?.enabled !== true) return null;   // R114 port: missing = OFF (strict)
   const kinds = w?.kinds ?? {}; const allow = (k: string) => kinds[k] !== false;
   const cur = c.wallpaper ?? 'none';
   const set = (v: string) => patch({ wallpaper: v }, 'Wallpaper changed');
-  const film = useSwitch('movingWallpaper');
   const moving = async () => {
     try {
       const [f] = await pickMany('gallery', { allow: 'videos', max: 1 }); if (!f) return;
