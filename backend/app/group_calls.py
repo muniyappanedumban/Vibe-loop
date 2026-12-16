@@ -132,6 +132,8 @@ def handle(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         conv = db.get(M.Conv, str(msg.get("convId", ""))[:40]); media = msg.get("media")
         if media not in ("audio", "video"): return err("bad_request", "media must be audio or video", t)
         if not conv or not conv.group or u.id not in (conv.members or []): return err("not_found", "Group not found", t)
+        from .routes_groups import closed
+        if closed(conv): return err("closed", "This chat is closed", t)      # a temporary group, or the chat of a finished lift
         db.execute(sql("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"gcall:{conv.id}"})      # two people start at once: one call
         if (c := active_for(db, conv.id)):
             db.commit(); return {"type": "call.group.exists", **_state(db, c, u.id)}
