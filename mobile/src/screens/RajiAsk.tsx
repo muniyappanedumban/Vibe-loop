@@ -8,6 +8,7 @@ import { useAssistant } from '../lib/useAssistant';
 import { View, Text, Linking, Platform, Pressable } from 'react-native';
 import { useHoldToTalk } from '../lib/holdToTalk';
 import { inkOn } from '../lib/contrast';
+import { RajiSources } from '../components/RajiSources';
 import { C, S, T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, Chip, Row, Toggle, LoadState } from '../components/UI';
 import { call, online } from '../lib/api';
@@ -88,7 +89,7 @@ export function RajiAsk({ navigation, route }: any) {
                   <Btn small kind="ghost" icon="heart" title={$t(K + 'open_pets', 'Open Pet Corner')} onPress={() => navigation.navigate('PetCorner')} /></View> : null}
                 {t.a.kind === 'trip' ? <>{(t.a.items ?? []).map((it, j) => <Text key={j} style={[T.small, { marginTop: S.xs }]}>{it.place}{it.area ? `, ${it.area}` : ''}{it.budget != null ? ` · ₹${it.budget.toLocaleString('en-IN')}` : ''}</Text>)}
                   {t.a.open ? <Btn small kind="ghost" style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_travel', 'Open my travel list')} onPress={() => navigation.navigate(t.a!.open!)} /> : null}</> : null}
-                {t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}
+                {t.a.kind === 'app' && t.a.dated ? <RajiSources items={t.a.sources as any} agree={t.a.agree} /> : t.a.kind === 'app' && t.a.sources?.length ? <Text style={[T.small, { color: C.inkSoft, marginTop: S.xs }]}>{$t(K + 'from', 'From Help')}: {t.a.sources.map(s => s.title).join(', ')}</Text> : null}
                 {t.a.kind === 'make' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="image" title={$t(K + 'open_maker', 'Open the maker')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}
                 {t.a.kind === 'part' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} title={$t(K + 'open_part', 'Open it')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}
                 {t.a.kind === 'contacts' && t.a.open ? <Btn small style={{ marginTop: S.sm, alignSelf: 'flex-start' }} icon="users" title={$t(K + 'open_contacts', 'Open Find people')} onPress={() => navigation.navigate(t.a!.open!, t.a!.params)} /> : null}
