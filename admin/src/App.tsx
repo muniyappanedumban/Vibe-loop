@@ -133,7 +133,6 @@ import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { FinanceRepeating, FinanceStatements, MoneyPages } from './pages/FinanceHome';
-import { PayReady } from './pages/PayReady';
 import { BankCheck, ExpectedPayouts, MoneyFiles, PayEvents } from './pages/PayEvents';
 import { AllKeys } from './pages/AllKeys';
 import type { ReactNode } from 'react';
@@ -2810,7 +2809,7 @@ function FinancePage() {
   return <Gate rs={[r]}>{() => { const d = r.data!; const mmax = Math.max(1, ...d.revenue.byMonth.map(m => m.gross)); const lc = d.settlements.ledgerCheck;
     return <>
       <MoneyPages />
-      <PayReady />
+      <Card title="Keys, test and Activate"><p className="small muted">Payments are set up and switched on in one place.</p><a className="btn sm" href="#/joinfees">Open payments</a></Card>
       <PayEvents />
       <FinanceRepeating />
       <FinanceStatements />

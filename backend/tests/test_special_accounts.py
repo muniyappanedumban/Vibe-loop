@@ -79,7 +79,7 @@ def test_a_level_that_costs_something(client, admin, riya, monkeypatch):
     def start(db, u, kind, ref, seen):
         if seen != cost[kind]["amount"]: raise SA.HTTPException(409, "price_changed")
         made.append(NS_(id=f"ord_e{len(made)}", user_id=u.id, ref=ref)); return {"orderId": made[-1].id, "payUrl": "x", "testMode": True, "amount": seen}
-    monkeypatch.setattr(SA, "_fee_mod", lambda: NS_(quote=lambda db, u, k: cost.get(k), start=start)); monkeypatch.setattr(SA, "_payable", lambda db, u: True)
+    monkeypatch.setattr(SA, "_fee_mod", lambda: NS_(quote=lambda db, u, k: cost.get(k), start=start)); monkeypatch.setattr(SA, "_payable", lambda db, u: True); monkeypatch.setattr(__import__("app.join_fee", fromlist=["x"]), "missing", lambda db: [])
     cfg(client, admin, {"features": {"specialAccounts": True}}); was = [{k: v for k, v in x.items() if k != "people"} for x in client.get("/admin/special/levels", headers=admin).json()["items"] if x["name"] != "Creator paid"]
     new = {"name": "Creator paid", "kinds": ["creator"], "tools": ["priority_support"], "open": True, "fee": "creator", "feeDays": 30, "auto": True, "needs": {"phone": False, "email": False, "papers": False}, "terms": "Be fair"}
     r = client.put("/admin/special/levels", headers=admin, json={"items": [*was, new], **WHY}); assert r.status_code == 200, r.text; lid = r.json()["items"][-1]["id"]

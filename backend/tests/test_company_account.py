@@ -15,8 +15,7 @@ def set_account(c, admin, num=NUM):
     name(); r = put(c, admin, num); assert r.status_code == 202, r.text
     r = c.post(f"/admin/approvals/requests/{r.json()['request']['id']}/approve", json={"note": "ok"}, headers=as_role(c, "finance_admin")); assert r.json()["status"] == "executed", r.text
 
-def open_(g="razorpay"):
-    with SessionLocal() as db: return P.open_for(db, g, {"keyId": "rzp_live_x", "mode": "live"})
+def said(c, admin, g="razorpay"): return {x["name"]: x["confirmed"] for x in c.get("/admin/company/account/gateways", headers=admin).json()["gateways"]}[g]
 
 
 def test_a_members_account_is_refused(client, admin):
@@ -26,16 +25,16 @@ def test_a_members_account_is_refused(client, admin):
     assert put(client, admin).status_code == 422
 
 
-def test_live_money_needs_the_account_and_its_gateway(client, admin, riya):
-    with SessionLocal() as db: db.merge(M.KV(ns="money", key="livePayments", value={"on": True})); db.commit()
+def test_the_written_record_of_the_account_and_its_gateways(client, admin, riya):
+    """What stops real money is the owner's activation (test_pay_activate); this is the record beside it."""
     ok = lambda g="razorpay", n="4321", y=True, h=admin: client.put("/admin/company/account/gateways", json={"gateway": g, "last4": n, "yes": y}, headers=h)      # noqa: E731
-    assert ok(h=riya).status_code == 403 and not open_() and ok().status_code == 409
-    set_account(client, admin); assert not open_() and ok(n="1111").status_code == 400 and ok(g="stripe").status_code == 422
-    assert ok().status_code == 200 and open_() and not open_("payu")
+    assert ok(h=riya).status_code == 403 and not said(client, admin) and ok().status_code == 409
+    set_account(client, admin); assert not said(client, admin) and ok(n="1111").status_code == 400 and ok(g="stripe").status_code == 422
+    assert ok().status_code == 200 and said(client, admin) and not said(client, admin, "payu")
     d = client.get("/admin/company/account/gateways", headers=admin).json(); assert d["missing"] is None and {"shop_fee", "shop_wallet", "shop_banner"} <= {x["kind"] for x in d["income"]}
-    name("Other Company Limited"); assert not open_()      # the name moved on: no new money until the account follows
-    name(); assert open_(); assert ok(y=False).status_code == 200 and not open_(); ok(); set_account(client, admin, "5550001111"); assert not open_()      # another account: confirm again
-    with SessionLocal() as db: assert P.open_for(db, "razorpay", {"keyId": "rzp_test_x"})      # test mode never asks
+    name("Other Company Limited"); assert not said(client, admin)      # the name moved on
+    name(); assert said(client, admin); assert ok(y=False).status_code == 200 and not said(client, admin); ok(); set_account(client, admin, "5550001111"); assert not said(client, admin)      # another account: confirm again
+    with SessionLocal() as db: assert P.open_for(db, "razorpay", {"keyId": "rzp_test_x"}) and not P.open_for(db, "razorpay", {"keyId": "rzp_live_x"})      # test mode never asks; live keys nobody activated take nothing
 
 
 def test_no_payment_of_ours_uses_a_persons_upi_id():

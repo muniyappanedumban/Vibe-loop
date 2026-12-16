@@ -43,7 +43,9 @@ def one(db: Session, u: M.User, oid: str) -> A.Advertiser:
     if not r: raise HTTPException(404, "Company not found")
     return r[0]
 
-def kind(c: dict) -> str: return "" if (c.get("category") or "other") == "other" else f" · {E(c['category'])}"
+def kind(c: dict) -> str:
+    from html import escape as E
+    return "" if (c.get("category") or "other") == "other" else f" · {E(c['category'])}"
 
 def card(a: A.Advertiser, area: str | None) -> dict: return {"id": a.id, "name": a.business_name, "category": a.category, "state": STATE.get(area or "")}
 
