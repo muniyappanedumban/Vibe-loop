@@ -3151,6 +3151,10 @@
     "name": "Chat in a party",
     "line": "People in a party write and reply beside the video. The words are passed on and not kept."
   },
+  "partyWindow": {
+    "name": "Party in a small window",
+    "line": "A party goes on in a small window over other pages. Never for a locked chat, and not over payments or sign-in."
+  },
   "voiceSearch": {
     "name": "Search by speaking",
     "line": "Hold the microphone in search and say what you look for. The phone makes the words."

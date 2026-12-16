@@ -3,6 +3,7 @@
   partyInvite  invite a contact or a mobile number. A number reaches only an existing account that allows it, which must accept;
                the answer is always "sent", so nobody learns who owns a number
   partyTalk    words beside the video: passed on to the people in the party and never kept; people who blocked each other don't see each other's
+  partyWindow  the party goes on in a small window over other pages (app only; a locked chat's party never does)
   partyRaji    RAJI on the party page (the app opens RajiAsk; no model words anywhere)
 People choose who may invite them (everyone, contacts, nobody). The admin sets the most people in one party and the most parties at once.
   POST /conv/{cid}/party/code · POST /party/join {code} · GET /conv/{cid}/party/waiting · POST /conv/{cid}/party/{admit|remove|mute|lock}
@@ -25,7 +26,7 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["party"])
-PARTS = ("partyJoin", "partyInvite", "partyRaji", "partyTalk")
+PARTS = ("partyJoin", "partyInvite", "partyRaji", "partyTalk", "partyWindow")
 for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("glow", "vibeloop7", "normal", ["watchParty"])
 NS, CODES, INV, PREFS, LIM, CACHE_KEY = "party", "partycode", "partyinv", "partypref", "partylim", "party:limits"
 LIVE_MS = 6 * 3_600_000
