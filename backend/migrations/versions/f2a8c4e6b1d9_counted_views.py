@@ -1,12 +1,12 @@
 """Counted views: two new tables, two new columns on post_views. Made from app/models_views.py and app/models_signals.py.
 
-Revision ID: a1c3e5f7b9d2
+Revision ID: f2a8c4e6b1d9
 Revises: e7b9d1f3a5c6
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "a1c3e5f7b9d2"
+revision = "f2a8c4e6b1d9"
 down_revision = "e7b9d1f3a5c6"
 branch_labels = None
 depends_on = None
