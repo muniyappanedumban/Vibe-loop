@@ -8,7 +8,7 @@ import { reasonOk } from '../simplePlaces';
 import { GROUPS, NEW_PARTS, PHONES, onNow, ruleOf, waitsFor, whoLine, whoOf, whoProblem, type Row, type Rule, type Who } from '../newParts';
 
 /** Plan, age, kind of account, phone, zone and city for one part. The server keeps the rule, and refuses it if somebody changed it meanwhile. */
-function WhoForm({ row, busy, save, close }: { row: Row; busy: boolean; save: (rule: Rule, was: Rule) => void; close: () => void }) {
+export function WhoForm({ row, busy, save, close }: { row: Row; busy: boolean; save: (rule: Rule, was: Rule) => void; close: () => void }) {
   const plans = useApi<{ id: string; name: string }[]>('/admin/money/plans'); const zones = useApi<Record<string, { name: string }>>('/admin/zones'); const [w, setW] = useState<Who | null>(null); const was = row.rule ?? {}; const names = Array.isArray(plans.data) ? plans.data : [];
   const now = w ?? whoOf(was, names.map(p => p.id)); const full = { ...now, plans: { ...whoOf(was, names.map(p => p.id)).plans, ...now.plans } }; const bad = whoProblem(full);
   const box = (k: string, l: string, on: boolean, set: (v: boolean) => void) => <label key={k} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', marginRight: 16, minHeight: 32 }}><input type="checkbox" checked={on} disabled={busy} onChange={e => set(e.target.checked)} />{l}</label>;

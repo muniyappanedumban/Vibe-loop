@@ -220,11 +220,12 @@ FIELDS = {"pan": {"name"}, "gstin": {"legalName"}, "udyam": {"legalName"}, "bank
           "voter_id": {"name"}, "aadhaar": {"name", "yob"}, "business_reg": {"legalName"}, "professional_licence": {"name", "council"},
           "charity_reg": {"legalName"}, "selfie": set(),
           "public_proof": {"name"}, "shop_proof": {"legalName"}, "mcmc_certificate": {"legalName"}, "regulator_licence": {"legalName", "council"},
-          "vehicle_papers": {"name"}, "vehicle_insurance": {"name"}, "vehicle_photos": set()}
+          "fssai": {"legalName", "address"},
+          "vehicle_papers": {"name"}, "vehicle_insurance": {"name"}, "vehicle_photos": set()}      # the shop: who sells food
 NUMBER = {"pan": r"[A-Z]{5}\d{4}[A-Z]", "udyam": r"UDYAM-[A-Z]{2}-\d{2}-\d{7}", "gstin": r"\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]", "bank": r"\d{9,18}", "passport": r"[A-Z][0-9]{7}",
           "driving_licence": r"[A-Z0-9-]{8,20}", "voter_id": r"[A-Z]{3}\d{7}", "business_reg": r"[A-Z0-9-]{5,30}", "professional_licence": r"[A-Z0-9/-]{3,30}",
           "charity_reg": r"[A-Z0-9/-]{3,30}",
-          "mcmc_certificate": r"[A-Z0-9/-]{3,40}", "regulator_licence": r"[A-Z0-9/-]{3,40}",
+          "mcmc_certificate": r"[A-Z0-9/-]{3,40}", "regulator_licence": r"[A-Z0-9/-]{3,40}", "fssai": r"[12]\d{13}",
           "vehicle_papers": r"[A-Z0-9-]{6,15}", "vehicle_insurance": r"[A-Z0-9/-]{5,40}"}
 
 def _purge_at(db: Session, frm: int) -> int: return frm + int(cfg(db)["docFileKeepDays"]) * DAY

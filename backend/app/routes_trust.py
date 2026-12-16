@@ -130,7 +130,7 @@ PURGE_KEEP = {
     "shop_stores": "shop: buyers' orders and bills point at it; shop_erase closes it and empties its address, words and contact",
     "shop_orders": "shop: money record; shop_erase empties the address and the place", "shop_order_parts": "shop: money record of the sale; shop_erase empties the codes",
     "shop_problems": "shop: complaint about a sale; shop_erase empties the buyer's words and photos",
-    "shop_plan_uses": "shop: money record", "shop_wallet_lines": "shop: money record", "shop_cases": "shop: record of a decision about a penalty",
+    "shop_banners": "shop: money record of a booked place; shop_erase empties the picture and words", "shop_plan_uses": "shop: money record", "shop_wallet_lines": "shop: money record", "shop_cases": "shop: record of a decision about a penalty",
     "trust_consents": "R123: pseudonymised by trust.erase (user_id/doc_id NULL; random subject_ref, check id, notice version, times) and kept until keep_until as proof of consent",
     "posts": "hidden + detached above (others' comments/reactions point at them)",
     "media_files": "files deleted from disk above; row kept as 'blocked' so links 404",

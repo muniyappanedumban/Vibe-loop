@@ -1,4 +1,4 @@
-"""The shop's tables (33 new ones; nothing existing changes). Made from app/models_shop.py and app/models_shop_drivers.py.
+"""The shop's tables (35 new ones; nothing existing changes). Made from app/models_shop.py and app/models_shop_drivers.py.
 
 Revision ID: c9e1a3b5d7f2
 Revises: b7d2f4a6c8e1
@@ -36,6 +36,8 @@ def upgrade() -> None:
     sa.Column('gst_bps', sa.Integer(), nullable=True),
     sa.Column('asks', sa.JSON(), nullable=False),
     sa.Column('needs', sa.JSON(), nullable=False),
+    sa.Column('checked_by', sa.String(length=8), nullable=True),
+    sa.Column('closed', sa.Boolean(), nullable=False),
     sa.Column('active', sa.Boolean(), nullable=False),
     sa.PrimaryKeyConstraint('id')
     )
@@ -300,6 +302,40 @@ def upgrade() -> None:
     sa.UniqueConstraint('owner_id', 'key', name='uq_shop_wallet_once')
     )
     op.create_index('ix_shop_wallet_owner', 'shop_wallet_lines', ['owner_id', 'at'], unique=False)
+    op.create_table('shop_banners',
+    sa.Column('id', sa.String(length=40), nullable=False),
+    sa.Column('slot_id', sa.String(length=40), nullable=False),
+    sa.Column('kind_id', sa.String(length=40), nullable=True),
+    sa.Column('words', sa.JSON(), nullable=False),
+    sa.Column('area', sa.String(length=90), nullable=False),
+    sa.Column('store_id', sa.String(length=40), nullable=True),
+    sa.Column('person_id', sa.String(length=40), nullable=False),
+    sa.Column('from_at', sa.BigInteger(), nullable=False),
+    sa.Column('until_at', sa.BigInteger(), nullable=False),
+    sa.Column('unit', sa.String(length=6), nullable=False),
+    sa.Column('creative', sa.JSON(), nullable=False),
+    sa.Column('change', sa.JSON(), nullable=True),
+    sa.Column('quote', sa.JSON(), nullable=False),
+    sa.Column('price', sa.BigInteger(), nullable=True),
+    sa.Column('in_plan', sa.Boolean(), nullable=False),
+    sa.Column('pay_state', sa.String(length=10), nullable=False),
+    sa.Column('pay_order_id', sa.String(length=40), nullable=True),
+    sa.Column('paid_at', sa.BigInteger(), nullable=True),
+    sa.Column('state', sa.String(length=10), nullable=False),
+    sa.Column('reason', sa.String(length=300), nullable=False),
+    sa.Column('key', sa.String(length=80), nullable=False),
+    sa.Column('promotion_id', sa.String(length=40), nullable=True),
+    sa.Column('decided_by', sa.String(length=40), nullable=True),
+    sa.Column('decided_at', sa.BigInteger(), nullable=True),
+    sa.Column('at', sa.BigInteger(), nullable=False),
+    sa.ForeignKeyConstraint(['person_id'], ['users.id'], ),
+    sa.ForeignKeyConstraint(['store_id'], ['shop_stores.id'], ),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('person_id', 'key', name='uq_shop_banner_once')
+    )
+    op.create_index(op.f('ix_shop_banners_person_id'), 'shop_banners', ['person_id'], unique=False)
+    op.create_index('ix_shop_banners_slot', 'shop_banners', ['slot_id', 'until_at'], unique=False, postgresql_where=sa.text("state IN ('waiting', 'approved')"))
+    op.create_index('ix_shop_banners_store', 'shop_banners', ['store_id', 'at'], unique=False)
     op.create_table('shop_bookings',
     sa.Column('id', sa.String(length=40), nullable=False),
     sa.Column('store_id', sa.String(length=40), nullable=False),
@@ -323,6 +359,7 @@ def upgrade() -> None:
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('user_id', 'key', name='uq_shop_booking_once')
     )
+    op.create_index('ix_shop_bookings_clock', 'shop_bookings', ['state', 'from_at'], unique=False)
     op.create_index('ix_shop_bookings_when', 'shop_bookings', ['store_id', 'from_at'], unique=False)
     op.create_table('shop_cart_lines',
     sa.Column('id', sa.String(length=40), nullable=False),
@@ -428,6 +465,7 @@ def upgrade() -> None:
     sa.Column('quote', sa.JSON(), nullable=False),
     sa.Column('steps', sa.JSON(), nullable=False),
     sa.Column('answer_by', sa.BigInteger(), nullable=True),
+    sa.Column('report_days', sa.Integer(), nullable=True),
     sa.Column('collect_code', sa.Text(), nullable=True),
     sa.Column('door_code', sa.Text(), nullable=True),
     sa.Column('code_tries', sa.Integer(), nullable=False),
@@ -521,6 +559,21 @@ def upgrade() -> None:
     sa.UniqueConstraint('product_id', 'variant_id', 'store_id', name='uq_shop_stock_one')
     )
     op.create_index(op.f('ix_shop_stock_store_id'), 'shop_stock', ['store_id'], unique=False)
+    op.create_table('shop_tells',
+    sa.Column('id', sa.String(length=40), nullable=False),
+    sa.Column('user_id', sa.String(length=40), nullable=False),
+    sa.Column('store_id', sa.String(length=40), nullable=False),
+    sa.Column('product_id', sa.String(length=40), nullable=False),
+    sa.Column('variant_id', sa.String(length=40), nullable=False),
+    sa.Column('until', sa.BigInteger(), nullable=False),
+    sa.Column('at', sa.BigInteger(), nullable=False),
+    sa.ForeignKeyConstraint(['store_id'], ['shop_stores.id'], ),
+    sa.ForeignKeyConstraint(['user_id'], ['users.id'], ),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('user_id', 'store_id', 'product_id', 'variant_id', name='uq_shop_tell_once')
+    )
+    op.create_index(op.f('ix_shop_tells_store_id'), 'shop_tells', ['store_id'], unique=False)
+    op.create_index(op.f('ix_shop_tells_until'), 'shop_tells', ['until'], unique=False)
     op.create_table('shop_variants',
     sa.Column('id', sa.String(length=40), nullable=False),
     sa.Column('product_id', sa.String(length=40), nullable=False),
@@ -656,6 +709,7 @@ def downgrade() -> None:
     op.drop_table("shop_holds")
     op.drop_table("shop_wishes")
     op.drop_table("shop_variants")
+    op.drop_table("shop_tells")
     op.drop_table("shop_stock")
     op.drop_table("shop_staff")
     op.drop_table("shop_review_more")
@@ -667,6 +721,7 @@ def downgrade() -> None:
     op.drop_table("shop_cash_lines")
     op.drop_table("shop_cart_lines")
     op.drop_table("shop_bookings")
+    op.drop_table("shop_banners")
     op.drop_table("shop_wallet_lines")
     op.drop_table("shop_stores")
     op.drop_table("shop_repeats")

@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
-from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_orders as OR, shop_view as V
+from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_links as L, shop_orders as OR, shop_view as V
 from .db import get_db
 from .ratelimit import write_limit
 from .security import current_user
@@ -111,13 +111,17 @@ def product(pid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     if not r: raise HTTPException(404, "This isn't sold any more")
     return _look(db, u)[0].load([r]).full(*r)
 
+def _page(db: Session, i: S.ShopItem, s: S.ShopStore) -> dict:
+    """{"url", "host", "name"}: the product's page, else the store's own. 404 when staff took that store off the list."""
+    from types import SimpleNamespace
+    return L.opens(db, i if i.url else SimpleNamespace(url=s.site_url or s.app_url))
+
 @router.post("/shop/products/{pid}/open")
 def open_outside(pid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """The other store's own page or app. We only open it; who bought there is not known to us."""
     B.need(db, u); r = V.one(db, u, pid)
     if not r or "outside" not in V.Look(db, u).order_ways(r[0], r[2]): raise HTTPException(404, "Not found")
-    url = r[0].url or r[2].site_url or r[2].app_url; from urllib.parse import urlsplit
-    return {"url": url, "host": urlsplit(url).hostname or ""}
+    return _page(db, r[0], r[2])
 
 
 # ---------------------------------------------------------------- cart
@@ -242,7 +246,7 @@ def outside(b: OutsideIn, u: M.User = Depends(WRITE), db: Session = Depends(get_
     i, p, s = r; key = f"out-{p.id}-{M.now_ms() // B.DAY}"
     if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return OR.order_json(db, o, u)
     if "outside" not in V.Look(db, u).order_ways(i, s): raise HTTPException(404, "Not found")
-    o = O(number=OR._number(), buyer_id=u.id, key=key, way="outside", url=i.url or s.site_url or s.app_url, costs=[], place={}); db.add(o); db.flush(); x = P(order_id=o.id, store_id=s.id, seller_id=s.owner_id, service="standard", quote={}, steps=[{"to": "placed", "at": M.now_ms(), "who": "B", "by": u.id}]); db.add(x); db.flush()
+    o = O(number=OR._number(), buyer_id=u.id, key=key, way="outside", url=_page(db, i, s)["url"], costs=[], place={}); db.add(o); db.flush(); x = P(order_id=o.id, store_id=s.id, seller_id=s.owner_id, service="standard", quote={}, steps=[{"to": "placed", "at": M.now_ms(), "who": "B", "by": u.id}]); db.add(x); db.flush()
     db.add(LN(part_id=x.id, product_id=p.id, name=p.title[:120], picture=(i.pictures or [None])[0], qty=1, price=p.price, combo=[])); db.flush(); out = OR.order_json(db, o, u); db.commit(); return out
 
 @router.get("/shop/orders/{oid}")
@@ -264,7 +268,7 @@ def problem(oid: str, pid: str, b: ProblemIn, u: M.User = Depends(WRITE), db: Se
     o, _ = _part(db, u, oid, pid); p = db.scalar(select(P).where(P.id == pid).with_for_update().execution_options(populate_existing=True))
     if o.way == "outside": raise HTTPException(409, "Ask the store where you bought it")
     if p.state != "delivered": raise HTTPException(409, "You can report it once it has come")
-    if M.now_ms() > p.state_at + B.setting(db, "reportDays") * B.DAY: raise HTTPException(409, "The time to report has passed. Write to the store or to Help")
+    if M.now_ms() > p.state_at + (p.report_days or B.rule(db, "reportDays", db.get(ST, p.store_id))) * B.DAY: raise HTTPException(409, "The time to report has passed. Write to the store or to Help")
     if db.scalar(select(S.ShopProblem.id).where(S.ShopProblem.part_id == pid, S.ShopProblem.state.in_(("open", "staff"))).limit(1)): raise HTTPException(409, "You told the store already. It has to answer first")
     if b.lineId and not db.scalar(select(LN.id).where(LN.id == b.lineId, LN.part_id == pid)): raise HTTPException(404, "That product is not in this order")
     db.add(S.ShopProblem(part_id=pid, line_id=b.lineId, buyer_id=u.id, what=b.what, text=b.text.strip(), media=B.private_files(db, u, b.media, 6, pid), want=b.want)); s = db.get(ST, p.store_id)
@@ -310,6 +314,25 @@ def unwish(pid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
 def my_shops(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     B.need(db, u); at = C.point(_look(db, u)[1]); ids = select(P.store_id).join(O, O.id == P.order_id).where(O.buyer_id == u.id, O.way != "outside")
     return [store_json(db, s, at) for s in db.scalars(select(ST).join(M.User, M.User.id == ST.owner_id).where(ST.id.in_(ids), *V.visible(u)[2:]).order_by(ST.name).limit(100))]
+
+def _tell(db: Session, u: M.User, s: S.ShopStore | None, pid: str = "", variant: str = "") -> dict:
+    from .kvutil import insert_once
+    if not s or s.state not in ("open", "paused") or B.seller_gone(db, u, s): raise HTTPException(404, "Not found")
+    if db.scalar(select(func.count()).select_from(S.ShopTell).where(S.ShopTell.user_id == u.id)) >= 100: raise HTTPException(409, "You asked for 100 things already")
+    now = M.now_ms(); insert_once(db, S.ShopTell, id=M.nid("stl"), user_id=u.id, store_id=s.id, product_id=pid, variant_id=variant, until=now + B.rule(db, "tellDays", s) * B.DAY, at=now); db.commit(); return {"ok": True}
+@router.put("/shop/products/{pid}/tell")
+def tell_product(pid: str, variant: str = Query("", max_length=40), u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
+    """"Tell me when it is back": one notification, then it is over."""
+    B.need(db, u, "shopBack"); r = V.one(db, u, pid)
+    if variant and not db.scalar(select(S.ShopVariant.id).where(S.ShopVariant.id == variant, S.ShopVariant.product_id == pid)): raise HTTPException(404, "Not found")
+    return _tell(db, u, r[2] if r else None, pid, variant)
+@router.put("/shop/stores/{sid}/tell")
+def tell_store(sid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)): B.need(db, u, "shopBack"); return _tell(db, u, db.get(ST, sid))
+def _tell_no(db: Session, *w) -> dict: from sqlalchemy import delete; db.execute(delete(S.ShopTell).where(*w)); db.commit(); return {"ok": True}
+@router.delete("/shop/products/{pid}/tell")
+def tell_product_no(pid: str, variant: str = Query("", max_length=40), u: M.User = Depends(WRITE), db: Session = Depends(get_db)): return _tell_no(db, S.ShopTell.user_id == u.id, S.ShopTell.product_id == pid, *([S.ShopTell.variant_id == variant] if variant else []))
+@router.delete("/shop/stores/{sid}/tell")
+def tell_store_no(sid: str, u: M.User = Depends(WRITE), db: Session = Depends(get_db)): return _tell_no(db, S.ShopTell.user_id == u.id, S.ShopTell.store_id == sid, S.ShopTell.product_id == "")
 
 class RepeatLine(BaseModel): productId: str = ID; variantId: str | None = Field(None, max_length=40); qty: int = Field(ge=1, le=99)
 class RepeatIn(BaseModel):

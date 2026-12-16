@@ -1,0 +1,69 @@
+"""Before the shop opens: a part can't be turned on while one of its lines is open, by any door; what is typed becomes the real fee; the papers are staff's only."""
+import pytest
+from sqlalchemy import delete, select
+from app import models as M, models_shop as S, shop_admin as SA, shop_base as B, shop_opening as SO
+from app.db import SessionLocal
+from tests.test_v6 import u  # noqa: F401
+R = "checked for the test"; URL = "/admin/shop/desks/opening"; YES = {"who": "A. Person", "day": "2026-12-01", "ref": "No 12"}
+
+@pytest.fixture(autouse=True)
+def clean(client):
+    def wipe():
+        with SessionLocal() as db:
+            db.execute(delete(S.ShopFeeRule)); db.execute(delete(S.ShopPlan)); db.execute(delete(M.KV).where(M.KV.ns == "shop", M.KV.key.in_(("opening", "ruleWords", "sending")))); db.commit()
+    wipe(); yield; wipe()
+
+def fill(client, h, key, values, action="fill"): return client.post(f"{URL}/{key}", headers=h, json={"action": action, "values": values, "reason": R})
+
+def test_nothing_is_done_at_the_start(client, admin):
+    with SessionLocal() as db: assert all(not SO.line(db, k)[0] for k in SO.LINES if k != "officer") and {p for x in SO.LINES.values() for p in x[3]} <= {"shop", *SA.PARTS}
+    r = client.get(URL, headers=admin).json(); assert len(r["rows"]) == len(SO.LINES) and not r.get("settings")
+
+def test_no_door_opens_a_part_early(client, admin):
+    """The switch, the whole layer and a plan's layer."""
+    r = client.put("/admin/features/center/shop/switch", headers=admin, json={"on": True, "reason": R}); assert r.status_code == 409 and "Still needed" in r.json()["detail"]
+    base = client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+    assert client.put("/admin/config/base", headers=admin, json={**base, "features": {**(base.get("features") or {}), "shopFood": True}}).status_code == 409
+    for layer in ("base", "plan:plus"):
+        with SessionLocal() as db, pytest.raises(Exception) as e: SO.refuse(db, layer, {}, {"features": {"shopUpi": True}})
+        assert e.value.status_code == 409
+    with SessionLocal() as db:
+        SO.refuse(db, "user:x", {}, {"features": {"shop": True, "shopQuick": True}}); SO.refuse(db, "base", {"features": {"shopFood": True}}, {"features": {"shopFood": True, "shopVoice": True}}); SO.refuse(db, "base", {"features": {"shopFood": True}}, {"features": {"shopFood": False}})
+        with pytest.raises(Exception): SO.refuse(db, "user:x", {}, {"features": {"shopCards": True}})
+
+def test_typed_amounts_are_the_fees(client, admin):
+    """Paise and percent as typed; the second save ends the first rule; the accountant's GST goes on top of a store's fee and inside a buyer's."""
+    assert fill(client, admin, "stores", {"opening": 49900, "sale": None}).status_code == 422 and fill(client, admin, "stores", {"opening": -1, "sale": 2}).status_code == 422
+    assert fill(client, admin, "stores", {"opening": 49900, "sale": 2.5, "saleMost": 5000}).status_code == 200
+    with SessionLocal() as db: assert SO.line(db, "stores")[0] and "Plans for stores" in SO.waits(db, "shop") and "Opening amount and fee for each sale" not in SO.waits(db, "shop")
+    assert fill(client, admin, "stores", {"opening": 59900, "sale": 2.5}).status_code == 200
+    with SessionLocal() as db:
+        g = db.get(M.MediaFile, "shpaper1") or M.MediaFile(id="shpaper1", owner_id=client.get("/me", headers=admin).json()["id"], mime="image/jpeg", size=9); db.add(g); db.commit()
+    tax = {"gst": 18, "tcs": 0.5, "tds": 0.1, "who": "The accountant", "day": "2026-12-01", "paper": "/media/shpaper1.jpg"}
+    assert fill(client, admin, "tax", {**tax, "paper": "/media/nothere1.jpg"}).status_code == 422; r = fill(client, admin, "tax", tax); assert r.status_code == 200, r.text
+    with SessionLocal() as db:
+        live = {x["kind"]: x for x in B.fee_rules(db)}; assert len(B.fee_rules(db)) == 2 and live["opening"]["amount"] == 59900 and live["opening"]["gstBps"] == 1800 and live["opening"]["gstOnTop"] and live["sale_fee"]["bps"] == 250 and not live["sale_fee"].get("most")
+        assert len(list(db.scalars(select(S.ShopFeeRule)))) == 6
+    d = client.get(f"{URL}/tax", headers=admin).json(); assert d["tags"][0] == "Done" and d["pictures"][0].startswith("/media/shpaper1.jpg?")
+    assert fill(client, admin, "tax", {}, "clear").status_code == 200 and client.get(f"{URL}/tax", headers=admin).json()["tags"][0] == "Not yet"
+    with SessionLocal() as db: db.delete(db.get(M.MediaFile, "shpaper1")); db.commit()
+
+def test_a_person_says_it_with_a_day(client, admin, riya):
+    assert fill(client, admin, "phones", {"who": "Testers"}).status_code == 422 and fill(client, admin, "phones", {**YES, "day": "2099-01-01"}).status_code == 422 and fill(client, riya, "phones", YES).status_code == 403
+    assert fill(client, admin, "phones", YES).status_code == 200
+    with SessionLocal() as db: assert SO.waits(db, "shopQuick") == ["Buyer's fee and delivery prices"]
+    r = fill(client, admin, "food", {**YES, "ends": "2020-01-01", "paper": None}); assert r.status_code == 422
+
+def test_the_words_change_and_the_rules_stay(client, admin):
+    u_ = "/admin/shop/desks/always"; k = "right"
+    assert client.put(u_, headers=admin, json={"values": {k: "short"}, "reason": R}).status_code == 422 and client.put(u_, headers=admin, json={"values": {k: "We always put it right for you."}, "reason": R}).status_code == 200
+    with SessionLocal() as db: assert SO.words(db)[k] == "We always put it right for you." and SO.words(db)["stars"] == SO.RULES["stars"][0]
+    assert client.get("/shop/rules", headers=admin).status_code == 404      # the shop is off
+
+def test_when_money_is_sent(client, admin, monkeypatch):
+    from app.config_resolver import BASE
+    u_ = "/admin/shop/desks/sending"; put = lambda **v: client.put(u_, headers=admin, json={"values": v, "reason": R}).status_code  # noqa: E731
+    assert client.get(u_, headers=admin).status_code == 404
+    monkeypatch.setitem(BASE["features"], "shop", True); assert client.get(u_, headers=admin).json()["rows"] == []
+    assert put(storeDays=3, least=10000) == 200 and put(storeDays=None) == 422 and put(storeDays=61) == 422 and put(problemWaits=False) == 400 and put(stopOwing=False) == 200
+    with SessionLocal() as db: s = SO.sending(db); assert (s["storeDays"], s["driverDays"], s["least"], s["newDays"], s["stopOwing"]) == (3, 2, 10000, None, False)

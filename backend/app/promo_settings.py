@@ -65,9 +65,11 @@ def _save(db: Session, s: dict):
 @router.get("/admin/promotions/settings")
 def get_settings(a: M.User = Depends(MKT), db: Session = Depends(get_db)):
     from .promo_plus import NEW_FORMATS, NEW_SURFACES
-    from .promotions import SURFACES
+    from .promotions import SHOP_SURFACES, SURFACES
     from .routes_app_family import live as family
-    return {**settings(db), "promoFormats": list(PROMO_FORMATS), "adFormats": ["image", "video", *AD_FORMATS], "newLooks": list(NEW_FORMATS), "newPlaces": list(NEW_SURFACES), "allPlaces": [x for x in SURFACES if x != "launch"],
+    from .shop_banners import PAGES, slots
+    return {**settings(db), "promoFormats": list(PROMO_FORMATS), "adFormats": ["image", "video", *AD_FORMATS], "newLooks": list(NEW_FORMATS), "newPlaces": list(NEW_SURFACES), "allPlaces": [x for x in SURFACES if x != "launch" and x not in SHOP_SURFACES],      # the shop's are switched in its own desk
+            "shopPlaces": [{"id": k, "name": x["name"], "surface": PAGES[x["page"]], "on": x["on"] is True} for k, x in slots(db).items()],
             "productList": [{"id": k, "name": x.get("name", k)} for k, x in family(db)["apps"].items()]}
 
 @router.put("/admin/promotions/settings")

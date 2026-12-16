@@ -7,7 +7,7 @@ export type Activity = { id: string; name: string; needs: string[][] | null; blo
 export const NOT_ASKED_YET = ['profession', 'public_figure', 'charity', 'commercial_hoods'];
 export const PURPOSES: [string, string][] = [['just_me', 'Just me'], ['content_maker', 'Makes content'], ['business', 'Business'], ['professional', 'Professional'], ['ads_manager', 'Uses Ads Manager']];
 export const ITEMS: [string, string][] = [['pan', 'PAN'], ['aadhaar', 'Aadhaar (masked)'], ['passport', 'Passport'], ['driving_licence', 'Driving licence'], ['voter_id', 'Voter ID'], ['gstin', 'GST'], ['udyam', 'Udyam'], ['bank', 'Bank account'],
-  ['business_reg', 'Business registration'], ['professional_licence', 'Professional licence'], ['charity_reg', 'Charity registration'], ['selfie', 'Selfie'], ['realmark', 'Realmark check'], ['maker', 'Maker check'],
+  ['business_reg', 'Business registration'], ['professional_licence', 'Professional licence'], ['charity_reg', 'Charity registration'], ['selfie', 'Selfie'], ['fssai', 'FSSAI licence or registration'], ['realmark', 'Realmark check'], ['maker', 'Maker check'],
   ['inner_circle', 'Inner Circle check'], ['trusted_business', 'Trusted Business check'], ['seva', 'Seva check'], ['pro', 'Pro check'], ['payout', 'Payout check'], ['selling', 'Selling check'], ['job_post', 'Job post check'], ['regulated_ad', 'Regulated ad check']];
 export const SEALS: [string, string, string][] = [['realmark', 'Realmark', 'Individual'], ['maker', 'Maker', 'Creator'], ['inner_circle', 'Inner Circle', 'Exclusive creator'], ['trusted_business', 'Trusted Business', 'Business'], ['seva', 'Seva', 'Charity'], ['pro', 'Pro', 'Professional']];
 const NEVER_NEEDED = ['gstin', 'udyam'];

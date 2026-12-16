@@ -246,7 +246,9 @@ def loop(stop) -> None:
     from .db import SessionLocal
     while not stop.wait(300):
         try:
-            with SessionLocal() as db: sweep(db)
+            with SessionLocal() as db:
+                from .shop_banners import sweep as banners
+                banners(db); sweep(db)
         except Exception: log.exception("shop links")      # noqa: BLE001
 
 WORDS = {"gone": "Gone from the store", "back": "The page is back", "price": "The price changed", "silent": "The page did not open", "off": "This store can't be shown now", "ok": "Fine"}
