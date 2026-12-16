@@ -33,6 +33,7 @@ NOBODY = {"adStoryPages",      # how many pages a story ad may have: the same fo
           "financeRepeating",      # staff: one line on the money page (statements.py)
           "adminFindById",      # staff: the admin search bar opens an account or order by its ID (admin_exact.py)
           "keyNotices",      # staff: a notice before the last day of a key (key_notice.py, a clock)
+          "rootedWarning",      # staff: the pinning page says if the warning is on (app_packages.py); no person in it
           "shopReviewAsk",      # the shop's clock asks once for a review; the person's own "don't ask me" is shop_me.wants
           "makeSend",      # staff's own form and the clock that sends (make_send.py)
           "adsSetAside",      # a money rule of the business account, asked when a campaign is sent (campaign_budget.aside_on)

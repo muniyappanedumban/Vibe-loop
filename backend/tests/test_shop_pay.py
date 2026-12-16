@@ -335,10 +335,10 @@ def test_a_store_that_has_the_cash(client, admin, shop, on):
     day = dt.datetime.now(IST).date().isoformat()
     with SessionLocal() as db:
         out = []
-        for _ in range(2): o, p = order(db, shop, "cash", own=True); step(db, o, p, "packed", "delivered"); SP.money_back(db, p.id, {"p1": 1}, "Spoilt", "pr1", "store"); out.append((p.id, db.scalar(select(S.ShopSettlement.amount).where(S.ShopSettlement.part_id == p.id))))
+        for _ in range(2): o, p = order(db, shop, "cash", own=True); step(db, o, p, "packed", "delivered"); SP.money_back(db, p.id, {"p1": 1}, "Spoilt", "pr1", "store"); out.append((p.id, db.scalar(select(S.ShopSettlement.amount).where(S.ShopSettlement.part_id == p.id)), o.id))
         db.commit()
-    for (pid, had), by, more in zip(out, ("store", "loopvib"), (0, -10000)):
+    for (pid, had, oid), by, more in zip(out, ("store", "loopvib"), (0, -10000)):
         url = f"/admin/shop/desks/cash-back/{pid}"; v = {"which": "pr1", "amount": 10000, "by": by, "how": "upi", "day": day, "ref": N("UTR")}; go = lambda v: client.post(url, headers=admin, json={"action": "paid", "reason": R, "values": v}).status_code  # noqa: E731,B023
         assert pid in str(client.get("/admin/shop/desks/cash-back", headers=admin).json()["rows"]) and go({**v, "by": "driver"}) == 409 and go(v) == 200 and go(v) == 409
         d = client.get(url, headers=admin).json(); assert not d["actions"] and d["table"]["rows"][0][3] == SP.PAID_BY[by]
-        with SessionLocal() as db: assert db.scalar(select(S.ShopSettlement.amount).where(S.ShopSettlement.part_id == pid)) == had + more and books(db, pid)["shop_payable"] == -(had + more)
+        with SessionLocal() as db: assert db.scalar(select(S.ShopSettlement.amount).where(S.ShopSettlement.part_id == pid)) == had + more and books(db, pid, oid)["shop_payable"] == -(had + more)

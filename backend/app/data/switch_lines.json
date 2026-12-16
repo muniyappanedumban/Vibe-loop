@@ -263,6 +263,10 @@
     "name": "Payment e-mails",
     "line": "Paid, not completed and refund sent also go by e-mail, through the mail service in Plugs. Nothing goes by SMS."
   },
+  "rjiYes": {
+    "name": "RAJI: a clear yes, with a receipt",
+    "line": "RAJI shows the exact words, place, cost and end time before anything goes out, and keeps a receipt for the person."
+  },
   "rjiPricesLimits": {
     "name": "RAJI prices by area, monthly limits",
     "line": "A RAJI plan price for an area or one person, and limits for the month. Nothing changes until you type a price or a limit."
