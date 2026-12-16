@@ -1,0 +1,79 @@
+"""Ad pictures and ad videos (owner's yes 16 Dec): OFF, only the person's own words, own photo, limits for the day and month, one video at a time."""
+import base64, io, json, os, subprocess
+import pytest
+from PIL import Image, ImageDraw
+from app import ad_pictures as A, render
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app import models as M
+
+def png(w=360, h=640, box=None, colour=(250, 180, 40, 255)):
+    im = Image.new("RGBA", (w, h), (0, 0, 0, 0) if box else colour)
+    if box: ImageDraw.Draw(im).rectangle(box, fill=(60, 30, 140, 255))
+    f = io.BytesIO(); im.save(f, "PNG"); return base64.b64encode(f.getvalue()).decode()
+
+@pytest.fixture()
+def on(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "CONFIG_CACHE_TTL_SEC", 0)
+    for k in ("adPictures", "adPictureVideo"): monkeypatch.setitem(BASE["features"], k, True)
+
+LAYERS = {"base": png(), "photo": png(box=(90, 200, 270, 420)), "words": png(box=(40, 40, 320, 110)), "price": png(box=(120, 500, 240, 560))}
+
+
+def test_off_until_switched_on(client, riya):
+    for m, p, b in (("post", "/ads/pictures/read", {"text": "Ghee dosa ₹60"}), ("post", "/ads/pictures/cut", {"url": "/media/x.png"}), ("get", "/ads/pictures/find", None), ("post", "/ads/pictures/video", {"layers": LAYERS})):
+        assert (client.get(p, headers=riya) if m == "get" else client.post(p, json=b, headers=riya)).status_code == 404, p
+
+
+def test_the_sentence_gives_only_its_own_words():
+    r = A.read("Make an ad for my millet cookies. 150 g for ₹60. Ragi, jaggery and peanut.")
+    assert r["title"] == "Millet cookies" and r["price"] == "₹60" and r["facts"] == ["150 g", "Ragi", "Jaggery and peanut"] and r["shop"] == ""
+    r = A.read("Idli batter, fresh at 6 am, ₹45 a litre, Selvi Foods"); assert (r["title"], r["facts"], r["price"], r["unit"], r["shop"]) == ("Idli batter", ["Fresh at 6 am"], "₹45", "a litre", "Selvi Foods")
+    r = A.read("Blouse stitched in 2 days, bring the cloth, Meena Tailors"); assert (r["title"], r["price"], r["shop"]) == ("Blouse stitched in 2 days", "", "Meena Tailors")      # no price said, none shown
+    assert A.read("Tea 1,200 rupees")["price"] == "₹1,200"
+
+
+def test_words_that_are_not_allowed_are_refused(client, riya, on):
+    assert client.post("/ads/pictures/read", json={"text": "Honey, guaranteed cure, ₹90"}, headers=riya).status_code == 422
+    assert client.post("/ads/pictures/read", json={"text": "Honey ₹90"}, headers=riya).json()["price"] == "₹90"
+
+
+def test_touch_up_marks_bring_back_and_take_away():
+    import numpy as np
+    img = np.full((100, 200, 3), 120, np.uint8); a = np.zeros((100, 200), np.uint8); a[40:60, 80:120] = 255
+    assert A.touched(img, a, [], []).shape == (20, 40, 4)
+    assert A.touched(img, a, [A.Mark(x=0.1, y=0.5, r=0.05)], []).shape[1] > 100 and A.touched(img, a, [], [A.Mark(x=0.5, y=0.5, r=0.3)]) is None
+
+
+def test_cut_is_for_the_owners_photo_and_is_private(client, riya, admin, on):
+    im = Image.new("RGB", (900, 700), (245, 240, 230)); ImageDraw.Draw(im).ellipse((300, 180, 620, 540), fill=(150, 30, 40)); f = io.BytesIO(); im.save(f, "JPEG")
+    up = client.post("/media", files={"file": ("a.jpg", f.getvalue(), "image/jpeg")}, headers=riya); assert up.status_code == 200, up.text
+    url = up.json()["url"].split("?")[0]; r = client.post("/ads/pictures/cut", json={"url": url}, headers=riya); assert r.status_code == 200, r.text
+    assert 290 < r.json()["width"] < 360 and 330 < r.json()["height"] < 400
+    with SessionLocal() as db: assert db.get(M.MediaFile, r.json()["url"].split("/")[-1].split(".")[0]).public is False
+    assert client.post("/ads/pictures/cut", json={"url": url}, headers=admin).status_code in (403, 404)
+
+
+def test_limits_for_the_day_and_the_month(client, riya, admin, on):
+    rule = {"freePerDay": 5, "paid": False, "slab": None, "ads": False, "plans": []}; put = lambda **k: client.put("/admin/maker", headers=admin, json={"design": rule, "story": rule, "adpic": {**rule, **k}})      # noqa: E731
+    r = put(perMonth=2); assert r.status_code == 200 and r.json()["rules"]["adpic"]["perMonth"] == 2 and r.json()["rules"]["advid"]["perMonth"] == 0 and "perMonth" not in r.json()["rules"]["design"]
+    use = lambda: client.post("/maker/use", json={"tool": "adpic"}, headers=riya)      # noqa: E731
+    assert use().json()["monthLeft"] == 1 and use().status_code == 200; r = use(); assert r.status_code == 429 and "month" in r.json()["detail"]
+    assert put(perMonth=0).status_code == 200 and use().status_code == 200
+
+
+@pytest.mark.skipif(not render.FFMPEG, reason="no ffmpeg here")
+@pytest.mark.parametrize("effect", A.EFFECTS)
+def test_each_effect_makes_a_real_video(client, riya, on, effect, tmp_path):
+    r = client.post("/ads/pictures/video", json={"layers": LAYERS, "effect": effect, "size": "square", "sec": 5}, headers=riya); assert r.status_code == 200, r.text
+    p = tmp_path / "v.mp4"; p.write_bytes(base64.b64decode(r.json()["mp4"])); frame = lambda t: Image.open(io.BytesIO(subprocess.run([render.FFMPEG, "-ss", str(t), "-i", str(p), "-frames:v", "1", "-f", "image2pipe", "-c:v", "png", "-"], capture_output=True, check=True).stdout)).convert("RGB")      # noqa: E731
+    end = frame(4.6); assert end.size == (720, 720) and end.getpixel((360, 350))[2] > 100 and end.getpixel((360, 596))[2] > 100      # the photo and the price are there at the end
+    assert frame(0.1).getpixel((360, 596))[2] < 100      # the price comes last
+
+
+@pytest.mark.skipif(not render.FFMPEG, reason="no ffmpeg here")
+def test_pages_and_what_is_refused(client, riya, on):
+    go = lambda **b: client.post("/ads/pictures/video", json={"size": "square", "sec": 5, **b}, headers=riya).status_code      # noqa: E731
+    assert go(pages=[png(), png(colour=(20, 20, 90, 255))], effect="page") == 200 and go() == 422 and go(layers=LAYERS, pages=[png()]) == 422 and go(pages=["x" * 200]) == 422
+    assert go(layers=LAYERS, sec=31) == 422 and go(layers=LAYERS, effect="walk") == 422 and go(layers=LAYERS, voice="/media/none.m4a") in (403, 404)
