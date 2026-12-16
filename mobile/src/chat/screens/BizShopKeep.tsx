@@ -59,6 +59,7 @@ type Row = { id: string; kind: 'order' | 'booking'; status: string; at: number; 
 const whenText = (ms: number) => new Date(ms).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' });
 /** Orders and bookings: the ones a shop got, and the ones this person made. */
 export function BizOrders({ navigation }: any) {
+  const photos = useOn('orderProof');
   const { toast, show } = useCToast(); const [side, setSide] = useState<'shop' | 'buyer'>('shop'); const [d, setD] = useState<{ items: Row[]; more: boolean } | null>(null); const [no, setNo] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const load = useCallback((s: 'shop' | 'buyer') => { setNo(null); return call<{ items: Row[]; more: boolean }>('GET', `/me/biz-orders?side=${s}`).then(setD).catch(e => setNo(failed(e))); }, []);
   useEffect(() => { setD(null); load(side); }, [side, load]);
@@ -73,6 +74,7 @@ export function BizOrders({ navigation }: any) {
       {x.note ? <Text style={[ct.small, { color: CC.ink }]}>{x.note}</Text> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>
         {x.moves.map(m => <CChip key={m} label={({ accepted: $t('app.chat.BizOrders.accept', 'Accept'), ready: $t('app.chat.Order.ready', 'Mark ready'), done: $t('app.chat.BizOrders.done', 'Complete'), cancelled: $t('app.chat.BizOrders.cancel', 'Cancel') } as Record<string, string>)[m] ?? m} onPress={() => move(x, m)} />)}
+        {photos && x.kind === 'order' && x.status !== 'new' ? <CChip label={$t('app.chat.BizOrders.photos', 'Photos')} onPress={() => navigation.navigate('OrderProof', { id: x.id })} /> : null}
         {x.convId ? <CChip label={$t('app.chat.BizOrders.open_chat', 'Open chat')} onPress={() => navigation.navigate('ChatRoom', { id: x.convId })} /> : null}</View></CCard>)}
     {d?.more ? <CBtn small kind="ghost" title={$t('app.chat.BizOrders.older', 'Older')} disabled={busy} onPress={older} /> : null}
   </CScreen>{toast}</View>;
