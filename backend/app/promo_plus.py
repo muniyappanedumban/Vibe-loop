@@ -13,16 +13,18 @@ Adds, all OFF until an admin switches them on (promo_settings: looks, places, pr
   publish   POST /admin/promotions/{pid}/publish-own: an own-brand promotion goes live at once, without a second reviewer,
             only while ownDirect is ON; every check of a normal publish still runs, and it is recorded."""
 import datetime as dt, re
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import case, select, func
 from sqlalchemy.orm import Session
 from .db import get_db
 from . import models as M
 from .perms import perm
+from .ratelimit import IP_LIMITS, ip_limit
 from .security import audit
 
 router = APIRouter()
+IP_LIMITS.setdefault("site_visit", (120, 60))
 MKT = perm("marketing")
 NEW_SURFACES = ("search", "notifications", "header", "bottombar", "raji", "landing", "webapp", "adsmgr", "signin", "profile", "business")
 OWN_ONLY = ("signin", "profile", "business")      # owner 16 Dec: on a person's or a business's own page only our own promotions, after their content
@@ -124,12 +126,46 @@ def time_ok(p, now: int) -> bool:
     seg = p.segment or {}; t = dt.datetime.fromtimestamp(now / 1000, IST); h = seg.get("hours")
     return not (seg.get("days") and t.weekday() not in seg["days"]) and not (h and not h[0] <= t.hour < h[1])
 
+def phone_apps(db: Session, u: M.User, has: str, lacks: str) -> dict | None:
+    """Which of OUR OWN apps this phone says it has. Used only while appCheck is ON and the person allows personal ads; names we don't know are dropped; nothing is kept but the promotion's own count."""
+    from .promo_settings import settings
+    from .ads_auction import personalized
+    if not (has or lacks) or settings(db)["appCheck"] is not True or not personalized(u, db): return None
+    from .routes_app_family import live
+    ours = set(live(db)["apps"]); return {**{k: "no" for k in lacks.split(",") if k in ours}, **{k: "yes" for k in has.split(",") if k in ours}}
+
+def tapped(db: Session, pid: str) -> dict:
+    """After a tap: how many people stayed at what it opened (the app says so), how many opened a business account within 7 days, and the website's own anonymous counts."""
+    from .models_ads import Advertiser
+    from .promotions import PromotionEvent as E
+    tap = select(E.user_id, func.min(E.at).label("at")).where(E.promotion_id == pid, E.type == "click").group_by(E.user_id).subquery()
+    came = db.scalar(select(func.count(func.distinct(E.user_id))).join(tap, tap.c.user_id == E.user_id).where(E.promotion_id == pid, E.type == "visit")) or 0
+    biz = db.scalar(select(func.count()).select_from(tap).join(Advertiser, Advertiser.owner_id == tap.c.user_id).where(Advertiser.at >= tap.c.at, Advertiser.at <= tap.c.at + 7 * 86_400_000)) or 0
+    r = db.get(M.KV, (SITE, pid)); v = (r.value if r else None) or {}
+    return {"visited": came, "businessAfter": biz, "siteTaps": int(v.get("tap") or 0), "siteSignups": int(v.get("signup") or 0)}
+
+SITE = "promoSite"      # KV promoSite/<promotion> = {tap, signup}: two plain numbers, nothing about the visitor
+
+class SiteIn(BaseModel):
+    id: str = Field(max_length=40, pattern=r"^[A-Za-z0-9_]+$"); what: str = Field(pattern="^(tap|signup)$")
+
+@router.post("/public/promos/count", status_code=204, dependencies=[Depends(ip_limit("site_visit"))])
+def site_count(b: SiteIn, db: Session = Depends(get_db)):
+    """A tap on our own website's promotion, and an account made there afterwards. Counted only while tapResults is ON and the promotion is live on a website place. No cookie, no id, no address is kept."""
+    from .help_center import _bump
+    from .promo_settings import live, settings
+    from .promotions import Promotion, effective
+    p = db.get(Promotion, b.id)
+    if p and live(db) and settings(db)["tapResults"] is True and effective(p) == "live" and set(p.surfaces or []) & set(WEB_SURFACES): _bump(db, SITE, b.id, b.what); db.commit()
+    return Response(status_code=204)
+
 def look_on(s: dict, p) -> bool: return p.format not in NEW_FORMATS or (s.get("looks") or {}).get(p.format) is True
 
 def public_ok(s: dict, p, now: int) -> bool: return product_on(s, p) and look_on(s, p) and time_ok(p, now)
 
 def audience_ok(db: Session, s: dict, p, u: M.User, platform: str, now: int, served_total: dict, installed: str = "") -> bool:
     seg = p.segment or {}
+    if isinstance(installed, dict): installed = installed.get((p.style or {}).get("product") or "", "")
     if not public_ok(s, p, now) or not product_here(db, p, u): return False
     if (p.style or {}).get("product") == "vibeloop" and platform in ("android", "ios"): installed = "yes"      # LoopVib itself is asking
     if seg.get("platforms") and platform not in seg["platforms"]: return False
@@ -210,7 +246,7 @@ def seen(pid: str, offset: int = Query(0, ge=0, le=100_000), limit: int = Query(
     rows = db.execute(select(M.User.handle, per.c.n, per.c.first, per.c.last).join(M.User, M.User.id == per.c.user_id).order_by(per.c.last.desc(), M.User.id).offset(offset).limit(limit)).all()
     audit(db, a.handle, "promotion.seen", f"{pid} from {offset}"); db.commit()
     return {"promotionId": pid, "views": int(views), "people": people, "repeatPeople": again, "notInterested": num("hide"), "swiped": num("swipe"), "swipes": db.scalar(select(func.count()).select_from(E).where(E.promotion_id == pid, E.type == "swipe")) or 0,
-            "installedAfter": later, "installed": num("inst_yes"), "notInstalled": num("inst_no"),
+            "installedAfter": later, **tapped(db, pid), "installed": num("inst_yes"), "notInstalled": num("inst_no"),
             "perDay": [{"day": d, "views": v, "people": n, "perPerson": round(v / n, 2)} for d, v, n in days],
             "byState": by(st, select(st, func.sum(per.c.n), func.count()).select_from(per).join(M.User, M.User.id == per.c.user_id)),
             "byDistrict": by(di, select(di, func.sum(per.c.n), func.count()).select_from(per).join(M.User, M.User.id == per.c.user_id).outerjoin(GeoPin, GeoPin.pin == M.User.profile["pin"].as_string())),

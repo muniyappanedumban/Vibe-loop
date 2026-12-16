@@ -4,7 +4,7 @@ import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import { sharedGet } from '../lib/sharedGet';
 import React, { useEffect, useRef, useState } from 'react';
-import { Dimensions, View, Text, Pressable, Image, Platform, StyleSheet } from 'react-native';
+import { AppState, Dimensions, Linking, View, Text, Pressable, Image, Platform, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
@@ -13,6 +13,8 @@ import { deviceId } from '../lib/device';
 import { useRoute, inHush, openLink } from '../lib/guard';
 import { track } from '../lib/promoEvents';
 import { framesOf, linkOf, lookOf, placeOn, screenKind, STRIPS, subsEdit, type Cta } from '../lib/promoLook';
+import { onPhone } from '../lib/sisterApps';
+import { watchVisit } from '../lib/tapVisit';
 import { PromoLook } from './PromoLooks';
 
 // Badge text: the server's labelText may already carry the brand ("Sponsored · Acme"), so add it only when it's absent.
@@ -21,18 +23,21 @@ export const badgeText = (label?: string | null, brand?: string | null) => {
   return l.toUpperCase() + (brand && !l.toLowerCase().includes(brand.toLowerCase()) ? ` · ${brand}` : '');
 };
 type Promo = { id: string; version?: number; title: string; body: string; kind: string; mediaUrl?: string | null; url?: string | null; deepLink?: string | null; cta?: string | null; label?: string; brand?: string | null; format?: string; media?: any; frames?: any[]; product?: any; ctaAll?: Cta; note?: string | null; subs?: unknown };
+const phone = { on: (f: (s: string) => void) => { const s = AppState.addEventListener('change', f); return () => s.remove(); }, now: Date.now, wait: (f: () => void, ms: number) => { const t = setTimeout(f, ms); return () => clearTimeout(t); } };
+const ownApps = () => { const u = `/apps/family?platform=${Platform.OS}`; return sharedGet(`family:promo:${useSession.getState().activeId}`, () => call<any>('GET', u), 600_000).then(d => onPhone(d?.items ?? [], x => Linking.canOpenURL(x))).catch(() => ''); };
 const SURFACE: Record<string, string> = { home_banner: 'home', feed: 'feed', explore: 'explore', splash: 'launch' };
 export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'feed' | 'chat_list' | 'explore' | 'splash' | 'search' | 'notifications' | 'header' | 'bottombar' | 'raji' | 'webapp' | 'profile' | 'business'; dark?: boolean }) {
   const on = useConfig(s => s.cfg.features.promos !== false); const [p, setP] = useState<Promo | null>(null); const [hidden, setHidden] = useState(false); const end = useLeave('both.moment_onetap_70');
   const killed = useConfig(s => (s.cfg as any).promotions?.enabled === false); const route = useRoute(st => st.module);
   const here = useConfig(s => placeOn((s.cfg as any).promotions, SURFACE[placement] ?? placement)); const never = useConfig(s => (s.cfg as any).promotions?.notInterested === true); const [at, setAt] = useState(0); const far = useRef(0);
+  const check = useConfig(s => (s.cfg as any).promotions?.appCheck === true) && Platform.OS !== 'web', results = useConfig(s => (s.cfg as any).promotions?.tapResults === true);
   useEffect(() => {
     if (!on || killed || !here || !online() || inHush()) return;
     (async () => {
       // Promotion Centre slot (vibeloop3): unified own-brand + partner promos with brand, version and events. Falls back to
       // the older /promos list when the server doesn't have it yet.
       try {
-        const url = `/promos/slot?surface=${SURFACE[placement] ?? placement}&platform=${Platform.OS}&device=${screenKind(Platform.OS, Math.min(Dimensions.get('window').width, Dimensions.get('window').height), Dimensions.get('window').width)}&deviceId=${encodeURIComponent(await deviceId())}`; const r = await sharedGet(url, () => call<any>('GET', url), 3000);   // banner + in-feed slot: one ask
+        const url = `/promos/slot?surface=${SURFACE[placement] ?? placement}&platform=${Platform.OS}&device=${screenKind(Platform.OS, Math.min(Dimensions.get('window').width, Dimensions.get('window').height), Dimensions.get('window').width)}&deviceId=${encodeURIComponent(await deviceId())}${check ? await ownApps() : ''}`; const r = await sharedGet(url, () => call<any>('GET', url), 3000);   // banner + in-feed slot: one ask
         const x = r?.item; if (!x) { setP(null); return; } setAt(0); far.current = 0;
         setP({ id: x.id, version: x.version, title: x.title ?? x.headline ?? '', body: x.text ?? x.caption ?? '', kind: x.media?.kind === 'video' ? 'video' : x.media ? 'image' : 'card', mediaUrl: x.media?.url ?? null,
                url: x.cta?.url ?? null, deepLink: x.cta?.deepLink ?? null, cta: x.cta?.label ?? null, label: x.labelText ?? x.label ?? 'From LoopVib', brand: x.brand?.name ?? null, format: x.format, media: x.media, frames: framesOf(x), product: x.product, ctaAll: x.cta, note: typeof x.note === 'string' ? x.note : null, subs: x.subs });
@@ -42,10 +47,10 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
         call<Promo[]>('GET', `/promos?placement=${placement}`).then(r => setP(r[0] ?? null)).catch(() => {});
       }
     })();
-  }, [on, placement, killed, route, here]);
+  }, [on, placement, killed, route, here, check]);
   if (!on || killed || !here || !p || hidden || inHush()) return null;
   const L = lookOf(p.format, p.media, (p.frames ?? []) as any); const link = linkOf(L.frames[at], p.ctaAll ?? { label: p.cta, url: p.url, deepLink: p.deepLink }, p.product, Platform.OS);
-  const tap = () => { if (p.version != null) track(p.id, p.version, 'click'); openLink(link?.to); };
+  const tap = () => { if (p.version != null) track(p.id, p.version, 'click'); openLink(link?.to); if (results && p.version != null) watchVisit(link?.to, phone, () => { void track(p.id, p.version, 'visit'); }); };
   const go = (i: number) => { if (i === at) return; if (L.look === 'carousel' && i > far.current && p.version != null) { far.current = i; track(p.id, p.version, 'swipe'); } setAt(i); };      // one count for each new page reached, not for going back
   const hide = () => end.leave('promo', () => { if (p.version != null) track(p.id, p.version, 'hide'); setHidden(true); });
   const hideT = never ? $t('app.components.PromoSlot.not_interested', 'Not interested') : $t("app.components.PromoSlot.hide", "Hide");

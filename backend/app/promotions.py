@@ -401,7 +401,7 @@ def _zone_ok(z: dict, countries: set, country: str, state: str, pin: str, distri
         elif strict: return False  # strict: nothing known to match → never served
     return True
 
-def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow", platform: str = "", installed: str = "", device: str = "", version: str = "") -> list[Promotion]:
+def candidates(db: Session, u: M.User, channel: str, state: str, pin: str, surface: str | None = None, screen: str | None = None, module: str = "glow", platform: str = "", installed: str | dict = "", device: str = "", version: str = "") -> list[Promotion]:
     from .promo_settings import settings as promo_settings
     s = promo_settings(db)
     from .first_release import no_ads
@@ -453,10 +453,12 @@ def _record_serve(db: Session, u: M.User, p: Promotion, device: str, place: str 
 
 @router.get("/promos/slot")
 def slot(surface: str = Query(..., pattern="^(" + "|".join(SURFACES) + ")$"), platform: str = Query("", pattern="^(android|ios|web)?$"), installed: str = Query("", pattern="^(yes|no)?$"), device: str = Query("", pattern="^(phone|tablet|desktop)?$"), version: str = Header("", alias="X-App-Version", max_length=20), state: str = Query("", pattern=r"^[A-Za-z]{0,4}$"), pin: str = Query("", pattern=r"^(\d{6})?$"),
-         deviceId: str = Query("", max_length=64), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    c = candidates(db, u, "card", (state or u.state or "").upper(), pin, surface=surface, platform=platform, installed=installed, device=device, version=version)
+         has: str = Query("", max_length=200, pattern=r"^[a-z0-9_,-]*$"), lacks: str = Query("", max_length=200, pattern=r"^[a-z0-9_,-]*$"), deviceId: str = Query("", max_length=64), u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    inst = _PP.phone_apps(db, u, has, lacks) or installed
+    c = candidates(db, u, "card", (state or u.state or "").upper(), pin, surface=surface, platform=platform, installed=inst, device=device, version=version)
     if not c: return {"item": None, "reason": "nothing eligible"}
     p = c[0]; br = db.get(Brand, p.brand_id); _record_serve(db, u, p, deviceId, surface, f"{platform} {device}".strip())
+    if isinstance(inst, dict): installed = inst.get((p.style or {}).get("product") or "", "")
     if installed and (p.style or {}).get("product"):      # one row per person, promotion and answer
         db.execute(pg_insert(PromotionEvent).values(event_id="srv_" + hashlib.sha256(f"{p.id}:{u.id}:{installed}".encode()).hexdigest()[:40], promotion_id=p.id, version=p.version, user_id=u.id,
                                                     device_id=deviceId, type="inst_" + installed, kind="card", day=_day(M.now_ms()), at=M.now_ms()).on_conflict_do_nothing(index_elements=["event_id"]))
@@ -512,7 +514,7 @@ def inapp(screen: str = Query(..., max_length=60), module: str = Query("glow", p
 
 class Ev(BaseModel):
     eventId: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_.:\-]+$"); promoId: str = Field(max_length=40); version: int = Field(default=1, ge=1)
-    type: str = Field(pattern="^(serve|render|view2s|w5|click|swipe|skip|hide|report|complete|close|dismiss)$"); at: int | None = None
+    type: str = Field(pattern="^(serve|render|view2s|w5|click|visit|swipe|skip|hide|report|complete|close|dismiss)$"); at: int | None = None
     deviceId: str = Field(default="", max_length=64); kind: str = Field(default="card", pattern="^(card|inapp)$")
 class EvIn(BaseModel): events: list[Ev] = Field(min_length=1, max_length=50)
 
@@ -528,9 +530,10 @@ def events(b: EvIn, req: Request, u: M.User = Depends(current_user), db: Session
     have = {(pid, t): n for pid, t, n in db.execute(select(PromotionEvent.promotion_id, PromotionEvent.type, func.count()).where(
         PromotionEvent.user_id == u.id, PromotionEvent.day == today, PromotionEvent.promotion_id.in_(ids), PromotionEvent.type != "serve")
         .group_by(PromotionEvent.promotion_id, PromotionEvent.type)).all()} if served else {}
-    rows = []; from .promo_settings import settings as _ps; cap = _ps(db)["eventCap"]      # B16: admin sets it (1–20; 20 as built)
+    rows = []; from .promo_settings import settings as _ps; _s = _ps(db); cap, tap_on = _s["eventCap"], _s["tapResults"] is True      # B16: admin sets it (1–20; 20 as built)
     for e in b.events:
         devs = served.get(e.promoId)
+        if e.type == "visit" and not tap_on: continue
         if e.type == "serve" or e.eventId.startswith("srv") or not devs: continue  # serves (and their ids) are the server's; never served to this person → not counted
         if "" not in devs and e.deviceId not in devs: continue  # a device it wasn't served to
         k = (e.promoId, e.type)

@@ -1,3 +1,4 @@
+import { promoSignup } from '../components/WebPromo';
 import { pathHidden, sectionOff, useSiteLook } from '../lib/siteLook';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -171,7 +172,7 @@ export function Signup() {
       await auth.logout(r.token);
       setV(s => ({ ...s, password: '' }));
       setState({ kind: 'done', handle: r.user?.handle ?? '@' + normaliseHandle(v.handle) });
-      track({ name: 'form_result', form: 'signup', outcome: 'success' });
+      track({ name: 'form_result', form: 'signup', outcome: 'success' }); promoSignup();
     } catch (err) {
       const e = err as ApiError;      // 404: joining on the website is switched off (landingSignup)
       setState({ kind: 'error', message: e.status === 404 ? 'Joining on the website is turned off right now. Please get the LoopVib app.' : e.message });

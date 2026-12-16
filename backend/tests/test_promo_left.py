@@ -83,3 +83,33 @@ def test_a_website_promotion_shows_only_on_its_own_pages(client, admin, monkeypa
         hush = live(client, admin, rev, body(pages=["hush"]))["id"]; assert get("&page=hush") == hush and get("&page=raji") is None and get() != hush
         home = live(client, admin, rev, body())["id"]; assert get() == home and get("&page=hush") == hush and get("&page=glow") is None
     finally: client.put("/admin/promotions/settings", json={"places": {"landing": False}}, headers=admin)
+
+
+def test_after_a_tap_is_counted_only_while_its_switch_is_on(client, admin, riya):
+    from app.models_ads import Advertiser
+    rev = staff(client, "u5"); bid = brand(client, admin); place(); put = lambda **k: client.put("/admin/promotions/settings", json=k, headers=admin).status_code      # noqa: E731
+    pid = live(client, admin, rev, P(bid, surfaces=["home", "landing"], perUserDaily=20))["id"]; assert slot(client, riya)["id"] == pid
+    ev = lambda i, t: client.post("/promos/events", json={"events": [{"eventId": f"ev_tap_{pid}_{i}", "promoId": pid, "type": t, "deviceId": DEV}]}, headers=riya).json()["accepted"]      # noqa: E731
+    site = lambda what, i=pid: client.post("/public/promos/count", json={"id": i, "what": what}).status_code      # noqa: E731
+    seen = lambda: {k: v for k, v in client.get(f"/admin/promotions/{pid}/seen", headers=admin).json().items() if k in ("visited", "businessAfter", "siteTaps", "siteSignups")}      # noqa: E731
+    assert ev(1, "click") == 1 and ev(2, "visit") == 0 and site("tap") == 204 and set(seen().values()) == {0}
+    assert put(tapResults=True) == 200
+    try:
+        assert ev(3, "visit") == 1 and site("tap") == site("tap") == site("signup") == site("tap", "prm_none") == 204 and site("other") == 422
+        with SessionLocal() as db:
+            if not db.query(Advertiser).filter_by(owner_id="usr_riya").first(): db.add(Advertiser(owner_id="usr_riya", business_name="After", email="a@example.com", category="food", at=M.now_ms() + 1000)); db.commit()
+        assert seen() == {"visited": 1, "businessAfter": 1, "siteTaps": 2, "siteSignups": 1}
+    finally: put(tapResults=False)
+
+
+def test_our_own_apps_on_the_phone_need_the_switch_and_the_persons_yes(client, admin, riya, monkeypatch):
+    from app import ads_auction
+    from app.routes_app_family import live as fam
+    with SessionLocal() as db:
+        u = db.get(M.User, "usr_riya"); ask = lambda: PP.phone_apps(db, u, "nxaride,spy", "vibeloop")      # noqa: E731
+        assert "nxaride" in fam(db)["apps"] and ask() is None
+        client.put("/admin/promotions/settings", json={"appCheck": True}, headers=admin); db.expire_all()
+        try:
+            monkeypatch.setattr(ads_auction, "personalized", lambda *a: False); assert ask() is None
+            monkeypatch.setattr(ads_auction, "personalized", lambda *a: True); assert ask() == {"nxaride": "yes", "vibeloop": "no"}      # an app that isn't ours is dropped
+        finally: client.put("/admin/promotions/settings", json={"appCheck": False}, headers=admin)
