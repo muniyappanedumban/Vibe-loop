@@ -1746,6 +1746,7 @@ from . import elder_mode as _elder; app.include_router(_elder.router)  # Elder M
 from . import launch_control as _launch; app.include_router(_launch.router)  # Launch control: what is ready, all ready on, undo (extends the feature centre)
 from . import watermark as _wm_r; app.include_router(_wm_r.router)  # a creator's own watermark choices
 from . import button_rules as _buttons_r; app.include_router(_buttons_r.router)  # every button of the app and the ads website, for the on/off page
+from . import shop_admin as _shop_admin; app.include_router(_shop_admin.router)  # the Shop desks of the admin, their places and switches (features.shop, OFF)
 from . import social_extras as _social_extras; app.include_router(_social_extras.router)  # nine additions to Glow and Hush, each with its own switch (OFF)
 from . import paid_hoods; app.include_router(paid_hoods.router)  # L196 paid Hoods: joining needs the owner's membership tier, prices inside admin tier limits (features.paidHoods OFF; vibeloop6)
 from . import creator_bridge; app.include_router(creator_bridge.router)  # item 30 Creator Bridge: up to 5 creators on one Drop, each accepts first (features.creatorBridge OFF; vibeloop6)

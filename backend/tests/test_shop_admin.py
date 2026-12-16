@@ -1,0 +1,107 @@
+"""The Shop desks of the admin: OFF, rights, places, reasons, history, and where a service is open."""
+import pytest
+from app import models as M, shop_admin as SA
+from app.config_resolver import BASE
+from app.db import SessionLocal
+from app.geo_india import GeoDistrict, ensure_seed
+from app.kvutil import kv_put
+from tests.test_v6 import u  # noqa: F401
+R = "checked for the test"; DPI, MDU = "TN:dharmapuri", "KA:test-mysuru"
+
+@pytest.fixture
+def stores(monkeypatch):
+    rows = {"s1": ("Kaveri Foods", "TN", DPI), "s2": ("Selvi Weaves", "TN", "TN:chennai"), "s3": ("Mysuru Silk", "KA", MDU)}; did = []; rule = {"days": None}
+    monkeypatch.setattr(SA, "DESKS", dict(SA.DESKS)); monkeypatch.setattr(SA, "TILES", [])
+    @SA.desk("sellers", "Sellers", area="shop_stores")
+    def read(db, a, q):
+        return {"head": ["Store"], "rows": [{"id": k, "cells": [n]} for k, (n, s, d) in rows.items() if q.where.covers(s, d) and q.q.lower() in n.lower()],
+                "settings": [{"key": "days", "name": "Days to answer", "kind": "number", "value": rule["days"]}, {"key": "person", "name": "A person decides", "kind": "switch", "value": True, "locked": True}]}
+    @SA.one("sellers")
+    def one(db, a, rid): return {"title": rows[rid][0], "place": {"state": rows[rid][1], "district": rows[rid][2]}, "actions": [{"key": "yes", "name": "Yes"}]} if rid in rows else None
+    @SA.act("sellers")
+    def act(db, a, rid, action, reason, values): did.append((rid, action)); return {"said": "Opened"}
+    @SA.save("sellers")
+    def save(db, a, values): rule.update(values)
+    @SA.tile
+    def tile(db, a, w): return {"name": "Stores", "value": sum(w.covers(s, d) for _, s, d in rows.values()), "desk": "sellers"}
+    return did
+
+def on(monkeypatch, *keys):
+    for k in ("shop", *keys): monkeypatch.setitem(BASE["features"], k, True)
+
+@pytest.fixture
+def city(client, admin, riya):
+    """Riya looks after the stores of Dharmapuri only."""
+    with SessionLocal() as db:
+        ensure_seed(db); me = client.get("/me", headers=riya).json()["id"]; p = db.get(M.User, me); was = p.role
+        if not db.get(GeoDistrict, MDU): db.add(GeoDistrict(id=MDU, state_code="KA", name="Test Mysuru"))
+        p.role = "custom"; kv_put(db, "custom_role", "def:city_manager", {"label": "City manager", "perms": ["shop_stores.read", "shop_stores.write"], "groups": []}); kv_put(db, "custom_role", f"user:{me}", {"name": "city_manager"})
+        kv_put(db, "staff_scope", me, {"zones": ["TN"], "districts": [DPI]}); db.commit()
+    yield me
+    with SessionLocal() as db:
+        db.get(M.User, me).role = was
+        for k in (("custom_role", "def:city_manager"), ("custom_role", f"user:{me}"), ("staff_scope", me)): db.delete(db.get(M.KV, k))
+        db.commit()
+
+def test_everything_starts_off():
+    assert all(BASE["features"][k] is False for k in ("shop", *SA.PARTS)) and not set(SA.SERVICES) - set(SA.PARTS)
+
+def test_desks_open_with_the_shop(client, admin, riya, stores, monkeypatch):
+    h = client.get("/admin/shop", headers=admin).json(); assert h["on"] is False and {d["key"] for d in h["desks"]} == {"history"} and h["tiles"] == []
+    assert client.get("/admin/shop/desks/sellers", headers=admin).status_code == 404 and client.get("/admin/shop", headers=riya).status_code == 403
+    on(monkeypatch); h = client.get("/admin/shop", headers=admin).json(); assert h["on"] and [d["key"] for d in h["desks"]] == ["sellers", "history"] and h["tiles"][0]["value"] == 3
+    r = client.get("/admin/shop/desks/sellers?q=kav", headers=admin).json(); assert [x["cells"] for x in r["rows"]] == [["Kaveri Foods"]] and r["canChange"]
+    assert client.get("/admin/shop/desks/nothing", headers=admin).status_code == 404 and client.get("/admin/shop/desks/sellers", headers=riya).status_code == 403
+
+def test_a_button_needs_a_reason_and_is_kept(client, admin, stores, monkeypatch):
+    on(monkeypatch); p = "/admin/shop/desks/sellers/s1"
+    assert client.post(p, headers=admin, json={"action": "yes", "reason": "ok"}).status_code == 422 and client.post(p, headers=admin, json={"action": "no", "reason": R}).status_code == 409 and stores == []
+    assert client.post(p, headers=admin, json={"action": "yes", "reason": R}).json() == {"said": "Opened"} and stores == [("s1", "yes")]
+    h = client.get("/admin/shop/desks/history?q=s1", headers=admin).json(); assert any(R in c["cells"][2] for c in h["rows"])
+    s = "/admin/shop/desks/sellers"
+    assert client.put(s, headers=admin, json={"values": {"person": False}, "reason": R}).status_code == 400 and client.put(s, headers=admin, json={"values": {"x": 1}, "reason": R}).status_code == 400
+    assert client.put(s, headers=admin, json={"values": {"days": 7}, "reason": R}).status_code == 200 and client.get(s, headers=admin).json()["settings"][0]["value"] == 7
+
+def test_a_city_manager_sees_one_city(client, admin, riya, stores, city, monkeypatch):
+    on(monkeypatch); s = "/admin/shop/desks/sellers"
+    with SessionLocal() as db:
+        from app.user_app import setting
+        if not setting(db, "security.granularRoles", db.get(M.User, city)): pytest.skip("staff roles are off here")
+    h = client.get("/admin/shop", headers=riya).json(); assert [d["key"] for d in h["desks"]] == ["sellers"] and h["tiles"][0]["value"] == 1 and not h["switches"]
+    assert [x["id"] for x in client.get(s, headers=riya).json()["rows"]] == ["s1"]
+    assert client.get(f"{s}?state=KA", headers=riya).status_code == 403 and client.get(f"{s}?state=TN&district=TN:chennai", headers=riya).status_code == 403 and client.get(f"{s}?state=TN", headers=riya).status_code == 200
+    assert client.get(f"{s}/s1", headers=riya).status_code == 200 and client.get(f"{s}/s2", headers=riya).status_code == client.get(f"{s}/s3", headers=riya).status_code == 404
+    assert client.post(f"{s}/s2", headers=riya, json={"action": "yes", "reason": R}).status_code == 404 and stores == []
+    assert client.put(s, headers=riya, json={"values": {"days": 3}, "reason": R}).status_code == 403
+    assert client.get("/admin/shop/places", headers=riya).status_code == 403 and client.get("/admin/shop/desks/history", headers=riya).status_code == 403
+
+def test_where_a_service_is_open(client, admin, riya):
+    P = "/admin/shop/places/"; put = lambda k, **v: client.put(P + k, headers=admin, json={"values": v, "reason": R})
+    with SessionLocal() as db:
+        ensure_seed(db); assert not SA.open_at(db, "shopQuick", "TN", DPI) and SA.open_at(db, "shopRewards", "TN", DPI) and not SA.open_at(db, "nothing")
+    try:
+        assert put("TN", shopQuick=True).status_code == 200 and put(DPI, shopQuick=False, shopRewards=False).status_code == 200 and put("store:st_9", shopQuick=False).status_code == 200
+        with SessionLocal() as db:
+            assert SA.open_at(db, "shopQuick", "TN") and not SA.open_at(db, "shopQuick", "TN", DPI) and SA.open_at(db, "shopQuick", "TN", "TN:chennai") and not SA.open_at(db, "shopQuick", "KA", MDU)
+            assert not SA.open_at(db, "shopQuick", "TN", "TN:chennai", "st_9") and not SA.open_at(db, "shopRewards", "TN", DPI)
+        assert put(DPI, shopQuick=None, shopRewards=None).json()["now"]["shopQuick"] is True and put("TN", nope=True).status_code == 400 and put("TN:nowhere", shopQuick=True).status_code == 404 and put("xx", shopQuick=True).status_code == 404
+        assert client.put(P + "TN", headers=riya, json={"values": {"shopQuick": True}, "reason": R}).status_code == 403
+        rows = {p["key"]: p for p in client.get("/admin/shop/places", headers=admin).json()["places"]}; assert {"IN", "TN"} <= set(rows) and DPI not in rows and rows["IN"]["now"]["shopQuick"] is False
+        assert DPI in {p["key"] for p in client.get("/admin/shop/places?q=dharma", headers=admin).json()["places"]}
+    finally:
+        for k in ("TN", DPI): put(k, shopQuick=None, shopRewards=None)
+        put("store:st_9", shopQuick=None)
+
+def test_a_part_needs_the_shop_its_switch_and_its_place(client, admin, riya, monkeypatch):
+    with SessionLocal() as db:
+        me = db.get(M.User, client.get("/me", headers=riya).json()["id"]); monkeypatch.setitem(BASE["features"], "shopRewards", True); assert not SA.on(db, me, "shopRewards") and not SA.live(db, "shopRewards")
+        on(monkeypatch); assert SA.on(db, me, "shopRewards") and SA.live(db, "shopRewards") and not SA.on(db, me, "shopQuick") and not SA.live(db, "shopQuick")
+
+def test_one_list_of_parts(client, admin):
+    p = client.get("/admin/shop/parts", headers=admin).json(); assert [x["key"] for x in p["parts"]] == ["shop", *SA.PARTS] and not any(x["on"] for x in p["parts"]) and len(p["must"]) == len(SA.MUST)
+
+def test_districts_of_a_staff_member(client, admin, city):
+    s = f"/admin/staff/{city}/scope"; b = {"modules": [], "reason": R}
+    assert client.put(s, headers=admin, json={**b, "zones": [], "districts": [DPI]}).json()["zones"] == ["TN"]
+    assert client.put(s, headers=admin, json={**b, "zones": ["TN"]}).json()["districts"] == [DPI] and client.put(s, headers=admin, json={**b, "zones": ["KA"]}).json()["districts"] == []
+    assert client.put(s, headers=admin, json={**b, "zones": [], "districts": ["TN:nowhere"]}).status_code == 400
