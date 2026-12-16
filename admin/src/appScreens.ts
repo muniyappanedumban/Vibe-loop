@@ -8,7 +8,7 @@ export const APP_SCREENS: string[] = [
   'BizCatalogue', 'BizChatTools', 'BizInbox', 'BizInboxChat', 'BizOrders', 'BizShop', 'BlinkArchive', 'BlinkChain', 'BlinkStickersEdit', 'Blog', 'BoardParts', 'BookNook',
   'BookService', 'BoostCreate', 'BoostDetail', 'Boosts', 'BrandEnquiries', 'BrandPage', 'BubbleMojiGallery', 'BucketBoard', 'BucketBoardPerson', 'Business',
   'BusinessBilling', 'BusinessCampaign', 'BusinessCampaignNew', 'BusinessCustomers', 'BusinessHome', 'BusinessHub', 'BusinessLeads', 'BusinessNumbers',
-  'BusinessPageEdit', 'BusinessRegister', 'BusinessReviews', 'BusinessSetup', 'BusinessStampCard', 'BusinessTeam', 'Calendar', 'Call', 'CallLinkOpen', 'CallLinks',
+  'BusinessCases', 'BusinessComplain', 'BusinessPageEdit', 'BusinessRegister', 'BusinessReviews', 'BusinessSetup', 'BusinessStampCard', 'BusinessTeam', 'Calendar', 'Call', 'CallLinkOpen', 'CallLinks',
   'CallLog', 'CallPlanNew', 'CallSummary', 'Capsules', 'CashFlow', 'ChangeEmail', 'ChangeHandle', 'ChangePassword', 'Channel', 'Channels', 'ChatApprovals', 'ChatBackup',
   'ChatDecisions', 'ChatGameRoom', 'ChatGamesList', 'ChatMain', 'ChatMe', 'ChatMedia', 'ChatRoom', 'ChatSearch', 'ChatSecurity', 'ChatTasks', 'ChatThread', 'Chats',
   'CheckInCircle', 'Cheers', 'ChoreRotation', 'CityMap', 'Coaching', 'CollabCanvas', 'CollabRequests', 'ColorDay', 'CommentLinks', 'Comments', 'Companies',
