@@ -2133,7 +2133,7 @@ function PlanForBusiness({ p, set }: { p: PlanRow; set: (f: string[]) => void })
   if (!m.data) return null;
   const biz = m.data.type === 'business';
   return <div className="row small"><label className="row"><input type="checkbox" checked={biz} disabled={busy} onChange={() => run(() => api(`/admin/money/plans/${encodeURIComponent(p.id!)}/meta`, { method: 'PUT', body: { ...m.data, type: biz ? 'individual' : 'business' } }), biz ? 'An ordinary plan again' : 'This plan is for businesses', m.reload)} />For businesses</label>
-    {biz ? [['business_team', 'More people in the team'], ['business_updates', 'More updates a day']].map(([k, l]) => <label key={k} className="row"><input type="checkbox" checked={f.includes(k)} onChange={() => set(f.includes(k) ? f.filter(x => x !== k) : [...f, k])} />{l}</label>) : null}</div>;
+    {biz ? [['business_team', 'More people in the team'], ['business_updates', 'More updates a day'], ['ads_manager', 'Ads Manager, app and website']].map(([k, l]) => <label key={k} className="row"><input type="checkbox" checked={f.includes(k)} onChange={() => set(f.includes(k) ? f.filter(x => x !== k) : [...f, k])} />{l}</label>) : null}</div>;
 }
 
 function PlansPage() {

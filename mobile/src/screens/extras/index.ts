@@ -290,6 +290,8 @@ import { TravelRequests } from '../TravelRequests';
 Object.assign(ADDON_SCREENS, { StayFind, TravelItem, TravelListings, TravelRequests });      // stays, tours, parking and requests (module 41: travelListings, travelRequests, rentalRecord, OFF)
 import { RjiSites } from '../RjiSites';
 Object.assign(ADDON_SCREENS, { RjiSites })      // RAJI website helper (OFF)
+import { AdsPlan } from '../AdsPlan';
+Object.assign(ADDON_SCREENS, { AdsPlan })      // Ads Manager by plan (OFF)
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)
