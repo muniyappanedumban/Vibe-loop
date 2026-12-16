@@ -75,7 +75,7 @@ CATALOGUE: dict[str, tuple[str, str, str, tuple]] = {
 LOCKED_FREE = ("chat", "voice", "memory", "automations", "scheduling", "support", "shield")   # the Free plan's core: never "off" on Free
 USER_SWITCHES = ("chat", "voice", "microphone", "voiceReplies", "autoReply", "autoComments", "autoPost", "scheduling", "video", "messaging",
                  "email", "sms", "phone", "calls", "memory", "notifications", "ads", "social", "externalApps", "background",
-                 "avatarVideo", "voiceClone", "autoAnswer", "support", "shield", "accountChecks", "web", "pictures")
+                 "avatarVideo", "voiceClone", "autoAnswer", "support", "shield", "accountChecks", "web", "pictures", "sites")
 # what each user switch guards, by catalogue id
 GUARD = {"chat": ("chat", "documents"), "voice": ("voice",), "autoReply": ("autoReply",), "autoComments": ("comments",), "autoPost": ("autoPost",),
          "scheduling": ("scheduling",), "video": ("video",), "messaging": ("autoReply",), "phone": ("phone",), "calls": ("autoAnswer",),
@@ -283,6 +283,7 @@ def overview(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     acts = db.scalar(select(func.count()).select_from(M.Audit).where(M.Audit.action == "rji.act", M.Audit.at > now - 86_400_000)) or 0
     live = resolve(db)["features"]      # what the switches say now, not the built-in defaults
     return {"on": live.get("rji") is True, "stopped": stopped(db), "emergency": emergency_json(db), "engines": {k: live.get(k) is True for k in ENGINES},
+            "parts": {k: live.get(k) is True for k, m in __import__("app.feature_registry", fromlist=["x"]).META.items() if m[0] == "rji"},
             "people": {"withSettings": settled, "activeToday": len(today), "paidByTier": by_tier}, "requestsToday": reqs, "actionsToday": acts, "plans": plans(db)}
 
 def emergency_json(db: Session) -> dict:

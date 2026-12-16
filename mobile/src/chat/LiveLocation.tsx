@@ -45,7 +45,7 @@ export async function shareWith(cid: string, minutes: number): Promise<void> {
   await call('POST', `/conv/${cid}/live-location`, { ...at, minutes }); await load();
 }
 
-export function LiveAsk({ cid, onClose, show }: { cid: string; onClose: () => void; show: Show }) {
+export function LiveAsk({ cid, onClose, show, coded }: { coded?: boolean; cid: string; onClose: () => void; show: Show }) {
   const d = useMine(s => s.d), can = choices(d?.longest ?? 480); const [min, setMin] = useState(can.includes(60) ? 60 : can[0] ?? 15); const [busy, setBusy] = useState(false), [goal, setGoal] = useState<PickedPlace | null>(null), [pick, setPick] = useState(false), [tell, setTell] = useState(true);
   const go = async () => {
     if (busy) return; setBusy(true);
@@ -61,7 +61,7 @@ export function LiveAsk({ cid, onClose, show }: { cid: string; onClose: () => vo
     {d?.way ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CChip icon="pin" label={goal ? $t(K + 'way_to', 'On my way to {p}').replace('{p}', goal.place) : $t(K + 'way', "I'm on my way")} active={!!goal} onPress={() => (goal ? setGoal(null) : setPick(true))} />
       {goal ? <CChip label={$t(K + 'tell', 'Tell this chat when I am there')} active={tell} onPress={() => setTell(!tell)} /> : null}</View> : null}
     {pick ? <LocationPicker visible onClose={() => setPick(false)} onPick={p => { setPick(false); if (p && p.lat != null && p.lng != null) setGoal(p); else if (p) show($t(K + 'no_point', 'We know the name but not the point on the map. Choose another place.'), true); }} /> : null}
-    <Text style={ct.small}>{$t(K + 'why', 'Only this chat can see it. It stops by itself, and you can stop it at any moment. It updates while LoopVib is open.')}</Text>
+    <Text style={ct.small}>{$t(K + 'why', 'Only this chat can see it. It stops by itself, and you can stop it at any moment. It updates while LoopVib is open.')}{coded ? ' ' + $t(K + 'not_coded', "Your place goes through LoopVib's server: it isn't end-to-end encrypted like your words here.") : ''}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CBtn small title={busy ? $t(K + 'finding', 'Finding your place…') : $t(K + 'start', 'Start sharing')} disabled={busy} onPress={go} /><CBtn small kind="ghost" title={$t(K + 'close', 'Close')} onPress={onClose} /></View>
   </CCard>;
 }
@@ -102,7 +102,7 @@ export function LiveCard({ sid, until, me, show }: { sid: string; until: number;
   </CCard>;
 }
 
-/** Over every page while this account shares: the visible sign, the sending, and Stop. */
+/** Over every page while this account shares, below the page's own top buttons (it covered the call buttons of a chat): the visible sign, the sending, and Stop. */
 export function LiveShareHost() {
   const on = useSwitch(), of = useSession(s => s.activeId), m = useMine(), top = useSafeAreaInsets().top; const [now, setNow] = useState(Date.now()), [err, setErr] = useState(false); const list = m.of === of ? running(m.d?.sharing ?? [], now) : []; const n = list.length;
   useEffect(() => { useMine.setState({ of: null, d: null, last: null }); if (on && of) load(); }, [on, of]);
@@ -117,7 +117,7 @@ export function LiveShareHost() {
   if (!n) return null;
   const stop = () => { setErr(false); call('POST', '/me/live-location/stop').then(load).catch(() => setErr(true)); };
   const left = minutesLeft(Math.max(...list.map(s => s.until)), now);
-  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: top + 4, alignItems: 'center' }}>
+  return <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: top + 62, alignItems: 'center' }}>
     <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, maxWidth: '94%', backgroundColor: '#5A55E0', borderRadius: 22, paddingLeft: 14, paddingRight: 6, paddingVertical: 4 }}>
       <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13, flexShrink: 1 }}>{err ? $t(K + 'not_stopped', "Couldn't stop it. Try again.") : $t(K + 'bar', 'Sharing your live location, {n} min left').replace('{n}', String(left))}</Text>
       <CBtn small title={$t(K + 'stop_short', 'Stop')} onPress={stop} /></View></View>;

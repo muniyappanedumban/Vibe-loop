@@ -1,6 +1,6 @@
 """Server-driven app config: layered deep-merge (base → country → zone → slab → lang) + validation.
 Layers live in kv ns "config" (key = layerKey); version in kv ("config_meta","version"); zones/slabs/languages in kv ns "appcfg"."""
-import copy, re, json, hashlib
+import copy, marshal, re, json, hashlib
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from . import models as M
@@ -742,7 +742,7 @@ def meta_cached(db: Session, ttl: float) -> dict:
     from .cache import cache
     if ttl <= 0: return _meta(db)
     gen = cache.peek(GEN_KEY) or 0
-    m = cache.peek(META_KEY)
+    m = cache.shared(META_KEY)      # read only: nobody below changes it
     if isinstance(m, dict) and m.get("_gen") == gen and all(k in m for k in META_KEYS): return m
     m = _meta(db); m["_gen"] = gen
     cache.put(META_KEY, m, ttl)
@@ -792,8 +792,39 @@ def addons_follow(cfg: dict) -> dict:
     return cfg if not off else {**cfg, "addons": {**a, **{s: {k: False if v is True and k not in SAFETY_EXTRAS else v for k, v in a[s].items()} for s in off}}}
 
 
+def own_copy(v):
+    """A copy that shares nothing. marshal knows plain values only and is several times quicker than deepcopy; anything else goes the slow way."""
+    try: return marshal.loads(marshal.dumps(v))
+    except ValueError: return copy.deepcopy(v)
+
+
 def resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
             client: dict | None = None, zone: str | None = None) -> dict:
+    """The viewer's config, the caller's own copy."""
+    return own_copy(_resolve(db, user, country, lang, slab, narrow, client, zone))
+
+
+def features_of(db: Session, user: M.User | None = None, client: dict | None = None) -> dict:
+    """Only the switches: the same rules as resolve(), asked again each time, without copying words, themes and menus nobody asked for."""
+    return dict(_resolve(db, user, client=client)["features"])
+
+
+def _resolve(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
+             client: dict | None = None, zone: str | None = None) -> dict:
+    """resolve() without the copy: read it, never change it. The gates and the route of ONE request ask the same question up to six times: the answer
+    is kept for that request only, and forgotten at any write (reqcache). Unsaved changes are never answered from it."""
+    from .reqcache import memo
+    m = memo()
+    if m is None or db.info.get("cfg_dirty") or db.new or db.dirty or db.deleted: return _resolve_now(db, user, country, lang, slab, narrow, client, zone)
+    from .feature_registry import CLIENT
+    k = ("resolved", user.id if user else None, country, lang, slab, narrow, zone, *(json.dumps(c, sort_keys=True, default=str) for c in (client, CLIENT.get())))
+    if k not in m:
+        out = _resolve_now(db, user, country, lang, slab, narrow, client, zone); m[k] = out; return out
+    return m[k]
+
+
+def _resolve_now(db: Session, user: M.User | None = None, country: str | None = None, lang: str | None = None, slab: str | None = None, narrow: bool = True,
+                 client: dict | None = None, zone: str | None = None) -> dict:
     """Layered config for one viewer (zone: only the admin preview says one). Inputs (KV rows) and outputs are cached for CONFIG_CACHE_TTL_SEC (app.cache); config
     writes invalidate. Output depends only on (version, country, zone, slab, lang), so many users share one cache entry."""
     from .cache import cache
@@ -825,7 +856,7 @@ def resolve(db: Session, user: M.User | None = None, country: str | None = None,
     if user and any(k.startswith("acct:") for k in ls):
         from .routes_account_mode import account_mode
         acct = account_mode(db, user)
-    cfg = cache.get_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}", ttl,
+    cfg = cache.shared_or_set(f"cfg:{m['ver']}:{country}:{zone}:{slab}:{lang}:{camp['key'] if camp else '-'}:{role}:{city}:{device}:{appver}:{plan}:{mode}:{acct}", ttl,
                            lambda: resolve_with(ls, country, zone, slab, lang, m["ver"], {"available": ["en"], "default": "en"} if eng else m["langs"], camp, role, city, device, appver, plan, mode, acct))
     ul = user_layer(db, user.id) if user else None
     if ul: cfg = user_overlay(cfg, ul)

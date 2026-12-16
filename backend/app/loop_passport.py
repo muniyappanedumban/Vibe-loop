@@ -34,7 +34,7 @@ class Choice(BaseModel):
 
 def on(db: Session, u: M.User | None) -> bool:
     from .realtime import feature
-    return u is not None and feature(db, u, PART) is True
+    return u is not None and feature(db, u, "loopPassport") is True
 def choice(u: M.User) -> dict:
     v = (u.settings or {}).get(PART) or {}
     return {"design": v.get("design") or "classic", "who": {p: (v.get("who") or {}).get(p, "me") for p in TITLE}, "money": v.get("money") is True, "showTrips": v.get("trips") is True}      # nobody else sees it until the person says so
@@ -84,7 +84,7 @@ def build(db: Session, u: M.User, page: str, store: S.ShopStore | None = None, m
     return {**base, "level": level(db, "Me", c["orders"] + c["lifts"] + c["parcels"]), "facts": [_fact("orders", "Orders", c["orders"]), _fact("lifts", "Lifts", c["lifts"]), _fact("parcels", "Parcels", c["parcels"]), *posts, *([_fact("won", "Games won", g["won"])] if g["won"] else []), *([_fact("spent", "Spent", c["spent"], True)] if money else [])],
             "stamps": _stamps([("join", "Joined LoopVib", u.created_at), ("order1", "First order", _first(db, S.ShopOrderPart.state_at, bought)), ("order10", "Ten orders", _first(db, S.ShopOrderPart.state_at, bought, 10)), trip1, par1])}
 
-def stores_of(db: Session, uid: str) -> list[S.ShopStore]: return list(db.scalars(select(S.ShopStore).where(S.ShopStore.owner_id == uid, S.ShopStore.state != "closed", S.ShopStore.decided_at.is_not(None)).order_by(S.ShopStore.at)))
+def stores_of(db: Session, uid: str) -> list[S.ShopStore]: return list(db.scalars(select(S.ShopStore).where(S.ShopStore.owner_id == uid, S.ShopStore.state.in_(("open", "paused"))).order_by(S.ShopStore.at)))
 def _store(db: Session, uid: str, sid: str) -> S.ShopStore | None: xs = stores_of(db, uid); return next((s for s in xs if s.id == sid), None) if sid else next(iter(xs), None)
 
 @router.get("/me/loop-passport")

@@ -1,5 +1,5 @@
 /* C/77 The words of the notices people get about plans, payouts and ads. A value in {braces} is filled in when the notice is sent; the server refuses a text
-   that loses one. In-app notices only. */
+   that loses one. Account notices can also go to the phone and by e-mail (backend/app/account_notices.py). */
 import { useCallback, useEffect, useState } from 'react';
 import { KIT } from '../App';
 import { api } from '../api';
@@ -15,7 +15,7 @@ export function NoticeWords() {
   const run = async (f: () => Promise<unknown>, done: string) => { setBusy(true); setMsg(null); try { await f(); setOpen(null); setMsg(done); await load(); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
   const edit = (r: Row) => { setOpen(r.key); setTitle(r.title); setBody(r.body); setReason(''); setMsg(null); };
   if (!rows) return <Card title="Notice wording"><p className="muted" role="status">{msg ?? 'Loading…'}</p></Card>;
-  return <Card title="Notice wording">
+  return <><Card title="Notice wording">
     <p className="muted small">These notices appear in the app. Words in {'{braces}'} are filled in when a notice is sent, so keep them in the text.</p>
     {msg ? <p className="small" role="status">{msg}</p> : null}
     <table className="tbl"><thead><tr><th>Sent when</th><th>Notice</th><th /></tr></thead><tbody>
@@ -31,5 +31,18 @@ export function NoticeWords() {
         </div> : <><b>{r.title}</b><br /><span className="small">{r.body}</span></>}</td>
         <td>{open === r.key ? null : <button className="btn sm" disabled={busy} onClick={() => edit(r)} aria-label={`Edit: ${r.when}`}>Edit</button>}</td></tr>)}
     </tbody></table>
-  </Card>;
+  </Card><NoticeWays /></>;
+}
+
+type Way = { key: string; when: string; push: boolean; mail: boolean; mayMail: boolean };
+/** Which way each account notice goes. In the app always; e-mail only to an address the person proved. Never SMS. */
+function NoticeWays() {
+  const { Card } = KIT; const [d, setD] = useState<{ items: Way[]; mailReady: boolean } | null>(null); const [why, setWhy] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
+  useEffect(() => { let live = true; api<{ items: Way[]; mailReady: boolean }>('/admin/notice-ways').then(x => live && setD(x)).catch(e => live && setMsg((e as Error).message)); return () => { live = false; }; }, []);
+  const set = async (w: Way, x: Partial<Way>) => { setBusy(true); setMsg(''); try { const n = { ...w, ...x }; setD(await api('/admin/notice-ways', { method: 'PUT', body: { key: n.key, push: n.push, mail: n.mail, reason: why.trim() } })); setMsg('Saved.'); } catch (e) { setMsg((e as Error).message); } finally { setBusy(false); } };
+  const no = busy || why.trim().length < 3;
+  return <Card title="Account notices: which way"><p className="muted small">Always in the app. On the phone each person's quiet hours and choices still count. {d && !d.mailReady ? 'No mail service is set up in Plugs, so no e-mail goes out.' : ''}</p>
+    {!d ? <p className="muted" role="status">{msg || 'Loading…'}</p> : <><label className="small">Reason <input value={why} maxLength={300} onChange={e => setWhy(e.target.value)} placeholder="Write it first, then tick" /></label>
+      <table className="tbl"><thead><tr><th>Sent when</th><th>Phone</th><th>E-mail</th></tr></thead><tbody>{d.items.map(w => <tr key={w.key}><td>{w.when}</td><td><input type="checkbox" aria-label={`Phone: ${w.when}`} checked={w.push} disabled={no} onChange={e => set(w, { push: e.target.checked })} /></td>
+        <td>{w.mayMail ? <input type="checkbox" aria-label={`E-mail: ${w.when}`} checked={w.mail} disabled={no} onChange={e => set(w, { mail: e.target.checked })} /> : <span className="muted small">Never</span>}</td></tr>)}</tbody></table>{msg ? <p className="small" role="status">{msg}</p> : null}</>}</Card>;
 }

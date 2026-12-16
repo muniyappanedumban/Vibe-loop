@@ -6,16 +6,18 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import * as Speech from 'expo-speech';
 import { t as $t, useConfig } from '../lib/config';
-import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast, LoadState } from '../components/UI';
+import { Screen, Header, Card, Btn, Chip, Field, Row, Segmented, useToast, LoadState, ToggleRow } from '../components/UI';
 import { C, S, T } from '../theme/tokens';
 import { call } from '../lib/api';
 import { confirm } from '../lib/dialog';
 import { useSkyline } from '../theme/skylineHooks';
 import { SkylinePills } from '../components/SkylinePills';
 import { AudioPlayer } from '../components/AudioPlayer';
-import { dateTime } from '../lib/locale';
+import { date, dateTime } from '../lib/locale';
+import { cameFrom } from '../lib/rajiTrust';
 
-type Item = { id: string; text: string; kind?: string; at?: number; when?: string | null };
+type Item = { id: string; text: string; kind?: string; at?: number; when?: string | null; by?: string; editedAt?: number };
+type Guess = { key: string; text: string; from: number };
 type Act = { at: number; action: string; detail: string };
 type Conv = { id: string; title: string; at?: number; messages: number; pinned?: boolean; archived?: boolean ; noMemory?: boolean };
 type Speak = { engine: 'server' | 'device' | 'none'; url?: string; text?: string; lang: string; rate?: number };
@@ -69,7 +71,11 @@ const kindName = (k: string): string => ({ fact: $t('app.screens.RjiPanel.kind_f
 function MemoryTab({ show }: P) {
   const on = useFlag('rji'); /* vl10: own rows stay visible and deletable with only rji on */ const [items, setItems] = useState<Item[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const [days, setDays] = useState(0); const [d, setD] = useState<{ id?: string; text: string; kind: string }>({ text: '', kind: 'fact' });
-  const load = () => { setErr(null); call<{ items: Item[]; days?: number }>('GET', '/rji/memory').then(r => { setItems(r.items); setDays(r.days ?? 0); }).catch(e => setErr(e?.message ?? 'Could not load')); };
+  const [from, setFrom] = useState(false), [gs, setGs] = useState<Guess[]>([]), [mem, setMem] = useState<boolean | null>(null);      // where a memory came from (rajiMemoryFrom, OFF)
+  const told = (k: Guess, right: boolean) => call<{ items: Item[]; guesses: Guess[] }>('POST', '/rji/memory/guess', { key: k.key, right }).then(r => { setItems(r.items); setGs(r.guesses); show(right ? $t('app.screens.RjiPanel.saved', 'Saved') : $t('app.screens.RjiPanel.forgotten', 'Forgotten')); }).catch(e => show(e?.message ?? 'Not saved', 'err'));
+  const keepNew = (v: boolean) => { setMem(v); call('PUT', '/rji/settings', { switches: { memory: v } }).then(load).catch(e => { setMem(!v); show(e?.message ?? 'Not saved', 'err'); }); };
+  useEffect(() => { if (on && from) call<{ switches: Record<string, boolean> }>('GET', '/rji/settings').then(s => setMem(s.switches.memory !== false)).catch(() => {}); }, [on, from]);
+  const load = () => { setErr(null); call<{ items: Item[]; days?: number; from?: boolean; guesses?: Guess[] }>('GET', '/rji/memory').then(r => { setItems(r.items); setDays(r.days ?? 0); setFrom(r.from === true); setGs(r.guesses ?? []); }).catch(e => setErr(e?.message ?? 'Could not load')); };
   useEffect(() => { if (on) load(); }, [on]);
   const save = () => { const b = { text: d.text.trim(), kind: d.kind }; (d.id ? call('PATCH', `/rji/memory/${d.id}`, b) : call('POST', '/rji/memory', b)).then(() => { setD({ text: '', kind: 'fact' }); show($t('app.screens.RjiPanel.saved', 'Saved')); load(); }).catch(e => show(e?.message ?? 'Not saved', 'err')); };
   const keep = async (n: number) => {
@@ -91,8 +97,11 @@ function MemoryTab({ show }: P) {
       <View style={{ flexDirection: 'row', gap: 6 }}><Btn small title={$t('app.screens.RjiPanel.save', 'Save')} disabled={!d.text.trim()} onPress={save} />{d.id ? <Btn small kind="ghost" title={$t('app.screens.RjiPanel.cancel', 'Cancel')} onPress={() => setD({ text: '', kind: 'fact' })} /> : null}</View>
       <Text style={T.small}>{$t('app.screens.RjiPanel.memory_never', 'RAJI never remembers passwords, PINs, OTPs or card numbers.')}</Text></Card>
     <Card><Text style={T.small}>{$t('app.screens.RjiPanel.keep', 'How long RAJI remembers')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: S.sm }}>{[0, 30, 90, 365].map(n => <Chip key={n} label={n ? $t('app.screens.RjiPanel.keep_days', '{n} days').replace('{n}', String(n)) : $t('app.screens.RjiPanel.keep_always', 'Until I delete it')} active={days === n} onPress={() => keep(n)} />)}</View></Card></View>;
-  if (items.length === 0) return <View>{top}<LoadState empty={$t('app.screens.RjiPanel.memory_empty', 'RAJI remembers nothing yet.')} /></View>;
-  return <View>{top}<Card>{items.map(m => <Row key={m.id} title={m.text} sub={`${kind(m.kind ?? 'fact')} · ${when(m.at)}`} right={<View style={{ flexDirection: 'row', gap: 4 }}><Btn small kind="ghost" title={$t('app.screens.RjiPanel.edit', 'Edit')} onPress={() => setD({ id: m.id, text: m.text, kind: m.kind ?? 'fact' })} /><Btn small kind="ghost" title={$t('app.screens.RjiPanel.forget', 'Forget')} onPress={() => forget(m)} /></View>} />)}</Card>
+  const guessed = from && (gs.length || mem !== null) ? <Card>{mem !== null ? <ToggleRow label={$t('app.screens.RjiPanel.keep_new', 'Remember new things')} value={mem} onChange={keepNew} /> : null}
+    {gs.map(g => <View key={g.key} style={{ marginTop: S.sm }}><Text style={T.body}>{g.text}</Text><Text style={T.small}>{$t('app.screens.RjiPanel.guessed', 'Guessed from your last {n} posts · not sure · not used yet').replace('{n}', String(g.from))}</Text>
+      <View style={{ flexDirection: 'row', gap: 6, marginTop: 4 }}><Btn small title={$t('app.screens.RjiPanel.guess_yes', 'Yes, right')} onPress={() => told(g, true)} /><Btn small kind="ghost" title={$t('app.screens.RjiPanel.forget', 'Forget')} onPress={() => told(g, false)} /></View></View>)}</Card> : null;
+  if (items.length === 0) return <View>{top}{guessed}<LoadState empty={$t('app.screens.RjiPanel.memory_empty', 'RAJI remembers nothing yet.')} /></View>;
+  return <View>{top}{guessed}<Card>{items.map(m => <Row key={m.id} title={m.text} sub={`${kind(m.kind ?? 'fact')} · ${from ? cameFrom(m, date, $t) : when(m.at)}`} right={<View style={{ flexDirection: 'row', gap: 4 }}><Btn small kind="ghost" title={from ? $t('app.screens.RjiPanel.correct', 'Correct') : $t('app.screens.RjiPanel.edit', 'Edit')} onPress={() => setD({ id: m.id, text: m.text, kind: m.kind ?? 'fact' })} /><Btn small kind="ghost" title={$t('app.screens.RjiPanel.forget', 'Forget')} onPress={() => forget(m)} /></View>} />)}</Card>
     <Btn kind="danger" small title={$t('app.screens.RjiPanel.forget_all', 'Forget all')} onPress={forgetAll} style={{ marginTop: S.md }} /></View>;
 }
 

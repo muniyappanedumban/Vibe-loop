@@ -63,8 +63,8 @@ def look_vf(c: Clip) -> str:
     return ",".join(f)
 
 
-def clip_vf(c: Clip, W: int, H: int, fit: str) -> str:
-    """[0:v] → [v]: turned, sped, zoomed, coloured, and laid on the film's shape. Exactly the planned number of pictures."""
+def clip_vf(c: Clip, W: int, H: int, fit: str, way: str | None = None) -> str:
+    """[0:v] → [v]: turned, sped, zoomed, coloured, and laid on the film's shape. Exactly the planned number of pictures. way: the part that follows a face or thing (studio_follow.crop)."""
     n = round(c.length * FPS); f = []
     if c.turn: f.append({90: "transpose=clock", 180: "hflip,vflip", 270: "transpose=cclock"}[c.turn])
     if c.flip: f.append("hflip")
@@ -73,8 +73,9 @@ def clip_vf(c: Clip, W: int, H: int, fit: str) -> str:
     if c.reverse and c.kind == "video": f.append("reverse,setpts=PTS-STARTPTS")
     if c.kind == "video" and c.speed != 1: f.append(f"setpts=PTS/{c.speed:g}")
     f.append(f"fps={FPS}" if c.kind != "still" else f"trim=end_frame=1,fps={FPS}")
-    moving = c.zoomTo is not None and abs(c.zoomTo - c.zoom) > 0.01
-    if c.zoom > 1 and not moving: f.append(f"crop=trunc(iw/{c.zoom:g}/2)*2:trunc(ih/{c.zoom:g}/2)*2:(iw-ow)*{c.x:.3f}:(ih-oh)*{c.y:.3f}")
+    moving = c.zoomTo is not None and abs(c.zoomTo - c.zoom) > 0.01 and not way
+    if way: f.append(way)
+    elif c.zoom > 1 and not moving: f.append(f"crop=trunc(iw/{c.zoom:g}/2)*2:trunc(ih/{c.zoom:g}/2)*2:(iw-ow)*{c.x:.3f}:(ih-oh)*{c.y:.3f}")
     if lk := look_vf(c): f.append(lk)
     g = "[0:v:0]" + ",".join(f)
     if fit == "fill": g += f",scale={W}:{H}:force_original_aspect_ratio=increase:flags=bicubic,crop={W}:{H}:(iw-{W})*{c.x:.3f}:(ih-{H})*{c.y:.3f}"
@@ -104,10 +105,10 @@ def clip_af(c: Clip, heard: bool) -> str:
 def mid_codec() -> list[str]: return ["-c:v", "mpeg4", "-q:v", "1", "-qmin", "1", "-c:a", "pcm_s16le", "-ar", str(ARATE), "-ac", "2", "-f", "matroska"]      # between the steps only: nearly nothing is lost
 
 
-def clip_args(c: Clip, src: str, out: str, W: int, H: int, fit: str, heard: bool) -> list[str]:
+def clip_args(c: Clip, src: str, out: str, W: int, H: int, fit: str, heard: bool, way: str | None = None) -> list[str]:
     if c.kind == "photo": inp = ["-loop", "1", "-framerate", str(FPS), "-t", f"{c.length + 0.1:.3f}", "-protocol_whitelist", "file", "-i", src]
     else: inp = ["-ss", f"{c.start:.3f}", "-t", f"{1 if c.kind == 'still' else c.end - c.start:.3f}", *SF.ONLY, "-i", src]
-    return [*inp, "-filter_complex", clip_vf(c, W, H, fit) + ";" + clip_af(c, heard), "-map", "[v]", "-map", "[a]", "-map_metadata", "-1", *mid_codec(), out]
+    return [*inp, "-filter_complex", clip_vf(c, W, H, fit, way) + ";" + clip_af(c, heard), "-map", "[v]", "-map", "[a]", "-map_metadata", "-1", *mid_codec(), out]
 
 
 def join_args(parts: list[tuple[str, float, str]], over: list[float], out: str) -> list[str]:
@@ -137,8 +138,8 @@ def in_order(row: list[int], rtl: list[bool]) -> list[int]:
     return [i for r in (reversed(runs) if base else runs) for i in (reversed(r) if rtl[r[0]] else r)]
 
 
-def draw_caption(words: list[str], W: int, H: int, look, now: int | None = None, second: int | None = None):
-    """The strip with this caption on it, or None when a letter's font isn't here. Always whole: more words mean smaller letters, never cut ones. second: where the second language begins, on a line of its own."""
+def draw_caption(words: list[str], W: int, H: int, look, now: int | None = None, second: int | None = None, upto: int | None = None):
+    """The strip with this caption on it, or None when a letter's font isn't here. Always whole: more words mean smaller letters, never cut ones. second: where the second language begins, on a line of its own. upto: only the first so many words are there yet, each already in its place."""
     from PIL import Image, ImageDraw
     from .layer_export import _hex
     from .timeline_render import RTL
@@ -156,8 +157,9 @@ def draw_caption(words: list[str], W: int, H: int, look, now: int | None = None,
     im = Image.new("RGBA", (W, sh), (0, 0, 0, 0)); d = ImageDraw.Draw(im); top = {"top": 0, "middle": (sh - lh * len(rows)) / 2, "bottom": sh - lh * len(rows)}[look.place]
     for k, row in enumerate(rows):
         tot = sum(wide[i] for i in row) + gap * (len(row) - 1); x = (W - tot) / 2; y = top + lh * k + lh * 0.72
-        if look.box: d.rounded_rectangle((x - px * 0.35, top + lh * k, x + tot + px * 0.35, top + lh * (k + 1)), px * 0.25, fill=(0, 0, 0, 165))
+        if look.box and (upto is None or row[0] < upto or (second is not None and row[0] >= second)): d.rounded_rectangle((x - px * 0.35, top + lh * k, x + tot + px * 0.35, top + lh * (k + 1)), px * 0.25, fill=(0, 0, 0, 165))
         for i in in_order(row, rtl):
+            if upto is not None and upto <= i < (second if second is not None else len(words)): x += wide[i] + gap; continue
             d.text((x, y), words[i], font=fonts[i], anchor="ls", fill=_hex(look.mark if look.mark and i == now else look.colour), **({} if look.box else {"stroke_width": max(1, px // 14), "stroke_fill": (0, 0, 0, 220)})); x += wide[i] + gap
     return im
 
@@ -181,6 +183,50 @@ def caption_steps(p: Project, total: float, words_too: bool) -> list[tuple[float
     return out
 
 
+def word_times(x: dict, a: float, z: float, n: int) -> list[float]:
+    """When each word comes: as it was heard, else evenly, a little faster than one reads."""
+    said = [w for w in x.get("words") or [] if isinstance(w, dict)]
+    if len(said) == n:
+        try:
+            t = [min(z, max(a, float(w["at"]))) for w in said]
+            if t == sorted(t): return [a, *t[1:]]
+        except (KeyError, TypeError, ValueError): pass
+    step = min(0.4, (z - a) / n); return [a + i * step for i in range(n)]
+
+
+def moving_steps(p: Project, total: float) -> list[dict]:
+    """The captions with the way they come (CaptionLook.move), as pictures in order: which words, and how big, how low and how clear."""
+    how, out, last = p.captions.move, [], 0.0; one = 1 / FPS
+    if how in ("pop", "rise"):
+        was = None; shapes = [(0.7, 0, 0.5), (0.9, 0, 1), (1.08, 0, 1), (1.04, 0, 1)] if how == "pop" else [(1, (6 - k) / 6, (k + 1) / 7) for k in range(6)]
+        for a, z, ws, now, two in caption_steps(p, total, True):
+            new = was is None or was[1] != ws or a - was[0] > one; was = (z, ws); t = a
+            if new:
+                for big, low, see in shapes:
+                    if t + one < z: out.append({"at": t, "until": t + one, "ws": ws, "now": now, "two": two, "big": big, "low": low, "see": see}); t += one
+            out.append({"at": t, "until": z, "ws": ws, "now": now, "two": two})
+        return out
+    for c in sorted(items(p, "captions"), key=lambda i: i.at):
+        x = c.model_extra or {}; a, z = max(c.at, last), min(c.until, total); ws = " ".join(str(x.get("text") or "").split())[:300].split()
+        if not ws or z - a < one: continue
+        alt = " ".join(str(x.get("alt") or "").split())[:300].split(); times = word_times(x, a, z, len(ws)) if how == "type" or len(x.get("words") or []) == len(ws) else [a + i * (z - a) / len(ws) for i in range(len(ws))]
+        for i, (s, e) in enumerate(zip(times, [*times[1:], z])):
+            if e - s >= one / 2: out.append({"at": s, "until": e, "now": i if how == "type" and p.captions.mark else None, **({"ws": ws + alt, "two": len(ws) if alt else None, "upto": i + 1} if how == "type" else {"ws": [ws[i], *alt], "two": 1 if alt else None})})
+        last = z
+    return out
+
+
+def arrive(im, big: float, low: float, see: float, px: int):
+    """One picture of a caption on its way in: smaller or bigger around its own middle, lower, or not yet clear."""
+    from PIL import Image
+    box = im.getbbox()
+    if not box: return im
+    cut = im.crop(box); out = Image.new("RGBA", im.size, (0, 0, 0, 0)); w, h = max(1, round(cut.width * big)), max(1, round(cut.height * big))
+    if big != 1: cut = cut.resize((w, h), Image.Resampling.BILINEAR)
+    if see < 1: cut.putalpha(cut.getchannel("A").point(lambda v: round(v * see)))
+    out.paste(cut, (round((box[0] + box[2] - w) / 2), round((box[1] + box[3] - h) / 2 + low * px))); return out
+
+
 def _pam(im, path: str) -> None:
     with open(path, "wb") as f: f.write(f"P7\nWIDTH {im.width}\nHEIGHT {im.height}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n".encode() + im.tobytes())
 
@@ -191,14 +237,20 @@ def caption_track(p: Project, W: int, H: int, total: float, tmp: str, png: bool)
     steps = caption_steps(p, total, words_too=png)
     if len(steps) > WORDS_MOST: steps = caption_steps(p, total, words_too=False)
     if not steps: return None, 0
+    steps = [{"at": a, "until": z, "ws": ws, "now": now, "two": two} for a, z, ws, now, two in steps]
+    if png and p.captions.move != "none" and len(more := moving_steps(p, total)) <= WORDS_MOST: steps = more      # a very long film keeps its captions, standing still
     ext = "png" if png else "pam"; save = (lambda im, x: im.save(x, compress_level=1)) if png else _pam
     none = os.path.join(tmp, f"w-none.{ext}"); save(Image.new("RGBA", (W, round(H * CAP_H / 2) * 2), (0, 0, 0, 0)), none)
     rows, at, missed = ["ffconcat version 1.0"], 0, 0
     def add(path: str, n: int): rows.extend([f"file '{os.path.basename(path)}'", f"duration {n / FPS:.6f}"])
-    for k, (a, z, ws, now, two) in enumerate(steps):
-        s, e = max(at, round(a * FPS)), round(z * FPS)
+    whole: dict = {}
+    for k, x in enumerate(steps):
+        s, e = max(at, round(x["at"] * FPS)), round(x["until"] * FPS)
         if e <= s: continue
-        im = draw_caption(ws, W, H, p.captions, now, two)
+        key = (tuple(x["ws"]), x["now"], x["two"], x.get("upto"))
+        if key not in whole: whole = {key: draw_caption(x["ws"], W, H, p.captions, x["now"], x["two"], x.get("upto"))}
+        im = whole[key]
+        if im is not None and "big" in x: im = arrive(im, x["big"], x["low"], x["see"], round(min(W, H) * 0.03))
         if im is None: missed += 1; continue
         if s > at: add(none, s - at)
         f = os.path.join(tmp, f"w-{k}.{ext}"); save(im, f); add(f, e - s); at = e
@@ -213,6 +265,61 @@ def glide(a: float, b: float, at: float, until: float) -> str:
     return f"({a:.4f}+({b - a:.4f})*min(1,max(0,(t-{at:.4f})/{max(0.1, until - at):.4f})))" if abs(a - b) > 0.001 else f"{a:.4f}"
 
 
+def bar_or_arrow(la: dict, W: int, H: int):
+    """A name bar (a name and a small line, on a colour) or an arrow with a word at its end: (picture, left, top, how it comes), or None when a letter's font isn't here."""
+    from PIL import Image, ImageDraw
+    from .layer_export import _hex
+    from .timeline_render import _num as n
+    col = la.get("color") if re.fullmatch(r"#[0-9A-Fa-f]{6}", str(la.get("color") or "")) else "#1F3FBF"; rgb = _hex(col)[:3]; ink = (12, 18, 36, 255) if sum(a * b for a, b in zip(rgb, (0.299, 0.587, 0.114))) > 150 else (255, 255, 255, 255)
+    k = n(la.get("scale"), 0.3, 3, 1); big = " ".join(str(la.get("value") or "").split())[:60]; px = max(10, round(min(W, H) * 0.05 * k)); x, y = n(la.get("x"), 0, 1, 0.5), n(la.get("y"), 0, 1, 0.5)
+    def fit(text, size, room):
+        while True:
+            f = _font_of(text, size)
+            if f is None or size <= 10 or f.getlength(text) <= room: return f, (f.getlength(text) if f else 0), size
+            size = max(10, int(size * 0.92))
+    if la.get("kind") == "name":
+        small = " ".join(str(la.get("line") or "").split())[:80]; f, w, px = fit(big or " ", px, W * 0.78); g, v, sx = fit(small, round(px * 0.62), W * 0.78) if small else (None, 0, 0)
+        if f is None or (small and g is None): return None
+        pad = round(px * 0.55); w, h = round(max(w, v) + pad * 2.4), round(px * 1.45 + (sx * 1.45 if small else 0) + pad * 0.7); im = Image.new("RGBA", (w, h), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+        d.rounded_rectangle((0, 0, w - 1, h - 1), round(px * 0.35), fill=(*rgb, 235)); d.rounded_rectangle((pad * 0.4, pad * 0.55, pad * 0.4 + max(3, px // 9), h - pad * 0.55), px // 12, fill=ink)
+        d.text((pad * 1.1, pad * 0.35 + px * 1.06), big, font=f, anchor="ls", fill=ink)
+        if small: d.text((pad * 1.1, pad * 0.35 + px * 1.45 + sx * 1.0), small, font=g, anchor="ls", fill=(*ink[:3], 225))
+        edge = round(W * 0.05); return im, edge if la.get("side") != "right" else W - edge - w, min(H - h, max(0, round(H * y - h / 2))), "right" if la.get("side") == "right" else "left"
+    side = la.get("from") if la.get("from") in ("left", "right", "top", "bottom") else "bottom"; L, t = round(px * 2.6), max(4, round(px * 0.28)); f, w, px2 = fit(big, round(px * 0.8), W * 0.7) if big else (None, 0, 0)
+    if big and f is None: return None
+    bw, bh = (round(w + px2 * 0.9), round(px2 * 1.6)) if big else (0, 0); across = side in ("left", "right"); m = t * 3
+    cw, ch = (L + bw + m, max(bh, t * 5) + m) if across else (max(bw, t * 5) + m, L + bh + m); im = Image.new("RGBA", (cw, ch), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    u, o = {"left": (1, 0), "right": (-1, 0), "top": (0, 1), "bottom": (0, -1)}[side]      # the way it points
+    tip = (cw - m // 2 if u > 0 else m // 2 if u < 0 else cw / 2, ch - m // 2 if o > 0 else m // 2 if o < 0 else ch / 2); tail = (tip[0] - u * (L - t), tip[1] - o * (L - t)); neck = (tip[0] - u * t * 2.6, tip[1] - o * t * 2.6)
+    head = [tip, (neck[0] + o * t * 1.9, neck[1] + u * t * 1.9), (neck[0] - o * t * 1.9, neck[1] - u * t * 1.9)]
+    for grow, c in ((max(2, t // 3), (0, 0, 0, 150)), (0, (*rgb, 255))):
+        d.line([tail, neck], fill=c, width=t + grow * 2); d.polygon(head, fill=c, outline=c, width=max(1, grow * 2))
+    if big:
+        cx, cy = (tip[0] - u * (L + bw / 2 - t), ch / 2) if across else (cw / 2, tip[1] - o * (L + bh / 2 - t)); d.rounded_rectangle((cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2), bh * 0.3, fill=(*rgb, 235)); d.text((cx, cy), big, font=f, anchor="mm", fill=ink)
+    return im, round(W * x - tip[0]), round(H * y - tip[1]), "nudge-x" if across else "nudge-y"
+
+
+def clear_of_words(p: Project, W: int, H: int, total: float, at: float, until: float, top: int, h: int, up: bool) -> int:
+    """Where a name bar stands when captions come while it is there: above them, never under them. up: the mark is at the bottom, so the captions stand a little higher."""
+    y0 = round(H * (CAP_AT[p.captions.place] - (0.1 if up and p.captions.place == "bottom" else 0))); lo, hi = H, 0
+    for a, z, ws, now, two in caption_steps(p, total, False):
+        if a >= until or z <= at: continue
+        im = draw_caption(ws, W, H, p.captions, None, two); b = im.getbbox() if im else None
+        if b: lo, hi = min(lo, y0 + b[1]), max(hi, y0 + b[3])
+    gap = round(H * 0.012)
+    if top >= hi or top + h <= lo: return top
+    return lo - gap - h if lo - gap - h >= 0 else min(H - h, hi + gap)
+
+
+def comes(o: dict, q: str, W: int, H: int) -> str:
+    """Where a name bar or an arrow is at every moment: a bar slides in from its side and out again, an arrow nudges gently at what it shows."""
+    if o.get("how") in ("left", "right") and q == "x":
+        d = max(0.2, o["until"] - o["at"]); away = f"(0-w-{o['x']})" if o["how"] == "left" else f"(W-{o['x']})"
+        return f"{o['x']}+{away}*min(1,pow(max(0,1-(t-{o['at']:.4f})/{min(0.45, d / 3):.3f}),3)+pow(max(0,1-({o['until']:.4f}-t)/{min(0.3, d / 3):.3f}),2))"
+    if o.get("how") == "nudge-" + q: return f"{o[q]}+{min(W, H) * 0.008:.2f}*sin(2*PI*(t-{o['at']:.4f})*1.4)"
+    return glide(o[q], o.get(q + "To", o[q]), o["at"], o["until"])
+
+
 def shape_of(kind: str, w: int, to: str) -> str:
     """A see-through picture of the shape an extra clip is shown in: a square with round corners, or a circle."""
     from PIL import Image, ImageDraw
@@ -222,7 +329,7 @@ def shape_of(kind: str, w: int, to: str) -> str:
 
 # ---- the last pass ------------------------------------------------------------------------------------------------------------------------
 
-def last_args(base: str, out: str, p: Project, W: int, H: int, total: float, extra: list[dict], layers: list[dict], words: str | None, sounds: list[dict], mark: tuple[str, str] | None, enc: list[str]) -> list[str]:
+def last_args(base: str, out: str, p: Project, W: int, H: int, total: float, extra: list[dict], layers: list[dict], words: str | None, sounds: list[dict], mark: tuple[str, str] | None, enc: list[str], fps: int = FPS, sound: list[str] | None = None) -> list[str]:
     inp, g, n, v = ["-protocol_whitelist", "file", "-f", "concat", "-safe", "1", "-i", base], [], 1, "[0:v]"
     for k, e in enumerate(extra):
         d = e["until"] - e["at"]; w = max(2, round(W * e["w"] / 2) * 2)
@@ -236,9 +343,11 @@ def last_args(base: str, out: str, p: Project, W: int, H: int, total: float, ext
         else: g.append(f"[{n}:v:0]fps={FPS},{size},setsar=1,format=yuva420p{key}{see}{here}[e{k}]")
         g += [f"{v}[e{k}]overlay=x='(W-w)*{x}':y='(H-h)*{y}':eof_action=pass:enable='between(t,{e['at']:.4f},{e['until'] - 0.001:.4f})'[ve{k}]"]; v = f"[ve{k}]"; n += 1
     for k, o in enumerate(layers):
-        inp += ["-protocol_whitelist", "file", "-i", o["path"]]; g.append(f"{v}[{n}:v]overlay=x='{glide(o['x'], o.get('xTo', o['x']), o['at'], o['until'])}':y='{glide(o['y'], o.get('yTo', o['y']), o['at'], o['until'])}':eval=frame:enable='between(t,{o['at']:.4f},{o['until'] - 0.001:.4f})'[vl{k}]"); v = f"[vl{k}]"; n += 1
+        inp += ["-protocol_whitelist", "file", "-i", o["path"]]; g.append(f"{v}[{n}:v]overlay=x='{comes(o, 'x', W, H)}':y='{comes(o, 'y', W, H)}':eval=frame:enable='between(t,{o['at']:.4f},{o['until'] - 0.001:.4f})'[vl{k}]"); v = f"[vl{k}]"; n += 1
     if words:
         inp += ["-protocol_whitelist", "file", "-f", "concat", "-safe", "1", "-i", words]; g += [f"[{n}:v]fps={FPS},format=rgba[w]", f"{v}[w]overlay=x=0:y={round(H * (CAP_AT[p.captions.place] - (0.1 if p.captions.place == "bottom" and mark and "bottom" in mark[1] else 0)))}:eof_action=pass[vw]"]; v = "[vw]"; n += 1
+    if p.progress:      # how far the film is, filling from left to right
+        tall = max(4, round(H * 0.008 / 2) * 2); g += [f"color=c=0x{p.progress.colour[1:]}:s={W}x{tall}:r={FPS}:d={total:.4f}[pb]", f"{v}[pb]overlay=x='-w+w*t/{total:.4f}':y={0 if p.progress.place == 'top' else H - tall}:eval=frame:eof_action=repeat[vb]"]; v = "[vb]"
     if mark:
         from .wm_copy import AT
         inp += ["-protocol_whitelist", "file", "-i", mark[0]]; g.append(f"{v}[{n}:v]overlay={AT[mark[1]]}[vm]"); v = "[vm]"; n += 1
@@ -254,13 +363,18 @@ def last_args(base: str, out: str, p: Project, W: int, H: int, total: float, ext
         g += [f"{a}asplit=2[said][key]", "".join(low) + f"amix=inputs={len(low)}:normalize=0[bed]", duck_filter("normal")]; a = "[said]"; plain = ["[ducked]", *plain]
     if plain: g.append(a + "".join(plain) + f"amix=inputs={1 + len(plain)}:duration=first:dropout_transition=0:normalize=0[mix]"); a = "[mix]"
     g.append(f"{a}{'loudnorm=I=-14:TP=-1.5:LRA=11,' if p.even else 'alimiter=limit=0.95,'}aresample={ARATE},apad,atrim=duration={total:.4f}[ao]")
-    g.append(f"{v}format=yuv420p[vo]")
-    return [*inp, "-filter_complex", ";".join(g), "-map", "[vo]", "-map", "[ao]", "-map_metadata", "-1", "-t", f"{total:.4f}", *enc, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out]
+    g.append(f"{v}{f'fps={fps},' if fps != FPS else ''}format=yuv420p[vo]")
+    return [*inp, "-filter_complex", ";".join(g), "-map", "[vo]", "-map", "[ao]", "-map_metadata", "-1", "-t", f"{total:.4f}", *enc, *(sound or ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"]), out]
 
 
-def encoder(b: str, test: bool) -> list[str]:
+def sound_as(fmt: str, rate: int) -> list[str]:
+    return ["-c:a", "libopus", "-b:a", f"{rate}k"] if fmt == "webm" else ["-c:a", "aac", "-b:a", f"{rate}k", "-movflags", "+faststart"]
+
+
+def encoder(b: str, test: bool, fmt: str = "mp4") -> list[str]:
     """H.264 where this server's engine has it (every phone and browser plays it), else what the engine makes."""
     threads = ["-threads", os.environ.get("STUDIO_THREADS", "2")]
+    if fmt == "webm": return [*threads, "-c:v", "libvpx-vp9", "-b:v", "0", "-crf", "40" if test else "32", "-deadline", "realtime" if test else "good", "-cpu-used", "8" if test else "4", "-row-mt", "1"]      # free codecs
     if "libx264" in SF.encoders(b): return [*threads, "-c:v", "libx264", "-preset", "veryfast", "-crf", "28" if test else "20"]
     return [*threads, "-c:v", "mpeg4", "-q:v", "8" if test else "3"]
 
@@ -330,10 +444,10 @@ def run(job: dict) -> dict:
             short = min(SF.HEIGHT[prm["quality"]], max(480, best)) if not prm.get("test") else 360      # never blown up beyond what was filmed and called more
             W, H = canvas(p.shape, short); groups: list[list[int]] = [[0]]
             for i in range(1, len(p.clips)): groups[-1].append(i) if over[i - 1] else groups.append([i])
-            go = Run(job["id"], b, len(p.clips) + sum(len(g) > 1 for g in groups) + 3); parts = []
+            go = Run(job["id"], b, len(p.clips) + sum(len(g) > 1 for g in groups) + sum(c.follow is not None for c in p.clips) + 3); parts = []
             for i, c in enumerate(p.clips):
                 out = os.path.join(tmp, f"c{i}.mkv"); src = picture(c.url, os.path.join(tmp, f"p{i}.pam")) if c.kind == "photo" else path(c.url)
-                go.go(clip_args(c, src, out, W, H, p.fit, c.kind == "video" and seen(c.url)[1])); parts.append(out)
+                go.go(clip_args(c, src, out, W, H, p.fit, c.kind == "video" and seen(c.url)[1], follow(go, c, src, seen(c.url)[0], W, H, p.fit == "fill", tmp) if c.follow else None)); parts.append(out)
                 if shutil.disk_usage(tmp).free < DISK_LEFT // 2: raise RuntimeError("not enough room on the disk")
             pieces = []
             for g in groups:
@@ -352,6 +466,10 @@ def run(job: dict) -> dict:
             for k, i in enumerate(items(p, "overlay")):
                 la = (i.model_extra or {}).get("layer"); until = min(i.until, total)
                 if not isinstance(la, dict) or until <= i.at: continue
+                if la.get("kind") in ("name", "point"):
+                    if (t := bar_or_arrow(la, W, H)) is None: missed += 1; continue
+                    y = clear_of_words(p, W, H, total, i.at, until, t[2], t[0].height, "bottom" in str((job.get("watermark") or {}).get("position") or "bottom_right") and bool(job.get("watermark"))) if la["kind"] == "name" else t[2]
+                    f = os.path.join(tmp, f"l{k}.pam"); _pam(t[0], f); layers.append({"path": f, "x": t[1], "y": y, "how": t[3], "at": i.at, "until": until}); continue
                 t = tile_placed(la, W, H, lambda v: Image.open(path(v)) if isinstance(v, str) and v in files(p) else None)
                 if t is None: missed += 1; continue
                 f = os.path.join(tmp, f"l{k}.pam"); _pam(t[0].convert("RGBA"), f); layers.append({"path": f, "x": int(t[1]), "y": int(t[2]), "at": i.at, "until": until,
@@ -365,16 +483,44 @@ def run(job: dict) -> dict:
                                    "again": t.kind == "music" and x.get("again") is True, "in": _num(x, "fadeIn", 0, 10, 0), "out": _num(x, "fadeOut", 0, 10, 0)})
             words, lost = caption_track(p, W, H, total, tmp, png=_reads_png(b)); fmt = prm.get("format") or "mp4"; mid = secrets.token_hex(12); made = os.path.join(tmp, f"{mid}.{fmt}")
             pam = SF._mark(b, pieces[0], job, tmp); go.ask()
-            go.go(last_args(base, made, p, W, H, total, extra, layers, words, sounds, (pam, job["watermark"].get("position") or "bottom_right") if pam else None, encoder(b, bool(prm.get("test")))))
+            go.go(last_args(base, made, p, W, H, total, extra, layers, words, sounds, (pam, job["watermark"].get("position") or "bottom_right") if pam else None, encoder(b, bool(prm.get("test")), fmt), prm.get("fps") or FPS, sound_as(fmt, prm.get("sound") or 192)))
             text = go.go([*SF.ONLY, "-i", made, "-vf", "blackdetect=d=0.5:pix_th=0.08", "-af", "volumedetect", "-f", "null", "-"])      # reads every picture and every sound: a broken file fails here
             checks = look_over(text, probe_duration(made) if FFPROBE else None, total, SF._size(b, made), (W, H), lost, says_sound=any(c.kind == "video" and c.sound > 0 and seen(c.url)[1] for c in p.clips) or bool(sounds))
             if not checks[0]["ok"] and FFPROBE: raise RuntimeError(f"the length is wrong: {checks[0]['says']}")
-            go.ask(); final = os.path.join(media_dir(), f"{mid}.{fmt}"); shutil.move(made, final)
+            face = None
+            if p.cover and not prm.get("test"):
+                face = os.path.join(tmp, "cover.jpg")
+                if p.cover.url: cover_photo(path(p.cover.url), W, H, face)
+                else: go.go(["-ss", f"{min(p.cover.at or 0, max(0, total - 0.1)):.3f}", *SF.ONLY, "-i", made, "-frames:v", "1", "-q:v", "3", face])
+            go.ask(); final = os.path.join(media_dir(), f"{mid}.{fmt}"); shutil.move(made, final); shown, shown_id = None, secrets.token_hex(12)
+            if face and os.path.isfile(face): shown = os.path.join(media_dir(), f"{shown_id}.jpg"); shutil.move(face, shown)
         finally:
             for x in held.values(): release(x)
     note = "Made in the best quality your videos have" if not prm.get("test") and short < SF.HEIGHT[prm["quality"]] else None
     if missed: note = (note + ". " if note else "") + f"{missed} stickers could not be drawn"
-    return {**SF._keep(job, final, mid, fmt, SF.VIDEO[fmt][2], "video"), "checks": checks, "madeAt": f"{W}x{H}", **({"note": note} if note else {})}
+    got = SF._keep(job, final, mid, fmt, "video/webm" if fmt == "webm" else SF.VIDEO[fmt][2], "video")
+    if shown: got["cover"] = SF._keep(job, shown, shown_id, "jpg", "image/jpeg", "image")["out"]
+    return {**got, "checks": checks, "madeAt": f"{W}x{H}", **({"note": note} if note else {})}
+
+
+def cover_photo(src: str, W: int, H: int, to: str) -> None:
+    from PIL import Image, ImageOps
+    with Image.open(src) as i: ImageOps.fit(ImageOps.exif_transpose(i).convert("RGB"), (W, H), Image.Resampling.LANCZOS).save(to, quality=90)
+
+
+def follow(go: Run, c: Clip, src: str, size: tuple[int, int], W: int, H: int, fill: bool, tmp: str) -> str | None:
+    """What was tapped, followed through the clip on small grey pictures; they are gone as soon as the way is known."""
+    import numpy as np
+    from . import studio_follow as F
+    w, h = F.small(*size); lo, hi = min(c.start, c.follow.at), max(c.end, c.follow.at + 0.1); raw = os.path.join(tmp, "way.grey"); turn = ["hflip,vflip"] if c.turn == 180 else []
+    go.go(["-ss", f"{lo:.3f}", "-t", f"{hi - lo:.3f}", *SF.ONLY, "-i", src, "-an", "-vf", ",".join([*turn, *(["hflip"] if c.flip else []), f"fps={F.RATE},scale={w}:{h},format=gray"]), "-c:v", "rawvideo", "-f", "rawvideo", raw])
+    n = os.path.getsize(raw) // (w * h)
+    if not n: return None
+    pics = np.memmap(raw, dtype=np.uint8, mode="r", shape=(n, h, w)); x, y = F.on_picture(c.follow.x, c.follow.y, c.follow.ar, size[0] / size[1], c.follow.all)
+    way = F.track(pics, round((c.follow.at - lo) * F.RATE), x, y); del pics; os.remove(raw); k = min(n - 1, round((c.start - lo) * F.RATE)); way = way[k:k + max(1, round((c.end - c.start) * F.RATE) + 1)]      # the tap may lie on a part that was cut off
+    t = [i / F.RATE / c.speed for i in range(len(way))]; go.ask()
+    if c.reverse: end = c.length; way, t = way[::-1], [max(0.0, end - x) for x in reversed(t)]
+    return F.crop(F.thin([(a, *b) for a, b in zip(t, way)]), size[0] / size[1], W / H, c.zoom, fill)
 
 
 def seen_sound(b: str, f: str) -> bool:

@@ -212,6 +212,7 @@ def part_json(db: Session, o: O, p: P, me: M.User, a: Around) -> dict:
     """The buyer's view. Codes only while they are needed."""
     from .leaving import gone_for
     from .shop_order_times import needs, of_part
+    from .shop_pay import told
     lines = a.lines.get(p.id, []); s = a.stores[p.store_id]; j = a.jobs.get(p.id); d = a.people.get(j.driver_id) if j and j.driver_id else None; pr = a.problems.get(p.id)
     since = p.state_at if p.state == "delivered" else None; late = since is not None and M.now_ms() > since + (p.report_days or B.rule(db, "reportDays", s)) * B.DAY; away = a.away[s.id]
     tm = of_part(o, p, s, j, a.vehicles.get(j.driver_id) if j else None, a.cook.get(p.id)) if s.id in a.times and o.way != "outside" else None; there = tm["arrive"]["about"] if tm else None
@@ -220,7 +221,7 @@ def part_json(db: Session, o: O, p: P, me: M.User, a: Around) -> dict:
             "steps": [{"state": x["to"], "at": x["at"], **({"why": x["why"]} if x.get("why") and x["who"] in "SA" else {})} for x in p.steps or []], "collect": {"code": decrypt(p.collect_code), "until": None} if p.collect_code and p.state in ("accepted", "packed") else None,
             "driver": {"name": d.name.split(" ")[0], "minutes": max(1, round((there - M.now_ms()) / B.MIN)) if there and p.state == "picked_up" else None} if d and not gone_for(me, d) else None, "doorCode": decrypt(p.door_code) if p.door_code and p.state in ("packed", "picked_up") else None,
             "canCancel": o.way != "outside" and (p.state == "placed" or (p.state == "accepted" and bool((s.settings or {}).get("cancelAfterYes")))), "canReport": o.way != "outside" and p.state == "delivered" and not late and (pr is None or pr.state in ("refused", "agreed")), "hasBill": bool(p.bill_no), "times": tm, "needs": {**needs(p), "handover": False},
-            "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None, "at": pr.at} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in a.photos.get(p.id, [])]}
+            "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None, "at": pr.at, **told(db, pr)} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in a.photos.get(p.id, [])]}
 
 def orders_json(db: Session, os: list[O], me: M.User) -> list[dict]:
     if not os: return []
@@ -320,6 +321,8 @@ def loop(stop) -> None:
                 if n % 30 == 1: papers(db)      # every 15 minutes
             from .shop_book import sweep as book_sweep
             with SessionLocal() as db: book_sweep(db)
+            from .mobility import sweep as travel_sweep
+            with SessionLocal() as db: travel_sweep(db)
             from .shop_ask import sweep as ask_sweep
             with SessionLocal() as db: ask_sweep(db)
             from .lift import sweep as lift_sweep

@@ -60,7 +60,7 @@ def check_rule(r: dict) -> dict:
     if r["kind"] in LIFT and any(r.get(k) is not None for k in (*TIMED, "steps")): raise HTTPException(422, "Steps, hours and days are for the shop's fees")
     if r.get("steps") is not None: check_steps(r["steps"])
     if r.get("hours") is not None and not (isinstance(r["hours"], (list, tuple)) and len(r["hours"]) == 2 and all(isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 1440 for x in r["hours"]) and r["hours"][0] != r["hours"][1]): raise HTTPException(422, "Hours: like 22:00-06:00")
-    if r.get("days") is not None and not (isinstance(r["days"], list) and 0 < len(r["days"]) <= 60 and all(isinstance(d, str) and (d in DAYS or _date(d)) for d in r["days"])): raise HTTPException(422, "Days: mon, tue, ... or dates like 2027-01-14")
+    if r["kind"] != "banner" and r.get("days") is not None and not (isinstance(r["days"], list) and 0 < len(r["days"]) <= 60 and all(isinstance(d, str) and (d in DAYS or _date(d)) for d in r["days"])): raise HTTPException(422, "Days: mon, tue, ... or dates like 2027-01-14")
     if r.get("payer") not in (None, "store", "buyer") or (r.get("payer") and r["kind"] not in EXTRA): raise HTTPException(422, "Who pays: the store or the buyer, for night, festival, weather and demand")
     if r["kind"] == "quick_cost" and (r.get("scope") or {}).get("service") not in (None, "quick", ["quick"]): raise HTTPException(422, "The store pays the delivery only in Quick")
     if r.get("until") and r["until"] <= r.get("from", 0): raise HTTPException(422, "It ends before it starts")
@@ -87,6 +87,7 @@ def step(ss: list[dict], base: int, metres: int) -> dict | None:
 
 def now_is(r: dict, where: dict, at: int) -> bool:
     """Hours (India, also over midnight), days, and how many orders wait for each free delivery person. Nothing given: always."""
+    if r["kind"] == "banner": return True      # "days" of a banner package is how many days it has
     t = datetime.fromtimestamp(at / 1000, IST) if r.get("hours") or r.get("days") else None
     if h := r.get("hours"):
         m = t.hour * 60 + t.minute

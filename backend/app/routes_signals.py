@@ -9,7 +9,7 @@ Client contract (mobile PostCard / Flicks player):
 Admin: GET /admin/signals/summary?days=7 (analytics.read): totals, avg watch, completion rate, top posts.
 """
 import datetime as dt
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select, func, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -19,6 +19,7 @@ from . import models as M
 from .models_signals import PostView
 from .security import current_user
 from .perms import perm
+from .ratelimit import client_ip
 
 router = APIRouter()
 MAX_WATCH_MS = 60 * 60 * 1000  # one hour per post per day is plenty; caps abuse
@@ -47,41 +48,45 @@ def _gate(db: Session, u: M.User):
     if not feature(db, u, "watchEvents"): raise HTTPException(403, "This feature is switched off")
 
 
-def record(db: Session, u: M.User, items: list[ViewItem]) -> dict:
+def record(db: Session, u: M.User, items: list[ViewItem], ip: str = "") -> dict:
     from .routes_feed import can_see
     from .adult import is_minor
     if is_minor(u): return {"recorded": 0, "ignored": len(items)}   # what an under-18 watches, and how long, is not kept
-    day, now, rec, ign = _today(), M.now_ms(), 0, 0
+    from .view_quality import Watch
+    w = Watch(db, u, ip); day, now, rec, ign = _today(), M.now_ms(), 0, 0      # qualifiedViews (OFF): which views count for income
     posts = {p.id: p for p in db.scalars(select(M.Post).where(M.Post.id.in_({i.postId for i in items}))).all()}
     for i in items:
         p = posts.get(i.postId)
         if not p or p.hidden or p.author_id == u.id or not can_see(db, p, u): ign += 1; continue
         src = i.source if i.source in SOURCES else "other"
-        ins = pg_insert(PostView).values(post_id=p.id, viewer_id=u.id, day=day, watch_ms=i.watchMs, completed=i.completed,
+        can = w.take(p, i.watchMs)
+        ins = pg_insert(PostView).values(post_id=p.id, viewer_id=u.id, day=day, watch_ms=i.watchMs, ok_ms=can, completed=i.completed,
                                          pings=1, source=src, first_at=now, last_at=now)
         res = db.execute(ins.on_conflict_do_update(
             constraint="uq_post_views_post_viewer_day",
             set_={"watch_ms": func.least(PostView.watch_ms + ins.excluded.watch_ms, MAX_WATCH_MS),
+                  "ok_ms": func.least(PostView.ok_ms + ins.excluded.ok_ms, MAX_WATCH_MS),
                   "completed": PostView.completed | ins.excluded.completed,
                   "pings": PostView.pings + 1, "last_at": now})
             .returning(PostView.pings))
         if res.scalar_one() == 1:  # first ping today → one unique daily view
             db.execute(update(M.Post).where(M.Post.id == p.id).values(views=M.Post.views + 1))
+        w.after(p, day, src)
         rec += 1
     db.commit()
     return {"recorded": rec, "ignored": ign}
 
 
 @router.post("/posts/{pid}/view")
-def view_one(pid: str, b: ViewIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def view_one(pid: str, b: ViewIn, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
-    return record(db, u, [ViewItem(postId=pid, **b.model_dump())])
+    return record(db, u, [ViewItem(postId=pid, **b.model_dump())], client_ip(req))
 
 
 @router.post("/me/views")
-def view_batch(b: ViewBatch, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+def view_batch(b: ViewBatch, req: Request, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _gate(db, u)
-    return record(db, u, b.items)
+    return record(db, u, b.items, client_ip(req))
 
 
 @router.get("/admin/signals/summary")

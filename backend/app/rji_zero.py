@@ -335,6 +335,10 @@ def ask(b: AskIn, u: M.User = Depends(write_limit("assistant")), db: Session = D
     left = _left(db, u, cfg)
     if left == 0: return {**out, "kind": "limit", "say": f"You have used today's {cfg['questionsPerDay']} questions. Come back tomorrow.", "left": 0}
     from .rji_ai import count_use
+    from .raji_trust import look, on as trusts
+    if trusts(db, u, "rajiSources") and (got := look(db, u, q)):
+        if left is not None: count_use(db, u.id, "raji01"); db.commit()
+        return {**out, "kind": "app", "say": got["say"], "sources": got["sources"], "agree": got["agree"], "dated": True, "left": None if left is None else left - 1}
     from .rji_support import answer_for
     try: page = answer_for(db, u, q, "en", None) if (ABOUT_APP.search(q) or HELPISH.search(q)) else {}
     except Exception: page = {}

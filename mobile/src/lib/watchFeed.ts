@@ -33,4 +33,4 @@ export function watchItems(p: any | undefined, id: string, abs: (u: string) => s
 }
 
 /** Item 30 resume: a video in the open Drop carries the Drop's id so it can carry on where the person left it. */
-export const withResume = (items: ViewerItem[], id: string): ViewerItem[] => items.map(it => (it.kind === 'video' ? { ...it, resumeId: id } : it));
+export const withResume = (items: ViewerItem[], id: string, now = false): ViewerItem[] => items.map(it => ({ ...it, ...(it.kind === 'video' ? { resumeId: id } : {}), ...(now ? { resumeNow: true } : {}) }));

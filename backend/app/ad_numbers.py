@@ -77,4 +77,4 @@ def result(db: Session, c: A.Campaign, r: dict) -> dict:
     """The result of a campaign's goal (ads_goals.results)."""
     if not on(db): return r
     v = campaign(db, c.id); o = r["objective"]; n = v["reach"] if o == "reach" else v["clicks"] if o in ("engagement", "profile_visits", "clicks") else v["views"] if o == "video_views" else reach(r["count"] or 0)
-    return {**r, **{k: v[k] for k in ("impressions", "reach", "clicks", "views")}, "count": n, "costPer": r["spent"] // n if n and r["measured"] else None}
+    return {**r, **{k: v[k] for k in ("impressions", "reach", "clicks", "views")}, "count": n, "costPer": r["spent"] // n if n and r["measured"] else None, **({"valuePaise": None, "returnOnSpend": None} if n is None else {})}

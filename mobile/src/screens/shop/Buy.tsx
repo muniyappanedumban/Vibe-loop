@@ -25,7 +25,7 @@ function LineRow({ l, busy, onQty, onOpen }: { l: Line; busy: boolean; onQty: (n
   const soft = useSoft(); const less = nextQty(l.qty, -1, l.max), more = nextQty(l.qty, 1, l.max); const b = { width: 44, height: 44, borderRadius: 22, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: soft };
   return <View style={{ flexDirection: 'row', gap: S.md, paddingVertical: S.sm }}>
     <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={l.name}><Pic uri={l.picture} size={64} /></Pressable>
-    <View style={{ flex: 1, minWidth: 0 }}><Text style={bold()}>{l.name}{l.variant ? `, ${l.variant}` : ''}</Text><Text style={T.small}>{l.qty > 1 ? $t('app.shop.each', '{p} each').replace('{p}', rupees(l.price)) : rupees(l.price)}</Text>
+    <View style={{ flex: 1, minWidth: 0 }}><Text onPress={onOpen} style={bold()}>{l.name}{l.variant ? `, ${l.variant}` : ''}</Text><Text style={T.small}>{l.qty > 1 ? $t('app.shop.each', '{p} each').replace('{p}', rupees(l.price)) : rupees(l.price)}</Text>
       {l.problem ? <Text accessibilityLiveRegion="polite" style={{ color: C.danger, fontSize: 13, marginTop: 2 }}>{l.problem}</Text> : null}
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: S.sm, marginTop: 6 }}>
         <Pressable disabled={busy} onPress={() => onQty(less)} accessibilityRole="button" accessibilityLabel={less === 0 ? $t('app.shop.take_out', 'Take out') : $t('app.shop.one_less', 'One less')} style={b}>{less === 0 ? <Icon name="trash" size={17} color={C.violet} /> : <Text style={{ color: C.violet, fontSize: 20, fontWeight: '700' }}>−</Text>}</Pressable>
@@ -97,7 +97,7 @@ export function ShopCheckout({ navigation }: any) {
       <View style={gap}><Costs costs={d.costs} total={d.total} gst={d.gstIncluded} split={d.gst} /></View>
       {noReturn.length ? <Card style={gap}><Text style={bold()}>{$t("app.screens.shop.Buy.can_t_be_sent_back", "Can’t be sent back")}</Text><Text style={[T.small, { marginVertical: 4 }]}>{noReturn.join(', ')}</Text><Text style={T.small}>{$t("app.screens.shop.Buy.damaged_wrong_missing_or_not_fresh_you_s", "Damaged, wrong, missing or not fresh: you still get your money back or a new one.")}</Text><ToggleRow label={$t("app.screens.shop.Buy.i_understand", "I understand")} value={ok} onChange={setOk} /></Card> : null}
       <Text style={[T.small, gap]}>{$t("app.screens.shop.Buy.you_can_cancel_free_until_the_shop_accep", "You can cancel free until the shop accepts. LoopVib never keeps your card number.")}</Text>
-      <Btn style={gap} title={busy ? $t('app.shop.placing', 'Placing the order…') : $t('app.shop.place', 'Place the order')} disabled={busy || !chosen || !!stop || !!bad || !marked || (noReturn.length > 0 && !ok)} onPress={place} /></> : null}
+      <Btn style={gap} title={busy ? $t('app.shop.placing', 'Placing the order…') : !chosen && open.length ? $t('app.shop.choose_pay', 'Choose how to pay') : $t('app.shop.place', 'Place the order')} disabled={busy || !chosen || !!stop || !!bad || !marked || (noReturn.length > 0 && !ok)} onPress={place} /></> : null}
   </ShopPage>;
 }
 

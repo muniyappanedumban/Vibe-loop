@@ -101,6 +101,8 @@ SETTINGS = [
     _s("limits.bizListItems", "global", "Business list: businesses in one saved list", "int", 100, True, "all_business.py (businessList, OFF).", min=1, max=500),
     _s("limits.leadTags", "global", "Leads: tags on one answer", "int", 10, True, "Lead forms (lead_more.py, OFF).", min=1, max=100),
     _s("limits.leadTasks", "global", "Leads: tasks on one answer", "int", 20, True, "Lead forms (lead_more.py, OFF).", min=1, max=100),
+    _s("limits.familyPeople", "global", "Family: people in one family, the main person included", "int", 6, True, "features.familyPeople (OFF).", min=2, max=20),
+    _s("limits.groupMakers", "hush", "Who may make a new group", "enum", "everyone", False, "adults: known to be 18 or over. checked: with an accepted check of who they are. Groups that are there stay as they are.", options=["everyone", "adults", "checked"]),
     _s("limits.ownFamilyPeople", "global", "For my family: people one person may have", "int", 6, True, "Our own apps (own_people.py, OFF).", min=1, max=500),
     _s("limits.ownFamilyTellsADay", "global", "For my family: messages to one person a day", "int", 5, True, "Our own apps (own_people.py, OFF).", min=1, max=500),
     _s("limits.ownTogetherHours", "global", "Order together: hours until a list goes by itself", "int", 24, True, "Our own apps (own_people.py, OFF).", min=1, max=500),
@@ -318,8 +320,8 @@ SETTINGS += _SES
 # R50 Smart Filters, per mode (vibeloop5): a collection shows in Hush / Glow only where that mode has it on (all OFF by default).
 def _rate_settings():
     """R96 write-rate table (vibeloop2): every write bucket's per-person and per-IP limit is an admin key, kept inside a security floor/ceiling."""
-    from .ratelimit import WRITE_LIMITS, ADMIN_KEYS, rate_keys, rate_range
-    out = []
+    from .ratelimit import WRITE_LIMITS, ADMIN_KEYS, NEW_PER_IP, new_key, new_range, rate_keys, rate_range
+    out = [_s(new_key(b), "global", f"Rate: {b} per IP per 1 h, all accounts younger than a day together", "int", d, True, "Fresh accounts behind one address share this number; older ones have their own.", min=new_range(b)[0], max=new_range(b)[1]) for b, d in NEW_PER_IP.items()]
     for b, (pu, pi, win) in WRITE_LIMITS.items():
         if b in ADMIN_KEYS: continue          # edge/react: listed above under their own names
         ku, ki = rate_keys(b); (ul, uh), (il, ih) = rate_range(b); per = f"{win // 60} min" if win < 3600 else f"{win // 3600} h"

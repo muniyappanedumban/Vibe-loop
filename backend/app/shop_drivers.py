@@ -28,6 +28,7 @@ from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
 from .kvutil import kv_lock
+from .leaving import gone_for
 from .models_shop_drivers import LIVE, OVER, VEHICLES, WORKS, ShopDriver, ShopJob
 from . import live_eta as LE, ring
 from .ratelimit import write_limit
@@ -357,7 +358,7 @@ def way(db: Session, j: ShopJob, vehicle: str | None) -> dict:
 def seen_by_store(db: Session, j: ShopJob, u: M.User) -> dict | None:
     """Who is coming for the packet. The place only until it is handed over; after that only the buyer sees it."""
     w = db.get(M.User, j.driver_id) if j.driver_id and j.state in ("taken", "going_back") else None; d = db.get(ShopDriver, w.id) if w else None
-    if not w or not on(db, u, "shopLiveMap"): return None
+    if not w or gone_for(u, w) or not on(db, u, "shopLiveMap"): return None
     from .map_shapes import map_tiles
     live = j.live if j.live and on(db, w, "shopLiveMap") and _places(db, w) else None; x = way(db, j, d.vehicle if d else None) if live else {"to": None, "metres": None, "minutes": None, "byRoad": False}
     return {"name": w.name.split(" ")[0], "vehicle": d.vehicle if d else None, "back": j.state == "going_back", **x, "live": LE.shown(live), "map": map_tiles(db) if live else None, "store": {"lat": j.from_lat, "lng": j.from_lng} if live and j.from_lat is not None else None}

@@ -28,13 +28,17 @@ export const goalLabel = (g: string) => GOALS.find(x => x[0] === g)?.[1] ?? Stri
 export const isGoalResults = (r: unknown): r is GoalResults => !!r && typeof r === 'object' && !Array.isArray(r) && typeof (r as GoalResults).objective === 'string' && typeof (r as GoalResults).label === 'string' && typeof (r as GoalResults).measured === 'boolean';
 export const goalHint = (g: string) => GOALS.find(x => x[0] === g)?.[2] ?? '';
 
-export type GoalResults = { objective: string; label: string; measured: boolean; count: number | null; costPer: number | null; note: string | null };
+export type GoalResults = { objective: string; label: string; measured: boolean; count: number | null; costPer: number | null; note: string | null; valuePaise?: number | null; returnOnSpend?: number | null };
 /** What the Results card says. A goal the server can't measure never shows a number (not even 0). */
 export function resultView(r: GoalResults, rupees: (paise: number) => string): { title: string; value: string; note: string } {
   if (r.measured && r.count == null) return { title: r.label, value: 'Hidden', note: r.note ?? 'Too few people to show a number.' };
   if (!r.measured || r.count == null) return { title: r.label, value: 'Not measured', note: r.note ?? "LoopVib can't count this result for ads yet." };
   return { title: r.label, value: r.count.toLocaleString('en-IN'), note: r.costPer == null ? 'No cost per result yet.' : `${rupees(r.costPer)} per result` };
 }
+
+/** What came back for each rupee spent: only from values the business reported itself. Nothing reported shows nothing. */
+export const returnView = (r: GoalResults, rupees: (paise: number) => string): { value: string; note: string } | null =>
+  r.valuePaise && r.returnOnSpend != null ? { value: `${r.returnOnSpend.toLocaleString('en-IN')}×`, note: `${rupees(r.valuePaise)} in results you reported, for what was spent.` } : null;
 
 /** Finished, cancelled or rejected campaigns can be archived (kept for reports and invoices); archived ones can be brought back. */
 export const ARCHIVABLE = ['completed', 'cancelled', 'rejected'];

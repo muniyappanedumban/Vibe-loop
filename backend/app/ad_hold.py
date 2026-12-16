@@ -1,5 +1,5 @@
 """Who paused a campaign, and what it was before (R114 port of 8b3fc5305). Only who paused it, or staff, lets it run again, and one that was never reviewed is still never reviewed.
-KV ad_hold/<campaign>: {by: business | money | suspension | staff | reach, from, at: when it was paused, until + endDate: the business's own timed hold (shop_ads)}."""
+KV ad_hold/<campaign>: {by: business | money | suspension | plan (ads_plan) | staff | reach, from, at: when it was paused, until + endDate: the business's own timed hold (shop_ads)}."""
 from fastapi import HTTPException
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -7,7 +7,7 @@ from . import models as M
 from . import models_ads as A
 
 NS, OFF = "ad_hold", ("suspended", "rejected")      # OFF: an advertiser who may not advertise
-BUSINESS_MAY = ("business", "money", "suspension")     # a suspension that was lifted is over: the business starts its own campaigns again
+BUSINESS_MAY = ("business", "money", "suspension", "plan")     # a suspension that was lifted is over: the business starts its own campaigns again
 
 def locked(db: Session, cid: str) -> A.Campaign | None:
     return db.scalar(select(A.Campaign).where(A.Campaign.id == cid).with_for_update().execution_options(populate_existing=True))

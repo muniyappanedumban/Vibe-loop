@@ -202,6 +202,8 @@ SHOP_DOORS = ["home_more.py:requests /home/requests", "home_more.py:answer /home
     "shop_store_tools.py:today /shop/stores/{sid}/today",
     # read by vibeloop6, 16 Dec: shop_base.store_of with the "orders" role first, then the order must be that store's
     "shop_order_times.py:new_code /shop/stores/{sid}/hand-code/{pid}",
+    # read by vibeloop4, 17 Dec: shop_base.store_of with the "accounts" role first
+    "shop_fee_papers.py:months /shop/stores/{sid}/fee-papers", "shop_fee_papers.py:one /shop/stores/{sid}/fee-papers/{month}",
 ]
 
 def test_every_other_door_to_a_business_is_under_business():

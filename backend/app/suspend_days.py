@@ -1,4 +1,4 @@
-"""R132 screen 62: a suspension for 7 or 30 days that ends by itself (features.suspendDays, OFF: staff can only suspend until somebody lifts it).
+"""R132 screen 62: a suspension for some days, 1 to 365 (7 and 30 as buttons), that ends by itself (features.suspendDays, OFF: staff can only suspend until somebody lifts it).
 KV suspend_until/<person> = {until, since, away}. since is the settings.suspendedAt it belongs to: a later suspension or a block is another one, and this end no longer counts for it.
 away: the account was deactivated by its owner before. Then only the suspension ends; signing in opens the account, as it would have.
 With the switch turned off again, suspensions that were given an end still end: the person was told the date."""
@@ -13,12 +13,25 @@ from .security import audit
 
 NS, DAY, CHOICES = "suspend_until", 86_400_000, (7, 30)
 BASE["features"].setdefault("suspendDays", False); META["suspendDays"] = ("core", "vibeloop5", "normal", [])
+BASE["features"].setdefault("quietAccount", False); META["quietAccount"] = ("core", "vibeloop8", "normal", [])      # staff let an account read but not post for some days, with a reason; it can appeal
 
 AWAY = "_deactivatedAt"   # routes_deactivate.KEY, written out so the settings registry check can read it (test_suspend_days asserts they are equal)
 
 def on(db: Session) -> bool:
     from .config_resolver import resolve
     return resolve(db, None)["features"].get("suspendDays") is True
+
+def quiet_on(db: Session) -> bool:
+    from .config_resolver import resolve
+    return resolve(db, None)["features"].get("quietAccount") is True
+
+def quiet(db: Session, u: M.User, days: int | None) -> int | None:
+    """The same mark the spam rules use (settings.restrictedUntil), so every place that asks for it obeys. None: it ends now. The caller commits."""
+    from .private_account import fresh_settings
+    fresh_settings(db, u, staff=True); s = dict(u.settings or {}); until = M.now_ms() + days * DAY if days else None
+    if until: s["restrictedUntil"] = until
+    else: s.pop("restrictedUntil", None)
+    u.settings = s; return until
 
 def away_since(u: M.User) -> int | None:
     """Asked before the suspension: setting users.suspended takes the marker away (routes_deactivate)."""

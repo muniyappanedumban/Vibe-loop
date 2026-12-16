@@ -73,7 +73,8 @@ def test_the_whole_way(shop):
     assert x.c.post(u_, headers=x.buyer, json={"what": "damaged", "want": "money"}).status_code == 409
     pr = do(x, p, "delivered")["problems"][0]; assert ok(x.c.post(f"/shop/stores/{x.sid}/orders/{p}/problem/{pr['id']}/answer", headers=x.seller, json={"text": "It was fine", "agree": False}))["problems"][0]["state"] == "refused"
     ok(x.c.post(u_ + "/staff", headers=x.buyer)); d = ok(x.c.get(f"/admin/shop/desks/orders/{p}", headers=x.admin)); assert "Lake Street" not in str(d) and "9876543210" not in str(d) and {a["key"] for a in d["actions"]} == {"buyer", "store", "codes"}
-    ok(x.c.post(f"/admin/shop/desks/orders/{p}", headers=x.admin, json={"action": "buyer", "reason": "the photo shows it"})); assert ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]["problem"]["state"] == "agreed"
+    ok(x.c.post(f"/admin/shop/desks/orders/{p}", headers=x.admin, json={"action": "buyer", "reason": "The photo shows it"}))      # paid in cash: both sides read that the store gives it back itself
+    for pr in (ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]["problem"], ok(x.c.get(f"/shop/stores/{x.sid}/orders/{p}", headers=x.seller))["problems"][0]): assert pr["state"] == "agreed" and pr["byStaff"] and pr["back"] == {"amount": 18000, "byHand": True}
 
 def test_refused_and_cancelled_give_everything_back(shop):
     x = shop; ok(put(x, x.rice, 4)); a = buy(x)["parts"][0]["id"]; assert left(x, x.rice)["free"] == 1; do(x, a, "refuse", 422); do(x, a, "refuse", why="No stock today"); assert left(x, x.rice)["free"] == 5

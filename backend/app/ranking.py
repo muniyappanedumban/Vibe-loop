@@ -7,7 +7,7 @@ author per page, no long runs of one category). Negative feedback ("Not interest
 Posts with open reports at or above the safety threshold are held back from ranked feeds.
 
 Config lives in KV ns=ranking key=config, versioned (last 20 kept) so admins can roll back."""
-import math
+import math, os, time
 from sqlalchemy import select, func, Integer
 from sqlalchemy.orm import Session
 from . import models as M
@@ -157,13 +157,32 @@ def user_context(db: Session, u: M.User, cfg: dict | None = None) -> dict:
             "coldStart": n_views < int(cfg["coldStartViews"]),
             "friendsDial": float(dial.get("friends", 0.5)), "hypeDial": float(dial.get("hype", 0.5))}
 
+COUNTS_SEC = float(os.environ.get("RANK_COUNTS_SEC", "2"))      # 0 = asked each time
+_COUNTS: dict[str, tuple] = {}
+
+
+def _public_counts(db: Session, ids: list[str]) -> tuple[dict, dict, dict]:
+    """Reactions, comments and saves of these posts: the same number for everybody, so one worker keeps them COUNTS_SEC seconds, for the ORDER of a
+    feed only (the numbers shown under a post are counted each time). Never kept: reports, who may see what, anything about a person."""
+    from .db import among
+    now = time.monotonic(); got = {i: h for i in ids if (h := _COUNTS.get(i)) and h[0] > now} if COUNTS_SEC > 0 else {}
+    if ask := [i for i in ids if i not in got]:
+        r = dict(db.execute(select(M.PostReaction.post_id, func.count()).where(among(M.PostReaction.post_id, ask)).group_by(M.PostReaction.post_id)).all())
+        c = dict(db.execute(select(M.Comment.post_id, func.count()).where(among(M.Comment.post_id, ask), M.Comment.held == False).group_by(M.Comment.post_id)).all())  # noqa: E712
+        s = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "save", among(M.Edge.target, ask)).group_by(M.Edge.target)).all())
+        new = {i: (now + COUNTS_SEC, r.get(i, 0), c.get(i, 0), s.get(i, 0)) for i in ask}; got.update(new)
+        if COUNTS_SEC > 0:
+            if len(_COUNTS) > 20_000: _COUNTS.clear()
+            _COUNTS.update(new)
+    return tuple({i: h[k] for i, h in got.items() if h[k]} for k in (1, 2, 3))
+
+
 def engagement_counts(db: Session, ids: list[str], cfg: dict | None = None) -> dict[str, dict]:
     """cfg: the config being ranked with (a simulation passes its own); None = the stored one."""
+    from .db import among
     ids = ids or [""]
-    r = dict(db.execute(select(M.PostReaction.post_id, func.count()).where(M.PostReaction.post_id.in_(ids)).group_by(M.PostReaction.post_id)).all())
-    c = dict(db.execute(select(M.Comment.post_id, func.count()).where(M.Comment.post_id.in_(ids), M.Comment.held == False).group_by(M.Comment.post_id)).all())  # noqa: E712
-    s = dict(db.execute(select(M.Edge.target, func.count()).where(M.Edge.kind == "save", M.Edge.target.in_(ids)).group_by(M.Edge.target)).all())
-    rep = dict(db.execute(select(M.Report.target, func.count()).where(M.Report.target.in_(ids), M.Report.status == "open").group_by(M.Report.target)).all())
+    r, c, s = _public_counts(db, ids)
+    rep = dict(db.execute(select(M.Report.target, func.count()).where(among(M.Report.target, ids), M.Report.status == "open").group_by(M.Report.target)).all())
     sat = {}
     if float((cfg or get_config(db))["weights"].get("satisfaction", 0) or 0) > 0:      # L1542: read only when staff gave it a weight
         from .glow_creator import satisfaction; sat = satisfaction(db, [i for i in ids if i])
@@ -217,10 +236,12 @@ def with_discovery(ranked: list[M.Post], ctx: dict, cfg: dict) -> list[M.Post]:
         else: out.append(disc.pop(0))
     return out
 
-def diversify(ranked: list[M.Post], cfg: dict) -> list[M.Post]:
-    """Greedy re-rank: at most N posts per author per page, no run longer than K of one category."""
-    size = int(cfg["pageSize"]); out: list[M.Post] = []; rest = list(ranked)
+def diversify(ranked: list[M.Post], cfg: dict, upto: int | None = None) -> list[M.Post]:
+    """Greedy re-rank: at most N posts per author per page, no run longer than K of one category. upto: the caller shows only the first
+    so many; the rest follows as ranked (each pick looks at every post left, so doing all 600 for a page of 20 was half of the request)."""
+    size = int(cfg["pageSize"]); out: list[M.Post] = []; rest = [(p, p.author_id, p.interest) for p in ranked]      # read once: the loop asks for them thousands of times
     while rest:
+        if upto is not None and len(out) >= upto: return out + [p for p, _, _ in rest]
         page_start = len(out) - len(out) % size
         page = out[page_start:]
         per_author: dict[str, int] = {}
@@ -231,12 +252,12 @@ def diversify(ranked: list[M.Post], cfg: dict) -> list[M.Post]:
             if p.interest == run_cat: run += 1
             else: break
         pick = None
-        for i, p in enumerate(rest):
-            if per_author.get(p.author_id, 0) >= cfg["maxPerAuthorPerPage"]: continue
-            if run_cat and p.interest == run_cat and run >= cfg["maxSameCategoryRun"]: continue
+        full, closed = {a for a, n in per_author.items() if n >= cfg["maxPerAuthorPerPage"]}, bool(run_cat) and run >= cfg["maxSameCategoryRun"]
+        for i, (_, author, interest) in enumerate(rest):
+            if author in full or (closed and interest == run_cat): continue
             pick = i; break
         if pick is None: pick = 0  # nothing satisfies the caps: keep going rather than drop content
-        out.append(rest.pop(pick))
+        out.append(rest.pop(pick)[0])
     return out
 
 

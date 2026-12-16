@@ -148,7 +148,8 @@ PURGE_KEEP = {
     "competition_entries": "competitions.erase takes the person out and overwrites the name; others' brackets point at it",
 }
 # Somebody else's row that only names the person: the name goes, the row stays. (table, column) -> the status it had because of them, and the one it goes back to.
-DETACH = {("shop_bookings", "user_id"): None, ("shop_prints", "user_id"): None, ("shop_proofs", "by_id"): None,      # the store's day and its counts stay without the person
+DETACH = {("travel_requests", "user_id"): None,      # mobility.erase empties the words; the business keeps its day
+          ("shop_bookings", "user_id"): None, ("shop_prints", "user_id"): None, ("shop_proofs", "by_id"): None,      # the store's day and its counts stay without the person
           ("lift_orders", "person_id"): None, ("lift_orders", "driver_id"): None, ("lift_fees", "who_id"): None, ("lift_tips", "person_id"): None, ("lift_tips", "driver_id"): None, ("lift_stars", "by_id"): None,      # money records and the other side's history stay without the person
           ("shop_jobs", "sender_id"): None, ("shop_jobs", "buyer_id"): None, ("shop_jobs", "driver_id"): None,
           ("loop_posts", "chosen_id"): ("agreed", "open"), ("b5_office_slots", "booked_by"): ("booked", "open"),
@@ -171,7 +172,7 @@ def _tell_owners(db: Session, uid: str):
 # Columns without a foreign key that still hold a user id (erased by name).
 PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id"),
                ("product_access", "user_id"), ("product_revocations", "user_id"),  # HGV2-23 paid files
-               ("marketplace_applications", "creator_id"),  # #180 pitches are personal; the payment order is kept
+               ("marketplace_offers", "by_id"), ("marketplace_ratings", "by_id"), ("marketplace_applications", "creator_id"),  # #180 pitches are personal; the payment order is kept
                ]
 
 def _user_fk_columns() -> list[tuple[str, str]]:
@@ -193,7 +194,7 @@ EXPORT_ROW_LIMIT = 1000
 # table -> (user-id column, the columns they get). The other party's id/handle is never given.
 EXPORT_EXTRA = {"product_access": ("user_id", "product_id mode at"),            # HGV2-23 paid files: your opens / downloads
                 "product_revocations": ("user_id", "product_id reason at"),     # HGV2-23: access removed from you, and why
-                "marketplace_applications": ("creator_id", "brief_id pitch status post_id order_id at updated_at"),
+                "marketplace_applications": ("creator_id", "brief_id pitch status post_id order_id invited agreement at updated_at"), "marketplace_offers": ("by_id", "application_id n amount what until at"), "marketplace_ratings": ("by_id", "application_id stars words at"),
                 "wallet_entries": ("user_id", "kind amount new_balance category expires_at at"),                 # credits, not money
                 "access_grants": ("subject_id", "feature mode start_at end_at at revoked_at"),                   # what staff opened for you (who and why stays with staff)
                 "glow_asks": ("author_id", "kind text status answer_post_id at"), "glow_trails": ("owner_id", "kind title about category items visibility status at"),
@@ -234,10 +235,12 @@ def erase_steps(db: Session, uid: str) -> list[str]:
     from . import erase_extra
     from .safe_arrival import forget_first
     left = [] if forget_first(db, uid) else ["safe arrival watchers"]   # first, and in its own transaction
+    if not erase_extra._try(db, "institutions", lambda: __import__("app.institutions", fromlist=["erase"]).erase(db, uid)): left.append("institutions")
+    if not erase_extra._try(db, "bills of an employee", lambda: __import__("app.employees", fromlist=["erase"]).erase(db, uid)): left.append("bills of an employee")      # the pictures before the rows that name them
     if not erase_extra._try(db, "trust vault", lambda: __import__("app.trust", fromlist=["erase"]).erase(db, uid)): left.append("trust vault")   # R123: blobs before the rows that name them
     if not erase_extra._try(db, "telling the others", lambda: _tell_owners(db, uid)): left.append("telling the others")   # before the rows go
     kept = []      # before the rows are unlinked: both find them by the person. What fails keeps its links, so the next try still finds them
-    for part, file in (("lift", "lift"), ("shop", "shop_erase")):
+    for part, file in (("lift", "lift"), ("shop", "shop_erase"), ("travel_requests", "mobility")):
         if not erase_extra._try(db, part, lambda: __import__(f"app.{file}", fromlist=["erase"]).erase(db, uid)): left.append(part); kept.append(part + "_")      # noqa: B023
     done = {t for t, _ in PURGE_DELETE}
     todo = [*PURGE_DELETE, *PURGE_EXTRA, *((t, c) for t, c in _user_fk_columns() if t not in done and t not in PURGE_KEEP and t != "users")]
@@ -336,7 +339,7 @@ def purge_loop(stop: threading.Event, every_sec: int = 3600):
             from .routes_uploads import cleanup_abandoned; cleanup_abandoned()
         from . import jobs, ai_feed, ai_search, ai_suggest, assistant, chat_games, chat_privacy, game_play, local_ai, push, trust
         try:      # each on its own: an erasure that fails never keeps a location shared, an ID picture or a message past its time
-            jobs.each(db, erase, chat_privacy.sweep_all, __import__("app.social_extras", fromlist=["x"]).purge, __import__("app.more_glow", fromlist=["x"]).run_empty, __import__("app.chat_story_extras", fromlist=["x"]).purge, __import__("app.photo_paper_extras", fromlist=["x"]).purge, chat_games.sweep, game_play.sweep, ai_search.sweep, ai_feed.sweep, ai_suggest.sweep, local_ai.sweep, assistant.purge, moods, places, trust.sweep_all, uploads, push.sweep_caps)
+            jobs.each(db, erase, chat_privacy.sweep_all, __import__("app.social_extras", fromlist=["x"]).purge, __import__("app.more_glow", fromlist=["x"]).run_empty, __import__("app.chat_story_extras", fromlist=["x"]).purge, __import__("app.photo_paper_extras", fromlist=["x"]).purge, chat_games.sweep, game_play.sweep, ai_search.sweep, ai_feed.sweep, ai_suggest.sweep, local_ai.sweep, assistant.purge, __import__("app.near_copies", fromlist=["x"]).same_pass, __import__("app.view_quality", fromlist=["x"]).close_day, __import__("app.ads_plan", fromlist=["x"]).stop_ended, moods, places, trust.sweep_all, uploads, push.sweep_caps)
         finally: db.close()
 
 @router.get("/admin/privacy/purge-left")
@@ -379,7 +382,8 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
         except Exception as e: sp.rollback(); incomplete.append("chats"); log.warning("export: chats missing (%s)", type(e).__name__)
     settings = {k: v for k, v in st(u).items() if not k.startswith("totp") and k != "privateChats"}  # privateChats holds PIN/recovery/unlock-token hashes (CAT10K M028)
     if (gc := _gc(u, db)):  # export the consent record, not the one-time code material
-        settings["guardianConsent"] = {k: v for k, v in gc.items() if k not in ("codeHash", "codeExp", "tries", "sends")}
+        _once = ("codeHash", "codeExp", "tries", "sends")
+        settings["guardianConsent"] = {k: {x: y for x, y in v.items() if x not in _once} if k == "studies" and isinstance(v, dict) else v for k, v in gc.items() if k not in _once}
     from sqlalchemy import text as _sql
     def raw(sql: str, **kw):  # tables owned by other modules: read by name, tolerate a missing table on older schemas
         sp = db.begin_nested()
@@ -392,6 +396,7 @@ def build_export(db: Session, u: M.User, req: Request | None, by: str, own_only:
                 "interests": raw('SELECT module, interest_id AS "interest", level, until, at FROM user_interests WHERE user_id = :u', u=u.id),
                 "postViews": raw('SELECT post_id AS "postId", day, watch_ms AS "watchMs", completed, source FROM post_views WHERE viewer_id = :u ORDER BY day DESC LIMIT 5000', u=u.id)}
     other, miss = ({}, []) if no_chats else export_other_tables(db, u.id); incomplete += miss
+    if other.get("employees"): from .employees import mine as _work; other["employees"] = _work(db, u, 5000)      # sealed in the row; opened only here
     if other.get("shop_addresses"): from .shop_erase import copy as _shop_copy; other["shop_addresses"] = _shop_copy(db, u.id)      # encrypted in the row; opened only here
     emergency = __import__("app.emergency", fromlist=["export"]).export(db, u.id) if by == u.handle else None
     if emergency and not emergency.pop("readable"): incomplete.append("emergencyInfo")
@@ -866,13 +871,17 @@ def consent_block(db: Session, u: M.User):
     if not FR.on() and not ua(db, "safety.parentalConsent", u): return
     raise HTTPException(403, "A parent or guardian needs to approve this account first (Settings → Guardian consent).")
 
+def studies_ok(db: Session, u: M.User) -> bool:
+    """A parent's yes that this person under 18 may be on the list of a college or training place (institutions.py). Never on the strength of the yes for the account alone."""
+    g = _gc(u, db); return g.get("status") != "revoked" and (g.get("studies") or {}).get("status") == "granted"
+
 def gc_json(db: Session, u: M.User, g: dict | None = None) -> dict:
     from . import first_release as FR
     from .v2common import mask_email
     g = _gc(u, db) if g is None else g
     return {"teen": is_teen(u), "required": bool(is_teen(u) and (FR.on() or ua(db, "safety.parentalConsent", u))), "status": g.get("status", "none"),
             "guardianName": g.get("name"), "guardianEmail": mask_email(g["email"]) if g.get("email") else None, "relationship": g.get("relationship"),
-            "requestedAt": g.get("requestedAt"), "grantedAt": g.get("grantedAt"), "method": g.get("method")}
+            "requestedAt": g.get("requestedAt"), "grantedAt": g.get("grantedAt"), "method": g.get("method"), "studies": {k: (g.get("studies") or {}).get(k) for k in ("status", "guardianName", "grantedAt")}}
 
 @router.get("/me/guardian-consent")
 def my_guardian_consent(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -881,6 +890,7 @@ def my_guardian_consent(u: M.User = Depends(current_user), db: Session = Depends
 class GuardianIn(BaseModel):
     name: str = Field(min_length=2, max_length=80); email: str = Field(min_length=5, max_length=120, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     relationship: str = Field(default="parent", pattern=r"^(parent|guardian)$")
+    purpose: str = Field(default="account", pattern=r"^(account|studies)$")      # studies: being on the list of a college or training place
 
 @router.post("/me/guardian-consent")
 def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -889,14 +899,17 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
     from .config import DEMO_OTP
     if not is_teen(u): raise HTTPException(400, "Guardian consent is only for accounts under 18")
     from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()   # row lock: parallel sends can't dodge the daily cap
-    if g.get("status") == "granted": raise HTTPException(400, "Already approved")
+    s = g if b.purpose == "account" else dict(g.get("studies") or {})      # the yes for studies stands beside the one for the account, with its own code
+    if s.get("status") == "granted": raise HTTPException(400, "Already approved")
     if b.email.lower() == (u.email or "").lower(): raise HTTPException(400, "Use your parent's or guardian's own email")
     sends = [t for t in g.get("sends", []) if t > now - DAY]
     if len(sends) >= GC_DAILY_SENDS: raise HTTPException(429, "Too many codes today — try again tomorrow")
     code = f"{secrets.randbelow(10**6):06d}"
-    g.update({"status": "requested", "name": b.name.strip(), "email": b.email.lower(), "relationship": b.relationship, "requestedAt": now,
-              "codeHash": _gc_hash(u.id, code), "codeExp": now + GC_CODE_TTL, "tries": 0, "sends": [*sends, now]})
-    _gc_save(db, u, g); audit(db, u.handle, "guardian.request", b.relationship); db.commit()
+    s.update({"status": "requested", "name": b.name.strip(), "email": b.email.lower(), "relationship": b.relationship, "requestedAt": now,
+              "codeHash": _gc_hash(u.id, code), "codeExp": now + GC_CODE_TTL, "tries": 0})
+    if s is not g: g["studies"] = s
+    g["sends"] = [*sends, now]      # one count a day for both
+    _gc_save(db, u, g); audit(db, u.handle, "guardian.request", b.relationship + (" studies" if s is not g else "")); db.commit()
     from .routes_integrations import get_config
     from .providers import msg91
     cfg = get_config(db, "msg91")
@@ -911,19 +924,33 @@ def request_guardian_consent(b: GuardianIn, u: M.User = Depends(current_user), d
         from .demo_codes import shown; out["demoCode"] = shown(db, u, code)
     return out
 
-class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$")
+class CodeIn(BaseModel): code: str = Field(pattern=r"^\d{6}$"); purpose: str = Field(default="account", pattern=r"^(account|studies)$")
+class TakeBackIn(BaseModel): purpose: str = Field(default="studies", pattern=r"^(account|studies)$")
+@router.post("/me/guardian-consent/take-back")
+def take_back_consent(b: TakeBackIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
+    """The parent says no again, on the child's phone. No code: less is always allowed. Getting it back needs a new code to the parent."""
+    if not is_teen(u): raise HTTPException(400, "Guardian consent is only for accounts under 18")
+    from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()
+    g["studies"] = {"status": "revoked", "revokedAt": now}
+    if b.purpose == "account": g.update({"status": "revoked", "revokedAt": now, "grantedAt": None, "codeHash": None, "codeExp": None})
+    from .institutions import out_everywhere; out_everywhere(db, u.id)
+    _gc_save(db, u, g); audit(db, u.handle, "guardian.take_back", b.purpose); db.commit(); return gc_json(db, u)
 @router.post("/me/guardian-consent/verify")
 def verify_guardian_consent(b: CodeIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     import hmac
     from .kvutil import kv_lock; r = kv_lock(db, GC_NS, u.id); g = dict(r.value or {}); now = M.now_ms()   # row lock: parallel guesses are serialised
-    if g.get("status") != "requested" or not g.get("codeHash"): raise HTTPException(400, "Ask for a code first")
+    s = g if b.purpose == "account" else dict(g.get("studies") or {})
+    if s.get("status") != "requested" or not s.get("codeHash"): raise HTTPException(400, "Ask for a code first")
     fails = [t for t in g.get("fails", []) if t > now - DAY]
     if len(fails) >= GC_DAILY_FAILS: raise HTTPException(429, "Too many wrong codes today — try again tomorrow")
-    if now > g.get("codeExp", 0) or g.get("tries", 0) >= GC_MAX_TRIES: raise HTTPException(400, "This code expired — send a new one")
-    if not hmac.compare_digest(g["codeHash"], _gc_hash(u.id, b.code)):
-        g["tries"] = g.get("tries", 0) + 1; g["fails"] = [*fails, now]; _gc_save(db, u, g); db.commit(); raise HTTPException(400, "Wrong code")
-    g.update({"status": "granted", "grantedAt": now, "method": "email_code", "codeHash": None, "codeExp": None})
-    _gc_save(db, u, g); audit(db, u.handle, "guardian.granted", "email_code"); db.commit()
+    if now > s.get("codeExp", 0) or s.get("tries", 0) >= GC_MAX_TRIES: raise HTTPException(400, "This code expired — send a new one")
+    if not hmac.compare_digest(s["codeHash"], _gc_hash(u.id, b.code)):
+        s["tries"] = s.get("tries", 0) + 1
+        if s is not g: g["studies"] = s
+        g["fails"] = [*fails, now]; _gc_save(db, u, g); db.commit(); raise HTTPException(400, "Wrong code")
+    s.update({"status": "granted", "grantedAt": now, "method": "email_code", "codeHash": None, "codeExp": None})
+    if s is not g: s["guardianName"] = s.get("name"); g["studies"] = s
+    _gc_save(db, u, g); audit(db, u.handle, "guardian.granted", "email_code" + (" studies" if s is not g else "")); db.commit()
     return gc_json(db, u)
 
 PRIV = perm("privacy")
@@ -946,6 +973,9 @@ def admin_guardian_set(uid: str, b: GuardianAdminIn, a: M.User = Depends(PRIV), 
     if b.action == "grant": g.update({"status": "granted", "grantedAt": now, "method": "staff", "codeHash": None})
     else: g.update({"status": "revoked", "revokedAt": now, "grantedAt": None})
     g["staffNote"] = b.note.strip()
+    if b.action != "grant":
+        g["studies"] = {"status": "revoked", "revokedAt": now}
+        from .institutions import out_everywhere; out_everywhere(db, u.id)
     _gc_save(db, u, g); audit(db, a.handle, f"guardian.{b.action}", f"{u.handle} {b.note.strip()[:120]}")
     db.add(M.Notice(user_id=u.id, kind="system", title="Guardian consent " + ("approved" if b.action == "grant" else "withdrawn"),
                     body="Your account is fully unlocked." if b.action == "grant" else "Posting and messaging are paused until a parent or guardian approves again."))

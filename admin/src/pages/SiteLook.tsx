@@ -65,7 +65,7 @@ export function SiteLook() {
       <button className="btn sm ghost" disabled={busy} onClick={() => { setMsg(null); load(); }}>Load again</button>
     </div>
     {msg ? <p className="small" role="status">{msg}</p> : null}
-  </Card><EnquiryBands /></>;
+  </Card><EnquiryBands /><CreatorDeals /></>;
 }
 
 /** B30: the landing website's text and feature words. Empty keeps the text the website was built with; plain text only. */
@@ -108,6 +108,27 @@ function EnquiryBands() {
       <label className="small"><input type="checkbox" checked={!hidden.includes(b)} onChange={e => setHidden(e.target.checked ? hidden.filter(x => x !== b) : [...hidden, b])} /> Offered</label></span>)}
     <span className="row" style={{ gap: 8, marginTop: 8 }}><label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
       <button className="btn sm" disabled={reason.trim().length < 5} onClick={save}>Save</button></span>
+    {msg ? <p className="small" role="status">{msg}</p> : null}
+  </Card>;
+}
+
+/** RAJI platform rows M5 and M10: how long a quotation stays open, the words under every agreement, and the smallest group in "Creators like you". */
+function CreatorDeals() {
+  const { Card } = KIT; const [d, setD] = useState<{ days: string; note: string; min: string; lowest: number } | null>(null); const [reason, setReason] = useState(''); const [msg, setMsg] = useState<string | null>(null);
+  const load = () => Promise.all([api<{ days: number; note: string }>('/admin/brand-enquiries/deals'), api<{ min: number; lowest: number }>('/admin/similar-creators')]).then(([a, b]) => setD({ days: String(a.days), note: a.note, min: String(b.min), lowest: b.lowest })).catch(e => setMsg((e as Error).message));
+  useEffect(() => { void load(); }, []);
+  if (!d) return <Card title="Quotations and creator groups"><p className="muted small" role="status">{msg ?? 'Loading…'}</p></Card>;
+  const ok = reason.trim().length >= 5 && +d.days >= 1 && +d.days <= 365 && +d.min >= d.lowest;
+  const save = async () => { setMsg(null); const r = reason.trim();
+    try { await api('/admin/brand-enquiries/deals', { method: 'PUT', body: { days: +d.days, note: d.note, reason: r } }); await api('/admin/similar-creators', { method: 'PUT', body: { min: +d.min, reason: r } }); setReason(''); await load(); setMsg('Saved.'); }
+    catch (e) { setMsg((e as Error).message); } };
+  return <Card title="Quotations and creator groups">
+    <p className="muted small">A creator and a brand agree in plain words; the brand pays the creator directly. Ask a lawyer to read your own line before you add it.</p>
+    <label className="lbl">A quotation stays open for this many days <input className="narrow" type="number" min={1} max={365} value={d.days} onChange={e => setD({ ...d, days: e.target.value })} /></label>
+    <label className="lbl">Your own line under every new agreement (optional) <textarea rows={3} maxLength={600} value={d.note} style={{ width: '100%' }} onChange={e => setD({ ...d, note: e.target.value })} /></label>
+    <label className="lbl">Show "Creators like you" only for groups of at least this many (never under {d.lowest}) <input className="narrow" type="number" min={d.lowest} value={d.min} onChange={e => setD({ ...d, min: e.target.value })} /></label>
+    <span className="row" style={{ gap: 8, marginTop: 8 }}><label className="small">Reason <input value={reason} maxLength={300} onChange={e => setReason(e.target.value)} /></label>
+      <button className="btn sm" disabled={!ok} onClick={() => void save()}>Save</button></span>
     {msg ? <p className="small" role="status">{msg}</p> : null}
   </Card>;
 }

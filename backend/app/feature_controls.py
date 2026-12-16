@@ -28,11 +28,17 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "TongueSwap=glow.tongueSwap TripPlanner=hush.tripPlanner TwoTruthsRound=glow.twoTruths VibeSwap=glow.vibeSwap VoteToPin=hush.voteToPin "
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
-NOBODY = {"adStoryPages",      # how many pages a story ad may have: the same for every business (routes_ad_creatives.format_limits)
+NOBODY = {"rentalRecord",      # a rental's papers and return record: one rule for both sides of a booking (mobility.py)
+          "brandDesk",     # staff: one section for every brand (brand_desk.py)
+          "quietAccount",  # staff: an account reads but does not post for some days; asked when a report is decided (suspend_days.py)
+          "jobsDesk",      # staff: holding back or waking an automatic job (job_control.py)
+          "rajiSources",      # the hourly round reads the admin's pages for everybody (raji_trust.read_pages); whether an answer shows its source is asked per person
+          "adStoryPages",      # how many pages a story ad may have: the same for every business (routes_ad_creatives.format_limits)
           "travelBookLinks",      # is a station's own site shown: asked while a place is written out, no person in it (travel._site)
           "financeRepeating",      # staff: one line on the money page (statements.py)
           "adminFindById",      # staff: the admin search bar opens an account or order by its ID (admin_exact.py)
           "keyNotices",      # staff: a notice before the last day of a key (key_notice.py, a clock)
+          "rootedWarning",      # staff: the pinning page says if the warning is on (app_packages.py); no person in it
           "shopReviewAsk",      # the shop's clock asks once for a review; the person's own "don't ask me" is shop_me.wants
           "makeSend",      # staff's own form and the clock that sends (make_send.py)
           "adsSetAside",      # a money rule of the business account, asked when a campaign is sent (campaign_budget.aside_on)
@@ -46,7 +52,7 @@ NOBODY = {"adStoryPages",      # how many pages a story ad may have: the same fo
     "installTrack", "adworks.testEvents", "brandDrops", "colourSearch", "gifLibrary", "groupMediaLinks", "liveSupport", "realmark", "sealsGlow",
     "sealsHush", "short_id", "trust", "adCallButton", "businessBuzz", "feedStats", "jobApplicationsExpire", "mediaSizes", "meetingPages", "phoneAccounts",
     "publicSite.business", "featureRulesBusiness", "searchTop", "storeRevoke", "supportProblems", "suspendDays",
-    "joinAlerts", "nearCopies", "translation", "certPinning", "e2eeDeviceCheck", "dropAlerts", "pageFollow", "landingHelpAsk",
+    "joinAlerts", "nearCopies", "sameVideo", "qualifiedViews", "translation", "certPinning", "e2eeDeviceCheck", "dropAlerts", "pageFollow", "landingHelpAsk",
     # bg vibeloop9, 6 Dec (checked one by one): platform-wide, asked before or without a person: the public ad library page and API, the link
     # recheck and business webhook jobs, the ad group / pool / zone / coupon routes' own on-check, new partner roles, the upload health gate (server state)
     "adCoupons", "adminFindById", "keyNotices", "adGroups", "adPools", "adZones", "adworks.adLibrary", "adworks.adLibraryPublic", "adworks.linkRecheck", "bizWebhooks",

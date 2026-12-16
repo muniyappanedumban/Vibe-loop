@@ -10,7 +10,7 @@ import pathlib, re
 APP_ROUTES = {
     "AllBusiness",      # Growth 05 (businessList OFF)
     "ShopCase", "ShopCases",
-    "LunchWeek", "RjiAds", "ShopHome",
+    "LunchWeek", "RjiAds", "ShopHome", "RjiSites",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
     "ShopHome", "ShopCase", "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
     "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack", "ShopParcel", "HelpNow", "LiftWork", "LiftVehicles",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)
@@ -19,9 +19,11 @@ APP_ROUTES = {
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
     "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "MessagePlans", "BusinessMessages", "BusinessWeek", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
     "HomeBooking", "HomeSetup", "HomeRequests", "HomeRequests",      # home_services.py: a visit, the helper's own page
+    "TravelRequests", "TravelListings",      # mobility.py
     "ShopPrints", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
+    "MyWork", "Institutions",      # employees.py, institutions.py (extras/index.ts)
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
-    "BusinessComplain", "BusinessCases", "OwnApp", "OwnFamily",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
+    "BusinessComplain", "BusinessCases", "OwnApp", "OwnFamily", "FamilyPeople",      # own_apps.py, own_people.py: our own apps (extras/index.ts)
     "LiftOrder",      # lift.py: the person's order (extras/index.ts)
     "CreatorTeam",      # L1557 creator_team.py invite notice; App.tsx needs('creatorTeams', CreatorTeam)
     "CompanyEnquiry", "HiringApplication", "HiringJob", "HiringNewJob", "Meeting", "Meetings", "OrgEnquiries", "ProProfile", "ProVerify",
@@ -64,7 +66,7 @@ APP_ROUTES = {
     "VoteToPin", "WakeUpBuddy", "WanderList", "WanderListEdit", "WanderLists", "WatchParty", "WatchQueue", "Wellbeing", "WishShelf", "Work", "WorkWithMe",
     "WorkoutPair", "BusinessHome", "CreatorPlan", "Trip", "Trips", "Applicants", "MyApplications", "MyMeetings", "OrgEnquiries", "ProProfile", "ProVerify",      # hiring, meetings and companies (screens/Jobs.tsx, screens/pro)
     "RjiAds",      # pushOpen.ts ROUTE_ALIAS: opens BusinessCampaign
-    "RjiAi", "RjiInbox", "RjiTasks", "RjiShield", "RjiStudio", "RjiSupport", "RjiRules", "RjiIntegrations", "RjiPlans", "RjiSettings", "RjiWrite", "RjiPhone", "RjiVision", "RjiTeam", "RjiLearn", "RjiTools",      # R192 RAJI screens (mobile/src/navigation/routes.ts; registered behind features.rji)
+    "RjiAi", "RjiInbox", "RjiTasks", "RjiShield", "RjiStudio", "RjiSupport", "RjiRules", "RjiIntegrations", "RjiPlans", "RjiSettings", "RjiWrite", "RjiPhone", "RjiVision", "RjiTeam", "RjiLearn", "RjiTools", "RajiPictures",      # R192 RAJI screens (mobile/src/navigation/routes.ts; registered behind features.rji)
 }
 
 # Routes the server writes that the app has no screen for at R114. The d6db847e6 port does not touch them (outside its scope);
