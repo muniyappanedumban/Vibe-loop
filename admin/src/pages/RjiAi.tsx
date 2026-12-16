@@ -351,16 +351,17 @@ export function RjiAi() {
 }
 
 /** Catch me up, Talk to RAJI and the marketing helper (16 Dec): the admin's limits. The three switches are on the Switches page: rajiCatchUp, rajiTalk, rajiMarketing. */
-type Extra = { papersPerDay: number; catchPerDay: number; catchMin: number; talkMinutes: number; ideasPerDay: number; notAllowed: string[] };
+type Extra = { folders: number; foldersBy: Record<string, number>; papersPerDay: number; catchPerDay: number; catchMin: number; talkMinutes: number; ideasPerDay: number; notAllowed: string[] };
 function RajiExtra() {
   const { Card } = KIT;
   const [x, setX] = useState<Extra | null>(null); const [err, setErr] = useState('');
   useEffect(() => { api<Extra>('/admin/raji/extra').then(setX).catch(e => setErr(e?.message ?? 'Could not load')); }, []);
   const save = (body: Partial<Extra>) => { setErr(''); api<Extra>('/admin/raji/extra', { method: 'PUT', body }).then(setX).catch(e => setErr(e?.message ?? 'Not saved')); };
-  const num = (k: 'papersPerDay' | 'catchPerDay' | 'catchMin' | 'talkMinutes' | 'ideasPerDay', label: string) => x && <tr><td>{label}</td><td><input key={x[k]} className="narrow" type="number" aria-label={label} defaultValue={x[k]} onBlur={e => Number(e.target.value) !== x[k] && save({ [k]: Number(e.target.value) })} /></td></tr>;
+  const num = (k: 'folders' | 'papersPerDay' | 'catchPerDay' | 'catchMin' | 'talkMinutes' | 'ideasPerDay', label: string) => x && <tr><td>{label}</td><td><input key={x[k]} className="narrow" type="number" aria-label={label} defaultValue={x[k]} onBlur={e => Number(e.target.value) !== x[k] && save({ [k]: Number(e.target.value) })} /></td></tr>;
   return <Card title="Catch me up, Talk to RAJI, marketing helper">
-    <p className="muted">All three start OFF: switch them on with rajiCatchUp, rajiTalk and rajiMarketing. Summaries are made on the person's phone; the server never sees a word of them.</p>
-    {x ? <table className="tbl"><tbody>{num('catchPerDay', 'Catch me up: uses a day, per person')}{num('catchMin', 'Catch me up: smallest number of unread')}{num('talkMinutes', 'Talk to RAJI: minutes a day, per person')}{num('ideasPerDay', 'Marketing helper: ideas a day')}{num('papersPerDay', 'RAJI reads a paper: papers a day, per person')}
+    <p className="muted">All three start OFF: switch them on with rajiCatchUp, rajiTalk and rajiMarketing. Folders: rajiFolders. Drafts from a paper: rajiPaperDrafts. Summaries are made on the person's phone; the server never sees a word of them.</p>
+    {x ? <table className="tbl"><tbody>{num('catchPerDay', 'Catch me up: uses a day, per person')}{num('catchMin', 'Catch me up: smallest number of unread')}{num('talkMinutes', 'Talk to RAJI: minutes a day, per person')}{num('ideasPerDay', 'Marketing helper: ideas a day')}{num('papersPerDay', 'RAJI reads a paper: papers a day, per person')}{num('folders', 'RAJI folders: how many a person may have')}
+      {(['free', 'plus', 'pro', 'business', 'enterprise'] as const).map(t => <tr key={t}><td>RAJI folders with the plan {t[0].toUpperCase() + t.slice(1)} (empty: the number above)</td><td><input key={x.foldersBy[t] ?? ''} className="narrow" type="number" min={1} aria-label={`RAJI folders, plan ${t}`} defaultValue={x.foldersBy[t] ?? ''} onBlur={e => { const { [t]: was, ...rest } = x.foldersBy, n = Number(e.target.value); if (n !== (was ?? 0)) save({ foldersBy: n > 0 ? { ...rest, [t]: n } : rest }); }} /></td></tr>)}
       <tr><td>Words not allowed in an ad (one on each line)</td><td><textarea key={x.notAllowed.join()} aria-label="words not allowed" rows={4} defaultValue={x.notAllowed.join('\n')} onBlur={e => e.target.value !== x.notAllowed.join('\n') && save({ notAllowed: e.target.value.split('\n') })} /></td></tr></tbody></table> : !err && <p className="muted">Loading…</p>}
     {err && <p role="alert">{err}</p>}</Card>;
 }

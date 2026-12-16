@@ -10,7 +10,7 @@ This file holds what they need from the server; each extends a part that was the
   GET/PUT /admin/raji/extra {catchPerDay, catchMin, talkMinutes, ideasPerDay, notAllowed}      · GET /raji/marketing · POST /raji/marketing/words"""
 import datetime as dt
 import re
-from typing import Literal
+from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -29,7 +29,7 @@ for _k, _needs in (("rajiCatchUp", ["rji", "hushCatchUp"]), ("rajiMarketing", ["
 router = APIRouter(tags=["raji"])
 NS, KEY = "rji", "rajiExtra"
 STAFF = perm("config"); DAY = 86_400_000; IST = dt.timezone(dt.timedelta(minutes=330))
-DEFAULTS = {"catchPerDay": 5, "catchMin": 30, "talkMinutes": 10, "ideasPerDay": 3, "papersPerDay": 10, "notAllowed": ["guaranteed", "100%", "number one", "no. 1", "cure", "lifetime", "risk free"]}      # words a marketing idea may NOT use: the opposite of a promise (NO_PROMISE)
+DEFAULTS = {"catchPerDay": 5, "catchMin": 30, "talkMinutes": 10, "ideasPerDay": 3, "papersPerDay": 10, "folders": 20, "foldersBy": {}, "notAllowed": ["guaranteed", "100%", "number one", "no. 1", "cure", "lifetime", "risk free"]}      # words a marketing idea may NOT use: the opposite of a promise (NO_PROMISE)
 
 def config(db: Session) -> dict:
     r = db.get(M.KV, (NS, KEY)); return {**DEFAULTS, **{k: v for k, v in dict((r.value if r else None) or {}).items() if k in DEFAULTS}}
@@ -171,6 +171,7 @@ def map_points(b: PointsIn, u: M.User = Depends(write_limit("assistant")), db: S
 # ---------------- admin ----------------
 class ExtraIn(BaseModel):
     catchPerDay: int | None = Field(default=None, ge=0, le=100); catchMin: int | None = Field(default=None, ge=5, le=1000); talkMinutes: int | None = Field(default=None, ge=0, le=600)
+    folders: int | None = Field(default=None, ge=1, le=500); foldersBy: dict[Literal["free", "plus", "pro", "business", "enterprise"], Annotated[int, Field(ge=1, le=500)]] | None = None      # how many folders one person may have; foldersBy: another number for a plan, {} = the same for all
     papersPerDay: int | None = Field(default=None, ge=0, le=200); ideasPerDay: int | None = Field(default=None, ge=1, le=10); notAllowed: list[str] | None = Field(default=None, max_length=100)
 
 @router.get("/admin/raji/extra")

@@ -253,9 +253,10 @@ import { RjiOutreach } from '../RjiOutreach';
 Object.assign(ADDON_SCREENS, { RjiOutreach })      // RAJI Outreach (features.rjiOutreach, OFF)
 import { RajiTalk } from '../RajiTalk';
 import { RajiPaper } from '../RajiPaper';
+import { RajiFolders } from '../RajiFolders';
 import { BoardParts, KnownAboutMe, ReadStory, Reads } from '../Reads';
 Object.assign(ADDON_SCREENS, { BoardParts, KnownAboutMe, ReadStory, Reads });      // the owner's 37 parts, 20 to 23 (all OFF)
-Object.assign(ADDON_SCREENS, { RajiTalk, RajiPaper });      // talk with RAJI, like a call (features.rajiTalk, OFF)
+Object.assign(ADDON_SCREENS, { RajiTalk, RajiPaper, RajiFolders });      // talk with RAJI, like a call (features.rajiTalk, OFF)
 import { RjiPanel } from '../RjiPanel';
 Object.assign(ADDON_SCREENS, { RjiPanel })      // RAJI panel: activity, export, memory, history, reminders, read aloud, plan an edit (features.rji*, OFF)
 import { RajiBusiness } from '../RajiBusiness';

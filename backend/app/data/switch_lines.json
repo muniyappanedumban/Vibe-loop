@@ -3675,6 +3675,14 @@
     "name": "Speak over RAJI",
     "line": "In Talk to RAJI, RAJI stops by itself when it hears the person speak. It happens on the phone; no sound is sent or kept."
   },
+  "rajiFolders": {
+    "name": "RAJI folders",
+    "line": "A folder for one piece of work: chats with RAJI, drafts, films, notes, files, and pages with their older versions. Nothing is copied."
+  },
+  "rajiPaperDrafts": {
+    "name": "RAJI: one paper, three drafts",
+    "line": "What RAJI read on a paper becomes a Hush message, a Glow post and the words of an ad. Nothing is sent, posted or paid by itself."
+  },
   "rajiPaper": {
     "name": "RAJI reads a paper",
     "line": "A photo of a bill or a letter: RAJI says the last day and the amount and offers a reminder. The photo is deleted after."

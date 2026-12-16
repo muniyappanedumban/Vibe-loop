@@ -284,6 +284,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.insert(4, ("rji conversations", lambda: __import__("app.rji_chat", fromlist=["erase"]).erase(db, uid)))   # R192: before "kv by person" takes the list that finds them
     steps.append(("loop offers", lambda: _loop_offers(db, uid)))
     steps.append(("booked sessions", lambda: _sessions(db, uid)))
+    steps.append(("raji folders", lambda: __import__("app.raji_folders", fromlist=["erase"]).erase(db, uid)))
     steps.append(("ads location", lambda: __import__("app.ad_location", fromlist=["erase"]).erase(db, uid)))   # R144
     steps.append(("told for ads", lambda: __import__("app.ad_people", fromlist=["erase"]).erase(db, uid)))
     steps.append(("settled marks", lambda: __import__("app.addons.routes_addons_b15", fromlist=["erase_settled"]).erase_settled(db, uid)))   # R72: "Settled" marks they made on shared cards
