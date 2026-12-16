@@ -87,6 +87,7 @@ ANY = D()
 WHO = E("everyone", "friends", "nobody")
 
 SETTINGS = {
+    "lift": D({"off": L(S)}),     # the kinds of lift this person switched off (lift.py)
     "shop": D({"off": L(S)}),     # the shop's parts this person switched off (shop_me.py)
     "travel": D({"off": L(S)}),   # R154: places and travel switches the person turned off
     "watermark": D({"on": B, "person": B, "date": B, "place": B, "design": S}),      # my own choices about the mark on my posts (watermark.py)
@@ -138,7 +139,7 @@ SHAPES = {"settings": D(SETTINGS, closed={"snapScoreWho": "nobody", "allowDuets"
 SERVER = {"settings": {"restrictedUntil", "suspendedAt", "deleteAt", "deleteRequestedAt", "deleteMovedAt", "deletedAt", "deletedBy", "guardianConsent", "privateChats", "upiIdEnc"}, "social": set()}  # upiIdEnc: chat_upi keeps the UPI ID encrypted on the server; /me never sends it
 # privateChats (CAT10K M028 lock PIN / recovery / unlock hashes) is SERVER: never echoed in /me or settings answers, never in a data export; private_chats.py writes it.
 # OWN_ROUTE: written only by their validated, audited routes; the free-form writers drop them (not refuse: older builds echo everything back).
-OWN_ROUTE = {"settings": {"myAlgo", "repostsDefault", "blinkRepostsOff", "downloadsDefault", "snapScoreWho", "shop", "travel", "placesForYou", "notifyLook", "watermark", "trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "digest", "gamesOff", "discovery", "passport", "aiEnabled", "search", "savedSearches", "stories", "blinkStrangers"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
+OWN_ROUTE = {"settings": {"myAlgo", "repostsDefault", "blinkRepostsOff", "downloadsDefault", "snapScoreWho", "lift", "shop", "travel", "placesForYou", "notifyLook", "watermark", "trustedDevices", "mediaPrefs", "nominee", "personalization", "hush", "push", "privacyRules", "notifRules", "focus", "storageTools", "safeSearch", "allowDuets", "recallClearedAt", "pushPausedUntil", "chatLists", "starLabels", "postDefaults", "digest", "gamesOff", "discovery", "passport", "aiEnabled", "search", "savedSearches", "stories", "blinkStrangers"}, "social": {"adPrefs", "savedSearches", "screenProtect"}}
 CLIENT = {"settings": {"quietHours", "activity", "minPayout", "lang", "language", "showSettingsSearch", "talkMode", "autoSaveOwn", "lowBattery", "moreTools", "ownLook"},
           "social": {"privacy", "reactionPack", "lessons", "reminders", "profileMood", "interests", "onboarding", "vibe", "vibeQuiz", "feedDial"}}
 

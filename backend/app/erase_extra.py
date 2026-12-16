@@ -299,6 +299,7 @@ def run(db: Session, uid: str) -> list[str]:
     steps.append(("typed @ID", lambda: _typed_handle(db, uid)))
     steps.append(("safety notices", lambda: _safety_notices(db, uid)))
     steps.append(("ad conversions", lambda: _conversions(db, uid)))
+    steps.append(("lift", lambda: __import__("app.lift", fromlist=["erase"]).erase(db, uid)))   # what runs is cancelled and the other side told, before the rows are unlinked
     steps.append(("shop", lambda: __import__("app.shop_erase", fromlist=["erase"]).erase(db, uid)))   # before the rows are unlinked: it finds them by the person
     steps.append(("chat orders", lambda: _biz_orders(db, uid))); steps.append(("parts of their boards", lambda: _board_parts(db, uid))); steps.append(("their lunch week", lambda: __import__("app.own_raji", fromlist=["x"]).forget(db, uid))); steps.append(("links by message", lambda: __import__("app.word_link", fromlist=["x"]).forget(db, uid)))
     steps.append(("live tickets", lambda: _live_tickets(db, uid)))

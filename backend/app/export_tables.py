@@ -11,6 +11,8 @@ OWN = {t: cols.split() for t, cols in {
     "shop_orders": "id number way total costs pay_way pay_state place call_on_arrival later_at url at", "shop_order_parts": "id order_id store_id state state_at service total bill_no report_days at",
     "shop_proofs": "part_id step media_url at gone_at", "shop_problems": "id part_id what text media want state answer at",
     "shop_repeats": "id lines every days minute service next_at state at", "shop_plan_uses": "id store_id plan_id state from_at until_at at",
+    "lift_vehicles": "id kind name colour seats photos helmets works per_km parcel_kg state reason opened_at sent_at decided_at at", "lift_trips": "id vehicle_id state from_name from_lat from_lng to_name to_lat to_lng km leave_at seats per_km parcels women at",
+    "lift_answers": "id order_id vehicle_id state price at answered_at", "lift_fees": "id kind order_id vehicle_id amount gst state why at state_at",
     "shop_wallet_lines": "id side kind amount why ref at", "shop_cases": "id about reason penalty answer answer_by state decided_at at",
     "shop_point_lines": "name points ends_at at", "shop_wishes": "product_id at", "shop_tells": "store_id product_id variant_id until at", "shop_banners": "id slot_id kind_id words area store_id from_at until_at unit price in_plan pay_state paid_at state reason decided_at at", "shop_bookings": "id store_id product_id what from_at until_at people state state_at why note at",
     "shop_own_links": "app wanted tell state roles store_id joined_at at", "shop_own_jobs": "app ref side kind state total store_id answer_by at updated_at",
@@ -217,6 +219,7 @@ OWN = {t: cols.split() for t, cols in {
 DROP = {t: cols.split() for t, cols in {
     "shop_own_links": "id user_id ask_enc ask_until token_enc person_hash", "shop_own_jobs": "id link_id user_id asking version body",
     "shop_stores": "owner_id advertiser_id parent_id brand_id settings version", "shop_staff": "user_id", "shop_holds": "id key user_id", "shop_carts": "user_id address_id",
+    "lift_vehicles": "user_id plate_enc plate_hash decided_by", "lift_trips": "driver_id key line free state_code district lat0 lat1 lng0 lng1", "lift_answers": "driver_id", "lift_fees": "once who_id ref",
     "shop_cart_lines": "id user_id", "shop_addresses": "user_id body", "shop_orders": "buyer_id key pay_order_id address repeat_id",
     "shop_order_parts": "seller_id reach quote steps answer_by collect_code door_code code_tries",      # steps name the store's people
     "shop_proofs": "id by_id", "shop_problems": "line_id buyer_id ticket_id", "shop_repeats": "user_id address_id", "shop_plan_uses": "owner_id key pay_order_id",
@@ -313,6 +316,8 @@ DROP = {t: cols.split() for t, cols in {
 
 # Two people in one row: for each side's column, what that side may have. A side that is missing gets nothing, not even that the row exists.
 TWO = {t: {side: cols.split() for side, cols in v.items()} for t, v in {
+    "lift_orders": {"person_id": "id number service state seats from_name from_lat from_lng to_name to_lat to_lng km later_at offer price fee fee_gst women parcel why at", "driver_id": "id number service state seats from_name to_name km later_at price driver_fee at"},
+    "lift_tips": {"person_id": "id about amount way at", "driver_id": "id about amount way at"}, "lift_stars": {"by_id": "id order_id stars words at", "about_id": "id stars words at"},
     "shop_jobs": {"sender_id": "id order_ref work state from_name from_addr from_pin packets at over_at", "buyer_id": "id order_ref work state packets at over_at",
                   "driver_id": "id work state packets cash_paise cash_taken pay_paise at over_at"},      # never the buyer's door to the driver, nor the driver to the buyer
     "loop_battles": {"a_user": "a_post a_loop status ends_at at", "b_user": "b_post b_loop status ends_at at"},
