@@ -173,14 +173,13 @@ def staff_say(db: Session, text: str, now: datetime) -> dict:
     if pick: return {"say": " ".join(one[k] for k in pick), "facts": f}
     return {"say": f"Now {f['running']} running and {f['asking']} looking for a driver. Today {f['done']} finished, {f['ended']} ended with nobody. " + " ".join(one.values()), "facts": f}
 class StaffIn(BaseModel): text: str = Field("", max_length=300); url: str = Field("", max_length=300)
-def _staff_on(db: Session) -> bool:
-    from .realtime import feature
-    return feature(db, None, "rji") is True and feature(db, None, "lift") is True and feature(db, None, "liftRaji") is True
 @router.get("/admin/lift/raji")
-def staff_on(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)): return {"on": _staff_on(db)}
+def staff_on(a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
+    from .realtime import feature
+    return {"on": feature(db, None, "rji") is True and feature(db, None, "lift") is True and feature(db, None, "liftRaji") is True}
 @router.post("/admin/lift/raji")
 def staff(b: StaffIn, a: M.User = Depends(perm("config.read")), db: Session = Depends(get_db)):
-    if not _staff_on(db): raise HTTPException(404, "Not available")
+    if not staff_on(a, db)["on"]: raise HTTPException(404, "Not available")
     heard = ""
     if b.url:
         from .rji_voice import config

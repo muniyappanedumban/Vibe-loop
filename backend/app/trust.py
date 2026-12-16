@@ -60,7 +60,7 @@ DEFAULT = {
     "notices": {"v1": "LoopVib uses the documents you choose only for this check. Staff open them only with a recorded reason. "
                       "Pictures are deleted 30 days after the decision; you can withdraw before the decision."},
     "rules": {p: {} for p in PURPOSES},
-    "seals": {t: {"enabled": False, "glow": True, "hush": True, "ads": False} for t in SEAL_TYPES},
+    "seals": {t: {"enabled": t == "teacher", "glow": True, "hush": True, "ads": False} for t in SEAL_TYPES},      # teacher: its own switch teacherCheck decides
     "lengths": {"1": True, "3": True, "6": True, "12": True},
     # R129: certificates per profession — {id: {label, enabled, items: {doc or check kind: needed|optional|off}}}; shown only to that profession
     "professions": {},
@@ -223,7 +223,7 @@ FIELDS = {"pan": {"name"}, "gstin": {"legalName"}, "udyam": {"legalName"}, "bank
           "charity_reg": {"legalName"}, "selfie": set(),
           "public_proof": {"name"}, "shop_proof": {"legalName"}, "mcmc_certificate": {"legalName"}, "regulator_licence": {"legalName", "council"},
           "fssai": {"legalName", "address"},
-          "vehicle_papers": {"name"}, "vehicle_insurance": {"name"}, "vehicle_photos": set()}      # the shop: who sells food
+          "vehicle_papers": {"name"}, "vehicle_insurance": {"name"}, "vehicle_photos": set(), "teaching_paper": {"name", "school"}}      # the shop: who sells food
 NUMBER = {"pan": r"[A-Z]{5}\d{4}[A-Z]", "udyam": r"UDYAM-[A-Z]{2}-\d{2}-\d{7}", "gstin": r"\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]", "bank": r"\d{9,18}", "passport": r"[A-Z][0-9]{7}",
           "driving_licence": r"[A-Z0-9-]{8,20}", "voter_id": r"[A-Z]{3}\d{7}", "business_reg": r"[A-Z0-9-]{5,30}", "professional_licence": r"[A-Z0-9/-]{3,30}",
           "charity_reg": r"[A-Z0-9/-]{3,30}",
@@ -258,8 +258,9 @@ def add_doc(b: DocIn, u: M.User = Depends(write_limit("trust_write")), db: Sessi
         if b.number: raise HTTPException(422, "For Aadhaar only the last 4 digits are kept: send last4, never the number")
         if not b.last4: raise HTTPException(400, "The last 4 digits of the Aadhaar number")
         number, last4 = None, b.last4
-    elif b.kind in ("selfie", "public_proof", "shop_proof", "vehicle_photos"):
+    elif b.kind in ("selfie", "public_proof", "shop_proof", "vehicle_photos", "teaching_paper"):
         if b.kind == "shop_proof" and len(set(b.files)) != 2: raise HTTPException(400, "Add two pictures: the shop, and a bill or bank statement")
+        if b.kind == "teaching_paper" and not b.files: raise HTTPException(400, "Add a photo or PDF of the paper")
         number, last4 = None, None
     else:
         number = re.sub(r"\s", "", (b.number or "")).upper()
@@ -387,7 +388,10 @@ def ask_check(b: CheckIn, u: M.User = Depends(write_limit("trust_write")), db: S
     if db.scalar(select(TrustCheck.id).where(TrustCheck.user_id == u.id, TrustCheck.kind == b.kind, TrustCheck.status == "in_review").limit(1)): raise HTTPException(409, "You already have this check in review")
     docs = db.scalars(select(TrustDoc).where(TrustDoc.id.in_(b.docs), TrustDoc.user_id == u.id, TrustDoc.status.in_(("added", "in_review", "accepted", "reupload"))).with_for_update()).all()
     if len(docs) != len(set(b.docs)): raise HTTPException(404, "Document not found")
-    oid = _paid_order(db, u, _sku(b), b.orderId)
+    if b.kind == "teacher":
+        from .teacher_check import may_ask
+        may_ask(db, u, docs)
+    oid = None if b.kind == "teacher" else _paid_order(db, u, _sku(b), b.orderId)      # the teacher check never costs anything
     now = M.now_ms(); k = TrustCheck(user_id=u.id, kind=b.kind, slab=b.slab, scope=b.scope, docs=[d.id for d in docs], order_id=oid, at=now)
     db.add(k); db.flush(); ref = _subject(db, u.id)
     for d in docs:
@@ -453,6 +457,7 @@ def seals_for(db: Session, user_ids, side: Literal["glow", "hush"]) -> dict[str,
     c = cfg(db); now, grace = M.now_ms(), int(c["sealGraceDays"]) * DAY; types = c["seals"]
     out: dict[str, list[dict]] = {}; row = set()      # row: there IS a seal of this type, also a hidden, removed or ended one: an old badge never brings it back
     for s in db.scalars(select(TrustSeal).where(TrustSeal.user_id.in_(ids))):
+        if s.type == "teacher": continue      # shown only where somebody teaches (teacher_check.mark)
         row.add((s.user_id, s.type)); t = types.get(s.type) or {}
         if not (t.get("enabled") and t.get(side) and _live(s, now, grace) and s.scope in (side, "both") and (s.show_glow if side == "glow" else s.show_hush)): continue
         out.setdefault(s.user_id, []).append({"type": s.type})
@@ -498,7 +503,7 @@ def catalogue(_ip=Depends(ip_limit("trust_catalogue")), db: Session = Depends(ge
     from .price_book import PriceItem, ensure
     ensure(db); c = cfg(db)
     prices = {p.code: p.price for p in db.scalars(select(PriceItem).where(PriceItem.code.like("trust.%"), PriceItem.active == True))}  # noqa: E712
-    return {"seals": [{"type": t, "glow": v["glow"], "hush": v["hush"]} for t, v in c["seals"].items() if v.get("enabled")],
+    return {"seals": [{"type": t, "glow": v["glow"], "hush": v["hush"]} for t, v in c["seals"].items() if v.get("enabled") and t != "teacher"],      # the tutor's check has its own switch, also per person: the app asks that
             "lengths": [int(k) for k, v in c["lengths"].items() if v], "prices": prices, "notice": c["notice"], "noticeText": c["notices"].get(c["notice"]),
             "aadhaarNote": "Aadhaar: upload the MASKED e-Aadhaar only (UIDAI download with only the last 4 digits showing). A picture with the full number is refused and deleted at once."}
 

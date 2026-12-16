@@ -4709,7 +4709,7 @@
   },
   "ownBills": {
     "name": "My bills",
-    "purpose": "Finished orders and rides of our apps and the shop in one list, by month. PDF and Excel, a list for the office, and sharing a cost in a chat",
+    "purpose": "Finished orders and rides of our apps and the shop in one list, by month. PDF, Excel, a list for the office, and sharing a cost in a chat",
     "category": "future",
     "place": "Me, Create",
     "status": "development"
