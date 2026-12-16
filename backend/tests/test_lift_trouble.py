@@ -85,7 +85,9 @@ def test_each_kind_alone_by_state(lift, monkeypatch, service):
 
 def test_women_only_needs_the_persons_own_word(lift, monkeypatch):
     x = lift; assert post(x, {"id": "x"}, "pick").status_code in (404, 422); want(x, women=True, code=409); monkeypatch.setattr(F, "is_woman", lambda db, u: u.id == x.uid); r = want(x, women=True, code=409); assert r["detail"]["code"] == "nobody"      # no woman drives now
-    monkeypatch.setattr(F, "is_woman", lambda db, u: u.id in (x.uid, x.did)); assert want(x, women=True)["asked"] == 1; monkeypatch.setitem(BASE["features"], "liftWomen", False); want(x, women=True, code=409)
+    monkeypatch.setattr(F, "is_woman", lambda db, u: u.id in (x.uid, x.did)); want(x, women=True, code=409)      # the driver only says so: staff haven't seen the papers
+    with SessionLocal() as db: F.set_woman(db, db.scalar(select(M.User).where(M.User.role == "owner")), x.did, True); db.commit()
+    assert want(x, women=True)["asked"] == 1; monkeypatch.setitem(BASE["features"], "liftWomen", False); want(x, women=True, code=409)
 
 def test_wrong_codes_and_strangers(lift):
     x = lift; x.m.fee = {"amount": 0, "gst": 0}; o = want(x); yes(x, o); p = pick(x, o); do(x, o, "here"); bad = "0000" if p["code"] != "0000" else "1111"
