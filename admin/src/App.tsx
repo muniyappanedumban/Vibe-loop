@@ -128,6 +128,7 @@ import { RefundTools } from './pages/StaffTools';
 import { ReachOverview } from './pages/ReachOverview';
 import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { IncomeDesk } from './pages/IncomeDesk';
+import { BrandBooks } from './pages/BrandBooks';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { FinanceRepeating, FinanceStatements, MoneyPages } from './pages/FinanceHome';
@@ -333,6 +334,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['reach', 'Vibe Reach'],
   ['monetization', 'Earning eligibility'],
   ['creatorincome', 'Creators’ income'],
+  ['brandbooks', 'Books of our brands'],
   ['promocentre', 'Promotion Centre'],
   ['approvals', 'Approvals'],
   ['settingsapprovals', 'Settings Approvals'],
@@ -409,6 +411,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   earlyaccess: 'config.read',
   reach: 'marketing.read',
   monetization: 'finance.read',
+  brandbooks: 'finance.read',
   creatorincome: 'income_rules.read|income_rates.read|income_review.read|income_approve.read|income_fraud.read|income_reports.read',
   sparkboost: 'marketing.read',
   flags: 'config.read',
@@ -3107,6 +3110,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   earlyaccess: EarlyAccess,
   reach: ReachOverview,
   monetization: MonetizationEligibility,
+  brandbooks: () => <BrandBooks />,
   creatorincome: () => <IncomeDesk may={useMay()} />,
   allkeys: AllKeys,
   analytics: AnalyticsPage,

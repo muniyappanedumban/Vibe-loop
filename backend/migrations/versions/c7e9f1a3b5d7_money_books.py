@@ -1,13 +1,13 @@
 """Money books of a person, a family, a business and our own brands, and the bills of a business.
 
 Revision ID: c7e9f1a3b5d7
-Revises: a1c3e5f7b9d2
+Revises: c3e5a7b9d1f4
 """
 from alembic import op
 import sqlalchemy as sa
 
 revision = "c7e9f1a3b5d7"
-down_revision = "a1c3e5f7b9d2"
+down_revision = "c3e5a7b9d1f4"
 branch_labels = None
 depends_on = None
 

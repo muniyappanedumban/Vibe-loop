@@ -394,5 +394,11 @@
  "YourActivity",
  "LiftParcel",
  "ShopStoreManyPictures",
- "EventPlan"
-]
+ "EventPlan",
+"MoneyBook",
+"MoneySetup",
+"MoneyPeople",
+"MoneyBills",
+"MoneyBill",
+"MoneyBillEdit",
+"MoneyBillLook"]

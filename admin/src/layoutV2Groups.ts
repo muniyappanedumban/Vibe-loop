@@ -141,6 +141,7 @@ export const V2_GROUP_OF: Record<string, V2Group> = {
   dailychecks: 'Control',
   monetization: 'People',
   creatorincome: 'People',
+  brandbooks: 'Insight',
   promocentre: 'Growth',
   approvals: 'People',
   settingsapprovals: 'App',
