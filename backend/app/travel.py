@@ -76,13 +76,16 @@ MORE = {"rental": ("travelRental", "Vehicle rental", ("car_rental", "motorcycle_
         "night": ("travelNight", "Night places", ("bar", "pub", "nightclub")), "public": ("travelPublic", "Public spots", ("park", "garden", "beach", "toilets", "drinking_water", "library", "community_centre")),
         "fit": ("travelFit", "Gyms, pools and play areas", ("fitness_centre", "sports_centre", "swimming_pool", "playground")),
         "pets": ("travelPets", "Pets", ("veterinary", "pet", "pet_grooming", "dog_park"))}   # bus and train: the layers above
+# The business list only (all_business, Growth 05): not a layer of the map. Made by scripts/osm_places.py from the same open file
+BUSINESS = {"learn": ("Schools and classes", ("school", "college", "classes")), "repair": ("Repairs and vehicles", ("repair", "vehicle_shop")), "home": ("Home and building", ("home_shop", "home_work", "electronics")), "wear": ("Clothes and jewellery", ("clothes", "tailor", "jewellery")),
+            "care": ("Salons and laundry", ("salon", "laundry")), "office": ("Offices and services", ("office", "it_office", "travel_office")), "more": ("Books, sweets and more", ("books", "bakery"))}
 WHEELS, FUELS, PLUGS = (2, 3, 4), ("petrol", "diesel", "electric", "cng"), ("ccs2", "type2", "socket", "swap", "chademo")
 EMERGENCY = [{"n": "112", "name": "All emergencies"}, {"n": "108", "name": "Ambulance (most states)"}, {"n": "101", "name": "Fire"}, {"n": "181", "name": "Women helpline"},
              {"n": "1033", "name": "Highway help"}, {"n": "1363", "name": "Tourist helpline"}, {"n": "1098", "name": "Child helpline"}]
 HELP_KM = 25.0
 # Road alerts (owner 13 Dec 2026): points only, from the same imported open-data files. A speed limit or a one-way belongs to a stretch of road, not a point, so neither is here.
 ROAD = ("speed_camera", "speed_breaker", "toll", "check_post", "animal_crossing")
-ALL_KINDS = {k for v in KINDS.values() for k in v} | {"aerodrome"} | {k for v in NEAR.values() for k in v} | set(ROAD) | {k for v in MORE.values() for k in v[2]} | {"clinic", "police", "street"}
+ALL_KINDS = {k for v in KINDS.values() for k in v} | {"aerodrome"} | {k for v in NEAR.values() for k in v} | set(ROAD) | {k for v in MORE.values() for k in v[2]} | {k for v in BUSINESS.values() for k in v[1]} | {"clinic", "police", "street"}
 Side = Literal["glow", "hush"]
 REACH = {"travelWays": 5.0, "travelHelp": 5.0}   # km; the others 2
 SHOWN, SAVES = 10, 300
@@ -503,6 +506,7 @@ class TravelSuggestion(Base):
     __table_args__ = (Index("ix_travel_suggestions_state_at", "state", "at"), Index("ix_travel_suggestions_user", "user_id", "state"))
 
 SUGGEST_KINDS = {"shop": "Shop", "convenience": "Small shop", "tea_stall": "Tea stall", "restaurant": "Restaurant", "fuel": "Fuel", "atm": "ATM", "pharmacy": "Pharmacy", "hospital": "Hospital", "viewpoint": "Viewpoint"}
+LIST_KINDS = {"repair": "Repairs", "tailor": "Tailor", "salon": "Salon", "laundry": "Laundry", "clothes": "Clothes", "home_shop": "Home and building", "classes": "Classes", "office": "Office"}      # offered only in the list of businesses, which shows them
 PEOPLE_AREA = "Added by people"      # places staff accepted from people: kept apart, so a city's next file does not wipe them; never listed as a city
 OPEN_MAX = 5                         # notes one person may have waiting
 
@@ -518,7 +522,7 @@ def suggest(b: SuggestIn, side: Side = "glow", u: M.User = Depends(current_user)
     _need(db, u, "travelMap", side); _need(db, u, "travelSuggest", side)
     name = " ".join(b.name.split()); note = " ".join(b.note.split())
     if b.what == "add":
-        if len(name) < 2 or b.kind not in SUGGEST_KINDS: raise HTTPException(422, "Give the place's name and what kind of place it is")
+        if len(name) < 2 or b.kind not in {**SUGGEST_KINDS, **LIST_KINDS}: raise HTTPException(422, "Give the place's name and what kind of place it is")
     else:
         p = _place(db, b.placeId); name = p.name
         if len(note) < 5: raise HTTPException(422, "Say what is wrong, in a few words")
