@@ -120,6 +120,8 @@ def enforce(bucket: str, *keys: str, ip: str = ""):
 WRITE_LIMITS = {
     "shop_link":      (30, 300, 3600),   # products of other stores: each one asks another site for a page
     "shop_case":      (20, 200, 3600),   # "my side" in the shop, and brand papers
+    "licence_price":  (30, 300, 3600),   # an author sets the price for reuse of a post
+    "licence_ask":    (20, 200, 3600),   # asks to use a post, and answers
     "message":        (60, 600, 60),     # chat messages / town messages
     "shop":           (120, 1200, 60),   # the shop: cart, orders, a store's own changes
     "shop_many":      (10, 60, 600),     # a store adds up to 200 products in one call
