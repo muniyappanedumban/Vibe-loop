@@ -966,6 +966,7 @@
   "Play or pause for everyone",
   "RAJI",
   "RAJI: what next?",
+  "Small window",
   "Talk"
  ],
  "*:ChangePassword": [
@@ -3222,6 +3223,12 @@
   "What are we watching?",
   "You"
  ],
+ "*:PartyWindow": [
+  "Close the small window",
+  "Open the party",
+  "Sound off",
+  "Sound on"
+ ],
  "*:Passkeys": [
   "Add a passkey",
   "Keep it",
@@ -4503,6 +4510,13 @@
   "Open the newer one",
   "Save project",
   "Start new"
+ ],
+ "*:StudioTemplates": [
+  "Add videos or photos",
+  "Choose another",
+  "Earlier",
+  "Open it in the editor",
+  "Take out"
  ],
  "*:StudioTools": [
   "As it is",
