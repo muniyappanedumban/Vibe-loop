@@ -51,7 +51,7 @@ def _opening(db: Session, v: V) -> tuple[F | None, dict | None]:
     if row and row.state == "paid": return row, {"amount": row.amount, "gst": row.gst}
     d = db.get(ShopDriver, v.user_id); w = {"person": v.user_id, "service": v.kind, "state": d.state_code if d else None}; w = {k: x for k, x in w.items() if x}
     r = MO.pick(SP.rules(db), "lift_open", w, M.now_ms())
-    if not r or (d and d.decided_at and d.state == "open" and d.decided_at < r.get("from", 0)): return None, None      # already a driver before this fee began
+    if not r or (d and d.decided_at is not None and d.state == "open" and d.decided_at < r.get("from", 0)): return None, None      # already a driver before this fee began
     f = _line(db, "open", v.user_id, v.kind, d.state_code if d else None, None)
     if not f or not f["amount"]: return None, None
     return (row, {"amount": row.amount, "gst": row.gst}) if row and row.state == "due" else (None, f)
@@ -70,7 +70,9 @@ def driver_why(db: Session, uid: str, vehicle: V | None) -> str | None:
 
 def _page(db: Session, u: M.User, f: F, words: str) -> dict:
     from .routes_money import create_order
-    r = create_order(db, u, kind=KIND, ref_id=f.id, creator_id=None, amount=f.amount, currency="INR", provider=None, description=words, on_created=lambda o: setattr(f, "ref", o.id))      # the same open payment again while it can still be paid
+    had = db.get(M.Order, f.ref) if f.ref else None
+    if had and had.status == "created" and had.pay_url and had.amount == f.amount and had.user_id == u.id: return {"payUrl": had.pay_url, "orderId": had.id, "testMode": had.test_mode, "amount": f.amount}
+    r = create_order(db, u, kind=KIND, ref_id=f.id, creator_id=None, amount=f.amount, currency="INR", provider=None, description=words, on_created=lambda o: setattr(f, "ref", o.id))
     return {"payUrl": r["payUrl"], "orderId": r["orderId"], "testMode": r["testMode"], "amount": f.amount}
 
 def _row(db: Session, once: str, **v) -> F:

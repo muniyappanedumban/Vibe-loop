@@ -269,7 +269,7 @@ def report(name: str, day: str = Query(..., max_length=10), kind: str = Query("m
     from .shop_reports import rows
     if name not in PA.REPORTS or name == "cash_book": raise HTTPException(404, "No such report")
     w = SA.where_of(db, a)
-    if not w.all and name in ("plans", "opening", "services", "driver_earnings", "driver_deductions", "to_drivers", "lifts"): raise HTTPException(403, "This report is about all of India, and your access covers some places only")
+    if not w.all and name in ("plans", "opening", "services", "driver_earnings", "driver_deductions", "to_drivers", "lifts", "lift_driver"): raise HTTPException(403, "This report is about all of India, and your access covers some places only")
     x, y = PA.period(kind, day, to); rs = rows(db, name, x, y, near=w.sql(ST.state_code, ST.district))
     if format != "json": audit(db, a.handle, "shop.reports.download", f"{name} {kind} {day} {format}"); db.commit()
     return SP.file(name, rs, format, f"shop-{name}-{day}")
