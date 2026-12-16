@@ -1,0 +1,9 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { nowWords, pageWords, placeWords, seenBy, toPaise } from '../src/joinModel';
+test('an amount is paise between ₹1 and ₹1,00,000, or nothing', () => { assert.equal(toPaise('20'), 2000); assert.equal(toPaise('19.5'), 1950); for (const s of ['', '0', '0.5', '-3', '1e3', '200000', '1.234']) assert.equal(toPaise(s), null, s); });
+test('what a person pays now', () => { const k = { on: true, active: true, price: 2000, rules: 0 }; assert.equal(nowWords(k), '₹20'); assert.match(nowWords({ ...k, on: false }), /switch is off/); assert.match(nowWords({ ...k, active: false }), /no amount yet/); assert.match(nowWords({ ...k, active: false, rules: 1 }), /except/); });
+test('nothing chosen = nobody pays', () => { const p = { all: false, states: [], zones: [], districts: [], cities: [], pins: [] }; assert.match(placeWords(p), /nobody pays/); assert.equal(placeWords({ ...p, states: ['TN'] }), 'States: TN'); });
+test('the main switch wins over every kind', () => { const k = { on: true, some: false, paused: false }; assert.equal(seenBy(false, k), 'Nobody sees it'); assert.equal(seenBy(true, k), 'Everybody'); assert.match(seenBy(true, { ...k, paused: true }), /nobody can pay/); assert.match(seenBy(true, { ...k, on: false, some: true }), /Only where/); assert.equal(pageWords(1440), '1 day'); assert.equal(pageWords(90), '90 minutes'); });
+test('a switch can not go on while a text is missing, and prices keep their second yes', () => { const s = readFileSync(new URL('../src/pages/JoiningFees.tsx', import.meta.url), 'utf8'); for (const w of ['j.missing.length > 0', 'PendingPublish', '/admin/prices/publish', 'Google may ask for its own billing', 'Children would be asked for money']) assert.ok(s.includes(w), w); });

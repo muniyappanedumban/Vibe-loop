@@ -70,3 +70,33 @@ def test_asking_papers_and_who_decides(client, admin, riya):
 
 def test_a_month_ends_where_the_edition_ends():
     m, a, b = SA._month("2026-12"); assert (b - a) == 31 * DAY and SA._month("2027-01")[1] == b
+
+
+def test_a_level_that_costs_something(client, admin, riya, monkeypatch):
+    """Nothing opens before the gateway told the server; a late or second message changes nothing; the money back takes the days away; switch off: nobody is asked."""
+    from types import SimpleNamespace as NS_
+    me = client.get("/me", headers=riya).json()["id"]; _proved(me, True); cost = {"creator": {"amount": 9900, "gst": 1510, "place": None}}; made = []
+    def start(db, u, kind, ref, seen):
+        if seen != cost[kind]["amount"]: raise SA.HTTPException(409, "price_changed")
+        made.append(NS_(id=f"ord_e{len(made)}", user_id=u.id, ref=ref)); return {"orderId": made[-1].id, "payUrl": "x", "testMode": True, "amount": seen}
+    monkeypatch.setattr(SA, "_fee_mod", lambda: NS_(quote=lambda db, u, k: cost.get(k), start=start)); monkeypatch.setattr(SA, "_payable", lambda db, u: True)
+    cfg(client, admin, {"features": {"specialAccounts": True}}); was = [{k: v for k, v in x.items() if k != "people"} for x in client.get("/admin/special/levels", headers=admin).json()["items"] if x["name"] != "Creator paid"]
+    new = {"name": "Creator paid", "kinds": ["creator"], "tools": ["priority_support"], "open": True, "fee": "creator", "feeDays": 30, "auto": True, "needs": {"phone": False, "email": False, "papers": False}, "terms": "Be fair"}
+    r = client.put("/admin/special/levels", headers=admin, json={"items": [*was, new], **WHY}); assert r.status_code == 200, r.text; lid = r.json()["items"][-1]["id"]
+    def told(o, f=SA.paid):
+        with SessionLocal() as db: f(db, o); db.commit()
+    for on in (False, True):
+        cfg(client, admin, {"features": {"specialAccounts": True, "joinEditions": on}})
+        l = next(x for x in client.get("/me/special", headers=riya).json()["open"] if x["id"] == lid); assert (l["fee"] is not None) is on and l["auto"] is on      # switch off: it goes through staff, never free by itself
+    ask = lambda **k: client.post("/me/special/ask", headers=riya, json={"level": lid, "kind": "creator", **k})      # noqa: E731
+    assert ask().status_code == 409; e = ask(agree=True).json(); assert e["state"] == "proof" and e["missing"] == ["fee"] and not _has(me, "priority_support")
+    pay = lambda a: client.post(f"/me/special/{e['id']}/pay", headers=riya, json={"amount": a}); assert pay(100).status_code == 409 and pay(9900).status_code == 200 and not _has(me, "priority_support")      # noqa: E731
+    state = lambda: next(x for x in client.get("/me/special", headers=riya).json()["items"] if x["id"] == e["id"])      # noqa: E731
+    told(made[0]); first = state(); assert first["state"] == "on" and _has(me, "priority_support") and pay(9900).status_code == 409      # nothing to pay twice
+    told(made[0]); assert state()["paidUntil"] == first["paidUntil"]
+    told(made[0], SA.back); told(made[0], SA.back); assert state()["state"] == "proof" and not _has(me, "priority_support"); told(made[0]); assert state()["state"] == "proof"      # what went back never opens again
+    assert pay(9900).status_code == 200; client.post(f"/me/special/{e['id']}/leave", headers=riya); told(made[1]); assert state()["state"] == "left" and not _has(me, "priority_support")
+    from app.account_kinds import rows
+    with SessionLocal() as db: assert any(x["id"] == f"level:{lid}" and "without a staff yes" in x["starts"] for x in rows(db))
+    assert client.get("/admin/account-kinds", headers=riya).status_code == 403
+    bad = client.put("/admin/special/levels", headers=admin, json={"items": [*was, {"name": "Brand self", "kinds": ["brand"], "fee": "brand", "auto": True}], "reason": "a try by test"}); assert bad.status_code == 400; cfg(client, admin, {"features": {"specialAccounts": False, "joinEditions": False}})

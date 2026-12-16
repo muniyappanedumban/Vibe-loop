@@ -78,6 +78,7 @@ import { SpecialDesk } from './pages/SpecialDesk';
 import { TeamDesk } from './pages/TeamDesk';
 import { BrandFigures } from './pages/BrandFigures';
 import { RjiAi } from './pages/RjiAi';
+import { JoiningFees } from './pages/JoiningFees';
 import { PublicWebsite } from './pages/PublicWebsite';
 import { ProfessionCertificates } from './pages/ProfessionCertificates';
 import { StudioAdmin } from './pages/StudioAdmin';
@@ -112,7 +113,7 @@ import { MotionGraphics } from './pages/MotionGraphics';
 import { VibeMarks } from './pages/VibeMarks';
 import { StickerPacks } from './pages/StickerPacks';
 import { HookTemplatesPage } from './pages/HookTemplates';
-import { MoneyCurrencies, MoneyPauses, RefundRequests } from './pages/RefundRequests';
+import { MoneyCurrencies, RefundRequests } from './pages/RefundRequests';
 import { PlaceLanguages, PlacePayoutShares } from './pages/PlaceRules';
 import { DisputeReview, LinePicker, type MediaLine } from './pages/MoneyReview';
 import { Translations } from './pages/Translations';
@@ -268,6 +269,7 @@ export const PAGES = [  // one page per line: new pages are new lines, so parall
   ['accessdesk', 'Access & Credits'],
   ['special', 'Special Accounts'],
   ['team', 'Our team'],
+  ['joinfees', 'Joining and fees'],
   ['rjiai', 'RAJI'],
   ['subsdesk', 'Subscriptions'],
   ['safetyrules', 'Blocked content'],
@@ -472,6 +474,7 @@ const PAGE_PERM: Partial<Record<string, string>> = {  // one entry per line
   accessdesk: 'config.read',
   special: 'users.read',
   team: 'staff_people.read|finance.write',
+  joinfees: 'finance.read',
   rjiai: 'config.read',
   subsdesk: 'finance.read',
   safetyrules: 'moderation.read',
@@ -2634,7 +2637,7 @@ function RefundsPage() {
             {x.status === 'processing' && !x.providerRef && <div className="row end"><small className="muted">No clear answer. Only if the gateway lists it as failed, and always with a second person:</small><button className="btn sm ghost" disabled={busy} onClick={() => mark(x.id, 'failed')}>Ask to mark it failed</button></div>}</td></tr>)}
       </tbody></table> : <p className="empty">No refunds yet.</p>}
     </Card>}</Gate>
-    <MoneyPauses />
+    <Card title="Which payments are open"><p className="small muted">Every kind of payment, its switch, its times and the stop for a problem are on one page.</p><a className="btn sm ghost" href="#/joinfees">Joining and fees</a></Card>
     <MoneyCurrencies />
     <PlacePayoutShares />
   </>;
@@ -3228,6 +3231,7 @@ const VIEWS: Record<Slug, () => ReactNode> = {  // one page per line (sorted): a
   accessdesk: AccessDesk,
   special: SpecialDesk,
   team: TeamDesk,
+  joinfees: JoiningFees,
   rjiai: RjiAi,
   subsdesk: SubscriptionsDesk,
   safetyrules: SafetyRules,

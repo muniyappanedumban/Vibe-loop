@@ -1455,6 +1455,7 @@ from . import store_revoke; app.include_router(store_revoke.router)
 from . import search_pause; app.include_router(search_pause.router)
 from . import error_codes; error_codes.install(app)
 from . import business_site; app.include_router(business_site.router)
+from . import account_kinds; app.include_router(account_kinds.router)  # what each kind of account gets: read only
 from . import biz_webpage, biz_extra; app.include_router(biz_webpage.router); app.include_router(biz_extra.router)  # a business's website page; suppliers, places, "I am coming" (bizWebPage, bizSuppliers, bizPlaces, bizEvents, OFF)
 from . import blink_order; app.include_router(blink_order.router)
 from . import ideas; app.include_router(ideas.router)

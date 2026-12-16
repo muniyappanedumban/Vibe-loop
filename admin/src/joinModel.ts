@@ -1,0 +1,16 @@
+// Joining and fees: the pure part, for node tests.
+export const rupee = (p: number) => `₹${(p / 100).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+export type Kind = { kind: 'join' | 'second' | 'creator' | 'brand'; switch: string; on: boolean; code: string; price: number; active: boolean; draft: { price?: number; active?: boolean } | null; rules: number };
+/** Rupees as typed to paise; null when it isn't an amount between ₹1 and ₹1,00,000. */
+export const toPaise = (s: string): number | null => { if (!/^\d{1,6}(\.\d{1,2})?$/.test(s.trim())) return null; const p = Math.round(Number(s) * 100); return p >= 100 && p <= 10_000_000 ? p : null; };
+/** What a person pays now, in words. */
+export const nowWords = (k: Pick<Kind, 'on' | 'active' | 'price' | 'rules'>): string => !k.on ? 'Free: the switch is off' : k.active && k.price > 0 ? rupee(k.price) : k.rules ? 'Free, except where a place or person has its own price' : 'Free: no amount yet';
+export type Places = { all: boolean; states: string[]; zones: string[]; districts: string[]; cities: string[]; pins: string[] };
+export const LISTS: [keyof Omit<Places, 'all'>, string, string][] = [['states', 'States', 'TN, KA'], ['zones', 'Zones', 'IN-SOUTH'], ['districts', 'Districts', 'Dharmapuri'], ['cities', 'Cities', 'Dharmapuri'], ['pins', 'PIN codes', '636701']];
+/** Where the fee is asked, in words; nothing chosen = nobody pays. */
+export const placeWords = (p: Places): string => p.all ? 'Everywhere in India' : LISTS.map(([k, l]) => p[k].length ? `${l}: ${p[k].join(', ')}` : '').filter(Boolean).join(' · ') || 'Nowhere yet: nobody pays';
+export type PayKind = { kind: string; name: string; switch: string; on: boolean; some: boolean; paused: boolean; page: number; notice: number; grace: number; ways?: string[]; people?: number; amount?: boolean };
+/** Minutes a payment page stays open, in words. */
+export const pageWords = (m: number): string => m >= 1440 && m % 1440 === 0 ? `${m / 1440} ${m === 1440 ? 'day' : 'days'}` : m >= 60 && m % 60 === 0 ? `${m / 60} ${m === 60 ? 'hour' : 'hours'}` : `${m} minutes`;
+/** Where a kind is seen now: the main switch wins, then its own switch, then who it is opened for. */
+export const seenBy = (main: boolean, k: Pick<PayKind, 'on' | 'some' | 'paused'>): string => !main || !(k.on || k.some) ? 'Nobody sees it' : k.paused ? 'Stopped: nobody can pay' : k.on ? 'Everybody' : 'Only where you opened it';

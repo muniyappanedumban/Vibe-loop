@@ -224,7 +224,7 @@ def expiry_loop(stop, every_sec: float = 3600):
         with SessionLocal() as db:
             try: expire_unreviewed(db)
             except Exception: db.rollback(); logging.getLogger("vibeloop").exception("org review expiry failed")
-            for mod, name in (("business_site", "sweep"), ("biz_webpage", "sweep"), ("biz_extra", "forget_gone")):
+            for mod, name in (("business_site", "sweep"), ("biz_webpage", "sweep"), ("biz_extra", "forget_gone"), ("special_accounts", "remind")):
                 try: getattr(__import__(f"app.{mod}", fromlist=[name]), name)(db)
                 except Exception: db.rollback(); logging.getLogger("vibeloop").exception("business pages clean-up failed")
 
