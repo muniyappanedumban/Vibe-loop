@@ -38,7 +38,7 @@ PARTS = {"bizApiTemplates": "message templates", "bizApiEvents": "webhook events
 BASE["features"].setdefault(NAME, False); META[NAME] = ("business", "vibeloop4", "normal", [MASTER])
 for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("business", "vibeloop4", "normal", [NAME])
 router = APIRouter(tags=["business-api"])
-READ = WRITE = perm("config")
+READ = perm("config"); WRITE = perm("config")
 SCOPES = ("send", "templates", "status", "webhooks")
 # What a key is for (owner 15 Dec): each one has its own admin switch, OFF until staff turn it on. Stored in the key's scopes as "p:<name>".
 PURPOSES = ("otp", "alerts", "inbox", "offers", "signin", "payInChat", "raji", "places")

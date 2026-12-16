@@ -13,9 +13,11 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .db import get_db
-from .finance_close import CloseIn, FIN, NS as DAYS, READ, ReopenIn, _on, _today, figures
+from .finance_close import CloseIn, NS as DAYS, ReopenIn, _on, _today, figures
+from .perms import perm
 from .security import audit
 
+FIN = perm("finance"); READ = perm("finance.read")
 router = APIRouter(tags=["finance"]); log = logging.getLogger("vibeloop.payevents")
 GATEWAYS = ("razorpay", "cashfree", "phonepe", "paytm", "payu"); EVENTS = "payevents"; KEEP = 150; ROWS = 50_000
 FN = {"_wh_razorpay": "razorpay", "_wh_cashfree": "cashfree", "_phonepe": "phonepe"}
@@ -115,8 +117,9 @@ def _trial(db, s, e):
     yield ["total", "", _rs(d), _rs(c)]
 
 def _credits(db, s, e):
-    C = M.CreditEntry; yield ["time", "person", "points", "reason", "about", "by"]
-    for r in db.scalars(select(C).where(C.at >= s, C.at < e).order_by(C.at, C.id).limit(ROWS + 1)): yield [_when(r.at), r.user_id, r.delta, r.reason, r.ref or "", r.by]
+    from .credits import entries
+    yield ["time", "person", "points", "reason", "about", "by"]
+    for r in entries(db, s, e, ROWS + 1): yield [_when(r.at), r.user_id, r.delta, r.reason, r.ref or "", r.by]
 
 def _service(db, s, e):
     from .service_credits import ServiceCreditEntry as C

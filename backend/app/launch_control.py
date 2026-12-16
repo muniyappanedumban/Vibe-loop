@@ -15,7 +15,10 @@ from pydantic import Field
 from sqlalchemy.orm import Session
 from . import feature_center as FC, feature_registry as FR, models as M
 from .db import get_db
+from .perms import perm
 from .security import audit
+
+STAFF = perm("config")      # the same right as the Feature Center
 
 router = APIRouter(tags=["admin"])
 PROOF, LAST, MOST = "launchProof", "launchLast", 300
@@ -62,7 +65,7 @@ def rows(db: Session) -> list[dict]:
     return [one(k) for k in sorted(ids)]
 
 @router.get("/admin/launch")
-def page(a: M.User = Depends(FC.STAFF), db: Session = Depends(get_db)):
+def page(a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     items = rows(db); last = _kv(db, LAST)
     return {"items": items, "counts": {s: sum(i["state"] == s for i in items) for s in ("on", "ready", "needs", "no")},
             "last": {"at": last["at"], "by": last["by"], "reason": last["reason"], "n": len(last["keys"])} if last.get("keys") else None}
@@ -71,7 +74,7 @@ class ProofIn(FC.Strict):
     state: Literal["ready", "needs", "no", "clear"]; words: str = Field(default="", max_length=300); reason: str = FC.REASON
 
 @router.put("/admin/launch/{key}")
-def record(key: str, b: ProofIn, a: M.User = Depends(FC.STAFF), db: Session = Depends(get_db)):
+def record(key: str, b: ProofIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .settings_guard import hold_settings
     if key not in FC.ids(): raise HTTPException(404, "Unknown feature")
     words = b.words.strip(); hold_settings(db)
@@ -99,7 +102,7 @@ class OnIn(FC.Strict):
     reason: str = FC.REASON; dryRun: bool = False; keys: list[str] | None = Field(default=None, min_length=1, max_length=MOST)      # keys: what the page showed; anything that stopped being ready since is refused
 
 @router.post("/admin/launch/on")
-def turn_on(b: OnIn, a: M.User = Depends(FC.STAFF), db: Session = Depends(get_db)):
+def turn_on(b: OnIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .settings_guard import hold_settings
     hold_settings(db); items = rows(db); ready = {r["id"]: r for r in items if r["state"] == "ready"}
     if b.keys and (bad := [k for k in b.keys if k not in ready]): raise HTTPException(409, f"Not ready any more: {', '.join(bad)[:200]}. Nothing was changed")
@@ -122,7 +125,7 @@ def turn_on(b: OnIn, a: M.User = Depends(FC.STAFF), db: Session = Depends(get_db
 class UndoIn(FC.Strict): reason: str = FC.REASON
 
 @router.post("/admin/launch/undo")
-def undo(b: UndoIn, a: M.User = Depends(FC.STAFF), db: Session = Depends(get_db)):
+def undo(b: UndoIn, a: M.User = Depends(STAFF), db: Session = Depends(get_db)):
     from .settings_guard import hold_settings
     hold_settings(db); last = _kv(db, LAST)
     if not last.get("keys"): raise HTTPException(409, "There is nothing to undo")

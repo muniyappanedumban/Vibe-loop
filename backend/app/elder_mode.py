@@ -42,12 +42,13 @@ def _chats(db: Session, u: M.User) -> dict[str, str]:
     return {p: c for p, c in out.items() if not blocked_between(db, u.id, p)}
 
 def _out(db: Session, u: M.User) -> dict:
+    from .leaving import gone_for
     from .routes_trust import age_of
     from .adult import birth_of
     v = mine_of(db, u.id); chats = _chats(db, u) if v["people"] else {}; people = []
     for p in v["people"]:
         o = db.get(M.User, p["id"]) if p.get("id") in chats else None
-        if o and not o.suspended: people.append({"id": o.id, "name": o.name, "handle": o.handle, "hue": o.hue, "label": p.get("label") or "", "convId": chats[o.id]})
+        if not gone_for(u, o): people.append({"id": o.id, "name": o.name, "handle": o.handle, "hue": o.hue, "label": p.get("label") or "", "convId": chats[o.id]})
     b = birth_of(u); old = bool(b) and (age_of(b) or 0) >= OFFER_AGE
     return {"on": v["on"], "big": v["big"], "aloud": v["aloud"], "people": people, "emergency": number(db), "offer": bool(setting(db, "elder.offerOver60")) and old and not v["on"] and not v["later"]}
 

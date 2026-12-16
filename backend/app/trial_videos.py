@@ -17,6 +17,7 @@ from .feature_registry import META
 from .security import audit, current_user
 from . import models as M
 
+SHORT, LONG = 24, 168      # hours: the shortest and longest choice in Settings (user_app.py)
 NAME, NS, AUD = "trialVideo", "trialvid", "trial"
 BASE["features"].setdefault(NAME, False); META[NAME] = ("glow", "vibeloop5", "normal", [])
 router = APIRouter(tags=["trial-videos"])
@@ -47,7 +48,7 @@ def check_create(db: Session, u: M.User, video: bool, planned: bool, collab: boo
 
 def begin(db: Session, p: M.Post, u: M.User) -> None:
     from .user_app import limit
-    now = M.now_ms(); db.merge(M.KV(ns=NS, key=p.id, value={"owner": u.id, "at": now, "until": now + limit(db, "limits.trialHours", 72, 24, 168, user=u) * 3_600_000}))
+    now = M.now_ms(); db.merge(M.KV(ns=NS, key=p.id, value={"owner": u.id, "at": now, "until": now + limit(db, "limits.trialHours", 72, SHORT, LONG, user=u) * 3_600_000}))
 
 def may_see(db: Session, p: M.Post, me: M.User) -> bool:
     """For can_see(): one that lost its row, or whose time is over, is nobody's but the author's. The switch OFF closes running ones too."""

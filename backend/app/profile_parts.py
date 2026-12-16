@@ -129,9 +129,10 @@ def passed_on(uid: str, cursor: int = Query(0, ge=0, le=10_000), u: M.User = Dep
 def hush_person(uid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """The same rules as looking up an @ID. No follower numbers here, and the Glow profile only if the person links it."""
     if not (on(db, u, "hushPerson") or on(db, u, "findRequest")): raise HTTPException(404, "Not available")
+    from .leaving import gone_for
     from .routes_identity import lookup
     t = db.get(M.User, uid[:40])
-    if not t: raise HTTPException(404, "No one with that @ID")
+    if gone_for(u, t): raise HTTPException(404, "No one with that @ID")
     who = lookup(t.handle, u, db)
     f = db.get(M.Friend, (u.id, t.id)) if who["friend"] else None
     groups = db.scalars(select(M.Conv).where(M.Conv.group == True, M.has_member(M.Conv.members, u.id), M.has_member(M.Conv.members, t.id)).order_by(M.Conv.last_at.desc()).limit(50)).all() if who["friend"] else []  # noqa: E712

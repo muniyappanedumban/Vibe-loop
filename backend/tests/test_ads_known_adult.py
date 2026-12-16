@@ -56,7 +56,7 @@ def adults_only(S):
 def house_promotions_for_adults(S):
     from types import SimpleNamespace as N
     from app import promo_settings as PS
-    row = N(id="p", brand_id="b", format="banner", segment={"adultsOnly": True}, zone={}, per_user_daily=9, skippable=True, surfaces=["feed"], klass=next(iter(P.LADDER)), priority=1, at=1)
+    row = N(id="p", brand_id="b", format="banner", segment={"adultsOnly": True}, style={}, zone={}, per_user_daily=9, skippable=True, surfaces=["feed"], klass=next(iter(P.LADDER)), priority=1, at=1)
     class Db:
         def scalar(self, q): return 0
         def scalars(self, q): return [row] if "FROM promotions" in str(q).replace("\n", " ") else ["b"]

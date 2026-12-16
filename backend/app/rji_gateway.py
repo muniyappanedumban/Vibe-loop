@@ -74,11 +74,11 @@ def fit(messages: list[dict], num_ctx: int) -> list[dict]:
 
 def run(cfg: dict, model: str, system: str, messages: list[dict], call) -> str | None:
     """call() asks the model once. None = no answer (off, full, resting, failed): the caller falls back to rules."""
-    url, who, feat, tier = cfg["serverUrl"], cfg.get("_who"), cfg.get("_feature") or "other", cfg.get("_tier") or "free"
+    url, asker, feat, tier = cfg["serverUrl"], cfg.get("_who"), cfg.get("_feature") or "other", cfg.get("_tier") or "free"
     if resting(url): _count(cfg, model, feat, tier, refused=1); return None
     local = any(h in url for h in ("127.0.0.1", "localhost"))
     if local and cfg.get("minFreeRamMb") and (ram := free_ram_mb()) is not None and ram < int(cfg["minFreeRamMb"]): _count(cfg, model, feat, tier, refused=1); return None
-    key = hashlib.sha256(json.dumps([who, model, system, messages], ensure_ascii=False, sort_keys=True).encode()).hexdigest() if who else None
+    key = hashlib.sha256(json.dumps([asker, model, system, messages], ensure_ascii=False, sort_keys=True).encode()).hexdigest() if asker else None
     mine = None
     if key:
         with _lock:

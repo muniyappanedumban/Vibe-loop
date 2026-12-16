@@ -61,7 +61,8 @@ def test_every_push_screen_has_its_add_on():
     assert not missing and {*C.SCREENS.values(), *C.CHATS, *C.PUBLIC} <= F.ids()
 
 # names that sound like safety, looked at one by one: each may be closed by a rule
-FINE = {"travelEmergency",   # a new page of help numbers and nearby hospitals; OFF, it still says to call 112. No protection is switched off
+FINE = {"replyPrivately",   # answers a group message in a chat of two; off = no such button, nothing becomes less private
+        "travelEmergency",   # a new page of help numbers and nearby hospitals; OFF, it still says to call 112. No protection is switched off
         "staffGoogleSignIn",   # one more way in for staff; off, they sign in with the password as before. The second step is asked either way
         "magicErase",   # takes things out of a photo, not data
         "webSealOpenApp", "forgotPassword",   # vl5 audit #31: OFF = no self-service reset, as before (support resets); no protection is switched off

@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from . import models as M
 from . import travel as T
 from .db import get_db
+from .perms import perm
 from .ratelimit import write_limit
 from .security import audit, current_user
 
@@ -76,6 +77,7 @@ def around(lat: float, lng: float) -> dict:
                     if (k, w[0]) not in seen: seen.add((k, w[0])); out[k].append(w[1:])
     return out
 
+READ = perm("config"); WRITE = perm("config")      # the same right as Places and travel
 @router.get("/travel/map/city3d")
 def city3d(lat: float = Query(ge=-90, le=90), lng: float = Query(ge=-180, le=180), side: T.Side = "glow", u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     T._need(db, u, "travelMap", side); T._need(db, u, "travelCity3d", side)
@@ -229,10 +231,10 @@ def _view(db: Session) -> dict:
     c = cut(); return {**rules(db), "have": [{"name": n, "box": b} for n, b in c["areas"].items()], "date": c["date"]}
 
 @router.get("/admin/travel/city3d")
-def admin_city3d(a: M.User = Depends(T.READ), db: Session = Depends(get_db)): return _view(db)
+def admin_city3d(a: M.User = Depends(READ), db: Session = Depends(get_db)): return _view(db)
 
 @router.put("/admin/travel/city3d")
-def set_city3d(b: RulesIn, a: M.User = Depends(T.WRITE), db: Session = Depends(get_db)):
+def set_city3d(b: RulesIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     have = cut()["areas"]
     if bad := [c for c in b.cities if c not in have]: raise HTTPException(422, f"No 3D map has been cut for {bad[0][:60]}")
     db.merge(M.KV(ns="settings", key="city3d", value=b.model_dump())); audit(db, a.handle, "travel.city3d", f"{len(b.cities)} cities, moving {b.moving}, {b.perDay} a day, {b.maxSec} s"); db.commit(); return _view(db)

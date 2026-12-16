@@ -21,7 +21,7 @@ from .security import audit, current_user
 for _k in ("adsEarnings", "adsSpendAlert", "adsEventJoin", "adsAccountLimits", "adsTotals"):
     BASE["features"].setdefault(_k, False); META[_k] = ("ads", "vibeloop4", "normal", [])
 router = APIRouter(tags=["ads"])
-FIN, READ = perm("finance"), perm("finance.read")
+FIN = perm("finance"); READ = perm("finance.read")
 JUMP, LIMIT = "ad_spend_jump", "ad_account_limit"
 RULE = {"times": 3, "minPaise": 50_000}      # three times the usual day, and at least ₹500 today
 PARTS = {"campaigns": "Your business can't make or send new campaigns right now.", "topups": "Your business can't add money to its ad wallet right now.", "wallet": "Your ad wallet is on hold, so ads are not shown or charged."}

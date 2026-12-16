@@ -30,6 +30,8 @@ BASE["features"].setdefault(NAME, False); META[NAME] = ("hush", "vibeloop5", "sa
 router = APIRouter(tags=["live-location"])
 
 
+SHORT, LONG = 15, 480      # minutes: the shortest and longest choice in Settings (user_app.py)
+
 def _why_not(db: Session, u: M.User) -> str | None:
     from .adult import is_known_adult
     from .feature_center import may
@@ -47,7 +49,7 @@ def _need(db: Session, u: M.User):
 
 def longest(db: Session, u: M.User) -> int:
     from .user_app import limit
-    return limit(db, "limits.liveLocationMaxMin", 480, 15, 480, user=u)
+    return limit(db, "limits.liveLocationMaxMin", 480, SHORT, LONG, user=u)
 
 def _mine(db: Session, uid: str) -> list[M.KV]:
     return [r for r in db.scalars(select(M.KV).where(M.KV.ns == NS, M.KV.key.startswith(f"{uid}:", autoescape=True))) if r.value.get("until", 0) > M.now_ms() and not r.value.get("end")]
@@ -78,7 +80,7 @@ def stop_all(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 class At(BaseModel):
     lat: float = Field(ge=-90, le=90, allow_inf_nan=False); lng: float = Field(ge=-180, le=180, allow_inf_nan=False)
-class Start(At): minutes: int = Field(ge=15, le=480)
+class Start(At): minutes: int = Field(ge=SHORT, le=LONG)
 
 @router.post("/conv/{cid}/live-location")
 def start(cid: str, b: Start, u: M.User = Depends(write_limit("live_location")), db: Session = Depends(get_db)):

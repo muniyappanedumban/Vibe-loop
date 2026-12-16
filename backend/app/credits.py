@@ -27,6 +27,11 @@ def balance(db: Session, uid: str) -> int:
     return int(db.scalar(select(func.coalesce(func.sum(M.CreditEntry.delta), 0)).where(M.CreditEntry.user_id == uid)) or 0)
 
 
+def entries(db: Session, start: int, end: int, most: int):
+    """The entries of a time, oldest first, for the finance file. Read only."""
+    C = M.CreditEntry; return db.scalars(select(C).where(C.at >= start, C.at < end).order_by(C.at, C.id).limit(most))
+
+
 def _add(db: Session, who: M.User, delta: int, reason: str, ref: str | None, by: str) -> int:
     """The one writer. Locks the person's users row, so two writes can't both pass the >= 0 check."""
     need_credits(db, who)

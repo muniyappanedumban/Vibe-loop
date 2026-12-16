@@ -70,7 +70,7 @@ export function ReachPanel({ body }: { body: object | null }) {
 }
 
 export function VersionsCard({ id }: { id: string }) {
-  const url = `/business/campaigns/${encodeURIComponent(id)}/versions`; const q = useLoad(async () => shows(await loadOptions(), 'versions') ? api<Versions>(url) : null, [id]); const [two, setTwo] = useState<string[]>([]), [days, setDays] = useState(5); const a = useAction();
+  const url = `/business/campaigns/${encodeURIComponent(id)}/two-versions`; const q = useLoad(async () => shows(await loadOptions(), 'versions') ? api<Versions>(url) : null, [id]); const [two, setTwo] = useState<string[]>([]), [days, setDays] = useState(5); const a = useAction();
   const v = q.data; if (!v) return null; const t = v.test; const send = (path: string, body: object) => a.run(async () => { await api(path, { method: 'POST', body }); setTwo([]); q.reload(); });
   return <div className="card" data-mscreen="VersionsCard"><h3>Try two versions</h3>
     {t ? <div aria-live="polite">{t.status === 'running' ? <p className="muted small">Day {t.day} of {t.days}</p> : null}{t.versions.map(x => <div key={x.id}><b>{x.key}: {x.title || 'Ad without a title'}</b>{tapsText(x) ? <><meter min={0} max={Math.max(1, ...t.versions.map(y => y.taps ?? 0))} value={x.taps ?? 0} style={{ display: 'block', width: '100%' }} aria-label={`Version ${x.key}`} /><p className="small">{tapsText(x)}</p></> : null}</div>)}<p>{testText(t)}</p></div> : null}

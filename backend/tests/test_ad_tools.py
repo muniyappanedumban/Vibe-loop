@@ -55,7 +55,7 @@ def test_reach_is_a_range_or_nothing(client, admin, riya, monkeypatch):
 
 
 def test_two_versions(client, admin, riya, monkeypatch):
-    _, cp = setup(client, admin, riya); go_live(client, admin, riya, cp); cid = cp["id"]; url = f"/business/campaigns/{cid}/versions"
+    _, cp = setup(client, admin, riya); go_live(client, admin, riya, cp); cid = cp["id"]; url = f"/business/campaigns/{cid}/two-versions"
     a, b = _ad(client, admin, riya, cid, "Crispy dosa near you"), _ad(client, admin, riya, cid, "Ghee dosa"); c = _ad(client, admin, riya, cid, "Waiting", approve=False)
     assert client.get(url, headers=riya).status_code == 404
     _on(monkeypatch, "adsVersions"); go = lambda **k: client.post(url, json={"a": a, "b": b, "days": 5, **k}, headers=riya)
