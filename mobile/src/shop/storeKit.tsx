@@ -37,7 +37,7 @@ type Door = { to: string; icon: IconName; name: string; page: Parameters<typeof 
 export const DOORS = (): Door[] => [
   { to: 'ShopStoreOneList', icon: 'layers', name: $t(K + 'ol_title', 'All orders in one list'), page: 'orders', sw: 'ownStore' }, { to: 'ShopStoreGrow', icon: 'chart', name: $t(K + 'gr_title', 'Grow my store'), page: 'products', sw: 'ownGrow' },
   { to: 'ShopStoreOrders', icon: 'archive', name: $t(K + 'orders', 'Orders'), page: 'orders' }, { to: 'ShopStoreProducts', icon: 'shop', name: $t(K + 'products', 'Products'), page: 'products' }, { to: 'ShopStoreStock', icon: 'layers', name: $t(K + 'stock', 'Stock'), page: 'stock' },
-  { to: 'ShopStoreKitchen', icon: 'flame', name: $t(K + 'kitchen', 'Kitchen'), page: 'kitchen', sw: 'shopKitchen' }, { to: 'ShopPrints', icon: 'archive', name: $t(K + 'print_jobs', 'Printing'), page: 'visits', sw: 'shopPrint' }, { to: 'ShopBookings', icon: 'calendar', name: $t(K + 'visits', 'Bookings'), page: 'visits', sw: 'shopBookings' },
+  { to: 'ShopStoreKitchen', icon: 'flame', name: $t(K + 'kitchen', 'Kitchen'), page: 'kitchen', sw: 'shopKitchen' }, { to: 'ShopPrints', icon: 'archive', name: $t(K + 'print_jobs', 'Printing'), page: 'visits', sw: 'shopPrint' }, { to: 'HomeSetup', icon: 'home', name: $t('app.home.my_page', 'My own page as a helper'), page: 'visits', sw: 'shopHome' }, { to: 'ShopBookings', icon: 'calendar', name: $t(K + 'visits', 'Bookings'), page: 'visits', sw: 'shopBookings' },
   { to: 'ShopStoreOffers', icon: 'gift', name: $t(K + 'offers', 'Offers'), page: 'offers', sw: 'shopOffers' }, { to: 'ShopStoreMoney', icon: 'wallet', name: $t(K + 'money', 'Money'), page: 'money' },
   { to: 'ShopStoreAlerts', icon: 'bell', name: $t(K + 'alerts', 'Order alerts'), page: 'orders', sw: 'shopRing' }, { to: 'ShopPlans', icon: 'star', name: $t(K + 'plan', 'Plan and level'), page: 'people' },
   { to: 'ShopStorePapers', icon: 'shield', name: $t(K + 'papers', 'Papers'), page: 'people' }, { to: 'ShopStorePeople', icon: 'users', name: $t(K + 'people', 'People'), page: 'people' }, { to: 'ShopStoreLogo', icon: 'palette', name: $t(K + 'logo', 'Name and logo'), page: 'settings', sw: 'shopLogo' }, { to: 'ShopStoreSettings', icon: 'gear', name: $t(K + 'settings', 'Store details'), page: 'settings' },
@@ -45,7 +45,7 @@ export const DOORS = (): Door[] => [
 ];
 /** Printing and bookings are pages of their own: there `id` is one job, so the store goes as storeId. */
 export const doorTo = (to: string, id: string) => (to === 'ShopPrints' || to === 'ShopBookings' ? { storeId: id } : { id });
-export function useDoors(s: MyStore | null): Door[] { const f = useConfig(x => x.cfg.features as any); return s ? DOORS().filter(d => sees(s.role, d.page) && (!d.sw || f[d.sw] === true)) : []; }
+export function useDoors(s: MyStore | null): Door[] { const f = useConfig(x => x.cfg.features as any); return s ? DOORS().filter(d => sees(s.role, d.page) && (d.to !== 'HomeSetup' || s.kind.startsWith('home_')) && (!d.sw || f[d.sw] === true)) : []; }
 
 /** Every page of one store. `page`: its route, to mark it in the menu. */
 export function Frame({ id, page, store, title, sub, right, children, footer }: { id: string; page: string; store: MyStore | null; title: string; sub?: string; right?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode }) {

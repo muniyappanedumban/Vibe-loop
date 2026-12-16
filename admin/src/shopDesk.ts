@@ -18,7 +18,7 @@ export function cellText(c: Cell | undefined): string {
 export const tabPairs = (t: NonNullable<DeskPage['tabs']>): [string, string][] => t.map(x => Array.isArray(x) ? x : [x.key, x.name]);
 
 /** The tabs in the owner's order, one for each group. What is built into this page (@) comes first in its group. Nothing is listed that can't be opened. */
-const ORDER = ['Sellers', 'Products', 'Links', 'Orders', 'Plans and fees', 'Places', 'Delivery people', 'Creators', 'Offers', 'Banners', 'Money', 'Support', 'Switches', 'Staff', 'History'];
+const ORDER = ['Sellers', 'Products', 'Links', 'Orders', 'Home services', 'Plans and fees', 'Places', 'Delivery people', 'Creators', 'Offers', 'Banners', 'Money', 'Support', 'Switches', 'Staff', 'History'];
 export function tabsOf(h: Home): { key: string; name: string; desks: Desk[] }[] {
   const own: Desk[] = [...(h.places ? [{ key: '@places', name: 'Services', group: 'Places' }] : []), ...(h.switches ? [{ key: '@switches', name: 'Switches', group: 'Switches' }, { key: '@must', name: 'Must-have', group: 'Switches' }] : []), ...(h.roles ? [{ key: '@staff', name: 'Staff', group: 'Staff' }] : [])];
   const all = [...own, ...h.desks]; const groups = [...ORDER, ...new Set(all.map(d => d.group).filter(g => !ORDER.includes(g)))].filter(g => all.some(d => d.group === g));

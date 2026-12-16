@@ -61,7 +61,7 @@ export function ShopBook({ navigation, route }: any) {
   </Screen>{toast}</View>;
 }
 
-type Booking = { id: string; side: 'mine' | 'store'; store: { id: string; name: string; address: string }; with: string | null; what: string; service: string | null; price: number | null; at: number; people: number; state: string; why: string | null; note: string; code: string | null; moves: string[]; changeUntil: number; canChange: boolean; missedBefore?: number };
+type Booking = { id: string; home?: boolean; side: 'mine' | 'store'; store: { id: string; name: string; address: string }; with: string | null; what: string; service: string | null; price: number | null; at: number; people: number; state: string; why: string | null; note: string; code: string | null; moves: string[]; changeUntil: number; canChange: boolean; missedBefore?: number };
 /** The person's bookings; with storeId, the ones of that store. */
 export function ShopBookings({ navigation, route }: any) {
   const storeId: string | undefined = route?.params?.storeId; const first: string | undefined = route?.params?.id; const { toast, show } = useToast(); const [past, setPast] = useState(false); const [d, setD] = useState<{ items: Booking[]; more: boolean } | null>(null); const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -84,6 +84,7 @@ export function ShopBookings({ navigation, route }: any) {
       {scan === j.id ? <AskCode title={$t(K + 'came', 'The customer is here')} busy={busy} onCode={code => go(j.id, 'came', { code })} /> : null}
       {moving?.id === j.id ? <><Times storeId={j.store.id} service={j.service!} ahead={moving.o.ahead} closed={moving.o.closed} at={moving.at} onAt={at => setMoving({ ...moving, at })} /><Wrap><Btn small title={$t(K + 'change_ok', 'Change the time')} disabled={busy || !moving.at} onPress={() => go(j.id, 'change', { at: moving.at })} /><Btn small kind="ghost" title={$t(K + 'back', 'Back')} onPress={() => setMoving(null)} /></Wrap></>
         : saying?.id === j.id ? <><Field label={$t(K + 'why', 'Why? The customer sees it.')} value={why} onChangeText={setWhy} maxLength={300} multiline /><Wrap><Btn small kind="danger" title={$t(K + 'send', 'Send')} disabled={busy || why.trim().length < 3} onPress={() => go(j.id, saying.step, { why: why.trim() })} /><Btn small kind="ghost" title={$t(K + 'back', 'Back')} onPress={() => setSaying(null)} /></Wrap></>
+        : j.home ? <Wrap><Btn small title={$t(K + 'open', 'Open')} onPress={() => navigation.navigate('HomeBooking', { id: j.id })} /></Wrap>      /* home services: its own steps and price */
         : <Wrap>{j.moves.includes('yes') ? <Btn small title={$t(K + 'yes', 'Say yes')} disabled={busy} onPress={() => go(j.id, 'yes')} /> : null}
           {j.moves.includes('came') && scan !== j.id ? <Btn small title={$t(K + 'check_in', 'Check the code')} onPress={() => setScan(j.id)} /> : null}
           {j.canChange ? <Btn small kind="ghost" title={$t(K + 'change_ok', 'Change the time')} disabled={busy} onPress={() => change(j)} /> : null}
