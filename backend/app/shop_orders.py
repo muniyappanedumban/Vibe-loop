@@ -16,7 +16,7 @@ PAY: dict = {}          # way -> f(db, u, order) -> what the pay page needs. Emp
 PAY_WAYS = (("cash", "Cash on delivery", "shopCash", "Pay when it comes"), ("upi", "UPI", "shopUpi", None), ("cards", "Card or bank", "shopCards", None))
 # (from, to) -> who: B buyer, S store, D driver, T the clock, A staff
 MOVES = {("placed", "accepted"): "S", ("placed", "refused"): "S", ("placed", "cancelled"): "BTA", ("accepted", "packed"): "S", ("accepted", "cancelled"): "SBA", ("packed", "picked_up"): "DS", ("packed", "delivered"): "S", ("packed", "cancelled"): "A",
-         ("picked_up", "delivered"): "DS", ("picked_up", "came_back"): "DS", ("came_back", "packed"): "S", ("came_back", "cancelled"): "SA"}
+         ("picked_up", "delivered"): "DSB", ("picked_up", "came_back"): "DS", ("came_back", "packed"): "S", ("came_back", "cancelled"): "SA"}
 SAY = {"accepted": ("Order accepted", "is getting your order ready"), "packed": ("Packed", "has packed your order"), "picked_up": ("On the way", "has sent your order"), "delivered": ("Delivered", "delivered your order"), "refused": ("The store can't take this order", "said no"),
        "cancelled": ("Order cancelled", "order is cancelled"), "came_back": ("Your order went back to the store", "has it again")}
 

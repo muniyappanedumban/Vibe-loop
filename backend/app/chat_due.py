@@ -145,4 +145,8 @@ def due_loop(stop, every_sec: int = 10):
             from .shop_drivers import sweep as drivers_over
             drivers_over(db)
         except Exception: log.exception("shop drivers' clock failed"); db.rollback()
+        try:
+            from .shop_send import sweep as parcels_late
+            parcels_late(db)
+        except Exception: log.exception("courier and post: the clock failed"); db.rollback()
         finally: db.close()
