@@ -3558,6 +3558,13 @@
   "Close the camera",
   "Scan the customer’s code"
  ],
+ "*:ShopCorner": [
+  "Add to my picks",
+  "In my picks",
+  "Open my shop",
+  "Opened and bought",
+  "Remove"
+ ],
  "*:ShopPrint": [
   "Accept",
   "Add a file",
