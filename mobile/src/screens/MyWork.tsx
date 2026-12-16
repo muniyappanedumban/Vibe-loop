@@ -12,7 +12,8 @@ import { pickMedia } from '../lib/media';
 import { paiseOf } from '../lib/chatToolRules';
 import { dayOf, dayShort, daysFrom, timeOf } from '../lib/shopBookRules';
 import { uploadTrustFile } from '../lib/trustUpload';
-import { canTakeBack, lastDay, monthWord, openDay, phoneOk, staysAfter, type Job, type Rec } from '../lib/workRules';
+import { PhoneField, storedPhone, validPhone } from '../components/PhoneField';
+import { canTakeBack, lastDay, monthWord, openDay, staysAfter, type Job, type Rec } from '../lib/workRules';
 import { bold, failed, gap, head, useLoad, wrap } from './shop/bits';
 
 const K = 'app.work.', e = encodeURIComponent, DAY = 86_400_000;
@@ -89,6 +90,6 @@ function Ask({ at, busy, run }: { at: string; busy: boolean; run: Run }) {
 
 function Contact({ j, at, busy, run }: { j: Job; at: string; busy: boolean; run: Run }) {
   const [v, setV] = useState({ name: j.contact?.name ?? '', phone: j.contact?.phone ?? '', how: j.contact?.how ?? '' });
-  return <><Text style={head()} accessibilityRole="header">{$t(K + 'contact', 'Who to call in an emergency')}</Text><Card><Field label={$t(K + 'c_name', 'Name')} value={v.name} maxLength={80} onChangeText={name => setV({ ...v, name })} /><Field label={$t(K + 'c_phone', 'Phone number')} value={v.phone} keyboardType="phone-pad" maxLength={17} onChangeText={phone => setV({ ...v, phone })} /><Field label={$t(K + 'c_how', 'Who are they to you? (optional)')} value={v.how} maxLength={40} onChangeText={how => setV({ ...v, how })} />
-    <Text style={[T.small, { marginBottom: S.md }]}>{$t(K + 'c_note', 'Kept locked. Every time the team opens it, that is written down.')}</Text><Btn small title={$t(K + 'save', 'Save')} disabled={busy || v.name.trim().length < 2 || !phoneOk(v.phone)} onPress={() => run(() => call('PUT', `${at}/contact`, { name: v.name.trim(), phone: v.phone.trim(), how: v.how.trim() }), $t(K + 'saved', 'Saved'))} /></Card></>;
+  return <><Text style={head()} accessibilityRole="header">{$t(K + 'contact', 'Who to call in an emergency')}</Text><Card><Field label={$t(K + 'c_name', 'Name')} value={v.name} maxLength={80} onChangeText={name => setV({ ...v, name })} /><PhoneField label={$t(K + 'c_phone', 'Phone number')} value={v.phone} onChange={phone => setV({ ...v, phone })} /><Field label={$t(K + 'c_how', 'Who are they to you? (optional)')} value={v.how} maxLength={40} onChangeText={how => setV({ ...v, how })} />
+    <Text style={[T.small, { marginBottom: S.md }]}>{$t(K + 'c_note', 'Kept locked. Every time the team opens it, that is written down.')}</Text><Btn small title={$t(K + 'save', 'Save')} disabled={busy || v.name.trim().length < 2 || !validPhone(v.phone)} onPress={() => run(() => call('PUT', `${at}/contact`, { name: v.name.trim(), phone: storedPhone(v.phone), how: v.how.trim() }), $t(K + 'saved', 'Saved'))} /></Card></>;
 }
