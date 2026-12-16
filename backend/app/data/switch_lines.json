@@ -15,6 +15,10 @@
     "name": "Round video messages",
     "line": "People can record a short round video and send it in a chat."
   },
+  "homeWidget": {
+    "name": "Home screen widget",
+    "line": "People can put LoopVib on their home screen: new message and alert numbers and a post button, no chat words. Needs the next app version."
+  },
   "liveLocation": {
     "name": "Live location in a chat",
     "line": "A person can share where they are with one chat for a set time. It ends by itself."
@@ -2882,6 +2886,10 @@
   "petWeight": {
     "name": "Pet weight log",
     "line": "The pet's owner writes down the pet's weight over time and sees the list. Only the owner sees it."
+  },
+  "petFamily": {
+    "name": "Share a pet's care",
+    "line": "A pet's owner asks up to five friends or family to help. Each says yes or no, sees the care list, gets its reminders and marks items done."
   },
   "petHelp": {
     "name": "Pet help now",

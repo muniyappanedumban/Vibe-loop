@@ -19,7 +19,7 @@ const PLAYS: [string, string, string][] = [
   ['chat/screens/Chats', 'hush.draft_restored', 'when={draftBack > 0} trigger={draftBack}'],
   ['chat/screens/Chats', 'hush.moment_sent', 'when={me && justNow(msg.at)}'],
   ['chat/screens/Chats', 'hush.moment_opened', 'trigger={!!msg.opened}'],
-  ['chat/screens/Chats', 'hush.album_open', 'when={tapped === x.id}'],
+  ['chat/screens/Chats', 'hush.album_open', 'when={tapped.id === x.id}'],
   ['screens/Memberships', 'glow.r132_creators_price_limit_hint', 'when={noPrice > 0}'],
   ['screens/VideoTimeline', 'glow.r132_studio_editor_trim', 'trigger={e.end - e.start}'],
   ['screens/games16/FootballMatch', 'glow.game_football_pass', "when={a === 'pass' && passed > 0}"],
