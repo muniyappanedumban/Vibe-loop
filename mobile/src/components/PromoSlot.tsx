@@ -1,4 +1,4 @@
-import { Ev } from '../lib/motionEvent';
+import { Ev, Leaving, useLeave } from '../lib/motionEvent';
 // LoopVib's own brand promotions — targeted server-side (global / country / zone / state, time window, placement).
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
@@ -23,7 +23,7 @@ export const badgeText = (label?: string | null, brand?: string | null) => {
 type Promo = { id: string; version?: number; title: string; body: string; kind: string; mediaUrl?: string | null; url?: string | null; deepLink?: string | null; cta?: string | null; label?: string; brand?: string | null; format?: string; media?: any; frames?: any[]; product?: any; ctaAll?: Cta; note?: string | null };
 const SURFACE: Record<string, string> = { home_banner: 'home', feed: 'feed', explore: 'explore', splash: 'launch' };
 export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'feed' | 'chat_list' | 'explore' | 'splash' | 'search' | 'notifications' | 'header' | 'bottombar' | 'raji' | 'webapp' | 'profile' | 'business'; dark?: boolean }) {
-  const on = useConfig(s => s.cfg.features.promos !== false); const [p, setP] = useState<Promo | null>(null); const [hidden, setHidden] = useState(false);
+  const on = useConfig(s => s.cfg.features.promos !== false); const [p, setP] = useState<Promo | null>(null); const [hidden, setHidden] = useState(false); const end = useLeave('both.moment_onetap_70');
   const killed = useConfig(s => (s.cfg as any).promotions?.enabled === false); const route = useRoute(st => st.module);
   const here = useConfig(s => placeOn((s.cfg as any).promotions, SURFACE[placement] ?? placement)); const never = useConfig(s => (s.cfg as any).promotions?.notInterested === true); const [at, setAt] = useState(0);
   useEffect(() => {
@@ -46,24 +46,24 @@ export function PromoSlot({ placement, dark }: { placement: 'home_banner' | 'fee
   if (!on || killed || !here || !p || hidden || inHush()) return null;
   const L = lookOf(p.format, p.media, (p.frames ?? []) as any); const link = linkOf(L.frames[at], p.ctaAll ?? { label: p.cta, url: p.url, deepLink: p.deepLink }, p.product, Platform.OS);
   const tap = () => { if (p.version != null) track(p.id, p.version, 'click'); openLink(link?.to); };
-  const hide = () => { if (p.version != null) track(p.id, p.version, 'hide'); setHidden(true); };
+  const hide = () => end.leave('promo', () => { if (p.version != null) track(p.id, p.version, 'hide'); setHidden(true); });
   const hideT = never ? $t('app.components.PromoSlot.not_interested', 'Not interested') : $t("app.components.PromoSlot.hide", "Hide");
   if (STRIPS.includes(placement)) return <View style={[s.strip, placement !== 'bottombar' && { marginBottom: 10 }]}>
     <Pressable onPress={tap} disabled={!link} accessibilityRole={link ? 'link' : undefined} style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}><Text numberOfLines={1} style={s.badgeT}>{badgeText(p.label, p.brand)}</Text><Text numberOfLines={1} style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 14 }}>{p.title}</Text></Pressable>
     <Pressable onPress={hide} accessibilityRole="button" accessibilityLabel={$t("app.components.PromoSlot.hide_promo", "Hide promo")} style={[s.hide, { marginVertical: 0 }]}><Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>{hideT}</Text></Pressable></View>;
   const media = L.look === 'card' && p.mediaUrl ? (p.mediaUrl.startsWith('/') ? useSession.getState().apiUrl + p.mediaUrl : p.mediaUrl) : null;
   return (
-    <Ev motionKey="glow.promo_banner" kind="slide"><View style={s.wrap}>
+    <Leaving going={end.going.has('promo')}><Ev motionKey="glow.promo_banner" kind="slide"><View style={s.wrap}>
       <LinearGradient colors={['#22389F', '#0E1838']} style={s.card}>
         {media && p.kind === 'video' ? <View style={{ height: 180, borderRadius: 14, overflow: 'hidden', marginBottom: 10 }}><VideoClip uri={media} h={180} /></View> : media ? <Image source={{ uri: media }} style={{ height: 150, borderRadius: 14, marginBottom: 10 }} /> : null}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}><View style={s.badge}><Text style={s.badgeT}>{badgeText(p.label, p.brand)}</Text></View><View style={{ flex: 1 }} /><Pressable onPress={hide} accessibilityRole="button" accessibilityLabel={$t("app.components.PromoSlot.hide_promo", "Hide promo")} hitSlop={10} style={s.hide}><Text style={{ color: 'rgba(255,255,255,.85)', fontWeight: '700' }}>{hideT}</Text></Pressable></View>
-        {L.look !== 'card' ? <PromoLook look={L.look} frames={L.frames} at={at} setAt={setAt} /> : null}
+        {L.look !== 'card' ? <Ev motionKey="both.moment_onetap_69" kind="pop" when={L.look === 'story'}><Ev motionKey="both.moment_onetap_68" kind="slide" when={L.look !== 'carousel'} trigger={at}><PromoLook look={L.look} frames={L.frames} at={at} setAt={setAt} /></Ev></Ev> : null}
         <Text style={s.title}>{p.title}</Text>
         {p.body ? <Text style={s.body}>{p.body}</Text> : null}
         {link ? <Pressable onPress={tap} style={s.cta} accessibilityRole="link"><Text style={{ fontWeight: '700', color: '#0E1838' }}>{link.label || 'Open'}</Text></Pressable> : null}
         {p.note ? <Text style={{ color: 'rgba(255,255,255,.85)', fontSize: 12, marginTop: 8 }}>{p.note}</Text> : null}
       </LinearGradient>
-    </View></Ev>
+    </View></Ev></Leaving>
   );
 }
 const s = liveSheet(() => StyleSheet.create({

@@ -7,7 +7,7 @@ import { Animated, Easing, Image, ImageStyle, StyleProp } from 'react-native';
 import { useMotion, useMotionArt, artUri } from '../lib/motion';
 
 type Kind = 'fade' | 'slide' | 'float' | 'spin';
-export function MotionArt({ slot, motionKey, kind, style }: { slot: string; motionKey: string; kind: Kind; style?: StyleProp<ImageStyle> }) {
+export function MotionArt({ slot, motionKey, kind, style, cover }: { /** fills its place instead of fitting inside it */ cover?: boolean; slot: string; motionKey: string; kind: Kind; style?: StyleProp<ImageStyle> }) {
   const art = useMotionArt(slot); const on = useMotion(motionKey); const v = useRef(new Animated.Value(on ? 0 : 1)).current;
   useEffect(() => {
     if (!art || !on) { v.setValue(1); return; }
@@ -24,5 +24,5 @@ export function MotionArt({ slot, motionKey, kind, style }: { slot: string; moti
     : kind === 'slide' ? { opacity: v, transform: [{ translateX: v.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) }] }
     : kind === 'float' ? { transform: [{ translateY: v.interpolate({ inputRange: [0, 0.5, 1], outputRange: [-4, 4, -4] }) }] }
     : { transform: [{ rotate: v.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] };
-  return <Animated.Image source={{ uri }} accessibilityLabel={art.alt || undefined} accessible={!!art.alt} resizeMode="contain" style={[style as any, anim]} />;
+  return <Animated.Image source={{ uri }} accessibilityLabel={art.alt || undefined} accessible={!!art.alt} resizeMode={cover ? 'cover' : 'contain'} style={[style as any, anim]} />;
 }

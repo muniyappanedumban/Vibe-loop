@@ -1,3 +1,4 @@
+import { Ev } from '../lib/motionEvent';
 import { DuckPicker } from '../components/PostR72';
 // R49 multi-layer timeline (owner pictures): 10 tracks on one time axis; tap an element to move, resize, hide, lock, duplicate,
 // delete or restore it; undo/redo; typed commands (rules, no AI); SRT/VTT export. OFF unless features.videoTimeline is exactly true.
@@ -55,7 +56,7 @@ export function VideoTimeline({ route, navigation }: any) {
         </View></View>)}
     </View></ScrollView>
     {e ? <View style={{ gap: S.sm, marginBottom: S.md }}>
-      <Text style={T.h3}>{TRACK_NAMES[e.track]} · {e.label} · {e.start}s–{e.end}s</Text>
+      <Ev key={e.id} motionKey="glow.r132_studio_editor_trim" kind="pop" trigger={e.end - e.start}><Text style={T.h3}>{TRACK_NAMES[e.track]} · {e.label} · {e.start}s–{e.end}s</Text></Ev>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.xs }}>
         <Chip label="1s earlier" onPress={() => setH(move(h, e.id, -1))} /><Chip label="1s later" onPress={() => setH(move(h, e.id, 1))} />
         <Chip label={$t("app.screens.VideoTimeline.shorter", "Shorter")} onPress={() => setH(resize(h, e.id, 'end', e.end - 1))} /><Chip label={$t("app.screens.VideoTimeline.longer", "Longer")} onPress={() => setH(resize(h, e.id, 'end', e.end + 1))} />
@@ -68,7 +69,7 @@ export function VideoTimeline({ route, navigation }: any) {
       {id && (e.track === 'music' || e.track === 'sfx') && !e.locked ? <View style={{ gap: S.xs }}>
         <Btn small title={adding ? $t("app.screens.VideoTimeline.adding_sound", "Adding the sound…") : e.data?.src ? $t("app.screens.VideoTimeline.other_sound", "Choose another sound") : $t("app.screens.VideoTimeline.choose_sound", "Choose a sound")} icon="music" disabled={!!adding} onPress={() => pickSound(e.id)} style={{ alignSelf: 'flex-start' }} />
         <Text style={T.small}>{bad || (e.data?.src ? $t("app.screens.VideoTimeline.sound_rights", "Use only sound you made or are allowed to use.") : $t("app.screens.VideoTimeline.no_sound_yet", "Nothing is heard until you choose a sound from this phone."))}</Text></View> : null}
-      {e.track === 'captions' ? <Field value={String(e.data?.text ?? '')} onChangeText={v => setH({ ...h, now: { ...h.now, els: h.now.els.map(x => (x.id === e.id && !x.locked ? { ...x, data: { ...x.data, text: v }, label: v || x.label } : x)) } })} placeholder={$t("app.screens.VideoTimeline.caption_text_any_language", "Caption text (any language)")} maxLength={120} /> : null}
+      {e.track === 'captions' ? <Ev key={e.id} motionKey="glow.r132_studio_caption_add" kind="rise"><Field value={String(e.data?.text ?? '')} onChangeText={v => setH({ ...h, now: { ...h.now, els: h.now.els.map(x => (x.id === e.id && !x.locked ? { ...x, data: { ...x.data, text: v }, label: v || x.label } : x)) } })} placeholder={$t("app.screens.VideoTimeline.caption_text_any_language", "Caption text (any language)")} maxLength={120} /></Ev> : null}
     </View> : null}
     {id ? <DuckPicker postId={id} /> : null}
     <Field value={cmd} onChangeText={setCmd} placeholder={$t("app.screens.VideoTimeline.type_an_edit_bigger_captions_make_a_30_s", "Type an edit: bigger captions · make a 30 second version · remove music · add title: …")} maxLength={120} />
@@ -77,7 +78,7 @@ export function VideoTimeline({ route, navigation }: any) {
     </> : null}
     {id ? <TimelineSync id={id} h={h} setH={setH} ask={ask} onOpen={onOpen} onTeaser={url => navigation?.navigate('NewPost', { fromTeaser: { url } })} /> : mode === 'glow' ? <Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.VideoTimeline.try_out", "This page is for trying out and isn't kept. To put cuts, captions and music on your video, post it, then open Edit post, Timeline.")}</Text> : null}
     <View style={{ flexDirection: 'row', gap: S.sm, marginTop: S.md }}><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_srt", "Subtitles (SRT)")} onPress={() => setOut(toSrt(cues()))} /><Btn small kind="ghost" title={$t("app.screens.VideoTimeline.subtitles_vtt", "Subtitles (VTT)")} onPress={() => setOut(toVtt(cues()))} /></View>
-    {out != null ? <View style={{ marginTop: S.sm }}>{!out ? <EmptyArt k="both.r132_screen_filters_captions_empty_art" icon="film" /> : null}<Text selectable style={[T.small, { fontFamily: 'monospace' }]}>{out || 'No captions yet.'}</Text>{out ? <Btn small kind="ghost" title={$t("app.screens.VideoTimeline.share_subtitle_file_text", "Share subtitle file text")} onPress={() => Share.share({ message: out }).catch(() => {})} /> : null}</View> : null}
+    {out != null ? <Ev motionKey="both.r132_screen_filters_captions_enter" kind="rise" style={{ marginTop: S.sm }}>{!out ? <EmptyArt k="both.r132_screen_filters_captions_empty_art" icon="film" /> : null}<Text selectable style={[T.small, { fontFamily: 'monospace' }]}>{out || 'No captions yet.'}</Text>{out ? <Btn small kind="ghost" title={$t("app.screens.VideoTimeline.share_subtitle_file_text", "Share subtitle file text")} onPress={() => Share.share({ message: out }).catch(() => {})} /> : null}</Ev> : null}
   </View></Screen>;
 }
 export type { El };

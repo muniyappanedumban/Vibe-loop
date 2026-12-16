@@ -1,4 +1,5 @@
 // Play/pause, a draggable bar and the time, for VideoClip's `seek` mode. All of its state lives here, so clips without it pay nothing.
+import { Ev } from '../lib/motionEvent';
 import { t as $t } from '../lib/config';
 import { liveSheet } from '../theme/liveSheet';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -43,7 +44,7 @@ export function SeekBar({ player, t, trim, paused, onPaused, onSeek, bottom = 16
       <View {...pr.panHandlers} onLayout={e => { w.current = e.nativeEvent.layout.width; }} style={x.hit} accessible accessibilityRole="adjustable" accessibilityLabel={$t("app.components.SeekBar.position_in_the_video", "Position in the video")} accessibilityValue={{ text: K.label(r, said.current ?? shownT) }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]} onAccessibilityAction={e => to(K.stepBy(r, shownT, e.nativeEvent.actionName === 'increment' ? 1 : -1))}>
         <View pointerEvents="none" style={x.track}><View style={[x.fill, { width: pct }]} /></View>
-        <View pointerEvents="none" style={[x.knob, { left: pct }]} />
+        <View pointerEvents="none" style={[x.knob, { left: pct, backgroundColor: 'transparent' }]}><Ev motionKey="glow.scrub" kind="pop" when={!!hold && hold.at === null} trigger={!!hold && hold.at === null}><View style={[x.knob, { position: 'relative', marginLeft: 0 }]} /></Ev></View>
       </View>
       <Text style={x.time} accessibilityElementsHidden importantForAccessibility="no">{text.replace(' of ', ' / ')}</Text>
     </View>
