@@ -29,6 +29,7 @@ SCREENS = {k: f"addons.{v}" for k, v in (x.split("=") for x in (
     "WakeUpBuddy=hush.wakeUpBuddy WanderList=glow.wanderLists WatchQueue=hush.watchQueue WorkoutPair=hush.workoutPair ").split())}
 # switches the server also asks for itself, without a person (a clock, a bill, a public page): a rule about people would switch them off for everybody
 NOBODY = {"adStoryPages",      # how many pages a story ad may have: the same for every business (routes_ad_creatives.format_limits)
+          "travelBookLinks",      # is a station's own site shown: asked while a place is written out, no person in it (travel._site)
           "financeRepeating",      # staff: one line on the money page (statements.py)
           "adminFindById",      # staff: the admin search bar opens an account or order by its ID (admin_exact.py)
           "keyNotices",      # staff: a notice before the last day of a key (key_notice.py, a clock)
