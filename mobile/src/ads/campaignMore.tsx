@@ -2,9 +2,9 @@
 import React, { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { C, S, T } from '../theme/tokens';
-import { Btn, Card, Field, LoadState, Row } from '../components/UI';
+import { Btn, Card, Chip, Field, LoadState, Row } from '../components/UI';
 import { ApiError, moduleCall } from '../lib/api';
-import { t as $t, useSwitch } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { rupees } from '../lib/billPreview';
 import { downloadFile } from '../lib/downloadPdf';
 import { ageRows, bodyOf, canCopy, canEdit, changesOf, copyBody, deliveryRows, editOf, editProblem, lastAppeal, refused, type AdCamp, type Appeal, type Delivery, type Earned, type Seen, type Step } from '../lib/adMore';
@@ -80,10 +80,10 @@ export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigati
     const now = await call<AdCamp>('POST', '/business/campaigns', copyBody(c, Date.now())); let left = 0;
     const ads = await call<{ creatives: { id: string }[] }>('GET', `${path(c.id)}/creatives`).then(r => r.creatives, () => []);
     for (const a of ads) await call('POST', `/business/creatives/${encodeURIComponent(a.id)}/copy`, { campaignId: now.id }).catch(() => { left++; });
-    navigation.push('BusinessCampaign', { id: now.id }); return left ? $t(K + 'copied_part', 'Copied. {n} of its ads could not be copied.').replace('{n}', String(left)) : $t(K + 'copied', 'Copied as a new draft.'); });
+    navigation.push('BusinessCampaign', { id: now.id, ...(left ? { note: $t(K + 'copied_part', '{n} of the ads could not be copied. Add them again.').replace('{n}', String(left)) } : {}) }); return null; });
   const ran = !['draft', 'pending', 'changes', 'rejected'].includes(c.status);
   return <View style={{ marginTop: S.md }}>
-    <Card><Row icon="chart" title={$t(K + 'more', 'More about this campaign')} sub={open ? undefined : $t(K + 'more_sub', 'Sales, who saw it, history, copy and the report')} onPress={() => setOpen(!open)} /></Card>
+    <Card><Row icon="chart" title={$t(K + 'more', 'More about this campaign')} sub={open ? undefined : !ran ? $t(K + 'more_sub_new', 'Change it, copy it, see what changed') : $t(K + 'more_sub', 'Sales, who saw it, history, copy and the report')} onPress={() => setOpen(!open)} /></Card>
     {!open ? null : <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.md }}>
         {canEdit(c) && !edit ? <Btn small title={$t(K + 'edit', 'Change it')} icon="text" disabled={busy} onPress={() => setEdit(true)} /> : null}
@@ -96,4 +96,15 @@ export function CampaignMore({ c, navigation, onChanged }: { c: AdCamp; navigati
       {ran && sales ? <Sales id={c.id} /> : null}{ran && why ? <Why id={c.id} /> : null}{ran && who ? <Who c={c} /> : null}
       <History id={c.id} /></>}
   </View>;
+}
+
+/** In the ad form: saved audiences to choose from, and saving the people chosen now. As on the website it carries the interests and the adults-only switch. */
+export function SavedPeople({ interests, adultsOnly, onPick }: { interests: string[]; adultsOnly: boolean; onPick: (interests: string[], adultsOnly: boolean) => void }) {
+  const on = useSwitch('adsSamePages'), closed = useConfig(x => (x.cfg.features as any)?.['adworks.audiences'] === false); const q = useGet<{ id: string; name: string; targeting: Record<string, any> }[]>(on && !closed ? '/business/audiences' : null);
+  const [name, setName] = useState<string | null>(null), [busy, setBusy] = useState(false), [msg, setMsg] = useState<string | null>(null); if (!on || closed || !q.d) return null;
+  const save = async () => { setBusy(true); setMsg(null); try { await call('POST', '/business/audiences', { name: name!.trim(), targeting: { countries: ['IN'], interests, adultsOnly } }); setName(null); q.again(); } catch (e) { setMsg(said(e)); } finally { setBusy(false); } };
+  return <View style={{ marginTop: S.md }}>{q.d.length ? <><Text style={[T.h3, { marginBottom: 8 }]}>{$t(K + 'saved', 'Saved audiences')}</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{q.d.map(a => <Chip key={a.id} label={a.name} onPress={() => onPick(Array.isArray(a.targeting.interests) ? a.targeting.interests : [], !!a.targeting.adultsOnly)} />)}</View></> : null}
+    {name === null ? interests.length || adultsOnly ? <Btn small kind="ghost" title={$t(K + 'save_people', 'Save these people')} style={{ alignSelf: 'flex-start', marginTop: S.sm }} onPress={() => setName('')} /> : null
+      : <View style={{ marginTop: S.sm }}><Field label={$t(K + 'audience_name', 'Name of this audience')} value={name} onChangeText={setName} maxLength={60} /><View style={{ flexDirection: 'row', gap: S.sm }}><Btn small title={$t(K + 'save', 'Save')} disabled={busy || name.trim().length < 2} onPress={save} /><Btn small kind="ghost" title={$t(K + 'cancel', 'Cancel')} onPress={() => setName(null)} /></View></View>}
+    {msg ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{msg}</Text> : null}</View>;
 }

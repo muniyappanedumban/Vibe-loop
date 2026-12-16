@@ -292,6 +292,8 @@ import { RjiSites } from '../RjiSites';
 Object.assign(ADDON_SCREENS, { RjiSites })      // RAJI website helper (OFF)
 import { AdsPlan } from '../AdsPlan';
 Object.assign(ADDON_SCREENS, { AdsPlan })      // Ads Manager by plan (OFF)
+import { adsScreens as adsSame } from '../../ads/adsScreens';
+Object.assign(ADDON_SCREENS, { AdsSame: adsSame.AdsSame })      // Ads Manager pages the website had alone (adsSamePages, OFF)
 import { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools } from '../RjiMore';
 Object.assign(ADDON_SCREENS, { RjiPhone, RjiVision, RjiTeam, RjiLearn, RjiTools })      // RAJI phone actions, vision tools, team seats, learning (each OFF)
 Object.assign(ADDON_SCREENS, { AffiliateLinks })      // L1495 (features.creatorAffiliate, OFF)

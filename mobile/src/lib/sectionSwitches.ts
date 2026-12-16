@@ -34,7 +34,7 @@ export const MONEY_STAYS_REACHABLE = ['Payments', 'Payouts', 'PayoutDetails', 'B
 export const OPT_IN_ROUTES: Record<string, string[]> = {
   // Ads Manager in the app follows its one main switch (Admin > Main switches): off = none of its pages opens, also once money and ads are on.
   // While payments are closed it is drafts only: the server refuses spending. BusinessBilling (money owed, invoices) is never listed here.
-  ...Object.fromEntries(['Business', 'BusinessCampaignNew', 'BusinessCampaign', 'BusinessLeads', 'AdsMore', 'AdsCreatives', 'AdsReports', 'AdsLibrary', 'AdsAi', 'AdsLearn', 'AdsNotifications'].map(r => [r, ['adsManagerApp']])),
+  ...Object.fromEntries(['Business', 'BusinessCampaignNew', 'BusinessCampaign', 'BusinessLeads', 'AdsMore', 'AdsCreatives', 'AdsReports', 'AdsLibrary', 'AdsAi', 'AdsLearn', 'AdsNotifications', 'AdsSame'].map(r => [r, ['adsManagerApp']])),
   // RAJI's pages follow the RAJI main switch (RajiAsk has its own switch, which needs it)
   ...Object.fromEntries(['Ads', 'Ai', 'Create', 'Inbox', 'Integrations', 'Learn', 'Outreach', 'Phone', 'Plans', 'Rules', 'Settings', 'Shield', 'Studio', 'Support', 'Tasks', 'Team', 'Tools', 'Vision', 'Write'].map(r => ['Rji' + r, ['rji']])),
   RjiAds: ['rji', 'adsManagerApp'],      // RAJI's ad help goes with the Ads Manager

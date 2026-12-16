@@ -2,7 +2,7 @@ import { WordResults } from './CommentLinks';
 import { useSwitch, t as $t, useConfig } from '../lib/config';
 import type { Check } from '../lib/businessPlans';
 import { AdsPlanLine, NeedsAdsPlan } from './AdsPlan';
-import { CampaignMore } from '../ads/campaignMore';
+import { CampaignMore, SavedPeople } from '../ads/campaignMore';
 import { usePayShown } from '../lib/payShown';
 import { OutreachLeads } from '../ads/outreachLeads';
 import { FormGroups, LeadChatBtn } from '../ads/leadChat';
@@ -226,6 +226,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
         {goals.map(([k, t, d]) => <Card key={k} style={{ marginBottom: 8, borderColor: objective === k ? C.violet : C.line }} onPress={() => setObjective(k)}><Row icon={objective === k ? 'check' : 'bolt'} title={t} sub={d} /></Card>)}{objective === 'word_link' ? <Row icon="comment" title={$t("app.screens.Business.set_word", "Set the word and the link")} sub={postId ? undefined : $t("app.screens.Business.pick_post_first", "Pick the post first")} onPress={postId ? () => navigation.navigate('CommentLinks', { postId }) : undefined} /> : null}
       </>) : step === 1 ? (<>
         <Text style={T.small}>{more ? $t("app.screens.Business.choose_who_sees", "Choose who sees the ad. We use only what people told us or allowed. Never messages, Moods, health or location history.") : $t("app.screens.Business.targeting_is_privacy_safe_only_the_inter", "Targeting is privacy-safe: only the interests people chose and an adults-only switch. Never messages, Moods, health or location history.")}</Text>
+        <SavedPeople interests={interests} adultsOnly={adultsOnly} onPick={(i, adults) => { setInterests(i); setAdultsOnly(adults); }} />
         <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>{$t("app.screens.Business.interests_optional_up_to_10", "INTERESTS (OPTIONAL, UP TO 10)")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{INTERESTS.map(i => <Chip key={i} label={i} active={interests.includes(i)} onPress={() => interests.length < 10 || interests.includes(i) ? toggle(interests, setInterests, i) : null} />)}</View>
         {placed ? <View style={{ marginTop: S.md }}>
