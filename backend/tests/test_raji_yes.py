@@ -4,7 +4,6 @@ from fastapi import HTTPException
 from app import models as M, raji_yes as Y
 from app.config_resolver import BASE
 from app.db import SessionLocal
-from app.rji_ai import ENGINES
 from tests.conftest import login
 from tests.test_rji_auto import _drain, _friend_chat, _msgs, _uid, no_model, on  # noqa: F401
 
@@ -53,7 +52,7 @@ def test_a_yes_is_for_exactly_what_was_seen_and_once(client, riya, on, kind):
     r = _send(client, riya, new); assert r.status_code == 200 and r.json()["result"] == "Posted" and kind["ran"] == [{"d": 1}]
     assert _send(client, riya, new).status_code == 404 and len(kind["ran"]) == 1
     rec = client.get("/rji/receipts", headers=riya).json()["items"][0]; assert (rec["words"], rec["where"], rec["costPaise"], rec["status"], rec["result"]) == ("My own words", "Another page", 50000, "done", "Posted")
-    assert client.get("/rji/export", headers=riya).json()["receipts"] and client.delete("/rji/receipts", headers=riya).json()["items"] == []
+    out = client.get("/rji/export", headers=riya).json(); gone = client.delete("/rji/receipts", headers=riya).json(); assert out["receipts"] and gone["items"] == []
 
 def test_it_ends_and_permission_is_asked_again_at_the_yes(client, riya, on, kind):
     on("rjiYes"); _ready(client, riya); uid = _uid(client, riya); it = _ask(uid, 1)
@@ -70,9 +69,9 @@ def test_a_failure_and_a_server_that_stops_are_never_done_twice(client, riya, on
     kind["fail"] = "stop"; it = _ask(uid)
     with SessionLocal() as db, pytest.raises(SystemExit): Y.do(db, db.get(M.User, uid), it["id"], it["fp"])
     kind["fail"] = None; assert _send(client, riya, it).status_code == 404 and kind["ran"] == []
-    assert client.delete(f"/rji/inbox/{it['id']}", headers=riya).status_code == 404      # still working, for all we know
+    r = client.delete(f"/rji/inbox/{it['id']}", headers=riya); assert r.status_code == 404      # still working, for all we know
     _touch(uid, doingAt=1); assert next(x for x in _inbox(client, riya) if x["id"] == it["id"])["status"] == "unsure"
-    assert client.delete(f"/rji/inbox/{it['id']}", headers=riya).status_code == 200 and client.get("/rji/receipts", headers=riya).json()["items"][0]["status"] == "unsure"
+    r = client.delete(f"/rji/inbox/{it['id']}", headers=riya); assert r.status_code == 200 and client.get("/rji/receipts", headers=riya).json()["items"][0]["status"] == "unsure"
 
 def test_replies_from_rules_are_bound_too(client, riya, on, no_model):  # noqa: F811
     on("rjiYes"); _ready(client, riya); client.put("/rji/rules", headers=riya, json={"kind": "dm", "mode": "approve", "when": "always", "text": "Thanks! Back soon."})
