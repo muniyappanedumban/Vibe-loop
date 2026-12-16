@@ -1884,6 +1884,14 @@
     "name": "RAJI language detection",
     "line": "RAJI detects the language spoken or written (Hinglish too) and replies in that language."
   },
+  "rajiFormIdeas": {
+    "name": "RAJI ideas for form questions",
+    "line": "RAJI suggests questions for a lead form; the owner of the form picks the ones to add."
+  },
+  "rajiSaveAnswer": {
+    "name": "Save a RAJI answer",
+    "line": "People can save a RAJI answer as a PDF or an Excel file. We keep no copy."
+  },
   "rjiLeads": {
     "name": "RAJI lead replies",
     "line": "When someone fills a lead form, RAJI drafts the owner's first message; it is sent only on a tap."
