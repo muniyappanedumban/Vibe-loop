@@ -294,5 +294,5 @@ def test_the_most_that_is_paid_straight_and_a_closed_wallet(client, riya, me, ho
     fee("home_fee", amount=1_000); p = lambda: client.post(f"/home/helpers/{A}/price", headers=me, json={"kind": "cleaning", "minutes": 60, "at": [at(15)]}).json()["total"]      # noqa: E731
     monkeypatch.setattr(MP, "shown", lambda db, u, kind: True, raising=False); assert p() == 21_000
     monkeypatch.setattr(MP, "shown", lambda db, u, kind: kind != "shop_wallet", raising=False); assert p() == 20_000      # no top-up possible: nothing is asked of the helper
-    with SessionLocal() as db: SP.put(db, "usr_riya", "store", "fee", -100, "test-owes"); db.commit()
+    with SessionLocal() as db: SP.put(db, "usr_riya", "store", "fee", 100, "test-owes"); db.commit()
     assert p() == 20_000
