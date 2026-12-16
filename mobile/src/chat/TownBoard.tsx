@@ -4,8 +4,10 @@ import { CCard, CBtn, CInput, CToggle, ct, when } from './ui';
 import { ChatIcon } from './ChatIcon';
 import { CC } from './theme';
 import { call } from '../lib/api';
-import { t as $t, useConfig } from '../lib/config';
+import { t as $t, useConfig, useSwitch } from '../lib/config';
 import { S } from '../theme/tokens';
+import { BannerPlace, useShopBanners } from '../shop/Banners';
+import { paidAfter } from '../shop/bannerRules';
 import { HoodProductCard, HoodShopBar, type HoodRules } from '../shop/HoodShop';
 import { BoardPost, sortBoard, boardFull, canManageBoard, canRemoveComment } from '../lib/townBoard';
 
@@ -19,6 +21,7 @@ export function TownBoardCard({ tid, role, show }: { tid: string; role: string |
   const [openC, setOpenC] = useState<string | null>(null); const [cs, setCs] = useState<Comment[]>([]); const [cText, setCText] = useState('');
   const load = () => call<any>('GET', `/towns/${tid}/board/posts`).then(setData).catch(e => show(e.message, true));
   useEffect(() => { if (on && role) load(); }, [on, tid, role]);
+  const paid = useShopBanners('hood', { hood: tid }, useSwitch('shopHoods') && on && !!role && !!data?.shop?.open), after = paidAfter(paid.places[0], data?.items.length ?? 0);      // one paid post at most, after eight or more, and it says Sponsored
   if (!on || !role) return null;
   const admin = canManageBoard(role); const items = sortBoard(data?.items ?? []);
   const act = (p: Promise<any>) => p.then(load).catch(e => show(e.message, true));
@@ -27,8 +30,8 @@ export function TownBoardCard({ tid, role, show }: { tid: string; role: string |
     <CCard style={{ marginBottom: S.md, backgroundColor: CC.sunSoft, borderColor: CC.sun }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 6 }}><ChatIcon name="board" size={18} color="#C98A00" /><Text style={ct.h3}>{$t('app.chat.TownBoard.title', 'Tribe Board')}</Text></View>
       {!items.length ? <Text style={ct.small}>{$t('app.chat.TownBoard.empty', 'Nothing on the board yet.')}</Text> : null}
-      {items.map(b => (
-        <View key={b.id} style={{ marginBottom: S.sm }}>
+      {items.map((b, i) => (
+        <React.Fragment key={b.id}><View style={{ marginBottom: S.sm }}>
           {editing === b.id ? (
             <View style={{ gap: S.xs }}><CInput value={editText} onChangeText={setEditText} />
               <View style={{ flexDirection: 'row', gap: S.sm }}><CBtn small title={$t('app.chat.TownBoard.save', 'Save')} onPress={() => act(call('PATCH', `/towns/${tid}/board/posts/${b.id}`, { text: editText.trim() }).then(() => setEditing(null)))} /><CBtn small kind="ghost" title={$t('app.chat.TownBoard.cancel', 'Cancel')} onPress={() => setEditing(null)} /></View></View>
@@ -49,7 +52,7 @@ export function TownBoardCard({ tid, role, show }: { tid: string; role: string |
               <View style={{ flexDirection: 'row', gap: S.sm }}><View style={{ flex: 1 }}><CInput placeholder={$t('app.chat.TownBoard.comment_ph', 'Add a comment')} value={cText} onChangeText={setCText} /></View>
                 <CBtn small title={$t('app.chat.TownBoard.send', 'Send')} style={{ height: 50 }} onPress={() => cText.trim() && call('POST', `/towns/${tid}/board/posts/${b.id}/comments`, { text: cText.trim() }).then(() => { setCText(''); loadC(b.id); load(); }).catch(e => show(e.message, true))} /></View>
             </View>) : null}
-        </View>))}
+        </View>{after === i + 1 ? <BannerPlace p={paid.places[0]} hide={paid.hide} /> : null}</React.Fragment>))}
       {admin && data && boardFull(items.length, data.max) ? <Text style={ct.small}>{$t('app.chat.TownBoard.full', 'The board is full. Remove a post to add another.')}</Text> : null}
       {admin && data && !boardFull(items.length, data.max) ? (
         <View style={{ flexDirection: 'row', gap: S.sm, marginTop: 6 }}><View style={{ flex: 1 }}><CInput placeholder={$t('app.chat.screens.People.post_an_announcement', 'Post an announcement')} value={draft} onChangeText={setDraft} /></View>

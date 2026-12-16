@@ -1,7 +1,7 @@
 // Banners of the shop: the sums and small decisions, without any screen (test/shopBanners.test.ts).
 export type Banner = { id: string; version: number; title: string; text: string; media: { url: string; kind: string } | null; cta: { label: string; url?: string | null; deepLink?: string | null } | null; brand: { id: string; name: string }; labelText?: string; label?: string; tone: string; moving: boolean; plays: boolean; sponsored: boolean; why: string[] };
 export type Place = { id: string; pos: number; size: 'wide' | 'line' | 'card' | 'slim' | 'tall' | 'full'; every: number | null; items: Banner[] };
-export type Page = 'home' | 'kind' | 'search' | 'list' | 'open' | 'foot' | 'side' | 'driver';
+export type Page = 'home' | 'kind' | 'search' | 'list' | 'open' | 'foot' | 'side' | 'driver' | 'hood';
 
 /** White words on these are readable (4.5 to 1 and more at the darker end, where the words stand). */
 export const TONES: Record<string, [string, string]> = { a: ['#1F4FD0', '#6A46E0'], b: ['#9C1C35', '#B9531A'], c: ['#0B4A41', '#14735A'], d: ['#3B1B7A', '#A01F8E'], e: ['#12275E', '#2459E0'] };
@@ -13,6 +13,8 @@ export function cut<T>(items: T[], every: number | null | undefined, banners: nu
   while (b < banners && items.length - at > n) { out.push({ items: items.slice(at, at + n), banner: b++ }); at += n; }
   if (at < items.length || !out.length) out.push({ items: items.slice(at), banner: null }); return out;
 }
+/** In a Hood: after how many posts the one paid post stands, or null when the board is too short. Never earlier than after eight. */
+export const paidAfter = (p: Pick<Place, 'every'> | undefined, posts: number): number | null => { const n = Math.max(8, p?.every ?? 8); return p && posts >= n ? n : null; };
 /** The next one of a moving row; it begins again after the last. */
 export const next = (at: number, n: number): number => (n > 1 ? (at + 1) % n : 0);
 /** Every `gone` banner out, and places without one. */

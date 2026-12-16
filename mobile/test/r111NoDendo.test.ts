@@ -5,7 +5,7 @@ import { test } from 'node:test'; import assert from 'node:assert/strict'; impor
 const root = new URL('../', import.meta.url).pathname;
 const ALLOW = [/support@dendo\.store/gi, /'dendo\.store'/g, /[a-z.-]*\.dendoadd\.in/gi, /"owner": "dendo2462"/g, /com\.dendo\.update\.(user|store|delivery)/g];   // Expo account, kept per R111a; the three Android names of our own app Dendo (owner 16 Dec: opened by its name)
 // Owner, 16 Dec 2026: Dendo and Nxa Ride are their own sections in LoopVib (own apps). Only the files that hold their store links and package names; every other file stays free of the name.
-const OWN_APPS = new Set(['plugins/withSisterApps.js', 'src/lib/sisterApps.ts', 'test/shopOutside.test.ts']);
+const OWN_APPS = new Set(['plugins/withSisterApps.js', 'src/own/door.ts', 'src/lib/sisterApps.ts', 'test/shopOutside.test.ts']);
 const walk = (d: string): string[] => readdirSync(d).flatMap(f => { if (f === 'node_modules' || f.startsWith('.') || f === 'dist' || f === 'android' || f === 'ios') return []; const p = join(d, f);
   return statSync(p).isDirectory() ? walk(p) : /\.(tsx?|mjs|js|json)$/.test(f) ? [p] : []; });
 test('no "dendo" in the app outside the owner allow-list', () => {

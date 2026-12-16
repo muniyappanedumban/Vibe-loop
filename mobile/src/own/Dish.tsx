@@ -31,6 +31,6 @@ export function DishPicker({ value, onChange }: { value: DishForm; onChange: (d:
   return <View style={{ marginTop: S.md }}><Text style={[T.small, { fontWeight: '700' }]}>{$t(K + 'add', 'A dish people can order')}</Text>
     <Field label={$t(K + 'name', 'Dish')} value={value.title} onChangeText={title => onChange({ ...value, title })} maxLength={80} placeholder={$t(K + 'name_eg', 'Chicken dum biryani')} />
     {some ? <><Field label={$t(K + 'price', 'Price, ₹, if you want one')} value={value.price} onChangeText={price => onChange({ ...value, price })} keyboardType="decimal-pad" maxLength={9} />
-      <Field label={$t(K + 'link', 'Share link of the dish from Dendo')} value={value.url} onChangeText={url => onChange({ ...value, url })} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={400} placeholder="https://" /></> : null}
+      <Field label={$t(K + 'link', 'Share link of the dish from the food app')} value={value.url} onChangeText={url => onChange({ ...value, url })} autoCapitalize="none" autoCorrect={false} keyboardType="url" maxLength={400} placeholder="https://" /></> : null}
     {no ? <Text accessibilityRole="alert" style={[T.small, { color: C.danger }]}>{$t(K + 'need', 'Write the dish, a price in numbers or none, and its link.')}</Text> : null}</View>;
 }
