@@ -27,8 +27,8 @@ function Talk({ c, mine }: { c: Case; mine: boolean }) {
 }
 function Say({ label, busy, onSend }: { label: string; busy: boolean; onSend: (text: string, done: () => void) => void }) {
   const [text, setText] = useState('');
-  return <><Field label={label} value={text} onChangeText={setText} multiline maxLength={2000} />
-    <Btn small title={$t('app.screens.BusinessCases.send', 'Send')} disabled={busy || !text.trim()} onPress={() => onSend(text.trim(), () => setText(''))} style={{ alignSelf: 'flex-start' }} /></>;
+  return <View style={{ marginTop: S.md }}><Field label={label} value={text} onChangeText={setText} multiline maxLength={2000} />
+    <Btn small title={$t('app.screens.BusinessCases.send', 'Send')} disabled={busy || !text.trim()} onPress={() => onSend(text.trim(), () => setText(''))} style={{ alignSelf: 'flex-start' }} /></View>;
 }
 const State = ({ c }: { c: Case }) => <Text style={[T.small, { color: C.inkSoft }]}>{c.code} · {ago(c.at, Date.now())} · {!c.open ? $t('app.screens.BusinessCases.solved', 'Solved') : c.asked ? $t('app.screens.BusinessCases.with_us', 'LoopVib is looking at it') : c.talk.some(x => x.from === 'business') ? $t('app.screens.BusinessCases.answered', 'Answered') : $t('app.screens.BusinessCases.waiting', 'Waiting for an answer')}</Text>;
 
