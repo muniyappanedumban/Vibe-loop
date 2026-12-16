@@ -122,9 +122,9 @@ def _credits(db, s, e):
     for r in entries(db, s, e, ROWS + 1): yield [_when(r.at), r.user_id, r.delta, r.reason, r.ref or "", r.by]
 
 def _service(db, s, e):
-    from .service_credits import ServiceCreditEntry as C
+    from .service_credits import entries
     yield ["time", "person", "kind", "credits", "reserved", "about", "note", "by"]
-    for r in db.scalars(select(C).where(C.at >= s, C.at < e).order_by(C.at, C.id).limit(ROWS + 1)): yield [_when(r.at), r.user_id, r.kind, r.available, r.reserved, r.ref, r.note, r.by]
+    for r in entries(db, s, e, ROWS + 1): yield [_when(r.at), r.user_id, r.kind, r.available, r.reserved, r.ref, r.note, r.by]
 
 def _ads(db, s, e):
     from .models_ads import AdWalletEntry as W
