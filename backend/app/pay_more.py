@@ -4,6 +4,7 @@
   GET  /admin/money/close-month/{YYYY-MM}      the month's figures, its open days, and what changed since it was closed
   POST /admin/money/close-month/{YYYY-MM}      closes it (features.financeClose): every day first, or a written note; POST …/reopen {reason}
   POST /admin/money/bank-check {rows}          the bank's statement against the settlements in the books; nothing is kept but the count in the action log
+  GET  /admin/money/expected                   money paid by people and not due from each gateway yet, by the bank day it should come (days set by the admin)
 The books never take an entry with an old date (journal.post stamps now), so a closed month's entries can't change; a correction is a new entry today."""
 import csv, datetime as dt, io, logging, threading, time
 from zoneinfo import ZoneInfo
@@ -208,3 +209,24 @@ def bank_check(b: BankIn, a: M.User = Depends(FIN), db: Session = Depends(get_db
     wait = [{**x, "day": x["day"].isoformat()} for x in books]
     audit(db, a.handle, "money.bank_check", f"{lo} to {hi}: {same} agree, {len(wait)} not at the bank, {len(left)} not in the books"); db.commit()
     return {"agree": same, "notAtBank": wait[:500], "notInBooks": [{"day": r.date.isoformat(), "amount": r.amount, "text": r.text} for r in left][:500], "from": lo.isoformat(), "to": hi.isoformat()}
+
+
+# ---------- the day a gateway should pay out ----------
+def bank_day(start: dt.date, days: int) -> dt.date:
+    """That many bank days later. Saturdays and Sundays don't count; bank holidays aren't known here, and the page says so."""
+    while days > 0:
+        start += dt.timedelta(days=1); days -= start.weekday() < 5
+    return start
+
+@router.get("/admin/money/expected")
+def expected(a: M.User = Depends(READ), db: Session = Depends(get_db)):
+    """Live payments whose payout day is today or later, before the gateway's fee. A gateway without its days isn't guessed: it is named in `notSet`."""
+    from .money_limits import get
+    days = {g: get(db, f"settleDays_{g}") for g in GATEWAYS}; today = dt.datetime.now(ZoneInfo("Asia/Kolkata")).date(); out: dict = {}; none = {}
+    day = func.to_char(func.to_timestamp(M.Order.paid_at / 1000.0).op("AT TIME ZONE")("Asia/Kolkata"), "YYYY-MM-DD")
+    for g, d, n, c in db.execute(select(M.Order.provider, day, func.sum(M.Order.amount), func.count()).where(M.Order.provider.in_(GATEWAYS), M.Order.test_mode.is_(False), M.Order.status.in_(("paid", "refunded")),
+                                                                                                     M.Order.paid_at >= M.now_ms() - 60 * 86_400_000).group_by(M.Order.provider, day)):
+        if not days[g]: none[g] = none.get(g, 0) + int(n); continue
+        due = bank_day(dt.date.fromisoformat(d), days[g])
+        if due >= today: x = out.setdefault((due.isoformat(), g), {"day": due.isoformat(), "gateway": g, "amount": 0, "payments": 0}); x["amount"] += int(n); x["payments"] += int(c)
+    return {"rows": [out[k] for k in sorted(out)], "days": days, "notSet": [{"gateway": g, "amount": n} for g, n in sorted(none.items())]}

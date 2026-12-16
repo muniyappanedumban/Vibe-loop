@@ -1,4 +1,5 @@
 import { BringChatRow } from './OldChats';
+import { AllFilesRow, MessageKeyCard } from '../MoreChat';
 import { LineCard, Pick, useParts, whoWords } from '../../screens/ProfileParts';
 import { saveText } from '../../lib/savePng';
 import { allowedMarks, markStyle } from '../../lib/statusMarks';
@@ -194,7 +195,7 @@ export function HushPrivacy({ navigation }: any) {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <CHeader title={$t("app.chat.screens.HushSettings.privacy", "Privacy")} sub={$t("app.chat.screens.HushSettings.vibe_check_who_gets_in", "Who can reach you and what they see")} />
-      <HushChoices /><FindMeRow navigation={navigation} />
+      <HushChoices /><FindMeRow navigation={navigation} /><MessageKeyCard show={show} />
       {s1 + s2 ? <Ev motionKey="hush.r72_hush_safety_privacy_setting_row_confirm_tick" kind="pop" trigger={s1 + s2} style={{ alignSelf: 'flex-end', marginTop: -36, marginBottom: 12 }}><View accessible accessibilityLabel={$t("app.chat.screens.HushSettings.saved", "Saved")}><ChatIcon name="check" size={18} color={CC.teal} /></View></Ev> : null}
       <MySnapScore uid={useSession.getState().activeId} />
       {s1 + s2 ? <Ev motionKey="hush.r72_hush_safety_privacy_setting_row_confirm_tick" kind="pop" trigger={s1 + s2} style={{ alignSelf: 'flex-end', marginTop: -36, marginBottom: 12 }}><View accessible accessibilityLabel={$t("app.chat.screens.HushSettings.saved", "Saved")}><ChatIcon name="check" size={18} color={CC.teal} /></View></Ev> : null}
@@ -481,6 +482,7 @@ export function HushStorage({ navigation }: any) {
         {fOutbox ? <CRow icon="clock" title={$t("app.chat.screens.HushSettings.outbox", "Outbox")} sub={$t("app.chat.screens.HushSettings.messages_files_waiting_to_send", "Messages & files waiting to send")} onPress={() => navigation.navigate('Outbox')} /> : null}
         <CRow icon="chats" title={$t("app.chat.screens.HushSettings.chat_settings", "Chat settings")} sub={$t("app.chat.screens.HushSettings.auto_download_storage_export", "Auto-download, storage, export")} onPress={() => navigation.navigate('HushChats')} />
       </CCard>
+      <AllFilesRow navigation={navigation} />
       <StorageBreakdown navigation={navigation} />
       <StorageToolsCard />
     </CScreen>

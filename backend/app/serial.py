@@ -95,6 +95,9 @@ _post_json_base = post_json
 def post_json(db: Session, p: M.Post, me: M.User, pre: dict | None = None) -> dict:
     if pre is None: pre = preload_posts(db, [p], me)
     d = _post_json_base(db, p, me, pre)
+    if p.poll and p.poll.get("right") is not None:
+        from .more_chat import quiz_out
+        d["poll"] = quiz_out(p.poll, d["poll"], p.author_id == me.id)
     if a := (pre.get("answers") or {}).get(p.id): d["answering"] = a      # the comment this video answers (commentVideoAnswer, OFF)
     from .media_scope import viewer_links      # piece two: files of a post not for everybody open only by this viewer's link (and the rule again at serve)
     urls = {p.media_url, *((x or {}).get("url") for x in (p.media or []) if isinstance(x, dict))}

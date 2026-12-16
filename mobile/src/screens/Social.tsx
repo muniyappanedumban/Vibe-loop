@@ -1,4 +1,6 @@
+import { useReduceMotion } from '../lib/motion';
 import { AddYoursCard } from '../components/StoryMore';
+import { HandsFreeChip, QuizSays, quizWord, useHandsFree } from './MoreParts';
 import { hideBars } from '../lib/videoBars';
 import { play, usePlayerCfg, usePlaying } from '../lib/playingNow';
 import { videosFor } from '../lib/playing';
@@ -236,7 +238,7 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
   const removed = useRemoved(x => x.map[p.id]);
   const askDelete = () => {
     const go = () => { postActions.remove(p); };
-    confirm({ title: 'Delete this post?', message: 'It’s removed for good. This can’t be undone.', ok: 'Delete', destructive: true }).then(yes => { if (yes) go(); });
+    confirm({ title: 'Delete this post?', message: feature('deletedPosts') ? $t('app.screens.MoreParts.delete_waits', 'It waits in Recently deleted first. You can put it back from there.') : 'It’s removed for good. This can’t be undone.', ok: 'Delete', destructive: true }).then(yes => { if (yes) go(); });
   };
   const openBoost = () => apiCall<any>('GET', '/boosts/quote?budget=10000').then(q => q?.enabled ? navigation.navigate('BoostCreate', { targetKind: 'post', targetId: p.id, title: p.text })
     : flash("Boost isn't available yet", 'err')).catch(e => flash(e?.message || "Boost isn't available yet", 'err'));
@@ -381,8 +383,9 @@ function PostCardShown({ p, navigation, inDetail = false, active = true, onWatch
           {(p as any).poll.options.map((o: any, i: number) => { const tot = (p as any).poll.options.reduce((a: number, x: any) => a + (x.votes || 0), 0) || 1; return (
             <Pressable accessibilityRole="button" key={i} onPress={() => vote(i)} disabled={voting !== null} accessibilityState={{ busy: voting === i, disabled: voting !== null, selected: (p as any).poll.myVote === i }} style={{ opacity: voting !== null && voting !== i ? 0.6 : 1, minHeight: 44, paddingVertical: S.xs, borderRadius: R.sm, marginTop: 5, overflow: 'hidden', backgroundColor: C.surface, justifyContent: 'center', paddingHorizontal: 10 }} accessibilityLabel={`Vote ${o.text}, ${o.votes || 0}`}>
               <View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${((o.votes || 0) / tot) * 100}%`, backgroundColor: C.violetSoft }} />
-              <Fx on={moPoll} kind="pop" changesOnly trigger={(p as any).poll.myVote === i}><Text style={{ fontWeight: '700', color: C.ink }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? <><SkyGlyph name="check" off="✓" size={14} /> </> : ''}{o.text} · {o.votes || 0}</Text></Fx>
+              <Fx on={moPoll} kind="pop" changesOnly trigger={(p as any).poll.myVote === i}><Text style={{ fontWeight: '700', color: C.ink }}>{voting === i ? '… ' : (p as any).poll.myVote === i ? <><SkyGlyph name="check" off="✓" size={14} /> </> : ''}{o.text} · {o.votes || 0}{quizWord((p as any).poll, i)}</Text></Fx>
             </Pressable>); })}
+          <QuizSays poll={(p as any).poll} mine={!!p.mine || p.by === 'me'} ink={C.ink} />
         </View>) : null}
       {pick ? (
         <View style={s.picker}>{offered(REACTIONS, hiddenMojis, [REACTIONS[0].id]).filter(r => quickPicks(useConfig.getState().cfg.defaults?.glow?.reactions).includes(r)).map(r => (
@@ -681,11 +684,17 @@ export function Motion({ navigation }: any) {
   // The list tells what is in view after a swipe only. Another Flick can take the same place without one: the server's Flicks arriving, another tab, a pull, an ad.
   const tabWas = useRef(fmode); if (tabWas.current !== fmode) { tabWas.current = fmode; at.current = 0; }   // another tab starts at its first Flick
   const flickList = withAd.filter((x: any) => !x.__ad && x.mediaKind === 'video' && x.mediaUrl && untouched(x.edit, lensOf(x))).map((x: any) => outside(mediaUri(x.mediaUrl)!, x.text, false, x.id));      // up next in the app's player
+  // hands-free (handsFreeVideos, OFF): at a video's end the next one comes by itself; a sponsored page waits 15 s, a page without a video 8 s. Over: the video in view stops.
+  const hf = useHandsFree(); const stillHere = useReduceMotion(); const flicks = useRef<FlatList>(null); const ran = useRef(false);
+  const goOn = (id: string) => { const i = withAd.findIndex(x => x.id === id); if (i >= 0 && i === at.current && focused && i + 1 < withAd.length) flicks.current?.scrollToIndex({ index: i + 1, animated: !stillHere }); };
+  const goNow = useRef(goOn); goNow.current = goOn; const noClip = (() => { const x = withAd.find(y => y.id === activeId); return !x ? 0 : x.__ad ? 15_000 : (x as any).mediaKind === 'video' && x.mediaUrl ? 0 : 8000; })();
+  useEffect(() => { if (!hf.until || !noClip || !activeId || !focused) return; const t = setTimeout(() => goNow.current(activeId), noClip); return () => clearTimeout(t); }, [hf.until, noClip, activeId, focused]);
+  useEffect(() => { if (hf.until) { ran.current = true; return; } if (ran.current) { ran.current = false; setStopped(activeId); } }, [hf.until]);
   const hereId = withAd[pageAt(at.current, withAd.length)]?.id;
   useEffect(() => { const i = pageAt(at.current, withAd.length), x = withAd[i]; at.current = i; onView({ viewableItems: x ? [{ item: x, index: i }] : [] }); }, [hereId]);
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
-      <FlatList key={fmode} data={withAd} keyExtractor={pageKey} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
+      <FlatList key={fmode} data={withAd} keyExtractor={pageKey} ref={flicks} refreshing={pulling} onRefresh={pull} progressViewOffset={60} initialNumToRender={2} maxToRenderPerBatch={2} windowSize={3} pagingEnabled showsVerticalScrollIndicator={false} snapToInterval={height} decelerationRate="fast"
         onViewableItemsChanged={onView} viewabilityConfig={{ itemVisiblePercentThreshold: 80 }}
         getItemLayout={(_: any, index: number) => ({ length: height, offset: height * index, index })}   // every page is one screen high; a browser reports them all at 0, so the next Flick never started
         onEndReached={() => { if (srv.next && !srv.loading) load(srv.next); }} onEndReachedThreshold={2}
@@ -701,7 +710,7 @@ export function Motion({ navigation }: any) {
           const sound = !sideOn && (p as any).mediaKind === 'video' ? <WatchSound style={[s.railBtn, short && s.railBtnS]} /> : null;
           return (
           <Pressable key={p.id} {...HOLDS} onPress={() => tapVideo(p)} onLongPress={simple ? () => setHolding(true) : undefined} onPressOut={simple ? () => setHolding(false) : undefined} delayLongPress={250} style={{ width: '100%', height }}>
-            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={p.mediaUrl} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound ctlTop={ins.top + 58} ctlLeft={14} sideTop={sideTop} player={{ title: (p as any).text, post: p.id, list: flickList, style: { top: ins.top + (sideOn ? 102 : 146), left: sideOn && helpOn && !simple ? 122 : 14 } }} active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple ? holding || stopped === p.id : touchOwn && stopped === p.id, plain: simple || touchOwn, clean }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
+            {(p as any).mediaKind === 'video' && p.mediaUrl ? <View style={StyleSheet.absoluteFill}><VideoClip key={hf.until ? `${p.mediaUrl}|on` : p.mediaUrl} onEnd={hf.until ? () => goOn(p.id) : undefined} onError={() => newVideo(p)} uri={mediaUri(p.mediaUrl)!} edit={(p as any).edit} lens={lensOf(p)} h={height} sound ctlTop={ins.top + 58} ctlLeft={14} sideTop={sideTop} player={{ title: (p as any).text, post: p.id, list: flickList, style: { top: ins.top + (sideOn ? 102 : 146), left: sideOn && helpOn && !simple ? 122 : 14 } }} active={activeId === p.id && focused} flick={{ onTap: () => tapVideo(p), paused: simple ? holding || stopped === p.id : touchOwn && stopped === p.id, plain: simple || touchOwn, clean }} /></View> : <Thumb hue={p.hue} w="100%" h={height} radius={0} />}
             <View pointerEvents={clean ? 'none' : 'box-none'} accessibilityElementsHidden={clean} importantForAccessibility={clean ? 'no-hide-descendants' : 'auto'} style={[StyleSheet.absoluteFill, clean && { opacity: 0 }]}>
             <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0.35)', 'transparent', 'transparent', 'rgba(0,0,0,0.7)']} style={StyleSheet.absoluteFill} />
             {under ? <LinearGradient pointerEvents="none" colors={['transparent', 'rgba(0,0,0,0.6)']} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '50%' }} /> : null}
@@ -742,6 +751,7 @@ export function Motion({ navigation }: any) {
       {pullErr ? <Text accessibilityRole="alert" style={{ position: 'absolute', top: ins.top + 80, alignSelf: 'center', color: readable(C.danger), backgroundColor: C.danger, borderRadius: 12, overflow: 'hidden', paddingHorizontal: S.md, paddingVertical: 5, fontWeight: '700' }}>{$t("app.screens.Social.couldn_t_refresh_pull_to_try_again", "Couldn’t refresh. Pull to try again.")}</Text> : null}
       <OfflinePill style={{ position: 'absolute', top: ins.top + 50, left: 20 }} />
       {simple || clean ? null : <View style={{ position: 'absolute', top: ins.top + 50, right: 20 }}><SearchEntry navigation={navigation} from="flicks" dark /></View>}
+      {clean ? null : <HandsFreeChip hf={hf} top={ins.top + (simple ? 50 : 100)} />}
       {hint && withAd.length > 1 ? <SwipeHint /> : null}
     </View>
   );

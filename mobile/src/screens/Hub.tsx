@@ -1,5 +1,5 @@
 import { MomentArt } from '../components/MomentArt';
-import { CodePosts } from './SocialMore';
+import { CodePosts } from './SocialMore'; import { PostAlertRow } from './MoreParts';
 import { ProfileTabs } from '../components/ProfileTabs';
 import { SkylineButton } from '../components/SkylineButtons';
 import { PromoSlot } from '../components/PromoSlot';
@@ -268,6 +268,7 @@ function CreatorProfileShown({ navigation, route }: any) {
         {books ? <Row icon="clock" title={$t("app.screens.Hub.book_a_session", "Book a session")} sub={$t("app.screens.Hub.book_a_session_sub", "Choose a service and a time. They confirm it.")} onPress={() => { setMore(false); navigation.navigate('BookService', { handle: bookAs }); }} /> : null}
         {require('../lib/config').feature('brandEnquiries') ? <Row icon="send" title={$t("app.screens.Hub.work_with_me", "Work with me")} sub={$t("app.screens.Hub.send_a_brand_enquiry_em_13_112", "Send a brand enquiry")} onPress={() => { setMore(false); navigation.navigate('WorkWithMe', { userId: id }); }} /> : null}
         {(f as any).duoFeed === true && online() ? <Row icon="users" title={$t("app.screens.SocialMore.duo", "Videos for two")} sub={$t("app.screens.SocialMore.duo_row", "For friends: videos that suit you both")} onPress={() => { setMore(false); navigation.navigate('DuoFeed', { id }); }} /> : null}
+        <PostAlertRow uid={id} show={show} />
         <ContactNoteRow userId={id} name={shown.name} navigation={navigation} />
         <Row icon="flag" tint={C.danger} title={$t("app.screens.Hub.report", "Report")} sub={$t("app.screens.Hub.harassment_impersonation_spam", "Harassment, impersonation, spam")} onPress={() => { setMore(false); navigation.navigate('SpeakUp', { target: { type: 'user', id } }); }} />
       </Card> : null}

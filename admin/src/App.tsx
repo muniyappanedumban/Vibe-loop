@@ -126,7 +126,7 @@ import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
 import { FinanceStatements, MoneyPages } from './pages/FinanceHome';
 import { PayReady } from './pages/PayReady';
-import { BankCheck, MoneyFiles, PayEvents } from './pages/PayEvents';
+import { BankCheck, ExpectedPayouts, MoneyFiles, PayEvents } from './pages/PayEvents';
 import { AllKeys } from './pages/AllKeys';
 import type { ReactNode } from 'react';
 import { ROLES, DEFAULT_FLAGS, defaultSettings } from './store';
@@ -2789,7 +2789,7 @@ function FinancePage() {
       <PayEvents />
       <FinanceStatements />
       <MoneyFiles />
-      <BankCheck />
+      <ExpectedPayouts /><BankCheck />
       <Card title="Income by stream · last 6 months (from the books)" extra={<LivePill />}>{inc.error ? <ApiErr msg={inc.error} retry={inc.reload} /> : !inc.data ? <p className="loading">Loading…</p>
         : !inc.data.total ? <p className="empty">No income booked yet. Each stream fills in from the journal once paid orders, ad spend or subscriptions are booked (test mode is left out).</p>
         : <table><thead><tr><th>Stream</th><th className="r">Income</th></tr></thead><tbody>{inc.data.streams.map(x => <tr key={x.key}><td>{x.label}</td><td className="r num">{paise(x.total)}</td></tr>)}

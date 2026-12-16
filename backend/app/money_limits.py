@@ -3,9 +3,11 @@ from sqlalchemy.orm import Session
 
 from . import models as M
 
-DEFAULTS = {"briefFeeMin": 10_000, "briefFeeMax": 10_000_000, "payLinkHours": 24, "pendingHours": 24, "quoteMinutes": 30, "b2clLimit": 10_000_000, "lowCredits": 10}
+DEFAULTS = {"briefFeeMin": 10_000, "briefFeeMax": 10_000_000, "payLinkHours": 24, "pendingHours": 24, "quoteMinutes": 30, "b2clLimit": 10_000_000, "lowCredits": 10, "packBonusPct": 0,
+            **{f"settleDays_{g}": 0 for g in ("razorpay", "cashfree", "phonepe", "paytm", "payu")}}      # 0 = not set: no day is guessed
 RANGES = {"briefFeeMin": (0, 1_000_000_000), "briefFeeMax": (1, 1_000_000_000), "payLinkHours": (1, 168), "pendingHours": (1, 168),
           "quoteMinutes": (5, 1440), "b2clLimit": (1, 1_000_000_000), "lowCredits": (0, 1_000)}      # lowCredits: tell a person when fewer are left; 0 = never
+RANGES |= {"packBonusPct": (0, 50), **{k: (0, 30) for k in DEFAULTS if k.startswith("settleDays_")}}      # extra credits on a paid pack; bank days until a gateway pays out
 
 
 def get(db: Session, key: str) -> int:

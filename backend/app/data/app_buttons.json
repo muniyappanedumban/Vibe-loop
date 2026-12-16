@@ -968,6 +968,7 @@
   "Leave group",
   "Let it disappear",
   "Listen to the voice message. It plays once",
+  "Listen together",
   "Live location",
   "Load older messages",
   "Mark next message urgent",
@@ -2316,6 +2317,43 @@
   "Change song",
   "Remove song"
  ],
+ "*:MoreChat": [
+  "Biggest first",
+  "Choose",
+  "Close",
+  "Delete for me",
+  "Done",
+  "Go on",
+  "Join",
+  "New key",
+  "Newest",
+  "Next song",
+  "Pause for everyone",
+  "Photos, files and links",
+  "Play for everyone",
+  "Stop listening",
+  "Take this song out",
+  "This song is no longer here",
+  "Try again"
+ ],
+ "*:MoreParts": [
+  "Add",
+  "Add my photo",
+  "Clear the list",
+  "Delete all for good",
+  "Delete for good",
+  "Hands-free: the next video starts by itself",
+  "Hide",
+  "Links I opened",
+  "New features",
+  "Open their page",
+  "Put back",
+  "Recently deleted",
+  "Remove",
+  "Save together",
+  "Show again",
+  "Tell me when they post"
+ ],
  "*:MotionLibrary": [
   "Try again"
  ],
@@ -2697,6 +2735,11 @@
   "Remove",
   "Remove passkey",
   "Try again"
+ ],
+ "*:PaySaved": [
+  "Add a test card",
+  "Add a test UPI",
+  "Remove"
  ],
  "*:PaySheet": [
   "Close",

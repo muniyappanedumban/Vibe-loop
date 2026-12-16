@@ -1,7 +1,8 @@
 """Notices about a payment (PAYMENTS_GAPS_16DEC §34). Both switches are OFF.
   payNotDone   a payment that was started and didn't go through: one in-app line, never for test or demo orders
   payMail      "paid", "didn't go through" and "refund sent" also by e-mail, through the mail service in Admin, Plugs (smtp). Nothing goes by SMS.
-The e-mail waits in kv "paymail" and is sent by the payments job, so a slow mail server never holds up a payment. Three tries, then it is dropped."""
+The e-mail waits in kv "paymail" and is sent by the payments job, so a slow mail server never holds up a payment. Three tries, then it is dropped.
+With invoicePdf also ON, the "paid" e-mail carries the person's own receipt or tax invoice as a PDF. An unfinished ad top-up says so and opens Business."""
 import logging
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -22,8 +23,16 @@ def tell(db: Session, o: M.Order, what: str, amount: int | None = None, key: str
     """Saved with the payment's own change. The order is locked by the caller, so each is said once."""
     if o.test_mode or (o.note or "").startswith("demo"): return
     if what == "over" and _on(db, "payNotDone"):
-        db.add(M.Notice(user_id=o.user_id, kind="payment", title=WORDS["over"][0], body="Nothing was bought. You can try again from Payments.", route="Payments"))
-    if _on(db, "payMail"): db.merge(M.KV(ns=NS, key=(key or f"{o.id}:{what}")[:80], value={"user": o.user_id, "what": what, "amount": amount or o.amount, "currency": o.currency, "tries": 0, "at": M.now_ms()}))
+        db.add(M.Notice(user_id=o.user_id, kind="payment", **({"title": "Your ad wallet top-up didn't go through", "body": "Nothing was added. You can try again from Billing in Ads Manager.", "route": "Business"} if o.kind == "ad_topup" else {"title": WORDS["over"][0], "body": "Nothing was bought. You can try again from Payments.", "route": "Payments"})))
+    if _on(db, "payMail"): db.merge(M.KV(ns=NS, key=(key or f"{o.id}:{what}")[:80], value={"user": o.user_id, "what": what, "amount": amount or o.amount, "currency": o.currency, "order": o.id, "kind": o.kind, "tries": 0, "at": M.now_ms()}))
+
+def _pdf(db: Session, v: dict, u: M.User) -> tuple[str, bytes] | None:
+    """The receipt itself. A PDF that can't be made never holds up the e-mail: it goes without."""
+    o = db.get(M.Order, v.get("order") or "") if v["what"] == "paid" and _on(db, "invoicePdf") else None
+    if not o or o.user_id != u.id or o.status != "paid": return None
+    from .routes_my_orders import _doc, receipt_pdf
+    try: return f"LoopVib-{o.id}.pdf", receipt_pdf(db, _doc(db, o, True), u)
+    except Exception as e: log.warning("receipt PDF not attached: %s", type(e).__name__); return None  # noqa: BLE001, E701, E702
 
 def send_due(db: Session, limit: int = 20, post=None) -> int:
     from .providers import smtp
@@ -37,7 +46,9 @@ def send_due(db: Session, limit: int = 20, post=None) -> int:
         if not to or v["tries"] >= TRIES or M.now_ms() - v["at"] > 2 * 86_400_000: db.delete(r); db.commit(); continue
         r.value = {**v, "tries": v["tries"] + 1}; db.commit()      # counted before it is sent: a crash never sends one mail again and again
         title, body = WORDS[v["what"]]
-        got = post(cfg, to=to, subject=f"LoopVib: {title}", body=body.format(a=money(v["amount"])) + "\n\nLoopVib")
+        if v["what"] == "over" and v.get("kind") == "ad_topup": title, body = "Your ad wallet top-up didn't go through", "Your ad wallet top-up of {a} was not completed, so nothing was added. If your bank shows it as taken, tell us from Help in the LoopVib app."
+        pdf = _pdf(db, v, u); db.commit()      # nothing is held while the mail server is asked
+        got = post(cfg, **({"pdf": pdf} if pdf else {}), to=to, subject=f"LoopVib: {title}", body=body.format(a=money(v["amount"])) + "\n\nLoopVib")
         if got.get("ok"):
             if (r := db.get(M.KV, (NS, key), populate_existing=True)): db.delete(r)
             db.commit(); n += 1

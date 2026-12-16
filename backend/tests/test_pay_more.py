@@ -199,3 +199,33 @@ def test_bank_statement_and_failed_payments_and_low_credits(client, admin, riya,
         left = SC.balance(db, "usr_riya")["available"]; SC.spend(db, "usr_riya", left - 12, "low-a"); assert said() == 0
         SC.spend(db, "usr_riya", 5, "low-b"); SC.spend(db, "usr_riya", 1, "low-c"); assert said() == 1; db.rollback()
 IST_ = 19_800_000
+
+def test_paid_mail_carries_the_receipt_and_top_up_has_its_own_words(client, monkeypatch):
+    from app.cache import cache
+    from app.providers import smtp
+    _, at = yesterday(); oid = order(at); top = order(at, status="created"); sent = []
+    for k in ("money", "payNotDone", "payMail"): monkeypatch.setitem(BASE["features"], k, True)
+    cache.clear(); monkeypatch.setattr(smtp, "config", lambda db: {"host": "x", "fromEmail": "a@b.c"}); post = lambda cfg, **k: (sent.append(k), {"ok": True})[1]  # noqa: E731
+    def go(i, what):
+        with SessionLocal() as db: db.get(M.User, "u1").email = "payer@example.com"; N.tell(db, db.get(M.Order, i), what); db.commit()
+        with SessionLocal() as db: assert N.send_due(db, post=post) == 1
+        return sent[-1]
+    assert "pdf" not in go(oid, "paid")                                      # invoicePdf off
+    monkeypatch.setitem(BASE["features"], "invoicePdf", True); cache.clear(); name, body = go(oid, "paid")["pdf"]
+    assert name == f"LoopVib-{oid}.pdf" and body[:5] == b"%PDF-" and "pdf" not in go(oid, "refund")
+    with SessionLocal() as db: db.get(M.Order, top).kind = "ad_topup"; db.commit()
+    assert "top-up" in go(top, "over")["subject"]
+    with SessionLocal() as db: assert db.scalar(select(M.Notice).where(M.Notice.user_id == "u1", M.Notice.route == "Business", M.Notice.title.like("%top-up%")))
+
+def test_expected_payout_day(client, admin, riya):
+    import datetime as dt
+    from app.money_limits import DEFAULTS
+    assert P.bank_day(dt.date(2026, 12, 11), 2) == dt.date(2026, 12, 15) and P.bank_day(dt.date(2026, 12, 14), 1) == dt.date(2026, 12, 15)      # a Friday and a Monday
+    assert all(DEFAULTS[f"settleDays_{g}"] == 0 for g in P.GATEWAYS) and client.get("/admin/money/expected", headers=riya).status_code == 403
+    _, at = yesterday(); oid = order(at)
+    with SessionLocal() as db: o = db.get(M.Order, oid); o.provider, o.test_mode, o.paid_at = "payu", False, M.now_ms(); db.commit(); n = o.amount
+    r = client.get("/admin/money/expected", headers=admin).json(); assert any(x["gateway"] == "payu" and x["amount"] >= n for x in r["notSet"]) and not any(x["gateway"] == "payu" for x in r["rows"])
+    with SessionLocal() as db: k = db.get(M.KV, ("money", "settings")); old = dict(k.value) if k else {}; db.merge(M.KV(ns="money", key="settings", value={**old, "settleDays_payu": 3})); db.commit()
+    try: r = client.get("/admin/money/expected", headers=admin).json(); assert any(x["gateway"] == "payu" and x["amount"] >= n for x in r["rows"]) and not any(x["gateway"] == "payu" for x in r["notSet"])
+    finally:
+        with SessionLocal() as db: db.merge(M.KV(ns="money", key="settings", value=old)); db.commit()

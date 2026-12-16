@@ -61,10 +61,11 @@ def conv_media(cid: str, kind: Literal["media", "files", "links"] = "media", bef
             more = db.scalar(q.where(M.ChatMsg.at < last.at).limit(1)) is not None or len(rows) == limit + TIES
     from .routes_media import signed_attachment  # chat files are private: short-lived signed links, like in the chat itself
     from .realtime import feature as _feature
+    from .more_chat import private
     can_save = bool(_feature(db, u, "chatDownloads"))      # R184: the app shows Save only where this is true; viewing is unaffected
     out = []
     for m in rows:
-        item = {"id": m.id, "at": m.at, "from": "me" if m.sender == u.id else m.sender, "canDownload": can_save}
+        item = {"id": m.id, "at": m.at, "from": "me" if m.sender == u.id else m.sender, "canDownload": can_save and not private(c)}
         if kind == "links":
             item["links"] = URL_RE.findall(m.text or "")[:5]; item["text"] = (m.text or "")[:200]
             if not item["links"]: continue
@@ -82,6 +83,7 @@ def save_one(cid: str, mid: str, u: M.User = Depends(current_user), db: Session 
     from .realtime import feature
     if not feature(db, u, "chatDownloads"): raise HTTPException(403, "Saving chat media is switched off")
     c = get_conv(db, cid, u)
+    from .more_chat import refuse_private; refuse_private(c, "saved from")
     m = db.get(M.ChatMsg, mid)
     if not m or m.conv_id != c.id or m.deleted or not (m.attachment or {}).get("url"): raise HTTPException(404, "No such file")
     hidden = list(((c.state or {}).get(u.id) or {}).get("hidden") or [])

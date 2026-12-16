@@ -1,4 +1,5 @@
 import { MoreTools } from '../components/MoreTools';
+import { DeletedRow, LinksRow, NewPartsRow } from './MoreParts';
 import { hushShown } from '../lib/sides';
 import { noGreen, skyHero, sparkOnHero } from '../theme/skylineTheme';
 import { SettingsSimple } from './SettingsSimple';
@@ -431,6 +432,7 @@ function SettingsHubFull({ navigation }: any) {
         {keep('FeedPrefs') ? <Row icon="spark" tint={C.violet} title={$t("app.screens.Extras.stream_preferences", "Stream preferences")} sub={$t("app.screens.Extras.interests_dial_hidden_posts_search_histo", "Interests, dial, hidden posts, search history")} onPress={() => navigation.navigate('FeedPrefs')} /> : null}
         {keep('AdPreferences') ? <Row icon="shop" tint={C.violet} title={$t("app.screens.Extras.ad_preferences", "Ad preferences")} sub={$t("app.screens.Extras.personalised_ads_hide_report", "Personalised ads, hide & report")} onPress={() => navigation.navigate('AdPreferences')} /> : null}
         {(feats as any)?.inviteAttribution === true && keep('InviteLink') ? <Row icon="users" tint={C.violet} title={$t('app.screens.InviteLink.title', 'Invite friends')} sub={$t('app.screens.InviteLink.sub', 'Your own link and code')} onPress={() => navigation.navigate('InviteLink')} /> : null}
+        <NewPartsRow navigation={navigation} /><DeletedRow navigation={navigation} /><LinksRow navigation={navigation} />
         {keep('PostArchive') ? <Row icon="eye" tint={C.violet} title={$t("app.screens.Extras.archive", "Archive")} sub={$t("app.screens.Extras.drops_only_you_can_see", "Drops only you can see")} onPress={() => navigation.navigate('PostArchive')} /> : null}
         {keep('PrivacyCheckup') ? <Row icon="shield" tint={C.violet} title={$t("app.screens.Extras.privacy_safety_checkup", "Privacy & safety checkup")} sub={$t("app.screens.Extras.quick_checks_for_glow_and_hush_one_tap_t", "Quick checks for Glow and Hush, one tap to fix")} onPress={() => navigation.navigate('PrivacyCheckup')} /> : null}
         {keep('Recall') ? <Row icon="clock" tint={C.violet} title={$t("app.screens.Extras.recall", "Recall")} sub={$t("app.screens.Extras.drops_you_viewed_recently", "Drops you viewed recently")} onPress={() => navigation.navigate('Recall')} /> : null}

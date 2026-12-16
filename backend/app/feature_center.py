@@ -136,7 +136,7 @@ class Viewer:
     """One viewer; what costs a query is looked up only when a rule asks."""
     def __init__(self, db: Session, u: M.User | None, features: dict, zone: str | None, client: dict | None):
         self.db, self.u, self.zone = db, u, zone; self.client = {**(CLIENT.get() or {}), **(client or {})}      # most routes don't pass on which phone is asking
-        self.listed = u is not None and features.get("access_v2") is True; self.own = u is not None and features.get("extensions") is True
+        self.listed = u is not None and features.get("access_v2") is True; self.own = u is not None and (features.get("extensions") is True or features.get("newParts") is True)      # either page takes a person's own choices
     @functools.cached_property
     def info(self) -> dict: return person(self.db, self.u)
     @functools.cached_property
@@ -469,18 +469,24 @@ def _ext(key: str) -> str:
     if key not in ids(): raise HTTPException(404, "Unknown extension")
     return key
 
+def _own_choice(db: Session, u: M.User, key: str, yes: bool) -> None:
+    """The person's own on or off for one feature (/me/extensions and /me/new-parts). The caller holds the person's row and commits."""
+    rule = rules_of(db).get(key, {})
+    if not yes and not (isinstance(rule, dict) and may_switch_off(key, rule)): raise HTTPException(403, "This can't be switched off")
+    r = db.get(M.KV, (PREF, u.id), with_for_update=True); v = dict(r.value if r and isinstance(r.value, dict) else {})
+    if yes: v.pop(key, None)
+    else: v[key] = {s: False for s in ([side(key)] if side(key) else SIDES)}
+    if yes and isinstance(rule, dict) and rule.get("startsOff"): v[key] = {s: True for s in ([side(key)] if side(key) else SIDES)}
+    if r: r.value = v
+    else: db.add(M.KV(ns=PREF, key=u.id, value=v))
+
+def set_own(db: Session, u: M.User, key: str, yes: bool) -> dict:
+    db.get(M.User, u.id, with_for_update=True); _own_choice(db, u, key, yes); db.commit(); return {"ok": True}
+
 @router.put("/me/extensions/{key}")
 def set_extension(key: str, b: ExtIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); _ext(key); db.get(M.User, u.id, with_for_update=True)      # one change of a person's choices at a time, also the first
-    if b.on is not None:
-        rule = rules_of(db).get(key, {})
-        if not b.on and not (isinstance(rule, dict) and may_switch_off(key, rule)): raise HTTPException(403, "This can't be switched off")
-        r = db.get(M.KV, (PREF, u.id), with_for_update=True); v = dict(r.value if r and isinstance(r.value, dict) else {})
-        if b.on: v.pop(key, None)
-        else: v[key] = {s: False for s in ([side(key)] if side(key) else SIDES)}
-        if b.on and isinstance(rule, dict) and rule.get("startsOff"): v[key] = {s: True for s in ([side(key)] if side(key) else SIDES)}
-        if r: r.value = v
-        else: db.add(M.KV(ns=PREF, key=u.id, value=v))
+    if b.on is not None: _own_choice(db, u, key, b.on)
     if b.notifications is not None and "notifications" not in controls(key): raise HTTPException(422, "This has no notifications to switch")
     if b.hidden is not None or b.pinned is not None or b.notifications is not None:
         lay = _layout(db, u.id, lock=True)

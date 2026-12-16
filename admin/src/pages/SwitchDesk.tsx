@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, ApprovalPending } from '../api';
 import { ask } from '../Ask';
+import { NewPartsCard } from './NewParts';
 import { RolloutCard, type Rollout } from './RolloutCard';
 import { LocationRulesCard } from './LocationRulesCard';
 import { DEAD_FEATURES, NOT_BUILT } from '../deadSwitches';
@@ -89,6 +90,7 @@ export function SwitchDesk() {
   const { Toggle } = KIT;
   return (
     <div className="grid">
+      {key || q ? null : <NewPartsCard />}
       <Card title="Find a switch" extra={<a className="link" href="#/flags">Emergency stop →</a>}>
         <input className="easyfind" type="search" aria-label="Search switches" placeholder="Search by name, for example story, call, payment" value={q} onChange={e => { setQ(e.target.value); setMore(false); }} />
         <div className="tabs" style={{ margin: '8px 0' }}><button className={unready ? '' : 'on'} aria-pressed={!unready} onClick={() => { setUnready(false); setMore(false); }}>Ready to use</button>
