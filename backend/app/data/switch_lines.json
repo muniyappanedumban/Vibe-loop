@@ -7,6 +7,10 @@
     "name": "Round video messages",
     "line": "People can record a short round video and send it in a chat."
   },
+  "homeWidget": {
+    "name": "Home screen widget",
+    "line": "People can put LoopVib on their home screen: new message and alert numbers and a post button, no chat words. Needs the next app version."
+  },
   "liveLocation": {
     "name": "Live location in a chat",
     "line": "A person can share where they are with one chat for a set time. It ends by itself."
