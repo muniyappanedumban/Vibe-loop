@@ -42,7 +42,7 @@ SCOPE_EXTRA = {"campaignIds": [], "readOnly": None, "draftOnly": None, "canAppro
 def scope(db: Session, uid: str) -> dict:
     """modules/zones (EM-19, always enforced) + R136 item 6 fields, enforced only while features.staff_scopes is ON (missing = today)."""
     r = db.get(M.KV, (SCOPE_NS, uid)); v = dict(r.value) if r else {}
-    return {"modules": v.get("modules") or [], "zones": v.get("zones") or [], **{k: v.get(k, d) for k, d in SCOPE_EXTRA.items()}, "set": r is not None}
+    return {"modules": v.get("modules") or [], "zones": v.get("zones") or [], "districts": v.get("districts") or [], **{k: v.get(k, d) for k, d in SCOPE_EXTRA.items()}, "set": r is not None}
 
 def scopes_on(db: Session) -> bool:
     from .realtime import feature
@@ -268,7 +268,7 @@ SETTINGS_PAGES = """overview me/permissions permission-groups custom-roles roles
  features/registry features/modes features/switch/{} feature-schedules academy/lessons academy/lessons/{} ads/brand-safety ads/policy ads/fee-places-check ads/slabs app-family assistant/faq assistant/settings badges/types boosts/settings
  catalog10k catalog10k/item/{} catalog10k/section/{} connect earn/settings earn/gifts games/tuning glow/discovery glow/premiere glow/trails gst/settings help/categories help/{}/rules i18n i18n/{} kyc/settings
  leads/settings legal media/presets moments money/billing-rules money/country-pricing money/methods money/plans money/plans/{}/meta money/settings money/recon/settings motion/assets motion/catalogue
- notice-words onboarding/art prices/ranges promotions/settings quality/availability quality/crash-free ranking/config retention/policy risk/settings safety/rules safety/words safety/now search/restricted search/sensitive
+ notice-words onboarding/art prices/ranges promotions/settings quality/availability quality/crash-free ranking/config retention/policy risk/settings safety/rules safety/words safety/now shop shop/desks/{} shop/desks/{}/{} shop/places shop/parts search/restricted search/sensitive
  search/synonyms site/settings smart-filters/templates speakup/canned status/notices subscriptions/settings support/contacts support/departments support/hours support/reasons support/routing trust/rules
  web-properties break-glass approvals/settings"""      # no people in these
 OPEN = re.compile("/admin/(?:" + "|".join(re.escape(x).replace(r"\{\}", "[^/]+") for x in (PEOPLE_PAGES + " " + SETTINGS_PAGES).split()) + ")/?")
@@ -388,6 +388,7 @@ def _owner_or_security(u: M.User):
 
 class ScopeIn(BaseModel):
     modules: list[str] = Field(default_factory=list, max_length=2); zones: list[str] = Field(default_factory=list, max_length=60)
+    districts: list[str] | None = Field(default=None, max_length=100)      # the Shop desks only (shop_admin.Where); None = leave as it is
     reason: str = Field(min_length=3, max_length=300)
     # R136 item 6 (enforced while features.staff_scopes is ON)
     campaignIds: list[str] = Field(default_factory=list, max_length=200); readOnly: bool | None = None; draftOnly: bool | None = None; canApprove: bool | None = None
@@ -410,7 +411,12 @@ def put_scope(uid: str, b: ScopeIn, u: M.User = Depends(perm("security")), db: S
     if b.endsAt is not None and b.endsAt <= M.now_ms(): raise HTTPException(400, "endsAt must be in the future")
     if t.id == u.id: raise HTTPException(403, "Somebody else sets your own access")
     before = scope(db, uid); before.pop("set", None)
-    val = {"modules": sorted(set(b.modules)), "zones": zones, "campaignIds": sorted({c.strip() for c in b.campaignIds if c.strip()})[:200], "readOnly": b.readOnly,
+    cities = sorted(set(b.districts)) if b.districts is not None else [d for d in before["districts"] if not zones or d.split(":")[0] in zones]
+    if cities:
+        from .geo_india import GeoDistrict
+        if bad := [d for d in cities if not db.get(GeoDistrict, d)]: raise HTTPException(400, f"No such district: {bad[0][:40]}")
+        zones = sorted({*zones, *(d.split(":")[0] for d in cities)})
+    val = {"districts": cities, "modules": sorted(set(b.modules)), "zones": zones, "campaignIds": sorted({c.strip() for c in b.campaignIds if c.strip()})[:200], "readOnly": b.readOnly,
            "draftOnly": b.draftOnly, "canApprove": False if (b.draftOnly or b.readOnly) else b.canApprove, "moneyVisible": b.moneyVisible, "export": b.export, "endsAt": b.endsAt}
     from .kvutil import kv_put
     kv_put(db, SCOPE_NS, uid, val)

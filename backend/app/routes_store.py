@@ -94,6 +94,8 @@ def patch_product(pid: str, b: ProductPatch, u: M.User = Depends(current_user), 
     if not thing: gate(db, u, "store")
     if not p: raise HTTPException(404, "Product not found")
     if p.creator_id != u.id: raise HTTPException(403, "Only the creator can edit this product")
+    from .models_shop import ShopItem
+    if db.get(ShopItem, pid): raise HTTPException(409, "This product is in your shop. Change it there")      # its name and pictures are checked by staff there
     d = b.model_dump(exclude_unset=True)
     if (d.get("kind") or p.kind) == "physical": _physical(db, u, d.get("mediaUrl"))
     price = d.get("price", p.price); old = p.media_url

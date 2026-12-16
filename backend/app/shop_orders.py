@@ -1,0 +1,252 @@
+"""Orders of the shop: how one is made, the only way its state changes (move), and the clock. Other parts follow in the same transaction through ON_MOVE (bill and money to the store, chat message, driver).
+
+A part goes placed -> accepted -> packed -> picked_up -> delivered; refused, cancelled and came_back are its other ends and turns. Who may do what is in MOVES, nowhere else.
+Nothing here takes money: a way to pay online is open only when vibeloop5's closed gateway part registers it in PAY, and paid() is called only from the verified payment path."""
+import logging, secrets
+from datetime import datetime, timedelta
+from fastapi import HTTPException
+from sqlalchemy import and_, or_, select, update
+from sqlalchemy.orm import Session
+from . import models as M, models_shop as S, shop_base as B, shop_cart as C, shop_money as MO, shop_stock as K
+from .crypto_store import decrypt, encrypt
+
+log = logging.getLogger("vibeloop.shop"); O, P, LN = S.ShopOrder, S.ShopOrderPart, S.ShopOrderLine
+ON_MOVE: list = []      # f(db, order, part, from_, to): in the same transaction; from_ is "" for a new order
+PAY: dict = {}          # way -> f(db, u, order) -> what the pay page needs. Empty: every online way is closed
+PAY_WAYS = (("cash", "Cash on delivery", "shopCash", "Pay when it comes"), ("upi", "UPI", "shopUpi", None), ("cards", "Card or bank", "shopCards", None))
+# (from, to) -> who: B buyer, S store, D driver, T the clock, A staff
+MOVES = {("placed", "accepted"): "S", ("placed", "refused"): "S", ("placed", "cancelled"): "BTA", ("accepted", "packed"): "S", ("accepted", "cancelled"): "SBA", ("packed", "picked_up"): "DS", ("packed", "delivered"): "S", ("packed", "cancelled"): "A",
+         ("picked_up", "delivered"): "DS", ("picked_up", "came_back"): "DS", ("came_back", "packed"): "S", ("came_back", "cancelled"): "SA"}
+SAY = {"accepted": ("Order accepted", "is getting your order ready"), "packed": ("Packed", "has packed your order"), "picked_up": ("On the way", "has sent your order"), "delivered": ("Delivered", "delivered your order"), "refused": ("The store can't take this order", "said no"),
+       "cancelled": ("Order cancelled", "order is cancelled"), "came_back": ("Your order went back to the store", "has it again")}
+
+def event(db: Session, s: S.ShopStore, name: str, what: dict) -> None:
+    """For the store's own program, if it has one (Business API webhooks, OFF). Never the buyer's name, address or phone."""
+    if s.advertiser_id:
+        from .biz_webhooks import enqueue
+        enqueue(db, s.advertiser_id, name, {"storeId": s.id, **what})
+
+def _code(n: int) -> str: return f"{secrets.randbelow(10 ** n):0{n}d}"
+def _number() -> str: return "LV-" + "-".join("".join(secrets.choice("23456789ABCDEFGHJKLMNPQRSTUVWXYZ") for _ in range(4)) for _ in range(2))
+def store_total(o: O, p: P, first: bool) -> int:
+    """What is paid at this door: the part, and once the buyer's own LoopVib fee."""
+    return (p.total or 0) + (sum(c["amount"] for c in o.costs or [] if c["key"] == "fee") if first else 0)
+
+def pay_ways(db: Session, u: M.User, stores: list[S.ShopStore] = ()) -> list[dict]:
+    out = []
+    for k, n, part, note in PAY_WAYS:
+        if not (all(B.on(db, u, part, s) for s in stores) if stores else B.on(db, u, part)): continue
+        ok = k == "cash" or k in PAY; out.append({"id": k, "name": n, "note": note, "open": ok, "why": None if ok else "Not open yet"})
+    return out
+
+
+# ---------------------------------------------------------------- making an order
+def _reply(code: str, words: str, cart: dict): return HTTPException(409, {"code": code, "message": words, "cart": cart})
+
+def make(db: Session, u: M.User, *, key: str, lines: list[dict], ways: dict, addr: S.ShopAddress | None, offer: str | None, pay_way: str, mark: str | None, no_return_ok: bool, order_way: str = "loopvib", later_at: int | None = None, call: bool = False, repeat_id: str | None = None) -> O:
+    """One order with a part for each store, or an error with the fresh cart. The same key gives the same order. The caller holds the cart's row and commits."""
+    if o := db.scalar(select(O).where(O.buyer_id == u.id, O.key == key)): return o
+    js, q, parts = C.build(db, u, lines, ways, addr, offer, order_way); js["callOnArrival"] = call
+    if not js["parts"]: raise HTTPException(400, "Your cart is empty")
+    if q is None: raise _reply("sold_out" if any((l["problem"] or "").startswith(("Sold out", "Only ")) for p in js["parts"] for l in p["lines"]) else "closed", "Something in your cart changed. Please look again", js)
+    if mark is not None and mark != q["seen"]: raise _reply("changed", "A price changed. Please look again", js)
+    if not no_return_ok and any(p["noReturn"] for p in js["parts"]): raise _reply("no_return", "Confirm that you know which products have no return", js)
+    stores = [p["store"] for p in parts.values()]; deliver = [p for p in parts.values() if p["way"] != "collect"]
+    if deliver and not addr: raise _reply("no_address", "Add your address first", js)
+    if any(l["item"].age18 for p in parts.values() for l in p["lines"]):
+        from .adult import is_known_adult
+        if not is_known_adult(u): raise HTTPException(403, "Only for people aged 18 or over")
+    if later_at is not None:
+        if not B.on(db, u, "shopLater"): raise HTTPException(404, "Not available")
+        if not M.now_ms() + B.HOUR <= later_at <= M.now_ms() + 30 * B.DAY: raise HTTPException(422, "Choose a time between one hour and 30 days from now")
+        if not all(l["item"].offered_later for p in parts.values() for l in p["lines"]): raise HTTPException(409, "Not everything in the cart can be ordered for later")
+    if order_way == "store": pay_way = "store"      # agreed with the store itself
+    elif not (w := next((w for w in pay_ways(db, u, stores) if w["id"] == pay_way), None)) or not w["open"]: raise HTTPException(409, {"code": "pay_closed", "message": "This way to pay isn't open", "cart": js})
+    online = pay_way in PAY; now = M.now_ms(); number = _number()
+    while db.scalar(select(O.id).where(O.number == number)): number = _number()
+    o = O(number=number, buyer_id=u.id, key=key, way=order_way, total=q["total"], costs=[{k: c[k] for k in ("key", "name", "amount")} for c in js["costs"]], pay_way=pay_way, pay_state="waiting" if online else "none", address=B.seal({k: v for k, v in js["address"].items() if k in ("name", "phone", "text")}) if deliver else None,
+          place={"pin": addr.pin, "town": addr.town, "district": addr.district, "state": addr.state_code, "lat": addr.lat, "lng": addr.lng} if deliver else {}, call_on_arrival=call, later_at=later_at, repeat_id=repeat_id, at=now)
+    db.add(o); db.flush(); quotes = {p["store"]: p for p in q["parts"]}; taken = []
+    for sid, pt in parts.items():
+        s, qp = pt["store"], quotes[sid]; way = pt["way"]
+        p = P(order_id=o.id, store_id=sid, seller_id=s.owner_id, service=way, state_at=now, at=now, reach=next((w["note"] or "" for w in next(x for x in js["parts"] if x["store"]["id"] == sid)["ways"] if w["id"] == way), "")[:60] if way != "collect" else "", total=qp["total"], quote=qp,
+              collect_code=encrypt(_code(6)) if way == "collect" else None, door_code=encrypt(_code(4)) if way != "collect" else None); db.add(p); db.flush()
+        for l in pt["lines"]:
+            i, v = l["item"], l["variant"]; inside = [{"productId": a, "variantId": b or None, "qty": n} for a, b, n in ((c["productId"], c.get("variantId"), c["qty"]) for c in i.combo)] if i.combo else []
+            db.add(LN(part_id=p.id, product_id=i.product_id, variant_id=v.id if v else "", name=l["product"].title[:120], variant=v.name if v else "", picture=(v.picture if v and v.picture else (i.pictures or [None])[0]), qty=l["qty"], price=l["price"], gst_bps=i.gst_bps, no_return=i.no_return, combo=inside))
+            taken += [(c["productId"], c["variantId"] or "", c["qty"] * l["qty"]) for c in inside] if inside else [(i.product_id, v.id if v else "", l["qty"])]
+        if qp["offer"] and not db.execute(update(S.ShopOffer).where(S.ShopOffer.id == qp["offer"]["id"], or_(S.ShopOffer.most_uses.is_(None), S.ShopOffer.used < S.ShopOffer.most_uses)).values(used=S.ShopOffer.used + 1)).rowcount: raise _reply("changed", "This offer has just ended", js)
+    h = K.key_of(u.id, key)
+    try: K.hold(db, u, h, taken, B.setting(db, "holdMin"))
+    except HTTPException as e: raise _reply("sold_out", e.detail["message"], js) from None
+    db.flush()
+    if not online: _begin(db, o, h)
+    return o
+
+def parts_of(db: Session, o: O) -> list[P]: return list(db.scalars(select(P).where(P.order_id == o.id).order_by(P.at, P.id)))
+
+def _begin(db: Session, o: O, hold_key: str) -> None:
+    """From here on the stores see it: the stock is sold, the time to answer runs."""
+    K.use(db, hold_key, o.id); n = B.settings(db); now = M.now_ms()
+    for p in parts_of(db, o):
+        p.state_at = now; p.answer_by = now + (n["answerQuickMin"] * B.MIN if p.service == "quick" and not o.later_at else n["answerStandardH"] * B.HOUR); p.steps = [{"to": "placed", "at": now, "who": "B", "by": o.buyer_id}]
+        s = db.get(S.ShopStore, p.store_id); cnt = sum(db.scalars(select(LN.qty).where(LN.part_id == p.id)))
+        for uid in B.people_of(db, s, "orders"): B.tell(db, uid, "New order", f"{o.number}: {cnt} {'product' if cnt == 1 else 'products'}", "ShopStoreOrders", s.id)
+        event(db, s, "shop.order.placed", {"partId": p.id, "number": o.number, "service": p.service, "total": p.total})
+        for f in ON_MOVE: f(db, o, p, "", "placed")
+    db.flush()
+
+def paid(db: Session, order_id: str, pay_order_id: str) -> bool:
+    """Only from the verified payment path. False: the pieces were gone when the money came, so all of it must go back (pay_state back_all). Safe to call twice."""
+    o = db.scalar(select(O).where(O.id == order_id).with_for_update().execution_options(populate_existing=True))
+    if not o: raise HTTPException(404, "Not found")
+    if o.pay_state in ("paid", "back_all", "back_part"): return o.pay_state == "paid"
+    h = K.key_of(o.buyer_id, o.key); u = db.get(M.User, o.buyer_id); o.pay_order_id = pay_order_id; ps = parts_of(db, o)
+    ls = [(c["productId"], c["variantId"] or "", c["qty"] * l.qty) if c else (l.product_id, l.variant_id, l.qty) for l in db.scalars(select(LN).where(LN.part_id.in_([p.id for p in ps]))) for c in (l.combo or [None])]
+    try:
+        with db.begin_nested(): K.hold(db, u, h, ls, 1)      # the hold may have ended while the bank was thinking
+    except HTTPException:
+        o.pay_state = "back_all"
+        for p in ps: p.state, p.state_at, p.door_code, p.collect_code = "cancelled", M.now_ms(), None, None
+        B.tell(db, o.buyer_id, "Sold out while you paid", "All of your money goes back.", "ShopOrder", o.id); db.flush(); return False
+    o.pay_state = "paid"; _begin(db, o, h); return True
+
+def failed(db: Session, order_id: str) -> None:
+    o = db.scalar(select(O).where(O.id == order_id).with_for_update().execution_options(populate_existing=True))
+    if not o or o.pay_state != "waiting": return
+    o.pay_state = "failed"; K.free(db, K.key_of(o.buyer_id, o.key))
+    for p in parts_of(db, o):
+        p.state, p.state_at = "cancelled", M.now_ms()
+        if (f := (p.quote or {}).get("offer")): db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
+    db.flush()
+
+
+# ---------------------------------------------------------------- the only way a state changes
+def move(db: Session, part_id: str, to: str, by: str, who: str, why: str = "", key: str = "") -> P:
+    """by: the person's id. who: B, S, D, T or A. The same step again gives the part as it is. The caller checks that `by` may act for `who`, and commits."""
+    p = db.scalar(select(P).where(P.id == part_id).with_for_update().execution_options(populate_existing=True)); o = db.get(O, p.order_id) if p else None
+    if not p: raise HTTPException(404, "Not found")
+    if p.state == to: return p
+    frm = p.state
+    if who not in MOVES.get((frm, to), "") or o.pay_state in ("waiting", "failed") or o.way == "outside": raise HTTPException(409, "This can't be done now. Open the order again to see what can")
+    s = db.get(S.ShopStore, p.store_id)
+    if (frm, to) == ("packed", "delivered") and p.service != "collect": raise HTTPException(409, "Say first that it is on the way")
+    if (frm, to) == ("packed", "picked_up") and who == "S" and p.service == "collect": raise HTTPException(409, "The buyer collects this one")
+    if (frm, to) == ("accepted", "cancelled") and who == "B" and not (s.settings or {}).get("cancelAfterYes"): raise HTTPException(409, "The store has accepted it. Ask the store to cancel")
+    if (to in ("refused", "came_back") or (to == "cancelled" and who in "SA")) and len(why.strip()) < 3: raise HTTPException(422, "Say why")
+    now = M.now_ms(); p.state, p.state_at, p.answer_by = to, now, None; p.steps = [*(p.steps or []), {"to": to, "at": now, "who": who, "by": by, **({"why": why.strip()[:300]} if why.strip() else {})}]
+    if to in ("refused", "cancelled"):
+        K.give_back(db, o.id, p.store_id)
+        if (f := (p.quote or {}).get("offer")) and frm == "placed": db.execute(update(S.ShopOffer).where(S.ShopOffer.id == f["id"], S.ShopOffer.used > 0).values(used=S.ShopOffer.used - 1))
+    if to == "delivered":
+        for l in db.scalars(select(LN).where(LN.part_id == p.id)): db.execute(update(S.ShopItem).where(S.ShopItem.product_id == l.product_id).values(sold=S.ShopItem.sold + l.qty))
+    if to in S.OVER: p.door_code = p.collect_code = None
+    if who != "D": _driver(db, o, p, s, frm, to)
+    for f in ON_MOVE: f(db, o, p, frm, to)
+    title, line = SAY[to]
+    if who != "B": B.tell(db, o.buyer_id, title, f"{o.number}: {s.name} {line}" + (f". {why.strip()}" if why.strip() and who in "SA" else "") if to != "cancelled" else f"{o.number} from {s.name}" + (". The store didn't answer in time" if who == "T" else f". {why.strip()}"), "ShopOrder", o.id)
+    if who in "BTA":
+        for uid in B.people_of(db, s, "orders"): B.tell(db, uid, title, o.number + (". It wasn't answered in time" if who == "T" else ""), "ShopStoreOrders", s.id)
+    event(db, s, "shop.order.moved", {"partId": p.id, "number": o.number, "state": to}); db.flush(); return p
+
+def _driver(db: Session, o: O, p: P, s: S.ShopStore, frm: str, to: str) -> None:
+    """vibeloop6's jobs: one for a packed part that LoopVib's people bring, gone when the part ends."""
+    try: from . import shop_drivers as D
+    except ImportError: return
+    if to == "packed" and p.service in ("quick", "standard") and not s.self_delivery and frm == "accepted":
+        a = B.unseal(o.address); pl = o.place or {}; first = parts_of(db, o)[0].id == p.id
+        D.make_job(db, order_ref=p.id, work="food" if s.kind == "food" else "stores", from_name=s.name, from_addr=s.address, from_at=(s.lat, s.lng), from_pin=s.pin, to_area=" ".join(x for x in (pl.get("town"), pl.get("pin")) if x), to={"name": a.get("name", ""), "address": a.get("text", ""), "wishes": {"call": o.call_on_arrival}},
+                   to_at=(pl.get("lat"), pl.get("lng")), store_id=s.id, sender_id=s.owner_id, buyer_id=o.buyer_id, cash_paise=store_total(o, p, first) if o.pay_way == "cash" else 0, code=decrypt(p.door_code))
+    elif to in ("cancelled", "refused"): D.cancel_job(db, p.id)
+
+def on_job(db: Session, job, old: str = "") -> None:
+    """vibeloop6's ON_STEP: the part follows its job. A step that doesn't fit any more is left to staff, never an error for the driver."""
+    to = {"picked": "picked_up", "delivered": "delivered", "came_back": "came_back"}.get(job.state)
+    if not to or not db.get(P, job.order_ref): return
+    try: move(db, job.order_ref, to, job.driver_id or "", "D", "Nobody could take it" if to == "came_back" else "")
+    except HTTPException: log.warning("shop: job %s is %s, its part could not follow", job.id, job.state)
+
+def proof(db: Session, part_id: str, step: str, urls: list[str], u: M.User) -> None:
+    for x in B.private_files(db, u, urls, 6, part_id): db.add(S.ShopProof(part_id=part_id, by_id=u.id, step=step, media_url=x))
+    db.flush()
+
+
+# ---------------------------------------------------------------- what is shown
+def part_json(db: Session, o: O, p: P, me: M.User, lines: list[LN], n: dict) -> dict:
+    """The buyer's view. Codes only while they are needed."""
+    from .models_shop_drivers import LIVE, ShopJob
+    from .leaving import gone_for
+    s = db.get(S.ShopStore, p.store_id); j = db.scalar(select(ShopJob).where(ShopJob.order_ref == p.id, ShopJob.state.in_(LIVE))); d = db.get(M.User, j.driver_id) if j and j.driver_id else None; pr = db.scalar(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at.desc()).limit(1))
+    since = p.state_at if p.state == "delivered" else None; late = since is not None and M.now_ms() > since + n["reportDays"] * B.DAY; away = B.seller_gone(db, me, s)
+    return {"id": p.id, "store": {"id": s.id, "name": s.name, "chat": None if away else s.owner_id, "lat": s.lat, "lng": s.lng}, "state": p.state, "service": p.service, "reach": p.reach or None, "total": p.total or 0, "answerBy": p.answer_by,
+            "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "canReview": p.state == "delivered" and not l.review_id} for l in lines],
+            "steps": [{"state": x["to"], "at": x["at"], **({"why": x["why"]} if x.get("why") and x["who"] in "SA" else {})} for x in p.steps or []], "collect": {"code": decrypt(p.collect_code), "until": None} if p.collect_code and p.state in ("accepted", "packed") else None,
+            "driver": {"name": d.name.split(" ")[0], "minutes": None} if d and not gone_for(me, d) else None, "doorCode": decrypt(p.door_code) if p.door_code and p.state in ("packed", "picked_up") else None,
+            "canCancel": o.way != "outside" and (p.state == "placed" or (p.state == "accepted" and bool((s.settings or {}).get("cancelAfterYes")))), "canReport": o.way != "outside" and p.state == "delivered" and not late and (pr is None or pr.state in ("refused", "agreed")), "hasBill": bool(p.bill_no),
+            "problem": {"id": pr.id, "what": pr.what, "state": pr.state, "answer": pr.answer or None} if pr else None, "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id == p.id, S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at))]}
+
+def order_json(db: Session, o: O, me: M.User) -> dict:
+    ps = parts_of(db, o); ls: dict = {}; n = B.settings(db)
+    for l in db.scalars(select(LN).where(LN.part_id.in_([p.id for p in ps])).order_by(LN.id)): ls.setdefault(l.part_id, []).append(l)
+    return {"id": o.id, "number": o.number, "at": o.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "total": o.total or 0, "costs": o.costs, "address": {"id": "", "label": "", **B.unseal(o.address), "pin": (o.place or {}).get("pin", ""), "lat": (o.place or {}).get("lat"), "lng": (o.place or {}).get("lng")} if o.address else None,
+            "url": o.url, "laterAt": o.later_at, "callOnArrival": o.call_on_arrival, "parts": [part_json(db, o, p, me, ls.get(p.id, []), n) for p in ps]}
+
+def chat_order(v: dict, name: str) -> dict:
+    """An order from before the shop (the cart in a business chat): shown in the same list, changed in its chat."""
+    st = {"new": "placed", "accepted": "accepted", "packed": "packed", "ready": "packed", "sent": "picked_up", "out": "picked_up", "delivered": "delivered", "done": "delivered", "declined": "refused", "refused": "refused", "cancelled": "cancelled"}.get(v.get("status"), "accepted")
+    return {"id": f"biz-{v['id']}", "number": v["id"][-8:].upper(), "at": v["at"], "way": "store", "payWay": "store", "payState": "none", "total": v["total"], "costs": [{"key": "goods", "name": "Products", "amount": v["total"]}], "address": None, "url": None, "convId": v.get("conv"), "laterAt": None, "callOnArrival": False,
+            "parts": [{"id": v["id"], "store": {"id": "", "name": name, "chat": v["shop"], "lat": None, "lng": None}, "state": st, "service": "standard", "reach": None, "total": v["total"], "answerBy": None, "steps": [{"state": "placed", "at": v["at"]}], "collect": None, "driver": None, "doorCode": None, "canCancel": False, "canReport": False, "hasBill": False, "problem": None, "photos": [],
+                       "lines": [{"id": "", "productId": x.get("productId") or x.get("id") or "", "name": x.get("title", ""), "variant": x.get("variant"), "picture": x.get("picture"), "qty": x["qty"], "price": x.get("price", 0), "canReview": False} for x in v["items"]]}]}
+
+
+# ---------------------------------------------------------------- every day or week
+def next_time(every: str, days: list[int], minute: int, after: int) -> int:
+    """The first time after `after`, in India's time. days: 0 Monday … 6 Sunday."""
+    t = datetime.fromtimestamp(after / 1000, B.IST); base = t.replace(hour=0, minute=0, second=0, microsecond=0)
+    for k in range(9):
+        d = base + timedelta(days=k); at = int(d.timestamp() * 1000) + minute * B.MIN
+        if at > after and (every == "day" or d.weekday() in days): return at
+    raise HTTPException(422, "Choose a day of the week")
+
+def run_repeat(db: Session, r: S.ShopRepeat) -> None:
+    """A new order with today's price. Dearer than the last yes, or something is missing: the person is asked, nothing is bought."""
+    from .leaving import gone_for
+    u = db.get(M.User, r.user_id); due = r.next_at; r.next_at = next_time(r.every, r.days or [], r.minute, max(due, M.now_ms()))
+    if gone_for(None, u): r.state = "ended"; return
+    if not B.on(db, u, "shopRepeat"): return      # switched off: it waits, nothing is lost
+    lines = [{"productId": x["productId"], "variantId": x.get("variantId") or "", "qty": x["qty"], "id": ""} for x in r.lines]; a = db.get(S.ShopAddress, r.address_id) if r.address_id else None
+    if not a: r.state = "paused"; B.tell(db, u.id, "Your repeat order waits for you", "Choose an address first.", "ShopRepeats", r.id); return
+    js, q, parts = C.build(db, u, lines, {}, a, None); ways = {sid: r.service for sid in parts}
+    if set(ways) != {p["store"]["id"] for p in js["parts"] if p["way"] == r.service}: js, q, parts = C.build(db, u, lines, ways, a, None)
+    dear = [l["name"] for p in js["parts"] for l in p["lines"] if l["price"] > next((x["price"] for x in r.lines if x["productId"] == l["productId"] and (x.get("variantId") or None) == l["variantId"]), 0)]
+    if q is None or dear:
+        r.state = "paused"; B.tell(db, u.id, "Your repeat order waits for you", f"The price of {dear[0]} changed. Say yes to go on." if dear else "Something in it can't be bought today. Have a look.", "ShopRepeats", r.id); return
+    try:
+        with db.begin_nested(): make(db, u, key=f"rep-{r.id}-{due}", lines=lines, ways=ways, addr=a, offer=None, pay_way="cash", mark=None, no_return_ok=True, repeat_id=r.id)
+    except HTTPException: r.state = "paused"; B.tell(db, u.id, "Your repeat order waits for you", "It couldn't be placed today. Have a look.", "ShopRepeats", r.id)
+
+
+# ---------------------------------------------------------------- the clock
+def sweep(db: Session) -> dict:
+    """Every half minute. Each order in its own transaction, so one that fails never stops the others."""
+    now = M.now_ms(); n = {"holds": K.sweep(db), "unpaid": 0, "unanswered": 0, "repeats": 0}; limit = B.setting(db, "holdMin") * B.MIN + 30 * B.MIN
+    def each(ids, f, name):
+        for i in ids:
+            try: f(i); db.commit(); n[name] += 1
+            except HTTPException: db.rollback()
+            except Exception: db.rollback(); log.exception("shop clock: %s %s", name, i)
+    each(list(db.scalars(select(O.id).where(O.pay_state == "waiting", O.at < now - limit).limit(200))), lambda i: failed(db, i), "unpaid")      # money that still comes later: paid() asks the stock again or gives all of it back
+    late = list(db.scalars(select(P.id).join(O, O.id == P.order_id).where(P.state == "placed", P.answer_by < now, O.pay_state.in_(("none", "paid"))).limit(200)))
+    quick = [p.id for p, s in db.execute(select(P, S.ShopStore).join(O, O.id == P.order_id).join(S.ShopStore, S.ShopStore.id == P.store_id).where(P.state == "placed", P.service == "quick", P.answer_by >= now, O.later_at.is_(None), O.pay_state.in_(("none", "paid"))).limit(500)) if not B.open_now(s, now)["open"]]
+    each([*late, *quick], lambda i: move(db, i, "cancelled", "", "T"), "unanswered")
+    def rep(i):
+        if r := db.scalar(select(S.ShopRepeat).where(S.ShopRepeat.id == i, S.ShopRepeat.state == "on", S.ShopRepeat.next_at <= now).with_for_update(skip_locked=True).execution_options(populate_existing=True)): run_repeat(db, r)
+    each(list(db.scalars(select(S.ShopRepeat.id).where(S.ShopRepeat.state == "on", S.ShopRepeat.next_at <= now).limit(200))), rep, "repeats")
+    return n
+
+def loop(stop) -> None:
+    from .db import SessionLocal
+    while not stop.wait(30):
+        try:
+            with SessionLocal() as db: sweep(db)
+        except Exception: log.exception("shop clock")
