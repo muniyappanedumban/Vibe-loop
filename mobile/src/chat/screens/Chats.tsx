@@ -727,7 +727,7 @@ function ChatRoomScreen({ navigation, route }: any) {
         {hinglishOn && !picked && mode === 'text' ? (() => { const h = hinglish(txt); return h ? <View style={s.attach}><CChip label={`${h.from} → ${h.to}`} onPress={() => onType(applyHinglish(txt, h))} /></View> : null; })() : null}
         {mode === 'text' && !editing ? <SuggestBar text={txt} kind="bubble" f={mf} onPick={m => run(() => sendCard(stickerToken('bubble', m)))} /> : null}
         {mode === 'poll' ? (<View style={{ paddingHorizontal: S.xs }}><CInput placeholder={$t("app.chat.screens.Chats.poll_question", "Poll question")} value={pollQ} onChangeText={setPollQ} /><CInput placeholder={$t("app.chat.screens.Chats.options_comma_separated", "Options, comma separated")} value={pollO} onChangeText={setPollO} />{sealedOn ? null : <PollPics options={pollO.split(',').map(x => x.trim()).filter(Boolean)} pics={pollPics} onChange={setPollPics} onError={m => show(m, true)} />}<QuizPick options={pollO.split(',').map(x => x.trim()).filter(Boolean)} right={quizRight} why={quizWhy} onRight={setQuizRight} onWhy={setQuizWhy} /></View>) : null}
-        {liveAsk && liveHere && !sealed ? <LiveAsk cid={id} show={show} onClose={() => setLiveAsk(false)} /> : null}
+        {liveAsk && liveHere && !v3 ? <LiveAsk coded={sealed} cid={id} show={show} onClose={() => setLiveAsk(false)} /> : null}
         {upiAsk && upiOn && !sealed && !c.group ? <UpiAsk cid={id} show={show} onClose={() => setUpiAsk(false)} /> : null}
         {pickContact ? (
           <Ev motionKey="hush.contact_card" kind="rise" style={s.attach}>
@@ -766,7 +766,7 @@ function ChatRoomScreen({ navigation, route }: any) {
             {listenOn && !c.request ? <CChip icon="speaker" label={$t("app.chat.MoreChat.together", "Listen together")} active={songAsk} onPress={() => setSongAsk(!songAsk)} /> : null}
             {songAsk && listenOn ? <View style={{ width: '100%' }}><ListenStart c={c} show={show} onClose={() => { setSongAsk(false); setAttach(false); }} /></View> : null}
             {boardOn && !c.request ? <CChip icon="edit" label={$t('app.chat.Board.title', 'Shared board')} onPress={() => { setAttach(false); navigation.navigate('SharedBoard', { convId: id }); }} /> : null}
-            {liveHere && !sealed ? <CChip icon="pin" label={$t("app.chat.LiveLocation.chip", "Live location")} onPress={() => { setAttach(false); setLiveAsk(true); }} /> : null}
+            {liveHere && !v3 ? <CChip icon="pin" label={$t("app.chat.LiveLocation.chip", "Live location")} onPress={() => { setAttach(false); setLiveAsk(true); }} /> : null}
             {upiOn && !sealed && !c.group && c.members.length === 1 ? <CChip icon="send" label={$t("app.chat.Upi.ask", "Ask for money by UPI")} onPress={() => { setAttach(false); setUpiAsk(true); }} /> : null}
             <CChip icon="qr" label={$t("app.chat.screens.Chats.id_card", "ID Card")} onPress={() => { setAttach(false); const a = useSession.getState(); const me = a.accounts.find(x => x.id === a.activeId); if (me) run(() => sendCard(tok.id(me.handle, me.name))); }} />
             </View></CollapsibleSection> : null}

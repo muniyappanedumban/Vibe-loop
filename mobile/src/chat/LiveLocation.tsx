@@ -38,7 +38,7 @@ export function useLiveHere(group: boolean): boolean {
   return on && m.of === of && m.d?.available === true && (!group || m.d.groups);
 }
 
-export function LiveAsk({ cid, onClose, show }: { cid: string; onClose: () => void; show: Show }) {
+export function LiveAsk({ cid, onClose, show, coded }: { coded?: boolean; cid: string; onClose: () => void; show: Show }) {
   const d = useMine(s => s.d), can = choices(d?.longest ?? 480); const [min, setMin] = useState(can.includes(60) ? 60 : can[0] ?? 15); const [busy, setBusy] = useState(false), [goal, setGoal] = useState<PickedPlace | null>(null), [pick, setPick] = useState(false), [tell, setTell] = useState(true);
   const go = async () => {
     if (busy) return; setBusy(true);
@@ -54,7 +54,7 @@ export function LiveAsk({ cid, onClose, show }: { cid: string; onClose: () => vo
     {d?.way ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CChip icon="pin" label={goal ? $t(K + 'way_to', 'On my way to {p}').replace('{p}', goal.place) : $t(K + 'way', "I'm on my way")} active={!!goal} onPress={() => (goal ? setGoal(null) : setPick(true))} />
       {goal ? <CChip label={$t(K + 'tell', 'Tell this chat when I am there')} active={tell} onPress={() => setTell(!tell)} /> : null}</View> : null}
     {pick ? <LocationPicker visible onClose={() => setPick(false)} onPick={p => { setPick(false); if (p && p.lat != null && p.lng != null) setGoal(p); else if (p) show($t(K + 'no_point', 'We know the name but not the point on the map. Choose another place.'), true); }} /> : null}
-    <Text style={ct.small}>{$t(K + 'why', 'Only this chat can see it. It stops by itself, and you can stop it at any moment. It updates while LoopVib is open.')}</Text>
+    <Text style={ct.small}>{$t(K + 'why', 'Only this chat can see it. It stops by itself, and you can stop it at any moment. It updates while LoopVib is open.')}{coded ? ' ' + $t(K + 'not_coded', "Your place goes through LoopVib's server: it isn't end-to-end encrypted like your words here.") : ''}</Text>
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}><CBtn small title={busy ? $t(K + 'finding', 'Finding your place…') : $t(K + 'start', 'Start sharing')} disabled={busy} onPress={go} /><CBtn small kind="ghost" title={$t(K + 'close', 'Close')} onPress={onClose} /></View>
   </CCard>;
 }
