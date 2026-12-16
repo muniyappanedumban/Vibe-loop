@@ -486,6 +486,8 @@ import { ShopStoreMoney, ShopStoreOffers } from '../../shop/StoreMoney';
 import { ShopStorePage } from '../../shop/StorePage';
 import { ShopHelp } from '../../shop/Help';
 import { ShopStorePapers } from '../../shop/StorePapers';
+import { CommentLinks, WordMessages } from '../CommentLinks';      // word_link.py, OFF
+Object.assign(ADDON_SCREENS, { CommentLinks, WordMessages });
 import { ShopPlans } from '../../shop/StorePlans';
 Object.assign(ADDON_SCREENS, { ShopPlans });
 Object.assign(ADDON_SCREENS, { ShopStores, ShopStoreOpen, ShopStoreHome, ShopStoreOrders, ShopStoreOrder, ShopStoreProducts, ShopStoreProduct, ShopStoreAdd, ShopStoreStock, ShopStorePeople, ShopStoreSettings, ShopStoreKitchen, ShopStoreLogo, ShopStoreMoney, ShopStoreOffers, ShopStorePage, ShopStorePapers, ShopHelp });

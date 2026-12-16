@@ -1,4 +1,5 @@
-import { t as $t, useConfig } from '../lib/config';
+import { WordResults } from './CommentLinks';
+import { useSwitch, t as $t, useConfig } from '../lib/config';
 import { OutreachLeads } from '../ads/outreachLeads';
 import { FormGroups, LeadChatBtn } from '../ads/leadChat';
 import { useStyles } from '../theme/useStyles';
@@ -161,7 +162,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
   const circleOn = useCircle(); const rp = acct.d?.policy?.radius; const [cities, setCities] = useState(''), [at, setAt] = useState<{ lat: number; lng: number; label: string } | null>(null), [wish, setKm] = useState(10), [pickAt, setPickAt] = useState(false);
   const km = Math.min(Math.max(wish, rp?.minKm ?? 1), rp?.maxKm ?? 100), where = placed ? area(cities, at, km) : {}; const townsNo = placed && !at ? townsProblem(cities) : null;
   const more = anyWho(o), [who, setWho] = useState(NO_WHO), narrow = more ? whoBody(at && placed ? { ...who, areas: [] } : who, o!) : {};      // small-shop ads: age, device, languages, hours; each part OFF until the admin opens it
-  const goals = asks ? [...OBJECTIVES, ['leads', $t("app.screens.Business.customer_enquiries", "Customer enquiries"), $t("app.screens.Business.people_message_you_or_fill_in_a_form", "People message you or fill in a form")] as [string, string, string]] : OBJECTIVES;
+  const goals = asks ? [...OBJECTIVES, ['leads', $t("app.screens.Business.customer_enquiries", "Customer enquiries"), $t("app.screens.Business.people_message_you_or_fill_in_a_form", "People message you or fill in a form")] as [string, string, string]] : [...OBJECTIVES]; const wordOn = useSwitch('commentLinkAds'); if (wordOn && kind === 'sponsored_post') goals.push(['word_link', $t("app.screens.Business.comment_a_word", "Comment a word"), $t("app.screens.Business.they_comment_we_send_your_link", "They comment, we send your link")]);
   const looks = !leads && o?.on.formatPage ? o.looks ?? [] : [], picked = look && looks.includes(look) ? look : null, lookNo = picked ? lookProblem(picked, tray.items.map(i => i.file.kind), places, title, body) : null;
   const STEPS = ['Objective', 'Audience', 'Placements', 'Budget', 'Creative', 'Review'];
   const brandNo = acct.d?.needsBrand === true && !brandId;      // the company keeps its budgets per brand: said on the first page, not after Submit
@@ -212,7 +213,7 @@ function CampaignForm({ navigation, route, o }: { navigation: any; route: any; o
           {mine.d && !(mine.d.items ?? []).length ? <Text style={T.small}>{$t("app.screens.Business.post_a_drop_first_you_can_only_boost_you", "Post something first. You can only boost your own posts.")}</Text> : null}
         </>) : null}
         <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>{$t("app.screens.Business.goal", "GOAL")}</Text>
-        {goals.map(([k, t, d]) => <Card key={k} style={{ marginBottom: 8, borderColor: objective === k ? C.violet : C.line }} onPress={() => setObjective(k)}><Row icon={objective === k ? 'check' : 'bolt'} title={t} sub={d} /></Card>)}
+        {goals.map(([k, t, d]) => <Card key={k} style={{ marginBottom: 8, borderColor: objective === k ? C.violet : C.line }} onPress={() => setObjective(k)}><Row icon={objective === k ? 'check' : 'bolt'} title={t} sub={d} /></Card>)}{objective === 'word_link' ? <Row icon="comment" title={$t("app.screens.Business.set_word", "Set the word and the link")} sub={postId ? undefined : $t("app.screens.Business.pick_post_first", "Pick the post first")} onPress={postId ? () => navigation.navigate('CommentLinks', { postId }) : undefined} /> : null}
       </>) : step === 1 ? (<>
         <Text style={T.small}>{more ? $t("app.screens.Business.choose_who_sees", "Choose who sees the ad. We use only what people told us or allowed. Never messages, Moods, health or location history.") : $t("app.screens.Business.targeting_is_privacy_safe_only_the_inter", "Targeting is privacy-safe: only the interests people chose and an adults-only switch. Never messages, Moods, health or location history.")}</Text>
         <Text style={[T.tiny, { marginTop: 12, marginBottom: 8 }]}>{$t("app.screens.Business.interests_optional_up_to_10", "INTERESTS (OPTIONAL, UP TO 10)")}</Text>
@@ -323,6 +324,7 @@ export function BusinessCampaign({ route }: any) {
         {c.reviewNote && !(run && c.state.key === 'stopped') ? <Card style={{ marginBottom: S.md }}><Row icon="flag" title={$t("app.screens.Business.review_note", "Review note")} sub={c.reviewNote} /></Card> : null}
         <StatStrip items={[{ label: 'Spent', value: inr(c.spent), money: true }, { label: 'Impressions', value: campaignCounts(c).impressions }, { label: 'Clicks', value: campaignCounts(c).clicks }]} />
         <StatStrip style={{ marginTop: 8 }} items={[{ label: 'Reach', value: campaignCounts(c).reach }, { label: 'CTR', value: c.ctr != null ? `${(c.ctr * 100).toFixed(2)}%` : '—' }, { label: 'Left', value: inr(c.remaining), money: true }]} />
+        {c.objective === 'word_link' && id ? <WordResults id={id} /> : null}
         <AdPreview c={c} parts={parts.d?.creatives} />
         <AdQrCard campaignId={id} status={c.status} parts={parts.d?.creatives ?? []} />
         {['cancelled', 'completed'].includes(c.status) ? null : (parts.d?.creatives ?? []).filter(p => p.status === 'rejected' || (p.status === 'draft' && (!toSend || refused))).map(p => <FixPart key={p.id} p={p} onFail={parts.reload} onSent={() => { show($t("app.screens.Business.sent_again", "Sent again for review")); parts.reload(); }} />)}

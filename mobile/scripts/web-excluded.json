@@ -41,6 +41,7 @@
 "CheckInCircle",
 "ChoreRotation",
 "CollabCanvas",
+"CommentLinks",
 "Comments",
 "Compare",
 "CompareProduct",
@@ -349,5 +350,6 @@
 "WhatOthersSee",
 "WhoFindsMe",
 "WishShelf",
+"WordMessages",
 "WorkoutPair",
 "YourActivity"]
