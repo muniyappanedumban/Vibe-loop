@@ -66,7 +66,7 @@ export const APP_SCREENS: string[] = [
   'Reads', 'Recall', 'RecipeBox', 'RecipeDetail', 'RecipeSwap', 'RefundRequests', 'RegionalHoods', 'ReleaseGate', 'RemindThem',
   'RemixRelayChain', 'RemixRelays', 'RemovalRequests', 'RentVehicles', 'ResearchNotes', 'RetentionView', 'RideRota', 'RjiAds', 'RjiAi',
   'RjiCreate', 'RjiInbox', 'RjiIntegrations', 'RjiLearn', 'RjiOutreach', 'RjiPanel', 'RjiPhone', 'RjiPlans', 'RjiRules',
-  'RjiSettings', 'RjiShield', 'RjiStudio', 'RjiSupport', 'RjiTasks', 'RjiTeam', 'RjiTools', 'RjiVision', 'RjiWrite',
+  'RjiSettings', 'RjiShield', 'RjiSites', 'RjiStudio', 'RjiSupport', 'RjiTasks', 'RjiTeam', 'RjiTools', 'RjiVision', 'RjiWrite',
   'Rooms', 'Saathi', 'SafeArrival', 'SafeCircle', 'SafeSearch', 'SafetyCentre', 'SafetyNumber', 'SaleSplit', 'SaveStack',
   'Saved', 'Scheduled', 'ScreenProtection', 'ScriptTogether', 'Search', 'SearchAll', 'SecretSanta', 'SecurityCenter', 'SendToDevices',
   'SeriesView', 'ServiceStatus', 'Settings', 'SettingsBackup', 'SettingsHub', 'ShareToChat', 'SharedBoard', 'SharedBudget', 'SharedNotesPad',

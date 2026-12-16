@@ -1754,6 +1754,7 @@ from . import rji_call; app.include_router(rji_call.router)  # RAJI on a call (o
 from . import rji_party; app.include_router(rji_party.router)  # RAJI suggests the next party video (host only; partyHost + raji01, OFF)
 from . import rji_label as _rji_label; app.include_router(_rji_label.router)  # the assistant's name, version and line from admin (rajiLabel release, OFF)
 from . import rji_tools; app.include_router(rji_tools.router)
+from . import rji_sites; app.include_router(rji_sites.router)      # RAJI website helper (OFF)
 from . import call_plans; app.include_router(call_plans.router)   # planned calls in a chat (callSchedule, OFF)   # RAJI Intelligence: ten tools on the shared engine (OFF)
 from . import rji_gateway; app.include_router(rji_gateway.router); from . import rji_languages; app.include_router(rji_languages.router)   # RAJI's own model server: queue, limits, counts, install (admin only)
 from . import paid_ai; app.include_router(paid_ai.router)   # the owner's lock over every paid AI service (OFF)

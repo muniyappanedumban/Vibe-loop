@@ -79,6 +79,7 @@ export const SCREENS: { name: string; folder: string; query?: string }[] = [
   { name: 'RjiTasks', folder: '61h-rji-ai-tasks' },
   { name: 'RjiIntegrations', folder: '61i-rji-ai-integrations' },
   { name: 'RjiShield', folder: '61j-rji-shield' },
+  { name: 'RjiSites', folder: '61j2-rji-websites' },
   { name: 'RjiSupport', folder: '61k-rji-support' },
   { name: 'RjiStudio', folder: '61l-rji-studio' },
   { name: 'RjiAds', folder: '61m-rji-ads' },

@@ -2108,6 +2108,10 @@
     "name": "RAJI insights for staff",
     "line": "Staff see counts of what people use in RAJI, where they stop, and content by language and state."
   },
+  "rjiSites": {
+    "name": "RAJI website helper",
+    "line": "RAJI reads pages and fills boxes on the websites you list. It never signs in, sends, books or pays."
+  },
   "rjiIntegrations": {
     "name": "RAJI connected accounts",
     "line": "People can connect outside accounts for RAJI to work with, up to their plan's limit."
