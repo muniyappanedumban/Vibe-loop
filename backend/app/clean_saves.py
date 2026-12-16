@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 from . import maker as K, media_rights as MR, models as M
 from .db import get_db
 from .feature_center import META
-from .perms import perm
 from .ratelimit import write_limit
 from .security import audit
 
