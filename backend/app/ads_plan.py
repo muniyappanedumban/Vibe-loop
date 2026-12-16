@@ -4,7 +4,7 @@ Nothing new to pay with: "ads_manager" is one more thing a plan can give (busine
 one-time order can give it too. What people pay here is for the tools only; the money for the ads stays in the ad wallet and is never touched.
 Asked for before a paid tool: making and changing campaigns, pictures and measuring, and putting money in the ad wallet. Never asked for: looking at one's own campaigns,
 results, bills and leads, pausing, stopping, deleting, and opening a business account.
-Open without a plan: the switch is off; the business was there before the switch went on; the admin made it free (entitlements.free); no plan with a price has it; payments are closed.
+Open without a plan: the switch is off; the business was there before the switch went on; the admin made it free (entitlements.free); no plan with a price has it, or plans aren't sold to this person now; payments are closed.
 When it ends (after the plan's days of grace) running ads are paused, not deleted; the business starts them again itself.
 KV "adsplan"/"state" = {since}: when the switch was first seen on. A business opened while it is off takes the line away, so the next "on" counts from then.
   GET /business/ads-plan"""
@@ -41,12 +41,18 @@ def opening(db: Session, u: M.User) -> None:
     if on(db, u): since(db)
     elif r := db.get(M.KV, (NS, STATE)): db.delete(r); db.flush()
 
+def sold(db: Session, u: M.User) -> bool:
+    """May this person see and buy plans at all (REST_23 Z2, money_pauses.shown)? Nobody is asked for what they can't buy. Before that part is joined: as today."""
+    from . import money_pauses
+    f = getattr(money_pauses, "shown", None); return f(db, u, "subscription") if f else True
+
 def offers(db: Session, u: M.User) -> list[dict]:
     """The plans this person can buy that have Ads Manager, the cheapest first. Without a price it is not an offer."""
     from .plan_extras import meta, offered
     from .routes_money import country_of, plan_json
     from .routes_subs import plan_features
     out = []
+    if not sold(db, u): return out
     for p in db.scalars(select(M.Plan).where(M.Plan.active.is_(True)).order_by(M.Plan.sort, M.Plan.at)):
         if KEY not in plan_features(db, p.id): continue
         m = meta(db, p.id)

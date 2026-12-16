@@ -84,3 +84,9 @@ def test_the_line_is_drawn_again_after_off(client, admin, riya):
     set_features(client, admin, adsManagerPlan=False); biz(client, admin, riya)
     set_features(client, admin, adsManagerPlan=True); assert look(client, riya)["why"] == "before"      # opened while it was off
     with SessionLocal() as db: assert AP.since(db) >= first
+
+def test_nobody_is_asked_for_a_plan_that_is_not_sold(client, admin, riya, monkeypatch):
+    from app import money_pauses
+    plan(); set_features(client, admin, adsManagerPlan=True, businessPlans=True); biz(client, admin, riya)
+    monkeypatch.setattr(money_pauses, "shown", lambda db, u, kind: False, raising=False); assert look(client, riya)["open"] and tool(client, riya).status_code != 402
+    monkeypatch.setattr(money_pauses, "shown", lambda db, u, kind: kind == "subscription", raising=False); assert not look(client, riya)["open"]
