@@ -29,7 +29,7 @@ AD_FORMATS = ("carousel", "blink", "flick", "click_to_chat", "lead_form", "audio
 OFF_UNTIL_ON = ("event", "group_invite", "banner_ad", "job_ad", "product_ad", "service_ad", "collection_ad")   # R90 (owner docs ADV §07): new ad formats start OFF; marketing turns each on here
 FORMATS = PROMO_FORMATS + AD_FORMATS
 DEFAULTS = {"enabled": True, "killedAt": None, "nonSkippable": False, "maxNonSkipSec": 6, "nonSkipDailyCap": 2, "eventCap": 20, "formats": {f: f not in OFF_UNTIL_ON for f in FORMATS},
-            "looks": {}, "places": {}, "products": {}, "ownDirect": False, "notInterested": False}      # owner 15 Dec admin promotions: new places, each product and direct publishing start OFF (promo_plus)
+            "looks": {}, "places": {}, "products": {}, "ownDirect": False, "notInterested": False, "appCheck": False, "tapResults": False}      # owner 15 Dec admin promotions: new places, each product and direct publishing start OFF (promo_plus)
 
 
 def settings(db: Session) -> dict:
@@ -40,7 +40,7 @@ def settings(db: Session) -> dict:
     out["looks"] = {k: x for k, x in (out["looks"] if isinstance(out["looks"], dict) else {}).items() if isinstance(x, bool)}
     out["places"] = {k: x for k, x in (out["places"] if isinstance(out["places"], dict) else {}).items() if isinstance(x, bool)}
     out["products"] = {k: x for k, x in (out["products"] if isinstance(out["products"], dict) else {}).items() if isinstance(x, bool)}
-    return {**out, "ownDirect": out["ownDirect"] is True, "notInterested": out["notInterested"] is True, "enabled": out["enabled"] is True, "nonSkippable": out["nonSkippable"] is True,
+    return {**out, "ownDirect": out["ownDirect"] is True, "notInterested": out["notInterested"] is True, "appCheck": out["appCheck"] is True, "tapResults": out["tapResults"] is True, "enabled": out["enabled"] is True, "nonSkippable": out["nonSkippable"] is True,
             **{k: out[k] if type(out[k]) is int and lo <= out[k] <= hi else DEFAULTS[k] for k, lo, hi in (("maxNonSkipSec", 1, 6), ("nonSkipDailyCap", 1, 2), ("eventCap", 1, 20))}}
 
 def live(db: Session) -> bool:
@@ -55,7 +55,7 @@ def format_on(db: Session, fmt: str) -> bool:
 
 def public(db: Session) -> dict:
     from .first_release import no_ads
-    s = settings(db); return {"places": [k for k, on in s["places"].items() if on], "notInterested": s["notInterested"] is True, **{k: s[k] for k in ("enabled", "killedAt", "nonSkippable", "maxNonSkipSec", "formats")}, **({"enabled": False} if no_ads() else {})}
+    s = settings(db); return {"places": [k for k, on in s["places"].items() if on], "notInterested": s["notInterested"] is True, "appCheck": s["appCheck"], "tapResults": s["tapResults"], **{k: s[k] for k in ("enabled", "killedAt", "nonSkippable", "maxNonSkipSec", "formats")}, **({"enabled": False} if no_ads() else {})}
 
 def _save(db: Session, s: dict):
     db.merge(M.KV(ns="promotions", key="settings", value=s)); db.info.pop("promo_formats", None)
@@ -82,7 +82,7 @@ def put_settings(b: dict, a: M.User = Depends(MKT), db: Session = Depends(get_db
             if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 2: raise HTTPException(400, "nonSkipDailyCap is 1–2 (owner cap)")
         elif k == "eventCap":      # B16 (hardcoded audit): events of one type counted per promotion, person and day; only lower than 20, so reach can't be inflated
             if isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= 20: raise HTTPException(400, "eventCap is 1–20")
-        elif k in ("ownDirect", "notInterested"):
+        elif k in ("ownDirect", "notInterested", "appCheck", "tapResults"):
             if not isinstance(v, bool): raise HTTPException(400, f"{k} must be true/false")
         elif k in ("looks", "places", "products"):
             from .promotions import SURFACES

@@ -1,6 +1,7 @@
 import { Linked } from '../components/Linked';
 import { On } from '../lib/siteLook';
 import { Navigate, useParams } from 'react-router-dom';
+import { PROMO_PAGES, WebPromo } from '../components/WebPromo';
 import { Icon } from '../components/Icon';
 import { CtaBand, CtaLink, Crumbs, Faq, FeatureCard, Visual, useSeo } from '../components/ui';
 import { FEATURES, featureBySlug } from '../content/features';
@@ -68,6 +69,7 @@ export function FeatureDetail() {
           <Visual v={f.visuals[0]} eager className="phone--sm" />
         </div>}
       </section>
+      {PROMO_PAGES.includes(f.slug) ? <WebPromo key={f.slug} page={f.slug} /> : null}
 
       <section className="section section--alt" aria-labelledby="how">
         <div className="container">
