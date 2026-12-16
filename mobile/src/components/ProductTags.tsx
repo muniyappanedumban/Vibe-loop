@@ -1,41 +1,50 @@
 // Shopping tags (vlq #118). ProductTags: "Shop · n" chip under a Drop that carries canvas.products; tap → product cards,
 // card → ProductView. ProductTagPicker: in the composer, pick up to 5 of your own active Stash products.
 // Both hide when features.shoppingTags or features.store is off.
-import { noGreen } from '../theme/skylineTheme';   // R190: no green under Skyline
+import { noGreen, noGreenSoft } from '../theme/skylineTheme';   // R190: no green under Skyline
 import { t as $t } from '../lib/config';
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, Pressable, ActivityIndicator, Image } from 'react-native';
 import { C, R } from '../theme/tokens';
 import { Icon } from './Icon';
 import { Chip } from './UI';
 import { call, useSession } from '../lib/api';
-import { useFeature } from '../lib/config';
+import { useFeature, useSwitch } from '../lib/config';
+import { showUrl } from '../lib/showUrl';
 
-export type TagProduct = { id: string; creatorId: string; title: string; price: { amount: number; currency: string; display: string }; mediaUrl: string | null; kind: string; demo: boolean };
-const useOn = () => { const tags = useFeature('shoppingTags'); const store = useFeature('store'); return tags && store; };   // both hooks on every render
+export type TagProduct = { id: string; creatorId: string; title: string; price: { amount: number; currency: string; display: string }; mediaUrl: string | null; kind: string; demo: boolean; shop?: boolean; picture?: string | null; stock?: number | null; store?: { id: string; name: string } };
+const useShop = () => { const shop = useSwitch('shop'); const posts = useSwitch('shopPosts'); return shop && posts; };   // products of the shop (server: shop_creators.py)
+const useOn = () => { const tags = useFeature('shoppingTags'); const store = useFeature('store'); const shop = useShop(); return tags && (store || shop); };   // every hook on every render
 
-export function ProductTags({ postId, count, navigation }: { postId: string; count: number; navigation: any }) {
-  const on = useOn(); const [open, setOpen] = useState(false); const [items, setItems] = useState<TagProduct[] | null>(null);
+/** `dark`: on a video. `by`: who shows it, for the line that says they may earn. */
+export function ProductTags({ postId, count, navigation, dark, by, onOpen }: { onOpen?: (open: boolean) => void; postId: string; count: number; navigation: any; dark?: boolean; by?: { id: string; name: string; mine?: boolean } }) {
+  const on = useOn(); const creators = useSwitch('shopCreators'); const [open, setOpen] = useState(false); const [items, setItems] = useState<TagProduct[] | null>(null);
   if (!on || !count) return null;
   const toggle = async () => {
-    setOpen(!open);
+    setOpen(!open); onOpen?.(!open);
     if (!items) { try { setItems((await call<{ products: TagProduct[] }>('GET', `/posts/${postId}/products`)).products); } catch { setItems([]); } }
   };
+  const open1 = async (p: TagProduct) => {
+    if (p.shop) { try { await call('POST', `/posts/${postId}/products/${p.id}/open`); navigation.navigate('ShopProduct', { id: p.id }); } catch (e: any) { if (e?.status === 404) setItems(x => (x ?? []).filter(y => y.id !== p.id)); } return; }      // sold out or closed meanwhile: it goes from the list
+    if ((p as any).orderInChat) navigation.navigate('BizShop', { id: p.creatorId }); else navigation.navigate('ProductView', { id: p.id, product: p });
+  };
+  const earns = creators && !!by && !by.mine && !!items?.some(p => p.shop && p.creatorId !== by.id);
   return (
-    <View style={{ marginHorizontal: 12, marginTop: 8 }}>
+    <View style={{ marginHorizontal: dark ? 0 : 12, marginTop: 8 }}>
       <Pressable onPress={toggle} accessibilityRole="button" accessibilityLabel={`Shop ${count} tagged product${count === 1 ? '' : 's'}`}
-        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: '#E5F6EE' }}>
-        <Icon name="shop" size={13} color={noGreen('#0D795C')} /><Text style={{ color: '#0E7A4F', fontWeight: '700', fontSize: 12 }}>{$t("app.components.ProductTags.shop", "Shop ·")} {count}</Text>
+        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 999, backgroundColor: noGreenSoft('#E5F6EE') }}>
+        <Icon name="shop" size={13} color={noGreen('#0D795C')} /><Text style={{ color: noGreen('#0E7A4F'), fontWeight: '700', fontSize: 12 }}>{$t("app.components.ProductTags.shop", "Shop ·")} {count}</Text>
       </Pressable>
       {open ? (items === null ? <ActivityIndicator color={C.violet} style={{ marginTop: 6 }} /> : (
         <View style={{ gap: 6, marginTop: 6 }}>
           {items.map(p => (
-            <Pressable key={p.id} onPress={() => (p as any).orderInChat ? navigation.navigate('BizShop', { id: p.creatorId }) : navigation.navigate('ProductView', { id: p.id, product: p })} accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.price.display}`}
+            <Pressable key={p.id} onPress={() => open1(p)} accessibilityRole="button" accessibilityLabel={`${p.title}, ${p.price.display}`}
               style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 10, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line }}>
-              <Icon name="shop" size={18} color={C.violet} />
-              <Text style={{ flex: 1, fontWeight: '700', color: C.ink }} numberOfLines={1}>{p.title}</Text>
-              <Text style={{ fontWeight: '800', color: '#0E7A4F' }}>{p.price.display}</Text>
+              {p.picture ? <Image source={{ uri: showUrl(p.picture) ?? undefined }} style={{ width: 40, height: 40, borderRadius: 10 }} /> : <Icon name="shop" size={18} color={C.violet} />}
+              <View style={{ flex: 1 }}><Text style={{ fontWeight: '700', color: C.ink }} numberOfLines={1}>{p.title}</Text>{p.store ? <Text style={{ color: C.inkSoft, fontSize: 12 }} numberOfLines={1}>{p.stock === 0 ? $t('app.components.ProductTags.out', 'Out of stock') : p.store.name}</Text> : null}</View>
+              <Text style={{ fontWeight: '800', color: noGreen('#0E7A4F') }}>{p.price.display}</Text>
             </Pressable>))}
+          {earns ? <Pressable accessibilityRole="link" onPress={() => navigation.navigate('ShopCorner', { id: by!.id })}><Text style={{ color: dark ? 'rgba(255,255,255,0.9)' : C.inkSoft, fontSize: 12 }}>{$t('app.components.ProductTags.earns', '{name} may earn when you buy this. See their corner').replace('{name}', by!.name)}</Text></Pressable> : null}
           {!items.length ? <Text style={{ color: C.inkSoft, fontSize: 12 }}>{$t("app.components.ProductTags.these_products_are_no_longer_available", "These products are no longer available.")}</Text> : null}
         </View>)) : null}
     </View>
@@ -43,8 +52,10 @@ export function ProductTags({ postId, count, navigation }: { postId: string; cou
 }
 
 export function ProductTagPicker({ value, onChange }: { value: string[]; onChange: (ids: string[]) => void }) {
-  const on = useOn(); const me = useSession(s => s.activeId); const [mine, setMine] = useState<TagProduct[] | null>(null);
-  useEffect(() => { if (on && me) call<TagProduct[]>('GET', `/store?creator=${encodeURIComponent(me)}`).then(setMine).catch(() => setMine([])); }, [on, me]);
+  const on = useOn(); const store = useFeature('store'); const shop = useShop(); const me = useSession(s => s.activeId); const [mine, setMine] = useState<TagProduct[] | null>(null);
+  useEffect(() => { if (!on || !me) return; let live = true;
+    const stash = store ? call<TagProduct[]>('GET', `/store?creator=${encodeURIComponent(me)}`).catch(() => []) : Promise.resolve([]); const sold = shop ? call<{ own: TagProduct[]; picks: TagProduct[] }>('GET', '/shop/taggable').catch(() => ({ own: [], picks: [] })) : Promise.resolve({ own: [], picks: [] });
+    Promise.all([stash, sold]).then(([a, b]) => { const top = [...b.own, ...b.picks]; if (live) setMine([...top, ...a.filter(x => !top.some(y => y.id === x.id))]); }); return () => { live = false; }; }, [on, me, store, shop]);
   if (!on || !mine || !mine.length) return null;
   return (
     <View style={{ marginTop: 10 }}>

@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { call } from '../lib/api';
 import { useConfig, useSwitch } from '../lib/config';
 import { findQuery, type Find } from './rules';
-import type { Address, Bill, Cart, Found, Home, Kind, Mine, Offer, Order, Part, PayWay, Points, Product, ProductFull, Repeat, Review, Reviews, Store } from './types';
+import type { Address, Bill, Cart, Found, Home, Kind, Mine, Offer, Order, Part, Pay, PayWay, Points, Product, ProductFull, Repeat, Review, Reviews, Store } from './types';
 
 const e = encodeURIComponent;
 export const shop = {
@@ -27,7 +27,7 @@ export const shop = {
   setCart: (b: { addressId?: string; callOnArrival?: boolean; ways?: Record<string, string>; offer?: string | null; usePoints?: boolean }) => call<Cart>('PUT', '/shop/cart', b),
   payWays: () => call<PayWay[]>('GET', '/shop/pay-ways'),
   checkout: (payWay: string) => call<{ key: string; until: number; cart: Cart }>('POST', '/shop/checkout', { payWay }),
-  place: (b: { payWay: string; key: string; mark: string; noReturnOk: boolean; laterAt?: number }) => call<Order>('POST', '/shop/orders', b, 30000),
+  place: (b: { payWay: string; key: string; mark: string; noReturnOk: boolean; laterAt?: number }) => call<Order & { pay?: Pay | null }>('POST', '/shop/orders', b, 30000),
   addresses: () => call<Address[]>('GET', '/shop/addresses'),
   addAddress: (b: Omit<Address, 'id'>) => call<Address>('POST', '/shop/addresses', b),
   dropAddress: (id: string) => call('DELETE', `/shop/addresses/${e(id)}`),
@@ -36,8 +36,7 @@ export const shop = {
   cancel: (id: string, part: string) => call<Order>('POST', `/shop/orders/${e(id)}/parts/${e(part)}/cancel`, {}),
   problem: (id: string, part: string, b: { what: string; text: string; media: string[]; want: 'money' | 'new'; lineId?: string }) => call<Order>('POST', `/shop/orders/${e(id)}/parts/${e(part)}/problem`, b),
   toStaff: (id: string, part: string) => call<Order>('POST', `/shop/orders/${e(id)}/parts/${e(part)}/problem/staff`, {}),
-  billPath: (id: string, part: string) => `/shop/orders/${e(id)}/parts/${e(part)}/bill`,
-  bill: (id: string, part: string) => call<Bill>('GET', `/shop/orders/${e(id)}/parts/${e(part)}/bill`),
+  bill: (id: string) => call<Bill>('GET', `/shop/orders/${e(id)}/bill`),
   offers: () => call<Offer[]>('GET', '/shop/offers'),
   points: () => call<Points>('GET', '/shop/points'),
   wishes: () => call<Product[]>('GET', '/shop/wishes'),

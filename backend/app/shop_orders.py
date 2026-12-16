@@ -192,7 +192,7 @@ def part_json(db: Session, o: O, p: P, me: M.User, lines: list[LN]) -> dict:
 def order_json(db: Session, o: O, me: M.User) -> dict:
     ps = parts_of(db, o); ls: dict = {}
     for l in db.scalars(select(LN).where(LN.part_id.in_([p.id for p in ps])).order_by(LN.id)): ls.setdefault(l.part_id, []).append(l)
-    return {"id": o.id, "number": o.number, "at": o.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "total": o.total or 0, "costs": o.costs, "address": {"id": "", "label": "", **B.unseal(o.address), "pin": (o.place or {}).get("pin", ""), "lat": (o.place or {}).get("lat"), "lng": (o.place or {}).get("lng")} if o.address else None,
+    return {"id": o.id, "number": o.number, "at": o.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "payOrderId": o.pay_order_id if o.pay_state == "waiting" else None, "total": o.total or 0, "costs": o.costs, "address": {"id": "", "label": "", **B.unseal(o.address), "pin": (o.place or {}).get("pin", ""), "lat": (o.place or {}).get("lat"), "lng": (o.place or {}).get("lng")} if o.address else None,
             "url": o.url, "laterAt": o.later_at, "callOnArrival": o.call_on_arrival, "parts": [part_json(db, o, p, me, ls.get(p.id, [])) for p in ps]}
 
 def chat_order(v: dict, name: str) -> dict:

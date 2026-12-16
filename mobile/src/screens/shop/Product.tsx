@@ -14,6 +14,7 @@ import { t as $t, useSwitch } from '../../lib/config';
 import { canBuy, isVideo, kmText, notNow, pickCompare, starsText } from '../../shop/rules';
 import { shop, useShop, usePart } from '../../shop/api';
 import type { Product, Review, Reviews } from '../../shop/types';
+import { ShownBy } from '../ShopCorner';
 import { askShop, bold, CartButton, failed, gap, head, needsSize, Pic, Price, Products, putLine, rupees, ShopPage, toStore, useLoad, useSoft, wayText, wrap } from './bits';
 
 const WHY = (): [string, string][] => [['fake', $t('app.shop.why_fake', 'Not real or a copy')], ['unsafe', $t('app.shop.why_unsafe', 'Not safe')], ['wrong', $t('app.shop.why_wrong', 'Wrong picture, price or words')], ['banned', $t('app.shop.why_banned', 'Should not be sold')]];
@@ -63,6 +64,7 @@ export function ShopProduct({ route, navigation }: any) {
     </View>
     {cmp && picked.length > 1 ? <Btn small kind="ink" style={gap} title={$t('app.shop.compare_n', 'Compare {n}').replace('{n}', String(picked.length))} onPress={() => navigation.navigate('ShopCompare')} /> : null}
     {cmp ? <Elsewhere id={d.id} navigation={navigation} /> : null}
+    <ShownBy productId={d.id} navigation={navigation} />
     {tell ? <Card style={gap}><Text style={bold()}>{$t("app.screens.shop.Product.what_is_wrong", "What is wrong?")}</Text><View style={[wrap, gap]}>{WHY().map(([k, l]) => <Chip key={k} label={l} active={why === k} onPress={() => setWhy(k)} />)}</View><View style={gap}><Field label={$t("app.screens.shop.Product.tell_us_more_optional", "Tell us more (optional)")} value={text} onChangeText={setText} multiline maxLength={500} /></View><Btn title={$t("app.screens.shop.Product.send", "Send")} disabled={!why || busy} onPress={report} /></Card> : null}
   </View>;
   return <ShopPage wide={wide} onRefresh={load} toast={toast}><Header title={d.name} sub={d.store.name} right={<CartButton navigation={navigation} />} /><View style={wide ? { flexDirection: 'row', gap: S.xl, alignItems: 'flex-start' } : undefined}>{left}{right}</View><MediaViewer source={see} onClose={() => setSee(null)} /></ShopPage>;
