@@ -80,7 +80,7 @@ def _times(db: Session) -> dict:
 
 def owed(db: Session, v: dict, u: M.User, now: int | None = None) -> bool:
     if not v.get("fee") or price(db, u, v) is None: return False
-    p = v.get("paidUntil") or 0; return (p + _times(db)["grace"] * DAY if p else 0) <= (now or M.now_ms())
+    p = v.get("paidUntil") or 0; return (p + (0 if v.get("wentBack") else _times(db)["grace"]) * DAY if p else 0) <= (now or M.now_ms())
 
 def stand(db: Session, v: dict, u: M.User | None, now: int | None = None) -> str:
     """state(), and "proof" while the period isn't paid."""
@@ -238,7 +238,7 @@ def paid(db: Session, o) -> None:
         _notice(db, o.user_id, "Your payment came after this was over", f"{v['levelName']} is not open. Our team looks at it and gives the money back."); return
     had = v.get("paidUntil") or 0; until = max(now, had, v["start"]) + v["fee"]["days"] * DAY
     if had <= now and (a := max(had, v["start"], v.get("yesAt") or 0)) < now: v["pauses"] = [*(v.get("pauses") or []), [a, now]][-50:]
-    v.update(paidUntil=until, end=max(v["end"], until + (30 * DAY if v.get("auto") else 0)), orders={**orders, o.id: v["fee"]["days"]}, told=None); _log(v, "paid", "system"); r.value = v
+    v.update(paidUntil=until, end=max(v["end"], until + (30 * DAY if v.get("auto") else 0)), orders={**orders, o.id: v["fee"]["days"]}, told=None, wentBack=False); _log(v, "paid", "system"); r.value = v
     _notice(db, o.user_id, f"{v['levelName']} is paid", "Open Special accounts to see until when.")
 
 def back(db: Session, o) -> None:
@@ -248,6 +248,7 @@ def back(db: Session, o) -> None:
     v = dict(r.value); orders = dict(v.get("orders") or {}); days = orders.get(o.id)
     if days == "back": return
     if isinstance(days, int): v["paidUntil"] = max(0, (v.get("paidUntil") or 0) - days * DAY)
+    v["wentBack"] = (v.get("paidUntil") or 0) <= M.now_ms()      # the extra days after the last one are for who paid, not after the money went back
     v["orders"] = {**orders, o.id: "back"}; _log(v, "the money went back", "system"); r.value = v
 
 def remind(db: Session) -> int:
