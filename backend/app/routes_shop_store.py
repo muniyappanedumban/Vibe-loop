@@ -107,6 +107,11 @@ def papers(sid: str, u: M.User = Depends(current_user), db: Session = Depends(ge
     """What this store needs, what is optional, and how each paper stands. Added in the Trust vault (POST /me/trust/docs)."""
     return N.look(db, B.store_of(db, u, sid, "owner"))
 
+@router.put("/shop/stores/{sid}/papers/{paper}/read")
+def read_paper(sid: str, paper: str, u: M.User = Depends(write_limit("photo_sticker")), db: Session = Depends(get_db)):
+    """RAJI looks at the paper that is in the vault: {paper, says}."""
+    out = N.read(db, B.store_of(db, u, sid, "owner"), paper); db.commit(); return out
+
 def _do(do: str, sid: str, b: PauseIn | None, u: M.User, db: Session) -> dict:
     s = B.store_of(db, u, sid, "owner" if do in ("send", "close") else "manager", lock=True); now = M.now_ms()
     if do == "send":
@@ -116,7 +121,7 @@ def _do(do: str, sid: str, b: PauseIn | None, u: M.User, db: Session) -> dict:
         if miss := next((say for f, say in READY if not getattr(s, f)), None): raise HTTPException(422, miss)
         r = N.look(db, s, [s.kind])
         if r["closed"]: raise HTTPException(409, "This kind of store isn't open on LoopVib yet")
-        if lack := next((p for p in r["papers"] if p["how"] == "needed" and p["state"] in ("missing", "again", "ended")), None): raise HTTPException(409, {"code": "paper", "message": f"Add your {lack['name']} first", "paper": lack["paper"]})
+        if lack := next((p for p in r["papers"] if not N.fine(p) and p["state"] in ("missing", "again", "ended")), None): raise HTTPException(409, {"code": "paper", "message": f"Add your {lack['name']} first", "paper": lack["paper"]})
         if why := next((w for f in BEFORE_OPEN if (w := f(db, s))), None): raise HTTPException(409, why)
         G.must_see(db, u, "store", "open", G.kinds_of(s))
         s.state, s.sent_at, s.reason = "open" if r["ok"] and r["by"] == "raji" else "waiting", now, ""      # RAJI alone: open at once, a person looks at it afterwards

@@ -8,6 +8,8 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "ShopCase", "ShopCases",
+    "RjiAds", "ShopHome",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
     "ShopOrder", "ShopProduct", "ShopStorePage", "ShopRepeats", "ShopStoreHome", "ShopStoreOrders", "ShopStoreProducts", "ShopStoreStock", "ShopStoreMoney", "ShopStoreOffers", "ShopReviews", "MyDayJars",      # version 23
     "DriverJoin", "DriverWork", "ShopDriverMoney", "ShopTrack",      # shop_drivers.py: a driver's papers and work, the buyer's map (extras/index.ts)

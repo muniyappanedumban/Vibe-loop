@@ -201,10 +201,23 @@ def step(jid: str, step: Literal["accept", "refuse", "ready", "picked_up", "done
     if r.status_code == 409 and v.get("code") != "taken": db.commit(); raise HTTPException(409, str(v.get("message") or f"{names} said no")[:200])
     if r.status_code == 409: j.state, j.updated_at = "elsewhere", M.now_ms()      # its own word, with or without a count
     else: _take(j, str(v.get("state")), v.get("version"))
+    _shelf(db, j)
     for f in ON_JOB: f(db, j)
     db.commit()
     if r.status_code == 409: raise HTTPException(409, {"code": "taken", "message": f"This was already accepted in {names}"})
     return job_json(j, names)
+
+def _shelf(db: Session, j: S.ShopOwnJob) -> None:
+    """One stock: what a store said yes to in the other app leaves the same shelf, and comes back when it is cancelled. Each once."""
+    from . import shop_stock as K2
+    s = db.get(S.ShopStore, j.store_id) if j.side == "store" and j.store_id else None
+    if not s: return
+    if j.state in ("accepted", "ready", "picked_up", "done"):
+        short = K2.sold_elsewhere(db, s, j.id, [(x.get("sku", ""), x["qty"]) for x in (json.loads(decrypt(j.body)) if j.body else {}).get("lines", [])])
+        if short:
+            from .shop_base import people_of, tell
+            for uid in people_of(db, s, "stock", "orders"): tell(db, uid, "Count your shelf", f"Order {j.ref} needs more than the count says: {', '.join(short)[:200]}", "ShopStoreStock", s.id)
+    elif j.state in ("cancelled", "refused", "elsewhere"): K2.give_back(db, j.id, s.id)
 
 def _take(j: S.ShopOwnJob, state: str, version) -> bool:
     """Newer by the other app's count, and not after an end. "elsewhere" is no end: who took it can give it back."""
@@ -214,7 +227,7 @@ def _take(j: S.ShopOwnJob, state: str, version) -> bool:
 
 # ---------------------------------------------------------------- messages from the other app's server
 class Spot(BaseModel): name: str = Field("", max_length=120); text: str = Field("", max_length=300); lat: float | None = Field(None, ge=-90, le=90); lng: float | None = Field(None, ge=-180, le=180)
-class Line(BaseModel): name: str = Field(max_length=120); qty: int = Field(1, ge=1, le=999)
+class Line(BaseModel): name: str = Field(max_length=120); qty: int = Field(1, ge=1, le=999); sku: str = Field("", max_length=60)      # the store's own code: one shelf for both apps
 class JobIn(BaseModel):
     ref: str = Field(min_length=1, max_length=80); side: Literal["store", "driver"]; kind: Literal["order", "parcel", "ride"]; state: Literal[STATES]; version: int = Field(ge=1, le=2_000_000_000); title: str = Field("", max_length=120)  # type: ignore[valid-type]
     total: int | None = Field(None, ge=0, le=10**10); minutes: int | None = Field(None, ge=0, le=10_000); answerBy: int | None = Field(None, ge=0); lines: list[Line] = Field(default_factory=list, max_length=60); from_: Spot | None = Field(None, alias="from"); to: Spot | None = None; url: str | None = Field(None, max_length=400)
@@ -266,7 +279,7 @@ def _job(db: Session, x: S.ShopOwnLink, u: M.User, b: JobIn) -> None:
     if not _take(j, b.state, b.version): return
     a = F.live(db)["apps"].get(x.app, {}); d = b.model_dump(by_alias=True, include={"title", "lines", "minutes", "from_", "to", "url"})
     if d.get("url") and not ours(a, d["url"], server(db, x.app)): d["url"] = None
-    j.body, j.total, j.answer_by = encrypt(json.dumps(d)), b.total, b.answerBy; db.flush()
+    j.body, j.total, j.answer_by = encrypt(json.dumps(d)), b.total, b.answerBy; db.flush(); _shelf(db, j)
     if new:
         for uid in people_of(db, s, "orders") if s else [u.id]: tell(db, uid, f"New from {a.get('name', x.app)}", b.title, "ShopStoreOrders" if s else "OwnApp", s.id if s else x.app)
     for f in ON_JOB: f(db, j)

@@ -59,6 +59,20 @@ def give_back(db: Session, ref: str, store_id: str) -> None:
         if insert_once(db, S.ShopStockMove, id=M.nid("ssm"), stock_id=m.stock_id, key=f"back:{m.id}", kind="back", qty=-m.qty, ref=ref, by_id="", note="", at=M.now_ms()): db.execute(update(ST).where(ST.id == m.stock_id).values(on_hand=ST.on_hand - m.qty))
     db.flush()
 
+def sold_elsewhere(db: Session, s: S.ShopStore, ref: str, want: list[tuple[str, int]]) -> list[str]:
+    """Sold in another of our apps (own_apps): (the store's own code, pieces) taken from the same shelf, once per ref. Codes nobody uses are left out. What isn't on the shelf can't be taken: their names come back, so the store looks."""
+    need: dict[str, int] = {}; short = []
+    for sku, q in want:
+        if sku: need[sku] = need.get(sku, 0) + q
+    I, V = S.ShopItem, S.ShopVariant; at = {(p, ""): k for p, k in db.execute(select(I.product_id, I.sku).where(I.store_id == s.id, I.sku.in_(need)))} | {(p, v): k for p, v, k in db.execute(select(V.product_id, V.id, V.sku).join(I, I.product_id == V.product_id).where(I.store_id == s.id, V.sku.in_(need)))}
+    if not at: return []
+    for r in db.scalars(select(ST).where(ST.store_id == s.id, ST.product_id.in_({p for p, _ in at})).order_by(ST.id).with_for_update().execution_options(populate_existing=True)).all():
+        q = need.get(at.get((r.product_id, r.variant_id)) or "", 0); n = min(q, r.on_hand - r.held); before = r.on_hand - r.held
+        if not q or not insert_once(db, S.ShopStockMove, id=M.nid("ssm"), stock_id=r.id, key=f"sold:{ref}:{r.id}", kind="sold", qty=-n, ref=ref, by_id="", note="", at=M.now_ms()): continue
+        r.on_hand -= n; db.flush(); low(db, r, before)
+        if n < q: short.append(db.get(M.Product, r.product_id).title)
+    return short
+
 def add(db: Session, s: S.ShopStore, product: str, variant: str, qty: int, kind: str, key: str, by: str, note: str = "") -> S.ShopStock:
     """The store's own change. fixed: qty is the number counted on the shelf; below what buyers are paying for right now it can't go."""
     if kind not in KINDS and kind != "fixed": raise HTTPException(422, "Unknown kind of change")

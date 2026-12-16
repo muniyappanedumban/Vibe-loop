@@ -224,7 +224,7 @@ def opening_back(db: Session, uid: str, side: str, store_id: str | None, by: str
 
 
 # ---------------------------------------------------------------- the wallet's addresses
-WORDS = {"add": "Money added", "give_back": "Given back", "plan": "Plan", "fee": "Fee", "self_delivery": "Own delivery", "penalty": "Penalty", "late_renewal": "Late renewal", "leave": "Closed: the rest goes back", "returned": "Sent back to you"}
+WORDS = {"add": "Money added", "give_back": "Given back", "plan": "Plan", "fee": "Fee", "self_delivery": "Own delivery", "penalty": "Penalty", "late_renewal": "Late renewal", "paper_fee": "Checking a paper again", "leave": "Closed: the rest goes back", "returned": "Sent back to you"}
 
 @router.get("/shop/wallet")
 def my_wallet(side: Side, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
