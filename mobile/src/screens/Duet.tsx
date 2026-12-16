@@ -57,7 +57,7 @@ export function Duet({ navigation, route }: any) {
           <Btn title={$t("app.screens.Duet.record", "Record")} icon="camera" disabled={!!busy} onPress={() => make('camera')} /><Btn kind="ghost" title={$t("app.screens.Duet.pick_a_video", "Pick a video")} disabled={!!busy} onPress={() => make('gallery')} />
         </View>
         {busy ? <Text style={[T.small, { marginTop: 8 }]}>{busy}</Text> : null}
-        <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Duet.only_your_own_video_is_uploaded_the_orig", "Only your own video is uploaded. The original creator is credited and can turn pairclips off.")}</Text>
+        <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.Duet.only_your_own_video_is_uploaded_the_orig", "Only your own video is uploaded. The original creator is credited and can switch this off for their videos.")}</Text>
       </Card>
       {duets?.length ? <Card><Text style={[T.h3, { marginBottom: 6 }]}>{$t("app.screens.Duet.duets_of_this_video", "Pairclips of this video")}</Text>
         {duets.map(d => <Row key={d.id} icon="play" title={d.text || $t("app.screens.Duet.duet", "Pairclip")} sub={d.author?.name ?? d.by ?? ''} onPress={() => navigation.navigate('PostDetail', { id: d.id })} />)}</Card> : null}
