@@ -2743,6 +2743,10 @@
     "name": "Trip sheet (PDF)",
     "line": "A trip as a PDF to keep without internet: stops, costs, local rules and emergency numbers."
   },
+  "travelGo": {
+    "name": "Ways to go",
+    "line": "Car, bus, train or flight between two places: about how long, the nearest station, and the official site. No key needed, nothing live."
+  },
   "travelCost": {
     "name": "Trip cost",
     "line": "Fuel or charge, toll and cost per person by vehicle, with the prices your staff typed for each state."

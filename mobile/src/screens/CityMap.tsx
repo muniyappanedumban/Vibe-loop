@@ -26,6 +26,7 @@ import { localTile, removeCity, saveCity, savedMaps } from '../lib/offlineMap';
 import { word } from './Travel';
 import { City3dView, useFlatWhy } from '../components/City3dView';
 import { LookPrefs, cityAt, middleOf } from '../lib/city3d';
+import { openMapApp } from '../lib/openMapApp';
 import { loadLook } from '../lib/city3dKeep';
 
 const H = 420;
@@ -195,6 +196,7 @@ export function CityMap({ route, navigation }: any) {
           <Pressable onPress={() => setSel(null)} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10}><Icon name="close" size={20} color={C.ink} /></Pressable></View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>
           {info.route && !off ? <Btn small kind="ink" icon="compass" title={dir ? $t("app.screens.CityMap.dir_close", "Close directions") : $t("app.components.MapRoute.title", "Directions")} onPress={() => setDir(!dir)} /> : null}
+          {info.go && !info.route ? <Btn small kind="ink" icon="compass" title={$t('app.screens.WaysToGo.own_map', "Directions in your map app")} onPress={() => openMapApp(sel)} /> : null}
           {info.googleLink ? <Btn small kind="ink" icon="compass" title={$t("app.screens.CityMap.google", "Open in Google Maps")} onPress={() => openLinkSafely(mapLink(sel.lat, sel.lng))} /> : null}
           {info.sendPlace ? <Btn small kind="ink" icon="send" title={$t("app.screens.CityMap.send", "Send in Hush")} onPress={() => navigation.navigate('ShareToChat', { type: 'place', id: sel.id, title: sel.name, lat: sel.lat, lng: sel.lng })} /> : null}
           {canSave ? <Btn small kind="ghost" icon="bookmark" disabled={busy} title={$t("app.screens.CityMap.save", "Save")} onPress={() => save(sel)} /> : null}

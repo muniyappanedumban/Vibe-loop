@@ -12,6 +12,17 @@ from .db import get_db
 from . import models as M
 from .perms import perm
 
+# Owner 16 Dec 2026: no outside key is mandatory. What people get while a key is empty, in plain words for the All Keys page.
+WITHOUT = {
+    **dict.fromkeys(("razorpay", "cashfree", "payu", "phonepe", "paytm"), "Everything free works. Nobody can pay until one payment company is set."),
+    **dict.fromkeys(("razorpayx", "cashfreePayouts"), "Earnings are still counted. Your team pays creators by bank transfer."),
+    "msg91": "People sign in another way. Codes by SMS need this key.", "jioTrueConnect": "Nothing changes.", "smtp": "Email codes go through another sender, if one is set.", "expo": "Push works.",
+    "maps": "VibeMap, place search and places work from our own open map data.", "turn": "Calls work on most networks. A few strict ones can't connect.", "scanner": "No outside scan runs. Reports go to your team.",
+    "livekit": "One-to-one calls work. Glow Live and big group calls need your own LiveKit server or this key.", "googleSignIn": "People sign in another way.", "ai": "RAJI answers from its rules and our own free model.",
+    "weather": "No weather is shown.", "foodOrders": "One Tap asks LoopVib shops, or opens the other app.", "cabs": "Opens the cab app.",
+    **dict.fromkeys(("stays", "trains", "buses", "flights"), "Ways to go shows about how long it takes and opens the official site. No live seats or prices."),
+}
+
 router = APIRouter()
 
 # plug name → (section, title, what breaks without it)
@@ -71,7 +82,7 @@ def all_keys(a: M.User = Depends(perm("config")), db: Session = Depends(get_db))
         sec, title, need = PLUGS.get(name, ("other", name, ""))
         v = public_view(db, name); _, secret, _ = SPEC[name]
         items.append({"id": name, "section": sec, "title": title, "controlledIn": "admin", "editable": True, "configured": bool(v.get("configured")),
-                      "enabled": v.get("enabled"), "mode": v.get("mode"), "updatedAt": v.get("updatedAt"), "usedFor": need,
+                      "enabled": v.get("enabled"), "mode": v.get("mode"), "updatedAt": v.get("updatedAt"), "usedFor": need, "optional": True, "without": WITHOUT.get(name, ""),
                       "secrets": {k: v.get(k) for k in secret}, "gaps": _gaps(name, v)})
     for env, sec, title, req in SERVER:
         have = bool(os.environ.get(env, "").strip())
