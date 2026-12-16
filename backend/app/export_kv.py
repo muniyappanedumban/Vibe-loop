@@ -53,6 +53,7 @@ GIVEN = {
     "petplan": (["{u}:*"], some("care", "weights")),      # Pet Corner: the care list and weight log they wrote for their pets      # Pet Corner: the feelings they kept for their pets (never health ticks)
     "vibestage_on": (["{u}:*"], some("title", "scenes", "since", "ended")),
     "live_ticket": (["~holders"], lambda v: {"price": v.get("price"), "holder": True}),      # L1659 the lives a person holds a ticket for (key = live id)
+    "liftwoman": (["{u}"], some("at")),   # when our team saw the papers of a woman who drives
     "famshield": (["{u}", "{u}:*"], some("warn", "tell", "otp", "links", "state", "at")),   # their choices, and whether their trusted person said yes
     "winback": (["got:{u}:*", "shop:{u}"], each("items", "percent", "days", "away", "state", "at", "until", "used", "sent")),   # offers they got; their own shop's offers
     "shopvisit": (["code:{u}:*", "n:{u}:*"], some("name", "at", "by")),   # their own shop's codes and counts (no person in them)
