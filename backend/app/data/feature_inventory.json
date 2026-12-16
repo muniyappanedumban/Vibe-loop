@@ -320,6 +320,55 @@
     "place": "Payments",
     "status": "development"
   },
+  "rateCard": {
+    "name": "Rate card for creators",
+    "purpose": "Creators show their prices to brands",
+    "category": "future",
+    "place": "Business",
+    "status": "development"
+  },
+  "brandQuotes": {
+    "name": "Quotations and agreements",
+    "purpose": "Offer, agreement and answer between a creator and a brand",
+    "category": "future",
+    "place": "Business",
+    "status": "development"
+  },
+  "creatorPeers": {
+    "name": "Creators like you",
+    "purpose": "Compare with a group of similar creators",
+    "category": "future",
+    "place": "Glow",
+    "status": "development"
+  },
+  "creatorAgency": {
+    "name": "Agency for creators",
+    "purpose": "One person looks after several creators",
+    "category": "future",
+    "place": "Glow",
+    "status": "development"
+  },
+  "brandCross": {
+    "name": "Our brands show each other",
+    "purpose": "Promotions between our own brands, with a yes for each pair and a report for each brand",
+    "category": "future",
+    "place": "Promotions",
+    "status": "development"
+  },
+  "rjiWhen": {
+    "name": "RAJI: tasks that wait for something",
+    "purpose": "RAJI tells a person when their own stock, post or followers reach a number they chose",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
+  "rjiTaskList": {
+    "name": "RAJI: one task list",
+    "purpose": "All tasks and waiting requests on one page, with priority, deadline, pause, change and quiet hours",
+    "category": "future",
+    "place": "RAJI",
+    "status": "development"
+  },
   "rjiYes": {
     "name": "RAJI: a clear yes, with a receipt",
     "purpose": "A yes counts only for the words, place and cost the person saw, until its end time, and leaves a receipt",

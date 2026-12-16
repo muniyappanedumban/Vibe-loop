@@ -181,6 +181,7 @@ def send_one(db: Session, p, place: str, k: int, now: int) -> bool:
 def send_due(db: Session) -> int:
     """Every 20 seconds, with the campaigns. Each step is saved with its mark, so a restart never sends twice."""
     from .promo_settings import live
+    from .brand_cross import may_run
     from .promotions import Promotion as P, effective
     from .reach_stop import stopped
     if not on(db) or not live(db) or stopped(db): return 0
@@ -188,7 +189,7 @@ def send_due(db: Session) -> int:
     if quiet(s, now): return 0
     for pid in db.scalars(select(P.id).where(P.status == "live", P.channel == "card")).all():
         p = db.get(P, pid, with_for_update={"skip_locked": True}, populate_existing=True); to = [x for x in (p.style or {}).get("to") or [] if x in SENT] if p else []
-        if not to or effective(p, now) != "live": db.rollback(); continue
+        if not to or effective(p, now) != "live" or not may_run(db, p, {}): db.rollback(); continue
         done = {r.key for r in rows_of(db, pid) if r.value.get("state") != "waiting"}; todo = [(x, k) for x in to for k in [due(p, now) - 1] if k >= 0 and f"{pid}:{x}:{k:03d}" not in done]      # what was missed while it was off is not sent afterwards
         if not todo: db.rollback(); continue
         for x, k in todo:

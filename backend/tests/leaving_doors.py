@@ -80,6 +80,8 @@ def red_routes(root=None, routes=None) -> dict:
     return red
 
 KEPT = {
+    "a quotation between a creator and a brand person (creator_deals.py, vibeloop3): every route first goes through _pair, which asks gone_for both ways and the blocks; only the two sides of that enquiry": [
+        "POST /me/enquiries/{eid}/quote", "POST /me/quotes/{eid}/answer", "POST /me/quotes/{eid}/send", "POST /me/quotes/{eid}/withdraw"],
     "creator campaigns (brand_campaigns.py, vibeloop9): _two asks marketplace._away before anything of the other side is shown; the rest names the caller's own brand": [
         "GET /applications/{aid}", "POST /applications/{aid}/agree", "POST /applications/{aid}/answer", "POST /applications/{aid}/dispute", "POST /applications/{aid}/offers", "POST /applications/{aid}/rate",
         "POST /briefs", "POST /briefs/{bid}/invite", "POST /briefs/{bid}/{action}"],

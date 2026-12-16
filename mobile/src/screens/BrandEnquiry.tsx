@@ -10,6 +10,8 @@ import { T } from '../theme/tokens';
 import { Screen, Header, Card, Btn, Field, ToggleRow, Chip, LoadError, useToast } from '../components/UI';
 import { SkeletonCard } from '../lib/motion';
 import { call, online } from '../lib/api';
+import { useSwitch } from '../lib/config';
+import { RatesShown } from './BrandDeals';   // M5 rate card and quotations (rateCard, brandQuotes, OFF)
 
 const BUDGET: Record<string, string> = { under_10k: 'Under ₹10k', '10k_50k': '₹10k–50k', '50k_2l': '₹50k–2L', '2l_plus': '₹2L+', not_sure: 'Not sure yet' };
 
@@ -29,6 +31,7 @@ export function WorkWithMe({ route, navigation }: any) {
       <Header title={$t("app.screens.BrandEnquiry.work_with_me", "Work with me")} sub={f ? `Brand enquiry to ${f.name}` : 'Brand enquiry'} />
       {err ? <LoadError msg={err} onRetry={load} /> : !f ? <SkeletonCard media={false} /> : !f.open ? <Text style={T.small}>{$t("app.screens.BrandEnquiry.this_creator_isn_t_taking_brand_enquirie", "This creator isn't taking brand enquiries right now.")}</Text> : <>
         {f.note ? <Card style={{ marginBottom: 10 }}><Text style={T.small}>{f.note}</Text></Card> : null}
+        <RatesShown rates={f.rates} />
         <Field label={$t("app.screens.BrandEnquiry.brand_or_company", "Brand or company")} value={brand} onChangeText={setBrand} maxLength={80} />
         <Field label={$t("app.screens.BrandEnquiry.contact_email_only_the_creator_sees_it", "Contact email (only the creator sees it)")} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={254} />
         <Text style={[T.small, { marginTop: 8 }]}>{$t("app.screens.BrandEnquiry.budget", "Budget")}</Text>
@@ -41,7 +44,8 @@ export function WorkWithMe({ route, navigation }: any) {
 }
 
 /** Creator side: inbox + on/off. */
-export function BrandEnquiries() {
+export function BrandEnquiries({ navigation }: any) {
+  const quotes = useSwitch('brandQuotes'), card = useSwitch('rateCard');
   const { toast, show } = useToast(); const [rows, setRows] = useState<any[] | null>(null); const [err, setErr] = useState<string | null>(null);
   const given = React.useRef<string | undefined>(undefined); const [on, setOn] = useState<boolean | null>(null); const [note, setNote] = useState('');   // null: not known yet, so nothing is shown or saved
   const load = () => {
@@ -62,6 +66,8 @@ export function BrandEnquiries() {
         <ToggleRow label={$t("app.screens.BrandEnquiry.show_work_with_me_on_my_profile", "Show “Work with me” on my profile")} value={on} onChange={v => save(v)} />
         <Field label={$t("app.screens.BrandEnquiry.note_for_brands_optional", "Note for brands (optional)")} value={note} onChangeText={setNote} onEndEditing={() => on && save(true, note)} maxLength={300} /></>}
       </Card>
+      {card || quotes ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>{card ? <Chip label={$t('app.screens.BrandDeals.my_card', 'My rate card')} onPress={() => navigation.navigate('RateCard')} /> : null}
+        {quotes ? <Chip label={$t('app.screens.BrandDeals.title', 'Quotations')} onPress={() => navigation.navigate('BrandDeals')} /> : null}</View> : null}
       {err ? <LoadError msg={err} onRetry={load} /> : !rows ? <SkeletonCard media={false} /> : !rows.length ? <Text style={T.small}>{$t("app.screens.BrandEnquiry.no_enquiries_yet", "No enquiries yet.")}</Text> :
         rows.map(r => <Card key={r.id} style={{ marginBottom: 8 }}>
           <Text style={T.h3}>{r.brand} · {r.budgetLabel ?? BUDGET[r.budget] ?? r.budget}</Text>
@@ -69,6 +75,7 @@ export function BrandEnquiries() {
           <Text style={[T.body, { marginVertical: 6 }]}>{r.message}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
             <Btn small title={$t("app.screens.BrandEnquiry.reply_by_email", "Reply by email")} onPress={() => { Linking.openURL(`mailto:${r.email}?subject=${encodeURIComponent('Re: ' + r.brand)}`); mark(r.id, 'replied'); }} />
+            {quotes && r.status !== 'declined' ? <Btn small kind="ghost" title={$t('app.screens.BrandDeals.write', 'Write a quotation')} onPress={() => navigation.navigate('BrandDeals', { enquiryId: r.id, brand: r.brand })} /> : null}
             {r.status === 'new' ? <Btn small kind="ghost" title={$t("app.screens.BrandEnquiry.decline", "Decline")} onPress={() => mark(r.id, 'declined')} /> : null}
             <Btn small kind="ghost" title={$t("app.screens.BrandEnquiry.spam", "Spam")} onPress={() => mark(r.id, 'spam')} />
           </View>

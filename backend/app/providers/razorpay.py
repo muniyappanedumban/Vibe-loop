@@ -4,10 +4,11 @@ from .common import TIMEOUT, ProviderError, ProviderRefused, body_of, call_creat
 
 BASE = "https://api.razorpay.com/v1"
 
-def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, description: str, email: str | None, name: str | None, methods: dict | None = None, expires_at: int | None = None) -> dict:
+def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, description: str, email: str | None, name: str | None, methods: dict | None = None, expires_at: int | None = None, back: str | None = None) -> dict:
     body = {"amount": amount, "currency": currency, "description": description[:2048], "reference_id": order_id, "notes": {"orderId": order_id},
             "notify": {"email": False, "sms": False}, "reminder_enable": False}
     if expires_at: body["expire_by"] = expires_at
+    if back: body |= {"callback_url": back, "callback_method": "get"}      # our own page afterwards: it asks the gateway at once
     if methods:  # ADMIN-4: limit the hosted checkout to the enabled methods
         body["options"] = {"checkout": {"method": {k: "1" if methods.get(k) else "0" for k in ("upi", "card", "netbanking", "wallet")}}}
     if email: body["customer"] = {"email": email, **({"name": name} if name else {})}

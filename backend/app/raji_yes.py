@@ -75,7 +75,8 @@ def dress(x: dict, hours: int) -> dict:
     x["fp"] = mark(x); x.pop("payload", None); return x
 
 def receipt(db: Session, uid: str, x: dict, status: str, result: str = "") -> None:
-    """What was agreed and what came of it. Only for the person; staff see counts in the audit, never the words."""
+    """What was agreed and what came of it. Only for the person; staff see counts in the audit, never the words.
+    Other parts with a yes of their own may call it while on(db, u): x = {id, title, draft, where, costPaise}, status done | failed | ended | unsure. The caller commits."""
     row = kv_lock(db, NS, f"receipts:{uid}", {"items": []}); items = list((row.value or {}).get("items") or [])
     items.append({"id": x["id"], "title": x.get("title") or {"dm": "Reply in a chat", "comment": "Comment", "lead": "First message"}.get(x.get("kind"), "Request"), "words": (x.get("draft") or "")[:1000],
                   "where": x.get("where") or "", "costPaise": int(x.get("costPaise") or 0), "status": status, "result": str(result or "")[:200], "at": M.now_ms()})
