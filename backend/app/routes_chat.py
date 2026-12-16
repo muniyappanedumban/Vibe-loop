@@ -196,6 +196,14 @@ def _wall_url(w: str | None) -> str | None:
     from .routes_media import signed_attachment
     return (signed_attachment({"url": w.split(":", 1)[1]}) or {}).get("url")
 
+def last_kind(m: M.ChatMsg) -> str:
+    """What a message without words is, for the chat list."""
+    if m.deleted: return "deleted"
+    if m.kind in ("viewonce", "snap"): return "once"
+    if m.enc: return "sealed"
+    if m.kind == "file": k = (m.attachment or {}).get("kind"); return k if k in ("image", "video", "audio") else "file"
+    return m.kind if m.kind in ("voice", "contact", "ping", "call") else "post" if m.ref else "other"
+
 def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> dict:
     """`pre` (from prefetch_convs) carries members, last messages, unread counts and key holders for a whole list,
     so the chat list costs a fixed number of queries instead of several per conversation (PERF-2)."""
@@ -210,6 +218,7 @@ def conv_json(db: Session, c: M.Conv, me: M.User, pre: dict | None = None) -> di
         from .chat_story_extras import since
         if last.at < since(db, c, me.id): last = None      # groupHistory: from before this member joined
     if last: lt = {"text": "" if last.deleted or last.kind in ("viewonce", "snap") or last.enc else (last.text or (last.poll or {}).get("q", "")), "at": last.at, "from": me_id(last.sender, me), **({"kind": "system"} if last.kind == "system" else {})}   # "Priya joined" is not something she wrote
+    if last and not lt["text"]: lt["what"] = last_kind(last)      # no words to show: the list names what it is, never what is in it
     if lt and st.get("locked"):
         from .private_chats import shut
         if shut(db, me, c): lt["text"] = ""      # locked with the PIN: its words need the unlock here too

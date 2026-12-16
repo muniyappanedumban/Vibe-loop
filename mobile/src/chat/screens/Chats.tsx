@@ -100,7 +100,7 @@ import { SuggestBar, stickerToken, parseSticker } from '../../components/Suggest
 import { ToneMoji } from '../ToneMoji';
 import { StickerStudio, StickerView, useStickersOn } from '../../components/StickerStudio';
 import { customToken, parseCustom } from '../../lib/stickerRules';
-import { shortWords } from '../shortWords';
+import { shortWords } from '../shortWords'; import { lastLine } from '../lastLine'; import { CANT_OPEN } from '../../lib/encryptionWords';
 import { hasOwnControls, pressableWords } from '../ownControls';
 import { gestureOn, heartable, tapper } from '../messageGestures';
 import { HEART_MOJI } from '../bubblemoji';
@@ -304,6 +304,7 @@ export function ConvRow({ c, first, onPress: open, marked, onLong: hold, picked,
   const moUnread = useMotion('hush.unread_badge'); const moPin = useMotion('hush.pin_chat'); const moMute = useMotion('hush.mute');
   const moDim = useMotion('hush.r72_hush_chats_chat_row_press_dim'); const draftOn = useConfig(x => (x.cfg.features as any).draftLabel === true); const [draft, setDraft] = useState(false);   // features.draftLabel (OFF): only that there is one, never its words
   useEffect(() => { let live = true; setDraft(false); if (draftOn) hasComposerDraft(c.id).then(d => { if (live) setDraft(d); }); return () => { live = false; }; }, [c.id, draftOn, c.last?.at]);
+  const here = useChat(x => x.msgs[c.id]?.[x.msgs[c.id].length - 1]);
   const sky = useSkyline('hush');   // R190 full rebuild: under Skyline the rows sit in one rounded card, split by hairlines
   const other = c.members[0]; const look = chatRowLook(partOf('chats'), isDark('chat')); const tight = useWindowDimensions().width < 360 && design() === 'tiles'; const av = look && tight ? Math.min(look.avatar, 40) : look?.avatar ?? 50;
   const body = (<>
@@ -315,7 +316,7 @@ export function ConvRow({ c, first, onPress: open, marked, onLong: hold, picked,
           {c.pinned ? <Fx on={moPin} kind="pop" changesOnly trigger={c.pinned}><ChatIcon name="pin" size={13} color={CC.teal} /></Fx> : null}{c.locked ? <ChatIcon name="lock" size={13} color={CC.ink} /> : null}{c.muted ? <Ev motionKey="hush.r72_hush_chats_muted_icon_settle" kind="rise" trigger={c.muted}><Fx on={moMute} kind="pop" changesOnly trigger={c.muted}><ChatIcon name="mute" size={13} color={CC.inkSoft} /></Fx></Ev> : null}<Mo motionKey="hush.r72_hush_messages_disappearing_timer_icon" trigger={c.fadeSec ?? 0}>{c.fadeSec ? <ChatIcon name="fade" size={13} color={CC.aqua} /> : null}</Mo>
         </View>
         {draft ? <Mo motionKey="hush.r72_hush_chats_draft_label_fade"><Text style={[ct.tiny, { color: CC.coral }]}>{$t("app.chat.screens.Chats.draft", "Draft")}</Text></Mo> : null}
-        <Text style={ct.small} numberOfLines={look?.lines ?? 1}>{c.locked ? 'Locked chat' : c.request ? 'Message request · tap to review' : c.last ? `${c.last.from === 'me' && c.last.kind !== 'system' ? 'You: ' : ''}${parseToken(c.last.text || '') ? 'Sent a card' : /^\[\[(v|b|s):/.test(c.last.text || '') ? 'Sent a sticker' : c.last.text || 'Shared a post'}` : 'Say hi'}</Text>
+        <Text style={ct.small} numberOfLines={look?.lines ?? 1}>{c.locked ? 'Locked chat' : c.request ? 'Message request · tap to review' : c.last ? `${c.last.from === 'me' && c.last.kind !== 'system' ? 'You: ' : ''}${parseToken(c.last.text || '') ? 'Sent a card' : /^\[\[(v|b|s):/.test(c.last.text || '') ? 'Sent a sticker' : lastLine(c.last, here, $t, CANT_OPEN)}` : 'Say hi'}</Text>
       </View>
       <View style={[{ alignItems: 'flex-end', gap: S.xs }, look?.side]}>
         <Text style={[ct.small, { fontSize: 11 }]}>{c.last ? when(c.last.at) : ''}</Text>

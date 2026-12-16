@@ -16262,5 +16262,17 @@
   "app.raji.call.cap_stop": "Stop captions",
   "app.raji.call.cap_ask": "Ask for captions",
   "app.raji.call.cap_question": "{name} asks for captions. What each of you says is shown to the other as words. Nothing is kept.",
-  "app.raji.call.p_captions": "captions"
+  "app.raji.call.p_captions": "captions",
+  "app.chat.lastLine.deleted": "Message deleted",
+  "app.chat.lastLine.once": "To open once",
+  "app.chat.lastLine.sealed": "Locked message. Open to read it",
+  "app.chat.lastLine.image": "Photo",
+  "app.chat.lastLine.video": "Video",
+  "app.chat.lastLine.audio": "Audio",
+  "app.chat.lastLine.file": "File",
+  "app.chat.lastLine.voice": "Voice message",
+  "app.chat.lastLine.contact": "Contact",
+  "app.chat.lastLine.ping": "Nudge",
+  "app.chat.lastLine.call": "Call",
+  "app.chat.lastLine.post": "Shared a post"
 }
