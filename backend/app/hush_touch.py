@@ -75,6 +75,7 @@ def _mine(db: Session, sid: str, u: M.User) -> M.Status:
 def replies(sid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Newest first, at most 200. Only messages still in a chat I am in; never from a person blocked either way."""
     _on(db, u, "moodReplies"); s = _mine(db, sid, u)
+    from .leaving import gone_for
     from .routes_chat import blocked_between, visible
     from .v2common import user_json
     C, X, now = M.Conv, M.ChatMsg, M.now_ms()
@@ -82,7 +83,7 @@ def replies(sid: str, u: M.User = Depends(current_user), db: Session = Depends(g
     rows = [m for m in db.scalars(select(X).where(X.conv_id.in_(mine), X.at >= s.at, X.sender != u.id, X.deleted.is_(False), X.meta["mood"].as_string() == s.id).order_by(X.at.desc(), X.id).limit(200))
             if visible(m, u, now)]
     who = {x.id: x for x in db.scalars(select(M.User).where(M.User.id.in_({m.sender for m in rows} or {""})))}
-    hid = {i for i in who if blocked_between(db, u.id, i)}
+    hid = {i for i, x in who.items() if gone_for(u, x) or blocked_between(db, u.id, i)}
     return {"items": [{"id": m.id, "convId": m.conv_id, "user": user_json(who[m.sender]), "text": m.text.split("”: ", 1)[-1], "at": m.at} for m in rows if m.sender in who and m.sender not in hid]}
 
 

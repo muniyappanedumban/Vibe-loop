@@ -13,7 +13,7 @@ from .db import get_db
 from .perms import perm
 from .security import audit
 
-router = APIRouter(tags=["finance"]); FIN, READ = perm("finance"), perm("finance.read"); NS = "debitnote"
+router = APIRouter(tags=["finance"]); FIN = perm("finance"); READ = perm("finance.read"); NS = "debitnote"
 
 def _on(db: Session):
     from .realtime import feature

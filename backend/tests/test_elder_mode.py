@@ -35,7 +35,7 @@ def test_photos_only_from_my_chats(client, riya, on):  # noqa: F811
     m = client.post(f"/conv/{c}/messages", headers=one, json={"text": "", "kind": "file", "attachment": {"url": url, "kind": "image"}}); assert m.status_code == 200, m.text
     got = client.get("/me/elder/photos", headers=riya).json()["items"]; assert got[0]["id"] == m.json()["id"] and got[0]["from"] and got[0]["convId"] == c
     assert not any(x["convId"] == c for x in client.get("/me/elder/photos", headers=them(client, 2)).json()["items"])
-    assert client.delete(f"/conv/{c}/messages/{m.json()['id']}", headers=one).status_code in (200, 204, 404, 405)
+    got = client.delete(f"/conv/{c}/messages/{m.json()['id']}", headers=one); assert got.status_code in (200, 204, 404, 405)
 
 
 def test_the_offer(client, riya, on, monkeypatch):  # noqa: F811

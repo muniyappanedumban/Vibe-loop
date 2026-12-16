@@ -38,7 +38,7 @@ PARTS = {"bizApiTemplates": "message templates", "bizApiEvents": "webhook events
 BASE["features"].setdefault(NAME, False); META[NAME] = ("business", "vibeloop4", "normal", [MASTER])
 for _k in PARTS: BASE["features"].setdefault(_k, False); META[_k] = ("business", "vibeloop4", "normal", [NAME])
 router = APIRouter(tags=["business-api"])
-READ = WRITE = perm("config")
+READ = perm("config"); WRITE = perm("config")
 SCOPES = ("send", "templates", "status", "webhooks")
 # What a key is for (owner 15 Dec): each one has its own admin switch, OFF until staff turn it on. Stored in the key's scopes as "p:<name>".
 PURPOSES = ("otp", "alerts", "inbox", "offers", "signin", "payInChat", "raji", "places")
@@ -286,6 +286,8 @@ def api_key(req: Request, authorization: str = Header(default=""), db: Session =
     if k.test and not _feat(db, None, "bizApiSandbox"): raise HTTPException(401, "Test keys are switched off")
     adv = db.get(A.Advertiser, k.org_id)
     if not adv or not org_allowed(db, adv): raise HTTPException(403, "This business may not use the API")
+    from .leaving import gone_for
+    if gone_for(None, db.get(M.User, adv.owner_id)): raise HTTPException(403, "This business may not use the API")      # a closed, leaving or suspended owner: the key stays in the books and opens nothing
     if k.ips:
         ip = req.client.host if req.client else ""
         try: ok = any(ipaddress.ip_address(ip) in ipaddress.ip_network(n) for n in k.ips)

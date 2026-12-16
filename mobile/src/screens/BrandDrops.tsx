@@ -1,5 +1,6 @@
 // Brand Drops (SOC-122; API vibeloop3 task/brand-drops): brand launches on the Glow home rail and on a brand page.
 // Always labelled "Brand drop" (commercial content is never disguised) and never shown in Hush.
+import { Ev } from '../lib/motionEvent';
 import React, { useEffect, useState } from 'react';
 import { View, Text, Image, ScrollView, Pressable, Linking } from 'react-native';
 import { R, T } from '../theme/tokens';
@@ -32,7 +33,7 @@ export function BrandDropsRail({ navigation }: { navigation: any }) {
   return (<View style={{ marginBottom: 14 }}>
     <Text style={[T.h3, { marginBottom: 8 }]}>Brand drops</Text>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
-      {items.map(d => <DropCard key={d.id} d={d} onBrand={() => navigation.navigate('BrandPage', { id: d.brand.id })} />)}
+      {items.map(d => <Ev key={d.id} motionKey="glow.drop_reveal" kind="rise"><DropCard d={d} onBrand={() => navigation.navigate('BrandPage', { id: d.brand.id })} /></Ev>)}
     </ScrollView>
   </View>);
 }
@@ -52,7 +53,7 @@ export function BrandPage({ route }: any) {
     {err ? <Card><Text style={T.small}>{err}</Text></Card> : <>
       {bell !== null ? <Mo motionKey="glow.r72_brand_drops_promotions_drop_notify_bell_shake" trigger={bell}><Btn small kind={bell ? 'ghost' : 'prism'} icon="bell" title={bell ? 'Post alerts on' : 'Tell me about new drops'} onPress={ring} style={{ alignSelf: 'flex-start', marginBottom: 10 }} /></Mo> : null}
       {b?.logoUrl ? <Image source={{ uri: mediaUri(b.logoUrl) ?? b.logoUrl }} style={{ width: 72, height: 72, borderRadius: 36, marginBottom: 10 }} accessibilityLabel={`${b.name} logo`} /> : null}
-      {items.length ? items.map(d => <DropCard key={d.id} d={d} wide />) : <Text style={T.small}>No drops right now.</Text>}
+      {items.length ? items.map(d => <Ev key={d.id} motionKey="glow.drop_reveal" kind="rise"><DropCard d={d} wide /></Ev>) : <Text style={T.small}>No drops right now.</Text>}
     </>}
   </Screen></View>);
 }

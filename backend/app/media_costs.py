@@ -11,7 +11,7 @@ Each line is quantity x price. Nothing is added to the bills on the Costs page: 
   GET /admin/media-costs/model?month=YYYY-MM     the lines and the total (finance.read)
   GET/PUT /admin/media-costs/rates               the prices and assumptions, with `was` + a reason (finance)
 """
-import calendar, datetime as dt, threading, time
+import calendar, datetime as dt, threading
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select

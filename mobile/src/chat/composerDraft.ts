@@ -2,7 +2,7 @@
 // Stored ONLY on this device, in the OS secure store (Keychain / Keystore) — never sent to the server, because Hush
 // messages may be end-to-end encrypted. One draft per account + chat, cleared when sent or emptied, dropped after 7 days.
 // Web keeps it in sessionStorage (gone when the tab closes).
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { useSession } from '../lib/api';
@@ -30,16 +30,17 @@ async function write(conv: string, text: string) {
 
 /** Restores the draft for `conv` into the composer once, then saves edits (debounced). Pass paused=true while editing a sent message. */
 export function useComposerDraft(conv: string | undefined, text: string, setText: (t: string) => void, paused: boolean) {
-  const loaded = useRef<string | null>(null); const t = useRef<any>(null);
+  const loaded = useRef<string | null>(null); const t = useRef<any>(null); const [back, setBack] = useState(0);
   useEffect(() => {
     if (!conv) return; loaded.current = null;
-    read(conv).then(d => { loaded.current = conv; if (d) setText(d); });
+    read(conv).then(d => { loaded.current = conv; if (d) { setText(d); setBack(n => n + 1); } });
     return () => clearTimeout(t.current);
   }, [conv]);
   useEffect(() => {
     if (!conv || paused || loaded.current !== conv) return;
     clearTimeout(t.current); t.current = setTimeout(() => write(conv, text), text ? 600 : 0);  // emptied (sent / cleared) → delete now
   }, [conv, text, paused]);
+  return back;      // counts the drafts put back, for hush.draft_restored
 }
 export const clearComposerDraft = (conv: string) => write(conv, '');
 /** Only whether this chat has a draft on this phone (the chat list's Draft label, features.draftLabel); its words stay where they are. */

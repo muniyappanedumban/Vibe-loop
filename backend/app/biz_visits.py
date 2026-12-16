@@ -6,7 +6,7 @@ hold that, a keyed hash of (person, shop, day) is kept until the day is over; it
 KV "shopvisit": code:{shop}:{code} = {name, at}; n:{shop}:{day} = {by: {adId|none: n}}; admin = {codes, oncePerDay}. KV "shopvisit_d": {day}:{hash}.
   GET /me/shop-visits   POST /me/shop-visits/codes {name}   DELETE /me/shop-visits/codes/{code}
   GET /shop-visits/{code}   POST /shop-visits/{code} {from}      GET/PUT /admin/shop-visits"""
-import datetime as dt, hashlib, hmac, secrets
+import datetime as dt, secrets
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
@@ -14,10 +14,10 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from . import models as M
 from .biz_tools import IST, _on, is_business
-from .config import JWT_SECRET
 from .config_resolver import BASE
 from .db import get_db
 from .feature_registry import META
+from .hmac_keys import mac
 from .kvutil import kv_lock
 from .perms import perm
 from .ratelimit import write_limit
@@ -80,7 +80,7 @@ def _shop(db: Session, u: M.User, code: str) -> M.User:
     if not s or s.suspended or s.id == u.id or gone_for(u, s) or blocked_between(db, u.id, s.id) or not _on(db, s, "bizQrVisits") or not is_business(db, s.id): raise HTTPException(404, "This code doesn't work any more")
     return s
 
-def _mark(u: str, shop: str) -> str: return f"{_day()}:" + hmac.new(JWT_SECRET.encode(), f"shopvisit:{_day()}:{shop}:{u}".encode(), hashlib.sha256).hexdigest()[:40]
+def _mark(u: str, shop: str) -> str: return f"{_day()}:" + mac("shopvisit", f"{_day()}:{shop}:{u}".encode(), 40)
 
 @router.get("/shop-visits/{code}")
 def see(code: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):

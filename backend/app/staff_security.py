@@ -87,6 +87,7 @@ RECORDS = (("/admin/payouts/", "pid", lambda: (M.Payout, "creator_id")), ("/admi
            ("/admin/ent/companies/", "cid", lambda: (__import__("app.models_ads", fromlist=["Advertiser"]).Advertiser, "owner_id")),      # a company's id is its advertiser's id
            ("/admin/travel/suggestions/", "sid", lambda: (__import__("app.travel", fromlist=["TravelSuggestion"]).TravelSuggestion, "user_id")),      # a place somebody sent: not decided by the sender
            ("/admin/shop-vehicles/", "vid", lambda: (__import__("app.shop_vehicles", fromlist=["ShopVehicle"]).ShopVehicle, "owner_id")),      # the shop's owner
+           ("/admin/chains/", "sid", lambda: (M.Spark, "author_id")),      # the writer of the story
            ("/admin/magic-edit/people/", "handle", lambda: (M.User, "id")),      # named by @ID
            ("/admin/ent/requests/", "rid", lambda: (__import__("app.enterprise_models", fromlist=["EntRequest"]).EntRequest, "user_id")),
            ("/admin/leads/responses/", "rid", lambda: (__import__("app.routes_leadforms", fromlist=["LeadResponse"]).LeadResponse, "user_id")),
@@ -160,6 +161,10 @@ def _record_owners(db: Session, p, body: dict, path: str) -> set:
     """Records kept in KV or tickets that name a person: safety alerts, ideas, cheer reports, business updates, Speak Up and support tickets."""
     out: set = set()
     if path.startswith("/admin/safety/alerts/") and p.get("aid") and (al := db.get(M.KV, ("safety_alert", str(p["aid"])[:40]))): out.add((al.value or {}).get("uid"))
+    if path.startswith("/admin/win-back/"): out.add(p.get("shop"))      # the shop whose offer is decided
+    if path.startswith("/admin/finance/debit-notes/") and p.get("nid") and (r := db.get(M.KV, ("debitnote", str(p["nid"])[:60]))):
+        from .models_ads import Advertiser
+        party = (r.value or {}).get("party"); out |= {party, db.scalar(select(Advertiser.owner_id).where(Advertiser.id == str(party)))}      # a buyer is a person or a business
     if path.startswith("/admin/ideas/"):      # the idea board; "into": the one it is combined with
         for i in (p.get("iid"), body.get("into")):
             if isinstance(i, str) and (r := db.get(M.KV, ("idea", i[:80]))): out.add((r.value or {}).get("by"))

@@ -107,6 +107,7 @@ export function GameFootballMatch({ route, navigation }: any = {}) {
       raf = requestAnimationFrame(tick); };
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
   }, [on, playing, server]);
+  const [passed, setPassed] = useState(0);   // glow.game_football_pass
   const moGoal = useMotion('glow.game_football_goal'); const moWin = useMotion('glow.game_football_win');   // R124 game motions (games area, OFF), hooks before the early return
   const title = <Header title={$t("app.screens.games16.FootballMatch.title", "Football match")} />;
   if (!on) return <Screen>{title}<OffNote text={$t("app.screens.games16.FootballMatch.off", "This game is turned off by LoopVib.")} /></Screen>;
@@ -144,8 +145,8 @@ export function GameFootballMatch({ route, navigation }: any = {}) {
         {s.mode === 'pass' ? <Text style={[T.small, { textAlign: 'center', marginTop: 6 }]}>{$t("app.screens.games16.FootballMatch.halves", "You each play one half. The computer plays the other team.")}</Text> : null}</> : null}
       <Ev motionKey="glow.game_football_half_time" kind="rise" when={s.half === 2}><Btn title={s.half === 1 ? $t("app.screens.games16.FootballMatch.kick_off", "Kick off") : `${names[0]}: ${$t("app.screens.games16.FootballMatch.start_half", "start the second half")}`} onPress={() => change(ready(cur.current))} style={{ marginTop: S.sm }} /></Ev></View>
       : over ? null : <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', marginTop: S.sm }}><Stick dir={dir} />
-        <View style={{ gap: 10, width: 150 }}>{((mine ? ['shoot', 'pass'] : ['tackle', 'switch']) as Act[]).map((a, n) => <Kick key={n} kind={n ? 'ghost' : 'prism'} onPress={() => press(a)}
-          title={a === 'shoot' ? $t("app.screens.games16.FootballMatch.shoot", "Shoot") : a === 'pass' ? $t("app.screens.games16.FootballMatch.pass", "Pass") : a === 'tackle' ? $t("app.screens.games16.FootballMatch.tackle", "Tackle") : $t("app.screens.games16.FootballMatch.switch", "Switch player")} />)}</View></View>}
+        <View style={{ gap: 10, width: 150 }}>{((mine ? ['shoot', 'pass'] : ['tackle', 'switch']) as Act[]).map((a, n) => <Ev key={n} motionKey="glow.game_football_pass" kind="pop" when={a === 'pass' && passed > 0} trigger={passed}><Kick kind={n ? 'ghost' : 'prism'} onPress={() => { if (a === 'pass') setPassed(x => x + 1); press(a); }}
+          title={a === 'shoot' ? $t("app.screens.games16.FootballMatch.shoot", "Shoot") : a === 'pass' ? $t("app.screens.games16.FootballMatch.pass", "Pass") : a === 'tackle' ? $t("app.screens.games16.FootballMatch.tackle", "Tackle") : $t("app.screens.games16.FootballMatch.switch", "Switch player")} /></Ev>)}</View></View>}
     {over ? null : <><Text style={[T.small, { marginTop: S.md }]}>{$t("app.screens.games16.FootballMatch.formation", "Formation, from the back")}</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>{(Object.keys(FORMS) as Form[]).map(f => <Chip key={f} label={f} active={s.form[0] === f} onPress={() => change({ ...cur.current, form: [f, cur.current.form[1]] })} />)}</View>
       <Text style={[T.small, { marginTop: S.sm }]}>{$t("app.screens.games16.FootballMatch.plan", "Plan")}</Text>

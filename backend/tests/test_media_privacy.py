@@ -79,5 +79,5 @@ def test_a_photo_that_cannot_be_walked_is_drawn_again_without_its_place(monkeypa
     assert b"GPS-12.97" in b.getvalue()
     def broken(_): raise ValueError("cut short")
     monkeypatch.setattr(MP, "strip_jpeg", broken); out = MP.strip_image(b.getvalue(), "image/jpeg")
-    assert b"GPS-12.97" not in out and Image.open(io.BytesIO(out)).size == (8, 6)
+    assert b"GPS-12.97" not in out; got = Image.open(io.BytesIO(out)); assert got.size == (8, 6)
     assert MP.strip_image(b"not a picture", "image/jpeg") == b"not a picture"

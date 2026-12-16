@@ -3081,7 +3081,7 @@
   "app.screens.Duet.duets_of_this_video": "Pairclips of this video",
   "app.screens.Duet.layout": "Layout",
   "app.screens.Duet.let_others_put_their_video_next_to_yours": "Let others put their video next to yours",
-  "app.screens.Duet.only_your_own_video_is_uploaded_the_orig": "Only your own video is uploaded. The original creator is credited and can turn pairclips off.",
+  "app.screens.Duet.only_your_own_video_is_uploaded_the_orig": "Only your own video is uploaded. The original creator is credited and can switch this off for their videos.",
   "app.screens.Duet.pick_a_video": "Pick a video",
   "app.screens.Duet.record": "Record",
   "app.screens.Duet.say_something_optional": "Say something (optional)",
@@ -12305,5 +12305,11 @@
   "app.screens.PetPlan.nobody": "Nobody yet.",
   "app.screens.PetPlan.family_note": "They see the care list, get its reminders and can mark items done. They don't see the weight log.",
   "app.screens.PetPlan.ask": "Ask a friend to help",
-  "app.screens.PetPlan.no_friends": "Add friends first."
+  "app.screens.PetPlan.no_friends": "Add friends first.",
+  "app.screens.GlowProfile.chain_failed": "That did not work. Try again.",
+  "app.screens.GlowProfile.chain_count": "{n} thoughts",
+  "app.screens.GlowProfile.chain_out": "Take this thought out of the chain",
+  "app.screens.GlowProfile.chain_add": "Put it after an earlier thought",
+  "app.screens.GlowProfile.chain_untitled": "A thought",
+  "app.screens.GlowProfile.chain_none": "You have no other thoughts yet."
 }

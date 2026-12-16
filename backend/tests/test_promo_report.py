@@ -52,7 +52,7 @@ def test_templates_are_copies_and_the_stop_keeps_its_reason(client, admin, riya)
     r = client.put(u, json={"name": " Tamil  Nadu ", "segment": {"langs": ["ta"]}, "zone": {"states": ["TN"]}, "perUserDaily": 2}, headers=admin); assert r.status_code == 200, r.text
     assert r.json()["items"] == [{"name": "Tamil Nadu", "segment": {"langs": ["ta"]}, "zone": {"states": ["TN"]}, "perUserDaily": 2}]
     assert client.put(u, json={"name": "x"}, headers=riya).status_code == 403
-    assert client.delete(u + "/Tamil Nadu", headers=admin).json()["items"] == [] and client.delete(u + "/Tamil Nadu", headers=admin).status_code == 404
+    got = client.delete(u + "/Tamil Nadu", headers=admin); assert got.json()["items"] == []; got = client.delete(u + "/Tamil Nadu", headers=admin); assert got.status_code == 404
     assert client.post("/admin/promotions/kill", json={"reason": "wrong picture"}, headers=admin).json()["killedAt"]
     with SessionLocal() as db: assert "wrong picture" in db.query(M.Audit).filter(M.Audit.action == "promotions.kill").one().detail
     assert client.post("/admin/promotions/kill", headers=admin).status_code == 200      # no reason: still stops

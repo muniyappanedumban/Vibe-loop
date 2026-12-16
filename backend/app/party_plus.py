@@ -124,9 +124,10 @@ def join(b: JoinIn, u: M.User = Depends(write_limit("party_join")), db: Session 
 @router.get("/conv/{cid}/party/waiting")
 def waiting(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, "partyJoin"); c, r = _host(db, u, cid)
+    from .leaving import gone_for
     from .v2common import user_json
     ppl = [db.get(M.User, x) for x in (r.value.get("waiting") or [])]
-    return {"waiting": [user_json(p) for p in ppl if p and not p.suspended], "guests": r.value.get("guests") or [], "muted": r.value.get("muted") or [], "locked": bool(r.value.get("locked"))}
+    return {"waiting": [user_json(p) for p in ppl if not gone_for(u, p)], "guests": r.value.get("guests") or [], "muted": r.value.get("muted") or [], "locked": bool(r.value.get("locked"))}
 
 class WhoIn(BaseModel):
     userId: str = Field(max_length=40); yes: bool = True
@@ -159,10 +160,11 @@ def mute(cid: str, b: WhoIn, u: M.User = Depends(current_user), db: Session = De
 def people(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     any_on(db, u); c = db.get(M.Conv, str(cid)[:40]); r = live(db, cid)
     if not c or not r or not may_see(db, u, c): raise HTTPException(404, "No watch-party in this chat")
+    from .leaving import gone_for
     from .v2common import user_json
     st, ids = r.value, members(db, c, r.value)[:200]
     ppl = {p.id: p for p in db.scalars(select(M.User).where(M.User.id.in_(ids)))}
-    return {"people": [{**user_json(ppl[i]), "host": i == st.get("host"), "guest": i not in c.members, "muted": i in (st.get("muted") or [])} for i in ids if i in ppl and not ppl[i].suspended]}
+    return {"people": [{**user_json(ppl[i]), "host": i == st.get("host"), "guest": i not in c.members, "muted": i in (st.get("muted") or [])} for i in ids if not gone_for(u, ppl.get(i))]}
 
 @router.post("/conv/{cid}/party/leave")
 def leave(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -236,11 +238,12 @@ def invite(cid: str, b: InviteIn, u: M.User = Depends(write_limit("party_invite"
 @router.get("/me/party/invites")
 def my_invites(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     if not on(db, u, "partyInvite"): return {"invites": []}
+    from .leaving import gone_for
     from .v2common import user_json
     r = db.get(M.KV, (INV, u.id)); out = []
     for cid, v in ((r.value if r else None) or {}).items():
         f = db.get(M.User, v.get("from", ""))
-        if f and live(db, cid) and M.now_ms() - v.get("at", 0) < LIVE_MS: out.append({"convId": cid, "title": v.get("title", ""), "from": user_json(f)})
+        if not gone_for(u, f) and live(db, cid) and M.now_ms() - v.get("at", 0) < LIVE_MS: out.append({"convId": cid, "title": v.get("title", ""), "from": user_json(f)})
     return {"invites": out}
 
 class AnswerIn(BaseModel):

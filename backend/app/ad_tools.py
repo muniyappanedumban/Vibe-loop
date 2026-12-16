@@ -3,8 +3,8 @@
   adsFestival   GET  /business/festivals?state=TN                  festivals staff checked for that state, each with a plan of posts
                 GET | PUT | DELETE /admin/ads/festivals            staff check a date: who, when and where it was read. The list is the one under Support hours (holidays.py)
   adsReach      POST /business/campaigns/reach                     how many may see it, a range from the quote and the audience count; nothing when there is too little to go on
-  adsVersions   GET | POST /business/campaigns/{cid}/versions      two approved ads of one campaign side by side, counted by ad_parts
-                POST /business/campaigns/{cid}/versions/{use|end}
+  adsVersions   GET | POST /business/campaigns/{cid}/two-versions      two approved ads of one campaign side by side, counted by ad_parts
+                POST /business/campaigns/{cid}/two-versions/{use|end}
   adsOffer      is a screen only: a photo and a price become an ordinary post, story or easy ad."""
 import datetime as dt, hashlib
 from typing import Literal
@@ -174,10 +174,10 @@ def _view(db: Session, c: A.Campaign) -> dict:
 
 class TestIn(BaseModel): a: str = Field(max_length=40); b: str = Field(max_length=40); days: int = Field(default=5, ge=1, le=30)
 
-@router.get("/business/campaigns/{cid}/versions")
+@router.get("/business/campaigns/{cid}/two-versions")      # /versions is the campaign's history (campaign_wizard)
 def versions(cid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return _view(db, _mine(db, u, cid))
 
-@router.post("/business/campaigns/{cid}/versions")
+@router.post("/business/campaigns/{cid}/two-versions")
 def start_versions(cid: str, b: TestIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """Both must be approved already: a test is no way around the review. The budget stays the campaign's own."""
     from .kvutil import kv_put
@@ -198,7 +198,7 @@ def start_versions(cid: str, b: TestIn, u: M.User = Depends(current_user), db: S
 
 class UseIn(BaseModel): use: str | None = Field(default=None, max_length=40)
 
-@router.post("/business/campaigns/{cid}/versions/{what}")
+@router.post("/business/campaigns/{cid}/two-versions/{what}")
 def finish_versions(cid: str, what: Literal["use", "end"], b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     """use: show only this one from now on. end: stop the test, or take the choice back; the campaign shows all its ads again."""
     from .kvutil import kv_put

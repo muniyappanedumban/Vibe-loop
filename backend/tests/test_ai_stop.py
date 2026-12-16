@@ -159,9 +159,9 @@ KNOWN = {"captions.py": "asks", "cutroom.py": "asks", "studio_fx.py": "asks", "h
          "media_positions.py": "never stopped: a tool the owner runs by hand (nothing in the server calls it); reads a file's own data, no AI",
          "media_sizes.py": "never stopped: smaller copies of pictures, no AI",
          "maker_video.py": "never stopped: joins the person's own finished slides into a video, no AI",
-         "city3d.py": "never stopped: joins the pictures of the map drawn on the person's phone into a video, no AI",
-         "photo_paper_extras.py": "never stopped: shortens the person's own moving photo (ffmpeg), no AI",
-         "social_more.py": "never stopped: cuts a photo out with OpenCV and finds a video's scene changes with ffmpeg, no AI",
+         "city3d.py": "never stopped: joins the pictures, words and music of the person's own map video (ffmpeg, no shell, 240 s), no AI",
+         "photo_paper_extras.py": "never stopped: cuts the short film of the person's own moving photo (render.run), no AI",
+         "social_more.py": "never stopped: cuts a sticker from the person's own photo in a separate program (20 s), and finds scene changes in a video (25 s), no AI",
          "chat_markup.py": "never stopped: burns the person's own words and stickers into their own photo or video (ffmpeg), no AI",
          }
 def test_every_file_that_runs_a_program_is_known():

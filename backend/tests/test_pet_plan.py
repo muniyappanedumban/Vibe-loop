@@ -35,14 +35,14 @@ def test_care_done_moves_on_and_reminds_once(client, riya, pet, on):
     care = client.post(f"/pets/plan/{pet}/care/{c['id']}/done", headers=riya).json()["care"]
     assert care[0]["next"] > M.now_ms() + 6 * 86_400_000 and care[0]["last"]
     assert client.post(f"/pets/plan/{pet}/care/{once['id']}/done", headers=riya).json()["care"] == care[:1]
-    assert client.delete(f"/pets/plan/{pet}/care/{c['id']}", headers=riya).json()["care"] == []
+    got = client.delete(f"/pets/plan/{pet}/care/{c['id']}", headers=riya); assert got.json()["care"] == []
 
 def test_weight_and_lost_notice(client, riya, pet, on):
     client.post(f"/pets/plan/{pet}/weights", headers=riya, json={"kg": 11.5, "at": 1000}); w = client.post(f"/pets/plan/{pet}/weights", headers=riya, json={"kg": 12}).json()["weights"]
     assert [x["kg"] for x in w] == [12, 11.5] and client.post(f"/pets/plan/{pet}/weights", headers=riya, json={"kg": 0}).status_code == 422
     n = client.post(f"/pets/help/{pet}/lost", headers=riya, json={"seen": "MG Road", "contact": "98xxxx"}).json()["text"]
     assert n.startswith("Lost dog: Bruno") and "MG Road" in n and "98xxxx" in n
-    assert client.delete(f"/pets/plan/{pet}", headers=riya).json() == {"care": [], "weights": []}
+    got = client.delete(f"/pets/plan/{pet}", headers=riya); assert got.json() == {"care": [], "weights": []}
 
 
 def test_family_helps_with_one_pet(client, riya, admin, pet, on, monkeypatch):

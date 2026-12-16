@@ -142,8 +142,9 @@ def _sticker_reply(db: Session, u: M.User, b: "SparkReplyIn") -> "SparkReplyIn":
     import os, shutil, tempfile
     from .layer_export import STICKER_DIR
     from .render import _new_media
-    src = os.path.join(STICKER_DIR, f"art-{b.sticker}.png")
-    if not os.path.exists(src): raise HTTPException(400, "Unknown sticker")
+    have = next((n for n in os.listdir(STICKER_DIR) if n == f"art-{b.sticker}.png"), None)      # a name from our own folder, never the sent text
+    if not have: raise HTTPException(400, "Unknown sticker")
+    src = os.path.join(STICKER_DIR, have)
     fd, tmp = tempfile.mkstemp(suffix=".png"); os.close(fd); shutil.copyfile(src, tmp)
     mf, url = _new_media(db, u.id, tmp, "image", "image/png", "png", None); mf.public = False; mf.scan_status = "clean"; db.flush()
     return b.model_copy(update={"kind": "file", "attachment": AttIn(url=url), "sticker": None})

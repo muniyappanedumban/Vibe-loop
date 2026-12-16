@@ -91,7 +91,7 @@ def test_story_comments(client, riya, on):  # noqa: F811
     assert client.put("/me/extras", headers=riya, json={"storyComments": "all"}).json()["storyComments"] == "all" and add(two, "me too").status_code == 200
     for _ in range(X.MINE_MAX - 1): assert add(two).status_code == 200
     assert add(two).status_code == 409
-    assert client.delete(f"/sparks/{s}/comments/{c}", headers=two).status_code == 404 and client.delete(f"/sparks/{s}/comments/{c}", headers=riya).status_code == 200
+    got = client.delete(f"/sparks/{s}/comments/{c}", headers=two); assert got.status_code == 404; got = client.delete(f"/sparks/{s}/comments/{c}", headers=riya); assert got.status_code == 200
     client.put("/me/extras", headers=riya, json={"storyComments": "off"}); assert add(one).status_code == 403
     with SessionLocal() as db:
         db.get(M.Spark, s).expires_at = 1; db.commit(); assert X.purge(db) == X.MINE_MAX
@@ -105,7 +105,7 @@ def test_comment_on_one_photo(client, riya, on):  # noqa: F811
     assert add(p, slide=2).status_code == 200 and add(p).status_code == 200 and add(p, slide=4).status_code == 400 and add(p, slide=0).status_code == 400 and add(q, slide=1).status_code == 400
     ls = lambda x="": client.get(f"/posts/{p}/comments{x}", headers=riya).json()["items"]
     assert [c.get("slide") for c in ls()] == [2, None] and [c["slide"] for c in ls("?slide=2")] == [2] and ls("?slide=1") == []
-    assert client.delete(f"/comments/{ls('?slide=2')[0]['id']}", headers=riya).status_code == 200
+    got = client.delete(f"/comments/{ls('?slide=2')[0]['id']}", headers=riya); assert got.status_code == 200
     with SessionLocal() as db: assert db.query(M.KV).filter_by(ns=X.SLIDE).count() == 0
 
 

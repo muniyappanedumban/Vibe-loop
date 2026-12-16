@@ -72,8 +72,8 @@ export function GlowBar({ state, navigation }: { state: any; navigation: any }) 
 }
 
 const st = liveSheet(() => StyleSheet.create({
-  rail: { width: 76, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.line, paddingTop: 16, gap: 6, alignItems: 'center' },
-  railItem: { width: 64, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  rail: { width: 92, backgroundColor: C.surface, borderRightWidth: 1, borderRightColor: C.line, paddingTop: 16, gap: 6, alignItems: 'center' },
+  railItem: { width: 84, minHeight: 56, borderRadius: 14, alignItems: 'center', justifyContent: 'center', gap: 2 },
   railLabel: { fontSize: 11, fontWeight: '700' },
   bar: { flexDirection: 'row', backgroundColor: C.surface, borderTopWidth: 1, borderTopColor: C.line, paddingVertical: S.sm, paddingBottom: S.md },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },

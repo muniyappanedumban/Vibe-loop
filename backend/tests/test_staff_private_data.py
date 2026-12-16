@@ -158,6 +158,15 @@ def plant_company():
         if not a: a = Advertiser(id="adv_canary", owner_id="usr_riya", business_name="Sweep Company", email="sweep@example.com", category="food"); db.add(a); db.flush()
         db.merge(EntCompany(id=a.id, type="other", status="on")); db.commit(); return a.id
 
+def plant_debit_note():
+    """A debit note kept under its own key (KV): its PDF names the buyer and the invoice only."""
+    from app.db import SessionLocal
+    from app import models as M
+    with SessionLocal() as db:
+        db.merge(M.KV(ns="debitnote", key="canary-debit", value={"ref": "sale:canary", "party": "usr_riya", "gstin": None, "amount": 11800, "taxable": 10000, "cgst": 900, "sgst": 900, "igst": 0, "rateBps": 1800,
+                                                                 "placeOfSupply": "33", "reason": "price difference", "at": 1, "by": "t"})); db.commit()
+    return "canary-debit"
+
 def plant_dispute():
     """A payment dispute kept under its own key (KV, so no table gives its id): in it what staff may see, and the private phrase wherever the page has no business to look."""
     from app.db import SessionLocal
@@ -196,7 +205,7 @@ def plant_emergency(monkeypatch):
     from app.config_resolver import BASE
     from app.db import SessionLocal
     from app.emergency import EmergencyRequest
-    for k in ("short_id", "emergency_info", "personBilling", "money", "financeClose", "pulseScore", "trustHorizon", "langReview", "ads", "adsManager", "enterprise", "adViewRules", "adsAccountLimits"): monkeypatch.setitem(BASE["features"], k, True)      # financeClose (it depends on money): /admin/money/close/{day} opens with a day id
+    for k in ("short_id", "emergency_info", "personBilling", "money", "financeClose", "pulseScore", "trustHorizon", "langReview", "ads", "adsManager", "enterprise", "adViewRules", "adsAccountLimits", "debitNotes"): monkeypatch.setitem(BASE["features"], k, True)      # financeClose (it depends on money): /admin/money/close/{day} opens with a day id
     cache.clear()
     with SessionLocal() as db:
         u = db.get(M.User, "usr_riya")
@@ -213,7 +222,7 @@ def test_no_admin_route_with_parameters_returns_private_messages(client, riya, a
     import time; now = int(time.time() * 1000); span = f"?from={now - 300 * 86_400_000}&to={now + 86_400_000}"      # a money file is asked for with its days
     assert client.post("/chats/c1/messages", headers=riya, json={"text": SECRET}).status_code == 200
     assert client.post("/conv/cv_u1/messages", headers=riya, json={"text": SECRET}).status_code == 200
-    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_company(), plant_dispute(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood(), plant_rollout()] + plant_emergency(monkeypatch) + ["workouts", "settings", "riya.chats", "terms", "shield.private", "00001", "00023", "M001", "M001.A01", "A01", "live", __import__("datetime").date.today().isoformat(), __import__("datetime").date.today().isoformat()[:7], *FILES]; every = admin_param_gets(); assert len(every) >= 34, len(every)
+    made = fill_empty_tables(); ids = real_ids(client, admin) + made + [plant_company(), plant_dispute(), plant_debit_note(), plant_r78_details(), plant_lesson(), plant_internship(), plant_reported_mood(), plant_rollout()] + plant_emergency(monkeypatch) + ["workouts", "settings", "riya.chats", "terms", "shield.private", "00001", "00023", "M001", "M001.A01", "A01", "live", __import__("datetime").date.today().isoformat(), __import__("datetime").date.today().isoformat()[:7], *FILES]; every = admin_param_gets(); assert len(every) >= 34, len(every)
     ids = list(dict.fromkeys(ids))      # the rows of fill_empty_tables are among real_ids already
     paths = part_of(every, part); takes = takes_reason()
     client = type(client)(app, raise_server_exceptions=False); leaks, opened, sent = [], set(), 0

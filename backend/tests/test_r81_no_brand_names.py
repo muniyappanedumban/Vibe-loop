@@ -25,6 +25,12 @@ ALLOWED = {                                     # file → why a provider must b
     "backend/app/rji_zero.py": "RAJI 1.0 question patterns: words people type (matched against the question, never shown)",
     "backend/app/ai_spam.py": "spam/scam DETECTION patterns (chat-link hosts like t.me / wa.me), matched against comments, never shown to people",
 }
+IMPORT = ("WhatsApp", "the approved chat import (features.waImport, owner 16 Dec) must say which app the file comes from")
+ONLY = {                                        # file -> (the one word it may use, why); any other word there still fails
+    "mobile/src/chat/screens/OldChats.tsx": IMPORT, "backend/app/raji_basics.py": IMPORT, "backend/app/user_app.py": IMPORT,
+    "backend/app/i18n_packs/_app_strings.json": IMPORT, "backend/app/data/switch_lines.json": IMPORT,
+    "backend/app/share_page.py": ("twitter", "twitter:* meta tags (web standard)"),
+}
 PENDING = {  # R81 part B, routed by vibeloop1 (vibeloop2 server message, vibeloop4 app text); remove a line when it's made generic
     "mobile/src/navigation/routes.ts",                  # vibeloop4: screenshot folder name 21-motion-reels
 }
@@ -43,6 +49,7 @@ def hits() -> dict[str, list[str]]:
                 if s.startswith(("//", "#", "*", "/*")): continue
                 for m in STR.finditer(ln):
                     v = m.group(2)
+                    if rel in ONLY and {w.lower() for w in re.findall(r"\b(?:" + WORDS + r")\b", v, re.I)} <= {ONLY[rel][0].lower()}: continue
                     if not re.search(r"\s", v) and ("://" in v or re.fullmatch(r"[\w.-]+\.[a-z]{2,}(/\S*)?", v)): continue   # a URL or host in code (link allow-lists)
                     out.setdefault(rel, []).append(m.group(2)[:80])
     return out

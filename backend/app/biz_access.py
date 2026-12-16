@@ -56,7 +56,7 @@ RULES = [
     ({"GET"}, R(r"^/business/leads(/.*)?$"), "leads.read"),
     ({"POST", "PUT", "PATCH", "DELETE"}, R(r"^/business/leads(/.*)?$"), "leads.write"),
     ({"GET"}, R(r"^/business/.*(\.csv|/export)$"), "reports.export"),
-    ({"GET"}, R(r"^/business/campaigns/[^/]+/(report|measurement|audience|versions)$"), "reports.read"),
+    ({"GET"}, R(r"^/business/campaigns/[^/]+/(report|measurement|audience|versions|two-versions)$"), "reports.read"),
     ({"GET"}, R(r"^/business/(measure|experiments)(/.*)?$"), "reports.read"),
     ({"POST"}, R(r"^/business/(measure/keys|experiments)(/.*)?$"), "measure.write"),
     ({"GET"}, R(r"^/business/(campaigns/[^/]+/creatives|creatives/.*)$"), "creatives.read"),

@@ -116,12 +116,13 @@ def friends_videos(cursor: str | None = Query(None, max_length=400), u: M.User =
     """Videos my friends posted, and videos they liked when they let friends see that. Newest first. Same privacy rules as every feed."""
     if not feature(db, u, "videosFriends"): raise HTTPException(404, "Not available")
     from . import routes_ranking as R
+    from .leaving import gone_for
     from .serial import posts_json
     from .v2common import friends_of
     cfg = R.RK.get_config(db); ctx = R.RK.user_context(db, u, cfg); fr = friends_of(db, u.id)
     if not fr: return {"mode": "friends", "items": [], "next": None}
     own = {k.key: k.value or {} for k in db.scalars(select(M.KV).where(M.KV.ns == PREFS, M.KV.key.in_(fr)))}
-    likers = {x.id: x.name for x in db.scalars(select(M.User).where(M.User.id.in_(fr), M.User.suspended == False)) if prefs(x, own.get(x.id, {}))["showLikes"]}  # noqa: E712
+    likers = {x.id: x.name for x in db.scalars(select(M.User).where(M.User.id.in_(fr), M.User.suspended == False)) if not gone_for(u, x) and prefs(x, own.get(x.id, {}))["showLikes"]}  # noqa: E712
     liked = select(M.PostReaction.post_id).where(M.PostReaction.user_id.in_(list(likers) or [""]))
     q = R._base(db, u).where(or_(M.Post.kind == "motion", M.Post.media_kind == "video"), M.Post.author_id != u.id, or_(M.Post.author_id.in_(fr), M.Post.id.in_(liked)))
     page, nxt = R.keyset_page(db, u, q, R.dec(cursor) if cursor else {}, int(cfg["pageSize"]), ctx)

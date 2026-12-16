@@ -33,7 +33,12 @@ TOOLS = {
     "story": ("Story", "A quick story for today's offer", "NewPost", {"mode": "story"}),
     "poster": ("Poster", "A poster or price card in the Design maker", "PosterMaker", None),
     "captions": ("Captions and hashtags", "Words for a post, in your language", "RjiCreate", None),
+    "offer": ("Make an offer", "A photo and a price become a poster, a post and an ad", "OfferMaker", None),
+    "festival": ("Festival planner", "Ready plans for Indian festivals, by state", "FestivalPlanner", None),
+    "reach": ("Reach before you pay", "About how many people an ad may reach", "Business", None),
+    "versions": ("Try two versions", "Two ads of one campaign, side by side", "Business", None),
 }
+ADS = ("offer", "festival", "reach", "versions")      # Ads Manager's own screens (ad_tools.py): listed only while that part is open for this person
 COUNTED = ("describe", "draft", "template")     # the three that can use the model; the rest open a screen or only read
 DEFAULT = {"tools": {t: {"on": True, "access": "free", "perDay": 20 if t in COUNTED else 0} for t in TOOLS},
            "plan": {"name": "Business Plus", "priceMonth": 0, "on": False}}      # price in paise, set by the admin; 0 with on=False = no paid plan offered
@@ -59,6 +64,12 @@ def has_plan(db: Session, u: M.User) -> bool:
     from . import business_plans
     from .entitlements import has
     return business_plans.on(db, u) and (has(db, u, "business_team") or has(db, u, "business_updates"))      # what a business plan gives its owner
+
+def _there(db: Session, u: M.User) -> list[str]:
+    from .realtime import feature
+    from .shop_ads import on
+    ads = feature(db, u, "adsManager") is True
+    return [t for t in TOOLS if t not in ADS or (ads and on(db, u, t))]
 
 def state(db: Session, u: M.User, tool: str, cfg: dict | None = None) -> dict:
     cfg = cfg or config(db); c = cfg["tools"][tool]; out = {"on": False, "why": None, "left": None}
@@ -88,7 +99,7 @@ def _count(db: Session, u: M.User, tool: str) -> None:
 def hub(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _door(db, u); cfg = config(db)
     return {"label": LABEL, "plan": {"name": cfg["plan"]["name"], "priceMonth": cfg["plan"]["priceMonth"], "offered": cfg["plan"]["on"], "mine": has_plan(db, u)},
-            "tools": [{"id": t, "name": n, "sub": s, "open": route, "params": params, "access": cfg["tools"][t]["access"], **state(db, u, t, cfg)} for t, (n, s, route, params) in TOOLS.items()]}
+            "tools": [{"id": t, "name": n, "sub": s, "open": route, "params": params, "access": cfg["tools"][t]["access"], **state(db, u, t, cfg)} for t in _there(db, u) for n, s, route, params in (TOOLS[t],)]}
 
 class MeIn(BaseModel):
     tools: dict[str, bool] = Field(max_length=len(TOOLS))

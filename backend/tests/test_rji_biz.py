@@ -35,6 +35,18 @@ def test_off_by_default_and_hub_lists_real_screens(client, riya, on):
     assert all(t["on"] for t in tools.values()) and tools["describe"]["left"] == 20 and tools["video"]["left"] is None
 
 
+def test_marketing_tools_are_listed_only_while_their_own_switch_is_on(client, riya, admin, on, monkeypatch):
+    on(); four = {"offer": "OfferMaker", "festival": "FestivalPlanner", "reach": "Business", "versions": "Business"}
+    get = lambda: {t["id"]: t for t in client.get("/raji/business", headers=riya).json()["tools"]}      # noqa: E731
+    assert not set(four) & set(get())
+    monkeypatch.setitem(BASE["features"], "adsManager", True)
+    for k in ("adsOffer", "adsFestival", "adsReach", "adsVersions"): monkeypatch.setitem(BASE["features"], k, True)
+    h = get(); assert {t: h[t]["open"] for t in four} == four and all(h[t]["on"] for t in four)
+    assert client.put("/raji/business/me", headers=riya, json={"tools": {"offer": False}}).status_code == 200      # each person's own choice
+    h = get(); assert (h["offer"]["on"], h["offer"]["why"]) == (False, "you") and h["festival"]["on"]
+    monkeypatch.setitem(BASE["features"], "adsManager", False); assert not set(four) & set(get())
+
+
 def test_description_uses_only_the_owners_words(client, riya, on, monkeypatch):
     on(); body = {"name": "Mysore pak", "points": ["made fresh daily", "pure ghee"], "price": 32000}
     monkeypatch.setattr("app.rji_models.generate", lambda *a, **k: None)

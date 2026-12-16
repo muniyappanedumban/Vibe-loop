@@ -148,6 +148,7 @@ function EditForm({ id, p, navigation }: { id: string; p: Product | null; naviga
     {barcode(code) ? <MomentArt motionKey="both.moment_worthit_08" size={28} /> : null}
     {facts.map((f, i) => <View key={i}><Field label={`Fact ${i + 1}`} value={f.key} onChangeText={v => put(i, { key: v })} maxLength={24} placeholder="Battery" /><Field label="Its value" value={f.value} onChangeText={v => put(i, { value: v })} maxLength={60} placeholder="5000 mAh" /><Btn small kind="ghost" title={`Remove fact ${i + 1}`} onPress={() => setFacts(o => o.filter((_, j) => j !== i))} /></View>)}
     {facts.length < 12 ? <Btn small kind="ghost" title="Add a fact" onPress={() => setFacts(o => [...o, { key: '', value: '' }])} /> : null}
+    {p && (name.trim() !== p.name || url.trim() !== (p.url ?? '') || code.trim() !== (p.code ?? '')) ? <MomentArt motionKey="both.moment_worthit_69" size={28} /> : null}
     {p ? <Text style={[T.small, { marginTop: 10 }]}>If you change the name, the link or the barcode, earlier reviews are no longer shown: they were about what it was.</Text> : null}
     <Ev motionKey="both.moment_worthit_05" kind="wobble" when={no === BAD_LINK} trigger={no}><Ev motionKey="both.moment_worthit_09" kind="wobble" when={no === BAD_CODE} trigger={no}><Saying text={no} bad /></Ev></Ev>
     <Btn title={busy ? 'Working…' : 'Save'} disabled={busy} style={{ marginTop: 12 }} onPress={save} />

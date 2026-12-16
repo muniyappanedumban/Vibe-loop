@@ -62,6 +62,10 @@ def _lock(db: Session, uid: str) -> CreditAccount:
         a = db.get(CreditAccount, uid, with_for_update=True, populate_existing=True)
     return a
 
+def entries(db: Session, start: int, end: int, most: int):
+    """The entries of a time, oldest first, for the finance file. Read only."""
+    C = ServiceCreditEntry; return db.scalars(select(C).where(C.at >= start, C.at < end).order_by(C.at, C.id).limit(most))
+
 def balance(db: Session, uid: str) -> dict:
     av, rs = db.execute(select(func.coalesce(func.sum(ServiceCreditEntry.available), 0), func.coalesce(func.sum(ServiceCreditEntry.reserved), 0))
                         .where(ServiceCreditEntry.user_id == uid)).one()

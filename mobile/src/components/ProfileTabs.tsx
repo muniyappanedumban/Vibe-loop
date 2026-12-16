@@ -13,7 +13,7 @@ import { isVideoUrl, posterOf } from '../lib/uploads';
 import { mediaUri } from '../screens/Studio';
 import { C, S, T } from '../theme/tokens';
 import { Icon } from './Icon';
-import { Card, LoadState, Row, Segmented } from './UI';
+import { Card, LoadState, Row, Choices, Segmented } from './UI';
 
 const K = 'app.components.ProfileTabs.';
 export const isClip = (p: any) => p.mediaKind === 'video' || p.kind === 'motion' || isVideoUrl(p.mediaUrl);
@@ -60,7 +60,7 @@ export function ProfileTabs({ uid, own, name, posts, parts, open, navigation, st
   const say = (w: string) => <Text style={[T.small, { marginVertical: S.md }]}>{w}</Text>;
   const list = got?.tab === tab ? got : null; const kept = tab === 'saved' || tab === 'liked';
   return <View style={{ marginTop: S.lg }}>
-    <Mo motionKey="glow.r72_profile_creator_tab_indicator_stretch" trigger={tab}><Segmented options={options} value={tab} onChange={pick} style={{ marginBottom: S.md }} /></Mo>
+    <Mo motionKey="glow.r72_profile_creator_tab_indicator_stretch" trigger={tab}>{options.length > 4 ? <View style={{ marginBottom: S.md }}><Choices options={options} value={tab} onChange={pick} /></View> : <Segmented options={options} value={tab} onChange={pick} style={{ marginBottom: S.md }} />}</Mo>
     {kept ? more?.err ? <LoadState err={more.err} /> : <>{<Mosaic items={more?.items ?? []} by={name} open={open} />}{!more?.items?.length ? say($t(K + 'nothing', 'Nothing here yet.')) : null}</>
       : !far ? <>{mine.length ? null : state}<Mosaic items={tab === 'watch' ? clips : mine} by={name} open={open} />{!state && !(tab === 'watch' ? clips : mine).length ? say(tab === 'watch' ? $t(K + 'no_videos', 'No videos yet.') : empty) : null}</>
       : err ? <LoadState err={err} onRetry={() => load()} /> : !list ? <LoadState loading /> : tab === 'passed' ? <>

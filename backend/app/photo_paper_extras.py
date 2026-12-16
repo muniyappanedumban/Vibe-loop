@@ -29,6 +29,8 @@ FILM, PAGE, SIDE, FILM_SEC = "movingphoto", "scan-page.jpg", 2000, 3
 URL = r"^/media/[A-Za-z0-9]{1,40}\.[a-z0-9]{1,5}$"
 
 
+PIC_EXT = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif"}
+
 def _mine(db: Session, u: M.User, url: str, kind: str) -> M.MediaFile:
     from .magic_edit import _own
     m = _own(db, u, url)
@@ -151,9 +153,10 @@ def moving(b: MovingIn, u: M.User = Depends(write_limit("upload_init")), db: Ses
     from .media_links import link
     from .routes_uploads import probe_duration
     from .user_app import setting
-    need(db, u, "movingPhotos"); ph = _mine(db, u, b.photo, "image"); fi = _mine(db, u, b.film, "video"); sec = int(setting(db, "limits.movingPhotoSec", u) or FILM_SEC)
+    need(db, u, "movingPhotos"); ph = _mine(db, u, b.photo, "image"); _mine(db, u, b.film, "video"); sec = int(setting(db, "limits.movingPhotoSec", u) or FILM_SEC)
     if not render.FFMPEG: raise HTTPException(503, "Moving photos aren't ready on this server")
-    mime, name = ph.mime, ph.name; ext = b.photo.rsplit(".", 1)[1]; db.commit()
+    mime, name = ph.mime, ph.name; ext = PIC_EXT.get(mime); db.commit()      # the ending comes from what the file is, not from the sent link
+    if ext is None: raise HTTPException(400, "Choose a photo")
     mid = "mv" + secrets.token_hex(12); d = render.media_dir(); tp, tf = os.path.join(d, f"mov-{mid}.{ext}"), os.path.join(d, f"mov-{mid}.mp4"); a = c = None
     try:
         a, c = render.path_of(b.photo), render.path_of(b.film)

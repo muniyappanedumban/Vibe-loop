@@ -25,7 +25,7 @@ from .security import audit, current_user
 NAME = "shopVehicles"
 BASE["features"].setdefault(NAME, False); META[NAME] = ("business", "vibeloop1", "normal", [MASTER, "businessPage"])
 router = APIRouter(tags=["business"])
-READ = WRITE = perm("config")
+READ = perm("config"); WRITE = perm("config")
 Fuel = Literal["petrol", "diesel", "electric", "cng"]
 MOST, REACH = 100, 50.0      # vehicles one shop may list; the widest circle a person may ask for (km)
 

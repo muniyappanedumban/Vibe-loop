@@ -16,3 +16,6 @@ export function adButton(ad: Ad | null, f: { adCallButton?: boolean; publicGroup
   const form = f.adLeadForm === true ? adForm(c) : null; if (form) return { does: 'form', title, form };      // its short form, inside the ad (feed and Explore only)
   return ad.url ? { does: 'link', title, url: ad.url } : null;      // a link never promises more
 }
+/** The small drawing beside an ad's button: a bag for buying, a box for getting an app, a phone for reaching the business. Other buttons have none. */
+export const adButtonArt = (title: string): string | null => (['Order now', 'Shop now'].includes(title) ? 'both.moment_adsloc_41' : ['Install', 'Download'].includes(title) ? 'both.moment_adsloc_42'
+  : ['Contact us', 'Call now', 'Message us'].includes(title) ? 'both.moment_adsloc_43' : null);

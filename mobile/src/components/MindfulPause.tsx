@@ -33,7 +33,7 @@ export function MindfulPause() {
       <Animated.View style={{ width: 160, height: 160, borderRadius: 80, backgroundColor: C.violetSoft, transform: [{ scale }] }} />
       <Text style={{ color: '#fff', fontSize: 22, fontWeight: '700', marginTop: 28 }} accessibilityRole="header">Breathe in… and out</Text>
       <Text style={{ color: '#cfd6ea', marginTop: 6 }}>{left}s · a moment before you scroll</Text>
-      <Pressable onPress={() => setOpen(false)} accessibilityRole="button" style={{ marginTop: 24, padding: 12 }}><Text style={{ color: '#C8F45A', fontWeight: '700' }}>Skip</Text></Pressable>
+      <Pressable onPress={() => setOpen(false)} accessibilityRole="button" style={{ marginTop: 24, padding: 12 }}><Text style={{ color: '#6FA8FF', fontWeight: '700' }}>Skip</Text></Pressable>
     </View>
   </MoModal>;
 }

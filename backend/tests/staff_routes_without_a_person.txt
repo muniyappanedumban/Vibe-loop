@@ -294,3 +294,12 @@
 /admin/biz-api/org/{oid}/kill
 /admin/biz-api/reports/{key}
 /admin/biz-api/templates/{tid}
+/admin/film-songs/batches/{bid}/{action}
+/admin/finance/debit-notes/{nid}/pdf
+/admin/finance/debit-notes/{nid}/received
+/admin/launch/{key}
+/admin/money/close-month/{month}
+/admin/money/close-month/{month}/reopen
+/admin/money/files/{what}
+/admin/rji/languages/{code}
+/admin/win-back/{shop}/{oid}

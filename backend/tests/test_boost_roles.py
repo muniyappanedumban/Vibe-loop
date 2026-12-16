@@ -181,6 +181,10 @@ def test_every_other_door_to_a_business_is_under_business():
         "spark_boost.py:buy /boosts",
         "spark_boost.py:mine /boosts",
         "spark_boost.py:one /boosts/{bid}",
+        # release 23, read (vibeloop4): the public page of one post, and RAJI's marketing ideas and words from the caller's own posts and orders; no business role is involved
+        "public_site.py:post /p/{pid}",
+        "rji_extra.py:marketing /raji/marketing",
+        "rji_extra.py:words /raji/marketing/words",
         # the shared business inbox (bizInbox OFF), reviewed (vibeloop8): _seat asks the role (leads.write) at every request, _chat the customer's yes
         "biz_inbox.py:assign /biz-inbox/{cid}/assign",
         "biz_inbox.py:inbox /biz-inbox",

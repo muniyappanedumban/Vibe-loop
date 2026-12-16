@@ -1,3 +1,4 @@
+import { MomentArt } from '../../components/MomentArt';
 import { useShown } from '../vault';
 import { HandlePicker, HandleState } from '../../components/HandlePicker';
 import { useStore } from '../../store/useStore';
@@ -179,6 +180,7 @@ export function LanguageRegion() {
   return (
     <View style={{ flex: 1 }}><CScreen>
       <Ev motionKey="both.r132_screen_language_enter" kind="rise"><CHeader title={$t("app.chat.screens.Me.region_lingo", "Region & Lingo")} sub={$t("app.chat.screens.Me.controls_labels_features_and_availabilit", "Controls labels, features and availability")} /></Ev>
+      <MomentArt motionKey="both.moment_adsloc_67" size={28} />
       <CCard>
         <Text style={ct.tiny}>{sky ? $t("app.chat.screens.Me.app_language_sky", "App language") : $t("app.chat.screens.Me.app_language", "APP LANGUAGE")}</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginVertical: 10 }}>{langsFirst(offeredLangs(cfg), placeLangs).map(l => <CChip key={l} label={`${LANG_NAMES[l] ?? l}${langCoverage(l) === 'partial' ? ' · partial' : langCoverage(l) === 'english' ? ' · English text' : ''}${langNeedsReview(l) ? ' · needs review' : ''}`} active={shownLang(cfg) === l} onPress={() => !busy && apply({ lang: l }, 'Language updated')} />)}</View>

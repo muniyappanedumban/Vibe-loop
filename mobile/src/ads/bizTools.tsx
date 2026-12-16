@@ -126,7 +126,7 @@ export function ReachCard({ body }: { body: Record<string, unknown> | null }) {
 
 // ---------------- two versions ----------------
 export function VersionsCard({ id }: { id: string }) {
-  const on = useAdOptions()?.on.versions === true, url = `/business/campaigns/${encodeURIComponent(id)}/versions`; const [v, setV] = useState<Versions | null>(null), [two, setTwo] = useState<string[]>([]), [days, setDays] = useState(5), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
+  const on = useAdOptions()?.on.versions === true, url = `/business/campaigns/${encodeURIComponent(id)}/two-versions`; const [v, setV] = useState<Versions | null>(null), [two, setTwo] = useState<string[]>([]), [days, setDays] = useState(5), [busy, setBusy] = useState(false), [err, setErr] = useState<string | null>(null);
   useEffect(() => { if (!on) return; let live = true; call<Versions>('GET', url).then(x => { if (live) setV(x); }, e => { if (live) setErr(e.message); }); return () => { live = false; }; }, [on, url]);
   if (!on || (!v && !err)) return null; const t = v?.test;
   const send = async (method: 'POST', path: string, b: object) => { if (busy) return; setBusy(true); setErr(null); try { setV(await call<Versions>(method, path, b)); setTwo([]); } catch (e: any) { setErr(e.message); } finally { setBusy(false); } };
