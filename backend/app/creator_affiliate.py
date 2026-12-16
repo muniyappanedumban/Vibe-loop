@@ -10,11 +10,11 @@ no wallet credit and no change to an order. The statement shows what the admin's
   GET /affiliate/products (mine)      POST /affiliate/products/{pid} {on}      seller opts a product in or out
   POST /affiliate/links {productId}        GET /affiliate/links (mine, with real numbers)      POST /affiliate/open {code}
   GET/PUT /admin/affiliate/settings        GET /admin/affiliate/links      POST /admin/affiliate/links/{code}/pause {paused, reason}
-KV: "aff_cfg"/"v" settings · "aff_prod"/product id · "aff_link"/code · "aff_by"/user id -> [codes] · "aff_open"/"buyer:product" -> {code, at}."""
+KV: "aff_cfg"/"v" settings · "aff_prod"/product id · "aff_link"/code · "aff_by"/user id -> [codes] · "aff_of"/product id -> the last 100 people with a link · "aff_open"/"buyer:product" -> {code, at}."""
 import secrets
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import BigInteger, cast, func, select
 from sqlalchemy.orm import Session
 from . import models as M
 from .config_resolver import BASE
@@ -39,7 +39,8 @@ def cfg(db: Session) -> dict:
 
 
 def _on(db: Session, u: M.User | None):
-    if feature(db, u, "creatorAffiliate") is not True: raise HTTPException(404, "Not available")
+    from .shop_base import on as shop_on
+    if feature(db, u, "creatorAffiliate") is not True and not shop_on(db, u, "shopCreators"): raise HTTPException(404, "Not available")      # the shop's creators use the same links
 
 
 def _product(db: Session, pid: str) -> M.Product:
@@ -49,16 +50,17 @@ def _product(db: Session, pid: str) -> M.Product:
 
 
 def _counts(db: Session, link: dict, c: dict) -> dict:
-    """Real numbers for one link: buyers whose last opened link for this product is this one, and their paid, real orders inside the window."""
-    opens = [r for r in db.scalars(select(M.KV).where(M.KV.ns == "aff_open", M.KV.key.like(f"%:{link['product']}"))) if r.value.get("code") == link["code"]]
-    orders, amount = 0, 0
-    for r in opens:
-        buyer = r.key.split(":")[0]
-        if buyer in (link["by"], link["seller"]): continue
-        q = select(M.Order).where(M.Order.user_id == buyer, M.Order.kind == "product", M.Order.ref_id == link["product"], M.Order.status == "paid",
-                                  M.Order.test_mode.is_(False), M.Order.at >= r.value["at"], M.Order.at <= r.value["at"] + c["windowDays"] * DAY)
-        for o in db.scalars(q): orders += 1; amount += o.amount
-    return {"opens": len(opens), "paidOrders": orders, "paidAmount": amount, "commission": round(amount * float(c["percent"]) / 100), "percent": c["percent"],
+    """Real numbers for one link: buyers whose last opened link for this product is this one, and their paid, real orders inside the window.
+    Starts from the orders of this product, never from everybody who opened it."""
+    from .models_shop import ShopOrder as SO, ShopOrderLine as SL, ShopOrderPart as SP, ShopProblem as PB
+    K = M.KV; T0 = cast(K.value["at"].as_string(), BigInteger); own = (link["by"], link["seller"]); pid = link["product"]; win = c["windowDays"] * DAY; orders, amount = 0, 0
+    here = lambda who, at: (K.ns == "aff_open") & (K.key == who + f":{pid}") & (K.value["code"].as_string() == link["code"]) & (T0 <= at) & (at <= T0 + win)      # noqa: E731
+    q = select(func.count(), func.coalesce(func.sum(M.Order.amount), 0)).join(K, here(M.Order.user_id, M.Order.at)).where(M.Order.kind == "product", M.Order.ref_id == pid, M.Order.status == "paid", M.Order.test_mode.is_(False), M.Order.user_id.not_in(own))
+    n, a = db.execute(q).one(); orders += n; amount += int(a)
+    back = select(PB.id).where(PB.part_id == SP.id, PB.state.in_(("open", "staff", "agreed"))).exists()      # reported and not decided for the store: not counted
+    q = select(func.count(func.distinct(SP.id)), func.coalesce(func.sum(SL.price * SL.qty), 0)).select_from(SL).join(SP, SP.id == SL.part_id).join(SO, SO.id == SP.order_id).join(K, here(SO.buyer_id, SO.at)).where(SL.product_id == pid, SP.state == "delivered", SO.way != "outside", SO.buyer_id.not_in(own), ~back)
+    n, a = db.execute(q).one(); orders += n; amount += int(a)
+    return {"opens": int(link.get("opens") or 0), "paidOrders": orders, "paidAmount": amount, "commission": round(amount * float(c["percent"]) / 100), "percent": c["percent"],
             "payout": "none: payouts are not switched on, this is a statement only"}
 
 
@@ -97,6 +99,7 @@ def make(b: LinkIn, req: Request, u: M.User = Depends(current_user), db: Session
     if sum(1 for x in links if x["at"] > M.now_ms() - DAY) >= int(cfg(db)["linksPerDay"]): raise HTTPException(429, "You have made the most links allowed for today")
     code = secrets.token_urlsafe(8)
     kv_put(db, "aff_link", code, {"code": code, "by": u.id, "product": p.id, "seller": p.creator_id, "at": M.now_ms(), "paused": False})
+    by = kv_lock(db, "aff_of", p.id, {"by": []}); by.value = {"by": [u.id, *(x for x in by.value.get("by") or [] if x != u.id)][:100]}      # who shows this product: read by "Seen in"
     mine.value = {"codes": [*codes, code]}; audit(db, u.handle, "affiliate.link", f"{code} {p.id}"); db.commit()
     return {"code": code, "productId": p.id, "existing": False}
 
@@ -104,8 +107,16 @@ def make(b: LinkIn, req: Request, u: M.User = Depends(current_user), db: Session
 @router.get("/affiliate/links")
 def links(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _on(db, u); r = db.get(M.KV, ("aff_by", u.id)); c = cfg(db)
-    out = [{**x.value, **_counts(db, x.value, c)} for code in ((r.value if r else {}).get("codes") or []) if (x := db.get(M.KV, ("aff_link", code)))]
+    out = [{**x.value, "title": (p.title if (p := db.get(M.Product, x.value["product"])) else None), **_counts(db, x.value, c)} for code in ((r.value if r else {}).get("codes") or []) if (x := db.get(M.KV, ("aff_link", code)))]
     return {"items": out, "percent": c["percent"], "windowDays": c["windowDays"]}
+
+
+def note_open(db: Session, u: M.User, link: dict) -> None:
+    """The last link a buyer opened for a product counts. The numbers of people stand on the links themselves, so reading them never counts everybody again. The caller commits."""
+    if u.id in (link["by"], link["seller"]): return
+    r = kv_lock(db, "aff_open", f"{u.id}:{link['product']}", {}); was = r.value.get("code"); r.value = {"code": link["code"], "at": M.now_ms()}
+    for code, n in sorted(((was, -1), (link["code"], 1))) if was and was != link["code"] else () if was else ((link["code"], 1),):      # always in the same order: two buyers never wait for each other
+        x = kv_lock(db, "aff_link", code, {}); x.value = {**x.value, "opens": max(0, int(x.value.get("opens") or 0) + n)}
 
 
 class OpenIn(BaseModel):
@@ -118,7 +129,7 @@ def opened(b: OpenIn, req: Request, u: M.User = Depends(current_user), db: Sessi
     _on(db, u); enforce_write("assistant", u.id, client_ip(req)); r = db.get(M.KV, ("aff_link", b.code))
     if not r or r.value.get("paused"): raise HTTPException(404, "This link is not working")
     x = r.value
-    if u.id not in (x["by"], x["seller"]): kv_put(db, "aff_open", f"{u.id}:{x['product']}", {"code": x["code"], "at": M.now_ms()}); db.commit()
+    note_open(db, u, x); db.commit()
     return {"productId": x["product"], "disclosure": "The person who shared this link may earn a commission if you buy."}
 
 
