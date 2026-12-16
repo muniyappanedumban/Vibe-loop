@@ -196,9 +196,10 @@ def download(pid: str, item: int = Query(0, ge=0, le=20), quality: str = Query("
     a = db.get(M.User, p.author_id); burned = None
     marked = not clean and not mine and cfg["watermarkRequired"]      # the author's own file is always clean
     if marked and quality == "standard":
-        from . import wm_copy; burned = wm_copy.link(db, u, a, m)      # the watermark is in the picture (OFF: the label only)
+        from . import wm_copy; burned = wm_copy.link(db, u, a, m, p)      # the watermark is in the picture (OFF: the label only)
     name = (burned or url).split("/")[-1].split("?")[0]; exp = int(time.time()) + DL_TTL
-    wm = None if not marked else WM.label(a.handle if a else "@creator", u.handle, f"{pid[-6:]}-{item}")
+    look = WM.look_of(db, a, p) if marked and a else None; marked = marked and (a is None or look is not None)      # the admin or the creator switched the mark off
+    wm = None if not marked else WM.label(WM.text_of(look) if look else "@creator · LoopVib", u.handle, f"{pid[-6:]}-{item}")
     audit(db, u.handle, "media.download", f"{pid}:{item} {quality} clean={int(not marked)}{' free' if clean and not mine and cfg['cleanFree'] and not has(db, u, p, item, 'clean') else ''}"); db.commit()
     return {"url": f"/media/{name}?exp={exp}&sig={dl_sig(name, exp)}", "expiresIn": DL_TTL, "quality": quality,
             "watermark": wm, "watermarkNote": WM.NOTE if wm else None, "burnedIn": bool(burned)}

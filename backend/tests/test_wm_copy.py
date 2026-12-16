@@ -72,3 +72,52 @@ def test_a_copy_takes_none_of_the_authors_space(client, admin, post):
     def used():
         with SessionLocal() as db: return caps(db, db.get(M.User, "usr_riya"))["used"]
     before = used(); get(client, admin, post); W.run_pending(); assert row()["status"] == "done" and used() == before
+
+def _layer(client, admin): return client.get("/admin/config/layers", headers=admin).json()["layers"].get("base") or {}
+
+def test_the_admin_decides_what_the_mark_says(client, admin, post):
+    """Owner 16 Dec: name, @ID, date or time, place, design, days, and off, all from the admin panel."""
+    from app import watermark as X
+    b = _layer(client, admin); say = lambda **w: client.put("/admin/config/base", headers=admin, json={**b, "watermark": w}).status_code
+    def text(at=1766572200000):      # 24 Dec 2025, 4:00 pm in India
+        cache.clear()
+        with SessionLocal() as db:
+            p = db.get(M.Post, post); p.at = at; p.place = "Munnar, Kerala"; l = X.look_of(db, db.get(M.User, p.author_id), p); return l and X.text_of(l)
+    try:
+        assert text().endswith(" · LoopVib") and text().startswith("@")
+        assert say(name="My Brand", person=False) == 200 and text() == "My Brand"
+        assert say(name="மை பிராண்ட்", person=False, date="date") == 200 and text() == "மை பிராண்ட் · 24 Dec 2025"
+        assert say(name="A", person=False, date="time", place="admin", placeText="Chennai") == 200 and text() == "A · 24 Dec 2025, 4:00 pm · Chennai"
+        assert say(name="A", person=False, place="poster") == 200 and text() == "A"      # the creator's place: only if the creator says so
+        assert say(**{"from": "2020-01-01", "to": "2020-01-02"}) == 200 and text() is None
+        for bad in ({"name": ""}, {"name": "x" * 31}, {"name": "a\nb"}, {"name": "hi 🙂"}, {"name": 5}, {"design": "neon"}, {"date": "x"}, {"place": "gps"}, {"from": "25-12-2026"}, {"from": "2026-02-30"},
+                    {"from": "2026-02-02", "to": "2026-02-01"}, {"placeText": "<b>"}, {"choice": 1}): assert say(**bad) in (400, 422), bad
+        assert say(name="My Brand", person=False) == 200; cache.clear(); get(client, admin, post); W.run_pending(); r = get(client, admin, post).json()
+        assert r["burnedIn"] and row()["text"] == "My Brand" and r["watermark"].startswith("My Brand · saved by")
+        assert say(name="My Brand", person=False, design="stamp") == 200; cache.clear(); assert get(client, admin, post).status_code == 409      # a new design: a new copy
+        assert say(enabled=False) == 200; cache.clear(); r = get(client, admin, post).json(); assert r["watermark"] is None and r["burnedIn"] is False
+    finally: assert client.put("/admin/config/base", headers=admin, json=b).status_code == 200; cache.clear()
+
+def test_a_creator_chooses_only_what_the_admin_opened(client, admin, riya, post):
+    from app import watermark as X
+    b = _layer(client, admin); U = "/me/watermark/choices"
+    def say(**w): assert client.put("/admin/config/base", headers=admin, json={**b, "watermark": w}).status_code == 200; cache.clear()
+    put = lambda **c: client.put(U, headers=riya, json=c)
+    def text():
+        with SessionLocal() as db: p = db.get(M.Post, post); p.place = "Munnar"; l = X.look_of(db, db.get(M.User, p.author_id), p); return l and X.text_of(l)
+    try:
+        assert client.get(U, headers=riya).json()["open"] is False and put(on=False).status_code == 404
+        say(place="poster"); assert client.get(U, headers=riya).json()["parts"] == ["place"] and put(on=False).status_code == 422 and put(place=True).status_code == 200 and text().endswith(" · Munnar")
+        say(choice=True, date="date"); assert set(client.get(U, headers=riya).json()["parts"]) == {"person", "date"} and put(place=True).status_code == 422 and put(design="neon").status_code == 422
+        assert put(person=False, date=False, design="brand").json()["design"] == "brand" and text() == "LoopVib"
+        assert put(on=False).status_code == 200 and text() is None and client.get(U, headers=riya).json()["on"] is False
+        say(); assert text().startswith("@")      # no choice any more: the admin's mark again
+    finally:
+        client.put("/admin/config/base", headers=admin, json=b); cache.clear()
+        with SessionLocal() as db: u = db.get(M.User, "usr_riya"); u.settings = {k: v for k, v in (u.settings or {}).items() if k != "watermark"}; db.commit()
+
+def test_every_design_draws(tmp_path):
+    from app import watermark as X; from PIL import Image
+    for d in X.DESIGNS:
+        for parts in (["LoopVib"], ["@riya.makes", "மை பிராண்ட்", "24 Dec 2025, 4:00 pm", "Munnar, Kerala"]):
+            f = str(tmp_path / f"{d}{len(parts)}.png"); X.draw({"parts": parts, "design": d, "opacity": 0.6}, 400, f); i = Image.open(f); assert i.width == 400 and 20 < i.height < 300 and i.getextrema()[3][1] > 60, d

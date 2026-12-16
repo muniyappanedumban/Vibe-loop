@@ -52,11 +52,12 @@ def _mark(b: str, src: str, job: dict, tmp: str) -> str | None:
     from PIL import Image
     from . import image_limits  # noqa: F401
     from .db import SessionLocal
-    from .wm_copy import label_png
-    with SessionLocal() as db: handle = db.get(M.User, job["owner"]).handle
+    from .watermark import draw, look_of, share
+    with SessionLocal() as db: look = look_of(db, db.get(M.User, job["owner"]), at=job.get("at"))
+    if look is None: return None      # switched off since the person asked
     wd, ht = _size(b, src); q = HEIGHT.get((job.get("params") or {}).get("quality") or "720p", 720)
     png, pam = os.path.join(tmp, "mark.png"), os.path.join(tmp, "mark.pam")
-    label_png(f"{handle} · LoopVib"[:60], max(60, int(wd * min(1, q / min(wd, ht)) * max(0.25, w["size"]))), max(0.2, w["opacity"]), png)
+    draw({**look, "opacity": w["opacity"]}, max(60, int(wd * min(1, q / min(wd, ht)) * share({**look, "size": w["size"]}))), png)
     with Image.open(png) as i, open(pam, "wb") as f:
         i = i.convert("RGBA"); f.write(f"P7\nWIDTH {i.width}\nHEIGHT {i.height}\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n".encode() + i.tobytes())
     return pam
