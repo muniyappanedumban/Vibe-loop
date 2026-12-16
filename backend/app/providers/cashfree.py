@@ -6,7 +6,7 @@ API_VERSION = "2023-08-01"
 def base(cfg: dict) -> str: return "https://api.cashfree.com/pg" if cfg.get("mode") == "live" else "https://sandbox.cashfree.com/pg"
 def headers(cfg: dict) -> dict: return {"x-client-id": cfg["appId"], "x-client-secret": cfg["secretKey"], "x-api-version": API_VERSION}
 
-def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, description: str, email: str | None, name: str | None, phone: str | None, methods: dict | None = None, expires_at: int | None = None) -> dict:
+def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, description: str, email: str | None, name: str | None, phone: str | None, methods: dict | None = None, expires_at: int | None = None, back: str | None = None) -> dict:
     cust = {k: v for k, v in {"customer_email": email, "customer_name": name, "customer_phone": phone}.items() if v}
     body = {"link_id": order_id, "link_amount": round(amount / 100, 2), "link_currency": currency, "link_purpose": description[:500],
             "customer_details": cust, "link_notify": {"send_email": False, "send_sms": False}, "link_notes": {"orderId": order_id}}
@@ -16,6 +16,7 @@ def create_link(cfg: dict, *, order_id: str, amount: int, currency: str, descrip
     if methods:  # ADMIN-4: upi | cc,dc | nb | app (wallets)
         pm = [*(["upi"] if methods.get("upi") else []), *(["cc", "dc"] if methods.get("card") else []), *(["nb"] if methods.get("netbanking") else []), *(["app"] if methods.get("wallet") else [])]
         body["link_meta"] = {"payment_methods": ",".join(pm)}
+    if back: body["link_meta"] = {**(body.get("link_meta") or {}), "return_url": back}      # our own page afterwards: it asks the gateway at once
     j = call_create("Cashfree", lambda: httpx.post(f"{base(cfg)}/links", json=body, headers=headers(cfg), timeout=TIMEOUT))
     return made("Cashfree", j.get("link_id") or order_id, j.get("link_url"))
 
