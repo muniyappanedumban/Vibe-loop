@@ -21,6 +21,25 @@ LATER = {"drivers (D, E2, E4, E5)": "the drivers' part is not joined yet", "parc
 def key() -> str: return f"vt-{uuid.uuid4().hex}"
 
 
+def papers_by_hand(admin_id: str) -> None:
+    """Only on this machine: made-up papers, so that the shop may be turned on here."""
+    import os, sys
+    if urlsplit(os.environ.get("DATABASE_URL", "")).hostname not in ("127.0.0.1", "localhost"): raise RuntimeError("DATABASE_URL isn't a database on this machine")
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "backend"))
+    from app import main, models as M, models_shop as S, shop_opening as SO      # noqa: F401
+    from app.crypto_store import encrypt
+    from app.db import SessionLocal
+    from app.kvutil import kv_put
+    from app.legal_settings import settings
+    said = {"values": {"who": "Virtual testers", "day": SO._today(), "ref": "made up", "paper": "/media/none.jpg"}, "by": "@testers", "at": M.now_ms()}
+    with SessionLocal() as db:
+        kv_put(db, SO.NS, SO.OPENED, {**SO._kv(db, SO.OPENED), **{k: said for k in ("law", "messages", "phones")}})
+        kv_put(db, "legal", "settings", {**settings(db), "businessName": "Virtual Testers Pvt Ltd", "grievanceOfficer": {"name": "Test Officer", "email": "officer@example.com"}})
+        kv_put(db, "legal", "account", {"holder": "Virtual Testers Pvt Ltd", "bank": "No Bank", "number": encrypt("000000000000"), "last4": "0000", "ifsc": "TEST0000000", "by": "@testers", "approvedBy": "@testers", "at": M.now_ms()})
+        for side in ("store", "driver"): db.add(S.ShopPlan(side=side, name="Test plan", days=30, price=9900, what={}, active=False))
+        db.commit()
+
+
 async def run(T, a, ps):
     """T: the main script (Bad, Off, need, refused, step, photo). a: the admin. ps: people who are signed in."""
     need, refused, step, Bad = T.need, T.refused, T.step, T.Bad
@@ -40,7 +59,21 @@ async def run(T, a, ps):
     if not have["shop"]: await step("shop A1: OFF, every address refuses", closed())
     extra = [k for k in MORE if k in have]; turned += [k for k in extra if not have[k]]; T.NOT.extend(f"{k}: this build has no such switch" for k in MORE if k not in have)
     before = ((await a.req("GET", "/admin/shop/places"))["places"] or [{}])[0].get("own") or {}
-    for k in turned: await step(f"admin: {k} on", a.turn(k, True))
+    async def papers():      # "Before the shop opens": amounts through the admin's own desk; what only people can bring, in the local database
+        open_ = [r for r in (await a.req("GET", "/admin/shop/desks/opening"))["rows"] if "Not given" in json.dumps(r["cells"])]
+        if open_: await refused(a.turn("shop", True), ("409",))
+        else: T.NOT.append("the shop can't open before its list is done: this database already has the list filled"); return
+        for rid, v in (("stores", {"opening": 4900, "sale": 2}), ("delivery", {"buyer": 500, "quick": 2500, "quickKm": 600, "normal": 4000, "normalKg": 1000})):
+            await a.req("POST", f"/admin/shop/desks/opening/{rid}", {"action": "fill", "values": v, "reason": WHY})
+        await asyncio.to_thread(papers_by_hand, a.id)
+    if "shop" in turned:
+        await step("shop: can't open before its list is done, then the list is filled", papers())
+        T.NOT.append("the papers before the shop opens (lawyer, SMS account, company account, grievance officer, a plan, phones tried): made up in the local database; the desks for them are tested in backend/tests")
+    for k in list(turned):
+        try: await a.turn(k, True); await step(f"admin: {k} on", asyncio.sleep(0))
+        except Bad as e:
+            if k in PARTS or "Still needed" not in str(e): await step(f"admin: {k} on", a.turn(k, True)); continue
+            extra.remove(k); turned.remove(k); T.NOT.append(f"{k}: {str(e)[:200]}")
 
     async def say_yes(desk: str, rid: str):
         d = await a.req("GET", f"/admin/shop/desks/{desk}/{rid}"); acts = [x["key"] for x in d.get("actions") or []]
@@ -91,10 +124,12 @@ async def run(T, a, ps):
         c = await p.req("PUT", "/shop/cart", {"addressId": p.shop_home, "ways": {x["store"]["id"]: service for x in c["parts"]}})
         need(sum(x["amount"] for x in c["costs"]) == c["total"], f"M1: the costs don't add up to the total: {c['costs']} and {c['total']}"); need(type(c["total"]) is int, "M1: half a paisa"); return c
 
+    def fee_of(o): return sum(x["amount"] for x in o["costs"] if x["key"] == "fee")      # LoopVib's own fee is a line of the order, not of a store's part
+    def all_of(o): return sum(x["total"] for x in o["parts"]) + fee_of(o)
     def body(c, k): return {"key": k, "payWay": "cash", "mark": c["mark"], "noReturnOk": True}
     async def buy(p, *items, service="standard"):
         c = await fill(p, *items, service=service); o = await p.req("POST", "/shop/orders", body(c, key()), ok=(200, 201))
-        need(o["total"] == c["total"] == sum(x["total"] for x in o["parts"]), f"M1: cart {c['total']}, order {o['total']}, its parts {[x['total'] for x in o['parts']]}"); return o
+        need(o["total"] == c["total"] == all_of(o), f"M1: cart {c['total']}, order {o['total']}, its parts {[x['total'] for x in o['parts']]}, our fee {fee_of(o)}"); return o
     async def seen(p, oid, n=0): return (await p.req("GET", f"/shop/orders/{oid}"))["parts"][n]
     async def go(p, sid, part, what, **b): return await p.req("POST", f"/shop/stores/{sid}/orders/{part}/{what}", {"key": key(), **b})
     async def money_back(p, o, sid=None):      # cash: nothing was taken, so nothing may be owed either
@@ -272,7 +307,7 @@ async def run(T, a, ps):
             code = f"T{uuid.uuid4().hex[:8].upper()}"; rule = {"bps": 1000, "leastOrder": 1000}; await refused(stranger.req("POST", f"/shop/stores/{sid}/offers", {"name": "Not mine", "rule": rule}), NO)
             x = await owner.req("POST", f"/shop/stores/{sid}/offers", {"name": f"Ten {T.RUN}", "code": code, "rule": rule}); c = await fill(fan, (first, 4)); full = c["total"]; await refused(fan.req("PUT", "/shop/cart", {"offer": code}), ("404", "409"))      # staff haven't said yes
             await a.req("POST", f"/admin/shop/desks/offers/{x['id']}", {"action": "yes", "reason": WHY}); c = await fan.req("PUT", "/shop/cart", {"offer": code}); goods = sum(y["amount"] for y in c["costs"] if y["key"] == "goods"); off = -sum(y["amount"] for y in c["costs"] if y["key"] == "offer")
-            need(off == round(goods / 10) > 0 and sum(y["amount"] for y in c["costs"]) == c["total"], f"B4: {off} off {goods}; total {c['total']} from {full}"); o = await fan.req("POST", "/shop/orders", body(c, key())); need(o["total"] == c["total"] == sum(y["total"] for y in o["parts"]), "M1: the order isn't the cart's price with the offer")
+            need(off == round(goods / 10) > 0 and sum(y["amount"] for y in c["costs"]) == c["total"], f"B4: {off} off {goods}; total {c['total']} from {full}"); o = await fan.req("POST", "/shop/orders", body(c, key())); need(o["total"] == c["total"] == all_of(o), "M1: the order isn't the cart's price with the offer")
             c = await fill(fan, (first, 4)); await fan.req("PUT", "/shop/cart", {"offer": code}); await owner.req("POST", f"/shop/stores/{sid}/offers/{x['id']}/stop"); c2 = await fan.req("GET", "/shop/cart"); need(not any(y["key"] == "offer" for y in c2["costs"]), "B4: a stopped offer still counts")
 
         def pdf(n):
