@@ -171,7 +171,7 @@ def _tell_owners(db: Session, uid: str):
 # Columns without a foreign key that still hold a user id (erased by name).
 PURGE_EXTRA = [("otp_requests", "user_id"), ("ad_events", "user_id"), ("ad_leads", "user_id"),
                ("product_access", "user_id"), ("product_revocations", "user_id"),  # HGV2-23 paid files
-               ("marketplace_applications", "creator_id"),  # #180 pitches are personal; the payment order is kept
+               ("marketplace_offers", "by_id"), ("marketplace_ratings", "by_id"), ("marketplace_applications", "creator_id"),  # #180 pitches are personal; the payment order is kept
                ]
 
 def _user_fk_columns() -> list[tuple[str, str]]:
@@ -193,7 +193,7 @@ EXPORT_ROW_LIMIT = 1000
 # table -> (user-id column, the columns they get). The other party's id/handle is never given.
 EXPORT_EXTRA = {"product_access": ("user_id", "product_id mode at"),            # HGV2-23 paid files: your opens / downloads
                 "product_revocations": ("user_id", "product_id reason at"),     # HGV2-23: access removed from you, and why
-                "marketplace_applications": ("creator_id", "brief_id pitch status post_id order_id at updated_at"),
+                "marketplace_applications": ("creator_id", "brief_id pitch status post_id order_id invited agreement at updated_at"), "marketplace_offers": ("by_id", "application_id n amount what until at"), "marketplace_ratings": ("by_id", "application_id stars words at"),
                 "wallet_entries": ("user_id", "kind amount new_balance category expires_at at"),                 # credits, not money
                 "access_grants": ("subject_id", "feature mode start_at end_at at revoked_at"),                   # what staff opened for you (who and why stays with staff)
                 "glow_asks": ("author_id", "kind text status answer_post_id at"), "glow_trails": ("owner_id", "kind title about category items visibility status at"),
