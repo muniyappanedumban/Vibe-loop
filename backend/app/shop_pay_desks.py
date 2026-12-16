@@ -395,4 +395,5 @@ def _offer_act(db, a, rid, action, reason, v):
 SP.router.include_router(router)
 
 MC.LOOK |= {"shop.fee": "Shop, Fees: is this fee in the list, or ended, as asked?", "shop.walletback": "Shop, Wallets: is the money back in this person's wallet? It is given back once.", "shop.walletsent": "Shop, Wallets: is it still under To send back? If not, it is done. Never send it again before you looked.",
-            "shop.sent": "Shop, Money to stores: is this reference written at the store's orders? Then it is done. Never send it again before you looked.", "shop.sentdriver": "Shop, Money to delivery people: is this reference written at their jobs? Then it is done. Never send it again before you looked."}
+            "shop.sent": "Shop, Money to stores: is this reference written at the store's orders? Then it is done. Never send it again before you looked.", "shop.sentdriver": "Shop, Money to delivery people: is this reference written at their jobs? Then it is done. Never send it again before you looked.",
+            "shop.drivercash": "Shop, Money to delivery people: is their cash less by this amount? Then it is written down. Never write it twice.", "shop.cashback": "Shop, Cash to pay back: does the order say who paid it back, and when? Then it is written down. Never pay the buyer again before you looked."}
