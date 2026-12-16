@@ -76,6 +76,7 @@ def test_house_ad_counted_off_the_row(client, riya, admin):
 
 
 def test_house_ad_flush_unit(client):
+    with SessionLocal() as db: HA.flush(db)      # a count left by a test before this one is not ours
     with SessionLocal() as db: db.add(M.Ad(id="ad_scale", title="t", url="https://x.test", sponsor="s", places=["feed"])); db.commit()
     for _ in range(5): HA.count("ad_scale")
     assert HA.pending("ad_scale") == 5
