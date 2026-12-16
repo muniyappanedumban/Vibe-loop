@@ -39,7 +39,7 @@ HELD, OWED_TO, CARRY = "shop_held", "shop_payable", "shop_delivery_cost"      # 
 SET = {"needPlanStore": (False, "Stores need a plan"), "needPlanDriver": (False, "Delivery people need a plan"), "needWalletStore": (False, "Stores need money in the wallet"), "needWalletDriver": (False, "Delivery people need money in the wallet"),
        "smallestStore": (None, "Smallest amount in a store's wallet"), "smallestDriver": (None, "Smallest amount in a delivery person's wallet"), "graceDays": (0, "Days a plan still works after its end"), "tellDays": (3, "Days before the end to tell the person"),
        "settleDays": (2, "Days after delivery before a store gets its money"), "driverDays": (2, "Days after a job before the delivery person gets the money"), "settleFor": ("", "Other days for some: kind:food=1, plan:ID=1, store:ID=3 (the store counts first, then its plan, then its kind)"),
-       "bannerCancelHours": (None, "Hours before its start a paid banner can still be cancelled"), "bannerStopBps": (None, "Money back for the days left when a store stops a running banner, in hundredths of a percent")}
+       "liftKeepFee": (False, "Lift: the fee stays when the person cancels it. Off: it always goes back"), "bannerCancelHours": (None, "Hours before its start a paid banner can still be cancelled"), "bannerStopBps": (None, "Money back for the days left when a store stops a running banner, in hundredths of a percent")}
 
 def settings(db: Session) -> dict:
     r = db.get(M.KV, ("shop", "money")); v = r.value if r and isinstance(r.value, dict) else {}
@@ -104,7 +104,8 @@ def penalise(db: Session, uid: str, side: str, case: dict) -> bool:
 def open_jobs(db: Session, uid: str, side: str) -> int:
     if side == "store": return int(db.scalar(select(func.count()).select_from(P).where(P.seller_id == uid, P.state.not_in(S.OVER))) or 0)
     from .models_shop_drivers import LIVE, ShopJob as J
-    return int(db.scalar(select(func.count()).select_from(J).where(J.driver_id == uid, J.state.in_(LIVE))) or 0)
+    from .models_lift import HOLDS, LiftOrder as LO
+    return int(db.scalar(select(func.count()).select_from(J).where(J.driver_id == uid, J.state.in_(LIVE))) or 0) + int(db.scalar(select(func.count()).select_from(LO).where(LO.driver_id == uid, LO.state.in_(HOLDS))) or 0)
 
 def leave(db: Session, uid: str, side: str, by: str) -> int:
     """Closes the wallet; what is left goes back. Staff send it and write down the reference (desk "wallets")."""
@@ -277,6 +278,8 @@ def on_paid(db: Session, o: M.Order) -> bool:
         x = db.get(O, o.ref_id)
         if not x or (x.pay_order_id and x.pay_order_id != o.id and x.pay_state == "paid") or not SO.paid(db, o.ref_id, o.id): start_refund(db, o.id, o.amount, "Sold out while the payment was made")
         return True
+    if o.kind == "lift_fee":
+        from .lift_money import on_paid as _lift; return _lift(db, o)
     if o.kind == "shop_banner":
         from .shop_banner_money import on_paid as _banner; _banner(db, o); return False
     if o.kind == "shop_fee":
@@ -319,6 +322,8 @@ def returned(db: Session, o: M.Order, rid: str, amount: int) -> None:
 
 def fee_returned(db: Session, o: M.Order) -> None:
     """All of a plan's payment went back: the plan ends now."""
+    if o.kind == "lift_fee":
+        from .lift_money import returned as _lift; return _lift(db, o)
     use = db.get(U, o.ref_id) if o.kind == "shop_fee" else None
     if use and use.pay_order_id == o.id and use.state in NOW: use.state = "stopped"
 

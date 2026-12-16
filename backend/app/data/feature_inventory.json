@@ -4705,5 +4705,33 @@
     "purpose": "Finance staff see profit and loss and the balance sheet from the double-entry books",
     "category": "utility",
     "place": "Finance"
+  },
+  "ownBills": {
+    "name": "My bills",
+    "purpose": "Finished orders and rides of our apps and the shop in one list, by month. PDF and Excel, a list for the office, and sharing a cost in a chat",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "ownBillsFiles": {
+    "name": "My bills: files",
+    "purpose": "Save a month of bills as PDF or Excel",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "ownBillsOffice": {
+    "name": "My bills: for the office",
+    "purpose": "Mark bills the office pays and make a list of them with the company name and GST number",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
+  },
+  "ownBillsShare": {
+    "name": "My bills: share a cost",
+    "purpose": "Put a bill on the Tab of a chat, split between the people there",
+    "category": "future",
+    "place": "Me, Create",
+    "status": "development"
   }
 }
