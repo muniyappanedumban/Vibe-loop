@@ -1,6 +1,7 @@
 """Stays, tours and parking places a business lists, and the one request for them or for a vehicle (owner 17 Dec, module 41; mobility.py). Every switch OFF. Paise, whole numbers; LoopVib holds no money."""
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Float, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, select
+from sqlalchemy.orm import Mapped, column_property, mapped_column
+from . import models_ads as A
 from .db import Base
 from .models_shop import _at, _dict, _id, _list, _when, _words
 
@@ -20,6 +21,7 @@ class TravelListing(Base):
     area: Mapped[str] = _words(120); lat: Mapped[float] = mapped_column(Float); lng: Mapped[float] = mapped_column(Float); paused: Mapped[bool] = mapped_column(Boolean, default=False)
     state: Mapped[str] = mapped_column(String(8), default="new"); reason: Mapped[str] = _words(200); at: Mapped[int] = _at(); decided_at: Mapped[int | None] = _when()
     __table_args__ = (Index("ix_travel_listings_state", "state", "at"), Index("ix_travel_listings_place", "state", "kind", "lat", "lng"), CheckConstraint("price_paise > 0 AND many > 0", name="ck_travel_listings"))
+TravelListing.owner_id = column_property(select(A.Advertiser.owner_id).where(A.Advertiser.id == TravelListing.org_id).correlate_except(A.Advertiser).scalar_subquery(), deferred=True)      # whose it is (staff_security)
 
 
 class TravelRequest(Base):

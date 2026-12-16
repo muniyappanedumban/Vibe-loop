@@ -1,12 +1,12 @@
 """Stays, tours, parking and one travel request: two new tables, two new columns on shop_vehicles. Made from app/models_mobility.py and app/shop_vehicles.py.
 
-Revision ID: c3e5a7b9d1f4
+Revision ID: e4b6d8f1a2c7
 Revises: a1c3e5f7b9d2
 """
 from alembic import op
 import sqlalchemy as sa
 
-revision = "c3e5a7b9d1f4"
+revision = "e4b6d8f1a2c7"
 down_revision = "f2a8c4e6b1d9"
 branch_labels = None
 depends_on = None
