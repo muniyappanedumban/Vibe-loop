@@ -86,7 +86,7 @@ export function InviteSwitch({ say }: { say: Say }) {
   return <Card style={{ marginBottom: S.sm }}><ToggleRow label={$t('app.campaign.may_invite', 'Brands may invite me')} value={on} onChange={set} /><Text style={T.small}>{$t('app.campaign.may_invite_note', 'You can still find and apply for campaigns yourself.')}</Text></Card>;
 }
 
-type Full = Deal & { offers: Offer[]; ratings: { mine: { stars: number; words?: string } | null; theirs: { stars: number; words?: string } | null }; dispute: { id: string; code: string; state: string; answer: string | null } | null };
+type Full = Deal & { offers: Offer[]; ratings: { mine: { stars: number; words?: string } | null; theirs: { stars: number; words?: string } | null }; dispute: { id?: string; code?: string; mine: boolean; state: 'open' | 'closed'; answer?: string | null } | null };
 const said = (by: Offer['by'], side: Side) => (by === 'brand') === (side === 'business') ? $t('app.campaign.you_offer', 'You offered') : $t('app.campaign.they_offer', 'They offered');
 
 /** One piece of work: invitation, offers, agreement, rating and a problem. */
@@ -123,7 +123,7 @@ export function DealParts({ x, side, title, busy, run, say }: { x: Deal; side: S
       {!full.offers.length && !full.agreement ? <Text style={T.small}>{$t('app.campaign.no_offers', 'No offers yet.')}</Text> : null}
       {full.ratings.mine ? <Text style={[T.small, gap]}>{$t('app.campaign.my_stars', 'You gave {n} stars').replace('{n}', String(full.ratings.mine.stars))}</Text> : null}
       {full.ratings.theirs ? <Text style={T.small}>{$t('app.campaign.their_stars', 'They gave {n} stars').replace('{n}', String(full.ratings.theirs.stars))}{full.ratings.theirs.words ? `: ${full.ratings.theirs.words}` : ''}</Text> : null}
-      {full.dispute ? <Text style={[T.small, gap]}>{$t('app.campaign.ticket', 'Our team has it, number {c}').replace('{c}', full.dispute.code)}{full.dispute.answer ? `. ${full.dispute.answer}` : ''}</Text> : null}
+      {full.dispute ? <Text style={[T.small, gap]}>{full.dispute.state === 'closed' ? $t('app.campaign.ticket_closed', 'Our team has closed the problem.') : full.dispute.mine && full.dispute.code ? $t('app.campaign.ticket', 'Our team has it, number {c}').replace('{c}', full.dispute.code) : $t('app.campaign.ticket_theirs', 'The other side told our team about a problem.')}{full.dispute.answer ? ` ${full.dispute.answer}` : ''}</Text> : null}
     </View> : null}
   </View>;
 }

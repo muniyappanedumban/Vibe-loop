@@ -12,7 +12,7 @@ import { CampaignFields, CampaignFind, CampaignPeople, DealParts, EMPTY_REACH, I
 import { paiseOf, rupees } from '../lib/earnTools';
 import { checkout, useMoney } from './Money2';
 
-export type Deal = { id: string; briefId: string; creator: { id: string; handle: string | null }; pitch: string; status: DealStatus; postId: string | null; note: string; invited?: boolean; offer?: Offer | null; agreement?: Agreement | null; can?: string[] };
+export type Deal = { id: string; briefId: string; creator: { id: string; handle: string | null; name?: string | null }; pitch: string; status: DealStatus; postId: string | null; note: string; invited?: boolean; offer?: Offer | null; agreement?: Agreement | null; can?: string[] };
 export type Brief = { id: string; title: string; body: string; deliverable: string; fee: number; slots: number; taken: number; deadline: number; status: string; business: string | null; mine?: boolean; applications?: Deal[]; myApplication?: Deal | null; can?: string[]; reviewNote?: string | null };
 type Work = Deal & { brief: Brief | null };
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -37,7 +37,7 @@ export function Marketplace({ navigation, route }: any) {
   };
   const help = <Btn small kind="ghost" title={$t("app.screens.Marketplace.there_is_a_problem", "There is a problem")} onPress={() => navigation.navigate('ContactSupport', { module: 'glow' })} />;
   const deal = (x: Deal, b: Brief | null, side: 'creator' | 'business') => <View key={x.id} style={{ marginTop: S.sm }}>
-    <Tag label={$t(`app.screens.Marketplace.${side}_${x.status}`, dealSays(x.status, side))} />{side === 'business' ? <Text style={[T.small, { marginTop: S.xs }]}>{x.creator.handle} · {x.pitch}</Text> : null}
+    <Tag label={$t(`app.screens.Marketplace.${side}_${x.status}`, dealSays(x.status, side))} />{side === 'business' ? <Text style={[T.small, { marginTop: S.xs }]}>{x.creator.name ? `${x.creator.name} · ` : ''}{x.creator.handle}{x.pitch ? ` · ${x.pitch}` : ''}</Text> : null}
     {x.note ? <Text style={[T.small, { marginTop: S.xs }]}>{x.note}</Text> : null}
     {x.status === 'verified' && !money ? <Text style={[T.small, { marginTop: S.xs }]}>{$t("app.screens.Marketplace.payments_aren_t_open_yet_nothing_was_pai", "Payments aren’t open yet. Nothing was paid.")}</Text> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm, marginTop: S.sm }}>

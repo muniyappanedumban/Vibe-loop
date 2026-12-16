@@ -16346,5 +16346,7 @@
   "app.campaign.ticket": "Our team has it, number {c}",
   "app.campaign.sent_open": "Done. If our team checks offers first, creators see it after that.",
   "app.campaign.in_review": "Our team is looking at it",
-  "app.campaign.sponsored": "Sponsored"
+  "app.campaign.sponsored": "Sponsored",
+  "app.campaign.ticket_closed": "Our team has closed the problem.",
+  "app.campaign.ticket_theirs": "The other side told our team about a problem."
 }
