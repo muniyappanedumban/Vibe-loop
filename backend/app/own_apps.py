@@ -44,9 +44,9 @@ def need(db: Session, u: M.User) -> None:
 
 def may(db: Session, app: str, part: str, u: M.User, store: S.ShopStore | None = None) -> bool:
     """The admin's lines per app and place. Without that desk nothing is open."""
-    try: from .shop_own_apps import may as line
+    try: from .shop_own_apps import may_for
     except ModuleNotFoundError: return part in ("shown", "opens")      # the App Family row alone decides then
-    return bool(line(db, app, part, store.state_code if store else (u.state or None), store.district if store else None, store.id if store else None))
+    return may_for(db, app, part, u, store)
 
 def row_of(db: Session, aid: str) -> dict:
     a = F.live(db)["apps"].get(aid)
