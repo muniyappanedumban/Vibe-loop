@@ -1,4 +1,6 @@
 // The shop, after buying: my orders, one order with its steps, collecting with a code, something wrong, and the bill (features.shop, OFF).
+import { OrderNumber, OrderTimes } from '../../components/OrderTimes';
+import { timeNames } from '../../shop/timeNames';
 import { TipDoor } from '../Lift';
 import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'react-native-qrcode-svg';
@@ -13,9 +15,12 @@ import { openLinkSafely } from '../../lib/linkSafety';
 import { stateWord as oneTapWord, total, type OneTapOrder } from '../../lib/onetapRules';
 import { pickMedia } from '../../lib/media';
 import { uploadMedia } from '../../lib/uploads';
-import { t as $t, useSwitch } from '../../lib/config';
+import { t as $t, useConfig, useSwitch } from '../../lib/config';
+import { gamesOn } from '../../lib/games';
 import { canAskStaff, LEFT, payWord, stateWord, ownFits, stepsOf, stepWord } from '../../shop/rules';
-import { shop } from '../../shop/api';
+import { shop, usePart } from '../../shop/api';
+import { waitFor } from '../../shop/WaitingOrder';
+import { waitingPart } from '../../shop/waitRules';
 import { openPaymentResult } from '../Payments';
 import type { Order, OrderPart } from '../../shop/types';
 import { askShop, bold, Costs, failed, gap, head, needsSize, Pic, putLine, ShopPage, useLoad, wrap } from './bits';
@@ -54,19 +59,20 @@ function Steps({ p }: { p: OrderPart }) {
 const payNote = (s: string): string | null => (({ waiting: $t('app.shop.pay_waiting', 'Waiting for your payment. The shop sees the order when it is paid.'), back_all: $t('app.shop.pay_back_all', 'All of your money goes back to you.'), back_part: $t('app.shop.pay_back_part', 'Part of your money goes back to you.') } as Record<string, string>)[s] ?? null);
 export function ShopOrder({ route, navigation }: any) {
   const id = String(route?.params?.id ?? ''); const { d, load, put, state } = useLoad(() => shop.order(id), [id]); const { toast, show } = useToast(); const [busy, setBusy] = useState(false);
-  const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'), tips = useSwitch('liftTips'); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
+  const games = usePart('games'), gamesAre = useConfig(x => gamesOn(x.cfg.features)); const canRepeat = useSwitch('shopRepeat'), rated = useSwitch('shopReviews'), tips = useSwitch('liftTips'); const live = !!d?.parts.some(p => ['placed', 'accepted', 'packed', 'picked_up'].includes(p.state));
   useEffect(() => { if (!live) return; const t = setInterval(load, 30_000); return () => clearInterval(t); }, [live, load]);
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); } catch (e) { show(failed(e), 'err'); load(); } finally { setBusy(false); } };
   const has = (route: string) => navigation.getState?.()?.routeNames?.includes(route) === true;      // no button to a page this app doesn't have
   const cancel = (p: OrderPart) => run(async () => { if (await confirm({ title: $t('app.shop.cancel_q', 'Cancel this part?'), message: $t('app.shop.cancel_m', 'Nothing is charged. The shop is told at once.'), ok: $t('app.shop.cancel_ok', 'Cancel it'), destructive: true })) put(await shop.cancel(id, p.id)); });
   const again = (p: OrderPart) => run(async () => { for (const l of p.lines) { try { await putLine(l.productId, l.variantId ?? null, l.qty); } catch (e) { if (needsSize(e)) { navigation.navigate('ShopProduct', { id: l.productId }); return; } throw e; } } navigation.navigate('ShopCart'); });
-  return <ShopPage kept onRefresh={load} toast={toast}><Header title={d ? d.number : $t('app.shop.order', 'Order')} sub={d ? date(d.at) : undefined} />{state}
+  return <ShopPage kept onRefresh={load} toast={toast}><Header title={$t('app.shop.order', 'Order')} sub={d ? date(d.at) : undefined} />{state}{d ? <OrderNumber number={d.number} /> : null}
     {d && payNote(d.payState) ? <Card style={{ marginBottom: S.md }}><Text accessibilityLiveRegion="polite" style={{ color: C.ink }}>{payNote(d.payState)}</Text>{d.payOrderId ? <View style={[wrap, gap]}><Chip icon="wallet" label={$t('app.shop.pay_open', 'Pay now')} onPress={() => openPaymentResult(d.payOrderId!)} /></View> : null}</Card> : null}
     {d?.parts.map((p, i) => <Card key={p.id} style={{ marginBottom: S.md }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: S.sm }}><Text style={[bold(), { flex: 1 }]}>{p.store.name}</Text>{d.parts.length > 1 ? <Text style={T.small}>{$t('app.shop.part_n', 'Part {a} of {b}').replace('{a}', String(i + 1)).replace('{b}', String(d.parts.length))}</Text> : null}</View>
       {p.lines.map((l, j) => <View key={j} style={{ flexDirection: 'row', gap: S.md, alignItems: 'center', marginTop: S.sm }}><Pic uri={l.picture} size={44} /><Text style={{ flex: 1, color: C.ink }}>{l.name}{l.variant ? `, ${l.variant}` : ''} × {l.qty}</Text><Text style={{ color: C.ink }}>{inr(l.price * l.qty)}</Text></View>)}
       {p.collect && !LEFT.includes(p.state) && p.state !== 'delivered' ? <View style={{ alignItems: 'center', marginTop: S.lg }}><View style={{ padding: 12, backgroundColor: '#fff', borderRadius: 16 }}><QRCode value={p.collect.code} size={180} /></View><Text style={[bold(), { marginTop: S.sm }]}>{$t("app.screens.shop.Orders.show_this_at_the_counter", "Show this at the counter")}</Text><Text selectable style={T.small}>{p.collect.code}</Text>{p.collect.until ? <Text style={T.small}>{$t('app.shop.kept_until', 'Kept until {t}').replace('{t}', dateTime(p.collect.until))}</Text> : null}</View> : null}
       {d.laterAt && p.state === 'placed' ? <Text style={[{ color: C.ink }, gap]}>{$t('app.shop.later_for', 'For {t}').replace('{t}', dateTime(d.laterAt))}</Text> : null}
+      {p.times ? <OrderTimes times={p.times} names={timeNames(p.service === 'collect')} style={gap} /> : null}
       <Steps p={p} />
       {p.photos?.length ? <View style={[wrap, gap]}>{p.photos.map(x => <View key={x.url} accessible accessibilityLabel={$t('app.shop.pack_photo', 'Photo from the shop, {t}').replace('{t}', dateTime(x.at))}><Pic uri={x.url} size={72} /></View>)}</View> : null}
       {p.driver && p.state === 'picked_up' ? <Text style={{ color: C.ink }}>{p.driver.minutes === null ? $t('app.shop.driver', '{n} is bringing it').replace('{n}', p.driver.name) : $t('app.shop.driver_m', '{n} is bringing it, about {m} minutes').replace('{n}', p.driver.name).replace('{m}', String(p.driver.minutes))}</Text> : null}
@@ -85,7 +91,7 @@ export function ShopOrder({ route, navigation }: any) {
         <Chip icon="chat" label={$t("app.screens.shop.Orders.ask_the_shop", "Ask the shop")} onPress={() => run(async () => { if (d.convId) navigation.navigate('ChatRoom', { id: d.convId }); else await askShop(navigation, p.store.id, p.id); })} />
       </View>{tips && p.state === 'delivered' && p.service !== 'collect' && p.service !== 'courier' ? <TipDoor about="shop" id={p.id} navigation={navigation} /> : null}</Card>)}
     {d ? <>{d.url ? <Btn title={$t("app.screens.shop.Orders.open_their_page", "Open their page")} onPress={() => { if (d.url) openLinkSafely(d.url); }} /> : null}<Text style={head()}>{$t("app.screens.shop.Orders.what_it_cost", "What it cost")}</Text><Costs costs={d.costs} total={d.total} name={$t('app.shop.total', 'Total')} /><Text style={[T.small, gap]}>{payWord(d.payWay, $t)}{d.address ? `\n${d.address.name}, ${d.address.text}, ${d.address.pin}` : ''}</Text>
-      <Card style={{ ...gap, paddingVertical: 4 }}><Row icon="bulb" title={$t("app.screens.shop.Orders.get_help_from_loopvib", "Get help from LoopVib")} onPress={() => navigation.navigate('ContactSupport', { about: d.number })} /></Card></> : null}
+      <Card style={{ ...gap, paddingVertical: 4 }}>{games && gamesAre && waitingPart(d) ? <Row icon="play" title={$t('app.shop.play', 'Play while you wait')} sub={$t('app.shop.play_sub', 'Your order stays on top')} onPress={() => { waitFor(d); navigation.navigate('GamesHub'); }} /> : null}<Row icon="bulb" title={$t("app.screens.shop.Orders.get_help_from_loopvib", "Get help from LoopVib")} onPress={() => navigation.navigate('ContactSupport', { about: d.number })} /></Card></> : null}
   </ShopPage>;
 }
 

@@ -161,7 +161,7 @@
   },
   "orderProof": {
     "name": "Packing photos",
-    "line": "A shop photographs an order before and after packing. The buyer sees the photos in the chat and says if it is right."
+    "line": "Photos of an order from packing to the door, by the shop and the delivery person. The buyer sees them and says if it is right."
   },
   "orderProofMust": {
     "name": "Packing photos are needed",
@@ -191,6 +191,14 @@
     "name": "I'm on my way",
     "line": "A live card in one chat with where to and about how long. It ends on arrival."
   },
+  "shopTimesShown": {
+    "name": "Times of an order",
+    "line": "Buyer, driver and store see about when it is ready, picked up and there, how late it is, and then the real time."
+  },
+  "shopHandCode": {
+    "name": "Store's hand-over code",
+    "line": "The driver types the store's 4 digits at the pick up, so the packet goes to the right driver."
+  },
   "liftRing": {
     "name": "Ring for a lift request",
     "line": "A driver's phone rings for a new lift or parcel request, also when the shop is off."
@@ -206,6 +214,10 @@
   "shopLiveMap": {
     "name": "Where my order is",
     "line": "Buyers see the driver on a map while the order is on the way. Gone when the job ends."
+  },
+  "sharedBoard": {
+    "name": "Shared board",
+    "line": "People of a chat, a call or a class draw together on one board. It is sealed: LoopVib never sees the drawing."
   },
   "liveLocation": {
     "name": "Live location in a chat",
@@ -3259,6 +3271,18 @@
     "name": "Win back customers",
     "line": "A shop sends an offer to old customers who agreed to its messages. Staff approve it first. One tap stops it."
   },
+  "bizWeek": {
+    "name": "Week of a business",
+    "line": "Posts, ads, messages and banners of one week on one page, and who must still say yes. Nothing is sent from there."
+  },
+  "adPreCheck": {
+    "name": "Check an ad before sending",
+    "line": "Tells the writer about words that need a proof, a picture that doesn't fit and a link that doesn't answer. Advice only."
+  },
+  "bizMessagePlan": {
+    "name": "Message plan",
+    "line": "A business plans one message for customers who agreed. A second person says yes. Quiet hours and a weekly limit hold."
+  },
   "bizQrVisits": {
     "name": "QR to shop visits",
     "line": "Customers scan a code at the counter and say which ad brought them. The shop sees counts only."
@@ -3563,9 +3587,33 @@
     "name": "Our own apps",
     "line": "Dendo Food, NXA Ride and later apps: open, install, join, and see their orders here."
   },
+  "ownFoodVideo": {
+    "name": "Food video to order",
+    "line": "A dish on a video or a post. One press opens it in the food app."
+  },
+  "ownEventPlan": {
+    "name": "Event plan",
+    "line": "Who is coming, food choices, rides home and who paid, on a chat's plan. No money moves."
+  },
+  "ownTrip": {
+    "name": "A trip with friends",
+    "line": "A stop of a trip can be a ride or food, and opens that app."
+  },
   "shopGuides": {
     "name": "Guides",
     "line": "Short drawn films that show how the shop works."
+  },
+  "shopGames": {
+    "name": "Games while you wait",
+    "line": "An order on its way has a button to the games. The order stays on top, nothing can be won."
+  },
+  "shopHoods": {
+    "name": "Products in Hoods",
+    "line": "Stores show products on a Hood's board. The Hood's admins decide."
+  },
+  "shopManyPictures": {
+    "name": "Pictures for many products",
+    "line": "A store makes one ad picture for each chosen product, in one go."
   },
   "shopPicture": {
     "name": "Opening picture",
@@ -3639,5 +3687,58 @@
   "studioTemplates": {
     "name": "Film templates",
     "line": "Ready-made films: people add their clips and words. Only the ones staff approved are shown. Needs the Studio editor."
-  }
+  },
+  "lift": {
+    "name": "Lift",
+    "line": "People find somebody who drives their way: bike, auto, car or an own-way drop. Each part has its own switch."
+  },
+  "liftBike": {
+    "name": "Bike lift",
+    "line": "A seat behind a bike or scooter."
+  },
+  "liftAuto": {
+    "name": "Auto lift",
+    "line": "A lift in an auto rickshaw."
+  },
+  "liftCar": {
+    "name": "Car lift",
+    "line": "A lift in a car."
+  },
+  "liftWay": {
+    "name": "Own-way drop",
+    "line": "A driver who goes there anyway takes people along; the cost is shared."
+  },
+  "liftParcels": {
+    "name": "Send a parcel",
+    "line": "Somebody on the way brings a parcel."
+  },
+  "liftFar": {
+    "name": "Far trips",
+    "line": "Lifts out of town and far away."
+  },
+  "liftPlanned": {
+    "name": "Plan a lift ahead",
+    "line": "A lift for another day or hour."
+  },
+  "liftOffer": {
+    "name": "Offer a price for a lift",
+    "line": "The person offers a price, the driver says yes or no."
+  },
+  "liftWomen": {
+    "name": "Women only lifts",
+    "line": "A woman can ask for a woman who drives."
+  },
+  "liftTips": {
+    "name": "Tips in Lift",
+    "line": "Say thank you after a lift, straight to the driver."
+  },
+  "liftRaji": {
+    "name": "RAJI in Lift",
+    "line": "RAJI helps people and drivers with a lift by voice and text."
+  },
+  "financeRepeating": {"name": "Income that comes back every month", "line": "One line for finance: what the plans that run today bring in 30 days and in a year."},
+  "adBundles": {"name": "Ad bundles", "line": "Several places for an ad, some days and one price, put together by staff. It fills in the campaign form."},
+  "loopPaths": {"name": "Choose what happens next", "line": "A creator puts a few choices under a post. Each one opens another post of theirs."},
+  "hoodSponsor": {"name": "A Hood with a sponsor", "line": "A checked business asks, the Hood's owner says yes, then the team. Nothing is paid here."},
+  "quickHide": {"name": "Hide at once", "line": "Two fingers, three quick taps: the app closes its page and locks. Each person turns it on for themselves."}
 }

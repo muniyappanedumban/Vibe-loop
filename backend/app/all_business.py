@@ -1,7 +1,7 @@
 """All kinds of business in one list (Growth Suite 03 and 05, owner yes 16 Dec 2026; features.businessList, OFF): by district, PIN or distance.
 
-  GET  /business-list?district=&pin=&lat=&lng=&km=&kind=&q=&page=      stores and checked businesses of LoopVib, and public places from the open map data
-  POST /business-list/{id}/mine {note}        "this is my business": a checked business asks, staff decide
+  GET  /business-list?district=&pin=&lat=&lng=&km=&kind=&q=&open=&page=      stores and checked businesses of LoopVib, and public places from the open map data
+  POST /business-list/{id}/mine {note, photo?}        "this is my business": a checked business asks, staff decide. The photo is seen only by them and by staff, and is taken away with the answer
   POST /business-list/{id}/remove {why, text} somebody asks to take a listing away; staff decide, and a later map file doesn't bring it back
   GET  /business-list/asked                   what I asked, and the answers
   GET  /business-lists, PUT /business-lists/{lid}, DELETE /business-lists/{lid}     my own saved lists
@@ -26,7 +26,7 @@ from .security import audit, current_user
 BASE["features"].setdefault("businessList", False); META.setdefault("businessList", ("business", "vibeloop4", "normal", []))
 router = APIRouter(tags=["business"]); P = T.TravelPlace; CLAIM, AWAY, HID, MINE = "bizclaim", "bizremove", "bizhidden", "bizlists"; WRITE = write_limit("react"); PAGE = 30
 LIMITS = {"bizListKm": 5, "bizListAsks": 5, "bizLists": 10, "bizListItems": 100}      # user_app.SETTINGS: the admin changes them
-KINDS = {k: (T.NEAR_NAMES[k], T.NEAR[k]) for k in ("food", "shops", "health", "money", "fuel")} | {"stays": ("Hotels and stays", T.KINDS["travelStays"]), **{k: (v[1], v[2]) for k, v in T.MORE.items() if k in ("rental", "charge", "fit", "pets")}}
+KINDS = {k: (T.NEAR_NAMES[k], T.NEAR[k]) for k in ("food", "shops", "health", "money", "fuel")} | {"stays": ("Hotels and stays", T.KINDS["travelStays"]), **{k: (v[1], v[2]) for k, v in T.MORE.items() if k in ("rental", "charge", "fit", "pets")}, **T.BUSINESS}
 SOURCE = "OpenStreetMap contributors, ODbL"
 WHY = {"closed": "It is closed for good", "home": "It is a private home", "wrong": "It was never there", "owner": "I own it and don't want it listed"}
 
@@ -43,15 +43,15 @@ def hidden(db: Session) -> set[str]:
     """Places staff took away. travel's import leaves them out too."""
     return set(db.scalars(select(M.KV.key).where(M.KV.ns == HID)))
 def _pid(r: M.KV) -> str: return r.key.split(":")[0]
-def claimed(db: Session, ids: list[str]) -> dict[str, dict]:
-    """place -> {id, name} of the checked business behind it. A business that was stopped or lost its check doesn't count."""
+def claimed(db: Session, ids: list[str], uid: str = "") -> dict[str, dict]:
+    """place -> {id, name} of the checked business behind it. A business that was stopped, lost its check or is blocked either way with uid doesn't count."""
     if not ids: return {}
-    rows = list(db.scalars(select(M.KV).where(M.KV.ns == CLAIM, M.KV.value["state"].as_string() == "yes", M.KV.value["place"].as_string().in_(ids)))); good = _checked(db, [r.value["org"] for r in rows])
+    rows = list(db.scalars(select(M.KV).where(M.KV.ns == CLAIM, M.KV.value["state"].as_string() == "yes", M.KV.value["place"].as_string().in_(ids)))); good = _checked(db, [r.value["org"] for r in rows], me=uid)
     return {r.value["place"]: {"id": r.value["org"], "name": good[r.value["org"]]} for r in rows if r.value["org"] in good}
-def _checked(db: Session, orgs: list[str] | None = None, owner: str | None = None) -> dict[str, str]:
+def _checked(db: Session, orgs: list[str] | None = None, owner: str | None = None, me: str = "") -> dict[str, str]:
     from . import models_ads as A
     from .business_site import businesses
-    s = businesses(owner or "").where(A.Advertiser.owner_id == owner) if owner else businesses("").where(A.Advertiser.id.in_(orgs or [""]))
+    s = businesses(owner or "").where(A.Advertiser.owner_id == owner) if owner else businesses(me).where(A.Advertiser.id.in_(orgs or [""]))
     return {a.id: a.business_name for a, _ in db.execute(s)}
 
 
@@ -64,6 +64,12 @@ def _line(p: P, km: float | None, who: dict | None) -> dict:
 def _what(kind: str) -> str:
     from .travel_search import WORDS
     return WORDS.get(kind, "Place")
+def _once(rows: list) -> list:
+    """The map often has one shop twice, as a point and as a building: the same name and kind within 100 metres is one line."""
+    out: list = []
+    for p, d in rows:
+        if not any(p.kind == o.kind and p.name.lower() == o.name.lower() and T.km(p.lat, p.lng, o.lat, o.lng) <= 0.1 for o, _ in out): out.append((p, d))
+    return out
 def _stores(db: Session, u: M.User, q: str, kind: str, district: str, at, km: float) -> list[dict]:
     """Stores of the shop, when the shop is on for this person. Town and distance only: the address is for an order."""
     from . import shop_base as B
@@ -93,7 +99,7 @@ def _companies(db: Session, u: M.User, q: str, state: str) -> list[dict]:
     return [{"type": "company", "id": a.id, "name": a.business_name, "kind": a.category, "what": "Business", "where": STATE.get(g or "", ""), "km": None, "claimed": {"id": a.id, "name": a.business_name}, "source": "Checked by LoopVib", "sourceAt": None} for a, g in db.execute(s.order_by(func.lower(A.Advertiser.business_name), A.Advertiser.id).limit(10))]
 
 @router.get("/business-list")
-def listing(district: str = Query("", max_length=90), pin: str = Query("", pattern=r"^([1-9]\d{5})?$"), lat: float | None = Query(None, ge=6, le=38), lng: float | None = Query(None, ge=68, le=98), km: float | None = Query(None, gt=0, le=25), kind: str = Query("", max_length=10), q: str = Query("", max_length=60), page: int = Query(0, ge=0, le=100),
+def listing(district: str = Query("", max_length=90), pin: str = Query("", pattern=r"^([1-9]\d{5})?$"), lat: float | None = Query(None, ge=6, le=38), lng: float | None = Query(None, ge=68, le=98), km: float | None = Query(None, gt=0, le=25), kind: str = Query("", max_length=10), q: str = Query("", max_length=60), open: bool = False, page: int = Query(0, ge=0, le=100),
             u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     _need(db, u); q = " ".join(q.lower().split()); shut = T.hidden_kinds(db, u); kinds = {k: (n, tuple(x for x in v if x not in shut)) for k, (n, v) in KINDS.items()}; kinds = {k: v for k, v in kinds.items() if v[1]}
     if kind and kind not in KINDS: raise HTTPException(422, "Unknown kind")
@@ -112,9 +118,11 @@ def listing(district: str = Query("", max_length=90), pin: str = Query("", patte
     if q: s = s.where(func.lower(P.name).contains(q, autoescape=True))
     if at: dy, dx = P.lat - at[0], (P.lng - at[1]) * math.cos(math.radians(at[0])); s = s.order_by(dy * dy + dx * dx, P.id)
     else: s = s.order_by(func.lower(P.name), P.id)
-    rows = [(p, T.km(*at, p.lat, p.lng) if at else None) for p in db.scalars(s.offset(page * PAGE).limit(PAGE + 1))]; more = len(rows) > PAGE; rows = rows[:PAGE]; near = [(p, d) for p, d in rows if d is None or d <= reach]; who = claimed(db, [p.id for p, _ in near])
-    own = [] if page else [*_stores(db, u, q, kind, district, at, reach), *(_companies(db, u, q, state) if not kind else [])]
-    return {"items": [*own, *(_line(p, d, who.get(p.id)) for p, d in near)], "next": page + 1 if more and len(near) == len(rows) else None, "kinds": [{"key": k, "name": n} for k, (n, _) in kinds.items()], "km": reach if at else None, "maxKm": 25, "where": name, "mayClaim": bool(_checked(db, owner=u.id)), "why": [{"key": k, "name": n} for k, n in WHY.items()],
+    size = PAGE * 5 if open else PAGE      # few places tell their hours: look at more of them at once
+    rows = [(p, T.km(*at, p.lat, p.lng) if at else None) for p in db.scalars(s.offset(page * size).limit(size + 1))]; more = len(rows) > size; rows = rows[:size]; near = [(p, d) for p, d in rows if d is None or d <= reach]; last = len(near) < len(rows); near = _once([x for x in near if not open or T.open_now(x[0].hours) is True]); who = claimed(db, [p.id for p, _ in near], u.id)
+    own = [] if page or open else [*_stores(db, u, q, kind, district, at, reach), *(_companies(db, u, q, state) if not kind else [])]
+    mine = {x["id"] for x in who.values()}; own = [x for x in own if x["type"] != "company" or x["id"] not in mine]      # a business with its place on the map stands here once, at that place
+    return {"items": [*own, *(_line(p, d, who.get(p.id)) for p, d in near)], "next": page + 1 if more and not last else None, "kinds": [{"key": k, "name": n} for k, (n, _) in kinds.items()], "km": reach if at else None, "maxKm": 25, "where": name, "mayClaim": bool(_checked(db, owner=u.id)), "tell": T.may(db, u, "travelMap", "glow") and T.may(db, u, "travelSuggest", "glow"), "add": [{"kind": k, "name": n} for k, n in {**T.SUGGEST_KINDS, **T.LIST_KINDS}.items() if k != "viewpoint"], "why": [{"key": k, "name": n} for k, n in WHY.items()],
             "note": "Places from the open map can be old or missing. “Not claimed” means no business told us that it is theirs."}
 
 
@@ -123,7 +131,7 @@ def _place(db: Session, pid: str) -> P:
     p = db.get(P, pid)
     if not p or p.kind not in {x for _, v in KINDS.values() for x in v} or db.get(M.KV, (HID, pid)): raise HTTPException(404, "Not found")
     return p
-def _ask(db: Session, u: M.User, ns: str, p: P, v: dict) -> None:
+def _ask(db: Session, u: M.User, ns: str, p: P, v: dict, photo: str | None = None) -> None:
     from .trip_local import nearest
     kv_lock(db, MINE, u.id); n = db.scalar(select(func.count()).select_from(M.KV).where(M.KV.ns.in_((CLAIM, AWAY)), M.KV.key.endswith(f":{u.id}", autoescape=True), M.KV.value["state"].as_string() == "new"))      # two taps are one after the other
     r = db.get(M.KV, (ns, f"{p.id}:{u.id}"))
@@ -132,14 +140,25 @@ def _ask(db: Session, u: M.User, ns: str, p: P, v: dict) -> None:
     st, di = nearest(db, p.lat, p.lng) or ("", ""); v = {"place": p.id, "name": p.name, "state": "new", "at": M.now_ms(), "st": st, "di": di, **v}
     if r: r.value = v
     else: db.add(M.KV(ns=ns, key=f"{p.id}:{u.id}", value=v))
+    if ns == CLAIM: db.flush(); _photo(db, u.id, p.id, photo)
     audit(db, u.handle, f"{ns}.ask", p.id); db.commit()
-class ClaimIn(BaseModel): note: str = Field(min_length=5, max_length=300)
+class ClaimIn(BaseModel): note: str = Field(min_length=5, max_length=300); photo: str | None = Field(None, max_length=400)
+def _photo(db: Session, uid: str, pid: str, url: str | None) -> None:
+    """Kept for the two sides only; None takes it away."""
+    from . import media_scope as MS
+    ids = {MS._mid(url)} - {None} if url else set(); ref = f"{pid}:{uid}"; gone = MS._set_uses(db, CLAIM, ref, uid, ids, MS.AUDIENCE); db.flush(); MS.recompute(db, sorted(ids | (gone or set())))
+def may_see(db: Session, me: M.User, ref: str) -> bool:
+    from .perms import user_perms
+    r = db.get(M.KV, (CLAIM, ref))
+    return bool(r) and (ref.endswith(f":{me.id}") or "shop_stores.read" in user_perms(db, me) and SA.where_of(db, me).covers(r.value["st"] or None, r.value["di"] or None))
 @router.post("/business-list/{pid}/mine")
 def mine(pid: str, b: ClaimIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     _need(db, u); p = _place(db, pid); org = next(iter(_checked(db, owner=u.id)), None)
     if not org: raise HTTPException(409, "First get your business checked. Then you can say that a place is yours")
     if claimed(db, [pid]): raise HTTPException(409, "Another business said already that this is theirs, and it was checked. Write to support")
-    _ask(db, u, CLAIM, p, {"org": org, "note": " ".join(b.note.split())}); return asked(u, db)
+    from .shop_base import files
+    if b.photo: files(db, u, [b.photo], 1)      # their own upload
+    _ask(db, u, CLAIM, p, {"org": org, "note": " ".join(b.note.split()), "photo": b.photo}, b.photo); return asked(u, db)
 class AwayIn(BaseModel): why: Literal["closed", "home", "wrong", "owner"]; text: str = Field("", max_length=300)
 @router.post("/business-list/{pid}/remove")
 def remove(pid: str, b: AwayIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -188,8 +207,9 @@ def read(db: Session, a: M.User, q: SA.Ask) -> dict:
 def one(db: Session, a: M.User, rid: str) -> dict | None:
     r = _kv(db, rid)
     if not r: return None
+    from .shop_base import shown
     v = r.value; p = db.get(P, v["place"]); mine_ = r.ns == CLAIM
-    return {"title": v["name"], "tags": ["Says it is theirs" if mine_ else "Asks to take it away", v["state"]], "place": {"state": v["st"] or None, "district": v["di"] or None}, "facts": [["What they say", "", v["note"] or "Nothing more"], *([["Business", "", _org(db, v)]] if mine_ else [["Why", "", WHY[v["why"]]]]), ["Kind", "", _what(p.kind) if p else "Not in the map data any more"], *([["On the map", "", f"{p.lat}, {p.lng}"], ["Source", "", SOURCE]] if p else []), *([["Answer", "", v["answer"]]] if v.get("answer") else [])],
+    return {"title": v["name"], "tags": ["Says it is theirs" if mine_ else "Asks to take it away", v["state"]], "place": {"state": v["st"] or None, "district": v["di"] or None}, "pictures": [shown(db, a, v["photo"])] if v.get("photo") else [], "facts": [["What they say", "", v["note"] or "Nothing more"], *([["Business", "", _org(db, v)]] if mine_ else [["Why", "", WHY[v["why"]]]]), ["Kind", "", _what(p.kind) if p else "Not in the map data any more"], *([["On the map", "", f"{p.lat}, {p.lng}"], ["Source", "", SOURCE]] if p else []), *([["Answer", "", v["answer"]]] if v.get("answer") else [])],
             "actions": [{"key": "yes", "name": "Yes, it is theirs" if mine_ else "Take it out of the list", "danger": not mine_}, {"key": "no", "name": "No"}] if v["state"] == "new" and not r.key.endswith(f":{a.id}") else [{"key": "no", "name": "Take the yes back", "danger": True}] if mine_ and v["state"] == "yes" else []}
 @SA.act("listings")
 def act(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict) -> dict:
@@ -202,5 +222,6 @@ def act(db: Session, a: M.User, rid: str, action: str, reason: str, values: dict
     if action == "yes" and r.ns == AWAY:
         db.merge(M.KV(ns=HID, key=pid, value={"name": v["name"], "at": M.now_ms()}))
         if p: db.delete(p)      # also off the map; the import leaves it out from now on
-    r.value = {**v, "state": action, "answer": reason[:300], "by": a.id, "decidedAt": M.now_ms()}
+    if v.get("photo"): _photo(db, uid, pid, None)      # it was only for this decision
+    r.value = {**{k: x for k, x in v.items() if k != "photo"}, "state": action, "answer": reason[:300], "by": a.id, "decidedAt": M.now_ms()}
     db.add(M.Notice(user_id=uid, kind="business", title=("It is yours now" if r.ns == CLAIM else "Taken out of the list") if action == "yes" else "Your question about the business list", body=f"{v['name']}: {reason}"[:300], route="AllBusiness", params={})); return {"said": "Saved. The person was told"}

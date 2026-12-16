@@ -109,7 +109,7 @@ def parse_since(raw: str, ep: str) -> int | None:
     if e: return v if e == ep else -1
     return v if REDIS_URL else -1
 def ephemeral(evt: dict) -> bool:
-    t = str(evt.get("type", "")); return t in ("typing", "presence", "hello", "pong", "error", "resync", "hours") or t.startswith(("call.", "party."))
+    t = str(evt.get("type", "")); return t in ("typing", "presence", "hello", "pong", "error", "resync", "hours") or t.startswith(("call.", "party.", "board."))
 
 class Hub:
     def __init__(self):

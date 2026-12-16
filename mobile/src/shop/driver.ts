@@ -1,4 +1,5 @@
 // Drivers of the shop and the buyer's map (server: shop_drivers.py; switches shop, shopDrivers, shopLiveMap, all OFF). Only rules here, no phone: test/shopDriver.test.ts.
+import type { Needs, Times } from './types';
 export type Paper = { id: string | null; kind: string; state: 'missing' | 'added' | 'accepted' | 'renewing' | 'again' | 'ended'; until: number | null; reason: string | null };
 export type Me = { state: 'draft' | 'waiting' | 'open' | 'refused' | 'paused' | 'blocked'; vehicle: 'two' | 'three' | 'four'; works: string[]; allowed: string[]; pin: string; town: string; km: number; helper: { name: string; phone: string } | null; ownOf: string | null;
   online: boolean; onSince: number | null; reason: string | null; sentAt: number | null; papers: Paper[]; missing: string[]; cannot: string | null; places: boolean; maxKm: number; atOnce: number };
@@ -7,7 +8,7 @@ export type Wishes = { leave: boolean; noBell: boolean; call: boolean; noBag: bo
 export type JobState = 'open' | 'taken' | 'picked' | 'at_door' | 'delivered' | 'going_back' | 'came_back' | 'cancelled';
 export type Home = { rings?: number; rangAt?: number; waitUntil?: number; neighbour?: 'asked' | 'yes' | 'no' };
 export type Job = { id: string; work: string; state: JobState; from: string; area: string; trip: number | null; minutes: number | null; away: number | null; packets: number; cashPaise: number; cashAt?: 'picked' | 'delivered'; payPaise: number | null; dueAt: number | null; sameWay?: boolean;
-  fromAddress?: string; fromAt?: At | null; to?: { name?: string; address?: string; note?: string; counter?: boolean; wishes?: Partial<Wishes> } | null; toAt?: At | null; home?: Home | null; steps?: { to: string; at: number }[] };
+  fromAddress?: string; fromAt?: At | null; to?: { name?: string; address?: string; note?: string; counter?: boolean; wishes?: Partial<Wishes> } | null; toAt?: At | null; home?: Home | null; steps?: { to: string; at: number }[]; number?: string | null; times?: Times | null; needs?: Needs };
 /** A job of another app of ours (own_apps.py): its own server says who has it. next: the steps that are possible now. */
 export type AppJob = { id: string; source: string; sourceName: string; kind: 'order' | 'parcel' | 'ride'; number?: string | null; state: string; total?: number | null; answerBy?: number | null; title: string; from?: string | null; to?: string | null; minutes?: number | null; url?: string | null; next: string[] };
 export const APP_STEP: Record<string, string> = { accept: 'Take it', refuse: 'Not now', ready: 'I am ready', picked_up: 'I have it', done: 'Done' };

@@ -50,3 +50,15 @@ export function FinanceStatements() {
       <tr><td colSpan={2} className={b.data.balanced ? 'muted small' : 'note'}>{b.data.balanced ? 'Balanced: what we have = what we owe + profit kept.' : 'Not balanced. Open the trial balance and the journal check.'}</td></tr></tbody></table>}
   </Card>;
 }
+
+type Repeat = { month: number; year: number; parts: { key: string; label: string; count: number; month: number }[]; plans: { id: string; name: string; count: number; month: number }[] };
+/** GET /admin/finance/repeating (statements.py, switch financeRepeating OFF). */
+export function FinanceRepeating() {
+  const { Card } = KIT; const d = useApi<Repeat>('/admin/finance/repeating'); const title = 'Income that comes back every month';
+  if (d.error) return <Card title={title}><p className="muted small">{d.error.includes('Not found') ? `Off. Turn on “${title}” in Switches.` : d.error}</p></Card>;
+  if (!d.data) return <Card title={title}><p className="loading">Loading…</p></Card>;
+  return <Card title={title}><p><b>{rupees(d.data.month)}</b> in 30 days, {rupees(d.data.year)} in a year if nothing changes.</p>
+    <p className="muted small">Only plans that were really paid for and run today, as paid (tax inside). Longer plans are brought to 30 days. Free and given plans and test money are left out.</p>
+    <table><tbody>{d.data.parts.map(x => <tr key={x.key}><td>{x.label}</td><td className="r num">{x.count}</td><td className="r num">{rupees(x.month)}</td></tr>)}
+      {d.data.plans.length ? <tr><th colSpan={3}>LoopVib plans, one by one</th></tr> : null}{d.data.plans.map(x => <tr key={x.id}><td>{x.name}</td><td className="r num">{x.count}</td><td className="r num">{rupees(x.month)}</td></tr>)}</tbody></table></Card>;
+}

@@ -155,3 +155,34 @@ def test_a_refused_vehicle_gets_its_money_back(lift):
     x = lift; seen = []; x.m.vehicle_refused = lambda db, v, why: seen.append((v.id, why))
     with SessionLocal() as db: v = db.get(L.LiftVehicle, x.v["bike"]); v.state = "waiting"; db.flush(); F.decide_vehicle(db, db.scalar(select(M.User).where(M.User.role == "owner")), v.id, "refused", "Plate not readable"); db.rollback()
     assert seen == [(x.v["bike"], "Plate not readable")]
+
+def test_times_are_about_or_real(lift, monkeypatch):
+    x = lift; now = M.now_ms(); at = now + 2 * F.HOUR; o = want(x, laterAt=at); yes(x, o); assert see(x, o)["times"] is None; pick(x, o); pay(o); t = see(x, o)["times"]
+    assert t["here"] == {"about": at, "at": None, "late": 0} and t["start"]["about"] == at and t["arrive"]["about"] > at and see(x, o, x.d)["times"] == t and see(x, o, x.d)["needs"] == {"start": True, "end": False}
+    monkeypatch.setattr(M, "now_ms", lambda: at + 12 * F.MIN); t2 = see(x, o)["times"]; assert t2["here"] == {"about": None, "at": None, "late": 12} and t2["arrive"]["about"] is None      # the estimate has passed: only the delay
+    do(x, o, "here"); do(x, o, "riding", code=see(x, o)["code"]); t3 = see(x, o)["times"]; assert t3["start"]["at"] == at + 12 * F.MIN and t3["arrive"]["about"] == t["arrive"]["about"] + 12 * F.MIN and t3["arrive"]["late"] == 12
+    ok(x.c.put("/lift/me", headers=x.u, json={"off": ["liftTimes"]})); assert see(x, o)["times"] is None and see(x, o, x.d)["times"]      # each for themselves
+    do(x, o, "done"); assert see(x, o, x.d)["times"]["arrive"]["at"] == at + 12 * F.MIN
+
+def test_a_lift_for_now_is_unknown_until_the_driver_moves(lift, monkeypatch):
+    x = lift; o = want(x); yes(x, o); pick(x, o); pay(o); assert see(x, o)["times"]["here"] == {"about": None, "at": None, "late": 0}
+    ok(x.c.put(f"/lift/orders/{o['id']}/place", headers=x.d, json={"lat": 12.02, "lng": 78.0})); a = see(x, o)["times"]["here"]["about"]; assert a > M.now_ms() and see(x, o)["times"]["arrive"]["about"] > a
+    now = M.now_ms(); monkeypatch.setattr(M, "now_ms", lambda: now + 8 * F.MIN); t = see(x, o)["times"]["here"]; assert t["late"] == 0 or t["late"] >= 5      # an old place says nothing new
+    monkeypatch.setattr(M, "now_ms", lambda: now + 40 * F.MIN); assert see(x, o)["times"]["here"]["late"] > 20
+
+def test_own_way_shows_only_their_part_and_the_switch(lift):
+    x = lift; t = trip(x); o = want(x, service="way", tripId=t["id"], **{"from": MID}); yes(x, o); pick(x, o); pay(o); m = see(x, o)["times"]; assert m["here"]["about"] > t["leaveAt"] and ok(x.c.get("/lift/trips", headers=x.d))["items"][0]["people"][0]["times"] == m
+    with SessionLocal() as db: kv_put(db, "lift", "area", {"TN": {p: p != "liftTimes" for p in F.PARTS}}); db.commit()
+    assert see(x, o)["times"] == m      # a running order keeps what it was made with
+    n = want(x, x.u2); yes(x, n, x.d2); pick(x, n, x.u2); pay(n); assert see(x, n, x.u2)["times"] is None
+
+def test_the_admin_says_which_codes(lift):
+    """A change touches new orders only, and the closest place wins."""
+    x = lift; o = want(x); yes(x, o); pick(x, o); pay(o)
+    with SessionLocal() as db: kv_put(db, "shop", "times", {"TN:salem": {"liftStartCodeBike": 0, "liftEndCodeBike": 1}}); db.commit()
+    try:
+        do(x, o, "here"); do(x, o, "riding", 409); do(x, o, "riding", code=see(x, o)["code"]); do(x, o, "done")
+        o = want(x); yes(x, o); pick(x, o); pay(o); assert see(x, o)["code"] is None and see(x, o, x.d)["needs"] == {"start": False, "end": True} and "endCode" not in see(x, o, x.d)
+        do(x, o, "here"); do(x, o, "riding"); do(x, o, "done", 409); do(x, o, "done", code=see(x, o)["endCode"])
+    finally:
+        with SessionLocal() as db: kv_put(db, "shop", "times", {}); db.commit()

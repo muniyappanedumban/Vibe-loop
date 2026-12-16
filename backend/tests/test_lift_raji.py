@@ -56,3 +56,14 @@ def test_a_ringing_lift_in_parts_for_who_it_rings(lift, monkeypatch):
     x = lift; [monkeypatch.setitem(BASE["features"], k, True) for k in ("lift", "liftRing")]; o = want(x); p = f"/me/rings/{o['id']}/words"; assert x.c.get(p, headers=x.d).status_code == 404
     monkeypatch.setitem(BASE["features"], "readAloud", True); v = ok(x.c.get(p, headers=x.d)); assert (v["what"], v["service"], v["from"], v["to"], v["offer"]) == ("lift", "bike", "Salem", "Erode", False) and v["amount"] and "Lake Road" not in str(v)
     assert x.c.get(p, headers=x.u).status_code == 404
+
+
+def test_a_long_odd_line_is_read_quickly():
+    import time
+    t0 = time.perf_counter()
+    for t in ("!" * 2000, "\t!" * 1000, "from a " * 280, "go " * 600, "to " * 600): R.places(t)
+    assert time.perf_counter() - t0 < 1
+    assert R.places("from Salem to the Old Bus Stand at 7") == ("Salem", "the Old Bus Stand")
+    assert R.places("Be in Erode by 9") == ("", "Erode")
+    assert R.places("Salem se Erode tak jana hai") == ("Salem", "Erode")
+    assert R.places("reach .") == ("", "")

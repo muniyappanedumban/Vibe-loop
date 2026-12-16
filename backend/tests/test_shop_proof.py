@@ -7,6 +7,7 @@ from app.media_publish import may_publish
 from tests.conftest import login
 from tests.test_adworks import business, on as ads_on
 from tests.test_biz_tools import parts
+from tests.test_shop_orders import shop      # noqa: F401
 pytestmark = pytest.mark.usefixtures("dated")
 RIYA = "/businesses/usr_riya"; FIRST = ["product", "number", "undamaged"]; SHUT = ["inside", "sealed", "label"]
 N = iter(range(1000))
@@ -62,3 +63,22 @@ def test_held_photo_is_not_shown_to_the_buyer(client, admin, riya, monkeypatch):
     u1, oid, _ = order(client, admin, riya, monkeypatch, "orderProof"); client.post(f"/biz-orders/{oid}/status", headers=riya, json={"status": "accepted"})
     assert client.post(f"/biz-orders/{oid}/proof", headers=riya, json={"stage": "before", "photos": [photo("usr_riya", scan_status="pending")], "checks": FIRST}).json()["steps"][0]["photos"][0]
     assert client.get(f"/biz-orders/{oid}/proof", headers=u1).json()["steps"][0]["photos"] == [None]
+
+
+def test_the_delivery_persons_photos(shop, client, monkeypatch):      # noqa: F811
+    from sqlalchemy import delete, select
+    from app.models_shop_drivers import ShopJob
+    from tests.test_shop_orders import buy, ok, put
+    x = shop; ok(put(x, x.rice, 1)); o = buy(x); part = o["parts"][0]["id"]; h = login(client, "fan1@demo.vibeloop.app"); me = client.get("/me", headers=h).json()["id"]; other = login(client, "fan2@demo.vibeloop.app")
+    with SessionLocal() as db: db.execute(delete(ShopJob).where(ShopJob.order_ref == part)); j = ShopJob(order_ref=part, work="stores", driver_id=me, state="taken", from_name="S", to_area="A"); db.add(j); db.commit(); jid = j.id
+    send = lambda who, pic: client.post(f"/shop-jobs/{jid}/photo", headers=who, json={"photo": pic})      # noqa: E731
+    a = photo(me); assert send(h, a).status_code == 404      # the part is off
+    from app.cache import cache
+    from app.config_resolver import BASE
+    monkeypatch.setitem(BASE["features"], "orderProof", True); cache.clear(); assert send(other, photo(me)).status_code == 404 and send(h, photo(me, at=1)).status_code == 409
+    assert send(h, a).json()["step"] == "picked_up" and send(h, a).status_code == 200
+    with SessionLocal() as db: db.scalar(select(ShopJob).where(ShopJob.id == jid)).state = "at_door"; db.commit()
+    assert send(h, photo(me)).json()["step"] == "delivered"
+    assert [p["step"] for p in ok(x.c.get(f"/shop/orders/{o['id']}", headers=x.buyer))["parts"][0]["photos"]] == ["picked_up", "delivered"]
+    with SessionLocal() as db: db.scalar(select(ShopJob).where(ShopJob.id == jid)).state = "delivered"; db.commit()
+    assert send(h, photo(me)).status_code == 409

@@ -259,6 +259,8 @@ Object.assign(ADDON_SCREENS, { ShopBook, ShopBookings, ShopBookingSetup });     
 import { ShopPrint, ShopPrints, ShopPrintPrices } from '../ShopPrint';
 Object.assign(ADDON_SCREENS, { ShopPrint, ShopPrints, ShopPrintPrices });      // shop + shopPrint (OFF); open jobs stay reachable when it is switched off
 Object.assign(ADDON_SCREENS, { ShopVisit, ShopVisits, WinBack, WinBackOffers, FamilyAlert });      // features.bizQrVisits, bizWinBack, familyShield (OFF)
+import { BusinessMessages, BusinessWeek, MessagePlans } from '../BusinessPlans';
+Object.assign(ADDON_SCREENS, { BusinessMessages, BusinessWeek, MessagePlans });      // one message for customers who agreed, a week on one page (features.bizMessagePlan, bizWeek, OFF)
 Object.assign(ADDON_SCREENS, { BusinessStampCard, MyStamps });      // Stamp card (bizStampCard, OFF): the shop's card and a customer's own cards
 import { RentVehicles, ShopVehicles } from '../ShopVehicles';
 Object.assign(ADDON_SCREENS, { RentVehicles, ShopVehicles });      // rental shops' own vehicles (features.shopVehicles, OFF)
@@ -495,6 +497,8 @@ import { ShopHelp } from '../../shop/Help';
 import { ShopStorePapers } from '../../shop/StorePapers';
 import { CommentLinks, WordMessages } from '../CommentLinks';      // word_link.py, OFF
 Object.assign(ADDON_SCREENS, { CommentLinks, WordMessages });
+import { PostChoices } from '../../components/PostPaths';      // loop_paths.py, OFF
+Object.assign(ADDON_SCREENS, { PostChoices });
 import { ShopPlans } from '../../shop/StorePlans';
 import { ShopStoreGrow, ShopStoreOneList } from '../../shop/StoreOwn';
 import { LunchWeek } from '../LunchWeek';      // own_raji.py, OFF
@@ -526,8 +530,11 @@ import { ShopTrack } from '../../shop/ShopTrack';
 Object.assign(ADDON_SCREENS, { DriverCard, DriverDay, HelpNow, DriverJob, DriverJoin, DriverSafety, DriverWork, ShopDriverMoney, ShopParcel, ShopParcelNew, ShopParcels, ShopSend, ShopSendSetup, ShopTrack });
 import { ShopCase, ShopCases } from '../shop/Cases';      // a warning, money off or a stop in the shop, and "my side" (shop_cases.py); open also while the shop is off
 Object.assign(ADDON_SCREENS, { ShopCase, ShopCases });
+import { EventPlan } from '../../own/EventPlan';
 import { ShopGuides } from '../../shop/ShopGuides';
-Object.assign(ADDON_SCREENS, { ShopGuides });      // the drawn guides of the shop (shop + shopGuides, OFF)
+import { ShopStoreManyPictures } from '../../shop/StoreManyPictures';
+Object.assign(ADDON_SCREENS, { EventPlan });      // a chat plan's food, rides and shares (ownApps + ownEventPlan, OFF)
+Object.assign(ADDON_SCREENS, { ShopGuides, ShopStoreManyPictures });      // the drawn guides of the shop (shop + shopGuides, OFF)
 // The shop: products of other pages, the brand check, a store's banners and what I want to see of banners (shopLinks, shopFeatured, OFF)
 import { ShopBrands, ShopStoreLinks } from '../../shop/StoreLinks';
 import { ShopBannerChoice, ShopMyBanners } from '../../shop/StoreBanners';
@@ -538,3 +545,6 @@ Object.assign(ADDON_SCREENS, { LiftParcel });
 // All kinds of business in one list (businessList, OFF)
 import { AllBusiness } from '../AllBusiness';
 Object.assign(ADDON_SCREENS, { AllBusiness });
+// People of a chat, a call or a class draw together (sharedBoard, OFF)
+import { SharedBoard } from '../../chat/Board';
+Object.assign(ADDON_SCREENS, { SharedBoard });

@@ -158,6 +158,7 @@ def plan_rsvp(pid: str, b: Rsvp, u: M.User = Depends(current_user), db: Session 
 def plan_delete(pid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     need(db, u, F_PL, "Plan Board"); p = gone(db.get(B6Plan, pid), "Plan"); conv_for(db, p.conv_id, u)
     if p.created_by != u.id: raise HTTPException(403, "Only the person who added the plan can remove it")
+    from ..own_plans import forget; forget(db, p.id)      # its food choices and who paid (ownEventPlan)
     db.delete(p); db.commit(); return {"ok": True}
 
 # =====================================================================

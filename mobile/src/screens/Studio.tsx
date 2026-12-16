@@ -92,6 +92,8 @@ import * as DocumentPicker from 'expo-document-picker';
 import { useAutosave, listDrafts, useLocalCopy, readLocal, clearLocal, worthOffering, stillHere, COMPOSE, type LocalDraft } from '../lib/drafts';
 import { DualPhoto, schedulePresets, fmt } from './PostMedia';
 import { useSoundPick } from '../store/useSoundPick';
+import { DishPicker } from '../own/Dish';
+import { NO_DISH, dishReady } from '../own/dishRules';
 import { ProductTagPicker } from '../components/ProductTags';
 
 const BGS = ['#6C3BFF', '#FF3D9A', '#FF8A3D', '#14B88D', '#0E1838', '#FFC23D'];
@@ -117,7 +119,7 @@ const LOOKS = [
 ];
 export function NewPost({ navigation, route }: any) {
   const [tAspect, setTAspect] = useState<'1:1' | '4:5' | '16:9' | '9:16' | null>(null);  // #366 text-post crop preset
-  const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds'); const [shopTags, setShopTags] = useState<string[]>([]);
+  const soundPick = useSoundPick(st => st.pick); const soundsOn = useFeature('sounds'); const [shopTags, setShopTags] = useState<string[]>([]); const [dish, setDish] = useState(NO_DISH);
   const so = useSocial(); const isOnline = online(); const rulesOn = useSwitch('publishRules');   // R187 section 18 (OFF = today's behaviour)
   const [mode, setMode] = useState<'post' | 'thought' | 'story'>(route?.params?.mode ?? 'post');
   const [text, setText] = useState<string>(() => (typeof route?.params?.text === 'string' ? route.params.text.slice(0, route.params.aiMade === true ? 2200 : 200) : '')); const [aiText, setAiText] = useState(route?.params?.aiMade === true);      // the post says so (features.aiLabels)
@@ -275,7 +277,7 @@ export function NewPost({ navigation, route }: any) {
     tray.add(p.map((uri, i) => ({ uri, name: i ? 'front.jpg' : 'back.jpg', mime: 'image/jpeg', size: 0, kind: 'image' as const }))); setPair(p); setFrame('corner');
   }, [fromDual]);
   /** Parts that are added after the Drop itself was posted: the offline queue can't send them, so such a Drop stays in the composer instead of going out without them. */
-  const afterPost = () => (darkroomOn && !!tray.apiEdits()) || (textOk && layers.length > 0) || (drawOk && drawing.length > 0) || (canvasOn && (!!canvasAudio || (capOn && !!canvasCap.trim()))) || shopTags.length > 0 || (frameOn ? twoPhotos && !!frame : dualOn && !!stillPair(pair, tray.current()));
+  const afterPost = () => (darkroomOn && !!tray.apiEdits()) || (textOk && layers.length > 0) || (drawOk && drawing.length > 0) || (canvasOn && (!!canvasAudio || (capOn && !!canvasCap.trim()))) || shopTags.length > 0 || !!dishReady(dish) || (frameOn ? twoPhotos && !!frame : dualOn && !!stillPair(pair, tray.current()));
   const applyDual = async (p: any) => {
     const layout = frameOn ? (twoPhotos ? frame : null) : dualOn && mode === 'post' && stillPair(pair, tray.current()) ? 'corner' : null; if (!layout) return p;
     try { return await call<any>('PUT', `/posts/${p.id}/dual`, { layout, ...(nowThenOn && layout !== 'corner' && ntA.trim() && ntB.trim() ? { labels: [ntA.trim(), ntB.trim()] } : {}) }); } catch { show('Posted, but as two separate photos', 'err'); return p; }
@@ -294,7 +296,9 @@ export function NewPost({ navigation, route }: any) {
     } catch (e: any) { show(`Posted, but the Canvas layer failed: ${e.message}`, 'err'); return p; }
   };
   // Shopping tags go on last: the Canvas/Darkroom calls rebuild canvas, so tagging after them keeps the tags (#118).
-  const applyShopTags = async (p: any) => {
+  const applyShopTags = async (p0: any) => {
+    let p = p0; const d = dishReady(dish);
+    if (d) { try { await call('PUT', `/posts/${p.id}/dish`, d); p = { ...p, canvas: { ...(p.canvas ?? {}), dish: d } }; } catch (e: any) { show(`Posted, but the dish failed: ${e.message}`, 'err'); } }
     if (!shopTags.length) return p;
     try { await call('PUT', `/posts/${p.id}/products`, { productIds: shopTags }); return { ...p, canvas: { ...(p.canvas ?? {}), products: shopTags } }; }
     catch (e: any) { show(`Posted, but the product tags failed: ${e.message}`, 'err'); return p; }
@@ -604,6 +608,7 @@ export function NewPost({ navigation, route }: any) {
             <QuizPick options={pollO.split(',').map(x => x.trim()).filter(Boolean).slice(0, 4)} right={quizRight} why={quizWhy} onRight={setQuizRight} onWhy={setQuizWhy} />
             <Field label={$t("app.screens.Studio.collab_drop_co_creator_id", "Collab Drop — co-creator @ID")} placeholder="@name" value={collab} onChangeText={t => setCollab(t.trim().toLowerCase())} autoCapitalize="none" />
             <ProductTagPicker value={shopTags} onChange={setShopTags} />
+            <DishPicker value={dish} onChange={setDish} />
             {soundsOn ? (<>
               <Text style={[T.tiny, { marginBottom: S.sm }]}>{$t("app.screens.Studio.sound", "SOUND")}</Text>
               {soundPick ? (

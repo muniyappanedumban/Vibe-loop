@@ -2,6 +2,7 @@
    Compliance (EM-02-029, /admin/compliance/overview) · Vibe Pulse (EM-22, /admin/pulse/overview) ·
    Creator desk (EM-02-019, /admin/creators) · Hood management (EM-02-020, /admin/towns/{id} + rules/remove/transfer).
    Each tab handles loading / error / empty through Gate; actions confirm and ask for a reason. */
+import { HoodSponsors } from './OldWishes';
 import { ask } from '../Ask';
 import { useState } from 'react';
 import { KIT } from '../App';
@@ -114,6 +115,7 @@ export function HoodDeskPage() {
   return <div className="grid">
     <Card title="Hood management" extra={<div className="row"><input placeholder="Hood id (from Hush & Hoods)" value={tid} onChange={e => setTid(e.target.value)} /><button className="btn sm prism" disabled={!tid.trim()} onClick={() => setId(tid.trim())}>Open</button></div>}>
       <p className="note">Staff never see Hood messages here — only what reports contain.</p>{msg && <p className="small" role="status">{msg}</p>}</Card>
+    <HoodSponsors />
     {id && <Gate rs={[d]}>{() => { const h = d.data; return <Card title={h.name}>
       <p>Owner {h.owner.handle} · {h.members} members · {h.pendingJoinRequests} waiting to join · {h.openReports} open reports {h.suspended ? '· SUSPENDED' : ''}</p>
       <p>Admins: {h.moderators.join(', ') || '—'}</p>

@@ -28,7 +28,10 @@ ABSENT = ("did not come", "didn't come", "not come", "no show", "never came", "n
 PRICE, TIP, CANCEL = ("too much", "overcharged", "charged", "refund", "money back", "wrong price", "पैसे वापस", "பணம் திரும்ப"), ("tip", "thank you money", "टिप", "டிப்"), ("cancel", "रद्द", "ரத்து")
 EARN, NEXT, WHYNOT, NEW = ("earn", "income", "how much did i", "kamai", "कमाई", "வருமானம்"), ("next", "what now", "அடுத்து", "अगला"), ("why can't i", "why no", "not online", "no request", "not getting"), ("new", "request", "waiting", "order", "asked", "read", "புது", "नया")
 CHEAP = ("cheap", "less money", "low price", "sasta", "सस्ता", "மலிவு")
-STOP = r"(?=\s+(?:at|by|before|around|from|today|tomorrow|tonight|now|please|find|and|with|for|in the|this|something|cheap|quick)\b|\s+\d|[,.;!?]|$)"
+# The words that end the name of a place, and those that come before one. Read word by word: one long line never makes the server slow.
+STOP = {"at", "by", "before", "around", "from", "today", "tomorrow", "tonight", "now", "please", "find", "and", "with", "for", "this", "something", "cheap", "quick"}
+GO, AFTER_GO, AFTER_TO = {"go", "going", "get", "reach", "lift", "ride", "travel", "be", "send", "parcel"}, {"to", "in", "at"}, {"go", "be", "get", "reach", "send", "find"}
+GOES = ("jana", "jaana", "जाना", "poganum", "போகணும்", "போக")
 LATE_MIN = 15
 
 def need(db: Session, u: M.User, at: "F.Pt | None" = None) -> None:
@@ -37,13 +40,28 @@ def need(db: Session, u: M.User, at: "F.Pt | None" = None) -> None:
 
 def places(text: str) -> tuple[str, str]:
     """(from, to) as the person said them; empty = not said. "be in Erode at 7", "from Salem to Erode", "Salem se Erode jana hai", "Erode poganum"."""
-    t = " ".join(text.split()); a = re.search(r"\bfrom\s+(.+?)(?=\s+to\s+|\s+(?:at|by|today|tomorrow|now)\b|[,.;!?]|$)", t, re.I); b = None
-    for p in (r"\b(?:go|going|get|reach|lift|ride|travel|drop me|take me|be|send|parcel)\b[^.!?]*?\s(?:to|in|at)\s+(?!\d)(?:the\s+)?(.+?)", r"\breach\s+(?!in\b|at\b)(.+?)", r"\bto\s+(?!go\b|be\b|get\b|reach\b|send\b|find\b)(.+?)"):
-        if b := re.search(p + STOP, t, re.I): break
-    if m := re.search(r"(\S+)\s+(?:se|से)\s+(\S+)\s+(?:tak\s+)?(?:jana|jaana|जाना)", t, re.I): return m[1], m[2]
-    if not b: b = re.search(r"(\S+?)(?:ku|க்கு)?\s+(?:jana|jaana|जाना|poganum|போகணும்|போக)", t, re.I)
-    clean = lambda m: re.sub(r"\s+(?:please|now|today|tomorrow)$", "", m[1].strip(), flags=re.I)[:60] if m else ""      # noqa: E731
-    return clean(a), clean(b)
+    w = re.sub(r"([,.;!?])", r" \1 ", text[:2000]).split(); k = [x.lower().strip("'\"()") or x for x in w]; n = len(w); end = [x[0] in ",.;!?" for x in w]
+
+    def name(i: int, stop) -> str:
+        j = i + 1
+        while j < n and not end[j] and not stop(j): j += 1
+        while j > i + 1 and k[j - 1] in ("please", "now", "today", "tomorrow"): j -= 1
+        return " ".join(w[i:j])[:60]
+    ends = lambda j: k[j] in STOP or k[j][0].isdigit() or k[j:j + 2] == ["in", "the"]      # noqa: E731
+    ok = lambda i: i < n and not end[i]      # noqa: E731
+    a = next((name(i + 1, lambda j: k[j] in ("to", "at", "by", "today", "tomorrow", "now")) for i in range(n) if k[i] == "from" and ok(i + 1)), "")
+    for i in range(n - 2):
+        if k[i + 1] in ("se", "से") and any(x.startswith(GOES[:3]) for x in (k[i + 3:i + 5] if k[i + 3:i + 4] == ["tak"] else k[i + 3:i + 4])): return w[i], w[i + 2]
+    going = False
+    for i in range(n):                                                      # "go to Erode", "be in Erode", "a parcel to Salem"
+        if going and k[i] in AFTER_GO and ok(i + 1) and not k[i + 1][0].isdigit():
+            i += 2 if k[i + 1] == "the" and ok(i + 2) else 1
+            return a, name(i, ends)
+        going = k[i] not in (".", "!", "?") and (going or k[i] in GO or k[i:i + 2] in (["drop", "me"], ["take", "me"]))
+    for word, never in (("reach", AFTER_GO - {"to"}), ("to", AFTER_TO)):
+        for i in range(n):
+            if k[i] == word and ok(i + 1) and k[i + 1] not in never: return a, name(i + 1, ends)
+    return a, next((re.sub(r"(?<=.)(?:ku|க்கு)$", "", w[i], flags=re.I)[:60] for i in range(n - 1) if ok(i) and k[i + 1].startswith(GOES)), "")
 
 def find(db: Session, u: M.User, q: str, at: "F.Pt | None") -> "F.Pt | None":
     """The place in our own map data: an area or a town of that name first, else the nearest place that starts like it. None: not found."""

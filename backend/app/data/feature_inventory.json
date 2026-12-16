@@ -215,6 +215,20 @@
     "place": "Hush chat",
     "status": "development"
   },
+  "shopTimesShown": {
+    "name": "Times of an order",
+    "purpose": "The buyer, the driver and the store see about when an order is ready, picked up and there, how late it is, and the real times afterwards. Nothing is shown when it isn't known",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
+  "shopHandCode": {
+    "name": "Store's hand-over code",
+    "purpose": "The driver types the store's 4 digits at the pick up, so the packet goes to the right driver. Which orders need a code is set in admin under All times in one place. Staff never see a code",
+    "category": "future",
+    "place": "The shop",
+    "status": "development"
+  },
   "liftRing": {
     "name": "Lift requests that ring",
     "purpose": "A new lift or parcel request rings on the phones of drivers on duty until somebody answers or the time ends. It works without the shop. No name or place on a locked phone",
@@ -241,6 +255,13 @@
     "purpose": "The buyer sees the driver on a map while the order is on the way. Only the newest place is kept, and it is gone when the job ends",
     "category": "future",
     "place": "The shop",
+    "status": "development"
+  },
+  "sharedBoard": {
+    "name": "Shared board",
+    "purpose": "People of a chat, a call or a class draw together on one board: pen, colours, text, undo, and saving it as a picture. Only their phones can open the drawing",
+    "category": "future",
+    "place": "A chat, a call or a class",
     "status": "development"
   },
   "liveLocation": {

@@ -169,6 +169,8 @@ def open_case(db: Session, a: M.User, about: str, rid: str, kind: str, mistake: 
     if (kind == "hide") != (about in ("product", "link")) and kind != "warning": raise HTTPException(400, "This can't be done here")
     db.get(M.User, person, with_for_update={"key_share": True}, populate_existing=True)      # one case at a time for one person
     if same := next((c for c in db.scalars(select(C).where(C.about == about, C.about_id == rid, C.state.in_(("open", "answered")))) if not is_note(c) and kind_of(c) == kind and (kind != "warning" or mistake_of(c) == mistake and c.at > M.now_ms() - DAY)), None): raise HTTPException(409, f"There is already an open one: {same.id}")
+    if order and (same := next((c for c in db.scalars(select(C).where(C.person_id == person, C.state.in_(("open", "answered", "decided")))) if not is_note(c) and c.steps[0].get("order") == order and mistake_of(c) == mistake and (kind_of(c) == kind or {kind_of(c), kind} == {"warning", "money"})), None)):
+        raise HTTPException(409, f"This mistake in this order has a case already: {same.id}. One mistake counts once")
     proof = proof_of(db, order, person) if order else []; r = rules(db); had = warnings(db, person, about, rid); n = len(had); most = None
     if kind == "money":
         most = r["most"].get(mistake)

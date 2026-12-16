@@ -8,6 +8,7 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "AllBusiness",      # Growth 05 (businessList OFF)
     "ShopCase", "ShopCases",
     "LunchWeek", "RjiAds", "ShopHome",
     "ShopPlans", "ShopStoreOrder",      # the store's plan; an order that rings
@@ -16,7 +17,7 @@ APP_ROUTES = {
     "PostAlerts",      # who I hear about (more_glow.py, mobile/src/screens/extras/index.ts)
     "ShopBrands", "ShopMyBanners", "MyDayJars",      # the shop's brand check and store banners, savings jars (extras/index.ts)
     "LearnRouteHome", "LearnRouteList", "LearnRouteDetail",      # R186 Learn Route (App.tsx STACK)
-    "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
+    "FamilyAlert", "ShopVisit", "ShopVisits", "WinBack", "WinBackOffers", "MessagePlans", "BusinessMessages", "BusinessWeek", "PetPlan",      # familyShield, bizQrVisits, bizWinBack, petRoutine (extras/index.ts)
     "ShopPrints", "ShopBookings",      # shop_print.py: the customer's jobs and the store's
     "OneTap", "OneTapShop",      # onetap_requests.py: the person's requests, the business's
     "BusinessComplain", "BusinessCases", "OwnApp", "OwnFamily",      # own_apps.py, own_people.py: our own apps (extras/index.ts)

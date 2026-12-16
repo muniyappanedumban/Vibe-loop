@@ -36,6 +36,7 @@ export const keep = {
   orders: (id: string, state: string, q: string, cursor?: string | null) => call<{ items: StoreOrder[]; counts: Record<string, number>; next: string | null }>('GET', at(id, `/orders${ask({ state, q: q.trim(), cursor })}`)),
   order: (id: string, part: string) => call<StoreOrder>('GET', at(id, `/orders/${e(part)}`)),
   step: (id: string, part: string, step: string, b: { why?: string; code?: string; media?: string[]; key: string }) => call<StoreOrder>('POST', at(id, `/orders/${e(part)}/${step}`), b),
+  handCode: (id: string, part: string) => call<Pick<StoreOrder, 'handCode' | 'handStuck' | 'times' | 'needs'>>('POST', at(id, `/hand-code/${e(part)}`)),
   answer: (id: string, part: string, problem: string, b: { text: string; agree: boolean }) => call<StoreOrder>('POST', at(id, `/orders/${e(part)}/problem/${e(problem)}/answer`), b),
   sortPhotos: (id: string, urls: string[]) => call<{ groups: string[][] }>('POST', at(id, '/photos/sort'), { urls }, 60000),
   look: (id: string, b: { url: string; back: string; bright: boolean }) => call<{ url: string }>('POST', at(id, '/photos/look'), b, 60000),

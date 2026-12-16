@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Text } from 'react-native';
 import { C, S, T } from '../theme/tokens';
 import { Btn, Header, Screen } from './UI';
+import { OrderOnTop } from '../shop/WaitingOrder';
 import { call, online, useSession } from '../lib/api';
 import { useConfig } from '../lib/config';
 import { gamesOn } from '../lib/games';
@@ -15,7 +16,7 @@ export function withMyGame(route: string, routes: Record<string, string>, Game: 
     useEffect(() => { if (!games || loaded || !account || !online()) return; let live = true;
       call<any>('GET', '/games/registry').then(r => { if (live && useSession.getState().activeId === account) tookRegistry(Array.isArray(r) ? r : r?.items ?? []); }).catch(() => {}); return () => { live = false; }; }, [games, loaded, account]);
     const off = routeOff(route, routes, mine);
-    if (!games || !off.length) return <Game {...props} />;
+    if (!games || !off.length) return <OrderOnTop><Game {...props} /></OrderOnTop>;
     const on = async () => { if (busy) return; setBusy(true); setErr(null); const who = account;
       try { for (const id of off) { await call('PUT', `/me/games/${id}`, { on: true }); if (useSession.getState().activeId !== who) return; tookOne(id, true); } } catch (e: any) { setErr(e?.message ?? 'Not changed'); } finally { setBusy(false); } };
     return <Screen><Header title="Game" /><Text style={T.body}>You turned this game off.</Text>

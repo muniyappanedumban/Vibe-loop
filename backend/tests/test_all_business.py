@@ -13,7 +13,7 @@ def ok(r, code=200): assert r.status_code == code, r.text[:300]; return r.json()
 def world(client, riya, monkeypatch):
     for k in ("businessList", "travel", "travelMap", "travelNearMe"): monkeypatch.setitem(BASE["features"], k, True)
     monkeypatch.setattr(T, "hidden_kinds", lambda *a: {"bar"})
-    monkeypatch.setattr(AB, "_checked", lambda db, orgs=None, owner=None: {"org1": "Meena Foods"} if owner == "usr_riya" or "org1" in (orgs or []) else {})
+    monkeypatch.setattr(AB, "_checked", lambda db, orgs=None, owner=None, me="": {} if me == "usr_blocked" else {"org1": "Meena Foods"} if owner == "usr_riya" or "org1" in (orgs or []) else {})
     with SessionLocal() as db:
         db.execute(delete(M.KV).where(M.KV.ns.in_((AB.CLAIM, AB.AWAY, AB.HID, AB.MINE)))); db.execute(delete(T.TravelPlace).where(T.TravelPlace.area == "Testpur"))
         db.merge(GeoDistrict(id="TN:testpur", state_code="TN", name="Testpur")); db.merge(GeoPin(pin="699901", state_code="TN", district_id="TN:testpur", office="Testpur", lat=9.01, lng=78.01))
@@ -35,7 +35,9 @@ def test_mine_and_away(world, admin):
     with SessionLocal() as db:
         a = db.scalar(select(M.User).where(M.User.role == "owner")); rows = AB.read(db, a, SA.Ask(SA.Where()))["rows"]; rid = next(r["id"] for r in rows if r["cells"][0] == "Anbu Mess"); assert {x["key"] for x in AB.one(db, a, rid)["actions"]} == {"yes", "no"}
         AB.act(db, a, rid, "yes", "The licence shows it", {}); db.commit(); assert [x["key"] for x in AB.one(db, a, rid)["actions"]] == ["no"]
-    assert next(x for x in ok(c.get("/business-list?pin=699901", headers=h))["items"] if x["id"] == "bt1")["claimed"] == {"id": "org1", "name": "Meena Foods"}; ok(c.post("/business-list/bt1/mine", json={"note": "also mine"}, headers=h), 409)
+    assert next(x for x in ok(c.get("/business-list?pin=699901", headers=h))["items"] if x["id"] == "bt1")["claimed"] == {"id": "org1", "name": "Meena Foods"}
+    with SessionLocal() as db: assert AB.claimed(db, ["bt1"], "usr_blocked") == {} and AB.claimed(db, ["bt1"], "usr_riya")      # a block hides the name: business_site.businesses(uid)
+    ok(c.post("/business-list/bt1/mine", json={"note": "also mine"}, headers=h), 409)
     ok(c.post("/business-list/bt2/remove", json={"why": "home"}, headers=h))
     with SessionLocal() as db:
         a = db.scalar(select(M.User).where(M.User.role == "owner")); AB.act(db, a, "bizremove|bt2:usr_riya", "yes", "It is a home", {}); db.commit()
@@ -46,4 +48,28 @@ def test_mine_and_away(world, admin):
 def test_my_lists_and_off(world, monkeypatch):
     c, h = world; it = [{"type": "place", "id": "bt1", "name": "Anbu Mess"}]; l = ok(c.put("/business-lists/new", json={"name": "To call", "items": it * 2}, headers=h))["items"][0]; assert len(l["items"]) == 1
     ok(c.put(f"/business-lists/{l['id']}", json={"name": "Done", "items": []}, headers=h)); ok(c.put("/business-lists/nope", json={"name": "x", "items": []}, headers=h), 404); monkeypatch.setitem(BASE["features"], "businessList", False)
-    ok(c.get("/business-list?pin=699901", headers=h), 404); assert ok(c.get("/business-lists", headers=h))["items"][0]["name"] == "Done"; assert ok(c.delete(f"/business-lists/{l['id']}", headers=h))["items"] == []
+    ok(c.get("/business-list?pin=699901", headers=h), 404); assert ok(c.get("/business-lists", headers=h))["items"][0]["name"] == "Done"; left = ok(c.delete(f"/business-lists/{l['id']}", headers=h)); assert left["items"] == []
+
+
+def _more(*ps):
+    with SessionLocal() as db:
+        for i, n, k, la, hrs in ps: db.add(T.TravelPlace(id=i, area="Testpur", name=n, kind=k, cell="{}:{}".format(*T._cell(la, 78.01)), lat=la, lng=78.01, hours=hrs))
+        db.commit()
+
+def test_open_now_once_and_every_kind(world):
+    """Only places that say their hours count as open; a point and a building of one shop are one line; schools, repairs and offices are there."""
+    c, h = world; _more(("bt6", "Selvi Stores", "shop", 9.0123, ""), ("bt7", "Day And Night Garage", "repair", 9.01, "24/7"), ("bt8", "Vaigai Tailors", "tailor", 9.01, ""), ("bt9", "Selvi Stores", "shop", 9.03, ""))
+    assert names(c, h, "district=TN:testpur") == ["Anbu Mess", "Day And Night Garage", "Selvi Stores", "Vaigai Tailors"] or names(c, h, "lat=9.01&lng=78.01&km=25").count("Selvi Stores") == 2      # 2 km away: another shop
+    assert names(c, h, "pin=699901&open=true") == ["Day And Night Garage"] and names(c, h, "pin=699901&kind=repair") == ["Day And Night Garage"] and names(c, h, "pin=699901&kind=wear") == ["Vaigai Tailors"]
+    assert {"learn", "repair", "office", "wear"} <= {k["key"] for k in ok(c.get("/business-list?pin=699901", headers=h))["kinds"]}
+
+def test_a_proof_photo_is_for_staff_only_and_goes_with_the_answer(world, admin):
+    import base64
+    c, h = world; png = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="); url = ok(c.post("/media", files={"file": ("a.png", png, "image/png")}, headers=h))["url"].split("?")[0]
+    assert c.post("/business-list/bt1/mine", json={"note": "Not my photo", "photo": "/media/" + "f" * 32 + ".png"}, headers=h).status_code >= 400
+    ok(c.post("/business-list/bt1/mine", json={"note": "The board over the door", "photo": url}, headers=h)); uses = lambda db: db.scalar(select(M.MediaUse).where(M.MediaUse.place == "bizclaim"))
+    with SessionLocal() as db:
+        a = db.scalar(select(M.User).where(M.User.role == "owner")); other = db.scalar(select(M.User).where(M.User.id.notin_([a.id, "usr_riya"]), M.User.role.notin_(("owner", "admin")))); ref = uses(db).ref_id; rid = "bizclaim|" + ref
+        assert AB.one(db, a, rid)["pictures"] and AB.may_see(db, a, ref) and AB.may_see(db, db.get(M.User, "usr_riya"), ref) and not AB.may_see(db, other, ref)
+        AB.act(db, a, rid, "no", "It is another shop", {}); db.commit(); assert uses(db) is None and "photo" not in db.get(M.KV, ("bizclaim", ref)).value
+    assert "/media/" not in str(ok(c.get("/business-list/asked", headers=h)))

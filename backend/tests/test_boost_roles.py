@@ -170,7 +170,10 @@ def _doors(root):
 SHOP_DOORS = [
     # read by vibeloop9, 16 Dec: shop_book._mine (the booking's own customer, or its store's people); a parcel is its sender's own (the key begins with their id), and a store's number in it goes through shop_base.store_of
     "shop_book.py:calendar /shop/bookings/{bid}/calendar.ics", "shop_parcels.py:book /shop/parcels", "shop_parcels.py:see /shop/parcels/ways", "shop_parcels.py:sent /shop/parcels/{pid}/sent",
+    # read by vibeloop7, 16 Dec: ad pictures of the store's own products; _store asks shop_base.store_of with the "products" role, then the switches
+    "shop_many_pictures.py:make /shop/stores/{sid}/many-pictures", "shop_many_pictures.py:may /shop/stores/{sid}/many-pictures",
     # read by vibeloop1, 16 Dec: each asks shop_base.store_of first (the store's own people, the same 404 for everybody else)
+    # read by vibeloop9, 16 Dec: both start with _store, which is shop_base.store_of with the "products" role; only products of that store are taken
     "own_raji.py:grow /shop/stores/{sid}/grow", "own_raji.py:one_list /shop/stores/{sid}/one-list", "shop_banners.py:pay /shop/stores/{sid}/banners/{bid}/pay", "shop_banners.py:report /shop/stores/{sid}/banners/report",
     "own_apps.py:jobs /own-jobs", "own_apps.py:join /own-apps/{aid}/join", "own_apps.py:step /own-jobs/{jid}/{step}", "photo_paper_extras.py:film /media/moving/{name}", "routes_media.py:serve /media/{name}",
     "routes_shop.py:add_repeat /shop/repeats", "routes_shop.py:patch_repeat /shop/repeats/{rid}", "routes_shop_store.py:add_many /shop/stores/{sid}/products/many", "routes_shop_store.py:add_product /shop/stores/{sid}/products",
@@ -197,6 +200,8 @@ SHOP_DOORS = [
     "shop_store_tools.py:kitchen /shop/stores/{sid}/kitchen", "shop_store_tools.py:look /shop/stores/{sid}/photos/look", "shop_store_tools.py:names /shop/stores/{sid}/names",
     "shop_store_tools.py:read_it /shop/stores/{sid}/products/read", "shop_store_tools.py:read_list /shop/stores/{sid}/list/read", "shop_store_tools.py:sort_photos /shop/stores/{sid}/photos/sort",
     "shop_store_tools.py:today /shop/stores/{sid}/today",
+    # read by vibeloop6, 16 Dec: shop_base.store_of with the "orders" role first, then the order must be that store's
+    "shop_order_times.py:new_code /shop/stores/{sid}/hand-code/{pid}",
 ]
 
 def test_every_other_door_to_a_business_is_under_business():
@@ -209,6 +214,8 @@ def test_every_other_door_to_a_business_is_under_business():
     check (biz_access); this static test is a second net."""
     seen = _doors(pathlib.Path(B.__file__).parent)
     assert seen == sorted([*SHOP_DOORS,
+        # message plans (vibeloop3): _seat asks the role for campaigns.write at each call; the admin ones ask the staff right
+        "biz_plan.py:decide /admin/message-plans/{owner}/{pid}/{what}", "biz_plan.py:desk /admin/message-plans", "biz_plan.py:drop /me/message-plans/{pid}", "biz_plan.py:one /me/message-plans/{pid}", "biz_plan.py:plans /me/message-plans", "biz_plan.py:set_rules /admin/message-plans", "biz_plan.py:step /me/message-plans/{pid}/{what}", "biz_plan.py:write /me/message-plans/{pid}",
         "marketplace.py:create /briefs",
         "routes_leadforms.py:export_csv /lead-forms/{fid}/export.csv",
         "routes_leadforms.py:export_file /lead-forms/{fid}/export.{fmt}",

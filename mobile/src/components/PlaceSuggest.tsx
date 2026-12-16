@@ -11,7 +11,7 @@ import { addReady, fixReady, SuggestKind } from '../lib/cityMap';
 type At = { lat: number; lng: number };
 const SENT = () => $t('app.components.PlaceSuggest.sent', 'Sent to our team. It shows on the map after they check it.');
 
-export function AddPlace({ side, kinds, at }: { side: string; kinds: SuggestKind[]; at: At }) {
+export function AddPlace({ side, kinds, at, where }: { side: string; kinds: SuggestKind[]; at: At; /** instead of "Move the map …" */ where?: string }) {
   const [open, setOpen] = useState(false); const [name, setName] = useState(''); const [kind, setKind] = useState(''); const [busy, setBusy] = useState(false); const [msg, setMsg] = useState<string | null>(null);
   const send = () => { if (busy || !addReady(name, kind)) return; setBusy(true); setMsg(null);
     call('POST', `/travel/map/suggest?side=${side}`, { what: 'add', name: name.trim(), kind, lat: at.lat, lng: at.lng })
@@ -20,7 +20,7 @@ export function AddPlace({ side, kinds, at }: { side: string; kinds: SuggestKind
     {msg ? <Text style={[T.small, { marginTop: 6 }]} accessibilityLiveRegion="polite">{msg}</Text> : null}</View>;
   return <Card style={{ marginTop: S.sm }}>
     <Text style={T.h3}>{$t('app.components.PlaceSuggest.add', 'Add a missing place')}</Text>
-    <Text style={[T.small, { marginBottom: S.sm }]}>{$t('app.components.PlaceSuggest.where', 'Move the map so the place is in the middle, then fill this in.')}</Text>
+    <Text style={[T.small, { marginBottom: S.sm }]}>{where ?? $t('app.components.PlaceSuggest.where', 'Move the map so the place is in the middle, then fill this in.')}</Text>
     <Field placeholder={$t('app.components.PlaceSuggest.name', 'Name of the place')} value={name} onChangeText={setName} maxLength={120} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: S.sm }}>{kinds.map(k => <Chip key={k.kind} label={k.name} active={kind === k.kind} onPress={() => setKind(k.kind)} />)}</View>
     {msg ? <Text style={[T.small, { marginTop: 6 }]} accessibilityLiveRegion="polite">{msg}</Text> : null}

@@ -127,7 +127,7 @@ import { ReachOverview } from './pages/ReachOverview';
 import { MonetizationEligibility } from './pages/MonetizationEligibility';
 import { BoostsDesk } from './pages/BoostsDesk';
 import { FinanceLedger } from './pages/FinanceLedger';
-import { FinanceStatements, MoneyPages } from './pages/FinanceHome';
+import { FinanceRepeating, FinanceStatements, MoneyPages } from './pages/FinanceHome';
 import { PayReady } from './pages/PayReady';
 import { BankCheck, ExpectedPayouts, MoneyFiles, PayEvents } from './pages/PayEvents';
 import { AllKeys } from './pages/AllKeys';
@@ -2795,6 +2795,7 @@ function FinancePage() {
       <MoneyPages />
       <PayReady />
       <PayEvents />
+      <FinanceRepeating />
       <FinanceStatements />
       <MoneyFiles />
       <ExpectedPayouts /><BankCheck />

@@ -348,6 +348,8 @@ def part_json(db: Session, o: O, p: P, s: S.ShopStore, me: M.User, full: bool = 
     out = {"id": p.id, "orderId": o.id, "number": o.number, "at": p.at, "way": o.way, "payWay": o.pay_way, "payState": o.pay_state, "state": p.state, "stateAt": p.state_at, "service": p.service, "answerBy": p.answer_by, "laterAt": o.later_at, "total": p.total or 0, "buyer": who, "town": pl.get("town") or None if p.service != "collect" else None,
            "lines": [{"id": l.id, "productId": l.product_id, "name": l.name, "variant": l.variant or None, "picture": l.picture, "qty": l.qty, "price": l.price, "combo": l.combo} for l in ls], "next": next_of(o, p, s), "collectCash": OR.store_total(o, p, OR.parts_of(db, o)[0].id == p.id) if o.pay_way == "cash" and not off else None}
     if full:
+        from .shop_order_times import for_store
+        out |= for_store(db, me, o, p, s)
         out |= {"address": {"name": a.get("name", ""), "text": a.get("text", ""), "pin": pl.get("pin", ""), "phone": a.get("phone") if calls else None, "lat": pl.get("lat"), "lng": pl.get("lng")} if a else None, "callOnArrival": o.call_on_arrival, "steps": [{"state": x["to"], "at": x["at"], "why": x.get("why")} for x in p.steps or []],
                 "photos": [{"step": x.step, "url": B.shown(db, me, x.media_url), "at": x.at} for x in db.scalars(select(S.ShopProof).where(S.ShopProof.part_id == p.id, S.ShopProof.gone_at.is_(None)).order_by(S.ShopProof.at))],
                 "problems": [{"id": r.id, "what": r.what, "text": r.text, "media": [B.shown(db, me, m) for m in r.media], "want": r.want, "state": r.state, "answer": r.answer or None, "lineId": r.line_id, "at": r.at} for r in db.scalars(select(S.ShopProblem).where(S.ShopProblem.part_id == p.id).order_by(S.ShopProblem.at))]}
@@ -381,8 +383,11 @@ def step(sid: str, pid: str, step: Literal["accept", "refuse", "packed", "picked
     if to not in next_of(o, p, s) and to != "cancelled": raise HTTPException(409, "This can't be done now. Open the order again to see what can")
     if to == "packed" and not b.media: raise HTTPException(422, "Add a photo of the packed order")
     if to == "delivered":
-        sealed = p.collect_code if p.service == "collect" else p.door_code
-        if p.service == "collect" or b.code or not b.media:      # collecting always needs the code; at the door the code or a photo
+        from .shop_order_times import needs
+        sealed = p.collect_code if p.service == "collect" else p.door_code; n = needs(p)
+        if not (n["collect"] if p.service == "collect" else n["door"]):      # the admin's rule when it was ordered: no code, so a photo
+            if not b.media: raise HTTPException(422, "Add a photo")
+        elif p.service == "collect" or b.code or not b.media:      # collecting always needs the code; at the door the code or a photo
             if p.code_tries >= B.rule(db, "codeTries", s): raise HTTPException(409, "Too many wrong codes. Ask LoopVib staff")
             if not b.code or not sealed or not secrets.compare_digest(b.code, decrypt(sealed)): p.code_tries += 1; db.commit(); raise HTTPException(400, "That is not the buyer's code")
     if b.media: OR.proof(db, p.id, to, b.media, u)

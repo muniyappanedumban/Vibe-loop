@@ -227,3 +227,14 @@ def test_warnings_count_per_store_and_for_the_days_the_admin_sets(client, admin,
             assert db.get(S.ShopStore, sid).state == "open"
     finally:
         with SessionLocal() as db: kv_put(db, "shop", "mistakes", before or {}); db.commit()
+
+def test_one_mistake_in_one_order_counts_once(client, shop, order):
+    d, part = order["driver"], order["part"]; a, b, c = staff(3)
+    with SessionLocal() as db:
+        ask = lambda kind, m, ref=part, **f: K.open_case(db, db.get(M.User, a), "driver", d, kind, m, "It happened", order=ref, **f)      # noqa: E731
+        kv_put(db, "shop", "mistakes", {"most": {"damage": 6000, "left_job": 6000}}); two_warnings(db, K, a, "driver", d, "damage", order=part); w = K.warnings(db, d, "driver", d); assert len(w) == 1
+        w[0].at -= 2 * K.DAY; db.commit(); refuses(db, 409, lambda: ask("warning", "damage"))      # a day later it is still the same mistake
+        two_warnings(db, K, a, "driver", d, "damage"); refuses(db, 409, lambda: ask("money", "damage", amount=100))      # warned for it: not paid for as well
+        m = ask("money", "left_job", amount=100); K._step(m, "ok", d); db.commit(); K.decide(db, db.get(M.User, b), m, True, R); db.commit(); mid = m.id; refuses(db, 409, lambda: ask("money", "left_job", amount=100))      # and never paid twice
+        m = db.get(S.ShopCase, mid); K._step(m, "appeal", d); m.state = "answered"; db.commit(); refuses(db, 409, lambda: ask("money", "left_job", amount=100))      # also while the objection waits
+        K.decide(db, db.get(M.User, c), db.get(S.ShopCase, mid), False, R); db.commit(); assert ask("money", "left_job", amount=100).state == "open"; db.rollback()      # taken back: it can be looked at again

@@ -18,12 +18,14 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .config_resolver import BASE
 from .db import get_db
+from .feature_registry import META
 from . import models as M
 from .kvutil import kv_lock
 from .security import current_user, proved_within
 
 router = APIRouter()
 BASE["features"].setdefault("duressPin", False)
+BASE["features"].setdefault("quickHide", False); META.setdefault("quickHide", ("both", "vibeloop8", "privacy", []))      # two fingers, three quick taps: the app covers itself and locks (all in the app, lib/quickHide)
 NS, NS_S, FRESH_S, SIGN_OUT_EVERY_MS = "duress", "duressS", 600, 3_600_000
 def sid_of(db: Session) -> str | None: return db.info.get("vl_sid")   # set by security._auth on the request's DB session
 _DUMMY_SALT = os.urandom(16)

@@ -125,13 +125,14 @@ class At(BaseModel): lat: float = Field(ge=6, le=38, allow_inf_nan=False); lng: 
 @router.put("/lift/orders/{oid}/place")
 def place(oid: str, b: At, u: M.User = Depends(write_limit("shop_place")), db: Session = Depends(get_db)):
     """The driver's phone, from an hour before the beginning until the end. The old point is overwritten; the end of the order takes the last one away (lift.move)."""
+    from .lift_times import first_point
     o = F._of(db, u, oid, "driver"); now = M.now_ms()
     if o.state not in ("booked", "here", "riding") or o.begin_at > now + F.HOUR or not D._places(db, u): o.live = None; db.commit(); return {"live": False}
     was = o.live or {}; far = 0; told = was.get("turned")
     if o.state == "riding" and o.trip_id and (t := db.get(T, o.trip_id)):
         far = (was.get("off") or 0) + 1 if off_way(t.line, b.lat, b.lng, rule(db, "liftOffM", place={"state": o.state_code, "district": o.district})) else 0
         if far >= AWAY and not told: told = now; F.tell(db, o.person_id, "The way changed", "Your driver takes another way than the one shown. Look at the map, or press Help in danger", o.id); F.tell(db, u.id, "You left the shown way", "The person was told. A block on the road? Tell them in the chat", o.id, "LiftWork")
-    o.live = {"lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": now, **({"off": far} if far else {}), **({"turned": told} if told else {})}; db.commit(); return {"live": True, "turned": told}
+    o.live = {"lat": round(b.lat, 5), "lng": round(b.lng, 5), "at": now, **({"off": far} if far else {}), **({"turned": told} if told else {})}; first_point(o, now); db.commit(); return {"live": True, "turned": told}
 
 
 # ---------------------------------------------------------------- my driver day
