@@ -1463,6 +1463,7 @@ from . import maker; app.include_router(maker.router)  # Design maker + Story ma
 from . import design_library; app.include_router(design_library.router)  # ready-made designs for the Design maker (features.designLibrary, OFF)
 from . import trip_go; app.include_router(trip_go.router)  # ways to go between two places, without any key (features.travelGo, OFF)
 from . import city3d; app.include_router(city3d.router)  # VibeMap in 3D and map videos (features.travelCity3d, travelMapVideo, OFF)
+from . import ad_pictures; app.include_router(ad_pictures.router)  # Ad pictures and short ad videos (features.adPictures, adPictureVideo, OFF)
 from . import maker_video; app.include_router(maker_video.router)  # Story slides as a 60-second video (features.storyVideo, OFF)
 from . import biz_stamps; app.include_router(biz_stamps.router)  # Stamp card for a shop's customers (features.bizStampCard, OFF)
 from . import family_shield, biz_winback, biz_visits  # Family Scam Shield, Win back, QR to shop visits (features.familyShield, bizWinBack, bizQrVisits, all OFF)

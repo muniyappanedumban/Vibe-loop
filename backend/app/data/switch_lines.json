@@ -2843,6 +2843,14 @@
     "line": "A business gets a ready plan of posts for Indian festivals. Only dates checked below are shown.",
     "name": "Business tools: Festival planner"
   },
+  "adPictures": {
+    "line": "One sentence, with or without a photo, becomes ad pictures in several sizes, with the person's own words and price.",
+    "name": "Ad pictures"
+  },
+  "adPictureVideo": {
+    "line": "The same ad picture as a short video, 5 to 30 seconds, with or without sound. Made on our server, one at a time. Needs Ad pictures.",
+    "name": "Ad pictures: short videos"
+  },
   "adsOffer": {
     "line": "A business turns a photo and a price into a poster, then a post, a story or an ad.",
     "name": "Business tools: One-tap offer maker"

@@ -30,7 +30,7 @@ export const APP_SCREENS: string[] = [
   'SecretSanta', 'SecurityCenter', 'Settings', 'SettingsHub', 'ShareToChat', 'SharedBudget', 'SharedNotesPad', 'ShoutoutSwap', 'SignIn',
   'SilentCheck', 'SkillSwapBoard', 'SnapView', 'Sparks', 'SpeakUp', 'Spotlight', 'Constellation', 'VibeArchive', 'VibeCapsules', 'VibeFlow', 'VibeSphere', 'VibeCircle', 'VibeBridge', 'VibeStage', 'VibeId', 'VibeTrace', 'SpotlightWall', 'Starred', 'Stash', 'StatusCompose', 'StatusView',
   'StreakGarden', 'StudioTools', 'StudyNotesExchange', 'StudySprint', 'SunriseNotes', 'ThankYouStories', 'ThrowbackThursday', 'TimeLockPolls',
-  'TimeZoneBoard', 'TongueSwap', 'TownRoom', 'Towns', 'TravelGuide', 'TravelList', 'WaysToGo', 'TravelSettings', 'TripPlanner', 'Trips', 'Trust', 'TwoFactor', 'YourActivity', 'ElderMode',
+  'TimeZoneBoard', 'TongueSwap', 'TownRoom', 'Towns', 'TravelGuide', 'TravelList', 'WaysToGo', 'AdPictures', 'TravelSettings', 'TripPlanner', 'Trips', 'Trust', 'TwoFactor', 'YourActivity', 'ElderMode',
   'TwoTruthsGame', 'Vault', 'VibeMeter', 'VibePulse', 'VibeSwap', 'Vibes', 'VideoTimeline', 'VoteToPin', 'WakeUpBuddy', 'Wallet', 'WanderLists',
   'WatchQueue', 'Wellbeing', 'WishShelf', 'WorkoutPair',
   'HushPerson', 'WhatOthersSee', 'WhoFindsMe', 'InviteLink', 'MyDay', 'MyDayActivities', 'MyDayActivity', 'MyDayCalendar', 'MyDayFood', 'MyDayHabits', 'MyDayMove', 'MyDayPlanner', 'MyDayQuick', 'MyDayRecipes', 'MyDayReminders', 'MyDaySleep', 'MyDayVibe', 'MyDayWorkouts', 'MyDayYoga', 'SoundSettings', 'PlayerSettings', 'PhoneVideos',

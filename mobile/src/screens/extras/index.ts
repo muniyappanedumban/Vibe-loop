@@ -460,3 +460,5 @@ Object.assign(ADDON_SCREENS, { OldMoods });
 import { WhatOthersSee, WhoFindsMe } from '../ProfileParts';      // what others see of me, who can find me (profile_parts.py, OFF)
 import { HushPerson } from '../../chat/screens/HushPerson';
 Object.assign(ADDON_SCREENS, { WhatOthersSee, WhoFindsMe, HushPerson });
+import { AdPictures } from '../AdPictures';      // ad pictures and short ad videos (ad_pictures.py; adPictures and adPictureVideo, OFF)
+Object.assign(ADDON_SCREENS, { AdPictures });

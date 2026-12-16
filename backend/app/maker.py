@@ -23,8 +23,9 @@ from .ratelimit import write_limit
 from .security import audit, current_user
 
 router = APIRouter(tags=["maker"])
-TOOLS = ("design", "story", "photo", "style")
-SWITCH = {"design": "designMaker", "story": "storyMaker", "photo": "photoMaker", "style": "myStyle"}
+TOOLS = ("design", "story", "photo", "style", "adpic", "advid")
+SWITCH = {"design": "designMaker", "story": "storyMaker", "photo": "photoMaker", "style": "myStyle", "adpic": "adPictures", "advid": "adPictureVideo"}      # ad pictures and ad videos: ad_pictures.py
+MONTHLY = ("adpic", "advid")      # these two can also have a limit for the month
 LINK = "makerFromLink"; LIBRARY = "designLibrary"      # the ready-made designs: design_library.py
 OUTPUTS = {"map": "storyMap", "timeline": "storyTimeline", "quiz": "storyQuiz", "comic": "storyComic"}      # what a story can become besides slides; each needs storyMaker too
 KEYS = (*SWITCH.values(), LINK, *OUTPUTS.values(), "storyVideo", LIBRARY, "photoVideo")      # the video itself: maker_video.py
@@ -37,9 +38,9 @@ WRITE = perm("config")
 
 def tool_on(db: Session, u: M.User, tool: str) -> bool:
     from .realtime import feature
-    return feature(db, u, "designMaker") if tool == "design" else feature(db, u, "photoMaker") if tool == "photo" else feature(db, u, "myStyle") if tool == "style" else feature(db, u, "storyMaker")      # the names are written out so the switch check can read them
+    return feature(db, u, "designMaker") if tool == "design" else feature(db, u, "photoMaker") if tool == "photo" else feature(db, u, "myStyle") if tool == "style" else feature(db, u, "adPictures") if tool == "adpic" else (feature(db, u, "adPictureVideo") and feature(db, u, "adPictures")) if tool == "advid" else feature(db, u, "storyMaker")      # the names are written out so the switch check can read them
 
-def _tool(v) -> dict:
+def _tool(v, monthly: bool = False) -> dict:
     v = v if isinstance(v, dict) else {}
     n = v.get("freePerDay"); slab = v.get("slab")
     try: slab = slabs.validate(slab) if slab is not None else None
@@ -47,22 +48,30 @@ def _tool(v) -> dict:
     return {"freePerDay": n if isinstance(n, int) and not isinstance(n, bool) and 0 <= n <= 1000 else DEFAULT["freePerDay"],
             "paid": v.get("paid") is True and slab is not None,          # paid without a price is not paid
             "slab": slab, "ads": v.get("ads") is True,
-            "plans": [p for p in (v.get("plans") or []) if p in PLANS] if isinstance(v.get("plans"), list) else []}
+            "plans": [p for p in (v.get("plans") or []) if p in PLANS] if isinstance(v.get("plans"), list) else [],
+            **({"perMonth": m if isinstance(m := v.get("perMonth"), int) and not isinstance(m, bool) and 0 <= m <= 30_000 else 0} if monthly else {})}      # 0 = no limit for the month
 
 def rules(db: Session) -> dict:
     """The admin's rules for both tools. A missing or broken value falls back to the default (5 free a day, not paid, no ads)."""
     r = db.get(M.KV, ("settings", "maker")); v = r.value if r is not None and isinstance(r.value, dict) else {}
-    return {t: _tool(v.get(t)) for t in TOOLS}
+    return {t: _tool(v.get(t), t in MONTHLY) for t in TOOLS}
 
 def day_of(now_ms: int) -> int: return (now_ms + IST_MS) // DAY_MS      # the day turns at midnight in India
 
 def _key(uid: str, tool: str, now_ms: int) -> str: return f"{uid}:{tool}:{day_of(now_ms)}"
 
+def _month(uid: str, tool: str, now_ms: int) -> str:
+    import datetime as dt
+    return f"{uid}:{tool}:m{dt.datetime.fromtimestamp((now_ms + IST_MS) / 1000, dt.timezone.utc):%Y%m}"
+
+def month_used(db: Session, uid: str, tool: str, now_ms: int) -> int:
+    r = db.get(M.KV, ("maker_use", _month(uid, tool, now_ms))); return int((r.value or {}).get("n", 0)) if r is not None else 0
+
 def used(db: Session, uid: str, tool: str, now_ms: int) -> int:
     r = db.get(M.KV, ("maker_use", _key(uid, tool, now_ms))); return int((r.value or {}).get("n", 0)) if r is not None else 0
 
 BUY_READY = True      # the payment side exists (maker_pay.py: service credits). Whether anything is sold NOW is can_buy(); until then the app says "coming later": no price, no 402.
-EXTRA_CODE = {"design": "maker.design_extra", "story": "maker.story_extra", "photo": "maker.photo_extra", "style": "maker.style_extra"}     # one unit = one more finished design / story; spent when /maker/use counts it
+EXTRA_CODE = {"design": "maker.design_extra", "story": "maker.story_extra", "photo": "maker.photo_extra", "style": "maker.style_extra", "adpic": "maker.adpic_extra", "advid": "maker.advid_extra"}     # one unit = one more finished design / story; spent when /maker/use counts it
 
 def can_buy(db: Session, u: M.User, rule: dict) -> bool:
     if not (BUY_READY and rule["paid"]): return False
@@ -85,10 +94,12 @@ def price_of_next(rule: dict, paid_so_far: int) -> int:
 
 def status(db: Session, u: M.User, tool: str, now_ms: int) -> dict:
     rule = rules(db)[tool]; on = tool_on(db, u, tool); n = used(db, u.id, tool, now_ms) if on else 0; free = unlimited(db, u, rule)
-    left = max(0, rule["freePerDay"] - n); buy = on and can_buy(db, u, rule)
+    left = max(0, rule["freePerDay"] - n); most = rule.get("perMonth") or 0; gone = month_used(db, u.id, tool, now_ms) if on and most else 0
+    if most: left = min(left, max(0, most - gone))
+    buy = on and can_buy(db, u, rule)
     return {"on": on, "usedToday": n, "freePerDay": rule["freePerDay"], "freeLeft": None if free else left, "unlimited": free,
             "paid": rule["paid"], "buyReady": buy,
-            "nextPaise": price_of_next(rule, n - rule["freePerDay"]) if buy and not free and not left else 0, "balancePaise": SC.balance(db, u.id)["available"] if buy else 0, "ads": rule["ads"] and not free}
+            "nextPaise": price_of_next(rule, max(0, n - rule["freePerDay"])) if buy and not free and not left else 0, "balancePaise": SC.balance(db, u.id)["available"] if buy else 0, "ads": rule["ads"] and not free, **({"perMonth": most, "monthLeft": None if free or not most else max(0, most - gone)} if tool in MONTHLY else {})}
 
 def outputs(db: Session, u: M.User) -> dict:
     from .realtime import feature
@@ -109,7 +120,7 @@ def mine(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 
 class UseIn(BaseModel):
     """payPaise: the price the person was shown and said yes to; nothing is ever spent without it. idem: one per finished item, so a repeat of the same request pays once."""
-    tool: Literal["design", "story", "photo", "style"]; payPaise: int | None = Field(None, ge=1, le=200_000); idem: str = Field("", max_length=60)
+    tool: Literal["design", "story", "photo", "style", "adpic", "advid"]; payPaise: int | None = Field(None, ge=1, le=200_000); idem: str = Field("", max_length=60)
 
 @router.post("/maker/use")
 def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
@@ -119,16 +130,18 @@ def use(b: UseIn, u: M.User = Depends(current_user), db: Session = Depends(get_d
     from .kvutil import kv_lock
     row = kv_lock(db, "maker_use", key, {"n": 0}); n = int((row.value or {}).get("n", 0))      # two first uses at once: neither fails, both count
     if b.idem and maker_pay.paid(db, u, b.tool, b.idem): return status(db, u, b.tool, now)      # this very one is paid and counted already: the answer was lost on the way
-    if not unlimited(db, u, rule) and n >= rule["freePerDay"]:
-        price = price_of_next(rule, n - rule["freePerDay"]) if can_buy(db, u, rule) else 0
-        if price <= 0: raise HTTPException(429, "Today's free ones are used. More tomorrow.")
+    most = rule.get("perMonth") or 0; month = kv_lock(db, "maker_use", _month(u.id, b.tool, now), {"n": 0}) if b.tool in MONTHLY else None; gone = int((month.value or {}).get("n", 0)) if month is not None else 0
+    if not unlimited(db, u, rule) and (n >= rule["freePerDay"] or (most and gone >= most)):
+        price = price_of_next(rule, max(0, n - rule["freePerDay"])) if can_buy(db, u, rule) else 0
+        if price <= 0: raise HTTPException(429, "This month's free ones are used. More next month." if most and gone >= most else "Today's free ones are used. More tomorrow.")
         if b.payPaise != price: raise HTTPException(402, {"message": "Today's free ones are used", "paise": price, "balancePaise": SC.balance(db, u.id)["available"]})
         maker_pay.charge(db, u, b.tool, EXTRA_CODE[b.tool], price, b.idem)
     row.value = {"n": n + 1}
+    if month is not None: month.value = {"n": gone + 1}
     db.commit(); return status(db, u, b.tool, now)
 
 # ---------------------------------------------------------------- a design as a PDF
-PAGES_MM = {"resume": (210, 297), "invitation": (148, 185), "card": (89, 51), "photo": (127, 127), "slide": (120, 150), "look": (120, 150), "style": (210, 297)}      # A4; a card that fits an envelope; a visiting card; a 5 inch square
+PAGES_MM = {"adpic": (210, 297), "resume": (210, 297), "invitation": (148, 185), "card": (89, 51), "photo": (127, 127), "slide": (120, 150), "look": (120, 150), "style": (210, 297)}      # A4; a card that fits an envelope; a visiting card; a 5 inch square
 PNG_MAX_B64 = 8_000_000; SIDE_MAX = 2600
 
 MORE_PAGES = 9
@@ -160,7 +173,7 @@ def design_pdf(kind: str, pngs: list[bytes]) -> bytes:
 def make_pdf(b: PdfIn, u: M.User = Depends(write_limit("upload_init")), db: Session = Depends(get_db)):
     """One design as a PDF. Counting and paying are /maker/use; this only wraps the picture and keeps nothing."""
     import base64, binascii
-    _need(db, u, "story" if b.kind == "slide" else "photo" if b.kind == "look" else "style" if b.kind == "style" else "design")
+    _need(db, u, "story" if b.kind == "slide" else "photo" if b.kind == "look" else "style" if b.kind == "style" else "adpic" if b.kind == "adpic" else "design")
     if b.kind not in PAGES_MM: raise HTTPException(422, "That page size is not known")
     if b.more and b.kind != "slide": raise HTTPException(422, "Only a story has more than one page")
     if sum(len(x) for x in (b.png, *b.more)) > PNG_MAX_B64: raise HTTPException(413, "Too large. Use fewer slides.")
@@ -198,7 +211,8 @@ class ToolIn(BaseModel):
     freePerDay: int = Field(ge=0, le=1000); paid: bool = False; slab: dict | None = None; ads: bool = False
     plans: list[Literal["plus", "pro", "business", "enterprise"]] = Field(default_factory=list, max_length=4)
 
-class RulesIn(BaseModel): design: ToolIn; story: ToolIn; photo: ToolIn | None = None; style: ToolIn | None = None      # None: as it is
+class MonthIn(ToolIn): perMonth: int = Field(0, ge=0, le=30_000)
+class RulesIn(BaseModel): design: ToolIn; story: ToolIn; photo: ToolIn | None = None; style: ToolIn | None = None; adpic: MonthIn | None = None; advid: MonthIn | None = None      # None: as it is
 
 def overview(db: Session) -> dict:
     from .config_resolver import resolve
@@ -210,7 +224,7 @@ def _price_text(slab: dict) -> str:
     one = {"paid": True, "slab": slab}; p = [price_of_next(one, n) for n in (0, 1, 9, 99)]
     return "free" if not any(p) else ", ".join(f"no. {n} ₹{x / 100:g}" for n, x in zip((1, 2, 10, 100), p))
 
-class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink", "storyMap", "storyTimeline", "storyQuiz", "storyComic", "storyVideo", "designLibrary", "photoVideo"]; on: bool
+class SwitchIn(BaseModel): key: Literal["designMaker", "storyMaker", "photoMaker", "myStyle", "makerFromLink", "storyMap", "storyTimeline", "storyQuiz", "storyComic", "storyVideo", "designLibrary", "photoVideo", "adPictures", "adPictureVideo"]; on: bool
 
 @router.put("/admin/maker/switch")
 def admin_switch(b: SwitchIn, a: M.User = Depends(WRITE), db: Session = Depends(get_db)):
@@ -226,12 +240,13 @@ def admin_put(b: RulesIn, a: M.User = Depends(WRITE), db: Session = Depends(get_
     """A price people pay (turning "paid" on, or another price while it is on) waits for a second finance person, also while maker-checker is off."""
     from . import makerchecker as MC
     v = b.model_dump(); v["photo"] = v["photo"] or rules(db)["photo"]; v["style"] = v["style"] or rules(db)["style"]
+    for t in MONTHLY: v[t] = v[t] or rules(db)[t]
     for t in TOOLS:
         if v[t]["slab"] is not None:
             try: slabs.validate(v[t]["slab"])
             except slabs.SlabError as e: raise HTTPException(422, f"{t}: {e}")
         if v[t]["paid"] and v[t]["slab"] is None: raise HTTPException(422, f"{t}: set a price before turning paid on")
-    was = rules(db); new = {t: _tool(v[t]) for t in TOOLS}
+    was = rules(db); new = {t: _tool(v[t], t in MONTHLY) for t in TOOLS}
     money = [t for t in TOOLS if new[t]["paid"] and (not was[t]["paid"] or was[t]["slab"] != new[t]["slab"])]
     if money and (g := MC.gate(db, a, "policy", "maker.rules", {"rules": v, "seen": was}, 0, "; ".join(f"{t} maker, one more after {new[t]['freePerDay']} free: {_price_text(new[t]['slab'])}" for t in money), always=True)): return g
     db.merge(M.KV(ns="settings", key="maker", value=v))
