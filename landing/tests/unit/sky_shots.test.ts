@@ -4,10 +4,10 @@ import { skyShot } from '../../src/lib/skyShots';
 
 describe('skyShot', () => {
   it('keeps every picture while Skyline is off', () => {
-    expect(skyShot('/screens/drift.jpg', false)).toBe('/screens/drift.jpg');
+    expect(skyShot('/screens/wellbeing.jpg', false)).toBe('/screens/wellbeing.jpg');
   });
   it('swaps a picture that has a Skyline version', () => {
-    expect(skyShot('/screens/drift.jpg', true)).toBe('/screens/skyline/drift.jpg');
+    expect(skyShot('/screens/wellbeing.jpg', true)).toBe('/screens/skyline/wellbeing.jpg');
   });
   it('keeps a picture with no Skyline version, and anything outside /screens', () => {
     expect(skyShot('/screens/not-listed.jpg', true)).toBe('/screens/not-listed.jpg');
