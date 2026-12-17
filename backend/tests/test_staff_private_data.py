@@ -183,6 +183,7 @@ def plant_dispute():
 NOT_OPENED = {          # routes no id opens in this test: the canary says nothing about them. A new one fails the test.
     "/admin/case-files/course/{uid}/{rid}/{name}", "/admin/case-files/special/{uid}/{rid}/{name}",      # like the other case files: one uploaded proof of that case, never message text (test_learn_certificate, test_special_accounts)
     "/admin/case-files/bizpage/{cid}/{name}",      # like the other case files: one uploaded proof of a business page, never message text
+    "/admin/brand-books/{bid}/rows",      # figures of one of our own brands, typed by staff: never a person's message (test_money_book)
     "/admin/special/{uid}/{eid}/month",      # what a special account reached in one month, as numbers; needs the id of one level of one person (test_special_accounts)
     "/admin/team/records/{rid}/bill",      # the bill an employee sent with an expense, one file; needs a sealed file on the disk, opened and written to the audit in test_employees
     # 6a274fcc: each streams ONE uploaded file (MediaFile bytes) that stands in that case's own evidence list; never message text. Opening them

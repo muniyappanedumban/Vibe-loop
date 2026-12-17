@@ -88,7 +88,7 @@ def business(oid: str, req: Request, db: Session = Depends(get_db)):
     rows = db.scalars(select(M.KV).where(live(M.now_ms()), M.KV.key.startswith(oid + ":", autoescape=True)).order_by(kv_ms("at").desc()).limit(10)).all() if resolve(db, None)["features"].get("businessBuzz") is True else []
     when = lambda v: f'<p class="muted">{E(_day(v["startAt"]))}{" · " + E(v["place"]) if v.get("place") else ""}</p>' if v.get("startAt") else ""      # noqa: E731
     news = "".join(f'<div class="card"><p>{E(x.value["text"])}</p>{when(x.value)}</div>' for x in rows)
-    if w: W.seen(db, oid, req); return _own_page(req, oid, c, where, w, news)
+    if w: W.seen(db, oid, req); return _own_page(req, r[0].id, c, where, w, news)
     body = f'<h1>{E(c["name"])}</h1><p class="muted">Verified business{kind(c)} · {E(where)}</p><p>{E(p["about"])}</p>' + (f'<h2>Updates</h2><div class="grid">{news}</div>' if news else "")
     out = S.page(req, f'{c["name"]} · LoopVib', (p["about"] or f'{c["name"]}, a verified business in {where}.')[:200], body, f"/b/{oid}")
     out.headers["Cache-Control"] = "public, max-age=60"; return out      # switched off, or an update removed: not on show for an hour

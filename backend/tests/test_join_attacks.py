@@ -21,6 +21,7 @@ def together(*fs):
     ts = [threading.Thread(target=run, args=x) for x in enumerate(fs)]; [t.start() for t in ts]; [t.join(60) for t in ts]; return out
 
 
+@pytest.mark.timeout(900)   # every address with every method, twice
 def test_a_waiting_account_reaches_nothing_outside_the_list(client, open_):
     """Every address that asks for a sign-in, with every method: uploads, chats, posts, payments, settings."""
     from app.main import app

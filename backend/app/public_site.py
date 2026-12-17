@@ -291,7 +291,7 @@ def home(req: Request):
     ld = [{"@context": "https://schema.org", "@type": "WebSite", "name": "LoopVib", "url": c["base"] + "/", "inLanguage": "en-IN",
            "publisher": {"@id": c["base"] + "/#org"},
            "potentialAction": {"@type": "SearchAction", "target": c["base"] + "/search?q={search_term_string}", "query-input": "required name=search_term_string"}},
-          {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "LoopVib", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
+          {"@context": "https://schema.org", "@type": "MobileApplication", "name": "LoopVib", "operatingSystem": "Android", "applicationCategory": "SocialNetworkingApplication",
            "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}, "description": DESC, "publisher": {"@id": c["base"] + "/#org"}, **({"downloadUrl": c["play"]} if c["play"] else {})},
           {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in asked]}]
     return page(req, "LoopVib: share your world with Glow, talk in private with Hush", DESC, body, "/", ld=ld)

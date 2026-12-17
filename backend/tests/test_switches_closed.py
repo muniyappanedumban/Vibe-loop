@@ -35,7 +35,8 @@ def test_every_key_the_code_asks_is_registered():
     from app import live_location, plan_now, rji_limits, trial_videos      # release 23: each asks one named switch; pay_notices asks these two
     got = open("app/pay_notices.py"); assert {live_location.NAME, plan_now.SWITCH, rji_limits.SWITCH, trial_videos.NAME} | set(re.findall(r'_on\(db, "(\w+)"\)', got.read())) <= known
     from app import rji_pictures as RP; assert {"rjiStudio", *RP.PARTS} <= known      # a picture asks only these
-    from app import creator_income, income; assert {v[1] for v in income.SOURCES.values()} - {"referralIncome", "creatorLevels", "creatorMilestones", "creatorSeasons"} <= known and set(re.findall(r'_(?:on|need)\(db, u, "(\w+)"\)', open(creator_income.__file__).read())) == {"memberTerms", "memberGifts"} <= known      # each way to earn asks its own switch
+    from app import creator_income, income; text = open(creator_income.__file__).read()
+    assert {v[1] for v in income.SOURCES.values()} - {"referralIncome", "creatorLevels", "creatorMilestones", "creatorSeasons"} <= known and set(re.findall(r'_(?:on|need)\(db, u, "(\w+)"\)', text)) == {"memberTerms", "memberGifts"} <= known      # each way to earn asks its own switch
     from app.rji_chat import NAV
     assert {h[2] for h in NAV.values() if len(h) > 2} | {"rji", "rjiShield", "familyShield"} <= known      # rji_chat asks only its own page list, family_shield these three
     asked = set(re.findall(r'\b(?:on|need)\(db, \w+, "(\w+)"\)', open("app/profile_parts.py").read()))

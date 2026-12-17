@@ -187,6 +187,8 @@ def test_every_route_behind_it_works_when_no_second_person_is_needed(client, adm
     _the_shop(client, admin, monkeypatch)
     for u, b in (("money/pay-times/tip", {"page": 30}), ("money/cash/driver", {"most": 500}), ("money/see/paid", {"visible": False}), ("join/settings", {"store": True})):      # who pays, how, and what is hidden: always a second person
         assert client.put(f"/admin/{u}", headers=admin, json={**b, "reason": "gate calls"}).status_code == 202, u
+    paid = {"levels": [{"id": "gate", "name": "Gate level", "views": 10, "paise": 100, "budget": "gate"}], "reason": "gate calls"}      # rewards with an amount: always a second person
+    assert client.put("/admin/creator-rewards", headers=admin, json=paid).status_code == 202
     from app.brands import Brand      # figures of our own brands: always a second person
     from app import models as _Mo
     from app.money_book import MoneyEntry

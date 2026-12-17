@@ -290,6 +290,6 @@ def _cash_open(request, monkeypatch):
     """Cash is OFF at the start (owner, 17 Dec) and has its own switches and highest amount. Tests of orders are about the order, so it is open for them; the tests of the rule itself set their own."""
     from app import money_pauses as MP
     from app.config_resolver import BASE
-    if hasattr(MP, "cash_most") and not (getattr(request.module, "__file__", "") or "").endswith(("test_gate_calls.py", "test_join_fee.py", "test_join_old_accounts.py", "test_pay_shown.py", "test_app_feature_keys.py", "test_released_defaults.py", "test_switches_closed.py")):
+    if hasattr(MP, "cash_most") and not (getattr(request.module, "__file__", "") or "").endswith(("test_gate_calls.py", "test_home_services.py", "test_join_fee.py", "test_join_old_accounts.py", "test_pay_shown.py", "test_app_feature_keys.py", "test_released_defaults.py", "test_switches_closed.py")):
         for k in ("cashDelivery", "cashDriver"): monkeypatch.setitem(BASE["features"], k, True)
         monkeypatch.setattr(MP, "cash_most", lambda db: {k: 10**9 for k in MP.CASH})
