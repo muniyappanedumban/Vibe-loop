@@ -21,9 +21,10 @@ def test_thirty_loops_cost_what_one_costs(client, riya):
     one, _ = _asked(client, riya)
     with SessionLocal() as db: db.add_all([loop(i) for i in range(1, 30)]); db.commit()
     many, body = _asked(client, riya)
+    again, _ = _asked(client, riya)      # a setting kept for a few seconds may run out during one of the two; a cost per loop is in both
     import re; from collections import Counter
     norm = lambda q: re.sub(r'(%\(\w+\)s::VARCHAR(, )?)+', '?', q)[:400]  # noqa: E731
-    more = Counter(map(norm, many)) - Counter(map(norm, one))
+    more = (Counter(map(norm, many)) & Counter(map(norm, again))) - Counter(map(norm, one))
     assert not more, list(more.items())
     assert len(one) <= 50 and sum(x["id"].startswith("bf") for x in body["loops"]) == 30
     assert next(x for x in body["loops"] if x["id"] == "bf7")["members"][0]["id"] == "bfm7"
