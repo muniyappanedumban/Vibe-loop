@@ -1,4 +1,4 @@
-/** Owner 15 Dec "OK all": LoopVib on a computer looks like WhatsApp Web (features.webDesk, OFF).
+/** Owner 15 Dec "OK all": LoopVib on a computer looks like a desktop chat app (features.webDesk, OFF).
  *  Wide browser only: a rail of sections on the left, the chat list beside the open chat. Phones never change. */
 import React, { useMemo, useState } from 'react';
 import { Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';

@@ -37,7 +37,7 @@ def private_use(db: Session, mf: M.MediaFile) -> bool:
 
 def may_publish(db: Session, mf: M.MediaFile, uid: str) -> str | None:
     """None, or why not. A file that is public already stays so."""
-    if mf.view_once: return "Snap media can't be reused"
+    if mf.view_once: return "A picture meant to be seen once can't be reused"
     if mf.public: return None
     if mf.owner_id != uid: return "Upload the media first"
     if private_use(db, mf):

@@ -1,4 +1,4 @@
-// RAJI 1.0 (owner 15 Dec): on a computer, RAJI sits at the foot of the left rail in Glow and Hush, like WhatsApp Web.
+// RAJI 1.0 (owner 15 Dec): on a computer, RAJI sits at the foot of the left rail in Glow and Hush, like a desktop chat app.
 // Shown only while both RAJI switches (raji01 and rji) are on; opens the existing RajiAsk screen. Nothing new on phones.
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';

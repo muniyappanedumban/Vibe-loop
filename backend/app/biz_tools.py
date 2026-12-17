@@ -1,4 +1,4 @@
-"""R163 small-business toolkit for chats (WhatsApp Business parity, PARITY_IG_WA rows 1, 2, 3, 12, 13). Each part has its own switch, OFF:
+"""R163 small-business toolkit for chats (parity list rows 1, 2, 3, 12, 13). Each part has its own switch, OFF:
   bizAway       away message: an automatic reply outside the business's hours (India time), at most once a day per chat
   bizGreeting   greeting message: an automatic first reply to somebody who writes for the first time (again after 14 days of silence)
   bizLabels     the business's own labels on its chats ("new customer", "paid"); only the business sees them
