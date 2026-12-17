@@ -88,6 +88,7 @@ WHO = E("everyone", "friends", "nobody")
 
 SETTINGS = {
     "lift": D({"off": L(S)}),     # the kinds of lift this person switched off (lift.py)
+    "loopPassport": D({"design": E("classic", "card", "bold"), "who": D({p: E("everyone", "friends", "me") for p in ("profile", "store", "rides")}), "money": B, "trips": B}),     # how the Passport looks and who sees each page (loop_passport.py)
     "shop": D({"off": L(S)}),     # the shop's parts this person switched off (shop_me.py)
     "travel": D({"off": L(S)}),   # R154: places and travel switches the person turned off
     "watermark": D({"on": B, "person": B, "date": B, "place": B, "design": S}),      # my own choices about the mark on my posts (watermark.py)
