@@ -100,12 +100,13 @@ class BillIn(In):
 
 def _put(db: Session, u: M.User, b, d: D, x: BillIn) -> D:
     from .routes_org import gstin_ok
+    from .leaving import gone_for
     from .v2common import blocked_between
     se = dict((b.look or {}).get("bill") or {})
     if not se.get("name"): raise HTTPException(409, "First write the name and address that stand on your bills")
     t = x.to.model_dump(); t["gstin"] = t["gstin"].strip().upper(); h = t.pop("handle").strip().lstrip("@").lower(); who = db.scalar(select(M.User).where(M.User.handle == "@" + h)) if h else None
     if t["gstin"] and not gstin_ok(t["gstin"]): raise HTTPException(400, "The customer's GST number isn't right")
-    if h and (not who or blocked_between(db, u.id, who.id)): raise HTTPException(404, "This person isn't on LoopVib")
+    if h and (gone_for(u, who) or blocked_between(db, u.id, who.id)): raise HTTPException(404, "This person isn't on LoopVib")
     if t["gstin"]: t["state"] = t["gstin"][:2]
     if any(l.bps for l in x.lines) and not se.get("gstin"): raise HTTPException(400, "Without your own GST number a bill can't have GST on it")
     if any(l.bps for l in x.lines) and not (t["state"] or x.kind in ("receipt", "claim")): raise HTTPException(400, "Choose the customer's state: it decides how the GST is split")

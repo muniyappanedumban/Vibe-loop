@@ -236,6 +236,9 @@ def test_every_other_door_to_a_business_is_under_business():
         "biz_inbox.py:reply /biz-inbox/{cid}/reply",
         "spark_boost.py:stop_mine /boosts/{bid}/stop",
         "vibe_bridge.py:bridge /bridge",
+        # the money book (moneyBook OFF), reviewed (vibeloop5): get() asks the caller's role in this very book at every request and answers 404 otherwise; flagged by a shared helper name
+        "money_book.py:fill /me/money/{bid}/fill",
+        "money_book.py:settings /me/money/{bid}",
         # Learn Route, reviewed (vibeloop8): the person's own saved list and day plan, kept under their own id; no business is read or written. Bare-name flags:
         "routes_learn_route_more.py:plan /learn-route/plan",
         "routes_learn_route_more.py:saved /learn-route/saved",

@@ -102,8 +102,11 @@ def tell(uids, b: B, title: str, body: str, but: str = "") -> None:
     from .routes_addons import push
     for x in dict.fromkeys(uids):
         if x and x != but: push(x, title, body, "MoneyBook", {"id": b.id})
-def _handles(db: Session, ids) -> dict[str, tuple[str, str]]:
-    ids = {x for x in ids if x}; return {i: (h, n) for i, h, n in db.execute(select(M.User.id, M.User.handle, M.User.name).where(M.User.id.in_(ids)))} if ids else {}
+GONE = ("", "Someone who left")
+def _handles(db: Session, ids, me: M.User | None = None) -> dict[str, tuple[str, str]]:
+    """@ID and name by id. Somebody who is leaving, erased or stopped isn't named any more: their rows stay, and they can be taken out by id."""
+    from .leaving import gone_for
+    ids = {x for x in ids if x}; return {t.id: GONE if gone_for(me, t) else (t.handle, t.name) for t in db.scalars(select(M.User).where(M.User.id.in_(ids)))} if ids else {}
 
 
 # ---------------------------------------------------------------- limits and warnings
@@ -151,7 +154,7 @@ def next_day(day: str, repeat: str, first: int | None = None) -> str:
 
 def shown(db: Session, me: M.User | None, rows: list[E], prefix: str = "M") -> list[dict]:
     from .media_scope import viewer_links
-    h = _handles(db, [x for e in rows for x in (e.by, e.person)]); now = today()
+    h = _handles(db, [x for e in rows for x in (e.by, e.person)], me); now = today()
     return [{"id": e.id, "number": f"{prefix}{e.number:06d}", "way": e.way, "amount": e.amount, "category": e.category, "day": e.day, "paidBy": e.paid_by, "note": e.note, "party": e.party, "contact": e.contact,
              "photos": [viewer_links(db, p, me.id) for p in e.photos or []] if me else [], "person": {"id": e.person, "name": h[e.person][1], "handle": h[e.person][0]} if e.person in h else None, "department": e.department, "module": e.module, "state": e.state, "dueDay": e.due_day,
              "late": e.state == "due" and bool(e.due_day) and e.due_day < now, "repeat": e.repeat, "between": e.between, "by": h[e.by][1] if e.by in h else "", "mine": bool(me and e.by == me.id), "auto": bool(e.key), "why": e.why, "at": e.at} for e in rows]
@@ -367,7 +370,7 @@ def settings(bid: str, x: SetIn, u: M.User = Depends(write_limit("post")), db: S
 
 @router.get("/me/money/{bid}/members")
 def members(bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
-    b, r = get(db, u, bid); ms = list(db.scalars(select(P).where(P.book_id == b.id).order_by(P.at))); h = _handles(db, [b.owner_id, *(m.user_id for m in ms)]); boss = r in BOSS
+    b, r = get(db, u, bid); ms = list(db.scalars(select(P).where(P.book_id == b.id).order_by(P.at))); h = _handles(db, [b.owner_id, *(m.user_id for m in ms)], u); boss = r in BOSS
     return {"members": [{"id": b.owner_id, "name": h.get(b.owner_id, ("", ""))[1], "handle": h.get(b.owner_id, ("", ""))[0], "role": "owner", "state": "yes", "department": "", "askOver": None},
                         *({"id": m.user_id, "name": h[m.user_id][1], "handle": h[m.user_id][0], "role": m.role, "state": m.state, "department": m.department, "askOver": m.ask_over if boss or m.user_id == u.id else None} for m in ms if m.user_id in h and (boss or m.state == "yes"))], "can": boss and b.kind != "person"}
 

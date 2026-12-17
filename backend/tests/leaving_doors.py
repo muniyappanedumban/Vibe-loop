@@ -478,4 +478,9 @@ KEPT = {
     "More on an answer to one's own lead form, read by vibeloop4: form names, tags, tasks and steps, only for the form's owner (_own, _resp); who answered is not in it": [
         "GET /lead-forms/{fid}/more", "POST /lead-forms/{fid}/responses/{rid}/undo"],
     "Message plans of one's own business (biz_plan.py, vibeloop3): the names are the plan's, its list's and one's own business; who gets it is only a number, worked out after gone_for": ["GET /me/message-plans", "PUT /me/message-plans/{pid}", "POST /me/message-plans/{pid}/{what}"],
+    "What one earns oneself (income.py, vibeloop5): the caller's own rows, amounts and the rates and rules of the service; nobody else is named": ["GET /me/income", "GET /me/income/calculator", "GET /me/income/rules"],
+    "The money book and its bills (money_book.py, money_bills.py, vibeloop5): people are named by _handles only, which asks gone_for; the other names are of books, categories, limits and what the writer typed on a bill; a new bill to an @ID asks gone_for": [
+        "GET /me/money", "GET /me/money/{bid}", "GET /me/money/{bid}/bills/month", "POST /me/money",
+        "POST /me/money/{bid}/close", "POST /me/money/{bid}/rows", "PUT /me/money/{bid}"],
+    "Joining a membership (routes_earn.py): open_tier asks gone_for about the creator before the order is made": ["POST /earn/memberships/join"],
 }

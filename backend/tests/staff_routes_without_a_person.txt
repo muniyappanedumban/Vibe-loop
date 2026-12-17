@@ -329,3 +329,7 @@
 /admin/raji/pictures/{pid}
 /admin/raji/pictures/{pid}/image
 /admin/people-groups/{kind}
+/admin/brand-books/{bid}/check-file
+/admin/brand-books/{bid}/rows
+/admin/brand-books/{bid}/rows/{eid}/{what}
+/admin/income/rates/{rid}/end

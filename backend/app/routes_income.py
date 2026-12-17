@@ -163,7 +163,7 @@ def one(key: str, period: Literal["day", "week", "month", "year"] = "month", at:
 
 
 # ---------------------------------------------------------------- the desk
-RULE, RATE, REVIEW, ADJUST, APPROVE, FRAUD, REPORT = (perm("income_" + x) for x in ("rules", "rates", "review", "adjust", "approve", "fraud", "reports"))
+RULE = perm("income_rules"); RATE = perm("income_rates"); REVIEW = perm("income_review"); ADJUST = perm("income_adjust"); APPROVE = perm("income_approve"); FRAUD = perm("income_fraud"); REPORT = perm("income_reports")
 RIGHT = {"income.rules": "income_rules.write", "income.budget": "income_rules.write", "income.rate": "income_rates.write", "income.rateEnd": "income_rates.write", "income.adjust": "income_adjust.write", "income.month": "income_approve.write"}      # makerchecker.approver_perm
 def _gate(db: Session, a: M.User, action: str, target: str, b: BaseModel, amount: int, words: str):
     from . import makerchecker as MC
@@ -318,5 +318,8 @@ def reports(from_: str = Query(alias="from", pattern=DATE), to: str = Query(patt
 def _register():
     from . import makerchecker as MC
     for t, fn, b in (("income.rules", put_rules, RulesIn), ("income.budget", budget_gate, BudgetIn), ("income.rate", rate, RateIn), ("income.adjust", adjust, AdjustIn), ("income.month", approve, MonthIn)): MC.register(t)(lambda db, p, ap, fn=fn, b=b: fn(b(**p), ap, db))
+    MC.LOOK.update({"income.rules": "Income, Limits: are the most a day and a month as asked?", "income.budget": "Income, Budgets: is this budget there with the amount asked for?",
+                    "income.rate": "Income, Amounts: does the newest version show the amount asked for?", "income.rateEnd": "Income, Amounts: has this version ended?",
+                    "income.adjust": "Income, this person: is the change by hand there, once, with this amount?", "income.month": "Income, this month: is it approved, once, with the total asked for?"})
     MC.register("income.rateEnd")(lambda db, p, ap: end_rate(p["id"], EndIn(**p), ap, db))
 _register()

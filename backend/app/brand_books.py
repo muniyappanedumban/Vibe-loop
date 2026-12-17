@@ -1,5 +1,5 @@
 """One report over separate books (owner 17 Dec, module 59; brandBooks, OFF). LoopVib's own book is its journal (statements.py): nothing here writes into it. Every other brand of ours (brands.py, ownership
-own: Dendo, Nxa Ride ...) has a book of its own (money_book.py, kind brand) that staff fill by typing or from a file, always with a second person; nothing is read from, or sent to, another brand's server.
+own) has a book of its own (money_book.py, kind brand) that staff fill by typing or from a file, always with a second person; nothing is read from, or sent to, another brand's server.
 Money is added up over the brands only in the report. What one of our brands sold to another one ("between") is taken out of the total once, so it isn't counted twice.
   GET  /admin/brand-books?span=&day=            the report of that time: each brand, then all together
   GET  /admin/brand-books/year?year=2026        month by month
@@ -201,5 +201,6 @@ def end(bid: str, eid: str, what: Literal["paid", "void"], x: EndIn, a: M.User =
     else: e.state = "void"; e.key = None      # the brand's own number may be used again for the right row
     e.why = x.reason; e.decided = a.id; audit(db, a.handle, f"brandbooks.{what}", f"{bid} {eid}"); db.commit(); return {"done": what}
 
+MC.LOOK.update({"brandbooks.rows": "Brand books: are the rows in this brand's book, once, with the sums asked for?", "brandbooks.end": "Brand books: is this row marked as paid or taken back, as asked?"})
 MC.register("brandbooks.rows")(_approved)
 MC.register("brandbooks.end")(lambda db, p, ap: end(p["brand"], p["row"], p["what"], EndIn(reason=p["reason"], day=p["day"]), ap, db))
