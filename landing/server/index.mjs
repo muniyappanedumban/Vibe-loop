@@ -325,6 +325,7 @@ export function createApp(cfg = config()) {
     try {
       const path = (req.url || '/').split('?')[0];
       if (path === '/healthz') return json(res, 200, { ok: true });
+      if (path === '/get/app.json') return json(res, 200, {});      // no app file put here (the real one is served in front of us): the page says so
       if (path === '/api/contact') return await handleContact(req, res, cfg);
       if (path.startsWith('/api/vibeloop/')) return await proxyApi(req, res, cfg);
       if (path.startsWith('/api/')) return json(res, 404, { detail: 'Not found' });

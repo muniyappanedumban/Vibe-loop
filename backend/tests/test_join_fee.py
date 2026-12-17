@@ -115,7 +115,7 @@ def test_off_nothing_is_asked_or_written(client, riya):
     uid, h = person(client); assert client.get("/me/join", headers=h).json()["state"] == "open" and client.get("/me/join", headers=riya).json()["why"] == "old"
     with SessionLocal() as db: assert db.query(M.KV).filter(M.KV.ns == "join").count() == 0
 
-def test_a_new_account_waits_pays_once_and_is_open(client, riya, open_):
+def test_a_new_account_waits_pays_once_and_is_open(client, admin, riya, open_):
     uid, h = person(client); j = client.get("/me/join", headers=h).json()
     assert (j["state"], j["kind"], j["need"], j["fee"]["amount"]) == ("wait", "join", None, 50_000) and j["refund"] is None
     r = client.get("/notices", headers=h)
@@ -131,6 +131,8 @@ def test_a_new_account_waits_pays_once_and_is_open(client, riya, open_):
         with SessionLocal() as db: o = db.get(M.Order, a["orderId"]); mark_paid(db, o.id, o.provider); db.commit()
     j = client.get("/me/join", headers=h).json(); assert (j["state"], j["why"], j["paid"]["orderId"]) == ("open", "paid", a["orderId"])
     assert client.get("/notices", headers=h).status_code != 403 and client.post("/me/join/pay", headers=h, json={"amount": 50_000}).json()["code"] == "already_open"
+    with SessionLocal() as db: at = db.get(M.KV, ("join", uid)).value["openAt"]
+    assert at and next(x for x in client.get("/admin/join/people?show=all", headers=admin).json()["items"] if x["id"] == uid)["openAt"] == at      # staff see the day it was opened
     assert [i["orderId"] if "orderId" in i else i["id"] for i in client.get("/me/invoices", headers=h).json()["items"]] == [a["orderId"]]
 
 def test_the_websocket_and_optional_sign_in(client, open_):

@@ -366,3 +366,17 @@ def test_a_small_shop_proves_itself_with_two_pictures(client, admin, riya):
     add = lambda *f: client.post("/me/trust/docs", headers=riya, json={"kind": "shop_proof", "fields": {"legalName": "Dosa Corner"}, "files": list(f)})
     assert add().status_code == add(a).status_code == add(a, a).status_code == 400
     r = add(a, b); assert r.status_code == 200 and r.json()["files"] == 2 and r.json()["last4"] is None
+
+def test_staff_see_every_mark_and_its_state_in_one_list(client, admin, riya, staff):
+    now = M.now_ms(); day = 86_400_000
+    with SessionLocal() as db:
+        for t, st, until in (("maker", "active", now + 200 * day), ("pro", "active", now + 5 * day), ("seva", "lapsed", now - 90 * day), ("inner_circle", "revoked", None)):
+            db.merge(TrustSeal(user_id="usr_riya", type=t, status=st, until=until, revoked_reason="Wrong papers" if st == "revoked" else ""))
+        db.commit(); T.extend_seal(db, "usr_riya", "seva", 1, "ord_mark_1", "basic"); db.commit()
+        db.get(TrustSeal, ("usr_riya", "seva")).until = now - 60 * day; db.commit()      # paid once, and that time is over
+    got = lambda show: {x["type"]: x for x in client.get(f"/admin/trust/seals?show={show}", headers=staff).json()["items"] if x["userId"] == "usr_riya"}
+    al = got("all")
+    assert {t: al[t]["state"] for t in ("maker", "pro", "seva", "inner_circle")} == {"maker": "on", "pro": "soon", "seva": "ended", "inner_circle": "taken"}
+    assert al["seva"]["paid"] and not al["maker"]["paid"] and al["inner_circle"]["reason"] == "Wrong papers"
+    assert "pro" in got("soon") and "maker" not in got("soon") and "maker" in got("on") and "seva" in got("ended") and set(got("taken")) == {"inner_circle"}
+    assert client.get("/admin/trust/seals", headers=riya).status_code in (401, 403)

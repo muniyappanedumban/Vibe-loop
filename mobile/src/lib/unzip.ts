@@ -1,4 +1,4 @@
-// Reads a .zip somebody picked, without trusting it (WhatsApp chat import). No package: a list of the files inside and a small inflate (RFC 1951).
+// Reads a .zip somebody picked, without trusting it (old chat import). No package: a list of the files inside and a small inflate (RFC 1951).
 // Names are never used as paths; a file that says it is bigger than allowed, is locked, or grows past its own size is refused.
 export type Reader = { size: number; read: (at: number, len: number) => Promise<Uint8Array> };
 export type Entry = { name: string; packed: number; size: number; method: number; at: number };

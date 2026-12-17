@@ -42,7 +42,7 @@ export function HushTabBar({ state, navigation, simple, rail }: { state: any; na
   const sky = useSkyline('hush'); const strings = useStrings();
   const unread = useInboxUnread('hush');
   const go = (t: HushTab) => pressTab(state, navigation, at(t.route), () => ((simple ? SIMPLE_TAB_SCREENS : TAB_SCREENS).has(t.route) ? navigation : (navigation.getParent?.() ?? navigation)).navigate(at(t.route)));
-  if (rail) return (   /* owner 15 Dec: on a wide browser the sections sit in a rail on the left, like WhatsApp Web (webDesk) */
+  if (rail) return (   /* owner 15 Dec: on a wide browser the sections sit in a rail on the left, like a desktop chat app (webDesk) */
     <View style={st.rail} accessibilityRole="tablist">
       {HUSH_TABS.map(t => { const on = t.key === current.key; return (
         <Pressable key={t.key} accessibilityRole="tab" accessibilityLabel={t.label} accessibilityState={{ selected: on }} onPress={() => go(t)} style={[st.railItem, on && { backgroundColor: C.violetSoft }]}>

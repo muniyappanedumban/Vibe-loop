@@ -1,4 +1,4 @@
-/** Owner 15 Dec: three round message-status styles instead of copying WhatsApp's ticks (features.msgMarks, OFF).
+/** Owner 15 Dec: three round message-status styles of our own (features.msgMarks, OFF).
  *  Admin turns the master on and each style on or off; each person picks one of the allowed styles or keeps the classic ticks. */
 export type MarkStyle = 'ticks' | 'rings' | 'face' | 'words';
 export const MARK_STYLES = ['rings', 'face', 'words'] as const;

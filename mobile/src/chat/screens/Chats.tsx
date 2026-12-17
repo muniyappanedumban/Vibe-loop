@@ -199,7 +199,7 @@ export function SignInNeeded({ navigation }: any) {
 const FOLDERS = [['all', 'All'], ['unread', 'Unread'], ['pinnedf', 'Pinned'], ['mutedf', 'Muted'], ['friends', 'Friends'], ['family', 'Family'], ['work', 'Work'], ['groups', 'Groups'], ['requests', 'Requests']] as const;
 const noteRing = () => faceR(48) + (faceR(48) > 4 ? 4.5 : 0);   // the note picture's own corner plus the ring around it, so it fits in every design
 export function ChatList(props: any) {
-  if (useDesk()) return <DeskChats navigation={props.navigation} List={ChatListInner} Room={ChatRoom} New={NewChat} />;   // owner 15 Dec: WhatsApp-Web layout on a wide browser (webDesk, OFF)
+  if (useDesk()) return <DeskChats navigation={props.navigation} List={ChatListInner} Room={ChatRoom} New={NewChat} />;   // owner 15 Dec: desktop-chat layout on a wide browser (webDesk, OFF)
   return <ChatListInner {...props} />;
 }
 function ChatListInner(props: any) {
