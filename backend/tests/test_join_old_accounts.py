@@ -22,10 +22,12 @@ def ready(client, admin, monkeypatch):
     F = JF.BASE["features"]
     from tests.test_ledger import money_on
     money_on(client, admin); monkeypatch.setattr(sandbox, "SANDBOX_MONEY", True); monkeypatch.setattr("app.config.CONFIG_CACHE_TTL_SEC", 0); monkeypatch.setitem(F, "payments", True)
-    monkeypatch.setattr(JF, "missing", lambda db: []); fresh()
+    monkeypatch.setattr(JF, "missing", lambda db: []); monkeypatch.setattr("app.legal_versions.published_version", lambda db, s: 1); fresh()
     with SessionLocal() as db:
         PB.ensure(db)
         for code in ("join.joining_fee", "join.another_account"): i = db.get(PB.PriceItem, code); i.price, i.active = 9900, True
+        for slug in JF.TEXTS:
+            if not db.get(M.Page, slug): db.add(M.Page(slug=slug, title=slug, body="words"))
         db.merge(M.KV(ns="join", key="settings", value={"places": {"all": True}})); db.commit()
     yield
     for k in ("joinFee", "joinSecond"): put(client, admin, k, False)
