@@ -88,6 +88,7 @@ KEPT = {
     "creator campaigns (brand_campaigns.py, vibeloop9): _two asks marketplace._away before anything of the other side is shown; the rest names the caller's own brand": [
         "GET /applications/{aid}", "POST /applications/{aid}/agree", "POST /applications/{aid}/answer", "POST /applications/{aid}/dispute", "POST /applications/{aid}/offers", "POST /applications/{aid}/rate",
         "POST /briefs", "POST /briefs/{bid}/invite", "POST /briefs/{bid}/{action}"],
+    "the caller's own account, joining fee and plan (join_fee.py, routes_money.py, vibeloop5): no other person is read or named": ["GET /me/join/access", "POST /me/join/pay"],
     "my own work and the institution I ask for (employees.py, institutions.py, vibeloop9): the one name is the caller's own, or the name of the place": ["GET /me/work", "POST /me/work/{eid}/yes", "POST /institutions"],
     "a collection played in order (glow_library.py, vibeloop7): _visible leaves out posts of people who left, are suspended or blocked before posts_json gets them": ["GET /collections/{cid}/playlist"],
     "listen together (more_chat.py, vibeloop5): only for people of that chat; _listen asks gone_for before it names who is listening, and who added a song is an id. The scan reaches publish_msg through get_conv's own calls": [

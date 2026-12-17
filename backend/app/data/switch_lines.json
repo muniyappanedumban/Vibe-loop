@@ -4202,5 +4202,9 @@
   "joinCoupons": {
     "name": "Codes on the joining fee",
     "line": "A person can type a code that lowers the joining fee."
+  },
+  "payments": {
+    "name": "Payments, the main switch",
+    "line": "Everything about paying is shown. Off: nobody sees a price to pay, a Pay button or a payment page."
   }
 }

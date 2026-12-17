@@ -8,6 +8,7 @@ Object.assign additions in index.ts). When the app adds or renames a screen, ref
 import pathlib, re
 
 APP_ROUTES = {
+    "JoinFee",
     "AllBusiness",      # Growth 05 (businessList OFF)
     "ShopCase", "ShopCases",
     "Transactions",      # transactions.py: the bill is ready (MyReceipts.tsx)

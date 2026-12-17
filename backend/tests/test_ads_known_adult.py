@@ -55,13 +55,13 @@ def adults_only(S):
     finally: R.CRV.servable, R.MEAS.allowed, R.BILL.can_spend, R.ZN.allowed, R._no_sale = keep
 def house_promotions_for_adults(S):
     from types import SimpleNamespace as N
-    from app import make_send as MS, promo_settings as PS
+    from app import brand_cross as BC, make_send as MS, promo_settings as PS
     row = N(id="p", brand_id="b", format="banner", segment={"adultsOnly": True}, style={}, zone={}, per_user_daily=9, skippable=True, surfaces=["feed"], klass=next(iter(P.LADDER)), priority=1, at=1)
     class Db:
         def scalar(self, q): return 0
         def scalars(self, q): return [row] if "FROM promotions" in str(q).replace("\n", " ") else ["b"]
         def execute(self, q): return N(all=lambda: [])
-    keep = PS.settings, P.effective, P._zone_ok, MS.on; MS.on = lambda db: False      # makeSend starts OFF; this stand-in has no settings to read
+    keep = PS.settings, P.effective, P._zone_ok, MS.on, BC.on; MS.on = BC.on = lambda db: False      # makeSend starts OFF; this stand-in has no settings to read
     PS.settings = lambda db: {"enabled": True, "killedAt": None, "formats": {}, "nonSkippable": True, "maxNonSkipSec": 9, "nonSkipDailyCap": 9}; P.effective = lambda *a: "live"; P._zone_ok = lambda *a: True
     try:
         go = lambda p: bool(P.candidates(Db(), who(p), "card", "", "", surface="feed"))

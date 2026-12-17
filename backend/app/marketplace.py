@@ -153,8 +153,7 @@ def my_briefs(u: M.User = Depends(current_user), db: Session = Depends(get_db)):
 @router.get("/briefs/{bid}")
 def one(bid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)):
     b = _brief(db, bid)
-    from .v2common import blocked_between
-    if (b.status != "open" or blocked_between(db, u.id, b.owner_id)) and b.owner_id != u.id and not db.scalar(select(Application.id).where(Application.brief_id == bid, Application.creator_id == u.id)): raise HTTPException(404, "Brief not found")
+    if (b.status != "open" or _away(db, u, b.owner_id)) and b.owner_id != u.id and not db.scalar(select(Application.id).where(Application.brief_id == bid, Application.creator_id == u.id)): raise HTTPException(404, "Brief not found")
     mine = db.scalar(select(Application).where(Application.brief_id == bid, Application.creator_id == u.id))
     return {**bj(b, db, u), "myApplication": aj(mine, db, u) if mine else None}
 
