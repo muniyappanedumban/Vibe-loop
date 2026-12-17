@@ -25,6 +25,9 @@ def register(kind: str, name: str, of: Callable[[Session, str], Iterable[str]], 
 
 def valid(key: str) -> bool: return bool((m := KEY.fullmatch(key or "")) and m[1] in KINDS)
 
+EVERYBODY = "creator:*"      # a new account starts as a creator, so nearly everybody is in it: good for a list of people, never for a price or a product only some may have
+def narrow(key: str) -> bool: return valid(key) and key != EVERYBODY
+
 def any_of(db: Session, uid: str | None, keys: Iterable[str]) -> set[str]:
     """Those of the keys this person is in now. Each kind is read once."""
     want: dict[str, set[str]] = {}

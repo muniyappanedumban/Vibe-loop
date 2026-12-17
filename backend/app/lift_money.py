@@ -34,11 +34,18 @@ def _line(db: Session, kind: str, uid: str | None, service: str, state: str | No
     """{amount, gst}, or None: not set, or switched off for these people by a rule (then it isn't taken: 0)."""
     w = {k: v for k, v in {"person": uid, "service": service, "state": state, "city": district, "plan": plan}.items() if v}; now = M.now_ms()
     rs = [r for r in SP.rules(db) if r["kind"] == KEYS[kind]]; l = MO.line(rs, KEYS[kind], w, now, base=base, metres=km * 1000)
+    if (not l or l.get("notSet") or l["gross"]) and not SP.sold(db, uid, KIND): return {"amount": 0, "gst": 0}      # our fee is not seen, not taken and needs no price while its payment is off: the lift goes on without it
     if l: return None if l.get("notSet") else {"amount": l["gross"], "gst": l["tax"]}
     return {"amount": 0, "gst": 0} if any(MO.fits(r.get("scope"), w) and MO._live(r, now) for r in rs) else None      # a rule is there and says: not for them
 
 def person_fee(db: Session, u: M.User, service: str, price: int | None, state: str | None, district: str | None) -> dict | None:
     return _line(db, "person", u.id, service, state, district, base=price or 0)
+
+def less(db: Session, u: M.User, f: dict, service: str, state: str | None, district: str | None, code: str | None = None, hold: bool = False) -> dict:
+    """The fee with the best offer or the typed code on it (code_desk): {amount, gst, offer, off}. The GST goes down with it. Never the fare."""
+    from .code_desk import lift_off
+    off, oid = lift_off(db, u, service, state, district, f["amount"], code, hold) if f["amount"] else (0, None); n = f["amount"] - off
+    return {"amount": n, "gst": MO.half_up(f["gst"] * n, f["amount"]) if f["amount"] else 0, "offer": oid, "off": off}
 
 def _plan(db: Session, uid: str, vehicle: str | None = None):
     """The driver's plan that runs, if it is for this vehicle."""
@@ -56,7 +63,7 @@ def _opening(db: Session, v: V) -> tuple[F | None, dict | None]:
     if not f or not f["amount"]: return None, None
     return (row, {"amount": row.amount, "gst": row.gst}) if row and row.state == "due" else (None, f)
 
-def owed(db: Session, uid: str) -> F | None: return db.scalar(select(F).where(F.who_id == uid, F.kind == "driver", F.state == "due").order_by(F.at).limit(1))
+def owed(db: Session, uid: str) -> F | None: return db.scalar(select(F).where(F.who_id == uid, F.kind == "driver", F.state == "due").order_by(F.at).limit(1)) if SP.sold(db, uid, KIND) else None      # nobody is kept from working by a fee that can't be paid now
 
 def driver_why(db: Session, uid: str, vehicle: V | None) -> str | None:
     """Why this driver gets no new lift now, or None. What runs is always finished."""
@@ -77,6 +84,10 @@ def _page(db: Session, u: M.User, f: F, words: str) -> dict:
 
 def _row(db: Session, once: str, **v) -> F:
     insert_once(db, F, once=once, **v); return db.scalar(select(F).where(F.once == once).with_for_update().execution_options(populate_existing=True))
+
+def note_offer(db: Session, u: M.User, o: LO, f: dict) -> None:
+    """Which offer this lift used, on the fee's own row: so it counts once, and is free again when the fee goes back. Nothing left to pay: the row is done."""
+    if f.get("offer"): r = _row(db, f"person:{o.id}", kind="person", who_id=u.id, order_id=o.id, amount=f["amount"], gst=f["gst"], why=f"offer:{f['offer']}:{f['off']}"); r.state = r.state if f["amount"] else "paid"; db.flush()
 
 def start_pay(db: Session, u: M.User, o: LO) -> dict:
     """The person's fee, before the order is sure. The row is there before the payment page is."""
@@ -121,6 +132,7 @@ def on_step(db: Session, o: LO, old: str) -> None:
         f = db.scalar(select(F).where(F.once == f"person:{o.id}").with_for_update().execution_options(populate_existing=True))
         if not f: return
         if f.state == "due": _set(f, "ended", "The lift wasn't booked"); return      # a payment that still comes goes back by itself (on_paid)
+        if f.state == "paid" and not f.amount: _set(f, "back", "The lift was cancelled") if _back(db, o) else None; return      # an offer paid all of it: nothing to send, the offer is free again
         if f.state == "paid" and (why := _back(db, o)):
             _set(f, "back", why); SP.start_refund(db, f.ref, f.amount, why)
             db.add(M.Notice(user_id=f.who_id, kind="payment", title="Your lift fee goes back", body=f"{why}. ₹{PA.rupees(f.amount)} goes back the way it was paid.", route="LiftOrder", params={"id": o.id})) if f.who_id else None
@@ -248,6 +260,7 @@ class TipIn(BaseModel): amount: int = Field(gt=0, le=1_000_000); way: Literal["u
 def give(about: About, bid: str, b: TipIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """The person says what they gave. Nobody checked it, so it is never called paid. One for each; the same again is the same."""
     d, r, i = _asked(db, u, about, bid)
+    if b.way == "cash" and not SP.cash_ok(db, u, "driver", b.amount): raise HTTPException(409, "Cash isn't open now")
     if b.amount > r["most"]: raise HTTPException(422, f"At most ₹{PA.rupees(r['most'])}")
     if insert_once(db, TP, about=about, about_id=i, person_id=u.id, driver_id=d.id, amount=b.amount, way=b.way): db.add(M.Notice(user_id=d.id, kind="orders", title="Somebody said thank you", body=f"₹{PA.rupees(b.amount)}, {'by UPI' if b.way == 'upi' else 'in cash'}, as they told us. Look in your own UPI app.", route="LiftWork", params={}))
     db.commit(); return _tip_json(db, about, d, r, i)
@@ -259,3 +272,11 @@ def ready() -> None:
     """Joins lift.py. Called once from main."""
     from . import lift
     if on_step not in lift.ON_STEP: lift.ON_STEP.append(on_step)
+
+
+def _see(db: Session, o: M.Order):
+    """From the payment of a fee to what it was for (order_open.py). The driver said yes before the fee is asked, so nobody is waited for."""
+    f = db.get(F, o.ref_id)
+    return None if not f else ("LiftOrder", {"id": f.order_id}, None) if f.kind == "person" else ("LiftVehicles", {}, None) if f.kind == "open" else ("LiftWork", {}, None)
+try: __import__("app.order_open", fromlist=["SEE"]).SEE[KIND] = _see
+except ImportError: pass

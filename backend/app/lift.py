@@ -315,7 +315,7 @@ def search(b: SearchIn, u: M.User = Depends(LOOK), db: Session = Depends(get_db)
         if s == "way": continue
         km, mins, _, exact, far = _way(db, u, b.from_, b.to, s, place); lim = limits(db, s, *place); lo, hi = fare(lim, lim["least"], km), fare(lim, lim["most"], km)
         n = len(free_now(db, u, b.from_, s, at, at + mins * MIN, b.women, place, 5, b.kg if s == "parcel" else 0)) if b.laterAt is None else None
-        out.append({"service": s, "km": km, "minutes": mins, "about": not exact, "far": far, "least": lo, "most": hi, "fee": m.person_fee(db, u, s, lo, *place), "freeNow": n})
+        out.append({"service": s, "km": km, "minutes": mins, "about": not exact, "far": far, "least": lo, "most": hi, "fee": _less(m, db, u, m.person_fee(db, u, s, lo, *place), s, place), "freeNow": n})
     for s in ("way", "parcel"):
         if s not in kinds: continue
         rows = on_the_way(db, u, b.from_, b.to, s, b.seats, at, b.women, place, b.kg if s == "parcel" else 0); st = stars_of(db, {t.driver_id for t, _, _ in rows}); lim = limits(db, s, *place)
@@ -378,7 +378,11 @@ def _of(db: Session, u: M.User, oid: str, side: str = "", lock: bool = True) -> 
     return o
 @router.get("/lift/orders/{oid}")
 def one(oid: str, u: M.User = Depends(current_user), db: Session = Depends(get_db)): return order_json(db, _of(db, u, oid, lock=False), u)
-class PickIn(BaseModel): answerId: str | None = Field(None, min_length=3, max_length=40)      # None: the pay page again, for the one already chosen
+def _less(m, db: Session, u: M.User, f: dict | None, service: str, place) -> dict | None:
+    """The fee as it is shown: with the offer that comes by itself on it."""
+    if not f or not f["amount"] or not hasattr(m, "less"): return f
+    x = m.less(db, u, f, service, *place); return {"amount": x["amount"], "gst": x["gst"]}
+class PickIn(BaseModel): code: str | None = Field(None, max_length=24); answerId: str | None = Field(None, min_length=3, max_length=40)      # None: the pay page again, for the one already chosen
 @router.post("/lift/orders/{oid}/pick")
 def pick(oid: str, b: PickIn, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):
     """The person says yes to one driver and his price. From here the seat and the driver's time are theirs; with a fee it is sure when the fee is paid."""
@@ -395,8 +399,9 @@ def pick(oid: str, b: PickIn, u: M.User = Depends(WRITE), db: Session = Depends(
         if not db.execute(update(T).where(T.id == o.trip_id, T.state == "open", T.free >= n).values(free=T.free - n)).rowcount: a.state = "gone"; db.commit(); raise HTTPException(409, "The seats were taken a moment ago. Search again")
     m = money(); f = m.person_fee(db, u, o.service, a.price, o.state_code, o.district) if m else None
     if f is None: raise HTTPException(409, "This isn't set up here yet")
+    if m and hasattr(m, "less"): f = m.less(db, u, f, o.service, o.state_code, o.district, b.code, hold=True)
     o.driver_id, o.vehicle_id, o.price, o.fee, o.fee_gst = a.driver_id, a.vehicle_id, a.price, f["amount"], f["gst"]; code = lambda yes: C.encrypt(f"{secrets.randbelow(10_000):04d}") if yes else None; from_, end = LT.codes(o); o.code_enc, o.end_code_enc = code(from_), code(end); LT.driver_side(db, o, d)  # noqa: E731
-    o.until_at = M.now_ms() + rule(db, "liftPayMin", place={"state": o.state_code, "district": o.district}) * MIN if f["amount"] else None; move(db, o, "paying" if f["amount"] else "booked", "P", u.id); pay = m.start_pay(db, u, o) if f["amount"] else None; out = order_json(db, o, u); db.commit(); return {**out, "pay": pay}
+    o.until_at = M.now_ms() + rule(db, "liftPayMin", place={"state": o.state_code, "district": o.district}) * MIN if f["amount"] else None; m.note_offer(db, u, o, f) if f.get("offer") else None; move(db, o, "paying" if f["amount"] else "booked", "P", u.id); pay = m.start_pay(db, u, o) if f["amount"] else None; out = order_json(db, o, u); db.commit(); return {**out, "pay": pay}
 class WhyIn(BaseModel): why: str = Field("", max_length=300)
 @router.post("/lift/orders/{oid}/cancel")
 def cancel(oid: str, b: WhyIn | None = None, u: M.User = Depends(WRITE), db: Session = Depends(get_db)):

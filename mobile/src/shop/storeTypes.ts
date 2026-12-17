@@ -19,6 +19,8 @@ export type Today = { role: Role; new?: number; toPack?: number; ready?: number;
 export type Ask = { name: string; kind?: 'text' | 'number' | 'date' | 'choice'; must?: boolean; unit?: string; options?: string[] };
 export type Size = { id?: string; name: string; options: Record<string, string>; price: number | null; was: number | null; sku: string; barcode: string; picture: string | null; active: boolean; stock: number | null };
 export type ItemState = 'draft' | 'waiting' | 'live' | 'hidden' | 'refused' | 'blocked';
+/** Beside price and stock: choices and hours of a dish, a special edition. menu, editions: is the part on here. ours: a store of our own. */
+export type ProductMore = { choices: { id: string; name: string; price: number }[]; hours: { from: string; to: string } | null; from: number | null; pieces: number | null; only: string[]; menu: boolean; editions: boolean; ours: boolean };
 export type Item = { id: string; storeId: string; state: ItemState; reason: string | null; name: string; about: string; price: number | null; was: number | null; kindId: string | null; pictures: string[]; videos: string[]; unit: string; brand: string; sku: string;
   barcode: string; hsn: string; grams: number | null; gstBps: number | null; gstIncluded: boolean; details: { name: string; value: string }[]; services: Service[] | null; orderWays: OrderWay[] | null; url: string | null; returnDays: number | null; noReturn: boolean;
   age18: boolean; mostPerOrder: number | null; offeredLater: boolean; combo: { productId: string; variantId?: string | null; qty: number }[]; bulk: { from: number; price: number }[]; stock: number | null; onHand: number | null; lowAt: number | null; sold: number; variants: Size[] };

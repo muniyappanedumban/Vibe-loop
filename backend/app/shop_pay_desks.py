@@ -383,9 +383,10 @@ def report(name: str, day: str = Query(..., max_length=10), kind: str = Query("m
 
 
 # ---------------------------------------------------------------- offers
-STATE = {"waiting": "Asks for a yes", "live": "Runs", "ended": "Ended", "refused": "No"}
+STATE = {"waiting": "Asks for a yes", "live": "Runs", "paused": "Paused", "ended": "Ended", "refused": "No"}
 OFFER_F = [("name", "Name", "text"), ("text", "Words for the buyer", "text"), ("code", "Code (empty: no code needed)", "text"), ("amount", "Amount off", "paise"), ("bps", "Hundredths of a percent off", "number"), ("most", "Never more than", "paise"), ("leastOrder", "From this order value", "paise"), ("freeDelivery", "Free delivery", "switch"),
-           ("state", "States (TN, KL)", "text"), ("city", "Districts (TN:dharmapuri)", "text"), ("pin", "PIN codes", "text"), ("category", "Kinds", "text"), ("days", "Days it runs", "number"), ("mostUses", "How many times in all", "number"), ("perPerson", "How many times for one person (empty: a code works once)", "number")]
+           ("state", "States (TN, KL)", "text"), ("city", "Districts (TN:dharmapuri)", "text"), ("pin", "PIN codes", "text"), ("category", "Kinds", "text"), ("days", "Days it runs", "number"), ("mostUses", "How many times in all", "number"), ("perPerson", "How many times for one person (empty: a code works once)", "number"),
+           ("budget", "Budget: it stops when so much was given away", "paise"), ("groups", "Only for these groups (like plan:plus, list:friends, employee:nxa)", "text"), ("firstOnly", "Only for a first order", "switch"), ("lift", "For LoopVib's fee of a lift, not for the shop", "switch")]
 
 @SA.desk("offers", "Offers", area="shop_money", part="shopOffers")
 def _offers(db, a, q):
@@ -406,12 +407,12 @@ def _offer_one(db, a, rid):
     x = db.get(S.ShopOffer, rid); s = db.get(ST, x.store_id) if x and x.store_id else None
     if not x: return None
     return {"title": x.name, "tags": [STATE.get(x.state, x.state)], "place": {"state": s.state_code, "district": s.district} if s else {}, "facts": [["Store", "", s.name if s else "LoopVib"], ["Code", "", x.code or "No code needed"], ["Gives", "", (_words(x.rule) or "") + (" free delivery" if x.rule.get("freeDelivery") else "")], ["Where", "", _scope(x.rule.get("scope"))], ["From an order of", "", money(x.rule.get("leastOrder"))], ["Until", "", {"at": x.until_at} if x.until_at else "Goes on"], ["Used", "", x.used], ["For one person", "", n if (n := B.per_person(x.rule, x.code)) else "No limit"]],
-            "actions": [{"key": "yes", "name": "Yes, start it"}, {"key": "no", "name": "No"}] if x.state == "waiting" else [{"key": "stop", "name": "Stop it"}] if x.state == "live" else []}
+            "actions": [{"key": "yes", "name": "Yes, start it"}, {"key": "no", "name": "No"}] if x.state == "waiting" else [{"key": "stop", "name": "Stop it"}] if x.state in ("live", "paused") else []}
 
 @SA.act("offers")
 def _offer_act(db, a, rid, action, reason, v):
     if action == "add":
-        sc = {k: [y.strip() for y in str(v[k]).split(",") if y.strip()] for k in ("state", "city", "pin", "category") if v.get(k)}; rule = {k: n for k in ("amount", "bps", "most", "leastOrder", "perPerson") if (n := _int(v.get(k), k)) is not None} | {"freeDelivery": v.get("freeDelivery") is True, "scope": sc}; days = _int(v.get("days"), "Days")
+        sc = {k: [y.strip() for y in str(v[k]).split(",") if y.strip()] for k in ("state", "city", "pin", "category") if v.get(k)}; rule = {k: n for k in ("amount", "bps", "most", "leastOrder", "perPerson", "budget") if (n := _int(v.get(k), k)) is not None} | {"freeDelivery": v.get("freeDelivery") is True, "scope": sc} | ({"groups": [y.strip() for y in str(v["groups"]).split(",") if y.strip()]} if v.get("groups") else {}) | ({"firstOnly": True} if v.get("firstOnly") is True else {}) | ({"for": "lift"} if v.get("lift") is True else {}); days = _int(v.get("days"), "Days")
         try: b = SP.OfferIn(name=str(v.get("name") or ""), text=str(v.get("text") or ""), code=v.get("code") or None, rule=rule, untilAt=M.now_ms() + MO.whole(days, "Days", 1, 1100) * SP.DAY if days else None, mostUses=_int(v.get("mostUses"), "How many times"))
         except ValueError: raise HTTPException(422, "An offer needs a name, and a code has 3 to 24 letters and digits") from None
         return {"said": "It runs", "id": SP.new_offer(db, b, None, "live").id}

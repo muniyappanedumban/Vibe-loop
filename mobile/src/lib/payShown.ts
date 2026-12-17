@@ -10,5 +10,7 @@ export * from './payKinds';
 export const usePayShown = (kind: PayKind | readonly PayKind[]): boolean => useConfig(s => (typeof kind === 'string' ? payShown(s.cfg, kind) : payShownAny(s.cfg, kind)));
 /** The same outside a component. */
 export const payShownNow = (kind: PayKind): boolean => payShown(useConfig.getState().cfg, kind);
+/** Cash at the door, to the driver or to the helper: a list of its own (pay.cash), OFF at the start. No list = not shown. */
+export const useCash = (what: 'delivery' | 'driver' | 'helper'): boolean => useConfig(s => { const l = (s.cfg as any)?.pay?.cash; return Array.isArray(l) && l.some((x: any) => x?.what === what); });
 /** The words on every button that starts a payment: "Pay ₹…", always with the amount. */
 export const payTitle = (amount: string): string => `${$t('app.lib.payShown.pay', 'Pay')} ${amount}`;

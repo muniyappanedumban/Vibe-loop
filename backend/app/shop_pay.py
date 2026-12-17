@@ -27,6 +27,7 @@ from sqlalchemy import BigInteger, cast, func, select, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Session
 from . import models as M, models_shop as S, shop_admin as SA, shop_money as MO, shop_papers as PA
+from .shop_more import own
 from .db import get_db
 from .kvutil import insert_once, kv_lock, kv_put
 from .ratelimit import write_limit
@@ -53,6 +54,18 @@ def tax_rates(db: Session) -> tuple[int | None, int | None]:
     r = T.get(db) if T.on(db) else {}; return r.get("tcsBps"), r.get("tdsBps")
 
 def lock(db: Session, name: str) -> None: db.execute(text("SELECT pg_advisory_xact_lock(hashtextextended(:k, 0))"), {"k": f"shopmoney:{name}"})
+
+def sold(db: Session, who, kind: str) -> bool:
+    """May this person see and begin this payment to LoopVib now (owner, 17 Dec: nothing is shown until the admin switched it on)? who: the person or their id. The answer is money_pauses' alone."""
+    from . import money_pauses as MP
+    if not hasattr(MP, "shown"): return True
+    return MP.shown(db, db.get(M.User, who) if isinstance(who, str) else who, kind)
+
+def cash_ok(db: Session, who, what: str, amount: int = 0) -> bool:
+    """Cash at the door (delivery) or to the driver, for a NEW order only. What was ordered with cash is finished as agreed."""
+    from . import money_pauses as MP
+    if not hasattr(MP, "cash"): return True
+    return MP.cash(db, db.get(M.User, who) if isinstance(who, str) else who, what, amount)
 
 def rules(db: Session) -> list[dict]:
     from .shop_base import fee_rules
@@ -145,8 +158,9 @@ def closing(db: Session, uid: str) -> None:
 def _good(db: Session, uid: str, side: str, store_id: str | None) -> str | None:
     v, Side_ = settings(db), side.capitalize()
     if (n := MO.left(wallet(db, uid, side))) < 0 and v["stopOwing"]: return f"Pay the ₹{PA.rupees(-n)} that is still owed first"
-    if v[f"needPlan{Side_}"] and not plan_now(db, uid, side, store_id): return "Choose a plan first"
-    if v[f"needWallet{Side_}"] and SA.live(db, "shopWallet"):
+    if store_id and store_id in own(db): return None      # a store of our own pays itself nothing
+    if v[f"needPlan{Side_}"] and sold(db, uid, "shop_fee") and not plan_now(db, uid, side, store_id): return "Choose a plan first"
+    if v[f"needWallet{Side_}"] and SA.live(db, "shopWallet") and sold(db, uid, "shop_wallet"):
         m = MO.may_open(wallet(db, uid, side), True, v[f"smallest{Side_}"])
         if not m["ok"]: return f"Add ₹{PA.rupees(m['add'])} to your wallet first"
     return None
@@ -219,6 +233,7 @@ def take_plan(pid: str, b: TakeIn, u: M.User = Depends(write_limit("shop")), db:
     c = cost(db, u.id, pl, s)
     if "plan" in c["notSet"]: raise HTTPException(409, "This plan has no price yet")
     if b.total is not None and b.total != c["total"]: raise HTTPException(409, "The price changed. Look at it again before you pay")
+    if c["total"] and not sold(db, u, "shop_fee"): raise HTTPException(409, "This payment isn't open now. Nothing was charged")      # from the wallet too: a renewal is a new payment
     db.add(use); db.flush(); kv_put(db, PAID, use.id, {**c, "how": b.pay})
     if c["total"] == 0: _start(db, use, pl); db.commit(); return {"use": use_json(use, pl), "payUrl": None}
     if b.pay == "wallet":
@@ -377,7 +392,7 @@ def make_bills(db: Session, o: O, p: P) -> None:
     from .shop_base import gst_no
     s = db.get(S.ShopStore, p.store_id); now = M.now_ms(); t = test_mode(db, o); first = not db.scalar(select(P.id).where(P.order_id == o.id, P.id != p.id, P.bill_no.is_not(None)).limit(1))
     fee = _fee(o) if first else None; b = buyer_gst.of(db, o.buyer_id)
-    sellers = {s.id: {"name": s.name, "address": ", ".join(x for x in (s.address, s.town, s.pin) if x), "gstin": gst_no(db, s) if q.get("gst") else None, "state": _state2(s.state_code)}, "loopvib": _ours(db)}
+    sellers = {s.id: _ours(db) if s.id in own(db) else {"name": s.name, "address": ", ".join(x for x in (s.address, s.town, s.pin) if x), "gstin": gst_no(db, s) if q.get("gst") else None, "state": _state2(s.state_code)}, "loopvib": _ours(db)}
     part = {**q, "extra": [l for l in q["extra"]]}; whole = {"parts": [part], "buyerFee": {"kind": "buyer_fee", "gross": fee["amount"], "tax": fee.get("tax") or 0, "bps": fee.get("bps") or 0} if fee else None}
     if not sellers["loopvib"]["gstin"]:      # no GST number of our own yet: our lines carry no GST
         whole["buyerFee"] = whole["buyerFee"] and {**whole["buyerFee"], "tax": 0, "bps": 0}; part["extra"] = [l if l["kind"] == "packing" or q["selfDelivery"] else {**l, "tax": 0, "bps": 0} for l in q["extra"]]
@@ -727,6 +742,8 @@ def new_offer(db: Session, b: OfferIn, store_id: str | None, state: str) -> S.Sh
     from sqlalchemy.exc import IntegrityError
     rule = MO.check_offer(b.rule, own=store_id is not None); now = M.now_ms(); a = b.fromAt or now
     if b.untilAt is not None and b.untilAt <= max(a, now): raise HTTPException(422, "It ends before it starts")
+    from .code_desk import free_or_409
+    free_or_409(db, b.code)
     x = S.ShopOffer(store_id=store_id, code=b.code.upper() if b.code else None, name=b.name.strip(), text=b.text.strip(), rule=rule, from_at=a, until_at=b.untilAt, most_uses=b.mostUses, state=state)
     try:
         with db.begin_nested(): db.add(x); db.flush()
@@ -798,4 +815,16 @@ def loop(stop) -> None:
             with SessionLocal() as db: sweep(db)
         except Exception: log.exception("shop money clock")
 
-from . import shop_pay_desks, shop_banner_money  # noqa: E402,F401  the admin's desks, and the prices of banners
+from . import shop_pay_desks, shop_banner_money, code_desk  # noqa: E402,F401  the admin's desks, and the prices of banners
+
+
+# ---------------------------------------------------------------- from a payment back to the same order (order_open.py, vibeloop6)
+def _see_order(db: Session, o: M.Order):
+    return "ShopOrder", {"id": o.ref_id}, "store" if db.scalar(select(P.id).where(P.order_id == o.ref_id, P.state == "placed").limit(1)) else None
+def _see_plan(db: Session, o: M.Order):
+    use = db.get(U, o.ref_id); pl = db.get(PL, use.plan_id) if use else None
+    return ("ShopPlans", {"side": pl.side, **({"id": use.store_id} if use.store_id else {})}, None) if pl else None
+def _see_wallet(db: Session, o: M.Order): return "ShopPlans", {"side": "driver" if (o.note or "").startswith("driver:") else "store"}, None
+def _see_banner(db: Session, o: M.Order): b = db.get(S.ShopBanner, o.ref_id); return ("ShopMyBanners", {"id": b.store_id}, None) if b else None
+try: __import__("app.order_open", fromlist=["SEE"]).SEE.update({"shop_order": _see_order, "shop_fee": _see_plan, "shop_wallet": _see_wallet, "shop_banner": _see_banner})
+except ImportError: pass      # the payment page without "See your order"

@@ -98,6 +98,14 @@ def test_a_plan_for_some_vehicles(x, monkeypatch):
         pl = S.ShopPlan(side="driver", name="Bike month", days=30, price=19900, what={"vehicles": ["bike"]}, active=True); db.add(pl); db.flush(); db.add(S.ShopPlanUse(owner_id=x.did, plan_id=pl.id, state="live", from_at=now, until_at=now + SP.DAY, key="plan-key-1")); db.commit()
         assert LM.driver_why(db, x.did, v["bike"]) is None and "this vehicle" in LM.driver_why(db, x.did, v["car"])
 
+def test_our_fee_is_not_seen_while_its_payment_is_off(x, monkeypatch):
+    """The lift goes on without our fee; a fee of before keeps nobody from working, and is there again when payments are."""
+    from app import money_pauses as MP
+    on = [True]; monkeypatch.setattr(MP, "shown", lambda db, u, kind: on[0], raising=False); monkeypatch.setattr(MP, "cash", lambda db, u, what, amount=0: False, raising=False); rule("lift_person", 1500); rule("lift_driver", 900)
+    on[0] = False; o = want(x); yes(x, o); r = pick(x, o); assert not r.get("pay") and see(x, o)["state"] == "booked" and not see(x, o)["fee"]; ride(x, o); assert fee(f"driver:{o['id']}") is None
+    with SessionLocal() as db:
+        d = db.scalar(select(L.LiftOrder.driver_id).where(L.LiftOrder.id == o["id"])); f = L.LiftFee(once="driver:old", kind="driver", who_id=d, amount=900); db.add(f); db.flush(); assert LM.owed(db, d) is None; on[0] = True; assert LM.owed(db, d).id == f.id; db.rollback()
+
 def test_a_tip_is_a_note(x, admin):
     rule("lift_person", 0); o = want(x); yes(x, o); pick(x, o); url = f"/lift-tips/lift/{o['id']}"; assert x.c.get(url, headers=x.u).status_code == 404; ride(x, o); assert x.c.get(url, headers=x.u).status_code == 404      # the admin set nothing
     with SessionLocal() as db:

@@ -85,3 +85,8 @@ export const dayBefore = (d: string): string => new Date(Date.parse(d + 'T00:00:
 export const hostOf = (url: string): string => /^https?:\/\/(?:[^/@]*@)?([^/:?#]+)/i.exec(url)?.[1].replace(/^www\./, '') ?? '';
 /** PIN codes typed with commas or spaces; a half one is left out until it is whole. */
 export const pinsOf = (t: string) => [...new Set(t.match(/(?<!\d)[1-9]\d{5}(?!\d)/g) ?? [])].slice(0, 50);
+/** "07:00": two digits, a colon, two digits. */
+export const isTime = (x: string): boolean => /^([01]\d|2[0-3]):[0-5]\d$/.test(x);
+/** "2026-12-24 10:00" (or only the day) -> the moment, on this phone's clock; undefined = not a real day. */
+export const readDay = (x: string): number | undefined => { const m = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?$/.exec(x.trim()); if (!m) return undefined; const [y, mo, d, h, mi] = [m[1], m[2], m[3], m[4] ?? '0', m[5] ?? '0'].map(Number); const t = new Date(y, mo - 1, d, h, mi); return t.getFullYear() === y && t.getMonth() === mo - 1 && t.getDate() === d && t.getHours() === h && t.getMinutes() === mi ? t.getTime() : undefined; };
+export const dayText = (ms: number | null): string => { if (!ms) return ''; const t = new Date(ms), p = (n: number) => String(n).padStart(2, '0'); return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())} ${p(t.getHours())}:${p(t.getMinutes())}`; };

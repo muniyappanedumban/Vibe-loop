@@ -92,6 +92,10 @@ def seller_gone(db: Session, u: M.User | None, s: S.ShopStore) -> bool:
 
 def gst_no(db: Session, s: S.ShopStore) -> str | None:
     from .models_ads import Advertiser
+    from .shop_more import own
+    if s.id in own(db):
+        from .shop_pay import _ours
+        return _ours(db)["gstin"]
     a = db.get(Advertiser, s.advertiser_id) if s.advertiser_id else None; return (a.tax_id or None) if a else None
 
 def where_pin(db: Session, pin: str) -> dict:
@@ -161,10 +165,12 @@ def used_up(db: Session, uid: str, rows: list[dict], but: str | None = None) -> 
     if but: s = s.where(S.ShopOrder.id != but)
     return {i for i, n in db.execute(s.group_by(which)) if n >= most[i]}
 
-def offers(db: Session) -> list[dict]:
-    out = []
-    for o in live_rows(db, S.ShopOffer):
-        if o.state != "live": continue
+def offers(db: Session, what: str = "shop") -> list[dict]:
+    """What runs now, for the shop or for the fee of a lift. left: uses; room: rupees of the budget that are still there, None: no limit."""
+    from .code_desk import _lift_rows, given
+    out = []; rows = [o for o in live_rows(db, S.ShopOffer) if o.state == "live" and ((o.rule or {}).get("for") or "shop") == what]; gone = given(db, [o.id for o in rows if o.rule.get("budget")])
+    for o in rows:
+        room = max(0, o.rule["budget"] - gone.get(o.id, 0)) if o.rule.get("budget") else None; used = o.used if what == "shop" else len(_lift_rows(db, [o.id]))
         sc = {**((o.rule or {}).get("scope") or {}), **({"store": o.store_id} if o.store_id else {})}
-        out.append({**o.rule, "id": o.id, "on": True, "from": o.from_at, "until": o.until_at, "code": o.code, "scope": sc, "left": None if o.most_uses is None else o.most_uses - o.used, "by": "store" if o.store_id else "loopvib"})
+        out.append({**o.rule, "id": o.id, "on": True, "from": o.from_at, "until": o.until_at, "code": o.code, "scope": sc, "room": room, "left": 0 if room == 0 else None if o.most_uses is None else o.most_uses - used, "by": "store" if o.store_id else "loopvib"})
     return out
