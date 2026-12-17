@@ -603,3 +603,7 @@ Object.assign(ADDON_SCREENS, { LoopPassport });
 import { MyWork } from '../MyWork';
 import { Institution, Institutions } from '../Institutions';
 Object.assign(ADDON_SCREENS, { MyWork, Institutions, Institution });
+// Creator levels, milestones and seasons (creatorLevels, creatorMilestones, creatorSeasons, OFF)
+import { CreatorRewards } from '../CreatorRewards';
+Object.assign(ADDON_SCREENS, { CreatorRewards });
+ADDON_ENTRIES.push({ route: 'CreatorRewards', title: 'Creator rewards', sub: 'Levels, milestones and seasons', icon: 'star', module: 'glow' });

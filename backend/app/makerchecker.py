@@ -126,6 +126,7 @@ LOOK = {"finance.debit_note": "Finance > Debit notes: is a note with this invoic
         "trust.retention": "Trust rules: are the keep times the ones asked for?",
         "credits.adjust": "Service credits: is the adjustment in the person's credit history? Its key makes a second one impossible.",
         "join.settings": "Joining fee: are the rules the ones asked for?", "pay.cash": "Payments, cash: is the highest amount the one asked for?", "pay.see": "Payments: is this kind shown or hidden as asked?", "pay.times": "Payments: are the waiting times the ones asked for?",
+        "creator_rewards.plan": "Creator rewards: are the levels, milestones and seasons the ones asked for?",
         "trust.needed": "Certificates by profession: is it Needed?",
         "config.layer": "App settings: are the values the ones asked for?",
         "location.rules": "Location rules: is the rule for this feature the one asked for, and is it a narrowing (off) rule?",

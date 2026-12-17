@@ -51,6 +51,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
   Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them
   PostAlerts: ['postAlerts'], DeletedPosts: ['deletedPosts'], NewParts: ['newParts'], LinksOpened: ['linksOpened'], AllFiles: ['allChatFiles'],   // more_glow.py, more_chat.py
+  CreatorRewards: ['creatorLevels|creatorMilestones|creatorSeasons'],
   OldMoods: ['moodArchive', 'vibeArchive', 'statuses'],   // mood_archive.py
   Institutions: ['campusBuzz', 'institutions'], Institution: ['campusBuzz', 'institutions'],      // MyWork stays open: a yes can be taken back at any time
   ShopCorner: ['shop', 'shopCreators'], HomeServices: ['shop', 'shopHome'], HomeHelper: ['shop', 'shopHome'], ShopGuides: ['shop', 'shopGuides'], LiftParcel: ['lift', 'liftParcels'], SharedBoard: ['sharedBoard'], EventPlan: ['ownApps', 'ownEventPlan'], ShopStoreManyPictures: ['shop', 'shopManyPictures', 'adPictures'], ShopBook: ['shop', 'shopBookings'], ShopBookingSetup: ['shop', 'shopBookings'], ShopPrint: ['shop', 'shopPrint'], ShopPrintPrices: ['shop', 'shopPrint'],      // ShopPrints stays open: a job already sent is finished
