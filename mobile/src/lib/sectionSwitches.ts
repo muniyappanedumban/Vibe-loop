@@ -48,6 +48,7 @@ export const OPT_IN_ROUTES: Record<string, string[]> = {
   MeetingNew: ['meetingPages'], MeetingView: ['meetingPages'],
   Downloads: ['downloadManager'], MediaLibrary: ['mediaLibrary'],   // R179, OFF until the admin opens them
   PostAlerts: ['postAlerts'], DeletedPosts: ['deletedPosts'], NewParts: ['newParts'], LinksOpened: ['linksOpened'], AllFiles: ['allChatFiles'],   // more_glow.py, more_chat.py
+  CreatorRewards: ['creatorLevels|creatorMilestones|creatorSeasons'],
   OldMoods: ['moodArchive', 'vibeArchive', 'statuses'],   // mood_archive.py
   ShopCorner: ['shop', 'shopCreators'], ShopGuides: ['shop', 'shopGuides'], LiftParcel: ['lift', 'liftParcels'], SharedBoard: ['sharedBoard'], EventPlan: ['ownApps', 'ownEventPlan'], ShopStoreManyPictures: ['shop', 'shopManyPictures', 'adPictures'], ShopBook: ['shop', 'shopBookings'], ShopBookingSetup: ['shop', 'shopBookings'], ShopPrint: ['shop', 'shopPrint'], ShopPrintPrices: ['shop', 'shopPrint'],      // ShopPrints stays open: a job already sent is finished
   PostChoices: ['loopPaths'], ShopVisits: ['bizQrVisits'], ShopVisit: ['bizQrVisits'], WinBack: ['bizWinBack'], WinBackOffers: ['bizWinBack'], MessagePlans: ['bizMessagePlan', 'bizBroadcast'], BusinessWeek: ['bizWeek'], FamilyAlert: ['familyShield'],

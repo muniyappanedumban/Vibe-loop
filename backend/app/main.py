@@ -120,6 +120,7 @@ def start_loops(stop):
     from .suspend_days import loop as suspend_loop; jobs.start("suspenddays", suspend_loop, stop)   # R132 screen 62
     from .shop_orders import loop as shop_loop; jobs.start("shop", shop_loop, stop)   # the shop's clock: holds, unanswered orders, orders that come every week
     from .loop_release import expiry_loop; jobs.start("postexpiry", expiry_loop, stop)  # PRD-181 Drop expiry; own line so parallel PRs never collide
+    from .creator_rewards import loop as rewards_loop; jobs.start("creatorrewards", rewards_loop, stop)   # REST_23 V: levels, milestones, seasons (all OFF)
     from .rji_auto import loop as rji_loop; jobs.start("rji", rji_loop, stop)   # R192 RAJI tasks: reminders and summaries at their time (nothing runs while features.rji is OFF)
 
 @asynccontextmanager
@@ -1574,7 +1575,7 @@ from . import media_rights; app.include_router(media_rights.router)  # §5 media
 from . import badges; app.include_router(badges.router)  # #348 verification badge types (admin on/off, paid review SKU off)
 from . import motion_cfg; app.include_router(motion_cfg.router)  # 266-place motion & graphics (owner approved 28 Nov)
 from . import vibemarks; app.include_router(vibemarks.router)  # R166 VibeMarks: one VL_* mark library + admin drafts/publish/rollback (features.vibeMarks, OFF)
-from . import creator_team; app.include_router(creator_team.router)  # gap L1557 creator team roles (features.creatorTeams, OFF)
+from . import creator_team; app.include_router(creator_team.router); from . import creator_rewards; app.include_router(creator_rewards.router)  # gap L1557 creator team roles (features.creatorTeams, OFF)
 from . import biz_inbox; app.include_router(biz_inbox.router)  # 41 decisions #31: shared business inbox (features.bizInbox, OFF)
 from . import drop_series; app.include_router(drop_series.router)  # gap L850 creator series (features.dropSeries, OFF)
 from . import sticker_store; app.include_router(sticker_store.router)  # gap L199 sticker store (features.stickerStore, OFF; no packs until the admin uploads art)

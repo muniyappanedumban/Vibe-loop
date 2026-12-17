@@ -17,7 +17,7 @@ export const APP_SCREENS: string[] = [
   'Coaching', 'CollabCanvas', 'CollabRequests', 'ColorDay', 'CommentLinks', 'Comments', 'Companies', 'CompanyEnquiry', 'CompanyPage',
   'CompanyPanel', 'Compare', 'CompareProduct', 'CompetitionView', 'Competitions', 'ComplimentCards', 'ComplimentShelf', 'ConfessionBox', 'Connections',
   'Consents', 'Constellation', 'ContactNote', 'ContactSupport', 'ContentHub', 'Copilot', 'Copyright', 'CopyrightReport', 'CountdownTogether',
-  'Create', 'CreateHub', 'CreateTown', 'CreatorBooks', 'CreatorGrowth', 'CreatorHub', 'CreatorInsights', 'CreatorLearn', 'CreatorMemory',
+  'Create', 'CreateHub', 'CreateTown', 'CreatorBooks', 'CreatorRewards', 'CreatorGrowth', 'CreatorHub', 'CreatorInsights', 'CreatorLearn', 'CreatorMemory',
   'CreatorMilestone', 'CreatorMilestones', 'CreatorPlan', 'CreatorPlanner', 'CreatorPollsBoard', 'CreatorPollsOf', 'CreatorProfile', 'CreatorSales', 'CreatorTeam',
   'CreatorTools', 'CuriousCorner', 'CuriousQuestion', 'DailyDigest', 'DailyDoodlePrompt', 'DailySpark', 'DataUse', 'DeactivateAccount', 'DecisionDice',
   'DeleteAccount', 'DeletedPosts', 'DesiVibes', 'DesignMaker', 'DeviceApprovals', 'DeviceCode', 'Devices', 'DiscoveryReset', 'Downloads',

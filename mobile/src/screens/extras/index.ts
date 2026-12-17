@@ -573,3 +573,7 @@ Object.assign(ADDON_SCREENS, { AllBusiness });
 // People of a chat, a call or a class draw together (sharedBoard, OFF)
 import { SharedBoard } from '../../chat/Board';
 Object.assign(ADDON_SCREENS, { SharedBoard });
+// Creator levels, milestones and seasons (creatorLevels, creatorMilestones, creatorSeasons, OFF)
+import { CreatorRewards } from '../CreatorRewards';
+Object.assign(ADDON_SCREENS, { CreatorRewards });
+ADDON_ENTRIES.push({ route: 'CreatorRewards', title: 'Creator rewards', sub: 'Levels, milestones and seasons', icon: 'star', module: 'glow' });

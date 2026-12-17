@@ -3841,5 +3841,17 @@
   "moneyTogether": {"name": "Money for a family or a business", "line": "A shared money book. Everybody invited says yes first, and the owner chooses who sees what."},
   "bizBills": {"name": "Bills of a business", "line": "A business writes its own quotations, invoices, receipts and refund notes, with its own name and numbers."},
   "bizBillsMail": {"name": "Bills of a business by e-mail", "line": "A business sends a bill as a PDF to its customer, through your own mail service. At most 30 a day."},
-  "brandBooks": {"name": "Books of our brands", "line": "Finance staff see LoopVib and our other brands in one report. The others are typed or loaded, with a second person."}
+  "brandBooks": {"name": "Books of our brands", "line": "Finance staff see LoopVib and our other brands in one report. The others are typed or loaded, with a second person."},
+  "creatorLevels": {
+    "name": "Creator levels",
+    "line": "A level from the checked views and minutes of the last month. An amount is optional and needs a budget and a second person."
+  },
+  "creatorMilestones": {
+    "name": "Creator milestones",
+    "line": "Something a creator reaches once, from checked views or minutes. An amount is optional and needs a budget and a second person."
+  },
+  "creatorSeasons": {
+    "name": "Season campaigns for creators",
+    "line": "A goal between two days that a creator can join. An amount is optional and needs a budget and a second person."
+  }
 }
