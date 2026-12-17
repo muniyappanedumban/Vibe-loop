@@ -288,7 +288,7 @@ def handle_party(db: Session, u: M.User, t: str, msg: dict) -> dict | None:
         if not p.media_url or p.media_kind != "video": return err("rejected", "Watch-parties need a video Drop", t)
         left = [x for x in ((row.value or {}).get("next") or []) if x != p.id] if row else []
         keep = {k: row.value[k] for k in ("guests", "muted", "locked", "code", "waiting", "open") if row and row.value.get(k)}
-        st = {**keep, "next": left, "postId": p.id, "mediaUrl": p.media_url, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "host": u.id, "playing": False, "pos": 0.0, "at": now, "updatedAt": now, "by": u.id}
+        st = {**keep, "next": left, "postId": p.id, "mediaUrl": p.media_url, "title": __import__("app.serial", fromlist=["post_label"]).post_label(p), "host": u.id, "playing": True, "pos": 0.0, "at": now, "updatedAt": now, "by": u.id}      # it plays from the start (owner, 17 Dec: a new party stood still until somebody pressed play)
         if row: row.value = st
         else: db.add(M.KV(ns=PARTY_NS, key=c.id, value=st))
         db.commit(); publish_as(publish, others, {"type": "party.start", "convId": c.id, "state": st, "from": user_json(u)}, "from", u); return {"type": "party.state", "convId": c.id, "state": st}
