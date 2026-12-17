@@ -10,6 +10,7 @@ import { confirm } from '../lib/dialog';
 import { date } from '../lib/locale';
 import { PaySheet } from '../components/PaySheet';
 import type { PayOrder } from '../components/PaySheet';
+import { usePayShown } from '../lib/payShown';
 import { canPay, closed, daysLeft, KIND, share, STATE, toolName, type Edition, type Fee, type Mine, type OpenLevel } from '../lib/special';
 import { pickEvidence } from './pro/Pro';
 
@@ -22,6 +23,7 @@ export function SpecialAccounts({ navigation }: any) {
   const on = useConfig(x => (x.cfg.features as any).specialAccounts === true); const links = useConfig(x => (x.cfg.features as any).creatorAffiliate === true);
   const [d, setD] = useState<Mine | null>(null), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false); const { toast, show } = useToast();
   const load = useCallback(() => { setErr(null); call<Mine>('GET', '/me/special').then(setD, e => setErr(e.message)); }, []); useFocusEffect(useCallback(() => { if (on) load(); }, [on, load]));
+  const payOpen = usePayShown('edition_fee'), levels = (d?.open ?? []).filter(l => payOpen || !l.fee);      // a level with a fee is not offered while nobody can pay it
   const run = async (fn: () => Promise<unknown>) => { if (busy) return; setBusy(true); try { await fn(); load(); } catch (e) { show((e as Error).message, 'err'); } finally { setBusy(false); } };
   if (!on) return <Screen><Header title={w('title', 'Special accounts')} /><Text style={T.small}>{w('off', 'This is not available right now.')}</Text></Screen>;
   const now = d?.items.filter(x => !closed(x.state)) ?? [], old = d?.items.filter(x => closed(x.state)) ?? [];
@@ -30,12 +32,13 @@ export function SpecialAccounts({ navigation }: any) {
     <LoadState loading={!d && !err} err={err} onRetry={load} empty={d && !d.items.length && !d.open.length ? w('none', 'You have no invitation, and nothing is open to ask for.') : null} />
     {now.map(x => <One key={x.id} x={x} busy={busy} run={run} navigation={navigation} links={links} />)}
     {now.some(x => x.badge && x.state === 'on') ? <Card style={{ marginBottom: S.md }}><ToggleRow label={w('badge', 'Show my badge on my profile')} value={!d!.hidden} onChange={v => run(() => call('PUT', '/me/special/badge', { show: v }))} /></Card> : null}
-    {d?.open.length ? <Section title={w('ask_title', 'You can ask for')}>{d.open.map(l => <Ask key={l.id} l={l} busy={busy} run={run} />)}</Section> : null}
+    {levels.length ? <Section title={w('ask_title', 'You can ask for')}>{levels.map(l => <Ask key={l.id} l={l} busy={busy} run={run} />)}</Section> : null}
     {old.length ? <Section title={w('before', 'Before')}><Card>{old.map(x => <Row key={x.id} title={x.levelName} sub={[w('s_' + x.state, STATE[x.state]), x.note].filter(Boolean).join(' · ')} />)}</Card></Section> : null}
   </Screen>{toast}</View>;
 }
 
 function One({ x, busy, run, navigation, links }: { x: Edition; busy: boolean; run: (f: () => Promise<unknown>) => void; navigation: any; links: boolean }) {
+  const payOpen = usePayShown('edition_fee');
   const [read, setRead] = useState(false); const [bill, setBill] = useState<PayOrder | null>(null); const [files, setFiles] = useState<string[]>([]); const left = daysLeft(x, Date.now()); const m = x.month;
   const send = (what: string) => run(() => call('POST', `/me/special/${x.id}/${what}`)); const papers = x.missing.includes('papers') && x.state !== 'soon';
   const leave = async () => { if (await confirm({ title: w('leave_ask', 'Leave {n}?').replace('{n}', x.levelName), message: w('leave_sub', 'What it gives ends at once. To come back you need a new invitation.'), ok: w('leave', 'Leave'), destructive: true })) send('leave'); };
@@ -60,7 +63,7 @@ function One({ x, busy, run, navigation, links }: { x: Edition; busy: boolean; r
     {x.terms ? <><Btn small kind="ghost" title={read ? w('hide_words', 'Close the agreement') : w('words', 'Read the agreement')} onPress={() => setRead(!read)} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} />{read ? <Text style={[T.body, { marginTop: S.sm }]}>{x.terms}</Text> : null}</> : null}
     {x.paidUntil && x.paidUntil > Date.now() ? <Text style={[T.small, { marginTop: S.sm }]}>{w('paid_until', 'Paid until {d}. It does not renew by itself.').replace('{d}', date(x.paidUntil))}</Text> : null}
     {x.fee && (x.state === 'invited' || x.state === 'asked') ? <Text style={[T.small, { marginTop: S.sm }]}>{`${cost(x.fee)}. ${w('pay_after', 'You pay only after it is agreed, never before.')}`}</Text> : null}
-    {x.fee && canPay(x, Date.now()) ? <View style={{ marginTop: S.md }}><Text style={T.body}>{cost(x.fee)}</Text><Text style={[T.small, { marginTop: S.xs }]}>{x.state === 'on' ? w('pay_more', 'The new days are added after the ones you have.') : w('pay_open', 'It opens when the payment company has told us. You can close the app meanwhile.')}</Text>
+    {x.fee && payOpen && canPay(x, Date.now()) ? <View style={{ marginTop: S.md }}><Text style={T.body}>{cost(x.fee)}</Text><Text style={[T.small, { marginTop: S.xs }]}>{x.state === 'on' ? w('pay_more', 'The new days are added after the ones you have.') : w('pay_open', 'It opens when the payment company has told us. You can close the app meanwhile.')}</Text>
       <Btn small title={w('pay', 'Pay {a}').replace('{a}', inr(x.fee.amount))} disabled={busy} onPress={() => run(async () => { setBill(await call<PayOrder>('POST', `/me/special/${x.id}/pay`, { amount: x.fee!.amount })); })} style={{ marginTop: S.sm, alignSelf: 'flex-start' }} /></View> : null}
     <PaySheet order={bill} title={x.levelName} amount={x.fee?.amount} onClose={() => { setBill(null); run(async () => {}); }} />
     <View style={[wrap, { marginTop: S.md }]}>{x.state === 'invited' ? <><Btn small title={x.terms ? w('agree', 'I read it and agree') : w('yes', 'Yes, I want it')} disabled={busy || (!!x.terms && !read)} onPress={() => send('yes')} /><Btn small kind="ghost" title={w('no', 'No, thank you')} disabled={busy} onPress={() => send('no')} /></>

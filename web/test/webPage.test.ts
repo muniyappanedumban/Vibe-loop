@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { webProblem, webState, type WebPage } from '../src/bizToolsModel';
+import { webProblem, webState, type WebPage } from '../src/bizToolsModel.ts';
 const p: WebPage = { word: '', title: '', desc: '', about: '', image: null, imageText: '', contact: '', search: true, parts: [] };
 test('website page: one thing to put right at a time', () => {
   assert.equal(webProblem(p), ''); assert.equal(webProblem({ ...p, word: 'kaapi-kadai' }), '');
