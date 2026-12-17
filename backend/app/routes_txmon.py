@@ -77,8 +77,9 @@ def orders_by(status: str | None = Filters["status"], provider: str | None = Fil
         return [{"key": x, "orders": int(t), "paid": int(p), "paidRate": round(p / t, 4), "value": int(v)} for x, t, p, v in rows]
     how = o.outerjoin(M.KV, (M.KV.ns == "payhow") & (M.KV.key == o.c.id)); subs = o.c.kind == "subscription"
     from sqlalchemy import case
+    from .money_pauses import NAMES
     plans = [x for x in by(case((subs, o.c.ref_id))) if x["key"]]; names = dict(db.execute(select(M.Plan.id, M.Plan.name).where(M.Plan.id.in_([x["key"] for x in plans]))).all()) if plans else {}
-    return {"gateway": by(o.c.provider), "way": by(M.KV.value["way"].as_string(), how), "kind": by(o.c.kind), "plan": [{**x, "name": names.get(x["key"], x["key"])} for x in plans],
+    return {"gateway": by(o.c.provider), "way": by(M.KV.value["way"].as_string(), how), "kind": [{**x, "name": NAMES.get(x["key"], x["key"])} for x in by(o.c.kind)], "plan": [{**x, "name": names.get(x["key"], x["key"])} for x in plans],
             "day": by(func.to_char(func.timezone("Asia/Kolkata", func.to_timestamp(o.c.at / 1000.0)), "YYYY-MM-DD"), n=92, newest=True)}
 
 @router.get("/admin/money/orders.csv")
